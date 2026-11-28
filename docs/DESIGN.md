@@ -185,7 +185,7 @@ API と, 確かめと画面の配信を, 2 つの FastAPI のアプリに分け�
 | `POST /api/samples` | 見本の一式 (表の分類, 表の回帰, 時系列の先の予測, 文の分類, 画像の領域の分割) を, 見本のデータでその場で学習して作り登録する. 列の見本には意思決定の既定値と, たどり直しを試す目的の列のある過去のデータも付ける (時系列は 120 日. 7 段先までの外れ方を段ごとに測れる長さ). 領域の見本の新しいデータは画像を並べたディレクトリで, 過去のデータは無い (列の予測でない一式の画面を, 自分の一式を作らずに試すため) |
 | `GET /api/experiments` | 問題の設定の置き場 (ML-Pathfinder) に記録した学習のプロジェクトの, 推論の一式を持つ実験の一覧. 行ごとに, その学習のプロジェクトを記録した問題の識別子 (`problem_ids`) を添える. 識別子 (`project`) を渡すと, その問題が記録した学習のプロジェクトだけを見る (下の「実験の一覧」) |
 | `GET /api/experiments/policies` | 同じ学習のプロジェクトの, 方策の一式を持つ実験の一覧 (`project` も同じ. 行の `policy_id` で登録済みを見分ける. 下の「実験の一覧」) |
-| `GET /api/progress` | 殻で選んだ問題 (`problem`. 12 桁の 16 進の識別子) の推論の段階の進み. `state` (`skip`, `blocked`, `stale`, `done`, `none`), `summary` (短い文), `back` (`blocked` は `train` か `problem`, `stale` は `problem`. 他は null). 識別子の形が違うか置き場に無い (置き場の外を指すリンクと, リンクか普通のファイルでない `problem.yaml` も) と 404, 壊れた問題と読めない場所は固定の文の 422. 何も書かない (「9. 問題とのつなぎ」の「段階の進み」) |
+| `GET /api/progress` | 殻で選んだ問題 (`problem`. 12 桁の 16 進の識別子) の推論の段階の進み. `state` (`skip`, `blocked`, `stale`, `done`, `none`), `summary` (短い文), `back` (`blocked` は `train` か `problem`, `stale` は `problem`. 他は null). 識別子の形が違うか置き場に無い (置き場の外を指すリンクと, リンクか普通のファイルでない `problem.yaml` も) と 404, 壊れた問題, 書きかけでないのに `handoff` が値を作れない問題 (`ValueError`. データの分け方の誤りなど) と読めない場所は固定の文の 422 (例外の文は警告のログだけ), 記録の形の誤り (`TypeError`, `KeyError` など) は 500. 何も書かない (「9. 問題とのつなぎ」の「段階の進み」) |
 | `POST /api/bundles` | 場所を指定して登録 (`inference.yaml` を持つディレクトリ. 名前は省略すると一式の名前) |
 | `GET /api/datasets/describe` | データセットのディレクトリ (`path`) の版と, 版 2 と版 3 なら受け持ち, 正解の種類と出どころ, 項目 (名前, 種類, 役, 中身の手順), 入力と正解の項目, 分割, 領域の値の名前, 点を選ぶ欄が要るか (下の「ファイルの組のデータセットの一式」) |
 | `POST /api/bundles/create` | モデルの定義, データセット, 実験 (か重み) から置き場に作って登録. ファイルの組のデータセットは 1 件の扱い (`items`) も渡せる. `dataset` を省くか空にすると雑音だけの一式 (下の「雑音だけの一式」). 手順 (`procedure`), 出力の形ごとの欄 (`output_options`), 入力ごとの出どころ (`inputs`) はそのまま `make_bundle` に渡す. 問題の識別子 (`problem`) を渡すと, 作った一式に置き場の `<識別子>/problem.yaml` をつなぐ (つなげなければつながずに作り, 理由を `problem_note` で返す. 重みの実験の場所を登録の `made_from` に残す. 「3. 画面」の「殻で選んだ問題」). 手順の回数は 1,000 回まで (拡散の学習の時刻の数の既定と同じ. 回数ごとにモデルを件数分呼ぶので, 作るときの確かめと推論が長く止まらないように. 文の生成 (`greedy`, `sample`) の足す番号の数にも, `train_steps` を大きくした `ddim` にも同じ上限を当てる. 上限は `GET /api/info` の `max_procedure_steps` で, 画面の回数の欄も確かめる) |
@@ -527,13 +527,13 @@ ML-Inference の既製のモデルの一式 (`ready`) は, 学習せずにその
 | 状態 | 条件 | `back` |
 | --- | --- | --- |
 | `skip` | `infer.needed` が偽 | null |
-| `blocked` | 問題が書きかけ (ML-Quest の `handoff` が ValueError. 機械学習を使うかに答えていない, 確かめに error が残るなど) | `problem` |
+| `blocked` | 問題が書きかけ (`ml.use` が真でないか, `check` に error が残る. 機械学習を使うかに答えていない, 確かめに error が残るなど) | `problem` |
 | `blocked` | `infer.training` が真で, その問題の一式も一式を持つ実験も無い | `train` |
 | `none` | その問題の一式がまだ無い (`infer.training` が真で一式を持つ実験はある. か, `infer.training` が偽. 実験の有無は問わない) | null |
 | `stale` | つないだ一式 (`problem_id` が識別子と同じ) のどれかで, `GET /api/bundles/{id}/problem` の `issues` が空でないか `error` がある. 文にずれた一式の数を入れる | `problem` |
 | `done` | その問題の一式があり, つないだ一式にずれが無い | null |
 
-- `stage_needs` が版を読めない ValueError は 422. 出どころだけで合う一式と問題を使わない種類の一式は比べる物が無いので `done`
+- `stage_needs` が版を読めない ValueError は 422. 書きかけでない問題の `handoff` の ValueError (データの分け方の誤りなど, 利用者の状態) も固定の文「問題の設定から受け渡しの値を作れません」の 422 (例外の文は警告のログだけ). TypeError と KeyError などは握らず 500. 出どころだけで合う一式と問題を使わない種類の一式は比べる物が無いので `done`
 
 ## 10. 実験の一覧
 
