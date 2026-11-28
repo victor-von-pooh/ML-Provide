@@ -53,13 +53,14 @@ class Store:
 
         return path
 
-    def read(self) -> list[dict[str, Any]]:
+    def read(self, quarantine: bool = True) -> list[dict[str, Any]]:
         """
         登録した一式の一覧を読む関数
 
         Parameters
         ----------
-        None
+        quarantine: bool = True
+            壊れたファイルを .bak に退避するか (偽なら何も書かない)
 
         Returns
         ----------
@@ -71,7 +72,13 @@ class Store:
             loaded = json.loads(self.bundles_path.read_text(encoding="utf-8"))
         except FileNotFoundError:
             return []
-        except (OSError, ValueError):
+        except (OSError, ValueError) as error:
+            # 退避しない読み方では, 壊れた JSON だけ空にし, 読めない場所は
+            # 上げる
+            if not quarantine:
+                if isinstance(error, OSError):
+                    raise
+                return []
             try:
                 self.bundles_path.replace(self.bundles_path.with_suffix(".bak"))
             except OSError:

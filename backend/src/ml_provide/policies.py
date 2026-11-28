@@ -81,7 +81,9 @@ def policies_path(store: Store) -> Path:
     return path
 
 
-def read_policies(store: Store) -> list[dict[str, Any]]:
+def read_policies(
+    store: Store, quarantine: bool = True
+) -> list[dict[str, Any]]:
     """
     登録した方策の一式の一覧を読む関数
 
@@ -89,6 +91,8 @@ def read_policies(store: Store) -> list[dict[str, Any]]:
     ----------
     store: Store
         置き場
+    quarantine: bool = True
+        壊れたファイルを .bak に退避するか (偽なら何も書かない)
 
     Returns
     ----------
@@ -101,7 +105,13 @@ def read_policies(store: Store) -> list[dict[str, Any]]:
         loaded = json.loads(path.read_text(encoding="utf-8"))
     except FileNotFoundError:
         return []
-    except (OSError, ValueError):
+    except (OSError, ValueError) as error:
+        # 退避しない読み方では, 壊れた JSON だけ空にし, 読めない場所は
+        # 上げる
+        if not quarantine:
+            if isinstance(error, OSError):
+                raise
+            return []
         try:
             path.replace(path.with_suffix(".bak"))
         except OSError:
