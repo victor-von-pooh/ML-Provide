@@ -527,13 +527,13 @@ ML-Inference の既製のモデルの一式 (`ready`) は, 学習せずにその
 | 状態 | 条件 | `back` |
 | --- | --- | --- |
 | `skip` | `infer.needed` が偽 | null |
-| `blocked` | 問題が書きかけ (ML-Quest の `handoff` が ValueError. 機械学習を使うかに答えていない, 確かめに error が残るなど) | `problem` |
+| `blocked` | 問題が書きかけ (`ml.use` が真でないか, `check` に error が残る. 機械学習を使うかに答えていない, 確かめに error が残るなど) | `problem` |
 | `blocked` | `infer.training` が真で, その問題の一式も一式を持つ実験も無い | `train` |
 | `none` | その問題の一式がまだ無い (`infer.training` が真で一式を持つ実験はある. か, `infer.training` が偽. 実験の有無は問わない) | null |
 | `stale` | つないだ一式 (`problem_id` が識別子と同じ) のどれかで, `GET /api/bundles/{id}/problem` の `issues` が空でないか `error` がある. 文にずれた一式の数を入れる | `problem` |
 | `done` | その問題の一式があり, つないだ一式にずれが無い | null |
 
-- `stage_needs` が版を読めない ValueError は 422. 出どころだけで合う一式と問題を使わない種類の一式は比べる物が無いので `done`
+- `stage_needs` が版を読めない ValueError は 422. 書きかけでない問題の `handoff` の ValueError (データの分け方の誤りなど, 利用者の状態) も固定の文「問題の設定から受け渡しの値を作れません」の 422 (例外の文は警告のログだけ). TypeError と KeyError などは握らず 500. 出どころだけで合う一式と問題を使わない種類の一式は比べる物が無いので `done`
 
 ## 10. 実験の一覧
 

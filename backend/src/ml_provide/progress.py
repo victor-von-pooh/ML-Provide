@@ -247,7 +247,7 @@ def progress_of(request: Request, problem_id: str) -> dict[str, Any]:
     Raises
     ----------
     HTTPException
-        版を読めない問題の設定は 422
+        版を読めない問題の設定と, 受け渡しの値を作れない問題の設定は 422
     """
     # 要らない問題の先取り (自分で受け持ちから組み立てない)
     problem = progress_problem(request, problem_id)
@@ -266,7 +266,7 @@ def progress_of(request: Request, problem_id: str) -> dict[str, Any]:
         return progress
 
     # 書きかけの問題 (機械学習を使うか答えていないか, 確かめに error が
-    # 残る) の判定. 他の ValueError は握らない (500)
+    # 残る) の判定
     upgraded = ml_quest.upgrade_problem(problem)
     unfinished = ml_quest.get_value(upgraded, "ml.use") is not True or any(
         item["level"] == "error" for item in ml_quest.check(upgraded)
@@ -277,7 +277,16 @@ def progress_of(request: Request, problem_id: str) -> dict[str, Any]:
             "仕上げてください)", "problem"
         )
         return progress
-    ml_quest.handoff(problem)
+
+    # 受け渡しの値を作れない問題 (データの分け方の誤りなど) は 422.
+    # TypeError と KeyError などは握らない (500)
+    try:
+        ml_quest.handoff(problem)
+    except ValueError as error:
+        LOGGER.warning("受け渡しの値を作れません", exc_info=error)
+        raise HTTPException(
+            422, "問題の設定から受け渡しの値を作れません"
+        ) from error
 
     # その問題の一式が無いとき
     training = infer["training"]
