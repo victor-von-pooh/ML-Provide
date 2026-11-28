@@ -90,10 +90,10 @@ export function BundlesPage() {
   })
   const samples = useMutation({
     mutationFn: api.addSamples,
-    onSuccess: () => {
+    onSuccess: (added) => {
       client.invalidateQueries({ queryKey: ['bundles'] })
       client.invalidateQueries({ queryKey: ['progress'] })
-      client.invalidateQueries({ queryKey: ['progress'] })
+      if (added.length > 0) onProgressChange()
     },
   })
   // 全て登録済みで何も足さなかった場合の知らせ

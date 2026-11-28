@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 
 import type {
@@ -11,13 +11,13 @@ import type {
   ReadyPreview,
   Remeasure,
   Result,
-} from './api/types'
-import { BundlePage } from './features/bundles/BundlePage'
-import { BundlesPage } from './features/bundles/BundlesPage'
-import { PoliciesPage } from './features/policies/PoliciesPage'
-import { PolicyPage } from './features/policies/PolicyPage'
-import { RemeasureCard } from './features/results/RemeasureCard'
-import { StageContext } from './lib/stage'
+} from '../../api/types'
+import { BundlePage } from './BundlePage'
+import { BundlesPage } from './BundlesPage'
+import { PoliciesPage } from '../policies/PoliciesPage'
+import { PolicyPage } from '../policies/PolicyPage'
+import { RemeasureCard } from '../results/RemeasureCard'
+import { StageContext } from '../../lib/stage'
 
 // 段階の物が変わる操作 (一式を作る, 登録する, 外す, 問題をつなぐ, 外れ方を戻す, 方策の一式) ごとに,
 // 要求が通った後に onProgressChange を 1 度だけ呼ぶ
@@ -148,6 +148,7 @@ const A = vi.hoisted(() => {
   return {
     bundleDescribed,
     registerBundle: vi.fn(),
+    addSamples: vi.fn(),
     createBundle: vi.fn(),
     createReadyBundle: vi.fn(),
     deleteBundle: vi.fn(),
@@ -161,8 +162,8 @@ const A = vi.hoisted(() => {
   }
 })
 
-vi.mock('./api/client', async () =>
-  (await import('./test/mockClient')).mockClient({
+vi.mock('../../api/client', async () =>
+  (await import('../../test/mockClient')).mockClient({
     api: {
       info: () => Promise.resolve({ ready_libraries: ['torchvision'], procedures: [] }),
       bundles: () => Promise.resolve([]),
@@ -179,6 +180,7 @@ vi.mock('./api/client', async () =>
       describeDataset: () => Promise.resolve({ format_version: 1 }),
       projectProblem: () => Promise.resolve({ usable: true, reason: null }),
       registerBundle: (...args: unknown[]) => A.registerBundle(...args),
+      addSamples: () => A.addSamples(),
       createBundle: (...args: unknown[]) => A.createBundle(...args),
       createReadyBundle: (...args: unknown[]) => A.createReadyBundle(...args),
       deleteBundle: (...args: unknown[]) => A.deleteBundle(...args),
@@ -248,11 +250,22 @@ afterEach(() => {
 /** 1 度だけ呼ばれたことを待って確かめる (後からもう 1 度呼ばれないことも見る) */
 async function calledOnce(onProgressChange: ReturnType<typeof vi.fn>) {
   await waitFor(() => expect(onProgressChange).toHaveBeenCalledTimes(1))
-  await new Promise((resolve) => setTimeout(resolve, 20))
+  // 残りの更新を流し切っても増えない
+  await act(async () => {})
   expect(onProgressChange).toHaveBeenCalledTimes(1)
 }
 
 describe('段階の物が変わったときの onProgressChange', () => {
+  it('見本の一式を入れると 1 度呼び, 足した一式が無ければ呼ばない', async () => {
+    A.addSamples.mockResolvedValueOnce([BUNDLE]).mockResolvedValueOnce([])
+    const onProgressChange = renderIn(<BundlesPage />, '/', '/')
+    fireEvent.click(await screen.findByRole('button', { name: '見本の一式を入れる' }))
+    await calledOnce(onProgressChange)
+    fireEvent.click(screen.getByRole('button', { name: '見本の一式を入れる' }))
+    await screen.findByText(/既に入っています/)
+    expect(onProgressChange).toHaveBeenCalledTimes(1)
+  })
+
   it('既製のモデルから一式を作ると 1 度呼ぶ', async () => {
     const onProgressChange = renderIn(<BundlesPage />, '/', '/')
     fireEvent.click(await screen.findByRole('button', { name: '既製のモデルから作る' }))
@@ -308,7 +321,7 @@ describe('段階の物が変わったときの onProgressChange', () => {
     expect(A.deleteBundle).toHaveBeenCalled()
   })
 
-  it('問題をつなぐと 1 度呼び, つなぎを外すと 1 度呼ぶ', async () => {
+  it('問題をつなぐと 1 度呼ぶ', async () => {
     const onProgressChange = renderIn(<BundlePage />, '/bundles/:id', '/bundles/b1')
     fireEvent.change(await screen.findByLabelText(/^問題 \(problem.yaml/), {
       target: { value: '/p/problem.yaml' },
@@ -362,8 +375,8 @@ describe('段階の物が変わったときの onProgressChange', () => {
     A.deleteBundle.mockRejectedValue(new Error('失敗'))
     const onProgressChange = renderIn(<BundlePage />, '/bundles/:id', '/bundles/b1')
     fireEvent.click(await screen.findByRole('button', { name: '消す' }))
-    await waitFor(() => expect(A.deleteBundle).toHaveBeenCalled())
-    await new Promise((resolve) => setTimeout(resolve, 20))
+    await screen.findByRole('alert')
+    expect(A.deleteBundle).toHaveBeenCalled()
     expect(onProgressChange).not.toHaveBeenCalled()
   })
 })
