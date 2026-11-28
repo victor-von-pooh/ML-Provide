@@ -1,7 +1,8 @@
+import json
 import os
 import shutil
 from pathlib import Path
-from typing import Any
+from typing import Any, Optional
 
 import ml_quest
 import pytest
@@ -10,6 +11,7 @@ from ml_quest import example_problem
 from test_problems import shop_problem
 
 from ml_provide.app import create_app
+from ml_provide.problem_files import stored_id
 
 # テストで使うトークン
 TOKEN = "test-token"
@@ -74,7 +76,7 @@ def problems_dir(tmp_path: Path) -> Path:
 
 def save(
     tmp_path: Path, name: str, problem: dict[str, Any],
-    project: Path | None = None
+    project: Optional[Path] = None
 ) -> None:
     """
     置き場に問題の設定を保存する関数
@@ -87,7 +89,7 @@ def save(
         識別子
     problem: dict[str, Any]
         問題の設定
-    project: Path | None
+    project: Optional[Path]
         記録する学習のプロジェクト
 
     Returns
@@ -250,7 +252,7 @@ def test_none(
     ----------
     None
     """
-    # 学習を要し, 実験 (推論の一式) がある
+    # 学習を要し, 実験 (推論の一式) がある問題
     added = client.post("/api/samples").json()
     project = tmp_path / "project"
     make_run(project, added[0]["path"])
@@ -259,7 +261,7 @@ def test_none(
     body = get(client, A).json()
     assert body["state"] == "none" and body["back"] is None
 
-    # 方策の一式を持つ実験だけでも前提は足りる
+    # 方策の一式を持つ実験だけでも足りる前提
     policy_project = tmp_path / "policy-project"
     make_run(policy_project, str(POLICIES / "box"), "policy")
     save(tmp_path, B, example_problem("総菜の作る量"), policy_project)
@@ -288,7 +290,7 @@ def test_stale_and_done(client: TestClient, tmp_path: Path) -> None:
     ----------
     None
     """
-    # 来店数の一式に売上の問題をつなぐと目的の列が違う (実物の ml_quest)
+    # 来店数の一式に売上の問題をつないだ目的の列のずれ (実物の ml_quest)
     added = client.post("/api/samples").json()
     visitors = next(b for b in added if "来店数" in b["name"])
     daily = next(b for b in added if "日々の売上" in b["name"])
@@ -300,13 +302,13 @@ def test_stale_and_done(client: TestClient, tmp_path: Path) -> None:
     assert body["state"] == "stale" and body["back"] == "problem"
     assert "1 件" in body["summary"]
 
-    # ずれの無い一式だけなら done
+    # ずれの無い一式だけの done
     client.put(url.format(visitors["id"]), json={"path": ""})
     client.put(url.format(daily["id"]), json={"path": str(place)})
     body = get(client, A).json()
     assert body["state"] == "done" and body["back"] is None
 
-    # つないだ後に別の問題で上書きされると stale
+    # つないだ後に別の問題で上書きされた stale
     ml_quest.save_problem(
         {**shop_problem(), "created_at": "2020-01-01T00:00:00+09:00"}, place
     )
@@ -511,7 +513,7 @@ def test_real_ml_quest(client: TestClient, tmp_path: Path) -> None:
     save(tmp_path, A, off)
     assert get(client, A).json()["state"] == "skip"
 
-    # 既製のモデルの受け持ちは学習を要さない
+    # 学習を要さない既製のモデルの受け持ち
     ready = example_problem("総菜の作る量")
     for key, value in (
         (f"{PART}.method", "pretrained"),
@@ -524,7 +526,7 @@ def test_real_ml_quest(client: TestClient, tmp_path: Path) -> None:
     save(tmp_path, B, ready)
     assert get(client, B).json()["state"] == "none"
 
-    # 学習を要する問題は, 前提が無ければ blocked
+    # 学習を要し前提が無い問題の blocked
     save(tmp_path, "cccccccccccc", example_problem("総菜の作る量"))
     assert get(client, "cccccccccccc").json()["back"] == "train"
 
@@ -581,6 +583,154 @@ def test_shape_error_is_500(
     """
     save(tmp_path, A, example_problem("総菜の作る量"))
     monkeypatch.setattr(ml_quest, "stage_needs", lambda problem: {})
+    assert get(client, A).status_code == 500
+
+
+def test_unreadable_registry_is_422(
+    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    登録の記録を読めない (OSError) ときは固定の文の 422 になり,
+    退避しないことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+    monkeypatch: pytest.MonkeyPatch
+        差し替え
+
+    Returns
+    ----------
+    None
+    """
+    save(tmp_path, A, example_problem("総菜の作る量"))
+    home = tmp_path / "home"
+    home.mkdir(parents=True, exist_ok=True)
+    (home / "bundles.json").write_text("[]", encoding="utf-8")
+    original = Path.read_text
+
+    def deny(self: Path, *args: Any, **kwargs: Any) -> str:
+        if self.name == "bundles.json":
+            raise PermissionError("secret path")
+        return original(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "read_text", deny)
+    response = get(client, A)
+    assert response.status_code == 422
+    assert "secret" not in response.text
+    assert (home / "bundles.json").is_file()
+
+
+def test_nul_in_registry(client: TestClient, tmp_path: Path) -> None:
+    """
+    登録に NUL を含む場所があっても 500 にならないことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    save(tmp_path, A, example_problem("総菜の作る量"))
+    home = tmp_path / "home"
+    home.mkdir(parents=True, exist_ok=True)
+    entry = {
+        "id": "x", "path": "/a\u0000b", "copied_from": "/c\u0000d",
+        "made_from": "/e\u0000f", "problem": "/g\u0000h",
+    }
+    (home / "bundles.json").write_text(json.dumps([entry]), encoding="utf-8")
+    assert get(client, A).status_code == 200
+
+
+def test_circular_link(client: TestClient, tmp_path: Path) -> None:
+    """
+    循環したリンクは 422 になり, 他の子の探索を止めないことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    root = problems_dir(tmp_path)
+    root.mkdir(parents=True)
+    (root / B).symlink_to(root / B)
+    assert get(client, B).status_code == 422
+
+    # 循環した子があっても, つないだ問題の識別子を引ける
+    place = root / A
+    ml_quest.save_problem(example_problem("総菜の作る量"), place)
+    assert stored_id(str(place / "problem.yaml"), root) == A
+    (root / "000000000000").symlink_to(root / "000000000000")
+    link = tmp_path / "link"
+    link.symlink_to(place)
+    assert stored_id(str(link / "problem.yaml"), root) == A
+
+
+def test_unfinished_by_check_only(
+    client: TestClient, tmp_path: Path
+) -> None:
+    """
+    確かめに error が残る問題は blocked, handoff の他の ValueError は 500
+    になることを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    broken = ml_quest.answer(
+        example_problem("総菜の作る量"), f"{PART}.target.kind", "anomaly"
+    )
+    save(tmp_path, A, broken)
+    assert get(client, A).json()["back"] == "problem"
+
+
+def test_other_value_error_is_500(
+    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    仕上がった問題の handoff が出す ValueError は握らず 500 になる
+    ことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+    monkeypatch: pytest.MonkeyPatch
+        差し替え
+
+    Returns
+    ----------
+    None
+    """
+    save(tmp_path, A, example_problem("総菜の作る量"))
+
+    def fail(problem: dict[str, Any]) -> dict[str, Any]:
+        raise ValueError("odd")
+
+    monkeypatch.setattr(ml_quest, "handoff", fail)
     assert get(client, A).status_code == 500
 
 

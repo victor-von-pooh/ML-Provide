@@ -70,19 +70,24 @@ def progress_problem(request: Request, problem_id: str) -> dict[str, Any]:
     try:
         place = root / problem_id
         path = place / PROBLEM_FILE
-        if place.resolve().parent != root.resolve() or path.is_symlink() or (
+        # 厳密に解くので, 循環したリンクは OSError (3.12 以前は
+        # RuntimeError) になる
+        resolved = place.resolve(strict=True)
+        if resolved.parent != root.resolve() or path.is_symlink() or (
             not path.is_file()
         ):
             raise missing
+    except (FileNotFoundError, NotADirectoryError) as error:
+        raise missing from error
     except OSError as error:
         LOGGER.warning("問題の場所を調べられません", exc_info=error)
         raise HTTPException(
             422, "問題の場所を調べられません (権限を確かめてください)"
         ) from error
-    except (ValueError, RuntimeError) as error:
+    except ValueError as error:
         raise missing from error
 
-    # 例外の文は画面に出さず, ログに残す
+    # 例外の文はログだけ (画面には出さない)
     try:
         problem = read_problem(path)
     except HTTPException as error:
@@ -139,6 +144,7 @@ def has_experiment(request: Request, problem_id: str) -> bool:
     """
     # 実験の一覧の絞りと同じ規則 (登録の有無は問わない)
     problems_dir: Path = request.app.state.problems_dir
+    found = False
     for folder, marker, key in (
         (BUNDLE_DIR, BUNDLE_FILE, "bundle_id"),
         (POLICY_DIR, POLICY_FILE, "policy_id"),
@@ -147,9 +153,10 @@ def has_experiment(request: Request, problem_id: str) -> bool:
             problems_dir, {}, folder, marker, key, problem_id
         )
         if listing["experiments"]:
-            return True
+            found = True
+            break
 
-    return False
+    return found
 
 
 def problem_bundles(
@@ -172,7 +179,7 @@ def problem_bundles(
         一式の数 (つないだ一式と, 出どころが問題の学習のプロジェクトの
         出力先の下の一式と, 方策の一式. 重ねて数えない)
     """
-    # 壊れた登録は退避せずに空として読む (GET で何も書かない)
+    # 壊れた登録を退避せず空として読む読み方 (GET で何も書かないため)
     store = get_store(request)
     problems_dir: Path = request.app.state.problems_dir
     projects = known_projects(problems_dir)
@@ -242,7 +249,7 @@ def progress_of(request: Request, problem_id: str) -> dict[str, Any]:
     HTTPException
         版を読めない問題の設定は 422
     """
-    # 要らない問題を先に採る (自分で受け持ちから組み立てない)
+    # 要らない問題の先取り (自分で受け持ちから組み立てない)
     problem = progress_problem(request, problem_id)
     try:
         needs = ml_quest.stage_needs(problem)
@@ -258,17 +265,19 @@ def progress_of(request: Request, problem_id: str) -> dict[str, Any]:
         )
         return progress
 
-    # 書きかけの問題 (機械学習を使うか答えていないなど) は仕上げてもらう
-    # (形の誤りは握らない)
-    try:
-        ml_quest.handoff(problem)
-    except ValueError as error:
-        LOGGER.info("受け渡しの値を決められません", exc_info=error)
+    # 書きかけの問題 (機械学習を使うか答えていないか, 確かめに error が
+    # 残る) の判定. 他の ValueError は握らない (500)
+    upgraded = ml_quest.upgrade_problem(problem)
+    unfinished = ml_quest.get_value(upgraded, "ml.use") is not True or any(
+        item["level"] == "error" for item in ml_quest.check(upgraded)
+    )
+    if unfinished:
         progress = progress_state(
             "blocked", "問題の設定が仕上がっていません (問題の設定の段階で"
             "仕上げてください)", "problem"
         )
         return progress
+    ml_quest.handoff(problem)
 
     # その問題の一式が無いとき
     training = infer["training"]
@@ -328,7 +337,7 @@ def get_progress(request: Request, problem: str) -> dict[str, Any]:
         問題が無いか識別子の形が違えば 404, 壊れた問題のファイルと読めない
         場所は 422
     """
-    # 読めない場所は 422 (例外の文は出さない). 形の誤りは 500
+    # 読めない場所の 422 (例外の文は出さない) と, 形の誤りの 500
     try:
         progress = progress_of(request, problem)
     except (OSError, RuntimeError) as error:

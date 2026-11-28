@@ -72,8 +72,12 @@ class Store:
             loaded = json.loads(self.bundles_path.read_text(encoding="utf-8"))
         except FileNotFoundError:
             return []
-        except (OSError, ValueError):
+        except (OSError, ValueError) as error:
+            # 退避しない読み方では, 壊れた JSON だけ空にし, 読めない場所は
+            # 上げる
             if not quarantine:
+                if isinstance(error, OSError):
+                    raise
                 return []
             try:
                 self.bundles_path.replace(self.bundles_path.with_suffix(".bak"))

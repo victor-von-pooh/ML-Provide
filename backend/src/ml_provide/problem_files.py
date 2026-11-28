@@ -230,12 +230,18 @@ def stored_id(text: Optional[str], problems_dir: Path) -> Optional[str]:
         ):
             found = place.parent.name
             return found
-        for child in sorted(root.iterdir()):
+        children = sorted(root.iterdir())
+    except (OSError, RuntimeError, ValueError):
+        return found
+
+    # 1 つの読めない子 (循環したリンクなど) で探索を止めない
+    for child in children:
+        try:
             if (child / "problem.yaml").resolve() == place:
                 found = child.name
                 return found
-    except (OSError, RuntimeError, ValueError):
-        return found
+        except (OSError, RuntimeError, ValueError):
+            continue
 
     return found
 

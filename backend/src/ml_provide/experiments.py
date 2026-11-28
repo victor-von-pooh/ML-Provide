@@ -118,12 +118,12 @@ def origin_ids(
             continue
         try:
             places.append(Path(text).expanduser().resolve())
-        except (OSError, RuntimeError):
+        except (OSError, RuntimeError, ValueError):
             continue
     for project in projects:
         try:
             root = (Path(project["path"]) / OUTPUTS).resolve()
-        except (OSError, RuntimeError):
+        except (OSError, RuntimeError, ValueError):
             continue
         if any(place.is_relative_to(root) for place in places):
             ids.extend(i for i in project["problem_ids"] if i not in ids)
