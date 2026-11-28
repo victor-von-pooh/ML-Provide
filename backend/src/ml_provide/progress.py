@@ -278,8 +278,8 @@ def progress_of(request: Request, problem_id: str) -> dict[str, Any]:
         )
         return progress
 
-    # 受け渡しの値を作れない問題 (データの分け方の誤りなど) は 422.
-    # TypeError と KeyError などは握らない (500)
+    # 受け渡しの値を作れない問題 (データの分け方の誤りなど) の 422.
+    # TypeError と KeyError などは握らず 500
     try:
         ml_quest.handoff(problem)
     except ValueError as error:

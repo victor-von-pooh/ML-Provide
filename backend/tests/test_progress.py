@@ -735,12 +735,45 @@ def test_handoff_value_error_is_422(
     assert "secret" not in response.text
 
 
+@pytest.mark.parametrize("error", [TypeError("odd"), KeyError("odd")])
 def test_handoff_other_error_is_500(
+    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+    error: Exception
+) -> None:
+    """
+    仕上がった問題の handoff が出す TypeError と KeyError は握らず 500 になる
+    ことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+    monkeypatch: pytest.MonkeyPatch
+        差し替え
+    error: Exception
+        出す例外
+
+    Returns
+    ----------
+    None
+    """
+    save(tmp_path, A, example_problem("総菜の作る量"))
+
+    def fail(problem: dict[str, Any]) -> dict[str, Any]:
+        raise error
+
+    monkeypatch.setattr(ml_quest, "handoff", fail)
+    assert get(client, A).status_code == 500
+
+
+def test_unfinished_wins_over_handoff_error(
     client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """
-    仕上がった問題の handoff が出す TypeError は握らず 500 になる
-    ことを確かめる関数
+    書きかけの問題は handoff も ValueError を出すとき, 422 でなく blocked に
+    なることを確かめる関数
 
     Parameters
     ----------
@@ -755,13 +788,15 @@ def test_handoff_other_error_is_500(
     ----------
     None
     """
-    save(tmp_path, A, example_problem("総菜の作る量"))
+    save(tmp_path, A, ml_quest.new_problem("下書き"))
 
     def fail(problem: dict[str, Any]) -> dict[str, Any]:
-        raise TypeError("odd")
+        raise ValueError("odd")
 
     monkeypatch.setattr(ml_quest, "handoff", fail)
-    assert get(client, A).status_code == 500
+    response = get(client, A)
+    assert response.status_code == 200
+    assert response.json()["state"] == "blocked"
 
 
 def test_get_writes_nothing(client: TestClient, tmp_path: Path) -> None:
