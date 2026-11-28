@@ -1768,7 +1768,7 @@ export function BundlePage() {
   const listed = client.getQueryData<Bundle[]>(['bundles'])?.find((item) => item.id === id)
   const noProblem = (bundle.data?.uses_problem ?? listed?.uses_problem) === false
   // 殻で選んだ問題は, 一式の上に候補が無い場合の候補にする
-  const { project } = useStage()
+  const { project, onProgressChange } = useStage()
   // 作るときに殻で選んだ問題をつなげなかった理由 (作った直後だけ)
   const location = useLocation()
   const problemNote = (location.state as { problemNote?: string } | null)?.problemNote
@@ -1788,6 +1788,7 @@ export function BundlePage() {
       client.removeQueries({ queryKey: ['bundle-problem', id] })
       client.invalidateQueries({ queryKey: ['bundles'], exact: true })
       client.invalidateQueries({ queryKey: ['progress'] })
+      onProgressChange()
       navigate('/')
     },
   })
@@ -1972,12 +1973,13 @@ function UncertaintyText({ summary }: { summary: UncertaintySummary }) {
 function RestoreButton({ bundle }: { bundle: Bundle }) {
   const api = useApi()
   const client = useQueryClient()
+  const { onProgressChange } = useStage()
   const restore = useMutation({
     mutationFn: () => api.restoreUncertainty(bundle.id),
     onSuccess: () => {
       client.invalidateQueries({ queryKey: ['bundles'] })
       client.invalidateQueries({ queryKey: ['progress'] })
-      client.invalidateQueries({ queryKey: ['progress'] })
+      onProgressChange()
     },
   })
   return (

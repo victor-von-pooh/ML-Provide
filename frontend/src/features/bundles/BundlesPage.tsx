@@ -52,7 +52,7 @@ export function BundlesPage() {
   const [dialog, setDialog] = useState<'register' | 'experiments' | 'create' | 'ready' | null>(null)
   // 殻で問題を選んでいれば, その問題の一式に絞る (他の一式は「全ての一式を出す」で出す)
   // 問題は, つないだ問題か出どころ (問題が記録したプロジェクトの実験の中) で合わせる
-  const { project, onStageChange } = useStage()
+  const { project, onStageChange, onProgressChange } = useStage()
   // 学習が要る問題で一式も一式を持つ実験も無いとき (進みの blocked の戻り先が学習・評価) は,
   // 学習・評価の段階を名指す. 進みを読めなければ出さない
   const progress = useQuery({
@@ -84,15 +84,16 @@ export function BundlesPage() {
       client.invalidateQueries({ queryKey: ['bundles'] })
       client.invalidateQueries({ queryKey: ['progress'] })
       client.invalidateQueries({ queryKey: ['experiments'] })
+      onProgressChange()
       navigate(`/bundles/${bundle.id}`)
     },
   })
   const samples = useMutation({
     mutationFn: api.addSamples,
-    onSuccess: () => {
+    onSuccess: (added) => {
       client.invalidateQueries({ queryKey: ['bundles'] })
       client.invalidateQueries({ queryKey: ['progress'] })
-      client.invalidateQueries({ queryKey: ['progress'] })
+      if (added.length > 0) onProgressChange()
     },
   })
   // 全て登録済みで何も足さなかった場合の知らせ
@@ -101,6 +102,7 @@ export function BundlesPage() {
     setDialog(null)
     client.invalidateQueries({ queryKey: ['bundles'] })
     client.invalidateQueries({ queryKey: ['progress'] })
+    onProgressChange()
     // 作るときに問題をつなげなかった理由は, 一式の画面で知らせる
     navigate(`/bundles/${bundle.id}`, {
       state: bundle.problem_note ? { problemNote: bundle.problem_note } : null,

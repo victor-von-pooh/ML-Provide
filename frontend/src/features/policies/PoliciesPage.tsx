@@ -9,12 +9,14 @@ import { ExperimentsDialog } from '../bundles/ExperimentsDialog'
 import { Button, Card, EmptyState, ErrorBox, PageHeader, Spinner } from '../../components/common'
 import { Crumbs } from '../../components/ui'
 import { FALLBACK_LABELS, spaceLabel } from '../../lib/policy'
+import { useStage } from '../../lib/stage'
 
 /** 登録した強化学習の方策の一式の一覧 */
 export function PoliciesPage() {
   const api = useApi()
   const navigate = useNavigate()
   const client = useQueryClient()
+  const { onProgressChange } = useStage()
   const policies = useQuery({ queryKey: ['policies'], queryFn: api.policies })
   const [dialog, setDialog] = useState<'experiments' | 'path' | null>(null)
   const register = useMutation({
@@ -24,6 +26,7 @@ export function PoliciesPage() {
       client.invalidateQueries({ queryKey: ['policies'] })
       client.invalidateQueries({ queryKey: ['progress'] })
       client.invalidateQueries({ queryKey: ['policy-experiments'] })
+      onProgressChange()
       navigate(`/policies/${policy.id}`)
     },
   })

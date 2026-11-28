@@ -24,7 +24,7 @@ export function ProblemCard({
 }) {
   const api = useApi()
   const client = useQueryClient()
-  const { project, onProjectChange } = useStage()
+  const { project, onProjectChange, onProgressChange } = useStage()
   const [path, setPath] = useState('')
   const link = useMutation({
     // 外した後の候補にも殻の選びを使う
@@ -44,6 +44,7 @@ export function ProblemCard({
       if (next.problem_id !== null && next.problem_id !== project) {
         onProjectChange(next.problem_id)
       }
+      onProgressChange()
     },
   })
   const linked = state.linked

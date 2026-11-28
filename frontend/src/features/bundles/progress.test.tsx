@@ -1,0 +1,382 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { MemoryRouter, Route, Routes } from 'react-router'
+
+import type {
+  Bundle,
+  Description,
+  ExperimentList,
+  Policy,
+  ProblemState,
+  ReadyPreview,
+  Remeasure,
+  Result,
+} from '../../api/types'
+import { BundlePage } from './BundlePage'
+import { BundlesPage } from './BundlesPage'
+import { PoliciesPage } from '../policies/PoliciesPage'
+import { PolicyPage } from '../policies/PolicyPage'
+import { RemeasureCard } from '../results/RemeasureCard'
+import { StageContext } from '../../lib/stage'
+
+// 段階の物が変わる操作 (一式を作る, 登録する, 外す, 問題をつなぐ, 外れ方を戻す, 方策の一式) ごとに,
+// 要求が通った後に onProgressChange を 1 度だけ呼ぶ
+
+/** 表の分類の一式 */
+const BUNDLE: Bundle = {
+  id: 'b1',
+  name: '解約の予測',
+  path: '/bundles/b1',
+  managed: true,
+  added_at: '2026-01-01T00:00:00',
+  ok: true,
+  error: null,
+  description: {
+    path: '/bundles/b1',
+    name: 'b1',
+    created_at: null,
+    kind: 'table',
+    task: 'classification',
+    target: 'label',
+    classes: ['a', 'b'],
+    features: [],
+    text_column: null,
+    reading: { loader: 'csv', options: {} },
+    steps: [],
+    item_steps: [],
+    model: { name: 'm', inputs: {}, output: null, kind: 'logits' },
+    run: null,
+    conclusion: {},
+    check: null,
+    notes: [],
+    format_version: 3,
+    role: 'predict',
+    output: { form: 'class' },
+    column_output: true,
+    target_info: { kind: 'column' },
+    items: null,
+  } as unknown as Description,
+  uses_problem: true,
+}
+
+/** つないでいない一式の問題の状態 */
+const UNLINKED: ProblemState = {
+  path: null,
+  problem_id: null,
+  linked: null,
+  error: null,
+  hint: null,
+  hint_note: null,
+  hint_project: false,
+}
+
+/** つないだ (が読めない) 問題の状態. 「つなぎを外す」を出す */
+const LINKED: ProblemState = { ...UNLINKED, path: '/p/problem.yaml', error: '読めません' }
+
+const EXPERIMENTS: ExperimentList = {
+  problems: '/problems',
+  projects: 1,
+  truncated: false,
+  experiments: [
+    {
+      path: '/project-a/outputs/run/1/inference',
+      project: '/project-a',
+      problem: '解約の予測',
+      problem_ids: ['aaaa'],
+      experiment: 'run/1',
+      modified: '2026-01-02T00:00:00',
+      bundle_id: null,
+    },
+  ],
+}
+
+const PREVIEW: ReadyPreview = {
+  library: 'torchvision',
+  model: 'resnet18',
+  weights: 'IMAGENET1K_V1',
+  classes: ['tench'],
+  input: 'image',
+  preprocess: { resize: 256, crop: 224, interpolation: 'bilinear', mean: [0], std: [1] },
+  url: 'https://example.com/w.pth',
+  file: 'w.pth',
+  license: {
+    license: 'mit',
+    status: 'ok',
+    redistributable: true,
+    gated: false,
+    alert: false,
+    message: 'ライセンス: MIT',
+    source: 'test',
+    url: null,
+  },
+}
+
+const POLICY = {
+  id: 'p1',
+  name: 'cartpole',
+  path: '/outputs/cartpole/policy',
+  added_at: '2026-01-01T00:00:00',
+  ok: false,
+  error: 'x',
+  unused_keys: [],
+  spec: null,
+} as unknown as Policy
+
+const RESULT: Result = {
+  id: 'r1',
+  bundle: { name: '来店数', path: '/bundles/shop' },
+  bundle_id: 'b1',
+  source: 'past.csv',
+  created_at: null,
+  task: 'regression',
+  summary: null,
+  sentences: [],
+  columns: ['a', 'visitors', 'prediction'],
+  has_target: true,
+}
+
+const REMEASURE: Remeasure = {
+  rows: 10,
+  before: { coverage: { '80': 0.8, '90': 0.9 } },
+  sentences: [],
+  written: true,
+  copied_to: null,
+}
+
+const A = vi.hoisted(() => {
+  const bundleDescribed: { current: unknown } = { current: null }
+  return {
+    bundleDescribed,
+    registerBundle: vi.fn(),
+    addSamples: vi.fn(),
+    createBundle: vi.fn(),
+    createReadyBundle: vi.fn(),
+    deleteBundle: vi.fn(),
+    restoreUncertainty: vi.fn(),
+    linkProblem: vi.fn(),
+    registerPolicy: vi.fn(),
+    deletePolicy: vi.fn(),
+    remeasure: vi.fn(),
+    bundleProblem: vi.fn(),
+    browse: vi.fn(),
+  }
+})
+
+vi.mock('../../api/client', async () =>
+  (await import('../../test/mockClient')).mockClient({
+    api: {
+      info: () => Promise.resolve({ ready_libraries: ['torchvision'], procedures: [] }),
+      bundles: () => Promise.resolve([]),
+      bundle: () => Promise.resolve(A.bundleDescribed.current),
+      results: () => Promise.resolve([]),
+      progress: () => Promise.resolve({ state: 'none', summary: '', back: null }),
+      experiments: () => Promise.resolve(EXPERIMENTS),
+      policyExperiments: () => Promise.resolve(EXPERIMENTS),
+      policies: () => Promise.resolve([]),
+      policy: () => Promise.resolve(POLICY),
+      policyResults: () => Promise.resolve([]),
+      readyPreview: () => Promise.resolve(PREVIEW),
+      browse: (path: string) => A.browse(path),
+      describeDataset: () => Promise.resolve({ format_version: 1 }),
+      projectProblem: () => Promise.resolve({ usable: true, reason: null }),
+      registerBundle: (...args: unknown[]) => A.registerBundle(...args),
+      addSamples: () => A.addSamples(),
+      createBundle: (...args: unknown[]) => A.createBundle(...args),
+      createReadyBundle: (...args: unknown[]) => A.createReadyBundle(...args),
+      deleteBundle: (...args: unknown[]) => A.deleteBundle(...args),
+      restoreUncertainty: (...args: unknown[]) => A.restoreUncertainty(...args),
+      linkProblem: (...args: unknown[]) => A.linkProblem(...args),
+      bundleProblem: (...args: unknown[]) => A.bundleProblem(...args),
+      registerPolicy: (...args: unknown[]) => A.registerPolicy(...args),
+      deletePolicy: (...args: unknown[]) => A.deletePolicy(...args),
+      remeasure: (...args: unknown[]) => A.remeasure(...args),
+    },
+  }),
+)
+
+/** 殻の下の形で, 進みの知らせを数えながら描く */
+function renderIn(element: React.ReactNode, path: string, route: string) {
+  const onProgressChange = vi.fn()
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  render(
+    <QueryClientProvider client={client}>
+      <StageContext.Provider
+        value={{ project: null, onProjectChange: vi.fn(), embedded: true, onProgressChange }}
+      >
+        <MemoryRouter initialEntries={[route]}>
+          <Routes>
+            <Route path={path} element={element} />
+            <Route path="*" element={<p>移った先</p>} />
+          </Routes>
+        </MemoryRouter>
+      </StageContext.Provider>
+    </QueryClientProvider>,
+  )
+  return onProgressChange
+}
+
+beforeEach(() => {
+  HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
+    this.setAttribute('open', '')
+  }
+  vi.spyOn(window, 'confirm').mockReturnValue(true)
+  A.bundleDescribed.current = BUNDLE
+  A.bundleProblem.mockResolvedValue(UNLINKED)
+  A.registerBundle.mockResolvedValue(BUNDLE)
+  A.createReadyBundle.mockResolvedValue(BUNDLE)
+  A.deleteBundle.mockResolvedValue(undefined)
+  A.deletePolicy.mockResolvedValue(undefined)
+  A.registerPolicy.mockResolvedValue(POLICY)
+  A.linkProblem.mockResolvedValue(UNLINKED)
+  A.restoreUncertainty.mockResolvedValue(BUNDLE)
+  A.remeasure.mockImplementation((_id: string, write: boolean) =>
+    Promise.resolve({ ...REMEASURE, written: write }),
+  )
+  A.browse.mockResolvedValue({
+    path: '/b',
+    parent: null,
+    home: '/b',
+    entries: [],
+    truncated: false,
+  })
+})
+
+afterEach(() => {
+  cleanup()
+  vi.clearAllMocks()
+  vi.restoreAllMocks()
+})
+
+/** 1 度だけ呼ばれたことを待って確かめる (後からもう 1 度呼ばれないことも見る) */
+async function calledOnce(onProgressChange: ReturnType<typeof vi.fn>) {
+  await waitFor(() => expect(onProgressChange).toHaveBeenCalledTimes(1))
+  // 残りの更新を流し切っても増えない
+  await act(async () => {})
+  expect(onProgressChange).toHaveBeenCalledTimes(1)
+}
+
+describe('段階の物が変わったときの onProgressChange', () => {
+  it('見本の一式を入れると 1 度呼び, 足した一式が無ければ呼ばない', async () => {
+    A.addSamples.mockResolvedValueOnce([BUNDLE]).mockResolvedValueOnce([])
+    const onProgressChange = renderIn(<BundlesPage />, '/', '/')
+    fireEvent.click(await screen.findByRole('button', { name: '見本の一式を入れる' }))
+    await calledOnce(onProgressChange)
+    fireEvent.click(screen.getByRole('button', { name: '見本の一式を入れる' }))
+    await screen.findByText(/既に入っています/)
+    expect(onProgressChange).toHaveBeenCalledTimes(1)
+  })
+
+  it('既製のモデルから一式を作ると 1 度呼ぶ', async () => {
+    const onProgressChange = renderIn(<BundlesPage />, '/', '/')
+    fireEvent.click(await screen.findByRole('button', { name: '既製のモデルから作る' }))
+    await screen.findByText('1 種類')
+    fireEvent.click(screen.getByRole('button', { name: '作って登録' }))
+    await calledOnce(onProgressChange)
+  })
+
+  it('学習の結果から一式を作ると 1 度呼ぶ', async () => {
+    A.createBundle.mockResolvedValue(BUNDLE)
+    const onProgressChange = renderIn(<BundlesPage />, '/', '/')
+    fireEvent.click(await screen.findByRole('button', { name: '学習の結果から作る' }))
+    fireEvent.change(await screen.findByLabelText('名前'), { target: { value: 'm' } })
+    fireEvent.change(screen.getByLabelText('モデルの定義 (YAML か JSON)'), {
+      target: { value: '/s.yaml' },
+    })
+    fireEvent.change(screen.getByLabelText('実験のディレクトリか重みのファイル'), {
+      target: { value: '/run' },
+    })
+    fireEvent.change(screen.getByLabelText('データセット (dataset.yaml を持つディレクトリ)'), {
+      target: { value: '/a' },
+    })
+    const submit = screen.getByRole('button', { name: '作る' })
+    await waitFor(() => expect(submit).toBeEnabled())
+    fireEvent.click(submit)
+    await calledOnce(onProgressChange)
+  })
+
+  it('実験の一覧から登録すると 1 度呼ぶ', async () => {
+    const onProgressChange = renderIn(<BundlesPage />, '/', '/')
+    fireEvent.click(await screen.findByRole('button', { name: '実験の一覧から登録' }))
+    fireEvent.click(await screen.findByRole('button', { name: '解約の予測 (run/1) を登録' }))
+    await calledOnce(onProgressChange)
+    expect(A.registerBundle).toHaveBeenCalled()
+  })
+
+  it('場所で登録すると 1 度呼ぶ', async () => {
+    const onProgressChange = renderIn(<BundlesPage />, '/', '/')
+    fireEvent.click(await screen.findByRole('button', { name: '場所で登録' }))
+    const dialog = await screen.findByRole('dialog')
+    fireEvent.change(within(dialog).getByLabelText('パス'), { target: { value: '/b' } })
+    fireEvent.submit(within(dialog).getByLabelText('パス'))
+    await waitFor(() => expect(A.browse).toHaveBeenCalledWith('/b'))
+    fireEvent.click(await within(dialog).findByRole('button', { name: 'このディレクトリを選ぶ' }))
+    fireEvent.click(within(dialog).getByRole('button', { name: '選ぶ' }))
+    await calledOnce(onProgressChange)
+  })
+
+  it('一式の登録を外す (消す) と 1 度呼ぶ', async () => {
+    const onProgressChange = renderIn(<BundlePage />, '/bundles/:id', '/bundles/b1')
+    fireEvent.click(await screen.findByRole('button', { name: '消す' }))
+    await calledOnce(onProgressChange)
+    expect(A.deleteBundle).toHaveBeenCalled()
+  })
+
+  it('問題をつなぐと 1 度呼ぶ', async () => {
+    const onProgressChange = renderIn(<BundlePage />, '/bundles/:id', '/bundles/b1')
+    fireEvent.change(await screen.findByLabelText(/^問題 \(problem.yaml/), {
+      target: { value: '/p/problem.yaml' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'つなぐ' }))
+    await calledOnce(onProgressChange)
+  })
+
+  it('問題のつなぎを外すと 1 度呼ぶ', async () => {
+    A.bundleProblem.mockResolvedValue(LINKED)
+    const onProgressChange = renderIn(<BundlePage />, '/bundles/:id', '/bundles/b1')
+    fireEvent.click(await screen.findByRole('button', { name: 'つなぎを外す' }))
+    await calledOnce(onProgressChange)
+  })
+
+  it('外れ方を作ったときの記録に戻すと 1 度呼ぶ', async () => {
+    A.bundleDescribed.current = {
+      ...BUNDLE,
+      description: { ...BUNDLE.description, uncertainty: { restorable: true } },
+    }
+    const onProgressChange = renderIn(<BundlePage />, '/bundles/:id', '/bundles/b1')
+    fireEvent.click(await screen.findByRole('button', { name: /作ったときの記録に戻す/ }))
+    await calledOnce(onProgressChange)
+  })
+
+  it('外れ方を一式に書き戻すと 1 度呼ぶが, 確かめるだけでは呼ばない', async () => {
+    const onProgressChange = renderIn(
+      <RemeasureCard result={RESULT} bundleAlive forecastable={false} groupColumns={[]} />,
+      '/',
+      '/',
+    )
+    fireEvent.click(screen.getByRole('button', { name: '確かめる' }))
+    await screen.findByRole('button', { name: '一式に書き戻す' })
+    expect(onProgressChange).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: '一式に書き戻す' }))
+    await calledOnce(onProgressChange)
+  })
+
+  it('方策の一式を登録すると 1 度呼び, 外すと 1 度呼ぶ', async () => {
+    const registered = renderIn(<PoliciesPage />, '/', '/')
+    fireEvent.click(await screen.findByRole('button', { name: '実験の一覧から登録' }))
+    fireEvent.click(await screen.findByRole('button', { name: '解約の予測 (run/1) を登録' }))
+    await calledOnce(registered)
+    cleanup()
+    const removed = renderIn(<PolicyPage />, '/policies/:id', '/policies/p1')
+    fireEvent.click(await screen.findByRole('button', { name: '登録を外す' }))
+    await calledOnce(removed)
+  })
+
+  it('要求が失敗したときは呼ばない', async () => {
+    A.deleteBundle.mockRejectedValue(new Error('失敗'))
+    const onProgressChange = renderIn(<BundlePage />, '/bundles/:id', '/bundles/b1')
+    fireEvent.click(await screen.findByRole('button', { name: '消す' }))
+    await screen.findByRole('alert')
+    expect(A.deleteBundle).toHaveBeenCalled()
+    expect(onProgressChange).not.toHaveBeenCalled()
+  })
+})
