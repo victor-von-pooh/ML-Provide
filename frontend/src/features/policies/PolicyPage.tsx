@@ -15,6 +15,7 @@ import {
   spaceSize,
   STATUS_LABELS,
 } from '../../lib/policy'
+import { useStage } from '../../lib/stage'
 import { BatchCard } from './PolicyResults'
 
 /** 範囲の並び (null は制限なし) の見せ方 */
@@ -136,6 +137,7 @@ export function PolicyPage() {
   const { id = '' } = useParams()
   const navigate = useNavigate()
   const client = useQueryClient()
+  const { onProgressChange } = useStage()
   const policy = useQuery({ queryKey: ['policies', id], queryFn: () => api.policy(id) })
   const remove = useMutation({
     mutationFn: () => api.deletePolicy(id),
@@ -143,6 +145,7 @@ export function PolicyPage() {
       client.removeQueries({ queryKey: ['policies', id] })
       client.invalidateQueries({ queryKey: ['policies'], exact: true })
       client.invalidateQueries({ queryKey: ['progress'] })
+      onProgressChange()
       navigate('/policies')
     },
   })

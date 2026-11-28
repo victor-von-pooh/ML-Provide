@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { useApi } from '../../api/client'
 import type { Remeasure, Result } from '../../api/types'
 import { Button, Card, ErrorBox, FieldError } from '../../components/common'
+import { useStage } from '../../lib/stage'
 
 /** 書き戻す前の確かめ (登録した場所のファイルを書き換えるため) */
 const SAVE_CONFIRM =
@@ -32,6 +33,7 @@ export function RemeasureCard({
 }) {
   const api = useApi()
   const client = useQueryClient()
+  const { onProgressChange } = useStage()
   // 最後に終わった確かめか書き戻しの結果と, そのときの段の数と時刻の列
   // (書き戻しは確かめたときの入力で行う)
   const [shown, setShown] = useState<{ view: Remeasure; inputs: Inputs } | null>(null)
@@ -67,6 +69,7 @@ export function RemeasureCard({
       // 一式の説明 (外れ方の記録) を読み直す
       client.invalidateQueries({ queryKey: ['bundles'] })
       client.invalidateQueries({ queryKey: ['progress'] })
+      onProgressChange()
     },
   })
   // 入力を変えたら, 前の結果と誤りを消す
