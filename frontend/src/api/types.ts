@@ -1061,6 +1061,14 @@ export interface ProjectProblem {
   reason: string | null
 }
 
+/** 推論の段階の進み (`GET /api/progress`) */
+export interface StageProgress {
+  state: 'skip' | 'blocked' | 'stale' | 'done' | 'none'
+  summary: string
+  /** 戻る段階の鍵 (`blocked` は `train` か `problem`, `stale` は `problem`, 他は null) */
+  back: 'train' | 'problem' | null
+}
+
 export interface DecisionCount {
   decision: string
   count: number

@@ -4,7 +4,7 @@ import { BrowserRouter } from 'react-router'
 
 import { App } from './App'
 import { ApiContext, ApiError, createApi } from './api/client'
-import { StageContext, type StageValue } from './lib/stage'
+import { StageContext, type StageKey, type StageValue } from './lib/stage'
 import { ThemeProvider } from './lib/theme'
 
 /** 推論の段階の画面の根の部品の props (殻と単独で同じ形) */
@@ -21,7 +21,16 @@ export interface StageAppProps {
   onProjectsChange: () => void
   /** 殻の下に載せたか (アプリの名前と明暗の切り替えを出さず, 明暗は読むだけにする) */
   embedded: boolean
+  /** 段階をまたいで移ってほしいときに呼ぶ (単独では渡さない) */
+  onStageChange?: (stage: StageKey) => void
+  /** 次の段階の行き先 (推論は最後の段階なので使わない. 単独では渡さない) */
+  nextStage?: StageKey | null
+  /** 段階の物が変わったときに呼ぶ (単独では渡さない. 今は呼ばない) */
+  onProgressChange?: () => void
 }
+
+/** 単独で何もしない onProgressChange */
+const noop = () => {}
 
 /** 部品ごとの TanStack Query の client */
 function makeQueryClient(): QueryClient {
@@ -42,12 +51,28 @@ function makeQueryClient(): QueryClient {
  * 自分のルーター (basename の下) と TanStack Query の client を持つ. 単独では main.tsx が
  * 既定の値 (basename `""`, apiBase `/api`, project null, embedded false) で描く
  */
-export function StageApp({ basename, apiBase, project, onProjectChange, embedded }: StageAppProps) {
+export function StageApp({
+  basename,
+  apiBase,
+  project,
+  onProjectChange,
+  embedded,
+  onStageChange,
+  nextStage,
+  onProgressChange,
+}: StageAppProps) {
   const [queryClient] = useState(makeQueryClient)
   const api = useMemo(() => createApi(apiBase), [apiBase])
   const stage = useMemo<StageValue>(
-    () => ({ project, onProjectChange, embedded }),
-    [project, onProjectChange, embedded],
+    () => ({
+      project,
+      onProjectChange,
+      embedded,
+      onStageChange,
+      nextStage,
+      onProgressChange: onProgressChange ?? noop,
+    }),
+    [project, onProjectChange, embedded, onStageChange, nextStage, onProgressChange],
   )
   return (
     <ThemeProvider readOnly={embedded}>

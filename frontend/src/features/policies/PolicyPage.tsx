@@ -142,6 +142,7 @@ export function PolicyPage() {
     onSuccess: () => {
       client.removeQueries({ queryKey: ['policies', id] })
       client.invalidateQueries({ queryKey: ['policies'], exact: true })
+      client.invalidateQueries({ queryKey: ['progress'] })
       navigate('/policies')
     },
   })

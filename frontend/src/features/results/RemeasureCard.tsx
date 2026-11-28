@@ -66,6 +66,7 @@ export function RemeasureCard({
       setShown({ view, inputs })
       // 一式の説明 (外れ方の記録) を読み直す
       client.invalidateQueries({ queryKey: ['bundles'] })
+      client.invalidateQueries({ queryKey: ['progress'] })
     },
   })
   // 入力を変えたら, 前の結果と誤りを消す

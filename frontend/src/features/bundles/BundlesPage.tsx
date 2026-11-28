@@ -10,7 +10,7 @@ import { Button, Card, EmptyState, ErrorBox, PageHeader, Spinner } from '../../c
 import { formatNumber, KIND_LABELS, TASK_LABELS } from '../../lib/format'
 import { FORM_LABELS, isColumnOutput, ROLE_LABELS } from '../../lib/outputs'
 import { classesText } from '../../lib/ready'
-import { useStage } from '../../lib/stage'
+import { STAGE_NAMES, useStage } from '../../lib/stage'
 import { CreateBundleDialog } from './CreateBundleDialog'
 import { ExperimentsDialog } from './ExperimentsDialog'
 import { ReadyBundleDialog } from './ReadyBundleDialog'
@@ -52,7 +52,16 @@ export function BundlesPage() {
   const [dialog, setDialog] = useState<'register' | 'experiments' | 'create' | 'ready' | null>(null)
   // 殻で問題を選んでいれば, その問題の一式に絞る (他の一式は「全ての一式を出す」で出す)
   // 問題は, つないだ問題か出どころ (問題が記録したプロジェクトの実験の中) で合わせる
-  const { project } = useStage()
+  const { project, onStageChange } = useStage()
+  // 学習が要る問題で一式も一式を持つ実験も無いとき (進みの blocked の戻り先が学習・評価) は,
+  // 学習・評価の段階を名指す. 進みを読めなければ出さない
+  const progress = useQuery({
+    queryKey: ['progress', project],
+    queryFn: () => api.progress(project ?? ''),
+    enabled: project !== null,
+  })
+  const needsTrain =
+    project !== null && progress.data?.state === 'blocked' && progress.data.back === 'train'
   const [showAll, setShowAll] = useState(false)
   const [allFor, setAllFor] = useState(project)
   if (allFor !== project) {
@@ -73,19 +82,25 @@ export function BundlesPage() {
     onSuccess: (bundle) => {
       setDialog(null)
       client.invalidateQueries({ queryKey: ['bundles'] })
+      client.invalidateQueries({ queryKey: ['progress'] })
       client.invalidateQueries({ queryKey: ['experiments'] })
       navigate(`/bundles/${bundle.id}`)
     },
   })
   const samples = useMutation({
     mutationFn: api.addSamples,
-    onSuccess: () => client.invalidateQueries({ queryKey: ['bundles'] }),
+    onSuccess: () => {
+      client.invalidateQueries({ queryKey: ['bundles'] })
+      client.invalidateQueries({ queryKey: ['progress'] })
+      client.invalidateQueries({ queryKey: ['progress'] })
+    },
   })
   // 全て登録済みで何も足さなかった場合の知らせ
   const nothingAdded = samples.isSuccess && samples.data.length === 0
   const opened = (bundle: Bundle) => {
     setDialog(null)
     client.invalidateQueries({ queryKey: ['bundles'] })
+    client.invalidateQueries({ queryKey: ['progress'] })
     // 作るときに問題をつなげなかった理由は, 一式の画面で知らせる
     navigate(`/bundles/${bundle.id}`, {
       state: bundle.problem_note ? { problemNote: bundle.problem_note } : null,
@@ -129,6 +144,19 @@ export function BundlesPage() {
         subtitle="学習したモデル, 前処理, 重みをまとめたもの. 選んで新しいデータを推論します"
         actions={actions}
       />
+      {needsTrain && (
+        <Card tone="warning" className="mb-4">
+          <p role="status" className="text-sm">
+            選んだ問題の一式も, 一式を持つ実験もありません. 推論には学習した結果が要るので, 先に
+            {STAGE_NAMES.train}の段階で学習します.
+          </p>
+          {onStageChange !== undefined && (
+            <Button variant="primary" className="mt-3" onClick={() => onStageChange('train')}>
+              {STAGE_NAMES.train}の段階へ
+            </Button>
+          )}
+        </Card>
+      )}
       {register.isPending && <Spinner label="一式を確かめています" />}
       {nothingAdded && (
         <p role="status" className="mb-4 text-sm text-ink-2">
