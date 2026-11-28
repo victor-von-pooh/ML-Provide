@@ -22,6 +22,7 @@ import type {
   PriceRows,
   ProblemState,
   ProjectProblem,
+  StageProgress,
   ReadyCreateBody,
   ReadyPreview,
   Remeasure,
@@ -93,6 +94,9 @@ export function createApi(base: string) {
     /** 殻で選んだ問題を, 学習の結果から作る一式につなげるか */
     projectProblem: (project: string) =>
       request<ProjectProblem>(`${base}/project-problem${projectQuery(project)}`),
+    /** 殻で選んだ問題の推論の段階の進み */
+    progress: (project: string) =>
+      request<StageProgress>(`${base}/progress?problem=${encodeURIComponent(project)}`),
     readyPreview: (library: string, model: string, weights: string) =>
       request<ReadyPreview>(
         `${base}/ready/preview?${new URLSearchParams({ library, model, weights }).toString()}`,

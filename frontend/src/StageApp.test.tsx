@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { Bundle, Description, ExperimentList, ProblemState } from './api/types'
+import type { Bundle, Description, ExperimentList, ProblemState, StageProgress } from './api/types'
 import { ThemeProvider } from './lib/theme'
 import { useTheme } from './lib/themeContext'
 import { StageApp, type StageAppProps } from './StageApp'
@@ -91,8 +91,13 @@ const EXPERIMENTS: ExperimentList = {
  *
  * @param linkedId - つないだ後に返す問題の設定の識別子 (置き場の外なら null)
  * @param bundles - 一式の一覧
+ * @param progress - 進みの応答 (null は読めない)
  */
-function stubApi(linkedId: string | null = null, bundles: Bundle[] = [BUNDLE]) {
+function stubApi(
+  linkedId: string | null = null,
+  bundles: Bundle[] = [BUNDLE],
+  progress: StageProgress | null = null,
+) {
   const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input)
     const method = init?.method ?? 'GET'
@@ -102,6 +107,8 @@ function stubApi(linkedId: string | null = null, bundles: Bundle[] = [BUNDLE]) {
     if (path === '/info') return new Promise<Response>(() => {})
     if (path === '/bundles' && method === 'GET') return Response.json(bundles)
     if (path === '/bundles/b1') return Response.json(BUNDLE)
+    if (path === '/progress')
+      return progress ? Response.json(progress) : new Response(null, { status: 404 })
     if (path === '/results') return Response.json([])
     if (path === '/project-problem') return Response.json({ usable: true, reason: null })
     if (path === '/experiments') {
@@ -164,7 +171,60 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+/** 学習が要るのに一式も一式を持つ実験も無い進み */
+const NEEDS_TRAIN: StageProgress = {
+  state: 'blocked',
+  summary: '一式も一式を持つ実験もありません',
+  back: 'train',
+}
+
 describe('StageApp', () => {
+  it('学習が足りないときに, 学習・評価の段階を名指す文と, 押すと移るボタンを出す', async () => {
+    const fetchMock = stubApi(null, [], NEEDS_TRAIN)
+    const onStageChange = vi.fn()
+    renderStage({ project: 'aaaa', onStageChange, nextStage: null })
+    expect(await screen.findByText(/学習・評価の段階で学習します/)).toBeInTheDocument()
+    expect(fetchMock.mock.calls.map(([input]) => String(input))).toContain(
+      '/api/infer/progress?problem=aaaa',
+    )
+    fireEvent.click(screen.getByRole('button', { name: '学習・評価の段階へ' }))
+    expect(onStageChange).toHaveBeenCalledExactlyOnceWith('train')
+  })
+
+  it('単独 (onStageChange が無い) では文だけを出し, ボタンは出さない', async () => {
+    stubApi(null, [], NEEDS_TRAIN)
+    renderStage({ project: 'aaaa', embedded: false })
+    expect(await screen.findByText(/学習・評価の段階で学習します/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '学習・評価の段階へ' })).not.toBeInTheDocument()
+  })
+
+  it('学習が足りるか, 戻り先が学習でないか, 問題が無いときは出さない', async () => {
+    for (const progress of [
+      { state: 'none', summary: '', back: null },
+      { state: 'blocked', summary: '', back: 'problem' },
+      { state: 'skip', summary: '', back: null },
+    ] satisfies StageProgress[]) {
+      const fetchMock = stubApi(null, [BUNDLE], progress)
+      renderStage({ project: 'aaaa', onStageChange: vi.fn() })
+      await screen.findByText(/選んだ問題の一式がありません/)
+      await waitFor(() =>
+        expect(fetchMock.mock.calls.map(([i]) => String(i))).toContain(
+          '/api/infer/progress?problem=aaaa',
+        ),
+      )
+      await new Promise((resolve) => setTimeout(resolve, 20))
+      expect(screen.queryByText(/学習・評価の段階で学習します/)).not.toBeInTheDocument()
+      cleanup()
+    }
+    const fetchMock = stubApi(null, [BUNDLE], NEEDS_TRAIN)
+    renderStage({ project: null, onStageChange: vi.fn() })
+    await screen.findByRole('link', { name: '解約の予測' })
+    expect(screen.queryByText(/学習・評価の段階で学習します/)).not.toBeInTheDocument()
+    expect(fetchMock.mock.calls.map(([i]) => String(i)).some((u) => u.includes('/progress'))).toBe(
+      false,
+    )
+  })
+
   it('API を全て apiBase の下に呼び, 経路を basename の下に置く', async () => {
     const fetchMock = stubApi()
     renderStage()
