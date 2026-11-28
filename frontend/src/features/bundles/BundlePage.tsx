@@ -1787,6 +1787,7 @@ export function BundlePage() {
       client.removeQueries({ queryKey: ['bundles', id] })
       client.removeQueries({ queryKey: ['bundle-problem', id] })
       client.invalidateQueries({ queryKey: ['bundles'], exact: true })
+      client.invalidateQueries({ queryKey: ['progress'] })
       navigate('/')
     },
   })
@@ -1973,7 +1974,11 @@ function RestoreButton({ bundle }: { bundle: Bundle }) {
   const client = useQueryClient()
   const restore = useMutation({
     mutationFn: () => api.restoreUncertainty(bundle.id),
-    onSuccess: () => client.invalidateQueries({ queryKey: ['bundles'] }),
+    onSuccess: () => {
+      client.invalidateQueries({ queryKey: ['bundles'] })
+      client.invalidateQueries({ queryKey: ['progress'] })
+      client.invalidateQueries({ queryKey: ['progress'] })
+    },
   })
   return (
     <div className="mt-2">

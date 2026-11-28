@@ -29,6 +29,9 @@ export interface StageAppProps {
   onProgressChange?: () => void
 }
 
+/** 単独で何もしない onProgressChange */
+const noop = () => {}
+
 /** 部品ごとの TanStack Query の client */
 function makeQueryClient(): QueryClient {
   return new QueryClient({
@@ -56,12 +59,20 @@ export function StageApp({
   embedded,
   onStageChange,
   nextStage,
+  onProgressChange,
 }: StageAppProps) {
   const [queryClient] = useState(makeQueryClient)
   const api = useMemo(() => createApi(apiBase), [apiBase])
   const stage = useMemo<StageValue>(
-    () => ({ project, onProjectChange, embedded, onStageChange, nextStage }),
-    [project, onProjectChange, embedded, onStageChange, nextStage],
+    () => ({
+      project,
+      onProjectChange,
+      embedded,
+      onStageChange,
+      nextStage,
+      onProgressChange: onProgressChange ?? noop,
+    }),
+    [project, onProjectChange, embedded, onStageChange, nextStage, onProgressChange],
   )
   return (
     <ThemeProvider readOnly={embedded}>

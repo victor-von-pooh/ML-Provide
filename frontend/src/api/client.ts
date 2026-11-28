@@ -22,7 +22,6 @@ import type {
   PriceRows,
   ProblemState,
   ProjectProblem,
-  StageProgress,
   ReadyCreateBody,
   ReadyPreview,
   Remeasure,
@@ -33,6 +32,7 @@ import type {
   RowReason,
   Rows,
   Rules,
+  StageProgress,
   TestSplit,
   TreatedRows,
 } from './types'

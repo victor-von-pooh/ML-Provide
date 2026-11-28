@@ -38,6 +38,7 @@ export function ProblemCard({
       if (next.problem_id !== null)
         client.setQueryData(['bundle-problem', bundleId, next.problem_id], next)
       client.invalidateQueries({ queryKey: ['bundles'] })
+      client.invalidateQueries({ queryKey: ['progress'] })
       // 置き場の別の問題をつないだら, 殻の選びをそれにする (同じ識別子と,
       // 置き場の外の問題では知らせない)
       if (next.problem_id !== null && next.problem_id !== project) {

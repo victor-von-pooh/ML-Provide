@@ -105,9 +105,9 @@ ML-Inference と ML-Quest は submodule. 形の決まりを 2 か所に持たな
 | `onProjectChange` | `(project: string \| null) => void` | 一式に置き場の別の問題をつないだときに, その識別子で呼ぶ (下の「殻で選んだ問題」) | 何もしない |
 | `onProjectsChange` | `() => void` | 問題の一覧が変わったときに呼ぶ. このアプリは問題を作らず消さないので呼ばない | 何もしない |
 | `embedded` | `boolean` | 殻の下か. true なら左の欄のアプリの名前と明暗の切り替えを出さない (左の欄の「推論の一式」, 「結果」, 「方策の一式」は出す) | `false` |
-| `onStageChange` | `((stage: StageKey) => void) \| undefined` | 学習・評価の段階へ戻るボタン (下の「殻で選んだ問題」) で `'train'` を呼ぶ. 無ければボタンを出さずに文だけを出す | 無し |
-| `nextStage` | `StageKey \| null \| undefined` | 次の段階の行き先. 推論は最後の段階なので使わない (殻は全ての段階に同じ props を渡すため, 型だけ受ける) | 無し |
-| `onProgressChange` | `(() => void) \| undefined` | 型だけ受け, 今は呼ばない | 無し |
+| `onStageChange` | `((stage: StageKey) => void) \| undefined` | 学習・評価の段階へ戻るボタン (下の「殻で選んだ問題」) で `'train'` を呼ぶ. 無ければボタンを出さずに文だけを出す | 渡さない |
+| `nextStage` | `StageKey \| null \| undefined` | 次の段階の行き先. 推論は最後の段階なので使わない (殻は全ての段階に同じ props を渡すため, 型だけ受ける) | 渡さない |
+| `onProgressChange` | `(() => void) \| undefined` | 段階の物が変わったときに呼ぶ. 今は呼ばない (呼ぶのは TODO.md の高) | 何もしない (渡さない) |
 
 - 部品は自分のルーター (`BrowserRouter` に `basename`) と TanStack Query の client を持つ (殻に中の作りを出さないため). API の頭は部品の中で 1 度決めて context で渡し, 画面の部品は `useApi()` で呼び出しの一式を取る (`createApi(base)`. 呼び出しごとに頭を渡し忘れないため)
 - 画面のソースでは根から始まる絶対パスを使わない. 移動は `Link` と `navigate` で `basename` の下にし, ダウンロードと画像の場所も API の頭の下に作る (殻の下では根が殻の画面を指すため). `index.html` の `/favicon.svg` は単独の起動のためのもの

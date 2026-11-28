@@ -91,12 +91,12 @@ const EXPERIMENTS: ExperimentList = {
  *
  * @param linkedId - つないだ後に返す問題の設定の識別子 (置き場の外なら null)
  * @param bundles - 一式の一覧
- * @param progress - 進みの応答 (null は読めない)
+ * @param progress - 進みの応答 (数は状態コードの誤り, 関数は読むたびに返す値, null は 404)
  */
 function stubApi(
   linkedId: string | null = null,
   bundles: Bundle[] = [BUNDLE],
-  progress: StageProgress | null = null,
+  progress: StageProgress | number | (() => StageProgress) | null = null,
 ) {
   const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input)
@@ -107,8 +107,13 @@ function stubApi(
     if (path === '/info') return new Promise<Response>(() => {})
     if (path === '/bundles' && method === 'GET') return Response.json(bundles)
     if (path === '/bundles/b1') return Response.json(BUNDLE)
-    if (path === '/progress')
-      return progress ? Response.json(progress) : new Response(null, { status: 404 })
+    if (path === '/progress') {
+      const value = typeof progress === 'function' ? progress() : progress
+      if (value === null) return new Response(null, { status: 404 })
+      if (typeof value === 'number') return new Response(null, { status: value })
+      return Response.json(value)
+    }
+    if (path === '/samples' && method === 'POST') return Response.json([])
     if (path === '/results') return Response.json([])
     if (path === '/project-problem') return Response.json({ usable: true, reason: null })
     if (path === '/experiments') {
@@ -178,6 +183,20 @@ const NEEDS_TRAIN: StageProgress = {
   back: 'train',
 }
 
+/** 進みの応答を読み終え, 画面に反映されるまで待つ */
+async function settled(fetchMock: ReturnType<typeof stubApi>) {
+  await waitFor(() =>
+    expect(fetchMock.mock.calls.map(([i]) => String(i))).toContain(
+      '/api/infer/progress?problem=aaaa',
+    ),
+  )
+  const index = fetchMock.mock.calls.findIndex(([i]) => String(i).includes('/progress'))
+  await act(async () => {
+    await fetchMock.mock.results[index]?.value
+    await Promise.resolve()
+  })
+}
+
 describe('StageApp', () => {
   it('学習が足りないときに, 学習・評価の段階を名指す文と, 押すと移るボタンを出す', async () => {
     const fetchMock = stubApi(null, [], NEEDS_TRAIN)
@@ -198,30 +217,43 @@ describe('StageApp', () => {
     expect(screen.queryByRole('button', { name: '学習・評価の段階へ' })).not.toBeInTheDocument()
   })
 
-  it('学習が足りるか, 戻り先が学習でないか, 問題が無いときは出さない', async () => {
-    for (const progress of [
+  it('進みが学習の足りない状態でなければ, 応答を読み終えても出さない', async () => {
+    const cases: (StageProgress | number)[] = [
       { state: 'none', summary: '', back: null },
       { state: 'blocked', summary: '', back: 'problem' },
+      { state: 'stale', summary: '', back: 'problem' },
       { state: 'skip', summary: '', back: null },
-    ] satisfies StageProgress[]) {
+      500,
+    ]
+    for (const progress of cases) {
       const fetchMock = stubApi(null, [BUNDLE], progress)
       renderStage({ project: 'aaaa', onStageChange: vi.fn() })
       await screen.findByText(/選んだ問題の一式がありません/)
-      await waitFor(() =>
-        expect(fetchMock.mock.calls.map(([i]) => String(i))).toContain(
-          '/api/infer/progress?problem=aaaa',
-        ),
-      )
-      await new Promise((resolve) => setTimeout(resolve, 20))
+      await settled(fetchMock)
       expect(screen.queryByText(/学習・評価の段階で学習します/)).not.toBeInTheDocument()
       cleanup()
     }
+  })
+
+  it('project が無ければ進みを読まず, 文も出さない', async () => {
     const fetchMock = stubApi(null, [BUNDLE], NEEDS_TRAIN)
     renderStage({ project: null, onStageChange: vi.fn() })
     await screen.findByRole('link', { name: '解約の予測' })
     expect(screen.queryByText(/学習・評価の段階で学習します/)).not.toBeInTheDocument()
     expect(fetchMock.mock.calls.map(([i]) => String(i)).some((u) => u.includes('/progress'))).toBe(
       false,
+    )
+  })
+
+  it('一式を足したら進みを読み直し, 文が消える', async () => {
+    let progress: StageProgress = NEEDS_TRAIN
+    stubApi(null, [], () => progress)
+    renderStage({ project: 'aaaa', onStageChange: vi.fn() })
+    expect(await screen.findByText(/学習・評価の段階で学習します/)).toBeInTheDocument()
+    progress = { state: 'none', summary: '', back: null }
+    fireEvent.click(screen.getByRole('button', { name: '見本の一式を入れる' }))
+    await waitFor(() =>
+      expect(screen.queryByText(/学習・評価の段階で学習します/)).not.toBeInTheDocument(),
     )
   })
 

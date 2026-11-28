@@ -22,6 +22,7 @@ export function PoliciesPage() {
     onSuccess: (policy) => {
       setDialog(null)
       client.invalidateQueries({ queryKey: ['policies'] })
+      client.invalidateQueries({ queryKey: ['progress'] })
       client.invalidateQueries({ queryKey: ['policy-experiments'] })
       navigate(`/policies/${policy.id}`)
     },

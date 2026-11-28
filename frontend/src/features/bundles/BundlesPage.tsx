@@ -82,19 +82,25 @@ export function BundlesPage() {
     onSuccess: (bundle) => {
       setDialog(null)
       client.invalidateQueries({ queryKey: ['bundles'] })
+      client.invalidateQueries({ queryKey: ['progress'] })
       client.invalidateQueries({ queryKey: ['experiments'] })
       navigate(`/bundles/${bundle.id}`)
     },
   })
   const samples = useMutation({
     mutationFn: api.addSamples,
-    onSuccess: () => client.invalidateQueries({ queryKey: ['bundles'] }),
+    onSuccess: () => {
+      client.invalidateQueries({ queryKey: ['bundles'] })
+      client.invalidateQueries({ queryKey: ['progress'] })
+      client.invalidateQueries({ queryKey: ['progress'] })
+    },
   })
   // 全て登録済みで何も足さなかった場合の知らせ
   const nothingAdded = samples.isSuccess && samples.data.length === 0
   const opened = (bundle: Bundle) => {
     setDialog(null)
     client.invalidateQueries({ queryKey: ['bundles'] })
+    client.invalidateQueries({ queryKey: ['progress'] })
     // 作るときに問題をつなげなかった理由は, 一式の画面で知らせる
     navigate(`/bundles/${bundle.id}`, {
       state: bundle.problem_note ? { problemNote: bundle.problem_note } : null,
@@ -140,7 +146,7 @@ export function BundlesPage() {
       />
       {needsTrain && (
         <Card tone="warning" className="mb-4">
-          <p className="text-sm">
+          <p role="status" className="text-sm">
             選んだ問題の一式も, 一式を持つ実験もありません. 推論には学習した結果が要るので, 先に
             {STAGE_NAMES.train}の段階で学習します.
           </p>

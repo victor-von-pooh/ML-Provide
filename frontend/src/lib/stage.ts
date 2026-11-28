@@ -24,12 +24,15 @@ export interface StageValue {
   onStageChange?: (stage: StageKey) => void
   /** 次の段階の行き先 (推論は最後の段階なので使わない. 単独では無い) */
   nextStage?: StageKey | null
+  /** 段階の物が変わったときに呼ぶ (単独では何もしない) */
+  onProgressChange: () => void
 }
 
 export const StageContext = createContext<StageValue>({
   project: null,
   onProjectChange: () => {},
   embedded: false,
+  onProgressChange: () => {},
 })
 
 /** 根の部品が受け取った, 殻とのやり取りを使う */
