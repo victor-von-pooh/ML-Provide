@@ -53,13 +53,14 @@ class Store:
 
         return path
 
-    def read(self) -> list[dict[str, Any]]:
+    def read(self, quarantine: bool = True) -> list[dict[str, Any]]:
         """
         登録した一式の一覧を読む関数
 
         Parameters
         ----------
-        None
+        quarantine: bool = True
+            壊れたファイルを .bak に退避するか (偽なら何も書かない)
 
         Returns
         ----------
@@ -72,6 +73,8 @@ class Store:
         except FileNotFoundError:
             return []
         except (OSError, ValueError):
+            if not quarantine:
+                return []
             try:
                 self.bundles_path.replace(self.bundles_path.with_suffix(".bak"))
             except OSError:
