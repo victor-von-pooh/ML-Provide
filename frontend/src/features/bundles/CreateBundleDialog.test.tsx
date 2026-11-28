@@ -60,7 +60,12 @@ function renderDialog(project: string | null = null) {
   render(
     <QueryClientProvider client={client}>
       <StageContext.Provider
-        value={{ project, onProjectChange: vi.fn(), embedded: project !== null }}
+        value={{
+          project,
+          onProjectChange: vi.fn(),
+          embedded: project !== null,
+          onProgressChange: vi.fn(),
+        }}
       >
         <CreateBundleDialog onClose={vi.fn()} onCreated={vi.fn()} />
       </StageContext.Provider>
