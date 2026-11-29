@@ -93,7 +93,7 @@ describe('方策の一式の画面', () => {
 
     fireEvent.change(field, { target: { value: '2.5, 0, 0, 0' } })
     fireEvent.click(screen.getByRole('button', { name: '行動を決める' }))
-    expect(await screen.findByText('元の制御に戻した')).toBeInTheDocument()
+    expect(await screen.findByText('元の制御に引き渡し')).toBeInTheDocument()
     expect(screen.getByText('行動なし')).toBeInTheDocument()
     expect(screen.getByText('観測の要素 0 が範囲の外 (2.5)')).toBeInTheDocument()
   })

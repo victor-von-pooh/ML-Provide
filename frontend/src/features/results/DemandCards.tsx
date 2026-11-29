@@ -423,11 +423,7 @@ function OrdersCard({ result, decided }: { result: Result; decided: OrderDecisio
                           <span className="font-semibold">{formatNumber(row.order)}</span>
                         </NumberCell>
                         <td className="px-3 py-1.5 text-xs whitespace-nowrap">
-                          {row.capped ? (
-                            <span className="text-warning-text">上限に当たった</span>
-                          ) : (
-                            ''
-                          )}
+                          {row.capped ? <span className="text-warning-text">上限に到達</span> : ''}
                         </td>
                         <NumberCell>{formatValue(row.expected_cost)}</NumberCell>
                         <NumberCell>{formatNumber(row.baseline_order)}</NumberCell>

@@ -355,7 +355,7 @@ test('日々の売上の見本に問題の設定をつなぐと, 損得, 根拠,
   const guard = replay.getByRole('group', { name: '守る指標' })
   await expect(guard).toContainText('守る指標「欠品の率」 (足りなかった行の割合)')
   await expect(guard).toContainText('10 % 以下')
-  await expect(guard).toContainText(/守れた|守れなかった/)
+  await expect(guard).toContainText(/達成|未達/)
   await expect(guard).not.toContainText('shortage_rate')
   await expect(replay).toContainText(
     /守る指標「欠品の率」\(足りなかった行の割合\) は, この方針で [\d.]+ %/,
@@ -1159,7 +1159,7 @@ test('まとめるの骨組みの実験の中に作った群分けの一式を, 
     await page.getByLabel('群で絞る').selectOption('')
     await page.getByLabel('状態で絞る').selectOption('skipped')
     await expect(rows.locator('tbody tr')).toHaveCount(1)
-    await expect(rows.locator('tbody tr').first()).toContainText('割り当てられず')
+    await expect(rows.locator('tbody tr').first()).toContainText('割り当て不可')
     await expect(rows.locator('tbody tr').first()).toContainText(
       "列 spend の値 '?' を数にできません",
     )
@@ -1248,7 +1248,7 @@ test('骨組みの学習が実験の中に書き出した方策の一式を, 実
   await page.getByRole('button', { name: 'まとめて決める' }).click()
   const bars = page.getByRole('list', { name: '守りの結果ごとの件数' })
   await expect(bars).toContainText('そのまま1 件', { timeout: 30_000 })
-  await expect(bars).toContainText('元の制御に戻した1 件')
+  await expect(bars).toContainText('元の制御に引き渡し1 件')
   await page.goto('/results')
   await page
     .locator('section', { has: page.getByRole('heading', { name: '方策の結果' }) })
@@ -1256,7 +1256,7 @@ test('骨組みの学習が実験の中に書き出した方策の一式を, 実
     .first()
     .click()
   await expect(page.getByRole('table', { name: '観測ごとの行動と守りの結果の表' })).toContainText(
-    '元の制御に戻した',
+    '元の制御に引き渡し',
   )
 
   // 一覧では登録済みと出る
@@ -1560,7 +1560,7 @@ test('需要の一式を場所で登録して推論し, 発注の数と見込み
     const limited = await ordersOf()
     for (const value of Object.values(limited)) expect(value).toBeLessThanOrEqual(1)
     await expect(
-      page.getByRole('table', { name: /^発注の数/ }).getByText('上限に当たった', { exact: true }),
+      page.getByRole('table', { name: /^発注の数/ }).getByText('上限に到達', { exact: true }),
     ).toHaveCount(capped)
     await expect(page.getByRole('heading', { name: /^意思決定/ })).toHaveCount(0)
   } finally {

@@ -68,7 +68,7 @@ describe('たどり直しの守る指標', () => {
     ).toBeInTheDocument()
     expect(within(box).getByText('12.3 %')).toBeInTheDocument()
     expect(within(box).getByText('10 % 以下')).toBeInTheDocument()
-    expect(within(box).getByText('守れなかった')).toBeInTheDocument()
+    expect(within(box).getByText('未達')).toBeInTheDocument()
     expect(box.textContent).not.toContain('shortage_rate')
     expect(screen.getByText(/この方針で 12.3 %/)).toBeInTheDocument()
   })
@@ -86,7 +86,7 @@ describe('たどり直しの守る指標', () => {
       note: '過去のデータでは数えられない. 課題の場で数える',
     })
     const box = screen.getByRole('group', { name: '守る指標' })
-    expect(within(box).getByText('数えていない')).toBeInTheDocument()
+    expect(within(box).getByText('対象外')).toBeInTheDocument()
     expect(within(box).getByText(/課題の場で数える/)).toBeInTheDocument()
   })
 

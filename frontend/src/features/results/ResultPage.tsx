@@ -608,10 +608,10 @@ function RankingCard({ result }: { result: Result }) {
           <dd className="min-w-0 break-words">
             {ranking.seen ? (
               <>
-                除いた (<span className="font-mono text-xs">{ranking.seen}</span>)
+                除外 (<span className="font-mono text-xs">{ranking.seen}</span>)
               </>
             ) : (
-              '除いていない'
+              '-'
             )}
           </dd>
         </div>

@@ -3,10 +3,10 @@ import type { PolicyAct, PolicySpace } from '../api/types'
 /** 守りの結果の名前 */
 export const STATUS_LABELS: Record<PolicyAct['status'], string> = {
   ok: 'そのまま',
-  clipped: '範囲に収めた',
-  fallback: '決めた行動にした',
-  stop: '止めた',
-  handover: '元の制御に戻した',
+  clipped: '範囲内に補正',
+  fallback: '決めた行動に切り替え',
+  stop: '停止',
+  handover: '元の制御に引き渡し',
 }
 
 /** 外れたときの動きの名前 */
