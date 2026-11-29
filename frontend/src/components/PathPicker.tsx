@@ -67,14 +67,22 @@ export function PathPicker({
           onChange={(event) => setTyped(event.target.value)}
           onKeyDown={(event) => {
             // 変換の確定の Enter では移らない. 欄の form (外側のフォーム) の送信も止める
-            if (event.key !== 'Enter' || event.nativeEvent.isComposing) return
+            if (
+              event.key !== 'Enter' ||
+              event.nativeEvent.isComposing ||
+              // Safari は確定の Enter を isComposing 偽, keyCode 229 で送ることがある
+              event.keyCode === 229
+            )
+              return
             event.preventDefault()
             go()
           }}
           placeholder={listing.data?.path ?? '~/'}
           className="h-8 flex-1 rounded-lg border border-line bg-surface px-2 font-mono text-sm"
         />
-        <Button onClick={go}>移動</Button>
+        <Button type="button" onClick={go}>
+          移動
+        </Button>
       </div>
       {missing && (
         <div className="mb-2">

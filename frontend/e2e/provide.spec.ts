@@ -59,9 +59,10 @@ test('推論するデータの対話で, パスを打って移動と Enter を�
   await expect(page.getByText('一式での評価')).toBeVisible()
   // 画面が読み直されたか (印が消える) と, 推論の要求が出たかを見る
   await page.evaluate(() => Object.assign(window, { marker: 1 }))
+  // POST とページ移動の要求
   const posts: string[] = []
   page.on('request', (request) => {
-    if (request.method() === 'POST') posts.push(request.url())
+    if (request.method() === 'POST' || request.isNavigationRequest()) posts.push(request.url())
   })
   const url = page.url()
   await page.getByRole('button', { name: '選ぶ' }).first().click()
