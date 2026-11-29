@@ -26,6 +26,7 @@ from ml_provide.cache import (
     read_bundle,
     remember_warnings,
 )
+from ml_provide.member_ids import restore_ids
 from ml_provide.previews import PREVIEW_LIMIT, array_preview, dtype_problem
 from ml_provide.problem_files import linked_guard, stored_id, uses_problem
 from ml_provide.procedures import missing_procedure, registered
@@ -1414,6 +1415,11 @@ def predict(
             ranking = ranking_meta(bundle, result, ranked) if ranked else None
         except Exception as error:
             raise user_error(error) from error
+        # 元のデータセットの分割は, 前処理で落ちた ID の列を戻す
+        ids = (
+            restore_ids(entry, source["dataset"], result["frame"])
+            if body.split is not None else None
+        )
         warned = list(bundle.cache.get("pretrained_warnings") or [])
         remember_warnings(str(entry["path"]), bundle)
     # 雑音だけの一式の入力の文 (「件数 n, 種 s」) は ML-Inference のまま
@@ -1440,6 +1446,7 @@ def predict(
         pretrained_warnings=warned,
         table_columns=table_columns(bundle),
         ranking=ranking,
+        ids=ids,
         grouping=grouping_meta(bundle, result["frame"]),
         uplift=uplift_meta(bundle),
         price=price_meta(bundle, result["frame"]),
@@ -2408,6 +2415,7 @@ def result_view(
         "artifacts": meta.get("artifacts"),
         "table_columns": meta.get("table_columns"),
         "ranking": meta.get("ranking"),
+        "ids": meta.get("ids"),
         "grouping": meta.get("grouping"),
         "uplift": meta.get("uplift"),
         "price": meta.get("price"),
