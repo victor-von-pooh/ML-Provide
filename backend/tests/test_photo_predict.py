@@ -1,14 +1,18 @@
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import ml_inference
 import numpy as np
+import pandas as pd
 import pytest
 import torch
 from fastapi.testclient import TestClient
 from ml_eda import export_dataset, load_data
 from ml_modelcontrol import build_model
 from test_ready_bundle import CLASSES, client, create_ready  # noqa: F401
+
+from ml_provide.api import top_classes
 
 # 画像の読み書き (任意の依存. 無い環境では飛ばす)
 Image = pytest.importorskip("PIL.Image")
@@ -216,3 +220,67 @@ def test_photo_predict_not_top(
     response = predict(client, bundle_id, tmp_path / "many")
     assert response.status_code == 201, response.text
     assert response.json()["top_classes"] is None
+
+
+def test_photo_name_and_suffix(
+    tmp_path: Path, client: TestClient  # noqa: F811
+) -> None:
+    """
+    写真の種類を中身で読み, 名前と拡張子が中身と合わなくても同じ結果に
+    なることを確かめる関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        一時ディレクトリ
+    client: TestClient
+        作り物の出どころを足したクライアント
+
+    Returns
+    ----------
+    None
+    """
+    image = client.post(
+        "/api/bundles", json={"path": str(image_bundle(tmp_path))}
+    )
+    assert image.status_code == 201, image.text
+    ready = create_ready(client)
+    assert ready.status_code == 201, ready.text
+    for bundle_id in (image.json()["id"], ready.json()["id"]):
+        for kind, right in (("JPEG", "photo.jpg"), ("PNG", "photo.png")):
+            # 中身に合う拡張子の結果と, 合わない拡張子と拡張子の無い名前
+            folder = tmp_path / bundle_id / kind
+            expected = predict(
+                client, bundle_id, write_photo(folder / right, kind)
+            ).json()["top_classes"]
+            assert expected
+            for name in ("photo.png" if kind == "JPEG" else "photo.jpg",
+                         "photo.bin", "photo"):
+                response = predict(
+                    client, bundle_id,
+                    write_photo(folder / "other" / name, kind)
+                )
+                assert response.status_code == 201, response.text
+                assert response.json()["top_classes"] == expected
+
+
+def test_top_classes_needs_probabilities() -> None:
+    """
+    種類ごとの確率の列が無い結果は, 上位の種類を空の並びでなく None に
+    することを確かめる関数
+
+    Returns
+    ----------
+    None
+    """
+    bundle: Any = SimpleNamespace(
+        kind="ready", task="classification", column_output=True,
+        classes=["cat", "dog"]
+    )
+    frame = pd.DataFrame({"status": ["ok"], "prediction": ["cat"]})
+    assert top_classes(bundle, frame) is None
+    frame["p:cat"], frame["p:dog"] = [0.3], [0.7]
+    assert top_classes(bundle, frame) == [
+        {"name": "dog", "probability": 0.7},
+        {"name": "cat", "probability": 0.3},
+    ]

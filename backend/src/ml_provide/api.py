@@ -1322,7 +1322,8 @@ def top_classes(
     found: Optional[list[dict[str, Any]]]
         種類の名前 (name) と確からしさ (probability) の並び (大きい順に
         TOP_CLASSES まで. 同じ値は一式の種類の順). 画像か既製のモデルの
-        分類の一式で, 1 行を予測できた結果だけ (他は None)
+        分類の一式で, 1 行を予測でき, 種類ごとの確率の列がある結果だけ
+        (他は None)
     """
     if bundle.kind not in ("image", "ready") or (
         bundle.task != "classification"
@@ -1335,6 +1336,9 @@ def top_classes(
         (str(name), float(row[f"p:{name}"])) for name in bundle.classes
         if f"p:{name}" in frame.columns
     ]
+    if not pairs:
+        # 種類ごとの確率の列が無い結果は, 上位を決められない
+        return None
     pairs.sort(key=lambda pair: -pair[1])
     found = [
         {"name": name, "probability": probability}
