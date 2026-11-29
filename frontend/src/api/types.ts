@@ -1047,6 +1047,8 @@ export interface Bundle {
   model_loaded?: boolean
   /** 問題の設定の欄を出すか (一式の種類から API が決める) */
   uses_problem?: boolean
+  /** 写真 1 枚を受け付けるか (画像の分類の一式. 殻のスマホ用の API が使う) */
+  accepts_photo?: boolean
   /** つないだ問題が置き場の <識別子>/problem.yaml なら識別子 (一覧だけ. 殻で選んだ問題で絞る) */
   problem_id?: string | null
   /** 出どころ (登録の場所か写した元) を出力先に持つプロジェクトを記録した問題の識別子 (一覧だけ) */
@@ -1108,6 +1110,21 @@ export interface ResultCheck {
   rows: number
 }
 
+/** 当てになるかの 3 通り */
+export type Verdict = 'reliable' | 'unreliable' | 'unknown'
+
+/** 結果の画面の頭に置く 3 行の要約 (判定はバックエンドが決める) */
+export interface Brief {
+  /** 何を決めたか */
+  decided: string
+  /** 当てになるか */
+  verdict: Verdict
+  /** 当てになるかの文 (判定の言葉と理由) */
+  reason: string
+  /** 次にすること */
+  next: string
+}
+
 /** 推論の結果のまとめ */
 export interface Result {
   id: string
@@ -1138,6 +1155,8 @@ export interface Result {
   check?: ResultCheck | null
   /** 確かめを数えた結果か (数える前に作った結果は偽. 数えて比べられなかった結果は真で check が null) */
   check_counted?: boolean
+  /** 頭の 3 行の要約 (要約を持たない結果は null) */
+  brief?: Brief | null
   explanation?: Explanation | null
   /** 結果の形の版 (表に収まらない中身があれば 2) */
   format_version?: number
