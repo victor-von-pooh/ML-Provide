@@ -225,7 +225,7 @@ describe('量の結果の要約の札', () => {
     renderPage()
     await verdictRow()
     expect(screen.getByText('300 行の値を予測しました.')).toBeInTheDocument()
-    expect(screen.queryByText(/平均 –/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/平均 -/)).not.toBeInTheDocument()
   })
 
   it('正解の列が無ければ確かめられないと出す', async () => {

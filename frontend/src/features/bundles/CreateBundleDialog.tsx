@@ -85,12 +85,11 @@ function ItemsSummary({ described }: { described: DatasetDescription }) {
         </p>
       ))}
       {splits.length > 0 && (
-        <p>件数: {splits.map(([name, count]) => `${name} ${count ?? '–'}`).join(', ')}</p>
+        <p>件数: {splits.map(([name, count]) => `${name} ${count ?? '-'}`).join(', ')}</p>
       )}
       {classes.length > 0 && (
         <p>
-          領域の値の名前:{' '}
-          {classes.map((item) => `${item.value}: ${item.name ?? '(名前なし)'}`).join(', ')}
+          領域の値の名前: {classes.map((item) => `${item.value}: ${item.name ?? '-'}`).join(', ')}
         </p>
       )}
     </div>

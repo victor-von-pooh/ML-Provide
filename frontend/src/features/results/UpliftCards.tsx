@@ -335,9 +335,19 @@ export function QiniChart({ name, curve }: { name: string; curve: QiniCurve }) {
   )
 }
 
-/** 上位 K 割の効果の差 (上位に片方の群が無ければ無し) */
-function liftCell(lift: number | null): string {
-  return lift === null ? '無し (上位に片方の群が無い)' : formatValue(lift)
+/** 上位 K 割の効果の差が無い理由 */
+const NO_LIFT = '上位に片方の群が無いため'
+
+/** 上位 K 割の効果の差 (無ければ「-」と, 見える理由. inline は文の中に出すとき) */
+function liftCell(lift: number | null, inline = false): React.ReactNode {
+  if (lift !== null) return formatValue(lift)
+  return inline ? (
+    `- (${NO_LIFT})`
+  ) : (
+    <>
+      -<span className="block text-xs whitespace-normal text-ink-3">{NO_LIFT}</span>
+    </>
+  )
 }
 
 /**
@@ -426,7 +436,7 @@ function MeasuredView({ measured }: { measured: UpliftMeasured }) {
       <p className="mt-1">
         Qini の係数 <span className="tabular-nums font-semibold">{measured.qini.toFixed(3)}</span>,{' '}
         {topText(measured.k)} の効果の差{' '}
-        <span className="tabular-nums font-semibold">{liftCell(measured.uplift_at_k)}</span>,
+        <span className="tabular-nums font-semibold">{liftCell(measured.uplift_at_k, true)}</span>,
         全ての行の結果の差 <span className="tabular-nums">{formatValue(measured.effect)}</span>{' '}
         (処置の群 {formatNumber(measured.treated)} 行 / 対照の群 {formatNumber(measured.control)} 行
         {measured.excluded > 0 &&
@@ -449,9 +459,9 @@ function DistributionRow({ label, found }: { label: string; found: EffectDistrib
         {label}
       </th>
       {keys.map((key) => (
-        <NumberCell key={key}>{found ? formatValue(found[key]) : '–'}</NumberCell>
+        <NumberCell key={key}>{found ? formatValue(found[key]) : '-'}</NumberCell>
       ))}
-      <NumberCell>{found ? `${(found.positive * 100).toFixed(1)} %` : '–'}</NumberCell>
+      <NumberCell>{found ? `${(found.positive * 100).toFixed(1)} %` : '-'}</NumberCell>
     </tr>
   )
 }
@@ -537,7 +547,7 @@ function TopRowsCard({ summary }: { summary: UpliftSummary }) {
                   <NumberCell>{index + 1}</NumberCell>
                   <NumberCell>{row.row}</NumberCell>
                   <td className="px-3 py-1.5 font-mono text-xs">
-                    {row.id === null ? '–' : String(row.id)}
+                    {row.id === null ? '-' : String(row.id)}
                   </td>
                   <NumberCell>{formatValue(row.effect)}</NumberCell>
                   <NumberCell>{formatValue(row.treated)}</NumberCell>
@@ -621,7 +631,7 @@ function TreatedCard({ result }: { result: Result }) {
                           <NumberCell>{formatNumber(row.rank)}</NumberCell>
                           <NumberCell>{row.row}</NumberCell>
                           <td className="px-3 py-1.5 font-mono text-xs">
-                            {row.id === null ? '–' : String(row.id)}
+                            {row.id === null ? '-' : String(row.id)}
                           </td>
                           <NumberCell>{formatValue(row.effect)}</NumberCell>
                           <NumberCell>{formatValue(row.treated)}</NumberCell>

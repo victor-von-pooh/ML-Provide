@@ -134,13 +134,13 @@ export function stabilityLines(stability: ClusterStability): StabilityLine[] {
 
 /** 安定性の値を小数 3 桁で (無い値は –) */
 export function scoreText(value: number | null | undefined): string {
-  if (value === null || value === undefined || !Number.isFinite(value)) return '–'
+  if (value === null || value === undefined || !Number.isFinite(value)) return '-'
   return value.toFixed(3)
 }
 
 /** 差を符号付きの小数 3 桁で (+0.070, -0.020) */
 export function diffText(value: number | null | undefined): string {
-  if (value === null || value === undefined || !Number.isFinite(value)) return '–'
+  if (value === null || value === undefined || !Number.isFinite(value)) return '-'
   const text = Math.abs(value).toFixed(3)
   if (Number(text) === 0) return '±0.000'
   return `${value > 0 ? '+' : '-'}${text}`

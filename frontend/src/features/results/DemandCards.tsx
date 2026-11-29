@@ -47,9 +47,19 @@ function NumberCell({ children }: { children: React.ReactNode }) {
   return <td className="tabular-nums px-3 py-1.5 text-right whitespace-nowrap">{children}</td>
 }
 
-/** 損の比 (無ければ理由) */
-function ratioText(ratio: number | null): string {
-  return ratio === null ? '無し (前の期間と同じ数の発注の損が 0)' : `${formatNumber(ratio)} 倍`
+/** 損の比が無い理由 */
+const NO_RATIO = '前の期間と同じ数の発注の損が 0 のため'
+
+/** 損の比 (無ければ「-」と, 見える理由. inline は文の中に出すとき) */
+function ratioText(ratio: number | null, inline = false): React.ReactNode {
+  if (ratio !== null) return `${formatNumber(ratio)} 倍`
+  return inline ? (
+    `- (${NO_RATIO})`
+  ) : (
+    <>
+      -<span className="block text-xs whitespace-normal text-ink-3">{NO_RATIO}</span>
+    </>
+  )
 }
 
 /**
@@ -195,7 +205,7 @@ function CostCard({ result, decided }: { result: Result; decided: OrderDecisionS
                   <span className="tabular-nums">{formatValue(decided.compared_cost)}</span>.{' '}
                   {formatNumber(decided.compared)} 商品. 差{' '}
                   <span className="tabular-nums">{formatValue(decided.saving)}</span>, 比{' '}
-                  {ratioText(decided.ratio)})
+                  {ratioText(decided.ratio, true)})
                 </>
               ) : (
                 '前の期間の記録の揃う商品が無いので, 比べられません'
@@ -403,15 +413,15 @@ function OrdersCard({ result, decided }: { result: Result; decided: OrderDecisio
                       <tr key={row.row} className="border-b border-line">
                         <NumberCell>{row.row}</NumberCell>
                         <td className="px-3 py-1.5 font-mono text-xs">
-                          {row.id === null ? '–' : String(row.id)}
+                          {row.id === null ? '-' : String(row.id)}
                         </td>
                         {orders.data?.product && (
                           <td className="px-3 py-1.5 font-mono text-xs">
-                            {row.product_id === null ? '–' : String(row.product_id)}
+                            {row.product_id === null ? '-' : String(row.product_id)}
                           </td>
                         )}
                         <td className="tabular-nums px-3 py-1.5 whitespace-nowrap">
-                          {row.order_date ?? '–'}
+                          {row.order_date ?? '-'}
                         </td>
                         <NumberCell>{formatValue(row.on_hand)}</NumberCell>
                         <NumberCell>{formatValue(row.previous_demand)}</NumberCell>

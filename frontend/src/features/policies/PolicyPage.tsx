@@ -21,7 +21,7 @@ import { BatchCard } from './PolicyResults'
 /** 範囲の並び (null は制限なし) の見せ方 */
 function bounds(values: (number | null)[] | null | undefined): string {
   if (!values) return '制限なし'
-  return `[${values.map((value) => (value === null ? '–' : String(value))).join(', ')}]`
+  return `[${values.map((value) => (value === null ? '-' : String(value))).join(', ')}]`
 }
 
 /** 守りの中身 */

@@ -48,7 +48,7 @@ function NumberCell({ children }: { children: React.ReactNode }) {
 
 /** 弾力性 (%) を書く (無ければ –) */
 function elasticityCell(value: number | null | undefined): string {
-  return value === null || value === undefined ? '–' : `${formatValue(value)} %`
+  return value === null || value === undefined ? '-' : `${formatValue(value)} %`
 }
 
 /**
@@ -87,9 +87,17 @@ export function PriceTerms({
   )
 }
 
-/** 利益の比 (無ければ理由) */
-function ratioText(ratio: number | null): string {
-  return ratio === null ? '無し (今の値段の利益の和が 0 以下)' : `${formatNumber(ratio)} 倍`
+/** 利益の比 (無ければ「-」と, 見える理由) */
+function ratioText(ratio: number | null): React.ReactNode {
+  if (ratio !== null) return `${formatNumber(ratio)} 倍`
+  return (
+    <>
+      -
+      <span className="block text-xs whitespace-normal text-ink-3">
+        今の値段の利益の和が 0 以下のため
+      </span>
+    </>
+  )
 }
 
 /** 実験の評価の表 (分割ごと). 無ければ実験の評価の無い一式と書く */
@@ -343,11 +351,11 @@ function PricesCard({ result, decided }: { result: Result; decided: PriceDecisio
                       <tr key={row.row} className="border-b border-line">
                         <NumberCell>{row.row}</NumberCell>
                         <td className="px-3 py-1.5 font-mono text-xs">
-                          {row.id === null ? '–' : String(row.id)}
+                          {row.id === null ? '-' : String(row.id)}
                         </td>
                         {prices.data?.product && (
                           <td className="px-3 py-1.5 font-mono text-xs">
-                            {row.product_id === null ? '–' : String(row.product_id)}
+                            {row.product_id === null ? '-' : String(row.product_id)}
                           </td>
                         )}
                         <NumberCell>{formatValue(row.current_price)}</NumberCell>

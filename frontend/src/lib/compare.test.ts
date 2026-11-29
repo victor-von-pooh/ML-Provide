@@ -59,7 +59,7 @@ describe('結果どうしの比べ', () => {
 
   it('違う決め方と意思決定の値を目立たせ, 同じ値と時刻は目立たせない', () => {
     expect(find(sections, '結論の決め方', '保留にする確信の下限')).toMatchObject({
-      values: ['0.6', '–'],
+      values: ['0.6', '-'],
       differs: true,
     })
     expect(find(sections, '何を比べたか', '一式')?.differs).toBe(false)
@@ -84,7 +84,7 @@ describe('結果どうしの比べ', () => {
   it('値の無い行と, 全ての結果にある列は出さない', () => {
     expect(find(sections, '結論の決め方', 'まとめる列')).toBeUndefined()
     expect(find(sections, '結論', '予測の平均')).toBeUndefined()
-    expect(find(sections, '予測の表の列', '他の結果に無い列')?.values).toEqual(['–', 'action'])
+    expect(find(sections, '予測の表の列', '他の結果に無い列')?.values).toEqual(['-', 'action'])
   })
 
   it('意思決定の無い結果だけならまとまりを出さない', () => {
@@ -182,8 +182,8 @@ describe('群分けの結果どうしの比べ', () => {
 
   it('結果 1 からの差で増えた群と減った群が分かる', () => {
     const title = '結果 1 からの割合の差'
-    expect(find(sections, title, '群 0')?.values).toEqual(['–', '+25.0 ポイント (増えた)'])
-    expect(find(sections, title, '群 1')?.values).toEqual(['–', '-5.0 ポイント (減った)'])
+    expect(find(sections, title, '群 0')?.values).toEqual(['-', '+25.0 ポイント (増えた)'])
+    expect(find(sections, title, '群 1')?.values).toEqual(['-', '-5.0 ポイント (減った)'])
     // 差が無い群は違う印を付けない
     const same = compareSections([clusterBase, { ...clusterBase, id: 'g3' }])
     expect(find(same, title, '群 0')?.differs).toBe(false)
@@ -195,7 +195,7 @@ describe('群分けの結果どうしの比べ', () => {
       '12',
     ])
     const region = find(sections, '群 2 の列の特徴', 'region (最も多い値) (学習のとき east (90 %))')
-    expect(region?.values).toEqual(['east (50 %)', '–'])
+    expect(region?.values).toEqual(['east (50 %)', '-'])
   })
 
   it('差をポイントで書き, 表示の桁で 0 なら ±0.0 にする', () => {

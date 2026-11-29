@@ -18,7 +18,7 @@ export interface CompareSection {
 }
 
 // 値の無いことを表す文字
-const NONE = '–'
+const NONE = '-'
 
 /** 行を作る (全ての値が同じでなければ違う行) */
 function row(label: string, values: string[], plain = false): CompareRow {

@@ -64,14 +64,14 @@ function percentOf(value: number): number {
 
 /** 変える割合を「+10 %」「-5 %」「0 %」のように書く */
 export function changeText(value: number | null | undefined): string {
-  if (value === null || value === undefined || !Number.isFinite(value)) return '–'
+  if (value === null || value === undefined || !Number.isFinite(value)) return '-'
   const percent = percentOf(value)
   return `${percent > 0 ? '+' : ''}${percent} %`
 }
 
 /** 変える幅の上限を「±10 %」のように書く */
 export function limitText(value: number | null | undefined): string {
-  if (value === null || value === undefined || !Number.isFinite(value)) return '–'
+  if (value === null || value === undefined || !Number.isFinite(value)) return '-'
   return `±${percentOf(value)} %`
 }
 

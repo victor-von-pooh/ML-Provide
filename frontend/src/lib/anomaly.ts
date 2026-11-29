@@ -84,7 +84,7 @@ export function reviewerProblem(name: string): string | null {
 
 /** 確かめた時刻を手元の時刻で (読めなければそのまま) */
 export function reviewedText(when: string | null | undefined): string {
-  if (!when) return '–'
+  if (!when) return '-'
   const date = new Date(when)
   return Number.isNaN(date.getTime()) ? when : date.toLocaleString()
 }

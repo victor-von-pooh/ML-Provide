@@ -181,7 +181,9 @@ describe('効果の一式の画面', () => {
     expect(valid).toHaveTextContent('検証用')
     expect(valid).toHaveTextContent('0.139')
     expect(valid).toHaveTextContent('0.402')
-    expect(test).toHaveTextContent('無し (上位に片方の群が無い)')
+    // 値が無い比は「-」で, 理由をその欄の下に見える文で出す
+    const reason = within(test!).getByText('上位に片方の群が無いため')
+    expect(reason.closest('td')).toHaveTextContent(/^-上位に片方の群が無いため$/)
     expect(screen.getByRole('img', { name: /^検証用の Qini の曲線/ })).toBeInTheDocument()
     expect(screen.getByText('でたらめに配る線')).toBeInTheDocument()
 

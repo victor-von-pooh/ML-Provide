@@ -87,9 +87,9 @@ export const UPLIFT_UNSUPPORTED =
 export const UPLIFT_NO_PROBLEM =
   '配る数の上限の既定と効果の決め方は一式が実験から写して持つので, 問題はつなぎません'
 
-/** 上位 K 割を「上位 30 %」のように % で書く (K が分からなければ「上位 – %」) */
+/** 上位 K 割を「上位 30 %」のように % で書く (K が分からなければ「上位 - %」) */
 export function topText(k: number | null): string {
-  return k === null ? '上位 – %' : `上位 ${Number((k * 100).toFixed(4))} %`
+  return k === null ? '上位 - %' : `上位 ${Number((k * 100).toFixed(4))} %`
 }
 
 /** 結果の評価の上位 K 割の K (一式から写した K. 無ければ結論の上位 K 割の K. どちらも無ければ null) */

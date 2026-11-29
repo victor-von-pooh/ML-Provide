@@ -188,7 +188,7 @@ function GroupTable({ result }: { result: Result }) {
                   const found = group.decisions?.find((d) => d.decision === name)
                   return (
                     <td key={name} className="tabular-nums px-4 py-1.5 text-right">
-                      {found ? found.count.toLocaleString() : '–'}
+                      {found ? found.count.toLocaleString() : '-'}
                     </td>
                   )
                 })}
@@ -621,7 +621,12 @@ function RankingCard({ result }: { result: Result }) {
             {ranking.truth ? (
               <span className="font-mono text-xs">{ranking.truth}</span>
             ) : (
-              'なし (推論の画面で正解の反応の表を選ぶと, Recall@K と NDCG を数えます)'
+              <>
+                -
+                <span className="block text-xs text-ink-3">
+                  推論の画面で正解の反応の表を選ぶと, Recall@K と NDCG を数えます
+                </span>
+              </>
             )}
           </dd>
         </div>
@@ -1158,11 +1163,11 @@ export function ResultPage() {
                 }
               />
             ) : ranking ? (
-              <StatTile label="並べた件数" value={`${summary.k ?? data.ranking?.k ?? '–'} 件`} />
+              <StatTile label="並べた件数" value={`${summary.k ?? data.ranking?.k ?? '-'} 件`} />
             ) : grouped ? (
               <StatTile
                 label="群の数"
-                value={`${summary.k ?? data.grouping?.k ?? '–'} 個`}
+                value={`${summary.k ?? data.grouping?.k ?? '-'} 個`}
                 hint={
                   summary.far ? `中心から遠い行 ${summary.far.rows.toLocaleString()} 行` : undefined
                 }

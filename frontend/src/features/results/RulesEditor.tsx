@@ -60,6 +60,7 @@ export function RulesEditor({
                 <select
                   id={`${idBase}-positive`}
                   value={form.positive}
+                  aria-describedby={form.positive ? undefined : `${idBase}-positive-hint`}
                   onChange={(event) =>
                     // 陽性を選んだら確率の既定 0.5 と, 一緒に使えない下限を外す
                     set({
@@ -70,7 +71,7 @@ export function RulesEditor({
                   }
                   className={field}
                 >
-                  <option value="">使わない (確率の最大)</option>
+                  <option value="">-</option>
                   {classes.map((name) => (
                     <option key={name} value={name}>
                       {name}
@@ -93,6 +94,11 @@ export function RulesEditor({
                   className={`${field} w-24`}
                 />
               </div>
+              {!form.positive && (
+                <p id={`${idBase}-positive-hint`} className="mt-1 text-xs text-ink-3">
+                  陽性のクラスを選ばなければ, 確率の最も大きいクラスにします
+                </p>
+              )}
             </fieldset>
           )}
         </>
@@ -179,19 +185,27 @@ export function RulesEditor({
         </label>
         {/* 推論の前は列が分からないので名前を書く */}
         {columns.length > 0 ? (
-          <select
-            id={`${idBase}-group`}
-            value={form.groupBy}
-            onChange={(event) => set({ groupBy: event.target.value })}
-            className={field}
-          >
-            <option value="">まとめない</option>
-            {columns.map((name) => (
-              <option key={name} value={name}>
-                {name}
-              </option>
-            ))}
-          </select>
+          <>
+            <select
+              id={`${idBase}-group`}
+              value={form.groupBy}
+              aria-describedby={form.groupBy ? undefined : `${idBase}-group-hint`}
+              onChange={(event) => set({ groupBy: event.target.value })}
+              className={field}
+            >
+              <option value="">-</option>
+              {columns.map((name) => (
+                <option key={name} value={name}>
+                  {name}
+                </option>
+              ))}
+            </select>
+            {!form.groupBy && (
+              <p id={`${idBase}-group-hint`} className="mt-1 text-xs text-ink-3">
+                列を選ばなければ, まとめずに全体を出します
+              </p>
+            )}
+          </>
         ) : (
           <>
             <input

@@ -102,7 +102,10 @@ describe('列の出力でない一式の画面', () => {
     )
     expect(screen.getByText('予測する')).toBeInTheDocument()
     expect(screen.queryByText(/結論は件数だけです/)).not.toBeInTheDocument()
-    expect(screen.getAllByText('なし')).toHaveLength(2)
+    // 繰り返しの手順と学習済みの重みは, 欄の値が「-」
+    for (const name of ['繰り返しの手順', '学習済みの重み']) {
+      expect(screen.getByText(name, { selector: 'dt' }).nextElementSibling).toHaveTextContent(/^-$/)
+    }
   })
 
   it('正解の出どころの注意と重みの警告を必ず出す', () => {

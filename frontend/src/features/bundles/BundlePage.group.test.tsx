@@ -214,7 +214,7 @@ describe('群分けの一式の画面', () => {
     show()
     expect(await screen.findByText('遠い行の上限')).toBeInTheDocument()
     expect(
-      screen.getByText(/学習の 40 行の群の中心までの距離の 99 % 点 \(群 0 0\.412, 群 1 –\)/),
+      screen.getByText(/学習の 40 行の群の中心までの距離の 99 % 点 \(群 0 0\.412, 群 1 -\)/),
     ).toBeInTheDocument()
     expect(screen.getByText(/上限より遠い行に「遠い」の印を付けます/)).toBeInTheDocument()
   })

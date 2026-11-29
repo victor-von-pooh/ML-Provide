@@ -190,7 +190,9 @@ describe('値段の結果の画面', () => {
     const [, valid, test] = within(evaluations).getAllByRole('row')
     expect(valid).toHaveTextContent('27.7')
     expect(valid).toHaveTextContent('1.217 倍')
-    expect(test).toHaveTextContent('無し (今の値段の利益の和が 0 以下)')
+    // 値が無い比は「-」で, 理由をその欄の下に見える文で出す
+    const reason = within(test!).getByText('今の値段の利益の和が 0 以下のため')
+    expect(reason.closest('td')).toHaveTextContent(/^-今の値段の利益の和が 0 以下のため$/)
     expect(screen.getByText('渡した表の売れた数で数え直した誤差')).toBeInTheDocument()
 
     const list = await screen.findByRole('table', { name: /^選んだ値段/ })
