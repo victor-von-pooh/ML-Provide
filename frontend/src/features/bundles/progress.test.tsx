@@ -379,7 +379,7 @@ describe('段階の物が変わったときの onProgressChange', () => {
     fireEvent.click(await screen.findByRole('button', { name: '場所で登録' }))
     const dialog = await screen.findByRole('dialog')
     fireEvent.change(within(dialog).getByLabelText('パス'), { target: { value: '/b' } })
-    fireEvent.submit(within(dialog).getByLabelText('パス'))
+    fireEvent.keyDown(within(dialog).getByLabelText('パス'), { key: 'Enter' })
     await waitFor(() => expect(A.browse).toHaveBeenCalledWith('/b'))
     fireEvent.click(await within(dialog).findByRole('button', { name: 'このディレクトリを選ぶ' }))
     fireEvent.click(within(dialog).getByRole('button', { name: '選ぶ' }))
