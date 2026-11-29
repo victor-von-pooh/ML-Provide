@@ -451,18 +451,11 @@ describe('StageApp', () => {
   describe('開いている一式と選んだ問題の食い違い', () => {
     const MISMATCH = '開いている一式は選んだ問題の物ではありません'
 
-    /** 一覧の応答 (一式 b1 の問題) を読み終え, 画面に反映されるまで待つ */
-    async function listSettled(fetchMock: ReturnType<typeof stubApi>) {
-      await screen.findByRole('button', { name: '消す' })
-      await waitFor(() =>
-        expect(
-          fetchMock.mock.calls.filter(([i]) => String(i) === '/api/infer/bundles'),
-        ).not.toHaveLength(0),
-      )
-      await act(async () => {
-        await new Promise((resolve) => window.setTimeout(resolve, 50))
-      })
-    }
+    /** 一覧を読んだ回数 */
+    const listCalls = (fetchMock: ReturnType<typeof stubApi>) =>
+      fetchMock.mock.calls.filter(
+        ([i, init]) => String(i) === '/api/infer/bundles' && (init?.method ?? 'GET') === 'GET',
+      ).length
 
     it('問題 A の一式を問題 B を選んで開くと, 文と一式の一覧へのボタンを出す', async () => {
       window.history.replaceState(null, '', '/infer/bundles/b1')
@@ -480,35 +473,52 @@ describe('StageApp', () => {
     ])('同じ問題の一式 (%s) では出さない', async (_name, row) => {
       window.history.replaceState(null, '', '/infer/bundles/b1')
       const fetchMock = stubApi(null, [{ ...BUNDLE, ...row }])
-      renderStage({ project: 'aaaa' })
-      await listSettled(fetchMock)
-      expect(screen.queryByText(MISMATCH)).toBeNull()
+      const view = renderStage({ project: 'aaaa' })
+      await screen.findByRole('button', { name: '消す' })
+      await waitFor(() => expect(listCalls(fetchMock)).toBe(1))
+      // 一覧が画面に反映されたことを, 別の問題を選ぶと文が出ることで確かめてから否定を見る
+      view.rerenderWith({ project: 'bbbb' })
+      expect(await screen.findByText(MISMATCH)).toBeVisible()
+      view.rerenderWith({ project: 'aaaa' })
+      await waitFor(() => expect(screen.queryByText(MISMATCH)).toBeNull())
     })
 
     it('project が無いときは出さず, 一覧も読まない', async () => {
       window.history.replaceState(null, '', '/infer/bundles/b1')
       const fetchMock = stubApi(null, [{ ...BUNDLE, problem_id: 'aaaa' }])
-      renderStage({ project: null })
+      const view = renderStage({ project: null })
       await screen.findByRole('button', { name: '消す' })
-      await act(async () => {
-        await new Promise((resolve) => window.setTimeout(resolve, 50))
-      })
       expect(screen.queryByText(MISMATCH)).toBeNull()
-      expect(fetchMock.mock.calls.map(([i]) => String(i))).not.toContain('/api/infer/bundles')
+      expect(listCalls(fetchMock)).toBe(0)
+      // 画面が動いていることを, 問題を選ぶと一覧を読んで文が出ることで確かめる
+      view.rerenderWith({ project: 'bbbb' })
+      expect(await screen.findByText(MISMATCH)).toBeVisible()
+      expect(listCalls(fetchMock)).toBe(1)
     })
 
-    it('一覧を読めないときは出さない', async () => {
+    it('一覧を読み直せなかったときは, 出していた文を消す', async () => {
       window.history.replaceState(null, '', '/infer/bundles/b1')
+      let fail = false
       const base = stubApi(null, [{ ...BUNDLE, problem_id: 'aaaa' }])
       const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) =>
-        String(input) === '/api/infer/bundles' && (init?.method ?? 'GET') === 'GET'
+        fail && String(input) === '/api/infer/bundles' && (init?.method ?? 'GET') === 'GET'
           ? new Response(null, { status: 500 })
           : base(input, init),
       )
       vi.stubGlobal('fetch', fetchMock)
       renderStage({ project: 'bbbb' })
-      await listSettled(fetchMock as unknown as ReturnType<typeof stubApi>)
-      expect(screen.queryByText(MISMATCH)).toBeNull()
+      expect(await screen.findByText(MISMATCH)).toBeVisible()
+      // 一覧へ移って読み直しを失敗させ (retry の後に isError), 一式の画面へ戻る
+      fail = true
+      fireEvent.click(screen.getByRole('button', { name: '一式の一覧へ' }))
+      await waitFor(() => expect(listCalls(fetchMock as never)).toBe(3), { timeout: 4000 })
+      await act(async () => {
+        window.history.back()
+        await new Promise((resolve) => window.setTimeout(resolve, 0))
+      })
+      await screen.findByRole('button', { name: '消す' })
+      await waitFor(() => expect(listCalls(fetchMock as never)).toBe(5), { timeout: 4000 })
+      await waitFor(() => expect(screen.queryByText(MISMATCH)).toBeNull())
     })
   })
 })
