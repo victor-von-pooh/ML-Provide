@@ -34,6 +34,27 @@ POLICY_DIR = "policy"
 POLICY_FILE = SPEC_FILE
 
 
+def label(problem: dict[str, Any], fallback: str) -> str:
+    """
+    問題の設定の名前を返す関数 (無ければ識別子)
+
+    Parameters
+    ----------
+    problem: dict[str, Any]
+        読んだ問題の設定
+    fallback: str
+        名前が無いときの識別子
+
+    Returns
+    ----------
+    name: str
+        名前
+    """
+    name = problem.get("name")
+
+    return name if isinstance(name, str) and name.strip() else fallback
+
+
 def known_projects(problems_dir: Path) -> list[dict[str, Any]]:
     """
     問題の設定の置き場から, 書き出したプロジェクトの記録を集める関数
@@ -48,7 +69,8 @@ def known_projects(problems_dir: Path) -> list[dict[str, Any]]:
     projects: list[dict[str, Any]]
         path (プロジェクトのディレクトリ), problem (問題の設定の名前),
         problem_path (problem.yaml), problem_ids (そのプロジェクトを記録
-        した問題の設定の識別子. 置き場のディレクトリの名前) の並び (同じ
+        した問題の設定の識別子. 置き場のディレクトリの名前), problems
+        (識別子ごとの名前. 名前が無ければ識別子) の並び (同じ
         プロジェクトは 1 つ)
     """
     # 読めない問題の設定と, 記録の無いものと, 無いディレクトリは飛ばす
@@ -72,14 +94,16 @@ def known_projects(problems_dir: Path) -> list[dict[str, Any]]:
         # (殻で選んだどちらの問題の設定でも, その実験に絞れるように)
         if place in seen:
             seen[place]["problem_ids"].append(child.name)
+            seen[place]["problems"].append(
+                {"id": child.name, "name": label(problem, child.name)}
+            )
             continue
-        name = problem.get("name")
         seen[place] = {
             "path": place,
-            "problem": name if isinstance(name, str) and name.strip()
-            else file.parent.name,
+            "problem": label(problem, child.name),
             "problem_path": str(file.resolve()),
-            "problem_ids": [child.name]
+            "problem_ids": [child.name],
+            "problems": [{"id": child.name, "name": label(problem, child.name)}]
         }
         projects.append(seen[place])
 
@@ -209,7 +233,7 @@ def experiment_row(
     ----------
     row: dict[str, Any]
         path, project, problem, problem_ids (プロジェクトを記録した問題
-        の設定の識別子), experiment (出力先からの実験の場所), modified
+        の設定の識別子), problems (識別子ごとの名前), experiment (出力先からの実験の場所), modified
         (一式の更新の時刻), key (登録済みならその id)
     """
     # 実験の場所は出力先からの相対 (名前/日付/時刻)
@@ -221,6 +245,7 @@ def experiment_row(
         "project": project["path"],
         "problem": project["problem"],
         "problem_ids": list(project["problem_ids"]),
+        "problems": [dict(item) for item in project["problems"]],
         "experiment": run.as_posix(),
         "modified": datetime.fromtimestamp(stamp).astimezone().isoformat(),
         key: registered.get(str(resolved)),

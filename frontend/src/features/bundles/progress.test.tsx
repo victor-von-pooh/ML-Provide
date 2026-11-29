@@ -82,7 +82,11 @@ const EXPERIMENTS: ExperimentList = {
       path: '/project-a/outputs/run/1/inference',
       project: '/project-a',
       problem: '解約の予測',
-      problem_ids: ['aaaa'],
+      problem_ids: ['aaaa', 'cccc'],
+      problems: [
+        { id: 'aaaa', name: '解約の予測' },
+        { id: 'cccc', name: '別の問題' },
+      ],
       experiment: 'run/1',
       modified: '2026-01-02T00:00:00',
       bundle_id: null,
@@ -317,7 +321,7 @@ describe('段階の物が変わったときの onProgressChange', () => {
     fireEvent.click(await screen.findByRole('button', { name: '実験の一覧から登録' }))
     expect(await screen.findByText(/登録と同時にその問題につなぎます/)).toBeInTheDocument()
     fireEvent.click(await screen.findByRole('button', { name: '解約の予測 (run/1) を登録' }))
-    expect(await screen.findByText(/選んだ問題 aaaa につなぎました/)).toBeInTheDocument()
+    expect(await screen.findByText(/選んだ問題 解約の予測 につなぎました/)).toBeInTheDocument()
     expect(A.registerBundle).toHaveBeenCalledWith(
       '/project-a/outputs/run/1/inference',
       '解約の予測 (run/1)',
@@ -340,6 +344,15 @@ describe('段階の物が変わったときの onProgressChange', () => {
     expect(screen.getByRole('button', { name: '解約の予測 (run/1) を登録' })).toHaveClass(
       'whitespace-nowrap',
     )
+  })
+
+  it('同じプロジェクトを記録した別の問題を選んでも, 選んだ問題の名前で出す', async () => {
+    renderIn(<BundlesPage />, '/', '/', 'cccc')
+    fireEvent.click(await screen.findByRole('button', { name: '実験の一覧から登録' }))
+    expect(
+      await screen.findByText(/選んだ問題 別の問題 の実験から登録した一式は/),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/選んだ問題 解約の予測 の実験から/)).toBeNull()
   })
 
   it('つないでいない一式の画面は, つなぐまで古さを判定しないことを書く', async () => {

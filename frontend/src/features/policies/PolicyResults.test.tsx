@@ -3,7 +3,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 
 import type { PolicyResult, PolicyResultRows } from '../../api/types'
-import { PolicyResultPage } from './PolicyResults'
+import { PolicyResultPage, StatusBars } from './PolicyResults'
 
 // CartPole の方策で 3 件の観測を決めた結果 (1 件は元の制御に戻した)
 const result: PolicyResult = {
@@ -84,5 +84,20 @@ describe('方策の結果の画面', () => {
     expect(rows).toHaveBeenLastCalledWith('r1', { offset: 0, limit: 50, status: 'handover' })
     // 登録の無い方策の結果は結果の一覧へ戻る
     expect(screen.getByRole('link', { name: '結果' })).toHaveAttribute('href', '/results')
+  })
+})
+
+describe('守りの結果ごとの件数の棒', () => {
+  it('棒の長さは全体に対する割合で, 一番多い結果も全幅にならない', () => {
+    render(
+      <StatusBars
+        result={{ ...result, counts: { ok: 3, clipped: 1, fallback: 0, stop: 0, handover: 0 } }}
+      />,
+    )
+    const list = screen.getByRole('list', { name: '守りの結果ごとの件数' })
+    const widths = Array.from(list.querySelectorAll<HTMLElement>('li span[style]')).map((bar) =>
+      parseFloat(bar.style.width),
+    )
+    expect(widths).toEqual([75, 25, 0, 0, 0])
   })
 })

@@ -73,7 +73,7 @@ export function ExperimentsDialog({
    * 一式の場所と, 登録する名前 (問題の名前と実験の場所). 殻で選んだ問題の実験から登録する
    * 推論の一式は, その識別子も渡す (登録と同時につなぐため)
    */
-  onRegister: (path: string, name: string, problem?: string) => void
+  onRegister: (path: string, name: string, problem?: string, problemName?: string) => void
   pending: boolean
   /** 登録できなかった理由 */
   error: Error | null
@@ -100,25 +100,26 @@ export function ExperimentsDialog({
   })
   const data = listing.data
   // 選んだ問題の名前 (一覧の行から読む. 読めないときだけ識別子)
+  // (一覧を読むまでは出さない. 識別子から名前へのちらつきを避けるため)
   const chosen =
-    project === null
+    project === null || !data
       ? null
-      : (data?.experiments.find(({ row }) => row.problem_ids.includes(project))?.row.problem ??
-        project)
+      : (data.experiments.flatMap(({ row }) => row.problems).find((item) => item.id === project)
+          ?.name ?? project)
   return (
     <Dialog title="実験の一覧から登録" onClose={onClose} busy={pending} wide>
       <p className="mb-3 text-xs text-ink-3">
         問題の設定の段階で学習のプロジェクトを書き出した問題から, {config.intro}
         を新しい順に並べます. 一式は写さずに, 場所だけを覚えます.
       </p>
-      {kind === 'bundle' && project !== null && (
+      {kind === 'bundle' && project !== null && chosen !== null && (
         <p className="mb-3 text-xs text-ink-3">
           選んだ問題 {chosen} の実験から登録した一式は, 登録と同時にその問題につなぎます (つなぐと,
           問題の設定を直したときに推論の段階が古いと判定されます). 他の問題の実験の一式は,
           つながずに登録します.
         </p>
       )}
-      {project !== null && (
+      {project !== null && chosen !== null && (
         <label className="mb-3 flex items-center gap-2 text-xs text-ink-2">
           <input
             type="checkbox"
@@ -189,6 +190,7 @@ export function ExperimentsDialog({
                   ) : (
                     <Button
                       icon={FolderInput}
+                      className="whitespace-nowrap"
                       disabled={pending}
                       aria-label={`${experimentName(row)} を登録`}
                       onClick={() =>
@@ -198,6 +200,7 @@ export function ExperimentsDialog({
                           kind === 'bundle' && project !== null && row.problem_ids.includes(project)
                             ? project
                             : undefined,
+                          chosen ?? undefined,
                         )
                       }
                     >
