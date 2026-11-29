@@ -1197,6 +1197,8 @@ export interface Result {
   demand?: DemandQuantiles | null
   /** 検索の結果の件数, 索引, 待ち時間, 評価 */
   search?: SearchResultInfo | null
+  /** 画像の分類の写真 1 枚の結果の, 確からしさの大きい順の種類 (5 つまで. 他の結果は null) */
+  top_classes?: { name: string; probability: number }[] | null
 }
 
 /** 結果どうしの比べ (GET /api/results/compare) */

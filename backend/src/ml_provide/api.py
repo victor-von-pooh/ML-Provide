@@ -1332,6 +1332,54 @@ def ranking_meta(
     return ranking
 
 
+# 1 枚の写真の結果に残す, 確からしさの上位の種類の数
+TOP_CLASSES = 5
+
+
+def top_classes(
+    bundle: ml_inference.Bundle, frame: pd.DataFrame
+) -> Optional[list[dict[str, Any]]]:
+    """
+    画像の分類の 1 件の結果の, 確からしさの大きい順の種類を返す関数
+
+    Parameters
+    ----------
+    bundle: ml_inference.Bundle
+        推論の一式
+    frame: pd.DataFrame
+        推論の表
+
+    Returns
+    ----------
+    found: Optional[list[dict[str, Any]]]
+        種類の名前 (name) と確からしさ (probability) の並び (大きい順に
+        TOP_CLASSES まで. 同じ値は一式の種類の順). 画像か既製のモデルの
+        分類の一式で, 1 行を予測でき, 種類ごとの確率の列がある結果だけ
+        (他は None)
+    """
+    if bundle.kind not in ("image", "ready") or (
+        bundle.task != "classification"
+    ) or not bundle.column_output or len(frame) != 1 or (
+        frame["status"].iloc[0] != "ok"
+    ):
+        return None
+    row = frame.iloc[0]
+    pairs = [
+        (str(name), float(row[f"p:{name}"])) for name in bundle.classes
+        if f"p:{name}" in frame.columns
+    ]
+    if not pairs:
+        # 種類ごとの確率の列が無い結果は, 上位を決められない
+        return None
+    pairs.sort(key=lambda pair: -pair[1])
+    found = [
+        {"name": name, "probability": probability}
+        for name, probability in pairs[:TOP_CLASSES]
+    ]
+
+    return found
+
+
 @router.post("/bundles/{bundle_id}/predict", status_code=201)
 def predict(
     request: Request, bundle_id: str, body: PredictRequest
@@ -1492,7 +1540,8 @@ def predict(
         uplift=uplift_meta(bundle),
         price=price_meta(bundle, result["frame"]),
         demand=demand_meta(bundle, result["frame"]),
-        search=search_meta(bundle, result)
+        search=search_meta(bundle, result),
+        top_classes=top_classes(bundle, result["frame"]),
     )
     # 書いた表を読み直して結論を出し直す (出し直しと同じ型の値でまとめ,
     # 日時のような列のまとめの名前が, 後の出し直しで変わらないように)
@@ -2474,6 +2523,7 @@ def result_view(
         "price": meta.get("price"),
         "demand": meta.get("demand"),
         "search": meta.get("search"),
+        "top_classes": meta.get("top_classes"),
     }
 
     return view
