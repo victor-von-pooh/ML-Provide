@@ -148,6 +148,7 @@ const A = vi.hoisted(() => {
   return {
     bundleDescribed,
     registerBundle: vi.fn(),
+    progress: vi.fn(),
     addSamples: vi.fn(),
     createBundle: vi.fn(),
     createReadyBundle: vi.fn(),
@@ -169,7 +170,7 @@ vi.mock('../../api/client', async () =>
       bundles: () => Promise.resolve([]),
       bundle: () => Promise.resolve(A.bundleDescribed.current),
       results: () => Promise.resolve([]),
-      progress: () => Promise.resolve({ state: 'none', summary: '', back: null }),
+      progress: (...args: unknown[]) => A.progress(...args),
       experiments: () => Promise.resolve(EXPERIMENTS),
       policyExperiments: () => Promise.resolve(EXPERIMENTS),
       policies: () => Promise.resolve([]),
@@ -195,17 +196,23 @@ vi.mock('../../api/client', async () =>
 )
 
 /** 殻の下の形で, 進みの知らせを数えながら描く */
-function renderIn(element: React.ReactNode, path: string, route: string) {
+function renderIn(
+  element: React.ReactNode,
+  path: string,
+  route: string,
+  project: string | null = null,
+) {
   const onProgressChange = vi.fn()
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
     <QueryClientProvider client={client}>
       <StageContext.Provider
-        value={{ project: null, onProjectChange: vi.fn(), embedded: true, onProgressChange }}
+        value={{ project, onProjectChange: vi.fn(), embedded: true, onProgressChange }}
       >
         <MemoryRouter initialEntries={[route]}>
           <Routes>
             <Route path={path} element={element} />
+            <Route path="/bundles/:id" element={<BundlePage />} />
             <Route path="*" element={<p>移った先</p>} />
           </Routes>
         </MemoryRouter>
@@ -223,6 +230,7 @@ beforeEach(() => {
   A.bundleDescribed.current = BUNDLE
   A.bundleProblem.mockResolvedValue(UNLINKED)
   A.registerBundle.mockResolvedValue(BUNDLE)
+  A.progress.mockResolvedValue({ state: 'none', summary: '', back: null })
   A.createReadyBundle.mockResolvedValue(BUNDLE)
   A.deleteBundle.mockResolvedValue(undefined)
   A.deletePolicy.mockResolvedValue(undefined)
@@ -300,6 +308,67 @@ describe('段階の物が変わったときの onProgressChange', () => {
     fireEvent.click(await screen.findByRole('button', { name: '解約の予測 (run/1) を登録' }))
     await calledOnce(onProgressChange)
     expect(A.registerBundle).toHaveBeenCalled()
+  })
+
+  it('選んだ問題の実験から登録すると問題へつなぎ, つないだ旨と進みの読み直しが出る', async () => {
+    A.registerBundle.mockResolvedValue({ ...BUNDLE, problem: '/p/aaaa/problem.yaml' })
+    const onProgressChange = renderIn(<BundlesPage />, '/', '/', 'aaaa')
+    await waitFor(() => expect(A.progress).toHaveBeenCalledTimes(1))
+    fireEvent.click(await screen.findByRole('button', { name: '実験の一覧から登録' }))
+    expect(await screen.findByText(/登録と同時にその問題につなぎます/)).toBeInTheDocument()
+    fireEvent.click(await screen.findByRole('button', { name: '解約の予測 (run/1) を登録' }))
+    expect(await screen.findByText(/選んだ問題 aaaa につなぎました/)).toBeInTheDocument()
+    expect(A.registerBundle).toHaveBeenCalledWith(
+      '/project-a/outputs/run/1/inference',
+      '解約の予測 (run/1)',
+      'aaaa',
+    )
+    // 進みを読み直し, 殻にも知らせる
+    await waitFor(() => expect(A.progress.mock.calls.length).toBeGreaterThan(1))
+    await calledOnce(onProgressChange)
+  })
+
+  it('つないでいない一式の画面は, つなぐまで古さを判定しないことを書く', async () => {
+    renderIn(<BundlePage />, '/bundles/:id', '/bundles/b1')
+    expect(
+      await screen.findByText(/つなぐまでは, 問題の設定を直しても推論の段階が古いと判定されません/),
+    ).toBeInTheDocument()
+  })
+
+  it('つなげなかった理由は, つないだ旨の代わりに出る', async () => {
+    A.registerBundle.mockResolvedValue({ ...BUNDLE, problem_note: '推論に渡せません' })
+    renderIn(<BundlesPage />, '/', '/', 'aaaa')
+    fireEvent.click(await screen.findByRole('button', { name: '実験の一覧から登録' }))
+    fireEvent.click(await screen.findByRole('button', { name: '解約の予測 (run/1) を登録' }))
+    expect(await screen.findByText(/つながずに作りました: 推論に渡せません/)).toBeInTheDocument()
+    expect(screen.queryByText(/につなぎました/)).toBeNull()
+  })
+
+  it('選んだ問題と違う問題の実験と, 問題を選んでいないときはつながない', async () => {
+    const other = renderIn(<BundlesPage />, '/', '/', 'bbbb')
+    fireEvent.click(await screen.findByRole('button', { name: '実験の一覧から登録' }))
+    fireEvent.click(await screen.findByRole('button', { name: '解約の予測 (run/1) を登録' }))
+    // 一式の画面に移った後 (肯定) に, つないだ旨が無いことを確かめる
+    await screen.findByRole('heading', { level: 1, name: '解約の予測' })
+    expect(A.registerBundle).toHaveBeenLastCalledWith(
+      '/project-a/outputs/run/1/inference',
+      '解約の予測 (run/1)',
+      undefined,
+    )
+    expect(screen.queryByText(/につなぎました/)).toBeNull()
+    await calledOnce(other)
+    cleanup()
+    renderIn(<BundlesPage />, '/', '/')
+    fireEvent.click(await screen.findByRole('button', { name: '実験の一覧から登録' }))
+    expect(screen.queryByText(/登録と同時にその問題につなぎます/)).toBeNull()
+    fireEvent.click(await screen.findByRole('button', { name: '解約の予測 (run/1) を登録' }))
+    await screen.findByRole('heading', { level: 1, name: '解約の予測' })
+    expect(A.registerBundle).toHaveBeenLastCalledWith(
+      '/project-a/outputs/run/1/inference',
+      '解約の予測 (run/1)',
+      undefined,
+    )
+    expect(screen.queryByText(/につなぎました/)).toBeNull()
   })
 
   it('場所で登録すると 1 度呼ぶ', async () => {

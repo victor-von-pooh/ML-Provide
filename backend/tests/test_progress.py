@@ -315,6 +315,58 @@ def test_stale_and_done(client: TestClient, tmp_path: Path) -> None:
     assert get(client, A).json()["state"] == "stale"
 
 
+def test_register_with_problem_enters_stale(
+    client: TestClient, tmp_path: Path
+) -> None:
+    """
+    殻で選んだ問題の実験から問題の識別子を渡して登録した一式は問題に
+    つながり, 古さの判定に入ることを確かめる関数 (渡さなければつながず,
+    判定に入らない)
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 問題の学習のプロジェクトの実験に, 目的の列がずれた一式を置く
+    added = client.post("/api/samples").json()
+    visitors = next(b for b in added if "来店数" in b["name"])
+    project = tmp_path / "project"
+    save(tmp_path, A, shop_problem(), project)
+    first = make_run(project, visitors["path"])
+    second = make_run(project, visitors["path"], day="2")
+
+    # 問題を渡さない登録は, つながないので出どころだけで done
+    plain = client.post("/api/bundles", json={"path": str(first)}).json()
+    assert "problem" not in plain and "problem_note" not in plain
+    assert get(client, A).json()["state"] == "done"
+
+    # 問題を渡した登録は, つないで stale になる (登録を外した後に確かめる)
+    assert client.delete(f"/api/bundles/{plain['id']}").status_code == 204
+    linked = client.post(
+        "/api/bundles", json={"path": str(second), "problem": A}
+    ).json()
+    assert linked["problem"] == str(
+        (problems_dir(tmp_path) / A / "problem.yaml").resolve()
+    )
+    assert linked["problem_note"] is None
+    body = get(client, A).json()
+    assert body["state"] == "stale" and body["back"] == "problem"
+
+    # つなげない識別子は, つながずに登録して理由を返す
+    third = make_run(project, visitors["path"], day="3")
+    missing = client.post(
+        "/api/bundles", json={"path": str(third), "problem": "missing"}
+    ).json()
+    assert "problem" not in missing and "ありません" in missing["problem_note"]
+
+
 def test_done_by_origin_and_policy(
     client: TestClient, tmp_path: Path
 ) -> None:

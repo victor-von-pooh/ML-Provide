@@ -69,8 +69,11 @@ export function ExperimentsDialog({
   /** 並べる一式の種類 (推論の一式か方策の一式) */
   kind?: keyof typeof KINDS
   onClose: () => void
-  /** 一式の場所と, 登録する名前 (問題の名前と実験の場所) */
-  onRegister: (path: string, name: string) => void
+  /**
+   * 一式の場所と, 登録する名前 (問題の名前と実験の場所). 殻で選んだ問題の実験から登録する
+   * 推論の一式は, その識別子も渡す (登録と同時につなぐため)
+   */
+  onRegister: (path: string, name: string, problem?: string) => void
   pending: boolean
   /** 登録できなかった理由 */
   error: Error | null
@@ -102,6 +105,13 @@ export function ExperimentsDialog({
         問題の設定の段階で学習のプロジェクトを書き出した問題から, {config.intro}
         を新しい順に並べます. 一式は写さずに, 場所だけを覚えます.
       </p>
+      {kind === 'bundle' && project !== null && (
+        <p className="mb-3 text-xs text-ink-3">
+          選んだ問題 {project} の実験から登録した一式は, 登録と同時にその問題につなぎます (つなぐと,
+          問題の設定を直したときに推論の段階が古いと判定されます). 他の問題の実験の一式は,
+          つながずに登録します.
+        </p>
+      )}
       {project !== null && (
         <label className="mb-3 flex items-center gap-2 text-xs text-ink-2">
           <input
@@ -177,7 +187,15 @@ export function ExperimentsDialog({
                       icon={FolderInput}
                       disabled={pending}
                       aria-label={`${experimentName(row)} を登録`}
-                      onClick={() => onRegister(row.path, experimentName(row))}
+                      onClick={() =>
+                        onRegister(
+                          row.path,
+                          experimentName(row),
+                          kind === 'bundle' && project !== null && row.problem_ids.includes(project)
+                            ? project
+                            : undefined,
+                        )
+                      }
                     >
                       登録
                     </Button>

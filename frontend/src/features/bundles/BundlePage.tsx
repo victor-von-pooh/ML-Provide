@@ -1778,7 +1778,10 @@ export function BundlePage() {
     project !== null && listedRow !== undefined && !belongsToProject(listedRow, project)
   // 作るときに殻で選んだ問題をつなげなかった理由 (作った直後だけ)
   const location = useLocation()
-  const problemNote = (location.state as { problemNote?: string } | null)?.problemNote
+  const arrival = location.state as { problemNote?: string; problemLinked?: string } | null
+  const problemNote = arrival?.problemNote
+  // 実験の一覧から登録したときにつないだ問題 (登録した直後だけ)
+  const problemLinked = arrival?.problemLinked
   const problem = useQuery({
     queryKey: ['bundle-problem', id, project],
     queryFn: () => api.bundleProblem(id, project),
@@ -1843,6 +1846,12 @@ export function BundlePage() {
       {problemNote && (
         <p role="status" className="mb-4 text-sm text-ink-2">
           選んだ問題をつながずに作りました: {problemNote}
+        </p>
+      )}
+      {problemLinked && (
+        <p role="status" className="mb-4 text-sm text-ink-2">
+          選んだ問題 {problemLinked} につなぎました. 問題の設定を直すと,
+          推論の段階が古いと判定されます (外すときは「問題」の欄で).
         </p>
       )}
       {!data.ok || !data.description ? (

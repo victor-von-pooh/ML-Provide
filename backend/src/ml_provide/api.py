@@ -160,6 +160,7 @@ USER_ERRORS = (
 class BundleRegister(BaseModel):
     path: str
     name: Optional[str] = None
+    problem: Optional[str] = None
 
 
 class BundleCreate(BaseModel):
@@ -510,6 +511,52 @@ def list_bundles(request: Request) -> list[dict[str, Any]]:
     return bundles
 
 
+def view_with_problem(
+    request: Request, entry: dict[str, Any], problem: Optional[str]
+) -> dict[str, Any]:
+    """
+    登録した一式に殻で選んだ問題をつなぎ, 説明を返す関数
+
+    Parameters
+    ----------
+    request: Request
+        リクエスト
+    entry: dict[str, Any]
+        登録した一式
+    problem: Optional[str]
+        つなぐ問題の識別子 (省くか空ならつながない)
+
+    Returns
+    ----------
+    view: dict[str, Any]
+        登録と説明 (識別子を渡したときは, つなげなかった理由
+        `problem_note` も持つ. つないだなら None)
+    """
+    # つなげなければつながずに残す (problems はこの api を読むので,
+    # 関数の中で読む)
+    note: Optional[str] = None
+    if problem:
+        from ml_provide.problems import link_project
+        entry, note = link_project(
+            get_store(request), entry, problem, request.app.state.problems_dir
+        )
+    view = bundle_view(entry)
+    if problem:
+        # つながず, 出どころもその問題の実験でなければ, 絞った一覧に出ない
+        from ml_provide.experiments import known_projects, origin_ids
+        projects = known_projects(request.app.state.problems_dir)
+        if note is not None and problem not in origin_ids(entry, projects):
+            # 理由の末尾の句点は 1 つにする
+            note = (
+                f"{note.rstrip('.。 ')}. 出どころもこの問題の実験でないので, "
+                "この問題で絞った一式の一覧には出ません (「全ての一式を"
+                "出す」で出ます)"
+            )
+        view["problem_note"] = note
+
+    return view
+
+
 @router.post("/bundles", status_code=201)
 def register_bundle(
     request: Request, body: BundleRegister
@@ -522,12 +569,13 @@ def register_bundle(
     request: Request
         リクエスト
     body: BundleRegister
-        一式のディレクトリと名前
+        一式のディレクトリと名前と, つなぐ問題の識別子 (problem. 殻で選んだ
+        問題の実験から登録するとき)
 
     Returns
     ----------
     view: dict[str, Any]
-        登録と説明
+        登録と説明 (問題の識別子を渡したときは `problem_note` も)
 
     Raises
     ----------
@@ -545,7 +593,7 @@ def register_bundle(
         entry = get_store(request).add(path, name, managed=False)
     except ValueError as error:
         raise user_error(error) from error
-    view = bundle_view(entry)
+    view = view_with_problem(request, entry, body.problem)
 
     return view
 
@@ -628,29 +676,7 @@ def create_bundle(request: Request, body: BundleCreate) -> dict[str, Any]:
         place, body.name, managed=True, bundle_id=bundle_id,
         extra={"made_from": str(Path(body.weights).expanduser().resolve())}
     )
-    # 殻で選んだ問題のつなぎ (つなげなければつながずに作る. problems は
-    # この api を読むので, 関数の中で読む)
-    note: Optional[str] = None
-    if body.problem:
-        from ml_provide.problems import link_project
-        entry, note = link_project(
-            store, entry, body.problem, request.app.state.problems_dir
-        )
-    view = bundle_view(entry)
-    if body.problem:
-        # つながず, 出どころもその問題の実験でなければ, 絞った一覧に出ない
-        from ml_provide.experiments import known_projects, origin_ids
-        projects = known_projects(request.app.state.problems_dir)
-        if note is not None and body.problem not in origin_ids(
-            entry, projects
-        ):
-            # 理由の末尾の句点は 1 つにする
-            note = (
-                f"{note.rstrip('.。 ')}. 出どころもこの問題の実験でないので, "
-                "この問題で絞った一式の一覧には出ません (「全ての一式を"
-                "出す」で出ます)"
-            )
-        view["problem_note"] = note
+    view = view_with_problem(request, entry, body.problem)
 
     return view
 
