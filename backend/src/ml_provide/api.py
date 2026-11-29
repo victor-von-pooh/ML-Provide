@@ -19,7 +19,7 @@ from fastapi import Path as FastPath
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field, StrictInt
 
-from ml_provide.briefs import brief_of
+from ml_provide.briefs import safe_brief
 from ml_provide.cache import (
     describe,
     forget,
@@ -2426,7 +2426,7 @@ def result_view(
         "has_target": bool(meta.get("has_target")),
         "check": meta.get("check"),
         "check_counted": "check" in meta,
-        "brief": brief_of(meta),
+        "brief": safe_brief(meta),
         "explanation": meta.get("explanation"),
         "format_version": meta.get("format_version", 1),
         "role": meta.get("role", "predict"),
@@ -2583,7 +2583,7 @@ def list_results(
             "task": meta.get("task"),
             "summary": meta.get("summary"),
             "sentences": meta.get("sentences") or [],
-            "brief": brief_of(meta),
+            "brief": safe_brief(meta),
         })
 
     return results

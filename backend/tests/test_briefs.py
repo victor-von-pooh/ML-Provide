@@ -2,10 +2,11 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+import yaml
 from fastapi.testclient import TestClient
 from test_api import client, create, write_project  # noqa: F401
 
-from ml_provide.briefs import brief_of, percent_text, value_text
+from ml_provide.briefs import brief_of, percent_text, safe_brief, value_text
 
 # 図形の写真の仕分け (40 行のうち 34 行を四角と予測した分類の結果)
 SORTING: dict[str, Any] = {
@@ -235,6 +236,10 @@ def test_amount_brief() -> None:
     assert brief is not None
     assert brief["verdict"] == "unreliable"
     assert brief["reason"].endswith("を下回りません.")
+    assert brief["next"] == (
+        "正解の付け方と使う列を見直してから, 学び直してください."
+    )
+    assert "当てになります" not in brief["reason"]
 
     # 予測の平均が無ければ平均を出さない
     meta = {
@@ -283,6 +288,18 @@ def test_uplift_brief() -> None:
     assert brief["next"].startswith(
         "配る前に少数の人で試験をして効果を確かめるか"
     )
+
+    # 数え直した値が 0 以下なら, テストが良くても当てにならない
+    brief = brief_of({**UPLIFT, "summary": {
+        **summary, "measured": {"qini": -0.024}
+    }})
+    assert brief is not None
+    assert brief["verdict"] == "unreliable"
+    assert brief["reason"] == (
+        "当てになりません. 分けて残した行で確かめると, でたらめに配るより"
+        "良い結果でした, 渡した表で数え直すと良くない結果でした."
+    )
+    assert "当てになります" not in brief["reason"]
 
     # テストだけ測れていれば, その行だけで確かめたと添える
     brief = brief_of({**UPLIFT, "summary": {**summary, "measured": None}})
@@ -343,6 +360,27 @@ def test_no_brief() -> None:
     assert brief_of({**UPLIFT, "kind": "anomaly"}) is None
 
 
+def test_broken_check() -> None:
+    """
+    形の壊れた check の結果は, 誤りにせず要約を None にすることを確かめる
+    関数
+
+    Returns
+    ----------
+    None
+    """
+    assert safe_brief({**SORTING, "check": accuracy(0.8, 0.35)}) is not None
+    for check in (
+        {"metric": "accuracy", "value": "高い", "baseline": 0.3, "rows": 4},
+        {"metric": "accuracy", "value": None, "baseline": 0.3, "rows": 4},
+        {"metric": "accuracy", "value": 0.8},
+        {"metric": "mae", "value": [1], "baseline": 2},
+    ):
+        with pytest.raises((KeyError, TypeError, ValueError)):
+            brief_of({**SORTING, "check": check})
+        assert safe_brief({**SORTING, "check": check}) is None
+
+
 def test_number_texts() -> None:
     """
     数の書き方が画面の書き方 (大きな値は整数, 小数 4 桁まで, 割合は小数
@@ -398,3 +436,16 @@ def test_brief_in_results(
     )
     listed = client.get(f"/api/results?bundle={bundle['id']}").json()
     assert [item["brief"] for item in listed] == [brief]
+
+    # 形の壊れた check の結果も, 一覧とまとめは要約を null にして返す
+    place = tmp_path / "home" / "results" / result["id"] / "result.yaml"
+    meta = yaml.safe_load(place.read_text(encoding="utf-8"))
+    meta["check"] = {"metric": "accuracy", "value": "高い"}
+    place.write_text(yaml.safe_dump(meta, allow_unicode=True),
+                     encoding="utf-8")
+    response = client.get(f"/api/results?bundle={bundle['id']}")
+    assert response.status_code == 200
+    assert [item["brief"] for item in response.json()] == [None]
+    response = client.get(f"/api/results/{result['id']}")
+    assert response.status_code == 200
+    assert response.json()["brief"] is None

@@ -1,6 +1,9 @@
+import logging
 import math
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any, Optional, TypeGuard, Union
+
+LOGGER = logging.getLogger(__name__)
 
 # 当てになるかの判定の言葉 (理由の文の頭. 画面はこの言葉に色を付ける)
 VERDICT_LABELS = {
@@ -461,5 +464,29 @@ def brief_of(meta: dict[str, Any]) -> Optional[dict[str, str]]:
         結果は None
     """
     brief = uplift_brief(meta) or check_brief(meta)
+
+    return brief
+
+
+def safe_brief(meta: dict[str, Any]) -> Optional[dict[str, str]]:
+    """
+    結果の要約を返し, 形の壊れた中身 (数でない check の値など) では None を
+    返す関数 (1 つの結果のために一覧の全体を誤りにしないため)
+
+    Parameters
+    ----------
+    meta: dict[str, Any]
+        result.yaml の中身
+
+    Returns
+    ----------
+    brief: Optional[dict[str, str]]
+        要約 (要約を持たないか, 決められない結果は None)
+    """
+    try:
+        brief = brief_of(meta)
+    except (KeyError, TypeError, ValueError, AttributeError):
+        LOGGER.warning("結果の要約を決められません")
+        brief = None
 
     return brief
