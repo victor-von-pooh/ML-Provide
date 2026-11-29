@@ -119,8 +119,8 @@ export function ProblemCard({
             <div className="rounded-lg border border-line p-3 text-xs">
               <p className="text-ink-2">
                 {state.hint_project
-                  ? '一式の上のディレクトリに問題が無いので, 選んだ問題を候補にしました.'
-                  : '一式の上のディレクトリに問題がありました.'}
+                  ? '一式の上のフォルダに問題が無いので, 選んだ問題を候補にしました.'
+                  : '一式の上のフォルダに問題がありました.'}
               </p>
               {state.hint_note && <p className="mt-1 text-ink-2">{state.hint_note}</p>}
               <p id="problem-hint" className="mt-1 truncate font-mono text-ink-3" title={hint}>
@@ -139,7 +139,7 @@ export function ProblemCard({
           )}
           <PathField
             id="problem-path"
-            label="問題 (problem.yaml か, それを持つディレクトリ)"
+            label="問題 (problem.yaml か, それを持つフォルダ)"
             value={path}
             onChange={setPath}
             pickDirs

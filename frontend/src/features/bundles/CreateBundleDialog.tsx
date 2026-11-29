@@ -567,7 +567,7 @@ function CreateBundleForm({
         {!noData && (
           <PathField
             id="bundle-dataset"
-            label="データセット (dataset.yaml を持つディレクトリ)"
+            label="データセット (dataset.yaml を持つフォルダ)"
             value={dataset}
             onChange={setDataset}
             pickFiles={false}
@@ -657,10 +657,10 @@ function CreateBundleForm({
         )}
         <PathField
           id="bundle-weights"
-          label="実験のディレクトリか重みのファイル"
+          label="実験のフォルダか重みのファイル"
           value={weights}
           onChange={setWeights}
-          hint="実験のディレクトリなら final_model.pt を使い, 状態とベストの値を記録します"
+          hint="実験のフォルダなら final_model.pt を使い, 状態とベストの値を記録します"
         />
         {!itemsData && (
           <>

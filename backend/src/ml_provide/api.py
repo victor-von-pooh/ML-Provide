@@ -452,9 +452,9 @@ def browse(path: str = "~") -> dict[str, Any]:
     # 隠しファイルを除いて, ディレクトリを先に名前の順で並べる
     target = Path(path).expanduser().resolve()
     if not target.exists():
-        raise HTTPException(404, f"ディレクトリ {target} が見つかりません")
+        raise HTTPException(404, f"フォルダ {target} が見つかりません")
     if not target.is_dir():
-        raise HTTPException(404, f"{target} はディレクトリではありません")
+        raise HTTPException(404, f"{target} はフォルダではありません")
     try:
         children = sorted(
             target.iterdir(), key=lambda p: (not p.is_dir(), p.name.lower())
@@ -1119,8 +1119,8 @@ def rank_table(
     path = Path(text).expanduser().resolve()
     if path.is_dir():
         raise HTTPException(
-            400, f"{what}には, ディレクトリでなくファイルを指定してください "
-            f"({path} はディレクトリです)"
+            400, f"{what}には, フォルダでなくファイルを指定してください "
+            f"({path} はフォルダです)"
         )
     if not path.is_file():
         raise HTTPException(400, f"{what}のファイル {path} がありません")
@@ -1713,13 +1713,13 @@ def search_decision(
             or body.seed is not None or body.options or given
             or body.decision or body.forecast):
         raise HTTPException(
-            400, "検索の一式には, 問いの写真のファイルかディレクトリと返す"
+            400, "検索の一式には, 問いの写真のファイルかフォルダと返す"
             "件数だけを渡してください (文, 件数と種, 読み込みの設定, 結論の"
             "決め方, 意思決定, 何段も先の予測は使いません)"
         )
     if not body.source:
         raise HTTPException(
-            400, "問いの写真のファイルかディレクトリを指定してください"
+            400, "問いの写真のファイルかフォルダを指定してください"
         )
 
     # 件数 (省くと一式の search.k) と, 書く表の行の上限

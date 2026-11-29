@@ -205,7 +205,7 @@ function SearchRows({ search }: { search: NonNullable<Description['search']> }) 
         推論は問いの写真から近い写真を返します)
         <span className="block text-xs text-ink-2">
           {search.labeled
-            ? '写真に種類 (<種類>/<写真> のディレクトリ) があり, 骨組みが種類を正解にして評価しています'
+            ? '写真に種類 (<種類>/<写真> のフォルダ) があり, 骨組みが種類を正解にして評価しています'
             : '写真に種類が無いので評価はありません. 並んだ写真と近さを見て確かめます'}
         </span>
       </Row>
@@ -1106,10 +1106,10 @@ function PredictCard({
               id="predict-source"
               label={
                 readyModel
-                  ? '推論する画像 (画像のファイルか, 画像を並べたディレクトリ)'
+                  ? '推論する画像 (画像のファイルか, 画像を並べたフォルダ)'
                   : group
                     ? group.features === null
-                      ? '群に分ける写真 (画像のファイルか, 画像を並べたディレクトリ)'
+                      ? '群に分ける写真 (画像のファイルか, 画像を並べたフォルダ)'
                       : `群に割り当てる行の表 (群を作る列 ${group.columns.join(', ')} を持つファイル)`
                     : anomaly
                       ? `度合いを出す行の表 (前処理に要る元の列と行の id の列 ${anomaly.id} を持つファイル)`
@@ -1161,7 +1161,7 @@ function PredictCard({
                   }}
                 >
                   {description.items
-                    ? '見本の新しいデータ (画像を並べたディレクトリ) を使う'
+                    ? '見本の新しいデータ (画像を並べたフォルダ) を使う'
                     : '見本の新しいデータ (目的の列の無い表) を使う'}
                 </button>
                 {bundle.sample_past && (
@@ -1707,7 +1707,7 @@ function SearchPredictCard({
       >
         <PathField
           id="search-source"
-          label="問いの写真 (画像のファイルかディレクトリ)"
+          label="問いの写真 (画像のファイルかフォルダ)"
           value={source}
           onChange={setSource}
           pickFiles

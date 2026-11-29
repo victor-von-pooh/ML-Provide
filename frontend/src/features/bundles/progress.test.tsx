@@ -294,10 +294,10 @@ describe('段階の物が変わったときの onProgressChange', () => {
     fireEvent.change(screen.getByLabelText('モデルの定義 (YAML か JSON)'), {
       target: { value: '/s.yaml' },
     })
-    fireEvent.change(screen.getByLabelText('実験のディレクトリか重みのファイル'), {
+    fireEvent.change(screen.getByLabelText('実験のフォルダか重みのファイル'), {
       target: { value: '/run' },
     })
-    fireEvent.change(screen.getByLabelText('データセット (dataset.yaml を持つディレクトリ)'), {
+    fireEvent.change(screen.getByLabelText('データセット (dataset.yaml を持つフォルダ)'), {
       target: { value: '/a' },
     })
     const submit = screen.getByRole('button', { name: '作る' })
@@ -407,7 +407,7 @@ describe('段階の物が変わったときの onProgressChange', () => {
     fireEvent.change(within(dialog).getByLabelText('パス'), { target: { value: '/b' } })
     fireEvent.keyDown(within(dialog).getByLabelText('パス'), { key: 'Enter' })
     await waitFor(() => expect(A.browse).toHaveBeenCalledWith('/b'))
-    fireEvent.click(await within(dialog).findByRole('button', { name: 'このディレクトリを選ぶ' }))
+    fireEvent.click(await within(dialog).findByRole('button', { name: 'このフォルダを選ぶ' }))
     fireEvent.click(within(dialog).getByRole('button', { name: '選ぶ' }))
     await calledOnce(onProgressChange)
   })

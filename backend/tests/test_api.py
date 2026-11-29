@@ -1318,12 +1318,12 @@ def test_browse_missing(client: TestClient, tmp_path: Path) -> None:
     response = client.get("/api/browse", params={"path": str(missing)})
     assert response.status_code == 404
     assert response.json()["detail"] == (
-        f"ディレクトリ {missing.resolve()} が見つかりません"
+        f"フォルダ {missing.resolve()} が見つかりません"
     )
     file = tmp_path / "a.txt"
     file.write_text("a", encoding="utf-8")
     response = client.get("/api/browse", params={"path": str(file)})
     assert response.status_code == 404
     assert response.json()["detail"] == (
-        f"{file.resolve()} はディレクトリではありません"
+        f"{file.resolve()} はフォルダではありません"
     )

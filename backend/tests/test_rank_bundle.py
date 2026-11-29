@@ -313,7 +313,7 @@ def test_rank_refusals(tmp_path: Path, client: TestClient) -> None:
         ({"users": ["u0"], "k": "3"}, "並べる件数は 1 から"),
         ({"users": ["u0"], "k": True}, "並べる件数は 1 から"),
         ({"users": ["u0"] * 10001}, "利用者は 1 回に 10,000 人まで"),
-        ({"source": str(tmp_path)}, "ディレクトリでなくファイルを指定してください"),
+        ({"source": str(tmp_path)}, "フォルダでなくファイルを指定してください"),
         ({"users": ["", " "]}, "利用者がありません"),
         ({}, "利用者を書くか"),
         ({"texts": ["u0"]}, "文, 件数, 種は使いません"),
@@ -324,7 +324,7 @@ def test_rank_refusals(tmp_path: Path, client: TestClient) -> None:
         ({"users": ["u0"], "seen": str(tmp_path / "none.csv")},
          "前に反応した品物の表のファイル"),
         ({"users": ["u0"], "truth": str(tmp_path)},
-         "正解の反応の表には, ディレクトリでなくファイル"),
+         "正解の反応の表には, フォルダでなくファイル"),
         ({"users": ["u0"], "rules": {"min_confidence": 0.5}}, "結論の決め方"),
         ({"users": ["u0"], "options": {"sep": ";"}}, "読み込みの設定"),
     ]
