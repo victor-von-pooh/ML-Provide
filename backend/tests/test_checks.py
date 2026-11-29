@@ -1,0 +1,209 @@
+from pathlib import Path
+from typing import Optional
+
+import pandas as pd
+import pytest
+from fastapi.testclient import TestClient
+
+from ml_provide.app import create_app
+from ml_provide.checks import label_text, result_check
+
+# テストで使うトークン
+TOKEN = "test-token"
+
+
+@pytest.fixture
+def client(tmp_path: Path) -> TestClient:
+    """
+    一時ディレクトリを置き場にしたアプリのクライアントを作る関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        pytest が用意する一時ディレクトリ
+
+    Returns
+    ----------
+    client: TestClient
+        トークン付きのクライアント
+    """
+    app = create_app(
+        data_dir=tmp_path / "home", token=TOKEN, allowed_hosts=["testserver"]
+    )
+
+    return TestClient(app, headers={"x-provide-token": TOKEN})
+
+
+def frame_of(
+    truth: list, guess: list, status: Optional[list] = None
+) -> pd.DataFrame:
+    """
+    正解と予測の表を作る関数
+
+    Parameters
+    ----------
+    truth: list
+        正解の列 (label)
+    guess: list
+        予測の列 (prediction)
+    status: Optional[list] = None
+        status の列 (省くと全て ok)
+
+    Returns
+    ----------
+    frame: pd.DataFrame
+        予測の表
+    """
+    frame = pd.DataFrame({
+        "label": truth, "prediction": guess,
+        "status": status or ["ok"] * len(truth),
+    })
+
+    return frame
+
+
+def test_label_text() -> None:
+    """
+    数の正解と文字の予測を同じ文字にして比べられることを確かめる関数
+
+    Returns
+    ----------
+    None
+    """
+    assert label_text(1.0) == label_text(1) == label_text("1") == "1"
+    assert label_text(0.5) == "0.5"
+
+
+def test_accuracy_check() -> None:
+    """
+    分類の正解率と, いつも最も多い答えにした正解率を数えることを確かめる
+    関数
+
+    Returns
+    ----------
+    None
+    """
+    # 当たらない例 (10 件のうち 3 件当たり. いつも「四」なら 6 割)
+    truth = ["四"] * 6 + ["円"] * 4
+    guess = ["円", "円", "円", "円", "四", "四", "円", "四", "四", "四"]
+    found = result_check(frame_of(truth, guess), "label", "classification")
+    assert found == {
+        "metric": "accuracy", "value": 0.3, "baseline": 0.6,
+        "baseline_label": "四", "rows": 10,
+    }
+
+    # 予測しなかった行と正解の欠けた行は数えない
+    status = ["ok"] * 8 + ["skipped"] * 2
+    partial = frame_of(truth, guess, status)
+    partial.loc[0, "label"] = None
+    counted = result_check(partial, "label", "classification")
+    assert counted is not None and counted["rows"] == 7
+
+    # 数の正解と文字の予測は同じ文字で比べる
+    mixed = result_check(
+        frame_of([1, 0, 1, 1], ["1", "0", "0", "1"]), "label",
+        "classification",
+    )
+    assert mixed is not None and mixed["value"] == 0.75
+
+    # 正解の列が無いか空, 予測した行が無い, 他のタスクは None
+    assert result_check(frame_of(truth, guess), "nothing",
+                        "classification") is None
+    empty = frame_of([None] * 10, guess)
+    assert result_check(empty, "label", "classification") is None
+    skipped = frame_of(truth, guess, ["skipped"] * 10)
+    assert result_check(skipped, "label", "classification") is None
+    assert result_check(frame_of(truth, guess), "label", "retrieval") is None
+
+
+def test_mae_check() -> None:
+    """
+    量の平均絶対誤差と, いつも平均を答えた平均絶対誤差を数えることを
+    確かめる関数
+
+    Returns
+    ----------
+    None
+    """
+    # 正解 1, 3, 5 (平均 3) に 2, 3, 7 と予測 (誤差の平均 1, いつも平均なら 4/3)
+    found = result_check(
+        frame_of([1, 3, 5], [2, 3, 7]), "label", "regression"
+    )
+    assert found is not None
+    assert found["metric"] == "mae"
+    assert found["value"] == pytest.approx(1.0)
+    assert found["baseline"] == pytest.approx(4 / 3)
+    assert found["baseline_label"] is None and found["rows"] == 3
+
+    # 時系列の一段先の予測も同じ
+    ahead = result_check(
+        frame_of([1, 3, 5], [2, 3, 7]), "label", "forecasting"
+    )
+    assert ahead is not None and ahead["metric"] == "mae"
+
+    # 数にできない行は数えない. 数にできる行が無ければ None
+    text = result_check(frame_of(["a", 3, 5], [2, 3, 7]), "label",
+                        "regression")
+    assert text is not None and text["rows"] == 2
+    assert result_check(frame_of(["a", "b"], [1, 2]), "label",
+                        "regression") is None
+
+
+def test_check_in_result(client: TestClient) -> None:
+    """
+    過去のデータの結果は check を持ち, 正解の列の無い入力と何段も先の予測の
+    結果は持たないことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+
+    Returns
+    ----------
+    None
+    """
+    added = client.post("/api/samples").json()
+    churn = next(b for b in added if "解約" in b["name"])
+    shop = next(b for b in added if "来店数" in b["name"])
+    daily = next(b for b in added if "日々の売上" in b["name"])
+
+    # 分類 (表の分類) は正解率と基準の正解率と件数
+    past = client.post(
+        f"/api/bundles/{churn['id']}/predict",
+        json={"source": churn["sample_past"], "decision": {}},
+    ).json()
+    check = past["check"]
+    assert check["metric"] == "accuracy" and check["rows"] > 0
+    assert 0 <= check["value"] <= 1 and 0 < check["baseline"] <= 1
+    assert check["baseline_label"] in {"継続", "解約"}
+    # 出し直しても残り, 結果を開き直しても同じ
+    again = client.post(
+        f"/api/results/{past['id']}/conclude", json={"rules": {}}
+    ).json()
+    assert again["check"] == check
+    assert client.get(f"/api/results/{past['id']}").json()["check"] == check
+
+    # 量は平均絶対誤差と基準の誤差
+    amount = client.post(
+        f"/api/bundles/{shop['id']}/predict",
+        json={"source": shop["sample_past"], "decision": {}},
+    ).json()
+    assert amount["check"]["metric"] == "mae"
+    assert amount["check"]["value"] >= 0 and amount["check"]["baseline"] > 0
+
+    # 正解の列の無い入力は check が無い
+    fresh = client.post(
+        f"/api/bundles/{shop['id']}/predict",
+        json={"source": shop["sample_input"], "decision": {}},
+    ).json()
+    assert fresh["has_target"] is False
+    assert fresh["check"] is None
+
+    # 何段も先の予測は一行ずつ正解と比べないので check が無い
+    ahead = client.post(
+        f"/api/bundles/{daily['id']}/predict",
+        json={"source": daily["sample_input"], "forecast": True},
+    )
+    assert ahead.status_code == 201, ahead.text
+    assert ahead.json()["check"] is None

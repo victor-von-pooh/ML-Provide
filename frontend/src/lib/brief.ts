@@ -1,4 +1,5 @@
 import type { Result } from '../api/types'
+import { formatValue } from './format'
 import { treatSummary, upliftSummary } from './uplift'
 
 /** 当てになるかの 3 通り */
@@ -78,10 +79,77 @@ function upliftBrief(result: Result): Brief | null {
   }
 }
 
+/** 割合を「30 %」のように % で書く */
+function percentText(share: number): string {
+  return `${Number((share * 100).toFixed(1))} %`
+}
+
+/** 正解の列と比べて確かめられないときの理由 */
+function unknownReason(result: Result): string {
+  if (result.forecast) return '何段も先の予測は, 正解の列と 1 行ずつ比べられません.'
+  if (!result.has_target) return '渡した表に正解の列がありません.'
+  return '正解の列と比べられる行がありません.'
+}
+
+/** 分類と量の結果の要約 (判定は, 正解の列と比べた値が基準を上回るか下回るか) */
+function checkBrief(result: Result): Brief | null {
+  const summary = result.summary
+  const classification = result.task === 'classification'
+  const amount = result.task === 'regression' || result.task === 'forecasting'
+  if (!summary || result.column_output === false || (!classification && !amount)) return null
+  let decided: string
+  if (classification) {
+    const top = (summary.decisions ?? []).find((item) => item.decision !== '予測なし')
+    decided = top
+      ? `${summary.predicted.toLocaleString()} 件のうち ${top.count.toLocaleString()} 件を${top.decision}と判断しました.`
+      : `${summary.predicted.toLocaleString()} 件を予測しました.`
+  } else {
+    const mean = result.summary?.values?.mean
+    decided =
+      mean === undefined
+        ? `${summary.predicted.toLocaleString()} 件の値を予測しました.`
+        : `${summary.predicted.toLocaleString()} 件の値を予測しました (平均 ${formatValue(mean)}).`
+  }
+  const check = result.check
+  if (!check || result.forecast) {
+    return {
+      decided,
+      verdict: 'unknown',
+      reason: `${VERDICT_LABELS.unknown}. ${unknownReason(result)}`,
+      next: '正解のある表を渡して確かめてください.',
+    }
+  }
+  if (check.metric === 'accuracy') {
+    const right = Math.round(check.value * check.rows)
+    const verdict: Verdict = check.value > check.baseline ? 'reliable' : 'unreliable'
+    const same = `正解の列と比べた正解率は ${percentText(check.value)} (${right.toLocaleString()} / ${check.rows.toLocaleString()}) で, いつも「${check.baseline_label}」と答える場合 (${percentText(check.baseline)}) を`
+    return {
+      decided,
+      verdict,
+      reason: `${VERDICT_LABELS[verdict]}. ${same}${verdict === 'reliable' ? '上回ります' : '上回りません'}.`,
+      next:
+        verdict === 'reliable'
+          ? '新しい表でも同じ正解率になるか確かめてから使ってください.'
+          : '学習の回数を増やすか, データを足して学び直してください.',
+    }
+  }
+  const verdict: Verdict = check.value < check.baseline ? 'reliable' : 'unreliable'
+  const same = `正解の列と比べた平均絶対誤差は ${formatValue(check.value)} で, いつも平均を答える場合 (${formatValue(check.baseline)}) を`
+  return {
+    decided,
+    verdict,
+    reason: `${VERDICT_LABELS[verdict]}. ${same}${verdict === 'reliable' ? '下回ります' : '下回りません'}.`,
+    next:
+      verdict === 'reliable'
+        ? '新しい表でも同じ誤差になるか確かめてから使ってください.'
+        : '学習の回数を増やすか, データを足して学び直してください.',
+  }
+}
+
 /**
  * 結果の画面の頭の 3 行の要約 (何を決めたか, 当てになるか, 次にすること).
  * 判定はここだけで決める. 要約を持たない結果は null
  */
 export function briefOf(result: Result): Brief | null {
-  return upliftBrief(result)
+  return upliftBrief(result) ?? checkBrief(result)
 }
