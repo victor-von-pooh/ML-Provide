@@ -332,10 +332,10 @@ test('日々の売上の見本に問題の設定をつなぐと, 損得, 根拠,
     .getByLabel('問題 (problem.yaml か, それを持つディレクトリ)')
     .fill(path.resolve(import.meta.dirname, '.work', 'problem'))
   await page.getByRole('button', { name: 'つなぐ', exact: true }).click()
-  await expect(page.getByRole('heading', { name: '問題: 総菜の作る量' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '問題: 総菜を作る量' })).toBeVisible()
   await expect(page.getByText('損得の根拠: 欠品は粗利 200 円, 廃棄は原価 150 円')).toBeVisible()
   await expect(under).toHaveValue('200')
-  await expect(page.getByText(/問題「総菜の作る量」の損得/)).toBeVisible()
+  await expect(page.getByText(/問題「総菜を作る量」の損得/)).toBeVisible()
   // 今のやり方は列を足さずに, 問題の設定の決まり (7 期前) で比べる
   await expect(
     page.getByText('空なので, 問題の今のやり方 (7 期前の値と同じ量) で比べます.'),
@@ -384,7 +384,7 @@ test('受け持ちが列の予測でない問題の設定は, つなぐとまだ
 
   await field.fill(path.resolve(import.meta.dirname, '.work', 'problem-generate'))
   await page.getByRole('button', { name: 'つなぐ', exact: true }).click()
-  await expect(page.getByRole('heading', { name: '問題: 総菜の作る量' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '問題: 総菜を作る量' })).toBeVisible()
   await expect(page.getByText('受け持ち: 作る, 正解の種類は画像')).toBeVisible()
   await expect(page.getByText(/推論の結論はまだ扱いません/).first()).toBeVisible()
   await expect(under).toHaveValue('3')
@@ -544,12 +544,12 @@ test('実験の一覧から一式を登録し, 写しが指す元の問題の設
   await expect(table).toContainText('sales/2026-01-02/09-00-00')
   await expect(table).toContainText(path.join(run, 'inference'))
   await dialog
-    .getByRole('button', { name: '総菜の作る量 (sales/2026-01-02/09-00-00) を登録' })
+    .getByRole('button', { name: '総菜を作る量 (sales/2026-01-02/09-00-00) を登録' })
     .click()
 
   // 一式の画面に移り, 候補は実験の写しでなく ML-Pathfinder の置き場の元
   await expect(
-    page.getByRole('heading', { name: '総菜の作る量 (sales/2026-01-02/09-00-00)' }),
+    page.getByRole('heading', { name: '総菜を作る量 (sales/2026-01-02/09-00-00)' }),
   ).toBeVisible({ timeout: 30_000 })
   // 一覧の出どころの識別子 (つなぐ前から, 実験を記録した問題 p1 の一式として絞りに合う)
   const registered = new URL(page.url()).pathname.split('/').pop()
@@ -561,7 +561,7 @@ test('実験の一覧から一式を登録し, 写しが指す元の問題の設
   await expect(page.locator('#problem-hint')).toHaveText(original)
   await expect(page.getByText(/が指す元の問題です/)).toBeVisible()
   await page.getByRole('button', { name: 'これをつなぐ' }).click()
-  await expect(page.getByRole('heading', { name: '問題: 総菜の作る量' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '問題: 総菜を作る量' })).toBeVisible()
   const under = page.getByLabel('1 単位足りないときの損 (欠品の利益など)')
   await expect(under).toHaveValue('200')
 
@@ -887,10 +887,10 @@ test('骨組みの学習が実験の中に作った版 4 の一式を, 実験の
   const table = dialog.getByRole('table', { name: '推論の一式を持つ実験' })
   await expect(table).toContainText('masks/2026-01-03/09-00-00')
   await dialog
-    .getByRole('button', { name: '総菜の作る量 (masks/2026-01-03/09-00-00) を登録' })
+    .getByRole('button', { name: '総菜を作る量 (masks/2026-01-03/09-00-00) を登録' })
     .click()
   await expect(
-    page.getByRole('heading', { name: '総菜の作る量 (masks/2026-01-03/09-00-00)' }),
+    page.getByRole('heading', { name: '総菜を作る量 (masks/2026-01-03/09-00-00)' }),
   ).toBeVisible({ timeout: 30_000 })
   await expect(page.getByText(/値ごとの名前 0: background/)).toBeVisible()
   await expect(page.getByText('画素を 0 から 1 にする')).toBeVisible()
@@ -903,10 +903,10 @@ test('実験の一覧から登録した一式で, 元のデータセットのテ
   await page.getByRole('button', { name: '実験の一覧から登録' }).click()
   const dialog = page.getByRole('dialog', { name: '実験の一覧から登録' })
   await dialog
-    .getByRole('button', { name: '総菜の作る量 (split/2026-01-04/09-00-00) を登録' })
+    .getByRole('button', { name: '総菜を作る量 (split/2026-01-04/09-00-00) を登録' })
     .click()
   await expect(
-    page.getByRole('heading', { name: '総菜の作る量 (split/2026-01-04/09-00-00)' }),
+    page.getByRole('heading', { name: '総菜を作る量 (split/2026-01-04/09-00-00)' }),
   ).toBeVisible({ timeout: 30_000 })
 
   // 場所を入れずに, 一式の実験から見つけたテスト用の分割を選ぶ
@@ -936,12 +936,12 @@ test('表の生成の骨組みが実験の中に作った表の出力の一式�
   const table = dialog.getByRole('table', { name: '推論の一式を持つ実験' })
   await expect(table).toContainText('rows/2026-01-05/09-00-00')
   await dialog
-    .getByRole('button', { name: '総菜の作る量 (rows/2026-01-05/09-00-00) を登録' })
+    .getByRole('button', { name: '総菜を作る量 (rows/2026-01-05/09-00-00) を登録' })
     .click()
 
   // 一式の画面: 雑音だけ, 出力の形は表で, 列の名前と型と種類の数
   await expect(
-    page.getByRole('heading', { name: '総菜の作る量 (rows/2026-01-05/09-00-00)' }),
+    page.getByRole('heading', { name: '総菜を作る量 (rows/2026-01-05/09-00-00)' }),
   ).toBeVisible({ timeout: 30_000 })
   const id = new URL(page.url()).pathname.split('/').pop() ?? ''
   try {
@@ -997,12 +997,12 @@ test('並べるの骨組みの実験の中に作った並べるの一式を, 実
   const table = dialog.getByRole('table', { name: '推論の一式を持つ実験' })
   await expect(table).toContainText('shop/2026-01-06/09-00-00')
   await dialog
-    .getByRole('button', { name: '総菜の作る量 (shop/2026-01-06/09-00-00) を登録' })
+    .getByRole('button', { name: '総菜を作る量 (shop/2026-01-06/09-00-00) を登録' })
     .click()
 
   // 一式の画面: 番号の表の大きさ, 件数の既定, 反応の表の列. 問題の設定と意思決定の欄は無い
   await expect(
-    page.getByRole('heading', { name: '総菜の作る量 (shop/2026-01-06/09-00-00)' }),
+    page.getByRole('heading', { name: '総菜を作る量 (shop/2026-01-06/09-00-00)' }),
   ).toBeVisible({ timeout: 30_000 })
   const id = new URL(page.url()).pathname.split('/').pop() ?? ''
   try {
@@ -1067,12 +1067,12 @@ test('まとめるの骨組みの実験の中に作った群分けの一式を, 
   const table = dialog.getByRole('table', { name: '推論の一式を持つ実験' })
   await expect(table).toContainText('customers/2026-01-07/09-00-00')
   await dialog
-    .getByRole('button', { name: '総菜の作る量 (customers/2026-01-07/09-00-00) を登録' })
+    .getByRole('button', { name: '総菜を作る量 (customers/2026-01-07/09-00-00) を登録' })
     .click()
 
   // 一式の画面: 群を作る列, 群の数, 学習の群の安定性と群の要約. 問題の設定と意思決定の欄は無い
   await expect(
-    page.getByRole('heading', { name: '総菜の作る量 (customers/2026-01-07/09-00-00)' }),
+    page.getByRole('heading', { name: '総菜を作る量 (customers/2026-01-07/09-00-00)' }),
   ).toBeVisible({ timeout: 30_000 })
   const id = new URL(page.url()).pathname.split('/').pop() ?? ''
   try {
