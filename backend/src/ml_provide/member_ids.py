@@ -6,6 +6,8 @@
 分割の行を元のデータの行の位置に戻し, その位置の ID を結果の表に並べる
 """
 
+import logging
+from collections import OrderedDict
 from pathlib import Path
 from typing import Any
 
@@ -17,18 +19,29 @@ from ml_eda.pipeline import ROW_COLUMN, SPLIT_COLUMN, apply_recipe
 
 from ml_provide.problem_files import problem_file, read_problem
 
+LOGGER = logging.getLogger(__name__)
+
 # 分割の名前 (推論に選べるテスト用の分割)
 SPLIT = "test"
 
 # 戻せなかった結果が残す, 画面に出す短い理由の接頭辞
 PREFIX = "ID の列を戻せません"
 
+# 求めた ID の表を覚える数の上限 (推論のたびに元のデータを読み直さない)
+CACHE_LIMIT = 8
+
+# 元のデータの更新時刻を同じと見なす差 (秒)
+MODIFIED_TOLERANCE = 1e-3
+
+# 求めた ID の表 (鍵は場所と, 元のデータと問題の設定とデータセットの版)
+CACHE: "OrderedDict[tuple[Any, ...], pd.DataFrame]" = OrderedDict()
+
 
 def id_candidates(
     problem: dict[str, Any], raw: pd.DataFrame
 ) -> list[str]:
     """
-    問題の設定の使ってはいけない列から, ID の列を選ぶ関数
+    問題の設定の使ってはいけない列から, ID の列の候補を選ぶ関数
 
     Parameters
     ----------
@@ -40,8 +53,8 @@ def id_candidates(
     Returns
     ----------
     names: list[str]
-        元のデータにあり, 全ての行で値が揃って重ならない列 (1 件の単位
-        を見分ける ID の性質を持つ列. 連絡したかのような列は除く)
+        元のデータにある文字か整数の列で, 全ての行で値が揃って重ならない
+        列 (連絡したかのような重なる列と, 所得のような小数の列は除く)
     """
     # 使ってはいけない列は ID と個人の情報など (問題の設定の答え)
     forbidden = ml_quest.get_value(problem, "information.forbidden") or []
@@ -50,10 +63,44 @@ def id_candidates(
         if not isinstance(name, str) or name not in raw.columns:
             continue
         column = raw[name]
-        if column.notna().all() and column.is_unique:
+        kind = (
+            pd.api.types.is_integer_dtype(column)
+            or pd.api.types.is_string_dtype(column)
+            or pd.api.types.is_object_dtype(column)
+        )
+        if kind and column.notna().all() and column.is_unique:
             names.append(name)
 
     return names
+
+
+def same_source(source: Path, recorded: dict[str, Any]) -> bool:
+    """
+    元のデータが学習のときと同じファイルかを返す関数
+
+    Parameters
+    ----------
+    source: Path
+        問題の設定の元のデータ
+    recorded: dict[str, Any]
+        データセットの説明が記録した読み込み元 (size, modified)
+
+    Returns
+    ----------
+    same: bool
+        記録した大きさと更新時刻が合うか (記録の無い項目は比べない)
+    """
+    stat = source.stat()
+    size, modified = recorded.get("size"), recorded.get("modified")
+    same = True
+    if isinstance(size, int) and size != stat.st_size:
+        same = False
+    if isinstance(modified, (int, float)) and (
+        abs(float(modified) - stat.st_mtime) > MODIFIED_TOLERANCE
+    ):
+        same = False
+
+    return same
 
 
 def read_ids(
@@ -74,7 +121,8 @@ def read_ids(
     Returns
     ----------
     ids: pd.DataFrame
-        分割の行の並びの ID の列
+        分割の行の並びの ID の列 (同じ元のデータと問題の設定とデータ
+        セットなら覚えた表)
 
     Raises
     ----------
@@ -86,36 +134,97 @@ def read_ids(
     if not isinstance(text, str):
         raise ValueError("問題の設定をつないでいません")
     try:
-        problem = read_problem(problem_file(text))
+        place = problem_file(text)
+        problem = read_problem(place)
         source = Path(str(problem["data"]["source"])).expanduser()
-        options = problem["data"].get("options") or {}
-        loader = problem["data"].get("loader")
     except Exception as error:
         raise ValueError("問題の設定の元のデータを読めません") from error
     if not source.is_file():
         raise ValueError("問題の設定の元のデータがありません")
 
-    # 学習のときの元のデータと同じ大きさのファイルだけ
-    info = yaml.safe_load((dataset / "dataset.yaml").read_text("utf-8"))
-    size = (info.get("source") or {}).get("size")
-    if isinstance(size, int) and size != source.stat().st_size:
-        raise ValueError("元のデータが学習のときから変わっています")
+    # 学習のときの読み方 (データセットの説明の読み込み元) で読む
     try:
-        raw = load_data(source, loader=loader, **options)
-        recipe = load_recipe(dataset / str(info.get("recipe", "recipe.yaml")))
+        info = yaml.safe_load(
+            (dataset / "dataset.yaml").read_text(encoding="utf-8")
+        )
+        recorded = info["source"]
+        recipe_file = dataset / str(info.get("recipe", "recipe.yaml"))
+        key = (
+            str(dataset), str(source), str(place), problem.get("updated_at"),
+            place.stat().st_mtime, source.stat().st_size,
+            source.stat().st_mtime, recipe_file.stat().st_mtime,
+            (dataset / "dataset.yaml").stat().st_mtime,
+        )
+    except Exception as error:
+        raise ValueError("学習のデータセットの説明を読めません") from error
+    if key in CACHE:
+        CACHE.move_to_end(key)
+        ids = CACHE[key]
+    else:
+        if not same_source(source, recorded):
+            raise ValueError("元のデータが学習のときから変わっています")
+        ids = compute_ids(problem, source, recorded, recipe_file)
+        CACHE[key] = ids
+        while len(CACHE) > CACHE_LIMIT:
+            CACHE.popitem(last=False)
+    if len(ids) != rows:
+        raise ValueError("元のデータから分けた行の数が合いません")
+
+    return ids
+
+
+def compute_ids(
+    problem: dict[str, Any], source: Path, recorded: dict[str, Any],
+    recipe_file: Path
+) -> pd.DataFrame:
+    """
+    元のデータを読み, 分割の行の並びの ID の表を求める関数
+
+    Parameters
+    ----------
+    problem: dict[str, Any]
+        問題の設定
+    source: Path
+        元のデータ
+    recorded: dict[str, Any]
+        データセットの説明が記録した読み込み元 (loader, options, columns)
+    recipe_file: Path
+        データセットのレシピ
+
+    Returns
+    ----------
+    ids: pd.DataFrame
+        分割の行の並びの ID の列
+
+    Raises
+    ----------
+    ValueError
+        戻せない場合 (理由付き)
+    """
+    try:
+        options = recorded.get("options") or {}
+        raw = load_data(source, loader=recorded.get("loader"), **options)
+        recipe = load_recipe(recipe_file)
         result, _ = apply_recipe(raw, recipe)
     except Exception as error:
         raise ValueError(
             f"元のデータにレシピをかけられません ({error})"
         ) from error
+    columns = recorded.get("columns")
+    if isinstance(columns, list) and columns != [
+        str(name) for name in raw.frame.columns
+    ]:
+        raise ValueError("元のデータの列が学習のときから変わっています")
     names = id_candidates(problem, raw.frame)
     if not names:
         raise ValueError("問題の設定に ID の列がありません")
+    if len(names) > 1:
+        raise ValueError(
+            f"ID の列の候補が複数あります ({', '.join(names)})"
+        )
 
     # 分割の行の並びのまま元のデータの行の位置へ
     positions = result.loc[result[SPLIT_COLUMN] == SPLIT, ROW_COLUMN]
-    if len(positions) != rows:
-        raise ValueError("元のデータから分けた行の数が合いません")
     rest: pd.DataFrame = raw.frame.iloc[positions.tolist()][names]
     ids: pd.DataFrame = rest.reset_index(drop=True)
 
@@ -127,6 +236,8 @@ def restore_ids(
 ) -> dict[str, Any]:
     """
     推論の結果の表の先頭に, ID の列を戻す関数
+
+    どの失敗でも推論は成功させ, 理由を返す
 
     Parameters
     ----------
@@ -144,18 +255,19 @@ def restore_ids(
     """
     try:
         ids = read_ids(entry, Path(dataset), len(frame))
+        names = list(ids.columns)
+        if any(name in frame.columns for name in names):
+            raise ValueError(f"表に同じ名前の列があります ({', '.join(names)})")
+        for position, name in enumerate(names):
+            frame.insert(position, name, ids[name].to_numpy())
+        restored: dict[str, Any] = {"columns": names, "note": None}
     except ValueError as error:
-        failed: dict[str, Any] = {
-            "columns": [], "note": f"{PREFIX} ({error})"
+        restored = {"columns": [], "note": f"{PREFIX} ({error})"}
+    except Exception as error:
+        # 型だけをログに (中身は利用者のデータの値を含みうる)
+        LOGGER.warning("ID の列を戻せません: %s", type(error).__name__)
+        restored = {
+            "columns": [], "note": f"{PREFIX} (想定していない失敗です)"
         }
-        return failed
-
-    # 同じ名前の列は元の列を残し, ID の列は名前を変える
-    names = []
-    for position, name in enumerate(ids.columns):
-        label = name if name not in frame.columns else f"{name} (ID)"
-        frame.insert(position, label, ids[name].to_numpy())
-        names.append(label)
-    restored: dict[str, Any] = {"columns": names, "note": None}
 
     return restored

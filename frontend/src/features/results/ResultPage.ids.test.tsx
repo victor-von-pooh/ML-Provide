@@ -62,13 +62,25 @@ const withoutIds: Rows = {
   columns: withIds.columns.filter((name) => name !== 'member_id'),
 }
 let shownRows: Rows = withIds
+// 行の取得を失敗させるか
+let failRows = false
+
+beforeEach(() => {
+  shown = {
+    ...base,
+    ids: { columns: ['member_id'], note: null },
+    columns: ['member_id', 'plan', 'status', 'prediction', 'decision', 'action'],
+  }
+  shownRows = withIds
+  failRows = false
+})
 
 vi.mock('../../api/client', async () =>
   (await import('../../test/mockClient')).mockClient({
     api: {
       result: () => Promise.resolve(shown),
       bundle: () => Promise.reject(new Error('無い')),
-      rows: () => Promise.resolve(shownRows),
+      rows: () => (failRows ? Promise.reject(new Error('取れない')) : Promise.resolve(shownRows)),
       downloadUrl: (id: string) => `/api/results/${id}/download`,
     },
   }),
@@ -89,7 +101,6 @@ function renderPage() {
 
 describe('元のデータセットの分割の結果の会員の ID の列', () => {
   it('ID の列を行の位置の次に出し, 選んだ行を ID で特定できる', async () => {
-    shownRows = withIds
     renderPage()
     const table = await screen.findByRole('table', { name: '予測と判断の表' })
     const heads = within(table)
@@ -122,6 +133,19 @@ describe('元のデータセットの分割の結果の会員の ID の列', () 
       .map((cell) => cell.textContent)
     expect(heads).not.toContain('member_id')
     expect(heads[0]).toBe('#')
+  })
+
+  it('行を取れなくても, 戻せなかった理由は結果から出す', async () => {
+    shown = {
+      ...base,
+      ids: { columns: [], note: 'ID の列を戻せません (元のデータがありません)' },
+    }
+    failRows = true
+    renderPage()
+    expect(
+      await screen.findByText('ID の列を戻せません (元のデータがありません)'),
+    ).toBeInTheDocument()
+    expect(await screen.findByText('取れない')).toBeInTheDocument()
   })
 
   it('手元のファイルの結果は ID の列の理由を出さず, 元の列の並びのまま', async () => {

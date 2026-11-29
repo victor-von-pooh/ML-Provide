@@ -1,6 +1,8 @@
+import os
 import shutil
 from pathlib import Path
 from typing import Any, Optional
+from unittest import mock
 
 import ml_inference
 import ml_quest
@@ -14,7 +16,7 @@ from ml_eda import export_dataset, load_data
 from ml_modelcontrol import build_model
 
 from ml_provide.app import create_app
-from ml_provide.member_ids import id_candidates
+from ml_provide.member_ids import id_candidates, restore_ids
 from ml_provide.splits import find_test_split
 
 # テストで使うトークン
@@ -121,14 +123,17 @@ def write_experiment(
     if members:
         # 目的の列は ID の番号から決まる (戻した ID が行と合うかを見る)
         frame.insert(0, "member_id", [f"M{i:03d}" for i in range(120)])
-        frame["label"] = [
-            "解約" if i % 3 == 0 else "続く" for i in range(120)
-        ]
+        frame.insert(1, "code", [f"C{i:03d}" for i in range(120)])
+        frame["label"] = (
+            ["解約" if i % 3 == 0 else "続く" for i in range(120)]
+            if task == "classification"
+            else [float(i + 1) for i in range(120)]
+        )
     (project / "data").mkdir()
     frame.to_csv(project / "data" / "churn.csv", index=False)
     recipe = {
         "format_version": 1, "target": "label", "task": task,
-        "steps": [*([{"op": "drop_columns", "columns": ["member_id"]}]
+        "steps": [*([{"op": "drop_columns", "columns": ["member_id", "code"]}]
                     if members else []),
                   {"op": "one_hot", "columns": ["plan"]},
                   *([{"op": "log", "columns": ["label"]}]
@@ -480,7 +485,8 @@ def test_regression_split_backtest(
 
 def link_members(
     client: TestClient, entry: dict[str, Any], project: Path,
-    forbidden: Optional[list[str]] = None, source: Optional[Path] = None
+    forbidden: Optional[list[str]] = None, source: Optional[Path] = None,
+    options: Optional[dict[str, Any]] = None
 ) -> None:
     """
     会員の元のデータを持つ問題の設定を書き, 一式につなぐ関数
@@ -497,6 +503,8 @@ def link_members(
         使ってはいけない列の答え (省くと member_id)
     source: Optional[Path] = None
         問題の設定のデータの場所 (省くとプロジェクトの元のデータ)
+    options: Optional[dict[str, Any]] = None
+        問題の設定のデータの読み方の設定
 
     Returns
     ----------
@@ -505,10 +513,11 @@ def link_members(
     # 元のデータの場所と使ってはいけない列だけを持つ問題の設定
     problem = ml_quest.example_problem("解約の引き止め")
     problem = ml_quest.attach_data(
-        problem, source or project / "data" / "churn.csv"
+        problem, source or project / "data" / "churn.csv", options=options
     )
     for key, value in (
-        ("information.columns", ["member_id", "plan", "a", "label"]),
+        ("information.columns",
+         ["member_id", "code", "plan", "a", "label"]),
         (f"{ml_quest.PART}.target.column", "label"),
         (f"{ml_quest.PART}.positive", "解約"),
         ("information.known", ["plan", "a"]),
@@ -573,10 +582,10 @@ def test_split_restores_member_ids(
     assert all(r["member_id"] for r in chosen)
     assert {r["member_id"] for r in chosen} <= set(ids)
 
-    # CSV にも ID の列が入る
+    # CSV にも ID の列が入る (CSV は行の位置の列を持たず ID が先頭)
     csv = client.get(f"/api/results/{result['id']}/download")
     assert csv.status_code == 200
-    assert "member_id" in csv.text.splitlines()[0]
+    assert csv.text.lstrip("\ufeff").splitlines()[0].split(",")[0] == "member_id"
 
 
 def test_split_ids_not_restored(client: TestClient, tmp_path: Path) -> None:
@@ -682,3 +691,127 @@ def test_id_candidates() -> None:
         "code": ["x", None, "z"],
     })
     assert id_candidates(problem, raw) == ["member_id"]
+
+
+def test_split_ids_other_cases(client: TestClient, tmp_path: Path) -> None:
+    """
+    元のデータの読み方が学習のときの記録から決まること, 同じ大きさで
+    中身が違うデータと, 複数の ID の候補を戻さないこと, 回帰の分割でも
+    ID が行と対応することを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 回帰の分割: 目的の列は ID の番号 + 1. 問題の設定の読み方の設定が
+    # 違っても, 学習のときの記録の読み方で読むので戻る
+    project = tmp_path / "project"
+    entry = register(
+        client, write_experiment(project, task="regression", members=True)
+    )
+    link_members(client, entry, project, options={"sep": ";"})
+    url = f"/api/bundles/{entry['id']}/predict"
+    body = {"split": "test", "decision": {}}
+    result = client.post(url, json=body).json()
+    assert result["ids"] == {"columns": ["member_id"], "note": None}
+    rows = client.get(f"/api/results/{result['id']}/rows",
+                      params={"limit": 50}).json()
+    assert len(rows["rows"]) == 30
+    for row in rows["rows"]:
+        assert row["label"] == pytest.approx(int(row["member_id"][1:]) + 1)
+
+    # 同じ大きさで中身が違う元のデータは戻さない (更新時刻が違う)
+    data = project / "data" / "churn.csv"
+    text = data.read_text(encoding="utf-8")
+    data.write_text(text.replace("M000", "X000"), encoding="utf-8")
+    stat = data.stat()
+    os.utime(data, (stat.st_atime, stat.st_mtime + 100))
+    result = client.post(url, json=body).json()
+    assert "元のデータが学習のときから変わっています" in (
+        result["ids"]["note"]
+    )
+
+    # 一意な文字の列が 2 つあれば候補が複数で戻さない
+    data.write_text(text, encoding="utf-8")
+    link_members(client, entry, project, forbidden=["member_id", "code"])
+    # 更新時刻を学習のときの記録に戻す
+    info = yaml.safe_load(
+        (project / "data" / "dataset" / "dataset.yaml").read_text("utf-8")
+    )
+    os.utime(data, (0, info["source"]["modified"]))
+    result = client.post(url, json=body).json()
+    assert "ID の列の候補が複数あります (member_id, code)" in (
+        result["ids"]["note"]
+    )
+
+
+def test_restore_ids_failures(tmp_path: Path) -> None:
+    """
+    データセットの説明が壊れている, 行の数が合わない, 表に同じ名前の
+    列がある, 想定外の失敗のどれでも例外にせず理由を返すことを確かめる
+    関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    project = tmp_path / "project"
+    write_experiment(project, members=True)
+    dataset = project / "data" / "dataset"
+    problem = ml_quest.example_problem("解約の引き止め")
+    problem = ml_quest.attach_data(problem, project / "data" / "churn.csv")
+    problem["information"]["forbidden"] = ["member_id"]
+    ml_quest.save_problem(problem, project)
+    entry = {"problem": str(project / "problem.yaml")}
+    frame = pd.DataFrame({"a": range(30)})
+
+    # 戻る
+    restored = restore_ids(entry, str(dataset), frame.copy())
+    assert restored["note"] is None and restored["columns"] == ["member_id"]
+
+    # 行の数が合わない
+    failed = restore_ids(entry, str(dataset), frame.iloc[:29].copy())
+    assert "行の数が合いません" in failed["note"]
+
+    # 表に同じ名前の列がある (表は変えない)
+    clash = frame.assign(member_id="x")
+    failed = restore_ids(entry, str(dataset), clash)
+    assert "同じ名前の列があります" in failed["note"]
+    assert list(clash.columns) == ["a", "member_id"]
+
+    # 想定外の失敗は例外にせず理由だけ
+    with mock.patch(
+        "ml_provide.member_ids.read_ids", side_effect=RuntimeError("x")
+    ):
+        failed = restore_ids(entry, str(dataset), frame.copy())
+    assert failed["columns"] == [] and "想定していない" in failed["note"]
+
+    # dataset.yaml が壊れている
+    (dataset / "dataset.yaml").write_text("{: [", encoding="utf-8")
+    failed = restore_ids(entry, str(dataset), frame.copy())
+    assert "学習のデータセットの説明を読めません" in failed["note"]
+
+
+def test_id_candidates_types() -> None:
+    """
+    一意でも小数の列は ID にせず, 整数の列は ID にすることを確かめる関数
+
+    Returns
+    ----------
+    None
+    """
+    problem = {"information": {"forbidden": ["income", "number"]}}
+    raw = pd.DataFrame({"income": [1.5, 2.5, 3.5], "number": [10, 11, 12]})
+    assert id_candidates(problem, raw) == ["number"]

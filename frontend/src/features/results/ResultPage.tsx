@@ -412,15 +412,13 @@ function RowsTable({
         </>
       }
     >
+      {result.ids?.note && (
+        <p className="border-b border-line px-4 py-2 text-xs text-ink-3">{result.ids.note}</p>
+      )}
       {rows.error && <ErrorBox error={rows.error} live={false} />}
       {rows.isPending && <Spinner />}
       {rows.data && (
         <>
-          {result.ids?.note && (
-            <p role="status" className="border-b border-line px-4 py-2 text-xs text-ink-3">
-              {result.ids.note}
-            </p>
-          )}
           {table && (
             <p className="border-b border-line px-4 py-2 text-xs text-ink-3">
               1 件が 1 行で, 列は学習のときの列の並び (
