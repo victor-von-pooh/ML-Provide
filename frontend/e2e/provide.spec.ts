@@ -819,7 +819,7 @@ test('拡散のモデルの実験から, データセットを使わずに雑音
   await procedure.selectOption('ddim')
   await dialog.getByLabel(/^回数/).fill('20')
   await dialog.getByLabel('eta', { exact: true }).fill('0')
-  await dialog.getByLabel('出力の形 (要る)').selectOption('vector')
+  await dialog.getByLabel('出力の形 (要ります)').selectOption('vector')
   await dialog.getByLabel(/^1 件の形/).fill('16')
   // 入力の名前が空なら送らずに知らせ, 手順の設定は既定値を見せる
   await expect(
