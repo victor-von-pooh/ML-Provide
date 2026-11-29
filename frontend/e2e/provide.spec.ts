@@ -233,7 +233,7 @@ test('同じ入力の結果を結果と一式の画面で選んで比べ, 違う
 test('解約の見本の過去のデータで, 外れ方を確かめて一式に書き戻し, 元に戻す', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('link', { name: '見本: 解約の予測 (表の分類)' }).click()
-  await expect(page.getByText(/検証用の分割 の [\d,]+ 行で測った/)).toBeVisible()
+  await expect(page.getByText(/検証用の分割 の [\d,]+ 行で測りました/)).toBeVisible()
   await page.getByRole('button', { name: /見本の過去のデータ/ }).click()
   await page.getByRole('button', { name: '推論する' }).click()
   await expect(page.getByText(/300 件のうち 10 件/)).toBeVisible({ timeout: 30_000 })
@@ -263,10 +263,12 @@ test('解約の見本の過去のデータで, 外れ方を確かめて一式に
 
   // 一式の画面で, 作ったときの記録に戻す
   await page.getByRole('link', { name: '見本: 解約の予測 (表の分類)' }).first().click()
-  await expect(page.getByText(/測り直した実績 \(.+\) の 300 行で測った/)).toBeVisible()
+  await expect(page.getByText(/測り直した実績 \(.+\) の 300 行で測りました/)).toBeVisible()
   page.once('dialog', (dialog) => dialog.accept())
   await page.getByRole('button', { name: '外れ方を作ったときの記録に戻す' }).click()
-  await expect(page.getByText(/検証用の分割 の [\d,]+ 行で測った/)).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByText(/検証用の分割 の [\d,]+ 行で測りました/)).toBeVisible({
+    timeout: 30_000,
+  })
   await expect(page.getByRole('button', { name: '外れ方を作ったときの記録に戻す' })).toHaveCount(0)
 })
 
@@ -817,7 +819,7 @@ test('拡散のモデルの実験から, データセットを使わずに雑音
   await procedure.selectOption('ddim')
   await dialog.getByLabel(/^回数/).fill('20')
   await dialog.getByLabel('eta', { exact: true }).fill('0')
-  await dialog.getByLabel('出力の形 (要る)').selectOption('vector')
+  await dialog.getByLabel('出力の形 (要ります)').selectOption('vector')
   await dialog.getByLabel(/^1 件の形/).fill('16')
   // 入力の名前が空なら送らずに知らせ, 手順の設定は既定値を見せる
   await expect(
@@ -1077,7 +1079,7 @@ test('まとめるの骨組みの実験の中に作った群分けの一式を, 
   const id = new URL(page.url()).pathname.split('/').pop() ?? ''
   try {
     await expect(page.getByText('spend, visits, region', { exact: true })).toBeVisible()
-    await expect(page.getByText(/3 個 \(学習で 60 行を分けた/)).toBeVisible()
+    await expect(page.getByText(/3 個 \(学習で 60 行を分けました/)).toBeVisible()
     await expect(
       page.getByRole('table', { name: '学習の群の安定性 (モデル, 比べる相手, 差)' }),
     ).toContainText('0.970')
@@ -1430,7 +1432,7 @@ test('値段の一式を場所で登録して推論し, 選んだ値段と利益
     await page.getByLabel(/^値段を選ぶ商品の表/).fill(products)
     await page.getByRole('button', { name: '推論する' }).click()
     await expect(page.getByText(/^7 行のうち 6 行の売れた数/)).toBeVisible({ timeout: 30_000 })
-    await expect(page.getByLabel('言葉の説明')).toContainText('弾力性は, 値段を 1 % 上げたとき')
+    await expect(page.getByLabel('言葉の説明')).toContainText('弾力性は値段を 1 % 上げたとき')
     await expect(page.getByLabel('言葉の説明')).toContainText('変える幅の上限は')
     await expect(
       page
@@ -1675,7 +1677,9 @@ test('既製の埋め込みの群分けの一式を場所で登録して商品�
     await expect(page.getByRole('heading', { name: '商品の写真の群' })).toBeVisible()
     await expect(page.getByText('e2e の colors (重み V1)')).toBeVisible()
     await expect(page.getByText('群の要約の列 (2)')).toBeVisible()
-    await expect(page.getByText(/^3 個 \(学習で 12 行を分けた\. 埋め込みの幅 3\)/)).toBeVisible()
+    await expect(
+      page.getByText(/^3 個 \(学習で 12 行を分けました\. 埋め込みの幅 3\)/),
+    ).toBeVisible()
     await expect(
       page.getByRole('table', { name: '学習の群の安定性 (モデル, 比べる相手, 差)' }),
     ).toContainText('0.960')

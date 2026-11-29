@@ -63,7 +63,7 @@ export function ProblemCard({
         <div className="space-y-2 text-sm">
           {linked.handled ? (
             <p className="text-xs text-ink-3">
-              推論の{readyModel ? '' : '意思決定と'}結論の決め方は, この問題の今の値が既定です.
+              推論の{readyModel ? '' : '意思決定と'}結論の決め方はこの問題の今の値が既定です.
               問題を問題の設定の段階で直すと, 次にこの画面を開いたときから使います.
             </p>
           ) : (
@@ -95,7 +95,7 @@ export function ProblemCard({
         <div className="space-y-2">
           <ErrorBox
             live={false}
-            error={`${state.error ?? '問題を読めません'}. 推論の既定は一式の既定値に戻しています`}
+            error={`${state.error ?? '問題を読めません'}. 問題のファイルを確かめてください. 推論の既定は一式の既定値に戻しています`}
           />
           <p className="truncate font-mono text-xs text-ink-3" title={state.path}>
             {state.path}

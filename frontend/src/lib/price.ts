@@ -18,7 +18,7 @@ export const PRICE_TEXT =
 
 /** 売れた数の説明 */
 export const UNITS_TEXT =
-  '売れた数は, その値段で売れる商品の数をモデルが予測した値です (学習の記録では売れた数の列)'
+  '売れた数はその値段で売れる商品の数をモデルが予測した値です (学習の記録では売れた数の列)'
 
 /** 原価の説明 (原価の列が無ければ利益を売上で比べる) */
 export function costText(column: string | null | undefined): string {
@@ -34,16 +34,16 @@ export const PROFIT_TEXT =
 /** 弾力性の説明 (上げ幅を % で書く) */
 export function elasticityText(step: number | null | undefined): string {
   const up = step === null || step === undefined ? '1 %' : `${percentOf(step)} %`
-  return `弾力性は, 値段を ${up} 上げたときに予測した売れた数が何 % 変わるかです. 負なら値上げで売れる数が減ります. 今の値段で予測した数が 0 の行は数えません`
+  return `弾力性は値段を ${up} 上げたときに予測した売れた数が何 % 変わるかです. 負なら値上げで売れる数が減ります. 今の値段で予測した数が 0 の行は数えません`
 }
 
 /** 変える割合の説明 */
 export const CHANGE_TEXT =
-  '変える割合は今の値段に対する値段の変え方で, 0.1 は 10 % 上げる, -0.05 は 5 % 下げるです. 値段の候補はこの割合の並びで, 今の値段 (0) を含みます'
+  '変える割合は今の値段に対する値段の変え方で, 0.1 なら 10 % 上げ, -0.05 なら 5 % 下げます. 値段の候補はこの割合の並びで, 今の値段 (0) を含みます'
 
 /** 変える幅の上限の説明 */
 export const MAX_CHANGE_TEXT =
-  '変える幅の上限は, 選んでよい値上げと値下げの大きさの限度です (0.1 なら 10 % 上げるか 10 % 下げるまで). 値段を急に大きく変えないための決まりなので, 上限を超える候補は, 見込みの利益が大きくても選びません'
+  '変える幅の上限は選んでよい値上げと値下げの大きさの限度です (0.1 なら 10 % 上げるか 10 % 下げるまで). 値段を急に大きく変えないための決まりなので, 上限を超える候補は見込みの利益が大きくても選びません'
 
 /** 前提の文 (試しに値段を変えた記録を前提にした予測と, 見込みの利益) */
 export const PREMISE_TEXT =
@@ -94,7 +94,11 @@ export function parseCandidates(text: string): { values: number[]; problem: stri
   if (parts.length === 0)
     return { values: [], problem: '値段の候補を割合の小数で書いてください (例: -0.1, 0, 0.1)' }
   const bad = parts.find((part) => !DECIMAL.test(part))
-  if (bad !== undefined) return { values: [], problem: `値段の候補の「${bad}」は数ではありません` }
+  if (bad !== undefined)
+    return {
+      values: [],
+      problem: `値段の候補の「${bad}」は数ではありません. 数で書き直してください`,
+    }
   const values = parts.map(Number)
   if (values.some((value) => !Number.isFinite(value) || value <= -1))
     return { values, problem: '値段の候補は -1 より大きい割合で書いてください (-1 は値段が 0)' }

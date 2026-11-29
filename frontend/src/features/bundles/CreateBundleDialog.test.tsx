@@ -190,7 +190,7 @@ describe('学習の結果から作る対話', () => {
     await waitFor(() => expect(procedure).toContainHTML('ddim'))
     fireEvent.change(procedure, { target: { value: 'ddim' } })
     fireEvent.change(screen.getByLabelText(/^回数/), { target: { value: '1001' } })
-    fireEvent.change(screen.getByLabelText('出力の形 (要る)'), { target: { value: 'vector' } })
+    fireEvent.change(screen.getByLabelText('出力の形 (要ります)'), { target: { value: 'vector' } })
     fireEvent.change(screen.getByLabelText(/^1 件の形/), { target: { value: '0' } })
     expect(
       screen.getByText('「繰り返しの手順」: 手順の回数は 1,000 回までです'),
@@ -207,7 +207,7 @@ describe('学習の結果から作る対話', () => {
     expect(form).toContainHTML('vector')
     expect(form).not.toContainHTML('value="table"')
     fireEvent.click(screen.getByLabelText('雑音だけから作る (データセットを使わない)'))
-    const noData = screen.getByLabelText('出力の形 (要る)')
+    const noData = screen.getByLabelText('出力の形 (要ります)')
     expect(noData).toContainHTML('vector')
     expect(noData).not.toContainHTML('value="table"')
   })

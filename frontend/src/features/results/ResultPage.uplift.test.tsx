@@ -182,7 +182,7 @@ describe('効果の結果の画面', () => {
     renderPage()
     // 結論に初めて出る言葉の説明
     const glossary = await screen.findByLabelText('言葉の説明')
-    expect(glossary).toHaveTextContent(/効果は, 処置したとき .* \(確率の差\)/)
+    expect(glossary).toHaveTextContent(/効果は処置したとき .* \(確率の差\)/)
     expect(glossary).toHaveTextContent('処置の群は学習の記録で処置した行')
     expect(glossary).toHaveTextContent('処置の群と対照の群の 2 つの予測の差 (T-learner)')
     expect(glossary).toHaveTextContent('Qini の曲線は')
@@ -213,7 +213,7 @@ describe('効果の結果の画面', () => {
     expect(within(list).getAllByRole('row')[2]).not.toHaveTextContent('10,234')
     expect(treated).toHaveBeenCalledWith('r1', 0, 100)
     expect(screen.getByText(/効果の高い順に 2 件に配る/)).toBeInTheDocument()
-    expect(screen.getByText('効果を見積もった')).toBeInTheDocument()
+    expect(screen.getByText('効果を見積もった行の数')).toBeInTheDocument()
     expect(screen.getByText('上限 2 件')).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: '結論の決め方を変える' })).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: /意思決定/ })).not.toBeInTheDocument()

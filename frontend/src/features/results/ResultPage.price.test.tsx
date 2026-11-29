@@ -167,7 +167,7 @@ describe('値段の結果の画面', () => {
       expect(within(glossary).getByText(term)).toBeInTheDocument()
     expect(glossary).toHaveTextContent('原価の列 unit_cost')
     expect(glossary).toHaveTextContent('値段を 1 % 上げたとき')
-    expect(glossary).toHaveTextContent('変える幅の上限は, 選んでよい値上げと値下げの大きさの限度')
+    expect(glossary).toHaveTextContent('変える幅の上限は選んでよい値上げと値下げの大きさの限度')
     expect(glossary).toHaveTextContent('試しに値段を変えた記録を前提')
 
     // 利益の比べと上限を超える候補の方が良い行
@@ -201,7 +201,7 @@ describe('値段の結果の画面', () => {
     expect(second).toHaveTextContent('10234')
     expect(second).not.toHaveTextContent('10,234')
     expect(prices).toHaveBeenCalledWith('r1', 0, 100)
-    expect(screen.getByText('売れた数を予測した')).toBeInTheDocument()
+    expect(screen.getByText('売れた数を予測した行の数')).toBeInTheDocument()
     expect(screen.getByText('上げる 1 行, 下げる 0 行')).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: '結論の決め方を変える' })).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: /意思決定/ })).not.toBeInTheDocument()

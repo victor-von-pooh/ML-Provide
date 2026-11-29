@@ -225,7 +225,7 @@ describe('需要の結果の画面', () => {
     expect(second).not.toHaveTextContent('10,234')
     expect(second).not.toHaveTextContent('上限に当たった')
     expect(orders).toHaveBeenCalledWith('r1', 0, 100)
-    expect(screen.getByText('需要を予測した')).toBeInTheDocument()
+    expect(screen.getByText('需要を予測した商品の数')).toBeInTheDocument()
     expect(screen.getByText('発注の数の和 41, 上限に当たった 1 商品')).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: '結論の決め方を変える' })).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: /意思決定/ })).not.toBeInTheDocument()

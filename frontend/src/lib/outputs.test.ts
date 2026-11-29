@@ -52,7 +52,7 @@ describe('受け持ちと出力の形', () => {
     }
     expect(placeText(record)).toBe('出どころ (org/model @ abc123) から読む')
     expect(licenseText(record)).toEqual({ text: 'cc-by-nc-4.0 (再配布できない)', warn: true })
-    expect(placeText({ node: 'a', place: 'bundle' })).toBe('一式の重みに写した')
+    expect(placeText({ node: 'a', place: 'bundle' })).toBe('一式の重みに写し済み')
     expect(
       licenseText({ node: 'a', place: 'bundle', redistributable: true, license: 'mit' }),
     ).toEqual({ text: 'mit (再配布できる)', warn: false })

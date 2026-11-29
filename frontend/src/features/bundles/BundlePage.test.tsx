@@ -125,6 +125,6 @@ describe('外れ方の記録', () => {
       },
     }
     show()
-    expect(await screen.findByText(/shop ごとに 3 種類で測った/)).toBeInTheDocument()
+    expect(await screen.findByText(/shop ごとに 3 種類で測りました/)).toBeInTheDocument()
   })
 })

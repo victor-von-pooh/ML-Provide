@@ -152,7 +152,7 @@ export function PriceEvaluationsView({
       </table>
       <p className="mt-2 text-xs text-ink-3">
         売れた数の誤差は記録の値段での予測の平均絶対誤差 (mae) と二乗平均平方根誤差 (rmse) で,
-        小さいほど良い. 利益は商品ごとの 1 行あたりの予測から数えた見込みで, 比が 1
+        小さいほど良いです. 利益は商品ごとの 1 行あたりの予測から数えた見込みで, 比が 1
         より大きいほど選んだ値段の方が今の値段より利益が大きい見込みです
       </p>
     </div>
@@ -194,7 +194,7 @@ function ProfitCard({ result, decided }: { result: Result; decided: PriceDecisio
             {decided.undecided > 0 && (
               <>
                 <dt className="text-ink-2">決めない行</dt>
-                <dd>{formatNumber(decided.undecided)} 行 (候補の値段で予測できない)</dd>
+                <dd>{formatNumber(decided.undecided)} 行 (候補の値段で予測できません)</dd>
               </>
             )}
           </dl>

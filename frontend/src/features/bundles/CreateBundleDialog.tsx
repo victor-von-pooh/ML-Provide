@@ -452,7 +452,7 @@ function CreateBundleForm({
       ...built.problems.map((problem) => `「${SECTION_INPUTS}」: ${problem}`),
     )
     if (noData && !procedureForm.name)
-      problems.push('雑音だけの一式は, 雑音から始まる手順 (ddim, euler など) を選んでください')
+      problems.push('雑音だけの一式は雑音から始まる手順 (ddim, euler など) を選んでください')
     if (!noData && !trainScale && !!center.trim() !== !!scale.trim())
       problems.push('目的の値の中心と幅は両方を書いてください')
     if (!noData && !trainScale && scale.trim() && !(Number(scale) > 0))
@@ -774,7 +774,7 @@ function CreateBundleForm({
             checked={copyWeights}
             onChange={(event) => setCopyWeights(event.target.checked)}
           />
-          重みを一式に写す (外すと実験の重みを指す. 実験を消すと推論できなくなる)
+          重みを一式に写す (外すと実験の重みを指します. 実験を消すと推論できなくなります)
         </label>
         {project !== null && usable && (
           <label className="flex items-center gap-2 text-sm">
@@ -783,7 +783,7 @@ function CreateBundleForm({
               checked={linking}
               onChange={(event) => setUnlinked(!event.target.checked)}
             />
-            選んだ問題 {project} をつなぐ (問題を使わない一式は, つながずに作る)
+            選んだ問題 {project} をつなぐ (問題を使わない一式はつながずに作る)
           </label>
         )}
         {project !== null && projectProblem.data?.usable === false && (

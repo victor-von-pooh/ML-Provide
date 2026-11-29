@@ -87,7 +87,7 @@ export function AnomalyEvaluationsTable({
         </tbody>
       </table>
       <p className="mt-2 text-xs text-ink-3">
-        上位 K 件の適合率は, 度合いの上位 K 件のうち本当に異常だった行の割合です. PR-AUC
+        上位 K 件の適合率は度合いの上位 K 件のうち本当に異常だった行の割合です. PR-AUC
         は度合いの順で見た異常の見つけやすさ (1 に近いほど異常の行が上位に集まる) です
       </p>
     </div>
@@ -337,7 +337,8 @@ function ReviewCard({ result }: { result: Result }) {
                               <JudgmentText judgment={row.judgment} />
                               {row.key === null && (
                                 <span className="block text-xs text-ink-3">
-                                  行の id が欠けているので記録できません
+                                  行の id が欠けているので記録できません. 行の id
+                                  の列を選んで推論し直してください
                                 </span>
                               )}
                               {row.reviewer && (
@@ -355,7 +356,7 @@ function ReviewCard({ result }: { result: Result }) {
                                     disabled={!!nameProblem || row.key === null || review.isPending}
                                     title={
                                       row.key === null
-                                        ? '行の id の欠けた行は記録できません'
+                                        ? '行の id の欠けた行は記録できません. 行の id の列を選んで推論し直してください'
                                         : undefined
                                     }
                                     onClick={() => {

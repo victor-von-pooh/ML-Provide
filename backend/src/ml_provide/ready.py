@@ -151,7 +151,7 @@ def license_view(info: Optional[dict[str, Any]]) -> dict[str, Any]:
             "gated": False, "alert": True,
             "message": "ライセンスの情報を読めませんでした. 使う前に配布元で"
             "確かめてください",
-            "source": "読めなかった (ライセンスの情報を読めない)",
+            "source": "読み取り不可",
             "url": None,
         }
         return view
@@ -287,7 +287,8 @@ def fetch_weights(found: dict[str, Any]) -> None:
     if target.is_file():
         return
     if urlparse(url).scheme != "https":
-        raise FetchError(f"重みの URL {url} は https ではないので取りに行きません")
+        raise FetchError(f"重みの URL {url} は https ではないので取りに行きません. "
+            "確かめた重みのファイルを PyTorch の置き場 (torch.hub.get_dir() の checkpoints) に置いてください")
 
     # 隣の一時ファイルに書き, 確かめてから入れ替える (途中のファイルを
     # 重みとして読ませない. 誤りでも上限でも一時ファイルは消す)
@@ -300,7 +301,8 @@ def fetch_weights(found: dict[str, Any]) -> None:
             raise FetchError(
                 f"取った重み {name} のハッシュ値が名前のハッシュ値の頭 "
                 f"{match.group(1)} と違います (取得の途中で壊れたか, "
-                "出どころが変わった)"
+                "出どころが変わったかもしれません). 作り直してください. 続くなら, "
+                "確かめた重みのファイルを PyTorch の置き場 (torch.hub.get_dir() の checkpoints) に置いてください"
             )
         os.replace(writing, target)
     finally:
@@ -346,7 +348,7 @@ def download(url: str, name: str, writing: Path) -> str:
             if urlparse(final).scheme != "https":
                 raise FetchError(
                     f"重み {name} の URL が https でない {final} に転送された"
-                    "ので取りに行きません"
+                    "ので取りに行きません. 確かめた重みのファイルを PyTorch の置き場 (torch.hub.get_dir() の checkpoints) に置いてください"
                 )
             read = getattr(response, "read1", None) or response.read
             while chunk := read(CHUNK):
@@ -411,7 +413,7 @@ class HttpsOnlyRedirect(HTTPRedirectHandler):
         if urlparse(newurl).scheme != "https":
             raise FetchError(
                 f"重みの URL が https でない {newurl} に転送されたので取りに"
-                "行きません"
+                "行きません. 確かめた重みのファイルを PyTorch の置き場 (torch.hub.get_dir() の checkpoints) に置いてください"
             )
         request = super().redirect_request(
             req, fp, code, msg, headers, newurl

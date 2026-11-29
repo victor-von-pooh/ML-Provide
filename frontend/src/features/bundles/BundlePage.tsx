@@ -178,7 +178,7 @@ function RankRows({ rank }: { rank: NonNullable<Description['rank']> }) {
   return (
     <>
       <Row label="データ">
-        利用者と品物の番号の表と, 品物の埋め込みの索引 (データセットなし. 推論は利用者から並べる)
+        利用者と品物の番号の表と, 品物の埋め込みの索引 (データセットなし. 推論は利用者から並べます)
       </Row>
       <Row label="利用者と品物">
         学習用の反応にいた利用者 {rank.users.toLocaleString()} 人と品物{' '}
@@ -202,7 +202,7 @@ function SearchRows({ search }: { search: NonNullable<Description['search']> }) 
     <>
       <Row label="索引">
         登録した写真 {search.items.toLocaleString()} 枚の埋め込み (幅 {search.width}.
-        推論は問いの写真から近い写真を返す)
+        推論は問いの写真から近い写真を返します)
         <span className="block text-xs text-ink-2">
           {search.labeled
             ? '写真に種類 (<種類>/<写真> のディレクトリ) があり, 骨組みが種類を正解にして評価しています'
@@ -247,7 +247,7 @@ function GroupRows({ group }: { group: NonNullable<Description['group']> }) {
       {/* 版 10 のデータの行は既製のモデルの行 (ReadyRows) */}
       {!ready && (
         <Row label="データ">
-          列の符号化と群の中心 (データセットなし. 推論は表の行を最も近い群に割り当てる)
+          列の符号化と群の中心 (データセットなし. 推論は表の行を最も近い群に割り当てます)
         </Row>
       )}
       <Row label={`${ready ? '群の要約の列' : '群を作る列'} (${group.columns.length})`}>
@@ -259,7 +259,7 @@ function GroupRows({ group }: { group: NonNullable<Description['group']> }) {
         </span>
       </Row>
       <Row label="群の数">
-        {group.k} 個 (学習で {group.rows.toLocaleString()} 行を分けた.{' '}
+        {group.k} 個 (学習で {group.rows.toLocaleString()} 行を分けました.{' '}
         {group.features !== null && `符号化した行の幅 ${group.features}, `}埋め込みの幅{' '}
         {group.width})
       </Row>
@@ -301,7 +301,7 @@ function AnomalyRows({
   return (
     <>
       <Row label="データ">
-        度合いの決め方と前処理のレシピ (データセットなし. 推論は表の行ごとに異常の度合いを出す)
+        度合いの決め方と前処理のレシピ (データセットなし. 推論は表の行ごとに異常の度合いを出します)
       </Row>
       <Row label="度合いの決め方">
         {SCORE_LABELS[anomaly.score] ?? anomaly.score}
@@ -328,7 +328,7 @@ function AnomalyRows({
       {anomaly.check && (
         <Row label="元の表での確かめ">
           学習の元の表 {anomaly.check.rows.toLocaleString()} 行の度合いを一式で出し直し,{' '}
-          {(anomaly.check.agreement * 100).toFixed(1)} % が実験の度合いと合う (差の最大{' '}
+          {(anomaly.check.agreement * 100).toFixed(1)} % が実験の度合いと合います (差の最大{' '}
           {formatNumber(anomaly.check.max_diff)})
         </Row>
       )}
@@ -347,7 +347,7 @@ function UpliftRows({
   return (
     <>
       <Row label="データ">
-        効果の決め方と前処理のレシピ (データセットなし. 推論は表の行ごとに効果を見積もる)
+        効果の決め方と前処理のレシピ (データセットなし. 推論は表の行ごとに効果を見積もります)
       </Row>
       <Row label="効果の決め方">
         {learnerText(uplift.learner)}
@@ -385,7 +385,7 @@ function UpliftRows({
       {uplift.check && (
         <Row label="元の表での確かめ">
           学習の元の表 {uplift.check.rows.toLocaleString()} 行の効果を一式で出し直し,{' '}
-          {(uplift.check.agreement * 100).toFixed(1)} % が実験の効果と合う (差の最大{' '}
+          {(uplift.check.agreement * 100).toFixed(1)} % が実験の効果と合います (差の最大{' '}
           {formatNumber(uplift.check.max_diff)})
         </Row>
       )}
@@ -405,7 +405,7 @@ function PriceRows({
     <>
       <Row label="データ">
         値段の決め方と前処理のレシピ (データセットなし.
-        推論は表の行ごとに候補の値段で売れた数を予測し, 値段を選ぶ)
+        推論は表の行ごとに候補の値段で売れた数を予測し, 値段を選びます)
       </Row>
       <Row label={`予測に使う列 (${price.features.length})`}>
         <span className="font-mono text-xs">{price.features.join(', ')}</span>
@@ -462,9 +462,11 @@ function PriceRows({
       {price.check && (
         <Row label="元の表での確かめ">
           学習の元の表の {price.check.rows.toLocaleString()}{' '}
-          {price.product ? '商品 (商品の id の列で照らした)' : '行 (行の id の列で照らした)'}{' '}
+          {price.product
+            ? '商品 (商品の id の列で照らしました)'
+            : '行 (行の id の列で照らしました)'}{' '}
           で一式が値段を選び直し, {(price.check.agreement * 100).toFixed(1)} %
-          が実験の選んだ割合と合う (1 行あたりの見込みの利益の差の最大{' '}
+          が実験の選んだ割合と合います (1 行あたりの見込みの利益の差の最大{' '}
           {formatNumber(price.check.max_diff)})
         </Row>
       )}
@@ -484,7 +486,7 @@ function DemandRows({
     <>
       <Row label="データ">
         需要の決め方と前処理のレシピ (データセットなし.
-        推論は日ごとの記録の表の商品ごとに先の期間の需要の分位点を予測し, 発注の数を決める)
+        推論は日ごとの記録の表の商品ごとに先の期間の需要の分位点を予測し, 発注の数を決めます)
       </Row>
       <Row label={`予測に使う列 (${demand.features.length})`}>
         <span className="font-mono text-xs">{demand.features.join(', ')}</span>
@@ -549,9 +551,10 @@ function DemandRows({
       )}
       {demand.check && (
         <Row label="元の表での確かめ">
-          学習の元の表の {demand.check.rows.toLocaleString()} 行 (商品と発注を決める日で照らした)
-          で一式が発注の数を決め直し, {(demand.check.agreement * 100).toFixed(1)} %
-          が実験の発注の数と合う (水準 τ の分位点の差の最大 {formatNumber(demand.check.max_diff)}
+          学習の元の表の {demand.check.rows.toLocaleString()} 行
+          (商品と発注を決める日で照らしました) で一式が発注の数を決め直し,{' '}
+          {(demand.check.agreement * 100).toFixed(1)} % が実験の発注の数と合います (水準 τ
+          の分位点の差の最大 {formatNumber(demand.check.max_diff)}
           {demand.check.pinball_loss !== null &&
             `. 分位点の損失 ${formatNumber(demand.check.pinball_loss)}`}
           )
@@ -644,7 +647,7 @@ function DescriptionView({ description }: { description: Description }) {
       ) : demand ? (
         <DemandRows demand={demand} steps={description.steps} />
       ) : noise ? (
-        <Row label="データ">雑音だけ (データセットなし. 推論は件数と種から作る)</Row>
+        <Row label="データ">雑音だけ (データセットなし. 推論は件数と種から作ります)</Row>
       ) : (
         <Row label="データとタスク">
           {KIND_LABELS[description.kind] ?? description.kind} /{' '}
@@ -1621,7 +1624,7 @@ function RankPredictCard({
               <label htmlFor="rank-exclude">前に反応した品物を除く</label>
               <p id="rank-exclude-note" className="text-xs text-ink-3">
                 利用者ごとに, 前に反応した品物の表にある品物を除いて並べます.
-                除くと品物が残らない利用者は, 理由を付けて並べません
+                除くと品物が残らない利用者は理由を付けて並べません
               </p>
             </div>
           </div>
@@ -1829,10 +1832,10 @@ export function BundlePage() {
             icon={Trash2}
             onClick={() => {
               const message = data.copied_from
-                ? 'この一式を消しますか? (学習の実験から写した一式なので, 写しを消します. 写した元の実験の一式は残ります. 結果は残ります)'
+                ? 'この一式を消しますか (学習の実験から写した一式なので, 写しを消します. 写した元の実験の一式は残ります. 結果は残ります)'
                 : data.managed
-                  ? 'この一式を消しますか? (推論の段階が作った一式なので, ファイルも消します. 結果は残ります)'
-                  : '登録を外しますか? (一式のファイルは残ります)'
+                  ? 'この一式を消しますか (推論の段階が作った一式なので, ファイルも消します. 結果は残ります)'
+                  : '登録を外しますか (一式のファイルは残ります)'
               if (window.confirm(message)) remove.mutate()
             }}
           >
@@ -1866,7 +1869,7 @@ export function BundlePage() {
           {data.description.check?.matches === false && (
             <div className="xl:col-span-2">
               <ErrorBox
-                error="この一式で推論した検証用の評価が, 実験の記録と合いません. 予測が誤っている可能性があります (下の「一式の説明」を参照)"
+                error="この一式で推論した検証用の評価が実験の記録と合いません. 予測が誤っている可能性があります (下の「一式の説明」を参照)"
                 live={false}
               />
             </div>
@@ -1980,7 +1983,7 @@ function UncertaintyText({ summary }: { summary: UncertaintySummary }) {
     <>
       {where}
       {when}
-      {summary.rows != null && ` の ${summary.rows.toLocaleString()} 行`}で測った
+      {summary.rows != null && ` の ${summary.rows.toLocaleString()} 行`}で測りました
       {summary.kind && `. ${summary.kind === 'relative' ? '比' : '差'}の形`}
       {summary.coverage &&
         `. 80 % の幅がテスト用の分割を覆った割合 ${(summary.coverage['80'] * 100).toFixed(1)} %`}
@@ -1988,9 +1991,9 @@ function UncertaintyText({ summary }: { summary: UncertaintySummary }) {
       {!!summary.steps_measured && `. 何段も先の外れ方は ${summary.steps_measured} 段目まで段ごと`}
       {!!summary.horizon &&
         !summary.steps_measured &&
-        `. 何段も先の外れ方は ${summary.horizon} 段先まで測ろうとしたが, 誤りが少なく測れなかった`}
+        `. 何段も先の外れ方は ${summary.horizon} 段先まで測ろうとしましたが, 誤りが少なく測れませんでした`}
       {summary.groups &&
-        `. ${summary.groups.column ?? '–'} ごとに ${summary.groups.count} 種類で測った (20 行より少ない種類は全ての行の外れ方)`}
+        `. ${summary.groups.column ?? '–'} ごとに ${summary.groups.count} 種類で測りました (20 行より少ない種類は全ての行の外れ方)`}
     </>
   )
 }
@@ -2014,7 +2017,7 @@ function RestoreButton({ bundle }: { bundle: Bundle }) {
         icon={Undo2}
         disabled={restore.isPending}
         onClick={() =>
-          window.confirm('外れ方の記録を, 一式を作ったときの記録に戻しますか?') && restore.mutate()
+          window.confirm('外れ方の記録を, 一式を作ったときの記録に戻しますか') && restore.mutate()
         }
       >
         {restore.isPending ? '戻しています…' : '外れ方を作ったときの記録に戻す'}

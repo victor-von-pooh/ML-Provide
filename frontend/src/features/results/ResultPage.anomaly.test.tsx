@@ -153,7 +153,7 @@ describe('異常の度合いの結果の画面', () => {
     expect(within(top).getAllByRole('row')[1]).toHaveTextContent('90.0%')
     expect(screen.getByText(/度合いの高い順に 2 件を人の確かめに回す/)).toBeInTheDocument()
     expect(screen.getByText('人の確かめに回す')).toBeInTheDocument()
-    expect(screen.getByText('度合いを出した')).toBeInTheDocument()
+    expect(screen.getByText('度合いを出した行の数')).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: '結論の決め方を変える' })).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: /意思決定/ })).not.toBeInTheDocument()
   })

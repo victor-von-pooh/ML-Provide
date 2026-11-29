@@ -105,7 +105,7 @@ describe('異常の度合いの一式の画面', () => {
     expect(screen.getByText('standardize')).toBeInTheDocument()
     expect(screen.getByText(/1 回に 3 件/)).toBeInTheDocument()
     expect(screen.getByText(/99 % 点 3.39/)).toBeInTheDocument()
-    expect(screen.getByText(/100.0 % が実験の度合いと合う/)).toBeInTheDocument()
+    expect(screen.getByText(/100.0 % が実験の度合いと合います/)).toBeInTheDocument()
     expect(screen.queryByText('モデルの入力')).not.toBeInTheDocument()
     expect(screen.queryByText('読み込み')).not.toBeInTheDocument()
     expect(screen.queryByText(/学習に使う列/)).not.toBeInTheDocument()

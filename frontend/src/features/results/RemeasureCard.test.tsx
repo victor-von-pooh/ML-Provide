@@ -57,7 +57,9 @@ describe('外れ方の確かめの分ける列', () => {
   it('選んだ列を測り直しに渡し, 種類ごとの文を出す', async () => {
     show(['shop', 'a'])
     const select = screen.getByLabelText(/外れ方を分ける列/)
-    expect(screen.getByRole('option', { name: '分けない' })).toBeInTheDocument()
+    expect(
+      screen.getByRole('option', { name: '分けない (全ての行を 1 つにまとめる)' }),
+    ).toBeInTheDocument()
     fireEvent.change(select, { target: { value: 'shop' } })
     fireEvent.click(screen.getByRole('button', { name: '確かめる' }))
     await waitFor(() =>

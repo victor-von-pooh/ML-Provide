@@ -27,7 +27,7 @@ const preview: ReadyPreview = {
     gated: false,
     alert: true,
     message: 'ライセンス: 不明',
-    source: '読めなかった',
+    source: '読み取り不可',
     url: null,
   },
 }
@@ -76,7 +76,7 @@ describe('既製のモデルから作る対話', () => {
     expect(screen.getByText(/tench, c1/)).toBeInTheDocument()
     expect(screen.getByText(/ほか 990 種類/)).toBeInTheDocument()
     expect(screen.getByText(/224 × 224/)).toBeInTheDocument()
-    expect(screen.getByRole('alert')).toHaveTextContent('ライセンス: 不明 (情報: 読めなかった)')
+    expect(screen.getByRole('alert')).toHaveTextContent('ライセンス: 不明 (情報: 読み取り不可)')
     expect(screen.getByLabelText('一式の名前')).toHaveValue('resnet18')
 
     fireEvent.click(screen.getByRole('button', { name: '作って登録' }))

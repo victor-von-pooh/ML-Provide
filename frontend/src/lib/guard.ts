@@ -30,5 +30,5 @@ export function guardVerdict(guard: BacktestGuard): string {
   if (guard.kept === true) return '守れた'
   if (guard.kept === false) return '守れなかった'
   if (guard.value === null) return '数えていない'
-  return '守る線が無いので決めない'
+  return '守る線が無いので決めません'
 }

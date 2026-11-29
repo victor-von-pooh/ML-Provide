@@ -147,9 +147,9 @@ export function DemandEvaluationsView({
       </table>
       <p className="mt-2 text-xs text-ink-3">
         需要の誤差は先の期間の売れた数の合計と 0.5 の分位点の平均絶対誤差 (mae) で,
-        分位点の損失は学んだ全ての水準の分位点の外れの重み付きの平均です. どちらも小さいほど良い.
-        損は実験の分割の実際の売れた数で数えた損の和で, 比が 1
-        より小さいほど前の期間と同じ数の発注より損が小さい
+        分位点の損失は学んだ全ての水準の分位点の外れの重み付きの平均です.
+        どちらも小さいほど良いです. 損は実験の分割の実際の売れた数で数えた損の和で, 比が 1
+        より小さいほど前の期間と同じ数の発注より損が小さいです
       </p>
     </div>
   )
@@ -214,7 +214,7 @@ function CostCard({ result, decided }: { result: Result; decided: OrderDecisionS
             {decided.undecided > 0 && (
               <>
                 <dt className="text-ink-2">決めない商品</dt>
-                <dd>{formatNumber(decided.undecided)} 商品 (分位点を予測できない)</dd>
+                <dd>{formatNumber(decided.undecided)} 商品 (分位点を予測できません)</dd>
               </>
             )}
           </dl>
