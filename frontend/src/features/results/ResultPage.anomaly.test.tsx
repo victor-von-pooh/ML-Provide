@@ -162,7 +162,7 @@ describe('異常の度合いの結果の画面', () => {
     renderPage()
     const queue = await screen.findByRole('table', { name: /^人の確かめに回した行/ })
     expect(within(queue).getAllByRole('row')).toHaveLength(3)
-    expect(within(queue).getAllByText('確かめていない')).toHaveLength(2)
+    expect(within(queue).getAllByText('未確認')).toHaveLength(2)
     expect(await screen.findByText('まだ記録はありません')).toBeInTheDocument()
 
     // 名前が空の間は押せない

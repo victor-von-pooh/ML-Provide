@@ -30,7 +30,7 @@ function Heading({ children, right = false }: { children: React.ReactNode; right
 
 /** 判断の印 (異常は注意の色) */
 function JudgmentText({ judgment }: { judgment: string | null | undefined }) {
-  if (!judgment) return <span className="text-ink-3">確かめていない</span>
+  if (!judgment) return <span className="text-ink-3">未確認</span>
   return (
     <span className={judgment === 'anomaly' ? 'text-critical-text' : 'text-good-text'}>
       {JUDGMENT_LABELS[judgment] ?? judgment}

@@ -725,9 +725,9 @@ function DescriptionView({ description }: { description: Description }) {
               {' '}
               (実験の記録 {formatNumber(description.check.recorded)}.{' '}
               {description.check.matches ? (
-                <span className="text-good-text">合う</span>
+                <span className="text-good-text">一致</span>
               ) : (
-                <span className="text-critical-text">合わない</span>
+                <span className="text-critical-text">不一致</span>
               )}
               )
             </>

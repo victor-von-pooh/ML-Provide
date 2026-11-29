@@ -125,7 +125,7 @@ describe('並べるの結果の画面', () => {
       ),
     ).toBeInTheDocument()
     expect(screen.getByText('並べた利用者')).toBeInTheDocument()
-    expect(screen.getAllByText('並べられなかった利用者')).toHaveLength(2)
+    expect(screen.getAllByText('並べ不可の利用者')).toHaveLength(2)
     expect(screen.getByText('2 件')).toBeInTheDocument()
 
     // 評価と使った表
@@ -147,8 +147,8 @@ describe('並べるの結果の画面', () => {
     const body = within(table).getAllByRole('row').slice(1)
     expect(body).toHaveLength(5)
     expect(body[2]).toHaveTextContent('007')
-    expect(body[0]).toHaveTextContent('並べた')
-    expect(body[4]).toHaveTextContent('並べられず')
+    expect(body[0]).toHaveTextContent('並べ済み')
+    expect(body[4]).toHaveTextContent('並べ不可')
     expect(body[4]).toHaveTextContent(unknown)
     expect(screen.queryByText('ok')).not.toBeInTheDocument()
     expect(screen.queryByLabelText('判断で絞る')).not.toBeInTheDocument()

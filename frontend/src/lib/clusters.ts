@@ -46,8 +46,8 @@ export function clusterHeadings(farred: boolean): Record<string, string> {
 
 /** 群に割り当てた行の表の状態の日本語の名前 */
 export const CLUSTER_STATUS_LABELS: Record<string, string> = {
-  ok: '割り当てた',
-  skipped: '割り当てられず',
+  ok: '割り当て済み',
+  skipped: '割り当て不可',
 }
 
 /** 群に割り当てた行の表で, 先に並べる列 (行の位置, 群, 距離, 状態, 理由) */

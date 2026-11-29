@@ -292,7 +292,7 @@ function clusterConclusion(results: Result[]): CompareSection {
         results.map((r) => show(r.summary?.predicted)),
       ),
       row(
-        '割り当てられなかった行',
+        '割り当て不可の行',
         results.map((r) => show(r.summary?.skipped)),
       ),
       row(

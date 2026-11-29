@@ -27,8 +27,8 @@ export function guardLine(guard: BacktestGuard): string {
 
 /** 守れたかの文 (数えなかった, 線が無い場合はそう書く) */
 export function guardVerdict(guard: BacktestGuard): string {
-  if (guard.kept === true) return '守れた'
-  if (guard.kept === false) return '守れなかった'
-  if (guard.value === null) return '数えていない'
-  return '守る線が無いので決めません'
+  if (guard.kept === true) return '達成'
+  if (guard.kept === false) return '未達'
+  if (guard.value === null) return '対象外'
+  return '判定不可 (守る線が無いため)'
 }
