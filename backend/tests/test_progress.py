@@ -315,6 +315,178 @@ def test_stale_and_done(client: TestClient, tmp_path: Path) -> None:
     assert get(client, A).json()["state"] == "stale"
 
 
+def test_register_with_problem_enters_stale(
+    client: TestClient, tmp_path: Path
+) -> None:
+    """
+    殻で選んだ問題の実験から問題の識別子を渡して登録した一式は問題に
+    つながり, 古さの判定に入ることを確かめる関数 (渡さなければつながず,
+    判定に入らない)
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 問題の学習のプロジェクトの実験に, 目的の列がずれた一式を置く
+    added = client.post("/api/samples").json()
+    visitors = next(b for b in added if "来店数" in b["name"])
+    project = tmp_path / "project"
+    save(tmp_path, A, shop_problem(), project)
+    first = make_run(project, visitors["path"])
+    second = make_run(project, visitors["path"], day="2")
+
+    # 問題を渡さない登録は, つながないので出どころだけで done
+    plain = client.post("/api/bundles", json={"path": str(first)}).json()
+    assert "problem" not in plain and "problem_note" not in plain
+    assert get(client, A).json()["state"] == "done"
+
+    # 問題を渡した登録は, つないで stale になる (登録を外した後に確かめる)
+    assert client.delete(f"/api/bundles/{plain['id']}").status_code == 204
+    linked = client.post(
+        "/api/bundles", json={"path": str(second), "problem": A}
+    ).json()
+    assert linked["problem"] == str(
+        (problems_dir(tmp_path) / A / "problem.yaml").resolve()
+    )
+    assert linked["problem_note"] is None
+    body = get(client, A).json()
+    assert body["state"] == "stale" and body["back"] == "problem"
+
+    # つなげない識別子は, つながずに登録して理由を返す
+    third = make_run(project, visitors["path"], day="3")
+    missing = client.post(
+        "/api/bundles", json={"path": str(third), "problem": "missing"}
+    ).json()
+    assert "problem" not in missing and "ありません" in missing["problem_note"]
+
+
+def test_register_link_edges(
+    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    登録と同時のつなぎの端の動き (再登録, 2 つ目, 識別子の形, つなぎの失敗,
+    置き場の外を指すリンク, 置き場を読めない場合) を確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+    monkeypatch: pytest.MonkeyPatch
+        差し替え
+
+    Returns
+    ----------
+    None
+    """
+    added = client.post("/api/samples").json()
+    visitors = next(b for b in added if "来店数" in b["name"])
+    project = tmp_path / "project"
+    save(tmp_path, A, shop_problem(), project)
+    runs = [
+        make_run(project, visitors["path"], day=str(day)) for day in range(9)
+    ]
+
+    def register(place: Path, problem: Any = None) -> Any:
+        body: dict[str, Any] = {"path": str(place)}
+        if problem is not None:
+            body["problem"] = problem
+        return client.post("/api/bundles", json=body)
+
+    def rows() -> dict[str, Any]:
+        return {b["id"]: b for b in client.get("/api/bundles").json()}
+
+    # 1 つ目のつなぎ. 同じ場所の再登録は 400 で, つなぎを変えない
+    first = register(runs[0], A)
+    assert first.status_code == 201, first.text
+    linked = first.json()
+    assert linked["problem_note"] is None
+    assert register(runs[0], A).status_code == 400
+    assert register(runs[0]).status_code == 400
+    assert rows()[linked["id"]]["problem"] == linked["problem"]
+
+    # 同じ問題に 2 つ目を登録しても 1 つ目のつなぎは変わらない
+    second = register(runs[1], A).json()
+    assert second["id"] != linked["id"]
+    assert second["problem"] == linked["problem"]
+    assert rows()[linked["id"]]["problem"] == linked["problem"]
+
+    # 置き場に無い識別子は, つながずに登録が残る
+    missing = register(runs[2], "missing").json()
+    assert "problem" not in missing and "ありません" in missing["problem_note"]
+    assert missing["id"] in rows() and "problem" not in rows()[missing["id"]]
+
+    # 空は渡さないのと同じ. 長すぎる識別子も登録は残り, 理由を返す
+    empty = register(runs[3], "").json()
+    assert "problem" not in empty and "problem_note" not in empty
+    assert empty["id"] in rows()
+    long = register(runs[4], "a" * 200).json()
+    assert "ありません" in long["problem_note"]
+    too_long = register(runs[5], "a" * 201)
+    assert too_long.status_code == 201
+    assert "長すぎます" in too_long.json()["problem_note"]
+    assert too_long.json()["id"] in rows()
+
+    # 置き場の外を指すリンクの識別子と, リンクの problem.yaml は無いのと同じ
+    outside = tmp_path / "outside"
+    ml_quest.save_problem(shop_problem(), outside)
+    (problems_dir(tmp_path) / "cccccccccccc").symlink_to(
+        outside, target_is_directory=True
+    )
+    made = register(runs[6], "cccccccccccc").json()
+    assert "problem" not in made and "ありません" in made["problem_note"]
+    save(tmp_path, "dddddddddddd", shop_problem())
+    real = problems_dir(tmp_path) / "dddddddddddd" / "problem.yaml"
+    copy = tmp_path / "copy.yaml"
+    shutil.copy(real, copy)
+    real.unlink()
+    real.symlink_to(copy)
+    file_link = register(runs[7], "dddddddddddd").json()
+    assert "problem" not in file_link
+    assert "ありません" in file_link["problem_note"]
+
+    # つなぎの途中で落ちても 201 で登録が残り, 理由を返す
+    def broken(*args: Any, **kwargs: Any) -> Any:
+        raise RuntimeError("途中で落ちた")
+
+    monkeypatch.setattr("ml_provide.problems.linked_view", broken)
+    failed = register(runs[8], A)
+    assert failed.status_code == 201, failed.text
+    body = failed.json()
+    assert "problem" not in body and body["problem_note"]
+    assert "途中で落ちた" not in body["problem_note"]
+    assert body["id"] in rows() and "problem" not in rows()[body["id"]]
+    assert register(runs[8], A).status_code == 400
+    monkeypatch.undo()
+
+    # 置き場を読めなくても登録は残る (500 にしない)
+    other = make_run(project, visitors["path"], day="9")
+
+    def unreadable(*args: Any, **kwargs: Any) -> Any:
+        raise OSError("読めない")
+
+    monkeypatch.setattr("ml_provide.experiments.known_projects", unreadable)
+    # つなげない識別子 (出どころの確かめが走る) でも, つなげる識別子でも
+    ids = []
+    for index, problem in enumerate(["missing", A]):
+        place = other if index == 0 else make_run(
+            project, visitors["path"], day="10"
+        )
+        response = register(place, problem)
+        assert response.status_code == 201, response.text
+        ids.append(response.json()["id"])
+    monkeypatch.undo()
+    assert all(item in rows() for item in ids)
+
+
 def test_done_by_origin_and_policy(
     client: TestClient, tmp_path: Path
 ) -> None:

@@ -1,5 +1,6 @@
 import copy
 import json
+import logging
 import math
 import os
 import shutil
@@ -66,6 +67,9 @@ MAX_COMPARE_IDS = 1000
 
 # 名前に使える長さ
 MAX_NAME = 80
+LOGGER = logging.getLogger(__name__)
+# つなぐ問題の識別子の長さの上限 (他の API の project と同じ)
+MAX_PROBLEM_ID = 200
 
 # 雑音だけの一式で一度に作る件数の上限
 # (始まりの雑音を全ての件の分を一度に作り, 件ごとに配列を書くため)
@@ -160,6 +164,7 @@ USER_ERRORS = (
 class BundleRegister(BaseModel):
     path: str
     name: Optional[str] = None
+    problem: Optional[str] = None
 
 
 class BundleCreate(BaseModel):
@@ -510,6 +515,60 @@ def list_bundles(request: Request) -> list[dict[str, Any]]:
     return bundles
 
 
+def problem_extra(
+    request: Request, origin: dict[str, str], problem: Optional[str]
+) -> tuple[dict[str, str], Optional[str]]:
+    """
+    登録する一式に殻で選んだ問題をつなぐ登録の項目と, 理由の文を返す関数
+
+    Parameters
+    ----------
+    request: Request
+        リクエスト
+    origin: dict[str, str]
+        一式の場所 (`path`) と出どころ (`made_from` など. 登録の項目と
+        同じ形)
+    problem: Optional[str]
+        つなぐ問題の識別子 (省くか空ならつながない)
+
+    Returns
+    ----------
+    linked: tuple[dict[str, str], Optional[str]]
+        登録に足す項目 (つなげなければ空) と, つなげなかった理由
+        (つないだか, 識別子が無ければ None). 登録と同じ書き込みでつなぐ
+        ので, つなぎに失敗しても登録は残る
+    """
+    # problems はこの api を読むので, 関数の中で読む
+    extra: dict[str, str] = {}
+    note: Optional[str] = None
+    if problem and len(problem) > MAX_PROBLEM_ID:
+        # 長すぎる識別子も 422 にせず, つながずに登録して理由を返す
+        note = f"問題の識別子が長すぎます ({MAX_PROBLEM_ID} 文字まで)"
+    elif problem:
+        from ml_provide.experiments import known_projects, origin_ids
+        from ml_provide.problems import project_link
+        extra, note = project_link(
+            Path(origin["path"]), problem, request.app.state.problems_dir
+        )
+        # つながず, 出どころもその問題の実験でなければ, 絞った一覧に出ない
+        # (置き場を読めなくても登録は残し, 添える文だけを省く)
+        try:
+            projects = known_projects(request.app.state.problems_dir)
+            listed = problem in origin_ids({**origin, **extra}, projects)
+        except Exception as error:
+            LOGGER.warning("問題の置き場を読めません: %s", type(error).__name__)
+            listed = True
+        if note is not None and not listed:
+            # 理由の末尾の句点は 1 つにする
+            note = (
+                f"{note.rstrip('.。 ')}. 出どころもこの問題の実験でないので, "
+                "この問題で絞った一式の一覧には出ません (「全ての一式を"
+                "出す」で出ます)"
+            )
+
+    return extra, note
+
+
 @router.post("/bundles", status_code=201)
 def register_bundle(
     request: Request, body: BundleRegister
@@ -522,12 +581,13 @@ def register_bundle(
     request: Request
         リクエスト
     body: BundleRegister
-        一式のディレクトリと名前
+        一式のディレクトリと名前と, つなぐ問題の識別子 (problem. 殻で選んだ
+        問題の実験から登録するとき)
 
     Returns
     ----------
     view: dict[str, Any]
-        登録と説明
+        登録と説明 (問題の識別子を渡したときは `problem_note` も)
 
     Raises
     ----------
@@ -541,11 +601,16 @@ def register_bundle(
     except (OSError, *USER_ERRORS) as error:
         raise bundle_error(str(path), error) from error
     name = (body.name or str(bundle.info.get("name") or path.name))[:MAX_NAME]
+    extra, note = problem_extra(
+        request, {"path": str(path)}, body.problem
+    )
     try:
-        entry = get_store(request).add(path, name, managed=False)
+        entry = get_store(request).add(path, name, managed=False, extra=extra)
     except ValueError as error:
         raise user_error(error) from error
     view = bundle_view(entry)
+    if body.problem:
+        view["problem_note"] = note
 
     return view
 
@@ -624,32 +689,18 @@ def create_bundle(request: Request, body: BundleCreate) -> dict[str, Any]:
         raise exception from error
     # 重みの出どころ (学習の実験) を残す (殻で選んだ問題の一覧の絞りで,
     # その問題の実験から作った一式を出どころで合わせるため)
+    # 殻で選んだ問題のつなぎは登録と同じ書き込みで足す (つなぎに失敗しても
+    # 登録は残り, 理由を返す)
+    made = {"made_from": str(Path(body.weights).expanduser().resolve())}
+    extra, note = problem_extra(
+        request, {"path": str(place.resolve()), **made}, body.problem
+    )
     entry = store.add(
         place, body.name, managed=True, bundle_id=bundle_id,
-        extra={"made_from": str(Path(body.weights).expanduser().resolve())}
+        extra={**made, **extra}
     )
-    # 殻で選んだ問題のつなぎ (つなげなければつながずに作る. problems は
-    # この api を読むので, 関数の中で読む)
-    note: Optional[str] = None
-    if body.problem:
-        from ml_provide.problems import link_project
-        entry, note = link_project(
-            store, entry, body.problem, request.app.state.problems_dir
-        )
     view = bundle_view(entry)
     if body.problem:
-        # つながず, 出どころもその問題の実験でなければ, 絞った一覧に出ない
-        from ml_provide.experiments import known_projects, origin_ids
-        projects = known_projects(request.app.state.problems_dir)
-        if note is not None and body.problem not in origin_ids(
-            entry, projects
-        ):
-            # 理由の末尾の句点は 1 つにする
-            note = (
-                f"{note.rstrip('.。 ')}. 出どころもこの問題の実験でないので, "
-                "この問題で絞った一式の一覧には出ません (「全ての一式を"
-                "出す」で出ます)"
-            )
         view["problem_note"] = note
 
     return view

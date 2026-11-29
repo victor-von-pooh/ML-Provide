@@ -87,8 +87,9 @@ export function createApi(base: string) {
     browse: (path: string) => request<Listing>(`${base}/browse?path=${encodeURIComponent(path)}`),
     bundles: () => request<Bundle[]>(`${base}/bundles`),
     bundle: (id: string) => request<Bundle>(`${base}/bundles/${id}`),
-    registerBundle: (path: string, name?: string) =>
-      request<Bundle>(`${base}/bundles`, json('POST', { path, name })),
+    /** 一式を場所で登録する (problem は殻で選んだ問題の識別子. 渡せば登録と同時につなぐ) */
+    registerBundle: (path: string, name?: string, problem?: string) =>
+      request<Bundle>(`${base}/bundles`, json('POST', { path, name, problem })),
     createBundle: (body: BundleCreateBody) =>
       request<Bundle>(`${base}/bundles/create`, json('POST', body)),
     /** 殻で選んだ問題を, 学習の結果から作る一式につなげるか */

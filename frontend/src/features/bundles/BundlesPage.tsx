@@ -76,14 +76,24 @@ export function BundlesPage() {
   )
   const hidden = (bundles.data?.length ?? 0) - (shown?.length ?? 0)
   const register = useMutation({
-    mutationFn: ({ path, name }: { path: string; name?: string }) => api.registerBundle(path, name),
-    onSuccess: (bundle) => {
+    mutationFn: ({ path, name, problem }: { path: string; name?: string; problem?: string }) =>
+      api.registerBundle(path, name, problem),
+    onSuccess: (bundle, { problem }) => {
       setDialog(null)
       client.invalidateQueries({ queryKey: ['bundles'] })
       client.invalidateQueries({ queryKey: ['progress'] })
       client.invalidateQueries({ queryKey: ['experiments'] })
       onProgressChange()
-      navigate(`/bundles/${bundle.id}`)
+      // 殻で選んだ問題につないだ (つなげなかった理由は problem_note) ことは, 一式の画面で知らせる
+      const note = bundle.problem_note
+      navigate(
+        `/bundles/${bundle.id}`,
+        problem === undefined
+          ? undefined
+          : {
+              state: note ? { problemNote: note, registered: true } : { problemLinked: problem },
+            },
+      )
     },
   })
   const samples = useMutation({
@@ -276,7 +286,7 @@ export function BundlesPage() {
           pending={register.isPending}
           error={register.error}
           onClose={() => setDialog(null)}
-          onRegister={(path, name) => register.mutate({ path, name })}
+          onRegister={(path, name, problem) => register.mutate({ path, name, problem })}
         />
       )}
       {dialog === 'ready' && (
