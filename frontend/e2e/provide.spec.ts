@@ -1361,7 +1361,13 @@ test('効果の一式を場所で登録して推論し, 効果の上位から配
     await page.getByLabel(/^効果を見積もる行の表/).fill(customers)
     await page.getByLabel(/^配る数の上限/).fill('5')
     await page.getByRole('button', { name: '推論する' }).click()
-    await expect(page.getByText(/^40 行のうち 39 行の効果/)).toBeVisible({ timeout: 30_000 })
+    // 頭の要約の札に配る件数が出て, 結論と表は「くわしく見る」に畳んである
+    const brief = page.getByRole('region', { name: '要約' })
+    await expect(brief).toContainText('効果の高い 5 行に配る案です.', { timeout: 30_000 })
+    await expect(brief).toContainText(/当てになります|当てになりません|確かめられません/)
+    await expect(page.getByText(/^40 行のうち 39 行の効果/)).toBeHidden()
+    await page.getByText('くわしく見る', { exact: true }).click()
+    await expect(page.getByText(/^40 行のうち 39 行の効果/)).toBeVisible()
     await expect(page.getByText(/^効果の高い順に 5 件に配る/)).toBeVisible()
     await expect(page.getByLabel('言葉の説明')).toContainText('処置の群は')
     await expect(page.getByLabel('言葉の説明')).toContainText('Qini の曲線は')
@@ -1388,7 +1394,12 @@ test('効果の一式を場所で登録して推論し, 効果の上位から配
     await page.getByLabel(/^効果を見積もる行の表/).fill(customers)
     await page.getByLabel(/^配る数の上限/).fill('2')
     await page.getByRole('button', { name: '推論する' }).click()
-    await expect(page.getByText(/^効果の高い順に 2 件に配る/)).toBeVisible({ timeout: 30_000 })
+    await expect(page.getByRole('region', { name: '要約' })).toContainText(
+      '効果の高い 2 行に配る案です.',
+      { timeout: 30_000 },
+    )
+    await page.getByText('くわしく見る', { exact: true }).click()
+    await expect(page.getByText(/^効果の高い順に 2 件に配る/)).toBeVisible()
     const fewer = page.getByRole('table', { name: /^配る行/ })
     await expect(fewer.getByRole('row')).toHaveCount(3)
     await expect(fewer.getByRole('row').nth(1)).toHaveText(first)
