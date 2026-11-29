@@ -1136,6 +1136,8 @@ export interface Result {
   has_target?: boolean
   /** 正解の列と比べた確かめ (正解の列が無いか比べられない結果は null か無い) */
   check?: ResultCheck | null
+  /** 確かめを数えた結果か (数える前に作った結果は偽. 数えて比べられなかった結果は真で check が null) */
+  check_counted?: boolean
   explanation?: Explanation | null
   /** 結果の形の版 (表に収まらない中身があれば 2) */
   format_version?: number

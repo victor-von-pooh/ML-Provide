@@ -93,7 +93,7 @@ function renderPage() {
 /** 要約の札の当てになるかの欄 */
 async function verdictRow(): Promise<HTMLElement> {
   const card = await screen.findByRole('region', { name: '要約' })
-  return within(card).getByText('当てになるか').nextElementSibling as HTMLElement
+  return within(card).getByText('確かさ').nextElementSibling as HTMLElement
 }
 
 describe('分類の結果の要約の札', () => {
@@ -103,9 +103,9 @@ describe('分類の結果の要約の札', () => {
     const row = await verdictRow()
     expect(row).toHaveAttribute('data-verdict', 'reliable')
     expect(row).toHaveTextContent(
-      '当てになります. 正解の列と比べた正解率は 80 % (32 / 40) で, いつも「四角」と答える場合 (35 %) を上回ります.',
+      '当てになります. 正解の列と比べた正解率は 80 % (32 / 40) で, この表で最も多い答え「四角」を選んだ場合 (35 %) を上回ります.',
     )
-    expect(screen.getByText('40 件のうち 34 件を四角と判断しました.')).toBeInTheDocument()
+    expect(screen.getByText('40 行のうち 34 行を四角と判断しました.')).toBeInTheDocument()
     expect(screen.getByText(/^新しい表でも同じ正解率になるか/)).toBeInTheDocument()
     expect(row).not.toHaveTextContent('当てになりません')
   })
@@ -116,10 +116,10 @@ describe('分類の結果の要約の札', () => {
     const row = await verdictRow()
     expect(row).toHaveAttribute('data-verdict', 'unreliable')
     expect(row).toHaveTextContent(
-      '当てになりません. 正解の列と比べた正解率は 30 % (12 / 40) で, いつも「四角」と答える場合 (35 %) を上回りません.',
+      '当てになりません. 正解の列と比べた正解率は 30 % (12 / 40) で, この表で最も多い答え「四角」を選んだ場合 (35 %) を上回りません.',
     )
     expect(
-      screen.getByText('学習の回数を増やすか, データを足して学び直してください.'),
+      screen.getByText('正解の付け方と使う列を見直してから, 学び直してください.'),
     ).toBeInTheDocument()
     expect(row).not.toHaveTextContent('当てになります')
   })
@@ -150,6 +150,47 @@ describe('分類の結果の要約の札', () => {
   })
 })
 
+describe('分類の結果の要約の札の細部', () => {
+  it('基準と同じ正解率は当てにならず, 同じでは差が無いためと添える', async () => {
+    current = { ...sorting, check: accuracy(0.35, 0.35) }
+    renderPage()
+    const row = await verdictRow()
+    expect(row).toHaveTextContent('同じでは当てにしてよい差が無いためです.')
+    expect(row).not.toHaveTextContent('当てになります')
+  })
+
+  it('保留の行は最も多い判断から外し, 保留の行の数を添える', async () => {
+    current = {
+      ...sorting,
+      summary: {
+        ...sorting.summary!,
+        decisions: [
+          { decision: '保留', count: 20, share: 0.5 },
+          { decision: '四角', count: 14, share: 0.35 },
+          { decision: '丸', count: 6, share: 0.15 },
+        ],
+      },
+      check: accuracy(0.8, 0.35),
+    }
+    renderPage()
+    await verdictRow()
+    expect(
+      screen.getByText('40 行のうち 14 行を四角と判断しました (保留 20 行は正解率に数えません).'),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/20 行を保留と判断/)).not.toBeInTheDocument()
+  })
+
+  it('確かめを数える前に作った結果は, 数える前だと言い, 推論し直しを勧める', async () => {
+    current = { ...sorting, check: null, check_counted: false }
+    renderPage()
+    const row = await verdictRow()
+    expect(row).toHaveAttribute('data-verdict', 'unknown')
+    expect(row).toHaveTextContent('この結果は確かめを数える前に作られました.')
+    expect(screen.getByText('同じ表で推論し直すと確かめられます.')).toBeInTheDocument()
+    expect(row).not.toHaveTextContent('比べられる行がありません')
+  })
+})
+
 describe('量の結果の要約の札', () => {
   it('誤差が基準を下回れば当てになると出す', async () => {
     current = { ...visitors, check: error(24.54, 165.18) }
@@ -157,9 +198,9 @@ describe('量の結果の要約の札', () => {
     const row = await verdictRow()
     expect(row).toHaveAttribute('data-verdict', 'reliable')
     expect(row).toHaveTextContent(
-      '当てになります. 正解の列と比べた平均絶対誤差は 24.54 で, いつも平均を答える場合 (165.18) を下回ります.',
+      '当てになります. 正解の列と比べたずれの平均は 24.54 で, この表の正解の平均を答えた場合 (165.18) を下回ります.',
     )
-    expect(screen.getByText('300 件の値を予測しました (平均 441.55).')).toBeInTheDocument()
+    expect(screen.getByText('300 行の値を予測しました (平均 441.55).')).toBeInTheDocument()
     expect(row).not.toHaveTextContent('当てになりません')
   })
 
@@ -170,9 +211,21 @@ describe('量の結果の要約の札', () => {
     expect(row).toHaveAttribute('data-verdict', 'unreliable')
     expect(row).toHaveTextContent('を下回りません.')
     expect(
-      screen.getByText('学習の回数を増やすか, データを足して学び直してください.'),
+      screen.getByText('正解の付け方と使う列を見直してから, 学び直してください.'),
     ).toBeInTheDocument()
     expect(row).not.toHaveTextContent('当てになります')
+  })
+
+  it('予測の平均が無い結果は, 平均を出さない', async () => {
+    current = {
+      ...visitors,
+      summary: { ...visitors.summary!, values: { mean: null, sum: null, min: null, max: null } },
+      check: error(24.54, 165.18),
+    } as unknown as Result
+    renderPage()
+    await verdictRow()
+    expect(screen.getByText('300 行の値を予測しました.')).toBeInTheDocument()
+    expect(screen.queryByText(/平均 –/)).not.toBeInTheDocument()
   })
 
   it('正解の列が無ければ確かめられないと出す', async () => {
@@ -185,9 +238,9 @@ describe('量の結果の要約の札', () => {
   })
 
   it('正解の列があっても比べた値が無い結果は, 比べられる行が無いと出す', async () => {
-    current = { ...visitors, check: null }
+    current = { ...visitors, check: null, check_counted: true }
     renderPage()
-    expect(await verdictRow()).toHaveTextContent('正解の列と比べられる行がありません.')
+    expect(await verdictRow()).toHaveTextContent('正解の列と比べられる行がありません')
   })
 })
 

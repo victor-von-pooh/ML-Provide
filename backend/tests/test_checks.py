@@ -3,6 +3,7 @@ from typing import Optional
 
 import pandas as pd
 import pytest
+import yaml
 from fastapi.testclient import TestClient
 
 from ml_provide.app import create_app
@@ -35,7 +36,8 @@ def client(tmp_path: Path) -> TestClient:
 
 
 def frame_of(
-    truth: list, guess: list, status: Optional[list] = None
+    truth: list, guess: list, status: Optional[list] = None,
+    decision: Optional[list] = None,
 ) -> pd.DataFrame:
     """
     正解と予測の表を作る関数
@@ -48,6 +50,8 @@ def frame_of(
         予測の列 (prediction)
     status: Optional[list] = None
         status の列 (省くと全て ok)
+    decision: Optional[list] = None
+        decision の列 (省くと列を作らない)
 
     Returns
     ----------
@@ -58,6 +62,8 @@ def frame_of(
         "label": truth, "prediction": guess,
         "status": status or ["ok"] * len(truth),
     })
+    if decision is not None:
+        frame["decision"] = decision
 
     return frame
 
@@ -114,6 +120,30 @@ def test_accuracy_check() -> None:
     skipped = frame_of(truth, guess, ["skipped"] * 10)
     assert result_check(skipped, "label", "classification") is None
     assert result_check(frame_of(truth, guess), "label", "retrieval") is None
+
+
+def test_undecided_rows_are_not_counted() -> None:
+    """
+    保留の行を正解率に数えないことを確かめる関数
+
+    Returns
+    ----------
+    None
+    """
+    # 4 件のうち 2 件が保留 (保留の行は外れていても数えない)
+    truth = ["a", "a", "b", "b"]
+    guess = ["a", "b", "b", "a"]
+    decision = ["a", "保留", "b", "保留"]
+    found = result_check(
+        frame_of(truth, guess, decision=decision), "label", "classification"
+    )
+    assert found is not None
+    assert found["value"] == 1.0 and found["rows"] == 2
+    assert found["baseline"] == 0.5
+
+    # 全ての行が保留なら比べられない
+    held = frame_of(truth, guess, decision=["保留"] * 4)
+    assert result_check(held, "label", "classification") is None
 
 
 def test_mae_check() -> None:
@@ -207,3 +237,67 @@ def test_check_in_result(client: TestClient) -> None:
     )
     assert ahead.status_code == 201, ahead.text
     assert ahead.json()["check"] is None
+
+
+def test_check_counted_and_conclude(
+    tmp_path: Path, client: TestClient
+) -> None:
+    """
+    確かめを数えた結果かを返し, 決め方を変えて出し直すと数え直すことを
+    確かめる関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        pytest が用意する一時ディレクトリ
+    client: TestClient
+        クライアント
+
+    Returns
+    ----------
+    None
+    """
+    added = client.post("/api/samples").json()
+    churn = next(b for b in added if "解約" in b["name"])
+    shop = next(b for b in added if "来店数" in b["name"])
+
+    # 数えた結果は, 正解の列が無い入力でも「数えた」と返す
+    fresh = client.post(
+        f"/api/bundles/{shop['id']}/predict",
+        json={"source": shop["sample_input"], "decision": {}},
+    ).json()
+    assert fresh["check"] is None and fresh["check_counted"] is True
+
+    # 保留を増やすと比べる行が減り, 全て保留なら比べられない
+    past = client.post(
+        f"/api/bundles/{churn['id']}/predict",
+        json={"source": churn["sample_past"], "decision": {}},
+    ).json()
+    before = past["check"]["rows"]
+    held = client.post(
+        f"/api/results/{past['id']}/conclude",
+        json={"rules": {"min_confidence": 0.99}},
+    ).json()
+    assert held["check"] is None or held["check"]["rows"] < before
+    all_held = client.post(
+        f"/api/results/{past['id']}/conclude",
+        json={"rules": {"min_confidence": 1.0}},
+    ).json()
+    assert all_held["check"] is None and all_held["check_counted"] is True
+    loose = client.post(
+        f"/api/results/{past['id']}/conclude", json={"rules": {}}
+    ).json()
+    assert loose["check"]["rows"] == before
+
+    # 確かめを数える前に作られた結果 (result.yaml に check が無い) は
+    # 数えていないと返す
+    path = next(tmp_path.glob(f"home/**/{past['id']}/result.yaml"))
+    meta = yaml.safe_load(path.read_text(encoding="utf-8"))
+    for name in ("check", "check_target"):
+        meta.pop(name, None)
+    path.write_text(
+        yaml.safe_dump(meta, allow_unicode=True), encoding="utf-8"
+    )
+    old = client.get(f"/api/results/{past['id']}").json()
+    assert old["has_target"] is True
+    assert old["check"] is None and old["check_counted"] is False

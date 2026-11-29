@@ -2,6 +2,9 @@ from typing import Any, Optional
 
 import pandas as pd
 
+# 結論の保留の判断 (確信が低く, 予測を使わない行. 正解率には数えない)
+UNDECIDED = "保留"
+
 # 正解の列と比べて確かめるタスク (分類は正解率, 量は平均絶対誤差)
 CLASSIFICATION = "classification"
 AMOUNTS = ("regression", "forecasting")
@@ -36,7 +39,8 @@ def result_check(
     Parameters
     ----------
     frame: pd.DataFrame
-        予測の表 (status と prediction の列と, 正解の列を持つ)
+        予測の表 (status と prediction の列と, 正解の列を持つ. decision の
+        列で保留の行は, 予測を使わないので数えない)
     target: str
         正解の列の名前
     task: Optional[str]
@@ -49,14 +53,20 @@ def result_check(
         答えにした正解率, 量はいつも平均を答えた平均絶対誤差),
         baseline_label (分類の最も多い答え), rows (比べた行の数).
         比べられなければ None (正解の列が無いか空, 予測した行が無い,
-        他のタスク)
+        他のタスク, 全ての行が保留)
     """
     if task != CLASSIFICATION and task not in AMOUNTS:
         return None
     if target not in frame.columns or "prediction" not in frame.columns:
         return None
     done = frame["status"] == "ok" if "status" in frame.columns else True
-    rows = frame[done & frame[target].notna() & frame["prediction"].notna()]
+    kept = (
+        frame["decision"] != UNDECIDED if "decision" in frame.columns
+        else True
+    )
+    rows = frame[
+        done & kept & frame[target].notna() & frame["prediction"].notna()
+    ]
     if rows.empty:
         return None
     if task == CLASSIFICATION:
