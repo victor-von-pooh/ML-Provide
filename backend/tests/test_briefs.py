@@ -1,0 +1,400 @@
+from pathlib import Path
+from typing import Any
+
+import pytest
+from fastapi.testclient import TestClient
+from test_api import client, create, write_project  # noqa: F401
+
+from ml_provide.briefs import brief_of, percent_text, value_text
+
+# 図形の写真の仕分け (40 行のうち 34 行を四角と予測した分類の結果)
+SORTING: dict[str, Any] = {
+    "task": "classification",
+    "kind": "table",
+    "column_output": True,
+    "has_target": True,
+    "summary": {
+        "rows": 40, "predicted": 40, "skipped": 0,
+        "decisions": [
+            {"decision": "四角", "count": 34, "share": 0.85},
+            {"decision": "丸", "count": 6, "share": 0.15},
+        ],
+    },
+}
+
+# 来店数の予測 (量の結果)
+VISITORS: dict[str, Any] = {
+    **SORTING,
+    "task": "regression",
+    "summary": {
+        "rows": 300, "predicted": 300, "skipped": 0,
+        "decisions": [{"decision": "ふつう", "count": 300, "share": 1}],
+        "values": {"mean": 441.55, "sum": 132463.8, "min": 4.2,
+                   "max": 900.2},
+    },
+}
+
+# 4 行のうち 3 行の効果を見積もり, 上位 2 行に配った効果の結果
+UPLIFT: dict[str, Any] = {
+    "task": "",
+    "kind": "uplift",
+    "column_output": False,
+    "summary": {
+        "rows": 4, "predicted": 3, "skipped": 1,
+        "top": [{"row": 2, "effect": 0.75}],
+        "evaluations": {"valid": {"qini": 0.139}, "test": {"qini": 0.2}},
+        "measured": {"qini": 0.5},
+    },
+    "decision": {"decision": {"type": "treat"}, "summary": {"acted": 2}},
+}
+
+
+def accuracy(value: float, baseline: float) -> dict[str, Any]:
+    """
+    分類の正解の列と比べた確かめを返す関数
+
+    Parameters
+    ----------
+    value: float
+        正解率
+    baseline: float
+        最も多い答えを選んだ正解率
+
+    Returns
+    ----------
+    check: dict[str, Any]
+        確かめ
+    """
+    check = {"metric": "accuracy", "value": value, "baseline": baseline,
+             "baseline_label": "四角", "rows": 40}
+
+    return check
+
+
+def error(value: float, baseline: float) -> dict[str, Any]:
+    """
+    量の正解の列と比べた確かめを返す関数
+
+    Parameters
+    ----------
+    value: float
+        平均絶対誤差
+    baseline: float
+        正解の平均を答えた平均絶対誤差
+
+    Returns
+    ----------
+    check: dict[str, Any]
+        確かめ
+    """
+    check = {"metric": "mae", "value": value, "baseline": baseline,
+             "baseline_label": None, "rows": 300}
+
+    return check
+
+
+def test_class_brief() -> None:
+    """
+    分類の結果の要約が, 正解率と基準で判定し, 決めたことと次の手を
+    添えることを確かめる関数
+
+    Returns
+    ----------
+    None
+    """
+    # 基準を上回れば当てになる
+    brief = brief_of({**SORTING, "check": accuracy(0.8, 0.35)})
+    assert brief == {
+        "decided": "40 行のうち 34 行を四角と判断しました.",
+        "verdict": "reliable",
+        "reason": (
+            "当てになります. 正解の列と比べた正解率は 80 % (32 / 40) で, "
+            "この表で最も多い答え「四角」を選んだ場合 (35 %) を上回ります."
+        ),
+        "next": "新しい表でも同じ正解率になるか確かめてから使ってください.",
+    }
+
+    # 上回らなければ当てにならず, 学び直しを勧める
+    brief = brief_of({**SORTING, "check": accuracy(0.3, 0.35)})
+    assert brief is not None
+    assert brief["verdict"] == "unreliable"
+    assert brief["reason"] == (
+        "当てになりません. 正解の列と比べた正解率は 30 % (12 / 40) で, "
+        "この表で最も多い答え「四角」を選んだ場合 (35 %) を上回りません."
+    )
+    assert brief["next"] == (
+        "正解の付け方と使う列を見直してから, 学び直してください."
+    )
+
+    # 基準と同じも当てにならず, 差が無いためと添える
+    brief = brief_of({**SORTING, "check": accuracy(0.35, 0.35)})
+    assert brief is not None
+    assert brief["verdict"] == "unreliable"
+    assert brief["reason"].endswith(
+        "上回りません. 同じでは当てにしてよい差が無いためです."
+    )
+    assert "当てになります" not in brief["reason"]
+
+
+def test_class_brief_held() -> None:
+    """
+    保留の行を最も多い判断から外し, 保留の行の数を添えることを確かめる
+    関数
+
+    Returns
+    ----------
+    None
+    """
+    meta = {
+        **SORTING,
+        "summary": {**SORTING["summary"], "decisions": [
+            {"decision": "保留", "count": 20, "share": 0.5},
+            {"decision": "四角", "count": 14, "share": 0.35},
+            {"decision": "丸", "count": 6, "share": 0.15},
+        ]},
+        "check": accuracy(0.8, 0.35),
+    }
+    brief = brief_of(meta)
+    assert brief is not None
+    assert brief["decided"] == (
+        "40 行のうち 14 行を四角と判断しました (保留 20 行は正解率に"
+        "数えません)."
+    )
+    assert "保留と判断" not in brief["decided"]
+
+
+@pytest.mark.parametrize(
+    ("extra", "reason", "next_step"),
+    [
+        ({"has_target": False, "check": None},
+         "確かめられません. 渡した表に正解の列がありません.",
+         "正解のある表を渡して確かめてください."),
+        ({"forecast": True, "check": None},
+         "確かめられません. 何段も先まで予測した結果は, 正解の列と 1 行"
+         "ずつ比べられません.",
+         "正解のある表を渡して確かめてください."),
+        ({}, "確かめられません. この結果は確かめを数える前に作られました.",
+         "同じ表で推論し直すと確かめられます."),
+        ({"check": None},
+         "確かめられません. 正解の列と比べられる行がありません (全て保留"
+         "か, 予測できなかった行です).",
+         "結論の決め方で保留を減らして出し直すか, 正解のある表を渡して"
+         "確かめてください."),
+    ],
+)
+def test_unknown_brief(
+    extra: dict[str, Any], reason: str, next_step: str
+) -> None:
+    """
+    正解の列と比べられない分類と量の結果が, 4 通りの理由で確かめられない
+    と言うことを確かめる関数
+
+    Parameters
+    ----------
+    extra: dict[str, Any]
+        結果に足す項目 (check を持たない結果は確かめを数える前の結果)
+    reason: str
+        理由の文
+    next_step: str
+        次の手
+
+    Returns
+    ----------
+    None
+    """
+    for base in (SORTING, VISITORS):
+        brief = brief_of({**base, **extra})
+        assert brief is not None
+        assert brief["verdict"] == "unknown"
+        assert (brief["reason"], brief["next"]) == (reason, next_step)
+
+
+def test_amount_brief() -> None:
+    """
+    量の結果の要約が, ずれの平均と基準で判定し, 平均の無い結果は平均を
+    出さないことを確かめる関数
+
+    Returns
+    ----------
+    None
+    """
+    # 基準を下回れば当てになる
+    brief = brief_of({**VISITORS, "check": error(24.54, 165.18)})
+    assert brief == {
+        "decided": "300 行の値を予測しました (平均 441.55).",
+        "verdict": "reliable",
+        "reason": (
+            "当てになります. 正解の列と比べたずれの平均は 24.54 で, この表の"
+            "正解の平均を答えた場合 (165.18) を下回ります."
+        ),
+        "next": "新しい表でも同じずれになるか確かめてから使ってください.",
+    }
+
+    # 下回らなければ当てにならない
+    brief = brief_of({**VISITORS, "check": error(180, 165.18)})
+    assert brief is not None
+    assert brief["verdict"] == "unreliable"
+    assert brief["reason"].endswith("を下回りません.")
+
+    # 予測の平均が無ければ平均を出さない
+    meta = {
+        **VISITORS,
+        "summary": {**VISITORS["summary"], "values": {"mean": None}},
+        "check": error(24.54, 165.18),
+    }
+    brief = brief_of(meta)
+    assert brief is not None
+    assert brief["decided"] == "300 行の値を予測しました."
+
+
+def test_uplift_brief() -> None:
+    """
+    効果の結果の要約が, 測れた Qini の係数が全て 0 より大きいかで判定し,
+    係数を出さずに言うことを確かめる関数
+
+    Returns
+    ----------
+    None
+    """
+    # テストも数え直しも 0 より大きい
+    brief = brief_of(UPLIFT)
+    assert brief == {
+        "decided": "効果の高い 2 行に配る案です.",
+        "verdict": "reliable",
+        "reason": (
+            "当てになります. 分けて残した行で確かめると, でたらめに配るより"
+            "良い結果でした, 渡した表で数え直しても同じでした."
+        ),
+        "next": "配る前に少数の人で試験をして, 実際の効果を確かめてください.",
+    }
+    assert "Qini" not in brief["reason"]
+    summary = UPLIFT["summary"]
+
+    # テストが 0 以下なら, 数え直しが良くても当てにならない
+    brief = brief_of({**UPLIFT, "summary": {
+        **summary, "evaluations": {"test": {"qini": -0.118}}
+    }})
+    assert brief is not None
+    assert brief["verdict"] == "unreliable"
+    assert brief["reason"] == (
+        "当てになりません. 分けて残した行で確かめると, でたらめに配るより"
+        "良くない結果でした, 渡した表で数え直すと良い結果でした."
+    )
+    assert brief["next"].startswith(
+        "配る前に少数の人で試験をして効果を確かめるか"
+    )
+
+    # テストだけ測れていれば, その行だけで確かめたと添える
+    brief = brief_of({**UPLIFT, "summary": {**summary, "measured": None}})
+    assert brief is not None
+    assert brief["verdict"] == "reliable"
+    assert brief["reason"].endswith(
+        "渡した表での数え直しは無いので, 分けて残した行だけで確かめました."
+    )
+
+    # 数え直しだけ 0 以下
+    brief = brief_of({**UPLIFT, "summary": {
+        **summary, "evaluations": {}, "measured": {"qini": -0.024}
+    }})
+    assert brief is not None
+    assert brief["verdict"] == "unreliable"
+    assert "渡した表で数え直すと, でたらめに配るより良くない結果でした" in (
+        brief["reason"]
+    )
+    assert brief["reason"].endswith(
+        "分けて残した行の結果は無いので, 渡した表で数え直した値だけで"
+        "確かめました."
+    )
+
+    # どちらも無ければ確かめられない
+    brief = brief_of({**UPLIFT, "summary": {
+        **summary, "evaluations": {}, "measured": None
+    }})
+    assert brief is not None
+    assert brief["verdict"] == "unknown"
+    assert brief["next"] == "処置と結果の列のある表を渡して確かめてください."
+
+    # 配る判断が無ければ, 見積もった行の数と決めていないこと
+    brief = brief_of({**UPLIFT, "decision": None})
+    assert brief is not None
+    assert brief["decided"] == (
+        "3 行の効果を見積もりました. 配る行は決めていません."
+    )
+    brief = brief_of({**UPLIFT, "decision": {
+        "decision": {"type": "treat"}, "summary": {"acted": 0}
+    }})
+    assert brief is not None
+    assert brief["decided"] == "配る行はありません."
+
+
+def test_no_brief() -> None:
+    """
+    分類, 量, 効果の他の結果と, 列の出力でない結果は要約を持たないことを
+    確かめる関数
+
+    Returns
+    ----------
+    None
+    """
+    assert brief_of({**SORTING, "check": accuracy(0.8, 0.35)}) is not None
+    assert brief_of({**SORTING, "task": "segmentation"}) is None
+    assert brief_of({**SORTING, "column_output": False}) is None
+    assert brief_of({**SORTING, "summary": None}) is None
+    assert brief_of({**UPLIFT, "kind": "anomaly"}) is None
+
+
+def test_number_texts() -> None:
+    """
+    数の書き方が画面の書き方 (大きな値は整数, 小数 4 桁まで, 割合は小数
+    1 桁まで) と同じことを確かめる関数
+
+    Returns
+    ----------
+    None
+    """
+    assert value_text(1234.5) == "1,235"
+    assert value_text(-2500.4) == "-2,500"
+    assert value_text(5.0) == "5"
+    assert value_text(0.123456) == "0.1235"
+    assert value_text(24.54) == "24.54"
+    assert value_text(0.000123456) == "1.235e-4"
+    assert percent_text(0.8) == "80 %"
+    assert percent_text(0.8525) == "85.3 %"
+    assert percent_text(0.0025) == "0.3 %"
+
+
+def test_brief_in_results(
+    tmp_path: Path, client: TestClient  # noqa: F811
+) -> None:
+    """
+    結果のまとめと結果の一覧が, 同じ要約を持つことを確かめる関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        pytest が用意する一時ディレクトリ
+    client: TestClient
+        クライアント
+
+    Returns
+    ----------
+    None
+    """
+    # 正解の列のある表の分類の結果
+    paths = write_project(tmp_path / "project")
+    bundle = create(client, paths)
+    response = client.post(
+        f"/api/bundles/{bundle['id']}/predict",
+        json={"source": str(paths["csv"])},
+    )
+    assert response.status_code == 201, response.text
+    result = response.json()
+    brief = result["brief"]
+    assert brief["verdict"] in ("reliable", "unreliable")
+    assert brief["reason"].startswith("当てにな")
+    assert brief["decided"].startswith("40 行のうち ")
+    assert client.get(f"/api/results/{result['id']}").json()["brief"] == (
+        brief
+    )
+    listed = client.get(f"/api/results?bundle={bundle['id']}").json()
+    assert [item["brief"] for item in listed] == [brief]

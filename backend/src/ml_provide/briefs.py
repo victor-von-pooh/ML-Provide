@@ -1,0 +1,465 @@
+import math
+from decimal import ROUND_HALF_UP, Decimal
+from typing import Any, Optional, TypeGuard, Union
+
+# 当てになるかの判定の言葉 (理由の文の頭. 画面はこの言葉に色を付ける)
+VERDICT_LABELS = {
+    "reliable": "当てになります",
+    "unreliable": "当てになりません",
+    "unknown": "確かめられません",
+}
+
+# 保留 (結論で予測を使わない行) と, 予測しなかった行の判断の名前
+HELD = "保留"
+UNPREDICTED = "予測なし"
+
+# 基準と同じ値のときに添える理由
+TIE_TEXT = " 同じでは当てにしてよい差が無いためです."
+
+# 学び直す前の見直しの次の手 (分類と量で同じ文)
+RETRAIN_NEXT = "正解の付け方と使う列を見直してから, 学び直してください."
+
+# 正解のある表を頼む次の手
+TARGET_NEXT = "正解のある表を渡して確かめてください."
+
+
+def is_number(value: Any) -> TypeGuard[Union[int, float]]:
+    """
+    値が有限の数 (真偽値を除く) かを返す関数
+
+    Parameters
+    ----------
+    value: Any
+        値
+
+    Returns
+    ----------
+    number: bool
+        有限の数か
+    """
+    number = (
+        isinstance(value, (int, float)) and not isinstance(value, bool)
+        and math.isfinite(value)
+    )
+
+    return number
+
+
+def rounded(value: float, digits: int) -> Decimal:
+    """
+    値を小数 digits 桁に四捨五入する関数 (2 進の値のまま丸める)
+
+    Parameters
+    ----------
+    value: float
+        値
+    digits: int
+        小数の桁
+
+    Returns
+    ----------
+    found: Decimal
+        丸めた値
+    """
+    found = Decimal(value).quantize(
+        Decimal(1).scaleb(-digits), rounding=ROUND_HALF_UP
+    )
+
+    return found
+
+
+def count_text(value: Any) -> str:
+    """
+    行の数を 3 桁ごとのカンマ付きで書く関数
+
+    Parameters
+    ----------
+    value: Any
+        行の数
+
+    Returns
+    ----------
+    text: str
+        書いた数 (数でなければ文字にしたもの)
+    """
+    if not is_number(value):
+        text = str(value)
+        return text
+    text = f"{int(rounded(float(value), 0)):,}"
+
+    return text
+
+
+def value_text(value: float) -> str:
+    """
+    予測の値を見やすい桁で書く関数 (大きな値は整数, 小さな値は指数の形,
+    他は小数 4 桁まで)
+
+    Parameters
+    ----------
+    value: float
+        値
+
+    Returns
+    ----------
+    text: str
+        書いた値
+    """
+    size = abs(value)
+    if size >= 1000:
+        text = f"{int(rounded(value, 0)):,}"
+    elif float(value).is_integer():
+        text = str(int(value))
+    elif size < 1e-3:
+        mantissa, exponent = f"{value:.3e}".split("e")
+        text = f"{mantissa}e{int(exponent):+d}"
+    else:
+        text = f"{rounded(value, 4):f}".rstrip("0").rstrip(".")
+
+    return text
+
+
+def percent_text(share: float) -> str:
+    """
+    割合を「30 %」のように % で書く関数 (小数 1 桁まで)
+
+    Parameters
+    ----------
+    share: float
+        割合
+
+    Returns
+    ----------
+    text: str
+        書いた割合
+    """
+    found = f"{rounded(share * 100, 1):f}"
+    text = f"{found.removesuffix('.0')} %"
+
+    return text
+
+
+def mapping(value: Any) -> dict[str, Any]:
+    """
+    辞書ならそのまま, 他は空の辞書を返す関数
+
+    Parameters
+    ----------
+    value: Any
+        値
+
+    Returns
+    ----------
+    found: dict[str, Any]
+        辞書
+    """
+    found = value if isinstance(value, dict) else {}
+
+    return found
+
+
+def qini_of(value: Any) -> Optional[float]:
+    """
+    評価の辞書の Qini の係数を返す関数
+
+    Parameters
+    ----------
+    value: Any
+        評価の辞書
+
+    Returns
+    ----------
+    qini: Optional[float]
+        係数 (無ければ None)
+    """
+    found = mapping(value).get("qini")
+    qini = float(found) if is_number(found) else None
+
+    return qini
+
+
+def uplift_brief(meta: dict[str, Any]) -> Optional[dict[str, str]]:
+    """
+    効果の結果の要約を返す関数
+
+    判定は, 数えられた Qini の係数 (分けて残した行と, 渡した表での数え
+    直し) が全て 0 より大きければ当てになり, 1 つでも 0 以下なら当てに
+    ならない. 係数は要約に出さない
+
+    Parameters
+    ----------
+    meta: dict[str, Any]
+        result.yaml の中身
+
+    Returns
+    ----------
+    brief: Optional[dict[str, str]]
+        要約 (効果の結果でなければ None)
+    """
+    summary = meta.get("summary")
+    if meta.get("kind") != "uplift" or not isinstance(summary, dict) or (
+        not isinstance(summary.get("top"), list)
+    ):
+        return None
+    decided_by = mapping(meta.get("decision"))
+    treat = mapping(decided_by.get("summary"))
+    acted = treat.get("acted")
+    if str(mapping(decided_by.get("decision")).get("type")) == "treat" and (
+        is_number(acted)
+    ):
+        decided = (
+            f"効果の高い {count_text(acted)} 行に配る案です." if acted > 0
+            else "配る行はありません."
+        )
+    else:
+        decided = (
+            f"{count_text(summary.get('predicted'))} 行の効果を見積もりました."
+            " 配る行は決めていません."
+        )
+    test = qini_of(mapping(summary.get("evaluations")).get("test"))
+    counted = qini_of(summary.get("measured"))
+    if test is None and counted is None:
+        brief = {
+            "decided": decided,
+            "verdict": "unknown",
+            "reason": (
+                f"{VERDICT_LABELS['unknown']}. 分けて残した行の結果も, "
+                "渡した表で数え直した値もありません."
+            ),
+            "next": "処置と結果の列のある表を渡して確かめてください.",
+        }
+        return brief
+
+    def good(value: float) -> str:
+        return "良い結果でした" if value > 0 else "良くない結果でした"
+
+    bad = (test is not None and test <= 0) or (
+        counted is not None and counted <= 0
+    )
+    parts: list[str] = []
+    if test is not None:
+        parts.append(
+            f"分けて残した行で確かめると, でたらめに配るより{good(test)}"
+        )
+    if counted is not None:
+        if test is None:
+            parts.append(
+                f"渡した表で数え直すと, でたらめに配るより{good(counted)}"
+            )
+        elif (counted > 0) == (test > 0):
+            parts.append("渡した表で数え直しても同じでした")
+        else:
+            parts.append(f"渡した表で数え直すと{good(counted)}")
+    # 片方だけ測れたときは, どちらだけで確かめたかを添える
+    if test is None:
+        only = (
+            " 分けて残した行の結果は無いので, 渡した表で数え直した値だけで"
+            "確かめました."
+        )
+    elif counted is None:
+        only = (
+            " 渡した表での数え直しは無いので, 分けて残した行だけで"
+            "確かめました."
+        )
+    else:
+        only = ""
+    verdict = "unreliable" if bad else "reliable"
+    brief = {
+        "decided": decided,
+        "verdict": verdict,
+        "reason": f"{VERDICT_LABELS[verdict]}. {', '.join(parts)}.{only}",
+        "next": (
+            "配る前に少数の人で試験をして効果を確かめるか, 効果の見える列を"
+            "足して学び直してください." if bad
+            else "配る前に少数の人で試験をして, 実際の効果を確かめてください."
+        ),
+    }
+
+    return brief
+
+
+def unknown_brief(meta: dict[str, Any]) -> dict[str, str]:
+    """
+    正解の列と比べて確かめられないときの理由と次の手を返す関数
+
+    Parameters
+    ----------
+    meta: dict[str, Any]
+        result.yaml の中身
+
+    Returns
+    ----------
+    found: dict[str, str]
+        理由 (reason) と次の手 (next)
+    """
+    label = VERDICT_LABELS["unknown"]
+    if meta.get("forecast"):
+        found = {
+            "reason": (
+                f"{label}. 何段も先まで予測した結果は, 正解の列と 1 行ずつ"
+                "比べられません."
+            ),
+            "next": TARGET_NEXT,
+        }
+    elif not meta.get("has_target"):
+        found = {
+            "reason": f"{label}. 渡した表に正解の列がありません.",
+            "next": TARGET_NEXT,
+        }
+    elif "check" not in meta:
+        # 確かめを数える前に作った結果は, 正解の列があっても比べていない
+        found = {
+            "reason": f"{label}. この結果は確かめを数える前に作られました.",
+            "next": "同じ表で推論し直すと確かめられます.",
+        }
+    else:
+        found = {
+            "reason": (
+                f"{label}. 正解の列と比べられる行がありません (全て保留か, "
+                "予測できなかった行です)."
+            ),
+            "next": (
+                "結論の決め方で保留を減らして出し直すか, 正解のある表を"
+                "渡して確かめてください."
+            ),
+        }
+
+    return found
+
+
+def class_decided(summary: dict[str, Any]) -> str:
+    """
+    分類の結果の決めたことの文を返す関数
+
+    最も多い判断は保留と予測なしを除き, 保留があれば行の数を添える
+
+    Parameters
+    ----------
+    summary: dict[str, Any]
+        結論のまとめ
+
+    Returns
+    ----------
+    decided: str
+        決めたことの文
+    """
+    rows = count_text(summary.get("predicted"))
+    decisions = [
+        item for item in summary.get("decisions") or []
+        if isinstance(item, dict)
+    ]
+    held = next(
+        (item for item in decisions if item.get("decision") == HELD), None
+    )
+    top = next(
+        (item for item in decisions
+         if item.get("decision") not in (UNPREDICTED, HELD)), None
+    )
+    note = (
+        f" (保留 {count_text(held.get('count'))} 行は正解率に数えません)"
+        if held else ""
+    )
+    if top:
+        decided = (
+            f"{rows} 行のうち {count_text(top.get('count'))} 行を"
+            f"{top.get('decision')}と判断しました{note}."
+        )
+    else:
+        decided = f"{rows} 行を予測しました{note}."
+
+    return decided
+
+
+def check_brief(meta: dict[str, Any]) -> Optional[dict[str, str]]:
+    """
+    分類と量の結果の要約を返す関数
+
+    判定は, 正解の列と比べた値が, 推論した表の中の基準を上回るか
+    下回るか
+
+    Parameters
+    ----------
+    meta: dict[str, Any]
+        result.yaml の中身
+
+    Returns
+    ----------
+    brief: Optional[dict[str, str]]
+        要約 (分類と量の列の出力の結果でなければ None)
+    """
+    summary = meta.get("summary")
+    task = meta.get("task")
+    classification = task == "classification"
+    amount = task in ("regression", "forecasting")
+    if not isinstance(summary, dict) or (
+        meta.get("column_output") is False
+    ) or not (classification or amount):
+        return None
+    if classification:
+        decided = class_decided(summary)
+    else:
+        rows = count_text(summary.get("predicted"))
+        mean = mapping(summary.get("values")).get("mean")
+        decided = (
+            f"{rows} 行の値を予測しました (平均 {value_text(float(mean))})."
+            if is_number(mean) else f"{rows} 行の値を予測しました."
+        )
+    check = meta.get("check")
+    if not isinstance(check, dict) or meta.get("forecast"):
+        brief = {"decided": decided, "verdict": "unknown",
+                 **unknown_brief(meta)}
+        return brief
+    value, baseline = float(check["value"]), float(check["baseline"])
+    tie = TIE_TEXT if value == baseline else ""
+    if check.get("metric") == "accuracy":
+        checked = float(check["rows"])
+        right = count_text(math.floor(value * checked + 0.5))
+        reliable = value > baseline
+        same = (
+            f"正解の列と比べた正解率は {percent_text(value)} ({right} / "
+            f"{count_text(checked)}) で, この表で最も多い答え「"
+            f"{check.get('baseline_label')}」を選んだ場合 "
+            f"({percent_text(baseline)}) を"
+        )
+        ending = "上回ります." if reliable else f"上回りません.{tie}"
+        next_step = "新しい表でも同じ正解率になるか確かめてから使ってください."
+    else:
+        reliable = value < baseline
+        same = (
+            f"正解の列と比べたずれの平均は {value_text(value)} で, この表の"
+            f"正解の平均を答えた場合 ({value_text(baseline)}) を"
+        )
+        ending = "下回ります." if reliable else f"下回りません.{tie}"
+        next_step = "新しい表でも同じずれになるか確かめてから使ってください."
+    verdict = "reliable" if reliable else "unreliable"
+    brief = {
+        "decided": decided,
+        "verdict": verdict,
+        "reason": f"{VERDICT_LABELS[verdict]}. {same}{ending}",
+        "next": next_step if reliable else RETRAIN_NEXT,
+    }
+
+    return brief
+
+
+def brief_of(meta: dict[str, Any]) -> Optional[dict[str, str]]:
+    """
+    結果の画面の頭の 3 行の要約 (決めたこと, 確かさ, 次の手) を返す関数
+
+    判定はここだけで決める (画面とスマホで食い違わないように)
+
+    Parameters
+    ----------
+    meta: dict[str, Any]
+        result.yaml の中身
+
+    Returns
+    ----------
+    brief: Optional[dict[str, str]]
+        decided (決めたこと), verdict (reliable, unreliable, unknown),
+        reason (判定の言葉から始まる理由), next (次の手). 要約を持たない
+        結果は None
+    """
+    brief = uplift_brief(meta) or check_brief(meta)
+
+    return brief

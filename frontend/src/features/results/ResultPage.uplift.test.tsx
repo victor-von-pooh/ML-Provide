@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 
-import type { Result, Rows, TreatedRows, UpliftSummary } from '../../api/types'
+import type { Result, Rows, TreatedRows } from '../../api/types'
 import { ResultPage } from './ResultPage'
 
 // 4 行のうち 3 行の効果を見積もり, 上位 2 行に配った結果
@@ -255,10 +255,20 @@ function verdictRow(): HTMLElement {
 
 describe('効果の結果の要約の札', () => {
   beforeEach(() => {
-    shown = result
+    // バックエンドが決めた要約 (判定は ML-Provide のバックエンドの 1 か所)
+    shown = {
+      ...result,
+      brief: {
+        decided: '効果の高い 2 行に配る案です.',
+        verdict: 'reliable',
+        reason:
+          '当てになります. 分けて残した行で確かめると, でたらめに配るより良い結果でした, 渡した表で数え直しても同じでした.',
+        next: '配る前に少数の人で試験をして, 実際の効果を確かめてください.',
+      },
+    } as Result
   })
 
-  it('テストも数え直しも 0 より大きければ, 当てになると出して専門の語と表を畳む', async () => {
+  it('要約を出して, 専門の語と表を畳む', async () => {
     renderPage()
     const card = await screen.findByRole('region', { name: '要約' })
     expect(within(card).getByText('効果の高い 2 行に配る案です.')).toBeInTheDocument()
@@ -276,95 +286,5 @@ describe('効果の結果の要約の札', () => {
     // 専門の語と係数は札に出さない (「くわしく見る」の表にある)
     expect(card).not.toHaveTextContent('Qini')
     expect(verdictRow()).not.toHaveTextContent('当てになりません')
-  })
-
-  it('テストの Qini の係数が 0 以下なら, 数え直しが良くても当てにならないと出す', async () => {
-    shown = {
-      ...result,
-      summary: {
-        ...result.summary!,
-        evaluations: {
-          test: { ...(result.summary as UpliftSummary).evaluations.valid, qini: -0.118 },
-        },
-      },
-    } as Result
-    renderPage()
-    await screen.findByRole('region', { name: '要約' })
-    expect(verdictRow()).toHaveAttribute('data-verdict', 'unreliable')
-    expect(verdictRow()).toHaveTextContent(
-      '当てになりません. 分けて残した行で確かめると, でたらめに配るより良くない結果でした, 渡した表で数え直すと良い結果でした.',
-    )
-    expect(screen.getByText(/^配る前に少数の人で試験をして効果を確かめるか/)).toBeInTheDocument()
-    expect(verdictRow()).not.toHaveTextContent('当てになります')
-  })
-
-  it('数え直した値が 0 以下なら, テストが良くても当てにならないと出す', async () => {
-    shown = {
-      ...result,
-      summary: {
-        ...result.summary!,
-        measured: { ...(result.summary as UpliftSummary).measured!, qini: -0.024 },
-      },
-    } as Result
-    renderPage()
-    await screen.findByRole('region', { name: '要約' })
-    expect(verdictRow()).toHaveAttribute('data-verdict', 'unreliable')
-    expect(verdictRow()).toHaveTextContent('渡した表で数え直すと良くない結果でした')
-    expect(verdictRow()).not.toHaveTextContent('当てになります')
-  })
-
-  it('テストの結果も数え直した値も無ければ, 確かめられないと出して正解のある表を頼む', async () => {
-    shown = {
-      ...result,
-      summary: { ...result.summary!, evaluations: {}, measured: null },
-    } as Result
-    renderPage()
-    await screen.findByRole('region', { name: '要約' })
-    expect(verdictRow()).toHaveAttribute('data-verdict', 'unknown')
-    expect(verdictRow()).toHaveTextContent('確かめられません.')
-    expect(screen.getByText('処置と結果の列のある表を渡して確かめてください.')).toBeInTheDocument()
-    expect(verdictRow()).not.toHaveTextContent('当てになります')
-    expect(verdictRow()).not.toHaveTextContent('当てになりません')
-  })
-
-  it('テストだけ測れていて 0 より大きければ, 当てになると出し, その行だけで確かめたと添える', async () => {
-    shown = {
-      ...result,
-      summary: { ...result.summary!, measured: null },
-    } as Result
-    renderPage()
-    await screen.findByRole('region', { name: '要約' })
-    expect(verdictRow()).toHaveAttribute('data-verdict', 'reliable')
-    expect(verdictRow()).toHaveTextContent(
-      '渡した表での数え直しは無いので, 分けて残した行だけで確かめました.',
-    )
-    expect(verdictRow()).not.toHaveTextContent('当てになりません')
-  })
-
-  it('数え直しだけ測れていて 0 以下なら, 当てにならないと出し, その値だけで確かめたと添える', async () => {
-    shown = {
-      ...result,
-      summary: {
-        ...result.summary!,
-        evaluations: {},
-        measured: { ...(result.summary as UpliftSummary).measured!, qini: -0.024 },
-      },
-    } as Result
-    renderPage()
-    await screen.findByRole('region', { name: '要約' })
-    expect(verdictRow()).toHaveAttribute('data-verdict', 'unreliable')
-    expect(verdictRow()).toHaveTextContent(
-      '分けて残した行の結果は無いので, 渡した表で数え直した値だけで確かめました.',
-    )
-    expect(verdictRow()).not.toHaveTextContent('当てになります')
-  })
-
-  it('配る判断が無い結果は, 配る件数を決めていないと出す', async () => {
-    shown = { ...result, decision: null } as Result
-    renderPage()
-    const card = await screen.findByRole('region', { name: '要約' })
-    expect(
-      within(card).getByText(/3 行の効果を見積もりました. 配る行は決めていません./),
-    ).toBeInTheDocument()
   })
 })

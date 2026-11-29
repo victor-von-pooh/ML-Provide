@@ -19,6 +19,7 @@ from fastapi import Path as FastPath
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field, StrictInt
 
+from ml_provide.briefs import brief_of
 from ml_provide.cache import (
     describe,
     forget,
@@ -2425,6 +2426,7 @@ def result_view(
         "has_target": bool(meta.get("has_target")),
         "check": meta.get("check"),
         "check_counted": "check" in meta,
+        "brief": brief_of(meta),
         "explanation": meta.get("explanation"),
         "format_version": meta.get("format_version", 1),
         "role": meta.get("role", "predict"),
@@ -2559,7 +2561,7 @@ def list_results(
     Returns
     ----------
     results: list[dict[str, Any]]
-        結果のまとめ (表の列を除く)
+        結果のまとめ (表の列を除く. brief は結果の画面の頭の 3 行の要約)
     """
     # 読めない結果は飛ばす
     store = get_store(request)
@@ -2581,6 +2583,7 @@ def list_results(
             "task": meta.get("task"),
             "summary": meta.get("summary"),
             "sentences": meta.get("sentences") or [],
+            "brief": brief_of(meta),
         })
 
     return results

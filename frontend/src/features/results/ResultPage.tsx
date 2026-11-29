@@ -48,7 +48,6 @@ import { anomalySummary, triageSummary } from '../../lib/anomaly'
 import { resultK, treatSummary, upliftSummary } from '../../lib/uplift'
 import { priceDecisionSummary, priceSummary } from '../../lib/price'
 import { demandSummary, orderDecisionSummary } from '../../lib/demand'
-import { briefOf } from '../../lib/brief'
 import { groupColumns } from '../../lib/remeasure'
 import { rowReasonable } from '../../lib/rowReason'
 import { fromForm, toForm, type RulesForm } from '../../lib/rules'
@@ -979,8 +978,8 @@ export function ResultPage() {
   // 需要の結果は商品ごとの先の期間の需要の分位点 (結論は分位点と実験の評価, 意思決定は水準 τ の分位点から在庫を引いた発注)
   const demand = demandSummary(data)
   const ordered = orderDecisionSummary(data)
-  // 頭の 3 行の要約 (効果の結果は専門の語と表を「くわしく見る」に畳む)
-  const brief = briefOf(data)
+  // 頭の 3 行の要約 (判定はバックエンドが決める. 効果の結果は専門の語と表を「くわしく見る」に畳む)
+  const brief = data.brief ?? null
   const form = data.artifacts?.form ?? data.output_form ?? ''
   // 外れ方を種類ごとに分けられる列 (回帰と予測の一式の, 予測と判断と目的の列を除いた列)
   const target = bundle.data?.description?.target
