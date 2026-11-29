@@ -379,11 +379,26 @@ describe('段階の物が変わったときの onProgressChange', () => {
     fireEvent.click(await screen.findByRole('button', { name: '場所で登録' }))
     const dialog = await screen.findByRole('dialog')
     fireEvent.change(within(dialog).getByLabelText('パス'), { target: { value: '/b' } })
-    fireEvent.submit(within(dialog).getByLabelText('パス'))
+    fireEvent.keyDown(within(dialog).getByLabelText('パス'), { key: 'Enter' })
     await waitFor(() => expect(A.browse).toHaveBeenCalledWith('/b'))
     fireEvent.click(await within(dialog).findByRole('button', { name: 'このディレクトリを選ぶ' }))
     fireEvent.click(within(dialog).getByRole('button', { name: '選ぶ' }))
     await calledOnce(onProgressChange)
+  })
+
+  it('場所で登録の対話の「移動」のボタンで打ったパスを開き, 変換の確定の Enter では開かない', async () => {
+    renderIn(<BundlesPage />, '/', '/')
+    fireEvent.click(await screen.findByRole('button', { name: '場所で登録' }))
+    const dialog = await screen.findByRole('dialog')
+    const field = within(dialog).getByLabelText('パス')
+    fireEvent.change(field, { target: { value: '/c' } })
+    // 変換の確定の Enter (isComposing と keyCode 229 のそれぞれ) は移らない
+    fireEvent.keyDown(field, { key: 'Enter', isComposing: true })
+    fireEvent.keyDown(field, { key: 'Enter', keyCode: 229 })
+    expect(A.browse).not.toHaveBeenCalledWith('/c')
+    // 移動のボタンは打ったパスを開く
+    fireEvent.click(within(dialog).getByRole('button', { name: '移動' }))
+    await waitFor(() => expect(A.browse).toHaveBeenCalledWith('/c'))
   })
 
   it('一式の登録を外す (消す) と 1 度呼ぶ', async () => {

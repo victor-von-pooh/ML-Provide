@@ -51,6 +51,46 @@ test('見本の一式を入れ, 見本の新しいデータを推論して結論
   await expect(page.getByLabel('行の番号')).toHaveValue('0')
 })
 
+test('推論するデータの対話で, パスを打って移動と Enter を押しても対話が閉じず, 外の推論のフォームが送られず, そのディレクトリが開く', async ({
+  page,
+}) => {
+  await page.goto('/')
+  await page.getByRole('link', { name: '見本: 解約の予測 (表の分類)' }).click()
+  await expect(page.getByText('一式での評価')).toBeVisible()
+  // 画面が読み直されたか (印が消える) と, 推論の要求が出たかを見る
+  await page.evaluate(() => Object.assign(window, { marker: 1 }))
+  // POST とページ移動の要求
+  const posts: string[] = []
+  page.on('request', (request) => {
+    if (request.method() === 'POST' || request.isNavigationRequest()) posts.push(request.url())
+  })
+  const url = page.url()
+  await page.getByRole('button', { name: '選ぶ' }).first().click()
+  const dialog = page.getByRole('dialog')
+  const field = dialog.getByLabel('パス', { exact: true })
+  const here = path.resolve('e2e')
+
+  // 移動のボタン
+  await field.fill(here)
+  await dialog.getByRole('button', { name: '移動' }).click()
+  await expect(dialog.getByRole('list', { name: 'ディレクトリの中身' })).toContainText(
+    'provide.spec.ts',
+  )
+  await expect(dialog.getByText(here, { exact: true })).toBeVisible()
+
+  // Enter. 別のディレクトリ (上) を打つと, 一覧が替わる
+  await field.fill(path.dirname(here))
+  await field.press('Enter')
+  await expect(dialog.getByRole('list', { name: 'ディレクトリの中身' })).toContainText('e2e')
+  await expect(dialog.getByText(path.dirname(here), { exact: true })).toBeVisible()
+
+  // 否定: 対話は閉じず, 画面は読み直されず, 外のフォームは送られていない
+  await expect(dialog).toBeVisible()
+  expect(page.url()).toBe(url)
+  expect(await page.evaluate(() => (window as unknown as { marker?: number }).marker)).toBe(1)
+  expect(posts).toEqual([])
+})
+
 test('文の見本に文を書いて推論する', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('link', { name: '見本: レビューの分類 (文)' }).click()
