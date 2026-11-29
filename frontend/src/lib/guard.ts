@@ -13,14 +13,14 @@ function isRate(guard: BacktestGuard): boolean {
 
 /** 守る指標の値か線を, 割合は %, 他は単位付きの文にする */
 export function guardAmount(guard: BacktestGuard, value: number | null): string {
-  if (value === null) return '–'
+  if (value === null) return '-'
   if (isRate(guard)) return `${amountText(value * 100)} %`
   return guard.unit ? `${amountText(value)} ${guard.unit}` : amountText(value)
 }
 
-/** 守る線の文 (向きの以下か以上を添える. 線が無ければ「無い」) */
+/** 守る線の文 (向きの以下か以上を添える. 線が無ければ「-」) */
 export function guardLine(guard: BacktestGuard): string {
-  if (guard.line === null) return '無い'
+  if (guard.line === null) return '-'
   const side = guard.better === 'higher' ? '以上' : '以下'
   return `${guardAmount(guard, guard.line)} ${side}`
 }

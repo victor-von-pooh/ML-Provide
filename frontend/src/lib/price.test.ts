@@ -18,7 +18,7 @@ describe('値段の一式の欄と言葉', () => {
     expect(changeText(-0.05)).toBe('-5 %')
     expect(changeText(0)).toBe('0 %')
     expect(changeText(0.07)).toBe('+7 %')
-    expect(changeText(null)).toBe('–')
+    expect(changeText(null)).toBe('-')
     expect(limitText(0.1)).toBe('±10 %')
     expect(candidatesText([-0.1, 0, 0.2])).toBe('-10 %, 0 %, +20 %')
   })

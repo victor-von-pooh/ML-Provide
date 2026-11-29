@@ -7,7 +7,7 @@ import { useApi } from '../../api/client'
 import type { Comparison } from '../../api/types'
 import { Card, ErrorBox, PageHeader, Spinner } from '../../components/common'
 import { Crumbs } from '../../components/ui'
-import { compareSections } from '../../lib/compare'
+import { compareSections, NONE_TEXT } from '../../lib/compare'
 
 // 全ての結果で同じものの名前
 const BASIS: Record<string, string> = { bundle: '同じ一式', source: '同じ入力のファイル' }
@@ -66,7 +66,7 @@ function CompareTable({ data, onlyDiffers }: { data: Comparison; onlyDiffers: bo
                       key={data.results[index]?.id ?? index}
                       className="tabular-nums max-w-xs px-4 py-1.5 break-words"
                     >
-                      {value}
+                      {value ?? NONE_TEXT}
                     </td>
                   ))}
                 </tr>

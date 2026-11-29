@@ -71,10 +71,10 @@ export function OutputView({
   const sourced = pretrained.some((record) => record.place === 'source')
   return (
     <dl className="text-sm">
-      <Row label="一式の版">{description.format_version ?? '–'}</Row>
+      <Row label="一式の版">{description.format_version ?? '-'}</Row>
       <Row label="受け持ち">{ROLE_LABELS[description.role ?? 'predict'] ?? description.role}</Row>
       <Row label="出力の形">
-        {form ? (FORM_LABELS[form] ?? form) : '–'}
+        {form ? (FORM_LABELS[form] ?? form) : '-'}
         {details.length > 0 && <span className="text-ink-2"> ({details.join('. ')})</span>}
         {!column && (
           <p className="text-xs text-ink-2">
@@ -125,12 +125,12 @@ export function OutputView({
             )}
           </span>
         ) : (
-          'なし'
+          '-'
         )}
       </Row>
       <Row label="学習済みの重み">
         {pretrained.length === 0 ? (
-          'なし'
+          '-'
         ) : (
           <ul aria-label="学習済みの重みの置き方" className="flex flex-col gap-1">
             {pretrained.map((record) => {

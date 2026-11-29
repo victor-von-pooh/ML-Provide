@@ -121,7 +121,7 @@ describe('群分けの結果と欄', () => {
       ['silhouette', 0.62, 0.55, 0.07],
     ])
     expect(scoreText(0.62)).toBe('0.620')
-    expect(scoreText(null)).toBe('–')
+    expect(scoreText(null)).toBe('-')
     expect(diffText(0.07)).toBe('+0.070')
     expect(diffText(-0.02)).toBe('-0.020')
     expect(diffText(0.00001)).toBe('±0.000')

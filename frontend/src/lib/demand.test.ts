@@ -38,7 +38,7 @@ describe('需要の一式の欄と言葉', () => {
     expect(tauOf(3, 1)).toBe(0.75)
     expect(tauOf(null, 1)).toBeNull()
     expect(levelText(tauOf(1, 2))).toBe('0.3333')
-    expect(levelText(null)).toBe('–')
+    expect(levelText(null)).toBe('-')
     const levels = [0.1, 0.25, 0.5, 0.75, 0.9]
     expect(outsideLevel(0.75, levels)).toBeNull()
     expect(outsideLevel(0.9, levels)).toBeNull()

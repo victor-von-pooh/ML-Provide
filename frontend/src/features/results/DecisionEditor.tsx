@@ -44,18 +44,24 @@ export function DecisionEditor({
         <select
           id={`${idBase}-type`}
           value={form.type}
+          aria-describedby={form.type ? undefined : `${idBase}-type-hint`}
           onChange={(event) =>
             onChange({ ...form, type: event.target.value as DecisionForm['type'] })
           }
           className={field}
         >
-          <option value="">意思決定しない (予測と結論だけ)</option>
+          <option value="">-</option>
           {types.map((type) => (
             <option key={type} value={type}>
               {DECISION_TYPES[type].label}
             </option>
           ))}
         </select>
+        {!form.type && (
+          <span id={`${idBase}-type-hint`} className="text-xs text-ink-3">
+            意思決定せず, 予測と結論だけを出します
+          </span>
+        )}
       </div>
       {spec && (
         <div className="grid gap-3 md:grid-cols-2">
@@ -70,16 +76,22 @@ export function DecisionEditor({
               <select
                 id={`${idBase}-positive`}
                 value={form.positive}
+                aria-describedby={form.positive ? undefined : `${idBase}-positive-hint`}
                 onChange={(event) => onChange({ ...form, positive: event.target.value })}
                 className={field}
               >
-                <option value="">選ぶ</option>
+                <option value="">-</option>
                 {classes.map((name) => (
                   <option key={name} value={name}>
                     {name}
                   </option>
                 ))}
               </select>
+              {!form.positive && (
+                <p id={`${idBase}-positive-hint`} className="mt-1 text-xs text-ink-3">
+                  行動の対象にするクラスを選んでください
+                </p>
+              )}
             </div>
           )}
           {visibleFields(form).map((item) => (
@@ -95,6 +107,11 @@ export function DecisionEditor({
                 <select
                   id={`${idBase}-${item.key}`}
                   value={form.values[item.key] ?? ''}
+                  aria-describedby={
+                    item.optional || form.values[item.key]
+                      ? undefined
+                      : `${idBase}-${item.key}-hint`
+                  }
                   onChange={(event) =>
                     onChange({
                       ...form,
@@ -104,7 +121,7 @@ export function DecisionEditor({
                   className={`${field} w-56`}
                 >
                   <option value="">
-                    {item.optional ? `既定 (${item.choices[0]?.label ?? ''})` : '選ぶ'}
+                    {item.optional ? `既定 (${item.choices[0]?.label ?? ''})` : '-'}
                   </option>
                   {/* 既定値などの選択肢に無い値も出す (選び直せるように) */}
                   {form.values[item.key] &&
@@ -137,6 +154,11 @@ export function DecisionEditor({
                   }
                   className={`${field} w-56`}
                 />
+              )}
+              {item.choices && !item.optional && !form.values[item.key] && (
+                <p id={`${idBase}-${item.key}-hint`} className="mt-1 max-w-56 text-xs text-ink-3">
+                  選択肢から 1 つ選んでください (要ります)
+                </p>
               )}
               {item.key === 'current' && form.type === 'quantity' && form.baseline && (
                 <p id={`${idBase}-baseline`} className="mt-1 max-w-56 text-xs text-ink-3">

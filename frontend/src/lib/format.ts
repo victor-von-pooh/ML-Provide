@@ -1,6 +1,6 @@
 /** 大きな数を 1.2K のように短くする */
 export function formatCount(value: number | null | undefined): string {
-  if (value === null || value === undefined || Number.isNaN(value)) return '–'
+  if (value === null || value === undefined || Number.isNaN(value)) return '-'
   const abs = Math.abs(value)
   if (abs >= 1e9) return `${(value / 1e9).toFixed(1)}B`
   if (abs >= 1e6) return `${(value / 1e6).toFixed(1)}M`
@@ -10,7 +10,7 @@ export function formatCount(value: number | null | undefined): string {
 
 /** 数を見やすい桁で表す */
 export function formatNumber(value: unknown): string {
-  if (value === null || value === undefined) return '–'
+  if (value === null || value === undefined) return '-'
   if (typeof value !== 'number') return String(value)
   if (Number.isInteger(value)) return value.toLocaleString()
   const abs = Math.abs(value)
@@ -20,7 +20,7 @@ export function formatNumber(value: unknown): string {
 
 /** バイト数を KB, MB にする */
 export function formatBytes(value: number | null | undefined): string {
-  if (value === null || value === undefined) return '–'
+  if (value === null || value === undefined) return '-'
   if (value >= 1 << 30) return `${(value / (1 << 30)).toFixed(1)} GB`
   if (value >= 1 << 20) return `${(value / (1 << 20)).toFixed(1)} MB`
   if (value >= 1 << 10) return `${(value / (1 << 10)).toFixed(1)} KB`
@@ -29,13 +29,13 @@ export function formatBytes(value: number | null | undefined): string {
 
 /** 割合を % にする */
 export function formatPercent(value: number | null | undefined, digits = 1): string {
-  if (value === null || value === undefined) return '–'
+  if (value === null || value === undefined) return '-'
   return `${(value * 100).toFixed(digits)}%`
 }
 
 /** 秒の間隔を, 日, 時間, 分, 秒の分かりやすい形にする */
 export function formatInterval(seconds: number | null | undefined): string {
-  if (!seconds) return '–'
+  if (!seconds) return '-'
   const units: [number, string][] = [
     [86400 * 365, '年'],
     [86400 * 30, 'か月'],

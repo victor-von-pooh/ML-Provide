@@ -16,7 +16,7 @@ describe('効果の欄と結果', () => {
     expect(topText(0.25)).toBe('上位 25 %')
     expect(topText(0.125)).toBe('上位 12.5 %')
     expect(topText(1)).toBe('上位 100 %')
-    expect(topText(null)).toBe('上位 – %')
+    expect(topText(null)).toBe('上位 K 割')
   })
 
   it('配る数の上限は 1 から 100,000 の整数だけ', () => {

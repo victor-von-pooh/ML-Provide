@@ -75,6 +75,11 @@ import { RulesEditor } from './RulesEditor'
 // 判断が決まらなかったことを表す名前 (ML-Inference と同じ)
 const NEUTRAL = new Set(['保留', '予測なし'])
 
+/** 数に単位を付ける (値が無ければ単位を付けずに「-」) */
+function withUnit(value: number | null | undefined, unit: string): string {
+  return value === null || value === undefined ? '-' : `${value} ${unit}`
+}
+
 // 表の 1 ページの行の数
 const PAGE = 50
 
@@ -188,7 +193,7 @@ function GroupTable({ result }: { result: Result }) {
                   const found = group.decisions?.find((d) => d.decision === name)
                   return (
                     <td key={name} className="tabular-nums px-4 py-1.5 text-right">
-                      {found ? found.count.toLocaleString() : '–'}
+                      {found ? found.count.toLocaleString() : '-'}
                     </td>
                   )
                 })}
@@ -611,7 +616,12 @@ function RankingCard({ result }: { result: Result }) {
                 除いた (<span className="font-mono text-xs">{ranking.seen}</span>)
               </>
             ) : (
-              '除いていない'
+              <>
+                -
+                <span className="block text-xs text-ink-3">
+                  前に反応した品物も除かずに並べました
+                </span>
+              </>
             )}
           </dd>
         </div>
@@ -621,7 +631,12 @@ function RankingCard({ result }: { result: Result }) {
             {ranking.truth ? (
               <span className="font-mono text-xs">{ranking.truth}</span>
             ) : (
-              'なし (推論の画面で正解の反応の表を選ぶと, Recall@K と NDCG を数えます)'
+              <>
+                -
+                <span className="block text-xs text-ink-3">
+                  推論の画面で正解の反応の表を選ぶと, Recall@K と NDCG を数えます
+                </span>
+              </>
             )}
           </dd>
         </div>
@@ -1158,11 +1173,11 @@ export function ResultPage() {
                 }
               />
             ) : ranking ? (
-              <StatTile label="並べた件数" value={`${summary.k ?? data.ranking?.k ?? '–'} 件`} />
+              <StatTile label="並べた件数" value={withUnit(summary.k ?? data.ranking?.k, '件')} />
             ) : grouped ? (
               <StatTile
                 label="群の数"
-                value={`${summary.k ?? data.grouping?.k ?? '–'} 個`}
+                value={withUnit(summary.k ?? data.grouping?.k, '個')}
                 hint={
                   summary.far ? `中心から遠い行 ${summary.far.rows.toLocaleString()} 行` : undefined
                 }

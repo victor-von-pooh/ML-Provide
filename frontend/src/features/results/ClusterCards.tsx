@@ -110,7 +110,7 @@ export function ClusterSummaryTable({
                 </td>
                 {learned && (
                   <td className="tabular-nums px-3 py-1.5 text-right">
-                    {total ? '–' : formatPercent(learnedShare.get(group))}
+                    {total ? '-' : formatPercent(learnedShare.get(group))}
                   </td>
                 )}
                 <td className="tabular-nums px-3 py-1.5 text-right">{scoreText(row.stability)}</td>
@@ -120,7 +120,7 @@ export function ClusterSummaryTable({
                     className="max-w-64 truncate px-3 py-1.5"
                     title={String(row[name] ?? '')}
                   >
-                    {row[name] === null || row[name] === undefined ? '–' : formatValue(row[name])}
+                    {row[name] === null || row[name] === undefined ? '-' : formatValue(row[name])}
                   </td>
                 ))}
                 {onPick && (
@@ -174,7 +174,7 @@ function PhotoThumb({ src, alt }: { src: string; alt: string }) {
   )
 }
 
-/** 代表の行の写真の縮小画像 (場所の無い行は –) */
+/** 代表の行の写真の縮小画像 (場所の無い行は「-」. 読み上げはどの写真の欄か分かる名前) */
 function RepresentativePhoto({
   path,
   photoUrl,
@@ -184,7 +184,13 @@ function RepresentativePhoto({
   photoUrl: (path: string) => string
   alt: string
 }) {
-  if (path === null) return <span className="text-ink-3">–</span>
+  if (path === null) {
+    return (
+      <span role="img" aria-label={`${alt} (写真の場所なし)`} className="text-ink-3">
+        -
+      </span>
+    )
+  }
   return <PhotoThumb src={photoUrl(path)} alt={`${alt} ${path}`} />
 }
 
@@ -433,7 +439,7 @@ export function ClusterFarTable({
               </th>
               <td className="tabular-nums px-3 py-1.5 text-right">{item.rows.toLocaleString()}</td>
               <td className="tabular-nums px-3 py-1.5 text-right">
-                {item.threshold === null ? '–' : formatValue(item.threshold, true)}
+                {item.threshold === null ? '-' : formatValue(item.threshold, true)}
               </td>
               {onPick && (
                 <td className="px-3 py-1.5 text-right">
@@ -456,7 +462,7 @@ export function ClusterFarTable({
               {ALL_ROWS}
             </th>
             <td className="tabular-nums px-3 py-1.5 text-right">{far.rows.toLocaleString()}</td>
-            <td className="tabular-nums px-3 py-1.5 text-right">–</td>
+            <td className="tabular-nums px-3 py-1.5 text-right">-</td>
             {onPick && <td />}
           </tr>
         </tbody>

@@ -136,19 +136,25 @@ export function RemeasureCard({
               id={`time-${result.id}`}
               value={time}
               disabled={busy}
+              aria-describedby={time ? undefined : `time-hint-${result.id}`}
               onChange={(event) => {
                 setTime(event.target.value)
                 changed()
               }}
               className="h-8 rounded-lg border border-line bg-surface px-2"
             >
-              <option value="">選ぶ</option>
+              <option value="">-</option>
               {columns.map((column) => (
                 <option key={column} value={column}>
                   {column}
                 </option>
               ))}
             </select>
+            {!time && (
+              <p id={`time-hint-${result.id}`} className="mt-1 text-xs text-ink-3">
+                段ごとに測るには, 予測を始める時刻の列を選んでください
+              </p>
+            )}
           </div>
         </div>
       )}
@@ -161,6 +167,7 @@ export function RemeasureCard({
           <select
             id={`groups-${result.id}`}
             value={groups}
+            aria-describedby={groups ? undefined : `groups-hint-${result.id}`}
             disabled={busy}
             onChange={(event) => {
               setGroups(event.target.value)
@@ -168,13 +175,18 @@ export function RemeasureCard({
             }}
             className="h-8 rounded-lg border border-line bg-surface px-2"
           >
-            <option value="">分けない (全ての行を 1 つにまとめる)</option>
+            <option value="">-</option>
             {groupColumns.map((column) => (
               <option key={column} value={column}>
                 {column}
               </option>
             ))}
           </select>
+          {!groups && (
+            <p id={`groups-hint-${result.id}`} className="mt-1 text-xs text-ink-3">
+              分けずに, 全ての行を 1 つにまとめて測ります
+            </p>
+          )}
         </div>
       )}
       {stepProblem && (

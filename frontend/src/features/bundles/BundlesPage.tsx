@@ -263,8 +263,8 @@ export function BundlesPage() {
                       </td>
                       <td className="px-4 py-2 text-ink-2">
                         {run?.monitor && run.best_value != null
-                          ? `${run.monitor} ${formatNumber(run.best_value)} (エポック ${run.best_epoch ?? '–'})`
-                          : '–'}
+                          ? `${run.monitor} ${formatNumber(run.best_value)} (エポック ${run.best_epoch ?? '-'})`
+                          : '-'}
                       </td>
                     </tr>
                   )

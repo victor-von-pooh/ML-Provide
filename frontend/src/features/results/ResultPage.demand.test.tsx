@@ -212,7 +212,9 @@ describe('需要の結果の画面', () => {
     const [, valid, test] = within(evaluations).getAllByRole('row')
     expect(valid).toHaveTextContent('4.5')
     expect(valid).toHaveTextContent('0.8 倍')
-    expect(test).toHaveTextContent('無し (前の期間と同じ数の発注の損が 0)')
+    // 値が無い比は「-」で, 理由をその欄の下に見える文で出す
+    const reason = within(test!).getByText('前の期間と同じ数の発注の損が 0 のため')
+    expect(reason.closest('td')).toHaveTextContent(/^-前の期間と同じ数の発注の損が 0 のため$/)
 
     // 発注の数の一覧 (上限に到達した商品に印)
     const list = await screen.findByRole('table', { name: /^発注の数/ })

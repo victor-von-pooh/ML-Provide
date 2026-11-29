@@ -111,7 +111,7 @@ function QueryRow({ resultId, query }: { resultId: string; query: SearchQuery })
               <figcaption className="text-xs">
                 {item.rank} 位{item.label ? ` · ${item.label}` : ''}
                 <span className="block text-ink-2">
-                  近さ {item.similarity === null ? '–' : item.similarity.toFixed(3)}
+                  近さ {item.similarity === null ? '-' : item.similarity.toFixed(3)}
                 </span>
               </figcaption>
             </figure>

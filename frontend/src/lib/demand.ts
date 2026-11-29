@@ -100,7 +100,7 @@ export function tauOf(shortage: number | null, holding: number | null): number |
 
 /** 水準を書く (浮動小数の端数を落とす) */
 export function levelText(value: number | null | undefined): string {
-  if (value === null || value === undefined || !Number.isFinite(value)) return '–'
+  if (value === null || value === undefined || !Number.isFinite(value)) return '-'
   return String(Number(value.toFixed(4)))
 }
 

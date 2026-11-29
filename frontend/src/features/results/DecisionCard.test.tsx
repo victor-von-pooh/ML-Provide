@@ -88,6 +88,12 @@ describe('たどり直しの守る指標', () => {
     const box = screen.getByRole('group', { name: '守る指標' })
     expect(within(box).getByText('対象外')).toBeInTheDocument()
     expect(within(box).getByText(/課題の場で数える/)).toBeInTheDocument()
+    // 値と線の無い欄は「-」
+    for (const name of ['この方針での値', '守る線']) {
+      expect(within(box).getByText(name, { selector: 'dt' }).nextElementSibling).toHaveTextContent(
+        /^-$/,
+      )
+    }
   })
 
   it('問題の設定をつないでいなければ守る指標の欄は無い', () => {

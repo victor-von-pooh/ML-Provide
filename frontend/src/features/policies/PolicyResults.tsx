@@ -211,7 +211,7 @@ function ActionsTable({ id }: { id: string }) {
                       {row.observation}
                     </td>
                     <td className="max-w-48 truncate px-3 py-1.5 font-mono" title={row.action}>
-                      {row.action === 'null' ? '–' : row.action}
+                      {row.action === 'null' ? '-' : row.action}
                     </td>
                     <td
                       className={clsx(

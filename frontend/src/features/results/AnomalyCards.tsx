@@ -77,10 +77,10 @@ export function AnomalyEvaluationsTable({
               </td>
               <td className="tabular-nums px-3 py-1.5 text-right">{formatNumber(item.k)}</td>
               <td className="tabular-nums px-3 py-1.5 text-right">
-                {item.precision_at_k == null ? '–' : item.precision_at_k.toFixed(3)}
+                {item.precision_at_k == null ? '-' : item.precision_at_k.toFixed(3)}
               </td>
               <td className="tabular-nums px-3 py-1.5 text-right">
-                {item.average_precision == null ? '–' : item.average_precision.toFixed(3)}
+                {item.average_precision == null ? '-' : item.average_precision.toFixed(3)}
               </td>
             </tr>
           ))}
@@ -128,7 +128,7 @@ function DistributionCard({ summary }: { summary: AnomalySummary }) {
               </th>
               {points.map(([label, key]) => (
                 <td key={label} className="tabular-nums px-3 py-1.5 text-right">
-                  {found ? formatValue(found[key]) : '–'}
+                  {found ? formatValue(found[key]) : '-'}
                 </td>
               ))}
             </tr>
@@ -189,7 +189,7 @@ function TopRowsCard({ summary }: { summary: AnomalySummary }) {
                   <td className="px-3 py-1.5 font-mono text-xs">{formatNumber(row.id)}</td>
                   <td className="tabular-nums px-3 py-1.5 text-right">{formatValue(row.score)}</td>
                   <td className="px-3 py-1.5">
-                    <span className="font-mono text-xs">{row.column ?? '–'}</span> (
+                    <span className="font-mono text-xs">{row.column ?? '-'}</span> (
                     {formatPercent(row.column_share)})
                   </td>
                 </tr>
@@ -330,7 +330,7 @@ function ReviewCard({ result }: { result: Result }) {
                               {formatValue(row.score)}
                             </td>
                             <td className="px-3 py-1.5">
-                              <span className="font-mono text-xs">{row.column ?? '–'}</span> (
+                              <span className="font-mono text-xs">{row.column ?? '-'}</span> (
                               {formatPercent(row.column_share)})
                             </td>
                             <td className="px-3 py-1.5 whitespace-nowrap">

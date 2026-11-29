@@ -73,7 +73,7 @@ export function originNote(target: TargetInfo | null | undefined): string | null
 /** 学習済みの重みの置き場の文 */
 export function placeText(record: PretrainedRecord): string {
   if (record.place === 'source') {
-    return `出どころ (${record.hub_id ?? record.model ?? record.unit ?? '–'}${
+    return `出どころ (${record.hub_id ?? record.model ?? record.unit ?? '-'}${
       record.pinned_revision ? ` @ ${record.pinned_revision}` : ''
     }) から読む`
   }

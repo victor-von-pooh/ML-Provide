@@ -116,7 +116,7 @@ export function PoliciesPage() {
                     {policy.spec
                       ? (FALLBACK_LABELS[policy.spec.guards.fallback.kind] ??
                         policy.spec.guards.fallback.kind)
-                      : '–'}
+                      : '-'}
                   </td>
                 </tr>
               ))}

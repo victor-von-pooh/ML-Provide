@@ -153,13 +153,13 @@ export function ReadyBundleDialog({
               <dt className="text-ink-3">前処理</dt>
               <dd className="text-xs">{preprocessText(shown.preprocess)}</dd>
               <dt className="text-ink-3">重みのファイル</dt>
-              <dd className="font-mono text-xs break-all">{shown.file ?? '–'}</dd>
+              <dd className="font-mono text-xs break-all">{shown.file ?? '-'}</dd>
               <dt className="text-ink-3">ライセンス</dt>
               <dd>
                 {alert ? (
                   <ErrorBox error={alert} />
                 ) : (
-                  <span className="text-xs">{shown.license.license ?? '–'}</span>
+                  <span className="text-xs">{shown.license.license ?? '-'}</span>
                 )}
               </dd>
             </dl>

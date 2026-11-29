@@ -43,10 +43,11 @@ export function ProcedureFields({
         <select
           id="bundle-procedure"
           value={form.name}
+          aria-describedby={form.name ? undefined : 'bundle-procedure-hint'}
           onChange={(event) => onChange({ ...form, name: event.target.value, options: {} })}
           className={`${field} w-full`}
         >
-          <option value="">{noData ? '選んでください' : '使わない (モデルを 1 回呼ぶ)'}</option>
+          <option value="">-</option>
           {choices.map((item) => (
             <option key={item.name} value={item.name}>
               {item.name} ({item.description}
@@ -54,6 +55,11 @@ export function ProcedureFields({
             </option>
           ))}
         </select>
+        {!form.name && (
+          <p id="bundle-procedure-hint" className="mt-1 text-xs text-ink-3">
+            {noData ? '雑音から始まる手順を選んでください' : '手順を使わず, モデルを 1 回呼びます'}
+          </p>
+        )}
         {entry && (
           <p className="mt-1 text-xs text-ink-3">
             始まり: {entry.start === 'noise' ? '雑音' : '渡した番号の並び'}
@@ -188,7 +194,7 @@ export function OutputFields({
           onChange={(event) => onForm(event.target.value)}
           className={`${field} w-full`}
         >
-          <option value="">{noData ? '選んでください' : 'タスクから決める'}</option>
+          <option value="">{noData ? '-' : 'タスクから決める'}</option>
           {forms.map(([value, label]) => (
             <option key={value} value={value}>
               {label}

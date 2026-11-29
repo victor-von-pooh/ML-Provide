@@ -276,7 +276,7 @@ function GroupRows({ group }: { group: NonNullable<Description['group']> }) {
           {group.far.thresholds
             .map(
               (threshold, index) =>
-                `${clusterName(index)} ${threshold === null ? '–' : formatValue(threshold, true)}`,
+                `${clusterName(index)} ${threshold === null ? '-' : formatValue(threshold, true)}`,
             )
             .join(', ')}
           )
@@ -318,7 +318,7 @@ function AnomalyRows({
         <span className="block text-xs text-ink-2">人の確かめの記録が行を指す列です</span>
       </Row>
       <Row label="前処理">
-        <span className="font-mono text-xs">{steps.join(' → ') || 'なし'}</span>
+        <span className="font-mono text-xs">{steps.join(' → ') || '-'}</span>
       </Row>
       <Row label="人の確かめに回す件数の上限">
         1 回に {anomaly.capacity.toLocaleString()} 件 (実験の評価の上位 K 件は{' '}
@@ -373,13 +373,14 @@ function UpliftRows({
         </span>
       </Row>
       <Row label="前処理">
-        <span className="font-mono text-xs">{steps.join(' → ') || 'なし'}</span>
+        <span className="font-mono text-xs">{steps.join(' → ') || '-'}</span>
       </Row>
       <Row label="配る数の上限">
-        {uplift.budget === null
-          ? 'なし (推論の欄で決める)'
-          : `${uplift.budget.toLocaleString()} 件`}{' '}
-        (実験の評価は{topText(uplift.k)})
+        {uplift.budget === null ? '-' : `${uplift.budget.toLocaleString()} 件`} (実験の評価は
+        {topText(uplift.k)})
+        {uplift.budget === null && (
+          <span className="block text-xs text-ink-2">一式に既定が無いので, 推論の欄で決めます</span>
+        )}
       </Row>
       <Row label="学習用の行の効果">{distributionText(uplift.train)}</Row>
       {uplift.check && (
@@ -424,7 +425,7 @@ function PriceRows({
         </span>
       </Row>
       <Row label="原価の列">
-        <span className="font-mono text-xs">{price.cost ?? 'なし'}</span>
+        <span className="font-mono text-xs">{price.cost ?? '-'}</span>
         <span className="block text-xs text-ink-2">{costText(price.cost)}</span>
       </Row>
       {price.product && (
@@ -436,7 +437,7 @@ function PriceRows({
         <span className="font-mono text-xs">{price.id}</span>
       </Row>
       <Row label="前処理">
-        <span className="font-mono text-xs">{steps.join(' → ') || 'なし'}</span>
+        <span className="font-mono text-xs">{steps.join(' → ') || '-'}</span>
       </Row>
       <Row label="値段の候補 (変える割合)">
         <span className="tabular-nums">{candidatesText(price.candidates)}</span>
@@ -456,7 +457,7 @@ function PriceRows({
       <Row label="学習用の分割">
         商品 {formatNumber(price.train.products)}, 値段を変える商品{' '}
         {formatNumber(price.train.changed)}, 弾力性の平均{' '}
-        {price.train.elasticity === null ? '–' : `${formatNumber(price.train.elasticity)} %`}
+        {price.train.elasticity === null ? '-' : `${formatNumber(price.train.elasticity)} %`}
         <span className="block text-xs text-ink-2">{elasticityText(price.elasticity_step)}</span>
       </Row>
       {price.check && (
@@ -512,14 +513,14 @@ function DemandRows({
         </span>
       </Row>
       <Row label="在庫の数の列">
-        <span className="font-mono text-xs">{demand.stock ?? 'なし'}</span>
+        <span className="font-mono text-xs">{demand.stock ?? '-'}</span>
         <span className="block text-xs text-ink-2">{stockText(demand.stock)}</span>
       </Row>
       <Row label="行の id の列">
         <span className="font-mono text-xs">{demand.id}</span>
       </Row>
       <Row label="前処理">
-        <span className="font-mono text-xs">{steps.join(' → ') || 'なし'}</span>
+        <span className="font-mono text-xs">{steps.join(' → ') || '-'}</span>
       </Row>
       <Row label="先の期間">
         <span className="tabular-nums">{demand.horizon} 日</span>
@@ -546,7 +547,7 @@ function DemandRows({
         <Row label="学習用の分割">
           行 {formatNumber(demand.train.rows)}, 商品 {formatNumber(demand.train.products)},
           先の期間の需要の平均{' '}
-          {demand.train.demand_mean === null ? '–' : formatNumber(demand.train.demand_mean)}
+          {demand.train.demand_mean === null ? '-' : formatNumber(demand.train.demand_mean)}
         </Row>
       )}
       {demand.check && (
@@ -685,7 +686,7 @@ function DescriptionView({ description }: { description: Description }) {
             </Row>
             <Row label="前処理">
               <span className="font-mono text-xs">
-                {[...description.steps, ...description.item_steps].join(' → ') || 'なし'}
+                {[...description.steps, ...description.item_steps].join(' → ') || '-'}
               </span>
             </Row>
           </>
@@ -709,7 +710,7 @@ function DescriptionView({ description }: { description: Description }) {
           {run.status ?? '状態不明'}
           {run.monitor && run.best_value != null && (
             <>
-              , {run.monitor} {formatNumber(run.best_value)} (エポック {run.best_epoch ?? '–'})
+              , {run.monitor} {formatNumber(run.best_value)} (エポック {run.best_epoch ?? '-'})
             </>
           )}
         </Row>
@@ -1977,7 +1978,7 @@ const SPLIT_LABELS: Record<string, string> = {
 
 /** 外れ方の記録の要約の文 */
 function UncertaintyText({ summary }: { summary: UncertaintySummary }) {
-  const where = SPLIT_LABELS[summary.split ?? ''] ?? summary.split ?? '–'
+  const where = SPLIT_LABELS[summary.split ?? ''] ?? summary.split ?? '-'
   const when = summary.measured_at ? ` (${summary.measured_at.slice(0, 16).replace('T', ' ')})` : ''
   return (
     <>
@@ -1993,7 +1994,7 @@ function UncertaintyText({ summary }: { summary: UncertaintySummary }) {
         !summary.steps_measured &&
         `. 何段も先の外れ方は ${summary.horizon} 段先まで測ろうとしましたが, 誤りが少なく測れませんでした`}
       {summary.groups &&
-        `. ${summary.groups.column ?? '–'} ごとに ${summary.groups.count} 種類で測りました (20 行より少ない種類は全ての行の外れ方)`}
+        `. ${summary.groups.column ?? '-'} ごとに ${summary.groups.count} 種類で測りました (20 行より少ない種類は全ての行の外れ方)`}
     </>
   )
 }
