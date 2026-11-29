@@ -106,7 +106,7 @@ export function RulesEditor({
       {!classify && (
         <fieldset className="md:col-span-2">
           <legend className="mb-1 text-xs font-medium text-ink-2">
-            値の帯 (上限の小さい順. 値が上限より小さければその帯. 最後の帯は上限無し)
+            値の帯 (上限の小さい順. 値が上限より小さければその帯. 最後の帯は上限なし)
           </legend>
           <ul className="flex flex-col gap-1">
             {form.bands.map((band, index) => {
@@ -127,7 +127,7 @@ export function RulesEditor({
                     className={`${field} w-40`}
                   />
                   {last ? (
-                    <span className="w-32 text-xs text-ink-3">上限無し</span>
+                    <span className="w-32 text-xs text-ink-3">上限なし</span>
                   ) : (
                     <input
                       aria-label={`帯 ${index + 1} の上限`}

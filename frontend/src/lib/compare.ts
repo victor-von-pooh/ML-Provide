@@ -6,7 +6,8 @@ import { formatPercent, formatValue, TASK_LABELS } from './format'
 /** 比べの表の 1 行 (結果ごとの値と, 結果の間で違うか) */
 export interface CompareRow {
   label: string
-  values: string[]
+  /** 結果ごとの値 (値が無ければ null. 画面では「-」と出す) */
+  values: (string | null)[]
   /** 結果の間で値が違うか (時刻のように違って当然の行は偽) */
   differs: boolean
 }
@@ -17,16 +18,19 @@ export interface CompareSection {
   rows: CompareRow[]
 }
 
-// 値の無いことを表す文字
-const NONE = '-'
+// 値の無いこと (データの値の文字と混ざらないように null で表す)
+const NONE = null
+
+/** 画面で値の無いことを表す文字 */
+export const NONE_TEXT = '-'
 
 /** 行を作る (全ての値が同じでなければ違う行) */
-function row(label: string, values: string[], plain = false): CompareRow {
+function row(label: string, values: (string | null)[], plain = false): CompareRow {
   return { label, values, differs: !plain && new Set(values).size > 1 }
 }
 
 /** 決め方や意思決定の値を文字にする */
-function show(value: unknown): string {
+function show(value: unknown): string | null {
   if (value === null || value === undefined || value === '') return NONE
   if (typeof value === 'number') return formatValue(value)
   if (typeof value === 'boolean') return value ? 'はい' : 'いいえ'

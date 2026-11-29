@@ -89,7 +89,8 @@ function ItemsSummary({ described }: { described: DatasetDescription }) {
       )}
       {classes.length > 0 && (
         <p>
-          領域の値の名前: {classes.map((item) => `${item.value}: ${item.name ?? '-'}`).join(', ')}
+          領域の値の名前:{' '}
+          {classes.map((item) => `${item.value}: ${item.name ?? '名前なし'}`).join(', ')}
         </p>
       )}
     </div>

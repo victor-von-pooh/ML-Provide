@@ -76,6 +76,7 @@ export function DecisionEditor({
               <select
                 id={`${idBase}-positive`}
                 value={form.positive}
+                aria-describedby={form.positive ? undefined : `${idBase}-positive-hint`}
                 onChange={(event) => onChange({ ...form, positive: event.target.value })}
                 className={field}
               >
@@ -86,6 +87,11 @@ export function DecisionEditor({
                   </option>
                 ))}
               </select>
+              {!form.positive && (
+                <p id={`${idBase}-positive-hint`} className="mt-1 text-xs text-ink-3">
+                  行動の対象にするクラスを選んでください
+                </p>
+              )}
             </div>
           )}
           {visibleFields(form).map((item) => (
@@ -101,6 +107,11 @@ export function DecisionEditor({
                 <select
                   id={`${idBase}-${item.key}`}
                   value={form.values[item.key] ?? ''}
+                  aria-describedby={
+                    item.optional || form.values[item.key]
+                      ? undefined
+                      : `${idBase}-${item.key}-hint`
+                  }
                   onChange={(event) =>
                     onChange({
                       ...form,
@@ -143,6 +154,11 @@ export function DecisionEditor({
                   }
                   className={`${field} w-56`}
                 />
+              )}
+              {item.choices && !item.optional && !form.values[item.key] && (
+                <p id={`${idBase}-${item.key}-hint`} className="mt-1 max-w-56 text-xs text-ink-3">
+                  選択肢から 1 つ選んでください (要ります)
+                </p>
               )}
               {item.key === 'current' && form.type === 'quantity' && form.baseline && (
                 <p id={`${idBase}-baseline`} className="mt-1 max-w-56 text-xs text-ink-3">

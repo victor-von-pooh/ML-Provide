@@ -174,7 +174,7 @@ function PhotoThumb({ src, alt }: { src: string; alt: string }) {
   )
 }
 
-/** 代表の行の写真の縮小画像 (場所の無い行は –) */
+/** 代表の行の写真の縮小画像 (場所の無い行は「-」. 読み上げはどの写真の欄か分かる名前) */
 function RepresentativePhoto({
   path,
   photoUrl,
@@ -184,7 +184,13 @@ function RepresentativePhoto({
   photoUrl: (path: string) => string
   alt: string
 }) {
-  if (path === null) return <span className="text-ink-3">-</span>
+  if (path === null) {
+    return (
+      <span role="img" aria-label={`${alt} (写真の場所なし)`} className="text-ink-3">
+        -
+      </span>
+    )
+  }
   return <PhotoThumb src={photoUrl(path)} alt={`${alt} ${path}`} />
 }
 
