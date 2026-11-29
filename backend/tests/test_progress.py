@@ -193,7 +193,7 @@ def test_skip(
     ----------
     None
     """
-    save(tmp_path, A, example_problem("総菜の作る量"))
+    save(tmp_path, A, example_problem("総菜を作る量"))
     stub_needs(monkeypatch, False, True)
     body = get(client, A).json()
     assert body["state"] == "skip" and body["back"] is None
@@ -222,10 +222,10 @@ def test_blocked(
     """
     # 記録の無い問題, 場所の無い記録, 実験の無いプロジェクト
     stub_needs(monkeypatch, True, True)
-    save(tmp_path, A, example_problem("総菜の作る量"))
+    save(tmp_path, A, example_problem("総菜を作る量"))
     assert get(client, A).json()["state"] == "blocked"
     assert get(client, A).json()["back"] == "train"
-    problem = example_problem("総菜の作る量")
+    problem = example_problem("総菜を作る量")
     save(tmp_path, B, {**problem, "project": {"path": str(tmp_path / "x")}})
     assert get(client, B).json()["back"] == "train"
     save(tmp_path, "cccccccccccc", problem, tmp_path / "empty")
@@ -256,7 +256,7 @@ def test_none(
     added = client.post("/api/samples").json()
     project = tmp_path / "project"
     make_run(project, added[0]["path"])
-    save(tmp_path, A, example_problem("総菜の作る量"), project)
+    save(tmp_path, A, example_problem("総菜を作る量"), project)
     stub_needs(monkeypatch, True, True)
     body = get(client, A).json()
     assert body["state"] == "none" and body["back"] is None
@@ -264,12 +264,12 @@ def test_none(
     # 方策の一式を持つ実験だけでも足りる前提
     policy_project = tmp_path / "policy-project"
     make_run(policy_project, str(POLICIES / "box"), "policy")
-    save(tmp_path, B, example_problem("総菜の作る量"), policy_project)
+    save(tmp_path, B, example_problem("総菜を作る量"), policy_project)
     assert get(client, B).json()["state"] == "none"
 
     # 学習を要しない問題は実験が無くても none
     stub_needs(monkeypatch, True, False)
-    save(tmp_path, "cccccccccccc", example_problem("総菜の作る量"))
+    save(tmp_path, "cccccccccccc", example_problem("総菜を作る量"))
     body = get(client, "cccccccccccc").json()
     assert body["state"] == "none" and body["back"] is None
 
@@ -509,7 +509,7 @@ def test_done_by_origin_and_policy(
     added = client.post("/api/samples").json()
     project = tmp_path / "project"
     place = make_run(project, added[0]["path"])
-    save(tmp_path, A, example_problem("総菜の作る量"), project)
+    save(tmp_path, A, example_problem("総菜を作る量"), project)
     assert get(client, A).json()["state"] == "none"
     client.post("/api/bundles", json={"path": str(place)})
     assert get(client, A).json()["state"] == "done"
@@ -517,7 +517,7 @@ def test_done_by_origin_and_policy(
     # 方策の一式 (別の問題の出力先)
     other = tmp_path / "other"
     policy = make_run(other, str(POLICIES / "box"), "policy")
-    save(tmp_path, B, example_problem("総菜の作る量"), other)
+    save(tmp_path, B, example_problem("総菜を作る量"), other)
     assert get(client, B).json()["state"] == "none"
     made = client.post("/api/policies", json={"path": str(policy)})
     assert made.status_code == 201
@@ -567,7 +567,7 @@ def test_missing_and_links(client: TestClient, tmp_path: Path) -> None:
 
     # 置き場の外を指す識別子のリンク
     outside = tmp_path / "outside"
-    ml_quest.save_problem(example_problem("総菜の作る量"), outside)
+    ml_quest.save_problem(example_problem("総菜を作る量"), outside)
     root = problems_dir(tmp_path)
     root.mkdir(parents=True)
     (root / A).symlink_to(outside)
@@ -631,7 +631,7 @@ def test_unreadable_place(client: TestClient, tmp_path: Path) -> None:
     ----------
     None
     """
-    save(tmp_path, A, example_problem("総菜の作る量"))
+    save(tmp_path, A, example_problem("総菜を作る量"))
     place = problems_dir(tmp_path) / A
     place.chmod(0)
     try:
@@ -680,12 +680,12 @@ def test_real_ml_quest(client: TestClient, tmp_path: Path) -> None:
     ----------
     None
     """
-    off = example_problem("問い合わせの振り分け (機械学習を使わない)")
+    off = example_problem("問い合わせの振り分け (機械学習なし)")
     save(tmp_path, A, off)
     assert get(client, A).json()["state"] == "skip"
 
     # 学習を要さない既製のモデルの受け持ち
-    ready = example_problem("総菜の作る量")
+    ready = example_problem("総菜を作る量")
     for key, value in (
         (f"{PART}.method", "pretrained"),
         (f"{PART}.ready.library", "torchvision"),
@@ -698,7 +698,7 @@ def test_real_ml_quest(client: TestClient, tmp_path: Path) -> None:
     assert get(client, B).json()["state"] == "none"
 
     # 学習を要し前提が無い問題の blocked
-    save(tmp_path, "cccccccccccc", example_problem("総菜の作る量"))
+    save(tmp_path, "cccccccccccc", example_problem("総菜を作る量"))
     assert get(client, "cccccccccccc").json()["back"] == "train"
 
 
@@ -722,7 +722,7 @@ def test_stage_needs_version_error(
     ----------
     None
     """
-    save(tmp_path, A, example_problem("総菜の作る量"))
+    save(tmp_path, A, example_problem("総菜を作る量"))
 
     def fail(problem: dict[str, Any]) -> dict[str, Any]:
         raise ValueError("secret version")
@@ -752,7 +752,7 @@ def test_shape_error_is_500(
     ----------
     None
     """
-    save(tmp_path, A, example_problem("総菜の作る量"))
+    save(tmp_path, A, example_problem("総菜を作る量"))
     monkeypatch.setattr(ml_quest, "stage_needs", lambda problem: {})
     assert get(client, A).status_code == 500
 
@@ -777,7 +777,7 @@ def test_unreadable_registry_is_422(
     ----------
     None
     """
-    save(tmp_path, A, example_problem("総菜の作る量"))
+    save(tmp_path, A, example_problem("総菜を作る量"))
     home = tmp_path / "home"
     home.mkdir(parents=True, exist_ok=True)
     (home / "bundles.json").write_text("[]", encoding="utf-8")
@@ -810,7 +810,7 @@ def test_nul_in_registry(client: TestClient, tmp_path: Path) -> None:
     ----------
     None
     """
-    save(tmp_path, A, example_problem("総菜の作る量"))
+    save(tmp_path, A, example_problem("総菜を作る量"))
     home = tmp_path / "home"
     home.mkdir(parents=True, exist_ok=True)
     entry = {
@@ -843,7 +843,7 @@ def test_circular_link(client: TestClient, tmp_path: Path) -> None:
 
     # 循環した子があっても, つないだ問題の識別子を引ける
     place = root / A
-    ml_quest.save_problem(example_problem("総菜の作る量"), place)
+    ml_quest.save_problem(example_problem("総菜を作る量"), place)
     assert stored_id(str(place / "problem.yaml"), root) == A
     (root / "000000000000").symlink_to(root / "000000000000")
     link = tmp_path / "link"
@@ -869,7 +869,7 @@ def test_unfinished_by_check_only(
     None
     """
     broken = ml_quest.answer(
-        example_problem("総菜の作る量"), f"{PART}.target.kind", "anomaly"
+        example_problem("総菜を作る量"), f"{PART}.target.kind", "anomaly"
     )
     save(tmp_path, A, broken)
     assert get(client, A).json()["back"] == "problem"
@@ -895,7 +895,7 @@ def test_handoff_value_error_is_422(
     ----------
     None
     """
-    save(tmp_path, A, example_problem("総菜の作る量"))
+    save(tmp_path, A, example_problem("総菜を作る量"))
 
     def fail(problem: dict[str, Any]) -> dict[str, Any]:
         raise ValueError("secret split")
@@ -931,7 +931,7 @@ def test_handoff_other_error_is_500(
     ----------
     None
     """
-    save(tmp_path, A, example_problem("総菜の作る量"))
+    save(tmp_path, A, example_problem("総菜を作る量"))
 
     def fail(problem: dict[str, Any]) -> dict[str, Any]:
         raise error
@@ -986,7 +986,7 @@ def test_get_writes_nothing(client: TestClient, tmp_path: Path) -> None:
     ----------
     None
     """
-    save(tmp_path, A, example_problem("総菜の作る量"))
+    save(tmp_path, A, example_problem("総菜を作る量"))
     home = tmp_path / "home"
     home.mkdir(parents=True, exist_ok=True)
     (home / "bundles.json").write_text("{", encoding="utf-8")

@@ -78,9 +78,9 @@ const EXPERIMENTS: ExperimentList = {
     {
       path: '/project-b/outputs/run/2/inference',
       project: '/project-b',
-      problem: '総菜の作る量',
+      problem: '総菜を作る量',
       problem_ids: ['bbbb'],
-      problems: [{ id: 'bbbb', name: '総菜の作る量' }],
+      problems: [{ id: 'bbbb', name: '総菜を作る量' }],
       experiment: 'run/2',
       modified: '2026-01-01T00:00:00',
       bundle_id: null,

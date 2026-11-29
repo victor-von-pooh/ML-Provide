@@ -734,12 +734,12 @@ def test_ready_problem_not_pretrained(client: TestClient) -> None:
     ----------
     None
     """
-    # 列の予測の問題の設定 (総菜の作る量)
+    # 列の予測の問題の設定 (総菜を作る量)
     response = create_ready(client)
     assert response.status_code == 201, response.text
     bundle_id = response.json()["id"]
     folder = Path(response.json()["path"]).parent / "problem"
-    ml_quest.save_problem(example_problem("総菜の作る量"), folder)
+    ml_quest.save_problem(example_problem("総菜を作る量"), folder)
     linked = client.put(
         f"/api/bundles/{bundle_id}/problem", json={"path": str(folder)}
     ).json()["linked"]
