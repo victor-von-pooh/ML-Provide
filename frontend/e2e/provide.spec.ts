@@ -73,7 +73,7 @@ test('推論するデータの対話で, パスを打って移動と Enter を�
   // 移動のボタン
   await field.fill(here)
   await dialog.getByRole('button', { name: '移動' }).click()
-  await expect(dialog.getByRole('list', { name: 'ディレクトリの中身' })).toContainText(
+  await expect(dialog.getByRole('list', { name: 'フォルダの中身' })).toContainText(
     'provide.spec.ts',
   )
   await expect(dialog.getByText(here, { exact: true })).toBeVisible()
@@ -81,7 +81,7 @@ test('推論するデータの対話で, パスを打って移動と Enter を�
   // Enter. 別のディレクトリ (上) を打つと, 一覧が替わる
   await field.fill(path.dirname(here))
   await field.press('Enter')
-  await expect(dialog.getByRole('list', { name: 'ディレクトリの中身' })).toContainText('e2e')
+  await expect(dialog.getByRole('list', { name: 'フォルダの中身' })).toContainText('e2e')
   await expect(dialog.getByText(path.dirname(here), { exact: true })).toBeVisible()
 
   // 否定: 対話は閉じず, 画面は読み直されず, 外のフォームは送られていない
@@ -113,7 +113,7 @@ test('図形の領域の見本で, 見本の新しい画像の領域を値の名
   ).toBeVisible()
   await expect(page.getByRole('button', { name: /見本の過去のデータ/ })).toHaveCount(0)
   await page
-    .getByRole('button', { name: '見本の新しいデータ (画像を並べたディレクトリ) を使う' })
+    .getByRole('button', { name: '見本の新しいデータ (画像を並べたフォルダ) を使う' })
     .click()
   await page.getByRole('button', { name: '推論する' }).click()
   await expect(page.getByText('6 件のうち 6 件を推論')).toBeVisible({ timeout: 30_000 })
@@ -331,7 +331,7 @@ test('日々の売上の見本に問題の設定をつなぐと, 損得, 根拠,
 
   // つなぐと, 問題の設定の損得と根拠
   await page
-    .getByLabel('問題 (problem.yaml か, それを持つディレクトリ)')
+    .getByLabel('問題 (problem.yaml か, それを持つフォルダ)')
     .fill(path.resolve(import.meta.dirname, '.work', 'problem'))
   await page.getByRole('button', { name: 'つなぐ', exact: true }).click()
   await expect(page.getByRole('heading', { name: '問題: 総菜を作る量' })).toBeVisible()
@@ -378,7 +378,7 @@ test('受け持ちが列の予測でない問題の設定は, つなぐとまだ
   await page.getByRole('link', { name: '見本: 日々の売上の予測 (時系列, 先の予測)' }).click()
   // 前のテストがつないだままでも, 外してから始める (テストの順に依らない)
   const unlink = page.getByRole('button', { name: 'つなぎを外す' })
-  const field = page.getByLabel('問題 (problem.yaml か, それを持つディレクトリ)')
+  const field = page.getByLabel('問題 (problem.yaml か, それを持つフォルダ)')
   await expect(unlink.or(field)).toBeVisible()
   if (await unlink.isVisible()) await unlink.click()
   const under = page.getByLabel('1 単位足りないときの損 (欠品の利益など)')
@@ -594,7 +594,7 @@ test('領域の値が飛ぶ (0, 3, 7) データセットの一式で, 凡例の�
   const dialog = page.getByRole('dialog', { name: '学習の結果から一式を作る' })
   await dialog.getByLabel('名前', { exact: true }).fill('値の飛ぶ領域')
   await dialog.getByLabel('モデルの定義 (YAML か JSON)').fill(path.join(root, 'mask_spec.yaml'))
-  await dialog.getByLabel(/^実験のディレクトリ/).fill(path.join(root, 'runs', 'mask'))
+  await dialog.getByLabel(/^実験のフォルダ/).fill(path.join(root, 'runs', 'mask'))
   await dialog.getByLabel(/^データセット/).fill(path.join(root, 'masks_gap'))
   const summary = dialog.getByRole('note', { name: '版 2 のデータセット' })
   await expect(summary).toContainText('3: circle')
@@ -637,7 +637,7 @@ test('版 2 の画像と領域のデータセットと実験から一式を作�
   await expect(dialog.getByLabel('入力から選ぶ点の数 (要る)')).toHaveCount(0)
   await dialog.getByText('出力が複数のモデル (あれば)').click()
   await expect(dialog.getByLabel('受け持ち')).toHaveCount(0)
-  await dialog.getByLabel(/^実験のディレクトリ/).fill(path.join(root, 'runs', 'mask'))
+  await dialog.getByLabel(/^実験のフォルダ/).fill(path.join(root, 'runs', 'mask'))
   await dialog.getByRole('button', { name: '作る' }).click()
 
   // 一式の画面: 版 4, 1 件の扱い, 値ごとの名前, IoU
@@ -727,7 +727,7 @@ test('版 2 の撮影と点群のデータセットは選ぶ点の数を求め, 
   await dialog.getByLabel('名前', { exact: true }).fill('版 2 の点群')
   await dialog.getByLabel('モデルの定義 (YAML か JSON)').fill(path.join(root, 'cloud_spec.yaml'))
   await dialog.getByLabel(/^データセット/).fill(path.join(root, 'clouds'))
-  await dialog.getByLabel(/^実験のディレクトリ/).fill(path.join(root, 'runs', 'cloud'))
+  await dialog.getByLabel(/^実験のフォルダ/).fill(path.join(root, 'runs', 'cloud'))
   await expect(dialog.getByRole('note', { name: '版 2 のデータセット' })).toContainText(
     'capture (撮影, 入力)',
   )
@@ -749,7 +749,7 @@ test('版 2 の撮影と点群のデータセットは選ぶ点の数を求め, 
   try {
     // 新しい撮影のディレクトリを推論すると, 1 件の点群の散布図 (元の座標)
     await page
-      .getByLabel(/推論するデータ \(撮影のディレクトリ/)
+      .getByLabel(/推論するデータ \(撮影のフォルダ/)
       .fill(path.join(root, 'raw_c', 'captures'))
     await page.getByRole('button', { name: '推論する' }).click()
     await expect(page.getByText('6 件のうち 6 件を推論')).toBeVisible({ timeout: 30_000 })
@@ -775,7 +775,7 @@ test('版 3 のデータセットは中身の手順を見せ, 大きさの違う
   await expect(summary).toContainText('image (画像, 入力)')
   await expect(summary).toContainText('中身の手順 (image): resize (width 16, height 16)')
   await expect(summary).toContainText('中身の手順 (mask): resize_mask')
-  await dialog.getByLabel(/^実験のディレクトリ/).fill(path.join(root, 'runs', 'mask'))
+  await dialog.getByLabel(/^実験のフォルダ/).fill(path.join(root, 'runs', 'mask'))
   await dialog.getByRole('button', { name: '作る' }).click()
 
   await expect(page.getByRole('heading', { name: '版 3 の領域' })).toBeVisible({ timeout: 30_000 })
@@ -811,7 +811,7 @@ test('拡散のモデルの実験から, データセットを使わずに雑音
   await expect(dialog.getByLabel('入力の名前')).toHaveCount(0)
   await noData.check()
   await expect(dialog.getByLabel(/^データセット \(/)).toHaveCount(0)
-  await dialog.getByLabel(/^実験のディレクトリ/).fill(path.join(root, 'runs', 'diffusion'))
+  await dialog.getByLabel(/^実験のフォルダ/).fill(path.join(root, 'runs', 'diffusion'))
   await expect(dialog.getByRole('button', { name: '作る' })).toBeDisabled()
   const procedure = dialog.getByLabel(/^手順 \(登録簿の名前/)
   // 雑音から始まる手順だけを選べる

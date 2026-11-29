@@ -90,10 +90,10 @@ describe('学習の結果から作る対話', () => {
     fireEvent.change(screen.getByLabelText('モデルの定義 (YAML か JSON)'), {
       target: { value: '/s.yaml' },
     })
-    fireEvent.change(screen.getByLabelText('実験のディレクトリか重みのファイル'), {
+    fireEvent.change(screen.getByLabelText('実験のフォルダか重みのファイル'), {
       target: { value: '/run' },
     })
-    fireEvent.change(screen.getByLabelText('データセット (dataset.yaml を持つディレクトリ)'), {
+    fireEvent.change(screen.getByLabelText('データセット (dataset.yaml を持つフォルダ)'), {
       target: { value: '/a' },
     })
     await waitFor(() => expect(describeDataset).toHaveBeenCalledWith('/a'))
@@ -156,10 +156,10 @@ describe('学習の結果から作る対話', () => {
     fireEvent.change(screen.getByLabelText('モデルの定義 (YAML か JSON)'), {
       target: { value: '/s.yaml' },
     })
-    fireEvent.change(screen.getByLabelText('実験のディレクトリか重みのファイル'), {
+    fireEvent.change(screen.getByLabelText('実験のフォルダか重みのファイル'), {
       target: { value: '/run' },
     })
-    const dataset = screen.getByLabelText('データセット (dataset.yaml を持つディレクトリ)')
+    const dataset = screen.getByLabelText('データセット (dataset.yaml を持つフォルダ)')
     const submit = screen.getByRole('button', { name: '作る' })
 
     // 打った直後 (読む前) と読んでいる間は押せない
@@ -214,7 +214,7 @@ describe('学習の結果から作る対話', () => {
 
   it('列のデータセットの誤りには「受け持ちと出力の形」の欄の名前が付く', async () => {
     renderDialog()
-    fireEvent.change(screen.getByLabelText('データセット (dataset.yaml を持つディレクトリ)'), {
+    fireEvent.change(screen.getByLabelText('データセット (dataset.yaml を持つフォルダ)'), {
       target: { value: '/a' },
     })
     await waitFor(() => expect(describeDataset).toHaveBeenCalledWith('/a'))

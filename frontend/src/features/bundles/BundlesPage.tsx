@@ -210,7 +210,7 @@ export function BundlesPage() {
           {bundles.data.length === 0 && (
             <div className="p-4">
               <EmptyState icon={Package} title="一式がありません" level={3}>
-                学習のスクリプトが作った一式 (inference.yaml を持つディレクトリ)
+                学習のスクリプトが作った一式 (inference.yaml を持つフォルダ)
                 を実験の一覧か場所で登録するか, モデルの定義, データセット, 実験から作ります.
                 学習しないライブラリの学習済みのモデル (torchvision の ResNet18 など)
                 は「既製のモデルから作る」で作ります. 試すだけなら「見本の一式を入れる」で,
@@ -282,7 +282,7 @@ export function BundlesPage() {
       {dialog === 'register' && (
         <PathPicker
           title="一式を場所で登録"
-          description="inference.yaml を持つディレクトリ (箱の印) を選びます. 一式は写さずに, 場所だけを覚えます."
+          description="inference.yaml を持つフォルダ (箱の印) を選びます. 一式は写さずに, 場所だけを覚えます."
           pickFiles={false}
           onClose={() => setDialog(null)}
           onPick={(path) => {

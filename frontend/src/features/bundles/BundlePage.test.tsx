@@ -98,9 +98,9 @@ describe('音声の一式の画面', () => {
     expect(await screen.findByText(/音声 \//)).toBeInTheDocument()
     expect(screen.queryByText(/audio \//)).not.toBeInTheDocument()
     expect(
-      await screen.findByLabelText(/音声のファイルか, 音声を並べたディレクトリ/),
+      await screen.findByLabelText(/音声のファイルか, 音声を並べたフォルダ/),
     ).toBeInTheDocument()
-    expect(screen.queryByText(/画像などのディレクトリ/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/画像などのフォルダ/)).not.toBeInTheDocument()
   })
 })
 

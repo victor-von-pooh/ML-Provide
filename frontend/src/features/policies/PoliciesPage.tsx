@@ -72,8 +72,8 @@ export function PoliciesPage() {
       {policies.error && <ErrorBox error={policies.error} live={false} />}
       {policies.data?.length === 0 && (
         <EmptyState icon={Bot} title="方策の一式がありません">
-          学習の基盤が書き出した方策の一式 (policy.json と policy.pt を持つ policy のディレクトリ)
-          を, 実験の一覧か場所で登録します. 方策は観測から行動と守りの結果を返すだけで,
+          学習の基盤が書き出した方策の一式 (policy.json と policy.pt を持つ policy のフォルダ) を,
+          実験の一覧か場所で登録します. 方策は観測から行動と守りの結果を返すだけで,
           環境や機械には触れません.
         </EmptyState>
       )}
@@ -136,7 +136,7 @@ export function PoliciesPage() {
       {dialog === 'path' && (
         <PathPicker
           title="方策の一式を場所で登録"
-          description="policy.json と policy.pt を持つディレクトリを選びます. 一式は写さずに, 場所だけを覚えます."
+          description="policy.json と policy.pt を持つフォルダを選びます. 一式は写さずに, 場所だけを覚えます."
           pickFiles={false}
           onClose={() => setDialog(null)}
           onPick={(path) => {
