@@ -352,6 +352,35 @@ def find_bundle(request: Request, bundle_id: str) -> dict[str, Any]:
     return entry
 
 
+# 写真 1 枚を受け付ける一式の種類 (学習した画像の一式と, 既製のモデル)
+PHOTO_KINDS = ("image", "ready")
+
+
+def accepts_photo(description: dict[str, Any]) -> bool:
+    """
+    一式が写真 1 枚を受け付けるか (画像の分類の一式か) を返す関数
+
+    Parameters
+    ----------
+    description: dict[str, Any]
+        一式の説明 (ML-Inference の describe_bundle)
+
+    Returns
+    ----------
+    accepted: bool
+        画像か既製のモデルの一式で, タスクが分類の列の出力か (既製の
+        埋め込みのような列の出力でない一式と, 画像の領域の分割のような
+        ファイルの組の一式は受け付けない)
+    """
+    accepted = (
+        description.get("kind") in PHOTO_KINDS
+        and description.get("task") == "classification"
+        and description.get("column_output") is True
+    )
+
+    return accepted
+
+
 def bundle_view(entry: dict[str, Any]) -> dict[str, Any]:
     """
     登録に一式の説明を足して返す関数
@@ -365,12 +394,13 @@ def bundle_view(entry: dict[str, Any]) -> dict[str, Any]:
     ----------
     view: dict[str, Any]
         登録, ok, error, 説明 (読めない場合は None), uses_problem (問題
-        の設定の欄を出すか)
+        の設定の欄を出すか), accepts_photo (写真 1 枚を受け付けるか.
+        読めない一式は偽)
     """
     # 消えた一式や壊れた一式は理由付き
     view: dict[str, Any] = {
         **entry, "ok": True, "error": None, "model_loaded": False,
-        "uses_problem": True,
+        "uses_problem": True, "accepts_photo": False,
     }
     try:
         description, loaded = describe(str(entry["path"]))
@@ -380,6 +410,7 @@ def bundle_view(entry: dict[str, Any]) -> dict[str, Any]:
             uses_problem=uses_problem(
                 kind if isinstance(kind, str) else None
             ),
+            accepts_photo=accepts_photo(description),
         )
     except Exception as error:
         message = join_hints(

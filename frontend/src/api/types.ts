@@ -1047,6 +1047,8 @@ export interface Bundle {
   model_loaded?: boolean
   /** 問題の設定の欄を出すか (一式の種類から API が決める) */
   uses_problem?: boolean
+  /** 写真 1 枚を受け付けるか (画像の分類の一式. 殻のスマホ用の API が使う) */
+  accepts_photo?: boolean
   /** つないだ問題が置き場の <識別子>/problem.yaml なら識別子 (一覧だけ. 殻で選んだ問題で絞る) */
   problem_id?: string | null
   /** 出どころ (登録の場所か写した元) を出力先に持つプロジェクトを記録した問題の識別子 (一覧だけ) */
