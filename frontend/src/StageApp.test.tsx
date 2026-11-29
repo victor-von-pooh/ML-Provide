@@ -447,4 +447,68 @@ describe('StageApp', () => {
     await act(async () => {})
     expect(window.localStorage.getItem('ml-provide:drafts') ?? '{}').not.toContain('書きかけ')
   })
+
+  describe('開いている一式と選んだ問題の食い違い', () => {
+    const MISMATCH = '開いている一式は選んだ問題の物ではありません'
+
+    /** 一覧の応答 (一式 b1 の問題) を読み終え, 画面に反映されるまで待つ */
+    async function listSettled(fetchMock: ReturnType<typeof stubApi>) {
+      await screen.findByRole('button', { name: '消す' })
+      await waitFor(() =>
+        expect(
+          fetchMock.mock.calls.filter(([i]) => String(i) === '/api/infer/bundles'),
+        ).not.toHaveLength(0),
+      )
+      await act(async () => {
+        await new Promise((resolve) => window.setTimeout(resolve, 50))
+      })
+    }
+
+    it('問題 A の一式を問題 B を選んで開くと, 文と一式の一覧へのボタンを出す', async () => {
+      window.history.replaceState(null, '', '/infer/bundles/b1')
+      const fetchMock = stubApi(null, [{ ...BUNDLE, problem_id: 'aaaa', problem_ids: ['aaaa'] }])
+      renderStage({ project: 'bbbb' })
+      expect(await screen.findByText(MISMATCH)).toBeVisible()
+      fireEvent.click(screen.getByRole('button', { name: '一式の一覧へ' }))
+      expect(window.location.pathname).toBe('/infer')
+      expect(fetchMock).toHaveBeenCalled()
+    })
+
+    it.each([
+      ['つないだ問題', { problem_id: 'aaaa', problem_ids: [] }],
+      ['出どころ', { problem_id: null, problem_ids: ['aaaa'] }],
+    ])('同じ問題の一式 (%s) では出さない', async (_name, row) => {
+      window.history.replaceState(null, '', '/infer/bundles/b1')
+      const fetchMock = stubApi(null, [{ ...BUNDLE, ...row }])
+      renderStage({ project: 'aaaa' })
+      await listSettled(fetchMock)
+      expect(screen.queryByText(MISMATCH)).toBeNull()
+    })
+
+    it('project が無いときは出さず, 一覧も読まない', async () => {
+      window.history.replaceState(null, '', '/infer/bundles/b1')
+      const fetchMock = stubApi(null, [{ ...BUNDLE, problem_id: 'aaaa' }])
+      renderStage({ project: null })
+      await screen.findByRole('button', { name: '消す' })
+      await act(async () => {
+        await new Promise((resolve) => window.setTimeout(resolve, 50))
+      })
+      expect(screen.queryByText(MISMATCH)).toBeNull()
+      expect(fetchMock.mock.calls.map(([i]) => String(i))).not.toContain('/api/infer/bundles')
+    })
+
+    it('一覧を読めないときは出さない', async () => {
+      window.history.replaceState(null, '', '/infer/bundles/b1')
+      const base = stubApi(null, [{ ...BUNDLE, problem_id: 'aaaa' }])
+      const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) =>
+        String(input) === '/api/infer/bundles' && (init?.method ?? 'GET') === 'GET'
+          ? new Response(null, { status: 500 })
+          : base(input, init),
+      )
+      vi.stubGlobal('fetch', fetchMock)
+      renderStage({ project: 'bbbb' })
+      await listSettled(fetchMock as unknown as ReturnType<typeof stubApi>)
+      expect(screen.queryByText(MISMATCH)).toBeNull()
+    })
+  })
 })
