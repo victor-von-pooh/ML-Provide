@@ -280,6 +280,8 @@ function RowsTable({
         ? TABLE_HEADINGS
         : null
   const statusLabels = ranking ? RANK_STATUS_LABELS : grouped ? CLUSTER_STATUS_LABELS : null
+  // 前処理で落ちて戻した ID の列 (元のデータセットの分割の結果)
+  const idColumns = result.ids?.columns ?? []
   const columns = !rows.data
     ? []
     : ranking
@@ -289,12 +291,17 @@ function RowsTable({
         : table
           ? tableRowColumns(rows.data.columns, result.table_columns ?? [])
           : [
+              // 会員の ID の列は行の位置の次 (選んだ行をすぐ ID で特定できるように)
+              ...rows.data.columns.filter((name) => name === 'index'),
+              ...rows.data.columns.filter((name) => idColumns.includes(name)),
               ...rows.data.columns.filter(
                 (name) =>
-                  (OWN.has(name) && (column || name !== 'decision')) ||
+                  (OWN.has(name) && name !== 'index' && (column || name !== 'decision')) ||
                   (name.startsWith('p:') && !manyProbabilities),
               ),
-              ...rows.data.columns.filter((name) => !OWN.has(name) && !name.startsWith('p:')),
+              ...rows.data.columns.filter(
+                (name) => !OWN.has(name) && !name.startsWith('p:') && !idColumns.includes(name),
+              ),
             ]
   const total = rows.data?.total ?? 0
   const pages = Math.max(1, Math.ceil(total / PAGE))
@@ -409,6 +416,11 @@ function RowsTable({
       {rows.isPending && <Spinner />}
       {rows.data && (
         <>
+          {result.ids?.note && (
+            <p role="status" className="border-b border-line px-4 py-2 text-xs text-ink-3">
+              {result.ids.note}
+            </p>
+          )}
           {table && (
             <p className="border-b border-line px-4 py-2 text-xs text-ink-3">
               1 件が 1 行で, 列は学習のときの列の並び (

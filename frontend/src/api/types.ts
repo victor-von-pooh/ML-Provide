@@ -1105,6 +1105,8 @@ export interface Result {
   source: string | null
   /** 元のデータセットの分割を推論した結果の分割 (データセットの場所と名前. 他の結果は無い) */
   split?: { dataset: string; name: string } | null
+  /** 元のデータセットの分割の結果に戻した ID の列 (戻せなければ columns は空で理由 note. 他の結果は無い) */
+  ids?: { columns: string[]; note: string | null } | null
   created_at: string | null
   task: string | null
   classes?: string[]
