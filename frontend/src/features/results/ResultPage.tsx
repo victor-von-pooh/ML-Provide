@@ -339,9 +339,9 @@ function RowsTable({
             </option>
             <option value="skipped">
               {ranking
-                ? '並べられなかった利用者'
+                ? '並べ不可の利用者'
                 : grouped
-                  ? '割り当てられなかった行'
+                  ? '割り当て不可の行'
                   : column
                     ? '予測しなかった行'
                     : '推論しなかった行'}
@@ -432,7 +432,7 @@ function RowsTable({
           {ranking && (
             <p className="border-b border-line px-4 py-2 text-xs text-ink-3">
               利用者ごとに, 点数の高い順の品物が 1 行ずつ並びます (同じ点数なら番号の表で先の品物).
-              並べられなかった利用者は 1 行で, 理由を出します. 表の全ての行は CSV で持ち出せます
+              並べ不可の利用者は 1 行で, 理由を出します. 表の全ての行は CSV で持ち出せます
             </p>
           )}
           {grouped && (
@@ -441,7 +441,7 @@ function RowsTable({
               (小さいほど群の中心に近い) を出します.
               {farred &&
                 ' 距離が学習のときの群の距離の上限を超えた行は「中心から遠い」の列に「遠い」と出します.'}{' '}
-              割り当てられなかった行は理由を出します. 表の全ての行は CSV で持ち出せます
+              割り当て不可の行は理由を出します. 表の全ての行は CSV で持ち出せます
             </p>
           )}
           {focus !== null && (
@@ -1128,11 +1128,11 @@ export function ResultPage() {
             <StatTile
               label={
                 search
-                  ? '並べられなかった問い'
+                  ? '並べ不可の問い'
                   : ranking
-                    ? '並べられなかった利用者'
+                    ? '並べ不可の利用者'
                     : grouped
-                      ? '割り当てられなかった行の数'
+                      ? '割り当て不可の行の数'
                       : anomaly
                         ? '度合いを出せなかった行の数'
                         : uplift
@@ -1195,7 +1195,7 @@ export function ResultPage() {
                 value={`${ordered?.ordered ?? 0} 商品`}
                 hint={
                   ordered
-                    ? `発注の数の和 ${formatNumber(ordered.total)}, 上限に当たった ${ordered.capped} 商品`
+                    ? `発注の数の和 ${formatNumber(ordered.total)}, 上限に到達 ${ordered.capped} 商品`
                     : '発注の数を決めない'
                 }
               />

@@ -355,7 +355,7 @@ test('日々の売上の見本に問題の設定をつなぐと, 損得, 根拠,
   const guard = replay.getByRole('group', { name: '守る指標' })
   await expect(guard).toContainText('守る指標「欠品の率」 (足りなかった行の割合)')
   await expect(guard).toContainText('10 % 以下')
-  await expect(guard).toContainText(/守れた|守れなかった/)
+  await expect(guard).toContainText(/達成|未達/)
   await expect(guard).not.toContainText('shortage_rate')
   await expect(replay).toContainText(
     /守る指標「欠品の率」\(足りなかった行の割合\) は, この方針で [\d.]+ %/,
@@ -1159,7 +1159,7 @@ test('まとめるの骨組みの実験の中に作った群分けの一式を, 
     await page.getByLabel('群で絞る').selectOption('')
     await page.getByLabel('状態で絞る').selectOption('skipped')
     await expect(rows.locator('tbody tr')).toHaveCount(1)
-    await expect(rows.locator('tbody tr').first()).toContainText('割り当てられず')
+    await expect(rows.locator('tbody tr').first()).toContainText('割り当て不可')
     await expect(rows.locator('tbody tr').first()).toContainText(
       "列 spend の値 '?' を数にできません",
     )
@@ -1236,7 +1236,7 @@ test('骨組みの学習が実験の中に書き出した方策の一式を, 実
   await page.getByRole('button', { name: '行動を決める' }).click()
   const result = page.getByRole('status').filter({ hasText: '行動' })
   await expect(result).toContainText('1')
-  await expect(result).toContainText('そのまま')
+  await expect(result).toContainText('通過')
 
   // 観測の CSV でまとめて決め, 結果の一覧から開き直す (範囲の外の 1 件は元の制御に戻す)
   const observations = path.resolve(import.meta.dirname, '.work', 'observations.csv')
@@ -1247,8 +1247,8 @@ test('骨組みの学習が実験の中に書き出した方策の一式を, 実
   await page.getByLabel(/^観測のファイル \(/).fill(observations)
   await page.getByRole('button', { name: 'まとめて決める' }).click()
   const bars = page.getByRole('list', { name: '守りの結果ごとの件数' })
-  await expect(bars).toContainText('そのまま1 件', { timeout: 30_000 })
-  await expect(bars).toContainText('元の制御に戻した1 件')
+  await expect(bars).toContainText('通過1 件', { timeout: 30_000 })
+  await expect(bars).toContainText('元の制御に引き渡し1 件')
   await page.goto('/results')
   await page
     .locator('section', { has: page.getByRole('heading', { name: '方策の結果' }) })
@@ -1256,7 +1256,7 @@ test('骨組みの学習が実験の中に書き出した方策の一式を, 実
     .first()
     .click()
   await expect(page.getByRole('table', { name: '観測ごとの行動と守りの結果の表' })).toContainText(
-    '元の制御に戻した',
+    '元の制御に引き渡し',
   )
 
   // 一覧では登録済みと出る
@@ -1475,7 +1475,7 @@ test('値段の一式を場所で登録して推論し, 選んだ値段と利益
   }
 })
 
-test('需要の一式を場所で登録して推論し, 発注の数と見込みの損の比べと上限に当たった商品を見て, 損と上限を変えると発注の数が変わる', async ({
+test('需要の一式を場所で登録して推論し, 発注の数と見込みの損の比べと上限に到達した商品を見て, 損と上限を変えると発注の数が変わる', async ({
   page,
 }) => {
   const root = path.resolve(import.meta.dirname, '.work', 'demand')
@@ -1543,7 +1543,7 @@ test('需要の一式を場所で登録して推論し, 発注の数と見込み
       Object.values(orders).reduce((total, value) => total + value, 0)
     expect(sum(after)).toBeGreaterThan(sum(before))
 
-    // 上限を 1 にすると, 上限を超える商品は 1 で切り, 上限に当たった商品として数える
+    // 上限を 1 にすると, 上限を超える商品は 1 で切り, 上限に到達した商品として数える
     await page.goto(`/bundles/${bundle.id}`)
     await page.getByLabel(/^発注の数を決める日ごとの記録の表/).fill(daily)
     await page.getByLabel(/^品切れの損/).fill('9')
@@ -1554,13 +1554,13 @@ test('需要の一式を場所で登録して推論し, 発注の数と見込み
     expect(capped).toBeGreaterThan(0)
     await expect(
       page
-        .getByText('上限に当たった商品', { exact: true })
+        .getByText('上限に到達した商品', { exact: true })
         .locator('xpath=following-sibling::dd[1]'),
     ).toContainText(`${capped} 商品`)
     const limited = await ordersOf()
     for (const value of Object.values(limited)) expect(value).toBeLessThanOrEqual(1)
     await expect(
-      page.getByRole('table', { name: /^発注の数/ }).getByText('上限に当たった', { exact: true }),
+      page.getByRole('table', { name: /^発注の数/ }).getByText('上限に到達', { exact: true }),
     ).toHaveCount(capped)
     await expect(page.getByRole('heading', { name: /^意思決定/ })).toHaveCount(0)
   } finally {
