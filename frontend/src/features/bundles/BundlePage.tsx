@@ -1849,7 +1849,7 @@ export function BundlePage() {
       )}
       {problemNote && (
         <p role="status" className="mb-4 text-sm text-ink-2">
-          選んだ問題をつながずに{arrival?.registered ? '登録' : '作'}りました: {problemNote}
+          選んだ問題をつながずに{arrival?.registered ? '登録しました' : '作りました'}: {problemNote}
         </p>
       )}
       {problemLinked && (
