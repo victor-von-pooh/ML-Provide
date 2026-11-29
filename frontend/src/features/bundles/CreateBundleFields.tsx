@@ -57,7 +57,9 @@ export function ProcedureFields({
         {entry && (
           <p className="mt-1 text-xs text-ink-3">
             始まり: {entry.start === 'noise' ? '雑音' : '渡した番号の並び'}
-            {entry.time ? '. モデルに時刻も渡す (入力の出どころに「手順の時刻」が要る)' : ''}
+            {entry.time
+              ? '. モデルに時刻も渡します (入力の出どころに「手順の時刻」が要ります)'
+              : ''}
           </p>
         )}
       </div>

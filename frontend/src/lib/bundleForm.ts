@@ -178,12 +178,10 @@ export function buildInputs(
     }
     if (inputs.has(name)) problems.push(`入力の名前 ${name} が重なっています`)
     if (noData && !NOISE_SOURCES.includes(row.source))
-      problems.push(
-        `雑音だけの一式の入力 ${name} の出どころは, 手順の中身か手順の時刻にしてください`,
-      )
+      problems.push(`雑音だけの一式の入力 ${name} の出どころは手順の中身か手順の時刻にしてください`)
     if (!stepped && NOISE_SOURCES.includes(row.source))
       problems.push(
-        `入力 ${name} の出どころの手順の中身と時刻は, 繰り返しの手順を選んだ一式だけで使えます. 手順を選ぶか, 出どころを表の列か中身にしてください`,
+        `入力 ${name} の出どころの手順の中身と時刻は繰り返しの手順を選んだ一式だけで使えます. 手順を選ぶか, 出どころを表の列か中身にしてください`,
       )
     if (ids.some((value) => !isIntegerText(value)))
       problems.push(`入力 ${name} の足した番号は整数で書いてください`)
@@ -198,12 +196,12 @@ export function buildInputs(
 
 /** 引用符で始まるのに JSON の文字として読めない設定の誤りの文 */
 function quotedProblem(name: string): string {
-  return `手順の設定 ${name} は, 引用符で囲んだ全体を JSON の文字として書いてください (閉じた引用符の後ろに何も付けない. 中の " と \\ は \\" と \\\\)`
+  return `手順の設定 ${name} は引用符で囲んだ全体を JSON の文字として書いてください (閉じた引用符の後ろに何も付けない. 中の " と \\ は \\" と \\\\)`
 }
 
 /** [ か { で始まるのに JSON の配列か辞書として読めない設定の誤りの文 */
 function nestedProblem(name: string): string {
-  return `手順の設定 ${name} は, 配列か辞書なら全体を JSON の決まりで書いてください ([1, 2] や {"a": 1}. 辞書の名前と文字は " で囲む). [ か { で始まる文字は "[a" のように引用符で囲みます`
+  return `手順の設定 ${name} は配列か辞書なら全体を JSON の決まりで書いてください ([1, 2] や {"a": 1}. 辞書の名前と文字は " で囲む). [ か { で始まる文字は "[a" のように引用符で囲みます`
 }
 
 /** 設定の値の文の誤り (無ければ空) */

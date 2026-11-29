@@ -77,7 +77,7 @@ export function placeText(record: PretrainedRecord): string {
       record.pinned_revision ? ` @ ${record.pinned_revision}` : ''
     }) から読む`
   }
-  return '一式の重みに写した'
+  return '一式の重みに写し済み'
 }
 
 /** ライセンスの文 (再配布できないものと不明なものは注意) */

@@ -276,7 +276,7 @@ export function BundlesPage() {
       )}
       {shown && shown.length > 0 && hidden > 0 && (
         <p className="mt-2 text-xs text-ink-3">
-          選んだ問題の一式でないもの ({hidden.toLocaleString()} 件) は, 全ての一式を出すと出ます.
+          選んだ問題の一式でないもの ({hidden.toLocaleString()} 件) は全ての一式を出すと出ます.
         </p>
       )}
       {dialog === 'register' && (

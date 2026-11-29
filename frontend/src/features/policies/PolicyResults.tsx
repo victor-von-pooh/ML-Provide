@@ -315,7 +315,7 @@ export function PolicyResultPage() {
             <Button
               variant="danger"
               icon={Trash2}
-              onClick={() => window.confirm('この結果を消しますか?') && remove.mutate()}
+              onClick={() => window.confirm('この結果を消しますか') && remove.mutate()}
             >
               消す
             </Button>

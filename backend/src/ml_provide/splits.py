@@ -212,7 +212,7 @@ def split_bundle(path: Path) -> Optional[str]:
         or bundle.from_noise
     )
     if special or bundle.kind not in TABLE_KINDS:
-        return "テスト用の分割を選べるのは, 表と時系列の一式だけです"
+        return "テスト用の分割を選べるのは表と時系列の一式だけです"
 
     return None
 
@@ -277,7 +277,7 @@ def search_test_split(entry: dict[str, Any]) -> dict[str, Any]:
         return found
     if info.get("format_version") != 1:
         found["reason"] = (
-            "テスト用の分割を選べるのは, 版 1 のデータセットだけです"
+            "テスト用の分割を選べるのは版 1 のデータセットだけです"
         )
         return found
 
@@ -382,7 +382,7 @@ def result_source(
             found["split"] != split.get("name")
         ):
             raise ValueError(
-                "一式の実験が指すデータセットが, 推論したときの分割の"
+                "一式の実験が指すデータセットが推論したときの分割の"
                 "データセットと違います. 分割を選んで推論し直してください"
             )
         source: Union[Path, dict[str, str]] = {

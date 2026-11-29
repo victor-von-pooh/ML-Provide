@@ -181,7 +181,7 @@ describe('群分けの一式の画面', () => {
     show()
     expect(await screen.findByText(/列の符号化と群の中心/)).toBeInTheDocument()
     expect(screen.getByText('spend, region')).toBeInTheDocument()
-    expect(screen.getByText(/2 個 \(学習で 40 行を分けた/)).toBeInTheDocument()
+    expect(screen.getByText(/2 個 \(学習で 40 行を分けました/)).toBeInTheDocument()
     expect(screen.getByText(/100.0 % が実験と同じ群/)).toBeInTheDocument()
     expect(screen.queryByText('モデルの入力')).not.toBeInTheDocument()
     expect(screen.queryByText('読み込み')).not.toBeInTheDocument()

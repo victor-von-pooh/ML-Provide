@@ -63,13 +63,13 @@ export function ExplainCard({ result, bundleAlive }: { result: Result; bundleAli
                 </span>
                 <span className="tabular-nums text-right text-sm text-ink-2">
                   {item.kind === 'time'
-                    ? '求めない'
+                    ? '求めません'
                     : item.effect == null
-                      ? '予測できなくなる'
+                      ? '予測できなくなります'
                       : formatValue(item.effect, explanation.measure === 'probability')}
                   {item.lost > 0 && (
                     <span className="block text-xs text-warning-text">
-                      {Math.round(item.lost).toLocaleString()} 行が予測できなくなる
+                      {Math.round(item.lost).toLocaleString()} 行が予測できなくなります
                     </span>
                   )}
                 </span>

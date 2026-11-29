@@ -113,7 +113,7 @@ export function RowReasonCard({
                   </span>
                   <span className="tabular-nums text-right text-sm text-ink-2">
                     {item.effect === null
-                      ? '求められない'
+                      ? '求められません'
                       : `${effect > 0 ? '+' : ''}${formatValue(effect, probability)}`}
                   </span>
                 </li>
@@ -128,7 +128,7 @@ export function RowReasonCard({
           <p className="mt-2 text-xs text-ink-3">
             その列の値を比べる行の値に替えたときの予測の{unit}の変わり方 (この行と比べる{' '}
             {(data.rows - 1).toLocaleString()} 行, 列ごとに {data.repeats} 回の平均).
-            正ならこの行の値が予測を上げた. 列ごとに 1 つずつ替えて求めるので,
+            正ならこの行の値が予測を上げています. 列ごとに 1 つずつ替えて求めるので,
             足しても予測にはならず, 原因の強さでもありません.
           </p>
         </section>

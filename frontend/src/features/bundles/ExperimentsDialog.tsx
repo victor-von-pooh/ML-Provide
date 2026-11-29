@@ -115,7 +115,7 @@ export function ExperimentsDialog({
       {kind === 'bundle' && project !== null && chosen !== null && (
         <p className="mb-3 text-xs text-ink-3">
           選んだ問題 {chosen} の実験から登録した一式は, 登録と同時にその問題につなぎます (つなぐと,
-          問題の設定を直したときに推論の段階が古いと判定されます). 他の問題の実験の一式は,
+          問題の設定を直したときに推論の段階が古いと判定されます). 他の問題の実験の一式は
           つながずに登録します.
         </p>
       )}

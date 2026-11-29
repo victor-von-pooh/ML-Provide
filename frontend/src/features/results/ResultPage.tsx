@@ -1004,7 +1004,7 @@ export function ResultPage() {
             <Button
               variant="danger"
               icon={Trash2}
-              onClick={() => window.confirm('この結果を消しますか?') && remove.mutate()}
+              onClick={() => window.confirm('この結果を消しますか') && remove.mutate()}
             >
               消す
             </Button>
@@ -1110,18 +1110,18 @@ export function ResultPage() {
                   : ranking
                     ? '並べた利用者'
                     : grouped
-                      ? '割り当てた'
+                      ? '割り当てた行の数'
                       : anomaly
-                        ? '度合いを出した'
+                        ? '度合いを出した行の数'
                         : uplift
-                          ? '効果を見積もった'
+                          ? '効果を見積もった行の数'
                           : priced
-                            ? '売れた数を予測した'
+                            ? '売れた数を予測した行の数'
                             : demand
-                              ? '需要を予測した'
+                              ? '需要を予測した商品の数'
                               : column
-                                ? '予測した'
-                                : '推論した'
+                                ? '予測した行の数'
+                                : '推論した行の数'
               }
               value={summary.predicted.toLocaleString()}
             />
@@ -1132,18 +1132,18 @@ export function ResultPage() {
                   : ranking
                     ? '並べられなかった利用者'
                     : grouped
-                      ? '割り当てられなかった'
+                      ? '割り当てられなかった行の数'
                       : anomaly
-                        ? '度合いを出せなかった'
+                        ? '度合いを出せなかった行の数'
                         : uplift
-                          ? '効果を出せなかった'
+                          ? '効果を出せなかった行の数'
                           : priced
-                            ? '予測できなかった'
+                            ? '予測できなかった行の数'
                             : demand
-                              ? '需要を予測できなかった'
+                              ? '需要を予測できなかった商品の数'
                               : column
-                                ? '予測しなかった'
-                                : '推論しなかった'
+                                ? '予測しなかった行の数'
+                                : '推論しなかった行の数'
               }
               value={summary.skipped.toLocaleString()}
             />

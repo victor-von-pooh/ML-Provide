@@ -9,7 +9,7 @@ import { useStage } from '../../lib/stage'
 
 /** 書き戻す前の確かめ (登録した場所のファイルを書き換えるため) */
 const SAVE_CONFIRM =
-  '一式の外れ方の記録を, この実績で測り直したものに書き換えます (登録した場所の inference.yaml を書き換えます. 学習の実験の中の一式は実験を書き換えず, 推論の段階の置き場に写してから書き戻します. 一式の画面で作ったときの記録に戻せます). 書き戻しますか?'
+  '一式の外れ方の記録を, この実績で測り直したものに書き換えます. 登録した場所の inference.yaml を書き換えます. 学習の実験の中の一式は実験を書き換えず, 推論の段階の置き場に写してから書き戻します. 一式の画面で作ったときの記録に戻せます. 書き戻しますか'
 
 /** 測り直しの入力 (何段先までと時刻の列, 分ける列. 測らなければ空) */
 interface Inputs {
@@ -168,7 +168,7 @@ export function RemeasureCard({
             }}
             className="h-8 rounded-lg border border-line bg-surface px-2"
           >
-            <option value="">分けない</option>
+            <option value="">分けない (全ての行を 1 つにまとめる)</option>
             {groupColumns.map((column) => (
               <option key={column} value={column}>
                 {column}
@@ -185,7 +185,7 @@ export function RemeasureCard({
       {error && <ErrorBox error={error} />}
       {!shown && !error && (
         <p className="text-sm text-ink-3">
-          意思決定は, 一式を作るときに測った予測の外れ方 (確率の当たり具合) を前提にします.
+          意思決定は一式を作るときに測った予測の外れ方 (確率の当たり具合) を前提にします.
           この入力の実際の値で, その記録がまだ当たっているかを確かめ,
           外れていれば測り直して一式に書き戻せます.
         </p>

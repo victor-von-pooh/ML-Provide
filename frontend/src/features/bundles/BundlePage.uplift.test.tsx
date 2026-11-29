@@ -170,7 +170,7 @@ describe('効果の一式の画面', () => {
     expect(screen.getByText('coupon')).toBeInTheDocument()
     expect(screen.getByText(/8 件 \(実験の評価は上位 30 %\)/)).toBeInTheDocument()
     expect(screen.getByText(/効果が正の行 89.0 %/)).toBeInTheDocument()
-    expect(screen.getByText(/100.0 % が実験の効果と合う/)).toBeInTheDocument()
+    expect(screen.getByText(/100.0 % が実験の効果と合います/)).toBeInTheDocument()
     expect(screen.queryByText('モデルの入力')).not.toBeInTheDocument()
     expect(screen.queryByText('読み込み')).not.toBeInTheDocument()
     expect(screen.queryByText(/学習に使う列/)).not.toBeInTheDocument()

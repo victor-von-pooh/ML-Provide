@@ -153,7 +153,7 @@ REMEASURE_INPUT = (
 
 # 分割の結果に列の効きと 1 行の理由を求めたときの文
 SPLIT_UNEXPLAINED = (
-    "元のデータセットの分割の結果は, 前処理の前の列が無いので, 列の効きと"
+    "元のデータセットの分割の結果は前処理の前の列が無いので, 列の効きと"
     "行ごとの理由を求めません"
 )
 
@@ -1061,7 +1061,7 @@ def noise_source(
     # 件数と種は雑音だけの一式だけ (データの代わりに受け取るもの)
     if not bundle.from_noise:
         raise HTTPException(
-            400, "件数と種で推論できるのは, データセットを持たない"
+            400, "件数と種で推論できるのはデータセットを持たない"
             "雑音だけの一式だけです"
         )
     if body.source or body.texts is not None:
@@ -1204,7 +1204,7 @@ def rank_request(
     path: Optional[Path] = None
     if body.users is not None and body.source:
         raise HTTPException(
-            400, "利用者は, 書くか表のファイルかのどちらかで渡してください"
+            400, "利用者は書くか表のファイルかのどちらかで渡してください"
         )
     if body.users is not None:
         source: Any = [user.strip() for user in body.users if user.strip()]
@@ -2291,7 +2291,7 @@ def read_meta(place: Path) -> dict[str, Any]:
     newest = ml_inference.RESULT_FORMAT_VERSION
     if not isinstance(version, int) or version > newest:
         raise NewerResult(
-            f"format_version {version} の結果は, 推論の段階の ML-Inference "
+            f"format_version {version} の結果は推論の段階の ML-Inference "
             f"(結果の形の版 {newest} まで) では読めません"
         )
 
@@ -2900,7 +2900,7 @@ def get_rows(
         raise HTTPException(400, "群で絞れるのは群分けの結果だけです")
     if far is not None and not has_far(meta):
         raise HTTPException(
-            400, "遠さで絞れるのは, 群の中心から遠い行の上限を持つ群分けの"
+            400, "遠さで絞れるのは群の中心から遠い行の上限を持つ群分けの"
             "結果だけです"
         )
     frame = read_frame(place, meta)
@@ -3187,7 +3187,7 @@ def explain_result(request: Request, result_id: str) -> dict[str, Any]:
     require_column(meta)
     if meta.get("forecast"):
         raise HTTPException(
-            400, "何段も先の予測の結果は, 列の効きを求めません (並べ替えて"
+            400, "何段も先の予測の結果は列の効きを求めません (並べ替えて"
             "推論し直すのは 1 つ先の予測のため)"
         )
     if meta.get("split"):
@@ -3199,7 +3199,7 @@ def explain_result(request: Request, result_id: str) -> dict[str, Any]:
     if not source or not Path(source).exists():
         raise HTTPException(
             400, "入力のファイルが無いので求められません (書いた文の結果は"
-            "求めない)"
+            "求めません). 入力のファイルを選んで推論し直してください"
         )
 
     # 推論を繰り返すので, 推論と同じく 1 つずつ
@@ -3253,11 +3253,11 @@ def explain_row(
     require_column(meta)
     if meta.get("kind") not in ("table", "timeseries"):
         raise HTTPException(
-            400, "行ごとの理由は, 表と時系列の一式の結果だけで求めます"
+            400, "行ごとの理由は表と時系列の一式の結果だけで求めます"
         )
     if meta.get("forecast"):
         raise HTTPException(
-            400, "何段も先の予測の結果は, 行ごとの理由を求めません (並べ替えて"
+            400, "何段も先の予測の結果は行ごとの理由を求めません (並べ替えて"
             "推論し直すのは 1 つ先の予測のため)"
         )
     if meta.get("split"):
@@ -3266,7 +3266,7 @@ def explain_row(
     if not source or not Path(source).exists():
         raise HTTPException(
             400, "入力のファイルが無いので求められません (書いた文の結果は"
-            "求めない)"
+            "求めません). 入力のファイルを選んで推論し直してください"
         )
     frame = read_frame(place, meta)
     if row >= len(frame):
@@ -3403,7 +3403,7 @@ def check_guard_kind(
     )
     raise HTTPException(
         400, f"問題の守る指標「{(guard or {}).get('name')}」が数える量"
-        f" ({described}) は, この結果の意思決定の型では数えられません. "
+        f" ({described}) はこの結果の意思決定の型では数えられません. "
         "意思決定の型を問題に合わせて決め直すか, 問題の守る"
         "指標を選び直してください"
     )
