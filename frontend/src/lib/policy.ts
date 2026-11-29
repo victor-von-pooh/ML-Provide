@@ -2,7 +2,7 @@ import type { PolicyAct, PolicySpace } from '../api/types'
 
 /** 守りの結果の名前 */
 export const STATUS_LABELS: Record<PolicyAct['status'], string> = {
-  ok: 'そのまま',
+  ok: '通過',
   clipped: '範囲内に補正',
   fallback: '決めた行動に切り替え',
   stop: '停止',

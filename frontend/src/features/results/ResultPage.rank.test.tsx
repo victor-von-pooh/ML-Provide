@@ -125,7 +125,7 @@ describe('並べるの結果の画面', () => {
       ),
     ).toBeInTheDocument()
     expect(screen.getByText('並べた利用者')).toBeInTheDocument()
-    expect(screen.getAllByText('並べられなかった利用者')).toHaveLength(2)
+    expect(screen.getAllByText('並べ不可の利用者')).toHaveLength(2)
     expect(screen.getByText('2 件')).toBeInTheDocument()
 
     // 評価と使った表

@@ -187,7 +187,7 @@ describe('需要の結果の画面', () => {
     expect(glossary).toHaveTextContent('前の 7 日に売れた数の合計')
     expect(glossary).toHaveTextContent('実際の損は発注の後の売れた数で確かめて')
 
-    // 見込みの損の比べと上限に当たった商品
+    // 見込みの損の比べと上限に到達した商品
     expect(screen.getByText('水準 τ', { selector: 'dt.text-ink-2' }).nextSibling).toHaveTextContent(
       '0.9',
     )
@@ -195,7 +195,7 @@ describe('需要の結果の画面', () => {
     expect(screen.getByText('前の期間と同じ数の発注の見込みの損').nextSibling).toHaveTextContent(
       '30 (この決め方なら 12.5. 2 商品. 差 17.5, 比 0.4167 倍)',
     )
-    expect(screen.getByText('上限に当たった商品').nextSibling).toHaveTextContent('1 商品')
+    expect(screen.getByText('上限に到達した商品').nextSibling).toHaveTextContent('1 商品')
     expect(screen.getByText(/見込みの損の和は 12.5/)).toBeInTheDocument()
     expect(screen.queryByText(/学んだ水準の範囲の外なので/)).not.toBeInTheDocument()
 
@@ -214,7 +214,7 @@ describe('需要の結果の画面', () => {
     expect(valid).toHaveTextContent('0.8 倍')
     expect(test).toHaveTextContent('無し (前の期間と同じ数の発注の損が 0)')
 
-    // 発注の数の一覧 (上限に当たった商品に印)
+    // 発注の数の一覧 (上限に到達した商品に印)
     const list = await screen.findByRole('table', { name: /^発注の数/ })
     const [, first, second] = within(list).getAllByRole('row')
     expect(first).toHaveTextContent('r1_69')
@@ -226,7 +226,7 @@ describe('需要の結果の画面', () => {
     expect(second).not.toHaveTextContent('上限に到達')
     expect(orders).toHaveBeenCalledWith('r1', 0, 100)
     expect(screen.getByText('需要を予測した商品の数')).toBeInTheDocument()
-    expect(screen.getByText('発注の数の和 41, 上限に当たった 1 商品')).toBeInTheDocument()
+    expect(screen.getByText('発注の数の和 41, 上限に到達 1 商品')).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: '結論の決め方を変える' })).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: /意思決定/ })).not.toBeInTheDocument()
   })

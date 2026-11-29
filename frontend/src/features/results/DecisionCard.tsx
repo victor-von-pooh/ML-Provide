@@ -141,7 +141,7 @@ function GuardBox({ guard }: { guard: BacktestGuard }) {
         <dd className="tabular-nums">{guardAmount(guard, guard.value)}</dd>
         <dt>守る線</dt>
         <dd className="tabular-nums">{guardLine(guard)}</dd>
-        <dt>守れたか</dt>
+        <dt>達成か</dt>
         <dd className={tone}>{guardVerdict(guard)}</dd>
       </dl>
       {guard.note && <p className="mt-1 text-xs text-ink-2">{guard.note}</p>}

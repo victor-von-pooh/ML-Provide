@@ -65,7 +65,7 @@ describe('方策の結果の画面', () => {
         .getAllByRole('listitem')
         .map((item) => item.textContent),
     ).toEqual([
-      'そのまま2 件',
+      '通過2 件',
       '範囲内に補正0 件',
       '決めた行動に切り替え0 件',
       '停止0 件',
