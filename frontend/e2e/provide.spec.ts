@@ -1363,7 +1363,7 @@ test('効果の一式を場所で登録して推論し, 効果の上位から配
     await page.getByRole('button', { name: '推論する' }).click()
     // 頭の要約の札に配る件数が出て, 結論と表は「くわしく見る」に畳んである
     const brief = page.getByRole('region', { name: '要約' })
-    await expect(brief).toContainText('効果の高い 5 件に配る案です.', { timeout: 30_000 })
+    await expect(brief).toContainText('効果の高い 5 行に配る案です.', { timeout: 30_000 })
     await expect(brief).toContainText(/当てになります|当てになりません|確かめられません/)
     await expect(page.getByText(/^40 行のうち 39 行の効果/)).toBeHidden()
     await page.getByText('くわしく見る', { exact: true }).click()
@@ -1395,7 +1395,7 @@ test('効果の一式を場所で登録して推論し, 効果の上位から配
     await page.getByLabel(/^配る数の上限/).fill('2')
     await page.getByRole('button', { name: '推論する' }).click()
     await expect(page.getByRole('region', { name: '要約' })).toContainText(
-      '効果の高い 2 件に配る案です.',
+      '効果の高い 2 行に配る案です.',
       { timeout: 30_000 },
     )
     await page.getByText('くわしく見る', { exact: true }).click()

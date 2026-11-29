@@ -250,7 +250,7 @@ describe('効果の結果の画面', () => {
 
 /** 要約の札の当てになるかの欄 */
 function verdictRow(): HTMLElement {
-  return screen.getByText('当てになるか').nextElementSibling as HTMLElement
+  return screen.getByText('確かさ').nextElementSibling as HTMLElement
 }
 
 describe('効果の結果の要約の札', () => {
@@ -261,10 +261,10 @@ describe('効果の結果の要約の札', () => {
   it('テストも数え直しも 0 より大きければ, 当てになると出して専門の語と表を畳む', async () => {
     renderPage()
     const card = await screen.findByRole('region', { name: '要約' })
-    expect(within(card).getByText('効果の高い 2 件に配る案です.')).toBeInTheDocument()
+    expect(within(card).getByText('効果の高い 2 行に配る案です.')).toBeInTheDocument()
     expect(verdictRow()).toHaveAttribute('data-verdict', 'reliable')
     expect(verdictRow()).toHaveTextContent(
-      '当てになります. テストで確かめると, でたらめに配るより良く (Qini の係数 0.200), 渡した表で数え直しても同じでした (0.500).',
+      '当てになります. 分けて残した行で確かめると, でたらめに配るより良い結果でした, 渡した表で数え直しても同じでした.',
     )
     expect(within(card).getByText(/^配る前に少数の人で試験をして, 実際の効果/)).toBeInTheDocument()
     // 結論と実験の評価は「くわしく見る」に畳む (閉じている)
@@ -273,6 +273,8 @@ describe('効果の結果の要約の札', () => {
     expect(fold).toContainElement(screen.getByRole('region', { name: '結論' }))
     expect(fold).toContainElement(screen.getByRole('table', { name: /^実験の評価/ }))
     expect(card).not.toContainElement(screen.getByRole('region', { name: '結論' }))
+    // 専門の語と係数は札に出さない (「くわしく見る」の表にある)
+    expect(card).not.toHaveTextContent('Qini')
     expect(verdictRow()).not.toHaveTextContent('当てになりません')
   })
 
@@ -290,7 +292,7 @@ describe('効果の結果の要約の札', () => {
     await screen.findByRole('region', { name: '要約' })
     expect(verdictRow()).toHaveAttribute('data-verdict', 'unreliable')
     expect(verdictRow()).toHaveTextContent(
-      '当てになりません. テストで確かめると, でたらめに配るより良くなく (Qini の係数 -0.118), 渡した表で数え直すと良く (0.500).',
+      '当てになりません. 分けて残した行で確かめると, でたらめに配るより良くない結果でした, 渡した表で数え直すと良い結果でした.',
     )
     expect(screen.getByText(/^配る前に少数の人で試験をして効果を確かめるか/)).toBeInTheDocument()
     expect(verdictRow()).not.toHaveTextContent('当てになります')
@@ -307,7 +309,7 @@ describe('効果の結果の要約の札', () => {
     renderPage()
     await screen.findByRole('region', { name: '要約' })
     expect(verdictRow()).toHaveAttribute('data-verdict', 'unreliable')
-    expect(verdictRow()).toHaveTextContent('渡した表で数え直すと良くなく (-0.024)')
+    expect(verdictRow()).toHaveTextContent('渡した表で数え直すと良くない結果でした')
     expect(verdictRow()).not.toHaveTextContent('当てになります')
   })
 
@@ -325,12 +327,44 @@ describe('効果の結果の要約の札', () => {
     expect(verdictRow()).not.toHaveTextContent('当てになりません')
   })
 
+  it('テストだけ測れていて 0 より大きければ, 当てになると出し, その行だけで確かめたと添える', async () => {
+    shown = {
+      ...result,
+      summary: { ...result.summary!, measured: null },
+    } as Result
+    renderPage()
+    await screen.findByRole('region', { name: '要約' })
+    expect(verdictRow()).toHaveAttribute('data-verdict', 'reliable')
+    expect(verdictRow()).toHaveTextContent(
+      '渡した表での数え直しは無いので, 分けて残した行だけで確かめました.',
+    )
+    expect(verdictRow()).not.toHaveTextContent('当てになりません')
+  })
+
+  it('数え直しだけ測れていて 0 以下なら, 当てにならないと出し, その値だけで確かめたと添える', async () => {
+    shown = {
+      ...result,
+      summary: {
+        ...result.summary!,
+        evaluations: {},
+        measured: { ...(result.summary as UpliftSummary).measured!, qini: -0.024 },
+      },
+    } as Result
+    renderPage()
+    await screen.findByRole('region', { name: '要約' })
+    expect(verdictRow()).toHaveAttribute('data-verdict', 'unreliable')
+    expect(verdictRow()).toHaveTextContent(
+      '分けて残した行の結果は無いので, 渡した表で数え直した値だけで確かめました.',
+    )
+    expect(verdictRow()).not.toHaveTextContent('当てになります')
+  })
+
   it('配る判断が無い結果は, 配る件数を決めていないと出す', async () => {
     shown = { ...result, decision: null } as Result
     renderPage()
     const card = await screen.findByRole('region', { name: '要約' })
     expect(
-      within(card).getByText(/3 件の効果を見積もりました. 配る件数は決めていません./),
+      within(card).getByText(/3 行の効果を見積もりました. 配る行は決めていません./),
     ).toBeInTheDocument()
   })
 })

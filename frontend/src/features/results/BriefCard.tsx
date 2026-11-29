@@ -10,7 +10,7 @@ const VERDICT_TONES: Record<Verdict, string> = {
   unknown: 'text-ink-2',
 }
 
-/** 結果の画面の頭の 3 行の要約 (何を決めたか, 当てになるか, 次にすること) */
+/** 結果の画面の頭の 3 行の要約 (決めたこと, 確かさ, 次の手) */
 export function BriefCard({ brief }: { brief: Brief }) {
   const head = VERDICT_LABELS[brief.verdict]
   // 理由の文は判定の言葉から始まるので, 言葉だけ色を付けて続きを並べる
@@ -18,14 +18,14 @@ export function BriefCard({ brief }: { brief: Brief }) {
   return (
     <Card title="要約">
       <dl className="grid grid-cols-[7rem_1fr] gap-x-3 gap-y-2 text-base">
-        <dt className="text-sm text-ink-2">何を決めたか</dt>
+        <dt className="text-sm text-ink-2">決めたこと</dt>
         <dd>{brief.decided}</dd>
-        <dt className="text-sm text-ink-2">当てになるか</dt>
+        <dt className="text-sm text-ink-2">確かさ</dt>
         <dd data-verdict={brief.verdict}>
           <strong className={clsx('font-semibold', VERDICT_TONES[brief.verdict])}>{head}</strong>
           {rest}
         </dd>
-        <dt className="text-sm text-ink-2">次にすること</dt>
+        <dt className="text-sm text-ink-2">次の手</dt>
         <dd>{brief.next}</dd>
       </dl>
     </Card>
