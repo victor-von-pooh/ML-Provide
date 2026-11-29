@@ -155,7 +155,7 @@ export function DemandEvaluationsView({
   )
 }
 
-/** 見込みの損の比べ (発注の判断のまとめ, 上限に当たった商品, 判断の文と前提) */
+/** 見込みの損の比べ (発注の判断のまとめ, 上限に到達した商品, 判断の文と前提) */
 function CostCard({ result, decided }: { result: Result; decided: OrderDecisionSummary | null }) {
   return (
     <Card title="見込みの損の比べ">
@@ -201,7 +201,7 @@ function CostCard({ result, decided }: { result: Result; decided: OrderDecisionS
                 '前の期間の記録の揃う商品が無いので, 比べられません'
               )}
             </dd>
-            <dt className="text-ink-2">上限に当たった商品</dt>
+            <dt className="text-ink-2">上限に到達した商品</dt>
             <dd>
               <span className="tabular-nums font-semibold">
                 {formatNumber(decided.capped)} 商品
@@ -423,11 +423,7 @@ function OrdersCard({ result, decided }: { result: Result; decided: OrderDecisio
                           <span className="font-semibold">{formatNumber(row.order)}</span>
                         </NumberCell>
                         <td className="px-3 py-1.5 text-xs whitespace-nowrap">
-                          {row.capped ? (
-                            <span className="text-warning-text">上限に当たった</span>
-                          ) : (
-                            ''
-                          )}
+                          {row.capped ? <span className="text-warning-text">上限に到達</span> : ''}
                         </td>
                         <NumberCell>{formatValue(row.expected_cost)}</NumberCell>
                         <NumberCell>{formatNumber(row.baseline_order)}</NumberCell>
@@ -464,7 +460,7 @@ function OrdersCard({ result, decided }: { result: Result; decided: OrderDecisio
             )
           )}
           <p className="px-4 pb-3 text-xs text-ink-3">
-            発注の数の大きい順です (上限に当たった商品が上に来ます). 前の期間の合計の無い商品は,
+            発注の数の大きい順です (上限に到達した商品が上に来ます). 前の期間の合計の無い商品は,
             前の期間と同じ数の発注を数えません
           </p>
         </div>

@@ -65,11 +65,11 @@ describe('方策の結果の画面', () => {
         .getAllByRole('listitem')
         .map((item) => item.textContent),
     ).toEqual([
-      'そのまま2 件',
-      '範囲に収めた0 件',
-      '決めた行動にした0 件',
-      '止めた0 件',
-      '元の制御に戻した1 件',
+      '通過2 件',
+      '範囲内に補正0 件',
+      '決めた行動に切り替え0 件',
+      '停止0 件',
+      '元の制御に引き渡し1 件',
     ])
     expect(screen.getByRole('link', { name: 'CSV' })).toHaveAttribute(
       'href',

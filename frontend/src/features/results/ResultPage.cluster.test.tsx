@@ -274,7 +274,7 @@ describe('群分けの結果の画面', () => {
       await screen.findByText('4 行のうち 3 行を 3 個の群に割り当てた (1 行は割り当てられず)'),
     ).toBeInTheDocument()
     expect(screen.getByText('割り当てた行の数')).toBeInTheDocument()
-    expect(screen.getByText('割り当てられなかった行の数')).toBeInTheDocument()
+    expect(screen.getByText('割り当て不可の行の数')).toBeInTheDocument()
     expect(screen.getByText('3 個')).toBeInTheDocument()
     expect(screen.getByText(/行ごとに最も近い群を出すので/)).toBeInTheDocument()
 
@@ -330,8 +330,8 @@ describe('群分けの結果の画面', () => {
     ).toEqual(['#', '群', '距離', '状態', '理由', 'customer', 'spend', 'region'])
     const body = within(table).getAllByRole('row').slice(1)
     expect(body[0]).toHaveTextContent('群 0')
-    expect(body[0]).toHaveTextContent('割り当てた')
-    expect(body[3]).toHaveTextContent('割り当てられず')
+    expect(body[0]).toHaveTextContent('割り当て済み')
+    expect(body[3]).toHaveTextContent('割り当て不可')
     expect(body[3]).toHaveTextContent(reason)
     expect(screen.queryByLabelText('判断で絞る')).not.toBeInTheDocument()
     expect(screen.queryByText('結論の決め方')).not.toBeInTheDocument()

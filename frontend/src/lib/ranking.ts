@@ -24,8 +24,8 @@ export const RANK_HEADINGS: Record<string, string> = {
 
 /** 並べた品物の表の状態の日本語の名前 */
 export const RANK_STATUS_LABELS: Record<string, string> = {
-  ok: '並べた',
-  skipped: '並べられず',
+  ok: '並べ済み',
+  skipped: '並べ不可',
 }
 
 /** 並べた品物の表で, 先に並べる列 (行の位置, 利用者, 順位, 品物, 点数, 状態, 理由) */

@@ -17,7 +17,7 @@ describe('守る指標の出し方', () => {
   it('割合は値も線も % で出す', () => {
     expect(guardAmount(base, base.value)).toBe('12.3 %')
     expect(guardLine(base)).toBe('10 % 以下')
-    expect(guardVerdict(base)).toBe('守れなかった')
+    expect(guardVerdict(base)).toBe('未達')
   })
 
   it('割合でない量は単位を添え, 大きな値は整数にする', () => {
@@ -28,9 +28,9 @@ describe('守る指標の出し方', () => {
 
   it('線が無いか数えなければそう書く', () => {
     expect(guardLine({ ...base, line: null })).toBe('無い')
-    expect(guardVerdict({ ...base, line: null, kept: null })).toBe('守る線が無いので決めません')
+    expect(guardVerdict({ ...base, line: null, kept: null })).toBe('判定不可 (守る線が無いため)')
     const uncounted = { ...base, counted: null, value: null, kept: null, note: '課題の場で数える' }
     expect(guardAmount(uncounted, uncounted.value)).toBe('–')
-    expect(guardVerdict(uncounted)).toBe('数えていない')
+    expect(guardVerdict(uncounted)).toBe('対象外')
   })
 })
