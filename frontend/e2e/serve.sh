@@ -14,7 +14,7 @@ rm -rf "$WORK"
 mkdir -p "$WORK"
 cd ../../backend
 
-# 問題の設定の見本 (総菜の作る量) を, 日々の売上の見本の列 (日付, 店, 売上) に合わせて保存する.
+# 問題の設定の見本 (総菜を作る量) を, 日々の売上の見本の列 (日付, 店, 売上) に合わせて保存する.
 # 今のやり方は前の週の同じ曜日と同じ量 (7 期前). 守る指標は欠品の率 (足りなかった行の割合) を
 # 1 割以下. 受け持ちを作るにした問題の設定も並べて保存する
 uv run python - "$WORK/problem" <<'PY'
@@ -23,7 +23,7 @@ import sys
 import ml_quest
 from ml_quest import example_problem
 
-problem = example_problem("総菜の作る量")
+problem = example_problem("総菜を作る量")
 for key, value in (
     ("information.columns", ["date", "shop", "sales"]),
     ("ml.parts.0.series_by", ["shop"]),
@@ -39,7 +39,7 @@ for key, value in (
 ml_quest.save_problem(problem, sys.argv[1])
 
 # 受け持ちを作る (画像) にした問題の設定 (推論の結論はまだ扱わない)
-other = example_problem("総菜の作る量")
+other = example_problem("総菜を作る量")
 other["ml"]["parts"] = [{}]
 for key in ("decision", "basis", "current"):
     other["action"].pop(key, None)

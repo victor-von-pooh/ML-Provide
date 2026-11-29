@@ -521,7 +521,7 @@ def test_experiments_list_v4_bundle(
         name="masks"
     )
     ml_quest.save_problem(
-        {**example_problem("総菜の作る量"),
+        {**example_problem("総菜を作る量"),
          "project": {"path": str(project.resolve())}},
         tmp_path / "pathfinder" / "problems" / "a"
     )

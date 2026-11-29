@@ -21,7 +21,7 @@ TOKEN = "test-token"
 # もの. 版 2 の shop_problem と同じ答え)
 SHOP_V1 = """
 format_version: 1
-name: 総菜の作る量
+name: 総菜を作る量
 created_at: "2026-11-17T21:30:00+09:00"
 updated_at: "2026-11-17T21:45:00+09:00"
 issue:
@@ -109,7 +109,7 @@ def shop_problem() -> dict[str, Any]:
         店ごとに売上を予測し, 量を決める問題の設定
     """
     # 品と客数の無い表. 系列は店だけ
-    problem = example_problem("総菜の作る量")
+    problem = example_problem("総菜を作る量")
     for key, value in (
         ("information.columns", ["date", "shop", "sales"]),
         ("ml.parts.0.series_by", ["shop"]),
@@ -508,7 +508,7 @@ def test_link_problems(client: TestClient, tmp_path: Path) -> None:
     # まとめる列 (総菜の店の列 store) が学習のデータに無い
     daily = next(b for b in added if "日々の売上" in b["name"])
     sozai = tmp_path / "sozai"
-    ml_quest.save_problem(example_problem("総菜の作る量"), sozai)
+    ml_quest.save_problem(example_problem("総菜を作る量"), sozai)
     linked = client.put(f"/api/bundles/{daily['id']}/problem", json={
         "path": str(sozai)
     }).json()["linked"]
@@ -525,7 +525,7 @@ def test_link_problems(client: TestClient, tmp_path: Path) -> None:
     # 機械学習を使わない問題の設定と, 無い場所は断る
     plain = tmp_path / "plain"
     ml_quest.save_problem(
-        ml_quest.answer(example_problem("総菜の作る量"), "ml.use", False),
+        ml_quest.answer(example_problem("総菜を作る量"), "ml.use", False),
         plain,
     )
     refused = client.put(url, json={"path": str(plain)})
@@ -649,7 +649,7 @@ def generate_problem() -> dict[str, Any]:
         受け持ちが作る (画像) の問題の設定
     """
     # 課題は見本のまま, 受け持ちは作り直し (意思決定は問わない)
-    problem = example_problem("総菜の作る量")
+    problem = example_problem("総菜を作る量")
     problem["ml"]["parts"] = [{}]
     for key in ("decision", "basis", "current"):
         problem["action"].pop(key, None)
