@@ -1,7 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import clsx from 'clsx'
 import { Download, RefreshCw, Trash2 } from 'lucide-react'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useNavigate, useParams } from 'react-router'
 
 import { useApi } from '../../api/client'
@@ -48,6 +48,7 @@ import { anomalySummary, triageSummary } from '../../lib/anomaly'
 import { resultK, treatSummary, upliftSummary } from '../../lib/uplift'
 import { priceDecisionSummary, priceSummary } from '../../lib/price'
 import { demandSummary, orderDecisionSummary } from '../../lib/demand'
+import { briefOf } from '../../lib/brief'
 import { groupColumns } from '../../lib/remeasure'
 import { rowReasonable } from '../../lib/rowReason'
 import { fromForm, toForm, type RulesForm } from '../../lib/rules'
@@ -66,6 +67,7 @@ import {
 } from './ClusterCards'
 import { DecisionCard } from './DecisionCard'
 import { ExplainCard } from './ExplainCard'
+import { BriefCard } from './BriefCard'
 import { RemeasureCard } from './RemeasureCard'
 import { RowReasonCard } from './RowReasonCard'
 import { RulesEditor } from './RulesEditor'
@@ -865,6 +867,17 @@ function ConcludeCard({ result }: { result: Result }) {
   )
 }
 
+/** 要約の下の, 専門の語と表の欄. fold のときは「くわしく見る」に畳む */
+function Folded({ fold, children }: { fold: boolean; children: ReactNode }) {
+  if (!fold) return <>{children}</>
+  return (
+    <details className="group rounded-xl border border-line bg-surface">
+      <summary className="cursor-pointer px-4 py-3 text-sm font-medium">くわしく見る</summary>
+      <div className="flex flex-col gap-4 p-4 pt-0">{children}</div>
+    </details>
+  )
+}
+
 /** 推論の結果 (結論の文, 内訳, まとめ, 予測の表) */
 export function ResultPage() {
   const api = useApi()
@@ -951,6 +964,8 @@ export function ResultPage() {
   // 需要の結果は商品ごとの先の期間の需要の分位点 (結論は分位点と実験の評価, 意思決定は水準 τ の分位点から在庫を引いた発注)
   const demand = demandSummary(data)
   const ordered = orderDecisionSummary(data)
+  // 頭の 3 行の要約 (効果の結果は専門の語と表を「くわしく見る」に畳む)
+  const brief = briefOf(data)
   const form = data.artifacts?.form ?? data.output_form ?? ''
   // 外れ方を種類ごとに分けられる列 (回帰と予測の一式の, 予測と判断と目的の列を除いた列)
   const target = bundle.data?.description?.target
@@ -999,34 +1014,38 @@ export function ResultPage() {
       {remove.error && <ErrorBox error={remove.error} />}
       <div className="flex flex-col gap-4">
         <OutputNotices target={data.target_info} warnings={data.pretrained_warnings} />
-        <Card title="結論">
-          <ul className="mb-4 flex flex-col gap-1 text-base">
-            {data.sentences.slice(0, overall).map((sentence) => (
-              <li key={sentence}>{sentence}</li>
-            ))}
-          </ul>
-          {/* まとめる列ごとの文 (下の表と同じ中身) は畳む */}
-          {overall < data.sentences.length && (
-            <details className="mb-4 text-sm text-ink-2">
-              <summary className="cursor-pointer">{data.rules?.group_by} ごとの文</summary>
-              <ul className="mt-1 flex flex-col gap-0.5">
-                {data.sentences.slice(overall).map((sentence) => (
-                  <li key={sentence}>{sentence}</li>
-                ))}
-              </ul>
-            </details>
-          )}
-          {uplift && (
-            <UpliftTerms
-              outcome={uplift.outcome}
-              k={resultK(data, uplift)}
-              learner={data.uplift?.learner}
-            />
-          )}
-          {priced && <PriceTerms cost={priced.cost} step={data.price?.step} />}
-          {demand && <DemandTerms horizon={demand.horizon} stock={demand.stock} />}
-          {summary && <DecisionBars counts={summary} />}
-        </Card>
+        {brief && <BriefCard brief={brief} />}
+        <Folded fold={!!uplift}>
+          <Card title="結論">
+            <ul className="mb-4 flex flex-col gap-1 text-base">
+              {data.sentences.slice(0, overall).map((sentence) => (
+                <li key={sentence}>{sentence}</li>
+              ))}
+            </ul>
+            {/* まとめる列ごとの文 (下の表と同じ中身) は畳む */}
+            {overall < data.sentences.length && (
+              <details className="mb-4 text-sm text-ink-2">
+                <summary className="cursor-pointer">{data.rules?.group_by} ごとの文</summary>
+                <ul className="mt-1 flex flex-col gap-0.5">
+                  {data.sentences.slice(overall).map((sentence) => (
+                    <li key={sentence}>{sentence}</li>
+                  ))}
+                </ul>
+              </details>
+            )}
+            {uplift && (
+              <UpliftTerms
+                outcome={uplift.outcome}
+                k={resultK(data, uplift)}
+                learner={data.uplift?.learner}
+              />
+            )}
+            {priced && <PriceTerms cost={priced.cost} step={data.price?.step} />}
+            {demand && <DemandTerms horizon={demand.horizon} stock={demand.stock} />}
+            {summary && <DecisionBars counts={summary} />}
+          </Card>
+          {uplift && <UpliftCards result={data} summary={uplift} />}
+        </Folded>
         {/* 決め直した後は, 使った決め方で編集を作り直す */}
         {readyModel && <p className="text-xs text-ink-2">{READY_UNSUPPORTED}</p>}
         {ranking && <p className="text-xs text-ink-2">{RANK_UNSUPPORTED}</p>}
@@ -1060,7 +1079,6 @@ export function ResultPage() {
           />
         )}
         {anomaly && <AnomalyCards result={data} summary={anomaly} />}
-        {uplift && <UpliftCards result={data} summary={uplift} />}
         {priced && <PriceCards result={data} summary={priced} />}
         {demand && <DemandCards result={data} summary={demand} />}
         {column && !readyModel && (
