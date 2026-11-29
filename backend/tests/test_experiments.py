@@ -96,7 +96,8 @@ def test_list_experiments(client: TestClient, tmp_path: Path) -> None:
 
     # 同じプロジェクトを記録した別の問題の設定は, 識別子だけの追加
     ml_quest.save_problem(
-        {**problem, "project": {"path": str(project.resolve())}},
+        {**problem, "name": "別の名前",
+         "project": {"path": str(project.resolve())}},
         problems / "e"
     )
 
@@ -109,6 +110,10 @@ def test_list_experiments(client: TestClient, tmp_path: Path) -> None:
     assert rows[0]["path"] == str(new.resolve())
     assert rows[0]["problem"] == problem["name"]
     assert rows[0]["problem_ids"] == ["b", "e"]
+    # 問題ごとの名前 (行の problem は最初の問題の名前)
+    assert rows[0]["problems"] == [
+        {"id": "b", "name": problem["name"]}, {"id": "e", "name": "別の名前"},
+    ]
 
     # 殻で選んだ問題の設定の識別子での, そのプロジェクトの実験の絞り込み
     for problem_id, count in [("b", 2), ("e", 2), ("a", 0), ("zz", 0)]:

@@ -1427,6 +1427,8 @@ export interface ExperimentRow {
   problem: string
   /** プロジェクトを記録した問題の設定の識別子 (置き場のディレクトリの名前) */
   problem_ids: string[]
+  /** 識別子ごとの問題の設定の名前 (`problem` は最初の問題の名前なので, 選んだ問題の名前はここから引く) */
+  problems: { id: string; name: string }[]
   /** 出力先からの実験の場所 (名前/日付/時刻) */
   experiment: string
   /** 一式の更新の時刻 */

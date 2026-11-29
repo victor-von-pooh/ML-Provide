@@ -19,7 +19,11 @@ const STATUSES: PolicyAct['status'][] = ['ok', 'clipped', 'fallback', 'stop', 'h
 
 /** 守りの結果ごとの件数の横棒 */
 export function StatusBars({ result }: { result: PolicyResult }) {
-  const most = Math.max(...STATUSES.map((status) => result.counts[status] ?? 0), 1)
+  // 棒の長さは全体に対する割合 (100 % が全幅)
+  const total = Math.max(
+    STATUSES.reduce((sum, status) => sum + (result.counts[status] ?? 0), 0),
+    1,
+  )
   return (
     <ul aria-label="守りの結果ごとの件数" className="flex flex-col gap-1.5">
       {STATUSES.map((status) => {
@@ -30,7 +34,7 @@ export function StatusBars({ result }: { result: PolicyResult }) {
             <span className="h-3 rounded bg-surface-2" aria-hidden>
               <span
                 className={clsx('block h-3 rounded', status === 'ok' ? 'bg-accent' : 'bg-warning')}
-                style={{ width: `${(count / most) * 100}%` }}
+                style={{ width: `${(count / total) * 100}%` }}
               />
             </span>
             <span className="tabular-nums text-right text-sm text-ink-2">
