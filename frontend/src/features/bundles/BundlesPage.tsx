@@ -7,6 +7,7 @@ import { useApi } from '../../api/client'
 import type { Bundle } from '../../api/types'
 import { PathPicker } from '../../components/PathPicker'
 import { Button, Card, EmptyState, ErrorBox, PageHeader, Spinner } from '../../components/common'
+import { belongsToProject } from '../../lib/bundleScope'
 import { formatNumber, KIND_LABELS, TASK_LABELS } from '../../lib/format'
 import { FORM_LABELS, isColumnOutput, ROLE_LABELS } from '../../lib/outputs'
 import { classesText } from '../../lib/ready'
@@ -71,10 +72,7 @@ export function BundlesPage() {
   }
   const filtering = project !== null && !showAll
   const shown = bundles.data?.filter(
-    (bundle) =>
-      !filtering ||
-      bundle.problem_id === project ||
-      (project !== null && (bundle.problem_ids ?? []).includes(project)),
+    (bundle) => !filtering || (project !== null && belongsToProject(bundle, project)),
   )
   const hidden = (bundles.data?.length ?? 0) - (shown?.length ?? 0)
   const register = useMutation({

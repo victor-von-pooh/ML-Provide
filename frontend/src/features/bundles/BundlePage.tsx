@@ -109,6 +109,7 @@ import { DecisionEditor } from '../results/DecisionEditor'
 import { RulesEditor } from '../results/RulesEditor'
 import { OutputNotices, OutputView } from './OutputView'
 import { useStage } from '../../lib/stage'
+import { belongsToProject } from '../../lib/bundleScope'
 import { ProblemCard } from './ProblemCard'
 
 /** 説明の 1 行 */
@@ -1769,6 +1770,12 @@ export function BundlePage() {
   const noProblem = (bundle.data?.uses_problem ?? listed?.uses_problem) === false
   // 殻で選んだ問題は, 一式の上に候補が無い場合の候補にする
   const { project, onProgressChange } = useStage()
+  // 開いた一式が選んだ問題の物か (一覧の行で, 一覧の絞りと同じ規則で調べる).
+  // 一覧を読めない間と読めなかったときは出さない (失敗でも前の値が残るので isError を見る)
+  const list = useQuery({ queryKey: ['bundles'], queryFn: api.bundles, enabled: project !== null })
+  const listedRow = list.isError ? undefined : list.data?.find((item) => item.id === id)
+  const otherProblem =
+    project !== null && listedRow !== undefined && !belongsToProject(listedRow, project)
   // 作るときに殻で選んだ問題をつなげなかった理由 (作った直後だけ)
   const location = useLocation()
   const problemNote = (location.state as { problemNote?: string } | null)?.problemNote
@@ -1827,6 +1834,12 @@ export function BundlePage() {
         }
       />
       {remove.error && <ErrorBox error={remove.error} />}
+      {otherProblem && (
+        <div role="status" className="mb-4 flex flex-wrap items-center gap-3 text-sm text-ink-2">
+          <p>開いている一式は選んだ問題の物ではありません</p>
+          <Button onClick={() => navigate('/')}>一式の一覧へ</Button>
+        </div>
+      )}
       {problemNote && (
         <p role="status" className="mb-4 text-sm text-ink-2">
           選んだ問題をつながずに作りました: {problemNote}
