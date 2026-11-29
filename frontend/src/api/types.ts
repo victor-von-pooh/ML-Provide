@@ -1097,6 +1097,17 @@ export interface Summary extends Counts {
   groups?: (Counts & { group: string })[]
 }
 
+/** 予測を正解の列と比べた確かめ (分類は正解率, 量は平均絶対誤差. 基準はいつも最も多い答えか平均を答えた値) */
+export interface ResultCheck {
+  metric: 'accuracy' | 'mae'
+  value: number
+  baseline: number
+  /** 分類の, いつも答える最も多い答え (量は null) */
+  baseline_label: string | null
+  /** 比べた行の数 */
+  rows: number
+}
+
 /** 推論の結果のまとめ */
 export interface Result {
   id: string
@@ -1123,6 +1134,10 @@ export interface Result {
   backtest?: Backtest | null
   /** 入力に目的の列があったか (たどり直せるか) */
   has_target?: boolean
+  /** 正解の列と比べた確かめ (正解の列が無いか比べられない結果は null か無い) */
+  check?: ResultCheck | null
+  /** 確かめを数えた結果か (数える前に作った結果は偽. 数えて比べられなかった結果は真で check が null) */
+  check_counted?: boolean
   explanation?: Explanation | null
   /** 結果の形の版 (表に収まらない中身があれば 2) */
   format_version?: number

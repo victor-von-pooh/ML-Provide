@@ -26,6 +26,7 @@ from ml_provide.cache import (
     read_bundle,
     remember_warnings,
 )
+from ml_provide.checks import result_check
 from ml_provide.member_ids import restore_ids
 from ml_provide.previews import PREVIEW_LIMIT, array_preview, dtype_problem
 from ml_provide.problem_files import linked_guard, stored_id, uses_problem
@@ -1433,6 +1434,14 @@ def predict(
             .notna().any()
         ),
         options=body.options,
+        check=(
+            None if body.forecast
+            else result_check(
+                result["frame"], str(bundle.dataset.info.get("target")),
+                bundle.task,
+            )
+        ),
+        check_target=str(bundle.dataset.info.get("target")),
         source_path=(
             str(source) if isinstance(source, Path)
             else str(ranked["path"]) if ranked.get("path") else None
@@ -2045,6 +2054,14 @@ def conclude_into(
         "sentences": conclusion["sentences"], "rules": conclusion["rules"],
         "frame": conclusion["frame"],
     }
+    # 保留の行は決め方で変わるので, 数えていた確かめも数え直す
+    if "check" in meta and meta.get("check_target") and not meta.get(
+        "forecast"
+    ):
+        meta["check"] = result_check(
+            conclusion["frame"], str(meta["check_target"]),
+            str(meta.get("task")),
+        )
 
     # 隣に書いてから置き換え (読んでいる途中で壊れた表を見せないように)
     temporary = place / f".writing-{uuid.uuid4().hex[:8]}"
@@ -2405,6 +2422,8 @@ def result_view(
         "decision": meta.get("decision"),
         "backtest": meta.get("backtest"),
         "has_target": bool(meta.get("has_target")),
+        "check": meta.get("check"),
+        "check_counted": "check" in meta,
         "explanation": meta.get("explanation"),
         "format_version": meta.get("format_version", 1),
         "role": meta.get("role", "predict"),
