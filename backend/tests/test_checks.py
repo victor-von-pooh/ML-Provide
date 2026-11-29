@@ -200,7 +200,7 @@ def test_check_in_result(client: TestClient) -> None:
     assert fresh["has_target"] is False
     assert fresh["check"] is None
 
-    # 何段も先の予測は一行ずつ正解と比べないので check が無い
+    # 何段も先まで予測した結果は一行ずつ正解と比べないので check が無い
     ahead = client.post(
         f"/api/bundles/{daily['id']}/predict",
         json={"source": daily["sample_input"], "forecast": True},

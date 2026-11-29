@@ -145,7 +145,7 @@ describe('分類の結果の要約の札', () => {
     current = { ...sorting, forecast: true, check: null }
     renderPage()
     expect(await verdictRow()).toHaveTextContent(
-      '何段も先の予測は, 正解の列と 1 行ずつ比べられません.',
+      '何段も先まで予測した結果は, 正解の列と 1 行ずつ比べられません.',
     )
   })
 })

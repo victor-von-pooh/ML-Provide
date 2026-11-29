@@ -86,7 +86,7 @@ function percentText(share: number): string {
 
 /** 正解の列と比べて確かめられないときの理由 */
 function unknownReason(result: Result): string {
-  if (result.forecast) return '何段も先の予測は, 正解の列と 1 行ずつ比べられません.'
+  if (result.forecast) return '何段も先まで予測した結果は, 正解の列と 1 行ずつ比べられません.'
   if (!result.has_target) return '渡した表に正解の列がありません.'
   return '正解の列と比べられる行がありません.'
 }
