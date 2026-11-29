@@ -27,10 +27,10 @@ describe('守る指標の出し方', () => {
   })
 
   it('線が無いか数えなければそう書く', () => {
-    expect(guardLine({ ...base, line: null })).toBe('無い')
+    expect(guardLine({ ...base, line: null })).toBe('-')
     expect(guardVerdict({ ...base, line: null, kept: null })).toBe('判定不可 (守る線が無いため)')
     const uncounted = { ...base, counted: null, value: null, kept: null, note: '課題の場で数える' }
-    expect(guardAmount(uncounted, uncounted.value)).toBe('–')
+    expect(guardAmount(uncounted, uncounted.value)).toBe('-')
     expect(guardVerdict(uncounted)).toBe('対象外')
   })
 })
