@@ -340,13 +340,15 @@ describe('段階の物が変わったときの onProgressChange', () => {
     renderIn(<BundlesPage />, '/', '/', 'aaaa')
     fireEvent.click(await screen.findByRole('button', { name: '実験の一覧から登録' }))
     fireEvent.click(await screen.findByRole('button', { name: '解約の予測 (run/1) を登録' }))
-    expect(await screen.findByText(/つながずに作りました: 推論に渡せません/)).toBeInTheDocument()
+    expect(await screen.findByText(/つながずに登録しました: 推論に渡せません/)).toBeInTheDocument()
     expect(screen.queryByText(/につなぎました/)).toBeNull()
   })
 
   it('選んだ問題と違う問題の実験と, 問題を選んでいないときはつながない', async () => {
     const other = renderIn(<BundlesPage />, '/', '/', 'bbbb')
     fireEvent.click(await screen.findByRole('button', { name: '実験の一覧から登録' }))
+    // 違う問題 (aaaa) の実験の行も出て, つなぐ文が選んだ問題 bbbb を指す
+    expect(await screen.findByText(/選んだ問題 bbbb の実験から登録した一式は/)).toBeInTheDocument()
     fireEvent.click(await screen.findByRole('button', { name: '解約の予測 (run/1) を登録' }))
     // 一式の画面に移った後 (肯定) に, つないだ旨が無いことを確かめる
     await screen.findByRole('heading', { level: 1, name: '解約の予測' })
@@ -360,8 +362,9 @@ describe('段階の物が変わったときの onProgressChange', () => {
     cleanup()
     renderIn(<BundlesPage />, '/', '/')
     fireEvent.click(await screen.findByRole('button', { name: '実験の一覧から登録' }))
+    const row = await screen.findByRole('button', { name: '解約の予測 (run/1) を登録' })
     expect(screen.queryByText(/登録と同時にその問題につなぎます/)).toBeNull()
-    fireEvent.click(await screen.findByRole('button', { name: '解約の予測 (run/1) を登録' }))
+    fireEvent.click(row)
     await screen.findByRole('heading', { level: 1, name: '解約の予測' })
     expect(A.registerBundle).toHaveBeenLastCalledWith(
       '/project-a/outputs/run/1/inference',

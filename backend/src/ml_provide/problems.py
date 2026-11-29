@@ -1,4 +1,5 @@
 import hashlib
+import logging
 from pathlib import Path
 from typing import Any, Optional
 
@@ -26,8 +27,9 @@ from ml_provide.problem_files import (
     stored_id,
     uses_problem,
 )
-from ml_provide.store import Store
 from ml_provide.units import unit_hint
+
+LOGGER = logging.getLogger(__name__)
 
 router = APIRouter()
 
@@ -858,6 +860,34 @@ def problem_state(
     return state
 
 
+def outside(path: Path, problems_dir: Path) -> bool:
+    """
+    置き場の <識別子>/problem.yaml が, 置き場の外を指すか, 普通のファイル
+    でないかを返す関数
+
+    Parameters
+    ----------
+    path: Path
+        置き場の <識別子>/problem.yaml
+    problems_dir: Path
+        ML-Pathfinder の問題の設定の置き場
+
+    Returns
+    ----------
+    outside: bool
+        置き場の外を指すリンクか, problem.yaml がリンクなら真
+    """
+    try:
+        found = (
+            path.parent.resolve().parent != problems_dir.resolve()
+            or path.is_symlink()
+        )
+    except (OSError, RuntimeError):
+        found = True
+
+    return found
+
+
 def project_reason(
     project: str, problems_dir: Path, ready: bool = False
 ) -> Optional[str]:
@@ -882,7 +912,7 @@ def project_reason(
     # 置き場の外を指す識別子と, 無いファイルと, 推論に渡せない問題
     reason: Optional[str] = None
     path = project_file(project, problems_dir)
-    if path is None or not path.is_file():
+    if path is None or not path.is_file() or outside(path, problems_dir):
         reason = f"問題 {project} が問題の設定の段階の置き場にありません"
     elif not is_usable(path, ready):
         reason = (
@@ -893,19 +923,20 @@ def project_reason(
     return reason
 
 
-def link_project(
-    store: Store, entry: dict[str, Any], project: str, problems_dir: Path
-) -> tuple[dict[str, Any], Optional[str]]:
+def project_link(
+    place: Path, project: str, problems_dir: Path
+) -> tuple[dict[str, str], Optional[str]]:
     """
-    作った一式に, 殻で選んだ問題 (置き場の <識別子>/problem.yaml) を
-    つなぐ関数
+    登録する一式に, 殻で選んだ問題 (置き場の <識別子>/problem.yaml) を
+    つなぐ登録の項目を作る関数
+
+    登録と同じ書き込みでつなぐので, つなぎの途中で失敗しても登録は残る
+    (つなげない理由は全て文にして返す)
 
     Parameters
     ----------
-    store: Store
-        一式の登録
-    entry: dict[str, Any]
-        作った一式の登録
+    place: Path
+        一式のディレクトリ
     project: str
         問題の設定の識別子
     problems_dir: Path
@@ -913,31 +944,31 @@ def link_project(
 
     Returns
     ----------
-    linked: tuple[dict[str, Any], Optional[str]]
-        つないだ後の登録と, つなげなかった理由 (問題を使わない種類の一式,
-        推論に渡せない問題, 置き場に無い問題は, つながずに元の登録と理由)
+    linked: tuple[dict[str, str], Optional[str]]
+        登録に足す項目 (`problem` と `problem_created`. つなげなければ空)
+        と, つなげなかった理由 (つないだら None)
     """
     # 問題の候補と同じ確かめ (読めて, 受け渡しが通り, 一式に合う問題だけ)
-    kind = bundle_kind(str(entry["path"]))
-    if not uses_problem(kind):
-        return entry, "この一式は問題を使わないので, つないでいません"
-    reason = project_reason(project, problems_dir, kind == "ready")
-    path = project_file(project, problems_dir)
-    if reason is not None or path is None:
-        return entry, reason
     try:
-        place = problem_file(str(path))
-        problem = read_problem(place)
-        linked_view(entry, place, problem)
-        linked = store.link_problem(
-            str(entry["id"]), str(place), str(problem["created_at"])
-        )
+        kind = bundle_kind(str(place))
+        if not uses_problem(kind):
+            return {}, "この一式は問題を使わないので, つないでいません"
+        reason = project_reason(project, problems_dir, kind == "ready")
+        path = project_file(project, problems_dir)
+        if reason is not None or path is None:
+            return {}, reason
+        found = problem_file(str(path))
+        problem = read_problem(found)
+        linked_view({"path": str(place)}, found, problem)
     except HTTPException as error:
-        return entry, str(error.detail)
-    except KeyError:
-        return entry, "一式が見つかりません"
+        return {}, str(error.detail)
+    except Exception as error:
+        LOGGER.warning("問題をつなげません", exc_info=error)
+        return {}, "問題を読めません (問題の設定か一式を確かめてください)"
 
-    return linked, None
+    return {
+        "problem": str(found), "problem_created": str(problem["created_at"])
+    }, None
 
 
 @router.get("/project-problem")

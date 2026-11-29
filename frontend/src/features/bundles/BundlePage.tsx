@@ -1778,7 +1778,11 @@ export function BundlePage() {
     project !== null && listedRow !== undefined && !belongsToProject(listedRow, project)
   // 作るときに殻で選んだ問題をつなげなかった理由 (作った直後だけ)
   const location = useLocation()
-  const arrival = location.state as { problemNote?: string; problemLinked?: string } | null
+  const arrival = location.state as {
+    problemNote?: string
+    problemLinked?: string
+    registered?: boolean
+  } | null
   const problemNote = arrival?.problemNote
   // 実験の一覧から登録したときにつないだ問題 (登録した直後だけ)
   const problemLinked = arrival?.problemLinked
@@ -1845,7 +1849,7 @@ export function BundlePage() {
       )}
       {problemNote && (
         <p role="status" className="mb-4 text-sm text-ink-2">
-          選んだ問題をつながずに作りました: {problemNote}
+          選んだ問題をつながずに{arrival?.registered ? '登録' : '作'}りました: {problemNote}
         </p>
       )}
       {problemLinked && (

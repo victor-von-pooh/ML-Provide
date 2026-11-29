@@ -90,7 +90,9 @@ export function BundlesPage() {
         `/bundles/${bundle.id}`,
         problem === undefined
           ? undefined
-          : { state: note ? { problemNote: note } : { problemLinked: problem } },
+          : {
+              state: note ? { problemNote: note, registered: true } : { problemLinked: problem },
+            },
       )
     },
   })
