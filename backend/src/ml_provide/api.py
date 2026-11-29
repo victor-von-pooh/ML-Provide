@@ -2292,7 +2292,8 @@ def read_meta(place: Path) -> dict[str, Any]:
     if not isinstance(version, int) or version > newest:
         raise NewerResult(
             f"format_version {version} の結果は推論の段階の ML-Inference "
-            f"(結果の形の版 {newest} まで) では読めません"
+            f"(結果の形の版 {newest} まで) では読めません. "
+            "推論の段階の ML-Inference を新しくしてください"
         )
 
     return meta

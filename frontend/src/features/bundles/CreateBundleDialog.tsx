@@ -783,7 +783,7 @@ function CreateBundleForm({
               checked={linking}
               onChange={(event) => setUnlinked(!event.target.checked)}
             />
-            選んだ問題 {project} をつなぐ (問題を使わない一式は, つながずに作る)
+            選んだ問題 {project} をつなぐ (問題を使わない一式はつながずに作る)
           </label>
         )}
         {project !== null && projectProblem.data?.usable === false && (

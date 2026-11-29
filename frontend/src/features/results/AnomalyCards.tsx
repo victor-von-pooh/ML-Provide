@@ -337,7 +337,8 @@ function ReviewCard({ result }: { result: Result }) {
                               <JudgmentText judgment={row.judgment} />
                               {row.key === null && (
                                 <span className="block text-xs text-ink-3">
-                                  行の id が欠けているので記録できません
+                                  行の id が欠けているので記録できません. 行の id
+                                  の列を選んで推論し直してください
                                 </span>
                               )}
                               {row.reviewer && (
@@ -355,7 +356,7 @@ function ReviewCard({ result }: { result: Result }) {
                                     disabled={!!nameProblem || row.key === null || review.isPending}
                                     title={
                                       row.key === null
-                                        ? '行の id の欠けた行は記録できません'
+                                        ? '行の id の欠けた行は記録できません. 行の id の列を選んで推論し直してください'
                                         : undefined
                                     }
                                     onClick={() => {

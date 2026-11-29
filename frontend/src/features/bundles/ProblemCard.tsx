@@ -95,7 +95,7 @@ export function ProblemCard({
         <div className="space-y-2">
           <ErrorBox
             live={false}
-            error={`${state.error ?? '問題を読めません'}. 推論の既定は一式の既定値に戻しています`}
+            error={`${state.error ?? '問題を読めません'}. 問題のファイルを確かめてください. 推論の既定は一式の既定値に戻しています`}
           />
           <p className="truncate font-mono text-xs text-ink-3" title={state.path}>
             {state.path}

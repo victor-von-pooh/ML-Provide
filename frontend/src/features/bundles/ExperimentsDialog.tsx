@@ -114,7 +114,7 @@ export function ExperimentsDialog({
       </p>
       {kind === 'bundle' && project !== null && chosen !== null && (
         <p className="mb-3 text-xs text-ink-3">
-          選んだ問題 {chosen} の実験から登録した一式は, 登録と同時にその問題につなぎます (つなぐと,
+          選んだ問題 {chosen} の実験から登録した一式は登録と同時にその問題につなぎます (つなぐと,
           問題の設定を直したときに推論の段階が古いと判定されます). 他の問題の実験の一式は
           つながずに登録します.
         </p>
@@ -141,7 +141,7 @@ export function ExperimentsDialog({
       {data && data.experiments.length === 0 && filtering && (
         <p role="status" className="text-sm text-ink-2">
           選んだ問題が記録した学習のプロジェクトに, 一式を持つ実験がありません.
-          全ての問題の実験を出すか, 「場所で登録」を使います.
+          全ての問題の実験を出すか, 「場所で登録」を使ってください. 先に学習することもできます.
         </p>
       )}
       {data && data.experiments.length === 0 && !filtering && (

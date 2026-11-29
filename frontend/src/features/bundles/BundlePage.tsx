@@ -551,10 +551,10 @@ function DemandRows({
       )}
       {demand.check && (
         <Row label="元の表での確かめ">
-          学習の元の表の {demand.check.rows.toLocaleString()} 行 (商品と発注を決める日で照らした)
-          で一式が発注の数を決め直し, {(demand.check.agreement * 100).toFixed(1)} %
-          が実験の発注の数と合います (水準 τ の分位点の差の最大{' '}
-          {formatNumber(demand.check.max_diff)}
+          学習の元の表の {demand.check.rows.toLocaleString()} 行
+          (商品と発注を決める日で照らしました) で一式が発注の数を決め直し,{' '}
+          {(demand.check.agreement * 100).toFixed(1)} % が実験の発注の数と合います (水準 τ
+          の分位点の差の最大 {formatNumber(demand.check.max_diff)}
           {demand.check.pinball_loss !== null &&
             `. 分位点の損失 ${formatNumber(demand.check.pinball_loss)}`}
           )

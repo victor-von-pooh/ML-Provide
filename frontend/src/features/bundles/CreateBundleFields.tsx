@@ -67,7 +67,7 @@ export function ProcedureFields({
         <>
           <div>
             <label htmlFor="bundle-steps" className="mb-1 block text-xs text-ink-2">
-              回数 (要る. {maxSteps.toLocaleString()} 回まで. 文の生成は足す番号の数の上限)
+              回数 (要ります. {maxSteps.toLocaleString()} 回まで. 文の生成は足す番号の数の上限)
             </label>
             <input
               id="bundle-steps"
@@ -180,7 +180,7 @@ export function OutputFields({
       </div>
       <div>
         <label htmlFor="bundle-form" className="mb-1 block text-xs text-ink-2">
-          {noData ? '出力の形 (要る)' : '出力の形 (正解の無いデータセットでは選ぶ)'}
+          {noData ? '出力の形 (要ります)' : '出力の形 (正解の無いデータセットでは選ぶ)'}
         </label>
         <select
           id="bundle-form"
@@ -227,7 +227,7 @@ export function OutputFields({
       {ARRAY_FORMS.includes(form) && (
         <div className="md:col-span-2">
           <label htmlFor="bundle-shape" className="mb-1 block text-xs text-ink-2">
-            1 件の形 (雑音から始まる手順では要る. カンマ区切り)
+            1 件の形 (雑音から始まる手順では要ります. カンマ区切り)
           </label>
           <input
             id="bundle-shape"

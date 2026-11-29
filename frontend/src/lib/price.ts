@@ -94,7 +94,11 @@ export function parseCandidates(text: string): { values: number[]; problem: stri
   if (parts.length === 0)
     return { values: [], problem: '値段の候補を割合の小数で書いてください (例: -0.1, 0, 0.1)' }
   const bad = parts.find((part) => !DECIMAL.test(part))
-  if (bad !== undefined) return { values: [], problem: `値段の候補の「${bad}」は数ではありません` }
+  if (bad !== undefined)
+    return {
+      values: [],
+      problem: `値段の候補の「${bad}」は数ではありません. 数で書き直してください`,
+    }
   const values = parts.map(Number)
   if (values.some((value) => !Number.isFinite(value) || value <= -1))
     return { values, problem: '値段の候補は -1 より大きい割合で書いてください (-1 は値段が 0)' }

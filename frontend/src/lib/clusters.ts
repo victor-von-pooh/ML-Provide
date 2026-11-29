@@ -124,7 +124,7 @@ export function stabilityLines(stability: ClusterStability): StabilityLine[] {
     {
       key: 'silhouette',
       label: 'シルエット係数',
-      note: '群どうしの離れ方. -1 から 1 で, 高いほど分かれている',
+      note: '群どうしの離れ方. -1 から 1 で, 高いほど分かれています',
       model: stability.silhouette,
       baseline: stability.silhouette_baseline,
       diff: stability.silhouette_diff,
