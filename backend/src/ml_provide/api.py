@@ -1,5 +1,6 @@
 import copy
 import json
+import logging
 import math
 import os
 import shutil
@@ -66,6 +67,9 @@ MAX_COMPARE_IDS = 1000
 
 # 名前に使える長さ
 MAX_NAME = 80
+LOGGER = logging.getLogger(__name__)
+# つなぐ問題の識別子の長さの上限 (他の API の project と同じ)
+MAX_PROBLEM_ID = 200
 
 # 雑音だけの一式で一度に作る件数の上限
 # (始まりの雑音を全ての件の分を一度に作り, 件ごとに配列を書くため)
@@ -160,7 +164,7 @@ USER_ERRORS = (
 class BundleRegister(BaseModel):
     path: str
     name: Optional[str] = None
-    problem: Optional[str] = Field(default=None, max_length=200)
+    problem: Optional[str] = None
 
 
 class BundleCreate(BaseModel):
@@ -537,17 +541,24 @@ def problem_extra(
     # problems はこの api を読むので, 関数の中で読む
     extra: dict[str, str] = {}
     note: Optional[str] = None
-    if problem:
+    if problem and len(problem) > MAX_PROBLEM_ID:
+        # 長すぎる識別子も 422 にせず, つながずに登録して理由を返す
+        note = f"問題の識別子が長すぎます ({MAX_PROBLEM_ID} 文字まで)"
+    elif problem:
         from ml_provide.experiments import known_projects, origin_ids
         from ml_provide.problems import project_link
         extra, note = project_link(
             Path(origin["path"]), problem, request.app.state.problems_dir
         )
         # つながず, 出どころもその問題の実験でなければ, 絞った一覧に出ない
-        projects = known_projects(request.app.state.problems_dir)
-        if note is not None and problem not in origin_ids(
-            {**origin, **extra}, projects
-        ):
+        # (置き場を読めなくても登録は残し, 添える文だけを省く)
+        try:
+            projects = known_projects(request.app.state.problems_dir)
+            listed = problem in origin_ids({**origin, **extra}, projects)
+        except Exception as error:
+            LOGGER.warning("問題の置き場を読めません: %s", type(error).__name__)
+            listed = True
+        if note is not None and not listed:
             # 理由の末尾の句点は 1 つにする
             note = (
                 f"{note.rstrip('.。 ')}. 出どころもこの問題の実験でないので, "
@@ -682,7 +693,7 @@ def create_bundle(request: Request, body: BundleCreate) -> dict[str, Any]:
     # 登録は残り, 理由を返す)
     made = {"made_from": str(Path(body.weights).expanduser().resolve())}
     extra, note = problem_extra(
-        request, {"path": str(place), **made}, body.problem
+        request, {"path": str(place.resolve()), **made}, body.problem
     )
     entry = store.add(
         place, body.name, managed=True, bundle_id=bundle_id,

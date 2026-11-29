@@ -963,7 +963,8 @@ def project_link(
     except HTTPException as error:
         return {}, str(error.detail)
     except Exception as error:
-        LOGGER.warning("問題をつなげません", exc_info=error)
+        # 例外の文は問題の設定の中身を含みうるので, 型だけを残す
+        LOGGER.warning("問題をつなげません: %s", type(error).__name__)
         return {}, "問題を読めません (問題の設定か一式を確かめてください)"
 
     return {
