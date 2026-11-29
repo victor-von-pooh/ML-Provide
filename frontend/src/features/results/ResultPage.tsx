@@ -100,7 +100,6 @@ const OWN = new Set([
 function DecisionBars({ counts }: { counts: Counts }) {
   // 件数だけの結論 (列の出力でない一式) は判断の内訳を持たない
   if (!counts.decisions || counts.decisions.length === 0) return null
-  const most = Math.max(...counts.decisions.map((item) => item.count))
   return (
     <ul aria-label="判断の内訳" className="flex flex-col gap-1.5">
       {counts.decisions.map((item) => (
@@ -114,7 +113,7 @@ function DecisionBars({ counts }: { counts: Counts }) {
                 'block h-3 rounded',
                 NEUTRAL.has(item.decision) ? 'bg-ink-3/50' : 'bg-accent',
               )}
-              style={{ width: `${(item.count / most) * 100}%` }}
+              style={{ width: `${Math.min(100, item.share * 100)}%` }}
             />
           </span>
           <span className="tabular-nums text-right text-sm text-ink-2">

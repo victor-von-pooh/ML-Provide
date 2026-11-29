@@ -99,15 +99,21 @@ export function ExperimentsDialog({
     staleTime: 0,
   })
   const data = listing.data
+  // 選んだ問題の名前 (一覧の行から読む. 読めないときだけ識別子)
+  const chosen =
+    project === null
+      ? null
+      : (data?.experiments.find(({ row }) => row.problem_ids.includes(project))?.row.problem ??
+        project)
   return (
-    <Dialog title="実験の一覧から登録" onClose={onClose} busy={pending}>
+    <Dialog title="実験の一覧から登録" onClose={onClose} busy={pending} wide>
       <p className="mb-3 text-xs text-ink-3">
         問題の設定の段階で学習のプロジェクトを書き出した問題から, {config.intro}
         を新しい順に並べます. 一式は写さずに, 場所だけを覚えます.
       </p>
       {kind === 'bundle' && project !== null && (
         <p className="mb-3 text-xs text-ink-3">
-          選んだ問題 {project} の実験から登録した一式は, 登録と同時にその問題につなぎます (つなぐと,
+          選んだ問題 {chosen} の実験から登録した一式は, 登録と同時にその問題につなぎます (つなぐと,
           問題の設定を直したときに推論の段階が古いと判定されます). 他の問題の実験の一式は,
           つながずに登録します.
         </p>
@@ -119,7 +125,7 @@ export function ExperimentsDialog({
             checked={!filtering}
             onChange={(event) => setShowAll(event.target.checked)}
           />
-          全ての問題の実験を出す (出さなければ, 選んだ問題 {project}
+          全ての問題の実験を出す (出さなければ, 選んだ問題 {chosen}
           の実験だけ)
         </label>
       )}
@@ -145,7 +151,7 @@ export function ExperimentsDialog({
         </p>
       )}
       {data && data.experiments.length > 0 && (
-        <table className="w-full text-sm">
+        <table className="w-full table-auto text-sm">
           <caption className="sr-only">{config.caption}</caption>
           <thead className="text-xs text-ink-3">
             <tr className="border-b border-line">
@@ -166,14 +172,12 @@ export function ExperimentsDialog({
                 <th scope="row" className="px-2 py-2 text-left font-normal">
                   <span className="font-medium">{row.problem}</span>{' '}
                   <span className="font-mono text-xs">{row.experiment}</span>
-                  <span className="block truncate font-mono text-xs text-ink-3" title={row.path}>
-                    {row.path}
-                  </span>
+                  <span className="block break-all font-mono text-xs text-ink-3">{row.path}</span>
                 </th>
-                <td className="px-2 py-2 text-ink-2">
+                <td className="whitespace-nowrap px-2 py-2 text-ink-2">
                   {new Date(row.modified).toLocaleString('ja-JP')}
                 </td>
-                <td className="px-2 py-2 text-right">
+                <td className="whitespace-nowrap px-2 py-2 text-right">
                   {opened ? (
                     <Link
                       to={opened}
