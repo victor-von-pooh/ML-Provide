@@ -332,7 +332,7 @@ describe('段階の物が変わったときの onProgressChange', () => {
     await calledOnce(onProgressChange)
   })
 
-  it('実験の一覧の対話は, 選んだ問題を名前で出し, 広い幅で開き, 登録の文字を折らない', async () => {
+  it('実験の一覧の対話は, 選んだ問題を名前で出し, 登録の文字を折らない', async () => {
     renderIn(<BundlesPage />, '/', '/', 'aaaa')
     fireEvent.click(await screen.findByRole('button', { name: '実験の一覧から登録' }))
     expect(
@@ -340,7 +340,6 @@ describe('段階の物が変わったときの onProgressChange', () => {
     ).toBeInTheDocument()
     expect(screen.getByLabelText(/選んだ問題 解約の予測の実験だけ/)).toBeInTheDocument()
     expect(screen.queryByText(/選んだ問題 aaaa/)).toBeNull()
-    expect(screen.getByRole('dialog')).toHaveClass('w-[min(64rem,96vw)]')
     expect(screen.getByRole('button', { name: '解約の予測 (run/1) を登録' })).toHaveClass(
       'whitespace-nowrap',
     )

@@ -376,7 +376,6 @@ export function Dialog({
   children,
   busy = false,
   initialFocus,
-  wide = false,
 }: {
   title: string
   onClose: () => void
@@ -385,8 +384,6 @@ export function Dialog({
   busy?: boolean
   /** 開いたときに focus を置く要素 */
   initialFocus?: RefObject<HTMLElement | null>
-  /** 表を並べるなど, 広い幅で開くか (どちらも画面の幅に収まる) */
-  wide?: boolean
 }) {
   const ref = useRef<HTMLDialogElement>(null)
   // 押し始めが背景だったか (枠の中で押し始めて外で離したときに閉じないため)
@@ -444,10 +441,7 @@ export function Dialog({
         downOnBackdrop.current = false
         if (event.target === ref.current && fromBackdrop && outside(event) && !busy) onClose()
       }}
-      className={clsx(
-        'm-auto rounded-lg border border-line bg-surface p-0 text-ink backdrop:bg-black/40',
-        wide ? 'w-[min(64rem,96vw)]' : 'w-[min(48rem,92vw)]',
-      )}
+      className="m-auto w-[min(48rem,92vw)] rounded-lg border border-line bg-surface p-0 text-ink backdrop:bg-black/40"
     >
       <div className="flex items-center justify-between border-b border-line px-4 py-2">
         <h2 id={titleId} className="text-sm font-semibold">

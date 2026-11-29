@@ -107,7 +107,7 @@ export function ExperimentsDialog({
       : (data.experiments.flatMap(({ row }) => row.problems).find((item) => item.id === project)
           ?.name ?? project)
   return (
-    <Dialog title="実験の一覧から登録" onClose={onClose} busy={pending} wide>
+    <Dialog title="実験の一覧から登録" onClose={onClose} busy={pending}>
       <p className="mb-3 text-xs text-ink-3">
         問題の設定の段階で学習のプロジェクトを書き出した問題から, {config.intro}
         を新しい順に並べます. 一式は写さずに, 場所だけを覚えます.
