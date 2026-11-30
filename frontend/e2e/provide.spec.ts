@@ -407,7 +407,7 @@ test('効果を確率の差で渡すと, 向きの欄が出て, 無作為の試�
   await expect(page.getByText(/しないときの当たりの確率の見積もり/)).toBeVisible({
     timeout: 30_000,
   })
-  await expect(page.getByText(/行動を無作為に割り当てた試験で確かめる/)).toBeVisible()
+  await expect(page.getByText(/行動を無作為に割り当てた試験で確認する/)).toBeVisible()
 })
 
 test('版 3 の領域の一式は, 結論の決め方を出さずに件数と 1 件の領域を見せる', async ({ page }) => {
@@ -1308,7 +1308,7 @@ test('異常の度合いの一式を場所で登録して推論し, 人の確認
     await expect(page.getByText(/^14 行のうち 13 行の異常の度合い/)).toBeVisible({
       timeout: 30_000,
     })
-    await expect(page.getByText(/^度合いの高い順に 2 件を人の確かめに回す/)).toBeVisible()
+    await expect(page.getByText(/^度合いの高い順に 2 件を人の確認に回す/)).toBeVisible()
     await expect(
       page
         .getByRole('table', { name: /^度合いの分布/ })

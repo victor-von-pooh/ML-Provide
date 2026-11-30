@@ -45,7 +45,7 @@ LICENSE = {
     "unit": "test.ProvideReadyNet", "model": "tiny", "hub_id": None,
     "revision": None, "pinned_revision": None, "license": None,
     "status": "unknown", "redistributable": False, "gated": False,
-    "alert": True, "message": "ライセンスを確かめてください",
+    "alert": True, "message": "ライセンスを確認してください",
     "source": "テストの情報", "url": None,
 }
 
