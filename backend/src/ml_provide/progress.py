@@ -45,6 +45,12 @@ PROBLEM_FILE = "problem.yaml"
 # 読めない結果として飛ばす誤り (結果の一覧と同じ)
 RESULT_ERRORS = (OSError, ValueError, yaml.YAMLError)
 
+# 一式の画面の主なボタンごとの, 押す前に選ぶ欄 (選ぶまで押せないため,
+# 次の 1 手の理由に書く)
+PREDICT_INPUTS = {
+    "推論する": "推論するデータ", "探す": "問いの写真", "並べる": "利用者の表"
+}
+
 
 def progress_problem(request: Request, problem_id: str) -> dict[str, Any]:
     """
@@ -357,14 +363,15 @@ def done_step(
     # の順に, 同じ組では後に登録した一式
     if bundles:
         target = (linked or origin)[-1]
+        label = predict_label(target)
         step = next_step(
-            predict_label(target), "一式はあります. まだ推論していません",
+            label, f"{PREDICT_INPUTS[label]}を選んでから, 「{label}」を押します",
             f"/bundles/{target['id']}"
         )
     else:
         step = next_step(
             "まとめて決める",
-            "方策の一式はあります. 観測のファイルでまとめて決めると結果が残ります",
+            "観測のファイルを選んでから, 「まとめて決める」を押すと結果が残ります",
             f"/policies/{policies[-1]['id']}"
         )
 
@@ -476,21 +483,21 @@ def progress_of(request: Request, problem_id: str) -> dict[str, Any]:
         if training and with_bundles:
             summary += " (学習の結果から作るか, 一式を登録してください)"
             step = next_step(
-                "実験の一覧から一式を登録する",
+                "実験の一覧から登録",
                 "学習した実験があります. 「実験の一覧から登録」で選びます"
             )
         elif training:
             # 方策の実験の一覧は方策の一式の画面のボタンで開く
             summary += " (学習の結果から作るか, 一式を登録してください)"
             step = next_step(
-                "実験の一覧から一式を登録する",
+                "実験の一覧から登録",
                 "「方策の一式」の「実験の一覧から登録」で選びます",
                 "/policies"
             )
         else:
             summary += " (既製のモデルなどから作れます)"
             step = next_step(
-                "既製のモデルから一式を作る",
+                "既製のモデルから作る",
                 "学習は要りません. 「既製のモデルから作る」で作れます"
             )
         progress = progress_state("none", summary, step=step)
