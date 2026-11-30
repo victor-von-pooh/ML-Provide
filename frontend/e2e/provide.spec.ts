@@ -554,6 +554,64 @@ test('判定が赤の実験は, 実験の一覧で判定と「承知の上で登
   await expect(row.getByRole('button', { name: /を登録$/ })).toHaveCount(0)
 })
 
+test('判定が赤の実験の一式を場所で登録するときは, 判定と「承知の上で登録する」を出してから登録する', async ({
+  page,
+}) => {
+  const place = path.resolve(import.meta.dirname, '.work', 'red-run', 'inference')
+  await page.goto('/')
+  await page.getByRole('button', { name: '場所で登録' }).click()
+  const picker = page.getByRole('dialog', { name: '推論の一式を場所で登録' })
+  await picker.getByLabel('パス').fill(place)
+  await picker.getByLabel('パス').press('Enter')
+  await picker.getByRole('button', { name: 'このフォルダを選ぶ' }).click()
+  await picker.getByRole('button', { name: '選ぶ', exact: true }).click()
+
+  // 登録せずに, 判定と「承知の上で登録する」を出す
+  const dialog = page.getByRole('dialog', { name: '推論の一式を場所で登録' })
+  await expect(dialog).toContainText('比べる相手を明らかに下回りました')
+  await expect(dialog).toContainText(
+    'テスト用の 12 行で正解率 41.7% (5/12). いつも「no」と答えるだけで 75.0% 当たります.',
+  )
+  await expect(dialog).toContainText('この差が偶然で起きる見込み: 50 回に 1 回ほど')
+  await expect(dialog.getByRole('button', { name: '登録', exact: true })).toHaveCount(0)
+  try {
+    await dialog.getByRole('button', { name: '承知の上で登録する' }).click()
+    await expect(page).toHaveURL(/\/bundles\/[^/]+$/)
+  } finally {
+    // 次のテストが同じ場所を登録するので, 登録した一式を場所で探して消す
+    const listed = (await (await page.request.get('/api/bundles')).json()) as {
+      id: string
+      path: string
+    }[]
+    for (const bundle of listed.filter((item) => item.path === place))
+      await page.request.delete(`/api/bundles/${bundle.id}`)
+  }
+})
+
+test('学習の結果から作るときに判定が赤の実験を選ぶと, 判定と「承知の上で作る」を出す', async ({
+  page,
+}) => {
+  const run = path.resolve(import.meta.dirname, '.work', 'red-weights')
+  await page.goto('/')
+  await page.getByRole('button', { name: '学習の結果から作る' }).click()
+  const dialog = page.getByRole('dialog', { name: '学習の結果から一式を作る' })
+  await dialog.getByLabel(/^実験のフォルダ/).fill(path.join(run, 'final_model.pt'))
+  await expect(dialog).toContainText('比べる相手を明らかに下回りました')
+  await expect(dialog).toContainText('いつも「no」と答えるだけで 75.0% 当たります.')
+  await expect(dialog).toContainText('この差が偶然で起きる見込み: 50 回に 1 回ほど')
+  await expect(dialog.getByRole('button', { name: '承知の上で作る' })).toBeVisible()
+  await expect(dialog.getByRole('button', { name: '作る', exact: true })).toHaveCount(0)
+  // 実験の外の重みに替えると, 判定を消していつもの「作る」に戻す
+  const loose = page.waitForResponse(
+    (response) =>
+      response.url().includes('/api/experiments/verdict') && response.url().includes('loose.pt'),
+  )
+  await dialog.getByLabel(/^実験のフォルダ/).fill(path.join(run, '..', 'loose.pt'))
+  await loose
+  await expect(dialog.getByRole('button', { name: '作る', exact: true })).toBeVisible()
+  await expect(dialog).not.toContainText('比べる相手を明らかに下回りました')
+})
+
 test('判定が赤の実験の一式の推論の結果は, 結論を出さずに判定を出し, 承知の上で見ると注意付きで結論を出す', async ({
   page,
 }) => {

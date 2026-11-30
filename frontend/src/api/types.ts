@@ -1511,6 +1511,14 @@ export interface RunVerdict {
   p_value: number | null
 }
 
+/** 選んだ場所 (場所で登録する一式か, 学習の結果から作るときの実験か重み) の元の実験の判定 */
+export interface PlaceVerdict {
+  /** たどった実験の場所 (たどれなければ null) */
+  experiment: string | null
+  /** 判定 (たどれなければ判定できない) */
+  verdict: RunVerdict
+}
+
 /** 問題の設定に記録したプロジェクトの, 方策の一式 (実験の policy) を持つ実験 */
 export interface PolicyExperimentRow extends Omit<ExperimentRow, 'bundle_id' | 'path' | 'verdict'> {
   /** 方策の一式のディレクトリ (実験の policy) */

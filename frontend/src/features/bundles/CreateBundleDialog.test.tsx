@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 
-import type { BundleCreateBody, DatasetDescription } from '../../api/types'
+import type { BundleCreateBody, DatasetDescription, PlaceVerdict } from '../../api/types'
 import { StageContext } from '../../lib/stage'
 import { CreateBundleDialog } from './CreateBundleDialog'
 
@@ -39,6 +39,46 @@ const projectProblem = vi.fn((project: string) =>
       ),
 )
 
+// 選んだ実験の判定 (/red は赤, /yellow は黄, 他は記録の無い灰)
+const placeVerdict = vi.fn((path: string): Promise<PlaceVerdict> =>
+  Promise.resolve({
+    experiment: path,
+    verdict:
+      path === '/red'
+        ? {
+            level: 'bad',
+            title: '比べる相手を明らかに下回りました',
+            text: 'テスト用の 12 行で正解率 41.7% (5/12). いつも「no」と答えるだけで 75.0% 当たります.',
+            chance: 'この差が偶然で起きる見込み: 50 回に 1 回ほど',
+            reason: null,
+            split: 'test',
+            rows: 12,
+            p_value: 0.0143,
+          }
+        : path === '/yellow'
+          ? {
+              level: 'unclear',
+              title: '比べる相手と差があるとは言えません',
+              text: 'テスト用の 12 行で正解率 75.0% (9/12). いつも「no」と答えるだけで 75.0% 当たります.',
+              chance: 'この差は偶然でもよく起きます',
+              reason: null,
+              split: 'test',
+              rows: 12,
+              p_value: 0.61,
+            }
+          : {
+              level: 'unknown',
+              title: '判定できません',
+              text: null,
+              chance: null,
+              reason: '評価を記録していません',
+              split: null,
+              rows: null,
+              p_value: null,
+            },
+  }),
+)
+
 vi.mock('../../api/client', async () =>
   (await import('../../test/mockClient')).mockClient({
     api: {
@@ -46,6 +86,7 @@ vi.mock('../../api/client', async () =>
       describeDataset: (path: string) => describeDataset(path),
       createBundle: (body: BundleCreateBody) => createBundle(body),
       projectProblem: (project: string) => projectProblem(project),
+      placeVerdict: (path: string) => placeVerdict(path),
     },
   }),
 )
@@ -181,6 +222,46 @@ describe('学習の結果から作る対話', () => {
     expect(submit).toBeDisabled()
     pending.shift()?.(columns)
     await waitFor(() => expect(submit).toBeEnabled())
+  })
+
+  it('赤の実験は判定と「承知の上で作る」を出し, 黄の実験は注意を添え, 灰は今のまま', async () => {
+    renderDialog()
+    await fillColumns()
+    const weights = screen.getByLabelText('実験のフォルダか重みのファイル')
+    // 赤: 見出し, 数の文, 偶然の見込みと, 「作る」の代わりの「承知の上で作る」
+    fireEvent.change(weights, { target: { value: '/red' } })
+    const held = await screen.findByRole('button', { name: '承知の上で作る' })
+    await waitFor(() => expect(held).toBeEnabled())
+    expect(screen.getByText('比べる相手を明らかに下回りました')).toBeInTheDocument()
+    expect(screen.getByText(/いつも「no」と答えるだけで 75.0% 当たります/)).toBeInTheDocument()
+    expect(screen.getByText('この差が偶然で起きる見込み: 50 回に 1 回ほど')).toBeInTheDocument()
+    expect(held).toHaveAccessibleDescription(/比べる相手を明らかに下回りました/)
+    expect(screen.queryByRole('button', { name: '作る' })).toBeNull()
+    // 黄: 「作る」のまま, 注意の見出しと数の文
+    fireEvent.change(weights, { target: { value: '/yellow' } })
+    const submit = await screen.findByRole('button', { name: '作る' })
+    await waitFor(() => expect(submit).toBeEnabled())
+    expect(screen.getByText(/注意: 比べる相手と差があるとは言えません/)).toBeInTheDocument()
+    // 灰: 判定を出さない
+    fireEvent.change(weights, { target: { value: '/run' } })
+    await waitFor(() => expect(placeVerdict).toHaveBeenCalledWith('/run'))
+    await waitFor(() => expect(submit).toBeEnabled())
+    expect(screen.queryByText(/比べる相手/)).toBeNull()
+    // 承知の上で作ると, いつもと同じ要求を送る
+    fireEvent.change(weights, { target: { value: '/red' } })
+    fireEvent.click(await screen.findByRole('button', { name: '承知の上で作る' }))
+    await waitFor(() => expect(createBundle).toHaveBeenCalledTimes(1))
+    expect(createBundle.mock.calls[0]?.[0]).toMatchObject({ name: 'm', weights: '/red' })
+  })
+
+  it('実験の判定を読む間と, 欄が読んだ場所と違う間は作れない', async () => {
+    renderDialog()
+    const submit = await fillColumns()
+    fireEvent.change(screen.getByLabelText('実験のフォルダか重みのファイル'), {
+      target: { value: '/red' },
+    })
+    expect(submit).toBeDisabled()
+    expect(await screen.findByRole('button', { name: '承知の上で作る' })).toBeEnabled()
   })
 
   it('雑音だけの一式の誤りに, 繰り返しの手順, 出力の形, 入力の出どころの欄の名前が付く', async () => {

@@ -4,9 +4,17 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 
 import { useApi } from '../../api/client'
-import type { Bundle } from '../../api/types'
+import type { Bundle, RunVerdict } from '../../api/types'
 import { PathPicker } from '../../components/PathPicker'
-import { Button, Card, EmptyState, ErrorBox, PageHeader, Spinner } from '../../components/common'
+import {
+  Button,
+  Card,
+  Dialog,
+  EmptyState,
+  ErrorBox,
+  PageHeader,
+  Spinner,
+} from '../../components/common'
 import { belongsToProject } from '../../lib/bundleScope'
 import { formatNumber, KIND_LABELS, TASK_LABELS } from '../../lib/format'
 import { FORM_LABELS, isColumnOutput, ROLE_LABELS } from '../../lib/outputs'
@@ -15,6 +23,7 @@ import { STAGE_NAMES, useStage } from '../../lib/stage'
 import { CreateBundleDialog } from './CreateBundleDialog'
 import { ExperimentsDialog } from './ExperimentsDialog'
 import { ReadyBundleDialog } from './ReadyBundleDialog'
+import { VerdictNote } from './VerdictNote'
 
 /** 一式の行の, 種類とタスクとクラス */
 function bundleSummary(bundle: Bundle): string {
@@ -50,7 +59,9 @@ export function BundlesPage() {
   const navigate = useNavigate()
   const client = useQueryClient()
   const bundles = useQuery({ queryKey: ['bundles'], queryFn: api.bundles })
-  const [dialog, setDialog] = useState<'register' | 'experiments' | 'create' | 'ready' | null>(null)
+  const [dialog, setDialog] = useState<
+    'register' | 'experiments' | 'create' | 'ready' | 'verdict' | null
+  >(null)
   // 殻で問題を選んでいれば, その問題の一式に絞る (他の一式は「全ての一式を出す」で出す)
   // 問題は, つないだ問題か出どころ (問題が記録したプロジェクトの実験の中) で合わせる
   const { project, onStageChange, onProgressChange } = useStage()
@@ -106,6 +117,24 @@ export function BundlesPage() {
       )
     },
   })
+  // 場所で選んだ一式の元の実験の判定が赤か黄なら, 登録する前に判定を見せる (実験の一覧と
+  // 同じ). 緑, 灰, 判定を読めない場合はそのまま登録する (判定は補助の情報のため).
+  // 読む間は他の対話の枠を開かせず, 結果は最後に選んだ場所の分だけを使う (mutate に渡した
+  // 処理は最後の呼び出しの分だけが呼ばれる)
+  const [placed, setPlaced] = useState<{ path: string; verdict: RunVerdict } | null>(null)
+  const judge = useMutation({ mutationFn: api.placeVerdict })
+  const judgePlace = (path: string) =>
+    judge.mutate(path, {
+      onSuccess: ({ verdict }) => {
+        if (verdict.level === 'bad' || verdict.level === 'unclear') {
+          setPlaced({ path, verdict })
+          setDialog('verdict')
+        } else register.mutate({ path })
+      },
+      onError: () => register.mutate({ path }),
+    })
+  // 判定を読む間と登録の間は, 登録と作る対話の枠を開かない
+  const busy = judge.isPending || register.isPending
   const samples = useMutation({
     mutationFn: api.addSamples,
     onSuccess: (added) => {
@@ -133,6 +162,7 @@ export function BundlesPage() {
       </Button>
       <Button
         icon={ListChecks}
+        disabled={busy}
         onClick={() => {
           register.reset()
           setDialog('experiments')
@@ -141,15 +171,26 @@ export function BundlesPage() {
       >
         実験の一覧から登録
       </Button>
-      <Button icon={FolderInput} onClick={() => setDialog('register')} data-return="register">
+      <Button
+        icon={FolderInput}
+        disabled={busy}
+        onClick={() => setDialog('register')}
+        data-return="register"
+      >
         場所で登録
       </Button>
-      <Button icon={PackagePlus} onClick={() => setDialog('ready')} data-return="ready">
+      <Button
+        icon={PackagePlus}
+        disabled={busy}
+        onClick={() => setDialog('ready')}
+        data-return="ready"
+      >
         既製のモデルから作る
       </Button>
       <Button
         variant="primary"
         icon={Plus}
+        disabled={busy}
         onClick={() => setDialog('create')}
         data-return="create"
       >
@@ -178,7 +219,7 @@ export function BundlesPage() {
           )}
         </Card>
       )}
-      {register.isPending && <Spinner label="推論の一式を確認しています" />}
+      {busy && <Spinner label="推論の一式を確認しています" />}
       {nothingAdded && (
         <p role="status" className="mb-4 text-sm text-ink-2">
           見本の一式は既に入っています.
@@ -289,9 +330,47 @@ export function BundlesPage() {
           onClose={() => setDialog(null)}
           onPick={(path) => {
             setDialog(null)
-            register.mutate({ path })
+            register.reset()
+            judgePlace(path)
           }}
         />
+      )}
+      {dialog === 'verdict' && placed && (
+        <Dialog title="推論の一式を場所で登録" onClose={() => setDialog(null)}>
+          <p className="break-all font-mono text-xs text-ink-3">{placed.path}</p>
+          <p id="place-verdict" className="mb-4">
+            <VerdictNote verdict={placed.verdict} />
+          </p>
+          <div className="flex justify-end gap-2">
+            <Button variant="ghost" onClick={() => setDialog('register')}>
+              選び直す
+            </Button>
+            {placed.verdict.level === 'bad' ? (
+              <Button
+                variant="ghost"
+                aria-describedby="place-verdict"
+                onClick={() => {
+                  setDialog(null)
+                  register.mutate({ path: placed.path })
+                }}
+              >
+                承知の上で登録する
+              </Button>
+            ) : (
+              <Button
+                variant="primary"
+                icon={FolderInput}
+                aria-describedby="place-verdict"
+                onClick={() => {
+                  setDialog(null)
+                  register.mutate({ path: placed.path })
+                }}
+              >
+                登録
+              </Button>
+            )}
+          </div>
+        </Dialog>
       )}
       {dialog === 'experiments' && (
         <ExperimentsDialog

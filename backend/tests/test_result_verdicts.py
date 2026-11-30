@@ -323,3 +323,68 @@ def test_result_verdict_error(
     response = client.get("/api/results")
     assert response.status_code == 200
     assert response.json()[0]["experiment_verdict"]["reason"] == UNREADABLE
+
+
+def test_place_verdict(
+    tmp_path: Path, client: TestClient,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    場所で登録する一式と, 学習の結果から作るときの実験か重みの場所から,
+    元の実験の判定を返すことを確かめる関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        一時ディレクトリ
+    client: TestClient
+        クライアント
+    monkeypatch: pytest.MonkeyPatch
+        判定を読む関数の差し替え
+
+    Returns
+    ----------
+    None
+    """
+    def verdict_of(place: Path | str) -> dict[str, Any]:
+        response = client.get(
+            "/api/experiments/verdict", params={"path": str(place)}
+        )
+        assert response.status_code == 200, response.text
+        found: dict[str, Any] = response.json()
+        return found
+
+    # 実験の中の inference (場所で登録) はその親の判定
+    run = tmp_path / "outputs" / "sales" / "09-00-00"
+    (run / "inference").mkdir(parents=True)
+    (run / "inference" / "inference.yaml").write_text("", encoding="utf-8")
+    write_evaluation(run, "trivial_test", [BAD_ROW])
+    found = verdict_of(run / "inference")
+    assert found["experiment"] == str(run.resolve())
+    assert found["verdict"]["level"] == "bad"
+    assert found["verdict"]["text"] == BAD_TEXT
+
+    # 実験のフォルダと重みのファイル (学習の結果から作る) は run.json を
+    # 持つ最も近い実験の判定
+    (run / "run.json").write_text("{}", encoding="utf-8")
+    for place in (run, run / "final_model.pt"):
+        found = verdict_of(place)
+        assert found["experiment"] == str(run.resolve())
+        assert found["verdict"]["level"] == "bad"
+    write_evaluation(run, "trivial_test", [UNCLEAR_ROW])
+    assert verdict_of(run)["verdict"]["level"] == "unclear"
+
+    # 実験の外, 空の場所, 開けない名前の場所はたどれない灰
+    for place in (tmp_path / "loose", "", "a\0b", "x" * 5000):
+        found = verdict_of(place)
+        assert found["experiment"] is None
+        assert found["verdict"]["reason"] == NOT_TRACED
+
+    # 判定を読む途中の思わない誤りは, 応答を止めずに灰
+    def broken(*_: Any) -> None:
+        raise RuntimeError("壊れた")
+
+    monkeypatch.setattr(result_verdicts, "read_verdict", broken)
+    found = verdict_of(run)
+    assert found["experiment"] == str(run.resolve())
+    assert found["verdict"]["reason"] == UNREADABLE

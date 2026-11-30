@@ -133,3 +133,44 @@ def result_verdict(
         cache[key] = verdict
 
     return verdict
+
+
+def place_verdict(place: str) -> dict[str, Any]:
+    """
+    画面で選んだ場所の元の実験の結果の良し悪しの判定を返す関数
+
+    Parameters
+    ----------
+    place: str
+        場所で登録する一式のディレクトリか, 学習の結果から作るときに選んだ
+        実験のディレクトリか重みのファイル (~ から書ける)
+
+    Returns
+    ----------
+    found: dict[str, Any]
+        experiment (たどった実験の場所. たどれなければ None) と verdict
+        (判定. たどれなければ「推論の一式の元の学習の結果 (実験) を
+        たどれません」の灰). 判定は補助の情報なので, どんな誤りでも
+        「評価を読めませんでした」の灰にして警告のログだけに残す
+    """
+    # 推論の結果と同じ規則で元の実験をたどる (たどれない場所は灰)
+    run: Optional[Path] = None
+    try:
+        try:
+            if place.strip():
+                run = experiment_of(Path(place.strip()))
+        except (OSError, RuntimeError, ValueError):
+            run = None
+        if run is None:
+            return {
+                "experiment": None, "verdict": unknown(NOT_TRACED).to_dict()
+            }
+        verdict = read_verdict(run).to_dict()
+    except Exception as error:
+        LOGGER.warning("判定を読めません", exc_info=error)
+        verdict = unknown(UNREADABLE).to_dict()
+    found = {
+        "experiment": None if run is None else str(run), "verdict": verdict
+    }
+
+    return found

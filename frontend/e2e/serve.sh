@@ -98,6 +98,11 @@ outside = work / "red-run"
 shutil.copytree(bundle, outside / "inference")
 shutil.copytree(red / "evaluations", outside / "evaluations")
 (work / "red-new.txt").write_text(str(new_data), encoding="utf-8")
+
+# 学習の結果から作るときに選ぶ, 判定が赤の実験 (run.json を持つ. 重みのファイルは選ぶだけで作らない)
+weights_run = work / "red-weights"
+shutil.copytree(red / "evaluations", weights_run / "evaluations")
+(weights_run / "run.json").write_text("{}", encoding="utf-8")
 PY
 
 # 骨組みのプロジェクトに, 表の分類のデータセット (テスト用の分割を持つ) と, それを config.yaml の
