@@ -552,6 +552,17 @@ describe('段階の物が変わったときの onProgressChange', () => {
     await waitFor(() => expect(A.registerBundle).toHaveBeenCalledWith('/b', undefined, undefined))
   })
 
+  it('場所で選んだ一式の判定を読めなければ, 判定を出さずにそのまま登録する', async () => {
+    A.placeVerdict.mockRejectedValue(new Error('読めません'))
+    renderIn(<BundlesPage />, '/', '/')
+    fireEvent.click(await screen.findByRole('button', { name: '場所で登録' }))
+    const picker = await screen.findByRole('dialog')
+    fireEvent.click(await within(picker).findByRole('button', { name: 'このフォルダを選ぶ' }))
+    fireEvent.click(within(picker).getByRole('button', { name: '選ぶ' }))
+    await waitFor(() => expect(A.registerBundle).toHaveBeenCalledWith('/b', undefined, undefined))
+    expect(screen.queryByRole('dialog', { name: '推論の一式を場所で登録' })).toBeNull()
+  })
+
   it('場所で登録の対話の「移動」のボタンで打ったパスを開き, 変換の確定の Enter では開かない', async () => {
     renderIn(<BundlesPage />, '/', '/')
     fireEvent.click(await screen.findByRole('button', { name: '場所で登録' }))

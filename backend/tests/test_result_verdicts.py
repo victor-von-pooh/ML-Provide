@@ -374,8 +374,8 @@ def test_place_verdict(
     write_evaluation(run, "trivial_test", [UNCLEAR_ROW])
     assert verdict_of(run)["verdict"]["level"] == "unclear"
 
-    # 実験の外と空の場所はたどれない灰
-    for place in (tmp_path / "loose", ""):
+    # 実験の外, 空の場所, 開けない名前の場所はたどれない灰
+    for place in (tmp_path / "loose", "", "a\0b", "x" * 5000):
         found = verdict_of(place)
         assert found["experiment"] is None
         assert found["verdict"]["reason"] == NOT_TRACED

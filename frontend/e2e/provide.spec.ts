@@ -574,10 +574,18 @@ test('判定が赤の実験の一式を場所で登録するときは, 判定と
   )
   await expect(dialog).toContainText('この差が偶然で起きる見込み: 50 回に 1 回ほど')
   await expect(dialog.getByRole('button', { name: '登録', exact: true })).toHaveCount(0)
-  await dialog.getByRole('button', { name: '承知の上で登録する' }).click()
-  await expect(page).toHaveURL(/\/bundles\/[^/]+$/)
-  const id = new URL(page.url()).pathname.split('/').pop() ?? ''
-  await page.request.delete(`/api/bundles/${id}`)
+  try {
+    await dialog.getByRole('button', { name: '承知の上で登録する' }).click()
+    await expect(page).toHaveURL(/\/bundles\/[^/]+$/)
+  } finally {
+    // 次のテストが同じ場所を登録するので, 登録した一式を場所で探して消す
+    const listed = (await (await page.request.get('/api/bundles')).json()) as {
+      id: string
+      path: string
+    }[]
+    for (const bundle of listed.filter((item) => item.path === place))
+      await page.request.delete(`/api/bundles/${bundle.id}`)
+  }
 })
 
 test('学習の結果から作るときに判定が赤の実験を選ぶと, 判定と「承知の上で作る」を出す', async ({
@@ -594,7 +602,12 @@ test('学習の結果から作るときに判定が赤の実験を選ぶと, 判
   await expect(dialog.getByRole('button', { name: '承知の上で作る' })).toBeVisible()
   await expect(dialog.getByRole('button', { name: '作る', exact: true })).toHaveCount(0)
   // 実験の外の重みに替えると, 判定を消していつもの「作る」に戻す
+  const loose = page.waitForResponse(
+    (response) =>
+      response.url().includes('/api/experiments/verdict') && response.url().includes('loose.pt'),
+  )
   await dialog.getByLabel(/^実験のフォルダ/).fill(path.join(run, '..', 'loose.pt'))
+  await loose
   await expect(dialog.getByRole('button', { name: '作る', exact: true })).toBeVisible()
   await expect(dialog).not.toContainText('比べる相手を明らかに下回りました')
 })

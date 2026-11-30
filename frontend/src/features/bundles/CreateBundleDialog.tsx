@@ -822,7 +822,9 @@ function CreateBundleForm({
             disabled={!ready || create.isPending}
             aria-describedby={describedBy(
               ...problemIds('bundle', problems),
-              held ? 'bundle-verdict' : undefined,
+              verdict?.level === 'bad' || verdict?.level === 'unclear'
+                ? 'bundle-verdict'
+                : undefined,
             )}
           >
             {create.isPending ? '確認しています…' : held ? '承知の上で作る' : '作る'}

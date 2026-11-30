@@ -118,18 +118,23 @@ export function BundlesPage() {
     },
   })
   // 場所で選んだ一式の元の実験の判定が赤か黄なら, 登録する前に判定を見せる (実験の一覧と
-  // 同じ). 緑, 灰, 判定を読めない場合はそのまま登録する (判定は補助の情報のため)
+  // 同じ). 緑, 灰, 判定を読めない場合はそのまま登録する (判定は補助の情報のため).
+  // 読む間は他の対話の枠を開かせず, 結果は最後に選んだ場所の分だけを使う (mutate に渡した
+  // 処理は最後の呼び出しの分だけが呼ばれる)
   const [placed, setPlaced] = useState<{ path: string; verdict: RunVerdict } | null>(null)
-  const judge = useMutation({
-    mutationFn: api.placeVerdict,
-    onSuccess: ({ verdict }, path) => {
-      if (verdict.level === 'bad' || verdict.level === 'unclear') {
-        setPlaced({ path, verdict })
-        setDialog('verdict')
-      } else register.mutate({ path })
-    },
-    onError: (_error, path) => register.mutate({ path }),
-  })
+  const judge = useMutation({ mutationFn: api.placeVerdict })
+  const judgePlace = (path: string) =>
+    judge.mutate(path, {
+      onSuccess: ({ verdict }) => {
+        if (verdict.level === 'bad' || verdict.level === 'unclear') {
+          setPlaced({ path, verdict })
+          setDialog('verdict')
+        } else register.mutate({ path })
+      },
+      onError: () => register.mutate({ path }),
+    })
+  // 判定を読む間と登録の間は, 登録と作る対話の枠を開かない
+  const busy = judge.isPending || register.isPending
   const samples = useMutation({
     mutationFn: api.addSamples,
     onSuccess: (added) => {
@@ -157,6 +162,7 @@ export function BundlesPage() {
       </Button>
       <Button
         icon={ListChecks}
+        disabled={busy}
         onClick={() => {
           register.reset()
           setDialog('experiments')
@@ -165,15 +171,26 @@ export function BundlesPage() {
       >
         実験の一覧から登録
       </Button>
-      <Button icon={FolderInput} onClick={() => setDialog('register')} data-return="register">
+      <Button
+        icon={FolderInput}
+        disabled={busy}
+        onClick={() => setDialog('register')}
+        data-return="register"
+      >
         場所で登録
       </Button>
-      <Button icon={PackagePlus} onClick={() => setDialog('ready')} data-return="ready">
+      <Button
+        icon={PackagePlus}
+        disabled={busy}
+        onClick={() => setDialog('ready')}
+        data-return="ready"
+      >
         既製のモデルから作る
       </Button>
       <Button
         variant="primary"
         icon={Plus}
+        disabled={busy}
         onClick={() => setDialog('create')}
         data-return="create"
       >
@@ -202,7 +219,7 @@ export function BundlesPage() {
           )}
         </Card>
       )}
-      {(register.isPending || judge.isPending) && <Spinner label="推論の一式を確認しています" />}
+      {busy && <Spinner label="推論の一式を確認しています" />}
       {nothingAdded && (
         <p role="status" className="mb-4 text-sm text-ink-2">
           見本の一式は既に入っています.
@@ -314,7 +331,7 @@ export function BundlesPage() {
           onPick={(path) => {
             setDialog(null)
             register.reset()
-            judge.mutate(path)
+            judgePlace(path)
           }}
         />
       )}

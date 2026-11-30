@@ -156,17 +156,21 @@ def place_verdict(place: str) -> dict[str, Any]:
     # 推論の結果と同じ規則で元の実験をたどる (たどれない場所は灰)
     run: Optional[Path] = None
     try:
-        if place.strip():
-            run = experiment_of(Path(place.strip()))
-    except (OSError, RuntimeError, ValueError):
-        run = None
-    if run is None:
-        return {"experiment": None, "verdict": unknown(NOT_TRACED).to_dict()}
-    try:
+        try:
+            if place.strip():
+                run = experiment_of(Path(place.strip()))
+        except (OSError, RuntimeError, ValueError):
+            run = None
+        if run is None:
+            return {
+                "experiment": None, "verdict": unknown(NOT_TRACED).to_dict()
+            }
         verdict = read_verdict(run).to_dict()
     except Exception as error:
         LOGGER.warning("判定を読めません", exc_info=error)
         verdict = unknown(UNREADABLE).to_dict()
-    found = {"experiment": str(run), "verdict": verdict}
+    found = {
+        "experiment": None if run is None else str(run), "verdict": verdict
+    }
 
     return found
