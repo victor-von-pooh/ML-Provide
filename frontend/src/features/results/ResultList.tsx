@@ -45,7 +45,14 @@ export function ResultList({
                 <span className="ml-2 text-xs text-ink-3">{result.bundle.name}</span>
               )}
               <div className="truncate text-xs text-ink-3">{result.source}</div>
-              <div className="text-xs text-ink-2">{result.sentences.slice(0, 2).join(' / ')}</div>
+              {/* 元の実験の判定が赤の結果は, 結果の画面と同じく結論の文を出さない */}
+              {result.experiment_verdict?.level === 'bad' ? (
+                <div className="text-xs text-critical-text">
+                  結論はまだ出していません (学習の評価で{result.experiment_verdict.title})
+                </div>
+              ) : (
+                <div className="text-xs text-ink-2">{result.sentences.slice(0, 2).join(' / ')}</div>
+              )}
             </div>
           </li>
         )

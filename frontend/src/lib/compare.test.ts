@@ -81,6 +81,26 @@ describe('結果どうしの比べ', () => {
     expect(find(sections, '結論', '結論の文')?.values).toEqual(['全体の文', '全体の文'])
   })
 
+  it('元の実験の判定が赤の結果は, 結論の文の代わりにまだ出していないことを出す', () => {
+    const held: Result = {
+      ...other,
+      experiment_verdict: {
+        level: 'bad',
+        title: '比べる相手を明らかに下回りました',
+        text: null,
+        chance: null,
+        reason: null,
+        split: 'test',
+        rows: 12,
+        p_value: 0.02,
+      },
+    }
+    expect(find(compareSections([base, held]), '結論', '結論の文')?.values).toEqual([
+      '全体の文',
+      '結論はまだ出していません (学習の評価で比べる相手を明らかに下回りました)',
+    ])
+  })
+
   it('値の無い行と, 全ての結果にある列は出さない', () => {
     expect(find(sections, '結論の決め方', 'まとめる列')).toBeUndefined()
     expect(find(sections, '結論', '予測の平均')).toBeUndefined()

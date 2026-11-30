@@ -1167,8 +1167,10 @@ export interface Result {
   check?: ResultCheck | null
   /** 確かめを数えた結果か (数える前に作った結果は偽. 数えて比べられなかった結果は真で check が null) */
   check_counted?: boolean
-  /** 頭の 3 行の要約 (要約を持たない結果は null) */
+  /** 頭の 3 行の要約 (要約を持たない結果は null. 確かさは元の実験の判定にそろえる) */
   brief?: Brief | null
+  /** 一式の元の実験の結果の良し悪しの判定 (たどれない一式は判定できない. 無い前の API は null 扱い) */
+  experiment_verdict?: RunVerdict | null
   explanation?: Explanation | null
   /** 結果の形の版 (表に収まらない中身があれば 2) */
   format_version?: number

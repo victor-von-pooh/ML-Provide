@@ -19,7 +19,7 @@ from fastapi import Path as FastPath
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field, StrictInt
 
-from ml_provide.briefs import safe_brief
+from ml_provide.briefs import aligned_brief, safe_brief
 from ml_provide.cache import (
     describe,
     forget,
@@ -34,6 +34,7 @@ from ml_provide.problem_files import linked_guard, stored_id, uses_problem
 from ml_provide.procedures import missing_procedure, registered
 from ml_provide.ready import FetchError, make_ready, preview_ready
 from ml_provide.reasons import read_input, row_reason
+from ml_provide.result_verdicts import result_verdict
 from ml_provide.samples import write_samples
 from ml_provide.splits import (
     find_test_split,
@@ -1568,7 +1569,7 @@ def predict(
     except Exception as error:
         shutil.rmtree(place, ignore_errors=True)
         raise user_error(error) from error
-    view = result_view(result_id, place)
+    view = result_view(result_id, place, store=get_store(request))
 
     return view
 
@@ -2456,7 +2457,8 @@ def read_frame(place: Path, meta: dict[str, Any]) -> pd.DataFrame:
 
 
 def result_view(
-    result_id: str, place: Path, meta: Optional[dict[str, Any]] = None
+    result_id: str, place: Path, meta: Optional[dict[str, Any]] = None,
+    store: Optional[Store] = None
 ) -> dict[str, Any]:
     """
     結果のまとめを返す関数
@@ -2469,15 +2471,20 @@ def result_view(
         結果のディレクトリ
     meta: Optional[dict[str, Any]] = None
         読んだ result.yaml の中身 (省くと読む)
+    store: Optional[Store] = None
+        登録の置き場 (一式の元の実験をたどる. 省くと推論したときの一式の
+        場所だけでたどる)
 
     Returns
     ----------
     view: dict[str, Any]
-        id, 一式, 入力, 時刻, タスク, クラス, 決め方, まとめ, 文, 列
+        id, 一式, 入力, 時刻, タスク, クラス, 決め方, まとめ, 文, 列,
+        元の実験の判定 (experiment_verdict) と, それにそろえた要約 (brief)
     """
     # 表の列は先頭の行だけ読んで決める
     if meta is None:
         meta = read_meta(place)
+    verdict = result_verdict(meta, store)
     columns = list(
         pd.read_csv(place / "predictions.csv", encoding="utf-8-sig", nrows=0)
     )
@@ -2506,7 +2513,8 @@ def result_view(
         "has_target": bool(meta.get("has_target")),
         "check": meta.get("check"),
         "check_counted": "check" in meta,
-        "brief": safe_brief(meta),
+        "brief": aligned_brief(safe_brief(meta), verdict),
+        "experiment_verdict": verdict,
         "explanation": meta.get("explanation"),
         "format_version": meta.get("format_version", 1),
         "role": meta.get("role", "predict"),
@@ -2642,11 +2650,13 @@ def list_results(
     Returns
     ----------
     results: list[dict[str, Any]]
-        結果のまとめ (表の列を除く. brief は結果の画面の頭の 3 行の要約)
+        結果のまとめ (表の列を除く. brief は結果の画面の頭の 3 行の要約,
+        experiment_verdict は一式の元の実験の判定)
     """
-    # 読めない結果は飛ばす
+    # 読めない結果は飛ばす (同じ実験の判定は 1 度だけ読む)
     store = get_store(request)
     results = []
+    verdicts: dict[str, dict[str, Any]] = {}
     for result_id in store.result_ids():
         place = store.results_dir / result_id
         try:
@@ -2655,6 +2665,7 @@ def list_results(
             continue
         if bundle is not None and meta.get("bundle_id") != bundle:
             continue
+        verdict = result_verdict(meta, store, verdicts)
         results.append({
             "id": result_id,
             "bundle": meta.get("bundle"),
@@ -2664,7 +2675,8 @@ def list_results(
             "task": meta.get("task"),
             "summary": meta.get("summary"),
             "sentences": meta.get("sentences") or [],
-            "brief": safe_brief(meta),
+            "brief": aligned_brief(safe_brief(meta), verdict),
+            "experiment_verdict": verdict,
         })
 
     return results
@@ -2897,7 +2909,7 @@ def compare_results(
     found = comparison([meta for _, meta in found_metas])
     view = {
         "results": [
-            result_view(result_id, place, meta)
+            result_view(result_id, place, meta, get_store(request))
             for result_id, (place, meta) in zip(
                 chosen, found_metas, strict=True
             )
@@ -2926,7 +2938,9 @@ def get_result(request: Request, result_id: str) -> dict[str, Any]:
     view: dict[str, Any]
         結果のまとめ
     """
-    view = result_view(result_id, find_result(request, result_id))
+    view = result_view(
+        result_id, find_result(request, result_id), store=get_store(request)
+    )
 
     return view
 
@@ -3239,7 +3253,7 @@ def conclude_again(
             conclude_into(place, read_meta(place), rules)
         except ValueError as error:
             raise user_error(error) from error
-    view = result_view(result_id, place)
+    view = result_view(result_id, place, store=get_store(request))
 
     return view
 
@@ -3301,7 +3315,7 @@ def explain_result(request: Request, result_id: str) -> dict[str, Any]:
         meta = read_meta(place)
         meta["explanation"] = explanation
         write_meta(place, meta)
-    view = result_view(result_id, place)
+    view = result_view(result_id, place, store=get_store(request))
 
     return view
 
@@ -3445,7 +3459,7 @@ def decide_again(
             decide_into(place, read_meta(place), bundle, body.decision)
         except ValueError as error:
             raise user_error(error) from error
-    view = result_view(result_id, place)
+    view = result_view(result_id, place, store=get_store(request))
 
     return view
 
@@ -3564,7 +3578,7 @@ def backtest_result(request: Request, result_id: str) -> dict[str, Any]:
             )
         meta["backtest"] = replay
         write_meta(place, meta)
-    view = result_view(result_id, place)
+    view = result_view(result_id, place, store=get_store(request))
 
     return view
 

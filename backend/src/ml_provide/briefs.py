@@ -490,3 +490,52 @@ def safe_brief(meta: dict[str, Any]) -> Optional[dict[str, str]]:
         brief = None
 
     return brief
+
+
+def aligned_brief(
+    brief: Optional[dict[str, str]], verdict: dict[str, Any]
+) -> Optional[dict[str, str]]:
+    """
+    結果の要約の確かさを, 元の実験の結果の良し悪しの判定にそろえる関数
+
+    そろえるのは確かさを下げる向きだけ. 赤の実験の結果は「当てに
+    なりません」, 黄の実験の「当てになります」は「確認できません」にする.
+    緑と判定できない実験と, 判定より確かさの低い要約はそのまま (推論した
+    表の正解と比べて当てにならないと分かった結果を, 学習の評価で当てに
+    なるとは言わないため)
+
+    Parameters
+    ----------
+    brief: Optional[dict[str, str]]
+        brief_of の要約 (要約を持たない結果は None)
+    verdict: dict[str, Any]
+        元の実験の判定 (result_verdicts.result_verdict)
+
+    Returns
+    ----------
+    aligned: Optional[dict[str, str]]
+        そろえた要約. 変えたときの理由は判定の言葉, 学習の評価の見出しと
+        数を入れた 1 文の順
+    """
+    level = verdict.get("level")
+    if brief is None or level not in ("bad", "unclear"):
+        return brief
+    if level == "bad" and brief["verdict"] != "unreliable":
+        changed, next_step = "unreliable", RETRAIN_NEXT
+    elif level == "unclear" and brief["verdict"] == "reliable":
+        changed, next_step = "unknown", TARGET_NEXT
+    else:
+        return brief
+    text = verdict.get("text")
+    detail = f" {text}" if isinstance(text, str) and text else ""
+    aligned = {
+        **brief,
+        "verdict": changed,
+        "reason": (
+            f"{VERDICT_LABELS[changed]}. 学習の評価で"
+            f"{verdict.get('title')}.{detail}"
+        ),
+        "next": next_step,
+    }
+
+    return aligned

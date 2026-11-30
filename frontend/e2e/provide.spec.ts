@@ -554,6 +554,54 @@ test('判定が赤の実験は, 実験の一覧で判定と「承知の上で登
   await expect(row.getByRole('button', { name: /を登録$/ })).toHaveCount(0)
 })
 
+test('判定が赤の実験の一式の推論の結果は, 結論を出さずに判定を出し, 承知の上で見ると注意付きで結論を出す', async ({
+  page,
+}) => {
+  const work = path.resolve(import.meta.dirname, '.work')
+  const added = await page.request.post('/api/bundles', {
+    data: { path: path.join(work, 'red-run', 'inference'), name: '赤の実験の売上' },
+  })
+  expect(added.status()).toBe(201)
+  const bundle = (await added.json()) as { id: string }
+  let resultId = ''
+  try {
+    const predicted = await page.request.post(`/api/bundles/${bundle.id}/predict`, {
+      data: { source: fs.readFileSync(path.join(work, 'red-new.txt'), 'utf-8') },
+    })
+    expect(predicted.status()).toBe(201)
+    resultId = ((await predicted.json()) as { id: string }).id
+
+    await page.goto(`/results/${resultId}`)
+    const held = page.getByRole('region', { name: '結論はまだ出していません' })
+    await expect(held).toContainText('比べる相手を明らかに下回りました')
+    await expect(held).toContainText(
+      'テスト用の 12 行で正解率 41.7% (5/12). いつも「no」と答えるだけで 75.0% 当たります.',
+    )
+    await expect(held).toContainText('この差が偶然で起きる見込み: 50 回に 1 回ほど')
+    await expect(page.getByRole('region', { name: '要約' })).toHaveCount(0)
+    await expect(page.getByRole('region', { name: '結論', exact: true })).toHaveCount(0)
+
+    // 承知の上で見ると, 判定にそろえた要約と結論に注意を 1 行添える
+    await held.getByRole('button', { name: '承知の上で結論を見る' }).click()
+    await expect(page.getByRole('region', { name: '結論', exact: true })).toBeVisible()
+    await expect(page.getByRole('region', { name: '要約' })).toContainText(
+      '当てになりません. 学習の評価で比べる相手を明らかに下回りました.',
+    )
+    await expect(page.getByRole('note', { name: '学習の評価の注意' })).toContainText(
+      '注意: 学習の評価で比べる相手を明らかに下回りました.',
+    )
+
+    // 結果の一覧も結論の文の代わりに, まだ出していないことを出す
+    await page.goto(`/bundles/${bundle.id}`)
+    await expect(
+      page.getByText('結論はまだ出していません (学習の評価で比べる相手を明らかに下回りました)'),
+    ).toBeVisible()
+  } finally {
+    if (resultId) await page.request.delete(`/api/results/${resultId}`)
+    await page.request.delete(`/api/bundles/${bundle.id}`)
+  }
+})
+
 test('実験の一覧から一式を登録し, コピーが指す元の問題の設定をつなぐと, 元を直した損得が既定になる', async ({
   page,
 }) => {

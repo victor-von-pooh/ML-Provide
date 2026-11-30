@@ -68,6 +68,7 @@ import {
 import { DecisionCard } from './DecisionCard'
 import { ExplainCard } from './ExplainCard'
 import { BriefCard } from './BriefCard'
+import { HeldConclusion, VerdictCaution } from './ExperimentVerdict'
 import { RemeasureCard } from './RemeasureCard'
 import { RowReasonCard } from './RowReasonCard'
 import { RulesEditor } from './RulesEditor'
@@ -907,9 +908,12 @@ export function ResultPage() {
   const [focusRow, setFocusRow] = useState<number | null>(null)
   // 群分けの結果の表で絞る遠さ (群の中心から遠い行の「行を見る」と表の欄で選ぶ. 空は絞らない)
   const [far, setFar] = useState('')
+  // 元の実験の判定が赤でも, 承知の上で結論を見ることにした結果 (別の結果に移ったら戻す)
+  const [shown, setShown] = useState(false)
   const [artifactOf, setArtifactOf] = useState(id)
   if (artifactOf !== id) {
     setArtifactOf(id)
+    setShown(false)
     setArtifactRow(null)
     setReasonRow(null)
     setCluster('')
@@ -990,48 +994,69 @@ export function ResultPage() {
   const groups = groupColumns(data.task, data.columns ?? [], target, OWN)
   // 1 行の予測の理由 (表と時系列の, 書いた文でないファイルを 1 つ先まで予測した結果)
   const reasonable = rowReasonable(data, bundleAlive)
+  // 一式の元の実験の判定. 赤は結論を既定で出さず, 黄と承知の上で見る赤は注意を 1 行添える
+  const verdict = data.experiment_verdict ?? null
+  const held = verdict?.level === 'bad' && !shown
+  const caution =
+    verdict && (verdict.level === 'unclear' || verdict.level === 'bad') ? verdict : null
+  const header = (
+    <PageHeader
+      title={data.bundle?.name ?? '結果'}
+      subtitle={
+        <span>
+          {data.forecast && '何段も先の予測 · '}
+          {data.created_at && new Date(data.created_at).toLocaleString()} ·{' '}
+          <span className="font-mono">{data.source}</span>
+        </span>
+      }
+      breadcrumb={
+        <Crumbs
+          items={[
+            bundleAlive
+              ? { to: `/bundles/${data.bundle_id}`, label: data.bundle?.name ?? '推論の一式' }
+              : { to: '/results', label: '結果' },
+          ]}
+        />
+      }
+      actions={
+        <>
+          <a
+            href={api.downloadUrl(id)}
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-surface px-3 text-sm font-medium hover:bg-surface-2"
+          >
+            <Download className="size-4" aria-hidden />
+            CSV
+          </a>
+          <Button
+            variant="danger"
+            icon={Trash2}
+            onClick={() => window.confirm('この結果を消しますか') && remove.mutate()}
+          >
+            消す
+          </Button>
+        </>
+      }
+    />
+  )
+  if (held) {
+    return (
+      <>
+        {header}
+        {remove.error && <ErrorBox error={remove.error} />}
+        <div className="flex flex-col gap-4">
+          <OutputNotices target={data.target_info} warnings={data.pretrained_warnings} />
+          <HeldConclusion verdict={verdict} onShow={() => setShown(true)} />
+        </div>
+      </>
+    )
+  }
   return (
     <>
-      <PageHeader
-        title={data.bundle?.name ?? '結果'}
-        subtitle={
-          <span>
-            {data.forecast && '何段も先の予測 · '}
-            {data.created_at && new Date(data.created_at).toLocaleString()} ·{' '}
-            <span className="font-mono">{data.source}</span>
-          </span>
-        }
-        breadcrumb={
-          <Crumbs
-            items={[
-              bundleAlive
-                ? { to: `/bundles/${data.bundle_id}`, label: data.bundle?.name ?? '推論の一式' }
-                : { to: '/results', label: '結果' },
-            ]}
-          />
-        }
-        actions={
-          <>
-            <a
-              href={api.downloadUrl(id)}
-              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-surface px-3 text-sm font-medium hover:bg-surface-2"
-            >
-              <Download className="size-4" aria-hidden />
-              CSV
-            </a>
-            <Button
-              variant="danger"
-              icon={Trash2}
-              onClick={() => window.confirm('この結果を消しますか') && remove.mutate()}
-            >
-              消す
-            </Button>
-          </>
-        }
-      />
+      {header}
       {remove.error && <ErrorBox error={remove.error} />}
       <div className="flex flex-col gap-4">
         <OutputNotices target={data.target_info} warnings={data.pretrained_warnings} />
+        {caution && <VerdictCaution verdict={caution} />}
         {brief && <BriefCard brief={brief} />}
         <Folded fold={!!uplift}>
           <Card title="結論">
