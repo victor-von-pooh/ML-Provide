@@ -294,7 +294,7 @@ def test_none(
     stub_needs(monkeypatch, True, True)
     body = get(client, A).json()
     assert body["state"] == "none" and body["back"] is None
-    assert body["next"]["label"] == "実験の一覧から一式を登録する"
+    assert body["next"]["label"] == "実験の一覧から登録"
     assert "「実験の一覧から登録」" in body["next"]["detail"]
     assert body["next"]["path"] is None
 
@@ -304,7 +304,7 @@ def test_none(
     save(tmp_path, B, example_problem("総菜を作る量"), policy_project)
     body = get(client, B).json()
     assert body["state"] == "none"
-    assert body["next"]["label"] == "実験の一覧から一式を登録する"
+    assert body["next"]["label"] == "実験の一覧から登録"
     assert "「方策の一式」" in body["next"]["detail"]
     assert body["next"]["path"] == "/policies"
 
@@ -313,7 +313,7 @@ def test_none(
     save(tmp_path, "cccccccccccc", example_problem("総菜を作る量"))
     body = get(client, "cccccccccccc").json()
     assert body["state"] == "none" and body["back"] is None
-    assert body["next"]["label"] == "既製のモデルから一式を作る"
+    assert body["next"]["label"] == "既製のモデルから作る"
     assert "「既製のモデルから作る」" in body["next"]["detail"]
     assert body["next"]["path"] is None
 
@@ -355,6 +355,10 @@ def test_stale_and_done(client: TestClient, tmp_path: Path) -> None:
     assert body["state"] == "done" and body["back"] is None
     assert body["next"]["label"] == "推論する"
     assert body["next"]["path"] == f"/bundles/{daily['id']}"
+    # 推論するデータを選ぶまでボタンを押せないので, 選ぶことを理由に書く
+    assert body["next"]["detail"] == (
+        "推論するデータを選んでから, 「推論する」を押します"
+    )
 
     # 他の一式の結果と読めない結果は数えず, その一式の結果があれば無い
     write_result(tmp_path, "r1", "bundle_id", visitors["id"])
@@ -584,7 +588,9 @@ def test_done_by_origin_and_policy(
     body = get(client, B).json()
     assert body["state"] == "done"
     assert body["next"]["label"] == "まとめて決める"
-    assert "結果が残ります" in body["next"]["detail"]
+    assert body["next"]["detail"] == (
+        "観測のファイルを選んでから, 「まとめて決める」を押すと結果が残ります"
+    )
     assert body["next"]["path"] == f"/policies/{made.json()['id']}"
     assert get(client, A).json()["state"] == "done"
 
@@ -641,17 +647,34 @@ def test_done_target(
     assert body["next"]["label"] == "推論する"
     assert body["next"]["path"] == f"/bundles/{linked}"
 
-    # 探す一式と並べる一式は画面のボタンの文, 説明を読めなければ推論する
-    for info, label in (
-        ({"search": {}}, "探す"), ({"rank": {}}, "並べる"), (None, "推論する")
-    ):
+    # 探す一式と並べる一式は画面のボタンの文, 説明を読めなければ推論する.
+    # 理由は一式の種類ごとの, ボタンを押す前にする欄
+    data = "推論するデータを選んでから, 「推論する」を押します"
+    fields = "推論する前に上の欄を埋めてから, 「推論する」を押します"
+    cases: list[tuple[Any, str, str]] = [
+        ({"search": {}}, "探す", "問いの写真を選んでから, 「探す」を押します"),
+        ({"rank": {}}, "並べる", "並べる利用者を書くか, 利用者の表のファイル"
+         "を選んでから, 「並べる」を押します"),
+        ({"kind": "noise"}, "推論する",
+         "作る件数を決めてから, 「推論する」を押します"),
+        ({"kind": "ready"}, "推論する", fields),
+        ({"group": {}}, "推論する", fields),
+        ({"anomaly": {}}, "推論する", fields),
+        ({"uplift": {}}, "推論する", fields),
+        ({"price": {}}, "推論する", fields),
+        ({"demand": {}}, "推論する", fields),
+        ({"kind": "table", "group": None}, "推論する", data),
+        (None, "推論する", data),
+    ]
+    for info, label, detail in cases:
         def described(path: str, info: Any = info) -> Any:
             if info is None:
                 raise ValueError("読めない")
             return info, False
 
         monkeypatch.setattr("ml_provide.progress.describe", described)
-        assert get(client, A).json()["next"]["label"] == label
+        step = get(client, A).json()["next"]
+        assert (step["label"], step["detail"]) == (label, detail)
     monkeypatch.undo()
 
     # 結果の置き場を読めなければ, 進みは done のまま次の 1 手だけ無い
