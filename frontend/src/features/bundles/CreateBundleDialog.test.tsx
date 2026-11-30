@@ -103,7 +103,7 @@ describe('学習の結果から作る対話', () => {
     return submit
   }
 
-  it('殻で選んだ問題を, 作る一式につなぐ既定にし, 外せる', async () => {
+  it('ML-Studio で選んだ問題を, 作る一式につなぐ既定にし, 外せる', async () => {
     renderDialog('aaaa')
     const link = await screen.findByRole('checkbox', { name: /選んだ問題 aaaa をつなぐ/ })
     expect(link).toBeChecked()
@@ -142,7 +142,7 @@ describe('学習の結果から作る対話', () => {
     expect(createBundle.mock.calls[0]?.[0].problem).toBe('bad')
   })
 
-  it('殻で問題を選んでいなければ, つなぐ欄を出さず問題を渡さない', async () => {
+  it('ML-Studio で問題を選んでいなければ, つなぐ欄を出さず問題を渡さない', async () => {
     renderDialog()
     expect(screen.queryByRole('checkbox', { name: /をつなぐ/ })).toBeNull()
     fireEvent.click(await fillColumns())

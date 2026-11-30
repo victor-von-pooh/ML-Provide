@@ -44,7 +44,7 @@ function show() {
 describe('結果どうしの比べの画面', () => {
   beforeEach(() => compare.mockClear())
 
-  it('選んだ結果を並べ, 違う行に印を付け, 違う行だけに絞れる', async () => {
+  it('選んだ結果を並べ, 違う行に目印を付け, 違う行だけに絞れる', async () => {
     view = { results: [first, second], comparable: true, basis: ['bundle', 'source'], reasons: [] }
     show()
     const row = (await screen.findByText('保留にする確信の下限')).closest('tr')!
@@ -52,9 +52,9 @@ describe('結果どうしの比べの画面', () => {
     expect(within(row).getByText('0.55')).toBeInTheDocument()
     expect(compare).toHaveBeenCalledWith(['r1', 'r2'])
     expect(screen.getByText(/同じ一式, 同じ入力のファイルの 2 つの結果/)).toBeInTheDocument()
-    expect(screen.getByText('一式')).toBeInTheDocument()
+    expect(screen.getByText('推論の一式')).toBeInTheDocument()
     fireEvent.click(screen.getByLabelText('違う行だけを出す'))
-    expect(screen.queryByText('一式')).not.toBeInTheDocument()
+    expect(screen.queryByText('推論の一式')).not.toBeInTheDocument()
     expect(screen.getByText('保留にする確信の下限')).toBeInTheDocument()
   })
 
@@ -99,10 +99,12 @@ describe('結果どうしの比べの画面', () => {
       results: [first, { ...second, bundle_id: 'b2', source: 'other.csv' }],
       comparable: false,
       basis: [],
-      reasons: ['一式も入力も違う結果は比べられません'],
+      reasons: ['推論の一式も入力も違う結果は比べられません'],
     }
     show()
-    expect(await screen.findByText('一式も入力も違う結果は比べられません')).toBeInTheDocument()
+    expect(
+      await screen.findByText('推論の一式も入力も違う結果は比べられません'),
+    ).toBeInTheDocument()
     expect(screen.getAllByRole('link', { name: /結果 \d/ })).toHaveLength(2)
     expect(screen.queryByRole('table')).not.toBeInTheDocument()
   })

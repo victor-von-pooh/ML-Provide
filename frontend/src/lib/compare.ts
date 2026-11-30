@@ -49,7 +49,7 @@ function heads(results: Result[]): CompareSection {
     title: '何を比べたか',
     rows: [
       row(
-        '一式',
+        '推論の一式',
         results.map((r) => r.bundle?.name ?? r.bundle?.path ?? NONE),
       ),
       row(

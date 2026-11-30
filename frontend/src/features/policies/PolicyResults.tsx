@@ -124,7 +124,7 @@ export function BatchCard({ id }: { id: string }) {
         />
         <p className="text-xs text-ink-3">
           1 件ずつ守りを当てた行動, 守りの結果, 理由の表と, 守りの結果ごとの件数を出し,
-          結果を置き場に残します. CSV の 1 行目に数でない欄があれば列の名前として読みます.
+          結果を保存先に残します. CSV の 1 行目に数でない欄があれば列の名前として読みます.
         </p>
         <div>
           <Button

@@ -167,7 +167,8 @@ export function BundlesPage() {
       {needsTrain && (
         <Card tone="warning" className="mb-4">
           <p role="status" className="text-sm">
-            選んだ問題の一式も, 一式を持つ実験もありません. 推論には学習した結果が要るので, 先に
+            選んだ問題の一式も, 推論の一式を持つ実験もありません. 推論には学習した結果が要るので,
+            先に
             {STAGE_NAMES.train}の段階で学習します.
           </p>
           {onStageChange !== undefined && (
@@ -177,7 +178,7 @@ export function BundlesPage() {
           )}
         </Card>
       )}
-      {register.isPending && <Spinner label="一式を確かめています" />}
+      {register.isPending && <Spinner label="推論の一式を確認しています" />}
       {nothingAdded && (
         <p role="status" className="mb-4 text-sm text-ink-2">
           見本の一式は既に入っています.
@@ -209,7 +210,7 @@ export function BundlesPage() {
         <Card title="推論の一式" padded={false}>
           {bundles.data.length === 0 && (
             <div className="p-4">
-              <EmptyState icon={Package} title="一式がありません" level={3}>
+              <EmptyState icon={Package} title="推論の一式がありません" level={3}>
                 学習のスクリプトが作った一式 (inference.yaml を持つフォルダ)
                 を実験の一覧か場所で登録するか, モデルの定義, データセット, 実験から作ります.
                 学習しないライブラリの学習済みのモデル (torchvision の ResNet18 など)
@@ -221,7 +222,8 @@ export function BundlesPage() {
           )}
           {shown && shown.length === 0 && hidden > 0 && (
             <p role="status" className="p-4 text-sm text-ink-2">
-              選んだ問題の一式がありません. 「全ての一式を出す」に印を付けると他の一式が出ます.
+              選んだ問題の一式がありません.
+              「全ての一式を出す」にチェックを入れると他の一式が出ます.
               この問題の一式は「学習の結果から作る」か「実験の一覧から登録」で足せます.
             </p>
           )}
@@ -281,8 +283,8 @@ export function BundlesPage() {
       )}
       {dialog === 'register' && (
         <PathPicker
-          title="一式を場所で登録"
-          description="inference.yaml を持つフォルダ (箱の印) を選びます. 一式は写さずに, 場所だけを覚えます."
+          title="推論の一式を場所で登録"
+          description="inference.yaml を持つフォルダ (箱のアイコン) を選びます. 推論の一式はコピーせずに, 場所だけを覚えます."
           pickFiles={false}
           onClose={() => setDialog(null)}
           onPick={(path) => {

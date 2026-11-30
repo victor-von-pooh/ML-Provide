@@ -83,9 +83,9 @@ export function ReadyBundleDialog({
     >
       <p className="mb-3 text-xs text-ink-3">
         学習せずにそのまま使うモデル (ライブラリの学習済みの重み) の一式を作ります.
-        種類の名前の表と前処理は重みの説明から一式に書き, 重みは写さずに名前 (版)
+        種類の名前の表と前処理は重みの説明から一式に書き, 重みはコピーせずに名前 (版)
         とハッシュ値で固定します. 重みは初めに作るときに出どころから取りに行き, PyTorch
-        の置き場に置いて次から読みます.
+        の保存場所に置いて次から読みます.
       </p>
       <form
         className="flex flex-col gap-3"
@@ -168,7 +168,7 @@ export function ReadyBundleDialog({
 
         <div className="grid gap-3 md:grid-cols-2">
           <div>
-            <Label htmlFor="ready-name">一式の名前</Label>
+            <Label htmlFor="ready-name">推論の一式の名前</Label>
             <input
               id="ready-name"
               value={shownName}

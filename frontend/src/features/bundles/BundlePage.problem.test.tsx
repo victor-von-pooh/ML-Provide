@@ -92,13 +92,13 @@ function renderPage(id: string, listed?: Bundle[], state: unknown = null) {
   )
 }
 
-describe('一式の画面の問題の設定の読み込み', () => {
+describe('推論の一式の画面の問題の設定の読み込み', () => {
   beforeEach(() => {
     pending.length = 0
     bundleProblem.mockClear()
   })
 
-  it('データのある一式は, 一式を読み終える前に問題の設定も読む', async () => {
+  it('データのある一式は, 推論の一式を読み終える前に問題の設定も読む', async () => {
     renderPage('t1')
     await waitFor(() => expect(bundleProblem).toHaveBeenCalledWith('t1'))
     expect(pending).toHaveLength(1)

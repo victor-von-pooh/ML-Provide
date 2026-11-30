@@ -45,7 +45,7 @@ const result = {
     decision: { type: 'triage', capacity: 2 },
     summary: { rows: 3, acted: 2, capacity: 2, lowest: 904.9, normal_p99: 3.39, left_beyond: 0 },
     sentences: [
-      '度合いの高い順に 2 件を人の確かめに回す (人が 1 回に確かめる件数の上限 2 件). 回す行の度合いは 905 以上',
+      '度合いの高い順に 2 件を人の確認に回す (人が 1 回に確かめる件数の上限 2 件). 回す行の度合いは 905 以上',
     ],
     notes: ['度合いは確率ではないので, 回す件数は損得のしきい値でなく人手の上限で決めた'],
   },
@@ -151,8 +151,8 @@ describe('異常の度合いの結果の画面', () => {
     })
     expect(within(top).getAllByRole('row')[1]).toHaveTextContent('r013')
     expect(within(top).getAllByRole('row')[1]).toHaveTextContent('90.0%')
-    expect(screen.getByText(/度合いの高い順に 2 件を人の確かめに回す/)).toBeInTheDocument()
-    expect(screen.getByText('人の確かめに回す')).toBeInTheDocument()
+    expect(screen.getByText(/度合いの高い順に 2 件を人の確認に回す/)).toBeInTheDocument()
+    expect(screen.getByText('人の確認に回す')).toBeInTheDocument()
     expect(screen.getByText('度合いを出した行の数')).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: '結論の決め方を変える' })).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: /意思決定/ })).not.toBeInTheDocument()
@@ -160,7 +160,7 @@ describe('異常の度合いの結果の画面', () => {
 
   it('名前を書いてから 1 件ずつ判断を付け, 待ち行列と記録を読み直す', async () => {
     renderPage()
-    const queue = await screen.findByRole('table', { name: /^人の確かめに回した行/ })
+    const queue = await screen.findByRole('table', { name: /^人の確認に回した行/ })
     expect(within(queue).getAllByRole('row')).toHaveLength(3)
     expect(within(queue).getAllByText('未確認')).toHaveLength(2)
     expect(await screen.findByText('まだ記録はありません')).toBeInTheDocument()
@@ -168,7 +168,7 @@ describe('異常の度合いの結果の画面', () => {
     // 名前が空の間は押せない
     const first = screen.getByRole('button', { name: 'reading_id r013 を異常とする' })
     expect(first).toBeDisabled()
-    fireEvent.change(screen.getByLabelText(/^確かめた人の名前/), { target: { value: ' 佐藤 ' } })
+    fireEvent.change(screen.getByLabelText(/^確認した人の名前/), { target: { value: ' 佐藤 ' } })
     expect(first).toBeEnabled()
     fireEvent.click(first)
     await waitFor(() => expect(addReview).toHaveBeenCalledWith('r1', 'r013', 'anomaly', '佐藤'))
@@ -176,10 +176,10 @@ describe('異常の度合いの結果の画面', () => {
     // 今の判断と記録 (名前はブラウザに覚える)
     await waitFor(() =>
       expect(
-        within(screen.getByRole('table', { name: /^人の確かめに回した行/ })).getAllByRole('row')[1],
+        within(screen.getByRole('table', { name: /^人の確認に回した行/ })).getAllByRole('row')[1],
       ).toHaveTextContent('異常佐藤'),
     )
-    const log = await screen.findByRole('table', { name: /^確かめの記録/ })
+    const log = await screen.findByRole('table', { name: /^確認の記録/ })
     expect(within(log).getAllByRole('row')).toHaveLength(2)
     expect(within(log).getAllByRole('row')[1]).toHaveTextContent('佐藤')
     expect(window.localStorage.getItem('ml-provide:reviewer')).toBe('佐藤')
@@ -189,10 +189,10 @@ describe('異常の度合いの結果の画面', () => {
     await waitFor(() => expect(addReview).toHaveBeenCalledTimes(2))
     await waitFor(() =>
       expect(
-        within(screen.getByRole('table', { name: /^確かめの記録/ })).getAllByRole('row'),
+        within(screen.getByRole('table', { name: /^確認の記録/ })).getAllByRole('row'),
       ).toHaveLength(3),
     )
-    expect(screen.getByText(/2 件のうち 1 件を確かめました/)).toBeInTheDocument()
+    expect(screen.getByText(/2 件のうち 1 件を確認しました/)).toBeInTheDocument()
   })
 
   it('行の id の重なる結果は, 名前の欄と待ち行列を出さずに理由を出す', async () => {
@@ -203,11 +203,11 @@ describe('異常の度合いの結果の画面', () => {
       rows: [],
     }
     renderPage()
-    expect(await screen.findByRole('note', { name: '人の確かめを使えない理由' })).toHaveTextContent(
+    expect(await screen.findByRole('note', { name: '人の確認を使えない理由' })).toHaveTextContent(
       'r013',
     )
-    expect(screen.queryByLabelText(/^確かめた人の名前/)).not.toBeInTheDocument()
-    expect(screen.queryByRole('table', { name: /^人の確かめに回した行/ })).not.toBeInTheDocument()
+    expect(screen.queryByLabelText(/^確認した人の名前/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('table', { name: /^人の確認に回した行/ })).not.toBeInTheDocument()
   })
 
   it('行の id の欠けた行は判断を付けられない', async () => {
@@ -215,10 +215,10 @@ describe('異常の度合いの結果の画面', () => {
     const [top, next] = base.rows as [ReviewQueueRow, ReviewQueueRow]
     queueOverride = { ...base, rows: [{ ...top, key: null, id: null }, next] }
     renderPage()
-    fireEvent.change(await screen.findByLabelText(/^確かめた人の名前/), {
+    fireEvent.change(await screen.findByLabelText(/^確認した人の名前/), {
       target: { value: '佐藤' },
     })
-    const queue = await screen.findByRole('table', { name: /^人の確かめに回した行/ })
+    const queue = await screen.findByRole('table', { name: /^人の確認に回した行/ })
     const lines = within(queue).getAllByRole('row')
     const blank = lines[1]!
     const other = lines[2]!

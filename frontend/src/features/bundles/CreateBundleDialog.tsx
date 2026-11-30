@@ -497,7 +497,7 @@ function CreateBundleForm({
           className="mb-3 flex items-center justify-between gap-2 rounded-lg border border-line p-2 text-xs text-ink-2"
         >
           <span>
-            作っていない書きかけ ({new Date(restoredAt).toLocaleString('ja-JP')}) を欄に戻しました.
+            作っていない下書き ({new Date(restoredAt).toLocaleString('ja-JP')}) を欄に戻しました.
           </span>
           <Button
             variant="ghost"
@@ -508,7 +508,7 @@ function CreateBundleForm({
             }}
             disabled={create.isPending}
           >
-            書きかけを捨てる
+            下書きを捨てる
           </Button>
         </div>
       )}
@@ -524,7 +524,7 @@ function CreateBundleForm({
           撮影と点群の版 2 か版 3 のデータセット), 学習の実験 (か重みのファイル) を選びます.
           雑音だけから作る生成のモデル (拡散やフロー) はデータセットを使いません. 学習用の見本
           (雑音だけの一式は手順で作った 2 件) を推論できることを確かめてから,
-          推論の段階の置き場に作ります (元のファイルは変えません).
+          推論の段階の保存先に作ります (元のファイルは変えません).
         </p>
         <div>
           <label htmlFor="bundle-name" className="mb-1 block text-xs font-medium text-ink-2">
@@ -622,7 +622,7 @@ function CreateBundleForm({
                 </div>
                 <div>
                   <label htmlFor="bundle-target-points" className="mb-1 block text-xs text-ink-2">
-                    確かめで正解から選ぶ点の数 (空なら全ての点)
+                    確認で正解から選ぶ点の数 (空なら全ての点)
                   </label>
                   <input
                     id="bundle-target-points"
@@ -774,7 +774,8 @@ function CreateBundleForm({
             checked={copyWeights}
             onChange={(event) => setCopyWeights(event.target.checked)}
           />
-          重みを一式に写す (外すと実験の重みを指します. 実験を消すと推論できなくなります)
+          重みを推論の一式にコピーする (外すと実験の重みを指します.
+          実験を消すと推論できなくなります)
         </label>
         {project !== null && usable && (
           <label className="flex items-center gap-2 text-sm">
@@ -801,7 +802,7 @@ function CreateBundleForm({
             disabled={!ready || create.isPending}
             aria-describedby={describedBy(...problemIds('bundle', problems))}
           >
-            {create.isPending ? '確かめています…' : '作る'}
+            {create.isPending ? '確認しています…' : '作る'}
           </Button>
         </div>
       </form>

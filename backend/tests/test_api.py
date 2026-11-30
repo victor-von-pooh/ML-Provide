@@ -225,7 +225,7 @@ def test_standalone_checks(
         "/api/bundles/nothing", headers={"origin": "http://testserver"}
     )
     assert same.status_code == 404, same.text
-    assert same.json()["detail"] == "一式 nothing が見つかりません"
+    assert same.json()["detail"] == "推論の一式 nothing が見つかりません"
 
     # 別のホスト名は断る
     other = client.get("/api/bundles", headers={"host": "evil.example"})
@@ -1201,7 +1201,7 @@ def test_compare_results(tmp_path: Path, client: TestClient) -> None:
     assert same_bundle["basis"] == ["bundle"]
     neither = client.get(f"/api/results/compare?ids={free},{apart}").json()
     assert not neither["comparable"] and neither["basis"] == []
-    assert "一式も入力も違う" in neither["reasons"][0]
+    assert "推論の一式も入力も違う" in neither["reasons"][0]
     assert len(neither["results"]) == 2
 
     # 空の区切りと前後の空白は除く

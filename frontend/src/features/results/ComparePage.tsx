@@ -20,8 +20,8 @@ function CompareTable({ data, onlyDiffers }: { data: Comparison; onlyDiffers: bo
       <table className="w-full text-sm">
         <caption className="sr-only">
           {data.grouping
-            ? '結果ごとの結論, 群の大きさ, 結果 1 からの割合の差, 群ごとの列の特徴 (違う行に「違う」の印)'
-            : '結果ごとの結論, 判断の内訳, 意思決定 (違う行に「違う」の印)'}
+            ? '結果ごとの結論, 群の大きさ, 結果 1 からの割合の差, 群ごとの列の特徴 (違う行に「違う」の目印)'
+            : '結果ごとの結論, 判断の内訳, 意思決定 (違う行に「違う」の目印)'}
         </caption>
         <thead className="text-xs text-ink-3">
           <tr className="border-b border-line">

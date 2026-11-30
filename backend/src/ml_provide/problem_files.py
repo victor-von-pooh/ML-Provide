@@ -187,7 +187,7 @@ def linked_guard(
         raise HTTPException(
             400, f"つないだ問題の守る指標「{name.strip()}」を数える"
             f"には, 問題を推論に渡せる形に直してください ({error}). "
-            "守る指標を数えずにたどり直すなら, 一式の画面でつなぎを外して"
+            "守る指標を数えずにたどり直すなら, 推論の一式の画面でつなぎを外して"
             "ください"
         ) from error
     found = (stages.get("inference") or {}).get("guard")

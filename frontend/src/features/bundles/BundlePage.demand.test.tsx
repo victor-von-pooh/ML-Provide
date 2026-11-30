@@ -154,7 +154,7 @@ describe('需要の一式の画面', () => {
     expect(bundleProblem).not.toHaveBeenCalled()
   })
 
-  it('損と上限を確かめ, 記録の表と発注の判断を渡して推論する', async () => {
+  it('損と上限を確認し, 記録の表と発注の判断を渡して推論する', async () => {
     predict.mockResolvedValue({ id: 'r1' })
     show()
     fireEvent.change(await screen.findByLabelText(/^発注の数を決める日ごとの記録の表/), {

@@ -786,7 +786,7 @@ def test_ready_issues_match(tmp_path: Path, client: TestClient) -> None:
     # 出す (決めていなければ何も出さない)
     bundle.info["model"]["pretrained"][0].pop("sha256")
     unknown = problems_module.ready_issues(bundle, planned)
-    assert len(unknown) == 1 and "確かめられません" in unknown[0]
+    assert len(unknown) == 1 and "確認できません" in unknown[0]
     assert "違います" not in unknown[0]
     assert problems_module.ready_issues(
         bundle, {**planned, "sha256": None}

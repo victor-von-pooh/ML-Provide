@@ -213,10 +213,10 @@ def get_search_photo(
         try:
             bundle = open_bundle(str(entry["path"]))
         except (OSError, *USER_ERRORS) as error:
-            raise HTTPException(400, f"一式を読めません: {error}") from error
+            raise HTTPException(400, f"推論の一式を読めません: {error}") from error
         root = (bundle.info.get("search") or {}).get("root")
         if not root:
-            raise HTTPException(400, "一式に索引の写真の場所がありません")
+            raise HTTPException(400, "推論の一式に索引の写真の場所がありません")
         found = inside_file(Path(str(root)), path)
     response = photo_response(found, path)
 

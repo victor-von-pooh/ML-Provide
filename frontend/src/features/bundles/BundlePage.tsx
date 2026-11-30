@@ -165,8 +165,8 @@ function ReadyRows({ ready }: { ready: NonNullable<Description['ready']> }) {
         <span className="font-mono text-xs break-all">{ready.weights_file}</span>
         <span className="block text-xs text-ink-2">
           {ready.weights_cached
-            ? '出どころから読んで置き場にあります (次からはこれを読み, ハッシュ値で確かめます)'
-            : '置き場にありません. 推論のときに出どころから取りに行きます (ネットワークを使えない場所では, このファイルを置きます)'}
+            ? '出どころから読んで保存場所にあります (次からはこれを読み, ハッシュ値で確かめます)'
+            : '保存場所にありません. 推論のときに出どころから取りに行きます (ネットワークを使えない場所では, このファイルを置きます)'}
         </span>
       </Row>
     </>
@@ -265,7 +265,7 @@ function GroupRows({ group }: { group: NonNullable<Description['group']> }) {
       </Row>
       {group.check && (
         <Row label="割り当て直しの一致">
-          学習の表 {group.check.rows.toLocaleString()} 行を一式で割り当て直し,{' '}
+          学習の表 {group.check.rows.toLocaleString()} 行をこの一式で割り当て直し,{' '}
           {(group.check.agreement * 100).toFixed(1)} % が実験と同じ群
         </Row>
       )}
@@ -281,7 +281,7 @@ function GroupRows({ group }: { group: NonNullable<Description['group']> }) {
             .join(', ')}
           )
           <span className="block text-xs text-ink-2">
-            推論で, 割り当てた群の上限より遠い行に「遠い」の印を付けます
+            推論で, 割り当てた群の上限より遠い行に「遠い」の目印を付けます
             (学習のときに無かった種類の行を見落とさないため)
           </span>
         </Row>
@@ -315,19 +315,19 @@ function AnomalyRows({
       </Row>
       <Row label="行の id の列">
         <span className="font-mono text-xs">{anomaly.id}</span>
-        <span className="block text-xs text-ink-2">人の確かめの記録が行を指す列です</span>
+        <span className="block text-xs text-ink-2">人の確認の記録が行を指す列です</span>
       </Row>
       <Row label="前処理">
         <span className="font-mono text-xs">{steps.join(' → ') || '-'}</span>
       </Row>
-      <Row label="人の確かめに回す件数の上限">
+      <Row label="人の確認に回す件数の上限">
         1 回に {anomaly.capacity.toLocaleString()} 件 (実験の評価の上位 K 件は{' '}
         {anomaly.k.toLocaleString()} 件)
       </Row>
       <Row label="正常の行の度合い">{normalText(anomaly.normal)}</Row>
       {anomaly.check && (
-        <Row label="元の表での確かめ">
-          学習の元の表 {anomaly.check.rows.toLocaleString()} 行の度合いを一式で出し直し,{' '}
+        <Row label="元の表での確認">
+          学習の元の表 {anomaly.check.rows.toLocaleString()} 行の度合いをこの一式で出し直し,{' '}
           {(anomaly.check.agreement * 100).toFixed(1)} % が実験の度合いと合います (差の最大{' '}
           {formatNumber(anomaly.check.max_diff)})
         </Row>
@@ -379,13 +379,15 @@ function UpliftRows({
         {uplift.budget === null ? '-' : `${uplift.budget.toLocaleString()} 件`} (実験の評価は
         {topText(uplift.k)})
         {uplift.budget === null && (
-          <span className="block text-xs text-ink-2">一式に既定が無いので, 推論の欄で決めます</span>
+          <span className="block text-xs text-ink-2">
+            この一式に既定が無いので, 推論の欄で決めます
+          </span>
         )}
       </Row>
       <Row label="学習用の行の効果">{distributionText(uplift.train)}</Row>
       {uplift.check && (
-        <Row label="元の表での確かめ">
-          学習の元の表 {uplift.check.rows.toLocaleString()} 行の効果を一式で出し直し,{' '}
+        <Row label="元の表での確認">
+          学習の元の表 {uplift.check.rows.toLocaleString()} 行の効果をこの一式で出し直し,{' '}
           {(uplift.check.agreement * 100).toFixed(1)} % が実験の効果と合います (差の最大{' '}
           {formatNumber(uplift.check.max_diff)})
         </Row>
@@ -461,12 +463,12 @@ function PriceRows({
         <span className="block text-xs text-ink-2">{elasticityText(price.elasticity_step)}</span>
       </Row>
       {price.check && (
-        <Row label="元の表での確かめ">
+        <Row label="元の表での確認">
           学習の元の表の {price.check.rows.toLocaleString()}{' '}
           {price.product
             ? '商品 (商品の id の列で照らしました)'
             : '行 (行の id の列で照らしました)'}{' '}
-          で一式が値段を選び直し, {(price.check.agreement * 100).toFixed(1)} %
+          でこの一式が値段を選び直し, {(price.check.agreement * 100).toFixed(1)} %
           が実験の選んだ割合と合います (1 行あたりの見込みの利益の差の最大{' '}
           {formatNumber(price.check.max_diff)})
         </Row>
@@ -551,9 +553,9 @@ function DemandRows({
         </Row>
       )}
       {demand.check && (
-        <Row label="元の表での確かめ">
+        <Row label="元の表での確認">
           学習の元の表の {demand.check.rows.toLocaleString()} 行
-          (商品と発注を決める日で照らしました) で一式が発注の数を決め直し,{' '}
+          (商品と発注を決める日で照らしました) でこの一式が発注の数を決め直し,{' '}
           {(demand.check.agreement * 100).toFixed(1)} % が実験の発注の数と合います (水準 τ
           の分位点の差の最大 {formatNumber(demand.check.max_diff)}
           {demand.check.pinball_loss !== null &&
@@ -716,7 +718,7 @@ function DescriptionView({ description }: { description: Description }) {
         </Row>
       )}
       {description.check && (
-        <Row label="一式での評価">
+        <Row label="この一式での評価">
           {description.check.split} の {description.check.rows.toLocaleString()} {unit}で{' '}
           {METRIC_LABELS[description.check.metric] ?? description.check.metric}{' '}
           {formatNumber(description.check.value)}
@@ -1232,13 +1234,13 @@ function PredictCard({
           </p>
         )}
         {anomaly && (
-          <section aria-label="人の確かめ">
+          <section aria-label="人の確認">
             <div className="max-w-xs">
               <label
                 htmlFor="predict-capacity"
                 className="mb-1 block text-xs font-medium text-ink-2"
               >
-                人の確かめに回す件数の上限 (既定は一式の {anomaly.capacity} 件. {MAX_CAPACITY}{' '}
+                人の確認に回す件数の上限 (既定はこの一式の {anomaly.capacity} 件. {MAX_CAPACITY}{' '}
                 件まで)
               </label>
               <input
@@ -1263,8 +1265,10 @@ function PredictCard({
             <div className="max-w-xs">
               <label htmlFor="predict-budget" className="mb-1 block text-xs font-medium text-ink-2">
                 配る数の上限 (
-                {uplift.budget === null ? '一式に既定なし' : `既定は一式の ${uplift.budget} 件`}.{' '}
-                {MAX_BUDGET.toLocaleString()} 件まで)
+                {uplift.budget === null
+                  ? 'この一式に既定なし'
+                  : `既定はこの一式の ${uplift.budget} 件`}
+                . {MAX_BUDGET.toLocaleString()} 件まで)
               </label>
               <input
                 id="predict-budget"
@@ -1304,8 +1308,8 @@ function PredictCard({
                 />
                 <p id="predict-candidates-note" className="mt-1 text-xs text-ink-3">
                   {parsedCandidates.problem
-                    ? `一式の既定は ${candidatesText(price.candidates)}`
-                    : `% では ${candidatesText(parsedCandidates.values)} (既定は一式の ${candidatesText(price.candidates)})`}
+                    ? `この一式の既定は ${candidatesText(price.candidates)}`
+                    : `% では ${candidatesText(parsedCandidates.values)} (既定はこの一式の ${candidatesText(price.candidates)})`}
                 </p>
                 <ProblemBelow id="predict-candidates" problem={fieldErrors['predict-candidates']} />
               </div>
@@ -1328,8 +1332,8 @@ function PredictCard({
                 />
                 <p id="predict-max-change-note" className="mt-1 text-xs text-ink-3">
                   {parsedMaxChange.value === null
-                    ? `一式の既定は ${limitText(price.max_change)} (省けません)`
-                    : `% では ${limitText(parsedMaxChange.value)} (既定は一式の ${limitText(price.max_change)})`}
+                    ? `この一式の既定は ${limitText(price.max_change)} (省けません)`
+                    : `% では ${limitText(parsedMaxChange.value)} (既定はこの一式の ${limitText(price.max_change)})`}
                 </p>
                 <ProblemBelow id="predict-max-change" problem={fieldErrors['predict-max-change']} />
               </div>
@@ -1371,7 +1375,7 @@ function PredictCard({
                   className="h-8 w-full rounded-lg border border-line bg-surface px-2 text-sm"
                 />
                 <p id="predict-shortage-note" className="mt-1 text-xs text-ink-3">
-                  一式の既定は {formatNumber(demand.shortage_cost)}
+                  この一式の既定は {formatNumber(demand.shortage_cost)}
                 </p>
                 <ProblemBelow id="predict-shortage" problem={fieldErrors['predict-shortage']} />
               </div>
@@ -1393,7 +1397,7 @@ function PredictCard({
                   className="h-8 w-full rounded-lg border border-line bg-surface px-2 text-sm"
                 />
                 <p id="predict-holding-note" className="mt-1 text-xs text-ink-3">
-                  一式の既定は {formatNumber(demand.holding_cost)}
+                  この一式の既定は {formatNumber(demand.holding_cost)}
                 </p>
                 <ProblemBelow id="predict-holding" problem={fieldErrors['predict-holding']} />
               </div>
@@ -1415,7 +1419,7 @@ function PredictCard({
                   className="h-8 w-full rounded-lg border border-line bg-surface px-2 text-sm"
                 />
                 <p id="predict-max-order-note" className="mt-1 text-xs text-ink-3">
-                  一式の既定は {formatNumber(demand.max_order)}
+                  この一式の既定は {formatNumber(demand.max_order)}
                 </p>
                 <ProblemBelow id="predict-max-order" problem={fieldErrors['predict-max-order']} />
               </div>
@@ -1602,7 +1606,7 @@ function RankPredictCard({
         )}
         <div className="max-w-xs">
           <label htmlFor="rank-k" className="mb-1 block text-xs font-medium text-ink-2">
-            並べる件数 K (既定は一式の {rank.k} 件. {MAX_RANK_K} 件まで)
+            並べる件数 K (既定はこの一式の {rank.k} 件. {MAX_RANK_K} 件まで)
           </label>
           <input
             id="rank-k"
@@ -1725,7 +1729,7 @@ function SearchPredictCard({
         />
         <div className="max-w-xs">
           <label htmlFor="search-k" className="mb-1 block text-xs font-medium text-ink-2">
-            返す件数 K (既定は一式の {search.k} 件. {MAX_RANK_K} 件まで)
+            返す件数 K (既定はこの一式の {search.k} 件. {MAX_RANK_K} 件まで)
           </label>
           <input
             id="search-k"
@@ -1820,7 +1824,7 @@ export function BundlePage() {
     },
   })
   if (bundle.isPending || bundle.error) {
-    return <PageStatus id={id} thing="一式" error={bundle.error} />
+    return <PageStatus id={id} thing="推論の一式" error={bundle.error} />
   }
   const data = bundle.data
   return (
@@ -1831,7 +1835,7 @@ export function BundlePage() {
           <span className="font-mono">
             {data.path}
             {data.copied_from && (
-              <span className="font-sans"> (写した元の学習の実験: {data.copied_from})</span>
+              <span className="font-sans"> (コピー元の学習の実験: {data.copied_from})</span>
             )}
           </span>
         }
@@ -1842,10 +1846,10 @@ export function BundlePage() {
             icon={Trash2}
             onClick={() => {
               const message = data.copied_from
-                ? 'この一式を消しますか (学習の実験から写した一式なので, 写しを消します. 写した元の実験の一式は残ります. 結果は残ります)'
+                ? 'この一式を消しますか (学習の実験からコピーした一式なので, コピーを消します. コピー元の実験の一式は残ります. 結果は残ります)'
                 : data.managed
                   ? 'この一式を消しますか (推論の段階が作った一式なので, ファイルも消します. 結果は残ります)'
-                  : '登録を外しますか (一式のファイルは残ります)'
+                  : '登録を外しますか (推論の一式のファイルは残ります)'
               if (window.confirm(message)) remove.mutate()
             }}
           >
@@ -1857,7 +1861,7 @@ export function BundlePage() {
       {otherProblem && (
         <div role="status" className="mb-4 flex flex-wrap items-center gap-3 text-sm text-ink-2">
           <p>開いている一式は選んだ問題の物ではありません</p>
-          <Button onClick={() => navigate('/')}>一式の一覧へ</Button>
+          <Button onClick={() => navigate('/')}>推論の一式の一覧へ</Button>
         </div>
       )}
       {problemNote && (
@@ -1872,14 +1876,14 @@ export function BundlePage() {
         </p>
       )}
       {!data.ok || !data.description ? (
-        <ErrorBox error={`一式を読めません: ${data.error ?? ''}`} live={false} />
+        <ErrorBox error={`推論の一式を読めません: ${data.error ?? ''}`} live={false} />
       ) : (
         <div className="grid gap-4 xl:grid-cols-[1fr_22rem]">
           {/* 実験の記録と合わない一式は, 推論の前に気付けるように上に出す */}
           {data.description.check?.matches === false && (
             <div className="xl:col-span-2">
               <ErrorBox
-                error="この一式で推論した検証用の評価が実験の記録と合いません. 予測が誤っている可能性があります (下の「一式の説明」を参照)"
+                error="この一式で推論した検証用の評価が実験の記録と合いません. 予測が誤っている可能性があります (下の「推論の一式の説明」を参照)"
                 live={false}
               />
             </div>
@@ -1898,13 +1902,13 @@ export function BundlePage() {
             {!noProblem && problem.error && (
               <ErrorBox error={problem.error} live={false}>
                 <p className="mt-1 text-xs text-ink-2">
-                  推論の既定は一式の既定値です.{' '}
+                  推論の既定はこの一式の既定値です.{' '}
                   <button
                     type="button"
                     className="text-accent-text underline"
                     onClick={() => void problem.refetch()}
                   >
-                    読み直す
+                    再読み込み
                   </button>
                 </p>
               </ErrorBox>
@@ -1930,7 +1934,7 @@ export function BundlePage() {
                 />
               )
             )}
-            <Card title="一式の説明">
+            <Card title="推論の一式の説明">
               <DescriptionView description={data.description} />
               {data.description.uncertainty?.restorable && <RestoreButton bundle={data} />}
             </Card>
@@ -2027,7 +2031,8 @@ function RestoreButton({ bundle }: { bundle: Bundle }) {
         icon={Undo2}
         disabled={restore.isPending}
         onClick={() =>
-          window.confirm('外れ方の記録を, 一式を作ったときの記録に戻しますか') && restore.mutate()
+          window.confirm('外れ方の記録を, 推論の一式を作ったときの記録に戻しますか') &&
+          restore.mutate()
         }
       >
         {restore.isPending ? '戻しています…' : '外れ方を作ったときの記録に戻す'}

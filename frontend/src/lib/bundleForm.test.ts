@@ -248,7 +248,7 @@ describe('optionValue', () => {
     expect(optionValue('"[1]"')).toBe('[1]')
   })
 
-  it('一式の画面に出た値を写すと元の型に戻る', () => {
+  it('推論の一式の画面に出た値を写すと元の型に戻る', () => {
     const values: Record<string, unknown> = {
       int: 0,
       float: -1.5,

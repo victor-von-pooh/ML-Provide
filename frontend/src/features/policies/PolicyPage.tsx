@@ -172,7 +172,8 @@ export function PolicyPage() {
             variant="danger"
             icon={Trash2}
             onClick={() => {
-              if (window.confirm('登録を外しますか (一式のファイルは残ります)')) remove.mutate()
+              if (window.confirm('登録を外しますか (方策の一式のファイルは残ります)'))
+                remove.mutate()
             }}
           >
             登録を外す

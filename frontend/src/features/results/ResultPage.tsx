@@ -1005,7 +1005,7 @@ export function ResultPage() {
           <Crumbs
             items={[
               bundleAlive
-                ? { to: `/bundles/${data.bundle_id}`, label: data.bundle?.name ?? '一式' }
+                ? { to: `/bundles/${data.bundle_id}`, label: data.bundle?.name ?? '推論の一式' }
                 : { to: '/results', label: '結果' },
             ]}
           />
@@ -1187,7 +1187,7 @@ export function ResultPage() {
               />
             ) : anomaly ? (
               <StatTile
-                label="人の確かめに回す"
+                label="人の確認に回す"
                 value={`${triage?.acted ?? 0} 件`}
                 hint={triage ? `上限 ${triage.capacity} 件` : '振り分けなし'}
               />

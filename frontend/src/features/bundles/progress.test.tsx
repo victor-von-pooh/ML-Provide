@@ -490,7 +490,7 @@ describe('段階の物が変わったときの onProgressChange', () => {
     await waitFor(() => expect(A.browse).toHaveBeenCalledWith('/c'))
   })
 
-  it('一式の登録を外す (消す) と 1 度呼ぶ', async () => {
+  it('推論の一式の登録を外す (消す) と 1 度呼ぶ', async () => {
     const onProgressChange = renderIn(<BundlePage />, '/bundles/:id', '/bundles/b1')
     fireEvent.click(await screen.findByRole('button', { name: '消す' }))
     await calledOnce(onProgressChange)
@@ -523,16 +523,16 @@ describe('段階の物が変わったときの onProgressChange', () => {
     await calledOnce(onProgressChange)
   })
 
-  it('外れ方を一式に書き戻すと 1 度呼ぶが, 確かめるだけでは呼ばない', async () => {
+  it('外れ方を推論の一式に書き戻すと 1 度呼ぶが, 確かめるだけでは呼ばない', async () => {
     const onProgressChange = renderIn(
       <RemeasureCard result={RESULT} bundleAlive forecastable={false} groupColumns={[]} />,
       '/',
       '/',
     )
-    fireEvent.click(screen.getByRole('button', { name: '確かめる' }))
-    await screen.findByRole('button', { name: '一式に書き戻す' })
+    fireEvent.click(screen.getByRole('button', { name: '確認する' }))
+    await screen.findByRole('button', { name: '推論の一式に書き戻す' })
     expect(onProgressChange).not.toHaveBeenCalled()
-    fireEvent.click(screen.getByRole('button', { name: '一式に書き戻す' }))
+    fireEvent.click(screen.getByRole('button', { name: '推論の一式に書き戻す' }))
     await calledOnce(onProgressChange)
   })
 

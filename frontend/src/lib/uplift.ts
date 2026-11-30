@@ -34,7 +34,7 @@ export function modelText(uplift: UpliftInfo): string {
   const input = uplift.input ? `${uplift.input} ` : ''
   if (uplift.learner === 's_learner') {
     const output = uplift.output ?? 'outcome'
-    return `入力 ${input}の幅 ${columns + 1} (見積もりに使う列 ${columns} と処置の列 ${uplift.treatment} の 1. 処置の列には一式が 1 と 0 を入れます). 出力は結果の予測 ${output} の 1 つで, 処置の列を 1 と 0 にして 2 回予測します`
+    return `入力 ${input}の幅 ${columns + 1} (見積もりに使う列 ${columns} と処置の列 ${uplift.treatment} の 1. 処置の列には推論の一式が 1 と 0 を入れます). 出力は結果の予測 ${output} の 1 つで, 処置の列を 1 と 0 にして 2 回予測します`
   }
   const treated = uplift.treated ?? 'treated'
   const control = uplift.control ?? 'control'
@@ -81,11 +81,11 @@ export function liftText(k: number | null): string {
 
 /** 効果の一式で使えないものの文 */
 export const UPLIFT_UNSUPPORTED =
-  '損得のしきい値は決めず, 効果の高い順に配る数の上限まで配ります. 効果が 0 以下の行は上限の中でも配りません. 判断の決め方を変えての出し直し, 過去のデータで得と損を確かめること, 予測の外れ方の測り直し, どの列が効果を動かしたかの確かめは使えません'
+  '損得のしきい値は決めず, 効果の高い順に配る数の上限まで配ります. 効果が 0 以下の行は上限の中でも配りません. 判断の決め方を変えての出し直し, 過去のデータで得と損を確かめること, 予測の外れ方の測り直し, どの列が効果を動かしたかの確認は使えません'
 
 /** 問題の欄が無い理由 */
 export const UPLIFT_NO_PROBLEM =
-  '配る数の上限の既定と効果の決め方は一式が実験から写して持つので, 問題はつなぎません'
+  '配る数の上限の既定と効果の決め方は推論の一式が実験からコピーして持つので, 問題はつなぎません'
 
 /** 上位 K 割を「上位 30 %」のように % で書く (K が分からなければ割合を書かずに「上位 K 割」) */
 export function topText(k: number | null): string {

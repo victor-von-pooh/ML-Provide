@@ -41,7 +41,7 @@ describe('受け持ちと出力の形', () => {
     expect(outputDetails(undefined)).toEqual([])
   })
 
-  it('学習済みの重みの置き場とライセンス', () => {
+  it('学習済みの重みの保存場所とライセンス', () => {
     const record = {
       node: 'backbone',
       hub_id: 'org/model',
@@ -52,7 +52,7 @@ describe('受け持ちと出力の形', () => {
     }
     expect(placeText(record)).toBe('出どころ (org/model @ abc123) から読む')
     expect(licenseText(record)).toEqual({ text: 'cc-by-nc-4.0 (再配布できない)', warn: true })
-    expect(placeText({ node: 'a', place: 'bundle' })).toBe('一式の重みに写し済み')
+    expect(placeText({ node: 'a', place: 'bundle' })).toBe('推論の一式の重みにコピー済み')
     expect(
       licenseText({ node: 'a', place: 'bundle', redistributable: true, license: 'mit' }),
     ).toEqual({ text: 'mit (再配布できる)', warn: false })
@@ -86,7 +86,7 @@ describe('受け持ちと出力の形', () => {
     expect(maskNames(undefined)).toEqual({})
   })
 
-  it('推論するデータの欄の名前は, 版 4 の一式なら入力の項目の種類から, 他は一式の種類から', () => {
+  it('推論するデータの欄の名前は, 版 4 の一式なら入力の項目の種類から, 他は推論の一式の種類から', () => {
     expect(sourceLabel('image')).toContain('画像のファイル')
     expect(sourceLabel('capture')).toContain('撮影のフォルダ')
     expect(sourceLabel('point_cloud')).toContain('点群のファイル')
@@ -180,7 +180,7 @@ describe('optionsText', () => {
 })
 
 describe('表の出力', () => {
-  it('一式の説明は列の数と符号化した行の幅, 列ごとの型の文', () => {
+  it('推論の一式の説明は列の数と符号化した行の幅, 列ごとの型の文', () => {
     const columns = [
       { name: 'x', type: 'number', mean: 10, std: 2, integer: false },
       { name: 'n', type: 'number', mean: 3, std: 1.5, integer: true },
