@@ -10,6 +10,7 @@ from fastapi import APIRouter, Request
 
 from ml_provide.api import get_store
 from ml_provide.policies import SPEC_FILE, read_policies
+from ml_provide.result_verdicts import place_verdict
 from ml_provide.verdicts import UNREADABLE, read_verdict, unknown
 
 router = APIRouter()
@@ -371,6 +372,27 @@ def list_experiments(
     )
 
     return listing
+
+
+@router.get("/experiments/verdict")
+def experiment_verdict(path: str) -> dict[str, Any]:
+    """
+    選んだ場所の元の実験の結果の良し悪しの判定を返す関数 (場所で登録する
+    ときと, 学習の結果から作るときに判定を見せるため)
+
+    Parameters
+    ----------
+    path: str
+        一式のディレクトリか, 実験のディレクトリか重みのファイル
+
+    Returns
+    ----------
+    found: dict[str, Any]
+        experiment (たどった実験の場所か None) と verdict (判定)
+    """
+    found = place_verdict(path)
+
+    return found
 
 
 @router.get("/experiments/policies")

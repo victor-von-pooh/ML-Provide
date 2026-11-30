@@ -221,6 +221,7 @@ const A = vi.hoisted(() => {
     remeasure: vi.fn(),
     bundleProblem: vi.fn(),
     browse: vi.fn(),
+    placeVerdict: vi.fn(),
     predict: vi.fn(),
     policyBatch: vi.fn(),
     deleteResult: vi.fn(),
@@ -243,6 +244,7 @@ vi.mock('../../api/client', async () =>
       policyResults: () => Promise.resolve([]),
       readyPreview: () => Promise.resolve(PREVIEW),
       browse: (path: string) => A.browse(path),
+      placeVerdict: (path: string) => A.placeVerdict(path),
       describeDataset: () => Promise.resolve({ format_version: 1 }),
       projectProblem: () => Promise.resolve({ usable: true, reason: null }),
       registerBundle: (...args: unknown[]) => A.registerBundle(...args),
@@ -317,6 +319,11 @@ beforeEach(() => {
   A.remeasure.mockImplementation((_id: string, write: boolean) =>
     Promise.resolve({ ...REMEASURE, written: write }),
   )
+  // 場所の元の実験の判定 (既定はたどれない灰)
+  A.placeVerdict.mockResolvedValue({
+    experiment: null,
+    verdict: { ...EXPERIMENTS.experiments[0]!.verdict, reason: '元の実験をたどれません' },
+  })
   A.browse.mockResolvedValue({
     path: '/b',
     parent: null,
@@ -483,6 +490,66 @@ describe('段階の物が変わったときの onProgressChange', () => {
     fireEvent.click(await within(dialog).findByRole('button', { name: 'このフォルダを選ぶ' }))
     fireEvent.click(within(dialog).getByRole('button', { name: '選ぶ' }))
     await calledOnce(onProgressChange)
+  })
+
+  it('場所で選んだ一式の元の実験が赤なら, 判定と「承知の上で登録する」を出してから登録する', async () => {
+    A.placeVerdict.mockResolvedValue({
+      experiment: '/b/run',
+      verdict: {
+        level: 'bad',
+        title: '比べる相手を明らかに下回りました',
+        text: 'テスト用の 12 行で正解率 41.7% (5/12). いつも「no」と答えるだけで 75.0% 当たります.',
+        chance: 'この差が偶然で起きる見込み: 50 回に 1 回ほど',
+        reason: null,
+        split: 'test',
+        rows: 12,
+        p_value: 0.0143,
+      },
+    })
+    const onProgressChange = renderIn(<BundlesPage />, '/', '/')
+    fireEvent.click(await screen.findByRole('button', { name: '場所で登録' }))
+    const picker = await screen.findByRole('dialog')
+    fireEvent.change(within(picker).getByLabelText('パス'), { target: { value: '/b' } })
+    fireEvent.keyDown(within(picker).getByLabelText('パス'), { key: 'Enter' })
+    await waitFor(() => expect(A.browse).toHaveBeenCalledWith('/b'))
+    fireEvent.click(await within(picker).findByRole('button', { name: 'このフォルダを選ぶ' }))
+    fireEvent.click(within(picker).getByRole('button', { name: '選ぶ' }))
+    // 登録せずに, 判定と「承知の上で登録する」を出す
+    const dialog = await screen.findByRole('dialog', { name: '推論の一式を場所で登録' })
+    expect(A.placeVerdict).toHaveBeenCalledWith('/b')
+    expect(dialog).toHaveTextContent('比べる相手を明らかに下回りました')
+    expect(dialog).toHaveTextContent('いつも「no」と答えるだけで 75.0% 当たります.')
+    expect(dialog).toHaveTextContent('この差が偶然で起きる見込み: 50 回に 1 回ほど')
+    expect(within(dialog).queryByRole('button', { name: '登録' })).toBeNull()
+    expect(A.registerBundle).not.toHaveBeenCalled()
+    fireEvent.click(within(dialog).getByRole('button', { name: '承知の上で登録する' }))
+    await calledOnce(onProgressChange)
+    expect(A.registerBundle).toHaveBeenCalledWith('/b', undefined, undefined)
+  })
+
+  it('場所で選んだ一式の元の実験が黄なら, 注意を添えて「登録」を出す', async () => {
+    A.placeVerdict.mockResolvedValue({
+      experiment: '/b/run',
+      verdict: {
+        level: 'unclear',
+        title: '比べる相手と差があるとは言えません',
+        text: 'テスト用の 12 行で正解率 75.0% (9/12). いつも「no」と答えるだけで 75.0% 当たります.',
+        chance: 'この差は偶然でもよく起きます',
+        reason: null,
+        split: 'test',
+        rows: 12,
+        p_value: 0.61,
+      },
+    })
+    renderIn(<BundlesPage />, '/', '/')
+    fireEvent.click(await screen.findByRole('button', { name: '場所で登録' }))
+    const picker = await screen.findByRole('dialog')
+    fireEvent.click(await within(picker).findByRole('button', { name: 'このフォルダを選ぶ' }))
+    fireEvent.click(within(picker).getByRole('button', { name: '選ぶ' }))
+    const dialog = await screen.findByRole('dialog', { name: '推論の一式を場所で登録' })
+    expect(dialog).toHaveTextContent('注意: 比べる相手と差があるとは言えません')
+    fireEvent.click(within(dialog).getByRole('button', { name: '登録' }))
+    await waitFor(() => expect(A.registerBundle).toHaveBeenCalledWith('/b', undefined, undefined))
   })
 
   it('場所で登録の対話の「移動」のボタンで打ったパスを開き, 変換の確定の Enter では開かない', async () => {

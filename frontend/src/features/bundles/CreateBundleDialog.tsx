@@ -32,6 +32,7 @@ import { readDraft, useDraftWriter } from '../../lib/draft'
 import { useStage } from '../../lib/stage'
 import { useDebounced } from '../../lib/useDebounced'
 import { AutoDetails, InputFields, OutputFields, ProcedureFields } from './CreateBundleFields'
+import { VerdictNote } from './VerdictNote'
 
 const field = 'h-8 rounded-lg border border-line bg-surface px-2 text-sm'
 
@@ -296,6 +297,19 @@ function CreateBundleForm({
   // (前のデータセットの説明で欄を決めて送らないため)
   const describing =
     !noData && !!dataset.trim() && (datasetPath !== dataset.trim() || described.isFetching)
+  // 選んだ実験 (か重み) の元の実験の判定. 赤は「承知の上で作る」にし, 黄は注意を添える
+  // (実験の一覧と同じ). 読んでいる間と欄が読んだ場所と違う間は作れない (打ってすぐ押して,
+  // 判定を見ずに作らないため). 判定を読めなければ止めない (判定は補助の情報のため)
+  const weightsPath = useDebounced(weights.trim())
+  const judged = useQuery({
+    queryKey: ['place-verdict', weightsPath],
+    queryFn: () => api.placeVerdict(weightsPath),
+    enabled: !!weightsPath,
+    retry: false,
+  })
+  const judging = !!weights.trim() && (weightsPath !== weights.trim() || judged.isFetching)
+  const verdict = judging ? null : (judged.data?.verdict ?? null)
+  const held = verdict?.level === 'bad'
   const itemInputs = (itemsData?.entries ?? []).filter((entry) => entry.role === 'input')
   const [itemInput, setItemInput] = useState(initial.itemInput)
   const chosenInput = itemInputs.find((entry) => entry.name === itemInput) ?? itemInputs[0]
@@ -488,7 +502,8 @@ function CreateBundleForm({
     weights.trim() &&
     problems.length === 0 &&
     !describeFailed &&
-    !describing
+    !describing &&
+    !judging
   return (
     <>
       {restoredAt && (
@@ -795,14 +810,22 @@ function CreateBundleForm({
         {/* 誤りは打つたびに変わるので読み上げず, 押せない「作る」の説明として結ぶ */}
         <FieldProblems idBase="bundle" problems={problems} />
         {create.error && create.variables === formKey && <ErrorBox error={create.error} />}
+        {verdict && (verdict.level === 'bad' || verdict.level === 'unclear') && (
+          <p id="bundle-verdict">
+            <VerdictNote verdict={verdict} />
+          </p>
+        )}
         <div className="flex justify-end">
           <Button
             type="submit"
-            variant="primary"
+            variant={held ? 'ghost' : 'primary'}
             disabled={!ready || create.isPending}
-            aria-describedby={describedBy(...problemIds('bundle', problems))}
+            aria-describedby={describedBy(
+              ...problemIds('bundle', problems),
+              held ? 'bundle-verdict' : undefined,
+            )}
           >
-            {create.isPending ? '確認しています…' : '作る'}
+            {create.isPending ? '確認しています…' : held ? '承知の上で作る' : '作る'}
           </Button>
         </div>
       </form>

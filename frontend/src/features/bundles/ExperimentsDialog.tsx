@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { CircleX, FolderInput, TriangleAlert } from 'lucide-react'
+import { FolderInput } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 
@@ -12,6 +12,7 @@ import type {
 } from '../../api/types'
 import { Button, Dialog, ErrorBox, Spinner } from '../../components/common'
 import { useStage } from '../../lib/stage'
+import { VerdictNote } from './VerdictNote'
 
 /** 一覧から登録する一式の名前 (問題の名前と実験の場所) */
 function experimentName(row: { problem: string; experiment: string }): string {
@@ -21,37 +22,6 @@ function experimentName(row: { problem: string; experiment: string }): string {
 /** 行の判定 (推論の一式の行だけが持つ. 方策の一式の行は null) */
 function verdictOf(row: ExperimentRow | PolicyExperimentRow): RunVerdict | null {
   return 'verdict' in row ? row.verdict : null
-}
-
-/**
- * 行に添える判定. 赤は見出しと数を入れた文と偶然で起きる見込み, 黄は注意の見出しと数を入れた文.
- * 緑と判定できない場合は出さない (判定できないだけで悪いと分かったわけではないため)
- */
-function VerdictNote({ verdict }: { verdict: RunVerdict | null }) {
-  if (verdict?.level === 'bad') {
-    return (
-      <span className="mt-1.5 block font-sans">
-        <span className="flex items-center gap-1 text-sm font-medium text-critical-text">
-          <CircleX className="size-4 shrink-0" aria-hidden />
-          {verdict.title}
-        </span>
-        {verdict.text && <span className="block text-xs text-ink">{verdict.text}</span>}
-        {verdict.chance && <span className="block text-xs text-ink-2">{verdict.chance}</span>}
-      </span>
-    )
-  }
-  if (verdict?.level === 'unclear') {
-    return (
-      <span className="mt-1.5 block font-sans">
-        <span className="flex items-center gap-1 text-xs text-warning-text">
-          <TriangleAlert className="size-3.5 shrink-0" aria-hidden />
-          注意: {verdict.title}
-        </span>
-        {verdict.text && <span className="block text-xs text-ink-2">{verdict.text}</span>}
-      </span>
-    )
-  }
-  return null
 }
 
 /** 一覧の 1 行と, 登録済みなら開く画面の場所 */

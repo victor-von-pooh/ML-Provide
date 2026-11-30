@@ -14,6 +14,7 @@ import type {
   Judgment,
   Listing,
   OrderRows,
+  PlaceVerdict,
   Policy,
   PolicyAct,
   PolicyExperimentRow,
@@ -111,6 +112,9 @@ export function createApi(base: string) {
       request<ExperimentList<PolicyExperimentRow>>(
         `${base}/experiments/policies${projectQuery(project)}`,
       ),
+    /** 選んだ場所 (一式か, 実験か重み) の元の実験の判定 */
+    placeVerdict: (path: string) =>
+      request<PlaceVerdict>(`${base}/experiments/verdict?path=${encodeURIComponent(path)}`),
     describeDataset: (path: string) =>
       request<DatasetDescription>(`${base}/datasets/describe?path=${encodeURIComponent(path)}`),
     addSamples: () => request<Bundle[]>(`${base}/samples`, json('POST', {})),
