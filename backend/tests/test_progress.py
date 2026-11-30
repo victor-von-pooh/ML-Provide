@@ -302,7 +302,11 @@ def test_none(
     policy_project = tmp_path / "policy-project"
     make_run(policy_project, str(POLICIES / "box"), "policy")
     save(tmp_path, B, example_problem("総菜を作る量"), policy_project)
-    assert get(client, B).json()["state"] == "none"
+    body = get(client, B).json()
+    assert body["state"] == "none"
+    assert body["next"]["label"] == "実験の一覧から一式を登録する"
+    assert "「方策の一式」" in body["next"]["detail"]
+    assert body["next"]["path"] == "/policies"
 
     # 学習を要しない問題は実験が無くても none
     stub_needs(monkeypatch, True, False)
@@ -588,7 +592,9 @@ def test_done_by_origin_and_policy(
     assert get(client, B).json()["next"] is None
 
 
-def test_done_target(client: TestClient, tmp_path: Path) -> None:
+def test_done_target(
+    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """
     一式が複数あるとき, 推論する行き先がつないだ一式を先に, 同じ組では
     後に登録した一式になり, どれかの一式に結果があれば次の 1 手が無い
@@ -600,6 +606,8 @@ def test_done_target(client: TestClient, tmp_path: Path) -> None:
         クライアント
     tmp_path: Path
         一時ディレクトリ
+    monkeypatch: pytest.MonkeyPatch
+        差し替え
 
     Returns
     ----------
@@ -629,7 +637,32 @@ def test_done_target(client: TestClient, tmp_path: Path) -> None:
     register(runs[3])
     body = get(client, A).json()
     assert body["state"] == "done"
+    assert body["next"]["label"] == "推論する"
     assert body["next"]["path"] == f"/bundles/{linked}"
+
+    # 探す一式と並べる一式は画面のボタンの文, 説明を読めなければ推論する
+    for info, label in (
+        ({"search": {}}, "探す"), ({"rank": {}}, "並べる"), (None, "推論する")
+    ):
+        def described(path: str, info: Any = info) -> Any:
+            if info is None:
+                raise ValueError("読めない")
+            return info, False
+
+        monkeypatch.setattr("ml_provide.progress.describe", described)
+        assert get(client, A).json()["next"]["label"] == label
+    monkeypatch.undo()
+
+    # 結果の置き場を読めなければ, 進みは done のまま次の 1 手だけ無い
+    def unreadable(*args: Any, **kwargs: Any) -> Any:
+        raise PermissionError("読めない")
+
+    monkeypatch.setattr("ml_provide.progress.has_result", unreadable)
+    response = get(client, A)
+    assert response.status_code == 200
+    assert response.json()["state"] == "done"
+    assert response.json()["next"] is None
+    monkeypatch.undo()
 
     # 出どころだけの一式の結果でも, 結果があれば次の 1 手は無い
     write_result(tmp_path, "r1", "bundle_id", first)

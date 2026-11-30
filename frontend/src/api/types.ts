@@ -1069,7 +1069,7 @@ export interface StageProgress {
   summary: string
   /** 戻る段階の鍵 (`blocked` は `train` か `problem`, `stale` は `problem`, 他は null) */
   back: 'train' | 'problem' | null
-  /** 次の 1 手 (殻が「次にすること」に出す. 無ければ null か省く) */
+  /** 次の 1 手 (殻が「次の 1 手」に出す. 無ければ null か省く) */
   next?: StageNext | null
 }
 

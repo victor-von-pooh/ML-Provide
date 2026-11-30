@@ -18,6 +18,7 @@ from fastapi import APIRouter, HTTPException, Request
 
 from ml_provide import policy_results
 from ml_provide.api import get_store, read_meta
+from ml_provide.cache import describe
 from ml_provide.experiments import (
     BUNDLE_DIR,
     BUNDLE_FILE,
@@ -161,9 +162,12 @@ def progress_state(
     return progress
 
 
-def has_experiment(request: Request, problem_id: str) -> bool:
+def experiment_kinds(
+    request: Request, problem_id: str
+) -> tuple[bool, bool]:
     """
-    問題の学習のプロジェクトに, 一式を持つ実験があるかを返す関数
+    問題の学習のプロジェクトに, 一式を持つ実験があるかを一式の種類ごとに
+    返す関数
 
     Parameters
     ----------
@@ -174,25 +178,23 @@ def has_experiment(request: Request, problem_id: str) -> bool:
 
     Returns
     ----------
-    found: bool
-        推論の一式か方策の一式を持つ実験があれば True (記録が無い, 場所が
-        無いプロジェクトは数えない)
+    found: tuple[bool, bool]
+        推論の一式を持つ実験があるかと, 方策の一式を持つ実験があるか
+        (記録が無い, 場所が無いプロジェクトは数えない)
     """
     # 実験の一覧の絞りと同じ規則 (登録の有無は問わない)
     problems_dir: Path = request.app.state.problems_dir
-    found = False
-    for folder, marker, key in (
-        (BUNDLE_DIR, BUNDLE_FILE, "bundle_id"),
-        (POLICY_DIR, POLICY_FILE, "policy_id"),
-    ):
-        listing = collect_rows(
+    bundles, policies = (
+        bool(collect_rows(
             problems_dir, {}, folder, marker, key, problem_id
+        )["experiments"])
+        for folder, marker, key in (
+            (BUNDLE_DIR, BUNDLE_FILE, "bundle_id"),
+            (POLICY_DIR, POLICY_FILE, "policy_id"),
         )
-        if listing["experiments"]:
-            found = True
-            break
+    )
 
-    return found
+    return bundles, policies
 
 
 def problem_bundles(
@@ -283,6 +285,36 @@ def has_result(
     return False
 
 
+def predict_label(entry: dict[str, Any]) -> str:
+    """
+    推論の一式の画面の主なボタンの文を返す関数
+
+    Parameters
+    ----------
+    entry: dict[str, Any]
+        推論の一式の登録
+
+    Returns
+    ----------
+    label: str
+        探す一式は「探す」, 並べる一式は「並べる」, 他と説明を読めない
+        一式は「推論する」
+    """
+    # 一覧と同じ説明の読み方 (消えた一式や壊れた一式は推論する)
+    try:
+        description, _ = describe(str(entry["path"]))
+    except Exception:
+        return "推論する"
+    if description.get("search") is not None:
+        label = "探す"
+    elif description.get("rank") is not None:
+        label = "並べる"
+    else:
+        label = "推論する"
+
+    return label
+
+
 def done_step(
     request: Request, linked: list[dict[str, Any]],
     origin: list[dict[str, Any]], policies: list[dict[str, Any]]
@@ -305,14 +337,19 @@ def done_step(
     ----------
     step: Optional[dict[str, Any]]
         推論の結果が 1 つも無ければ, 開く一式の画面への次の 1 手. 結果が
-        あれば None
+        あるか, 結果の置き場を読めず有無を決められなければ None
     """
+    # 読めない置き場は進みを 422 にせず, 次の 1 手だけ出さない
     bundles = linked + origin
-    found = has_result(
-        request,
-        {str(entry.get("id")) for entry in bundles},
-        {str(entry.get("id")) for entry in policies},
-    )
+    try:
+        found = has_result(
+            request,
+            {str(entry.get("id")) for entry in bundles},
+            {str(entry.get("id")) for entry in policies},
+        )
+    except OSError as error:
+        LOGGER.warning("結果の置き場を読めません", exc_info=error)
+        return None
     if found:
         return None
 
@@ -321,7 +358,7 @@ def done_step(
     if bundles:
         target = (linked or origin)[-1]
         step = next_step(
-            "推論する", "一式はあります. まだ推論していません",
+            predict_label(target), "一式はあります. まだ推論していません",
             f"/bundles/{target['id']}"
         )
     else:
@@ -425,7 +462,8 @@ def progress_of(request: Request, problem_id: str) -> dict[str, Any]:
     linked, origin, policies = problem_bundles(request, problem_id)
     count = len(linked) + len(origin) + len(policies)
     if count == 0:
-        if training and not has_experiment(request, problem_id):
+        with_bundles, with_policies = experiment_kinds(request, problem_id)
+        if training and not (with_bundles or with_policies):
             progress = progress_state(
                 "blocked", "学習の結果 (一式を持つ実験) がありません (学習・"
                 "評価の段階で学習してください)", "train"
@@ -434,11 +472,19 @@ def progress_of(request: Request, problem_id: str) -> dict[str, Any]:
         # 実験の一覧と既製のモデルの対話の枠は経路で開けないので, 押す
         # ボタンの名前を理由に書き, 行き先は段階の頭
         summary = "推論の一式をまだ作っていません"
-        if training:
+        if training and with_bundles:
             summary += " (学習の結果から作るか, 一式を登録してください)"
             step = next_step(
                 "実験の一覧から一式を登録する",
                 "学習した実験があります. 「実験の一覧から登録」で選びます"
+            )
+        elif training:
+            # 方策の実験の一覧は方策の一式の画面のボタンで開く
+            summary += " (学習の結果から作るか, 一式を登録してください)"
+            step = next_step(
+                "実験の一覧から一式を登録する",
+                "「方策の一式」の「実験の一覧から登録」で選びます",
+                "/policies"
             )
         else:
             summary += " (既製のモデルなどから作れます)"
