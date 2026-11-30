@@ -1,0 +1,418 @@
+"""
+判定のテスト. 計算と文のテスト (test_binomial_tails から
+test_verdict_split_choice) は ML-Dashboard の backend/tests/test_verdict.py
+と同じ入力と期待にし, 2 つの写しが食い違わないことを確かめる
+"""
+
+import json
+import os
+import shutil
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from ml_provide.verdicts import (
+    BAD_SHAPE,
+    MAX_EVALUATION_BYTES,
+    NO_DIFFERENCE,
+    NO_ROWS,
+    NOT_RECORDED,
+    UNREADABLE,
+    Evaluation,
+    binomial_tails,
+    chance_line,
+    chance_text,
+    judge_classification,
+    judge_regression,
+    read_verdict,
+    verdict_from_row,
+    verdict_of,
+)
+
+
+def table(
+    name: str, split: str, rows: list[dict[str, Any]]
+) -> Evaluation:
+    """
+    判定に渡す評価を作る関数
+
+    Parameters
+    ----------
+    name: str
+        評価の名前
+    split: str
+        分割
+    rows: list[dict[str, Any]]
+        表の行
+
+    Returns
+    ----------
+    evaluation: Evaluation
+        表の評価
+    """
+    evaluation = Evaluation(
+        name=name, split=split, kind="table", rows=rows,
+        total_rows=len(rows)
+    )
+
+    return evaluation
+
+
+def test_binomial_tails() -> None:
+    """
+    二項分布の片側の確率を正確な値と比べる関数
+
+    Parameters
+    ----------
+    None
+
+    Returns
+    ----------
+    None
+    """
+    # 12 行で 5 回当たる (相手 0.75) の下回る側と, 8 回の両側
+    upper, lower = binomial_tails(5, 12, 0.75)
+    assert lower == pytest.approx(0.0142527818679, rel=1e-9)
+    assert upper == pytest.approx(1 - binomial_tails(4, 12, 0.75)[1])
+    assert binomial_tails(8, 12, 0.75)[1] == pytest.approx(
+        0.3512213826179, rel=1e-9
+    )
+
+    # 端の当たりの数と確率 (0 と 1)
+    assert binomial_tails(0, 10, 0.5) == pytest.approx((1.0, 0.5 ** 10))
+    assert binomial_tails(10, 10, 0.5) == pytest.approx((0.5 ** 10, 1.0))
+    assert binomial_tails(3, 10, 1.0) == (1.0, 0.0)
+    assert binomial_tails(10, 10, 1.0) == (1.0, 1.0)
+    assert binomial_tails(0, 10, 0.0) == (1.0, 1.0)
+    assert binomial_tails(1, 10, 0.0)[0] == 0.0
+
+    # 行が多くても桁が落ちない
+    upper, lower = binomial_tails(5100, 10000, 0.5)
+    assert 0.0 < upper < 0.03
+    assert lower > 0.97
+
+
+@pytest.mark.parametrize(("p", "text"), [
+    (1.0, "1 回に 1 回ほど"),
+    (0.6, "2 回に 1 回ほど"),
+    (0.35, "3 回に 1 回ほど"),
+    (0.0142, "50 回に 1 回ほど"),
+    (0.009, "100 回に 1 回ほど"),
+    (0.002, "1000 回に 1 回ほど"),
+    (0.001, "1000 回に 1 回ほど"),
+    (0.0009, "1000 回に 1 回もない"),
+    (0.0, "1000 回に 1 回もない"),
+])
+def test_chance_text(p: float, text: str) -> None:
+    """
+    偶然で起きる見込みの言い方を確かめる関数
+
+    Parameters
+    ----------
+    p: float
+        片側の確率
+    text: str
+        期待する文
+
+    Returns
+    ----------
+    None
+    """
+    assert chance_text(p) == text
+
+
+def test_classification_levels() -> None:
+    """
+    分類の赤, 黄, 緑と文を確かめる関数
+
+    Parameters
+    ----------
+    None
+
+    Returns
+    ----------
+    None
+    """
+    # 赤: 12 行で 5 回, いつも no で 9 回
+    bad = judge_classification(12, 5, 9, "valid", "no")
+    assert bad.level == "bad"
+    assert bad.title == "比べる相手を明らかに下回りました"
+    assert bad.text == (
+        "確認用の 12 行で正解率 41.7% (5/12). いつも「no」と答えるだけで "
+        "75.0% 当たります."
+    )
+    assert bad.chance == "この差が偶然で起きる見込み: 50 回に 1 回ほど"
+    assert bad.split == "valid" and bad.rows == 12
+
+    # 黄: 8 回 (下回るが偶然の範囲)
+    unclear = judge_classification(12, 8, 9, "test", "no")
+    assert unclear.level == "unclear"
+    assert unclear.text == (
+        "テスト用の 12 行で正解率 66.7% (8/12). いつも「no」と答える場合は "
+        "75.0% です."
+    )
+    assert unclear.chance == "この差が偶然で起きる見込み: 3 回に 1 回ほど"
+
+    # 緑: 120 行で 102 回 (答えが分からなければ一般の言い方)
+    good = judge_classification(120, 102, 90, "test")
+    assert good.level == "good"
+    assert good.text == (
+        "テスト用の 120 行で正解率 85.0% (102/120). いつも一番多い答えを"
+        "返す場合 (75.0%) を上回りました."
+    )
+
+
+def test_classification_edges() -> None:
+    """
+    分類の境目 (境の値, 行 0, 相手が全て当たる) を確かめる関数
+
+    Parameters
+    ----------
+    None
+
+    Returns
+    ----------
+    None
+    """
+    # 20 行, 相手 0.5: 15 回は P(X >= 15) = 0.0207 で緑, 14 回は 0.0577 で黄
+    assert judge_classification(20, 15, 10, "test").level == "good"
+    assert judge_classification(20, 14, 10, "test").level == "unclear"
+    assert judge_classification(20, 5, 10, "test").level == "bad"
+    assert judge_classification(20, 6, 10, "test").level == "unclear"
+
+    # 行が 0
+    empty = judge_classification(0, 0, 0, "test")
+    assert empty.level == "unknown" and empty.reason == NO_ROWS
+    assert empty.text is None and empty.chance is None
+
+    # 相手が全て当たる (p0 = 1): 1 つでも外せば赤, 全て当てれば黄
+    assert judge_classification(10, 9, 10, "test").level == "bad"
+    assert judge_classification(10, 10, 10, "test").level == "unclear"
+
+    # 相手が全て外す (p0 = 0): 1 つ当てれば緑, 0 なら黄
+    assert judge_classification(10, 1, 0, "test").level == "good"
+    assert judge_classification(10, 0, 0, "test").level == "unclear"
+
+
+def test_regression_levels() -> None:
+    """
+    回帰の符号検定の判定と境目を確かめる関数
+
+    Parameters
+    ----------
+    None
+
+    Returns
+    ----------
+    None
+    """
+    # 差のある 20 行のうち 15 行で良ければ緑, 5 行なら赤, 10 行なら黄
+    good = judge_regression(22, 15, 5, "test", "12.3")
+    assert good.level == "good"
+    assert good.text == (
+        "テスト用の 22 行のうち, いつも平均 (12.3) を返す場合より誤差が"
+        "小さい行が 15 行, 大きい行が 5 行でした."
+    )
+    assert judge_regression(20, 5, 15, "valid").level == "bad"
+    assert judge_regression(20, 10, 10, "valid").level == "unclear"
+
+    # 半分以上の確率は回数にせず, よく起きることの文
+    even = judge_regression(20, 10, 10, "valid")
+    assert even.chance == "この差は偶然でもよく起きます"
+    same = judge_classification(12, 9, 9, "test")
+    assert same.chance == "この差は偶然でもよく起きます"
+    assert chance_line(0.4999) == "この差が偶然で起きる見込み: 2 回に 1 回ほど"
+    assert chance_line(0.5) == "この差は偶然でもよく起きます"
+
+    # 行が 0 と, 全ての行で差が無い
+    assert judge_regression(0, 0, 0, "test").reason == NO_ROWS
+    assert judge_regression(5, 0, 0, "test").reason == NO_DIFFERENCE
+
+
+def test_verdict_from_rows() -> None:
+    """
+    評価の 1 行の形の確かめと, 分類と回帰の見分けを確かめる関数
+
+    Parameters
+    ----------
+    None
+
+    Returns
+    ----------
+    None
+    """
+    # 分類と回帰 (数は整数の値の float も受け付ける)
+    row = {"rows": 12.0, "correct": 5, "trivial_correct": 9,
+           "trivial_answer": "no"}
+    assert verdict_from_row(row, "test").level == "bad"
+    row = {"rows": 20, "better_rows": 15, "worse_rows": 5,
+           "trivial_answer": 12.3456}
+    verdict = verdict_from_row(row, "test")
+    assert verdict.level == "good" and "(12.35)" in (verdict.text or "")
+
+    # 形の違う数 (無い, 負, 小数, 真偽値, 行より多い)
+    for bad in (
+        {"correct": 5, "trivial_correct": 9},
+        {"rows": 12, "correct": -1, "trivial_correct": 9},
+        {"rows": 12, "correct": 5.5, "trivial_correct": 9},
+        {"rows": 12, "correct": True, "trivial_correct": 9},
+        {"rows": 12, "correct": 13, "trivial_correct": 9},
+        {"rows": 12, "correct": 5},
+        {"rows": 12, "better_rows": 8, "worse_rows": 5},
+        {"rows": 12},
+    ):
+        assert verdict_from_row(bad, "test").reason == BAD_SHAPE
+
+
+def test_verdict_split_choice() -> None:
+    """
+    テスト用を先に, 無ければ確認用を使い, 学習用では判定しないことを
+    確かめる関数
+
+    Parameters
+    ----------
+    None
+
+    Returns
+    ----------
+    None
+    """
+    test = table("trivial_test", "test",
+                 [{"rows": 12, "correct": 8, "trivial_correct": 9}])
+    valid = table("trivial_valid", "valid",
+                  [{"rows": 12, "correct": 5, "trivial_correct": 9}])
+    assert verdict_of([valid, test]).split == "test"
+    assert verdict_of([valid]).split == "valid"
+
+    # 名前と分割の合わない評価と, 学習用だけは判定しない
+    train = table("trivial_train", "train",
+                  [{"rows": 12, "correct": 12, "trivial_correct": 9}])
+    wrong = table("trivial_test", "train",
+                  [{"rows": 12, "correct": 12, "trivial_correct": 9}])
+    assert verdict_of([train, wrong]).reason == NOT_RECORDED
+    assert verdict_of([]).reason == NOT_RECORDED
+
+    # 2 行の表は形の違い
+    two = table("trivial_test", "test", [
+        {"rows": 12, "correct": 8, "trivial_correct": 9},
+        {"rows": 12, "correct": 8, "trivial_correct": 9},
+    ])
+    assert verdict_of([two]).reason == BAD_SHAPE
+
+
+def write_evaluation(
+    run_dir: Path, name: str, rows: list[dict[str, Any]],
+    split: str = "test"
+) -> Path:
+    """
+    ML-Found の約束の形の評価のファイルを書く関数
+
+    Parameters
+    ----------
+    run_dir: Path
+        実験のディレクトリ
+    name: str
+        評価の名前
+    rows: list[dict[str, Any]]
+        表の行
+    split: str = "test"
+        分割
+
+    Returns
+    ----------
+    path: Path
+        書いたファイル
+    """
+    path = run_dir / "evaluations" / f"{name}.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    data = {
+        "name": name, "split": split, "kind": "table", "x": None,
+        "columns": list(rows[0]) if rows else [], "rows": rows,
+        "description": None, "baseline": "いつも一番多い答え",
+        "guard": False, "epoch": 2,
+        "created_at": "2026-11-08T22:00:03+09:00"
+    }
+    path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+
+    return path
+
+
+# 赤の分類の数 (12 行で 5 回, いつも no で 9 回)
+BAD_ROW = {"rows": 12, "correct": 5, "trivial_correct": 9,
+           "trivial_answer": "no"}
+
+
+def test_read_verdict(tmp_path: Path) -> None:
+    """
+    実験のディレクトリの評価のファイルから判定を読むことと, 読めない
+    ファイルでは判定しないことを確かめる関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 評価の無い実験は記録していない
+    run_dir = tmp_path / "run"
+    run_dir.mkdir()
+    assert read_verdict(run_dir).reason == NOT_RECORDED
+
+    # 確認用だけでも判定し, テスト用があればテスト用
+    write_evaluation(run_dir, "trivial_valid", [BAD_ROW], "valid")
+    verdict = read_verdict(run_dir)
+    assert verdict.level == "bad" and verdict.split == "valid"
+    assert verdict.text == (
+        "確認用の 12 行で正解率 41.7% (5/12). いつも「no」と答えるだけで "
+        "75.0% 当たります."
+    )
+    write_evaluation(
+        run_dir, "trivial_test",
+        [{"rows": 120, "correct": 102, "trivial_correct": 90}]
+    )
+    verdict = read_verdict(run_dir)
+    assert verdict.level == "good" and verdict.split == "test"
+    assert verdict.to_dict()["p_value"] == verdict.p_value
+
+    # 壊れた JSON と形の違う中身は読めない
+    test = run_dir / "evaluations" / "trivial_test.json"
+    test.write_text("{", encoding="utf-8")
+    assert read_verdict(run_dir).reason == UNREADABLE
+    test.write_text('{"name": "trivial_test", "rows": 1}', encoding="utf-8")
+    assert read_verdict(run_dir).reason == UNREADABLE
+
+    # 大きすぎるファイルは読まない
+    test.write_bytes(b" " * (MAX_EVALUATION_BYTES + 1))
+    assert read_verdict(run_dir).reason == UNREADABLE
+
+
+@pytest.mark.skipif(os.name == "nt", reason="リンクを作れない環境がある")
+def test_read_verdict_links(tmp_path: Path) -> None:
+    """
+    リンクの評価のファイルと評価の置き場をたどらないことを確かめる関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 外の評価を指すファイルのリンクは読めない
+    outside = write_evaluation(tmp_path / "outside", "trivial_test", [BAD_ROW])
+    run_dir = tmp_path / "run"
+    (run_dir / "evaluations").mkdir(parents=True)
+    (run_dir / "evaluations" / "trivial_test.json").symlink_to(outside)
+    assert read_verdict(run_dir).reason == UNREADABLE
+
+    # 評価の置き場がリンクなら記録していないものと同じ
+    shutil.rmtree(run_dir / "evaluations")
+    (run_dir / "evaluations").symlink_to(outside.parent)
+    assert read_verdict(run_dir).reason == NOT_RECORDED
+

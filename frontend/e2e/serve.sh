@@ -58,6 +58,7 @@ PY
 # 実験 (outputs/<名前>/<日付>/<時刻>) は, 学習のスクリプトのように問題の設定の写しと
 # 推論の一式 (inference. 日々の売上の見本) を持つ. 写しは元の場所 (origin) を持つ
 uv run python - "$WORK" <<'PY'
+import json
 import shutil
 import sys
 from pathlib import Path
@@ -77,6 +78,19 @@ bundle, _, _ = write_sample(work / "experiment-source", name, 3, 0)
 run = project / "outputs" / "sales" / "2026-01-02" / "09-00-00"
 shutil.copytree(bundle, run / "inference")
 shutil.copy(project / "problem.yaml", run / "problem.yaml")
+
+# 判定が赤の実験 (学習のスクリプトがテスト用の分割で, いつも一番多い答えと比べた数を書いたもの)
+red = project / "outputs" / "sales" / "2026-01-01" / "09-00-00"
+shutil.copytree(bundle, red / "inference")
+(red / "evaluations").mkdir()
+(red / "evaluations" / "trivial_test.json").write_text(json.dumps({
+    "name": "trivial_test", "split": "test", "kind": "table", "x": None,
+    "columns": ["rows", "correct", "trivial_correct", "trivial_answer"],
+    "rows": [{"rows": 12, "correct": 5, "trivial_correct": 9,
+              "trivial_answer": "no"}],
+    "description": None, "baseline": "いつも一番多い答え", "guard": False,
+    "epoch": 2, "created_at": "2026-01-01T09:00:00+09:00",
+}, ensure_ascii=False), encoding="utf-8")
 PY
 
 # 骨組みのプロジェクトに, 表の分類のデータセット (テスト用の分割を持つ) と, それを config.yaml の

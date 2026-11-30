@@ -6,10 +6,12 @@ import ml_quest
 import pytest
 from fastapi.testclient import TestClient
 from ml_quest import example_problem
+from test_verdicts import BAD_ROW, write_evaluation
 
 from ml_provide import experiments
 from ml_provide.app import create_app
 from ml_provide.store import Store
+from ml_provide.verdicts import NOT_RECORDED
 
 # テストで使うトークン
 TOKEN = "test-token"
@@ -349,3 +351,46 @@ def test_filter_before_limit(
     assert listing["truncated"] is False
     assert [row["problem_ids"] for row in listing["experiments"]] == [["z"]]
 
+
+def test_experiments_verdict(client: TestClient, tmp_path: Path) -> None:
+    """
+    実験の一覧の推論の一式の行が判定を持つことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 判定の数を書いた実験と書いていない実験
+    added = client.post("/api/samples").json()
+    project = tmp_path / "project"
+    runs = project / "outputs" / "sales"
+    bad = runs / "2026-01-01" / "10-00-00"
+    plain = runs / "2026-01-02" / "10-00-00"
+    for run_dir in (bad, plain):
+        shutil.copytree(added[0]["path"], run_dir / "inference")
+    write_evaluation(bad, "trivial_test", [BAD_ROW])
+    problem = example_problem("総菜を作る量")
+    ml_quest.save_problem(
+        {**problem, "project": {"path": str(project.resolve())}},
+        tmp_path / "pathfinder" / "problems" / "a"
+    )
+    rows = {
+        row["experiment"]: row
+        for row in client.get("/api/experiments").json()["experiments"]
+    }
+    verdict = rows["sales/2026-01-01/10-00-00"]["verdict"]
+    assert verdict["level"] == "bad"
+    assert verdict["title"] == "比べる相手を明らかに下回りました"
+    assert verdict["chance"] == "この差が偶然で起きる見込み: 50 回に 1 回ほど"
+    assert rows["sales/2026-01-02/10-00-00"]["verdict"] == {
+        "level": "unknown", "title": "判定できません", "text": None,
+        "chance": None, "reason": NOT_RECORDED, "split": None,
+        "rows": None, "p_value": None,
+    }

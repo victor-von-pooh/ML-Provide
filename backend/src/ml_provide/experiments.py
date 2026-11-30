@@ -9,6 +9,7 @@ from fastapi import APIRouter, Request
 
 from ml_provide.api import get_store
 from ml_provide.policies import SPEC_FILE, read_policies
+from ml_provide.verdicts import read_verdict
 
 router = APIRouter()
 
@@ -281,7 +282,8 @@ def collect_rows(
     ----------
     listing: dict[str, Any]
         problems (探した問題の設定の置き場), projects (見たプロジェクトの
-        数), experiments (新しい順の行), truncated (上限で打ち切ったか)
+        数), experiments (新しい順の行. 推論の一式の行は結果の良し悪しの
+        判定 verdict も), truncated (上限で打ち切ったか)
     """
     # プロジェクトごとの実験 (読めなくなったものは飛ばす)
     # 上限を数える前の絞り込み (後ろのプロジェクトを打ち切りで落とさない
@@ -306,11 +308,16 @@ def collect_rows(
             found = found[:limit]
         for bundle in found:
             try:
-                rows.append(experiment_row(
+                row = experiment_row(
                     bundle, project, registered, marker, key
-                ))
+                )
             except (OSError, ValueError):
                 continue
+            # 推論の一式の実験には結果の良し悪しの判定を添える (方策の
+            # 骨組みは判定の数を書かない)
+            if folder == BUNDLE_DIR:
+                row["verdict"] = read_verdict(bundle.parent).to_dict()
+            rows.append(row)
     rows.sort(key=row_time, reverse=True)
     listing = {"problems": str(problems_dir), "projects": len(projects),
                "experiments": rows, "truncated": truncated}
@@ -338,8 +345,8 @@ def list_experiments(
     ----------
     listing: dict[str, Any]
         problems (探した問題の設定の置き場), projects (見たプロジェクトの
-        数), experiments (新しい順の行. bundle_id), truncated (上限で
-        打ち切ったか)
+        数), experiments (新しい順の行. bundle_id と結果の良し悪しの判定
+        verdict), truncated (上限で打ち切ったか)
     """
     # 登録済みの一式は, 場所と写した元の場所の両方で見分ける
     registered: dict[str, str] = {}

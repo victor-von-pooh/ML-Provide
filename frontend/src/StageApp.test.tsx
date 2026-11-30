@@ -74,6 +74,16 @@ const EXPERIMENTS: ExperimentList = {
       experiment: 'run/1',
       modified: '2026-01-02T00:00:00',
       bundle_id: null,
+      verdict: {
+        level: 'bad',
+        title: '比べる相手を明らかに下回りました',
+        text: 'テスト用の 12 行で正解率 41.7% (5/12). いつも「no」と答えるだけで 75.0% 当たります.',
+        chance: 'この差が偶然で起きる見込み: 50 回に 1 回ほど',
+        reason: null,
+        split: 'test',
+        rows: 12,
+        p_value: 0.0143,
+      },
     },
     {
       path: '/project-b/outputs/run/2/inference',
@@ -84,6 +94,16 @@ const EXPERIMENTS: ExperimentList = {
       experiment: 'run/2',
       modified: '2026-01-01T00:00:00',
       bundle_id: null,
+      verdict: {
+        level: 'unclear',
+        title: '比べる相手と差があるとは言えません',
+        text: 'テスト用の 12 行のうち, いつも平均を返す場合より誤差が小さい行が 6 行, 大きい行が 6 行でした.',
+        chance: 'この差は偶然でもよく起きます',
+        reason: null,
+        split: 'test',
+        rows: 12,
+        p_value: 0.61,
+      },
     },
   ],
 }
@@ -330,6 +350,40 @@ describe('StageApp', () => {
     expect(asked).toContain('/api/infer/experiments?project=aaaa')
     fireEvent.click(within(dialog).getByRole('checkbox', { name: /全ての問題の実験を出す/ }))
     expect(await within(dialog).findByText('run/2')).toBeInTheDocument()
+  })
+
+  it('赤の実験は判定と「承知の上で登録する」を出し, 黄の実験は注意を 1 行添える', async () => {
+    const fetchMock = stubApi()
+    renderStage()
+    fireEvent.click(await screen.findByRole('button', { name: '実験の一覧から登録' }))
+    const dialog = await screen.findByRole('dialog')
+    const table = await within(dialog).findByRole('table')
+    // 赤: 見出しと数の文と偶然の見込み. 「登録」の代わりに承知の上で登録する
+    const rows = within(table).getAllByRole('row')
+    const bad = rows[1]!
+    const unclear = rows[2]!
+    expect(bad).toHaveTextContent('比べる相手を明らかに下回りました')
+    expect(bad).toHaveTextContent('いつも「no」と答えるだけで 75.0% 当たります.')
+    expect(bad).toHaveTextContent('この差が偶然で起きる見込み: 50 回に 1 回ほど')
+    expect(
+      within(bad).queryByRole('button', { name: '解約の予測 (run/1) を登録' }),
+    ).not.toBeInTheDocument()
+    // 黄: 注意の 1 行と, いつもの「登録」
+    expect(unclear).toHaveTextContent('注意: 比べる相手と差があるとは言えません')
+    expect(
+      within(unclear).getByRole('button', { name: '総菜を作る量 (run/2) を登録' }),
+    ).toBeInTheDocument()
+    // 承知の上で登録すると, いつもの登録と同じ要求を送る
+    fireEvent.click(
+      within(bad).getByRole('button', { name: '解約の予測 (run/1) を承知の上で登録する' }),
+    )
+    await waitFor(() =>
+      expect(
+        fetchMock.mock.calls.some(
+          ([input, init]) => String(input) === '/api/infer/bundles' && init?.method === 'POST',
+        ),
+      ).toBe(true),
+    )
   })
 
   it('project が null なら実験の一覧を絞らず, 絞りの欄も出さない', async () => {

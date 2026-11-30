@@ -58,6 +58,13 @@ PREDICT_INPUTS = {
     "data": "推論するデータを選んでから",
 }
 
+# 推論の一式を持つ実験の判定が全て赤のときの, 実験の一覧から登録する次の
+# 1 手の理由
+ALL_BAD_DETAIL = (
+    "学習した実験はどれも比べる相手を明らかに下回りました. "
+    "「実験の一覧から登録」で判定を確認してから選びます"
+)
+
 # 推論の欄の名前が「推論するデータ」でない一式の説明の鍵 (既製のモデルは
 # kind が ready)
 OWN_FIELDS = ("group", "anomaly", "uplift", "price", "demand")
@@ -181,7 +188,7 @@ def progress_state(
 
 def experiment_kinds(
     request: Request, problem_id: str
-) -> tuple[bool, bool]:
+) -> tuple[list[dict[str, Any]], bool]:
     """
     問題の学習のプロジェクトに, 一式を持つ実験があるかを一式の種類ごとに
     返す関数
@@ -195,21 +202,19 @@ def experiment_kinds(
 
     Returns
     ----------
-    found: tuple[bool, bool]
-        推論の一式を持つ実験があるかと, 方策の一式を持つ実験があるか
-        (記録が無い, 場所が無いプロジェクトは数えない)
+    found: tuple[list[dict[str, Any]], bool]
+        推論の一式を持つ実験の行 (結果の良し悪しの判定 verdict 付き) と,
+        方策の一式を持つ実験があるか (記録が無い, 場所が無いプロジェクトは
+        数えない)
     """
     # 実験の一覧の絞りと同じ規則 (登録の有無は問わない)
     problems_dir: Path = request.app.state.problems_dir
-    bundles, policies = (
-        bool(collect_rows(
-            problems_dir, {}, folder, marker, key, problem_id
-        )["experiments"])
-        for folder, marker, key in (
-            (BUNDLE_DIR, BUNDLE_FILE, "bundle_id"),
-            (POLICY_DIR, POLICY_FILE, "policy_id"),
-        )
-    )
+    bundles = collect_rows(
+        problems_dir, {}, BUNDLE_DIR, BUNDLE_FILE, "bundle_id", problem_id
+    )["experiments"]
+    policies = bool(collect_rows(
+        problems_dir, {}, POLICY_DIR, POLICY_FILE, "policy_id", problem_id
+    )["experiments"])
 
     return bundles, policies
 
@@ -487,7 +492,8 @@ def progress_of(request: Request, problem_id: str) -> dict[str, Any]:
     linked, origin, policies = problem_bundles(request, problem_id)
     count = len(linked) + len(origin) + len(policies)
     if count == 0:
-        with_bundles, with_policies = experiment_kinds(request, problem_id)
+        bundle_rows, with_policies = experiment_kinds(request, problem_id)
+        with_bundles = bool(bundle_rows)
         if training and not (with_bundles or with_policies):
             progress = progress_state(
                 "blocked", "学習の結果 (推論の一式か方策の一式を持つ実験) が"
@@ -499,10 +505,14 @@ def progress_of(request: Request, problem_id: str) -> dict[str, Any]:
         summary = "推論の一式をまだ作っていません"
         if training and with_bundles:
             summary += " (学習の結果から作るか, 推論の一式を登録してください)"
-            step = next_step(
-                "実験の一覧から登録",
-                "学習した実験があります. 「実験の一覧から登録」で選びます"
-            )
+            # 赤の実験しか無ければ, 判定を確かめてから選ぶことを伝える
+            # (登録するかは利用者が決めるので誘いは消さない)
+            detail = "学習した実験があります. 「実験の一覧から登録」で選びます"
+            if all(
+                row["verdict"]["level"] == "bad" for row in bundle_rows
+            ):
+                detail = ALL_BAD_DETAIL
+            step = next_step("実験の一覧から登録", detail)
         elif training:
             # 方策の実験の一覧は方策の一式の画面のボタンで開く
             summary = (

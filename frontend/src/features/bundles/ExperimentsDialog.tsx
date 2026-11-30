@@ -1,16 +1,57 @@
 import { useQuery } from '@tanstack/react-query'
-import { FolderInput } from 'lucide-react'
+import { CircleX, FolderInput, TriangleAlert } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 
 import { useApi, type Api } from '../../api/client'
-import type { ExperimentList, ExperimentRow, PolicyExperimentRow } from '../../api/types'
+import type {
+  ExperimentList,
+  ExperimentRow,
+  PolicyExperimentRow,
+  RunVerdict,
+} from '../../api/types'
 import { Button, Dialog, ErrorBox, Spinner } from '../../components/common'
 import { useStage } from '../../lib/stage'
 
 /** 一覧から登録する一式の名前 (問題の名前と実験の場所) */
 function experimentName(row: { problem: string; experiment: string }): string {
   return `${row.problem} (${row.experiment})`
+}
+
+/** 行の判定 (推論の一式の行だけが持つ. 方策の一式の行は null) */
+function verdictOf(row: ExperimentRow | PolicyExperimentRow): RunVerdict | null {
+  return 'verdict' in row ? row.verdict : null
+}
+
+/**
+ * 行に添える判定. 赤は見出しと数を入れた文と偶然で起きる見込み, 黄は注意を 1 行.
+ * 緑と判定できない場合は出さない (判定できないだけで悪いと分かったわけではないため)
+ */
+function VerdictNote({ verdict }: { verdict: RunVerdict | null }) {
+  if (verdict?.level === 'bad') {
+    return (
+      <span className="mt-1.5 block font-sans">
+        <span className="flex items-center gap-1 text-sm font-medium text-critical-text">
+          <CircleX className="size-4 shrink-0" aria-hidden />
+          {verdict.title}
+        </span>
+        {verdict.text && <span className="block text-xs text-ink">{verdict.text}</span>}
+        {verdict.chance && <span className="block text-xs text-ink-2">{verdict.chance}</span>}
+      </span>
+    )
+  }
+  if (verdict?.level === 'unclear') {
+    return (
+      <span className="mt-1.5 flex items-start gap-1 text-xs text-warning-text">
+        <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+        <span>
+          注意: {verdict.title}
+          {verdict.text && ` (${verdict.text})`}
+        </span>
+      </span>
+    )
+  }
+  return null
 }
 
 /** 一覧の 1 行と, 登録済みなら開く画面の場所 */
@@ -106,6 +147,16 @@ export function ExperimentsDialog({
       ? null
       : (data.experiments.flatMap(({ row }) => row.problems).find((item) => item.id === project)
           ?.name ?? project)
+  // 一覧の行の一式を登録する (選んだ問題の実験の推論の一式は, その問題につなぐ)
+  const register = (row: ExperimentRow | PolicyExperimentRow) =>
+    onRegister(
+      row.path,
+      experimentName(row),
+      kind === 'bundle' && project !== null && row.problem_ids.includes(project)
+        ? project
+        : undefined,
+      chosen ?? undefined,
+    )
   return (
     <Dialog title="実験の一覧から登録" onClose={onClose} busy={pending}>
       <p className="mb-3 text-xs text-ink-3">
@@ -174,6 +225,7 @@ export function ExperimentsDialog({
                   <span className="font-medium">{row.problem}</span>{' '}
                   <span className="font-mono text-xs">{row.experiment}</span>
                   <span className="block break-all font-mono text-xs text-ink-3">{row.path}</span>
+                  {!opened && <VerdictNote verdict={verdictOf(row)} />}
                 </th>
                 <td className="whitespace-nowrap px-2 py-2 text-ink-2">
                   {new Date(row.modified).toLocaleString('ja-JP')}
@@ -187,22 +239,24 @@ export function ExperimentsDialog({
                     >
                       登録済み
                     </Link>
+                  ) : verdictOf(row)?.level === 'bad' ? (
+                    // 赤の実験は「登録」の代わりに, 判定を承知の上で登録するボタン
+                    <Button
+                      variant="ghost"
+                      className="whitespace-nowrap"
+                      disabled={pending}
+                      aria-label={`${experimentName(row)} を承知の上で登録する`}
+                      onClick={() => register(row)}
+                    >
+                      承知の上で登録する
+                    </Button>
                   ) : (
                     <Button
                       icon={FolderInput}
                       className="whitespace-nowrap"
                       disabled={pending}
                       aria-label={`${experimentName(row)} を登録`}
-                      onClick={() =>
-                        onRegister(
-                          row.path,
-                          experimentName(row),
-                          kind === 'bundle' && project !== null && row.problem_ids.includes(project)
-                            ? project
-                            : undefined,
-                          chosen ?? undefined,
-                        )
-                      }
+                      onClick={() => register(row)}
                     >
                       登録
                     </Button>
