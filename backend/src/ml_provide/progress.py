@@ -490,8 +490,8 @@ def progress_of(request: Request, problem_id: str) -> dict[str, Any]:
         with_bundles, with_policies = experiment_kinds(request, problem_id)
         if training and not (with_bundles or with_policies):
             progress = progress_state(
-                "blocked", "学習の結果 (推論の一式を持つ実験) がありません (学習・"
-                "評価の段階で学習してください)", "train"
+                "blocked", "学習の結果 (推論の一式か方策の一式を持つ実験) が"
+                "ありません (学習・評価の段階で学習してください)", "train"
             )
             return progress
         # 実験の一覧と既製のモデルの対話の枠は経路で開けないので, 押す
@@ -505,7 +505,10 @@ def progress_of(request: Request, problem_id: str) -> dict[str, Any]:
             )
         elif training:
             # 方策の実験の一覧は方策の一式の画面のボタンで開く
-            summary += " (学習の結果から作るか, 推論の一式を登録してください)"
+            summary = (
+                "方策の一式をまだ登録していません (方策の一式の「実験の一覧"
+                "から登録」で登録してください)"
+            )
             step = next_step(
                 "実験の一覧から登録",
                 "「方策の一式」の「実験の一覧から登録」で選びます",

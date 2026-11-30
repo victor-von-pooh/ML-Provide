@@ -147,7 +147,7 @@ def origin_hint(copy: Path, ready: bool = False) -> tuple[str, str]:
     if Path(origin) != copy and is_usable(Path(origin), ready):
         hint = (
             origin,
-            f"学習の時点の写し ({copy}) が指す元の問題です. "
+            f"学習の時点のコピー ({copy}) が指す元の問題です. "
             "問題の設定の段階で直した損得が推論に届きます"
         )
         return hint

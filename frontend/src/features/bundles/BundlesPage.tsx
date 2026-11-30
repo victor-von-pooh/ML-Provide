@@ -167,7 +167,7 @@ export function BundlesPage() {
       {needsTrain && (
         <Card tone="warning" className="mb-4">
           <p role="status" className="text-sm">
-            選んだ問題の一式も, 推論の一式を持つ実験もありません. 推論には学習した結果が要るので,
+            選んだ問題の推論の一式も, それを作った実験もありません. 推論には学習した結果が要るので,
             先に
             {STAGE_NAMES.train}の段階で学習します.
           </p>

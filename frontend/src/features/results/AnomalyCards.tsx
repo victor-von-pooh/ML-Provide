@@ -48,7 +48,7 @@ export function AnomalyEvaluationsTable({
   if (entries.length === 0)
     return (
       <p className="text-sm text-ink-2">
-        異常の正解の無い実験なので, 度合いの分布と上位の行を人が見て確かめます
+        異常の正解の無い実験なので, 度合いの分布と上位の行を人が見て確認します
       </p>
     )
   return (
@@ -289,7 +289,7 @@ function ReviewCard({ result }: { result: Result }) {
             ) : rows.length > 0 ? (
               <>
                 <p role="status" className="text-xs text-ink-3">
-                  {rows.length} 件のうち {done} 件を確認しました. 同じ行を何度確かめてもよく,
+                  {rows.length} 件のうち {done} 件を確認しました. 同じ行を何度確認してもよく,
                   最後の記録が今の判断です. 時刻は押したときの時刻です
                 </p>
                 <div className="overflow-x-auto">
