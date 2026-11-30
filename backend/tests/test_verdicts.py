@@ -143,7 +143,7 @@ def test_classification_levels() -> None:
     assert bad.level == "bad"
     assert bad.title == "比べる相手を明らかに下回りました"
     assert bad.text == (
-        "確認用の 12 行で正解率 41.7% (5/12). いつも「no」と答えるだけで "
+        "検証用の 12 行で正解率 41.7% (5/12). いつも「no」と答えるだけで "
         "75.0% 当たります."
     )
     assert bad.chance == "この差が偶然で起きる見込み: 50 回に 1 回ほど"
@@ -304,7 +304,7 @@ def test_verdict_from_rows() -> None:
 
 def test_verdict_split_choice() -> None:
     """
-    テスト用を先に, 無ければ確認用を使い, 学習用では判定しないことを
+    テスト用を先に, 無ければ検証用を使い, 学習用では判定しないことを
     確かめる関数
 
     Parameters
@@ -399,12 +399,12 @@ def test_read_verdict(tmp_path: Path) -> None:
     run_dir.mkdir()
     assert read_verdict(run_dir).reason == NOT_RECORDED
 
-    # 確認用だけでも判定し, テスト用があればテスト用
+    # 検証用だけでも判定し, テスト用があればテスト用
     write_evaluation(run_dir, "trivial_valid", [BAD_ROW], "valid")
     verdict = read_verdict(run_dir)
     assert verdict.level == "bad" and verdict.split == "valid"
     assert verdict.text == (
-        "確認用の 12 行で正解率 41.7% (5/12). いつも「no」と答えるだけで "
+        "検証用の 12 行で正解率 41.7% (5/12). いつも「no」と答えるだけで "
         "75.0% 当たります."
     )
     write_evaluation(
@@ -434,13 +434,13 @@ def test_bad_file_is_skipped(tmp_path: Path, content: str) -> None:
     tmp_path: Path
         一時ディレクトリ
     content: str
-        壊れた確認用のファイルの中身
+        壊れた検証用のファイルの中身
 
     Returns
     ----------
     None
     """
-    # 壊れた確認用と赤のテスト用は, テスト用で赤
+    # 壊れた検証用と赤のテスト用は, テスト用で赤
     run_dir = tmp_path / "run"
     write_evaluation(run_dir, "trivial_test", [BAD_ROW])
     valid = run_dir / "evaluations" / "trivial_valid.json"
@@ -454,7 +454,7 @@ def test_bad_file_is_skipped(tmp_path: Path, content: str) -> None:
 
 def test_bad_test_falls_back_to_valid(tmp_path: Path) -> None:
     """
-    テスト用のファイルが悪ければ, 確認用で判定することを確かめる関数
+    テスト用のファイルが悪ければ, 検証用で判定することを確かめる関数
 
     Parameters
     ----------
