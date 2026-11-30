@@ -16,9 +16,11 @@ from ml_provide import verdicts
 from ml_provide.verdicts import (
     BAD_SHAPE,
     MAX_EVALUATION_BYTES,
+    MAX_ROWS,
     NO_DIFFERENCE,
     NO_ROWS,
     NOT_RECORDED,
+    TOO_LARGE,
     UNREADABLE,
     Evaluation,
     binomial_tails,
@@ -231,6 +233,39 @@ def test_regression_levels() -> None:
     assert judge_regression(0, 0, 0, "test").reason == NO_ROWS
     assert judge_regression(5, 0, 0, "test").reason == NO_DIFFERENCE
 
+
+
+def test_too_many_rows() -> None:
+    """
+    行の数の上限 (ちょうど上限は判定し, 超えれば大きすぎる) を確かめる関数
+
+    Parameters
+    ----------
+    None
+
+    Returns
+    ----------
+    None
+    """
+    # ちょうど上限の行は判定する
+    at_limit = judge_classification(MAX_ROWS, MAX_ROWS // 2, MAX_ROWS // 2,
+                                    "test")
+    assert at_limit.level == "unclear"
+
+    # 上限を超える行は分類も回帰も判定しない
+    over = judge_classification(MAX_ROWS + 1, 0, 0, "test")
+    assert over.level == "unknown" and over.reason == TOO_LARGE
+    assert judge_regression(MAX_ROWS + 1, 1, 0, "test").reason == TOO_LARGE
+
+    # 極端に大きい数 (lgamma が溢れる大きさ) も評価の行から判定しない
+    huge = 10 ** 400
+    rows = (
+        {"rows": huge, "correct": 1, "trivial_correct": 1},
+        {"rows": huge, "correct": huge, "trivial_correct": 1},
+        {"rows": huge, "better_rows": huge, "worse_rows": 0},
+    )
+    for row in rows:
+        assert verdict_from_row(row, "test").reason == TOO_LARGE
 
 def test_verdict_from_rows() -> None:
     """

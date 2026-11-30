@@ -1,3 +1,4 @@
+import logging
 import os
 from datetime import datetime
 from pathlib import Path
@@ -12,6 +13,8 @@ from ml_provide.policies import SPEC_FILE, read_policies
 from ml_provide.verdicts import UNREADABLE, read_verdict, unknown
 
 router = APIRouter()
+
+LOGGER = logging.getLogger(__name__)
 
 # 問題の設定のファイルを読めないときの例外
 READ_ERRORS = (OSError, ValueError, TypeError, AttributeError,
@@ -315,11 +318,13 @@ def collect_rows(
                 continue
             # 推論の一式の実験には結果の良し悪しの判定を添える (方策の
             # 骨組みは判定の数を書かない)
-            # (判定は補助の情報なので, 思わない誤りでも一覧は止めない)
+            # (判定は補助の情報なので, どんな誤りでも一覧と進みは止めず,
+            # 警告のログだけに残す)
             if folder == BUNDLE_DIR:
                 try:
                     verdict = read_verdict(bundle.parent)
-                except (OSError, ValueError, RecursionError):
+                except Exception as error:
+                    LOGGER.warning("判定を読めません", exc_info=error)
                     verdict = unknown(UNREADABLE)
                 row["verdict"] = verdict.to_dict()
             rows.append(row)

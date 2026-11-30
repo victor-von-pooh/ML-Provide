@@ -12,7 +12,7 @@ from test_verdicts import BAD_ROW, write_evaluation
 from ml_provide import experiments
 from ml_provide.app import create_app
 from ml_provide.store import Store
-from ml_provide.verdicts import NOT_RECORDED, UNREADABLE
+from ml_provide.verdicts import NOT_RECORDED, TOO_LARGE, UNREADABLE
 
 # テストで使うトークン
 TOKEN = "test-token"
@@ -414,8 +414,8 @@ def test_experiments_verdict_error(
     client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """
-    判定を読む途中の RecursionError で一覧が 500 にならず, 判定できない
-    にすることを確かめる関数
+    判定を読む途中の思わない誤りで一覧が 500 にならず, 判定できない
+    にすることと, 極端に大きい行の数を判定しないことを確かめる関数
 
     Parameters
     ----------
@@ -442,12 +442,27 @@ def test_experiments_verdict_error(
         tmp_path / "pathfinder" / "problems" / "a"
     )
 
-    def deep(*_: Any) -> None:
-        raise RecursionError
+    # 思わない誤りはどれも判定できないにする
+    original = experiments.read_verdict
+    for raised in (RecursionError, OverflowError, KeyError):
+        def broken(*_: Any, error: type[Exception] = raised) -> None:
+            raise error
 
-    monkeypatch.setattr(experiments, "read_verdict", deep)
+        monkeypatch.setattr(experiments, "read_verdict", broken)
+        response = client.get("/api/experiments")
+        assert response.status_code == 200
+        assert response.json()["experiments"][0]["verdict"]["reason"] == (
+            UNREADABLE
+        )
+
+    # 極端に大きい行の数の評価は, 大きすぎるとして判定しない
+    monkeypatch.setattr(experiments, "read_verdict", original)
+    run_dir = project / "outputs" / "sales" / "2026-01-01" / "10-00-00"
+    write_evaluation(run_dir, "trivial_test", [
+        {"rows": 10 ** 400, "correct": 1, "trivial_correct": 1}
+    ])
     response = client.get("/api/experiments")
     assert response.status_code == 200
     assert response.json()["experiments"][0]["verdict"]["reason"] == (
-        UNREADABLE
+        TOO_LARGE
     )
