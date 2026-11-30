@@ -45,11 +45,22 @@ PROBLEM_FILE = "problem.yaml"
 # 読めない結果として飛ばす誤り (結果の一覧と同じ)
 RESULT_ERRORS = (OSError, ValueError, yaml.YAMLError)
 
-# 一式の画面の主なボタンごとの, 押す前に選ぶ欄 (選ぶまで押せないため,
-# 次の 1 手の理由に書く)
+# 一式の画面の推論の欄の種類ごとの, 主なボタンを押す前にすること (欄を
+# 埋めるまで押せないため, 次の 1 手の理由に書く). 鍵は一式の画面の欄の
+# 分け方と同じ. 並べるは最初に見える「利用者を書く」の欄も書く. 欄の名前
+# が「推論するデータ」でない一式は欄の名前を並べず, 上の欄を埋めるとだけ
+# 書く (長い名前を理由の 1 行に入れないため)
 PREDICT_INPUTS = {
-    "推論する": "推論するデータ", "探す": "問いの写真", "並べる": "利用者の表"
+    "search": "問いの写真を選んでから",
+    "rank": "並べる利用者を書くか, 利用者の表のファイルを選んでから",
+    "noise": "作る件数を決めてから",
+    "fields": "推論する前に上の欄を埋めてから",
+    "data": "推論するデータを選んでから",
 }
+
+# 推論の欄の名前が「推論するデータ」でない一式の説明の鍵 (既製のモデルは
+# kind が ready)
+OWN_FIELDS = ("group", "anomaly", "uplift", "price", "demand")
 
 
 def progress_problem(request: Request, problem_id: str) -> dict[str, Any]:
@@ -291,9 +302,9 @@ def has_result(
     return False
 
 
-def predict_label(entry: dict[str, Any]) -> str:
+def predict_action(entry: dict[str, Any]) -> tuple[str, str]:
     """
-    推論の一式の画面の主なボタンの文を返す関数
+    推論の一式の画面の主なボタンの文と, 押す前にすることの文を返す関数
 
     Parameters
     ----------
@@ -305,20 +316,29 @@ def predict_label(entry: dict[str, Any]) -> str:
     label: str
         探す一式は「探す」, 並べる一式は「並べる」, 他と説明を読めない
         一式は「推論する」
+    detail: str
+        欄を埋めてからボタンを押すことの文 (PREDICT_INPUTS)
     """
     # 一覧と同じ説明の読み方 (消えた一式や壊れた一式は推論する)
     try:
         description, _ = describe(str(entry["path"]))
     except Exception:
-        return "推論する"
+        description = {}
     if description.get("search") is not None:
-        label = "探す"
+        label, key = "探す", "search"
     elif description.get("rank") is not None:
-        label = "並べる"
+        label, key = "並べる", "rank"
+    elif description.get("kind") == "noise":
+        label, key = "推論する", "noise"
+    elif description.get("kind") == "ready" or any(
+        description.get(name) is not None for name in OWN_FIELDS
+    ):
+        label, key = "推論する", "fields"
     else:
-        label = "推論する"
+        label, key = "推論する", "data"
+    detail = f"{PREDICT_INPUTS[key]}, 「{label}」を押します"
 
-    return label
+    return label, detail
 
 
 def done_step(
@@ -363,11 +383,8 @@ def done_step(
     # の順に, 同じ組では後に登録した一式
     if bundles:
         target = (linked or origin)[-1]
-        label = predict_label(target)
-        step = next_step(
-            label, f"{PREDICT_INPUTS[label]}を選んでから, 「{label}」を押します",
-            f"/bundles/{target['id']}"
-        )
+        label, detail = predict_action(target)
+        step = next_step(label, detail, f"/bundles/{target['id']}")
     else:
         step = next_step(
             "まとめて決める",

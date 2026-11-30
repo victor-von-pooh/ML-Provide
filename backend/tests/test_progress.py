@@ -648,12 +648,25 @@ def test_done_target(
     assert body["next"]["path"] == f"/bundles/{linked}"
 
     # 探す一式と並べる一式は画面のボタンの文, 説明を読めなければ推論する.
-    # 理由はボタンを押す前に選ぶ欄
-    for info, label, field in (
-        ({"search": {}}, "探す", "問いの写真"),
-        ({"rank": {}}, "並べる", "利用者の表"),
-        (None, "推論する", "推論するデータ")
-    ):
+    # 理由は一式の種類ごとの, ボタンを押す前にする欄
+    data = "推論するデータを選んでから, 「推論する」を押します"
+    fields = "推論する前に上の欄を埋めてから, 「推論する」を押します"
+    cases: list[tuple[Any, str, str]] = [
+        ({"search": {}}, "探す", "問いの写真を選んでから, 「探す」を押します"),
+        ({"rank": {}}, "並べる", "並べる利用者を書くか, 利用者の表のファイル"
+         "を選んでから, 「並べる」を押します"),
+        ({"kind": "noise"}, "推論する",
+         "作る件数を決めてから, 「推論する」を押します"),
+        ({"kind": "ready"}, "推論する", fields),
+        ({"group": {}}, "推論する", fields),
+        ({"anomaly": {}}, "推論する", fields),
+        ({"uplift": {}}, "推論する", fields),
+        ({"price": {}}, "推論する", fields),
+        ({"demand": {}}, "推論する", fields),
+        ({"kind": "table", "group": None}, "推論する", data),
+        (None, "推論する", data),
+    ]
+    for info, label, detail in cases:
         def described(path: str, info: Any = info) -> Any:
             if info is None:
                 raise ValueError("読めない")
@@ -661,8 +674,7 @@ def test_done_target(
 
         monkeypatch.setattr("ml_provide.progress.describe", described)
         step = get(client, A).json()["next"]
-        assert step["label"] == label
-        assert step["detail"] == f"{field}を選んでから, 「{label}」を押します"
+        assert (step["label"], step["detail"]) == (label, detail)
     monkeypatch.undo()
 
     # 結果の置き場を読めなければ, 進みは done のまま次の 1 手だけ無い
