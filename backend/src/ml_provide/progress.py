@@ -2,8 +2,9 @@
 殻の段階の並びに出す, 推論の段階の進みの API
 
 殻で選んだ問題について, 一式と一式を持つ実験と問題とのずれを 1 つの問題の
-単位でまとめ, 状態 (skip, blocked, stale, done, none) に写す. 読むだけで
-何も書かない. 推論の段階はジョブを持たないので running は返さない
+単位でまとめ, 状態 (skip, blocked, stale, done, none) と次の 1 手 (next) に
+写す. 読むだけで何も書かない. 推論の段階はジョブを持たないので running は
+返さない
 """
 
 import logging
@@ -12,9 +13,12 @@ from pathlib import Path
 from typing import Any, Optional
 
 import ml_quest
+import yaml
 from fastapi import APIRouter, HTTPException, Request
 
-from ml_provide.api import get_store
+from ml_provide import policy_results
+from ml_provide.api import get_store, read_meta
+from ml_provide.cache import describe
 from ml_provide.experiments import (
     BUNDLE_DIR,
     BUNDLE_FILE,
@@ -37,6 +41,9 @@ ID_PATTERN = re.compile(r"[0-9a-f]{12}")
 
 # 置き場の直下の問題の設定のファイル名
 PROBLEM_FILE = "problem.yaml"
+
+# 読めない結果として飛ばす誤り (結果の一覧と同じ)
+RESULT_ERRORS = (OSError, ValueError, yaml.YAMLError)
 
 
 def progress_problem(request: Request, problem_id: str) -> dict[str, Any]:
@@ -100,8 +107,34 @@ def progress_problem(request: Request, problem_id: str) -> dict[str, Any]:
     return problem
 
 
+def next_step(
+    label: str, detail: str, path: Optional[str] = None
+) -> dict[str, Any]:
+    """
+    次の 1 手の形を作る関数
+
+    Parameters
+    ----------
+    label: str
+        押すボタンの文
+    detail: str
+        理由の 1 行
+    path: Optional[str]
+        段階の経路の頭からの相対の行き先 (段階の頭なら None)
+
+    Returns
+    ----------
+    step: dict[str, Any]
+        label, detail, path
+    """
+    step = {"label": label, "detail": detail, "path": path}
+
+    return step
+
+
 def progress_state(
-    state: str, summary: str, back: Optional[str] = None
+    state: str, summary: str, back: Optional[str] = None,
+    step: Optional[dict[str, Any]] = None
 ) -> dict[str, Any]:
     """
     進みの応答の形を作る関数
@@ -114,20 +147,27 @@ def progress_state(
         短い文
     back: Optional[str]
         戻る段階の鍵
+    step: Optional[dict[str, Any]]
+        次の 1 手 (無ければ None)
 
     Returns
     ----------
     progress: dict[str, Any]
-        state, summary, back
+        state, summary, back, next
     """
-    progress = {"state": state, "back": back, "summary": summary}
+    progress = {
+        "state": state, "back": back, "summary": summary, "next": step
+    }
 
     return progress
 
 
-def has_experiment(request: Request, problem_id: str) -> bool:
+def experiment_kinds(
+    request: Request, problem_id: str
+) -> tuple[bool, bool]:
     """
-    問題の学習のプロジェクトに, 一式を持つ実験があるかを返す関数
+    問題の学習のプロジェクトに, 一式を持つ実験があるかを一式の種類ごとに
+    返す関数
 
     Parameters
     ----------
@@ -138,30 +178,28 @@ def has_experiment(request: Request, problem_id: str) -> bool:
 
     Returns
     ----------
-    found: bool
-        推論の一式か方策の一式を持つ実験があれば True (記録が無い, 場所が
-        無いプロジェクトは数えない)
+    found: tuple[bool, bool]
+        推論の一式を持つ実験があるかと, 方策の一式を持つ実験があるか
+        (記録が無い, 場所が無いプロジェクトは数えない)
     """
     # 実験の一覧の絞りと同じ規則 (登録の有無は問わない)
     problems_dir: Path = request.app.state.problems_dir
-    found = False
-    for folder, marker, key in (
-        (BUNDLE_DIR, BUNDLE_FILE, "bundle_id"),
-        (POLICY_DIR, POLICY_FILE, "policy_id"),
-    ):
-        listing = collect_rows(
+    bundles, policies = (
+        bool(collect_rows(
             problems_dir, {}, folder, marker, key, problem_id
+        )["experiments"])
+        for folder, marker, key in (
+            (BUNDLE_DIR, BUNDLE_FILE, "bundle_id"),
+            (POLICY_DIR, POLICY_FILE, "policy_id"),
         )
-        if listing["experiments"]:
-            found = True
-            break
+    )
 
-    return found
+    return bundles, policies
 
 
 def problem_bundles(
     request: Request, problem_id: str
-) -> tuple[list[dict[str, Any]], int]:
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]]]:
     """
     その問題の一式を, 一式の一覧の絞りと同じ規則で引く関数
 
@@ -174,31 +212,162 @@ def problem_bundles(
 
     Returns
     ----------
-    found: tuple[list[dict[str, Any]], int]
-        つないだ一式 (problem_id が識別子と同じ登録) の並びと, その問題の
-        一式の数 (つないだ一式と, 出どころが問題の学習のプロジェクトの
-        出力先の下の一式と, 方策の一式. 重ねて数えない)
+    found: tuple[list[dict[str, Any]], list[dict[str, Any]],
+                 list[dict[str, Any]]]
+        つないだ一式 (problem_id が識別子と同じ登録), 出どころだけで合う
+        一式 (出どころが問題の学習のプロジェクトの出力先の下), 方策の一式
+        の並び (どれも登録の順. 重ねて入れない)
     """
     # 壊れた登録を退避せず空として読む読み方 (GET で何も書かないため)
     store = get_store(request)
     problems_dir: Path = request.app.state.problems_dir
     projects = known_projects(problems_dir)
     linked: list[dict[str, Any]] = []
-    count = 0
+    origin: list[dict[str, Any]] = []
     for entry in store.read(quarantine=False):
-        is_linked = stored_id(entry.get("problem"), problems_dir) == problem_id
-        if is_linked:
+        if stored_id(entry.get("problem"), problems_dir) == problem_id:
             linked.append(entry)
-        if is_linked or problem_id in origin_ids(entry, projects):
-            count += 1
+        elif problem_id in origin_ids(entry, projects):
+            origin.append(entry)
 
     # 方策の一式は問題をつながないので, 出どころだけで引く
-    count += sum(
-        1 for entry in read_policies(store, quarantine=False)
+    policies = [
+        entry for entry in read_policies(store, quarantine=False)
         if problem_id in origin_ids(entry, projects)
-    )
+    ]
 
-    return linked, count
+    return linked, origin, policies
+
+
+def has_result(
+    request: Request, bundle_ids: set[str], policy_ids: set[str]
+) -> bool:
+    """
+    一式のどれかに推論の結果があるかを返す関数
+
+    Parameters
+    ----------
+    request: Request
+        リクエスト
+    bundle_ids: set[str]
+        推論の一式の識別子
+    policy_ids: set[str]
+        方策の一式の識別子
+
+    Returns
+    ----------
+    found: bool
+        推論の結果の bundle_id か方策の結果の policy_id が識別子のどれかと
+        同じ結果が 1 つでもあれば True (読めない結果は飛ばす)
+    """
+    store = get_store(request)
+    if bundle_ids:
+        for result_id in store.result_ids():
+            try:
+                meta = read_meta(store.results_dir / result_id)
+            except RESULT_ERRORS:
+                continue
+            if meta.get("bundle_id") in bundle_ids:
+                return True
+    root = policy_results.results_root(store)
+    if policy_ids and root.is_dir():
+        for place in root.iterdir():
+            marker = place / policy_results.META_FILE
+            if place.name.startswith(".") or not marker.is_file():
+                continue
+            try:
+                meta = policy_results.read_meta(place)
+            except RESULT_ERRORS:
+                continue
+            if meta.get("policy_id") in policy_ids:
+                return True
+
+    return False
+
+
+def predict_label(entry: dict[str, Any]) -> str:
+    """
+    推論の一式の画面の主なボタンの文を返す関数
+
+    Parameters
+    ----------
+    entry: dict[str, Any]
+        推論の一式の登録
+
+    Returns
+    ----------
+    label: str
+        探す一式は「探す」, 並べる一式は「並べる」, 他と説明を読めない
+        一式は「推論する」
+    """
+    # 一覧と同じ説明の読み方 (消えた一式や壊れた一式は推論する)
+    try:
+        description, _ = describe(str(entry["path"]))
+    except Exception:
+        return "推論する"
+    if description.get("search") is not None:
+        label = "探す"
+    elif description.get("rank") is not None:
+        label = "並べる"
+    else:
+        label = "推論する"
+
+    return label
+
+
+def done_step(
+    request: Request, linked: list[dict[str, Any]],
+    origin: list[dict[str, Any]], policies: list[dict[str, Any]]
+) -> Optional[dict[str, Any]]:
+    """
+    済みの段階の次の 1 手 (推論の結果がまだ無ければ推論する) を返す関数
+
+    Parameters
+    ----------
+    request: Request
+        リクエスト
+    linked: list[dict[str, Any]]
+        つないだ一式
+    origin: list[dict[str, Any]]
+        出どころだけで合う一式
+    policies: list[dict[str, Any]]
+        方策の一式
+
+    Returns
+    ----------
+    step: Optional[dict[str, Any]]
+        推論の結果が 1 つも無ければ, 開く一式の画面への次の 1 手. 結果が
+        あるか, 結果の置き場を読めず有無を決められなければ None
+    """
+    # 読めない置き場は進みを 422 にせず, 次の 1 手だけ出さない
+    bundles = linked + origin
+    try:
+        found = has_result(
+            request,
+            {str(entry.get("id")) for entry in bundles},
+            {str(entry.get("id")) for entry in policies},
+        )
+    except OSError as error:
+        LOGGER.warning("結果の置き場を読めません", exc_info=error)
+        return None
+    if found:
+        return None
+
+    # つないだ一式 (推論の既定が問題の値), 出どころで合う一式, 方策の一式
+    # の順に, 同じ組では後に登録した一式
+    if bundles:
+        target = (linked or origin)[-1]
+        step = next_step(
+            predict_label(target), "一式はあります. まだ推論していません",
+            f"/bundles/{target['id']}"
+        )
+    else:
+        step = next_step(
+            "行動を決める", "方策の一式はあります. まだ行動を決めていません",
+            f"/policies/{policies[-1]['id']}"
+        )
+
+    return step
 
 
 def has_issue(request: Request, entry: dict[str, Any]) -> bool:
@@ -242,7 +411,7 @@ def progress_of(request: Request, problem_id: str) -> dict[str, Any]:
     Returns
     ----------
     progress: dict[str, Any]
-        state, summary, back
+        state, summary, back, next
 
     Raises
     ----------
@@ -290,31 +459,58 @@ def progress_of(request: Request, problem_id: str) -> dict[str, Any]:
 
     # その問題の一式が無いとき
     training = infer["training"]
-    linked, count = problem_bundles(request, problem_id)
+    linked, origin, policies = problem_bundles(request, problem_id)
+    count = len(linked) + len(origin) + len(policies)
     if count == 0:
-        if training and not has_experiment(request, problem_id):
+        with_bundles, with_policies = experiment_kinds(request, problem_id)
+        if training and not (with_bundles or with_policies):
             progress = progress_state(
                 "blocked", "学習の結果 (一式を持つ実験) がありません (学習・"
                 "評価の段階で学習してください)", "train"
             )
             return progress
+        # 実験の一覧と既製のモデルの対話の枠は経路で開けないので, 押す
+        # ボタンの名前を理由に書き, 行き先は段階の頭
         summary = "推論の一式をまだ作っていません"
-        if training:
+        if training and with_bundles:
             summary += " (学習の結果から作るか, 一式を登録してください)"
+            step = next_step(
+                "実験の一覧から一式を登録する",
+                "学習した実験があります. 「実験の一覧から登録」で選びます"
+            )
+        elif training:
+            # 方策の実験の一覧は方策の一式の画面のボタンで開く
+            summary += " (学習の結果から作るか, 一式を登録してください)"
+            step = next_step(
+                "実験の一覧から一式を登録する",
+                "「方策の一式」の「実験の一覧から登録」で選びます",
+                "/policies"
+            )
         else:
             summary += " (既製のモデルなどから作れます)"
-        progress = progress_state("none", summary)
+            step = next_step(
+                "既製のモデルから一式を作る",
+                "学習は要りません. 「既製のモデルから作る」で作れます"
+            )
+        progress = progress_state("none", summary, step=step)
         return progress
 
-    # つないだ一式のずれ
-    gaps = sum(1 for entry in linked if has_issue(request, entry))
-    if gaps:
+    # つないだ一式のずれ (行き先は後に登録したずれた一式の画面)
+    gapped = [entry for entry in linked if has_issue(request, entry)]
+    if gapped:
+        step = next_step(
+            "ずれた一式を確かめる", "問題の設定と食い違う一式があります",
+            f"/bundles/{gapped[-1]['id']}"
+        )
         progress = progress_state(
-            "stale", f"問題とずれた一式が {gaps} 件あります (一式の画面で"
-            "確かめてください)", "problem"
+            "stale", f"問題とずれた一式が {len(gapped)} 件あります (一式の"
+            "画面で確かめてください)", "problem", step
         )
         return progress
-    progress = progress_state("done", f"推論の一式が {count} 件あります")
+    progress = progress_state(
+        "done", f"推論の一式が {count} 件あります",
+        step=done_step(request, linked, origin, policies)
+    )
 
     return progress
 
@@ -338,7 +534,8 @@ def get_progress(request: Request, problem: str) -> dict[str, Any]:
     ----------
     progress: dict[str, Any]
         state (skip, blocked, stale, done, none), summary (短い文), back
-        (blocked では train か problem, stale では problem. 他は None)
+        (blocked では train か problem, stale では problem. 他は None),
+        next (label, detail, path を持つ次の 1 手. 無ければ None)
 
     Raises
     ----------
