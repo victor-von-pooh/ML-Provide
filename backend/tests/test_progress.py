@@ -583,7 +583,8 @@ def test_done_by_origin_and_policy(
     assert made.status_code == 201
     body = get(client, B).json()
     assert body["state"] == "done"
-    assert body["next"]["label"] == "行動を決める"
+    assert body["next"]["label"] == "まとめて決める"
+    assert "結果が残ります" in body["next"]["detail"]
     assert body["next"]["path"] == f"/policies/{made.json()['id']}"
     assert get(client, A).json()["state"] == "done"
 

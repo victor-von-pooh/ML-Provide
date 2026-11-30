@@ -7,6 +7,7 @@ import type {
   Description,
   ExperimentList,
   Policy,
+  PolicyResult,
   ProblemState,
   ReadyPreview,
   Remeasure,
@@ -16,6 +17,8 @@ import { BundlePage } from './BundlePage'
 import { BundlesPage } from './BundlesPage'
 import { PoliciesPage } from '../policies/PoliciesPage'
 import { PolicyPage } from '../policies/PolicyPage'
+import { BatchCard, PolicyResultPage } from '../policies/PolicyResults'
+import { ResultPage } from '../results/ResultPage'
 import { RemeasureCard } from '../results/RemeasureCard'
 import { StageContext } from '../../lib/stage'
 
@@ -139,6 +142,50 @@ const RESULT: Result = {
   has_target: true,
 }
 
+/** 方策でまとめて決めた結果 */
+const POLICY_RESULT: PolicyResult = {
+  id: 'pr1',
+  policy_id: 'p1',
+  policy: { name: 'cartpole', path: '/outputs/cartpole/policy' },
+  source: '/data/obs.csv',
+  created_at: '2026-01-01T00:00:00',
+  rows: 0,
+  counts: { ok: 0, clipped: 0, fallback: 0, stop: 0, handover: 0 },
+}
+
+/** 並べる一式 (利用者ごとに並べる欄を出す) */
+const RANK_BUNDLE: Bundle = {
+  ...BUNDLE,
+  description: {
+    ...BUNDLE.description,
+    rank: {
+      users: 4,
+      items: 6,
+      width: 16,
+      scale: 20,
+      k: 3,
+      columns: { user: 'member', item: 'item_id', reaction: 'qty' },
+    },
+  } as unknown as Description,
+}
+
+/** 探す一式 (似た写真を探す欄を出す) */
+const SEARCH_BUNDLE: Bundle = {
+  ...BUNDLE,
+  description: {
+    ...BUNDLE.description,
+    search: {
+      items: 10,
+      width: 8,
+      k: 5,
+      max_latency_ms: null,
+      labeled: false,
+      root: null,
+      evaluation: null,
+    },
+  } as unknown as Description,
+}
+
 const REMEASURE: Remeasure = {
   rows: 10,
   before: { coverage: { '80': 0.8, '90': 0.9 } },
@@ -164,6 +211,10 @@ const A = vi.hoisted(() => {
     remeasure: vi.fn(),
     bundleProblem: vi.fn(),
     browse: vi.fn(),
+    predict: vi.fn(),
+    policyBatch: vi.fn(),
+    deleteResult: vi.fn(),
+    deletePolicyResult: vi.fn(),
   }
 })
 
@@ -195,6 +246,16 @@ vi.mock('../../api/client', async () =>
       registerPolicy: (...args: unknown[]) => A.registerPolicy(...args),
       deletePolicy: (...args: unknown[]) => A.deletePolicy(...args),
       remeasure: (...args: unknown[]) => A.remeasure(...args),
+      predict: (...args: unknown[]) => A.predict(...args),
+      policyBatch: (...args: unknown[]) => A.policyBatch(...args),
+      result: () => Promise.resolve(RESULT),
+      rows: () => Promise.resolve({ total: 0, offset: 0, columns: RESULT.columns, rows: [] }),
+      downloadUrl: (id: string) => `/api/results/${id}/download`,
+      deleteResult: (...args: unknown[]) => A.deleteResult(...args),
+      policyResult: () => Promise.resolve(POLICY_RESULT),
+      policyResultRows: () => Promise.resolve({ total: 0, offset: 0, rows: [] }),
+      policyResultDownloadUrl: (id: string) => `/api/policy-results/${id}/download`,
+      deletePolicyResult: (...args: unknown[]) => A.deletePolicyResult(...args),
     },
   }),
 )
@@ -238,6 +299,8 @@ beforeEach(() => {
   A.createReadyBundle.mockResolvedValue(BUNDLE)
   A.deleteBundle.mockResolvedValue(undefined)
   A.deletePolicy.mockResolvedValue(undefined)
+  A.deleteResult.mockResolvedValue(undefined)
+  A.deletePolicyResult.mockResolvedValue(undefined)
   A.registerPolicy.mockResolvedValue(POLICY)
   A.linkProblem.mockResolvedValue(UNLINKED)
   A.restoreUncertainty.mockResolvedValue(BUNDLE)
@@ -482,6 +545,75 @@ describe('段階の物が変わったときの onProgressChange', () => {
     const removed = renderIn(<PolicyPage />, '/policies/:id', '/policies/p1')
     fireEvent.click(await screen.findByRole('button', { name: '登録を外す' }))
     await calledOnce(removed)
+  })
+
+  it('推論すると 1 度呼び, 失敗したら呼ばない', async () => {
+    A.predict.mockRejectedValueOnce(new Error('失敗')).mockResolvedValue({ id: 'r1' })
+    const onProgressChange = renderIn(<BundlePage />, '/bundles/:id', '/bundles/b1')
+    fireEvent.change(await screen.findByLabelText(/^推論するデータ \(学習のときと同じ列/), {
+      target: { value: '/data/new.csv' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: '推論する' }))
+    await screen.findByRole('alert')
+    expect(onProgressChange).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: '推論する' }))
+    await calledOnce(onProgressChange)
+    expect(await screen.findByText('移った先')).toBeInTheDocument()
+  })
+
+  it('並べる一式で並べると 1 度呼ぶ', async () => {
+    A.bundleDescribed.current = RANK_BUNDLE
+    A.predict.mockResolvedValue({ id: 'r1' })
+    const onProgressChange = renderIn(<BundlePage />, '/bundles/:id', '/bundles/b1')
+    fireEvent.change(await screen.findByRole('textbox', { name: /^並べる利用者/ }), {
+      target: { value: 'u1' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: '並べる' }))
+    await calledOnce(onProgressChange)
+    expect(A.predict).toHaveBeenCalledWith('b1', expect.objectContaining({ users: ['u1'] }))
+  })
+
+  it('探す一式で探すと 1 度呼ぶ', async () => {
+    A.bundleDescribed.current = SEARCH_BUNDLE
+    A.predict.mockResolvedValue({ id: 'r1' })
+    const onProgressChange = renderIn(<BundlePage />, '/bundles/:id', '/bundles/b1')
+    fireEvent.change(await screen.findByLabelText(/^問いの写真/), {
+      target: { value: '/data/query.png' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: '探す' }))
+    await calledOnce(onProgressChange)
+    expect(A.predict).toHaveBeenCalledWith(
+      'b1',
+      expect.objectContaining({ source: '/data/query.png' }),
+    )
+  })
+
+  it('推論の結果を消すと 1 度呼ぶ', async () => {
+    const onProgressChange = renderIn(<ResultPage />, '/results/:id', '/results/r1')
+    fireEvent.click(await screen.findByRole('button', { name: '消す' }))
+    await calledOnce(onProgressChange)
+    expect(A.deleteResult).toHaveBeenCalledWith('r1')
+  })
+
+  it('方策の結果を消すと 1 度呼ぶ', async () => {
+    const onProgressChange = renderIn(
+      <PolicyResultPage />,
+      '/policy-results/:id',
+      '/policy-results/pr1',
+    )
+    fireEvent.click(await screen.findByRole('button', { name: '消す' }))
+    await calledOnce(onProgressChange)
+    expect(A.deletePolicyResult).toHaveBeenCalledWith('pr1')
+  })
+
+  it('方策の観測のファイルでまとめて行動を決めると 1 度呼ぶ', async () => {
+    A.policyBatch.mockResolvedValue({ id: 'pr1' })
+    const onProgressChange = renderIn(<BatchCard id="p1" />, '/', '/')
+    fireEvent.change(screen.getByLabelText(/^観測のファイル \(/), {
+      target: { value: '/data/obs.csv' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'まとめて決める' }))
+    await calledOnce(onProgressChange)
   })
 
   it('要求が失敗したときは呼ばない', async () => {

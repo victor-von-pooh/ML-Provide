@@ -784,6 +784,7 @@ function PredictCard({
   const api = useApi()
   const navigate = useNavigate()
   const client = useQueryClient()
+  const { onProgressChange } = useStage()
   const textual = description.kind === 'text' && !!description.text_column
   // 雑音だけの一式はファイルと文の代わりに件数と種 (種は空なら一式の手順の種)
   const noise = description.kind === 'noise'
@@ -973,6 +974,8 @@ function PredictCard({
       ),
     onSuccess: (result) => {
       client.invalidateQueries({ queryKey: ['results'] })
+      // 結果の有無は推論の段階の次の 1 手を変えるので, 殻に進みを読み直してもらう
+      onProgressChange()
       navigate(`/results/${result.id}`)
     },
   })
@@ -1519,6 +1522,7 @@ function RankPredictCard({
   const api = useApi()
   const navigate = useNavigate()
   const client = useQueryClient()
+  const { onProgressChange } = useStage()
   const [mode, setMode] = useState<'users' | 'file'>('users')
   const [users, setUsers] = useState('')
   const [source, setSource] = useState('')
@@ -1546,6 +1550,8 @@ function RankPredictCard({
       }),
     onSuccess: (result) => {
       client.invalidateQueries({ queryKey: ['results'] })
+      // 結果の有無は推論の段階の次の 1 手を変えるので, 殻に進みを読み直してもらう
+      onProgressChange()
       navigate(`/results/${result.id}`)
     },
   })
@@ -1680,6 +1686,7 @@ function SearchPredictCard({
   const api = useApi()
   const navigate = useNavigate()
   const client = useQueryClient()
+  const { onProgressChange } = useStage()
   const [source, setSource] = useState('')
   const [k, setK] = useState(String(search.k))
   const kProblem = rankKProblem(k)
@@ -1692,6 +1699,8 @@ function SearchPredictCard({
       }),
     onSuccess: (result) => {
       client.invalidateQueries({ queryKey: ['results'] })
+      // 結果の有無は推論の段階の次の 1 手を変えるので, 殻に進みを読み直してもらう
+      onProgressChange()
       navigate(`/results/${result.id}`)
     },
   })
