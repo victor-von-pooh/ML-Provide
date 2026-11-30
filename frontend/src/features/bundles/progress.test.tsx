@@ -93,6 +93,16 @@ const EXPERIMENTS: ExperimentList = {
       experiment: 'run/1',
       modified: '2026-01-02T00:00:00',
       bundle_id: null,
+      verdict: {
+        level: 'unknown',
+        title: '判定できません',
+        text: null,
+        chance: null,
+        reason: '判定に使う数の形が違います',
+        split: null,
+        rows: null,
+        p_value: null,
+      },
     },
   ],
 }

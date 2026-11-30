@@ -1483,10 +1483,34 @@ export interface ExperimentRow {
   modified: string
   /** 登録済みならその id */
   bundle_id: string | null
+  /** 実験の結果の良し悪しの判定 (ML-Dashboard と同じ決まりと文) */
+  verdict: RunVerdict
+}
+
+/**
+ * 実験の結果の良し悪しの判定 (単純な答えと比べた判定). good: 緑, unclear: 黄, bad: 赤,
+ * unknown: 判定できない
+ */
+export interface RunVerdict {
+  level: 'good' | 'unclear' | 'bad' | 'unknown'
+  /** 見出し */
+  title: string
+  /** 数を入れた 1 文 (判定できなければ null) */
+  text: string | null
+  /** 偶然で起きる見込みの文 (判定できなければ null) */
+  chance: string | null
+  /** 判定できない理由 (判定できれば null) */
+  reason: string | null
+  /** 使った分割 (test か valid) */
+  split: string | null
+  /** 評価の行の数 */
+  rows: number | null
+  /** 観た差の向きの片側の確率 */
+  p_value: number | null
 }
 
 /** 問題の設定に記録したプロジェクトの, 方策の一式 (実験の policy) を持つ実験 */
-export interface PolicyExperimentRow extends Omit<ExperimentRow, 'bundle_id' | 'path'> {
+export interface PolicyExperimentRow extends Omit<ExperimentRow, 'bundle_id' | 'path' | 'verdict'> {
   /** 方策の一式のディレクトリ (実験の policy) */
   path: string
   /** 登録済みならその方策の一式の id */

@@ -9,9 +9,11 @@ import pytest
 from fastapi.testclient import TestClient
 from ml_quest import example_problem
 from test_problems import shop_problem
+from test_verdicts import BAD_ROW, write_evaluation
 
 from ml_provide.app import create_app
 from ml_provide.problem_files import stored_id
+from ml_provide.progress import ALL_BAD_DETAIL
 
 # テストで使うトークン
 TOKEN = "test-token"
@@ -316,6 +318,56 @@ def test_none(
     assert body["next"]["label"] == "既製のモデルから作る"
     assert "「既製のモデルから作る」" in body["next"]["detail"]
     assert body["next"]["path"] is None
+
+
+def test_none_with_bad_experiments(
+    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    推論の一式を持つ実験の判定が全て赤なら, 次の 1 手の理由で赤を伝え,
+    赤でない実験が 1 つでもあれば今の理由のままにすることを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+    monkeypatch: pytest.MonkeyPatch
+        差し替え
+
+    Returns
+    ----------
+    None
+    """
+    # 赤の実験だけ
+    added = client.post("/api/samples").json()
+    project = tmp_path / "project"
+    place = make_run(project, added[0]["path"])
+    write_evaluation(place.parent, "trivial_test", [BAD_ROW])
+    save(tmp_path, A, example_problem("総菜を作る量"), project)
+    stub_needs(monkeypatch, True, True)
+    body = get(client, A).json()
+    assert body["state"] == "none"
+    assert body["next"]["label"] == "実験の一覧から登録"
+    assert body["next"]["detail"] == ALL_BAD_DETAIL
+    assert "比べる相手を明らかに下回りました" in ALL_BAD_DETAIL
+    assert body["next"]["path"] is None
+
+    # 深い入れ子の評価で 422 にならない (飛ばして判定できない)
+    other = make_run(project, added[0]["path"], day="2")
+    (other.parent / "evaluations").mkdir()
+    (other.parent / "evaluations" / "trivial_test.json").write_text(
+        "[" * 100_000 + "]" * 100_000, encoding="utf-8"
+    )
+
+    # 判定できない実験が加われば, 今の理由
+    response = get(client, A)
+    assert response.status_code == 200
+    body = response.json()
+    assert body["next"]["detail"] == (
+        "学習した実験があります. 「実験の一覧から登録」で選びます"
+    )
 
 
 def test_stale_and_done(client: TestClient, tmp_path: Path) -> None:

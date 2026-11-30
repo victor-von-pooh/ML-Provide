@@ -535,6 +535,25 @@ test('起動の設定で読んだ自作の部品の一式を推論し, 登録さ
   }
 })
 
+test('判定が赤の実験は, 実験の一覧で判定と「承知の上で登録する」を出す', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: '実験の一覧から登録' }).click()
+  const dialog = page.getByRole('dialog', { name: '実験の一覧から登録' })
+  const table = dialog.getByRole('table', { name: '推論の一式を持つ実験' })
+  const row = table.getByRole('row').filter({ hasText: 'sales/2026-01-01/09-00-00' })
+  await expect(row).toContainText('比べる相手を明らかに下回りました')
+  await expect(row).toContainText(
+    'テスト用の 12 行で正解率 41.7% (5/12). いつも「no」と答えるだけで 75.0% 当たります.',
+  )
+  await expect(row).toContainText('この差が偶然で起きる見込み: 50 回に 1 回ほど')
+  await expect(
+    row.getByRole('button', {
+      name: '総菜を作る量 (sales/2026-01-01/09-00-00) を承知の上で登録する',
+    }),
+  ).toBeVisible()
+  await expect(row.getByRole('button', { name: /を登録$/ })).toHaveCount(0)
+})
+
 test('実験の一覧から一式を登録し, コピーが指す元の問題の設定をつなぐと, 元を直した損得が既定になる', async ({
   page,
 }) => {
