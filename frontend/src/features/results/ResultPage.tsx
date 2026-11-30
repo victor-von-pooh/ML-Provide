@@ -10,6 +10,7 @@ import { Button, Card, ErrorBox, PageHeader, Spinner, StatTile } from '../../com
 import { describedBy } from '../../components/common-utils'
 import { Crumbs, FieldProblems, PageStatus } from '../../components/ui'
 import { problemIds } from '../../lib/problems'
+import { useStage } from '../../lib/stage'
 import { formatNumber, formatPercent, formatValue } from '../../lib/format'
 import {
   FORM_LABELS,
@@ -917,6 +918,7 @@ export function ResultPage() {
   }
   const navigate = useNavigate()
   const client = useQueryClient()
+  const { onProgressChange } = useStage()
   const result = useQuery({ queryKey: ['results', 'one', id], queryFn: () => api.result(id) })
   // 一式を消しても結果は残るので, 一式があるときだけ一式へ戻る
   const bundleId = result.data?.bundle_id ?? ''
@@ -936,6 +938,8 @@ export function ResultPage() {
         queryKey: ['results'],
         predicate: (query) => query.queryKey[1] !== 'one',
       })
+      // 結果の有無は推論の段階の次の 1 手を変えるので, 殻に進みを読み直してもらう
+      onProgressChange()
       navigate(bundleAlive ? `/bundles/${result.data?.bundle_id}` : '/results')
     },
   })

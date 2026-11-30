@@ -16,6 +16,7 @@ import { BundlePage } from './BundlePage'
 import { BundlesPage } from './BundlesPage'
 import { PoliciesPage } from '../policies/PoliciesPage'
 import { PolicyPage } from '../policies/PolicyPage'
+import { BatchCard } from '../policies/PolicyResults'
 import { RemeasureCard } from '../results/RemeasureCard'
 import { StageContext } from '../../lib/stage'
 
@@ -164,6 +165,8 @@ const A = vi.hoisted(() => {
     remeasure: vi.fn(),
     bundleProblem: vi.fn(),
     browse: vi.fn(),
+    predict: vi.fn(),
+    policyBatch: vi.fn(),
   }
 })
 
@@ -195,6 +198,8 @@ vi.mock('../../api/client', async () =>
       registerPolicy: (...args: unknown[]) => A.registerPolicy(...args),
       deletePolicy: (...args: unknown[]) => A.deletePolicy(...args),
       remeasure: (...args: unknown[]) => A.remeasure(...args),
+      predict: (...args: unknown[]) => A.predict(...args),
+      policyBatch: (...args: unknown[]) => A.policyBatch(...args),
     },
   }),
 )
@@ -482,6 +487,30 @@ describe('段階の物が変わったときの onProgressChange', () => {
     const removed = renderIn(<PolicyPage />, '/policies/:id', '/policies/p1')
     fireEvent.click(await screen.findByRole('button', { name: '登録を外す' }))
     await calledOnce(removed)
+  })
+
+  it('推論すると 1 度呼び, 失敗したら呼ばない', async () => {
+    A.predict.mockRejectedValueOnce(new Error('失敗')).mockResolvedValue({ id: 'r1' })
+    const onProgressChange = renderIn(<BundlePage />, '/bundles/:id', '/bundles/b1')
+    fireEvent.change(await screen.findByLabelText(/^推論するデータ \(学習のときと同じ列/), {
+      target: { value: '/data/new.csv' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: '推論する' }))
+    await screen.findByRole('alert')
+    expect(onProgressChange).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: '推論する' }))
+    await calledOnce(onProgressChange)
+    expect(await screen.findByText('移った先')).toBeInTheDocument()
+  })
+
+  it('方策の観測のファイルでまとめて行動を決めると 1 度呼ぶ', async () => {
+    A.policyBatch.mockResolvedValue({ id: 'pr1' })
+    const onProgressChange = renderIn(<BatchCard id="p1" />, '/', '/')
+    fireEvent.change(screen.getByLabelText(/^観測のファイル \(/), {
+      target: { value: '/data/obs.csv' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'まとめて決める' }))
+    await calledOnce(onProgressChange)
   })
 
   it('要求が失敗したときは呼ばない', async () => {

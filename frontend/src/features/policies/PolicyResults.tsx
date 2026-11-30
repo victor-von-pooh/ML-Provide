@@ -10,6 +10,7 @@ import { PathField } from '../../components/PathPicker'
 import { Button, Card, ErrorBox, PageHeader, Spinner } from '../../components/common'
 import { Crumbs, PageStatus } from '../../components/ui'
 import { STATUS_LABELS } from '../../lib/policy'
+import { useStage } from '../../lib/stage'
 
 // 表の 1 ページの行の数
 const PAGE = 50
@@ -87,6 +88,7 @@ export function BatchCard({ id }: { id: string }) {
   const api = useApi()
   const navigate = useNavigate()
   const client = useQueryClient()
+  const { onProgressChange } = useStage()
   const [source, setSource] = useState('')
   const results = useQuery({
     queryKey: ['policy-results', id],
@@ -96,6 +98,8 @@ export function BatchCard({ id }: { id: string }) {
     mutationFn: (path: string) => api.policyBatch(id, path),
     onSuccess: (next) => {
       client.invalidateQueries({ queryKey: ['policy-results'] })
+      // 方策の結果の有無は推論の段階の次の 1 手を変えるので, 殻に進みを読み直してもらう
+      onProgressChange()
       navigate(`/policy-results/${next.id}`)
     },
   })
@@ -253,6 +257,7 @@ export function PolicyResultPage() {
   const { id = '' } = useParams()
   const navigate = useNavigate()
   const client = useQueryClient()
+  const { onProgressChange } = useStage()
   const result = useQuery({
     queryKey: ['policy-results', 'one', id],
     queryFn: () => api.policyResult(id),
@@ -270,6 +275,7 @@ export function PolicyResultPage() {
     onSuccess: () => {
       client.removeQueries({ queryKey: ['policy-results', 'one', id] })
       client.invalidateQueries({ queryKey: ['policy-results'] })
+      onProgressChange()
       navigate(policy.isSuccess ? `/policies/${policyId}` : '/results')
     },
   })
