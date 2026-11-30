@@ -15,7 +15,7 @@ describe('異常の度合いの欄と結果', () => {
       expect(capacityProblem(text)).toMatch(/1 から 1000 の整数/)
   })
 
-  it('確かめた人の名前は空でなく 80 文字まで', () => {
+  it('確認した人の名前は空でなく 80 文字まで', () => {
     expect(reviewerProblem('佐藤')).toBeNull()
     expect(reviewerProblem('  ')).toMatch(/名前を書いて/)
     expect(reviewerProblem('a'.repeat(81))).toMatch(/80 文字まで/)

@@ -86,7 +86,7 @@ await shot(page, 'create')
 // 一式の画面
 await page.goto(`${base}/`)
 await page.getByRole('link', { name: churn }).click()
-await expect(page.getByText('一式での評価')).toBeVisible()
+await expect(page.getByText('この一式での評価')).toBeVisible()
 await page.getByRole('button', { name: /見本の新しいデータ/ }).click()
 await shot(page, 'bundle')
 
@@ -139,11 +139,11 @@ await shot(page, 'explain')
 
 // 外れ方の確かめ: 来店数の過去のデータ
 await infer(page, visits, /見本の過去のデータ/)
-await page.getByRole('button', { name: '確かめる' }).click()
-await expect(page.getByRole('list', { name: '外れ方の確かめの結果' })).toContainText('300 行', {
+await page.getByRole('button', { name: '確認する' }).click()
+await expect(page.getByRole('list', { name: '外れ方の確認の結果' })).toContainText('300 行', {
   timeout: 60_000,
 })
-await scrollTo(page.getByRole('heading', { name: /^外れ方の確かめ/ }))
+await scrollTo(page.getByRole('heading', { name: /^外れ方の確認/ }))
 await shot(page, 'remeasure')
 
 // 方策の一式: 実験の一覧から登録して行動を決める

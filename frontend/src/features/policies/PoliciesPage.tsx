@@ -62,7 +62,7 @@ export function PoliciesPage() {
           </>
         }
       />
-      {register.isPending && <Spinner label="方策の一式を確かめています" />}
+      {register.isPending && <Spinner label="方策の一式を確認しています" />}
       {register.error && (
         <div className="mb-4">
           <ErrorBox error={register.error} />
@@ -136,7 +136,7 @@ export function PoliciesPage() {
       {dialog === 'path' && (
         <PathPicker
           title="方策の一式を場所で登録"
-          description="policy.json と policy.pt を持つフォルダを選びます. 一式は写さずに, 場所だけを覚えます."
+          description="policy.json と policy.pt を持つフォルダを選びます. 方策の一式はコピーせずに, 場所だけを覚えます."
           pickFiles={false}
           onClose={() => setDialog(null)}
           onPick={(path) => {

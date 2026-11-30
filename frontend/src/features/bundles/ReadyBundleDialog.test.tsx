@@ -77,7 +77,7 @@ describe('既製のモデルから作る対話', () => {
     expect(screen.getByText(/ほか 990 種類/)).toBeInTheDocument()
     expect(screen.getByText(/224 × 224/)).toBeInTheDocument()
     expect(screen.getByRole('alert')).toHaveTextContent('ライセンス: 不明 (情報: 読み取り不可)')
-    expect(screen.getByLabelText('一式の名前')).toHaveValue('resnet18')
+    expect(screen.getByLabelText('推論の一式の名前')).toHaveValue('resnet18')
 
     fireEvent.click(screen.getByRole('button', { name: '作って登録' }))
     await waitFor(() => expect(onCreated).toHaveBeenCalled())

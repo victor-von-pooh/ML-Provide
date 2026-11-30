@@ -18,7 +18,7 @@ export function ResultsPage() {
     <>
       <PageHeader
         title="結果"
-        subtitle="推論した結果. 一式を消しても結果は残ります"
+        subtitle="推論した結果. 推論の一式を消しても結果は残ります"
         breadcrumb={<Crumbs />}
       />
       <div className="flex flex-col gap-4">

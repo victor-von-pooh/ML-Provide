@@ -25,11 +25,11 @@ export const MAX_CAPACITY = 1000
 
 /** 異常の度合いの一式で使えないものの文 */
 export const ANOMALY_UNSUPPORTED =
-  '度合いは確率ではないので, 損得から回すしきい値は決めず, 度合いの高い順に, 人が確かめる件数の上限まで人の確かめに回します. 判断の決め方を変えての出し直し, 過去のデータで得と損を確かめること, 予測の外れ方の測り直し, どの列が度合いを動かしたかの確かめは使えません'
+  '度合いは確率ではないので, 損得から回すしきい値は決めず, 度合いの高い順に, 人が確認する件数の上限まで人の確認に回します. 判断の決め方を変えての出し直し, 過去のデータで得と損を確認すること, 予測の外れ方の測り直し, どの列が度合いを動かしたかの確認は使えません'
 
 /** 問題の欄が無い理由 */
 export const ANOMALY_NO_PROBLEM =
-  '件数の上限の既定と度合いの決め方は一式が実験から写して持つので, 問題はつなぎません'
+  '件数の上限の既定と度合いの決め方は推論の一式が実験からコピーして持つので, 問題はつなぎません'
 
 /** 確かめた人の名前を覚えるブラウザの鍵 */
 const REVIEWER_KEY = 'ml-provide:reviewer'
@@ -38,7 +38,7 @@ const REVIEWER_KEY = 'ml-provide:reviewer'
 export function capacityProblem(text: string): string | null {
   const value = text.trim()
   if (!/^\d+$/.test(value) || Number(value) < 1 || Number(value) > MAX_CAPACITY)
-    return `人の確かめに回す件数の上限は 1 から ${MAX_CAPACITY} の整数で書いてください`
+    return `人の確認に回す件数の上限は 1 から ${MAX_CAPACITY} の整数で書いてください`
   return null
 }
 
@@ -77,8 +77,8 @@ export function saveReviewer(name: string): void {
 
 /** 確かめた人の名前の欄の誤り (無ければ null. 空と改行は ML-Inference も断る) */
 export function reviewerProblem(name: string): string | null {
-  if (!name.trim()) return '確かめた人の名前を書いてください'
-  if (name.trim().length > 80) return '確かめた人の名前は 80 文字までにしてください'
+  if (!name.trim()) return '確認した人の名前を書いてください'
+  if (name.trim().length > 80) return '確認した人の名前は 80 文字までにしてください'
   return null
 }
 

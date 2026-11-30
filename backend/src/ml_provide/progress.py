@@ -374,7 +374,7 @@ def done_step(
             {str(entry.get("id")) for entry in policies},
         )
     except OSError as error:
-        LOGGER.warning("結果の置き場を読めません", exc_info=error)
+        LOGGER.warning("結果の保存先を読めません", exc_info=error)
         return None
     if found:
         return None
@@ -490,22 +490,25 @@ def progress_of(request: Request, problem_id: str) -> dict[str, Any]:
         with_bundles, with_policies = experiment_kinds(request, problem_id)
         if training and not (with_bundles or with_policies):
             progress = progress_state(
-                "blocked", "学習の結果 (一式を持つ実験) がありません (学習・"
-                "評価の段階で学習してください)", "train"
+                "blocked", "学習の結果 (推論の一式か方策の一式を持つ実験) が"
+                "ありません (学習・評価の段階で学習してください)", "train"
             )
             return progress
         # 実験の一覧と既製のモデルの対話の枠は経路で開けないので, 押す
         # ボタンの名前を理由に書き, 行き先は段階の頭
         summary = "推論の一式をまだ作っていません"
         if training and with_bundles:
-            summary += " (学習の結果から作るか, 一式を登録してください)"
+            summary += " (学習の結果から作るか, 推論の一式を登録してください)"
             step = next_step(
                 "実験の一覧から登録",
                 "学習した実験があります. 「実験の一覧から登録」で選びます"
             )
         elif training:
             # 方策の実験の一覧は方策の一式の画面のボタンで開く
-            summary += " (学習の結果から作るか, 一式を登録してください)"
+            summary = (
+                "方策の一式をまだ登録していません (方策の一式の「実験の一覧"
+                "から登録」で登録してください)"
+            )
             step = next_step(
                 "実験の一覧から登録",
                 "「方策の一式」の「実験の一覧から登録」で選びます",
@@ -528,7 +531,7 @@ def progress_of(request: Request, problem_id: str) -> dict[str, Any]:
             f"/bundles/{gapped[-1]['id']}"
         )
         progress = progress_state(
-            "stale", f"問題とずれた一式が {len(gapped)} 件あります (一式の"
+            "stale", f"問題とずれた推論の一式が {len(gapped)} 件あります (一式の"
             "画面で確かめてください)", "problem", step
         )
         return progress

@@ -139,7 +139,7 @@ def origin_hint(copy: Path, ready: bool = False) -> tuple[str, str]:
     if origin is None:
         hint = (
             str(copy),
-            "この問題は元の場所を持ちません (origin が無い). 写しの場合は"
+            "この問題は元の場所を持ちません (origin が無い). コピーの場合は"
             ", 問題の設定の段階で直した損得は届かないので, 元があれば元を"
             "つないでください"
         )
@@ -147,14 +147,14 @@ def origin_hint(copy: Path, ready: bool = False) -> tuple[str, str]:
     if Path(origin) != copy and is_usable(Path(origin), ready):
         hint = (
             origin,
-            f"学習の時点の写し ({copy}) が指す元の問題です. "
+            f"学習の時点のコピー ({copy}) が指す元の問題です. "
             "問題の設定の段階で直した損得が推論に届きます"
         )
         return hint
     hint = (
         str(copy),
-        f"写しが指す元の問題 ({origin}) が無いか推論に渡せないので, "
-        "学習の時点の写しを候補にしました. 問題の設定の段階で直した損得は"
+        f"コピーが指す元の問題 ({origin}) が無いか推論に渡せないので, "
+        "学習の時点のコピーを候補にしました. 問題の設定の段階で直した損得は"
         "届きません"
     )
 
@@ -354,7 +354,7 @@ def issues_of(
     bundle_target = bundle.dataset.info.get("target")
     if target and bundle_target and target != bundle_target:
         issues.append(
-            f"問題の目的の列 {target} と, 一式の目的の列 "
+            f"問題の目的の列 {target} と, 推論の一式の目的の列 "
             f"{bundle_target} が違います (別の問題かもしれません)"
         )
     # 「データに無い」の知らせは列が全て分かる場合だけ (説明とレシピから
@@ -387,7 +387,7 @@ def issues_of(
     group = conclusion.get("group_by")
     if columns and isinstance(group, str) and group not in columns:
         issues.append(
-            f"結論の決め方: まとめる列 {group} が一式の学習のデータに"
+            f"結論の決め方: まとめる列 {group} が推論の一式の学習のデータに"
             "ありません (このままでは推論が誤りになります)"
         )
 
@@ -474,7 +474,7 @@ def with_baseline(
     else:
         notes.append(
             "今のやり方 (k 期前と平均) は時刻の列で数えるので, 問題にも"
-            "一式の過去の値の手順にも時刻の列が無いと, たどり直しで比べません"
+            "推論の一式の過去の値の手順にも時刻の列が無いと, たどり直しで比べません"
         )
         result = (decision, notes)
         return result
@@ -554,7 +554,7 @@ def ready_issues(
             )
         if want != have:
             issues.append(
-                f"既製のモデル: 問題の{label} {want} と, 一式の{label} "
+                f"既製のモデル: 問題の{label} {want} と, 推論の一式の{label} "
                 f"{have} が違います"
             )
 
@@ -569,13 +569,13 @@ def ready_issues(
         return issues
     if have is None:
         issues.append(
-            "既製のモデル: 一式に重みのハッシュ値の記録が無いので, 問題の重み"
-            "のハッシュ値を確かめられません"
+            "既製のモデル: 推論の一式に重みのハッシュ値の記録が無いので, 問題の重み"
+            "のハッシュ値を確認できません"
         )
     elif want.strip().lower() != have.strip().lower():
         issues.append(
             f"既製のモデル: 問題の重みのハッシュ値 {want.strip()[:12]}… "
-            f"と, 一式が読んだ重みのハッシュ値 {have.strip()[:12]}… が違います"
+            f"と, 推論の一式が読んだ重みのハッシュ値 {have.strip()[:12]}… が違います"
             " (別の重みかもしれません)"
         )
 
@@ -617,7 +617,7 @@ def ready_view(
             "basis": None, "issues": [],
             "text": (
                 "この問題の作り方は既製のモデルをそのままではないので, "
-                "既製のモデルの一式には使いません. 結論の決め方は一式の既定値"
+                "既製のモデルの一式には使いません. 結論の決め方は推論の一式の既定値"
                 "のままです"
             ),
         }
@@ -706,7 +706,7 @@ def linked_view(
     try:
         bundle = read_bundle(str(entry["path"]))
     except Exception as error:
-        message = unit_hint(error) or f"一式を読めません: {error}"
+        message = unit_hint(error) or f"推論の一式を読めません: {error}"
         raise HTTPException(422, message) from error
 
     # 既製のモデルの一式は結論の決め方だけ
@@ -733,7 +733,7 @@ def linked_view(
     if not handled:
         text = (
             f"この問題の受け持ち ({role}) の推論の結論はまだ扱いません. "
-            "意思決定と結論の決め方は一式の既定値のままです"
+            "意思決定と結論の決め方は推論の一式の既定値のままです"
         )
     elif decision:
         text = decision_text(decision)
@@ -913,7 +913,7 @@ def project_reason(
     reason: Optional[str] = None
     path = project_file(project, problems_dir)
     if path is None or not path.is_file() or outside(path, problems_dir):
-        reason = f"問題 {project} が問題の設定の段階の置き場にありません"
+        reason = f"問題 {project} が問題の設定の段階の保存先にありません"
     elif not is_usable(path, ready):
         reason = (
             f"問題 {project} は推論に渡せません (受け持ちが列の予測でないか, "
@@ -965,7 +965,7 @@ def project_link(
     except Exception as error:
         # 例外の文は問題の設定の中身を含みうるので, 型だけを残す
         LOGGER.warning("問題をつなげません: %s", type(error).__name__)
-        return {}, "問題を読めません (問題の設定か一式を確かめてください)"
+        return {}, "問題を読めません (問題の設定か推論の一式を確かめてください)"
 
     return {
         "problem": str(found), "problem_created": str(problem["created_at"])
@@ -1068,7 +1068,7 @@ def link_problem(
             entry = store.link_problem(bundle_id, None)
         except KeyError as error:
             raise HTTPException(
-                404, f"一式 {bundle_id} が見つかりません"
+                404, f"推論の一式 {bundle_id} が見つかりません"
             ) from error
         state = problem_state(
             entry, store.home, request.app.state.problems_dir, project
@@ -1088,7 +1088,7 @@ def link_problem(
         )
     except KeyError as error:
         raise HTTPException(
-            404, f"一式 {bundle_id} が見つかりません"
+            404, f"推論の一式 {bundle_id} が見つかりません"
         ) from error
     state = problem_state(
         entry, store.home, request.app.state.problems_dir, project

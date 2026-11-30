@@ -342,7 +342,7 @@ def test_group_representatives(
     assert client.delete(f"/api/bundles/{bundle['id']}").status_code == 204
     response = client.get(url, params={"count": 5})
     assert response.status_code == 400
-    assert "一式が登録されていない" in response.json()["detail"]
+    assert "推論の一式が登録されていない" in response.json()["detail"]
     # 結論の 3 件は残る
     kept = client.get(f"/api/results/{result['id']}").json()
     assert kept["summary"]["representatives"] == representatives

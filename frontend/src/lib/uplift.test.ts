@@ -46,7 +46,7 @@ describe('効果の欄と結果', () => {
     expect(treatSummary({ ...result, decision: blank })).toBeNull()
   })
 
-  it('K は一式から写した K, 無ければ結論の K, どちらも無ければ null', () => {
+  it('K は推論の一式からコピーした K, 無ければ結論の K, どちらも無ければ null', () => {
     const summary = { top_k: { k: 0.2, rows: 1, mean: 0, lowest: 0 } } as never
     const base = { kind: 'uplift' } as Result
     expect(resultK({ ...base, uplift: { k: 0.25, outcome: 'binary', curves: {} } }, summary)).toBe(
@@ -67,7 +67,7 @@ describe('効果の欄と結果', () => {
     const base = { features: ['age', 'visits'], treatment: 'coupon', input: 'x' }
     const single = { ...base, learner: 's_learner', output: 'outcome' } as UpliftInfo
     expect(modelText(single)).toBe(
-      '入力 x の幅 3 (見積もりに使う列 2 と処置の列 coupon の 1. 処置の列には一式が 1 と 0 を入れます). 出力は結果の予測 outcome の 1 つで, 処置の列を 1 と 0 にして 2 回予測します',
+      '入力 x の幅 3 (見積もりに使う列 2 と処置の列 coupon の 1. 処置の列には推論の一式が 1 と 0 を入れます). 出力は結果の予測 outcome の 1 つで, 処置の列を 1 と 0 にして 2 回予測します',
     )
     const pair = { ...base, learner: 't_learner', treated: 'treated', control: 'control' }
     expect(modelText(pair as UpliftInfo)).toBe(

@@ -114,7 +114,7 @@ describe('結果の要約の札', () => {
     renderPage()
     const row = await verdictRow()
     expect(row).toHaveAttribute('data-verdict', 'unknown')
-    expect(row).toHaveTextContent('確かめられません 比べる行がありません.')
+    expect(row).toHaveTextContent('確認できません 比べる行がありません.')
   })
 
   it('要約を持たない結果には札を出さない', async () => {

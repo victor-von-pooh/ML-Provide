@@ -217,7 +217,7 @@ describe('効果の結果の画面', () => {
     expect(screen.getByText('上限 2 件')).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: '結論の決め方を変える' })).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: /意思決定/ })).not.toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: '人の確かめ' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: '人の確認' })).not.toBeInTheDocument()
   })
 
   it('S-learner の一式の結果は言葉の説明に効果の決め方と予測の出し方を出す', async () => {
@@ -230,7 +230,7 @@ describe('効果の結果の画面', () => {
     expect(await screen.findByRole('table', { name: /^配る行/ })).toBeInTheDocument()
   })
 
-  it('効果の決め方を写していない結果は言葉の説明に決め方を出さない', async () => {
+  it('効果の決め方をコピーしていない結果は言葉の説明に決め方を出さない', async () => {
     shown = { ...result, uplift: { ...result.uplift!, learner: undefined } } as Result
     renderPage()
     const glossary = await screen.findByLabelText('言葉の説明')

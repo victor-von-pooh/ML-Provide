@@ -48,7 +48,7 @@ export function AnomalyEvaluationsTable({
   if (entries.length === 0)
     return (
       <p className="text-sm text-ink-2">
-        異常の正解の無い実験なので, 度合いの分布と上位の行を人が見て確かめます
+        異常の正解の無い実験なので, 度合いの分布と上位の行を人が見て確認します
       </p>
     )
   return (
@@ -152,7 +152,7 @@ function DistributionCard({ summary }: { summary: AnomalySummary }) {
       </p>
       <p className="mt-1 text-xs text-ink-3">
         度合いは大きいほど異常で, 確率ではありません.
-        学習用の正常の行の分布から外れた度合いは異常の目安で, 異常かは人の確かめで決めます
+        学習用の正常の行の分布から外れた度合いは異常の目安で, 異常かは人の確認で決めます
       </p>
     </Card>
   )
@@ -228,7 +228,7 @@ function ReviewCard({ result }: { result: Result }) {
   const rows = queue.data?.rows ?? []
   const done = rows.filter((row) => row.judgment).length
   return (
-    <Card title="人の確かめ">
+    <Card title="人の確認">
       <div className="flex flex-col gap-3">
         {result.decision ? (
           <div>
@@ -245,13 +245,13 @@ function ReviewCard({ result }: { result: Result }) {
           </div>
         ) : (
           <p className="text-sm text-ink-2">
-            振り分けずに推論した結果なので, 人の確かめに回した行はありません
+            振り分けずに推論した結果なので, 人の確認に回した行はありません
           </p>
         )}
         <p className="text-xs text-ink-2">{ANOMALY_UNSUPPORTED}</p>
         {/* 行の id の重なる結果は, 記録がどの行を指すか決まらないので欄を出さず理由だけ */}
         {triage && queue.data?.problem && (
-          <div role="note" aria-label="人の確かめを使えない理由">
+          <div role="note" aria-label="人の確認を使えない理由">
             <Card tone="warning" landmark={false}>
               <p className="text-sm text-warning-text">{queue.data.problem}</p>
             </Card>
@@ -261,7 +261,7 @@ function ReviewCard({ result }: { result: Result }) {
           <>
             <div className="max-w-xs">
               <label htmlFor="reviewer" className="mb-1 block text-xs font-medium text-ink-2">
-                確かめた人の名前 (記録に残し, このブラウザに覚えます)
+                確認した人の名前 (記録に残し, このブラウザに覚えます)
               </label>
               <input
                 id="reviewer"
@@ -285,17 +285,17 @@ function ReviewCard({ result }: { result: Result }) {
             {queue.error && <ErrorBox error={queue.error} live={false} />}
             {review.error && <ErrorBox error={review.error} />}
             {queue.isPending ? (
-              <Spinner label="人の確かめに回した行を読んでいます" />
+              <Spinner label="人の確認に回した行を読んでいます" />
             ) : rows.length > 0 ? (
               <>
                 <p role="status" className="text-xs text-ink-3">
-                  {rows.length} 件のうち {done} 件を確かめました. 同じ行を何度確かめてもよく,
+                  {rows.length} 件のうち {done} 件を確認しました. 同じ行を何度確認してもよく,
                   最後の記録が今の判断です. 時刻は押したときの時刻です
                 </p>
                 <div className="overflow-x-auto">
                   <table className="w-full text-sm">
                     <caption className="sr-only">
-                      人の確かめに回した行 (度合いの高い順. 順位, 行の id, 度合い, 最も外れた列,
+                      人の確認に回した行 (度合いの高い順. 順位, 行の id, 度合い, 最も外れた列,
                       今の判断)
                     </caption>
                     <thead className="text-xs text-ink-3">
@@ -377,7 +377,7 @@ function ReviewCard({ result }: { result: Result }) {
                 </div>
               </>
             ) : (
-              !queue.error && <p className="text-sm text-ink-2">人の確かめに回した行はありません</p>
+              !queue.error && <p className="text-sm text-ink-2">人の確認に回した行はありません</p>
             )}
           </>
         )}
@@ -396,22 +396,22 @@ function ReviewRecordsCard({ result }: { result: Result }) {
   const records = reviews.data?.records ?? []
   const column = (result.summary as AnomalySummary | null)?.id ?? '行の id'
   return (
-    <Card title={`確かめの記録 (${records.length} 件)`} name="確かめの記録" padded={false}>
+    <Card title={`確認の記録 (${records.length} 件)`} name="確認の記録" padded={false}>
       {reviews.error && <ErrorBox error={reviews.error} live={false} />}
       {reviews.isPending ? (
-        <Spinner label="確かめの記録を読んでいます" />
+        <Spinner label="確認の記録を読んでいます" />
       ) : records.length > 0 ? (
         <div className="max-h-[24rem] overflow-auto">
           <table className="w-full text-sm">
             <caption className="sr-only">
-              確かめの記録 (書いた順. 行の id, 判断, 確かめた人, 時刻)
+              確認の記録 (書いた順. 行の id, 判断, 確認した人, 時刻)
             </caption>
             <thead className="sticky top-0 bg-surface text-xs text-ink-3">
               <tr className="border-b border-line">
                 <Heading right>順</Heading>
                 <Heading>{column}</Heading>
                 <Heading>判断</Heading>
-                <Heading>確かめた人</Heading>
+                <Heading>確認した人</Heading>
                 <Heading>時刻</Heading>
               </tr>
             </thead>

@@ -181,7 +181,7 @@ afterEach(() => {
 /** 学習が要るのに一式も一式を持つ実験も無い進み */
 const NEEDS_TRAIN: StageProgress = {
   state: 'blocked',
-  summary: '一式も一式を持つ実験もありません',
+  summary: '推論の一式も推論の一式を持つ実験もありません',
   back: 'train',
 }
 
@@ -247,7 +247,7 @@ describe('StageApp', () => {
     )
   })
 
-  it('一式を足したら進みを読み直し, 文が消える', async () => {
+  it('推論の一式を足したら進みを読み直し, 文が消える', async () => {
     let progress: StageProgress = NEEDS_TRAIN
     stubApi(null, [], () => progress)
     renderStage({ project: 'aaaa', onStageChange: vi.fn() })
@@ -290,7 +290,7 @@ describe('StageApp', () => {
     expect(window.localStorage.getItem('theme')).toBe('dark')
   })
 
-  it('読むだけの明暗は html のクラスを書き換えず, 殻の切り替えを読み直す', async () => {
+  it('読むだけの明暗は html のクラスを書き換えず, ML-Studio の切り替えを読み直す', async () => {
     function Shown() {
       return <p>{useTheme().theme}</p>
     }
@@ -342,7 +342,7 @@ describe('StageApp', () => {
     expect(within(dialog).queryByRole('checkbox')).not.toBeInTheDocument()
   })
 
-  it('project を渡すと, 一式の一覧をその問題をつないだ一式に絞り, 外せる', async () => {
+  it('project を渡すと, 推論の一式の一覧をその問題をつないだ一式に絞り, 外せる', async () => {
     // 選んだ問題, 他の問題, 置き場の外の問題かつないでいない一式
     stubApi(null, [
       { ...BUNDLE, id: 'b1', name: '一式 A', problem_id: 'aaaa' },
@@ -393,7 +393,7 @@ describe('StageApp', () => {
     expect(screen.queryByRole('checkbox', { name: /全ての一式を出す/ })).not.toBeInTheDocument()
   })
 
-  it('project を問題の設定の候補に渡し, 置き場の別の問題の設定をつなぐと知らせる', async () => {
+  it('project を問題の設定の候補に渡し, 保存先の別の問題の設定をつなぐと知らせる', async () => {
     window.history.replaceState(null, '', '/infer/bundles/b1')
     const fetchMock = stubApi('bbbb')
     const { onProjectChange } = renderStage({ project: 'aaaa' })
@@ -408,7 +408,7 @@ describe('StageApp', () => {
     expect(onProjectChange).toHaveBeenCalledTimes(1)
   })
 
-  it('同じ識別子と, 置き場の外の問題の設定をつないだときは知らせない', async () => {
+  it('同じ識別子と, 保存先の外の問題の設定をつないだときは知らせない', async () => {
     for (const linkedId of ['aaaa', null]) {
       window.history.replaceState(null, '', '/infer/bundles/b1')
       stubApi(linkedId)
@@ -420,34 +420,34 @@ describe('StageApp', () => {
     }
   })
 
-  it('一式を作る欄の書きかけは, 外されるときと project が替わるときに待たずに下書きに書く', async () => {
+  it('推論の一式を作る欄の下書きは, 外されるときと project が替わるときに待たずに下書きに書く', async () => {
     stubApi()
     const view = renderStage({ project: 'aaaa' })
     fireEvent.click(await screen.findByRole('button', { name: '学習の結果から作る' }))
-    fireEvent.change(await screen.findByLabelText('名前'), { target: { value: '書きかけ' } })
+    fireEvent.change(await screen.findByLabelText('名前'), { target: { value: '下書き' } })
     expect(window.localStorage.getItem('ml-provide:drafts')).toBeNull()
     // 殻でプロジェクトを替えると, 待たずに書く
     view.rerenderWith({ project: 'bbbb' })
-    expect(window.localStorage.getItem('ml-provide:drafts')).toContain('書きかけ')
+    expect(window.localStorage.getItem('ml-provide:drafts')).toContain('下書き')
     // 外されるときも待たずに書く
-    fireEvent.change(screen.getByLabelText('名前'), { target: { value: '書きかけ 2' } })
+    fireEvent.change(screen.getByLabelText('名前'), { target: { value: '下書き 2' } })
     view.unmount()
-    expect(window.localStorage.getItem('ml-provide:drafts')).toContain('書きかけ 2')
+    expect(window.localStorage.getItem('ml-provide:drafts')).toContain('下書き 2')
 
     // 次に開くと戻し, 捨てると空の欄にして下書きも消す
     renderStage()
     fireEvent.click(await screen.findByRole('button', { name: '学習の結果から作る' }))
-    expect(await screen.findByLabelText('名前')).toHaveValue('書きかけ 2')
+    expect(await screen.findByLabelText('名前')).toHaveValue('下書き 2')
     // 戻しただけでは書き直さない (下書きの時刻を保つ)
     const stored = window.localStorage.getItem('ml-provide:drafts')
     await act(async () => {
       await new Promise((resolve) => window.setTimeout(resolve, 1100))
     })
     expect(window.localStorage.getItem('ml-provide:drafts')).toBe(stored)
-    fireEvent.click(screen.getByRole('button', { name: '書きかけを捨てる' }))
+    fireEvent.click(screen.getByRole('button', { name: '下書きを捨てる' }))
     expect(screen.getByLabelText('名前')).toHaveValue('')
     await act(async () => {})
-    expect(window.localStorage.getItem('ml-provide:drafts') ?? '{}').not.toContain('書きかけ')
+    expect(window.localStorage.getItem('ml-provide:drafts') ?? '{}').not.toContain('下書き')
   })
 
   describe('開いている一式と選んだ問題の食い違い', () => {
@@ -459,12 +459,12 @@ describe('StageApp', () => {
         ([i, init]) => String(i) === '/api/infer/bundles' && (init?.method ?? 'GET') === 'GET',
       ).length
 
-    it('問題 A の一式を問題 B を選んで開くと, 文と一式の一覧へのボタンを出す', async () => {
+    it('問題 A の一式を問題 B を選んで開くと, 文と推論の一式の一覧へのボタンを出す', async () => {
       window.history.replaceState(null, '', '/infer/bundles/b1')
       const fetchMock = stubApi(null, [{ ...BUNDLE, problem_id: 'aaaa', problem_ids: ['aaaa'] }])
       renderStage({ project: 'bbbb' })
       expect(await screen.findByText(MISMATCH)).toBeVisible()
-      fireEvent.click(screen.getByRole('button', { name: '一式の一覧へ' }))
+      fireEvent.click(screen.getByRole('button', { name: '推論の一式の一覧へ' }))
       expect(window.location.pathname).toBe('/infer')
       expect(fetchMock).toHaveBeenCalled()
     })
@@ -512,7 +512,7 @@ describe('StageApp', () => {
       expect(await screen.findByText(MISMATCH)).toBeVisible()
       // 一覧へ移って読み直しを失敗させ (retry の後に isError), 一式の画面へ戻る
       fail = true
-      fireEvent.click(screen.getByRole('button', { name: '一式の一覧へ' }))
+      fireEvent.click(screen.getByRole('button', { name: '推論の一式の一覧へ' }))
       await waitFor(() => expect(listCalls(fetchMock as never)).toBe(3), { timeout: 4000 })
       await act(async () => {
         window.history.back()

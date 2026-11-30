@@ -15,7 +15,7 @@ test('見本の一式を入れ, 見本の新しいデータを推論して結論
 
   // 一式の説明と, 見本の新しいデータでの推論
   await churn.click()
-  await expect(page.getByText('一式での評価')).toBeVisible()
+  await expect(page.getByText('この一式での評価')).toBeVisible()
   await page.getByRole('button', { name: /見本の新しいデータ/ }).click()
   // 既定の決め方は陽性のクラス (解約) と確率 0.4
   await expect(page.getByLabel('陽性のクラス')).toHaveValue('解約')
@@ -56,7 +56,7 @@ test('推論するデータの対話で, パスを打って移動と Enter を�
 }) => {
   await page.goto('/')
   await page.getByRole('link', { name: '見本: 解約の予測 (表の分類)' }).click()
-  await expect(page.getByText('一式での評価')).toBeVisible()
+  await expect(page.getByText('この一式での評価')).toBeVisible()
   // 画面が読み直されたか (印が消える) と, 推論の要求が出たかを見る
   await page.evaluate(() => Object.assign(window, { marker: 1 }))
   // POST とページ移動の要求
@@ -172,7 +172,7 @@ test('解約の見本で, 過去のデータを既定の意思決定で推論し
   await expect(page.getByRole('region', { name: 'たどり直し' })).toHaveCount(0)
 })
 
-test('同じ入力の結果を結果と一式の画面で選んで比べ, 違う意思決定を目立たせ, 比べられない組は理由を出す', async ({
+test('同じ入力の結果を結果と推論の一式の画面で選んで比べ, 違う意思決定を目立たせ, 比べられない組は理由を出す', async ({
   page,
 }) => {
   // 前のテストで振り分けに決め直した結果と, 既定の意思決定 (対象を選ぶ) の結果
@@ -202,7 +202,7 @@ test('同じ入力の結果を結果と一式の画面で選んで比べ, 違う
 
   // 違う行だけに絞ると, 同じ一式の行は消える
   await page.getByLabel('違う行だけを出す').check()
-  await expect(page.getByRole('rowheader', { name: '一式', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('rowheader', { name: '推論の一式', exact: true })).toHaveCount(0)
   await expect(kind).toBeVisible()
 
   // 一式の画面の結果の一覧からも, 同じく選んで比べる
@@ -226,7 +226,7 @@ test('同じ入力の結果を結果と一式の画面で選んで比べ, 違う
     .getByRole('checkbox')
     .check()
   await compare.click()
-  await expect(page.getByText(/一式も入力も違う結果は比べられません/)).toBeVisible()
+  await expect(page.getByText(/推論の一式も入力も違う結果は比べられません/)).toBeVisible()
   await expect(page.getByRole('table')).toHaveCount(0)
 })
 
@@ -242,23 +242,23 @@ test('解約の見本の過去のデータで, 外れ方を確かめて一式に
   await expect(page.getByLabel(/外れ方を分ける列/)).toHaveCount(0)
 
   // 確かめるだけでは一式は変わらない
-  const status = page.getByRole('status', { name: '外れ方の確かめの状態' })
-  await page.getByRole('button', { name: '確かめる' }).click()
-  const found = page.getByRole('list', { name: '外れ方の確かめの結果' })
+  const status = page.getByRole('status', { name: '外れ方の確認の状態' })
+  await page.getByRole('button', { name: '確認する' }).click()
+  const found = page.getByRole('list', { name: '外れ方の確認の結果' })
   await expect(found).toContainText(
     /300 行で, 確率と実際に当たった割合のずれは平均 [\d.]+ ポイント/,
     {
       timeout: 30_000,
     },
   )
-  await expect(status).toContainText('一式は変えていません')
+  await expect(status).toContainText('推論の一式は変えていません')
 
   // 確認して書き戻すと, もう一度確かめた結果に替わる
   page.once('dialog', (dialog) => dialog.accept())
-  await page.getByRole('button', { name: '一式に書き戻す' }).click()
-  await expect(status).toContainText('一式に書き戻しました', { timeout: 30_000 })
-  await page.getByRole('button', { name: '確かめる' }).click()
-  await expect(status).toContainText('一式は変えていません', { timeout: 30_000 })
+  await page.getByRole('button', { name: '推論の一式に書き戻す' }).click()
+  await expect(status).toContainText('推論の一式に書き戻しました', { timeout: 30_000 })
+  await page.getByRole('button', { name: '確認する' }).click()
+  await expect(status).toContainText('推論の一式は変えていません', { timeout: 30_000 })
   await expect(found).toContainText('記録したときは')
 
   // 一式の画面で, 作ったときの記録に戻す
@@ -277,7 +277,7 @@ test('日々の売上の見本の過去のデータで, 7 段先までの外れ�
   await page.getByRole('link', { name: '見本: 日々の売上の予測 (時系列, 先の予測)' }).click()
   await page.getByRole('button', { name: /見本の過去のデータ/ }).click()
   await page.getByRole('button', { name: '推論する' }).click()
-  await expect(page.getByRole('heading', { name: /外れ方の確かめ/ })).toBeVisible({
+  await expect(page.getByRole('heading', { name: /外れ方の確認/ })).toBeVisible({
     timeout: 30_000,
   })
 
@@ -287,30 +287,30 @@ test('日々の売上の見本の過去のデータで, 7 段先までの外れ�
   await page.getByLabel('予測を始める時刻の列').selectOption('')
   await expect(page.getByText('何段も先の外れ方には, 時刻の列を選んでください')).toBeVisible()
   await page.getByLabel('予測を始める時刻の列').selectOption('date')
-  await page.getByRole('button', { name: '確かめる' }).click()
-  await expect(page.getByRole('list', { name: '外れ方の確かめの結果' })).toContainText(
+  await page.getByRole('button', { name: '確認する' }).click()
+  await expect(page.getByRole('list', { name: '外れ方の確認の結果' })).toContainText(
     /何段も先の外れ方 \(予測を始める時刻 \d+ 個\): 80 % の幅は 1 段目/,
     { timeout: 60_000 },
   )
 
   // 時刻の列を変えると前の結果は消え, 書き戻せない. 日時に読めない列は誤り
   await page.getByLabel('予測を始める時刻の列').selectOption('shop')
-  await expect(page.getByRole('list', { name: '外れ方の確かめの結果' })).toHaveCount(0)
-  await expect(page.getByRole('button', { name: '一式に書き戻す' })).toHaveCount(0)
-  await page.getByRole('button', { name: '確かめる' }).click()
+  await expect(page.getByRole('list', { name: '外れ方の確認の結果' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: '推論の一式に書き戻す' })).toHaveCount(0)
+  await page.getByRole('button', { name: '確認する' }).click()
   await expect(page.getByText(/日時として読めません/)).toBeVisible({ timeout: 60_000 })
   await page.getByLabel('予測を始める時刻の列').selectOption('date')
-  await page.getByRole('button', { name: '確かめる' }).click()
-  await expect(page.getByRole('list', { name: '外れ方の確かめの結果' })).toContainText(
+  await page.getByRole('button', { name: '確認する' }).click()
+  await expect(page.getByRole('list', { name: '外れ方の確認の結果' })).toContainText(
     '何段も先の外れ方',
     { timeout: 60_000 },
   )
 
   // 書き戻すと, 一式の画面に段ごとに測ったことが出る
   page.once('dialog', (dialog) => dialog.accept())
-  await page.getByRole('button', { name: '一式に書き戻す' }).click()
-  await expect(page.getByRole('status', { name: '外れ方の確かめの状態' })).toContainText(
-    '一式に書き戻しました',
+  await page.getByRole('button', { name: '推論の一式に書き戻す' }).click()
+  await expect(page.getByRole('status', { name: '外れ方の確認の状態' })).toContainText(
+    '推論の一式に書き戻しました',
     { timeout: 60_000 },
   )
   await page
@@ -371,7 +371,7 @@ test('日々の売上の見本に問題の設定をつなぐと, 損得, 根拠,
   await expect(under).toHaveValue('3')
 })
 
-test('受け持ちが列の予測でない問題の設定は, つなぐとまだ扱わないと出し, 既定は一式のまま', async ({
+test('受け持ちが列の予測でない問題の設定は, つなぐとまだ扱わないと出し, 既定は推論の一式のまま', async ({
   page,
 }) => {
   await page.goto('/')
@@ -418,7 +418,7 @@ test('版 3 の領域の一式は, 結論の決め方を出さずに件数と 1 
     await page.goto(`/bundles/${bundle.id}`)
     await expect(page.getByText(/番号ごとの名前 0: 背景, 1: 物/)).toBeVisible()
     await expect(page.getByText('今の処理の出力 (今の判定)', { exact: false })).toBeVisible()
-    await expect(page.getByRole('note', { name: '一式の注意' })).toContainText(
+    await expect(page.getByRole('note', { name: '推論の一式の注意' })).toContainText(
       'その処理を超えられません',
     )
     await expect(
@@ -433,7 +433,9 @@ test('版 3 の領域の一式は, 結論の決め方を出さずに件数と 1 
     await expect(page.getByText('6 件のうち 5 件を推論 (1 件は推論できず)')).toBeVisible({
       timeout: 30_000,
     })
-    await expect(page.getByRole('note', { name: '一式の注意' })).toContainText('今の判定 の出力')
+    await expect(page.getByRole('note', { name: '推論の一式の注意' })).toContainText(
+      '今の判定 の出力',
+    )
     await expect(page.getByRole('heading', { name: '結論の決め方' })).toHaveCount(0)
     await expect(page.getByRole('heading', { name: '意思決定' })).toHaveCount(0)
     await expect(page.getByRole('heading', { name: '1 件の出力 (領域)' })).toBeVisible()
@@ -533,7 +535,7 @@ test('起動の設定で読んだ自作の部品の一式を推論し, 登録さ
   }
 })
 
-test('実験の一覧から一式を登録し, 写しが指す元の問題の設定をつなぐと, 元を直した損得が既定になる', async ({
+test('実験の一覧から一式を登録し, コピーが指す元の問題の設定をつなぐと, 元を直した損得が既定になる', async ({
   page,
 }) => {
   const work = path.resolve(import.meta.dirname, '.work')
@@ -736,7 +738,7 @@ test('版 2 の撮影と点群のデータセットは選ぶ点の数を求め, 
   await expect(dialog.getByText(/選ぶ点の数 \(学習と同じ数\)/)).toBeVisible()
   await expect(dialog.getByRole('button', { name: '作る' })).toBeDisabled()
   await dialog.getByLabel('入力から選ぶ点の数 (要る)').fill('512')
-  await dialog.getByLabel(/確かめで正解から選ぶ点の数/).fill('64')
+  await dialog.getByLabel(/確認で正解から選ぶ点の数/).fill('64')
   await dialog.getByRole('button', { name: '作る' }).click()
 
   // 一式の画面: 1 件の扱いと元の座標, Chamfer 距離
@@ -925,7 +927,7 @@ test('実験の一覧から登録した一式で, 元のデータセットのテ
 
   // 目的の列があるので測り直せ, 前処理の前の列が要る列の効きは出さない
   await expect(page.getByRole('button', { name: '求める', exact: true })).toHaveCount(0)
-  await page.getByRole('button', { name: '確かめる' }).click()
+  await page.getByRole('button', { name: '確認する' }).click()
   await expect(page.getByText(/30 行で/).first()).toBeVisible({ timeout: 30_000 })
 })
 
@@ -1283,7 +1285,7 @@ async function registerFresh(request: APIRequestContext, place: string): Promise
   return ((await response.json()) as { id: string }).id
 }
 
-test('異常の度合いの一式を場所で登録して推論し, 人の確かめに回した行に 1 件ずつ判断を付けて記録を見る', async ({
+test('異常の度合いの一式を場所で登録して推論し, 人の確認に回した行に 1 件ずつ判断を付けて記録を見る', async ({
   page,
 }) => {
   const root = path.resolve(import.meta.dirname, '.work', 'anomaly')
@@ -1301,7 +1303,7 @@ test('異常の度合いの一式を場所で登録して推論し, 人の確か
 
     // 新しい行の度合いを出し, 上位 2 件を人の確かめに回す
     await page.getByLabel(/^度合いを出す行の表/).fill(path.join(root, 'readings.csv'))
-    await page.getByLabel(/^人の確かめに回す件数の上限/).fill('2')
+    await page.getByLabel(/^人の確認に回す件数の上限/).fill('2')
     await page.getByRole('button', { name: '推論する' }).click()
     await expect(page.getByText(/^14 行のうち 13 行の異常の度合い/)).toBeVisible({
       timeout: 30_000,
@@ -1318,9 +1320,9 @@ test('異常の度合いの一式を場所で登録して推論し, 人の確か
     await expect(top.getByRole('row').nth(1)).toContainText('vibration')
 
     // 名前を書いて 1 件ずつ判断を付けると, 待ち行列の今の判断と記録が変わる
-    const queue = page.getByRole('table', { name: /^人の確かめに回した行/ })
+    const queue = page.getByRole('table', { name: /^人の確認に回した行/ })
     await expect(queue.getByRole('row')).toHaveCount(3)
-    await page.getByLabel(/^確かめた人の名前/).fill('佐藤')
+    await page.getByLabel(/^確認した人の名前/).fill('佐藤')
     const first = queue.getByRole('row').nth(1)
     await first.getByRole('button', { name: /を異常とする$/ }).click()
     await expect(first).toContainText('異常')
@@ -1330,11 +1332,11 @@ test('異常の度合いの一式を場所で登録して推論し, 人の確か
       .nth(2)
       .getByRole('button', { name: /を正常とする$/ })
       .click()
-    const log = page.getByRole('table', { name: /^確かめの記録/ })
+    const log = page.getByRole('table', { name: /^確認の記録/ })
     await expect(log.getByRole('row')).toHaveCount(3)
     await expect(log.getByRole('row').nth(1)).toContainText('異常')
     await expect(log.getByRole('row').nth(2)).toContainText('正常')
-    await expect(page.getByText('2 件のうち 2 件を確かめました', { exact: false })).toBeVisible()
+    await expect(page.getByText('2 件のうち 2 件を確認しました', { exact: false })).toBeVisible()
     await expect(page.getByRole('heading', { name: /^意思決定/ })).toHaveCount(0)
   } finally {
     await page.request.delete(`/api/bundles/${bundle.id}`)
@@ -1366,7 +1368,7 @@ test('効果の一式を場所で登録して推論し, 効果の上位から配
     // 頭の要約の札に配る件数が出て, 結論と表は「くわしく見る」に畳んである
     const brief = page.getByRole('region', { name: '要約' })
     await expect(brief).toContainText('効果の高い 5 行に配る案です.', { timeout: 30_000 })
-    await expect(brief).toContainText(/当てになります|当てになりません|確かめられません/)
+    await expect(brief).toContainText(/当てになります|当てになりません|確認できません/)
     await expect(page.getByText(/^40 行のうち 39 行の効果/)).toBeHidden()
     await page.getByText('くわしく見る', { exact: true }).click()
     await expect(page.getByText(/^40 行のうち 39 行の効果/)).toBeVisible()
@@ -1568,7 +1570,7 @@ test('需要の一式を場所で登録して推論し, 発注の数と見込み
   }
 })
 
-test('既製のモデルの一式を下見して作り, ライセンスの警告と重みの置き場を見て, 画像の種類を推論する', async ({
+test('既製のモデルの一式を下見して作り, ライセンスの警告と重みの保存場所を見て, 画像の種類を推論する', async ({
   page,
 }) => {
   const images = path.resolve(import.meta.dirname, '.work', 'ready-images')
@@ -1587,7 +1589,7 @@ test('既製のモデルの一式を下見して作り, ライセンスの警告
   await expect(preview).toContainText('赤いもの, 緑のもの, 青いもの')
   await expect(preview).toContainText('真ん中の 16 × 16 を切り出し')
   await expect(preview.getByRole('alert')).toContainText('ライセンスの情報を読めませんでした')
-  await dialog.getByLabel('一式の名前').fill('色の分類')
+  await dialog.getByLabel('推論の一式の名前').fill('色の分類')
   await dialog.getByRole('button', { name: '作って登録' }).click()
 
   // 一式の画面: ライセンスの警告, 出どころ, 重みの置き場. 意思決定の欄は出さず,
@@ -1598,7 +1600,7 @@ test('既製のモデルの一式を下見して作り, ライセンスの警告
     await expect(page.getByRole('note', { name: 'ライセンスの警告' })).toBeVisible()
     await expect(page.getByText(/e2e の colors \(重み V1\)/)).toBeVisible()
     await expect(page.getByText(/e2e-colors-0123abcd\.pth/)).toBeVisible()
-    await expect(page.getByText(/置き場にありません/)).toBeVisible()
+    await expect(page.getByText(/保存場所にありません/)).toBeVisible()
     await expect(page.getByRole('region', { name: '意思決定' })).toHaveCount(0)
     await expect(page.getByText(/作り方が既製のモデルをそのままの問題/)).toBeVisible()
 
@@ -1684,7 +1686,7 @@ test('既製の埋め込みの群分けの一式を場所で登録して商品�
       page.getByRole('table', { name: '学習の群の安定性 (モデル, 比べる相手, 差)' }),
     ).toContainText('0.960')
     await expect(page.getByRole('region', { name: '意思決定' })).toHaveCount(0)
-    await expect(page.getByText(/骨組みの成果物から写してあります/)).toBeVisible()
+    await expect(page.getByText(/骨組みの成果物からコピーしてあります/)).toBeVisible()
     // 群に分けた写真を渡して作った一式 (版 17) は遠い行の上限を持つ
     await expect(page.getByText('遠い行の上限')).toBeVisible()
     await expect(

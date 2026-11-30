@@ -11,7 +11,7 @@ test('画面の頭の見出しは段階の名前で, 対話の枠は欄に focus
   // 開くとパスの欄に focus があり, Esc で閉じると押したボタンに戻る
   const byPath = page.getByRole('button', { name: '場所で登録' })
   await byPath.click()
-  const picker = page.getByRole('dialog', { name: '一式を場所で登録' })
+  const picker = page.getByRole('dialog', { name: '推論の一式を場所で登録' })
   await expect(picker.getByLabel('パス', { exact: true })).toBeFocused()
   await page.keyboard.press('Escape')
   await expect(picker).toHaveCount(0)
@@ -35,8 +35,8 @@ test('画面の頭の見出しは段階の名前で, 対話の枠は欄に focus
 
   // 開けない一式は「一式を開けません」と, API の見つからない物の文
   await page.goto('/bundles/000000000000')
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('一式を開けません')
-  await expect(page.getByText('一式 000000000000 が見つかりません')).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('推論の一式を開けません')
+  await expect(page.getByText('推論の一式 000000000000 が見つかりません')).toBeVisible()
 
   // 知らない経路は「ページが見つかりません」と段階の頭へのリンク
   await page.goto('/nowhere')

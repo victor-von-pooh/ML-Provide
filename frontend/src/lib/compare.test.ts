@@ -62,7 +62,7 @@ describe('結果どうしの比べ', () => {
       values: ['0.6', null],
       differs: true,
     })
-    expect(find(sections, '何を比べたか', '一式')?.differs).toBe(false)
+    expect(find(sections, '何を比べたか', '推論の一式')?.differs).toBe(false)
     expect(find(sections, '何を比べたか', '時刻')?.differs).toBe(false)
     expect(find(sections, '意思決定', '行動 1 件の費用')).toMatchObject({
       values: ['10', '20'],
@@ -87,7 +87,7 @@ describe('結果どうしの比べ', () => {
     expect(find(sections, '予測の表の列', '他の結果に無い列')?.values).toEqual([null, 'action'])
   })
 
-  it('データの値が文字の「-」でも値の無いことと分け, 行と違う印を残す', () => {
+  it('データの値が文字の「-」でも値の無いことと分け, 行と違う目印を残す', () => {
     const dash = (r: Result, value: string | undefined): Result => ({
       ...r,
       decision: {

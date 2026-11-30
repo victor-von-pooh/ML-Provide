@@ -6,5 +6,5 @@ export type { Brief, Verdict } from '../api/types'
 export const VERDICT_LABELS: Record<Verdict, string> = {
   reliable: '当てになります',
   unreliable: '当てになりません',
-  unknown: '確かめられません',
+  unknown: '確認できません',
 }

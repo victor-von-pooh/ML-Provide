@@ -35,7 +35,7 @@ const KINDS = {
     },
     caption: '推論の一式を持つ実験',
     intro: '学習が推論の一式 (inference) を作った実験',
-    checking: '一式を確かめています',
+    checking: '推論の一式を確認しています',
   },
   policy: {
     key: 'policy-experiments',
@@ -51,7 +51,7 @@ const KINDS = {
     },
     caption: '方策の一式を持つ実験',
     intro: '学習が方策の一式 (policy. policy.json を持つ) を書き出した実験',
-    checking: '方策の一式を確かめています',
+    checking: '方策の一式を確認しています',
   },
 } as const
 
@@ -110,7 +110,7 @@ export function ExperimentsDialog({
     <Dialog title="実験の一覧から登録" onClose={onClose} busy={pending}>
       <p className="mb-3 text-xs text-ink-3">
         問題の設定の段階で学習のプロジェクトを書き出した問題から, {config.intro}
-        を新しい順に並べます. 一式は写さずに, 場所だけを覚えます.
+        を新しい順に並べます. 推論の一式はコピーせずに, 場所だけを覚えます.
       </p>
       {kind === 'bundle' && project !== null && chosen !== null && (
         <p className="mb-3 text-xs text-ink-3">
@@ -140,15 +140,15 @@ export function ExperimentsDialog({
       {listing.error && <ErrorBox error={listing.error} live={false} />}
       {data && data.experiments.length === 0 && filtering && (
         <p role="status" className="text-sm text-ink-2">
-          選んだ問題が記録した学習のプロジェクトに, 一式を持つ実験がありません.
+          選んだ問題が記録した学習のプロジェクトに, 推論の一式を持つ実験がありません.
           全ての問題の実験を出すか, 「場所で登録」を使ってください. 先に学習することもできます.
         </p>
       )}
       {data && data.experiments.length === 0 && !filtering && (
         <p role="status" className="text-sm text-ink-2">
-          一式を持つ実験がありません ({data.projects} 個の学習のプロジェクトを見ました).
+          推論の一式を持つ実験がありません ({data.projects} 個の学習のプロジェクトを見ました).
           問題の設定の段階で学習のプロジェクトを書き出して学習するか, 「場所で登録」を使います.
-          問題の設定の段階の置き場: <span className="font-mono text-xs">{data.problems}</span>
+          問題の設定の段階の保存先: <span className="font-mono text-xs">{data.problems}</span>
         </p>
       )}
       {data && data.experiments.length > 0 && (
@@ -160,7 +160,7 @@ export function ExperimentsDialog({
                 問題と実験
               </th>
               <th scope="col" className="px-2 py-1 text-left font-normal">
-                一式を作った時刻
+                推論の一式を作った時刻
               </th>
               <th scope="col" className="px-2 py-1 text-right font-normal">
                 <span className="sr-only">操作</span>

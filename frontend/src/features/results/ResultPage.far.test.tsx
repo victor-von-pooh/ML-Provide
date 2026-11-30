@@ -128,7 +128,7 @@ function renderPage() {
 }
 
 describe('群の中心から遠い行のある群分けの結果の画面', () => {
-  it('群ごとの遠い行の件数と上限, 行の印を出し, 遠さで行を絞る', async () => {
+  it('群ごとの遠い行の件数と上限, 行の目印を出し, 遠さで行を絞る', async () => {
     renderPage()
     expect(await screen.findByText(/^1 行は群の中心から学習のときより遠い/)).toBeInTheDocument()
     expect(screen.getByText('中心から遠い行 1 行')).toBeInTheDocument()

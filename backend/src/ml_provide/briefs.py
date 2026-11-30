@@ -9,7 +9,7 @@ LOGGER = logging.getLogger(__name__)
 VERDICT_LABELS = {
     "reliable": "当てになります",
     "unreliable": "当てになりません",
-    "unknown": "確かめられません",
+    "unknown": "確認できません",
 }
 
 # 保留 (結論で予測を使わない行) と, 予測しなかった行の判断の名前
@@ -257,12 +257,12 @@ def uplift_brief(meta: dict[str, Any]) -> Optional[dict[str, str]]:
     if test is None:
         only = (
             " 分けて残した行の結果は無いので, 渡した表で数え直した値だけで"
-            "確かめました."
+            "確認しました."
         )
     elif counted is None:
         only = (
             " 渡した表での数え直しは無いので, 分けて残した行だけで"
-            "確かめました."
+            "確認しました."
         )
     else:
         only = ""
@@ -312,8 +312,8 @@ def unknown_brief(meta: dict[str, Any]) -> dict[str, str]:
     elif "check" not in meta:
         # 確かめを数える前に作った結果は, 正解の列があっても比べていない
         found = {
-            "reason": f"{label}. この結果は確かめを数える前に作られました.",
-            "next": "同じ表で推論し直すと確かめられます.",
+            "reason": f"{label}. この結果は確認を数える前に作られました.",
+            "next": "同じ表で推論し直すと確認できます.",
         }
     else:
         found = {

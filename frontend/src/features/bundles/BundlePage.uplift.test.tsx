@@ -211,7 +211,7 @@ describe('効果の一式の画面', () => {
     expect(screen.getByLabelText(/^配る数の上限/)).toHaveValue(8)
   })
 
-  it('配る数の上限を確かめ, 行の表と配る判断を渡して推論する', async () => {
+  it('配る数の上限を確認し, 行の表と配る判断を渡して推論する', async () => {
     predict.mockResolvedValue({ id: 'r1' })
     show()
     fireEvent.change(await screen.findByLabelText(/^効果を見積もる行の表/), {

@@ -288,7 +288,7 @@ def fetch_weights(found: dict[str, Any]) -> None:
         return
     if urlparse(url).scheme != "https":
         raise FetchError(f"重みの URL {url} は https ではないので取りに行きません. "
-            "確かめた重みのファイルを PyTorch の置き場 (torch.hub.get_dir() の checkpoints) に置いてください")
+            "確かめた重みのファイルを PyTorch の保存場所 (torch.hub.get_dir() の checkpoints) に置いてください")
 
     # 隣の一時ファイルに書き, 確かめてから入れ替える (途中のファイルを
     # 重みとして読ませない. 誤りでも上限でも一時ファイルは消す)
@@ -302,7 +302,7 @@ def fetch_weights(found: dict[str, Any]) -> None:
                 f"取った重み {name} のハッシュ値が名前のハッシュ値の頭 "
                 f"{match.group(1)} と違います (取得の途中で壊れたか, "
                 "出どころが変わったかもしれません). 作り直してください. 続くなら, "
-                "確かめた重みのファイルを PyTorch の置き場 (torch.hub.get_dir() の checkpoints) に置いてください"
+                "確かめた重みのファイルを PyTorch の保存場所 (torch.hub.get_dir() の checkpoints) に置いてください"
             )
         os.replace(writing, target)
     finally:
@@ -335,7 +335,7 @@ def download(url: str, name: str, writing: Path) -> str:
     # 届いた分だけ返す read1 で小さく読み, 塊ごとに全体の上限を見る
     # (read は塊がたまるまで返らず, 細い流れで上限を超えても止まらない)
     hint = (
-        f"ネットワークを確かめるか, {name} を PyTorch の置き場 "
+        f"ネットワークを確かめるか, {name} を PyTorch の保存場所 "
         "(torch.hub.get_dir() の checkpoints) に置いてください"
     )
     sha = hashlib.sha256()
@@ -348,7 +348,7 @@ def download(url: str, name: str, writing: Path) -> str:
             if urlparse(final).scheme != "https":
                 raise FetchError(
                     f"重み {name} の URL が https でない {final} に転送された"
-                    "ので取りに行きません. 確かめた重みのファイルを PyTorch の置き場 (torch.hub.get_dir() の checkpoints) に置いてください"
+                    "ので取りに行きません. 確かめた重みのファイルを PyTorch の保存場所 (torch.hub.get_dir() の checkpoints) に置いてください"
                 )
             read = getattr(response, "read1", None) or response.read
             while chunk := read(CHUNK):
@@ -413,7 +413,7 @@ class HttpsOnlyRedirect(HTTPRedirectHandler):
         if urlparse(newurl).scheme != "https":
             raise FetchError(
                 f"重みの URL が https でない {newurl} に転送されたので取りに"
-                "行きません. 確かめた重みのファイルを PyTorch の置き場 (torch.hub.get_dir() の checkpoints) に置いてください"
+                "行きません. 確かめた重みのファイルを PyTorch の保存場所 (torch.hub.get_dir() の checkpoints) に置いてください"
             )
         request = super().redirect_request(
             req, fp, code, msg, headers, newurl

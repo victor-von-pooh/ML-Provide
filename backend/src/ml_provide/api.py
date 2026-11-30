@@ -347,7 +347,7 @@ def find_bundle(request: Request, bundle_id: str) -> dict[str, Any]:
     """
     entry = get_store(request).find(bundle_id)
     if entry is None:
-        raise HTTPException(404, f"一式 {bundle_id} が見つかりません")
+        raise HTTPException(404, f"推論の一式 {bundle_id} が見つかりません")
 
     return entry
 
@@ -590,7 +590,7 @@ def problem_extra(
             projects = known_projects(request.app.state.problems_dir)
             listed = problem in origin_ids({**origin, **extra}, projects)
         except Exception as error:
-            LOGGER.warning("問題の置き場を読めません: %s", type(error).__name__)
+            LOGGER.warning("問題の保存先を読めません: %s", type(error).__name__)
             listed = True
         if note is not None and not listed:
             # 理由の末尾の句点は 1 つにする
@@ -684,7 +684,7 @@ def create_bundle(request: Request, body: BundleCreate) -> dict[str, Any]:
         for v in shape
     ) and sample_limit(shape) < CHECK_SAMPLES:
         raise HTTPException(
-            400, f"1 件の形 {shape} が大きすぎます (確かめで作る "
+            400, f"1 件の形 {shape} が大きすぎます (確認で作る "
             f"{CHECK_SAMPLES} 件が値の数の上限 {MAX_SAMPLE_VALUES:,} を"
             "超えます)"
         )
@@ -992,7 +992,7 @@ def delete_bundle(request: Request, bundle_id: str) -> Response:
     """
     entry = get_store(request).find(bundle_id)
     if not get_store(request).remove(bundle_id):
-        raise HTTPException(404, f"一式 {bundle_id} が見つかりません")
+        raise HTTPException(404, f"推論の一式 {bundle_id} が見つかりません")
     # 覚えた一式 (組み立てたモデル, 説明, 警告) の手放し
     forget(str((entry or {}).get("path")))
     response = Response(status_code=204)
@@ -1615,7 +1615,7 @@ def anomaly_decision(
         capacity > MAX_CAPACITY
     ):
         raise HTTPException(
-            400, f"人の確かめに回す件数の上限は {MAX_CAPACITY} 件までに"
+            400, f"人の確認に回す件数の上限は {MAX_CAPACITY} 件までに"
             f"してください (今は {capacity} 件)"
         )
 
@@ -2837,12 +2837,12 @@ def comparison(metas: list[dict[str, Any]]) -> dict[str, Any]:
         elif "bundle" not in basis or not same_grouping(metas):
             reasons.append(
                 "違う群分けの一式の結果は比べられません (群の番号と群を作る"
-                "列の意味が一式ごとに違うため). 同じ群分けの一式の結果を"
+                "列の意味が推論の一式ごとに違うため). 同じ群分けの一式の結果を"
                 "選んでください"
             )
     elif not basis:
         reasons.append(
-            "一式も入力も違う結果は比べられません (違いが一式によるものか"
+            "推論の一式も入力も違う結果は比べられません (違いが一式によるものか"
             "入力によるものかを分けられないため). 同じ一式か同じ入力の"
             "ファイルの結果を選んでください"
         )
@@ -3053,7 +3053,7 @@ def get_representatives(
     entry = get_store(request).find(str(meta.get("bundle_id")))
     if entry is None:
         raise HTTPException(
-            400, "一式が登録されていないので, 代表の行の件数を変えられません"
+            400, "推論の一式が登録されていないので, 代表の行の件数を変えられません"
         )
     try:
         bundle = open_bundle(str(entry["path"]))
@@ -3279,7 +3279,7 @@ def explain_result(request: Request, result_id: str) -> dict[str, Any]:
         raise HTTPException(400, SPLIT_UNEXPLAINED)
     entry = get_store(request).find(str(meta.get("bundle_id")))
     if entry is None:
-        raise HTTPException(400, "一式が登録されていないので求められません")
+        raise HTTPException(400, "推論の一式が登録されていないので求められません")
     source = meta.get("source_path")
     if not source or not Path(source).exists():
         raise HTTPException(
@@ -3401,7 +3401,7 @@ def result_bundle(
     """
     entry = get_store(request).find(str(meta.get("bundle_id")))
     if entry is None:
-        raise HTTPException(400, "一式が登録されていないので決められません")
+        raise HTTPException(400, "推論の一式が登録されていないので決められません")
     try:
         bundle = open_bundle(str(entry["path"]))
     except (OSError, *USER_ERRORS) as error:
@@ -3621,7 +3621,7 @@ def remeasure_result(
         # 登録は鍵の中で読み直し (同時の書き戻しで二重に写さないように)
         entry = store.find(str(meta.get("bundle_id")))
         if entry is None:
-            raise HTTPException(400, "一式が登録されていないので測り直せません")
+            raise HTTPException(400, "推論の一式が登録されていないので測り直せません")
         # 分割は一式の実験から見つけ直し, 記録と同じときだけ読む
         try:
             source = result_source(meta, entry)
@@ -3656,8 +3656,8 @@ def remeasure_result(
     view["copied_to"] = str(copied) if copied else None
     if copied:
         view["sentences"] = [
-            "学習の実験の中の一式は書き換えず, 推論の段階の置き場に写して"
-            "から書き戻しました (この一式の登録は写した方を指します)",
+            "学習の実験の中の一式は書き換えず, 推論の段階の保存先にコピーして"
+            "から書き戻しました (この一式の登録はコピーした方を指します)",
             *view["sentences"],
         ]
 

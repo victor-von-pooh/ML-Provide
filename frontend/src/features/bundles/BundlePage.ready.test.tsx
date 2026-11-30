@@ -32,7 +32,7 @@ const resnet: Bundle = {
     conclusion: {},
     decision: null,
     check: null,
-    notes: ['重みは一式に写さず, 使うときに出どころから読みます'],
+    notes: ['重みは推論の一式に写さず, 使うときに出どころから読みます'],
     format_version: 6,
     role: 'predict',
     output: { form: 'class' },
@@ -101,7 +101,7 @@ const linkedState: ProblemState = {
     basis: null,
     text: '既製のモデルの一式は意思決定を使えないので, 問題の意思決定は使いません. 結論の決め方は問題の値を既定にします',
     issues: [
-      '既製のモデル: 問題の重みのハッシュ値 8ec1484cdbb8… と, 一式が読んだ重みのハッシュ値 abababababab… が違います',
+      '既製のモデル: 問題の重みのハッシュ値 8ec1484cdbb8… と, 推論の一式が読んだ重みのハッシュ値 abababababab… が違います',
     ],
   },
   error: null,
@@ -127,7 +127,7 @@ function show() {
 describe('既製のモデルの一式の画面', () => {
   beforeEach(() => bundleProblem.mockReset())
 
-  it('ライセンスの警告, 重みの置き場, 画像の欄を出し, 意思決定の欄を出さない', async () => {
+  it('ライセンスの警告, 重みの保存場所, 画像の欄を出し, 意思決定の欄を出さない', async () => {
     bundleProblem.mockResolvedValue({
       path: null,
       linked: null,
@@ -139,7 +139,7 @@ describe('既製のモデルの一式の画面', () => {
     expect(await screen.findByRole('note', { name: 'ライセンスの警告' })).toHaveTextContent(
       'ライセンス: 不明 (情報: torchvision)',
     )
-    expect(screen.getByText(/置き場にありません/)).toBeInTheDocument()
+    expect(screen.getByText(/保存場所にありません/)).toBeInTheDocument()
     expect(screen.getByText(/ほか 990 種類/)).toBeInTheDocument()
     expect(await screen.findByLabelText(/推論する画像/)).toBeInTheDocument()
     expect(screen.getByText(/意思決定, 過去のデータでのたどり直し/)).toBeInTheDocument()
@@ -156,7 +156,7 @@ describe('既製のモデルの一式の画面', () => {
     expect(await screen.findByLabelText(/確信の下限/)).toHaveValue(0.8)
     expect(screen.getByText(/問題の意思決定は使いません/)).toBeInTheDocument()
     expect(screen.getByText(/推論の結論の決め方は/)).toBeInTheDocument()
-    expect(screen.getByRole('list', { name: '一式との食い違い' })).toHaveTextContent(
+    expect(screen.getByRole('list', { name: '推論の一式との食い違い' })).toHaveTextContent(
       '重みのハッシュ値 8ec1484cdbb8',
     )
     expect(screen.queryByRole('region', { name: '意思決定' })).not.toBeInTheDocument()

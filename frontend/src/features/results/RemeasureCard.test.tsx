@@ -51,7 +51,7 @@ function show(groupColumns: string[]) {
   )
 }
 
-describe('外れ方の確かめの分ける列', () => {
+describe('外れ方の確認の分ける列', () => {
   beforeEach(() => remeasure.mockClear())
 
   it('選んだ列を測り直しに渡し, 種類ごとの文を出す', async () => {
@@ -62,7 +62,7 @@ describe('外れ方の確かめの分ける列', () => {
     expect(select).toHaveAccessibleDescription('分けずに, 全ての行を 1 つにまとめて測ります')
     fireEvent.change(select, { target: { value: 'shop' } })
     expect(select).not.toHaveAccessibleDescription()
-    fireEvent.click(screen.getByRole('button', { name: '確かめる' }))
+    fireEvent.click(screen.getByRole('button', { name: '確認する' }))
     await waitFor(() =>
       expect(remeasure).toHaveBeenCalledWith('r1', false, undefined, undefined, 'shop'),
     )
@@ -70,7 +70,7 @@ describe('外れ方の確かめの分ける列', () => {
 
     // 書き戻しも確かめたときの列で
     vi.spyOn(window, 'confirm').mockReturnValue(true)
-    fireEvent.click(screen.getByRole('button', { name: '一式に書き戻す' }))
+    fireEvent.click(screen.getByRole('button', { name: '推論の一式に書き戻す' }))
     await waitFor(() =>
       expect(remeasure).toHaveBeenLastCalledWith('r1', true, undefined, undefined, 'shop'),
     )
@@ -78,7 +78,7 @@ describe('外れ方の確かめの分ける列', () => {
 
   it('分けない場合は列を渡さない', async () => {
     show(['shop'])
-    fireEvent.click(screen.getByRole('button', { name: '確かめる' }))
+    fireEvent.click(screen.getByRole('button', { name: '確認する' }))
     await waitFor(() =>
       expect(remeasure).toHaveBeenCalledWith('r1', false, undefined, undefined, undefined),
     )

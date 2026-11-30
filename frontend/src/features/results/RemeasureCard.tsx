@@ -9,7 +9,7 @@ import { useStage } from '../../lib/stage'
 
 /** 書き戻す前の確かめ (登録した場所のファイルを書き換えるため) */
 const SAVE_CONFIRM =
-  '一式の外れ方の記録を, この実績で測り直したものに書き換えます. 登録した場所の inference.yaml を書き換えます. 学習の実験の中の一式は実験を書き換えず, 推論の段階の置き場に写してから書き戻します. 一式の画面で作ったときの記録に戻せます. 書き戻しますか'
+  '推論の一式の外れ方の記録を, この実績で測り直したものに書き換えます. 登録した場所の inference.yaml を書き換えます. 学習の実験の中の一式は実験を書き換えず, 推論の段階の保存先にコピーしてから書き戻します. 推論の一式の画面で作ったときの記録に戻せます. 書き戻しますか'
 
 /** 測り直しの入力 (何段先までと時刻の列, 分ける列. 測らなければ空) */
 interface Inputs {
@@ -85,7 +85,7 @@ export function RemeasureCard({
   const view = shown?.view
   return (
     <Card
-      title="外れ方の確かめ (この実績で記録が当たっているか)"
+      title="外れ方の確認 (この実績で記録が当たっているか)"
       actions={
         <>
           <Button
@@ -93,7 +93,7 @@ export function RemeasureCard({
             disabled={busy || !!stepProblem}
             onClick={() => check.mutate(current)}
           >
-            {check.isPending ? '確かめています…' : '確かめる'}
+            {check.isPending ? '確認しています…' : '確認する'}
           </Button>
           {shown && !shown.view.written && (
             <Button
@@ -102,7 +102,7 @@ export function RemeasureCard({
               disabled={busy}
               onClick={() => window.confirm(SAVE_CONFIRM) && save.mutate(shown.inputs)}
             >
-              {save.isPending ? '書き戻しています…' : '一式に書き戻す'}
+              {save.isPending ? '書き戻しています…' : '推論の一式に書き戻す'}
             </Button>
           )}
         </>
@@ -197,24 +197,24 @@ export function RemeasureCard({
       {error && <ErrorBox error={error} />}
       {!shown && !error && (
         <p className="text-sm text-ink-3">
-          意思決定は一式を作るときに測った予測の外れ方 (確率の当たり具合) を前提にします.
-          この入力の実際の値で, その記録がまだ当たっているかを確かめ,
+          意思決定は推論の一式を作るときに測った予測の外れ方 (確率の当たり具合) を前提にします.
+          この入力の実際の値で, その記録がまだ当たっているかを確認し,
           外れていれば測り直して一式に書き戻せます.
         </p>
       )}
       {view && (
-        <ul aria-label="外れ方の確かめの結果" className="flex flex-col gap-1 text-sm">
+        <ul aria-label="外れ方の確認の結果" className="flex flex-col gap-1 text-sm">
           {view.sentences.map((sentence) => (
             <li key={sentence}>{sentence}</li>
           ))}
         </ul>
       )}
       {/* 読み上げのため, 知らせの場所は常に置き, 中身だけを替える */}
-      <p role="status" aria-label="外れ方の確かめの状態" className="mt-2 text-xs text-ink-3">
+      <p role="status" aria-label="外れ方の確認の状態" className="mt-2 text-xs text-ink-3">
         {view &&
           (view.written
-            ? `一式に書き戻しました${view.copied_to ? ` (学習の実験は変えず, 推論の段階の置き場に写した一式 ${view.copied_to} に書き戻し, この一式の登録を写した方に移しました)` : ''}. これからの推論と決め直しで使います (この結果の意思決定は決め直すと変わります. 一式の画面で作ったときの記録に戻せます).`
-            : '確かめただけで, 一式は変えていません. 測った実績で方針をたどり直すと良く見えすぎるので, 書き戻した後は別の期間の実績で確かめてください.')}
+            ? `推論の一式に書き戻しました${view.copied_to ? ` (学習の実験は変えず, 推論の段階の保存先にコピーした一式 ${view.copied_to} に書き戻し, この一式の登録をコピーした方に移しました)` : ''}. これからの推論と決め直しで使います (この結果の意思決定は決め直すと変わります. 推論の一式の画面で作ったときの記録に戻せます).`
+            : '確認しただけで, 推論の一式は変えていません. 測った実績で方針をたどり直すと良く見えすぎるので, 書き戻した後は別の期間の実績で確かめてください.')}
       </p>
     </Card>
   )

@@ -204,7 +204,7 @@ def split_bundle(path: Path) -> Optional[str]:
     try:
         bundle = read_bundle(str(path))
     except Exception:
-        return "一式を読めません"
+        return "推論の一式を読めません"
     special = (
         bundle.from_rank or bundle.from_search or bundle.from_group
         or bundle.from_anomaly or bundle.from_uplift or bundle.from_price
@@ -369,20 +369,20 @@ def result_source(
     if isinstance(split, dict):
         if entry is None:
             raise ValueError(
-                "一式が登録されていないので, 記録した分割を一式の実験から"
+                "推論の一式が登録されていないので, 記録した分割をその一式の実験から"
                 "たどり直せません"
             )
         found = find_test_split(entry)
         if found["split"] is None:
             raise ValueError(
-                "記録した分割のデータセットを一式の実験から見つけられません "
+                "記録した分割のデータセットを推論の一式の実験から見つけられません "
                 f"({found['reason']})"
             )
         if found["dataset"] != split.get("dataset") or (
             found["split"] != split.get("name")
         ):
             raise ValueError(
-                "一式の実験が指すデータセットが推論したときの分割の"
+                "推論の一式の実験が指すデータセットが推論したときの分割の"
                 "データセットと違います. 分割を選んで推論し直してください"
             )
         source: Union[Path, dict[str, str]] = {

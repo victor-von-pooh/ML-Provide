@@ -9,7 +9,7 @@ export const RANK_UNSUPPORTED =
 
 /** 並べるの一式の画面に問題の欄が無い理由 */
 export const RANK_NO_PROBLEM =
-  '問題の欄はありません. 並べる件数と反応の表の列は一式を作るときに問題から写してあります'
+  '問題の欄はありません. 並べる件数と反応の表の列は推論の一式を作るときに問題からコピーしてあります'
 
 /** 並べた品物の表の見出しの日本語の名前 (CSV の見出しは英字のまま) */
 export const RANK_HEADINGS: Record<string, string> = {
@@ -81,4 +81,4 @@ export function metricText(value: number): string {
 
 /** 検索の結果で使えない機能の説明 */
 export const SEARCH_UNSUPPORTED =
-  '検索の結果は問いの写真ごとの近い写真の一覧なので, 結論の決め方, 意思決定の編集, たどり直し, 外れ方の確かめ, 列の効きは使えません'
+  '検索の結果は問いの写真ごとの近い写真の一覧なので, 結論の決め方, 意思決定の編集, たどり直し, 外れ方の確認, 列の効きは使えません'
