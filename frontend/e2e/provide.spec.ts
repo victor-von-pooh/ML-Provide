@@ -587,7 +587,7 @@ test('判定が赤の実験の一式の推論の結果は, 結論を出さずに
     await expect(page.getByRole('region', { name: '要約' })).toContainText(
       '当てになりません. 学習の評価で比べる相手を明らかに下回りました.',
     )
-    await expect(page.getByRole('note')).toContainText(
+    await expect(page.getByRole('note', { name: '学習の評価の注意' })).toContainText(
       '注意: 学習の評価で比べる相手を明らかに下回りました.',
     )
 

@@ -106,14 +106,22 @@ function rules(results: Result[]): CompareSection {
   }
 }
 
+/**
+ * 結論の全体の文. 元の実験の判定が赤の結果は, 結果の画面と同じく文の代わりにまだ出していないことを
+ * 出す (判定を見ずに結論を使わないため)
+ */
+function conclusionText(r: Result): string {
+  if (r.experiment_verdict?.level === 'bad') {
+    return `結論はまだ出していません (学習の評価で${r.experiment_verdict.title})`
+  }
+  return r.sentences.slice(0, r.overall_count ?? r.sentences.length).join(' ')
+}
+
 /** 結論 (全体の文と件数) と判断の内訳 */
 function conclusions(results: Result[]): CompareSection[] {
   const regression = results.some((r) => r.task !== 'classification')
   const counts: CompareRow[] = [
-    row(
-      '結論の文',
-      results.map((r) => r.sentences.slice(0, r.overall_count ?? r.sentences.length).join(' ')),
-    ),
+    row('結論の文', results.map(conclusionText)),
     row(
       '行',
       results.map((r) => show(r.summary?.rows)),
@@ -279,10 +287,7 @@ function clusterConclusion(results: Result[]): CompareSection {
   return {
     title: '結論',
     rows: [
-      row(
-        '結論の文',
-        results.map((r) => r.sentences.slice(0, r.overall_count ?? r.sentences.length).join(' ')),
-      ),
+      row('結論の文', results.map(conclusionText)),
       row(
         '行',
         results.map((r) => show(r.summary?.rows)),

@@ -40,7 +40,11 @@ export function VerdictCaution({ verdict }: { verdict: RunVerdict }) {
   const Icon = bad ? CircleX : TriangleAlert
   const tone = bad ? 'text-critical-text' : 'text-warning-text'
   return (
-    <p className="flex items-start gap-1.5 text-sm text-ink-2" role="note">
+    <p
+      className="flex items-start gap-1.5 text-sm text-ink-2"
+      role="note"
+      aria-label="学習の評価の注意"
+    >
       <Icon className={`mt-0.5 size-4 shrink-0 ${tone}`} aria-hidden />
       <span>
         <strong className={`font-semibold ${tone}`}>注意: 学習の評価で{verdict.title}.</strong>
