@@ -74,7 +74,7 @@ ml_quest.save_problem(problem, store)
 ml_quest.make_project(problem, project, origin=store)
 ml_quest.save_problem(ml_quest.record_project(problem, project), store)
 name = next(key for key in SAMPLES if "日々の売上" in key)
-bundle, _, _ = write_sample(work / "experiment-source", name, 3, 0)
+bundle, new_data, _ = write_sample(work / "experiment-source", name, 3, 0)
 run = project / "outputs" / "sales" / "2026-01-02" / "09-00-00"
 shutil.copytree(bundle, run / "inference")
 shutil.copy(project / "problem.yaml", run / "problem.yaml")
@@ -91,6 +91,13 @@ shutil.copytree(bundle, red / "inference")
     "description": None, "baseline": "いつも一番多い答え", "guard": False,
     "epoch": 2, "created_at": "2026-01-01T09:00:00+09:00",
 }, ensure_ascii=False), encoding="utf-8")
+
+# 問題の設定に記録していない, 判定が赤の実験の中の推論の一式 (場所で登録して推論の結果の
+# 画面を見るため. 実験の一覧に出さず, 他の手順の一覧を変えない) と, 推論するデータの場所
+outside = work / "red-run"
+shutil.copytree(bundle, outside / "inference")
+shutil.copytree(red / "evaluations", outside / "evaluations")
+(work / "red-new.txt").write_text(str(new_data), encoding="utf-8")
 PY
 
 # 骨組みのプロジェクトに, 表の分類のデータセット (テスト用の分割を持つ) と, それを config.yaml の
