@@ -153,6 +153,39 @@ def stub_needs(
     monkeypatch.setattr(ml_quest, "stage_needs", lambda problem: value)
 
 
+def write_result(
+    tmp_path: Path, name: str, key: str, value: str
+) -> None:
+    """
+    置き場に推論の結果か方策の結果の記録を置く関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        一時ディレクトリ
+    name: str
+        結果の識別子
+    key: str
+        bundle_id (推論の結果) か policy_id (方策の結果)
+    value: str
+        一式の識別子
+
+    Returns
+    ----------
+    None
+    """
+    if key == "bundle_id":
+        place = tmp_path / "home" / "results" / name
+        marker = "result.yaml"
+    else:
+        place = tmp_path / "home" / "policy_results" / name
+        marker = "policy_result.yaml"
+    place.mkdir(parents=True)
+    (place / marker).write_text(
+        json.dumps({"format_version": 1, key: value}), encoding="utf-8"
+    )
+
+
 def get(client: TestClient, name: str) -> Any:
     """
     進みの応答を返す関数
@@ -197,7 +230,7 @@ def test_skip(
     stub_needs(monkeypatch, False, True)
     body = get(client, A).json()
     assert body["state"] == "skip" and body["back"] is None
-    assert body["summary"]
+    assert body["summary"] and body["next"] is None
 
 
 def test_blocked(
@@ -225,6 +258,7 @@ def test_blocked(
     save(tmp_path, A, example_problem("総菜を作る量"))
     assert get(client, A).json()["state"] == "blocked"
     assert get(client, A).json()["back"] == "train"
+    assert get(client, A).json()["next"] is None
     problem = example_problem("総菜を作る量")
     save(tmp_path, B, {**problem, "project": {"path": str(tmp_path / "x")}})
     assert get(client, B).json()["back"] == "train"
@@ -260,6 +294,9 @@ def test_none(
     stub_needs(monkeypatch, True, True)
     body = get(client, A).json()
     assert body["state"] == "none" and body["back"] is None
+    assert body["next"]["label"] == "実験の一覧から一式を登録する"
+    assert "「実験の一覧から登録」" in body["next"]["detail"]
+    assert body["next"]["path"] is None
 
     # 方策の一式を持つ実験だけでも足りる前提
     policy_project = tmp_path / "policy-project"
@@ -272,6 +309,9 @@ def test_none(
     save(tmp_path, "cccccccccccc", example_problem("総菜を作る量"))
     body = get(client, "cccccccccccc").json()
     assert body["state"] == "none" and body["back"] is None
+    assert body["next"]["label"] == "既製のモデルから一式を作る"
+    assert "「既製のモデルから作る」" in body["next"]["detail"]
+    assert body["next"]["path"] is None
 
 
 def test_stale_and_done(client: TestClient, tmp_path: Path) -> None:
@@ -301,12 +341,26 @@ def test_stale_and_done(client: TestClient, tmp_path: Path) -> None:
     body = get(client, A).json()
     assert body["state"] == "stale" and body["back"] == "problem"
     assert "1 件" in body["summary"]
+    assert body["next"]["label"] == "ずれた一式を確かめる"
+    assert body["next"]["path"] == f"/bundles/{visitors['id']}"
 
-    # ずれの無い一式だけの done
+    # ずれの無い一式だけの done. 結果が無ければその一式で推論する
     client.put(url.format(visitors["id"]), json={"path": ""})
     client.put(url.format(daily["id"]), json={"path": str(place)})
     body = get(client, A).json()
     assert body["state"] == "done" and body["back"] is None
+    assert body["next"]["label"] == "推論する"
+    assert body["next"]["path"] == f"/bundles/{daily['id']}"
+
+    # 他の一式の結果と読めない結果は数えず, その一式の結果があれば無い
+    write_result(tmp_path, "r1", "bundle_id", visitors["id"])
+    broken = tmp_path / "home" / "results" / "r2"
+    broken.mkdir()
+    (broken / "result.yaml").write_text("[broken", encoding="utf-8")
+    assert get(client, A).json()["next"]["label"] == "推論する"
+    write_result(tmp_path, "r3", "bundle_id", daily["id"])
+    body = get(client, A).json()
+    assert body["state"] == "done" and body["next"] is None
 
     # つないだ後に別の問題で上書きされた stale
     ml_quest.save_problem(
@@ -511,8 +565,10 @@ def test_done_by_origin_and_policy(
     place = make_run(project, added[0]["path"])
     save(tmp_path, A, example_problem("総菜を作る量"), project)
     assert get(client, A).json()["state"] == "none"
-    client.post("/api/bundles", json={"path": str(place)})
-    assert get(client, A).json()["state"] == "done"
+    origin = client.post("/api/bundles", json={"path": str(place)}).json()
+    body = get(client, A).json()
+    assert body["state"] == "done"
+    assert body["next"]["path"] == f"/bundles/{origin['id']}"
 
     # 方策の一式 (別の問題の出力先)
     other = tmp_path / "other"
@@ -521,8 +577,63 @@ def test_done_by_origin_and_policy(
     assert get(client, B).json()["state"] == "none"
     made = client.post("/api/policies", json={"path": str(policy)})
     assert made.status_code == 201
-    assert get(client, B).json()["state"] == "done"
+    body = get(client, B).json()
+    assert body["state"] == "done"
+    assert body["next"]["label"] == "行動を決める"
+    assert body["next"]["path"] == f"/policies/{made.json()['id']}"
     assert get(client, A).json()["state"] == "done"
+
+    # 方策の結果があれば次の 1 手は無い
+    write_result(tmp_path, "p1", "policy_id", made.json()["id"])
+    assert get(client, B).json()["next"] is None
+
+
+def test_done_target(client: TestClient, tmp_path: Path) -> None:
+    """
+    一式が複数あるとき, 推論する行き先がつないだ一式を先に, 同じ組では
+    後に登録した一式になり, どれかの一式に結果があれば次の 1 手が無い
+    ことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    added = client.post("/api/samples").json()
+    daily = next(b for b in added if "日々の売上" in b["name"])
+    project = tmp_path / "project"
+    save(tmp_path, A, shop_problem(), project)
+    runs = [make_run(project, daily["path"], day=str(day)) for day in range(4)]
+
+    def register(place: Path, problem: Optional[str] = None) -> str:
+        body: dict[str, Any] = {"path": str(place)}
+        if problem is not None:
+            body["problem"] = problem
+        response = client.post("/api/bundles", json=body)
+        assert response.status_code == 201, response.text
+        return str(response.json()["id"])
+
+    # 出どころだけの一式は後に登録したもの
+    first = register(runs[0])
+    second = register(runs[1])
+    assert get(client, A).json()["next"]["path"] == f"/bundles/{second}"
+
+    # つないだ一式が出どころの一式より先. つないだ中では後のもの
+    linked = register(runs[2], A)
+    register(runs[3])
+    body = get(client, A).json()
+    assert body["state"] == "done"
+    assert body["next"]["path"] == f"/bundles/{linked}"
+
+    # 出どころだけの一式の結果でも, 結果があれば次の 1 手は無い
+    write_result(tmp_path, "r1", "bundle_id", first)
+    assert get(client, A).json()["next"] is None
 
 
 @pytest.mark.parametrize("name", [
@@ -661,7 +772,7 @@ def test_unfinished_problem(client: TestClient, tmp_path: Path) -> None:
     save(tmp_path, A, ml_quest.new_problem("下書き"))
     body = get(client, A).json()
     assert body["state"] == "blocked" and body["back"] == "problem"
-    assert "仕上" in body["summary"]
+    assert "仕上" in body["summary"] and body["next"] is None
 
 
 def test_real_ml_quest(client: TestClient, tmp_path: Path) -> None:

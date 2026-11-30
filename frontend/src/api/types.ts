@@ -1069,6 +1069,18 @@ export interface StageProgress {
   summary: string
   /** 戻る段階の鍵 (`blocked` は `train` か `problem`, `stale` は `problem`, 他は null) */
   back: 'train' | 'problem' | null
+  /** 次の 1 手 (殻が「次にすること」に出す. 無ければ null か省く) */
+  next?: StageNext | null
+}
+
+/** 進みの次の 1 手 */
+export interface StageNext {
+  /** 押すボタンの文 */
+  label: string
+  /** 理由の 1 行 */
+  detail: string
+  /** 段階の経路の頭からの相対の行き先 (`/` から始める). 段階の頭なら null */
+  path: string | null
 }
 
 export interface DecisionCount {
