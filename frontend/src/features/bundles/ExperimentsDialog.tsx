@@ -24,7 +24,7 @@ function verdictOf(row: ExperimentRow | PolicyExperimentRow): RunVerdict | null 
 }
 
 /**
- * 行に添える判定. 赤は見出しと数を入れた文と偶然で起きる見込み, 黄は注意を 1 行.
+ * 行に添える判定. 赤は見出しと数を入れた文と偶然で起きる見込み, 黄は注意の見出しと数を入れた文.
  * 緑と判定できない場合は出さない (判定できないだけで悪いと分かったわけではないため)
  */
 function VerdictNote({ verdict }: { verdict: RunVerdict | null }) {
@@ -42,12 +42,12 @@ function VerdictNote({ verdict }: { verdict: RunVerdict | null }) {
   }
   if (verdict?.level === 'unclear') {
     return (
-      <span className="mt-1.5 flex items-start gap-1 text-xs text-warning-text">
-        <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-        <span>
+      <span className="mt-1.5 block font-sans">
+        <span className="flex items-center gap-1 text-xs text-warning-text">
+          <TriangleAlert className="size-3.5 shrink-0" aria-hidden />
           注意: {verdict.title}
-          {verdict.text && ` (${verdict.text})`}
         </span>
+        {verdict.text && <span className="block text-xs text-ink-2">{verdict.text}</span>}
       </span>
     )
   }

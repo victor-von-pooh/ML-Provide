@@ -352,7 +352,7 @@ describe('StageApp', () => {
     expect(await within(dialog).findByText('run/2')).toBeInTheDocument()
   })
 
-  it('赤の実験は判定と「承知の上で登録する」を出し, 黄の実験は注意を 1 行添える', async () => {
+  it('赤の実験は判定と「承知の上で登録する」を出し, 黄の実験は注意の見出しと数の文を添える', async () => {
     const fetchMock = stubApi()
     renderStage()
     fireEvent.click(await screen.findByRole('button', { name: '実験の一覧から登録' }))
@@ -368,7 +368,7 @@ describe('StageApp', () => {
     expect(
       within(bad).queryByRole('button', { name: '解約の予測 (run/1) を登録' }),
     ).not.toBeInTheDocument()
-    // 黄: 注意の 1 行と, いつもの「登録」
+    // 黄: 注意の見出しと数の文と, いつもの「登録」
     expect(unclear).toHaveTextContent('注意: 比べる相手と差があるとは言えません')
     expect(
       within(unclear).getByRole('button', { name: '総菜を作る量 (run/2) を登録' }),

@@ -9,7 +9,7 @@ from fastapi import APIRouter, Request
 
 from ml_provide.api import get_store
 from ml_provide.policies import SPEC_FILE, read_policies
-from ml_provide.verdicts import read_verdict
+from ml_provide.verdicts import UNREADABLE, read_verdict, unknown
 
 router = APIRouter()
 
@@ -315,8 +315,13 @@ def collect_rows(
                 continue
             # 推論の一式の実験には結果の良し悪しの判定を添える (方策の
             # 骨組みは判定の数を書かない)
+            # (判定は補助の情報なので, 思わない誤りでも一覧は止めない)
             if folder == BUNDLE_DIR:
-                row["verdict"] = read_verdict(bundle.parent).to_dict()
+                try:
+                    verdict = read_verdict(bundle.parent)
+                except (OSError, ValueError, RecursionError):
+                    verdict = unknown(UNREADABLE)
+                row["verdict"] = verdict.to_dict()
             rows.append(row)
     rows.sort(key=row_time, reverse=True)
     listing = {"problems": str(problems_dir), "projects": len(projects),

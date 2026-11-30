@@ -1,6 +1,7 @@
 import os
 import shutil
 from pathlib import Path
+from typing import Any
 
 import ml_quest
 import pytest
@@ -11,7 +12,7 @@ from test_verdicts import BAD_ROW, write_evaluation
 from ml_provide import experiments
 from ml_provide.app import create_app
 from ml_provide.store import Store
-from ml_provide.verdicts import NOT_RECORDED
+from ml_provide.verdicts import NOT_RECORDED, UNREADABLE
 
 # テストで使うトークン
 TOKEN = "test-token"
@@ -394,3 +395,59 @@ def test_experiments_verdict(client: TestClient, tmp_path: Path) -> None:
         "chance": None, "reason": NOT_RECORDED, "split": None,
         "rows": None, "p_value": None,
     }
+
+    # 深い入れ子の評価は飛ばし, 読む途中の思わない誤りも一覧を止めない
+    deep = "[" * 100_000 + "]" * 100_000
+    (plain / "evaluations").mkdir()
+    (plain / "evaluations" / "trivial_test.json").write_text(
+        deep, encoding="utf-8"
+    )
+    response = client.get("/api/experiments")
+    assert response.status_code == 200
+    rows = {row["experiment"]: row for row in response.json()["experiments"]}
+    assert rows["sales/2026-01-02/10-00-00"]["verdict"]["reason"] == (
+        NOT_RECORDED
+    )
+
+
+def test_experiments_verdict_error(
+    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    判定を読む途中の RecursionError で一覧が 500 にならず, 判定できない
+    にすることを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+    monkeypatch: pytest.MonkeyPatch
+        差し替え
+
+    Returns
+    ----------
+    None
+    """
+    added = client.post("/api/samples").json()
+    project = tmp_path / "project"
+    shutil.copytree(
+        added[0]["path"],
+        project / "outputs" / "sales" / "2026-01-01" / "10-00-00" / "inference"
+    )
+    ml_quest.save_problem(
+        {**example_problem("総菜を作る量"),
+         "project": {"path": str(project.resolve())}},
+        tmp_path / "pathfinder" / "problems" / "a"
+    )
+
+    def deep(*_: Any) -> None:
+        raise RecursionError
+
+    monkeypatch.setattr(experiments, "read_verdict", deep)
+    response = client.get("/api/experiments")
+    assert response.status_code == 200
+    assert response.json()["experiments"][0]["verdict"]["reason"] == (
+        UNREADABLE
+    )

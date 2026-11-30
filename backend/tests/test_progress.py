@@ -354,9 +354,17 @@ def test_none_with_bad_experiments(
     assert "比べる相手を明らかに下回りました" in ALL_BAD_DETAIL
     assert body["next"]["path"] is None
 
+    # 深い入れ子の評価で 422 にならない (飛ばして判定できない)
+    other = make_run(project, added[0]["path"], day="2")
+    (other.parent / "evaluations").mkdir()
+    (other.parent / "evaluations" / "trivial_test.json").write_text(
+        "[" * 100_000 + "]" * 100_000, encoding="utf-8"
+    )
+
     # 判定できない実験が加われば, 今の理由
-    make_run(project, added[0]["path"], day="2")
-    body = get(client, A).json()
+    response = get(client, A)
+    assert response.status_code == 200
+    body = response.json()
     assert body["next"]["detail"] == (
         "学習した実験があります. 「実験の一覧から登録」で選びます"
     )
