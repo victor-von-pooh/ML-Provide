@@ -8,6 +8,7 @@ import type { Comparison } from '../../api/types'
 import { Card, ErrorBox, PageHeader, Spinner } from '../../components/common'
 import { Crumbs } from '../../components/ui'
 import { compareSections, NONE_TEXT } from '../../lib/compare'
+import { shortPathsIn } from '../../lib/format'
 
 // 全ての結果で同じものの名前
 const BASIS: Record<string, string> = { bundle: '同じ推論パッケージ', source: '同じ入力のファイル' }
@@ -117,7 +118,8 @@ export function ComparePage() {
                   結果 {index + 1}
                 </Link>
                 <span className="ml-2 text-xs text-ink-3">
-                  {result.bundle?.name} / {result.source}
+                  {result.bundle?.name} /{' '}
+                  <span title={result.source ?? undefined}>{shortPathsIn(result.source)}</span>
                 </span>
               </li>
             ))}

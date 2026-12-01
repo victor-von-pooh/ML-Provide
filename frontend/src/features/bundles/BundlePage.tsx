@@ -75,7 +75,7 @@ import {
   stockText,
   tauOf,
 } from '../../lib/demand'
-import { formatNumber, formatValue, KIND_LABELS, TASK_LABELS } from '../../lib/format'
+import { formatNumber, formatValue, KIND_LABELS, TASK_LABELS, shortPath } from '../../lib/format'
 import { fromDecisionForm, toDecisionForm, type DecisionForm } from '../../lib/decision'
 import {
   ENTRY_KIND_LABELS,
@@ -162,7 +162,9 @@ function ReadyRows({ ready }: { ready: NonNullable<Description['ready']> }) {
       </Row>
       <Row label="前処理">{preprocessText(ready.preprocess)}</Row>
       <Row label="重みのファイル">
-        <span className="font-mono text-xs break-all">{ready.weights_file}</span>
+        <span className="font-mono text-xs break-all" title={ready.weights_file}>
+          {shortPath(ready.weights_file)}
+        </span>
         <span className="block text-xs text-ink-2">
           {ready.weights_cached
             ? '出どころから読んで保存場所にあります (次からはこれを読み, ハッシュ値で確かめます)'
@@ -1108,7 +1110,12 @@ function PredictCard({
               学習に使ったデータセットのテスト用の分割
               {split.rows !== null && ` (${split.rows.toLocaleString()} 行) `}を推論します
             </p>
-            <p className="mt-1 break-all font-mono text-xs text-ink-2">{split.dataset}</p>
+            <p
+              className="mt-1 break-all font-mono text-xs text-ink-2"
+              title={split.dataset ?? undefined}
+            >
+              {shortPath(split.dataset)}
+            </p>
             <p className="mt-1 text-xs text-ink-3">
               学習に使わなかった行を, 前処理を済ませた列のまま推論します. 目的変数の列があるので,
               結果からバックテストと外れ方の測り直しもできます (前処理の前の列が無いので,
@@ -1845,9 +1852,12 @@ export function BundlePage() {
         title={data.name}
         subtitle={
           <span className="font-mono">
-            {data.path}
+            <span title={data.path}>{shortPath(data.path)}</span>
             {data.copied_from && (
-              <span className="font-sans"> (コピー元の学習の実験: {data.copied_from})</span>
+              <span className="font-sans" title={data.copied_from}>
+                {' '}
+                (コピー元の学習の実験: {shortPath(data.copied_from)})
+              </span>
             )}
           </span>
         }

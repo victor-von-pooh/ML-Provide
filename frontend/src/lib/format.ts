@@ -100,3 +100,27 @@ export function formatValue(value: unknown, probability = false): string {
   if (Math.abs(value) >= 1000) return value.toLocaleString(undefined, { maximumFractionDigits: 0 })
   return formatNumber(value)
 }
+
+/**
+ * ホームの下 (/Users/名前, /home/名前. /Users/Shared は除く) を ~ にした短いパス. 全体のパスは
+ * title などで見せる. 名前は / 以外の何でもよい (空白を含む名前も 1 つの名前)
+ */
+export function shortPath(path: string | null | undefined): string {
+  if (!path) return ''
+  const match = /^\/(?:Users|home)\/([^/]+)(?=\/|$)/.exec(path)
+  if (match === null || match[1] === 'Shared') return path
+  return `~${path.slice(match[0].length)}`
+}
+
+/**
+ * 文の中のパスを shortPath で縮めた文 (結果の出どころの文など, 値を分けられない文のため).
+ * 文の途中では名前の終わりが分からないので, 名前の後に / が続くパスだけを縮める (名前の末尾の
+ * 空白は名前と見なさない. 後に続く別のパスまでを名前と取り違えないため)
+ */
+export function shortPathsIn(text: string | null | undefined): string {
+  if (!text) return ''
+  return text.replace(
+    /(^|[\s(])(\/(?:Users|home)\/[^/()]*[^/()\s]\/)/g,
+    (_, head: string, home: string) => `${head}${shortPath(home)}`,
+  )
+}

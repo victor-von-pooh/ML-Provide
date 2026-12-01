@@ -11,6 +11,7 @@ import { Button, Card, ErrorBox, PageHeader, Spinner } from '../../components/co
 import { Crumbs, PageStatus } from '../../components/ui'
 import { STATUS_LABELS } from '../../lib/policy'
 import { useStage } from '../../lib/stage'
+import { shortPathsIn } from '../../lib/format'
 
 // 表の 1 ページの行の数
 const PAGE = 50
@@ -70,7 +71,9 @@ export function PolicyResultList({
           {showPolicy && result.policy?.name && (
             <span className="ml-2 text-xs text-ink-3">{result.policy.name}</span>
           )}
-          <div className="truncate text-xs text-ink-3">{result.source}</div>
+          <div className="truncate text-xs text-ink-3" title={result.source}>
+            {shortPathsIn(result.source)}
+          </div>
           <div className="text-xs text-ink-2">
             {result.rows.toLocaleString()} 件 /{' '}
             {STATUSES.filter((status) => (result.counts[status] ?? 0) > 0)
@@ -298,7 +301,9 @@ export function PolicyResultPage() {
         subtitle={
           <span>
             {data.created_at && new Date(data.created_at).toLocaleString()} ·{' '}
-            <span className="font-mono">{data.source}</span>
+            <span className="font-mono" title={data.source}>
+              {shortPathsIn(data.source)}
+            </span>
           </span>
         }
         breadcrumb={

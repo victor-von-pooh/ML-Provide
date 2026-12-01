@@ -1,6 +1,7 @@
 import { Link } from 'react-router'
 
 import type { Result } from '../../api/types'
+import { shortPathsIn } from '../../lib/format'
 
 /** 結果の一覧 (新しい順. 一式の名前を出すかを選べる. onToggle を渡すと比べる結果を選べる) */
 export function ResultList({
@@ -44,7 +45,9 @@ export function ResultList({
               {showBundle && result.bundle?.name && (
                 <span className="ml-2 text-xs text-ink-3">{result.bundle.name}</span>
               )}
-              <div className="truncate text-xs text-ink-3">{result.source}</div>
+              <div className="truncate text-xs text-ink-3" title={result.source ?? undefined}>
+                {shortPathsIn(result.source)}
+              </div>
               {/* 元の実験の判定が赤の結果は, 結果の画面と同じく結論の文を出さない */}
               {result.experiment_verdict?.level === 'bad' ? (
                 <div className="text-xs text-critical-text">

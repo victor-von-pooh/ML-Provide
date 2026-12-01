@@ -111,6 +111,7 @@ ML-Inference と ML-Quest は submodule. 推論パッケージ, 結果, 問題�
 
 - 部品は自分のルーター (`BrowserRouter` に `basename`) と TanStack Query の client を持つ (ML-Studio に内部の作りを見せないため). API の頭は部品の中で 1 度決めて context で渡す. 画面の部品は `useApi()` で呼び出しの関数のまとまりを取る (`createApi(base)`. 呼び出しのたびに頭を渡し忘れないため)
 - 画面のソースでは, 根から始まる絶対パスを使わない (ML-Studio の下では根が ML-Studio の画面を指すため). 移動は `Link` と `navigate` で `basename` の下にする. ダウンロードと画像の場所も API の頭の下に作る. `index.html` の `/favicon.svg` は単独で起動したとき用
+- 画面に出すファイルの場所 (推論パッケージ, 方策パッケージ, 問題, 推論したデータ) は, ホームの下 (`/Users/<名前>`, `/home/<名前>`. `/Users/Shared` は除く) を `~` に縮めて出し, 全体のパスは `title` で見せる. 縮める関数は `lib/format.ts` に置く (パス 1 つは `shortPath`, 結果の出どころのように文の中にあるパスは `shortPathsIn`). 場所を入れる欄と, 登録する場所を確かめる欄 (実験の一覧から登録する候補など) は, 全体のパスをそのまま出す. 名前の形でホームを決めるので, 他人のホーム (`/Users/<他の名前>`) や `/home/datasets` のようなホームでない場所も `~` に縮む
 - 画面の高さは親の高さ (`h-full`) に合わせる. 単独では `html`, `body`, `#root` が画面の高さになる. ML-Studio の下では, ML-Studio の上の帯を除いた高さになる
 - 明暗は, `html` 要素のクラス `dark` と, `localStorage` の `theme` で持つ. 単独では, 切り替えるたびに両方を書き, `index.html` が描画の前に読む. `embedded` では書かずに読むだけにし, `html` のクラスの変化を監視して読み直す. グラフの色は CSS の変数 (`--series-1` など) から読むので, ML-Studio で切り替えればそのまま替わる
 - `stage.css` は段階に固有の CSS を置く (Tailwind の読み込みと色のトークンは除く). 今は固有の決まりを持たない. 数の桁は Tailwind の `tabular-nums` でそろえる. 単独では, `index.css` が Tailwind と色のトークンと一緒に読み込む
