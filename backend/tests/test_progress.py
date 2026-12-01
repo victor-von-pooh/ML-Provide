@@ -821,6 +821,41 @@ def test_done_shaky_result(client: TestClient, tmp_path: Path) -> None:
     assert get(client, A).json()["next"] is None
 
 
+def test_done_shaky_by_bad_experiment(
+    client: TestClient, tmp_path: Path
+) -> None:
+    """
+    推論した表では当てになる結果でも, 赤の実験から作った一式なら要約が
+    「当てになりません」に下がり, 進みがその結果の画面へ案内することを
+    確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    added = client.post("/api/samples").json()
+    project = tmp_path / "project"
+    place = make_run(project, added[0]["path"])
+    write_evaluation(place.parent, "trivial_test", [BAD_ROW])
+    save(tmp_path, A, example_problem("総菜を作る量"), project)
+    bundle = client.post("/api/bundles", json={"path": str(place)}).json()
+    write_result(tmp_path, "r1", "bundle_id", bundle["id"], amount_result(0.5))
+
+    # 結果の数 (ずれ 0.5 < 基準 1.0) だけなら当てになるので, 案内は
+    # 学習の評価にそろえて下げた要約による
+    body = get(client, A).json()
+    assert body["state"] == "done"
+    assert body["next"]["label"] == "当てにならない結果を確かめる"
+    assert body["next"]["path"] == "/results/r1"
+
+
 @pytest.mark.parametrize("name", [
     "zz", "AAAAAAAAAAAA", "aaaaaaaaaaaaa", "..", "a/b", "ａａａａａａａａａａａａ",
 ])
