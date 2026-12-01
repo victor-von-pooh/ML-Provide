@@ -158,7 +158,7 @@ export function BundlesPage() {
   const actions = (
     <>
       <Button icon={FlaskConical} disabled={samples.isPending} onClick={() => samples.mutate()}>
-        {samples.isPending ? '見本を学習しています…' : '見本の一式を入れる'}
+        {samples.isPending ? '見本を学習しています…' : '見本の推論パッケージを入れる'}
       </Button>
       <Button
         icon={ListChecks}
@@ -208,8 +208,8 @@ export function BundlesPage() {
       {needsTrain && (
         <Card tone="warning" className="mb-4">
           <p role="status" className="text-sm">
-            選んだ問題の推論の一式も, それを作った実験もありません. 推論には学習した結果が要るので,
-            先に
+            選んだ問題の推論パッケージも, それを作った実験もありません.
+            推論には学習した結果が必要なので, 先に
             {STAGE_NAMES.train}の段階で学習します.
           </p>
           {onStageChange !== undefined && (
@@ -219,10 +219,10 @@ export function BundlesPage() {
           )}
         </Card>
       )}
-      {busy && <Spinner label="推論の一式を確認しています" />}
+      {busy && <Spinner label="推論パッケージを確認しています" />}
       {nothingAdded && (
         <p role="status" className="mb-4 text-sm text-ink-2">
-          見本の一式は既に入っています.
+          見本の推論パッケージは既に入っています.
         </p>
       )}
       {samples.error && (
@@ -242,35 +242,36 @@ export function BundlesPage() {
             checked={!filtering}
             onChange={(event) => setShowAll(event.target.checked)}
           />
-          全ての一式を出す (出さなければ, 選んだ問題 {project} の一式だけ)
+          全ての推論パッケージを出す (出さなければ, 選んだ問題 {project} の推論パッケージだけ)
         </label>
       )}
       {bundles.isPending && <Spinner />}
       {bundles.error && <ErrorBox error={bundles.error} live={false} />}
       {bundles.data && (
-        <Card title="推論の一式" padded={false}>
+        <Card title="推論パッケージ" padded={false}>
           {bundles.data.length === 0 && (
             <div className="p-4">
-              <EmptyState icon={Package} title="推論の一式がありません" level={3}>
-                学習のスクリプトが作った一式 (inference.yaml を持つフォルダ)
+              <EmptyState icon={Package} title="推論パッケージがありません" level={3}>
+                学習のスクリプトが作った推論パッケージ (inference.yaml を持つフォルダ)
                 を実験の一覧か場所で登録するか, モデルの定義, データセット, 実験から作ります.
                 学習しないライブラリの学習済みのモデル (torchvision の ResNet18 など)
-                は「既製のモデルから作る」で作ります. 試すだけなら「見本の一式を入れる」で,
-                小さな見本のデータで学習した一式 (表の分類, 表の回帰, 時系列の先の予測, 文の分類)
-                を入れられます.
+                は「既製のモデルから作る」で作ります.
+                試すだけなら「見本の推論パッケージを入れる」で,
+                小さな見本のデータで学習した推論パッケージ (表の分類, 表の回帰, 時系列の先の予測,
+                文の分類) を入れられます.
               </EmptyState>
             </div>
           )}
           {shown && shown.length === 0 && hidden > 0 && (
             <p role="status" className="p-4 text-sm text-ink-2">
-              選んだ問題の一式がありません.
-              「全ての一式を出す」にチェックを入れると他の一式が出ます.
-              この問題の一式は「学習の結果から作る」か「実験の一覧から登録」で足せます.
+              選んだ問題の推論パッケージがありません.
+              「全ての推論パッケージを出す」にチェックを入れると他の推論パッケージが出ます.
+              この問題の推論パッケージは「学習の結果から作る」か「実験の一覧から登録」で足せます.
             </p>
           )}
           {shown && shown.length > 0 && (
             <table className="w-full text-sm">
-              <caption className="sr-only">登録した推論の一式</caption>
+              <caption className="sr-only">登録した推論パッケージ</caption>
               <thead className="text-xs text-ink-3">
                 <tr className="border-b border-line">
                   <th scope="col" className="px-4 py-2 text-left font-normal">
@@ -319,13 +320,14 @@ export function BundlesPage() {
       )}
       {shown && shown.length > 0 && hidden > 0 && (
         <p className="mt-2 text-xs text-ink-3">
-          選んだ問題の一式でないもの ({hidden.toLocaleString()} 件) は全ての一式を出すと出ます.
+          選んだ問題の推論パッケージでないもの ({hidden.toLocaleString()} 件)
+          は全ての推論パッケージを出すと出ます.
         </p>
       )}
       {dialog === 'register' && (
         <PathPicker
-          title="推論の一式を場所で登録"
-          description="inference.yaml を持つフォルダ (箱のアイコン) を選びます. 推論の一式はコピーせずに, 場所だけを覚えます."
+          title="推論パッケージを場所で登録"
+          description="inference.yaml を持つフォルダ (箱のアイコン) を選びます. 推論パッケージはコピーせずに, 場所だけを覚えます."
           pickFiles={false}
           onClose={() => setDialog(null)}
           onPick={(path) => {
@@ -336,7 +338,7 @@ export function BundlesPage() {
         />
       )}
       {dialog === 'verdict' && placed && (
-        <Dialog title="推論の一式を場所で登録" onClose={() => setDialog(null)}>
+        <Dialog title="推論パッケージを場所で登録" onClose={() => setDialog(null)}>
           <p className="break-all font-mono text-xs text-ink-3">{placed.path}</p>
           <p id="place-verdict" className="mb-4">
             <VerdictNote verdict={placed.verdict} />

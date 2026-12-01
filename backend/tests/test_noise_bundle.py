@@ -329,7 +329,7 @@ def test_noise_limits(
     for body in ({"count": 2}, {"seed": 1, "source": str(data["csv"])}):
         response = client.post(url, json=body)
         assert response.status_code == 400
-        assert "雑音だけの一式" in response.json()["detail"]
+        assert "ノイズだけの推論パッケージ" in response.json()["detail"]
 
     # 手順が雑音から始まらないか, 1 件の形が無い一式は作らない
     response = client.post("/api/bundles/create", json={

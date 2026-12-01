@@ -33,7 +33,7 @@ function resultWith(guard: BacktestGuard | null): Result {
       guard,
       sentences: [
         '過去の 30 行でたどり直した',
-        '守る指標「欠品の率」(足りなかった行の割合) は, この方針で 12.3 % (守る線は 10 % 以下. 守れなかった)',
+        'ガードレール指標「欠品の率」(足りなかった行の割合) は, この方針で 12.3 % (守る線は 10 % 以下. 守れなかった)',
       ],
     },
   }
@@ -49,7 +49,7 @@ function show(guard: BacktestGuard | null) {
   )
 }
 
-describe('たどり直しの守る指標', () => {
+describe('たどり直しのガードレール指標', () => {
   it('この方針の値, 守る線, 守れたかを % で並べ, 量の名前は出さない', () => {
     show({
       name: '欠品の率',
@@ -62,9 +62,9 @@ describe('たどり直しの守る指標', () => {
       kept: false,
       note: null,
     })
-    const box = screen.getByRole('group', { name: '守る指標' })
+    const box = screen.getByRole('group', { name: 'ガードレール指標' })
     expect(
-      within(box).getByText(/守る指標「欠品の率」 \(足りなかった行の割合\)/),
+      within(box).getByText(/ガードレール指標「欠品の率」 \(足りなかった行の割合\)/),
     ).toBeInTheDocument()
     expect(within(box).getByText('12.3 %')).toBeInTheDocument()
     expect(within(box).getByText('10 % 以下')).toBeInTheDocument()
@@ -85,7 +85,7 @@ describe('たどり直しの守る指標', () => {
       kept: null,
       note: '過去のデータでは数えられない. 課題の場で数える',
     })
-    const box = screen.getByRole('group', { name: '守る指標' })
+    const box = screen.getByRole('group', { name: 'ガードレール指標' })
     expect(within(box).getByText('対象外')).toBeInTheDocument()
     expect(within(box).getByText(/課題の場で数える/)).toBeInTheDocument()
     // 値と線の無い欄は「-」
@@ -96,8 +96,8 @@ describe('たどり直しの守る指標', () => {
     }
   })
 
-  it('問題の設定をつないでいなければ守る指標の欄は無い', () => {
+  it('問題の設定をつないでいなければガードレール指標の欄は無い', () => {
     show(null)
-    expect(screen.queryByRole('group', { name: '守る指標' })).toBeNull()
+    expect(screen.queryByRole('group', { name: 'ガードレール指標' })).toBeNull()
   })
 })

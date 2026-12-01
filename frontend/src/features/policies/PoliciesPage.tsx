@@ -33,9 +33,9 @@ export function PoliciesPage() {
   return (
     <>
       <PageHeader
-        title="方策の一式"
+        title="方策パッケージ"
         breadcrumb={<Crumbs />}
-        subtitle="強化学習で学習した方策. 観測を入れて, 守りを当てた行動を見ます"
+        subtitle="強化学習で学習した方策. 観測を入れて, 安全上の制約を当てた行動を見ます"
         actions={
           <>
             <Button
@@ -62,7 +62,7 @@ export function PoliciesPage() {
           </>
         }
       />
-      {register.isPending && <Spinner label="方策の一式を確認しています" />}
+      {register.isPending && <Spinner label="方策パッケージを確認しています" />}
       {register.error && (
         <div className="mb-4">
           <ErrorBox error={register.error} />
@@ -71,16 +71,16 @@ export function PoliciesPage() {
       {policies.isPending && <Spinner />}
       {policies.error && <ErrorBox error={policies.error} live={false} />}
       {policies.data?.length === 0 && (
-        <EmptyState icon={Bot} title="方策の一式がありません">
-          学習の基盤が書き出した方策の一式 (policy.json と policy.pt を持つ policy のフォルダ) を,
-          実験の一覧か場所で登録します. 方策は観測から行動と守りの結果を返すだけで,
+        <EmptyState icon={Bot} title="方策パッケージがありません">
+          学習の基盤が書き出した方策パッケージ (policy.json と policy.pt を持つ policy のフォルダ)
+          を, 実験の一覧か場所で登録します. 方策は観測から行動と安全上の制約の結果を返すだけで,
           環境や機械には触れません.
         </EmptyState>
       )}
       {policies.data && policies.data.length > 0 && (
         <Card padded={false}>
           <table className="w-full text-sm">
-            <caption className="sr-only">登録した方策の一式</caption>
+            <caption className="sr-only">登録した方策パッケージ</caption>
             <thead className="text-xs text-ink-3">
               <tr className="border-b border-line">
                 <th scope="col" className="px-4 py-2 text-left font-normal">
@@ -135,8 +135,8 @@ export function PoliciesPage() {
       )}
       {dialog === 'path' && (
         <PathPicker
-          title="方策の一式を場所で登録"
-          description="policy.json と policy.pt を持つフォルダを選びます. 方策の一式はコピーせずに, 場所だけを覚えます."
+          title="方策パッケージを場所で登録"
+          description="policy.json と policy.pt を持つフォルダを選びます. 方策パッケージはコピーせずに, 場所だけを覚えます."
           pickFiles={false}
           onClose={() => setDialog(null)}
           onPick={(path) => {

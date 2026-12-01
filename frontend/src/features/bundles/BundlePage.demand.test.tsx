@@ -114,7 +114,7 @@ function show() {
   )
 }
 
-describe('需要の一式の画面', () => {
+describe('需要の推論パッケージの画面', () => {
   beforeEach(() => {
     bundleProblem.mockReset()
     predict.mockReset()

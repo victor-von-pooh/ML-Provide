@@ -460,7 +460,7 @@ def progress_of(request: Request, problem_id: str) -> dict[str, Any]:
     infer = needs["infer"]
     if infer["needed"] is False:
         progress = progress_state(
-            "skip", "この問題では推論の一式は要りません"
+            "skip", "この問題では推論パッケージは必要ありません"
         )
         return progress
 
@@ -496,15 +496,15 @@ def progress_of(request: Request, problem_id: str) -> dict[str, Any]:
         with_bundles = bool(bundle_rows)
         if training and not (with_bundles or with_policies):
             progress = progress_state(
-                "blocked", "学習の結果 (推論の一式か方策の一式を持つ実験) が"
+                "blocked", "学習の結果 (推論パッケージか方策パッケージを持つ実験) が"
                 "ありません (学習・評価の段階で学習してください)", "train"
             )
             return progress
         # 実験の一覧と既製のモデルの対話の枠は経路で開けないので, 押す
         # ボタンの名前を理由に書き, 行き先は段階の頭
-        summary = "推論の一式をまだ作っていません"
+        summary = "推論パッケージをまだ作っていません"
         if training and with_bundles:
-            summary += " (学習の結果から作るか, 推論の一式を登録してください)"
+            summary += " (学習の結果から作るか, 推論パッケージを登録してください)"
             # 赤の実験しか無ければ, 判定を確かめてから選ぶことを伝える
             # (登録するかは利用者が決めるので誘いは消さない)
             detail = "学習した実験があります. 「実験の一覧から登録」で選びます"
@@ -516,19 +516,19 @@ def progress_of(request: Request, problem_id: str) -> dict[str, Any]:
         elif training:
             # 方策の実験の一覧は方策の一式の画面のボタンで開く
             summary = (
-                "方策の一式をまだ登録していません (方策の一式の「実験の一覧"
+                "方策パッケージをまだ登録していません (方策パッケージの「実験の一覧"
                 "から登録」で登録してください)"
             )
             step = next_step(
                 "実験の一覧から登録",
-                "「方策の一式」の「実験の一覧から登録」で選びます",
+                "「方策パッケージ」の「実験の一覧から登録」で選びます",
                 "/policies"
             )
         else:
             summary += " (既製のモデルなどから作れます)"
             step = next_step(
                 "既製のモデルから作る",
-                "学習は要りません. 「既製のモデルから作る」で作れます"
+                "学習は必要ありません. 「既製のモデルから作る」で作れます"
             )
         progress = progress_state("none", summary, step=step)
         return progress
@@ -537,16 +537,16 @@ def progress_of(request: Request, problem_id: str) -> dict[str, Any]:
     gapped = [entry for entry in linked if has_issue(request, entry)]
     if gapped:
         step = next_step(
-            "ずれた一式を確かめる", "問題の設定と食い違う一式があります",
+            "ずれた推論パッケージを確かめる", "問題の設定と食い違う推論パッケージがあります",
             f"/bundles/{gapped[-1]['id']}"
         )
         progress = progress_state(
-            "stale", f"問題とずれた推論の一式が {len(gapped)} 件あります (一式の"
+            "stale", f"問題とずれた推論パッケージが {len(gapped)} 件あります (推論パッケージの"
             "画面で確かめてください)", "problem", step
         )
         return progress
     progress = progress_state(
-        "done", f"推論の一式が {count} 件あります",
+        "done", f"推論パッケージが {count} 件あります",
         step=done_step(request, linked, origin, policies)
     )
 

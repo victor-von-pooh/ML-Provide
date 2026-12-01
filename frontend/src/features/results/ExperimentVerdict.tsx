@@ -18,7 +18,7 @@ export function HeldConclusion({ verdict, onShow }: { verdict: RunVerdict; onSho
         {verdict.text && <p>{verdict.text}</p>}
         {verdict.chance && <p className="text-sm text-ink-2">{verdict.chance}</p>}
         <p className="mt-2 text-sm text-ink-2">
-          この推論の一式は, 学習の評価で比べる相手を明らかに下回った実験から作ったため,
+          この推論パッケージは, 学習の評価で比べる相手を明らかに下回った実験から作ったため,
           結論を出していません.
         </p>
       </div>

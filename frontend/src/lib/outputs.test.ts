@@ -13,8 +13,8 @@ import {
   tableRowColumns,
 } from './outputs'
 
-describe('受け持ちと出力の形', () => {
-  it('版 2 までの一式と項目の無い説明は列の出力', () => {
+describe('役割と出力の形', () => {
+  it('版 2 までの推論パッケージと項目の無い説明は列の出力', () => {
     expect(isColumnOutput({})).toBe(true)
     expect(isColumnOutput({ column_output: true })).toBe(true)
     expect(isColumnOutput({ column_output: false })).toBe(false)
@@ -52,14 +52,14 @@ describe('受け持ちと出力の形', () => {
     }
     expect(placeText(record)).toBe('出どころ (org/model @ abc123) から読む')
     expect(licenseText(record)).toEqual({ text: 'cc-by-nc-4.0 (再配布できない)', warn: true })
-    expect(placeText({ node: 'a', place: 'bundle' })).toBe('推論の一式の重みにコピー済み')
+    expect(placeText({ node: 'a', place: 'bundle' })).toBe('推論パッケージの重みにコピー済み')
     expect(
       licenseText({ node: 'a', place: 'bundle', redistributable: true, license: 'mit' }),
     ).toEqual({ text: 'mit (再配布できる)', warn: false })
     expect(licenseText({ node: 'a', place: 'bundle' }).warn).toBe(true)
   })
 
-  it('版 2 のデータセットの一式の領域は, 番号でなく領域の値ごとの名前', () => {
+  it('版 2 のデータセットの推論パッケージの領域は, 番号でなく領域の値ごとの名前', () => {
     const output = { form: 'mask', classes: ['background', 'circle', 'square'] }
     expect(outputDetails(output, [0, 128, 255])).toEqual([
       '値ごとの名前 0: background, 128: circle, 255: square',
@@ -86,7 +86,7 @@ describe('受け持ちと出力の形', () => {
     expect(maskNames(undefined)).toEqual({})
   })
 
-  it('推論するデータの欄の名前は, 版 4 の一式なら入力の項目の種類から, 他は推論の一式の種類から', () => {
+  it('推論するデータの欄の名前は, 版 4 の推論パッケージなら入力の項目の種類から, 他は推論パッケージの種類から', () => {
     expect(sourceLabel('image')).toContain('画像のファイル')
     expect(sourceLabel('capture')).toContain('撮影のフォルダ')
     expect(sourceLabel('point_cloud')).toContain('点群のファイル')
@@ -180,7 +180,7 @@ describe('optionsText', () => {
 })
 
 describe('表の出力', () => {
-  it('推論の一式の説明は列の数と符号化した行の幅, 列ごとの型の文', () => {
+  it('推論パッケージの説明は列の数と符号化した行の幅, 列ごとの型の文', () => {
     const columns = [
       { name: 'x', type: 'number', mean: 10, std: 2, integer: false },
       { name: 'n', type: 'number', mean: 3, std: 1.5, integer: true },

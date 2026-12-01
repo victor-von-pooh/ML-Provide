@@ -58,11 +58,11 @@ describe('結果どうしの比べ', () => {
   const sections = compareSections([base, other])
 
   it('違う決め方と意思決定の値を目立たせ, 同じ値と時刻は目立たせない', () => {
-    expect(find(sections, '結論の決め方', '保留にする確信の下限')).toMatchObject({
+    expect(find(sections, '結論の決め方', '保留にする信頼度の下限')).toMatchObject({
       values: ['0.6', null],
       differs: true,
     })
-    expect(find(sections, '何を比べたか', '推論の一式')?.differs).toBe(false)
+    expect(find(sections, '何を比べたか', '推論パッケージ')?.differs).toBe(false)
     expect(find(sections, '何を比べたか', '時刻')?.differs).toBe(false)
     expect(find(sections, '意思決定', '行動 1 件の費用')).toMatchObject({
       values: ['10', '20'],
@@ -149,7 +149,7 @@ const learned = [
 ]
 const clusterBase: Result = {
   id: 'g1',
-  bundle: { name: '顧客の群', path: '/bundles/group' },
+  bundle: { name: '顧客のグループ', path: '/bundles/group' },
   bundle_id: 'gb',
   source: 'january.csv',
   created_at: '2026-01-01T00:00:00Z',
@@ -168,7 +168,7 @@ const clusterBase: Result = {
       { group: '全体', rows: 10, share: 1, stability: null, spend: 18, region: 'north (40 %)' },
     ] as unknown as NonNullable<Result['summary']>['groups'],
   },
-  sentences: ['10 行のうち 10 行を 3 個の群に割り当てた'],
+  sentences: ['10 行のうち 10 行を 3 個のグループに割り当てた'],
   overall_count: 1,
   columns: ['index', 'group', 'distance', 'spend', 'region'],
   grouping: { k: 3, columns: ['spend', 'region'], learned },
@@ -191,49 +191,52 @@ const clusterLater: Result = {
   },
 }
 
-describe('群分けの結果どうしの比べ', () => {
+describe('グループ分けの結果どうしの比べ', () => {
   const sections = compareSections([clusterBase, clusterLater])
   const titles = sections.map((s) => s.title)
 
-  it('結論の決め方, 判断の内訳, 意思決定の代わりに群の要約を並べる', () => {
+  it('結論の決め方, 判断の内訳, 意思決定の代わりにグループの要約を並べる', () => {
     expect(titles).not.toContain('結論の決め方')
     expect(titles).not.toContain('判断の内訳')
-    expect(titles).toContain('群の大きさ (件数, 割合, 学習のときの割合との差)')
+    expect(titles).toContain('グループの大きさ (件数, 割合, 学習のときの割合との差)')
     expect(titles).toContain('結果 1 からの割合の差')
-    expect(titles).toContain('群 0 の列の特徴')
+    expect(titles).toContain('グループ 0 の列の特徴')
     expect(titles).toContain('全体の列の特徴')
     expect(find(sections, '結論', '割り当てた行')?.values).toEqual(['10', '8'])
-    expect(find(sections, '結論', '群の数')?.values).toEqual(['3', '3'])
+    expect(find(sections, '結論', 'グループの数')?.values).toEqual(['3', '3'])
   })
 
-  it('群ごとの件数, 割合と学習のときとの差を並べ, 行の無い群も 0 件で出す', () => {
-    const title = '群の大きさ (件数, 割合, 学習のときの割合との差)'
-    const zero = find(sections, title, '群 0 (学習のとき 50.0%)')
+  it('グループごとの件数, 割合と学習のときとの差を並べ, 行の無いグループも 0 件で出す', () => {
+    const title = 'グループの大きさ (件数, 割合, 学習のときの割合との差)'
+    const zero = find(sections, title, 'グループ 0 (学習のとき 50.0%)')
     expect(zero?.values).toEqual([
       '5 件 (50.0%, 学習から ±0.0 ポイント)',
       '6 件 (75.0%, 学習から +25.0 ポイント (増えた))',
     ])
     expect(zero?.differs).toBe(true)
-    expect(find(sections, title, '群 2 (学習のとき 20.0%)')?.values[1]).toBe(
+    expect(find(sections, title, 'グループ 2 (学習のとき 20.0%)')?.values[1]).toBe(
       '0 件 (0.0%, 学習から -20.0 ポイント (減った))',
     )
   })
 
-  it('結果 1 からの差で増えた群と減った群が分かる', () => {
+  it('結果 1 からの差で増えたグループと減ったグループが分かる', () => {
     const title = '結果 1 からの割合の差'
-    expect(find(sections, title, '群 0')?.values).toEqual([null, '+25.0 ポイント (増えた)'])
-    expect(find(sections, title, '群 1')?.values).toEqual([null, '-5.0 ポイント (減った)'])
+    expect(find(sections, title, 'グループ 0')?.values).toEqual([null, '+25.0 ポイント (増えた)'])
+    expect(find(sections, title, 'グループ 1')?.values).toEqual([null, '-5.0 ポイント (減った)'])
     // 差が無い群は違う印を付けない
     const same = compareSections([clusterBase, { ...clusterBase, id: 'g3' }])
-    expect(find(same, title, '群 0')?.differs).toBe(false)
+    expect(find(same, title, 'グループ 0')?.differs).toBe(false)
   })
 
   it('列の特徴は数の列は平均, 種類の列は最も多い値で, 学習のときの値を添える', () => {
-    expect(find(sections, '群 0 の列の特徴', 'spend (平均) (学習のとき 10)')?.values).toEqual([
-      '11',
-      '12',
-    ])
-    const region = find(sections, '群 2 の列の特徴', 'region (最も多い値) (学習のとき east (90 %))')
+    expect(find(sections, 'グループ 0 の列の特徴', 'spend (平均) (学習のとき 10)')?.values).toEqual(
+      ['11', '12'],
+    )
+    const region = find(
+      sections,
+      'グループ 2 の列の特徴',
+      'region (最も多い値) (学習のとき east (90 %))',
+    )
     expect(region?.values).toEqual(['east (50 %)', null])
   })
 

@@ -30,7 +30,8 @@ export function DecisionEditor({
   if (types.length === 0) {
     return (
       <p className="text-xs text-ink-3">
-        この一式に使える意思決定の型はありません (量は回帰と予測, 選ぶと振り分けは 2 クラスの分類).
+        この推論パッケージに使える意思決定の型はありません (量は回帰と予測, 選ぶと振り分けは 2
+        クラスの分類).
       </p>
     )
   }
@@ -157,7 +158,7 @@ export function DecisionEditor({
               )}
               {item.choices && !item.optional && !form.values[item.key] && (
                 <p id={`${idBase}-${item.key}-hint`} className="mt-1 max-w-56 text-xs text-ink-3">
-                  選択肢から 1 つ選んでください (要ります)
+                  選択肢から 1 つ選んでください (必要です)
                 </p>
               )}
               {item.key === 'current' && form.type === 'quantity' && form.baseline && (

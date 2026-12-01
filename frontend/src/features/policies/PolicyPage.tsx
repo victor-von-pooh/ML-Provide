@@ -113,7 +113,7 @@ function ActCard({ id, spec }: { id: string; spec: PolicySpec }) {
             <span className="font-mono text-base font-semibold">{actionLabel(result.action)}</span>
           </p>
           <p>
-            <span className="text-ink-3">守り </span>
+            <span className="text-ink-3">安全上の制約 </span>
             <span className={result.status === 'ok' ? '' : 'font-medium text-warning-text'}>
               {STATUS_LABELS[result.status] ?? result.status}
             </span>
@@ -153,9 +153,9 @@ export function PolicyPage() {
     return (
       <PageStatus
         id={id}
-        thing="方策の一式"
+        thing="方策パッケージ"
         error={policy.error}
-        crumbs={[{ to: '/policies', label: '方策の一式' }]}
+        crumbs={[{ to: '/policies', label: '方策パッケージ' }]}
       />
     )
   }
@@ -166,13 +166,13 @@ export function PolicyPage() {
       <PageHeader
         title={data.name}
         subtitle={<span className="font-mono">{data.path}</span>}
-        breadcrumb={<Crumbs items={[{ to: '/policies', label: '方策の一式' }]} />}
+        breadcrumb={<Crumbs items={[{ to: '/policies', label: '方策パッケージ' }]} />}
         actions={
           <Button
             variant="danger"
             icon={Trash2}
             onClick={() => {
-              if (window.confirm('登録を外しますか (方策の一式のファイルは残ります)'))
+              if (window.confirm('登録を外しますか (方策パッケージのファイルは残ります)'))
                 remove.mutate()
             }}
           >
@@ -202,7 +202,7 @@ export function PolicyPage() {
               )}
             </dl>
           </Card>
-          <Card title="守り">
+          <Card title="安全上の制約">
             <GuardsList guards={spec.guards} />
           </Card>
           {data.ok && <ActCard id={data.id} spec={spec} />}

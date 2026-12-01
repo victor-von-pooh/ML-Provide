@@ -201,7 +201,7 @@ afterEach(() => {
 /** 学習が要るのに一式も一式を持つ実験も無い進み */
 const NEEDS_TRAIN: StageProgress = {
   state: 'blocked',
-  summary: '推論の一式も推論の一式を持つ実験もありません',
+  summary: '推論パッケージも推論パッケージを持つ実験もありません',
   back: 'train',
 }
 
@@ -239,7 +239,7 @@ describe('StageApp', () => {
     expect(screen.queryByRole('button', { name: '学習・評価の段階へ' })).not.toBeInTheDocument()
   })
 
-  it('進みが学習の足りない状態でなければ, 応答を読み終えても出さない', async () => {
+  it('進捗が学習の足りない状態でなければ, 応答を読み終えても出さない', async () => {
     const cases: (StageProgress | number)[] = [
       { state: 'none', summary: '', back: null },
       { state: 'blocked', summary: '', back: 'problem' },
@@ -250,14 +250,14 @@ describe('StageApp', () => {
     for (const progress of cases) {
       const fetchMock = stubApi(null, [BUNDLE], progress)
       renderStage({ project: 'aaaa', onStageChange: vi.fn() })
-      await screen.findByText(/選んだ問題の一式がありません/)
+      await screen.findByText(/選んだ問題の推論パッケージがありません/)
       await settled(fetchMock)
       expect(screen.queryByText(/学習・評価の段階で学習します/)).not.toBeInTheDocument()
       cleanup()
     }
   })
 
-  it('project が無ければ進みを読まず, 文も出さない', async () => {
+  it('project が無ければ進捗を読まず, 文も出さない', async () => {
     const fetchMock = stubApi(null, [BUNDLE], NEEDS_TRAIN)
     renderStage({ project: null, onStageChange: vi.fn() })
     await screen.findByRole('link', { name: '解約の予測' })
@@ -267,13 +267,13 @@ describe('StageApp', () => {
     )
   })
 
-  it('推論の一式を足したら進みを読み直し, 文が消える', async () => {
+  it('推論パッケージを足したら進捗を読み直し, 文が消える', async () => {
     let progress: StageProgress = NEEDS_TRAIN
     stubApi(null, [], () => progress)
     renderStage({ project: 'aaaa', onStageChange: vi.fn() })
     expect(await screen.findByText(/学習・評価の段階で学習します/)).toBeInTheDocument()
     progress = { state: 'none', summary: '', back: null }
-    fireEvent.click(screen.getByRole('button', { name: '見本の一式を入れる' }))
+    fireEvent.click(screen.getByRole('button', { name: '見本の推論パッケージを入れる' }))
     await waitFor(() =>
       expect(screen.queryByText(/学習・評価の段階で学習します/)).not.toBeInTheDocument(),
     )
@@ -298,7 +298,7 @@ describe('StageApp', () => {
     await screen.findByRole('link', { name: '解約の予測' })
     expect(screen.queryByText('ML-Provide')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /表示にする/ })).not.toBeInTheDocument()
-    expect(screen.getByRole('link', { name: '推論の一式' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '推論パッケージ' })).toBeInTheDocument()
   })
 
   it('単独ではアプリの名前と明暗の切り替えを出し, 切り替えで html のクラスを書く', async () => {
@@ -396,55 +396,57 @@ describe('StageApp', () => {
     expect(within(dialog).queryByRole('checkbox')).not.toBeInTheDocument()
   })
 
-  it('project を渡すと, 推論の一式の一覧をその問題をつないだ一式に絞り, 外せる', async () => {
+  it('project を渡すと, 推論パッケージの一覧をその問題をつないだ推論パッケージに絞り, 外せる', async () => {
     // 選んだ問題, 他の問題, 置き場の外の問題かつないでいない一式
     stubApi(null, [
-      { ...BUNDLE, id: 'b1', name: '一式 A', problem_id: 'aaaa' },
-      { ...BUNDLE, id: 'b2', name: '一式 B', problem_id: 'bbbb' },
-      { ...BUNDLE, id: 'b3', name: '一式 C', problem_id: null },
+      { ...BUNDLE, id: 'b1', name: '推論パッケージ A', problem_id: 'aaaa' },
+      { ...BUNDLE, id: 'b2', name: '推論パッケージ B', problem_id: 'bbbb' },
+      { ...BUNDLE, id: 'b3', name: '推論パッケージ C', problem_id: null },
       // 問題の実験から登録した一式 (問題はつないでいない)
-      { ...BUNDLE, id: 'b4', name: '一式 D', problem_id: null, problem_ids: ['aaaa'] },
+      { ...BUNDLE, id: 'b4', name: '推論パッケージ D', problem_id: null, problem_ids: ['aaaa'] },
     ])
     const view = renderStage({ project: 'aaaa' })
-    expect(await screen.findByRole('link', { name: '一式 A' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: '一式 D' })).toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: '一式 B' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: '一式 C' })).not.toBeInTheDocument()
-    expect(screen.getByText(/選んだ問題の一式でないもの \(2 件\)/)).toBeInTheDocument()
-    const all = screen.getByRole('checkbox', { name: /全ての一式を出す/ })
+    expect(await screen.findByRole('link', { name: '推論パッケージ A' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '推論パッケージ D' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: '推論パッケージ B' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: '推論パッケージ C' })).not.toBeInTheDocument()
+    expect(screen.getByText(/選んだ問題の推論パッケージでないもの \(2 件\)/)).toBeInTheDocument()
+    const all = screen.getByRole('checkbox', { name: /全ての推論パッケージを出す/ })
     expect(all).not.toBeChecked()
     fireEvent.click(all)
-    expect(screen.getByRole('link', { name: '一式 B' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: '一式 C' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '推論パッケージ B' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '推論パッケージ C' })).toBeInTheDocument()
     // 殻で選び直すとまた絞る (画面は移さない)
     view.rerenderWith({ project: 'bbbb' })
-    expect(screen.getByRole('link', { name: '一式 B' })).toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: '一式 A' })).not.toBeInTheDocument()
-    expect(screen.getByRole('checkbox', { name: /全ての一式を出す/ })).not.toBeChecked()
+    expect(screen.getByRole('link', { name: '推論パッケージ B' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: '推論パッケージ A' })).not.toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: /全ての推論パッケージを出す/ })).not.toBeChecked()
     // 外してから A → B → A と替えても, 外した状態は残らない
-    fireEvent.click(screen.getByRole('checkbox', { name: /全ての一式を出す/ }))
-    expect(screen.getByRole('link', { name: '一式 A' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('checkbox', { name: /全ての推論パッケージを出す/ }))
+    expect(screen.getByRole('link', { name: '推論パッケージ A' })).toBeInTheDocument()
     view.rerenderWith({ project: 'aaaa' })
-    expect(screen.getByRole('checkbox', { name: /全ての一式を出す/ })).not.toBeChecked()
-    expect(screen.queryByRole('link', { name: '一式 B' })).not.toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: /全ての推論パッケージを出す/ })).not.toBeChecked()
+    expect(screen.queryByRole('link', { name: '推論パッケージ B' })).not.toBeInTheDocument()
     view.rerenderWith({ project: 'bbbb' })
     view.rerenderWith({ project: 'aaaa' })
-    expect(screen.getByRole('checkbox', { name: /全ての一式を出す/ })).not.toBeChecked()
+    expect(screen.getByRole('checkbox', { name: /全ての推論パッケージを出す/ })).not.toBeChecked()
     // 選んだ問題の一式が無ければ, 無いことと出し方を知らせる
     view.rerenderWith({ project: 'cccc' })
-    expect(screen.getByRole('status')).toHaveTextContent('選んだ問題の一式がありません')
+    expect(screen.getByRole('status')).toHaveTextContent('選んだ問題の推論パッケージがありません')
     expect(window.location.pathname).toBe('/infer')
   })
 
-  it('project が null なら一式の一覧を絞らず, 絞りの欄も出さない', async () => {
+  it('project が null なら推論パッケージの一覧を絞らず, 絞りの欄も出さない', async () => {
     stubApi(null, [
-      { ...BUNDLE, id: 'b1', name: '一式 A', problem_id: 'aaaa' },
-      { ...BUNDLE, id: 'b3', name: '一式 C', problem_id: null },
+      { ...BUNDLE, id: 'b1', name: '推論パッケージ A', problem_id: 'aaaa' },
+      { ...BUNDLE, id: 'b3', name: '推論パッケージ C', problem_id: null },
     ])
     renderStage()
-    expect(await screen.findByRole('link', { name: '一式 A' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: '一式 C' })).toBeInTheDocument()
-    expect(screen.queryByRole('checkbox', { name: /全ての一式を出す/ })).not.toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: '推論パッケージ A' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '推論パッケージ C' })).toBeInTheDocument()
+    expect(
+      screen.queryByRole('checkbox', { name: /全ての推論パッケージを出す/ }),
+    ).not.toBeInTheDocument()
   })
 
   it('project を問題の設定の候補に渡し, 保存先の別の問題の設定をつなぐと知らせる', async () => {
@@ -474,7 +476,7 @@ describe('StageApp', () => {
     }
   })
 
-  it('推論の一式を作る欄の下書きは, 外されるときと project が替わるときに待たずに下書きに書く', async () => {
+  it('推論パッケージを作る欄の下書きは, 外されるときと project が替わるときに待たずに下書きに書く', async () => {
     stubApi()
     const view = renderStage({ project: 'aaaa' })
     fireEvent.click(await screen.findByRole('button', { name: '学習の結果から作る' }))
@@ -504,8 +506,8 @@ describe('StageApp', () => {
     expect(window.localStorage.getItem('ml-provide:drafts') ?? '{}').not.toContain('下書き')
   })
 
-  describe('開いている一式と選んだ問題の食い違い', () => {
-    const MISMATCH = '開いている一式は選んだ問題の物ではありません'
+  describe('開いている推論パッケージと選んだ問題の食い違い', () => {
+    const MISMATCH = '開いている推論パッケージは選んだ問題の物ではありません'
 
     /** 一覧を読んだ回数 */
     const listCalls = (fetchMock: ReturnType<typeof stubApi>) =>
@@ -513,12 +515,12 @@ describe('StageApp', () => {
         ([i, init]) => String(i) === '/api/infer/bundles' && (init?.method ?? 'GET') === 'GET',
       ).length
 
-    it('問題 A の一式を問題 B を選んで開くと, 文と推論の一式の一覧へのボタンを出す', async () => {
+    it('問題 A の推論パッケージを問題 B を選んで開くと, 文と推論パッケージの一覧へのボタンを出す', async () => {
       window.history.replaceState(null, '', '/infer/bundles/b1')
       const fetchMock = stubApi(null, [{ ...BUNDLE, problem_id: 'aaaa', problem_ids: ['aaaa'] }])
       renderStage({ project: 'bbbb' })
       expect(await screen.findByText(MISMATCH)).toBeVisible()
-      fireEvent.click(screen.getByRole('button', { name: '推論の一式の一覧へ' }))
+      fireEvent.click(screen.getByRole('button', { name: '推論パッケージの一覧へ' }))
       expect(window.location.pathname).toBe('/infer')
       expect(fetchMock).toHaveBeenCalled()
     })
@@ -526,7 +528,7 @@ describe('StageApp', () => {
     it.each([
       ['つないだ問題', { problem_id: 'aaaa', problem_ids: [] }],
       ['出どころ', { problem_id: null, problem_ids: ['aaaa'] }],
-    ])('同じ問題の一式 (%s) では出さない', async (_name, row) => {
+    ])('同じ問題の推論パッケージ (%s) では出さない', async (_name, row) => {
       window.history.replaceState(null, '', '/infer/bundles/b1')
       const fetchMock = stubApi(null, [{ ...BUNDLE, ...row }])
       const view = renderStage({ project: 'aaaa' })
@@ -566,7 +568,7 @@ describe('StageApp', () => {
       expect(await screen.findByText(MISMATCH)).toBeVisible()
       // 一覧へ移って読み直しを失敗させ (retry の後に isError), 一式の画面へ戻る
       fail = true
-      fireEvent.click(screen.getByRole('button', { name: '推論の一式の一覧へ' }))
+      fireEvent.click(screen.getByRole('button', { name: '推論パッケージの一覧へ' }))
       await waitFor(() => expect(listCalls(fetchMock as never)).toBe(3), { timeout: 4000 })
       await act(async () => {
         window.history.back()

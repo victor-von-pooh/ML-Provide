@@ -47,7 +47,7 @@ export function fromForm(
     const floor = parseNumber(form.minConfidence)
     if (floor !== null) {
       if (Number.isNaN(floor) || floor < 0 || floor > 1)
-        problems.push('確信の下限は 0 から 1 の数にしてください')
+        problems.push('信頼度の下限は 0 から 1 の数にしてください')
       rules.min_confidence = floor
     }
     // 陽性は 2 クラスの分類だけ
@@ -57,7 +57,7 @@ export function fromForm(
         problems.push('陽性とする確率は 0 から 1 の数にしてください')
       rules.positive = form.positive
       rules.threshold = threshold
-      if (floor !== null) problems.push('陽性のクラスと確信の下限は一緒に使えません')
+      if (floor !== null) problems.push('陽性のクラスと信頼度の下限は一緒に使えません')
     }
   } else if (form.bands.length > 0) {
     const bands: Band[] = form.bands.map((band, index) => {

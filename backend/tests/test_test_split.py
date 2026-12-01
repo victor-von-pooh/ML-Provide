@@ -280,7 +280,7 @@ def test_predict_test_split(client: TestClient, tmp_path: Path) -> None:
     response = client.post(f"/api/results/{result['id']}/remeasure",
                            json={"write": False})
     assert response.status_code == 400
-    assert "記録した分割のデータセットを推論の一式の実験から見つけられません" in (
+    assert "記録した分割のデータセットを推論パッケージの実験から見つけられません" in (
         response.json()["detail"]
     )
     moved.rename(dataset)

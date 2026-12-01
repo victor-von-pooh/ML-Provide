@@ -18,15 +18,15 @@ export function ResultsPage() {
     <>
       <PageHeader
         title="結果"
-        subtitle="推論した結果. 推論の一式を消しても結果は残ります"
+        subtitle="推論した結果. 推論パッケージを消しても結果は残ります"
         breadcrumb={<Crumbs />}
       />
       <div className="flex flex-col gap-4">
         <CompareResultsCard
-          title="推論の一式の結果"
+          title="推論パッケージの結果"
           results={results}
           showBundle
-          hint={`同じ一式か同じ入力のファイルの結果を 2 つから ${MAX_COMPARE} つ選ぶと, 結論, 判断の内訳, 意思決定を並べて比べます.`}
+          hint={`同じ推論パッケージか同じ入力のファイルの結果を 2 つから ${MAX_COMPARE} つ選ぶと, 結論, 判断の内訳, 意思決定を並べて比べます.`}
         />
         <Card title="方策の結果">
           {policies.isPending && <Spinner />}

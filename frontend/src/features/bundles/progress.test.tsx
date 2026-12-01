@@ -348,17 +348,17 @@ async function calledOnce(onProgressChange: ReturnType<typeof vi.fn>) {
 }
 
 describe('段階の物が変わったときの onProgressChange', () => {
-  it('見本の一式を入れると 1 度呼び, 足した一式が無ければ呼ばない', async () => {
+  it('見本の推論パッケージを入れると 1 度呼び, 足した推論パッケージが無ければ呼ばない', async () => {
     A.addSamples.mockResolvedValueOnce([BUNDLE]).mockResolvedValueOnce([])
     const onProgressChange = renderIn(<BundlesPage />, '/', '/')
-    fireEvent.click(await screen.findByRole('button', { name: '見本の一式を入れる' }))
+    fireEvent.click(await screen.findByRole('button', { name: '見本の推論パッケージを入れる' }))
     await calledOnce(onProgressChange)
-    fireEvent.click(screen.getByRole('button', { name: '見本の一式を入れる' }))
+    fireEvent.click(screen.getByRole('button', { name: '見本の推論パッケージを入れる' }))
     await screen.findByText(/既に入っています/)
     expect(onProgressChange).toHaveBeenCalledTimes(1)
   })
 
-  it('既製のモデルから一式を作ると 1 度呼ぶ', async () => {
+  it('既製のモデルから推論パッケージを作ると 1 度呼ぶ', async () => {
     const onProgressChange = renderIn(<BundlesPage />, '/', '/')
     fireEvent.click(await screen.findByRole('button', { name: '既製のモデルから作る' }))
     await screen.findByText('1 種類')
@@ -366,7 +366,7 @@ describe('段階の物が変わったときの onProgressChange', () => {
     await calledOnce(onProgressChange)
   })
 
-  it('学習の結果から一式を作ると 1 度呼ぶ', async () => {
+  it('学習の結果から推論パッケージを作ると 1 度呼ぶ', async () => {
     A.createBundle.mockResolvedValue(BUNDLE)
     const onProgressChange = renderIn(<BundlesPage />, '/', '/')
     fireEvent.click(await screen.findByRole('button', { name: '学習の結果から作る' }))
@@ -394,7 +394,7 @@ describe('段階の物が変わったときの onProgressChange', () => {
     expect(A.registerBundle).toHaveBeenCalled()
   })
 
-  it('選んだ問題の実験から登録すると問題へつなぎ, つないだ旨と進みの読み直しが出る', async () => {
+  it('選んだ問題の実験から登録すると問題へつなぎ, つないだ旨と進捗の読み直しが出る', async () => {
     A.registerBundle.mockResolvedValue({ ...BUNDLE, problem: '/p/aaaa/problem.yaml' })
     const onProgressChange = renderIn(<BundlesPage />, '/', '/', 'aaaa')
     await waitFor(() => expect(A.progress).toHaveBeenCalledTimes(1))
@@ -416,7 +416,7 @@ describe('段階の物が変わったときの onProgressChange', () => {
     renderIn(<BundlesPage />, '/', '/', 'aaaa')
     fireEvent.click(await screen.findByRole('button', { name: '実験の一覧から登録' }))
     expect(
-      await screen.findByText(/選んだ問題 解約の予測 の実験から登録した一式は/),
+      await screen.findByText(/選んだ問題 解約の予測 の実験から登録した推論パッケージは/),
     ).toBeInTheDocument()
     expect(screen.getByLabelText(/選んだ問題 解約の予測の実験だけ/)).toBeInTheDocument()
     expect(screen.queryByText(/選んだ問題 aaaa/)).toBeNull()
@@ -429,12 +429,12 @@ describe('段階の物が変わったときの onProgressChange', () => {
     renderIn(<BundlesPage />, '/', '/', 'cccc')
     fireEvent.click(await screen.findByRole('button', { name: '実験の一覧から登録' }))
     expect(
-      await screen.findByText(/選んだ問題 別の問題 の実験から登録した一式は/),
+      await screen.findByText(/選んだ問題 別の問題 の実験から登録した推論パッケージは/),
     ).toBeInTheDocument()
     expect(screen.queryByText(/選んだ問題 解約の予測 の実験から/)).toBeNull()
   })
 
-  it('つないでいない一式の画面は, つなぐまで古さを判定しないことを書く', async () => {
+  it('つないでいない推論パッケージの画面は, つなぐまで古さを判定しないことを書く', async () => {
     renderIn(<BundlePage />, '/bundles/:id', '/bundles/b1')
     expect(
       await screen.findByText(/つなぐまでは, 問題の設定を直しても推論の段階が古いと判定されません/),
@@ -454,7 +454,9 @@ describe('段階の物が変わったときの onProgressChange', () => {
     const other = renderIn(<BundlesPage />, '/', '/', 'bbbb')
     fireEvent.click(await screen.findByRole('button', { name: '実験の一覧から登録' }))
     // 違う問題 (aaaa) の実験の行も出て, つなぐ文が選んだ問題 bbbb を指す
-    expect(await screen.findByText(/選んだ問題 bbbb の実験から登録した一式は/)).toBeInTheDocument()
+    expect(
+      await screen.findByText(/選んだ問題 bbbb の実験から登録した推論パッケージは/),
+    ).toBeInTheDocument()
     fireEvent.click(await screen.findByRole('button', { name: '解約の予測 (run/1) を登録' }))
     // 一式の画面に移った後 (肯定) に, つないだ旨が無いことを確かめる
     await screen.findByRole('heading', { level: 1, name: '解約の予測' })
@@ -492,7 +494,7 @@ describe('段階の物が変わったときの onProgressChange', () => {
     await calledOnce(onProgressChange)
   })
 
-  it('場所で選んだ一式の元の実験が赤なら, 判定と「承知の上で登録する」を出してから登録する', async () => {
+  it('場所で選んだ推論パッケージの元の実験が赤なら, 判定と「承知の上で登録する」を出してから登録する', async () => {
     A.placeVerdict.mockResolvedValue({
       experiment: '/b/run',
       verdict: {
@@ -515,7 +517,7 @@ describe('段階の物が変わったときの onProgressChange', () => {
     fireEvent.click(await within(picker).findByRole('button', { name: 'このフォルダを選ぶ' }))
     fireEvent.click(within(picker).getByRole('button', { name: '選ぶ' }))
     // 登録せずに, 判定と「承知の上で登録する」を出す
-    const dialog = await screen.findByRole('dialog', { name: '推論の一式を場所で登録' })
+    const dialog = await screen.findByRole('dialog', { name: '推論パッケージを場所で登録' })
     expect(A.placeVerdict).toHaveBeenCalledWith('/b')
     expect(dialog).toHaveTextContent('比べる相手を明らかに下回りました')
     expect(dialog).toHaveTextContent('いつも「no」と答えるだけで 75.0% 当たります.')
@@ -527,7 +529,7 @@ describe('段階の物が変わったときの onProgressChange', () => {
     expect(A.registerBundle).toHaveBeenCalledWith('/b', undefined, undefined)
   })
 
-  it('場所で選んだ一式の元の実験が黄なら, 注意を添えて「登録」を出す', async () => {
+  it('場所で選んだ推論パッケージの元の実験が黄なら, 注意を添えて「登録」を出す', async () => {
     A.placeVerdict.mockResolvedValue({
       experiment: '/b/run',
       verdict: {
@@ -546,13 +548,13 @@ describe('段階の物が変わったときの onProgressChange', () => {
     const picker = await screen.findByRole('dialog')
     fireEvent.click(await within(picker).findByRole('button', { name: 'このフォルダを選ぶ' }))
     fireEvent.click(within(picker).getByRole('button', { name: '選ぶ' }))
-    const dialog = await screen.findByRole('dialog', { name: '推論の一式を場所で登録' })
+    const dialog = await screen.findByRole('dialog', { name: '推論パッケージを場所で登録' })
     expect(dialog).toHaveTextContent('注意: 比べる相手と差があるとは言えません')
     fireEvent.click(within(dialog).getByRole('button', { name: '登録' }))
     await waitFor(() => expect(A.registerBundle).toHaveBeenCalledWith('/b', undefined, undefined))
   })
 
-  it('場所で選んだ一式の判定を読めなければ, 判定を出さずにそのまま登録する', async () => {
+  it('場所で選んだ推論パッケージの判定を読めなければ, 判定を出さずにそのまま登録する', async () => {
     A.placeVerdict.mockRejectedValue(new Error('読めません'))
     renderIn(<BundlesPage />, '/', '/')
     fireEvent.click(await screen.findByRole('button', { name: '場所で登録' }))
@@ -560,7 +562,7 @@ describe('段階の物が変わったときの onProgressChange', () => {
     fireEvent.click(await within(picker).findByRole('button', { name: 'このフォルダを選ぶ' }))
     fireEvent.click(within(picker).getByRole('button', { name: '選ぶ' }))
     await waitFor(() => expect(A.registerBundle).toHaveBeenCalledWith('/b', undefined, undefined))
-    expect(screen.queryByRole('dialog', { name: '推論の一式を場所で登録' })).toBeNull()
+    expect(screen.queryByRole('dialog', { name: '推論パッケージを場所で登録' })).toBeNull()
   })
 
   it('場所で登録の対話の「移動」のボタンで打ったパスを開き, 変換の確定の Enter では開かない', async () => {
@@ -578,7 +580,7 @@ describe('段階の物が変わったときの onProgressChange', () => {
     await waitFor(() => expect(A.browse).toHaveBeenCalledWith('/c'))
   })
 
-  it('推論の一式の登録を外す (消す) と 1 度呼ぶ', async () => {
+  it('推論パッケージの登録を外す (消す) と 1 度呼ぶ', async () => {
     const onProgressChange = renderIn(<BundlePage />, '/bundles/:id', '/bundles/b1')
     fireEvent.click(await screen.findByRole('button', { name: '消す' }))
     await calledOnce(onProgressChange)
@@ -611,20 +613,20 @@ describe('段階の物が変わったときの onProgressChange', () => {
     await calledOnce(onProgressChange)
   })
 
-  it('外れ方を推論の一式に書き戻すと 1 度呼ぶが, 確かめるだけでは呼ばない', async () => {
+  it('外れ方を推論パッケージに書き戻すと 1 度呼ぶが, 確かめるだけでは呼ばない', async () => {
     const onProgressChange = renderIn(
       <RemeasureCard result={RESULT} bundleAlive forecastable={false} groupColumns={[]} />,
       '/',
       '/',
     )
     fireEvent.click(screen.getByRole('button', { name: '確認する' }))
-    await screen.findByRole('button', { name: '推論の一式に書き戻す' })
+    await screen.findByRole('button', { name: '推論パッケージに書き戻す' })
     expect(onProgressChange).not.toHaveBeenCalled()
-    fireEvent.click(screen.getByRole('button', { name: '推論の一式に書き戻す' }))
+    fireEvent.click(screen.getByRole('button', { name: '推論パッケージに書き戻す' }))
     await calledOnce(onProgressChange)
   })
 
-  it('方策の一式を登録すると 1 度呼び, 外すと 1 度呼ぶ', async () => {
+  it('方策パッケージを登録すると 1 度呼び, 外すと 1 度呼ぶ', async () => {
     const registered = renderIn(<PoliciesPage />, '/', '/')
     fireEvent.click(await screen.findByRole('button', { name: '実験の一覧から登録' }))
     fireEvent.click(await screen.findByRole('button', { name: '解約の予測 (run/1) を登録' }))
@@ -649,7 +651,7 @@ describe('段階の物が変わったときの onProgressChange', () => {
     expect(await screen.findByText('移った先')).toBeInTheDocument()
   })
 
-  it('並べる一式で並べると 1 度呼ぶ', async () => {
+  it('ランキングの推論パッケージで並べると 1 度呼ぶ', async () => {
     A.bundleDescribed.current = RANK_BUNDLE
     A.predict.mockResolvedValue({ id: 'r1' })
     const onProgressChange = renderIn(<BundlePage />, '/bundles/:id', '/bundles/b1')
@@ -661,7 +663,7 @@ describe('段階の物が変わったときの onProgressChange', () => {
     expect(A.predict).toHaveBeenCalledWith('b1', expect.objectContaining({ users: ['u1'] }))
   })
 
-  it('探す一式で探すと 1 度呼ぶ', async () => {
+  it('探す推論パッケージで探すと 1 度呼ぶ', async () => {
     A.bundleDescribed.current = SEARCH_BUNDLE
     A.predict.mockResolvedValue({ id: 'r1' })
     const onProgressChange = renderIn(<BundlePage />, '/bundles/:id', '/bundles/b1')

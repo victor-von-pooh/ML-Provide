@@ -120,7 +120,7 @@ describe('元のデータセットのテスト用の分割', () => {
     expect(body).not.toHaveProperty('dataset')
   })
 
-  it('見つからない実験の一式は, 選び方を出さずに理由を添える', async () => {
+  it('見つからない実験の推論パッケージは, 選び方を出さずに理由を添える', async () => {
     shownSplit = {
       ...found,
       split: null,

@@ -9,14 +9,14 @@ import { formatNumber, formatValue } from './format'
 
 /** 効果の決め方の日本語の名前 */
 export const LEARNER_LABELS: Record<string, string> = {
-  t_learner: '処置の群と対照の群の 2 つの予測の差 (T-learner)',
+  t_learner: '処置群と対照群の 2 つの予測の差 (T-learner)',
   s_learner: '処置の列を入力の終わりに足した 1 つの予測の差 (S-learner)',
 }
 
 /** 効果の決め方ごとの, 処置したときとしないときの予測の出し方 */
 export const LEARNER_TEXTS: Record<string, string> = {
   t_learner:
-    '処置したときの予測は処置の群の行で学んだ予測, しないときの予測は対照の群の行で学んだ予測です',
+    '処置したときの予測は処置群の行で学んだ予測, しないときの予測は対照群の行で学んだ予測です',
   s_learner:
     '処置したときの予測は処置の列を 1 に, しないときの予測は 0 にして入力の終わりに足した 1 つの予測です',
 }
@@ -34,7 +34,7 @@ export function modelText(uplift: UpliftInfo): string {
   const input = uplift.input ? `${uplift.input} ` : ''
   if (uplift.learner === 's_learner') {
     const output = uplift.output ?? 'outcome'
-    return `入力 ${input}の幅 ${columns + 1} (見積もりに使う列 ${columns} と処置の列 ${uplift.treatment} の 1. 処置の列には推論の一式が 1 と 0 を入れます). 出力は結果の予測 ${output} の 1 つで, 処置の列を 1 と 0 にして 2 回予測します`
+    return `入力 ${input}の幅 ${columns + 1} (見積もりに使う列 ${columns} と処置の列 ${uplift.treatment} の 1. 処置の列には推論パッケージが 1 と 0 を入れます). 出力は結果の予測 ${output} の 1 つで, 処置の列を 1 と 0 にして 2 回予測します`
   }
   const treated = uplift.treated ?? 'treated'
   const control = uplift.control ?? 'control'
@@ -64,7 +64,7 @@ export function effectText(outcome: string | null | undefined): string {
 
 /** 処置の群と対照の群の説明 */
 export const GROUPS_TEXT =
-  '処置の群は学習の記録で処置した行 (配った顧客), 対照の群は処置しなかった行 (配らなかった顧客) です. 効果は 2 つの群の結果の違いから学んだ見積もりです'
+  '処置群は学習の記録で処置した行 (配った顧客), 対照群は処置しなかった行 (配らなかった顧客) です. 効果は 2 つのグループの結果の違いから学んだ見積もりです'
 
 /** 前提の文 (無作為に配った記録を前提にした見積もり) */
 export const PREMISE_TEXT =
@@ -72,11 +72,11 @@ export const PREMISE_TEXT =
 
 /** Qini の曲線と係数の説明 */
 export const QINI_TEXT =
-  'Qini の曲線は効果の高い順に配る行を増やしたときの, 配ったことで増えた結果の積み上げです (上位の処置の群の結果の和 − 対照の群の結果の和 × 処置の群の行の数 / 対照の群の行の数). 点線はでたらめに配ったときの線です. Qini の係数は曲線とでたらめの線の間の面積を理想の並びの面積で割った値で, 1 に近いほど効果の高い行を上に並べられています (0 はでたらめと同じ)'
+  'Qini の曲線は効果の高い順に配る行を増やしたときの, 配ったことで増えた結果の積み上げです (上位の処置群の結果の和 − 対照群の結果の和 × 処置群の行の数 / 対照群の行の数). 点線はでたらめに配ったときの線です. Qini の係数は曲線とでたらめの線の間の面積を理想の並びの面積で割った値で, 1 に近いほど効果の高い行を上に並べられています (0 はでたらめと同じ)'
 
 /** 上位 K 割の効果の差の説明 */
 export function liftText(k: number | null): string {
-  return `${topText(k)} の効果の差は効果の高い${topText(k)} の行のうち, 処置の群の結果の平均 − 対照の群の結果の平均です`
+  return `${topText(k)} の効果の差は効果の高い${topText(k)} の行のうち, 処置群の結果の平均 − 対照群の結果の平均です`
 }
 
 /** 効果の一式で使えないものの文 */
@@ -85,7 +85,7 @@ export const UPLIFT_UNSUPPORTED =
 
 /** 問題の欄が無い理由 */
 export const UPLIFT_NO_PROBLEM =
-  '配る数の上限の既定と効果の決め方は推論の一式が実験からコピーして持つので, 問題はつなぎません'
+  '配る数の上限の既定と効果の決め方は推論パッケージが実験からコピーして持つので, 問題はつなぎません'
 
 /** 上位 K 割を「上位 30 %」のように % で書く (K が分からなければ割合を書かずに「上位 K 割」) */
 export function topText(k: number | null): string {

@@ -69,7 +69,7 @@ const unknown: RunVerdict = {
   title: '判定できません',
   text: null,
   chance: null,
-  reason: '推論の一式の元の学習の結果 (実験) をたどれません',
+  reason: '推論パッケージの元の学習の結果 (実験) をたどれません',
   split: null,
   rows: null,
   p_value: null,

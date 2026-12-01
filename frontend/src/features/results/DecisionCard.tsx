@@ -132,9 +132,9 @@ function GuardBox({ guard }: { guard: BacktestGuard }) {
   const tone =
     guard.kept === true ? 'text-good-text' : guard.kept === false ? 'text-critical-text' : ''
   return (
-    <div aria-label="守る指標" role="group" className="mb-2 text-sm">
+    <div aria-label="ガードレール指標" role="group" className="mb-2 text-sm">
       <p className="mb-1 text-xs font-semibold text-ink-2">
-        守る指標「{guard.name}」{guard.description && ` (${guard.description})`}
+        ガードレール指標「{guard.name}」{guard.description && ` (${guard.description})`}
       </p>
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-0.5">
         <dt>この方針での値</dt>

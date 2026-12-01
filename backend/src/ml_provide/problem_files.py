@@ -161,20 +161,20 @@ def linked_guard(
         problem = read_problem(path)
     except HTTPException as error:
         return None, (
-            "つないだ問題を読めないので, 守る指標は数えていません "
+            "つないだ問題を読めないので, ガードレール指標は数えていません "
             f"({error.detail})"
         )
     created = entry.get("problem_created")
     if created and str(problem.get("created_at")) != created:
         return None, (
             "つないだ問題のファイルが別の問題で上書きされているので, "
-            "守る指標は数えていません"
+            "ガードレール指標は数えていません"
         )
     try:
         name = ml_quest.active_value(problem, "issue.guard.name")
     except SHAPE_ERRORS:
         return None, (
-            "つないだ問題の形が崩れているので, 守る指標は数えて"
+            "つないだ問題の形が崩れているので, ガードレール指標は数えて"
             "いません"
         )
     if not isinstance(name, str) or not name.strip():
@@ -185,9 +185,9 @@ def linked_guard(
         stages = ml_quest.handoff(problem)
     except SHAPE_ERRORS as error:
         raise HTTPException(
-            400, f"つないだ問題の守る指標「{name.strip()}」を数える"
+            400, f"つないだ問題のガードレール指標「{name.strip()}」を数える"
             f"には, 問題を推論に渡せる形に直してください ({error}). "
-            "守る指標を数えずにたどり直すなら, 推論の一式の画面でつなぎを外して"
+            "ガードレール指標を数えずにたどり直すなら, 推論パッケージの画面でつなぎを外して"
             "ください"
         ) from error
     found = (stages.get("inference") or {}).get("guard")

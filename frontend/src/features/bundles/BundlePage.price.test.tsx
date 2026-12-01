@@ -114,7 +114,7 @@ function show() {
   )
 }
 
-describe('値段の一式の画面', () => {
+describe('値段の推論パッケージの画面', () => {
   beforeEach(() => {
     bundleProblem.mockReset()
     predict.mockReset()
@@ -168,13 +168,15 @@ describe('値段の一式の画面', () => {
     fireEvent.change(candidates, { target: { value: '0.1, 0.2' } })
     expect(candidates).toHaveAccessibleDescription(expect.stringContaining('今の値段 (0) を含めて'))
     expect(candidates).toHaveAttribute('aria-invalid', 'true')
-    expect(screen.getByText('この一式の既定は -10 %, 0 %, +10 %, +20 %')).toBeInTheDocument()
+    expect(
+      screen.getByText('この推論パッケージの既定は -10 %, 0 %, +10 %, +20 %'),
+    ).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '推論する' })).toBeDisabled()
     fireEvent.change(candidates, { target: { value: '-0.05, 0, 0.05, 0.2' } })
     fireEvent.change(limit, { target: { value: '' } })
     expect(limit).toHaveAccessibleDescription(expect.stringContaining('省けません'))
     expect(limit).toHaveAttribute('aria-invalid', 'true')
-    expect(screen.getByText('この一式の既定は ±10 % (省けません)')).toBeInTheDocument()
+    expect(screen.getByText('この推論パッケージの既定は ±10 % (省けません)')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '推論する' })).toBeDisabled()
     fireEvent.change(limit, { target: { value: '0.2' } })
     expect(screen.queryByText(/上限を超える候補 .* は選びません/)).not.toBeInTheDocument()

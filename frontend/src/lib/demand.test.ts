@@ -13,7 +13,7 @@ import {
   tauOf,
 } from './demand'
 
-describe('需要の一式の欄と言葉', () => {
+describe('需要の推論パッケージの欄と言葉', () => {
   it('損の欄を正の数で読む', () => {
     expect(parseCost('3', '品切れの損')).toEqual({ value: 3, problem: null })
     expect(parseCost(' 0.5 ', '品切れの損')).toEqual({ value: 0.5, problem: null })

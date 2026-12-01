@@ -67,7 +67,7 @@ export function ProblemCard({
               問題を問題の設定の段階で直すと, 次にこの画面を開いたときから使います.
             </p>
           ) : (
-            <p className="text-xs text-ink-2">受け持ち: {linked.role}</p>
+            <p className="text-xs text-ink-2">役割: {linked.role}</p>
           )}
           <p className={linked.handled ? undefined : 'text-warning-text'}>{linked.text}</p>
           {linked.basis ? (
@@ -82,7 +82,7 @@ export function ProblemCard({
           )}
           {linked.issues.length > 0 && (
             <ul
-              aria-label="推論の一式との食い違い"
+              aria-label="推論パッケージとの食い違い"
               className="list-disc pl-5 text-xs text-warning-text"
             >
               {linked.issues.map((text) => (
@@ -98,7 +98,7 @@ export function ProblemCard({
         <div className="space-y-2">
           <ErrorBox
             live={false}
-            error={`${state.error ?? '問題を読めません'}. 問題のファイルを確かめてください. 推論の既定はこの一式の既定値に戻しています`}
+            error={`${state.error ?? '問題を読めません'}. 問題のファイルを確かめてください. 推論の既定はこの推論パッケージの既定値に戻しています`}
           />
           <p className="truncate font-mono text-xs text-ink-3" title={state.path}>
             {state.path}
@@ -114,16 +114,16 @@ export function ProblemCard({
         >
           <p className="text-xs text-ink-3">
             {readyModel
-              ? '問題 (作り方が既製のモデルをそのままの問題) をつなぐと, 結論の決め方を問題の今の値で既定にし, 決めておいた出どころ, モデル, 重み, 重みのハッシュ値と推論の一式との食い違いを出します (意思決定は使えません).'
-              : '問題 (問題の設定の段階の problem.yaml) をつなぐと, 損得と結論の決め方を問題の今の値で既定にし, 損得の根拠と推論の一式との食い違いを出します.'}{' '}
+              ? '問題 (作り方が既製のモデルをそのままの問題) をつなぐと, 結論の決め方を問題の今の値で既定にし, 決めておいた出どころ, モデル, 重み, 重みのハッシュ値と推論パッケージとの食い違いを出します (意思決定は使えません).'
+              : '問題 (問題の設定の段階の problem.yaml) をつなぐと, 損得と結論の決め方を問題の今の値で既定にし, 損得の根拠と推論パッケージとの食い違いを出します.'}{' '}
             つなぐまでは, 問題の設定を直しても推論の段階が古いと判定されません.
           </p>
           {hint && (
             <div className="rounded-lg border border-line p-3 text-xs">
               <p className="text-ink-2">
                 {state.hint_project
-                  ? '推論の一式の上のフォルダに問題が無いので, 選んだ問題を候補にしました.'
-                  : '推論の一式の上のフォルダに問題がありました.'}
+                  ? '推論パッケージの上のフォルダに問題が無いので, 選んだ問題を候補にしました.'
+                  : '推論パッケージの上のフォルダに問題がありました.'}
               </p>
               {state.hint_note && <p className="mt-1 text-ink-2">{state.hint_note}</p>}
               <p id="problem-hint" className="mt-1 truncate font-mono text-ink-3" title={hint}>

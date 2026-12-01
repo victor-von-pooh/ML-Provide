@@ -7,7 +7,7 @@ import {
   triageSummary,
 } from './anomaly'
 
-describe('異常の度合いの欄と結果', () => {
+describe('異常スコアの欄と結果', () => {
   it('件数の上限は 1 から 1000 の整数だけ', () => {
     expect(capacityProblem('3')).toBeNull()
     expect(capacityProblem(' 1000 ')).toBeNull()
@@ -21,7 +21,7 @@ describe('異常の度合いの欄と結果', () => {
     expect(reviewerProblem('a'.repeat(81))).toMatch(/80 文字まで/)
   })
 
-  it('異常の度合いの結果のまとめと振り分けだけを読む', () => {
+  it('異常スコアの結果のまとめと振り分けだけを読む', () => {
     const summary = { rows: 2, predicted: 2, skipped: 0, top: [], evaluations: {} }
     const result = {
       kind: 'anomaly',

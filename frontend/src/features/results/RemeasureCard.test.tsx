@@ -70,7 +70,7 @@ describe('外れ方の確認の分ける列', () => {
 
     // 書き戻しも確かめたときの列で
     vi.spyOn(window, 'confirm').mockReturnValue(true)
-    fireEvent.click(screen.getByRole('button', { name: '推論の一式に書き戻す' }))
+    fireEvent.click(screen.getByRole('button', { name: '推論パッケージに書き戻す' }))
     await waitFor(() =>
       expect(remeasure).toHaveBeenLastCalledWith('r1', true, undefined, undefined, 'shop'),
     )
@@ -84,7 +84,7 @@ describe('外れ方の確認の分ける列', () => {
     )
   })
 
-  it('分けられる列が無ければ (分類の一式) 欄を出さない', () => {
+  it('分けられる列が無ければ (分類の推論パッケージ) 欄を出さない', () => {
     show([])
     expect(screen.queryByLabelText(/外れ方を分ける列/)).not.toBeInTheDocument()
   })

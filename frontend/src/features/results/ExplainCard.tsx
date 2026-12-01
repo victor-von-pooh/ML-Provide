@@ -41,7 +41,7 @@ export function ExplainCard({ result, bundleAlive }: { result: Result; bundleAli
         <p className="text-sm text-ink-3">
           列を 1 つずつ行の間で並べ替えて推論し直し, 予測の{' '}
           {result.task === 'classification' ? '確率' : '値'}
-          がどれだけ動くかを求めます (正解は要りません. 列の数 × 3 回の推論をします).
+          がどれだけ動くかを求めます (正解は必要ありません. 列の数 × 3 回の推論をします).
         </p>
       )}
       {explanation && (
@@ -78,7 +78,7 @@ export function ExplainCard({ result, bundleAlive }: { result: Result; bundleAli
           </ul>
           <p className="mt-2 text-xs text-ink-3">
             並べ替えたときの予測の{unit}の変わり方の平均 ({explanation.rows.toLocaleString()} 行, 3
-            回の平均). この一式がこのデータでその列にどれだけ頼っているかで,
+            回の平均). この推論パッケージがこのデータでその列にどれだけ頼っているかで,
             原因の強さではありません. 前処理で使わない列は 0 になります.
             系列を分ける列は系列の名前だけを入れ替えて求めます.
           </p>

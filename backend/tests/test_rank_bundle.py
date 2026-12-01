@@ -322,7 +322,7 @@ def test_rank_refusals(tmp_path: Path, client: TestClient) -> None:
         ({"source": str(users)}, "利用者の列 member がありません"),
         ({"source": str(tmp_path / "none.csv")}, "がありません"),
         ({"users": ["u0"], "seen": str(tmp_path / "none.csv")},
-         "前に反応した品物の表のファイル"),
+         "前に反応したアイテムの表のファイル"),
         ({"users": ["u0"], "truth": str(tmp_path)},
          "正解の反応の表には, フォルダでなくファイル"),
         ({"users": ["u0"], "rules": {"min_confidence": 0.5}}, "結論の決め方"),
@@ -351,7 +351,7 @@ def test_rank_refusals(tmp_path: Path, client: TestClient) -> None:
         response = client.post(f"/api/bundles/{other['id']}/predict",
                                json=body)
         assert response.status_code == 400, response.text
-        assert "並べるの一式だけ" in response.json()["detail"]
+        assert "ランキングの推論パッケージだけ" in response.json()["detail"]
 
 
 def test_rank_formats_and_limits(
@@ -416,7 +416,7 @@ def test_rank_formats_and_limits(
     assert response.status_code == 400
     assert "5 行を超えます" in response.json()["detail"]
     monkeypatch.setattr(api_module, "MAX_REACTION_ROWS", 1)
-    for key, what in (("seen", "前に反応した品物の表"), ("truth", "正解の反応の表")):
+    for key, what in (("seen", "前に反応したアイテムの表"), ("truth", "正解の反応の表")):
         response = client.post(url, json={"users": ["u0"], "k": 1,
                                           key: str(truth)})
         assert response.status_code == 400

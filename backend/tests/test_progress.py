@@ -307,7 +307,7 @@ def test_none(
     body = get(client, B).json()
     assert body["state"] == "none"
     assert body["next"]["label"] == "実験の一覧から登録"
-    assert "「方策の一式」" in body["next"]["detail"]
+    assert "「方策パッケージ」" in body["next"]["detail"]
     assert body["next"]["path"] == "/policies"
 
     # 学習を要しない問題は実験が無くても none
@@ -397,7 +397,7 @@ def test_stale_and_done(client: TestClient, tmp_path: Path) -> None:
     body = get(client, A).json()
     assert body["state"] == "stale" and body["back"] == "problem"
     assert "1 件" in body["summary"]
-    assert body["next"]["label"] == "ずれた一式を確かめる"
+    assert body["next"]["label"] == "ずれた推論パッケージを確かめる"
     assert body["next"]["path"] == f"/bundles/{visitors['id']}"
 
     # ずれの無い一式だけの done. 結果が無ければその一式で推論する

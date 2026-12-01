@@ -310,7 +310,7 @@ def test_guard_from_problem(
     )
     refused = client.post(replay_url)
     assert refused.status_code == 400
-    assert "守る指標「欠品の率」" in refused.json()["detail"]
+    assert "ガードレール指標「欠品の率」" in refused.json()["detail"]
 
 
 def test_backtest_without_guard_of_broken_problem(
@@ -354,27 +354,27 @@ def test_backtest_without_guard_of_broken_problem(
     assert replay.status_code == 200, replay.text
     backtest = replay.json()["backtest"]
     assert backtest["guard"] is None
-    assert not any("守る指標" in s for s in backtest["sentences"])
+    assert not any("ガードレール指標" in s for s in backtest["sentences"])
 
     # 別の問題の設定に置き換わった場合は, 数えずに知らせる
     other = {**problem, "created_at": "2026-01-01T00:00:00+09:00"}
     ml_quest.save_problem(other, project)
     replay = client.post(replay_url)
     assert replay.status_code == 200, replay.text
-    assert any("上書きされているので, 守る指標は数えていません" in s
+    assert any("上書きされているので, ガードレール指標は数えていません" in s
                for s in replay.json()["backtest"]["sentences"])
 
     # 読めない, 消えた場合も, 数えずに知らせる
     (project / "problem.yaml").write_text("- 壊れた", encoding="utf-8")
     replay = client.post(replay_url)
     assert replay.status_code == 200, replay.text
-    assert any("読めないので, 守る指標は数えていません" in s
+    assert any("読めないので, ガードレール指標は数えていません" in s
                for s in replay.json()["backtest"]["sentences"])
     (project / "problem.yaml").unlink()
     replay = client.post(replay_url)
     assert replay.status_code == 200, replay.text
     assert replay.json()["backtest"]["guard"] is None
-    assert any("読めないので, 守る指標は数えていません" in s
+    assert any("読めないので, ガードレール指標は数えていません" in s
                for s in replay.json()["backtest"]["sentences"])
 
 
@@ -503,7 +503,7 @@ def test_link_problems(client: TestClient, tmp_path: Path) -> None:
     ml_quest.save_problem(shop_problem(), path)
     url = f"/api/bundles/{visitors['id']}/problem"
     linked = client.put(url, json={"path": str(path)}).json()["linked"]
-    assert any("目的の列" in text for text in linked["issues"])
+    assert any("目的変数の列" in text for text in linked["issues"])
 
     # まとめる列 (総菜の店の列 store) が学習のデータに無い
     daily = next(b for b in added if "日々の売上" in b["name"])
@@ -904,7 +904,7 @@ def test_create_links_project(client: TestClient, tmp_path: Path) -> None:
         assert "problem" not in made, name
         assert note is None or note in made["problem_note"], name
         # 出どころも問題の実験でないので, 絞った一覧に出ないと添える
-        assert note is None or "絞った一式の一覧には出ません" in (
+        assert note is None or "絞った推論パッケージの一覧には出ません" in (
             made["problem_note"]
         ), name
         # 句点は 2 つ並べない

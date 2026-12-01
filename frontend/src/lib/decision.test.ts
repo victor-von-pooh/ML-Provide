@@ -1,7 +1,7 @@
 import { baselineText, fromDecisionForm, toDecisionForm, visibleFields } from './decision'
 
 describe('意思決定の編集', () => {
-  it('欄の無い型 (効果の一式の配る判断) は意思決定しない欄として読む', () => {
+  it('欄の無い型 (効果の推論パッケージの配る判断) は意思決定しない欄として読む', () => {
     const treat = { type: 'treat', budget: 8 } as unknown as Parameters<typeof toDecisionForm>[0]
     const form = toDecisionForm(treat)
     expect(form).toEqual({ type: '', positive: '', values: {} })

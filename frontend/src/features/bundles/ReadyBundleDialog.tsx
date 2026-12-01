@@ -82,8 +82,8 @@ export function ReadyBundleDialog({
       initialFocus={modelInput}
     >
       <p className="mb-3 text-xs text-ink-3">
-        学習せずにそのまま使うモデル (ライブラリの学習済みの重み) の一式を作ります.
-        種類の名前の表と前処理は重みの説明から一式に書き, 重みはコピーせずに名前 (版)
+        学習せずにそのまま使うモデル (ライブラリの学習済みの重み) の推論パッケージを作ります.
+        種類の名前の表と前処理は重みの説明から推論パッケージに書き, 重みはコピーせずに名前 (版)
         とハッシュ値で固定します. 重みは初めに作るときに出どころから取りに行き, PyTorch
         の保存場所に置いて次から読みます.
       </p>
@@ -168,7 +168,7 @@ export function ReadyBundleDialog({
 
         <div className="grid gap-3 md:grid-cols-2">
           <div>
-            <Label htmlFor="ready-name">推論の一式の名前</Label>
+            <Label htmlFor="ready-name">推論パッケージの名前</Label>
             <input
               id="ready-name"
               value={shownName}
@@ -191,7 +191,7 @@ export function ReadyBundleDialog({
               className={`${FIELD} font-mono`}
             />
             <p id="ready-sha256-note" className="mt-1 text-xs text-ink-3">
-              問題や前に作った一式で決めておいた値. 書くと, 読んだ重みと違えば作りません
+              問題や前に作った推論パッケージで決めておいた値. 書くと, 読んだ重みと違えば作りません
             </p>
             {hashProblem && <FieldError id="ready-sha256-problem">{hashProblem}</FieldError>}
           </div>

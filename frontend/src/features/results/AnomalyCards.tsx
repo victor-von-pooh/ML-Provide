@@ -48,7 +48,7 @@ export function AnomalyEvaluationsTable({
   if (entries.length === 0)
     return (
       <p className="text-sm text-ink-2">
-        異常の正解の無い実験なので, 度合いの分布と上位の行を人が見て確認します
+        異常の正解の無い実験なので, 異常スコアの分布と上位の行を人が見て確認します
       </p>
     )
   return (
@@ -87,8 +87,8 @@ export function AnomalyEvaluationsTable({
         </tbody>
       </table>
       <p className="mt-2 text-xs text-ink-3">
-        上位 K 件の適合率は度合いの上位 K 件のうち本当に異常だった行の割合です. PR-AUC
-        は度合いの順で見た異常の見つけやすさ (1 に近いほど異常の行が上位に集まる) です
+        上位 K 件の適合率は異常スコアの上位 K 件のうち本当に異常だった行の割合です. PR-AUC
+        は異常スコアの順で見た異常の見つけやすさ (1 に近いほど異常の行が上位に集まる) です
       </p>
     </div>
   )
@@ -105,11 +105,11 @@ function DistributionCard({ summary }: { summary: AnomalySummary }) {
     ['最大', 'max'],
   ] as const
   return (
-    <Card title="度合いの分布">
+    <Card title="異常スコアの分布">
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <caption className="sr-only">
-            度合いの分布 (新しい行と学習用の正常の行の中央, 90 % 点, 99 % 点, 最大)
+            異常スコアの分布 (新しい行と学習用の正常の行の中央, 90 % 点, 99 % 点, 最大)
           </caption>
           <thead className="text-xs text-ink-3">
             <tr className="border-b border-line">
@@ -151,8 +151,8 @@ function DistributionCard({ summary }: { summary: AnomalySummary }) {
         {summary.predicted > 0 && ` (${formatPercent(summary.beyond_normal / summary.predicted)})`}
       </p>
       <p className="mt-1 text-xs text-ink-3">
-        度合いは大きいほど異常で, 確率ではありません.
-        学習用の正常の行の分布から外れた度合いは異常の目安で, 異常かは人の確認で決めます
+        異常スコアは大きいほど異常で, 確率ではありません.
+        学習用の正常の行の分布から外れた異常スコアは異常の目安で, 異常かは人の確認で決めます
       </p>
     </Card>
   )
@@ -162,23 +162,23 @@ function DistributionCard({ summary }: { summary: AnomalySummary }) {
 function TopRowsCard({ summary }: { summary: AnomalySummary }) {
   return (
     <Card
-      title={`度合いの上位の行 (${summary.top.length} 件)`}
-      name="度合いの上位の行"
+      title={`異常スコアの上位の行 (${summary.top.length} 件)`}
+      name="異常スコアの上位の行"
       padded={false}
     >
       {summary.top.length > 0 ? (
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <caption className="sr-only">
-              度合いの上位の行 (順位, 行の位置, 行の id, 度合い, 最も外れた列)
+              異常スコアの上位の行 (順位, 行の位置, 行の id, 異常スコア, 最も外れた列)
             </caption>
             <thead className="text-xs text-ink-3">
               <tr className="border-b border-line">
                 <Heading right>順位</Heading>
                 <Heading right>行</Heading>
                 <Heading>{summary.id ?? '行の id'}</Heading>
-                <Heading right>度合い</Heading>
-                <Heading>最も外れた列 (度合いのうちの割合)</Heading>
+                <Heading right>異常スコア</Heading>
+                <Heading>最も外れた列 (異常スコアのうちの割合)</Heading>
               </tr>
             </thead>
             <tbody>
@@ -198,7 +198,7 @@ function TopRowsCard({ summary }: { summary: AnomalySummary }) {
           </table>
         </div>
       ) : (
-        <p className="p-4 text-sm text-ink-2">度合いを出した行がありません</p>
+        <p className="p-4 text-sm text-ink-2">異常スコアを出した行がありません</p>
       )}
     </Card>
   )
@@ -295,15 +295,15 @@ function ReviewCard({ result }: { result: Result }) {
                 <div className="overflow-x-auto">
                   <table className="w-full text-sm">
                     <caption className="sr-only">
-                      人の確認に回した行 (度合いの高い順. 順位, 行の id, 度合い, 最も外れた列,
-                      今の判断)
+                      人の確認に回した行 (異常スコアの高い順. 順位, 行の id, 異常スコア,
+                      最も外れた列, 今の判断)
                     </caption>
                     <thead className="text-xs text-ink-3">
                       <tr className="border-b border-line">
                         <Heading right>順位</Heading>
                         <Heading right>行</Heading>
                         <Heading>{queue.data?.id ?? '行の id'}</Heading>
-                        <Heading right>度合い</Heading>
+                        <Heading right>異常スコア</Heading>
                         <Heading>最も外れた列</Heading>
                         <Heading>今の判断</Heading>
                         <th scope="col" className="px-3 py-2 font-normal">

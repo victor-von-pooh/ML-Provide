@@ -24,7 +24,7 @@ function SearchSummaryCard({ search }: { search: SearchResultInfo }) {
           </dd>
         </div>
         <div>
-          <dt className="text-xs text-ink-2">待ち時間の上限 (守る指標)</dt>
+          <dt className="text-xs text-ink-2">待ち時間の上限 (ガードレール指標)</dt>
           <dd>
             {search.max_latency_ms === null
               ? '決めていません'

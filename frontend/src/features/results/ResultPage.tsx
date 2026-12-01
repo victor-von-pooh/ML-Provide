@@ -315,7 +315,13 @@ function RowsTable({
   return (
     <Card
       title={
-        ranking ? '並べた品物' : grouped ? '群に割り当てた行' : table ? '作った表' : '予測の表'
+        ranking
+          ? '並べたアイテム'
+          : grouped
+            ? 'グループに割り当てた行'
+            : table
+              ? '作った表'
+              : '予測の表'
       }
       padded={false}
       actions={
@@ -356,7 +362,7 @@ function RowsTable({
           {grouped && onCluster && (
             <>
               <label className="sr-only" htmlFor="rows-cluster">
-                群で絞る
+                グループで絞る
               </label>
               <select
                 id="rows-cluster"
@@ -364,7 +370,7 @@ function RowsTable({
                 onChange={(event) => onCluster(event.target.value)}
                 className="h-8 rounded-lg border border-line bg-surface px-2 text-sm"
               >
-                <option value="">全ての群</option>
+                <option value="">全てのグループ</option>
                 {Array.from({ length: clusterCount }, (_, group) => (
                   <option key={group} value={String(group)}>
                     {clusterName(group)}
@@ -437,16 +443,17 @@ function RowsTable({
           )}
           {ranking && (
             <p className="border-b border-line px-4 py-2 text-xs text-ink-3">
-              利用者ごとに, 点数の高い順の品物が 1 行ずつ並びます (同じ点数なら番号の表で先の品物).
-              並べ不可の利用者は 1 行で, 理由を出します. 表の全ての行は CSV で持ち出せます
+              利用者ごとに, 点数の高い順のアイテムが 1 行ずつ並びます
+              (同じ点数なら番号の表で先のアイテム). 並べ不可の利用者は 1 行で, 理由を出します.
+              表の全ての行は CSV で持ち出せます
             </p>
           )}
           {grouped && (
             <p className="border-b border-line px-4 py-2 text-xs text-ink-3">
-              1 行ごとに, 最も近い群の中心の番号 (群) と, その中心までの埋め込みの空間の距離
-              (小さいほど群の中心に近い) を出します.
+              1 行ごとに, 最も近いグループの中心の番号 (グループ) と,
+              その中心までの埋め込みの空間の距離 (小さいほどグループの中心に近い) を出します.
               {farred &&
-                ' 距離が学習のときの群の距離の上限を超えた行は「中心から遠い」の列に「遠い」と出します.'}{' '}
+                ' 距離が学習のときのグループの距離の上限を超えた行は「中心から遠い」の列に「遠い」と出します.'}{' '}
               割り当て不可の行は理由を出します. 表の全ての行は CSV で持ち出せます
             </p>
           )}
@@ -455,7 +462,7 @@ function RowsTable({
               role="status"
               className="flex flex-wrap items-center gap-2 border-b border-line bg-surface-2 px-4 py-2 text-xs text-ink-2"
             >
-              群の代表の行 #{focus} だけを見ています
+              グループの代表の行 #{focus} だけを見ています
               {onFocus && (
                 <button
                   type="button"
@@ -477,9 +484,9 @@ function RowsTable({
             <table className="w-full text-xs">
               <caption className="sr-only">
                 {ranking
-                  ? '並べた品物 (利用者ごとの上位の品物と点数)'
+                  ? '並べたアイテム (利用者ごとの上位のアイテムと点数)'
                   : grouped
-                    ? '群に割り当てた行 (行ごとの群と距離)'
+                    ? 'グループに割り当てた行 (行ごとのグループと距離)'
                     : table
                       ? '作った表 (件ごとの列の値)'
                       : '予測と判断の表'}
@@ -610,7 +617,7 @@ function RankingCard({ result }: { result: Result }) {
           <dd>利用者ごとに上位 {ranking.k} 件</dd>
         </div>
         <div className="grid grid-cols-[11rem_1fr] gap-2 py-1">
-          <dt className="text-ink-3">前に反応した品物</dt>
+          <dt className="text-ink-3">前に反応したアイテム</dt>
           <dd className="min-w-0 break-words">
             {ranking.seen ? (
               <>
@@ -620,7 +627,7 @@ function RankingCard({ result }: { result: Result }) {
               <>
                 -
                 <span className="block text-xs text-ink-3">
-                  前に反応した品物も除かずに並べました
+                  前に反応したアイテムも除かずに並べました
                 </span>
               </>
             )}
@@ -663,7 +670,7 @@ function RankingCard({ result }: { result: Result }) {
             正解のある利用者ごとに, 上位 {metrics.k} 件に入った正解の割合 (Recall@K) と,
             正解の位置で重みを付けた並びの良さ (NDCG. 正解を上から並べたときを 1) を数え,
             利用者で平均した値です
-            {ranking.seen ? '. 前に反応した品物は正解から除いています' : ''}
+            {ranking.seen ? '. 前に反応したアイテムは正解から除いています' : ''}
             {metrics.users === 0 ? '. 正解のある利用者がいないので 0 です' : ''}
           </p>
         </>
@@ -699,7 +706,7 @@ function RepresentativesCard({
   const photos = hasGroupPhotos(result)
   return (
     <Card
-      title="群の代表の行"
+      title="グループの代表の行"
       padded={false}
       actions={
         <>
@@ -714,7 +721,7 @@ function RepresentativesCard({
           >
             {REPRESENTATIVE_COUNTS.map((value) => (
               <option key={value} value={value}>
-                群ごとに {value} 件
+                グループごとに {value} 件
               </option>
             ))}
           </select>
@@ -722,11 +729,11 @@ function RepresentativesCard({
       }
     >
       <p className="border-b border-line px-4 py-2 text-xs text-ink-3">
-        群ごとに, 群の中心に近い順の割り当てた行と, 群の要約の列の値です
-        (距離は群の中心までの埋め込みの空間の距離. 小さいほど群らしい行).
-        群の平均や最も多い値と並べて, 群を具体的な行で解釈できます. 「行を見る」で,
+        グループごとに, グループの中心に近い順の割り当てた行と, グループの要約の列の値です
+        (距離はグループの中心までの埋め込みの空間の距離. 小さいほどグループらしい行).
+        グループの平均や最も多い値と並べて, グループを具体的な行で解釈できます. 「行を見る」で,
         割り当てた行の表をその行だけにします
-        {photos && '. 写真の縮小画像で, 群らしい写真を見て何の群かを解釈できます'}
+        {photos && '. 写真の縮小画像で, グループらしい写真を見て何のグループかを解釈できます'}
       </p>
       {!useKept && asked.error && <ErrorBox error={asked.error} live={false} />}
       {groups ? (
@@ -737,10 +744,12 @@ function RepresentativesCard({
             summary={clusterRows(result)}
             onPick={onPick}
             photoUrl={photos ? (path) => api.groupPhotoUrl(result.id, path) : undefined}
-            caption="群の代表の行 (群ごとに中心に近い順の行, 距離, 群の要約の列の値)"
+            caption="グループの代表の行 (グループごとに中心に近い順の行, 距離, グループの要約の列の値)"
           />
         ) : (
-          <p className="p-4 text-sm text-ink-2">群に割り当てた行が無いので, 代表の行はありません</p>
+          <p className="p-4 text-sm text-ink-2">
+            グループに割り当てた行が無いので, 代表の行はありません
+          </p>
         )
       ) : (
         !asked.error && <Spinner label="代表の行を求めています" />
@@ -758,23 +767,23 @@ function FarCard({ result, onPick }: { result: Result; onPick: (group: number) =
   if (!far) return null
   const learned = result.grouping?.far?.rows
   return (
-    <Card title="群の中心から遠い行" padded={false}>
+    <Card title="グループの中心から遠い行" padded={false}>
       <p className="border-b border-line px-4 py-2 text-xs text-ink-3">
-        群ごとに, 学習の行{learned !== undefined ? ` ${learned.toLocaleString()} 行` : ''}
-        の群の中心までの距離の {quantileText(far.quantile)}を上限にし,
+        グループごとに, 学習の行{learned !== undefined ? ` ${learned.toLocaleString()} 行` : ''}
+        のグループの中心までの距離の {quantileText(far.quantile)}を上限にし,
         上限より遠い割り当てた行を数えます. 遠い行は学習のときに無かった種類の行かもしれないので,
-        割り当てた群の特徴で判断する前に確かめてください. 「行を見る」で,
-        割り当てた行の表をその群の遠い行だけにします
+        割り当てたグループの特徴で判断する前に確かめてください. 「行を見る」で,
+        割り当てた行の表をそのグループの遠い行だけにします
       </p>
       {far.rows === 0 && (
         <p className="border-b border-line px-4 py-2 text-sm text-ink-2">
-          群の中心から学習のときより遠い行はありません
+          グループの中心から学習のときより遠い行はありません
         </p>
       )}
       <ClusterFarTable
         far={far}
         onPick={onPick}
-        caption="群の中心から遠い行 (群ごとの遠い行の件数と距離の上限, 全体)"
+        caption="グループの中心から遠い行 (グループごとの遠い行の件数と距離の上限, 全体)"
       />
     </Card>
   )
@@ -797,32 +806,34 @@ function ClusterCards({
   const columns = result.grouping?.columns ?? []
   return (
     <>
-      <Card title="群の要約" padded={false}>
+      <Card title="グループの要約" padded={false}>
         {rows.length > 0 ? (
           <>
             <p className="border-b border-line px-4 py-2 text-xs text-ink-3">
-              割り当てた行の群ごとの件数と割合, 群を作る列ごとの特徴 (数の列は平均,
-              種類の列は最も多い値と群の中の割合) です. 学習のときの割合と比べると,
-              新しいデータで増えた群と減った群が分かります. 安定性は学習のときに作り直した群との
-              Jaccard 係数の平均 (1 に近いほど作り直しても同じ行が集まる群) です. 行の無い群も 0
-              件で並べます
+              割り当てた行のグループごとの件数と割合, グループを作る列ごとの特徴 (数の列は平均,
+              種類の列は最も多い値とグループの中の割合) です. 学習のときの割合と比べると,
+              新しいデータで増えたグループと減ったグループが分かります.
+              安定性は学習のときに作り直したグループとの Jaccard 係数の平均 (1
+              に近いほど作り直しても同じ行が集まるグループ) です. 行の無いグループも 0 件で並べます
             </p>
             <ClusterSummaryTable
               rows={rows}
               columns={columns}
               learned={result.grouping?.learned}
               onPick={onPick}
-              caption="群の要約 (群ごとの件数, 割合, 安定性, 列の特徴と全体)"
+              caption="グループの要約 (グループごとの件数, 割合, 安定性, 列の特徴と全体)"
             />
           </>
         ) : (
-          <p className="p-4 text-sm text-ink-2">群に割り当てた行が無いので, 群の要約はありません</p>
+          <p className="p-4 text-sm text-ink-2">
+            グループに割り当てた行が無いので, グループの要約はありません
+          </p>
         )}
       </Card>
       <RepresentativesCard result={result} onPick={onPickRow} />
       <FarCard result={result} onPick={onPickFar} />
       {stability && (
-        <Card title="群の安定性 (学習のとき)">
+        <Card title="グループの安定性 (学習のとき)">
           <ClusterStabilityView stability={stability} />
         </Card>
       )}
@@ -1013,7 +1024,7 @@ export function ResultPage() {
         <Crumbs
           items={[
             bundleAlive
-              ? { to: `/bundles/${data.bundle_id}`, label: data.bundle?.name ?? '推論の一式' }
+              ? { to: `/bundles/${data.bundle_id}`, label: data.bundle?.name ?? '推論パッケージ' }
               : { to: '/results', label: '結果' },
           ]}
         />
@@ -1155,7 +1166,7 @@ export function ResultPage() {
                     : grouped
                       ? '割り当てた行の数'
                       : anomaly
-                        ? '度合いを出した行の数'
+                        ? '異常スコアを出した行の数'
                         : uplift
                           ? '効果を見積もった行の数'
                           : priced
@@ -1177,7 +1188,7 @@ export function ResultPage() {
                     : grouped
                       ? '割り当て不可の行の数'
                       : anomaly
-                        ? '度合いを出せなかった行の数'
+                        ? '異常スコアを出せなかった行の数'
                         : uplift
                           ? '効果を出せなかった行の数'
                           : priced
@@ -1204,7 +1215,7 @@ export function ResultPage() {
               <StatTile label="並べた件数" value={withUnit(summary.k ?? data.ranking?.k, '件')} />
             ) : grouped ? (
               <StatTile
-                label="群の数"
+                label="グループの数"
                 value={withUnit(summary.k ?? data.grouping?.k, '個')}
                 hint={
                   summary.far ? `中心から遠い行 ${summary.far.rows.toLocaleString()} 行` : undefined

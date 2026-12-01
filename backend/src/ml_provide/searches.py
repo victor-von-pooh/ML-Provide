@@ -209,14 +209,14 @@ def get_search_photo(
         # 索引の写真は一式の search.root の中だけ
         entry = get_store(request).find(str(meta.get("bundle_id")))
         if entry is None:
-            raise HTTPException(400, "結果の一式が登録されていません")
+            raise HTTPException(400, "結果の推論パッケージが登録されていません")
         try:
             bundle = open_bundle(str(entry["path"]))
         except (OSError, *USER_ERRORS) as error:
-            raise HTTPException(400, f"推論の一式を読めません: {error}") from error
+            raise HTTPException(400, f"推論パッケージを読めません: {error}") from error
         root = (bundle.info.get("search") or {}).get("root")
         if not root:
-            raise HTTPException(400, "推論の一式に索引の写真の場所がありません")
+            raise HTTPException(400, "推論パッケージに索引の写真の場所がありません")
         found = inside_file(Path(str(root)), path)
     response = photo_response(found, path)
 
@@ -256,7 +256,7 @@ def get_group_photo(
     if meta.get("output_form") != "cluster" or not (
         (meta.get("grouping") or {}).get("photos")
     ):
-        raise HTTPException(400, "写真を群に分けた結果ではありません")
+        raise HTTPException(400, "写真をグループに分けた結果ではありません")
     response = photo_response(source_file(meta, path), path)
 
     return response

@@ -177,7 +177,7 @@ def find_policy(request: Request, policy_id: str) -> dict[str, Any]:
     )
     if entry is None:
         raise HTTPException(
-            404, f"方策の一式 {policy_id} が見つかりません"
+            404, f"方策パッケージ {policy_id} が見つかりません"
         )
 
     return entry
@@ -486,7 +486,7 @@ def delete_policy(request: Request, policy_id: str) -> Response:
         )
         if target is None:
             raise HTTPException(
-                404, f"方策の一式 {policy_id} が見つかりません"
+                404, f"方策パッケージ {policy_id} が見つかりません"
             )
         write_policies(store, [item for item in policies
                                if item is not target])

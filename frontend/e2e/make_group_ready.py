@@ -152,7 +152,7 @@ def main(root: Path) -> None:
             write_image(photos / f"{name}_{index}.png", color, size,
                         10 * index)
     artifacts = write_artifacts(root, photos)
-    make_group_bundle(root / "bundle", artifacts, name="商品の写真の群",
+    make_group_bundle(root / "bundle", artifacts, name="商品の写真のグループ",
                       data=photos, overwrite=True)
 
     # 新しい商品の写真 (赤 2 枚, 緑 1 枚, 青 2 枚, 学習に無い淡い赤 1 枚と,

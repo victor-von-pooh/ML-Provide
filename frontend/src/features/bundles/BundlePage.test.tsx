@@ -79,7 +79,7 @@ function show() {
   )
 }
 
-describe('音声の一式の画面', () => {
+describe('音声の推論パッケージの画面', () => {
   beforeEach(() => {
     shown = audio
   })

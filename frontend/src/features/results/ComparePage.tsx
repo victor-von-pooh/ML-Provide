@@ -10,7 +10,7 @@ import { Crumbs } from '../../components/ui'
 import { compareSections, NONE_TEXT } from '../../lib/compare'
 
 // 全ての結果で同じものの名前
-const BASIS: Record<string, string> = { bundle: '同じ一式', source: '同じ入力のファイル' }
+const BASIS: Record<string, string> = { bundle: '同じ推論パッケージ', source: '同じ入力のファイル' }
 
 /** 比べの表 (行は項目, 列は結果. 違う行を目立たせる) */
 function CompareTable({ data, onlyDiffers }: { data: Comparison; onlyDiffers: boolean }) {
@@ -20,7 +20,7 @@ function CompareTable({ data, onlyDiffers }: { data: Comparison; onlyDiffers: bo
       <table className="w-full text-sm">
         <caption className="sr-only">
           {data.grouping
-            ? '結果ごとの結論, 群の大きさ, 結果 1 からの割合の差, 群ごとの列の特徴 (違う行に「違う」の目印)'
+            ? '結果ごとの結論, グループの大きさ, 結果 1 からの割合の差, グループごとの列の特徴 (違う行に「違う」の目印)'
             : '結果ごとの結論, 判断の内訳, 意思決定 (違う行に「違う」の目印)'}
         </caption>
         <thead className="text-xs text-ink-3">
@@ -97,7 +97,7 @@ export function ComparePage() {
         subtitle={
           data?.comparable
             ? `${data.basis.map((name) => BASIS[name]).join(', ')}の ${data.results.length} つの結果`
-            : '同じ一式か同じ入力の結果を並べます'
+            : '同じ推論パッケージか同じ入力の結果を並べます'
         }
         breadcrumb={<Crumbs items={[{ to: '/results', label: '結果' }]} />}
       />
@@ -136,9 +136,10 @@ export function ComparePage() {
           </label>
           {data.grouping && (
             <p className="text-xs text-ink-3">
-              同じ群分けの一式の結果の, 群ごとの件数と割合, 学習のときの割合との差, 結果 1
-              からの割合の差, 群を作る列の特徴 (数の列は平均, 種類の列は最も多い値と群の中の割合)
-              です. 割り当てた行の無い群も 0 件で並べます
+              同じグループ分けの推論パッケージの結果の, グループごとの件数と割合,
+              学習のときの割合との差, 結果 1 からの割合の差, グループを作る列の特徴 (数の列は平均,
+              種類の列は最も多い値とグループの中の割合) です. 割り当てた行の無いグループも 0
+              件で並べます
             </p>
           )}
           <CompareTable data={data} onlyDiffers={onlyDiffers} />

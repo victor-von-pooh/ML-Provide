@@ -151,7 +151,7 @@ function show() {
   )
 }
 
-describe('効果の一式の画面', () => {
+describe('効果の推論パッケージの画面', () => {
   beforeEach(() => {
     shown = coupons
     bundleProblem.mockReset()
@@ -165,7 +165,7 @@ describe('効果の一式の画面', () => {
     expect(
       screen.getAllByText(/処置したとき \(クーポンを配るなど\) の結果の予測/).length,
     ).toBeGreaterThan(0)
-    expect(screen.getAllByText(/処置の群は学習の記録で処置した行/).length).toBeGreaterThan(0)
+    expect(screen.getAllByText(/処置群は学習の記録で処置した行/).length).toBeGreaterThan(0)
     expect(screen.getByText('age, visits')).toBeInTheDocument()
     expect(screen.getByText('coupon')).toBeInTheDocument()
     expect(screen.getByText(/8 件 \(実験の評価は上位 30 %\)/)).toBeInTheDocument()
@@ -182,8 +182,8 @@ describe('効果の一式の画面', () => {
     expect(valid).toHaveTextContent('0.139')
     expect(valid).toHaveTextContent('0.402')
     // 値が無い比は「-」で, 理由をその欄の下に見える文で出す
-    const reason = within(test!).getByText('上位に片方の群が無いため')
-    expect(reason.closest('td')).toHaveTextContent(/^-上位に片方の群が無いため$/)
+    const reason = within(test!).getByText('上位に片方のグループが無いため')
+    expect(reason.closest('td')).toHaveTextContent(/^-上位に片方のグループが無いため$/)
     expect(screen.getByRole('img', { name: /^検証用の Qini の曲線/ })).toBeInTheDocument()
     expect(screen.getByText('でたらめに配る線')).toBeInTheDocument()
 
@@ -196,7 +196,7 @@ describe('効果の一式の画面', () => {
     expect(bundleProblem).not.toHaveBeenCalled()
   })
 
-  it('S-learner の一式は効果の決め方, 処置の列を足した入力の幅, 結果の予測 1 つの出力を出す', async () => {
+  it('S-learner の推論パッケージは効果の決め方, 処置の列を足した入力の幅, 結果の予測 1 つの出力を出す', async () => {
     shown = single
     show()
     expect(

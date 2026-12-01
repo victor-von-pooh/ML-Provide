@@ -71,7 +71,7 @@ export function UpliftTerms({
           <dd>{learnerText(learner)}</dd>
         </>
       )}
-      <dt className="font-medium text-ink">処置の群と対照の群</dt>
+      <dt className="font-medium text-ink">処置群と対照群</dt>
       <dd>{GROUPS_TEXT}</dd>
       <dt className="font-medium text-ink">Qini の曲線と係数</dt>
       <dd>{QINI_TEXT}</dd>
@@ -336,7 +336,7 @@ export function QiniChart({ name, curve }: { name: string; curve: QiniCurve }) {
 }
 
 /** 上位 K 割の効果の差が無い理由 */
-const NO_LIFT = '上位に片方の群が無いため'
+const NO_LIFT = '上位に片方のグループが無いため'
 
 /** 上位 K 割の効果の差 (無ければ「-」と, 見える理由. inline は文の中に出すとき) */
 function liftCell(lift: number | null, inline = false): React.ReactNode {
@@ -383,8 +383,8 @@ export function UpliftEvaluationsView({
               <tr className="border-b border-line">
                 <Heading>分割</Heading>
                 <Heading right>行</Heading>
-                <Heading right>処置の群</Heading>
-                <Heading right>対照の群</Heading>
+                <Heading right>処置群</Heading>
+                <Heading right>対照群</Heading>
                 <Heading right>Qini の係数</Heading>
                 <Heading right>{topText(k)} の効果の差</Heading>
                 <Heading right>全ての行の結果の差</Heading>
@@ -409,10 +409,10 @@ export function UpliftEvaluationsView({
             </tbody>
           </table>
           <p className="mt-2 text-xs text-ink-3">
-            全ての行の結果の差は分割の処置の群の結果の平均 − 対照の群の結果の平均
+            全ての行の結果の差は分割の処置群の結果の平均 − 対照群の結果の平均
             (誰にでも配ったときの効果) です. {topText(k)} の効果の差がこれより大きいほど,
             効果の高い行を選べています. 全ての行の効果 (見積もり)
-            の平均は推論の一式が見積もった効果の分割の平均で,
+            の平均は推論パッケージが見積もった効果の分割の平均で,
             全ての行の結果の差に近いほど見積もりの大きさが合っています
           </p>
         </div>
@@ -438,7 +438,7 @@ function MeasuredView({ measured }: { measured: UpliftMeasured }) {
         {topText(measured.k)} の効果の差{' '}
         <span className="tabular-nums font-semibold">{liftCell(measured.uplift_at_k, true)}</span>,
         全ての行の結果の差 <span className="tabular-nums">{formatValue(measured.effect)}</span>{' '}
-        (処置の群 {formatNumber(measured.treated)} 行 / 対照の群 {formatNumber(measured.control)} 行
+        (処置群 {formatNumber(measured.treated)} 行 / 対照群 {formatNumber(measured.control)} 行
         {measured.excluded > 0 &&
           `. 処置か結果を読めずに除いた行 ${formatNumber(measured.excluded)} 行`}
         )

@@ -90,22 +90,22 @@ function show() {
   )
 }
 
-describe('異常の度合いの一式の画面', () => {
+describe('異常スコアの推論パッケージの画面', () => {
   beforeEach(() => {
     bundleProblem.mockReset()
     predict.mockReset()
   })
 
-  it('度合いの決め方, 列, 件数の上限, 正常の行の分布, 実験の評価を出し, 問題の設定を読まない', async () => {
+  it('異常スコアの決め方, 列, 件数の上限, 正常の行の分布, 実験の評価を出し, 問題の設定を読まない', async () => {
     show()
-    expect(await screen.findByText(/度合いの決め方と前処理のレシピ/)).toBeInTheDocument()
+    expect(await screen.findByText(/異常スコアの決め方と前処理のレシピ/)).toBeInTheDocument()
     expect(screen.getByText('学習用の正常の行の中心からの距離')).toBeInTheDocument()
     expect(screen.getByText('temp, vibration, current')).toBeInTheDocument()
     expect(screen.getByText('reading_id')).toBeInTheDocument()
     expect(screen.getByText('standardize')).toBeInTheDocument()
     expect(screen.getByText(/1 回に 3 件/)).toBeInTheDocument()
     expect(screen.getByText(/99 % 点 3.39/)).toBeInTheDocument()
-    expect(screen.getByText(/100.0 % が実験の度合いと合います/)).toBeInTheDocument()
+    expect(screen.getByText(/100.0 % が実験の異常スコアと合います/)).toBeInTheDocument()
     expect(screen.queryByText('モデルの入力')).not.toBeInTheDocument()
     expect(screen.queryByText('読み込み')).not.toBeInTheDocument()
     expect(screen.queryByText(/学習に使う列/)).not.toBeInTheDocument()
@@ -117,7 +117,7 @@ describe('異常の度合いの一式の画面', () => {
     expect(within(evaluations).getAllByRole('row')[1]).toHaveTextContent('0.900')
 
     // 推論の欄は表のファイルと件数の上限だけで, 結論の決め方と意思決定は出さない
-    expect(screen.getByLabelText(/^度合いを出す行の表/)).toBeVisible()
+    expect(screen.getByLabelText(/^異常スコアを出す行の表/)).toBeVisible()
     expect(screen.getByLabelText(/^人の確認に回す件数の上限/)).toHaveValue(3)
     expect(screen.queryByRole('region', { name: '意思決定' })).not.toBeInTheDocument()
     expect(screen.queryByRole('region', { name: '結論の決め方' })).not.toBeInTheDocument()
@@ -128,7 +128,7 @@ describe('異常の度合いの一式の画面', () => {
   it('件数の上限を確認し, 行の表と振り分けを渡して推論する', async () => {
     predict.mockResolvedValue({ id: 'r1' })
     show()
-    fireEvent.change(await screen.findByLabelText(/^度合いを出す行の表/), {
+    fireEvent.change(await screen.findByLabelText(/^異常スコアを出す行の表/), {
       target: { value: '/data/readings.csv' },
     })
     const capacity = screen.getByLabelText(/^人の確認に回す件数の上限/)

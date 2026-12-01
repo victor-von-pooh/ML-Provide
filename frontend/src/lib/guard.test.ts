@@ -13,7 +13,7 @@ const base: BacktestGuard = {
   note: null,
 }
 
-describe('守る指標の出し方', () => {
+describe('ガードレール指標の出し方', () => {
   it('割合は値も線も % で出す', () => {
     expect(guardAmount(base, base.value)).toBe('12.3 %')
     expect(guardLine(base)).toBe('10 % 以下')

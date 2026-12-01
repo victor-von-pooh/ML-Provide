@@ -64,13 +64,13 @@ const result = {
       silhouette: 0.62,
       silhouette_baseline: 0.55,
       silhouette_diff: 0.07,
-      baseline: '列の特徴をそのまま k-means で分けた群',
+      baseline: '列の特徴をそのまま k-means で分けたグループ',
       epoch: 12,
     },
   },
   sentences: [
-    '4 行のうち 3 行を 3 個の群に割り当てた (1 行は割り当てられず)',
-    '群 0 2 行 (66.7 %), 群 1 1 行 (33.3 %), 群 2 0 行 (0.0 %)',
+    '4 行のうち 3 行を 3 個のグループに割り当てた (1 行は割り当てられず)',
+    'グループ 0 2 行 (66.7 %), グループ 1 1 行 (33.3 %), グループ 2 0 行 (0.0 %)',
   ],
   overall_count: 2,
   columns: ['customer', 'spend', 'region', 'status', 'reason', 'group', 'distance', 'decision'],
@@ -189,25 +189,25 @@ function renderPage() {
   )
 }
 
-describe('群分けの結果の画面', () => {
-  it('群の代表の行を群の要約と並べ, 件数を変え, 行を見るで 1 行に絞る', async () => {
+describe('グループ分けの結果の画面', () => {
+  it('グループの代表の行をグループの要約と並べ, 件数を変え, 行を見るで 1 行に絞る', async () => {
     renderPage()
     const table = await screen.findByRole('table', {
-      name: '群の代表の行 (群ごとに中心に近い順の行, 距離, 群の要約の列の値)',
+      name: 'グループの代表の行 (グループごとに中心に近い順の行, 距離, グループの要約の列の値)',
     })
     expect(
       within(table)
         .getAllByRole('columnheader')
         .map((cell) => cell.textContent),
-    ).toEqual(['群', '順位', '#', '距離', 'spend', 'region', '行を見る'])
+    ).toEqual(['グループ', '順位', '#', '距離', 'spend', 'region', '行を見る'])
     const lines = within(table).getAllByRole('row').slice(1)
     // 群 0 の 2 行, 群 1 の 1 行, 行の無い群 2 の 1 行
     expect(lines).toHaveLength(4)
-    expect(lines[0]).toHaveTextContent('群 0')
+    expect(lines[0]).toHaveTextContent('グループ 0')
     expect(lines[0]).toHaveTextContent('0.012')
     expect(lines[0]).toHaveTextContent('north')
     expect(lines[1]).toHaveTextContent('1,020')
-    expect(lines[3]).toHaveTextContent('群 2')
+    expect(lines[3]).toHaveTextContent('グループ 2')
     expect(lines[3]).toHaveTextContent('割り当てた行はありません')
     // 既定の 3 件は結論のまま (API で求めない)
     expect(screen.getByLabelText('代表の行の件数')).toHaveValue('3')
@@ -219,7 +219,7 @@ describe('群分けの結果の画面', () => {
     expect(screen.getByText('代表の行を求めています')).toBeInTheDocument()
     expect(
       screen.queryByRole('table', {
-        name: '群の代表の行 (群ごとに中心に近い順の行, 距離, 群の要約の列の値)',
+        name: 'グループの代表の行 (グループごとに中心に近い順の行, 距離, グループの要約の列の値)',
       }),
     ).not.toBeInTheDocument()
     await waitFor(() => expect(representativesCall).toHaveBeenLastCalledWith('r1', 1))
@@ -227,7 +227,7 @@ describe('群分けの結果の画面', () => {
       expect(
         within(
           screen.getByRole('table', {
-            name: '群の代表の行 (群ごとに中心に近い順の行, 距離, 群の要約の列の値)',
+            name: 'グループの代表の行 (グループごとに中心に近い順の行, 距離, グループの要約の列の値)',
           }),
         )
           .getAllByRole('row')
@@ -236,15 +236,15 @@ describe('群分けの結果の画面', () => {
     )
 
     // 行を見るで, 割り当てた行の表をその行だけにし, 群で絞る欄もその群にする
-    fireEvent.click(screen.getByRole('button', { name: '行を見る (群 1 の代表の行 #2)' }))
+    fireEvent.click(screen.getByRole('button', { name: '行を見る (グループ 1 の代表の行 #2)' }))
     await waitFor(() =>
       expect(rowsCall).toHaveBeenLastCalledWith(
         'r1',
         expect.objectContaining({ group: 1, row: 2, offset: 0 }),
       ),
     )
-    expect(screen.getByLabelText('群で絞る')).toHaveValue('1')
-    expect(screen.getByText(/群の代表の行 #2 だけを見ています/)).toBeInTheDocument()
+    expect(screen.getByLabelText('グループで絞る')).toHaveValue('1')
+    expect(screen.getByText(/グループの代表の行 #2 だけを見ています/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '1 行の絞りを外す' }))
     await waitFor(() =>
       expect(rowsCall).toHaveBeenLastCalledWith(
@@ -255,11 +255,11 @@ describe('群分けの結果の画面', () => {
     expect(screen.queryByText(/だけを見ています/)).not.toBeInTheDocument()
 
     // 群で絞る欄を変えても 1 行の絞りは外れる
-    fireEvent.click(screen.getByRole('button', { name: '行を見る (群 0 の代表の行 #0)' }))
+    fireEvent.click(screen.getByRole('button', { name: '行を見る (グループ 0 の代表の行 #0)' }))
     await waitFor(() =>
       expect(rowsCall).toHaveBeenLastCalledWith('r1', expect.objectContaining({ row: 0 })),
     )
-    fireEvent.change(screen.getByLabelText('群で絞る'), { target: { value: '' } })
+    fireEvent.change(screen.getByLabelText('グループで絞る'), { target: { value: '' } })
     await waitFor(() =>
       expect(rowsCall).toHaveBeenLastCalledWith(
         'r1',
@@ -268,25 +268,27 @@ describe('群分けの結果の画面', () => {
     )
   })
 
-  it('群の要約, 学習の群の安定性, 行ごとの群を出し, 群で行を絞る', async () => {
+  it('グループの要約, 学習のグループの安定性, 行ごとのグループを出し, グループで行を絞る', async () => {
     renderPage()
     expect(
-      await screen.findByText('4 行のうち 3 行を 3 個の群に割り当てた (1 行は割り当てられず)'),
+      await screen.findByText(
+        '4 行のうち 3 行を 3 個のグループに割り当てた (1 行は割り当てられず)',
+      ),
     ).toBeInTheDocument()
     expect(screen.getByText('割り当てた行の数')).toBeInTheDocument()
     expect(screen.getByText('割り当て不可の行の数')).toBeInTheDocument()
     expect(screen.getByText('3 個')).toBeInTheDocument()
-    expect(screen.getByText(/行ごとに最も近い群を出すので/)).toBeInTheDocument()
+    expect(screen.getByText(/行ごとに最も近いグループを出すので/)).toBeInTheDocument()
 
     // 群の要約 (群ごとの件数, 割合, 学習のときの割合, 安定性, 列の特徴と全体)
     const summary = screen.getByRole('table', {
-      name: '群の要約 (群ごとの件数, 割合, 安定性, 列の特徴と全体)',
+      name: 'グループの要約 (グループごとの件数, 割合, 安定性, 列の特徴と全体)',
     })
     const headings = within(summary)
       .getAllByRole('columnheader')
       .map((cell) => cell.textContent)
     expect(headings).toEqual([
-      '群',
+      'グループ',
       '件数',
       '割合',
       '学習のときの割合',
@@ -297,19 +299,19 @@ describe('群分けの結果の画面', () => {
     ])
     const lines = within(summary).getAllByRole('row').slice(1)
     expect(lines).toHaveLength(4)
-    expect(lines[0]).toHaveTextContent('群 0')
+    expect(lines[0]).toHaveTextContent('グループ 0')
     expect(lines[0]).toHaveTextContent('66.7%')
     expect(lines[0]).toHaveTextContent('50.0%')
     expect(lines[0]).toHaveTextContent('0.900')
     expect(lines[0]).toHaveTextContent('north (100 %)')
     // 行の無い群も 0 件で並び, 行を見るは出さない
-    expect(lines[2]).toHaveTextContent('群 2')
-    expect(screen.queryByRole('button', { name: '群 2 の行を見る' })).not.toBeInTheDocument()
+    expect(lines[2]).toHaveTextContent('グループ 2')
+    expect(screen.queryByRole('button', { name: 'グループ 2 の行を見る' })).not.toBeInTheDocument()
     expect(lines[3]).toHaveTextContent('全体')
 
     // 群の安定性 (モデル, 比べる相手, 差)
     const stability = screen.getByRole('table', {
-      name: '学習の群の安定性 (モデル, 比べる相手, 差)',
+      name: '学習のグループの安定性 (モデル, 比べる相手, 差)',
     })
     const ari = within(stability).getAllByRole('row')[1]
     expect(ari).toHaveTextContent('調整ランド指数 (平均)')
@@ -318,35 +320,37 @@ describe('群分けの結果の画面', () => {
     expect(ari).toHaveTextContent('-0.020')
     expect(within(stability).getAllByRole('row')[3]).toHaveTextContent('+0.070')
     expect(screen.getByText(/種を変えて作り直す, 5 回/)).toHaveTextContent(
-      '列の特徴をそのまま k-means で分けた群',
+      '列の特徴をそのまま k-means で分けたグループ',
     )
 
     // 行ごとの群 (見出しと状態は日本語で, 判断の列は出さない)
-    const table = await screen.findByRole('table', { name: '群に割り当てた行 (行ごとの群と距離)' })
+    const table = await screen.findByRole('table', {
+      name: 'グループに割り当てた行 (行ごとのグループと距離)',
+    })
     expect(
       within(table)
         .getAllByRole('columnheader')
         .map((cell) => cell.textContent),
-    ).toEqual(['#', '群', '距離', '状態', '理由', 'customer', 'spend', 'region'])
+    ).toEqual(['#', 'グループ', '距離', '状態', '理由', 'customer', 'spend', 'region'])
     const body = within(table).getAllByRole('row').slice(1)
-    expect(body[0]).toHaveTextContent('群 0')
+    expect(body[0]).toHaveTextContent('グループ 0')
     expect(body[0]).toHaveTextContent('割り当て済み')
     expect(body[3]).toHaveTextContent('割り当て不可')
     expect(body[3]).toHaveTextContent(reason)
     expect(screen.queryByLabelText('判断で絞る')).not.toBeInTheDocument()
     expect(screen.queryByText('結論の決め方')).not.toBeInTheDocument()
     // 遠さの上限を持たない一式 (版 9) の結果には遠い行の欄と絞る欄が無い
-    expect(screen.queryByText('群の中心から遠い行')).not.toBeInTheDocument()
+    expect(screen.queryByText('グループの中心から遠い行')).not.toBeInTheDocument()
     expect(screen.queryByLabelText('遠さで絞る')).not.toBeInTheDocument()
 
     // 群の要約の「行を見る」で, 表をその群に絞る
-    fireEvent.click(screen.getByRole('button', { name: '群 1 の行を見る' }))
+    fireEvent.click(screen.getByRole('button', { name: 'グループ 1 の行を見る' }))
     await waitFor(() =>
       expect(rowsCall).toHaveBeenLastCalledWith('r1', expect.objectContaining({ group: 1 })),
     )
-    expect(screen.getByLabelText('群で絞る')).toHaveValue('1')
+    expect(screen.getByLabelText('グループで絞る')).toHaveValue('1')
     expect(scrolled).toHaveBeenCalled()
-    fireEvent.change(screen.getByLabelText('群で絞る'), { target: { value: '' } })
+    fireEvent.change(screen.getByLabelText('グループで絞る'), { target: { value: '' } })
     await waitFor(() =>
       expect(rowsCall).toHaveBeenLastCalledWith(
         'r1',
