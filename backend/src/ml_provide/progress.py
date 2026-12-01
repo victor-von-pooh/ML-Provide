@@ -17,7 +17,12 @@ import yaml
 from fastapi import APIRouter, HTTPException, Request
 
 from ml_provide import policy_results
-from ml_provide.api import get_store, read_meta
+from ml_provide.api import (
+    BundleRegister,
+    get_store,
+    read_meta,
+    register_bundle,
+)
 from ml_provide.briefs import aligned_brief, safe_brief
 from ml_provide.cache import describe
 from ml_provide.experiments import (
@@ -65,6 +70,13 @@ PREDICT_INPUTS = {
 ALL_BAD_DETAIL = (
     "学習した実験はどれも比べる相手を明らかに下回りました. "
     "「実験の一覧から登録」で判定を確認してから選びます"
+)
+
+# 開いたときに実験の推論パッケージを登録する次にすることの理由の頭 (後に
+# 推論の欄を埋めてからボタンを押すことの文を続ける)
+AUTO_DETAIL = (
+    "開くと, 学習した最も新しい実験の推論パッケージを登録します "
+    "(比べる相手を明らかに下回った実験は除きます). "
 )
 
 # 最も新しい推論の結果が当てにならないときの, 結果の画面への次の 1 手
@@ -554,12 +566,14 @@ def progress_of(request: Request, problem_id: str) -> dict[str, Any]:
             summary += " (学習の結果から作るか, 推論パッケージを登録してください)"
             # 赤の実験しか無ければ, 判定を確かめてから選ぶことを伝える
             # (登録するかは利用者が決めるので誘いは消さない)
-            detail = "学習した実験があります. 「実験の一覧から登録」で選びます"
-            if all(
-                row["verdict"]["level"] == "bad" for row in bundle_rows
-            ):
-                detail = ALL_BAD_DETAIL
-            step = next_step("実験の一覧から登録", detail)
+            # 赤でない実験があれば, 開いたときに最も新しいものを登録して
+            # その画面へ移る (行き先は登録するまで決まらないので段階の頭)
+            chosen = auto_candidate(bundle_rows)
+            if chosen is None:
+                step = next_step("実験の一覧から登録", ALL_BAD_DETAIL)
+            else:
+                label, action = predict_action({"path": chosen["path"]})
+                step = next_step(label, f"{AUTO_DETAIL}{action}")
         elif training:
             # 方策の実験の一覧は方策の一式の画面のボタンで開く
             summary = (
@@ -653,3 +667,130 @@ def get_progress(request: Request, problem: str) -> dict[str, Any]:
         ) from error
 
     return progress
+
+
+def auto_candidate(
+    rows: list[dict[str, Any]]
+) -> Optional[dict[str, Any]]:
+    """
+    開いたときに登録する実験の行を選ぶ関数
+
+    Parameters
+    ----------
+    rows: list[dict[str, Any]]
+        推論パッケージを持つ実験の行 (新しい順. 判定 verdict 付き)
+
+    Returns
+    ----------
+    row: Optional[dict[str, Any]]
+        判定が赤でない行のうち最も新しいもの (全て赤なら None. 赤の実験
+        を登録するかは利用者が判定を見て決めるため)
+    """
+    # 学習・評価の段階は選んだ実験を残さないので, 最も新しいものを使う
+    row = next(
+        (item for item in rows if item["verdict"]["level"] != "bad"), None
+    )
+
+    return row
+
+
+def auto_register(request: Request, problem_id: str) -> dict[str, Any]:
+    """
+    推論パッケージの無い問題に, 学習した実験の推論パッケージを登録する関数
+
+    Parameters
+    ----------
+    request: Request
+        リクエスト
+    problem_id: str
+        問題の識別子
+
+    Returns
+    ----------
+    outcome: dict[str, Any]
+        created (登録したか), bundle (登録した推論パッケージ. 登録しな
+        ければ None), problem_name (問題の名前), reason (登録しなかった
+        理由. 何もしなくてよいときは None)
+    """
+    outcome: dict[str, Any] = {
+        "created": False, "bundle": None, "problem_name": None,
+        "reason": None
+    }
+    # 推論パッケージが既にある, 前提が不足, などは何もしない (二重に
+    # 登録しないため. 他の実験は「実験の一覧から登録」で足す)
+    if progress_of(request, problem_id)["state"] != "none":
+        return outcome
+    rows, _ = experiment_kinds(request, problem_id)
+    if not rows:
+        return outcome
+    chosen = auto_candidate(rows)
+    if chosen is None:
+        outcome["reason"] = ALL_BAD_DETAIL
+        return outcome
+    name = next(
+        (item["name"] for item in chosen["problems"]
+         if item["id"] == problem_id),
+        chosen["problem"]
+    )
+    outcome["problem_name"] = name
+    body = BundleRegister(
+        path=chosen["path"], name=f"{chosen['problem']} "
+        f"({chosen['experiment']})", problem=problem_id
+    )
+    try:
+        outcome["bundle"] = register_bundle(request, body)
+    except HTTPException as error:
+        # 同時に開いた別の画面が先に登録した場合は, 登録済みとして返す
+        if error.status_code != 400:
+            raise
+        same = [
+            entry for entry in get_store(request).read()
+            if entry.get("path") == chosen["path"]
+        ]
+        if not same:
+            raise
+        return outcome
+    outcome["created"] = True
+
+    return outcome
+
+
+@router.post("/problems/{problem_id}/bundle")
+def register_problem_bundle(
+    request: Request, problem_id: str
+) -> dict[str, Any]:
+    """
+    ML-Studio で選んだ問題に推論パッケージが無ければ, 学習した実験の推論
+    パッケージを登録する関数
+
+    判定が赤でない実験のうち最も新しいものを, 実験の一覧から登録するのと
+    同じ名前で登録し, 問題につなぐ. 推論パッケージが既にあれば何もしない
+
+    Parameters
+    ----------
+    request: Request
+        リクエスト
+    problem_id: str
+        問題の識別子 (保存場所の直下のディレクトリの名前)
+
+    Returns
+    ----------
+    outcome: dict[str, Any]
+        created, bundle, problem_name, reason (auto_register)
+
+    Raises
+    ----------
+    HTTPException
+        問題が無いか識別子の形が違えば 404, 壊れた問題のファイルと読めない
+        場所は 422, 読めない推論パッケージは 400
+    """
+    try:
+        outcome = auto_register(request, problem_id)
+    except (OSError, RuntimeError) as error:
+        LOGGER.warning("記録の場所を調べられません", exc_info=error)
+        raise HTTPException(
+            422, "記録の場所を調べられません (権限と, 循環したリンクが無い"
+            "ことを確かめてください)"
+        ) from error
+
+    return outcome

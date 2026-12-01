@@ -13,7 +13,7 @@ from test_verdicts import BAD_ROW, write_evaluation
 
 from ml_provide.app import create_app
 from ml_provide.problem_files import stored_id
-from ml_provide.progress import ALL_BAD_DETAIL
+from ml_provide.progress import ALL_BAD_DETAIL, AUTO_DETAIL
 
 # テストで使うトークン
 TOKEN = "test-token"
@@ -300,8 +300,10 @@ def test_none(
     stub_needs(monkeypatch, True, True)
     body = get(client, A).json()
     assert body["state"] == "none" and body["back"] is None
-    assert body["next"]["label"] == "実験の一覧から登録"
-    assert "「実験の一覧から登録」" in body["next"]["detail"]
+    assert body["next"]["label"] == "推論する"
+    assert body["next"]["detail"] == (
+        f"{AUTO_DETAIL}推論するデータを選んでから, 「推論する」を押します"
+    )
     assert body["next"]["path"] is None
 
     # 方策の一式を持つ実験だけでも足りる前提
@@ -329,7 +331,8 @@ def test_none_with_bad_experiments(
 ) -> None:
     """
     推論の一式を持つ実験の判定が全て赤なら, 次の 1 手の理由で赤を伝え,
-    赤でない実験が 1 つでもあれば今の理由のままにすることを確かめる関数
+    赤でない実験が 1 つでもあれば開いたときに登録する案内にすることを確かめる
+    関数
 
     Parameters
     ----------
@@ -369,9 +372,8 @@ def test_none_with_bad_experiments(
     response = get(client, A)
     assert response.status_code == 200
     body = response.json()
-    assert body["next"]["detail"] == (
-        "学習した実験があります. 「実験の一覧から登録」で選びます"
-    )
+    assert body["next"]["label"] == "推論する"
+    assert body["next"]["detail"].startswith(AUTO_DETAIL)
 
 
 def test_stale_and_done(client: TestClient, tmp_path: Path) -> None:
@@ -1326,3 +1328,123 @@ def test_get_writes_nothing(client: TestClient, tmp_path: Path) -> None:
     assert sorted(path.name for path in home.iterdir()) == [
         "bundles.json", "policies.json"
     ]
+
+
+def auto(client: TestClient, name: str) -> Any:
+    """
+    推論パッケージの自動の登録を呼んだ応答を返す関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    name: str
+        問題の識別子
+
+    Returns
+    ----------
+    response: Any
+        応答
+    """
+    response = client.post(f"/api/problems/{name}/bundle")
+
+    return response
+
+
+def test_auto_register(
+    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    推論パッケージの無い問題に, 赤でない最も新しい実験の推論パッケージを
+    登録してつなぎ, 2 度目は登録しないことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+    monkeypatch: pytest.MonkeyPatch
+        差し替え
+
+    Returns
+    ----------
+    None
+    """
+    # 古い緑でない実験と, 新しい赤の実験
+    added = client.post("/api/samples").json()
+    before = len(client.get("/api/bundles").json())
+    project = tmp_path / "project"
+    older = make_run(project, added[0]["path"])
+    newer = make_run(project, added[0]["path"], day="2")
+    write_evaluation(newer.parent, "trivial_test", [BAD_ROW])
+    os.utime(older / "inference.yaml", (1_000_000, 1_000_000))
+    save(tmp_path, A, example_problem("総菜を作る量"), project)
+    stub_needs(monkeypatch, True, True)
+
+    # 赤の実験を飛ばし, 古い方を実験の一覧と同じ名前で登録してつなぐ
+    response = auto(client, A)
+    assert response.status_code == 200
+    body = response.json()
+    assert body["created"] is True and body["reason"] is None
+    bundle = body["bundle"]
+    assert bundle["path"] == str(older.resolve())
+    assert bundle["name"].endswith("(run/1/10-00-00)")
+    assert body["problem_name"]
+    listed = client.get("/api/bundles").json()
+    assert len(listed) == before + 1
+    assert listed[0]["problem_id"] == A
+    assert get(client, A).json()["state"] != "none"
+
+    # 推論パッケージがあれば何もしない (二重に登録しない)
+    body = auto(client, A).json()
+    assert body == {
+        "created": False, "bundle": None, "problem_name": None,
+        "reason": None
+    }
+    assert len(client.get("/api/bundles").json()) == before + 1
+
+
+def test_auto_register_skips(
+    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    赤の実験だけの問題と, 推論パッケージを持つ実験の無い問題では登録せず,
+    無い問題は 404 になることを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+    monkeypatch: pytest.MonkeyPatch
+        差し替え
+
+    Returns
+    ----------
+    None
+    """
+    # 赤の実験だけなら理由を返す (登録するかは判定を見て利用者が決める)
+    added = client.post("/api/samples").json()
+    before = len(client.get("/api/bundles").json())
+    project = tmp_path / "project"
+    place = make_run(project, added[0]["path"])
+    write_evaluation(place.parent, "trivial_test", [BAD_ROW])
+    save(tmp_path, A, example_problem("総菜を作る量"), project)
+    stub_needs(monkeypatch, True, True)
+    body = auto(client, A).json()
+    assert body["created"] is False and body["bundle"] is None
+    assert body["reason"] == ALL_BAD_DETAIL
+
+    # 方策パッケージを持つ実験だけなら何もしない
+    policy_project = tmp_path / "policy-project"
+    make_run(policy_project, str(POLICIES / "box"), "policy")
+    save(tmp_path, B, example_problem("総菜を作る量"), policy_project)
+    body = auto(client, B).json()
+    assert body["created"] is False and body["reason"] is None
+    assert len(client.get("/api/bundles").json()) == before
+
+    # 無い問題と形の違う識別子
+    assert auto(client, "cccccccccccc").status_code == 404
+    assert auto(client, "x").status_code == 404
