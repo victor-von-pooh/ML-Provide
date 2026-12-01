@@ -179,7 +179,7 @@ describe('グループ分けの推論パッケージの画面', () => {
 
   it('グループを作る列, グループの数, 学習のグループの安定性とグループの要約を出し, 問題の設定を読まない', async () => {
     show()
-    expect(await screen.findByText(/列の符号化とグループの中心/)).toBeInTheDocument()
+    expect(await screen.findByText(/列のエンコードとグループの中心/)).toBeInTheDocument()
     expect(screen.getByText('spend, region')).toBeInTheDocument()
     expect(screen.getByText(/2 個 \(学習で 40 行を分けました/)).toBeInTheDocument()
     expect(screen.getByText(/100.0 % が実験と同じグループ/)).toBeInTheDocument()
@@ -243,11 +243,11 @@ describe('グループ分けの推論パッケージの画面', () => {
     expect(screen.getByText('resnet18')).toBeInTheDocument()
     // 群の行は版 10 の文 (列は群の要約の列で, 符号化しない)
     expect(screen.getByText('グループの要約の列 (2)')).toBeInTheDocument()
-    expect(screen.getByText(/この列は符号化しません/)).toBeInTheDocument()
+    expect(screen.getByText(/この列はエンコードしません/)).toBeInTheDocument()
     expect(screen.queryByText(/推論する表はこの列を持ちます/)).not.toBeInTheDocument()
-    expect(screen.queryByText(/列の符号化とグループの中心/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/列のエンコードとグループの中心/)).not.toBeInTheDocument()
     expect(screen.getByText(/埋め込みの幅 512/)).toBeInTheDocument()
-    expect(screen.queryByText(/符号化した行の幅/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/エンコード後の列数/)).not.toBeInTheDocument()
     expect(
       screen.getByRole('table', { name: '学習のグループの安定性 (モデル, 比べる相手, 差)' }),
     ).toBeInTheDocument()
@@ -256,7 +256,7 @@ describe('グループ分けの推論パッケージの画面', () => {
     expect(
       screen.getByText(/既製のモデルの埋め込みを最も近いグループの中心に割り当てます/),
     ).toBeVisible()
-    expect(screen.queryByText(/同じ式で列を符号化し/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/同じ式で列をエンコードし/)).not.toBeInTheDocument()
     expect(bundleProblem).not.toHaveBeenCalled()
   })
 

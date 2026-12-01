@@ -222,7 +222,7 @@ describe('異常スコアの結果の画面', () => {
     const lines = within(queue).getAllByRole('row')
     const blank = lines[1]!
     const other = lines[2]!
-    expect(within(blank).getByText(/行の id が欠けているので記録できません/)).toBeInTheDocument()
+    expect(within(blank).getByText(/行の id が欠損しているので記録できません/)).toBeInTheDocument()
     for (const button of within(blank).getAllByRole('button')) expect(button).toBeDisabled()
     for (const button of within(other).getAllByRole('button')) expect(button).toBeEnabled()
   })

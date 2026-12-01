@@ -193,7 +193,7 @@ def write_group_run(run: Path, frame: pd.DataFrame) -> Path:
               "epoch": 12, "created_at": "2026-01-06T09:00:00+09:00"}
     (evaluations / "group_stability.json").write_text(json.dumps({
         "name": "group_stability", "columns": list(row), "rows": [row],
-        "description": "群の安定性", "baseline": BASELINE, "better": {},
+        "description": "グループの安定性", "baseline": BASELINE, "better": {},
         **common
     }, ensure_ascii=False), encoding="utf-8")
     rows = describe_groups(Data(kind="table", frame=columns),
@@ -203,7 +203,7 @@ def write_group_run(run: Path, frame: pd.DataFrame) -> Path:
         item["stability"] = round(0.9 + 0.02 * item["group"], 6)
     (evaluations / "group_summary.json").write_text(json.dumps({
         "name": "group_summary", "columns": list(rows[0]), "rows": rows,
-        "description": "群の要約", "baseline": None,
+        "description": "グループの要約", "baseline": None,
         "better": {"stability": "higher"}, **common
     }, ensure_ascii=False), encoding="utf-8")
 
