@@ -500,6 +500,38 @@ describe('段階の物が変わったときの onProgressChange', () => {
     expect(A.registerBundle).toHaveBeenCalled()
   })
 
+  it('赤の実験しか無くて登録しなければ記録を残さず, 学習し直した後に開くと登録する', async () => {
+    A.autoRegister.mockResolvedValueOnce({
+      created: false,
+      bundle: null,
+      problem_name: null,
+      reason: '学習した実験はどれも比べる相手を明らかに下回りました',
+    })
+    renderIn(<BundlesPage />, '/', '/', 'aaaa')
+    expect(await screen.findByText(/どれも比べる相手を明らかに下回りました/)).toBeInTheDocument()
+    expect(A.autoRegister).toHaveBeenCalledTimes(1)
+    // 学習し直して赤でない実験ができた後に, 推論の段階を開き直す
+    cleanup()
+    A.autoRegister.mockResolvedValueOnce({
+      created: true,
+      bundle: { ...BUNDLE, problem: '/p/aaaa/problem.yaml' },
+      problem_name: '解約の予測',
+      reason: null,
+    })
+    renderIn(<BundlesPage />, '/', '/', 'aaaa')
+    expect(await screen.findByText(/学習した最も新しい実験/)).toBeInTheDocument()
+    expect(A.autoRegister).toHaveBeenCalledTimes(2)
+  })
+
+  it('一時的な誤りでも記録を残さず, 開き直すとまた試す', async () => {
+    A.autoRegister.mockRejectedValueOnce(new Error('一時的な誤り'))
+    renderIn(<BundlesPage />, '/', '/', 'aaaa')
+    expect(await screen.findByText(/自動で登録できませんでした/)).toBeInTheDocument()
+    cleanup()
+    renderIn(<BundlesPage />, '/', '/', 'aaaa')
+    await waitFor(() => expect(A.autoRegister).toHaveBeenCalledTimes(2))
+  })
+
   it('赤の実験しか無ければ登録せず, 理由を出す', async () => {
     A.autoRegister.mockResolvedValue({
       created: false,

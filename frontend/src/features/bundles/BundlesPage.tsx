@@ -15,7 +15,7 @@ import {
   PageHeader,
   Spinner,
 } from '../../components/common'
-import { firstTry } from '../../lib/autoRegister'
+import { firstTry, forgetTry } from '../../lib/autoRegister'
 import { belongsToProject } from '../../lib/bundleScope'
 import { formatNumber, KIND_LABELS, TASK_LABELS } from '../../lib/format'
 import { FORM_LABELS, isColumnOutput, ROLE_LABELS } from '../../lib/outputs'
@@ -120,14 +120,20 @@ export function BundlesPage() {
   })
   // ML-Studio で選んだ問題に推論パッケージがまだ無ければ (進捗が none), 学習した実験のうち
   // 最も新しいもの (判定が赤の実験を除く) の推論パッケージを押さずに登録し, その画面へ移る.
-  // 既にあるかはサーバーがもう一度確かめるので, 二重に登録しない. 1 つの問題につき, ページの
-  // 読み込みごとに 1 回だけ試す (外した後と開き直したときに登録し直さない). 失敗したら理由を
-  // 出して手動の登録に戻す
+  // 既にあるかはサーバーがもう一度確かめるので, 二重に登録しない. 登録できた問題では, ページの
+  // 読み込みごとに 1 回だけ試す (外した後と開き直したときに登録し直さない). 登録できなければ,
+  // 次に開いたときにまた試す. 失敗したら理由を出して手動の登録に戻す
   const autoRegister = useMutation({
     mutationFn: (problem: string) => api.autoRegister(problem),
+    // 一時的な誤りでも, 次に開いたときにまた試す
+    onError: (_error, problem) => forgetTry(problem),
     onSuccess: (outcome, problem) => {
       const bundle = outcome.bundle
-      if (bundle === null) return
+      // 登録できなければ記録を消す (学習し直して赤でない実験ができた後に, また試すため)
+      if (bundle === null) {
+        forgetTry(problem)
+        return
+      }
       if (!outcome.created) {
         // 別の画面が先に登録したときは, 一覧と進捗を読み直すだけにする
         client.invalidateQueries({ queryKey: ['bundles'] })
