@@ -248,7 +248,7 @@ function GroupRows({ group }: { group: NonNullable<Description['group']> }) {
       {/* 版 10 のデータの行は既製のモデルの行 (ReadyRows) */}
       {!ready && (
         <Row label="データ">
-          列の符号化とグループの中心 (データセットなし.
+          列のエンコードとグループの中心 (データセットなし.
           推論は表の行を最も近いグループに割り当てます)
         </Row>
       )}
@@ -256,13 +256,13 @@ function GroupRows({ group }: { group: NonNullable<Description['group']> }) {
         <span className="font-mono text-xs">{group.columns.join(', ')}</span>
         <span className="block text-xs text-ink-2">
           {ready
-            ? 'グループの要約でグループごとの特徴を見る写真の列です. グループは既製のモデルの埋め込みで分け, この列は符号化しません'
-            : '推論する表はこの列を持ちます. 数の列は学習のときの平均と標準偏差で, 種類の列は学習のときの値ごとに符号化します (学習に無い値はどの値でもない扱い)'}
+            ? 'グループの要約でグループごとの特徴を見る写真の列です. グループは既製のモデルの埋め込みで分け, この列はエンコードしません'
+            : '推論する表はこの列を持ちます. 数の列は学習のときの平均と標準偏差で, 種類の列は学習のときの値ごとにエンコードします (学習に無い値はどの値でもない扱い)'}
         </span>
       </Row>
       <Row label="グループの数">
         {group.k} 個 (学習で {group.rows.toLocaleString()} 行を分けました.{' '}
-        {group.features !== null && `符号化した行の幅 ${group.features}, `}埋め込みの幅{' '}
+        {group.features !== null && `エンコード後の列数 ${group.features}, `}埋め込みの幅{' '}
         {group.width})
       </Row>
       {group.check && (
@@ -1138,7 +1138,7 @@ function PredictCard({
                   : group
                     ? group.features === null
                       ? '重みの説明の前処理 (大きさ, 切り出し, 正規化) をかけ, 既製のモデルの埋め込みを最も近いグループの中心に割り当てます. 読めない画像は理由を付けて飛ばします'
-                      : '行ごとに学習のときと同じ式で列を符号化し, 最も近いグループの中心に割り当てます. 数の列を数にできない行は理由を付けて飛ばします'
+                      : '行ごとに学習のときと同じ式で列をエンコードし, 最も近いグループの中心に割り当てます. 数の列を数にできない行は理由を付けて飛ばします'
                     : anomaly
                       ? '学習のときと同じ前処理をかけ, 行ごとに異常スコアを出します. 前処理の後に欠損値のある行は理由を付けて飛ばします'
                       : uplift
