@@ -995,13 +995,13 @@ def test_ready_group_result(tmp_path: Path, client: TestClient) -> None:
     assert [row["rows"] for row in groups] == [1, 2, 3]
     assert groups[0]["width"] == 20 and groups[0]["height"] == 12
     assert summary["stability"]["silhouette"] == 0.9
-    assert "学習の群の安定性" in result["sentences"][3]
+    assert "学習のグループの安定性" in result["sentences"][3]
 
     # 群に分けた写真で求めた遠さの上限 (版 17). 同じ写真は遠くない
     assert summary["far"]["rows"] == 0
     assert [row["rows"] for row in summary["far"]["groups"]] == [0, 0]
     assert result["sentences"][2].startswith(
-        "群の中心から学習のときより遠い行は無い"
+        "グループの中心から学習のときより遠い行は無い"
     )
     assert result["grouping"]["far"]["quantile"] == 0.99
     rows = client.get(

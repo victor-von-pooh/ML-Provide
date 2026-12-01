@@ -133,7 +133,7 @@ def test_anomaly_bundle(
     assert len(summary["top"]) == 3
     assert summary["evaluations"]["valid"]["precision_at_k"] == 0.333
     assert result["kind"] == "anomaly" and result["column_output"] is False
-    assert "異常の度合い" in result["sentences"][0]
+    assert "異常スコア" in result["sentences"][0]
     decided = result["decision"]
     assert decided["decision"] == {"type": "triage", "capacity": 3}
     assert decided["summary"]["acted"] == 3

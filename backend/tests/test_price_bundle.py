@@ -160,7 +160,7 @@ def test_price_bundle(client: TestClient, price_files: Path) -> None:
     assert summary["elasticity"]["counted"] == 6
     assert set(summary["evaluations"]) == {"valid", "test"}
     assert result["kind"] == "price" and result["column_output"] is False
-    assert "売れた数を今の値段" in result["sentences"][0]
+    assert "販売数を今の値段" in result["sentences"][0]
     found = result["price"]
     assert found["step"] == 0.01
     assert found["elasticity"]["counted"] == 6

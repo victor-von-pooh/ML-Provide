@@ -271,7 +271,7 @@ def test_guard_from_problem(
     assert guard["line"] == 0.1 and guard["better"] == "lower"
     assert 0 <= guard["value"] <= 1
     assert guard["kept"] == (guard["value"] <= 0.1)
-    assert any("守る指標「欠品の率」" in s and " %" in s
+    assert any("ガードレール指標「欠品の率」" in s and " %" in s
                for s in backtest["sentences"])
 
     # 指していない守る指標は数えず, 課題の場で数えると添える
@@ -300,7 +300,7 @@ def test_guard_from_problem(
     )
     refused = client.post(replay_url)
     assert refused.status_code == 400
-    assert "守る指標の誤り" in refused.json()["detail"]
+    assert "ガードレール指標の誤り" in refused.json()["detail"]
 
     # 守る指標があって推論に渡せない問題の設定 (機械学習を使わない) は,
     # 理由を添えて断る
