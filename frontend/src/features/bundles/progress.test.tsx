@@ -20,6 +20,7 @@ import { PolicyPage } from '../policies/PolicyPage'
 import { BatchCard, PolicyResultPage } from '../policies/PolicyResults'
 import { ResultPage } from '../results/ResultPage'
 import { RemeasureCard } from '../results/RemeasureCard'
+import { forgetTries } from '../../lib/autoRegister'
 import { StageContext } from '../../lib/stage'
 
 // 段階の物が変わる操作 (一式を作る, 登録する, 外す, 問題をつなぐ, 外れ方を戻す, 方策の一式) ごとに,
@@ -209,6 +210,7 @@ const A = vi.hoisted(() => {
   return {
     bundleDescribed,
     registerBundle: vi.fn(),
+    autoRegister: vi.fn(),
     progress: vi.fn(),
     addSamples: vi.fn(),
     createBundle: vi.fn(),
@@ -248,6 +250,7 @@ vi.mock('../../api/client', async () =>
       describeDataset: () => Promise.resolve({ format_version: 1 }),
       projectProblem: () => Promise.resolve({ usable: true, reason: null }),
       registerBundle: (...args: unknown[]) => A.registerBundle(...args),
+      autoRegister: (...args: unknown[]) => A.autoRegister(...args),
       addSamples: () => A.addSamples(),
       createBundle: (...args: unknown[]) => A.createBundle(...args),
       createReadyBundle: (...args: unknown[]) => A.createReadyBundle(...args),
@@ -306,7 +309,14 @@ beforeEach(() => {
   vi.spyOn(window, 'confirm').mockReturnValue(true)
   A.bundleDescribed.current = BUNDLE
   A.bundleProblem.mockResolvedValue(UNLINKED)
+  forgetTries()
   A.registerBundle.mockResolvedValue(BUNDLE)
+  A.autoRegister.mockResolvedValue({
+    created: false,
+    bundle: null,
+    problem_name: null,
+    reason: null,
+  })
   A.progress.mockResolvedValue({ state: 'none', summary: '', back: null })
   A.createReadyBundle.mockResolvedValue(BUNDLE)
   A.deleteBundle.mockResolvedValue(undefined)
@@ -410,6 +420,127 @@ describe('段階の物が変わったときの onProgressChange', () => {
     // 進みを読み直し, 殻にも知らせる
     await waitFor(() => expect(A.progress.mock.calls.length).toBeGreaterThan(1))
     await calledOnce(onProgressChange)
+  })
+
+  it('選んだ問題に推論パッケージが無ければ, 押さずに登録してその画面へ移り, 1 度呼ぶ', async () => {
+    A.autoRegister.mockResolvedValue({
+      created: true,
+      bundle: { ...BUNDLE, problem: '/p/aaaa/problem.yaml' },
+      problem_name: '解約の予測',
+      reason: null,
+    })
+    const onProgressChange = renderIn(<BundlesPage />, '/', '/', 'aaaa')
+    expect(await screen.findByText(/学習した最も新しい実験/)).toBeInTheDocument()
+    expect(screen.getByText(/選んだ問題 解約の予測 につなぎました/)).toBeInTheDocument()
+    expect(A.autoRegister).toHaveBeenCalledTimes(1)
+    expect(A.autoRegister).toHaveBeenCalledWith('aaaa')
+    expect(A.registerBundle).not.toHaveBeenCalled()
+    await calledOnce(onProgressChange)
+  })
+
+  it('自動の登録は, 登録を外した後と開き直したときは同じ問題で呼び直さない', async () => {
+    A.autoRegister.mockResolvedValue({
+      created: true,
+      bundle: { ...BUNDLE, problem: '/p/aaaa/problem.yaml' },
+      problem_name: '解約の予測',
+      reason: null,
+    })
+    renderIn(<BundlesPage />, '/', '/', 'aaaa')
+    expect(await screen.findByText(/学習した最も新しい実験/)).toBeInTheDocument()
+    // 推論パッケージの画面で外すと一覧へ戻る (進捗は none のまま)
+    fireEvent.click(screen.getByRole('button', { name: '消す' }))
+    await waitFor(() => expect(A.deleteBundle).toHaveBeenCalled())
+    await screen.findByRole('button', { name: '実験の一覧から登録' })
+    await act(async () => {})
+    expect(A.autoRegister).toHaveBeenCalledTimes(1)
+    // 描き直しても (ML-Studio で段階を開き直したときと同じ) 呼ばない
+    cleanup()
+    renderIn(<BundlesPage />, '/', '/', 'aaaa')
+    await screen.findByRole('button', { name: '実験の一覧から登録' })
+    await waitFor(() => expect(A.progress).toHaveBeenCalled())
+    await act(async () => {})
+    expect(A.autoRegister).toHaveBeenCalledTimes(1)
+  })
+
+  it('別の画面が先に登録していれば, 移らずに一覧と進捗を読み直して 1 度呼ぶ', async () => {
+    A.autoRegister.mockResolvedValue({
+      created: false,
+      bundle: BUNDLE,
+      problem_name: null,
+      reason: null,
+    })
+    const onProgressChange = renderIn(<BundlesPage />, '/', '/', 'aaaa')
+    await calledOnce(onProgressChange)
+    expect(screen.queryByText(/学習した最も新しい実験/)).toBeNull()
+  })
+
+  it('自動の登録は, 問題を選んでいないときと進捗が none でないときは呼ばない', async () => {
+    renderIn(<BundlesPage />, '/', '/')
+    await screen.findByRole('button', { name: '実験の一覧から登録' })
+    await act(async () => {})
+    expect(A.autoRegister).not.toHaveBeenCalled()
+    cleanup()
+    A.progress.mockResolvedValue({ state: 'done', summary: '', back: null })
+    renderIn(<BundlesPage />, '/', '/', 'aaaa')
+    await waitFor(() => expect(A.progress).toHaveBeenCalled())
+    await act(async () => {})
+    expect(A.autoRegister).not.toHaveBeenCalled()
+  })
+
+  it('自動の登録に失敗したら理由を出し, 手動の登録に戻れる', async () => {
+    A.autoRegister.mockRejectedValue(new Error('推論パッケージを読めません'))
+    const onProgressChange = renderIn(<BundlesPage />, '/', '/', 'aaaa')
+    expect(await screen.findByText(/自動で登録できませんでした/)).toBeInTheDocument()
+    expect(screen.getByText(/推論パッケージを読めません/)).toBeInTheDocument()
+    const manual = screen.getByRole('button', { name: '実験の一覧から登録' })
+    expect(manual).toBeEnabled()
+    fireEvent.click(manual)
+    fireEvent.click(await screen.findByRole('button', { name: '解約の予測 (run/1) を登録' }))
+    await calledOnce(onProgressChange)
+    expect(A.registerBundle).toHaveBeenCalled()
+  })
+
+  it('赤の実験しか無くて登録しなければ記録を残さず, 学習し直した後に開くと登録する', async () => {
+    A.autoRegister.mockResolvedValueOnce({
+      created: false,
+      bundle: null,
+      problem_name: null,
+      reason: '学習した実験はどれも比べる相手を明らかに下回りました',
+    })
+    renderIn(<BundlesPage />, '/', '/', 'aaaa')
+    expect(await screen.findByText(/どれも比べる相手を明らかに下回りました/)).toBeInTheDocument()
+    expect(A.autoRegister).toHaveBeenCalledTimes(1)
+    // 学習し直して赤でない実験ができた後に, 推論の段階を開き直す
+    cleanup()
+    A.autoRegister.mockResolvedValueOnce({
+      created: true,
+      bundle: { ...BUNDLE, problem: '/p/aaaa/problem.yaml' },
+      problem_name: '解約の予測',
+      reason: null,
+    })
+    renderIn(<BundlesPage />, '/', '/', 'aaaa')
+    expect(await screen.findByText(/学習した最も新しい実験/)).toBeInTheDocument()
+    expect(A.autoRegister).toHaveBeenCalledTimes(2)
+  })
+
+  it('一時的な誤りでも記録を残さず, 開き直すとまた試す', async () => {
+    A.autoRegister.mockRejectedValueOnce(new Error('一時的な誤り'))
+    renderIn(<BundlesPage />, '/', '/', 'aaaa')
+    expect(await screen.findByText(/自動で登録できませんでした/)).toBeInTheDocument()
+    cleanup()
+    renderIn(<BundlesPage />, '/', '/', 'aaaa')
+    await waitFor(() => expect(A.autoRegister).toHaveBeenCalledTimes(2))
+  })
+
+  it('赤の実験しか無ければ登録せず, 理由を出す', async () => {
+    A.autoRegister.mockResolvedValue({
+      created: false,
+      bundle: null,
+      problem_name: null,
+      reason: '学習した実験はどれも比べる相手を明らかに下回りました',
+    })
+    renderIn(<BundlesPage />, '/', '/', 'aaaa')
+    expect(await screen.findByText(/どれも比べる相手を明らかに下回りました/)).toBeInTheDocument()
   })
 
   it('実験の一覧の対話は, 選んだ問題を名前で出し, 登録の文字を折らない', async () => {

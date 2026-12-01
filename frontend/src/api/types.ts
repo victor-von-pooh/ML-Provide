@@ -1063,6 +1063,18 @@ export interface ProjectProblem {
   reason: string | null
 }
 
+/** ML-Studio で選んだ問題への推論パッケージの自動の登録 (`POST /api/problems/{id}/bundle`) */
+export interface AutoRegister {
+  /** 登録したか (推論パッケージが既にあるとき, 別の画面が先に登録したときなどは偽) */
+  created: boolean
+  /** 登録した推論パッケージ (別の画面が先に登録したときはその推論パッケージ. 他は null) */
+  bundle: Bundle | null
+  /** 選んだ問題の名前 (登録したときだけ. 他は null) */
+  problem_name: string | null
+  /** 登録しなかった理由 (赤の実験しか無いなど. 何もしなくてよいときは null) */
+  reason: string | null
+}
+
 /** 推論の段階の進み (`GET /api/progress`) */
 export interface StageProgress {
   state: 'skip' | 'blocked' | 'stale' | 'done' | 'none'

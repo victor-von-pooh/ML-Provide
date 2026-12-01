@@ -5,6 +5,7 @@ import { errorText } from '../components/common-utils'
 import type {
   AppInfo,
   ArtifactPreview,
+  AutoRegister,
   Bundle,
   BundleCreateBody,
   Comparison,
@@ -96,6 +97,12 @@ export function createApi(base: string) {
     /** 殻で選んだ問題を, 学習の結果から作る一式につなげるか */
     projectProblem: (project: string) =>
       request<ProjectProblem>(`${base}/project-problem${projectQuery(project)}`),
+    /** 選んだ問題に推論パッケージが無ければ, 学習した最も新しい実験の推論パッケージを登録する */
+    autoRegister: (project: string) =>
+      request<AutoRegister>(
+        `${base}/problems/${encodeURIComponent(project)}/bundle`,
+        json('POST', {}),
+      ),
     /** 殻で選んだ問題の推論の段階の進み */
     progress: (project: string) =>
       request<StageProgress>(`${base}/progress?problem=${encodeURIComponent(project)}`),

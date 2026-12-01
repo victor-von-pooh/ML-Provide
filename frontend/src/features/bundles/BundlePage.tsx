@@ -781,10 +781,13 @@ function PredictCard({
   bundle,
   description,
   linked,
+  preferSplit = false,
 }: {
   bundle: Bundle
   description: Description
   linked: LinkedProblem | null
+  /** テスト用の分割を選べれば, 推論するデータの既定にする */
+  preferSplit?: boolean
 }) {
   const api = useApi()
   const navigate = useNavigate()
@@ -843,7 +846,7 @@ function PredictCard({
   // 列の出力でない一式 (領域, 点群, ベクトル, 画像, 文) は結論が件数だけ
   const column = isColumnOutput(description)
   const outputForm = description.output?.form ?? ''
-  const [chosen, setMode] = useState<'file' | 'texts' | 'split'>('file')
+  const [picked, setMode] = useState<'file' | 'texts' | 'split' | null>(null)
   const [source, setSource] = useState('')
   const [texts, setTexts] = useState('')
   // 表と時系列の列の予測の一式は, 学習の結果 (実験) から登録していれば, 元のデータセットの
@@ -867,7 +870,10 @@ function PredictCard({
   const split = splitName ? (testSplit.data ?? null) : null
   // 分割を選んだ後に候補が消えたら, ファイルの欄に戻す (隠れた欄の値を送らないため. 選んだ
   // 状態もファイルにし, 候補が戻っても何も押さずに分割へ戻らないように)
-  if (chosen === 'split' && !split) setMode('file')
+  if (picked === 'split' && !split) setMode('file')
+  // 選ぶ前の既定はファイル. ML-Studio から開いて登録した直後は, 学習に使わなかった行で
+  // 確かめられるよう, テスト用の分割を見つけ次第それにする (選び直せる)
+  const chosen = picked ?? (preferSplit && split ? 'split' : 'file')
   const mode = chosen === 'split' && !split ? 'file' : chosen
   const useSplit = mode === 'split' && splitName !== null
   // 目的の列の過去の値を使う回帰と予測の一式は, 何段も先まで予測できる
@@ -1802,10 +1808,13 @@ export function BundlePage() {
     problemNote?: string
     problemLinked?: string
     registered?: boolean
+    autoRegistered?: boolean
   } | null
   const problemNote = arrival?.problemNote
   // 実験の一覧から登録したときにつないだ問題 (登録した直後だけ)
   const problemLinked = arrival?.problemLinked
+  // ML-Studio から開いたときに押さずに登録した直後か (推論するデータの既定をテスト用の分割にする)
+  const autoRegistered = arrival?.autoRegistered === true
   const problem = useQuery({
     queryKey: ['bundle-problem', id, project],
     queryFn: () => api.bundleProblem(id, project),
@@ -1866,6 +1875,13 @@ export function BundlePage() {
           <p>開いている推論パッケージは選んだ問題の物ではありません</p>
           <Button onClick={() => navigate('/')}>推論パッケージの一覧へ</Button>
         </div>
+      )}
+      {autoRegistered && (
+        <p role="status" className="mb-4 text-sm text-ink-2">
+          学習した最も新しい実験 (比べる相手を明らかに下回った実験を除く)
+          の推論パッケージを登録しました. 他の実験を使うときは,
+          推論パッケージの一覧の「実験の一覧から登録」で選びます.
+        </p>
       )}
       {problemNote && (
         <p role="status" className="mb-4 text-sm text-ink-2">
@@ -1934,6 +1950,7 @@ export function BundlePage() {
                   bundle={data}
                   description={data.description}
                   linked={noProblem ? null : (problem.data?.linked ?? null)}
+                  preferSplit={autoRegistered}
                 />
               )
             )}

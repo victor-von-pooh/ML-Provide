@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { FlaskConical, FolderInput, ListChecks, Package, PackagePlus, Plus } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 
 import { useApi } from '../../api/client'
@@ -15,6 +15,7 @@ import {
   PageHeader,
   Spinner,
 } from '../../components/common'
+import { firstTry, forgetTry } from '../../lib/autoRegister'
 import { belongsToProject } from '../../lib/bundleScope'
 import { formatNumber, KIND_LABELS, TASK_LABELS } from '../../lib/format'
 import { FORM_LABELS, isColumnOutput, ROLE_LABELS } from '../../lib/outputs'
@@ -117,6 +118,48 @@ export function BundlesPage() {
       )
     },
   })
+  // ML-Studio で選んだ問題に推論パッケージがまだ無ければ (進捗が none), 学習した実験のうち
+  // 最も新しいもの (判定が赤の実験を除く) の推論パッケージを押さずに登録し, その画面へ移る.
+  // 既にあるかはサーバーがもう一度確かめるので, 二重に登録しない. 登録できた問題では, ページの
+  // 読み込みごとに 1 回だけ試す (外した後と開き直したときに登録し直さない). 登録できなければ,
+  // 次に開いたときにまた試す. 失敗したら理由を出して手動の登録に戻す
+  const autoRegister = useMutation({
+    mutationFn: (problem: string) => api.autoRegister(problem),
+    // 一時的な誤りでも, 次に開いたときにまた試す
+    onError: (_error, problem) => forgetTry(problem),
+    onSuccess: (outcome, problem) => {
+      const bundle = outcome.bundle
+      // 登録できなければ記録を消す (学習し直して赤でない実験ができた後に, また試すため)
+      if (bundle === null) {
+        forgetTry(problem)
+        return
+      }
+      if (!outcome.created) {
+        // 別の画面が先に登録したときは, 一覧と進捗を読み直すだけにする
+        client.invalidateQueries({ queryKey: ['bundles'] })
+        client.invalidateQueries({ queryKey: ['progress'] })
+        onProgressChange()
+        return
+      }
+      client.invalidateQueries({ queryKey: ['bundles'] })
+      client.invalidateQueries({ queryKey: ['progress'] })
+      client.invalidateQueries({ queryKey: ['experiments'] })
+      onProgressChange()
+      const note = bundle.problem_note
+      navigate(`/bundles/${bundle.id}`, {
+        state: note
+          ? { problemNote: note, registered: true, autoRegistered: true }
+          : { problemLinked: outcome.problem_name ?? problem, autoRegistered: true },
+      })
+    },
+  })
+  const { mutate: tryRegister } = autoRegister
+  const progressState = progress.data?.state
+  useEffect(() => {
+    if (project === null || progressState !== 'none' || !firstTry(project)) return
+    tryRegister(project)
+  }, [project, progressState, tryRegister])
+  const skipped = autoRegister.data?.created === false ? autoRegister.data.reason : null
   // 場所で選んだ一式の元の実験の判定が赤か黄なら, 登録する前に判定を見せる (実験の一覧と
   // 同じ). 緑, 灰, 判定を読めない場合はそのまま登録する (判定は補助の情報のため).
   // 読む間は他の対話の枠を開かせず, 結果は最後に選んだ場所の分だけを使う (mutate に渡した
@@ -134,7 +177,7 @@ export function BundlesPage() {
       onError: () => register.mutate({ path }),
     })
   // 判定を読む間と登録の間は, 登録と作る対話の枠を開かない
-  const busy = judge.isPending || register.isPending
+  const busy = judge.isPending || register.isPending || autoRegister.isPending
   const samples = useMutation({
     mutationFn: api.addSamples,
     onSuccess: (added) => {
@@ -219,7 +262,25 @@ export function BundlesPage() {
           )}
         </Card>
       )}
-      {busy && <Spinner label="推論パッケージを確認しています" />}
+      {autoRegister.isPending ? (
+        <Spinner label="学習した実験の推論パッケージを登録しています" />
+      ) : (
+        busy && <Spinner label="推論パッケージを確認しています" />
+      )}
+      {autoRegister.error && (
+        <Card tone="warning" className="mb-4">
+          <p className="mb-2 text-sm">
+            学習した実験の推論パッケージを自動で登録できませんでした.
+            「実験の一覧から登録」で実験を選んで登録できます.
+          </p>
+          <ErrorBox error={autoRegister.error} />
+        </Card>
+      )}
+      {skipped && (
+        <p role="status" className="mb-4 text-sm text-ink-2">
+          {skipped}
+        </p>
+      )}
       {nothingAdded && (
         <p role="status" className="mb-4 text-sm text-ink-2">
           見本の推論パッケージは既に入っています.

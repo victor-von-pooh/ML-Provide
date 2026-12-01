@@ -81,12 +81,12 @@ vi.mock('../../api/client', async () =>
   }),
 )
 
-/** 一式の画面を描く関数 */
-function show() {
+/** 推論パッケージの画面を描く関数 (state は移ってきたときの状態) */
+function show(state: unknown = null) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={['/bundles/b1']}>
+      <MemoryRouter initialEntries={[{ pathname: '/bundles/b1', state }]}>
         <Routes>
           <Route path="/bundles/:id" element={<BundlePage />} />
           <Route path="/results/:id" element={<p>結果の画面</p>} />
@@ -118,6 +118,22 @@ describe('元のデータセットのテスト用の分割', () => {
     expect(body.split).toBe('test')
     expect(body).not.toHaveProperty('source')
     expect(body).not.toHaveProperty('dataset')
+  })
+
+  it('ML-Studio から開いて登録した直後は, 分割を選んだ状態で開き, ファイルに選び直せる', async () => {
+    show({ problemLinked: '解約の予測', autoRegistered: true })
+    expect(await screen.findByRole('region', { name: 'テスト用の分割' })).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: '元のデータセットのテスト用の分割' })).toBeChecked()
+    expect(screen.getByText(/学習した最も新しい実験/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('radio', { name: /ファイル/ }))
+    expect(screen.queryByRole('region', { name: 'テスト用の分割' })).toBeNull()
+  })
+
+  it('普通に開いたときの既定はファイルのまま', async () => {
+    show()
+    const choice = await screen.findByRole('radio', { name: '元のデータセットのテスト用の分割' })
+    expect(choice).not.toBeChecked()
+    expect(screen.getByLabelText(/推論するデータ \(/)).toBeInTheDocument()
   })
 
   it('見つからない実験の推論パッケージは, 選び方を出さずに理由を添える', async () => {
