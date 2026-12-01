@@ -11,7 +11,7 @@ import { describedBy } from '../../components/common-utils'
 import { Crumbs, FieldProblems, PageStatus } from '../../components/ui'
 import { problemIds } from '../../lib/problems'
 import { useStage } from '../../lib/stage'
-import { formatNumber, formatPercent, formatValue, shortPath } from '../../lib/format'
+import { formatNumber, formatPercent, formatValue, shortPathsIn } from '../../lib/format'
 import {
   FORM_LABELS,
   maskNames,
@@ -1017,7 +1017,7 @@ export function ResultPage() {
           {data.forecast && '何段も先の予測 · '}
           {data.created_at && new Date(data.created_at).toLocaleString()} ·{' '}
           <span className="font-mono" title={data.source ?? undefined}>
-            {shortPath(data.source)}
+            {shortPathsIn(data.source)}
           </span>
         </span>
       }
