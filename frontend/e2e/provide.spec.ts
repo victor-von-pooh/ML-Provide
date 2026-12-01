@@ -643,14 +643,16 @@ test('判定が赤の実験の推論パッケージの推論の結果は, 結論
     await expect(page.getByRole('region', { name: '要約' })).toHaveCount(0)
     await expect(page.getByRole('region', { name: '結論', exact: true })).toHaveCount(0)
 
-    // 承知の上で見ると, 判定にそろえた要約と結論に注意を 1 行添える
+    // 承知の上で見ると, 判定にそろえた要約と, 何についての判定かを書いた 1 行を添える
     await held.getByRole('button', { name: '承知の上で結論を見る' }).click()
     await expect(page.getByRole('region', { name: '結論', exact: true })).toBeVisible()
-    await expect(page.getByRole('region', { name: '要約' })).toContainText(
+    const summary = page.getByRole('region', { name: '要約' })
+    await expect(summary).toContainText(
       '当てになりません. 学習の評価で比べる相手を明らかに下回りました.',
     )
-    await expect(page.getByRole('note', { name: '学習の評価の注意' })).toContainText(
-      '注意: 学習の評価で比べる相手を明らかに下回りました.',
+    await expect(summary.getByText('学習の評価', { exact: true })).toBeVisible()
+    await expect(page.getByRole('note', { name: '判定の注意' })).toContainText(
+      'この結果: 当てになりません. 学習の評価で比べる相手を明らかに下回りました.',
     )
 
     // 結果の一覧も結論の文の代わりに, まだ出していないことを出す

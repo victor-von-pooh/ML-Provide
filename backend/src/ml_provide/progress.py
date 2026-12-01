@@ -18,6 +18,7 @@ from fastapi import APIRouter, HTTPException, Request
 
 from ml_provide import policy_results
 from ml_provide.api import get_store, read_meta
+from ml_provide.briefs import aligned_brief, safe_brief
 from ml_provide.cache import describe
 from ml_provide.experiments import (
     BUNDLE_DIR,
@@ -31,6 +32,7 @@ from ml_provide.experiments import (
 from ml_provide.policies import read_policies
 from ml_provide.problem_files import read_problem, stored_id
 from ml_provide.problems import problem_state
+from ml_provide.result_verdicts import result_verdict
 
 router = APIRouter()
 
@@ -64,6 +66,14 @@ ALL_BAD_DETAIL = (
     "学習した実験はどれも比べる相手を明らかに下回りました. "
     "「実験の一覧から登録」で判定を確認してから選びます"
 )
+
+# 最も新しい推論の結果が当てにならないときの, 結果の画面への次の 1 手
+SHAKY_LABEL = "当てにならない結果を確かめる"
+SHAKY_DETAIL = (
+    "最も新しい推論の結果は当てになりません. "
+    "結果の画面で理由と次にすることを確かめます"
+)
+SHAKY_SUMMARY = " (最も新しい推論の結果は当てになりません)"
 
 # 推論の欄の名前が「推論するデータ」でない一式の説明の鍵 (既製のモデルは
 # kind が ready)
@@ -307,6 +317,43 @@ def has_result(
     return False
 
 
+def shaky_result(
+    request: Request, bundle_ids: set[str]
+) -> Optional[str]:
+    """
+    最も新しい推論の結果の要約が「当てになりません」なら, その結果の
+    識別子を返す関数
+
+    Parameters
+    ----------
+    request: Request
+        リクエスト
+    bundle_ids: set[str]
+        推論の一式の識別子
+
+    Returns
+    ----------
+    result_id: Optional[str]
+        一式のどれかの結果のうち最も新しい結果の識別子. その要約 (結果の
+        画面と同じく元の実験の判定にそろえた brief) が unreliable でない
+        か, 結果が無ければ None (読めない結果は飛ばす)
+    """
+    store = get_store(request)
+    for result_id in store.result_ids():
+        try:
+            meta = read_meta(store.results_dir / result_id)
+        except RESULT_ERRORS:
+            continue
+        if meta.get("bundle_id") not in bundle_ids:
+            continue
+        brief = aligned_brief(safe_brief(meta), result_verdict(meta, store))
+        if brief is not None and brief["verdict"] == "unreliable":
+            return result_id
+        return None
+
+    return None
+
+
 def predict_action(entry: dict[str, Any]) -> tuple[str, str]:
     """
     推論の一式の画面の主なボタンの文と, 押す前にすることの文を返す関数
@@ -545,10 +592,24 @@ def progress_of(request: Request, problem_id: str) -> dict[str, Any]:
             "画面で確かめてください)", "problem", step
         )
         return progress
-    progress = progress_state(
-        "done", f"推論パッケージが {count} 件あります",
-        step=done_step(request, linked, origin, policies)
-    )
+    # 結果があれば, 最も新しい推論の結果が当てにならないときだけ結果の
+    # 画面へ案内する (済んだと読める帯を出さないため. 読めなければ案内しない)
+    summary = f"推論パッケージが {count} 件あります"
+    found = done_step(request, linked, origin, policies)
+    if found is None:
+        try:
+            shaky = shaky_result(
+                request, {str(entry.get("id")) for entry in linked + origin}
+            )
+        except OSError as error:
+            LOGGER.warning("結果の保存先を読めません", exc_info=error)
+            shaky = None
+        if shaky is not None:
+            summary += SHAKY_SUMMARY
+            found = next_step(
+                SHAKY_LABEL, SHAKY_DETAIL, f"/results/{shaky}"
+            )
+    progress = progress_state("done", summary, step=found)
 
     return progress
 

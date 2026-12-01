@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 
 import type { Brief, Result, Rows, RunVerdict } from '../../api/types'
@@ -122,8 +122,12 @@ describe('元の実験の判定と結論', () => {
     expect(screen.getByRole('region', { name: '結論' })).toHaveTextContent(
       '40 件のうち 34 件を四角と判断',
     )
-    expect(screen.getByRole('note', { name: '学習の評価の注意' })).toHaveTextContent(
-      '注意: 学習の評価で比べる相手を明らかに下回りました.',
+    // 2 つとも赤なので, 先頭の 1 行はこの結果の判定 (理由に学習の評価を含む)
+    expect(screen.getByRole('note', { name: '判定の注意' })).toHaveTextContent(
+      'この結果: 当てになりません. 学習の評価で比べる相手を明らかに下回りました.',
+    )
+    expect(screen.getByRole('region', { name: '要約' })).toHaveTextContent(
+      '学習の評価比べる相手を明らかに下回りました',
     )
     expect(screen.queryByRole('region', { name: '結論はまだ出していません' })).toBeNull()
   })
@@ -132,11 +136,47 @@ describe('元の実験の判定と結論', () => {
     current = { ...sorting, experiment_verdict: unclear }
     renderPage()
     expect(await screen.findByRole('region', { name: '結論' })).toBeInTheDocument()
-    const note = screen.getByRole('note', { name: '学習の評価の注意' })
+    const note = screen.getByRole('note', { name: '判定の注意' })
     expect(note).toHaveTextContent(
-      '注意: 学習の評価で比べる相手と差があるとは言えません. テスト用の 12 行で正解率 75.0% (9/12).',
+      '学習の評価: 比べる相手と差があるとは言えません. テスト用の 12 行で正解率 75.0% (9/12).',
     )
     expect(screen.queryByRole('button', { name: '承知の上で結論を見る' })).toBeNull()
+  })
+
+  it('黄の学習の評価より悪いこの結果の赤を先頭に出し, 要約に 2 つの判定を書き分ける', async () => {
+    const own: Brief = {
+      ...brief,
+      reason: '当てになりません. 正解の列と比べた正解率は 50.0% (6 / 12) で, 基準を上回りません.',
+    }
+    current = { ...sorting, brief: own, experiment_verdict: unclear }
+    renderPage()
+    const note = await screen.findByRole('note', { name: '判定の注意' })
+    expect(note).toHaveTextContent(
+      'この結果: 当てになりません. 正解の列と比べた正解率は 50.0% (6 / 12) で, 基準を上回りません.',
+    )
+    expect(note).not.toHaveTextContent('学習の評価')
+    expect(within(note).getByText(/この結果: 当てになりません/)).toHaveClass('text-critical-text')
+    const card = screen.getByRole('region', { name: '要約' })
+    const result = within(card).getByText('この結果').nextElementSibling as HTMLElement
+    expect(result).toHaveAttribute('data-verdict', 'unreliable')
+    const training = within(card).getByText('学習の評価').nextElementSibling as HTMLElement
+    expect(training).toHaveAttribute('data-level', 'unclear')
+    expect(within(training).getByText('比べる相手と差があるとは言えません')).toHaveClass(
+      'text-warning-text',
+    )
+  })
+
+  it('この結果が赤でなければ, 黄の学習の評価を先頭に出す', async () => {
+    const own: Brief = {
+      ...brief,
+      verdict: 'unknown',
+      reason: '確認できません. 正解の列がありません.',
+    }
+    current = { ...sorting, brief: own, experiment_verdict: unclear }
+    renderPage()
+    const note = await screen.findByRole('note', { name: '判定の注意' })
+    expect(note).toHaveTextContent('学習の評価: 比べる相手と差があるとは言えません.')
+    expect(within(note).getByText(/学習の評価:/)).toHaveClass('text-warning-text')
   })
 
   it.each([
@@ -147,7 +187,7 @@ describe('元の実験の判定と結論', () => {
     current = { ...sorting, experiment_verdict: verdict }
     renderPage()
     expect(await screen.findByRole('region', { name: '結論' })).toBeInTheDocument()
-    expect(screen.queryByRole('note', { name: '学習の評価の注意' })).toBeNull()
+    expect(screen.queryByRole('note', { name: '判定の注意' })).toBeNull()
     expect(screen.queryByRole('region', { name: '結論はまだ出していません' })).toBeNull()
   })
 })

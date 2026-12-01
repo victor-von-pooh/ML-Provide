@@ -156,7 +156,8 @@ def stub_needs(
 
 
 def write_result(
-    tmp_path: Path, name: str, key: str, value: str
+    tmp_path: Path, name: str, key: str, value: str,
+    extra: Optional[dict[str, Any]] = None
 ) -> None:
     """
     置き場に推論の結果か方策の結果の記録を置く関数
@@ -171,6 +172,8 @@ def write_result(
         bundle_id (推論の結果) か policy_id (方策の結果)
     value: str
         一式の識別子
+    extra: Optional[dict[str, Any]] = None
+        記録に足す値 (要約を作る task, summary, check など)
 
     Returns
     ----------
@@ -184,7 +187,8 @@ def write_result(
         marker = "policy_result.yaml"
     place.mkdir(parents=True)
     (place / marker).write_text(
-        json.dumps({"format_version": 1, key: value}), encoding="utf-8"
+        json.dumps({"format_version": 1, key: value, **(extra or {})}),
+        encoding="utf-8"
     )
 
 
@@ -743,6 +747,113 @@ def test_done_target(
     # 出どころだけの一式の結果でも, 結果があれば次の 1 手は無い
     write_result(tmp_path, "r1", "bundle_id", first)
     assert get(client, A).json()["next"] is None
+
+
+def amount_result(value: float) -> dict[str, Any]:
+    """
+    正解の列と比べたずれの平均を持つ, 量の結果の記録の値を返す関数
+
+    Parameters
+    ----------
+    value: float
+        ずれの平均 (基準の 1.0 以上なら当てにならない)
+
+    Returns
+    ----------
+    extra: dict[str, Any]
+        task, summary, check
+    """
+    extra = {
+        "task": "regression", "summary": {"predicted": 12},
+        "check": {"metric": "mae", "value": value, "baseline": 1.0, "rows": 12},
+    }
+
+    return extra
+
+
+def test_done_shaky_result(client: TestClient, tmp_path: Path) -> None:
+    """
+    最も新しい推論の結果の要約が「当てになりません」なら, done のまま
+    その結果の画面へ案内し, 文にも書き, 新しい結果が当てになれば案内が
+    消えることを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    added = client.post("/api/samples").json()
+    project = tmp_path / "project"
+    place = make_run(project, added[0]["path"])
+    save(tmp_path, A, example_problem("総菜を作る量"), project)
+    bundle = client.post("/api/bundles", json={"path": str(place)}).json()
+
+    # 最も新しい結果が当てにならなければ, その結果の画面へ
+    write_result(tmp_path, "r1", "bundle_id", bundle["id"], amount_result(0.5))
+    write_result(tmp_path, "r2", "bundle_id", bundle["id"], amount_result(2.0))
+    body = get(client, A).json()
+    assert body["state"] == "done"
+    assert body["back"] is None
+    assert body["summary"] == (
+        "推論パッケージが 1 件あります (最も新しい推論の結果は当てになりません)"
+    )
+    assert body["next"] == {
+        "label": "当てにならない結果を確かめる",
+        "detail": "最も新しい推論の結果は当てになりません. "
+        "結果の画面で理由と次にすることを確かめます",
+        "path": "/results/r2",
+    }
+
+    # 新しい結果が当てになれば, 前の当てにならない結果は案内しない
+    write_result(tmp_path, "r3", "bundle_id", bundle["id"], amount_result(0.5))
+    body = get(client, A).json()
+    assert body["summary"] == "推論パッケージが 1 件あります"
+    assert body["next"] is None
+
+    # 確かめられない結果も案内しない
+    write_result(tmp_path, "r4", "bundle_id", bundle["id"])
+    assert get(client, A).json()["next"] is None
+
+
+def test_done_shaky_by_bad_experiment(
+    client: TestClient, tmp_path: Path
+) -> None:
+    """
+    推論した表では当てになる結果でも, 赤の実験から作った一式なら要約が
+    「当てになりません」に下がり, 進みがその結果の画面へ案内することを
+    確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    added = client.post("/api/samples").json()
+    project = tmp_path / "project"
+    place = make_run(project, added[0]["path"])
+    write_evaluation(place.parent, "trivial_test", [BAD_ROW])
+    save(tmp_path, A, example_problem("総菜を作る量"), project)
+    bundle = client.post("/api/bundles", json={"path": str(place)}).json()
+    write_result(tmp_path, "r1", "bundle_id", bundle["id"], amount_result(0.5))
+
+    # 結果の数 (ずれ 0.5 < 基準 1.0) だけなら当てになるので, 案内は
+    # 学習の評価にそろえて下げた要約による
+    body = get(client, A).json()
+    assert body["state"] == "done"
+    assert body["next"]["label"] == "当てにならない結果を確かめる"
+    assert body["next"]["path"] == "/results/r1"
 
 
 @pytest.mark.parametrize("name", [

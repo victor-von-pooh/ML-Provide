@@ -1005,11 +1005,10 @@ export function ResultPage() {
   const groups = groupColumns(data.task, data.columns ?? [], target, OWN)
   // 1 行の予測の理由 (表と時系列の, 書いた文でないファイルを 1 つ先まで予測した結果)
   const reasonable = rowReasonable(data, bundleAlive)
-  // 一式の元の実験の判定. 赤は結論を既定で出さず, 黄と承知の上で見る赤は注意を 1 行添える
+  // 一式の元の実験の判定. 赤は結論を既定で出さない. 結論の先頭には, この結果の判定と
+  // 学習の評価の判定のうち悪い方を 1 行添える
   const verdict = data.experiment_verdict ?? null
   const held = verdict?.level === 'bad' && !shown
-  const caution =
-    verdict && (verdict.level === 'unclear' || verdict.level === 'bad') ? verdict : null
   const header = (
     <PageHeader
       title={data.bundle?.name ?? '結果'}
@@ -1067,8 +1066,8 @@ export function ResultPage() {
       {remove.error && <ErrorBox error={remove.error} />}
       <div className="flex flex-col gap-4">
         <OutputNotices target={data.target_info} warnings={data.pretrained_warnings} />
-        {caution && <VerdictCaution verdict={caution} />}
-        {brief && <BriefCard brief={brief} />}
+        <VerdictCaution brief={brief} verdict={verdict} />
+        {brief && <BriefCard brief={brief} verdict={verdict} />}
         <Folded fold={!!uplift}>
           <Card title="結論">
             <ul className="mb-4 flex flex-col gap-1 text-base">
