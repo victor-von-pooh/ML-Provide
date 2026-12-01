@@ -336,7 +336,7 @@ export function QiniChart({ name, curve }: { name: string; curve: QiniCurve }) {
 }
 
 /** 上位 K 割の効果の差が無い理由 */
-const NO_LIFT = '上位に片方のグループが無いため'
+const NO_LIFT = '上位に処置群か対照群の片方が無いため'
 
 /** 上位 K 割の効果の差 (無ければ「-」と, 見える理由. inline は文の中に出すとき) */
 function liftCell(lift: number | null, inline = false): React.ReactNode {

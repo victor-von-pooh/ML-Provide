@@ -51,7 +51,7 @@ RESULT_ERRORS = (OSError, ValueError, yaml.YAMLError)
 # が「推論するデータ」でない一式は欄の名前を並べず, 上の欄を埋めるとだけ
 # 書く (長い名前を理由の 1 行に入れないため)
 PREDICT_INPUTS = {
-    "search": "問いの写真を選んでから",
+    "search": "クエリの写真を選んでから",
     "rank": "並べる利用者を書くか, 利用者の表のファイルを選んでから",
     "noise": "作る件数を決めてから",
     "fields": "推論する前に上の欄を埋めてから",

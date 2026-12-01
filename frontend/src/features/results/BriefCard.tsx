@@ -25,7 +25,7 @@ export function BriefCard({ brief }: { brief: Brief }) {
           <strong className={clsx('font-semibold', VERDICT_TONES[brief.verdict])}>{head}</strong>
           {rest}
         </dd>
-        <dt className="text-sm text-ink-2">次の手</dt>
+        <dt className="text-sm text-ink-2">次にすること</dt>
         <dd>{brief.next}</dd>
       </dl>
     </Card>

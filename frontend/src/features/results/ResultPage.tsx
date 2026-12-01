@@ -438,14 +438,14 @@ function RowsTable({
               {(result.table_columns ?? [])
                 .map((entry) => `${entry.name}: ${tableColumnText(entry)}`)
                 .join(', ')}
-              ). 推論しなかった行の値は空です. 表の全ての行は CSV で持ち出せます
+              ). 推論しなかった行の値は空です. 表の全ての行は CSV で書き出せます
             </p>
           )}
           {ranking && (
             <p className="border-b border-line px-4 py-2 text-xs text-ink-3">
               利用者ごとに, 点数の高い順のアイテムが 1 行ずつ並びます
               (同じ点数なら番号の表で先のアイテム). 並べ不可の利用者は 1 行で, 理由を出します.
-              表の全ての行は CSV で持ち出せます
+              表の全ての行は CSV で書き出せます
             </p>
           )}
           {grouped && (
@@ -454,7 +454,7 @@ function RowsTable({
               その中心までの埋め込みの空間の距離 (小さいほどグループの中心に近い) を出します.
               {farred &&
                 ' 距離が学習のときのグループの距離の上限を超えた行は「中心から遠い」の列に「遠い」と出します.'}{' '}
-              割り当て不可の行は理由を出します. 表の全ての行は CSV で持ち出せます
+              割り当て不可の行は理由を出します. 表の全ての行は CSV で書き出せます
             </p>
           )}
           {focus !== null && (
@@ -1154,13 +1154,13 @@ export function ResultPage() {
         {summary && (
           <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
             <StatTile
-              label={search ? '問いの写真' : ranking ? '利用者' : demand ? '商品' : '行'}
+              label={search ? 'クエリの写真' : ranking ? '利用者' : demand ? '商品' : '行'}
               value={summary.rows.toLocaleString()}
             />
             <StatTile
               label={
                 search
-                  ? '並べた問い'
+                  ? '並べたクエリ'
                   : ranking
                     ? '並べた利用者'
                     : grouped
@@ -1170,7 +1170,7 @@ export function ResultPage() {
                         : uplift
                           ? '効果を見積もった行の数'
                           : priced
-                            ? '売れた数を予測した行の数'
+                            ? '販売数を予測した行の数'
                             : demand
                               ? '需要を予測した商品の数'
                               : column
@@ -1182,7 +1182,7 @@ export function ResultPage() {
             <StatTile
               label={
                 search
-                  ? '並べ不可の問い'
+                  ? '並べ不可のクエリ'
                   : ranking
                     ? '並べ不可の利用者'
                     : grouped
@@ -1208,7 +1208,7 @@ export function ResultPage() {
                 hint={
                   search.over_latency === null
                     ? '待ち時間の上限なし'
-                    : `上限を超えた問い ${search.over_latency} 枚`
+                    : `上限を超えたクエリ ${search.over_latency} 枚`
                 }
               />
             ) : ranking ? (

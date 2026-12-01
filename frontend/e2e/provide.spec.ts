@@ -893,7 +893,7 @@ test('版 2 の撮影と点群のデータセットは選ぶ点の数を求め, 
     await page.request.delete(`/api/bundles/${id}`)
   }
 })
-test('版 3 のデータセットは中身の手順を見せ, 大きさの違う画像も手順をかけて推論する', async ({
+test('版 3 のデータセットは1 件ごとの前処理を見せ, 大きさの違う画像も手順をかけて推論する', async ({
   page,
 }) => {
   const root = path.resolve(import.meta.dirname, '.work', 'items')
@@ -906,8 +906,8 @@ test('版 3 のデータセットは中身の手順を見せ, 大きさの違う
   // 版 2 と同じ要約に, 書き出しでかけた中身の手順
   const summary = dialog.getByRole('note', { name: '版 3 のデータセット' })
   await expect(summary).toContainText('image (画像, 入力)')
-  await expect(summary).toContainText('中身の手順 (image): resize (width 16, height 16)')
-  await expect(summary).toContainText('中身の手順 (mask): resize_mask')
+  await expect(summary).toContainText('1 件ごとの前処理 (image): resize (width 16, height 16)')
+  await expect(summary).toContainText('1 件ごとの前処理 (mask): resize_mask')
   await dialog.getByLabel(/^実験のフォルダ/).fill(path.join(root, 'runs', 'mask'))
   await dialog.getByRole('button', { name: '作る' }).click()
 
@@ -1015,7 +1015,7 @@ test('ノイズだけをやめても手順の中身の入力が残れば, 分か
   ).toBeVisible()
 })
 
-test('骨組みの学習が実験の中に作った版 4 の推論パッケージを, 実験の一覧から登録する', async ({
+test('雛形の学習が実験の中に作った版 4 の推論パッケージを, 実験の一覧から登録する', async ({
   page,
 }) => {
   await page.goto('/')
@@ -1064,7 +1064,7 @@ test('実験の一覧から登録した推論パッケージで, 元のデータ
   await expect(page.getByText(/30 行で/).first()).toBeVisible({ timeout: 30_000 })
 })
 
-test('表の生成の骨組みが実験の中に作った表の出力の推論パッケージを, 実験の一覧から登録して表を作り, CSV で持ち出す', async ({
+test('表の生成の雛形が実験の中に作った表の出力の推論パッケージを, 実験の一覧から登録して表を作り, CSV で書き出す', async ({
   page,
 }) => {
   await page.goto('/')
@@ -1124,7 +1124,7 @@ test('表の生成の骨組みが実験の中に作った表の出力の推論�
   }
 })
 
-test('ランキングの骨組みの実験の中に作ったランキングの推論パッケージを, 実験の一覧から登録して利用者ごとに並べる', async ({
+test('ランキングの雛形の実験の中に作ったランキングの推論パッケージを, 実験の一覧から登録して利用者ごとに並べる', async ({
   page,
 }) => {
   const tables = path.resolve(import.meta.dirname, '.work', 'rank')
@@ -1196,7 +1196,7 @@ test('ランキングの骨組みの実験の中に作ったランキングの�
   }
 })
 
-test('クラスタリングの骨組みの実験の中に作ったグループ分けの推論パッケージを, 実験の一覧から登録して行をグループに割り当てる', async ({
+test('クラスタリングの雛形の実験の中に作ったグループ分けの推論パッケージを, 実験の一覧から登録して行をグループに割り当てる', async ({
   page,
 }) => {
   const tables = path.resolve(import.meta.dirname, '.work', 'group')
@@ -1345,7 +1345,7 @@ test('クラスタリングの骨組みの実験の中に作ったグループ�
   }
 })
 
-test('骨組みの学習が実験の中に書き出した方策パッケージを, 実験の一覧から登録して行動を決める', async ({
+test('雛形の学習が実験の中に書き出した方策パッケージを, 実験の一覧から登録して行動を決める', async ({
   page,
 }) => {
   const run = path.resolve(
@@ -1711,7 +1711,7 @@ test('需要の推論パッケージを場所で登録して推論し, 発注の
   }
 })
 
-test('既製のモデルの推論パッケージを下見して作り, ライセンスの警告と重みの保存場所を見て, 画像の種類を推論する', async ({
+test('既製のモデルの推論パッケージをプレビューして作り, ライセンスの警告と重みの保存場所を見て, 画像の種類を推論する', async ({
   page,
 }) => {
   const images = path.resolve(import.meta.dirname, '.work', 'ready-images')
@@ -1725,7 +1725,7 @@ test('既製のモデルの推論パッケージを下見して作り, ライセ
   await expect(dialog.getByText(/colors の重みに V9 がありません/)).toBeVisible()
   await expect(dialog.getByRole('button', { name: '作って登録' })).toBeDisabled()
   await dialog.getByLabel('重みの名前 (版)').fill('V1')
-  const preview = dialog.getByRole('region', { name: '下見' })
+  const preview = dialog.getByRole('region', { name: 'プレビュー' })
   await expect(preview).toContainText('3 種類')
   await expect(preview).toContainText('赤いもの, 緑のもの, 青いもの')
   await expect(preview).toContainText('真ん中の 16 × 16 を切り出し')
@@ -1760,7 +1760,7 @@ test('既製のモデルの推論パッケージを下見して作り, ライセ
   }
 })
 
-test('検索の推論パッケージを場所で登録して問いの写真を推論し, 近い順の写真と待ち時間と評価を見て, 件数を変えると並ぶ写真の数が変わる', async ({
+test('検索の推論パッケージを場所で登録してクエリの写真を推論し, 近い順の写真と待ち時間と評価を見て, 件数を変えると並ぶ写真の数が変わる', async ({
   page,
 }) => {
   const root = path.resolve(import.meta.dirname, '.work', 'search')
@@ -1769,7 +1769,7 @@ test('検索の推論パッケージを場所で登録して問いの写真を�
     // 一式の画面: 既製のモデルの出どころと, 索引, 返す件数, 待ち時間の上限, 骨組みの評価. 問題の設定の欄は無い
     await page.goto(`/bundles/${bundle.id}`)
     await expect(page.getByText(/^登録した写真 9 枚の埋め込み/)).toBeVisible()
-    await expect(page.getByText('5,000 ms (ガードレール指標. 1 件の問いあたり)')).toBeVisible()
+    await expect(page.getByText('5,000 ms (ガードレール指標. 1 件のクエリあたり)')).toBeVisible()
     await expect(page.getByText(/Recall@K 1\.000, NDCG@K 1\.000/)).toBeVisible()
     await expect(page.getByLabel(/^返す件数 K/)).toHaveValue('3')
     // 問題の設定の欄は無く, 無い理由 (件数と上限は一式が写して持つ) を書く
@@ -1777,12 +1777,12 @@ test('検索の推論パッケージを場所で登録して問いの写真を�
     await expect(page.getByRole('heading', { name: /^問題(: |$)/ })).toHaveCount(0)
 
     // 問いの写真を推論して, 問いごとの近い写真を見る
-    await page.getByLabel(/^問いの写真/).fill(path.join(root, 'queries'))
+    await page.getByLabel(/^クエリの写真/).fill(path.join(root, 'queries'))
     await page.getByRole('button', { name: '探す' }).click()
     await expect(
       page.getByText(/^問いの写真 3 枚のうち 2 枚に, 索引の写真 9 枚から近い順に上位 3 件/),
     ).toBeVisible({ timeout: 30_000 })
-    const list = page.getByRole('list', { name: '問いごとの似た写真' })
+    const list = page.getByRole('list', { name: 'クエリごとの似た写真' })
     await expect(list.getByRole('img', { name: /^1 位の写真 red\// })).toBeVisible()
     await expect(list.getByRole('img', { name: /^1 位の写真 blue\// })).toBeVisible()
     await expect(list.getByRole('img')).toHaveCount(2 * 4)
@@ -1793,16 +1793,16 @@ test('検索の推論パッケージを場所で登録して問いの写真を�
       .poll(() => first.evaluate((image) => (image as HTMLImageElement).naturalWidth))
       .toBeGreaterThan(0)
     await expect(page.getByText(/^中央値 [\d.]+ ms, 最大 [\d.]+ ms$/)).toBeVisible()
-    await expect(page.getByText('5,000 ms. 超えた問い 0 枚')).toBeVisible()
+    await expect(page.getByText('5,000 ms. 超えたクエリ 0 枚')).toBeVisible()
 
     // 件数を 1 にすると問いごとに 1 枚
     await page.goto(`/bundles/${bundle.id}`)
-    await page.getByLabel(/^問いの写真/).fill(path.join(root, 'queries'))
+    await page.getByLabel(/^クエリの写真/).fill(path.join(root, 'queries'))
     await page.getByLabel(/^返す件数 K/).fill('1')
     await page.getByRole('button', { name: '探す' }).click()
     await expect(page.getByText(/近い順に上位 1 件/)).toBeVisible({ timeout: 30_000 })
     await expect(
-      page.getByRole('list', { name: '問いごとの似た写真' }).getByRole('img'),
+      page.getByRole('list', { name: 'クエリごとの似た写真' }).getByRole('img'),
     ).toHaveCount(2 * 2)
   } finally {
     await page.request.delete(`/api/bundles/${bundle.id}`)
@@ -1827,7 +1827,7 @@ test('既製の埋め込みのグループ分けの推論パッケージを場�
       page.getByRole('table', { name: '学習のグループの安定性 (モデル, 比べる相手, 差)' }),
     ).toContainText('0.960')
     await expect(page.getByRole('region', { name: '意思決定' })).toHaveCount(0)
-    await expect(page.getByText(/骨組みの成果物からコピーしてあります/)).toBeVisible()
+    await expect(page.getByText(/雛形の成果物からコピーしてあります/)).toBeVisible()
     // 群に分けた写真を渡して作った一式 (版 17) は遠い行の上限を持つ
     await expect(page.getByText('遠い行の上限')).toBeVisible()
     await expect(

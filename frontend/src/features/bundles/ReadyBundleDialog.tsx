@@ -137,8 +137,12 @@ export function ReadyBundleDialog({
           モデルの名前と重みの名前 (DEFAULT はその時の版の名前に直ります) を書きます
         </p>
 
-        <section aria-label="下見" aria-live="polite" className="rounded-lg border border-line p-3">
-          <h3 className="mb-2 text-xs font-semibold text-ink-2">下見</h3>
+        <section
+          aria-label="プレビュー"
+          aria-live="polite"
+          className="rounded-lg border border-line p-3"
+        >
+          <h3 className="mb-2 text-xs font-semibold text-ink-2">プレビュー</h3>
           {(!settled || preview.isFetching) && <Spinner label="重みの説明を読んでいます" />}
           {settled && !preview.isFetching && preview.error && <ErrorBox error={preview.error} />}
           {shown && !preview.isFetching && (

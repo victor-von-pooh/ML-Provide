@@ -69,7 +69,7 @@ export function PriceTerms({
     >
       <dt className="font-medium text-ink">値段</dt>
       <dd>{PRICE_TEXT}</dd>
-      <dt className="font-medium text-ink">売れた数</dt>
+      <dt className="font-medium text-ink">販売数</dt>
       <dd>{UNITS_TEXT}</dd>
       <dt className="font-medium text-ink">原価</dt>
       <dd>{costText(cost)}</dd>
@@ -110,21 +110,21 @@ export function PriceEvaluationsView({
   if (entries.length === 0)
     return (
       <p className="text-sm text-ink-2">
-        実験の評価が無いので, 予測した売れた数と弾力性を見て確かめます
+        実験の評価が無いので, 予測した販売数と弾力性を見て確かめます
       </p>
     )
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-sm">
         <caption className="sr-only">
-          実験の評価 (分割ごとの売れた数の誤差, 弾力性, 選んだ値段と今の値段の見込みの利益)
+          実験の評価 (分割ごとの販売数の誤差, 弾力性, 選んだ値段と今の値段の見込みの利益)
         </caption>
         <thead className="text-xs text-ink-3">
           <tr className="border-b border-line">
             <Heading>分割</Heading>
             <Heading right>行</Heading>
             <Heading right>商品</Heading>
-            <Heading right>売れた数の誤差 (mae)</Heading>
+            <Heading right>販売数の誤差 (mae)</Heading>
             <Heading right>rmse</Heading>
             <Heading right>弾力性の平均</Heading>
             <Heading right>選んだ値段の利益</Heading>
@@ -159,7 +159,7 @@ export function PriceEvaluationsView({
         </tbody>
       </table>
       <p className="mt-2 text-xs text-ink-3">
-        売れた数の誤差は記録の値段での予測の平均絶対誤差 (mae) と二乗平均平方根誤差 (rmse) で,
+        販売数の誤差は記録の値段での予測の平均絶対誤差 (mae) と二乗平均平方根誤差 (rmse) で,
         小さいほど良いです. 利益は商品ごとの 1 行あたりの予測から数えた見込みで, 比が 1
         より大きいほど選んだ値段の方が今の値段より利益が大きい見込みです
       </p>
@@ -417,7 +417,7 @@ export function PriceCards({ result, summary }: { result: Result; summary: Price
           <PriceEvaluationsView evaluations={summary.evaluations} />
           {summary.measured && (
             <div className="rounded-lg border border-line p-3 text-sm">
-              <p className="font-medium">渡した表の売れた数で数え直した誤差</p>
+              <p className="font-medium">渡した表の販売数で数え直した誤差</p>
               <p className="mt-1">
                 平均絶対誤差{' '}
                 <span className="tabular-nums font-semibold">
@@ -427,10 +427,10 @@ export function PriceCards({ result, summary }: { result: Result; summary: Price
                 <span className="tabular-nums">{formatValue(summary.measured.rmse)}</span> (
                 {formatNumber(summary.measured.rows)} 行
                 {summary.measured.excluded > 0 &&
-                  `. 売れた数を読めずに除いた行 ${formatNumber(summary.measured.excluded)} 行`}
+                  `. 販売数を読めずに除いた行 ${formatNumber(summary.measured.excluded)} 行`}
                 )
               </p>
-              <p className="mt-1 text-xs text-ink-3">記録の値段での売れた数の予測の誤差です</p>
+              <p className="mt-1 text-xs text-ink-3">記録の値段での販売数の予測の誤差です</p>
             </div>
           )}
         </div>

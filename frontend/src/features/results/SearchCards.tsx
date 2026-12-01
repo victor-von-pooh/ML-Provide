@@ -16,11 +16,11 @@ function SearchSummaryCard({ search }: { search: SearchResultInfo }) {
     <Card title="待ち時間と評価">
       <dl className="grid gap-x-6 gap-y-2 text-sm md:grid-cols-2">
         <div>
-          <dt className="text-xs text-ink-2">1 件の問いの待ち時間</dt>
+          <dt className="text-xs text-ink-2">1 件のクエリの待ち時間</dt>
           <dd>
             {search.latency
               ? `中央値 ${search.latency.median.toFixed(1)} ms, 最大 ${search.latency.max.toFixed(1)} ms`
-              : '並べた問いがありません'}
+              : '並べたクエリがありません'}
           </dd>
         </div>
         <div>
@@ -28,7 +28,7 @@ function SearchSummaryCard({ search }: { search: SearchResultInfo }) {
           <dd>
             {search.max_latency_ms === null
               ? '決めていません'
-              : `${search.max_latency_ms.toLocaleString()} ms. 超えた問い ${(search.over_latency ?? 0).toLocaleString()} 枚`}
+              : `${search.max_latency_ms.toLocaleString()} ms. 超えたクエリ ${(search.over_latency ?? 0).toLocaleString()} 枚`}
           </dd>
         </div>
         <div>
@@ -62,7 +62,7 @@ function SearchSummaryCard({ search }: { search: SearchResultInfo }) {
               </dd>
             </div>
             <div className="text-xs text-ink-2 md:col-span-2">
-              骨組みが検証用の問い {evaluation.queries.toLocaleString()} 枚で数えた評価 (上位{' '}
+              雛形が検証用のクエリ {evaluation.queries.toLocaleString()} 枚で数えた評価 (上位{' '}
               {evaluation.k} 件). 比べる相手は{evaluation.baseline ?? '写真を縮めた画素'}です
             </div>
           </>
@@ -94,11 +94,11 @@ function QueryRow({ resultId, query }: { resultId: string; query: SearchQuery })
           <figure className="flex w-28 shrink-0 flex-col gap-1">
             <img
               src={api.searchPhotoUrl(resultId, 'query', query.path)}
-              alt={`問いの写真 ${query.path}`}
+              alt={`クエリの写真 ${query.path}`}
               loading="lazy"
               className="size-28 rounded-lg border-2 border-accent object-cover"
             />
-            <figcaption className="text-xs text-ink-2">問い</figcaption>
+            <figcaption className="text-xs text-ink-2">クエリ</figcaption>
           </figure>
           {query.items.map((item) => (
             <figure key={`${item.rank}:${item.item}`} className="flex w-28 shrink-0 flex-col gap-1">
@@ -155,7 +155,7 @@ export function SearchCards({ result, search }: { result: Result; search: Search
           </div>
         ) : (
           <>
-            <ul aria-label="問いごとの似た写真">
+            <ul aria-label="クエリごとの似た写真">
               {queries.map((query, index) => (
                 <QueryRow key={`${index}:${query.path}`} resultId={result.id} query={query} />
               ))}

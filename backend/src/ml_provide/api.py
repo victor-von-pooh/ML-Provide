@@ -1795,13 +1795,13 @@ def search_decision(
             or body.seed is not None or body.options or given
             or body.decision or body.forecast):
         raise HTTPException(
-            400, "検索の推論パッケージには, 問いの写真のファイルかフォルダと返す"
+            400, "検索の推論パッケージには, クエリの写真のファイルかフォルダと返す"
             "件数だけを渡してください (文, 件数と種, 読み込みの設定, 結論の"
             "決め方, 意思決定, 何段も先の予測は使いません)"
         )
     if not body.source:
         raise HTTPException(
-            400, "問いの写真のファイルかフォルダを指定してください"
+            400, "クエリの写真のファイルかフォルダを指定してください"
         )
 
     # 件数 (省くと一式の search.k) と, 書く表の行の上限
@@ -1820,12 +1820,12 @@ def search_decision(
     )) if place.is_dir() else 1
     if count > MAX_TEXTS:
         raise HTTPException(
-            400, f"問いの写真は 1 回に {MAX_TEXTS:,} 枚までです (今は "
+            400, f"クエリの写真は 1 回に {MAX_TEXTS:,} 枚までです (今は "
             f"{count:,} 個のファイル)"
         )
     if count * min(k, int(search["items"])) > MAX_RANK_ROWS:
         raise HTTPException(
-            400, f"問いの写真 {count:,} 枚に {k} 件ずつでは, 表が "
+            400, f"クエリの写真 {count:,} 枚に {k} 件ずつでは, 表が "
             f"{MAX_RANK_ROWS:,} 行を超えます. 写真か件数を減らしてください"
         )
     decision = {"type": "search", "k": k}

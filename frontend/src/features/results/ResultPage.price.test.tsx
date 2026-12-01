@@ -42,7 +42,7 @@ const result = {
     evaluations: { valid: evaluation, test: { ...evaluation, profit_ratio: null } },
     measured: { rows: 2, excluded: 0, mae: 1.5, rmse: 2 },
   },
-  sentences: ['3 行のうち 2 行の売れた数を今の値段 (行の値段の列) で予測した (1 行は出せず)'],
+  sentences: ['3 行のうち 2 行の販売数を今の値段 (行の値段の列) で予測した (1 行は出せず)'],
   overall_count: 1,
   columns: ['record_id', 'status', 'reason', 'current_price', 'price', 'profit'],
   kind: 'price',
@@ -80,11 +80,11 @@ const result = {
       limited: 1,
     },
     sentences: [
-      '売れた数は値段を入力に入れたモデルの予測で, 試しに値段を変えた記録 (無作為に近い) を前提にしている',
+      '販売数は値段を入力に入れたモデルの予測で, 試しに値段を変えた記録 (無作為に近い) を前提にしている',
       '2 行のうち 1 行の値段を変える (上げる 1 行, 下げる 0 行. 候補 [-0.1, 0, 0.1, 0.2], 変える幅の上限 0.1). 見込みの利益の和は 130 (今の値段のままなら 120. 差 10, 比 1.083)',
     ],
     notes: [
-      '売れた数は値段を入力に入れたモデルの予測で, 試しに値段を変えた記録 (無作為に近い) を前提にしている',
+      '販売数は値段を入力に入れたモデルの予測で, 試しに値段を変えた記録 (無作為に近い) を前提にしている',
     ],
   },
 } as unknown as Result
@@ -163,7 +163,7 @@ describe('値段の結果の画面', () => {
     renderPage()
     // 結論に初めて出る言葉の説明
     const glossary = await screen.findByLabelText('言葉の説明')
-    for (const term of ['値段', '売れた数', '原価', '利益 (見込み)', '弾力性', '変える割合'])
+    for (const term of ['値段', '販売数', '原価', '利益 (見込み)', '弾力性', '変える割合'])
       expect(within(glossary).getByText(term)).toBeInTheDocument()
     expect(glossary).toHaveTextContent('原価の列 unit_cost')
     expect(glossary).toHaveTextContent('値段を 1 % 上げたとき')
@@ -193,7 +193,7 @@ describe('値段の結果の画面', () => {
     // 値が無い比は「-」で, 理由をその欄の下に見える文で出す
     const reason = within(test!).getByText('今の値段の利益の和が 0 以下のため')
     expect(reason.closest('td')).toHaveTextContent(/^-今の値段の利益の和が 0 以下のため$/)
-    expect(screen.getByText('渡した表の売れた数で数え直した誤差')).toBeInTheDocument()
+    expect(screen.getByText('渡した表の販売数で数え直した誤差')).toBeInTheDocument()
 
     const list = await screen.findByRole('table', { name: /^選んだ値段/ })
     const [, first, second] = within(list).getAllByRole('row')
@@ -203,7 +203,7 @@ describe('値段の結果の画面', () => {
     expect(second).toHaveTextContent('10234')
     expect(second).not.toHaveTextContent('10,234')
     expect(prices).toHaveBeenCalledWith('r1', 0, 100)
-    expect(screen.getByText('売れた数を予測した行の数')).toBeInTheDocument()
+    expect(screen.getByText('販売数を予測した行の数')).toBeInTheDocument()
     expect(screen.getByText('上げる 1 行, 下げる 0 行')).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: '結論の決め方を変える' })).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: /意思決定/ })).not.toBeInTheDocument()

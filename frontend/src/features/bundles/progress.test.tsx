@@ -667,7 +667,7 @@ describe('段階の物が変わったときの onProgressChange', () => {
     A.bundleDescribed.current = SEARCH_BUNDLE
     A.predict.mockResolvedValue({ id: 'r1' })
     const onProgressChange = renderIn(<BundlePage />, '/bundles/:id', '/bundles/b1')
-    fireEvent.change(await screen.findByLabelText(/^問いの写真/), {
+    fireEvent.change(await screen.findByLabelText(/^クエリの写真/), {
       target: { value: '/data/query.png' },
     })
     fireEvent.click(screen.getByRole('button', { name: '探す' }))

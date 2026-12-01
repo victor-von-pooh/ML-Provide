@@ -84,7 +84,7 @@ def search_bundle(tmp_path: Path) -> Path:
     np.save(artifacts / "search_embeddings.npy", points)
     (artifacts / "evaluations" / "search_valid.json").write_text(
         json.dumps({"rows": [EVALUATION],
-                    "baseline": "写真を縮めた画素をそのまま余弦の近さで"
+                    "baseline": "写真を縮めた画素をそのままコサイン類似度で"
                                 "並べたもの"}),
         encoding="utf-8"
     )

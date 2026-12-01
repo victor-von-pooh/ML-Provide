@@ -82,7 +82,7 @@ function ItemsSummary({ described }: { described: DatasetDescription }) {
       </p>
       {stepped.map((entry) => (
         <p key={entry.name}>
-          中身の手順 ({entry.name}): {stepsText(entry.steps ?? [])}
+          1 件ごとの前処理 ({entry.name}): {stepsText(entry.steps ?? [])}
         </p>
       ))}
       {splits.length > 0 && (
@@ -669,7 +669,7 @@ function CreateBundleForm({
                   />
                 </div>
                 <p className="text-xs text-ink-3 md:col-span-2">
-                  骨組みの学習のプロジェクトで学習した実験なら, config の data.input_points と
+                  雛形の学習のプロジェクトで学習した実験なら, config の data.input_points と
                   data.target_points, 種は data.seed + 1 (検証用の分割の種) を書きます.
                   違う数だと黙って違う予測になります
                 </p>

@@ -95,7 +95,7 @@ describe('役割と出力の形', () => {
   })
 })
 
-describe('中身の手順', () => {
+describe('1 件ごとの前処理', () => {
   it('手順の名前と引数をかける順に並べる', () => {
     expect(stepsText([{ op: 'resize', width: 64, height: 48 }, { op: 'grayscale' }])).toBe(
       'resize (width 64, height 48), grayscale',

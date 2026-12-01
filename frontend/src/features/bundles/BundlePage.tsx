@@ -203,10 +203,10 @@ function SearchRows({ search }: { search: NonNullable<Description['search']> }) 
     <>
       <Row label="索引">
         登録した写真 {search.items.toLocaleString()} 枚の埋め込み (幅 {search.width}.
-        推論は問いの写真から近い写真を返します)
+        推論はクエリの写真から近い写真を返します)
         <span className="block text-xs text-ink-2">
           {search.labeled
-            ? '写真に種類 (<種類>/<写真> のフォルダ) があり, 骨組みが種類を正解にして評価しています'
+            ? '写真に種類 (<種類>/<写真> のフォルダ) があり, 雛形が種類を正解にして評価しています'
             : '写真に種類が無いので評価はありません. 並んだ写真と近さを見て確かめます'}
         </span>
       </Row>
@@ -214,11 +214,11 @@ function SearchRows({ search }: { search: NonNullable<Description['search']> }) 
       <Row label="待ち時間の上限">
         {search.max_latency_ms === null
           ? '決めていません'
-          : `${search.max_latency_ms.toLocaleString()} ms (ガードレール指標. 1 件の問いあたり)`}
+          : `${search.max_latency_ms.toLocaleString()} ms (ガードレール指標. 1 件のクエリあたり)`}
       </Row>
       {evaluation && (
-        <Row label="骨組みの評価">
-          検証用の問い {evaluation.queries.toLocaleString()} 枚, 上位 {evaluation.k} 件: Recall@K{' '}
+        <Row label="雛形の評価">
+          検証用のクエリ {evaluation.queries.toLocaleString()} 枚, 上位 {evaluation.k} 件: Recall@K{' '}
           {evaluation.recall_at_k.toFixed(3)}, NDCG@K {evaluation.ndcg_at_k.toFixed(3)}
           <span className="block text-xs text-ink-2">
             {evaluation.baseline ?? '比べる相手'}は {evaluation.recall_at_k_baseline.toFixed(3)},{' '}
@@ -411,7 +411,7 @@ function PriceRows({
     <>
       <Row label="データ">
         値段の決め方と前処理のレシピ (データセットなし.
-        推論は表の行ごとに候補の値段で売れた数を予測し, 値段を選びます)
+        推論は表の行ごとに候補の値段で販売数を予測し, 値段を選びます)
       </Row>
       <Row label={`予測に使う列 (${price.features.length})`}>
         <span className="font-mono text-xs">{price.features.join(', ')}</span>
@@ -423,7 +423,7 @@ function PriceRows({
         <span className="font-mono text-xs">{price.price}</span>
         <span className="block text-xs text-ink-2">{PRICE_TEXT}</span>
       </Row>
-      <Row label="売れた数の列">
+      <Row label="販売数の列">
         <span className="font-mono text-xs">{price.units}</span>
         <span className="block text-xs text-ink-2">
           {UNITS_TEXT}. 推論する表には必要ありません. あれば記録の値段での予測の誤差を数え直します
@@ -492,12 +492,12 @@ function DemandRows({
     <>
       <Row label="データ">
         需要の決め方と前処理のレシピ (データセットなし.
-        推論は日ごとの記録の表の商品ごとに先の期間の需要の分位点を予測し, 発注の数を決めます)
+        推論は日ごとの記録の表の商品ごとに予測期間の需要の分位点を予測し, 発注の数を決めます)
       </Row>
       <Row label={`予測に使う列 (${demand.features.length})`}>
         <span className="font-mono text-xs">{demand.features.join(', ')}</span>
         <span className="block text-xs text-ink-2">
-          推論する表に学習のときと同じ前処理 (過去の売れた数の列を日ごとにずらすなど)
+          推論する表に学習のときと同じ前処理 (過去の販売数の列を日ごとにずらすなど)
           をかけた後の列です
         </span>
       </Row>
@@ -510,10 +510,10 @@ function DemandRows({
           日ごとの記録です. 商品ごとに最も遅い日を発注を決める日とします
         </span>
       </Row>
-      <Row label="売れた数の列">
+      <Row label="販売数の列">
         <span className="font-mono text-xs">{demand.units}</span>
         <span className="block text-xs text-ink-2">
-          日ごとの売れた数です. 過去の売れた数の列と前の期間の合計に使います
+          日ごとの販売数です. 過去の販売数の列と前の期間の合計に使います
           (発注を決める日の値は必要ありません)
         </span>
       </Row>
@@ -527,7 +527,7 @@ function DemandRows({
       <Row label="前処理">
         <span className="font-mono text-xs">{steps.join(' → ') || '-'}</span>
       </Row>
-      <Row label="先の期間">
+      <Row label="予測期間">
         <span className="tabular-nums">{demand.horizon} 日</span>
         <span className="block text-xs text-ink-2">{demandText(demand.horizon)}</span>
       </Row>
@@ -551,7 +551,7 @@ function DemandRows({
       {demand.train && (
         <Row label="学習用の分割">
           行 {formatNumber(demand.train.rows)}, 商品 {formatNumber(demand.train.products)},
-          先の期間の需要の平均{' '}
+          予測期間の需要の平均{' '}
           {demand.train.demand_mean === null ? '-' : formatNumber(demand.train.demand_mean)}
         </Row>
       )}
@@ -1127,7 +1127,7 @@ function PredictCard({
                         : price
                           ? `値段を選ぶ商品の表 (前処理に必要な元の列, 値段の列 ${price.price}, 行の id の列 ${price.id} を持つファイル)`
                           : demand
-                            ? `発注の数を決める日ごとの記録の表 (商品の id の列 ${demand.product}, 日付の列 ${demand.date}, 売れた数の列 ${demand.units}, 行の id の列 ${demand.id} を持つファイル)`
+                            ? `発注の数を決める日ごとの記録の表 (商品の id の列 ${demand.product}, 日付の列 ${demand.date}, 販売数の列 ${demand.units}, 行の id の列 ${demand.id} を持つファイル)`
                             : sourceLabel(description.items?.input_kind, description.kind)
               }
               value={source}
@@ -1140,13 +1140,13 @@ function PredictCard({
                       ? '重みの説明の前処理 (大きさ, 切り出し, 正規化) をかけ, 既製のモデルの埋め込みを最も近いグループの中心に割り当てます. 読めない画像は理由を付けて飛ばします'
                       : '行ごとに学習のときと同じ式で列を符号化し, 最も近いグループの中心に割り当てます. 数の列を数にできない行は理由を付けて飛ばします'
                     : anomaly
-                      ? '学習のときと同じ前処理をかけ, 行ごとに異常スコアを出します. 前処理の後に欠けた値のある行は理由を付けて飛ばします'
+                      ? '学習のときと同じ前処理をかけ, 行ごとに異常スコアを出します. 前処理の後に欠損値のある行は理由を付けて飛ばします'
                       : uplift
-                        ? `学習のときと同じ前処理をかけ, 行ごとに効果を見積もります. 処置の列 ${uplift.treatment} と結果の列は必要ありません (あれば評価を数え直します). 前処理の後に欠けた値のある行は理由を付けて飛ばします`
+                        ? `学習のときと同じ前処理をかけ, 行ごとに効果を見積もります. 処置の列 ${uplift.treatment} と結果の列は必要ありません (あれば評価を数え直します). 前処理の後に欠損値のある行は理由を付けて飛ばします`
                         : price
-                          ? `1 行を 1 つの商品の今の状態とし, 値段の列を今の値段にして, 候補の値段ごとに売れた数を予測します. 売れた数の列 ${price.units} は必要ありません (あれば誤差を数え直します). 前処理の後に欠けた値のある行と, 値段か原価の読めない行は理由を付けて飛ばします`
+                          ? `1 行を 1 つの商品の今の状態とし, 値段の列を今の値段にして, 候補の値段ごとに販売数を予測します. 販売数の列 ${price.units} は必要ありません (あれば誤差を数え直します). 前処理の後に欠損値のある行と, 値段か原価の読めない行は理由を付けて飛ばします`
                           : demand
-                            ? `学習のときと同じ形の日ごとの記録です (前処理に必要な元の列${demand.stock ? `, 在庫の数の列 ${demand.stock}` : ''}). 商品ごとに最も遅い日を発注を決める日とし, その日の売れた数は必要ありません. 過去の売れた数の列を作るため, 前の日までの記録も入れます. 前処理の後に欠けた値のある商品と, 在庫の数の読めない商品は理由を付けて飛ばします`
+                            ? `学習のときと同じ形の日ごとの記録です (前処理に必要な元の列${demand.stock ? `, 在庫の数の列 ${demand.stock}` : ''}). 商品ごとに最も遅い日を発注を決める日とし, その日の販売数は必要ありません. 過去の販売数の列を作るため, 前の日までの記録も入れます. 前処理の後に欠損値のある商品と, 在庫の数の読めない商品は理由を付けて飛ばします`
                             : description.items
                               ? '学習のときと同じ 1 件の扱いをかけます (撮影は同じ正規化も). 読めない件は理由を付けて飛ばします'
                               : '目的変数の列は有っても無くてもかまいません. 学習のときと同じ読み込みで読みます'
@@ -1724,7 +1724,7 @@ function SearchPredictCard({
       >
         <PathField
           id="search-source"
-          label="問いの写真 (画像のファイルかフォルダ)"
+          label="クエリの写真 (画像のファイルかフォルダ)"
           value={source}
           onChange={setSource}
           pickFiles
@@ -1752,10 +1752,10 @@ function SearchPredictCard({
           )}
         </div>
         <p className="text-xs text-ink-2">
-          結論の決め方と意思決定の代わりに, 問いの写真ごとの近い写真の一覧と 1
-          件の問いの待ち時間を出します
+          結論の決め方と意思決定の代わりに, クエリの写真ごとの近い写真の一覧と 1
+          件のクエリの待ち時間を出します
           {search.max_latency_ms !== null &&
-            ` (待ち時間の上限 ${search.max_latency_ms.toLocaleString()} ms を超えた問いを数えます)`}
+            ` (待ち時間の上限 ${search.max_latency_ms.toLocaleString()} ms を超えたクエリを数えます)`}
           . {SEARCH_NO_PROBLEM}
         </p>
         {predict.error && predict.variables === formKey && <ErrorBox error={predict.error} />}

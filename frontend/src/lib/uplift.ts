@@ -64,7 +64,7 @@ export function effectText(outcome: string | null | undefined): string {
 
 /** 処置の群と対照の群の説明 */
 export const GROUPS_TEXT =
-  '処置群は学習の記録で処置した行 (配った顧客), 対照群は処置しなかった行 (配らなかった顧客) です. 効果は 2 つのグループの結果の違いから学んだ見積もりです'
+  '処置群は学習の記録で処置した行 (配った顧客), 対照群は処置しなかった行 (配らなかった顧客) です. 効果は処置群と対照群の結果の違いから学んだ見積もりです'
 
 /** 前提の文 (無作為に配った記録を前提にした見積もり) */
 export const PREMISE_TEXT =

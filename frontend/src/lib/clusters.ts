@@ -16,7 +16,7 @@ export const CLUSTER_NO_PROBLEM =
 
 /** 既製の埋め込みの群分けの一式の画面に問題の欄が無い理由 */
 export const READY_CLUSTER_NO_PROBLEM =
-  '問題の欄はありません. グループの数とグループの中心は推論パッケージを作るときに骨組みの成果物からコピーしてあります'
+  '問題の欄はありません. グループの数とグループの中心は推論パッケージを作るときに雛形の成果物からコピーしてあります'
 
 /** 群の要約の最後の行の名前 (ML-EDA と ML-Inference と同じ) */
 export const ALL_ROWS = '全体'

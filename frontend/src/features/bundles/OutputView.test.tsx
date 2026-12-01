@@ -63,7 +63,7 @@ describe('列の出力でない推論パッケージの画面', () => {
     expect(screen.getByText(/推論のときに読み/)).toBeInTheDocument()
   })
 
-  it('表の出力の推論パッケージは列の名前と型, 種類の数を出し, 作った表を CSV で持ち出せると書く', () => {
+  it('表の出力の推論パッケージは列の名前と型, 種類の数を出し, 作った表を CSV で書き出せると書く', () => {
     render(
       <OutputView
         description={{
@@ -86,7 +86,7 @@ describe('列の出力でない推論パッケージの画面', () => {
       />,
     )
     expect(screen.getByText('(列 3, 1 件の幅 5)')).toBeInTheDocument()
-    expect(screen.getByText(/CSV で持ち出せます/)).toBeInTheDocument()
+    expect(screen.getByText(/CSV で書き出せます/)).toBeInTheDocument()
     const list = screen.getByRole('list', { name: '表の列の名前と型' })
     expect(list).toHaveTextContent('price: 数 (平均 100, 標準偏差 20)')
     expect(list).toHaveTextContent('count: 整数 (平均 3, 標準偏差 1.5)')

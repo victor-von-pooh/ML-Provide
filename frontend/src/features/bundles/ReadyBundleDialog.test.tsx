@@ -69,7 +69,7 @@ describe('既製のモデルから作る対話', () => {
     createReadyBundle.mockClear()
   })
 
-  it('ResNet18 を下見して種類の数, 前処理, ライセンスの警告を出し, 作って登録する', async () => {
+  it('ResNet18 をプレビューして種類の数, 前処理, ライセンスの警告を出し, 作って登録する', async () => {
     const onCreated = renderDialog()
     expect(await screen.findByText('1,000 種類')).toBeInTheDocument()
     expect(readyPreview).toHaveBeenCalledWith('torchvision', 'resnet18', 'IMAGENET1K_V1')
