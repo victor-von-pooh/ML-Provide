@@ -474,7 +474,7 @@ def with_baseline(
     else:
         notes.append(
             "今のやり方 (k 期前と平均) は時刻の列で数えるので, 問題にも"
-            "推論パッケージの過去の値の手順にも時刻の列が無いと, たどり直しで比べません"
+            "推論パッケージの過去の値の手順にも時刻の列が無いと, バックテストで比べません"
         )
         result = (decision, notes)
         return result

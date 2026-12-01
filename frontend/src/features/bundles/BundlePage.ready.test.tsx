@@ -142,7 +142,7 @@ describe('既製のモデルの推論パッケージの画面', () => {
     expect(screen.getByText(/保存場所にありません/)).toBeInTheDocument()
     expect(screen.getByText(/ほか 990 種類/)).toBeInTheDocument()
     expect(await screen.findByLabelText(/推論する画像/)).toBeInTheDocument()
-    expect(screen.getByText(/意思決定, 過去のデータでのたどり直し/)).toBeInTheDocument()
+    expect(screen.getByText(/意思決定, 過去のデータでのバックテスト/)).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: '意思決定' })).not.toBeInTheDocument()
     expect(screen.getByRole('region', { name: '結論の決め方' })).toBeInTheDocument()
     expect(screen.queryByText('読み込み')).not.toBeInTheDocument()

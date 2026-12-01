@@ -146,7 +146,7 @@ test('時系列の見本で何段も先まで予測する', async ({ page }) => 
   await expect(table.getByRole('columnheader', { name: 'step' })).toBeVisible()
 })
 
-test('解約の見本で, 過去のデータを既定の意思決定で推論しかたどり直す', async ({ page }) => {
+test('解約の見本で, 過去のデータを既定の意思決定で推論しかバックテストする', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('link', { name: '見本: 解約の予測 (表の分類)' }).click()
   // 既定の意思決定 (対象を選ぶ) が入っている
@@ -157,8 +157,8 @@ test('解約の見本で, 過去のデータを既定の意思決定で推論し
   await expect(page.getByText(/効果が当たりの確率に比例することは仮定/)).toBeVisible()
 
   // たどり直すと, 方針ごとの実際の得が出る
-  await page.getByRole('button', { name: '過去のデータでたどり直す' }).click()
-  await expect(page.getByRole('region', { name: 'たどり直し' })).toContainText('この方針', {
+  await page.getByRole('button', { name: '過去のデータでバックテストする' }).click()
+  await expect(page.getByRole('region', { name: 'バックテスト' })).toContainText('この方針', {
     timeout: 30_000,
   })
 
@@ -169,7 +169,7 @@ test('解約の見本で, 過去のデータを既定の意思決定で推論し
   await page.getByLabel('外れを回す損 (空振り)').fill('1')
   await page.getByRole('button', { name: '決め直す' }).click()
   await expect(page.getByText(/以上を回すこと/)).toBeVisible({ timeout: 30_000 })
-  await expect(page.getByRole('region', { name: 'たどり直し' })).toHaveCount(0)
+  await expect(page.getByRole('region', { name: 'バックテスト' })).toHaveCount(0)
 })
 
 test('同じ入力の結果を結果と推論パッケージの画面で選んで比べ, 違う意思決定を目立たせ, 比べられない組は理由を出す', async ({
@@ -349,8 +349,8 @@ test('日々の売上の見本に問題の設定をつなぐと, 損得, 根拠,
   await page.getByRole('button', { name: /見本の過去のデータ/ }).click()
   await page.getByRole('button', { name: '推論する' }).click()
   await expect(page.getByText(/件のうち/).first()).toBeVisible({ timeout: 30_000 })
-  await page.getByRole('button', { name: '過去のデータでたどり直す' }).click()
-  const replay = page.getByRole('region', { name: 'たどり直し' })
+  await page.getByRole('button', { name: '過去のデータでバックテストする' }).click()
+  const replay = page.getByRole('region', { name: 'バックテスト' })
   await expect(replay).toContainText('今のやり方', { timeout: 30_000 })
   await expect(replay).toContainText('7 期前の値と同じ量')
   // 問題の設定の守る指標 (欠品の率を 1 割以下) を, この方針の行動で数えて % で並べる
@@ -1749,7 +1749,7 @@ test('既製のモデルの推論パッケージを下見して作り, ライセ
     await page.getByLabel(/推論する画像/).fill(images)
     await page.getByRole('button', { name: '推論する' }).click()
     await expect(page.getByText('4 件のうち 3 件を予測')).toBeVisible({ timeout: 30_000 })
-    await expect(page.getByText(/意思決定, 過去のデータでのたどり直し/)).toBeVisible()
+    await expect(page.getByText(/意思決定, 過去のデータでのバックテスト/)).toBeVisible()
     await expect(page.getByRole('heading', { name: /^意思決定/ })).toHaveCount(0)
     const table = page.getByRole('table', { name: '予測と判断の表' })
     await expect(table.getByRole('row').filter({ hasText: 'a_red.png' })).toContainText('赤いもの')

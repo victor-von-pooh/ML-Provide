@@ -370,7 +370,7 @@ def result_source(
         if entry is None:
             raise ValueError(
                 "推論パッケージが登録されていないので, 記録した分割をその推論パッケージの実験から"
-                "たどり直せません"
+                "バックテストできません"
             )
         found = find_test_split(entry)
         if found["split"] is None:

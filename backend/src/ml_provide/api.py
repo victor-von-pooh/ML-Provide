@@ -2214,7 +2214,7 @@ def column_only(form: Any) -> str:
     """
     message = (
         f"出力の形が {form} の推論パッケージ (列の出力でない推論パッケージ) の結果には, 結論の"
-        "決め方, 意思決定, 何段も先の予測, 列の効き, たどり直し, 外れ方の"
+        "決め方, 意思決定, 何段も先の予測, 列の効き, バックテスト, 外れ方の"
         "測り直しを使えません. 結論は件数だけです"
     )
 
@@ -3549,7 +3549,7 @@ def backtest_result(request: Request, result_id: str) -> dict[str, Any]:
         raise HTTPException(400, str(error)) from error
     if source is None or meta.get("forecast"):
         raise HTTPException(
-            400, "たどり直すには, 目的変数の列を持つ入力のファイルの結果が"
+            400, "バックテストするには, 目的変数の列を持つ入力のファイルの結果が"
             "必要です (書いた文と何段も先の予測の結果は除く)"
         )
     bundle = result_bundle(request, meta)
@@ -3573,8 +3573,8 @@ def backtest_result(request: Request, result_id: str) -> dict[str, Any]:
         now = (meta.get("decision") or {}).get("decision")
         if now != decided["decision"]:
             raise HTTPException(
-                409, "たどり直している間に意思決定が変わりました. もう一度"
-                "たどり直してください"
+                409, "バックテストしている間に意思決定が変わりました. もう一度"
+                "バックテストしてください"
             )
         meta["backtest"] = replay
         write_meta(place, meta)

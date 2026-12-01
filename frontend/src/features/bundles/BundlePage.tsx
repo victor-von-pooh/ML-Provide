@@ -1105,7 +1105,7 @@ function PredictCard({
             <p className="mt-1 break-all font-mono text-xs text-ink-2">{split.dataset}</p>
             <p className="mt-1 text-xs text-ink-3">
               学習に使わなかった行を, 前処理を済ませた列のまま推論します. 目的変数の列があるので,
-              結果からたどり直しと外れ方の測り直しもできます (前処理の前の列が無いので,
+              結果からバックテストと外れ方の測り直しもできます (前処理の前の列が無いので,
               何段も先の予測はせず, 列の効きと行ごとの理由も求めません)
             </p>
           </section>
@@ -1186,7 +1186,7 @@ function PredictCard({
                         setAhead(false)
                       }}
                     >
-                      見本の過去のデータ (目的変数の列あり. たどり直せる) を使う
+                      見本の過去のデータ (目的変数の列あり. バックテストできる) を使う
                     </button>
                   </>
                 )}

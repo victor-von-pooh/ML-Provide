@@ -27,7 +27,11 @@ export const DECISION_TYPES: Record<Decision['type'], { label: string; fields: D
         },
         { key: 'stock', label: '今ある量 (数か列の名前)', optional: true },
         { key: 'step', label: '量の刻み (箱の単位など)', optional: true },
-        { key: 'current', label: '今のやり方で足した量の列 (たどり直しで比べる)', optional: true },
+        {
+          key: 'current',
+          label: '今のやり方で足した量の列 (バックテストで比べる)',
+          optional: true,
+        },
       ],
     },
     select: {
@@ -60,7 +64,7 @@ export const DECISION_TYPES: Record<Decision['type'], { label: string; fields: D
         { key: 'budget_cost', label: '費用の上限', optional: true },
         {
           key: 'current',
-          label: '今のやり方で行動したかの列 (たどり直しで比べる)',
+          label: '今のやり方で行動したかの列 (バックテストで比べる)',
           optional: true,
         },
       ],
@@ -71,7 +75,11 @@ export const DECISION_TYPES: Record<Decision['type'], { label: string; fields: D
         { key: 'miss_cost', label: '当たりを見逃す損' },
         { key: 'false_alarm_cost', label: '外れを回す損 (空振り)' },
         { key: 'capacity', label: '回せる件数の上限 (人手)', optional: true },
-        { key: 'current', label: '今のやり方で回したかの列 (たどり直しで比べる)', optional: true },
+        {
+          key: 'current',
+          label: '今のやり方で回したかの列 (バックテストで比べる)',
+          optional: true,
+        },
       ],
     },
   }

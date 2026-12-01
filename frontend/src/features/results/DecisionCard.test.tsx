@@ -32,7 +32,7 @@ function resultWith(guard: BacktestGuard | null): Result {
       policies: { この方針: -1200, 予測のまま: -1500 },
       guard,
       sentences: [
-        '過去の 30 行でたどり直した',
+        '過去の 30 行でバックテストした',
         'ガードレール指標「欠品の率」(足りなかった行の割合) は, この方針で 12.3 % (守る線は 10 % 以下. 守れなかった)',
       ],
     },
@@ -49,7 +49,7 @@ function show(guard: BacktestGuard | null) {
   )
 }
 
-describe('たどり直しのガードレール指標', () => {
+describe('バックテストのガードレール指標', () => {
   it('この方針の値, 守る線, 守れたかを % で並べ, 量の名前は出さない', () => {
     show({
       name: '欠品の率',

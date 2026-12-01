@@ -114,8 +114,8 @@ await shot(page, 'reconclude')
 
 // 過去のデータ 300 行でたどり直す
 await infer(page, churn, /見本の過去のデータ/)
-await page.getByRole('button', { name: '過去のデータでたどり直す' }).click()
-const replay = page.getByRole('region', { name: 'たどり直し' })
+await page.getByRole('button', { name: '過去のデータでバックテストする' }).click()
+const replay = page.getByRole('region', { name: 'バックテスト' })
 await expect(replay).toContainText('この方針', { timeout: 60_000 })
 await scrollTo(page.getByRole('heading', { name: /^意思決定/ }))
 await shot(page, 'decision-result')

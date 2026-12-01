@@ -187,7 +187,7 @@ def linked_guard(
         raise HTTPException(
             400, f"つないだ問題のガードレール指標「{name.strip()}」を数える"
             f"には, 問題を推論に渡せる形に直してください ({error}). "
-            "ガードレール指標を数えずにたどり直すなら, 推論パッケージの画面でつなぎを外して"
+            "ガードレール指標を数えずにバックテストするなら, 推論パッケージの画面でつなぎを外して"
             "ください"
         ) from error
     found = (stages.get("inference") or {}).get("guard")

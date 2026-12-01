@@ -251,7 +251,7 @@ function decisions(results: Result[]): CompareSection | null {
       ),
       ...policies.map((name) =>
         row(
-          `たどり直し: ${name}`,
+          `バックテスト: ${name}`,
           results.map((r) => money(r.backtest?.policies[name])),
         ),
       ),
