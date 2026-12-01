@@ -893,7 +893,7 @@ test('版 2 の撮影と点群のデータセットは選ぶ点の数を求め, 
     await page.request.delete(`/api/bundles/${id}`)
   }
 })
-test('版 3 のデータセットは1 件ごとの前処理を見せ, 大きさの違う画像も手順をかけて推論する', async ({
+test('版 3 のデータセットは 1 件ごとの前処理を見せ, 大きさの違う画像も手順をかけて推論する', async ({
   page,
 }) => {
   const root = path.resolve(import.meta.dirname, '.work', 'items')
