@@ -33,7 +33,7 @@ SIZES = [(32, 24), (40, 30), (24, 24), (48, 32)]
 PALE = (255, 150, 150)
 
 # 骨組みが書く比べる相手の名前と, 群の安定性の行
-BASELINE = "写真を縮めた画素をそのまま k-means で分けた群"
+BASELINE = "写真を縮めた画素をそのまま k-means で分けたグループ"
 STABILITY = {
     "k": 3, "method": "seed", "repeats": 5, "ari": 0.96,
     "ari_baseline": 0.81, "ari_diff": 0.15, "ari_min": 0.93,

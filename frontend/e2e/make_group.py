@@ -33,7 +33,7 @@ ROWS = 20
 COLUMNS = ["spend", "visits", "region"]
 
 # ML-Quest のまとめるの骨組みの比べる相手の名前
-BASELINE = "列の特徴をそのまま k-means で分けた群"
+BASELINE = "列の特徴をそのまま k-means で分けたグループ"
 
 
 def customer_rows(seed: int = 0, rows: int = ROWS) -> pd.DataFrame:

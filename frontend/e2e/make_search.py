@@ -23,7 +23,7 @@ COLORS = {"red": (220, 30, 30), "green": (30, 200, 40),
 PER_COLOR = 3
 
 # 骨組みが書く比べる相手の名前
-BASELINE = "写真を縮めた画素をそのまま余弦の近さで並べたもの"
+BASELINE = "写真を縮めた画素をそのままコサイン類似度で並べたもの"
 
 
 def write_image(path: Path, color: tuple[int, int, int], shift: int) -> None:

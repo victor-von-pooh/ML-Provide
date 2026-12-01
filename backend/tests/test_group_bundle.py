@@ -136,12 +136,12 @@ def test_group_bundle(
     assert groups[0]["region"] == "north (100 %)"
     assert summary["stability"]["ari"] == 0.97
     assert summary["stability"]["baseline"] == (
-        "列の特徴をそのまま k-means で分けた群"
+        "列の特徴をそのまま k-means で分けたグループ"
     )
     assert result["sentences"][0] == (
-        "16 行のうち 15 行を 3 個の群に割り当てた (1 行は割り当てられず)"
+        "16 行のうち 15 行を 3 個のグループに割り当てた (1 行は割り当てられず)"
     )
-    assert "学習の群の安定性" in result["sentences"][2]
+    assert "学習のグループの安定性" in result["sentences"][2]
     assert result["overall_count"] == len(result["sentences"])
     assert (result["output_form"], result["column_output"]) == (
         "cluster", False
@@ -546,7 +546,7 @@ def test_group_far(tmp_path: Path, client: TestClient) -> None:
         limits["thresholds"]
     )
     assert result["sentences"][2].startswith(
-        "1 行は群の中心から学習のときより遠い"
+        "1 行はグループの中心から学習のときより遠い"
     )
     assert result["overall_count"] == len(result["sentences"]) == 4
     assert result["grouping"]["far"] == limits

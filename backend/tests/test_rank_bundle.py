@@ -168,7 +168,7 @@ def test_rank_bundle(tmp_path: Path, client: TestClient) -> None:
     assert result["summary"] == {"rows": 4, "predicted": 3, "skipped": 1,
                                  "k": 3, "excluded": False}
     assert result["sentences"] == [
-        "利用者 4 人のうち 3 人に, 上位 3 件の品物を並べた (1 人は並べられず)"
+        "利用者 4 人のうち 3 人に, 上位 3 件のアイテムを並べた (1 人は並べられず)"
     ]
     assert result["ranking"] == {
         "k": 3, "excluded": False, "columns": COLUMNS, "seen": None,
@@ -257,7 +257,7 @@ def test_rank_files_and_metrics(tmp_path: Path, client: TestClient) -> None:
     assert result["source"] == f"{users.resolve()} (利用者 3 人)"
     assert result["summary"]["k"] == 2
     assert result["summary"]["excluded"] is True
-    assert "前に反応した品物は除いて並べた" in result["sentences"]
+    assert "前に反応したアイテムは除いて並べた" in result["sentences"]
     ranking = result["ranking"]
     assert ranking["k"] == 2 and ranking["excluded"] is True
     assert ranking["seen"] == str(seen.resolve())
@@ -405,7 +405,7 @@ def test_rank_formats_and_limits(
     rows = client.get(f"/api/results/{result['id']}/rows").json()["rows"]
     assert rows[0]["user"] == "u0" and rows[0]["status"] == "skipped"
     assert rows[0]["reason"] == (
-        "前に反応した品物を除くと, 並べる品物が残りません"
+        "前に反応したアイテムを除くと, 並べるアイテムが残りません"
     )
     assert [row["user"] for row in rows[1:]] == ["u1"] * 3
 

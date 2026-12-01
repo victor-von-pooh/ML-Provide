@@ -360,7 +360,7 @@ test('日々の売上の見本に問題の設定をつなぐと, 損得, 根拠,
   await expect(guard).toContainText(/達成|未達/)
   await expect(guard).not.toContainText('shortage_rate')
   await expect(replay).toContainText(
-    /守る指標「欠品の率」\(足りなかった行の割合\) は, この方針で [\d.]+ %/,
+    /ガードレール指標「欠品の率」\(足りなかった行の割合\) は, この方針で [\d.]+ %/,
   )
 
   // 外すと一式の既定値に戻る
@@ -1160,9 +1160,9 @@ test('ランキングの雛形の実験の中に作ったランキングの推�
 
     // 結果: 利用者の人数の結論, 評価, 利用者ごとの上位 2 件と並べられなかった理由
     await expect(
-      page.getByText('利用者 3 人のうち 2 人に, 上位 2 件の品物を並べた (1 人は並べられず)'),
+      page.getByText('利用者 3 人のうち 2 人に, 上位 2 件のアイテムを並べた (1 人は並べられず)'),
     ).toBeVisible({ timeout: 30_000 })
-    await expect(page.getByText('前に反応した品物は除いて並べた')).toBeVisible()
+    await expect(page.getByText('前に反応したアイテムは除いて並べた')).toBeVisible()
     await expect(page.getByText('Recall@2 (上位 2 件に入った正解の割合)')).toBeVisible()
     await expect(page.getByText('NDCG (上位 2 件の正解の位置で見た並びの良さ)')).toBeVisible()
     await expect(page.getByRole('heading', { name: '結論の決め方' })).toHaveCount(0)
@@ -1229,7 +1229,7 @@ test('クラスタリングの雛形の実験の中に作ったグループ分�
 
     // 結果: 件数の文, 群の要約, 群の安定性, 行ごとの群
     await expect(
-      page.getByText('16 行のうち 15 行を 3 個の群に割り当てた (1 行は割り当てられず)'),
+      page.getByText('16 行のうち 15 行を 3 個のグループに割り当てた (1 行は割り当てられず)'),
     ).toBeVisible({ timeout: 30_000 })
     const summary = page.getByRole('table', {
       name: 'グループの要約 (グループごとの件数, 割合, 安定性, 列の特徴と全体)',
@@ -1312,7 +1312,7 @@ test('クラスタリングの雛形の実験の中に作ったグループ分�
     await page.goto(`/bundles/${id}`)
     await page.getByLabel(/^グループに割り当てる行の表/).fill(later)
     await page.getByRole('button', { name: '推論する' }).click()
-    await expect(page.getByText(/^8 行のうち 8 行を 3 個の群に割り当てた/)).toBeVisible({
+    await expect(page.getByText(/^8 行のうち 8 行を 3 個のグループに割り当てた/)).toBeVisible({
       timeout: 30_000,
     })
     await page.goto(`/bundles/${id}`)
@@ -1446,10 +1446,10 @@ test('異常スコアの推論パッケージを場所で登録して推論し, 
     await page.getByLabel(/^異常スコアを出す行の表/).fill(path.join(root, 'readings.csv'))
     await page.getByLabel(/^人の確認に回す件数の上限/).fill('2')
     await page.getByRole('button', { name: '推論する' }).click()
-    await expect(page.getByText(/^14 行のうち 13 行の異常の度合い/)).toBeVisible({
+    await expect(page.getByText(/^14 行のうち 13 行の異常スコア/)).toBeVisible({
       timeout: 30_000,
     })
-    await expect(page.getByText(/^度合いの高い順に 2 件を人の確認に回す/)).toBeVisible()
+    await expect(page.getByText(/^異常スコアの高い順に 2 件を人の確認に回す/)).toBeVisible()
     await expect(
       page
         .getByRole('table', { name: /^異常スコアの分布/ })
@@ -1574,7 +1574,7 @@ test('値段の推論パッケージを場所で登録して推論し, 選んだ
     const products = path.join(root, 'products.csv')
     await page.getByLabel(/^値段を選ぶ商品の表/).fill(products)
     await page.getByRole('button', { name: '推論する' }).click()
-    await expect(page.getByText(/^7 行のうち 6 行の売れた数/)).toBeVisible({ timeout: 30_000 })
+    await expect(page.getByText(/^7 行のうち 6 行の販売数/)).toBeVisible({ timeout: 30_000 })
     await expect(page.getByLabel('言葉の説明')).toContainText('弾力性は値段を 1 % 上げたとき')
     await expect(page.getByLabel('言葉の説明')).toContainText('変える幅の上限は')
     await expect(
@@ -1780,7 +1780,7 @@ test('検索の推論パッケージを場所で登録してクエリの写真�
     await page.getByLabel(/^クエリの写真/).fill(path.join(root, 'queries'))
     await page.getByRole('button', { name: '探す' }).click()
     await expect(
-      page.getByText(/^問いの写真 3 枚のうち 2 枚に, 索引の写真 9 枚から近い順に上位 3 件/),
+      page.getByText(/^クエリの写真 3 枚のうち 2 枚に, 索引の写真 9 枚から近い順に上位 3 件/),
     ).toBeVisible({ timeout: 30_000 })
     const list = page.getByRole('list', { name: 'クエリごとの似た写真' })
     await expect(list.getByRole('img', { name: /^1 位の写真 red\// })).toBeVisible()
@@ -1845,9 +1845,11 @@ test('既製の埋め込みのグループ分けの推論パッケージを場�
 
     // 結果: 件数の文, 群の要約 (写真の幅と高さ), 群の安定性
     await expect(
-      page.getByText('7 行のうち 6 行を 3 個の群に割り当てた (1 行は割り当てられず)'),
+      page.getByText('7 行のうち 6 行を 3 個のグループに割り当てた (1 行は割り当てられず)'),
     ).toBeVisible({ timeout: 30_000 })
-    await expect(page.getByText(/^学習の群の安定性 \(種を変えて作り直す, 5 回\)/)).toBeVisible()
+    await expect(
+      page.getByText(/^学習のグループの安定性 \(種を変えて作り直す, 5 回\)/),
+    ).toBeVisible()
     const summary = page.getByRole('table', {
       name: 'グループの要約 (グループごとの件数, 割合, 安定性, 列の特徴と全体)',
     })
@@ -1869,7 +1871,7 @@ test('既製の埋め込みのグループ分けの推論パッケージを場�
     })
     await expect(stability.locator('tbody tr').nth(2)).toContainText('+0.230')
     await expect(
-      page.getByText(/写真を縮めた画素をそのまま k-means で分けた群/).first(),
+      page.getByText(/写真を縮めた画素をそのまま k-means で分けたグループ/).first(),
     ).toBeVisible()
 
     // 群の代表の行は写真の縮小画像と場所を持つ
@@ -1918,7 +1920,7 @@ test('既製の埋め込みのグループ分けの推論パッケージを場�
 
     // 学習に無い淡い赤の写真は, 赤の群に入るが群の中心から遠い
     await expect(
-      page.getByText(/^1 行は群の中心から学習のときより遠い \(.*群 0 1 行\)/),
+      page.getByText(/^1 行はグループの中心から学習のときより遠い \(.*グループ 0 1 行\)/),
     ).toBeVisible()
     await expect(page.getByText('中心から遠い行 1 行')).toBeVisible()
     const far = page.getByRole('table', {
