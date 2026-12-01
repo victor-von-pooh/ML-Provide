@@ -17,7 +17,7 @@ export const JUDGMENT_LABELS: Record<string, string> = {
 export const EVALUATION_SPLITS: Record<string, string> = {
   valid: '検証用',
   test: 'テスト用',
-  unlabeled: '正解が欠損した',
+  unlabeled: '正解なし',
 }
 
 /** 人の確かめに回す件数の上限の上限 (API の MAX_CAPACITY と同じ. 待ち行列を 1 度に返すため) */
