@@ -81,7 +81,7 @@ vi.mock('../../api/client', async () =>
   }),
 )
 
-/** 一式の画面を描く関数 (state は移ってきたときの状態) */
+/** 推論パッケージの画面を描く関数 (state は移ってきたときの状態) */
 function show(state: unknown = null) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(

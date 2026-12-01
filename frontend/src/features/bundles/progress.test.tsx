@@ -20,6 +20,7 @@ import { PolicyPage } from '../policies/PolicyPage'
 import { BatchCard, PolicyResultPage } from '../policies/PolicyResults'
 import { ResultPage } from '../results/ResultPage'
 import { RemeasureCard } from '../results/RemeasureCard'
+import { forgetTries } from '../../lib/autoRegister'
 import { StageContext } from '../../lib/stage'
 
 // 段階の物が変わる操作 (一式を作る, 登録する, 外す, 問題をつなぐ, 外れ方を戻す, 方策の一式) ごとに,
@@ -308,6 +309,7 @@ beforeEach(() => {
   vi.spyOn(window, 'confirm').mockReturnValue(true)
   A.bundleDescribed.current = BUNDLE
   A.bundleProblem.mockResolvedValue(UNLINKED)
+  forgetTries()
   A.registerBundle.mockResolvedValue(BUNDLE)
   A.autoRegister.mockResolvedValue({
     created: false,
@@ -434,6 +436,42 @@ describe('段階の物が変わったときの onProgressChange', () => {
     expect(A.autoRegister).toHaveBeenCalledWith('aaaa')
     expect(A.registerBundle).not.toHaveBeenCalled()
     await calledOnce(onProgressChange)
+  })
+
+  it('自動の登録は, 登録を外した後と開き直したときは同じ問題で呼び直さない', async () => {
+    A.autoRegister.mockResolvedValue({
+      created: true,
+      bundle: { ...BUNDLE, problem: '/p/aaaa/problem.yaml' },
+      problem_name: '解約の予測',
+      reason: null,
+    })
+    renderIn(<BundlesPage />, '/', '/', 'aaaa')
+    expect(await screen.findByText(/学習した最も新しい実験/)).toBeInTheDocument()
+    // 推論パッケージの画面で外すと一覧へ戻る (進捗は none のまま)
+    fireEvent.click(screen.getByRole('button', { name: '消す' }))
+    await waitFor(() => expect(A.deleteBundle).toHaveBeenCalled())
+    await screen.findByRole('button', { name: '実験の一覧から登録' })
+    await act(async () => {})
+    expect(A.autoRegister).toHaveBeenCalledTimes(1)
+    // 描き直しても (ML-Studio で段階を開き直したときと同じ) 呼ばない
+    cleanup()
+    renderIn(<BundlesPage />, '/', '/', 'aaaa')
+    await screen.findByRole('button', { name: '実験の一覧から登録' })
+    await waitFor(() => expect(A.progress).toHaveBeenCalled())
+    await act(async () => {})
+    expect(A.autoRegister).toHaveBeenCalledTimes(1)
+  })
+
+  it('別の画面が先に登録していれば, 移らずに一覧と進捗を読み直して 1 度呼ぶ', async () => {
+    A.autoRegister.mockResolvedValue({
+      created: false,
+      bundle: BUNDLE,
+      problem_name: null,
+      reason: null,
+    })
+    const onProgressChange = renderIn(<BundlesPage />, '/', '/', 'aaaa')
+    await calledOnce(onProgressChange)
+    expect(screen.queryByText(/学習した最も新しい実験/)).toBeNull()
   })
 
   it('自動の登録は, 問題を選んでいないときと進捗が none でないときは呼ばない', async () => {

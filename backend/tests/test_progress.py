@@ -1404,13 +1404,24 @@ def test_auto_register(
     }
     assert len(client.get("/api/bundles").json()) == before + 1
 
+    # 進捗を読んだ後に別の要求が先に登録した場合は, その推論パッケージを
+    # 返し, 登録し直さない
+    monkeypatch.setattr(
+        "ml_provide.progress.progress_of",
+        lambda request, problem_id: {"state": "none"}
+    )
+    body = auto(client, A).json()
+    assert body["created"] is False
+    assert body["bundle"]["id"] == bundle["id"]
+    assert len(client.get("/api/bundles").json()) == before + 1
+
 
 def test_auto_register_skips(
     client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """
-    赤の実験だけの問題と, 推論パッケージを持つ実験の無い問題では登録せず,
-    無い問題は 404 になることを確かめる関数
+    赤の実験だけの問題, 推論パッケージを持つ実験の無い問題, 学習が不要な
+    問題では登録せず, 無い問題は 404 になることを確かめる関数
 
     Parameters
     ----------
@@ -1442,6 +1453,16 @@ def test_auto_register_skips(
     make_run(policy_project, str(POLICIES / "box"), "policy")
     save(tmp_path, B, example_problem("総菜を作る量"), policy_project)
     body = auto(client, B).json()
+    assert body["created"] is False and body["reason"] is None
+    assert len(client.get("/api/bundles").json()) == before
+
+    # 学習が不要な問題は, 推論パッケージを持つ実験があっても登録しない
+    other = tmp_path / "other-project"
+    make_run(other, added[0]["path"])
+    save(tmp_path, "dddddddddddd", example_problem("総菜を作る量"), other)
+    stub_needs(monkeypatch, True, False)
+    assert get(client, "dddddddddddd").json()["state"] == "none"
+    body = auto(client, "dddddddddddd").json()
     assert body["created"] is False and body["reason"] is None
     assert len(client.get("/api/bundles").json()) == before
 

@@ -19,6 +19,7 @@ from fastapi import APIRouter, HTTPException, Request
 from ml_provide import policy_results
 from ml_provide.api import (
     BundleRegister,
+    bundle_view,
     get_store,
     read_meta,
     register_bundle,
@@ -72,8 +73,8 @@ ALL_BAD_DETAIL = (
     "「実験の一覧から登録」で判定を確認してから選びます"
 )
 
-# 開いたときに実験の推論パッケージを登録する次にすることの理由の頭 (後に
-# 推論の欄を埋めてからボタンを押すことの文を続ける)
+# 開いたときに実験の推論パッケージを登録する次にすることの理由の接頭辞
+# (後に推論の欄を埋めてからボタンを押すことの文を続ける)
 AUTO_DETAIL = (
     "開くと, 学習した最も新しい実験の推論パッケージを登録します "
     "(比べる相手を明らかに下回った実験は除きます). "
@@ -708,9 +709,10 @@ def auto_register(request: Request, problem_id: str) -> dict[str, Any]:
     Returns
     ----------
     outcome: dict[str, Any]
-        created (登録したか), bundle (登録した推論パッケージ. 登録しな
-        ければ None), problem_name (問題の名前), reason (登録しなかった
-        理由. 何もしなくてよいときは None)
+        created (登録したか), bundle (登録した推論パッケージ. 同時に
+        呼ばれた別の要求が先に登録した場合はその推論パッケージ. 他は
+        None), problem_name (問題の名前), reason (登録しなかった理由.
+        何もしなくてよいときは None)
     """
     outcome: dict[str, Any] = {
         "created": False, "bundle": None, "problem_name": None,
@@ -719,6 +721,10 @@ def auto_register(request: Request, problem_id: str) -> dict[str, Any]:
     # 推論パッケージが既にある, 前提が不足, などは何もしない (二重に
     # 登録しないため. 他の実験は「実験の一覧から登録」で足す)
     if progress_of(request, problem_id)["state"] != "none":
+        return outcome
+    # 学習が不要な問題 (既製のモデルから作る) は利用者が選ぶ
+    problem = progress_problem(request, problem_id)
+    if not ml_quest.stage_needs(problem)["infer"]["training"]:
         return outcome
     rows, _ = experiment_kinds(request, problem_id)
     if not rows:
@@ -743,12 +749,14 @@ def auto_register(request: Request, problem_id: str) -> dict[str, Any]:
         # 同時に開いた別の画面が先に登録した場合は, 登録済みとして返す
         if error.status_code != 400:
             raise
+        resolved = str(Path(chosen["path"]).resolve())
         same = [
             entry for entry in get_store(request).read()
-            if entry.get("path") == chosen["path"]
+            if entry.get("path") == resolved
         ]
         if not same:
             raise
+        outcome["bundle"] = bundle_view(same[0])
         return outcome
     outcome["created"] = True
 
