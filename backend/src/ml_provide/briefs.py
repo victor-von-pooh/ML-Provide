@@ -365,7 +365,7 @@ def class_decided(summary: dict[str, Any]) -> str:
     if top:
         decided = (
             f"{rows} 行のうち {count_text(top.get('count'))} 行を"
-            f"{top.get('decision')}と判断しました{note}."
+            f"「{top.get('decision')}」と判断しました{note}."
         )
     else:
         decided = f"{rows} 行を予測しました{note}."
