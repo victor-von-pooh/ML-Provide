@@ -849,7 +849,7 @@ def write_group_artifacts(root: Path, images: Path) -> Path:
     }
     (folder / "evaluations" / "group_stability.json").write_text(
         json.dumps({"rows": [stability], "epoch": None,
-                    "baseline": "画素をそのまま分けた群"}),
+                    "baseline": "画素をそのまま分けたグループ"}),
         encoding="utf-8"
     )
     (folder / "evaluations" / "group_summary.json").write_text(
@@ -1143,7 +1143,7 @@ def test_ready_group_photos(tmp_path: Path, client: TestClient) -> None:
         params={"path": "a_red.png"},
     )
     assert response.status_code == 400
-    assert "群に分けた結果ではありません" in response.json()["detail"]
+    assert "グループに分けた結果ではありません" in response.json()["detail"]
     response = client.get(
         "/api/results/none/group-photo", params={"path": "a_red.png"}
     )

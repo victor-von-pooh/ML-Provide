@@ -156,9 +156,9 @@ export function DemandEvaluationsView({
         </tbody>
       </table>
       <p className="mt-2 text-xs text-ink-3">
-        需要の誤差は先の期間の売れた数の合計と 0.5 の分位点の平均絶対誤差 (mae) で,
+        需要の誤差は予測期間の販売数の合計と 0.5 の分位点の平均絶対誤差 (mae) で,
         分位点の損失は学んだ全ての水準の分位点の外れの重み付きの平均です.
-        どちらも小さいほど良いです. 損は実験の分割の実際の売れた数で数えた損の和で, 比が 1
+        どちらも小さいほど良いです. 損は実験の分割の実際の販売数で数えた損の和で, 比が 1
         より小さいほど前の期間と同じ数の発注より損が小さいです
       </p>
     </div>
@@ -271,7 +271,7 @@ function QuantileCard({
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <caption className="sr-only">
-                需要の分位点の平均 (予測した商品の, 学んだ水準ごとの先の期間の需要の分位点の平均)
+                需要の分位点の平均 (予測した商品の, 学んだ水準ごとの予測期間の需要の分位点の平均)
               </caption>
               <thead className="text-xs text-ink-3">
                 <tr className="border-b border-line">
@@ -333,7 +333,7 @@ function QuantileCard({
         <p className="text-sm text-ink-2">分位点を予測した商品がありません</p>
       )}
       <p className="mt-2 text-sm">
-        学習用の分割の先の期間の需要の平均 (実験):{' '}
+        学習用の分割の予測期間の需要の平均 (実験):{' '}
         <span className="tabular-nums">{formatValue(summary.train?.demand_mean ?? null)}</span>
         {summary.train && (
           <span className="text-ink-2">
@@ -344,7 +344,7 @@ function QuantileCard({
       </p>
       {summary.previous && summary.previous.mean !== null && (
         <p className="mt-1 text-sm">
-          前の {summary.horizon} 日の売れた数の合計の平均:{' '}
+          前の {summary.horizon} 日の販売数の合計の平均:{' '}
           <span className="tabular-nums">{formatValue(summary.previous.mean)}</span>{' '}
           <span className="text-ink-2">({formatNumber(summary.previous.counted)} 商品)</span>
         </p>

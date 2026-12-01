@@ -16,8 +16,8 @@ describe('API の誤りの文', () => {
   })
 
   it('見つからない物の文はそのまま出す', async () => {
-    respond(404, 'Not Found', JSON.stringify({ detail: '一式 abc が見つかりません' }))
-    await expect(request('/api/bundles/abc')).rejects.toThrow('一式 abc が見つかりません')
+    respond(404, 'Not Found', JSON.stringify({ detail: '推論パッケージ abc が見つかりません' }))
+    await expect(request('/api/bundles/abc')).rejects.toThrow('推論パッケージ abc が見つかりません')
   })
 
   it('既定の 404 は API の経路の誤りと出す', async () => {

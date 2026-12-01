@@ -40,9 +40,9 @@ const result = {
     },
   },
   sentences: [
-    '3 行のうち 3 行を 2 個の群に割り当てた',
-    '群 0 2 行 (66.7 %), 群 1 1 行 (33.3 %)',
-    '1 行は群の中心から学習のときより遠い (群ごとの学習の行の距離の 99 % 点を超える. 群 1 1 行)',
+    '3 行のうち 3 行を 2 個のグループに割り当てた',
+    'グループ 0 2 行 (66.7 %), グループ 1 1 行 (33.3 %)',
+    '1 行はグループの中心から学習のときより遠い (グループごとの学習の行の距離の 99 % 点を超える. グループ 1 1 行)',
   ],
   overall_count: 3,
   columns: ['customer', 'spend', 'status', 'reason', 'group', 'distance', 'far', 'decision'],
@@ -127,41 +127,47 @@ function renderPage() {
   )
 }
 
-describe('群の中心から遠い行のある群分けの結果の画面', () => {
-  it('群ごとの遠い行の件数と上限, 行の目印を出し, 遠さで行を絞る', async () => {
+describe('グループの中心から遠い行のあるグループ分けの結果の画面', () => {
+  it('グループごとの遠い行の件数と上限, 行の目印を出し, 遠さで行を絞る', async () => {
     renderPage()
-    expect(await screen.findByText(/^1 行は群の中心から学習のときより遠い/)).toBeInTheDocument()
+    expect(
+      await screen.findByText(/^1 行はグループの中心から学習のときより遠い/),
+    ).toBeInTheDocument()
     expect(screen.getByText('中心から遠い行 1 行')).toBeInTheDocument()
 
     // 群ごとの遠い行の件数と距離の上限 (最後に全体) と, 上限の決め方
     const table = screen.getByRole('table', {
-      name: '群の中心から遠い行 (群ごとの遠い行の件数と距離の上限, 全体)',
+      name: 'グループの中心から遠い行 (グループごとの遠い行の件数と距離の上限, 全体)',
     })
     expect(
       within(table)
         .getAllByRole('columnheader')
         .map((cell) => cell.textContent),
-    ).toEqual(['群', '遠い行', '距離の上限', '遠い行を見る'])
+    ).toEqual(['グループ', '遠い行', '距離の上限', '遠い行を見る'])
     const lines = within(table).getAllByRole('row').slice(1)
     expect(lines).toHaveLength(3)
-    expect(lines[0]).toHaveTextContent('群 0')
+    expect(lines[0]).toHaveTextContent('グループ 0')
     expect(lines[0]).toHaveTextContent('0.560')
     expect(lines[1]).toHaveTextContent('0.633')
     expect(lines[2]).toHaveTextContent('全体')
     expect(lines[2]).toHaveTextContent('1')
-    expect(screen.getByText(/学習の行 60 行の群の中心までの距離の 99 % 点を上限にし/)).toBeVisible()
+    expect(
+      screen.getByText(/学習の行 60 行のグループの中心までの距離の 99 % 点を上限にし/),
+    ).toBeVisible()
     // 遠い行の無い群には行を見るを出さない
-    expect(screen.queryByRole('button', { name: '群 0 の遠い行を見る' })).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'グループ 0 の遠い行を見る' }),
+    ).not.toBeInTheDocument()
 
     // 割り当てた行の表は距離の次に中心から遠いかの列
     const rowsTable = await screen.findByRole('table', {
-      name: '群に割り当てた行 (行ごとの群と距離)',
+      name: 'グループに割り当てた行 (行ごとのグループと距離)',
     })
     expect(
       within(rowsTable)
         .getAllByRole('columnheader')
         .map((cell) => cell.textContent),
-    ).toEqual(['#', '群', '距離', '中心から遠い', '状態', '理由', 'customer', 'spend'])
+    ).toEqual(['#', 'グループ', '距離', '中心から遠い', '状態', '理由', 'customer', 'spend'])
     const body = within(rowsTable).getAllByRole('row').slice(1)
     expect(body[0]).not.toHaveTextContent('遠い')
     expect(body[2]).toHaveTextContent('遠い')
@@ -177,22 +183,22 @@ describe('群の中心から遠い行のある群分けの結果の画面', () =
     )
 
     // 群の行の「行を見る」で, その群の遠い行だけにする (代表の行の 1 行の絞りは外す)
-    fireEvent.click(screen.getByRole('button', { name: '行を見る (群 1 の代表の行 #2)' }))
+    fireEvent.click(screen.getByRole('button', { name: '行を見る (グループ 1 の代表の行 #2)' }))
     await waitFor(() =>
       expect(rowsCall).toHaveBeenLastCalledWith('r1', expect.objectContaining({ row: 2 })),
     )
-    fireEvent.click(screen.getByRole('button', { name: '群 1 の遠い行を見る' }))
+    fireEvent.click(screen.getByRole('button', { name: 'グループ 1 の遠い行を見る' }))
     await waitFor(() =>
       expect(rowsCall).toHaveBeenLastCalledWith(
         'r1',
         expect.objectContaining({ group: 1, far: true, row: undefined, offset: 0 }),
       ),
     )
-    expect(screen.getByLabelText('群で絞る')).toHaveValue('1')
+    expect(screen.getByLabelText('グループで絞る')).toHaveValue('1')
     expect(screen.getByLabelText('遠さで絞る')).toHaveValue('true')
 
     // 遠い行を見た後の代表の行の「行を見る」は, 遠さの絞りを外して 1 行にする
-    fireEvent.click(screen.getByRole('button', { name: '行を見る (群 0 の代表の行 #0)' }))
+    fireEvent.click(screen.getByRole('button', { name: '行を見る (グループ 0 の代表の行 #0)' }))
     await waitFor(() =>
       expect(rowsCall).toHaveBeenLastCalledWith(
         'r1',
@@ -202,14 +208,14 @@ describe('群の中心から遠い行のある群分けの結果の画面', () =
     expect(screen.getByLabelText('遠さで絞る')).toHaveValue('')
 
     // 遠い行を見た後の群の要約の「行を見る」は, 遠さの絞りを外して群の全ての行にする
-    fireEvent.click(screen.getByRole('button', { name: '群 1 の遠い行を見る' }))
+    fireEvent.click(screen.getByRole('button', { name: 'グループ 1 の遠い行を見る' }))
     await waitFor(() =>
       expect(rowsCall).toHaveBeenLastCalledWith(
         'r1',
         expect.objectContaining({ group: 1, far: true }),
       ),
     )
-    fireEvent.click(screen.getByRole('button', { name: '群 0 の行を見る' }))
+    fireEvent.click(screen.getByRole('button', { name: 'グループ 0 の行を見る' }))
     await waitFor(() =>
       expect(rowsCall).toHaveBeenLastCalledWith(
         'r1',

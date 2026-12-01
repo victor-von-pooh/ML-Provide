@@ -20,7 +20,14 @@ const results: Result[] = ['r1', 'r2', 'r3'].map((id) => ({
 /** 一式の画面と同じく, 一式の結果を読んで枠に渡す */
 function Bundle() {
   const query = useQuery({ queryKey: ['results', 'b1'], queryFn: () => Promise.resolve(results) })
-  return <CompareResultsCard title="この一式の結果" results={query} showBundle={false} hint="" />
+  return (
+    <CompareResultsCard
+      title="この推論パッケージの結果"
+      results={query}
+      showBundle={false}
+      hint=""
+    />
+  )
 }
 
 /** 移った先の場所 */

@@ -204,7 +204,7 @@ def split_bundle(path: Path) -> Optional[str]:
     try:
         bundle = read_bundle(str(path))
     except Exception:
-        return "推論の一式を読めません"
+        return "推論パッケージを読めません"
     special = (
         bundle.from_rank or bundle.from_search or bundle.from_group
         or bundle.from_anomaly or bundle.from_uplift or bundle.from_price
@@ -212,7 +212,7 @@ def split_bundle(path: Path) -> Optional[str]:
         or bundle.from_noise
     )
     if special or bundle.kind not in TABLE_KINDS:
-        return "テスト用の分割を選べるのは表と時系列の一式だけです"
+        return "テスト用の分割を選べるのは表と時系列の推論パッケージだけです"
 
     return None
 
@@ -244,7 +244,7 @@ def search_test_split(entry: dict[str, Any]) -> dict[str, Any]:
         return found
     run = find_run(bundle_source(entry))
     if run is None:
-        found["reason"] = "学習の結果 (実験) の中の一式ではありません"
+        found["reason"] = "学習の結果 (実験) の中の推論パッケージではありません"
         return found
     found["experiment"] = str(run)
     written = recorded_dataset(run)
@@ -369,20 +369,20 @@ def result_source(
     if isinstance(split, dict):
         if entry is None:
             raise ValueError(
-                "推論の一式が登録されていないので, 記録した分割をその一式の実験から"
-                "たどり直せません"
+                "推論パッケージが登録されていないので, 記録した分割をその推論パッケージの実験から"
+                "バックテストできません"
             )
         found = find_test_split(entry)
         if found["split"] is None:
             raise ValueError(
-                "記録した分割のデータセットを推論の一式の実験から見つけられません "
+                "記録した分割のデータセットを推論パッケージの実験から見つけられません "
                 f"({found['reason']})"
             )
         if found["dataset"] != split.get("dataset") or (
             found["split"] != split.get("name")
         ):
             raise ValueError(
-                "推論の一式の実験が指すデータセットが推論したときの分割の"
+                "推論パッケージの実験が指すデータセットが推論したときの分割の"
                 "データセットと違います. 分割を選んで推論し直してください"
             )
         source: Union[Path, dict[str, str]] = {

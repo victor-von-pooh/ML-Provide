@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { groupQueries, searchPage } from './search'
 
 describe('groupQueries', () => {
-  it('問いごとに順位の順でまとめ, 並べられない問いは写真無しの 1 件にする', () => {
+  it('クエリごとに順位の順でまとめ, 並べられないクエリは写真無しの 1 件にする', () => {
     const rows = [
       {
         path: 'a.png',
@@ -55,7 +55,7 @@ describe('groupQueries', () => {
     expect(queries[2]?.items[0]?.label).toBeNull()
   })
 
-  it('同じ写真を 2 度問うと, 1 位から別の問いにする', () => {
+  it('同じ写真を 2 度問うと, 1 位から別のクエリにする', () => {
     const row = {
       path: 'a.png',
       status: 'ok',
@@ -77,7 +77,7 @@ describe('searchPage', () => {
   const ok = (path: string, rank: number) => ({ path, status: 'ok', rank, item: `${path}-${rank}` })
   const skipped = (path: string) => ({ path, status: 'skipped', reason: '読めません', rank: null })
 
-  it('後ろに行が残るときは最後の問いを次のページに回し, 次の位置を問いの境目にする', () => {
+  it('後ろに行が残るときは最後のクエリを次のページに回し, 次の位置をクエリの境目にする', () => {
     // 問い a (2 件), 読めない b (1 行), c の 1 件目までを読んだ (c は途中)
     const rows = [ok('a', 1), ok('a', 2), skipped('b'), ok('c', 1)]
     const page = searchPage(rows, 0, 10)
@@ -85,13 +85,13 @@ describe('searchPage', () => {
     expect(page.next).toBe(3)
   })
 
-  it('最後のページは全ての問いを出し, 次の位置は無い', () => {
+  it('最後のページは全てのクエリを出し, 次の位置は無い', () => {
     const page = searchPage([ok('c', 1), ok('c', 2)], 3, 5)
     expect(page.queries.map((q) => q.path)).toEqual(['c'])
     expect(page.next).toBeNull()
   })
 
-  it('問いが 1 つだけのページは切れていても出して先へ進む', () => {
+  it('クエリが 1 つだけのページは切れていても出して先へ進む', () => {
     const page = searchPage([ok('a', 1), ok('a', 2)], 0, 10)
     expect(page.queries).toHaveLength(1)
     expect(page.next).toBe(2)

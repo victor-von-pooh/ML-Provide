@@ -333,7 +333,7 @@ def test_treated_only_uplift(client: TestClient) -> None:
     ).json()
     response = client.get(f"/api/results/{other['id']}/treated")
     assert response.status_code == 400
-    assert "効果の一式" in response.json()["detail"]
+    assert "効果の推論パッケージ" in response.json()["detail"]
 
 
 @pytest.fixture(scope="module")

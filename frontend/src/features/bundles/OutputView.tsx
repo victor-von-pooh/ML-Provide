@@ -38,7 +38,7 @@ export function OutputNotices({
   const origin = originNote(target)
   if (!origin && !warnings?.length) return null
   return (
-    <div role="note" aria-label="推論の一式の注意" className="flex flex-col gap-1">
+    <div role="note" aria-label="推論パッケージの注意" className="flex flex-col gap-1">
       {origin && (
         <Card tone="warning" landmark={false}>
           <p className="text-sm text-warning-text">{origin}</p>
@@ -71,8 +71,8 @@ export function OutputView({
   const sourced = pretrained.some((record) => record.place === 'source')
   return (
     <dl className="text-sm">
-      <Row label="推論の一式の版">{description.format_version ?? '-'}</Row>
-      <Row label="受け持ち">{ROLE_LABELS[description.role ?? 'predict'] ?? description.role}</Row>
+      <Row label="推論パッケージの版">{description.format_version ?? '-'}</Row>
+      <Row label="役割">{ROLE_LABELS[description.role ?? 'predict'] ?? description.role}</Row>
       <Row label="出力の形">
         {form ? (FORM_LABELS[form] ?? form) : '-'}
         {details.length > 0 && <span className="text-ink-2"> ({details.join('. ')})</span>}
@@ -80,7 +80,7 @@ export function OutputView({
           <p className="text-xs text-ink-2">
             列の出力でないので, 結論は件数だけです (結論の決め方と意思決定は使えません).{' '}
             {form === 'table'
-              ? '作った表は結果の画面で見て, CSV で持ち出せます'
+              ? '作った表は結果の画面で見て, CSV で書き出せます'
               : '1 件ごとの出力は結果の画面で見られます'}
           </p>
         )}

@@ -13,7 +13,7 @@ import {
   tauOf,
 } from './demand'
 
-describe('需要の一式の欄と言葉', () => {
+describe('需要の推論パッケージの欄と言葉', () => {
   it('損の欄を正の数で読む', () => {
     expect(parseCost('3', '品切れの損')).toEqual({ value: 3, problem: null })
     expect(parseCost(' 0.5 ', '品切れの損')).toEqual({ value: 0.5, problem: null })
@@ -48,9 +48,9 @@ describe('需要の一式の欄と言葉', () => {
     expect(levelsText(levels)).toBe('0.1, 0.25, 0.5, 0.75, 0.9')
   })
 
-  it('先の期間と在庫と比べる決め方の言葉', () => {
+  it('予測期間と在庫と比べる決め方の言葉', () => {
     expect(demandText(7)).toMatch(/先の 7 日/)
-    expect(baselineText(7)).toMatch(/前の 7 日に売れた数の合計/)
+    expect(baselineText(7)).toMatch(/前の 7 日に販売数の合計/)
     expect(stockText('stock')).toMatch(/在庫の数の列 stock/)
     expect(stockText(null)).toMatch(/在庫を 0 として/)
   })

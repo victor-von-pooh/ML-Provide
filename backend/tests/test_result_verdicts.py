@@ -38,7 +38,7 @@ def brief(verdict: str) -> dict[str, str]:
         要約
     """
     found = {"decided": "40 行のうち 34 行を四角と判断しました.",
-             "verdict": verdict, "reason": "元の理由", "next": "元の次の手"}
+             "verdict": verdict, "reason": "元の理由", "next": "元の次にすること"}
 
     return found
 

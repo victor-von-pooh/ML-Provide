@@ -41,7 +41,7 @@ describe('選ばない選択肢の「-」と欄の下の説明', () => {
     expect(positive).toHaveAccessibleDescription('行動の対象にするクラスを選んでください')
     const goal = screen.getByLabelText(/^当たりをどうしたいか/)
     expect(within(goal).getByRole('option', { name: '-' })).toBeInTheDocument()
-    expect(goal).toHaveAccessibleDescription('選択肢から 1 つ選んでください (要ります)')
+    expect(goal).toHaveAccessibleDescription('選択肢から 1 つ選んでください (必要です)')
 
     // 選ぶと説明は外れる
     rerender(
@@ -107,7 +107,7 @@ describe('選ばない選択肢の「-」と欄の下の説明', () => {
       {
         name: 'diffusion',
         builtin: true,
-        description: '雑音から作る',
+        description: 'ノイズから作る',
         start: 'noise',
         time: true,
         options: [],
@@ -136,7 +136,7 @@ describe('選ばない選択肢の「-」と欄の下の説明', () => {
       />,
     )
     expect(screen.getByLabelText(/^手順/)).toHaveAccessibleDescription(
-      '雑音から始まる手順を選んでください',
+      'ノイズから始まる手順を選んでください',
     )
 
     rerender(

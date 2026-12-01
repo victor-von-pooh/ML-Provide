@@ -49,7 +49,7 @@ function heads(results: Result[]): CompareSection {
     title: '何を比べたか',
     rows: [
       row(
-        '推論の一式',
+        '推論パッケージ',
         results.map((r) => r.bundle?.name ?? r.bundle?.path ?? NONE),
       ),
       row(
@@ -83,7 +83,7 @@ function rules(results: Result[]): CompareSection {
     title: '結論の決め方',
     rows: [
       row(
-        '保留にする確信の下限',
+        '保留にする信頼度の下限',
         results.map((r) => show(r.rules?.min_confidence)),
       ),
       row(
@@ -251,7 +251,7 @@ function decisions(results: Result[]): CompareSection | null {
       ),
       ...policies.map((name) =>
         row(
-          `たどり直し: ${name}`,
+          `バックテスト: ${name}`,
           results.map((r) => money(r.backtest?.policies[name])),
         ),
       ),
@@ -301,7 +301,7 @@ function clusterConclusion(results: Result[]): CompareSection {
         results.map((r) => show(r.summary?.skipped)),
       ),
       row(
-        '群の数',
+        'グループの数',
         results.map((r) => show(r.summary?.k ?? r.grouping?.k)),
       ),
     ],
@@ -380,7 +380,7 @@ function clusterSections(results: Result[]): CompareSection[] {
   }))
   return [
     clusterConclusion(results),
-    { title: '群の大きさ (件数, 割合, 学習のときの割合との差)', rows: sizes },
+    { title: 'グループの大きさ (件数, 割合, 学習のときの割合との差)', rows: sizes },
     { title: '結果 1 からの割合の差', rows: changes },
     ...features,
   ]

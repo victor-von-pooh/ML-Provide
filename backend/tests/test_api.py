@@ -225,7 +225,7 @@ def test_standalone_checks(
         "/api/bundles/nothing", headers={"origin": "http://testserver"}
     )
     assert same.status_code == 404, same.text
-    assert same.json()["detail"] == "推論の一式 nothing が見つかりません"
+    assert same.json()["detail"] == "推論パッケージ nothing が見つかりません"
 
     # 別のホスト名は断る
     other = client.get("/api/bundles", headers={"host": "evil.example"})
@@ -544,7 +544,7 @@ def test_errors_are_explained(tmp_path: Path, client: TestClient) -> None:
     ).status_code == 400
     response = client.post(url, json={"texts": ["良い"]})
     assert response.status_code == 400
-    assert "文の一式" in response.json()["detail"]
+    assert "文の推論パッケージ" in response.json()["detail"]
     frame = pd.read_csv(paths["csv"]).drop(columns=["a"])
     frame.to_csv(tmp_path / "lack.csv", index=False)
     response = client.post(url, json={"source": str(tmp_path / "lack.csv")})
@@ -877,7 +877,7 @@ def test_read_input_errors(
 
     # 無い場所とディレクトリの文はそのまま
     for message in (f"{path} がありません",
-                    f"{tmp_path} はディレクトリです. table の一式には"
+                    f"{tmp_path} はディレクトリです. table の推論パッケージには"
                     "ファイルを選んでください"):
         fail(message)
         with pytest.raises(ValueError) as caught:
@@ -1201,7 +1201,7 @@ def test_compare_results(tmp_path: Path, client: TestClient) -> None:
     assert same_bundle["basis"] == ["bundle"]
     neither = client.get(f"/api/results/compare?ids={free},{apart}").json()
     assert not neither["comparable"] and neither["basis"] == []
-    assert "推論の一式も入力も違う" in neither["reasons"][0]
+    assert "推論パッケージも入力も違う" in neither["reasons"][0]
     assert len(neither["results"]) == 2
 
     # 空の区切りと前後の空白は除く
@@ -1267,7 +1267,7 @@ def test_comparison_reasons() -> None:
     assert found["basis"] == ["bundle"]
     found = comparison([cluster, {**cluster, "bundle_id": "b"}])
     assert found["basis"] == ["source"]
-    assert ["違う群分けの一式" in r for r in found["reasons"]] == [True]
+    assert ["違うグループ分けの推論パッケージ" in r for r in found["reasons"]] == [True]
     # 群の数, 学習のときの群の要約, 群を作る列のどれか 1 つが違っても
     # 違う一式とする
     for change in ({"k": 2},
@@ -1276,7 +1276,7 @@ def test_comparison_reasons() -> None:
         moved = {**cluster["grouping"], **change}
         found = comparison([cluster, {**cluster, "grouping": moved}])
         assert found["basis"] == ["bundle", "source"], change
-        assert ["違う群分けの一式" in r for r in found["reasons"]] == [
+        assert ["違うグループ分けの推論パッケージ" in r for r in found["reasons"]] == [
             True
         ], change
     # 3 つのうち 1 つだけ一式が違う組 (A, A, B) も比べない
@@ -1285,20 +1285,20 @@ def test_comparison_reasons() -> None:
         {**cluster, "bundle_id": "b", "source_path": "/later.csv"},
     ])
     assert found["basis"] == []
-    assert ["違う群分けの一式" in r for r in found["reasons"]] == [True]
+    assert ["違うグループ分けの推論パッケージ" in r for r in found["reasons"]] == [True]
     # 群の情報を持たない古い結果は, 同じ一式でも古い結果の理由だけ
     old_cluster = {k: v for k, v in cluster.items() if k != "grouping"}
     for pair in ([old_cluster, old_cluster], [cluster, old_cluster]):
         found = comparison(pair)
         assert found["grouping"] and found["basis"] == ["bundle", "source"]
-        assert ["群の情報を持たない古い" in r for r in found["reasons"]] == [
+        assert ["グループの情報を持たない古い" in r for r in found["reasons"]] == [
             True
         ]
     # 群分けと他の結果の混ざった組は, 形の違う理由 (列の出力でない理由は
     # 出さない)
     found = comparison([cluster, table])
     assert not found["grouping"]
-    assert ["群分けの結果と他の結果" in r for r in found["reasons"]] == [
+    assert ["グループ分けの結果と他の結果" in r for r in found["reasons"]] == [
         True
     ]
 

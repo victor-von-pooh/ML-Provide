@@ -38,7 +38,7 @@ export function ProcedureFields({
     <div className="grid gap-3 md:grid-cols-3">
       <div className="md:col-span-3">
         <label htmlFor="bundle-procedure" className="mb-1 block text-xs text-ink-2">
-          手順 (登録簿の名前{noData ? '. 雑音から始まる手順' : ''})
+          手順 (登録簿の名前{noData ? '. ノイズから始まる手順' : ''})
         </label>
         <select
           id="bundle-procedure"
@@ -57,14 +57,16 @@ export function ProcedureFields({
         </select>
         {!form.name && (
           <p id="bundle-procedure-hint" className="mt-1 text-xs text-ink-3">
-            {noData ? '雑音から始まる手順を選んでください' : '手順を使わず, モデルを 1 回呼びます'}
+            {noData
+              ? 'ノイズから始まる手順を選んでください'
+              : '手順を使わず, モデルを 1 回呼びます'}
           </p>
         )}
         {entry && (
           <p className="mt-1 text-xs text-ink-3">
-            始まり: {entry.start === 'noise' ? '雑音' : '渡した番号の並び'}
+            始まり: {entry.start === 'noise' ? 'ノイズ' : '渡した番号の並び'}
             {entry.time
-              ? '. モデルに時刻も渡します (入力の出どころに「手順の時刻」が要ります)'
+              ? '. モデルに時刻も渡します (入力の出どころに「手順の時刻」が必要です)'
               : ''}
           </p>
         )}
@@ -73,7 +75,7 @@ export function ProcedureFields({
         <>
           <div>
             <label htmlFor="bundle-steps" className="mb-1 block text-xs text-ink-2">
-              回数 (要ります. {maxSteps.toLocaleString()} 回まで. 文の生成は足す番号の数の上限)
+              回数 (必要です. {maxSteps.toLocaleString()} 回まで. 文の生成は足す番号の数の上限)
             </label>
             <input
               id="bundle-steps"
@@ -166,7 +168,7 @@ export function OutputFields({
     <div className="grid gap-3 md:grid-cols-2">
       <div>
         <label htmlFor="bundle-role" className="mb-1 block text-xs text-ink-2">
-          受け持ち
+          役割
         </label>
         <select
           id="bundle-role"
@@ -186,7 +188,7 @@ export function OutputFields({
       </div>
       <div>
         <label htmlFor="bundle-form" className="mb-1 block text-xs text-ink-2">
-          {noData ? '出力の形 (要ります)' : '出力の形 (正解の無いデータセットでは選ぶ)'}
+          {noData ? '出力の形 (必要です)' : '出力の形 (正解の無いデータセットでは選ぶ)'}
         </label>
         <select
           id="bundle-form"
@@ -233,7 +235,7 @@ export function OutputFields({
       {ARRAY_FORMS.includes(form) && (
         <div className="md:col-span-2">
           <label htmlFor="bundle-shape" className="mb-1 block text-xs text-ink-2">
-            1 件の形 (雑音から始まる手順では要ります. カンマ区切り)
+            1 件の形 (ノイズから始まる手順では必要です. カンマ区切り)
           </label>
           <input
             id="bundle-shape"
@@ -268,7 +270,7 @@ export function InputFields({
     <div className="flex flex-col gap-2">
       <p className="text-xs text-ink-3">
         モデルの定義の入力の名前ごとに, 何を渡すかを選びます. 入力が 1 つのモデルは空のままでよく,
-        表なら表の列, 他は中身 (雑音だけの一式は手順の中身) を渡します.
+        表なら表の列, 他は中身 (ノイズだけの推論パッケージは手順の中身) を渡します.
       </p>
       {rows.map((row, index) => (
         <fieldset
@@ -309,7 +311,7 @@ export function InputFields({
               {/* 雑音だけに切り替える前の出どころも, 選んでいる値として見せる (問題として知らせる) */}
               {!sources.some(([value]) => value === row.source) && (
                 <option value={row.source}>
-                  {SOURCE_LABELS[row.source] ?? row.source} (この一式では使えない)
+                  {SOURCE_LABELS[row.source] ?? row.source} (この推論パッケージでは使えない)
                 </option>
               )}
             </select>

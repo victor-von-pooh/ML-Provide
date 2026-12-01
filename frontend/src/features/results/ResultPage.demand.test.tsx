@@ -184,8 +184,8 @@ describe('需要の結果の画面', () => {
       expect(within(glossary).getByText(term)).toBeInTheDocument()
     expect(glossary).toHaveTextContent('先の 7 日')
     expect(glossary).toHaveTextContent('在庫の数の列 stock')
-    expect(glossary).toHaveTextContent('前の 7 日に売れた数の合計')
-    expect(glossary).toHaveTextContent('実際の損は発注の後の売れた数で確かめて')
+    expect(glossary).toHaveTextContent('前の 7 日に販売数の合計')
+    expect(glossary).toHaveTextContent('実際の損は発注の後の販売数で確かめて')
 
     // 見込みの損の比べと上限に到達した商品
     expect(screen.getByText('水準 τ', { selector: 'dt.text-ink-2' }).nextSibling).toHaveTextContent(
@@ -205,8 +205,8 @@ describe('需要の結果の画面', () => {
     expect(within(means).getAllByRole('row')[1]).toHaveTextContent('31')
     const width = screen.getByRole('table', { name: /^需要の分位点の幅/ })
     expect(within(width).getAllByRole('row')[1]).toHaveTextContent('水準 0.1 から 0.9 まで')
-    expect(screen.getByText(/学習用の分割の先の期間の需要の平均/)).toHaveTextContent('27.45')
-    expect(screen.getByText(/前の 7 日の売れた数の合計の平均/)).toHaveTextContent('18')
+    expect(screen.getByText(/学習用の分割の予測期間の需要の平均/)).toHaveTextContent('27.45')
+    expect(screen.getByText(/前の 7 日の販売数の合計の平均/)).toHaveTextContent('18')
 
     const evaluations = screen.getByRole('table', { name: /^実験の評価/ })
     const [, valid, test] = within(evaluations).getAllByRole('row')

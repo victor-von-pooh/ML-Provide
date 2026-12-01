@@ -183,8 +183,8 @@ describe('効果の結果の画面', () => {
     // 結論に初めて出る言葉の説明
     const glossary = await screen.findByLabelText('言葉の説明')
     expect(glossary).toHaveTextContent(/効果は処置したとき .* \(確率の差\)/)
-    expect(glossary).toHaveTextContent('処置の群は学習の記録で処置した行')
-    expect(glossary).toHaveTextContent('処置の群と対照の群の 2 つの予測の差 (T-learner)')
+    expect(glossary).toHaveTextContent('処置群は学習の記録で処置した行')
+    expect(glossary).toHaveTextContent('処置群と対照群の 2 つの予測の差 (T-learner)')
     expect(glossary).toHaveTextContent('Qini の曲線は')
     expect(glossary).toHaveTextContent('上位 30 % の効果の差')
     expect(glossary).toHaveTextContent('無作為に配った記録を前提にした見積もり')
@@ -220,7 +220,7 @@ describe('効果の結果の画面', () => {
     expect(screen.queryByRole('heading', { name: '人の確認' })).not.toBeInTheDocument()
   })
 
-  it('S-learner の一式の結果は言葉の説明に効果の決め方と予測の出し方を出す', async () => {
+  it('S-learner の推論パッケージの結果は言葉の説明に効果の決め方と予測の出し方を出す', async () => {
     shown = single
     renderPage()
     const glossary = await screen.findByLabelText('言葉の説明')

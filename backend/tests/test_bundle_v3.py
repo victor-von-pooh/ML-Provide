@@ -35,7 +35,7 @@ from ml_inference import register_procedure
 
 def walk(model, state, steps, generator):
     """
-    雑音にモデルの出力を回数で割って足していく手順
+    ノイズにモデルの出力を回数で割って足していく手順
     """
     for _ in range(steps):
         state = state + model(state) / steps

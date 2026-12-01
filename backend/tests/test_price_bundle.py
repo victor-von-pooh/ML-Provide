@@ -375,4 +375,4 @@ def test_prices_only_price(client: TestClient) -> None:
     ).json()
     response = client.get(f"/api/results/{other['id']}/prices")
     assert response.status_code == 400
-    assert "値段の一式" in response.json()["detail"]
+    assert "値段の推論パッケージ" in response.json()["detail"]

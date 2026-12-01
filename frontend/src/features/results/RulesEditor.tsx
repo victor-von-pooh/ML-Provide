@@ -34,7 +34,7 @@ export function RulesEditor({
               htmlFor={`${idBase}-floor`}
               className="mb-1 block text-xs font-medium text-ink-2"
             >
-              確信の下限 (これより低い予測は「保留」)
+              信頼度の下限 (これより低い予測は「保留」)
             </label>
             <input
               id={`${idBase}-floor`}

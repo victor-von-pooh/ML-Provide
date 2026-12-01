@@ -17,8 +17,8 @@ const result: Result = {
   rules: {},
   summary: { rows: 3, predicted: 2, skipped: 1, k: 2, excluded: true },
   sentences: [
-    '利用者 3 人のうち 2 人に, 上位 2 件の品物を並べた (1 人は並べられず)',
-    '前に反応した品物は除いて並べた',
+    '利用者 3 人のうち 2 人に, 上位 2 件のアイテムを並べた (1 人は並べられず)',
+    '前に反応したアイテムは除いて並べた',
   ],
   columns: ['user', 'status', 'reason', 'rank', 'item', 'score', 'decision'],
   kind: 'rank',
@@ -107,8 +107,8 @@ vi.mock('../../api/client', async () =>
   }),
 )
 
-describe('並べるの結果の画面', () => {
-  it('利用者ごとの上位の品物と点数, 並べられなかった理由, Recall@K と NDCG を出す', async () => {
+describe('ランキングの結果の画面', () => {
+  it('利用者ごとの上位のアイテムと点数, 並べられなかった理由, Recall@K と NDCG を出す', async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     render(
       <QueryClientProvider client={client}>
@@ -121,7 +121,7 @@ describe('並べるの結果の画面', () => {
     )
     expect(
       await screen.findByText(
-        '利用者 3 人のうち 2 人に, 上位 2 件の品物を並べた (1 人は並べられず)',
+        '利用者 3 人のうち 2 人に, 上位 2 件のアイテムを並べた (1 人は並べられず)',
       ),
     ).toBeInTheDocument()
     expect(screen.getByText('並べた利用者')).toBeInTheDocument()
@@ -138,12 +138,12 @@ describe('並べるの結果の画面', () => {
 
     // 表の見出しと状態は日本語で, 判断の列は出さない
     const table = await screen.findByRole('table', {
-      name: '並べた品物 (利用者ごとの上位の品物と点数)',
+      name: '並べたアイテム (利用者ごとの上位のアイテムと点数)',
     })
     const headings = within(table)
       .getAllByRole('columnheader')
       .map((cell) => cell.textContent)
-    expect(headings).toEqual(['#', '利用者', '順位', '品物', '点数', '状態', '理由'])
+    expect(headings).toEqual(['#', '利用者', '順位', 'アイテム', '点数', '状態', '理由'])
     const body = within(table).getAllByRole('row').slice(1)
     expect(body).toHaveLength(5)
     expect(body[2]).toHaveTextContent('007')
@@ -154,6 +154,6 @@ describe('並べるの結果の画面', () => {
     expect(screen.queryByLabelText('判断で絞る')).not.toBeInTheDocument()
     // 結論の決め方と意思決定の欄は出さない
     expect(screen.queryByText('結論の決め方')).not.toBeInTheDocument()
-    expect(screen.getByText(/利用者ごとの品物の一覧を出すので/)).toBeInTheDocument()
+    expect(screen.getByText(/利用者ごとのアイテムの一覧を出すので/)).toBeInTheDocument()
   })
 })

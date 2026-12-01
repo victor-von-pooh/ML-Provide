@@ -13,7 +13,7 @@ export const TRAINED_ONLY_FORMS = ['table']
 export const SOURCE_LABELS: Record<string, string> = {
   features: '表の列',
   items: '中身 (画像, 文の番号などの配列)',
-  state: '手順の中身 (雑音か番号の並び)',
+  state: '手順の中身 (ノイズか番号の並び)',
   time: '手順の時刻',
 }
 
@@ -178,10 +178,12 @@ export function buildInputs(
     }
     if (inputs.has(name)) problems.push(`入力の名前 ${name} が重なっています`)
     if (noData && !NOISE_SOURCES.includes(row.source))
-      problems.push(`雑音だけの一式の入力 ${name} の出どころは手順の中身か手順の時刻にしてください`)
+      problems.push(
+        `ノイズだけの推論パッケージの入力 ${name} の出どころは手順の中身か手順の時刻にしてください`,
+      )
     if (!stepped && NOISE_SOURCES.includes(row.source))
       problems.push(
-        `入力 ${name} の出どころの手順の中身と時刻は繰り返しの手順を選んだ一式だけで使えます. 手順を選ぶか, 出どころを表の列か中身にしてください`,
+        `入力 ${name} の出どころの手順の中身と時刻は繰り返しの手順を選んだ推論パッケージだけで使えます. 手順を選ぶか, 出どころを表の列か中身にしてください`,
       )
     if (ids.some((value) => !isIntegerText(value)))
       problems.push(`入力 ${name} の足した番号は整数で書いてください`)
@@ -290,7 +292,7 @@ export function buildOutputOptions(
   }
   if (needsShape && !(ARRAY_FORMS.includes(form) && fields.shape.trim()))
     problems.push(
-      '雑音から始まる手順には, 配列の出力の形 (領域, 点群, ベクトル, 画像) と 1 件の形が要ります',
+      'ノイズから始まる手順には, 配列の出力の形 (領域, 点群, ベクトル, 画像) と 1 件の形が必要です',
     )
   return { options: Object.keys(options).length > 0 ? options : null, problems }
 }

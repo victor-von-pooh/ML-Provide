@@ -43,7 +43,7 @@ function NotFound() {
       <PageHeader title="推論" />
       <EmptyState icon={SearchX} title="ページが見つかりません">
         <Link to="/" className="text-accent-text hover:underline">
-          推論の一式の一覧へ戻る
+          推論パッケージの一覧へ戻る
         </Link>
       </EmptyState>
     </>
@@ -82,9 +82,9 @@ export function App() {
             </button>
           </div>
         )}
-        <NavItem to="/" icon={Package} label="推論の一式" />
+        <NavItem to="/" icon={Package} label="推論パッケージ" />
         <NavItem to="/results" icon={FileBarChart} label="結果" />
-        <NavItem to="/policies" icon={Bot} label="方策の一式" />
+        <NavItem to="/policies" icon={Bot} label="方策パッケージ" />
       </nav>
       <main id="main" className="min-w-0 flex-1 overflow-auto px-8 py-6">
         <Routes>

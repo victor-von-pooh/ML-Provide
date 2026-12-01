@@ -60,7 +60,7 @@ def get_prices(
     # 選んだ割合のある行 (決めない行と予測しなかった行は空)
     place, meta = find_result_meta(request, result_id)
     if meta.get("kind") != "price":
-        raise HTTPException(400, "選んだ値段は値段の一式の結果だけで使えます")
+        raise HTTPException(400, "選んだ値段は値段の推論パッケージの結果だけで使えます")
     summary = meta.get("summary") or {}
     column, product = summary.get("id"), summary.get("product")
     decided = (meta.get("decision") or {}).get("decision") or {}

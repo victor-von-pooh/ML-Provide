@@ -114,7 +114,7 @@ function show() {
   )
 }
 
-describe('値段の一式の画面', () => {
+describe('値段の推論パッケージの画面', () => {
   beforeEach(() => {
     bundleProblem.mockReset()
     predict.mockReset()
@@ -126,15 +126,15 @@ describe('値段の一式の画面', () => {
     expect(screen.getByText('category, weekday, price')).toBeInTheDocument()
     // 推論の欄が言葉の初めて出る所なので, 欄の上に言葉の説明と前提. 説明の行にも添える
     const glossary = screen.getByLabelText('言葉の説明')
-    for (const term of ['値段', '売れた数', '原価', '利益 (見込み)', '弾力性', '変える割合'])
+    for (const term of ['値段', '販売数', '原価', '利益 (見込み)', '弾力性', '変える割合'])
       expect(within(glossary).getByText(term)).toBeInTheDocument()
     expect(glossary).toHaveTextContent('原価の列 unit_cost')
     expect(glossary).toHaveTextContent('試しに値段を変えた記録を前提')
     expect(screen.getAllByText(/値段は商品 1 つあたりの売り値です/)).toHaveLength(2)
-    expect(screen.getAllByText(/売れた数はその値段で売れる商品の数/)).toHaveLength(2)
+    expect(screen.getAllByText(/販売数はその値段で売れる商品の数/)).toHaveLength(2)
     expect(screen.getAllByText(/変える割合は今の値段に対する値段の変え方/)).toHaveLength(2)
     expect(screen.getAllByText(/選んでよい値上げと値下げの大きさの限度/)).toHaveLength(2)
-    expect(screen.getAllByText(/値段を 1 % 上げたときに予測した売れた数/)).toHaveLength(2)
+    expect(screen.getAllByText(/値段を 1 % 上げたときに予測した販売数/)).toHaveLength(2)
     expect(screen.getByText('-10 %, 0 %, +10 %, +20 %')).toBeInTheDocument()
     expect(screen.getByText('商品ごとの記録の値段の中央値')).toBeInTheDocument()
     expect(screen.getByText(/100.0 % が実験の選んだ割合と合います/)).toBeInTheDocument()
@@ -168,13 +168,15 @@ describe('値段の一式の画面', () => {
     fireEvent.change(candidates, { target: { value: '0.1, 0.2' } })
     expect(candidates).toHaveAccessibleDescription(expect.stringContaining('今の値段 (0) を含めて'))
     expect(candidates).toHaveAttribute('aria-invalid', 'true')
-    expect(screen.getByText('この一式の既定は -10 %, 0 %, +10 %, +20 %')).toBeInTheDocument()
+    expect(
+      screen.getByText('この推論パッケージの既定は -10 %, 0 %, +10 %, +20 %'),
+    ).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '推論する' })).toBeDisabled()
     fireEvent.change(candidates, { target: { value: '-0.05, 0, 0.05, 0.2' } })
     fireEvent.change(limit, { target: { value: '' } })
     expect(limit).toHaveAccessibleDescription(expect.stringContaining('省けません'))
     expect(limit).toHaveAttribute('aria-invalid', 'true')
-    expect(screen.getByText('この一式の既定は ±10 % (省けません)')).toBeInTheDocument()
+    expect(screen.getByText('この推論パッケージの既定は ±10 % (省けません)')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '推論する' })).toBeDisabled()
     fireEvent.change(limit, { target: { value: '0.2' } })
     expect(screen.queryByText(/上限を超える候補 .* は選びません/)).not.toBeInTheDocument()

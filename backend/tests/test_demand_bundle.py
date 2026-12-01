@@ -340,4 +340,4 @@ def test_orders_only_demand(client: TestClient) -> None:
     ).json()
     response = client.get(f"/api/results/{other['id']}/orders")
     assert response.status_code == 400
-    assert "需要の一式" in response.json()["detail"]
+    assert "需要の推論パッケージ" in response.json()["detail"]

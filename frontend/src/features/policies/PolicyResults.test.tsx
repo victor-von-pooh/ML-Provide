@@ -48,7 +48,7 @@ vi.mock('../../api/client', async () =>
 )
 
 describe('方策の結果の画面', () => {
-  it('守りの結果ごとの件数と 1 件ずつの表を出し, 守りの結果で絞る', async () => {
+  it('安全上の制約の結果ごとの件数と 1 件ずつの表を出し, 安全上の制約の結果で絞る', async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     render(
       <QueryClientProvider client={client}>
@@ -59,7 +59,7 @@ describe('方策の結果の画面', () => {
         </MemoryRouter>
       </QueryClientProvider>,
     )
-    const bars = await screen.findByRole('list', { name: '守りの結果ごとの件数' })
+    const bars = await screen.findByRole('list', { name: '安全上の制約の結果ごとの件数' })
     expect(
       within(bars)
         .getAllByRole('listitem')
@@ -75,11 +75,15 @@ describe('方策の結果の画面', () => {
       'href',
       '/api/policy-results/r1/download',
     )
-    const table = await screen.findByRole('table', { name: '観測ごとの行動と守りの結果の表' })
+    const table = await screen.findByRole('table', {
+      name: '観測ごとの行動と安全上の制約の結果の表',
+    })
     expect(within(table).getAllByRole('row')).toHaveLength(4)
     expect(within(table).getByText('観測の要素 0 が範囲の外 (2.5)')).toBeInTheDocument()
 
-    fireEvent.change(screen.getByLabelText('守りの結果で絞る'), { target: { value: 'handover' } })
+    fireEvent.change(screen.getByLabelText('安全上の制約の結果で絞る'), {
+      target: { value: 'handover' },
+    })
     expect(await screen.findByText('1 件中 1–1')).toBeInTheDocument()
     expect(rows).toHaveBeenLastCalledWith('r1', { offset: 0, limit: 50, status: 'handover' })
     // 登録の無い方策の結果は結果の一覧へ戻る
@@ -87,14 +91,14 @@ describe('方策の結果の画面', () => {
   })
 })
 
-describe('守りの結果ごとの件数の棒', () => {
+describe('安全上の制約の結果ごとの件数の棒', () => {
   it('棒の長さは全体に対する割合で, 一番多い結果も全幅にならない', () => {
     render(
       <StatusBars
         result={{ ...result, counts: { ok: 3, clipped: 1, fallback: 0, stop: 0, handover: 0 } }}
       />,
     )
-    const list = screen.getByRole('list', { name: '守りの結果ごとの件数' })
+    const list = screen.getByRole('list', { name: '安全上の制約の結果ごとの件数' })
     const widths = Array.from(list.querySelectorAll<HTMLElement>('li span[style]')).map((bar) =>
       parseFloat(bar.style.width),
     )

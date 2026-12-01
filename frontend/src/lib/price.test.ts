@@ -12,7 +12,7 @@ import {
   priceSummary,
 } from './price'
 
-describe('値段の一式の欄と言葉', () => {
+describe('値段の推論パッケージの欄と言葉', () => {
   it('割合を % で書く', () => {
     expect(changeText(0.1)).toBe('+10 %')
     expect(changeText(-0.05)).toBe('-5 %')

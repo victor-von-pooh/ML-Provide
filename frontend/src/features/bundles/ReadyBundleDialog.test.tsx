@@ -69,7 +69,7 @@ describe('既製のモデルから作る対話', () => {
     createReadyBundle.mockClear()
   })
 
-  it('ResNet18 を下見して種類の数, 前処理, ライセンスの警告を出し, 作って登録する', async () => {
+  it('ResNet18 をプレビューして種類の数, 前処理, ライセンスの警告を出し, 作って登録する', async () => {
     const onCreated = renderDialog()
     expect(await screen.findByText('1,000 種類')).toBeInTheDocument()
     expect(readyPreview).toHaveBeenCalledWith('torchvision', 'resnet18', 'IMAGENET1K_V1')
@@ -77,7 +77,7 @@ describe('既製のモデルから作る対話', () => {
     expect(screen.getByText(/ほか 990 種類/)).toBeInTheDocument()
     expect(screen.getByText(/224 × 224/)).toBeInTheDocument()
     expect(screen.getByRole('alert')).toHaveTextContent('ライセンス: 不明 (情報: 読み取り不可)')
-    expect(screen.getByLabelText('推論の一式の名前')).toHaveValue('resnet18')
+    expect(screen.getByLabelText('推論パッケージの名前')).toHaveValue('resnet18')
 
     fireEvent.click(screen.getByRole('button', { name: '作って登録' }))
     await waitFor(() => expect(onCreated).toHaveBeenCalled())

@@ -475,4 +475,4 @@ def test_reviews_only_anomaly(client: TestClient) -> None:
         }),
     ):
         assert response.status_code == 400
-        assert "異常の度合い" in response.json()["detail"]
+        assert "異常スコア" in response.json()["detail"]

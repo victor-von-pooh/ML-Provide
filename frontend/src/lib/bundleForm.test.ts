@@ -73,7 +73,7 @@ describe('buildInputs', () => {
     expect(JSON.parse(JSON.stringify(named.inputs)).__proto__).toEqual({ source: 'features' })
   })
 
-  it('番号を足せない出どころの番号は送らず, 雑音だけの一式は手順の中身と時刻だけ', () => {
+  it('番号を足せない出どころの番号は送らず, ノイズだけの推論パッケージは手順の中身と時刻だけ', () => {
     expect(buildInputs([{ id: 90, name: 'x', source: 'features', prepend: '5' }]).inputs).toEqual({
       x: { source: 'features' },
     })
@@ -187,7 +187,7 @@ describe('buildOutputOptions', () => {
     })
   })
 
-  it('雑音から始まる手順は配列の出力の形と 1 件の形が要る', () => {
+  it('ノイズから始まる手順は配列の出力の形と 1 件の形が必要', () => {
     expect(buildOutputOptions('vector', EMPTY_OUTPUT, true).problems).toHaveLength(1)
     expect(
       buildOutputOptions('class', { ...EMPTY_OUTPUT, shape: '4' }, true).problems,
@@ -248,7 +248,7 @@ describe('optionValue', () => {
     expect(optionValue('"[1]"')).toBe('[1]')
   })
 
-  it('推論の一式の画面に出た値を写すと元の型に戻る', () => {
+  it('推論パッケージの画面に出た値をコピーすると元の型に戻る', () => {
     const values: Record<string, unknown> = {
       int: 0,
       float: -1.5,

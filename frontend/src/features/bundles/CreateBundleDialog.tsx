@@ -82,7 +82,7 @@ function ItemsSummary({ described }: { described: DatasetDescription }) {
       </p>
       {stepped.map((entry) => (
         <p key={entry.name}>
-          中身の手順 ({entry.name}): {stepsText(entry.steps ?? [])}
+          1 件ごとの前処理 ({entry.name}): {stepsText(entry.steps ?? [])}
         </p>
       ))}
       {splits.length > 0 && (
@@ -224,7 +224,12 @@ export function CreateBundleDialog({
   // 開いたら名前の欄に focus を置く (最初に打つ欄のため)
   const nameInput = useRef<HTMLInputElement>(null)
   return (
-    <Dialog title="学習の結果から一式を作る" onClose={onClose} busy={busy} initialFocus={nameInput}>
+    <Dialog
+      title="学習の結果から推論パッケージを作る"
+      onClose={onClose}
+      busy={busy}
+      initialFocus={nameInput}
+    >
       <CreateBundleForm
         key={round}
         nameInput={nameInput}
@@ -448,7 +453,7 @@ function CreateBundleForm({
     project,
   )
   // 畳んだ欄の名前 (見出しと誤りに添える名前を同じにする)
-  const sectionOutput = noData ? '出力の形' : '受け持ちと出力の形'
+  const sectionOutput = noData ? '出力の形' : '役割と出力の形'
   // 片方だけの欄と数でない値は, 送る前に知らせる (ファイルの組のデータセットは点の欄だけ)
   const problems: string[] = []
   if (itemsData) {
@@ -466,7 +471,9 @@ function CreateBundleForm({
       ...built.problems.map((problem) => `「${SECTION_INPUTS}」: ${problem}`),
     )
     if (noData && !procedureForm.name)
-      problems.push('雑音だけの一式は雑音から始まる手順 (ddim, euler など) を選んでください')
+      problems.push(
+        'ノイズだけの推論パッケージはノイズから始まる手順 (ddim, euler など) を選んでください',
+      )
     if (!noData && !trainScale && !!center.trim() !== !!scale.trim())
       problems.push('目的の値の中心と幅は両方を書いてください')
     if (!noData && !trainScale && scale.trim() && !(Number(scale) > 0))
@@ -537,8 +544,8 @@ function CreateBundleForm({
         <p className="text-xs text-ink-2">
           モデルの定義, データの分析の段階で書き出したデータセット (列のデータセットか, 画像と領域,
           撮影と点群の版 2 か版 3 のデータセット), 学習の実験 (か重みのファイル) を選びます.
-          雑音だけから作る生成のモデル (拡散やフロー) はデータセットを使いません. 学習用の見本
-          (雑音だけの一式は手順で作った 2 件) を推論できることを確かめてから,
+          ノイズだけから作る生成のモデル (拡散やフロー) はデータセットを使いません. 学習用の見本
+          (ノイズだけの推論パッケージは手順で作った 2 件) を推論できることを確かめてから,
           推論の段階の保存先に作ります (元のファイルは変えません).
         </p>
         <div>
@@ -571,11 +578,11 @@ function CreateBundleForm({
             onChange={(event) => chooseNoData(event.target.checked)}
           />
           <div>
-            <label htmlFor="bundle-no-data">雑音だけから作る (データセットを使わない)</label>
+            <label htmlFor="bundle-no-data">ノイズだけから作る (データセットを使わない)</label>
             <p id="bundle-no-data-note" className="text-xs text-ink-3">
-              条件の無い生成のモデル (拡散, フロー) の一式です. 推論では件数と種から作ります.
-              雑音から始まる手順, 配列の出力の形と 1 件の形, 入力の出どころ (手順の中身と時刻)
-              を下の欄で選びます
+              条件の無い生成のモデル (拡散, フロー) の推論パッケージです.
+              推論では件数と種から作ります. ノイズから始まる手順, 配列の出力の形と 1 件の形,
+              入力の出どころ (手順の中身と時刻) を下の欄で選びます
             </p>
           </div>
         </div>
@@ -623,7 +630,7 @@ function CreateBundleForm({
               <>
                 <div>
                   <label htmlFor="bundle-points" className="mb-1 block text-xs text-ink-2">
-                    入力から選ぶ点の数 (要る)
+                    入力から選ぶ点の数 (必須)
                   </label>
                   <input
                     id="bundle-points"
@@ -662,7 +669,7 @@ function CreateBundleForm({
                   />
                 </div>
                 <p className="text-xs text-ink-3 md:col-span-2">
-                  骨組みの学習のプロジェクトで学習した実験なら, config の data.input_points と
+                  雛形の学習のプロジェクトで学習した実験なら, config の data.input_points と
                   data.target_points, 種は data.seed + 1 (検証用の分割の種) を書きます.
                   違う数だと黙って違う予測になります
                 </p>
@@ -682,7 +689,7 @@ function CreateBundleForm({
             <AutoDetails
               summary={
                 noData
-                  ? `${SECTION_PROCEDURE} (要る)`
+                  ? `${SECTION_PROCEDURE} (必須)`
                   : `${SECTION_PROCEDURE} (生成のモデル. あれば)`
               }
               wantOpen={noData}
@@ -701,7 +708,7 @@ function CreateBundleForm({
               )}
             </AutoDetails>
             <AutoDetails
-              summary={noData ? `${sectionOutput} (要る)` : `${sectionOutput} (あれば)`}
+              summary={noData ? `${sectionOutput} (必須)` : `${sectionOutput} (あれば)`}
               wantOpen={noData}
               problems={builtOutput.problems.length}
             >
@@ -789,7 +796,7 @@ function CreateBundleForm({
             checked={copyWeights}
             onChange={(event) => setCopyWeights(event.target.checked)}
           />
-          重みを推論の一式にコピーする (外すと実験の重みを指します.
+          重みを推論パッケージにコピーする (外すと実験の重みを指します.
           実験を消すと推論できなくなります)
         </label>
         {project !== null && usable && (
@@ -799,7 +806,7 @@ function CreateBundleForm({
               checked={linking}
               onChange={(event) => setUnlinked(!event.target.checked)}
             />
-            選んだ問題 {project} をつなぐ (問題を使わない一式はつながずに作る)
+            選んだ問題 {project} をつなぐ (問題を使わない推論パッケージはつながずに作る)
           </label>
         )}
         {project !== null && projectProblem.data?.usable === false && (

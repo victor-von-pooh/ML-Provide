@@ -32,7 +32,7 @@ const result = {
     evaluations: {},
   },
   sentences: [
-    '4 行のうち 3 行の異常の度合い (学習用の正常の行の中心からの距離) を出した (1 行は出せず)',
+    '4 行のうち 3 行の異常スコア (学習用の正常の行の中心からの距離) を出した (1 行は出せず)',
   ],
   overall_count: 1,
   columns: ['reading_id', 'temp', 'status', 'reason', 'score', 'rank', 'column', 'column_share'],
@@ -45,9 +45,9 @@ const result = {
     decision: { type: 'triage', capacity: 2 },
     summary: { rows: 3, acted: 2, capacity: 2, lowest: 904.9, normal_p99: 3.39, left_beyond: 0 },
     sentences: [
-      '度合いの高い順に 2 件を人の確認に回す (人が 1 回に確認する件数の上限 2 件). 回す行の度合いは 905 以上',
+      '異常スコアの高い順に 2 件を人の確認に回す (人が 1 回に確認する件数の上限 2 件). 回す行の異常スコアは 905 以上',
     ],
-    notes: ['度合いは確率ではないので, 回す件数は損得のしきい値でなく人手の上限で決めた'],
+    notes: ['異常スコアは確率ではないので, 回す件数は損得のしきい値でなく人手の上限で決めた'],
   },
 } as unknown as Result
 
@@ -127,7 +127,7 @@ function renderPage() {
   )
 }
 
-describe('異常の度合いの結果の画面', () => {
+describe('異常スコアの結果の画面', () => {
   beforeEach(() => {
     records = []
     queueOverride = null
@@ -135,10 +135,10 @@ describe('異常の度合いの結果の画面', () => {
     window.localStorage.clear()
   })
 
-  it('度合いの分布, 実験の評価, 上位の行, 振り分けを出し, 列の出力だけの欄を出さない', async () => {
+  it('異常スコアの分布, 実験の評価, 上位の行, 振り分けを出し, 列の出力だけの欄を出さない', async () => {
     renderPage()
     const distribution = await screen.findByRole('table', {
-      name: '度合いの分布 (新しい行と学習用の正常の行の中央, 90 % 点, 99 % 点, 最大)',
+      name: '異常スコアの分布 (新しい行と学習用の正常の行の中央, 90 % 点, 99 % 点, 最大)',
     })
     const [, found, learned] = within(distribution).getAllByRole('row')
     expect(found).toHaveTextContent('新しい行 (3 行)')
@@ -147,13 +147,13 @@ describe('異常の度合いの結果の画面', () => {
     expect(screen.getByText('2 行')).toBeInTheDocument()
     expect(screen.getByText(/異常の正解の無い実験なので/)).toBeInTheDocument()
     const top = screen.getByRole('table', {
-      name: '度合いの上位の行 (順位, 行の位置, 行の id, 度合い, 最も外れた列)',
+      name: '異常スコアの上位の行 (順位, 行の位置, 行の id, 異常スコア, 最も外れた列)',
     })
     expect(within(top).getAllByRole('row')[1]).toHaveTextContent('r013')
     expect(within(top).getAllByRole('row')[1]).toHaveTextContent('90.0%')
-    expect(screen.getByText(/度合いの高い順に 2 件を人の確認に回す/)).toBeInTheDocument()
+    expect(screen.getByText(/異常スコアの高い順に 2 件を人の確認に回す/)).toBeInTheDocument()
     expect(screen.getByText('人の確認に回す')).toBeInTheDocument()
-    expect(screen.getByText('度合いを出した行の数')).toBeInTheDocument()
+    expect(screen.getByText('異常スコアを出した行の数')).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: '結論の決め方を変える' })).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: /意思決定/ })).not.toBeInTheDocument()
   })

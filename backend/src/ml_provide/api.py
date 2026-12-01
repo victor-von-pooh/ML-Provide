@@ -89,7 +89,7 @@ MAX_PROCEDURE_STEPS = 1000
 
 # 雑音だけの一式を作るときの形の誤りに添える案内
 NOISE_SHAPE_HINT = (
-    "雑音だけの一式では, 出力の形の欄の「1 件の形」が, モデルの定義の"
+    "ノイズだけの推論パッケージでは, 出力の形の欄の「1 件の形」が, モデルの定義の"
     "手順の中身の入力の形 (先頭の件数の次元を除く) と合うかを見直して"
     "ください"
 )
@@ -135,8 +135,8 @@ MAX_CANDIDATES = 20
 
 # 並べるの一式だけに渡せる欄を, ほかの一式に渡したときの文
 RANK_ONLY = (
-    "利用者の並び, 並べる件数, 前に反応した品物の表, 正解の反応の表は, "
-    "並べるの一式だけに渡せます"
+    "利用者の並び, 並べる件数, 前に反応したアイテムの表, 正解の反応の表は, "
+    "ランキングの推論パッケージだけに渡せます"
 )
 
 # 予測と判断の列 (外れ方を分ける列にしない. 画面の結果の表の右に寄せる列
@@ -149,7 +149,7 @@ OWN_COLUMNS = frozenset({
 
 # 測り直す入力の無い結果の文
 REMEASURE_INPUT = (
-    "測り直すには, 目的の列を持つ入力のファイルの結果が要ります (書いた文"
+    "測り直すには, 目的変数の列を持つ入力のファイルの結果が必要です (書いた文"
     "と何段も先の予測の結果は除く)"
 )
 
@@ -348,7 +348,7 @@ def find_bundle(request: Request, bundle_id: str) -> dict[str, Any]:
     """
     entry = get_store(request).find(bundle_id)
     if entry is None:
-        raise HTTPException(404, f"推論の一式 {bundle_id} が見つかりません")
+        raise HTTPException(404, f"推論パッケージ {bundle_id} が見つかりません")
 
     return entry
 
@@ -597,7 +597,7 @@ def problem_extra(
             # 理由の末尾の句点は 1 つにする
             note = (
                 f"{note.rstrip('.。 ')}. 出どころもこの問題の実験でないので, "
-                "この問題で絞った一式の一覧には出ません (「全ての一式を"
+                "この問題で絞った推論パッケージの一覧には出ません (「全ての推論パッケージを"
                 "出す」で出ます)"
             )
 
@@ -993,7 +993,7 @@ def delete_bundle(request: Request, bundle_id: str) -> Response:
     """
     entry = get_store(request).find(bundle_id)
     if not get_store(request).remove(bundle_id):
-        raise HTTPException(404, f"推論の一式 {bundle_id} が見つかりません")
+        raise HTTPException(404, f"推論パッケージ {bundle_id} が見つかりません")
     # 覚えた一式 (組み立てたモデル, 説明, 警告) の手放し
     forget(str((entry or {}).get("path")))
     response = Response(status_code=204)
@@ -1025,7 +1025,7 @@ def text_frame(bundle: ml_inference.Bundle, texts: list[str]) -> pd.DataFrame:
     # 文の一式だけ
     column = bundle.dataset.info.get("text_column")
     if bundle.kind != "text" or not column:
-        raise HTTPException(400, "文を書いて推論できるのは文の一式だけです")
+        raise HTTPException(400, "文を書いて推論できるのは文の推論パッケージだけです")
     kept = [text.strip() for text in texts if text.strip()]
     if not kept:
         raise HTTPException(400, "文がありません")
@@ -1095,11 +1095,11 @@ def noise_source(
     if not bundle.from_noise:
         raise HTTPException(
             400, "件数と種で推論できるのはデータセットを持たない"
-            "雑音だけの一式だけです"
+            "ノイズだけの推論パッケージだけです"
         )
     if body.source or body.texts is not None:
         raise HTTPException(
-            400, "雑音だけの一式はファイルや文を読みません. "
+            400, "ノイズだけの推論パッケージはファイルや文を読みません. "
             "件数と種を指定してください"
         )
     if body.count is None:
@@ -1224,12 +1224,12 @@ def rank_request(
         body.seed is not None
     ):
         raise HTTPException(
-            400, "並べるの一式には, 利用者を書くか, 利用者の列を持つ表の"
+            400, "ランキングの推論パッケージには, 利用者を書くか, 利用者の列を持つ表の"
             "ファイルを渡してください (文, 件数, 種は使いません)"
         )
     if body.options:
         raise HTTPException(
-            400, "並べるの一式では読み込みの設定を使えません"
+            400, "ランキングの推論パッケージでは読み込みの設定を使えません"
         )
 
     # 書いた利用者 (空の行は除く) か, 利用者の列を持つ表
@@ -1274,7 +1274,7 @@ def rank_request(
             f"{MAX_RANK_ROWS:,} 行を超えます. 利用者か件数を減らしてください"
         )
     seen = rank_table(
-        body.seen, "前に反応した品物の表", MAX_REACTION_ROWS
+        body.seen, "前に反応したアイテムの表", MAX_REACTION_ROWS
     ) if body.seen else None
     truth = rank_table(
         body.truth, "正解の反応の表", MAX_REACTION_ROWS
@@ -1603,7 +1603,7 @@ def anomaly_decision(
     given = any(v is not None for v in (body.rules or {}).values())
     if given or body.forecast:
         raise HTTPException(
-            400, "異常の度合いの一式には, 結論の決め方と何段も先の予測を"
+            400, "異常スコアの推論パッケージには, 結論の決め方と何段も先の予測を"
             "使えません. 意思決定は振り分け ({type: triage, capacity}) だけ"
             "です"
         )
@@ -1652,7 +1652,7 @@ def uplift_decision(
     given = any(v is not None for v in (body.rules or {}).values())
     if given or body.forecast:
         raise HTTPException(
-            400, "効果の一式には, 結論の決め方と何段も先の予測を使えません. "
+            400, "効果の推論パッケージには, 結論の決め方と何段も先の予測を使えません. "
             "意思決定は効果の上位から配る判断 ({type: treat, budget}) だけ"
             "です"
         )
@@ -1699,7 +1699,7 @@ def price_decision(
     given = any(v is not None for v in (body.rules or {}).values())
     if given or body.forecast:
         raise HTTPException(
-            400, "値段の一式には, 結論の決め方と何段も先の予測を使えません. "
+            400, "値段の推論パッケージには, 結論の決め方と何段も先の予測を使えません. "
             "意思決定は上限の中で利益が最も大きい値段を選ぶ判断 ({type: "
             "price, candidates, max_change}) だけです"
         )
@@ -1795,13 +1795,13 @@ def search_decision(
             or body.seed is not None or body.options or given
             or body.decision or body.forecast):
         raise HTTPException(
-            400, "検索の一式には, 問いの写真のファイルかフォルダと返す"
+            400, "検索の推論パッケージには, クエリの写真のファイルかフォルダと返す"
             "件数だけを渡してください (文, 件数と種, 読み込みの設定, 結論の"
             "決め方, 意思決定, 何段も先の予測は使いません)"
         )
     if not body.source:
         raise HTTPException(
-            400, "問いの写真のファイルかフォルダを指定してください"
+            400, "クエリの写真のファイルかフォルダを指定してください"
         )
 
     # 件数 (省くと一式の search.k) と, 書く表の行の上限
@@ -1820,12 +1820,12 @@ def search_decision(
     )) if place.is_dir() else 1
     if count > MAX_TEXTS:
         raise HTTPException(
-            400, f"問いの写真は 1 回に {MAX_TEXTS:,} 枚までです (今は "
+            400, f"クエリの写真は 1 回に {MAX_TEXTS:,} 枚までです (今は "
             f"{count:,} 個のファイル)"
         )
     if count * min(k, int(search["items"])) > MAX_RANK_ROWS:
         raise HTTPException(
-            400, f"問いの写真 {count:,} 枚に {k} 件ずつでは, 表が "
+            400, f"クエリの写真 {count:,} 枚に {k} 件ずつでは, 表が "
             f"{MAX_RANK_ROWS:,} 行を超えます. 写真か件数を減らしてください"
         )
     decision = {"type": "search", "k": k}
@@ -1895,7 +1895,7 @@ def demand_decision(body: PredictRequest) -> Optional[dict[str, Any]]:
     given = any(v is not None for v in (body.rules or {}).values())
     if given or body.forecast:
         raise HTTPException(
-            400, "需要の一式には, 結論の決め方と何段も先の予測を使えません. "
+            400, "需要の推論パッケージには, 結論の決め方と何段も先の予測を使えません. "
             "意思決定は水準 τ の分位点から在庫を引いて発注する判断 ({type: "
             "order, shortage_cost, holding_cost, max_order}) だけです"
         )
@@ -2213,8 +2213,8 @@ def column_only(form: Any) -> str:
         断る文
     """
     message = (
-        f"出力の形が {form} の一式 (列の出力でない一式) の結果には, 結論の"
-        "決め方, 意思決定, 何段も先の予測, 列の効き, たどり直し, 外れ方の"
+        f"出力の形が {form} の推論パッケージ (列の出力でない推論パッケージ) の結果には, 結論の"
+        "決め方, 意思決定, 何段も先の予測, 列の効き, バックテスト, 外れ方の"
         "測り直しを使えません. 結論は件数だけです"
     )
 
@@ -2824,12 +2824,12 @@ def comparison(metas: list[dict[str, Any]]) -> dict[str, Any]:
     reasons = []
     if any(clusters) and not grouping:
         reasons.append(
-            "群分けの結果と他の結果は比べられません (群の要約と判断の内訳で"
+            "グループ分けの結果と他の結果は比べられません (グループの要約と判断の内訳で"
             "結論の形が違うため)"
         )
     if not all(is_column(m) or is_cluster(m) for m in metas):
         reasons.append(
-            "列の出力でない一式の結果は比べられません (判断の内訳と意思決定を"
+            "列の出力でない推論パッケージの結果は比べられません (判断の内訳と意思決定を"
             "持たないため)"
         )
     if len({str(m.get("task")) for m in metas}) > 1:
@@ -2843,19 +2843,19 @@ def comparison(metas: list[dict[str, Any]]) -> dict[str, Any]:
         # 登録し直した一式は残した群で見分ける)
         if not all(has_grouping(m) for m in metas):
             reasons.append(
-                "群の情報を持たない古い群分けの結果は比べられません "
+                "グループの情報を持たない古いグループ分けの結果は比べられません "
                 "(推論し直すと比べられます)"
             )
         elif "bundle" not in basis or not same_grouping(metas):
             reasons.append(
-                "違う群分けの一式の結果は比べられません (群の番号と群を作る"
-                "列の意味が推論の一式ごとに違うため). 同じ群分けの一式の結果を"
+                "違うグループ分けの推論パッケージの結果は比べられません (グループの番号とグループを作る"
+                "列の意味が推論パッケージごとに違うため). 同じグループ分けの推論パッケージの結果を"
                 "選んでください"
             )
     elif not basis:
         reasons.append(
-            "推論の一式も入力も違う結果は比べられません (違いが一式によるものか"
-            "入力によるものかを分けられないため). 同じ一式か同じ入力の"
+            "推論パッケージも入力も違う結果は比べられません (違いが推論パッケージによるものか"
+            "入力によるものかを分けられないため). 同じ推論パッケージか同じ入力の"
             "ファイルの結果を選んでください"
         )
     found = {"basis": basis, "reasons": reasons, "grouping": grouping}
@@ -2996,10 +2996,10 @@ def get_rows(
     place = find_result(request, result_id)
     meta = read_meta(place)
     if group is not None and meta.get("output_form") != "cluster":
-        raise HTTPException(400, "群で絞れるのは群分けの結果だけです")
+        raise HTTPException(400, "グループで絞れるのはグループ分けの結果だけです")
     if far is not None and not has_far(meta):
         raise HTTPException(
-            400, "遠さで絞れるのは群の中心から遠い行の上限を持つ群分けの"
+            400, "遠さで絞れるのはグループの中心から遠い行の上限を持つグループ分けの"
             "結果だけです"
         )
     frame = read_frame(place, meta)
@@ -3063,11 +3063,11 @@ def get_representatives(
     place = find_result(request, result_id)
     meta = read_meta(place)
     if meta.get("output_form") != "cluster":
-        raise HTTPException(400, "代表の行は群分けの結果だけで求めます")
+        raise HTTPException(400, "代表の行はグループ分けの結果だけで求めます")
     entry = get_store(request).find(str(meta.get("bundle_id")))
     if entry is None:
         raise HTTPException(
-            400, "推論の一式が登録されていないので, 代表の行の件数を変えられません"
+            400, "推論パッケージが登録されていないので, 代表の行の件数を変えられません"
         )
     try:
         bundle = open_bundle(str(entry["path"]))
@@ -3293,7 +3293,7 @@ def explain_result(request: Request, result_id: str) -> dict[str, Any]:
         raise HTTPException(400, SPLIT_UNEXPLAINED)
     entry = get_store(request).find(str(meta.get("bundle_id")))
     if entry is None:
-        raise HTTPException(400, "推論の一式が登録されていないので求められません")
+        raise HTTPException(400, "推論パッケージが登録されていないので求められません")
     source = meta.get("source_path")
     if not source or not Path(source).exists():
         raise HTTPException(
@@ -3352,7 +3352,7 @@ def explain_row(
     require_column(meta)
     if meta.get("kind") not in ("table", "timeseries"):
         raise HTTPException(
-            400, "行ごとの理由は表と時系列の一式の結果だけで求めます"
+            400, "行ごとの理由は表と時系列の推論パッケージの結果だけで求めます"
         )
     if meta.get("forecast"):
         raise HTTPException(
@@ -3415,7 +3415,7 @@ def result_bundle(
     """
     entry = get_store(request).find(str(meta.get("bundle_id")))
     if entry is None:
-        raise HTTPException(400, "推論の一式が登録されていないので決められません")
+        raise HTTPException(400, "推論パッケージが登録されていないので決められません")
     try:
         bundle = open_bundle(str(entry["path"]))
     except (OSError, *USER_ERRORS) as error:
@@ -3501,7 +3501,7 @@ def check_guard_kind(
          if counted in items), counted
     )
     raise HTTPException(
-        400, f"問題の守る指標「{(guard or {}).get('name')}」が数える量"
+        400, f"問題のガードレール指標「{(guard or {}).get('name')}」が数える量"
         f" ({described}) はこの結果の意思決定の型では数えられません. "
         "意思決定の型を問題に合わせて決め直すか, 問題の守る"
         "指標を選び直してください"
@@ -3549,8 +3549,8 @@ def backtest_result(request: Request, result_id: str) -> dict[str, Any]:
         raise HTTPException(400, str(error)) from error
     if source is None or meta.get("forecast"):
         raise HTTPException(
-            400, "たどり直すには, 目的の列を持つ入力のファイルの結果が"
-            "要ります (書いた文と何段も先の予測の結果は除く)"
+            400, "バックテストするには, 目的変数の列を持つ入力のファイルの結果が"
+            "必要です (書いた文と何段も先の予測の結果は除く)"
         )
     bundle = result_bundle(request, meta)
     entry = get_store(request).find(str(meta.get("bundle_id"))) or {}
@@ -3573,8 +3573,8 @@ def backtest_result(request: Request, result_id: str) -> dict[str, Any]:
         now = (meta.get("decision") or {}).get("decision")
         if now != decided["decision"]:
             raise HTTPException(
-                409, "たどり直している間に意思決定が変わりました. もう一度"
-                "たどり直してください"
+                409, "バックテストしている間に意思決定が変わりました. もう一度"
+                "バックテストしてください"
             )
         meta["backtest"] = replay
         write_meta(place, meta)
@@ -3635,7 +3635,7 @@ def remeasure_result(
         # 登録は鍵の中で読み直し (同時の書き戻しで二重に写さないように)
         entry = store.find(str(meta.get("bundle_id")))
         if entry is None:
-            raise HTTPException(400, "推論の一式が登録されていないので測り直せません")
+            raise HTTPException(400, "推論パッケージが登録されていないので測り直せません")
         # 分割は一式の実験から見つけ直し, 記録と同じときだけ読む
         try:
             source = result_source(meta, entry)
@@ -3670,8 +3670,8 @@ def remeasure_result(
     view["copied_to"] = str(copied) if copied else None
     if copied:
         view["sentences"] = [
-            "学習の実験の中の一式は書き換えず, 推論の段階の保存先にコピーして"
-            "から書き戻しました (この一式の登録はコピーした方を指します)",
+            "学習の実験の中の推論パッケージは書き換えず, 推論の段階の保存先にコピーして"
+            "から書き戻しました (この推論パッケージの登録はコピーした方を指します)",
             *view["sentences"],
         ]
 

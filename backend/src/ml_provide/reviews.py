@@ -49,7 +49,7 @@ def require_anomaly(meta: dict[str, Any]) -> None:
     """
     if meta.get("kind") != "anomaly":
         raise HTTPException(
-            400, "人の確認は異常の度合いの一式の結果だけで使えます"
+            400, "人の確認は異常スコアの推論パッケージの結果だけで使えます"
         )
 
 

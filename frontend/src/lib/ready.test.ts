@@ -1,6 +1,6 @@
 import { classesText, licenseAlert, preprocessText, sha256Problem } from './ready'
 
-describe('既製のモデルの一式の文', () => {
+describe('既製のモデルの推論パッケージの文', () => {
   it('種類の名前は多ければ先頭と残りの数にする', () => {
     expect(classesText(['cat', 'dog'])).toBe('cat, dog')
     const many = Array.from({ length: 1000 }, (_, i) => `c${i}`)

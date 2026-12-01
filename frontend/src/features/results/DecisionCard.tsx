@@ -42,7 +42,7 @@ export function DecisionCard({ result, bundleAlive }: { result: Result; bundleAl
               disabled={replay.isPending || decide.isPending}
               onClick={() => replay.mutate()}
             >
-              {replay.isPending ? 'たどり直しています…' : '過去のデータでたどり直す'}
+              {replay.isPending ? 'バックテストしています…' : '過去のデータでバックテストする'}
             </Button>
           )}
           <Button
@@ -80,9 +80,9 @@ export function DecisionCard({ result, bundleAlive }: { result: Result; bundleAl
         </p>
       )}
       {result.backtest && (
-        <section aria-label="たどり直し" className="mb-4 rounded-lg border border-line p-3">
+        <section aria-label="バックテスト" className="mb-4 rounded-lg border border-line p-3">
           <h3 className="mb-2 text-xs font-semibold text-ink-2">
-            過去のデータでたどり直した結果 ({result.backtest.rows.toLocaleString()} 行)
+            過去のデータでバックテストした結果 ({result.backtest.rows.toLocaleString()} 行)
           </h3>
           <table className="mb-2 text-sm">
             <caption className="sr-only">
@@ -132,9 +132,9 @@ function GuardBox({ guard }: { guard: BacktestGuard }) {
   const tone =
     guard.kept === true ? 'text-good-text' : guard.kept === false ? 'text-critical-text' : ''
   return (
-    <div aria-label="守る指標" role="group" className="mb-2 text-sm">
+    <div aria-label="ガードレール指標" role="group" className="mb-2 text-sm">
       <p className="mb-1 text-xs font-semibold text-ink-2">
-        守る指標「{guard.name}」{guard.description && ` (${guard.description})`}
+        ガードレール指標「{guard.name}」{guard.description && ` (${guard.description})`}
       </p>
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-0.5">
         <dt>この方針での値</dt>

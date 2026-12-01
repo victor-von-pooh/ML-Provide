@@ -26,7 +26,7 @@ export function StatusBars({ result }: { result: PolicyResult }) {
     1,
   )
   return (
-    <ul aria-label="守りの結果ごとの件数" className="flex flex-col gap-1.5">
+    <ul aria-label="安全上の制約の結果ごとの件数" className="flex flex-col gap-1.5">
       {STATUSES.map((status) => {
         const count = result.counts[status] ?? 0
         return (
@@ -123,8 +123,9 @@ export function BatchCard({ id }: { id: string }) {
           pickFiles
         />
         <p className="text-xs text-ink-3">
-          1 件ずつ守りを当てた行動, 守りの結果, 理由の表と, 守りの結果ごとの件数を出し,
-          結果を保存先に残します. CSV の 1 行目に数でない欄があれば列の名前として読みます.
+          1 件ずつ安全上の制約を当てた行動, 安全上の制約の結果, 理由の表と,
+          安全上の制約の結果ごとの件数を出し, 結果を保存先に残します. CSV の 1
+          行目に数でない欄があれば列の名前として読みます.
         </p>
         <div>
           <Button
@@ -170,7 +171,7 @@ function ActionsTable({ id }: { id: string }) {
       actions={
         <>
           <label className="sr-only" htmlFor="policy-rows-status">
-            守りの結果で絞る
+            安全上の制約の結果で絞る
           </label>
           <select
             id="policy-rows-status"
@@ -181,7 +182,7 @@ function ActionsTable({ id }: { id: string }) {
             }}
             className="h-8 rounded-lg border border-line bg-surface px-2 text-sm"
           >
-            <option value="">全ての守りの結果</option>
+            <option value="">全ての安全上の制約の結果</option>
             {STATUSES.map((name) => (
               <option key={name} value={name}>
                 {STATUS_LABELS[name]}
@@ -197,10 +198,10 @@ function ActionsTable({ id }: { id: string }) {
         <>
           <div className="max-h-[32rem] overflow-auto">
             <table className="w-full text-xs">
-              <caption className="sr-only">観測ごとの行動と守りの結果の表</caption>
+              <caption className="sr-only">観測ごとの行動と安全上の制約の結果の表</caption>
               <thead className="sticky top-0 bg-surface text-ink-3">
                 <tr className="border-b border-line">
-                  {['#', '観測', '行動', '守り', '理由'].map((name) => (
+                  {['#', '観測', '行動', '安全上の制約', '理由'].map((name) => (
                     <th key={name} scope="col" className="px-3 py-2 text-left font-normal">
                       {name}
                     </th>
@@ -304,7 +305,10 @@ export function PolicyResultPage() {
           <Crumbs
             items={[
               policy.isSuccess
-                ? { to: `/policies/${policyId}`, label: data.policy?.name ?? '方策の一式' }
+                ? {
+                    to: `/policies/${policyId}`,
+                    label: data.policy?.name ?? '方策パッケージ',
+                  }
                 : { to: '/results', label: '結果' },
             ]}
           />
@@ -330,7 +334,10 @@ export function PolicyResultPage() {
       />
       {remove.error && <ErrorBox error={remove.error} />}
       <div className="flex flex-col gap-4">
-        <Card title={`守りの結果 (${data.rows.toLocaleString()} 件)`} name="守りの結果">
+        <Card
+          title={`安全上の制約の結果 (${data.rows.toLocaleString()} 件)`}
+          name="安全上の制約の結果"
+        >
           <StatusBars result={data} />
         </Card>
         <ActionsTable id={id} />

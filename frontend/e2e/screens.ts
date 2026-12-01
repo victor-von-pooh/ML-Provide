@@ -73,7 +73,7 @@ const page = await context.newPage()
 
 // 一覧: 見本の一式を入れる (その場で学習するので長めに待つ)
 await page.goto(`${base}/`)
-await page.getByRole('button', { name: '見本の一式を入れる' }).click()
+await page.getByRole('button', { name: '見本の推論パッケージを入れる' }).click()
 await expect(page.getByRole('link', { name: churn })).toBeVisible({ timeout: 180_000 })
 await expect(page.getByRole('link', { name: sales })).toBeVisible({ timeout: 180_000 })
 await shot(page, 'bundles')
@@ -86,7 +86,7 @@ await shot(page, 'create')
 // 一式の画面
 await page.goto(`${base}/`)
 await page.getByRole('link', { name: churn }).click()
-await expect(page.getByText('この一式での評価')).toBeVisible()
+await expect(page.getByText('この推論パッケージでの評価')).toBeVisible()
 await page.getByRole('button', { name: /見本の新しいデータ/ }).click()
 await shot(page, 'bundle')
 
@@ -105,7 +105,7 @@ await shot(page, 'predictions')
 
 // 決め方を変えて出し直し, 保留で絞る
 await page.getByLabel('陽性のクラス').selectOption('')
-await page.getByLabel(/確信の下限/).fill('0.8')
+await page.getByLabel(/信頼度の下限/).fill('0.8')
 await page.getByRole('button', { name: '出し直す' }).click()
 await expect(page.getByRole('list', { name: '判断の内訳' })).toContainText('保留')
 await page.getByLabel('判断で絞る').selectOption('保留')
@@ -114,8 +114,8 @@ await shot(page, 'reconclude')
 
 // 過去のデータ 300 行でたどり直す
 await infer(page, churn, /見本の過去のデータ/)
-await page.getByRole('button', { name: '過去のデータでたどり直す' }).click()
-const replay = page.getByRole('region', { name: 'たどり直し' })
+await page.getByRole('button', { name: '過去のデータでバックテストする' }).click()
+const replay = page.getByRole('region', { name: 'バックテスト' })
 await expect(replay).toContainText('この方針', { timeout: 60_000 })
 await scrollTo(page.getByRole('heading', { name: /^意思決定/ }))
 await shot(page, 'decision-result')

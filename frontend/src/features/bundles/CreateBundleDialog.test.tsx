@@ -144,7 +144,7 @@ describe('学習の結果から作る対話', () => {
     return submit
   }
 
-  it('ML-Studio で選んだ問題を, 作る一式につなぐ既定にし, 外せる', async () => {
+  it('ML-Studio で選んだ問題を, 作る推論パッケージにつなぐ既定にし, 外せる', async () => {
     renderDialog('aaaa')
     const link = await screen.findByRole('checkbox', { name: /選んだ問題 aaaa をつなぐ/ })
     expect(link).toBeChecked()
@@ -264,14 +264,14 @@ describe('学習の結果から作る対話', () => {
     expect(await screen.findByRole('button', { name: '承知の上で作る' })).toBeEnabled()
   })
 
-  it('雑音だけの一式の誤りに, 繰り返しの手順, 出力の形, 入力の出どころの欄の名前が付く', async () => {
+  it('ノイズだけの推論パッケージの誤りに, 繰り返しの手順, 出力の形, 入力の出どころの欄の名前が付く', async () => {
     renderDialog()
-    fireEvent.click(screen.getByLabelText('雑音だけから作る (データセットを使わない)'))
+    fireEvent.click(screen.getByLabelText('ノイズだけから作る (データセットを使わない)'))
     const procedure = screen.getByLabelText(/^手順 \(登録簿の名前/)
     await waitFor(() => expect(procedure).toContainHTML('ddim'))
     fireEvent.change(procedure, { target: { value: 'ddim' } })
     fireEvent.change(screen.getByLabelText(/^回数/), { target: { value: '1001' } })
-    fireEvent.change(screen.getByLabelText('出力の形 (要ります)'), { target: { value: 'vector' } })
+    fireEvent.change(screen.getByLabelText('出力の形 (必要です)'), { target: { value: 'vector' } })
     fireEvent.change(screen.getByLabelText(/^1 件の形/), { target: { value: '0' } })
     expect(
       screen.getByText('「繰り返しの手順」: 手順の回数は 1,000 回までです'),
@@ -282,18 +282,18 @@ describe('学習の結果から作る対話', () => {
     ).toBeInTheDocument()
   })
 
-  it('出力の形に表は出さない (学習から作る一式だけ)', async () => {
+  it('出力の形に表は出さない (学習から作る推論パッケージだけ)', async () => {
     renderDialog()
     const form = screen.getByLabelText(/^出力の形 \(正解の無い/)
     expect(form).toContainHTML('vector')
     expect(form).not.toContainHTML('value="table"')
-    fireEvent.click(screen.getByLabelText('雑音だけから作る (データセットを使わない)'))
-    const noData = screen.getByLabelText('出力の形 (要ります)')
+    fireEvent.click(screen.getByLabelText('ノイズだけから作る (データセットを使わない)'))
+    const noData = screen.getByLabelText('出力の形 (必要です)')
     expect(noData).toContainHTML('vector')
     expect(noData).not.toContainHTML('value="table"')
   })
 
-  it('列のデータセットの誤りには「受け持ちと出力の形」の欄の名前が付く', async () => {
+  it('列のデータセットの誤りには「役割と出力の形」の欄の名前が付く', async () => {
     renderDialog()
     fireEvent.change(screen.getByLabelText('データセット (dataset.yaml を持つフォルダ)'), {
       target: { value: '/a' },
@@ -306,7 +306,7 @@ describe('学習の結果から作る対話', () => {
     fireEvent.change(screen.getByLabelText(/^分布の水準/), { target: { value: '0.9, 0.1' } })
     expect(
       await screen.findByText(
-        '「受け持ちと出力の形」: 分布の水準は 0 から 1 の間の小さい順の数で書いてください',
+        '「役割と出力の形」: 分布の水準は 0 から 1 の間の小さい順の数で書いてください',
       ),
     ).toBeInTheDocument()
   })

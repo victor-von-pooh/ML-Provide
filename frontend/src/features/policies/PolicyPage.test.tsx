@@ -79,8 +79,8 @@ function renderPage() {
   )
 }
 
-describe('方策の一式の画面', () => {
-  it('空間と守りを出し, 観測から行動と守りの結果を出す', async () => {
+describe('方策パッケージの画面', () => {
+  it('空間と安全上の制約を出し, 観測から行動と安全上の制約の結果を出す', async () => {
     renderPage()
     expect(await screen.findByText('番号 0 から 1 (2 通り)')).toBeInTheDocument()
     expect(screen.getByText('元の制御に戻す')).toBeInTheDocument()

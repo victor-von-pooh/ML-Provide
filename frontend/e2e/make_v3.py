@@ -116,7 +116,7 @@ def main(root: Path) -> None:
     shutil.copytree(root / "vector", root / "later")
     file = root / "later" / "inference.yaml"
     info = yaml.safe_load(file.read_text(encoding="utf-8"))
-    info["name"] = "版 3 の手順の無い一式"
+    info["name"] = "版 3 の手順の無い推論パッケージ"
     file.write_text(yaml.safe_dump(info, allow_unicode=True),
                     encoding="utf-8")
     info["procedure"] = {"name": "my_sampler", "steps": 3, "seed": 0}

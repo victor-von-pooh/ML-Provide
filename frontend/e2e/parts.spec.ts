@@ -6,12 +6,12 @@ test('画面の頭の見出しは段階の名前で, 対話の枠は欄に focus
 }) => {
   await page.goto('/')
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('推論')
-  await expect(page.getByRole('region', { name: '推論の一式' })).toBeVisible()
+  await expect(page.getByRole('region', { name: '推論パッケージ' })).toBeVisible()
 
   // 開くとパスの欄に focus があり, Esc で閉じると押したボタンに戻る
   const byPath = page.getByRole('button', { name: '場所で登録' })
   await byPath.click()
-  const picker = page.getByRole('dialog', { name: '推論の一式を場所で登録' })
+  const picker = page.getByRole('dialog', { name: '推論パッケージを場所で登録' })
   await expect(picker.getByLabel('パス', { exact: true })).toBeFocused()
   await page.keyboard.press('Escape')
   await expect(picker).toHaveCount(0)
@@ -20,7 +20,7 @@ test('画面の頭の見出しは段階の名前で, 対話の枠は欄に focus
   // 一式を作る対話は名前の欄に focus を置き, 枠の外 (背景) を押しても閉じる
   const create = page.getByRole('button', { name: '学習の結果から作る' })
   await create.click()
-  const dialog = page.getByRole('dialog', { name: '学習の結果から一式を作る' })
+  const dialog = page.getByRole('dialog', { name: '学習の結果から推論パッケージを作る' })
   await expect(dialog.getByLabel('名前', { exact: true })).toBeFocused()
   await page.mouse.click(5, 5)
   await expect(dialog).toHaveCount(0)
@@ -35,13 +35,13 @@ test('画面の頭の見出しは段階の名前で, 対話の枠は欄に focus
 
   // 開けない一式は「一式を開けません」と, API の見つからない物の文
   await page.goto('/bundles/000000000000')
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('推論の一式を開けません')
-  await expect(page.getByText('推論の一式 000000000000 が見つかりません')).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('推論パッケージを開けません')
+  await expect(page.getByText('推論パッケージ 000000000000 が見つかりません')).toBeVisible()
 
   // 知らない経路は「ページが見つかりません」と段階の頭へのリンク
   await page.goto('/nowhere')
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('推論')
   await expect(page.getByRole('heading', { name: 'ページが見つかりません' })).toBeVisible()
-  await page.getByRole('link', { name: '推論の一式の一覧へ戻る' }).click()
-  await expect(page.getByRole('region', { name: '推論の一式' })).toBeVisible()
+  await page.getByRole('link', { name: '推論パッケージの一覧へ戻る' }).click()
+  await expect(page.getByRole('region', { name: '推論パッケージ' })).toBeVisible()
 })
