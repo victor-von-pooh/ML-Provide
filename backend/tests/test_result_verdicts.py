@@ -37,7 +37,7 @@ def brief(verdict: str) -> dict[str, str]:
     found: dict[str, str]
         要約
     """
-    found = {"decided": "40 行のうち 34 行を四角と判断しました.",
+    found = {"decided": "40 行のうち 34 行を「四角」と判断しました.",
              "verdict": verdict, "reason": "元の理由", "next": "元の次にすること"}
 
     return found
@@ -82,7 +82,7 @@ def test_aligned_bad(before: str) -> None:
     """
     aligned = aligned_brief(brief(before), level("bad"))
     assert aligned == {
-        "decided": "40 行のうち 34 行を四角と判断しました.",
+        "decided": "40 行のうち 34 行を「四角」と判断しました.",
         "verdict": "unreliable",
         "reason": (
             "当てになりません. 学習の評価で比べる相手を明らかに"

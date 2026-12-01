@@ -68,7 +68,7 @@ async function verdictRow(): Promise<HTMLElement> {
 
 // バックエンドが決めた要約 (判定は ML-Provide のバックエンドの 1 か所)
 const reliable: Brief = {
-  decided: '40 行のうち 34 行を四角と判断しました.',
+  decided: '40 行のうち 34 行を「四角」と判断しました.',
   verdict: 'reliable',
   reason:
     '当てになります. 正解の列と比べた正解率は 80 % (32 / 40) で, この表で最も多い答え「四角」を選んだ場合 (35 %) を上回ります.',

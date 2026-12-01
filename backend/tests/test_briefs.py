@@ -106,7 +106,7 @@ def test_class_brief() -> None:
     # 基準を上回れば当てになる
     brief = brief_of({**SORTING, "check": accuracy(0.8, 0.35)})
     assert brief == {
-        "decided": "40 行のうち 34 行を四角と判断しました.",
+        "decided": "40 行のうち 34 行を「四角」と判断しました.",
         "verdict": "reliable",
         "reason": (
             "当てになります. 正解の列と比べた正解率は 80 % (32 / 40) で, "
@@ -158,10 +158,30 @@ def test_class_brief_held() -> None:
     brief = brief_of(meta)
     assert brief is not None
     assert brief["decided"] == (
-        "40 行のうち 14 行を四角と判断しました (保留 20 行は正解率に"
+        "40 行のうち 14 行を「四角」と判断しました (保留 20 行は正解率に"
         "数えません)."
     )
     assert "保留と判断" not in brief["decided"]
+
+
+def test_class_brief_latin() -> None:
+    """
+    英字の判断も「」で囲み, 前後の文と区切ることを確かめる関数
+
+    Returns
+    ----------
+    None
+    """
+    meta = {
+        **SORTING,
+        "summary": {**SORTING["summary"], "predicted": 12, "decisions": [
+            {"decision": "no", "count": 7, "share": 7 / 12},
+            {"decision": "yes", "count": 5, "share": 5 / 12},
+        ]},
+    }
+    brief = brief_of(meta)
+    assert brief is not None
+    assert brief["decided"] == "12 行のうち 7 行を「no」と判断しました."
 
 
 @pytest.mark.parametrize(
