@@ -100,3 +100,9 @@ export function formatValue(value: unknown, probability = false): string {
   if (Math.abs(value) >= 1000) return value.toLocaleString(undefined, { maximumFractionDigits: 0 })
   return formatNumber(value)
 }
+
+/** パスの中のホームのフォルダ (/Users/名前, /home/名前) を ~ にする. 全体のパスは title などで見せる */
+export function shortPath(path: string | null | undefined): string {
+  if (!path) return ''
+  return path.replace(/(^|[\s(])\/(?:Users|home)\/[^/\s)]+(?=[/\s)]|$)/g, '$1~')
+}

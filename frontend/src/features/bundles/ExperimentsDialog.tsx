@@ -13,6 +13,7 @@ import type {
 import { Button, Dialog, ErrorBox, Spinner } from '../../components/common'
 import { useStage } from '../../lib/stage'
 import { VerdictNote } from './VerdictNote'
+import { shortPath } from '../../lib/format'
 
 /** 一覧から登録する一式の名前 (問題の名前と実験の場所) */
 function experimentName(row: { problem: string; experiment: string }): string {
@@ -194,7 +195,9 @@ export function ExperimentsDialog({
                 <th scope="row" className="px-2 py-2 text-left font-normal">
                   <span className="font-medium">{row.problem}</span>{' '}
                   <span className="font-mono text-xs">{row.experiment}</span>
-                  <span className="block break-all font-mono text-xs text-ink-3">{row.path}</span>
+                  <span className="block break-all font-mono text-xs text-ink-3" title={row.path}>
+                    {shortPath(row.path)}
+                  </span>
                   {!opened && <VerdictNote verdict={verdictOf(row)} />}
                 </th>
                 <td className="whitespace-nowrap px-2 py-2 text-ink-2">

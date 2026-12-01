@@ -677,7 +677,8 @@ test('実験の一覧から推論パッケージを登録し, コピーが指す
   const dialog = page.getByRole('dialog', { name: '実験の一覧から登録' })
   const table = dialog.getByRole('table', { name: '推論パッケージを持つ実験' })
   await expect(table).toContainText('sales/2026-01-02/09-00-00')
-  await expect(table).toContainText(path.join(run, 'inference'))
+  // 場所はホームの下を ~ に縮めて出し, 全体は title で見せる
+  await expect(table.getByTitle(path.join(run, 'inference'), { exact: true })).toBeVisible()
   await dialog
     .getByRole('button', { name: '総菜を作る量 (sales/2026-01-02/09-00-00) を登録' })
     .click()
@@ -1364,7 +1365,8 @@ test('雛形の学習が実験の中に書き出した方策パッケージを, 
   const dialog = page.getByRole('dialog', { name: '実験の一覧から登録' })
   const table = dialog.getByRole('table', { name: '方策パッケージを持つ実験' })
   await expect(table).toContainText('cartpole/2026-01-04/09-00-00')
-  await expect(table).toContainText(path.join(run, 'policy'))
+  // 場所はホームの下を ~ に縮めて出し, 全体は title で見せる
+  await expect(table.getByTitle(path.join(run, 'policy'), { exact: true })).toBeVisible()
   // 推論の一式の実験は並べない
   await expect(table).not.toContainText('sales/2026-01-02/09-00-00')
   await dialog

@@ -17,6 +17,7 @@ import {
 } from '../../lib/policy'
 import { useStage } from '../../lib/stage'
 import { BatchCard } from './PolicyResults'
+import { shortPath } from '../../lib/format'
 
 /** 範囲の並び (null は制限なし) の見せ方 */
 function bounds(values: (number | null)[] | null | undefined): string {
@@ -165,7 +166,11 @@ export function PolicyPage() {
     <>
       <PageHeader
         title={data.name}
-        subtitle={<span className="font-mono">{data.path}</span>}
+        subtitle={
+          <span className="font-mono" title={data.path}>
+            {shortPath(data.path)}
+          </span>
+        }
         breadcrumb={<Crumbs items={[{ to: '/policies', label: '方策パッケージ' }]} />}
         actions={
           <Button
