@@ -250,7 +250,7 @@ describe('効果の結果の画面', () => {
 
 /** 要約の札の当てになるかの欄 */
 function verdictRow(): HTMLElement {
-  return screen.getByText('確かさ').nextElementSibling as HTMLElement
+  return screen.getByText('この結果').nextElementSibling as HTMLElement
 }
 
 describe('効果の結果の要約の札', () => {

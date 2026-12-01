@@ -1,4 +1,4 @@
-import type { Verdict } from '../api/types'
+import type { Brief, RunVerdict, Verdict } from '../api/types'
 
 export type { Brief, Verdict } from '../api/types'
 
@@ -7,4 +7,43 @@ export const VERDICT_LABELS: Record<Verdict, string> = {
   reliable: '当てになります',
   unreliable: '当てになりません',
   unknown: '確認できません',
+}
+
+/** 結果の画面で何についての判定かを書く見出し (この推論の結果と, 元の実験の学習の評価) */
+export const RESULT_HEADING = 'この結果'
+export const TRAINING_HEADING = '学習の評価'
+
+/** 先頭の 1 行に出す判定 (どちらの判定か, 赤か黄か) */
+export interface WorstVerdict {
+  source: 'result' | 'training'
+  bad: boolean
+}
+
+/**
+ * この結果の判定と学習の評価の判定のうち, 悪い方を選ぶ (赤 > 黄 > 緑. 灰は比べない)
+ *
+ * @param brief - この結果の要約 (無ければ null)
+ * @param verdict - 元の実験の判定 (無ければ null)
+ * @returns 悪い方 (同じ悪さならこの結果. 黄より良ければ null)
+ */
+export function worstVerdict(
+  brief: Pick<Brief, 'verdict'> | null,
+  verdict: Pick<RunVerdict, 'level'> | null,
+): WorstVerdict | null {
+  if (brief?.verdict === 'unreliable') return { source: 'result', bad: true }
+  if (verdict?.level === 'bad') return { source: 'training', bad: true }
+  if (verdict?.level === 'unclear') return { source: 'training', bad: false }
+  return null
+}
+
+/**
+ * 理由の文を, 判定の言葉と続きに分ける (理由の文は判定の言葉から始まる)
+ *
+ * @param brief - 要約
+ * @returns 判定の言葉と, 理由の続き
+ */
+export function splitReason(brief: Pick<Brief, 'verdict' | 'reason'>): [string, string] {
+  const head = VERDICT_LABELS[brief.verdict]
+  const rest = brief.reason.startsWith(head) ? brief.reason.slice(head.length) : ` ${brief.reason}`
+  return [head, rest]
 }

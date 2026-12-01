@@ -63,7 +63,7 @@ function renderPage() {
 /** 要約の札の当てになるかの欄 */
 async function verdictRow(): Promise<HTMLElement> {
   const card = await screen.findByRole('region', { name: '要約' })
-  return within(card).getByText('確かさ').nextElementSibling as HTMLElement
+  return within(card).getByText('この結果').nextElementSibling as HTMLElement
 }
 
 // バックエンドが決めた要約 (判定は ML-Provide のバックエンドの 1 か所)
