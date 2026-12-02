@@ -744,16 +744,16 @@ describe('段階の物が変わったときの onProgressChange', () => {
     await calledOnce(onProgressChange)
   })
 
-  it('外れ方を推論パッケージに書き戻すと 1 度呼ぶが, 確かめるだけでは呼ばない', async () => {
+  it('外れ方を推論パッケージに反映すると 1 度呼ぶが, 確かめるだけでは呼ばない', async () => {
     const onProgressChange = renderIn(
       <RemeasureCard result={RESULT} bundleAlive forecastable={false} groupColumns={[]} />,
       '/',
       '/',
     )
     fireEvent.click(screen.getByRole('button', { name: '確認する' }))
-    await screen.findByRole('button', { name: '推論パッケージに書き戻す' })
+    await screen.findByRole('button', { name: '推論パッケージに反映する' })
     expect(onProgressChange).not.toHaveBeenCalled()
-    fireEvent.click(screen.getByRole('button', { name: '推論パッケージに書き戻す' }))
+    fireEvent.click(screen.getByRole('button', { name: '推論パッケージに反映する' }))
     await calledOnce(onProgressChange)
   })
 

@@ -949,8 +949,8 @@ def restore_uncertainty(request: Request, bundle_id: str) -> dict[str, Any]:
     HTTPException
         戻せる記録が無い場合と, 書けない場合は 400
     """
-    # 推論と同じ鍵の中での書き戻し (測り直しと重ならないように). 学習の
-    # 実験の中の一式は, 書き戻しと同じく置き場に写した方への書き戻し
+    # 推論と同じ鍵の中での保存 (測り直しと重ならないように). 学習の
+    # 実験の中の一式は, 保存と同じく置き場に写した方への保存
     find_bundle(request, bundle_id)
     store = get_store(request)
     with PREDICT_LOCK:
@@ -3601,7 +3601,7 @@ def remeasure_result(
     result_id: str
         結果の id
     body: RemeasureRequest
-        write (一式に書き戻すか), horizon (何段も先の外れ方も測る段の
+        write (一式に反映するか), horizon (何段も先の外れ方も測る段の
         数), time (予測を始める時刻の列), groups (外れ方を種類ごとに
         分けて測る列. 回帰と予測の一式だけ)
 
@@ -3636,7 +3636,7 @@ def remeasure_result(
         raise HTTPException(400, REMEASURE_INPUT)
     store = get_store(request)
     with PREDICT_LOCK:
-        # 登録は鍵の中で読み直し (同時の書き戻しで二重に写さないように)
+        # 登録は鍵の中で読み直し (同時の保存で二重に写さないように)
         entry = store.find(str(meta.get("bundle_id")))
         if entry is None:
             raise HTTPException(400, "推論パッケージが登録されていないので測り直せません")
@@ -3648,9 +3648,9 @@ def remeasure_result(
         if source is None:
             raise HTTPException(400, REMEASURE_INPUT)
 
-        # 学習の実験の中の一式は書き換えず, 置き場に写した方への書き戻し
+        # 学習の実験の中の一式は書き換えず, 置き場に写した方への保存
         # (実験は書き換えないという ML-Found の約束). 登録を移すのは
-        # 書き戻せた後だけで, 失敗したら写しを消去
+        # 保存できた後だけで, 失敗したら写しを消去
         copied = None
         target = Path(entry["path"])
         try:
@@ -3675,7 +3675,7 @@ def remeasure_result(
     if copied:
         view["sentences"] = [
             "学習の実験の中の推論パッケージは書き換えず, 推論の段階の保存先にコピーして"
-            "から書き戻しました (この推論パッケージの登録はコピーした方を指します)",
+            "から反映しました (この推論パッケージの登録はコピーした方を指します)",
             *view["sentences"],
         ]
 

@@ -71,7 +71,7 @@ def find_run(bundle: Path) -> Optional[Path]:
         一式自身か上の 2 つのうち, 普通のファイルの run.json を持つ最も
         近いディレクトリ (無ければ None)
     """
-    # リンクの run.json の除外 (書き戻しの保護の in_experiment は広く見る)
+    # リンクの run.json の除外 (保存の保護の in_experiment は広く見る)
     resolved = bundle.resolve()
     for place in (resolved, *resolved.parents[:RUN_LEVELS - 1]):
         marker = place / "run.json"
