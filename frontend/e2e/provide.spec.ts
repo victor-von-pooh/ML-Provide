@@ -230,7 +230,7 @@ test('同じ入力の結果を結果と推論パッケージの画面で選ん�
   await expect(page.getByRole('table')).toHaveCount(0)
 })
 
-test('解約の見本の過去のデータで, 外れ方を確かめて推論パッケージに書き戻し, 元に戻す', async ({
+test('解約の見本の過去のデータで, 外れ方を確かめて推論パッケージに保存し, 元に戻す', async ({
   page,
 }) => {
   await page.goto('/')
@@ -255,10 +255,10 @@ test('解約の見本の過去のデータで, 外れ方を確かめて推論パ
   )
   await expect(status).toContainText('推論パッケージは変えていません')
 
-  // 確認して書き戻すと, もう一度確かめた結果に替わる
+  // 確認して保存すると, もう一度確かめた結果に替わる
   page.once('dialog', (dialog) => dialog.accept())
-  await page.getByRole('button', { name: '推論パッケージに書き戻す' }).click()
-  await expect(status).toContainText('推論パッケージに書き戻しました', { timeout: 30_000 })
+  await page.getByRole('button', { name: '推論パッケージに保存する' }).click()
+  await expect(status).toContainText('推論パッケージに保存しました', { timeout: 30_000 })
   await page.getByRole('button', { name: '確認する' }).click()
   await expect(status).toContainText('推論パッケージは変えていません', { timeout: 30_000 })
   await expect(found).toContainText('記録したときは')
@@ -295,10 +295,10 @@ test('日々の売上の見本の過去のデータで, 7 段先までの外れ�
     { timeout: 60_000 },
   )
 
-  // 時刻の列を変えると前の結果は消え, 書き戻せない. 日時に読めない列は誤り
+  // 時刻の列を変えると前の結果は消え, 保存できない. 日時に読めない列は誤り
   await page.getByLabel('予測を始める時刻の列').selectOption('shop')
   await expect(page.getByRole('list', { name: '外れ方の確認の結果' })).toHaveCount(0)
-  await expect(page.getByRole('button', { name: '推論パッケージに書き戻す' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: '推論パッケージに保存する' })).toHaveCount(0)
   await page.getByRole('button', { name: '確認する' }).click()
   await expect(page.getByText(/日時として読めません/)).toBeVisible({ timeout: 60_000 })
   await page.getByLabel('予測を始める時刻の列').selectOption('date')
@@ -308,11 +308,11 @@ test('日々の売上の見本の過去のデータで, 7 段先までの外れ�
     { timeout: 60_000 },
   )
 
-  // 書き戻すと, 一式の画面に段ごとに測ったことが出る
+  // 保存すると, 一式の画面に段ごとに測ったことが出る
   page.once('dialog', (dialog) => dialog.accept())
-  await page.getByRole('button', { name: '推論パッケージに書き戻す' }).click()
+  await page.getByRole('button', { name: '推論パッケージに保存する' }).click()
   await expect(page.getByRole('status', { name: '外れ方の確認の状態' })).toContainText(
-    '推論パッケージに書き戻しました',
+    '推論パッケージに保存しました',
     { timeout: 60_000 },
   )
   await page

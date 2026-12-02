@@ -285,7 +285,7 @@ def test_predict_test_split(client: TestClient, tmp_path: Path) -> None:
     )
     moved.rename(dataset)
 
-    # 書き戻して置き場に写した一式も, 写した元の実験から見つける
+    # 保存して置き場に写した一式も, 写した元の実験から見つける
     saved = client.post(f"/api/results/{result['id']}/remeasure",
                         json={"write": True}).json()
     assert saved["copied_to"]

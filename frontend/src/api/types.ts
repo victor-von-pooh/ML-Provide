@@ -1409,13 +1409,13 @@ export interface BundleCreateBody {
   problem?: string | null
 }
 
-/** 外れ方の測り直し (確かめるだけか, 一式に書き戻したか) */
+/** 外れ方の測り直し (確かめるだけか, 一式に保存したか) */
 export interface Remeasure {
   rows: number
   before: { coverage?: Record<'80' | '90', number>; ece?: number }
   sentences: string[]
   written: boolean
-  /** 学習の実験の中の一式を書き戻すために写した場所 (写さなければ null) */
+  /** 学習の実験の中の一式を保存するために写した場所 (写さなければ null) */
   copied_to: string | null
 }
 

@@ -1019,7 +1019,7 @@ def test_decision_flow(client: TestClient) -> None:
 
 def test_remeasure(client: TestClient) -> None:
     """
-    過去のデータの結果で外れ方を確かめ, 一式に書き戻せることを確かめる
+    過去のデータの結果で外れ方を確かめ, 一式に保存できることを確かめる
     関数
 
     Parameters
@@ -1047,7 +1047,7 @@ def test_remeasure(client: TestClient) -> None:
     described = client.get(f"/api/bundles/{shop['id']}").json()
     assert described["description"]["uncertainty"]["split"] != "recent"
 
-    # 書き戻すと, 一式の説明の外れ方が実績の分割になる
+    # 保存すると, 一式の説明の外れ方が実績の分割になる
     saved = client.post(f"/api/results/{result['id']}/remeasure",
                         json={"write": True}).json()
     assert saved["written"] is True
@@ -1055,7 +1055,7 @@ def test_remeasure(client: TestClient) -> None:
     assert described["description"]["uncertainty"]["split"] == "recent"
     assert described["description"]["uncertainty"]["restorable"] is True
 
-    # 店ごとに分けて測り, 書き戻すと一式の説明に分けた列と種類の数
+    # 店ごとに分けて測り, 保存すると一式の説明に分けた列と種類の数
     grouped = client.post(f"/api/results/{result['id']}/remeasure",
                           json={"write": True, "groups": "shop"})
     assert grouped.status_code == 200, grouped.text
@@ -1110,7 +1110,7 @@ def test_remeasure_keeps_experiment(
     client: TestClient, tmp_path: Path
 ) -> None:
     """
-    学習の実験の中の一式に書き戻すときは, 実験を書き換えずに置き場へ写す
+    学習の実験の中の一式に保存するときは, 実験を書き換えずに置き場へ写す
     ことを確かめる関数
 
     Parameters
@@ -1139,7 +1139,7 @@ def test_remeasure_keeps_experiment(
         json={"source": shop["sample_past"], "decision": {}},
     ).json()
 
-    # 確かめるだけなら写さず, 書き戻すと写した方への書き込み
+    # 確かめるだけなら写さず, 保存すると写した方への書き込み
     checked = client.post(f"/api/results/{result['id']}/remeasure",
                           json={"write": False}).json()
     assert checked["copied_to"] is None

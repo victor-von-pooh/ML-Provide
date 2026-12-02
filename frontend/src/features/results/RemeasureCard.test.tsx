@@ -68,9 +68,9 @@ describe('外れ方の確認の分ける列', () => {
     )
     expect(await screen.findByText('shop ごとの外れ方を 3 種類で測った')).toBeInTheDocument()
 
-    // 書き戻しも確かめたときの列で
+    // 保存も確かめたときの列で
     vi.spyOn(window, 'confirm').mockReturnValue(true)
-    fireEvent.click(screen.getByRole('button', { name: '推論パッケージに書き戻す' }))
+    fireEvent.click(screen.getByRole('button', { name: '推論パッケージに保存する' }))
     await waitFor(() =>
       expect(remeasure).toHaveBeenLastCalledWith('r1', true, undefined, undefined, 'shop'),
     )

@@ -190,7 +190,7 @@ class Store:
                 raise ValueError(f"{resolved} は既に登録されています")
             if any(item.get("copied_from") == resolved for item in bundles):
                 raise ValueError(
-                    f"{resolved} は外れ方を書き戻したときに保存先へコピーして"
+                    f"{resolved} は外れ方を保存したときに保存先へコピーして"
                     "登録してあります (登録の一覧のコピーした方を使ってください)"
                 )
             bundle = {
