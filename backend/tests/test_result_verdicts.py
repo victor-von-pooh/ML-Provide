@@ -1,6 +1,6 @@
 import shutil
 from pathlib import Path
-from typing import Any
+from typing import Any, Optional
 
 import pytest
 from fastapi.testclient import TestClient
@@ -9,7 +9,12 @@ from test_verdicts import BAD_ROW, write_evaluation
 
 from ml_provide import result_verdicts
 from ml_provide.briefs import RETRAIN_NEXT, TARGET_NEXT, aligned_brief
-from ml_provide.result_verdicts import NOT_TRACED, experiment_of
+from ml_provide.result_verdicts import (
+    NOT_TRACED,
+    SOURCE_LIMIT,
+    experiment_of,
+    read_job,
+)
 from ml_provide.verdicts import UNREADABLE
 
 # 黄の評価 (12 行で 9 行が当たり, いつも一番多い答えも 9 行)
@@ -388,3 +393,179 @@ def test_place_verdict(
     found = verdict_of(run)
     assert found["experiment"] == str(run.resolve())
     assert found["verdict"]["reason"] == UNREADABLE
+
+
+def test_read_job(tmp_path: Path) -> None:
+    """
+    実験の source.yaml からジョブの識別子を読む規則を確認する関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    source = tmp_path / "source.yaml"
+    # ファイルが無ければ None
+    assert read_job(tmp_path) is None
+
+    # 識別子の形に合う値だけを返す
+    source.write_text("format_version: 1\njob: abc123def456\n", "utf-8")
+    assert read_job(tmp_path) == "abc123def456"
+    for text in (
+        "format_version: 1\n", "job: null\n", "job: 123\n",
+        "job: ../etc\n", "job: a b\n", "job: ABC123DEF456\n",
+        "job: abc123def4567\n", "job: my-job_1\n",
+        "- job\n", "job: [\n", "",
+    ):
+        source.write_text(text, "utf-8")
+        assert read_job(tmp_path) is None, text
+
+    # 大きすぎるファイルと, 文字として読めないファイルは読まない
+    source.write_text(
+        "job: abc\n" + "#" * SOURCE_LIMIT + "\n", "utf-8"
+    )
+    assert read_job(tmp_path) is None
+    source.write_bytes(b"job: \xff\xfe\n")
+    assert read_job(tmp_path) is None
+
+
+def test_result_job(
+    tmp_path: Path, client: TestClient  # noqa: F811
+) -> None:
+    """
+    学習の結果から作った推論パッケージの結果が, 重みの実験の source.yaml の
+    ジョブの識別子を, 推論の応答, 結果のまとめ, 一覧に持つことを確認する関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        一時ディレクトリ
+    client: TestClient
+        クライアント
+
+    Returns
+    ----------
+    None
+    """
+    # 置き場で作った推論パッケージ (実験の外) の結果は, たどれないので None
+    paths = write_project(tmp_path / "project")
+    loose_bundle = create(client, paths)
+    loose = predict(client, loose_bundle["id"], paths["csv"])
+    assert loose["job"] is None
+
+    # source.yaml の無い実験は None
+    (paths["run"] / "run.json").write_text("{}", encoding="utf-8")
+    bundle = create(client, paths)
+    plain = predict(client, bundle["id"], paths["csv"])
+    assert plain["job"] is None
+
+    # job を持つ source.yaml を書くと, 前に作った結果も識別子を持つ
+    (paths["run"] / "source.yaml").write_text(
+        "format_version: 1\njob: abc123def456\n", encoding="utf-8"
+    )
+    result = predict(client, bundle["id"], paths["csv"])
+    assert result["job"] == "abc123def456"
+    one = client.get(f"/api/results/{plain['id']}").json()
+    assert one["job"] == "abc123def456"
+    listed = client.get(f"/api/results?bundle={bundle['id']}").json()
+    assert [item["job"] for item in listed] == ["abc123def456"] * 2
+
+    # job の無い source.yaml と, 形の合わない値は None
+    for text in ("format_version: 1\n", "job: ../x\n"):
+        (paths["run"] / "source.yaml").write_text(text, encoding="utf-8")
+        one = client.get(f"/api/results/{result['id']}").json()
+        assert one["job"] is None
+        listed = client.get(f"/api/results?bundle={bundle['id']}").json()
+        assert [item["job"] for item in listed] == [None, None]
+
+
+def test_result_job_error(
+    tmp_path: Path, client: TestClient,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    識別子を読む途中の思わない誤りは, 結果の応答を止めずに None にする
+    ことを確認する関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        一時ディレクトリ
+    client: TestClient
+        クライアント
+    monkeypatch: pytest.MonkeyPatch
+        識別子を読む関数の差し替え
+
+    Returns
+    ----------
+    None
+    """
+    paths = write_project(tmp_path / "project")
+    (paths["run"] / "run.json").write_text("{}", encoding="utf-8")
+    bundle = create(client, paths)
+    result = predict(client, bundle["id"], paths["csv"])
+
+    def broken(*_: Any) -> None:
+        raise RuntimeError("壊れた")
+
+    monkeypatch.setattr(result_verdicts, "read_job", broken)
+    response = client.get(f"/api/results/{result['id']}")
+    assert response.status_code == 200
+    assert response.json()["job"] is None
+    response = client.get("/api/results")
+    assert response.status_code == 200
+    assert response.json()[0]["job"] is None
+
+
+def test_result_origin_once(
+    tmp_path: Path, client: TestClient,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    結果の一覧が, 同じ実験の判定と識別子を 1 度ずつだけ読むことを確認する
+    関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        一時ディレクトリ
+    client: TestClient
+        クライアント
+    monkeypatch: pytest.MonkeyPatch
+        読む関数の差し替え
+
+    Returns
+    ----------
+    None
+    """
+    paths = write_project(tmp_path / "project")
+    (paths["run"] / "run.json").write_text("{}", encoding="utf-8")
+    (paths["run"] / "source.yaml").write_text(
+        "format_version: 1\njob: abc123def456\n", encoding="utf-8"
+    )
+    bundle = create(client, paths)
+    for _ in range(3):
+        predict(client, bundle["id"], paths["csv"])
+
+    # 一覧の 3 件は同じ実験なので, 読むのは 1 度ずつ
+    calls = {"verdict": 0, "job": 0}
+    read_verdict = result_verdicts.read_verdict
+    read_job = result_verdicts.read_job
+
+    def counted_verdict(run: Path) -> Any:
+        calls["verdict"] += 1
+        return read_verdict(run)
+
+    def counted_job(run: Path) -> Optional[str]:
+        calls["job"] += 1
+        return read_job(run)
+
+    monkeypatch.setattr(result_verdicts, "read_verdict", counted_verdict)
+    monkeypatch.setattr(result_verdicts, "read_job", counted_job)
+    listed = client.get(f"/api/results?bundle={bundle['id']}").json()
+    assert [item["job"] for item in listed] == ["abc123def456"] * 3
+    assert calls == {"verdict": 1, "job": 1}

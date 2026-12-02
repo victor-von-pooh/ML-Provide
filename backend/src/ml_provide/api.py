@@ -34,7 +34,7 @@ from ml_provide.problem_files import linked_guard, stored_id, uses_problem
 from ml_provide.procedures import missing_procedure, registered
 from ml_provide.ready import FetchError, make_ready, preview_ready
 from ml_provide.reasons import read_input, row_reason
-from ml_provide.result_verdicts import result_verdict
+from ml_provide.result_verdicts import result_origin
 from ml_provide.samples import write_samples
 from ml_provide.splits import (
     find_test_split,
@@ -2483,12 +2483,13 @@ def result_view(
     ----------
     view: dict[str, Any]
         id, 一式, 入力, 時刻, タスク, クラス, 決め方, まとめ, 文, 列,
-        元の実験の判定 (experiment_verdict) と, それにそろえた要約 (brief)
+        元の実験の判定 (experiment_verdict) と, それにそろえた要約 (brief),
+        元の実験を起動したジョブの識別子 (job)
     """
     # 表の列は先頭の行だけ読んで決める
     if meta is None:
         meta = read_meta(place)
-    verdict = result_verdict(meta, store)
+    verdict, job = result_origin(meta, store)
     columns = list(
         pd.read_csv(place / "predictions.csv", encoding="utf-8-sig", nrows=0)
     )
@@ -2519,6 +2520,7 @@ def result_view(
         "check_counted": "check" in meta,
         "brief": aligned_brief(safe_brief(meta), verdict),
         "experiment_verdict": verdict,
+        "job": job,
         "explanation": meta.get("explanation"),
         "format_version": meta.get("format_version", 1),
         "role": meta.get("role", "predict"),
@@ -2655,12 +2657,13 @@ def list_results(
     ----------
     results: list[dict[str, Any]]
         結果のまとめ (表の列を除く. brief は結果の画面の頭の 3 行の要約,
-        experiment_verdict は一式の元の実験の判定)
+        experiment_verdict は一式の元の実験の判定. job は元の実験を起動
+        したジョブの識別子)
     """
-    # 読めない結果は飛ばす (同じ実験の判定は 1 度だけ読む)
+    # 読めない結果は飛ばす (同じ実験の判定と識別子は 1 度だけ読む)
     store = get_store(request)
     results = []
-    verdicts: dict[str, dict[str, Any]] = {}
+    origins: dict[str, tuple[dict[str, Any], Optional[str]]] = {}
     for result_id in store.result_ids():
         place = store.results_dir / result_id
         try:
@@ -2669,7 +2672,7 @@ def list_results(
             continue
         if bundle is not None and meta.get("bundle_id") != bundle:
             continue
-        verdict = result_verdict(meta, store, verdicts)
+        verdict, job = result_origin(meta, store, origins)
         results.append({
             "id": result_id,
             "bundle": meta.get("bundle"),
@@ -2681,6 +2684,7 @@ def list_results(
             "sentences": meta.get("sentences") or [],
             "brief": aligned_brief(safe_brief(meta), verdict),
             "experiment_verdict": verdict,
+            "job": job,
         })
 
     return results
