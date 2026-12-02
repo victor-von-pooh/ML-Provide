@@ -164,7 +164,7 @@ def result_origin(
     cache: Optional[dict[str, tuple[dict[str, Any], Optional[str]]]] = None
 ) -> tuple[dict[str, Any], Optional[str]]:
     """
-    結果の元の実験の判定と, その実験を起動したジョブの識別子を返す関数
+    結果の元の実験の判定と, 元の実験を作ったジョブの識別子を返す関数
 
     Parameters
     ----------
