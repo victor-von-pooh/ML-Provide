@@ -2484,7 +2484,7 @@ def result_view(
     view: dict[str, Any]
         id, 一式, 入力, 時刻, タスク, クラス, 決め方, まとめ, 文, 列,
         元の実験の判定 (experiment_verdict) と, それにそろえた要約 (brief),
-        元の実験を起動したジョブの識別子 (job)
+        元の実験を作ったジョブの識別子 (job)
     """
     # 表の列は先頭の行だけ読んで決める
     if meta is None:
@@ -2657,8 +2657,8 @@ def list_results(
     ----------
     results: list[dict[str, Any]]
         結果のまとめ (表の列を除く. brief は結果の画面の頭の 3 行の要約,
-        experiment_verdict は一式の元の実験の判定. job は元の実験を起動
-        したジョブの識別子)
+        experiment_verdict は一式の元の実験の判定. job は元の実験を作った
+        ジョブの識別子)
     """
     # 読めない結果は飛ばす (同じ実験の判定と識別子は 1 度だけ読む)
     store = get_store(request)

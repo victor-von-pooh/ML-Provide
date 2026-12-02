@@ -415,16 +415,20 @@ def test_read_job(tmp_path: Path) -> None:
     # 識別子の形に合う値だけを返す
     source.write_text("format_version: 1\njob: abc123def456\n", "utf-8")
     assert read_job(tmp_path) == "abc123def456"
+    # 数字だけの 12 桁は, 引用符付きの文字なら読む
+    source.write_text("job: '123456789012'\n", "utf-8")
+    assert read_job(tmp_path) == "123456789012"
     for text in (
         "format_version: 1\n", "job: null\n", "job: 123\n",
         "job: ../etc\n", "job: a b\n", "job: ABC123DEF456\n",
-        "job: abc123def4567\n", "job: my-job_1\n",
+        "job: abc123def4567\n", "job: abc123def45\n", "job: my-job_1\n",
+        "job: ghp_" + "a1" * 18 + "\n",
         "- job\n", "job: [\n", "",
     ):
         source.write_text(text, "utf-8")
         assert read_job(tmp_path) is None, text
 
-    # 大きすぎるファイルと, 文字として読めないファイルは読まない
+    # 大きすぎるファイルと, UTF-8 として読めないファイルは読まない
     source.write_text(
         "job: abc\n" + "#" * SOURCE_LIMIT + "\n", "utf-8"
     )
@@ -437,8 +441,9 @@ def test_result_job(
     tmp_path: Path, client: TestClient  # noqa: F811
 ) -> None:
     """
-    学習の結果から作った推論パッケージの結果が, 重みの実験の source.yaml の
-    ジョブの識別子を, 推論の応答, 結果のまとめ, 一覧に持つことを確認する関数
+    実験から作った推論パッケージで推論した結果が, 推論の応答, 結果の詳細,
+    一覧のそれぞれで, 実験の source.yaml にあるジョブの識別子を持つことを
+    確認する関数
 
     Parameters
     ----------
@@ -451,7 +456,7 @@ def test_result_job(
     ----------
     None
     """
-    # 置き場で作った推論パッケージ (実験の外) の結果は, たどれないので None
+    # 保存場所で作った推論パッケージ (実験の外) の結果は, たどれないので None
     paths = write_project(tmp_path / "project")
     loose_bundle = create(client, paths)
     loose = predict(client, loose_bundle["id"], paths["csv"])
@@ -488,7 +493,7 @@ def test_result_job_error(
     monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """
-    識別子を読む途中の思わない誤りは, 結果の応答を止めずに None にする
+    識別子を読む途中の想定外の例外は, 結果の応答を止めずに None にする
     ことを確認する関数
 
     Parameters
@@ -536,7 +541,7 @@ def test_result_origin_once(
     client: TestClient
         クライアント
     monkeypatch: pytest.MonkeyPatch
-        読む関数の差し替え
+        判定と識別子を読む関数の差し替え
 
     Returns
     ----------

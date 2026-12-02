@@ -30,13 +30,13 @@ NOT_TRACED = "推論パッケージの元の学習の結果 (実験) をたど�
 # 実験, 登録の場所の順)
 TRACE_KEYS = ("copied_from", "made_from", "path")
 
-# 実験の起動のしかたのファイル (ML-Found の source.yaml) と, 読む大きさの
-# 上限 (大きなファイルを読み込まないため)
+# 実験の起動のしかたのファイル (ML-Found の source.yaml) と, 読み込む
+# ファイルの大きさの上限 (大きなファイルを読み込まないため)
 SOURCE_FILE = "source.yaml"
 SOURCE_LIMIT = 64 * 1024
 
-# ジョブの識別子の形 (学習・評価の段階のジョブの識別子と同じ 16 進数の
-# 12 字)
+# 元の実験を作ったジョブの識別子の形 (学習・評価の段階がジョブに付ける
+# 識別子と同じ, 12 桁の 16 進数)
 JOB_PATTERN = re.compile(r"[0-9a-f]{12}")
 
 
@@ -105,7 +105,8 @@ def traced_run(
     meta: dict[str, Any]
         result.yaml の中身
     store: Optional[Store]
-        登録の置き場 (省くと推論したときの推論パッケージの場所だけでたどる)
+        登録の保存場所 (省くと, 推論したときの推論パッケージの場所だけで
+        たどる)
 
     Returns
     ----------
@@ -140,8 +141,9 @@ def read_job(run: Path) -> Optional[str]:
     Returns
     ----------
     job: Optional[str]
-        学習・評価の段階が起動したジョブの識別子. ファイルが無い, 大きすぎ
-        る, 読めない, 項目が無い, 識別子の形に合わない場合は None
+        元の実験を作ったジョブの識別子. 次の場合は None: ファイルが
+        無い, 64 KiB を超える, 読めない, job の項目が無い, 識別子の形に
+        合わない
     """
     path = run / SOURCE_FILE
     try:
@@ -169,7 +171,8 @@ def result_origin(
     meta: dict[str, Any]
         result.yaml の中身
     store: Optional[Store]
-        登録の置き場 (省くと推論したときの推論パッケージの場所だけでたどる)
+        登録の保存場所 (省くと, 推論したときの推論パッケージの場所だけで
+        たどる)
     cache: Optional[dict[str, tuple[dict[str, Any], Optional[str]]]] = None
         実験の場所ごとの判定と識別子 (一覧で同じ実験を何度も読まないため)
 
@@ -179,13 +182,14 @@ def result_origin(
         判定 (verdicts.Verdict の辞書). 元の実験をたどれない推論パッケージ
         (場所で登録した実験の外の推論パッケージ, 既製のモデル, 見本など)
         は判定できない (灰). 判定は補助の情報なので, どんな誤りでも
-        「評価を読めませんでした」の灰にして警告のログだけに残す
+        「評価を読めませんでした」の灰にし, 誤りは警告のログに残す
     job: Optional[str]
-        ジョブの識別子. 元の実験をたどれない結果と, 識別子を持たない実験
-        (ML-Found を直に動かした学習, 古い実験) は None. どんな誤りでも
-        None にして警告のログだけに残す
+        元の実験を作ったジョブの識別子. 元の実験をたどれない結果と,
+        識別子の無い実験 (学習・評価の段階を通さずに動かした学習, 古い
+        実験) から作った結果は None. どんな誤りでも None にし, 誤りは
+        警告のログに残す
     """
-    # 判定と識別子は同じ 1 回のたどりの実験から読む
+    # 判定と識別子は, 1 回たどって見つけた同じ実験から読む
     try:
         run = traced_run(meta, store)
     except Exception as error:
@@ -224,12 +228,13 @@ def result_verdict(
     meta: dict[str, Any]
         result.yaml の中身
     store: Optional[Store]
-        登録の置き場 (省くと推論したときの推論パッケージの場所だけでたどる)
+        登録の保存場所 (省くと, 推論したときの推論パッケージの場所だけで
+        たどる)
 
     Returns
     ----------
     verdict: dict[str, Any]
-        result_origin の判定
+        result_origin が返す判定だけ
     """
     verdict, _ = result_origin(meta, store)
 
