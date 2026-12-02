@@ -22,17 +22,11 @@ import copy
 import sys
 
 import ml_quest
-from ml_quest import example_problem
+from ml_quest import example_problem, find_example
 
 # 見本は名前を写さず, 一から学習する列の予測で時系列の予測の最初の見本を使う (見本の名前は
 # ML-Quest が決める). 問題の名前は, この通しの確認が決める (画面の確かめが見本の名前に頼らない)
-for name in ml_quest.EXAMPLES:
-    base = example_problem(name)
-    if (ml_quest.active_value(base, f"{ml_quest.PART}.method") == "scratch"
-            and ml_quest.active_value(base, f"{ml_quest.PART}.task") == "forecasting"):
-        break
-else:
-    raise SystemExit("一から学習する時系列の予測の見本がありません")
+base = example_problem(find_example("scratch", "predict", "forecasting"))
 problem = copy.deepcopy(base)
 problem["name"] = "総菜の問題"
 for key, value in (
