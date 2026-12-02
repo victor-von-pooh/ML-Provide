@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 
@@ -19,15 +20,17 @@ const results: Result[] = ['r1', 'r2'].map((id) => ({
 describe('結果の一覧で比べる結果を選ぶ', () => {
   it('上限まで選ぶと, 選んでいない結果は選べない', () => {
     render(
-      <MemoryRouter>
-        <ResultList
-          results={results}
-          showBundle={false}
-          selected={new Set(['r1'])}
-          onToggle={() => {}}
-          full
-        />
-      </MemoryRouter>,
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter>
+          <ResultList
+            results={results}
+            showBundle={false}
+            selected={new Set(['r1'])}
+            onToggle={() => {}}
+            full
+          />
+        </MemoryRouter>
+      </QueryClientProvider>,
     )
     expect(screen.getByLabelText('r1 の結果を比べる')).toBeEnabled()
     expect(screen.getByLabelText('r2 の結果を比べる')).toBeDisabled()

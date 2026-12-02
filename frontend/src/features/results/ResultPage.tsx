@@ -11,7 +11,7 @@ import { describedBy } from '../../components/common-utils'
 import { Crumbs, FieldProblems, PageStatus } from '../../components/ui'
 import { problemIds } from '../../lib/problems'
 import { useStage } from '../../lib/stage'
-import { formatNumber, formatPercent, formatValue, shortPathsIn } from '../../lib/format'
+import { formatNumber, formatPercent, formatValue } from '../../lib/format'
 import {
   FORM_LABELS,
   maskNames,
@@ -72,6 +72,7 @@ import { HeldConclusion, VerdictCaution } from './ExperimentVerdict'
 import { RemeasureCard } from './RemeasureCard'
 import { RowReasonCard } from './RowReasonCard'
 import { RulesEditor } from './RulesEditor'
+import { useShortPathsIn } from '../../lib/useShortPath'
 
 // 判断が決まらなかったことを表す名前 (ML-Inference と同じ)
 const NEUTRAL = new Set(['保留', '予測なし'])
@@ -907,6 +908,7 @@ function Folded({ fold, children }: { fold: boolean; children: ReactNode }) {
 
 /** 推論の結果 (結論の文, 内訳, まとめ, 予測の表) */
 export function ResultPage() {
+  const shortIn = useShortPathsIn()
   const api = useApi()
   const { id = '' } = useParams()
   // 配列の出力で見る行 (選ぶまでは推論した最初の行. 別の結果に移ったら戻す)
@@ -1017,7 +1019,7 @@ export function ResultPage() {
           {data.forecast && '何段も先の予測 · '}
           {data.created_at && new Date(data.created_at).toLocaleString()} ·{' '}
           <span className="font-mono" title={data.source ?? undefined}>
-            {shortPathsIn(data.source)}
+            {shortIn(data.source)}
           </span>
         </span>
       }

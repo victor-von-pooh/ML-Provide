@@ -5,7 +5,7 @@ import { useApi } from '../../api/client'
 import type { Result, SearchResultInfo } from '../../api/types'
 import { Button, Card, ErrorBox, Spinner } from '../../components/common'
 import { searchPage, type SearchQuery } from '../../lib/search'
-import { shortPath } from '../../lib/format'
+import { useShortPath } from '../../lib/useShortPath'
 
 /** 1 ページに出す問いの数 (行は問いの数 × 件数. API の 1 回の上限は 500 行) */
 const QUERIES_PER_PAGE = 10
@@ -79,12 +79,13 @@ function SearchSummaryCard({ search }: { search: SearchResultInfo }) {
 
 /** 問いの写真と, 近い順の索引の写真 */
 function QueryRow({ resultId, query }: { resultId: string; query: SearchQuery }) {
+  const short = useShortPath()
   const api = useApi()
   return (
     <li className="flex flex-col gap-2 border-t border-line px-4 py-3 first:border-t-0">
       <div className="flex flex-wrap items-baseline gap-2 text-sm">
         <span className="font-mono text-xs break-all" title={query.path}>
-          {shortPath(query.path)}
+          {short(query.path)}
         </span>
         {query.latency !== null && (
           <span className="text-xs text-ink-2">待ち時間 {query.latency.toFixed(1)} ms</span>

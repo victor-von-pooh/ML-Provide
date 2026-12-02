@@ -1375,6 +1375,8 @@ export interface AppInfo {
   max_procedure_steps: number
   /** 既製のモデルの出どころ (ML-Inference の READY_LIBRARIES) */
   ready_libraries?: string[]
+  /** このアプリを動かしている利用者のホーム (場所を ~ から書くため) */
+  home: string
 }
 
 /** モデルの入力ごとの出どころ (features, items, state, time) と先頭に足す番号 */

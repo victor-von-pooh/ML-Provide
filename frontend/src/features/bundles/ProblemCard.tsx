@@ -7,7 +7,7 @@ import type { ProblemState } from '../../api/types'
 import { PathField } from '../../components/PathPicker'
 import { Button, Card, ErrorBox } from '../../components/common'
 import { useStage } from '../../lib/stage'
-import { shortPath } from '../../lib/format'
+import { useShortPath } from '../../lib/useShortPath'
 
 /**
  * 一式につないだ問題 (損得, 根拠, 一式との食い違い) を出し, つなぐか外す.
@@ -23,6 +23,7 @@ export function ProblemCard({
   state: ProblemState
   readyModel?: boolean
 }) {
+  const short = useShortPath()
   const api = useApi()
   const client = useQueryClient()
   const { project, onProjectChange, onProgressChange } = useStage()
@@ -92,7 +93,7 @@ export function ProblemCard({
             </ul>
           )}
           <p className="truncate font-mono text-xs text-ink-3" title={linked.path}>
-            {shortPath(linked.path)}
+            {short(linked.path)}
           </p>
         </div>
       ) : state.path ? (
@@ -102,7 +103,7 @@ export function ProblemCard({
             error={`${state.error ?? '問題を読めません'}. 問題のファイルを確かめてください. 推論の既定はこの推論パッケージの既定値に戻しています`}
           />
           <p className="truncate font-mono text-xs text-ink-3" title={state.path}>
-            {shortPath(state.path)}
+            {short(state.path)}
           </p>
         </div>
       ) : (
