@@ -14,16 +14,24 @@ rm -rf "$WORK"
 mkdir -p "$WORK"
 cd ../../backend
 
-# 問題の設定の見本 (総菜を作る量) を, 日々の売上の見本の列 (日付, 店, 売上) に合わせて保存する.
+# 問題の設定の見本 (時系列の予測の見本) を, 日々の売上の見本の列 (日付, 店, 売上) に合わせて保存する.
 # 今のやり方は前の週の同じ曜日と同じ量 (7 期前). 守る指標は欠品の率 (足りなかった行の割合) を
 # 1 割以下. 受け持ちを作るにした問題の設定も並べて保存する
 uv run python - "$WORK/problem" <<'PY'
+import copy
 import sys
 
 import ml_quest
 from ml_quest import example_problem
 
-problem = example_problem("総菜を作る量")
+# 見本は名前を写さず, 一から学習する列の予測で時系列の予測の最初の見本を使う (見本の名前は
+# ML-Quest が決める). 問題の名前は, この通しの確認が決める (画面の確かめが見本の名前に頼らない)
+for name in ml_quest.EXAMPLES:
+    base = example_problem(name)
+    if (ml_quest.active_value(base, f"{ml_quest.PART}.method") == "scratch"
+            and ml_quest.active_value(base, f"{ml_quest.PART}.task") == "forecasting"):
+        break
+problem = {**base, "name": "総菜の問題"}
 for key, value in (
     ("information.columns", ["date", "shop", "sales"]),
     ("ml.parts.0.series_by", ["shop"]),
@@ -39,7 +47,7 @@ for key, value in (
 ml_quest.save_problem(problem, sys.argv[1])
 
 # 受け持ちを作る (画像) にした問題の設定 (推論の結論はまだ扱わない)
-other = example_problem("総菜を作る量")
+other = {**copy.deepcopy(base), "name": "総菜の問題"}
 other["ml"]["parts"] = [{}]
 for key in ("decision", "basis", "current"):
     other["action"].pop(key, None)
@@ -60,6 +68,7 @@ PY
 uv run python - "$WORK" <<'PY'
 import json
 import shutil
+import copy
 import sys
 from pathlib import Path
 
@@ -120,6 +129,7 @@ uv run python ../frontend/e2e/make_items.py "$WORK/items" "$WORK/project"
 # その実験の中に, 方策の骨組みの学習のように方策の一式 (policy) を置く.
 # 実験の一覧に出る名前のためのもので, 問題の設定の中身は総菜の見本の名前だけを変えたもの
 uv run python - "$WORK" <<'PY'
+import copy
 import sys
 from pathlib import Path
 
@@ -185,6 +195,7 @@ PYTHONPATH="$E2E_DIR${PYTHONPATH:+:$PYTHONPATH}" \
 
 # 既製のモデルの一式で推論する画像 (赤, 緑, 青と, 読めないファイル)
 uv run python - "$WORK/ready-images" <<'PY'
+import copy
 import sys
 from pathlib import Path
 

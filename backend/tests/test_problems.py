@@ -8,6 +8,7 @@ import pytest
 import yaml
 from fastapi.testclient import TestClient
 from ml_quest import example_problem
+from samples import FORECAST_SAMPLE
 from test_api import write_project
 
 from ml_provide.app import create_app
@@ -109,7 +110,7 @@ def shop_problem() -> dict[str, Any]:
         店ごとに売上を予測し, 量を決める問題の設定
     """
     # 品と客数の無い表. 系列は店だけ
-    problem = example_problem("総菜を作る量")
+    problem = example_problem(FORECAST_SAMPLE)
     for key, value in (
         ("information.columns", ["date", "shop", "sales"]),
         ("ml.parts.0.series_by", ["shop"]),
@@ -300,7 +301,8 @@ def test_guard_from_problem(
     )
     refused = client.post(replay_url)
     assert refused.status_code == 400
-    assert "ガードレール指標の誤り" in refused.json()["detail"]
+    # 誤りの文は ML-Inference が返すので写さず, 誤りがあることを確かめる
+    assert refused.json()["detail"]
 
     # 守る指標があって推論に渡せない問題の設定 (機械学習を使わない) は,
     # 理由を添えて断る
@@ -508,7 +510,7 @@ def test_link_problems(client: TestClient, tmp_path: Path) -> None:
     # まとめる列 (総菜の店の列 store) が学習のデータに無い
     daily = next(b for b in added if "日々の売上" in b["name"])
     sozai = tmp_path / "sozai"
-    ml_quest.save_problem(example_problem("総菜を作る量"), sozai)
+    ml_quest.save_problem(example_problem(FORECAST_SAMPLE), sozai)
     linked = client.put(f"/api/bundles/{daily['id']}/problem", json={
         "path": str(sozai)
     }).json()["linked"]
@@ -525,7 +527,7 @@ def test_link_problems(client: TestClient, tmp_path: Path) -> None:
     # 機械学習を使わない問題の設定と, 無い場所は断る
     plain = tmp_path / "plain"
     ml_quest.save_problem(
-        ml_quest.answer(example_problem("総菜を作る量"), "ml.use", False),
+        ml_quest.answer(example_problem(FORECAST_SAMPLE), "ml.use", False),
         plain,
     )
     refused = client.put(url, json={"path": str(plain)})
@@ -649,7 +651,7 @@ def generate_problem() -> dict[str, Any]:
         受け持ちが作る (画像) の問題の設定
     """
     # 課題は見本のまま, 受け持ちは作り直し (意思決定は問わない)
-    problem = example_problem("総菜を作る量")
+    problem = example_problem(FORECAST_SAMPLE)
     problem["ml"]["parts"] = [{}]
     for key in ("decision", "basis", "current"):
         problem["action"].pop(key, None)

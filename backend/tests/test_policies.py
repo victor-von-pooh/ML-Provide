@@ -329,7 +329,8 @@ def test_huge_integer_falls_back(client: TestClient, tmp_path: Path) -> None:
     assert response.status_code == 200, response.text
     result = response.json()
     assert result["action"] is None and result["status"] == "handover"
-    assert result["reasons"][0].startswith("観測を数の配列にできない")
+    # 理由の文は ML-Found が返すので写さず, 理由があることを確かめる
+    assert result["reasons"][0]
 
 
 def test_nested_observation_limit(

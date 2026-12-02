@@ -8,6 +8,7 @@ import ml_quest
 import pytest
 from fastapi.testclient import TestClient
 from ml_quest import example_problem
+from samples import CLASSIFICATION_SAMPLE
 from test_bundle_v3 import register
 
 from ml_provide.app import create_app
@@ -455,7 +456,7 @@ def test_s_learner_experiment(
     run = project / "outputs" / "coupons" / "2026-01-02" / "09-00-00"
     shutil.copytree(single_files / "bundle", run / "inference")
     ml_quest.save_problem(
-        {**example_problem("解約の引き止め"),
+        {**example_problem(CLASSIFICATION_SAMPLE),
          "project": {"path": str(project.resolve())}},
         tmp_path / "pathfinder" / "problems" / "a"
     )

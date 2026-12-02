@@ -21,6 +21,7 @@ from ml_eda import Data, describe_groups
 from ml_modelcontrol import register_unit
 from ml_quest import example_problem
 from PIL import Image
+from samples import FORECAST_SAMPLE, READY_SAMPLE
 from torch import nn
 
 import ml_provide.problems as problems_module
@@ -652,7 +653,7 @@ def test_ready_fetch_refuses_plain_redirect() -> None:
 
 
 # 作り方が既製のモデルをそのままの問題の設定の見本
-READY_EXAMPLE = "写真の仕分け (既製のモデル)"
+READY_EXAMPLE = READY_SAMPLE
 
 
 def test_ready_problem_link(
@@ -739,7 +740,7 @@ def test_ready_problem_not_pretrained(client: TestClient) -> None:
     assert response.status_code == 201, response.text
     bundle_id = response.json()["id"]
     folder = Path(response.json()["path"]).parent / "problem"
-    ml_quest.save_problem(example_problem("総菜を作る量"), folder)
+    ml_quest.save_problem(example_problem(FORECAST_SAMPLE), folder)
     linked = client.put(
         f"/api/bundles/{bundle_id}/problem", json={"path": str(folder)}
     ).json()["linked"]
@@ -1000,9 +1001,8 @@ def test_ready_group_result(tmp_path: Path, client: TestClient) -> None:
     # 群に分けた写真で求めた遠さの上限 (版 17). 同じ写真は遠くない
     assert summary["far"]["rows"] == 0
     assert [row["rows"] for row in summary["far"]["groups"]] == [0, 0]
-    assert result["sentences"][2].startswith(
-        "グループの中心から学習のときより遠い行は無い"
-    )
+    # 文は ML-Inference が返すので写さず, 文が出ていることを確かめる
+    assert result["sentences"][2]
     assert result["grouping"]["far"]["quantile"] == 0.99
     rows = client.get(
         f"/api/results/{result['id']}/rows", params={"far": "true"}
@@ -1042,7 +1042,8 @@ def test_ready_group_result(tmp_path: Path, client: TestClient) -> None:
         f"/api/results/{result['id']}/rows", params={"status": "skipped"}
     ).json()["rows"]
     assert [row["path"] for row in rows] == ["d_broken.png"]
-    assert "画像を読めません" in rows[0]["reason"]
+    # 読めない理由の文は ML-Inference が返すので写さず, 理由があることを確かめる
+    assert rows[0]["reason"]
 
     # 読み直した結果の結論は推論の直後と同じ
     again = client.get(f"/api/results/{result['id']}").json()

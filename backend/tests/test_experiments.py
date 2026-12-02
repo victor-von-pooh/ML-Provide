@@ -7,6 +7,7 @@ import ml_quest
 import pytest
 from fastapi.testclient import TestClient
 from ml_quest import example_problem
+from samples import FORECAST_SAMPLE
 from test_verdicts import BAD_ROW, write_evaluation
 
 from ml_provide import experiments
@@ -84,7 +85,7 @@ def test_list_experiments(client: TestClient, tmp_path: Path) -> None:
     (runs / "2026-01-03" / "08-00-00").mkdir(parents=True)
     os.utime(old / "inference.yaml", (1_700_000_000, 1_700_000_000))
     problems = tmp_path / "pathfinder" / "problems"
-    problem = example_problem("総菜を作る量")
+    problem = example_problem(FORECAST_SAMPLE)
     ml_quest.save_problem(problem, problems / "a")
     ml_quest.save_problem(
         {**problem, "project": {"path": str(project.resolve())}},
@@ -260,7 +261,7 @@ def test_list_policy_experiments(
     (runs / "empty" / "2026-01-03" / "08-00-00" / "policy").mkdir(
         parents=True
     )
-    problem = example_problem("総菜を作る量")
+    problem = example_problem(FORECAST_SAMPLE)
     ml_quest.save_problem(
         {**problem, "project": {"path": str(project.resolve())}},
         tmp_path / "pathfinder" / "problems" / "b"
@@ -329,7 +330,7 @@ def test_filter_before_limit(
     # 上限 2 件で, 前の問題の設定 (a) に 2 件, 後ろ (z) に 1 件
     monkeypatch.setattr(experiments, "MAX_EXPERIMENTS", 2)
     added = client.post("/api/samples").json()
-    problem = example_problem("総菜を作る量")
+    problem = example_problem(FORECAST_SAMPLE)
     for problem_id, count in [("a", 2), ("z", 1)]:
         project = tmp_path / f"project-{problem_id}"
         for index in range(count):
@@ -377,7 +378,7 @@ def test_experiments_verdict(client: TestClient, tmp_path: Path) -> None:
     for run_dir in (bad, plain):
         shutil.copytree(added[0]["path"], run_dir / "inference")
     write_evaluation(bad, "trivial_test", [BAD_ROW])
-    problem = example_problem("総菜を作る量")
+    problem = example_problem(FORECAST_SAMPLE)
     ml_quest.save_problem(
         {**problem, "project": {"path": str(project.resolve())}},
         tmp_path / "pathfinder" / "problems" / "a"
@@ -437,7 +438,7 @@ def test_experiments_verdict_error(
         project / "outputs" / "sales" / "2026-01-01" / "10-00-00" / "inference"
     )
     ml_quest.save_problem(
-        {**example_problem("総菜を作る量"),
+        {**example_problem(FORECAST_SAMPLE),
          "project": {"path": str(project.resolve())}},
         tmp_path / "pathfinder" / "problems" / "a"
     )
