@@ -25,7 +25,7 @@ ITEMS = [f"i{n}" for n in range(6)]
 COLUMNS = {"user": "member", "item": "item_id", "reaction": "qty"}
 
 # 番号の表に無い利用者の理由 (ML-Inference の文)
-UNKNOWN = "番号の表に無い利用者です (学習用の反応に無い利用者は並べられません)"
+UNKNOWN = ml_inference.ranking.UNKNOWN_USER
 
 
 @pytest.fixture
@@ -257,7 +257,9 @@ def test_rank_files_and_metrics(tmp_path: Path, client: TestClient) -> None:
     assert result["source"] == f"{users.resolve()} (利用者 3 人)"
     assert result["summary"]["k"] == 2
     assert result["summary"]["excluded"] is True
-    assert "前に反応したアイテムは除いて並べた" in result["sentences"]
+    # 前に反応したアイテムを除く分岐は, 下の並びに前に反応したアイテムが入らないことで
+    # 値として確かめる. 結論の文は ML-Inference が返すので写さず, 文が出ていることを確かめる
+    assert result["sentences"]
     ranking = result["ranking"]
     assert ranking["k"] == 2 and ranking["excluded"] is True
     assert ranking["seen"] == str(seen.resolve())
@@ -404,9 +406,7 @@ def test_rank_formats_and_limits(
     assert result["summary"]["skipped"] == 1
     rows = client.get(f"/api/results/{result['id']}/rows").json()["rows"]
     assert rows[0]["user"] == "u0" and rows[0]["status"] == "skipped"
-    assert rows[0]["reason"] == (
-        "前に反応したアイテムを除くと, 並べるアイテムが残りません"
-    )
+    assert rows[0]["reason"] == ml_inference.ranking.NOTHING_LEFT
     assert [row["user"] for row in rows[1:]] == ["u1"] * 3
 
     # 書く表の行 (利用者の数 × 件数) と, 前の反応と正解の反応の表の行の上限

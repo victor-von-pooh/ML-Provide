@@ -14,6 +14,7 @@ from ml_eda import export_capture_clouds, export_image_masks, synthetic
 from ml_modelcontrol import build_model, load_example
 from ml_quest import example_problem
 from PIL import Image
+from samples import FORECAST_SAMPLE
 
 from ml_provide.app import create_app
 
@@ -521,7 +522,7 @@ def test_experiments_list_v4_bundle(
         name="masks"
     )
     ml_quest.save_problem(
-        {**example_problem("総菜を作る量"),
+        {**example_problem(FORECAST_SAMPLE),
          "project": {"path": str(project.resolve())}},
         tmp_path / "pathfinder" / "problems" / "a"
     )

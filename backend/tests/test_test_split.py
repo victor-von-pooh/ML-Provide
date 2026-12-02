@@ -14,6 +14,7 @@ import yaml
 from fastapi.testclient import TestClient
 from ml_eda import export_dataset, load_data
 from ml_modelcontrol import build_model
+from samples import CLASSIFICATION_SAMPLE
 
 from ml_provide.app import create_app
 from ml_provide.member_ids import id_candidates, restore_ids
@@ -511,7 +512,7 @@ def link_members(
     None
     """
     # 元のデータの場所と使ってはいけない列だけを持つ問題の設定
-    problem = ml_quest.example_problem("解約の引き止め")
+    problem = ml_quest.example_problem(CLASSIFICATION_SAMPLE)
     problem = ml_quest.attach_data(
         problem, source or project / "data" / "churn.csv", options=options
     )
@@ -770,7 +771,7 @@ def test_restore_ids_failures(tmp_path: Path) -> None:
     project = tmp_path / "project"
     write_experiment(project, members=True)
     dataset = project / "data" / "dataset"
-    problem = ml_quest.example_problem("解約の引き止め")
+    problem = ml_quest.example_problem(CLASSIFICATION_SAMPLE)
     problem = ml_quest.attach_data(problem, project / "data" / "churn.csv")
     problem["information"]["forbidden"] = ["member_id"]
     ml_quest.save_problem(problem, project)
