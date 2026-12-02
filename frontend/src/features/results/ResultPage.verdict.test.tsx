@@ -195,15 +195,17 @@ describe('元の実験の判定と結論', () => {
 describe('結果の一覧の判定', () => {
   it('赤の結果は結論の文の代わりに, まだ出していないことを出す', () => {
     render(
-      <MemoryRouter>
-        <ResultList
-          showBundle={false}
-          results={[
-            { ...sorting, experiment_verdict: bad },
-            { ...sorting, id: 'r2', experiment_verdict: unknown },
-          ]}
-        />
-      </MemoryRouter>,
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter>
+          <ResultList
+            showBundle={false}
+            results={[
+              { ...sorting, experiment_verdict: bad },
+              { ...sorting, id: 'r2', experiment_verdict: unknown },
+            ]}
+          />
+        </MemoryRouter>
+      </QueryClientProvider>,
     )
     expect(
       screen.getByText('結論はまだ出していません (学習の評価で比べる相手を明らかに下回りました)'),

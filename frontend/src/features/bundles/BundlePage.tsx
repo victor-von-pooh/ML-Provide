@@ -75,7 +75,7 @@ import {
   stockText,
   tauOf,
 } from '../../lib/demand'
-import { formatNumber, formatValue, KIND_LABELS, TASK_LABELS, shortPath } from '../../lib/format'
+import { formatNumber, formatValue, KIND_LABELS, TASK_LABELS } from '../../lib/format'
 import { fromDecisionForm, toDecisionForm, type DecisionForm } from '../../lib/decision'
 import {
   ENTRY_KIND_LABELS,
@@ -111,6 +111,7 @@ import { OutputNotices, OutputView } from './OutputView'
 import { useStage } from '../../lib/stage'
 import { belongsToProject } from '../../lib/bundleScope'
 import { ProblemCard } from './ProblemCard'
+import { useShortPath } from '../../lib/useShortPath'
 
 /** 説明の 1 行 */
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
@@ -153,6 +154,7 @@ function ItemsRows({ items }: { items: NonNullable<Description['items']> }) {
 
 /** 既製のモデルの一式 (版 6) の出どころ, 前処理, 重みの置き場 */
 function ReadyRows({ ready }: { ready: NonNullable<Description['ready']> }) {
+  const short = useShortPath()
   return (
     <>
       <Row label="データ">画像 (既製のモデル. データセットも学習の結果も無い)</Row>
@@ -163,7 +165,7 @@ function ReadyRows({ ready }: { ready: NonNullable<Description['ready']> }) {
       <Row label="前処理">{preprocessText(ready.preprocess)}</Row>
       <Row label="重みのファイル">
         <span className="font-mono text-xs break-all" title={ready.weights_file}>
-          {shortPath(ready.weights_file)}
+          {short(ready.weights_file)}
         </span>
         <span className="block text-xs text-ink-2">
           {ready.weights_cached
@@ -791,6 +793,7 @@ function PredictCard({
   /** テスト用の分割を選べれば, 推論するデータの既定にする */
   preferSplit?: boolean
 }) {
+  const short = useShortPath()
   const api = useApi()
   const navigate = useNavigate()
   const client = useQueryClient()
@@ -1114,7 +1117,7 @@ function PredictCard({
               className="mt-1 break-all font-mono text-xs text-ink-2"
               title={split.dataset ?? undefined}
             >
-              {shortPath(split.dataset)}
+              {short(split.dataset)}
             </p>
             <p className="mt-1 text-xs text-ink-3">
               学習に使わなかった行を, 前処理を済ませた列のまま推論します. 目的変数の列があるので,
@@ -1789,6 +1792,7 @@ function SearchPredictCard({
 
 /** 一式の説明, 推論, 過去の結果 */
 export function BundlePage() {
+  const short = useShortPath()
   const api = useApi()
   const { id = '' } = useParams()
   const navigate = useNavigate()
@@ -1852,11 +1856,11 @@ export function BundlePage() {
         title={data.name}
         subtitle={
           <span className="font-mono">
-            <span title={data.path}>{shortPath(data.path)}</span>
+            <span title={data.path}>{short(data.path)}</span>
             {data.copied_from && (
               <span className="font-sans" title={data.copied_from}>
                 {' '}
-                (コピー元の学習の実験: {shortPath(data.copied_from)})
+                (コピー元の学習の実験: {short(data.copied_from)})
               </span>
             )}
           </span>

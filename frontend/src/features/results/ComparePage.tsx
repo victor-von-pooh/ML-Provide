@@ -8,7 +8,7 @@ import type { Comparison } from '../../api/types'
 import { Card, ErrorBox, PageHeader, Spinner } from '../../components/common'
 import { Crumbs } from '../../components/ui'
 import { compareSections, NONE_TEXT } from '../../lib/compare'
-import { shortPathsIn } from '../../lib/format'
+import { useShortPathsIn } from '../../lib/useShortPath'
 
 // 全ての結果で同じものの名前
 const BASIS: Record<string, string> = { bundle: '同じ推論パッケージ', source: '同じ入力のファイル' }
@@ -82,6 +82,7 @@ function CompareTable({ data, onlyDiffers }: { data: Comparison; onlyDiffers: bo
 
 /** 選んだ結果どうしの比べ (同じ一式か同じ入力の結果だけ) */
 export function ComparePage() {
+  const shortIn = useShortPathsIn()
   const api = useApi()
   const [params] = useSearchParams()
   const ids = (params.get('ids') ?? '').split(',').filter(Boolean)
@@ -119,7 +120,7 @@ export function ComparePage() {
                 </Link>
                 <span className="ml-2 text-xs text-ink-3">
                   {result.bundle?.name} /{' '}
-                  <span title={result.source ?? undefined}>{shortPathsIn(result.source)}</span>
+                  <span title={result.source ?? undefined}>{shortIn(result.source)}</span>
                 </span>
               </li>
             ))}

@@ -17,7 +17,7 @@ import {
 } from '../../lib/policy'
 import { useStage } from '../../lib/stage'
 import { BatchCard } from './PolicyResults'
-import { shortPath } from '../../lib/format'
+import { useShortPath } from '../../lib/useShortPath'
 
 /** 範囲の並び (null は制限なし) の見せ方 */
 function bounds(values: (number | null)[] | null | undefined): string {
@@ -134,6 +134,7 @@ function ActCard({ id, spec }: { id: string; spec: PolicySpec }) {
 
 /** 方策の一式の画面 */
 export function PolicyPage() {
+  const short = useShortPath()
   const api = useApi()
   const { id = '' } = useParams()
   const navigate = useNavigate()
@@ -168,7 +169,7 @@ export function PolicyPage() {
         title={data.name}
         subtitle={
           <span className="font-mono" title={data.path}>
-            {shortPath(data.path)}
+            {short(data.path)}
           </span>
         }
         breadcrumb={<Crumbs items={[{ to: '/policies', label: '方策パッケージ' }]} />}

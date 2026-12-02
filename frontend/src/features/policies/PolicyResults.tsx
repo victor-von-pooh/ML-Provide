@@ -11,7 +11,7 @@ import { Button, Card, ErrorBox, PageHeader, Spinner } from '../../components/co
 import { Crumbs, PageStatus } from '../../components/ui'
 import { STATUS_LABELS } from '../../lib/policy'
 import { useStage } from '../../lib/stage'
-import { shortPathsIn } from '../../lib/format'
+import { useShortPathsIn } from '../../lib/useShortPath'
 
 // 表の 1 ページの行の数
 const PAGE = 50
@@ -57,6 +57,7 @@ export function PolicyResultList({
   results: PolicyResult[]
   showPolicy: boolean
 }) {
+  const shortIn = useShortPathsIn()
   if (results.length === 0) return <p className="text-sm text-ink-3">まだ結果がありません.</p>
   return (
     <ul className="flex flex-col divide-y divide-line">
@@ -72,7 +73,7 @@ export function PolicyResultList({
             <span className="ml-2 text-xs text-ink-3">{result.policy.name}</span>
           )}
           <div className="truncate text-xs text-ink-3" title={result.source}>
-            {shortPathsIn(result.source)}
+            {shortIn(result.source)}
           </div>
           <div className="text-xs text-ink-2">
             {result.rows.toLocaleString()} 件 /{' '}
@@ -257,6 +258,7 @@ function ActionsTable({ id }: { id: string }) {
 
 /** 方策の結果の画面 (守りの結果ごとの件数と 1 件ずつの表) */
 export function PolicyResultPage() {
+  const shortIn = useShortPathsIn()
   const api = useApi()
   const { id = '' } = useParams()
   const navigate = useNavigate()
@@ -302,7 +304,7 @@ export function PolicyResultPage() {
           <span>
             {data.created_at && new Date(data.created_at).toLocaleString()} ·{' '}
             <span className="font-mono" title={data.source}>
-              {shortPathsIn(data.source)}
+              {shortIn(data.source)}
             </span>
           </span>
         }

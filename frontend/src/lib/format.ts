@@ -102,25 +102,32 @@ export function formatValue(value: unknown, probability = false): string {
 }
 
 /**
- * ホームの下 (/Users/名前, /home/名前. /Users/Shared は除く) を ~ にした短いパス. 全体のパスは
- * title などで見せる. 名前は / 以外の何でもよい (空白を含む名前も 1 つの名前)
+ * ホームの下を ~ にした短いパス. 全体のパスは title などで見せる
+ *
+ * ホームはサーバー (backend) が動いている利用者のホームで, `/api/info` の `home` から受け取る.
+ * まだ受け取っていないか受け取れないとき (home が無い) は, 間違って縮めないよう全体のパスのまま
  */
-export function shortPath(path: string | null | undefined): string {
+export function shortPath(path: string | null | undefined, home?: string | null): string {
   if (!path) return ''
-  const match = /^\/(?:Users|home)\/([^/]+)(?=\/|$)/.exec(path)
-  if (match === null || match[1] === 'Shared') return path
-  return `~${path.slice(match[0].length)}`
+  if (!home || home === '/') return path
+  const root = home.endsWith('/') ? home.slice(0, -1) : home
+  if (path === root) return '~'
+  if (path.startsWith(`${root}/`)) return `~${path.slice(root.length)}`
+  return path
 }
 
 /**
- * 文の中のパスを shortPath で縮めた文 (結果の出どころの文など, 値を分けられない文のため).
- * 文の途中では名前の終わりが分からないので, 名前の後に / が続くパスだけを縮める (名前の末尾の
- * 空白は名前と見なさない. 後に続く別のパスまでを名前と取り違えないため)
+ * 文の中のホームの下のパスを ~ にした文 (結果の出どころの文など, 値を分けられない文のため)
+ *
+ * 文の中の, 空白や括弧の直後から始まるホームのパスだけを縮める. home が無ければそのまま返す
  */
-export function shortPathsIn(text: string | null | undefined): string {
+export function shortPathsIn(text: string | null | undefined, home?: string | null): string {
   if (!text) return ''
-  return text.replace(
-    /(^|[\s(])(\/(?:Users|home)\/[^/()]*[^/()\s]\/)/g,
-    (_, head: string, home: string) => `${head}${shortPath(home)}`,
+  if (!home || home === '/') return text
+  const root = (home.endsWith('/') ? home.slice(0, -1) : home).replace(
+    /[.*+?^${}()|[\]\\]/g,
+    '\\$&',
   )
+  const pattern = new RegExp(`(^|[\\s(「"'])${root}(?=/|$|[\\s)」"'])`, 'g')
+  return text.replace(pattern, (_, head: string) => `${head}~`)
 }
