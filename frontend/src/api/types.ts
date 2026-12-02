@@ -1183,6 +1183,8 @@ export interface Result {
   brief?: Brief | null
   /** 一式の元の実験の結果の良し悪しの判定 (たどれない一式は判定できない. 無い前の API は null 扱い) */
   experiment_verdict?: RunVerdict | null
+  /** 元の実験を作ったジョブの識別子 (元の実験をたどれない結果と, 識別子の無い実験から作った結果は null) */
+  job?: string | null
   explanation?: Explanation | null
   /** 結果の形の版 (表に収まらない中身があれば 2) */
   format_version?: number
