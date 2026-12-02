@@ -70,7 +70,7 @@ describe('外れ方の確認の分ける列', () => {
 
     // 保存も確かめたときの列で
     vi.spyOn(window, 'confirm').mockReturnValue(true)
-    fireEvent.click(screen.getByRole('button', { name: '推論パッケージに保存する' }))
+    fireEvent.click(screen.getByRole('button', { name: '推論パッケージに反映する' }))
     await waitFor(() =>
       expect(remeasure).toHaveBeenLastCalledWith('r1', true, undefined, undefined, 'shop'),
     )

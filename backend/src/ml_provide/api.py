@@ -3601,7 +3601,7 @@ def remeasure_result(
     result_id: str
         結果の id
     body: RemeasureRequest
-        write (一式に保存するか), horizon (何段も先の外れ方も測る段の
+        write (一式に反映するか), horizon (何段も先の外れ方も測る段の
         数), time (予測を始める時刻の列), groups (外れ方を種類ごとに
         分けて測る列. 回帰と予測の一式だけ)
 
@@ -3675,7 +3675,7 @@ def remeasure_result(
     if copied:
         view["sentences"] = [
             "学習の実験の中の推論パッケージは書き換えず, 推論の段階の保存先にコピーして"
-            "から保存しました (この推論パッケージの登録はコピーした方を指します)",
+            "から反映しました (この推論パッケージの登録はコピーした方を指します)",
             *view["sentences"],
         ]
 

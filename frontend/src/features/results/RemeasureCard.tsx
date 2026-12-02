@@ -7,9 +7,9 @@ import type { Remeasure, Result } from '../../api/types'
 import { Button, Card, ErrorBox, FieldError } from '../../components/common'
 import { useStage } from '../../lib/stage'
 
-/** 保存する前の確かめ (登録した場所のファイルを書き換えるため) */
+/** 反映する前の確かめ (登録した場所のファイルを書き換えるため) */
 const SAVE_CONFIRM =
-  '推論パッケージの外れ方の記録を, この実績で測り直したものに書き換えます. 登録した場所の inference.yaml を書き換えます. 学習の実験の中の推論パッケージは実験を書き換えず, 推論の段階の保存先にコピーしてから保存します. 推論パッケージの画面で作ったときの記録に戻せます. 保存しますか'
+  '推論パッケージの外れ方の記録を, この実績で測り直したものに書き換えます. 登録した場所の inference.yaml を書き換えます. 学習の実験の中の推論パッケージは実験を書き換えず, 推論の段階の保存先にコピーしてから反映します. 推論パッケージの画面で作ったときの記録に戻せます. 反映しますか'
 
 /** 測り直しの入力 (何段先までと時刻の列, 分ける列. 測らなければ空) */
 interface Inputs {
@@ -35,7 +35,7 @@ export function RemeasureCard({
   const client = useQueryClient()
   const { onProgressChange } = useStage()
   // 最後に終わった確かめか保存の結果と, そのときの段の数と時刻の列
-  // (保存は確かめたときの入力で行う)
+  // (反映は確かめたときの入力で行う)
   const [shown, setShown] = useState<{ view: Remeasure; inputs: Inputs } | null>(null)
   // 何段も先の外れ方 (何段も先まで予測できる一式だけ. 空なら測らない)
   const columns = result.columns ?? []
@@ -102,7 +102,7 @@ export function RemeasureCard({
               disabled={busy}
               onClick={() => window.confirm(SAVE_CONFIRM) && save.mutate(shown.inputs)}
             >
-              {save.isPending ? '保存しています…' : '推論パッケージに保存する'}
+              {save.isPending ? '反映しています…' : '推論パッケージに反映する'}
             </Button>
           )}
         </>
@@ -199,7 +199,7 @@ export function RemeasureCard({
         <p className="text-sm text-ink-3">
           意思決定は推論パッケージを作るときに測った予測の外れ方 (確率の当たり具合) を前提にします.
           この入力の実際の値で, その記録がまだ当たっているかを確認し,
-          外れていれば測り直して推論パッケージに保存できます.
+          外れていれば測り直して推論パッケージに反映できます.
         </p>
       )}
       {view && (
@@ -213,8 +213,8 @@ export function RemeasureCard({
       <p role="status" aria-label="外れ方の確認の状態" className="mt-2 text-xs text-ink-3">
         {view &&
           (view.written
-            ? `推論パッケージに保存しました${view.copied_to ? ` (学習の実験は変えず, 推論の段階の保存先にコピーした推論パッケージ ${view.copied_to} に保存し, この推論パッケージの登録をコピーした方に移しました)` : ''}. これからの推論と決め直しで使います (この結果の意思決定は決め直すと変わります. 推論パッケージの画面で作ったときの記録に戻せます).`
-            : '確認しただけで, 推論パッケージは変えていません. 測った実績で方針をバックテストすると良く見えすぎるので, 保存した後は別の期間の実績で確かめてください.')}
+            ? `推論パッケージに反映しました${view.copied_to ? ` (学習の実験は変えず, 推論の段階の保存先にコピーした推論パッケージ ${view.copied_to} に反映し, この推論パッケージの登録をコピーした方に移しました)` : ''}. これからの推論と決め直しで使います (この結果の意思決定は決め直すと変わります. 推論パッケージの画面で作ったときの記録に戻せます).`
+            : '確認しただけで, 推論パッケージは変えていません. 測った実績で方針をバックテストすると良く見えすぎるので, 反映した後は別の期間の実績で確かめてください.')}
       </p>
     </Card>
   )
