@@ -31,7 +31,10 @@ for name in ml_quest.EXAMPLES:
     if (ml_quest.active_value(base, f"{ml_quest.PART}.method") == "scratch"
             and ml_quest.active_value(base, f"{ml_quest.PART}.task") == "forecasting"):
         break
-problem = {**base, "name": "総菜の問題"}
+else:
+    raise SystemExit("一から学習する時系列の予測の見本がありません")
+problem = copy.deepcopy(base)
+problem["name"] = "総菜の問題"
 for key, value in (
     ("information.columns", ["date", "shop", "sales"]),
     ("ml.parts.0.series_by", ["shop"]),
@@ -47,7 +50,8 @@ for key, value in (
 ml_quest.save_problem(problem, sys.argv[1])
 
 # 受け持ちを作る (画像) にした問題の設定 (推論の結論はまだ扱わない)
-other = {**copy.deepcopy(base), "name": "総菜の問題"}
+other = copy.deepcopy(base)
+other["name"] = "総菜の問題"
 other["ml"]["parts"] = [{}]
 for key in ("decision", "basis", "current"):
     other["action"].pop(key, None)

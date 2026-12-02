@@ -1001,7 +1001,8 @@ def test_ready_group_result(tmp_path: Path, client: TestClient) -> None:
     # 群に分けた写真で求めた遠さの上限 (版 17). 同じ写真は遠くない
     assert summary["far"]["rows"] == 0
     assert [row["rows"] for row in summary["far"]["groups"]] == [0, 0]
-    # 文は ML-Inference が返すので写さず, 文が出ていることを確かめる
+    # 遠い行が無い分岐は, 上の遠い行の数 (0) と群ごとの数で確かめた. 文は ML-Inference が
+    # 返すので写さず, その分岐の文が出ていることを確かめる
     assert result["sentences"][2]
     assert result["grouping"]["far"]["quantile"] == 0.99
     rows = client.get(
