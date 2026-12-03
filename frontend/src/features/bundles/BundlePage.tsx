@@ -2040,7 +2040,7 @@ function UncertaintyText({ summary }: { summary: UncertaintySummary }) {
         `. 何段も先の予測誤差は ${summary.steps_measured} 段目まで段ごと`}
       {!!summary.horizon &&
         !summary.steps_measured &&
-        `. 何段も先の予測誤差は ${summary.horizon} 段先まで測ろうとしましたが, エラーが少なく測れませんでした`}
+        `. 何段も先の予測誤差は ${summary.horizon} 段先まで測ろうとしましたが, 測れる行が少なく測れませんでした`}
       {summary.groups &&
         `. ${summary.groups.column ?? '-'} ごとに ${summary.groups.count} 種類で測りました (20 行より少ない種類は全ての行の予測誤差)`}
     </>
