@@ -69,7 +69,7 @@ def read_input(
     ValueError
         読めない場合
     """
-    # 読めない場合だけ, 中の例外の文 (英語) を出さずに確かめ方を添える
+    # 読めない場合だけ, 中の例外の文 (英語) を出さずに確認の方法を添える
     # (無い場所とディレクトリの文はそのまま)
     try:
         data = ml_inference.read_source(bundle, path, options)

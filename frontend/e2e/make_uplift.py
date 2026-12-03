@@ -341,7 +341,7 @@ def write_uplift_run(
         encoding="utf-8"
     )
 
-    # 行ごとの効果, 効果の決め方, レシピの写し, 評価と曲線
+    # 行ごとの効果, 効果の決め方, レシピのコピーし, 評価と曲線
     tables = []
     for split, part in splits.items():
         part.update(estimate(model, part["x"], learner))

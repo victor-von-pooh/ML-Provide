@@ -57,7 +57,7 @@ def problem_file(text: str) -> Path:
     Parameters
     ----------
     text: str
-        problem.yaml か, それを持つディレクトリ (~ から書ける)
+        problem.yaml か, それが入ったディレクトリ (~ から書ける)
 
     Returns
     ----------
