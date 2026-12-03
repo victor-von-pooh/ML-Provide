@@ -49,7 +49,7 @@ export class ApiError extends Error {
   }
 }
 
-/** 誤りの応答から画面の文を作る (本文が JSON でなければ状態の番号と文) */
+/** エラーの応答から画面の文を作る (本文が JSON でなければ状態の番号と文) */
 async function readError(response: Response): Promise<string> {
   const body: unknown = await response.json().catch(() => undefined)
   return errorText(response.status, response.statusText, body)
@@ -69,7 +69,7 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return (await response.json()) as T
 }
 
-/** 殻で選んだ問題の識別子の検索の文 (選んでいなければ空) */
+/** ML-Studio で選んだ問題の識別子の検索の文 (選んでいなければ空) */
 const projectQuery = (project: string | null): string =>
   project ? `?project=${encodeURIComponent(project)}` : ''
 
@@ -79,7 +79,7 @@ const json = (method: string, body: unknown): RequestInit => ({
 })
 
 /**
- * API の頭 (単独では `/api`, 殻の下では `/api/infer`) の下に送る呼び出しの一式を作る
+ * API の頭 (単独では `/api`, ML-Studio に載せたときは `/api/infer`) の下に送る呼び出しの一式を作る
  *
  * @param base - API の頭 (末尾の `/` は無し)
  */
@@ -89,12 +89,12 @@ export function createApi(base: string) {
     browse: (path: string) => request<Listing>(`${base}/browse?path=${encodeURIComponent(path)}`),
     bundles: () => request<Bundle[]>(`${base}/bundles`),
     bundle: (id: string) => request<Bundle>(`${base}/bundles/${id}`),
-    /** 一式を場所で登録する (problem は殻で選んだ問題の識別子. 渡せば登録と同時につなぐ) */
+    /** 一式を場所で登録する (problem は ML-Studio で選んだ問題の識別子. 渡せば登録と同時につなぐ) */
     registerBundle: (path: string, name?: string, problem?: string) =>
       request<Bundle>(`${base}/bundles`, json('POST', { path, name, problem })),
     createBundle: (body: BundleCreateBody) =>
       request<Bundle>(`${base}/bundles/create`, json('POST', body)),
-    /** 殻で選んだ問題を, 学習の結果から作る一式につなげるか */
+    /** ML-Studio で選んだ問題を, 学習の結果から作る一式につなげるか */
     projectProblem: (project: string) =>
       request<ProjectProblem>(`${base}/project-problem${projectQuery(project)}`),
     /** 選んだ問題に推論パッケージが無ければ, 学習した最も新しい実験の推論パッケージを登録する */
@@ -103,7 +103,7 @@ export function createApi(base: string) {
         `${base}/problems/${encodeURIComponent(project)}/bundle`,
         json('POST', {}),
       ),
-    /** 殻で選んだ問題の推論の段階の進み */
+    /** ML-Studio で選んだ問題の推論の段階の進み */
     progress: (project: string) =>
       request<StageProgress>(`${base}/progress?problem=${encodeURIComponent(project)}`),
     readyPreview: (library: string, model: string, weights: string) =>
@@ -112,7 +112,7 @@ export function createApi(base: string) {
       ),
     createReadyBundle: (body: ReadyCreateBody) =>
       request<Bundle>(`${base}/bundles/ready`, json('POST', body)),
-    /** 実験の一覧 (project は殻で選んだ問題の識別子. 渡せばそのプロジェクトの実験だけ) */
+    /** 実験の一覧 (project は ML-Studio で選んだ問題の識別子. 渡せばそのプロジェクトの実験だけ) */
     experiments: (project: string | null = null) =>
       request<ExperimentList>(`${base}/experiments${projectQuery(project)}`),
     policyExperiments: (project: string | null = null) =>
@@ -128,7 +128,7 @@ export function createApi(base: string) {
     restoreUncertainty: (id: string) =>
       request<Bundle>(`${base}/bundles/${id}/restore-uncertainty`, json('POST', {})),
     deleteBundle: (id: string) => request<void>(`${base}/bundles/${id}`, { method: 'DELETE' }),
-    /** つないだ問題の設定 (project は殻で選んだ問題の識別子. 一式の上に候補が無い場合の候補) */
+    /** つないだ問題の設定 (project は ML-Studio で選んだ問題の識別子. 一式の上に候補が無い場合の候補) */
     bundleProblem: (id: string, project: string | null = null) =>
       request<ProblemState>(`${base}/bundles/${id}/problem${projectQuery(project)}`),
     linkProblem: (id: string, path: string | null, project: string | null = null) =>
@@ -157,7 +157,7 @@ export function createApi(base: string) {
           | { type: 'treat'; budget: number }
           | { type: 'price'; candidates: number[]; max_change: number }
           | { type: 'order'; shortage_cost: number; holding_cost: number; max_order: number }
-        /** 並べるの一式の利用者 (書いた値), 件数, 前に反応した品物の表と正解の反応の表 */
+        /** ランキングの一式の利用者 (書いた値), 件数, 前に反応した品物の表と正解の反応の表 */
         users?: string[]
         k?: number
         seen?: string
@@ -257,13 +257,13 @@ export function createApi(base: string) {
 /** 呼び出しの一式の型 */
 export type Api = ReturnType<typeof createApi>
 
-/** 単独の頭 `/api` の一式 (根の部品の外の既定. 画面の部品は useApi を使う) */
+/** 単独の頭 `/api` の一式 (ルートの部品の外の既定. 画面の部品は useApi を使う) */
 export const api: Api = createApi('/api')
 
-/** 根の部品が決めた API の頭の呼び出しの一式 */
+/** ルートの部品が決めた API の頭の呼び出しの一式 */
 export const ApiContext = createContext<Api>(api)
 
-/** 根の部品が決めた API の頭の呼び出しの一式を使う */
+/** ルートの部品が決めた API の頭の呼び出しの一式を使う */
 export function useApi(): Api {
   return useContext(ApiContext)
 }

@@ -84,31 +84,31 @@ MAX_SAMPLES = 1000
 MAX_SAMPLE_VALUES = 100_000_000
 
 # 画面で作る一式の手順の回数の上限 (拡散の学習の時刻の数の既定と同じ.
-# 回数ごとにモデルを件数分呼ぶので, 作るときの確かめが長く止まらないように)
+# 回数ごとにモデルを件数分呼ぶので, 作るときの確認が長く止まらないように)
 MAX_PROCEDURE_STEPS = 1000
 
-# 雑音だけの一式を作るときの形の誤りに添える案内
+# 雑音だけの一式を作るときの形のエラーに添える案内
 NOISE_SHAPE_HINT = (
     "ノイズだけの推論パッケージでは, 出力の形の欄の「1 件の形」が, モデルの定義の"
     "手順の中身の入力の形 (先頭の件数の次元を除く) と合うかを見直して"
     "ください"
 )
 
-# 雑音だけの一式を作るときに ML-Inference が確かめで作る件数
+# 雑音だけの一式を作るときに ML-Inference が確認で作る件数
 CHECK_SAMPLES = 2
 
-# 並べるの一式で, 利用者ごとに並べる件数の上限
+# ランキングの一式で, 利用者ごとに並べる件数の上限
 MAX_RANK_K = 1000
 
-# 並べるの一式で, 一度に書く表の行 (利用者の数 × 並べる件数) の上限
+# ランキングの一式で, 一度に書く表の行 (利用者の数 × 並べる件数) の上限
 # (結果の表を 1 つの CSV に書き, 画面で読み直すため)
 MAX_RANK_ROWS = 1_000_000
 
-# 並べるの一式で読む前の反応と正解の反応の表の行の上限 (書く表の行の上限と
+# ランキングの一式で読む前の反応と正解の反応の表の行の上限 (書く表の行の上限と
 # 同じ. 利用者ごとの品物の集合を記憶に持つため)
 MAX_REACTION_ROWS = MAX_RANK_ROWS
 
-# 並べるの一式で読む表のファイルの拡張子と区切り
+# ランキングの一式で読む表のファイルの拡張子と区切り
 RANK_TABLES = {".csv": ",", ".tsv": "\t", ".parquet": None}
 
 # 群分けの結果で, 群ごとの代表の行を一度に求める件数の上限 (群の数 × 件数の
@@ -123,7 +123,7 @@ KEPT_CONCLUSIONS = frozenset({"table", "ranking", "cluster", "effect"})
 # 同じ value と distribution なので, 種類で見分ける)
 KEPT_KINDS = frozenset({"anomaly", "demand"})
 
-# 異常の度合いの一式で, 人の確かめに回す件数の上限 (確かめの待ち行列を 1 度に
+# 異常の度合いの一式で, 人の確認に回す件数の上限 (確認の待ち行列を 1 度に
 # 返す件数の上限)
 MAX_CAPACITY = 1000
 
@@ -133,13 +133,13 @@ MAX_BUDGET = 100_000
 # 値段の一式で, 値段の候補の数の上限 (候補ごとに全ての行を予測し直すため)
 MAX_CANDIDATES = 20
 
-# 並べるの一式だけに渡せる欄を, ほかの一式に渡したときの文
+# ランキングの一式だけに渡せる欄を, ほかの一式に渡したときの文
 RANK_ONLY = (
     "利用者の並び, 並べる件数, 前に反応したアイテムの表, 正解の反応の表は, "
     "ランキングの推論パッケージだけに渡せます"
 )
 
-# 予測と判断の列 (外れ方を分ける列にしない. 画面の結果の表の右に寄せる列
+# 予測と判断の列 (予測誤差を分ける列にしない. 画面の結果の表の右に寄せる列
 # と同じ)
 OWN_COLUMNS = frozenset({
     "index", "status", "reason", "step", "prediction", "confidence",
@@ -153,13 +153,13 @@ REMEASURE_INPUT = (
     "と何段も先の予測の結果は除く)"
 )
 
-# 分割の結果に列の効きと 1 行の理由を求めたときの文
+# 分割の結果に列の重要度と 1 行の理由を求めたときの文
 SPLIT_UNEXPLAINED = (
     "元のデータセットの分割の結果は前処理の前の列が無いので, 列の重要度と"
     "行ごとの理由を求めません"
 )
 
-# 推論の誤りとして画面に返す例外
+# 推論のエラーとして画面に返す例外
 USER_ERRORS = (
     ValueError, FileNotFoundError, KeyError, TypeError, yaml.YAMLError
 )
@@ -208,10 +208,10 @@ class PredictRequest(BaseModel):
     rules: Optional[dict[str, Any]] = None
     forecast: bool = False
     decision: Optional[dict[str, Any]] = None
-    # 並べるの一式の利用者 (書いた値), 件数, 前に反応した品物の表と正解の
+    # ランキングの一式の利用者 (書いた値), 件数, 前に反応した品物の表と正解の
     # 反応の表のファイル
     users: Optional[list[str]] = None
-    # 件数は整数だけ (型の誤りも 422 でなく理由付きの 400 で断るので, 受け
+    # 件数は整数だけ (型のエラーも 422 でなく理由付きの 400 で断るので, 受け
     # 取りでは型を決めない)
     k: Any = None
     seen: Optional[str] = None
@@ -238,7 +238,7 @@ class RemeasureRequest(BaseModel):
 
 def get_store(request: Request) -> Store:
     """
-    アプリの置き場を返す関数
+    アプリの保存場所を返す関数
 
     Parameters
     ----------
@@ -248,7 +248,7 @@ def get_store(request: Request) -> Store:
     Returns
     ----------
     store: Store
-        置き場
+        保存場所
     """
     store: Store = request.app.state.store
 
@@ -257,7 +257,7 @@ def get_store(request: Request) -> Store:
 
 def user_error(error: Exception) -> HTTPException:
     """
-    推論や一式の誤りを, 画面に出す 400 の例外にする関数
+    推論や一式のエラーを, 画面に出す 400 の例外にする関数
 
     Parameters
     ----------
@@ -267,9 +267,9 @@ def user_error(error: Exception) -> HTTPException:
     Returns
     ----------
     exception: HTTPException
-        400 の例外 (文は元の誤りの文)
+        400 の例外 (文は元のエラーメッセージ)
     """
-    # SpecError などの誤りの文をそのまま (登録されていない部品は起動の
+    # SpecError などのエラーメッセージをそのまま (登録されていない部品は起動の
     # 設定の案内付き)
     message = unit_hint(error) or str(error) or type(error).__name__
     exception = HTTPException(400, message)
@@ -300,7 +300,7 @@ def join_hints(*hints: Optional[str]) -> Optional[str]:
 
 def bundle_error(path: str, error: Exception) -> HTTPException:
     """
-    一式を読めない誤りを, 登録簿に無い手順の案内を添えて 400 にする関数
+    一式を読めないエラーを, 登録簿に無い手順の案内を添えて 400 にする関数
 
     Parameters
     ----------
@@ -425,7 +425,7 @@ def bundle_view(entry: dict[str, Any]) -> dict[str, Any]:
 @router.get("/info")
 def get_info(request: Request) -> dict[str, Any]:
     """
-    ML-Inference の版と結論の決め方の項目を返す関数
+    ML-Inference のバージョンと結論の決め方の項目を返す関数
 
     Parameters
     ----------
@@ -435,7 +435,7 @@ def get_info(request: Request) -> dict[str, Any]:
     Returns
     ----------
     info: dict[str, Any]
-        version, rule_keys, result_version (読める結果の形の版まで),
+        version, rule_keys, result_version (読める結果の形のバージョンまで),
         procedures (繰り返しの手順の登録簿), procedure_modules (起動の
         設定で読んだ手順のモジュール), unit_modules (起動の設定で読んだ
         部品のモジュールと登録した部品の名前), max_samples (雑音だけの
@@ -534,10 +534,10 @@ def list_bundles(request: Request) -> list[dict[str, Any]]:
     Returns
     ----------
     bundles: list[dict[str, Any]]
-        登録と説明 (新しい順). problem_id はつないだ問題が置き場の
+        登録と説明 (新しい順). problem_id はつないだ問題が保存場所の
         <識別子>/problem.yaml なら識別子, problem_ids は出どころ (登録の
         場所, 写した元, 作った重みの実験) を出力先に持つプロジェクトを記録した問題の設定の
-        識別子 (殻で選んだ問題で絞るため)
+        識別子 (ML-Studio で選んだ問題で絞るため)
     """
     # experiments はこの api を読むので, 関数の中で読む
     from ml_provide.experiments import known_projects, origin_ids
@@ -558,7 +558,8 @@ def problem_extra(
     request: Request, origin: dict[str, str], problem: Optional[str]
 ) -> tuple[dict[str, str], Optional[str]]:
     """
-    登録する一式に殻で選んだ問題をつなぐ登録の項目と, 理由の文を返す関数
+    登録する一式に ML-Studio で選んだ問題をつなぐ登録の項目と, 理由の文を
+    返す関数
 
     Parameters
     ----------
@@ -590,7 +591,7 @@ def problem_extra(
             Path(origin["path"]), problem, request.app.state.problems_dir
         )
         # つながず, 出どころもその問題の実験でなければ, 絞った一覧に出ない
-        # (置き場を読めなくても登録は残し, 添える文だけを省く)
+        # (保存場所を読めなくても登録は残し, 添える文だけを省く)
         try:
             projects = known_projects(request.app.state.problems_dir)
             listed = problem in origin_ids({**origin, **extra}, projects)
@@ -620,8 +621,8 @@ def register_bundle(
     request: Request
         リクエスト
     body: BundleRegister
-        一式のディレクトリと名前と, つなぐ問題の識別子 (problem. 殻で選んだ
-        問題の実験から登録するとき)
+        一式のディレクトリと名前と, つなぐ問題の識別子 (problem. ML-Studio で
+        選んだ問題の実験から登録するとき)
 
     Returns
     ----------
@@ -657,7 +658,7 @@ def register_bundle(
 @router.post("/bundles/create", status_code=201)
 def create_bundle(request: Request, body: BundleCreate) -> dict[str, Any]:
     """
-    モデルの定義, データセット, 実験から置き場に一式を作って登録する関数
+    モデルの定義, データセット, 実験から保存場所に一式を作って登録する関数
 
     Parameters
     ----------
@@ -665,8 +666,8 @@ def create_bundle(request: Request, body: BundleCreate) -> dict[str, Any]:
         リクエスト
     body: BundleCreate
         名前, 定義, データセット (省くか空なら雑音だけの一式), 重みか実験,
-        つなぎ方, 結論の既定値, 版 2 のデータセットの 1 件の扱い (items),
-        つなぐ問題の識別子 (problem. 殻で選んだ問題)
+        つなぎ方, 結論の既定値, バージョン 2 のデータセットの 1 件の扱い
+        (items), つなぐ問題の識別子 (problem. ML-Studio で選んだ問題)
 
     Returns
     ----------
@@ -680,8 +681,8 @@ def create_bundle(request: Request, body: BundleCreate) -> dict[str, Any]:
     """
     # 見本を推論できることまで ML-Inference が確かめる
     # (データセットを省くと雑音だけの一式. 要る欄は ML-Inference が確かめる)
-    # 雑音だけの一式は作るときの確かめで 2 件を作るので, 推論と同じ上限を
-    # 先に当てる (データセットのある一式の確かめの件数は ML-Inference 次第)
+    # 雑音だけの一式は作るときの確認で 2 件を作るので, 推論と同じ上限を
+    # 先に当てる (データセットのある一式の確認の件数は ML-Inference 次第)
     dataset = (body.dataset or "").strip()
     shape = (body.output_options or {}).get("shape")
     if not dataset and isinstance(shape, list) and shape and all(
@@ -693,7 +694,7 @@ def create_bundle(request: Request, body: BundleCreate) -> dict[str, Any]:
             f"{CHECK_SAMPLES} 件が値の数の上限 {MAX_SAMPLE_VALUES:,} を"
             "超えます)"
         )
-    # 手順の回数の上限 (作るときの確かめと推論が長く止まらないように)
+    # 手順の回数の上限 (作るときの確認と推論が長く止まらないように)
     steps = (body.procedure or {}).get("steps")
     if isinstance(steps, int) and steps > MAX_PROCEDURE_STEPS:
         raise HTTPException(
@@ -715,9 +716,10 @@ def create_bundle(request: Request, body: BundleCreate) -> dict[str, Any]:
         )
     except Exception as error:
         exception = user_error(error)
-        # 雑音だけの一式の 1 件の形の誤り (output.shape の誤りと, モデルの
-        # 入力と形が合わない実行時の誤り) は, 画面の 1 件の形の欄へ案内
-        # (重みが定義と合わない誤り (state_dict) は形の欄では直らないので除く)
+        # 雑音だけの一式の 1 件の形のエラー (output.shape のエラーと, モデルの
+        # 入力と形が合わない実行時のエラー) は, 画面の 1 件の形の欄へ案内
+        # (重みが定義と合わないエラー (state_dict) は形の欄では直らないので
+        # 除く)
         detail = str(exception.detail)
         shaped = "output.shape" in detail or (
             (isinstance(error, RuntimeError) or "RuntimeError" in detail)
@@ -726,10 +728,10 @@ def create_bundle(request: Request, body: BundleCreate) -> dict[str, Any]:
         if not dataset and shaped:
             exception.detail = f"{exception.detail} ({NOISE_SHAPE_HINT})"
         raise exception from error
-    # 重みの出どころ (学習の実験) を残す (殻で選んだ問題の一覧の絞りで,
+    # 重みの出どころ (学習の実験) を残す (ML-Studio で選んだ問題の一覧の絞りで,
     # その問題の実験から作った一式を出どころで合わせるため)
-    # 殻で選んだ問題のつなぎは登録と同じ書き込みで足す (つなぎに失敗しても
-    # 登録は残り, 理由を返す)
+    # ML-Studio で選んだ問題のつなぎは登録と同じ書き込みで足す (つなぎに
+    # 失敗しても登録は残り, 理由を返す)
     made = {"made_from": str(Path(body.weights).expanduser().resolve())}
     extra, note = problem_extra(
         request, {"path": str(place.resolve()), **made}, body.problem
@@ -788,7 +790,7 @@ def create_ready_bundle(
     request: Request, body: ReadyCreate
 ) -> dict[str, Any]:
     """
-    学習しない既製のモデルの一式を置き場に作って登録する関数
+    学習しない既製のモデルの一式を保存場所に作って登録する関数
 
     Parameters
     ----------
@@ -880,7 +882,7 @@ def add_samples(request: Request) -> list[dict[str, Any]]:
             raise HTTPException(
                 500, f"見本を作れませんでした: {error}"
             ) from error
-        # 同じ場所か同じ名前の見本の登録は, 登録し直さない (置き場を移した
+        # 同じ場所か同じ名前の見本の登録は, 登録し直さない (保存場所を移した
         # 場合も重ねない)
         entries = store.read()
         registered = {item.get("path") for item in entries} | {
@@ -930,7 +932,7 @@ def get_bundle(request: Request, bundle_id: str) -> dict[str, Any]:
 @router.post("/bundles/{bundle_id}/restore-uncertainty")
 def restore_uncertainty(request: Request, bundle_id: str) -> dict[str, Any]:
     """
-    測り直した一式の外れ方を, 一式を作ったときの記録に戻す関数
+    測り直した一式の予測誤差を, 一式を作ったときの記録に戻す関数
 
     Parameters
     ----------
@@ -950,7 +952,7 @@ def restore_uncertainty(request: Request, bundle_id: str) -> dict[str, Any]:
         戻せる記録が無い場合と, 書けない場合は 400
     """
     # 推論と同じ鍵の中での保存 (測り直しと重ならないように). 学習の
-    # 実験の中の一式は, 保存と同じく置き場に写した方への保存
+    # 実験の中の一式は, 保存と同じく保存場所に写した方への保存
     find_bundle(request, bundle_id)
     store = get_store(request)
     with PREDICT_LOCK:
@@ -1128,7 +1130,7 @@ def rank_table(
     text: str, what: str, most: Optional[int] = None
 ) -> tuple[Path, pd.DataFrame]:
     """
-    並べるの一式に渡す表 (利用者, 前の反応, 正解の反応) のファイルを読む
+    ランキングの一式に渡す表 (利用者, 前の反応, 正解の反応) のファイルを読む
     関数
 
     Parameters
@@ -1136,7 +1138,7 @@ def rank_table(
     text: str
         ファイルの場所 (~ から書ける)
     what: str
-        誤りの文に使う表の呼び名
+        エラーメッセージに使う表の呼び名
     most: Optional[int] = None
         行の上限 (省くと決めない)
 
@@ -1192,7 +1194,7 @@ def rank_request(
     bundle: ml_inference.Bundle, body: PredictRequest
 ) -> dict[str, Any]:
     """
-    並べるの一式に渡す利用者, 件数, 前に反応した品物と正解の反応を確かめる
+    ランキングの一式に渡す利用者, 件数, 前に反応した品物と正解の反応を確かめる
     関数
 
     Parameters
@@ -1213,10 +1215,10 @@ def rank_request(
     Raises
     ----------
     HTTPException
-        並べるの一式でないのに並べるの欄を渡した場合, 利用者が無い場合,
+        ランキングの一式でないのにランキングの欄を渡した場合, 利用者が無い場合,
         件数が範囲の外の場合, 表が多すぎる場合は 400
     """
-    # 並べるの欄は並べるの一式だけ (他の一式の入力と混ぜない)
+    # ランキングの欄はランキングの一式だけ (他の一式の入力と混ぜない)
     given = (body.users is not None
              or (body.k is not None and not bundle.from_search)
              or body.seen is not None or body.truth is not None)
@@ -1297,13 +1299,13 @@ def ranking_meta(
     ranked: dict[str, Any]
 ) -> dict[str, Any]:
     """
-    並べるの結果に残す, 件数, 除いたか, 使った表と Recall@K と NDCG を
+    ランキングの結果に残す, 件数, 除いたか, 使った表と Recall@K と NDCG を
     まとめる関数
 
     Parameters
     ----------
     bundle: ml_inference.Bundle
-        並べるの一式
+        ランキングの一式
     result: dict[str, Any]
         ML-Inference の infer の結果 (frame は attrs に k を持つ)
     ranked: dict[str, Any]
@@ -1337,7 +1339,7 @@ def ranking_meta(
     return ranking
 
 
-# 1 枚の写真の結果に残す, 確からしさの上位の種類の数
+# 1 枚の写真の結果に残す, 確率の上位の種類の数
 TOP_CLASSES = 5
 
 
@@ -1357,7 +1359,7 @@ def top_classes(
     Returns
     ----------
     found: Optional[list[dict[str, Any]]]
-        種類の名前 (name) と確からしさ (probability) の並び (大きい順に
+        種類の名前 (name) と確率 (probability) の並び (大きい順に
         TOP_CLASSES まで. 同じ値は一式の種類の順). 画像か既製のモデルの
         分類の一式で, 1 行を予測でき, 種類ごとの確率の列がある結果だけ
         (他は None)
@@ -1487,7 +1489,7 @@ def predict(
     # 推論と結論 (1 つずつ)
     with PREDICT_LOCK:
         try:
-            # (並べるの一式だけに件数と前に反応した品物の表を渡す)
+            # (ランキングの一式だけに件数と前に反応した品物の表を渡す)
             extra: dict[str, Any] = {} if not ranked else {
                 "k": ranked["k"],
                 "seen": None if ranked["seen"] is None else ranked["seen"][1],
@@ -1554,7 +1556,7 @@ def predict(
     result_id, place = get_store(request).new_result_dir()
     meta = {k: v for k, v in result.items() if k != "frame"}
     # (表の出力, 並べる, 群分け, 異常の度合い, 効果, 値段, 需要の結果は
-    # infer の結論のまま. 表の出力の件数は数え直しても同じ件数. 並べるの
+    # infer の結論のまま. 表の出力の件数は数え直しても同じ件数. ランキングの
     # 利用者ごとの数え方, 群分けの群の要約と群の安定性, 異常の度合いと効果
     # の分布と上位の行, 値段の弾力性と実験の評価, 需要の分位点の要約と実験
     # の評価は件数だけの結論に無い中身)
@@ -1984,7 +1986,7 @@ def uplift_meta(bundle: Any) -> Optional[dict[str, Any]]:
         (binary か amount), k, learner (t_learner か s_learner). 効果の
         一式でなければ None
     """
-    # 一式の登録を消した後も結果の画面に曲線と決め方を出すための写し
+    # 一式の登録を消した後も結果の画面に曲線と決め方を出すためのコピー
     if not bundle.from_uplift:
         return None
     found = bundle.info["uplift"]
@@ -2016,11 +2018,11 @@ def grouping_meta(
     grouping: Optional[dict[str, Any]]
         k, columns (群を作る列), learned (学習のときの群の要約の行. 最後は
         全体), texts (値が全て文字の元の列. 読み直すときに文字で読む) と,
-        群の中心から遠い行の上限を持つ一式 (版 16 と 17) は far (上限の
-        写し), 既製の埋め込みの群分けの一式 (版 10 と 17) は photos (写真
-        の縮小画像を読める印. true). 群分けの一式でなければ None
+        群の中心から遠い行の上限を持つ一式 (バージョン 16 と 17) は far (上限の
+        コピー), 既製の埋め込みの群分けの一式 (バージョン 10 と 17) は photos
+        (写真の縮小画像を読める目印. true). 群分けの一式でなければ None
     """
-    # 一式を消した後も学習のときの群の大きさと比べるための写し
+    # 一式を消した後も学習のときの群の大きさと比べるためのコピー
     if not bundle.from_group:
         return None
     group = bundle.info["group"]
@@ -2030,7 +2032,7 @@ def grouping_meta(
         "learned": copy.deepcopy(list(group.get("summary") or [])),
         "texts": text_columns(frame),
     }
-    # 上限を持たない一式 (版 9 と 10) の結果は今までの形のまま
+    # 上限を持たない一式 (バージョン 9 と 10) の結果は今までの形のまま
     if group.get("far") is not None:
         grouping["far"] = copy.deepcopy(group["far"])
     # 写真を群に分けた結果だけが, 推論した写真の縮小画像を読める
@@ -2122,7 +2124,7 @@ def conclude_into(
     Raises
     ----------
     ValueError
-        決め方に誤りがある場合
+        決め方にエラーがある場合
     """
     # 列の出力でない結果は件数だけ (conclude をかけず, 配列は持ち越し)
     if not is_column(meta):
@@ -2140,7 +2142,7 @@ def conclude_into(
         "sentences": conclusion["sentences"], "rules": conclusion["rules"],
         "frame": conclusion["frame"],
     }
-    # 保留の行は決め方で変わるので, 数えていた確かめも数え直す
+    # 保留の行は決め方で変わるので, 数えていた確認も数え直す
     if "check" in meta and meta.get("check_target") and not meta.get(
         "forecast"
     ):
@@ -2314,7 +2316,7 @@ def decide_into(
     meta: dict[str, Any]
         result.yaml の中身
     bundle: ml_inference.Bundle
-        結果の一式 (外れ方を使う)
+        結果の一式 (予測誤差を使う)
     decision: Optional[dict[str, Any]]
         意思決定の決め方 (None で意思決定を外す)
 
@@ -2325,7 +2327,7 @@ def decide_into(
     Raises
     ----------
     ValueError
-        決め方に誤りがある場合
+        決め方にエラーがある場合
     """
     # 前の意思決定が足した列を除いた予測から決め直す (たどり直しの結果は
     # 古くなる)
@@ -2350,7 +2352,7 @@ def decide_into(
 
 class NewerResult(ValueError):
     """
-    知らない新しい版の結果を読んだ場合の誤り
+    知らない新しいバージョンの結果を読んだ場合のエラー
     """
 
 
@@ -2371,7 +2373,7 @@ def read_meta(place: Path) -> dict[str, Any]:
     meta = yaml.safe_load((place / "result.yaml").read_text(encoding="utf-8"))
     if not isinstance(meta, dict):
         raise ValueError(f"{place.name} の result.yaml が壊れています")
-    # 知らない新しい版の結果は読み違えずに停止
+    # 知らない新しいバージョンの結果は読み違えずに停止
     version = meta.get("format_version")
     version = 1 if version is None else version
     newest = ml_inference.RESULT_FORMAT_VERSION
@@ -2406,7 +2408,7 @@ def read_frame(place: Path, meta: dict[str, Any]) -> pd.DataFrame:
     # column_types より強く当てる型. 画面の都合: 状態, 理由, 判断は文字
     # (空を空の文字で出すため), 表の出力の種類の列は文字 (欠けた行の有無に
     # 依らず種類の値を文字で出すため), 群分けの文字の元の列は文字 (推論した
-    # ときの値のまま出すため). 引く都合: 並べるの利用者と品物は文字 (番号の
+    # ときの値のまま出すため). 引く都合: ランキングの利用者と品物は文字 (番号の
     # 表と同じく文字にして引くため). 結論の都合: 分類の予測は文字 (数字の
     # クラスも, 決め方のクラスの名前と合わせるため. 文の出力は下)
     text = meta.get("output_form") == "text"
@@ -2425,8 +2427,8 @@ def read_frame(place: Path, meta: dict[str, Any]) -> pd.DataFrame:
         for name in (meta.get("grouping") or {}).get("texts") or []:
             override[str(name)] = "text"
 
-    # 版 1 と 2 の補い: column_types に無い列だけに, このアプリが結果に
-    # 残した型を当てる (版 1 と 2 の結果は列の型を持たないため)
+    # バージョン 1 と 2 の補い: column_types に無い列だけに, このアプリが結果に
+    # 残した型を当てる (バージョン 1 と 2 の結果は列の型を持たないため)
     fallback: dict[str, str] = {}
     for column in columns:
         if column.get("type") != "category" and column.get("integer"):
@@ -2436,8 +2438,8 @@ def read_frame(place: Path, meta: dict[str, Any]) -> pd.DataFrame:
     if meta.get("output_form") == "cluster":
         fallback["group"] = "integer"
 
-    # 版の補い: 文の出力の予測は文字 (古い文の結果は tokens の列を持たない
-    # ので, 出力の形で補う. 全ての行が番号 1 つでも数にしないように)
+    # バージョンの補い: 文の出力の予測は文字 (古い文の結果は tokens の列を
+    # 持たないので, 出力の形で補う. 全ての行が番号 1 つでも数にしないように)
     if text:
         override["prediction"] = "text"
 
@@ -2447,7 +2449,8 @@ def read_frame(place: Path, meta: dict[str, Any]) -> pd.DataFrame:
         place, override_types=override, fallback_types=fallback
     )["frame"]
 
-    # 版の補い: 古い文の結果の予測した行の空の文は, 欠損と分けて空の文字に
+    # バージョンの補い: 古い文の結果の予測した行の空の文は, 欠損と分けて空の
+    # 文字に
     if (text and "tokens" not in frame.columns
             and "prediction" in frame.columns and "status" in frame.columns):
         frame["prediction"] = frame["prediction"].astype(object)
@@ -2476,7 +2479,7 @@ def result_view(
     meta: Optional[dict[str, Any]] = None
         読んだ result.yaml の中身 (省くと読む)
     store: Optional[Store] = None
-        登録の置き場 (一式の元の実験をたどる. 省くと推論したときの一式の
+        登録の保存場所 (一式の元の実験をたどる. 省くと推論したときの一式の
         場所だけでたどる)
 
     Returns
@@ -2624,7 +2627,7 @@ def find_result_meta(
     Raises
     ----------
     HTTPException
-        無い場合は 404, 新しい版の結果は 400, 読めない場合は 500
+        無い場合は 404, 新しいバージョンの結果は 400, 読めない場合は 500
     """
     place = get_store(request).result_dir(result_id)
     if place is None:
@@ -2749,7 +2752,7 @@ def has_grouping(meta: dict[str, Any]) -> bool:
 
 def has_far(meta: dict[str, Any]) -> bool:
     """
-    結果が群の中心から遠い行の印を持つかを返す関数
+    結果が群の中心から遠い行の目印を持つかを返す関数
 
     Parameters
     ----------
@@ -2759,10 +2762,10 @@ def has_far(meta: dict[str, Any]) -> bool:
     Returns
     ----------
     found: bool
-        群分けの結果で, 結論に遠い行の件数 (summary.far) があるか (版 16
-        と 17 の一式の結果)
+        群分けの結果で, 結論に遠い行の件数 (summary.far) があるか (バージョン
+        16 と 17 の一式の結果)
     """
-    # 予測の表の far の列は, 上限を持つ一式の結果だけが印の列
+    # 予測の表の far の列は, 上限を持つ一式の結果だけが目印の列
     found = is_cluster(meta) and (
         (meta.get("summary") or {}).get("far") is not None
     )
@@ -3117,8 +3120,8 @@ def artifact_file(place: Path, row: int) -> Path:
         配列の出力の結果でない場合, 行が無い場合, 推論しなかった行の
         場合は 404
     """
-    # 配列の記録の無い結果 (版 1) は読まずに断り, 他は read_result で
-    # 版を確かめ, artifact_path で結果の中に解決
+    # 配列の記録の無い結果 (バージョン 1) は読まずに断り, 他は read_result で
+    # バージョンを確かめ, artifact_path で結果の中に解決
     if not (read_meta(place).get("artifacts") or {}).get("form"):
         raise HTTPException(404, "この結果には配列の出力がありません")
     try:
@@ -3248,7 +3251,7 @@ def conclude_again(
     Raises
     ----------
     HTTPException
-        決め方に誤りがある場合は 400
+        決め方にエラーがある場合は 400
     """
     # 消した項目を除く (陽性のクラスを消したら, しきい値も消す)
     place = find_result(request, result_id)
@@ -3281,7 +3284,7 @@ def explain_result(request: Request, result_id: str) -> dict[str, Any]:
     Returns
     ----------
     view: dict[str, Any]
-        列の効き (explanation) を足した結果のまとめ
+        列の重要度 (explanation) を足した結果のまとめ
 
     Raises
     ----------
@@ -3456,9 +3459,9 @@ def decide_again(
     Raises
     ----------
     HTTPException
-        決め方に誤りがある場合は 400
+        決め方にエラーがある場合は 400
     """
-    # 一式の外れ方を使うので一式も読む
+    # 一式の予測誤差を使うので一式も読む
     place = find_result(request, result_id)
     require_column(read_meta(place))
     bundle = result_bundle(request, read_meta(place))
@@ -3596,7 +3599,7 @@ def remeasure_result(
     request: Request, result_id: str, body: RemeasureRequest
 ) -> dict[str, Any]:
     """
-    結果の入力 (目的の列を持つ) で, 一式の予測の外れ方を測り直す関数
+    結果の入力 (目的の列を持つ) で, 一式の予測の予測誤差を測り直す関数
 
     Parameters
     ----------
@@ -3605,8 +3608,8 @@ def remeasure_result(
     result_id: str
         結果の id
     body: RemeasureRequest
-        write (一式に反映するか), horizon (何段も先の外れ方も測る段の
-        数), time (予測を始める時刻の列), groups (外れ方を種類ごとに
+        write (一式に反映するか), horizon (何段も先の予測誤差も測る段の
+        数), time (予測を始める時刻の列), groups (予測誤差を種類ごとに
         分けて測る列. 回帰と予測の一式だけ)
 
     Returns
@@ -3652,9 +3655,9 @@ def remeasure_result(
         if source is None:
             raise HTTPException(400, REMEASURE_INPUT)
 
-        # 学習の実験の中の一式は書き換えず, 置き場に写した方への保存
+        # 学習の実験の中の一式は書き換えず, 保存場所に写した方への保存
         # (実験は書き換えないという ML-Found の約束). 登録を移すのは
-        # 保存できた後だけで, 失敗したら写しを消去
+        # 保存できた後だけで, 失敗したらコピーを消去
         copied = None
         target = Path(entry["path"])
         try:
@@ -3711,21 +3714,21 @@ def in_experiment(path: Path) -> bool:
 
 def copy_into_store(store: Store, entry: dict[str, Any]) -> Path:
     """
-    登録した一式を置き場に写す関数
+    登録した一式を保存場所に写す関数
 
     Parameters
     ----------
     store: Store
-        置き場
+        保存場所
     entry: dict[str, Any]
         一式の登録
 
     Returns
     ----------
     place: Path
-        写した一式のディレクトリ (置き場の bundles の下)
+        写した一式のディレクトリ (保存場所の bundles の下)
     """
-    # 一式の中の重みごとの写し (外の重みは絶対パスのまま)
+    # 一式の中の重みごとのコピー (外の重みは絶対パスのまま)
     _, place = store.new_bundle_dir()
     place.parent.mkdir(parents=True, exist_ok=True)
     shutil.copytree(entry["path"], place)

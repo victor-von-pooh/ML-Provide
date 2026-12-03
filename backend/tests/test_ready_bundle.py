@@ -31,17 +31,17 @@ from ml_provide.app import create_app
 # テストで使うトークン
 TOKEN = "test-token"
 
-# 作り物の出どころの種類の名前の表と前処理
+# ダミーの出どころの種類の名前の表と前処理
 CLASSES = ["cat", "dog", "bird"]
 PREPROCESS = {
     "resize": 10, "crop": 8, "interpolation": "bilinear",
     "mean": [0.5, 0.5, 0.5], "std": [0.5, 0.5, 0.5],
 }
 
-# 作り物の出どころの重みのファイルの名前
+# ダミーの出どころの重みのファイルの名前
 FILE = "tiny-0123abcd.pth"
 
-# 作り物のライセンスの情報 (pretrained_info の形. ネットワークを使わない)
+# ダミーのライセンスの情報 (pretrained_info の形. ネットワークを使わない)
 LICENSE = {
     "unit": "test.ProvideReadyNet", "model": "tiny", "hub_id": None,
     "revision": None, "pinned_revision": None, "license": None,
@@ -89,7 +89,7 @@ register_unit(ProvideReadyNet, name="test.ProvideReadyNet", overwrite=True)
 
 def tiny_weights(model: str, weights: str) -> dict[str, Any]:
     """
-    作り物の出どころの重みの説明を返す関数
+    ダミーの出どころの重みの説明を返す関数
 
     Parameters
     ----------
@@ -123,7 +123,7 @@ def client(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> Iterator[TestClient]:
     """
-    作り物の出どころを足し, 一時ディレクトリを置き場にしたクライアントを
+    ダミーの出どころを足し, 一時ディレクトリを保存場所にしたクライアントを
     作る関数
 
     Parameters
@@ -138,7 +138,7 @@ def client(
     client: Iterator[TestClient]
         トークン付きのクライアント
     """
-    # 出どころ, ライセンス, 重みの置き場を差し替える (ネットワークを使わない)
+    # 出どころ, ライセンス, 重みの保存場所を差し替える (ネットワークを使わない)
     monkeypatch.setitem(ml_inference.READY_LIBRARIES, "test", tiny_weights)
     monkeypatch.setattr(
         ready_module, "pretrained_info", lambda unit, params: dict(LICENSE)
@@ -183,7 +183,7 @@ def write_images(folder: Path) -> Path:
 
 def create_ready(client: TestClient, **extra: Any) -> Any:
     """
-    画面と同じ API で作り物の出どころの既製のモデルの一式を作る関数
+    画面と同じ API でダミーの出どころの既製のモデルの一式を作る関数
 
     Parameters
     ----------
@@ -208,7 +208,7 @@ def create_ready(client: TestClient, **extra: Any) -> Any:
 
 def test_ready_preview(client: TestClient) -> None:
     """
-    下見が種類の名前, 前処理, ライセンスの警告を返し, 誤りを理由付きで
+    下見が種類の名前, 前処理, ライセンスの警告を返し, エラーを理由付きで
     返すことを確かめる関数
 
     Parameters
@@ -220,7 +220,7 @@ def test_ready_preview(client: TestClient) -> None:
     ----------
     None
     """
-    # 出どころの一覧と下見 (DEFAULT は版の決まった名前に直る)
+    # 出どころの一覧と下見 (DEFAULT はバージョンの決まった名前に直る)
     assert "test" in client.get("/api/info").json()["ready_libraries"]
     response = client.get(
         "/api/ready/preview",
@@ -290,7 +290,7 @@ def test_ready_preview_unknown_license(
 
 def test_ready_bundle_flow(tmp_path: Path, client: TestClient) -> None:
     """
-    既製のモデルの一式を作って登録し, 説明と重みの置き場の有無を出し,
+    既製のモデルの一式を作って登録し, 説明と重みの保存場所の有無を出し,
     画像から種類の名前と確信度を推論することを確かめる関数
 
     Parameters
@@ -320,7 +320,7 @@ def test_ready_bundle_flow(tmp_path: Path, client: TestClient) -> None:
     assert len(record["sha256"]) == 64
     assert any("出どころから読み" in note for note in description["notes"])
 
-    # 置き場に重みのファイルを置くと, 覚えた説明でも置いたと出す
+    # 保存場所に重みのファイルを置くと, 覚えた説明でも置いたと出す
     place = Path(ready["weights_file"])
     assert place.name == FILE
     place.parent.mkdir(parents=True, exist_ok=True)
@@ -346,7 +346,7 @@ def test_ready_bundle_flow(tmp_path: Path, client: TestClient) -> None:
     ] == CLASSES
     assert all(0.5 < row["confidence"] <= 1 for row in predicted.values())
 
-    # 意思決定は使えない (データセットと外れ方の記録が無い)
+    # 意思決定は使えない (データセットと予測誤差の記録が無い)
     response = client.post(
         f"/api/bundles/{view['id']}/predict",
         json={"source": str(images), "decision": {"type": "triage"}},
@@ -355,7 +355,7 @@ def test_ready_bundle_flow(tmp_path: Path, client: TestClient) -> None:
     response = client.post(f"/api/results/{result['id']}/explain")
     assert response.status_code == 400
 
-    # 消すと置き場の一式も消える
+    # 消すと保存場所の一式も消える
     folder = Path(view["path"])
     assert client.delete(f"/api/bundles/{view['id']}").status_code == 204
     assert not folder.exists()
@@ -375,7 +375,7 @@ def test_ready_bundle_refuses(client: TestClient) -> None:
     ----------
     None
     """
-    # 決めておいたハッシュ値と違う重み, ハッシュ値の形の誤り, 無い重み
+    # 決めておいたハッシュ値と違う重み, ハッシュ値の形のエラー, 無い重み
     for extra, word in [
         ({"sha256": "0" * 64}, "hash"),
         ({"sha256": "abc"}, "64 文字"),
@@ -396,7 +396,7 @@ def test_ready_bundle_refuses(client: TestClient) -> None:
 
 class FakeResponse:
     """
-    open_url の応答の作り物 (決めた塊を返し, 尽きたら空)
+    open_url の応答のダミー (決めた塊を返し, 尽きたら空)
     """
 
     def __init__(
@@ -459,7 +459,7 @@ def use_fetch(
     monkeypatch: pytest.MonkeyPatch, answer: Any, file: str = FILE
 ) -> list[str]:
     """
-    作り物の出どころの重みを取りに行かせ, open_url と重みのファイルの名前を
+    ダミーの出どころの重みを取りに行かせ, open_url と重みのファイルの名前を
     差し替える関数
 
     Parameters
@@ -527,7 +527,7 @@ def test_ready_fetch_timeout(
     checkpoints = Path(torch.hub.get_dir()) / "checkpoints"
     assert list(checkpoints.iterdir()) == []
 
-    # 読み込みが途切れたもの (socket の上限) も同じ誤り
+    # 読み込みが途切れたもの (socket の上限) も同じエラー
     use_fetch(monkeypatch, FakeResponse([b"x", TimeoutError("timed out")]))
     response = create_ready(client)
     assert response.status_code == 502
@@ -539,7 +539,7 @@ def test_ready_fetch_network_error(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """
-    ネットワークの誤りと壊れた重みを 502 で断り, 重みを取れれば置き場に
+    ネットワークのエラーと壊れた重みを 502 で断り, 重みを取れれば保存場所に
     置いて作り, 次からは取りに行かないことを確かめる関数
 
     Parameters
@@ -559,7 +559,7 @@ def test_ready_fetch_network_error(
     assert response.status_code == 502
     assert "取れません" in response.json()["detail"]
 
-    # 途中で切れた応答 (OSError でない誤り) と, http への転送
+    # 途中で切れた応答 (OSError でないエラー) と, http への転送
     for answer in (
         FakeResponse([b"x", http.client.IncompleteRead(b"x", 10)]),
         FakeResponse([b"x"], url=f"http://example.com/{FILE}"),
@@ -581,7 +581,7 @@ def test_ready_fetch_network_error(
     assert list(checkpoints.iterdir()) == []
     assert client.get("/api/bundles").json() == []
 
-    # 名前のハッシュ値の頭と合う中身は置き場に置く
+    # 名前のハッシュ値の頭と合う中身は保存場所に置く
     content = b"tiny weights"
     file = f"tiny-{hashlib.sha256(content).hexdigest()[:8]}.pth"
     calls = use_fetch(monkeypatch, FakeResponse([content[:4], content[4:]]),
@@ -593,7 +593,7 @@ def test_ready_fetch_network_error(
     assert Path(ready["weights_file"]).read_bytes() == content
     assert calls == [f"https://example.com/{file}"]
 
-    # 置き場にあれば取りに行かない
+    # 保存場所にあれば取りに行かない
     response = create_ready(client)
     assert response.status_code == 201
     assert len(calls) == 1
@@ -608,7 +608,7 @@ def test_ready_fetch_refuses_plain_http(
     Parameters
     ----------
     monkeypatch: pytest.MonkeyPatch
-        置き場の差し替え
+        保存場所の差し替え
     tmp_path: Path
         一時ディレクトリ
 
@@ -616,7 +616,7 @@ def test_ready_fetch_refuses_plain_http(
     ----------
     None
     """
-    # 置き場に無いファイルを http で
+    # 保存場所に無いファイルを http で
     hub = torch.hub.get_dir()
     torch.hub.set_dir(str(tmp_path / "hub"))
     try:
@@ -759,7 +759,7 @@ def test_ready_issues_match(tmp_path: Path, client: TestClient) -> None:
     tmp_path: Path
         一時ディレクトリ
     client: TestClient
-        作り物の出どころを足したクライアント
+        ダミーの出どころを足したクライアント
 
     Returns
     ----------
@@ -865,15 +865,15 @@ def test_ready_vector_and_group_bundles(
 ) -> None:
     """
     既製のモデルの埋め込みの一式 (form="vector") と既製の埋め込みの群分けの
-    一式 (版 10) を, 登録, 一覧, 推論で誤りなく扱い, 読めない新しい版は
-    理由を出すことを確かめる関数
+    一式 (バージョン 10) を, 登録, 一覧, 推論でエラーなく扱い,
+    読めない新しいバージョンは理由を出すことを確かめる関数
 
     Parameters
     ----------
     tmp_path: Path
         一時ディレクトリ
     client: TestClient
-        作り物の出どころを足したクライアント
+        ダミーの出どころを足したクライアント
 
     Returns
     ----------
@@ -893,7 +893,7 @@ def test_ready_vector_and_group_bundles(
         assert response.status_code == 201, response.text
         ids[name] = response.json()["id"]
 
-    # 一覧の誤りの無い説明 (出力の形, 版, 出どころ)
+    # 一覧のエラーの無い説明 (出力の形, バージョン, 出どころ)
     views = {view["id"]: view for view in client.get("/api/bundles").json()}
     embedder = views[ids["embedder"]]
     group = views[ids["group"]]
@@ -932,7 +932,7 @@ def test_ready_vector_and_group_bundles(
     assert grouped["a_red.png"] != grouped["b_green.png"]
     assert grouped["b_green.png"] == grouped["c_blue.png"]
 
-    # 読めない新しい版の, 理由付きの登録の断りと一覧の理由
+    # 読めない新しいバージョンの, 理由付きの登録の断りと一覧の理由
     file = tmp_path / "group" / "inference.yaml"
     info = yaml.safe_load(file.read_text(encoding="utf-8"))
     file.write_text(
@@ -954,16 +954,16 @@ def test_ready_vector_and_group_bundles(
 
 def test_ready_group_result(tmp_path: Path, client: TestClient) -> None:
     """
-    既製の埋め込みの群分けの一式 (版 10) で写真を推論した結果が, 群の要約,
-    群の安定性, 群の代表の写真と群を作る列の記録を持ち, 読み直しても同じ
-    ことを確かめる関数
+    既製の埋め込みの群分けの一式 (バージョン 10) で写真を推論した結果が, 群の
+    要約, 群の安定性, 群の代表の写真と群を作る列の記録を持ち, 読み直しても
+    同じことを確かめる関数
 
     Parameters
     ----------
     tmp_path: Path
         一時ディレクトリ
     client: TestClient
-        作り物の出どころを足したクライアント
+        ダミーの出どころを足したクライアント
 
     Returns
     ----------
@@ -998,7 +998,7 @@ def test_ready_group_result(tmp_path: Path, client: TestClient) -> None:
     assert summary["stability"]["silhouette"] == 0.9
     assert "学習のグループの安定性" in result["sentences"][3]
 
-    # 群に分けた写真で求めた遠さの上限 (版 17). 同じ写真は遠くない
+    # 群に分けた写真で求めた遠さの上限 (バージョン 17). 同じ写真は遠くない
     assert summary["far"]["rows"] == 0
     assert [row["rows"] for row in summary["far"]["groups"]] == [0, 0]
     # 遠い行が無い分岐は, 上の遠い行の数 (0) と群ごとの数で確かめた. 文は ML-Inference が
@@ -1069,7 +1069,7 @@ def test_ready_group_photos(tmp_path: Path, client: TestClient) -> None:
     tmp_path: Path
         一時ディレクトリ
     client: TestClient
-        作り物の出どころを足したクライアント
+        ダミーの出どころを足したクライアント
 
     Returns
     ----------

@@ -29,20 +29,20 @@ export function ProblemCard({
   const { project, onProjectChange, onProgressChange } = useStage()
   const [path, setPath] = useState('')
   const link = useMutation({
-    // 外した後の候補にも殻の選びを使う
+    // 外した後の候補にも ML-Studio での選択を使う
     mutationFn: (target: string | null) => api.linkProblem(bundleId, target, project),
     onSuccess: (next) => {
       setPath('')
-      // 他の殻の選びで読んだ写しは古いので, 次に使うときに読み直す
+      // 他の ML-Studio での選択で読んだコピーは古いので, 次に使うときに読み直す
       client.invalidateQueries({ queryKey: ['bundle-problem', bundleId], refetchType: 'none' })
       client.setQueryData(['bundle-problem', bundleId, project], next)
-      // 殻の選びが替わった後の値も同じ (つないだ一式は殻の選びで変わらない)
+      // ML-Studio での選択が替わった後の値も同じ (つないだ一式は ML-Studio での選択で変わらない)
       if (next.problem_id !== null)
         client.setQueryData(['bundle-problem', bundleId, next.problem_id], next)
       client.invalidateQueries({ queryKey: ['bundles'] })
       client.invalidateQueries({ queryKey: ['progress'] })
-      // 置き場の別の問題をつないだら, 殻の選びをそれにする (同じ識別子と,
-      // 置き場の外の問題では知らせない)
+      // 保存場所の別の問題をつないだら, ML-Studio での選択をそれにする (同じ識別子と,
+      // 保存場所の外の問題では知らせない)
       if (next.problem_id !== null && next.problem_id !== project) {
         onProjectChange(next.problem_id)
       }

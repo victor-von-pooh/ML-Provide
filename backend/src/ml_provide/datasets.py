@@ -16,7 +16,7 @@ READ_ERRORS = (
 @router.get("/datasets/describe")
 def describe_dataset(path: str) -> dict[str, Any]:
     """
-    一式を作る画面のために, データセットの版とファイルの組の項目を返す
+    一式を作る画面のために, データセットのバージョンとファイルの組の項目を返す
     関数
 
     Parameters
@@ -27,7 +27,7 @@ def describe_dataset(path: str) -> dict[str, Any]:
     Returns
     ----------
     description: dict[str, Any]
-        path, format_version. 版 2 と版 3 なら ML-Inference の
+        path, format_version. バージョン 2 とバージョン 3 なら ML-Inference の
         describe_items の欄 (name, role, target, entries, splits, classes,
         normalized, items, problem)
 
@@ -36,7 +36,8 @@ def describe_dataset(path: str) -> dict[str, Any]:
     HTTPException
         dataset.yaml の無い場所は 404, 読めないデータセットは 400
     """
-    # 版だけを見て, 版 1 は make_bundle に任せる (列のデータセット)
+    # バージョンだけを見て, バージョン 1 は make_bundle に任せる (列の
+    # データセット)
     root = Path(path).expanduser().resolve()
     file = root / "dataset.yaml"
     if not file.is_file():
@@ -55,8 +56,8 @@ def describe_dataset(path: str) -> dict[str, Any]:
         }
         return description
 
-    # 版 2 と版 3 (と知らない版) は ML-Inference の説明 (ML-EDA の読み込み
-    # で確かめる)
+    # バージョン 2 とバージョン 3 (と知らないバージョン) は ML-Inference の説明
+    # (ML-EDA の読み込みで確かめる)
     try:
         found = ml_inference.describe_items(root)
     except READ_ERRORS as error:

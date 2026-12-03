@@ -4,7 +4,7 @@ import type { InputSource, ProcedureEntry, Procedure } from '../api/types'
 export const ARRAY_FORMS = ['mask', 'point_cloud', 'vector', 'image']
 
 /**
- * 一式を作る対話で選ばせない出力の形. 表 (table) は列の符号化が要り, 学習のスクリプト
+ * 一式を作るダイアログで選ばせない出力の形. 表 (table) は列の符号化が要り, 学習のスクリプト
  * (ML-Quest の表の生成の骨組み) が実験の中に作る一式を登録して使う
  */
 export const TRAINED_ONLY_FORMS = ['table']
@@ -28,7 +28,7 @@ export const SHORT_SOURCE_LABELS: Record<string, string> = {
 /** 雑音だけの一式で使える入力の出どころ (データの入力は無い) */
 export const NOISE_SOURCES = ['state', 'time']
 
-/** 入力の欄の 1 行 (行の印, 名前, 出どころ, 先頭に足す番号の文, 雑音だけの一式で自動で足したか) */
+/** 入力の欄の 1 行 (行の目印, 名前, 出どころ, 先頭に足す番号の文, 雑音だけの一式で自動で足したか) */
 export interface InputRow {
   id: number
   auto?: boolean
@@ -71,7 +71,7 @@ export const MAX_PROCEDURE_STEPS = 1000
 /** 画面で扱える種の範囲を超えたときの文 (JavaScript の数で正確に送れる整数まで) */
 export const SEED_RANGE_PROBLEM = `種が範囲を超えています (-${Number.MAX_SAFE_INTEGER.toLocaleString()} から ${Number.MAX_SAFE_INTEGER.toLocaleString()} の整数にしてください)`
 
-/** 入力の欄の新しい行 (行の印は画面の中で重ならない数) */
+/** 入力の欄の新しい行 (行の目印は画面の中で重ならない数) */
 export function newInputRow(source: string, auto = false): InputRow {
   lastRowId += 1
   return { id: lastRowId, name: '', source, prepend: '', ...(auto ? { auto } : {}) }
@@ -196,17 +196,17 @@ export function buildInputs(
   return { inputs: inputs.size > 0 ? Object.fromEntries(inputs) : null, problems }
 }
 
-/** 引用符で始まるのに JSON の文字として読めない設定の誤りの文 */
+/** 引用符で始まるのに JSON の文字として読めない設定のエラーメッセージ */
 function quotedProblem(name: string): string {
   return `手順の設定 ${name} は引用符で囲んだ全体を JSON の文字として書いてください (閉じた引用符の後ろに何も付けないでください. 中の " と \\ は \\" と \\\\)`
 }
 
-/** [ か { で始まるのに JSON の配列か辞書として読めない設定の誤りの文 */
+/** [ か { で始まるのに JSON の配列か辞書として読めない設定のエラーメッセージ */
 function nestedProblem(name: string): string {
   return `手順の設定 ${name} は配列か辞書なら全体を JSON の決まりで書いてください ([1, 2] や {"a": 1}. 辞書の名前と文字は " で囲む). [ か { で始まる文字は "[a" のように引用符で囲みます`
 }
 
-/** 設定の値の文の誤り (無ければ空) */
+/** 設定の値の文のエラー (無ければ空) */
 function optionProblems(name: string, text: string): string[] {
   if (brokenQuoted(text)) return [quotedProblem(name)]
   if (brokenNested(text)) return [nestedProblem(name)]

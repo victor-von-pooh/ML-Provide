@@ -52,7 +52,7 @@ function NotFound() {
 
 export function App() {
   const { theme, toggle } = useTheme()
-  // 殻の下では, アプリの名前と明暗の切り替えを殻の上の帯が持つ
+  // ML-Studio に載せたときは, アプリの名前とライトモードとダークモードの切り替えを ML-Studio の上部のバーが持つ
   const { embedded } = useStage()
   return (
     <div className="flex h-full">

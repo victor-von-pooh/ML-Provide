@@ -19,10 +19,10 @@ UNPREDICTED = "予測なし"
 # 基準と同じ値のときに添える理由
 TIE_TEXT = " 同じでは当てにしてよい差が無いためです."
 
-# 学び直す前の見直しの次の手 (分類と量で同じ文)
+# 学び直す前の見直しの次にすること (分類と量で同じ文)
 RETRAIN_NEXT = "正解の付け方と使う列を見直してから, 学び直してください."
 
-# 正解のある表を頼む次の手
+# 正解のある表を頼む次にすること
 TARGET_NEXT = "正解のある表を渡して確かめてください."
 
 
@@ -283,7 +283,7 @@ def uplift_brief(meta: dict[str, Any]) -> Optional[dict[str, str]]:
 
 def unknown_brief(meta: dict[str, Any]) -> dict[str, str]:
     """
-    正解の列と比べて確かめられないときの理由と次の手を返す関数
+    正解の列と比べて確かめられないときの理由と次にすることを返す関数
 
     Parameters
     ----------
@@ -293,7 +293,7 @@ def unknown_brief(meta: dict[str, Any]) -> dict[str, str]:
     Returns
     ----------
     found: dict[str, str]
-        理由 (reason) と次の手 (next)
+        理由 (reason) と次にすること (next)
     """
     label = VERDICT_LABELS["unknown"]
     if meta.get("forecast"):
@@ -310,7 +310,7 @@ def unknown_brief(meta: dict[str, Any]) -> dict[str, str]:
             "next": TARGET_NEXT,
         }
     elif "check" not in meta:
-        # 確かめを数える前に作った結果は, 正解の列があっても比べていない
+        # 確認を数える前に作った結果は, 正解の列があっても比べていない
         found = {
             "reason": f"{label}. この結果は確認を数える前に作られました.",
             "next": "同じ表で推論し直すと確認できます.",
@@ -447,7 +447,7 @@ def check_brief(meta: dict[str, Any]) -> Optional[dict[str, str]]:
 
 def brief_of(meta: dict[str, Any]) -> Optional[dict[str, str]]:
     """
-    結果の画面の頭の 3 行の要約 (決めたこと, 確かさ, 次の手) を返す関数
+    結果の画面の頭の 3 行の要約 (決めたこと, 確かさ, 次にすること) を返す関数
 
     判定はここだけで決める (画面とスマホで食い違わないように)
 
@@ -460,7 +460,7 @@ def brief_of(meta: dict[str, Any]) -> Optional[dict[str, str]]:
     ----------
     brief: Optional[dict[str, str]]
         decided (決めたこと), verdict (reliable, unreliable, unknown),
-        reason (判定の言葉から始まる理由), next (次の手). 要約を持たない
+        reason (判定の言葉から始まる理由), next (次にすること). 要約を持たない
         結果は None
     """
     brief = uplift_brief(meta) or check_brief(meta)
@@ -471,7 +471,7 @@ def brief_of(meta: dict[str, Any]) -> Optional[dict[str, str]]:
 def safe_brief(meta: dict[str, Any]) -> Optional[dict[str, str]]:
     """
     結果の要約を返し, 形の壊れた中身 (数でない check の値など) では None を
-    返す関数 (1 つの結果のために一覧の全体を誤りにしないため)
+    返す関数 (1 つの結果のために一覧の全体をエラーにしないため)
 
     Parameters
     ----------

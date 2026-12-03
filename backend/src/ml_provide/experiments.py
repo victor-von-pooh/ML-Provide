@@ -62,19 +62,19 @@ def label(problem: dict[str, Any], fallback: str) -> str:
 
 def known_projects(problems_dir: Path) -> list[dict[str, Any]]:
     """
-    問題の設定の置き場から, 書き出したプロジェクトの記録を集める関数
+    問題の設定の保存場所から, 書き出したプロジェクトの記録を集める関数
 
     Parameters
     ----------
     problems_dir: Path
-        ML-Pathfinder の問題の設定の置き場 (problems)
+        ML-Pathfinder の問題の設定の保存場所 (problems)
 
     Returns
     ----------
     projects: list[dict[str, Any]]
         path (プロジェクトのディレクトリ), problem (問題の設定の名前),
         problem_path (problem.yaml), problem_ids (そのプロジェクトを記録
-        した問題の設定の識別子. 置き場のディレクトリの名前), problems
+        した問題の設定の識別子. 保存場所のディレクトリの名前), problems
         (識別子ごとの名前. 名前が無ければ識別子) の並び (同じ
         プロジェクトは 1 つ)
     """
@@ -96,7 +96,7 @@ def known_projects(problems_dir: Path) -> list[dict[str, Any]]:
         if not isinstance(place, str) or not Path(place).is_dir():
             continue
         # 同じプロジェクトを記録した別の問題の設定は, 識別子だけの追加
-        # (殻で選んだどちらの問題の設定でも, その実験に絞れるように)
+        # (ML-Studio で選んだどちらの問題の設定でも, その実験に絞れるように)
         if place in seen:
             seen[place]["problem_ids"].append(child.name)
             seen[place]["problems"].append(
@@ -123,7 +123,7 @@ def origin_ids(
     設定に記録したプロジェクトの出力先の下なら, そのプロジェクトを記録
     した問題の設定の識別子を返す関数
 
-    実験の一覧の絞りと同じ規則 (行の problem_ids) で, 一式の一覧を殻で
+    実験の一覧の絞りと同じ規則 (行の problem_ids) で, 一式の一覧を ML-Studio で
     選んだ問題で絞るため
 
     Parameters
@@ -269,7 +269,7 @@ def collect_rows(
     Parameters
     ----------
     problems_dir: Path
-        ML-Pathfinder の問題の設定の置き場
+        ML-Pathfinder の問題の設定の保存場所
     registered: dict[str, str]
         登録した一式の場所から id
     folder: str
@@ -285,7 +285,7 @@ def collect_rows(
     Returns
     ----------
     listing: dict[str, Any]
-        problems (探した問題の設定の置き場), projects (見たプロジェクトの
+        problems (探した問題の設定の保存場所), projects (見たプロジェクトの
         数), experiments (新しい順の行. 推論の一式の行は結果の良し悪しの
         判定 verdict も), truncated (上限で打ち切ったか)
     """
@@ -319,7 +319,7 @@ def collect_rows(
                 continue
             # 推論の一式の実験には結果の良し悪しの判定を添える (方策の
             # 骨組みは判定の数を書かない)
-            # (判定は補助の情報なので, どんな誤りでも一覧と進みは止めず,
+            # (判定は補助の情報なので, どんなエラーでも一覧と進みは止めず,
             # 警告のログだけに残す)
             if folder == BUNDLE_DIR:
                 try:
@@ -347,15 +347,15 @@ def list_experiments(
     Parameters
     ----------
     request: Request
-        リクエスト (request.app は置き場と問題の設定の置き場を持つ)
+        リクエスト (request.app は保存場所と問題の設定の保存場所を持つ)
     project: Optional[str] = None
-        殻で選んだ問題の設定の識別子 (渡せば, その問題の設定が記録した
+        ML-Studio で選んだ問題の設定の識別子 (渡せば, その問題の設定が記録した
         プロジェクトの実験だけ)
 
     Returns
     ----------
     listing: dict[str, Any]
-        problems (探した問題の設定の置き場), projects (見たプロジェクトの
+        problems (探した問題の設定の保存場所), projects (見たプロジェクトの
         数), experiments (新しい順の行. bundle_id と結果の良し悪しの判定
         verdict), truncated (上限で打ち切ったか)
     """
@@ -406,15 +406,15 @@ def list_policy_experiments(
     Parameters
     ----------
     request: Request
-        リクエスト (request.app は置き場と問題の設定の置き場を持つ)
+        リクエスト (request.app は保存場所と問題の設定の保存場所を持つ)
     project: Optional[str] = None
-        殻で選んだ問題の設定の識別子 (渡せば, その問題の設定が記録した
+        ML-Studio で選んだ問題の設定の識別子 (渡せば, その問題の設定が記録した
         プロジェクトの実験だけ)
 
     Returns
     ----------
     listing: dict[str, Any]
-        problems (探した問題の設定の置き場), projects (見たプロジェクトの
+        problems (探した問題の設定の保存場所), projects (見たプロジェクトの
         数), experiments (新しい順の行. policy_id), truncated (上限で
         打ち切ったか)
     """

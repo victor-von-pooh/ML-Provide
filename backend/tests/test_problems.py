@@ -18,8 +18,8 @@ from ml_provide.samples import SAMPLES, write_sample
 # テストで使うトークン
 TOKEN = "test-token"
 
-# 版 1 の問題の設定のファイル (総菜の見本を日々の売上の見本の列に合わせた
-# もの. 版 2 の shop_problem と同じ答え)
+# バージョン 1 の問題の設定のファイル (総菜の見本を日々の売上の見本の列に
+# 合わせたもの. バージョン 2 の shop_problem と同じ答え)
 SHOP_V1 = """
 format_version: 1
 name: 総菜を作る量
@@ -75,7 +75,7 @@ operation:
 @pytest.fixture
 def client(tmp_path: Path) -> TestClient:
     """
-    一時ディレクトリを置き場にしたアプリのクライアントを作る関数
+    一時ディレクトリを保存場所にしたアプリのクライアントを作る関数
 
     Parameters
     ----------
@@ -170,7 +170,7 @@ def test_link_and_predict(client: TestClient, tmp_path: Path) -> None:
     ----------
     None
     """
-    # 見本の一式 (置き場の中) には候補が無い. プロジェクトの中なら候補
+    # 見本の一式 (保存場所の中) には候補が無い. プロジェクトの中なら候補
     added = client.post("/api/samples").json()
     daily = next(b for b in added if "日々の売上" in b["name"])
     state = client.get(f"/api/bundles/{daily['id']}/problem").json()
@@ -202,7 +202,7 @@ def test_link_and_predict(client: TestClient, tmp_path: Path) -> None:
     assert result.status_code == 201, result.text
     assert result.json()["decision"]["decision"]["under_cost"] == 200
 
-    # 問題の設定を直すと, 次に読むときから使う (中身の印も変わる)
+    # 問題の設定を直すと, 次に読むときから使う (中身のハッシュ値も変わる)
     problem = ml_quest.answer(
         ml_quest.load_problem(project), "action.decision",
         {"type": "quantity", "under_cost": 300, "over_cost": 150},
@@ -232,7 +232,7 @@ def test_guard_from_problem(
     tmp_path: Path
         一時ディレクトリ
     monkeypatch: pytest.MonkeyPatch
-        守る指標の誤りを起こすための差し替え
+        守る指標のエラーを起こすための差し替え
 
     Returns
     ----------
@@ -294,14 +294,15 @@ def test_guard_from_problem(
     detail = refused.json()["detail"]
     assert "選んだ件数" in detail and "selected" not in detail
 
-    # ML-Inference の守る指標の誤りは利用者への誤り (400)
+    # ML-Inference の守る指標のエラーは利用者へのエラー (400)
     monkeypatch.setattr(
         "ml_provide.api.linked_guard",
         lambda entry: ({"name": "欠品の率", "better": "up"}, None),
     )
     refused = client.post(replay_url)
     assert refused.status_code == 400
-    # 誤りの文は ML-Inference が返すので写さず, 誤りがあることを確かめる
+    # エラーメッセージは ML-Inference が返すので写さず, エラーがあることを
+    # 確かめる
     assert refused.json()["detail"]
 
     # 守る指標があって推論に渡せない問題の設定 (機械学習を使わない) は,
@@ -571,9 +572,9 @@ def linked_values(linked: dict[str, Any]) -> dict[str, Any]:
 
 def test_version1_and_version2(client: TestClient, tmp_path: Path) -> None:
     """
-    版 1 の問題の設定のファイルと, 版 2 に移したファイルが, 列の予測で
-    同じ推論の値と意思決定を返し, 版 1 のファイルを書き換えないことを
-    確かめる関数
+    バージョン 1 の問題の設定のファイルと, バージョン 2 に移したファイルが,
+    列の予測で同じ推論の値と意思決定を返し, バージョン 1 のファイルを
+    書き換えないことを確かめる関数
 
     Parameters
     ----------
@@ -586,7 +587,7 @@ def test_version1_and_version2(client: TestClient, tmp_path: Path) -> None:
     ----------
     None
     """
-    # 版 1 は YAML のまま, 版 2 は ML-Quest で移して保存
+    # バージョン 1 は YAML のまま, バージョン 2 は ML-Quest で移して保存
     added = client.post("/api/samples").json()
     daily = next(b for b in added if "日々の売上" in b["name"])
     old = tmp_path / "v1" / "problem.yaml"
@@ -596,7 +597,7 @@ def test_version1_and_version2(client: TestClient, tmp_path: Path) -> None:
     ml_quest.save_problem(
         ml_quest.upgrade_problem(yaml.safe_load(SHOP_V1)), new
     )
-    assert ml_quest.load_problem(new)  # 保存できた版 2
+    assert ml_quest.load_problem(new)  # 保存できたバージョン 2
     assert yaml.safe_load(
         (new / "problem.yaml").read_text(encoding="utf-8")
     )["format_version"] == 2
@@ -623,10 +624,10 @@ def test_version1_and_version2(client: TestClient, tmp_path: Path) -> None:
     assert views[0]["role"] == "予測する, 正解の種類は表の列 (クラスか値)"
     assert decisions[0] == decisions[1]
 
-    # 版 1 のファイルはそのまま (読んだ後の移行だけ)
+    # バージョン 1 のファイルはそのまま (読んだ後の移行だけ)
     assert old.read_text(encoding="utf-8") == SHOP_V1
 
-    # 知っている版より新しいファイルは, 読めない理由での停止
+    # 知っているバージョンより新しいファイルは, 読めない理由での停止
     newer = dict(yaml.safe_load(SHOP_V1), format_version=99)
     future = tmp_path / "future" / "problem.yaml"
     future.parent.mkdir()
@@ -639,7 +640,7 @@ def test_version1_and_version2(client: TestClient, tmp_path: Path) -> None:
 
 def generate_problem() -> dict[str, Any]:
     """
-    総菜の見本の課題で, 受け持ちを「作る」にした問題の設定を作る関数
+    総菜の見本の課題で, 役割を「作る」にした問題の設定を作る関数
 
     Parameters
     ----------
@@ -648,9 +649,9 @@ def generate_problem() -> dict[str, Any]:
     Returns
     ----------
     problem: dict[str, Any]
-        受け持ちが作る (画像) の問題の設定
+        役割が作る (画像) の問題の設定
     """
-    # 課題は見本のまま, 受け持ちは作り直し (意思決定は問わない)
+    # 課題は見本のまま, 役割は作り直し (意思決定は問わない)
     problem = example_problem(FORECAST_SAMPLE)
     problem["ml"]["parts"] = [{}]
     for key in ("decision", "basis", "current"):
@@ -669,7 +670,7 @@ def generate_problem() -> dict[str, Any]:
 
 def test_other_role(client: TestClient, tmp_path: Path) -> None:
     """
-    列の予測でない受け持ちの問題の設定は, つなげるが推論の値を持たず,
+    列の予測でない役割の問題の設定は, つなげるが推論の値を持たず,
     まだ扱わないことを文で出し, 候補には出さないことを確かめる関数
 
     Parameters
@@ -714,7 +715,7 @@ def test_other_role(client: TestClient, tmp_path: Path) -> None:
 def test_origin_hint(client: TestClient, tmp_path: Path) -> None:
     """
     実験に写した問題の設定が元の場所を持てば元を候補にし, 元が無ければ
-    写しを文付きで候補にすることを確かめる関数
+    コピーを文付きで候補にすることを確かめる関数
 
     Parameters
     ----------
@@ -727,7 +728,7 @@ def test_origin_hint(client: TestClient, tmp_path: Path) -> None:
     ----------
     None
     """
-    # 元 (置き場) と, 骨組みのように元の場所を持つプロジェクトの写し
+    # 元 (保存場所) と, 骨組みのように元の場所を持つプロジェクトのコピー
     added = client.post("/api/samples").json()
     daily = next(b for b in added if "日々の売上" in b["name"])
     original = tmp_path / "pathfinder" / "problems" / "one"
@@ -756,14 +757,14 @@ def test_origin_hint(client: TestClient, tmp_path: Path) -> None:
     assert linked["decision"]["under_cost"] == 300
     assert linked["path"] == state["hint"]
 
-    # 元が消えれば写しを候補にし, 届かないと伝える
+    # 元が消えればコピーを候補にし, 届かないと伝える
     client.put(url, json={"path": None})
     shutil.rmtree(original)
     state = client.get(url).json()
     assert state["hint"] == str((project / "problem.yaml").resolve())
     assert "届きません" in state["hint_note"]
 
-    # 元の場所を持たない写しも, 届かないと伝える
+    # 元の場所を持たないコピーも, 届かないと伝える
     ml_quest.save_problem(shop_problem(), project)
     state = client.get(url).json()
     assert state["hint"] == str((project / "problem.yaml").resolve())
@@ -772,9 +773,9 @@ def test_origin_hint(client: TestClient, tmp_path: Path) -> None:
 
 def test_shell_project_hint(client: TestClient, tmp_path: Path) -> None:
     """
-    殻で選んだプロジェクト (問題の設定の識別子) を, 一式の上に候補が無い
-    一式の候補にし, つないだ問題の設定が置き場のものなら識別子を返すこと
-    を確かめる関数
+    ML-Studio で選んだプロジェクト (問題の設定の識別子) を, 一式の上に候補が
+    無い一式の候補にし, つないだ問題の設定が保存場所のものなら識別子を
+    返すことを確かめる関数
 
     Parameters
     ----------
@@ -787,7 +788,7 @@ def test_shell_project_hint(client: TestClient, tmp_path: Path) -> None:
     ----------
     None
     """
-    # 置き場の問題の設定と, 置き場の中の見本の一式 (上に候補が無い)
+    # 保存場所の問題の設定と, 保存場所の中の見本の一式 (上に候補が無い)
     added = client.post("/api/samples").json()
     daily = next(b for b in added if "日々の売上" in b["name"])
     stored = tmp_path / "pathfinder" / "problems" / "one"
@@ -800,17 +801,17 @@ def test_shell_project_hint(client: TestClient, tmp_path: Path) -> None:
     assert state["hint"] == str((stored / "problem.yaml").resolve())
     assert state["hint_project"] is True and state["hint_note"] is None
 
-    # 置き場に無い識別子と, 置き場の外を指す識別子は候補の外
+    # 保存場所に無い識別子と, 保存場所の外を指す識別子は候補の外
     for project in ["missing", "..", "../one", "one/problem.yaml"]:
         state = client.get(url, params={"project": project}).json()
         assert state["hint"] is None, project
 
-    # 推論に渡せない問題の設定 (受け持ちが列の予測でない) も候補の外
+    # 推論に渡せない問題の設定 (役割が列の予測でない) も候補の外
     ml_quest.save_problem(generate_problem(), tmp_path / "pathfinder"
                           / "problems" / "gen")
     assert client.get(url, params={"project": "gen"}).json()["hint"] is None
 
-    # 置き場の問題の設定をつないだときの識別子 (置き場の外なら無し)
+    # 保存場所の問題の設定をつないだときの識別子 (保存場所の外なら無し)
     state = client.put(url, json={"path": str(stored)}).json()
     assert state["problem_id"] == "one"
     # 外すときに渡した選びの, 外した後の候補での使用
@@ -826,7 +827,7 @@ def test_shell_project_hint(client: TestClient, tmp_path: Path) -> None:
     assert state["path"] == str((outside / "problem.yaml").resolve())
     assert state["problem_id"] is None
 
-    # 置き場の <識別子> がリンクの場合の, その識別子
+    # 保存場所の <識別子> がリンクの場合の, その識別子
     target = tmp_path / "linked-target"
     ml_quest.save_problem(shop_problem(), target)
     (tmp_path / "pathfinder" / "problems" / "two").symlink_to(target)
@@ -851,9 +852,9 @@ def test_shell_project_hint(client: TestClient, tmp_path: Path) -> None:
 
 def test_create_links_project(client: TestClient, tmp_path: Path) -> None:
     """
-    学習の結果から作るときに渡した問題の識別子 (殻で選んだ問題) を作った
-    一式につなぎ, 一式の一覧が置き場の問題の識別子を返すことを確かめる
-    関数 (つなげない問題はつながずに作る)
+    学習の結果から作るときに渡した問題の識別子 (ML-Studio で選んだ問題) を
+    作った一式につなぎ, 一式の一覧が保存場所の問題の識別子を返すことを
+    確かめる関数 (つなげない問題はつながずに作る)
 
     Parameters
     ----------
@@ -866,7 +867,7 @@ def test_create_links_project(client: TestClient, tmp_path: Path) -> None:
     ----------
     None
     """
-    # 置き場の推論に渡せる問題と, 渡せない問題
+    # 保存場所の推論に渡せる問題と, 渡せない問題
     problems = tmp_path / "pathfinder" / "problems"
     ml_quest.save_problem(shop_problem(), problems / "one")
     ml_quest.save_problem(generate_problem(), problems / "gen")
@@ -895,7 +896,7 @@ def test_create_links_project(client: TestClient, tmp_path: Path) -> None:
     state = client.get(f"/api/bundles/{linked['id']}/problem").json()
     assert state["problem_id"] == "one" and state["linked"] is not None
 
-    # 渡さない, 置き場に無い, 置き場の外を指す, 推論に渡せない識別子は
+    # 渡さない, 保存場所に無い, 保存場所の外を指す, 推論に渡せない識別子は
     # つながずに作る
     # (つなげなかった識別子には理由を添える)
     for name, problem, note in [
@@ -933,7 +934,7 @@ def test_create_links_project(client: TestClient, tmp_path: Path) -> None:
                for b in client.get("/api/bundles").json()}
     assert origins["gen-run"] == ["gen"] and origins["gen"] == []
 
-    # 作る前の確かめ (作る一式は列の予測として, 候補と同じ確かめ)
+    # 作る前の確認 (作る一式は列の予測として, 候補と同じ確認)
     for problem, usable in [("one", True), ("gen", False),
                             ("missing", False), ("..", False)]:
         state = client.get(
@@ -942,7 +943,7 @@ def test_create_links_project(client: TestClient, tmp_path: Path) -> None:
         assert state["usable"] is usable, problem
         assert (state["reason"] is None) is usable, problem
 
-    # 一覧の識別子 (つないでいない一式と置き場の外の問題は無し)
+    # 一覧の識別子 (つないでいない一式と保存場所の外の問題は無し)
     outside = tmp_path / "elsewhere" / "one"
     ml_quest.save_problem(shop_problem(), outside)
     plain = next(b for b in client.get("/api/bundles").json()

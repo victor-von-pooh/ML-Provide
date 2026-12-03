@@ -7,7 +7,7 @@ import { useApi } from '../api/client'
 import { formatBytes } from '../lib/format'
 import { Button, Dialog, ErrorBox, Spinner } from './common'
 
-/** 手元のファイルかディレクトリを選ぶ対話 (推論の一式のディレクトリには印) */
+/** 手元のファイルかディレクトリを選ぶダイアログ (推論の一式のディレクトリには目印) */
 export function PathPicker({
   title,
   description,
@@ -38,9 +38,9 @@ export function PathPicker({
   const [missing, setMissing] = useState('')
   // 開いたらパスを打つ欄に focus を置く (打って移るのが最初の操作のため)
   const pathInput = useRef<HTMLInputElement>(null)
-  // 打ったパスがディレクトリなら開き, ファイルならそれを選ぶ. 対話は外側のフォーム
+  // 打ったパスがディレクトリなら開き, ファイルならそれを選ぶ. ダイアログは外側のフォーム
   // (推論のフォームなど) の中に描かれ, form の入れ子は submit が外まで届かず画面が
-  // 読み直されるので, 対話の中は form にせず, ボタンと Enter のキーで動かす
+  // 読み直されるので, ダイアログの中は form にせず, ボタンと Enter のキーで動かす
   const go = () => {
     const value = typed.trim()
     if (!value) return
@@ -175,7 +175,7 @@ export function PathPicker({
   )
 }
 
-/** パスの欄と, 対話で選ぶボタン */
+/** パスの欄と, ダイアログで選ぶボタン */
 export function PathField({
   id,
   label,

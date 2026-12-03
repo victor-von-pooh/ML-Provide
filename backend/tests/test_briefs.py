@@ -52,7 +52,7 @@ UPLIFT: dict[str, Any] = {
 
 def accuracy(value: float, baseline: float) -> dict[str, Any]:
     """
-    分類の正解の列と比べた確かめを返す関数
+    分類の正解の列と比べた確認を返す関数
 
     Parameters
     ----------
@@ -64,7 +64,7 @@ def accuracy(value: float, baseline: float) -> dict[str, Any]:
     Returns
     ----------
     check: dict[str, Any]
-        確かめ
+        確認
     """
     check = {"metric": "accuracy", "value": value, "baseline": baseline,
              "baseline_label": "四角", "rows": 40}
@@ -74,7 +74,7 @@ def accuracy(value: float, baseline: float) -> dict[str, Any]:
 
 def error(value: float, baseline: float) -> dict[str, Any]:
     """
-    量の正解の列と比べた確かめを返す関数
+    量の正解の列と比べた確認を返す関数
 
     Parameters
     ----------
@@ -86,7 +86,7 @@ def error(value: float, baseline: float) -> dict[str, Any]:
     Returns
     ----------
     check: dict[str, Any]
-        確かめ
+        確認
     """
     check = {"metric": "mae", "value": value, "baseline": baseline,
              "baseline_label": None, "rows": 300}
@@ -96,7 +96,7 @@ def error(value: float, baseline: float) -> dict[str, Any]:
 
 def test_class_brief() -> None:
     """
-    分類の結果の要約が, 正解率と基準で判定し, 決めたことと次の手を
+    分類の結果の要約が, 正解率と基準で判定し, 決めたことと次にすることを
     添えることを確かめる関数
 
     Returns
@@ -213,11 +213,11 @@ def test_unknown_brief(
     Parameters
     ----------
     extra: dict[str, Any]
-        結果に足す項目 (check を持たない結果は確かめを数える前の結果)
+        結果に足す項目 (check を持たない結果は確認を数える前の結果)
     reason: str
         理由の文
     next_step: str
-        次の手
+        次にすること
 
     Returns
     ----------
@@ -382,7 +382,7 @@ def test_no_brief() -> None:
 
 def test_broken_check() -> None:
     """
-    形の壊れた check の結果は, 誤りにせず要約を None にすることを確かめる
+    形の壊れた check の結果は, エラーにせず要約を None にすることを確かめる
     関数
 
     Returns

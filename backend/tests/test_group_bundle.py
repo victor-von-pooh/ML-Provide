@@ -21,7 +21,7 @@ NOT_NUMBER = "列 spend の値 '?' を数にできません"
 
 def load_maker() -> ModuleType:
     """
-    画面の通しのテストが使う, 群分けの実験と一式を作るスクリプトを読む関数
+    画面の E2E テストが使う, 群分けの実験と一式を作るスクリプトを読む関数
 
     Parameters
     ----------
@@ -45,7 +45,7 @@ def load_maker() -> ModuleType:
 @pytest.fixture
 def client(tmp_path: Path) -> TestClient:
     """
-    一時ディレクトリを置き場にしたアプリのクライアントを作る関数
+    一時ディレクトリを保存場所にしたアプリのクライアントを作る関数
 
     Parameters
     ----------
@@ -107,7 +107,7 @@ def test_group_bundle(
     ----------
     None
     """
-    # 版 9 の一式を登録すると, 説明に群の欄があり, 問題の設定を読まない
+    # バージョン 9 の一式を登録すると, 説明に群の欄があり, 問題の設定を読まない
     path, table = group_files
     bundle = register(client, path)
     description = bundle["description"]
@@ -182,8 +182,8 @@ def test_group_bundle(
     assert {row["group"] for row in one["rows"]} == {1}
     assert {row["region"] for row in one["rows"]} == {"south"}
 
-    # 遠さの上限を持たない一式 (版 9) は印の列, 件数, 上限の写しを持たず,
-    # 遠さで絞ると断る
+    # 遠さの上限を持たない一式 (バージョン 9) は目印の列, 件数, 上限のコピーを
+    # 持たず, 遠さで絞ると断る
     assert "far" not in rows["columns"] and summary["far"] is None
     assert "far" not in grouping and len(result["sentences"]) == 3
     response = client.get(
@@ -196,7 +196,7 @@ def test_group_refusals(
     tmp_path: Path, client: TestClient, group_files: tuple[Path, Path]
 ) -> None:
     """
-    群分けの一式に結論の決め方, 意思決定, 並べるの欄を渡すと断り,
+    群分けの一式に結論の決め方, 意思決定, ランキングの欄を渡すと断り,
     群分けでない結果を群で絞ると断ることを確かめる関数
 
     Parameters
@@ -212,7 +212,7 @@ def test_group_refusals(
     ----------
     None
     """
-    # 列の出力でない一式と同じく, 決め方と意思決定と並べるの欄は使えない
+    # 列の出力でない一式と同じく, 決め方と意思決定とランキングの欄は使えない
     path, table = group_files
     bundle = register(client, path)
     url = f"/api/bundles/{bundle['id']}/predict"
@@ -280,7 +280,7 @@ def test_group_representatives(
     assert set(first) == {"row", "distance", "values"}
     assert list(first["values"]) == ["spend", "visits", "region"]
 
-    # 件数を変えると, 置き場の表と登録した一式で求め直す (群の行が少なければ
+    # 件数を変えると, 保存場所の表と登録した一式で求め直す (群の行が少なければ
     # その数だけ)
     url = f"/api/results/{result['id']}/representatives"
     response = client.get(url, params={"count": 10})
@@ -397,8 +397,8 @@ def test_group_text_values(
     assert rows[1]["region"] == "NA"
     assert isinstance(rows[0]["visits"], int)
 
-    # 列の型は版 3 の結果に残り, 列の型の無い古い結果 (版 1) も texts で
-    # 文字のまま読む
+    # 列の型はバージョン 3 の結果に残り, 列の型の無い古い結果 (バージョン 1) も
+    # texts で文字のまま読む
     place = tmp_path / "home" / "results" / result["id"]
     meta = yaml.safe_load((place / "result.yaml").read_text(encoding="utf-8"))
     assert result["format_version"] == 3
@@ -494,8 +494,8 @@ def test_group_compare(
 
 def test_group_far(tmp_path: Path, client: TestClient) -> None:
     """
-    学習の表を渡して作った群分けの一式 (版 16) で, 群の中心から遠い行の
-    印, 件数の文, 群ごとの件数と上限を結果に残し, 遠さで絞れることを
+    学習の表を渡して作った群分けの一式 (バージョン 16) で, 群の中心から遠い行の
+    目印, 件数の文, 群ごとの件数と上限を結果に残し, 遠さで絞れることを
     確かめる関数
 
     Parameters
@@ -524,7 +524,7 @@ def test_group_far(tmp_path: Path, client: TestClient) -> None:
     table = tmp_path / "new.csv"
     new.to_csv(table, index=False)
 
-    # 説明は版 16 で, 群ごとの上限を持つ
+    # 説明はバージョン 16 で, 群ごとの上限を持つ
     bundle = register(client, run / "inference")
     description = bundle["description"]
     assert description["format_version"] == 16
@@ -532,7 +532,7 @@ def test_group_far(tmp_path: Path, client: TestClient) -> None:
     assert (limits["quantile"], limits["rows"]) == (0.99, 60)
     assert len(limits["thresholds"]) == 3
 
-    # 結論の遠い行の件数と文, 結果に残した上限の写し
+    # 結論の遠い行の件数と文, 結果に残した上限のコピー
     response = client.post(
         f"/api/bundles/{bundle['id']}/predict", json={"source": str(table)}
     )
@@ -552,7 +552,7 @@ def test_group_far(tmp_path: Path, client: TestClient) -> None:
     assert result["grouping"]["far"] == limits
     assert result["summary"]["groups"][-1]["rows"] == 16
 
-    # 行ごとの印は真偽値で, 遠い行と遠くない行に絞れる (群とも重ねる)
+    # 行ごとの目印は真偽値で, 遠い行と遠くない行に絞れる (群とも重ねる)
     url = f"/api/results/{result['id']}/rows"
     rows = client.get(url, params={"limit": 100}).json()
     assert rows["columns"].index("far") == rows["columns"].index(

@@ -71,7 +71,7 @@ class Evaluation:
     total_rows: int
 
 
-# 評価の置き場のディレクトリ (実験のディレクトリから)
+# 評価の保存場所のディレクトリ (実験のディレクトリから)
 EVALUATIONS_DIR = "evaluations"
 
 # 読む評価のファイルの大きさの上限 (ML-Found の load_evaluations と同じ)
@@ -710,7 +710,7 @@ def evaluation_problem(
     Parameters
     ----------
     folder: Path
-        evaluations/ (大文字と小文字を区別しない置き場で, 名前の大文字と
+        evaluations/ (大文字と小文字を区別しない保存場所で, 名前の大文字と
         小文字だけが違う同じファイルを確かめるため)
     stem: str
         ファイルの名前 (.json を除く)
@@ -1014,7 +1014,7 @@ def read_verdict(run_dir: Path) -> Verdict:
     verdict: Verdict
         読めて形の合う評価で判定した結果. 悪いファイルは飛ばし, 判定に
         使う名前のファイルが無ければ記録していない. 調べられない場所と
-        深すぎる入れ子などの思わない誤りは判定できない
+        深すぎる入れ子などの思わないエラーは判定できない
     """
     folder = run_dir / EVALUATIONS_DIR
     try:

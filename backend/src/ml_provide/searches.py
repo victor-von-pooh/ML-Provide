@@ -24,7 +24,7 @@ PHOTO_SIDE = 256
 PHOTO_BYTES = 50_000_000
 PHOTO_PIXELS = 25_000_000
 
-# 縮小画像を作る写真の形式 (他の形式の読み込みの道具を呼ばないため)
+# 縮小画像を作る写真の形式 (他の形式の読み込みのツールを呼ばないため)
 PHOTO_FORMATS = ("PNG", "JPEG", "WEBP", "GIF", "BMP", "TIFF")
 
 
@@ -100,7 +100,7 @@ def photo_response(found: Optional[Path], given: str) -> Response:
     found: Optional[Path]
         解決したファイル (場所の外なら None)
     given: str
-        画面から送った写真の場所 (誤りの文に使う)
+        画面から送った写真の場所 (エラーメッセージに使う)
 
     Returns
     ----------

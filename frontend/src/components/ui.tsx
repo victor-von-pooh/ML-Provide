@@ -1,7 +1,7 @@
 /**
- * 推論の段階に固有の部品. 共通の部品は common.tsx (殻の正の写し) から使い, ここでは
+ * 推論の段階に固有の部品. 共通の部品は common.tsx (ML-Studio の正のコピー) から使い, ここでは
  * 共通の部品を組み合わせた段階の形 (パンくず, 読み込み中と開けないときの画面,
- * 欄の確かめの誤りの並び) だけを持つ
+ * 欄の確認のエラーの並び) だけを持つ
  */
 import { Fragment } from 'react'
 import { Link } from 'react-router'
@@ -17,7 +17,7 @@ export interface Crumb {
 
 /**
  * パンくず. 頭に段階の名前「推論」で段階の頭の画面 (推論の一式の一覧) へのリンクを置き,
- * その後に items を並べる (殻の段階の並びと同じ名前で, 今どこにいるかが分かるように)
+ * その後に items を並べる (ML-Studio の段階の並びと同じ名前で, 今どこにいるかが分かるように)
  */
 export function Crumbs({ items = [] }: { items?: Crumb[] }) {
   return (
@@ -35,7 +35,7 @@ export function Crumbs({ items = [] }: { items?: Crumb[] }) {
 
 /**
  * 段階の頭の画面より下の画面の, 読み込み中 (見出しは経路の識別子) か開けないとき
- * (見出しは「<物>を開けません」) の画面. 誤りは画面を開いたときの読み込みの誤りなので
+ * (見出しは「<物>を開けません」) の画面. エラーは画面を開いたときの読み込みのエラーなので
  * 読み上げない
  */
 export function PageStatus({
@@ -64,9 +64,9 @@ export function PageStatus({
 }
 
 /**
- * 欄にまたがる確かめの誤りの並び (要求を送る前に画面で分かる, いくつもの欄の組み合わせの
- * 誤り). FieldError と同じく読み上げの役割を持たず (打つたびに読み上げないため), 送る
- * ボタンの aria-describedby から lib/problems の problemIds で結ぶ. 1 つの欄の誤りは
+ * 欄にまたがる確認のエラーの並び (要求を送る前に画面で分かる, いくつもの欄の組み合わせの
+ * エラー). FieldError と同じく読み上げの役割を持たず (打つたびに読み上げないため), 送る
+ * ボタンの aria-describedby から lib/problems の problemIds で結ぶ. 1 つの欄のエラーは
  * 欄の下に FieldError で出す
  */
 export function FieldProblems({
@@ -82,7 +82,7 @@ export function FieldProblems({
   return (
     <div className={className}>
       {problems.map((problem, index) => (
-        // 同じ文の誤りが 2 つあっても重ならないように, 順番と組にする
+        // 同じ文のエラーが 2 つあっても重ならないように, 順番と組にする
         <FieldError key={`${index}:${problem}`} id={ids[index] ?? ''}>
           {problem}
         </FieldError>

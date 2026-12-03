@@ -97,7 +97,7 @@ def write_photo(path: Path, kind: str) -> Path:
 
 def predict(client: TestClient, bundle_id: str, path: Path) -> Any:  # noqa: F811
     """
-    殻と同じく, 写真の場所だけを source に渡して推論する関数
+    ML-Studio と同じく, 写真の場所だけを source に渡して推論する関数
 
     Parameters
     ----------
@@ -133,7 +133,7 @@ def test_photo_predict(
     tmp_path: Path
         一時ディレクトリ
     client: TestClient
-        作り物の出どころを足したクライアント
+        ダミーの出どころを足したクライアント
 
     Returns
     ----------
@@ -190,7 +190,7 @@ def test_photo_predict_not_top(
     tmp_path: Path
         一時ディレクトリ
     client: TestClient
-        作り物の出どころを足したクライアント
+        ダミーの出どころを足したクライアント
 
     Returns
     ----------
@@ -234,7 +234,7 @@ def test_photo_name_and_suffix(
     tmp_path: Path
         一時ディレクトリ
     client: TestClient
-        作り物の出どころを足したクライアント
+        ダミーの出どころを足したクライアント
 
     Returns
     ----------

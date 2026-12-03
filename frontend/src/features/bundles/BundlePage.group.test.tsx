@@ -80,7 +80,7 @@ const customers = {
   },
 } as unknown as Bundle
 
-// 既製の埋め込みの群分けの一式 (版 10. 列を符号化せず, 既製のモデルの出どころを持つ)
+// 既製の埋め込みの群分けの一式 (バージョン 10. 列を符号化せず, 既製のモデルの出どころを持つ)
 const photos = {
   ...customers,
   id: 'g2',
@@ -124,7 +124,7 @@ const photos = {
   },
 } as unknown as Bundle
 
-// 学習の表を渡して作った群分けの一式 (版 16. 群ごとの遠い行の上限を持ち, 群 1 は行が無かった)
+// 学習の表を渡して作った群分けの一式 (バージョン 16. 群ごとの遠い行の上限を持ち, 群 1 は行が無かった)
 const farred = {
   ...customers,
   id: 'g3',
@@ -206,7 +206,7 @@ describe('グループ分けの推論パッケージの画面', () => {
     expect(screen.queryByText(/結論は推論した件数だけです/)).not.toBeInTheDocument()
     expect(screen.queryByRole('region', { name: '意思決定' })).not.toBeInTheDocument()
     expect(screen.queryByRole('region', { name: '結論の決め方' })).not.toBeInTheDocument()
-    // 遠さの上限を持たない一式 (版 9) には遠い行の上限の行が無い
+    // 遠さの上限を持たない一式 (バージョン 9) には遠い行の上限の行が無い
     expect(screen.queryByText('遠い行の上限')).not.toBeInTheDocument()
     expect(bundleProblem).not.toHaveBeenCalled()
   })
@@ -241,7 +241,7 @@ describe('グループ分けの推論パッケージの画面', () => {
     show()
     expect(await screen.findByText(/画像 \(既製のモデル/)).toBeInTheDocument()
     expect(screen.getByText('resnet18')).toBeInTheDocument()
-    // 群の行は版 10 の文 (列は群の要約の列で, 符号化しない)
+    // 群の行はバージョン 10 の文 (列は群の要約の列で, 符号化しない)
     expect(screen.getByText('グループの要約の列 (2)')).toBeInTheDocument()
     expect(screen.getByText(/この列はエンコードしません/)).toBeInTheDocument()
     expect(screen.queryByText(/推論する表にはこの列があります/)).not.toBeInTheDocument()

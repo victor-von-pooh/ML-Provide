@@ -1,5 +1,5 @@
 """
-画面の通しのテスト用の, 既製のモデルの作り物の出どころを足すモジュール
+画面の E2E テスト用の, 既製のモデルのダミーの出どころを足すモジュール
 
 起動の設定 (環境変数 ML_PROVIDE_UNITS) で読ませ, 部品を登録し, ML-Inference
 の既製のモデルの出どころ (READY_LIBRARIES) に e2e を足す. 出どころの重みは
@@ -12,7 +12,7 @@ import torch
 from ml_inference import READY_LIBRARIES
 from torch import nn
 
-# 作り物の出どころの種類の名前の表
+# ダミーの出どころの種類の名前の表
 CLASSES = ["赤いもの", "緑のもの", "青いもの"]
 
 
@@ -51,7 +51,7 @@ class ReadyColors(nn.Module):
 
 def colors_weights(model: str, weights: str) -> dict[str, Any]:
     """
-    作り物の出どころの重みの説明を返す関数
+    ダミーの出どころの重みの説明を返す関数
 
     Parameters
     ----------

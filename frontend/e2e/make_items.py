@@ -1,14 +1,14 @@
 """
-画面の通しのテスト用に, 版 2 と版 3 のデータセットと, そこで学習した実験を
-作る
+画面の E2E テスト用に, バージョン 2 とバージョン 3 のデータセットと, そこで
+学習した実験を作る
 
 ML-EDA の合成の見本から画像と領域 (領域の値が 0, 1, 2 と, 飛ぶ 0, 3, 7),
-撮影と点群の版 2 のデータセットと, 大きさの違う画像を中身の手順で 16 x 16 にそろえた版 3 のデータセットを書き
-出し, ML-ModelControl の見本の定義 (unet_segmentation,
-point_cloud_predictor) を 2 エポックだけ学習した ML-Found の形の実験
-(final_model.pt と run.json) を作る. 骨組みのプロジェクトの実験の中に
-推論の一式 (版 4) を作ったもの (ML-Quest の骨組みの学習のスクリプトが
-するように) も並べる
+撮影と点群のバージョン 2 のデータセットと, 大きさの違う画像を中身の手順で 16 x
+16 にそろえたバージョン 3 のデータセットを書き出し, ML-ModelControl の見本の
+定義 (unet_segmentation, point_cloud_predictor) を 2 エポックだけ学習した
+ML-Found の形の実験 (final_model.pt と run.json) を作る. 骨組みのプロジェクトの
+実験の中に推論の一式 (バージョン 4) を作ったもの (ML-Quest の骨組みの学習の
+スクリプトがするように) も並べる
 """
 
 import json
@@ -39,8 +39,8 @@ SEED = 0
 
 def write_datasets(root: Path) -> dict[str, Path]:
     """
-    合成の見本から版 2 のデータセットを 3 つと, 版 3 のデータセットを 1 つ
-    書き出す関数
+    合成の見本からバージョン 2 のデータセットを 3 つと, バージョン 3 の
+    データセットを 1 つ書き出す関数
 
     Parameters
     ----------
@@ -68,8 +68,8 @@ def write_datasets(root: Path) -> dict[str, Path]:
         root / "clouds", split=split
     )
 
-    # 24 x 24 の画像を中身の手順で 16 x 16 にそろえた版 3 (版 2 の領域の
-    # 実験の重みがそのまま使える大きさ)
+    # 24 x 24 の画像を中身の手順で 16 x 16 にそろえたバージョン 3 (バージョン 2
+    # の領域の実験の重みがそのまま使える大きさ)
     write_image_masks(root / "raw_m3", count=8, size=(24, 24))
     export_image_masks(
         root / "raw_m3" / "images", root / "raw_m3" / "masks",
@@ -78,7 +78,7 @@ def write_datasets(root: Path) -> dict[str, Path]:
         item_steps={"image": [{"op": "resize", "width": 16,
                                "height": 16}]}
     )
-    # 領域の値が飛ぶ (0, 3, 7) 版 2 (同じ画像の領域の値を付け替え. 値で
+    # 領域の値が飛ぶ (0, 3, 7) バージョン 2 (同じ画像の領域の値を付け替え. 値で
     # 名前を引くことを確かめる)
     shutil.copytree(root / "raw_m", root / "raw_gap")
     for mask in (root / "raw_gap" / "masks").glob("*.png"):
@@ -108,7 +108,7 @@ def mask_batch(dataset: Path) -> tuple[torch.Tensor, torch.Tensor]:
     Parameters
     ----------
     dataset: Path
-        版 2 の画像と領域のデータセット
+        バージョン 2 の画像と領域のデータセット
 
     Returns
     ----------
@@ -134,7 +134,7 @@ def cloud_batch(dataset: Path) -> tuple[torch.Tensor, torch.Tensor]:
     Parameters
     ----------
     dataset: Path
-        版 2 の撮影と点群のデータセット
+        バージョン 2 の撮影と点群のデータセット
 
     Returns
     ----------
@@ -259,7 +259,7 @@ def main(root: Path, project: Path) -> None:
     train(specs["cloud"], cloud_batch(paths["clouds"]), "cloud",
           root / "runs" / "cloud")
 
-    # 骨組みの学習のスクリプトのように, 実験の中に推論の一式 (版 4)
+    # 骨組みの学習のスクリプトのように, 実験の中に推論の一式 (バージョン 4)
     run = project / "outputs" / "masks" / "2026-01-03" / "09-00-00"
     train(unet, mask_batch(paths["masks"]), "mask", run)
     ml_inference.make_bundle(

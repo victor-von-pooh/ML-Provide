@@ -88,7 +88,7 @@ export function candidatesInput(values: number[] | null | undefined): string {
 /** 10 進の数の表記 (指数も) */
 const DECIMAL = /^[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?$/
 
-/** 値段の候補の欄を読む (カンマか空白で区切った割合の小数). 誤りがあれば problem */
+/** 値段の候補の欄を読む (カンマか空白で区切った割合の小数). エラーがあれば problem */
 export function parseCandidates(text: string): { values: number[]; problem: string | null } {
   const parts = text.split(/[\s,、]+/).filter((part) => part !== '')
   if (parts.length === 0)
@@ -110,7 +110,7 @@ export function parseCandidates(text: string): { values: number[]; problem: stri
   return { values, problem: null }
 }
 
-/** 変える幅の上限の欄を読む (割合の小数. 省けない). 誤りがあれば problem */
+/** 変える幅の上限の欄を読む (割合の小数. 省けない). エラーがあれば problem */
 export function parseMaxChange(text: string): { value: number | null; problem: string | null } {
   const trimmed = text.trim()
   if (!trimmed)

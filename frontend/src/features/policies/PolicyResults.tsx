@@ -102,7 +102,7 @@ export function BatchCard({ id }: { id: string }) {
     mutationFn: (path: string) => api.policyBatch(id, path),
     onSuccess: (next) => {
       client.invalidateQueries({ queryKey: ['policy-results'] })
-      // 方策の結果の有無は推論の段階の次の 1 手を変えるので, 殻に進みを読み直してもらう
+      // 方策の結果の有無は推論の段階の次の 1 手を変えるので, ML-Studio に進みを読み直してもらう
       onProgressChange()
       navigate(`/policy-results/${next.id}`)
     },

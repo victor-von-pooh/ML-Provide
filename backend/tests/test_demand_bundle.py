@@ -17,7 +17,7 @@ LEVELS = [0.1, 0.25, 0.5, 0.75, 0.9]
 
 def load_maker() -> ModuleType:
     """
-    画面の通しのテストが使う, 時間をまたぐ量の判断の実験と一式を作る
+    画面の E2E テストが使う, 需要の予測と発注の実験と一式を作る
     スクリプトを読む関数
 
     Parameters
@@ -43,7 +43,7 @@ def load_maker() -> ModuleType:
 @pytest.fixture
 def client(tmp_path: Path) -> TestClient:
     """
-    一時ディレクトリを置き場にしたアプリのクライアントを作る関数
+    一時ディレクトリを保存場所にしたアプリのクライアントを作る関数
 
     Parameters
     ----------
@@ -129,7 +129,7 @@ def test_demand_bundle(client: TestClient, demand_files: Path) -> None:
     ----------
     None
     """
-    # 版 14 の一式の登録. 説明の需要の欄と, 読まない問題の設定
+    # バージョン 14 の一式の登録. 説明の需要の欄と, 読まない問題の設定
     bundle = register(client, demand_files / "bundle")
     description = bundle["description"]
     assert (description["kind"], description["format_version"]) == (
@@ -265,7 +265,7 @@ def test_demand_bundle(client: TestClient, demand_files: Path) -> None:
 def test_demand_refusals(client: TestClient, demand_files: Path) -> None:
     """
     需要の一式に, 発注の判断でない意思決定, 形の違う損と上限, 結論の
-    決め方, 何段も先の予測, 並べるの欄を渡すと断り, 列の出力と異常の
+    決め方, 何段も先の予測, ランキングの欄を渡すと断り, 列の出力と異常の
     度合いと値段だけの機能も断ることを確かめる関数
 
     Parameters
@@ -301,7 +301,7 @@ def test_demand_refusals(client: TestClient, demand_files: Path) -> None:
     response = client.post(url, json={"source": table, "forecast": True})
     assert "発注する判断" in response.json()["detail"]
 
-    # 使えない欄 (結論の出し直し, 決め直し, たどり直し, 人の確かめ, 配る行,
+    # 使えない欄 (結論の出し直し, 決め直し, たどり直し, 人の確認, 配る行,
     # 選んだ値段)
     result = client.post(url, json={"source": table}).json()
     for name, body in (("conclude", {"rules": {}}),

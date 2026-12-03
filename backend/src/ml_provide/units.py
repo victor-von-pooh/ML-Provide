@@ -15,7 +15,7 @@ from ml_provide.procedures import drop_stopped, module_names
 # 自作の部品を宣言するモジュールを書く環境変数 (, で区切る)
 UNITS_ENV = "ML_PROVIDE_UNITS"
 
-# 起動の設定の書き方 (誤りの文に添える案内)
+# 起動の設定の書き方 (エラーメッセージに添える案内)
 UNIT_SETTING_HINT = (
     "自作の部品なら, 部品を宣言したモジュールを起動の設定 (ml-provide の "
     f"--units か環境変数 {UNITS_ENV}) に足してから起動し直してください "
@@ -75,7 +75,7 @@ def load_unit_modules(names: list[str]) -> list[dict[str, Any]]:
         except Exception as error:
             # 手順も登録するモジュールが途中で止まった場合の, そのモジュール
             # の手順の除去 (手順の読み込みと同じ外し方. 読み直したときに
-            # 既にある名前の誤りにならないように)
+            # 既にある名前のエラーにならないように)
             drop_stopped(before)
             raise ValueError(
                 f"起動の設定の部品のモジュール {name} を読めません: {error}"
@@ -89,7 +89,7 @@ def unregistered_of(
     error: BaseException,
 ) -> Optional[ml_inference.UnregisteredUnitError]:
     """
-    例外とその元をたどり, 登録されていない部品の誤りを探す関数
+    例外とその元をたどり, 登録されていない部品のエラーを探す関数
 
     Parameters
     ----------
@@ -99,7 +99,7 @@ def unregistered_of(
     Returns
     ----------
     found: Optional[UnregisteredUnitError]
-        見つけた誤り (無ければ None)
+        見つけたエラー (無ければ None)
     """
     # 包み直した例外の元 (__cause__, __context__) までのたどり
     found: Optional[ml_inference.UnregisteredUnitError] = None
@@ -117,7 +117,7 @@ def unregistered_of(
 
 def unit_hint(error: BaseException) -> Optional[str]:
     """
-    登録されていない部品の誤りに, 起動の設定の案内を添えた文を返す関数
+    登録されていない部品のエラーに, 起動の設定の案内を添えた文を返す関数
 
     Parameters
     ----------
@@ -127,9 +127,9 @@ def unit_hint(error: BaseException) -> Optional[str]:
     Returns
     ----------
     message: Optional[str]
-        部品の名前, ノード, 起動の設定の案内 (他の誤りなら None)
+        部品の名前, ノード, 起動の設定の案内 (他のエラーなら None)
     """
-    # 登録されていない部品の誤りだけへの案内
+    # 登録されていない部品のエラーだけへの案内
     message: Optional[str] = None
     found = unregistered_of(error)
     if found is None:

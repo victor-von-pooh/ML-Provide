@@ -46,7 +46,7 @@ def write_image(path: Path, color: tuple[int, int, int]) -> None:
 
 def search_bundle(tmp_path: Path) -> Path:
     """
-    骨組みと同じ形の成果物から, 作り物の出どころの検索の一式を作る関数
+    骨組みと同じ形の成果物から, ダミーの出どころの検索の一式を作る関数
 
     Parameters
     ----------

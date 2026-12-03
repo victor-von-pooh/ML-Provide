@@ -5,7 +5,7 @@ import { MemoryRouter, Route, Routes } from 'react-router'
 import type { Bundle, ProblemState } from '../../api/types'
 import { BundlePage } from './BundlePage'
 
-// ML-EDA の版 1 の音声のデータセットから作った一式の説明 (describe_bundle の値)
+// ML-EDA のバージョン 1 の音声のデータセットから作った一式の説明 (describe_bundle の値)
 const audio: Bundle = {
   id: 'a1',
   name: 'sounds',

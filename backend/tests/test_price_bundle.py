@@ -16,7 +16,7 @@ TOKEN = "test-token"
 
 def load_maker() -> ModuleType:
     """
-    画面の通しのテストが使う, 値段を変える判断の実験と一式を作るスクリプト
+    画面の E2E テストが使う, 価格の最適化の実験と一式を作るスクリプト
     を読む関数
 
     Parameters
@@ -42,7 +42,7 @@ def load_maker() -> ModuleType:
 @pytest.fixture
 def client(tmp_path: Path) -> TestClient:
     """
-    一時ディレクトリを置き場にしたアプリのクライアントを作る関数
+    一時ディレクトリを保存場所にしたアプリのクライアントを作る関数
 
     Parameters
     ----------
@@ -125,7 +125,7 @@ def test_price_bundle(client: TestClient, price_files: Path) -> None:
     ----------
     None
     """
-    # 版 13 の一式の登録. 説明の値段の欄と, 読まない問題の設定
+    # バージョン 13 の一式の登録. 説明の値段の欄と, 読まない問題の設定
     bundle = register(client, price_files / "bundle")
     description = bundle["description"]
     assert (description["kind"], description["format_version"]) == (
@@ -278,7 +278,7 @@ def test_price_measured(client: TestClient, price_files: Path) -> None:
 def test_price_refusals(client: TestClient, price_files: Path) -> None:
     """
     値段の一式に, 値段の判断でない意思決定, 形の違う候補と上限, 多すぎる
-    候補, 結論の決め方, 何段も先の予測, 並べるの欄を渡すと断り, 列の出力と
+    候補, 結論の決め方, 何段も先の予測, ランキングの欄を渡すと断り, 列の出力と
     異常の度合いだけの機能も断ることを確かめる関数
 
     Parameters
@@ -332,7 +332,7 @@ def test_price_refusals(client: TestClient, price_files: Path) -> None:
     })
     assert response.status_code == 201, response.text
 
-    # 使えない欄 (結論の出し直し, 決め直し, たどり直し, 人の確かめ, 配る行)
+    # 使えない欄 (結論の出し直し, 決め直し, たどり直し, 人の確認, 配る行)
     result = client.post(url, json={"source": table}).json()
     for name, body in (("conclude", {"rules": {}}),
                        ("decide", {"decision": None}), ("backtest", None)):

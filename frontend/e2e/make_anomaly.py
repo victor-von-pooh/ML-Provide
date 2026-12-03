@@ -1,6 +1,6 @@
 """
-画面の通しのテスト用に, 異常の検知の実験と, 異常の度合いの一式 (版 11) と,
-度合いを出す新しい行の表を作る
+画面の E2E テスト用に, 異常の検知の実験と, 異常の度合いの一式 (バージョン 11)
+と, 度合いを出す新しい行の表を作る
 
 ML-Quest の異常の検知の骨組みが実験に書く成果物と同じ形で, 学習用の正常の
 行の中心と精度行列 (距離に基づく度合いの決め方. anomaly_scorer.json), 当て
@@ -46,7 +46,7 @@ def sensor_rows(seed: int = 0, normal: int = NORMAL,
     ----------
     frame: pd.DataFrame
         reading_id, temp, vibration, current, is_anomaly の表 (異常の行
-        にだけ印)
+        にだけ目印)
     """
     # 3 つの列が連れ立って動く正常の行と, 振動だけ外れた異常の行
     rng = np.random.default_rng(seed)
@@ -174,7 +174,7 @@ def main(work: Path) -> None:
     run = write_anomaly_run(work / "experiment", raw)
     make_anomaly_bundle(work / "bundle", run, name="sensors", data=raw)
 
-    # 新しい行 (前処理の後に欠ける行を 1 つ含む. 正解の印の列は無い)
+    # 新しい行 (前処理の後に欠ける行を 1 つ含む. 正解の目印の列は無い)
     new = sensor_rows(seed=1, normal=12, anomalies=2).drop(
         columns=["is_anomaly"]
     )

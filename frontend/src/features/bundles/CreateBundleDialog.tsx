@@ -36,7 +36,7 @@ import { VerdictNote } from './VerdictNote'
 
 const field = 'h-8 rounded-lg border border-line bg-surface px-2 text-sm'
 
-/** 畳んだ欄の名前 (受け持ちと出力の形の欄は, 雑音だけかで名前が変わる) */
+/** 畳んだ欄の名前 (役割と出力の形の欄は, 雑音だけかで名前が変わる) */
 const SECTION_PROCEDURE = '繰り返しの手順'
 const SECTION_INPUTS = 'モデルの入力ごとの出どころ'
 
@@ -47,10 +47,10 @@ function notCount(value: string, positive = false): boolean {
   return !Number.isInteger(number) || number < (positive ? 1 : 0)
 }
 
-/** ファイルの組のデータセットの版 (版 3 は版 2 に項目ごとの中身の手順を足した版) */
+/** ファイルの組のデータセットのバージョン (バージョン 3 はバージョン 2 に項目ごとの中身の手順を足したバージョン) */
 const ITEMS_VERSIONS = [2, 3]
 
-/** ファイルの組のデータセットの要約 (受け持ち, 正解, 項目, 中身の手順, 分割, 領域の値の名前) */
+/** ファイルの組のデータセットの要約 (役割, 正解, 項目, 中身の手順, 分割, 領域の値の名前) */
 function ItemsSummary({ described }: { described: DatasetDescription }) {
   const target = described.target
   const origin = target?.origin?.type
@@ -101,7 +101,7 @@ function ItemsSummary({ described }: { described: DatasetDescription }) {
 /** 欄の書きかけの下書きの種類 */
 const DRAFT_KIND = 'create-bundle'
 
-/** 下書きに残す欄の中身 (入力の行の印は戻すときに付け直す) */
+/** 下書きに残す欄の中身 (入力の行の目印は戻すときに付け直す) */
 interface CreateDraft {
   name: string
   spec: string
@@ -168,7 +168,7 @@ function restoreDraft(stored: unknown): CreateDraft | null {
       if (typeof item === typeof empty) draft[key] = item
     }
   }
-  // 入力の行は, 出どころを持つものだけ (auto は雑音だけの一式が足した行の印)
+  // 入力の行は, 出どころを持つものだけ (auto は雑音だけの一式が足した行の目印)
   if (Array.isArray(value.inputRows)) {
     draft.inputRows = value.inputRows.flatMap((row: unknown) => {
       if (!row || typeof row !== 'object') return []
@@ -200,13 +200,13 @@ function restoreDraft(stored: unknown): CreateDraft | null {
   return draft as unknown as CreateDraft
 }
 
-/** 一式を作る要求の印 (作っている途中かを対話の枠が知るため) */
+/** 一式を作る要求の目印 (作っている途中かをダイアログが知るため) */
 const CREATE_KEY = ['create-bundle']
 
 /**
  * 学習の結果 (モデルの定義, データセット, 実験) から推論の一式を作る
  *
- * 欄の書きかけは下書きに残し, 次に開いたときに戻す (殻の中で段階を移ると部品が外され,
+ * 欄の書きかけは下書きに残し, 次に開いたときに戻す (ML-Studio の画面の中で段階を移ると部品が外され,
  * 書きかけを確かめずに捨てるため)
  */
 export function CreateBundleDialog({
@@ -219,7 +219,7 @@ export function CreateBundleDialog({
   // 開いたときの下書き (捨てたら空の欄で作り直す)
   const [restored, setRestored] = useState(() => readDraft(DRAFT_KIND, restoreDraft))
   const [round, setRound] = useState(0)
-  // 作っている途中は閉じない (確かめの結果を見せるため)
+  // 作っている途中は閉じない (確認の結果を見せるため)
   const busy = useIsMutating({ mutationKey: CREATE_KEY }) > 0
   // 開いたら名前の欄に focus を置く (最初に打つ欄のため)
   const nameInput = useRef<HTMLInputElement>(null)
@@ -254,7 +254,7 @@ function CreateBundleForm({
   onCreated,
 }: {
   initial: CreateDraft
-  /** 名前の欄 (対話の枠の最初の focus) */
+  /** 名前の欄 (ダイアログの最初の focus) */
   nameInput: RefObject<HTMLInputElement | null>
   restoredAt: string | null
   onDiscard: () => void
@@ -275,7 +275,7 @@ function CreateBundleForm({
   const [scale, setScale] = useState(initial.scale)
   const [trainScale, setTrainScale] = useState(initial.trainScale)
   const [copyWeights, setCopyWeights] = useState(initial.copyWeights)
-  // 受け持ちと出力の形 (空はタスクから. 正解の無いデータセットと雑音だけの一式は出力の形が要る)
+  // 役割と出力の形 (空はタスクから. 正解の無いデータセットと雑音だけの一式は出力の形が要る)
   const [role, setRole] = useState(initial.role)
   const [form, setForm] = useState(initial.form)
   const [outputFields, setOutputFields] = useState<OutputForm>(initial.outputFields)
@@ -296,7 +296,7 @@ function CreateBundleForm({
     !noData && described.data && ITEMS_VERSIONS.includes(described.data.format_version)
       ? described.data
       : null
-  // 説明で止めたデータセット (読めない, 一式を作れない版) は作れない
+  // 説明で止めたデータセット (読めない, 一式を作れないバージョン) は作れない
   const describeFailed = !noData && !!described.error && datasetPath === dataset.trim()
   // 説明を読んでいる間と, 欄が読んだ場所と違う間 (打ってから待つ間) は作れない
   // (前のデータセットの説明で欄を決めて送らないため)
@@ -346,14 +346,14 @@ function CreateBundleForm({
       setOutputFields(EMPTY_OUTPUT)
     }
   }
-  // 殻で選んだ問題を, 作る一式につなぐ既定にする. 外したのはそのときの問題だけで,
-  // 殻で選び直すとまたつなぐ (一覧の絞りと同じ)
-  // 推論に渡せない問題と置き場に無い問題は, 欄を出さずに理由を添える
+  // ML-Studio で選んだ問題を, 作る一式につなぐ既定にする. 外したのはそのときの問題だけで,
+  // ML-Studio で選び直すとまたつなぐ (一覧の絞りと同じ)
+  // 推論に渡せない問題と保存場所に無い問題は, 欄を出さずに理由を添える
   const { project } = useStage()
   const [unlinked, setUnlinked] = useState(false)
   const [unlinkedFor, setUnlinkedFor] = useState(project)
   if (unlinkedFor !== project) {
-    // 殻で問題を替えたら外した状態を消す (A → B → A で外したままにしない)
+    // ML-Studio で問題を替えたら外した状態を消す (A → B → A で外したままにしない)
     setUnlinkedFor(project)
     setUnlinked(false)
   }
@@ -363,14 +363,14 @@ function CreateBundleForm({
     enabled: project !== null,
   })
   // 読み終えるまでは欄も理由も出さない (読む間だけ出て消える見た目にしないため)
-  // 欄を外したとき以外は, 読み込み中, 誤り, つなげない問題でも渡し, つなげるかは
+  // 欄を外したとき以外は, 読み込み中, エラー, つなげない問題でも渡し, つなげるかは
   // API に任せる (つなげない理由を作った一式の画面に出すため)
   const usable = projectProblem.data?.usable === true
   const linking = project !== null && !unlinked
   const problem = linking ? project : null
   const create = useMutation({
     mutationKey: CREATE_KEY,
-    // 送ったときの欄の印 (欄を変えたら前の誤りを出さないため)
+    // 送ったときの欄の目印 (欄を変えたら前のエラーを出さないため)
     mutationFn: (_key: string) => {
       if (itemsData) {
         // 省いた欄 (正解の項目, 扱い方, 領域の値, 戻し方) はデータセットから
@@ -424,7 +424,7 @@ function CreateBundleForm({
       onCreated(bundle)
     },
   })
-  // 欄の書きかけを下書きに残す (殻で選んだ問題が替わるときは待たずに書く)
+  // 欄の書きかけを下書きに残す (ML-Studio で選んだ問題が替わるときは待たずに書く)
   const drafted: CreateDraft = {
     name,
     spec,
@@ -452,7 +452,7 @@ function CreateBundleForm({
     drafted,
     project,
   )
-  // 畳んだ欄の名前 (見出しと誤りに添える名前を同じにする)
+  // 畳んだ欄の名前 (見出しとエラーに添える名前を同じにする)
   const sectionOutput = noData ? '出力の形' : '役割と出力の形'
   // 片方だけの欄と数でない値は, 送る前に知らせる (ファイルの組のデータセットは点の欄だけ)
   const problems: string[] = []
@@ -464,7 +464,7 @@ function CreateBundleForm({
     if (needsPoints && notCount(seed))
       problems.push('点を選ぶ乱数の種は 0 以上の整数で書いてください')
   } else {
-    // 畳んだ欄の誤りは, どの欄かを添える (欄も開く)
+    // 畳んだ欄のエラーは, どの欄かを添える (欄も開く)
     problems.push(
       ...builtProcedure.problems.map((problem) => `「${SECTION_PROCEDURE}」: ${problem}`),
       ...builtOutput.problems.map((problem) => `「${sectionOutput}」: ${problem}`),
@@ -479,7 +479,7 @@ function CreateBundleForm({
     if (!noData && !trainScale && scale.trim() && !(Number(scale) > 0))
       problems.push('幅は正の数にしてください')
   }
-  // 欄の中身の印 (送った後に欄を変えたら, 前の誤りを消す)
+  // 欄の中身の目印 (送った後に欄を変えたら, 前のエラーを消す)
   const formKey = JSON.stringify([
     name,
     spec,
@@ -814,7 +814,7 @@ function CreateBundleForm({
             選んだ問題 {project} はつながずに作ります: {projectProblem.data?.reason}
           </p>
         )}
-        {/* 誤りは打つたびに変わるので読み上げず, 押せない「作る」の説明として結ぶ */}
+        {/* エラーは打つたびに変わるので読み上げず, 押せない「作る」の説明として結ぶ */}
         <FieldProblems idBase="bundle" problems={problems} />
         {create.error && create.variables === formKey && <ErrorBox error={create.error} />}
         {verdict && (verdict.level === 'bad' || verdict.level === 'unclear') && (

@@ -248,7 +248,7 @@ describe('効果の結果の画面', () => {
   })
 })
 
-/** 要約の札の当てになるかの欄 */
+/** 要約のバッジの当てになるかの欄 */
 function verdictRow(): HTMLElement {
   return screen.getByText('この結果').nextElementSibling as HTMLElement
 }
@@ -283,7 +283,7 @@ describe('効果の結果の要約のカード', () => {
     expect(fold).toContainElement(screen.getByRole('region', { name: '結論' }))
     expect(fold).toContainElement(screen.getByRole('table', { name: /^実験の評価/ }))
     expect(card).not.toContainElement(screen.getByRole('region', { name: '結論' }))
-    // 専門の語と係数は札に出さない (「くわしく見る」の表にある)
+    // 専門の語と係数はバッジに出さない (「くわしく見る」の表にある)
     expect(card).not.toHaveTextContent('Qini')
     expect(verdictRow()).not.toHaveTextContent('当てになりません')
   })

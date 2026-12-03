@@ -12,7 +12,7 @@ BUNDLES_FILE = "bundles.json"
 
 class Store:
     def __init__(self, home: Path):
-        # 置き場を保存 (消すときの置き場の中かの確認を, リンクを辿った
+        # 保存場所を保存 (消すときの保存場所の中かの確認を, リンクを辿った
         # 場所でそろえる)
         self.home = home.expanduser().resolve()
         self.lock = threading.Lock()
@@ -134,7 +134,7 @@ class Store:
 
     def new_bundle_dir(self) -> tuple[str, Path]:
         """
-        置き場で作る一式の id と場所を決める関数
+        保存場所で作る一式の id と場所を決める関数
 
         Parameters
         ----------
@@ -166,7 +166,7 @@ class Store:
         name: str
             名前
         managed: bool
-            置き場で作ったか (登録を消すと一式も消す)
+            保存場所で作ったか (登録を消すと一式も消す)
         bundle_id: Optional[str] = None
             id (省略すると作る)
         extra: Optional[dict[str, Any]] = None
@@ -182,7 +182,7 @@ class Store:
         ValueError
             同じ場所が既に登録されている場合
         """
-        # 同じ場所の二重の登録は誤り
+        # 同じ場所の二重の登録はエラー
         with self.lock:
             bundles = self.read()
             resolved = str(path.resolve())
@@ -208,26 +208,26 @@ class Store:
 
     def relocate(self, bundle_id: str, path: Path) -> dict[str, Any]:
         """
-        登録した一式の場所を, 置き場に写した一式に移す関数
+        登録した一式の場所を, 保存場所に写した一式に移す関数
 
         Parameters
         ----------
         bundle_id: str
             一式の id
         path: Path
-            写した一式のディレクトリ (置き場の中)
+            写した一式のディレクトリ (保存場所の中)
 
         Returns
         ----------
         bundle: dict[str, Any]
-            移した後の登録 (置き場で作った一式として扱う)
+            移した後の登録 (保存場所で作った一式として扱う)
 
         Raises
         ----------
         KeyError
             登録が無い場合
         """
-        # 場所と, 消すときに一式も消す印 (元の場所は登録に残す)
+        # 場所と, 消すときに一式も消す目印 (元の場所は登録に残す)
         with self.lock:
             bundles = self.read()
             bundle = next((item for item in bundles
@@ -285,7 +285,7 @@ class Store:
 
     def remove(self, bundle_id: str) -> bool:
         """
-        一式の登録を消す関数 (置き場で作った一式は一式も消す)
+        一式の登録を消す関数 (保存場所で作った一式は一式も消す)
 
         Parameters
         ----------
@@ -297,7 +297,7 @@ class Store:
         removed: bool
             消したか (無ければ False)
         """
-        # 置き場の中の一式だけ消す
+        # 保存場所の中の一式だけ消す
         with self.lock:
             bundles = self.read()
             target = next(
@@ -347,7 +347,7 @@ class Store:
         path: Optional[Path]
             結果のディレクトリ (無い, id の形が違う場合は None)
         """
-        # id は英数字とハイフンだけ (置き場の外を指せないように)
+        # id は英数字とハイフンだけ (保存場所の外を指せないように)
         if not result_id or not all(
             c.isalnum() or c == "-" for c in result_id
         ):

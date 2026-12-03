@@ -53,7 +53,7 @@ export function OutputNotices({
   )
 }
 
-/** 一式の受け持ち, 出力の形, 正解, 手順, 学習済みの重みの置き方 */
+/** 一式の役割, 出力の形, 正解, 手順, 学習済みの重みの置き方 */
 export function OutputView({
   description,
   modelLoaded,

@@ -123,7 +123,7 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
   )
 }
 
-/** 版 2 のデータセットの一式 (版 4) の 1 件の扱い */
+/** バージョン 2 のデータセットの一式 (バージョン 4) の 1 件の扱い */
 function ItemsRows({ items }: { items: NonNullable<Description['items']> }) {
   const kind = items.input_kind ?? ''
   const options = Object.entries(items.options)
@@ -152,7 +152,7 @@ function ItemsRows({ items }: { items: NonNullable<Description['items']> }) {
   )
 }
 
-/** 既製のモデルの一式 (版 6) の出どころ, 前処理, 重みの置き場 */
+/** 既製のモデルの一式 (バージョン 6) の出どころ, 前処理, 重みの保存場所 */
 function ReadyRows({ ready }: { ready: NonNullable<Description['ready']> }) {
   const short = useShortPath()
   return (
@@ -177,7 +177,7 @@ function ReadyRows({ ready }: { ready: NonNullable<Description['ready']> }) {
   )
 }
 
-/** 並べるの一式 (版 8) の番号の表と索引, 件数の既定, 反応の表の列 */
+/** ランキングの一式 (バージョン 8) の番号の表と索引, 件数の既定, 反応の表の列 */
 function RankRows({ rank }: { rank: NonNullable<Description['rank']> }) {
   return (
     <>
@@ -200,7 +200,7 @@ function RankRows({ rank }: { rank: NonNullable<Description['rank']> }) {
   )
 }
 
-/** 検索の一式 (版 15) の索引, 返す件数の既定, 待ち時間の上限, 骨組みの評価 */
+/** 検索の一式 (バージョン 15) の索引, 返す件数の既定, 待ち時間の上限, 骨組みの評価 */
 function SearchRows({ search }: { search: NonNullable<Description['search']> }) {
   const evaluation = search.evaluation
   return (
@@ -241,15 +241,15 @@ function signed(value: number): string {
 }
 
 /**
- * 群分けの一式 (版 9, 10, 16, 17) の列の符号化と群の中心, 群を作る列 (版 10 と 17 は群の要約の
- * 列), 群の数, 割り当て直しの一致と, 遠い行の上限 (版 16 と 17)
+ * 群分けの一式 (バージョン 9, 10, 16, 17) の列の符号化と群の中心, 群を作る列 (バージョン 10 と 17 は群の要約の
+ * 列), 群の数, 割り当て直しの一致と, 遠い行の上限 (バージョン 16 と 17)
  */
 function GroupRows({ group }: { group: NonNullable<Description['group']> }) {
-  // 既製の埋め込みの群分けの一式 (版 10) は列を符号化しないので, 列は群の要約の列だけ
+  // 既製の埋め込みの群分けの一式 (バージョン 10) は列を符号化しないので, 列は群の要約の列だけ
   const ready = group.features === null
   return (
     <>
-      {/* 版 10 のデータの行は既製のモデルの行 (ReadyRows) */}
+      {/* バージョン 10 のデータの行は既製のモデルの行 (ReadyRows) */}
       {!ready && (
         <Row label="データ">
           列のエンコードとグループの中心 (データセットなし.
@@ -296,7 +296,7 @@ function GroupRows({ group }: { group: NonNullable<Description['group']> }) {
   )
 }
 
-/** 異常の度合いの一式 (版 11) の度合いの決め方, 列, 前処理, 件数の上限, 正常の行の分布, 確かめ */
+/** 異常の度合いの一式 (バージョン 11) の度合いの決め方, 列, 前処理, 件数の上限, 正常の行の分布, 確認 */
 function AnomalyRows({
   anomaly,
   steps,
@@ -343,7 +343,7 @@ function AnomalyRows({
   )
 }
 
-/** 効果の一式 (版 12 と 18) の効果の決め方, 結果の種類, 列, 入力の幅と出力, 前処理, 配る数の上限, 学習用の行の効果の分布, 確かめ */
+/** 効果の一式 (バージョン 12 と 18) の効果の決め方, 結果の種類, 列, 入力の幅と出力, 前処理, 配る数の上限, 学習用の行の効果の分布, 確認 */
 function UpliftRows({
   uplift,
   steps,
@@ -403,7 +403,7 @@ function UpliftRows({
   )
 }
 
-/** 値段の一式 (版 13) の列, 前処理, 値段の候補と変える幅の上限, 学習用の分割の要約, 確かめ */
+/** 値段の一式 (バージョン 13) の列, 前処理, 値段の候補と変える幅の上限, 学習用の分割の要約, 確認 */
 function PriceRows({
   price,
   steps,
@@ -484,7 +484,7 @@ function PriceRows({
   )
 }
 
-/** 需要の一式 (版 14) の列, 前処理, 先の期間と学んだ水準, 発注の損と上限, 学習用の分割の要約, 確かめ */
+/** 需要の一式 (バージョン 14) の列, 前処理, 先の期間と学んだ水準, 発注の損と上限, 学習用の分割の要約, 確認 */
 function DemandRows({
   demand,
   steps,
@@ -620,7 +620,7 @@ function DescriptionView({ description }: { description: Description }) {
   const noise = description.kind === 'noise'
   // 既製のモデルの一式は読み込みと前処理の代わりに出どころと重みの前処理
   const ready = description.ready
-  // 並べるの一式は番号の表と索引 (モデルの入力は利用者と品物の番号で, 列の出どころを持たない)
+  // ランキングの一式は番号の表と索引 (モデルの入力は利用者と品物の番号で, 列の出どころを持たない)
   const rank = description.rank
   // 群分けの一式は列の符号化と群の中心 (モデルの入力は群を作る列を一式の式で符号化したもの)
   const group = description.group
@@ -640,7 +640,7 @@ function DescriptionView({ description }: { description: Description }) {
       ) : ready ? (
         <>
           <ReadyRows ready={ready} />
-          {/* 既製の埋め込みの群分けの一式 (版 10) は群の行も, 検索の一式 (版 15) は索引の行も */}
+          {/* 既製の埋め込みの群分けの一式 (バージョン 10) は群の行も, 検索の一式 (バージョン 15) は索引の行も */}
           {group && <GroupRows group={group} />}
           {description.search && <SearchRows search={description.search} />}
         </>
@@ -761,12 +761,12 @@ function DescriptionView({ description }: { description: Description }) {
  * 推論するデータと結論の決め方を選んで推論する.
  * 問題の設定をつないだ一式は, 意思決定と結論の決め方の既定を問題の設定の値にする
  */
-/** 1 つの欄だけの誤り (欄の下に置き, 欄の aria-describedby から `${id}-problem` で結ぶ) */
+/** 1 つの欄だけのエラー (欄の下に置き, 欄の aria-describedby から `${id}-problem` で結ぶ) */
 function ProblemBelow({ id, problem }: { id: string; problem: string | null | undefined }) {
   return problem ? <FieldError id={`${id}-problem`}>{problem}</FieldError> : null
 }
 
-/** 雑音だけの一式の作る件数の誤り */
+/** 雑音だけの一式の作る件数のエラー */
 function countProblem(count: string, maxSamples: number): string | null {
   const number = Number(count)
   return !/^\d+$/.test(count.trim()) || number < 1 || number > maxSamples
@@ -774,7 +774,7 @@ function countProblem(count: string, maxSamples: number): string | null {
     : null
 }
 
-/** 雑音だけの一式の乱数の種の誤り (空なら一式の種) */
+/** 雑音だけの一式の乱数の種のエラー (空なら一式の種) */
 function seedProblem(seed: string): string | null {
   if (!seed.trim()) return null
   if (!/^-?\d+$/.test(seed.trim())) return '種は整数で書いてください'
@@ -803,10 +803,10 @@ function PredictCard({
   const noise = description.kind === 'noise'
   // 既製のモデルの一式は画像だけで, 意思決定を使えない (結論の決め方は使える)
   const readyModel = description.kind === 'ready'
-  // 群分けの一式は群を作る列を持つ表のファイル (既製の埋め込みの群分けの一式 (版 10.
+  // 群分けの一式は群を作る列を持つ表のファイル (既製の埋め込みの群分けの一式 (バージョン 10.
   // 列を符号化しない) は写真) だけで, 結論は群の要約
   const group = description.group
-  // 異常の度合いの一式は行の表のファイルと, 人の確かめに回す件数の上限 (振り分けだけ)
+  // 異常の度合いの一式は行の表のファイルと, 人の確認に回す件数の上限 (振り分けだけ)
   const anomaly = description.anomaly
   const [capacity, setCapacity] = useState(() =>
     String(description.decision?.capacity ?? anomaly?.capacity ?? ''),
@@ -884,7 +884,7 @@ function PredictCard({
   // 目的の列の過去の値を使う回帰と予測の一式は, 何段も先まで予測できる
   const canForecast = column && !!description.forecastable
   const [ahead, setAhead] = useState(false)
-  // 推論の結論を扱わない受け持ちの問題の設定は, 一式の既定値のまま
+  // 推論の結論を扱わない役割の問題の設定は, 一式の既定値のまま
   const defaults =
     linked && linked.handled
       ? { conclusion: linked.conclusion, decision: linked.decision }
@@ -906,8 +906,8 @@ function PredictCard({
     decisionForm,
     description.classes,
   )
-  // 欄にまたがる誤り (結論の決め方と意思決定の組み合わせなど) は欄の並びの下にまとめ,
-  // 1 つの欄だけの誤りは欄ごとに (欄の id で引く) 欄の下に出す
+  // 欄にまたがるエラー (結論の決め方と意思決定の組み合わせなど) は欄の並びの下にまとめ,
+  // 1 つの欄だけのエラーは欄ごとに (欄の id で引く) 欄の下に出す
   const formProblems = column ? [...ruleProblems, ...(readyModel ? [] : decisionProblems)] : []
   const fieldErrors: Record<string, string | null> = {
     'predict-capacity': anomaly ? capacityProblem(capacity) : null,
@@ -924,13 +924,13 @@ function PredictCard({
     ...formProblems,
     ...Object.values(fieldErrors).filter((problem): problem is string => !!problem),
   ]
-  // 欄に誤りを結ぶ属性 (欄の説明があれば説明と合わせる)
+  // 欄にエラーを結ぶ属性 (欄の説明があれば説明と合わせる)
   const invalid = (id: string, note?: string) => ({
     'aria-invalid': fieldErrors[id] ? true : undefined,
     'aria-describedby': describedBy(note, fieldErrors[id] && `${id}-problem`),
   })
   const predict = useMutation({
-    // 送ったときの欄の印 (欄を変えたら前の誤りを出さないため)
+    // 送ったときの欄の目印 (欄を変えたら前のエラーを出さないため)
     mutationFn: (_key: string) =>
       api.predict(
         bundle.id,
@@ -990,12 +990,12 @@ function PredictCard({
       ),
     onSuccess: (result) => {
       client.invalidateQueries({ queryKey: ['results'] })
-      // 結果の有無は推論の段階の次の 1 手を変えるので, 殻に進みを読み直してもらう
+      // 結果の有無は推論の段階の次の 1 手を変えるので, ML-Studio に進みを読み直してもらう
       onProgressChange()
       navigate(`/results/${result.id}`)
     },
   })
-  // 欄の中身の印 (送った後に欄を変えたら, 前の誤りを消す)
+  // 欄の中身の目印 (送った後に欄を変えたら, 前のエラーを消す)
   const formKey = JSON.stringify([
     mode,
     useSplit,
@@ -1532,7 +1532,7 @@ function PredictCard({
 }
 
 /**
- * 並べるの一式で, 利用者 (書くか表のファイル), 件数 K, 前に反応した品物を除くか,
+ * ランキングの一式で, 利用者 (書くか表のファイル), 件数 K, 前に反応した品物を除くか,
  * 正解の反応の表 (任意) を選んで並べる. 結論の決め方と意思決定は使えない
  */
 function RankPredictCard({
@@ -1554,7 +1554,7 @@ function RankPredictCard({
   const [seen, setSeen] = useState('')
   const [truth, setTruth] = useState('')
   const written = rankUsers(users)
-  // 件数の誤りは欄の下に, 除くかと表の組み合わせの誤りは欄の並びの下に出す
+  // 件数のエラーは欄の下に, 除くかと表の組み合わせのエラーは欄の並びの下に出す
   const kProblem = rankKProblem(k)
   const formProblems =
     exclude && !seen.trim()
@@ -1563,7 +1563,7 @@ function RankPredictCard({
   const problems = [...(kProblem ? [kProblem] : []), ...formProblems]
   const columns = rankColumnsText(rank.columns)
   const predict = useMutation({
-    // 送ったときの欄の印 (欄を変えたら前の誤りを出さないため)
+    // 送ったときの欄の目印 (欄を変えたら前のエラーを出さないため)
     mutationFn: (_key: string) =>
       api.predict(bundle.id, {
         ...(mode === 'users' ? { users: written } : { source: source.trim() }),
@@ -1573,7 +1573,7 @@ function RankPredictCard({
       }),
     onSuccess: (result) => {
       client.invalidateQueries({ queryKey: ['results'] })
-      // 結果の有無は推論の段階の次の 1 手を変えるので, 殻に進みを読み直してもらう
+      // 結果の有無は推論の段階の次の 1 手を変えるので, ML-Studio に進みを読み直してもらう
       onProgressChange()
       navigate(`/results/${result.id}`)
     },
@@ -1714,7 +1714,7 @@ function SearchPredictCard({
   const [k, setK] = useState(String(search.k))
   const kProblem = rankKProblem(k)
   const predict = useMutation({
-    // 送ったときの欄の印 (欄を変えたら前の誤りを出さないため)
+    // 送ったときの欄の目印 (欄を変えたら前のエラーを出さないため)
     mutationFn: (_key: string) =>
       api.predict(bundle.id, {
         source: source.trim(),
@@ -1722,7 +1722,7 @@ function SearchPredictCard({
       }),
     onSuccess: (result) => {
       client.invalidateQueries({ queryKey: ['results'] })
-      // 結果の有無は推論の段階の次の 1 手を変えるので, 殻に進みを読み直してもらう
+      // 結果の有無は推論の段階の次の 1 手を変えるので, ML-Studio に進みを読み直してもらう
       onProgressChange()
       navigate(`/results/${result.id}`)
     },
@@ -1805,7 +1805,7 @@ export function BundlePage() {
   // 読まない種類の一式なら, サーバーは問題の設定を読まずに空の状態を返す)
   const listed = client.getQueryData<Bundle[]>(['bundles'])?.find((item) => item.id === id)
   const noProblem = (bundle.data?.uses_problem ?? listed?.uses_problem) === false
-  // 殻で選んだ問題は, 一式の上に候補が無い場合の候補にする
+  // ML-Studio で選んだ問題は, 一式の上に候補が無い場合の候補にする
   const { project, onProgressChange } = useStage()
   // 開いた一式が選んだ問題の物か (一覧の行で, 一覧の絞りと同じ規則で調べる).
   // 一覧を読めない間と読めなかったときは出さない (失敗でも前の値が残るので isError を見る)
@@ -1813,7 +1813,7 @@ export function BundlePage() {
   const listedRow = list.isError ? undefined : list.data?.find((item) => item.id === id)
   const otherProblem =
     project !== null && listedRow !== undefined && !belongsToProject(listedRow, project)
-  // 作るときに殻で選んだ問題をつなげなかった理由 (作った直後だけ)
+  // 作るときに ML-Studio で選んだ問題をつなげなかった理由 (作った直後だけ)
   const location = useLocation()
   const arrival = location.state as {
     problemNote?: string
@@ -1830,7 +1830,7 @@ export function BundlePage() {
     queryKey: ['bundle-problem', id, project],
     queryFn: () => api.bundleProblem(id, project),
     enabled: !noProblem,
-    // 殻で選び直す間も同じ一式の前の値を出し続ける (推論の欄を外して打ちかけを消さないため)
+    // ML-Studio で選び直す間も同じ一式の前の値を出し続ける (推論の欄を外して打ちかけを消さないため)
     placeholderData: (previous, previousQuery) =>
       previousQuery?.queryKey[1] === id ? previous : undefined,
   })
@@ -1997,7 +1997,7 @@ export function BundlePage() {
                 />
               </Card>
             )}
-            {/* 版 3 からの項目 (版 2 までの一式は前と同じ画面) */}
+            {/* バージョン 3 からの項目 (バージョン 2 までの一式は前と同じ画面) */}
             {(data.description.format_version ?? 0) >= 3 && (
               <Card title="役割と出力">
                 <OutputView description={data.description} modelLoaded={!!data.model_loaded} />
@@ -2023,7 +2023,7 @@ const SPLIT_LABELS: Record<string, string> = {
   recent: '測り直した実績',
 }
 
-/** 外れ方の記録の要約の文 */
+/** 予測誤差の記録の要約の文 */
 function UncertaintyText({ summary }: { summary: UncertaintySummary }) {
   const where = SPLIT_LABELS[summary.split ?? ''] ?? summary.split ?? '-'
   const when = summary.measured_at ? ` (${summary.measured_at.slice(0, 16).replace('T', ' ')})` : ''
@@ -2047,7 +2047,7 @@ function UncertaintyText({ summary }: { summary: UncertaintySummary }) {
   )
 }
 
-/** 測り直した外れ方を, 一式を作ったときの記録に戻すボタン */
+/** 測り直した予測誤差を, 一式を作ったときの記録に戻すボタン */
 function RestoreButton({ bundle }: { bundle: Bundle }) {
   const api = useApi()
   const client = useQueryClient()

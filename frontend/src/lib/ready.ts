@@ -3,7 +3,7 @@ import type { ReadyLicense, ReadyPreprocess } from '../api/types'
 /** 種類の名前を並べて見せる数 (ImageNet の 1000 などを全ては出さない) */
 export const CLASS_PREVIEW = 10
 
-/** 既製のモデルの一式で使えない機能 (データセットと外れ方の記録を持たないため) */
+/** 既製のモデルの一式で使えない機能 (データセットと予測誤差の記録を持たないため) */
 export const READY_UNSUPPORTED =
   '既製のモデルの推論パッケージはデータセットと予測誤差の記録が無いので, 意思決定, 過去のデータでのバックテスト, 予測誤差の確認, 列の重要度, 何段も先の予測は使えません. 結論の決め方 (信頼度の下限など) は使えます'
 
@@ -25,7 +25,7 @@ export function preprocessText(preprocess: ReadyPreprocess): string {
 
 /**
  * ライセンスの警告の文 (警告しないものは null).
- * 警告の印の無い記録は, 商用で使えると分かったもの (commercial) の他を警告する
+ * 警告の目印の無い記録は, 商用で使えると分かったもの (commercial) の他を警告する
  */
 export function licenseAlert(license: ReadyLicense | null | undefined): string | null {
   if (!license) return 'ライセンスの情報がありません. 使う前に配布元で確かめてください'
@@ -35,7 +35,7 @@ export function licenseAlert(license: ReadyLicense | null | undefined): string |
   return license.source ? `${message} (情報: ${license.source})` : message
 }
 
-/** 重みのハッシュ値の欄の誤り (空は決めない) */
+/** 重みのハッシュ値の欄のエラー (空は決めない) */
 export function sha256Problem(text: string): string | null {
   const value = text.trim()
   if (!value) return null

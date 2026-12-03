@@ -12,7 +12,7 @@ from ml_eda import export_image_masks, load_items
 from ml_eda.synthetic import write_image_masks
 from ml_modelcontrol import build_model, load_example
 
-# 見本の作り方の版 (作り方を変えたら上げ, 置き場の古い見本を作り直す)
+# 見本の作り方のバージョン (作り方を変えたら上げ, 保存場所の古い見本を作り直す)
 SAMPLES_VERSION = 3
 
 # 推論を試す新しいデータと, たどり直しを試す過去のデータの行の数
@@ -203,7 +203,8 @@ def daily_past(rng: np.random.Generator, count: int) -> pd.DataFrame:
         date, shop, sales の表 (学習のデータの日付の続き. 値は別に作った
         系列)
     """
-    # 学習のデータの日付の続きの 120 日 (何段も先の外れ方を段ごとに測れる長さ)
+    # 学習のデータの日付の続きの 120 日 (何段も先の予測誤差を段ごとに
+    # 測れる長さ)
     whole = daily_frame(rng, DAILY_DAYS + 120)
     days = pd.to_datetime(whole["date"])
     frame: pd.DataFrame = whole[
@@ -247,7 +248,7 @@ def write_mask_sample(place: Path, name: str, seed: int) -> Path:
     fresh: Path
         推論を試す新しい画像を並べたディレクトリ
     """
-    # 合成の画像と領域 (ML-EDA) を版 2 のデータセットに書き出し
+    # 合成の画像と領域 (ML-EDA) をバージョン 2 のデータセットに書き出し
     write_image_masks(place / "raw", count=MASK_IMAGES,
                       size=(MASK_SIZE, MASK_SIZE), seed=seed)
     export_image_masks(
@@ -293,7 +294,7 @@ def write_mask_sample(place: Path, name: str, seed: int) -> Path:
     return fresh
 
 
-# 見本の名前から, データを作る関数と設定. 置き場の番号 (sample<n>) は並び
+# 見本の名前から, データを作る関数と設定. 保存場所の番号 (sample<n>) は並び
 # の順なので, 新しい見本は最後に足す (列の見本は目的の列, タスク, 前処理,
 # 分割, 読み込みの設定, 結論の決め方の既定値. items の見本は, 作る関数が
 # データセット, 一式, 新しい画像を全て書く)
@@ -366,7 +367,7 @@ def write_sample(
     Parameters
     ----------
     root: Path
-        見本の置き場
+        見本の保存場所
     name: str
         見本の名前
     number: int
@@ -434,7 +435,7 @@ def write_sample(
 
 def write_mark(place: Path, name: str) -> None:
     """
-    見本を作り終えた印のファイルを書く関数
+    見本を作り終えた目印のファイルを書く関数
 
     Parameters
     ----------
@@ -458,7 +459,7 @@ def sample_paths(
     place: Path, name: str
 ) -> tuple[Path, Path, Optional[Path]]:
     """
-    置き場の見本の, 一式, 新しいデータ, 過去のデータの場所を返す関数
+    保存場所の見本の, 一式, 新しいデータ, 過去のデータの場所を返す関数
 
     Parameters
     ----------
@@ -484,7 +485,7 @@ def sample_paths(
 
 def current(place: Path, name: str) -> bool:
     """
-    置き場の見本が, 今の作り方で作り終えたものかを確かめる関数
+    保存場所の見本が, 今の作り方で作り終えたものかを確かめる関数
 
     Parameters
     ----------
@@ -496,10 +497,10 @@ def current(place: Path, name: str) -> bool:
     Returns
     ----------
     ready: bool
-        印のファイルの版と名前が今と同じで, 一式, 新しいデータ, 過去の
-        データ (items の見本は新しい画像のディレクトリ) があるか
+        目印のファイルのバージョンと名前が今と同じで, 一式, 新しいデータ,
+        過去のデータ (items の見本は新しい画像のディレクトリ) があるか
     """
-    # 印のファイル, 一式, 新しいデータ
+    # 目印のファイル, 一式, 新しいデータ
     try:
         mark = yaml.safe_load(
             (place / "sample.yaml").read_text(encoding="utf-8")
@@ -526,7 +527,7 @@ def write_samples(
     Parameters
     ----------
     root: Path
-        見本の置き場
+        見本の保存場所
     seed: int = 0
         乱数のシード
 
@@ -536,7 +537,7 @@ def write_samples(
         見本の名前から, 一式のディレクトリ, 新しいデータ, 過去のデータ
         (items の見本は None)
     """
-    # 同じ版で作り終えた見本の再利用 (印のファイルは最後に書く)
+    # 同じバージョンで作り終えた見本の再利用 (目印のファイルは最後に書く)
     samples = {}
     for number, name in enumerate(SAMPLES):
         place = root / f"sample{number}"

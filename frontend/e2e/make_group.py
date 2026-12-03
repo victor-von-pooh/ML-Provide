@@ -1,8 +1,8 @@
 """
-画面の通しのテスト用に, 群分けの実験と, その中の群分けの一式 (版 9) と,
+画面の E2E テスト用に, 群分けの実験と, その中の群分けの一式 (バージョン 9) と,
 群に割り当てる新しい行の表を作る
 
-ML-Quest のまとめるの骨組みの学習のスクリプトがするように, 骨組みの
+ML-Quest のクラスタリングの骨組みの学習のスクリプトがするように, 骨組みの
 プロジェクトの実験 (outputs/<名前>/<日付>/<時刻>) に, ML-Found が書く重み
 (final_model.pt), 写した定義 (model_spec.yaml), 実験の状態 (run.json) と,
 学習のスクリプトが書く列の符号化と群の中心 (group_centers.json), 群の
@@ -32,7 +32,7 @@ ROWS = 20
 # 群を作る列 (数の列, 種類の列の順)
 COLUMNS = ["spend", "visits", "region"]
 
-# ML-Quest のまとめるの骨組みの比べる相手の名前
+# ML-Quest のクラスタリングの骨組みの比べる相手の名前
 BASELINE = "列の特徴をそのまま k-means で分けたグループ"
 
 
@@ -129,7 +129,7 @@ def features_of(frame: pd.DataFrame, encoding: dict) -> np.ndarray:
 
 def write_group_run(run: Path, frame: pd.DataFrame) -> Path:
     """
-    まとめるの骨組みと同じ成果物を持つ実験のディレクトリを作る関数
+    クラスタリングの骨組みと同じ成果物を持つ実験のディレクトリを作る関数
 
     Parameters
     ----------

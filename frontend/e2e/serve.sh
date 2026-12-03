@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# 画面の通しのテスト (Playwright) 用に, 作業用の置き場でアプリを起動する.
+# 画面の E2E テスト (Playwright) 用に, 作業用の保存場所でアプリを起動する.
 # 画面は pnpm build で作っておく. README の画面の例を撮るときは e2e/screens.sh から,
-# 作業用の置き場の場所 (E2E_WORK) を変え, そこをホーム (E2E_AS_HOME) にして起動する
+# 作業用の保存場所の場所 (E2E_WORK) を変え, そこをホーム (E2E_AS_HOME) にして起動する
 set -euo pipefail
 
 cd "$(dirname "$0")"
@@ -9,14 +9,14 @@ WORK="${E2E_WORK:-$PWD/.work}"
 E2E_DIR="$PWD"
 PORT="${E2E_PORT:-8794}"
 
-# 前回の結果を消し, 置き場を作業用のディレクトリにする
+# 前回の結果を消し, 保存場所を作業用のディレクトリにする
 rm -rf "$WORK"
 mkdir -p "$WORK"
 cd ../../backend
 
 # 問題の設定の見本 (時系列の予測の見本) を, 日々の売上の見本の列 (日付, 店, 売上) に合わせて保存する.
 # 今のやり方は前の週の同じ曜日と同じ量 (7 期前). 守る指標は欠品の率 (足りなかった行の割合) を
-# 1 割以下. 受け持ちを作るにした問題の設定も並べて保存する
+# 1 割以下. 役割を作るにした問題の設定も並べて保存する
 uv run python - "$WORK/problem" <<'PY'
 import copy
 import sys
@@ -25,7 +25,7 @@ import ml_quest
 from ml_quest import example_problem, find_example
 
 # 見本は名前を写さず, 一から学習する列の予測で時系列の予測の最初の見本を使う (見本の名前は
-# ML-Quest が決める). 問題の名前は, この通しの確認が決める (画面の確かめが見本の名前に頼らない)
+# ML-Quest が決める). 問題の名前は, この E2E テストが決める (画面の確認が見本の名前に頼らない)
 base = example_problem(find_example("scratch", "predict", "forecasting"))
 problem = copy.deepcopy(base)
 problem["name"] = "総菜の問題"
@@ -43,7 +43,7 @@ for key, value in (
     problem = ml_quest.answer(problem, key, value)
 ml_quest.save_problem(problem, sys.argv[1])
 
-# 受け持ちを作る (画像) にした問題の設定 (推論の結論はまだ扱わない)
+# 役割を作る (画像) にした問題の設定 (推論の結論はまだ扱わない)
 other = copy.deepcopy(base)
 other["name"] = "総菜の問題"
 other["ml"]["parts"] = [{}]
@@ -60,9 +60,9 @@ for key, value in (
 ml_quest.save_problem(other, sys.argv[1] + "-generate")
 PY
 
-# ML-Pathfinder の置き場の問題の設定と, そこから書き出した骨組みのプロジェクト.
-# 実験 (outputs/<名前>/<日付>/<時刻>) は, 学習のスクリプトのように問題の設定の写しと
-# 推論の一式 (inference. 日々の売上の見本) を持つ. 写しは元の場所 (origin) を持つ
+# ML-Pathfinder の保存場所の問題の設定と, そこから書き出した骨組みのプロジェクト.
+# 実験 (outputs/<名前>/<日付>/<時刻>) は, 学習のスクリプトのように問題の設定のコピーと
+# 推論の一式 (inference. 日々の売上の見本) を持つ. コピーは元の場所 (origin) を持つ
 uv run python - "$WORK" <<'PY'
 import json
 import shutil
@@ -116,11 +116,11 @@ PY
 # data.dataset に記録した実験と実験の中の推論の一式を作る (元のデータセットのテスト用の分割の推論)
 uv run python ../frontend/e2e/make_split.py "$WORK/project"
 
-# 推論の一式の版 3 (列の出力でない一式. 領域とベクトル)
+# 推論の一式のバージョン 3 (列の出力でない一式. 領域とベクトル)
 uv run python ../frontend/e2e/make_v3.py "$WORK/v3"
 
-# 版 2 のデータセット (画像と領域, 撮影と点群) と, 見本の定義を 2 エポック学習した実験.
-# 骨組みのプロジェクトの実験の中にも, 学習のスクリプトのように推論の一式 (版 4) を作る
+# バージョン 2 のデータセット (画像と領域, 撮影と点群) と, 見本の定義を 2 エポック学習した実験.
+# 骨組みのプロジェクトの実験の中にも, 学習のスクリプトのように推論の一式 (バージョン 4) を作る
 uv run python ../frontend/e2e/make_items.py "$WORK/items" "$WORK/project"
 
 # 方策の問題の設定 (棒を立てる制御) とそこから書き出した骨組みのプロジェクトを別に作り,
@@ -148,46 +148,46 @@ uv run python ../frontend/e2e/make_policy.py "$WORK/policy-project"
 uv run python ../frontend/e2e/make_noise.py "$WORK/noise"
 
 # 骨組みのプロジェクトの実験の中に, 表の生成の骨組みの学習のように, 表を作る拡散のモデルの
-# 重み, 列の符号化と, 表の出力の雑音だけの一式 (版 7. ML-Inference の make_bundle) を作る
+# 重み, 列の符号化と, 表の出力の雑音だけの一式 (バージョン 7. ML-Inference の make_bundle) を作る
 uv run python ../frontend/e2e/make_table.py "$WORK/project"
 
-# 骨組みのプロジェクトの実験の中に, 並べるの骨組みの学習のように 2 塔のモデルの重み, 定義,
-# 利用者と品物の番号の表と, 並べるの一式 (版 8. ML-Inference の make_rank_bundle) を作り,
+# 骨組みのプロジェクトの実験の中に, ランキングの骨組みの学習のように 2 塔のモデルの重み, 定義,
+# 利用者と品物の番号の表と, ランキングの一式 (バージョン 8. ML-Inference の make_rank_bundle) を作り,
 # 並べる利用者, 前の反応, 後の反応の表を書く
 uv run python ../frontend/e2e/make_rank.py "$WORK/project" "$WORK/rank"
 
-# 骨組みのプロジェクトの実験の中に, まとめるの骨組みの学習のように符号化器の重み, 定義,
-# 列の符号化と群の中心, 群の割り当て, 群の安定性と群の要約と, 群分けの一式 (版 9.
+# 骨組みのプロジェクトの実験の中に, クラスタリングの骨組みの学習のように符号化器の重み, 定義,
+# 列の符号化と群の中心, 群の割り当て, 群の安定性と群の要約と, 群分けの一式 (バージョン 9.
 # ML-Inference の make_group_bundle) を作り, 群に割り当てる新しい行の表を書く
 uv run python ../frontend/e2e/make_group.py "$WORK/project" "$WORK/group"
 
 # 異常の検知の骨組みの実験と同じ成果物 (距離に基づく度合いの決め方, 前処理のレシピ, 行ごとの
-# 度合い, 検証用の評価) と, 異常の度合いの一式 (版 11. ML-Inference の make_anomaly_bundle) を作り,
+# 度合い, 検証用の評価) と, 異常の度合いの一式 (バージョン 11. ML-Inference の make_anomaly_bundle) を作り,
 # 度合いを出す新しい行の表を書く
 uv run python ../frontend/e2e/make_anomaly.py "$WORK/anomaly"
 
 # 効果の見積もりの骨組みの実験と同じ成果物 (効果の決め方, 前処理のレシピ, 行ごとの効果, 検証用と
-# テスト用の評価と Qini の曲線, 2 つの予測のモデル) と, 効果の一式 (版 12. ML-Inference の
+# テスト用の評価と Qini の曲線, 2 つの予測のモデル) と, 効果の一式 (バージョン 12. ML-Inference の
 # make_uplift_bundle) を作り, 効果を見積もる新しい顧客の表を書く
 uv run python ../frontend/e2e/make_uplift.py "$WORK/uplift"
 
-# 値段を変える判断の骨組みと同じ形の見本の実験から, 値段の一式 (版 13. ML-Inference の
+# 価格の最適化の骨組みと同じ形の見本の実験から, 値段の一式 (バージョン 13. ML-Inference の
 # make_price_bundle) を作り, 値段を選ぶ新しい商品の表を書く
 uv run python ../frontend/e2e/make_price.py "$WORK/price"
 
-# 時間をまたぐ量の判断の学習のスクリプトと同じ成果物の見本の実験から, 需要の一式 (版 14.
+# 需要の予測と発注の学習のスクリプトと同じ成果物の見本の実験から, 需要の一式 (バージョン 14.
 # ML-Inference の make_demand_bundle) を作り, 発注の数を決める新しい日ごとの記録の表を書く
 uv run python ../frontend/e2e/make_demand.py "$WORK/demand"
 
-# 似た写真を探す骨組みと同じ形の成果物から, 検索の一式 (版 15. ML-Inference の
-# make_search_bundle) を作り, 問いの写真を書く (作り物の出どころの e2e_ready を読む)
+# 似た写真を探す骨組みと同じ形の成果物から, 検索の一式 (バージョン 15. ML-Inference の
+# make_search_bundle) を作り, 問いの写真を書く (ダミーの出どころの e2e_ready を読む)
 PYTHONPATH="$E2E_DIR${PYTHONPATH:+:$PYTHONPATH}" \
   uv run python ../frontend/e2e/make_search.py "$WORK/search"
 
 # 既製の埋め込みの群分けの骨組みと同じ形の成果物から, 既製の埋め込みの群分けの一式 (群に分けた
-# 写真を渡すので, 群の中心から遠い行の上限を持つ版 17. ML-Inference の make_group_bundle) を作り,
+# 写真を渡すので, 群の中心から遠い行の上限を持つバージョン 17. ML-Inference の make_group_bundle) を作り,
 # 群に分ける新しい商品の写真 (学習に無い淡い赤を含む) を書く
-# (作り物の出どころの e2e_ready を読む)
+# (ダミーの出どころの e2e_ready を読む)
 PYTHONPATH="$E2E_DIR${PYTHONPATH:+:$PYTHONPATH}" \
   uv run python ../frontend/e2e/make_group_ready.py "$WORK/group-ready"
 
@@ -210,13 +210,13 @@ for index, name in enumerate(["a_red", "b_green", "c_blue"]):
 PY
 
 # 決まったトークンで起動. 自作の部品は起動の設定 (環境変数) で明示した
-# 見本のモジュール (e2e/e2e_units.py と, 既製のモデルの作り物の出どころを足す
+# 見本のモジュール (e2e/e2e_units.py と, 既製のモデルのダミーの出どころを足す
 # e2e/e2e_ready.py) だけを読む
 export PYTHONPATH="$E2E_DIR${PYTHONPATH:+:$PYTHONPATH}" ML_PROVIDE_UNITS=e2e_units,e2e_ready \
   ML_PATHFINDER_HOME="$WORK/pathfinder" ML_PROVIDE_TOKEN=e2e-token
 if [ -n "${E2E_AS_HOME:-}" ]; then
-  # 作業用の置き場をホームにし, 一式の置き場を既定の ~/.ml-provide にする
-  # (画面の例に手元の場所が写らないように. uv の置き場が変わらないよう venv を直に呼ぶ)
+  # 作業用の保存場所をホームにし, 一式の保存場所を既定の ~/.ml-provide にする
+  # (画面の例に手元の場所が写らないように. uv の保存場所が変わらないよう venv を直に呼ぶ)
   unset ML_PROVIDE_HOME
   HOME="$WORK" exec .venv/bin/ml-provide --port "$PORT"
 fi

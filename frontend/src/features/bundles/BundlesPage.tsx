@@ -36,7 +36,7 @@ function bundleSummary(bundle: Bundle): string {
     description.task === 'forecasting'
       ? '予測'
       : (TASK_LABELS[description.task] ?? description.task)
-  // 列の出力でない一式は, 出力の形と受け持ち
+  // 列の出力でない一式は, 出力の形と役割
   if (!isColumnOutput(description)) {
     const form = description.output?.form ?? ''
     const role = description.role ?? 'predict'
@@ -63,7 +63,7 @@ export function BundlesPage() {
   const [dialog, setDialog] = useState<
     'register' | 'experiments' | 'create' | 'ready' | 'verdict' | null
   >(null)
-  // 殻で問題を選んでいれば, その問題の一式に絞る (他の一式は「全ての一式を出す」で出す)
+  // ML-Studio で問題を選んでいれば, その問題の一式に絞る (他の一式は「全ての一式を出す」で出す)
   // 問題は, つないだ問題か出どころ (問題が記録したプロジェクトの実験の中) で合わせる
   const { project, onStageChange, onProgressChange } = useStage()
   // 学習が要る問題で一式も一式を持つ実験も無いとき (進みの blocked の戻り先が学習・評価) は,
@@ -78,7 +78,7 @@ export function BundlesPage() {
   const [showAll, setShowAll] = useState(false)
   const [allFor, setAllFor] = useState(project)
   if (allFor !== project) {
-    // 殻で問題を替えたら外した状態を消す (A → B → A で外したままにしない)
+    // ML-Studio で問題を替えたら外した状態を消す (A → B → A で外したままにしない)
     setAllFor(project)
     setShowAll(false)
   }
@@ -104,7 +104,7 @@ export function BundlesPage() {
       client.invalidateQueries({ queryKey: ['progress'] })
       client.invalidateQueries({ queryKey: ['experiments'] })
       onProgressChange()
-      // 殻で選んだ問題につないだ (つなげなかった理由は problem_note) ことは, 一式の画面で知らせる
+      // ML-Studio で選んだ問題につないだ (つなげなかった理由は problem_note) ことは, 一式の画面で知らせる
       const note = bundle.problem_note
       navigate(
         `/bundles/${bundle.id}`,
@@ -125,7 +125,7 @@ export function BundlesPage() {
   // 次に開いたときにまた試す. 失敗したら理由を出して手動の登録に戻す
   const autoRegister = useMutation({
     mutationFn: (problem: string) => api.autoRegister(problem),
-    // 一時的な誤りでも, 次に開いたときにまた試す
+    // 一時的なエラーでも, 次に開いたときにまた試す
     onError: (_error, problem) => forgetTry(problem),
     onSuccess: (outcome, problem) => {
       const bundle = outcome.bundle
@@ -162,7 +162,7 @@ export function BundlesPage() {
   const skipped = autoRegister.data?.created === false ? autoRegister.data.reason : null
   // 場所で選んだ一式の元の実験の判定が赤か黄なら, 登録する前に判定を見せる (実験の一覧と
   // 同じ). 緑, 灰, 判定を読めない場合はそのまま登録する (判定は補助の情報のため).
-  // 読む間は他の対話の枠を開かせず, 結果は最後に選んだ場所の分だけを使う (mutate に渡した
+  // 読む間は他のダイアログを開かせず, 結果は最後に選んだ場所の分だけを使う (mutate に渡した
   // 処理は最後の呼び出しの分だけが呼ばれる)
   const [placed, setPlaced] = useState<{ path: string; verdict: RunVerdict } | null>(null)
   const judge = useMutation({ mutationFn: api.placeVerdict })
@@ -176,7 +176,7 @@ export function BundlesPage() {
       },
       onError: () => register.mutate({ path }),
     })
-  // 判定を読む間と登録の間は, 登録と作る対話の枠を開かない
+  // 判定を読む間と登録の間は, 登録と作るダイアログを開かない
   const busy = judge.isPending || register.isPending || autoRegister.isPending
   const samples = useMutation({
     mutationFn: api.addSamples,

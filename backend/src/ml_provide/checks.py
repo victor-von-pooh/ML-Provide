@@ -34,7 +34,7 @@ def result_check(
     frame: pd.DataFrame, target: str, task: Optional[str]
 ) -> Optional[dict[str, Any]]:
     """
-    予測を正解の列と比べて, 当てになるかの確かめの値を数える関数
+    予測を正解の列と比べて, 当てになるかの確認の値を数える関数
 
     Parameters
     ----------

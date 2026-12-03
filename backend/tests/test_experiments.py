@@ -27,7 +27,7 @@ POLICIES = (
 @pytest.fixture
 def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> TestClient:
     """
-    一時ディレクトリを置き場にし, ML-Pathfinder の置き場も一時ディレクトリ
+    一時ディレクトリを保存場所にし, ML-Pathfinder の保存場所も一時ディレクトリ
     にしたアプリのクライアントを作る関数
 
     Parameters
@@ -67,7 +67,7 @@ def test_list_experiments(client: TestClient, tmp_path: Path) -> None:
     ----------
     None
     """
-    # 置き場が無ければ空
+    # 保存場所が無ければ空
     listing = client.get("/api/experiments").json()
     assert listing["experiments"] == [] and listing["projects"] == 0
     assert listing["problems"] == str(
@@ -119,7 +119,8 @@ def test_list_experiments(client: TestClient, tmp_path: Path) -> None:
         {"id": "b", "name": problem["name"]}, {"id": "e", "name": "別の名前"},
     ]
 
-    # 殻で選んだ問題の設定の識別子での, そのプロジェクトの実験の絞り込み
+    # ML-Studio で選んだ問題の設定の識別子での, そのプロジェクトの実験の
+    # 絞り込み
     for problem_id, count in [("b", 2), ("e", 2), ("a", 0), ("zz", 0)]:
         found = client.get(
             "/api/experiments", params={"project": problem_id}
@@ -143,7 +144,7 @@ def test_list_experiments(client: TestClient, tmp_path: Path) -> None:
     assert listed[bundle.json()["id"]]["problem_id"] is None
     assert listed[added[0]["id"]]["problem_ids"] == []
 
-    # 写した元 (copied_from) が出力先の下なら, 置き場に写した一式も同じ
+    # 写した元 (copied_from) が出力先の下なら, 保存場所に写した一式も同じ
     store = Store(tmp_path / "home")
     entries = store.read()
     for entry in entries:
@@ -284,7 +285,7 @@ def test_list_policy_experiments(
     assert "bundle_id" not in rows[0]
     assert rows[0]["problem_ids"] == ["b"]
 
-    # 殻で選んだ問題の設定の識別子での絞り (他の識別子なら空)
+    # ML-Studio で選んだ問題の設定の識別子での絞り (他の識別子なら空)
     for problem_id, count in [("b", 1), ("other", 0)]:
         found = client.get(
             "/api/experiments/policies", params={"project": problem_id}
@@ -308,8 +309,8 @@ def test_filter_before_limit(
     client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """
-    殻で選んだ問題の設定での絞りが, 上限で打ち切る前に効くことを確かめる
-    関数
+    ML-Studio で選んだ問題の設定での絞りが, 上限で打ち切る前に効くことを
+    確かめる関数
 
     名前の順で前の問題の設定のプロジェクトが上限を埋めても, 後ろの問題の
     設定の実験を落とさないため
@@ -397,7 +398,7 @@ def test_experiments_verdict(client: TestClient, tmp_path: Path) -> None:
         "rows": None, "p_value": None,
     }
 
-    # 深い入れ子の評価は飛ばし, 読む途中の思わない誤りも一覧を止めない
+    # 深い入れ子の評価は飛ばし, 読む途中の思わないエラーも一覧を止めない
     deep = "[" * 100_000 + "]" * 100_000
     (plain / "evaluations").mkdir()
     (plain / "evaluations" / "trivial_test.json").write_text(
@@ -415,7 +416,7 @@ def test_experiments_verdict_error(
     client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """
-    判定を読む途中の思わない誤りで一覧が 500 にならず, 判定できない
+    判定を読む途中の思わないエラーで一覧が 500 にならず, 判定できない
     にすることと, 極端に大きい行の数を判定しないことを確かめる関数
 
     Parameters
@@ -443,7 +444,7 @@ def test_experiments_verdict_error(
         tmp_path / "pathfinder" / "problems" / "a"
     )
 
-    # 思わない誤りはどれも判定できないにする
+    # 思わないエラーはどれも判定できないにする
     original = experiments.read_verdict
     for raised in (RecursionError, OverflowError, KeyError):
         def broken(*_: Any, error: type[Exception] = raised) -> None:

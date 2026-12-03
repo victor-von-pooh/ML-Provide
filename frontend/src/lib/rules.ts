@@ -31,9 +31,9 @@ function parseNumber(value: string): number | null {
 }
 
 /**
- * 編集の形を API の決め方にし, 画面で分かる誤りを返す
+ * 編集の形を API の決め方にし, 画面で分かるエラーを返す
  *
- * 細かな確認 (クラスの有無など) はライブラリが行い, 誤りの文を返す
+ * 細かな確認 (クラスの有無など) はライブラリが行い, エラーメッセージを返す
  */
 export function fromForm(
   form: RulesForm,

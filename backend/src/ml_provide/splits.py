@@ -31,7 +31,7 @@ MAX_YAML_BYTES = 1024 * 1024
 # プロジェクトを見分けるファイル (ML-Found のプロジェクトの形)
 PROJECT_MARKER = Path("configs") / "default" / "train.yaml"
 
-# 推論できる一式の種類 (表と時系列の版 1 のデータセットの一式)
+# 推論できる一式の種類 (表と時系列のバージョン 1 のデータセットの一式)
 TABLE_KINDS = ("table", "timeseries")
 
 
@@ -47,9 +47,9 @@ def bundle_source(entry: dict[str, Any]) -> Path:
     Returns
     ----------
     place: Path
-        置き場に写した一式は写した元 (copied_from), 他は登録した場所
+        保存場所に写した一式は写した元 (copied_from), 他は登録した場所
     """
-    # 写しの元の実験の場所
+    # コピーの元の実験の場所
     copied = entry.get("copied_from")
     place = Path(copied if isinstance(copied, str) else str(entry["path"]))
 
@@ -96,7 +96,7 @@ def find_project(run: Path) -> Optional[Path]:
         上にたどって最初の, configs/default/train.yaml を持つディレクトリ
         (無ければ None)
     """
-    # 上限の階層までの探索 (リンクの印は除外)
+    # 上限の階層までの探索 (リンクの目印は除外)
     for place in run.parents[:PROJECT_LEVELS]:
         marker = place / PROJECT_MARKER
         if marker.is_file() and not marker.is_symlink():
@@ -199,7 +199,7 @@ def split_bundle(path: Path) -> Optional[str]:
     reason: Optional[str]
         推論できなければ理由 (できれば None)
     """
-    # 表と時系列の版 1 のデータセットの列の推論の一式だけ (推論のときは
+    # 表と時系列のバージョン 1 のデータセットの列の推論の一式だけ (推論のときは
     # ML-Inference も確かめる)
     try:
         bundle = read_bundle(str(path))

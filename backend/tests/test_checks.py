@@ -16,7 +16,7 @@ TOKEN = "test-token"
 @pytest.fixture
 def client(tmp_path: Path) -> TestClient:
     """
-    一時ディレクトリを置き場にしたアプリのクライアントを作る関数
+    一時ディレクトリを保存場所にしたアプリのクライアントを作る関数
 
     Parameters
     ----------
@@ -243,7 +243,7 @@ def test_check_counted_and_conclude(
     tmp_path: Path, client: TestClient
 ) -> None:
     """
-    確かめを数えた結果かを返し, 決め方を変えて出し直すと数え直すことを
+    確認を数えた結果かを返し, 決め方を変えて出し直すと数え直すことを
     確かめる関数
 
     Parameters
@@ -289,7 +289,7 @@ def test_check_counted_and_conclude(
     ).json()
     assert loose["check"]["rows"] == before
 
-    # 確かめを数える前に作られた結果 (result.yaml に check が無い) は
+    # 確認を数える前に作られた結果 (result.yaml に check が無い) は
     # 数えていないと返す
     path = next(tmp_path.glob(f"home/**/{past['id']}/result.yaml"))
     meta = yaml.safe_load(path.read_text(encoding="utf-8"))

@@ -19,7 +19,7 @@ TOKEN = "test-token"
 
 def load_maker() -> ModuleType:
     """
-    画面の通しのテストが使う, 異常の検知の実験と一式を作るスクリプトを読む
+    画面の E2E テストが使う, 異常の検知の実験と一式を作るスクリプトを読む
     関数
 
     Parameters
@@ -44,7 +44,7 @@ def load_maker() -> ModuleType:
 @pytest.fixture
 def client(tmp_path: Path) -> TestClient:
     """
-    一時ディレクトリを置き場にしたアプリのクライアントを作る関数
+    一時ディレクトリを保存場所にしたアプリのクライアントを作る関数
 
     Parameters
     ----------
@@ -93,7 +93,7 @@ def test_anomaly_bundle(
 ) -> None:
     """
     異常の度合いの一式を登録して推論し, 度合いの結論と振り分けを残し,
-    人の確かめに回した行を度合いの高い順に読めることを確かめる関数
+    人の確認に回した行を度合いの高い順に読めることを確かめる関数
 
     Parameters
     ----------
@@ -106,7 +106,7 @@ def test_anomaly_bundle(
     ----------
     None
     """
-    # 版 11 の一式の登録. 説明の異常の欄と, 読まない問題の設定
+    # バージョン 11 の一式の登録. 説明の異常の欄と, 読まない問題の設定
     path, table = anomaly_files
     bundle = register(client, path)
     description = bundle["description"]
@@ -138,7 +138,7 @@ def test_anomaly_bundle(
     assert decided["decision"] == {"type": "triage", "capacity": 3}
     assert decided["summary"]["acted"] == 3
 
-    # 待ち行列は人の確かめに回した行を順位の順に (度合いの上位と同じ行)
+    # 待ち行列は人の確認に回した行を順位の順に (度合いの上位と同じ行)
     queue = client.get(f"/api/results/{result['id']}/queue").json()
     assert (queue["id"], queue["capacity"]) == ("reading_id", 3)
     rows = queue["rows"]
@@ -229,7 +229,7 @@ def test_anomaly_reviews(
     tmp_path: Path, client: TestClient, anomaly_files: tuple[Path, Path]
 ) -> None:
     """
-    人の確かめの記録を 1 件ずつ足し, 書いた順に読めて, 待ち行列の今の判断が
+    人の確認の記録を 1 件ずつ足し, 書いた順に読めて, 待ち行列の今の判断が
     最後の記録になることを確かめる関数
 
     Parameters
@@ -288,7 +288,7 @@ def test_anomaly_reviews(
                                    "reviewed_at"]
     assert len(found) == 3
 
-    # 判断, 名前, 行の誤りの断り
+    # 判断, 名前, 行のエラーの断り
     for body, status in (
         ({"row": first, "judgment": "maybe", "reviewer": "a"}, 422),
         ({"row": first, "judgment": "normal", "reviewer": " "}, 400),
@@ -365,7 +365,7 @@ def test_anomaly_duplicate_ids(
     tmp_path: Path, client: TestClient, anomaly_files: tuple[Path, Path]
 ) -> None:
     """
-    行の id に同じ値の行がある結果では人の確かめを断り, id の値の欠けた行は
+    行の id に同じ値の行がある結果では人の確認を断り, id の値の欠けた行は
     記録の無い行として出すことを確かめる関数
 
     Parameters

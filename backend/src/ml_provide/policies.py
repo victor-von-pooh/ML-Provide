@@ -69,7 +69,7 @@ def policies_path(store: Store) -> Path:
     Parameters
     ----------
     store: Store
-        置き場
+        保存場所
 
     Returns
     ----------
@@ -90,7 +90,7 @@ def read_policies(
     Parameters
     ----------
     store: Store
-        置き場
+        保存場所
     quarantine: bool = True
         壊れたファイルを .bak に退避するか (偽なら何も書かない)
 
@@ -131,7 +131,7 @@ def write_policies(store: Store, policies: list[dict[str, Any]]) -> None:
     Parameters
     ----------
     store: Store
-        置き場
+        保存場所
     policies: list[dict[str, Any]]
         登録
 
@@ -198,8 +198,8 @@ def stamp(path: str) -> Marks:
         policy.json, 重み, 写したモデルの定義の (更新時刻, 大きさ). 無い
         ファイルは None
     """
-    # 学習し直して書き出し直した一式を読み直すための印. 重みと定義の
-    # 場所は policy.json から読む (確かめは読み込みの ML-Inference)
+    # 学習し直して書き出し直した一式を読み直すための目印. 重みと定義の
+    # 場所は policy.json から読む (確認は読み込みの ML-Inference)
     directory = Path(path)
     names: list[Any] = [SPEC_FILE, WEIGHTS_FILE, None]
     try:
@@ -526,7 +526,7 @@ def act(
     # 無い一式は観測より先に 404
     entry = find_policy(request, policy_id)
 
-    # 観測の大きさの上限 (形や値の誤りは守りが外れたときの動きにする)
+    # 観測の大きさの上限 (形や値のエラーは守りが外れたときの動きにする)
     if count_items(body.observation, MAX_OBSERVATION) > MAX_OBSERVATION:
         raise HTTPException(
             400, f"観測の要素は {MAX_OBSERVATION} 個までにしてください"
