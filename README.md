@@ -112,12 +112,12 @@ make serve   # 画面をビルドして http://127.0.0.1:8769 で起動 (Ctrl+C 
 make dev-backend    # API (変更を自動で読み直す. 開く URL を出す)
 make dev-frontend   # 画面 (別の端末で)
 make check          # lint, 型検査, テスト
-cd frontend && pnpm e2e   # 画面のE2E テスト
+cd frontend && pnpm e2e   # 画面の E2E テスト
 ```
 
 `make dev-frontend` の画面のサーバーは `/api` を Host を変えずに転送する (`frontend/vite.config.ts` の `changeOrigin: false`). バックエンドは Origin と Host が違う書き込みを断るので, Host を転送先に変えると画面からの書き込みが全て 403 になる.
 
-README と操作ガイドの画面の例 (`docs/images/`) は, 画面のE2E テストと同じ見本で撮る. `cd frontend && pnpm build` の後, `bash e2e/screens.sh` で起動し, 別の端末の `frontend` で `node e2e/screens.ts` を実行する.
+README と操作ガイドの画面の例 (`docs/images/`) は, 画面の E2E テストと同じ見本で撮る. `cd frontend && pnpm build` の後, `bash e2e/screens.sh` で起動し, 別の端末の `frontend` で `node e2e/screens.ts` を実行する.
 
 | ディレクトリ | 内容 |
 | --- | --- |
