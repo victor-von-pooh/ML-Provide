@@ -803,8 +803,8 @@ def problem_state(
     Returns
     ----------
     state: dict[str, Any]
-        path (つないだ場所. 無ければ None), problem_id (つないだ場所が置き
-        場の問題の設定なら識別子), linked (読んだ値. 読めなければ None),
+        path (つないだ場所. 無ければ None), problem_id (つないだ場所が保存
+        場所の問題の設定なら識別子), linked (読んだ値. 読めなければ None),
         error (読めない理由), hint (つないでいない場合の候補), hint_note
         (候補がコピーか元かを伝える文), hint_project (候補が ML-Studio で選んだ
         プロジェクトの問題の設定か)
