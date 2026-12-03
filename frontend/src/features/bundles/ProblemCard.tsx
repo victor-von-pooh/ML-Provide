@@ -144,7 +144,7 @@ export function ProblemCard({
           )}
           <PathField
             id="problem-path"
-            label="問題 (problem.yaml か, それを持つフォルダ)"
+            label="問題 (problem.yaml か, それが入ったフォルダ)"
             value={path}
             onChange={setPath}
             pickDirs

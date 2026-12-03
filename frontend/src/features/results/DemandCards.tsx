@@ -218,7 +218,7 @@ function CostCard({ result, decided }: { result: Result; decided: OrderDecisionS
               </span>
               <span className="block text-xs text-ink-3">
                 水準 τ の分位点から在庫を引いた数が上限を超え, 上限で切った商品です.
-                上限は置き場所などの決まりなので超えません. 多ければ品切れの損が増えます
+                上限は保存場所などの決まりなので超えません. 多ければ品切れの損が増えます
               </span>
             </dd>
             {decided.undecided > 0 && (

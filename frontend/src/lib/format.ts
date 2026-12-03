@@ -81,8 +81,8 @@ export const KIND_LABELS: Record<string, string> = {
   group: 'グループ分け',
   anomaly: '異常スコア',
   uplift: '効果の見積もり',
-  price: '値段を変える判断',
-  demand: '時間をまたぐ量の判断',
+  price: '価格の最適化',
+  demand: '需要の予測と発注',
 }
 
 /** タスクの日本語の名前 */

@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 
 // 殻の共通の部品 (R12): 見出し, 欄の区域, 対話の枠の focus と閉じ方, 開けない物, 知らない経路
-test('画面の頭の見出しは段階の名前で, 対話の枠は欄に focus を置いて閉じると戻る', async ({
+test('画面の頭の見出しは段階の名前で, ダイアログは欄に focus を置いて閉じると戻る', async ({
   page,
 }) => {
   await page.goto('/')

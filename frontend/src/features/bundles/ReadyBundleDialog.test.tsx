@@ -63,7 +63,7 @@ function renderDialog(onCreated = vi.fn()) {
   return onCreated
 }
 
-describe('既製のモデルから作る対話', () => {
+describe('既製のモデルから作るダイアログ', () => {
   beforeEach(() => {
     readyPreview.mockClear()
     createReadyBundle.mockClear()

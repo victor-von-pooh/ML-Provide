@@ -35,7 +35,7 @@ describe('buildInputs', () => {
     expect(inputs).toEqual({ x: { source: 'state' }, t: { source: 'time' } })
   })
 
-  it('先頭の番号を整数の並びにし, 誤りを知らせる', () => {
+  it('先頭の番号を整数の並びにし, エラーを知らせる', () => {
     expect(
       buildInputs([{ id: 4, name: 'ids', source: 'items', prepend: '2001, 5' }]).inputs,
     ).toEqual({
@@ -118,7 +118,7 @@ describe('buildProcedure', () => {
     expect(procedure).toEqual({ name: 'ddim', steps: 50, seed: 0, options: { eta: 0.5 } })
   })
 
-  it('回数と種の誤りを知らせる', () => {
+  it('回数と種のエラーを知らせる', () => {
     const form = { ...EMPTY_PROCEDURE, name: 'ddim', steps: '0', seed: '1.5' }
     expect(buildProcedure(form, ddim).problems).toHaveLength(2)
   })

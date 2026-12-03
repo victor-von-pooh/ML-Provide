@@ -53,7 +53,7 @@ function Harness() {
 describe('1 行の予測の理由', () => {
   beforeEach(() => rowReason.mockClear())
 
-  it('押すまで求めず, 選んだ行だけを求めて効きと理由を出す', async () => {
+  it('押すまで求めず, 選んだ行だけを求めて重要度と理由を出す', async () => {
     const client = new QueryClient()
     render(
       <QueryClientProvider client={client}>

@@ -149,13 +149,13 @@ OWN_COLUMNS = frozenset({
 
 # 測り直す入力の無い結果の文
 REMEASURE_INPUT = (
-    "測り直すには, 目的変数の列を持つ入力のファイルの結果が必要です (書いた文"
+    "測り直すには, 目的変数の列がある入力のファイルの結果が必要です (書いた文"
     "と何段も先の予測の結果は除く)"
 )
 
 # 分割の結果に列の効きと 1 行の理由を求めたときの文
 SPLIT_UNEXPLAINED = (
-    "元のデータセットの分割の結果は前処理の前の列が無いので, 列の効きと"
+    "元のデータセットの分割の結果は前処理の前の列が無いので, 列の重要度と"
     "行ごとの理由を求めません"
 )
 
@@ -1098,7 +1098,7 @@ def noise_source(
     # 件数と種は雑音だけの一式だけ (データの代わりに受け取るもの)
     if not bundle.from_noise:
         raise HTTPException(
-            400, "件数と種で推論できるのはデータセットを持たない"
+            400, "件数と種で推論できるのはデータセットが無い"
             "ノイズだけの推論パッケージだけです"
         )
     if body.source or body.texts is not None:
@@ -1228,7 +1228,7 @@ def rank_request(
         body.seed is not None
     ):
         raise HTTPException(
-            400, "ランキングの推論パッケージには, 利用者を書くか, 利用者の列を持つ表の"
+            400, "ランキングの推論パッケージには, 利用者を書くか, 利用者の列がある表の"
             "ファイルを渡してください (文, 件数, 種は使いません)"
         )
     if body.options:
@@ -1345,7 +1345,7 @@ def top_classes(
     bundle: ml_inference.Bundle, frame: pd.DataFrame
 ) -> Optional[list[dict[str, Any]]]:
     """
-    画像の分類の 1 件の結果の, 確からしさの大きい順の種類を返す関数
+    画像の分類の 1 件の結果の, 確率の大きい順の種類を返す関数
 
     Parameters
     ----------
@@ -2218,7 +2218,7 @@ def column_only(form: Any) -> str:
     """
     message = (
         f"出力の形が {form} の推論パッケージ (列の出力でない推論パッケージ) の結果には, 結論の"
-        "決め方, 意思決定, 何段も先の予測, 列の効き, バックテスト, 外れ方の"
+        "決め方, 意思決定, 何段も先の予測, 列の重要度, バックテスト, 予測誤差の"
         "測り直しを使えません. 結論は件数だけです"
     )
 
@@ -2378,7 +2378,7 @@ def read_meta(place: Path) -> dict[str, Any]:
     if not isinstance(version, int) or version > newest:
         raise NewerResult(
             f"format_version {version} の結果は推論の段階の ML-Inference "
-            f"(結果の形の版 {newest} まで) では読めません. "
+            f"(結果の形のバージョン {newest} まで) では読めません. "
             "推論の段階の ML-Inference を新しくしてください"
         )
 
@@ -2851,7 +2851,7 @@ def comparison(metas: list[dict[str, Any]]) -> dict[str, Any]:
         # 登録し直した一式は残した群で見分ける)
         if not all(has_grouping(m) for m in metas):
             reasons.append(
-                "グループの情報を持たない古いグループ分けの結果は比べられません "
+                "グループの情報が無い古いグループ分けの結果は比べられません "
                 "(推論し直すと比べられます)"
             )
         elif "bundle" not in basis or not same_grouping(metas):
@@ -3007,7 +3007,7 @@ def get_rows(
         raise HTTPException(400, "グループで絞れるのはグループ分けの結果だけです")
     if far is not None and not has_far(meta):
         raise HTTPException(
-            400, "遠さで絞れるのはグループの中心から遠い行の上限を持つグループ分けの"
+            400, "遠さで絞れるのはグループの中心から遠い行の上限があるグループ分けの"
             "結果だけです"
         )
     frame = read_frame(place, meta)
@@ -3120,14 +3120,14 @@ def artifact_file(place: Path, row: int) -> Path:
     # 配列の記録の無い結果 (版 1) は読まずに断り, 他は read_result で
     # 版を確かめ, artifact_path で結果の中に解決
     if not (read_meta(place).get("artifacts") or {}).get("form"):
-        raise HTTPException(404, "この結果は配列の出力を持ちません")
+        raise HTTPException(404, "この結果には配列の出力がありません")
     try:
         result = ml_inference.read_result(place)
     except (OSError, ValueError, yaml.YAMLError) as error:
         raise HTTPException(400, str(error)) from error
     frame = result["frame"]
     if "artifact" not in frame.columns:
-        raise HTTPException(404, "この結果は配列の出力を持ちません")
+        raise HTTPException(404, "この結果には配列の出力がありません")
     if row >= len(frame):
         raise HTTPException(404, f"行 {row} が見つかりません")
     relative = str(frame["artifact"].iloc[row] or "")
@@ -3269,7 +3269,7 @@ def conclude_again(
 @router.post("/results/{result_id}/explain")
 def explain_result(request: Request, result_id: str) -> dict[str, Any]:
     """
-    結果の入力の列ごとの効きを求めて結果に残す関数
+    結果の入力の列ごとの重要度を求めて結果に残す関数
 
     Parameters
     ----------
@@ -3294,7 +3294,7 @@ def explain_result(request: Request, result_id: str) -> dict[str, Any]:
     require_column(meta)
     if meta.get("forecast"):
         raise HTTPException(
-            400, "何段も先の予測の結果は列の効きを求めません (並べ替えて"
+            400, "何段も先の予測の結果は列の重要度を求めません (並べ替えて"
             "推論し直すのは 1 つ先の予測のため)"
         )
     if meta.get("split"):
@@ -3557,7 +3557,7 @@ def backtest_result(request: Request, result_id: str) -> dict[str, Any]:
         raise HTTPException(400, str(error)) from error
     if source is None or meta.get("forecast"):
         raise HTTPException(
-            400, "バックテストするには, 目的変数の列を持つ入力のファイルの結果が"
+            400, "バックテストするには, 目的変数の列がある入力のファイルの結果が"
             "必要です (書いた文と何段も先の予測の結果は除く)"
         )
     bundle = result_bundle(request, meta)
@@ -3627,7 +3627,7 @@ def remeasure_result(
     ):
         raise HTTPException(
             400, f"groups の列 {body.groups} は予測か判断か確率の列なので, "
-            "外れ方を分けられません (入力の列を選んでください)"
+            "予測誤差を分けられません (入力の列を選んでください)"
         )
 
     # 入力のファイルと一式の場所 (覚えた一式は書き換えず, 読み直させる)

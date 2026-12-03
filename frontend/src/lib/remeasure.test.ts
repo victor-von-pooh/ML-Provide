@@ -1,6 +1,6 @@
 import { groupColumns } from './remeasure'
 
-describe('外れ方を分ける列', () => {
+describe('予測誤差を分ける列', () => {
   const own = new Set(['index', 'status', 'prediction'])
 
   it('予測と判断の列, 確率の列, 目的変数の列を除く', () => {

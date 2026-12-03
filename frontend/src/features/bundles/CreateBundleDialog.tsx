@@ -60,11 +60,11 @@ function ItemsSummary({ described }: { described: DatasetDescription }) {
   return (
     <div
       role="note"
-      aria-label={`版 ${described.format_version} のデータセット`}
+      aria-label={`バージョン ${described.format_version} のデータセット`}
       className="rounded-lg border border-line p-2 text-xs text-ink-2"
     >
       <p>
-        版 {described.format_version} のデータセット (ファイルの組):{' '}
+        バージョン {described.format_version} のデータセット (ファイルの組):{' '}
         {ROLE_LABELS[described.role ?? ''] ?? described.role}, 正解{' '}
         {FORM_LABELS[target?.kind ?? ''] ?? target?.kind}
         {origin && ` (出どころ: ${ORIGIN_LABELS[origin] ?? origin})`}
@@ -475,7 +475,7 @@ function CreateBundleForm({
         'ノイズだけの推論パッケージはノイズから始まる手順 (ddim, euler など) を選んでください',
       )
     if (!noData && !trainScale && !!center.trim() !== !!scale.trim())
-      problems.push('目的の値の中心と幅は両方を書いてください')
+      problems.push('目的の値の平均と標準偏差は両方を書いてください')
     if (!noData && !trainScale && scale.trim() && !(Number(scale) > 0))
       problems.push('幅は正の数にしてください')
   }
@@ -543,10 +543,10 @@ function CreateBundleForm({
       >
         <p className="text-xs text-ink-2">
           モデルの定義, データの分析の段階で書き出したデータセット (列のデータセットか, 画像と領域,
-          撮影と点群の版 2 か版 3 のデータセット), 学習の実験 (か重みのファイル) を選びます.
-          ノイズだけから作る生成のモデル (拡散やフロー) はデータセットを使いません. 学習用の見本
-          (ノイズだけの推論パッケージは手順で作った 2 件) を推論できることを確かめてから,
-          推論の段階の保存先に作ります (元のファイルは変えません).
+          撮影と点群のバージョン 2 かバージョン 3 のデータセット), 学習の実験 (か重みのファイル)
+          を選びます. ノイズだけから作る生成のモデル (拡散やフロー) はデータセットを使いません.
+          学習用の見本 (ノイズだけの推論パッケージは手順で作った 2 件)
+          を推論できることを確かめてから, 推論の段階の保存先に作ります (元のファイルは変えません).
         </p>
         <div>
           <label htmlFor="bundle-name" className="mb-1 block text-xs font-medium text-ink-2">
@@ -589,7 +589,7 @@ function CreateBundleForm({
         {!noData && (
           <PathField
             id="bundle-dataset"
-            label="データセット (dataset.yaml を持つフォルダ)"
+            label="データセット (dataset.yaml が入ったフォルダ)"
             value={dataset}
             onChange={setDataset}
             pickFiles={false}
@@ -763,7 +763,7 @@ function CreateBundleForm({
                     checked={trainScale}
                     onChange={(event) => setTrainScale(event.target.checked)}
                   />
-                  学習用の分割の平均と標準偏差で標準化した (中心と幅を求める)
+                  学習用の分割の平均と標準偏差で標準化した (平均と標準偏差を求める)
                 </label>
                 <div className="flex items-center gap-2">
                   <span className="text-xs text-ink-3">または (y - 中心) / 幅 の</span>

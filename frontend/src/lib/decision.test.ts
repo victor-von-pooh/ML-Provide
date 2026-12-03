@@ -106,7 +106,7 @@ describe('意思決定の編集', () => {
     expect(visibleFields(form).some((f) => f.key === 'effect_goal')).toBe(true)
   })
 
-  it('防げる割合では向きを渡さず, 負の効果は誤り', () => {
+  it('防げる割合では向きを渡さず, 負の効果はエラー', () => {
     const values = { value: '1000', cost: '50', effect: '-0.2', effect_goal: 'reduce' }
     const form = { type: 'select' as const, positive: 'いる', values }
     const { decision, problems } = fromDecisionForm(form, ['いる', 'いない'])

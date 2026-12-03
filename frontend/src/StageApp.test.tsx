@@ -201,7 +201,7 @@ afterEach(() => {
 /** 学習が要るのに一式も一式を持つ実験も無い進み */
 const NEEDS_TRAIN: StageProgress = {
   state: 'blocked',
-  summary: '推論パッケージも推論パッケージを持つ実験もありません',
+  summary: '推論パッケージも推論パッケージがある実験もありません',
   back: 'train',
 }
 
@@ -292,7 +292,7 @@ describe('StageApp', () => {
     for (const url of urls) expect(url.startsWith('/api/infer/')).toBe(true)
   })
 
-  it('embedded ではアプリの名前と明暗の切り替えを出さず, 左の欄の移動は出す', async () => {
+  it('embedded ではアプリの名前とライトモードとダークモードの切り替えを出さず, 左の欄の移動は出す', async () => {
     stubApi()
     renderStage()
     await screen.findByRole('link', { name: '解約の予測' })
@@ -301,11 +301,11 @@ describe('StageApp', () => {
     expect(screen.getByRole('link', { name: '推論パッケージ' })).toBeInTheDocument()
   })
 
-  it('単独ではアプリの名前と明暗の切り替えを出し, 切り替えで html のクラスを書く', async () => {
+  it('単独ではアプリの名前とライトモードとダークモードの切り替えを出し, 切り替えで html のクラスを書く', async () => {
     stubApi()
     renderStage({ embedded: false })
     expect(screen.getByText('ML-Provide')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: '暗い表示にする' }))
+    fireEvent.click(screen.getByRole('button', { name: 'ダークモードにする' }))
     expect(document.documentElement.classList.contains('dark')).toBe(true)
     expect(window.localStorage.getItem('theme')).toBe('dark')
   })
@@ -327,7 +327,7 @@ describe('StageApp', () => {
     expect(await screen.findByText('light')).toBeInTheDocument()
   })
 
-  it('部品の範囲に data-stage-root を付け, 対話の枠もその中に出す', async () => {
+  it('部品の範囲に data-stage-root を付け, ダイアログもその中に出す', async () => {
     stubApi()
     const { container } = renderStage()
     await screen.findByRole('link', { name: '解約の予測' })
@@ -507,7 +507,7 @@ describe('StageApp', () => {
   })
 
   describe('開いている推論パッケージと選んだ問題の食い違い', () => {
-    const MISMATCH = '開いている推論パッケージは選んだ問題の物ではありません'
+    const MISMATCH = '開いている推論パッケージは選んだ問題のものではありません'
 
     /** 一覧を読んだ回数 */
     const listCalls = (fetchMock: ReturnType<typeof stubApi>) =>

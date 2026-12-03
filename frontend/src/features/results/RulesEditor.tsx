@@ -106,7 +106,7 @@ export function RulesEditor({
       {!classify && (
         <fieldset className="md:col-span-2">
           <legend className="mb-1 text-xs font-medium text-ink-2">
-            値の帯 (上限の小さい順. 値が上限より小さければその帯. 最後の帯は上限なし)
+            値の区分 (上限の小さい順. 値が上限より小さければその区分. 最後の区分は上限なし)
           </legend>
           <ul className="flex flex-col gap-1">
             {form.bands.map((band, index) => {
@@ -114,7 +114,7 @@ export function RulesEditor({
               return (
                 <li key={index} className="flex items-center gap-2">
                   <input
-                    aria-label={`帯 ${index + 1} の名前`}
+                    aria-label={`区分 ${index + 1} の名前`}
                     value={band.label}
                     placeholder="名前"
                     onChange={(event) =>
@@ -130,7 +130,7 @@ export function RulesEditor({
                     <span className="w-32 text-xs text-ink-3">上限なし</span>
                   ) : (
                     <input
-                      aria-label={`帯 ${index + 1} の上限`}
+                      aria-label={`区分 ${index + 1} の上限`}
                       type="number"
                       value={band.upper}
                       placeholder="上限"
@@ -147,7 +147,7 @@ export function RulesEditor({
                   <Button
                     variant="ghost"
                     icon={X}
-                    aria-label={`帯 ${index + 1} を消す`}
+                    aria-label={`区分 ${index + 1} を消す`}
                     onClick={() => set({ bands: form.bands.filter((_, i) => i !== index) })}
                   />
                 </li>
@@ -175,7 +175,7 @@ export function RulesEditor({
               })
             }
           >
-            帯を足す
+            区分を足す
           </Button>
         </fieldset>
       )}

@@ -211,7 +211,7 @@ describe('グループ分けの推論パッケージの画面', () => {
     expect(bundleProblem).not.toHaveBeenCalled()
   })
 
-  it('遠い行の上限を持つ推論パッケージ (版 16) は, 学習の行の数, 分位点, グループごとの上限を出す', async () => {
+  it('遠い行の上限がある推論パッケージ (バージョン 16) は, 学習の行の数, 分位点, グループごとの上限を出す', async () => {
     current = farred
     show()
     expect(await screen.findByText('遠い行の上限')).toBeInTheDocument()
@@ -236,7 +236,7 @@ describe('グループ分けの推論パッケージの画面', () => {
     expect(await screen.findByText('結果の画面')).toBeInTheDocument()
   })
 
-  it('既製の埋め込みのグループ分けの推論パッケージ (版 10) も, 出どころと学習のときのグループを出して落ちない', async () => {
+  it('既製の埋め込みのグループ分けの推論パッケージ (バージョン 10) も, 出どころと学習のときのグループを出して落ちない', async () => {
     current = photos
     show()
     expect(await screen.findByText(/画像 \(既製のモデル/)).toBeInTheDocument()
@@ -244,7 +244,7 @@ describe('グループ分けの推論パッケージの画面', () => {
     // 群の行は版 10 の文 (列は群の要約の列で, 符号化しない)
     expect(screen.getByText('グループの要約の列 (2)')).toBeInTheDocument()
     expect(screen.getByText(/この列はエンコードしません/)).toBeInTheDocument()
-    expect(screen.queryByText(/推論する表はこの列を持ちます/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/推論する表にはこの列があります/)).not.toBeInTheDocument()
     expect(screen.queryByText(/列のエンコードとグループの中心/)).not.toBeInTheDocument()
     expect(screen.getByText(/埋め込みの幅 512/)).toBeInTheDocument()
     expect(screen.queryByText(/エンコード後の列数/)).not.toBeInTheDocument()
@@ -260,7 +260,7 @@ describe('グループ分けの推論パッケージの画面', () => {
     expect(bundleProblem).not.toHaveBeenCalled()
   })
 
-  it('既製の埋め込みのグループ分けの推論パッケージ (版 10) は写真のディレクトリを渡してグループに分ける', async () => {
+  it('既製の埋め込みのグループ分けの推論パッケージ (バージョン 10) は写真のディレクトリを渡してグループに分ける', async () => {
     current = photos
     predict.mockResolvedValue({ id: 'r2' })
     show()

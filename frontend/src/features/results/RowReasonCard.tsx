@@ -86,7 +86,7 @@ export function RowReasonCard({
             )}
             : {data.reason ?? '効いた列はありません'}
           </p>
-          <ul aria-label="列ごとの効き" className="mt-2 flex flex-col gap-1.5">
+          <ul aria-label="列ごとの重要度" className="mt-2 flex flex-col gap-1.5">
             {data.effects.map((item) => {
               const effect = item.effect ?? 0
               const width = `${(Math.abs(effect) / most) * 50}%`

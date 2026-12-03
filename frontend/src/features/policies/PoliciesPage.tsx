@@ -72,7 +72,7 @@ export function PoliciesPage() {
       {policies.error && <ErrorBox error={policies.error} live={false} />}
       {policies.data?.length === 0 && (
         <EmptyState icon={Bot} title="方策パッケージがありません">
-          学習の基盤が書き出した方策パッケージ (policy.json と policy.pt を持つ policy のフォルダ)
+          学習の基盤が書き出した方策パッケージ (policy.json と policy.pt がある policy のフォルダ)
           を, 実験の一覧か場所で登録します. 方策は観測から行動と安全上の制約の結果を返すだけで,
           環境や機械には触れません.
         </EmptyState>
@@ -136,7 +136,7 @@ export function PoliciesPage() {
       {dialog === 'path' && (
         <PathPicker
           title="方策パッケージを場所で登録"
-          description="policy.json と policy.pt を持つフォルダを選びます. 方策パッケージはコピーせずに, 場所だけを覚えます."
+          description="policy.json と policy.pt が入ったフォルダを選びます. 方策パッケージはコピーせずに, 場所だけを覚えます."
           pickFiles={false}
           onClose={() => setDialog(null)}
           onPick={(path) => {

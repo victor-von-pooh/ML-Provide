@@ -129,7 +129,7 @@ function ItemsRows({ items }: { items: NonNullable<Description['items']> }) {
   const options = Object.entries(items.options)
   return (
     <>
-      <Row label="データ">版 2 のデータセット (ファイルの組)</Row>
+      <Row label="データ">バージョン 2 のデータセット (ファイルの組)</Row>
       <Row label="1 件の扱い">
         <span className="font-mono text-xs">{items.input}</span> ({ENTRY_KIND_LABELS[kind] ?? kind})
         → {PREPARE_LABELS[items.prepare] ?? items.prepare}
@@ -261,7 +261,7 @@ function GroupRows({ group }: { group: NonNullable<Description['group']> }) {
         <span className="block text-xs text-ink-2">
           {ready
             ? 'グループの要約でグループごとの特徴を見る写真の列です. グループは既製のモデルの埋め込みで分け, この列はエンコードしません'
-            : '推論する表はこの列を持ちます. 数の列は学習のときの平均と標準偏差で, 種類の列は学習のときの値ごとにエンコードします (学習に無い値はどの値でもない扱い)'}
+            : '推論する表にはこの列があります. 数の列は学習のときの平均と標準偏差で, 種類の列は学習のときの値ごとにエンコードします (学習のときに無かった値は, どの値にも当たらないものとして扱います)'}
         </span>
       </Row>
       <Row label="グループの数">
@@ -744,7 +744,7 @@ function DescriptionView({ description }: { description: Description }) {
         </Row>
       )}
       {description.uncertainty && (
-        <Row label="外れ方の記録">
+        <Row label="予測誤差の記録">
           <UncertaintyText summary={description.uncertainty} />
         </Row>
       )}
@@ -1121,8 +1121,8 @@ function PredictCard({
             </p>
             <p className="mt-1 text-xs text-ink-3">
               学習に使わなかった行を, 前処理を済ませた列のまま推論します. 目的変数の列があるので,
-              結果からバックテストと外れ方の測り直しもできます (前処理の前の列が無いので,
-              何段も先の予測はせず, 列の効きと行ごとの理由も求めません)
+              結果からバックテストと予測誤差の測り直しもできます (前処理の前の列が無いので,
+              何段も先の予測はせず, 列の重要度と行ごとの理由も求めません)
             </p>
           </section>
         ) : mode !== 'texts' ? (
@@ -1135,15 +1135,15 @@ function PredictCard({
                   : group
                     ? group.features === null
                       ? 'グループに分ける写真 (画像のファイルか, 画像を並べたフォルダ)'
-                      : `グループに割り当てる行の表 (グループを作る列 ${group.columns.join(', ')} を持つファイル)`
+                      : `グループに割り当てる行の表 (グループを作る列 ${group.columns.join(', ')} があるファイル)`
                     : anomaly
-                      ? `異常スコアを出す行の表 (前処理に必要な元の列と行の id の列 ${anomaly.id} を持つファイル)`
+                      ? `異常スコアを出す行の表 (前処理に必要な元の列と行の id の列 ${anomaly.id} があるファイル)`
                       : uplift
-                        ? `効果を見積もる行の表 (前処理に必要な元の列と行の id の列 ${uplift.id} を持つファイル)`
+                        ? `効果を見積もる行の表 (前処理に必要な元の列と行の id の列 ${uplift.id} があるファイル)`
                         : price
-                          ? `値段を選ぶ商品の表 (前処理に必要な元の列, 値段の列 ${price.price}, 行の id の列 ${price.id} を持つファイル)`
+                          ? `値段を選ぶ商品の表 (前処理に必要な元の列, 値段の列 ${price.price}, 行の id の列 ${price.id} があるファイル)`
                           : demand
-                            ? `発注の数を決める日ごとの記録の表 (商品の id の列 ${demand.product}, 日付の列 ${demand.date}, 販売数の列 ${demand.units}, 行の id の列 ${demand.id} を持つファイル)`
+                            ? `発注の数を決める日ごとの記録の表 (商品の id の列 ${demand.product}, 日付の列 ${demand.date}, 販売数の列 ${demand.units}, 行の id の列 ${demand.id} があるファイル)`
                             : sourceLabel(description.items?.input_kind, description.kind)
               }
               value={source}
@@ -1241,7 +1241,7 @@ function PredictCard({
               <p id="predict-ahead-note" className="text-xs text-ink-3">
                 目的変数の列が空の先の行を,
                 予測した値を次の行の過去の値に使いながら系列ごとに順に予測します.
-                結果は先の行だけで, 何段目かを step に出します (先の段ほど誤りが積み重なります)
+                結果は先の行だけで, 何段目かを step に出します (先の段ほどエラーが積み重なります)
               </p>
             </div>
           </div>
@@ -1616,7 +1616,7 @@ function RankPredictCard({
         ) : (
           <PathField
             id="rank-source"
-            label={`利用者の表 (利用者の列 ${rank.columns.user} を持つ CSV, TSV, Parquet)`}
+            label={`利用者の表 (利用者の列 ${rank.columns.user} がある CSV, TSV, Parquet)`}
             value={source}
             onChange={setSource}
             pickFiles
@@ -1886,7 +1886,7 @@ export function BundlePage() {
       {remove.error && <ErrorBox error={remove.error} />}
       {otherProblem && (
         <div role="status" className="mb-4 flex flex-wrap items-center gap-3 text-sm text-ink-2">
-          <p>開いている推論パッケージは選んだ問題の物ではありません</p>
+          <p>開いている推論パッケージは選んだ問題のものではありません</p>
           <Button onClick={() => navigate('/')}>推論パッケージの一覧へ</Button>
         </div>
       )}
@@ -2036,12 +2036,13 @@ function UncertaintyText({ summary }: { summary: UncertaintySummary }) {
       {summary.coverage &&
         `. 80 % の幅がテスト用の分割を覆った割合 ${(summary.coverage['80'] * 100).toFixed(1)} %`}
       {summary.ece != null && `. 確率のずれ ${(summary.ece * 100).toFixed(1)} ポイント`}
-      {!!summary.steps_measured && `. 何段も先の外れ方は ${summary.steps_measured} 段目まで段ごと`}
+      {!!summary.steps_measured &&
+        `. 何段も先の予測誤差は ${summary.steps_measured} 段目まで段ごと`}
       {!!summary.horizon &&
         !summary.steps_measured &&
-        `. 何段も先の外れ方は ${summary.horizon} 段先まで測ろうとしましたが, 誤りが少なく測れませんでした`}
+        `. 何段も先の予測誤差は ${summary.horizon} 段先まで測ろうとしましたが, エラーが少なく測れませんでした`}
       {summary.groups &&
-        `. ${summary.groups.column ?? '-'} ごとに ${summary.groups.count} 種類で測りました (20 行より少ない種類は全ての行の外れ方)`}
+        `. ${summary.groups.column ?? '-'} ごとに ${summary.groups.count} 種類で測りました (20 行より少ない種類は全ての行の予測誤差)`}
     </>
   )
 }
@@ -2065,11 +2066,11 @@ function RestoreButton({ bundle }: { bundle: Bundle }) {
         icon={Undo2}
         disabled={restore.isPending}
         onClick={() =>
-          window.confirm('外れ方の記録を, 推論パッケージを作ったときの記録に戻しますか') &&
+          window.confirm('予測誤差の記録を, 推論パッケージを作ったときの記録に戻しますか') &&
           restore.mutate()
         }
       >
-        {restore.isPending ? '戻しています…' : '外れ方を作ったときの記録に戻す'}
+        {restore.isPending ? '戻しています…' : '予測誤差を作ったときの記録に戻す'}
       </Button>
       {restore.error && <ErrorBox error={restore.error} />}
     </div>

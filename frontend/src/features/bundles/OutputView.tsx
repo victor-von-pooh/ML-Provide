@@ -71,7 +71,7 @@ export function OutputView({
   const sourced = pretrained.some((record) => record.place === 'source')
   return (
     <dl className="text-sm">
-      <Row label="推論パッケージの版">{description.format_version ?? '-'}</Row>
+      <Row label="推論パッケージのバージョン">{description.format_version ?? '-'}</Row>
       <Row label="役割">{ROLE_LABELS[description.role ?? 'predict'] ?? description.role}</Row>
       <Row label="出力の形">
         {form ? (FORM_LABELS[form] ?? form) : '-'}

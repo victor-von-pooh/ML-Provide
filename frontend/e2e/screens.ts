@@ -132,18 +132,18 @@ await shot(page, 'regression')
 
 // 列の効き
 await page.getByRole('button', { name: '求める', exact: true }).click()
-const effects = page.getByRole('list', { name: '列の効き' })
+const effects = page.getByRole('list', { name: '列の重要度' })
 await expect(effects).toContainText('shop', { timeout: 60_000 })
-await scrollTo(page.getByRole('heading', { name: /^列の効き/ }))
+await scrollTo(page.getByRole('heading', { name: /^列の重要度/ }))
 await shot(page, 'explain')
 
 // 外れ方の確かめ: 来店数の過去のデータ
 await infer(page, visits, /見本の過去のデータ/)
 await page.getByRole('button', { name: '確認する' }).click()
-await expect(page.getByRole('list', { name: '外れ方の確認の結果' })).toContainText('300 行', {
+await expect(page.getByRole('list', { name: '予測誤差の確認の結果' })).toContainText('300 行', {
   timeout: 60_000,
 })
-await scrollTo(page.getByRole('heading', { name: /^外れ方の確認/ }))
+await scrollTo(page.getByRole('heading', { name: /^予測誤差の確認/ }))
 await shot(page, 'remeasure')
 
 // 方策の一式: 実験の一覧から登録して行動を決める

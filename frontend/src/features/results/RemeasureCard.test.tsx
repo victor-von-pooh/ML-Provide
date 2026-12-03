@@ -22,7 +22,7 @@ const result: Result = {
 const view: Remeasure = {
   rows: 120,
   before: { coverage: { '80': 0.8, '90': 0.9 } },
-  sentences: ['shop ごとの外れ方を 3 種類で測った'],
+  sentences: ['shop ごとの予測誤差を 3 種類で測った'],
   written: false,
   copied_to: null,
 }
@@ -51,12 +51,12 @@ function show(groupColumns: string[]) {
   )
 }
 
-describe('外れ方の確認の分ける列', () => {
+describe('予測誤差の確認の分ける列', () => {
   beforeEach(() => remeasure.mockClear())
 
   it('選んだ列を測り直しに渡し, 種類ごとの文を出す', async () => {
     show(['shop', 'a'])
-    const select = screen.getByLabelText(/外れ方を分ける列/)
+    const select = screen.getByLabelText(/予測誤差を分ける列/)
     // 分けない選択肢は「-」で, 欄の下の説明で分けないことを書く
     expect(within(select).getByRole('option', { name: '-' })).toBeInTheDocument()
     expect(select).toHaveAccessibleDescription('分けずに, 全ての行を 1 つにまとめて測ります')
@@ -66,7 +66,7 @@ describe('外れ方の確認の分ける列', () => {
     await waitFor(() =>
       expect(remeasure).toHaveBeenCalledWith('r1', false, undefined, undefined, 'shop'),
     )
-    expect(await screen.findByText('shop ごとの外れ方を 3 種類で測った')).toBeInTheDocument()
+    expect(await screen.findByText('shop ごとの予測誤差を 3 種類で測った')).toBeInTheDocument()
 
     // 保存も確かめたときの列で
     vi.spyOn(window, 'confirm').mockReturnValue(true)
@@ -86,6 +86,6 @@ describe('外れ方の確認の分ける列', () => {
 
   it('分けられる列が無ければ (分類の推論パッケージ) 欄を出さない', () => {
     show([])
-    expect(screen.queryByLabelText(/外れ方を分ける列/)).not.toBeInTheDocument()
+    expect(screen.queryByLabelText(/予測誤差を分ける列/)).not.toBeInTheDocument()
   })
 })

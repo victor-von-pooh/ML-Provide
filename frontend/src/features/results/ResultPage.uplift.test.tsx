@@ -253,7 +253,7 @@ function verdictRow(): HTMLElement {
   return screen.getByText('この結果').nextElementSibling as HTMLElement
 }
 
-describe('効果の結果の要約の札', () => {
+describe('効果の結果の要約のカード', () => {
   beforeEach(() => {
     // バックエンドが決めた要約 (判定は ML-Provide のバックエンドの 1 か所)
     shown = {

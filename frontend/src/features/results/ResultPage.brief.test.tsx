@@ -75,7 +75,7 @@ const reliable: Brief = {
   next: '新しい表でも同じ正解率になるか確かめてから使ってください.',
 }
 
-describe('結果の要約の札', () => {
+describe('結果の要約のカード', () => {
   it('バックエンドの要約の 3 行を出し, 判定の言葉に色を付ける', async () => {
     current = { ...sorting, brief: reliable }
     renderPage()
@@ -117,7 +117,7 @@ describe('結果の要約の札', () => {
     expect(row).toHaveTextContent('確認できません 比べる行がありません.')
   })
 
-  it('要約を持たない結果には札を出さない', async () => {
+  it('要約が無い結果にはカードを出さない', async () => {
     current = { ...sorting, brief: null }
     renderPage()
     await screen.findByRole('region', { name: '結論' })

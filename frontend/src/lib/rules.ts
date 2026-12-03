@@ -63,17 +63,17 @@ export function fromForm(
     const bands: Band[] = form.bands.map((band, index) => {
       const last = index === form.bands.length - 1
       const upper = last ? null : parseNumber(band.upper)
-      if (!band.label.trim()) problems.push(`帯の ${index + 1} つ目に名前を付けてください`)
+      if (!band.label.trim()) problems.push(`区分の ${index + 1} つ目に名前を付けてください`)
       if (!last && (upper === null || Number.isNaN(upper)))
-        problems.push(`帯「${band.label || index + 1}」の上限を数で書いてください`)
+        problems.push(`区分「${band.label || index + 1}」の上限を数で書いてください`)
       return last ? { label: band.label.trim() } : { label: band.label.trim(), upper }
     })
     const uppers = bands.slice(0, -1).map((band) => band.upper ?? Number.NaN)
     if (uppers.some((value, index) => index > 0 && value <= uppers[index - 1]!))
-      problems.push('帯は上限の小さい順に並べてください')
-    if (bands.length < 2) problems.push('帯は 2 つ以上にしてください')
+      problems.push('区分は上限の小さい順に並べてください')
+    if (bands.length < 2) problems.push('区分は 2 つ以上にしてください')
     const labels = bands.map((band) => band.label)
-    if (new Set(labels).size !== labels.length) problems.push('帯の名前が重なっています')
+    if (new Set(labels).size !== labels.length) problems.push('区分の名前が重なっています')
     rules.bands = bands
   }
   if (form.groupBy.trim()) rules.group_by = form.groupBy.trim()

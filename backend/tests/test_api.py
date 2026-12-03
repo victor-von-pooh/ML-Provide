@@ -1059,7 +1059,7 @@ def test_remeasure(client: TestClient) -> None:
     grouped = client.post(f"/api/results/{result['id']}/remeasure",
                           json={"write": True, "groups": "shop"})
     assert grouped.status_code == 200, grouped.text
-    assert any("shop ごとの外れ方" in s for s in grouped.json()["sentences"])
+    assert any("shop ごと" in s for s in grouped.json()["sentences"])
     described = client.get(f"/api/bundles/{shop['id']}").json()
     groups = described["description"]["uncertainty"]["groups"]
     assert groups["column"] == "shop" and groups["count"] >= 2
@@ -1072,7 +1072,7 @@ def test_remeasure(client: TestClient) -> None:
         assert "groups" in bad.json()["detail"]
     plain = client.post(f"/api/results/{result['id']}/remeasure",
                         json={"write": False, "groups": ""}).json()
-    assert not any("ごとの外れ方" in s for s in plain["sentences"])
+    assert not any("ごとの予測誤差" in s for s in plain["sentences"])
 
     # 作ったときの記録に戻すと, もう戻せない
     back = client.post(
@@ -1082,7 +1082,7 @@ def test_remeasure(client: TestClient) -> None:
     again = client.post(f"/api/bundles/{shop['id']}/restore-uncertainty")
     assert again.status_code == 400
 
-    # 日々の売上の見本の過去のデータで, 7 段先までの外れ方
+    # 日々の売上の見本の過去のデータで, 7 段先までの予測誤差
     daily = next(b for b in added if "日々の売上" in b["name"])
     past = client.post(
         f"/api/bundles/{daily['id']}/predict",
@@ -1091,7 +1091,12 @@ def test_remeasure(client: TestClient) -> None:
     steps = client.post(f"/api/results/{past['id']}/remeasure",
                         json={"write": False, "horizon": 7,
                               "time": "date"}).json()
-    assert any("何段も先の外れ方" in s for s in steps["sentences"])
+    # 文は ML-Inference が決めるので写さず, 段を渡さないときより 1 文多い
+    # ことだけを見る
+    plain = client.post(f"/api/results/{past['id']}/remeasure",
+                        json={"write": False}).json()
+    added_sentences = set(steps["sentences"]) - set(plain["sentences"])
+    assert len(added_sentences) == 1
     no_time = client.post(f"/api/results/{past['id']}/remeasure",
                           json={"write": False, "horizon": 7})
     assert no_time.status_code == 400
@@ -1318,7 +1323,7 @@ def test_comparison_reasons() -> None:
     for pair in ([old_cluster, old_cluster], [cluster, old_cluster]):
         found = comparison(pair)
         assert found["grouping"] and found["basis"] == ["bundle", "source"]
-        assert ["グループの情報を持たない古い" in r for r in found["reasons"]] == [
+        assert ["グループの情報が無い古い" in r for r in found["reasons"]] == [
             True
         ]
     # 群分けと他の結果の混ざった組は, 形の違う理由 (列の出力でない理由は
