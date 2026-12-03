@@ -124,7 +124,7 @@ def write_anomaly_run(root: Path, raw: Path) -> Path:
         }))
     pd.concat(tables).to_csv(run / "anomaly_scores.csv", index=False)
 
-    # 度合いの決め方, レシピの写し, 評価
+    # 度合いの決め方, レシピのコピーし, 評価
     train = splits["train"]["scores"]
     normal = {"rows": len(train), "mean": float(train.mean())}
     for point in (50, 90, 95, 99):

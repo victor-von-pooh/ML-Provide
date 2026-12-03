@@ -872,7 +872,7 @@ def test_read_input_errors(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """
-    結果の入力を読めない文は中の例外の文を出さずに確かめ方を添え, 無い
+    結果の入力を読めない文は中の例外の文を出さずに確認の方法を添え, 無い
     場所とディレクトリの文はそのまま出すことを確かめる関数
 
     Parameters

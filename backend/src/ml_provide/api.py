@@ -3643,7 +3643,7 @@ def remeasure_result(
         raise HTTPException(400, REMEASURE_INPUT)
     store = get_store(request)
     with PREDICT_LOCK:
-        # 登録は鍵の中で読み直し (同時の保存で二重に写さないように)
+        # 登録は鍵の中で読み直し (同時の保存で二重にコピーしないように)
         entry = store.find(str(meta.get("bundle_id")))
         if entry is None:
             raise HTTPException(400, "推論パッケージが登録されていないので測り直せません")

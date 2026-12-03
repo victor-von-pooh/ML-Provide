@@ -35,7 +35,7 @@ def main(project: Path) -> None:
     ----------
     None
     """
-    # 重みと policy.json を写し, 定義を骨組みと同じ名前に置き直す
+    # 重みと policy.json をコピーし, 定義を骨組みと同じ名前に置き直す
     run = project / "outputs" / "cartpole" / "2026-01-04" / "09-00-00"
     policy = run / "policy"
     shutil.copytree(SOURCE, policy)
