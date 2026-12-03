@@ -25,13 +25,13 @@ describe('結論の決め方の編集', () => {
     })
   })
 
-  it('陽性のクラスと信頼度の下限の組み合わせは誤り', () => {
+  it('陽性のクラスと信頼度の下限の組み合わせはエラー', () => {
     const form = { ...toForm({}), positive: '悪い', threshold: '0.3', minConfidence: '0.6' }
     const { problems } = fromForm(form, 'classification', ['悪い', '良い'])
     expect(problems).toContain('陽性のクラスと信頼度の下限は一緒に使えません')
   })
 
-  it('帯の最後は上限無しで, 上限は小さい順', () => {
+  it('区分の最後は上限無しで, 上限は小さい順', () => {
     const form = {
       ...toForm({}),
       bands: [
@@ -48,7 +48,7 @@ describe('結論の決め方の編集', () => {
       { label: 'b', upper: '50' },
       { label: 'c', upper: '' },
     ]
-    expect(fromForm(form, 'regression').problems).toContain('帯は上限の小さい順に並べてください')
+    expect(fromForm(form, 'regression').problems).toContain('区分は上限の小さい順に並べてください')
   })
 
   it('回帰では分類の決め方を送らない', () => {

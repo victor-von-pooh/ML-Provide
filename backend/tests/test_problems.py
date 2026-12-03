@@ -68,7 +68,7 @@ operation:
   review: 月に 1 回
   approver: 本部
   stop: 損が悪い月が 2 回続いたら止める
-  remeasure: 月に 1 回, 前の月の実績で外れ方を確かめる
+  remeasure: 月に 1 回, 前の月の実績で予測誤差を確かめる
 """
 
 
@@ -558,7 +558,7 @@ def linked_values(linked: dict[str, Any]) -> dict[str, Any]:
     Returns
     ----------
     values: dict[str, Any]
-        場所, 中身の印, 作った時刻を除いた値
+        場所, 中身のハッシュ値, 作った時刻を除いた値
     """
     # ファイルごとに違う値の除外
     values = {
@@ -767,7 +767,7 @@ def test_origin_hint(client: TestClient, tmp_path: Path) -> None:
     ml_quest.save_problem(shop_problem(), project)
     state = client.get(url).json()
     assert state["hint"] == str((project / "problem.yaml").resolve())
-    assert "場所を持ちません" in state["hint_note"]
+    assert "元の場所がありません" in state["hint_note"]
 
 
 def test_shell_project_hint(client: TestClient, tmp_path: Path) -> None:

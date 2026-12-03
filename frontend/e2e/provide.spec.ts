@@ -38,20 +38,20 @@ test('見本の推論パッケージを入れ, 見本の新しいデータを推
 
   // 列の効き (前処理で落とす id は 0)
   await page.getByRole('button', { name: '求める', exact: true }).click()
-  const effects = page.getByRole('list', { name: '列の効き' })
+  const effects = page.getByRole('list', { name: '列の重要度' })
   await expect(effects).toContainText('months', { timeout: 30_000 })
   await expect(effects.getByRole('listitem').filter({ hasText: /^id/ })).toContainText('0.000')
 
   // 表で選んだ 1 行の理由 (前処理で落とす id は効かない)
   await page.getByLabel('判断で絞る').selectOption('')
   await page.getByRole('button', { name: '0 行目の予測の理由', exact: true }).click()
-  const reason = page.getByRole('list', { name: '列ごとの効き' })
+  const reason = page.getByRole('list', { name: '列ごとの重要度' })
   await expect(reason).toContainText('months', { timeout: 30_000 })
   await expect(reason.getByRole('listitem').filter({ hasText: /^id/ })).toContainText('0.000')
   await expect(page.getByLabel('行の番号')).toHaveValue('0')
 })
 
-test('推論するデータの対話で, パスを打って移動と Enter を押しても対話が閉じず, 外の推論のフォームが送られず, そのディレクトリが開く', async ({
+test('推論するデータのダイアログで, パスを打って移動と Enter を押してもダイアログが閉じず, 外の推論のフォームが送られず, そのディレクトリが開く', async ({
   page,
 }) => {
   await page.goto('/')
@@ -124,7 +124,7 @@ test('図形の領域の見本で, 見本の新しい画像の領域を値の名
   )
 })
 
-test('回帰の見本は値の帯と店ごとにまとめる', async ({ page }) => {
+test('回帰の見本は値の区分と店ごとにまとめる', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('link', { name: '見本: 来店数の予測 (表の回帰)' }).click()
   await page.getByRole('button', { name: /見本の新しいデータ/ }).click()
@@ -230,7 +230,7 @@ test('同じ入力の結果を結果と推論パッケージの画面で選ん�
   await expect(page.getByRole('table')).toHaveCount(0)
 })
 
-test('解約の見本の過去のデータで, 外れ方を確かめて推論パッケージに反映し, 元に戻す', async ({
+test('解約の見本の過去のデータで, 予測誤差を確かめて推論パッケージに反映し, 元に戻す', async ({
   page,
 }) => {
   await page.goto('/')
@@ -241,12 +241,12 @@ test('解約の見本の過去のデータで, 外れ方を確かめて推論パ
   await expect(page.getByText(/300 件のうち 10 件/)).toBeVisible({ timeout: 30_000 })
 
   // 分類の一式は外れ方を種類ごとに分けない (確率の当たり具合だけ)
-  await expect(page.getByLabel(/外れ方を分ける列/)).toHaveCount(0)
+  await expect(page.getByLabel(/予測誤差を分ける列/)).toHaveCount(0)
 
   // 確かめるだけでは一式は変わらない
-  const status = page.getByRole('status', { name: '外れ方の確認の状態' })
+  const status = page.getByRole('status', { name: '予測誤差の確認の状態' })
   await page.getByRole('button', { name: '確認する' }).click()
-  const found = page.getByRole('list', { name: '外れ方の確認の結果' })
+  const found = page.getByRole('list', { name: '予測誤差の確認の結果' })
   await expect(found).toContainText(
     /300 行で, 確率と実際に当たった割合のずれは平均 [\d.]+ ポイント/,
     {
@@ -267,19 +267,21 @@ test('解約の見本の過去のデータで, 外れ方を確かめて推論パ
   await page.getByRole('link', { name: '見本: 解約の予測 (表の分類)' }).first().click()
   await expect(page.getByText(/測り直した実績 \(.+\) の 300 行で測りました/)).toBeVisible()
   page.once('dialog', (dialog) => dialog.accept())
-  await page.getByRole('button', { name: '外れ方を作ったときの記録に戻す' }).click()
+  await page.getByRole('button', { name: '予測誤差を作ったときの記録に戻す' }).click()
   await expect(page.getByText(/検証用の分割 の [\d,]+ 行で測りました/)).toBeVisible({
     timeout: 30_000,
   })
-  await expect(page.getByRole('button', { name: '外れ方を作ったときの記録に戻す' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: '予測誤差を作ったときの記録に戻す' })).toHaveCount(
+    0,
+  )
 })
 
-test('日々の売上の見本の過去のデータで, 7 段先までの外れ方を確かめる', async ({ page }) => {
+test('日々の売上の見本の過去のデータで, 7 段先までの予測誤差を確かめる', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('link', { name: '見本: 日々の売上の予測 (時系列, 先の予測)' }).click()
   await page.getByRole('button', { name: /見本の過去のデータ/ }).click()
   await page.getByRole('button', { name: '推論する' }).click()
-  await expect(page.getByRole('heading', { name: /外れ方の確認/ })).toBeVisible({
+  await expect(page.getByRole('heading', { name: /予測誤差の確認/ })).toBeVisible({
     timeout: 30_000,
   })
 
@@ -287,31 +289,30 @@ test('日々の売上の見本の過去のデータで, 7 段先までの外れ�
   await page.getByLabel(/何段先まで/).fill('7')
   await expect(page.getByLabel('予測を始める時刻の列')).toHaveValue('date')
   await page.getByLabel('予測を始める時刻の列').selectOption('')
-  await expect(page.getByText('何段も先の外れ方には, 時刻の列を選んでください')).toBeVisible()
+  await expect(page.getByText('何段も先の予測誤差には, 時刻の列を選んでください')).toBeVisible()
   await page.getByLabel('予測を始める時刻の列').selectOption('date')
   await page.getByRole('button', { name: '確認する' }).click()
-  await expect(page.getByRole('list', { name: '外れ方の確認の結果' })).toContainText(
-    /何段も先の外れ方 \(予測を始める時刻 \d+ 個\): 80 % の幅は 1 段目/,
-    { timeout: 60_000 },
-  )
+  // 結果の文は ML-Inference が決めるので写さず, 結果の項目が出たことを見る
+  await expect(
+    page.getByRole('list', { name: '予測誤差の確認の結果' }).getByRole('listitem').first(),
+  ).toBeVisible({ timeout: 60_000 })
 
-  // 時刻の列を変えると前の結果は消え, 保存できない. 日時に読めない列は誤り
+  // 時刻の列を変えると前の結果は消え, 保存できない. 日時に読めない列はエラー
   await page.getByLabel('予測を始める時刻の列').selectOption('shop')
-  await expect(page.getByRole('list', { name: '外れ方の確認の結果' })).toHaveCount(0)
+  await expect(page.getByRole('list', { name: '予測誤差の確認の結果' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: '推論パッケージに反映する' })).toHaveCount(0)
   await page.getByRole('button', { name: '確認する' }).click()
-  await expect(page.getByText(/日時として読めません/)).toBeVisible({ timeout: 60_000 })
+  await expect(page.getByRole('alert').first()).toBeVisible({ timeout: 60_000 })
   await page.getByLabel('予測を始める時刻の列').selectOption('date')
   await page.getByRole('button', { name: '確認する' }).click()
-  await expect(page.getByRole('list', { name: '外れ方の確認の結果' })).toContainText(
-    '何段も先の外れ方',
-    { timeout: 60_000 },
-  )
+  await expect(
+    page.getByRole('list', { name: '予測誤差の確認の結果' }).getByRole('listitem').first(),
+  ).toBeVisible({ timeout: 60_000 })
 
   // 反映すると, 一式の画面に段ごとに測ったことが出る
   page.once('dialog', (dialog) => dialog.accept())
   await page.getByRole('button', { name: '推論パッケージに反映する' }).click()
-  await expect(page.getByRole('status', { name: '外れ方の確認の状態' })).toContainText(
+  await expect(page.getByRole('status', { name: '予測誤差の確認の状態' })).toContainText(
     '推論パッケージに反映しました',
     { timeout: 60_000 },
   )
@@ -319,7 +320,7 @@ test('日々の売上の見本の過去のデータで, 7 段先までの外れ�
     .getByRole('link', { name: '見本: 日々の売上の予測 (時系列, 先の予測)' })
     .first()
     .click()
-  await expect(page.getByText(/何段も先の外れ方は 7 段目まで段ごと/)).toBeVisible()
+  await expect(page.getByText(/何段も先の予測誤差は 7 段目まで段ごと/)).toBeVisible()
 })
 
 test('日々の売上の見本に問題の設定をつなぐと, 損得, 根拠, 今のやり方が既定になり, ガードレール指標を数える', async ({
@@ -333,7 +334,7 @@ test('日々の売上の見本に問題の設定をつなぐと, 損得, 根拠,
 
   // つなぐと, 問題の設定の損得と根拠
   await page
-    .getByLabel('問題 (problem.yaml か, それを持つフォルダ)')
+    .getByLabel('問題 (problem.yaml か, それが入ったフォルダ)')
     .fill(path.resolve(import.meta.dirname, '.work', 'problem'))
   await page.getByRole('button', { name: 'つなぐ', exact: true }).click()
   await expect(page.getByRole('heading', { name: '問題: 総菜の問題' })).toBeVisible()
@@ -380,7 +381,7 @@ test('役割が列の予測でない問題の設定は, つなぐとまだ扱わ
   await page.getByRole('link', { name: '見本: 日々の売上の予測 (時系列, 先の予測)' }).click()
   // 前のテストがつないだままでも, 外してから始める (テストの順に依らない)
   const unlink = page.getByRole('button', { name: 'つなぎを外す' })
-  const field = page.getByLabel('問題 (problem.yaml か, それを持つフォルダ)')
+  const field = page.getByLabel('問題 (problem.yaml か, それが入ったフォルダ)')
   await expect(unlink.or(field)).toBeVisible()
   if (await unlink.isVisible()) await unlink.click()
   const under = page.getByLabel('1 単位足りないときの損 (欠品の利益など)')
@@ -412,7 +413,7 @@ test('効果を確率の差で渡すと, 向きの欄が出て, 無作為の試�
   await expect(page.getByText(/行動を無作為に割り当てた試験で確認する/)).toBeVisible()
 })
 
-test('版 3 の領域の推論パッケージは, 結論の決め方を出さずに件数と 1 件の領域を見せる', async ({
+test('バージョン 3 の領域の推論パッケージは, 結論の決め方を出さずに件数と 1 件の領域を見せる', async ({
   page,
 }) => {
   const root = path.resolve(import.meta.dirname, '.work', 'v3')
@@ -461,7 +462,7 @@ test('版 3 の領域の推論パッケージは, 結論の決め方を出さず
   }
 })
 
-test('版 3 のベクトルの推論パッケージは最初の値を見せ, 登録簿に無い手順は起動の設定を案内する', async ({
+test('バージョン 3 のベクトルの推論パッケージは最初の値を見せ, 登録簿に無い手順は起動の設定を案内する', async ({
   page,
 }) => {
   const root = path.resolve(import.meta.dirname, '.work', 'v3')
@@ -543,7 +544,7 @@ test('判定が赤の実験は, 実験の一覧で判定と「承知の上で登
   await page.goto('/')
   await page.getByRole('button', { name: '実験の一覧から登録' }).click()
   const dialog = page.getByRole('dialog', { name: '実験の一覧から登録' })
-  const table = dialog.getByRole('table', { name: '推論パッケージを持つ実験' })
+  const table = dialog.getByRole('table', { name: '推論パッケージがある実験' })
   const row = table.getByRole('row').filter({ hasText: 'sales/2026-01-01/09-00-00' })
   await expect(row).toContainText('比べる相手を明らかに下回りました')
   await expect(row).toContainText(
@@ -675,7 +676,7 @@ test('実験の一覧から推論パッケージを登録し, コピーが指す
   await page.goto('/')
   await page.getByRole('button', { name: '実験の一覧から登録' }).click()
   const dialog = page.getByRole('dialog', { name: '実験の一覧から登録' })
-  const table = dialog.getByRole('table', { name: '推論パッケージを持つ実験' })
+  const table = dialog.getByRole('table', { name: '推論パッケージがある実験' })
   await expect(table).toContainText('sales/2026-01-02/09-00-00')
   await expect(table).toContainText(path.join(run, 'inference'))
   await dialog
@@ -731,7 +732,7 @@ test('領域の値が飛ぶ (0, 3, 7) データセットの推論パッケージ
   await dialog.getByLabel('モデルの定義 (YAML か JSON)').fill(path.join(root, 'mask_spec.yaml'))
   await dialog.getByLabel(/^実験のフォルダ/).fill(path.join(root, 'runs', 'mask'))
   await dialog.getByLabel(/^データセット/).fill(path.join(root, 'masks_gap'))
-  const summary = dialog.getByRole('note', { name: '版 2 のデータセット' })
+  const summary = dialog.getByRole('note', { name: 'バージョン 2 のデータセット' })
   await expect(summary).toContainText('3: circle')
   await expect(summary).toContainText('7: square')
   await dialog.getByRole('button', { name: '作る' }).click()
@@ -755,18 +756,18 @@ test('領域の値が飛ぶ (0, 3, 7) データセットの推論パッケージ
   }
 })
 
-test('版 2 の画像と領域のデータセットと実験から推論パッケージを作り, 新しい画像の領域を値の名前で見る', async ({
+test('バージョン 2 の画像と領域のデータセットと実験から推論パッケージを作り, 新しい画像の領域を値の名前で見る', async ({
   page,
 }) => {
   const root = path.resolve(import.meta.dirname, '.work', 'items')
   await page.goto('/')
   await page.getByRole('button', { name: '学習の結果から作る' }).click()
   const dialog = page.getByRole('dialog', { name: '学習の結果から推論パッケージを作る' })
-  await dialog.getByLabel('名前', { exact: true }).fill('版 2 の領域')
+  await dialog.getByLabel('名前', { exact: true }).fill('バージョン 2 の領域')
   await dialog.getByLabel('モデルの定義 (YAML か JSON)').fill(path.join(root, 'mask_spec.yaml'))
   await dialog.getByLabel(/^データセット/).fill(path.join(root, 'masks'))
   // 版 2 のデータセットは項目と値の名前を見せ, 列のデータセットの欄は出さない
-  const summary = dialog.getByRole('note', { name: '版 2 のデータセット' })
+  const summary = dialog.getByRole('note', { name: 'バージョン 2 のデータセット' })
   await expect(summary).toContainText('image (画像, 入力)')
   await expect(summary).toContainText('1: circle')
   await expect(dialog.getByLabel('入力から選ぶ点の数 (必須)')).toHaveCount(0)
@@ -776,7 +777,9 @@ test('版 2 の画像と領域のデータセットと実験から推論パッ�
   await dialog.getByRole('button', { name: '作る' }).click()
 
   // 一式の画面: 版 4, 1 件の扱い, 値ごとの名前, IoU
-  await expect(page.getByRole('heading', { name: '版 2 の領域' })).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByRole('heading', { name: 'バージョン 2 の領域' })).toBeVisible({
+    timeout: 30_000,
+  })
   await expect(page.getByText('画素を 0 から 1 にする')).toBeVisible()
   await expect(page.getByText(/値ごとの名前 0: background, 1: circle, 2: square/)).toBeVisible()
   await expect(page.getByText(/IoU \(背景を除くクラスの平均\)/)).toBeVisible()
@@ -852,18 +855,18 @@ test('作るときに渡した問題の識別子を作った推論パッケー�
   }
 })
 
-test('版 2 の撮影と点群のデータセットは選ぶ点の数を求め, 新しい撮影の点群を元の座標で見る', async ({
+test('バージョン 2 の撮影と点群のデータセットは選ぶ点の数を求め, 新しい撮影の点群を元の座標で見る', async ({
   page,
 }) => {
   const root = path.resolve(import.meta.dirname, '.work', 'items')
   await page.goto('/')
   await page.getByRole('button', { name: '学習の結果から作る' }).click()
   const dialog = page.getByRole('dialog', { name: '学習の結果から推論パッケージを作る' })
-  await dialog.getByLabel('名前', { exact: true }).fill('版 2 の点群')
+  await dialog.getByLabel('名前', { exact: true }).fill('バージョン 2 の点群')
   await dialog.getByLabel('モデルの定義 (YAML か JSON)').fill(path.join(root, 'cloud_spec.yaml'))
   await dialog.getByLabel(/^データセット/).fill(path.join(root, 'clouds'))
   await dialog.getByLabel(/^実験のフォルダ/).fill(path.join(root, 'runs', 'cloud'))
-  await expect(dialog.getByRole('note', { name: '版 2 のデータセット' })).toContainText(
+  await expect(dialog.getByRole('note', { name: 'バージョン 2 のデータセット' })).toContainText(
     'capture (撮影, 入力)',
   )
 
@@ -875,7 +878,9 @@ test('版 2 の撮影と点群のデータセットは選ぶ点の数を求め, 
   await dialog.getByRole('button', { name: '作る' }).click()
 
   // 一式の画面: 1 件の扱いと元の座標, Chamfer 距離
-  await expect(page.getByRole('heading', { name: '版 2 の点群' })).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByRole('heading', { name: 'バージョン 2 の点群' })).toBeVisible({
+    timeout: 30_000,
+  })
   await expect(page.getByText(/深度から点に戻して決まった数を選ぶ/)).toBeVisible()
   await expect(page.getByText(/points: 512, target_points: 64/)).toBeVisible()
   await expect(page.getByText(/^元の座標/)).toBeVisible()
@@ -895,25 +900,27 @@ test('版 2 の撮影と点群のデータセットは選ぶ点の数を求め, 
     await page.request.delete(`/api/bundles/${id}`)
   }
 })
-test('版 3 のデータセットは 1 件ごとの前処理を見せ, 大きさの違う画像も手順をかけて推論する', async ({
+test('バージョン 3 のデータセットは 1 件ごとの前処理を見せ, 大きさの違う画像も手順をかけて推論する', async ({
   page,
 }) => {
   const root = path.resolve(import.meta.dirname, '.work', 'items')
   await page.goto('/')
   await page.getByRole('button', { name: '学習の結果から作る' }).click()
   const dialog = page.getByRole('dialog', { name: '学習の結果から推論パッケージを作る' })
-  await dialog.getByLabel('名前', { exact: true }).fill('版 3 の領域')
+  await dialog.getByLabel('名前', { exact: true }).fill('バージョン 3 の領域')
   await dialog.getByLabel('モデルの定義 (YAML か JSON)').fill(path.join(root, 'mask_spec.yaml'))
   await dialog.getByLabel(/^データセット/).fill(path.join(root, 'masks_v3'))
   // 版 2 と同じ要約に, 書き出しでかけた中身の手順
-  const summary = dialog.getByRole('note', { name: '版 3 のデータセット' })
+  const summary = dialog.getByRole('note', { name: 'バージョン 3 のデータセット' })
   await expect(summary).toContainText('image (画像, 入力)')
   await expect(summary).toContainText('1 件ごとの前処理 (image): resize (width 16, height 16)')
   await expect(summary).toContainText('1 件ごとの前処理 (mask): resize_mask')
   await dialog.getByLabel(/^実験のフォルダ/).fill(path.join(root, 'runs', 'mask'))
   await dialog.getByRole('button', { name: '作る' }).click()
 
-  await expect(page.getByRole('heading', { name: '版 3 の領域' })).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByRole('heading', { name: 'バージョン 3 の領域' })).toBeVisible({
+    timeout: 30_000,
+  })
   const id = new URL(page.url()).pathname.split('/').pop() ?? ''
   try {
     // 24 x 24 の元の画像は, 一式が手順をかけて推論する
@@ -1017,13 +1024,13 @@ test('ノイズだけをやめても手順の中身の入力が残れば, 分か
   ).toBeVisible()
 })
 
-test('雛形の学習が実験の中に作った版 4 の推論パッケージを, 実験の一覧から登録する', async ({
+test('雛形の学習が実験の中に作ったバージョン 4 の推論パッケージを, 実験の一覧から登録する', async ({
   page,
 }) => {
   await page.goto('/')
   await page.getByRole('button', { name: '実験の一覧から登録' }).click()
   const dialog = page.getByRole('dialog', { name: '実験の一覧から登録' })
-  const table = dialog.getByRole('table', { name: '推論パッケージを持つ実験' })
+  const table = dialog.getByRole('table', { name: '推論パッケージがある実験' })
   await expect(table).toContainText('masks/2026-01-03/09-00-00')
   await dialog
     .getByRole('button', { name: '総菜の問題 (masks/2026-01-03/09-00-00) を登録' })
@@ -1072,7 +1079,7 @@ test('表の生成の雛形が実験の中に作った表の出力の推論パ�
   await page.goto('/')
   await page.getByRole('button', { name: '実験の一覧から登録' }).click()
   const dialog = page.getByRole('dialog', { name: '実験の一覧から登録' })
-  const table = dialog.getByRole('table', { name: '推論パッケージを持つ実験' })
+  const table = dialog.getByRole('table', { name: '推論パッケージがある実験' })
   await expect(table).toContainText('rows/2026-01-05/09-00-00')
   await dialog.getByRole('button', { name: '総菜の問題 (rows/2026-01-05/09-00-00) を登録' }).click()
 
@@ -1131,7 +1138,7 @@ test('ランキングの雛形の実験の中に作ったランキングの推�
   await page.goto('/')
   await page.getByRole('button', { name: '実験の一覧から登録' }).click()
   const dialog = page.getByRole('dialog', { name: '実験の一覧から登録' })
-  const table = dialog.getByRole('table', { name: '推論パッケージを持つ実験' })
+  const table = dialog.getByRole('table', { name: '推論パッケージがある実験' })
   await expect(table).toContainText('shop/2026-01-06/09-00-00')
   await dialog.getByRole('button', { name: '総菜の問題 (shop/2026-01-06/09-00-00) を登録' }).click()
 
@@ -1201,7 +1208,7 @@ test('クラスタリングの雛形の実験の中に作ったグループ分�
   await page.goto('/')
   await page.getByRole('button', { name: '実験の一覧から登録' }).click()
   const dialog = page.getByRole('dialog', { name: '実験の一覧から登録' })
-  const table = dialog.getByRole('table', { name: '推論パッケージを持つ実験' })
+  const table = dialog.getByRole('table', { name: '推論パッケージがある実験' })
   await expect(table).toContainText('customers/2026-01-07/09-00-00')
   await dialog
     .getByRole('button', { name: '総菜の問題 (customers/2026-01-07/09-00-00) を登録' })
@@ -1358,7 +1365,7 @@ test('雛形の学習が実験の中に書き出した方策パッケージを, 
   await page.goto('/policies')
   await page.getByRole('button', { name: '実験の一覧から登録' }).click()
   const dialog = page.getByRole('dialog', { name: '実験の一覧から登録' })
-  const table = dialog.getByRole('table', { name: '方策パッケージを持つ実験' })
+  const table = dialog.getByRole('table', { name: '方策パッケージがある実験' })
   await expect(table).toContainText('cartpole/2026-01-04/09-00-00')
   await expect(table).toContainText(path.join(run, 'policy'))
   // 推論の一式の実験は並べない
@@ -1719,10 +1726,10 @@ test('既製のモデルの推論パッケージをプレビューして作り, 
   // 起動の設定で足した作り物の出どころ (ネットワークを使わない)
   await dialog.getByLabel('出どころ').selectOption('e2e')
   await dialog.getByLabel('モデルの名前').fill('colors')
-  await dialog.getByLabel('重みの名前 (版)').fill('V9')
+  await dialog.getByLabel('重みの名前 (バージョン)').fill('V9')
   await expect(dialog.getByText(/colors の重みに V9 がありません/)).toBeVisible()
   await expect(dialog.getByRole('button', { name: '作って登録' })).toBeDisabled()
-  await dialog.getByLabel('重みの名前 (版)').fill('V1')
+  await dialog.getByLabel('重みの名前 (バージョン)').fill('V1')
   const preview = dialog.getByRole('region', { name: 'プレビュー' })
   await expect(preview).toContainText('3 種類')
   await expect(preview).toContainText('赤いもの, 緑のもの, 青いもの')

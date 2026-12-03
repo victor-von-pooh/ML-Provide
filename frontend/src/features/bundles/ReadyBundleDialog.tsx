@@ -83,8 +83,8 @@ export function ReadyBundleDialog({
     >
       <p className="mb-3 text-xs text-ink-3">
         学習せずにそのまま使うモデル (ライブラリの学習済みの重み) の推論パッケージを作ります.
-        種類の名前の表と前処理は重みの説明から推論パッケージに書き, 重みはコピーせずに名前 (版)
-        とハッシュ値で固定します. 重みは初めに作るときに出どころから取りに行き, PyTorch
+        種類の名前の表と前処理は重みの説明から推論パッケージに書き, 重みはコピーせずに名前
+        (バージョン) とハッシュ値で固定します. 重みは初めに作るときに出どころから取りに行き, PyTorch
         の保存場所に置いて次から読みます.
       </p>
       <form
@@ -122,7 +122,7 @@ export function ReadyBundleDialog({
             />
           </div>
           <div>
-            <Label htmlFor="ready-weights">重みの名前 (版)</Label>
+            <Label htmlFor="ready-weights">重みの名前 (バージョン)</Label>
             <input
               id="ready-weights"
               value={weights}
@@ -134,7 +134,7 @@ export function ReadyBundleDialog({
         </div>
         <p className="text-xs text-ink-3">
           今は画像の分類だけです. torchvision なら resnet18 と IMAGENET1K_V1 のように,
-          モデルの名前と重みの名前 (DEFAULT はその時の版の名前に直ります) を書きます
+          モデルの名前と重みの名前 (DEFAULT はその時のバージョンの名前に直ります) を書きます
         </p>
 
         <section
@@ -152,7 +152,7 @@ export function ReadyBundleDialog({
                 {shown.classes.length.toLocaleString()} 種類
                 <span className="block text-xs text-ink-2">{classesText(shown.classes)}</span>
               </dd>
-              <dt className="text-ink-3">重みの版</dt>
+              <dt className="text-ink-3">重みのバージョン</dt>
               <dd className="font-mono text-xs">{shown.weights}</dd>
               <dt className="text-ink-3">前処理</dt>
               <dd className="text-xs">{preprocessText(shown.preprocess)}</dd>

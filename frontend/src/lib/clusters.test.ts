@@ -49,7 +49,7 @@ describe('グループ分けの結果と欄', () => {
     ).toEqual(['index', 'group', 'distance', 'status', 'reason', 'customer', 'spend'])
   })
 
-  it('遠さの上限を持つ推論パッケージの表は, 距離の次に中心から遠いかの列を並べる', () => {
+  it('遠さの上限がある推論パッケージの表は, 距離の次に中心から遠いかの列を並べる', () => {
     expect(
       clusterRowColumns(
         ['index', 'customer', 'status', 'reason', 'group', 'distance', 'far'],
@@ -62,7 +62,7 @@ describe('グループ分けの結果と欄', () => {
     expect(farMark(null)).toBe('')
   })
 
-  it('遠さの上限を持たない推論パッケージの結果の far は元の列のまま (見出しも並びも変えない)', () => {
+  it('遠さの上限が無い推論パッケージの結果の far は元の列のまま (見出しも並びも変えない)', () => {
     expect(
       clusterRowColumns(['index', 'far', 'customer', 'status', 'reason', 'group', 'distance']),
     ).toEqual(['index', 'group', 'distance', 'status', 'reason', 'far', 'customer'])
@@ -70,7 +70,7 @@ describe('グループ分けの結果と欄', () => {
     expect(clusterHeadings(false).group).toBe('グループ')
   })
 
-  it('遠い行の件数はグループ分けの結果の結論から読み, 上限を持たない推論パッケージの結果は undefined', () => {
+  it('遠い行の件数はグループ分けの結果の結論から読み, 上限が無い推論パッケージの結果は undefined', () => {
     const far = { quantile: 0.99, rows: 1, groups: [{ group: 0, rows: 1, threshold: 0.5 }] }
     const base = { summary: { rows: 1, predicted: 1, skipped: 0, far } } as unknown as Result
     expect(clusterFar({ ...base, output_form: 'cluster' })).toEqual(far)

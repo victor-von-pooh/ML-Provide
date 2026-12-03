@@ -256,7 +256,7 @@ def search_test_split(entry: dict[str, Any]) -> dict[str, Any]:
         return found
     project = find_project(run)
     if project is None:
-        found["reason"] = "実験を持つ学習のプロジェクトが見つかりません"
+        found["reason"] = "実験がある学習のプロジェクトが見つかりません"
         return found
 
     # データセットはプロジェクトの中だけ (書いた場所の .. やリンクで外を
@@ -277,7 +277,7 @@ def search_test_split(entry: dict[str, Any]) -> dict[str, Any]:
         return found
     if info.get("format_version") != 1:
         found["reason"] = (
-            "テスト用の分割を選べるのは版 1 のデータセットだけです"
+            "テスト用の分割を選べるのはバージョン 1 のデータセットだけです"
         )
         return found
 

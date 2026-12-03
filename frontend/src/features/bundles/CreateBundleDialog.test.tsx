@@ -117,7 +117,7 @@ function renderDialog(project: string | null = null) {
 /** 列のデータセット (版 1) の説明 */
 const columns = { format_version: 1 } as DatasetDescription
 
-describe('学習の結果から作る対話', () => {
+describe('学習の結果から作るダイアログ', () => {
   beforeEach(() => {
     pending.length = 0
     describeDataset.mockClear()
@@ -134,7 +134,7 @@ describe('学習の結果から作る対話', () => {
     fireEvent.change(screen.getByLabelText('実験のフォルダか重みのファイル'), {
       target: { value: '/run' },
     })
-    fireEvent.change(screen.getByLabelText('データセット (dataset.yaml を持つフォルダ)'), {
+    fireEvent.change(screen.getByLabelText('データセット (dataset.yaml が入ったフォルダ)'), {
       target: { value: '/a' },
     })
     await waitFor(() => expect(describeDataset).toHaveBeenCalledWith('/a'))
@@ -200,7 +200,7 @@ describe('学習の結果から作る対話', () => {
     fireEvent.change(screen.getByLabelText('実験のフォルダか重みのファイル'), {
       target: { value: '/run' },
     })
-    const dataset = screen.getByLabelText('データセット (dataset.yaml を持つフォルダ)')
+    const dataset = screen.getByLabelText('データセット (dataset.yaml が入ったフォルダ)')
     const submit = screen.getByRole('button', { name: '作る' })
 
     // 打った直後 (読む前) と読んでいる間は押せない
@@ -264,7 +264,7 @@ describe('学習の結果から作る対話', () => {
     expect(await screen.findByRole('button', { name: '承知の上で作る' })).toBeEnabled()
   })
 
-  it('ノイズだけの推論パッケージの誤りに, 繰り返しの手順, 出力の形, 入力の出どころの欄の名前が付く', async () => {
+  it('ノイズだけの推論パッケージのエラーに, 繰り返しの手順, 出力の形, 入力の出どころの欄の名前が付く', async () => {
     renderDialog()
     fireEvent.click(screen.getByLabelText('ノイズだけから作る (データセットを使わない)'))
     const procedure = screen.getByLabelText(/^手順 \(登録簿の名前/)
@@ -293,9 +293,9 @@ describe('学習の結果から作る対話', () => {
     expect(noData).not.toContainHTML('value="table"')
   })
 
-  it('列のデータセットの誤りには「役割と出力の形」の欄の名前が付く', async () => {
+  it('列のデータセットのエラーには「役割と出力の形」の欄の名前が付く', async () => {
     renderDialog()
-    fireEvent.change(screen.getByLabelText('データセット (dataset.yaml を持つフォルダ)'), {
+    fireEvent.change(screen.getByLabelText('データセット (dataset.yaml が入ったフォルダ)'), {
       target: { value: '/a' },
     })
     await waitFor(() => expect(describeDataset).toHaveBeenCalledWith('/a'))

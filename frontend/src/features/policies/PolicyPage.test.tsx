@@ -98,7 +98,7 @@ describe('方策パッケージの画面', () => {
     expect(screen.getByText('観測の要素 0 が範囲の外 (2.5)')).toBeInTheDocument()
   })
 
-  it('観測を書き換えると前の結果を消し, 数でない観測は送らずに誤りを出す', async () => {
+  it('観測を書き換えると前の結果を消し, 数でない観測は送らずにエラーを出す', async () => {
     renderPage()
     const field = await screen.findByLabelText(/^観測 \(/)
     fireEvent.click(screen.getByRole('button', { name: '行動を決める' }))

@@ -9,7 +9,7 @@ import { useStage } from '../../lib/stage'
 
 /** 反映する前の確かめ (登録した場所のファイルを書き換えるため) */
 const SAVE_CONFIRM =
-  '推論パッケージの外れ方の記録を, この実績で測り直したものに書き換えます. 登録した場所の inference.yaml を書き換えます. 学習の実験の中の推論パッケージは実験を書き換えず, 推論の段階の保存先にコピーしてから反映します. 推論パッケージの画面で作ったときの記録に戻せます. 反映しますか'
+  '推論パッケージの予測誤差の記録を, この実績で測り直したものに書き換えます. 登録した場所の inference.yaml を書き換えます. 学習の実験の中の推論パッケージは実験を書き換えず, 推論の段階の保存先にコピーしてから反映します. 推論パッケージの画面で作ったときの記録に戻せます. 反映しますか'
 
 /** 測り直しの入力 (何段先までと時刻の列, 分ける列. 測らなければ空) */
 interface Inputs {
@@ -49,7 +49,7 @@ export function RemeasureCard({
     stepCount !== undefined && (!Number.isInteger(stepCount) || stepCount < 2)
       ? '「何段先まで」は 2 以上の整数にしてください'
       : stepCount !== undefined && !time
-        ? '何段も先の外れ方には, 時刻の列を選んでください'
+        ? '何段も先の予測誤差には, 時刻の列を選んでください'
         : null
   const current: Inputs = {
     horizon: stepCount,
@@ -85,7 +85,7 @@ export function RemeasureCard({
   const view = shown?.view
   return (
     <Card
-      title="外れ方の確認 (この実績で記録が当たっているか)"
+      title="予測誤差の確認 (この実績で記録が当たっているか)"
       actions={
         <>
           <Button
@@ -112,7 +112,7 @@ export function RemeasureCard({
         <div className="mb-3 flex flex-wrap items-end gap-3 text-sm">
           <div>
             <label htmlFor={`steps-${result.id}`} className="mb-1 block text-xs text-ink-2">
-              何段先まで (任意. 何段も先の予測で量を決めるなら, 段ごとの外れ方も測る)
+              何段先まで (任意. 何段も先の予測で量を決めるなら, 段ごとの予測誤差も測る)
             </label>
             <input
               id={`steps-${result.id}`}
@@ -161,8 +161,8 @@ export function RemeasureCard({
       {groupColumns.length > 0 && (
         <div className="mb-3 text-sm">
           <label htmlFor={`groups-${result.id}`} className="mb-1 block text-xs text-ink-2">
-            外れ方を分ける列 (任意. 店や品のように行の種類で外れ方が違うなら, 種類ごとに測る. 20
-            行より少ない種類は全ての行の外れ方)
+            予測誤差を分ける列 (任意. 店や品のように行の種類で予測誤差が違うなら, 種類ごとに測る. 20
+            行より少ない種類は全ての行の予測誤差)
           </label>
           <select
             id={`groups-${result.id}`}
@@ -197,20 +197,20 @@ export function RemeasureCard({
       {error && <ErrorBox error={error} />}
       {!shown && !error && (
         <p className="text-sm text-ink-3">
-          意思決定は推論パッケージを作るときに測った予測の外れ方 (確率の当たり具合) を前提にします.
+          意思決定は推論パッケージを作るときに測った予測誤差 (確率の当たり具合) を前提にします.
           この入力の実際の値で, その記録がまだ当たっているかを確認し,
           外れていれば測り直して推論パッケージに反映できます.
         </p>
       )}
       {view && (
-        <ul aria-label="外れ方の確認の結果" className="flex flex-col gap-1 text-sm">
+        <ul aria-label="予測誤差の確認の結果" className="flex flex-col gap-1 text-sm">
           {view.sentences.map((sentence) => (
             <li key={sentence}>{sentence}</li>
           ))}
         </ul>
       )}
       {/* 読み上げのため, 知らせの場所は常に置き, 中身だけを替える */}
-      <p role="status" aria-label="外れ方の確認の状態" className="mt-2 text-xs text-ink-3">
+      <p role="status" aria-label="予測誤差の確認の状態" className="mt-2 text-xs text-ink-3">
         {view &&
           (view.written
             ? `推論パッケージに反映しました${view.copied_to ? ` (学習の実験は変えず, 推論の段階の保存先にコピーした推論パッケージ ${view.copied_to} に反映し, この推論パッケージの登録をコピーした方に移しました)` : ''}. これからの推論と決め直しで使います (この結果の意思決定は決め直すと変わります. 推論パッケージの画面で作ったときの記録に戻せます).`

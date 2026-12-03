@@ -25,7 +25,7 @@ export function ExplainCard({ result, bundleAlive }: { result: Result; bundleAli
   const unit = explanation?.measure === 'probability' ? '確率' : '値'
   return (
     <Card
-      title="列の効き (どの列が予測を動かしているか)"
+      title="列の重要度 (どの列が予測を動かしているか)"
       actions={
         <Button
           icon={Sigma}
@@ -46,7 +46,7 @@ export function ExplainCard({ result, bundleAlive }: { result: Result; bundleAli
       )}
       {explanation && (
         <>
-          <ul aria-label="列の効き" className="flex flex-col gap-1.5">
+          <ul aria-label="列の重要度" className="flex flex-col gap-1.5">
             {explanation.columns.map((item) => (
               <li key={item.column} className="grid grid-cols-[12rem_1fr_9rem] items-center gap-2">
                 <span className="truncate text-sm" title={item.error ?? item.column}>

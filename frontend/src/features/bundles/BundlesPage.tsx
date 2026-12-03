@@ -313,7 +313,7 @@ export function BundlesPage() {
           {bundles.data.length === 0 && (
             <div className="p-4">
               <EmptyState icon={Package} title="推論パッケージがありません" level={3}>
-                学習のスクリプトが作った推論パッケージ (inference.yaml を持つフォルダ)
+                学習のスクリプトが作った推論パッケージ (inference.yaml が入ったフォルダ)
                 を実験の一覧か場所で登録するか, モデルの定義, データセット, 実験から作ります.
                 学習しないライブラリの学習済みのモデル (torchvision の ResNet18 など)
                 は「既製のモデルから作る」で作ります.
@@ -388,7 +388,7 @@ export function BundlesPage() {
       {dialog === 'register' && (
         <PathPicker
           title="推論パッケージを場所で登録"
-          description="inference.yaml を持つフォルダ (箱のアイコン) を選びます. 推論パッケージはコピーせずに, 場所だけを覚えます."
+          description="inference.yaml が入ったフォルダ (箱のアイコン) を選びます. 推論パッケージはコピーせずに, 場所だけを覚えます."
           pickFiles={false}
           onClose={() => setDialog(null)}
           onPick={(path) => {

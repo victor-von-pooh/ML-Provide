@@ -183,7 +183,7 @@ def create(
     """
     dataset = items["masks"] if name == "mask" else items["clouds"]
     response = client.post("/api/bundles/create", json={
-        "name": f"版 2 の{name}", "spec": str(items[f"{name}_spec"]),
+        "name": f"バージョン 2 の{name}", "spec": str(items[f"{name}_spec"]),
         "dataset": str(dataset), "weights": str(weights), **extra,
     })
 
@@ -401,7 +401,7 @@ def test_mask_bundle_version3(
     # 版 2 と同じ欄で作れる
     run = fake_run(tmp_path / "run", items["mask_weights"], "valid/loss")
     response = client.post("/api/bundles/create", json={
-        "name": "版 3 の領域", "spec": str(items["mask_spec"]),
+        "name": "バージョン 3 の領域", "spec": str(items["mask_spec"]),
         "dataset": str(items["masks_v3"]), "weights": str(run),
     })
     assert response.status_code == 201, response.text

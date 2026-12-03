@@ -11,7 +11,7 @@ describe('方策の観測の欄', () => {
     })
   })
 
-  it('空の欄と数でない値を誤りにする', () => {
+  it('空の欄と数でない値をエラーにする', () => {
     expect(parseObservation('  ')).toEqual({ error: '観測を入れてください' })
     expect(parseObservation('1, a')).toEqual({ error: 'a は数として読めません' })
     expect(parseObservation('[1,')).toEqual({ error: 'JSON の配列として読めません' })

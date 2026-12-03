@@ -147,7 +147,7 @@ def progress_problem(request: Request, problem_id: str) -> dict[str, Any]:
     except HTTPException as error:
         LOGGER.warning("問題を読めません: %s", error.detail)
         raise HTTPException(
-            422, "問題の設定を読めません (ファイルが壊れているか, 版が"
+            422, "問題の設定を読めません (ファイルが壊れているか, バージョンが"
             "合いません)"
         ) from error
 
@@ -515,7 +515,7 @@ def progress_of(request: Request, problem_id: str) -> dict[str, Any]:
     except ValueError as error:
         LOGGER.warning("段階の要否を決められません", exc_info=error)
         raise HTTPException(
-            422, "問題の設定の版を読めません"
+            422, "問題の設定のバージョンを読めません"
         ) from error
     infer = needs["infer"]
     if infer["needed"] is False:
@@ -556,7 +556,7 @@ def progress_of(request: Request, problem_id: str) -> dict[str, Any]:
         with_bundles = bool(bundle_rows)
         if training and not (with_bundles or with_policies):
             progress = progress_state(
-                "blocked", "学習の結果 (推論パッケージか方策パッケージを持つ実験) が"
+                "blocked", "学習の結果 (推論パッケージか方策パッケージがある実験) が"
                 "ありません (学習・評価の段階で学習してください)", "train"
             )
             return progress

@@ -44,7 +44,7 @@ const KINDS = {
         })),
       }
     },
-    caption: '推論パッケージを持つ実験',
+    caption: '推論パッケージがある実験',
     intro: '学習が推論パッケージ (inference) を作った実験',
     checking: '推論パッケージを確認しています',
   },
@@ -60,8 +60,8 @@ const KINDS = {
         })),
       }
     },
-    caption: '方策パッケージを持つ実験',
-    intro: '学習が方策パッケージ (policy. policy.json を持つ) を書き出した実験',
+    caption: '方策パッケージがある実験',
+    intro: '学習が方策パッケージ (policy. policy.json がある) を書き出した実験',
     checking: '方策パッケージを確認しています',
   },
 } as const
@@ -161,13 +161,13 @@ export function ExperimentsDialog({
       {listing.error && <ErrorBox error={listing.error} live={false} />}
       {data && data.experiments.length === 0 && filtering && (
         <p role="status" className="text-sm text-ink-2">
-          選んだ問題が記録した学習のプロジェクトに, 推論パッケージを持つ実験がありません.
+          選んだ問題が記録した学習のプロジェクトに, 推論パッケージがある実験がありません.
           全ての問題の実験を出すか, 「場所で登録」を使ってください. 先に学習することもできます.
         </p>
       )}
       {data && data.experiments.length === 0 && !filtering && (
         <p role="status" className="text-sm text-ink-2">
-          推論パッケージを持つ実験がありません ({data.projects} 個の学習のプロジェクトを見ました).
+          推論パッケージがある実験がありません ({data.projects} 個の学習のプロジェクトを見ました).
           問題の設定の段階で学習のプロジェクトを書き出して学習するか, 「場所で登録」を使います.
           問題の設定の段階の保存先: <span className="font-mono text-xs">{data.problems}</span>
         </p>

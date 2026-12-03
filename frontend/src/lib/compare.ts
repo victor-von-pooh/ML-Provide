@@ -95,7 +95,7 @@ function rules(results: Result[]): CompareSection {
         results.map((r) => show(r.rules?.threshold)),
       ),
       row(
-        '値の帯',
+        '値の区分',
         results.map((r) => show(bands(r))),
       ),
       row(

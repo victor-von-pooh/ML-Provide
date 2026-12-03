@@ -93,7 +93,7 @@ describe('列の出力でない推論パッケージの画面', () => {
     expect(list).toHaveTextContent('color: 種類 (3 種類: blue, green, red)')
   })
 
-  it('版 2 の推論パッケージは予測するとクラスで, 件数だけとは書かない', () => {
+  it('バージョン 2 の推論パッケージは予測するとクラスで, 件数だけとは書かない', () => {
     render(
       <OutputView
         description={{ ...base, format_version: 2, role: 'predict', output: { form: 'class' } }}

@@ -49,13 +49,13 @@ KIND_NAMES: dict[str, str] = {
 class ProblemLink(BaseModel):
     path: Optional[str] = Field(
         default=None,
-        description="problem.yaml か, それを持つディレクトリ (空で外す)"
+        description="problem.yaml か, それが入ったディレクトリ (空で外す)"
     )
 
 
 def version_of(path: Path) -> str:
     """
-    問題の設定のファイルの中身の印 (sha256) を返す関数
+    問題の設定のファイルの中身のハッシュ値 (sha256) を返す関数
 
     Parameters
     ----------
@@ -139,7 +139,7 @@ def origin_hint(copy: Path, ready: bool = False) -> tuple[str, str]:
     if origin is None:
         hint = (
             str(copy),
-            "この問題は元の場所を持ちません (origin が無い). コピーの場合は"
+            "この問題には元の場所がありません (origin が無い). コピーの場合は"
             ", 問題の設定の段階で直した損得は届かないので, 元があれば元を"
             "つないでください"
         )
@@ -388,7 +388,7 @@ def issues_of(
     if columns and isinstance(group, str) and group not in columns:
         issues.append(
             f"結論の決め方: まとめる列 {group} が推論パッケージの学習のデータに"
-            "ありません (このままでは推論が誤りになります)"
+            "ありません (このままでは推論がエラーになります)"
         )
 
     return issues

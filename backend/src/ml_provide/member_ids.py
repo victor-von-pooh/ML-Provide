@@ -267,7 +267,7 @@ def restore_ids(
         # 型だけをログに (中身は利用者のデータの値を含みうる)
         LOGGER.warning("ID の列を戻せません: %s", type(error).__name__)
         restored = {
-            "columns": [], "note": f"{PREFIX} (想定していない誤りです)"
+            "columns": [], "note": f"{PREFIX} (想定していないエラーです)"
         }
 
     return restored

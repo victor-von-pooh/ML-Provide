@@ -387,7 +387,7 @@ describe('段階の物が変わったときの onProgressChange', () => {
     fireEvent.change(screen.getByLabelText('実験のフォルダか重みのファイル'), {
       target: { value: '/run' },
     })
-    fireEvent.change(screen.getByLabelText('データセット (dataset.yaml を持つフォルダ)'), {
+    fireEvent.change(screen.getByLabelText('データセット (dataset.yaml が入ったフォルダ)'), {
       target: { value: '/a' },
     })
     const submit = screen.getByRole('button', { name: '作る' })
@@ -422,7 +422,7 @@ describe('段階の物が変わったときの onProgressChange', () => {
     await calledOnce(onProgressChange)
   })
 
-  it('選んだ問題に推論パッケージが無ければ, 押さずに登録してその画面へ移り, 1 度呼ぶ', async () => {
+  it('選んだ問題に推論パッケージが無ければ, 自動で登録してその画面へ移り, 1 度呼ぶ', async () => {
     A.autoRegister.mockResolvedValue({
       created: true,
       bundle: { ...BUNDLE, problem: '/p/aaaa/problem.yaml' },
@@ -523,8 +523,8 @@ describe('段階の物が変わったときの onProgressChange', () => {
     expect(A.autoRegister).toHaveBeenCalledTimes(2)
   })
 
-  it('一時的な誤りでも記録を残さず, 開き直すとまた試す', async () => {
-    A.autoRegister.mockRejectedValueOnce(new Error('一時的な誤り'))
+  it('一時的なエラーでも記録を残さず, 開き直すとまた試す', async () => {
+    A.autoRegister.mockRejectedValueOnce(new Error('一時的なエラー'))
     renderIn(<BundlesPage />, '/', '/', 'aaaa')
     expect(await screen.findByText(/自動で登録できませんでした/)).toBeInTheDocument()
     cleanup()
@@ -543,7 +543,7 @@ describe('段階の物が変わったときの onProgressChange', () => {
     expect(await screen.findByText(/どれも比べる相手を明らかに下回りました/)).toBeInTheDocument()
   })
 
-  it('実験の一覧の対話は, 選んだ問題を名前で出し, 登録の文字を折らない', async () => {
+  it('実験の一覧のダイアログは, 選んだ問題を名前で出し, 登録の文字を折らない', async () => {
     renderIn(<BundlesPage />, '/', '/', 'aaaa')
     fireEvent.click(await screen.findByRole('button', { name: '実験の一覧から登録' }))
     expect(
@@ -696,7 +696,7 @@ describe('段階の物が変わったときの onProgressChange', () => {
     expect(screen.queryByRole('dialog', { name: '推論パッケージを場所で登録' })).toBeNull()
   })
 
-  it('場所で登録の対話の「移動」のボタンで打ったパスを開き, 変換の確定の Enter では開かない', async () => {
+  it('場所で登録のダイアログの「移動」のボタンで打ったパスを開き, 変換の確定の Enter では開かない', async () => {
     renderIn(<BundlesPage />, '/', '/')
     fireEvent.click(await screen.findByRole('button', { name: '場所で登録' }))
     const dialog = await screen.findByRole('dialog')
@@ -734,7 +734,7 @@ describe('段階の物が変わったときの onProgressChange', () => {
     await calledOnce(onProgressChange)
   })
 
-  it('外れ方を作ったときの記録に戻すと 1 度呼ぶ', async () => {
+  it('予測誤差を作ったときの記録に戻すと 1 度呼ぶ', async () => {
     A.bundleDescribed.current = {
       ...BUNDLE,
       description: { ...BUNDLE.description, uncertainty: { restorable: true } },
@@ -744,7 +744,7 @@ describe('段階の物が変わったときの onProgressChange', () => {
     await calledOnce(onProgressChange)
   })
 
-  it('外れ方を推論パッケージに反映すると 1 度呼ぶが, 確かめるだけでは呼ばない', async () => {
+  it('予測誤差を推論パッケージに反映すると 1 度呼ぶが, 確かめるだけでは呼ばない', async () => {
     const onProgressChange = renderIn(
       <RemeasureCard result={RESULT} bundleAlive forecastable={false} groupColumns={[]} />,
       '/',
