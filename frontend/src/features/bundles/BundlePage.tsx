@@ -874,7 +874,7 @@ function PredictCard({
   const splitName = (splittable && testSplit.data?.split) || null
   const split = splitName ? (testSplit.data ?? null) : null
   // 分割を選んだ後に候補が消えたら, ファイルの欄に戻す (隠れた欄の値を送らないため. 選んだ
-  // 状態もファイルにし, 候補が戻っても何も押さずに分割へ戻らないように)
+  // 状態もファイルにし, 候補が戻っても自動で分割へ戻らないように)
   if (picked === 'split' && !split) setMode('file')
   // 選ぶ前の既定はファイル. ML-Studio から開いて登録した直後は, 学習に使わなかった行で
   // 確かめられるよう, テスト用の分割を見つけ次第それにする (選び直せる)
@@ -1824,7 +1824,7 @@ export function BundlePage() {
   const problemNote = arrival?.problemNote
   // 実験の一覧から登録したときにつないだ問題 (登録した直後だけ)
   const problemLinked = arrival?.problemLinked
-  // ML-Studio から開いたときに押さずに登録した直後か (推論するデータの既定をテスト用の分割にする)
+  // ML-Studio から開いたときに自動で登録した直後か (推論するデータの既定をテスト用の分割にする)
   const autoRegistered = arrival?.autoRegistered === true
   const problem = useQuery({
     queryKey: ['bundle-problem', id, project],

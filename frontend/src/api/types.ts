@@ -1396,7 +1396,7 @@ export interface BundleCreateBody {
   inputs?: Record<string, InputSource> | null
   output?: string | null
   kind?: string | null
-  /** 中心と幅か, 学習用の分割の平均と標準偏差 (train) */
+  /** 引く値と割る値 (center, scale) か, 学習用の分割の平均と標準偏差 (train) */
   target_scale?: { center: number; scale: number } | 'train' | null
   conclusion?: Rules | null
   copy_weights: boolean

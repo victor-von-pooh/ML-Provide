@@ -74,7 +74,7 @@ class Store:
             return []
         except (OSError, ValueError) as error:
             # 退避しない読み方では, 壊れた JSON だけ空にし, 読めない場所は
-            # 上げる
+            # 例外を出す
             if not quarantine:
                 if isinstance(error, OSError):
                     raise

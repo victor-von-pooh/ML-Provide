@@ -1447,8 +1447,8 @@ def predict(
         if given or decision or body.forecast:
             raise HTTPException(400, column_only(bundle.form))
         rules, decision = None, None
-    # 分割の名前だけを受け, 場所は一式の実験から見つけ直す (他の入力と
-    # 一緒には受けない)
+    # 分割の名前だけを受け付け, 場所は一式の実験から見つけ直す (他の入力と
+    # 一緒には受け付けない)
     noise = body.count is not None or body.seed is not None
     others = (body.source, body.texts, body.users, body.seen, body.truth)
     if body.split is not None and (
@@ -3599,7 +3599,7 @@ def remeasure_result(
     request: Request, result_id: str, body: RemeasureRequest
 ) -> dict[str, Any]:
     """
-    結果の入力 (目的の列を持つ) で, 一式の予測の予測誤差を測り直す関数
+    結果の入力 (目的の列を持つ) で, 推論パッケージの予測誤差を測り直す関数
 
     Parameters
     ----------

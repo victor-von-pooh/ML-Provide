@@ -106,8 +106,8 @@ def read_policies(
     except FileNotFoundError:
         return []
     except (OSError, ValueError) as error:
-        # 退避しない読み方では, 壊れた JSON だけ空にし, 読めない場所は
-        # 上げる
+        # 退避しない読み方では, 壊れた JSON だけ空にし, 読めない場所は例外を
+        # 出す
         if not quarantine:
             if isinstance(error, OSError):
                 raise

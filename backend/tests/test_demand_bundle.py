@@ -228,7 +228,7 @@ def test_demand_bundle(client: TestClient, demand_files: Path) -> None:
     assert all(after[key] >= before[key] for key in before)
     assert sum(after.values()) > sum(before.values())
 
-    # 上限を 1 にすると, 上限を超える商品は 1 で切り, 印を付ける
+    # 上限を 1 にすると, 上限を超える商品は 1 で切り, 目印を付ける
     response = client.post(url, json={"source": table, "decision": {
         "type": "order", "shortage_cost": 9, "holding_cost": 1,
         "max_order": 1

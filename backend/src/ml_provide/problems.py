@@ -654,7 +654,7 @@ def part_name(part: dict[str, Any]) -> str:
     name: str
         役割の名前 (正解の種類があれば添える)
     """
-    # 予測すると作るは正解の種類も (点群, 画像の領域など)
+    # 予測と生成では正解の種類も (点群, 画像の領域など)
     role = part.get("role")
     name = ROLE_NAMES.get(str(role), str(role))
     kind = part.get("target_kind")
