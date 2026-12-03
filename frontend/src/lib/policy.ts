@@ -32,7 +32,7 @@ export function spaceLabel(space: PolicySpace): string {
 
 /**
  * 観測の欄の文字を値にする. `[` で始まれば JSON の配列 (入れ子も可), 他は
- * 区切り (カンマか空白) で分けた数の並び. 読めなければ誤りの文
+ * 区切り (カンマか空白) で分けた数の並び. 読めなければエラーメッセージ
  */
 export function parseObservation(text: string): { value: unknown } | { error: string } {
   const trimmed = text.trim()

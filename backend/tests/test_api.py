@@ -24,7 +24,7 @@ TOKEN = "test-token"
 @pytest.fixture
 def client(tmp_path: Path) -> TestClient:
     """
-    一時ディレクトリを置き場にしたアプリのクライアントを作る関数
+    一時ディレクトリを保存場所にしたアプリのクライアントを作る関数
 
     Parameters
     ----------
@@ -209,7 +209,7 @@ def test_standalone_checks(
     tmp_path: Path
         pytest が用意する一時ディレクトリ
     monkeypatch: pytest.MonkeyPatch
-        画面の置き場の差し替え
+        画面の保存場所の差し替え
 
     Returns
     ----------
@@ -229,7 +229,7 @@ def test_standalone_checks(
 
     # 違うトークンは 401, 合うトークンは Cookie を置いて画面へ
     assert client.get("/api/auth?token=x").status_code == 401
-    # GET でない /api/auth もトークンの確かめの対象
+    # GET でない /api/auth もトークンの確認の対象
     assert client.post(f"/api/auth?token={TOKEN}").status_code == 401
     assert client.get("/api/bundles").status_code == 401
     moved = client.get(f"/api/auth?token={TOKEN}", follow_redirects=False)
@@ -258,7 +258,7 @@ def test_standalone_checks(
     other = client.get("/api/bundles", headers={"host": "evil.example"})
     assert other.status_code == 400
 
-    # 画面の配信と, 無い API と仕様の画面の 404 (根の仕様の画面も出さず,
+    # 画面の配信と, 無い API と仕様の画面の 404 (ルートの仕様の画面も出さず,
     # 画面の中の移動先として index.html)
     assert client.get("/").text == "画面"
     assert client.get("/results").text == "画面"
@@ -323,7 +323,7 @@ def test_empty_token(
 def test_create_api_mounted(tmp_path: Path) -> None:
     """
     API だけのアプリを別の頭の下に mount して, 情報, 見本の一式の登録,
-    一覧, 消すが動き, 確かめを持たないことを確かめる関数
+    一覧, 消すが動き, 確認を持たないことを確かめる関数
 
     Parameters
     ----------
@@ -334,7 +334,8 @@ def test_create_api_mounted(tmp_path: Path) -> None:
     ----------
     None
     """
-    # 殻の代わりのアプリ (確かめは殻が持つので, ここでは付けない)
+    # ML-Studio の代わりのアプリ (確認は ML-Studio が持つので, ここでは
+    # 付けない)
     shell = FastAPI()
     shell.mount(
         "/api/infer",
@@ -342,7 +343,7 @@ def test_create_api_mounted(tmp_path: Path) -> None:
     )
     client = TestClient(shell)
 
-    # トークン無しで, 別の Origin からも呼べる (確かめは殻の役目)
+    # トークン無しで, 別の Origin からも呼べる (確認は ML-Studio の役目)
     info = client.get("/api/infer/info").json()
     assert info["version"] == ml_inference.__version__
     added = client.post(
@@ -363,7 +364,7 @@ def test_create_api_mounted(tmp_path: Path) -> None:
     for path in ["/auth", "/openapi.json", "/docs", "/redoc"]:
         assert client.get(f"/api/infer{path}").status_code == 404, path
 
-    # 2 度呼んでも誤りにならず, 別の置き場の別のアプリ
+    # 2 度呼んでもエラーにならず, 別の保存場所の別のアプリ
     again = TestClient(
         create_api(tmp_path / "other", procedures=[], units=[])
     )
@@ -372,7 +373,7 @@ def test_create_api_mounted(tmp_path: Path) -> None:
 
 def test_create_api_problems_dir(tmp_path: Path) -> None:
     """
-    実験の一覧が, create_api に渡した問題の設定の置き場か, 渡さなければ
+    実験の一覧が, create_api に渡した問題の設定の保存場所か, 渡さなければ
     ML_PATHFINDER_HOME の下を読むことを確かめる関数
 
     Parameters
@@ -384,8 +385,8 @@ def test_create_api_problems_dir(tmp_path: Path) -> None:
     ----------
     None
     """
-    # 渡した問題の設定の置き場に, 一式のある実験を記録した問題の設定
-    # (環境変数の置き場とは別)
+    # 渡した問題の設定の保存場所に, 一式のある実験を記録した問題の設定
+    # (環境変数の保存場所とは別)
     problems_dir = tmp_path / "shared" / "problems"
     shell = FastAPI()
     shell.mount(
@@ -516,7 +517,7 @@ def test_register_and_delete(tmp_path: Path, client: TestClient) -> None:
     again = client.post("/api/bundles", json={"path": str(place)})
     assert again.status_code == 400
 
-    # 消しても一式は残る. 置き場で作った一式は消える
+    # 消しても一式は残る. 保存場所で作った一式は消える
     assert client.delete(f"/api/bundles/{entry['id']}").status_code == 204
     assert (place / "inference.yaml").is_file()
     made = create(client, paths)
@@ -624,8 +625,8 @@ def test_index_column_and_stable_groups(
 
 def test_number_like_inputs(tmp_path: Path, client: TestClient) -> None:
     """
-    版 3 の結果で, 数に見える文字の入力の列 ("001") と NA, None, null の値
-    が表とまとめの名前に文字のまま出ることを確かめる関数
+    バージョン 3 の結果で, 数に見える文字の入力の列 ("001") と NA, None, null
+    の値が表とまとめの名前に文字のまま出ることを確かめる関数
 
     Parameters
     ----------
@@ -651,7 +652,7 @@ def test_number_like_inputs(tmp_path: Path, client: TestClient) -> None:
         json={"source": str(source), "rules": {"group_by": "code"}},
     ).json()
 
-    # 結果は列の型を残す版 3
+    # 結果は列の型を残すバージョン 3
     place = tmp_path / "home" / "results" / result["id"]
     meta = yaml.safe_load((place / "result.yaml").read_text(encoding="utf-8"))
     assert result["format_version"] == 3
@@ -740,7 +741,7 @@ def test_samples(client: TestClient) -> None:
 
 def test_explain(tmp_path: Path, client: TestClient) -> None:
     """
-    結果の入力の列の効きを求めて, 結果に残すことを確かめる関数
+    結果の入力の列の重要度を求めて, 結果に残すことを確かめる関数
 
     Parameters
     ----------
@@ -753,7 +754,7 @@ def test_explain(tmp_path: Path, client: TestClient) -> None:
     ----------
     None
     """
-    # ファイルを推論した結果の列の効き (前処理で落とす shop は 0)
+    # ファイルを推論した結果の列の重要度 (前処理で落とす shop は 0)
     paths = write_project(tmp_path / "project")
     bundle = create(client, paths)
     result = client.post(
@@ -1019,7 +1020,7 @@ def test_decision_flow(client: TestClient) -> None:
 
 def test_remeasure(client: TestClient) -> None:
     """
-    過去のデータの結果で外れ方を確かめ, 一式に反映できることを確かめる
+    過去のデータの結果で予測誤差を確かめ, 一式に反映できることを確かめる
     関数
 
     Parameters
@@ -1047,7 +1048,7 @@ def test_remeasure(client: TestClient) -> None:
     described = client.get(f"/api/bundles/{shop['id']}").json()
     assert described["description"]["uncertainty"]["split"] != "recent"
 
-    # 反映すると, 一式の説明の外れ方が実績の分割になる
+    # 反映すると, 一式の説明の予測誤差が実績の分割になる
     saved = client.post(f"/api/results/{result['id']}/remeasure",
                         json={"write": True}).json()
     assert saved["written"] is True
@@ -1115,7 +1116,7 @@ def test_remeasure_keeps_experiment(
     client: TestClient, tmp_path: Path
 ) -> None:
     """
-    学習の実験の中の一式に反映するときは, 実験を書き換えずに置き場へ写す
+    学習の実験の中の一式に反映するときは, 実験を書き換えずに保存場所へ写す
     ことを確かめる関数
 
     Parameters
@@ -1171,7 +1172,7 @@ def test_remeasure_keeps_experiment(
         before
     )
 
-    # 写した元の場所はもう一度登録できない. 消すと写しだけが消える
+    # 写した元の場所はもう一度登録できない. 消すとコピーだけが消える
     twice = client.post("/api/bundles", json={"path": str(run / "inference")})
     assert twice.status_code == 400
     assert client.delete(f"/api/bundles/{entry['id']}").status_code == 204
@@ -1242,7 +1243,7 @@ def test_compare_results(tmp_path: Path, client: TestClient) -> None:
     ).json()
     assert [r["id"] for r in spaced["results"]] == [held, free]
 
-    # 選び方の誤り (長すぎる ids も 400)
+    # 選び方のエラー (長すぎる ids も 400)
     for ids, status in (
         (held, 400), (f"{held},{held}", 400),
         (",".join([held] * 7), 400), (f"{held},missing", 404),

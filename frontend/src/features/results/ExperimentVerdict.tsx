@@ -11,7 +11,7 @@ import {
 } from '../../lib/brief'
 
 /**
- * 元の実験の判定が赤の結果で, 結論の代わりに出す札. 判定の見出しと数を入れた 1 文と偶然で
+ * 元の実験の判定が赤の結果で, 結論の代わりに出すバッジ. 判定の見出しと数を入れた 1 文と偶然で
  * 起きる見込みを出し, 「承知の上で結論を見る」で結論を出す (最後に使うかは利用者が決めるため)
  */
 export function HeldConclusion({ verdict, onShow }: { verdict: RunVerdict; onShow: () => void }) {

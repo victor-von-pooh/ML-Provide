@@ -7,7 +7,7 @@ import type { Remeasure, Result } from '../../api/types'
 import { Button, Card, ErrorBox, FieldError } from '../../components/common'
 import { useStage } from '../../lib/stage'
 
-/** 反映する前の確かめ (登録した場所のファイルを書き換えるため) */
+/** 反映する前の確認 (登録した場所のファイルを書き換えるため) */
 const SAVE_CONFIRM =
   '推論パッケージの予測誤差の記録を, この実績で測り直したものに書き換えます. 登録した場所の inference.yaml を書き換えます. 学習の実験の中の推論パッケージは実験を書き換えず, 推論の段階の保存先にコピーしてから反映します. 推論パッケージの画面で作ったときの記録に戻せます. 反映しますか'
 
@@ -18,7 +18,7 @@ interface Inputs {
   groups?: string
 }
 
-/** 外れ方の確かめ (この実績で, 一式の外れ方の記録が当たっているか) と保存 */
+/** 予測誤差の確認 (この実績で, 一式の予測誤差の記録が当たっているか) と保存 */
 export function RemeasureCard({
   result,
   bundleAlive,
@@ -28,20 +28,20 @@ export function RemeasureCard({
   result: Result
   bundleAlive: boolean
   forecastable: boolean
-  /** 外れ方を種類ごとに分けられる列 (回帰と予測の一式だけ. 分けられなければ空) */
+  /** 予測誤差を種類ごとに分けられる列 (回帰と予測の一式だけ. 分けられなければ空) */
   groupColumns: string[]
 }) {
   const api = useApi()
   const client = useQueryClient()
   const { onProgressChange } = useStage()
-  // 最後に終わった確かめか保存の結果と, そのときの段の数と時刻の列
+  // 最後に終わった確認か保存の結果と, そのときの段の数と時刻の列
   // (反映は確かめたときの入力で行う)
   const [shown, setShown] = useState<{ view: Remeasure; inputs: Inputs } | null>(null)
-  // 何段も先の外れ方 (何段も先まで予測できる一式だけ. 空なら測らない)
+  // 何段も先の予測誤差 (何段も先まで予測できる一式だけ. 空なら測らない)
   const columns = result.columns ?? []
   const [horizon, setHorizon] = useState('')
   const [time, setTime] = useState(() => columns.find((c) => /date|日付|time/i.test(c)) ?? '')
-  // 外れ方を種類ごとに分ける列 (空なら全ての行で 1 つ)
+  // 予測誤差を種類ごとに分ける列 (空なら全ての行で 1 つ)
   const [groups, setGroups] = useState('')
   const steps = horizon.normalize('NFKC').trim()
   const stepCount = steps === '' ? undefined : Number(steps)
@@ -66,13 +66,13 @@ export function RemeasureCard({
       api.remeasure(result.id, true, inputs.horizon, inputs.time, inputs.groups),
     onSuccess: (view, inputs) => {
       setShown({ view, inputs })
-      // 一式の説明 (外れ方の記録) を読み直す
+      // 一式の説明 (予測誤差の記録) を読み直す
       client.invalidateQueries({ queryKey: ['bundles'] })
       client.invalidateQueries({ queryKey: ['progress'] })
       onProgressChange()
     },
   })
-  // 入力を変えたら, 前の結果と誤りを消す
+  // 入力を変えたら, 前の結果とエラーを消す
   const changed = () => {
     setShown(null)
     check.reset()

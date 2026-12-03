@@ -33,7 +33,7 @@ CACHE_LIMIT = 8
 # 元のデータの更新時刻を同じと見なす差 (秒)
 MODIFIED_TOLERANCE = 1e-3
 
-# 求めた ID の表 (鍵は場所と, 元のデータと問題の設定とデータセットの版)
+# 求めた ID の表 (鍵は場所と, 元のデータと問題の設定とデータセットのバージョン)
 CACHE: "OrderedDict[tuple[Any, ...], pd.DataFrame]" = OrderedDict()
 
 

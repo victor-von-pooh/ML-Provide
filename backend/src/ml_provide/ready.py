@@ -1,5 +1,5 @@
 """
-学習しない既製のモデルの一式 (ML-Inference の一式の版 6) の下見と作り方
+学習しない既製のモデルの一式 (ML-Inference の一式のバージョン 6) の下見と作り方
 
 出どころ (ライブラリ), モデルの名前, 重みの名前から, 種類の名前の表,
 前処理, 重みのファイルの名前とライセンスの情報を読み, 一式を作る. 重みは
@@ -37,7 +37,7 @@ FETCH_SECONDS = 600.0
 READ_SECONDS = 30.0
 
 # このアプリが時間の上限を付けて重みを取る出どころ (重みを URL から
-# PyTorch の置き場の checkpoints にファイルの名前で置き, そこから読むもの.
+# PyTorch の保存場所の checkpoints にファイルの名前で置き, そこから読むもの.
 # 他の出どころはライブラリの読み方に任せる)
 FETCHED_LIBRARIES = ("torchvision",)
 
@@ -50,7 +50,7 @@ HASH_PREFIX = re.compile(r"-([a-f0-9]*)\.")
 
 class FetchError(Exception):
     """
-    出どころから重みを取れない誤り (ネットワークの誤りと時間の上限)
+    出どころから重みを取れないエラー (ネットワークのエラーと時間の上限)
     """
 
 # 画面に返すライセンスの項目 (ML-Inference が ready.license に写すもの)
@@ -172,7 +172,7 @@ def preview_ready(library: str, model: str, weights: str) -> dict[str, Any]:
     model: str
         モデルの名前
     weights: str
-        重みの名前 (DEFAULT は版の決まった名前に直る)
+        重みの名前 (DEFAULT はバージョンの決まった名前に直る)
 
     Returns
     ----------
@@ -257,10 +257,10 @@ def make_ready(
 
 def fetch_weights(found: dict[str, Any]) -> None:
     """
-    出どころの重みのファイルが PyTorch の置き場に無ければ, 時間の上限を
+    出どころの重みのファイルが PyTorch の保存場所に無ければ, 時間の上限を
     付けて取りに行く関数
 
-    置き場にあれば何もしない (ML-Inference はここから読む). 取ったファイル
+    保存場所にあれば何もしない (ML-Inference はここから読む). 取ったファイル
     は, 名前にハッシュ値の頭があれば torch.hub と同じく比べ, 確かめてから置く
 
     Parameters
@@ -291,7 +291,7 @@ def fetch_weights(found: dict[str, Any]) -> None:
             "確かめた重みのファイルを PyTorch の保存場所 (torch.hub.get_dir() の checkpoints) に置いてください")
 
     # 隣の一時ファイルに書き, 確かめてから入れ替える (途中のファイルを
-    # 重みとして読ませない. 誤りでも上限でも一時ファイルは消す)
+    # 重みとして読ませない. エラーでも上限でも一時ファイルは消す)
     target.parent.mkdir(parents=True, exist_ok=True)
     writing = target.with_name(f".{name}.fetching")
     try:
@@ -318,7 +318,7 @@ def download(url: str, name: str, writing: Path) -> str:
     url: str
         重みの URL (https)
     name: str
-        重みのファイルの名前 (誤りの文に使う)
+        重みのファイルの名前 (エラーメッセージに使う)
     writing: Path
         書く一時ファイル
 

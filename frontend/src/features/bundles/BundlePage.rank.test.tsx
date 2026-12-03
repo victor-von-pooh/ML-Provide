@@ -5,7 +5,7 @@ import { MemoryRouter, Route, Routes } from 'react-router'
 import type { Bundle } from '../../api/types'
 import { BundlePage } from './BundlePage'
 
-// 利用者 4 人と品物 6 件の並べるの一式 (describe_bundle の値)
+// 利用者 4 人と品物 6 件のランキングの一式 (describe_bundle の値)
 const shop: Bundle = {
   id: 's1',
   name: 'shop',
@@ -127,14 +127,14 @@ describe('ランキングの推論パッケージの画面', () => {
     })
     expect(submit).toBeEnabled()
 
-    // 件数の誤りと, 除くのに表が無い誤り
+    // 件数のエラーと, 除くのに表が無いエラー
     const k = screen.getByLabelText(/^並べる件数 K/)
     fireEvent.change(k, { target: { value: '0' } })
     expect(k).toHaveAccessibleDescription('並べる件数は 1 から 1,000 の整数で書いてください')
     expect(k).toHaveAttribute('aria-invalid', 'true')
     fireEvent.change(screen.getByLabelText(/^並べる件数 K/), { target: { value: '2' } })
     fireEvent.click(screen.getByLabelText('前に反応したアイテムを除く'))
-    // 欄にまたがる誤りは, 押せないボタンの説明として読ませる
+    // 欄にまたがるエラーは, 押せないボタンの説明として読ませる
     expect(submit).toHaveAccessibleDescription(
       expect.stringContaining('前に反応したアイテムの表を選んでください'),
     )

@@ -5,7 +5,7 @@ import { MemoryRouter, Route, Routes } from 'react-router'
 import type { Result, ReviewQueue, ReviewQueueRow, ReviewRecord, Rows } from '../../api/types'
 import { ResultPage } from './ResultPage'
 
-// 4 行のうち 3 行の度合いを出し, 上位 2 行を人の確かめに回した結果
+// 4 行のうち 3 行の度合いを出し, 上位 2 行を人の確認に回した結果
 const normal = { rows: 36, mean: 0.9, p50: 0.82, p90: 1.8, p95: 2.1, p99: 3.39, max: 3.8 }
 const result = {
   id: 'r1',

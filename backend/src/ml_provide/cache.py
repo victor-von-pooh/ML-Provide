@@ -22,20 +22,20 @@ MODEL_CACHE_DEFAULT = 4
 # 説明を覚える一式の数 (説明は小さい)
 DESCRIPTION_CACHE_SIZE = 256
 
-# 一式の印 (一式のディレクトリのファイルと重みの, 更新時刻と大きさ)
+# 一式の目印 (一式のディレクトリのファイルと重みの, 更新時刻と大きさ)
 Stamp = tuple[Any, ...]
 
-# 場所ごとの (印, 一式)
+# 場所ごとの (目印, 一式)
 MODELS: OrderedDict[str, tuple[Stamp, ml_inference.Bundle]] = OrderedDict()
 
-# 場所ごとの (印, 重みの場所, 説明)
+# 場所ごとの (目印, 重みの場所, 説明)
 DESCRIPTIONS: OrderedDict[
     str, tuple[Stamp, Optional[Path], dict[str, Any]]
 ] = (
     OrderedDict()
 )
 
-# 場所ごとの (印, 学習済みの重みの警告. モデルを手放した後も出すため)
+# 場所ごとの (目印, 学習済みの重みの警告. モデルを手放した後も出すため)
 WARNINGS: dict[str, tuple[Stamp, list[str]]] = {}
 
 LOCK = threading.Lock()
@@ -77,7 +77,7 @@ def file_stamp(path: Path) -> tuple[float, ...]:
     stamp: tuple[float, ...]
         更新時刻と大きさ (無ければ空)
     """
-    # 消えたファイルは空 (読み込みで誤りになる)
+    # 消えたファイルは空 (読み込みでエラーになる)
     stamp: tuple[float, ...] = ()
     try:
         status = path.stat()
@@ -103,7 +103,7 @@ def weights_of(bundle: ml_inference.Bundle) -> Optional[Path]:
         重みのファイル (モデルを持たない一式は None. 距離に基づく異常の
         度合いの一式など)
     """
-    # 重みの無い一式 (版 11, model が null) は None
+    # 重みの無い一式 (バージョン 11, model が null) は None
     weights = None if bundle.info.get("model") is None else (
         bundle.weights_path
     )
@@ -113,7 +113,7 @@ def weights_of(bundle: ml_inference.Bundle) -> Optional[Path]:
 
 def bundle_stamp(path: str, weights: Optional[Path]) -> Stamp:
     """
-    一式のディレクトリの全てのファイルと重みの印を返す関数
+    一式のディレクトリの全てのファイルと重みの目印を返す関数
 
     定義, データセットの説明, レシピ, inference.yaml のどれが変わっても
     読み直すため
@@ -158,7 +158,7 @@ def fresh_model(path: str) -> Optional[ml_inference.Bundle]:
     bundle: Optional[ml_inference.Bundle]
         一式 (覚えていないか古ければ None)
     """
-    # 印の比べ (重みは覚えた一式の場所)
+    # 目印の比較 (重みは覚えた一式の場所)
     with LOCK:
         cached = MODELS.get(path)
     bundle: Optional[ml_inference.Bundle] = None
@@ -207,7 +207,7 @@ def open_bundle(path: str) -> ml_inference.Bundle:
 
 def read_bundle(path: str) -> ml_inference.Bundle:
     """
-    モデルを使わない用途 (登録の確かめ, 問題の設定とのつなぎ) のために
+    モデルを使わない用途 (登録の確認, 問題の設定とのつなぎ) のために
     一式を読む関数 (覚えたモデルを追い出さない)
 
     Parameters
@@ -296,7 +296,7 @@ def with_cached_weights(description: dict[str, Any]) -> dict[str, Any]:
     """
     既製のモデルの一式の, 出どころの重みのファイルがあるかを見直す関数
 
-    出どころの重みは一式の外 (PyTorch の置き場) にあり, 一式の印に入らない
+    出どころの重みは一式の外 (PyTorch の保存場所) にあり, 一式の目印に入らない
     ので, 覚えた説明でも毎回確かめる
 
     Parameters
@@ -310,7 +310,7 @@ def with_cached_weights(description: dict[str, Any]) -> dict[str, Any]:
         ready.weights_cached を今のファイルで直した説明 (既製のモデルの
         一式でなければそのまま)
     """
-    # 置き場のファイルの有無だけ (中身のハッシュ値は読むときに確かめる)
+    # 保存場所のファイルの有無だけ (中身のハッシュ値は読むときに確かめる)
     ready = description.get("ready")
     if not isinstance(ready, dict) or not ready.get("weights_file"):
         return description

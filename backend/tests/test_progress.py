@@ -28,14 +28,14 @@ POLICIES = (
     Path(__file__).resolve().parents[2] / "ML-Inference" / "tests" / "policies"
 )
 
-# 受け持ちの場所
+# 役割の場所
 PART = "ml.parts.0"
 
 
 @pytest.fixture
 def client(tmp_path: Path) -> TestClient:
     """
-    一時ディレクトリを置き場にしたアプリのクライアントを作る関数
+    一時ディレクトリを保存場所にしたアプリのクライアントを作る関数
 
     Parameters
     ----------
@@ -60,7 +60,7 @@ def client(tmp_path: Path) -> TestClient:
 
 def problems_dir(tmp_path: Path) -> Path:
     """
-    問題の設定の置き場を返す関数
+    問題の設定の保存場所を返す関数
 
     Parameters
     ----------
@@ -70,7 +70,7 @@ def problems_dir(tmp_path: Path) -> Path:
     Returns
     ----------
     place: Path
-        置き場 (conftest の環境変数の下)
+        保存場所 (conftest の環境変数の下)
     """
     place = tmp_path / "pathfinder" / "problems"
 
@@ -82,7 +82,7 @@ def save(
     project: Optional[Path] = None
 ) -> None:
     """
-    置き場に問題の設定を保存する関数
+    保存場所に問題の設定を保存する関数
 
     Parameters
     ----------
@@ -161,7 +161,7 @@ def write_result(
     extra: Optional[dict[str, Any]] = None
 ) -> None:
     """
-    置き場に推論の結果か方策の結果の記録を置く関数
+    保存場所に推論の結果か方策の結果の記録を置く関数
 
     Parameters
     ----------
@@ -440,7 +440,7 @@ def test_register_with_problem_enters_stale(
     client: TestClient, tmp_path: Path
 ) -> None:
     """
-    殻で選んだ問題の実験から問題の識別子を渡して登録した一式は問題に
+    ML-Studio で選んだ問題の実験から問題の識別子を渡して登録した一式は問題に
     つながり, 古さの判定に入ることを確かめる関数 (渡さなければつながず,
     判定に入らない)
 
@@ -493,7 +493,7 @@ def test_register_link_edges(
 ) -> None:
     """
     登録と同時のつなぎの端の動き (再登録, 2 つ目, 識別子の形, つなぎの失敗,
-    置き場の外を指すリンク, 置き場を読めない場合) を確かめる関数
+    保存場所の外を指すリンク, 保存場所を読めない場合) を確かめる関数
 
     Parameters
     ----------
@@ -540,7 +540,7 @@ def test_register_link_edges(
     assert second["problem"] == linked["problem"]
     assert rows()[linked["id"]]["problem"] == linked["problem"]
 
-    # 置き場に無い識別子は, つながずに登録が残る
+    # 保存場所に無い識別子は, つながずに登録が残る
     missing = register(runs[2], "missing").json()
     assert "problem" not in missing and "ありません" in missing["problem_note"]
     assert missing["id"] in rows() and "problem" not in rows()[missing["id"]]
@@ -556,7 +556,7 @@ def test_register_link_edges(
     assert "長すぎます" in too_long.json()["problem_note"]
     assert too_long.json()["id"] in rows()
 
-    # 置き場の外を指すリンクの識別子と, リンクの problem.yaml は無いのと同じ
+    # 保存場所の外を指すリンクの識別子と, リンクの problem.yaml は無いのと同じ
     outside = tmp_path / "outside"
     ml_quest.save_problem(shop_problem(), outside)
     (problems_dir(tmp_path) / "cccccccccccc").symlink_to(
@@ -588,14 +588,14 @@ def test_register_link_edges(
     assert register(runs[8], A).status_code == 400
     monkeypatch.undo()
 
-    # 置き場を読めなくても登録は残る (500 にしない)
+    # 保存場所を読めなくても登録は残る (500 にしない)
     other = make_run(project, visitors["path"], day="9")
 
     def unreadable(*args: Any, **kwargs: Any) -> Any:
         raise OSError("読めない")
 
     monkeypatch.setattr("ml_provide.experiments.known_projects", unreadable)
-    # つなげない識別子 (出どころの確かめが走る) でも, つなげる識別子でも
+    # つなげない識別子 (出どころの確認が走る) でも, つなげる識別子でも
     ids = []
     for index, problem in enumerate(["missing", A]):
         place = other if index == 0 else make_run(
@@ -736,7 +736,7 @@ def test_done_target(
         assert (step["label"], step["detail"]) == (label, detail)
     monkeypatch.undo()
 
-    # 結果の置き場を読めなければ, 進みは done のまま次の 1 手だけ無い
+    # 結果の保存場所を読めなければ, 進みは done のまま次の 1 手だけ無い
     def unreadable(*args: Any, **kwargs: Any) -> Any:
         raise PermissionError("読めない")
 
@@ -882,7 +882,7 @@ def test_bad_identifier(client: TestClient, name: str) -> None:
 
 def test_missing_and_links(client: TestClient, tmp_path: Path) -> None:
     """
-    問題が無い, 置き場の外を指すリンク, problem.yaml がリンクかファイルで
+    問題が無い, 保存場所の外を指すリンク, problem.yaml がリンクかファイルで
     ない場合が 404 になることを確かめる関数
 
     Parameters
@@ -896,10 +896,10 @@ def test_missing_and_links(client: TestClient, tmp_path: Path) -> None:
     ----------
     None
     """
-    # 置き場も無い
+    # 保存場所も無い
     assert get(client, A).status_code == 404
 
-    # 置き場の外を指す識別子のリンク
+    # 保存場所の外を指す識別子のリンク
     outside = tmp_path / "outside"
     ml_quest.save_problem(example_problem(FORECAST_SAMPLE), outside)
     root = problems_dir(tmp_path)
@@ -1018,7 +1018,7 @@ def test_real_ml_quest(client: TestClient, tmp_path: Path) -> None:
     save(tmp_path, A, off)
     assert get(client, A).json()["state"] == "skip"
 
-    # 学習を要さない既製のモデルの受け持ち
+    # 学習を要さない既製のモデルの役割
     ready = example_problem(FORECAST_SAMPLE)
     for key, value in (
         (f"{PART}.method", "pretrained"),
@@ -1040,7 +1040,7 @@ def test_stage_needs_version_error(
     client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """
-    stage_needs が版を読めない ValueError は固定の文の 422 になることを
+    stage_needs がバージョンを読めない ValueError は固定の文の 422 になることを
     確かめる関数
 
     Parameters
@@ -1071,7 +1071,7 @@ def test_shape_error_is_500(
     client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """
-    形の誤りは握らずに 500 になることを確かめる関数
+    形のエラーは握らずに 500 になることを確かめる関数
 
     Parameters
     ----------
@@ -1189,7 +1189,7 @@ def test_unfinished_by_check_only(
     client: TestClient, tmp_path: Path
 ) -> None:
     """
-    確かめに error が残る問題は blocked になることを確かめる関数
+    確認に error が残る問題は blocked になることを確かめる関数
 
     Parameters
     ----------

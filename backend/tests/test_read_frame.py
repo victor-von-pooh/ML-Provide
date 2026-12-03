@@ -69,7 +69,7 @@ def write_old(
     place: Path, csv: str, meta: dict[str, Any]
 ) -> dict[str, Any]:
     """
-    列の型を持たない古い結果 (版 1 と 2) をそのまま書く関数
+    列の型を持たない古い結果 (バージョン 1 と 2) をそのまま書く関数
 
     Parameters
     ----------
@@ -219,8 +219,8 @@ def test_text_predictions(tmp_path: Path) -> None:
 
 def test_old_ranking(tmp_path: Path) -> None:
     """
-    列の型を持たない版 1 の並べるの結果で, 利用者と品物を文字, 順位を
-    欠損を持てる整数で読むことを確かめる関数
+    列の型を持たないバージョン 1 のランキングの結果で, 利用者と品物を文字,
+    順位を欠損を持てる整数で読むことを確かめる関数
 
     Parameters
     ----------
@@ -248,7 +248,7 @@ def test_old_ranking(tmp_path: Path) -> None:
 
 def test_old_artifacts(tmp_path: Path) -> None:
     """
-    列の型を持たない版 2 の結果 (配列を artifacts/ に置く) で, 配列の
+    列の型を持たないバージョン 2 の結果 (配列を artifacts/ に置く) で, 配列の
     相対パスと状態を読むことを確かめる関数
 
     Parameters
@@ -413,7 +413,7 @@ def test_text_like_read_result(tmp_path: Path) -> None:
 
 def test_given_types(tmp_path: Path) -> None:
     """
-    このアプリが read_result に渡す列の型で, 分類の予測, 並べるの利用者,
+    このアプリが read_result に渡す列の型で, 分類の予測, ランキングの利用者,
     品物, 順位, 群分けの群の番号と文字の元の列, 表の出力の種類の列を読む
     ことを確かめる関数
 
@@ -438,7 +438,7 @@ def test_given_types(tmp_path: Path) -> None:
     assert str(read["prediction"].dtype) == "str"
     assert values(read["prediction"]) == ["1", "2", None]
 
-    # 並べるの利用者と品物は文字, 順位は欠損を持てる整数
+    # ランキングの利用者と品物は文字, 順位は欠損を持てる整数
     frame = pd.DataFrame({
         "user": [1, 1, 2], "status": ["ok", "ok", "skipped"],
         "reason": [None, None, "知らない利用者"],
@@ -491,7 +491,7 @@ def test_given_types(tmp_path: Path) -> None:
 
 def test_mixed_values(tmp_path: Path) -> None:
     """
-    数と文字の混ざる元の列を, 版 4 の結果から値ごとの型のまま読み,
+    数と文字の混ざる元の列を, バージョン 4 の結果から値ごとの型のまま読み,
     結果の画面の予測の表と結論の出し直しでも元の値のまま出すことを
     確かめる関数
 
@@ -533,7 +533,7 @@ def test_mixed_values(tmp_path: Path) -> None:
     rows = client.get("/api/results/mixed-1/rows").json()["rows"]
     assert [row["code"] for row in rows] == MIXED
 
-    # 結論を出し直して書き直しても, 混ざる列は版 4 のまま元の値
+    # 結論を出し直して書き直しても, 混ざる列はバージョン 4 のまま元の値
     response = client.post(
         "/api/results/mixed-1/conclude", json={"rules": {}}
     )
@@ -560,8 +560,8 @@ def test_mixed_values(tmp_path: Path) -> None:
 
 def test_newer_result(tmp_path: Path) -> None:
     """
-    版 4 の結果は読み, それより新しい版と整数でない版の結果は, 読み違えずに
-    理由付きで断ることを確かめる関数
+    バージョン 4 の結果は読み, それより新しいバージョンと整数でないバージョンの
+    結果は, 読み違えずに理由付きで断ることを確かめる関数
 
     Parameters
     ----------
@@ -572,7 +572,7 @@ def test_newer_result(tmp_path: Path) -> None:
     ----------
     None
     """
-    # 版 4 (混ざる列のある結果) は今の版で読める
+    # バージョン 4 (混ざる列のある結果) は今のバージョンで読める
     frame = pd.DataFrame({
         "code": pd.Series(MIXED, dtype=object),
         "status": ["ok"] * 6, "reason": [None] * 6,
@@ -584,7 +584,7 @@ def test_newer_result(tmp_path: Path) -> None:
     assert read_meta(place)["format_version"] == 4
     newer = ml_inference.RESULT_FORMAT_VERSION + 1
 
-    # 新しい版と整数でない版は read_meta で止まる
+    # 新しいバージョンと整数でないバージョンは read_meta で止まる
     for version in (newer, "4", 4.0):
         (place / "result.yaml").write_text(
             yaml.safe_dump({**meta, "format_version": version}),

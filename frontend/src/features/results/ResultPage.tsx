@@ -88,7 +88,7 @@ const PAGE = 50
 // 種類ごとの確率の列 (p:<種類>) を表に出す数の上限 (多ければ CSV だけ. ImageNet は 1000)
 const MAX_PROBABILITY_COLUMNS = 20
 
-// 予測と判断の列 (元の列と分けて右に寄せる. 外れ方を分ける列にもしない. API の OWN_COLUMNS と同じ)
+// 予測と判断の列 (元の列と分けて右に寄せる. 予測誤差を分ける列にもしない. API の OWN_COLUMNS と同じ)
 const OWN = new Set([
   'index',
   'status',
@@ -241,7 +241,7 @@ function RowsTable({
   // 群分けの結果は行ごとの群と距離 (見出しと状態は日本語. 群で絞れる)
   const grouped = result.output_form === 'cluster'
   const clusterCount = result.summary?.k ?? result.grouping?.k ?? 0
-  // 群の中心から遠い行の上限を持つ一式 (版 16 と 17) の結果だけ遠さで絞れる
+  // 群の中心から遠い行の上限を持つ一式 (バージョン 16 と 17) の結果だけ遠さで絞れる
   const farred = clusterFar(result) !== undefined
   const farValue = farred && far !== '' ? far === 'true' : undefined
   // 群の要約から絞る群を変えたら, ページを初めに戻す
@@ -277,7 +277,7 @@ function RowsTable({
   const manyProbabilities = probabilities.length > MAX_PROBABILITY_COLUMNS
   // 表の出力の結果は作った表 (件の番号と種の後に列の符号化の順の列)
   const table = result.output_form === 'table' && !!result.table_columns
-  // 並べるの結果は利用者と順位ごとの品物と点数 (見出しと状態は日本語. 検索の結果は問いと順位ごと
+  // ランキングの結果は利用者と順位ごとの品物と点数 (見出しと状態は日本語. 検索の結果は問いと順位ごと
   // の写真の列のまま)
   const ranking = result.output_form === 'ranking' && !result.search
   const headings = ranking
@@ -605,7 +605,7 @@ function RowsTable({
   )
 }
 
-/** 並べるの結果の件数, 使った表と, 正解の反応の表から数えた Recall@K と NDCG */
+/** ランキングの結果の件数, 使った表と, 正解の反応の表から数えた Recall@K と NDCG */
 function RankingCard({ result }: { result: Result }) {
   const ranking = result.ranking
   if (!ranking) return null
@@ -760,7 +760,7 @@ function RepresentativesCard({
 }
 
 /**
- * 群分けの結果の群の中心から遠い行 (版 16 と 17 の一式の結果だけ). 群ごとの件数と
+ * 群分けの結果の群の中心から遠い行 (バージョン 16 と 17 の一式の結果だけ). 群ごとの件数と
  * 距離の上限, 上限の決め方と読み方
  */
 function FarCard({ result, onPick }: { result: Result; onPick: (group: number) => void }) {
@@ -955,7 +955,7 @@ export function ResultPage() {
         queryKey: ['results'],
         predicate: (query) => query.queryKey[1] !== 'one',
       })
-      // 結果の有無は推論の段階の次の 1 手を変えるので, 殻に進みを読み直してもらう
+      // 結果の有無は推論の段階の次の 1 手を変えるので, ML-Studio に進みを読み直してもらう
       onProgressChange()
       navigate(bundleAlive ? `/bundles/${result.data?.bundle_id}` : '/results')
     },
@@ -977,17 +977,17 @@ export function ResultPage() {
   // (API が数えた数. 無い前の API では文の数から)
   const overall =
     data.overall_count ?? data.sentences.length - Math.min(summary?.groups?.length ?? 0, 10)
-  // 列の出力でない一式の結果は件数だけ (決め方, 意思決定, 列の効きは使えない)
+  // 列の出力でない一式の結果は件数だけ (決め方, 意思決定, 列の重要度は使えない)
   const column = data.column_output !== false
-  // 既製のモデルの一式の結果は, 意思決定, たどり直し, 外れ方の確かめを使えない
+  // 既製のモデルの一式の結果は, 意思決定, たどり直し, 予測誤差の確認を使えない
   const readyModel = data.kind === 'ready'
   // 検索の結果は問いの写真ごとの近い写真 (数えるのは問いの数)
   const search = data.search ?? null
-  // 並べるの結果は利用者ごとの上位の品物 (数えるのは利用者の人数)
+  // ランキングの結果は利用者ごとの上位の品物 (数えるのは利用者の人数)
   const ranking = data.output_form === 'ranking' && !search
   // 群分けの結果は行ごとの群 (結論は群の要約と学習の群の安定性)
   const grouped = data.output_form === 'cluster'
-  // 異常の度合いの結果は行ごとの度合い (結論は度合いの分布と上位の行, 意思決定は人の確かめへの振り分け)
+  // 異常の度合いの結果は行ごとの度合い (結論は度合いの分布と上位の行, 意思決定は人の確認への振り分け)
   const anomaly = anomalySummary(data)
   const triage = triageSummary(data)
   // 効果の結果は行ごとの効果 (結論は効果の分布と上位の行, 意思決定は効果の上位から配る判断)
@@ -1002,7 +1002,7 @@ export function ResultPage() {
   // 頭の 3 行の要約 (判定はバックエンドが決める. 効果の結果は専門の語と表を「くわしく見る」に畳む)
   const brief = data.brief ?? null
   const form = data.artifacts?.form ?? data.output_form ?? ''
-  // 外れ方を種類ごとに分けられる列 (回帰と予測の一式の, 予測と判断と目的の列を除いた列)
+  // 予測誤差を種類ごとに分けられる列 (回帰と予測の一式の, 予測と判断と目的の列を除いた列)
   const target = bundle.data?.description?.target
   const groups = groupColumns(data.task, data.columns ?? [], target, OWN)
   // 1 行の予測の理由 (表と時系列の, 書いた文でないファイルを 1 つ先まで予測した結果)
@@ -1277,7 +1277,7 @@ export function ResultPage() {
           <ConcludeCard key={`conclude:${JSON.stringify(data.rules ?? {})}`} result={data} />
         )}
         {column && <GroupTable result={data} />}
-        {/* 元のデータセットの分割の結果は, 前処理の前の列が無いので列の効きを求めない */}
+        {/* 元のデータセットの分割の結果は, 前処理の前の列が無いので列の重要度を求めない */}
         {column && !data.split && <ExplainCard result={data} bundleAlive={bundleAlive} />}
         {data.artifacts && (
           <ArtifactCard

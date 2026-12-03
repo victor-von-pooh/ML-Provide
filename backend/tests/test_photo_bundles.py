@@ -104,14 +104,14 @@ def test_accepts_photo(
 ) -> None:
     """
     画像の分類の一式 (学習した画像の一式と既製のモデル) だけが, 写真 1 枚を
-    受け付ける印を持つことを確かめる関数
+    受け付ける目印を持つことを確かめる関数
 
     Parameters
     ----------
     tmp_path: Path
         一時ディレクトリ
     client: TestClient
-        作り物の出どころを足したクライアント
+        ダミーの出どころを足したクライアント
 
     Returns
     ----------
@@ -140,7 +140,7 @@ def test_accepts_photo(
         others.append(response.json()["id"])
     others.append(create(client, write_project(tmp_path / "table"))["id"])
 
-    # 一覧と一式の説明で同じ印 (種類の名前は説明の classes)
+    # 一覧と一式の説明で同じ目印 (種類の名前は説明の classes)
     views = {view["id"]: view for view in client.get("/api/bundles").json()}
     photo = [image.json()["id"], ready.json()["id"]]
     for bundle_id in photo:

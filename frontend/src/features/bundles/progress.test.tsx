@@ -23,7 +23,7 @@ import { RemeasureCard } from '../results/RemeasureCard'
 import { forgetTries } from '../../lib/autoRegister'
 import { StageContext } from '../../lib/stage'
 
-// 段階の物が変わる操作 (一式を作る, 登録する, 外す, 問題をつなぐ, 外れ方を戻す, 方策の一式) ごとに,
+// 段階の物が変わる操作 (一式を作る, 登録する, 外す, 問題をつなぐ, 予測誤差を戻す, 方策の一式) ごとに,
 // 要求が通った後に onProgressChange を 1 度だけ呼ぶ
 
 /** 表の分類の一式 */
@@ -275,7 +275,7 @@ vi.mock('../../api/client', async () =>
   }),
 )
 
-/** 殻の下の形で, 進みの知らせを数えながら描く */
+/** ML-Studio に載せたときの形で, 進みの知らせを数えながら描く */
 function renderIn(
   element: React.ReactNode,
   path: string,
@@ -417,7 +417,7 @@ describe('段階の物が変わったときの onProgressChange', () => {
       '解約の予測 (run/1)',
       'aaaa',
     )
-    // 進みを読み直し, 殻にも知らせる
+    // 進みを読み直し, ML-Studio にも知らせる
     await waitFor(() => expect(A.progress.mock.calls.length).toBeGreaterThan(1))
     await calledOnce(onProgressChange)
   })

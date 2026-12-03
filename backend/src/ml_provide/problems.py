@@ -36,7 +36,7 @@ router = APIRouter()
 # 一式の場所から問題の設定の候補を探す, 上のディレクトリの数
 HINT_DEPTH = 4
 
-# 受け持ちの短い名前 (ML-Quest の選択肢の名前の括弧の前) と, 正解の種類
+# 役割の短い名前 (ML-Quest の選択肢の名前の括弧の前) と, 正解の種類
 # の名前 (表の列と合成の表を見分けるため, 括弧も残す)
 ROLE_NAMES: dict[str, str] = {
     str(item["value"]): str(item["label"]).split(" (")[0] for item in ROLES
@@ -93,10 +93,10 @@ def is_usable(path: Path, ready: bool = False) -> bool:
     Returns
     ----------
     usable: bool
-        読めて, 受け渡しが通り, 受け持ちが列の予測 (既製のモデルの一式なら
+        読めて, 受け渡しが通り, 役割が列の予測 (既製のモデルの一式なら
         作り方が既製のモデルをそのまま) なら True
     """
-    # 読めないファイルと, 推論の結論を扱わない受け持ちは使わない
+    # 読めないファイルと, 推論の結論を扱わない役割は使わない
     try:
         if not path.is_file():
             return False
@@ -116,8 +116,8 @@ def origin_hint(copy: Path, ready: bool = False) -> tuple[str, str]:
     """
     写した問題の設定から, 候補に出す問題の設定と添える文を決める関数
 
-    骨組みのプロジェクトと実験の problem.yaml は学習の時点の写しで, 元の
-    問題の設定 (ML-Pathfinder の置き場) の場所を origin に持つ
+    骨組みのプロジェクトと実験の problem.yaml は学習の時点のコピーで, 元の
+    問題の設定 (ML-Pathfinder の保存場所) の場所を origin に持つ
 
     Parameters
     ----------
@@ -129,9 +129,9 @@ def origin_hint(copy: Path, ready: bool = False) -> tuple[str, str]:
     Returns
     ----------
     hint: tuple[str, str]
-        候補の場所と, 写しか元かを伝える文
+        候補の場所と, コピーか元かを伝える文
     """
-    # 元の場所があり, 推論に渡せるなら元. 無いか使えなければ写し
+    # 元の場所があり, 推論に渡せるなら元. 無いか使えなければコピー
     try:
         origin = ml_quest.problem_origin(read_problem(copy))
     except HTTPException:
@@ -168,14 +168,14 @@ def find_hint(
     一式の場所から上にたどり, 問題の設定のファイルの候補を探す関数
 
     骨組みのプロジェクトは problem.yaml を持ち, 学習の実験の中に一式を
-    作るため. 見つけたファイルが元の場所を持つ写しなら, 元を候補にする
+    作るため. 見つけたファイルが元の場所を持つコピーなら, 元を候補にする
 
     Parameters
     ----------
     bundle_path: Path
         一式のディレクトリ
     home: Path
-        このアプリの置き場 (置き場の中の一式は探さない)
+        このアプリの保存場所 (保存場所の中の一式は探さない)
     ready: bool = False
         既製のモデルの一式か (作り方が既製のモデルをそのままの問題の設定を
         探す)
@@ -184,10 +184,10 @@ def find_hint(
     ----------
     found: tuple[Optional[str], Optional[str]]
         最初に見つけた, 推論に渡せる問題の設定のファイルの場所
-        (元の場所を持つ写しなら元) と, 写しか元かを伝える文 (無ければ
+        (元の場所を持つコピーなら元) と, コピーか元かを伝える文 (無ければ
         どちらも None)
     """
-    # 置き場の中とホームより上は探さない. 推論に渡せるものだけ
+    # 保存場所の中とホームより上は探さない. 推論に渡せるものだけ
     found: tuple[Optional[str], Optional[str]] = (None, None)
     top = Path.home().resolve()
     place = bundle_path.resolve()
@@ -290,10 +290,11 @@ def training_columns(
     一式の学習に使ったデータの列の名前を返す関数 (推論するデータも同じ列
     を持つ)
 
-    次の順で取る. 1. 元のデータの場所 (source.path. 手元の場所を残す版 1 の書き出し) が
-    読めればそのファイルの列 2. 説明に残る入力の列 (source.columns. 今の
-    ML-EDA は手元の場所の代わりに残す) 3. 説明とレシピから集めた列 (自動
-    で見つけた時刻の列などが抜けるので, 列が全てとは限らない)
+    次の順で取る. 1. 元のデータの場所 (source.path. 手元の場所を残すバージョン
+    1 の書き出し) が読めればそのファイルの列 2. 説明に残る入力の列
+    (source.columns. 今の ML-EDA は手元の場所の代わりに残す) 3. 説明と
+    レシピから集めた列 (自動で見つけた時刻の列などが抜けるので, 列が全てとは
+    限らない)
 
     Parameters
     ----------
@@ -370,7 +371,7 @@ def issues_of(
         ]
 
     # 今のやり方の決まりの列は学習のデータで確かめる (たどり直しで初めて
-    # 誤りになる前に)
+    # エラーになる前に)
     rule = (decision or {}).get("current")
     if isinstance(rule, dict) and columns:
         issues += [
@@ -488,7 +489,8 @@ def with_baseline(
 
 def resolved_weights(library: str, model: str, weights: str) -> str:
     """
-    重みの名前を, 版の決まった名前に直す関数 (DEFAULT を IMAGENET1K_V1 など)
+    重みの名前を, バージョンの決まった名前に直す関数 (DEFAULT を IMAGENET1K_V1
+    など)
 
     Parameters
     ----------
@@ -538,7 +540,7 @@ def ready_issues(
     issues: list[str]
         食い違いの文 (無ければ空)
     """
-    # 出どころ, モデル, 重みの名前 (重みは版の決まった名前で比べる)
+    # 出どころ, モデル, 重みの名前 (重みはバージョンの決まった名前で比べる)
     ready = bundle.info.get("ready") or {}
     labels = {"library": "出どころ", "model": "モデル", "weights": "重み"}
     issues = []
@@ -589,7 +591,7 @@ def ready_view(
     既製のモデルの一式につないだ問題の設定から, 推論の値を読む関数
 
     作り方が既製のモデルをそのままの問題の設定だけ, 結論の決め方を既定に
-    する. 意思決定は使えない (既製のモデルの一式は外れ方の記録を持たない)
+    する. 意思決定は使えない (既製のモデルの一式は予測誤差の記録を持たない)
 
     Parameters
     ----------
@@ -640,7 +642,7 @@ def ready_view(
 
 def part_name(part: dict[str, Any]) -> str:
     """
-    受け渡しの受け持ちを, 画面に出す短い名前にする関数
+    受け渡しの役割を, 画面に出す短い名前にする関数
 
     Parameters
     ----------
@@ -650,9 +652,9 @@ def part_name(part: dict[str, Any]) -> str:
     Returns
     ----------
     name: str
-        受け持ちの名前 (正解の種類があれば添える)
+        役割の名前 (正解の種類があれば添える)
     """
-    # 予測すると作るは正解の種類も (点群, 画像の領域など)
+    # 予測と生成では正解の種類も (点群, 画像の領域など)
     role = part.get("role")
     name = ROLE_NAMES.get(str(role), str(role))
     kind = part.get("target_kind")
@@ -668,7 +670,7 @@ def linked_view(
     """
     問題の設定から推論の値を読み, 画面に出す形にする関数
 
-    列の予測でない受け持ちは推論の値を持たないため, 一式の既定値の
+    列の予測でない役割は推論の値を持たないため, 一式の既定値の
     結論の決め方と, まだ扱わないことの文を返す. 既製のモデルの一式は,
     作り方が既製のモデルをそのままの問題の設定の結論の決め方と, 重みの
     食い違いを返す (意思決定は使えない)
@@ -680,13 +682,13 @@ def linked_view(
     path: Path
         problem.yaml
     problem: dict[str, Any]
-        問題の設定 (版 2. 版 1 は読んだときに移したもの)
+        問題の設定 (バージョン 2. バージョン 1 は読んだときに移したもの)
 
     Returns
     ----------
     view: dict[str, Any]
-        name, path, version, created_at, role (受け持ちの名前), handled
-        (推論の結論を扱う受け持ちか), decision, conclusion, horizon,
+        name, path, version, created_at, role (役割の名前), handled
+        (推論の結論を扱う役割か), decision, conclusion, horizon,
         basis (損得の根拠), text (意思決定の文), issues (一式との食い違い)
 
     Raises
@@ -791,26 +793,26 @@ def problem_state(
     entry: dict[str, Any]
         一式の登録
     home: Path
-        このアプリの置き場 (候補を探さない場所)
+        このアプリの保存場所 (候補を探さない場所)
     problems_dir: Path
-        ML-Pathfinder の問題の設定の置き場
+        ML-Pathfinder の問題の設定の保存場所
     project: Optional[str] = None
-        殻で選んだプロジェクト (問題の設定の識別子. 一式の上に候補が無い
-        場合の候補にする)
+        ML-Studio で選んだプロジェクト (問題の設定の識別子. 一式の上に候補が
+        無い場合の候補にする)
 
     Returns
     ----------
     state: dict[str, Any]
-        path (つないだ場所. 無ければ None), problem_id (つないだ場所が置き
-        場の問題の設定なら識別子), linked (読んだ値. 読めなければ None),
+        path (つないだ場所. 無ければ None), problem_id (つないだ場所が保存
+        場所の問題の設定なら識別子), linked (読んだ値. 読めなければ None),
         error (読めない理由), hint (つないでいない場合の候補), hint_note
-        (候補が写しか元かを伝える文), hint_project (候補が殻で選んだ
+        (候補がコピーか元かを伝える文), hint_project (候補が ML-Studio で選んだ
         プロジェクトの問題の設定か)
     """
     # 問題の設定の欄を出さない一式は, 問題の設定の読み込みも候補の探索も
     # 無し (画面が一式と並べて要求しても, 結論と意思決定に使わない設定.
     # 並べる件数と反応の表の列, 返す件数と待ち時間の上限は, 一式が問題の
-    # 設定から写した値. 群の数と列, 人の確かめの件数の上限, 配る数の上限,
+    # 設定から写した値. 群の数と列, 人の確認の件数の上限, 配る数の上限,
     # 値段の候補と上限, 発注の損と上限は実験の成果物から写した値)
     text = entry.get("problem")
     state: dict[str, Any]
@@ -822,7 +824,7 @@ def problem_state(
                  "hint_note": None, "hint_project": False}
         return state
 
-    # つないでいなければ候補だけ. 一式の上に候補が無ければ, 殻で選んだ
+    # つないでいなければ候補だけ. 一式の上に候補が無ければ, ML-Studio で選んだ
     # プロジェクトの問題の設定 (推論に渡せるもの) の候補
     if not isinstance(text, str):
         hint, note = find_hint(
@@ -862,20 +864,20 @@ def problem_state(
 
 def outside(path: Path, problems_dir: Path) -> bool:
     """
-    置き場の <識別子>/problem.yaml が, 置き場の外を指すか, 普通のファイル
+    保存場所の <識別子>/problem.yaml が, 保存場所の外を指すか, 普通のファイル
     でないかを返す関数
 
     Parameters
     ----------
     path: Path
-        置き場の <識別子>/problem.yaml
+        保存場所の <識別子>/problem.yaml
     problems_dir: Path
-        ML-Pathfinder の問題の設定の置き場
+        ML-Pathfinder の問題の設定の保存場所
 
     Returns
     ----------
     outside: bool
-        置き場の外を指すリンクか, problem.yaml がリンクなら真
+        保存場所の外を指すリンクか, problem.yaml がリンクなら真
     """
     try:
         found = (
@@ -892,24 +894,24 @@ def project_reason(
     project: str, problems_dir: Path, ready: bool = False
 ) -> Optional[str]:
     """
-    殻で選んだ問題を一式につなげない理由を返す関数 (問題の候補と同じ
-    確かめ. つなげれば None)
+    ML-Studio で選んだ問題を一式につなげない理由を返す関数 (問題の候補と同じ
+    確認. つなげれば None)
 
     Parameters
     ----------
     project: str
         問題の設定の識別子
     problems_dir: Path
-        ML-Pathfinder の問題の設定の置き場
+        ML-Pathfinder の問題の設定の保存場所
     ready: bool = False
         既製のモデルの一式につなぐか
 
     Returns
     ----------
     reason: Optional[str]
-        つなげない理由 (置き場に無い, 推論に渡せない)
+        つなげない理由 (保存場所に無い, 推論に渡せない)
     """
-    # 置き場の外を指す識別子と, 無いファイルと, 推論に渡せない問題
+    # 保存場所の外を指す識別子と, 無いファイルと, 推論に渡せない問題
     reason: Optional[str] = None
     path = project_file(project, problems_dir)
     if path is None or not path.is_file() or outside(path, problems_dir):
@@ -927,8 +929,8 @@ def project_link(
     place: Path, project: str, problems_dir: Path
 ) -> tuple[dict[str, str], Optional[str]]:
     """
-    登録する一式に, 殻で選んだ問題 (置き場の <識別子>/problem.yaml) を
-    つなぐ登録の項目を作る関数
+    登録する一式に, ML-Studio で選んだ問題 (保存場所の <識別子>/problem.yaml)
+    をつなぐ登録の項目を作る関数
 
     登録と同じ書き込みでつなぐので, つなぎの途中で失敗しても登録は残る
     (つなげない理由は全て文にして返す)
@@ -940,7 +942,7 @@ def project_link(
     project: str
         問題の設定の識別子
     problems_dir: Path
-        ML-Pathfinder の問題の設定の置き場
+        ML-Pathfinder の問題の設定の保存場所
 
     Returns
     ----------
@@ -948,7 +950,7 @@ def project_link(
         登録に足す項目 (`problem` と `problem_created`. つなげなければ空)
         と, つなげなかった理由 (つないだら None)
     """
-    # 問題の候補と同じ確かめ (読めて, 受け渡しが通り, 一式に合う問題だけ)
+    # 問題の候補と同じ確認 (読めて, 受け渡しが通り, 一式に合う問題だけ)
     try:
         kind = bundle_kind(str(place))
         if not uses_problem(kind):
@@ -977,7 +979,7 @@ def get_project_problem(
     request: Request, project: str = Query(max_length=200)
 ) -> dict[str, Any]:
     """
-    殻で選んだ問題を, 学習の結果から作る一式につなげるかを返す関数
+    ML-Studio で選んだ問題を, 学習の結果から作る一式につなげるかを返す関数
 
     Parameters
     ----------
@@ -991,7 +993,7 @@ def get_project_problem(
     state: dict[str, Any]
         usable (つなげるか), reason (つなげない理由)
     """
-    # 作る一式の種類はまだ分からないので, 列の予測の一式としての確かめ
+    # 作る一式の種類はまだ分からないので, 列の予測の一式としての確認
     reason = project_reason(project, request.app.state.problems_dir)
     state = {"usable": reason is None, "reason": reason}
 
@@ -1012,8 +1014,8 @@ def get_problem(
     bundle_id: str
         一式の id
     project: Optional[str] = None
-        殻で選んだプロジェクト (問題の設定の識別子. つないでいない一式の
-        候補に使う)
+        ML-Studio で選んだプロジェクト (問題の設定の識別子. つないでいない一式
+        の候補に使う)
 
     Returns
     ----------
@@ -1046,7 +1048,8 @@ def link_problem(
     body: ProblemLink
         問題の設定の場所 (空で外す)
     project: Optional[str] = None
-        殻で選んだプロジェクト (問題の設定の識別子. 外した後の候補に使う)
+        ML-Studio で選んだプロジェクト (問題の設定の識別子. 外した後の候補に
+        使う)
 
     Returns
     ----------

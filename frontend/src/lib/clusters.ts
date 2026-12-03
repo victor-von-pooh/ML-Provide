@@ -38,7 +38,7 @@ export const CLUSTER_HEADINGS: Record<string, string> = {
 
 /**
  * 群に割り当てた行の表の見出し. 中心から遠いかの列 (far) の見出しは, 遠さの上限を持つ一式
- * (版 16 と 17) の結果だけ (版 9 と 10 の結果の far は元の列のため)
+ * (バージョン 16 と 17) の結果だけ (バージョン 9 と 10 の結果の far は元の列のため)
  */
 export function clusterHeadings(farred: boolean): Record<string, string> {
   return farred ? { ...CLUSTER_HEADINGS, far: '中心から遠い' } : CLUSTER_HEADINGS
@@ -192,7 +192,7 @@ export function photoPath(values: Record<string, unknown>): string | null {
 
 /**
  * 群分けの結論の群の中心から遠い行の件数 (summary.far). 遠さの上限を持たない一式
- * (版 9 と 10) の結果と群分けでない結果は undefined
+ * (バージョン 9 と 10) の結果と群分けでない結果は undefined
  */
 export function clusterFar(result: Result): ClusterFar | undefined {
   if (result.output_form !== 'cluster') return undefined

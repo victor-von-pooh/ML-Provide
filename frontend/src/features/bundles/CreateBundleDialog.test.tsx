@@ -28,7 +28,7 @@ const describeDataset = vi.fn(
 // 作る要求 (送った中身を確かめる. 作り終えない)
 const createBundle = vi.fn((_body: BundleCreateBody) => new Promise<never>(() => {}))
 
-// 殻で選んだ問題をつなげるか (bad は推論に渡せない問題)
+// ML-Studio で選んだ問題をつなげるか (bad は推論に渡せない問題)
 const projectProblem = vi.fn((project: string) =>
   project === 'slow'
     ? new Promise<never>(() => {})
@@ -91,9 +91,9 @@ vi.mock('../../api/client', async () =>
   }),
 )
 
-/** 対話を描く (project は殻で選んだ問題) */
+/** ダイアログを描く (project は ML-Studio で選んだ問題) */
 function renderDialog(project: string | null = null) {
-  // jsdom は dialog の showModal を持たないので, 開いた印だけ付ける
+  // jsdom は dialog の showModal を持たないので, 開いた目印だけ付ける
   HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
     this.setAttribute('open', '')
   }
@@ -114,7 +114,7 @@ function renderDialog(project: string | null = null) {
   )
 }
 
-/** 列のデータセット (版 1) の説明 */
+/** 列のデータセット (バージョン 1) の説明 */
 const columns = { format_version: 1 } as DatasetDescription
 
 describe('学習の結果から作るダイアログ', () => {

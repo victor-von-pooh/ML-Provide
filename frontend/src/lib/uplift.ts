@@ -100,7 +100,7 @@ export function resultK(result: Result, summary: UpliftSummary): number | null {
 /** 配る数の上限の上限 (API の MAX_BUDGET と同じ. JSON の整数を丸めずに渡せる大きさ) */
 export const MAX_BUDGET = 100_000
 
-/** 配る数の上限の欄の誤り (無ければ null) */
+/** 配る数の上限の欄のエラー (無ければ null) */
 export function budgetProblem(text: string): string | null {
   const value = text.trim()
   if (!/^\d+$/.test(value) || Number(value) < 1 || Number(value) > MAX_BUDGET)

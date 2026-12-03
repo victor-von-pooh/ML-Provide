@@ -1,10 +1,10 @@
 import os
 from pathlib import Path
 
-# アプリのデータの置き場を変える環境変数
+# アプリのデータの保存場所を変える環境変数
 HOME_ENV = "ML_PROVIDE_HOME"
 
-# 問題の設定の段階のアプリ (ML-Pathfinder) の置き場の環境変数
+# 問題の設定の段階のアプリ (ML-Pathfinder) の保存場所の環境変数
 PATHFINDER_ENV = "ML_PATHFINDER_HOME"
 
 
@@ -19,7 +19,7 @@ def get_data_dir() -> Path:
     Returns
     ----------
     data_dir: Path
-        一式と推論の結果の置き場 (書き込むときに作成)
+        一式と推論の結果の保存場所 (書き込むときに作成)
     """
     # 環境変数があればそれを使い, 無ければホームディレクトリの下に設定
     value = os.environ.get(HOME_ENV)
@@ -33,7 +33,7 @@ def get_data_dir() -> Path:
 
 def get_problems_dir() -> Path:
     """
-    ML-Pathfinder の問題の設定の置き場を取得する関数
+    ML-Pathfinder の問題の設定の保存場所を取得する関数
 
     Parameters
     ----------
@@ -42,7 +42,7 @@ def get_problems_dir() -> Path:
     Returns
     ----------
     problems_dir: Path
-        問題の設定のディレクトリ (ML-Pathfinder の置き場の problems)
+        問題の設定のディレクトリ (ML-Pathfinder の保存場所の problems)
     """
     # ML-Pathfinder と同じ環境変数と既定の場所
     value = os.environ.get(PATHFINDER_ENV)

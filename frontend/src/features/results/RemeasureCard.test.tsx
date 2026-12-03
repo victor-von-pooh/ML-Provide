@@ -18,7 +18,7 @@ const result: Result = {
   has_target: true,
 }
 
-// 店ごとに分けて測った確かめの結果
+// 店ごとに分けて測った確認の結果
 const view: Remeasure = {
   rows: 120,
   before: { coverage: { '80': 0.8, '90': 0.9 } },
@@ -41,7 +41,7 @@ vi.mock('../../api/client', async () =>
   }),
 )
 
-/** 確かめの欄を描く関数 */
+/** 確認の欄を描く関数 */
 function show(groupColumns: string[]) {
   const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } })
   render(

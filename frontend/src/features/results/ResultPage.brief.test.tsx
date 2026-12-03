@@ -60,7 +60,7 @@ function renderPage() {
   )
 }
 
-/** 要約の札の当てになるかの欄 */
+/** 要約のバッジの当てになるかの欄 */
 async function verdictRow(): Promise<HTMLElement> {
   const card = await screen.findByRole('region', { name: '要約' })
   return within(card).getByText('この結果').nextElementSibling as HTMLElement

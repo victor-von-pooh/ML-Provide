@@ -95,7 +95,7 @@ def plain(values: np.ndarray) -> np.ndarray:
     plain: np.ndarray
         float64 の配列 (欠けは 0, 無限大は float64 の端)
     """
-    # 小さな配列だけの写し
+    # 小さな配列だけのコピー
     result = np.nan_to_num(np.asarray(values, dtype=np.float64))
 
     return result

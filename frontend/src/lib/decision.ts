@@ -170,9 +170,9 @@ const INTEGER_ONLY = new Set(['budget', 'capacity'])
 const COLUMN_ONLY = new Set(['current'])
 
 /**
- * 編集の形を API の意思決定にし, 画面で分かる誤りを返す
+ * 編集の形を API の意思決定にし, 画面で分かるエラーを返す
  *
- * 細かな確認 (列の有無, 一式の外れ方など) はライブラリが行い, 誤りの文を返す
+ * 細かな確認 (列の有無, 一式の予測誤差など) はライブラリが行い, エラーメッセージを返す
  */
 export function fromDecisionForm(
   form: DecisionForm,

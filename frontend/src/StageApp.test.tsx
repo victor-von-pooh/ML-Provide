@@ -6,7 +6,7 @@ import { ThemeProvider } from './lib/theme'
 import { useTheme } from './lib/themeContext'
 import { StageApp, type StageAppProps } from './StageApp'
 
-/** 問題の設定の置き場 */
+/** 問題の設定の保存場所 */
 const ROOT = '/home/user/.ml-pathfinder/problems'
 
 /** 問題の設定の欄を出す表の分類の一式 */
@@ -46,7 +46,7 @@ const BUNDLE: Bundle = {
   uses_problem: true,
 }
 
-/** つないでいない一式の状態 (殻で選んだ問題を候補にした形) */
+/** つないでいない一式の状態 (ML-Studio で選んだ問題を候補にした形) */
 function unlinked(project: string | null): ProblemState {
   return {
     path: null,
@@ -111,9 +111,9 @@ const EXPERIMENTS: ExperimentList = {
 /**
  * API の頭 `/api/infer` の下だけに答える fetch (他の場所を呼べば 404)
  *
- * @param linkedId - つないだ後に返す問題の設定の識別子 (置き場の外なら null)
+ * @param linkedId - つないだ後に返す問題の設定の識別子 (保存場所の外なら null)
  * @param bundles - 一式の一覧
- * @param progress - 進みの応答 (数は状態コードの誤り, 関数は読むたびに返す値, null は 404)
+ * @param progress - 進みの応答 (数は状態コードのエラー, 関数は読むたびに返す値, null は 404)
  */
 function stubApi(
   linkedId: string | null = null,
@@ -159,7 +159,7 @@ function stubApi(
   return fetchMock
 }
 
-/** 殻の下の形 (経路の頭 `/infer`, API の頭 `/api/infer`) で描く */
+/** ML-Studio に載せたときの形 (経路の頭 `/infer`, API の頭 `/api/infer`) で描く */
 function renderStage(props: Partial<StageAppProps> = {}) {
   const onProjectChange = vi.fn()
   const onProjectsChange = vi.fn()
@@ -185,7 +185,7 @@ function renderStage(props: Partial<StageAppProps> = {}) {
 }
 
 beforeEach(() => {
-  // jsdom は対話の枠を開けないので, 開いた印だけを付ける
+  // jsdom はダイアログを開けないので, 開いた目印だけを付ける
   HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
     this.open = true
   }
@@ -397,7 +397,7 @@ describe('StageApp', () => {
   })
 
   it('project を渡すと, 推論パッケージの一覧をその問題をつないだ推論パッケージに絞り, 外せる', async () => {
-    // 選んだ問題, 他の問題, 置き場の外の問題かつないでいない一式
+    // 選んだ問題, 他の問題, 保存場所の外の問題かつないでいない一式
     stubApi(null, [
       { ...BUNDLE, id: 'b1', name: '推論パッケージ A', problem_id: 'aaaa' },
       { ...BUNDLE, id: 'b2', name: '推論パッケージ B', problem_id: 'bbbb' },
@@ -416,7 +416,7 @@ describe('StageApp', () => {
     fireEvent.click(all)
     expect(screen.getByRole('link', { name: '推論パッケージ B' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: '推論パッケージ C' })).toBeInTheDocument()
-    // 殻で選び直すとまた絞る (画面は移さない)
+    // ML-Studio で選び直すとまた絞る (画面は移さない)
     view.rerenderWith({ project: 'bbbb' })
     expect(screen.getByRole('link', { name: '推論パッケージ B' })).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: '推論パッケージ A' })).not.toBeInTheDocument()
@@ -482,7 +482,7 @@ describe('StageApp', () => {
     fireEvent.click(await screen.findByRole('button', { name: '学習の結果から作る' }))
     fireEvent.change(await screen.findByLabelText('名前'), { target: { value: '下書き' } })
     expect(window.localStorage.getItem('ml-provide:drafts')).toBeNull()
-    // 殻でプロジェクトを替えると, 待たずに書く
+    // ML-Studio でプロジェクトを替えると, 待たずに書く
     view.rerenderWith({ project: 'bbbb' })
     expect(window.localStorage.getItem('ml-provide:drafts')).toContain('下書き')
     // 外されるときも待たずに書く

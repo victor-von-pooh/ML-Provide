@@ -142,7 +142,7 @@ export function ProcedureFields({
   )
 }
 
-/** 受け持ち, 出力の形, 出力の形ごとの欄 */
+/** 役割, 出力の形, 出力の形ごとの欄 */
 export function OutputFields({
   role,
   onRole,
@@ -361,8 +361,8 @@ export function InputFields({
 
 /**
  * 畳める欄. 開き閉じは利用者の操作を写して持ち, 自動では閉じない.
- * wantOpen が偽から真になったとき (雑音だけを選んだ) と, 誤りの数が 0 から 1 以上に
- * なったときだけ自動で開く (打っている途中に誤りが消えても, 開いた欄を閉じないため)
+ * wantOpen が偽から真になったとき (雑音だけを選んだ) と, エラーの数が 0 から 1 以上に
+ * なったときだけ自動で開く (打っている途中にエラーが消えても, 開いた欄を閉じないため)
  */
 export function AutoDetails({
   summary,

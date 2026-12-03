@@ -81,7 +81,7 @@ export function ExperimentsDialog({
   kind?: keyof typeof KINDS
   onClose: () => void
   /**
-   * 一式の場所と, 登録する名前 (問題の名前と実験の場所). 殻で選んだ問題の実験から登録する
+   * 一式の場所と, 登録する名前 (問題の名前と実験の場所). ML-Studio で選んだ問題の実験から登録する
    * 推論の一式は, その識別子も渡す (登録と同時につなぐため)
    */
   onRegister: (path: string, name: string, problem?: string, problemName?: string) => void
@@ -90,13 +90,13 @@ export function ExperimentsDialog({
   error: Error | null
 }) {
   const api = useApi()
-  // 殻で問題を選んでいれば, その問題が記録した学習のプロジェクトの実験に絞る
-  // (上限で打ち切る前に絞るように API に渡す). 殻で問題を替えるとまた絞る
+  // ML-Studio で問題を選んでいれば, その問題が記録した学習のプロジェクトの実験に絞る
+  // (上限で打ち切る前に絞るように API に渡す). ML-Studio で問題を替えるとまた絞る
   const { project } = useStage()
   const [showAll, setShowAll] = useState(false)
   const [allFor, setAllFor] = useState(project)
   if (allFor !== project) {
-    // 殻で問題を替えたら外した状態を消す (A → B → A で外したままにしない)
+    // ML-Studio で問題を替えたら外した状態を消す (A → B → A で外したままにしない)
     setAllFor(project)
     setShowAll(false)
   }

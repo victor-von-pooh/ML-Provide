@@ -12,7 +12,7 @@ const base = `http://127.0.0.1:${port}`
 const home = resolve('e2e/.screens')
 const out = resolve('../docs/images')
 
-/** 画面に出る作業用の置き場 (ホーム) の場所を ~ で示す (手元の場所を写さない) */
+/** 画面に出る作業用の保存場所 (ホーム) の場所を ~ で示す (手元の場所を写さない) */
 function hideHome(prefix: string) {
   const swap = (text: string) => text.split(prefix).join('~')
   const run = () => {
@@ -125,19 +125,19 @@ await infer(page, sales, /見本の新しいデータ/, true)
 await scrollTo(page.getByRole('heading', { name: /^意思決定/ }))
 await shot(page, 'decision-quantity')
 
-// 回帰: 値の帯と店ごと
+// 回帰: 値の区分と店ごと
 await infer(page, visits, /見本の新しいデータ/)
 await expect(page.getByRole('heading', { name: 'shop ごと' })).toBeVisible()
 await shot(page, 'regression')
 
-// 列の効き
+// 列の重要度
 await page.getByRole('button', { name: '求める', exact: true }).click()
 const effects = page.getByRole('list', { name: '列の重要度' })
 await expect(effects).toContainText('shop', { timeout: 60_000 })
 await scrollTo(page.getByRole('heading', { name: /^列の重要度/ }))
 await shot(page, 'explain')
 
-// 外れ方の確かめ: 来店数の過去のデータ
+// 予測誤差の確認: 来店数の過去のデータ
 await infer(page, visits, /見本の過去のデータ/)
 await page.getByRole('button', { name: '確認する' }).click()
 await expect(page.getByRole('list', { name: '予測誤差の確認の結果' })).toContainText('300 行', {

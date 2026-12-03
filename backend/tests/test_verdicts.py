@@ -1,7 +1,7 @@
 """
 判定のテスト. 計算と文のテスト (test_binomial_tails から
 test_verdict_split_choice) は ML-Dashboard の backend/tests/test_verdict.py
-と同じ入力と期待にし, 2 つの写しが食い違わないことを確かめる
+と同じ入力と期待にし, 2 つのコピーが食い違わないことを確かめる
 """
 
 import json
@@ -269,7 +269,7 @@ def test_too_many_rows() -> None:
 
 def test_verdict_from_rows() -> None:
     """
-    評価の 1 行の形の確かめと, 分類と回帰の見分けを確かめる関数
+    評価の 1 行の形の確認と, 分類と回帰の見分けを確かめる関数
 
     Parameters
     ----------
@@ -529,7 +529,7 @@ def test_columns_and_curve(tmp_path: Path) -> None:
 @pytest.mark.skipif(os.name == "nt", reason="リンクを作れない環境がある")
 def test_read_verdict_links(tmp_path: Path) -> None:
     """
-    リンクの評価のファイルと評価の置き場をたどらないことを確かめる関数
+    リンクの評価のファイルと評価の保存場所をたどらないことを確かめる関数
 
     Parameters
     ----------
@@ -547,7 +547,7 @@ def test_read_verdict_links(tmp_path: Path) -> None:
     (run_dir / "evaluations" / "trivial_test.json").symlink_to(outside)
     assert read_verdict(run_dir).reason == NOT_RECORDED
 
-    # 評価の置き場がリンクなら記録していないものと同じ
+    # 評価の保存場所がリンクなら記録していないものと同じ
     shutil.rmtree(run_dir / "evaluations")
     (run_dir / "evaluations").symlink_to(outside.parent)
     assert read_verdict(run_dir).reason == NOT_RECORDED
@@ -557,7 +557,7 @@ def test_unexpected_error_is_unknown(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """
-    読む途中の思わない誤り (RecursionError など) を判定できないにする
+    読む途中の思わないエラー (RecursionError など) を判定できないにする
     ことを確かめる関数
 
     Parameters

@@ -48,9 +48,9 @@ vi.mock('../../api/client', async () =>
   }),
 )
 
-/** 対話を描く */
+/** ダイアログを描く */
 function renderDialog(onCreated = vi.fn()) {
-  // jsdom は dialog の showModal を持たないので, 開いた印だけ付ける
+  // jsdom は dialog の showModal を持たないので, 開いた目印だけ付ける
   HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
     this.setAttribute('open', '')
   }

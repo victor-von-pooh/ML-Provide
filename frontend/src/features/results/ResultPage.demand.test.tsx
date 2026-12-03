@@ -216,7 +216,7 @@ describe('需要の結果の画面', () => {
     const reason = within(test!).getByText('前の期間と同じ数の発注の損が 0 のため')
     expect(reason.closest('td')).toHaveTextContent(/^-前の期間と同じ数の発注の損が 0 のため$/)
 
-    // 発注の数の一覧 (上限に到達した商品に印)
+    // 発注の数の一覧 (上限に到達した商品に目印)
     const list = await screen.findByRole('table', { name: /^発注の数/ })
     const [, first, second] = within(list).getAllByRole('row')
     expect(first).toHaveTextContent('r1_69')

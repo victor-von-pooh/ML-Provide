@@ -99,7 +99,7 @@ def restore_registries(tmp_path: Path) -> Iterator[None]:
 @pytest.fixture
 def client(tmp_path: Path) -> TestClient:
     """
-    一時ディレクトリを置き場にしたアプリのクライアントを作る関数
+    一時ディレクトリを保存場所にしたアプリのクライアントを作る関数
 
     Parameters
     ----------
@@ -205,7 +205,7 @@ def make_v3(
     **options: Any
 ) -> Path:
     """
-    ML-Inference で版 3 の一式を作る関数
+    ML-Inference でバージョン 3 の一式を作る関数
 
     Parameters
     ----------
@@ -275,7 +275,7 @@ def test_vector_bundle(tmp_path: Path, client: TestClient) -> None:
     ----------
     None
     """
-    # 説明の版 3 の項目
+    # 説明のバージョン 3 の項目
     paths = write_unlabeled(tmp_path / "data")
     path = make_v3(
         tmp_path, paths, "embed", head_spec(5), form="vector", role="group"
@@ -362,7 +362,7 @@ def test_vector_bundle(tmp_path: Path, client: TestClient) -> None:
         assert response.status_code == 400, action
         assert "列の出力でない" in response.json()["detail"]
 
-    # 知らない新しい版の結果は止まり, 一覧では飛ばす
+    # 知らない新しいバージョンの結果は止まり, 一覧では飛ばす
     meta = yaml.safe_load((place / "result.yaml").read_text(encoding="utf-8"))
     meta["format_version"] = ml_inference.RESULT_FORMAT_VERSION + 1
     (place / "result.yaml").write_text(yaml.safe_dump(meta), encoding="utf-8")
@@ -656,7 +656,7 @@ def test_failed_inference_leaves_nothing(
     """
     import ml_provide.api as api
 
-    # 書き出しの途中の誤り
+    # 書き出しの途中のエラー
     paths = write_unlabeled(tmp_path / "data")
     bundle = register(client, make_v3(tmp_path, paths, "embed", head_spec(5),
                                       form="vector"))
@@ -725,7 +725,7 @@ def test_version_two_bundle_unchanged(
     tmp_path: Path, client: TestClient
 ) -> None:
     """
-    版 2 の列の予測の一式が前と同じに動くことを確かめる関数
+    バージョン 2 の列の予測の一式が前と同じに動くことを確かめる関数
 
     Parameters
     ----------
@@ -738,7 +738,8 @@ def test_version_two_bundle_unchanged(
     ----------
     None
     """
-    # 分類のデータセットと版 3 の一式から, 足した項目を除いた版 2 の一式
+    # 分類のデータセットとバージョン 3 の一式から, 足した項目を除いたバージョン
+    # 2 の一式
     rng = np.random.default_rng(1)
     root = tmp_path / "data"
     root.mkdir()
@@ -768,7 +769,7 @@ def test_version_two_bundle_unchanged(
         yaml.safe_dump(info, allow_unicode=True), encoding="utf-8"
     )
 
-    # 説明は受け持ちが予測する, 出力の形がクラス, 正解の種類が列
+    # 説明は役割が予測する, 出力の形がクラス, 正解の種類が列
     bundle = register(client, old)
     description = bundle["description"]
     assert description["format_version"] == 2
@@ -777,7 +778,7 @@ def test_version_two_bundle_unchanged(
     assert description["target"] == "label"
     assert description["target_info"] == {"kind": "column"}
 
-    # 推論, 出し直し, 意思決定は前と同じ (結果の形は版 1)
+    # 推論, 出し直し, 意思決定は前と同じ (結果の形はバージョン 1)
     response = client.post(f"/api/bundles/{bundle['id']}/predict", json={
         "source": str(csv), "rules": {"group_by": "label"},
     })
@@ -1024,10 +1025,10 @@ def test_create_api_shared_registry(
 ) -> None:
     """
     自作の部品と手順のモジュールを渡した create_api を 2 度呼べ, 同じ
-    プロセスの別のアプリが先に同じモジュールを読み込んでいても誤りに
+    プロセスの別のアプリが先に同じモジュールを読み込んでいてもエラーに
     ならないことを確かめる関数
 
-    殻 (ML-Studio) は 1 つのプロセスで 5 つのアプリを動かし,
+    ML-Studio は 1 つのプロセスで 5 つのアプリを動かし,
     ML-CreateArchitecture も同じ ML-ModelControl の登録簿に部品を入れる
 
     Parameters
@@ -1081,7 +1082,7 @@ def test_create_api_shared_registry(
     assert info["procedure_modules"] == [] and info["unit_modules"] == []
 
     # 途中で止まるモジュールは, 登録した手順を外して止まり, 2 度目も
-    # 同じ理由で止まる (既にある名前の誤りにしない)
+    # 同じ理由で止まる (既にある名前のエラーにしない)
     broken = f"{lab}_broken"
     broken_walk = f"{broken}_walk"
     (folder / f"{broken}.py").write_text(
@@ -1196,7 +1197,7 @@ def test_cli_stops_on_unreadable_module(
     tmp_path: Path
         pytest が用意する一時ディレクトリ
     monkeypatch: pytest.MonkeyPatch
-        引数と置き場と待ち受けを替える
+        引数と保存場所と待ち受けを替える
     capsys: pytest.CaptureFixture[str]
         出した文を読む
 
@@ -1204,7 +1205,7 @@ def test_cli_stops_on_unreadable_module(
     ----------
     None
     """
-    # 待ち受けずに, 起動を止めるかだけの確かめ
+    # 待ち受けずに, 起動を止めるかだけの確認
     monkeypatch.setenv("ML_PROVIDE_HOME", str(tmp_path / "home"))
     monkeypatch.setenv("ML_PROVIDE_TOKEN", TOKEN)
     monkeypatch.setattr(

@@ -267,7 +267,7 @@ def test_result_verdict_registered(
     ----------
     None
     """
-    # 置き場で作った一式 (実験の外) の結果は, たどれない灰
+    # 保存場所で作った一式 (実験の外) の結果は, たどれない灰
     paths = write_project(tmp_path / "project")
     made = create(client, paths)
     loose = predict(client, made["id"], paths["csv"])
@@ -297,7 +297,7 @@ def test_result_verdict_error(
     monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """
-    判定を読む途中の思わない誤りは, 結果の応答を止めずに灰にすることを
+    判定を読む途中の思わないエラーは, 結果の応答を止めずに灰にすることを
     確かめる関数
 
     Parameters
@@ -385,7 +385,7 @@ def test_place_verdict(
         assert found["experiment"] is None
         assert found["verdict"]["reason"] == NOT_TRACED
 
-    # 判定を読む途中の思わない誤りは, 応答を止めずに灰
+    # 判定を読む途中の思わないエラーは, 応答を止めずに灰
     def broken(*_: Any) -> None:
         raise RuntimeError("壊れた")
 

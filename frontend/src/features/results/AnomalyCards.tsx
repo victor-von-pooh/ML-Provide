@@ -28,7 +28,7 @@ function Heading({ children, right = false }: { children: React.ReactNode; right
   )
 }
 
-/** 判断の印 (異常は注意の色) */
+/** 判断の状態の表示 (異常は注意の色) */
 function JudgmentText({ judgment }: { judgment: string | null | undefined }) {
   if (!judgment) return <span className="text-ink-3">未確認</span>
   return (
@@ -205,7 +205,7 @@ function TopRowsCard({ summary }: { summary: AnomalySummary }) {
 }
 
 /**
- * 人の確かめ. 振り分けの文, 確かめた人の名前の欄, 人の確かめに回した行の待ち行列と,
+ * 人の確認. 振り分けの文, 確かめた人の名前の欄, 人の確認に回した行の待ち行列と,
  * 1 件ずつ「異常」か「正常」を付けるボタン
  */
 function ReviewCard({ result }: { result: Result }) {
@@ -272,7 +272,7 @@ function ReviewCard({ result }: { result: Result }) {
                 aria-invalid={nameInvalid ? true : undefined}
                 className="h-8 w-full rounded-lg border border-line bg-surface px-2 text-sm"
               />
-              {/* 空のうちは次にすることの案内, 書いた名前が長すぎるときは欄の誤り */}
+              {/* 空のうちは次にすることの案内, 書いた名前が長すぎるときは欄のエラー */}
               {nameProblem &&
                 (nameInvalid ? (
                   <FieldError id="reviewer-problem">{nameProblem}</FieldError>
@@ -386,7 +386,7 @@ function ReviewCard({ result }: { result: Result }) {
   )
 }
 
-/** 確かめの記録 (書いた順) */
+/** 確認の記録 (書いた順) */
 function ReviewRecordsCard({ result }: { result: Result }) {
   const api = useApi()
   const reviews = useQuery({
@@ -442,7 +442,7 @@ function ReviewRecordsCard({ result }: { result: Result }) {
   )
 }
 
-/** 異常の度合いの結果の, 度合いの分布, 実験の評価, 上位の行, 人の確かめと記録 */
+/** 異常の度合いの結果の, 度合いの分布, 実験の評価, 上位の行, 人の確認と記録 */
 export function AnomalyCards({ result, summary }: { result: Result; summary: AnomalySummary }) {
   return (
     <>

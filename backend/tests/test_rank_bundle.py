@@ -31,7 +31,7 @@ UNKNOWN = ml_inference.ranking.UNKNOWN_USER
 @pytest.fixture
 def client(tmp_path: Path) -> TestClient:
     """
-    一時ディレクトリを置き場にしたアプリのクライアントを作る関数
+    一時ディレクトリを保存場所にしたアプリのクライアントを作る関数
 
     Parameters
     ----------
@@ -54,8 +54,8 @@ def client(tmp_path: Path) -> TestClient:
 
 def make_rank(root: Path, k: int = 3) -> Path:
     """
-    並べるの骨組みと同じ実験から, ML-Inference の make_rank_bundle で
-    並べるの一式を作る関数
+    ランキングの骨組みと同じ実験から, ML-Inference の make_rank_bundle で
+    ランキングの一式を作る関数
 
     Parameters
     ----------
@@ -127,7 +127,7 @@ def predict(
 
 def test_rank_bundle(tmp_path: Path, client: TestClient) -> None:
     """
-    並べるの一式を登録して書いた利用者を並べ, 利用者ごとの上位 K 件と
+    ランキングの一式を登録して書いた利用者を並べ, 利用者ごとの上位 K 件と
     並べられない利用者の理由を返すことを確かめる関数
 
     Parameters
@@ -141,7 +141,7 @@ def test_rank_bundle(tmp_path: Path, client: TestClient) -> None:
     ----------
     None
     """
-    # 説明は版 8 の並べるの一式で, 件数の既定と反応の表の列を持つ
+    # 説明はバージョン 8 のランキングの一式で, 件数の既定と反応の表の列を持つ
     bundle = register(client, make_rank(tmp_path))
     description = bundle["description"]
     assert description["format_version"] == 8
@@ -174,7 +174,7 @@ def test_rank_bundle(tmp_path: Path, client: TestClient) -> None:
         "k": 3, "excluded": False, "columns": COLUMNS, "seen": None,
         "truth": None, "metrics": None,
     }
-    # 0 で始まる利用者と, 並べられない利用者の欠けた順位の型を残す版 3
+    # 0 で始まる利用者と, 並べられない利用者の欠けた順位の型を残すバージョン 3
     assert result["format_version"] == 3
     assert result["artifacts"] is None
 
@@ -290,7 +290,7 @@ def test_rank_files_and_metrics(tmp_path: Path, client: TestClient) -> None:
 
 def test_rank_refusals(tmp_path: Path, client: TestClient) -> None:
     """
-    並べるの一式と他の一式の, 渡せない欄の組を理由付きで断ることを
+    ランキングの一式と他の一式の, 渡せない欄の組を理由付きで断ることを
     確かめる関数
 
     Parameters
@@ -335,14 +335,14 @@ def test_rank_refusals(tmp_path: Path, client: TestClient) -> None:
         assert response.status_code == 400, (body, response.text)
         assert message in response.json()["detail"], (body, response.text)
 
-    # 列の無い前の反応の表は ML-Inference の誤りの文で断る
+    # 列の無い前の反応の表は ML-Inference のエラーメッセージで断る
     seen = tmp_path / "seen.csv"
     pd.DataFrame({"member": ["u0"]}).to_csv(seen, index=False)
     response = client.post(url, json={"users": ["u0"], "seen": str(seen)})
     assert response.status_code == 400
     assert "item_id" in response.json()["detail"]
 
-    # 並べるの欄は他の一式に渡せない
+    # ランキングの欄は他の一式に渡せない
     paths = write_unlabeled(tmp_path / "data")
     other = register(client, make_v3(
         tmp_path, paths, "embed", head_spec(5), form="vector", role="group"

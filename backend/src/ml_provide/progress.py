@@ -1,9 +1,9 @@
 """
-殻の段階の並びに出す, 推論の段階の進みの API
+ML-Studio の段階の並びに出す, 推論の段階の進みの API
 
-殻で選んだ問題について, 一式と一式を持つ実験と問題とのずれを 1 つの問題の
-単位でまとめ, 状態 (skip, blocked, stale, done, none) と次の 1 手 (next) に
-写す. 読むだけで何も書かない. 推論の段階はジョブを持たないので running は
+ML-Studio で選んだ問題について, 一式と一式を持つ実験と問題とのずれを 1 つの
+問題の単位でまとめ, 状態 (skip, blocked, stale, done, none) と次の 1 手 (next)
+に写す. 読むだけで何も書かない. 推論の段階はジョブを持たないので running は
 返さない
 """
 
@@ -47,10 +47,10 @@ LOGGER = logging.getLogger(__name__)
 # 問題の識別子 (ML-Pathfinder と同じ 12 桁の 16 進)
 ID_PATTERN = re.compile(r"[0-9a-f]{12}")
 
-# 置き場の直下の問題の設定のファイル名
+# 保存場所の直下の問題の設定のファイル名
 PROBLEM_FILE = "problem.yaml"
 
-# 読めない結果として飛ばす誤り (結果の一覧と同じ)
+# 読めない結果として飛ばすエラー (結果の一覧と同じ)
 RESULT_ERRORS = (OSError, ValueError, yaml.YAMLError)
 
 # 一式の画面の推論の欄の種類ごとの, 主なボタンを押す前にすること (欄を
@@ -66,8 +66,8 @@ PREDICT_INPUTS = {
     "data": "推論するデータを選んでから",
 }
 
-# 推論の一式を持つ実験の判定が全て赤のときの, 実験の一覧から登録する次の
-# 1 手の理由
+# 推論の一式を持つ実験の判定が全て赤のときの, 実験の一覧から登録する,
+# 次にすることの理由
 ALL_BAD_DETAIL = (
     "学習した実験はどれも比べる相手を明らかに下回りました. "
     "「実験の一覧から登録」で判定を確認してから選びます"
@@ -95,7 +95,7 @@ OWN_FIELDS = ("group", "anomaly", "uplift", "price", "demand")
 
 def progress_problem(request: Request, problem_id: str) -> dict[str, Any]:
     """
-    問題の置き場の直下の識別子から, 問題の設定を読む関数
+    問題の保存場所の直下の識別子から, 問題の設定を読む関数
 
     Parameters
     ----------
@@ -112,11 +112,11 @@ def progress_problem(request: Request, problem_id: str) -> dict[str, Any]:
     Raises
     ----------
     HTTPException
-        無いか形の違う識別子, 置き場の外を指すものと普通のファイルでない
+        無いか形の違う識別子, 保存場所の外を指すものと普通のファイルでない
         problem.yaml は 404, 壊れたファイルと調べられない場所は固定の文の
         422
     """
-    # 形の違う識別子と, ファイルでないか置き場の外を指すものは無い物と同じ
+    # 形の違う識別子と, ファイルでないか保存場所の外を指すものは無い物と同じ
     missing = HTTPException(404, f"問題 {problem_id} が見つかりません")
     if not ID_PATTERN.fullmatch(problem_id):
         raise missing
@@ -428,9 +428,9 @@ def done_step(
     ----------
     step: Optional[dict[str, Any]]
         推論の結果が 1 つも無ければ, 開く一式の画面への次の 1 手. 結果が
-        あるか, 結果の置き場を読めず有無を決められなければ None
+        あるか, 結果の保存場所を読めず有無を決められなければ None
     """
-    # 読めない置き場は進みを 422 にせず, 次の 1 手だけ出さない
+    # 読めない保存場所は進みを 422 にせず, 次の 1 手だけ出さない
     bundles = linked + origin
     try:
         found = has_result(
@@ -506,9 +506,10 @@ def progress_of(request: Request, problem_id: str) -> dict[str, Any]:
     Raises
     ----------
     HTTPException
-        版を読めない問題の設定と, 受け渡しの値を作れない問題の設定は 422
+        バージョンを読めない問題の設定と, 受け渡しの値を作れない問題の設定は
+        422
     """
-    # 要らない問題の先取り (自分で受け持ちから組み立てない)
+    # 要らない問題の先取り (自分で役割から組み立てない)
     problem = progress_problem(request, problem_id)
     try:
         needs = ml_quest.stage_needs(problem)
@@ -524,7 +525,7 @@ def progress_of(request: Request, problem_id: str) -> dict[str, Any]:
         )
         return progress
 
-    # 書きかけの問題 (機械学習を使うか答えていないか, 確かめに error が
+    # 書きかけの問題 (機械学習を使うか答えていないか, 確認に error が
     # 残る) の判定
     upgraded = ml_quest.upgrade_problem(problem)
     unfinished = ml_quest.get_value(upgraded, "ml.use") is not True or any(
@@ -537,7 +538,7 @@ def progress_of(request: Request, problem_id: str) -> dict[str, Any]:
         )
         return progress
 
-    # 受け渡しの値を作れない問題 (データの分け方の誤りなど) の 422.
+    # 受け渡しの値を作れない問題 (データの分け方のエラーなど) の 422.
     # TypeError と KeyError などは握らず 500
     try:
         ml_quest.handoff(problem)
@@ -560,7 +561,7 @@ def progress_of(request: Request, problem_id: str) -> dict[str, Any]:
                 "ありません (学習・評価の段階で学習してください)", "train"
             )
             return progress
-        # 実験の一覧と既製のモデルの対話の枠は経路で開けないので, 押す
+        # 実験の一覧と既製のモデルのダイアログは経路で開けないので, 押す
         # ボタンの名前を理由に書き, 行き先は段階の頭
         summary = "推論パッケージをまだ作っていません"
         if training and with_bundles:
@@ -608,7 +609,7 @@ def progress_of(request: Request, problem_id: str) -> dict[str, Any]:
         )
         return progress
     # 結果があれば, 最も新しい推論の結果が当てにならないときだけ結果の
-    # 画面へ案内する (済んだと読める帯を出さないため. 読めなければ案内しない)
+    # 画面へ案内する (済んだと読めるバーを出さないため. 読めなければ案内しない)
     summary = f"推論パッケージが {count} 件あります"
     found = done_step(request, linked, origin, policies)
     if found is None:
@@ -632,7 +633,7 @@ def progress_of(request: Request, problem_id: str) -> dict[str, Any]:
 @router.get("/progress")
 def get_progress(request: Request, problem: str) -> dict[str, Any]:
     """
-    殻の段階の並びに出す, 推論の段階の進みを問題の単位で返す関数
+    ML-Studio の段階の並びに出す, 推論の段階の進みを問題の単位で返す関数
 
     読むだけでファイルは動かさない. 動いている処理は無いので running は
     返さない
@@ -642,7 +643,7 @@ def get_progress(request: Request, problem: str) -> dict[str, Any]:
     request: Request
         リクエスト
     problem: str
-        問題の識別子 (置き場の直下のディレクトリの名前)
+        問題の識別子 (保存場所の直下のディレクトリの名前)
 
     Returns
     ----------
@@ -657,7 +658,7 @@ def get_progress(request: Request, problem: str) -> dict[str, Any]:
         問題が無いか識別子の形が違えば 404, 壊れた問題のファイルと読めない
         場所は 422
     """
-    # 読めない場所の 422 (例外の文は出さない) と, 形の誤りの 500
+    # 読めない場所の 422 (例外の文は出さない) と, 形のエラーの 500
     try:
         progress = progress_of(request, problem)
     except (OSError, RuntimeError) as error:

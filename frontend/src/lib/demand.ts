@@ -61,7 +61,7 @@ export const DEMAND_NO_PROBLEM =
 /** 10 進の数の表記 (指数も) */
 const DECIMAL = /^[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?$/
 
-/** 損の欄を読む (商品 1 つあたりの正の数. 省けない). 誤りがあれば problem */
+/** 損の欄を読む (商品 1 つあたりの正の数. 省けない). エラーがあれば problem */
 export function parseCost(
   text: string,
   label: string,
@@ -78,7 +78,7 @@ export function parseCost(
   return { value, problem: null }
 }
 
-/** 発注の数の上限の欄を読む (0 以上の整数. 省けない). 誤りがあれば problem */
+/** 発注の数の上限の欄を読む (0 以上の整数. 省けない). エラーがあれば problem */
 export function parseMaxOrder(text: string): { value: number | null; problem: string | null } {
   const trimmed = text.trim()
   if (!trimmed) return { value: null, problem: '発注の数の上限を書いてください (省けません)' }

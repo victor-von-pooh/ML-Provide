@@ -26,7 +26,7 @@ TOKEN = "test-token"
 @pytest.fixture
 def client(tmp_path: Path) -> TestClient:
     """
-    一時ディレクトリを置き場にしたアプリのクライアントを作る関数
+    一時ディレクトリを保存場所にしたアプリのクライアントを作る関数
 
     Parameters
     ----------
@@ -154,7 +154,7 @@ def test_noise_bundle(tmp_path: Path, client: TestClient) -> None:
     ----------
     None
     """
-    # データセットを省くか空にすると雑音だけの一式 (版 5)
+    # データセットを省くか空にすると雑音だけの一式 (バージョン 5)
     paths = diffusion_files(tmp_path / "model")
     bundle = create_noise(client, paths)
     assert create_noise(client, paths, dataset="")["ok"] is True
@@ -287,7 +287,7 @@ def test_noise_limits(
     detail = client.post(url, json={"count": 1}).json()["detail"]
     assert "大きすぎます" in detail and "[16]" in detail
 
-    # 作るときも, 確かめの 2 件が上限を超える形は作る前に断る
+    # 作るときも, 確認の 2 件が上限を超える形は作る前に断る
     # (int64 であふれる大きな形も)
     monkeypatch.setattr(api_module, "MAX_SAMPLE_VALUES", 40)
     homes = tmp_path / "home" / "bundles"
@@ -353,7 +353,7 @@ def test_noise_limits(
     assert response.status_code == 400
     assert "1 件の形" in response.json()["detail"], response.text
 
-    # 重みが定義と合わない誤りには, 1 件の形の案内を添えない
+    # 重みが定義と合わないエラーには, 1 件の形の案内を添えない
     other = tmp_path / "other.pt"
     torch.save(build_model(head_spec(5), seed=0).state_dict(), other)
     response = client.post("/api/bundles/create", json={
@@ -391,7 +391,7 @@ def test_noise_limits(
     info = client.get("/api/info").json()
     assert info["max_procedure_steps"] == api_module.MAX_PROCEDURE_STEPS
 
-    # 出力の形の誤りなど, 1 件の形でない誤りには案内を添えない
+    # 出力の形のエラーなど, 1 件の形でないエラーには案内を添えない
     response = client.post("/api/bundles/create", json={
         "name": "form", "spec": paths["spec"],
         "weights": paths["weights"],
@@ -561,8 +561,8 @@ def test_text_output_rows(tmp_path: Path, client: TestClient) -> None:
 
 def test_table_output(tmp_path: Path, client: TestClient) -> None:
     """
-    表の出力の雑音だけの一式 (版 7) を登録して推論し, 列の符号化の順の列
-    と型を結果に残し, 表と CSV で返すことを確かめる関数
+    表の出力の雑音だけの一式 (バージョン 7) を登録して推論し, 列の符号化の順の
+    列と型を結果に残し, 表と CSV で返すことを確かめる関数
 
     Parameters
     ----------
@@ -606,7 +606,7 @@ def test_table_output(tmp_path: Path, client: TestClient) -> None:
     assert description["column_output"] is False
 
     # 件数と種で推論すると, 配列を持たない結果で, 列の名前と型を残す (数に
-    # 見える種類の値の型を残す版 3)
+    # 見える種類の値の型を残すバージョン 3)
     response = client.post(f"/api/bundles/{bundle['id']}/predict",
                            json={"count": 3, "seed": 1})
     assert response.status_code == 201, response.text
@@ -635,7 +635,8 @@ def test_table_output(tmp_path: Path, client: TestClient) -> None:
     assert all(isinstance(row["count"], int) for row in rows)
     assert all(isinstance(row["price"], float) for row in rows)
 
-    # 列の型の無い古い結果 (版 1) も, 残した列の名前と型で文字のまま読む
+    # 列の型の無い古い結果 (バージョン 1) も, 残した列の名前と型で
+    # 文字のまま読む
     place = tmp_path / "home" / "results" / result["id"]
     meta = yaml.safe_load((place / "result.yaml").read_text(encoding="utf-8"))
     assert meta["column_types"] == {"shop": "text"}

@@ -3,11 +3,11 @@ import type { RankColumns } from '../api/types'
 /** 利用者ごとに並べる件数の上限 (API の MAX_RANK_K と同じ) */
 export const MAX_RANK_K = 1000
 
-/** 並べるの一式で使えない機能 (出力が利用者ごとの品物の一覧のため) */
+/** ランキングの一式で使えない機能 (出力が利用者ごとの品物の一覧のため) */
 export const RANK_UNSUPPORTED =
   'この推論パッケージは利用者ごとのアイテムの一覧を出すので, 結論は並べた利用者の人数だけです. 結論の決め方と意思決定は数や種類を予測する推論パッケージで使うため, ここでは使えません'
 
-/** 並べるの一式の画面に問題の欄が無い理由 */
+/** ランキングの一式の画面に問題の欄が無い理由 */
 export const RANK_NO_PROBLEM =
   '問題の欄はありません. 並べる件数と反応の表の列は推論パッケージを作るときに問題からコピーしてあります'
 
@@ -50,7 +50,7 @@ export function rankUsers(text: string): string[] {
     .filter((line) => line !== '')
 }
 
-/** 並べる件数の欄の誤り (空は一式の既定) */
+/** 並べる件数の欄のエラー (空は一式の既定) */
 export function rankKProblem(text: string): string | null {
   const value = text.trim()
   if (!value) return null

@@ -7,7 +7,7 @@ export const SCORE_LABELS: Record<string, string> = {
   distance: '学習用の正常の行の中心からの距離',
 }
 
-/** 人の確かめの判断の日本語の名前 */
+/** 人の確認の判断の日本語の名前 */
 export const JUDGMENT_LABELS: Record<string, string> = {
   anomaly: '異常',
   normal: '正常',
@@ -20,7 +20,7 @@ export const EVALUATION_SPLITS: Record<string, string> = {
   unlabeled: '正解なし',
 }
 
-/** 人の確かめに回す件数の上限の上限 (API の MAX_CAPACITY と同じ. 待ち行列を 1 度に返すため) */
+/** 人の確認に回す件数の上限の上限 (API の MAX_CAPACITY と同じ. 待ち行列を 1 度に返すため) */
 export const MAX_CAPACITY = 1000
 
 /** 異常の度合いの一式で使えないものの文 */
@@ -34,7 +34,7 @@ export const ANOMALY_NO_PROBLEM =
 /** 確かめた人の名前を覚えるブラウザの鍵 */
 const REVIEWER_KEY = 'ml-provide:reviewer'
 
-/** 件数の上限の欄の誤り (無ければ null) */
+/** 件数の上限の欄のエラー (無ければ null) */
 export function capacityProblem(text: string): string | null {
   const value = text.trim()
   if (!/^\d+$/.test(value) || Number(value) < 1 || Number(value) > MAX_CAPACITY)
@@ -75,7 +75,7 @@ export function saveReviewer(name: string): void {
   }
 }
 
-/** 確かめた人の名前の欄の誤り (無ければ null. 空と改行は ML-Inference も断る) */
+/** 確かめた人の名前の欄のエラー (無ければ null. 空と改行は ML-Inference も断る) */
 export function reviewerProblem(name: string): string | null {
   if (!name.trim()) return '確認した人の名前を書いてください'
   if (name.trim().length > 80) return '確認した人の名前は 80 文字までにしてください'

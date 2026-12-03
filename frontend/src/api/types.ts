@@ -15,7 +15,7 @@ export interface Listing {
   truncated: boolean
 }
 
-/** 値の帯 (最後の帯は上限無し) */
+/** 値の区分 (最後の区分は上限無し) */
 export interface Band {
   label: string
   upper?: number | null
@@ -73,12 +73,12 @@ export interface Description {
   /** 目的の列の過去の値を使う回帰と予測の一式か (何段も先まで予測できるか) */
   forecastable?: boolean
   check: RunCheck | null
-  /** 外れ方の記録の要約 (意思決定の前提) */
+  /** 予測誤差の記録の要約 (意思決定の前提) */
   uncertainty?: UncertaintySummary | null
   notes: string[]
-  /** 一式の形の版 (版 3 から受け持ちと出力の形を持つ) */
+  /** 一式の形のバージョン (バージョン 3 から役割と出力の形を持つ) */
   format_version?: number | null
-  /** 受け持ち (predict, generate, rank, group, effect. 版 2 までは predict) */
+  /** 役割 (predict, generate, rank, group, effect. バージョン 2 までは predict) */
   role?: string
   /** 出力の形と形ごとの欄 */
   output?: OutputInfo
@@ -92,23 +92,23 @@ export interface Description {
   pretrained?: PretrainedRecord[]
   /** 出どころから読んだ重みの警告 (モデルを組み立てた後に出る) */
   pretrained_warnings?: string[]
-  /** 版 2 のデータセットの一式 (版 4) の 1 件の扱い */
+  /** バージョン 2 のデータセットの一式 (バージョン 4) の 1 件の扱い */
   items?: ItemsInfo | null
-  /** 既製のモデルの一式 (版 6) の出どころ, 前処理, ライセンスと重みの置き場 */
+  /** 既製のモデルの一式 (バージョン 6) の出どころ, 前処理, ライセンスと重みの保存場所 */
   ready?: ReadyInfo | null
-  /** 並べるの一式 (版 8) の番号の表と索引の大きさ, 件数の既定, 反応の表の列 */
+  /** ランキングの一式 (バージョン 8) の番号の表と索引の大きさ, 件数の既定, 反応の表の列 */
   rank?: RankInfo | null
-  /** 群分けの一式 (版 9) の群の数, 群を作る列, 学習の群の安定性と群の要約 */
+  /** 群分けの一式 (バージョン 9) の群の数, 群を作る列, 学習の群の安定性と群の要約 */
   group?: GroupInfo | null
-  /** 異常の度合いの一式 (版 11) の度合いの決め方, 列, 件数の上限, 正常の行の分布, 実験の評価 */
+  /** 異常の度合いの一式 (バージョン 11) の度合いの決め方, 列, 件数の上限, 正常の行の分布, 実験の評価 */
   anomaly?: AnomalyInfo | null
-  /** 効果の一式 (版 12 と 18) の効果の決め方, 列, 配る数の上限, 学習用の行の効果の分布, 実験の評価と Qini の曲線 */
+  /** 効果の一式 (バージョン 12 と 18) の効果の決め方, 列, 配る数の上限, 学習用の行の効果の分布, 実験の評価と Qini の曲線 */
   uplift?: UpliftInfo | null
-  /** 値段の一式 (版 13) の列, 値段の候補と変える幅の上限, 学習用の分割の要約, 実験の評価 */
+  /** 値段の一式 (バージョン 13) の列, 値段の候補と変える幅の上限, 学習用の分割の要約, 実験の評価 */
   price?: PriceInfo | null
-  /** 需要の一式 (版 14) の列, 先の期間, 学んだ水準, 発注の損と上限, 学習用の分割の要約, 実験の評価 */
+  /** 需要の一式 (バージョン 14) の列, 先の期間, 学んだ水準, 発注の損と上限, 学習用の分割の要約, 実験の評価 */
   demand?: DemandInfo | null
-  /** 検索の一式 (版 15) の索引の大きさ, 返す件数の既定, 待ち時間の上限, 骨組みの評価 */
+  /** 検索の一式 (バージョン 15) の索引の大きさ, 返す件数の既定, 待ち時間の上限, 骨組みの評価 */
   search?: SearchInfo | null
 }
 
@@ -577,7 +577,7 @@ export interface AnomalyInfo {
   score: string
   /** 度合いに使う列 (前処理の後の列) */
   features: string[]
-  /** 行の id の列 (人の確かめの記録が行を指す) */
+  /** 行の id の列 (人の確認の記録が行を指す) */
   id: string
   /** 人が 1 回に確かめる件数の上限 */
   capacity: number
@@ -630,10 +630,10 @@ export interface TriageSummary {
   left_beyond: number
 }
 
-/** 人の確かめの判断 */
+/** 人の確認の判断 */
 export type Judgment = 'anomaly' | 'normal'
 
-/** 人の確かめに回した 1 行 (GET /api/results/{id}/queue) */
+/** 人の確認に回した 1 行 (GET /api/results/{id}/queue) */
 export interface ReviewQueueRow {
   row: number
   /** 記録に使う行の id (id の列の無い結果は行の位置. id の値の欠けた行は null) */
@@ -649,18 +649,18 @@ export interface ReviewQueueRow {
   reviewed_at: string | null
 }
 
-/** 人の確かめの待ち行列 */
+/** 人の確認の待ち行列 */
 export interface ReviewQueue {
   /** 行の id の列 (無ければ null) */
   id: string | null
-  /** 人の確かめに回す件数の上限 (振り分けていなければ null) */
+  /** 人の確認に回す件数の上限 (振り分けていなければ null) */
   capacity: number | null
-  /** 人の確かめを使えない理由 (行の id の重なり. 使えれば null で, 理由があれば rows は空) */
+  /** 人の確認を使えない理由 (行の id の重なり. 使えれば null で, 理由があれば rows は空) */
   problem?: string | null
   rows: ReviewQueueRow[]
 }
 
-/** 人の確かめの記録の 1 件 (ML-Inference の reviews.csv の 1 行) */
+/** 人の確認の記録の 1 件 (ML-Inference の reviews.csv の 1 行) */
 export interface ReviewRecord {
   id: string
   judgment: string
@@ -682,7 +682,7 @@ export interface ClusterRow {
   [column: string]: number | string | null
 }
 
-/** 学習の群の安定性 (実験の group_stability の行の写しと, 比べる相手の名前とエポック) */
+/** 学習の群の安定性 (実験の group_stability の行のコピーと, 比べる相手の名前とエポック) */
 export interface ClusterStability {
   k: number
   /** seed (種を変えて作り直す) か sample (標本を変えて作り直す) */
@@ -706,7 +706,7 @@ export interface GroupInfo {
   k: number
   /** 群を作る列 (群の要約の列の順) */
   columns: string[]
-  /** 符号化した行の幅 (既製の埋め込みの群分けの一式 (版 10) は列を符号化しないので null) と埋め込みの幅 */
+  /** 符号化した行の幅 (既製の埋め込みの群分けの一式 (バージョン 10) は列を符号化しないので null) と埋め込みの幅 */
   features: number | null
   width: number
   /** 実験の群の割り当ての表の行を見分ける列 (行の番号なら null) */
@@ -718,7 +718,7 @@ export interface GroupInfo {
   summary: ClusterRow[]
   /** 学習の表を一式で割り当て直した一致 (学習の表を渡して作った場合だけ) */
   check: { rows: number; agreement: number } | null
-  /** 群の中心から遠い行の上限 (版 16 と 17 だけ) */
+  /** 群の中心から遠い行の上限 (バージョン 16 と 17 だけ) */
   far?: GroupFar | null
 }
 
@@ -778,9 +778,9 @@ export interface GroupingInfo {
   learned: ClusterRow[]
   /** 推論した表で値が全て文字だった元の列 (読み直すときに文字で読む) */
   texts?: string[]
-  /** 一式の群の中心から遠い行の上限の写し (版 16 と 17 の一式の結果だけ) */
+  /** 一式の群の中心から遠い行の上限のコピー (バージョン 16 と 17 の一式の結果だけ) */
   far?: GroupFar
-  /** 推論した写真の縮小画像を読める印 (既製の埋め込みの群分けの一式の結果だけ) */
+  /** 推論した写真の縮小画像を読める目印 (既製の埋め込みの群分けの一式の結果だけ) */
   photos?: boolean
 }
 
@@ -791,7 +791,7 @@ export interface RankColumns {
   reaction?: string | null
 }
 
-/** 並べるの一式の rank の欄 */
+/** ランキングの一式の rank の欄 */
 export interface RankInfo {
   users: number
   items: number
@@ -802,7 +802,7 @@ export interface RankInfo {
   columns: RankColumns
 }
 
-/** 並べるの結果の Recall@K と NDCG (正解の反応の表を渡した場合) */
+/** ランキングの結果の Recall@K と NDCG (正解の反応の表を渡した場合) */
 export interface RankMetrics {
   /** 数えた利用者 (正解のある利用者) の数 */
   users: number
@@ -811,7 +811,7 @@ export interface RankMetrics {
   ndcg: number
 }
 
-/** 並べるの結果に残した, 件数, 除いたか, 使った表と評価 */
+/** ランキングの結果に残した, 件数, 除いたか, 使った表と評価 */
 export interface RankingInfo {
   k: number
   excluded: boolean
@@ -861,7 +861,7 @@ export interface ReadyInfo {
 export interface ReadyPreview {
   library: string
   model: string
-  /** 版の決まった重みの名前 (DEFAULT は直した名前) */
+  /** バージョンの決まった重みの名前 (DEFAULT は直した名前) */
   weights: string
   classes: string[]
   input: string | null
@@ -880,12 +880,12 @@ export interface ReadyCreateBody {
   sha256?: string | null
 }
 
-/** 版 4 の一式の 1 件の扱い (学習のスクリプトと同じ扱いを推論でかける) */
+/** バージョン 4 の一式の 1 件の扱い (学習のスクリプトと同じ扱いを推論でかける) */
 export interface ItemsInfo {
   /** モデルに渡す入力の項目の名前と種類 (image, capture, point_cloud) */
   input: string
   input_kind?: string | null
-  /** 正解の項目 (一式の確かめで使う) */
+  /** 正解の項目 (一式の確認で使う) */
   target: string | null
   /** 扱い方 (image, capture_points, points) */
   prepare: string
@@ -897,20 +897,20 @@ export interface ItemsInfo {
   restore: string | null
 }
 
-/** 書き出しでかけた中身の手順 (ML-EDA の版 3 の項目の steps. op と引数) */
+/** 書き出しでかけた中身の手順 (ML-EDA のバージョン 3 の項目の steps. op と引数) */
 export interface ItemStep {
   op: string
   [key: string]: unknown
 }
 
-/** データセットの説明 (一式を作る画面で, ファイルの組 (版 2 と版 3) の項目を見せるため) */
+/** データセットの説明 (一式を作る画面で, ファイルの組 (バージョン 2 とバージョン 3) の項目を見せるため) */
 export interface DatasetDescription {
   path: string
   format_version: number
   name?: string | null
   role?: string | null
   target?: { kind: string | null; entries: string[]; origin: TargetOrigin | null }
-  /** 項目 (points は点を選ぶ数が要る入力の種類か, steps は版 3 の中身の手順) */
+  /** 項目 (points は点を選ぶ数が要る入力の種類か, steps はバージョン 3 の中身の手順) */
   entries?: {
     name: string
     kind: string
@@ -959,7 +959,7 @@ export interface TableColumn {
   categories?: number
 }
 
-/** 正解の出どころ (ML-EDA の版 2 の target.origin) */
+/** 正解の出どころ (ML-EDA のバージョン 2 の target.origin) */
 export interface TargetOrigin {
   type: 'process' | 'annotation' | 'measurement' | 'synthetic' | 'unknown' | string
   name?: string | null
@@ -997,7 +997,7 @@ export interface PretrainedRecord {
   keys?: number | null
 }
 
-/** 外れ方の記録の要約 (split は valid, train, recent (渡した実績)) */
+/** 予測誤差の記録の要約 (split は valid, train, recent (渡した実績)) */
 export interface UncertaintySummary {
   split: string | null
   rows: number | null
@@ -1007,10 +1007,10 @@ export interface UncertaintySummary {
   ece: number | null
   /** 一式を作ったときの記録に戻せるか */
   restorable?: boolean
-  /** 段ごとの外れ方を測った段の数と, 測れた最も先の段 (0 は測れていない) */
+  /** 段ごとの予測誤差を測った段の数と, 測れた最も先の段 (0 は測れていない) */
   horizon?: number | null
   steps_measured?: number
-  /** 外れ方を種類ごとに測った列と種類の数 (測っていなければ null) */
+  /** 予測誤差を種類ごとに測った列と種類の数 (測っていなければ null) */
   groups?: { column: string | null; count: number } | null
 }
 
@@ -1032,7 +1032,7 @@ export interface Bundle {
   path: string
   managed: boolean
   added_at: string
-  /** 学習の実験の中から置き場に写した一式の, 写した元 */
+  /** 学習の実験の中から保存場所に写した一式の, 写した元 */
   copied_from?: string
   /** 見本の一式の, 推論を試す新しいデータ */
   sample_input?: string
@@ -1047,9 +1047,9 @@ export interface Bundle {
   model_loaded?: boolean
   /** 問題の設定の欄を出すか (一式の種類から API が決める) */
   uses_problem?: boolean
-  /** 写真 1 枚を受け付けるか (画像の分類の一式. 殻のスマホ用の API が使う) */
+  /** 写真 1 枚を受け付けるか (画像の分類の一式. ML-Studio のスマホ用の API が使う) */
   accepts_photo?: boolean
-  /** つないだ問題が置き場の <識別子>/problem.yaml なら識別子 (一覧だけ. 殻で選んだ問題で絞る) */
+  /** つないだ問題が保存場所の <識別子>/problem.yaml なら識別子 (一覧だけ. ML-Studio で選んだ問題で絞る) */
   problem_id?: string | null
   /** 出どころ (登録の場所か写した元) を出力先に持つプロジェクトを記録した問題の識別子 (一覧だけ) */
   problem_ids?: string[]
@@ -1057,7 +1057,7 @@ export interface Bundle {
   problem_note?: string | null
 }
 
-/** 殻で選んだ問題を, 学習の結果から作る一式につなげるか */
+/** ML-Studio で選んだ問題を, 学習の結果から作る一式につなげるか */
 export interface ProjectProblem {
   usable: boolean
   reason: string | null
@@ -1081,7 +1081,7 @@ export interface StageProgress {
   summary: string
   /** 戻る段階の鍵 (`blocked` は `train` か `problem`, `stale` は `problem`, 他は null) */
   back: 'train' | 'problem' | null
-  /** 次の 1 手 (殻が「次の 1 手」に出す. 無ければ null か省く) */
+  /** 次の 1 手 (ML-Studio が「次の 1 手」に出す. 無ければ null か省く) */
   next?: StageNext | null
 }
 
@@ -1107,7 +1107,7 @@ export interface Counts {
   skipped: number
   /** 判断ごとの件数 (列の出力でない一式の件数だけの結論には無い) */
   decisions?: DecisionCount[]
-  /** 並べるの結果の, 利用者ごとに並べた件数と前に反応した品物を除いたか (rows は利用者の数) */
+  /** ランキングの結果の, 利用者ごとに並べた件数と前に反応した品物を除いたか (rows は利用者の数) */
   k?: number
   excluded?: boolean
   /** 群分けの結果の学習の群の安定性 (群の要約は Summary の groups. 群分けでは ClusterRow の並び) */
@@ -1123,7 +1123,7 @@ export interface Summary extends Counts {
   groups?: (Counts & { group: string })[]
 }
 
-/** 予測を正解の列と比べた確かめ (分類は正解率, 量は平均絶対誤差. 基準はいつも最も多い答えか平均を答えた値) */
+/** 予測を正解の列と比べた確認 (分類は正解率, 量は平均絶対誤差. 基準はいつも最も多い答えか平均を答えた値) */
 export interface ResultCheck {
   metric: 'accuracy' | 'mae'
   value: number
@@ -1175,9 +1175,9 @@ export interface Result {
   backtest?: Backtest | null
   /** 入力に目的の列があったか (たどり直せるか) */
   has_target?: boolean
-  /** 正解の列と比べた確かめ (正解の列が無いか比べられない結果は null か無い) */
+  /** 正解の列と比べた確認 (正解の列が無いか比べられない結果は null か無い) */
   check?: ResultCheck | null
-  /** 確かめを数えた結果か (数える前に作った結果は偽. 数えて比べられなかった結果は真で check が null) */
+  /** 確認を数えた結果か (数える前に作った結果は偽. 数えて比べられなかった結果は真で check が null) */
   check_counted?: boolean
   /** 頭の 3 行の要約 (要約を持たない結果は null. 確かさは元の実験の判定にそろえる) */
   brief?: Brief | null
@@ -1186,7 +1186,7 @@ export interface Result {
   /** 元の実験を作ったジョブの識別子 (元の実験をたどれない結果と, 識別子の無い実験から作った結果は null) */
   job?: string | null
   explanation?: Explanation | null
-  /** 結果の形の版 (表に収まらない中身があれば 2) */
+  /** 結果の形のバージョン (表に収まらない中身があれば 2) */
   format_version?: number
   role?: string
   output_form?: string | null
@@ -1208,7 +1208,7 @@ export interface Result {
   } | null
   /** 表の出力の結果の列 (列の符号化の順. 他の結果は無いか null) */
   table_columns?: TableColumn[] | null
-  /** 並べるの結果の件数, 使った表, Recall@K と NDCG */
+  /** ランキングの結果の件数, 使った表, Recall@K と NDCG */
   ranking?: RankingInfo | null
   /** 群分けの結果の群を作る列と学習のときの群の要約 */
   grouping?: GroupingInfo | null
@@ -1225,7 +1225,7 @@ export interface Result {
   demand?: DemandQuantiles | null
   /** 検索の結果の件数, 索引, 待ち時間, 評価 */
   search?: SearchResultInfo | null
-  /** 画像の分類の写真 1 枚の結果の, 確からしさの大きい順の種類 (5 つまで. 他の結果は null) */
+  /** 画像の分類の写真 1 枚の結果の, 確率の大きい順の種類 (5 つまで. 他の結果は null) */
   top_classes?: { name: string; probability: number }[] | null
 }
 
@@ -1363,7 +1363,7 @@ export interface ProcedureEntry {
   defaults?: Record<string, unknown>
 }
 
-/** ML-Inference の版と, 画面で使う登録簿と上限 */
+/** ML-Inference のバージョンと, 画面で使う登録簿と上限 */
 export interface AppInfo {
   version: string
   rule_keys: string[]
@@ -1396,7 +1396,7 @@ export interface BundleCreateBody {
   inputs?: Record<string, InputSource> | null
   output?: string | null
   kind?: string | null
-  /** 中心と幅か, 学習用の分割の平均と標準偏差 (train) */
+  /** 引く値と割る値 (center, scale) か, 学習用の分割の平均と標準偏差 (train) */
   target_scale?: { center: number; scale: number } | 'train' | null
   conclusion?: Rules | null
   copy_weights: boolean
@@ -1405,13 +1405,13 @@ export interface BundleCreateBody {
   /** 出力の形ごとの欄 (分布の水準 quantiles, 領域のクラスの名前 classes, 1 件の形 shape) */
   output_options?: Record<string, unknown> | null
   procedure?: Procedure | null
-  /** 版 2 のデータセットの 1 件の扱い (省いた欄はデータセットから) */
+  /** バージョン 2 のデータセットの 1 件の扱い (省いた欄はデータセットから) */
   items?: { input?: string; options?: Record<string, number> } | null
-  /** 作った一式につなぐ問題の識別子 (殻で選んだ問題. つなげなければつながずに作る) */
+  /** 作った一式につなぐ問題の識別子 (ML-Studio で選んだ問題. つなげなければつながずに作る) */
   problem?: string | null
 }
 
-/** 外れ方の測り直し (確かめるだけか, 一式に反映したか) */
+/** 予測誤差の測り直し (確かめるだけか, 一式に反映したか) */
 export interface Remeasure {
   rows: number
   before: { coverage?: Record<'80' | '90', number>; ece?: number }
@@ -1425,17 +1425,17 @@ export interface Remeasure {
 export interface LinkedProblem {
   name: string
   path: string
-  /** 問題の設定のファイルの中身の印 (変わったら既定を読み直す) */
+  /** 問題の設定のファイルの中身のハッシュ値 (変わったら既定を読み直す) */
   version: string
   created_at: string
-  /** 機械学習の受け持ちの名前 (作る, 正解の種類は画像 など) */
+  /** 機械学習の役割の名前 (作る, 正解の種類は画像 など) */
   role: string
   /**
-   * 推論の結論を扱う受け持ちか (列の予測だけ). 扱わない受け持ちは意思決定が null で,
+   * 推論の結論を扱う役割か (列の予測だけ). 扱わない役割は意思決定が null で,
    * 結論の決め方は一式の既定値のまま
    */
   handled: boolean
-  /** 意思決定 (意思決定しない問題の設定と, 扱わない受け持ちは null) */
+  /** 意思決定 (意思決定しない問題の設定と, 扱わない役割は null) */
   decision: Decision | null
   /** 一式の既定値に問題の設定の値を重ねた結論の決め方 */
   conclusion: Rules
@@ -1467,19 +1467,19 @@ export interface TestSplit {
 export interface ProblemState {
   /** つないだ場所 (つないでいなければ null) */
   path: string | null
-  /** つないだ場所が問題の設定の置き場の `<識別子>/problem.yaml` なら識別子 (他は null) */
+  /** つないだ場所が問題の設定の保存場所の `<識別子>/problem.yaml` なら識別子 (他は null) */
   problem_id: string | null
   linked: LinkedProblem | null
   /** つないだ問題の設定を読めない理由 */
   error: string | null
   /**
-   * つないでいない一式の, 上のディレクトリで見つけた候補 (元の場所を持つ写しなら元).
-   * 上に無ければ殻で選んだ問題
+   * つないでいない一式の, 上のディレクトリで見つけた候補 (元の場所を持つコピーなら元).
+   * 上に無ければ ML-Studio で選んだ問題
    */
   hint: string | null
-  /** 候補が元の問題の設定か, 学習の時点の写しかを伝える文 */
+  /** 候補が元の問題の設定か, 学習の時点のコピーかを伝える文 */
   hint_note: string | null
-  /** 候補が殻で選んだ問題か (一式の上に候補が無い場合) */
+  /** 候補が ML-Studio で選んだ問題か (一式の上に候補が無い場合) */
   hint_project: boolean
 }
 
@@ -1491,7 +1491,7 @@ export interface ExperimentRow {
   project: string
   /** プロジェクトを記録した問題の設定の名前 */
   problem: string
-  /** プロジェクトを記録した問題の設定の識別子 (置き場のディレクトリの名前) */
+  /** プロジェクトを記録した問題の設定の識別子 (保存場所のディレクトリの名前) */
   problem_ids: string[]
   /** 識別子ごとの問題の設定の名前 (`problem` は最初の問題の名前なので, 選んだ問題の名前はここから引く) */
   problems: { id: string; name: string }[]
@@ -1544,7 +1544,7 @@ export interface PolicyExperimentRow extends Omit<ExperimentRow, 'bundle_id' | '
 }
 
 export interface ExperimentList<Row = ExperimentRow> {
-  /** 探した問題の設定の置き場 (ML-Pathfinder) */
+  /** 探した問題の設定の保存場所 (ML-Pathfinder) */
   problems: string
   /** 見たプロジェクトの数 */
   projects: number
@@ -1592,7 +1592,7 @@ export interface Policy {
   unused_keys: string[] | null
 }
 
-/** 観測のファイルでまとめて決めた方策の結果 (置き場の policy_results) */
+/** 観測のファイルでまとめて決めた方策の結果 (保存場所の policy_results) */
 export interface PolicyResult {
   id: string
   policy_id: string

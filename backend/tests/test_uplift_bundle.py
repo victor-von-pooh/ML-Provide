@@ -19,7 +19,7 @@ TOKEN = "test-token"
 
 def load_maker() -> ModuleType:
     """
-    画面の通しのテストが使う, 効果の見積もりの実験と一式を作るスクリプトを
+    画面の E2E テストが使う, 効果の見積もりの実験と一式を作るスクリプトを
     読む関数
 
     Parameters
@@ -44,7 +44,7 @@ def load_maker() -> ModuleType:
 @pytest.fixture
 def client(tmp_path: Path) -> TestClient:
     """
-    一時ディレクトリを置き場にしたアプリのクライアントを作る関数
+    一時ディレクトリを保存場所にしたアプリのクライアントを作る関数
 
     Parameters
     ----------
@@ -104,7 +104,7 @@ def test_uplift_bundle(client: TestClient, uplift_files: Path) -> None:
     ----------
     None
     """
-    # 版 12 の一式の登録. 説明の効果の欄と, 読まない問題の設定
+    # バージョン 12 の一式の登録. 説明の効果の欄と, 読まない問題の設定
     bundle = register(client, uplift_files / "bundle")
     description = bundle["description"]
     assert (description["kind"], description["format_version"]) == (
@@ -171,7 +171,7 @@ def test_uplift_bundle(client: TestClient, uplift_files: Path) -> None:
     again = client.get(f"/api/results/{result['id']}").json()
     assert again["uplift"] == result["uplift"]
 
-    # 一式の Qini の曲線の値のままの写し
+    # 一式の Qini の曲線の値のままのコピー
     found = ml_inference.describe_bundle(
         ml_inference.load_bundle(uplift_files / "bundle")
     )["uplift"]
@@ -246,7 +246,7 @@ def test_uplift_measured(client: TestClient, uplift_files: Path) -> None:
 def test_uplift_refusals(client: TestClient, uplift_files: Path) -> None:
     """
     効果の一式に, 配る判断でない意思決定, 結論の決め方, 何段も先の予測,
-    並べるの欄を渡すと断り, 列の出力と異常の度合いだけの機能も断ることを
+    ランキングの欄を渡すと断り, 列の出力と異常の度合いだけの機能も断ることを
     確かめる関数
 
     Parameters
@@ -291,7 +291,7 @@ def test_uplift_refusals(client: TestClient, uplift_files: Path) -> None:
     assert response.status_code == 201, response.text
     assert response.json()["decision"]["summary"]["budget"] == 100_000
 
-    # 結論の出し直し, 決め直し, たどり直しと人の確かめは使えない
+    # 結論の出し直し, 決め直し, たどり直しと人の確認は使えない
     result = client.post(url, json={"source": table}).json()
     for name, body in (("conclude", {"rules": {}}),
                        ("decide", {"decision": None}), ("backtest", None)):
@@ -351,7 +351,7 @@ def single_files(tmp_path_factory: pytest.TempPathFactory) -> Path:
     Returns
     ----------
     work: Path
-        experiment (実験), bundle (版 18 の一式), customers.csv,
+        experiment (実験), bundle (バージョン 18 の一式), customers.csv,
         trial.csv を持つディレクトリ
     """
     # 学習は数秒かかるので, このファイルのテストで 1 度だけ
@@ -363,7 +363,7 @@ def single_files(tmp_path_factory: pytest.TempPathFactory) -> Path:
 
 def test_s_learner_bundle(client: TestClient, single_files: Path) -> None:
     """
-    S-learner の効果の一式 (版 18) を登録して推論し, 効果の上位から配る
+    S-learner の効果の一式 (バージョン 18) を登録して推論し, 効果の上位から配る
     結論と, 結果に写す効果の決め方を確かめる関数
 
     Parameters
@@ -377,7 +377,7 @@ def test_s_learner_bundle(client: TestClient, single_files: Path) -> None:
     ----------
     None
     """
-    # 版 18 の一式の登録. 入力は見積もりに使う列と処置の列, 出力は 1 つ
+    # バージョン 18 の一式の登録. 入力は見積もりに使う列と処置の列, 出力は 1 つ
     bundle = register(client, single_files / "bundle")
     description = bundle["description"]
     assert (description["kind"], description["format_version"]) == (
@@ -445,13 +445,13 @@ def test_s_learner_experiment(
     single_files: Path
         一式を持つディレクトリ
     monkeypatch: pytest.MonkeyPatch
-        ML-Pathfinder の置き場の差し替え
+        ML-Pathfinder の保存場所の差し替え
 
     Returns
     ----------
     None
     """
-    # 記録したプロジェクトの実験の中の, 版 18 の一式 (inference)
+    # 記録したプロジェクトの実験の中の, バージョン 18 の一式 (inference)
     project = tmp_path / "project"
     run = project / "outputs" / "coupons" / "2026-01-02" / "09-00-00"
     shutil.copytree(single_files / "bundle", run / "inference")

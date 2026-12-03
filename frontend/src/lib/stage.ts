@@ -1,9 +1,9 @@
 import { createContext, useContext } from 'react'
 
-/** 段階の鍵 (殻の段階の並びと同じ) */
+/** 段階の鍵 (ML-Studio の段階の並びと同じ) */
 export type StageKey = 'problem' | 'data' | 'model' | 'train' | 'infer'
 
-/** 段階の名前 (殻の言葉の表の名前) */
+/** 段階の名前 (ML-Studio の言葉の表の名前) */
 export const STAGE_NAMES: Record<StageKey, string> = {
   problem: '問題の設定',
   data: 'データの分析',
@@ -12,13 +12,13 @@ export const STAGE_NAMES: Record<StageKey, string> = {
   infer: '推論',
 }
 
-/** 根の部品が受け取った, 殻とのやり取り (単独では選びを持たず, 知らせはどこにも届かない) */
+/** ルートの部品が受け取った, ML-Studio とのやり取り (単独では選びを持たず, 知らせはどこにも届かない) */
 export interface StageValue {
-  /** 殻で選んだ問題の識別子 (null は選んでいない) */
+  /** ML-Studio で選んだ問題の識別子 (null は選んでいない) */
   project: string | null
-  /** 部品の中で置き場の別の問題の設定をつないだときに, その識別子で呼ぶ */
+  /** 部品の中で保存場所の別の問題の設定をつないだときに, その識別子で呼ぶ */
   onProjectChange: (project: string | null) => void
-  /** 殻の下に載せたか (アプリの名前と明暗の切り替えを出さない) */
+  /** ML-Studio に載せたか (アプリの名前とライトモードとダークモードの切り替えを出さない) */
   embedded: boolean
   /** 段階をまたいで移ってほしいときに呼ぶ (単独では無い) */
   onStageChange?: (stage: StageKey) => void
@@ -35,7 +35,7 @@ export const StageContext = createContext<StageValue>({
   onProgressChange: () => {},
 })
 
-/** 根の部品が受け取った, 殻とのやり取りを使う */
+/** ルートの部品が受け取った, ML-Studio とのやり取りを使う */
 export function useStage(): StageValue {
   return useContext(StageContext)
 }

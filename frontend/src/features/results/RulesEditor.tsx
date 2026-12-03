@@ -5,7 +5,7 @@ import type { RulesForm } from '../../lib/rules'
 
 const field = 'h-8 rounded-lg border border-line bg-surface px-2 text-sm'
 
-/** 結論の決め方の編集 (分類は保留と陽性, 回帰と予測は値の帯. どちらもまとめる列) */
+/** 結論の決め方の編集 (分類は保留と陽性, 回帰と予測は値の区分. どちらもまとめる列) */
 export function RulesEditor({
   form,
   onChange,
@@ -160,7 +160,7 @@ export function RulesEditor({
             className="mt-1"
             onClick={() =>
               set({
-                // 新しい帯は最後の手前に (最後は上限無しのまま)
+                // 新しい区分は最後の手前に (最後は上限無しのまま)
                 bands:
                   form.bands.length === 0
                     ? [

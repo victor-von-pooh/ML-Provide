@@ -223,7 +223,7 @@ describe('グループ分けの結果どうしの比べ', () => {
     const title = '結果 1 からの割合の差'
     expect(find(sections, title, 'グループ 0')?.values).toEqual([null, '+25.0 ポイント (増えた)'])
     expect(find(sections, title, 'グループ 1')?.values).toEqual([null, '-5.0 ポイント (減った)'])
-    // 差が無い群は違う印を付けない
+    // 差が無い群は違う目印を付けない
     const same = compareSections([clusterBase, { ...clusterBase, id: 'g3' }])
     expect(find(same, title, 'グループ 0')?.differs).toBe(false)
   })

@@ -17,7 +17,7 @@ from ml_inference import PROCEDURES, procedure_options
 # 自作の手順を登録するモジュールを書く環境変数 (, で区切る)
 PROCEDURES_ENV = "ML_PROVIDE_PROCEDURES"
 
-# 起動の設定の書き方 (誤りの文に添える案内)
+# 起動の設定の書き方 (エラーメッセージに添える案内)
 SETTING_HINT = (
     "自作の手順なら, 登録するモジュールを起動の設定 (ml-provide の "
     f"--procedures か環境変数 {PROCEDURES_ENV}) に足してから起動し直して"
@@ -130,7 +130,7 @@ def load_module(name: str) -> None:
         importlib.import_module(name)
     except Exception as error:
         # 途中で止まったモジュールの手順の除去 (同じプロセスで直して読み
-        # 直したときに, 既にある名前の誤りにならないように). 止まった
+        # 直したときに, 既にある名前のエラーにならないように). 止まった
         # モジュールは sys.modules から外れる. そのモジュールが読んで読み
         # 終えた別のモジュールは sys.modules に残り, 読み直しで import
         # し直さないので, その手順は残すこと

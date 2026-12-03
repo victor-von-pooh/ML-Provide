@@ -28,12 +28,12 @@ from ml_provide.store import Store
 
 router = APIRouter()
 
-# 方策の結果を置くディレクトリ (置き場の中) と, 中のファイル
+# 方策の結果を置くディレクトリ (保存場所の中) と, 中のファイル
 RESULTS_DIR = "policy_results"
 META_FILE = "policy_result.yaml"
 ACTIONS_FILE = "actions.csv"
 
-# 方策の結果の形の版 (このアプリの置き場の中だけで読む)
+# 方策の結果の形のバージョン (このアプリの保存場所の中だけで読む)
 POLICY_RESULT_VERSION = 1
 
 # 1 つのファイルで決める観測の数の上限と, 値の数の上限 (1 件ずつ方策を
@@ -70,12 +70,12 @@ def results_root(store: Store) -> Path:
     Parameters
     ----------
     store: Store
-        置き場
+        保存場所
 
     Returns
     ----------
     path: Path
-        置き場の policy_results
+        保存場所の policy_results
     """
     path = store.home / RESULTS_DIR
 
@@ -89,7 +89,7 @@ def result_place(store: Store, result_id: str) -> Optional[Path]:
     Parameters
     ----------
     store: Store
-        置き場
+        保存場所
     result_id: str
         方策の結果の id
 
@@ -98,7 +98,7 @@ def result_place(store: Store, result_id: str) -> Optional[Path]:
     place: Optional[Path]
         結果のディレクトリ (無い, id の形が違う場合は None)
     """
-    # id は英数字とハイフンだけ (置き場の外を指せないように)
+    # id は英数字とハイフンだけ (保存場所の外を指せないように)
     if not result_id or not all(c.isalnum() or c == "-" for c in result_id):
         return None
     place = results_root(store) / result_id
@@ -125,7 +125,7 @@ def read_meta(place: Path) -> dict[str, Any]:
     Raises
     ----------
     ValueError
-        壊れている場合と, 知らない新しい版の場合
+        壊れている場合と, 知らない新しいバージョンの場合
     """
     meta = yaml.safe_load((place / META_FILE).read_text(encoding="utf-8"))
     if not isinstance(meta, dict):
@@ -251,9 +251,10 @@ def npy_header(path: Path) -> tuple[tuple[int, ...], np.dtype]:
     Raises
     ----------
     ValueError
-        .npy の形式でない場合と, 読めない版の場合
+        .npy の形式でない場合と, 読めないバージョンの場合
     """
-    # 版 1 と 2 のヘッダ (版 3 は文字の名前の構造の型にだけ使う)
+    # バージョン 1 と 2 のヘッダ (バージョン 3 は文字の名前の構造の
+    # 型にだけ使う)
     readers = {(1, 0): np.lib.format.read_array_header_1_0,
                (2, 0): np.lib.format.read_array_header_2_0}
     try:
@@ -462,7 +463,7 @@ def act_batch(
     request: Request, policy_id: str, body: BatchRequest
 ) -> dict[str, Any]:
     """
-    観測のファイルの 1 件ずつに守りを当てた行動を決め, 結果を置き場に残す
+    観測のファイルの 1 件ずつに守りを当てた行動を決め, 結果を保存場所に残す
     関数 (環境や機械には触れない)
 
     Parameters
@@ -500,7 +501,7 @@ def act_batch(
     except (OSError, ValueError, UnicodeDecodeError) as error:
         raise user_error(ValueError(str(error))) from error
 
-    # 1 件ずつ守りを当てる (観測の誤りは守りの外れたときの動き)
+    # 1 件ずつ守りを当てる (観測のエラーは守りの外れたときの動き)
     rows = []
     counts = dict.fromkeys(STATUSES, 0)
     # (鍵は件ごとに取り直す. 長いファイルの間も 1 件ずつの行動を待たせ

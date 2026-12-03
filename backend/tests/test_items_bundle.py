@@ -28,14 +28,14 @@ POINTS = 512
 @pytest.fixture
 def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> TestClient:
     """
-    一時ディレクトリを置き場にしたアプリのクライアントを作る関数
+    一時ディレクトリを保存場所にしたアプリのクライアントを作る関数
 
     Parameters
     ----------
     tmp_path: Path
         pytest が用意する一時ディレクトリ
     monkeypatch: pytest.MonkeyPatch
-        環境変数の差し替え (ML-Pathfinder の置き場)
+        環境変数の差し替え (ML-Pathfinder の保存場所)
 
     Returns
     ----------
@@ -55,8 +55,8 @@ def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> TestClient:
 @pytest.fixture(scope="module")
 def items(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Path]:
     """
-    ML-EDA の合成の見本から版 2 のデータセット 2 つと, ML-ModelControl の
-    見本の定義と重みを作る関数
+    ML-EDA の合成の見本からバージョン 2 のデータセット 2 つと, ML-ModelControl
+    の見本の定義と重みを作る関数
 
     Parameters
     ----------
@@ -85,7 +85,7 @@ def items(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Path]:
         root / "clouds", split=split
     )
 
-    # 版 3: 24 x 24 の画像を中身の手順で 16 x 16 にそろえたデータセット
+    # バージョン 3: 24 x 24 の画像を中身の手順で 16 x 16 にそろえたデータセット
     synthetic.write_image_masks(root / "raw_m3", count=8, size=(24, 24))
     export_image_masks(
         root / "raw_m3" / "images", root / "raw_m3" / "masks",
@@ -194,8 +194,9 @@ def test_describe_dataset(
     client: TestClient, items: dict[str, Path], tmp_path: Path
 ) -> None:
     """
-    データセットの説明が, 版 2 の項目と点を選ぶ欄の要否を返し, 版 1 は
-    版だけ, 無い場所と知らない版は理由を返すことを確かめる関数
+    データセットの説明が, バージョン 2 の項目と点を選ぶ欄の要否を返し,
+    バージョン 1 はバージョンだけ, 無い場所と知らないバージョンは理由を
+    返すことを確かめる関数
 
     Parameters
     ----------
@@ -233,8 +234,8 @@ def test_describe_dataset(
     assert clouds["entries"][0]["points"] is True
     assert clouds["classes"] == [] and clouds["normalized"] is True
 
-    # 版 3: 版 2 と同じ項目に, 書き出しでかけた中身の手順 (領域は ML-EDA
-    # が画像に合わせた resize_mask)
+    # バージョン 3: バージョン 2 と同じ項目に, 書き出しでかけた中身の手順
+    # (領域は ML-EDA が画像に合わせた resize_mask)
     resized = client.get("/api/datasets/describe",
                          params={"path": str(items["masks_v3"])}).json()
     assert resized["format_version"] == 3
@@ -243,7 +244,8 @@ def test_describe_dataset(
     assert steps["image"] == [{"op": "resize", "width": 16, "height": 16}]
     assert [step["op"] for step in steps["mask"]] == ["resize_mask"]
 
-    # 版 1 は版だけ, 無い場所は 404, 知らない版は ML-EDA の文で 400
+    # バージョン 1 はバージョンだけ, 無い場所は 404, 知らないバージョンは
+    # ML-EDA の文で 400
     old = tmp_path / "old"
     old.mkdir()
     (old / "dataset.yaml").write_text("format_version: 1\n")
@@ -265,8 +267,8 @@ def test_mask_bundle_from_run(
     client: TestClient, items: dict[str, Path], tmp_path: Path
 ) -> None:
     """
-    版 2 の画像と領域のデータセットと実験から版 4 の一式を作り, 元の画像の
-    ディレクトリを推論して領域の値の格子を見られることを確かめる関数
+    バージョン 2 の画像と領域のデータセットと実験からバージョン 4 の一式を作り,
+    元の画像のディレクトリを推論して領域の値の格子を見られることを確かめる関数
 
     Parameters
     ----------
@@ -281,7 +283,7 @@ def test_mask_bundle_from_run(
     ----------
     None
     """
-    # 実験から作ると, 版 4 で 1 件の扱いと実験の状態と IoU の確かめを持つ
+    # 実験から作ると, バージョン 4 で 1 件の扱いと実験の状態と IoU の確認を持つ
     run = fake_run(tmp_path / "run", items["mask_weights"], "valid/loss")
     response = create(client, items, "mask", run, {})
     assert response.status_code == 201, response.text
@@ -311,7 +313,7 @@ def test_mask_bundle_from_run(
     assert preview["view"] == "grid" and preview["shape"] == [16, 16]
     assert {item["label"] for item in preview["labels"]} <= {0, 1, 2}
 
-    # 版 2 のデータセットのディレクトリも推論できる (全ての分割の件)
+    # バージョン 2 のデータセットのディレクトリも推論できる (全ての分割の件)
     response = client.post(f"/api/bundles/{bundle_id}/predict",
                            json={"source": str(items["masks"])})
     assert response.status_code == 201, response.text
@@ -381,9 +383,9 @@ def test_mask_bundle_version3(
     client: TestClient, items: dict[str, Path], tmp_path: Path
 ) -> None:
     """
-    版 3 (中身の手順で大きさをそろえた) のデータセットからも版 4 の一式を
-    作り, 大きさの違う元の画像を推論すると元の画像の大きさに戻した領域が
-    返ることを確かめる関数
+    バージョン 3 (中身の手順で大きさをそろえた) のデータセットからもバージョン
+    4 の一式を作り, 大きさの違う元の画像を推論すると元の画像の大きさに
+    戻した領域が返ることを確かめる関数
 
     Parameters
     ----------
@@ -398,7 +400,7 @@ def test_mask_bundle_version3(
     ----------
     None
     """
-    # 版 2 と同じ欄で作れる
+    # バージョン 2 と同じ欄で作れる
     run = fake_run(tmp_path / "run", items["mask_weights"], "valid/loss")
     response = client.post("/api/bundles/create", json={
         "name": "バージョン 3 の領域", "spec": str(items["mask_spec"]),
@@ -458,7 +460,7 @@ def test_cloud_bundle_needs_points(
     assert response.status_code == 400
     assert "points" in response.json()["detail"]
 
-    # 点の数と種を渡すと, 正規化を戻す一式 (Chamfer の確かめ)
+    # 点の数と種を渡すと, 正規化を戻す一式 (Chamfer の確認)
     response = create(client, items, "cloud", items["cloud_weights"], {
         "items": {"options": {"points": POINTS, "target_points": 64,
                               "seed": 1}}
@@ -497,8 +499,8 @@ def test_experiments_list_v4_bundle(
     client: TestClient, items: dict[str, Path], tmp_path: Path
 ) -> None:
     """
-    骨組みの学習が実験の中に作った版 4 の一式も実験の一覧に出て, 一覧から
-    登録できることを確かめる関数
+    骨組みの学習が実験の中に作ったバージョン 4 の一式も実験の一覧に出て,
+    一覧から登録できることを確かめる関数
 
     Parameters
     ----------
@@ -513,7 +515,8 @@ def test_experiments_list_v4_bundle(
     ----------
     None
     """
-    # 記録したプロジェクトの実験の中に, 版 4 の一式 (骨組みの inference)
+    # 記録したプロジェクトの実験の中に, バージョン 4 の一式 (骨組みの
+    # inference)
     project = tmp_path / "project"
     run = fake_run(project / "outputs" / "masks" / "2026-01-02" / "09-00-00",
                    items["mask_weights"], "valid/iou")
@@ -527,7 +530,7 @@ def test_experiments_list_v4_bundle(
         tmp_path / "pathfinder" / "problems" / "a"
     )
 
-    # 一覧に出て, 場所で登録すると版 4 の一式
+    # 一覧に出て, 場所で登録するとバージョン 4 の一式
     rows = client.get("/api/experiments").json()["experiments"]
     assert [row["experiment"] for row in rows] == [
         "masks/2026-01-02/09-00-00"

@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-// 殻の共通の部品 (R12): 見出し, 欄の区域, 対話の枠の focus と閉じ方, 開けない物, 知らない経路
+// ML-Studio の共通の部品 (R12): 見出し, 欄の区域, ダイアログの focus と閉じ方, 開けない物, 知らない経路
 test('画面の頭の見出しは段階の名前で, ダイアログは欄に focus を置いて閉じると戻る', async ({
   page,
 }) => {
@@ -17,7 +17,7 @@ test('画面の頭の見出しは段階の名前で, ダイアログは欄に fo
   await expect(picker).toHaveCount(0)
   await expect(byPath).toBeFocused()
 
-  // 一式を作る対話は名前の欄に focus を置き, 枠の外 (背景) を押しても閉じる
+  // 一式を作るダイアログは名前の欄に focus を置き, 枠の外 (背景) を押しても閉じる
   const create = page.getByRole('button', { name: '学習の結果から作る' })
   await create.click()
   const dialog = page.getByRole('dialog', { name: '学習の結果から推論パッケージを作る' })

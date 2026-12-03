@@ -5,7 +5,7 @@ import { MemoryRouter, Route, Routes } from 'react-router'
 import type { Bundle, ProblemState } from '../../api/types'
 import { BundlePage } from './BundlePage'
 
-// torchvision の ResNet18 の既製のモデルの一式 (describe_bundle の値. 重みは置き場に無い)
+// torchvision の ResNet18 の既製のモデルの一式 (describe_bundle の値. 重みは保存場所に無い)
 const resnet: Bundle = {
   id: 'r1',
   name: 'resnet18',

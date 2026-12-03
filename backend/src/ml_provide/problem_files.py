@@ -2,7 +2,7 @@
 一式につないだ問題の設定 (ML-Quest の problem.yaml) のファイルの読み込み
 
 問題の設定の画面 (problems) と, 結果のたどり直し (api) の両方が読むので,
-どちらにも依らない置き場に分ける
+どちらにも依らない保存場所に分ける
 """
 
 from pathlib import Path
@@ -109,7 +109,7 @@ def read_problem(path: Path) -> dict[str, Any]:
         読めない場合と, 問題の設定のファイルでない場合 (一式の設定など)
         は 422
     """
-    # 版の番号の他に, 名前と作った時刻 (ML-Quest が必ず書く) を持つこと
+    # バージョンの番号の他に, 名前と作った時刻 (ML-Quest が必ず書く) を持つこと
     try:
         problem: dict[str, Any] = ml_quest.load_problem(path)
     except READ_ERRORS as error:
@@ -198,25 +198,25 @@ def linked_guard(
 
 def stored_id(text: Optional[str], problems_dir: Path) -> Optional[str]:
     """
-    問題の設定の場所が置き場の <識別子>/problem.yaml なら, 識別子を返す関数
+    問題の設定の場所が保存場所の <識別子>/problem.yaml なら, 識別子を返す関数
 
-    殻 (ML-Studio) のプロジェクトは置き場の問題の設定の識別子なので, 置き場
-    の外のファイルは同じ名前のディレクトリでも識別子にしない. <識別子> が
-    リンクなら, リンクの先のファイルも識別子にする
+    ML-Studio のプロジェクトは保存場所の問題の設定の識別子なので,
+    保存場所の外のファイルは同じ名前のディレクトリでも識別子にしない. <識別子>
+    がリンクなら, リンクの先のファイルも識別子にする
 
     Parameters
     ----------
     text: Optional[str]
         problem.yaml の場所 (無ければ None)
     problems_dir: Path
-        ML-Pathfinder の問題の設定の置き場
+        ML-Pathfinder の問題の設定の保存場所
 
     Returns
     ----------
     found: Optional[str]
-        識別子 (置き場の外か読めない場所なら None)
+        識別子 (保存場所の外か読めない場所なら None)
     """
-    # 置き場の <識別子>/problem.yaml を実際のパスにしたものとの比べ
+    # 保存場所の <識別子>/problem.yaml を実際のパスにしたものとの比べ
     # (つないだ場所は実際のパスで残るので, <識別子> がリンクでも識別子
     # にするため)
     found: Optional[str] = None
@@ -250,21 +250,22 @@ def project_file(
     project: Optional[str], problems_dir: Path
 ) -> Optional[Path]:
     """
-    殻で選んだプロジェクト (問題の設定の識別子) の problem.yaml を返す関数
+    ML-Studio で選んだプロジェクト (問題の設定の識別子) の problem.yaml を
+    返す関数
 
     Parameters
     ----------
     project: Optional[str]
         問題の設定の識別子 (選んでいなければ None)
     problems_dir: Path
-        ML-Pathfinder の問題の設定の置き場
+        ML-Pathfinder の問題の設定の保存場所
 
     Returns
     ----------
     path: Optional[Path]
-        置き場の <識別子>/problem.yaml (識別子の形でなければ None)
+        保存場所の <識別子>/problem.yaml (識別子の形でなければ None)
     """
-    # 区切りを含む名前と . で始まる名前の除外 (置き場の外を指さないため)
+    # 区切りを含む名前と . で始まる名前の除外 (保存場所の外を指さないため)
     path: Optional[Path] = None
     if not project or project != Path(project).name or (
         project.startswith(".") or "\\" in project

@@ -30,7 +30,7 @@ RUN = Path("outputs") / "churn" / "2026-11-28" / "10-00-00"
 @pytest.fixture
 def client(tmp_path: Path) -> TestClient:
     """
-    一時ディレクトリを置き場にしたアプリのクライアントを作る関数
+    一時ディレクトリを保存場所にしたアプリのクライアントを作る関数
 
     Parameters
     ----------
@@ -108,7 +108,7 @@ def write_experiment(
     bundle: Path
         実験の中の一式 (inference)
     """
-    # ML-Found のプロジェクトの印と, ワンホットと標準化のデータセット
+    # ML-Found のプロジェクトの目印と, ワンホットと標準化のデータセット
     # (分割のファイルは前処理の後の列なので, 前処理を 2 度かけると止まる)
     (project / "configs" / "default").mkdir(parents=True)
     (project / "configs" / "default" / "train.yaml").write_text(
@@ -237,7 +237,7 @@ def test_predict_test_split(client: TestClient, tmp_path: Path) -> None:
                       params={"offset": 0, "limit": 50}).json()
     assert set(r["label"] for r in rows["rows"]) <= {"続く", "解約"}
 
-    # 結果の分割で測り直せ, 列の効きと 1 行の理由は理由付きで断る
+    # 結果の分割で測り直せ, 列の重要度と 1 行の理由は理由付きで断る
     measured = client.post(f"/api/results/{result['id']}/remeasure",
                            json={"write": False})
     assert measured.status_code == 200, measured.text
@@ -258,7 +258,7 @@ def test_predict_test_split(client: TestClient, tmp_path: Path) -> None:
     assert "source" in compared.json()["basis"]
 
     # 記録の分割のデータセットを書き換えた結果は, 見つけ直した分割と違う
-    # ので読まない (プロジェクトの外の同じ中身の写しも)
+    # ので読まない (プロジェクトの外の同じ中身のコピーも)
     place = tmp_path / "home" / "results" / result["id"] / "result.yaml"
     recorded = place.read_text(encoding="utf-8")
     copy = tmp_path / "copy"
@@ -286,7 +286,7 @@ def test_predict_test_split(client: TestClient, tmp_path: Path) -> None:
     )
     moved.rename(dataset)
 
-    # 反映して置き場に写した一式も, 写した元の実験から見つける
+    # 反映して保存場所に写した一式も, 写した元の実験から見つける
     saved = client.post(f"/api/results/{result['id']}/remeasure",
                         json={"write": True}).json()
     assert saved["copied_to"]
@@ -345,7 +345,7 @@ def test_split_not_found(client: TestClient, tmp_path: Path) -> None:
     ----------
     None
     """
-    # .. でプロジェクトの外 (同じ中身の写し) を指すデータセット
+    # .. でプロジェクトの外 (同じ中身のコピー) を指すデータセット
     project = tmp_path / "project"
     bundle = write_experiment(project, dataset="../outside")
     outside = tmp_path / "outside"

@@ -8,7 +8,7 @@ import type {
 } from '../api/types'
 import { formatValue } from './format'
 
-/** 受け持ちの日本語の名前 (ML-Quest と同じ言葉) */
+/** 役割の日本語の名前 (ML-Quest と同じ言葉) */
 export const ROLE_LABELS: Record<string, string> = {
   predict: '予測する',
   generate: '作る',
@@ -54,7 +54,7 @@ export const ORIGIN_LABELS: Record<string, string> = {
   unknown: '不明',
 }
 
-/** 列の出力の一式か (版 2 までの一式と項目の無い説明は列の出力) */
+/** 列の出力の一式か (バージョン 2 までの一式と項目の無い説明は列の出力) */
 export function isColumnOutput(description: Pick<Description, 'column_output'>): boolean {
   return description.column_output !== false
 }
@@ -70,7 +70,7 @@ export function originNote(target: TargetInfo | null | undefined): string | null
   return `正解は ${name} の出力なので, 予測はその処理との一致までしか分からず, その処理を超えられません`
 }
 
-/** 学習済みの重みの置き場の文 */
+/** 学習済みの重みの保存場所の文 */
 export function placeText(record: PretrainedRecord): string {
   if (record.place === 'source') {
     return `出どころ (${record.hub_id ?? record.model ?? record.unit ?? '-'}${
@@ -90,7 +90,7 @@ export function licenseText(record: PretrainedRecord): { text: string; warn: boo
 
 /**
  * 出力の形ごとの欄の文 (分布の水準, 領域のクラス, 1 件の形).
- * 版 2 のデータセットの一式の領域は, 番号でなく領域の値ごとの名前
+ * バージョン 2 のデータセットの一式の領域は, 番号でなく領域の値ごとの名前
  */
 export function outputDetails(output: Description['output'], values?: number[] | null): string[] {
   if (!output) return []
@@ -160,7 +160,7 @@ export function tableColumnText(column: TableColumnSpec | TableColumn): string {
 }
 
 /**
- * 領域の格子の値から名前 (版 2 のデータセットの一式は領域の値, 他はクラスの番号).
+ * 領域の格子の値から名前 (バージョン 2 のデータセットの一式は領域の値, 他はクラスの番号).
  * 凡例で使う
  */
 export function maskNames(description: Description | null | undefined): Record<number, string> {
@@ -181,7 +181,7 @@ export const METRIC_LABELS: Record<string, string> = {
   chamfer: 'Chamfer 距離',
 }
 
-/** 版 2 のデータセットの項目の種類の名前 */
+/** バージョン 2 のデータセットの項目の種類の名前 */
 export const ENTRY_KIND_LABELS: Record<string, string> = {
   image: '画像',
   mask: '領域',
@@ -196,7 +196,7 @@ export const PREPARE_LABELS: Record<string, string> = {
   points: '決まった数の点を選ぶ',
 }
 
-/** 推論するデータの欄の名前 (版 4 の一式は入力の項目の種類から, 他は一式の種類から) */
+/** 推論するデータの欄の名前 (バージョン 4 の一式は入力の項目の種類から, 他は一式の種類から) */
 export function sourceLabel(inputKind: string | null | undefined, kind?: string): string {
   if (inputKind === 'image')
     return '推論するデータ (画像のファイルか, 画像を並べたフォルダ. バージョン 2 のデータセットも)'

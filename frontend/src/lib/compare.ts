@@ -349,7 +349,7 @@ function clusterSections(results: Result[]): CompareSection[] {
       }),
     )
   })
-  // 結果 1 からの差 (結果 1 は空. 全ての差が表示の桁で 0 なら違う印を付けない)
+  // 結果 1 からの差 (結果 1 は空. 全ての差が表示の桁で 0 なら違う目印を付けない)
   const changes = numbers.map((group): CompareRow => {
     const values = results.map((_, index) =>
       index === 0 ? NONE : shareDiffText(share(index, group), share(0, group)),

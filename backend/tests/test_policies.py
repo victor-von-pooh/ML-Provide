@@ -28,7 +28,7 @@ EXPECTED = json.loads((POLICIES / "expected.json").read_text(encoding="utf-8"))
 @pytest.fixture
 def client(tmp_path: Path) -> TestClient:
     """
-    一時ディレクトリを置き場にしたアプリのクライアントを作る関数
+    一時ディレクトリを保存場所にしたアプリのクライアントを作る関数
 
     Parameters
     ----------
@@ -647,7 +647,7 @@ def test_batch_npy_checked_before_reading(
     tmp_path: Path
         pytest が用意する一時ディレクトリ
     monkeypatch: pytest.MonkeyPatch
-        中身を読まないことの確かめと, 上限の差し替え
+        中身を読まないことの確認と, 上限の差し替え
 
     Returns
     ----------
@@ -708,7 +708,7 @@ def test_batch_npy_checked_before_reading(
     assert response.status_code == 400
     assert "大きすぎます" in response.json()["detail"]
 
-    # .npy の形式でないファイルは英語の誤りを出さずに断る
+    # .npy の形式でないファイルは英語のエラーを出さずに断る
     broken = tmp_path / "broken.npy"
     broken.write_bytes(b"not an array")
     response = client.post(url, json={"source": str(broken)})
