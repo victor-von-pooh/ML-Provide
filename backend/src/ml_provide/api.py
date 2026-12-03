@@ -2837,8 +2837,8 @@ def comparison(metas: list[dict[str, Any]]) -> dict[str, Any]:
         )
     if not all(is_column(m) or is_cluster(m) for m in metas):
         reasons.append(
-            "列の出力でない推論パッケージの結果は比べられません (判断の内訳と意思決定を"
-            "持たないため)"
+            "列の出力でない推論パッケージの結果は比べられません (判断の内訳と意思決定が"
+            "無いため)"
         )
     if len({str(m.get("task")) for m in metas}) > 1:
         reasons.append(
