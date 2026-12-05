@@ -30,7 +30,9 @@ export function DecisionCard({ result, bundleAlive }: { result: Result; bundleAl
     onSuccess: refresh,
   })
   const replay = useMutation({ mutationFn: () => api.backtest(result.id), onSuccess: refresh })
-  const canReplay = !!decided && !!result.has_target && !result.forecast && bundleAlive
+  // 段をつないだ結果は, 入力のファイルに前の段の予測が無いのでバックテストしない
+  const canReplay =
+    !!decided && !!result.has_target && !result.forecast && bundleAlive && !result.chain
   return (
     <Card
       title="意思決定 (だから何をするか)"

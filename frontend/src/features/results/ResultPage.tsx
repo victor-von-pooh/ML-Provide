@@ -54,6 +54,7 @@ import { rowReasonable } from '../../lib/rowReason'
 import { fromForm, toForm, type RulesForm } from '../../lib/rules'
 import { OutputNotices } from '../bundles/OutputView'
 import { InputNotices } from './InputNotices'
+import { ChainCard } from '../chains/ChainCard'
 import { AnomalyCards } from './AnomalyCards'
 import { ArtifactCard } from './ArtifactCard'
 import { UpliftCards, UpliftTerms } from './UpliftCards'
@@ -1028,7 +1029,10 @@ export function ResultPage() {
   // 1 行の予測の理由 (表と時系列の, 書いた文でないファイルを 1 つ先まで予測した結果)
   // 正解の列が複数の一式の結果は, 決め直しと理由の操作を使えない (押すとエラーになるので隠す)
   const multi = (bundle.data?.description?.targets?.length ?? 0) > 1
-  const reasonable = rowReasonable(data, bundleAlive) && !multi
+  // 段をつないだ結果は, 入力のファイルを最後の段の一式で読み直す操作 (予測誤差の確認, 列の重要度,
+  // 行ごとの理由) を使わない (前の段の予測でなく観測の値で計算してしまうため)
+  const chain = data.chain ?? null
+  const reasonable = rowReasonable(data, bundleAlive) && !multi && !chain
   // 一式の元の実験の判定. 赤は結論を既定で出さない. 結論の先頭には, この結果の判定と
   // 学習の評価の判定のうち悪い方を 1 行添える
   const verdict = data.experiment_verdict ?? null
@@ -1047,7 +1051,7 @@ export function ResultPage() {
     !demand
   const header = (
     <PageHeader
-      title={data.bundle?.name ?? '結果'}
+      title={chain ? chain.problem : (data.bundle?.name ?? '結果')}
       subtitle={
         classLayout && !held ? (
           <span className="text-[15px] text-ink-2">
@@ -1068,9 +1072,11 @@ export function ResultPage() {
       breadcrumb={
         <Crumbs
           items={[
-            bundleAlive
-              ? { to: `/bundles/${data.bundle_id}`, label: data.bundle?.name ?? '推論パッケージ' }
-              : { to: '/results', label: '結果' },
+            chain
+              ? { to: `/chains/${chain.problem_id}`, label: chain.problem }
+              : bundleAlive
+                ? { to: `/bundles/${data.bundle_id}`, label: data.bundle?.name ?? '推論パッケージ' }
+                : { to: '/results', label: '結果' },
           ]}
         />
       }
@@ -1247,6 +1253,7 @@ export function ResultPage() {
           <div className="flex min-w-0 flex-[999_1_560px] flex-col gap-4">
             <OutputNotices target={data.target_info} warnings={data.pretrained_warnings} />
             {inputNotices}
+            {chain && <ChainCard result={data} chain={chain} />}
             {/* 要約が無い結果は, 判定の注意を今の 1 行で */}
             {!brief && <VerdictCaution brief={brief} verdict={verdict} />}
             {sentence && (
@@ -1342,7 +1349,7 @@ export function ResultPage() {
                   />
                 </MoreItem>
               )}
-              {!multi && (
+              {!multi && !chain && (
                 <MoreItem summary="予測誤差の確認">
                   <RemeasureCard
                     key={`remeasure:${data.id}`}
@@ -1356,7 +1363,9 @@ export function ResultPage() {
               <MoreItem summary="件数と列ごとの数字">
                 {statTiles}
                 <GroupTable result={data} />
-                {!data.split && !multi && <ExplainCard result={data} bundleAlive={bundleAlive} />}
+                {!data.split && !multi && !chain && (
+                  <ExplainCard result={data} bundleAlive={bundleAlive} />
+                )}
               </MoreItem>
             </MoreCard>
           </div>
@@ -1379,6 +1388,7 @@ export function ResultPage() {
       <div className="flex flex-col gap-4">
         <OutputNotices target={data.target_info} warnings={data.pretrained_warnings} />
         {inputNotices}
+        {chain && <ChainCard result={data} chain={chain} />}
         <VerdictCaution brief={brief} verdict={verdict} />
         {brief && <BriefCard brief={brief} verdict={verdict} />}
         <Folded fold={!!uplift}>
@@ -1455,7 +1465,7 @@ export function ResultPage() {
             bundleAlive={bundleAlive}
           />
         )}
-        {column && !readyModel && !multi && (
+        {column && !readyModel && !multi && !chain && (
           <RemeasureCard
             key={`remeasure:${data.id}`}
             result={data}
@@ -1471,7 +1481,9 @@ export function ResultPage() {
         )}
         {column && <GroupTable result={data} />}
         {/* 元のデータセットの分割の結果は, 前処理の前の列が無いので列の重要度を求めない */}
-        {column && !data.split && !multi && <ExplainCard result={data} bundleAlive={bundleAlive} />}
+        {column && !data.split && !multi && !chain && (
+          <ExplainCard result={data} bundleAlive={bundleAlive} />
+        )}
         {data.artifacts && (
           <ArtifactCard
             result={data}

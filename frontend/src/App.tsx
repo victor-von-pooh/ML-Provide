@@ -6,6 +6,7 @@ import { EmptyState, PageHeader } from './components/common'
 
 import { BundlePage } from './features/bundles/BundlePage'
 import { BundlesPage } from './features/bundles/BundlesPage'
+import { ChainPage } from './features/chains/ChainPage'
 import { PoliciesPage } from './features/policies/PoliciesPage'
 import { PolicyPage } from './features/policies/PolicyPage'
 import { PolicyResultPage } from './features/policies/PolicyResults'
@@ -90,6 +91,7 @@ export function App() {
         <Routes>
           <Route path="/" element={<BundlesPage />} />
           <Route path="/bundles/:id" element={<BundlePage />} />
+          <Route path="/chains/:id" element={<ChainPage />} />
           <Route path="/results" element={<ResultsPage />} />
           <Route path="/results/compare" element={<ComparePage />} />
           <Route path="/results/:id" element={<ResultPage />} />

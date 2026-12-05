@@ -1,0 +1,474 @@
+from pathlib import Path
+from typing import Any
+
+import ml_quest
+import numpy as np
+import pandas as pd
+import pytest
+import torch
+import yaml
+from fastapi.testclient import TestClient
+from ml_eda import export_dataset, load_data
+from ml_modelcontrol import build_model
+from test_api import client, linear_spec  # noqa: F401
+
+# 段に分けた問題の識別子
+PROBLEM_ID = "0123456789ab"
+
+# 課題に 1 つの答え
+COMMON = {
+    "issue.owner": "自分",
+    "issue.pain": "傘を持っていくかを毎回迷う",
+    "issue.current": "前の日の天気予報を見て決める",
+    "issue.kpi.name": "傘の判断を外した日の割合",
+    "issue.kpi.better": "lower",
+    "decomposition": [{"cause": "先の天気が分からない",
+                       "lever": "先の状態から傘が要るかを決める",
+                       "ml": True}],
+    "action.what": "折り畳み傘を持っていくか",
+    "action.who": "自分",
+    "action.when": "前の夜",
+    "ml.use": True,
+    "ml.reason": "先の降水を今のやり方で追えない",
+    "verification.method": "backtest",
+    "verification.backtest": "過去 1 年で外れの割合を比べる",
+    "verification.success": "外れの割合が今のやり方より小さい",
+    "operation.review": "月に 1 回",
+    "operation.approver": "自分",
+    "operation.stop": "外れが増えたら止める",
+    "operation.remeasure": "月に 1 回",
+}
+
+# 1 段目 (雨の量の回帰) の答え
+WEATHER = {
+    "ml.parts.0.role": "predict", "ml.parts.0.unit": "row",
+    "ml.parts.0.output": "value", "ml.parts.0.target.source": "column",
+    "ml.parts.0.target.kind": "column", "ml.parts.0.method": "scratch",
+    "information.columns": ["a", "b", "c", "rain", "label"],
+    "ml.parts.0.task": "regression",
+    "ml.parts.0.target.column": "rain",
+    "information.known": ["a", "b"],
+    "information.unknown": ["c", "label"],
+    "ml.parts.0.what": "雨の量",
+    "ml.parts.0.item": "日ごとの 1 行",
+    "ml.parts.0.baseline": "前の日と同じ",
+    "ml.parts.0.evaluation.metric": "mae",
+    "ml.parts.0.evaluation.link": "雨の量の誤差が小さいほど判断が当たる",
+}
+
+# 2 段目 (傘が要るかの分類) の答え
+UMBRELLA = {
+    "ml.parts.1.role": "predict", "ml.parts.1.unit": "row",
+    "ml.parts.1.output": "class", "ml.parts.1.target.source": "column",
+    "ml.parts.1.target.kind": "column", "ml.parts.1.method": "scratch",
+    "ml.parts.1.information.columns": ["a", "b", "c", "rain", "label"],
+    "ml.parts.1.task": "classification",
+    "ml.parts.1.target.column": "label",
+    "ml.parts.1.positive": "要る",
+    "ml.parts.1.information.known": ["rain", "c"],
+    "ml.parts.1.information.unknown": ["a", "b"],
+    "ml.parts.1.from": [{"part": "天気", "output": "rain", "column": "rain"}],
+    "ml.parts.1.what": "傘が要るか",
+    "ml.parts.1.item": "日ごとの 1 行",
+    "ml.parts.1.baseline": "予報で雨なら持っていく",
+    "ml.parts.1.evaluation.metric": "accuracy",
+    "ml.parts.1.evaluation.link": "判断の外れが減る",
+    "action.part": "傘",
+    "action.decision": {"type": "none"},
+}
+
+
+def write_data(root: Path) -> Path:
+    """
+    2 つの段で使う表を書く関数
+
+    Parameters
+    ----------
+    root: Path
+        書くディレクトリ
+
+    Returns
+    ----------
+    csv: Path
+        表の CSV (a, b, c, rain, label)
+    """
+    # 雨の量は a と b から, 傘は雨の量と c から
+    rng = np.random.default_rng(0)
+    rows = 40
+    a, b, c = (rng.normal(size=rows) for _ in range(3))
+    rain = a + 0.5 * b
+    frame = pd.DataFrame({
+        "a": a, "b": b, "c": c, "rain": rain,
+        "label": np.where(rain + 0.1 * c > 0, "要る", "要らない"),
+    })
+    root.mkdir(parents=True, exist_ok=True)
+    csv = root / "data.csv"
+    frame.to_csv(csv, index=False)
+
+    return csv
+
+
+def write_part(
+    project: Path, csv: Path, recipe: dict[str, Any], width: int,
+    outputs: int
+) -> dict[str, Path]:
+    """
+    段の学習のプロジェクトに, データセット, 定義, 重みの実験を置く関数
+
+    Parameters
+    ----------
+    project: Path
+        段の学習のプロジェクト
+    csv: Path
+        表の CSV
+    recipe: dict[str, Any]
+        データセットのレシピ
+    width: int
+        入力の列の数
+    outputs: int
+        出力の幅
+
+    Returns
+    ----------
+    paths: dict[str, Path]
+        dataset, spec, run の場所 (run は出力先の下)
+    """
+    # 実験は ML-Found と同じ出力先の下 (outputs/<名前>/<日付>/<時刻>)
+    dataset = project / "dataset"
+    export_dataset(load_data(csv), recipe, dataset)
+    spec = project / "model.yaml"
+    spec.write_text(yaml.safe_dump(linear_spec(width, outputs)),
+                    encoding="utf-8")
+    run = project / "outputs" / "exp" / "2026-01-01" / "00-00-00"
+    run.mkdir(parents=True)
+    torch.save(
+        build_model(linear_spec(width, outputs), seed=0).state_dict(),
+        run / "final_model.pt"
+    )
+    paths = {"dataset": dataset, "spec": spec, "run": run}
+
+    return paths
+
+
+def chained_problem(pathfinder: Path, root: Path) -> dict[str, Any]:
+    """
+    段が 2 つの問題を保存場所に書き, 段ごとの学習のプロジェクトを記録する
+    関数
+
+    Parameters
+    ----------
+    pathfinder: Path
+        ML-Pathfinder の保存場所
+    root: Path
+        学習のプロジェクトを置くディレクトリ
+
+    Returns
+    ----------
+    places: dict[str, Any]
+        csv, weather, umbrella (段の場所の paths), problem (問題の設定)
+    """
+    # 段ごとの答え
+    csv = write_data(root)
+    problem = ml_quest.new_problem("傘を持っていくか")
+    for key, value in {**COMMON, **WEATHER}.items():
+        problem = ml_quest.answer(problem, key, value)
+    problem = ml_quest.add_part(problem, "傘")
+    problem = ml_quest.answer(problem, "ml.parts.0.id", "天気")
+    for key, value in UMBRELLA.items():
+        problem = ml_quest.answer(problem, key, value)
+    errors = [item for item in ml_quest.check(problem)
+              if item["level"] == "error"]
+    assert not errors, errors
+
+    # 段ごとの学習のプロジェクトを記録
+    weather = write_part(root / "weather", csv, {
+        "format_version": 1, "target": "rain", "task": "regression",
+        "steps": [{"op": "drop_columns", "columns": ["c", "label"]},
+                  {"op": "standardize", "columns": "auto"}],
+        "split": {"method": "random", "valid": 0.2, "seed": 0},
+    }, 2, 1)
+    umbrella = write_part(root / "umbrella", csv, {
+        "format_version": 1, "target": "label", "task": "classification",
+        "steps": [{"op": "drop_columns", "columns": ["a", "b"]},
+                  {"op": "standardize", "columns": "auto"}],
+        "split": {"method": "random", "valid": 0.2, "seed": 0},
+    }, 2, 2)
+    # (雛形の config を書かないので, 記録の場所だけを段に書く)
+    for part, place in zip(problem["ml"]["parts"],
+                           (root / "weather", root / "umbrella"),
+                           strict=True):
+        part["project"] = {"path": str(place.resolve())}
+    folder = pathfinder / "problems" / PROBLEM_ID
+    folder.mkdir(parents=True)
+    ml_quest.save_problem(problem, folder / "problem.yaml")
+    places = {"csv": csv, "weather": weather, "umbrella": umbrella,
+              "problem": problem}
+
+    return places
+
+
+def create_part(
+    client: TestClient, name: str, paths: dict[str, Path]  # noqa: F811
+) -> str:
+    """
+    段の重みの実験から一式を作る関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    name: str
+        一式の名前
+    paths: dict[str, Path]
+        write_part の場所
+
+    Returns
+    ----------
+    bundle_id: str
+        作った一式の id
+    """
+    response = client.post("/api/bundles/create", json={
+        "name": name, "spec": str(paths["spec"]),
+        "dataset": str(paths["dataset"]), "weights": str(paths["run"]),
+    })
+    assert response.status_code == 201, response.text
+    bundle_id = str(response.json()["id"])
+
+    return bundle_id
+
+
+@pytest.fixture
+def chained(
+    client: TestClient, pathfinder_home: Path, tmp_path: Path  # noqa: F811
+) -> dict[str, Any]:
+    """
+    段に分けた問題と, 段ごとの一式を用意する関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    pathfinder_home: Path
+        ML-Pathfinder の保存場所
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    setup: dict[str, Any]
+        csv, weather と umbrella (一式の id), earlier (傘の段の学習の
+        プロジェクトから先に作った一式の id)
+    """
+    places = chained_problem(pathfinder_home, tmp_path / "projects")
+    earlier = create_part(client, "前の傘の一式", places["umbrella"])
+    weather = create_part(client, "天気の一式", places["weather"])
+    umbrella = create_part(client, "傘の一式", places["umbrella"])
+    setup = {"csv": places["csv"], "weather": weather,
+             "umbrella": umbrella, "earlier": earlier}
+
+    return setup
+
+
+def test_chain_choices(
+    client: TestClient, chained: dict[str, Any]  # noqa: F811
+) -> None:
+    """
+    段ごとに, 段の学習のプロジェクトから作った一式を最後に登録したものから
+    選んでおくことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    chained: dict[str, Any]
+        段に分けた問題と段ごとの一式
+
+    Returns
+    ----------
+    None
+    """
+    # 一覧と段のつなぎ
+    listed = client.get("/api/chains").json()
+    assert listed == [{"id": PROBLEM_ID, "name": "傘を持っていくか",
+                       "parts": ["天気", "傘"]}]
+    view = client.get(f"/api/chains/{PROBLEM_ID}").json()
+    assert view["final"] == "傘"
+    assert view["decision"] is None
+    weather, umbrella = view["parts"]
+    assert weather["outputs"] == ["rain"]
+    assert umbrella["inputs"] == [
+        {"part": "天気", "output": "rain", "column": "rain"}
+    ]
+
+    # 傘の段の学習のプロジェクトからは 2 つ. 後に登録したものが既定で先頭
+    assert weather["selected"] == chained["weather"]
+    assert umbrella["selected"] == chained["umbrella"]
+    assert [c["from_part"] for c in umbrella["choices"]] == [
+        True, True, False
+    ]
+    assert client.get("/api/chains/zzzz").status_code == 404
+
+
+def test_single_part_is_not_chain(
+    client: TestClient, pathfinder_home: Path  # noqa: F811
+) -> None:
+    """
+    段が 1 つの問題は段をつないだ推論に使えないことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    pathfinder_home: Path
+        ML-Pathfinder の保存場所
+
+    Returns
+    ----------
+    None
+    """
+    folder = pathfinder_home / "problems" / PROBLEM_ID
+    folder.mkdir(parents=True)
+    ml_quest.save_problem(ml_quest.new_problem("1 段"),
+                          folder / "problem.yaml")
+    assert client.get("/api/chains").json() == []
+    response = client.get(f"/api/chains/{PROBLEM_ID}")
+    assert response.status_code == 422
+    assert "段に分けた問題ではありません" in response.json()["detail"]
+
+
+def test_predict_chain(
+    client: TestClient, chained: dict[str, Any], tmp_path: Path  # noqa: F811
+) -> None:
+    """
+    前の段の予測を次の段の入力に入れて, 最後の段の結果を残すことを確かめる
+    関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    chained: dict[str, Any]
+        段に分けた問題と段ごとの一式
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 利用者のファイルの rain は観測の値 (使われないこと)
+    source = tmp_path / "new.csv"
+    frame = pd.read_csv(chained["csv"]).head(5)
+    frame["rain"] = 1000.0
+    frame.loc[0, "a"] = np.nan
+    frame["memo"] = "メモ"
+    frame.to_csv(source, index=False)
+    bundles = {"天気": chained["weather"], "傘": chained["umbrella"]}
+    response = client.post(f"/api/chains/{PROBLEM_ID}/predict", json={
+        "bundles": bundles, "source": str(source),
+    })
+    assert response.status_code == 201, response.text
+    view = response.json()
+    assert view["bundle_id"] == chained["umbrella"]
+    assert view["chain"]["final"] == "傘"
+    assert [p["bundle_id"] for p in view["chain"]["parts"]] == [
+        chained["weather"], chained["umbrella"]
+    ]
+    # どの段でも使わなかった列だけ (a と b は 1 段目で, c は 2 段目で使う)
+    assert view["unused_columns"] == ["memo"]
+
+    # 途中の段の表と, 最終の答え
+    detail = client.get(f"/api/results/{view['id']}/chain").json()
+    weather = detail["parts"][0]
+    assert weather["id"] == "天気" and weather["total"] == 5
+    predicted = [row["prediction"] for row in weather["rows"]]
+    rows = client.get(f"/api/results/{view['id']}/rows").json()["rows"]
+    assert [str(row["rain"]) != "1000.0" for row in rows[1:]] == [True] * 4
+    assert float(rows[1]["rain"]) == pytest.approx(float(predicted[1]))
+    answers = detail["answers"]
+    assert [a["status"] for a in answers] == ["skipped"] + ["ok"] * 4
+    assert answers[0]["reason"].startswith(
+        "前の段「天気」で予測できなかった行です。その段の理由: "
+    )
+    assert answers[0]["answer"] is None
+    assert {a["answer"] for a in answers[1:]} <= {"要る", "要らない"}
+    assert answers[1]["time"] is None
+
+    # 入力のファイルを読み直す操作は断る
+    for path in ("backtest", "explain", "remeasure"):
+        refused = client.post(f"/api/results/{view['id']}/{path}", json={})
+        assert refused.status_code == 400
+        assert "段をつないだ結果" in refused.json()["detail"]
+
+
+def test_predict_chain_missing(
+    client: TestClient, chained: dict[str, Any], tmp_path: Path  # noqa: F811
+) -> None:
+    """
+    足りない列と選んでいない段を, 段の名前を添えて断ることを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    chained: dict[str, Any]
+        段に分けた問題と段ごとの一式
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 2 段目の c が無いファイル
+    source = tmp_path / "new.csv"
+    pd.read_csv(chained["csv"]).drop(columns=["c"]).to_csv(
+        source, index=False
+    )
+    bundles = {"天気": chained["weather"], "傘": chained["umbrella"]}
+    response = client.post(f"/api/chains/{PROBLEM_ID}/predict", json={
+        "bundles": bundles, "source": str(source),
+    })
+    assert response.status_code == 400
+    assert response.json()["detail"].startswith(
+        "「傘」の段の入力の列 c がありません"
+    )
+
+    # 選んでいない段と, つなぎの出力を予測しない一式
+    response = client.post(f"/api/chains/{PROBLEM_ID}/predict", json={
+        "bundles": {"天気": chained["weather"]}, "source": str(chained["csv"]),
+    })
+    assert response.status_code == 400
+    assert "「傘」の段の推論パッケージを選んでください" in response.json()["detail"]
+    response = client.post(f"/api/chains/{PROBLEM_ID}/predict", json={
+        "bundles": {"天気": chained["umbrella"], "傘": chained["umbrella"]},
+        "source": str(chained["csv"]),
+    })
+    assert response.status_code == 400
+    assert "「天気」の段の推論パッケージは rain を予測しません" in (
+        response.json()["detail"]
+    )
+
+
+def test_experiments_of_parts(
+    client: TestClient, chained: dict[str, Any]  # noqa: F811
+) -> None:
+    """
+    段ごとの学習のプロジェクトの実験も, 問題の実験として絞れることを確かめる
+    関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    chained: dict[str, Any]
+        段に分けた問題と段ごとの一式
+
+    Returns
+    ----------
+    None
+    """
+    # 一式の一覧の問題の識別子 (出どころで合う)
+    rows = {row["id"]: row for row in client.get("/api/bundles").json()}
+    for key in ("weather", "umbrella", "earlier"):
+        assert rows[chained[key]]["problem_ids"] == [PROBLEM_ID]

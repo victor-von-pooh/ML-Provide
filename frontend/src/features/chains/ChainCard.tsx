@@ -1,0 +1,133 @@
+import { useQuery } from '@tanstack/react-query'
+
+import { useApi } from '../../api/client'
+import type { ChainDetail, Result, ResultChain } from '../../api/types'
+import { Card, ErrorBox, Spinner } from '../../components/common'
+import { answerLabel, latestAnswer, receivedNote, timeNote } from '../../lib/chain'
+
+/** 途中の段の予測の表 */
+function PartTable({ part }: { part: ChainDetail['parts'][number] }) {
+  return (
+    <div className="mt-3">
+      <p className="text-sm font-medium">
+        {`「${part.id}」の段 (推論パッケージ ${part.bundle})`}
+        {part.total > part.rows.length && (
+          <span className="font-normal text-ink-2">
+            {` 先頭の ${part.rows.length.toLocaleString()} 行 / ${part.total.toLocaleString()} 行`}
+          </span>
+        )}
+      </p>
+      <div className="mt-1 max-h-80 overflow-auto rounded-lg border border-line">
+        <table className="w-full text-xs">
+          <thead className="sticky top-0 bg-surface-2">
+            <tr>
+              {part.columns.map((column) => (
+                <th key={column} scope="col" className="px-2 py-1 text-left whitespace-nowrap">
+                  {column}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {part.rows.map((row, index) => (
+              <tr key={index} className="border-t border-line">
+                {part.columns.map((column) => (
+                  <td key={column} className="px-2 py-1 whitespace-nowrap">
+                    {row[column]}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  )
+}
+
+/**
+ * 段をつないだ結果の最終の答え. 最も新しい行の答えを大きく出し, 行ごとの答えと,
+ * 開けば途中の段の予測の表を見られるようにする
+ */
+export function ChainCard({ result, chain }: { result: Result; chain: ResultChain }) {
+  const api = useApi()
+  // 結論や判断を出し直したら読み直す (答えは最後の段の今の表から作る)
+  const detail = useQuery({
+    queryKey: [
+      'result-chain',
+      result.id,
+      JSON.stringify(result.rules ?? {}),
+      JSON.stringify(result.decision?.decision ?? null),
+    ],
+    queryFn: () => api.resultChain(result.id),
+  })
+  const answers = detail.data?.answers ?? []
+  const latest = latestAnswer(answers)
+  const time = timeNote(chain)
+  const received = receivedNote(chain)
+  return (
+    <Card title="最終の答え" tone="highlight">
+      {detail.isPending && <Spinner />}
+      {detail.error && <ErrorBox error={detail.error} live={false} />}
+      {detail.data &&
+        (latest ? (
+          <div>
+            <p className="text-sm text-ink-2">最も新しい答え</p>
+            <p className="text-2xl font-bold">{`${answerLabel(latest)}: ${latest.answer}`}</p>
+          </div>
+        ) : (
+          <p className="text-[15px]">
+            予測できた行がありません。下の一覧で理由を確かめてください。
+          </p>
+        ))}
+      <p className="mt-3 text-sm text-ink-2">
+        {`答えは「${chain.final}」の段の出力から出しました。`}
+        {time}
+      </p>
+      {received && (
+        <p className="mt-2 text-sm text-warning-text" role="note">
+          {received}
+        </p>
+      )}
+      {answers.length > 0 && (
+        <div className="mt-4 max-h-72 overflow-auto rounded-lg border border-line">
+          <table className="w-full text-sm">
+            <thead className="sticky top-0 bg-surface-2">
+              <tr>
+                <th scope="col" className="px-3 py-1 text-left">
+                  {time ? '日付' : '行'}
+                </th>
+                <th scope="col" className="px-3 py-1 text-left">
+                  答え
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {answers.map((answer) => (
+                <tr key={answer.row} className="border-t border-line">
+                  <td className="px-3 py-1 whitespace-nowrap">{answerLabel(answer)}</td>
+                  <td className="px-3 py-1">
+                    {answer.answer ?? (
+                      <span className="text-ink-2">
+                        予測なし
+                        {answer.reason && <span className="block text-xs">{answer.reason}</span>}
+                      </span>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {detail.data && detail.data.parts.length > 0 && (
+        <details className="mt-4">
+          <summary className="cursor-pointer text-sm font-medium">途中の段の結果</summary>
+          {detail.data.parts.map((part) => (
+            <PartTable key={part.id} part={part} />
+          ))}
+        </details>
+      )}
+    </Card>
+  )
+}

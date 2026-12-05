@@ -1,0 +1,881 @@
+"""
+段に分けた問題の段をつなぎ, 段の順に推論する API
+
+設計は docs/DESIGN.md の「15. 段に分けた問題の推論」
+"""
+import logging
+from pathlib import Path
+from typing import Any, Optional
+
+import ml_inference
+import ml_quest
+import numpy as np
+import pandas as pd
+from fastapi import APIRouter, HTTPException, Request
+from pydantic import BaseModel, Field
+
+from ml_provide.api import (
+    PREDICT_LOCK,
+    find_result,
+    get_store,
+    read_meta,
+    save_result,
+    user_error,
+)
+from ml_provide.cache import open_bundle, remember_warnings
+from ml_provide.experiments import origin_ids
+from ml_provide.problem_files import SHAPE_ERRORS
+from ml_provide.progress import ID_PATTERN, PROBLEM_FILE, progress_problem
+from ml_provide.reasons import read_input
+
+router = APIRouter()
+LOGGER = logging.getLogger(__name__)
+
+# 途中の段の表を返す行の上限
+CHAIN_ROWS = 200
+
+# 最終の答えを返す行の上限 (多い分は新しい行から)
+MAX_ANSWERS = 1000
+
+# 途中の段の予測の表を置く場所 (結果のディレクトリから)
+CHAIN_DIR = "chain"
+
+
+class ChainPredict(BaseModel):
+    # 段の名前から一式の id
+    bundles: dict[str, str] = Field(default_factory=dict)
+    source: Optional[str] = Field(default=None, max_length=4096)
+
+
+def chain_problem(
+    request: Request, problem_id: str
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """
+    保存場所の段に分けた問題を読み, 段のつなぎを返す関数
+
+    Parameters
+    ----------
+    request: Request
+        リクエスト
+    problem_id: str
+        問題の識別子
+
+    Returns
+    ----------
+    found: tuple[dict[str, Any], dict[str, Any]]
+        問題の設定 (バージョン 3 に移したもの) と, ML-Quest の chain_of
+
+    Raises
+    ----------
+    HTTPException
+        無い問題と保存場所の外の問題は 404, 壊れた問題, 段が 1 つの問題,
+        段をつなげない問題 (機械学習を使わない, 直すところがある) は 422
+    """
+    # 進捗と同じ確かめ方で読む
+    problem = ml_quest.upgrade_problem(progress_problem(request, problem_id))
+    if not ml_quest.is_chained(problem):
+        raise HTTPException(422, "段に分けた問題ではありません。")
+    try:
+        chain = ml_quest.chain_of(problem)
+    except SHAPE_ERRORS as error:
+        raise HTTPException(
+            422, f"段をつないで推論できません: {error}"
+        ) from error
+    if chain is None:
+        raise HTTPException(422, "段に分けた問題ではありません。")
+    found = (problem, chain)
+
+    return found
+
+
+def from_part(entry: dict[str, Any], project: Optional[str]) -> bool:
+    """
+    一式の出どころが, 段の学習のプロジェクトの出力先の下にあるかを返す
+    関数
+
+    Parameters
+    ----------
+    entry: dict[str, Any]
+        一式の登録
+    project: Optional[str]
+        段の学習のプロジェクトの場所 (記録が無ければ None)
+
+    Returns
+    ----------
+    found: bool
+        段の学習のプロジェクトから作った一式か
+    """
+    # 実験の一覧の絞りと同じ規則 (登録の場所, 写した元, 作った重みの実験)
+    if not project:
+        return False
+    found = bool(origin_ids(entry, [{"path": project, "problem_ids": ["_"]}]))
+
+    return found
+
+
+def part_choices(
+    entries: list[dict[str, Any]], project: Optional[str]
+) -> tuple[list[dict[str, Any]], Optional[str]]:
+    """
+    段の一式の候補と既定の選択を返す関数
+
+    Parameters
+    ----------
+    entries: list[dict[str, Any]]
+        登録した一式 (登録の順)
+    project: Optional[str]
+        段の学習のプロジェクトの場所
+
+    Returns
+    ----------
+    choices: tuple[list[dict[str, Any]], Optional[str]]
+        候補 (id, name, from_part. 段の学習のプロジェクトから作った一式が
+        先) と, 既定の一式の id (段の学習のプロジェクトから作った一式の
+        うち最後に登録したもの. 無ければ None)
+    """
+    # 読めない登録 (理由付き) は候補にしない
+    usable = [e for e in entries if not e.get("error")]
+    rows: list[dict[str, Any]] = [
+        {"id": str(e["id"]), "name": str(e.get("name") or e["id"]),
+         "from_part": from_part(e, project)}
+        for e in usable
+    ]
+    mine = [row for row in rows if row["from_part"]]
+    others = [row for row in rows if not row["from_part"]]
+    choices = (mine + others, mine[-1]["id"] if mine else None)
+
+    return choices
+
+
+@router.get("/chains")
+def list_chains(request: Request) -> list[dict[str, Any]]:
+    """
+    保存場所の段に分けた問題の一覧を返す関数
+
+    Parameters
+    ----------
+    request: Request
+        リクエスト
+
+    Returns
+    ----------
+    chains: list[dict[str, Any]]
+        id, name, parts (段の名前の並び). 読めない問題と段が 1 つの問題は
+        除く
+    """
+    # 識別子の形のディレクトリだけ (読めないものは飛ばす)
+    chains: list[dict[str, Any]] = []
+    root: Path = request.app.state.problems_dir
+    try:
+        children = sorted(root.iterdir()) if root.is_dir() else []
+    except OSError as error:
+        LOGGER.warning("問題の保存場所を読めません", exc_info=error)
+        return chains
+    for child in children:
+        file = child / PROBLEM_FILE
+        if not ID_PATTERN.fullmatch(child.name) or file.is_symlink():
+            continue
+        try:
+            problem = ml_quest.upgrade_problem(ml_quest.load_problem(file))
+            if not ml_quest.is_chained(problem):
+                continue
+            names = [str(part.get("id")) for part in problem["ml"]["parts"]]
+        except (OSError, *SHAPE_ERRORS):
+            continue
+        chains.append({
+            "id": child.name, "name": str(problem.get("name") or child.name),
+            "parts": names,
+        })
+
+    return chains
+
+
+@router.get("/chains/{problem_id}")
+def get_chain(request: Request, problem_id: str) -> dict[str, Any]:
+    """
+    段に分けた問題の段のつなぎと, 段ごとの一式の候補を返す関数
+
+    Parameters
+    ----------
+    request: Request
+        リクエスト
+    problem_id: str
+        問題の識別子
+
+    Returns
+    ----------
+    view: dict[str, Any]
+        id, name, final (最終の答えを決める段), decision (最終の答えの
+        意思決定. 無ければ None), decision_text, parts (段ごとの id, index,
+        final, outputs, inputs, project, choices, selected)
+    """
+    # 段ごとの候補と既定の選択
+    problem, chain = chain_problem(request, problem_id)
+    entries = get_store(request).read(quarantine=False)
+    parts = []
+    for link in chain["parts"]:
+        choices, selected = part_choices(entries, link["project"])
+        parts.append({**link, "choices": choices, "selected": selected})
+    decision = chain["decision"]
+    view = {
+        "id": problem_id, "name": str(problem.get("name") or problem_id),
+        "final": chain["final"], "decision": decision,
+        "decision_text": (
+            ml_quest.decision_text(decision) if decision
+            else "意思決定しない (最後の段の予測をそのまま答えにする)"
+        ),
+        "parts": parts,
+    }
+
+    return view
+
+
+def needed_columns(bundle: ml_inference.Bundle) -> Optional[list[str]]:
+    """
+    一式の推論に要る入力の列を返す関数
+
+    学習のデータの列から, 学習で削除した列と, 過去の値を作らない目的変数を
+    除く (ML-Inference の unused_columns と同じ読み方)
+
+    Parameters
+    ----------
+    bundle: ml_inference.Bundle
+        推論の一式
+
+    Returns
+    ----------
+    needed: Optional[list[str]]
+        要る列 (表と時系列でないか, 学習のデータの列が分からなければ None)
+    """
+    # 学習のデータの元の列 (データセットの説明の source.columns)
+    dataset = bundle.dataset
+    if dataset is None or dataset.info.get("kind") not in (
+        "table", "timeseries"
+    ):
+        return None
+    known = (dataset.info.get("source") or {}).get("columns")
+    if not isinstance(known, list):
+        return None
+
+    # 削除した列は, 他の手順が読まなければ使わない
+    dropped: set[str] = set()
+    read: set[str] = set()
+    for spec in dataset.recipe.get("steps", []):
+        names = spec.get("state", {}).get("columns") or spec.get("columns")
+        names = [names] if isinstance(names, str) else list(names or [])
+        if spec.get("op") == "drop_columns":
+            dropped.update(str(name) for name in names)
+            continue
+        by = spec.get("by") or []
+        read.update(str(name) for name in names)
+        read.update(str(name) for name in ([by] if isinstance(by, str)
+                                           else by))
+        read.update(str(spec[key]) for key in ("column", "time")
+                    if isinstance(spec.get(key), str))
+    targets = {str(name) for name in target_names(bundle)}
+    needed = [
+        str(name) for name in known
+        if str(name) not in dropped - read
+        and (str(name) not in targets or str(name) in read)
+    ]
+
+    return needed
+
+
+def target_names(bundle: ml_inference.Bundle) -> list[str]:
+    """
+    一式の目的変数と, まとめて予測する列を返す関数
+
+    Parameters
+    ----------
+    bundle: ml_inference.Bundle
+        推論の一式
+
+    Returns
+    ----------
+    names: list[str]
+        目的変数の列 (正解の列が複数なら全て)
+    """
+    # データセットの説明の targets (無ければ target だけ)
+    info = bundle.dataset.info if bundle.dataset is not None else {}
+    targets = info.get("targets")
+    names = [str(name) for name in targets] if isinstance(
+        targets, list
+    ) and targets else (
+        [str(info["target"])] if info.get("target") is not None else []
+    )
+
+    return names
+
+
+def output_column(bundle: ml_inference.Bundle, output: str) -> Optional[str]:
+    """
+    段の出力の列が, 一式の予測の表のどの列に出るかを返す関数
+
+    Parameters
+    ----------
+    bundle: ml_inference.Bundle
+        前の段の一式
+    output: str
+        段の出力の列
+
+    Returns
+    ----------
+    column: Optional[str]
+        予測の表の列 (正解の列が複数なら prediction:<列>, 1 つなら
+        prediction. 一式が予測しない列なら None)
+    """
+    # 正解の列が複数の一式は列ごとの予測 (ML-Inference の決まり)
+    names = target_names(bundle)
+    if output not in names:
+        return None
+    column = f"prediction:{output}" if len(names) > 1 else "prediction"
+
+    return column
+
+
+def part_bundles(
+    request: Request, chain: dict[str, Any], chosen: dict[str, str]
+) -> list[tuple[dict[str, Any], ml_inference.Bundle]]:
+    """
+    段ごとに選んだ一式を読む関数
+
+    Parameters
+    ----------
+    request: Request
+        リクエスト
+    chain: dict[str, Any]
+        ML-Quest の chain_of
+    chosen: dict[str, str]
+        段の名前から一式の id
+
+    Returns
+    ----------
+    bundles: list[tuple[dict[str, Any], ml_inference.Bundle]]
+        段の順の (一式の登録, 一式)
+
+    Raises
+    ----------
+    HTTPException
+        選んでいない段, 登録に無い一式, 読めない一式, 列の予測でない最後
+        の段の一式は 400
+    """
+    # 段の順に, 選んだ一式を読む
+    store = get_store(request)
+    bundles = []
+    for link in chain["parts"]:
+        name = link["id"]
+        bundle_id = chosen.get(name)
+        if not bundle_id:
+            raise HTTPException(
+                400, f"「{name}」の段の推論パッケージを選んでください。"
+            )
+        entry = store.find(bundle_id)
+        if entry is None:
+            raise HTTPException(
+                400,
+                f"「{name}」の段の推論パッケージ {bundle_id} が見つかりません。"
+            )
+        try:
+            bundle = open_bundle(str(entry["path"]))
+        except Exception as error:
+            raise HTTPException(
+                400, f"「{name}」の段の推論パッケージを読めません: {error}"
+            ) from error
+        if not bundle.column_output or any((
+            bundle.from_anomaly, bundle.from_uplift, bundle.from_price,
+            bundle.from_demand, bundle.from_search, bundle.from_noise
+        )):
+            raise HTTPException(
+                400, f"「{name}」の段には、表の列を予測する推論パッケージを"
+                "選んでください。"
+            )
+        bundles.append((entry, bundle))
+
+    return bundles
+
+
+def check_links(
+    chain: dict[str, Any],
+    bundles: list[tuple[dict[str, Any], ml_inference.Bundle]],
+    columns: list[str]
+) -> None:
+    """
+    段ごとに入力の列がそろうかと, つなぎの出力を前の段が予測するかを
+    確かめる関数
+
+    Parameters
+    ----------
+    chain: dict[str, Any]
+        ML-Quest の chain_of
+    bundles: list[tuple[dict[str, Any], ml_inference.Bundle]]
+        段の順の (一式の登録, 一式)
+    columns: list[str]
+        利用者のファイルの列
+
+    Returns
+    ----------
+    None
+
+    Raises
+    ----------
+    HTTPException
+        足りない列がある場合と, 前の段がつなぎの出力を予測しない場合は
+        400 (段の名前と列の名前を添える)
+    """
+    # 前の段の一式が出力を予測するか
+    index = {link["id"]: i for i, link in enumerate(chain["parts"])}
+    for link, (_, bundle) in zip(chain["parts"], bundles, strict=True):
+        for item in link["inputs"]:
+            before = bundles[index[item["part"]]][1]
+            if output_column(before, item["output"]) is None:
+                raise HTTPException(
+                    400, f"「{item['part']}」の段の推論パッケージは "
+                    f"{item['output']} を予測しません。「{link['id']}」の段の"
+                    "入力にする列です。"
+                )
+
+        # この段の入力 (利用者の列と, つなぎの列)
+        needed = needed_columns(bundle)
+        if needed is None:
+            continue
+        given = set(columns) | {item["column"] for item in link["inputs"]}
+        missing = [name for name in needed if name not in given]
+        if missing:
+            raise HTTPException(
+                400, f"「{link['id']}」の段の入力の列 {'、'.join(missing)} "
+                "がありません。推論するファイルにも、前の段からのつなぎにも"
+                "ありません。"
+            )
+
+
+def part_input(
+    frame: pd.DataFrame, link: dict[str, Any],
+    done: dict[str, tuple[ml_inference.Bundle, pd.DataFrame]]
+) -> pd.DataFrame:
+    """
+    段に渡す表を作る関数 (つなぎの列を前の段の予測で置き換える)
+
+    Parameters
+    ----------
+    frame: pd.DataFrame
+        利用者のファイルの表
+    link: dict[str, Any]
+        段のつなぎ (chain_of の parts の 1 つ)
+    done: dict[str, tuple[ml_inference.Bundle, pd.DataFrame]]
+        推論した段の名前から, 一式と予測の表
+
+    Returns
+    ----------
+    table: pd.DataFrame
+        段に渡す表 (行の並びは利用者のファイルと同じ)
+    """
+    # 利用者の列のうち, つなぎの列だけを前の段の予測に (行は同じ位置)
+    table = frame.copy().reset_index(drop=True)
+    for item in link["inputs"]:
+        bundle, predicted = done[item["part"]]
+        column = output_column(bundle, item["output"])
+        table[item["column"]] = pd.to_numeric(
+            predicted[str(column)], errors="coerce"
+        ).to_numpy()
+
+    return table
+
+
+def skipped_before(
+    link: dict[str, Any],
+    done: dict[str, tuple[ml_inference.Bundle, pd.DataFrame]], rows: int
+) -> list[Optional[str]]:
+    """
+    前の段で予測できなかった行の理由を返す関数
+
+    Parameters
+    ----------
+    link: dict[str, Any]
+        段のつなぎ
+    done: dict[str, tuple[ml_inference.Bundle, pd.DataFrame]]
+        推論した段の名前から, 一式と予測の表
+    rows: int
+        行の数
+
+    Returns
+    ----------
+    reasons: list[Optional[str]]
+        行ごとに, 前の段で予測できなかった理由 (段の名前と, その段の理由.
+        予測できた行は None)
+    """
+    # つなぎの元の段の順に, 最初に予測できなかった段
+    reasons: list[Optional[str]] = [None] * rows
+    for name in dict.fromkeys(item["part"] for item in link["inputs"]):
+        table = done[name][1]
+        status = table["status"].to_numpy()
+        before = table["reason"].to_numpy()
+        for row in range(rows):
+            if reasons[row] is not None or status[row] == "ok":
+                continue
+            text = f"前の段「{name}」で予測できなかった行です。"
+            if isinstance(before[row], str) and before[row].strip():
+                text += f"その段の理由: {before[row].strip()}"
+            reasons[row] = text
+
+    return reasons
+
+
+def mark_skipped(
+    frame: pd.DataFrame, reasons: list[Optional[str]]
+) -> pd.DataFrame:
+    """
+    前の段で予測できなかった行を, 予測しなかった行にして理由を書く関数
+
+    Parameters
+    ----------
+    frame: pd.DataFrame
+        段の予測の表
+    reasons: list[Optional[str]]
+        行ごとの, 前の段で予測できなかった理由 (予測できた行は None)
+
+    Returns
+    ----------
+    marked: pd.DataFrame
+        書き換えた表
+    """
+    # 予測の列は空に, 理由は前の段の理由に
+    marked = frame.copy()
+    rows = np.array([reason is not None for reason in reasons])
+    if not rows.any():
+        return marked
+    for column in marked.columns:
+        if column == "prediction" or column.startswith(("prediction:",
+                                                       "probability:")):
+            marked.loc[rows, column] = np.nan
+    marked.loc[rows, "status"] = "skipped"
+    marked.loc[rows, "reason"] = [
+        reason for reason in reasons if reason is not None
+    ]
+    if "decision" in marked.columns:
+        marked.loc[rows, "decision"] = "予測なし"
+
+    return marked
+
+
+def final_rules(
+    problem: dict[str, Any], chain: dict[str, Any],
+    bundle: ml_inference.Bundle
+) -> dict[str, Any]:
+    """
+    最後の段の結論の決め方 (一式の既定値に問題の値を重ねたもの) を返す
+    関数
+
+    Parameters
+    ----------
+    problem: dict[str, Any]
+        段に分けた問題の設定
+    chain: dict[str, Any]
+        ML-Quest の chain_of
+    bundle: ml_inference.Bundle
+        最後の段の一式
+
+    Returns
+    ----------
+    rules: dict[str, Any]
+        結論の決め方
+    """
+    # 問題の受け渡しの結論の決め方を一式の既定値に重ねる
+    stages = ml_quest.handoff(problem, part=chain["final"])
+    rules = {
+        **(bundle.info.get("conclusion") or {}),
+        **(stages["inference"].get("conclusion") or {}),
+    }
+
+    return rules
+
+
+@router.post("/chains/{problem_id}/predict", status_code=201)
+def predict_chain(
+    request: Request, problem_id: str, body: ChainPredict
+) -> dict[str, Any]:
+    """
+    段の順に推論し, 最後の段の結果を保存する関数
+
+    Parameters
+    ----------
+    request: Request
+        リクエスト
+    problem_id: str
+        問題の識別子
+    body: ChainPredict
+        段ごとの一式の id と, 推論するファイルの場所
+
+    Returns
+    ----------
+    view: dict[str, Any]
+        保存した結果のまとめ (POST /api/bundles/{id}/predict と同じ形)
+
+    Raises
+    ----------
+    HTTPException
+        ファイルが無い場合, 段の一式を選んでいない場合, 列が足りない場合,
+        推論できない場合は 400
+    """
+    # 問題と段ごとの一式と, 利用者のファイル (1 段目の一式の読み方)
+    problem, chain = chain_problem(request, problem_id)
+    if not body.source:
+        raise HTTPException(400, "推論するファイルを選んでください。")
+    source = Path(body.source).expanduser().resolve()
+    if not source.is_file():
+        raise HTTPException(400, f"{source} がありません。")
+    bundles = part_bundles(request, chain, body.bundles)
+    try:
+        frame = read_input(bundles[0][1], source, None)
+    except ValueError as error:
+        raise HTTPException(400, str(error)) from error
+    check_links(chain, bundles, [str(c) for c in frame.columns])
+    try:
+        rules = final_rules(problem, chain, bundles[-1][1])
+    except SHAPE_ERRORS as error:
+        raise HTTPException(
+            400, f"最後の段の結論の決め方を読めません: {error}"
+        ) from error
+
+    # 1 段目から順に推論 (前の段で予測できなかった行は後ろの段でも予測しない)
+    done: dict[str, tuple[ml_inference.Bundle, pd.DataFrame]] = {}
+    results: list[dict[str, Any]] = []
+    with PREDICT_LOCK:
+        for link, (entry, bundle) in zip(chain["parts"], bundles, strict=True):
+            table = part_input(frame, link, done)
+            try:
+                result = ml_inference.infer(
+                    bundle, table,
+                    rules=rules if link["final"] else None,
+                    # 意思決定しない問題は空の辞書 (省くと一式の既定値)
+                    decision=(chain["decision"] or {}) if link["final"]
+                    else None,
+                )
+            except Exception as error:
+                failed = user_error(error)
+                raise HTTPException(
+                    failed.status_code,
+                    f"「{link['id']}」の段で推論できません: {failed.detail}"
+                ) from error
+            result["frame"] = mark_skipped(
+                result["frame"], skipped_before(link, done, len(table))
+            )
+            remember_warnings(str(entry["path"]), bundle)
+            done[link["id"]] = (bundle, result["frame"])
+            results.append(result)
+        warned = list(bundles[-1][1].cache.get("pretrained_warnings") or [])
+
+    # 最後の段の結果に, 段ごとの記録と, どの段でも使わなかった列を残す
+    final = results[-1]
+    final["unused_columns"] = unused_everywhere(results)
+    meta = chain_meta(problem_id, problem, chain, bundles, results)
+    view = save_result(
+        request, str(bundles[-1][0]["id"]), bundles[-1][1], final,
+        described=str(source), source=source, forecast=False, options=None,
+        ranked={}, ranking=None, ids=None, warned=warned,
+        extra={"chain": meta},
+    )
+    place = find_result(request, view["id"])
+    (place / CHAIN_DIR).mkdir(exist_ok=True)
+    for index, result in enumerate(results[:-1]):
+        result["frame"].to_csv(
+            place / CHAIN_DIR / f"{index}.csv", index=False,
+            encoding="utf-8"
+        )
+
+    return view
+
+
+def unused_everywhere(results: list[dict[str, Any]]) -> Optional[list[str]]:
+    """
+    どの段でも推論に使わなかった列を返す関数
+
+    Parameters
+    ----------
+    results: list[dict[str, Any]]
+        段ごとの infer の結果
+
+    Returns
+    ----------
+    unused: Optional[list[str]]
+        全ての段で使わなかった列 (どれかの段で分からなければ None)
+    """
+    # 段ごとの使わなかった列の共通の部分 (最後の段の並び)
+    lists: list[list[str]] = []
+    for result in results:
+        item = result.get("unused_columns")
+        if not isinstance(item, list):
+            return None
+        lists.append([str(name) for name in item])
+    unused = [name for name in lists[-1]
+              if all(name in item for item in lists[:-1])]
+
+    return unused
+
+
+def chain_meta(
+    problem_id: str, problem: dict[str, Any], chain: dict[str, Any],
+    bundles: list[tuple[dict[str, Any], ml_inference.Bundle]],
+    results: list[dict[str, Any]]
+) -> dict[str, Any]:
+    """
+    段をつないだ結果に残す記録を作る関数
+
+    Parameters
+    ----------
+    problem_id: str
+        問題の識別子
+    problem: dict[str, Any]
+        段に分けた問題の設定
+    chain: dict[str, Any]
+        ML-Quest の chain_of
+    bundles: list[tuple[dict[str, Any], ml_inference.Bundle]]
+        段の順の (一式の登録, 一式)
+    results: list[dict[str, Any]]
+        段ごとの infer の結果
+
+    Returns
+    ----------
+    meta: dict[str, Any]
+        problem_id, problem (名前), final, parts (段ごとの id, index,
+        bundle_id, bundle (名前), outputs, inputs, horizon)
+    """
+    # 段ごとの一式と何期先
+    parts = []
+    for link, (entry, _), result in zip(
+        chain["parts"], bundles, results, strict=True
+    ):
+        horizon = result.get("horizon")
+        parts.append({
+            "id": link["id"], "index": link["index"],
+            "bundle_id": str(entry["id"]),
+            "bundle": str(entry.get("name") or entry["id"]),
+            "outputs": list(link["outputs"]),
+            "inputs": [dict(item) for item in link["inputs"]],
+            "horizon": int(horizon) if horizon else None,
+        })
+    meta = {
+        "problem_id": problem_id,
+        "problem": str(problem.get("name") or problem_id),
+        "final": chain["final"], "parts": parts,
+    }
+
+    return meta
+
+
+def read_table(path: Path) -> pd.DataFrame:
+    """
+    途中の段の予測の表を読む関数 (値は文字のまま)
+
+    Parameters
+    ----------
+    path: Path
+        予測の表の CSV
+
+    Returns
+    ----------
+    frame: pd.DataFrame
+        予測の表
+    """
+    # 型を当てずに文字で読む (画面に出すだけのため)
+    frame = pd.read_csv(path, encoding="utf-8-sig", dtype=str,
+                        keep_default_na=False)
+
+    return frame
+
+
+def answers_of(
+    place: Path, meta: dict[str, Any]
+) -> list[dict[str, Any]]:
+    """
+    最後の段の予測の表から, 行ごとの最終の答えを作る関数
+
+    Parameters
+    ----------
+    place: Path
+        結果のディレクトリ
+    meta: dict[str, Any]
+        result.yaml の中身
+
+    Returns
+    ----------
+    answers: list[dict[str, Any]]
+        行ごとの row, time (何期先を当てる段の target_time. 無ければ
+        None), answer (判断か予測. 予測しなかった行は None), status,
+        reason (多ければ新しい行から MAX_ANSWERS 行)
+    """
+    # 何期先を当てる段の, 先頭の段の target_time
+    final = read_table(place / "predictions.csv")
+    times: Optional[pd.Series] = None
+    for part in meta["chain"]["parts"][:-1]:
+        path = place / CHAIN_DIR / f"{part['index']}.csv"
+        if part.get("horizon") and path.is_file():
+            table = read_table(path)
+            if "target_time" in table.columns:
+                times = table["target_time"]
+                break
+    if times is None and "target_time" in final.columns:
+        times = final["target_time"]
+
+    # 判断があれば判断, 無ければ予測
+    decided = "decision" in final.columns and meta.get("decision")
+    answers = []
+    for row in range(max(0, len(final) - MAX_ANSWERS), len(final)):
+        status = str(final["status"].iloc[row])
+        value = final["decision" if decided else "prediction"].iloc[row]
+        answers.append({
+            "row": row,
+            "time": (str(times.iloc[row]) or None) if times is not None
+            and row < len(times) else None,
+            "answer": str(value) if status == "ok" and str(value) else None,
+            "status": status,
+            "reason": str(final["reason"].iloc[row]) or None,
+        })
+
+    return answers
+
+
+@router.get("/results/{result_id}/chain")
+def get_result_chain(request: Request, result_id: str) -> dict[str, Any]:
+    """
+    段をつないだ結果の最終の答えと, 途中の段の予測の表を返す関数
+
+    Parameters
+    ----------
+    request: Request
+        リクエスト
+    result_id: str
+        結果の id
+
+    Returns
+    ----------
+    view: dict[str, Any]
+        answers (行ごとの最終の答え), parts (途中の段ごとの id, bundle,
+        columns, rows (先頭の CHAIN_ROWS 行), total)
+
+    Raises
+    ----------
+    HTTPException
+        段をつないだ結果でなければ 400
+    """
+    # 結果の記録と表
+    place = find_result(request, result_id)
+    meta = read_meta(place)
+    if not meta.get("chain"):
+        raise HTTPException(400, "段をつないだ結果ではありません。")
+    parts = []
+    for part in meta["chain"]["parts"][:-1]:
+        path = place / CHAIN_DIR / f"{part['index']}.csv"
+        if not path.is_file():
+            continue
+        table = read_table(path)
+        parts.append({
+            "id": part["id"], "bundle": part["bundle"],
+            "columns": [str(c) for c in table.columns],
+            "rows": table.head(CHAIN_ROWS).to_dict(orient="records"),
+            "total": len(table),
+        })
+    view = {"answers": answers_of(place, meta), "parts": parts}
+
+    return view
+
