@@ -42,6 +42,11 @@ async function scrollTo(target: Locator) {
   })
 }
 
+/** 分類の結果の画面の「詳しく」の項目を, 見出しの名前で開く */
+async function openMore(page: Page, name: string) {
+  await page.locator('summary', { hasText: name }).first().click()
+}
+
 async function shot(page: Page, name: string) {
   // 場所の置き換えと描画が済むのを待つ
   await page.waitForTimeout(800)
@@ -99,11 +104,14 @@ await page.getByRole('button', { name: '推論する' }).click()
 await expect(page.getByText(/件のうち/).first()).toBeVisible({ timeout: 60_000 })
 await shot(page, 'result')
 
-// 予測の表
+// 予測の表 (分類の結果は「詳しく」の中)
+await openMore(page, '予測と判断の表')
 await scrollTo(page.getByRole('table', { name: '予測と判断の表' }))
 await shot(page, 'predictions')
 
 // 決め方を変えて出し直し, 保留で絞る
+await openMore(page, '予測の内訳')
+await openMore(page, '結論の決め方')
 await page.getByLabel('陽性のクラス').selectOption('')
 await page.getByLabel(/信頼度の下限/).fill('0.8')
 await page.getByRole('button', { name: '出し直す' }).click()
@@ -114,6 +122,7 @@ await shot(page, 'reconclude')
 
 // 過去のデータ 300 行でたどり直す
 await infer(page, churn, /見本の過去のデータ/)
+await openMore(page, '何をするかの決め直し')
 await page.getByRole('button', { name: '過去のデータでバックテストする' }).click()
 const replay = page.getByRole('region', { name: 'バックテスト' })
 await expect(replay).toContainText('この方針', { timeout: 60_000 })

@@ -68,6 +68,21 @@ import {
 import { DecisionCard } from './DecisionCard'
 import { ExplainCard } from './ExplainCard'
 import { BriefCard } from './BriefCard'
+import {
+  ConclusionCard,
+  MoreCard,
+  MoreItem,
+  PremiseCard,
+  ReasonsCard,
+  ResultSide,
+} from './ClassSummary'
+import {
+  conclusionNote,
+  conclusionSentence,
+  premiseTiles,
+  reasonPoints,
+  reasonsHeading,
+} from '../../lib/conclusion'
 import { HeldConclusion, VerdictCaution } from './ExperimentVerdict'
 import { RemeasureCard } from './RemeasureCard'
 import { RowReasonCard } from './RowReasonCard'
@@ -1011,17 +1026,37 @@ export function ResultPage() {
   // 学習の評価の判定のうち悪い方を 1 行添える
   const verdict = data.experiment_verdict ?? null
   const held = verdict?.level === 'bad' && !shown
+  // 分類の結果の並びは, 結論, 理由, 前提, 詳しくの順 (他の種類の結果は今の並び)
+  const classLayout =
+    data.task === 'classification' &&
+    column &&
+    !readyModel &&
+    !search &&
+    !ranking &&
+    !grouped &&
+    !anomaly &&
+    !uplift &&
+    !priced &&
+    !demand
   const header = (
     <PageHeader
       title={data.bundle?.name ?? '結果'}
       subtitle={
-        <span>
-          {data.forecast && '何段も先の予測 · '}
-          {data.created_at && new Date(data.created_at).toLocaleString()} ·{' '}
-          <span className="font-mono" title={data.source ?? undefined}>
-            {shortIn(data.source)}
+        classLayout && !held ? (
+          <span className="text-[15px] text-ink-2">
+            {data.decision
+              ? '予測をもとに、手を打つ行を決めた。'
+              : '予測から、行ごとの答えを出した。'}
           </span>
-        </span>
+        ) : (
+          <span>
+            {data.forecast && '何段も先の予測 · '}
+            {data.created_at && new Date(data.created_at).toLocaleString()} ·{' '}
+            <span className="font-mono" title={data.source ?? undefined}>
+              {shortIn(data.source)}
+            </span>
+          </span>
+        )
       }
       breadcrumb={
         <Crumbs
@@ -1052,6 +1087,118 @@ export function ResultPage() {
       }
     />
   )
+  // 件数のタイル (数える物と, 種類ごとの 4 つ目のタイル)
+  const statTiles = summary && (
+    <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+      <StatTile
+        label={search ? 'クエリの写真' : ranking ? '利用者' : demand ? '商品' : '行'}
+        value={summary.rows.toLocaleString()}
+      />
+      <StatTile
+        label={
+          search
+            ? '並べたクエリ'
+            : ranking
+              ? '並べた利用者'
+              : grouped
+                ? '割り当てた行の数'
+                : anomaly
+                  ? '異常スコアを出した行の数'
+                  : uplift
+                    ? '効果を見積もった行の数'
+                    : priced
+                      ? '販売数を予測した行の数'
+                      : demand
+                        ? '需要を予測した商品の数'
+                        : column
+                          ? '予測した行の数'
+                          : '推論した行の数'
+        }
+        value={summary.predicted.toLocaleString()}
+      />
+      <StatTile
+        label={
+          search
+            ? '並べ不可のクエリ'
+            : ranking
+              ? '並べ不可の利用者'
+              : grouped
+                ? '割り当て不可の行の数'
+                : anomaly
+                  ? '異常スコアを出せなかった行の数'
+                  : uplift
+                    ? '効果を出せなかった行の数'
+                    : priced
+                      ? '予測できなかった行の数'
+                      : demand
+                        ? '需要を予測できなかった商品の数'
+                        : column
+                          ? '予測しなかった行の数'
+                          : '推論しなかった行の数'
+        }
+        value={summary.skipped.toLocaleString()}
+      />
+      {search ? (
+        <StatTile
+          label="返した件数"
+          value={`${search.k} 件`}
+          hint={
+            search.over_latency === null
+              ? '待ち時間の上限なし'
+              : `上限を超えたクエリ ${search.over_latency} 枚`
+          }
+        />
+      ) : ranking ? (
+        <StatTile label="並べた件数" value={withUnit(summary.k ?? data.ranking?.k, '件')} />
+      ) : grouped ? (
+        <StatTile
+          label="グループの数"
+          value={withUnit(summary.k ?? data.grouping?.k, '個')}
+          hint={summary.far ? `中心から遠い行 ${summary.far.rows.toLocaleString()} 行` : undefined}
+        />
+      ) : anomaly ? (
+        <StatTile
+          label="人の確認に回す"
+          value={`${triage?.acted ?? 0} 件`}
+          hint={triage ? `上限 ${triage.capacity} 件` : '振り分けなし'}
+        />
+      ) : uplift ? (
+        <StatTile
+          label="配る"
+          value={`${treat?.acted ?? 0} 件`}
+          hint={treat ? `上限 ${treat.budget} 件` : '配らない'}
+        />
+      ) : priced ? (
+        <StatTile
+          label="値段を変える"
+          value={`${chosen?.changed ?? 0} 行`}
+          hint={
+            chosen ? `上げる ${chosen.raised} 行, 下げる ${chosen.lowered} 行` : '値段を決めない'
+          }
+        />
+      ) : demand ? (
+        <StatTile
+          label="発注する"
+          value={`${ordered?.ordered ?? 0} 商品`}
+          hint={
+            ordered
+              ? `発注の数の和 ${formatNumber(ordered.total)}, 上限に到達 ${ordered.capped} 商品`
+              : '発注の数を決めない'
+          }
+        />
+      ) : !column ? (
+        <StatTile label="出力の形" value={FORM_LABELS[form] ?? form} />
+      ) : values ? (
+        <StatTile
+          label="予測の平均"
+          value={formatValue(values.mean)}
+          hint={`合計 ${formatValue(values.sum)}`}
+        />
+      ) : (
+        <StatTile label="判断の種類" value={(summary.decisions?.length ?? 0).toLocaleString()} />
+      )}
+    </div>
+  )
   if (held) {
     return (
       <>
@@ -1060,6 +1207,141 @@ export function ResultPage() {
         <div className="flex flex-col gap-4">
           <OutputNotices target={data.target_info} warnings={data.pretrained_warnings} />
           <HeldConclusion verdict={verdict} onShow={() => setShown(true)} />
+        </div>
+      </>
+    )
+  }
+  if (classLayout) {
+    const sentence =
+      conclusionSentence(data.decision, brief, data.problem_terms) ?? data.sentences[0] ?? null
+    // 前提のカードは, 意思決定を選べる結果 (2 つの種類の分類) か, 意思決定のある結果だけ
+    const decidable = !!data.decision || (data.classes?.length ?? 0) === 2
+    const openDecision = () => {
+      const more = document.getElementById('more-decision')
+      if (!(more instanceof HTMLDetailsElement)) return
+      more.open = true
+      more.scrollIntoView({ block: 'start' })
+      more.querySelector('summary')?.focus()
+    }
+    return (
+      <>
+        {header}
+        {remove.error && <ErrorBox error={remove.error} />}
+        <div className="flex flex-wrap items-start gap-6">
+          <div className="flex min-w-0 flex-[999_1_560px] flex-col gap-4">
+            <OutputNotices target={data.target_info} warnings={data.pretrained_warnings} />
+            {/* 要約が無い結果は, 判定の注意を今の 1 行で */}
+            {!brief && <VerdictCaution brief={brief} verdict={verdict} />}
+            {sentence && (
+              <ConclusionCard
+                verdict={brief?.verdict ?? null}
+                sentence={sentence}
+                note={conclusionNote(data.decision, brief)}
+              />
+            )}
+            {brief && (
+              <ReasonsCard heading={reasonsHeading(brief.verdict)} points={reasonPoints(brief)} />
+            )}
+            {decidable && (
+              <PremiseCard
+                tiles={data.decision ? premiseTiles(data.decision.decision) : null}
+                onTry={openDecision}
+              />
+            )}
+            <MoreCard>
+              <MoreItem summary="予測の内訳">
+                <ul className="flex flex-col gap-1 text-[15px]">
+                  {data.sentences.slice(0, overall).map((sentence) => (
+                    <li key={sentence}>{sentence}</li>
+                  ))}
+                </ul>
+                {overall < data.sentences.length && (
+                  <details className="text-sm text-ink-2">
+                    <summary className="cursor-pointer">{data.rules?.group_by} ごとの文</summary>
+                    <ul className="mt-1 flex flex-col gap-0.5">
+                      {data.sentences.slice(overall).map((sentence) => (
+                        <li key={sentence}>{sentence}</li>
+                      ))}
+                    </ul>
+                  </details>
+                )}
+                {summary && <DecisionBars counts={summary} />}
+              </MoreItem>
+              <MoreItem
+                id="more-rows"
+                summary={`予測と判断の表 (${(summary?.rows ?? 0).toLocaleString()} 件)`}
+              >
+                {data.artifacts && (
+                  <ArtifactCard
+                    result={data}
+                    row={artifactRow}
+                    onRow={setArtifactRow}
+                    names={maskNames(bundle.data?.description)}
+                    note={
+                      bundle.data?.description?.items?.restore === 'shift'
+                        ? '点は元の座標 (正規化の平行移動を戻した, 撮影の世界の座標) です'
+                        : null
+                    }
+                  />
+                )}
+                {reasonable && <RowReasonCard result={data} row={reasonRow} onRow={setReasonRow} />}
+                <div id="result-rows" className="scroll-mt-4">
+                  <RowsTable
+                    key={`rows:${JSON.stringify(data.rules ?? {})}:${JSON.stringify(data.decision?.decision ?? null)}`}
+                    result={data}
+                    onView={data.artifacts ? setArtifactRow : undefined}
+                    onReason={reasonable ? setReasonRow : undefined}
+                  />
+                </div>
+              </MoreItem>
+              <MoreItem id="more-decision" summary="何をするかの決め直し">
+                <DecisionCard
+                  key={`decision:${JSON.stringify(data.decision?.decision ?? null)}`}
+                  result={data}
+                  bundleAlive={bundleAlive}
+                />
+              </MoreItem>
+              {(verdict || brief) && (
+                <MoreItem summary="学習の評価の数字">
+                  {verdict && (
+                    <div className="flex flex-col gap-1 text-[15px]">
+                      <p className="font-medium">学習の評価: {verdict.title}</p>
+                      {verdict.text && <p>{verdict.text}</p>}
+                      {verdict.chance && <p className="text-sm text-ink-2">{verdict.chance}</p>}
+                      {verdict.reason && <p className="text-sm text-ink-2">{verdict.reason}</p>}
+                    </div>
+                  )}
+                  {brief && <p className="text-[15px]">{brief.reason}</p>}
+                  {brief && <p className="text-sm text-ink-2">{brief.next}</p>}
+                </MoreItem>
+              )}
+              <MoreItem summary="結論の決め方">
+                <ConcludeCard key={`conclude:${JSON.stringify(data.rules ?? {})}`} result={data} />
+              </MoreItem>
+              <MoreItem summary="予測誤差の確認">
+                <RemeasureCard
+                  key={`remeasure:${data.id}`}
+                  result={data}
+                  bundleAlive={bundleAlive}
+                  forecastable={!!bundle.data?.description?.forecastable}
+                  groupColumns={groups}
+                />
+              </MoreItem>
+              <MoreItem summary="件数と列ごとの数字">
+                {statTiles}
+                <GroupTable result={data} />
+                {!data.split && <ExplainCard result={data} bundleAlive={bundleAlive} />}
+              </MoreItem>
+            </MoreCard>
+          </div>
+          <div className="flex-[1_1_260px]">
+            <ResultSide
+              data={data}
+              verdict={verdict}
+              bundleAlive={bundleAlive}
+              source={shortIn(data.source)}
+            />
+          </div>
         </div>
       </>
     )
@@ -1154,124 +1436,7 @@ export function ResultPage() {
             groupColumns={groups}
           />
         )}
-        {summary && (
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-            <StatTile
-              label={search ? 'クエリの写真' : ranking ? '利用者' : demand ? '商品' : '行'}
-              value={summary.rows.toLocaleString()}
-            />
-            <StatTile
-              label={
-                search
-                  ? '並べたクエリ'
-                  : ranking
-                    ? '並べた利用者'
-                    : grouped
-                      ? '割り当てた行の数'
-                      : anomaly
-                        ? '異常スコアを出した行の数'
-                        : uplift
-                          ? '効果を見積もった行の数'
-                          : priced
-                            ? '販売数を予測した行の数'
-                            : demand
-                              ? '需要を予測した商品の数'
-                              : column
-                                ? '予測した行の数'
-                                : '推論した行の数'
-              }
-              value={summary.predicted.toLocaleString()}
-            />
-            <StatTile
-              label={
-                search
-                  ? '並べ不可のクエリ'
-                  : ranking
-                    ? '並べ不可の利用者'
-                    : grouped
-                      ? '割り当て不可の行の数'
-                      : anomaly
-                        ? '異常スコアを出せなかった行の数'
-                        : uplift
-                          ? '効果を出せなかった行の数'
-                          : priced
-                            ? '予測できなかった行の数'
-                            : demand
-                              ? '需要を予測できなかった商品の数'
-                              : column
-                                ? '予測しなかった行の数'
-                                : '推論しなかった行の数'
-              }
-              value={summary.skipped.toLocaleString()}
-            />
-            {search ? (
-              <StatTile
-                label="返した件数"
-                value={`${search.k} 件`}
-                hint={
-                  search.over_latency === null
-                    ? '待ち時間の上限なし'
-                    : `上限を超えたクエリ ${search.over_latency} 枚`
-                }
-              />
-            ) : ranking ? (
-              <StatTile label="並べた件数" value={withUnit(summary.k ?? data.ranking?.k, '件')} />
-            ) : grouped ? (
-              <StatTile
-                label="グループの数"
-                value={withUnit(summary.k ?? data.grouping?.k, '個')}
-                hint={
-                  summary.far ? `中心から遠い行 ${summary.far.rows.toLocaleString()} 行` : undefined
-                }
-              />
-            ) : anomaly ? (
-              <StatTile
-                label="人の確認に回す"
-                value={`${triage?.acted ?? 0} 件`}
-                hint={triage ? `上限 ${triage.capacity} 件` : '振り分けなし'}
-              />
-            ) : uplift ? (
-              <StatTile
-                label="配る"
-                value={`${treat?.acted ?? 0} 件`}
-                hint={treat ? `上限 ${treat.budget} 件` : '配らない'}
-              />
-            ) : priced ? (
-              <StatTile
-                label="値段を変える"
-                value={`${chosen?.changed ?? 0} 行`}
-                hint={
-                  chosen
-                    ? `上げる ${chosen.raised} 行, 下げる ${chosen.lowered} 行`
-                    : '値段を決めない'
-                }
-              />
-            ) : demand ? (
-              <StatTile
-                label="発注する"
-                value={`${ordered?.ordered ?? 0} 商品`}
-                hint={
-                  ordered
-                    ? `発注の数の和 ${formatNumber(ordered.total)}, 上限に到達 ${ordered.capped} 商品`
-                    : '発注の数を決めない'
-                }
-              />
-            ) : !column ? (
-              <StatTile label="出力の形" value={FORM_LABELS[form] ?? form} />
-            ) : values ? (
-              <StatTile
-                label="予測の平均"
-                value={formatValue(values.mean)}
-                hint={`合計 ${formatValue(values.sum)}`}
-              />
-            ) : (
-              <StatTile
-                label="判断の種類"
-                value={(summary.decisions?.length ?? 0).toLocaleString()}
-              />
-            )}
-          </div>
-        )}
+        {statTiles}
         {/* 出し直した後は, 使った決め方で編集を作り直す */}
         {column && (
           <ConcludeCard key={`conclude:${JSON.stringify(data.rules ?? {})}`} result={data} />

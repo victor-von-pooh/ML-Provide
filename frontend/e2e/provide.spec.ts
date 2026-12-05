@@ -1,9 +1,22 @@
 import fs from 'node:fs'
 import path from 'node:path'
 
-import { expect, test, type APIRequestContext } from '@playwright/test'
+import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
 
 test.describe.configure({ mode: 'serial' })
+
+/**
+ * 分類の結果の画面の「詳しく」に畳んだ項目を全て開く (予測の内訳, 予測と判断の表, 決め直し,
+ * 結論の決め方など. 結果が届くまで待つ)
+ */
+async function openMore(page: Page) {
+  const more = page.getByRole('region', { name: '詳しく', exact: true })
+  await expect(more).toBeVisible({ timeout: 30_000 })
+  for (const item of await more.locator(':scope > details').all()) {
+    if (!(await item.evaluate((element) => (element as HTMLDetailsElement).open)))
+      await item.locator(':scope > summary').click()
+  }
+}
 
 test('見本の推論パッケージを入れ, 見本の新しいデータを推論して結論を出し直す', async ({ page }) => {
   // 見本はその場で学習するので, 遅い CI でも足りるように長めに待つ
@@ -21,7 +34,8 @@ test('見本の推論パッケージを入れ, 見本の新しいデータを推
   await expect(page.getByLabel('陽性のクラス')).toHaveValue('解約')
   await page.getByRole('button', { name: '推論する' }).click()
 
-  // 結論の文と内訳
+  // 結論の文と内訳 (分類の結果は「詳しく」の中)
+  await openMore(page)
   await expect(page.getByText('50 件のうち 50 件を予測')).toBeVisible({ timeout: 30_000 })
   await expect(page.getByRole('list', { name: '判断の内訳' })).toContainText('解約')
 
@@ -97,6 +111,7 @@ test('文の見本に文を書いて推論する', async ({ page }) => {
   await page.getByLabel('文を書く').check()
   await page.getByLabel('推論する文 (1 行に 1 つ)').fill('本体は最高でした。\n配送はひどい。')
   await page.getByRole('button', { name: '推論する' }).click()
+  await openMore(page)
   await expect(page.getByText('2 件のうち 2 件を予測')).toBeVisible({ timeout: 30_000 })
   const table = page.getByRole('table', { name: '予測と判断の表' })
   await expect(table).toContainText('本体は最高でした。')
@@ -153,7 +168,11 @@ test('解約の見本で, 過去のデータを既定の意思決定で推論し
   await expect(page.getByLabel('型', { exact: true })).toHaveValue('select')
   await page.getByRole('button', { name: /見本の過去のデータ/ }).click()
   await page.getByRole('button', { name: '推論する' }).click()
-  await expect(page.getByText(/300 件のうち 10 件/)).toBeVisible({ timeout: 30_000 })
+  // 結論のカードは選ぶ件数の 1 文. 意思決定の文と前提は「詳しく」の決め直しの中
+  await expect(page.getByText('300 件のうち 10 件を選ぶ', { exact: true })).toBeVisible({
+    timeout: 30_000,
+  })
+  await openMore(page)
   await expect(page.getByText(/効果が当たりの確率に比例することは仮定/)).toBeVisible()
 
   // たどり直すと, 方針ごとの実際の得が出る
@@ -180,7 +199,10 @@ test('同じ入力の結果を結果と推論パッケージの画面で選ん�
   await page.getByRole('link', { name: '見本: 解約の予測 (表の分類)' }).click()
   await page.getByRole('button', { name: /見本の過去のデータ/ }).click()
   await page.getByRole('button', { name: '推論する' }).click()
-  await expect(page.getByText(/300 件のうち 10 件/)).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByText('300 件のうち 10 件を選ぶ', { exact: true })).toBeVisible({
+    timeout: 30_000,
+  })
+  await openMore(page)
 
   const toResults = () =>
     page.getByRole('navigation', { name: '移動' }).getByRole('link', { name: '結果' }).click()
@@ -238,7 +260,10 @@ test('解約の見本の過去のデータで, 予測誤差を確かめて推論
   await expect(page.getByText(/検証用の分割 の [\d,]+ 行で測りました/)).toBeVisible()
   await page.getByRole('button', { name: /見本の過去のデータ/ }).click()
   await page.getByRole('button', { name: '推論する' }).click()
-  await expect(page.getByText(/300 件のうち 10 件/)).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByText('300 件のうち 10 件を選ぶ', { exact: true })).toBeVisible({
+    timeout: 30_000,
+  })
+  await openMore(page)
 
   // 分類の一式は予測誤差を種類ごとに分けない (確率の当たり具合だけ)
   await expect(page.getByLabel(/予測誤差を分ける列/)).toHaveCount(0)
@@ -407,6 +432,7 @@ test('効果を確率の差で渡すと, 向きの欄が出て, 無作為の試�
   await page.getByLabel(/当たりをどうしたいか/).selectOption('reduce')
   await page.getByRole('button', { name: /見本の新しいデータ/ }).click()
   await page.getByRole('button', { name: '推論する' }).click()
+  await openMore(page)
   await expect(page.getByText(/しないときの当たりの確率の見積もり/)).toBeVisible({
     timeout: 30_000,
   })
@@ -1062,6 +1088,7 @@ test('実験の一覧から登録した推論パッケージで, 元のデータ
   await expect(section).toContainText('data/split-dataset')
   await page.getByRole('button', { name: '推論する', exact: true }).click()
   await expect(page).toHaveURL(/\/results\/[^/]+$/, { timeout: 30_000 })
+  await openMore(page)
   await expect(page.getByText('30 件のうち 30 件を予測')).toBeVisible()
   await expect(
     page.getByText(/元のデータセットのテスト用の分割 \(.*split-dataset の test\)/),

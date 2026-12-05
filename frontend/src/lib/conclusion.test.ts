@@ -1,0 +1,74 @@
+import type { DecisionResult } from '../api/types'
+import { conclusionNote, conclusionSentence, premiseTiles } from './conclusion'
+
+const triage = {
+  decision: { type: 'triage', positive: 'yes', miss_cost: 9, false_alarm_cost: 1 },
+  summary: { rows: 1200, acting: 30, expected_cost: 2500.5 },
+  sentences: [],
+  notes: [],
+} as unknown as DecisionResult
+
+describe('結論の 1 文と前提', () => {
+  it('件数は 3 桁ごとに区切り, 問題の言葉が片方だけなら件で書く', () => {
+    expect(conclusionSentence(triage, null)).toBe('1,200 件のうち 30 件を選ぶ')
+    expect(conclusionSentence(triage, null, { action: '確認する', unit: null })).toBe(
+      '1,200 件のうち 30 件を選ぶ',
+    )
+    expect(conclusionSentence(triage, null, { action: '確認する', unit: '台' })).toBe(
+      '1,200 台のうち 30 台に確認する',
+    )
+  })
+
+  it('振り分けの補足は見込みの損で, 上限の無い前提は「上限なし」', () => {
+    expect(conclusionNote(triage)).toBe('見込みの損は合わせて 2,501。')
+    expect(premiseTiles(triage.decision)).toEqual([
+      { key: 'miss_cost', label: '当たりを見逃す損', value: '9' },
+      { key: 'false_alarm_cost', label: '外れを回す損', value: '1' },
+      { key: 'capacity', label: '回せる件数の上限', value: '上限なし' },
+    ])
+  })
+
+  it('列の名前の前提は「行ごと (列「x」)」, 確率の差の効果は数のまま書く', () => {
+    const tiles = premiseTiles({
+      type: 'select',
+      value: 'ltv',
+      cost: 100,
+      effect: 0.05,
+      effect_kind: 'uplift',
+    })
+    expect(tiles[0]).toEqual({
+      key: 'value',
+      label: '当たり 1 件の価値',
+      value: '行ごと (列「ltv」)',
+    })
+    expect(tiles[2]).toEqual({ key: 'effect', label: '行動での確率の差', value: '0.05' })
+    expect(tiles.map((tile) => tile.key)).not.toContain('budget_cost')
+  })
+
+  it('意思決定が無ければ, 決めたことの括弧の中身を補足にする', () => {
+    const brief = {
+      decided: '3 行のうち 1 行を「良い」と判断しました (保留 1 行は正解率に数えません).',
+      verdict: 'unknown',
+      reason: '',
+      next: '',
+    } as const
+    expect(conclusionSentence(null, brief)).toBe('3 行のうち 1 行を「良い」と判断しました')
+    expect(conclusionNote(null, brief)).toBe('保留 1 行は正解率に数えません。')
+    expect(conclusionNote(null, { ...brief, decided: '3 行を予測しました.' })).toBeNull()
+  })
+
+  it('意思決定のまとめに件数が無ければ, 要約の 1 文と補足に戻す', () => {
+    const broken = { ...triage, summary: { acting: 3 } } as unknown as DecisionResult
+    const brief = {
+      decided: '',
+      verdict: 'unknown',
+      reason: '',
+      next: '',
+      headline: '12 件のうち 9 件を「no」と判断した',
+      headline_note: null,
+    } as const
+    expect(conclusionSentence(broken, brief)).toBe('12 件のうち 9 件を「no」と判断した')
+    expect(conclusionNote(broken, brief)).toBeNull()
+    expect(conclusionSentence(broken, null)).toBeNull()
+  })
+})

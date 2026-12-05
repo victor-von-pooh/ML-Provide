@@ -4,7 +4,7 @@
 
 「機械学習を全て GUI 上で行う」のうち「推論」の段階の画面で, 推論には [ML-Inference](https://github.com/victor-von-pooh/ML-Inference) を使う. 推論パッケージ (モデルの定義, 学習した重み, 前処理のまとまり) は画面で作れる. 材料は, [ML-Fathom](https://github.com/victor-von-pooh/ML-Fathom) で書き出したデータセット, [ML-CreateArchitecture](https://github.com/victor-von-pooh/ML-CreateArchitecture) で組んだモデルの定義, [ML-Found](https://github.com/victor-von-pooh/ML-Found) の実験.
 
-![推論の結果: 結論の文と判断の内訳. 引き止める 10 人を選ぶ意思決定と, その前提](docs/images/result.png)
+![推論の結果: 50 件のうち 10 件を選ぶ結論, その理由, 決めた前提. 内訳と表は「詳しく」に畳む](docs/images/result.png)
 
 <table>
   <tr>

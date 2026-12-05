@@ -1,0 +1,210 @@
+import type { BadgeTone } from '../components/common'
+import type { Brief, Decision, DecisionResult, RunVerdict, Verdict } from '../api/types'
+import { formatNumber } from './format'
+import { splitReason } from './brief'
+
+/**
+ * 結論の 1 文に使う, 問題の設定の言葉 (何をするか `action` と, 何を数えるか `unit`).
+ * 両方があれば「12 人のうち 7 人に連絡する」にし, 無ければ「12 件のうち 7 件を選ぶ」にする
+ */
+export interface ConclusionTerms {
+  /** 何をするか (例: 連絡する) */
+  action?: string | null
+  /** 何を数えるか (例: 人) */
+  unit?: string | null
+}
+
+/** ラベルの色の形 (共通の部品の Badge の tone) */
+export type Tone = BadgeTone
+
+/** この結果の判定ごとのラベル (色と文字. 色だけで伝えないよう文字も変える) */
+export const VERDICT_BADGES: Record<Verdict, { tone: Tone; text: string }> = {
+  reliable: { tone: 'done', text: 'この結果: 良い' },
+  unknown: { tone: 'warn', text: 'この結果: 注意' },
+  unreliable: { tone: 'fail', text: 'この結果: 失敗' },
+}
+
+/** 元の学習の評価の判定ごとのラベル (判定できない評価は, この結果の判定に使わない) */
+export const TRAINING_BADGES: Record<RunVerdict['level'], { tone: Tone; text: string }> = {
+  good: { tone: 'done', text: '良い' },
+  unclear: { tone: 'warn', text: '注意' },
+  bad: { tone: 'fail', text: '失敗' },
+  unknown: { tone: 'todo', text: '判定なし' },
+}
+
+/** 理由の箇条書きの見出し (当てにできるときは, 当てにできる理由) */
+export function reasonsHeading(verdict: Verdict): string {
+  return verdict === 'reliable' ? '当てにできる理由' : 'なぜ当てにできないか'
+}
+
+/**
+ * 理由の箇条 (バックエンドの points. 無い前の API では理由の文の続きを 1 つの箇条にする)
+ *
+ * @param brief - この結果の要約
+ * @returns 3 つまでの箇条
+ */
+export function reasonPoints(brief: Brief): string[] {
+  if (brief.points && brief.points.length > 0) return brief.points.slice(0, 3)
+  const rest = splitReason(brief)[1].replace(/^\./, '').trim()
+  return rest ? [rest] : []
+}
+
+/** まとめの数を取り出す (数でなければ null) */
+function numberOf(summary: Record<string, unknown>, key: string): number | null {
+  const value = summary[key]
+  return typeof value === 'number' && Number.isFinite(value) ? value : null
+}
+
+/** 意思決定の行の数と行動する行の数 (どちらかが数でなければ null) */
+function countsOf(decided: DecisionResult | null | undefined): [number, number] | null {
+  if (!decided) return null
+  const rows = numberOf(decided.summary, 'rows')
+  const acting = numberOf(decided.summary, 'acting')
+  return rows === null || acting === null ? null : [rows, acting]
+}
+
+/**
+ * 結論の大きな 1 文
+ *
+ * 意思決定があれば「n 件のうち m 件を選ぶ」(問題の言葉があれば「n 人のうち m 人に連絡する」).
+ * 無ければ要約の常体の 1 文 (無い前の API では決めたことの文の本文). どちらも無ければ null
+ *
+ * @param decided - 意思決定の結果
+ * @param brief - この結果の要約
+ * @param terms - 問題の設定の言葉
+ * @returns 結論の 1 文
+ */
+export function conclusionSentence(
+  decided: DecisionResult | null | undefined,
+  brief: Brief | null,
+  terms?: ConclusionTerms | null,
+): string | null {
+  const counts = countsOf(decided)
+  if (counts) {
+    const rows = counts[0].toLocaleString()
+    const acting = counts[1].toLocaleString()
+    const action = terms?.action?.trim()
+    const unit = terms?.unit?.trim()
+    if (action && unit) return `${rows} ${unit}のうち ${acting} ${unit}に${action}`
+    return `${rows} 件のうち ${acting} 件を選ぶ`
+  }
+  if (brief?.headline) return brief.headline
+  if (brief?.decided) return splitDecided(brief.decided)[0]
+  return null
+}
+
+/**
+ * 決めたことの文を, 本文と末尾の括弧の中身 (保留の行の数など) に分ける (文末の句点は外す)
+ *
+ * @param decided - 決めたことの文
+ * @returns 本文と括弧の中身 (括弧が無ければ null)
+ */
+function splitDecided(decided: string): [string, string | null] {
+  const text = decided.replace(/[.。]\s*$/, '')
+  const found = /^(.*\S)\s*\(([^()]+)\)$/.exec(text)
+  return found?.[1] && found[2] ? [found[1], found[2]] : [text, null]
+}
+
+/** 合計の金額や量を書く (1,000 以上は整数, 他は有効数字 3 桁. ML-Inference の amount_text と同じ桁) */
+function amountText(value: number): string {
+  if (Math.abs(value) >= 1000) return Math.round(value).toLocaleString()
+  // 小さな値は有効数字 3 桁
+  return formatNumber(Number(value.toPrecision(3)))
+}
+
+/**
+ * 結論の下の 1 文の補足 (意思決定の型ごとの合計. 意思決定が無ければ要約の補足)
+ *
+ * @param decided - 意思決定の結果
+ * @param brief - この結果の要約
+ * @returns 補足の文
+ */
+export function conclusionNote(
+  decided: DecisionResult | null | undefined,
+  brief: Brief | null = null,
+): string | null {
+  if (!decided || !countsOf(decided)) {
+    // 要約の補足 (無い前の API では決めたことの括弧の中身)
+    if (brief?.headline) return brief.headline_note ?? null
+    const aside = brief?.decided ? splitDecided(brief.decided)[1] : null
+    return aside ? `${aside}。` : null
+  }
+  const summary = decided.summary
+  const type = decided.decision.type
+  if (type === 'select') {
+    const amount = numberOf(summary, 'amount')
+    const gain = numberOf(summary, 'expected_gain')
+    if (amount === null) return null
+    return gain === null
+      ? `費用は合わせて ${amountText(amount)}。`
+      : `費用は合わせて ${amountText(amount)}、見込みの得は ${amountText(gain)}。`
+  }
+  if (type === 'triage') {
+    const cost = numberOf(summary, 'expected_cost')
+    return cost === null ? null : `見込みの損は合わせて ${amountText(cost)}。`
+  }
+  const amount = numberOf(summary, 'amount')
+  return amount === null ? null : `足す量は合わせて ${amountText(amount)}。`
+}
+
+/** 前提のタイル 1 つ (名前と値) */
+export interface PremiseTile {
+  key: string
+  label: string
+  value: string
+}
+
+/** 意思決定の型ごとの, タイルに出す欄 (短い名前. 省ける欄は値が無ければ「上限なし」など) */
+const PREMISE_FIELDS: Record<
+  Decision['type'],
+  { key: string; label: string; empty?: string; optional?: boolean }[]
+> = {
+  select: [
+    { key: 'value', label: '当たり 1 件の価値' },
+    { key: 'cost', label: '1 件への行動の費用' },
+    { key: 'effect', label: '行動の効果' },
+    { key: 'budget', label: '行動する件数の上限', empty: '上限なし' },
+    { key: 'budget_cost', label: '費用の上限', optional: true },
+  ],
+  triage: [
+    { key: 'miss_cost', label: '当たりを見逃す損' },
+    { key: 'false_alarm_cost', label: '外れを回す損' },
+    { key: 'capacity', label: '回せる件数の上限', empty: '上限なし' },
+  ],
+  quantity: [
+    { key: 'under_cost', label: '1 単位足りない時の損' },
+    { key: 'over_cost', label: '1 単位余った時の損' },
+    { key: 'stock', label: '今ある量', optional: true },
+    { key: 'step', label: '量の刻み', optional: true },
+  ],
+}
+
+/**
+ * 意思決定の前提を, タイルに並べる名前と値にする (値が列の名前なら「行ごと (列「x」)」)
+ *
+ * @param decision - 意思決定の決め方
+ * @returns タイルの並び
+ */
+export function premiseTiles(decision: Decision): PremiseTile[] {
+  const fields = PREMISE_FIELDS[decision.type] ?? []
+  const tiles: PremiseTile[] = []
+  for (const field of fields) {
+    const raw = decision[field.key]
+    const missing = raw === null || raw === undefined || raw === ''
+    if (missing && field.optional) continue
+    let value: string
+    if (missing) value = field.empty ?? '-'
+    else if (typeof raw === 'string') value = `行ごと (列「${raw}」)`
+    else if (field.key === 'effect' && decision.effect_kind !== 'uplift' && typeof raw === 'number')
+      value = `${formatNumber(Math.round(raw * 1000) / 10)}%`
+    else value = formatNumber(raw)
+    const label =
+      field.key === 'effect'
+        ? decision.effect_kind === 'uplift'
+          ? '行動での確率の差'
+          : '行動で防げる割合'
+        : field.label
+    tiles.push({ key: field.key, label, value })
+  }
+  return tiles
+}
