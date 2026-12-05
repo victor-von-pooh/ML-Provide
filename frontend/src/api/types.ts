@@ -72,6 +72,8 @@ export interface Description {
   decision?: Decision | null
   /** 目的の列の過去の値を使う回帰と予測の一式か (何段も先まで予測できるか) */
   forecastable?: boolean
+  /** 正解の列の並び (2 つ以上なら列ごとの予測だけで, 結論の決め方と意思決定は使えない. 無い前の API は 1 つ扱い) */
+  targets?: string[]
   check: RunCheck | null
   /** 予測誤差の記録の要約 (意思決定の前提) */
   uncertainty?: UncertaintySummary | null

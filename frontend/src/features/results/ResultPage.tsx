@@ -87,6 +87,10 @@ import {
 import { HeldConclusion, VerdictCaution } from './ExperimentVerdict'
 import { RemeasureCard } from './RemeasureCard'
 import { RowReasonCard } from './RowReasonCard'
+
+/** 正解の列が複数の一式の結果で, 決め直しと理由の操作を隠したことの 1 文 */
+const MULTI_NOTE =
+  'この推論パッケージは正解の列が複数なので、何をするかの決め直し、結論の決め方、予測誤差の確認、列の重要度、行ごとの理由は使えません。'
 import { RulesEditor } from './RulesEditor'
 import { useShortPathsIn } from '../../lib/useShortPath'
 
@@ -1022,7 +1026,9 @@ export function ResultPage() {
   const target = bundle.data?.description?.target
   const groups = groupColumns(data.task, data.columns ?? [], target, OWN)
   // 1 行の予測の理由 (表と時系列の, 書いた文でないファイルを 1 つ先まで予測した結果)
-  const reasonable = rowReasonable(data, bundleAlive)
+  // 正解の列が複数の一式の結果は, 決め直しと理由の操作を使えない (押すとエラーになるので隠す)
+  const multi = (bundle.data?.description?.targets?.length ?? 0) > 1
+  const reasonable = rowReasonable(data, bundleAlive) && !multi
   // 一式の元の実験の判定. 赤は結論を既定で出さない. 結論の先頭には, この結果の判定と
   // 学習の評価の判定のうち悪い方を 1 行添える
   const verdict = data.experiment_verdict ?? null
@@ -1295,13 +1301,15 @@ export function ResultPage() {
                   />
                 </div>
               </MoreItem>
-              <MoreItem id="more-decision" summary="何をするかの決め直し">
-                <DecisionCard
-                  key={`decision:${JSON.stringify(data.decision?.decision ?? null)}`}
-                  result={data}
-                  bundleAlive={bundleAlive}
-                />
-              </MoreItem>
+              {!multi && (
+                <MoreItem id="more-decision" summary="何をするかの決め直し">
+                  <DecisionCard
+                    key={`decision:${JSON.stringify(data.decision?.decision ?? null)}`}
+                    result={data}
+                    bundleAlive={bundleAlive}
+                  />
+                </MoreItem>
+              )}
               {(verdict || brief) && (
                 <MoreItem summary="学習の評価の数字">
                   {verdict && (
@@ -1316,22 +1324,29 @@ export function ResultPage() {
                   {brief && <p className="text-sm text-ink-2">{brief.next}</p>}
                 </MoreItem>
               )}
-              <MoreItem summary="結論の決め方">
-                <ConcludeCard key={`conclude:${JSON.stringify(data.rules ?? {})}`} result={data} />
-              </MoreItem>
-              <MoreItem summary="予測誤差の確認">
-                <RemeasureCard
-                  key={`remeasure:${data.id}`}
-                  result={data}
-                  bundleAlive={bundleAlive}
-                  forecastable={!!bundle.data?.description?.forecastable}
-                  groupColumns={groups}
-                />
-              </MoreItem>
+              {!multi && (
+                <MoreItem summary="結論の決め方">
+                  <ConcludeCard
+                    key={`conclude:${JSON.stringify(data.rules ?? {})}`}
+                    result={data}
+                  />
+                </MoreItem>
+              )}
+              {!multi && (
+                <MoreItem summary="予測誤差の確認">
+                  <RemeasureCard
+                    key={`remeasure:${data.id}`}
+                    result={data}
+                    bundleAlive={bundleAlive}
+                    forecastable={!!bundle.data?.description?.forecastable}
+                    groupColumns={groups}
+                  />
+                </MoreItem>
+              )}
               <MoreItem summary="件数と列ごとの数字">
                 {statTiles}
                 <GroupTable result={data} />
-                {!data.split && <ExplainCard result={data} bundleAlive={bundleAlive} />}
+                {!data.split && !multi && <ExplainCard result={data} bundleAlive={bundleAlive} />}
               </MoreItem>
             </MoreCard>
           </div>
@@ -1426,14 +1441,15 @@ export function ResultPage() {
         {anomaly && <AnomalyCards result={data} summary={anomaly} />}
         {priced && <PriceCards result={data} summary={priced} />}
         {demand && <DemandCards result={data} summary={demand} />}
-        {column && !readyModel && (
+        {column && multi && <p className="text-sm text-ink-2">{MULTI_NOTE}</p>}
+        {column && !readyModel && !multi && (
           <DecisionCard
             key={`decision:${JSON.stringify(data.decision?.decision ?? null)}`}
             result={data}
             bundleAlive={bundleAlive}
           />
         )}
-        {column && !readyModel && (
+        {column && !readyModel && !multi && (
           <RemeasureCard
             key={`remeasure:${data.id}`}
             result={data}
@@ -1444,12 +1460,12 @@ export function ResultPage() {
         )}
         {statTiles}
         {/* 出し直した後は, 使った決め方で編集を作り直す */}
-        {column && (
+        {column && !multi && (
           <ConcludeCard key={`conclude:${JSON.stringify(data.rules ?? {})}`} result={data} />
         )}
         {column && <GroupTable result={data} />}
         {/* 元のデータセットの分割の結果は, 前処理の前の列が無いので列の重要度を求めない */}
-        {column && !data.split && <ExplainCard result={data} bundleAlive={bundleAlive} />}
+        {column && !data.split && !multi && <ExplainCard result={data} bundleAlive={bundleAlive} />}
         {data.artifacts && (
           <ArtifactCard
             result={data}
