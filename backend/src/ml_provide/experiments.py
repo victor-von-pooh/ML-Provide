@@ -118,7 +118,7 @@ def known_projects(problems_dir: Path) -> list[dict[str, Any]]:
                 continue
             problem = ml_quest.load_problem(file)
             places = project_places(ml_quest.upgrade_problem(problem))
-        except READ_ERRORS:
+        except (*READ_ERRORS, KeyError):
             continue
         for place in places:
             if not isinstance(place, str) or not Path(place).is_dir():

@@ -63,7 +63,8 @@ export function ChainCard({ result, chain }: { result: Result; chain: ResultChai
   })
   const answers = detail.data?.answers ?? []
   const latest = latestAnswer(answers)
-  const time = timeNote(chain)
+  // 日付の文は, 日付のある行があるときだけ
+  const time = answers.some((answer) => answer.time) ? timeNote(chain) : null
   const received = receivedNote(chain)
   return (
     <Card title="最終の答え" tone="highlight">
@@ -95,7 +96,7 @@ export function ChainCard({ result, chain }: { result: Result; chain: ResultChai
             <thead className="sticky top-0 bg-surface-2">
               <tr>
                 <th scope="col" className="px-3 py-1 text-left">
-                  {time ? '日付' : '行'}
+                  {answers.some((answer) => answer.time) ? '日付' : '行'}
                 </th>
                 <th scope="col" className="px-3 py-1 text-left">
                   答え

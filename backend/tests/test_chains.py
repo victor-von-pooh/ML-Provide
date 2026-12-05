@@ -385,6 +385,10 @@ def test_predict_chain(
     rows = client.get(f"/api/results/{view['id']}/rows").json()["rows"]
     assert [str(row["rain"]) != "1000.0" for row in rows[1:]] == [True] * 4
     assert float(rows[1]["rain"]) == pytest.approx(float(predicted[1]))
+    # 前の段で予測できなかった行は, 確信度とクラスごとの確率も空
+    assert rows[0]["status"] == "skipped"
+    for column in ("confidence", "p:要る", "p:要らない"):
+        assert rows[0][column] is None and rows[1][column] is not None
     answers = detail["answers"]
     assert [a["status"] for a in answers] == ["skipped"] + ["ok"] * 4
     assert answers[0]["reason"].startswith(

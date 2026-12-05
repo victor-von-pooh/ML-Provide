@@ -4,6 +4,7 @@
 設計は docs/DESIGN.md の「15. 段に分けた問題の推論」
 """
 import logging
+import shutil
 from pathlib import Path
 from typing import Any, Optional
 
@@ -16,15 +17,18 @@ from pydantic import BaseModel, Field
 
 from ml_provide.api import (
     PREDICT_LOCK,
+    RESULT_LOCK,
+    decide_into,
     find_result,
     get_store,
     read_meta,
+    result_view,
     save_result,
     user_error,
 )
 from ml_provide.cache import open_bundle, remember_warnings
 from ml_provide.experiments import origin_ids
-from ml_provide.problem_files import SHAPE_ERRORS
+from ml_provide.problem_files import READ_ERRORS, SHAPE_ERRORS
 from ml_provide.progress import ID_PATTERN, PROBLEM_FILE, progress_problem
 from ml_provide.reasons import read_input
 
@@ -173,14 +177,17 @@ def list_chains(request: Request) -> list[dict[str, Any]]:
         return chains
     for child in children:
         file = child / PROBLEM_FILE
-        if not ID_PATTERN.fullmatch(child.name) or file.is_symlink():
-            continue
         try:
+            # 保存場所の外を指すものは, 開くときと同じく無いものに
+            if not ID_PATTERN.fullmatch(child.name) or file.is_symlink() or (
+                child.resolve().parent != root.resolve()
+            ):
+                continue
             problem = ml_quest.upgrade_problem(ml_quest.load_problem(file))
             if not ml_quest.is_chained(problem):
                 continue
             names = [str(part.get("id")) for part in problem["ml"]["parts"]]
-        except (OSError, *SHAPE_ERRORS):
+        except (*READ_ERRORS, *SHAPE_ERRORS):
             continue
         chains.append({
             "id": child.name, "name": str(problem.get("name") or child.name),
@@ -398,7 +405,7 @@ def part_bundles(
 def check_links(
     chain: dict[str, Any],
     bundles: list[tuple[dict[str, Any], ml_inference.Bundle]],
-    columns: list[str]
+    frames: list[pd.DataFrame]
 ) -> None:
     """
     段ごとに入力の列がそろうかと, つなぎの出力を前の段が予測するかを
@@ -410,8 +417,8 @@ def check_links(
         ML-Quest の chain_of
     bundles: list[tuple[dict[str, Any], ml_inference.Bundle]]
         段の順の (一式の登録, 一式)
-    columns: list[str]
-        利用者のファイルの列
+    frames: list[pd.DataFrame]
+        段ごとの読み方で読んだ利用者のファイル
 
     Returns
     ----------
@@ -425,7 +432,9 @@ def check_links(
     """
     # 前の段の一式が出力を予測するか
     index = {link["id"]: i for i, link in enumerate(chain["parts"])}
-    for link, (_, bundle) in zip(chain["parts"], bundles, strict=True):
+    for link, (_, bundle), frame in zip(
+        chain["parts"], bundles, frames, strict=True
+    ):
         for item in link["inputs"]:
             before = bundles[index[item["part"]]][1]
             if output_column(before, item["output"]) is None:
@@ -439,7 +448,9 @@ def check_links(
         needed = needed_columns(bundle)
         if needed is None:
             continue
-        given = set(columns) | {item["column"] for item in link["inputs"]}
+        given = {str(c) for c in frame.columns} | {
+            item["column"] for item in link["inputs"]
+        }
         missing = [name for name in needed if name not in given]
         if missing:
             raise HTTPException(
@@ -475,9 +486,8 @@ def part_input(
     for item in link["inputs"]:
         bundle, predicted = done[item["part"]]
         column = output_column(bundle, item["output"])
-        table[item["column"]] = pd.to_numeric(
-            predicted[str(column)], errors="coerce"
-        ).to_numpy()
+        # (前の段が分類なら文字のクラスのまま)
+        table[item["column"]] = predicted[str(column)].to_numpy()
 
     return table
 
@@ -522,7 +532,7 @@ def skipped_before(
 
 
 def mark_skipped(
-    frame: pd.DataFrame, reasons: list[Optional[str]]
+    frame: pd.DataFrame, reasons: list[Optional[str]], given: list[str]
 ) -> pd.DataFrame:
     """
     前の段で予測できなかった行を, 予測しなかった行にして理由を書く関数
@@ -533,21 +543,30 @@ def mark_skipped(
         段の予測の表
     reasons: list[Optional[str]]
         行ごとの, 前の段で予測できなかった理由 (予測できた行は None)
+    given: list[str]
+        段に渡した表の列 (これ以外の列は推論が足した列)
 
     Returns
     ----------
     marked: pd.DataFrame
         書き換えた表
     """
-    # 予測の列は空に, 理由は前の段の理由に
+    # 推論が足した列 (予測, 確信度, クラスごとの確率, 判断など) は空に,
+    # 理由は前の段の理由に (予測の時点 target_time は残す)
     marked = frame.copy()
     rows = np.array([reason is not None for reason in reasons])
     if not rows.any():
         return marked
+    kept = {*given, "status", "reason", "target_time"}
     for column in marked.columns:
-        if column == "prediction" or column.startswith(("prediction:",
-                                                       "probability:")):
-            marked.loc[rows, column] = np.nan
+        if column in kept or str(column).endswith(" (入力)"):
+            continue
+        # (整数と真偽値の列は空を持てないので, 空を持てる型に)
+        if pd.api.types.is_integer_dtype(marked[column]):
+            marked[column] = marked[column].astype("float64")
+        elif pd.api.types.is_bool_dtype(marked[column]):
+            marked[column] = marked[column].astype(object)
+        marked.loc[rows, column] = np.nan
     marked.loc[rows, "status"] = "skipped"
     marked.loc[rows, "reason"] = [
         reason for reason in reasons if reason is not None
@@ -625,11 +644,21 @@ def predict_chain(
     if not source.is_file():
         raise HTTPException(400, f"{source} がありません。")
     bundles = part_bundles(request, chain, body.bundles)
-    try:
-        frame = read_input(bundles[0][1], source, None)
-    except ValueError as error:
-        raise HTTPException(400, str(error)) from error
-    check_links(chain, bundles, [str(c) for c in frame.columns])
+    frames = []
+    for link, (_, bundle) in zip(chain["parts"], bundles, strict=True):
+        # 段ごとに, その段の一式の学習のときの読み方で読む
+        try:
+            frames.append(read_input(bundle, source, None))
+        except ValueError as error:
+            raise HTTPException(
+                400, f"「{link['id']}」の段でファイルを読めません: {error}"
+            ) from error
+    if len({len(frame) for frame in frames}) > 1:
+        raise HTTPException(
+            400, "段ごとの読み方でファイルを読むと行の数が違います。"
+            "各段の推論パッケージの読み込みの設定を確かめてください。"
+        )
+    check_links(chain, bundles, frames)
     try:
         rules = final_rules(problem, chain, bundles[-1][1])
     except SHAPE_ERRORS as error:
@@ -641,15 +670,17 @@ def predict_chain(
     done: dict[str, tuple[ml_inference.Bundle, pd.DataFrame]] = {}
     results: list[dict[str, Any]] = []
     with PREDICT_LOCK:
-        for link, (entry, bundle) in zip(chain["parts"], bundles, strict=True):
+        for link, (entry, bundle), frame in zip(
+            chain["parts"], bundles, frames, strict=True
+        ):
             table = part_input(frame, link, done)
             try:
                 result = ml_inference.infer(
                     bundle, table,
                     rules=rules if link["final"] else None,
-                    # 意思決定しない問題は空の辞書 (省くと一式の既定値)
-                    decision=(chain["decision"] or {}) if link["final"]
-                    else None,
+                    # 途中の段と意思決定しない問題は空の辞書 (省くと一式の
+                    # 既定値. 意思決定は保存した後に決める)
+                    decision={},
                 )
             except Exception as error:
                 failed = user_error(error)
@@ -658,7 +689,8 @@ def predict_chain(
                     f"「{link['id']}」の段で推論できません: {failed.detail}"
                 ) from error
             result["frame"] = mark_skipped(
-                result["frame"], skipped_before(link, done, len(table))
+                result["frame"], skipped_before(link, done, len(table)),
+                [str(c) for c in table.columns]
             )
             remember_warnings(str(entry["path"]), bundle)
             done[link["id"]] = (bundle, result["frame"])
@@ -675,13 +707,25 @@ def predict_chain(
         ranked={}, ranking=None, ids=None, warned=warned,
         extra={"chain": meta},
     )
+    # 途中の段の表と, 前の段で予測できなかった行を除いた意思決定 (失敗した
+    # 結果は, 半端なまま残さずに削除)
     place = find_result(request, view["id"])
-    (place / CHAIN_DIR).mkdir(exist_ok=True)
-    for index, result in enumerate(results[:-1]):
-        result["frame"].to_csv(
-            place / CHAIN_DIR / f"{index}.csv", index=False,
-            encoding="utf-8"
-        )
+    try:
+        (place / CHAIN_DIR).mkdir(exist_ok=True)
+        for index, result in enumerate(results[:-1]):
+            result["frame"].to_csv(
+                place / CHAIN_DIR / f"{index}.csv", index=False,
+                encoding="utf-8"
+            )
+        if chain["decision"]:
+            with RESULT_LOCK:
+                decide_into(
+                    place, read_meta(place), bundles[-1][1], chain["decision"]
+                )
+    except Exception as error:
+        shutil.rmtree(place, ignore_errors=True)
+        raise user_error(error) from error
+    view = result_view(view["id"], place, store=get_store(request))
 
     return view
 
@@ -817,12 +861,15 @@ def answers_of(
     if times is None and "target_time" in final.columns:
         times = final["target_time"]
 
-    # 判断があれば判断, 無ければ予測
-    decided = "decision" in final.columns and meta.get("decision")
+    # 結論の判断 (保留やしきい値で決めたクラス) があれば判断, 空なら予測
     answers = []
     for row in range(max(0, len(final) - MAX_ANSWERS), len(final)):
         status = str(final["status"].iloc[row])
-        value = final["decision" if decided else "prediction"].iloc[row]
+        value = str(final["decision"].iloc[row]) if (
+            "decision" in final.columns
+        ) else ""
+        if not value.strip():
+            value = str(final["prediction"].iloc[row])
         answers.append({
             "row": row,
             "time": (str(times.iloc[row]) or None) if times is not None
