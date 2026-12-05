@@ -113,6 +113,11 @@ def test_class_brief() -> None:
             "この表で最も多い答え「四角」を選んだ場合 (35 %) を上回ります."
         ),
         "next": "新しい表でも同じ正解率になるか確かめてから使ってください.",
+        "points": [
+            "正解率は 80 % (40 件中 32 件)。",
+            "いつも「四角」と答えるだけでも 35 % になる。",
+            "いつも同じ答えを選ぶより、よく当たる。",
+        ],
     }
 
     # 上回らなければ当てにならず, 学び直しを勧める
@@ -126,6 +131,7 @@ def test_class_brief() -> None:
     assert brief["next"] == (
         "正解の付け方と使う列を見直してから, 学び直してください."
     )
+    assert brief["points"][-1] == "いつも同じ答えを選ぶ場合を上回らない。"
 
     # 基準と同じも当てにならず, 差が無いためと添える
     brief = brief_of({**SORTING, "check": accuracy(0.35, 0.35)})
@@ -135,6 +141,7 @@ def test_class_brief() -> None:
         "上回りません. 同じでは当てにしてよい差が無いためです."
     )
     assert "当てになります" not in brief["reason"]
+    assert brief["points"][-1] == "同じ値なので、当てにしてよい差が無い。"
 
 
 def test_class_brief_held() -> None:
@@ -228,6 +235,10 @@ def test_unknown_brief(
         assert brief is not None
         assert brief["verdict"] == "unknown"
         assert (brief["reason"], brief["next"]) == (reason, next_step)
+        # 箇条は「、」「。」の文で, 判定の言葉を含まない
+        assert brief["points"]
+        assert all(point.endswith("。") for point in brief["points"])
+        assert not any(". " in point for point in brief["points"])
 
 
 def test_amount_brief() -> None:
@@ -249,6 +260,11 @@ def test_amount_brief() -> None:
             "正解の平均を答えた場合 (165.18) を下回ります."
         ),
         "next": "新しい表でも同じずれになるか確かめてから使ってください.",
+        "points": [
+            "ずれの平均は 24.54。",
+            "いつも正解の平均を答えると、ずれの平均は 165.18 になる。",
+            "いつも平均を答えるより、ずれが小さい。",
+        ],
     }
 
     # 下回らなければ当てにならない

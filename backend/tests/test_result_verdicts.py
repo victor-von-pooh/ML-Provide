@@ -94,7 +94,17 @@ def test_aligned_bad(before: str) -> None:
             "下回りました. 数の文."
         ),
         "next": RETRAIN_NEXT,
+        "points": ["学習の評価の判定は「比べる相手を明らかに下回りました」。"],
     }
+
+    # 元の箇条は学習の評価の判定の後に 2 つまで続ける
+    found = aligned_brief(
+        {**brief(before), "points": ["一。", "二。", "三。"]}, level("bad")
+    )
+    assert found is not None
+    assert found["points"] == [
+        "学習の評価の判定は「比べる相手を明らかに下回りました」。", "一。", "二。"
+    ]
 
 
 def test_aligned_unclear() -> None:
