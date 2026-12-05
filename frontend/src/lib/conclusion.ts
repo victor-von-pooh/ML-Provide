@@ -1,3 +1,4 @@
+import type { BadgeTone } from '../components/common'
 import type { Brief, Decision, DecisionResult, Verdict } from '../api/types'
 import { formatNumber } from './format'
 import { splitReason } from './brief'
@@ -13,8 +14,8 @@ export interface ConclusionTerms {
   unit?: string | null
 }
 
-/** ラベルの色の形 (design-spec のラベルの色) */
-export type Tone = 'done' | 'running' | 'warn' | 'fail' | 'todo'
+/** ラベルの色の形 (共通の部品の Badge の tone) */
+export type Tone = BadgeTone
 
 /** この結果の判定ごとのラベル (色と文字. 色だけで伝えないよう文字も変える) */
 export const VERDICT_BADGES: Record<Verdict, { tone: Tone; text: string }> = {

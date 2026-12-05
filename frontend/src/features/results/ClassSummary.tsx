@@ -3,17 +3,8 @@ import { useId, type ReactNode } from 'react'
 import { Link } from 'react-router'
 
 import type { Result, RunVerdict, Verdict } from '../../api/types'
+import { Badge } from '../../components/common'
 import { type PremiseTile, type Tone, VERDICT_BADGES } from '../../lib/conclusion'
-
-// ラベルの色 (地, 文字, 枠). 色の変数が入る前の画面でも同じ色になるよう, 設計の値を代わりに書く
-const TONE_CLASSES: Record<Tone, string> = {
-  done: 'bg-[var(--label-done-bg,#dafbe1)] text-[var(--label-done-text,#116329)] border-[var(--label-done-border,#4ac26b)]',
-  running:
-    'bg-[var(--label-running-bg,#ddf4ff)] text-[var(--label-running-text,#0550ae)] border-[var(--label-running-border,#54aeff)]',
-  warn: 'bg-[var(--label-warn-bg,#fff8c5)] text-[var(--label-warn-text,#7d4e00)] border-[var(--label-warn-border,#d4a72c)]',
-  fail: 'bg-[var(--label-fail-bg,#ffebe9)] text-[var(--label-fail-text,#a40e26)] border-[var(--label-fail-border,#ff8182)]',
-  todo: 'bg-[var(--label-todo-bg,#f6f8fa)] text-[var(--label-todo-text,#59636e)] border-[var(--label-todo-border,#d0d7de)]',
-}
 
 // 学習の評価の判定ごとのラベルの色
 const TRAINING_TONES: Record<RunVerdict['level'], Tone> = {
@@ -21,29 +12,6 @@ const TRAINING_TONES: Record<RunVerdict['level'], Tone> = {
   unclear: 'warn',
   bad: 'fail',
   unknown: 'todo',
-}
-
-/** 状態を示す色の付いたラベル */
-export function ToneLabel({
-  tone,
-  children,
-  small = false,
-}: {
-  tone: Tone
-  children: ReactNode
-  small?: boolean
-}) {
-  return (
-    <span
-      className={clsx(
-        'inline-block rounded-full border font-bold',
-        small ? 'px-2.5 text-[13px]' : 'px-3 py-0.5 text-[13px]',
-        TONE_CLASSES[tone],
-      )}
-    >
-      {children}
-    </span>
-  )
 }
 
 /** 枠のある白いカード (見出しがあれば見出しを名前にした区域) */
@@ -98,7 +66,7 @@ export function ConclusionCard({
     >
       {badge && verdict && (
         <div data-verdict={verdict}>
-          <ToneLabel tone={badge.tone}>{badge.text}</ToneLabel>
+          <Badge tone={badge.tone}>{badge.text}</Badge>
         </div>
       )}
       <p className="text-[15px] text-ink-3">結論</p>
@@ -205,9 +173,7 @@ export function ResultSide({
         <div className="flex flex-col gap-2 border-b border-line pb-5">
           <h2 className="text-[15px] font-bold">元の学習</h2>
           <div className="flex flex-wrap items-center gap-2">
-            <ToneLabel tone={TRAINING_TONES[verdict.level]} small>
-              学習の評価
-            </ToneLabel>
+            <Badge tone={TRAINING_TONES[verdict.level]}>学習の評価</Badge>
             <span className="text-ink-2">{verdict.title}</span>
           </div>
         </div>
