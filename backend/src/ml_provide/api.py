@@ -1522,7 +1522,7 @@ def predict(
         ),
         options=body.options,
         check=(
-            None if body.forecast
+            None if body.forecast or result.get("horizon")
             else result_check(
                 result["frame"], str(bundle.dataset.info.get("target")),
                 bundle.task,
@@ -2531,6 +2531,8 @@ def result_view(
         "column_output": is_column(meta),
         "target_info": meta.get("target_info"),
         "pretrained_warnings": meta.get("pretrained_warnings") or [],
+        "unused_columns": meta.get("unused_columns"),
+        "horizon": meta.get("horizon"),
         "artifacts": meta.get("artifacts"),
         "table_columns": meta.get("table_columns"),
         "ranking": meta.get("ranking"),

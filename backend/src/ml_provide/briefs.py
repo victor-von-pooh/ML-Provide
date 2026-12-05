@@ -284,6 +284,30 @@ def uplift_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
     return brief
 
 
+def ahead_of(meta: dict[str, Any]) -> Optional[int]:
+    """
+    正解を先へずらしたデータセットの結果の, 何期先の予測かを返す関数
+
+    Parameters
+    ----------
+    meta: dict[str, Any]
+        result.yaml の中身
+
+    Returns
+    ----------
+    horizon: Optional[int]
+        何期先か (1 以上の整数でなければ None)
+    """
+    # 結果の horizon (ML-Inference の infer が書く)
+    horizon = meta.get("horizon")
+    if not isinstance(horizon, int) or isinstance(horizon, bool) or (
+        horizon < 1
+    ):
+        return None
+
+    return horizon
+
+
 def unknown_brief(meta: dict[str, Any]) -> dict[str, Any]:
     """
     正解の列と比べて確かめられないときの理由と次にすることを返す関数
@@ -308,6 +332,17 @@ def unknown_brief(meta: dict[str, Any]) -> dict[str, Any]:
             "next": TARGET_NEXT,
             "points": [
                 "何段も先までの予測は、正解の列と 1 行ずつ比べられない。"
+            ],
+        }
+    elif ahead_of(meta):
+        found = {
+            "reason": (
+                f"{label}。各行の予測は {ahead_of(meta)} 期先の値なので、"
+                "同じ行の正解の列とは比べられません。"
+            ),
+            "next": TARGET_NEXT,
+            "points": [
+                "何期先の予測は、同じ行の正解の列と比べられない。"
             ],
         }
     elif not meta.get("has_target"):
@@ -489,7 +524,7 @@ def check_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
         )
     heads = {"headline": headline, "headline_note": headline_note}
     check = meta.get("check")
-    if not isinstance(check, dict) or meta.get("forecast"):
+    if not isinstance(check, dict) or meta.get("forecast") or ahead_of(meta):
         brief = {"decided": decided, "verdict": "unknown",
                  **unknown_brief(meta), **heads}
         return brief
