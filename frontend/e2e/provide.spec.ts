@@ -1472,7 +1472,8 @@ test('異常スコアの推論パッケージを場所で登録して推論し, 
       page.getByRole('table', { name: '実験の評価 (分割ごとの上位 K 件の適合率と PR-AUC)' }),
     ).toContainText('0.333')
     await expect(page.getByRole('region', { name: '意思決定' })).toHaveCount(0)
-    await expect(page.getByRole('heading', { name: '問題', exact: true })).toHaveCount(0)
+    // 問題の欄を出す (つなぐと, 問題の判断を推論の欄の既定にする)
+    await expect(page.getByRole('heading', { name: '問題', exact: true })).toBeVisible()
 
     // 新しい行の度合いを出し, 上位 2 件を人の確認に回す
     await page.getByLabel(/^異常スコアを出す行の表/).fill(path.join(root, 'readings.csv'))
@@ -1531,7 +1532,8 @@ test('効果の推論パッケージを場所で登録して推論し, 効果の
     ).toContainText('検証用')
     await expect(page.getByRole('img', { name: /^検証用の Qini の曲線/ })).toBeVisible()
     await expect(page.getByRole('region', { name: '意思決定' })).toHaveCount(0)
-    await expect(page.getByRole('heading', { name: '問題', exact: true })).toHaveCount(0)
+    // 問題の欄を出す (つなぐと, 問題の判断を推論の欄の既定にする)
+    await expect(page.getByRole('heading', { name: '問題', exact: true })).toBeVisible()
 
     // 新しい顧客の効果を見積もり, 上位 5 件に配る
     const customers = path.join(root, 'customers.csv')
@@ -1598,7 +1600,8 @@ test('値段の推論パッケージを場所で登録して推論し, 選んだ
     await expect(page.getByText('-10 %, 0 %, +10 %, +20 %').first()).toBeVisible()
     await expect(page.getByRole('table', { name: /^実験の評価/ })).toContainText('検証用')
     await expect(page.getByRole('region', { name: '意思決定' })).toHaveCount(0)
-    await expect(page.getByRole('heading', { name: '問題', exact: true })).toHaveCount(0)
+    // 問題の欄を出す (つなぐと, 問題の判断を推論の欄の既定にする)
+    await expect(page.getByRole('heading', { name: '問題', exact: true })).toBeVisible()
     await expect(page.getByLabel(/^値段の候補/)).toHaveValue('-0.1, 0, 0.1, 0.2')
     await expect(page.getByLabel(/^変える幅の上限/)).toHaveValue('0.1')
 
@@ -1675,7 +1678,8 @@ test('需要の推論パッケージを場所で登録して推論し, 発注の
     await expect(page.getByText('0.1, 0.25, 0.5, 0.75, 0.9').first()).toBeVisible()
     await expect(page.getByRole('table', { name: /^実験の評価/ })).toContainText('検証用')
     await expect(page.getByRole('region', { name: '意思決定' })).toHaveCount(0)
-    await expect(page.getByRole('heading', { name: '問題', exact: true })).toHaveCount(0)
+    // 問題の欄を出す (つなぐと, 問題の判断を推論の欄の既定にする)
+    await expect(page.getByRole('heading', { name: '問題', exact: true })).toBeVisible()
     await expect(page.getByLabel(/^品切れの損/)).toHaveValue('3')
     await expect(page.getByLabel(/^売れ残りの損/)).toHaveValue('1')
     await expect(page.getByLabel(/^発注の数の上限/)).toHaveValue('60')
@@ -1798,15 +1802,15 @@ test('検索の推論パッケージを場所で登録してクエリの写真�
   const root = path.resolve(import.meta.dirname, '.work', 'search')
   const bundle = { id: await registerFresh(page.request, path.join(root, 'bundle')) }
   try {
-    // 一式の画面: 既製のモデルの出どころと, 索引, 返す件数, 待ち時間の上限, 骨組みの評価. 問題の設定の欄は無い
+    // 一式の画面: 既製のモデルの出どころと, 索引, 返す件数, 待ち時間の上限, 骨組みの評価, 問題の欄
     await page.goto(`/bundles/${bundle.id}`)
     await expect(page.getByText(/^登録した写真 9 枚の埋め込み/)).toBeVisible()
     await expect(page.getByText('5,000 ms (ガードレール指標. 1 件のクエリあたり)')).toBeVisible()
     await expect(page.getByText(/Recall@K 1\.000, NDCG@K 1\.000/)).toBeVisible()
     await expect(page.getByLabel(/^返す件数 K/)).toHaveValue('3')
-    // 問題の設定の欄は無く, 無い理由 (件数と上限は一式が写して持つ) を書く
-    await expect(page.getByText(/問題の欄はありません. 返す件数と待ち時間の上限/)).toBeVisible()
-    await expect(page.getByRole('heading', { name: /^問題(: |$)/ })).toHaveCount(0)
+    // 問題の欄を出し, つなぐまでは欄の既定が推論パッケージの値であることを書く
+    await expect(page.getByText(/欄の既定は推論パッケージを作ったときの値です/)).toBeVisible()
+    await expect(page.getByRole('heading', { name: '問題', exact: true })).toBeVisible()
 
     // 問いの写真を推論して, 問いごとの近い写真を見る
     await page.getByLabel(/^クエリの写真/).fill(path.join(root, 'queries'))

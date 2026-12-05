@@ -2,6 +2,7 @@ import json
 from pathlib import Path
 
 import ml_inference
+import ml_quest
 import numpy as np
 from fastapi.testclient import TestClient
 from PIL import Image
@@ -13,6 +14,9 @@ PHOTOS = [
     ("red", "r3", (180, 30, 50)), ("blue", "b1", (20, 20, 220)),
     ("blue", "b2", (40, 30, 200)), ("green", "g1", (20, 210, 30)),
 ]
+
+# 検索の判断を持つ見本の問題の設定 (返す件数 5, 待ち時間の上限 200 ms)
+SEARCH_SAMPLE = "似た商品の写真を探す (既製の埋め込み)"
 
 # 骨組みが書く評価の行
 EVALUATION = {
@@ -121,19 +125,27 @@ def test_search_predict_and_photos(
     assert described["description"]["kind"] == "search"
     assert described["description"]["search"]["items"] == 6
 
-    # 問題の設定の欄は出さず, 問題の設定も読まない (件数と待ち時間の上限
-    # は一式が問題の設定から写して持つため)
-    assert described["uses_problem"] is False
+    # 問題の設定の欄を出し, つないだ問題の設定の検索の判断 (返す件数) を
+    # 推論の欄の既定にする. 待ち時間の上限は推論のたびに変えられないので,
+    # 一式と違えば書き出し直す手順を食い違いに出す
+    assert described["uses_problem"] is True
     listed = client.get("/api/bundles").json()
-    assert [item["uses_problem"] for item in listed] == [False]
+    assert [item["uses_problem"] for item in listed] == [True]
     state = client.get(f"/api/bundles/{bundle_id}/problem").json()
-    assert state == {"path": None, "problem_id": None, "linked": None,
-                     "error": None, "hint": None, "hint_note": None,
-                     "hint_project": False}
-    refused = client.put(f"/api/bundles/{bundle_id}/problem",
-                         json={"path": str(tmp_path / "problem.yaml")})
-    assert refused.status_code == 400
-    assert "問題を使わない" in refused.json()["detail"]
+    assert state["linked"] is None and state["hint"] is None
+    problem = ml_quest.example_problem(SEARCH_SAMPLE)
+    ml_quest.save_problem(problem, tmp_path / "problem")
+    linked = client.put(f"/api/bundles/{bundle_id}/problem",
+                        json={"path": str(tmp_path / "problem")})
+    assert linked.status_code == 200, linked.text
+    view = linked.json()["linked"]
+    assert view["decision"] == {"type": "search", "k": 5}
+    assert view["handled"] is False
+    assert view["text"].startswith("意思決定: ")
+    assert len(view["issues"]) == 1
+    assert "200 ms" in view["issues"][0]
+    assert "10,000 ms" in view["issues"][0]
+    assert "書き出し直し" in view["issues"][0]
 
     # 赤い問いの写真で, 件数を変えて推論
     queries = tmp_path / "queries"

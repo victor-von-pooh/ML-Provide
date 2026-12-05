@@ -68,10 +68,17 @@ export function ProblemCard({
               推論の{readyModel ? '' : '意思決定と'}結論の決め方はこの問題の今の値が既定です.
               問題を問題の設定の段階で直すと, 次にこの画面を開いたときから使います.
             </p>
+          ) : linked.decision ? (
+            // 判断だけを読む推論パッケージ (異常スコア, 効果, 値段, 需要, 検索) は判断だけ
+            <p className="text-xs text-ink-3">
+              推論の判断はこの問題の今の値が既定です。問題を問題の設定の段階で直すと、次にこの画面を開いたときから使います。
+            </p>
           ) : (
             <p className="text-xs text-ink-2">役割: {linked.role}</p>
           )}
-          <p className={linked.handled ? undefined : 'text-warning-text'}>{linked.text}</p>
+          <p className={linked.handled || linked.decision ? undefined : 'text-warning-text'}>
+            {linked.text}
+          </p>
           {linked.basis ? (
             <p className="text-xs text-ink-2">損得の根拠: {linked.basis}</p>
           ) : (

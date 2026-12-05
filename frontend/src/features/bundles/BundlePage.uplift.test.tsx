@@ -158,6 +158,36 @@ describe('効果の推論パッケージの画面', () => {
     predict.mockReset()
   })
 
+  it('つないだ問題の配る判断を配る数の上限の既定にする', async () => {
+    shown = { ...coupons, uses_problem: true } as Bundle
+    bundleProblem.mockResolvedValue({
+      path: '/p/problem.yaml',
+      problem_id: null,
+      error: null,
+      hint: null,
+      hint_note: null,
+      hint_project: false,
+      linked: {
+        name: 'クーポン',
+        path: '/p/problem.yaml',
+        version: 'v1',
+        created_at: '2026-01-01',
+        role: '効果を見積もる',
+        handled: false,
+        decision: { type: 'treat', budget: 30 },
+        conclusion: {},
+        horizon: null,
+        basis: null,
+        text: '意思決定: 配る (配る数の上限 30)',
+        issues: [],
+      },
+    })
+    show()
+    expect(await screen.findByLabelText(/^配る数の上限/)).toHaveValue(30)
+    expect(screen.getByText(/推論の判断はこの問題の今の値が既定です/)).toBeInTheDocument()
+    expect(screen.getByText(/欄の既定は問題「クーポン」の今の判断です/)).toBeInTheDocument()
+  })
+
   it('効果の決め方, 列, 配る数の上限, 学習用の行の効果, 実験の評価と曲線を出し, 問題の設定を読まない', async () => {
     show()
     expect(await screen.findByText(/効果の決め方と前処理のレシピ/)).toBeInTheDocument()

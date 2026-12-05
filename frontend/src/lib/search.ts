@@ -1,7 +1,3 @@
-/** 検索の一式の画面に問題の欄が無い理由 */
-export const SEARCH_NO_PROBLEM =
-  '問題の欄はありません. 返す件数と待ち時間の上限は推論パッケージを作るときに問題からコピーしてあります'
-
 /** 表の 1 行 (問いと順位ごと) */
 export interface SearchRow {
   path: string
