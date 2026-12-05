@@ -13,6 +13,7 @@ from fastapi.routing import APIRoute
 from fastapi.staticfiles import StaticFiles
 
 from ml_provide.api import router
+from ml_provide.chains import router as chain_router
 from ml_provide.datasets import router as dataset_router
 from ml_provide.demands import router as demand_router
 from ml_provide.experiments import router as experiment_router
@@ -54,7 +55,7 @@ VERSION = "0.1.0"
 ROUTERS = [
     router, problem_router, experiment_router, dataset_router,
     policy_router, policy_result_router, review_router, treated_router,
-    price_router, demand_router, search_router, progress_router
+    price_router, demand_router, search_router, progress_router, chain_router
 ]
 
 

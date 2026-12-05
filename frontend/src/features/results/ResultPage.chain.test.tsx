@@ -1,0 +1,138 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { fireEvent, render, screen } from '@testing-library/react'
+import { MemoryRouter, Route, Routes } from 'react-router'
+
+import type { Bundle, ChainDetail, Result, Rows } from '../../api/types'
+import { ResultPage } from './ResultPage'
+
+// 傘の課題を 2 つの段につないだ結果 (最後の段は傘が要るかの分類)
+const shown = {
+  id: 'r1',
+  bundle: { name: '傘が要るか', path: '/bundles/umbrella' },
+  bundle_id: 'u1',
+  source: '/data/latest.csv',
+  created_at: '2026-01-01T00:00:00',
+  task: 'classification',
+  classes: ['要らない', '要る'],
+  rules: {},
+  summary: { rows: 3, predicted: 2, skipped: 1, decisions: [] },
+  sentences: ['3 件のうち 2 件を予測 (1 件は予測できず)'],
+  overall_count: 1,
+  kind: 'table',
+  role: 'predict',
+  output_form: 'class',
+  column_output: true,
+  has_target: true,
+  columns: ['日付', '降水量', 'status', 'reason', 'prediction'],
+  chain: {
+    problem_id: 'c0ffee000001',
+    problem: '傘を持っていくか',
+    final: '傘',
+    parts: [
+      {
+        id: '天気',
+        index: 0,
+        bundle_id: 'w1',
+        bundle: '3 日後の気象',
+        outputs: ['降水量'],
+        inputs: [],
+        horizon: 3,
+      },
+      {
+        id: '傘',
+        index: 1,
+        bundle_id: 'u1',
+        bundle: '傘が要るか',
+        outputs: ['傘'],
+        inputs: [{ part: '天気', output: '降水量', column: '降水量' }],
+        horizon: null,
+      },
+    ],
+  },
+} as unknown as Result
+
+const detail: ChainDetail = {
+  answers: [
+    {
+      row: 0,
+      time: '2025-12-31',
+      answer: null,
+      status: 'skipped',
+      reason: '前の段「天気」で予測できなかった行です。',
+    },
+    { row: 1, time: '2026-01-01', answer: '要らない', status: 'ok', reason: null },
+    { row: 2, time: '2026-01-02', answer: '要る', status: 'ok', reason: null },
+  ],
+  parts: [
+    {
+      id: '天気',
+      bundle: '3 日後の気象',
+      columns: ['日付', 'prediction:降水量', 'target_time'],
+      rows: [{ 日付: '2025-12-30', 'prediction:降水量': '4.2', target_time: '2026-01-02' }],
+      total: 3,
+    },
+  ],
+}
+
+const rows: Rows = { total: 0, offset: 0, columns: ['index'], rows: [] }
+
+const umbrella = {
+  id: 'u1',
+  name: '傘が要るか',
+  path: '/bundles/umbrella',
+  ok: true,
+  error: null,
+  description: {
+    kind: 'table',
+    task: 'classification',
+    target: '傘',
+    targets: ['傘'],
+    classes: ['要らない', '要る'],
+    features: [],
+    forecastable: false,
+    output: { form: 'class' },
+    column_output: true,
+  },
+} as unknown as Bundle
+
+vi.mock('../../api/client', async () =>
+  (await import('../../test/mockClient')).mockClient({
+    api: {
+      result: () => Promise.resolve(shown),
+      bundle: () => Promise.resolve(umbrella),
+      rows: () => Promise.resolve(rows),
+      resultChain: () => Promise.resolve(detail),
+      downloadUrl: (id: string) => `/api/results/${id}/download`,
+    },
+  }),
+)
+
+describe('段をつないだ結果', () => {
+  it('最終の答えを日付と出し, 学習のときより悪くなりうることと途中の段の表を出す', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={['/results/r1']}>
+          <Routes>
+            <Route path="/results/:id" element={<ResultPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    const card = await screen.findByRole('region', { name: '最終の答え' })
+    expect(await screen.findByText('2026-01-02: 要る')).toBeInTheDocument()
+    expect(card).toHaveTextContent(
+      '日付は、「天気」の段が予測した時点です (各行の時点から 3 期先)。',
+    )
+    expect(card).toHaveTextContent('結果は学習のときより悪くなることがあります。')
+    expect(card).toHaveTextContent('予測なし前の段「天気」で予測できなかった行です。')
+
+    // 途中の段の表は開けば見られる
+    fireEvent.click(screen.getByText('途中の段の結果'))
+    expect(screen.getByText('「天気」の段 (推論パッケージ 3 日後の気象)')).toBeVisible()
+    expect(screen.getByText('4.2')).toBeVisible()
+
+    // 入力のファイルを読み直す操作は出さない
+    expect(screen.queryByText('予測誤差の確認')).not.toBeInTheDocument()
+  })
+})
