@@ -1209,7 +1209,10 @@ export interface Result {
   /** 結論の文のうち全体の文の数 (残りはまとめる列ごとの文) */
   overall_count?: number
   pretrained_warnings?: string[]
-  /** 表に収まらない中身 (artifacts/) の記録 */
+  /** 推論に使わなかった入力の列 (表と時系列の列の出力. 求められない結果は null か無し) */
+  unused_columns?: string[] | null
+  /** 正解を先へずらしたデータセットの, 何期先の予測か (無ければ null か無し) */
+  horizon?: number | null
   artifacts?: {
     directory: string
     column: string

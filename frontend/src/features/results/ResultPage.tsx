@@ -53,6 +53,7 @@ import { groupColumns } from '../../lib/remeasure'
 import { rowReasonable } from '../../lib/rowReason'
 import { fromForm, toForm, type RulesForm } from '../../lib/rules'
 import { OutputNotices } from '../bundles/OutputView'
+import { InputNotices } from './InputNotices'
 import { AnomalyCards } from './AnomalyCards'
 import { ArtifactCard } from './ArtifactCard'
 import { UpliftCards, UpliftTerms } from './UpliftCards'
@@ -1352,6 +1353,11 @@ export function ResultPage() {
       {remove.error && <ErrorBox error={remove.error} />}
       <div className="flex flex-col gap-4">
         <OutputNotices target={data.target_info} warnings={data.pretrained_warnings} />
+        <InputNotices
+          horizon={data.horizon}
+          unused={data.unused_columns}
+          columns={data.columns ?? []}
+        />
         <VerdictCaution brief={brief} verdict={verdict} />
         {brief && <BriefCard brief={brief} verdict={verdict} />}
         <Folded fold={!!uplift}>
