@@ -1206,6 +1206,14 @@ export function ResultPage() {
       )}
     </div>
   )
+  // 推論の入力の注意 (何期先の予測か, 推論に使わなかった列) は, どの並びの結果にも出す
+  const inputNotices = (
+    <InputNotices
+      horizon={data.horizon}
+      unused={data.unused_columns}
+      columns={data.columns ?? []}
+    />
+  )
   if (held) {
     return (
       <>
@@ -1213,6 +1221,7 @@ export function ResultPage() {
         {remove.error && <ErrorBox error={remove.error} />}
         <div className="flex flex-col gap-4">
           <OutputNotices target={data.target_info} warnings={data.pretrained_warnings} />
+          {inputNotices}
           <HeldConclusion verdict={verdict} onShow={() => setShown(true)} />
         </div>
       </>
@@ -1237,6 +1246,7 @@ export function ResultPage() {
         <div className="flex flex-wrap items-start gap-6">
           <div className="flex min-w-0 flex-[999_1_560px] flex-col gap-4">
             <OutputNotices target={data.target_info} warnings={data.pretrained_warnings} />
+            {inputNotices}
             {/* 要約が無い結果は, 判定の注意を今の 1 行で */}
             {!brief && <VerdictCaution brief={brief} verdict={verdict} />}
             {sentence && (
@@ -1368,11 +1378,7 @@ export function ResultPage() {
       {remove.error && <ErrorBox error={remove.error} />}
       <div className="flex flex-col gap-4">
         <OutputNotices target={data.target_info} warnings={data.pretrained_warnings} />
-        <InputNotices
-          horizon={data.horizon}
-          unused={data.unused_columns}
-          columns={data.columns ?? []}
-        />
+        {inputNotices}
         <VerdictCaution brief={brief} verdict={verdict} />
         {brief && <BriefCard brief={brief} verdict={verdict} />}
         <Folded fold={!!uplift}>

@@ -255,3 +255,27 @@ describe('分類の結果の結論, 理由, 前提', () => {
     expect(side).not.toHaveTextContent('判定できません')
   })
 })
+
+describe('分類の結果の入力の注意', () => {
+  it('何期先の予測かと, 推論に使わなかった列を結論の前に出す', async () => {
+    current = {
+      ...sorting,
+      brief: reliable,
+      horizon: 3,
+      unused_columns: ['天気概況', 'prediction'],
+      columns: ['label', 'prediction', 'decision', 'target_time'],
+    }
+    renderPage()
+    const notes = await screen.findByRole('note', { name: '推論の入力の注意' })
+    expect(notes).toHaveTextContent('各行の予測は、その行の時点から 3 期先の値です。')
+    expect(notes).toHaveTextContent('何の時点の予測かは target_time の列にあります。')
+    expect(notes).toHaveTextContent('推論に使わなかった列があります: 天気概況、prediction。')
+  })
+
+  it('何期先でもなく, 使わなかった列も無ければ出さない', async () => {
+    current = { ...sorting, brief: reliable }
+    renderPage()
+    await verdictLabel()
+    expect(screen.queryByRole('note', { name: '推論の入力の注意' })).toBeNull()
+  })
+})
