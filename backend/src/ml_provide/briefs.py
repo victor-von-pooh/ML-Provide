@@ -19,7 +19,7 @@ UNPREDICTED = "予測なし"
 # 基準と同じ値のときに添える理由
 TIE_TEXT = " 同じでは当てにしてよい差が無いためです."
 
-# 基準と同じ値のときの理由の箇条 (画面の箇条書きは「、」「。」で書く)
+# 基準と同じ値のときの理由の箇条 (画面の箇条書きの「、」「。」の文)
 TIE_POINT = "同じ値なので、当てにしてよい差が無い。"
 
 # 学び直す前の見直しの次にすること (分類と量で同じ文)
@@ -559,7 +559,7 @@ def aligned_brief(
         return brief
     text = verdict.get("text")
     detail = f" {text}" if isinstance(text, str) and text else ""
-    # 箇条は学習の評価の判定を先に置き, 元の箇条を 2 つまで続ける
+    # 箇条の先頭は学習の評価の判定, 続きは元の箇条の 2 つまで
     points = [f"学習の評価の判定は「{verdict.get('title')}」。"]
     points.extend(list(brief.get("points") or [])[:2])
     aligned = {
