@@ -20,6 +20,7 @@ from pydantic import BaseModel, Field
 from ml_provide.api import find_bundle, get_store
 from ml_provide.cache import describe, read_bundle
 from ml_provide.problem_files import (
+    DECISION_KINDS,
     SHAPE_ERRORS,
     problem_file,
     project_file,
@@ -78,7 +79,7 @@ def version_of(path: Path) -> str:
     return version
 
 
-def is_usable(path: Path, ready: bool = False) -> bool:
+def is_usable(path: Path, kind: Optional[str] = None) -> bool:
     """
     推論に渡せる問題の設定のファイルかを確かめる関数
 
@@ -86,33 +87,41 @@ def is_usable(path: Path, ready: bool = False) -> bool:
     ----------
     path: Path
         problem.yaml
-    ready: bool = False
-        既製のモデルの一式に渡すか (作り方が既製のモデルをそのままの問題
-        の設定を探す)
+    kind: Optional[str] = None
+        渡す一式のデータの種類 (ready は作り方が既製のモデルをそのままの
+        問題の設定を, DECISION_KINDS は型の合う判断のある問題の設定を探す.
+        他は列の予測)
 
     Returns
     ----------
     usable: bool
-        読めて, 受け渡しが通り, 役割が列の予測 (既製のモデルの一式なら
-        作り方が既製のモデルをそのまま) なら True
+        読めて, 受け渡しが通り, 一式に合う役割 (列の予測, 既製のモデルを
+        そのまま, 型の合う判断) なら True
     """
-    # 読めないファイルと, 推論の結論を扱わない役割は使わない
+    # 読めないファイルと, 一式に合わない役割は使わない
     try:
         if not path.is_file():
             return False
         problem = read_problem(path)
         stages = ml_quest.handoff(problem)
-        usable = (
-            stages["inference"].get("ready") is not None if ready
-            else bool(is_column_part(problem))
-        )
+        inference = stages["inference"]
+        if kind == "ready":
+            usable = inference.get("ready") is not None
+        elif kind in DECISION_KINDS:
+            usable = (inference.get("decision") or {}).get("type") == (
+                DECISION_KINDS[kind]
+            )
+        else:
+            usable = bool(is_column_part(problem))
     except (HTTPException, OSError, *SHAPE_ERRORS):
         usable = False
 
     return usable
 
 
-def origin_hint(copy: Path, ready: bool = False) -> tuple[str, str]:
+def origin_hint(
+    copy: Path, kind: Optional[str] = None
+) -> tuple[str, str]:
     """
     写した問題の設定から, 候補に出す問題の設定と添える文を決める関数
 
@@ -123,8 +132,8 @@ def origin_hint(copy: Path, ready: bool = False) -> tuple[str, str]:
     ----------
     copy: Path
         一式の上で見つけた problem.yaml
-    ready: bool = False
-        既製のモデルの一式の候補か
+    kind: Optional[str] = None
+        候補をつなぐ一式のデータの種類 (is_usable と同じ)
 
     Returns
     ----------
@@ -144,7 +153,7 @@ def origin_hint(copy: Path, ready: bool = False) -> tuple[str, str]:
             "つないでください"
         )
         return hint
-    if Path(origin) != copy and is_usable(Path(origin), ready):
+    if Path(origin) != copy and is_usable(Path(origin), kind):
         hint = (
             origin,
             f"学習の時点のコピー ({copy}) が指す元の問題です. "
@@ -162,7 +171,7 @@ def origin_hint(copy: Path, ready: bool = False) -> tuple[str, str]:
 
 
 def find_hint(
-    bundle_path: Path, home: Path, ready: bool = False
+    bundle_path: Path, home: Path, kind: Optional[str] = None
 ) -> tuple[Optional[str], Optional[str]]:
     """
     一式の場所から上にたどり, 問題の設定のファイルの候補を探す関数
@@ -176,9 +185,8 @@ def find_hint(
         一式のディレクトリ
     home: Path
         このアプリの保存場所 (保存場所の中の一式は探さない)
-    ready: bool = False
-        既製のモデルの一式か (作り方が既製のモデルをそのままの問題の設定を
-        探す)
+    kind: Optional[str] = None
+        一式のデータの種類 (一式に合う問題の設定を探す. is_usable と同じ)
 
     Returns
     ----------
@@ -198,9 +206,9 @@ def find_hint(
             break
         candidate = place / "problem.yaml"
         place = place.parent
-        if not is_usable(candidate, ready):
+        if not is_usable(candidate, kind):
             continue
-        found = origin_hint(candidate, ready)
+        found = origin_hint(candidate, kind)
         return found
 
     return found
@@ -640,6 +648,124 @@ def ready_view(
     return view
 
 
+def search_issues(
+    bundle: ml_inference.Bundle, problem: dict[str, Any]
+) -> list[str]:
+    """
+    検索の一式で, 問題の設定の待ち時間の上限と一式の値の食い違いを文で
+    返す関数
+
+    待ち時間の上限は一式が問題の設定から写して持ち, 推論のたびには変え
+    られないため, 違えば書き出し直す手順を添える
+
+    Parameters
+    ----------
+    bundle: ml_inference.Bundle
+        検索の一式
+    problem: dict[str, Any]
+        問題の設定
+
+    Returns
+    ----------
+    issues: list[str]
+        食い違いの文 (無ければ空)
+    """
+    # 問題の設定の検索の判断の max_latency_ms (無ければ上限なし)
+    raw = active_value(problem, "action.decision")
+    want = raw.get("max_latency_ms") if isinstance(raw, dict) else None
+    have = (bundle.info.get("search") or {}).get("max_latency_ms")
+    if want == have or (
+        isinstance(want, (int, float)) and isinstance(have, (int, float))
+        and float(want) == float(have)
+    ):
+        return []
+    issues = [
+        f"待ち時間の上限: 問題の値 ({ms_text(want)}) と推論パッケージの値 "
+        f"({ms_text(have)}) が違います。待ち時間の上限は推論のたびには変え"
+        "られません。問題の値を使うには、問題の設定の段階で雛形を書き出し"
+        "直し、書き出したプロジェクトで推論パッケージを作り直してください。"
+    ]
+
+    return issues
+
+
+def ms_text(value: Any) -> str:
+    """
+    待ち時間の上限を文にする関数
+
+    Parameters
+    ----------
+    value: Any
+        ミリ秒の数か None
+
+    Returns
+    ----------
+    text: str
+        「1,000 ms」か「上限なし」
+    """
+    # 整数の値の小数は整数で (10,000.0 ms と書かない)
+    if not isinstance(value, (int, float)) or isinstance(value, bool):
+        return "上限なし"
+    if isinstance(value, float) and value.is_integer():
+        value = int(value)
+    text = f"{value:,} ms"
+
+    return text
+
+
+def decision_view(
+    bundle: ml_inference.Bundle, problem: dict[str, Any],
+    stages: dict[str, Any], kind: str
+) -> dict[str, Any]:
+    """
+    判断だけを読む一式につないだ問題の設定から, 推論の欄の既定の判断を
+    読む関数
+
+    型の合う判断 (DECISION_KINDS) だけを既定にする. 結論の決め方は使わない
+
+    Parameters
+    ----------
+    bundle: ml_inference.Bundle
+        異常の度合い, 効果, 値段, 需要, 検索の一式
+    problem: dict[str, Any]
+        問題の設定
+    stages: dict[str, Any]
+        受け渡しの値
+    kind: str
+        一式のデータの種類 (DECISION_KINDS の鍵)
+
+    Returns
+    ----------
+    view: dict[str, Any]
+        handled (常に偽), decision (型の合う問題の設定の判断. 無ければ
+        None), conclusion (一式の既定値のまま), basis, text, issues
+    """
+    # 型の合わない判断 (役割が違う, 判断を答えていない) は使わない
+    decision = stages["inference"].get("decision")
+    conclusion = dict(bundle.info.get("conclusion") or {})
+    view: dict[str, Any]
+    if not isinstance(decision, dict) or (
+        decision.get("type") != DECISION_KINDS[kind]
+    ):
+        view = {
+            "handled": False, "decision": None, "conclusion": conclusion,
+            "basis": None, "issues": [],
+            "text": (
+                "この問題にはこの推論パッケージに合う判断が無いので、使いません。"
+                "推論の欄の既定は推論パッケージの既定値のままです。"
+            ),
+        }
+        return view
+    view = {
+        "handled": False, "decision": decision, "conclusion": conclusion,
+        "basis": active_value(problem, "action.basis"),
+        "text": decision_text(decision),
+        "issues": search_issues(bundle, problem) if kind == "search" else [],
+    }
+
+    return view
+
+
 def part_name(part: dict[str, Any]) -> str:
     """
     受け渡しの役割を, 画面に出す短い名前にする関数
@@ -671,7 +797,9 @@ def linked_view(
     問題の設定から推論の値を読み, 画面に出す形にする関数
 
     列の予測でない役割は推論の値を持たないため, 一式の既定値の
-    結論の決め方と, まだ扱わないことの文を返す. 既製のモデルの一式は,
+    結論の決め方と, まだ扱わないことの文を返す. 判断だけを読む一式 (異常
+    の度合い, 効果, 値段, 需要, 検索) は, 型の合う判断を返す (結論の決め方
+    は一式の既定値のまま). 既製のモデルの一式は,
     作り方が既製のモデルをそのままの問題の設定の結論の決め方と, 重みの
     食い違いを返す (意思決定は使えない)
 
@@ -720,6 +848,12 @@ def linked_view(
         "created_at": str(problem["created_at"]), "role": role,
         "horizon": None,
     }
+    # 判断だけを読む一式 (異常の度合い, 効果, 値段, 需要, 検索. 検索は既製
+    # のモデルの埋め込みの一式でもある) は, 型の合う判断だけを推論の欄の既定に
+    kind = bundle_kind(str(entry["path"]))
+    if kind in DECISION_KINDS:
+        view = {**head, **decision_view(bundle, problem, stages, kind)}
+        return view
     if bundle.from_ready:
         view = {**head, **ready_view(bundle, stages)}
         return view
@@ -827,12 +961,10 @@ def problem_state(
     # つないでいなければ候補だけ. 一式の上に候補が無ければ, ML-Studio で選んだ
     # プロジェクトの問題の設定 (推論に渡せるもの) の候補
     if not isinstance(text, str):
-        hint, note = find_hint(
-            Path(str(entry["path"])), home, kind == "ready"
-        )
+        hint, note = find_hint(Path(str(entry["path"])), home, kind)
         chosen = project_file(project, problems_dir)
         from_project = hint is None and chosen is not None and is_usable(
-            chosen, kind == "ready"
+            chosen, kind
         )
         if from_project and chosen is not None:
             hint = str(chosen.resolve())
@@ -891,7 +1023,7 @@ def outside(path: Path, problems_dir: Path) -> bool:
 
 
 def project_reason(
-    project: str, problems_dir: Path, ready: bool = False
+    project: str, problems_dir: Path, kind: Optional[str] = None
 ) -> Optional[str]:
     """
     ML-Studio で選んだ問題を一式につなげない理由を返す関数 (問題の候補と同じ
@@ -903,8 +1035,8 @@ def project_reason(
         問題の設定の識別子
     problems_dir: Path
         ML-Pathfinder の問題の設定の保存場所
-    ready: bool = False
-        既製のモデルの一式につなぐか
+    kind: Optional[str] = None
+        つなぐ一式のデータの種類 (is_usable と同じ)
 
     Returns
     ----------
@@ -916,10 +1048,13 @@ def project_reason(
     path = project_file(project, problems_dir)
     if path is None or not path.is_file() or outside(path, problems_dir):
         reason = f"問題 {project} が問題の設定の段階の保存先にありません"
-    elif not is_usable(path, ready):
+    elif not is_usable(path, kind):
         reason = (
             f"問題 {project} は推論に渡せません (役割が列の予測でないか, "
             "問題の設定の段階で直すところがあります)"
+            if kind not in DECISION_KINDS else
+            f"問題 {project} は推論に渡せません (この推論パッケージに合う判断"
+            "が無いか、問題の設定の段階で直すところがあります)。"
         )
 
     return reason
@@ -955,7 +1090,7 @@ def project_link(
         kind = bundle_kind(str(place))
         if not uses_problem(kind):
             return {}, "この推論パッケージは問題を使わないので, つないでいません"
-        reason = project_reason(project, problems_dir, kind == "ready")
+        reason = project_reason(project, problems_dir, kind)
         path = project_file(project, problems_dir)
         if reason is not None or path is None:
             return {}, reason

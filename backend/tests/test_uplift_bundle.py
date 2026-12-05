@@ -13,6 +13,9 @@ from test_bundle_v3 import register
 
 from ml_provide.app import create_app
 
+# 配る判断を持つ見本の問題の設定 (配る数の上限 100)
+COUPON_SAMPLE = "クーポンを配る相手 (効果の見積もり)"
+
 # テストで使うトークン
 TOKEN = "test-token"
 
@@ -212,6 +215,53 @@ def test_uplift_bundle(client: TestClient, uplift_files: Path) -> None:
     empty = client.get(f"/api/results/{plain['id']}/treated").json()
     assert empty["rows"] == [] and empty["budget"] is None
     assert empty["total"] == 0
+
+
+def test_uplift_problem_decision(
+    client: TestClient, uplift_files: Path, tmp_path: Path
+) -> None:
+    """
+    効果の一式に問題の設定をつなぐと, 配る判断を推論の欄の既定にし,
+    問題の設定を直せば次に読んだときから直した値になることと, 配る判断の
+    無い問題の設定は使わないことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    uplift_files: Path
+        一式と新しい顧客の表を持つディレクトリ
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # クーポンの見本 (配る数の上限 100) をつなぐ
+    bundle = register(client, uplift_files / "bundle")
+    url = f"/api/bundles/{bundle['id']}/problem"
+    problem = example_problem(COUPON_SAMPLE)
+    ml_quest.save_problem(problem, tmp_path / "coupon")
+    linked = client.put(url, json={"path": str(tmp_path / "coupon")})
+    assert linked.status_code == 200, linked.text
+    view = linked.json()["linked"]
+    assert view["decision"] == {"type": "treat", "budget": 100}
+    assert view["handled"] is False and view["issues"] == []
+    assert view["text"].startswith("意思決定: ")
+
+    # 問題の設定を直すと, 次に読んだときから直した値
+    problem["action"]["decision"]["budget"] = 30
+    ml_quest.save_problem(problem, tmp_path / "coupon")
+    view = client.get(url).json()["linked"]
+    assert view["decision"] == {"type": "treat", "budget": 30}
+
+    # 配る判断の無い問題の設定 (列の予測) はつなげるが使わない
+    ml_quest.save_problem(example_problem(CLASSIFICATION_SAMPLE),
+                          tmp_path / "column")
+    view = client.put(url, json={"path": str(tmp_path / "column")}).json()
+    assert view["linked"]["decision"] is None
+    assert "合う判断が無い" in view["linked"]["text"]
 
 
 def test_uplift_measured(client: TestClient, uplift_files: Path) -> None:

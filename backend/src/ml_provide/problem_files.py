@@ -22,12 +22,17 @@ SHAPE_ERRORS = (ValueError, TypeError, AttributeError, KeyError)
 SUFFIXES = (".yaml", ".yml")
 
 # 問題の設定の欄を出さず, 問題の設定を読まない一式の種類 (雑音だけ,
-# 並べる, 群分け, 異常の度合い, 効果, 値段, 需要, 検索. 結論と意思決定に
-# 問題の設定を使わず, 件数や上限は一式が問題の設定か実験の成果物から写す)
-NO_PROBLEM_KINDS = frozenset({
-    "noise", "rank", "group", "anomaly", "uplift", "price", "demand",
-    "search",
-})
+# 並べる, 群分け. 結論と意思決定に問題の設定を使わず, 件数と列は一式が
+# 問題の設定か実験の成果物から写す)
+NO_PROBLEM_KINDS = frozenset({"noise", "rank", "group"})
+
+# 問題の設定の判断だけを推論の欄の既定にする一式の種類と, 読む判断の型
+# (異常の度合いは振り分け, 効果は配る判断, 値段は値段の判断, 需要は発注
+# の判断, 検索は検索の判断. 結論の決め方は使わない)
+DECISION_KINDS: dict[str, str] = {
+    "anomaly": "triage", "uplift": "treat", "price": "price",
+    "demand": "order", "search": "search",
+}
 
 
 def uses_problem(kind: Optional[str]) -> bool:

@@ -11,7 +11,6 @@ import { describedBy } from '../../components/common-utils'
 import { Crumbs, FieldProblems, PageStatus } from '../../components/ui'
 import { SEED_RANGE_PROBLEM, SHORT_SOURCE_LABELS } from '../../lib/bundleForm'
 import {
-  ANOMALY_NO_PROBLEM,
   ANOMALY_UNSUPPORTED,
   capacityProblem,
   MAX_CAPACITY,
@@ -36,7 +35,6 @@ import {
   OUTCOME_LABELS,
   PREMISE_TEXT,
   topText,
-  UPLIFT_NO_PROBLEM,
   UPLIFT_UNSUPPORTED,
 } from '../../lib/uplift'
 import {
@@ -53,14 +51,12 @@ import {
   outsideCandidates,
   parseCandidates,
   parseMaxChange,
-  PRICE_NO_PROBLEM,
   PRICE_TEXT,
   PRICE_UNSUPPORTED,
   UNITS_TEXT,
 } from '../../lib/price'
 import {
   baselineText,
-  DEMAND_NO_PROBLEM,
   DEMAND_UNSUPPORTED,
   demandText,
   HOLDING_TEXT,
@@ -95,7 +91,7 @@ import {
   rankUsers,
   reactionRuleText,
 } from '../../lib/ranking'
-import { SEARCH_NO_PROBLEM } from '../../lib/search'
+import { decisionSourceText, linkedDecision } from '../../lib/problemDecision'
 import { classesText, licenseAlert, preprocessText, READY_UNSUPPORTED } from '../../lib/ready'
 import { fromForm, toForm, withCleared, type RulesForm } from '../../lib/rules'
 import { problemIds } from '../../lib/problems'
@@ -808,17 +804,22 @@ function PredictCard({
   const group = description.group
   // 異常の度合いの一式は行の表のファイルと, 人の確認に回す件数の上限 (振り分けだけ)
   const anomaly = description.anomaly
+  // 異常スコア, 効果, 値段, 需要の一式は, つないだ問題の型の合う判断を欄の既定にする
+  // (無ければ推論パッケージの既定)
+  const kindDecision = (type: string) =>
+    linkedDecision(linked, type) ??
+    (String(description.decision?.type) === type ? description.decision : null)
+  const triage = kindDecision('triage')
   const [capacity, setCapacity] = useState(() =>
-    String(description.decision?.capacity ?? anomaly?.capacity ?? ''),
+    String(triage?.capacity ?? anomaly?.capacity ?? ''),
   )
   // 効果の一式は行の表のファイルと, 配る数の上限 (効果の上位から配る判断だけ)
   const uplift = description.uplift
-  const [budget, setBudget] = useState(() =>
-    String(description.decision?.budget ?? uplift?.budget ?? ''),
-  )
+  const treat = kindDecision('treat')
+  const [budget, setBudget] = useState(() => String(treat?.budget ?? uplift?.budget ?? ''))
   // 値段の一式は行の表のファイルと, 値段の候補と変える幅の上限 (値段の判断だけ. 欄は割合の小数)
   const price = description.price
-  const priceDefaults = String(description.decision?.type) === 'price' ? description.decision : null
+  const priceDefaults = kindDecision('price')
   const [candidates, setCandidates] = useState(() =>
     candidatesInput((priceDefaults?.candidates as number[] | undefined) ?? price?.candidates ?? []),
   )
@@ -829,7 +830,7 @@ function PredictCard({
   const parsedMaxChange = parseMaxChange(maxChange)
   // 需要の一式は日ごとの記録の表のファイルと, 品切れの損, 売れ残りの損, 発注の数の上限 (発注の判断だけ)
   const demand = description.demand
-  const orderDefaults = String(description.decision?.type) === 'order' ? description.decision : null
+  const orderDefaults = kindDecision('order')
   const [shortage, setShortage] = useState(() =>
     String(orderDefaults?.shortage_cost ?? demand?.shortage_cost ?? ''),
   )
@@ -901,6 +902,17 @@ function PredictCard({
     setSeenKey(defaultsKey)
     setForm(toForm(defaults.conclusion))
     setDecisionForm(toDecisionForm(defaults.decision))
+    setCapacity(String(triage?.capacity ?? anomaly?.capacity ?? ''))
+    setBudget(String(treat?.budget ?? uplift?.budget ?? ''))
+    setCandidates(
+      candidatesInput(
+        (priceDefaults?.candidates as number[] | undefined) ?? price?.candidates ?? [],
+      ),
+    )
+    setMaxChange(String(priceDefaults?.max_change ?? price?.max_change ?? ''))
+    setShortage(String(orderDefaults?.shortage_cost ?? demand?.shortage_cost ?? ''))
+    setHolding(String(orderDefaults?.holding_cost ?? demand?.holding_cost ?? ''))
+    setMaxOrder(String(orderDefaults?.max_order ?? demand?.max_order ?? ''))
   }
   const { decision, problems: decisionProblems } = fromDecisionForm(
     decisionForm,
@@ -1259,7 +1271,7 @@ function PredictCard({
                 htmlFor="predict-capacity"
                 className="mb-1 block text-xs font-medium text-ink-2"
               >
-                人の確認に回す件数の上限 (既定はこの推論パッケージの {anomaly.capacity} 件.{' '}
+                人の確認に回す件数の上限 (この推論パッケージの既定は {anomaly.capacity} 件.{' '}
                 {MAX_CAPACITY} 件まで)
               </label>
               <input
@@ -1275,7 +1287,7 @@ function PredictCard({
               <ProblemBelow id="predict-capacity" problem={fieldErrors['predict-capacity']} />
             </div>
             <p className="mt-2 text-xs text-ink-2">
-              {ANOMALY_UNSUPPORTED}. {ANOMALY_NO_PROBLEM}
+              {ANOMALY_UNSUPPORTED}. {decisionSourceText(linked)}
             </p>
           </section>
         )}
@@ -1286,7 +1298,7 @@ function PredictCard({
                 配る数の上限 (
                 {uplift.budget === null
                   ? 'この推論パッケージに既定なし'
-                  : `既定はこの推論パッケージの ${uplift.budget} 件`}
+                  : `この推論パッケージの既定は ${uplift.budget} 件`}
                 . {MAX_BUDGET.toLocaleString()} 件まで)
               </label>
               <input
@@ -1302,7 +1314,7 @@ function PredictCard({
               <ProblemBelow id="predict-budget" problem={fieldErrors['predict-budget']} />
             </div>
             <p className="mt-2 text-xs text-ink-2">
-              {UPLIFT_UNSUPPORTED}. {UPLIFT_NO_PROBLEM}
+              {UPLIFT_UNSUPPORTED}. {decisionSourceText(linked)}
             </p>
             <p className="mt-1 text-xs text-ink-3">{PREMISE_TEXT}</p>
           </section>
@@ -1369,7 +1381,7 @@ function PredictCard({
                 </p>
               )}
             <p className="mt-2 text-xs text-ink-2">
-              {PRICE_UNSUPPORTED}. {PRICE_NO_PROBLEM}
+              {PRICE_UNSUPPORTED}. {decisionSourceText(linked)}
             </p>
           </section>
         )}
@@ -1460,7 +1472,7 @@ function PredictCard({
               </p>
             )}
             <p className="mt-2 text-xs text-ink-2">
-              {baselineText(demand.horizon)}. {DEMAND_UNSUPPORTED}. {DEMAND_NO_PROBLEM}
+              {baselineText(demand.horizon)}. {DEMAND_UNSUPPORTED}. {decisionSourceText(linked)}
             </p>
           </section>
         )}
@@ -1702,16 +1714,27 @@ function RankPredictCard({
 function SearchPredictCard({
   bundle,
   search,
+  linked,
 }: {
   bundle: Bundle
   search: NonNullable<Description['search']>
+  /** つないだ問題 (検索の判断の返す件数を欄の既定にする) */
+  linked: LinkedProblem | null
 }) {
   const api = useApi()
   const navigate = useNavigate()
   const client = useQueryClient()
   const { onProgressChange } = useStage()
   const [source, setSource] = useState('')
-  const [k, setK] = useState(String(search.k))
+  const initialK = () => String(linkedDecision(linked, 'search')?.k ?? search.k)
+  const [k, setK] = useState(initialK)
+  // つないだ問題が変わったら (つなぐ, 外す, 中身を直す), 既定を読み直す
+  const defaultsKey = linked ? linked.version : 'bundle'
+  const [seenKey, setSeenKey] = useState(defaultsKey)
+  if (seenKey !== defaultsKey) {
+    setSeenKey(defaultsKey)
+    setK(initialK())
+  }
   const kProblem = rankKProblem(k)
   const predict = useMutation({
     // 送ったときの欄の目印 (欄を変えたら前のエラーを出さないため)
@@ -1748,7 +1771,7 @@ function SearchPredictCard({
         />
         <div className="max-w-xs">
           <label htmlFor="search-k" className="mb-1 block text-xs font-medium text-ink-2">
-            返す件数 K (既定はこの推論パッケージの {search.k} 件. {MAX_RANK_K} 件まで)
+            返す件数 K (この推論パッケージの既定は {search.k} 件. {MAX_RANK_K} 件まで)
           </label>
           <input
             id="search-k"
@@ -1772,7 +1795,7 @@ function SearchPredictCard({
           件のクエリの待ち時間を出します
           {search.max_latency_ms !== null &&
             ` (待ち時間の上限 ${search.max_latency_ms.toLocaleString()} ms を超えたクエリを数えます)`}
-          . {SEARCH_NO_PROBLEM}
+          . {decisionSourceText(linked)}
         </p>
         {predict.error && predict.variables === formKey && <ErrorBox error={predict.error} />}
         <div className="flex justify-end">
@@ -1799,7 +1822,7 @@ export function BundlePage() {
   const client = useQueryClient()
   const bundle = useQuery({ queryKey: ['bundles', id], queryFn: () => api.bundle(id) })
   const results = useQuery({ queryKey: ['results', id], queryFn: () => api.results(id) })
-  // 問題の設定の欄を出さない一式 (雑音だけ, 並べる, 群分け, 異常の度合い, 効果, 値段, 需要, 検索) は問題の設定を読まない.
+  // 問題の設定の欄を出さない一式 (雑音だけ, 並べる, 群分け) は問題の設定を読まない.
   // 出すかは API が一式の種類から決めた値 (種類の並びを API の 1 か所に置くため) を, 一式か一覧の読んだ値から取る.
   // 分からない間は一式と並べて読む (推論の欄を 1 往復早く出すため.
   // 読まない種類の一式なら, サーバーは問題の設定を読まずに空の状態を返す)
@@ -1955,7 +1978,13 @@ export function BundlePage() {
             )}
             {/* 問題の設定を読み終えてから, その値を既定にして出す */}
             {data.description.search ? (
-              <SearchPredictCard bundle={data} search={data.description.search} />
+              (noProblem || !problem.isPending) && (
+                <SearchPredictCard
+                  bundle={data}
+                  search={data.description.search}
+                  linked={noProblem ? null : (problem.data?.linked ?? null)}
+                />
+              )
             ) : data.description.rank ? (
               <RankPredictCard bundle={data} rank={data.description.rank} />
             ) : (

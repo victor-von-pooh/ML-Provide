@@ -53,10 +53,6 @@ export const PREMISE_TEXT =
 export const PRICE_UNSUPPORTED =
   '行ごとに, 値段の候補のうち変える幅の上限の中で見込みの利益が最も大きい値段を選びます (同じ利益なら今の値段に近い候補). 判断の決め方を変えての出し直し, 過去のデータで得と損を確認すること, 予測誤差の測り直し, どの列が販売数を動かしたかの確認は使えません'
 
-/** 問題の欄が無い理由 */
-export const PRICE_NO_PROBLEM =
-  '値段の候補と上限の既定と値段の決め方は推論パッケージが実験からコピーして持つので, 問題はつなぎません'
-
 /** 割合を % の数にする (浮動小数の端数を落とす) */
 function percentOf(value: number): number {
   return Number((value * 100).toFixed(4))
