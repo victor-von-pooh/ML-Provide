@@ -799,6 +799,9 @@ function PredictCard({
   const noise = description.kind === 'noise'
   // 既製のモデルの一式は画像だけで, 意思決定を使えない (結論の決め方は使える)
   const readyModel = description.kind === 'ready'
+  // 正解の列が複数の一式は, 結論の決め方と意思決定を使えない (列ごとの予測だけ)
+  const targets = description.targets ?? []
+  const multi = targets.length > 1
   // 群分けの一式は群を作る列を持つ表のファイル (既製の埋め込みの群分けの一式 (バージョン 10.
   // 列を符号化しない) は写真) だけで, 結論は群の要約
   const group = description.group
@@ -920,7 +923,8 @@ function PredictCard({
   )
   // 欄にまたがるエラー (結論の決め方と意思決定の組み合わせなど) は欄の並びの下にまとめ,
   // 1 つの欄だけのエラーは欄ごとに (欄の id で引く) 欄の下に出す
-  const formProblems = column ? [...ruleProblems, ...(readyModel ? [] : decisionProblems)] : []
+  const formProblems =
+    column && !multi ? [...ruleProblems, ...(readyModel ? [] : decisionProblems)] : []
   const fieldErrors: Record<string, string | null> = {
     'predict-capacity': anomaly ? capacityProblem(capacity) : null,
     'predict-budget': uplift ? budgetProblem(budget) : null,
@@ -1483,7 +1487,12 @@ function PredictCard({
           </p>
         )}
         {readyModel && <p className="text-xs text-ink-2">{READY_UNSUPPORTED}</p>}
-        {column && !readyModel && (
+        {multi && (
+          <p className="text-xs text-ink-2">
+            {`この推論パッケージは ${targets.length} つの値 (${targets.join('、')}) をまとめて予測します。予測の表の prediction:<列> に列ごとの予測が出ます。結論は最初の列 ${targets[0]} で出します。結論の決め方と意思決定は使えません。`}
+          </p>
+        )}
+        {column && !readyModel && !multi && (
           <section aria-label="意思決定">
             <h3 className="mb-2 text-xs font-semibold text-ink-2">
               意思決定 (任意. だから何をするか. 結果の画面で変えて決め直せます)
@@ -1506,7 +1515,7 @@ function PredictCard({
             />
           </section>
         )}
-        {column && (
+        {column && !multi && (
           <section aria-label="結論の決め方">
             <h3 className="mb-2 text-xs font-semibold text-ink-2">
               結論の決め方 (結果の画面で変えて出し直せます)
