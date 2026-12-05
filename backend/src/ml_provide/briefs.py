@@ -19,6 +19,9 @@ UNPREDICTED = "予測なし"
 # 基準と同じ値のときに添える理由
 TIE_TEXT = " 同じでは当てにしてよい差が無いためです."
 
+# 基準と同じ値のときの理由の箇条 (画面の箇条書きの「、」「。」の文)
+TIE_POINT = "同じ値なので、当てにしてよい差が無い。"
+
 # 学び直す前の見直しの次にすること (分類と量で同じ文)
 RETRAIN_NEXT = "正解の付け方と使う列を見直してから, 学び直してください."
 
@@ -181,7 +184,7 @@ def qini_of(value: Any) -> Optional[float]:
     return qini
 
 
-def uplift_brief(meta: dict[str, Any]) -> Optional[dict[str, str]]:
+def uplift_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
     """
     効果の結果の要約を返す関数
 
@@ -196,7 +199,7 @@ def uplift_brief(meta: dict[str, Any]) -> Optional[dict[str, str]]:
 
     Returns
     ----------
-    brief: Optional[dict[str, str]]
+    brief: Optional[dict[str, Any]]
         要約 (効果の結果でなければ None)
     """
     summary = meta.get("summary")
@@ -281,7 +284,7 @@ def uplift_brief(meta: dict[str, Any]) -> Optional[dict[str, str]]:
     return brief
 
 
-def unknown_brief(meta: dict[str, Any]) -> dict[str, str]:
+def unknown_brief(meta: dict[str, Any]) -> dict[str, Any]:
     """
     正解の列と比べて確かめられないときの理由と次にすることを返す関数
 
@@ -292,7 +295,7 @@ def unknown_brief(meta: dict[str, Any]) -> dict[str, str]:
 
     Returns
     ----------
-    found: dict[str, str]
+    found: dict[str, Any]
         理由 (reason) と次にすること (next)
     """
     label = VERDICT_LABELS["unknown"]
@@ -303,17 +306,22 @@ def unknown_brief(meta: dict[str, Any]) -> dict[str, str]:
                 "比べられません."
             ),
             "next": TARGET_NEXT,
+            "points": [
+                "何段も先までの予測は、正解の列と 1 行ずつ比べられない。"
+            ],
         }
     elif not meta.get("has_target"):
         found = {
             "reason": f"{label}. 渡した表に正解の列がありません.",
             "next": TARGET_NEXT,
+            "points": ["渡した表に正解の列が無い。"],
         }
     elif "check" not in meta:
         # 確認を数える前に作った結果は, 正解の列があっても比べていない
         found = {
             "reason": f"{label}. この結果は確認を数える前に作られました.",
             "next": "同じ表で推論し直すと確認できます.",
+            "points": ["この結果は、確認を数える前に作られた。"],
         }
     else:
         found = {
@@ -325,6 +333,10 @@ def unknown_brief(meta: dict[str, Any]) -> dict[str, str]:
                 "結論の決め方で保留を減らして出し直すか, 正解のある表を"
                 "渡して確かめてください."
             ),
+            "points": [
+                "正解の列と比べられる行が無い。",
+                "全ての行が、保留か予測できなかった行だった。",
+            ],
         }
 
     return found
@@ -373,7 +385,7 @@ def class_decided(summary: dict[str, Any]) -> str:
     return decided
 
 
-def check_brief(meta: dict[str, Any]) -> Optional[dict[str, str]]:
+def check_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
     """
     分類と量の結果の要約を返す関数
 
@@ -387,7 +399,7 @@ def check_brief(meta: dict[str, Any]) -> Optional[dict[str, str]]:
 
     Returns
     ----------
-    brief: Optional[dict[str, str]]
+    brief: Optional[dict[str, Any]]
         要約 (分類と量の列の出力の結果でなければ None)
     """
     summary = meta.get("summary")
@@ -426,6 +438,15 @@ def check_brief(meta: dict[str, Any]) -> Optional[dict[str, str]]:
         )
         ending = "上回ります." if reliable else f"上回りません.{tie}"
         next_step = "新しい表でも同じ正解率になるか確かめてから使ってください."
+        points = [
+            f"正解率は {percent_text(value)} ({count_text(checked)} 件中 "
+            f"{right} 件)。",
+            f"いつも「{check.get('baseline_label')}」と答えるだけでも "
+            f"{percent_text(baseline)} になる。",
+            "いつも同じ答えを選ぶより、よく当たる。" if reliable
+            else TIE_POINT if tie
+            else "いつも同じ答えを選ぶ場合を上回らない。",
+        ]
     else:
         reliable = value < baseline
         same = (
@@ -434,18 +455,27 @@ def check_brief(meta: dict[str, Any]) -> Optional[dict[str, str]]:
         )
         ending = "下回ります." if reliable else f"下回りません.{tie}"
         next_step = "新しい表でも同じずれになるか確かめてから使ってください."
+        points = [
+            f"ずれの平均は {value_text(value)}。",
+            "いつも正解の平均を答えると、ずれの平均は "
+            f"{value_text(baseline)} になる。",
+            "いつも平均を答えるより、ずれが小さい。" if reliable
+            else TIE_POINT if tie
+            else "いつも平均を答える場合より、ずれが小さくない。",
+        ]
     verdict = "reliable" if reliable else "unreliable"
     brief = {
         "decided": decided,
         "verdict": verdict,
         "reason": f"{VERDICT_LABELS[verdict]}. {same}{ending}",
         "next": next_step if reliable else RETRAIN_NEXT,
+        "points": points,
     }
 
     return brief
 
 
-def brief_of(meta: dict[str, Any]) -> Optional[dict[str, str]]:
+def brief_of(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
     """
     結果の画面の頭の 3 行の要約 (決めたこと, 確かさ, 次にすること) を返す関数
 
@@ -458,17 +488,18 @@ def brief_of(meta: dict[str, Any]) -> Optional[dict[str, str]]:
 
     Returns
     ----------
-    brief: Optional[dict[str, str]]
+    brief: Optional[dict[str, Any]]
         decided (決めたこと), verdict (reliable, unreliable, unknown),
-        reason (判定の言葉から始まる理由), next (次にすること). 要約を持たない
-        結果は None
+        reason (判定の言葉から始まる理由), next (次にすること), points
+        (理由の箇条. 画面の箇条書きの「、」「。」の文. 効果の結果は無い).
+        要約を持たない結果は None
     """
     brief = uplift_brief(meta) or check_brief(meta)
 
     return brief
 
 
-def safe_brief(meta: dict[str, Any]) -> Optional[dict[str, str]]:
+def safe_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
     """
     結果の要約を返し, 形の壊れた中身 (数でない check の値など) では None を
     返す関数 (1 つの結果のために一覧の全体をエラーにしないため)
@@ -480,7 +511,7 @@ def safe_brief(meta: dict[str, Any]) -> Optional[dict[str, str]]:
 
     Returns
     ----------
-    brief: Optional[dict[str, str]]
+    brief: Optional[dict[str, Any]]
         要約 (要約を持たないか, 決められない結果は None)
     """
     try:
@@ -493,8 +524,8 @@ def safe_brief(meta: dict[str, Any]) -> Optional[dict[str, str]]:
 
 
 def aligned_brief(
-    brief: Optional[dict[str, str]], verdict: dict[str, Any]
-) -> Optional[dict[str, str]]:
+    brief: Optional[dict[str, Any]], verdict: dict[str, Any]
+) -> Optional[dict[str, Any]]:
     """
     結果の要約の確かさを, 元の実験の結果の良し悪しの判定にそろえる関数
 
@@ -506,14 +537,14 @@ def aligned_brief(
 
     Parameters
     ----------
-    brief: Optional[dict[str, str]]
+    brief: Optional[dict[str, Any]]
         brief_of の要約 (要約を持たない結果は None)
     verdict: dict[str, Any]
         元の実験の判定 (result_verdicts.result_verdict)
 
     Returns
     ----------
-    aligned: Optional[dict[str, str]]
+    aligned: Optional[dict[str, Any]]
         そろえた要約. 変えたときの理由は判定の言葉, 学習の評価の見出しと
         数を入れた 1 文の順
     """
@@ -528,6 +559,9 @@ def aligned_brief(
         return brief
     text = verdict.get("text")
     detail = f" {text}" if isinstance(text, str) and text else ""
+    # 箇条の先頭は学習の評価の判定, 続きは元の箇条の 2 つまで
+    points = [f"学習の評価の判定は「{verdict.get('title')}」。"]
+    points.extend(list(brief.get("points") or [])[:2])
     aligned = {
         **brief,
         "verdict": changed,
@@ -536,6 +570,7 @@ def aligned_brief(
             f"{verdict.get('title')}.{detail}"
         ),
         "next": next_step,
+        "points": points,
     }
 
     return aligned
