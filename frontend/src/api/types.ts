@@ -1147,6 +1147,8 @@ export interface Brief {
   reason: string
   /** 次にすること */
   next: string
+  /** 理由の箇条 (画面の箇条書き. 3 つまで. 無い前の API と効果の結果は無い) */
+  points?: string[]
 }
 
 /** 推論の結果のまとめ */
@@ -1171,6 +1173,11 @@ export interface Result {
   forecast?: boolean
   /** 意思決定 (決め方を選んだ場合) */
   decision?: DecisionResult | null
+  /**
+   * 結論の 1 文に使う問題の設定の言葉 (何をするか action と, 何を数えるか unit).
+   * 問題の設定にまだ無いので, API は返さない (受け取ったときだけ使う)
+   */
+  problem_terms?: { action?: string | null; unit?: string | null } | null
   /** 過去のデータでのたどり直し */
   backtest?: Backtest | null
   /** 入力に目的の列があったか (たどり直せるか) */

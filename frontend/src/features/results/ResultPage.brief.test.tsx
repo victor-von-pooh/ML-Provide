@@ -60,10 +60,10 @@ function renderPage() {
   )
 }
 
-/** 要約のバッジの当てになるかの欄 */
-async function verdictRow(): Promise<HTMLElement> {
-  const card = await screen.findByRole('region', { name: '要約' })
-  return within(card).getByText('この結果').nextElementSibling as HTMLElement
+/** 結論のカードの判定のラベル (data-verdict を持つ要素) */
+async function verdictLabel(): Promise<HTMLElement> {
+  const card = await screen.findByRole('region', { name: '結論' })
+  return card.querySelector('[data-verdict]') as HTMLElement
 }
 
 // バックエンドが決めた要約 (判定は ML-Provide のバックエンドの 1 か所)
@@ -73,54 +73,134 @@ const reliable: Brief = {
   reason:
     '当てになります. 正解の列と比べた正解率は 80 % (32 / 40) で, この表で最も多い答え「四角」を選んだ場合 (35 %) を上回ります.',
   next: '新しい表でも同じ正解率になるか確かめてから使ってください.',
+  points: [
+    '正解率は 80 % (40 件中 32 件)。',
+    'いつも「四角」と答えるだけでも 35 % になる。',
+    'いつも同じ答えを選ぶより、よく当たる。',
+  ],
 }
 
-describe('結果の要約のカード', () => {
-  it('バックエンドの要約の 3 行を出し, 判定の言葉に色を付ける', async () => {
+// 対象を選ぶ意思決定 (40 件のうち 7 件)
+const decision = {
+  decision: {
+    type: 'select',
+    positive: '四角',
+    value: 24000,
+    cost: 1500,
+    effect: 0.2,
+    budget: 300,
+  },
+  summary: { rows: 40, acting: 7, amount: 10500, expected_gain: 3000 },
+  sentences: ['見込みの得が正の行を上限まで選ぶと, 40 件のうち 7 件 (費用の合計 10,500)'],
+  notes: ['前提'],
+}
+
+describe('分類の結果の結論, 理由, 前提', () => {
+  it('判定のラベル, 決めたことの 1 文, 当てにできる理由の箇条を出す', async () => {
     current = { ...sorting, brief: reliable }
     renderPage()
-    const row = await verdictRow()
-    expect(row).toHaveAttribute('data-verdict', 'reliable')
-    expect(row).toHaveTextContent(reliable.reason)
-    expect(within(row).getByText('当てになります')).toHaveClass('text-good-text')
-    expect(screen.getByText(reliable.decided)).toBeInTheDocument()
-    expect(screen.getByText(reliable.next)).toBeInTheDocument()
-    expect(row).not.toHaveTextContent('当てになりません')
+    const label = await verdictLabel()
+    expect(label).toHaveAttribute('data-verdict', 'reliable')
+    expect(label).toHaveTextContent('良い: 当てにできる')
+    const card = screen.getByRole('region', { name: '結論' })
+    expect(card).toHaveTextContent('40 行のうち 34 行を「四角」と判断しました')
+    expect(card).not.toHaveTextContent('判断しました.')
+    const reasons = screen.getByRole('region', { name: '当てにできる理由' })
+    expect(
+      within(reasons)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual(reliable.points)
+    // 意思決定が無い 2 つの種類の分類は, 前提を決めて試す案内を出す
+    const premise = screen.getByRole('region', { name: '決めた前提' })
+    expect(premise).toHaveTextContent('何をするかは、まだ決めていない。')
+    expect(within(premise).getByRole('button', { name: '前提を決めて試す' })).toBeInTheDocument()
   })
 
-  it('当てにならない要約は判定の言葉を警告の色にする', async () => {
+  it('当てにできない要約は失敗のラベルと, なぜ当てにできないかを出す', async () => {
     current = {
       ...sorting,
       brief: {
         ...reliable,
         verdict: 'unreliable',
         reason: '当てになりません. 正解率が基準を上回りません.',
-        next: '正解の付け方と使う列を見直してから, 学び直してください.',
+        points: ['正解率は 30 % (40 件中 12 件)。', 'いつも同じ答えを選ぶ場合を上回らない。'],
       },
     }
     renderPage()
-    const row = await verdictRow()
-    expect(row).toHaveAttribute('data-verdict', 'unreliable')
-    expect(within(row).getByText('当てになりません')).toHaveClass('text-critical-text')
-    expect(row).toHaveTextContent('当てになりません. 正解率が基準を上回りません.')
-    expect(row).not.toHaveTextContent('当てになります')
+    const label = await verdictLabel()
+    expect(label).toHaveAttribute('data-verdict', 'unreliable')
+    expect(label).toHaveTextContent('失敗: 当てにできない')
+    expect(screen.getByRole('region', { name: 'なぜ当てにできないか' })).toHaveTextContent(
+      'いつも同じ答えを選ぶ場合を上回らない。',
+    )
   })
 
-  it('判定の言葉で始まらない理由も, 言葉の後に続けて出す', async () => {
+  it('箇条の無い前の API は, 理由の文の続きを 1 つの箇条にする', async () => {
     current = {
       ...sorting,
-      brief: { ...reliable, verdict: 'unknown', reason: '比べる行がありません.' },
+      brief: {
+        ...reliable,
+        verdict: 'unknown',
+        reason: '確認できません. 比べる行がありません.',
+        points: undefined,
+      },
     }
     renderPage()
-    const row = await verdictRow()
-    expect(row).toHaveAttribute('data-verdict', 'unknown')
-    expect(row).toHaveTextContent('確認できません 比べる行がありません.')
+    expect(await verdictLabel()).toHaveTextContent('注意: まだ当てにできない')
+    const reasons = screen.getByRole('region', { name: 'なぜ当てにできないか' })
+    expect(
+      within(reasons)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual(['比べる行がありません.'])
   })
 
-  it('要約が無い結果にはカードを出さない', async () => {
+  it('意思決定があれば, 選ぶ件数の 1 文, 費用の補足, 前提のタイルを出す', async () => {
+    current = { ...sorting, brief: reliable, decision } as unknown as Result
+    renderPage()
+    const card = await screen.findByRole('region', { name: '結論' })
+    expect(card).toHaveTextContent('40 件のうち 7 件を選ぶ')
+    expect(card).toHaveTextContent('費用は合わせて 10,500、見込みの得は 3,000。')
+    const premise = screen.getByRole('region', { name: '決めた前提' })
+    expect(within(premise).getByText('行動で防げる割合').nextElementSibling).toHaveTextContent(
+      '20%',
+    )
+    expect(within(premise).getByText('行動する件数の上限').nextElementSibling).toHaveTextContent(
+      '300',
+    )
+    expect(within(premise).getByRole('button', { name: '前提を変えて試す' })).toBeInTheDocument()
+  })
+
+  it('問題の言葉 (何をするか, 何を数えるか) があれば, その言葉で書く', async () => {
+    current = {
+      ...sorting,
+      brief: reliable,
+      decision,
+      problem_terms: { action: '連絡する', unit: '人' },
+    } as unknown as Result
+    renderPage()
+    expect(await screen.findByRole('region', { name: '結論' })).toHaveTextContent(
+      '40 人のうち 7 人に連絡する',
+    )
+  })
+
+  it('要約が無い結果は, 判定のラベルと理由を出さずに結論の文を出す', async () => {
     current = { ...sorting, brief: null }
     renderPage()
-    await screen.findByRole('region', { name: '結論' })
-    expect(screen.queryByRole('region', { name: '要約' })).not.toBeInTheDocument()
+    const card = await screen.findByRole('region', { name: '結論' })
+    expect(card).toHaveTextContent('40 件のうち 40 件を予測')
+    expect(card.querySelector('[data-verdict]')).toBeNull()
+    expect(screen.queryByRole('region', { name: 'なぜ当てにできないか' })).toBeNull()
+  })
+
+  it('予測の表と決め直しは「詳しく」に畳む', async () => {
+    current = { ...sorting, brief: reliable }
+    renderPage()
+    const more = await screen.findByRole('region', { name: '詳しく' })
+    expect(within(more).getByText('予測と判断の表 (40 件)')).toBeInTheDocument()
+    expect(within(more).getByText('何をするかの決め直し')).toBeInTheDocument()
+    for (const details of Array.from(more.querySelectorAll('details')))
+      expect(details.open).toBe(false)
   })
 })
