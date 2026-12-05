@@ -249,6 +249,9 @@ def test_uplift_problem_decision(
     assert view["decision"] == {"type": "treat", "budget": 100}
     assert view["handled"] is False and view["issues"] == []
     assert view["text"].startswith("意思決定: ")
+    # 列の予測でないので, ガードレール指標は数えず確かめるのは利用者
+    assert "配ったクーポンの数" in view["guard_note"]
+    assert "確かめるのは利用者" in view["guard_note"]
 
     # 問題の設定を直すと, 次に読んだときから直した値
     problem["action"]["decision"]["budget"] = 30
@@ -262,6 +265,8 @@ def test_uplift_problem_decision(
     view = client.put(url, json={"path": str(tmp_path / "column")}).json()
     assert view["linked"]["decision"] is None
     assert "合う判断が無い" in view["linked"]["text"]
+    # 列の予測の問題の設定は, バックテストで数えるので文は無し
+    assert view["linked"]["guard_note"] is None
 
 
 def test_uplift_measured(client: TestClient, uplift_files: Path) -> None:

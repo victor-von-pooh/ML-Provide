@@ -1461,6 +1461,8 @@ export interface LinkedProblem {
   text: string
   /** 一式との食い違い */
   issues: string[]
+  /** 列の予測でない役割で, ガードレール指標を推論の段階で数えないことの文 */
+  guard_note?: string | null
 }
 
 /** 学習の結果 (実験) から登録した一式の, 元のデータセットのテスト用の分割 */
