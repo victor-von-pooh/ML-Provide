@@ -28,7 +28,7 @@ describe('結論の 1 文と前提', () => {
     ])
   })
 
-  it('列の名前の前提は「列「x」」, 確率の差の効果は数のまま書く', () => {
+  it('列の名前の前提は「行ごと (列「x」)」, 確率の差の効果は数のまま書く', () => {
     const tiles = premiseTiles({
       type: 'select',
       value: 'ltv',
@@ -36,7 +36,11 @@ describe('結論の 1 文と前提', () => {
       effect: 0.05,
       effect_kind: 'uplift',
     })
-    expect(tiles[0]).toEqual({ key: 'value', label: '当たり 1 件の価値', value: '列「ltv」' })
+    expect(tiles[0]).toEqual({
+      key: 'value',
+      label: '当たり 1 件の価値',
+      value: '行ごと (列「ltv」)',
+    })
     expect(tiles[2]).toEqual({ key: 'effect', label: '行動での確率の差', value: '0.05' })
     expect(tiles.map((tile) => tile.key)).not.toContain('budget_cost')
   })
@@ -51,5 +55,20 @@ describe('結論の 1 文と前提', () => {
     expect(conclusionSentence(null, brief)).toBe('3 行のうち 1 行を「良い」と判断しました')
     expect(conclusionNote(null, brief)).toBe('保留 1 行は正解率に数えません。')
     expect(conclusionNote(null, { ...brief, decided: '3 行を予測しました.' })).toBeNull()
+  })
+
+  it('意思決定のまとめに件数が無ければ, 要約の 1 文と補足に戻す', () => {
+    const broken = { ...triage, summary: { acting: 3 } } as unknown as DecisionResult
+    const brief = {
+      decided: '',
+      verdict: 'unknown',
+      reason: '',
+      next: '',
+      headline: '12 件のうち 9 件を「no」と判断した',
+      headline_note: null,
+    } as const
+    expect(conclusionSentence(broken, brief)).toBe('12 件のうち 9 件を「no」と判断した')
+    expect(conclusionNote(broken, brief)).toBeNull()
+    expect(conclusionSentence(broken, null)).toBeNull()
   })
 })

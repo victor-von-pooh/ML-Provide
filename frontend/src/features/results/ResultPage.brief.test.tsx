@@ -101,7 +101,7 @@ describe('分類の結果の結論, 理由, 前提', () => {
     renderPage()
     const label = await verdictLabel()
     expect(label).toHaveAttribute('data-verdict', 'reliable')
-    expect(label).toHaveTextContent('良い: 当てにできる')
+    expect(label).toHaveTextContent('この結果: 良い')
     const card = screen.getByRole('region', { name: '結論' })
     expect(card).toHaveTextContent('40 行のうち 34 行を「四角」と判断しました')
     expect(card).not.toHaveTextContent('判断しました.')
@@ -111,9 +111,9 @@ describe('分類の結果の結論, 理由, 前提', () => {
         .getAllByRole('listitem')
         .map((item) => item.textContent),
     ).toEqual(reliable.points)
-    // 意思決定が無い 2 つの種類の分類は, 前提を決めて試す案内を出す
-    const premise = screen.getByRole('region', { name: '決めた前提' })
-    expect(premise).toHaveTextContent('何をするかは、まだ決めていない。')
+    // 意思決定が無い 2 つの種類の分類は, 前提を決めて試す案内
+    const premise = screen.getByRole('region', { name: '何をするか' })
+    expect(premise).toHaveTextContent('まだ決めていない。')
     expect(within(premise).getByRole('button', { name: '前提を決めて試す' })).toBeInTheDocument()
   })
 
@@ -130,7 +130,7 @@ describe('分類の結果の結論, 理由, 前提', () => {
     renderPage()
     const label = await verdictLabel()
     expect(label).toHaveAttribute('data-verdict', 'unreliable')
-    expect(label).toHaveTextContent('失敗: 当てにできない')
+    expect(label).toHaveTextContent('この結果: 失敗')
     expect(screen.getByRole('region', { name: 'なぜ当てにできないか' })).toHaveTextContent(
       'いつも同じ答えを選ぶ場合を上回らない。',
     )
@@ -147,7 +147,7 @@ describe('分類の結果の結論, 理由, 前提', () => {
       },
     }
     renderPage()
-    expect(await verdictLabel()).toHaveTextContent('注意: まだ当てにできない')
+    expect(await verdictLabel()).toHaveTextContent('この結果: 注意')
     const reasons = screen.getByRole('region', { name: 'なぜ当てにできないか' })
     expect(
       within(reasons)
@@ -202,5 +202,56 @@ describe('分類の結果の結論, 理由, 前提', () => {
     expect(within(more).getByText('何をするかの決め直し')).toBeInTheDocument()
     for (const details of Array.from(more.querySelectorAll('details')))
       expect(details.open).toBe(false)
+  })
+
+  it('要約の常体の 1 文と補足があれば, 結論のカードに使う', async () => {
+    current = {
+      ...sorting,
+      brief: {
+        ...reliable,
+        headline: '40 件のうち 34 件を「四角」と判断した',
+        headline_note: '保留の 2 件は正解率に数えない。',
+      },
+    }
+    renderPage()
+    const card = await screen.findByRole('region', { name: '結論' })
+    expect(card).toHaveTextContent('40 件のうち 34 件を「四角」と判断した')
+    expect(card).toHaveTextContent('保留の 2 件は正解率に数えない。')
+    expect(card).not.toHaveTextContent('判断しました')
+  })
+
+  it('意思決定のまとめに件数が無ければ, 要約の 1 文に戻す (画面を落とさない)', async () => {
+    current = {
+      ...sorting,
+      brief: { ...reliable, headline: '40 件のうち 34 件を「四角」と判断した' },
+      decision: { ...decision, summary: { amount: 10500 } },
+    } as unknown as Result
+    renderPage()
+    const card = await screen.findByRole('region', { name: '結論' })
+    expect(card).toHaveTextContent('40 件のうち 34 件を「四角」と判断した')
+    expect(card).not.toHaveTextContent('費用は合わせて')
+  })
+
+  it('この結果の判定と元の学習の判定を, 何の判定かを添えて書き分ける', async () => {
+    current = {
+      ...sorting,
+      brief: reliable,
+      experiment_verdict: {
+        level: 'unknown',
+        title: '判定できません',
+        text: null,
+        chance: null,
+        reason: '元の実験をたどれません',
+        split: null,
+        rows: null,
+        p_value: null,
+      },
+    }
+    renderPage()
+    expect(await verdictLabel()).toHaveTextContent('この結果: 良い')
+    const side = screen.getByRole('complementary', { name: 'この結果の補足' })
+    expect(side).toHaveTextContent('学習の評価: 判定なし')
+    expect(side).toHaveTextContent('この結果の判定には使っていない。')
+    expect(side).not.toHaveTextContent('判定できません')
   })
 })

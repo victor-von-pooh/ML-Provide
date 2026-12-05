@@ -385,6 +385,66 @@ def class_decided(summary: dict[str, Any]) -> str:
     return decided
 
 
+def class_headline(summary: dict[str, Any]) -> tuple[str, Optional[str]]:
+    """
+    分類の結果の結論の 1 文と補足を返す関数 (画面の結論のカード. 常体で,
+    数える単位は件)
+
+    Parameters
+    ----------
+    summary: dict[str, Any]
+        結論のまとめ
+
+    Returns
+    ----------
+    found: tuple[str, Optional[str]]
+        結論の 1 文 (句点なし) と, 保留があれば補足の文
+    """
+    rows = count_text(summary.get("predicted"))
+    decisions = [
+        item for item in summary.get("decisions") or []
+        if isinstance(item, dict)
+    ]
+    held = next(
+        (item for item in decisions if item.get("decision") == HELD), None
+    )
+    top = next(
+        (item for item in decisions
+         if item.get("decision") not in (UNPREDICTED, HELD)), None
+    )
+    headline = (
+        f"{rows} 件のうち {count_text(top.get('count'))} 件を"
+        f"「{top.get('decision')}」と判断した" if top
+        else f"{rows} 件を予測した"
+    )
+    note = (
+        f"保留の {count_text(held.get('count'))} 件は正解率に数えない。"
+        if held else None
+    )
+    found = (headline, note)
+
+    return found
+
+
+def point_percent(share: float) -> str:
+    """
+    割合を画面の箇条書きの形 (「92%」. 数と % の間を空けない) で書く関数
+
+    Parameters
+    ----------
+    share: float
+        割合
+
+    Returns
+    ----------
+    text: str
+        書いた割合
+    """
+    text = percent_text(share).replace(" %", "%")
+
+    return text
+
+
 def check_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
     """
     分類と量の結果の要約を返す関数
@@ -410,8 +470,11 @@ def check_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
         meta.get("column_output") is False
     ) or not (classification or amount):
         return None
+    headline: str
+    headline_note: Optional[str]
     if classification:
         decided = class_decided(summary)
+        headline, headline_note = class_headline(summary)
     else:
         rows = count_text(summary.get("predicted"))
         mean = mapping(summary.get("values")).get("mean")
@@ -419,10 +482,16 @@ def check_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
             f"{rows} 行の値を予測しました (平均 {value_text(float(mean))})."
             if is_number(mean) else f"{rows} 行の値を予測しました."
         )
+        headline = f"{rows} 件の値を予測した"
+        headline_note = (
+            f"予測の平均は {value_text(float(mean))}。" if is_number(mean)
+            else None
+        )
+    heads = {"headline": headline, "headline_note": headline_note}
     check = meta.get("check")
     if not isinstance(check, dict) or meta.get("forecast"):
         brief = {"decided": decided, "verdict": "unknown",
-                 **unknown_brief(meta)}
+                 **unknown_brief(meta), **heads}
         return brief
     value, baseline = float(check["value"]), float(check["baseline"])
     tie = TIE_TEXT if value == baseline else ""
@@ -439,10 +508,10 @@ def check_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
         ending = "上回ります." if reliable else f"上回りません.{tie}"
         next_step = "新しい表でも同じ正解率になるか確かめてから使ってください."
         points = [
-            f"正解率は {percent_text(value)} ({count_text(checked)} 件中 "
+            f"正解率は {point_percent(value)} ({count_text(checked)} 件中 "
             f"{right} 件)。",
             f"いつも「{check.get('baseline_label')}」と答えるだけでも "
-            f"{percent_text(baseline)} になる。",
+            f"{point_percent(baseline)} になる。",
             "いつも同じ答えを選ぶより、よく当たる。" if reliable
             else TIE_POINT if tie
             else "いつも同じ答えを選ぶ場合を上回らない。",
@@ -470,6 +539,7 @@ def check_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
         "reason": f"{VERDICT_LABELS[verdict]}. {same}{ending}",
         "next": next_step if reliable else RETRAIN_NEXT,
         "points": points,
+        **heads,
     }
 
     return brief
@@ -491,7 +561,9 @@ def brief_of(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
     brief: Optional[dict[str, Any]]
         decided (決めたこと), verdict (reliable, unreliable, unknown),
         reason (判定の言葉から始まる理由), next (次にすること), points
-        (理由の箇条. 画面の箇条書きの「、」「。」の文. 効果の結果は無い).
+        (理由の箇条. 画面の箇条書きの「、」「。」の文. 効果の結果は無い),
+        headline と headline_note (結論のカードの常体の 1 文と補足. 分類と
+        量の結果だけ).
         要約を持たない結果は None
     """
     brief = uplift_brief(meta) or check_brief(meta)

@@ -1149,6 +1149,10 @@ export interface Brief {
   next: string
   /** 理由の箇条 (画面の箇条書き. 3 つまで. 無い前の API と効果の結果は無い) */
   points?: string[]
+  /** 結論のカードの常体の 1 文 (句点なし. 分類と量の結果だけ. 無い前の API は無い) */
+  headline?: string
+  /** 結論のカードの補足の文 (無ければ null) */
+  headline_note?: string | null
 }
 
 /** 推論の結果のまとめ */

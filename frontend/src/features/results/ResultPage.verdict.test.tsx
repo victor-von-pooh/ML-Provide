@@ -117,18 +117,18 @@ describe('元の実験の判定と結論', () => {
     expect(screen.getByRole('link', { name: 'CSV' })).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: '承知の上で結論を見る' }))
-    // 承知の上で見ると, 失敗のラベルと, 学習の評価を含む理由を出す
+    // 承知の上で見た後は, 失敗のラベルと, 学習の評価を含む理由
     const card = await screen.findByRole('region', { name: '結論' })
     expect(card.querySelector('[data-verdict]')).toHaveAttribute('data-verdict', 'unreliable')
-    expect(card).toHaveTextContent('失敗: 当てにできない')
+    expect(card).toHaveTextContent('この結果: 失敗')
     expect(card).toHaveTextContent('40 行のうち 34 行を「四角」と判断しました')
     expect(screen.getByRole('region', { name: 'なぜ当てにできないか' })).toHaveTextContent(
       '学習の評価の判定は「比べる相手を明らかに下回りました」。',
     )
     expect(screen.getByRole('complementary', { name: 'この結果の補足' })).toHaveTextContent(
-      '学習の評価比べる相手を明らかに下回りました',
+      '学習の評価: 失敗比べる相手を明らかに下回りました',
     )
-    // 結論の文は「詳しく」の予測の内訳に残す
+    // 結論の文の置き場所は「詳しく」の予測の内訳
     expect(screen.getByText('40 件のうち 34 件を四角と判断')).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: '結論はまだ出していません' })).toBeNull()
   })
@@ -169,7 +169,7 @@ describe('元の実験の判定と結論', () => {
     current = { ...sorting, brief: own, experiment_verdict: unclear }
     renderPage()
     const card = await screen.findByRole('region', { name: '結論' })
-    expect(card).toHaveTextContent('注意: まだ当てにできない')
+    expect(card).toHaveTextContent('この結果: 注意')
     expect(screen.getByRole('region', { name: 'なぜ当てにできないか' })).toHaveTextContent(
       '渡した表に正解の列が無い。',
     )

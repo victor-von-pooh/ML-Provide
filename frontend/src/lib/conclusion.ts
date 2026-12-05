@@ -1,5 +1,5 @@
 import type { BadgeTone } from '../components/common'
-import type { Brief, Decision, DecisionResult, Verdict } from '../api/types'
+import type { Brief, Decision, DecisionResult, RunVerdict, Verdict } from '../api/types'
 import { formatNumber } from './format'
 import { splitReason } from './brief'
 
@@ -19,9 +19,17 @@ export type Tone = BadgeTone
 
 /** この結果の判定ごとのラベル (色と文字. 色だけで伝えないよう文字も変える) */
 export const VERDICT_BADGES: Record<Verdict, { tone: Tone; text: string }> = {
-  reliable: { tone: 'done', text: '良い: 当てにできる' },
-  unknown: { tone: 'warn', text: '注意: まだ当てにできない' },
-  unreliable: { tone: 'fail', text: '失敗: 当てにできない' },
+  reliable: { tone: 'done', text: 'この結果: 良い' },
+  unknown: { tone: 'warn', text: 'この結果: 注意' },
+  unreliable: { tone: 'fail', text: 'この結果: 失敗' },
+}
+
+/** 元の学習の評価の判定ごとのラベル (判定できない評価は, この結果の判定に使わない) */
+export const TRAINING_BADGES: Record<RunVerdict['level'], { tone: Tone; text: string }> = {
+  good: { tone: 'done', text: '良い' },
+  unclear: { tone: 'warn', text: '注意' },
+  bad: { tone: 'fail', text: '失敗' },
+  unknown: { tone: 'todo', text: '判定なし' },
 }
 
 /** 理由の箇条書きの見出し (当てにできるときは, 当てにできる理由) */
@@ -41,11 +49,25 @@ export function reasonPoints(brief: Brief): string[] {
   return rest ? [rest] : []
 }
 
+/** まとめの数を取り出す (数でなければ null) */
+function numberOf(summary: Record<string, unknown>, key: string): number | null {
+  const value = summary[key]
+  return typeof value === 'number' && Number.isFinite(value) ? value : null
+}
+
+/** 意思決定の行の数と行動する行の数 (どちらかが数でなければ null) */
+function countsOf(decided: DecisionResult | null | undefined): [number, number] | null {
+  if (!decided) return null
+  const rows = numberOf(decided.summary, 'rows')
+  const acting = numberOf(decided.summary, 'acting')
+  return rows === null || acting === null ? null : [rows, acting]
+}
+
 /**
  * 結論の大きな 1 文
  *
  * 意思決定があれば「n 件のうち m 件を選ぶ」(問題の言葉があれば「n 人のうち m 人に連絡する」).
- * 無ければ要約の決めたことの文 (文末の句点を外す). どちらも無ければ null
+ * 無ければ要約の常体の 1 文 (無い前の API では決めたことの文の本文). どちらも無ければ null
  *
  * @param decided - 意思決定の結果
  * @param brief - この結果の要約
@@ -57,14 +79,16 @@ export function conclusionSentence(
   brief: Brief | null,
   terms?: ConclusionTerms | null,
 ): string | null {
-  if (decided) {
-    const rows = decided.summary.rows.toLocaleString()
-    const acting = decided.summary.acting.toLocaleString()
+  const counts = countsOf(decided)
+  if (counts) {
+    const rows = counts[0].toLocaleString()
+    const acting = counts[1].toLocaleString()
     const action = terms?.action?.trim()
     const unit = terms?.unit?.trim()
     if (action && unit) return `${rows} ${unit}のうち ${acting} ${unit}に${action}`
     return `${rows} 件のうち ${acting} 件を選ぶ`
   }
+  if (brief?.headline) return brief.headline
   if (brief?.decided) return splitDecided(brief.decided)[0]
   return null
 }
@@ -81,12 +105,6 @@ function splitDecided(decided: string): [string, string | null] {
   return found?.[1] && found[2] ? [found[1], found[2]] : [text, null]
 }
 
-/** まとめの数を取り出す (数でなければ null) */
-function numberOf(summary: Record<string, unknown>, key: string): number | null {
-  const value = summary[key]
-  return typeof value === 'number' && Number.isFinite(value) ? value : null
-}
-
 /** 合計の金額や量を書く (1,000 以上は整数, 他は有効数字 3 桁. ML-Inference の amount_text と同じ桁) */
 function amountText(value: number): string {
   if (Math.abs(value) >= 1000) return Math.round(value).toLocaleString()
@@ -95,7 +113,7 @@ function amountText(value: number): string {
 }
 
 /**
- * 結論の下の 1 文の補足 (意思決定の型ごとの合計. 意思決定が無ければ, 決めたことの括弧の中身)
+ * 結論の下の 1 文の補足 (意思決定の型ごとの合計. 意思決定が無ければ要約の補足)
  *
  * @param decided - 意思決定の結果
  * @param brief - この結果の要約
@@ -105,8 +123,9 @@ export function conclusionNote(
   decided: DecisionResult | null | undefined,
   brief: Brief | null = null,
 ): string | null {
-  if (!decided) {
-    // 決めたことの括弧の中身 (保留の行の数など) を補足にする
+  if (!decided || !countsOf(decided)) {
+    // 要約の補足 (無い前の API では決めたことの括弧の中身)
+    if (brief?.headline) return brief.headline_note ?? null
     const aside = brief?.decided ? splitDecided(brief.decided)[1] : null
     return aside ? `${aside}。` : null
   }
@@ -161,7 +180,7 @@ const PREMISE_FIELDS: Record<
 }
 
 /**
- * 意思決定の前提を, タイルに並べる名前と値にする (値が列の名前なら「列「x」」)
+ * 意思決定の前提を, タイルに並べる名前と値にする (値が列の名前なら「行ごと (列「x」)」)
  *
  * @param decision - 意思決定の決め方
  * @returns タイルの並び
@@ -175,7 +194,7 @@ export function premiseTiles(decision: Decision): PremiseTile[] {
     if (missing && field.optional) continue
     let value: string
     if (missing) value = field.empty ?? '-'
-    else if (typeof raw === 'string') value = `列「${raw}」`
+    else if (typeof raw === 'string') value = `行ごと (列「${raw}」)`
     else if (field.key === 'effect' && decision.effect_kind !== 'uplift' && typeof raw === 'number')
       value = `${formatNumber(Math.round(raw * 1000) / 10)}%`
     else value = formatNumber(raw)

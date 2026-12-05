@@ -1026,7 +1026,7 @@ export function ResultPage() {
   // 学習の評価の判定のうち悪い方を 1 行添える
   const verdict = data.experiment_verdict ?? null
   const held = verdict?.level === 'bad' && !shown
-  // 分類の結果は, 結論, 理由, 前提, 詳しくの順に並べる (他の種類の結果は今の並び)
+  // 分類の結果の並びは, 結論, 理由, 前提, 詳しくの順 (他の種類の結果は今の並び)
   const classLayout =
     data.task === 'classification' &&
     column &&
@@ -1214,7 +1214,7 @@ export function ResultPage() {
   if (classLayout) {
     const sentence =
       conclusionSentence(data.decision, brief, data.problem_terms) ?? data.sentences[0] ?? null
-    // 意思決定を選べる結果 (2 つの種類の分類) か, 意思決定のある結果だけ前提のカードを出す
+    // 前提のカードは, 意思決定を選べる結果 (2 つの種類の分類) か, 意思決定のある結果だけ
     const decidable = !!data.decision || (data.classes?.length ?? 0) === 2
     const openDecision = () => {
       const more = document.getElementById('more-decision')
@@ -1230,7 +1230,7 @@ export function ResultPage() {
         <div className="flex flex-wrap items-start gap-6">
           <div className="flex min-w-0 flex-[999_1_560px] flex-col gap-4">
             <OutputNotices target={data.target_info} warnings={data.pretrained_warnings} />
-            {/* 要約が無ければ, 判定の注意を今の 1 行で出す */}
+            {/* 要約が無い結果は, 判定の注意を今の 1 行で */}
             {!brief && <VerdictCaution brief={brief} verdict={verdict} />}
             {sentence && (
               <ConclusionCard
@@ -1277,7 +1277,11 @@ export function ResultPage() {
                     row={artifactRow}
                     onRow={setArtifactRow}
                     names={maskNames(bundle.data?.description)}
-                    note={null}
+                    note={
+                      bundle.data?.description?.items?.restore === 'shift'
+                        ? '点は元の座標 (正規化の平行移動を戻した, 撮影の世界の座標) です'
+                        : null
+                    }
                   />
                 )}
                 {reasonable && <RowReasonCard result={data} row={reasonRow} onRow={setReasonRow} />}

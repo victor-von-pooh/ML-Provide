@@ -4,15 +4,7 @@ import { Link } from 'react-router'
 
 import type { Result, RunVerdict, Verdict } from '../../api/types'
 import { Badge } from '../../components/common'
-import { type PremiseTile, type Tone, VERDICT_BADGES } from '../../lib/conclusion'
-
-// 学習の評価の判定ごとのラベルの色
-const TRAINING_TONES: Record<RunVerdict['level'], Tone> = {
-  good: 'done',
-  unclear: 'warn',
-  bad: 'fail',
-  unknown: 'todo',
-}
+import { type PremiseTile, TRAINING_BADGES, VERDICT_BADGES } from '../../lib/conclusion'
 
 /** 枠のある白いカード (見出しがあれば見出しを名前にした区域) */
 function Panel({
@@ -90,12 +82,15 @@ export function ReasonsCard({ heading, points }: { heading: string; points: stri
   )
 }
 
-/** 決めた前提のタイルと「前提を変えて試す」(意思決定が無ければ, 決めていないことと「前提を決めて試す」) */
+/**
+ * 決めた前提のタイルと「前提を変えて試す」. 意思決定が無ければ, 見出しは「何をするか」で,
+ * まだ決めていないことと「前提を決めて試す」
+ */
 export function PremiseCard({ tiles, onTry }: { tiles: PremiseTile[] | null; onTry: () => void }) {
   const decided = tiles !== null
   return (
     <Panel
-      title="決めた前提"
+      title={decided ? '決めた前提' : '何をするか'}
       actions={
         <button
           type="button"
@@ -117,7 +112,7 @@ export function PremiseCard({ tiles, onTry }: { tiles: PremiseTile[] | null; onT
         </dl>
       ) : (
         <p className="text-[15px] text-ink-2">
-          何をするかは、まだ決めていない。損得と上限を書くと、手を打つ行を選ぶ。
+          まだ決めていない。損得と上限を書くと、手を打つ行を選ぶ。
         </p>
       )}
     </Panel>
@@ -164,18 +159,24 @@ export function ResultSide({
   data: Result
   verdict: RunVerdict | null
   bundleAlive: boolean
-  /** 入力の短い形 (全体のパスは title に置く) */
+  /** 入力の短い形 (全体のパスは title. パスはファイル名だけ) */
   source: string
 }) {
+  // パスの入力はファイル名だけ (折り返さないため)
+  const shown = /^[/~]/.test(source) ? (source.split('/').filter(Boolean).pop() ?? source) : source
   return (
     <aside aria-label="この結果の補足" className="flex flex-col gap-5 text-sm">
       {verdict && (
         <div className="flex flex-col gap-2 border-b border-line pb-5">
           <h2 className="text-[15px] font-bold">元の学習</h2>
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge tone={TRAINING_TONES[verdict.level]}>学習の評価</Badge>
-            <span className="text-ink-2">{verdict.title}</span>
+          <div className="flex flex-wrap items-center gap-2" data-level={verdict.level}>
+            <Badge tone={TRAINING_BADGES[verdict.level].tone}>
+              学習の評価: {TRAINING_BADGES[verdict.level].text}
+            </Badge>
           </div>
+          <p className="text-ink-2">
+            {verdict.level === 'unknown' ? 'この結果の判定には使っていない。' : verdict.title}
+          </p>
         </div>
       )}
       <div className="flex flex-col gap-1.5">
@@ -187,7 +188,7 @@ export function ResultSide({
         <p className="text-ink-2">
           入力:{' '}
           <span className="font-mono break-all" title={data.source ?? undefined}>
-            {source}
+            {shown}
           </span>
         </p>
         <p className="text-ink-2">

@@ -34,7 +34,7 @@ test('見本の推論パッケージを入れ, 見本の新しいデータを推
   await expect(page.getByLabel('陽性のクラス')).toHaveValue('解約')
   await page.getByRole('button', { name: '推論する' }).click()
 
-  // 結論の文と内訳 (分類の結果は「詳しく」に畳んである)
+  // 結論の文と内訳 (分類の結果は「詳しく」の中)
   await openMore(page)
   await expect(page.getByText('50 件のうち 50 件を予測')).toBeVisible({ timeout: 30_000 })
   await expect(page.getByRole('list', { name: '判断の内訳' })).toContainText('解約')
@@ -168,7 +168,7 @@ test('解約の見本で, 過去のデータを既定の意思決定で推論し
   await expect(page.getByLabel('型', { exact: true })).toHaveValue('select')
   await page.getByRole('button', { name: /見本の過去のデータ/ }).click()
   await page.getByRole('button', { name: '推論する' }).click()
-  // 結論のカードは選ぶ件数の 1 文. 意思決定の文と前提は「詳しく」の決め直しに畳む
+  // 結論のカードは選ぶ件数の 1 文. 意思決定の文と前提は「詳しく」の決め直しの中
   await expect(page.getByText('300 件のうち 10 件を選ぶ', { exact: true })).toBeVisible({
     timeout: 30_000,
   })
