@@ -89,6 +89,7 @@ export function ProblemCard({
               </p>
             )
           )}
+          {linked.guard_note && <p className="text-xs text-ink-2">{linked.guard_note}</p>}
           {linked.issues.length > 0 && (
             <ul
               aria-label="推論パッケージとの食い違い"

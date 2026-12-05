@@ -817,7 +817,9 @@ def linked_view(
     view: dict[str, Any]
         name, path, version, created_at, role (役割の名前), handled
         (推論の結論を扱う役割か), decision, conclusion, horizon,
-        basis (損得の根拠), text (意思決定の文), issues (一式との食い違い)
+        basis (損得の根拠), text (意思決定の文), issues (一式との食い違い),
+        guard_note (列の予測でない役割で, ガードレール指標を推論の段階で
+        数えないことの文. 無ければ None)
 
     Raises
     ----------
@@ -851,6 +853,7 @@ def linked_view(
     # 判断だけを読む一式 (異常の度合い, 効果, 値段, 需要, 検索. 検索は既製
     # のモデルの埋め込みの一式でもある) は, 型の合う判断だけを推論の欄の既定に
     kind = bundle_kind(str(entry["path"]))
+    head["guard_note"] = guard_note(problem, handled)
     if kind in DECISION_KINDS:
         view = {**head, **decision_view(bundle, problem, stages, kind)}
         return view
@@ -887,6 +890,39 @@ def linked_view(
     }
 
     return view
+
+
+def guard_note(problem: dict[str, Any], handled: bool) -> Optional[str]:
+    """
+    列の予測でない役割の問題の設定で, ガードレール指標を推論の段階で数え
+    ないことの文を返す関数
+
+    推論の段階で数えられるのは, 過去のデータをたどれる列の予測のバック
+    テストだけなので, 他の役割では確かめるのは利用者と知らせる
+
+    Parameters
+    ----------
+    problem: dict[str, Any]
+        問題の設定
+    handled: bool
+        列の予測の役割か
+
+    Returns
+    ----------
+    note: Optional[str]
+        文 (列の予測か, ガードレール指標を答えていなければ None)
+    """
+    # 答えたガードレール指標の名前 (要らない問いの古い答えは除く)
+    name = active_value(problem, "issue.guard.name")
+    if handled or not isinstance(name, str) or not name.strip():
+        return None
+    note = (
+        f"ガードレール指標「{name.strip()}」は、推論の段階では数えません。"
+        "確かめるのは利用者です (確認と運用で、問題に書いた測り方で"
+        "測ります)。"
+    )
+
+    return note
 
 
 def bundle_kind(path: str) -> Optional[str]:

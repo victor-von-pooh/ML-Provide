@@ -180,12 +180,16 @@ describe('効果の推論パッケージの画面', () => {
         basis: null,
         text: '意思決定: 配る (配る数の上限 30)',
         issues: [],
+        guard_note: 'ガードレール指標「苦情」は、推論の段階では数えません。',
       },
     })
     show()
     expect(await screen.findByLabelText(/^配る数の上限/)).toHaveValue(30)
     expect(screen.getByText(/推論の判断はこの問題の今の値が既定です/)).toBeInTheDocument()
     expect(screen.getByText(/欄の既定は問題「クーポン」の今の判断です/)).toBeInTheDocument()
+    expect(
+      screen.getByText(/ガードレール指標「苦情」は、推論の段階では数えません/),
+    ).toBeInTheDocument()
   })
 
   it('効果の決め方, 列, 配る数の上限, 学習用の行の効果, 実験の評価と曲線を出し, 問題の設定を読まない', async () => {
