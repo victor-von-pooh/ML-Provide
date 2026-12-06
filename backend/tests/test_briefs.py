@@ -354,7 +354,7 @@ def test_uplift_brief() -> None:
             "渡した表で数え直すと、でたらめに配るより良い。",
         ],
         "headline": "効果の高い 2 件に配る",
-        "headline_note": "配る数の上限は 5 件。効果が 0 より大きい行は 66.7%。",
+        "headline_note": "配る数の上限は 5 件。効果が 0 より大きいのは 66.7%。",
     }
     assert "Qini" not in brief["reason"]
     assert not any("Qini" in point for point in brief["points"])
@@ -426,7 +426,7 @@ def test_uplift_brief() -> None:
         "3 行の効果を見積もりました. 配る行は決めていません."
     )
     assert (brief["headline"], brief["headline_note"]) == (
-        "3 件の効果を見積もった", "効果が 0 より大きい行は 66.7%。"
+        "3 件の効果を見積もった", "効果が 0 より大きいのは 66.7%。"
     )
     brief = brief_of({**UPLIFT, "decision": {
         "decision": {"type": "treat"}, "summary": {"acted": 0}
@@ -484,17 +484,22 @@ def test_price_brief() -> None:
     brief = brief_of(PRICE)
     assert brief is not None
     assert brief["verdict"] == "unknown"
-    assert brief["reason"].startswith("確認できません. ")
-    assert brief["decided"] == "12 行のうち 5 行の値段を変える案です."
+    assert brief["reason"].startswith("確認できません。")
+    assert brief["decided"] == "12 件のうち 5 件の値段を変える案です。"
     assert (brief["headline"], brief["headline_note"]) == (
         "5 件の値段を変える",
-        "上げるのは 3 件、下げるのは 2 件。見込みの利益は 1,235 増える。",
+        "上げるのは 3 件、下げるのは 2 件。見込みの利益が 1,235 増える"
+        "(値段の列と同じ単位)。",
     )
     assert brief["points"] == [
         "値段を変えた後の売れ行きは、変えて売るまで分からない。",
         "渡した表の売れた数とのずれの平均は 2.25。",
         "テスト用の分割では、売れた数のずれの平均は 3.5。",
     ]
+
+    # 画面で読む文は「、」「。」
+    for key in ("decided", "reason", "next"):
+        assert ". " not in brief[key] and brief[key].endswith("。")
 
     # 値段を決めていなければ, 予測した件数と今の値段で売れる数
     brief = brief_of({**PRICE, "decision": None})
@@ -507,7 +512,7 @@ def test_price_brief() -> None:
     }})
     assert brief is not None
     assert (brief["headline"], brief["headline_note"]) == (
-        "値段を変える行はない", None
+        "値段を変えるものはない", None
     )
 
 
@@ -523,7 +528,7 @@ def test_demand_brief() -> None:
     brief = brief_of(DEMAND)
     assert brief is not None
     assert brief["verdict"] == "reliable"
-    assert brief["decided"] == "8 商品のうち 6 商品を発注する案です."
+    assert brief["decided"] == "8 件のうち 6 件の商品を発注する案です。"
     assert (brief["headline"], brief["headline_note"]) == (
         "6 件の商品を発注する", "発注の数の和は 130。上限に届いた商品は 1 件。"
     )
@@ -532,6 +537,8 @@ def test_demand_brief() -> None:
         "前の期間と同じ数を発注すると、損は 180 になる。",
         "前の期間と同じ数より、損が小さい。",
     ]
+    for key in ("decided", "reason", "next"):
+        assert ". " not in brief[key] and brief[key].endswith("。")
     summary = DEMAND["summary"]
 
     # 損が同じか大きければ当てにならない

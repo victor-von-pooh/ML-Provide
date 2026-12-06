@@ -213,6 +213,11 @@ export function premiseTiles(decision: Decision): PremiseTile[] {
   return tiles
 }
 
+/** 割合の「10 %」を, 結論のカードと同じ「10%」の形にする */
+function screenPercent(text: string): string {
+  return text.replace(/ %/g, '%')
+}
+
 /** 数なら 3 桁ごとに区切って書く (数でなければ null) */
 function numberText(value: unknown, unit = ''): string | null {
   return typeof value === 'number' && Number.isFinite(value)
@@ -240,13 +245,18 @@ export function kindPremiseTiles(decided: DecisionResult | null | undefined): Pr
               'candidates',
               '値段の候補',
               Array.isArray(decision.candidates)
-                ? candidatesText(decision.candidates as number[])
+                ? screenPercent(candidatesText(decision.candidates as number[])).replace(
+                    /, /g,
+                    '、',
+                  )
                 : null,
             ],
             [
               'max_change',
               '変える幅の上限',
-              typeof decision.max_change === 'number' ? limitText(decision.max_change) : null,
+              typeof decision.max_change === 'number'
+                ? screenPercent(limitText(decision.max_change))
+                : null,
             ],
           ]
         : type === 'order'

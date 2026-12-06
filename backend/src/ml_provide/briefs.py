@@ -28,6 +28,11 @@ RETRAIN_NEXT = "正解の付け方と使う列を見直してから, 学び直�
 # 正解のある表を頼む次にすること
 TARGET_NEXT = "正解のある表を渡して確かめてください."
 
+# 画面の句読点 (「、」「。」) で書いた, 学び直しを勧める次にすること,
+# 基準と同じ値のときに添える理由 (後から足した種類の要約で使う)
+RETRAIN_NEXT_TEXT = "正解の付け方と使う列を見直してから、学び直してください。"
+TIE_REASON = "同じでは当てにしてよい差が無いためです。"
+
 
 def is_number(value: Any) -> TypeGuard[Union[int, float]]:
     """
@@ -247,7 +252,7 @@ def uplift_headline(
         headline = f"{count_text(summary.get('predicted'))} 件の効果を見積もった"
     positive = mapping(summary.get("distribution")).get("positive")
     if is_number(positive):
-        notes.append(f"効果が 0 より大きい行は {point_percent(positive)}。")
+        notes.append(f"効果が 0 より大きいのは {point_percent(positive)}。")
     heads = {"headline": headline, "headline_note": "".join(notes) or None}
 
     return heads
@@ -431,12 +436,12 @@ def price_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
         is_number(changed)
     ):
         decided = (
-            f"{rows} 行のうち {count_text(changed)} 行の値段を変える案です."
-            if changed > 0 else "値段を変える行はありません."
+            f"{rows} 件のうち {count_text(changed)} 件の値段を変える案です。"
+            if changed > 0 else "値段を変えるものはありません。"
         )
         headline = (
             f"{count_text(changed)} 件の値段を変える" if changed > 0
-            else "値段を変える行はない"
+            else "値段を変えるものはない"
         )
         raised, lowered = chosen.get("raised"), chosen.get("lowered")
         if changed > 0 and is_number(raised) and is_number(lowered):
@@ -446,9 +451,13 @@ def price_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
             )
         gain = chosen.get("gain")
         if is_number(gain) and gain > 0:
-            notes.append(f"見込みの利益は {short_text(float(gain))} 増える。")
+            # 利益は値段の列と同じ単位 (通貨は推論パッケージが持たない)
+            notes.append(
+                f"見込みの利益が {short_text(float(gain))} 増える"
+                "(値段の列と同じ単位)。"
+            )
     else:
-        decided = f"{rows} 行の売れる数を予測しました. 値段は決めていません."
+        decided = f"{rows} 件の売れる数を予測しました。値段は決めていません。"
         headline = f"{rows} 件の売れる数を予測した"
         mean = mapping(summary.get("units")).get("mean")
         if is_number(mean):
@@ -470,10 +479,13 @@ def price_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
         "decided": decided,
         "verdict": "unknown",
         "reason": (
-            f"{VERDICT_LABELS['unknown']}. 値段を変えた後の売れた数は, "
-            "値段を変えて売るまで分かりません."
+            f"{VERDICT_LABELS['unknown']}。値段を変えた後の売れた数は、"
+            "値段を変えて売るまで分かりません。"
         ),
-        "next": "全ての商品で変える前に, 一部の商品で試して売れた数を確かめてください.",
+        "next": (
+            "全ての商品で変える前に、一部の商品で試して売れた数を"
+            "確かめてください。"
+        ),
         "points": points[:3],
         "headline": headline,
         "headline_note": "".join(notes) or None,
@@ -514,8 +526,8 @@ def demand_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
         is_number(ordered)
     ):
         decided = (
-            f"{rows} 商品のうち {count_text(ordered)} 商品を発注する案です."
-            if ordered > 0 else "発注する商品はありません."
+            f"{rows} 件のうち {count_text(ordered)} 件の商品を発注する案です。"
+            if ordered > 0 else "発注する商品はありません。"
         )
         headline = (
             f"{count_text(ordered)} 件の商品を発注する" if ordered > 0
@@ -527,7 +539,9 @@ def demand_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
         if is_number(capped) and capped > 0:
             notes.append(f"上限に届いた商品は {count_text(capped)} 件。")
     else:
-        decided = f"{rows} 商品の需要を予測しました. 発注の数は決めていません."
+        decided = (
+            f"{rows} 件の商品の需要を予測しました。発注の数は決めていません。"
+        )
         headline = f"{rows} 件の商品の需要を予測した"
         mean = mapping(summary.get("prediction")).get("mean")
         if is_number(mean):
@@ -540,29 +554,29 @@ def demand_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
             "decided": decided,
             "verdict": "unknown",
             "reason": (
-                f"{VERDICT_LABELS['unknown']}. テスト用の分割の評価が"
-                "ありません."
+                f"{VERDICT_LABELS['unknown']}。テスト用の分割の評価が"
+                "ありません。"
             ),
-            "next": TARGET_NEXT,
+            "next": "正解のある表を渡して確かめてください。",
             "points": ["テスト用の分割の評価が無い。"],
             **heads,
         }
         return brief
     reliable = cost < baseline
-    tie = TIE_TEXT if cost == baseline else ""
+    tie = TIE_REASON if cost == baseline else ""
     verdict = "reliable" if reliable else "unreliable"
     brief = {
         "decided": decided,
         "verdict": verdict,
         "reason": (
-            f"{VERDICT_LABELS[verdict]}. テスト用の分割で, 選んだ発注の"
-            f"見込みの損 ({short_text(cost)}) は, 前の期間と同じ数を発注した"
+            f"{VERDICT_LABELS[verdict]}。テスト用の分割で、選んだ発注の"
+            f"見込みの損 ({short_text(cost)}) は、前の期間と同じ数を発注した"
             f"場合 ({short_text(baseline)}) を"
-            + ("下回ります." if reliable else f"下回りません.{tie}")
+            + ("下回ります。" if reliable else f"下回りません。{tie}")
         ),
         "next": (
-            "発注する前に, 新しい期間でも損が小さいか確かめてください."
-            if reliable else RETRAIN_NEXT
+            "発注する前に、新しい期間でも損が小さいか確かめてください。"
+            if reliable else RETRAIN_NEXT_TEXT
         ),
         "points": [
             f"テスト用の分割では、見込みの損は {short_text(cost)}。",

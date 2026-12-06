@@ -1623,7 +1623,7 @@ test('値段の推論パッケージを場所で登録して推論し, 選んだ
       timeout: 30_000,
     })
     await expect(conclusion.locator('[data-verdict]')).toHaveText('この結果: 注意')
-    await expect(page.getByRole('region', { name: '決めた前提' })).toContainText('±10 %')
+    await expect(page.getByRole('region', { name: '決めた前提' })).toContainText('±10%')
     await openMore(page)
     await expect(page.getByText(/^7 行のうち 6 行の販売数/)).toBeVisible()
     await expect(page.getByLabel('言葉の説明')).toContainText('弾力性は値段を 1 % 上げたとき')
