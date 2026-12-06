@@ -295,7 +295,7 @@ describe('StageApp', () => {
     for (const progress of cases) {
       const fetchMock = stubApi(null, [BUNDLE], progress)
       renderStage({ project: 'aaaa', onStageChange: vi.fn() })
-      await screen.findByText(/選んだ問題の推論パッケージがありません/)
+      await screen.findByText(/選んだ問題の推論パッケージはまだ無い/)
       await settled(fetchMock)
       expect(screen.queryByText(/学習・評価の段階で学習する/)).not.toBeInTheDocument()
       cleanup()
@@ -484,7 +484,7 @@ describe('StageApp', () => {
     // 選んだ問題の一式が無ければ, 無いことと出し方を知らせる
     view.rerenderWith({ project: 'cccc' })
     expect(screen.getByRole('status')).toHaveTextContent(
-      /選んだ問題の推論パッケージがありません。\s*ほかの問題の分は「全ての推論パッケージを出す」で出る。/,
+      /選んだ問題の推論パッケージはまだ無い。\s*ほかの問題の分は「全ての推論パッケージを出す」で出る。/,
     )
     expect(window.location.pathname).toBe('/infer')
   })

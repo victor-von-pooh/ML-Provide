@@ -332,7 +332,7 @@ export function BundlesPage() {
               )}
               {shown && shown.length === 0 && hidden > 0 && (
                 <p role="status" className="p-4 text-sm text-ink-2">
-                  選んだ問題の推論パッケージがありません。
+                  選んだ問題の推論パッケージはまだ無い。
                   ほかの問題の分は「全ての推論パッケージを出す」で出る。
                 </p>
               )}
