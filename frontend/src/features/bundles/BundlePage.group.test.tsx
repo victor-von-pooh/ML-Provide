@@ -181,7 +181,7 @@ describe('グループ分けの推論パッケージの画面', () => {
     show()
     expect(await screen.findByText(/列のエンコードとグループの中心/)).toBeInTheDocument()
     expect(screen.getByText('spend, region')).toBeInTheDocument()
-    expect(screen.getByText(/2 個 \(学習で 40 行を分けました/)).toBeInTheDocument()
+    expect(screen.getByText(/2 個 \(学習で 40 行を分けた/)).toBeInTheDocument()
     expect(screen.getByText(/100.0 % が実験と同じグループ/)).toBeInTheDocument()
     expect(screen.queryByText('モデルの入力')).not.toBeInTheDocument()
     expect(screen.queryByText('読み込み')).not.toBeInTheDocument()
@@ -203,7 +203,7 @@ describe('グループ分けの推論パッケージの画面', () => {
       screen.getByLabelText(/^グループに割り当てる行の表 \(グループを作る列 spend, region/),
     ).toBeVisible()
     expect(screen.getByText(/行ごとに最も近いグループを出すので/)).toBeVisible()
-    expect(screen.queryByText(/結論は推論した件数だけです/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/結論は推論した件数だけ/)).not.toBeInTheDocument()
     expect(screen.queryByRole('region', { name: '意思決定' })).not.toBeInTheDocument()
     expect(screen.queryByRole('region', { name: '結論の決め方' })).not.toBeInTheDocument()
     // 遠さの上限を持たない一式 (バージョン 9) には遠い行の上限の行が無い
@@ -220,7 +220,7 @@ describe('グループ分けの推論パッケージの画面', () => {
         /学習の 40 行のグループの中心までの距離の 99 % 点 \(グループ 0 0\.412, グループ 1 -\)/,
       ),
     ).toBeInTheDocument()
-    expect(screen.getByText(/上限より遠い行に「遠い」の目印を付けます/)).toBeInTheDocument()
+    expect(screen.getByText(/上限より遠い行に「遠い」の目印を付ける/)).toBeInTheDocument()
   })
 
   it('行の表のファイルを渡してグループに割り当てる', async () => {
@@ -243,7 +243,7 @@ describe('グループ分けの推論パッケージの画面', () => {
     expect(screen.getByText('resnet18')).toBeInTheDocument()
     // 群の行はバージョン 10 の文 (列は群の要約の列で, 符号化しない)
     expect(screen.getByText('グループの要約の列 (2)')).toBeInTheDocument()
-    expect(screen.getByText(/この列はエンコードしません/)).toBeInTheDocument()
+    expect(screen.getByText(/この列はエンコードしない/)).toBeInTheDocument()
     expect(screen.queryByText(/推論する表にはこの列があります/)).not.toBeInTheDocument()
     expect(screen.queryByText(/列のエンコードとグループの中心/)).not.toBeInTheDocument()
     expect(screen.getByText(/埋め込みの幅 512/)).toBeInTheDocument()
@@ -254,7 +254,7 @@ describe('グループ分けの推論パッケージの画面', () => {
     // 推論の欄は写真のファイルかディレクトリで, 列の符号化の文は出さない
     expect(screen.queryByLabelText(/^グループに割り当てる行の表/)).not.toBeInTheDocument()
     expect(
-      screen.getByText(/既製のモデルの埋め込みを最も近いグループの中心に割り当てます/),
+      screen.getByText(/既製のモデルの埋め込みを最も近いグループの中心に割り当てる/),
     ).toBeVisible()
     expect(screen.queryByText(/同じ式で列をエンコードし/)).not.toBeInTheDocument()
     expect(bundleProblem).not.toHaveBeenCalled()

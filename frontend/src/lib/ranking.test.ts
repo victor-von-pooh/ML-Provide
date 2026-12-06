@@ -30,15 +30,15 @@ describe('ランキングの結果と欄', () => {
     expect(rankKProblem('5')).toBeNull()
     expect(rankKProblem('1000')).toBeNull()
     for (const text of ['0', '1001', '2.5', '-1', 'a'])
-      expect(rankKProblem(text)).toBe('並べる件数は 1 から 1,000 の整数で書いてください')
+      expect(rankKProblem(text)).toBe('並べる件数は 1 から 1,000 の整数で書く。')
   })
 
   it('反応の表の列と反応の決まりの文', () => {
     const columns = { user: 'member', item: 'item_id', reaction: 'qty' }
     expect(rankColumnsText(columns)).toBe('利用者 member、アイテム item_id、反応の強さ qty')
-    expect(reactionRuleText(columns)).toBe('qty が 0 より大きい行を反応とします')
+    expect(reactionRuleText(columns)).toBe('qty が 0 より大きい行を反応とする。')
     expect(rankColumnsText({ user: 'u', item: 'i', reaction: null })).toBe('利用者 u、アイテム i')
-    expect(reactionRuleText({ user: 'u', item: 'i' })).toBe('全ての行を反応とします')
+    expect(reactionRuleText({ user: 'u', item: 'i' })).toBe('全ての行を反応とする。')
     expect(metricText(0.5)).toBe('0.500')
   })
 })

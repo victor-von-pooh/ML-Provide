@@ -17,7 +17,7 @@ describe('異常スコアの欄と結果', () => {
 
   it('確認した人の名前は空でなく 80 文字まで', () => {
     expect(reviewerProblem('佐藤')).toBeNull()
-    expect(reviewerProblem('  ')).toMatch(/名前を書いて/)
+    expect(reviewerProblem('  ')).toMatch(/名前を書く/)
     expect(reviewerProblem('a'.repeat(81))).toMatch(/80 文字まで/)
   })
 

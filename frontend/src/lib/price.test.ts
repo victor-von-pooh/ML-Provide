@@ -26,11 +26,11 @@ describe('値段の推論パッケージの欄と言葉', () => {
   it('値段の候補の欄をカンマか空白で区切った割合の小数で読む', () => {
     expect(parseCandidates('-0.1, 0, 0.1')).toEqual({ values: [-0.1, 0, 0.1], problem: null })
     expect(parseCandidates('-0.1 0 .05')).toEqual({ values: [-0.1, 0, 0.05], problem: null })
-    expect(parseCandidates('').problem).toMatch(/割合の小数で書いて/)
-    expect(parseCandidates('0, 10%').problem).toMatch(/「10%」は数ではありません/)
+    expect(parseCandidates('').problem).toMatch(/割合の小数で書く/)
+    expect(parseCandidates('0, 10%').problem).toMatch(/「10%」は数ではない/)
     expect(parseCandidates('0, -1').problem).toMatch(/-1 より大きい/)
     expect(parseCandidates('0, 0.1, 0.10').problem).toMatch(/重なって/)
-    expect(parseCandidates('0.1, 0.2').problem).toMatch(/今の値段 \(0\) を含めて/)
+    expect(parseCandidates('0.1, 0.2').problem).toMatch(/今の値段 \(0\) を含める/)
     const many = Array.from({ length: 21 }, (_, index) => (index / 100).toString()).join(',')
     expect(parseCandidates(many).problem).toMatch(/20 個まで/)
   })
@@ -38,9 +38,9 @@ describe('値段の推論パッケージの欄と言葉', () => {
   it('変える幅の上限は省けず、0 以上の割合', () => {
     expect(parseMaxChange('0.1')).toEqual({ value: 0.1, problem: null })
     expect(parseMaxChange('0')).toEqual({ value: 0, problem: null })
-    expect(parseMaxChange(' ').problem).toMatch(/省けません/)
+    expect(parseMaxChange(' ').problem).toMatch(/省けない/)
     expect(parseMaxChange('-0.1').problem).toMatch(/0 以上/)
-    expect(parseMaxChange('abc').problem).toMatch(/数で書いて/)
+    expect(parseMaxChange('abc').problem).toMatch(/数で書く/)
   })
 
   it('上限を超える候補を返す (上限と同じ割合は選べる)', () => {

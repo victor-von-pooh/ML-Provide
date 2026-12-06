@@ -126,9 +126,7 @@ describe('推論パッケージの画面の問題の設定の読み込み', () =
     await waitFor(() => expect(pending).toHaveLength(1))
     pending[0]?.()
     expect(
-      await screen.findByText(
-        /選んだ問題をつながずに作りました: この推論パッケージは問題を使わない/,
-      ),
+      await screen.findByText(/選んだ問題をつながずに作った: この推論パッケージは問題を使わない/),
     ).toBeInTheDocument()
   })
 })

@@ -165,8 +165,8 @@ function ReadyRows({ ready }: { ready: NonNullable<Description['ready']> }) {
         </span>
         <span className="block text-xs text-ink-2">
           {ready.weights_cached
-            ? '出どころから読んで保存場所にあります (次からはこれを読み、ハッシュ値で確かめます)'
-            : '保存場所にありません。推論のときに出どころから取りに行きます (ネットワークを使えない場所では、このファイルを置きます)'}
+            ? '出どころから読んで保存場所にある (次からはこれを読み、ハッシュ値で確認する)。'
+            : '保存場所にない。推論のときに出どころから取りに行く (ネットワークを使えない場所では、このファイルを置く)。'}
         </span>
       </Row>
     </>
@@ -179,7 +179,7 @@ function RankRows({ rank }: { rank: NonNullable<Description['rank']> }) {
     <>
       <Row label="データ">
         利用者とアイテムの番号の表と、アイテムの埋め込みの索引
-        (データセットなし。推論は利用者から並べます)
+        (データセットなし。推論は利用者から並べる)
       </Row>
       <Row label="利用者とアイテム">
         学習用の反応にいた利用者 {rank.users.toLocaleString()} 人とアイテム{' '}
@@ -189,7 +189,7 @@ function RankRows({ rank }: { rank: NonNullable<Description['rank']> }) {
       <Row label="反応の表の列">
         <span className="font-mono text-xs">{rankColumnsText(rank.columns)}</span>
         <span className="block text-xs text-ink-2">
-          前に反応したアイテムの表と正解の反応の表の列です。{reactionRuleText(rank.columns)}
+          前に反応したアイテムの表と正解の反応の表の列。{reactionRuleText(rank.columns)}
         </span>
       </Row>
     </>
@@ -203,17 +203,17 @@ function SearchRows({ search }: { search: NonNullable<Description['search']> }) 
     <>
       <Row label="索引">
         登録した写真 {search.items.toLocaleString()} 枚の埋め込み (幅 {search.width}
-        。推論はクエリの写真から近い写真を返します)
+        。推論はクエリの写真から近い写真を返す)
         <span className="block text-xs text-ink-2">
           {search.labeled
-            ? '写真に種類 (<種類>/<写真> のフォルダ) があり、雛形が種類を正解にして評価しています'
-            : '写真に種類が無いので評価はありません。並んだ写真と近さを見て確かめます'}
+            ? '写真に種類 (<種類>/<写真> のフォルダ) があり、雛形が種類を正解にして評価している。'
+            : '写真に種類が無いので、評価はない。並んだ写真と近さを見て確認する。'}
         </span>
       </Row>
       <Row label="返す件数の既定">{search.k} 件 (問題の件数)</Row>
       <Row label="待ち時間の上限">
         {search.max_latency_ms === null
-          ? '決めていません'
+          ? '決めていない'
           : `${search.max_latency_ms.toLocaleString()} ms (ガードレール指標。1 件のクエリあたり)`}
       </Row>
       {evaluation && (
@@ -249,19 +249,19 @@ function GroupRows({ group }: { group: NonNullable<Description['group']> }) {
       {!ready && (
         <Row label="データ">
           列のエンコードとグループの中心
-          (データセットなし。推論は表の行を最も近いグループに割り当てます)
+          (データセットなし。推論は表の行を最も近いグループに割り当てる)
         </Row>
       )}
       <Row label={`${ready ? 'グループの要約の列' : 'グループを作る列'} (${group.columns.length})`}>
         <span className="font-mono text-xs">{group.columns.join(', ')}</span>
         <span className="block text-xs text-ink-2">
           {ready
-            ? 'グループの要約でグループごとの特徴を見る写真の列です。グループは既製のモデルの埋め込みで分け、この列はエンコードしません'
-            : '推論する表にはこの列があります。数の列は学習のときの平均と標準偏差で、種類の列は学習のときの値ごとにエンコードします (学習のときに無かった値は、どの値にも当たらないものとして扱います)'}
+            ? 'グループの要約でグループごとの特徴を見る写真の列。グループは既製のモデルの埋め込みで分け、この列はエンコードしない。'
+            : '推論する表にはこの列がある。数の列は学習のときの平均と標準偏差で、種類の列は学習のときの値ごとにエンコードする (学習のときに無かった値は、どの値にも当たらないものとして扱う)。'}
         </span>
       </Row>
       <Row label="グループの数">
-        {group.k} 個 (学習で {group.rows.toLocaleString()} 行を分けました。
+        {group.k} 個 (学習で {group.rows.toLocaleString()} 行を分けた。
         {group.features !== null && `エンコード後の列数 ${group.features}、`}埋め込みの幅{' '}
         {group.width})
       </Row>
@@ -283,8 +283,8 @@ function GroupRows({ group }: { group: NonNullable<Description['group']> }) {
             .join(', ')}
           )
           <span className="block text-xs text-ink-2">
-            推論で、割り当てたグループの上限より遠い行に「遠い」の目印を付けます
-            (学習のときに無かった種類の行を見落とさないため)
+            推論で、割り当てたグループの上限より遠い行に「遠い」の目印を付ける
+            (学習のときに無かった種類の行を見落とさないため)。
           </span>
         </Row>
       )}
@@ -303,22 +303,21 @@ function AnomalyRows({
   return (
     <>
       <Row label="データ">
-        異常スコアの決め方と前処理のレシピ
-        (データセットなし。推論は表の行ごとに異常スコアを出します)
+        異常スコアの決め方と前処理のレシピ (データセットなし。推論は表の行ごとに異常スコアを出す)
       </Row>
       <Row label="異常スコアの決め方">
         {SCORE_LABELS[anomaly.score] ?? anomaly.score}
-        <span className="block text-xs text-ink-2">大きいほど異常で、確率ではありません</span>
+        <span className="block text-xs text-ink-2">大きいほど異常で、確率ではない。</span>
       </Row>
       <Row label={`異常スコアに使う列 (${anomaly.features.length})`}>
         <span className="font-mono text-xs">{anomaly.features.join(', ')}</span>
         <span className="block text-xs text-ink-2">
-          推論する表に学習のときと同じ前処理をかけた後の列です
+          推論する表に学習のときと同じ前処理をかけた後の列。
         </span>
       </Row>
       <Row label="行の id の列">
         <span className="font-mono text-xs">{anomaly.id}</span>
-        <span className="block text-xs text-ink-2">人の確認の記録が行を指す列です</span>
+        <span className="block text-xs text-ink-2">人の確認の記録が行を指す列。</span>
       </Row>
       <Row label="前処理">
         <span className="font-mono text-xs">{steps.join(' → ') || '-'}</span>
@@ -332,7 +331,7 @@ function AnomalyRows({
         <Row label="元の表での確認">
           学習の元の表 {anomaly.check.rows.toLocaleString()}{' '}
           行の異常スコアをこの推論パッケージで出し直し、{(anomaly.check.agreement * 100).toFixed(1)}{' '}
-          % が実験の異常スコアと合います (差の最大 {formatNumber(anomaly.check.max_diff)})
+          % が実験の異常スコアと合う (差の最大 {formatNumber(anomaly.check.max_diff)})。
         </Row>
       )}
     </>
@@ -350,7 +349,7 @@ function UpliftRows({
   return (
     <>
       <Row label="データ">
-        効果の決め方と前処理のレシピ (データセットなし。推論は表の行ごとに効果を見積もります)
+        効果の決め方と前処理のレシピ (データセットなし。推論は表の行ごとに効果を見積もる)
       </Row>
       <Row label="効果の決め方">
         {learnerText(uplift.learner)}
@@ -362,7 +361,7 @@ function UpliftRows({
       <Row label={`見積もりに使う列 (${uplift.features.length})`}>
         <span className="font-mono text-xs">{uplift.features.join(', ')}</span>
         <span className="block text-xs text-ink-2">
-          推論する表に学習のときと同じ前処理をかけた後の列です
+          推論する表に学習のときと同じ前処理をかけた後の列。
         </span>
       </Row>
       <Row label="入力の幅と出力">{modelText(uplift)}</Row>
@@ -372,7 +371,7 @@ function UpliftRows({
       <Row label="処置の列">
         <span className="font-mono text-xs">{uplift.treatment}</span>
         <span className="block text-xs text-ink-2">
-          推論する表には必要ありません。あれば結果の列と合わせて評価を数え直します
+          推論する表には必要ない。あれば結果の列と合わせて評価を数え直す。
         </span>
       </Row>
       <Row label="前処理">
@@ -383,7 +382,7 @@ function UpliftRows({
         {topText(uplift.k)})
         {uplift.budget === null && (
           <span className="block text-xs text-ink-2">
-            この推論パッケージに既定が無いので、推論の欄で決めます
+            この推論パッケージに既定が無いので、推論の欄で決める。
           </span>
         )}
       </Row>
@@ -391,8 +390,8 @@ function UpliftRows({
       {uplift.check && (
         <Row label="元の表での確認">
           学習の元の表 {uplift.check.rows.toLocaleString()} 行の効果をこの推論パッケージで出し直し、
-          {(uplift.check.agreement * 100).toFixed(1)} % が実験の効果と合います (差の最大{' '}
-          {formatNumber(uplift.check.max_diff)})
+          {(uplift.check.agreement * 100).toFixed(1)} % が実験の効果と合う (差の最大{' '}
+          {formatNumber(uplift.check.max_diff)})。
         </Row>
       )}
     </>
@@ -411,12 +410,12 @@ function PriceRows({
     <>
       <Row label="データ">
         値段の決め方と前処理のレシピ
-        (データセットなし。推論は表の行ごとに候補の値段で販売数を予測し、値段を選びます)
+        (データセットなし。推論は表の行ごとに候補の値段で販売数を予測し、値段を選ぶ)
       </Row>
       <Row label={`予測に使う列 (${price.features.length})`}>
         <span className="font-mono text-xs">{price.features.join(', ')}</span>
         <span className="block text-xs text-ink-2">
-          推論する表に学習のときと同じ前処理をかけた後の列です。最後が値段の列です
+          推論する表に学習のときと同じ前処理をかけた後の列。最後が値段の列。
         </span>
       </Row>
       <Row label="値段の列">
@@ -426,7 +425,7 @@ function PriceRows({
       <Row label="販売数の列">
         <span className="font-mono text-xs">{price.units}</span>
         <span className="block text-xs text-ink-2">
-          {UNITS_TEXT}。推論する表には必要ありません。あれば記録の値段での予測の誤差を数え直します
+          {UNITS_TEXT}推論する表には必要ない。あれば記録の値段での予測の誤差を数え直す。
         </span>
       </Row>
       <Row label="原価の列">
@@ -455,8 +454,7 @@ function PriceRows({
       <Row label="実験の今の値段">
         {CURRENT_LABELS[price.current] ?? price.current}
         <span className="block text-xs text-ink-2">
-          実験で弾力性と利益を数えるときの今の値段 (商品ごとの記録の値段の中央値、または行の値段)
-          です
+          実験で弾力性と利益を数えるときの今の値段 (商品ごとの記録の値段の中央値、または行の値段)。
         </span>
       </Row>
       <Row label="学習用の分割">
@@ -468,12 +466,10 @@ function PriceRows({
       {price.check && (
         <Row label="元の表での確認">
           学習の元の表の {price.check.rows.toLocaleString()}{' '}
-          {price.product
-            ? '商品 (商品の id の列で照らしました)'
-            : '行 (行の id の列で照らしました)'}{' '}
+          {price.product ? '商品 (商品の id の列で照らした)' : '行 (行の id の列で照らした)'}{' '}
           でこの推論パッケージが値段を選び直し、{(price.check.agreement * 100).toFixed(1)} %
-          が実験の選んだ割合と合います (1 行あたりの見込みの利益の差の最大{' '}
-          {formatNumber(price.check.max_diff)})
+          が実験の選んだ割合と合う (1 行あたりの見込みの利益の差の最大{' '}
+          {formatNumber(price.check.max_diff)})。
         </Row>
       )}
     </>
@@ -492,13 +488,12 @@ function DemandRows({
     <>
       <Row label="データ">
         需要の決め方と前処理のレシピ
-        (データセットなし。推論は日ごとの記録の表の商品ごとに予測期間の需要の分位点を予測し、発注の数を決めます)
+        (データセットなし。推論は日ごとの記録の表の商品ごとに予測期間の需要の分位点を予測し、発注の数を決める)
       </Row>
       <Row label={`予測に使う列 (${demand.features.length})`}>
         <span className="font-mono text-xs">{demand.features.join(', ')}</span>
         <span className="block text-xs text-ink-2">
-          推論する表に学習のときと同じ前処理 (過去の販売数の列を日ごとにずらすなど)
-          をかけた後の列です
+          推論する表に学習のときと同じ前処理 (過去の販売数の列を日ごとにずらすなど) をかけた後の列。
         </span>
       </Row>
       <Row label="商品の id の列">
@@ -507,14 +502,13 @@ function DemandRows({
       <Row label="日付の列">
         <span className="font-mono text-xs">{demand.date}</span>
         <span className="block text-xs text-ink-2">
-          日ごとの記録です。商品ごとに最も遅い日を発注を決める日とします
+          日ごとの記録。商品ごとに最も遅い日を発注を決める日とする。
         </span>
       </Row>
       <Row label="販売数の列">
         <span className="font-mono text-xs">{demand.units}</span>
         <span className="block text-xs text-ink-2">
-          日ごとの販売数です。過去の販売数の列と前の期間の合計に使います
-          (発注を決める日の値は必要ありません)
+          日ごとの販売数。過去の販売数の列と前の期間の合計に使う (発注を決める日の値は必要ない)。
         </span>
       </Row>
       <Row label="在庫の数の列">
@@ -541,7 +535,8 @@ function DemandRows({
           {levelText(tauOf(demand.shortage_cost, demand.holding_cost))})
         </span>
         <span className="block text-xs text-ink-2">
-          {SHORTAGE_TEXT}。{HOLDING_TEXT}
+          {SHORTAGE_TEXT}
+          {HOLDING_TEXT}
         </span>
       </Row>
       <Row label="発注の数の上限">
@@ -557,9 +552,9 @@ function DemandRows({
       )}
       {demand.check && (
         <Row label="元の表での確認">
-          学習の元の表の {demand.check.rows.toLocaleString()} 行
-          (商品と発注を決める日で照らしました) でこの推論パッケージが発注の数を決め直し、
-          {(demand.check.agreement * 100).toFixed(1)} % が実験の発注の数と合います (水準 τ
+          学習の元の表の {demand.check.rows.toLocaleString()} 行 (商品と発注を決める日で照らした)
+          でこの推論パッケージが発注の数を決め直し、
+          {(demand.check.agreement * 100).toFixed(1)} % が実験の発注の数と合う (水準 τ
           の分位点の差の最大 {formatNumber(demand.check.max_diff)}
           {demand.check.pinball_loss !== null &&
             `。分位点の損失 ${formatNumber(demand.check.pinball_loss)}`}
@@ -653,7 +648,7 @@ function DescriptionView({ description }: { description: Description }) {
       ) : demand ? (
         <DemandRows demand={demand} steps={description.steps} />
       ) : noise ? (
-        <Row label="データ">ノイズだけ (データセットなし。推論は件数と種から作ります)</Row>
+        <Row label="データ">ノイズだけ (データセットなし。推論は件数と種から作る)</Row>
       ) : (
         <Row label="データとタスク">
           {KIND_LABELS[description.kind] ?? description.kind} /{' '}
@@ -766,14 +761,14 @@ function ProblemBelow({ id, problem }: { id: string; problem: string | null | un
 function countProblem(count: string, maxSamples: number): string | null {
   const number = Number(count)
   return !/^\d+$/.test(count.trim()) || number < 1 || number > maxSamples
-    ? `件数は 1 から ${maxSamples} の整数で書いてください`
+    ? `件数は 1 から ${maxSamples} の整数で書く。`
     : null
 }
 
 /** 雑音だけの一式の乱数の種のエラー (空なら一式の種) */
 function seedProblem(seed: string): string | null {
   if (!seed.trim()) return null
-  if (!/^-?\d+$/.test(seed.trim())) return '種は整数で書いてください'
+  if (!/^-?\d+$/.test(seed.trim())) return '種は整数で書く。'
   return Number.isSafeInteger(Number(seed)) ? null : SEED_RANGE_PROBLEM
 }
 
@@ -1119,15 +1114,15 @@ function PredictCard({
               <ProblemBelow id="predict-seed" problem={fieldErrors['predict-seed']} />
             </div>
             <p className="text-xs text-ink-3 md:col-span-2">
-              同じ件数と種なら同じ出力になります。始まりのノイズを全ての件の分を一度に作るので、1
-              件の形が大きいと受け付ける件数が減ります
+              同じ件数と種なら、同じ出力になる。始まりのノイズは全ての件の分を一度に作るので、1
+              件の形が大きいと受け付ける件数が減る。
             </p>
           </fieldset>
         ) : useSplit && split ? (
           <section aria-label="テスト用の分割" className="text-sm">
             <p>
               学習に使ったデータセットのテスト用の分割
-              {split.rows !== null && ` (${split.rows.toLocaleString()} 行) `}を推論します
+              {split.rows !== null && ` (${split.rows.toLocaleString()} 行) `}を推論する。
             </p>
             <p
               className="mt-1 break-all font-mono text-xs text-ink-2"
@@ -1136,8 +1131,8 @@ function PredictCard({
               {short(split.dataset)}
             </p>
             <p className="mt-1 text-xs text-ink-3">
-              学習に使わなかった行を、前処理を済ませた列のまま推論します。目的変数の列があるので、結果からバックテストと予測誤差の測り直しもできます
-              (前処理の前の列が無いので、何段も先の予測はせず、列の重要度と行ごとの理由も求めません)
+              学習に使わなかった行を、前処理を済ませた列のまま推論する。目的変数の列があるので、結果からバックテストと予測誤差の測り直しもできる
+              (前処理の前の列が無いので、何段も先の予測はせず、列の重要度と行ごとの理由も求めない)。
             </p>
           </section>
         ) : mode !== 'texts' ? (
@@ -1165,32 +1160,32 @@ function PredictCard({
               onChange={setSource}
               hint={
                 readyModel
-                  ? '重みの説明の前処理 (大きさ、切り出し、正規化) をかけ、種類の名前と信頼度を出します。読めない画像は理由を付けて飛ばします'
+                  ? '重みの説明の前処理 (大きさ、切り出し、正規化) をかけ、種類の名前と信頼度を出す。読めない画像は理由を付けて飛ばす。'
                   : group
                     ? group.features === null
-                      ? '重みの説明の前処理 (大きさ、切り出し、正規化) をかけ、既製のモデルの埋め込みを最も近いグループの中心に割り当てます。読めない画像は理由を付けて飛ばします'
-                      : '行ごとに学習のときと同じ式で列をエンコードし、最も近いグループの中心に割り当てます。数の列を数にできない行は理由を付けて飛ばします'
+                      ? '重みの説明の前処理 (大きさ、切り出し、正規化) をかけ、既製のモデルの埋め込みを最も近いグループの中心に割り当てる。読めない画像は理由を付けて飛ばす。'
+                      : '行ごとに学習のときと同じ式で列をエンコードし、最も近いグループの中心に割り当てる。数の列を数にできない行は理由を付けて飛ばす。'
                     : anomaly
-                      ? '学習のときと同じ前処理をかけ、行ごとに異常スコアを出します。前処理の後に欠損値のある行は理由を付けて飛ばします'
+                      ? '学習のときと同じ前処理をかけ、行ごとに異常スコアを出す。前処理の後に欠損値のある行は理由を付けて飛ばす。'
                       : uplift
-                        ? `学習のときと同じ前処理をかけ、行ごとに効果を見積もります。処置の列 ${uplift.treatment} と結果の列は必要ありません (あれば評価を数え直します)。前処理の後に欠損値のある行は理由を付けて飛ばします`
+                        ? `学習のときと同じ前処理をかけ、行ごとに効果を見積もる。処置の列 ${uplift.treatment} と結果の列は必要ない (あれば評価を数え直す)。前処理の後に欠損値のある行は理由を付けて飛ばす。`
                         : price
-                          ? `1 行を 1 つの商品の今の状態とし、値段の列を今の値段にして、候補の値段ごとに販売数を予測します。販売数の列 ${price.units} は必要ありません (あれば誤差を数え直します)。前処理の後に欠損値のある行と、値段か原価の読めない行は理由を付けて飛ばします`
+                          ? `1 行を 1 つの商品の今の状態とし、値段の列を今の値段にして、候補の値段ごとに販売数を予測する。販売数の列 ${price.units} は必要ない (あれば誤差を数え直す)。前処理の後に欠損値のある行と、値段か原価の読めない行は理由を付けて飛ばす。`
                           : demand
-                            ? `学習のときと同じ形の日ごとの記録です (前処理に必要な元の列${demand.stock ? `、在庫の数の列 ${demand.stock}` : ''})。商品ごとに最も遅い日を発注を決める日とし、その日の販売数は必要ありません。過去の販売数の列を作るため、前の日までの記録も入れます。前処理の後に欠損値のある商品と、在庫の数の読めない商品は理由を付けて飛ばします`
+                            ? `学習のときと同じ形の日ごとの記録 (前処理に必要な元の列${demand.stock ? `、在庫の数の列 ${demand.stock}` : ''})。商品ごとに最も遅い日を発注を決める日とし、その日の販売数は必要ない。過去の販売数の列を作るため、前の日までの記録も入れる。前処理の後に欠損値のある商品と、在庫の数の読めない商品は理由を付けて飛ばす。`
                             : description.items
-                              ? '学習のときと同じ 1 件の扱いをかけます (撮影は同じ正規化も)。読めない件は理由を付けて飛ばします'
-                              : '目的変数の列は有っても無くてもかまいません。学習のときと同じ読み込みで読みます'
+                              ? '学習のときと同じ 1 件の扱いをかける (撮影は同じ正規化も)。読めない件は理由を付けて飛ばす。'
+                              : '目的変数の列は有っても無くてもかまわない。学習のときと同じ読み込みで読む。'
               }
             />
             {splittable && !split && testSplit.data?.experiment && testSplit.data.reason && (
               <p className="mt-1 text-xs text-ink-3">
-                元のデータセットのテスト用の分割は選べません: {testSplit.data.reason}
+                元のデータセットのテスト用の分割は選べない: {testSplit.data.reason}
               </p>
             )}
             {bundle.sample_input && (
               <p className="mt-1 text-xs text-ink-2">
-                見本の推論パッケージです。
+                見本の推論パッケージ。
                 <button
                   type="button"
                   className="text-accent-text underline"
@@ -1251,18 +1246,18 @@ function PredictCard({
             <div>
               <label htmlFor="predict-ahead">何段も先まで予測する</label>
               {linked?.horizon != null && linked.horizon > 1 && (
-                <p className="text-xs text-ink-2">問題では {linked.horizon} 期先まで予測します</p>
+                <p className="text-xs text-ink-2">問題では {linked.horizon} 期先まで予測する。</p>
               )}
               <p id="predict-ahead-note" className="text-xs text-ink-3">
-                目的変数の列が空の先の行を、予測した値を次の行の過去の値に使いながら系列ごとに順に予測します。結果は先の行だけで、何段目かを
-                step に出します (先の段ほどエラーが積み重なります)
+                目的変数の列が空の先の行を、予測した値を次の行の過去の値に使いながら、系列ごとに順に予測する。結果は先の行だけで、何段目かを
+                step に出す (先の段ほどエラーが積み重なる)。
               </p>
             </div>
           </div>
         )}
         {group && (
           <p className="text-xs text-ink-2">
-            {CLUSTER_UNSUPPORTED}。
+            {CLUSTER_UNSUPPORTED}
             {group.features === null ? READY_CLUSTER_NO_PROBLEM : CLUSTER_NO_PROBLEM}
           </p>
         )}
@@ -1289,7 +1284,8 @@ function PredictCard({
               <ProblemBelow id="predict-capacity" problem={fieldErrors['predict-capacity']} />
             </div>
             <p className="mt-2 text-xs text-ink-2">
-              {ANOMALY_UNSUPPORTED}。{decisionSourceText(linked)}
+              {ANOMALY_UNSUPPORTED}
+              {decisionSourceText(linked)}
             </p>
           </section>
         )}
@@ -1316,7 +1312,8 @@ function PredictCard({
               <ProblemBelow id="predict-budget" problem={fieldErrors['predict-budget']} />
             </div>
             <p className="mt-2 text-xs text-ink-2">
-              {UPLIFT_UNSUPPORTED}。{decisionSourceText(linked)}
+              {UPLIFT_UNSUPPORTED}
+              {decisionSourceText(linked)}
             </p>
             <p className="mt-1 text-xs text-ink-3">{PREMISE_TEXT}</p>
           </section>
@@ -1341,8 +1338,8 @@ function PredictCard({
                 />
                 <p id="predict-candidates-note" className="mt-1 text-xs text-ink-3">
                   {parsedCandidates.problem
-                    ? `この推論パッケージの既定は ${candidatesText(price.candidates)}`
-                    : `% では ${candidatesText(parsedCandidates.values)} (既定はこの推論パッケージの ${candidatesText(price.candidates)})`}
+                    ? `この推論パッケージの既定は ${candidatesText(price.candidates)}。`
+                    : `% では ${candidatesText(parsedCandidates.values)} (既定はこの推論パッケージの ${candidatesText(price.candidates)})。`}
                 </p>
                 <ProblemBelow id="predict-candidates" problem={fieldErrors['predict-candidates']} />
               </div>
@@ -1351,7 +1348,7 @@ function PredictCard({
                   htmlFor="predict-max-change"
                   className="mb-1 block text-xs font-medium text-ink-2"
                 >
-                  変える幅の上限 (割合の小数。省けません)
+                  変える幅の上限 (割合の小数。省けない)
                 </label>
                 <input
                   id="predict-max-change"
@@ -1365,8 +1362,8 @@ function PredictCard({
                 />
                 <p id="predict-max-change-note" className="mt-1 text-xs text-ink-3">
                   {parsedMaxChange.value === null
-                    ? `この推論パッケージの既定は ${limitText(price.max_change)} (省けません)`
-                    : `% では ${limitText(parsedMaxChange.value)} (既定はこの推論パッケージの ${limitText(price.max_change)})`}
+                    ? `この推論パッケージの既定は ${limitText(price.max_change)} (省けない)。`
+                    : `% では ${limitText(parsedMaxChange.value)} (既定はこの推論パッケージの ${limitText(price.max_change)})。`}
                 </p>
                 <ProblemBelow id="predict-max-change" problem={fieldErrors['predict-max-change']} />
               </div>
@@ -1378,12 +1375,13 @@ function PredictCard({
                   {outsideCandidates(parsedCandidates.values, parsedMaxChange.value)
                     .map(changeText)
                     .join(', ')}{' '}
-                  は選びません
-                  (利益が大きければ、結果の画面に上限を超える候補の方が利益の大きい行として数えます)
+                  は選ばない
+                  (利益が大きければ、結果の画面に上限を超える候補の方が利益の大きい行として数える)。
                 </p>
               )}
             <p className="mt-2 text-xs text-ink-2">
-              {PRICE_UNSUPPORTED}。{decisionSourceText(linked)}
+              {PRICE_UNSUPPORTED}
+              {decisionSourceText(linked)}
             </p>
           </section>
         )}
@@ -1439,7 +1437,7 @@ function PredictCard({
                   htmlFor="predict-max-order"
                   className="mb-1 block text-xs font-medium text-ink-2"
                 >
-                  発注の数の上限 (0 以上の整数。省けません)
+                  発注の数の上限 (0 以上の整数。省けない)
                 </label>
                 <input
                   id="predict-max-order"
@@ -1452,56 +1450,58 @@ function PredictCard({
                   className="h-8 w-full rounded-lg border border-line bg-surface px-2 text-sm"
                 />
                 <p id="predict-max-order-note" className="mt-1 text-xs text-ink-3">
-                  この推論パッケージの既定は {formatNumber(demand.max_order)}
+                  この推論パッケージの既定は {formatNumber(demand.max_order)}。
                 </p>
                 <ProblemBelow id="predict-max-order" problem={fieldErrors['predict-max-order']} />
               </div>
             </div>
             <p className="mt-2 text-xs text-ink-2" role="status">
               {tau === null
-                ? '損を 2 つとも書くと、水準 τ が決まります'
-                : `水準 τ = ${levelText(tau)} (品切れの損 / (品切れの損 + 売れ残りの損))。学んだ水準は ${levelsText(demand.levels)}`}
+                ? '損を 2 つとも書くと、水準 τ が決まる。'
+                : `水準 τ = ${levelText(tau)} (品切れの損 / (品切れの損 + 売れ残りの損))。学んだ水準は ${levelsText(demand.levels)}。`}
             </p>
             {edge !== null && (
               <p className="mt-1 text-xs text-warning-text">
-                水準 τ が学んだ水準の範囲の外なので、端の水準 {levelText(edge)} の分位点を使います
-                (分布の端は学んでいないので、見込みの損は少なめに出ます)
+                水準 τ が学んだ水準の範囲の外なので、端の水準 {levelText(edge)} の分位点を使う
+                (分布の端は学んでいないので、見込みの損は少なめに出る)。
               </p>
             )}
             {parsedMaxOrder.value === 0 && (
               <p className="mt-1 text-xs text-warning-text">
-                上限が 0 なので、どの商品も発注しません
+                上限が 0 なので、どの商品も発注しない。
               </p>
             )}
             <p className="mt-2 text-xs text-ink-2">
-              {baselineText(demand.horizon)}。{DEMAND_UNSUPPORTED}。{decisionSourceText(linked)}
+              {baselineText(demand.horizon)}
+              {DEMAND_UNSUPPORTED}
+              {decisionSourceText(linked)}
             </p>
           </section>
         )}
         {!column && !group && !anomaly && !uplift && !price && !demand && (
           <p className="text-xs text-ink-2">
             この推論パッケージの出力は{FORM_LABELS[outputForm] ?? outputForm}
-            なので、結論は推論した件数だけです。結論の決め方と意思決定は使えません
+            なので、結論は推論した件数だけ。結論の決め方と意思決定は使えない。
           </p>
         )}
         {readyModel && <p className="text-xs text-ink-2">{READY_UNSUPPORTED}</p>}
         {multi && (
           <p className="text-xs text-ink-2">
-            {`この推論パッケージは ${targets.length} つの値 (${targets.join('、')}) をまとめて予測します。予測の表の prediction:<列> に列ごとの予測が出ます。結論は最初の列 ${targets[0]} で出します。結論の決め方と意思決定は使えません。`}
+            {`この推論パッケージは ${targets.length} つの値 (${targets.join('、')}) をまとめて予測する。予測の表の prediction:<列> に列ごとの予測が出る。結論は最初の列 ${targets[0]} で出す。結論の決め方と意思決定は使えない。`}
           </p>
         )}
         {column && !readyModel && !multi && (
           <section aria-label="意思決定">
             <h3 className="mb-2 text-xs font-semibold text-ink-2">
-              意思決定 (任意。だから何をするか。結果の画面で変えて決め直せます)
+              意思決定 (任意。だから何をするか。結果の画面で変えて決め直せる)
             </h3>
             {linked && (
               <p className="mb-2 text-xs text-ink-3">
                 {!linked.handled
                   ? `「${linked.name}」: ${linked.text}`
                   : linked.decision
-                    ? `問題「${linked.name}」の損得と結論の決め方を既定にしています`
-                    : `問題「${linked.name}」は意思決定しない (予測を見て人が決める) ので、意思決定は空にしています`}
+                    ? `問題「${linked.name}」の損得と結論の決め方を既定にしている。`
+                    : `問題「${linked.name}」は意思決定しない (予測を見て人が決める) ので、意思決定は空にしている。`}
               </p>
             )}
             <DecisionEditor
@@ -1516,7 +1516,7 @@ function PredictCard({
         {column && !multi && (
           <section aria-label="結論の決め方">
             <h3 className="mb-2 text-xs font-semibold text-ink-2">
-              結論の決め方 (結果の画面で変えて出し直せます)
+              結論の決め方 (結果の画面で変えて出し直せる)
             </h3>
             <RulesEditor
               form={form}
@@ -1577,7 +1577,7 @@ function RankPredictCard({
   const kProblem = rankKProblem(k)
   const formProblems =
     exclude && !seen.trim()
-      ? ['前に反応したアイテムを除くときは、前に反応したアイテムの表を選んでください']
+      ? ['前に反応したアイテムを除くときは、前に反応したアイテムの表を選ぶ。']
       : []
   const problems = [...(kProblem ? [kProblem] : []), ...formProblems]
   const columns = rankColumnsText(rank.columns)
@@ -1639,7 +1639,7 @@ function RankPredictCard({
             value={source}
             onChange={setSource}
             pickFiles
-            hint="表の上の行の利用者から順に並べ、結果の表もその順になります。値は文字のまま読みます (007 は 7 になりません)"
+            hint="表の上の行の利用者から順に並べ、結果の表もその順になる。値は文字のまま読む (007 は 7 にならない)。"
           />
         )}
         <div className="max-w-xs">
@@ -1672,7 +1672,7 @@ function RankPredictCard({
             <div>
               <label htmlFor="rank-exclude">前に反応したアイテムを除く</label>
               <p id="rank-exclude-note" className="text-xs text-ink-3">
-                利用者ごとに、前に反応したアイテムの表にあるアイテムを除いて並べます。除くとアイテムが残らない利用者は理由を付けて並べません
+                利用者ごとに、前に反応したアイテムの表にあるアイテムを除いて並べる。除くとアイテムが残らない利用者は、理由を付けて並べない。
               </p>
             </div>
           </div>
@@ -1693,10 +1693,11 @@ function RankPredictCard({
           value={truth}
           onChange={setTruth}
           pickFiles
-          hint="渡すと、上位 K 件に入った正解から Recall@K と NDCG を数えます (前に反応したアイテムを除くときは、そのアイテムを正解から除きます)"
+          hint="渡すと、上位 K 件に入った正解から Recall@K と NDCG を数える (前に反応したアイテムを除くときは、そのアイテムを正解から除く)。"
         />
         <p className="text-xs text-ink-2">
-          {RANK_UNSUPPORTED}。{RANK_NO_PROBLEM}
+          {RANK_UNSUPPORTED}
+          {RANK_NO_PROBLEM}
         </p>
         <FieldProblems idBase="rank" problems={formProblems} />
         {predict.error && predict.variables === formKey && <ErrorBox error={predict.error} />}
@@ -1773,7 +1774,7 @@ function SearchPredictCard({
           value={source}
           onChange={setSource}
           pickFiles
-          hint="写真ごとに、索引の写真から見た目の近い順に返します。索引と中身が同じ写真は除きます"
+          hint="写真ごとに、索引の写真から見た目の近い順に返す。索引と中身が同じ写真は除く。"
         />
         <div className="max-w-xs">
           <label htmlFor="search-k" className="mb-1 block text-xs font-medium text-ink-2">
@@ -1798,9 +1799,9 @@ function SearchPredictCard({
         </div>
         <p className="text-xs text-ink-2">
           結論の決め方と意思決定の代わりに、クエリの写真ごとの近い写真の一覧と 1
-          件のクエリの待ち時間を出します
+          件のクエリの待ち時間を出す
           {search.max_latency_ms !== null &&
-            ` (待ち時間の上限 ${search.max_latency_ms.toLocaleString()} ms を超えたクエリを数えます)`}
+            ` (待ち時間の上限 ${search.max_latency_ms.toLocaleString()} ms を超えたクエリを数える)`}
           。{decisionSourceText(linked)}
         </p>
         {predict.error && predict.variables === formKey && <ErrorBox error={predict.error} />}
@@ -1901,10 +1902,10 @@ export function BundlePage() {
             icon={Trash2}
             onClick={() => {
               const message = data.copied_from
-                ? 'この推論パッケージを消しますか (学習の実験からコピーした推論パッケージなので、コピーを消します。コピー元の実験の推論パッケージは残ります。結果は残ります)'
+                ? 'この推論パッケージを消しますか (学習の実験からコピーした推論パッケージなので、コピーを消す。コピー元の実験の推論パッケージは残る。結果は残る)'
                 : data.managed
-                  ? 'この推論パッケージを消しますか (推論の段階が作った推論パッケージなので、ファイルも消します。結果は残ります)'
-                  : '登録を外しますか (推論パッケージのファイルは残ります)'
+                  ? 'この推論パッケージを消しますか (推論の段階が作った推論パッケージなので、ファイルも消す。結果は残る)'
+                  : '登録を外しますか (推論パッケージのファイルは残る)'
               if (window.confirm(message)) remove.mutate()
             }}
           >
@@ -1922,30 +1923,30 @@ export function BundlePage() {
       {autoRegistered && (
         <p role="status" className="mb-4 text-sm text-ink-2">
           学習した最も新しい実験 (比べる相手を明らかに下回った実験を除く)
-          の推論パッケージを登録しました。他の実験を使うときは、推論パッケージの一覧の「実験の一覧から登録」で選びます。
+          の推論パッケージを登録した。他の実験を使うときは、推論パッケージの一覧の「実験の一覧から登録」で選ぶ。
         </p>
       )}
       {problemNote && (
         <p role="status" className="mb-4 text-sm text-ink-2">
-          選んだ問題をつながずに{arrival?.registered ? '登録しました' : '作りました'}: {problemNote}
+          選んだ問題をつながずに{arrival?.registered ? '登録した' : '作った'}: {problemNote}
         </p>
       )}
       {problemLinked && (
         <p role="status" className="mb-4 text-sm text-ink-2">
           選んだ問題 {problemLinked}{' '}
-          につなぎました。問題の設定を直すと、推論の段階が古いと判定されます
+          につなぎました。問題の設定を直すと、推論の段階が古いと判定される
           (外すときは「問題」の欄で)。
         </p>
       )}
       {!data.ok || !data.description ? (
-        <ErrorBox error={`推論パッケージを読めません: ${data.error ?? ''}`} live={false} />
+        <ErrorBox error={`推論パッケージを読めない: ${data.error ?? ''}`} live={false} />
       ) : (
         <div className="grid gap-4 xl:grid-cols-[1fr_22rem]">
           {/* 実験の記録と合わない一式は, 推論の前に気付けるように上に出す */}
           {data.description.check?.matches === false && (
             <div className="xl:col-span-2">
               <ErrorBox
-                error="この推論パッケージで推論した検証用の評価が実験の記録と合いません。予測が誤っている可能性があります (下の「推論パッケージの説明」を参照)"
+                error="この推論パッケージで推論した検証用の評価が、実験の記録と合わない。予測が誤っている可能性がある (下の「推論パッケージの説明」を参照)。"
                 live={false}
               />
             </div>
@@ -1964,7 +1965,7 @@ export function BundlePage() {
             {!noProblem && problem.error && (
               <ErrorBox error={problem.error} live={false}>
                 <p className="mt-1 text-xs text-ink-2">
-                  推論の既定はこの推論パッケージの既定値です。
+                  推論の既定は、この推論パッケージの既定値。
                   <button
                     type="button"
                     className="text-accent-text underline"
@@ -2043,7 +2044,7 @@ export function BundlePage() {
             title="この推論パッケージの結果"
             results={results}
             showBundle={false}
-            hint={`結果を 2 つから ${MAX_COMPARE} つ選ぶと、結論、判断の内訳、意思決定を並べて比べます。`}
+            hint={`結果を 2 つから ${MAX_COMPARE} つ選ぶと、結論、判断の内訳、意思決定を並べて比べる。`}
           />
         </div>
       )}
@@ -2066,7 +2067,7 @@ function UncertaintyText({ summary }: { summary: UncertaintySummary }) {
     <>
       {where}
       {when}
-      {summary.rows != null && ` の ${summary.rows.toLocaleString()} 行`}で測りました
+      {summary.rows != null && ` の ${summary.rows.toLocaleString()} 行`}で測った
       {summary.kind && `。${summary.kind === 'relative' ? '比' : '差'}の形`}
       {summary.coverage &&
         `。80 % の幅がテスト用の分割を覆った割合 ${(summary.coverage['80'] * 100).toFixed(1)} %`}
@@ -2075,9 +2076,10 @@ function UncertaintyText({ summary }: { summary: UncertaintySummary }) {
         `。何段も先の予測誤差は ${summary.steps_measured} 段目まで段ごと`}
       {!!summary.horizon &&
         !summary.steps_measured &&
-        `。何段も先の予測誤差は ${summary.horizon} 段先まで測ろうとしましたが、測れる行が少なく測れませんでした`}
+        `。何段も先の予測誤差は ${summary.horizon} 段先まで測ろうとしたが、測れる行が少なく測れなかった`}
       {summary.groups &&
-        `。${summary.groups.column ?? '-'} ごとに ${summary.groups.count} 種類で測りました (20 行より少ない種類は全ての行の予測誤差)`}
+        `。${summary.groups.column ?? '-'} ごとに ${summary.groups.count} 種類で測った (20 行より少ない種類は全ての行の予測誤差)`}
+      。
     </>
   )
 }
