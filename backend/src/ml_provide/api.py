@@ -2755,7 +2755,7 @@ def list_results(
     results: list[dict[str, Any]]
         結果のまとめ (表の列を除く. brief は結果の画面の頭の 3 行の要約,
         experiment_verdict は一式の元の実験の判定. job は元の実験を作った
-        ジョブの識別子)
+        ジョブの識別子. chain は段をつないだ結果の記録で, 他の結果は None)
     """
     # 読めない結果は飛ばす (同じ実験の判定と識別子は 1 度だけ読む)
     store = get_store(request)
@@ -2782,6 +2782,7 @@ def list_results(
             "brief": aligned_brief(safe_brief(meta), verdict),
             "experiment_verdict": verdict,
             "job": job,
+            "chain": meta.get("chain"),
         })
 
     return results
