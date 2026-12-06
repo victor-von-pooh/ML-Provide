@@ -364,7 +364,7 @@ describe('段階の物が変わったときの onProgressChange', () => {
     fireEvent.click(await screen.findByRole('button', { name: '見本の推論パッケージを入れる' }))
     await calledOnce(onProgressChange)
     fireEvent.click(screen.getByRole('button', { name: '見本の推論パッケージを入れる' }))
-    await screen.findByText(/既に入っています/)
+    await screen.findByText(/既に入っている/)
     expect(onProgressChange).toHaveBeenCalledTimes(1)
   })
 
@@ -490,7 +490,7 @@ describe('段階の物が変わったときの onProgressChange', () => {
   it('自動の登録に失敗したら理由を出し, 手動の登録に戻れる', async () => {
     A.autoRegister.mockRejectedValue(new Error('推論パッケージを読めません'))
     const onProgressChange = renderIn(<BundlesPage />, '/', '/', 'aaaa')
-    expect(await screen.findByText(/自動で登録できませんでした/)).toBeInTheDocument()
+    expect(await screen.findByText(/自動で登録できなかった/)).toBeInTheDocument()
     expect(screen.getByText(/推論パッケージを読めません/)).toBeInTheDocument()
     const manual = screen.getByRole('button', { name: '実験の一覧から登録' })
     expect(manual).toBeEnabled()
@@ -526,7 +526,7 @@ describe('段階の物が変わったときの onProgressChange', () => {
   it('一時的なエラーでも記録を残さず, 開き直すとまた試す', async () => {
     A.autoRegister.mockRejectedValueOnce(new Error('一時的なエラー'))
     renderIn(<BundlesPage />, '/', '/', 'aaaa')
-    expect(await screen.findByText(/自動で登録できませんでした/)).toBeInTheDocument()
+    expect(await screen.findByText(/自動で登録できなかった/)).toBeInTheDocument()
     cleanup()
     renderIn(<BundlesPage />, '/', '/', 'aaaa')
     await waitFor(() => expect(A.autoRegister).toHaveBeenCalledTimes(2))

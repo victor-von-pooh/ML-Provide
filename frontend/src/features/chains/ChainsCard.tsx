@@ -16,7 +16,7 @@ export function ChainsCard({ project }: { project: string | null }) {
   return (
     <Card title="段に分けた問題" className="mb-4">
       <p className="mb-3 text-sm text-ink-2">
-        段ごとに推論パッケージを選び、前の段の予測を次の段の入力にして、最終の答えを出します。
+        段ごとに推論パッケージを選ぶ。前の段の予測が、次の段の入力になる。
       </p>
       <ul className="flex flex-col gap-2">
         {shown.map((chain) => (
