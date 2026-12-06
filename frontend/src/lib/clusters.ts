@@ -146,7 +146,7 @@ export function diffText(value: number | null | undefined): string {
   return `${value > 0 ? '+' : '-'}${text}`
 }
 
-/** 作り直し方と回数の文 (種を変えて作り直す、5 回) */
+/** 作り直し方と回数の文 (種を変えて作り直す, 5 回) */
 export function stabilityMethodText(stability: ClusterStability): string {
   const method = STABILITY_METHODS[stability.method] ?? stability.method
   return `${method}、${stability.repeats} 回`

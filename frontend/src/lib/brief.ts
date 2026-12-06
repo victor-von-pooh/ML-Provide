@@ -4,6 +4,13 @@ export type { Brief, Verdict } from '../api/types'
 
 /** 当てになるかの判定の言葉 (バックエンドの理由の文の頭と同じ. バッジは言葉にだけ色を付ける) */
 export const VERDICT_LABELS: Record<Verdict, string> = {
+  reliable: '当てになる',
+  unreliable: '当てにならない',
+  unknown: '確認できない',
+}
+
+/** 古い API の判定の言葉 */
+const LEGACY_LABELS: Record<Verdict, string> = {
   reliable: '当てになります',
   unreliable: '当てになりません',
   unknown: '確認できません',
@@ -44,6 +51,8 @@ export function worstVerdict(
  */
 export function splitReason(brief: Pick<Brief, 'verdict' | 'reason'>): [string, string] {
   const head = VERDICT_LABELS[brief.verdict]
-  const rest = brief.reason.startsWith(head) ? brief.reason.slice(head.length) : ` ${brief.reason}`
+  // 古い API の理由は「です・ます」の言葉で始まる
+  const found = [head, LEGACY_LABELS[brief.verdict]].find((label) => brief.reason.startsWith(label))
+  const rest = found ? brief.reason.slice(found.length) : ` ${brief.reason}`
   return [head, rest]
 }

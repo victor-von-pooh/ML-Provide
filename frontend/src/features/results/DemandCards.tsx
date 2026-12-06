@@ -167,7 +167,7 @@ export function DemandEvaluationsView({
 /** 見込みの損の比べ (発注の判断のまとめ, 上限に到達した商品, 判断の文と前提) */
 function CostCard({ result, decided }: { result: Result; decided: OrderDecisionSummary | null }) {
   return (
-    <Card title="見込みの損の比べ">
+    <Card title="見込みの損を比べた結果">
       {decided ? (
         <div className="flex flex-col gap-3">
           <dl className="grid gap-x-4 gap-y-1 text-sm md:grid-cols-[16rem_1fr]">
@@ -246,7 +246,7 @@ function CostCard({ result, decided }: { result: Result; decided: OrderDecisionS
         </div>
       ) : (
         <p className="text-sm text-ink-2">
-          発注の数を決めずに推論した結果なので、見込みの損の比べと発注の数はない。
+          発注の数を決めずに推論した結果なので、見込みの損を比べた結果と発注の数はない。
         </p>
       )}
       <p className="mt-3 text-xs text-ink-2">{DEMAND_UNSUPPORTED}</p>

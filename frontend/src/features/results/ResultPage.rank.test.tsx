@@ -139,6 +139,12 @@ describe('ランキングの結果の画面', () => {
     expect(screen.getByText('0.750')).toBeInTheDocument()
     expect(screen.getByText('0.613')).toBeInTheDocument()
     expect(screen.getByText('/data/seen.csv')).toBeInTheDocument()
+    // 評価の補足の文は「。」を重ねず, 1 つの「。」で閉じる
+    const note = screen.getByText(/利用者で平均した値/)
+    expect(note.textContent).toContain(
+      '利用者で平均した値。前に反応したアイテムは正解から除いている。',
+    )
+    expect(note.textContent).not.toContain('。。')
     expect(screen.getByText('/data/later.csv')).toBeInTheDocument()
 
     // 表の見出しと状態は日本語で, 判断の列は出さない

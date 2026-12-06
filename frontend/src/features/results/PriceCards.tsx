@@ -170,7 +170,7 @@ export function PriceEvaluationsView({
 /** 選んだ値段と今の値段の見込みの利益の比べ, 値段の判断の文と前提 */
 function ProfitCard({ result, decided }: { result: Result; decided: PriceDecisionSummary | null }) {
   return (
-    <Card title="利益の比べ">
+    <Card title="利益を比べた結果">
       {decided ? (
         <div className="flex flex-col gap-3">
           <dl className="grid gap-x-4 gap-y-1 text-sm md:grid-cols-[16rem_1fr]">
@@ -224,7 +224,7 @@ function ProfitCard({ result, decided }: { result: Result; decided: PriceDecisio
         </div>
       ) : (
         <p className="text-sm text-ink-2">
-          値段を決めずに推論した結果なので、利益の比べと選んだ値段はない。
+          値段を決めずに推論した結果なので、利益を比べた結果と選んだ値段はない。
         </p>
       )}
       <p className="mt-3 text-xs text-ink-2">{PRICE_UNSUPPORTED}</p>
