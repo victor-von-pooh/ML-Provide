@@ -66,7 +66,8 @@ function countsOf(decided: DecisionResult | null | undefined): [number, number] 
 /**
  * 結論の大きな 1 文
  *
- * 意思決定があれば「n 件のうち m 件を選ぶ」(問題の言葉があれば「n 人のうち m 人に連絡する」).
+ * 意思決定があれば「n 件のうち m 件を選ぶ」(量を決める意思決定は「n 件のうち m 件に量を足す」.
+ * 問題の言葉があれば「n 人のうち m 人に連絡する」).
  * 無ければ要約の常体の 1 文 (無い前の API では決めたことの文の本文). どちらも無ければ null
  *
  * @param decided - 意思決定の結果
@@ -86,6 +87,8 @@ export function conclusionSentence(
     const action = terms?.action?.trim()
     const unit = terms?.unit?.trim()
     if (action && unit) return `${rows} ${unit}のうち ${acting} ${unit}に${action}`
+    // 量を決める意思決定は, 量を足す件数
+    if (decided?.decision.type === 'quantity') return `${rows} 件のうち ${acting} 件に量を足す`
     return `${rows} 件のうち ${acting} 件を選ぶ`
   }
   if (brief?.headline) return brief.headline
