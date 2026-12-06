@@ -592,6 +592,182 @@ def demand_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
     return brief
 
 
+def anomaly_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
+    """
+    異常スコアの結果の要約を返す関数
+
+    判定は, テスト用の分割で, 異常スコアの上位 K 件のうち本当の異常の
+    割合 (precision_at_k) が, 分割の中の異常の割合 (でたらめに選んだ
+    場合) を上回れば当てになり, 上回らなければ (同じ値も) 当てに
+    ならない. 分割に異常が無いか, 評価が無ければ確認できない
+
+    Parameters
+    ----------
+    meta: dict[str, Any]
+        result.yaml の中身
+
+    Returns
+    ----------
+    brief: Optional[dict[str, Any]]
+        要約 (異常スコアの結果でなければ None)
+    """
+    summary = meta.get("summary")
+    if meta.get("kind") != "anomaly" or not isinstance(summary, dict) or (
+        not isinstance(summary.get("top"), list)
+    ):
+        return None
+    rows = count_text(summary.get("predicted"))
+    beyond = summary.get("beyond_normal")
+    decided_by = mapping(meta.get("decision"))
+    triage = mapping(decided_by.get("summary"))
+    acted = triage.get("acted")
+    suspected = (
+        f"{rows} 件のうち {count_text(beyond)} 件が異常の疑い"
+        if is_number(beyond) else f"{rows} 件の異常スコアを出した"
+    )
+    if str(mapping(decided_by.get("decision")).get("type")) == "triage" and (
+        is_number(acted)
+    ):
+        decided = (
+            f"異常スコアの高い {count_text(acted)} 行を人の確認に回す案です."
+            if acted > 0 else "人の確認に回す行はありません."
+        )
+        headline = (
+            f"{count_text(acted)} 件を人の確認に回す" if acted > 0
+            else "人の確認に回す行はない"
+        )
+        note = f"{suspected}。" if is_number(beyond) else None
+    else:
+        decided = (
+            f"{rows} 行の異常スコアを出しました. 人の確認に回す行は"
+            "決めていません."
+        )
+        headline = suspected
+        note = None
+    if is_number(beyond):
+        # 疑いの線は学習用の正常の行の 99 % 点
+        note = (note or "") + "学習の正常な行の 99% 点を超えた行を数えた。"
+    heads = {"headline": headline, "headline_note": note}
+    test = mapping(mapping(summary.get("evaluations")).get("test"))
+    found, total = test.get("precision_at_k"), test.get("rows")
+    anomalies, k = test.get("anomalies"), test.get("k")
+    if not (
+        is_number(found) and is_number(total) and is_number(anomalies)
+        and total > 0 and anomalies > 0
+    ):
+        brief = {
+            "decided": decided,
+            "verdict": "unknown",
+            "reason": (
+                f"{VERDICT_LABELS['unknown']}. テスト用の分割に, 異常の正解の"
+                "付いた行がありません."
+            ),
+            "next": "異常の正解を付けた行を足して学び直すと確認できます.",
+            "points": ["テスト用の分割に、異常の正解の付いた行が無い。"],
+            **heads,
+        }
+        return brief
+    base = anomalies / total
+    reliable = found > base
+    tie = TIE_TEXT if found == base else ""
+    verdict = "reliable" if reliable else "unreliable"
+    top = f"上位 {count_text(k)} 件" if is_number(k) else "上位"
+    brief = {
+        "decided": decided,
+        "verdict": verdict,
+        "reason": (
+            f"{VERDICT_LABELS[verdict]}. テスト用の分割で, 異常スコアの{top}"
+            f"のうち異常の割合 ({percent_text(found)}) は, でたらめに選んだ"
+            f"場合 ({percent_text(base)}) を"
+            + ("上回ります." if reliable else f"上回りません.{tie}")
+        ),
+        "next": (
+            "人の確認の記録で, 回した行が本当に異常かを確かめてください."
+            if reliable else RETRAIN_NEXT
+        ),
+        "points": [
+            f"テスト用の分割では、{top}のうち {point_percent(found)} が異常。",
+            f"でたらめに選ぶと、異常は {point_percent(base)}。",
+            "でたらめに選ぶより、異常を上に並べられる。" if reliable
+            else TIE_POINT if tie
+            else "でたらめに選ぶ場合を上回らない。",
+        ],
+        **heads,
+    }
+
+    return brief
+
+
+def cluster_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
+    """
+    グループ分けの結果の要約を返す関数
+
+    判定はいつも確認できない (グループ分けには正解が無いため). 理由の
+    箇条に, 学習のときのグループの安定性と, 中心から遠い行の数を添える
+
+    Parameters
+    ----------
+    meta: dict[str, Any]
+        result.yaml の中身
+
+    Returns
+    ----------
+    brief: Optional[dict[str, Any]]
+        要約 (グループ分けの結果でなければ None)
+    """
+    summary = meta.get("summary")
+    if meta.get("output_form") != "cluster" or not isinstance(summary, dict):
+        return None
+    rows = count_text(summary.get("predicted"))
+    k = summary.get("k", mapping(meta.get("grouping")).get("k"))
+    headline = (
+        f"{rows} 件を {count_text(k)} 個のグループに分けた" if is_number(k)
+        else f"{rows} 件をグループに分けた"
+    )
+    groups = [
+        item for item in summary.get("groups") or []
+        if isinstance(item, dict) and is_number(item.get("group"))
+        and is_number(item.get("share"))
+    ]
+    notes: list[str] = []
+    if groups:
+        largest = max(groups, key=lambda item: float(item["share"]))
+        notes.append(
+            f"最も多いのはグループ {largest['group']} で "
+            f"{point_percent(float(largest['share']))}。"
+        )
+    far = mapping(summary.get("far")).get("rows")
+    if is_number(far) and far > 0:
+        notes.append(f"中心から遠い行は {count_text(far)} 件。")
+    points = ["グループ分けには正解が無いので、正しさは確かめられない。"]
+    stability = mapping(summary.get("stability"))
+    ari, baseline = stability.get("ari"), stability.get("ari_baseline")
+    if is_number(ari) and is_number(baseline):
+        points.append(
+            "学習のとき、作り直しても同じ行が集まる度合いは "
+            f"{short_text(ari)} (列をそのまま分けると {short_text(baseline)})。"
+        )
+    if is_number(far):
+        points.append(
+            f"学習のときより中心から遠い行が {count_text(far)} 件ある。"
+            if far > 0 else "学習のときより中心から遠い行は無い。"
+        )
+    brief = {
+        "decided": f"{rows} 行をグループに割り当てました.",
+        "verdict": "unknown",
+        "reason": (
+            f"{VERDICT_LABELS['unknown']}. グループ分けには正解が無いので, "
+            "正しさは確かめられません."
+        ),
+        "next": "グループの代表の行を見て, 何のグループかを確かめてください.",
+        "points": points,
+        "headline": headline,
+        "headline_note": "".join(notes) or None,
+    }
+
+    return brief
+
+
 def ahead_of(meta: dict[str, Any]) -> Optional[int]:
     """
     正解を先へずらしたデータセットの結果の, 何期先の予測かを返す関数
@@ -948,7 +1124,7 @@ def brief_of(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
     """
     brief = (
         uplift_brief(meta) or price_brief(meta) or demand_brief(meta)
-        or check_brief(meta)
+        or anomaly_brief(meta) or cluster_brief(meta) or check_brief(meta)
     )
 
     return brief

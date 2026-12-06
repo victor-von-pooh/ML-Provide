@@ -158,6 +158,21 @@ describe('異常スコアの結果の画面', () => {
     expect(screen.queryByRole('heading', { name: /意思決定/ })).not.toBeInTheDocument()
   })
 
+  it('結論に人の確認に回す件数, 前提に件数の上限を出し, 表と人の確認は「詳しく」に畳む', async () => {
+    renderPage()
+    const card = await screen.findByRole('region', { name: '結論' })
+    // 要約の無い結果は, ラベルを出さずに件数の文を結論にする
+    expect(card.querySelector('[data-verdict]')).toBeNull()
+    expect(screen.getByText('異常スコアをもとに、人の確認に回す行を決めた。')).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: '決めた前提' })).toHaveTextContent(
+      '人の確認に回す件数の上限2 件',
+    )
+    const more = screen.getByRole('region', { name: '詳しく' })
+    expect(within(more).getByText('異常スコアと人の確認')).toBeInTheDocument()
+    expect(within(more).getByText('予測の表 (4 件)')).toBeInTheDocument()
+    expect(within(more).queryByText('結論の決め方')).toBeNull()
+  })
+
   it('名前を書いてから 1 件ずつ判断を付け, 待ち行列と記録を読み直す', async () => {
     renderPage()
     const queue = await screen.findByRole('table', { name: /^人の確認に回した行/ })

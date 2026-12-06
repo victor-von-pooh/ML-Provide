@@ -564,6 +564,125 @@ def test_demand_brief() -> None:
     )
 
 
+# 20 行の異常スコアを出し, 3 行を人の確認に回した異常スコアの結果
+ANOMALY: dict[str, Any] = {
+    "task": "",
+    "kind": "anomaly",
+    "column_output": False,
+    "summary": {
+        "rows": 20, "predicted": 20, "skipped": 0, "top": [],
+        "beyond_normal": 4,
+        "evaluations": {"test": {
+            "rows": 50, "anomalies": 5, "k": 10, "precision_at_k": 0.4,
+            "average_precision": 0.5,
+        }},
+    },
+    "decision": {
+        "decision": {"type": "triage", "capacity": 3},
+        "summary": {"rows": 20, "acted": 3, "capacity": 3},
+    },
+}
+
+# 30 行を 3 個のグループに分けたグループ分けの結果
+CLUSTER: dict[str, Any] = {
+    "task": "",
+    "kind": "table",
+    "output_form": "cluster",
+    "column_output": False,
+    "summary": {
+        "rows": 30, "predicted": 30, "skipped": 0, "k": 3,
+        "groups": [
+            {"group": 0, "rows": 12, "share": 0.4},
+            {"group": 1, "rows": 10, "share": 1 / 3},
+            {"group": 2, "rows": 8, "share": 8 / 30},
+            {"group": "全体", "rows": 30, "share": 1},
+        ],
+        "stability": {"ari": 0.82, "ari_baseline": 0.61},
+        "far": {"quantile": 0.99, "rows": 2, "groups": []},
+    },
+}
+
+
+def test_anomaly_brief() -> None:
+    """
+    異常スコアの結果の要約が, テスト用の分割の上位の異常の割合を
+    でたらめに選んだ場合と比べて判定することを確かめる関数
+
+    Returns
+    ----------
+    None
+    """
+    brief = brief_of(ANOMALY)
+    assert brief is not None
+    assert brief["verdict"] == "reliable"
+    assert brief["decided"] == "異常スコアの高い 3 行を人の確認に回す案です."
+    assert (brief["headline"], brief["headline_note"]) == (
+        "3 件を人の確認に回す",
+        "20 件のうち 4 件が異常の疑い。"
+        "学習の正常な行の 99% 点を超えた行を数えた。",
+    )
+    assert brief["points"] == [
+        "テスト用の分割では、上位 10 件のうち 40% が異常。",
+        "でたらめに選ぶと、異常は 10%。",
+        "でたらめに選ぶより、異常を上に並べられる。",
+    ]
+    summary = ANOMALY["summary"]
+    test = summary["evaluations"]["test"]
+
+    # でたらめに選ぶ場合と同じか下なら当てにならない
+    for found, last in ((0.1, "同じ値なので、当てにしてよい差が無い。"),
+                        (0.05, "でたらめに選ぶ場合を上回らない。")):
+        brief = brief_of({**ANOMALY, "summary": {**summary, "evaluations": {
+            "test": {**test, "precision_at_k": found}
+        }}})
+        assert brief is not None
+        assert brief["verdict"] == "unreliable"
+        assert brief["points"][-1] == last
+
+    # 異常の正解が無ければ確かめられず, 振り分けが無ければ疑いの件数が結論
+    brief = brief_of({
+        **ANOMALY, "decision": None,
+        "summary": {**summary, "evaluations": {
+            "test": {**test, "anomalies": 0}
+        }},
+    })
+    assert brief is not None
+    assert brief["verdict"] == "unknown"
+    assert brief["headline"] == "20 件のうち 4 件が異常の疑い"
+    assert brief["headline_note"] == "学習の正常な行の 99% 点を超えた行を数えた。"
+
+
+def test_cluster_brief() -> None:
+    """
+    グループ分けの結果の要約が, いつも確認できないと言い, グループの数と
+    最も多いグループ, 中心から遠い行を添えることを確かめる関数
+
+    Returns
+    ----------
+    None
+    """
+    brief = brief_of(CLUSTER)
+    assert brief is not None
+    assert brief["verdict"] == "unknown"
+    assert (brief["headline"], brief["headline_note"]) == (
+        "30 件を 3 個のグループに分けた",
+        "最も多いのはグループ 0 で 40%。中心から遠い行は 2 件。",
+    )
+    assert brief["points"] == [
+        "グループ分けには正解が無いので、正しさは確かめられない。",
+        "学習のとき、作り直しても同じ行が集まる度合いは 0.82 "
+        "(列をそのまま分けると 0.61)。",
+        "学習のときより中心から遠い行が 2 件ある。",
+    ]
+
+    # 遠い行の上限を持たない推論パッケージの結果は, 遠い行に触れない
+    summary = {**CLUSTER["summary"], "far": None, "stability": None}
+    brief = brief_of({**CLUSTER, "summary": summary})
+    assert brief is not None
+    assert brief["headline_note"] == "最も多いのはグループ 0 で 40%。"
+    assert len(brief["points"]) == 1
+
+
 def test_no_brief() -> None:
     """
     分類, 量, 効果の他の結果と, 列の出力でない結果は要約を持たないことを
@@ -577,7 +696,7 @@ def test_no_brief() -> None:
     assert brief_of({**SORTING, "task": "segmentation"}) is None
     assert brief_of({**SORTING, "column_output": False}) is None
     assert brief_of({**SORTING, "summary": None}) is None
-    assert brief_of({**UPLIFT, "kind": "anomaly"}) is None
+    assert brief_of({**UPLIFT, "kind": "anomaly", "summary": {}}) is None
     assert brief_of({**PRICE, "summary": {"rows": 1}}) is None
     assert brief_of({**DEMAND, "summary": {"rows": 1}}) is None
 
