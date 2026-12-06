@@ -70,7 +70,7 @@ export const DECISION_TYPES: Record<Decision['type'], { label: string; fields: D
       ],
     },
     triage: {
-      label: '振り分ける (人が確かめる, 再検査)',
+      label: '振り分ける (当たりと見たものだけ行動する. 再検査, 傘を持つ)',
       fields: [
         { key: 'miss_cost', label: '当たりを見逃す損' },
         { key: 'false_alarm_cost', label: '外れを回す損 (空振り)' },
