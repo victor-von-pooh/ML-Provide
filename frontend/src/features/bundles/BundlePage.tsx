@@ -1916,7 +1916,7 @@ export function BundlePage() {
       {remove.error && <ErrorBox error={remove.error} />}
       {otherProblem && (
         <div role="status" className="mb-4 flex flex-wrap items-center gap-3 text-sm text-ink-2">
-          <p>開いている推論パッケージは選んだ問題のものではありません</p>
+          <p>開いている推論パッケージは、選んだ問題のものではない。</p>
           <Button onClick={() => navigate('/')}>推論パッケージの一覧へ</Button>
         </div>
       )}
@@ -1933,8 +1933,7 @@ export function BundlePage() {
       )}
       {problemLinked && (
         <p role="status" className="mb-4 text-sm text-ink-2">
-          選んだ問題 {problemLinked}{' '}
-          につなぎました。問題の設定を直すと、推論の段階が古いと判定される
+          選んだ問題 {problemLinked} につないだ。問題の設定を直すと、推論の段階が古いと判定される
           (外すときは「問題」の欄で)。
         </p>
       )}
