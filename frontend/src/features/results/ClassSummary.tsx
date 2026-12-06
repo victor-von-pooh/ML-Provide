@@ -92,7 +92,8 @@ export function PremiseCard({
   idle = 'まだ決めていない。損得と上限を書くと、手を打つ行を選ぶ。',
 }: {
   tiles: PremiseTile[] | null
-  onTry: () => void
+  /** 前提を変えて試す操作 (無ければボタンを出さない) */
+  onTry?: () => void
   /** まだ決めていないときの文 */
   idle?: string
 }) {
@@ -101,13 +102,15 @@ export function PremiseCard({
     <Panel
       title={decided ? '決めた前提' : '何をするか'}
       actions={
-        <button
-          type="button"
-          onClick={onTry}
-          className="rounded-md border border-line bg-surface-2 px-3.5 py-2 text-sm hover:bg-surface"
-        >
-          {decided ? '前提を変えて試す' : '前提を決めて試す'}
-        </button>
+        onTry && (
+          <button
+            type="button"
+            onClick={onTry}
+            className="rounded-md border border-line bg-surface-2 px-3.5 py-2 text-sm hover:bg-surface"
+          >
+            {decided ? '前提を変えて試す' : '前提を決めて試す'}
+          </button>
+        )
       }
     >
       {decided ? (

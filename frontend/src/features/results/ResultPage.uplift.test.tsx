@@ -249,11 +249,7 @@ describe('効果の結果の画面', () => {
 })
 
 /** 要約のバッジの当てになるかの欄 */
-function verdictRow(): HTMLElement {
-  return screen.getByText('この結果').nextElementSibling as HTMLElement
-}
-
-describe('効果の結果の要約のカード', () => {
+describe('効果の結果の結論, 理由, 前提', () => {
   beforeEach(() => {
     // バックエンドが決めた要約 (判定は ML-Provide のバックエンドの 1 か所)
     shown = {
@@ -264,27 +260,40 @@ describe('効果の結果の要約のカード', () => {
         reason:
           '当てになります. 分けて残した行で確かめると, でたらめに配るより良い結果でした, 渡した表で数え直しても同じでした.',
         next: '配る前に少数の人で試験をして, 実際の効果を確かめてください.',
+        points: [
+          '分けて残した行では、でたらめに配るより良い。',
+          '渡した表で数え直すと、でたらめに配るより良い。',
+        ],
+        headline: '効果の高い 2 件に配る',
+        headline_note: '配る数の上限は 2 件。効果が 0 より大きい行は 66.7%。',
       },
     } as Result
   })
 
-  it('要約を出して, 専門の語と表を畳む', async () => {
+  it('結論のカードに配る件数を出し, 専門の語と表を「詳しく」に畳む', async () => {
     renderPage()
-    const card = await screen.findByRole('region', { name: '要約' })
-    expect(within(card).getByText('効果の高い 2 行に配る案です.')).toBeInTheDocument()
-    expect(verdictRow()).toHaveAttribute('data-verdict', 'reliable')
-    expect(verdictRow()).toHaveTextContent(
-      '当てになります. 分けて残した行で確かめると, でたらめに配るより良い結果でした, 渡した表で数え直しても同じでした.',
-    )
-    expect(within(card).getByText(/^配る前に少数の人で試験をして, 実際の効果/)).toBeInTheDocument()
-    // 結論と実験の評価は「くわしく見る」に畳む (閉じている)
-    const fold = screen.getByText('くわしく見る').closest('details')!
-    expect(fold).not.toHaveAttribute('open')
-    expect(fold).toContainElement(screen.getByRole('region', { name: '結論' }))
-    expect(fold).toContainElement(screen.getByRole('table', { name: /^実験の評価/ }))
-    expect(card).not.toContainElement(screen.getByRole('region', { name: '結論' }))
-    // 専門の語と係数はバッジに出さない (「くわしく見る」の表にある)
+    const card = await screen.findByRole('region', { name: '結論' })
+    expect(card.querySelector('[data-verdict]')).toHaveTextContent('この結果: 良い')
+    expect(card).toHaveTextContent('効果の高い 2 件に配る')
+    expect(card).toHaveTextContent('配る数の上限は 2 件。')
+    expect(screen.getByText('効果を見積もり、配る相手を決めた。')).toBeInTheDocument()
+    const reasons = screen.getByRole('region', { name: '当てにできる理由' })
+    expect(within(reasons).getAllByRole('listitem')).toHaveLength(2)
+    // 前提は配る数の上限で, 推論パッケージの画面で変えて推論し直す
+    const premise = screen.getByRole('region', { name: '決めた前提' })
+    expect(premise).toHaveTextContent('配る数の上限')
+    expect(screen.queryByRole('region', { name: '要約' })).toBeNull()
+    // 実験の評価と配る行は「詳しく」の中 (閉じている)
+    const more = screen.getByRole('region', { name: '詳しく' })
+    expect(more).toContainElement(screen.getByRole('table', { name: /^実験の評価/ }))
+    for (const details of Array.from(more.querySelectorAll(':scope > details')))
+      expect(details).not.toHaveAttribute('open')
+    expect(within(more).getByText('効果の分布と配る行')).toBeInTheDocument()
+    // 専門の語と係数は, 結論と理由に出さない
     expect(card).not.toHaveTextContent('Qini')
-    expect(verdictRow()).not.toHaveTextContent('当てになりません')
+    expect(reasons).not.toHaveTextContent('Qini')
+    // 列の出力だけの項目は出さない
+    expect(within(more).queryByText('結論の決め方')).toBeNull()
+    expect(within(more).queryByText('何をするかの決め直し')).toBeNull()
   })
 })

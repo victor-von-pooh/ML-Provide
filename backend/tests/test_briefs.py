@@ -49,10 +49,13 @@ UPLIFT: dict[str, Any] = {
     "summary": {
         "rows": 4, "predicted": 3, "skipped": 1,
         "top": [{"row": 2, "effect": 0.75}],
+        "distribution": {"positive": 2 / 3},
         "evaluations": {"valid": {"qini": 0.139}, "test": {"qini": 0.2}},
         "measured": {"qini": 0.5},
     },
-    "decision": {"decision": {"type": "treat"}, "summary": {"acted": 2}},
+    "decision": {
+        "decision": {"type": "treat"}, "summary": {"acted": 2, "budget": 5}
+    },
 }
 
 
@@ -346,8 +349,15 @@ def test_uplift_brief() -> None:
             "良い結果でした, 渡した表で数え直しても同じでした."
         ),
         "next": "配る前に少数の人で試験をして, 実際の効果を確かめてください.",
+        "points": [
+            "分けて残した行では、でたらめに配るより良い。",
+            "渡した表で数え直すと、でたらめに配るより良い。",
+        ],
+        "headline": "効果の高い 2 件に配る",
+        "headline_note": "配る数の上限は 5 件。効果が 0 より大きい行は 66.7%。",
     }
     assert "Qini" not in brief["reason"]
+    assert not any("Qini" in point for point in brief["points"])
     summary = UPLIFT["summary"]
 
     # テストが 0 以下なら, 数え直しが良くても当てにならない
@@ -405,6 +415,9 @@ def test_uplift_brief() -> None:
     assert brief is not None
     assert brief["verdict"] == "unknown"
     assert brief["next"] == "処置と結果の列のある表を渡して確かめてください."
+    assert brief["points"] == [
+        "分けて残した行の結果が無い。", "渡した表で数え直した値も無い。"
+    ]
 
     # 配る判断が無ければ, 見積もった行の数と決めていないこと
     brief = brief_of({**UPLIFT, "decision": None})
@@ -412,11 +425,136 @@ def test_uplift_brief() -> None:
     assert brief["decided"] == (
         "3 行の効果を見積もりました. 配る行は決めていません."
     )
+    assert (brief["headline"], brief["headline_note"]) == (
+        "3 件の効果を見積もった", "効果が 0 より大きい行は 66.7%。"
+    )
     brief = brief_of({**UPLIFT, "decision": {
         "decision": {"type": "treat"}, "summary": {"acted": 0}
     }})
     assert brief is not None
     assert brief["decided"] == "配る行はありません."
+    assert brief["headline"] == "配る相手はいない"
+
+
+# 12 行の売れる数を予測し, 5 行の値段を変えた値段の結果
+PRICE: dict[str, Any] = {
+    "task": "",
+    "kind": "price",
+    "column_output": False,
+    "summary": {
+        "rows": 12, "predicted": 12, "skipped": 0,
+        "units": {"mean": 41.25, "total": 495},
+        "evaluations": {"test": {"mae": 3.5}},
+        "measured": {"rows": 12, "excluded": 0, "mae": 2.25, "rmse": 3},
+    },
+    "decision": {
+        "decision": {"type": "price"},
+        "summary": {"changed": 5, "raised": 3, "lowered": 2, "gain": 1234.5},
+    },
+}
+
+# 8 商品の需要を予測し, 6 商品を発注する需要の結果
+DEMAND: dict[str, Any] = {
+    "task": "",
+    "kind": "demand",
+    "column_output": False,
+    "summary": {
+        "rows": 8, "predicted": 8, "skipped": 0, "levels": [0.1, 0.5, 0.9],
+        "horizon": 7, "prediction": {"mean": 20.5, "total": 164},
+        "evaluations": {
+            "test": {"order_cost": 120.0, "baseline_cost": 180.0}
+        },
+    },
+    "decision": {
+        "decision": {"type": "order"},
+        "summary": {"ordered": 6, "total": 130, "capped": 1},
+    },
+}
+
+
+def test_price_brief() -> None:
+    """
+    値段の結果の要約が, いつも確認できないと言い, 値段の判断の件数と
+    売れた数のずれを添えることを確かめる関数
+
+    Returns
+    ----------
+    None
+    """
+    brief = brief_of(PRICE)
+    assert brief is not None
+    assert brief["verdict"] == "unknown"
+    assert brief["reason"].startswith("確認できません. ")
+    assert brief["decided"] == "12 行のうち 5 行の値段を変える案です."
+    assert (brief["headline"], brief["headline_note"]) == (
+        "5 件の値段を変える",
+        "上げるのは 3 件、下げるのは 2 件。見込みの利益は 1,235 増える。",
+    )
+    assert brief["points"] == [
+        "値段を変えた後の売れ行きは、変えて売るまで分からない。",
+        "渡した表の売れた数とのずれの平均は 2.25。",
+        "テスト用の分割では、売れた数のずれの平均は 3.5。",
+    ]
+
+    # 値段を決めていなければ, 予測した件数と今の値段で売れる数
+    brief = brief_of({**PRICE, "decision": None})
+    assert brief is not None
+    assert (brief["headline"], brief["headline_note"]) == (
+        "12 件の売れる数を予測した", "今の値段で売れる数の平均は 41.25。"
+    )
+    brief = brief_of({**PRICE, "decision": {
+        "decision": {"type": "price"}, "summary": {"changed": 0}
+    }})
+    assert brief is not None
+    assert (brief["headline"], brief["headline_note"]) == (
+        "値段を変える行はない", None
+    )
+
+
+def test_demand_brief() -> None:
+    """
+    需要の結果の要約が, テスト用の分割の発注の損を前の期間と同じ数の
+    発注と比べて判定することを確かめる関数
+
+    Returns
+    ----------
+    None
+    """
+    brief = brief_of(DEMAND)
+    assert brief is not None
+    assert brief["verdict"] == "reliable"
+    assert brief["decided"] == "8 商品のうち 6 商品を発注する案です."
+    assert (brief["headline"], brief["headline_note"]) == (
+        "6 件の商品を発注する", "発注の数の和は 130。上限に届いた商品は 1 件。"
+    )
+    assert brief["points"] == [
+        "テスト用の分割では、見込みの損は 120。",
+        "前の期間と同じ数を発注すると、損は 180 になる。",
+        "前の期間と同じ数より、損が小さい。",
+    ]
+    summary = DEMAND["summary"]
+
+    # 損が同じか大きければ当てにならない
+    for cost, last in ((180.0, "同じ値なので、当てにしてよい差が無い。"),
+                       (200.0, "前の期間と同じ数より、損が小さくない。")):
+        brief = brief_of({**DEMAND, "summary": {**summary, "evaluations": {
+            "test": {"order_cost": cost, "baseline_cost": 180.0}
+        }}})
+        assert brief is not None
+        assert brief["verdict"] == "unreliable"
+        assert brief["points"][-1] == last
+
+    # テスト用の分割の評価が無ければ確かめられず, 発注を決めていなければ
+    # 需要の予測の平均
+    brief = brief_of({
+        **DEMAND, "decision": None,
+        "summary": {**summary, "evaluations": {}},
+    })
+    assert brief is not None
+    assert brief["verdict"] == "unknown"
+    assert (brief["headline"], brief["headline_note"]) == (
+        "8 件の商品の需要を予測した", "需要の中央の予測の平均は 20.5。"
+    )
 
 
 def test_no_brief() -> None:
@@ -433,6 +571,8 @@ def test_no_brief() -> None:
     assert brief_of({**SORTING, "column_output": False}) is None
     assert brief_of({**SORTING, "summary": None}) is None
     assert brief_of({**UPLIFT, "kind": "anomaly"}) is None
+    assert brief_of({**PRICE, "summary": {"rows": 1}}) is None
+    assert brief_of({**DEMAND, "summary": {"rows": 1}}) is None
 
 
 def test_broken_check() -> None:
