@@ -18,6 +18,7 @@ from ml_eda import load_data, load_recipe
 from ml_eda.pipeline import ROW_COLUMN, SPLIT_COLUMN, apply_recipe
 
 from ml_provide.problem_files import bundle_problem, problem_file, read_problem
+from ml_provide.sentences import inner
 
 LOGGER = logging.getLogger(__name__)
 
@@ -132,15 +133,15 @@ def read_ids(
     # 問題の設定の元のデータ
     text = entry.get("problem")
     if not isinstance(text, str):
-        raise ValueError("問題の設定をつないでいません")
+        raise ValueError("問題の設定をつないでいません。")
     try:
         place = problem_file(text)
         problem = bundle_problem(read_problem(place), entry)
         source = Path(str(problem["data"]["source"])).expanduser()
     except Exception as error:
-        raise ValueError("問題の設定の元のデータを読めません") from error
+        raise ValueError("問題の設定の元のデータを読めません。") from error
     if not source.is_file():
-        raise ValueError("問題の設定の元のデータがありません")
+        raise ValueError("問題の設定の元のデータがありません。")
 
     # 学習のときの読み方 (データセットの説明の読み込み元) で読む
     try:
@@ -156,19 +157,19 @@ def read_ids(
             (dataset / "dataset.yaml").stat().st_mtime,
         )
     except Exception as error:
-        raise ValueError("学習のデータセットの説明を読めません") from error
+        raise ValueError("学習のデータセットの説明を読めません。") from error
     if key in CACHE:
         CACHE.move_to_end(key)
         ids = CACHE[key]
     else:
         if not same_source(source, recorded):
-            raise ValueError("元のデータが学習のときから変わっています")
+            raise ValueError("元のデータが学習のときから変わっています。")
         ids = compute_ids(problem, source, recorded, recipe_file)
         CACHE[key] = ids
         while len(CACHE) > CACHE_LIMIT:
             CACHE.popitem(last=False)
     if len(ids) != rows:
-        raise ValueError("元のデータから分けた行の数が合いません")
+        raise ValueError("元のデータから分けた行の数が合いません。")
 
     return ids
 
@@ -208,19 +209,19 @@ def compute_ids(
         result, _ = apply_recipe(raw, recipe)
     except Exception as error:
         raise ValueError(
-            f"元のデータにレシピをかけられません ({error})"
+            f"元のデータにレシピをかけられません ({inner(error)})。"
         ) from error
     columns = recorded.get("columns")
     if isinstance(columns, list) and columns != [
         str(name) for name in raw.frame.columns
     ]:
-        raise ValueError("元のデータの列が学習のときから変わっています")
+        raise ValueError("元のデータの列が学習のときから変わっています。")
     names = id_candidates(problem, raw.frame)
     if not names:
-        raise ValueError("問題の設定に ID の列がありません")
+        raise ValueError("問題の設定に ID の列がありません。")
     if len(names) > 1:
         raise ValueError(
-            f"ID の列の候補が複数あります ({', '.join(names)})"
+            f"ID の列の候補が複数あります ({'、'.join(names)})。"
         )
 
     # 分割の行の並びのまま元のデータの行の位置へ
@@ -257,17 +258,17 @@ def restore_ids(
         ids = read_ids(entry, Path(dataset), len(frame))
         names = list(ids.columns)
         if any(name in frame.columns for name in names):
-            raise ValueError(f"表に同じ名前の列があります ({', '.join(names)})")
+            raise ValueError(f"表に同じ名前の列があります ({'、'.join(names)})。")
         for position, name in enumerate(names):
             frame.insert(position, name, ids[name].to_numpy())
         restored: dict[str, Any] = {"columns": names, "note": None}
     except ValueError as error:
-        restored = {"columns": [], "note": f"{PREFIX} ({error})"}
+        restored = {"columns": [], "note": f"{PREFIX} ({inner(error)})。"}
     except Exception as error:
         # 型だけをログに (中身は利用者のデータの値を含みうる)
         LOGGER.warning("ID の列を戻せません: %s", type(error).__name__)
         restored = {
-            "columns": [], "note": f"{PREFIX} (想定していないエラーです)"
+            "columns": [], "note": f"{PREFIX} (想定していないエラーです)。"
         }
 
     return restored

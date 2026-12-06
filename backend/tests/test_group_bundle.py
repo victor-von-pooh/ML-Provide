@@ -242,7 +242,7 @@ def test_group_refusals(
     response = client.get(f"/api/results/{other['id']}/rows",
                           params={"group": 0})
     assert response.status_code == 400
-    assert response.json()["detail"] == "グループで絞れるのはグループ分けの結果だけです"
+    assert response.json()["detail"] == "グループで絞れるのはグループ分けの結果だけです。"
 
 
 def test_group_representatives(
@@ -338,7 +338,7 @@ def test_group_representatives(
         f"/api/results/{other['id']}/representatives", params={"count": 5}
     )
     assert response.status_code == 400
-    assert response.json()["detail"] == "代表の行はグループ分けの結果だけで求めます"
+    assert response.json()["detail"] == "代表の行はグループ分けの結果だけで求めます。"
     assert client.delete(f"/api/bundles/{bundle['id']}").status_code == 204
     response = client.get(url, params={"count": 5})
     assert response.status_code == 400

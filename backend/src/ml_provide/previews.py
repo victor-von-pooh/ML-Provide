@@ -50,8 +50,8 @@ def dtype_problem(array: np.ndarray) -> Optional[str]:
     problem: Optional[str] = None
     if array.dtype.kind not in NUMBER_KINDS or array.dtype.fields:
         problem = (
-            f"型が {array.dtype} の配列は見せられません (見せるのは実数, "
-            "整数, 真偽の配列だけ). .npy を落として見てください"
+            f"型が {array.dtype} の配列は見せられません (見せるのは実数、"
+            "整数、真偽の配列だけ)。.npy を落として見てください。"
         )
 
     return problem

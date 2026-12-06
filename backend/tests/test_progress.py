@@ -303,7 +303,7 @@ def test_none(
     assert body["state"] == "none" and body["back"] is None
     assert body["next"]["label"] == "推論する"
     assert body["next"]["detail"] == (
-        f"{AUTO_DETAIL}推論するデータを選んでから, 「推論する」を押します"
+        f"{AUTO_DETAIL}推論するデータを選んでから、「推論する」を押します。"
     )
     assert body["next"]["path"] is None
 
@@ -416,7 +416,7 @@ def test_stale_and_done(client: TestClient, tmp_path: Path) -> None:
     assert body["next"]["path"] == f"/bundles/{daily['id']}"
     # 推論するデータを選ぶまでボタンを押せないので, 選ぶことを理由に書く
     assert body["next"]["detail"] == (
-        "推論するデータを選んでから, 「推論する」を押します"
+        "推論するデータを選んでから、「推論する」を押します。"
     )
 
     # 他の一式の結果と読めない結果は数えず, その一式の結果があれば無い
@@ -648,7 +648,7 @@ def test_done_by_origin_and_policy(
     assert body["state"] == "done"
     assert body["next"]["label"] == "まとめて決める"
     assert body["next"]["detail"] == (
-        "観測のファイルを選んでから, 「まとめて決める」を押すと結果が残ります"
+        "観測のファイルを選んでから、「まとめて決める」を押すと結果が残ります。"
     )
     assert body["next"]["path"] == f"/policies/{made.json()['id']}"
     assert get(client, A).json()["state"] == "done"
@@ -708,14 +708,14 @@ def test_done_target(
 
     # 探す一式と並べる一式は画面のボタンの文, 説明を読めなければ推論する.
     # 理由は一式の種類ごとの, ボタンを押す前にする欄
-    data = "推論するデータを選んでから, 「推論する」を押します"
-    fields = "推論する前に上の欄を埋めてから, 「推論する」を押します"
+    data = "推論するデータを選んでから、「推論する」を押します。"
+    fields = "推論する前に上の欄を埋めてから、「推論する」を押します。"
     cases: list[tuple[Any, str, str]] = [
-        ({"search": {}}, "探す", "クエリの写真を選んでから, 「探す」を押します"),
-        ({"rank": {}}, "並べる", "並べる利用者を書くか, 利用者の表のファイル"
-         "を選んでから, 「並べる」を押します"),
+        ({"search": {}}, "探す", "クエリの写真を選んでから、「探す」を押します。"),
+        ({"rank": {}}, "並べる", "並べる利用者を書くか、利用者の表のファイル"
+         "を選んでから、「並べる」を押します。"),
         ({"kind": "noise"}, "推論する",
-         "作る件数を決めてから, 「推論する」を押します"),
+         "作る件数を決めてから、「推論する」を押します。"),
         ({"kind": "ready"}, "推論する", fields),
         ({"group": {}}, "推論する", fields),
         ({"anomaly": {}}, "推論する", fields),
@@ -804,19 +804,19 @@ def test_done_shaky_result(client: TestClient, tmp_path: Path) -> None:
     assert body["state"] == "done"
     assert body["back"] is None
     assert body["summary"] == (
-        "推論パッケージが 1 件あります (最も新しい推論の結果は当てになりません)"
+        "推論パッケージが 1 件あります (最も新しい推論の結果は当てになりません)。"
     )
     assert body["next"] == {
         "label": "当てにならない結果を確かめる",
-        "detail": "最も新しい推論の結果は当てになりません. "
-        "結果の画面で理由と次にすることを確かめます",
+        "detail": "最も新しい推論の結果は当てになりません。"
+        "結果の画面で理由と次にすることを確かめます。",
         "path": "/results/r2",
     }
 
     # 新しい結果が当てになれば, 前の当てにならない結果は案内しない
     write_result(tmp_path, "r3", "bundle_id", bundle["id"], amount_result(0.5))
     body = get(client, A).json()
-    assert body["summary"] == "推論パッケージが 1 件あります"
+    assert body["summary"] == "推論パッケージが 1 件あります。"
     assert body["next"] is None
 
     # 確かめられない結果も案内しない

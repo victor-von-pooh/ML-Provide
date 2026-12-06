@@ -60,7 +60,7 @@ RESULT_ERRORS = (OSError, ValueError, yaml.YAMLError)
 # 書く (長い名前を理由の 1 行に入れないため)
 PREDICT_INPUTS = {
     "search": "クエリの写真を選んでから",
-    "rank": "並べる利用者を書くか, 利用者の表のファイルを選んでから",
+    "rank": "並べる利用者を書くか、利用者の表のファイルを選んでから",
     "noise": "作る件数を決めてから",
     "fields": "推論する前に上の欄を埋めてから",
     "data": "推論するデータを選んでから",
@@ -69,24 +69,24 @@ PREDICT_INPUTS = {
 # 推論の一式を持つ実験の判定が全て赤のときの, 実験の一覧から登録する,
 # 次にすることの理由
 ALL_BAD_DETAIL = (
-    "学習した実験はどれも比べる相手を明らかに下回りました. "
-    "「実験の一覧から登録」で判定を確認してから選びます"
+    "学習した実験はどれも比べる相手を明らかに下回りました。"
+    "「実験の一覧から登録」で判定を確認してから選びます。"
 )
 
 # 開いたときに実験の推論パッケージを登録する次にすることの理由の接頭辞
 # (後に推論の欄を埋めてからボタンを押すことの文を続ける)
 AUTO_DETAIL = (
-    "開くと, 学習した最も新しい実験の推論パッケージを登録します "
-    "(比べる相手を明らかに下回った実験は除きます). "
+    "開くと、学習した最も新しい実験の推論パッケージを登録します "
+    "(比べる相手を明らかに下回った実験は除きます)。"
 )
 
 # 最も新しい推論の結果が当てにならないときの, 結果の画面への次の 1 手
 SHAKY_LABEL = "当てにならない結果を確かめる"
 SHAKY_DETAIL = (
-    "最も新しい推論の結果は当てになりません. "
-    "結果の画面で理由と次にすることを確かめます"
+    "最も新しい推論の結果は当てになりません。"
+    "結果の画面で理由と次にすることを確かめます。"
 )
-SHAKY_SUMMARY = " (最も新しい推論の結果は当てになりません)"
+SHAKY_SUMMARY = " (最も新しい推論の結果は当てになりません)。"
 
 # 推論の欄の名前が「推論するデータ」でない一式の説明の鍵 (既製のモデルは
 # kind が ready)
@@ -117,7 +117,7 @@ def progress_problem(request: Request, problem_id: str) -> dict[str, Any]:
         422
     """
     # 形の違う識別子と, ファイルでないか保存場所の外を指すものは無い物と同じ
-    missing = HTTPException(404, f"問題 {problem_id} が見つかりません")
+    missing = HTTPException(404, f"問題 {problem_id} が見つかりません。")
     if not ID_PATTERN.fullmatch(problem_id):
         raise missing
     root: Path = request.app.state.problems_dir
@@ -136,7 +136,7 @@ def progress_problem(request: Request, problem_id: str) -> dict[str, Any]:
     except OSError as error:
         LOGGER.warning("問題の場所を調べられません", exc_info=error)
         raise HTTPException(
-            422, "問題の場所を調べられません (権限を確かめてください)"
+            422, "問題の場所を調べられません (権限を確かめてください)。"
         ) from error
     except ValueError as error:
         raise missing from error
@@ -147,8 +147,8 @@ def progress_problem(request: Request, problem_id: str) -> dict[str, Any]:
     except HTTPException as error:
         LOGGER.warning("問題を読めません: %s", error.detail)
         raise HTTPException(
-            422, "問題の設定を読めません (ファイルが壊れているか, バージョンが"
-            "合いません)"
+            422, "問題の設定を読めません (ファイルが壊れているか、バージョンが"
+            "合いません)。"
         ) from error
 
     return problem
@@ -401,7 +401,7 @@ def predict_action(entry: dict[str, Any]) -> tuple[str, str]:
         label, key = "推論する", "fields"
     else:
         label, key = "推論する", "data"
-    detail = f"{PREDICT_INPUTS[key]}, 「{label}」を押します"
+    detail = f"{PREDICT_INPUTS[key]}、「{label}」を押します。"
 
     return label, detail
 
@@ -453,7 +453,7 @@ def done_step(
     else:
         step = next_step(
             "まとめて決める",
-            "観測のファイルを選んでから, 「まとめて決める」を押すと結果が残ります",
+            "観測のファイルを選んでから、「まとめて決める」を押すと結果が残ります。",
             f"/policies/{policies[-1]['id']}"
         )
 
@@ -520,12 +520,12 @@ def progress_of(request: Request, problem_id: str) -> dict[str, Any]:
     except ValueError as error:
         LOGGER.warning("段階の要否を決められません", exc_info=error)
         raise HTTPException(
-            422, "問題の設定のバージョンを読めません"
+            422, "問題の設定のバージョンを読めません。"
         ) from error
     infer = needs["infer"]
     if infer["needed"] is False:
         progress = progress_state(
-            "skip", "この問題では推論パッケージは必要ありません"
+            "skip", "この問題では推論パッケージは必要ありません。"
         )
         return progress
 
@@ -538,7 +538,7 @@ def progress_of(request: Request, problem_id: str) -> dict[str, Any]:
     if unfinished:
         progress = progress_state(
             "blocked", "問題の設定が仕上がっていません (問題の設定の段階で"
-            "仕上げてください)", "problem"
+            "仕上げてください)。", "problem"
         )
         return progress
 
@@ -549,7 +549,7 @@ def progress_of(request: Request, problem_id: str) -> dict[str, Any]:
     except ValueError as error:
         LOGGER.warning("受け渡しの値を作れません", exc_info=error)
         raise HTTPException(
-            422, "問題の設定から受け渡しの値を作れません"
+            422, "問題の設定から受け渡しの値を作れません。"
         ) from error
 
     # その問題の一式が無いとき
@@ -562,14 +562,17 @@ def progress_of(request: Request, problem_id: str) -> dict[str, Any]:
         if training and not (with_bundles or with_policies):
             progress = progress_state(
                 "blocked", "学習の結果 (推論パッケージか方策パッケージがある実験) が"
-                "ありません (学習・評価の段階で学習してください)", "train"
+                "ありません (学習・評価の段階で学習してください)。", "train"
             )
             return progress
         # 実験の一覧と既製のモデルのダイアログは経路で開けないので, 押す
         # ボタンの名前を理由に書き, 行き先は段階の頭
-        summary = "推論パッケージをまだ作っていません"
+        summary = ""
         if training and with_bundles:
-            summary += " (学習の結果から作るか, 推論パッケージを登録してください)"
+            summary = (
+                "推論パッケージをまだ作っていません "
+                "(学習の結果から作るか、推論パッケージを登録してください)。"
+            )
             # 赤の実験しか無ければ, 判定を確かめてから選ぶことを伝える
             # (登録するかは利用者が決めるので誘いは消さない)
             # 赤でない実験があれば, 開いたときに最も新しいものを登録して
@@ -584,18 +587,21 @@ def progress_of(request: Request, problem_id: str) -> dict[str, Any]:
             # 方策の実験の一覧は方策の一式の画面のボタンで開く
             summary = (
                 "方策パッケージをまだ登録していません (方策パッケージの「実験の一覧"
-                "から登録」で登録してください)"
+                "から登録」で登録してください)。"
             )
             step = next_step(
                 "実験の一覧から登録",
-                "「方策パッケージ」の「実験の一覧から登録」で選びます",
+                "「方策パッケージ」の「実験の一覧から登録」で選びます。",
                 "/policies"
             )
         else:
-            summary += " (既製のモデルなどから作れます)"
+            summary = (
+                "推論パッケージをまだ作っていません "
+                "(既製のモデルなどから作れます)。"
+            )
             step = next_step(
                 "既製のモデルから作る",
-                "学習は必要ありません. 「既製のモデルから作る」で作れます"
+                "学習は必要ありません。「既製のモデルから作る」で作れます。"
             )
         progress = progress_state("none", summary, step=step)
         return progress
@@ -604,17 +610,17 @@ def progress_of(request: Request, problem_id: str) -> dict[str, Any]:
     gapped = [entry for entry in linked if has_issue(request, entry)]
     if gapped:
         step = next_step(
-            "ずれた推論パッケージを確かめる", "問題の設定と食い違う推論パッケージがあります",
+            "ずれた推論パッケージを確かめる", "問題の設定と食い違う推論パッケージがあります。",
             f"/bundles/{gapped[-1]['id']}"
         )
         progress = progress_state(
             "stale", f"問題とずれた推論パッケージが {len(gapped)} 件あります (推論パッケージの"
-            "画面で確かめてください)", "problem", step
+            "画面で確かめてください)。", "problem", step
         )
         return progress
     # 結果があれば, 最も新しい推論の結果が当てにならないときだけ結果の
     # 画面へ案内する (済んだと読めるバーを出さないため. 読めなければ案内しない)
-    summary = f"推論パッケージが {count} 件あります"
+    summary = f"推論パッケージが {count} 件あります。"
     found = done_step(request, linked, origin, policies)
     if found is None:
         try:
@@ -625,7 +631,7 @@ def progress_of(request: Request, problem_id: str) -> dict[str, Any]:
             LOGGER.warning("結果の保存先を読めません", exc_info=error)
             shaky = None
         if shaky is not None:
-            summary += SHAKY_SUMMARY
+            summary = f"推論パッケージが {count} 件あります{SHAKY_SUMMARY}"
             found = next_step(
                 SHAKY_LABEL, SHAKY_DETAIL, f"/results/{shaky}"
             )
@@ -668,7 +674,7 @@ def chain_progress(
     if unfinished:
         progress = progress_state(
             "blocked", "問題の設定が仕上がっていません (問題の設定の段階で"
-            "仕上げてください)", "problem"
+            "仕上げてください)。", "problem"
         )
         return progress
     try:
@@ -676,7 +682,7 @@ def chain_progress(
     except ValueError as error:
         LOGGER.warning("段のつなぎを作れません", exc_info=error)
         raise HTTPException(
-            422, "問題の設定から段のつなぎを作れません"
+            422, "問題の設定から段のつなぎを作れません。"
         ) from error
     assert chain is not None
 
@@ -687,21 +693,21 @@ def chain_progress(
         if part_choices(entries, link["project"])[1] is None
     ]
     if missing:
-        names = ", ".join(f"「{name}」" for name in missing)
+        names = "、".join(f"「{name}」" for name in missing)
         progress = progress_state(
             "none", f"{names}の段の推論パッケージがまだありません (段の学習の"
-            "結果から作ってください)",
+            "結果から作ってください)。",
             step=next_step(
                 "実験の一覧から登録",
-                f"{names}の段の学習の結果から推論パッケージを作ります"
+                f"{names}の段の学習の結果から推論パッケージを作ります。"
             )
         )
         return progress
     progress = progress_state(
-        "done", "全ての段に推論パッケージがあります",
+        "done", "全ての段に推論パッケージがあります。",
         step=next_step(
             "段をつないで推論する",
-            "段の順に推論し, 最後の段の出力から最終の答えを出します",
+            "段の順に推論し、最後の段の出力から最終の答えを出します。",
             f"/chains/{problem_id}"
         )
     )
@@ -743,8 +749,8 @@ def get_progress(request: Request, problem: str) -> dict[str, Any]:
     except (OSError, RuntimeError) as error:
         LOGGER.warning("記録の場所を調べられません", exc_info=error)
         raise HTTPException(
-            422, "記録の場所を調べられません (権限と, 循環したリンクが無い"
-            "ことを確かめてください)"
+            422, "記録の場所を調べられません (権限と、循環したリンクが無い"
+            "ことを確かめてください)。"
         ) from error
 
     return progress
@@ -965,8 +971,8 @@ def register_problem_bundle(
     except (OSError, RuntimeError) as error:
         LOGGER.warning("記録の場所を調べられません", exc_info=error)
         raise HTTPException(
-            422, "記録の場所を調べられません (権限と, 循環したリンクが無い"
-            "ことを確かめてください)"
+            422, "記録の場所を調べられません (権限と、循環したリンクが無い"
+            "ことを確かめてください)。"
         ) from error
 
     return outcome

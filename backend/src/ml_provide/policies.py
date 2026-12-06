@@ -177,7 +177,7 @@ def find_policy(request: Request, policy_id: str) -> dict[str, Any]:
     )
     if entry is None:
         raise HTTPException(
-            404, f"方策パッケージ {policy_id} が見つかりません"
+            404, f"方策パッケージ {policy_id} が見つかりません。"
         )
 
     return entry
@@ -420,7 +420,7 @@ def register_policy(
     with POLICIES_LOCK:
         policies = read_policies(store)
         if any(item.get("path") == str(path) for item in policies):
-            raise HTTPException(400, f"{path} は既に登録されています")
+            raise HTTPException(400, f"{path} は既に登録されています。")
         entry = {
             "id": uuid.uuid4().hex[:12],
             "name": name,
@@ -486,7 +486,7 @@ def delete_policy(request: Request, policy_id: str) -> Response:
         )
         if target is None:
             raise HTTPException(
-                404, f"方策パッケージ {policy_id} が見つかりません"
+                404, f"方策パッケージ {policy_id} が見つかりません。"
             )
         write_policies(store, [item for item in policies
                                if item is not target])
@@ -529,7 +529,7 @@ def act(
     # 観測の大きさの上限 (形や値のエラーは守りが外れたときの動きにする)
     if count_items(body.observation, MAX_OBSERVATION) > MAX_OBSERVATION:
         raise HTTPException(
-            400, f"観測の要素は {MAX_OBSERVATION} 個までにしてください"
+            400, f"観測の要素は {MAX_OBSERVATION} 個までにしてください。"
         )
     try:
         policy = open_policy(str(entry.get("path")))

@@ -187,11 +187,11 @@ class Store:
             bundles = self.read()
             resolved = str(path.resolve())
             if any(item.get("path") == resolved for item in bundles):
-                raise ValueError(f"{resolved} は既に登録されています")
+                raise ValueError(f"{resolved} は既に登録されています。")
             if any(item.get("copied_from") == resolved for item in bundles):
                 raise ValueError(
                     f"{resolved} は予測誤差を反映したときに保存先へコピーして"
-                    "登録してあります (登録の一覧のコピーした方を使ってください)"
+                    "登録してあります (登録の一覧のコピーした方を使ってください)。"
                 )
             bundle = {
                 "id": bundle_id or uuid.uuid4().hex[:12],

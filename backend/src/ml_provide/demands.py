@@ -62,7 +62,7 @@ def get_orders(
     # 発注の数のある行 (決めない行と予測しなかった行は空)
     place, meta = find_result_meta(request, result_id)
     if meta.get("kind") != "demand":
-        raise HTTPException(400, "発注の数は需要の推論パッケージの結果だけで使えます")
+        raise HTTPException(400, "発注の数は需要の推論パッケージの結果だけで使えます。")
     summary = meta.get("summary") or {}
     column, product = summary.get("id"), summary.get("product")
     levels = [float(level) for level in summary.get("levels") or []]

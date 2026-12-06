@@ -31,6 +31,7 @@ from ml_provide.experiments import origin_ids
 from ml_provide.problem_files import READ_ERRORS, SHAPE_ERRORS
 from ml_provide.progress import ID_PATTERN, PROBLEM_FILE, progress_problem
 from ml_provide.reasons import read_input
+from ml_provide.sentences import inner
 
 router = APIRouter()
 LOGGER = logging.getLogger(__name__)
@@ -83,7 +84,7 @@ def chain_problem(
         chain = ml_quest.chain_of(problem)
     except SHAPE_ERRORS as error:
         raise HTTPException(
-            422, f"段をつないで推論できません: {error}"
+            422, f"段をつないで推論できません: {inner(error)}。"
         ) from error
     if chain is None:
         raise HTTPException(422, "段に分けた問題ではありません。")
@@ -387,7 +388,7 @@ def part_bundles(
             bundle = open_bundle(str(entry["path"]))
         except Exception as error:
             raise HTTPException(
-                400, f"「{name}」の段の推論パッケージを読めません: {error}"
+                400, f"「{name}」の段の推論パッケージを読めません: {inner(error)}。"
             ) from error
         if not bundle.column_output or any((
             bundle.from_anomaly, bundle.from_uplift, bundle.from_price,
@@ -651,7 +652,7 @@ def predict_chain(
             frames.append(read_input(bundle, source, None))
         except ValueError as error:
             raise HTTPException(
-                400, f"「{link['id']}」の段でファイルを読めません: {error}"
+                400, f"「{link['id']}」の段でファイルを読めません: {inner(error)}。"
             ) from error
     if len({len(frame) for frame in frames}) > 1:
         raise HTTPException(
@@ -663,7 +664,7 @@ def predict_chain(
         rules = final_rules(problem, chain, bundles[-1][1])
     except SHAPE_ERRORS as error:
         raise HTTPException(
-            400, f"最後の段の結論の決め方を読めません: {error}"
+            400, f"最後の段の結論の決め方を読めません: {inner(error)}。"
         ) from error
 
     # 1 段目から順に推論 (前の段で予測できなかった行は後ろの段でも予測しない)
@@ -686,7 +687,7 @@ def predict_chain(
                 failed = user_error(error)
                 raise HTTPException(
                     failed.status_code,
-                    f"「{link['id']}」の段で推論できません: {failed.detail}"
+                    f"「{link['id']}」の段で推論できません: {inner(failed.detail)}。"
                 ) from error
             result["frame"] = mark_skipped(
                 result["frame"], skipped_before(link, done, len(table)),

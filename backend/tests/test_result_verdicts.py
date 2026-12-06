@@ -23,8 +23,8 @@ UNCLEAR_ROW = {"rows": 12, "correct": 9, "trivial_correct": 9,
 
 # 赤の判定の数を入れた 1 文 (BAD_ROW)
 BAD_TEXT = (
-    "テスト用の 12 行で正解率 41.7% (5/12). いつも「no」と答えるだけで "
-    "75.0% 当たります."
+    "テスト用の 12 行で正解率 41.7% (5/12)。いつも「no」と答えるだけで "
+    "75.0% 当たります。"
 )
 
 
@@ -42,7 +42,7 @@ def brief(verdict: str) -> dict[str, str]:
     found: dict[str, str]
         要約
     """
-    found = {"decided": "40 行のうち 34 行を「四角」と判断しました.",
+    found = {"decided": "40 行のうち 34 行を「四角」と判断しました。",
              "verdict": verdict, "reason": "元の理由", "next": "元の次にすること"}
 
     return found
@@ -66,7 +66,7 @@ def level(name: str) -> dict[str, Any]:
               "unclear": "比べる相手と差があるとは言えません",
               "good": "比べる相手を上回りました", "unknown": "判定できません"}
     verdict = {"level": name, "title": titles[name],
-               "text": None if name == "unknown" else "数の文."}
+               "text": None if name == "unknown" else "数の文。"}
 
     return verdict
 
@@ -87,11 +87,11 @@ def test_aligned_bad(before: str) -> None:
     """
     aligned = aligned_brief(brief(before), level("bad"))
     assert aligned == {
-        "decided": "40 行のうち 34 行を「四角」と判断しました.",
+        "decided": "40 行のうち 34 行を「四角」と判断しました。",
         "verdict": "unreliable",
         "reason": (
-            "当てになりません. 学習の評価で比べる相手を明らかに"
-            "下回りました. 数の文."
+            "当てになりません。学習の評価で比べる相手を明らかに"
+            "下回りました。数の文。"
         ),
         "next": RETRAIN_NEXT,
         "points": ["学習の評価の判定は「比べる相手を明らかに下回りました」。"],
@@ -120,8 +120,8 @@ def test_aligned_unclear() -> None:
     assert aligned is not None
     assert aligned["verdict"] == "unknown"
     assert aligned["reason"] == (
-        "確認できません. 学習の評価で比べる相手と差があるとは言えません. "
-        "数の文."
+        "確認できません。学習の評価で比べる相手と差があるとは言えません。"
+        "数の文。"
     )
     assert aligned["next"] == TARGET_NEXT
     for before in ("unreliable", "unknown"):

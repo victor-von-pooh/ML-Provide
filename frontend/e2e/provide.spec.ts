@@ -445,7 +445,7 @@ test('役割が列の予測でない問題の設定は, つなぐとまだ扱わ
   await field.fill(path.resolve(import.meta.dirname, '.work', 'problem-generate'))
   await page.getByRole('button', { name: 'つなぐ', exact: true }).click()
   await expect(page.getByRole('heading', { name: '問題: 総菜の問題' })).toBeVisible()
-  await expect(page.getByText('役割: 作る, 正解の種類は画像')).toBeVisible()
+  await expect(page.getByText('役割: 作る、正解の種類は画像')).toBeVisible()
   await expect(page.getByText(/推論の結論はまだ扱いません/).first()).toBeVisible()
   await expect(under).toHaveValue('3')
 
@@ -610,7 +610,7 @@ test('判定が赤の実験は, 実験の一覧で判定と「承知の上で登
   const row = table.getByRole('row').filter({ hasText: 'sales/2026-01-01/09-00-00' })
   await expect(row).toContainText('比べる相手を明らかに下回りました')
   await expect(row).toContainText(
-    'テスト用の 12 行で正解率 41.7% (5/12). いつも「no」と答えるだけで 75.0% 当たります.',
+    'テスト用の 12 行で正解率 41.7% (5/12)。いつも「no」と答えるだけで 75.0% 当たります。',
   )
   await expect(row).toContainText('この差が偶然で起きる見込み: 50 回に 1 回ほど')
   await expect(
@@ -637,7 +637,7 @@ test('判定が赤の実験の推論パッケージを場所で登録すると�
   const dialog = page.getByRole('dialog', { name: '推論パッケージを場所で登録' })
   await expect(dialog).toContainText('比べる相手を明らかに下回りました')
   await expect(dialog).toContainText(
-    'テスト用の 12 行で正解率 41.7% (5/12). いつも「no」と答えるだけで 75.0% 当たります.',
+    'テスト用の 12 行で正解率 41.7% (5/12)。いつも「no」と答えるだけで 75.0% 当たります。',
   )
   await expect(dialog).toContainText('この差が偶然で起きる見込み: 50 回に 1 回ほど')
   await expect(dialog.getByRole('button', { name: '登録', exact: true })).toHaveCount(0)
@@ -664,7 +664,7 @@ test('学習の結果から作るときに判定が赤の実験を選ぶと, 判
   const dialog = page.getByRole('dialog', { name: '学習の結果から推論パッケージを作る' })
   await dialog.getByLabel(/^実験のフォルダ/).fill(path.join(run, 'final_model.pt'))
   await expect(dialog).toContainText('比べる相手を明らかに下回りました')
-  await expect(dialog).toContainText('いつも「no」と答えるだけで 75.0% 当たります.')
+  await expect(dialog).toContainText('いつも「no」と答えるだけで 75.0% 当たります。')
   await expect(dialog).toContainText('この差が偶然で起きる見込み: 50 回に 1 回ほど')
   await expect(dialog.getByRole('button', { name: '承知の上で作る' })).toBeVisible()
   await expect(dialog.getByRole('button', { name: '作る', exact: true })).toHaveCount(0)
@@ -700,7 +700,7 @@ test('判定が赤の実験の推論パッケージの推論の結果は, 結論
     const held = page.getByRole('region', { name: '結論はまだ出していません' })
     await expect(held).toContainText('比べる相手を明らかに下回りました')
     await expect(held).toContainText(
-      'テスト用の 12 行で正解率 41.7% (5/12). いつも「no」と答えるだけで 75.0% 当たります.',
+      'テスト用の 12 行で正解率 41.7% (5/12)。いつも「no」と答えるだけで 75.0% 当たります。',
     )
     await expect(held).toContainText('この差が偶然で起きる見込み: 50 回に 1 回ほど')
     await expect(page.getByRole('region', { name: '要約' })).toHaveCount(0)

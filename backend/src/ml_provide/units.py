@@ -11,15 +11,16 @@ from typing import Any, Optional
 import ml_inference
 
 from ml_provide.procedures import drop_stopped, module_names
+from ml_provide.sentences import inner
 
 # 自作の部品を宣言するモジュールを書く環境変数 (, で区切る)
 UNITS_ENV = "ML_PROVIDE_UNITS"
 
 # 起動の設定の書き方 (エラーメッセージに添える案内)
 UNIT_SETTING_HINT = (
-    "自作の部品なら, 部品を宣言したモジュールを起動の設定 (ml-provide の "
+    "自作の部品なら、部品を宣言したモジュールを起動の設定 (ml-provide の "
     f"--units か環境変数 {UNITS_ENV}) に足してから起動し直してください "
-    "(推論パッケージに書かれた名前からは何も読み込みません)"
+    "(推論パッケージに書かれた名前からは何も読み込みません)。"
 )
 
 
@@ -78,7 +79,7 @@ def load_unit_modules(names: list[str]) -> list[dict[str, Any]]:
             # 既にある名前のエラーにならないように)
             drop_stopped(before)
             raise ValueError(
-                f"起動の設定の部品のモジュール {name} を読めません: {error}"
+                f"起動の設定の部品のモジュール {name} を読めません: {inner(error)}。"
             ) from error
         modules.append({"name": name, "units": list(loaded.get(name, []))})
 
@@ -134,10 +135,10 @@ def unit_hint(error: BaseException) -> Optional[str]:
     found = unregistered_of(error)
     if found is None:
         return message
-    names = ", ".join(repr(unit) for unit in found.units)
+    names = "、".join(repr(unit) for unit in found.units)
     message = (
         f"この部品 ({names}) は登録されていません (モデルの定義のノード "
-        f"{', '.join(found.nodes)}). {UNIT_SETTING_HINT}"
+        f"{'、'.join(found.nodes)})。{UNIT_SETTING_HINT}"
     )
 
     return message

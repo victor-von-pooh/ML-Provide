@@ -13,6 +13,7 @@ from typing import Any, Optional, Union
 import yaml
 
 from ml_provide.cache import read_bundle
+from ml_provide.sentences import inner
 
 # 推論するデータに選べる分割の名前 (学習に使わなかった分割)
 TEST_SPLIT = "test"
@@ -204,7 +205,7 @@ def split_bundle(path: Path) -> Optional[str]:
     try:
         bundle = read_bundle(str(path))
     except Exception:
-        return "推論パッケージを読めません"
+        return "推論パッケージを読めません。"
     special = (
         bundle.from_rank or bundle.from_search or bundle.from_group
         or bundle.from_anomaly or bundle.from_uplift or bundle.from_price
@@ -212,7 +213,7 @@ def split_bundle(path: Path) -> Optional[str]:
         or bundle.from_noise
     )
     if special or bundle.kind not in TABLE_KINDS:
-        return "テスト用の分割を選べるのは表と時系列の推論パッケージだけです"
+        return "テスト用の分割を選べるのは表と時系列の推論パッケージだけです。"
 
     return None
 
@@ -244,19 +245,19 @@ def search_test_split(entry: dict[str, Any]) -> dict[str, Any]:
         return found
     run = find_run(bundle_source(entry))
     if run is None:
-        found["reason"] = "学習の結果 (実験) の中の推論パッケージではありません"
+        found["reason"] = "学習の結果 (実験) の中の推論パッケージではありません。"
         return found
     found["experiment"] = str(run)
     written = recorded_dataset(run)
     if written is None:
         found["reason"] = (
             "実験の config.yaml に学習のデータセット (data.dataset) が"
-            "ありません"
+            "ありません。"
         )
         return found
     project = find_project(run)
     if project is None:
-        found["reason"] = "実験がある学習のプロジェクトが見つかりません"
+        found["reason"] = "実験がある学習のプロジェクトが見つかりません。"
         return found
 
     # データセットはプロジェクトの中だけ (書いた場所の .. やリンクで外を
@@ -266,18 +267,18 @@ def search_test_split(entry: dict[str, Any]) -> dict[str, Any]:
     root = (place if place.is_absolute() else project / place).resolve()
     if not root.is_relative_to(project):
         found["reason"] = (
-            "学習のデータセットが学習のプロジェクトの外を指すので選べません"
+            "学習のデータセットが学習のプロジェクトの外を指すので選べません。"
         )
         return found
     info = read_yaml(root / "dataset.yaml")
     if not isinstance(info, dict):
         found["reason"] = (
-            "学習のデータセットの dataset.yaml を読めません"
+            "学習のデータセットの dataset.yaml を読めません。"
         )
         return found
     if info.get("format_version") != 1:
         found["reason"] = (
-            "テスト用の分割を選べるのはバージョン 1 のデータセットだけです"
+            "テスト用の分割を選べるのはバージョン 1 のデータセットだけです。"
         )
         return found
 
@@ -288,13 +289,13 @@ def search_test_split(entry: dict[str, Any]) -> dict[str, Any]:
         test = {}
     file = test.get("file")
     if not isinstance(file, str) or not file:
-        found["reason"] = "学習のデータセットにテスト用の分割がありません"
+        found["reason"] = "学習のデータセットにテスト用の分割がありません。"
         return found
     relative = Path(file)
     if relative.is_absolute() or ".." in relative.parts or not inside(
         root / relative, root
     ) or not (root / relative).is_file():
-        found["reason"] = "テスト用の分割のファイルを読めません"
+        found["reason"] = "テスト用の分割のファイルを読めません。"
         return found
     rows = test.get("rows")
     counted = isinstance(rows, int) and not isinstance(rows, bool)
@@ -327,7 +328,7 @@ def split_source(entry: dict[str, Any], name: str) -> dict[str, str]:
     """
     # 画面からは名前だけ (場所は受け取らない)
     if name != TEST_SPLIT:
-        raise ValueError(f"選べる分割は {TEST_SPLIT} だけです")
+        raise ValueError(f"選べる分割は {TEST_SPLIT} だけです。")
     found = find_test_split(entry)
     if found["split"] is None:
         raise ValueError(str(found["reason"]))
@@ -369,21 +370,21 @@ def result_source(
     if isinstance(split, dict):
         if entry is None:
             raise ValueError(
-                "推論パッケージが登録されていないので, 記録した分割をその推論パッケージの実験から"
-                "バックテストできません"
+                "推論パッケージが登録されていないので、記録した分割をその推論パッケージの実験から"
+                "バックテストできません。"
             )
         found = find_test_split(entry)
         if found["split"] is None:
             raise ValueError(
                 "記録した分割のデータセットを推論パッケージの実験から見つけられません "
-                f"({found['reason']})"
+                f"({found['reason']})。"
             )
         if found["dataset"] != split.get("dataset") or (
             found["split"] != split.get("name")
         ):
             raise ValueError(
                 "推論パッケージの実験が指すデータセットが推論したときの分割の"
-                "データセットと違います. 分割を選んで推論し直してください"
+                "データセットと違います。分割を選んで推論し直してください。"
             )
         source: Union[Path, dict[str, str]] = {
             "dataset": str(found["dataset"]), "split": str(found["split"])
@@ -419,7 +420,7 @@ def find_test_split(entry: dict[str, Any]) -> dict[str, Any]:
         found = {
             "split": None, "dataset": None, "rows": None,
             "experiment": None,
-            "reason": f"学習のデータセットの場所をたどれません ({error})",
+            "reason": f"学習のデータセットの場所をたどれません ({inner(error)})。",
         }
 
     return found

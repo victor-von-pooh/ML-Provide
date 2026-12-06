@@ -12,6 +12,8 @@ import ml_quest
 import yaml
 from fastapi import HTTPException
 
+from ml_provide.sentences import inner
+
 # 問題の設定のファイルを読めないときの例外
 READ_ERRORS = (OSError, ValueError, yaml.YAMLError)
 
@@ -26,9 +28,9 @@ OUTPUTS = "outputs"
 
 # 一式を作った段が分からないときの文
 NO_PART = (
-    "段に分けた問題ですが, この推論パッケージがどの段の学習の結果から"
+    "段に分けた問題ですが、この推論パッケージがどの段の学習の結果から"
     "作られたか分かりません (段の学習のプロジェクトの実験から作った"
-    "推論パッケージだけをつなげます)"
+    "推論パッケージだけをつなげます)。"
 )
 
 # 問題の設定の欄を出さず, 問題の設定を読まない一式の種類 (雑音だけ,
@@ -92,13 +94,13 @@ def problem_file(text: str) -> Path:
         found = path.is_file()
     except (OSError, ValueError, RuntimeError) as error:
         raise HTTPException(
-            422, f"問題の場所として読めません: {error}"
+            422, f"問題の場所として読めません: {inner(error)}。"
         ) from error
     if not found:
-        raise HTTPException(404, f"問題 {path} が見つかりません")
+        raise HTTPException(404, f"問題 {path} が見つかりません。")
     if path.suffix.lower() not in SUFFIXES:
         raise HTTPException(
-            422, f"{path.name} は YAML のファイル (.yaml) ではありません"
+            422, f"{path.name} は YAML のファイル (.yaml) ではありません。"
         )
 
     return path
@@ -129,13 +131,13 @@ def read_problem(path: Path) -> dict[str, Any]:
         problem: dict[str, Any] = ml_quest.load_problem(path)
     except READ_ERRORS as error:
         raise HTTPException(
-            422, f"問題を読めません: {error}"
+            422, f"問題を読めません: {inner(error)}。"
         ) from error
     if not isinstance(problem.get("name"), str) or not problem.get(
         "created_at"
     ):
         raise HTTPException(
-            422, f"{path.name} は問題のファイルではありません"
+            422, f"{path.name} は問題のファイルではありません。"
         )
 
     return problem
@@ -255,21 +257,21 @@ def linked_guard(
         problem = bundle_problem(read_problem(path), entry)
     except HTTPException as error:
         return None, (
-            "つないだ問題を読めないので, ガードレール指標は数えていません "
-            f"({error.detail})"
+            "つないだ問題を読めないので、ガードレール指標は数えていません "
+            f"({inner(error.detail)})。"
         )
     created = entry.get("problem_created")
     if created and str(problem.get("created_at")) != created:
         return None, (
-            "つないだ問題のファイルが別の問題で上書きされているので, "
-            "ガードレール指標は数えていません"
+            "つないだ問題のファイルが別の問題で上書きされているので、"
+            "ガードレール指標は数えていません。"
         )
     try:
         name = ml_quest.active_value(problem, "issue.guard.name")
     except SHAPE_ERRORS:
         return None, (
-            "つないだ問題の形が崩れているので, ガードレール指標は数えて"
-            "いません"
+            "つないだ問題の形が崩れているので、ガードレール指標は数えて"
+            "いません。"
         )
     if not isinstance(name, str) or not name.strip():
         return None, None
@@ -280,9 +282,9 @@ def linked_guard(
     except SHAPE_ERRORS as error:
         raise HTTPException(
             400, f"つないだ問題のガードレール指標「{name.strip()}」を数える"
-            f"には, 問題を推論に渡せる形に直してください ({error}). "
-            "ガードレール指標を数えずにバックテストするなら, 推論パッケージの画面でつなぎを外して"
-            "ください"
+            f"には、問題を推論に渡せる形に直してください ({inner(error)})。"
+            "ガードレール指標を数えずにバックテストするなら、推論パッケージの画面でつなぎを外して"
+            "ください。"
         ) from error
     found = (stages.get("inference") or {}).get("guard")
     guard = found if isinstance(found, dict) else None

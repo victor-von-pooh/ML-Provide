@@ -36,6 +36,7 @@ from ml_provide.ready import FetchError, make_ready, preview_ready
 from ml_provide.reasons import read_input, row_reason
 from ml_provide.result_verdicts import result_origin
 from ml_provide.samples import write_samples
+from ml_provide.sentences import inner
 from ml_provide.splits import (
     find_test_split,
     result_source,
@@ -89,9 +90,9 @@ MAX_PROCEDURE_STEPS = 1000
 
 # 雑音だけの一式を作るときの形のエラーに添える案内
 NOISE_SHAPE_HINT = (
-    "ノイズだけの推論パッケージでは, 出力の形の欄の「1 件の形」が, モデルの定義の"
+    "ノイズだけの推論パッケージでは、出力の形の欄の「1 件の形」が、モデルの定義の"
     "手順の中身の入力の形 (先頭の件数の次元を除く) と合うかを見直して"
-    "ください"
+    "ください。"
 )
 
 # 雑音だけの一式を作るときに ML-Inference が確認で作る件数
@@ -135,8 +136,8 @@ MAX_CANDIDATES = 20
 
 # ランキングの一式だけに渡せる欄を, ほかの一式に渡したときの文
 RANK_ONLY = (
-    "利用者の並び, 並べる件数, 前に反応したアイテムの表, 正解の反応の表は, "
-    "ランキングの推論パッケージだけに渡せます"
+    "利用者の並び、並べる件数、前に反応したアイテムの表、正解の反応の表は、"
+    "ランキングの推論パッケージだけに渡せます。"
 )
 
 # 予測と判断の列 (予測誤差を分ける列にしない. 画面の結果の表の右に寄せる列
@@ -149,14 +150,14 @@ OWN_COLUMNS = frozenset({
 
 # 測り直す入力の無い結果の文
 REMEASURE_INPUT = (
-    "測り直すには, 目的変数の列がある入力のファイルの結果が必要です (書いた文"
-    "と何段も先の予測の結果は除く)"
+    "測り直すには、目的変数の列がある入力のファイルの結果が必要です (書いた文"
+    "と何段も先の予測の結果は除く)。"
 )
 
 # 分割の結果に列の重要度と 1 行の理由を求めたときの文
 SPLIT_UNEXPLAINED = (
-    "元のデータセットの分割の結果は前処理の前の列が無いので, 列の重要度と"
-    "行ごとの理由を求めません"
+    "元のデータセットの分割の結果は前処理の前の列が無いので、列の重要度と"
+    "行ごとの理由を求めません。"
 )
 
 # 推論のエラーとして画面に返す例外
@@ -348,7 +349,7 @@ def find_bundle(request: Request, bundle_id: str) -> dict[str, Any]:
     """
     entry = get_store(request).find(bundle_id)
     if entry is None:
-        raise HTTPException(404, f"推論パッケージ {bundle_id} が見つかりません")
+        raise HTTPException(404, f"推論パッケージ {bundle_id} が見つかりません。")
 
     return entry
 
@@ -489,15 +490,15 @@ def browse(path: str = "~") -> dict[str, Any]:
     # 隠しファイルを除いて, ディレクトリを先に名前の順で並べる
     target = Path(path).expanduser().resolve()
     if not target.exists():
-        raise HTTPException(404, f"フォルダ {target} が見つかりません")
+        raise HTTPException(404, f"フォルダ {target} が見つかりません。")
     if not target.is_dir():
-        raise HTTPException(404, f"{target} はフォルダではありません")
+        raise HTTPException(404, f"{target} はフォルダではありません。")
     try:
         children = sorted(
             target.iterdir(), key=lambda p: (not p.is_dir(), p.name.lower())
         )
     except PermissionError as error:
-        raise HTTPException(403, "読む権限がありません") from error
+        raise HTTPException(403, "読む権限がありません。") from error
     visible = [c for c in children if not c.name.startswith(".")]
     entries = []
     for child in visible[:1000]:
@@ -583,7 +584,7 @@ def problem_extra(
     note: Optional[str] = None
     if problem and len(problem) > MAX_PROBLEM_ID:
         # 長すぎる識別子も 422 にせず, つながずに登録して理由を返す
-        note = f"問題の識別子が長すぎます ({MAX_PROBLEM_ID} 文字まで)"
+        note = f"問題の識別子が長すぎます ({MAX_PROBLEM_ID} 文字まで)。"
     elif problem:
         from ml_provide.experiments import known_projects, origin_ids
         from ml_provide.problems import project_link
@@ -602,9 +603,9 @@ def problem_extra(
         if note is not None and not listed:
             # 理由の末尾の句点は 1 つにする
             note = (
-                f"{note.rstrip('.。 ')}. 出どころもこの問題の実験でないので, "
+                f"{note.rstrip('.。 ')}。出どころもこの問題の実験でないので、"
                 "この問題で絞った推論パッケージの一覧には出ません (「全ての推論パッケージを"
-                "出す」で出ます)"
+                "出す」で出ます)。"
             )
 
     return extra, note
@@ -693,13 +694,13 @@ def create_bundle(request: Request, body: BundleCreate) -> dict[str, Any]:
         raise HTTPException(
             400, f"1 件の形 {shape} が大きすぎます (確認で作る "
             f"{CHECK_SAMPLES} 件が値の数の上限 {MAX_SAMPLE_VALUES:,} を"
-            "超えます)"
+            "超えます)。"
         )
     # 手順の回数の上限 (作るときの確認と推論が長く止まらないように)
     steps = (body.procedure or {}).get("steps")
     if isinstance(steps, int) and steps > MAX_PROCEDURE_STEPS:
         raise HTTPException(
-            400, f"手順の回数は {MAX_PROCEDURE_STEPS:,} 回までです"
+            400, f"手順の回数は {MAX_PROCEDURE_STEPS:,} 回までです。"
         )
     store = get_store(request)
     bundle_id, place = store.new_bundle_dir()
@@ -881,7 +882,7 @@ def add_samples(request: Request) -> list[dict[str, Any]]:
             samples = write_samples(store.home / "samples")
         except Exception as error:
             raise HTTPException(
-                500, f"見本を作れませんでした: {error}"
+                500, f"見本を作れませんでした: {inner(error)}。"
             ) from error
         # 同じ場所か同じ名前の見本の登録は, 登録し直さない (保存場所を移した
         # 場合も重ねない)
@@ -1000,7 +1001,7 @@ def delete_bundle(request: Request, bundle_id: str) -> Response:
     """
     entry = get_store(request).find(bundle_id)
     if not get_store(request).remove(bundle_id):
-        raise HTTPException(404, f"推論パッケージ {bundle_id} が見つかりません")
+        raise HTTPException(404, f"推論パッケージ {bundle_id} が見つかりません。")
     # 覚えた一式 (組み立てたモデル, 説明, 警告) の手放し
     forget(str((entry or {}).get("path")))
     response = Response(status_code=204)
@@ -1032,12 +1033,12 @@ def text_frame(bundle: ml_inference.Bundle, texts: list[str]) -> pd.DataFrame:
     # 文の一式だけ
     column = bundle.dataset.info.get("text_column")
     if bundle.kind != "text" or not column:
-        raise HTTPException(400, "文を書いて推論できるのは文の推論パッケージだけです")
+        raise HTTPException(400, "文を書いて推論できるのは文の推論パッケージだけです。")
     kept = [text.strip() for text in texts if text.strip()]
     if not kept:
-        raise HTTPException(400, "文がありません")
+        raise HTTPException(400, "文がありません。")
     if len(kept) > MAX_TEXTS:
-        raise HTTPException(400, f"文は {MAX_TEXTS} 件までです")
+        raise HTTPException(400, f"文は {MAX_TEXTS} 件までです。")
     frame: pd.DataFrame = pd.DataFrame({column: kept})
 
     return frame
@@ -1067,7 +1068,7 @@ def sample_limit(shape: list[int]) -> int:
     if size > MAX_SAMPLE_VALUES:
         raise HTTPException(
             400, f"1 件の形 {shape} が大きすぎます (1 件の値の数 {size:,} "
-            f"が上限の {MAX_SAMPLE_VALUES:,} を超えます)"
+            f"が上限の {MAX_SAMPLE_VALUES:,} を超えます)。"
         )
     most = min(MAX_SAMPLES, MAX_SAMPLE_VALUES // size)
 
@@ -1102,23 +1103,23 @@ def noise_source(
     if not bundle.from_noise:
         raise HTTPException(
             400, "件数と種で推論できるのはデータセットが無い"
-            "ノイズだけの推論パッケージだけです"
+            "ノイズだけの推論パッケージだけです。"
         )
     if body.source or body.texts is not None:
         raise HTTPException(
-            400, "ノイズだけの推論パッケージはファイルや文を読みません. "
-            "件数と種を指定してください"
+            400, "ノイズだけの推論パッケージはファイルや文を読みません。"
+            "件数と種を指定してください。"
         )
     if body.count is None:
-        raise HTTPException(400, "作る件数を指定してください")
+        raise HTTPException(400, "作る件数を指定してください。")
 
     # 件数の上限 (始まりの雑音を全ての件の分を一度に作るため)
     shape = [int(v) for v in bundle.output_info.get("shape") or []]
     most = sample_limit(shape)
     if body.count > most:
         raise HTTPException(
-            400, f"1 件の形 {shape} では, 記憶に収まるように件数は "
-            f"{most} 件までです"
+            400, f"1 件の形 {shape} では、記憶に収まるように件数は "
+            f"{most} 件までです。"
         )
     source = {"count": body.count}
     if body.seed is not None:
@@ -1159,16 +1160,16 @@ def rank_table(
     path = Path(text).expanduser().resolve()
     if path.is_dir():
         raise HTTPException(
-            400, f"{what}には, フォルダでなくファイルを指定してください "
-            f"({path} はフォルダです)"
+            400, f"{what}には、フォルダでなくファイルを指定してください "
+            f"({path} はフォルダです)。"
         )
     if not path.is_file():
-        raise HTTPException(400, f"{what}のファイル {path} がありません")
+        raise HTTPException(400, f"{what}のファイル {path} がありません。")
     suffix = path.suffix.lower()
     if suffix not in RANK_TABLES:
         raise HTTPException(
-            400, f"{what}は CSV, TSV, Parquet のファイルにしてください "
-            f"(今は {path.name})"
+            400, f"{what}は CSV、TSV、Parquet のファイルにしてください "
+            f"(今は {path.name})。"
         )
     try:
         if suffix == ".parquet":
@@ -1180,11 +1181,11 @@ def rank_table(
             )
     except Exception as error:
         raise HTTPException(
-            400, f"{what}のファイル {path.name} を読めません: {error}"
+            400, f"{what}のファイル {path.name} を読めません: {inner(error)}。"
         ) from error
     if most is not None and len(frame) > most:
         raise HTTPException(
-            400, f"{what}は {most:,} 行までです (今は {len(frame):,} 行)"
+            400, f"{what}は {most:,} 行までです (今は {len(frame):,} 行)。"
         )
     table = (path, frame)
 
@@ -1231,12 +1232,12 @@ def rank_request(
         body.seed is not None
     ):
         raise HTTPException(
-            400, "ランキングの推論パッケージには, 利用者を書くか, 利用者の列がある表の"
-            "ファイルを渡してください (文, 件数, 種は使いません)"
+            400, "ランキングの推論パッケージには、利用者を書くか、利用者の列がある表の"
+            "ファイルを渡してください (文、件数、種は使いません)。"
         )
     if body.options:
         raise HTTPException(
-            400, "ランキングの推論パッケージでは読み込みの設定を使えません"
+            400, "ランキングの推論パッケージでは読み込みの設定を使えません。"
         )
 
     # 書いた利用者 (空の行は除く) か, 利用者の列を持つ表
@@ -1244,27 +1245,27 @@ def rank_request(
     path: Optional[Path] = None
     if body.users is not None and body.source:
         raise HTTPException(
-            400, "利用者は書くか表のファイルかのどちらかで渡してください"
+            400, "利用者は書くか表のファイルかのどちらかで渡してください。"
         )
     if body.users is not None:
         source: Any = [user.strip() for user in body.users if user.strip()]
         if not source:
-            raise HTTPException(400, "利用者がありません")
+            raise HTTPException(400, "利用者がありません。")
         count = len(source)
     elif body.source:
         path, source = rank_table(body.source, "利用者の表")
         if column not in source.columns:
             raise HTTPException(
                 400, f"利用者の表に利用者の列 {column} がありません (列: "
-                f"{', '.join(map(str, source.columns))})"
+                f"{'、'.join(map(str, source.columns))})。"
             )
         count = len(source)
     else:
         raise HTTPException(
-            400, "利用者を書くか, 利用者の表のファイルを指定してください"
+            400, "利用者を書くか、利用者の表のファイルを指定してください。"
         )
     if count > MAX_TEXTS:
-        raise HTTPException(400, f"利用者は 1 回に {MAX_TEXTS:,} 人までです")
+        raise HTTPException(400, f"利用者は 1 回に {MAX_TEXTS:,} 人までです。")
 
     # 件数 (省くと一式の rank.k) と, 書く表の行の上限
     k = int(bundle.info["rank"]["k"]) if body.k is None else body.k
@@ -1272,13 +1273,13 @@ def rank_request(
         1 <= k <= MAX_RANK_K
     ):
         raise HTTPException(
-            400, f"並べる件数は 1 から {MAX_RANK_K} の整数にしてください"
+            400, f"並べる件数は 1 から {MAX_RANK_K} の整数にしてください。"
         )
     rows = count * min(k, int(bundle.info["rank"]["items"]))
     if rows > MAX_RANK_ROWS:
         raise HTTPException(
-            400, f"利用者 {count:,} 人に {k} 件ずつでは, 表が "
-            f"{MAX_RANK_ROWS:,} 行を超えます. 利用者か件数を減らしてください"
+            400, f"利用者 {count:,} 人に {k} 件ずつでは、表が "
+            f"{MAX_RANK_ROWS:,} 行を超えます。利用者か件数を減らしてください。"
         )
     seen = rank_table(
         body.seen, "前に反応したアイテムの表", MAX_REACTION_ROWS
@@ -1456,7 +1457,7 @@ def predict(
         noise or body.k is not None or any(v is not None for v in others)
     ):
         raise HTTPException(
-            400, "分割と, ファイル, 文, 件数, 利用者は一緒に渡せません"
+            400, "分割と、ファイル、文、件数、利用者は一緒に渡せません。"
         )
     ranked: dict[str, Any] = (
         {} if body.split is not None else rank_request(bundle, body)
@@ -1482,10 +1483,10 @@ def predict(
     elif body.source:
         source = Path(body.source).expanduser().resolve()
         if not source.exists():
-            raise HTTPException(400, f"{source} がありません")
+            raise HTTPException(400, f"{source} がありません。")
         described = str(source)
     else:
-        raise HTTPException(400, "推論するファイルか文を指定してください")
+        raise HTTPException(400, "推論するファイルか文を指定してください。")
 
     # 推論と結論 (1 つずつ)
     with PREDICT_LOCK:
@@ -1669,9 +1670,9 @@ def anomaly_decision(
     given = any(v is not None for v in (body.rules or {}).values())
     if given or body.forecast:
         raise HTTPException(
-            400, "異常スコアの推論パッケージには, 結論の決め方と何段も先の予測を"
-            "使えません. 意思決定は振り分け ({type: triage, capacity}) だけ"
-            "です"
+            400, "異常スコアの推論パッケージには、結論の決め方と何段も先の予測を"
+            "使えません。意思決定は振り分け ({type: triage, capacity}) だけ"
+            "です。"
         )
     decision = body.decision
     found = bundle.info.get("decision") if decision is None else decision
@@ -1683,7 +1684,7 @@ def anomaly_decision(
     ):
         raise HTTPException(
             400, f"人の確認に回す件数の上限は {MAX_CAPACITY} 件までに"
-            f"してください (今は {capacity} 件)"
+            f"してください (今は {capacity} 件)。"
         )
 
     return decision
@@ -1718,9 +1719,9 @@ def uplift_decision(
     given = any(v is not None for v in (body.rules or {}).values())
     if given or body.forecast:
         raise HTTPException(
-            400, "効果の推論パッケージには, 結論の決め方と何段も先の予測を使えません. "
+            400, "効果の推論パッケージには、結論の決め方と何段も先の予測を使えません。"
             "意思決定は効果の上位から配る判断 ({type: treat, budget}) だけ"
-            "です"
+            "です。"
         )
     decision = body.decision
     found = bundle.info.get("decision") if decision is None else decision
@@ -1730,7 +1731,7 @@ def uplift_decision(
     ):
         raise HTTPException(
             400, f"配る数の上限は {MAX_BUDGET:,} 件までにしてください (今は "
-            f"{budget:,} 件)"
+            f"{budget:,} 件)。"
         )
 
     return decision
@@ -1765,9 +1766,9 @@ def price_decision(
     given = any(v is not None for v in (body.rules or {}).values())
     if given or body.forecast:
         raise HTTPException(
-            400, "値段の推論パッケージには, 結論の決め方と何段も先の予測を使えません. "
+            400, "値段の推論パッケージには、結論の決め方と何段も先の予測を使えません。"
             "意思決定は上限の中で利益が最も大きい値段を選ぶ判断 ({type: "
-            "price, candidates, max_change}) だけです"
+            "price、candidates、max_change}) だけです。"
         )
     decision = body.decision
     found = bundle.info.get("decision") if decision is None else decision
@@ -1777,7 +1778,7 @@ def price_decision(
     if isinstance(candidates, list) and len(candidates) > MAX_CANDIDATES:
         raise HTTPException(
             400, f"値段の候補は {MAX_CANDIDATES} 個までにしてください (今は "
-            f"{len(candidates):,} 個)"
+            f"{len(candidates):,} 個)。"
         )
 
     return decision
@@ -1861,13 +1862,13 @@ def search_decision(
             or body.seed is not None or body.options or given
             or body.decision or body.forecast):
         raise HTTPException(
-            400, "検索の推論パッケージには, クエリの写真のファイルかフォルダと返す"
-            "件数だけを渡してください (文, 件数と種, 読み込みの設定, 結論の"
-            "決め方, 意思決定, 何段も先の予測は使いません)"
+            400, "検索の推論パッケージには、クエリの写真のファイルかフォルダと返す"
+            "件数だけを渡してください (文、件数と種、読み込みの設定、結論の"
+            "決め方、意思決定、何段も先の予測は使いません)。"
         )
     if not body.source:
         raise HTTPException(
-            400, "クエリの写真のファイルかフォルダを指定してください"
+            400, "クエリの写真のファイルかフォルダを指定してください。"
         )
 
     # 件数 (省くと一式の search.k) と, 書く表の行の上限
@@ -1877,7 +1878,7 @@ def search_decision(
         1 <= k <= MAX_RANK_K
     ):
         raise HTTPException(
-            400, f"返す件数は 1 から {MAX_RANK_K} の整数にしてください"
+            400, f"返す件数は 1 から {MAX_RANK_K} の整数にしてください。"
         )
     # (ディレクトリのファイルは上限を 1 つ超えたところで数えるのをやめる)
     place = Path(body.source).expanduser()
@@ -1887,12 +1888,12 @@ def search_decision(
     if count > MAX_TEXTS:
         raise HTTPException(
             400, f"クエリの写真は 1 回に {MAX_TEXTS:,} 枚までです (今は "
-            f"{count:,} 個のファイル)"
+            f"{count:,} 個のファイル)。"
         )
     if count * min(k, int(search["items"])) > MAX_RANK_ROWS:
         raise HTTPException(
-            400, f"クエリの写真 {count:,} 枚に {k} 件ずつでは, 表が "
-            f"{MAX_RANK_ROWS:,} 行を超えます. 写真か件数を減らしてください"
+            400, f"クエリの写真 {count:,} 枚に {k} 件ずつでは、表が "
+            f"{MAX_RANK_ROWS:,} 行を超えます。写真か件数を減らしてください。"
         )
     decision = {"type": "search", "k": k}
 
@@ -1961,9 +1962,9 @@ def demand_decision(body: PredictRequest) -> Optional[dict[str, Any]]:
     given = any(v is not None for v in (body.rules or {}).values())
     if given or body.forecast:
         raise HTTPException(
-            400, "需要の推論パッケージには, 結論の決め方と何段も先の予測を使えません. "
+            400, "需要の推論パッケージには、結論の決め方と何段も先の予測を使えません。"
             "意思決定は水準 τ の分位点から在庫を引いて発注する判断 ({type: "
-            "order, shortage_cost, holding_cost, max_order}) だけです"
+            "order、shortage_cost、holding_cost、max_order}) だけです。"
         )
 
     return body.decision
@@ -2310,9 +2311,9 @@ def column_only(form: Any) -> str:
         断る文
     """
     message = (
-        f"出力の形が {form} の推論パッケージ (列の出力でない推論パッケージ) の結果には, 結論の"
-        "決め方, 意思決定, 何段も先の予測, 列の重要度, バックテスト, 予測誤差の"
-        "測り直しを使えません. 結論は件数だけです"
+        f"出力の形が {form} の推論パッケージ (列の出力でない推論パッケージ) の結果には、結論の"
+        "決め方、意思決定、何段も先の予測、列の重要度、バックテスト、予測誤差の"
+        "測り直しを使えません。結論は件数だけです。"
     )
 
     return message
@@ -2463,7 +2464,7 @@ def read_meta(place: Path) -> dict[str, Any]:
     """
     meta = yaml.safe_load((place / "result.yaml").read_text(encoding="utf-8"))
     if not isinstance(meta, dict):
-        raise ValueError(f"{place.name} の result.yaml が壊れています")
+        raise ValueError(f"{place.name} の result.yaml が壊れています。")
     # 知らない新しいバージョンの結果は読み違えずに停止
     version = meta.get("format_version")
     version = 1 if version is None else version
@@ -2471,8 +2472,8 @@ def read_meta(place: Path) -> dict[str, Any]:
     if not isinstance(version, int) or version > newest:
         raise NewerResult(
             f"format_version {version} の結果は推論の段階の ML-Inference "
-            f"(結果の形のバージョン {newest} まで) では読めません. "
-            "推論の段階の ML-Inference を新しくしてください"
+            f"(結果の形のバージョン {newest} まで) では読めません。"
+            "推論の段階の ML-Inference を新しくしてください。"
         )
 
     return meta
@@ -2725,7 +2726,7 @@ def find_result_meta(
     """
     place = get_store(request).result_dir(result_id)
     if place is None:
-        raise HTTPException(404, f"結果 {result_id} が見つかりません")
+        raise HTTPException(404, f"結果 {result_id} が見つかりません。")
     try:
         meta = read_meta(place)
     except NewerResult as error:
@@ -2931,16 +2932,16 @@ def comparison(metas: list[dict[str, Any]]) -> dict[str, Any]:
     if any(clusters) and not grouping:
         reasons.append(
             "グループ分けの結果と他の結果は比べられません (グループの要約と判断の内訳で"
-            "結論の形が違うため)"
+            "結論の形が違うため)。"
         )
     if not all(is_column(m) or is_cluster(m) for m in metas):
         reasons.append(
             "列の出力でない推論パッケージの結果は比べられません (判断の内訳と意思決定が"
-            "無いため)"
+            "無いため)。"
         )
     if len({str(m.get("task")) for m in metas}) > 1:
         reasons.append(
-            "タスクの違う結果は比べられません (判断の内訳と得の意味が違うため)"
+            "タスクの違う結果は比べられません (判断の内訳と得の意味が違うため)。"
         )
     if grouping:
         # 群の情報 (grouping) を残す前の結果は, 群の数, 群を作る列,
@@ -2950,19 +2951,19 @@ def comparison(metas: list[dict[str, Any]]) -> dict[str, Any]:
         if not all(has_grouping(m) for m in metas):
             reasons.append(
                 "グループの情報が無い古いグループ分けの結果は比べられません "
-                "(推論し直すと比べられます)"
+                "(推論し直すと比べられます)。"
             )
         elif "bundle" not in basis or not same_grouping(metas):
             reasons.append(
                 "違うグループ分けの推論パッケージの結果は比べられません (グループの番号とグループを作る"
-                "列の意味が推論パッケージごとに違うため). 同じグループ分けの推論パッケージの結果を"
-                "選んでください"
+                "列の意味が推論パッケージごとに違うため)。同じグループ分けの推論パッケージの結果を"
+                "選んでください。"
             )
     elif not basis:
         reasons.append(
             "推論パッケージも入力も違う結果は比べられません (違いが推論パッケージによるものか"
-            "入力によるものかを分けられないため). 同じ推論パッケージか同じ入力の"
-            "ファイルの結果を選んでください"
+            "入力によるものかを分けられないため)。同じ推論パッケージか同じ入力の"
+            "ファイルの結果を選んでください。"
         )
     found = {"basis": basis, "reasons": reasons, "grouping": grouping}
 
@@ -2999,16 +3000,16 @@ def compare_results(
     # 結果の読み込みは 1 つの結果の画面と同じ (表は読まない. result.yaml
     # は 1 つにつき 1 回)
     if len(ids) > MAX_COMPARE_IDS:
-        raise HTTPException(400, "選んだ結果の id が長すぎます")
+        raise HTTPException(400, "選んだ結果の id が長すぎます。")
     chosen = [part.strip() for part in ids.split(",") if part.strip()]
     if len(chosen) < 2:
-        raise HTTPException(400, "比べる結果を 2 つ以上選んでください")
+        raise HTTPException(400, "比べる結果を 2 つ以上選んでください。")
     if len(chosen) > MAX_COMPARE:
         raise HTTPException(
-            400, f"一度に比べられる結果は {MAX_COMPARE} つまでです"
+            400, f"一度に比べられる結果は {MAX_COMPARE} つまでです。"
         )
     if len(set(chosen)) < len(chosen):
-        raise HTTPException(400, "同じ結果を 2 度選んでいます")
+        raise HTTPException(400, "同じ結果を 2 度選んでいます。")
     found_metas = [
         find_result_meta(request, result_id) for result_id in chosen
     ]
@@ -3102,11 +3103,11 @@ def get_rows(
     place = find_result(request, result_id)
     meta = read_meta(place)
     if group is not None and meta.get("output_form") != "cluster":
-        raise HTTPException(400, "グループで絞れるのはグループ分けの結果だけです")
+        raise HTTPException(400, "グループで絞れるのはグループ分けの結果だけです。")
     if far is not None and not has_far(meta):
         raise HTTPException(
             400, "遠さで絞れるのはグループの中心から遠い行の上限があるグループ分けの"
-            "結果だけです"
+            "結果だけです。"
         )
     frame = read_frame(place, meta)
     if "index" in frame.columns:
@@ -3169,11 +3170,11 @@ def get_representatives(
     place = find_result(request, result_id)
     meta = read_meta(place)
     if meta.get("output_form") != "cluster":
-        raise HTTPException(400, "代表の行はグループ分けの結果だけで求めます")
+        raise HTTPException(400, "代表の行はグループ分けの結果だけで求めます。")
     entry = get_store(request).find(str(meta.get("bundle_id")))
     if entry is None:
         raise HTTPException(
-            400, "推論パッケージが登録されていないので, 代表の行の件数を変えられません"
+            400, "推論パッケージが登録されていないので、代表の行の件数を変えられません。"
         )
     try:
         bundle = open_bundle(str(entry["path"]))
@@ -3218,25 +3219,25 @@ def artifact_file(place: Path, row: int) -> Path:
     # 配列の記録の無い結果 (バージョン 1) は読まずに断り, 他は read_result で
     # バージョンを確かめ, artifact_path で結果の中に解決
     if not (read_meta(place).get("artifacts") or {}).get("form"):
-        raise HTTPException(404, "この結果には配列の出力がありません")
+        raise HTTPException(404, "この結果には配列の出力がありません。")
     try:
         result = ml_inference.read_result(place)
     except (OSError, ValueError, yaml.YAMLError) as error:
         raise HTTPException(400, str(error)) from error
     frame = result["frame"]
     if "artifact" not in frame.columns:
-        raise HTTPException(404, "この結果には配列の出力がありません")
+        raise HTTPException(404, "この結果には配列の出力がありません。")
     if row >= len(frame):
-        raise HTTPException(404, f"行 {row} が見つかりません")
+        raise HTTPException(404, f"行 {row} が見つかりません。")
     relative = str(frame["artifact"].iloc[row] or "")
     if not relative:
-        raise HTTPException(404, "この行は推論していないので配列がありません")
+        raise HTTPException(404, "この行は推論していないので配列がありません。")
     try:
         path: Path = ml_inference.artifact_path(place, relative)
     except ValueError as error:
         raise HTTPException(400, str(error)) from error
     if not path.is_file():
-        raise HTTPException(404, f"ファイル {relative} が見つかりません")
+        raise HTTPException(404, f"ファイル {relative} が見つかりません。")
 
     return path
 
@@ -3271,20 +3272,20 @@ def get_artifact(
         try:
             array = np.load(path, mmap_mode="r", allow_pickle=False)
         except (OSError, ValueError) as error:
-            raise HTTPException(400, f"配列を読めません: {error}") from error
+            raise HTTPException(400, f"配列を読めません: {inner(error)}。") from error
         problem = dtype_problem(array)
         if problem is not None:
             raise HTTPException(400, problem)
         if array.size > PREVIEW_LIMIT:
             raise HTTPException(
-                400, f"配列が大きい ({array.size:,} 個の値) ので見せません. "
-                ".npy を落として見てください"
+                400, f"配列が大きい ({array.size:,} 個の値) ので見せません。"
+                ".npy を落として見てください。"
             )
         try:
             shown = array_preview(array, form)
         except (ValueError, TypeError) as error:
             raise HTTPException(
-                400, f"配列を見せる形にできません: {error}"
+                400, f"配列を見せる形にできません: {inner(error)}。"
             ) from error
     preview = {"row": row, "file": path.name, **shown}
 
@@ -3394,18 +3395,18 @@ def explain_result(request: Request, result_id: str) -> dict[str, Any]:
     if meta.get("forecast"):
         raise HTTPException(
             400, "何段も先の予測の結果は列の重要度を求めません (並べ替えて"
-            "推論し直すのは 1 つ先の予測のため)"
+            "推論し直すのは 1 つ先の予測のため)。"
         )
     if meta.get("split"):
         raise HTTPException(400, SPLIT_UNEXPLAINED)
     entry = get_store(request).find(str(meta.get("bundle_id")))
     if entry is None:
-        raise HTTPException(400, "推論パッケージが登録されていないので求められません")
+        raise HTTPException(400, "推論パッケージが登録されていないので求められません。")
     source = meta.get("source_path")
     if not source or not Path(source).exists():
         raise HTTPException(
             400, "入力のファイルが無いので求められません (書いた文の結果は"
-            "求めません). 入力のファイルを選んで推論し直してください"
+            "求めません)。入力のファイルを選んで推論し直してください。"
         )
 
     # 推論を繰り返すので, 推論と同じく 1 つずつ
@@ -3460,12 +3461,12 @@ def explain_row(
     refuse_chain(meta)
     if meta.get("kind") not in ("table", "timeseries"):
         raise HTTPException(
-            400, "行ごとの理由は表と時系列の推論パッケージの結果だけで求めます"
+            400, "行ごとの理由は表と時系列の推論パッケージの結果だけで求めます。"
         )
     if meta.get("forecast"):
         raise HTTPException(
             400, "何段も先の予測の結果は行ごとの理由を求めません (並べ替えて"
-            "推論し直すのは 1 つ先の予測のため)"
+            "推論し直すのは 1 つ先の予測のため)。"
         )
     if meta.get("split"):
         raise HTTPException(400, SPLIT_UNEXPLAINED)
@@ -3473,13 +3474,13 @@ def explain_row(
     if not source or not Path(source).exists():
         raise HTTPException(
             400, "入力のファイルが無いので求められません (書いた文の結果は"
-            "求めません). 入力のファイルを選んで推論し直してください"
+            "求めません)。入力のファイルを選んで推論し直してください。"
         )
     frame = read_frame(place, meta)
     if row >= len(frame):
-        raise HTTPException(404, f"行 {row} が見つかりません")
+        raise HTTPException(404, f"行 {row} が見つかりません。")
     if frame["status"].iloc[row] != ml_inference.OK:
-        raise HTTPException(400, "予測しなかった行の理由は求めません")
+        raise HTTPException(400, "予測しなかった行の理由は求めません。")
     bundle = result_bundle(request, meta)
 
     # 推論を繰り返すので, 推論と同じく 1 つずつ
@@ -3488,8 +3489,8 @@ def explain_row(
             given = read_input(bundle, Path(source), meta.get("options"))
             if len(given) != len(frame):
                 raise ValueError(
-                    "入力のファイルの行の数が推論したときと違うので, 行を"
-                    "合わせられません. 推論し直してください"
+                    "入力のファイルの行の数が推論したときと違うので、行を"
+                    "合わせられません。推論し直してください。"
                 )
             reason = row_reason(bundle, given, row)
         except (OSError, *USER_ERRORS) as error:
@@ -3523,7 +3524,7 @@ def result_bundle(
     """
     entry = get_store(request).find(str(meta.get("bundle_id")))
     if entry is None:
-        raise HTTPException(400, "推論パッケージが登録されていないので決められません")
+        raise HTTPException(400, "推論パッケージが登録されていないので決められません。")
     try:
         bundle = open_bundle(str(entry["path"]))
     except (OSError, *USER_ERRORS) as error:
@@ -3610,9 +3611,9 @@ def check_guard_kind(
     )
     raise HTTPException(
         400, f"問題のガードレール指標「{(guard or {}).get('name')}」が数える量"
-        f" ({described}) はこの結果の意思決定の型では数えられません. "
-        "意思決定の型を問題に合わせて決め直すか, 問題の守る"
-        "指標を選び直してください"
+        f" ({described}) はこの結果の意思決定の型では数えられません。"
+        "意思決定の型を問題に合わせて決め直すか、問題の守る"
+        "指標を選び直してください。"
     )
 
 
@@ -3649,7 +3650,7 @@ def backtest_result(request: Request, result_id: str) -> dict[str, Any]:
     refuse_chain(meta)
     decided = meta.get("decision") or {}
     if not decided.get("decision"):
-        raise HTTPException(400, "先に意思決定の決め方を選んでください")
+        raise HTTPException(400, "先に意思決定の決め方を選んでください。")
     try:
         source = result_source(
             meta, get_store(request).find(str(meta.get("bundle_id")))
@@ -3658,8 +3659,8 @@ def backtest_result(request: Request, result_id: str) -> dict[str, Any]:
         raise HTTPException(400, str(error)) from error
     if source is None or meta.get("forecast"):
         raise HTTPException(
-            400, "バックテストするには, 目的変数の列がある入力のファイルの結果が"
-            "必要です (書いた文と何段も先の予測の結果は除く)"
+            400, "バックテストするには、目的変数の列がある入力のファイルの結果が"
+            "必要です (書いた文と何段も先の予測の結果は除く)。"
         )
     bundle = result_bundle(request, meta)
     entry = get_store(request).find(str(meta.get("bundle_id"))) or {}
@@ -3682,8 +3683,8 @@ def backtest_result(request: Request, result_id: str) -> dict[str, Any]:
         now = (meta.get("decision") or {}).get("decision")
         if now != decided["decision"]:
             raise HTTPException(
-                409, "バックテストしている間に意思決定が変わりました. もう一度"
-                "バックテストしてください"
+                409, "バックテストしている間に意思決定が変わりました。もう一度"
+                "バックテストしてください。"
             )
         meta["backtest"] = replay
         write_meta(place, meta)
@@ -3727,8 +3728,8 @@ def remeasure_result(
         body.groups in OWN_COLUMNS or body.groups.startswith("p:")
     ):
         raise HTTPException(
-            400, f"groups の列 {body.groups} は予測か判断か確率の列なので, "
-            "予測誤差を分けられません (入力の列を選んでください)"
+            400, f"groups の列 {body.groups} は予測か判断か確率の列なので、"
+            "予測誤差を分けられません (入力の列を選んでください)。"
         )
 
     # 入力のファイルと一式の場所 (覚えた一式は書き換えず, 読み直させる)
@@ -3745,7 +3746,7 @@ def remeasure_result(
         # 登録は鍵の中で読み直し (同時の保存で二重にコピーしないように)
         entry = store.find(str(meta.get("bundle_id")))
         if entry is None:
-            raise HTTPException(400, "推論パッケージが登録されていないので測り直せません")
+            raise HTTPException(400, "推論パッケージが登録されていないので測り直せません。")
         # 分割は一式の実験から見つけ直し, 記録と同じときだけ読む
         try:
             source = result_source(meta, entry)
@@ -3780,8 +3781,8 @@ def remeasure_result(
     view["copied_to"] = str(copied) if copied else None
     if copied:
         view["sentences"] = [
-            "学習の実験の中の推論パッケージは書き換えず, 推論の段階の保存先にコピーして"
-            "から反映しました (この推論パッケージの登録はコピーした方を指します)",
+            "学習の実験の中の推論パッケージは書き換えず、推論の段階の保存先にコピーして"
+            "から反映しました (この推論パッケージの登録はコピーした方を指します)。",
             *view["sentences"],
         ]
 

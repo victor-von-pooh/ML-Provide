@@ -29,6 +29,7 @@ from ml_provide.problem_files import (
     stored_id,
     uses_problem,
 )
+from ml_provide.sentences import inner
 from ml_provide.units import unit_hint
 
 LOGGER = logging.getLogger(__name__)
@@ -51,7 +52,7 @@ KIND_NAMES: dict[str, str] = {
 class ProblemLink(BaseModel):
     path: Optional[str] = Field(
         default=None,
-        description="problem.yaml か, それが入ったディレクトリ (空で外す)"
+        description="problem.yaml か、それが入ったディレクトリ (空で外す)"
     )
 
 
@@ -74,7 +75,7 @@ def version_of(path: Path) -> str:
         version = hashlib.sha256(path.read_bytes()).hexdigest()
     except OSError as error:
         raise HTTPException(
-            422, f"問題を読めません: {error}"
+            422, f"問題を読めません: {inner(error)}。"
         ) from error
 
     return version
@@ -157,23 +158,23 @@ def origin_hint(
     if origin is None:
         hint = (
             str(copy),
-            "この問題には元の場所がありません (origin が無い). コピーの場合は"
-            ", 問題の設定の段階で直した損得は届かないので, 元があれば元を"
-            "つないでください"
+            "この問題には元の場所がありません (origin が無い)。コピーの場合は"
+            "、問題の設定の段階で直した損得は届かないので、元があれば元を"
+            "つないでください。"
         )
         return hint
     if Path(origin) != copy and is_usable(Path(origin), kind):
         hint = (
             origin,
-            f"学習の時点のコピー ({copy}) が指す元の問題です. "
-            "問題の設定の段階で直した損得が推論に届きます"
+            f"学習の時点のコピー ({copy}) が指す元の問題です。"
+            "問題の設定の段階で直した損得が推論に届きます。"
         )
         return hint
     hint = (
         str(copy),
-        f"コピーが指す元の問題 ({origin}) が無いか推論に渡せないので, "
-        "学習の時点のコピーを候補にしました. 問題の設定の段階で直した損得は"
-        "届きません"
+        f"コピーが指す元の問題 ({origin}) が無いか推論に渡せないので、"
+        "学習の時点のコピーを候補にしました。問題の設定の段階で直した損得は"
+        "届きません。"
     )
 
     return hint
@@ -372,8 +373,8 @@ def issues_of(
     bundle_target = bundle.dataset.info.get("target")
     if target and bundle_target and target != bundle_target:
         issues.append(
-            f"問題の目的変数の列 {target} と, 推論パッケージの目的変数の列 "
-            f"{bundle_target} が違います (別の問題かもしれません)"
+            f"問題の目的変数の列 {target} と、推論パッケージの目的変数の列 "
+            f"{bundle_target} が違います (別の問題かもしれません)。"
         )
     # 「データに無い」の知らせは列が全て分かる場合だけ (説明とレシピから
     # 集めた列では, 自動で見つけた列を誤って無いと知らせるため)
@@ -381,7 +382,7 @@ def issues_of(
     columns = known if complete else None
     if decision:
         issues += [
-            f"意思決定: {message}" for message in
+            f"意思決定: {inner(message)}。" for message in
             ml_inference.check_decision(
                 decision, bundle, columns, with_current=False
             )
@@ -392,12 +393,12 @@ def issues_of(
     rule = (decision or {}).get("current")
     if isinstance(rule, dict) and columns:
         issues += [
-            f"今のやり方: {message}" for message in
+            f"今のやり方: {inner(message)}。" for message in
             ml_inference.check_baseline(rule, columns)
             if "データにありません" in message
         ]
     issues += [
-        f"結論の決め方: {message}" for message in
+        f"結論の決め方: {inner(message)}。" for message in
         ml_inference.check_rules(conclusion, bundle.task, bundle.classes)
     ]
 
@@ -406,7 +407,7 @@ def issues_of(
     if columns and isinstance(group, str) and group not in columns:
         issues.append(
             f"結論の決め方: まとめる列 {group} が推論パッケージの学習のデータに"
-            "ありません (このままでは推論がエラーになります)"
+            "ありません (このままでは推論がエラーになります)。"
         )
 
     return issues
@@ -491,8 +492,8 @@ def with_baseline(
         rule["time"] = fallback_time
     else:
         notes.append(
-            "今のやり方 (k 期前と平均) は時刻の列で数えるので, 問題にも"
-            "推論パッケージの過去の値の手順にも時刻の列が無いと, バックテストで比べません"
+            "今のやり方 (k 期前と平均) は時刻の列で数えるので、問題にも"
+            "推論パッケージの過去の値の手順にも時刻の列が無いと、バックテストで比べません。"
         )
         result = (decision, notes)
         return result
@@ -573,8 +574,8 @@ def ready_issues(
             )
         if want != have:
             issues.append(
-                f"既製のモデル: 問題の{label} {want} と, 推論パッケージの{label} "
-                f"{have} が違います"
+                f"既製のモデル: 問題の{label} {want} と、推論パッケージの{label} "
+                f"{have} が違います。"
             )
 
     # 重みのハッシュ値 (一式が読んだ重みのハッシュ値と. どちらも小文字に
@@ -588,14 +589,14 @@ def ready_issues(
         return issues
     if have is None:
         issues.append(
-            "既製のモデル: 推論パッケージに重みのハッシュ値の記録が無いので, 問題の重み"
-            "のハッシュ値を確認できません"
+            "既製のモデル: 推論パッケージに重みのハッシュ値の記録が無いので、問題の重み"
+            "のハッシュ値を確認できません。"
         )
     elif want.strip().lower() != have.strip().lower():
         issues.append(
             f"既製のモデル: 問題の重みのハッシュ値 {want.strip()[:12]}… "
-            f"と, 推論パッケージが読んだ重みのハッシュ値 {have.strip()[:12]}… が違います"
-            " (別の重みかもしれません)"
+            f"と、推論パッケージが読んだ重みのハッシュ値 {have.strip()[:12]}… が違います"
+            " (別の重みかもしれません)。"
         )
 
     return issues
@@ -635,9 +636,9 @@ def ready_view(
             "conclusion": dict(bundle.info.get("conclusion") or {}),
             "basis": None, "issues": [],
             "text": (
-                "この問題の作り方は既製のモデルをそのままではないので, "
-                "既製のモデルの推論パッケージには使いません. 結論の決め方は推論パッケージの既定値"
-                "のままです"
+                "この問題の作り方は既製のモデルをそのままではないので、"
+                "既製のモデルの推論パッケージには使いません。結論の決め方は推論パッケージの既定値"
+                "のままです。"
             ),
         }
         return view
@@ -645,11 +646,11 @@ def ready_view(
         "handled": True, "decision": None, "conclusion": conclusion,
         "basis": None,
         "text": (
-            "既製のモデルの推論パッケージは意思決定を使えないので, 問題の意思決定"
-            "は使いません. 結論の決め方は問題の値を既定にします"
+            "既製のモデルの推論パッケージは意思決定を使えないので、問題の意思決定"
+            "は使いません。結論の決め方は問題の値を既定にします。"
         ),
         "issues": ready_issues(bundle, planned) + [
-            f"結論の決め方: {message}" for message in
+            f"結論の決め方: {inner(message)}。" for message in
             ml_inference.check_rules(conclusion, bundle.task, bundle.classes)
         ],
     }
@@ -794,7 +795,7 @@ def part_name(part: dict[str, Any]) -> str:
     name = ROLE_NAMES.get(str(role), str(role))
     kind = part.get("target_kind")
     if kind:
-        name += f", 正解の種類は{KIND_NAMES.get(str(kind), str(kind))}"
+        name += f"、正解の種類は{KIND_NAMES.get(str(kind), str(kind))}"
 
     return name
 
@@ -845,12 +846,12 @@ def linked_view(
         handled = is_column_part(problem)
     except SHAPE_ERRORS as error:
         raise HTTPException(
-            422, f"問題を推論に渡せません: {error}"
+            422, f"問題を推論に渡せません: {inner(error)}。"
         ) from error
     try:
         bundle = read_bundle(str(entry["path"]))
     except Exception as error:
-        message = unit_hint(error) or f"推論パッケージを読めません: {error}"
+        message = unit_hint(error) or f"推論パッケージを読めません: {inner(error)}。"
         raise HTTPException(422, message) from error
 
     # 既製のモデルの一式は結論の決め方だけ
@@ -883,8 +884,8 @@ def linked_view(
     }
     if not handled:
         text = (
-            f"この問題の役割 ({role}) の推論の結論はまだ扱いません. "
-            "意思決定と結論の決め方は推論パッケージの既定値のままです"
+            f"この問題の役割 ({role}) の推論の結論はまだ扱いません。"
+            "意思決定と結論の決め方は推論パッケージの既定値のままです。"
         )
     elif decision:
         text = decision_text(decision)
@@ -1033,7 +1034,7 @@ def problem_state(
         if created and str(problem.get("created_at")) != created:
             raise HTTPException(
                 422, f"{path} がつないだときと別の問題で上書きされて"
-                "います"
+                "います。"
             )
         state["linked"] = linked_view(entry, path, problem)
     except HTTPException as error:
@@ -1098,11 +1099,11 @@ def project_reason(
     reason: Optional[str] = None
     path = project_file(project, problems_dir)
     if path is None or not path.is_file() or outside(path, problems_dir):
-        reason = f"問題 {project} が問題の設定の段階の保存先にありません"
+        reason = f"問題 {project} が問題の設定の段階の保存先にありません。"
     elif not is_usable(path, kind, entry):
         reason = (
-            f"問題 {project} は推論に渡せません (役割が列の予測でないか, "
-            "問題の設定の段階で直すところがあります)"
+            f"問題 {project} は推論に渡せません (役割が列の予測でないか、"
+            "問題の設定の段階で直すところがあります)。"
             if kind not in DECISION_KINDS else
             f"問題 {project} は推論に渡せません (この推論パッケージに合う判断"
             "が無いか、問題の設定の段階で直すところがあります)。"
@@ -1144,7 +1145,7 @@ def project_link(
     try:
         kind = bundle_kind(str(place))
         if not uses_problem(kind):
-            return {}, "この推論パッケージは問題を使わないので, つないでいません"
+            return {}, "この推論パッケージは問題を使わないので、つないでいません。"
         entry = {**(origin or {}), "path": str(place)}
         reason = project_reason(project, problems_dir, kind, entry)
         path = project_file(project, problems_dir)
@@ -1158,7 +1159,7 @@ def project_link(
     except Exception as error:
         # 例外の文は問題の設定の中身を含みうるので, 型だけを残す
         LOGGER.warning("問題をつなげません: %s", type(error).__name__)
-        return {}, "問題を読めません (問題の設定か推論パッケージを確かめてください)"
+        return {}, "問題を読めません (問題の設定か推論パッケージを確かめてください)。"
 
     return {
         "problem": str(found), "problem_created": str(problem["created_at"])
@@ -1262,7 +1263,7 @@ def link_problem(
             entry = store.link_problem(bundle_id, None)
         except KeyError as error:
             raise HTTPException(
-                404, f"推論パッケージ {bundle_id} が見つかりません"
+                404, f"推論パッケージ {bundle_id} が見つかりません。"
             ) from error
         state = problem_state(
             entry, store.home, request.app.state.problems_dir, project
@@ -1271,7 +1272,7 @@ def link_problem(
     # 問題の設定を使わない種類の一式 (並べる, 検索など) にはつながない
     if not uses_problem(bundle_kind(str(entry["path"]))):
         raise HTTPException(
-            400, "この推論パッケージは問題を使わないので, つなげません"
+            400, "この推論パッケージは問題を使わないので、つなげません。"
         )
     path = problem_file(str(body.path))
     problem = read_problem(path)
@@ -1282,7 +1283,7 @@ def link_problem(
         )
     except KeyError as error:
         raise HTTPException(
-            404, f"推論パッケージ {bundle_id} が見つかりません"
+            404, f"推論パッケージ {bundle_id} が見つかりません。"
         ) from error
     state = problem_state(
         entry, store.home, request.app.state.problems_dir, project

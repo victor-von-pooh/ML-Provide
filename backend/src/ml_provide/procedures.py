@@ -14,14 +14,16 @@ from typing import Any, Optional
 import yaml
 from ml_inference import PROCEDURES, procedure_options
 
+from ml_provide.sentences import inner
+
 # 自作の手順を登録するモジュールを書く環境変数 (, で区切る)
 PROCEDURES_ENV = "ML_PROVIDE_PROCEDURES"
 
 # 起動の設定の書き方 (エラーメッセージに添える案内)
 SETTING_HINT = (
-    "自作の手順なら, 登録するモジュールを起動の設定 (ml-provide の "
+    "自作の手順なら、登録するモジュールを起動の設定 (ml-provide の "
     f"--procedures か環境変数 {PROCEDURES_ENV}) に足してから起動し直して"
-    "ください"
+    "ください。"
 )
 
 
@@ -136,7 +138,7 @@ def load_module(name: str) -> None:
         # し直さないので, その手順は残すこと
         drop_stopped(before)
         raise ValueError(
-            f"起動の設定の手順のモジュール {name} を読めません: {error}"
+            f"起動の設定の手順のモジュール {name} を読めません: {inner(error)}。"
         ) from error
 
 
@@ -240,6 +242,6 @@ def missing_procedure(path: str) -> Optional[str]:
     name = str(procedure["name"])
     if name in PROCEDURES:
         return message
-    message = f"手順 {name} は登録簿にありません. {SETTING_HINT}"
+    message = f"手順 {name} は登録簿にありません。{SETTING_HINT}"
 
     return message

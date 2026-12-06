@@ -44,7 +44,7 @@ def get_treated(
     # 配る行の順位順 (順位の欠けた行は後ろ)
     place, meta = find_result_meta(request, result_id)
     if meta.get("kind") != "uplift":
-        raise HTTPException(400, "配る行は効果の推論パッケージの結果だけで使えます")
+        raise HTTPException(400, "配る行は効果の推論パッケージの結果だけで使えます。")
     column = (meta.get("summary") or {}).get("id")
     decided = (meta.get("decision") or {}).get("decision") or {}
     frame = read_frame(place, meta)
