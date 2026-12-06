@@ -252,7 +252,7 @@ def test_standalone_checks(
         "/api/bundles/nothing", headers={"origin": "http://testserver"}
     )
     assert same.status_code == 404, same.text
-    assert same.json()["detail"] == "推論パッケージ nothing が見つかりません"
+    assert same.json()["detail"] == "推論パッケージ nothing が見つかりません。"
 
     # 別のホスト名は断る
     other = client.get("/api/bundles", headers={"host": "evil.example"})
@@ -267,7 +267,7 @@ def test_standalone_checks(
         assert client.get(path).status_code == 404, path
     # 見つからない物の文は「<物> <識別子> が見つかりません」の形
     assert client.get("/api").json()["detail"] == (
-        "API の経路 /api が見つかりません"
+        "API の経路 /api が見つかりません。"
     )
     for path in ["/docs", "/openapi.json"]:
         assert client.get(path).text == "画面", path
@@ -486,7 +486,7 @@ def test_create_predict_conclude(tmp_path: Path, client: TestClient) -> None:
     assert client.delete(f"/api/results/{result['id']}").status_code == 204
     gone = client.get(f"/api/results/{result['id']}")
     assert gone.status_code == 404
-    assert gone.json()["detail"] == f"結果 {result['id']} が見つかりません"
+    assert gone.json()["detail"] == f"結果 {result['id']} が見つかりません。"
 
 
 def test_register_and_delete(tmp_path: Path, client: TestClient) -> None:
@@ -832,7 +832,7 @@ def test_row_reason(
     assert negative.status_code == 422
     missing = client.post(f"/api/results/{result['id']}/rows/40/reason")
     assert missing.status_code == 404
-    assert missing.json()["detail"] == "行 40 が見つかりません"
+    assert missing.json()["detail"] == "行 40 が見つかりません。"
     paths["csv"].unlink()
     gone = client.post(f"/api/results/{result['id']}/rows/3/reason")
     assert gone.status_code == 400 and "入力のファイル" in gone.text
@@ -895,17 +895,17 @@ def test_read_input_errors(
         monkeypatch.setattr(ml_inference, "read_source", read_source)
 
     # 読めない場合: 括弧の中の英語の例外は出さない
-    fail("input.csv を読めません (Error tokenizing data. C error)")
+    fail("input.csv を読めません (Error tokenizing data。C error)")
     with pytest.raises(ValueError) as caught:
         reasons.read_input(None, path, None)  # type: ignore[arg-type]
     assert str(caught.value) == (
-        "input.csv を読めません. 推論したときの読み込みの設定で読める"
-        "ファイルかを確かめてください"
+        "input.csv を読めません。推論したときの読み込みの設定で読める"
+        "ファイルかを確かめてください。"
     )
 
     # 無い場所とディレクトリの文はそのまま
     for message in (f"{path} がありません",
-                    f"{tmp_path} はディレクトリです. table の推論パッケージには"
+                    f"{tmp_path} はディレクトリです。table の推論パッケージには"
                     "ファイルを選んでください"):
         fail(message)
         with pytest.raises(ValueError) as caught:
@@ -1351,12 +1351,12 @@ def test_browse_missing(client: TestClient, tmp_path: Path) -> None:
     response = client.get("/api/browse", params={"path": str(missing)})
     assert response.status_code == 404
     assert response.json()["detail"] == (
-        f"フォルダ {missing.resolve()} が見つかりません"
+        f"フォルダ {missing.resolve()} が見つかりません。"
     )
     file = tmp_path / "a.txt"
     file.write_text("a", encoding="utf-8")
     response = client.get("/api/browse", params={"path": str(file)})
     assert response.status_code == 404
     assert response.json()["detail"] == (
-        f"{file.resolve()} はフォルダではありません"
+        f"{file.resolve()} はフォルダではありません。"
     )

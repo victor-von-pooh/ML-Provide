@@ -121,14 +121,14 @@ TITLES: dict[VerdictLevel, str] = {
 
 # 判定できない理由
 NOT_RECORDED = (
-    "この実験は判定に使う数 (評価の行の数と, いつも一番多い答えか平均を"
-    "返した場合との比べ) を記録していません"
+    "この実験は判定に使う数 (評価の行の数と、いつも一番多い答えか平均を"
+    "返した場合と比べた数) を記録していません。"
 )
-BAD_SHAPE = "判定に使う数の形が違います"
-NO_ROWS = "評価の行が 0 行です"
-NO_DIFFERENCE = "全ての行で誤差が同じです"
-UNREADABLE = "評価を読めませんでした"
-TOO_LARGE = "判定に使う数が大きすぎます"
+BAD_SHAPE = "判定に使う数の形が違います。"
+NO_ROWS = "評価の行が 0 行です。"
+NO_DIFFERENCE = "全ての行で誤差が同じです。"
+UNREADABLE = "評価を読めませんでした。"
+TOO_LARGE = "判定に使う数が大きすぎます。"
 
 # 判定する行の数の上限 (大きすぎる数は lgamma が溢れ, 計算も遅く, 相手の
 # 割合の丸めで誤った判定になるため)
@@ -280,8 +280,8 @@ def chance_line(p: float) -> str:
     """
     # 半分以上の確率は回数にせず, よく起きることの文 (「1 回に 1 回」を避ける)
     if p >= OFTEN:
-        return "この差は偶然でもよく起きます"
-    line = f"この差が偶然で起きる見込み: {chance_text(p)}"
+        return "この差は偶然でもよく起きます。"
+    line = f"この差が偶然で起きる見込み: {chance_text(p)}。"
 
     return line
 
@@ -427,18 +427,18 @@ def judge_classification(
     p_value = upper if k >= k0 else lower
 
     # 数を入れた 1 文
-    where = f"{SPLIT_LABELS[split]}の {n:,} 行で正解率 {k / n:.1%} ({k}/{n})."
+    where = f"{SPLIT_LABELS[split]}の {n:,} 行で正解率 {k / n:.1%} ({k}/{n})。"
     rate = f"{p0:.1%}"
     if answer is not None:
         always = f"いつも「{answer}」と答える"
     else:
         always = "いつも一番多い答えを返す"
     if level == "good":
-        text = f"{where} {always}場合 ({rate}) を上回りました."
+        text = f"{where}{always}場合 ({rate}) を上回りました。"
     elif level == "bad":
-        text = f"{where} {always}だけで {rate} 当たります."
+        text = f"{where}{always}だけで {rate} 当たります。"
     else:
-        text = f"{where} {always}場合は {rate} です."
+        text = f"{where}{always}場合は {rate} です。"
     verdict = judged(level, text, p_value, split, n)
 
     return verdict
@@ -489,8 +489,8 @@ def judge_regression(
     # 数を入れた 1 文
     mean = f"いつも平均 ({answer}) " if answer is not None else "いつも平均"
     text = (
-        f"{SPLIT_LABELS[split]}の {n:,} 行のうち, {mean}を返す場合より誤差が"
-        f"小さい行が {better:,} 行, 大きい行が {worse:,} 行でした."
+        f"{SPLIT_LABELS[split]}の {n:,} 行のうち、{mean}を返す場合より誤差が"
+        f"小さい行が {better:,} 行、大きい行が {worse:,} 行でした。"
     )
     verdict = judged(level, text, p_value, split, n)
 

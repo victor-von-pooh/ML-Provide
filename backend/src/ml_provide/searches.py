@@ -13,6 +13,7 @@ from fastapi.responses import Response
 
 from ml_provide.api import USER_ERRORS, find_result_meta, get_store
 from ml_provide.cache import open_bundle
+from ml_provide.sentences import inner
 
 router = APIRouter()
 
@@ -82,7 +83,7 @@ def source_file(meta: dict[str, Any], given: str) -> Optional[Path]:
     # ディレクトリならその中, ファイルならそのファイルだけ
     source = meta.get("source_path")
     if not source:
-        raise HTTPException(400, "推論した写真の場所が記録にありません")
+        raise HTTPException(400, "推論した写真の場所が記録にありません。")
     base = Path(str(source))
     found = inside_file(base, given) if base.is_dir() else (
         base.resolve() if base.is_file() and given == base.name else None
@@ -115,7 +116,7 @@ def photo_response(found: Optional[Path], given: str) -> Response:
     # 縮小画像は同じ結果の同じ写真なら変わらないので手元に置かせる
     if found is None:
         raise HTTPException(
-            400, f"{given} は写真の場所の中のファイルではありません"
+            400, f"{given} は写真の場所の中のファイルではありません。"
         )
     response = Response(thumbnail(found), media_type="image/png",
                         headers={"Cache-Control": "private, max-age=3600"})
@@ -147,13 +148,13 @@ def thumbnail(path: Path) -> bytes:
     from PIL import Image, UnidentifiedImageError
 
     if path.stat().st_size > PHOTO_BYTES:
-        raise HTTPException(400, f"{path.name} が大きすぎて縮められません")
+        raise HTTPException(400, f"{path.name} が大きすぎて縮められません。")
     try:
         with Image.open(path, formats=PHOTO_FORMATS) as image:
             width, height = image.size
             if width * height > PHOTO_PIXELS:
                 raise HTTPException(
-                    400, f"{path.name} の画素が多すぎて縮められません"
+                    400, f"{path.name} の画素が多すぎて縮められません。"
                 )
             image.thumbnail((PHOTO_SIDE, PHOTO_SIDE))
             buffer = io.BytesIO()
@@ -161,7 +162,7 @@ def thumbnail(path: Path) -> bytes:
     except (UnidentifiedImageError, Image.DecompressionBombError, OSError,
             ValueError) as error:
         raise HTTPException(
-            400, f"{path.name} を画像として読めません"
+            400, f"{path.name} を画像として読めません。"
         ) from error
     data = buffer.getvalue()
 
@@ -202,21 +203,21 @@ def get_search_photo(
     # 検索の結果と, 問いの写真の場所 (ディレクトリかファイル)
     _, meta = find_result_meta(request, result_id)
     if not meta.get("search"):
-        raise HTTPException(400, "検索の結果ではありません")
+        raise HTTPException(400, "検索の結果ではありません。")
     if side == "query":
         found = source_file(meta, path)
     else:
         # 索引の写真は一式の search.root の中だけ
         entry = get_store(request).find(str(meta.get("bundle_id")))
         if entry is None:
-            raise HTTPException(400, "結果の推論パッケージが登録されていません")
+            raise HTTPException(400, "結果の推論パッケージが登録されていません。")
         try:
             bundle = open_bundle(str(entry["path"]))
         except (OSError, *USER_ERRORS) as error:
-            raise HTTPException(400, f"推論パッケージを読めません: {error}") from error
+            raise HTTPException(400, f"推論パッケージを読めません: {inner(error)}。") from error
         root = (bundle.info.get("search") or {}).get("root")
         if not root:
-            raise HTTPException(400, "推論パッケージに索引の写真の場所がありません")
+            raise HTTPException(400, "推論パッケージに索引の写真の場所がありません。")
         found = inside_file(Path(str(root)), path)
     response = photo_response(found, path)
 
@@ -256,7 +257,7 @@ def get_group_photo(
     if meta.get("output_form") != "cluster" or not (
         (meta.get("grouping") or {}).get("photos")
     ):
-        raise HTTPException(400, "写真をグループに分けた結果ではありません")
+        raise HTTPException(400, "写真をグループに分けた結果ではありません。")
     response = photo_response(source_file(meta, path), path)
 
     return response

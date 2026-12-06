@@ -77,8 +77,8 @@ def read_input(
         if not str(error).startswith(f"{path.name} を読めません ("):
             raise
         raise ValueError(
-            f"{path.name} を読めません. 推論したときの読み込みの設定で"
-            "読めるファイルかを確かめてください"
+            f"{path.name} を読めません。推論したときの読み込みの設定で"
+            "読めるファイルかを確かめてください。"
         ) from error
     frame: pd.DataFrame = data.frame.reset_index(drop=True)
 

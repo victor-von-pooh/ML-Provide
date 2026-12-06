@@ -21,6 +21,8 @@ import ml_inference
 import torch
 from ml_modelcontrol import pretrained_info
 
+from ml_provide.sentences import inner
+
 # 名前の長さの上限 (モデルと重みの名前)
 MAX_READY_NAME = 120
 
@@ -88,14 +90,14 @@ def ready_names(library: str, model: str, weights: str) -> tuple[str, ...]:
     if names[0] not in ml_inference.READY_LIBRARIES:
         raise ValueError(
             f"既製のモデルの出どころ {names[0] or '(空)'} はありません "
-            f"(出どころ: {', '.join(ml_inference.READY_LIBRARIES)})"
+            f"(出どころ: {'、'.join(ml_inference.READY_LIBRARIES)})。"
         )
     for label, name in (("モデル", names[1]), ("重み", names[2])):
         if not name:
-            raise ValueError(f"{label}の名前を書いてください")
+            raise ValueError(f"{label}の名前を書いてください。")
         if len(name) > MAX_READY_NAME:
             raise ValueError(
-                f"{label}の名前は {MAX_READY_NAME} 文字までです"
+                f"{label}の名前は {MAX_READY_NAME} 文字までです。"
             )
 
     return names
@@ -149,8 +151,8 @@ def license_view(info: Optional[dict[str, Any]]) -> dict[str, Any]:
         view: dict[str, Any] = {
             "license": None, "status": "unknown", "redistributable": False,
             "gated": False, "alert": True,
-            "message": "ライセンスの情報を読めませんでした. 使う前に配布元で"
-            "確かめてください",
+            "message": "ライセンスの情報を読めませんでした。使う前に配布元で"
+            "確かめてください。",
             "source": "読み取り不可",
             "url": None,
         }
@@ -236,7 +238,7 @@ def make_ready(
     library, model, weights = ready_names(library, model, weights)
     pinned = (sha256 or "").strip().lower() or None
     if pinned is not None and not SHA256.match(pinned):
-        raise ValueError("重みのハッシュ値は sha256 の 16 進の 64 文字で書いてください")
+        raise ValueError("重みのハッシュ値は sha256 の 16 進の 64 文字で書いてください。")
 
     # 下見と同じライセンスの情報を渡し, 重みを読んでハッシュ値を固定 (読めない
     # ライセンスも警告の付いた情報にして, 一式の画面で警告する)
@@ -287,8 +289,8 @@ def fetch_weights(found: dict[str, Any]) -> None:
     if target.is_file():
         return
     if urlparse(url).scheme != "https":
-        raise FetchError(f"重みの URL {url} は https ではないので取りに行きません. "
-            "確かめた重みのファイルを PyTorch の保存場所 (torch.hub.get_dir() の checkpoints) に置いてください")
+        raise FetchError(f"重みの URL {url} は https ではないので取りに行きません。"
+            "確かめた重みのファイルを PyTorch の保存場所 (torch.hub.get_dir() の checkpoints) に置いてください。")
 
     # 隣の一時ファイルに書き, 確かめてから入れ替える (途中のファイルを
     # 重みとして読ませない. エラーでも上限でも一時ファイルは消す)
@@ -300,9 +302,9 @@ def fetch_weights(found: dict[str, Any]) -> None:
         if match and not digest.startswith(match.group(1)):
             raise FetchError(
                 f"取った重み {name} のハッシュ値が名前のハッシュ値の頭 "
-                f"{match.group(1)} と違います (取得の途中で壊れたか, "
-                "出どころが変わったかもしれません). 作り直してください. 続くなら, "
-                "確かめた重みのファイルを PyTorch の保存場所 (torch.hub.get_dir() の checkpoints) に置いてください"
+                f"{match.group(1)} と違います (取得の途中で壊れたか、"
+                "出どころが変わったかもしれません)。作り直してください。続くなら、"
+                "確かめた重みのファイルを PyTorch の保存場所 (torch.hub.get_dir() の checkpoints) に置いてください。"
             )
         os.replace(writing, target)
     finally:
@@ -335,8 +337,8 @@ def download(url: str, name: str, writing: Path) -> str:
     # 届いた分だけ返す read1 で小さく読み, 塊ごとに全体の上限を見る
     # (read は塊がたまるまで返らず, 細い流れで上限を超えても止まらない)
     hint = (
-        f"ネットワークを確かめるか, {name} を PyTorch の保存場所 "
-        "(torch.hub.get_dir() の checkpoints) に置いてください"
+        f"ネットワークを確かめるか、{name} を PyTorch の保存場所 "
+        "(torch.hub.get_dir() の checkpoints) に置いてください。"
     )
     sha = hashlib.sha256()
     deadline = time.monotonic() + FETCH_SECONDS
@@ -348,7 +350,7 @@ def download(url: str, name: str, writing: Path) -> str:
             if urlparse(final).scheme != "https":
                 raise FetchError(
                     f"重み {name} の URL が https でない {final} に転送された"
-                    "ので取りに行きません. 確かめた重みのファイルを PyTorch の保存場所 (torch.hub.get_dir() の checkpoints) に置いてください"
+                    "ので取りに行きません。確かめた重みのファイルを PyTorch の保存場所 (torch.hub.get_dir() の checkpoints) に置いてください。"
                 )
             read = getattr(response, "read1", None) or response.read
             while chunk := read(CHUNK):
@@ -360,13 +362,13 @@ def download(url: str, name: str, writing: Path) -> str:
         raise
     except TimeoutError as error:
         raise FetchError(
-            f"重み {name} の取得が時間の上限 (全体で {FETCH_SECONDS:g} 秒, "
-            f"途切れて {READ_SECONDS:g} 秒) を超えました. {hint}"
+            f"重み {name} の取得が時間の上限 (全体で {FETCH_SECONDS:g} 秒、"
+            f"途切れて {READ_SECONDS:g} 秒) を超えました。{hint}。"
         ) from error
     except Exception as error:
         raise FetchError(
             f"重み {name} を {url} から取れません ({type(error).__name__}: "
-            f"{error}). {hint}"
+            f"{inner(error)})。{hint}"
         ) from error
 
     return sha.hexdigest()
@@ -413,7 +415,7 @@ class HttpsOnlyRedirect(HTTPRedirectHandler):
         if urlparse(newurl).scheme != "https":
             raise FetchError(
                 f"重みの URL が https でない {newurl} に転送されたので取りに"
-                "行きません. 確かめた重みのファイルを PyTorch の保存場所 (torch.hub.get_dir() の checkpoints) に置いてください"
+                "行きません。確かめた重みのファイルを PyTorch の保存場所 (torch.hub.get_dir() の checkpoints) に置いてください。"
             )
         request = super().redirect_request(
             req, fp, code, msg, headers, newurl

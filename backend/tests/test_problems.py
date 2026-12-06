@@ -364,20 +364,20 @@ def test_backtest_without_guard_of_broken_problem(
     ml_quest.save_problem(other, project)
     replay = client.post(replay_url)
     assert replay.status_code == 200, replay.text
-    assert any("上書きされているので, ガードレール指標は数えていません" in s
+    assert any("上書きされているので、ガードレール指標は数えていません" in s
                for s in replay.json()["backtest"]["sentences"])
 
     # 読めない, 消えた場合も, 数えずに知らせる
     (project / "problem.yaml").write_text("- 壊れた", encoding="utf-8")
     replay = client.post(replay_url)
     assert replay.status_code == 200, replay.text
-    assert any("読めないので, ガードレール指標は数えていません" in s
+    assert any("読めないので、ガードレール指標は数えていません" in s
                for s in replay.json()["backtest"]["sentences"])
     (project / "problem.yaml").unlink()
     replay = client.post(replay_url)
     assert replay.status_code == 200, replay.text
     assert replay.json()["backtest"]["guard"] is None
-    assert any("読めないので, ガードレール指標は数えていません" in s
+    assert any("読めないので、ガードレール指標は数えていません" in s
                for s in replay.json()["backtest"]["sentences"])
 
 
@@ -623,7 +623,7 @@ def test_version1_and_version3(client: TestClient, tmp_path: Path) -> None:
     assert views[0]["horizon"] == 1 and views[0]["issues"] == []
     column = next(item["label"] for item in TARGET_KINDS
                   if item["value"] == "column")
-    assert views[0]["role"] == f"予測する, 正解の種類は{column}"
+    assert views[0]["role"] == f"予測する、正解の種類は{column}"
     assert decisions[0] == decisions[1]
 
     # バージョン 1 のファイルはそのまま (読んだ後の移行だけ)
@@ -696,7 +696,7 @@ def test_other_role(client: TestClient, tmp_path: Path) -> None:
     assert state.status_code == 200, state.text
     linked = state.json()["linked"]
     assert linked["handled"] is False
-    assert linked["role"] == "作る, 正解の種類は画像"
+    assert linked["role"] == "作る、正解の種類は画像"
     assert linked["decision"] is None and linked["horizon"] is None
     assert linked["basis"] is None and linked["issues"] == []
     assert "推論の結論はまだ扱いません" in linked["text"]
@@ -915,7 +915,7 @@ def test_create_links_project(client: TestClient, tmp_path: Path) -> None:
         # 句点は 2 つ並べない
         assert note is None or not any(
             mark in made["problem_note"]
-            for mark in (".. 出どころ", "。. 出どころ")
+            for mark in (".。出どころ", "。。出どころ")
         ), name
         assert made["made_from"] == str(paths["run"].resolve())
 

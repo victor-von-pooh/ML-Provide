@@ -5,6 +5,8 @@ import ml_inference
 import yaml
 from fastapi import APIRouter, HTTPException
 
+from ml_provide.sentences import inner
+
 router = APIRouter()
 
 # データセットを読めないときの例外
@@ -42,12 +44,12 @@ def describe_dataset(path: str) -> dict[str, Any]:
     file = root / "dataset.yaml"
     if not file.is_file():
         raise HTTPException(
-            404, f"データセット {root} が見つかりません (dataset.yaml がありません)"
+            404, f"データセット {root} が見つかりません (dataset.yaml がありません)。"
         )
     try:
         info = yaml.safe_load(file.read_text(encoding="utf-8"))
     except READ_ERRORS as error:
-        message = f"dataset.yaml を読めません: {error}"
+        message = f"dataset.yaml を読めません: {inner(error)}。"
         raise HTTPException(400, message) from error
     version = info.get("format_version") if isinstance(info, dict) else None
     if version == 1:

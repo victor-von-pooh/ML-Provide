@@ -748,7 +748,7 @@ def test_split_ids_other_cases(client: TestClient, tmp_path: Path) -> None:
     )
     os.utime(data, (0, info["source"]["modified"]))
     result = client.post(url, json=body).json()
-    assert "ID の列の候補が複数あります (member_id, code)" in (
+    assert "ID の列の候補が複数あります (member_id、code)" in (
         result["ids"]["note"]
     )
 

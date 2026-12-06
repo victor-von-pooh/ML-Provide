@@ -391,7 +391,7 @@ def test_experiments_verdict(client: TestClient, tmp_path: Path) -> None:
     verdict = rows["sales/2026-01-01/10-00-00"]["verdict"]
     assert verdict["level"] == "bad"
     assert verdict["title"] == "比べる相手を明らかに下回りました"
-    assert verdict["chance"] == "この差が偶然で起きる見込み: 50 回に 1 回ほど"
+    assert verdict["chance"] == "この差が偶然で起きる見込み: 50 回に 1 回ほど。"
     assert rows["sales/2026-01-02/10-00-00"]["verdict"] == {
         "level": "unknown", "title": "判定できません", "text": None,
         "chance": None, "reason": NOT_RECORDED, "split": None,
