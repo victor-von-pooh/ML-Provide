@@ -411,7 +411,7 @@ describe('段階の物が変わったときの onProgressChange', () => {
     fireEvent.click(await screen.findByRole('button', { name: '実験の一覧から登録' }))
     expect(await screen.findByText(/登録と同時にその問題につなぎます/)).toBeInTheDocument()
     fireEvent.click(await screen.findByRole('button', { name: '解約の予測 (run/1) を登録' }))
-    expect(await screen.findByText(/選んだ問題 解約の予測 につなぎました/)).toBeInTheDocument()
+    expect(await screen.findByText(/選んだ問題 解約の予測 につないだ。/)).toBeInTheDocument()
     expect(A.registerBundle).toHaveBeenCalledWith(
       '/project-a/outputs/run/1/inference',
       '解約の予測 (run/1)',
@@ -431,7 +431,7 @@ describe('段階の物が変わったときの onProgressChange', () => {
     })
     const onProgressChange = renderIn(<BundlesPage />, '/', '/', 'aaaa')
     expect(await screen.findByText(/学習した最も新しい実験/)).toBeInTheDocument()
-    expect(screen.getByText(/選んだ問題 解約の予測 につなぎました/)).toBeInTheDocument()
+    expect(screen.getByText(/選んだ問題 解約の予測 につないだ。/)).toBeInTheDocument()
     expect(A.autoRegister).toHaveBeenCalledTimes(1)
     expect(A.autoRegister).toHaveBeenCalledWith('aaaa')
     expect(A.registerBundle).not.toHaveBeenCalled()
@@ -578,7 +578,7 @@ describe('段階の物が変わったときの onProgressChange', () => {
     fireEvent.click(await screen.findByRole('button', { name: '実験の一覧から登録' }))
     fireEvent.click(await screen.findByRole('button', { name: '解約の予測 (run/1) を登録' }))
     expect(await screen.findByText(/つながずに登録した: 推論に渡せません/)).toBeInTheDocument()
-    expect(screen.queryByText(/につなぎました/)).toBeNull()
+    expect(screen.queryByText(/につないだ。/)).toBeNull()
   })
 
   it('選んだ問題と違う問題の実験と、問題を選んでいないときはつながない', async () => {
@@ -596,7 +596,7 @@ describe('段階の物が変わったときの onProgressChange', () => {
       '解約の予測 (run/1)',
       undefined,
     )
-    expect(screen.queryByText(/につなぎました/)).toBeNull()
+    expect(screen.queryByText(/につないだ。/)).toBeNull()
     await calledOnce(other)
     cleanup()
     renderIn(<BundlesPage />, '/', '/')
@@ -610,7 +610,7 @@ describe('段階の物が変わったときの onProgressChange', () => {
       '解約の予測 (run/1)',
       undefined,
     )
-    expect(screen.queryByText(/につなぎました/)).toBeNull()
+    expect(screen.queryByText(/につないだ。/)).toBeNull()
   })
 
   it('場所で登録すると 1 度呼ぶ', async () => {
