@@ -7,6 +7,7 @@ import { useApi } from '../../api/client'
 import type { Bundle, RunVerdict } from '../../api/types'
 import { PathPicker } from '../../components/PathPicker'
 import {
+  Badge,
   Button,
   Card,
   Dialog,
@@ -22,6 +23,7 @@ import { FORM_LABELS, isColumnOutput, ROLE_LABELS } from '../../lib/outputs'
 import { classesText } from '../../lib/ready'
 import { STAGE_NAMES, useStage } from '../../lib/stage'
 import { ChainsCard } from '../chains/ChainsCard'
+import { MoreCard, MoreItem } from '../results/ClassSummary'
 import { CreateBundleDialog } from './CreateBundleDialog'
 import { ExperimentsDialog } from './ExperimentsDialog'
 import { ReadyBundleDialog } from './ReadyBundleDialog'
@@ -88,6 +90,7 @@ export function BundlesPage() {
     (bundle) => !filtering || (project !== null && belongsToProject(bundle, project)),
   )
   const hidden = (bundles.data?.length ?? 0) - (shown?.length ?? 0)
+  const unreadable = shown?.filter((bundle) => !bundle.ok).length ?? 0
   const register = useMutation({
     mutationFn: ({
       path,
@@ -199,8 +202,19 @@ export function BundlesPage() {
       state: bundle.problem_note ? { problemNote: bundle.problem_note } : null,
     })
   }
+  // 次にすること 1 つだけを緑にする. 学習が足りなければ学習・評価の段階へ, 推論パッケージが
+  // 1 つも無ければ作る. 一覧に推論パッケージがあれば次は行を選ぶことなので, 緑のボタンは無い.
+  // ダイアログを開いている間は, ダイアログの側が緑を持つ
+  const next: 'train' | 'create' | null =
+    needsTrain && onStageChange !== undefined
+      ? 'train'
+      : !needsTrain && bundles.data?.length === 0
+        ? 'create'
+        : null
+  const green = (step: 'train' | 'create') =>
+    dialog === null && next === step ? 'primary' : 'secondary'
   const actions = (
-    <>
+    <div role="group" aria-label="推論パッケージを足す" className="flex flex-wrap gap-2">
       <Button icon={FlaskConical} disabled={samples.isPending} onClick={() => samples.mutate()}>
         {samples.isPending ? '見本を学習しています…' : '見本の推論パッケージを入れる'}
       </Button>
@@ -232,7 +246,7 @@ export function BundlesPage() {
         既製のモデルから作る
       </Button>
       <Button
-        variant="primary"
+        variant={green('create')}
         icon={Plus}
         disabled={busy}
         onClick={() => setDialog('create')}
@@ -240,153 +254,196 @@ export function BundlesPage() {
       >
         学習の結果から作る
       </Button>
-    </>
+    </div>
   )
   return (
     <>
-      <PageHeader
-        title="推論"
-        subtitle="学習したモデル, 前処理, 重みをまとめたもの. 選んで新しいデータを推論します"
-        actions={actions}
-      />
-      {needsTrain && (
-        <Card tone="warning" className="mb-4">
-          <p role="status" className="text-sm">
-            選んだ問題の推論パッケージも, それを作った実験もありません.
-            推論には学習した結果が必要なので, 先に
-            {STAGE_NAMES.train}の段階で学習します.
-          </p>
-          {onStageChange !== undefined && (
-            <Button variant="primary" className="mt-3" onClick={() => onStageChange('train')}>
-              {STAGE_NAMES.train}の段階へ
-            </Button>
+      <PageHeader title="推論" subtitle="学習したモデルで、新しいデータを推論する。" />
+      <div className="flex flex-wrap items-start gap-6">
+        <div className="flex min-w-0 flex-[999_1_560px] flex-col gap-4">
+          {needsTrain && (
+            <Card tone="warning">
+              <p role="status" className="text-sm">
+                選んだ問題の推論パッケージも, それを作った実験もありません.
+                推論には学習した結果が必要なので, 先に
+                {STAGE_NAMES.train}の段階で学習します.
+              </p>
+              {onStageChange !== undefined && (
+                <Button
+                  variant={green('train')}
+                  className="mt-3"
+                  onClick={() => onStageChange('train')}
+                >
+                  {STAGE_NAMES.train}の段階へ
+                </Button>
+              )}
+            </Card>
           )}
-        </Card>
-      )}
-      {autoRegister.isPending ? (
-        <Spinner label="学習した実験の推論パッケージを登録しています" />
-      ) : (
-        busy && <Spinner label="推論パッケージを確認しています" />
-      )}
-      {autoRegister.error && (
-        <Card tone="warning" className="mb-4">
-          <p className="mb-2 text-sm">
-            学習した実験の推論パッケージを自動で登録できませんでした.
-            「実験の一覧から登録」で実験を選んで登録できます.
-          </p>
-          <ErrorBox error={autoRegister.error} />
-        </Card>
-      )}
-      {skipped && (
-        <p role="status" className="mb-4 text-sm text-ink-2">
-          {skipped}
-        </p>
-      )}
-      {nothingAdded && (
-        <p role="status" className="mb-4 text-sm text-ink-2">
-          見本の推論パッケージは既に入っています.
-        </p>
-      )}
-      {samples.error && (
-        <div className="mb-4">
-          <ErrorBox error={samples.error} />
-        </div>
-      )}
-      {register.error && (
-        <div className="mb-4">
-          <ErrorBox error={register.error} />
-        </div>
-      )}
-      {project !== null && bundles.data && bundles.data.length > 0 && (
-        <label className="mb-3 flex items-center gap-2 text-xs text-ink-2">
-          <input
-            type="checkbox"
-            checked={!filtering}
-            onChange={(event) => setShowAll(event.target.checked)}
-          />
-          全ての推論パッケージを出す (出さなければ, 選んだ問題 {project} の推論パッケージだけ)
-        </label>
-      )}
-      <ChainsCard project={project} />
-      {bundles.isPending && <Spinner />}
-      {bundles.error && <ErrorBox error={bundles.error} live={false} />}
-      {bundles.data && (
-        <Card title="推論パッケージ" padded={false}>
-          {bundles.data.length === 0 && (
-            <div className="p-4">
-              <EmptyState icon={Package} title="推論パッケージがありません" level={3}>
-                学習のスクリプトが作った推論パッケージ (inference.yaml が入ったフォルダ)
-                を実験の一覧か場所で登録するか, モデルの定義, データセット, 実験から作ります.
-                学習しないライブラリの学習済みのモデル (torchvision の ResNet18 など)
-                は「既製のモデルから作る」で作ります.
-                試すだけなら「見本の推論パッケージを入れる」で,
-                小さな見本のデータで学習した推論パッケージ (表の分類, 表の回帰, 時系列の先の予測,
-                文の分類) を入れられます.
-              </EmptyState>
-            </div>
+          {autoRegister.isPending ? (
+            <Spinner label="学習した実験の推論パッケージを登録しています" />
+          ) : (
+            busy && <Spinner label="推論パッケージを確認しています" />
           )}
-          {shown && shown.length === 0 && hidden > 0 && (
-            <p role="status" className="p-4 text-sm text-ink-2">
-              選んだ問題の推論パッケージがありません.
-              「全ての推論パッケージを出す」にチェックを入れると他の推論パッケージが出ます.
-              この問題の推論パッケージは「学習の結果から作る」か「実験の一覧から登録」で足せます.
+          {autoRegister.error && (
+            <Card tone="warning">
+              <p className="mb-2 text-sm">
+                学習した実験の推論パッケージを自動で登録できませんでした.
+                「実験の一覧から登録」で実験を選んで登録できます.
+              </p>
+              <ErrorBox error={autoRegister.error} />
+            </Card>
+          )}
+          {skipped && (
+            <p role="status" className="text-sm text-ink-2">
+              {skipped}
             </p>
           )}
-          {shown && shown.length > 0 && (
-            <table className="w-full text-sm">
-              <caption className="sr-only">登録した推論パッケージ</caption>
-              <thead className="text-xs text-ink-3">
-                <tr className="border-b border-line">
-                  <th scope="col" className="px-4 py-2 text-left font-normal">
-                    名前
-                  </th>
-                  <th scope="col" className="px-4 py-2 text-left font-normal">
-                    データとタスク
-                  </th>
-                  <th scope="col" className="px-4 py-2 text-left font-normal">
-                    学習の結果
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {shown.map((bundle) => {
-                  const run = bundle.description?.run
-                  return (
-                    <tr key={bundle.id} className="border-b border-line last:border-0">
-                      <th scope="row" className="px-4 py-2 text-left font-medium">
-                        <Link
-                          to={`/bundles/${bundle.id}`}
-                          className="text-accent-text hover:underline"
-                        >
-                          {bundle.name}
-                        </Link>
-                      </th>
-                      <td className="px-4 py-2">
-                        {bundle.ok ? (
-                          bundleSummary(bundle)
-                        ) : (
-                          <span className="text-critical-text">読めません: {bundle.error}</span>
-                        )}
-                      </td>
-                      <td className="px-4 py-2 text-ink-2">
-                        {run?.monitor && run.best_value != null
-                          ? `${run.monitor} ${formatNumber(run.best_value)} (エポック ${run.best_epoch ?? '-'})`
-                          : '-'}
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
+          {nothingAdded && (
+            <p role="status" className="text-sm text-ink-2">
+              見本の推論パッケージは既に入っています.
+            </p>
           )}
-        </Card>
-      )}
-      {shown && shown.length > 0 && hidden > 0 && (
-        <p className="mt-2 text-xs text-ink-3">
-          選んだ問題の推論パッケージでないもの ({hidden.toLocaleString()} 件)
-          は全ての推論パッケージを出すと出ます.
-        </p>
-      )}
+          {samples.error && <ErrorBox error={samples.error} />}
+          {register.error && <ErrorBox error={register.error} />}
+          <ChainsCard project={project} />
+          {bundles.isPending && <Spinner />}
+          {bundles.error && <ErrorBox error={bundles.error} live={false} />}
+          {bundles.data && (
+            <Card title="推論パッケージ" padded={false}>
+              {shown && shown.length > 0 && (
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-6 py-3 text-[15px]">
+                  <p>
+                    {filtering ? '選んだ問題の' : '登録した'}推論パッケージは {shown.length} 個。
+                  </p>
+                  {unreadable > 0 ? (
+                    <Badge tone="warn">読めないものがある</Badge>
+                  ) : (
+                    <Badge tone="done">全て読める</Badge>
+                  )}
+                </div>
+              )}
+              {bundles.data.length === 0 && (
+                <div className="p-4">
+                  <EmptyState icon={Package} title="推論パッケージがありません" level={3}>
+                    推論パッケージを登録するか、作って足す。
+                    試すだけなら「見本の推論パッケージを入れる」を押す。
+                  </EmptyState>
+                </div>
+              )}
+              {shown && shown.length === 0 && hidden > 0 && (
+                <p role="status" className="p-4 text-sm text-ink-2">
+                  選んだ問題の推論パッケージがありません.
+                  「全ての推論パッケージを出す」にチェックを入れると他の推論パッケージが出ます.
+                  この問題の推論パッケージは「学習の結果から作る」か「実験の一覧から登録」で足せます.
+                </p>
+              )}
+              {shown && shown.length > 0 && (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <caption className="sr-only">登録した推論パッケージ</caption>
+                    <thead className="text-xs text-ink-3">
+                      <tr className="border-b border-line">
+                        <th scope="col" className="px-4 py-2 text-left font-normal">
+                          名前
+                        </th>
+                        <th scope="col" className="px-4 py-2 text-left font-normal">
+                          データとタスク
+                        </th>
+                        <th scope="col" className="px-4 py-2 text-left font-normal">
+                          学習の結果
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {shown.map((bundle) => {
+                        const run = bundle.description?.run
+                        return (
+                          <tr key={bundle.id} className="border-b border-line last:border-0">
+                            <th scope="row" className="px-4 py-2 text-left font-medium">
+                              <Link
+                                to={`/bundles/${bundle.id}`}
+                                className="text-accent-text hover:underline"
+                              >
+                                {bundle.name}
+                              </Link>
+                            </th>
+                            <td className="px-4 py-2">
+                              {bundle.ok ? (
+                                bundleSummary(bundle)
+                              ) : (
+                                <span className="inline-flex flex-wrap items-center gap-2">
+                                  <Badge tone="fail">読めない</Badge>
+                                  <span className="text-critical-text">
+                                    読めません: {bundle.error}
+                                  </span>
+                                </span>
+                              )}
+                            </td>
+                            <td className="px-4 py-2 text-ink-2">
+                              {run?.monitor && run.best_value != null
+                                ? `${run.monitor} ${formatNumber(run.best_value)} (エポック ${run.best_epoch ?? '-'})`
+                                : '-'}
+                            </td>
+                          </tr>
+                        )
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </Card>
+          )}
+          {actions}
+          <MoreCard>
+            <MoreItem summary="推論パッケージの足し方">
+              <ul className="flex list-disc flex-col gap-1.5 pl-5 text-[15px] text-ink-2">
+                <li>「実験の一覧から登録」は、学習のスクリプトが作った物を実験から選ぶ。</li>
+                <li>「場所で登録」は、inference.yaml が入ったフォルダを選ぶ。</li>
+                <li>
+                  「既製のモデルから作る」は、学習しないライブラリの学習済みのモデルを使う。
+                  torchvision の ResNet18 など。
+                </li>
+                <li>「学習の結果から作る」は、モデルの定義、データセット、実験から作る。</li>
+                <li>
+                  「見本の推論パッケージを入れる」は、小さな見本のデータで学習した物を入れる。
+                  表の分類、表の回帰、時系列の先の予測、文の分類の 4 つ。
+                </li>
+              </ul>
+            </MoreItem>
+          </MoreCard>
+        </div>
+        <div className="flex-[1_1_260px]">
+          <aside aria-label="この画面の補足" className="flex flex-col gap-5 text-sm">
+            <div className="flex flex-col gap-1.5">
+              <h2 className="text-[15px] font-bold">推論パッケージとは</h2>
+              <p className="text-ink-2">
+                学習したモデル、前処理、重みをまとめたもの。選んで、新しいデータを推論する。
+              </p>
+            </div>
+            {project !== null && bundles.data && bundles.data.length > 0 && (
+              <div className="flex flex-col gap-1.5">
+                <h2 className="text-[15px] font-bold">表示する物</h2>
+                <label className="flex items-start gap-2 text-ink-2">
+                  <input
+                    type="checkbox"
+                    className="mt-1"
+                    checked={!filtering}
+                    onChange={(event) => setShowAll(event.target.checked)}
+                  />
+                  全ての推論パッケージを出す (出さなければ, 選んだ問題 {project}{' '}
+                  の推論パッケージだけ)
+                </label>
+                {shown && shown.length > 0 && hidden > 0 && (
+                  <p className="text-ink-3">
+                    選んだ問題の推論パッケージでないもの ({hidden.toLocaleString()} 件)
+                    は全ての推論パッケージを出すと出ます.
+                  </p>
+                )}
+              </div>
+            )}
+          </aside>
+        </div>
+      </div>
       {dialog === 'register' && (
         <PathPicker
           title="推論パッケージを場所で登録"

@@ -239,6 +239,51 @@ describe('StageApp', () => {
     expect(screen.queryByRole('button', { name: '学習・評価の段階へ' })).not.toBeInTheDocument()
   })
 
+  it('緑のボタンは, 次にすること 1 つだけにする', async () => {
+    // 緑のボタンは Button の primary (bg-primary-bg). ダイアログの外の画面で数える
+    const greens = (container: HTMLElement) =>
+      Array.from(container.querySelectorAll('button.bg-primary-bg')).map((b) => b.textContent)
+    // 学習が足りなければ, 学習・評価の段階へだけが緑
+    const fetchMock = stubApi(null, [], NEEDS_TRAIN)
+    const first = renderStage({ project: 'aaaa', onStageChange: vi.fn(), nextStage: null })
+    await screen.findByRole('button', { name: '学習・評価の段階へ' })
+    await settled(fetchMock)
+    expect(greens(first.container)).toEqual(['学習・評価の段階へ'])
+    first.unmount()
+    // 推論パッケージが 1 つも無ければ, 作るボタンだけが緑
+    stubApi(null, [])
+    const empty = renderStage()
+    await screen.findByText('推論パッケージがありません')
+    expect(greens(empty.container)).toEqual(['学習の結果から作る'])
+    // ダイアログを開いている間は, 画面の側の緑を外し, ダイアログの緑だけにする
+    fireEvent.click(screen.getByRole('button', { name: '既製のモデルから作る' }))
+    expect(greens(empty.container)).toEqual(['作って登録'])
+    empty.unmount()
+    // 推論パッケージがあれば, 次は行を選ぶことなので緑のボタンは無い
+    stubApi(null, [BUNDLE])
+    const listed = renderStage()
+    await screen.findByRole('link', { name: '解約の予測' })
+    expect(greens(listed.container)).toEqual([])
+    expect(screen.getByRole('button', { name: '学習の結果から作る' })).toBeEnabled()
+  })
+
+  it('一覧は, 要点, ボタン, 詳しく, 右の補足の順に並べ, 状態をラベルで見せる', async () => {
+    stubApi(null, [BUNDLE, { ...BUNDLE, id: 'b2', name: '壊れた物', ok: false, error: '壊れた' }])
+    renderStage()
+    expect(await screen.findByText('登録した推論パッケージは 2 個。')).toBeInTheDocument()
+    expect(screen.getByText('読めないものがある')).toBeInTheDocument()
+    expect(screen.getByText('読めない')).toBeInTheDocument()
+    const add = screen.getByRole('group', { name: '推論パッケージを足す' })
+    const more = screen.getByRole('region', { name: '詳しく' })
+    const table = screen.getByRole('table', { name: '登録した推論パッケージ' })
+    expect(table.compareDocumentPosition(add) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(add.compareDocumentPosition(more) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    // 足し方は詳しくに畳む (閉じた状態)
+    const item = within(more).getByText('推論パッケージの足し方').closest('details')
+    expect(item).not.toHaveAttribute('open')
+    expect(screen.getByRole('complementary', { name: 'この画面の補足' })).toBeInTheDocument()
+  })
+
   it('進捗が学習の足りない状態でなければ, 応答を読み終えても出さない', async () => {
     const cases: (StageProgress | number)[] = [
       { state: 'none', summary: '', back: null },
