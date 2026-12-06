@@ -131,6 +131,8 @@ test('図形の領域の見本で, 見本の新しい画像の領域を値の名
     .getByRole('button', { name: '見本の新しいデータ (画像を並べたフォルダ) を使う' })
     .click()
   await page.getByRole('button', { name: '推論する' }).click()
+  // 結果の内訳, 表, 種類のカードは「詳しく」の中
+  await openMore(page)
   await expect(page.getByText('6 件のうち 6 件を推論')).toBeVisible({ timeout: 30_000 })
   await expect(page.getByRole('heading', { name: '1 件の出力 (領域)' })).toBeVisible()
   await expect(page.getByRole('img', { name: /^領域/ })).toBeVisible()
@@ -467,6 +469,8 @@ test('バージョン 3 の領域の推論パッケージは, 結論の決め方
     // 推論すると件数だけの結論と, 1 件の領域
     await page.getByLabel(/推論するデータ/).fill(path.join(root, 'new.csv'))
     await page.getByRole('button', { name: '推論する' }).click()
+    // 結果の内訳, 表, 種類のカードは「詳しく」の中
+    await openMore(page)
     await expect(page.getByText('6 件のうち 5 件を推論 (1 件は推論できず)')).toBeVisible({
       timeout: 30_000,
     })
@@ -507,6 +511,8 @@ test('バージョン 3 のベクトルの推論パッケージは最初の値�
     await expect(page.getByText('まとめる', { exact: true })).toBeVisible()
     await page.getByLabel(/推論するデータ/).fill(path.join(root, 'new.csv'))
     await page.getByRole('button', { name: '推論する' }).click()
+    // 結果の内訳, 表, 種類のカードは「詳しく」の中
+    await openMore(page)
     await expect(page.getByRole('heading', { name: '1 件の出力 (ベクトル)' })).toBeVisible({
       timeout: 30_000,
     })
@@ -548,6 +554,8 @@ test('起動の設定で読んだ自作の部品の推論パッケージを推�
     await page.goto(`/bundles/${id}`)
     await page.getByLabel(/推論するデータ/).fill(path.join(root, 'new.csv'))
     await page.getByRole('button', { name: '推論する' }).click()
+    // 結果の内訳, 表, 種類のカードは「詳しく」の中
+    await openMore(page)
     await expect(page.getByRole('heading', { name: '1 件の出力 (ベクトル)' })).toBeVisible({
       timeout: 30_000,
     })
@@ -778,6 +786,8 @@ test('領域の値が飛ぶ (0, 3, 7) データセットの推論パッケージ
       .getByLabel(/推論するデータ \(画像のファイル/)
       .fill(path.join(root, 'raw_gap', 'images'))
     await page.getByRole('button', { name: '推論する' }).click()
+    // 結果の内訳, 表, 種類のカードは「詳しく」の中
+    await openMore(page)
     await expect(page.getByText('8 件のうち 8 件を推論')).toBeVisible({ timeout: 30_000 })
     // 凡例の値は 0, 3, 7 のどれかで, 名前はその値のもの (番号 1, 2 の名前でない)
     const legend = page.getByRole('list', { name: '領域の番号ごとの画素' }).getByRole('listitem')
@@ -823,6 +833,8 @@ test('バージョン 2 の画像と領域のデータセットと実験から�
       .getByLabel(/推論するデータ \(画像のファイル/)
       .fill(path.join(root, 'raw_m', 'images'))
     await page.getByRole('button', { name: '推論する' }).click()
+    // 結果の内訳, 表, 種類のカードは「詳しく」の中
+    await openMore(page)
     await expect(page.getByText('8 件のうち 8 件を推論')).toBeVisible({ timeout: 30_000 })
     await expect(page.getByRole('heading', { name: '1 件の出力 (領域)' })).toBeVisible()
     await expect(page.getByRole('img', { name: /^領域/ })).toBeVisible()
@@ -925,6 +937,8 @@ test('バージョン 2 の撮影と点群のデータセットは選ぶ点の�
       .getByLabel(/推論するデータ \(撮影のフォルダ/)
       .fill(path.join(root, 'raw_c', 'captures'))
     await page.getByRole('button', { name: '推論する' }).click()
+    // 結果の内訳, 表, 種類のカードは「詳しく」の中
+    await openMore(page)
     await expect(page.getByText('6 件のうち 6 件を推論')).toBeVisible({ timeout: 30_000 })
     await expect(page.getByRole('heading', { name: '1 件の出力 (点群)' })).toBeVisible()
     await expect(page.getByRole('img', { name: /点群の散布図 \(256 点\)/ })).toBeVisible()
@@ -961,6 +975,8 @@ test('バージョン 3 のデータセットは 1 件ごとの前処理を見�
       .getByLabel(/推論するデータ \(画像のファイル/)
       .fill(path.join(root, 'raw_m3', 'images'))
     await page.getByRole('button', { name: '推論する' }).click()
+    // 結果の内訳, 表, 種類のカードは「詳しく」の中
+    await openMore(page)
     await expect(page.getByText('8 件のうち 8 件を推論')).toBeVisible({ timeout: 30_000 })
     await expect(page.getByRole('img', { name: /^領域/ })).toBeVisible()
   } finally {
@@ -1024,6 +1040,8 @@ test('拡散のモデルの実験から, データセットを使わずにノイ
     await page.getByLabel(/^作る件数/).fill('5')
     await page.getByLabel(/^乱数の種/).fill('7')
     await page.getByRole('button', { name: '推論する' }).click()
+    // 結果の内訳, 表, 種類のカードは「詳しく」の中
+    await openMore(page)
     await expect(page.getByText('5 件のうち 5 件を推論')).toBeVisible({ timeout: 30_000 })
     await expect(page.getByText('件数 5, 種 7')).toBeVisible()
     await expect(page.getByRole('heading', { name: '1 件の出力 (ベクトル)' })).toBeVisible()
@@ -1134,6 +1152,8 @@ test('表の生成の雛形が実験の中に作った表の出力の推論パ�
     await page.getByLabel(/^作る件数/).fill('6')
     await page.getByLabel(/^乱数の種/).fill('2')
     await page.getByRole('button', { name: '推論する' }).click()
+    // 結果の内訳, 表, 種類のカードは「詳しく」の中
+    await openMore(page)
     await expect(page.getByText('6 件のうち 6 件を推論')).toBeVisible({ timeout: 30_000 })
     await expect(page.getByText('件数 6, 種 2')).toBeVisible()
     await expect(page.getByRole('heading', { name: /^1 件の出力/ })).toHaveCount(0)
@@ -1196,6 +1216,8 @@ test('ランキングの雛形の実験の中に作ったランキングの推�
     await page.getByLabel(/^前に反応したアイテムの表/).fill(path.join(tables, 'seen.csv'))
     await page.getByLabel(/^正解の反応の表/).fill(path.join(tables, 'later.csv'))
     await page.getByRole('button', { name: '並べる', exact: true }).click()
+    // 結果の内訳, 表, 種類のカードは「詳しく」の中
+    await openMore(page)
 
     // 結果: 利用者の人数の結論, 評価, 利用者ごとの上位 2 件と並べられなかった理由
     await expect(
@@ -1822,6 +1844,8 @@ test('既製のモデルの推論パッケージをプレビューして作り, 
     // 画像のディレクトリを推論し, 種類の名前と確信度を見る (読めない画像は飛ばす)
     await page.getByLabel(/推論する画像/).fill(images)
     await page.getByRole('button', { name: '推論する' }).click()
+    // 結果の内訳, 表, 種類のカードは「詳しく」の中
+    await openMore(page)
     await expect(page.getByText('4 件のうち 3 件を予測')).toBeVisible({ timeout: 30_000 })
     await expect(page.getByText(/意思決定, 過去のデータでのバックテスト/)).toBeVisible()
     await expect(page.getByRole('heading', { name: /^意思決定/ })).toHaveCount(0)
@@ -1853,6 +1877,8 @@ test('検索の推論パッケージを場所で登録してクエリの写真�
     // 問いの写真を推論して, 問いごとの近い写真を見る
     await page.getByLabel(/^クエリの写真/).fill(path.join(root, 'queries'))
     await page.getByRole('button', { name: '探す' }).click()
+    // 結果の内訳, 表, 種類のカードは「詳しく」の中
+    await openMore(page)
     await expect(
       page.getByText(/^クエリの写真 3 枚のうち 2 枚に, 索引の写真 9 枚から近い順に上位 3 件/),
     ).toBeVisible({ timeout: 30_000 })
@@ -1874,6 +1900,8 @@ test('検索の推論パッケージを場所で登録してクエリの写真�
     await page.getByLabel(/^クエリの写真/).fill(path.join(root, 'queries'))
     await page.getByLabel(/^返す件数 K/).fill('1')
     await page.getByRole('button', { name: '探す' }).click()
+    // 結果の内訳, 表, 種類のカードは「詳しく」の中
+    await openMore(page)
     await expect(page.getByText(/近い順に上位 1 件/)).toBeVisible({ timeout: 30_000 })
     await expect(
       page.getByRole('list', { name: 'クエリごとの似た写真' }).getByRole('img'),
