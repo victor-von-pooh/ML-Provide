@@ -18,6 +18,28 @@ async function openMore(page: Page) {
   }
 }
 
+test('一覧は緑のボタンが 1 つで, 足し方を詳しくに畳み, 入れた後は緑が無い', async ({ page }) => {
+  test.setTimeout(150_000)
+  await page.goto('/')
+  await expect(page.getByRole('heading', { level: 1, name: '推論' })).toBeVisible()
+  // 推論パッケージが無いので, 作るボタンだけが緑
+  await expect(page.getByRole('heading', { name: '推論パッケージがありません' })).toBeVisible()
+  const greens = page.locator('button.bg-primary-bg')
+  await expect(greens).toHaveCount(1)
+  await expect(greens).toHaveText('学習の結果から作る')
+  // 足し方は詳しくに畳み, 右に補足の欄がある
+  const more = page.getByRole('region', { name: '詳しく', exact: true })
+  await expect(more.locator('details')).not.toHaveAttribute('open')
+  await expect(page.getByRole('complementary', { name: 'この画面の補足' })).toBeVisible()
+  // 見本を入れると行を選ぶ段になり, 緑のボタンは無い
+  await page.getByRole('button', { name: '見本の推論パッケージを入れる' }).click()
+  await expect(page.getByText(/^登録した推論パッケージは \d+ 個。$/)).toBeVisible({
+    timeout: 120_000,
+  })
+  await expect(page.getByText('全て読める')).toBeVisible()
+  await expect(greens).toHaveCount(0)
+})
+
 test('見本の推論パッケージを入れ, 見本の新しいデータを推論して結論を出し直す', async ({ page }) => {
   // 見本はその場で学習するので, 遅い CI でも足りるように長めに待つ
   test.setTimeout(150_000)
