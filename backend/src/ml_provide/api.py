@@ -588,7 +588,8 @@ def problem_extra(
         from ml_provide.experiments import known_projects, origin_ids
         from ml_provide.problems import project_link
         extra, note = project_link(
-            Path(origin["path"]), problem, request.app.state.problems_dir
+            Path(origin["path"]), problem, request.app.state.problems_dir,
+            origin
         )
         # つながず, 出どころもその問題の実験でなければ, 絞った一覧に出ない
         # (保存場所を読めなくても登録は残し, 添える文だけを省く)

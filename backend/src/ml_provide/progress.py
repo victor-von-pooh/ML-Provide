@@ -36,7 +36,7 @@ from ml_provide.experiments import (
     origin_ids,
 )
 from ml_provide.policies import read_policies
-from ml_provide.problem_files import read_problem, stored_id
+from ml_provide.problem_files import from_project, read_problem, stored_id
 from ml_provide.problems import problem_state
 from ml_provide.result_verdicts import result_verdict
 
@@ -779,6 +779,9 @@ def auto_register(request: Request, problem_id: str) -> dict[str, Any]:
     """
     推論パッケージの無い問題に, 学習した実験の推論パッケージを登録する関数
 
+    段に分けた問題は, 推論パッケージの無い段ごとに, その段の学習の
+    プロジェクトの実験から登録する
+
     Parameters
     ----------
     request: Request
@@ -790,9 +793,10 @@ def auto_register(request: Request, problem_id: str) -> dict[str, Any]:
     ----------
     outcome: dict[str, Any]
         created (登録したか), bundle (登録した推論パッケージ. 同時に
-        呼ばれた別の要求が先に登録した場合はその推論パッケージ. 他は
-        None), problem_name (問題の名前), reason (登録しなかった理由.
-        何もしなくてよいときは None)
+        呼ばれた別の要求が先に登録した場合はその推論パッケージ. 段に
+        分けた問題では最後に登録したもの. 他は None), problem_name
+        (問題の名前), reason (登録しなかった理由. 何もしなくてよいときは
+        None)
     """
     outcome: dict[str, Any] = {
         "created": False, "bundle": None, "problem_name": None,
@@ -802,8 +806,11 @@ def auto_register(request: Request, problem_id: str) -> dict[str, Any]:
     # 登録しないため. 他の実験は「実験の一覧から登録」で足す)
     if progress_of(request, problem_id)["state"] != "none":
         return outcome
-    # 学習が不要な問題 (既製のモデルから作る) は利用者が選ぶ
     problem = progress_problem(request, problem_id)
+    if ml_quest.is_chained(ml_quest.upgrade_problem(problem)):
+        outcome = chain_register(request, problem_id, problem)
+        return outcome
+    # 学習が不要な問題 (既製のモデルから作る) は利用者が選ぶ
     if not ml_quest.stage_needs(problem)["infer"]["training"]:
         return outcome
     rows, _ = experiment_kinds(request, problem_id)
@@ -813,6 +820,89 @@ def auto_register(request: Request, problem_id: str) -> dict[str, Any]:
     if chosen is None:
         outcome["reason"] = ALL_BAD_DETAIL
         return outcome
+    register_row(request, problem_id, chosen, outcome)
+
+    return outcome
+
+
+def chain_register(
+    request: Request, problem_id: str, problem: dict[str, Any]
+) -> dict[str, Any]:
+    """
+    段に分けた問題の, 推論パッケージの無い段ごとに学習した実験の推論
+    パッケージを登録する関数
+
+    Parameters
+    ----------
+    request: Request
+        リクエスト
+    problem_id: str
+        問題の識別子
+    problem: dict[str, Any]
+        問題の設定 (段が 2 つ以上)
+
+    Returns
+    ----------
+    outcome: dict[str, Any]
+        auto_register と同じ形
+    """
+    # 段の選び方は実験の一覧と同じ (段の学習のプロジェクトの出力先の下)
+    from ml_provide.chains import part_choices
+
+    outcome: dict[str, Any] = {
+        "created": False, "bundle": None, "problem_name": None,
+        "reason": None
+    }
+    upgraded = ml_quest.upgrade_problem(problem)
+    rows, _ = experiment_kinds(request, problem_id)
+    entries = get_store(request).read(quarantine=False)
+    for index in range(len(upgraded["ml"]["parts"])):
+        # 学習が不要な段と, 推論パッケージがある段は飛ばす
+        if not ml_quest.stage_needs(upgraded, index)["infer"]["training"]:
+            continue
+        project = ml_quest.project_of(
+            ml_quest.part_problem(upgraded, index)
+        )["path"]
+        if part_choices(entries, project)[1] is not None:
+            continue
+        candidates = [row for row in rows
+                      if from_project({"path": row["path"]}, project)]
+        if not candidates:
+            continue
+        chosen = auto_candidate(candidates)
+        if chosen is None:
+            outcome["reason"] = ALL_BAD_DETAIL
+            continue
+        register_row(request, problem_id, chosen, outcome)
+    if outcome["created"]:
+        outcome["reason"] = None
+
+    return outcome
+
+
+def register_row(
+    request: Request, problem_id: str, chosen: dict[str, Any],
+    outcome: dict[str, Any]
+) -> None:
+    """
+    実験の行の推論パッケージを, 実験の一覧から登録するのと同じ名前で登録
+    し, 問題につなぐ関数
+
+    Parameters
+    ----------
+    request: Request
+        リクエスト
+    problem_id: str
+        問題の識別子
+    chosen: dict[str, Any]
+        実験の行
+    outcome: dict[str, Any]
+        auto_register の結果 (bundle, problem_name, created を書く)
+
+    Returns
+    ----------
+    None
+    """
     name = next(
         (item["name"] for item in chosen["problems"]
          if item["id"] == problem_id),
@@ -837,10 +927,8 @@ def auto_register(request: Request, problem_id: str) -> dict[str, Any]:
         if not same:
             raise
         outcome["bundle"] = bundle_view(same[0])
-        return outcome
+        return
     outcome["created"] = True
-
-    return outcome
 
 
 @router.post("/problems/{problem_id}/bundle")

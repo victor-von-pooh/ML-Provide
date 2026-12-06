@@ -17,7 +17,7 @@ import yaml
 from ml_eda import load_data, load_recipe
 from ml_eda.pipeline import ROW_COLUMN, SPLIT_COLUMN, apply_recipe
 
-from ml_provide.problem_files import problem_file, read_problem
+from ml_provide.problem_files import bundle_problem, problem_file, read_problem
 
 LOGGER = logging.getLogger(__name__)
 
@@ -135,7 +135,7 @@ def read_ids(
         raise ValueError("問題の設定をつないでいません")
     try:
         place = problem_file(text)
-        problem = read_problem(place)
+        problem = bundle_problem(read_problem(place), entry)
         source = Path(str(problem["data"]["source"])).expanduser()
     except Exception as error:
         raise ValueError("問題の設定の元のデータを読めません") from error
