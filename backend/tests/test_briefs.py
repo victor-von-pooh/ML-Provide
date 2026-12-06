@@ -760,6 +760,10 @@ def test_search_brief() -> None:
     assert brief["verdict"] == "unreliable"
     assert brief["points"][-1] == "同じ値なので、当てにしてよい差が無い。"
 
+    assert "%" in brief["reason"] and " %" not in brief["reason"]
+    for key in ("decided", "reason", "next"):
+        assert ". " not in brief[key] and brief[key].endswith("。")
+
     # 種類の無い索引は評価が無く確かめられない
     brief = brief_of({**SEARCH, "summary": {**summary, "evaluation": None}})
     assert brief is not None
@@ -784,10 +788,20 @@ def test_ranking_brief() -> None:
     assert brief["points"][0] == (
         "正解の反応のある 5 人で数えると、上位に入った正解は 40%。"
     )
+    for key in ("decided", "reason", "next"):
+        assert ". " not in brief[key] and brief[key].endswith("。")
     brief = brief_of({**RANKING, "ranking": {"k": 2, "metrics": None}})
     assert brief is not None
     assert brief["points"] == ["正解の反応の表を渡していない。"]
     assert brief["headline_note"] is None
+
+    # 並べた件数が無ければ, 上位の件数を付けずに言う
+    brief = brief_of({
+        **RANKING, "ranking": {"metrics": None},
+        "summary": {"rows": 6, "predicted": 6, "skipped": 0},
+    })
+    assert brief is not None
+    assert brief["headline"] == "6 人にアイテムを並べた"
 
 
 def test_output_brief() -> None:
@@ -808,7 +822,7 @@ def test_output_brief() -> None:
     assert brief is not None
     assert brief["verdict"] == "unknown"
     assert (brief["headline"], brief["headline_note"]) == (
-        "9 件を推論した", "推論しなかった行は 1 件。"
+        "9 件を推論した", "推論しなかったのは 1 件。"
     )
 
 
