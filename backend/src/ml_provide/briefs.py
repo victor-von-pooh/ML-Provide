@@ -459,12 +459,12 @@ def price_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
     measured = mapping(summary.get("measured")).get("mae")
     if is_number(measured):
         points.append(
-            f"渡した表の売れた数とのずれの平均は {value_text(measured)}。"
+            f"渡した表の売れた数とのずれの平均は {short_text(measured)}。"
         )
     test = mapping(mapping(summary.get("evaluations")).get("test")).get("mae")
     if is_number(test):
         points.append(
-            f"テスト用の分割では、売れた数のずれの平均は {value_text(test)}。"
+            f"テスト用の分割では、売れた数のずれの平均は {short_text(test)}。"
         )
     brief = {
         "decided": decided,
@@ -556,8 +556,8 @@ def demand_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
         "verdict": verdict,
         "reason": (
             f"{VERDICT_LABELS[verdict]}. テスト用の分割で, 選んだ発注の"
-            f"見込みの損 ({value_text(cost)}) は, 前の期間と同じ数を発注した"
-            f"場合 ({value_text(baseline)}) を"
+            f"見込みの損 ({short_text(cost)}) は, 前の期間と同じ数を発注した"
+            f"場合 ({short_text(baseline)}) を"
             + ("下回ります." if reliable else f"下回りません.{tie}")
         ),
         "next": (
@@ -565,9 +565,9 @@ def demand_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
             if reliable else RETRAIN_NEXT
         ),
         "points": [
-            f"テスト用の分割では、見込みの損は {value_text(cost)}。",
+            f"テスト用の分割では、見込みの損は {short_text(cost)}。",
             "前の期間と同じ数を発注すると、損は "
-            f"{value_text(baseline)} になる。",
+            f"{short_text(baseline)} になる。",
             "前の期間と同じ数より、損が小さい。" if reliable
             else TIE_POINT if tie
             else "前の期間と同じ数より、損が小さくない。",
