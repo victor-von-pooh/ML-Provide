@@ -7,9 +7,9 @@ LOGGER = logging.getLogger(__name__)
 
 # 当てになるかの判定の言葉 (理由の文の頭. 画面はこの言葉に色を付ける)
 VERDICT_LABELS = {
-    "reliable": "当てになります",
-    "unreliable": "当てになりません",
-    "unknown": "確認できません",
+    "reliable": "当てになる",
+    "unreliable": "当てにならない",
+    "unknown": "確認できない",
 }
 
 # 保留 (結論で予測を使わない行) と, 予測しなかった行の判断の名前

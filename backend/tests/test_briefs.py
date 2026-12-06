@@ -118,7 +118,7 @@ def test_class_brief() -> None:
         "decided": "40 行のうち 34 行を「四角」と判断しました。",
         "verdict": "reliable",
         "reason": (
-            "当てになります。正解の列と比べた正解率は 80 % (32 / 40) で、"
+            "当てになる。正解の列と比べた正解率は 80 % (32 / 40) で、"
             "この表で最も多い答え「四角」を選んだ場合 (35 %) を上回ります。"
         ),
         "next": "新しい表でも同じ正解率になるか確かめてから使ってください。",
@@ -136,7 +136,7 @@ def test_class_brief() -> None:
     assert brief is not None
     assert brief["verdict"] == "unreliable"
     assert brief["reason"] == (
-        "当てになりません。正解の列と比べた正解率は 30 % (12 / 40) で、"
+        "当てにならない。正解の列と比べた正解率は 30 % (12 / 40) で、"
         "この表で最も多い答え「四角」を選んだ場合 (35 %) を上回りません。"
     )
     assert brief["next"] == (
@@ -151,7 +151,7 @@ def test_class_brief() -> None:
     assert brief["reason"].endswith(
         "上回りません。同じでは当てにしてよい差が無いためです。"
     )
-    assert "当てになります" not in brief["reason"]
+    assert "当てになる" not in brief["reason"]
     assert brief["points"][-1] == "同じ値なので、当てにしてよい差が無い。"
 
 
@@ -209,20 +209,20 @@ def test_class_brief_latin() -> None:
     ("extra", "reason", "next_step"),
     [
         ({"has_target": False, "check": None},
-         "確認できません。渡した表に正解の列がありません。",
+         "確認できない。渡した表に正解の列がありません。",
          "正解のある表を渡して確かめてください。"),
         ({"forecast": True, "check": None},
-         "確認できません。何段も先まで予測した結果は、正解の列と 1 行"
+         "確認できない。何段も先まで予測した結果は、正解の列と 1 行"
          "ずつ比べられません。",
          "正解のある表を渡して確かめてください。"),
         ({"horizon": 3, "check": {"value": 1.0, "baseline": 2.0}},
-         "確認できません。各行の予測は 3 期先の値なので、同じ行の正解の列"
+         "確認できない。各行の予測は 3 期先の値なので、同じ行の正解の列"
          "とは比べられません。",
          "正解のある表を渡して確かめてください。"),
-        ({}, "確認できません。この結果は確認を数える前に作られました。",
+        ({}, "確認できない。この結果は確認を数える前に作られました。",
          "同じ表で推論し直すと確認できます。"),
         ({"check": None},
-         "確認できません。正解の列と比べられる行がありません (全て保留"
+         "確認できない。正解の列と比べられる行がありません (全て保留"
          "か、予測できなかった行です)。",
          "結論の決め方で保留を減らして出し直すか、正解のある表を渡して"
          "確かめてください。"),
@@ -274,7 +274,7 @@ def test_amount_brief() -> None:
         "decided": "300 行の値を予測しました (平均 441.55)。",
         "verdict": "reliable",
         "reason": (
-            "当てになります。正解の列と比べたずれの平均は 24.54 で、この表の"
+            "当てになる。正解の列と比べたずれの平均は 24.54 で、この表の"
             "正解の平均を答えた場合 (165.18) を下回ります。"
         ),
         "next": "新しい表でも同じずれになるか確かめてから使ってください。",
@@ -295,7 +295,7 @@ def test_amount_brief() -> None:
     assert brief["next"] == (
         "正解の付け方と使う列を見直してから、学び直してください。"
     )
-    assert "当てになります" not in brief["reason"]
+    assert "当てになる" not in brief["reason"]
 
     # 予測の平均が無ければ平均を出さない
     meta = {
@@ -345,7 +345,7 @@ def test_uplift_brief() -> None:
         "decided": "効果の高い 2 行に配る案です。",
         "verdict": "reliable",
         "reason": (
-            "当てになります。分けて残した行で確かめると、でたらめに配るより"
+            "当てになる。分けて残した行で確かめると、でたらめに配るより"
             "良い結果でした、渡した表で数え直しても同じでした。"
         ),
         "next": "配る前に少数の人で試験をして、実際の効果を確かめてください。",
@@ -367,7 +367,7 @@ def test_uplift_brief() -> None:
     assert brief is not None
     assert brief["verdict"] == "unreliable"
     assert brief["reason"] == (
-        "当てになりません。分けて残した行で確かめると、でたらめに配るより"
+        "当てにならない。分けて残した行で確かめると、でたらめに配るより"
         "良くない結果でした、渡した表で数え直すと良い結果でした。"
     )
     assert brief["next"].startswith(
@@ -381,10 +381,10 @@ def test_uplift_brief() -> None:
     assert brief is not None
     assert brief["verdict"] == "unreliable"
     assert brief["reason"] == (
-        "当てになりません。分けて残した行で確かめると、でたらめに配るより"
+        "当てにならない。分けて残した行で確かめると、でたらめに配るより"
         "良い結果でした、渡した表で数え直すと良くない結果でした。"
     )
-    assert "当てになります" not in brief["reason"]
+    assert "当てになる" not in brief["reason"]
 
     # テストだけ測れていれば, その行だけで確かめたと添える
     brief = brief_of({**UPLIFT, "summary": {**summary, "measured": None}})
@@ -484,7 +484,7 @@ def test_price_brief() -> None:
     brief = brief_of(PRICE)
     assert brief is not None
     assert brief["verdict"] == "unknown"
-    assert brief["reason"].startswith("確認できません。")
+    assert brief["reason"].startswith("確認できない。")
     assert brief["decided"] == "12 件のうち 5 件の値段を変える案です。"
     assert (brief["headline"], brief["headline_note"]) == (
         "5 件の値段を変える",

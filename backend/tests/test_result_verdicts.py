@@ -90,7 +90,7 @@ def test_aligned_bad(before: str) -> None:
         "decided": "40 行のうち 34 行を「四角」と判断しました。",
         "verdict": "unreliable",
         "reason": (
-            "当てになりません。学習の評価で比べる相手を明らかに"
+            "当てにならない。学習の評価で比べる相手を明らかに"
             "下回りました。数の文。"
         ),
         "next": RETRAIN_NEXT,
@@ -109,7 +109,7 @@ def test_aligned_bad(before: str) -> None:
 
 def test_aligned_unclear() -> None:
     """
-    黄の実験の「当てになります」は「確認できません」にそろえ, 他は変えない
+    黄の実験の「当てになる」は「確認できません」にそろえ, 他は変えない
     ことを確かめる関数
 
     Returns
@@ -120,7 +120,7 @@ def test_aligned_unclear() -> None:
     assert aligned is not None
     assert aligned["verdict"] == "unknown"
     assert aligned["reason"] == (
-        "確認できません。学習の評価で比べる相手と差があるとは言えません。"
+        "確認できない。学習の評価で比べる相手と差があるとは言えません。"
         "数の文。"
     )
     assert aligned["next"] == TARGET_NEXT

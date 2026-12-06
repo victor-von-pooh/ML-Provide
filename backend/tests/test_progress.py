@@ -804,11 +804,11 @@ def test_done_shaky_result(client: TestClient, tmp_path: Path) -> None:
     assert body["state"] == "done"
     assert body["back"] is None
     assert body["summary"] == (
-        "推論パッケージが 1 件あります (最も新しい推論の結果は当てになりません)。"
+        "推論パッケージが 1 件あります (最も新しい推論の結果は当てにならない)。"
     )
     assert body["next"] == {
         "label": "当てにならない結果を確かめる",
-        "detail": "最も新しい推論の結果は当てになりません。"
+        "detail": "最も新しい推論の結果は当てにならない。"
         "結果の画面で理由と次にすることを確かめます。",
         "path": "/results/r2",
     }

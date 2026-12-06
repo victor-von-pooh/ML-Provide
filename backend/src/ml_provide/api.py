@@ -90,9 +90,8 @@ MAX_PROCEDURE_STEPS = 1000
 
 # 雑音だけの一式を作るときの形のエラーに添える案内
 NOISE_SHAPE_HINT = (
-    "ノイズだけの推論パッケージでは、出力の形の欄の「1 件の形」が、モデルの定義の"
-    "手順の中身の入力の形 (先頭の件数の次元を除く) と合うかを見直して"
-    "ください。"
+    "「1 件の形」の欄を見直してください。"
+    "モデルの定義の手順の中身の入力の形 (先頭の件数の次元を除く) と合う形にします。"
 )
 
 # 雑音だけの一式を作るときに ML-Inference が確認で作る件数
@@ -136,8 +135,9 @@ MAX_CANDIDATES = 20
 
 # ランキングの一式だけに渡せる欄を, ほかの一式に渡したときの文
 RANK_ONLY = (
-    "利用者の並び、並べる件数、前に反応したアイテムの表、正解の反応の表は、"
-    "ランキングの推論パッケージだけに渡せます。"
+    "利用者の並び、並べる件数、前に反応したアイテムの表、"
+    "正解の反応の表は渡せません。"
+    "ランキングの推論パッケージだけで使えます。"
 )
 
 # 予測と判断の列 (予測誤差を分ける列にしない. 画面の結果の表の右に寄せる列
@@ -150,14 +150,14 @@ OWN_COLUMNS = frozenset({
 
 # 測り直す入力の無い結果の文
 REMEASURE_INPUT = (
-    "測り直すには、目的変数の列がある入力のファイルの結果が必要です (書いた文"
-    "と何段も先の予測の結果は除く)。"
+    "測り直すには、目的変数の列がある入力のファイルの結果が必要です。"
+    "書いた文の結果と何段も先の予測の結果は測り直せません。"
 )
 
 # 分割の結果に列の重要度と 1 行の理由を求めたときの文
 SPLIT_UNEXPLAINED = (
-    "元のデータセットの分割の結果は前処理の前の列が無いので、列の重要度と"
-    "行ごとの理由を求めません。"
+    "元のデータセットの分割の結果は前処理の前の列が無いので、"
+    "列の重要度と行ごとの理由を求めません。"
 )
 
 # 推論のエラーとして画面に返す例外
@@ -604,8 +604,8 @@ def problem_extra(
             # 理由の末尾の句点は 1 つにする
             note = (
                 f"{note.rstrip('.。 ')}。出どころもこの問題の実験でないので、"
-                "この問題で絞った推論パッケージの一覧には出ません (「全ての推論パッケージを"
-                "出す」で出ます)。"
+                "この問題で絞った推論パッケージの一覧には出ません。"
+                "「全ての推論パッケージを出す」で出ます。"
             )
 
     return extra, note
@@ -1232,8 +1232,9 @@ def rank_request(
         body.seed is not None
     ):
         raise HTTPException(
-            400, "ランキングの推論パッケージには、利用者を書くか、利用者の列がある表の"
-            "ファイルを渡してください (文、件数、種は使いません)。"
+            400, "ランキングの推論パッケージには、利用者を書くか、"
+            "利用者の列がある表のファイルを渡してください。"
+            "文、件数、種は使いません。"
         )
     if body.options:
         raise HTTPException(
@@ -1767,8 +1768,9 @@ def price_decision(
     if given or body.forecast:
         raise HTTPException(
             400, "値段の推論パッケージには、結論の決め方と何段も先の予測を使えません。"
-            "意思決定は上限の中で利益が最も大きい値段を選ぶ判断 ({type: "
-            "price、candidates、max_change}) だけです。"
+            "意思決定は値段を選ぶ判断だけです。"
+            "上限の中で利益が最も大きい値段を選びます ({type: "
+            "price、candidates、max_change})。"
         )
     decision = body.decision
     found = bundle.info.get("decision") if decision is None else decision
@@ -1862,9 +1864,10 @@ def search_decision(
             or body.seed is not None or body.options or given
             or body.decision or body.forecast):
         raise HTTPException(
-            400, "検索の推論パッケージには、クエリの写真のファイルかフォルダと返す"
-            "件数だけを渡してください (文、件数と種、読み込みの設定、結論の"
-            "決め方、意思決定、何段も先の予測は使いません)。"
+            400, "検索の推論パッケージには、クエリの写真のファイルかフォルダと"
+            "返す件数だけを渡してください。"
+            "文、件数と種、読み込みの設定、結論の決め方、意思決定、"
+            "何段も先の予測は使いません。"
         )
     if not body.source:
         raise HTTPException(
@@ -1963,8 +1966,9 @@ def demand_decision(body: PredictRequest) -> Optional[dict[str, Any]]:
     if given or body.forecast:
         raise HTTPException(
             400, "需要の推論パッケージには、結論の決め方と何段も先の予測を使えません。"
-            "意思決定は水準 τ の分位点から在庫を引いて発注する判断 ({type: "
-            "order、shortage_cost、holding_cost、max_order}) だけです。"
+            "意思決定は発注する判断だけです。"
+            "水準 τ の分位点から在庫を引いて発注します ({type: "
+            "order、shortage_cost、holding_cost、max_order})。"
         )
 
     return body.decision
@@ -2290,9 +2294,9 @@ def refuse_chain(meta: dict[str, Any]) -> None:
     # 結果の chain があれば段をつないだ結果
     if meta.get("chain"):
         raise HTTPException(
-            400, "段をつないだ結果には使えません。入力のファイルを最後の段の"
-            "推論パッケージで読み直すと、前の段の予測ではなく観測の値で計算して"
-            "しまうためです。"
+            400, "段をつないだ結果には使えません。"
+            "入力のファイルを最後の段の推論パッケージで読み直すためです。"
+            "前の段の予測ではなく、観測の値で計算してしまいます。"
         )
 
 
@@ -2311,9 +2315,10 @@ def column_only(form: Any) -> str:
         断る文
     """
     message = (
-        f"出力の形が {form} の推論パッケージ (列の出力でない推論パッケージ) の結果には、結論の"
-        "決め方、意思決定、何段も先の予測、列の重要度、バックテスト、予測誤差の"
-        "測り直しを使えません。結論は件数だけです。"
+        f"出力の形が {form} の推論パッケージは、列の出力でない推論パッケージです。"
+        "その結果には、結論の決め方、意思決定、何段も先の予測を使えません。"
+        "列の重要度、バックテスト、予測誤差の測り直しも使えません。"
+        "結論は件数だけです。"
     )
 
     return message
@@ -2931,17 +2936,18 @@ def comparison(metas: list[dict[str, Any]]) -> dict[str, Any]:
     reasons = []
     if any(clusters) and not grouping:
         reasons.append(
-            "グループ分けの結果と他の結果は比べられません (グループの要約と判断の内訳で"
-            "結論の形が違うため)。"
+            "グループ分けの結果と他の結果は比べられません。"
+            "グループの要約と判断の内訳で、結論の形が違うためです。"
         )
     if not all(is_column(m) or is_cluster(m) for m in metas):
         reasons.append(
-            "列の出力でない推論パッケージの結果は比べられません (判断の内訳と意思決定が"
-            "無いため)。"
+            "列の出力でない推論パッケージの結果は比べられません。"
+            "判断の内訳と意思決定が無いためです。"
         )
     if len({str(m.get("task")) for m in metas}) > 1:
         reasons.append(
-            "タスクの違う結果は比べられません (判断の内訳と得の意味が違うため)。"
+            "タスクの違う結果は比べられません。"
+            "判断の内訳と得の意味が違うためです。"
         )
     if grouping:
         # 群の情報 (grouping) を残す前の結果は, 群の数, 群を作る列,
@@ -2955,15 +2961,17 @@ def comparison(metas: list[dict[str, Any]]) -> dict[str, Any]:
             )
         elif "bundle" not in basis or not same_grouping(metas):
             reasons.append(
-                "違うグループ分けの推論パッケージの結果は比べられません (グループの番号とグループを作る"
-                "列の意味が推論パッケージごとに違うため)。同じグループ分けの推論パッケージの結果を"
-                "選んでください。"
+                "違うグループ分けの推論パッケージの結果は比べられません。"
+                "グループの番号とグループを作る列の意味が、"
+                "推論パッケージごとに違うためです。"
+                "同じグループ分けの推論パッケージの結果を選んでください。"
             )
     elif not basis:
         reasons.append(
-            "推論パッケージも入力も違う結果は比べられません (違いが推論パッケージによるものか"
-            "入力によるものかを分けられないため)。同じ推論パッケージか同じ入力の"
-            "ファイルの結果を選んでください。"
+            "推論パッケージも入力も違う結果は比べられません。"
+            "違いが推論パッケージによるものか、"
+            "入力によるものかを分けられないためです。"
+            "同じ推論パッケージか同じ入力のファイルの結果を選んでください。"
         )
     found = {"basis": basis, "reasons": reasons, "grouping": grouping}
 
@@ -3394,8 +3402,8 @@ def explain_result(request: Request, result_id: str) -> dict[str, Any]:
     refuse_chain(meta)
     if meta.get("forecast"):
         raise HTTPException(
-            400, "何段も先の予測の結果は列の重要度を求めません (並べ替えて"
-            "推論し直すのは 1 つ先の予測のため)。"
+            400, "何段も先の予測の結果は列の重要度を求めません。"
+            "並べ替えて推論し直すのは 1 つ先の予測のためです。"
         )
     if meta.get("split"):
         raise HTTPException(400, SPLIT_UNEXPLAINED)
@@ -3465,8 +3473,8 @@ def explain_row(
         )
     if meta.get("forecast"):
         raise HTTPException(
-            400, "何段も先の予測の結果は行ごとの理由を求めません (並べ替えて"
-            "推論し直すのは 1 つ先の予測のため)。"
+            400, "何段も先の予測の結果は行ごとの理由を求めません。"
+            "並べ替えて推論し直すのは 1 つ先の予測のためです。"
         )
     if meta.get("split"):
         raise HTTPException(400, SPLIT_UNEXPLAINED)
@@ -3660,7 +3668,7 @@ def backtest_result(request: Request, result_id: str) -> dict[str, Any]:
     if source is None or meta.get("forecast"):
         raise HTTPException(
             400, "バックテストするには、目的変数の列がある入力のファイルの結果が"
-            "必要です (書いた文と何段も先の予測の結果は除く)。"
+            "必要です。書いた文の結果と何段も先の予測の結果は使えません。"
         )
     bundle = result_bundle(request, meta)
     entry = get_store(request).find(str(meta.get("bundle_id"))) or {}
@@ -3781,8 +3789,9 @@ def remeasure_result(
     view["copied_to"] = str(copied) if copied else None
     if copied:
         view["sentences"] = [
-            "学習の実験の中の推論パッケージは書き換えず、推論の段階の保存先にコピーして"
-            "から反映しました (この推論パッケージの登録はコピーした方を指します)。",
+            "学習の実験の中の推論パッケージは書き換えず、"
+            "推論の段階の保存先にコピーしてから反映しました。"
+            "この推論パッケージの登録は、コピーした方を指します。",
             *view["sentences"],
         ]
 
