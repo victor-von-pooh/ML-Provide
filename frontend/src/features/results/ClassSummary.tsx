@@ -86,7 +86,16 @@ export function ReasonsCard({ heading, points }: { heading: string; points: stri
  * 決めた前提のタイルと「前提を変えて試す」. 意思決定が無ければ, 見出しは「何をするか」で,
  * まだ決めていないことと「前提を決めて試す」
  */
-export function PremiseCard({ tiles, onTry }: { tiles: PremiseTile[] | null; onTry: () => void }) {
+export function PremiseCard({
+  tiles,
+  onTry,
+  idle = 'まだ決めていない。損得と上限を書くと、手を打つ行を選ぶ。',
+}: {
+  tiles: PremiseTile[] | null
+  onTry: () => void
+  /** まだ決めていないときの文 */
+  idle?: string
+}) {
   const decided = tiles !== null
   return (
     <Panel
@@ -111,9 +120,7 @@ export function PremiseCard({ tiles, onTry }: { tiles: PremiseTile[] | null; onT
           ))}
         </dl>
       ) : (
-        <p className="text-[15px] text-ink-2">
-          まだ決めていない。損得と上限を書くと、手を打つ行を選ぶ。
-        </p>
+        <p className="text-[15px] text-ink-2">{idle}</p>
       )}
     </Panel>
   )

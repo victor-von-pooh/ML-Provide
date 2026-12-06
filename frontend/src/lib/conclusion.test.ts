@@ -19,6 +19,17 @@ describe('結論の 1 文と前提', () => {
     )
   })
 
+  it('量を決める意思決定は, 量を足す件数を言い, 補足は足す量', () => {
+    const quantity = {
+      decision: { type: 'quantity', under_cost: 3, over_cost: 1 },
+      summary: { rows: 48, acting: 40, amount: 1234.5 },
+      sentences: [],
+      notes: [],
+    } as unknown as DecisionResult
+    expect(conclusionSentence(quantity, null)).toBe('48 件のうち 40 件に量を足す')
+    expect(conclusionNote(quantity)).toBe('足す量は合わせて 1,235。')
+  })
+
   it('振り分けの補足は見込みの損で, 上限の無い前提は「上限なし」', () => {
     expect(conclusionNote(triage)).toBe('見込みの損は合わせて 2,501。')
     expect(premiseTiles(triage.decision)).toEqual([

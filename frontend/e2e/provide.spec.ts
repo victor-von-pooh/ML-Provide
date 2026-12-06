@@ -144,7 +144,10 @@ test('回帰の見本は値の区分と店ごとにまとめる', async ({ page 
   await page.getByRole('link', { name: '見本: 来店数の予測 (表の回帰)' }).click()
   await page.getByRole('button', { name: /見本の新しいデータ/ }).click()
   await page.getByRole('button', { name: '推論する' }).click()
-  await expect(page.getByText(/予測の合計/)).toBeVisible({ timeout: 30_000 })
+  // 量の結果も, 内訳とまとめる列の表は「詳しく」の中
+  await expect(page.getByText(/^予測の平均は /)).toBeVisible({ timeout: 30_000 })
+  await openMore(page)
+  await expect(page.getByText(/予測の合計/)).toBeVisible()
   await expect(page.getByRole('heading', { name: 'shop ごと' })).toBeVisible()
   await expect(page.getByRole('table', { name: /まとめる列の値ごと/ })).toContainText('本店')
 })
@@ -155,6 +158,7 @@ test('時系列の見本で何段も先まで予測する', async ({ page }) => 
   await page.getByRole('button', { name: /見本の新しいデータ/ }).click()
   await page.getByLabel(/何段も先まで予測する/).check()
   await page.getByRole('button', { name: '推論する' }).click()
+  await openMore(page)
   await expect(page.getByText('14 件のうち 14 件を予測')).toBeVisible({ timeout: 30_000 })
   await expect(page.getByText(/何段も先の予測/)).toBeVisible()
   const table = page.getByRole('table', { name: '予測と判断の表' })
@@ -306,6 +310,7 @@ test('日々の売上の見本の過去のデータで, 7 段先までの予測�
   await page.getByRole('link', { name: '見本: 日々の売上の予測 (時系列, 先の予測)' }).click()
   await page.getByRole('button', { name: /見本の過去のデータ/ }).click()
   await page.getByRole('button', { name: '推論する' }).click()
+  await openMore(page)
   await expect(page.getByRole('heading', { name: /予測誤差の確認/ })).toBeVisible({
     timeout: 30_000,
   })
@@ -375,6 +380,7 @@ test('日々の売上の見本に問題の設定をつなぐと, 損得, 根拠,
   await page.getByRole('button', { name: /見本の過去のデータ/ }).click()
   await page.getByRole('button', { name: '推論する' }).click()
   await expect(page.getByText(/件のうち/).first()).toBeVisible({ timeout: 30_000 })
+  await openMore(page)
   await page.getByRole('button', { name: '過去のデータでバックテストする' }).click()
   const replay = page.getByRole('region', { name: 'バックテスト' })
   await expect(replay).toContainText('今のやり方', { timeout: 30_000 })
@@ -670,16 +676,17 @@ test('判定が赤の実験の推論パッケージの推論の結果は, 結論
     await expect(page.getByRole('region', { name: '要約' })).toHaveCount(0)
     await expect(page.getByRole('region', { name: '結論', exact: true })).toHaveCount(0)
 
-    // 承知の上で見ると, 判定にそろえた要約と, 何についての判定かを書いた 1 行を添える
+    // 承知の上で見ると, 判定にそろえた失敗のラベルと, 理由の先頭に学習の評価の判定を出す.
+    // 学習の評価は右の補足の欄に書き分ける
     await held.getByRole('button', { name: '承知の上で結論を見る' }).click()
-    await expect(page.getByRole('region', { name: '結論', exact: true })).toBeVisible()
-    const summary = page.getByRole('region', { name: '要約' })
-    await expect(summary).toContainText(
-      '当てになりません. 学習の評価で比べる相手を明らかに下回りました.',
+    const conclusion = page.getByRole('region', { name: '結論', exact: true })
+    await expect(conclusion).toBeVisible()
+    await expect(conclusion.locator('[data-verdict]')).toHaveAttribute('data-verdict', 'unreliable')
+    await expect(page.getByRole('region', { name: 'なぜ当てにできないか' })).toContainText(
+      '学習の評価の判定は「比べる相手を明らかに下回りました」。',
     )
-    await expect(summary.getByText('学習の評価', { exact: true })).toBeVisible()
-    await expect(page.getByRole('note', { name: '判定の注意' })).toContainText(
-      'この結果: 当てになりません. 学習の評価で比べる相手を明らかに下回りました.',
+    await expect(page.getByRole('complementary', { name: 'この結果の補足' })).toContainText(
+      '学習の評価: 失敗',
     )
 
     // 結果の一覧も結論の文の代わりに, まだ出していないことを出す

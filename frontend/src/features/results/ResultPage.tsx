@@ -1037,9 +1037,10 @@ export function ResultPage() {
   // 学習の評価の判定のうち悪い方を 1 行添える
   const verdict = data.experiment_verdict ?? null
   const held = verdict?.level === 'bad' && !shown
-  // 分類の結果の並びは, 結論, 理由, 前提, 詳しくの順 (他の種類の結果は今の並び)
+  // 分類と量 (回帰と時系列) の結果の並びは, 結論, 理由, 前提, 詳しくの順 (他の種類の結果は今の並び)
+  const amount = data.task === 'regression' || data.task === 'forecasting'
   const classLayout =
-    data.task === 'classification' &&
+    (data.task === 'classification' || amount) &&
     column &&
     !readyModel &&
     !search &&
@@ -1056,8 +1057,12 @@ export function ResultPage() {
         classLayout && !held ? (
           <span className="text-[15px] text-ink-2">
             {data.decision
-              ? '予測をもとに、手を打つ行を決めた。'
-              : '予測から、行ごとの答えを出した。'}
+              ? amount
+                ? '予測をもとに、行ごとの量を決めた。'
+                : '予測をもとに、手を打つ行を決めた。'
+              : amount
+                ? '予測から、行ごとの値を出した。'
+                : '予測から、行ごとの答えを出した。'}
           </span>
         ) : (
           <span>
@@ -1234,10 +1239,16 @@ export function ResultPage() {
     )
   }
   if (classLayout) {
-    const sentence =
-      conclusionSentence(data.decision, brief, data.problem_terms) ?? data.sentences[0] ?? null
-    // 前提のカードは, 意思決定を選べる結果 (2 つの種類の分類) か, 意思決定のある結果だけ
-    const decidable = !!data.decision || (data.classes?.length ?? 0) === 2
+    // 正解の列が複数の結果は, 予測した列を並べる (要約の平均は最初の列だけの値のため)
+    const targets = bundle.data?.description?.targets ?? []
+    const sentence = multi
+      ? `${(summary?.predicted ?? 0).toLocaleString()} 件で、${targets.join('、')}を予測した`
+      : (conclusionSentence(data.decision, brief, data.problem_terms) ?? data.sentences[0] ?? null)
+    const note = multi
+      ? '列ごとの予測は「詳しく」の表にある。'
+      : conclusionNote(data.decision, brief)
+    // 前提のカードは, 意思決定を選べる結果 (2 つの種類の分類と, 量) か, 意思決定のある結果だけ
+    const decidable = !!data.decision || (!multi && (amount || (data.classes?.length ?? 0) === 2))
     const openDecision = () => {
       const more = document.getElementById('more-decision')
       if (!(more instanceof HTMLDetailsElement)) return
@@ -1257,11 +1268,7 @@ export function ResultPage() {
             {/* 要約が無い結果は, 判定の注意を今の 1 行で */}
             {!brief && <VerdictCaution brief={brief} verdict={verdict} />}
             {sentence && (
-              <ConclusionCard
-                verdict={brief?.verdict ?? null}
-                sentence={sentence}
-                note={conclusionNote(data.decision, brief)}
-              />
+              <ConclusionCard verdict={brief?.verdict ?? null} sentence={sentence} note={note} />
             )}
             {brief && (
               <ReasonsCard heading={reasonsHeading(brief.verdict)} points={reasonPoints(brief)} />
@@ -1270,6 +1277,11 @@ export function ResultPage() {
               <PremiseCard
                 tiles={data.decision ? premiseTiles(data.decision.decision) : null}
                 onTry={openDecision}
+                idle={
+                  amount
+                    ? 'まだ決めていない。足りない時と余った時の損を書くと、行ごとの量を決める。'
+                    : undefined
+                }
               />
             )}
             <MoreCard>
@@ -1295,6 +1307,7 @@ export function ResultPage() {
                 id="more-rows"
                 summary={`予測と判断の表 (${(summary?.rows ?? 0).toLocaleString()} 件)`}
               >
+                {multi && <p className="text-[15px] text-ink-2">{MULTI_NOTE}</p>}
                 {data.artifacts && (
                   <ArtifactCard
                     result={data}

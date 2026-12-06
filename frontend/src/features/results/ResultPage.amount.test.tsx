@@ -1,0 +1,159 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { render, screen, within } from '@testing-library/react'
+import { MemoryRouter, Route, Routes } from 'react-router'
+
+import type { Brief, Result, Rows } from '../../api/types'
+import { ResultPage } from './ResultPage'
+
+// 来店数の予測 (300 件の値を予測した回帰の結果)
+const visitors = {
+  id: 'r1',
+  bundle: { name: '来店数', path: '/bundles/visitors' },
+  bundle_id: 'b1',
+  source: 'visitors.csv',
+  created_at: '2026-01-01T00:00:00',
+  task: 'regression',
+  classes: [],
+  rules: {},
+  summary: {
+    rows: 300,
+    predicted: 300,
+    skipped: 0,
+    decisions: [{ decision: 'ふつう', count: 300, share: 1 }],
+    values: { mean: 441.55, sum: 132463.8, min: 4.2, max: 900.2 },
+  },
+  sentences: ['300 件のうち 300 件を予測'],
+  overall_count: 1,
+  kind: 'table',
+  role: 'predict',
+  output_form: 'value',
+  column_output: true,
+  has_target: true,
+  columns: ['visitors', 'prediction', 'decision'],
+} as unknown as Result
+
+// バックエンドが決めた要約
+const reliable: Brief = {
+  decided: '300 行の値を予測しました (平均 441.55).',
+  verdict: 'reliable',
+  reason:
+    '当てになります. 正解の列と比べたずれの平均は 24.54 で, この表の正解の平均を答えた場合 (165.18) を下回ります.',
+  next: '新しい表でも同じずれになるか確かめてから使ってください.',
+  points: [
+    'ずれの平均は 24.54。',
+    'いつも正解の平均を答えると、ずれの平均は 165.18 になる。',
+    'いつも平均を答えるより、ずれが小さい。',
+  ],
+  headline: '予測の平均は 441.6',
+  headline_note: '300 件の値を予測した。範囲は 4.2 から 900.2。',
+}
+
+let current: Result = visitors
+let targets: string[] = []
+
+vi.mock('../../api/client', async () =>
+  (await import('../../test/mockClient')).mockClient({
+    api: {
+      result: () => Promise.resolve(current),
+      bundle: () =>
+        Promise.resolve({
+          id: 'b1',
+          name: '来店数',
+          path: '/bundles/visitors',
+          ok: true,
+          error: null,
+          description: {
+            kind: 'table',
+            task: current.task,
+            target: targets[0] ?? 'visitors',
+            targets,
+            classes: [],
+            features: [],
+            forecastable: false,
+            output: { form: 'value' },
+            column_output: true,
+          },
+        }),
+      rows: () => Promise.resolve({ total: 0, offset: 0, columns: [], rows: [] } as Rows),
+      downloadUrl: (id: string) => `/api/results/${id}/download`,
+    },
+  }),
+)
+
+function renderPage() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={['/results/r1']}>
+        <Routes>
+          <Route path="/results/:id" element={<ResultPage />} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+}
+
+describe('量の結果の結論, 理由, 前提', () => {
+  beforeEach(() => {
+    targets = []
+  })
+
+  it('回帰の結果は予測の平均を結論にし, 理由, 何をするか, 詳しくの順に並べる', async () => {
+    current = { ...visitors, brief: reliable }
+    renderPage()
+    const card = await screen.findByRole('region', { name: '結論' })
+    expect(card.querySelector('[data-verdict]')).toHaveTextContent('この結果: 良い')
+    expect(card).toHaveTextContent('予測の平均は 441.6')
+    expect(card).toHaveTextContent('300 件の値を予測した。範囲は 4.2 から 900.2。')
+    expect(screen.getByText('予測から、行ごとの値を出した。')).toBeInTheDocument()
+    const reasons = screen.getByRole('region', { name: '当てにできる理由' })
+    expect(within(reasons).getAllByRole('listitem')).toHaveLength(3)
+    // 意思決定が無い量の結果は, 量を決める案内
+    const premise = screen.getByRole('region', { name: '何をするか' })
+    expect(premise).toHaveTextContent('足りない時と余った時の損を書くと、行ごとの量を決める。')
+    // 要約のカードは出さず, 表と決め直しは「詳しく」に畳む
+    expect(screen.queryByRole('region', { name: '要約' })).toBeNull()
+    const more = screen.getByRole('region', { name: '詳しく' })
+    expect(within(more).getByText('予測と判断の表 (300 件)')).toBeInTheDocument()
+    expect(within(more).getByText('何をするかの決め直し')).toBeInTheDocument()
+    expect(within(more).getByText('予測誤差の確認')).toBeInTheDocument()
+    for (const details of Array.from(more.querySelectorAll('details')))
+      expect(details.open).toBe(false)
+  })
+
+  it('時系列の結果も同じ並びで, 確認できなければ注意のラベルを出す', async () => {
+    current = {
+      ...visitors,
+      task: 'forecasting',
+      kind: 'timeseries',
+      brief: {
+        ...reliable,
+        verdict: 'unknown',
+        reason: '確認できません. 渡した表に正解の列がありません.',
+        points: ['渡した表に正解の列が無い。'],
+        headline: '予測の平均は 441.6',
+        headline_note: '300 件の先の値を予測した。',
+      },
+    }
+    renderPage()
+    const card = await screen.findByRole('region', { name: '結論' })
+    expect(card.querySelector('[data-verdict]')).toHaveTextContent('この結果: 注意')
+    expect(card).toHaveTextContent('300 件の先の値を予測した。')
+    expect(screen.getByRole('region', { name: 'なぜ当てにできないか' })).toHaveTextContent(
+      '渡した表に正解の列が無い。',
+    )
+  })
+
+  it('正解の列が複数の結果は, 予測した列を結論に並べ, 前提のカードを出さない', async () => {
+    targets = ['降水量', '平均気温']
+    current = { ...visitors, task: 'forecasting', brief: reliable }
+    renderPage()
+    const card = await screen.findByRole('region', { name: '結論' })
+    expect(await within(card).findByText('300 件で、降水量、平均気温を予測した')).toBeVisible()
+    expect(card).not.toHaveTextContent('予測の平均は')
+    expect(screen.queryByRole('region', { name: '何をするか' })).toBeNull()
+    const more = screen.getByRole('region', { name: '詳しく' })
+    expect(within(more).queryByText('何をするかの決め直し')).toBeNull()
+    expect(within(more).queryByText('結論の決め方')).toBeNull()
+  })
+})
