@@ -7,7 +7,7 @@ import ml_quest
 import pytest
 import yaml
 from fastapi.testclient import TestClient
-from ml_quest import example_problem
+from ml_quest import TARGET_KINDS, example_problem
 from samples import FORECAST_SAMPLE
 from test_api import write_project
 
@@ -621,7 +621,9 @@ def test_version1_and_version3(client: TestClient, tmp_path: Path) -> None:
                                     "over_cost": 150}
     assert views[0]["conclusion"] == {"group_by": "shop"}
     assert views[0]["horizon"] == 1 and views[0]["issues"] == []
-    assert views[0]["role"] == "予測する, 正解の種類は表の列 (クラスか値)"
+    column = next(item["label"] for item in TARGET_KINDS
+                  if item["value"] == "column")
+    assert views[0]["role"] == f"予測する, 正解の種類は{column}"
     assert decisions[0] == decisions[1]
 
     # バージョン 1 のファイルはそのまま (読んだ後の移行だけ)
