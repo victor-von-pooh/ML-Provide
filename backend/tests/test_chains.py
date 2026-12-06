@@ -476,3 +476,39 @@ def test_experiments_of_parts(
     rows = {row["id"]: row for row in client.get("/api/bundles").json()}
     for key in ("weather", "umbrella", "earlier"):
         assert rows[chained[key]]["problem_ids"] == [PROBLEM_ID]
+
+
+def test_chain_progress(
+    client: TestClient, pathfinder_home: Path, tmp_path: Path  # noqa: F811
+) -> None:
+    """
+    段に分けた問題の推論の進みを, 全ての段に推論パッケージがあるかで決める
+    ことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    pathfinder_home: Path
+        ML-Pathfinder の保存場所
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 天気の段だけに推論パッケージがある間は none で, 足りない段を書く
+    places = chained_problem(pathfinder_home, tmp_path / "projects")
+    create_part(client, "天気の一式", places["weather"])
+    body = client.get("/api/progress", params={
+        "problem": PROBLEM_ID, "part": "天気"
+    }).json()
+    assert body["state"] == "none" and "「傘」" in body["summary"]
+    assert "「天気」" not in body["summary"]
+
+    # 全ての段にあれば done で, 段をつなぐ画面へ (段の選びは見ない)
+    create_part(client, "傘の一式", places["umbrella"])
+    body = client.get("/api/progress", params={"problem": PROBLEM_ID}).json()
+    assert body["state"] == "done"
+    assert body["next"]["path"] == f"/chains/{PROBLEM_ID}"

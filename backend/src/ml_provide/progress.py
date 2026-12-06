@@ -509,8 +509,12 @@ def progress_of(request: Request, problem_id: str) -> dict[str, Any]:
         バージョンを読めない問題の設定と, 受け渡しの値を作れない問題の設定は
         422
     """
-    # 要らない問題の先取り (自分で役割から組み立てない)
+    # 要らない問題の先取り (自分で役割から組み立てない). 段に分けた問題は
+    # 段を選ばず, 全ての段をつなぐ推論の進み
     problem = progress_problem(request, problem_id)
+    if ml_quest.is_chained(ml_quest.upgrade_problem(problem)):
+        progress = chain_progress(request, problem_id, problem)
+        return progress
     try:
         needs = ml_quest.stage_needs(problem)
     except ValueError as error:
@@ -626,6 +630,81 @@ def progress_of(request: Request, problem_id: str) -> dict[str, Any]:
                 SHAKY_LABEL, SHAKY_DETAIL, f"/results/{shaky}"
             )
     progress = progress_state("done", summary, step=found)
+
+    return progress
+
+
+def chain_progress(
+    request: Request, problem_id: str, problem: dict[str, Any]
+) -> dict[str, Any]:
+    """
+    段に分けた問題の, 推論の段階の進みを決める関数
+
+    推論は段を選ばず全ての段をつなぐので, 全ての段に推論パッケージがあるかで
+    決める. 段の推論パッケージは, 段をつなぐ画面の既定と同じく, 段の学習の
+    プロジェクトの出力先から作ったもの
+
+    Parameters
+    ----------
+    request: Request
+        リクエスト
+    problem_id: str
+        問題の識別子
+    problem: dict[str, Any]
+        問題の設定 (段が 2 つ以上)
+
+    Returns
+    ----------
+    progress: dict[str, Any]
+        state, summary, back, next
+    """
+    # 書きかけ (確認に error が残る) は段をつなげない
+    from ml_provide.chains import part_choices
+
+    upgraded = ml_quest.upgrade_problem(problem)
+    unfinished = ml_quest.get_value(upgraded, "ml.use") is not True or any(
+        item["level"] == "error" for item in ml_quest.check(upgraded)
+    )
+    if unfinished:
+        progress = progress_state(
+            "blocked", "問題の設定が仕上がっていません (問題の設定の段階で"
+            "仕上げてください)", "problem"
+        )
+        return progress
+    try:
+        chain = ml_quest.chain_of(upgraded)
+    except ValueError as error:
+        LOGGER.warning("段のつなぎを作れません", exc_info=error)
+        raise HTTPException(
+            422, "問題の設定から段のつなぎを作れません"
+        ) from error
+    assert chain is not None
+
+    # 推論パッケージの無い段 (段の順)
+    entries = get_store(request).read(quarantine=False)
+    missing = [
+        str(link["id"]) for link in chain["parts"]
+        if part_choices(entries, link["project"])[1] is None
+    ]
+    if missing:
+        names = ", ".join(f"「{name}」" for name in missing)
+        progress = progress_state(
+            "none", f"{names}の段の推論パッケージがまだありません (段の学習の"
+            "結果から作ってください)",
+            step=next_step(
+                "実験の一覧から登録",
+                f"{names}の段の学習の結果から推論パッケージを作ります"
+            )
+        )
+        return progress
+    progress = progress_state(
+        "done", "全ての段に推論パッケージがあります",
+        step=next_step(
+            "段をつないで推論する",
+            "段の順に推論し, 最後の段の出力から最終の答えを出します",
+            f"/chains/{problem_id}"
+        )
+    )
 
     return progress
 
