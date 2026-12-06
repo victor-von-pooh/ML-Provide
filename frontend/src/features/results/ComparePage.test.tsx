@@ -44,7 +44,7 @@ function show() {
 describe('結果どうしの比べの画面', () => {
   beforeEach(() => compare.mockClear())
 
-  it('選んだ結果を並べ, 違う行に目印を付け, 違う行だけに絞れる', async () => {
+  it('選んだ結果を並べ、違う行に目印を付け、違う行だけに絞れる', async () => {
     view = { results: [first, second], comparable: true, basis: ['bundle', 'source'], reasons: [] }
     show()
     const row = (await screen.findByText('保留にする信頼度の下限')).closest('tr')!
@@ -52,7 +52,7 @@ describe('結果どうしの比べの画面', () => {
     expect(within(row).getByText('0.55')).toBeInTheDocument()
     expect(compare).toHaveBeenCalledWith(['r1', 'r2'])
     expect(
-      screen.getByText(/同じ推論パッケージ, 同じ入力のファイルの 2 つの結果/),
+      screen.getByText(/同じ推論パッケージ、同じ入力のファイルの 2 つの結果/),
     ).toBeInTheDocument()
     expect(screen.getByText('推論パッケージ')).toBeInTheDocument()
     fireEvent.click(screen.getByLabelText('違う行だけを出す'))
@@ -89,7 +89,7 @@ describe('結果どうしの比べの画面', () => {
     }
     show()
     expect(
-      await screen.findByText('グループの大きさ (件数, 割合, 学習のときの割合との差)'),
+      await screen.findByText('グループの大きさ (件数、割合、学習のときの割合との差)'),
     ).toBeInTheDocument()
     expect(screen.getByText('グループ 0 (学習のとき 100.0%)')).toBeInTheDocument()
     expect(screen.getByText('全体の列の特徴')).toBeInTheDocument()

@@ -9,7 +9,7 @@ import { RulesEditor } from './RulesEditor'
 const noop = () => {}
 
 describe('選ばない選択肢の「-」と欄の下の説明', () => {
-  it('意思決定の型, 当たりのクラス, 必須の選択肢は「-」で, 選ぶまで欄の下の説明につなぐ', () => {
+  it('意思決定の型、当たりのクラス、必須の選択肢は「-」で、選ぶまで欄の下の説明につなぐ', () => {
     const empty: DecisionForm = { type: '', positive: '', values: {} }
     const { rerender } = render(
       <DecisionEditor
@@ -22,7 +22,7 @@ describe('選ばない選択肢の「-」と欄の下の説明', () => {
     )
     const type = screen.getByLabelText('型')
     expect(within(type).getByRole('option', { name: '-' })).toBeInTheDocument()
-    expect(type).toHaveAccessibleDescription('意思決定せず, 予測と結論だけを出します')
+    expect(type).toHaveAccessibleDescription('意思決定せず、予測と結論だけを出す。')
 
     // 型を選ぶと型の説明は外れ, 当たりのクラスと必須の選択肢が「-」と説明を持つ
     const select: DecisionForm = { type: 'select', positive: '', values: { effect_kind: 'uplift' } }
@@ -38,10 +38,10 @@ describe('選ばない選択肢の「-」と欄の下の説明', () => {
     expect(screen.getByLabelText('型')).not.toHaveAccessibleDescription()
     const positive = screen.getByLabelText('当たりのクラス (行動の対象)')
     expect(within(positive).getByRole('option', { name: '-' })).toBeInTheDocument()
-    expect(positive).toHaveAccessibleDescription('行動の対象にするクラスを選んでください')
+    expect(positive).toHaveAccessibleDescription('行動の対象にするクラスを選ぶ。')
     const goal = screen.getByLabelText(/^当たりをどうしたいか/)
     expect(within(goal).getByRole('option', { name: '-' })).toBeInTheDocument()
-    expect(goal).toHaveAccessibleDescription('選択肢から 1 つ選んでください (必要です)')
+    expect(goal).toHaveAccessibleDescription('選択肢から 1 つ選ぶ (必須)。')
 
     // 選ぶと説明は外れる
     rerender(
@@ -61,7 +61,7 @@ describe('選ばない選択肢の「-」と欄の下の説明', () => {
     expect(screen.getByLabelText(/^当たりをどうしたいか/)).not.toHaveAccessibleDescription()
   })
 
-  it('陽性のクラスとまとめる列は「-」で, 選ばないときの動きを欄の下の説明につなぐ', () => {
+  it('陽性のクラスとまとめる列は「-」で、選ばないときの動きを欄の下の説明につなぐ', () => {
     const form: RulesForm = {
       minConfidence: '',
       positive: '',
@@ -82,11 +82,11 @@ describe('選ばない選択肢の「-」と欄の下の説明', () => {
     const positive = screen.getByLabelText('陽性のクラス')
     expect(within(positive).getByRole('option', { name: '-' })).toBeInTheDocument()
     expect(positive).toHaveAccessibleDescription(
-      '陽性のクラスを選ばなければ, 確率の最も大きいクラスにします',
+      '陽性のクラスを選ばなければ、確率の最も大きいクラスにする。',
     )
     const group = screen.getByLabelText(/^まとめる列/)
     expect(within(group).getByRole('option', { name: '-' })).toBeInTheDocument()
-    expect(group).toHaveAccessibleDescription('列を選ばなければ, まとめずに全体を出します')
+    expect(group).toHaveAccessibleDescription('列を選ばなければ、まとめずに全体を出す。')
 
     rerender(
       <RulesEditor
@@ -102,7 +102,7 @@ describe('選ばない選択肢の「-」と欄の下の説明', () => {
     expect(screen.getByLabelText(/^まとめる列/)).not.toHaveAccessibleDescription()
   })
 
-  it('繰り返しの手順は「-」で, 選ばないときの動きを欄の下の説明につなぐ', () => {
+  it('繰り返しの手順は「-」で、選ばないときの動きを欄の下の説明につなぐ', () => {
     const procedures = [
       {
         name: 'diffusion',
@@ -124,7 +124,7 @@ describe('選ばない選択肢の「-」と欄の下の説明', () => {
     )
     const name = screen.getByLabelText(/^手順/)
     expect(within(name).getByRole('option', { name: '-' })).toBeInTheDocument()
-    expect(name).toHaveAccessibleDescription('手順を使わず, モデルを 1 回呼びます')
+    expect(name).toHaveAccessibleDescription('手順を使わず、モデルを 1 回呼びます')
 
     rerender(
       <ProcedureFields

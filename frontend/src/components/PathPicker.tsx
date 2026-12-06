@@ -48,7 +48,7 @@ export function PathPicker({
     api.browse(value).then(
       () => setDir(value),
       () =>
-        pickFiles ? setPicked(value) : setMissing(`${value} はフォルダではないか, 開けません`),
+        pickFiles ? setPicked(value) : setMissing(`${value} はフォルダではないか、開けません`),
     )
   }
   return (
@@ -156,11 +156,11 @@ export function PathPicker({
         })}
         {listing.data?.truncated && (
           <li className="px-3 py-2 text-xs text-ink-3">
-            多いので先頭の 1000 件だけを出しています.
+            多いので先頭の 1000 件だけを出しています。
           </li>
         )}
         {listing.data?.entries.length === 0 && (
-          <li className="px-3 py-2 text-sm text-ink-3">空のフォルダです.</li>
+          <li className="px-3 py-2 text-sm text-ink-3">空のフォルダです。</li>
         )}
       </ul>
       <div className="flex items-center gap-2">

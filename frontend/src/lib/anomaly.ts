@@ -25,7 +25,7 @@ export const MAX_CAPACITY = 1000
 
 /** 異常の度合いの一式で使えないものの文 */
 export const ANOMALY_UNSUPPORTED =
-  '異常スコアは確率ではないので, 損得から回すしきい値は決めず, 異常スコアの高い順に, 人が確認する件数の上限まで人の確認に回します. 判断の決め方を変えての出し直し, 過去のデータで得と損を確認すること, 予測誤差の測り直し, どの列が異常スコアを動かしたかの確認は使えません'
+  '異常スコアは確率ではないので、損得から回すしきい値は決めず、異常スコアの高い順に、人が確認する件数の上限まで人の確認に回します。判断の決め方を変えての出し直し、過去のデータで得と損を確認すること、予測誤差の測り直し、どの列が異常スコアを動かしたかの確認は使えません'
 
 /** 確かめた人の名前を覚えるブラウザの鍵 */
 const REVIEWER_KEY = 'ml-provide:reviewer'
@@ -87,5 +87,5 @@ export function reviewedText(when: string | null | undefined): string {
 
 /** 学習用の正常の行の度合いの分布の 1 行の文 */
 export function normalText(normal: AnomalyNormal): string {
-  return `行 ${formatNumber(normal.rows)}, 平均 ${formatValue(normal.mean)}, 中央 ${formatValue(normal.p50)}, 90 % 点 ${formatValue(normal.p90)}, 95 % 点 ${formatValue(normal.p95)}, 99 % 点 ${formatValue(normal.p99)}, 最大 ${formatValue(normal.max)}`
+  return `行 ${formatNumber(normal.rows)}、平均 ${formatValue(normal.mean)}、中央 ${formatValue(normal.p50)}、90 % 点 ${formatValue(normal.p90)}、95 % 点 ${formatValue(normal.p95)}、99 % 点 ${formatValue(normal.p99)}、最大 ${formatValue(normal.max)}`
 }

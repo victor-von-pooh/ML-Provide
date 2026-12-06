@@ -21,16 +21,16 @@ export function InputNotices({
       {ahead && (
         <Card tone="accent" landmark={false}>
           <p className="text-sm">
-            {`各行の予測は、その行の時点から ${horizon} 期先の値です。`}
-            {timed && '何の時点の予測かは target_time の列にあります。'}
+            {`各行の予測は、その行の時点から ${horizon} 期先の値。`}
+            {timed && '何の時点の予測かは target_time の列にある。'}
           </p>
         </Card>
       )}
       {!!unused?.length && (
         <Card tone="warning" landmark={false}>
           <p className="text-sm text-warning-text">
-            {`推論に使わなかった列があります: ${unused.join('、')}。`}
-            学習のデータに無かった列か、学習で削除した列です。前の推論の結果をつなぐ場合は、その予測の列が使われていないことに気を付けてください。
+            {`推論に使わなかった列がある: ${unused.join('、')}。`}
+            学習のデータに無かった列か、学習で削除した列。前の推論の結果をつなぐ場合は、その予測の列が使われていないことに気を付ける。
           </p>
         </Card>
       )}

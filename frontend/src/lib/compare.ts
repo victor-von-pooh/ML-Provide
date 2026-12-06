@@ -78,7 +78,7 @@ function rules(results: Result[]): CompareSection {
   const bands = (r: Result) =>
     (r.rules?.bands ?? [])
       .map((band) => (band.upper != null ? `${band.label} (${band.upper} まで)` : band.label))
-      .join(', ')
+      .join('、')
   return {
     title: '結論の決め方',
     rows: [
@@ -112,7 +112,7 @@ function rules(results: Result[]): CompareSection {
  */
 function conclusionText(r: Result): string {
   if (r.experiment_verdict?.level === 'bad') {
-    return `結論はまだ出していません (学習の評価で${r.experiment_verdict.title})`
+    return `結論はまだ出していない (学習の評価で${r.experiment_verdict.title})`
   }
   return r.sentences.slice(0, r.overall_count ?? r.sentences.length).join(' ')
 }
@@ -344,7 +344,7 @@ function clusterSections(results: Result[]): CompareSection[] {
         const found = pick(own[index] ?? [], group)
         const rows = found?.rows ?? 0
         const part = share(index, group)
-        const note = base === undefined ? '' : `, 学習から ${shareDiffText(part, base)}`
+        const note = base === undefined ? '' : `、学習から ${shareDiffText(part, base)}`
         return `${rows.toLocaleString()} 件 (${formatPercent(part)}${note})`
       }),
     )
@@ -380,7 +380,7 @@ function clusterSections(results: Result[]): CompareSection[] {
   }))
   return [
     clusterConclusion(results),
-    { title: 'グループの大きさ (件数, 割合, 学習のときの割合との差)', rows: sizes },
+    { title: 'グループの大きさ (件数、割合、学習のときの割合との差)', rows: sizes },
     { title: '結果 1 からの割合の差', rows: changes },
     ...features,
   ]

@@ -20,7 +20,7 @@ describe('ガードレール指標の出し方', () => {
     expect(guardVerdict(base)).toBe('未達')
   })
 
-  it('割合でない量は単位を添え, 大きな値は整数にする', () => {
+  it('割合でない量は単位を添え、大きな値は整数にする', () => {
     const guard = { ...base, counted: 'shortage', unit: '個', value: 12345.6, line: 20000 }
     expect(guardAmount(guard, guard.value)).toBe('12,346 個')
     expect(guardLine({ ...guard, better: 'higher' })).toBe('20,000 個 以上')

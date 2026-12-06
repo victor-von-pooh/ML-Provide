@@ -65,8 +65,8 @@ export function ProblemCard({
         <div className="space-y-2 text-sm">
           {linked.handled ? (
             <p className="text-xs text-ink-3">
-              推論の{readyModel ? '' : '意思決定と'}結論の決め方はこの問題の今の値が既定です.
-              問題を問題の設定の段階で直すと, 次にこの画面を開いたときから使います.
+              推論の{readyModel ? '' : '意思決定と'}
+              結論の決め方はこの問題の今の値が既定です。問題を問題の設定の段階で直すと、次にこの画面を開いたときから使います。
             </p>
           ) : linked.decision ? (
             // 判断だけを読む推論パッケージ (異常スコア, 効果, 値段, 需要, 検索) は判断だけ
@@ -84,8 +84,7 @@ export function ProblemCard({
           ) : (
             linked.decision && (
               <p className="text-xs text-warning-text">
-                損得の根拠が書かれていません. 根拠の無い値では,
-                意思決定はもっともらしいだけになります
+                損得の根拠が書かれていません。根拠の無い値では、意思決定はもっともらしいだけになります
               </p>
             )
           )}
@@ -108,7 +107,7 @@ export function ProblemCard({
         <div className="space-y-2">
           <ErrorBox
             live={false}
-            error={`${state.error ?? '問題を読めません'}. 問題のファイルを確かめてください. 推論の既定はこの推論パッケージの既定値に戻しています`}
+            error={`${state.error ?? '問題を読めません'}。問題のファイルを確かめてください。推論の既定はこの推論パッケージの既定値に戻しています`}
           />
           <p className="truncate font-mono text-xs text-ink-3" title={state.path}>
             {short(state.path)}
@@ -124,16 +123,16 @@ export function ProblemCard({
         >
           <p className="text-xs text-ink-3">
             {readyModel
-              ? '問題 (作り方が既製のモデルをそのままの問題) をつなぐと, 結論の決め方を問題の今の値で既定にし, 決めておいた出どころ, モデル, 重み, 重みのハッシュ値と推論パッケージとの食い違いを出します (意思決定は使えません).'
-              : '問題 (問題の設定の段階の problem.yaml) をつなぐと, 損得と結論の決め方を問題の今の値で既定にし, 損得の根拠と推論パッケージとの食い違いを出します.'}{' '}
-            つなぐまでは, 問題の設定を直しても推論の段階が古いと判定されません.
+              ? '問題 (作り方が既製のモデルをそのままの問題) をつなぐと、結論の決め方を問題の今の値で既定にし、決めておいた出どころ、モデル、重み、重みのハッシュ値と推論パッケージとの食い違いを出します (意思決定は使えません)。'
+              : '問題 (問題の設定の段階の problem.yaml) をつなぐと、損得と結論の決め方を問題の今の値で既定にし、損得の根拠と推論パッケージとの食い違いを出します。'}{' '}
+            つなぐまでは、問題の設定を直しても推論の段階が古いと判定されません。
           </p>
           {hint && (
             <div className="rounded-lg border border-line p-3 text-xs">
               <p className="text-ink-2">
                 {state.hint_project
-                  ? '推論パッケージの上のフォルダに問題が無いので, 選んだ問題を候補にしました.'
-                  : '推論パッケージの上のフォルダに問題がありました.'}
+                  ? '推論パッケージの上のフォルダに問題が無いので、選んだ問題を候補にしました。'
+                  : '推論パッケージの上のフォルダに問題がありました。'}
               </p>
               {state.hint_note && <p className="mt-1 text-ink-2">{state.hint_note}</p>}
               <p id="problem-hint" className="mt-1 truncate font-mono text-ink-3" title={hint}>
@@ -152,7 +151,7 @@ export function ProblemCard({
           )}
           <PathField
             id="problem-path"
-            label="問題 (problem.yaml か, それが入ったフォルダ)"
+            label="問題 (problem.yaml か、それが入ったフォルダ)"
             value={path}
             onChange={setPath}
             pickDirs
@@ -179,7 +178,7 @@ export function ProblemCard({
       )}
       <p role="status" className="mt-3 text-xs text-good-text empty:hidden">
         {link.isSuccess && !link.isPending
-          ? `${link.variables === null ? 'つなぎを外しました' : 'つなぎました'}. 推論の意思決定と結論の決め方の既定を読み込み直しました`
+          ? `${link.variables === null ? 'つなぎを外しました' : 'つなぎました'}。推論の意思決定と結論の決め方の既定を読み込み直しました`
           : ''}
       </p>
     </Card>

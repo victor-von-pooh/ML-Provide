@@ -34,7 +34,7 @@ const stability = {
 }
 
 describe('グループ分けの結果と欄', () => {
-  it('表の列は行の位置, グループ, 距離, 状態, 理由, 元の列の順で, 判断の列は出さない', () => {
+  it('表の列は行の位置、グループ、距離、状態、理由、元の列の順で、判断の列は出さない', () => {
     expect(
       clusterRowColumns([
         'index',
@@ -49,7 +49,7 @@ describe('グループ分けの結果と欄', () => {
     ).toEqual(['index', 'group', 'distance', 'status', 'reason', 'customer', 'spend'])
   })
 
-  it('遠さの上限がある推論パッケージの表は, 距離の次に中心から遠いかの列を並べる', () => {
+  it('遠さの上限がある推論パッケージの表は、距離の次に中心から遠いかの列を並べる', () => {
     expect(
       clusterRowColumns(
         ['index', 'customer', 'status', 'reason', 'group', 'distance', 'far'],
@@ -70,7 +70,7 @@ describe('グループ分けの結果と欄', () => {
     expect(clusterHeadings(false).group).toBe('グループ')
   })
 
-  it('遠い行の件数はグループ分けの結果の結論から読み, 上限が無い推論パッケージの結果は undefined', () => {
+  it('遠い行の件数はグループ分けの結果の結論から読み、上限が無い推論パッケージの結果は undefined', () => {
     const far = { quantile: 0.99, rows: 1, groups: [{ group: 0, rows: 1, threshold: 0.5 }] }
     const base = { summary: { rows: 1, predicted: 1, skipped: 0, far } } as unknown as Result
     expect(clusterFar({ ...base, output_form: 'cluster' })).toEqual(far)
@@ -81,7 +81,7 @@ describe('グループ分けの結果と欄', () => {
     expect(quantileText(0.995)).toBe('99.5 % 点')
   })
 
-  it('写真の縮小画像は写真をグループに分けた結果だけで, 場所は空でない文字の path', () => {
+  it('写真の縮小画像は写真をグループに分けた結果だけで、場所は空でない文字の path', () => {
     const grouping = { k: 2, columns: [], learned: [] }
     const photos = { output_form: 'cluster', grouping: { ...grouping, photos: true } }
     expect(hasGroupPhotos(photos as unknown as Result)).toBe(true)
@@ -96,7 +96,7 @@ describe('グループ分けの結果と欄', () => {
     expect(photoPath({ width: 4 })).toBeNull()
   })
 
-  it('列の特徴の見出しは, 数の列は平均, 種類の列は最も多い値 (行の無いグループの null は見ない)', () => {
+  it('列の特徴の見出しは、数の列は平均、種類の列は最も多い値 (行の無いグループの null は見ない)', () => {
     const rows = [
       { group: 0, rows: 0, share: 0, stability: 0.9, spend: null, region: null },
       { group: 1, rows: 2, share: 1, stability: 0.9, spend: 10.5, region: 'north (100 %)' },
@@ -113,7 +113,7 @@ describe('グループ分けの結果と欄', () => {
     expect(clusterRows({ ...base, output_form: 'class' })).toEqual([])
   })
 
-  it('グループの安定性の 3 つの指標と, 値と差と作り直し方の文', () => {
+  it('グループの安定性の 3 つの指標と、値と差と作り直し方の文', () => {
     const lines = stabilityLines(stability)
     expect(lines.map((line) => [line.key, line.model, line.baseline, line.diff])).toEqual([
       ['ari', 0.97, 0.99, -0.02],
@@ -125,13 +125,13 @@ describe('グループ分けの結果と欄', () => {
     expect(diffText(0.07)).toBe('+0.070')
     expect(diffText(-0.02)).toBe('-0.020')
     expect(diffText(0.00001)).toBe('±0.000')
-    expect(stabilityMethodText(stability)).toBe('種を変えて作り直す, 5 回')
-    expect(stabilityMethodText({ ...stability, method: 'other' })).toBe('other, 5 回')
+    expect(stabilityMethodText(stability)).toBe('種を変えて作り直す、5 回')
+    expect(stabilityMethodText({ ...stability, method: 'other' })).toBe('other、5 回')
     expect(clusterName(2)).toBe('グループ 2')
     expect(clusterName('全体')).toBe('全体')
   })
 
-  it('結論のグループの代表の行はグループ分けの結果だけで, 結論に無ければ undefined', () => {
+  it('結論のグループの代表の行はグループ分けの結果だけで、結論に無ければ undefined', () => {
     const representatives = [{ group: 0, rows: [{ row: 4, distance: 0.1, values: { a: 1 } }] }]
     const grouped = {
       output_form: 'cluster',
@@ -144,7 +144,7 @@ describe('グループ分けの結果と欄', () => {
     expect(clusterRepresentatives({ ...grouped, output_form: 'class' })).toBeUndefined()
   })
 
-  it('代表の行の数の列の値は, 文字でも数に読めれば数にする', () => {
+  it('代表の行の数の列の値は、文字でも数に読めれば数にする', () => {
     expect(representativeValue('1045.25', true)).toBe(1045.25)
     expect(representativeValue('001', false)).toBe('001')
     expect(representativeValue('?', true)).toBe('?')

@@ -58,7 +58,7 @@ export function PolicyResultList({
   showPolicy: boolean
 }) {
   const shortIn = useShortPathsIn()
-  if (results.length === 0) return <p className="text-sm text-ink-3">まだ結果がありません.</p>
+  if (results.length === 0) return <p className="text-sm text-ink-3">まだ結果がありません。</p>
   return (
     <ul className="flex flex-col divide-y divide-line">
       {results.map((result) => (
@@ -79,7 +79,7 @@ export function PolicyResultList({
             {result.rows.toLocaleString()} 件 /{' '}
             {STATUSES.filter((status) => (result.counts[status] ?? 0) > 0)
               .map((status) => `${STATUS_LABELS[status]} ${result.counts[status]}`)
-              .join(', ')}
+              .join('、')}
           </div>
         </li>
       ))}
@@ -118,7 +118,7 @@ export function BatchCard({ id }: { id: string }) {
       >
         <PathField
           id="batch-source"
-          label="観測のファイル (.csv は 1 行に 1 つの観測. .npy は先頭の次元を観測の並びに)"
+          label="観測のファイル (.csv は 1 行に 1 つの観測。.npy は先頭の次元を観測の並びに)"
           value={source}
           onChange={(value) => {
             batch.reset()
@@ -127,9 +127,9 @@ export function BatchCard({ id }: { id: string }) {
           pickFiles
         />
         <p className="text-xs text-ink-3">
-          1 件ずつ安全上の制約を当てた行動, 安全上の制約の結果, 理由の表と,
-          安全上の制約の結果ごとの件数を出し, 結果を保存先に残します. CSV の 1
-          行目に数でない欄があれば列の名前として読みます.
+          1
+          件ずつ安全上の制約を当てた行動、安全上の制約の結果、理由の表と、安全上の制約の結果ごとの件数を出し、結果を保存先に残します。CSV
+          の 1 行目に数でない欄があれば列の名前として読みます。
         </p>
         <div>
           <Button

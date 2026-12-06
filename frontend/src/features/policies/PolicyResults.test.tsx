@@ -48,7 +48,7 @@ vi.mock('../../api/client', async () =>
 )
 
 describe('方策の結果の画面', () => {
-  it('安全上の制約の結果ごとの件数と 1 件ずつの表を出し, 安全上の制約の結果で絞る', async () => {
+  it('安全上の制約の結果ごとの件数と 1 件ずつの表を出し、安全上の制約の結果で絞る', async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     render(
       <QueryClientProvider client={client}>
@@ -92,7 +92,7 @@ describe('方策の結果の画面', () => {
 })
 
 describe('安全上の制約の結果ごとの件数の棒', () => {
-  it('棒の長さは全体に対する割合で, 一番多い結果も全幅にならない', () => {
+  it('棒の長さは全体に対する割合で、一番多い結果も全幅にならない', () => {
     render(
       <StatusBars
         result={{ ...result, counts: { ok: 3, clipped: 1, fallback: 0, stop: 0, handover: 0 } }}

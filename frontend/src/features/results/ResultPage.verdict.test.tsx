@@ -37,18 +37,18 @@ const sorting = {
 
 // バックエンドが元の実験の判定にそろえた要約
 const brief: Brief = {
-  decided: '40 行のうち 34 行を「四角」と判断しました.',
+  decided: '40 行のうち 34 行を「四角」と判断しました。',
   verdict: 'unreliable',
   reason:
-    '当てになりません. 学習の評価で比べる相手を明らかに下回りました. テスト用の 12 行で正解率 41.7% (5/12). いつも「no」と答えるだけで 75.0% 当たります.',
-  next: '正解の付け方と使う列を見直してから, 学び直してください.',
+    '当てになりません。学習の評価で比べる相手を明らかに下回りました。テスト用の 12 行で正解率 41.7% (5/12)。いつも「no」と答えるだけで 75.0% 当たります。',
+  next: '正解の付け方と使う列を見直してから、学び直してください。',
   points: ['学習の評価の判定は「比べる相手を明らかに下回りました」。'],
 }
 
 const bad: RunVerdict = {
   level: 'bad',
   title: '比べる相手を明らかに下回りました',
-  text: 'テスト用の 12 行で正解率 41.7% (5/12). いつも「no」と答えるだけで 75.0% 当たります.',
+  text: 'テスト用の 12 行で正解率 41.7% (5/12)。いつも「no」と答えるだけで 75.0% 当たります。',
   chance: 'この差が偶然で起きる見込み: 50 回に 1 回ほど',
   reason: null,
   split: 'test',
@@ -60,7 +60,7 @@ const unclear: RunVerdict = {
   ...bad,
   level: 'unclear',
   title: '比べる相手と差があるとは言えません',
-  text: 'テスト用の 12 行で正解率 75.0% (9/12). いつも「no」と答えるだけで 75.0% 当たります.',
+  text: 'テスト用の 12 行で正解率 75.0% (9/12)。いつも「no」と答えるだけで 75.0% 当たります。',
   chance: 'この差が偶然で起きる見込み: 2 回に 1 回ほど',
   p_value: 0.6,
 }
@@ -103,7 +103,7 @@ function renderPage() {
 }
 
 describe('元の実験の判定と結論', () => {
-  it('赤は結論を出さず, 判定と「承知の上で結論を見る」を出し, 押すと注意付きで結論を出す', async () => {
+  it('赤は結論を出さず、判定と「承知の上で結論を見る」を出し、押すと注意付きで結論を出す', async () => {
     current = { ...sorting, brief, experiment_verdict: bad }
     renderPage()
     const held = await screen.findByRole('region', { name: '結論はまだ出していません' })
@@ -139,15 +139,15 @@ describe('元の実験の判定と結論', () => {
     expect(await screen.findByRole('region', { name: '結論' })).toBeInTheDocument()
     const note = screen.getByRole('note', { name: '判定の注意' })
     expect(note).toHaveTextContent(
-      '学習の評価: 比べる相手と差があるとは言えません. テスト用の 12 行で正解率 75.0% (9/12).',
+      '学習の評価: 比べる相手と差があるとは言えません。テスト用の 12 行で正解率 75.0% (9/12)。',
     )
     expect(screen.queryByRole('button', { name: '承知の上で結論を見る' })).toBeNull()
   })
 
-  it('黄の学習の評価より悪いこの結果の赤をラベルに出し, 学習の評価は補足の欄に書き分ける', async () => {
+  it('黄の学習の評価より悪いこの結果の赤をラベルに出し、学習の評価は補足の欄に書き分ける', async () => {
     const own: Brief = {
       ...brief,
-      reason: '当てになりません. 正解の列と比べた正解率は 50.0% (6 / 12) で, 基準を上回りません.',
+      reason: '当てになりません。正解の列と比べた正解率は 50.0% (6 / 12) で、基準を上回りません。',
       points: ['正解率は 50 % (12 件中 6 件)。'],
     }
     current = { ...sorting, brief: own, experiment_verdict: unclear }
@@ -159,11 +159,11 @@ describe('元の実験の判定と結論', () => {
     expect(side).toHaveTextContent('比べる相手と差があるとは言えません')
   })
 
-  it('この結果が確認できなければ, 注意のラベルを出す', async () => {
+  it('この結果が確認できなければ、注意のラベルを出す', async () => {
     const own: Brief = {
       ...brief,
       verdict: 'unknown',
-      reason: '確認できません. 正解の列がありません.',
+      reason: '確認できません。正解の列がありません。',
       points: ['渡した表に正解の列が無い。'],
     }
     current = { ...sorting, brief: own, experiment_verdict: unclear }
@@ -189,7 +189,7 @@ describe('元の実験の判定と結論', () => {
 })
 
 describe('結果の一覧の判定', () => {
-  it('赤の結果は結論の文の代わりに, まだ出していないことを出す', () => {
+  it('赤の結果は結論の文の代わりに、まだ出していないことを出す', () => {
     render(
       <QueryClientProvider client={new QueryClient()}>
         <MemoryRouter>
@@ -204,7 +204,7 @@ describe('結果の一覧の判定', () => {
       </QueryClientProvider>,
     )
     expect(
-      screen.getByText('結論はまだ出していません (学習の評価で比べる相手を明らかに下回りました)'),
+      screen.getByText('結論はまだ出していない (学習の評価で比べる相手を明らかに下回りました)'),
     ).toBeInTheDocument()
     expect(screen.getAllByText('40 件のうち 34 件を四角と判断')).toHaveLength(1)
   })

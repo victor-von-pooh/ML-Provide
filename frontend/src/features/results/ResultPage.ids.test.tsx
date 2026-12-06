@@ -100,7 +100,7 @@ function renderPage() {
 }
 
 describe('元のデータセットの分割の結果の会員の ID の列', () => {
-  it('ID の列を行の位置の次に出し, 選んだ行を ID で特定できる', async () => {
+  it('ID の列を行の位置の次に出し、選んだ行を ID で特定できる', async () => {
     renderPage()
     const table = await screen.findByRole('table', { name: '予測と判断の表' })
     const heads = within(table)
@@ -115,7 +115,7 @@ describe('元のデータセットの分割の結果の会員の ID の列', () 
     expect(screen.queryByText(/ID の列を戻せません/)).not.toBeInTheDocument()
   })
 
-  it('戻せなかった結果は今のまま出し, 理由を短く出す', async () => {
+  it('戻せなかった結果は今のまま出し、理由を短く出す', async () => {
     shown = {
       ...base,
       ids: { columns: [], note: 'ID の列を戻せません (問題の設定をつないでいません)' },
@@ -135,7 +135,7 @@ describe('元のデータセットの分割の結果の会員の ID の列', () 
     expect(heads[0]).toBe('#')
   })
 
-  it('行を取れなくても, 戻せなかった理由は結果から出す', async () => {
+  it('行を取れなくても、戻せなかった理由は結果から出す', async () => {
     shown = {
       ...base,
       ids: { columns: [], note: 'ID の列を戻せません (元のデータがありません)' },
@@ -148,7 +148,7 @@ describe('元のデータセットの分割の結果の会員の ID の列', () 
     expect(await screen.findByText('取れない')).toBeInTheDocument()
   })
 
-  it('手元のファイルの結果は ID の列の理由を出さず, 元の列の並びのまま', async () => {
+  it('手元のファイルの結果は ID の列の理由を出さず、元の列の並びのまま', async () => {
     shown = { ...base, split: null, ids: null, source: '/data/churn.csv' }
     shownRows = {
       ...withIds,

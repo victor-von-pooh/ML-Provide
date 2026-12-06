@@ -177,7 +177,7 @@ describe('グループ分けの推論パッケージの画面', () => {
     predict.mockReset()
   })
 
-  it('グループを作る列, グループの数, 学習のグループの安定性とグループの要約を出し, 問題の設定を読まない', async () => {
+  it('グループを作る列、グループの数、学習のグループの安定性とグループの要約を出し、問題の設定を読まない', async () => {
     show()
     expect(await screen.findByText(/列のエンコードとグループの中心/)).toBeInTheDocument()
     expect(screen.getByText('spend, region')).toBeInTheDocument()
@@ -188,12 +188,12 @@ describe('グループ分けの推論パッケージの画面', () => {
 
     // 学習のときの群の安定性と群の要約
     const stability = screen.getByRole('table', {
-      name: '学習のグループの安定性 (モデル, 比べる相手, 差)',
+      name: '学習のグループの安定性 (モデル、比べる相手、差)',
     })
     expect(within(stability).getAllByRole('row')[1]).toHaveTextContent('0.800')
-    expect(screen.getByText(/標本を変えて作り直す, 3 回/)).toBeInTheDocument()
+    expect(screen.getByText(/標本を変えて作り直す、3 回/)).toBeInTheDocument()
     const summary = screen.getByRole('table', {
-      name: '学習のときのグループの要約 (グループごとの件数, 割合, 安定性, 列の特徴と全体)',
+      name: '学習のときのグループの要約 (グループごとの件数、割合、安定性、列の特徴と全体)',
     })
     expect(within(summary).getAllByRole('row')).toHaveLength(4)
     expect(within(summary).queryByText('学習のときの割合')).not.toBeInTheDocument()
@@ -211,7 +211,7 @@ describe('グループ分けの推論パッケージの画面', () => {
     expect(bundleProblem).not.toHaveBeenCalled()
   })
 
-  it('遠い行の上限がある推論パッケージ (バージョン 16) は, 学習の行の数, 分位点, グループごとの上限を出す', async () => {
+  it('遠い行の上限がある推論パッケージ (バージョン 16) は、学習の行の数、分位点、グループごとの上限を出す', async () => {
     current = farred
     show()
     expect(await screen.findByText('遠い行の上限')).toBeInTheDocument()
@@ -236,7 +236,7 @@ describe('グループ分けの推論パッケージの画面', () => {
     expect(await screen.findByText('結果の画面')).toBeInTheDocument()
   })
 
-  it('既製の埋め込みのグループ分けの推論パッケージ (バージョン 10) も, 出どころと学習のときのグループを出して落ちない', async () => {
+  it('既製の埋め込みのグループ分けの推論パッケージ (バージョン 10) も、出どころと学習のときのグループを出して落ちない', async () => {
     current = photos
     show()
     expect(await screen.findByText(/画像 \(既製のモデル/)).toBeInTheDocument()
@@ -249,7 +249,7 @@ describe('グループ分けの推論パッケージの画面', () => {
     expect(screen.getByText(/埋め込みの幅 512/)).toBeInTheDocument()
     expect(screen.queryByText(/エンコード後の列数/)).not.toBeInTheDocument()
     expect(
-      screen.getByRole('table', { name: '学習のグループの安定性 (モデル, 比べる相手, 差)' }),
+      screen.getByRole('table', { name: '学習のグループの安定性 (モデル、比べる相手、差)' }),
     ).toBeInTheDocument()
     // 推論の欄は写真のファイルかディレクトリで, 列の符号化の文は出さない
     expect(screen.queryByLabelText(/^グループに割り当てる行の表/)).not.toBeInTheDocument()

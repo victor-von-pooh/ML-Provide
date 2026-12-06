@@ -45,9 +45,9 @@ const result = {
     decision: { type: 'triage', capacity: 2 },
     summary: { rows: 3, acted: 2, capacity: 2, lowest: 904.9, normal_p99: 3.39, left_beyond: 0 },
     sentences: [
-      '異常スコアの高い順に 2 件を人の確認に回す (人が 1 回に確認する件数の上限 2 件). 回す行の異常スコアは 905 以上',
+      '異常スコアの高い順に 2 件を人の確認に回す (人が 1 回に確認する件数の上限 2 件)。回す行の異常スコアは 905 以上',
     ],
-    notes: ['異常スコアは確率ではないので, 回す件数は損得のしきい値でなく人手の上限で決めた'],
+    notes: ['異常スコアは確率ではないので、回す件数は損得のしきい値でなく人手の上限で決めた'],
   },
 } as unknown as Result
 
@@ -135,10 +135,10 @@ describe('異常スコアの結果の画面', () => {
     window.localStorage.clear()
   })
 
-  it('異常スコアの分布, 実験の評価, 上位の行, 振り分けを出し, 列の出力だけの欄を出さない', async () => {
+  it('異常スコアの分布、実験の評価、上位の行、振り分けを出し、列の出力だけの欄を出さない', async () => {
     renderPage()
     const distribution = await screen.findByRole('table', {
-      name: '異常スコアの分布 (新しい行と学習用の正常の行の中央, 90 % 点, 99 % 点, 最大)',
+      name: '異常スコアの分布 (新しい行と学習用の正常の行の中央、90 % 点、99 % 点、最大)',
     })
     const [, found, learned] = within(distribution).getAllByRole('row')
     expect(found).toHaveTextContent('新しい行 (3 行)')
@@ -147,7 +147,7 @@ describe('異常スコアの結果の画面', () => {
     expect(screen.getByText('2 行')).toBeInTheDocument()
     expect(screen.getByText(/異常の正解の無い実験なので/)).toBeInTheDocument()
     const top = screen.getByRole('table', {
-      name: '異常スコアの上位の行 (順位, 行の位置, 行の id, 異常スコア, 最も外れた列)',
+      name: '異常スコアの上位の行 (順位、行の位置、行の id、異常スコア、最も外れた列)',
     })
     expect(within(top).getAllByRole('row')[1]).toHaveTextContent('r013')
     expect(within(top).getAllByRole('row')[1]).toHaveTextContent('90.0%')
@@ -158,7 +158,7 @@ describe('異常スコアの結果の画面', () => {
     expect(screen.queryByRole('heading', { name: /意思決定/ })).not.toBeInTheDocument()
   })
 
-  it('結論に人の確認に回す件数, 前提に件数の上限を出し, 表と人の確認は「詳しく」に畳む', async () => {
+  it('結論に人の確認に回す件数、前提に件数の上限を出し、表と人の確認は「詳しく」に畳む', async () => {
     renderPage()
     const card = await screen.findByRole('region', { name: '結論' })
     // 要約の無い結果は, ラベルを出さずに件数の文を結論にする
@@ -173,12 +173,12 @@ describe('異常スコアの結果の画面', () => {
     expect(within(more).queryByText('結論の決め方')).toBeNull()
   })
 
-  it('名前を書いてから 1 件ずつ判断を付け, 待ち行列と記録を読み直す', async () => {
+  it('名前を書いてから 1 件ずつ判断を付け、待ち行列と記録を読み直す', async () => {
     renderPage()
     const queue = await screen.findByRole('table', { name: /^人の確認に回した行/ })
     expect(within(queue).getAllByRole('row')).toHaveLength(3)
     expect(within(queue).getAllByText('未確認')).toHaveLength(2)
-    expect(await screen.findByText('まだ記録はありません')).toBeInTheDocument()
+    expect(await screen.findByText('まだ記録はない。')).toBeInTheDocument()
 
     // 名前が空の間は押せない
     const first = screen.getByRole('button', { name: 'reading_id r013 を異常とする' })
@@ -207,10 +207,10 @@ describe('異常スコアの結果の画面', () => {
         within(screen.getByRole('table', { name: /^確認の記録/ })).getAllByRole('row'),
       ).toHaveLength(3),
     )
-    expect(screen.getByText(/2 件のうち 1 件を確認しました/)).toBeInTheDocument()
+    expect(screen.getByText(/2 件のうち 1 件を確認した/)).toBeInTheDocument()
   })
 
-  it('行の id の重なる結果は, 名前の欄と待ち行列を出さずに理由を出す', async () => {
+  it('行の id の重なる結果は、名前の欄と待ち行列を出さずに理由を出す', async () => {
     queueOverride = {
       id: 'reading_id',
       capacity: 2,
@@ -237,7 +237,7 @@ describe('異常スコアの結果の画面', () => {
     const lines = within(queue).getAllByRole('row')
     const blank = lines[1]!
     const other = lines[2]!
-    expect(within(blank).getByText(/行の id が欠損しているので記録できません/)).toBeInTheDocument()
+    expect(within(blank).getByText(/行の id が欠損しているので記録できない/)).toBeInTheDocument()
     for (const button of within(blank).getAllByRole('button')) expect(button).toBeDisabled()
     for (const button of within(other).getAllByRole('button')) expect(button).toBeEnabled()
   })

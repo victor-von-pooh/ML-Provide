@@ -80,7 +80,7 @@ function ActCard({ id, spec }: { id: string; spec: PolicySpec }) {
         }}
       >
         <label htmlFor="observation" className="text-sm text-ink-2">
-          観測 ({spaceLabel(spec.observation_space)}. カンマか空白で区切った数か, JSON の配列)
+          観測 ({spaceLabel(spec.observation_space)}。カンマか空白で区切った数か、JSON の配列)
         </label>
         <textarea
           id="observation"

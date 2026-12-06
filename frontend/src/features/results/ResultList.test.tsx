@@ -18,7 +18,7 @@ const results: Result[] = ['r1', 'r2'].map((id) => ({
 }))
 
 describe('結果の一覧で比べる結果を選ぶ', () => {
-  it('上限まで選ぶと, 選んでいない結果は選べない', () => {
+  it('上限まで選ぶと、選んでいない結果は選べない', () => {
     render(
       <QueryClientProvider client={new QueryClient()}>
         <MemoryRouter>

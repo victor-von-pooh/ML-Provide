@@ -59,7 +59,7 @@ vi.mock('../../api/client', async () =>
 )
 
 describe('正解の列が複数の推論パッケージの画面', () => {
-  it('列ごとの予測を知らせ, 結論の決め方と意思決定の欄を出さない', async () => {
+  it('列ごとの予測を知らせ、結論の決め方と意思決定の欄を出さない', async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     client.setQueryData(['bundles'], [weather])
     render(

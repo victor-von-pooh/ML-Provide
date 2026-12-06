@@ -98,7 +98,7 @@ describe('推論パッケージの画面の問題の設定の読み込み', () =
     bundleProblem.mockClear()
   })
 
-  it('データのある推論パッケージは, 推論パッケージを読み終える前に問題の設定も読む', async () => {
+  it('データのある推論パッケージは、推論パッケージを読み終える前に問題の設定も読む', async () => {
     renderPage('t1')
     await waitFor(() => expect(bundleProblem).toHaveBeenCalledWith('t1'))
     expect(pending).toHaveLength(1)
@@ -108,7 +108,7 @@ describe('推論パッケージの画面の問題の設定の読み込み', () =
     expect(screen.getByRole('heading', { level: 1, name: 't1' })).toBeInTheDocument()
   })
 
-  it('一覧で問題の設定の欄を出さないと分かる推論パッケージは, 問題の設定を読まない', async () => {
+  it('一覧で問題の設定の欄を出さないと分かる推論パッケージは、問題の設定を読まない', async () => {
     renderPage('n1', [bundles.n1 as Bundle])
     await waitFor(() => expect(pending).toHaveLength(1))
     pending[0]?.()
@@ -119,9 +119,9 @@ describe('推論パッケージの画面の問題の設定の読み込み', () =
     expect(screen.queryByText('問題を読んでいます…')).toBeNull()
   })
 
-  it('作るときに選んだ問題をつなげなかった理由を, 作った直後の推論パッケージの画面で知らせる', async () => {
+  it('作るときに選んだ問題をつなげなかった理由を、作った直後の推論パッケージの画面で知らせる', async () => {
     renderPage('n1', [bundles.n1 as Bundle], {
-      problemNote: 'この推論パッケージは問題を使わないので, つないでいません',
+      problemNote: 'この推論パッケージは問題を使わないので、つないでいません',
     })
     await waitFor(() => expect(pending).toHaveLength(1))
     pending[0]?.()

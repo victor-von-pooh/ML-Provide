@@ -80,11 +80,11 @@ const result = {
       limited: 1,
     },
     sentences: [
-      '販売数は値段を入力に入れたモデルの予測で, 試しに値段を変えた記録 (無作為に近い) を前提にしている',
-      '2 行のうち 1 行の値段を変える (上げる 1 行, 下げる 0 行. 候補 [-0.1, 0, 0.1, 0.2], 変える幅の上限 0.1). 見込みの利益の和は 130 (今の値段のままなら 120. 差 10, 比 1.083)',
+      '販売数は値段を入力に入れたモデルの予測で、試しに値段を変えた記録 (無作為に近い) を前提にしている',
+      '2 行のうち 1 行の値段を変える (上げる 1 行、下げる 0 行。候補 [-0.1, 0, 0.1, 0.2]、変える幅の上限 0.1)。見込みの利益の和は 130 (今の値段のままなら 120. 差 10、比 1.083)',
     ],
     notes: [
-      '販売数は値段を入力に入れたモデルの予測で, 試しに値段を変えた記録 (無作為に近い) を前提にしている',
+      '販売数は値段を入力に入れたモデルの予測で、試しに値段を変えた記録 (無作為に近い) を前提にしている',
     ],
   },
 } as unknown as Result
@@ -159,7 +159,7 @@ function renderPage() {
 describe('値段の結果の画面', () => {
   beforeEach(() => prices.mockClear())
 
-  it('言葉の説明, 利益の比べ, 弾力性の分布, 実験の評価, 選んだ値段を出し, 列の出力だけの欄を出さない', async () => {
+  it('言葉の説明、利益の比べ、弾力性の分布、実験の評価、選んだ値段を出し、列の出力だけの欄を出さない', async () => {
     renderPage()
     // 結論に初めて出る言葉の説明
     const glossary = await screen.findByLabelText('言葉の説明')
@@ -208,7 +208,7 @@ describe('値段の結果の画面', () => {
     expect(second).not.toHaveTextContent('10,234')
     expect(prices).toHaveBeenCalledWith('r1', 0, 100)
     expect(screen.getByText('販売数を予測した行の数')).toBeInTheDocument()
-    expect(screen.getByText('上げる 1 行, 下げる 0 行')).toBeInTheDocument()
+    expect(screen.getByText('上げる 1 行、下げる 0 行')).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: '結論の決め方を変える' })).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: /意思決定/ })).not.toBeInTheDocument()
   })

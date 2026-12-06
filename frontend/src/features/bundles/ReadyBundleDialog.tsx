@@ -82,10 +82,10 @@ export function ReadyBundleDialog({
       initialFocus={modelInput}
     >
       <p className="mb-3 text-xs text-ink-3">
-        学習せずにそのまま使うモデル (ライブラリの学習済みの重み) の推論パッケージを作ります.
-        種類の名前の表と前処理は重みの説明から推論パッケージに書き, 重みはコピーせずに名前
-        (バージョン) とハッシュ値で固定します. 重みは初めに作るときに出どころから取りに行き, PyTorch
-        の保存場所に置いて次から読みます.
+        学習せずにそのまま使うモデル (ライブラリの学習済みの重み)
+        の推論パッケージを作ります。種類の名前の表と前処理は重みの説明から推論パッケージに書き、重みはコピーせずに名前
+        (バージョン) とハッシュ値で固定します。重みは初めに作るときに出どころから取りに行き、PyTorch
+        の保存場所に置いて次から読みます。
       </p>
       <form
         className="flex flex-col gap-3"
@@ -133,8 +133,9 @@ export function ReadyBundleDialog({
           </div>
         </div>
         <p className="text-xs text-ink-3">
-          今は画像の分類だけです. torchvision なら resnet18 と IMAGENET1K_V1 のように,
-          モデルの名前と重みの名前 (DEFAULT はその時のバージョンの名前に直ります) を書きます
+          今は画像の分類だけです。torchvision なら resnet18 と IMAGENET1K_V1
+          のように、モデルの名前と重みの名前 (DEFAULT はその時のバージョンの名前に直ります)
+          を書きます
         </p>
 
         <section
@@ -182,7 +183,7 @@ export function ReadyBundleDialog({
             />
           </div>
           <div>
-            <Label htmlFor="ready-sha256">重みのハッシュ値 (任意. sha256)</Label>
+            <Label htmlFor="ready-sha256">重みのハッシュ値 (任意。sha256)</Label>
             <input
               id="ready-sha256"
               value={sha256}
@@ -195,7 +196,7 @@ export function ReadyBundleDialog({
               className={`${FIELD} font-mono`}
             />
             <p id="ready-sha256-note" className="mt-1 text-xs text-ink-3">
-              問題や前に作った推論パッケージで決めておいた値. 書くと, 読んだ重みと違えば作りません
+              問題や前に作った推論パッケージで決めておいた値。書くと、読んだ重みと違えば作りません
             </p>
             {hashProblem && <FieldError id="ready-sha256-problem">{hashProblem}</FieldError>}
           </div>

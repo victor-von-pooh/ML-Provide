@@ -44,7 +44,7 @@ vi.mock('../../api/client', async () =>
 )
 
 describe('結論の判断の内訳の棒', () => {
-  it('棒の長さは全体に対する割合で, 一番多い判断も全幅にならない', async () => {
+  it('棒の長さは全体に対する割合で、一番多い判断も全幅にならない', async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     render(
       <QueryClientProvider client={client}>

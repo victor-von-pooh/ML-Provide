@@ -112,15 +112,15 @@ export function DemandEvaluationsView({
   if (entries.length === 0)
     return (
       <p className="text-sm text-ink-2">
-        実験の評価が無いので, 需要の分位点の予測と発注の数を見て確かめます
+        実験の評価が無いので、需要の分位点の予測と発注の数を見て確かめる。
       </p>
     )
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-sm">
         <caption className="sr-only">
-          実験の評価 (分割ごとの需要の誤差, 分位点の損失,
-          選んだ発注の数と前の期間と同じ数の発注の損)
+          実験の評価
+          (分割ごとの需要の誤差、分位点の損失、選んだ発注の数と前の期間と同じ数の発注の損)
         </caption>
         <thead className="text-xs text-ink-3">
           <tr className="border-b border-line">
@@ -156,10 +156,9 @@ export function DemandEvaluationsView({
         </tbody>
       </table>
       <p className="mt-2 text-xs text-ink-3">
-        需要の誤差は予測期間の販売数の合計と 0.5 の分位点の平均絶対誤差 (mae) で,
-        分位点の損失は学んだ全ての水準の分位点の外れの重み付きの平均です.
-        どちらも小さいほど良いです. 損は実験の分割の実際の販売数で数えた損の和で, 比が 1
-        より小さいほど前の期間と同じ数の発注より損が小さいです
+        需要の誤差は予測期間の販売数の合計と 0.5 の分位点の平均絶対誤差 (mae)
+        で、分位点の損失は学んだ全ての水準の分位点の外れの重み付きの平均。どちらも小さいほど良い。損は実験の分割の実際の販売数で数えた損の和で、比が
+        1 より小さいほど前の期間と同じ数の発注より損が小さい。
       </p>
     </div>
   )
@@ -182,8 +181,8 @@ function CostCard({ result, decided }: { result: Result; decided: OrderDecisionS
               <span className="tabular-nums font-semibold">{levelText(decided.level)}</span>
               {decided.outside && (
                 <span className="block text-xs text-warning-text">
-                  学んだ水準の範囲の外なので, 端の水準 {levelText(decided.used_level)}{' '}
-                  の分位点を使いました (分布の端は学んでいないので, 見込みの損は少なめに出ます)
+                  学んだ水準の範囲の外なので、端の水準 {levelText(decided.used_level)}{' '}
+                  の分位点を使った (分布の端は学んでいないので、見込みの損は少なめに出る)。
                 </span>
               )}
             </dd>
@@ -202,13 +201,13 @@ function CostCard({ result, decided }: { result: Result; decided: OrderDecisionS
                 <>
                   <span className="tabular-nums">{formatValue(decided.baseline_cost)}</span>{' '}
                   (この決め方なら{' '}
-                  <span className="tabular-nums">{formatValue(decided.compared_cost)}</span>.{' '}
-                  {formatNumber(decided.compared)} 商品. 差{' '}
-                  <span className="tabular-nums">{formatValue(decided.saving)}</span>, 比{' '}
+                  <span className="tabular-nums">{formatValue(decided.compared_cost)}</span>。
+                  {formatNumber(decided.compared)} 商品。差{' '}
+                  <span className="tabular-nums">{formatValue(decided.saving)}</span>、比{' '}
                   {ratioText(decided.ratio, true)})
                 </>
               ) : (
-                '前の期間の記録の揃う商品が無いので, 比べられません'
+                '前の期間の記録の揃う商品が無いので、比べられない。'
               )}
             </dd>
             <dt className="text-ink-2">上限に到達した商品</dt>
@@ -217,14 +216,14 @@ function CostCard({ result, decided }: { result: Result; decided: OrderDecisionS
                 {formatNumber(decided.capped)} 商品
               </span>
               <span className="block text-xs text-ink-3">
-                水準 τ の分位点から在庫を引いた数が上限を超え, 上限で切った商品です.
-                上限は保存場所などの決まりなので超えません. 多ければ品切れの損が増えます
+                水準 τ
+                の分位点から在庫を引いた数が上限を超え、上限で切った商品。上限は保存場所などの決まりなので超えない。多ければ品切れの損が増える。
               </span>
             </dd>
             {decided.undecided > 0 && (
               <>
                 <dt className="text-ink-2">決めない商品</dt>
-                <dd>{formatNumber(decided.undecided)} 商品 (分位点を予測できません)</dd>
+                <dd>{formatNumber(decided.undecided)} 商品 (分位点を予測できない)</dd>
               </>
             )}
           </dl>
@@ -247,7 +246,7 @@ function CostCard({ result, decided }: { result: Result; decided: OrderDecisionS
         </div>
       ) : (
         <p className="text-sm text-ink-2">
-          発注の数を決めずに推論した結果なので, 見込みの損の比べと発注の数はありません
+          発注の数を決めずに推論した結果なので、見込みの損の比べと発注の数はない。
         </p>
       )}
       <p className="mt-3 text-xs text-ink-2">{DEMAND_UNSUPPORTED}</p>
@@ -271,7 +270,7 @@ function QuantileCard({
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <caption className="sr-only">
-                需要の分位点の平均 (予測した商品の, 学んだ水準ごとの予測期間の需要の分位点の平均)
+                需要の分位点の平均 (予測した商品の、学んだ水準ごとの予測期間の需要の分位点の平均)
               </caption>
               <thead className="text-xs text-ink-3">
                 <tr className="border-b border-line">
@@ -298,8 +297,9 @@ function QuantileCard({
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <caption className="sr-only">
-                需要の分位点の幅の分布 (商品ごとの最も小さい水準から最も大きい水準までの幅の平均,
-                最小, 10 % 点, 中央, 90 % 点, 最大)
+                需要の分位点の幅の分布
+                (商品ごとの最も小さい水準から最も大きい水準までの幅の平均、最小、10 % 点、中央、90 %
+                点、最大)
               </caption>
               <thead className="text-xs text-ink-3">
                 <tr className="border-b border-line">
@@ -325,12 +325,13 @@ function QuantileCard({
             </table>
           </div>
           <p className="text-xs text-ink-3">
-            幅は商品ごとの, 先の {found.horizon} 日の需要の見込みの広がりです.
-            幅の広い商品ほど需要の読みが難しく, 水準 τ の分位点 (発注の数) が損の比で大きく動きます
+            幅は商品ごとの、先の {found.horizon}{' '}
+            日の需要の見込みの広がり。幅の広い商品ほど需要の読みが難しく、水準 τ の分位点 (発注の数)
+            が損の比で大きく動く。
           </p>
         </div>
       ) : (
-        <p className="text-sm text-ink-2">分位点を予測した商品がありません</p>
+        <p className="text-sm text-ink-2">分位点を予測した商品がない。</p>
       )}
       <p className="mt-2 text-sm">
         学習用の分割の予測期間の需要の平均 (実験):{' '}
@@ -338,7 +339,7 @@ function QuantileCard({
         {summary.train && (
           <span className="text-ink-2">
             {' '}
-            (商品 {formatNumber(summary.train.products)}, 行 {formatNumber(summary.train.rows)})
+            (商品 {formatNumber(summary.train.products)}、行 {formatNumber(summary.train.rows)})
           </span>
         )}
       </p>
@@ -350,7 +351,7 @@ function QuantileCard({
         </p>
       )}
       <p className="mt-1 text-xs text-ink-3">
-        学習用の分割や前の期間と大きく違えば, 新しい記録は学習の記録と違う商品か時期かもしれません
+        学習用の分割や前の期間と大きく違えば、新しい記録は学習の記録と違う商品か時期かもしれない。
       </p>
     </Card>
   )
@@ -376,7 +377,7 @@ function OrdersCard({ result, decided }: { result: Result; decided: OrderDecisio
       padded={false}
     >
       {!decided ? (
-        <p className="p-4 text-sm text-ink-2">発注の数を決めずに推論した結果です</p>
+        <p className="p-4 text-sm text-ink-2">発注の数を決めずに推論した結果。</p>
       ) : (
         <div className="flex flex-col gap-2">
           {orders.error && <ErrorBox error={orders.error} live={false} />}
@@ -387,9 +388,9 @@ function OrdersCard({ result, decided }: { result: Result; decided: OrderDecisio
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
                   <caption className="sr-only">
-                    発注の数 (発注の数の大きい順. 行の位置, 行の id, 商品の id, 発注を決める日,
-                    在庫, 前の期間の合計, 需要の分位点, 水準 τ の分位点, 発注の数, 上限, 見込みの損,
-                    前の期間と同じ数の発注とその損)
+                    発注の数 (発注の数の大きい順。行の位置、行の id、商品の
+                    id、発注を決める日、在庫、前の期間の合計、需要の分位点、水準 τ
+                    の分位点、発注の数、上限、見込みの損、 前の期間と同じ数の発注とその損)
                   </caption>
                   <thead className="text-xs text-ink-3">
                     <tr className="border-b border-line">
@@ -465,13 +466,11 @@ function OrdersCard({ result, decided }: { result: Result; decided: OrderDecisio
               )}
             </>
           ) : (
-            !orders.error && (
-              <p className="p-4 text-sm text-ink-2">発注の数を決めた商品がありません</p>
-            )
+            !orders.error && <p className="p-4 text-sm text-ink-2">発注の数を決めた商品がない。</p>
           )}
           <p className="px-4 pb-3 text-xs text-ink-3">
-            発注の数の大きい順です (上限に到達した商品が上に来ます). 前の期間の合計の無い商品は,
-            前の期間と同じ数の発注を数えません
+            発注の数の大きい順。
+            (上限に到達した商品が上に来る)。前の期間の合計の無い商品は、前の期間と同じ数の発注を数えない。
           </p>
         </div>
       )}

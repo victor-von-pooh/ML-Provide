@@ -68,11 +68,11 @@ async function verdictLabel(): Promise<HTMLElement> {
 
 // バックエンドが決めた要約 (判定は ML-Provide のバックエンドの 1 か所)
 const reliable: Brief = {
-  decided: '40 行のうち 34 行を「四角」と判断しました.',
+  decided: '40 行のうち 34 行を「四角」と判断しました。',
   verdict: 'reliable',
   reason:
-    '当てになります. 正解の列と比べた正解率は 80 % (32 / 40) で, この表で最も多い答え「四角」を選んだ場合 (35 %) を上回ります.',
-  next: '新しい表でも同じ正解率になるか確かめてから使ってください.',
+    '当てになります。正解の列と比べた正解率は 80 % (32 / 40) で、この表で最も多い答え「四角」を選んだ場合 (35 %) を上回ります。',
+  next: '新しい表でも同じ正解率になるか確かめてから使ってください。',
   points: [
     '正解率は 80 % (40 件中 32 件)。',
     'いつも「四角」と答えるだけでも 35 % になる。',
@@ -91,12 +91,12 @@ const decision = {
     budget: 300,
   },
   summary: { rows: 40, acting: 7, amount: 10500, expected_gain: 3000 },
-  sentences: ['見込みの得が正の行を上限まで選ぶと, 40 件のうち 7 件 (費用の合計 10,500)'],
+  sentences: ['見込みの得が正の行を上限まで選ぶと、40 件のうち 7 件 (費用の合計 10,500)'],
   notes: ['前提'],
 }
 
-describe('分類の結果の結論, 理由, 前提', () => {
-  it('判定のラベル, 決めたことの 1 文, 当てにできる理由の箇条を出す', async () => {
+describe('分類の結果の結論、理由、前提', () => {
+  it('判定のラベル、決めたことの 1 文、当てにできる理由の箇条を出す', async () => {
     current = { ...sorting, brief: reliable }
     renderPage()
     const label = await verdictLabel()
@@ -104,7 +104,7 @@ describe('分類の結果の結論, 理由, 前提', () => {
     expect(label).toHaveTextContent('この結果: 良い')
     const card = screen.getByRole('region', { name: '結論' })
     expect(card).toHaveTextContent('40 行のうち 34 行を「四角」と判断しました')
-    expect(card).not.toHaveTextContent('判断しました.')
+    expect(card).not.toHaveTextContent('判断しました。')
     const reasons = screen.getByRole('region', { name: '当てにできる理由' })
     expect(
       within(reasons)
@@ -117,13 +117,13 @@ describe('分類の結果の結論, 理由, 前提', () => {
     expect(within(premise).getByRole('button', { name: '前提を決めて試す' })).toBeInTheDocument()
   })
 
-  it('当てにできない要約は失敗のラベルと, なぜ当てにできないかを出す', async () => {
+  it('当てにできない要約は失敗のラベルと、なぜ当てにできないかを出す', async () => {
     current = {
       ...sorting,
       brief: {
         ...reliable,
         verdict: 'unreliable',
-        reason: '当てになりません. 正解率が基準を上回りません.',
+        reason: '当てになりません。正解率が基準を上回りません。',
         points: ['正解率は 30 % (40 件中 12 件)。', 'いつも同じ答えを選ぶ場合を上回らない。'],
       },
     }
@@ -136,13 +136,13 @@ describe('分類の結果の結論, 理由, 前提', () => {
     )
   })
 
-  it('箇条の無い前の API は, 理由の文の続きを 1 つの箇条にする', async () => {
+  it('箇条の無い前の API は、理由の文の続きを 1 つの箇条にする', async () => {
     current = {
       ...sorting,
       brief: {
         ...reliable,
         verdict: 'unknown',
-        reason: '確認できません. 比べる行がありません.',
+        reason: '確認できません。比べる行がありません。',
         points: undefined,
       },
     }
@@ -153,10 +153,10 @@ describe('分類の結果の結論, 理由, 前提', () => {
       within(reasons)
         .getAllByRole('listitem')
         .map((item) => item.textContent),
-    ).toEqual(['比べる行がありません.'])
+    ).toEqual(['比べる行がありません。'])
   })
 
-  it('意思決定があれば, 選ぶ件数の 1 文, 費用の補足, 前提のタイルを出す', async () => {
+  it('意思決定があれば、選ぶ件数の 1 文、費用の補足、前提のタイルを出す', async () => {
     current = { ...sorting, brief: reliable, decision } as unknown as Result
     renderPage()
     const card = await screen.findByRole('region', { name: '結論' })
@@ -172,7 +172,7 @@ describe('分類の結果の結論, 理由, 前提', () => {
     expect(within(premise).getByRole('button', { name: '前提を変えて試す' })).toBeInTheDocument()
   })
 
-  it('問題の言葉 (何をするか, 何を数えるか) があれば, その言葉で書く', async () => {
+  it('問題の言葉 (何をするか、何を数えるか) があれば、その言葉で書く', async () => {
     current = {
       ...sorting,
       brief: reliable,
@@ -185,7 +185,7 @@ describe('分類の結果の結論, 理由, 前提', () => {
     )
   })
 
-  it('要約が無い結果は, 判定のラベルと理由を出さずに結論の文を出す', async () => {
+  it('要約が無い結果は、判定のラベルと理由を出さずに結論の文を出す', async () => {
     current = { ...sorting, brief: null }
     renderPage()
     const card = await screen.findByRole('region', { name: '結論' })
@@ -204,7 +204,7 @@ describe('分類の結果の結論, 理由, 前提', () => {
       expect(details.open).toBe(false)
   })
 
-  it('要約の常体の 1 文と補足があれば, 結論のカードに使う', async () => {
+  it('要約の常体の 1 文と補足があれば、結論のカードに使う', async () => {
     current = {
       ...sorting,
       brief: {
@@ -220,7 +220,7 @@ describe('分類の結果の結論, 理由, 前提', () => {
     expect(card).not.toHaveTextContent('判断しました')
   })
 
-  it('意思決定のまとめに件数が無ければ, 要約の 1 文に戻す (画面を落とさない)', async () => {
+  it('意思決定のまとめに件数が無ければ、要約の 1 文に戻す (画面を落とさない)', async () => {
     current = {
       ...sorting,
       brief: { ...reliable, headline: '40 件のうち 34 件を「四角」と判断した' },
@@ -232,7 +232,7 @@ describe('分類の結果の結論, 理由, 前提', () => {
     expect(card).not.toHaveTextContent('費用は合わせて')
   })
 
-  it('この結果の判定と元の学習の判定を, 何の判定かを添えて書き分ける', async () => {
+  it('この結果の判定と元の学習の判定を、何の判定かを添えて書き分ける', async () => {
     current = {
       ...sorting,
       brief: reliable,
@@ -257,7 +257,7 @@ describe('分類の結果の結論, 理由, 前提', () => {
 })
 
 describe('分類の結果の入力の注意', () => {
-  it('何期先の予測かと, 推論に使わなかった列を結論の前に出す', async () => {
+  it('何期先の予測かと、推論に使わなかった列を結論の前に出す', async () => {
     current = {
       ...sorting,
       brief: reliable,
@@ -267,12 +267,12 @@ describe('分類の結果の入力の注意', () => {
     }
     renderPage()
     const notes = await screen.findByRole('note', { name: '推論の入力の注意' })
-    expect(notes).toHaveTextContent('各行の予測は、その行の時点から 3 期先の値です。')
-    expect(notes).toHaveTextContent('何の時点の予測かは target_time の列にあります。')
-    expect(notes).toHaveTextContent('推論に使わなかった列があります: 天気概況、prediction。')
+    expect(notes).toHaveTextContent('各行の予測は、その行の時点から 3 期先の値。')
+    expect(notes).toHaveTextContent('何の時点の予測かは target_time の列にある。')
+    expect(notes).toHaveTextContent('推論に使わなかった列がある: 天気概況、prediction。')
   })
 
-  it('何期先でもなく, 使わなかった列も無ければ出さない', async () => {
+  it('何期先でもなく、使わなかった列も無ければ出さない', async () => {
     current = { ...sorting, brief: reliable }
     renderPage()
     await verdictLabel()

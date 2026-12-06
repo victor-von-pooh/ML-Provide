@@ -9,7 +9,7 @@ import { useStage } from '../../lib/stage'
 
 /** 反映する前の確認 (登録した場所のファイルを書き換えるため) */
 const SAVE_CONFIRM =
-  '推論パッケージの予測誤差の記録を, この実績で測り直したものに書き換えます. 登録した場所の inference.yaml を書き換えます. 学習の実験の中の推論パッケージは実験を書き換えず, 推論の段階の保存先にコピーしてから反映します. 推論パッケージの画面で作ったときの記録に戻せます. 反映しますか'
+  '推論パッケージの予測誤差の記録を、この実績で測り直したものに書き換えます。登録した場所の inference.yaml を書き換えます。学習の実験の中の推論パッケージは実験を書き換えず、推論の段階の保存先にコピーしてから反映します。推論パッケージの画面で作ったときの記録に戻せます。反映しますか'
 
 /** 測り直しの入力 (何段先までと時刻の列, 分ける列. 測らなければ空) */
 interface Inputs {
@@ -47,9 +47,9 @@ export function RemeasureCard({
   const stepCount = steps === '' ? undefined : Number(steps)
   const stepProblem =
     stepCount !== undefined && (!Number.isInteger(stepCount) || stepCount < 2)
-      ? '「何段先まで」は 2 以上の整数にしてください'
+      ? '「何段先まで」は 2 以上の整数にする。'
       : stepCount !== undefined && !time
-        ? '何段も先の予測誤差には, 時刻の列を選んでください'
+        ? '何段も先の予測誤差には、時刻の列を選ぶ。'
         : null
   const current: Inputs = {
     horizon: stepCount,
@@ -112,7 +112,7 @@ export function RemeasureCard({
         <div className="mb-3 flex flex-wrap items-end gap-3 text-sm">
           <div>
             <label htmlFor={`steps-${result.id}`} className="mb-1 block text-xs text-ink-2">
-              何段先まで (任意. 何段も先の予測で量を決めるなら, 段ごとの予測誤差も測る)
+              何段先まで (任意。何段も先の予測で量を決めるなら、段ごとの予測誤差も測る)
             </label>
             <input
               id={`steps-${result.id}`}
@@ -152,7 +152,7 @@ export function RemeasureCard({
             </select>
             {!time && (
               <p id={`time-hint-${result.id}`} className="mt-1 text-xs text-ink-3">
-                段ごとに測るには, 予測を始める時刻の列を選んでください
+                段ごとに測るには、予測を始める時刻の列を選ぶ。
               </p>
             )}
           </div>
@@ -161,7 +161,7 @@ export function RemeasureCard({
       {groupColumns.length > 0 && (
         <div className="mb-3 text-sm">
           <label htmlFor={`groups-${result.id}`} className="mb-1 block text-xs text-ink-2">
-            予測誤差を分ける列 (任意. 店や品のように行の種類で予測誤差が違うなら, 種類ごとに測る. 20
+            予測誤差を分ける列 (任意。店や品のように行の種類で予測誤差が違うなら、種類ごとに測る。20
             行より少ない種類は全ての行の予測誤差)
           </label>
           <select
@@ -184,7 +184,7 @@ export function RemeasureCard({
           </select>
           {!groups && (
             <p id={`groups-hint-${result.id}`} className="mt-1 text-xs text-ink-3">
-              分けずに, 全ての行を 1 つにまとめて測ります
+              分けずに、全ての行を 1 つにまとめて測る。
             </p>
           )}
         </div>
@@ -197,9 +197,8 @@ export function RemeasureCard({
       {error && <ErrorBox error={error} />}
       {!shown && !error && (
         <p className="text-sm text-ink-3">
-          意思決定は推論パッケージを作るときに測った予測誤差 (確率の当たり具合) を前提にします.
-          この入力の実際の値で, その記録がまだ当たっているかを確認し,
-          外れていれば測り直して推論パッケージに反映できます.
+          意思決定は推論パッケージを作るときに測った予測誤差 (確率の当たり具合)
+          を前提にする。この入力の実際の値で、その記録がまだ当たっているかを確認し、外れていれば測り直して推論パッケージに反映できる。
         </p>
       )}
       {view && (
@@ -213,8 +212,8 @@ export function RemeasureCard({
       <p role="status" aria-label="予測誤差の確認の状態" className="mt-2 text-xs text-ink-3">
         {view &&
           (view.written
-            ? `推論パッケージに反映しました${view.copied_to ? ` (学習の実験は変えず, 推論の段階の保存先にコピーした推論パッケージ ${view.copied_to} に反映し, この推論パッケージの登録をコピーした方に移しました)` : ''}. これからの推論と決め直しで使います (この結果の意思決定は決め直すと変わります. 推論パッケージの画面で作ったときの記録に戻せます).`
-            : '確認しただけで, 推論パッケージは変えていません. 測った実績で方針をバックテストすると良く見えすぎるので, 反映した後は別の期間の実績で確かめてください.')}
+            ? `推論パッケージに反映した${view.copied_to ? ` (学習の実験は変えず、推論の段階の保存先にコピーした推論パッケージ ${view.copied_to} に反映し、この推論パッケージの登録をコピーした方に移した)` : ''}。これからの推論と決め直しで使う (この結果の意思決定は決め直すと変わる。推論パッケージの画面で作ったときの記録に戻せる)。`
+            : '確認しただけで、推論パッケージは変えていない。測った実績で方針をバックテストすると良く見えすぎるので、反映した後は別の期間の実績で確かめる。')}
       </p>
     </Card>
   )

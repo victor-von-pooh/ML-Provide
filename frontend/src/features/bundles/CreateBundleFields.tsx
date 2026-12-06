@@ -38,7 +38,7 @@ export function ProcedureFields({
     <div className="grid gap-3 md:grid-cols-3">
       <div className="md:col-span-3">
         <label htmlFor="bundle-procedure" className="mb-1 block text-xs text-ink-2">
-          手順 (登録簿の名前{noData ? '. ノイズから始まる手順' : ''})
+          手順 (登録簿の名前{noData ? '。ノイズから始まる手順' : ''})
         </label>
         <select
           id="bundle-procedure"
@@ -51,7 +51,7 @@ export function ProcedureFields({
           {choices.map((item) => (
             <option key={item.name} value={item.name}>
               {item.name} ({item.description}
-              {item.builtin ? '' : '. 自作'})
+              {item.builtin ? '' : '。自作'})
             </option>
           ))}
         </select>
@@ -59,14 +59,14 @@ export function ProcedureFields({
           <p id="bundle-procedure-hint" className="mt-1 text-xs text-ink-3">
             {noData
               ? 'ノイズから始まる手順を選んでください'
-              : '手順を使わず, モデルを 1 回呼びます'}
+              : '手順を使わず、モデルを 1 回呼びます'}
           </p>
         )}
         {entry && (
           <p className="mt-1 text-xs text-ink-3">
             始まり: {entry.start === 'noise' ? 'ノイズ' : '渡した番号の並び'}
             {entry.time
-              ? '. モデルに時刻も渡します (入力の出どころに「手順の時刻」が必要です)'
+              ? '。モデルに時刻も渡します (入力の出どころに「手順の時刻」が必要です)'
               : ''}
           </p>
         )}
@@ -75,7 +75,7 @@ export function ProcedureFields({
         <>
           <div>
             <label htmlFor="bundle-steps" className="mb-1 block text-xs text-ink-2">
-              回数 (必要です. {maxSteps.toLocaleString()} 回まで. 文の生成は足す番号の数の上限)
+              回数 (必要です。{maxSteps.toLocaleString()} 回まで。文の生成は足す番号の数の上限)
             </label>
             <input
               id="bundle-steps"
@@ -89,7 +89,7 @@ export function ProcedureFields({
           </div>
           <div>
             <label htmlFor="bundle-procedure-seed" className="mb-1 block text-xs text-ink-2">
-              乱数の種 (空なら 0. 推論で変えられる)
+              乱数の種 (空なら 0。推論で変えられる)
             </label>
             <input
               id="bundle-procedure-seed"
@@ -207,7 +207,7 @@ export function OutputFields({
       {form === 'distribution' && (
         <div className="md:col-span-2">
           <label htmlFor="bundle-quantiles" className="mb-1 block text-xs text-ink-2">
-            分布の水準 (分位点. 小さい順にカンマ区切り)
+            分布の水準 (分位点。小さい順にカンマ区切り)
           </label>
           <input
             id="bundle-quantiles"
@@ -221,7 +221,7 @@ export function OutputFields({
       {form === 'mask' && (
         <div className="md:col-span-2">
           <label htmlFor="bundle-classes" className="mb-1 block text-xs text-ink-2">
-            領域のクラスの名前 (番号の順にカンマ区切り. 空なら番号)
+            領域のクラスの名前 (番号の順にカンマ区切り。空なら番号)
           </label>
           <input
             id="bundle-classes"
@@ -235,7 +235,7 @@ export function OutputFields({
       {ARRAY_FORMS.includes(form) && (
         <div className="md:col-span-2">
           <label htmlFor="bundle-shape" className="mb-1 block text-xs text-ink-2">
-            1 件の形 (ノイズから始まる手順では必要です. カンマ区切り)
+            1 件の形 (ノイズから始まる手順では必要です。カンマ区切り)
           </label>
           <input
             id="bundle-shape"
@@ -269,8 +269,9 @@ export function InputFields({
   return (
     <div className="flex flex-col gap-2">
       <p className="text-xs text-ink-3">
-        モデルの定義の入力の名前ごとに, 何を渡すかを選びます. 入力が 1 つのモデルは空のままでよく,
-        表なら表の列, 他は中身 (ノイズだけの推論パッケージは手順の中身) を渡します.
+        モデルの定義の入力の名前ごとに、何を渡すかを選びます。入力が 1
+        つのモデルは空のままでよく、表なら表の列、他は中身 (ノイズだけの推論パッケージは手順の中身)
+        を渡します。
       </p>
       {rows.map((row, index) => (
         <fieldset

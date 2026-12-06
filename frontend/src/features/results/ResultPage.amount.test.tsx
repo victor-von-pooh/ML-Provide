@@ -34,11 +34,11 @@ const visitors = {
 
 // バックエンドが決めた要約
 const reliable: Brief = {
-  decided: '300 行の値を予測しました (平均 441.55).',
+  decided: '300 行の値を予測しました (平均 441.55)。',
   verdict: 'reliable',
   reason:
-    '当てになります. 正解の列と比べたずれの平均は 24.54 で, この表の正解の平均を答えた場合 (165.18) を下回ります.',
-  next: '新しい表でも同じずれになるか確かめてから使ってください.',
+    '当てになります。正解の列と比べたずれの平均は 24.54 で、この表の正解の平均を答えた場合 (165.18) を下回ります。',
+  next: '新しい表でも同じずれになるか確かめてから使ってください。',
   points: [
     'ずれの平均は 24.54。',
     'いつも正解の平均を答えると、ずれの平均は 165.18 になる。',
@@ -93,12 +93,12 @@ function renderPage() {
   )
 }
 
-describe('量の結果の結論, 理由, 前提', () => {
+describe('量の結果の結論、理由、前提', () => {
   beforeEach(() => {
     targets = []
   })
 
-  it('回帰の結果は予測の平均を結論にし, 理由, 何をするか, 詳しくの順に並べる', async () => {
+  it('回帰の結果は予測の平均を結論にし、理由、何をするか、詳しくの順に並べる', async () => {
     current = { ...visitors, brief: reliable }
     renderPage()
     const card = await screen.findByRole('region', { name: '結論' })
@@ -121,7 +121,7 @@ describe('量の結果の結論, 理由, 前提', () => {
       expect(details.open).toBe(false)
   })
 
-  it('時系列の結果も同じ並びで, 確認できなければ注意のラベルを出す', async () => {
+  it('時系列の結果も同じ並びで、確認できなければ注意のラベルを出す', async () => {
     current = {
       ...visitors,
       task: 'forecasting',
@@ -129,7 +129,7 @@ describe('量の結果の結論, 理由, 前提', () => {
       brief: {
         ...reliable,
         verdict: 'unknown',
-        reason: '確認できません. 渡した表に正解の列がありません.',
+        reason: '確認できません。渡した表に正解の列がありません。',
         points: ['渡した表に正解の列が無い。'],
         headline: '予測の平均は 441.6',
         headline_note: '300 件の先の値を予測した。',
@@ -144,7 +144,7 @@ describe('量の結果の結論, 理由, 前提', () => {
     )
   })
 
-  it('正解の列が複数の結果は, 予測した列を結論に並べ, 前提のカードを出さない', async () => {
+  it('正解の列が複数の結果は、予測した列を結論に並べ、前提のカードを出さない', async () => {
     targets = ['降水量', '平均気温']
     current = { ...visitors, task: 'forecasting', brief: reliable }
     renderPage()

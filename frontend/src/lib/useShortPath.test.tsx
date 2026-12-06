@@ -21,7 +21,7 @@ function wrapperWith(info: () => Promise<Info>) {
   }
 }
 
-it('ホームを受け取るまでは全体のパスのまま, 受け取ったらその下を ~ にする', async () => {
+it('ホームを受け取るまでは全体のパスのまま、受け取ったらその下を ~ にする', async () => {
   const wrapper = wrapperWith(() => Promise.resolve({ home: '/home/runner' } as Info))
   const { result } = renderHook(() => useShortPath(), { wrapper })
   expect(result.current('/home/runner/x')).toBe('/home/runner/x')

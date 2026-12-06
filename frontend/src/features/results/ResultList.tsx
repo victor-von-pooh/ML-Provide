@@ -19,7 +19,7 @@ export function ResultList({
   full?: boolean
 }) {
   const shortIn = useShortPathsIn()
-  if (results.length === 0) return <p className="text-sm text-ink-3">まだ結果がありません.</p>
+  if (results.length === 0) return <p className="text-sm text-ink-3">まだ結果がない。</p>
   return (
     <ul className="flex flex-col divide-y divide-line">
       {results.map((result) => {
@@ -52,7 +52,7 @@ export function ResultList({
               {/* 元の実験の判定が赤の結果は, 結果の画面と同じく結論の文を出さない */}
               {result.experiment_verdict?.level === 'bad' ? (
                 <div className="text-xs text-critical-text">
-                  結論はまだ出していません (学習の評価で{result.experiment_verdict.title})
+                  結論はまだ出していない (学習の評価で{result.experiment_verdict.title})
                 </div>
               ) : (
                 <div className="text-xs text-ink-2">{result.sentences.slice(0, 2).join(' / ')}</div>

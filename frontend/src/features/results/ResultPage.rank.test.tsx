@@ -17,7 +17,7 @@ const result: Result = {
   rules: {},
   summary: { rows: 3, predicted: 2, skipped: 1, k: 2, excluded: true },
   sentences: [
-    '利用者 3 人のうち 2 人に, 上位 2 件のアイテムを並べた (1 人は並べられず)',
+    '利用者 3 人のうち 2 人に、上位 2 件のアイテムを並べた (1 人は並べられず)',
     '前に反応したアイテムは除いて並べた',
   ],
   columns: ['user', 'status', 'reason', 'rank', 'item', 'score', 'decision'],
@@ -108,7 +108,7 @@ vi.mock('../../api/client', async () =>
 )
 
 describe('ランキングの結果の画面', () => {
-  it('利用者ごとの上位のアイテムと点数, 並べられなかった理由, Recall@K と NDCG を出す', async () => {
+  it('利用者ごとの上位のアイテムと点数、並べられなかった理由、Recall@K と NDCG を出す', async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     render(
       <QueryClientProvider client={client}>
@@ -122,7 +122,7 @@ describe('ランキングの結果の画面', () => {
     // 要約の無い結果は, 件数の文を結論にし, 同じ文を「詳しく」の内訳にも出す
     expect(
       await screen.findAllByText(
-        '利用者 3 人のうち 2 人に, 上位 2 件のアイテムを並べた (1 人は並べられず)',
+        '利用者 3 人のうち 2 人に、上位 2 件のアイテムを並べた (1 人は並べられず)',
       ),
     ).toHaveLength(2)
     expect(screen.getByText('利用者ごとに、上位のアイテムを並べた。')).toBeInTheDocument()

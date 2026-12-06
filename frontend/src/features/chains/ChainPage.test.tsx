@@ -53,7 +53,7 @@ vi.mock('../../api/client', async () =>
 )
 
 describe('段をつないで推論する画面', () => {
-  it('段の学習のプロジェクトから作った推論パッケージを選んでおき, 全ての段とファイルを選ぶまで押せない', async () => {
+  it('段の学習のプロジェクトから作った推論パッケージを選んでおき、全ての段とファイルを選ぶまで押せない', async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     render(
       <QueryClientProvider client={client}>

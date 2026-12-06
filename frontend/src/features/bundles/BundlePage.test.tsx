@@ -84,7 +84,7 @@ describe('音声の推論パッケージの画面', () => {
     shown = audio
   })
 
-  it('種類を「音声」と出し, 推論するデータの案内を音声の文にする', async () => {
+  it('種類を「音声」と出し、推論するデータの案内を音声の文にする', async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     render(
       <QueryClientProvider client={client}>
@@ -98,7 +98,7 @@ describe('音声の推論パッケージの画面', () => {
     expect(await screen.findByText(/音声 \//)).toBeInTheDocument()
     expect(screen.queryByText(/audio \//)).not.toBeInTheDocument()
     expect(
-      await screen.findByLabelText(/音声のファイルか, 音声を並べたフォルダ/),
+      await screen.findByLabelText(/音声のファイルか、音声を並べたフォルダ/),
     ).toBeInTheDocument()
     expect(screen.queryByText(/画像などのフォルダ/)).not.toBeInTheDocument()
   })

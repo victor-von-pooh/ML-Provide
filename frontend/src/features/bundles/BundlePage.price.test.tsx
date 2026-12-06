@@ -120,7 +120,7 @@ describe('値段の推論パッケージの画面', () => {
     predict.mockReset()
   })
 
-  it('列, 値段の候補と上限, 学習用の分割, 実験の評価を言葉の説明と出し, 問題の設定を読まない', async () => {
+  it('列、値段の候補と上限、学習用の分割、実験の評価を言葉の説明と出し、問題の設定を読まない', async () => {
     show()
     expect(await screen.findByText(/値段の決め方と前処理のレシピ/)).toBeInTheDocument()
     expect(screen.getByText('category, weekday, price')).toBeInTheDocument()
@@ -157,7 +157,7 @@ describe('値段の推論パッケージの画面', () => {
     expect(bundleProblem).not.toHaveBeenCalled()
   })
 
-  it('候補と上限を確認し, 行の表と値段の判断を渡して推論する', async () => {
+  it('候補と上限を確認し、行の表と値段の判断を渡して推論する', async () => {
     predict.mockResolvedValue({ id: 'r1' })
     show()
     fireEvent.change(await screen.findByLabelText(/^値段を選ぶ商品の表/), {

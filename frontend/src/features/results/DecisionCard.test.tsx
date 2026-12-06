@@ -33,7 +33,7 @@ function resultWith(guard: BacktestGuard | null): Result {
       guard,
       sentences: [
         '過去の 30 行でバックテストした',
-        'ガードレール指標「欠品の率」(足りなかった行の割合) は, この方針で 12.3 % (守る線は 10 % 以下. 守れなかった)',
+        'ガードレール指標「欠品の率」(足りなかった行の割合) は、この方針で 12.3 % (守る線は 10 % 以下。守れなかった)',
       ],
     },
   }
@@ -50,7 +50,7 @@ function show(guard: BacktestGuard | null) {
 }
 
 describe('バックテストのガードレール指標', () => {
-  it('この方針の値, 守る線, 守れたかを % で並べ, 量の名前は出さない', () => {
+  it('この方針の値、守る線、守れたかを % で並べ、量の名前は出さない', () => {
     show({
       name: '欠品の率',
       unit: null,
@@ -73,7 +73,7 @@ describe('バックテストのガードレール指標', () => {
     expect(screen.getByText(/この方針で 12.3 %/)).toBeInTheDocument()
   })
 
-  it('数える量を指していなければ, 課題の場で数えると添える', () => {
+  it('数える量を指していなければ、課題の場で数えると添える', () => {
     show({
       name: '顧客の満足',
       unit: null,
@@ -83,7 +83,7 @@ describe('バックテストのガードレール指標', () => {
       line: null,
       better: null,
       kept: null,
-      note: '過去のデータでは数えられない. 課題の場で数える',
+      note: '過去のデータでは数えられない。課題の場で数える',
     })
     const box = screen.getByRole('group', { name: 'ガードレール指標' })
     expect(within(box).getByText('対象外')).toBeInTheDocument()

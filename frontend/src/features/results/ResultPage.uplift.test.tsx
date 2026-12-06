@@ -81,7 +81,7 @@ const result = {
     },
   },
   sentences: [
-    '4 行のうち 3 行の効果 (処置したときの結果 − しないときの結果. 確率の差) を見積もった (1 行は出せず)',
+    '4 行のうち 3 行の効果 (処置したときの結果 − しないときの結果。確率の差) を見積もった (1 行は出せず)',
   ],
   overall_count: 1,
   columns: [
@@ -120,11 +120,11 @@ const result = {
       nonpositive: 0,
     },
     sentences: [
-      '効果は処置したときとしないときの 2 つの予測の差の見積もりで, 処置を無作為に配った記録を前提にしている',
-      '効果の高い順に 2 件に配る (配る数の上限 2 件). 配る行の効果は 0.5 以上で, 効果の和は 1.25 (見積もりで増える結果)',
+      '効果は処置したときとしないときの 2 つの予測の差の見積もりで、処置を無作為に配った記録を前提にしている',
+      '効果の高い順に 2 件に配る (配る数の上限 2 件)。配る行の効果は 0.5 以上で、効果の和は 1.25 (見積もりで増える結果)',
     ],
     notes: [
-      '効果は処置したときとしないときの 2 つの予測の差の見積もりで, 処置を無作為に配った記録を前提にしている',
+      '効果は処置したときとしないときの 2 つの予測の差の見積もりで、処置を無作為に配った記録を前提にしている',
     ],
   },
 } as unknown as Result
@@ -178,7 +178,7 @@ describe('効果の結果の画面', () => {
     treated.mockClear()
   })
 
-  it('言葉の説明, 効果の分布, 実験の評価と曲線, 上位の行, 配る行を出し, 列の出力だけの欄を出さない', async () => {
+  it('言葉の説明、効果の分布、実験の評価と曲線、上位の行、配る行を出し、列の出力だけの欄を出さない', async () => {
     renderPage()
     // 結論に初めて出る言葉の説明
     const glossary = await screen.findByLabelText('言葉の説明')
@@ -225,7 +225,7 @@ describe('効果の結果の画面', () => {
     renderPage()
     const glossary = await screen.findByLabelText('言葉の説明')
     expect(glossary).toHaveTextContent('処置の列を入力の終わりに足した 1 つの予測の差 (S-learner)')
-    expect(glossary).toHaveTextContent('処置の列を 1 に, しないときの予測は 0 にして')
+    expect(glossary).toHaveTextContent('処置の列を 1 に、しないときの予測は 0 にして')
     expect(glossary).not.toHaveTextContent('T-learner')
     expect(await screen.findByRole('table', { name: /^配る行/ })).toBeInTheDocument()
   })
@@ -237,7 +237,7 @@ describe('効果の結果の画面', () => {
     expect(glossary).not.toHaveTextContent('効果の決め方')
   })
 
-  it('曲線の図は矢印のキーで点を選ぶと値を出し, 表でも読める', async () => {
+  it('曲線の図は矢印のキーで点を選ぶと値を出し、表でも読める', async () => {
     renderPage()
     const chart = await screen.findByRole('img', { name: /^検証用の Qini の曲線/ })
     fireEvent.keyDown(chart, { key: 'ArrowRight' })
@@ -249,17 +249,17 @@ describe('効果の結果の画面', () => {
 })
 
 /** 要約のバッジの当てになるかの欄 */
-describe('効果の結果の結論, 理由, 前提', () => {
+describe('効果の結果の結論、理由、前提', () => {
   beforeEach(() => {
     // バックエンドが決めた要約 (判定は ML-Provide のバックエンドの 1 か所)
     shown = {
       ...result,
       brief: {
-        decided: '効果の高い 2 行に配る案です.',
+        decided: '効果の高い 2 行に配る案です。',
         verdict: 'reliable',
         reason:
-          '当てになります. 分けて残した行で確かめると, でたらめに配るより良い結果でした, 渡した表で数え直しても同じでした.',
-        next: '配る前に少数の人で試験をして, 実際の効果を確かめてください.',
+          '当てになります。分けて残した行で確かめると、でたらめに配るより良い結果でした、渡した表で数え直しても同じでした。',
+        next: '配る前に少数の人で試験をして、実際の効果を確かめてください。',
         points: [
           '分けて残した行では、でたらめに配るより良い。',
           '渡した表で数え直すと、でたらめに配るより良い。',
@@ -270,7 +270,7 @@ describe('効果の結果の結論, 理由, 前提', () => {
     } as Result
   })
 
-  it('結論のカードに配る件数を出し, 専門の語と表を「詳しく」に畳む', async () => {
+  it('結論のカードに配る件数を出し、専門の語と表を「詳しく」に畳む', async () => {
     renderPage()
     const card = await screen.findByRole('region', { name: '結論' })
     expect(card.querySelector('[data-verdict]')).toHaveTextContent('この結果: 良い')

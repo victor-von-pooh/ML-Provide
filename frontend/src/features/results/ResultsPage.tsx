@@ -18,7 +18,7 @@ export function ResultsPage() {
     <>
       <PageHeader
         title="結果"
-        subtitle="推論した結果. 推論パッケージを消しても結果は残ります"
+        subtitle="推論した結果。推論パッケージを消しても結果は残る。"
         breadcrumb={<Crumbs />}
       />
       <div className="flex flex-col gap-4">
@@ -26,7 +26,7 @@ export function ResultsPage() {
           title="推論パッケージの結果"
           results={results}
           showBundle
-          hint={`同じ推論パッケージか同じ入力のファイルの結果を 2 つから ${MAX_COMPARE} つ選ぶと, 結論, 判断の内訳, 意思決定を並べて比べます.`}
+          hint={`同じ推論パッケージか同じ入力のファイルの結果を 2 つから ${MAX_COMPARE} つ選ぶと、結論、判断の内訳、意思決定を並べて比べる。`}
         />
         <Card title="方策の結果">
           {policies.isPending && <Spinner />}

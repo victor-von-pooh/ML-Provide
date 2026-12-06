@@ -108,7 +108,7 @@ vi.mock('../../api/client', async () =>
 )
 
 describe('段をつないだ結果', () => {
-  it('最終の答えを日付と出し, 学習のときより悪くなりうることと途中の段の表を出す', async () => {
+  it('最終の答えを日付と出し、学習のときより悪くなりうることと途中の段の表を出す', async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     render(
       <QueryClientProvider client={client}>

@@ -264,8 +264,7 @@ export function BundlesPage() {
           {needsTrain && (
             <Card tone="warning">
               <p role="status" className="text-sm">
-                選んだ問題には、推論パッケージも、作った実験もない。
-                推論には学習した結果が要るので、先に
+                選んだ問題には、推論パッケージも、作った実験もない。推論には学習した結果が要るので、先に
                 {STAGE_NAMES.train}の段階で学習する。
               </p>
               {onStageChange !== undefined && (
@@ -287,8 +286,7 @@ export function BundlesPage() {
           {autoRegister.error && (
             <Card tone="warning">
               <p className="mb-2 text-sm">
-                学習した実験の推論パッケージを、自動で登録できなかった。
-                「実験の一覧から登録」で、実験を選んで登録できる。
+                学習した実験の推論パッケージを、自動で登録できなかった。「実験の一覧から登録」で、実験を選んで登録できる。
               </p>
               <ErrorBox error={autoRegister.error} />
             </Card>
@@ -325,15 +323,13 @@ export function BundlesPage() {
               {bundles.data.length === 0 && (
                 <div className="p-4">
                   <EmptyState icon={Package} title="推論パッケージがありません" level={3}>
-                    推論パッケージを登録するか、作って足す。
-                    試すだけなら「見本の推論パッケージを入れる」を押す。
+                    推論パッケージを登録するか、作って足す。試すだけなら「見本の推論パッケージを入れる」を押す。
                   </EmptyState>
                 </div>
               )}
               {shown && shown.length === 0 && hidden > 0 && (
                 <p role="status" className="p-4 text-sm text-ink-2">
-                  選んだ問題の推論パッケージはまだ無い。
-                  ほかの問題の分は「全ての推論パッケージを出す」で出る。
+                  選んだ問題の推論パッケージはまだ無い。ほかの問題の分は「全ての推論パッケージを出す」で出る。
                 </p>
               )}
               {shown && shown.length > 0 && (
@@ -399,13 +395,13 @@ export function BundlesPage() {
                 <li>「実験の一覧から登録」は、学習のスクリプトが作った物を実験から選ぶ。</li>
                 <li>「場所で登録」は、inference.yaml が入ったフォルダを選ぶ。</li>
                 <li>
-                  「既製のモデルから作る」は、学習しないライブラリの学習済みのモデルを使う。
-                  torchvision の ResNet18 など。
+                  「既製のモデルから作る」は、学習しないライブラリの学習済みのモデルを使う。torchvision
+                  の ResNet18 など。
                 </li>
                 <li>「学習の結果から作る」は、モデルの定義、データセット、実験から作る。</li>
                 <li>
-                  「見本の推論パッケージを入れる」は、小さな見本のデータで学習した物を入れる。
-                  表の分類、表の回帰、時系列の先の予測、文の分類の 4 つ。
+                  「見本の推論パッケージを入れる」は、小さな見本のデータで学習した物を入れる。表の分類、表の回帰、時系列の先の予測、文の分類の
+                  4 つ。
                 </li>
               </ul>
             </MoreItem>
@@ -434,8 +430,8 @@ export function BundlesPage() {
                 </label>
                 {shown && shown.length > 0 && hidden > 0 && (
                   <p className="text-ink-3">
-                    選んだ問題のものでない推論パッケージが {hidden.toLocaleString()} 件ある。
-                    全て出せば、ほかの問題の推論パッケージも出る。
+                    選んだ問題のものでない推論パッケージが {hidden.toLocaleString()}{' '}
+                    件ある。全て出せば、ほかの問題の推論パッケージも出る。
                   </p>
                 )}
               </div>

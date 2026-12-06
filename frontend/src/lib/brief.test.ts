@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { worstVerdict } from './brief'
 
 describe('worstVerdict', () => {
-  it('この結果の赤は, 学習の評価の黄と赤より先に選ぶ', () => {
+  it('この結果の赤は、学習の評価の黄と赤より先に選ぶ', () => {
     expect(worstVerdict({ verdict: 'unreliable' }, { level: 'unclear' })).toEqual({
       source: 'result',
       bad: true,
@@ -14,7 +14,7 @@ describe('worstVerdict', () => {
     })
   })
 
-  it('この結果が赤でなければ, 学習の評価の赤か黄を選ぶ', () => {
+  it('この結果が赤でなければ、学習の評価の赤か黄を選ぶ', () => {
     expect(worstVerdict({ verdict: 'unknown' }, { level: 'bad' })).toEqual({
       source: 'training',
       bad: true,

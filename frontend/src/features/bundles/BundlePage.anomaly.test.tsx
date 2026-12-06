@@ -96,7 +96,7 @@ describe('異常スコアの推論パッケージの画面', () => {
     predict.mockReset()
   })
 
-  it('異常スコアの決め方, 列, 件数の上限, 正常の行の分布, 実験の評価を出し, 問題の設定を読まない', async () => {
+  it('異常スコアの決め方、列、件数の上限、正常の行の分布、実験の評価を出し、問題の設定を読まない', async () => {
     show()
     expect(await screen.findByText(/異常スコアの決め方と前処理のレシピ/)).toBeInTheDocument()
     expect(screen.getByText('学習用の正常の行の中心からの距離')).toBeInTheDocument()
@@ -125,7 +125,7 @@ describe('異常スコアの推論パッケージの画面', () => {
     expect(bundleProblem).not.toHaveBeenCalled()
   })
 
-  it('件数の上限を確認し, 行の表と振り分けを渡して推論する', async () => {
+  it('件数の上限を確認し、行の表と振り分けを渡して推論する', async () => {
     predict.mockResolvedValue({ id: 'r1' })
     show()
     fireEvent.change(await screen.findByLabelText(/^異常スコアを出す行の表/), {

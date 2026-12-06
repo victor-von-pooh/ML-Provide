@@ -32,15 +32,15 @@ describe('意思決定の編集', () => {
     })
   })
 
-  it('省けない欄, 当たりのクラス, 数だけの欄を確かめる', () => {
+  it('省けない欄、当たりのクラス、数だけの欄を確かめる', () => {
     const form = { type: 'select' as const, positive: '', values: { value: '100', budget: 'x' } }
     const { problems } = fromDecisionForm(form, ['いる', 'いない'])
-    expect(problems).toContain('当たりのクラスを選んでください')
+    expect(problems).toContain('当たりのクラスを選ぶ。')
     expect(problems.some((p) => p.includes('費用'))).toBe(true)
-    expect(problems.some((p) => p.includes('数で書いて'))).toBe(true)
+    expect(problems.some((p) => p.includes('数で書く'))).toBe(true)
   })
 
-  it('問題の設定の今のやり方の決まりは, 列を書かなければそのまま渡す', () => {
+  it('問題の設定の今のやり方の決まりは、列を書かなければそのまま渡す', () => {
     const rule = { type: 'lag' as const, periods: 7, time: 'date', by: ['shop'] }
     const decision = { type: 'quantity' as const, under_cost: 3, over_cost: 1, current: rule }
     const form = toDecisionForm(decision)
@@ -68,7 +68,7 @@ describe('意思決定の編集', () => {
     expect(fromDecisionForm(toDecisionForm(decision), ['no', 'yes']).decision).toEqual(decision)
   })
 
-  it('全角の数字とカンマをそろえ, 範囲と整数を確かめる', () => {
+  it('全角の数字とカンマをそろえ、範囲と整数を確かめる', () => {
     const form = {
       type: 'select' as const,
       positive: 'いる',
@@ -80,12 +80,12 @@ describe('意思決定の編集', () => {
     expect(problems.some((p) => p.includes('整数'))).toBe(true)
   })
 
-  it('効果を確率の差で渡すときは向きを求め, 負の差も通す', () => {
+  it('効果を確率の差で渡すときは向きを求め、負の差も通す', () => {
     const base = { value: '1000', cost: '50', effect: '-0.2', effect_kind: 'uplift' }
     const form = { type: 'select' as const, positive: 'いる', values: base }
     const { problems } = fromDecisionForm(form, ['いる', 'いない'])
     expect(problems).toEqual([
-      '「当たりをどうしたいか (減らすなら差が負, 増やすなら正が得)」を書いてください',
+      '「当たりをどうしたいか (減らすなら差が負、増やすなら正が得)」を書く。',
     ])
     const done = fromDecisionForm({ ...form, values: { ...base, effect_goal: 'reduce' } }, [
       'いる',
@@ -106,7 +106,7 @@ describe('意思決定の編集', () => {
     expect(visibleFields(form).some((f) => f.key === 'effect_goal')).toBe(true)
   })
 
-  it('防げる割合では向きを渡さず, 負の効果はエラー', () => {
+  it('防げる割合では向きを渡さず、負の効果はエラー', () => {
     const values = { value: '1000', cost: '50', effect: '-0.2', effect_goal: 'reduce' }
     const form = { type: 'select' as const, positive: 'いる', values }
     const { decision, problems } = fromDecisionForm(form, ['いる', 'いない'])

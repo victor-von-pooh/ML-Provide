@@ -47,31 +47,31 @@ export function fromForm(
     const floor = parseNumber(form.minConfidence)
     if (floor !== null) {
       if (Number.isNaN(floor) || floor < 0 || floor > 1)
-        problems.push('信頼度の下限は 0 から 1 の数にしてください')
+        problems.push('信頼度の下限は 0 から 1 の数にする。')
       rules.min_confidence = floor
     }
     // 陽性は 2 クラスの分類だけ
     if (form.positive && classes.length === 2) {
       const threshold = parseNumber(form.threshold)
       if (threshold === null || Number.isNaN(threshold) || threshold < 0 || threshold > 1)
-        problems.push('陽性とする確率は 0 から 1 の数にしてください')
+        problems.push('陽性とする確率は 0 から 1 の数にする。')
       rules.positive = form.positive
       rules.threshold = threshold
-      if (floor !== null) problems.push('陽性のクラスと信頼度の下限は一緒に使えません')
+      if (floor !== null) problems.push('陽性のクラスと信頼度の下限は一緒に使えない。')
     }
   } else if (form.bands.length > 0) {
     const bands: Band[] = form.bands.map((band, index) => {
       const last = index === form.bands.length - 1
       const upper = last ? null : parseNumber(band.upper)
-      if (!band.label.trim()) problems.push(`区分の ${index + 1} つ目に名前を付けてください`)
+      if (!band.label.trim()) problems.push(`区分の ${index + 1} つ目に名前を付ける。`)
       if (!last && (upper === null || Number.isNaN(upper)))
-        problems.push(`区分「${band.label || index + 1}」の上限を数で書いてください`)
+        problems.push(`区分「${band.label || index + 1}」の上限を数で書く。`)
       return last ? { label: band.label.trim() } : { label: band.label.trim(), upper }
     })
     const uppers = bands.slice(0, -1).map((band) => band.upper ?? Number.NaN)
     if (uppers.some((value, index) => index > 0 && value <= uppers[index - 1]!))
-      problems.push('区分は上限の小さい順に並べてください')
-    if (bands.length < 2) problems.push('区分は 2 つ以上にしてください')
+      problems.push('区分は上限の小さい順に並べる。')
+    if (bands.length < 2) problems.push('区分は 2 つ以上にする。')
     const labels = bands.map((band) => band.label)
     if (new Set(labels).size !== labels.length) problems.push('区分の名前が重なっています')
     rules.bands = bands

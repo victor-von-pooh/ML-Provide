@@ -20,16 +20,16 @@ function SearchSummaryCard({ search }: { search: SearchResultInfo }) {
           <dt className="text-xs text-ink-2">1 件のクエリの待ち時間</dt>
           <dd>
             {search.latency
-              ? `中央値 ${search.latency.median.toFixed(1)} ms, 最大 ${search.latency.max.toFixed(1)} ms`
-              : '並べたクエリがありません'}
+              ? `中央値 ${search.latency.median.toFixed(1)} ms、最大 ${search.latency.max.toFixed(1)} ms`
+              : '並べたクエリがない'}
           </dd>
         </div>
         <div>
           <dt className="text-xs text-ink-2">待ち時間の上限 (ガードレール指標)</dt>
           <dd>
             {search.max_latency_ms === null
-              ? '決めていません'
-              : `${search.max_latency_ms.toLocaleString()} ms. 超えたクエリ ${(search.over_latency ?? 0).toLocaleString()} 枚`}
+              ? '決めていない'
+              : `${search.max_latency_ms.toLocaleString()} ms。超えたクエリ ${(search.over_latency ?? 0).toLocaleString()} 枚`}
           </dd>
         </div>
         <div>
@@ -64,12 +64,12 @@ function SearchSummaryCard({ search }: { search: SearchResultInfo }) {
             </div>
             <div className="text-xs text-ink-2 md:col-span-2">
               雛形が検証用のクエリ {evaluation.queries.toLocaleString()} 枚で数えた評価 (上位{' '}
-              {evaluation.k} 件). 比べる相手は{evaluation.baseline ?? '写真を縮めた画素'}です
+              {evaluation.k} 件)。比べる相手は{evaluation.baseline ?? '写真を縮めた画素'}。
             </div>
           </>
         ) : (
           <div className="text-xs text-ink-2 md:col-span-2">
-            索引の写真に種類が無いので評価はありません. 並んだ写真と近さを見て確かめます
+            索引の写真に種類が無いので評価はない。並んだ写真と近さを見て確かめる。
           </div>
         )}
       </dl>
@@ -92,7 +92,7 @@ function QueryRow({ resultId, query }: { resultId: string; query: SearchQuery })
         )}
       </div>
       {query.status !== 'ok' ? (
-        <p className="text-xs text-critical-text">並べられませんでした: {query.reason}</p>
+        <p className="text-xs text-critical-text">並べられなかった: {query.reason}</p>
       ) : (
         <div className="flex gap-3 overflow-x-auto pb-1">
           <figure className="flex w-28 shrink-0 flex-col gap-1">
@@ -170,7 +170,7 @@ export function SearchCards({ result, search }: { result: Result; search: Search
                   前へ
                 </Button>
                 <span aria-live="polite">
-                  {page + 1} ページ目 (行 {offset + 1} から, 全 {total.toLocaleString()} 行)
+                  {page + 1} ページ目 (行 {offset + 1} から、全 {total.toLocaleString()} 行)
                 </span>
                 <Button
                   disabled={next === null}
