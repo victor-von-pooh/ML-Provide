@@ -69,7 +69,6 @@ import {
 } from './ClusterCards'
 import { DecisionCard } from './DecisionCard'
 import { ExplainCard } from './ExplainCard'
-import { BriefCard } from './BriefCard'
 import {
   ConclusionCard,
   MoreCard,
@@ -1027,15 +1026,10 @@ export function ResultPage() {
   // 学習の評価の判定のうち悪い方を 1 行添える
   const verdict = data.experiment_verdict ?? null
   const held = verdict?.level === 'bad' && !shown
-  // 分類, 量 (回帰と時系列), 効果, 値段, 需要, 異常, グループ分けの結果の並びは, 結論, 理由,
-  // 前提, 詳しくの順 (他の種類の結果は今の並び)
+  // 結果の画面は, 結論, 理由, 前提, 詳しくの順 (何を決めたかを先に読み, 細かい数字は開いて見る)
   const amount = data.task === 'regression' || data.task === 'forecasting'
   // 推論のときに決める意思決定 (配る, 値段, 発注, 人の確認に回す) の結果
   const decideKind = !!uplift || !!priced || !!demand || !!anomaly
-  const classLayout =
-    decideKind ||
-    grouped ||
-    ((data.task === 'classification' || amount) && column && !readyModel && !search && !ranking)
   // 見出しの下の, この結果で何を決めたかの 1 行
   const lead = uplift
     ? treat
@@ -1055,18 +1049,24 @@ export function ResultPage() {
             : '行ごとの異常スコアを出した。'
           : grouped
             ? '行ごとに、最も近いグループを決めた。'
-            : data.decision
-              ? amount
-                ? '予測をもとに、行ごとの量を決めた。'
-                : '予測をもとに、手を打つ行を決めた。'
-              : amount
-                ? '予測から、行ごとの値を出した。'
-                : '予測から、行ごとの答えを出した。'
+            : ranking
+              ? '利用者ごとに、上位のアイテムを並べた。'
+              : search
+                ? 'クエリの写真ごとに、似た写真を探した。'
+                : !column
+                  ? '推論して、行ごとの出力を出した。'
+                  : data.decision
+                    ? amount
+                      ? '予測をもとに、行ごとの量を決めた。'
+                      : '予測をもとに、手を打つ行を決めた。'
+                    : amount
+                      ? '予測から、行ごとの値を出した。'
+                      : '予測から、行ごとの答えを出した。'
   const header = (
     <PageHeader
       title={chain ? chain.problem : (data.bundle?.name ?? '結果')}
       subtitle={
-        classLayout && !held ? (
+        !held ? (
           <span className="text-[15px] text-ink-2">{lead}</span>
         ) : (
           <span>
@@ -1242,389 +1242,276 @@ export function ResultPage() {
       </>
     )
   }
-  if (classLayout) {
-    // 正解の列が複数の結果は, 予測した列を並べる (要約の平均は最初の列だけの値のため)
-    const targets = bundle.data?.description?.targets ?? []
-    const sentence = multi
-      ? `${(summary?.predicted ?? 0).toLocaleString()} 件で、${targets.join('、')}を予測した`
-      : (conclusionSentence(data.decision, brief, data.problem_terms) ?? data.sentences[0] ?? null)
-    const note = multi
-      ? '列ごとの予測は「詳しく」の表にある。'
-      : conclusionNote(data.decision, brief)
-    // 前提のカードは, 意思決定を選べる結果 (2 つの種類の分類と, 量) か, 意思決定のある結果だけ
-    const openDecision = () => {
-      const more = document.getElementById('more-decision')
-      if (!(more instanceof HTMLDetailsElement)) return
-      more.open = true
-      more.scrollIntoView({ block: 'start' })
-      more.querySelector('summary')?.focus()
-    }
-    // 「詳しく」の行の表を開いてそこへ移る (グループの要約の「行を見る」)
-    const openRows = () => {
-      const more = document.getElementById('more-rows')
-      if (more instanceof HTMLDetailsElement) more.open = true
-      document.getElementById('result-rows')?.scrollIntoView({ block: 'start' })
-    }
-    const decidable = decideKind
-      ? !!data.decision || bundleAlive
-      : !!data.decision || (!multi && (amount || (data.classes?.length ?? 0) === 2))
-    // 推論のときに決める意思決定は, 推論パッケージの画面で前提を変えて推論し直す
-    const premise = decideKind
-      ? {
-          tiles: kindPremiseTiles(data.decision),
-          onTry: bundleAlive ? () => navigate(`/bundles/${data.bundle_id}`) : undefined,
-          idle: uplift
-            ? 'まだ決めていない。配る数の上限を書いて推論すると、配る相手を選ぶ。'
-            : priced
-              ? 'まだ決めていない。値段の候補を書いて推論すると、値段を選ぶ。'
-              : anomaly
-                ? 'まだ決めていない。人が確認する件数の上限を書いて推論すると、回す行を選ぶ。'
-                : 'まだ決めていない。足りない時と余った時の損を書いて推論すると、発注の数を決める。',
-        }
-      : {
-          tiles: data.decision ? premiseTiles(data.decision.decision) : null,
-          onTry: openDecision,
-          idle: amount
-            ? 'まだ決めていない。足りない時と余った時の損を書くと、行ごとの量を決める。'
-            : undefined,
-        }
-    return (
-      <>
-        {header}
-        {remove.error && <ErrorBox error={remove.error} />}
-        <div className="flex flex-wrap items-start gap-6">
-          <div className="flex min-w-0 flex-[999_1_560px] flex-col gap-4">
-            <OutputNotices target={data.target_info} warnings={data.pretrained_warnings} />
-            {inputNotices}
-            {chain && <ChainCard result={data} chain={chain} />}
-            {/* 要約が無い結果は, 判定の注意を今の 1 行で */}
-            {!brief && <VerdictCaution brief={brief} verdict={verdict} />}
-            {sentence && (
-              <ConclusionCard verdict={brief?.verdict ?? null} sentence={sentence} note={note} />
-            )}
-            {brief && (
-              <ReasonsCard heading={reasonsHeading(brief.verdict)} points={reasonPoints(brief)} />
-            )}
-            {decidable && (
-              <PremiseCard tiles={premise.tiles} onTry={premise.onTry} idle={premise.idle} />
-            )}
-            <MoreCard>
-              <MoreItem summary={uplift ? '効果の内訳' : grouped ? 'グループの内訳' : '予測の内訳'}>
-                <ul className="flex flex-col gap-1 text-[15px]">
-                  {data.sentences.slice(0, overall).map((sentence) => (
-                    <li key={sentence}>{sentence}</li>
-                  ))}
-                </ul>
-                {overall < data.sentences.length && (
-                  <details className="text-sm text-ink-2">
-                    <summary className="cursor-pointer">{data.rules?.group_by} ごとの文</summary>
-                    <ul className="mt-1 flex flex-col gap-0.5">
-                      {data.sentences.slice(overall).map((sentence) => (
-                        <li key={sentence}>{sentence}</li>
-                      ))}
-                    </ul>
-                  </details>
-                )}
-                {uplift && (
-                  <UpliftTerms
-                    outcome={uplift.outcome}
-                    k={resultK(data, uplift)}
-                    learner={data.uplift?.learner}
-                  />
-                )}
-                {priced && <PriceTerms cost={priced.cost} step={data.price?.step} />}
-                {demand && <DemandTerms horizon={demand.horizon} stock={demand.stock} />}
-                {summary && <DecisionBars counts={summary} />}
-              </MoreItem>
-              {uplift && (
-                <MoreItem summary="効果の分布と配る行">
-                  <UpliftCards result={data} summary={uplift} />
-                </MoreItem>
-              )}
-              {priced && (
-                <MoreItem summary="選んだ値段と評価">
-                  <PriceCards result={data} summary={priced} />
-                </MoreItem>
-              )}
-              {demand && (
-                <MoreItem summary="発注の数と評価">
-                  <DemandCards result={data} summary={demand} />
-                </MoreItem>
-              )}
-              {anomaly && (
-                <MoreItem summary="異常スコアと人の確認">
-                  <AnomalyCards result={data} summary={anomaly} />
-                </MoreItem>
-              )}
-              {grouped && (
-                <MoreItem summary="グループの要約と代表の行">
-                  <p className="text-sm text-ink-2">{CLUSTER_UNSUPPORTED}</p>
-                  <ClusterCards
-                    result={data}
-                    onPick={(group) => {
-                      // グループの全ての行を見るので, 遠さの絞りも外す
-                      setCluster(String(group))
-                      setFar('')
-                      setFocusRow(null)
-                      openRows()
-                    }}
-                    onPickRow={(row, group) => {
-                      // 代表の行は遠い行とは限らないので, 遠さの絞りも外す
-                      setCluster(String(group))
-                      setFar('')
-                      setFocusRow(row)
-                      openRows()
-                    }}
-                    onPickFar={(group) => {
-                      setCluster(String(group))
-                      setFar('true')
-                      setFocusRow(null)
-                      openRows()
-                    }}
-                  />
-                </MoreItem>
-              )}
-              <MoreItem
-                id="more-rows"
-                summary={`${grouped ? 'グループに割り当てた行' : column ? '予測と判断の表' : '予測の表'} (${(summary?.rows ?? 0).toLocaleString()} 件)`}
-              >
-                {multi && <p className="text-[15px] text-ink-2">{MULTI_NOTE}</p>}
-                {data.artifacts && (
-                  <ArtifactCard
-                    result={data}
-                    row={artifactRow}
-                    onRow={setArtifactRow}
-                    names={maskNames(bundle.data?.description)}
-                    note={
-                      bundle.data?.description?.items?.restore === 'shift'
-                        ? '点は元の座標 (正規化の平行移動を戻した, 撮影の世界の座標) です'
-                        : null
-                    }
-                  />
-                )}
-                {reasonable && <RowReasonCard result={data} row={reasonRow} onRow={setReasonRow} />}
-                <div id="result-rows" className="scroll-mt-4">
-                  <RowsTable
-                    key={`rows:${JSON.stringify(data.rules ?? {})}:${JSON.stringify(data.decision?.decision ?? null)}`}
-                    result={data}
-                    onView={data.artifacts ? setArtifactRow : undefined}
-                    onReason={reasonable ? setReasonRow : undefined}
-                    cluster={cluster}
-                    onCluster={
-                      grouped
-                        ? (group) => {
-                            setCluster(group)
-                            setFocusRow(null)
-                          }
-                        : undefined
-                    }
-                    far={far}
-                    onFar={
-                      grouped
-                        ? (value) => {
-                            setFar(value)
-                            setFocusRow(null)
-                          }
-                        : undefined
-                    }
-                    focus={grouped ? focusRow : null}
-                    onFocus={grouped ? setFocusRow : undefined}
-                  />
-                </div>
-              </MoreItem>
-              {column && !multi && (
-                <MoreItem id="more-decision" summary="何をするかの決め直し">
-                  <DecisionCard
-                    key={`decision:${JSON.stringify(data.decision?.decision ?? null)}`}
-                    result={data}
-                    bundleAlive={bundleAlive}
-                  />
-                </MoreItem>
-              )}
-              {(verdict || brief) && (
-                <MoreItem summary="学習の評価の数字">
-                  {verdict && (
-                    <div className="flex flex-col gap-1 text-[15px]">
-                      <p className="font-medium">学習の評価: {verdict.title}</p>
-                      {verdict.text && <p>{verdict.text}</p>}
-                      {verdict.chance && <p className="text-sm text-ink-2">{verdict.chance}</p>}
-                      {verdict.reason && <p className="text-sm text-ink-2">{verdict.reason}</p>}
-                    </div>
-                  )}
-                  {brief && <p className="text-[15px]">{brief.reason}</p>}
-                  {brief && <p className="text-sm text-ink-2">{brief.next}</p>}
-                </MoreItem>
-              )}
-              {column && !multi && (
-                <MoreItem summary="結論の決め方">
-                  <ConcludeCard
-                    key={`conclude:${JSON.stringify(data.rules ?? {})}`}
-                    result={data}
-                  />
-                </MoreItem>
-              )}
-              {column && !multi && !chain && (
-                <MoreItem summary="予測誤差の確認">
-                  <RemeasureCard
-                    key={`remeasure:${data.id}`}
-                    result={data}
-                    bundleAlive={bundleAlive}
-                    forecastable={!!bundle.data?.description?.forecastable}
-                    groupColumns={groups}
-                  />
-                </MoreItem>
-              )}
-              <MoreItem summary={column ? '件数と列ごとの数字' : '件数'}>
-                {statTiles}
-                {column && <GroupTable result={data} />}
-                {column && !data.split && !multi && !chain && (
-                  <ExplainCard result={data} bundleAlive={bundleAlive} />
-                )}
-              </MoreItem>
-            </MoreCard>
-          </div>
-          <div className="flex-[1_1_260px]">
-            <ResultSide
-              data={data}
-              verdict={verdict}
-              bundleAlive={bundleAlive}
-              source={shortIn(data.source)}
-            />
-          </div>
-        </div>
-      </>
-    )
+  // 正解の列が複数の結果は, 予測した列を並べる (要約の平均は最初の列だけの値のため)
+  const targets = bundle.data?.description?.targets ?? []
+  const sentence = multi
+    ? `${(summary?.predicted ?? 0).toLocaleString()} 件で、${targets.join('、')}を予測した`
+    : (conclusionSentence(data.decision, brief, data.problem_terms) ?? data.sentences[0] ?? null)
+  const note = multi ? '列ごとの予測は「詳しく」の表にある。' : conclusionNote(data.decision, brief)
+  // 前提のカードは, 意思決定を選べる結果 (2 つの種類の分類と, 量) か, 意思決定のある結果だけ
+  const openDecision = () => {
+    const more = document.getElementById('more-decision')
+    if (!(more instanceof HTMLDetailsElement)) return
+    more.open = true
+    more.scrollIntoView({ block: 'start' })
+    more.querySelector('summary')?.focus()
   }
+  // 「詳しく」の行の表の項目の名前
+  const rowsHeading = ranking
+    ? '並べたアイテム'
+    : grouped
+      ? 'グループに割り当てた行'
+      : data.output_form === 'table' && data.table_columns
+        ? '作った表'
+        : column
+          ? '予測と判断の表'
+          : '予測の表'
+  // 行の表の項目の件数 (ランキングは利用者, 検索はクエリの写真を数える)
+  const rowsTotal = (summary?.rows ?? 0).toLocaleString()
+  const rowsCount = ranking
+    ? `利用者 ${rowsTotal} 人`
+    : search
+      ? `クエリ ${rowsTotal} 枚`
+      : `${rowsTotal} 件`
+  // 「詳しく」の行の表を開いてそこへ移る (グループの要約の「行を見る」)
+  const openRows = () => {
+    const more = document.getElementById('more-rows')
+    if (more instanceof HTMLDetailsElement) more.open = true
+    document.getElementById('result-rows')?.scrollIntoView({ block: 'start' })
+  }
+  const decidable = decideKind
+    ? !!data.decision || bundleAlive
+    : column &&
+      !readyModel &&
+      (!!data.decision || (!multi && (amount || (data.classes?.length ?? 0) === 2)))
+  // 推論のときに決める意思決定は, 推論パッケージの画面で前提を変えて推論し直す
+  const premise = decideKind
+    ? {
+        tiles: kindPremiseTiles(data.decision),
+        onTry: bundleAlive ? () => navigate(`/bundles/${data.bundle_id}`) : undefined,
+        idle: uplift
+          ? 'まだ決めていない。配る数の上限を書いて推論すると、配る相手を選ぶ。'
+          : priced
+            ? 'まだ決めていない。値段の候補を書いて推論すると、値段を選ぶ。'
+            : anomaly
+              ? 'まだ決めていない。人が確認する件数の上限を書いて推論すると、回す行を選ぶ。'
+              : 'まだ決めていない。足りない時と余った時の損を書いて推論すると、発注の数を決める。',
+      }
+    : {
+        tiles: data.decision ? premiseTiles(data.decision.decision) : null,
+        onTry: openDecision,
+        idle: amount
+          ? 'まだ決めていない。足りない時と余った時の損を書くと、行ごとの量を決める。'
+          : undefined,
+      }
   return (
     <>
       {header}
       {remove.error && <ErrorBox error={remove.error} />}
-      <div className="flex flex-col gap-4">
-        <OutputNotices target={data.target_info} warnings={data.pretrained_warnings} />
-        {inputNotices}
-        {chain && <ChainCard result={data} chain={chain} />}
-        <VerdictCaution brief={brief} verdict={verdict} />
-        {brief && <BriefCard brief={brief} verdict={verdict} />}
-        <Card title="結論">
-          <ul className="mb-4 flex flex-col gap-1 text-base">
-            {data.sentences.slice(0, overall).map((sentence) => (
-              <li key={sentence}>{sentence}</li>
-            ))}
-          </ul>
-          {/* まとめる列ごとの文 (下の表と同じ中身) は畳む */}
-          {overall < data.sentences.length && (
-            <details className="mb-4 text-sm text-ink-2">
-              <summary className="cursor-pointer">{data.rules?.group_by} ごとの文</summary>
-              <ul className="mt-1 flex flex-col gap-0.5">
-                {data.sentences.slice(overall).map((sentence) => (
+      <div className="flex flex-wrap items-start gap-6">
+        <div className="flex min-w-0 flex-[999_1_560px] flex-col gap-4">
+          <OutputNotices target={data.target_info} warnings={data.pretrained_warnings} />
+          {inputNotices}
+          {chain && <ChainCard result={data} chain={chain} />}
+          {/* 要約が無い結果は, 判定の注意を今の 1 行で */}
+          {!brief && <VerdictCaution brief={brief} verdict={verdict} />}
+          {sentence && (
+            <ConclusionCard verdict={brief?.verdict ?? null} sentence={sentence} note={note} />
+          )}
+          {brief && (
+            <ReasonsCard heading={reasonsHeading(brief.verdict)} points={reasonPoints(brief)} />
+          )}
+          {decidable && (
+            <PremiseCard tiles={premise.tiles} onTry={premise.onTry} idle={premise.idle} />
+          )}
+          <MoreCard>
+            <MoreItem summary={uplift ? '効果の内訳' : grouped ? 'グループの内訳' : '予測の内訳'}>
+              <ul className="flex flex-col gap-1 text-[15px]">
+                {data.sentences.slice(0, overall).map((sentence) => (
                   <li key={sentence}>{sentence}</li>
                 ))}
               </ul>
-            </details>
-          )}
-          {summary && <DecisionBars counts={summary} />}
-        </Card>
-        {/* 決め直した後は, 使った決め方で編集を作り直す */}
-        {readyModel && <p className="text-xs text-ink-2">{READY_UNSUPPORTED}</p>}
-        {ranking && <p className="text-xs text-ink-2">{RANK_UNSUPPORTED}</p>}
-        {ranking && <RankingCard result={data} />}
-        {search && <p className="text-xs text-ink-2">{SEARCH_UNSUPPORTED}</p>}
-        {search && <SearchCards result={data} search={search} />}
-        {grouped && <p className="text-xs text-ink-2">{CLUSTER_UNSUPPORTED}</p>}
-        {grouped && (
-          <ClusterCards
-            result={data}
-            onPick={(group) => {
-              // 群の全ての行を見るので, 遠さの絞りも外す
-              setCluster(String(group))
-              setFar('')
-              setFocusRow(null)
-              document.getElementById('result-rows')?.scrollIntoView({ block: 'start' })
-            }}
-            onPickRow={(row, group) => {
-              // 代表の行は遠い行とは限らないので, 遠さの絞りも外す
-              setCluster(String(group))
-              setFar('')
-              setFocusRow(row)
-              document.getElementById('result-rows')?.scrollIntoView({ block: 'start' })
-            }}
-            onPickFar={(group) => {
-              setCluster(String(group))
-              setFar('true')
-              setFocusRow(null)
-              document.getElementById('result-rows')?.scrollIntoView({ block: 'start' })
-            }}
-          />
-        )}
-        {anomaly && <AnomalyCards result={data} summary={anomaly} />}
-        {column && multi && <p className="text-sm text-ink-2">{MULTI_NOTE}</p>}
-        {column && !readyModel && !multi && (
-          <DecisionCard
-            key={`decision:${JSON.stringify(data.decision?.decision ?? null)}`}
-            result={data}
-            bundleAlive={bundleAlive}
-          />
-        )}
-        {column && !readyModel && !multi && !chain && (
-          <RemeasureCard
-            key={`remeasure:${data.id}`}
-            result={data}
-            bundleAlive={bundleAlive}
-            forecastable={!!bundle.data?.description?.forecastable}
-            groupColumns={groups}
-          />
-        )}
-        {statTiles}
-        {/* 出し直した後は, 使った決め方で編集を作り直す */}
-        {column && !multi && (
-          <ConcludeCard key={`conclude:${JSON.stringify(data.rules ?? {})}`} result={data} />
-        )}
-        {column && <GroupTable result={data} />}
-        {/* 元のデータセットの分割の結果は, 前処理の前の列が無いので列の重要度を求めない */}
-        {column && !data.split && !multi && !chain && (
-          <ExplainCard result={data} bundleAlive={bundleAlive} />
-        )}
-        {data.artifacts && (
-          <ArtifactCard
-            result={data}
-            row={artifactRow}
-            onRow={setArtifactRow}
-            names={maskNames(bundle.data?.description)}
-            note={
-              bundle.data?.description?.items?.restore === 'shift'
-                ? '点は元の座標 (正規化の平行移動を戻した, 撮影の世界の座標) です'
-                : null
-            }
-          />
-        )}
-        {reasonable && <RowReasonCard result={data} row={reasonRow} onRow={setReasonRow} />}
-        {/* 出し直した後は, 絞り込みとページを初めに戻す */}
-        <div id="result-rows" className="scroll-mt-4">
-          <RowsTable
-            key={`rows:${JSON.stringify(data.rules ?? {})}:${JSON.stringify(data.decision?.decision ?? null)}`}
-            result={data}
-            onView={data.artifacts ? setArtifactRow : undefined}
-            onReason={reasonable ? setReasonRow : undefined}
-            cluster={cluster}
-            onCluster={
-              grouped
-                ? (group) => {
-                    setCluster(group)
+              {overall < data.sentences.length && (
+                <details className="text-sm text-ink-2">
+                  <summary className="cursor-pointer">{data.rules?.group_by} ごとの文</summary>
+                  <ul className="mt-1 flex flex-col gap-0.5">
+                    {data.sentences.slice(overall).map((sentence) => (
+                      <li key={sentence}>{sentence}</li>
+                    ))}
+                  </ul>
+                </details>
+              )}
+              {uplift && (
+                <UpliftTerms
+                  outcome={uplift.outcome}
+                  k={resultK(data, uplift)}
+                  learner={data.uplift?.learner}
+                />
+              )}
+              {priced && <PriceTerms cost={priced.cost} step={data.price?.step} />}
+              {demand && <DemandTerms horizon={demand.horizon} stock={demand.stock} />}
+              {summary && <DecisionBars counts={summary} />}
+              {readyModel && <p className="text-sm text-ink-2">{READY_UNSUPPORTED}</p>}
+            </MoreItem>
+            {uplift && (
+              <MoreItem summary="効果の分布と配る行">
+                <UpliftCards result={data} summary={uplift} />
+              </MoreItem>
+            )}
+            {priced && (
+              <MoreItem summary="選んだ値段と評価">
+                <PriceCards result={data} summary={priced} />
+              </MoreItem>
+            )}
+            {demand && (
+              <MoreItem summary="発注の数と評価">
+                <DemandCards result={data} summary={demand} />
+              </MoreItem>
+            )}
+            {anomaly && (
+              <MoreItem summary="異常スコアと人の確認">
+                <AnomalyCards result={data} summary={anomaly} />
+              </MoreItem>
+            )}
+            {ranking && (
+              <MoreItem summary="並べ方と評価">
+                <p className="text-sm text-ink-2">{RANK_UNSUPPORTED}</p>
+                <RankingCard result={data} />
+              </MoreItem>
+            )}
+            {search && (
+              <MoreItem summary="似た写真と評価">
+                <p className="text-sm text-ink-2">{SEARCH_UNSUPPORTED}</p>
+                <SearchCards result={data} search={search} />
+              </MoreItem>
+            )}
+            {grouped && (
+              <MoreItem summary="グループの要約と代表の行">
+                <p className="text-sm text-ink-2">{CLUSTER_UNSUPPORTED}</p>
+                <ClusterCards
+                  result={data}
+                  onPick={(group) => {
+                    // グループの全ての行を見るので, 遠さの絞りも外す
+                    setCluster(String(group))
+                    setFar('')
                     setFocusRow(null)
-                  }
-                : undefined
-            }
-            far={far}
-            onFar={
-              grouped
-                ? (value) => {
-                    setFar(value)
+                    openRows()
+                  }}
+                  onPickRow={(row, group) => {
+                    // 代表の行は遠い行とは限らないので, 遠さの絞りも外す
+                    setCluster(String(group))
+                    setFar('')
+                    setFocusRow(row)
+                    openRows()
+                  }}
+                  onPickFar={(group) => {
+                    setCluster(String(group))
+                    setFar('true')
                     setFocusRow(null)
+                    openRows()
+                  }}
+                />
+              </MoreItem>
+            )}
+            <MoreItem id="more-rows" summary={`${rowsHeading} (${rowsCount})`}>
+              {multi && <p className="text-[15px] text-ink-2">{MULTI_NOTE}</p>}
+              {data.artifacts && (
+                <ArtifactCard
+                  result={data}
+                  row={artifactRow}
+                  onRow={setArtifactRow}
+                  names={maskNames(bundle.data?.description)}
+                  note={
+                    bundle.data?.description?.items?.restore === 'shift'
+                      ? '点は元の座標 (正規化の平行移動を戻した, 撮影の世界の座標) です'
+                      : null
                   }
-                : undefined
-            }
-            focus={grouped ? focusRow : null}
-            onFocus={grouped ? setFocusRow : undefined}
+                />
+              )}
+              {reasonable && <RowReasonCard result={data} row={reasonRow} onRow={setReasonRow} />}
+              <div id="result-rows" className="scroll-mt-4">
+                <RowsTable
+                  key={`rows:${JSON.stringify(data.rules ?? {})}:${JSON.stringify(data.decision?.decision ?? null)}`}
+                  result={data}
+                  onView={data.artifacts ? setArtifactRow : undefined}
+                  onReason={reasonable ? setReasonRow : undefined}
+                  cluster={cluster}
+                  onCluster={
+                    grouped
+                      ? (group) => {
+                          setCluster(group)
+                          setFocusRow(null)
+                        }
+                      : undefined
+                  }
+                  far={far}
+                  onFar={
+                    grouped
+                      ? (value) => {
+                          setFar(value)
+                          setFocusRow(null)
+                        }
+                      : undefined
+                  }
+                  focus={grouped ? focusRow : null}
+                  onFocus={grouped ? setFocusRow : undefined}
+                />
+              </div>
+            </MoreItem>
+            {column && !readyModel && !multi && (
+              <MoreItem id="more-decision" summary="何をするかの決め直し">
+                <DecisionCard
+                  key={`decision:${JSON.stringify(data.decision?.decision ?? null)}`}
+                  result={data}
+                  bundleAlive={bundleAlive}
+                />
+              </MoreItem>
+            )}
+            {(verdict || brief) && (
+              <MoreItem summary="学習の評価の数字">
+                {verdict && (
+                  <div className="flex flex-col gap-1 text-[15px]">
+                    <p className="font-medium">学習の評価: {verdict.title}</p>
+                    {verdict.text && <p>{verdict.text}</p>}
+                    {verdict.chance && <p className="text-sm text-ink-2">{verdict.chance}</p>}
+                    {verdict.reason && <p className="text-sm text-ink-2">{verdict.reason}</p>}
+                  </div>
+                )}
+                {brief && <p className="text-[15px]">{brief.reason}</p>}
+                {brief && <p className="text-sm text-ink-2">{brief.next}</p>}
+              </MoreItem>
+            )}
+            {column && !multi && (
+              <MoreItem summary="結論の決め方">
+                <ConcludeCard key={`conclude:${JSON.stringify(data.rules ?? {})}`} result={data} />
+              </MoreItem>
+            )}
+            {column && !readyModel && !multi && !chain && (
+              <MoreItem summary="予測誤差の確認">
+                <RemeasureCard
+                  key={`remeasure:${data.id}`}
+                  result={data}
+                  bundleAlive={bundleAlive}
+                  forecastable={!!bundle.data?.description?.forecastable}
+                  groupColumns={groups}
+                />
+              </MoreItem>
+            )}
+            <MoreItem summary={column ? '件数と列ごとの数字' : '件数'}>
+              {statTiles}
+              {column && <GroupTable result={data} />}
+              {column && !data.split && !multi && !chain && (
+                <ExplainCard result={data} bundleAlive={bundleAlive} />
+              )}
+            </MoreItem>
+          </MoreCard>
+        </div>
+        <div className="flex-[1_1_260px]">
+          <ResultSide
+            data={data}
+            verdict={verdict}
+            bundleAlive={bundleAlive}
+            source={shortIn(data.source)}
           />
         </div>
       </div>

@@ -783,6 +783,203 @@ def cluster_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
     return brief
 
 
+def search_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
+    """
+    検索の結果の要約を返す関数
+
+    判定は, 雛形の評価 (`summary.evaluation`) で, 上位 K 件に同じ種類の
+    写真が入った割合 (Recall@K) が, 比べる相手の割合を上回れば当てに
+    なり, 上回らなければ (同じ値も) 当てにならない. 索引の写真に種類が
+    無く評価が無ければ確認できない
+
+    Parameters
+    ----------
+    meta: dict[str, Any]
+        result.yaml の中身
+
+    Returns
+    ----------
+    brief: Optional[dict[str, Any]]
+        要約 (検索の結果でなければ None)
+    """
+    summary = meta.get("summary")
+    if not isinstance(meta.get("search"), dict) or (
+        not isinstance(summary, dict)
+    ):
+        return None
+    rows = count_text(summary.get("predicted"))
+    k = summary.get("k", mapping(meta.get("search")).get("k"))
+    each = f" {count_text(k)} 件ずつ" if is_number(k) else ""
+    notes: list[str] = []
+    skipped = summary.get("skipped")
+    if is_number(skipped) and skipped > 0:
+        notes.append(f"探せなかった写真は {count_text(skipped)} 枚。")
+    over = summary.get("over_latency")
+    if is_number(over) and over > 0:
+        notes.append(f"待ち時間の上限を超えた写真は {count_text(over)} 枚。")
+    heads = {
+        "headline": f"{rows} 枚の写真に、似た写真を{each}並べた",
+        "headline_note": "".join(notes) or None,
+    }
+    decided = f"{rows} 枚のクエリの写真に, 似た写真を並べました."
+    evaluation = mapping(summary.get("evaluation"))
+    found = evaluation.get("recall_at_k")
+    base = evaluation.get("recall_at_k_baseline")
+    if not (is_number(found) and is_number(base)):
+        brief = {
+            "decided": decided,
+            "verdict": "unknown",
+            "reason": (
+                f"{VERDICT_LABELS['unknown']}. 索引の写真に種類が無いので, "
+                "評価がありません."
+            ),
+            "next": "並べた写真を見て, 似ているかを確かめてください.",
+            "points": ["索引の写真に種類が無いので、評価が無い。"],
+            **heads,
+        }
+        return brief
+    name = evaluation.get("baseline") or "比べる相手"
+    top = evaluation.get("k")
+    top_text = f"上位 {count_text(top)} 件" if is_number(top) else "上位"
+    reliable = found > base
+    tie = TIE_TEXT if found == base else ""
+    verdict = "reliable" if reliable else "unreliable"
+    brief = {
+        "decided": decided,
+        "verdict": verdict,
+        "reason": (
+            f"{VERDICT_LABELS[verdict]}. 雛形の評価で, {top_text}に同じ種類の"
+            f"写真が入った割合 ({percent_text(found)}) は, {name} "
+            f"({percent_text(base)}) を"
+            + ("上回ります." if reliable else f"上回りません.{tie}")
+        ),
+        "next": (
+            "並べた写真を見て, 似ているかを確かめてください."
+            if reliable else RETRAIN_NEXT
+        ),
+        "points": [
+            f"雛形の評価では、{top_text}に同じ種類が入った割合は "
+            f"{point_percent(found)}。",
+            f"{name}では {point_percent(base)}。",
+            f"{name}より、同じ種類をよく見つける。" if reliable
+            else TIE_POINT if tie
+            else f"{name}を上回らない。",
+        ],
+        **heads,
+    }
+
+    return brief
+
+
+def ranking_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
+    """
+    ランキングの結果の要約を返す関数
+
+    判定はいつも確認できない (正解の反応の表で数えた割合はあっても, 比べる
+    基準が無いため). 理由の箇条に, 正解の反応の表で数えた値を添える
+
+    Parameters
+    ----------
+    meta: dict[str, Any]
+        result.yaml の中身
+
+    Returns
+    ----------
+    brief: Optional[dict[str, Any]]
+        要約 (ランキングの結果でなければ None)
+    """
+    summary = meta.get("summary")
+    if meta.get("output_form") != "ranking" or (
+        not isinstance(summary, dict)
+    ):
+        return None
+    rows = count_text(summary.get("predicted"))
+    ranking = mapping(meta.get("ranking"))
+    k = summary.get("k", ranking.get("k"))
+    each = f"上位 {count_text(k)} 件ずつ" if is_number(k) else "アイテム"
+    notes: list[str] = []
+    skipped = summary.get("skipped")
+    if is_number(skipped) and skipped > 0:
+        notes.append(f"並べられなかった利用者は {count_text(skipped)} 人。")
+    metrics = mapping(ranking.get("metrics"))
+    recall, users = metrics.get("recall_at_k"), metrics.get("users")
+    share = (
+        float(recall) if is_number(recall) and is_number(users) and users > 0
+        else None
+    )
+    counted = share is not None
+    if share is not None:
+        notes.append(f"正解の {point_percent(share)} が上位に入った。")
+        points = [
+            f"正解の反応のある {count_text(users)} 人で数えると、上位に入った"
+            f"正解は {point_percent(share)}。",
+            "比べる基準が無いので、良し悪しは決めない。",
+        ]
+        reason = "比べる基準が無いので, 良し悪しは決めません."
+    else:
+        points = ["正解の反応の表を渡していない。"]
+        reason = "正解の反応の表を渡していません."
+    brief = {
+        "decided": f"{rows} 人の利用者にアイテムを並べました.",
+        "verdict": "unknown",
+        "reason": f"{VERDICT_LABELS['unknown']}. {reason}",
+        "next": (
+            "並べたアイテムを見て, 利用者に合うかを確かめてください."
+            if counted else
+            "推論の画面で正解の反応の表を選ぶと, 上位に入った正解の割合を"
+            "数えます."
+        ),
+        "points": points,
+        "headline": f"{rows} 人にアイテムを{each}並べた",
+        "headline_note": "".join(notes) or None,
+    }
+
+    return brief
+
+
+def output_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
+    """
+    列の出力でない推論パッケージの結果 (領域, 表, 配列, 生成など) の要約を
+    返す関数
+
+    判定はいつも確認できない (出力が列でないので, 正解の列と比べないため)
+
+    Parameters
+    ----------
+    meta: dict[str, Any]
+        result.yaml の中身
+
+    Returns
+    ----------
+    brief: Optional[dict[str, Any]]
+        要約 (列の出力の結果は None)
+    """
+    summary = meta.get("summary")
+    if meta.get("column_output") is not False or (
+        not isinstance(summary, dict)
+    ) or not is_number(summary.get("predicted")):
+        return None
+    rows = count_text(summary.get("predicted"))
+    skipped = summary.get("skipped")
+    brief = {
+        "decided": f"{rows} 件を推論しました.",
+        "verdict": "unknown",
+        "reason": (
+            f"{VERDICT_LABELS['unknown']}. 出力が列でないので, 正解の列と"
+            "比べていません."
+        ),
+        "next": "出力を見て, 思った形になっているかを確かめてください.",
+        "points": ["出力が列でないので、正解の列と比べていない。"],
+        "headline": f"{rows} 件を推論した",
+        "headline_note": (
+            f"推論しなかった行は {count_text(skipped)} 件。"
+            if is_number(skipped) and skipped > 0 else None
+        ),
+    }
+
+    return brief
+
+
 def ahead_of(meta: dict[str, Any]) -> Optional[int]:
     """
     正解を先へずらしたデータセットの結果の, 何期先の予測かを返す関数
@@ -1139,7 +1336,8 @@ def brief_of(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
     """
     brief = (
         uplift_brief(meta) or price_brief(meta) or demand_brief(meta)
-        or anomaly_brief(meta) or cluster_brief(meta) or check_brief(meta)
+        or anomaly_brief(meta) or cluster_brief(meta) or search_brief(meta)
+        or ranking_brief(meta) or check_brief(meta) or output_brief(meta)
     )
 
     return brief

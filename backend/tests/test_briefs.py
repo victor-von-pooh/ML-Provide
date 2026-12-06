@@ -701,6 +701,117 @@ def test_cluster_brief() -> None:
         assert ". " not in brief[key] and brief[key].endswith("。")
 
 
+# 4 枚のクエリの写真に似た写真を 3 件ずつ並べた検索の結果
+SEARCH: dict[str, Any] = {
+    "task": "",
+    "kind": "ready",
+    "output_form": "ranking",
+    "column_output": False,
+    "search": {"k": 3},
+    "summary": {
+        "rows": 5, "predicted": 4, "skipped": 1, "k": 3, "over_latency": 0,
+        "evaluation": {
+            "k": 3, "recall_at_k": 0.75, "recall_at_k_baseline": 0.5,
+            "baseline": "画素のまま",
+        },
+    },
+}
+
+# 6 人の利用者に上位 2 件ずつ並べたランキングの結果
+RANKING: dict[str, Any] = {
+    "task": "",
+    "kind": "table",
+    "output_form": "ranking",
+    "column_output": False,
+    "summary": {"rows": 6, "predicted": 6, "skipped": 0, "k": 2},
+    "ranking": {"k": 2, "metrics": {
+        "users": 5, "k": 2, "recall_at_k": 0.4, "ndcg": 0.3
+    }},
+}
+
+
+def test_search_brief() -> None:
+    """
+    検索の結果の要約が, 雛形の評価の Recall@K を比べる相手と比べて判定する
+    ことを確かめる関数
+
+    Returns
+    ----------
+    None
+    """
+    brief = brief_of(SEARCH)
+    assert brief is not None
+    assert brief["verdict"] == "reliable"
+    assert (brief["headline"], brief["headline_note"]) == (
+        "4 枚の写真に、似た写真を 3 件ずつ並べた", "探せなかった写真は 1 枚。"
+    )
+    assert brief["points"] == [
+        "雛形の評価では、上位 3 件に同じ種類が入った割合は 75%。",
+        "画素のままでは 50%。",
+        "画素のままより、同じ種類をよく見つける。",
+    ]
+    summary = SEARCH["summary"]
+    brief = brief_of({**SEARCH, "summary": {
+        **summary, "evaluation": {
+            **summary["evaluation"], "recall_at_k": 0.5
+        }
+    }})
+    assert brief is not None
+    assert brief["verdict"] == "unreliable"
+    assert brief["points"][-1] == "同じ値なので、当てにしてよい差が無い。"
+
+    # 種類の無い索引は評価が無く確かめられない
+    brief = brief_of({**SEARCH, "summary": {**summary, "evaluation": None}})
+    assert brief is not None
+    assert brief["verdict"] == "unknown"
+
+
+def test_ranking_brief() -> None:
+    """
+    ランキングの結果の要約が, いつも確認できないと言い, 正解の反応の表で
+    数えた割合を添えることを確かめる関数
+
+    Returns
+    ----------
+    None
+    """
+    brief = brief_of(RANKING)
+    assert brief is not None
+    assert brief["verdict"] == "unknown"
+    assert (brief["headline"], brief["headline_note"]) == (
+        "6 人にアイテムを上位 2 件ずつ並べた", "正解の 40% が上位に入った。"
+    )
+    assert brief["points"][0] == (
+        "正解の反応のある 5 人で数えると、上位に入った正解は 40%。"
+    )
+    brief = brief_of({**RANKING, "ranking": {"k": 2, "metrics": None}})
+    assert brief is not None
+    assert brief["points"] == ["正解の反応の表を渡していない。"]
+    assert brief["headline_note"] is None
+
+
+def test_output_brief() -> None:
+    """
+    列の出力でない推論パッケージの結果の要約が, いつも確認できないと言い,
+    推論した件数を結論にすることを確かめる関数
+
+    Returns
+    ----------
+    None
+    """
+    meta = {
+        "task": "segmentation", "kind": "files", "output_form": "mask",
+        "column_output": False,
+        "summary": {"rows": 10, "predicted": 9, "skipped": 1},
+    }
+    brief = brief_of(meta)
+    assert brief is not None
+    assert brief["verdict"] == "unknown"
+    assert (brief["headline"], brief["headline_note"]) == (
+        "9 件を推論した", "推論しなかった行は 1 件。"
+    )
+
+
 def test_no_brief() -> None:
     """
     分類, 量, 効果の他の結果と, 列の出力でない結果は要約を持たないことを
@@ -712,7 +823,6 @@ def test_no_brief() -> None:
     """
     assert brief_of({**SORTING, "check": accuracy(0.8, 0.35)}) is not None
     assert brief_of({**SORTING, "task": "segmentation"}) is None
-    assert brief_of({**SORTING, "column_output": False}) is None
     assert brief_of({**SORTING, "summary": None}) is None
     assert brief_of({**UPLIFT, "kind": "anomaly", "summary": {}}) is None
     assert brief_of({**PRICE, "summary": {"rows": 1}}) is None

@@ -119,11 +119,16 @@ describe('ランキングの結果の画面', () => {
         </MemoryRouter>
       </QueryClientProvider>,
     )
+    // 要約の無い結果は, 件数の文を結論にし, 同じ文を「詳しく」の内訳にも出す
     expect(
-      await screen.findByText(
+      await screen.findAllByText(
         '利用者 3 人のうち 2 人に, 上位 2 件のアイテムを並べた (1 人は並べられず)',
       ),
-    ).toBeInTheDocument()
+    ).toHaveLength(2)
+    expect(screen.getByText('利用者ごとに、上位のアイテムを並べた。')).toBeInTheDocument()
+    const more = screen.getByRole('region', { name: '詳しく' })
+    expect(within(more).getByText('並べ方と評価', { selector: 'summary' })).toBeInTheDocument()
+    expect(within(more).getByText('並べたアイテム (利用者 3 人)')).toBeInTheDocument()
     expect(screen.getByText('並べた利用者')).toBeInTheDocument()
     expect(screen.getAllByText('並べ不可の利用者')).toHaveLength(2)
     expect(screen.getByText('2 件')).toBeInTheDocument()
