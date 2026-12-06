@@ -456,6 +456,12 @@ describe('StageApp', () => {
     expect(screen.queryByRole('link', { name: '推論パッケージ B' })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: '推論パッケージ C' })).not.toBeInTheDocument()
     expect(screen.getByText(/選んだ問題のものでない推論パッケージが 2 件ある/)).toBeInTheDocument()
+    expect(screen.getByText(/全て出せば、ほかの問題の推論パッケージも出る。/)).toBeInTheDocument()
+    expect(
+      screen.getByRole('checkbox', {
+        name: '全ての推論パッケージを出す (出さなければ、選んだ問題 aaaa の推論パッケージだけ)',
+      }),
+    ).toBeInTheDocument()
     const all = screen.getByRole('checkbox', { name: /全ての推論パッケージを出す/ })
     expect(all).not.toBeChecked()
     fireEvent.click(all)
@@ -477,7 +483,9 @@ describe('StageApp', () => {
     expect(screen.getByRole('checkbox', { name: /全ての推論パッケージを出す/ })).not.toBeChecked()
     // 選んだ問題の一式が無ければ, 無いことと出し方を知らせる
     view.rerenderWith({ project: 'cccc' })
-    expect(screen.getByRole('status')).toHaveTextContent('選んだ問題の推論パッケージがありません')
+    expect(screen.getByRole('status')).toHaveTextContent(
+      /選んだ問題の推論パッケージがありません。\s*ほかの問題の分は「全ての推論パッケージを出す」で出る。/,
+    )
     expect(window.location.pathname).toBe('/infer')
   })
 

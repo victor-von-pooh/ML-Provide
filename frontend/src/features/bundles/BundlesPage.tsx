@@ -332,9 +332,8 @@ export function BundlesPage() {
               )}
               {shown && shown.length === 0 && hidden > 0 && (
                 <p role="status" className="p-4 text-sm text-ink-2">
-                  選んだ問題の推論パッケージがありません.
-                  「全ての推論パッケージを出す」にチェックを入れると他の推論パッケージが出ます.
-                  この問題の推論パッケージは「学習の結果から作る」か「実験の一覧から登録」で足せます.
+                  選んだ問題の推論パッケージがありません。
+                  ほかの問題の分は「全ての推論パッケージを出す」で出る。
                 </p>
               )}
               {shown && shown.length > 0 && (
@@ -430,13 +429,13 @@ export function BundlesPage() {
                     checked={!filtering}
                     onChange={(event) => setShowAll(event.target.checked)}
                   />
-                  全ての推論パッケージを出す (出さなければ, 選んだ問題 {project}{' '}
+                  全ての推論パッケージを出す (出さなければ、選んだ問題 {project}{' '}
                   の推論パッケージだけ)
                 </label>
                 {shown && shown.length > 0 && hidden > 0 && (
                   <p className="text-ink-3">
                     選んだ問題のものでない推論パッケージが {hidden.toLocaleString()} 件ある。
-                    全て出すと見える。
+                    全て出せば、ほかの問題の推論パッケージも出る。
                   </p>
                 )}
               </div>
