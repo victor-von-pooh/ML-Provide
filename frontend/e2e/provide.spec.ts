@@ -1893,7 +1893,7 @@ test('検索の推論パッケージを場所で登録してクエリの写真�
     await expect(page.getByText(/Recall@K 1\.000、NDCG@K 1\.000/)).toBeVisible()
     await expect(page.getByLabel(/^返す件数 K/)).toHaveValue('3')
     // 問題の欄を出し, つなぐまでは欄の既定が推論パッケージの値であることを書く
-    await expect(page.getByText(/欄の既定は推論パッケージを作ったときの値です/)).toBeVisible()
+    await expect(page.getByText(/欄の既定は推論パッケージを作ったときの値。/)).toBeVisible()
     await expect(page.getByRole('heading', { name: '問題', exact: true })).toBeVisible()
 
     // 問いの写真を推論して, 問いごとの近い写真を見る

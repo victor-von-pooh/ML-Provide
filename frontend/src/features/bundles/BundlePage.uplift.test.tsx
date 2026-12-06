@@ -185,8 +185,8 @@ describe('効果の推論パッケージの画面', () => {
     })
     show()
     expect(await screen.findByLabelText(/^配る数の上限/)).toHaveValue(30)
-    expect(screen.getByText(/推論の判断はこの問題の今の値が既定です/)).toBeInTheDocument()
-    expect(screen.getByText(/欄の既定は問題「クーポン」の今の判断です/)).toBeInTheDocument()
+    expect(screen.getByText(/推論の判断はこの問題の今の値が既定。/)).toBeInTheDocument()
+    expect(screen.getByText(/欄の既定は問題「クーポン」の今の判断。/)).toBeInTheDocument()
     expect(
       screen.getByText(/ガードレール指標「苦情」は、推論の段階では数えません/),
     ).toBeInTheDocument()
