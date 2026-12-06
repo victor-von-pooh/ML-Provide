@@ -21,6 +21,7 @@ import { formatNumber, KIND_LABELS, TASK_LABELS } from '../../lib/format'
 import { FORM_LABELS, isColumnOutput, ROLE_LABELS } from '../../lib/outputs'
 import { classesText } from '../../lib/ready'
 import { STAGE_NAMES, useStage } from '../../lib/stage'
+import { ChainsCard } from '../chains/ChainsCard'
 import { CreateBundleDialog } from './CreateBundleDialog'
 import { ExperimentsDialog } from './ExperimentsDialog'
 import { ReadyBundleDialog } from './ReadyBundleDialog'
@@ -306,6 +307,7 @@ export function BundlesPage() {
           全ての推論パッケージを出す (出さなければ, 選んだ問題 {project} の推論パッケージだけ)
         </label>
       )}
+      <ChainsCard project={project} />
       {bundles.isPending && <Spinner />}
       {bundles.error && <ErrorBox error={bundles.error} live={false} />}
       {bundles.data && (

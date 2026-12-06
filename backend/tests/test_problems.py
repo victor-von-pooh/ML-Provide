@@ -570,9 +570,9 @@ def linked_values(linked: dict[str, Any]) -> dict[str, Any]:
     return values
 
 
-def test_version1_and_version2(client: TestClient, tmp_path: Path) -> None:
+def test_version1_and_version3(client: TestClient, tmp_path: Path) -> None:
     """
-    バージョン 1 の問題の設定のファイルと, バージョン 2 に移したファイルが,
+    バージョン 1 の問題の設定のファイルと, 今のバージョン (3) に移したファイルが,
     列の予測で同じ推論の値と意思決定を返し, バージョン 1 のファイルを
     書き換えないことを確かめる関数
 
@@ -587,7 +587,7 @@ def test_version1_and_version2(client: TestClient, tmp_path: Path) -> None:
     ----------
     None
     """
-    # バージョン 1 は YAML のまま, バージョン 2 は ML-Quest で移して保存
+    # バージョン 1 は YAML のまま, 今のバージョンは ML-Quest で移して保存
     added = client.post("/api/samples").json()
     daily = next(b for b in added if "日々の売上" in b["name"])
     old = tmp_path / "v1" / "problem.yaml"
@@ -597,10 +597,10 @@ def test_version1_and_version2(client: TestClient, tmp_path: Path) -> None:
     ml_quest.save_problem(
         ml_quest.upgrade_problem(yaml.safe_load(SHOP_V1)), new
     )
-    assert ml_quest.load_problem(new)  # 保存できたバージョン 2
+    assert ml_quest.load_problem(new)  # 保存できた今のバージョン
     assert yaml.safe_load(
         (new / "problem.yaml").read_text(encoding="utf-8")
-    )["format_version"] == 2
+    )["format_version"] == ml_quest.FORMAT_VERSION == 3
 
     # どちらも列の予測として読める値の一致
     url = f"/api/bundles/{daily['id']}/problem"

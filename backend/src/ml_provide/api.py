@@ -1510,19 +1510,77 @@ def predict(
         )
         warned = list(bundle.cache.get("pretrained_warnings") or [])
         remember_warnings(str(entry["path"]), bundle)
+    view = save_result(
+        request, bundle_id, bundle, result, described=described,
+        source=source, forecast=body.forecast, options=body.options,
+        ranked=ranked, ranking=ranking, ids=ids, warned=warned,
+    )
+
+    return view
+
+
+def save_result(
+    request: Request, bundle_id: str, bundle: ml_inference.Bundle,
+    result: dict[str, Any], described: Optional[str], source: Any,
+    forecast: bool, options: Optional[dict[str, Any]],
+    ranked: dict[str, Any], ranking: Optional[dict[str, Any]], ids: Any,
+    warned: list[Any], extra: Optional[dict[str, Any]] = None
+) -> dict[str, Any]:
+    """
+    推論の結果に一式の値を添え, 結論を出し直して保存する関数
+
+    Parameters
+    ----------
+    request: Request
+        リクエスト
+    bundle_id: str
+        一式の id
+    bundle: ml_inference.Bundle
+        推論した一式
+    result: dict[str, Any]
+        ML-Inference の infer の結果 (frame を持つ)
+    described: Optional[str]
+        入力の文 (None なら ML-Inference の文のまま)
+    source: Any
+        推論した入力 (ファイルの場所なら source_path に残す)
+    forecast: bool
+        何段も先まで予測したか
+    options: Optional[dict[str, Any]]
+        読み込みの設定
+    ranked: dict[str, Any]
+        ランキングの要求 (他の一式は空)
+    ranking: Optional[dict[str, Any]]
+        ランキングの数え方 (他の一式は None)
+    ids: Any
+        元のデータセットの分割で戻した ID の列 (他は None)
+    warned: list[Any]
+        学習済みの重みの警告
+    extra: Optional[dict[str, Any]] = None
+        結果に足して残す値 (段をつないだ結果の chain など)
+
+    Returns
+    ----------
+    view: dict[str, Any]
+        保存した結果のまとめ
+
+    Raises
+    ----------
+    HTTPException
+        書き出しか結論の出し直しに失敗した場合は 400
+    """
     # 雑音だけの一式の入力の文 (「件数 n, 種 s」) は ML-Inference のまま
     result.update(
         source=described or result.get("source"),
         bundle_id=bundle_id, task=bundle.task,
-        classes=bundle.classes, kind=bundle.kind, forecast=body.forecast,
+        classes=bundle.classes, kind=bundle.kind, forecast=forecast,
         has_target=bool(
             str(bundle.dataset.info.get("target")) in result["frame"].columns
             and result["frame"][str(bundle.dataset.info.get("target"))]
             .notna().any()
         ),
-        options=body.options,
+        options=options,
         check=(
-            None if body.forecast or result.get("horizon")
+            None if forecast or result.get("horizon")
             else result_check(
                 result["frame"], str(bundle.dataset.info.get("target")),
                 bundle.task,
@@ -1549,6 +1607,7 @@ def predict(
         demand=demand_meta(bundle, result["frame"]),
         search=search_meta(bundle, result),
         top_classes=top_classes(bundle, result["frame"]),
+        **(extra or {}),
     )
     # 書いた表を読み直して結論を出し直す (出し直しと同じ型の値でまとめ,
     # 日時のような列のまとめの名前が, 後の出し直しで変わらないように)
@@ -2204,6 +2263,37 @@ def is_column(meta: dict[str, Any]) -> bool:
     return column
 
 
+def refuse_chain(meta: dict[str, Any]) -> None:
+    """
+    段をつないだ結果を, 入力のファイルを最後の段の一式で読み直す操作で
+    断る関数
+
+    入力のファイルには前の段の予測でなく観測の値が入っているので, 読み直すと
+    推論のときと違う入力で計算してしまうため
+
+    Parameters
+    ----------
+    meta: dict[str, Any]
+        result.yaml の中身
+
+    Returns
+    ----------
+    None
+
+    Raises
+    ----------
+    HTTPException
+        段をつないだ結果なら 400
+    """
+    # 結果の chain があれば段をつないだ結果
+    if meta.get("chain"):
+        raise HTTPException(
+            400, "段をつないだ結果には使えません。入力のファイルを最後の段の"
+            "推論パッケージで読み直すと、前の段の予測ではなく観測の値で計算して"
+            "しまうためです。"
+        )
+
+
 def column_only(form: Any) -> str:
     """
     列の出力でない一式に, 列の出力だけの機能を断る文を返す関数
@@ -2543,6 +2633,7 @@ def result_view(
         "demand": meta.get("demand"),
         "search": meta.get("search"),
         "top_classes": meta.get("top_classes"),
+        "chain": meta.get("chain"),
     }
 
     return view
@@ -3297,6 +3388,7 @@ def explain_result(request: Request, result_id: str) -> dict[str, Any]:
     place = find_result(request, result_id)
     meta = read_meta(place)
     require_column(meta)
+    refuse_chain(meta)
     if meta.get("forecast"):
         raise HTTPException(
             400, "何段も先の予測の結果は列の重要度を求めません (並べ替えて"
@@ -3363,6 +3455,7 @@ def explain_row(
     place = find_result(request, result_id)
     meta = read_meta(place)
     require_column(meta)
+    refuse_chain(meta)
     if meta.get("kind") not in ("table", "timeseries"):
         raise HTTPException(
             400, "行ごとの理由は表と時系列の推論パッケージの結果だけで求めます"
@@ -3551,6 +3644,7 @@ def backtest_result(request: Request, result_id: str) -> dict[str, Any]:
     place = find_result(request, result_id)
     meta = read_meta(place)
     require_column(meta)
+    refuse_chain(meta)
     decided = meta.get("decision") or {}
     if not decided.get("decision"):
         raise HTTPException(400, "先に意思決定の決め方を選んでください")
@@ -3639,6 +3733,7 @@ def remeasure_result(
     place = find_result(request, result_id)
     meta = read_meta(place)
     require_column(meta)
+    refuse_chain(meta)
     if (not meta.get("split") and not meta.get("source_path")) or meta.get(
         "forecast"
     ):

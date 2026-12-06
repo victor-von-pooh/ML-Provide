@@ -60,6 +60,34 @@ def label(problem: dict[str, Any], fallback: str) -> str:
     return name if isinstance(name, str) and name.strip() else fallback
 
 
+def project_places(problem: dict[str, Any]) -> list[Optional[str]]:
+    """
+    問題の設定が記録した学習のプロジェクトの場所を返す関数
+
+    段に分けた問題は段ごとに記録するので, 段の順に全ての段の場所を返す
+
+    Parameters
+    ----------
+    problem: dict[str, Any]
+        問題の設定 (バージョン 3 に移したもの)
+
+    Returns
+    ----------
+    places: list[Optional[str]]
+        学習のプロジェクトの場所 (記録が無い段は None)
+    """
+    # 段が 1 つなら今まで通り
+    if not ml_quest.is_chained(problem):
+        places = [ml_quest.project_of(problem)["path"]]
+        return places
+    places = [
+        ml_quest.project_of(ml_quest.part_problem(problem, index))["path"]
+        for index in range(len(problem["ml"]["parts"]))
+    ]
+
+    return places
+
+
 def known_projects(problems_dir: Path) -> list[dict[str, Any]]:
     """
     問題の設定の保存場所から, 書き出したプロジェクトの記録を集める関数
@@ -89,28 +117,33 @@ def known_projects(problems_dir: Path) -> list[dict[str, Any]]:
             if not file.is_file():
                 continue
             problem = ml_quest.load_problem(file)
-            upgraded = ml_quest.upgrade_problem(problem)
-            place = ml_quest.project_of(upgraded)["path"]
-        except READ_ERRORS:
+            places = project_places(ml_quest.upgrade_problem(problem))
+        except (*READ_ERRORS, KeyError):
             continue
-        if not isinstance(place, str) or not Path(place).is_dir():
-            continue
-        # 同じプロジェクトを記録した別の問題の設定は, 識別子だけの追加
-        # (ML-Studio で選んだどちらの問題の設定でも, その実験に絞れるように)
-        if place in seen:
-            seen[place]["problem_ids"].append(child.name)
-            seen[place]["problems"].append(
-                {"id": child.name, "name": label(problem, child.name)}
-            )
-            continue
-        seen[place] = {
-            "path": place,
-            "problem": label(problem, child.name),
-            "problem_path": str(file.resolve()),
-            "problem_ids": [child.name],
-            "problems": [{"id": child.name, "name": label(problem, child.name)}]
-        }
-        projects.append(seen[place])
+        for place in places:
+            if not isinstance(place, str) or not Path(place).is_dir():
+                continue
+            # 同じプロジェクトを記録した別の問題の設定は, 識別子だけの追加
+            # (ML-Studio で選んだどちらの問題の設定でも, その実験に絞れる
+            # ように)
+            if place in seen:
+                if child.name in seen[place]["problem_ids"]:
+                    continue
+                seen[place]["problem_ids"].append(child.name)
+                seen[place]["problems"].append(
+                    {"id": child.name, "name": label(problem, child.name)}
+                )
+                continue
+            seen[place] = {
+                "path": place,
+                "problem": label(problem, child.name),
+                "problem_path": str(file.resolve()),
+                "problem_ids": [child.name],
+                "problems": [
+                    {"id": child.name, "name": label(problem, child.name)}
+                ]
+            }
+            projects.append(seen[place])
 
     return projects
 

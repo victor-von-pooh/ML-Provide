@@ -1243,6 +1243,8 @@ export interface Result {
   search?: SearchResultInfo | null
   /** 画像の分類の写真 1 枚の結果の, 確率の大きい順の種類 (5 つまで. 他の結果は null) */
   top_classes?: { name: string; probability: number }[] | null
+  /** 段をつないだ結果の段ごとの記録 (他の結果は無い) */
+  chain?: ResultChain | null
 }
 
 /** 結果どうしの比べ (GET /api/results/compare) */
@@ -1643,4 +1645,89 @@ export interface PolicyAct {
   action: number | unknown[] | null
   status: 'ok' | 'clipped' | 'fallback' | 'stop' | 'handover'
   reasons: string[]
+}
+
+/** 段に分けた問題の一覧の行 */
+export interface ChainSummary {
+  id: string
+  name: string
+  /** 段の名前 (段の順) */
+  parts: string[]
+}
+
+/** 段のつなぎ (前の段の出力の列と, この段の入力の列) */
+export interface ChainLink {
+  part: string
+  output: string
+  column: string
+}
+
+/** 段に選べる推論パッケージ */
+export interface ChainChoice {
+  id: string
+  name: string
+  /** この段の学習のプロジェクトから作った推論パッケージか */
+  from_part: boolean
+}
+
+/** 段に分けた問題の 1 つの段 */
+export interface ChainPart {
+  id: string
+  index: number
+  final: boolean
+  outputs: string[]
+  inputs: ChainLink[]
+  project: string | null
+  choices: ChainChoice[]
+  /** 既定の推論パッケージ (この段の学習のプロジェクトから作ったもののうち最後に登録したもの) */
+  selected: string | null
+}
+
+/** 段に分けた問題の段のつなぎ */
+export interface Chain {
+  id: string
+  name: string
+  final: string
+  decision: Record<string, unknown> | null
+  decision_text: string
+  parts: ChainPart[]
+}
+
+/** 段をつないだ結果に残した段ごとの記録 */
+export interface ResultChain {
+  problem_id: string
+  problem: string
+  final: string
+  parts: {
+    id: string
+    index: number
+    bundle_id: string
+    bundle: string
+    outputs: string[]
+    inputs: ChainLink[]
+    horizon: number | null
+  }[]
+}
+
+/** 段をつないだ結果の行ごとの最終の答え */
+export interface ChainAnswer {
+  row: number
+  /** 何期先を当てる段の予測の時点 (無ければ null) */
+  time: string | null
+  /** 判断か予測 (予測しなかった行は null) */
+  answer: string | null
+  status: string
+  reason: string | null
+}
+
+/** 段をつないだ結果の最終の答えと途中の段の表 */
+export interface ChainDetail {
+  answers: ChainAnswer[]
+  parts: {
+    id: string
+    bundle: string
+    columns: string[]
+    rows: Record<string, string>[]
+    total: number
+  }[]
 }

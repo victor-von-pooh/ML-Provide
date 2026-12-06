@@ -1,0 +1,95 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { fireEvent, render, screen } from '@testing-library/react'
+import { MemoryRouter, Route, Routes } from 'react-router'
+
+import type { Chain } from '../../api/types'
+import { ChainPage } from './ChainPage'
+
+const chain: Chain = {
+  id: 'c0ffee000001',
+  name: '傘を持っていくか',
+  final: '傘',
+  decision: null,
+  decision_text: '意思決定しない (最後の段の予測をそのまま答えにする)',
+  parts: [
+    {
+      id: '天気',
+      index: 0,
+      final: false,
+      outputs: ['降水量', '平均気温'],
+      inputs: [],
+      project: '/work/weather',
+      choices: [
+        { id: 'w1', name: '3 日後の気象', from_part: true },
+        { id: 'u1', name: '傘が要るか', from_part: false },
+      ],
+      selected: 'w1',
+    },
+    {
+      id: '傘',
+      index: 1,
+      final: true,
+      outputs: ['傘'],
+      inputs: [{ part: '天気', output: '降水量', column: '降水量' }],
+      project: '/work/umbrella',
+      choices: [
+        { id: 'w1', name: '3 日後の気象', from_part: false },
+        { id: 'u1', name: '傘が要るか', from_part: false },
+      ],
+      selected: null,
+    },
+  ],
+}
+
+const predictChain = vi.fn(() => Promise.resolve({ id: 'r1' }))
+
+vi.mock('../../api/client', async () =>
+  (await import('../../test/mockClient')).mockClient({
+    api: {
+      chain: () => Promise.resolve(chain),
+      predictChain: (...args: unknown[]) => predictChain(...(args as [])),
+    },
+  }),
+)
+
+describe('段をつないで推論する画面', () => {
+  it('段の学習のプロジェクトから作った推論パッケージを選んでおき, 全ての段とファイルを選ぶまで押せない', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={['/chains/c0ffee000001']}>
+          <Routes>
+            <Route path="/chains/:id" element={<ChainPage />} />
+            <Route path="/results/:id" element={<p>結果の画面</p>} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    await screen.findByText('1 段目「天気」')
+    const [first, second] = screen.getAllByRole('combobox')
+    expect(first).toHaveValue('w1')
+    expect(second).toHaveValue('')
+    expect(
+      screen.getByText('前の段の予測を受け取ります: 「天気」の段の 降水量。'),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        'この段の学習のプロジェクトから作った推論パッケージは、まだ登録されていません。',
+      ),
+    ).toBeInTheDocument()
+    const run = screen.getByRole('button', { name: '段をつないで推論する' })
+    expect(run).toBeDisabled()
+
+    fireEvent.change(second!, { target: { value: 'u1' } })
+    fireEvent.change(screen.getByLabelText(/推論するデータ/), {
+      target: { value: '/data/latest.csv' },
+    })
+    expect(run).toBeEnabled()
+    fireEvent.click(run)
+    expect(await screen.findByText('結果の画面')).toBeInTheDocument()
+    expect(predictChain).toHaveBeenCalledWith('c0ffee000001', {
+      bundles: { 天気: 'w1', 傘: 'u1' },
+      source: '/data/latest.csv',
+    })
+  })
+})

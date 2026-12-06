@@ -8,6 +8,9 @@ import type {
   AutoRegister,
   Bundle,
   BundleCreateBody,
+  Chain,
+  ChainDetail,
+  ChainSummary,
   Comparison,
   DatasetDescription,
   Decision,
@@ -136,6 +139,15 @@ export function createApi(base: string) {
         `${base}/bundles/${id}/problem${projectQuery(project)}`,
         json('PUT', { path }),
       ),
+    /** 保存場所にある段に分けた問題の一覧 */
+    chains: () => request<ChainSummary[]>(`${base}/chains`),
+    /** 段に分けた問題の段のつなぎと, 段ごとの推論パッケージの候補 */
+    chain: (problem: string) => request<Chain>(`${base}/chains/${encodeURIComponent(problem)}`),
+    /** 段ごとに選んだ推論パッケージで, 1 段目から順に推論する */
+    predictChain: (problem: string, body: { bundles: Record<string, string>; source: string }) =>
+      request<Result>(`${base}/chains/${encodeURIComponent(problem)}/predict`, json('POST', body)),
+    /** 段をつないだ結果の最終の答えと途中の段の表 */
+    resultChain: (id: string) => request<ChainDetail>(`${base}/results/${id}/chain`),
     /** 実験から登録した一式の, 元のデータセットのテスト用の分割 */
     testSplit: (id: string) => request<TestSplit>(`${base}/bundles/${id}/test-split`),
     predict: (
