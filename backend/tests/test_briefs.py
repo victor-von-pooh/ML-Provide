@@ -615,11 +615,11 @@ def test_anomaly_brief() -> None:
     brief = brief_of(ANOMALY)
     assert brief is not None
     assert brief["verdict"] == "reliable"
-    assert brief["decided"] == "異常スコアの高い 3 行を人の確認に回す案です."
+    assert brief["decided"] == "異常スコアの高い 3 件を人の確認に回す案です。"
     assert (brief["headline"], brief["headline_note"]) == (
         "3 件を人の確認に回す",
         "20 件のうち 4 件が異常の疑い。"
-        "学習の正常な行の 99% 点を超えた行を数えた。",
+        "疑いは、スコアが学習の正常な行の上位 1% より高いもの。",
     )
     assert brief["points"] == [
         "テスト用の分割では、上位 10 件のうち 40% が異常。",
@@ -649,7 +649,17 @@ def test_anomaly_brief() -> None:
     assert brief is not None
     assert brief["verdict"] == "unknown"
     assert brief["headline"] == "20 件のうち 4 件が異常の疑い"
-    assert brief["headline_note"] == "学習の正常な行の 99% 点を超えた行を数えた。"
+    assert brief["headline_note"] == (
+        "疑いは、スコアが学習の正常な行の上位 1% より高いもの。"
+    )
+    for key in ("decided", "reason", "next"):
+        assert ". " not in brief[key] and brief[key].endswith("。")
+
+    # スコアを出せなかった行があれば, その件数を添える
+    brief = brief_of({**ANOMALY, "summary": {**summary, "skipped": 2}})
+    assert brief is not None
+    assert brief["headline_note"].endswith("スコアを出せなかったのは 2 件。")
+    assert "%" in brief["reason"] and " %" not in brief["reason"]
 
 
 def test_cluster_brief() -> None:
@@ -666,13 +676,13 @@ def test_cluster_brief() -> None:
     assert brief["verdict"] == "unknown"
     assert (brief["headline"], brief["headline_note"]) == (
         "30 件を 3 個のグループに分けた",
-        "最も多いのはグループ 0 で 40%。中心から遠い行は 2 件。",
+        "最も多いのはグループ 0 で 40%。中心から遠いものは 2 件。",
     )
     assert brief["points"] == [
         "グループ分けには正解が無いので、正しさは確かめられない。",
-        "学習のとき、作り直しても同じ行が集まる度合いは 0.82 "
-        "(列をそのまま分けると 0.61)。",
-        "学習のときより中心から遠い行が 2 件ある。",
+        "学習のとき、分け直しても同じ行どうしが同じグループに入る度合いは "
+        "0.82 (最大 1。列をそのまま分けると 0.61)。",
+        "学習のときより中心から遠いものが 2 件ある。",
     ]
 
     # 遠い行の上限を持たない推論パッケージの結果は, 遠い行に触れない
@@ -681,6 +691,14 @@ def test_cluster_brief() -> None:
     assert brief is not None
     assert brief["headline_note"] == "最も多いのはグループ 0 で 40%。"
     assert len(brief["points"]) == 1
+
+    # 割り当てられなかった行があれば, 全体の件数から言う (表の件数と合う)
+    summary = {**CLUSTER["summary"], "rows": 31, "skipped": 1}
+    brief = brief_of({**CLUSTER, "summary": summary})
+    assert brief is not None
+    assert brief["headline"] == "31 件のうち 30 件を 3 個のグループに分けた"
+    for key in ("decided", "reason", "next"):
+        assert ". " not in brief[key] and brief[key].endswith("。")
 
 
 def test_no_brief() -> None:

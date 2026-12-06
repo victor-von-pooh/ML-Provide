@@ -1268,7 +1268,7 @@ test('クラスタリングの雛形の実験の中に作ったグループ分�
 
     // 結果: 結論のカードにグループの数, 「詳しく」に件数の文, 群の要約, 群の安定性, 行ごとの群
     await expect(page.getByRole('region', { name: '結論', exact: true })).toContainText(
-      '15 件を 3 個のグループに分けた',
+      '16 件のうち 15 件を 3 個のグループに分けた',
       { timeout: 30_000 },
     )
     await openMore(page)
@@ -1919,7 +1919,7 @@ test('既製の埋め込みのグループ分けの推論パッケージを場�
 
     // 結果: 結論のカードにグループの数, 「詳しく」に件数の文, 群の要約 (写真の幅と高さ), 群の安定性
     await expect(page.getByRole('region', { name: '結論', exact: true })).toContainText(
-      '6 件を 3 個のグループに分けた',
+      '7 件のうち 6 件を 3 個のグループに分けた',
       { timeout: 30_000 },
     )
     await openMore(page)

@@ -629,24 +629,32 @@ def anomaly_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
         is_number(acted)
     ):
         decided = (
-            f"異常スコアの高い {count_text(acted)} 行を人の確認に回す案です."
-            if acted > 0 else "人の確認に回す行はありません."
+            f"異常スコアの高い {count_text(acted)} 件を人の確認に回す案です。"
+            if acted > 0 else "人の確認に回すものはありません。"
         )
         headline = (
             f"{count_text(acted)} 件を人の確認に回す" if acted > 0
-            else "人の確認に回す行はない"
+            else "人の確認に回すものはない"
         )
         note = f"{suspected}。" if is_number(beyond) else None
     else:
         decided = (
-            f"{rows} 行の異常スコアを出しました. 人の確認に回す行は"
-            "決めていません."
+            f"{rows} 件の異常スコアを出しました。人の確認に回すものは"
+            "決めていません。"
         )
         headline = suspected
         note = None
     if is_number(beyond):
-        # 疑いの線は学習用の正常の行の 99 % 点
-        note = (note or "") + "学習の正常な行の 99% 点を超えた行を数えた。"
+        # 疑いの線は学習用の正常の行の 99 % 点 (ML-Inference の
+        # beyond_normal. 線の値は設定で変わらない)
+        note = (note or "") + (
+            "疑いは、スコアが学習の正常な行の上位 1% より高いもの。"
+        )
+    skipped = summary.get("skipped")
+    if is_number(skipped) and skipped > 0:
+        note = (note or "") + (
+            f"スコアを出せなかったのは {count_text(skipped)} 件。"
+        )
     heads = {"headline": headline, "headline_note": note}
     test = mapping(mapping(summary.get("evaluations")).get("test"))
     found, total = test.get("precision_at_k"), test.get("rows")
@@ -659,31 +667,31 @@ def anomaly_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
             "decided": decided,
             "verdict": "unknown",
             "reason": (
-                f"{VERDICT_LABELS['unknown']}. テスト用の分割に, 異常の正解の"
-                "付いた行がありません."
+                f"{VERDICT_LABELS['unknown']}。テスト用の分割に、異常の正解の"
+                "付いた行がありません。"
             ),
-            "next": "異常の正解を付けた行を足して学び直すと確認できます.",
+            "next": "異常の正解を付けた行を足して学び直すと確認できます。",
             "points": ["テスト用の分割に、異常の正解の付いた行が無い。"],
             **heads,
         }
         return brief
     base = anomalies / total
     reliable = found > base
-    tie = TIE_TEXT if found == base else ""
+    tie = TIE_REASON if found == base else ""
     verdict = "reliable" if reliable else "unreliable"
     top = f"上位 {count_text(k)} 件" if is_number(k) else "上位"
     brief = {
         "decided": decided,
         "verdict": verdict,
         "reason": (
-            f"{VERDICT_LABELS[verdict]}. テスト用の分割で, 異常スコアの{top}"
-            f"のうち異常の割合 ({percent_text(found)}) は, でたらめに選んだ"
-            f"場合 ({percent_text(base)}) を"
-            + ("上回ります." if reliable else f"上回りません.{tie}")
+            f"{VERDICT_LABELS[verdict]}。テスト用の分割で、異常スコアの{top}"
+            f"のうち異常の割合 ({point_percent(found)}) は、でたらめに選んだ"
+            f"場合 ({point_percent(base)}) を"
+            + ("上回ります。" if reliable else f"上回りません。{tie}")
         ),
         "next": (
-            "人の確認の記録で, 回した行が本当に異常かを確かめてください."
-            if reliable else RETRAIN_NEXT
+            "人の確認の記録で、回したものが本当に異常かを確かめてください。"
+            if reliable else RETRAIN_NEXT_TEXT
         ),
         "points": [
             f"テスト用の分割では、{top}のうち {point_percent(found)} が異常。",
@@ -720,9 +728,15 @@ def cluster_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
         return None
     rows = count_text(summary.get("predicted"))
     k = summary.get("k", mapping(meta.get("grouping")).get("k"))
+    # 割り当てられなかった行があれば, 全体の件数から言う (表の件数と合わせる)
+    skipped = summary.get("skipped")
+    whole = (
+        f"{count_text(summary.get('rows'))} 件のうち {rows} 件"
+        if is_number(skipped) and skipped > 0 else f"{rows} 件"
+    )
     headline = (
-        f"{rows} 件を {count_text(k)} 個のグループに分けた" if is_number(k)
-        else f"{rows} 件をグループに分けた"
+        f"{whole}を {count_text(k)} 個のグループに分けた" if is_number(k)
+        else f"{whole}をグループに分けた"
     )
     groups = [
         item for item in summary.get("groups") or []
@@ -738,28 +752,29 @@ def cluster_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
         )
     far = mapping(summary.get("far")).get("rows")
     if is_number(far) and far > 0:
-        notes.append(f"中心から遠い行は {count_text(far)} 件。")
+        notes.append(f"中心から遠いものは {count_text(far)} 件。")
     points = ["グループ分けには正解が無いので、正しさは確かめられない。"]
     stability = mapping(summary.get("stability"))
     ari, baseline = stability.get("ari"), stability.get("ari_baseline")
     if is_number(ari) and is_number(baseline):
         points.append(
-            "学習のとき、作り直しても同じ行が集まる度合いは "
-            f"{short_text(ari)} (列をそのまま分けると {short_text(baseline)})。"
+            "学習のとき、分け直しても同じ行どうしが同じグループに入る度合いは "
+            f"{short_text(ari)} (最大 1。列をそのまま分けると "
+            f"{short_text(baseline)})。"
         )
     if is_number(far):
         points.append(
-            f"学習のときより中心から遠い行が {count_text(far)} 件ある。"
-            if far > 0 else "学習のときより中心から遠い行は無い。"
+            f"学習のときより中心から遠いものが {count_text(far)} 件ある。"
+            if far > 0 else "学習のときより中心から遠いものは無い。"
         )
     brief = {
-        "decided": f"{rows} 行をグループに割り当てました.",
+        "decided": f"{rows} 件をグループに割り当てました。",
         "verdict": "unknown",
         "reason": (
-            f"{VERDICT_LABELS['unknown']}. グループ分けには正解が無いので, "
-            "正しさは確かめられません."
+            f"{VERDICT_LABELS['unknown']}。グループ分けには正解が無いので、"
+            "正しさは確かめられません。"
         ),
-        "next": "グループの代表の行を見て, 何のグループかを確かめてください.",
+        "next": "グループの代表の行を見て、何のグループかを確かめてください。",
         "points": points,
         "headline": headline,
         "headline_note": "".join(notes) or None,
