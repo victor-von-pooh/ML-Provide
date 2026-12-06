@@ -192,7 +192,7 @@ describe('効果の推論パッケージの画面', () => {
     ).toBeInTheDocument()
   })
 
-  it('効果の決め方, 列, 配る数の上限, 学習用の行の効果, 実験の評価と曲線を出し, 問題の設定を読まない', async () => {
+  it('効果の決め方、列、配る数の上限、学習用の行の効果、実験の評価と曲線を出し、問題の設定を読まない', async () => {
     show()
     expect(await screen.findByText(/効果の決め方と前処理のレシピ/)).toBeInTheDocument()
     expect(screen.getByText(/2 つの予測の差 \(T-learner\)/)).toBeInTheDocument()
@@ -230,13 +230,13 @@ describe('効果の推論パッケージの画面', () => {
     expect(bundleProblem).not.toHaveBeenCalled()
   })
 
-  it('S-learner の推論パッケージは効果の決め方, 処置の列を足した入力の幅, 結果の予測 1 つの出力を出す', async () => {
+  it('S-learner の推論パッケージは効果の決め方、処置の列を足した入力の幅、結果の予測 1 つの出力を出す', async () => {
     shown = single
     show()
     expect(
       await screen.findByText(/^処置の列を入力の終わりに足した 1 つの予測の差 \(S-learner\)/),
     ).toBeInTheDocument()
-    expect(screen.getByText(/処置の列を 1 に, しないときの予測は 0 にして/)).toBeInTheDocument()
+    expect(screen.getByText(/処置の列を 1 に、しないときの予測は 0 にして/)).toBeInTheDocument()
     expect(screen.getByText('入力の幅と出力')).toBeInTheDocument()
     expect(
       screen.getByText(/^入力 x の幅 3 \(見積もりに使う列 2 と処置の列 coupon の 1/),
@@ -245,7 +245,7 @@ describe('効果の推論パッケージの画面', () => {
     expect(screen.getByLabelText(/^配る数の上限/)).toHaveValue(8)
   })
 
-  it('配る数の上限を確認し, 行の表と配る判断を渡して推論する', async () => {
+  it('配る数の上限を確認し、行の表と配る判断を渡して推論する', async () => {
     predict.mockResolvedValue({ id: 'r1' })
     show()
     fireEvent.change(await screen.findByLabelText(/^効果を見積もる行の表/), {

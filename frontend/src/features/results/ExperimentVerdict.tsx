@@ -25,8 +25,7 @@ export function HeldConclusion({ verdict, onShow }: { verdict: RunVerdict; onSho
         {verdict.text && <p>{verdict.text}</p>}
         {verdict.chance && <p className="text-sm text-ink-2">{verdict.chance}</p>}
         <p className="mt-2 text-sm text-ink-2">
-          この推論パッケージは, 学習の評価で比べる相手を明らかに下回った実験から作ったため,
-          結論を出していません.
+          この推論パッケージは、学習の評価で比べる相手を明らかに下回った実験から作ったため、結論を出していない。
         </p>
       </div>
       <div className="mt-3">
@@ -58,7 +57,7 @@ export function VerdictCaution({
   if (worst.source === 'result' && brief) {
     const [label, detail] = splitReason(brief)
     head = `${RESULT_HEADING}: ${label}`
-    rest = detail.replace(/^\./, '').trim()
+    rest = detail.replace(/^[.。]/, '').trim()
   } else {
     head = `${TRAINING_HEADING}: ${verdict?.title ?? ''}`
     rest = verdict?.text ?? null
@@ -67,8 +66,8 @@ export function VerdictCaution({
     <p className="flex items-start gap-1.5 text-sm text-ink-2" role="note" aria-label="判定の注意">
       <Icon className={`mt-0.5 size-4 shrink-0 ${tone}`} aria-hidden />
       <span>
-        <strong className={`font-semibold ${tone}`}>{head}.</strong>
-        {rest && ` ${rest}`}
+        <strong className={`font-semibold ${tone}`}>{head}。</strong>
+        {rest}
       </span>
     </p>
   )

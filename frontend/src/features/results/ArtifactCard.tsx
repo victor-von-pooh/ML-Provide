@@ -119,12 +119,12 @@ export function ArtifactBody({
   return (
     <div className="flex flex-col gap-3 text-sm">
       <p className="text-ink-2">
-        形 ({preview.shape.join(', ')}), 型 {preview.dtype}
-        {preview.view === 'values' && `, 長さ (L2) ${formatNumber(preview.norm)}`}
+        形 ({preview.shape.join(', ')})、型 {preview.dtype}
+        {preview.view === 'values' && `、長さ (L2) ${formatNumber(preview.norm)}`}
       </p>
       {preview.view === 'grid' && gridImage && (
         <>
-          <PixelCanvas pixels={gridImage} label={`領域 (${preview.row} 行目, ${shape})`} />
+          <PixelCanvas pixels={gridImage} label={`領域 (${preview.row} 行目、${shape})`} />
           <ul aria-label="領域の番号ごとの画素" className="flex flex-wrap gap-3 text-xs">
             {(preview.labels ?? []).map((item) => (
               <li key={item.label} className="flex items-center gap-1">
@@ -142,7 +142,7 @@ export function ArtifactBody({
         </>
       )}
       {preview.view === 'image' && photo && (
-        <PixelCanvas pixels={photo} label={`画像 (${preview.row} 行目, ${shape})`} />
+        <PixelCanvas pixels={photo} label={`画像 (${preview.row} 行目、${shape})`} />
       )}
       {preview.view === 'points' && <PointsPlot preview={preview} />}
       {preview.view === 'points' && note && <p className="text-xs text-ink-2">{note}</p>}
@@ -222,12 +222,12 @@ export function ArtifactCard({
           }}
           className="h-8 w-24 rounded-lg border border-line bg-surface px-2"
         />
-        <span className="text-xs text-ink-3">予測の表の「見る」でも選べます</span>
+        <span className="text-xs text-ink-3">予測の表の「見る」でも選べる。</span>
       </div>
       {first.isPending && row === null && <Spinner />}
       {first.error && row === null && <ErrorBox error={first.error} live={false} />}
       {shown === null && first.isSuccess && (
-        <p className="text-sm text-ink-2">推論した行がありません</p>
+        <p className="text-sm text-ink-2">推論した行がない。</p>
       )}
       {preview.isPending && shown !== null && <Spinner />}
       {preview.error && <ErrorBox error={preview.error} live={false} />}

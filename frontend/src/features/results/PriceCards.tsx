@@ -110,14 +110,14 @@ export function PriceEvaluationsView({
   if (entries.length === 0)
     return (
       <p className="text-sm text-ink-2">
-        実験の評価が無いので, 予測した販売数と弾力性を見て確かめます
+        実験の評価が無いので、予測した販売数と弾力性を見て確かめる。
       </p>
     )
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-sm">
         <caption className="sr-only">
-          実験の評価 (分割ごとの販売数の誤差, 弾力性, 選んだ値段と今の値段の見込みの利益)
+          実験の評価 (分割ごとの販売数の誤差、弾力性、選んだ値段と今の値段の見込みの利益)
         </caption>
         <thead className="text-xs text-ink-3">
           <tr className="border-b border-line">
@@ -159,9 +159,9 @@ export function PriceEvaluationsView({
         </tbody>
       </table>
       <p className="mt-2 text-xs text-ink-3">
-        販売数の誤差は記録の値段での予測の平均絶対誤差 (mae) と二乗平均平方根誤差 (rmse) で,
-        小さいほど良いです. 利益は商品ごとの 1 行あたりの予測から数えた見込みで, 比が 1
-        より大きいほど選んだ値段の方が今の値段より利益が大きい見込みです
+        販売数の誤差は記録の値段での予測の平均絶対誤差 (mae) と二乗平均平方根誤差 (rmse)
+        で、小さいほど良い。利益は商品ごとの 1 行あたりの予測から数えた見込みで、比が 1
+        より大きいほど選んだ値段の方が今の値段より利益が大きい見込み。
       </p>
     </div>
   )
@@ -170,7 +170,7 @@ export function PriceEvaluationsView({
 /** 選んだ値段と今の値段の見込みの利益の比べ, 値段の判断の文と前提 */
 function ProfitCard({ result, decided }: { result: Result; decided: PriceDecisionSummary | null }) {
   return (
-    <Card title="利益の比べ">
+    <Card title="利益を比べた結果">
       {decided ? (
         <div className="flex flex-col gap-3">
           <dl className="grid gap-x-4 gap-y-1 text-sm md:grid-cols-[16rem_1fr]">
@@ -185,7 +185,7 @@ function ProfitCard({ result, decided }: { result: Result; decided: PriceDecisio
             <dt className="text-ink-2">値段を変える行</dt>
             <dd>
               {formatNumber(decided.changed)} / {formatNumber(decided.rows)} 行 (上げる{' '}
-              {formatNumber(decided.raised)} 行, 下げる {formatNumber(decided.lowered)} 行)
+              {formatNumber(decided.raised)} 行、下げる {formatNumber(decided.lowered)} 行)
             </dd>
             <dt className="text-ink-2">値段の候補 (変える割合)</dt>
             <dd className="tabular-nums">{candidatesText(decided.candidates)}</dd>
@@ -195,14 +195,13 @@ function ProfitCard({ result, decided }: { result: Result; decided: PriceDecisio
             <dd>
               <span className="tabular-nums font-semibold">{formatNumber(decided.limited)} 行</span>
               <span className="block text-xs text-ink-3">
-                上限は値段を急に大きく変えないための決まりなので, 上限を超える候補は選びません.
-                多ければ上限を広げたときの利益を推論し直して比べられます
+                上限は値段を急に大きく変えないための決まりなので、上限を超える候補は選ばない。多ければ上限を広げたときの利益を推論し直して比べられる。
               </span>
             </dd>
             {decided.undecided > 0 && (
               <>
                 <dt className="text-ink-2">決めない行</dt>
-                <dd>{formatNumber(decided.undecided)} 行 (候補の値段で予測できません)</dd>
+                <dd>{formatNumber(decided.undecided)} 行 (候補の値段で予測できない)</dd>
               </>
             )}
           </dl>
@@ -225,7 +224,7 @@ function ProfitCard({ result, decided }: { result: Result; decided: PriceDecisio
         </div>
       ) : (
         <p className="text-sm text-ink-2">
-          値段を決めずに推論した結果なので, 利益の比べと選んだ値段はありません
+          値段を決めずに推論した結果なので、利益を比べた結果と選んだ値段はない。
         </p>
       )}
       <p className="mt-3 text-xs text-ink-2">{PRICE_UNSUPPORTED}</p>
@@ -248,8 +247,8 @@ function ElasticityCard({
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <caption className="sr-only">
-              弾力性の分布 (予測した行の平均, 最小, 10 % 点, 中央, 90 % 点, 最大,
-              弾力性が負の行の割合)
+              弾力性の分布 (予測した行の平均、最小、10 % 点、中央、90 %
+              点、最大、弾力性が負の行の割合)
             </caption>
             <thead className="text-xs text-ink-3">
               <tr className="border-b border-line">
@@ -277,7 +276,7 @@ function ElasticityCard({
           </table>
         </div>
       ) : (
-        <p className="text-sm text-ink-2">弾力性を数えた行がありません</p>
+        <p className="text-sm text-ink-2">弾力性を数えた行がない。</p>
       )}
       <p className="mt-2 text-sm">
         学習用の分割の弾力性の平均 (実験):{' '}
@@ -285,13 +284,13 @@ function ElasticityCard({
         {summary.train && (
           <span className="text-ink-2">
             {' '}
-            (商品 {formatNumber(summary.train.products)}, 値段を変える商品{' '}
+            (商品 {formatNumber(summary.train.products)}、値段を変える商品{' '}
             {formatNumber(summary.train.changed)})
           </span>
         )}
       </p>
       <p className="mt-1 text-xs text-ink-3">
-        学習用の分割と大きく違えば, 新しい行は学習の記録と違う商品か値段かもしれません
+        学習用の分割と大きく違えば、新しい行は学習の記録と違う商品か値段かもしれない。
       </p>
     </Card>
   )
@@ -316,7 +315,7 @@ function PricesCard({ result, decided }: { result: Result; decided: PriceDecisio
       padded={false}
     >
       {!decided ? (
-        <p className="p-4 text-sm text-ink-2">値段を決めずに推論した結果です</p>
+        <p className="p-4 text-sm text-ink-2">値段を決めずに推論した結果。</p>
       ) : (
         <div className="flex flex-col gap-2">
           {prices.error && <ErrorBox error={prices.error} live={false} />}
@@ -327,8 +326,8 @@ function PricesCard({ result, decided }: { result: Result; decided: PriceDecisio
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
                   <caption className="sr-only">
-                    選んだ値段 (見込みの利益の差の大きい順. 行の位置, 行の id, 商品の id, 今の値段,
-                    原価, 変える割合, 選んだ値段, 予測した数, 利益, 弾力性)
+                    選んだ値段 (見込みの利益の差の大きい順。行の位置、行の id、商品の
+                    id、今の値段、原価、変える割合、選んだ値段、予測した数、利益、弾力性)
                   </caption>
                   <thead className="text-xs text-ink-3">
                     <tr className="border-b border-line">
@@ -394,10 +393,10 @@ function PricesCard({ result, decided }: { result: Result; decided: PriceDecisio
               )}
             </>
           ) : (
-            !prices.error && <p className="p-4 text-sm text-ink-2">値段を決めた行がありません</p>
+            !prices.error && <p className="p-4 text-sm text-ink-2">値段を決めた行がない。</p>
           )}
           <p className="px-4 pb-3 text-xs text-ink-3">
-            見込みの利益の差 (見込みの利益 − 今の値段の利益) の大きい順です
+            見込みの利益の差 (見込みの利益 − 今の値段の利益) の大きい順。
           </p>
         </div>
       )}
@@ -423,14 +422,14 @@ export function PriceCards({ result, summary }: { result: Result; summary: Price
                 <span className="tabular-nums font-semibold">
                   {formatValue(summary.measured.mae)}
                 </span>
-                , 二乗平均平方根誤差{' '}
+                、二乗平均平方根誤差{' '}
                 <span className="tabular-nums">{formatValue(summary.measured.rmse)}</span> (
                 {formatNumber(summary.measured.rows)} 行
                 {summary.measured.excluded > 0 &&
-                  `. 販売数を読めずに除いた行 ${formatNumber(summary.measured.excluded)} 行`}
+                  `。販売数を読めずに除いた行 ${formatNumber(summary.measured.excluded)} 行`}
                 )
               </p>
-              <p className="mt-1 text-xs text-ink-3">記録の値段での販売数の予測の誤差です</p>
+              <p className="mt-1 text-xs text-ink-3">記録の値段での販売数の予測の誤差。</p>
             </div>
           )}
         </div>

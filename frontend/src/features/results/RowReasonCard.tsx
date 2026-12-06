@@ -63,13 +63,13 @@ export function RowReasonCard({
         <Button type="submit" icon={Sigma} disabled={!valid || reason.isFetching}>
           {reason.isFetching ? '求めています…' : '理由を求める'}
         </Button>
-        <span className="text-xs text-ink-3">予測の表の「理由」でも選べます</span>
+        <span className="text-xs text-ink-3">予測の表の「理由」でも選べる。</span>
       </form>
       {row === null && (
         <p className="text-sm text-ink-3">
-          選んだ行の列を 1 つずつ他の行の値に替えて推論し直し, 予測の
+          選んだ行の列を 1 つずつ他の行の値に替えて推論し直し、予測の
           {result.task === 'classification' ? '確率' : '値'}
-          がどちらへどれだけ動くかを求めます. 全ての行ではなく, 選んだ行と比べる行だけを推論します.
+          がどちらへどれだけ動くかを求める。全ての行ではなく、選んだ行と比べる行だけを推論する。
         </p>
       )}
       {reason.isFetching && <Spinner />}
@@ -84,7 +84,7 @@ export function RowReasonCard({
                 の予測 <span className="tabular-nums">{formatValue(data.prediction)}</span>
               </>
             )}
-            : {data.reason ?? '効いた列はありません'}
+            : {data.reason ?? '効いた列はない'}
           </p>
           <ul aria-label="列ごとの重要度" className="mt-2 flex flex-col gap-1.5">
             {data.effects.map((item) => {
@@ -113,7 +113,7 @@ export function RowReasonCard({
                   </span>
                   <span className="tabular-nums text-right text-sm text-ink-2">
                     {item.effect === null
-                      ? '求められません'
+                      ? '求められない'
                       : `${effect > 0 ? '+' : ''}${formatValue(effect, probability)}`}
                   </span>
                 </li>
@@ -127,9 +127,9 @@ export function RowReasonCard({
           ))}
           <p className="mt-2 text-xs text-ink-3">
             その列の値を比べる行の値に替えたときの予測の{unit}の変わり方 (この行と比べる{' '}
-            {(data.rows - 1).toLocaleString()} 行, 列ごとに {data.repeats} 回の平均).
-            正ならこの行の値が予測を上げています. 列ごとに 1 つずつ替えて求めるので,
-            足しても予測にはならず, 原因の強さでもありません.
+            {(data.rows - 1).toLocaleString()} 行、列ごとに {data.repeats}{' '}
+            回の平均)。正ならこの行の値が予測を上げている。列ごとに 1
+            つずつ替えて求めるので、足しても予測にはならず、原因の強さでもない。
           </p>
         </section>
       )}

@@ -120,7 +120,7 @@ describe('需要の推論パッケージの画面', () => {
     predict.mockReset()
   })
 
-  it('列, 予測期間と学んだ水準, 損と上限, 学習用の分割, 実験の評価を言葉の説明と出し, 問題の設定を読まない', async () => {
+  it('列、予測期間と学んだ水準、損と上限、学習用の分割、実験の評価を言葉の説明と出し、問題の設定を読まない', async () => {
     show()
     expect(await screen.findByText(/需要の決め方と前処理のレシピ/)).toBeInTheDocument()
     expect(
@@ -154,7 +154,7 @@ describe('需要の推論パッケージの画面', () => {
     expect(bundleProblem).not.toHaveBeenCalled()
   })
 
-  it('損と上限を確認し, 記録の表と発注の判断を渡して推論する', async () => {
+  it('損と上限を確認し、記録の表と発注の判断を渡して推論する', async () => {
     predict.mockResolvedValue({ id: 'r1' })
     show()
     fireEvent.change(await screen.findByLabelText(/^発注の数を決める日ごとの記録の表/), {

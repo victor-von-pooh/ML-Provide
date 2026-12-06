@@ -48,7 +48,7 @@ const placeVerdict = vi.fn((path: string): Promise<PlaceVerdict> =>
         ? {
             level: 'bad',
             title: '比べる相手を明らかに下回りました',
-            text: 'テスト用の 12 行で正解率 41.7% (5/12). いつも「no」と答えるだけで 75.0% 当たります.',
+            text: 'テスト用の 12 行で正解率 41.7% (5/12)。いつも「no」と答えるだけで 75.0% 当たります。',
             chance: 'この差が偶然で起きる見込み: 50 回に 1 回ほど',
             reason: null,
             split: 'test',
@@ -59,7 +59,7 @@ const placeVerdict = vi.fn((path: string): Promise<PlaceVerdict> =>
           ? {
               level: 'unclear',
               title: '比べる相手と差があるとは言えません',
-              text: 'テスト用の 12 行で正解率 75.0% (9/12). いつも「no」と答えるだけで 75.0% 当たります.',
+              text: 'テスト用の 12 行で正解率 75.0% (9/12)。いつも「no」と答えるだけで 75.0% 当たります。',
               chance: 'この差は偶然でもよく起きます',
               reason: null,
               split: 'test',
@@ -144,7 +144,7 @@ describe('学習の結果から作るダイアログ', () => {
     return submit
   }
 
-  it('ML-Studio で選んだ問題を, 作る推論パッケージにつなぐ既定にし, 外せる', async () => {
+  it('ML-Studio で選んだ問題を、作る推論パッケージにつなぐ既定にし、外せる', async () => {
     renderDialog('aaaa')
     const link = await screen.findByRole('checkbox', { name: /選んだ問題 aaaa をつなぐ/ })
     expect(link).toBeChecked()
@@ -154,7 +154,7 @@ describe('学習の結果から作るダイアログ', () => {
     expect(createBundle.mock.calls[0]?.[0]).toMatchObject({ name: 'm', problem: 'aaaa' })
   })
 
-  it('問題のつなぎを外すと, 問題を渡さずに作る', async () => {
+  it('問題のつなぎを外すと、問題を渡さずに作る', async () => {
     renderDialog('aaaa')
     fireEvent.click(await screen.findByRole('checkbox', { name: /選んだ問題 aaaa をつなぐ/ }))
     fireEvent.click(await fillColumns())
@@ -162,7 +162,7 @@ describe('学習の結果から作るダイアログ', () => {
     expect(createBundle.mock.calls[0]?.[0].problem).toBeNull()
   })
 
-  it('つなげるかを読み終えるまでは, つなぐ欄も理由も出さず, 問題は渡して API に任せる', async () => {
+  it('つなげるかを読み終えるまでは、つなぐ欄も理由も出さず、問題は渡して API に任せる', async () => {
     renderDialog('slow')
     await waitFor(() => expect(projectProblem).toHaveBeenCalledWith('slow'))
     expect(screen.queryByRole('checkbox', { name: /をつなぐ/ })).toBeNull()
@@ -172,7 +172,7 @@ describe('学習の結果から作るダイアログ', () => {
     expect(createBundle.mock.calls[0]?.[0].problem).toBe('slow')
   })
 
-  it('推論に渡せない問題は, つなぐ欄を出さずに理由を添え, 問題は渡して API に任せる', async () => {
+  it('推論に渡せない問題は、つなぐ欄を出さずに理由を添え、問題は渡して API に任せる', async () => {
     renderDialog('bad')
     expect(
       await screen.findByText(/選んだ問題 bad はつながずに作ります: 問題 bad は推論に渡せません/),
@@ -183,7 +183,7 @@ describe('学習の結果から作るダイアログ', () => {
     expect(createBundle.mock.calls[0]?.[0].problem).toBe('bad')
   })
 
-  it('ML-Studio で問題を選んでいなければ, つなぐ欄を出さず問題を渡さない', async () => {
+  it('ML-Studio で問題を選んでいなければ、つなぐ欄を出さず問題を渡さない', async () => {
     renderDialog()
     expect(screen.queryByRole('checkbox', { name: /をつなぐ/ })).toBeNull()
     fireEvent.click(await fillColumns())
@@ -191,7 +191,7 @@ describe('学習の結果から作るダイアログ', () => {
     expect(createBundle.mock.calls[0]?.[0].problem).toBeNull()
   })
 
-  it('データセットの説明を読む間と, 欄が読んだ場所と違う間は「作る」を押せない', async () => {
+  it('データセットの説明を読む間と、欄が読んだ場所と違う間は「作る」を押せない', async () => {
     renderDialog()
     fireEvent.change(screen.getByLabelText('名前'), { target: { value: 'm' } })
     fireEvent.change(screen.getByLabelText('モデルの定義 (YAML か JSON)'), {
@@ -224,7 +224,7 @@ describe('学習の結果から作るダイアログ', () => {
     await waitFor(() => expect(submit).toBeEnabled())
   })
 
-  it('赤の実験は判定と「承知の上で作る」を出し, 黄の実験は注意を添え, 灰は今のまま', async () => {
+  it('赤の実験は判定と「承知の上で作る」を出し、黄の実験は注意を添え、灰は今のまま', async () => {
     renderDialog()
     await fillColumns()
     const weights = screen.getByLabelText('実験のフォルダか重みのファイル')
@@ -254,7 +254,7 @@ describe('学習の結果から作るダイアログ', () => {
     expect(createBundle.mock.calls[0]?.[0]).toMatchObject({ name: 'm', weights: '/red' })
   })
 
-  it('実験の判定を読む間と, 欄が読んだ場所と違う間は作れない', async () => {
+  it('実験の判定を読む間と、欄が読んだ場所と違う間は作れない', async () => {
     renderDialog()
     const submit = await fillColumns()
     fireEvent.change(screen.getByLabelText('実験のフォルダか重みのファイル'), {
@@ -264,7 +264,7 @@ describe('学習の結果から作るダイアログ', () => {
     expect(await screen.findByRole('button', { name: '承知の上で作る' })).toBeEnabled()
   })
 
-  it('ノイズだけの推論パッケージのエラーに, 繰り返しの手順, 出力の形, 入力の出どころの欄の名前が付く', async () => {
+  it('ノイズだけの推論パッケージのエラーに、繰り返しの手順、出力の形、入力の出どころの欄の名前が付く', async () => {
     renderDialog()
     fireEvent.click(screen.getByLabelText('ノイズだけから作る (データセットを使わない)'))
     const procedure = screen.getByLabelText(/^手順 \(登録簿の名前/)

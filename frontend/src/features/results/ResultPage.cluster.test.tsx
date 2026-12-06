@@ -70,7 +70,7 @@ const result = {
   },
   sentences: [
     '4 行のうち 3 行を 3 個のグループに割り当てた (1 行は割り当てられず)',
-    'グループ 0 2 行 (66.7 %), グループ 1 1 行 (33.3 %), グループ 2 0 行 (0.0 %)',
+    'グループ 0 2 行 (66.7 %)、グループ 1 1 行 (33.3 %)、グループ 2 0 行 (0.0 %)',
   ],
   overall_count: 2,
   columns: ['customer', 'spend', 'region', 'status', 'reason', 'group', 'distance', 'decision'],
@@ -190,10 +190,10 @@ function renderPage() {
 }
 
 describe('グループ分けの結果の画面', () => {
-  it('グループの代表の行をグループの要約と並べ, 件数を変え, 行を見るで 1 行に絞る', async () => {
+  it('グループの代表の行をグループの要約と並べ、件数を変え、行を見るで 1 行に絞る', async () => {
     renderPage()
     const table = await screen.findByRole('table', {
-      name: 'グループの代表の行 (グループごとに中心に近い順の行, 距離, グループの要約の列の値)',
+      name: 'グループの代表の行 (グループごとに中心に近い順の行、距離、グループの要約の列の値)',
     })
     expect(
       within(table)
@@ -208,7 +208,7 @@ describe('グループ分けの結果の画面', () => {
     expect(lines[0]).toHaveTextContent('north')
     expect(lines[1]).toHaveTextContent('1,020')
     expect(lines[3]).toHaveTextContent('グループ 2')
-    expect(lines[3]).toHaveTextContent('割り当てた行はありません')
+    expect(lines[3]).toHaveTextContent('割り当てた行はない。')
     // 既定の 3 件は結論のまま (API で求めない)
     expect(screen.getByLabelText('代表の行の件数')).toHaveValue('3')
     expect(representativesCall).not.toHaveBeenCalled()
@@ -219,7 +219,7 @@ describe('グループ分けの結果の画面', () => {
     expect(screen.getByText('代表の行を求めています')).toBeInTheDocument()
     expect(
       screen.queryByRole('table', {
-        name: 'グループの代表の行 (グループごとに中心に近い順の行, 距離, グループの要約の列の値)',
+        name: 'グループの代表の行 (グループごとに中心に近い順の行、距離、グループの要約の列の値)',
       }),
     ).not.toBeInTheDocument()
     await waitFor(() => expect(representativesCall).toHaveBeenLastCalledWith('r1', 1))
@@ -227,7 +227,7 @@ describe('グループ分けの結果の画面', () => {
       expect(
         within(
           screen.getByRole('table', {
-            name: 'グループの代表の行 (グループごとに中心に近い順の行, 距離, グループの要約の列の値)',
+            name: 'グループの代表の行 (グループごとに中心に近い順の行、距離、グループの要約の列の値)',
           }),
         )
           .getAllByRole('row')
@@ -268,7 +268,7 @@ describe('グループ分けの結果の画面', () => {
     )
   })
 
-  it('グループの要約, 学習のグループの安定性, 行ごとのグループを出し, グループで行を絞る', async () => {
+  it('グループの要約、学習のグループの安定性、行ごとのグループを出し、グループで行を絞る', async () => {
     renderPage()
     // 要約の無い結果は, 件数の文を結論にし, 同じ文を「詳しく」の内訳にも出す
     expect(
@@ -288,7 +288,7 @@ describe('グループ分けの結果の画面', () => {
 
     // 群の要約 (群ごとの件数, 割合, 学習のときの割合, 安定性, 列の特徴と全体)
     const summary = screen.getByRole('table', {
-      name: 'グループの要約 (グループごとの件数, 割合, 安定性, 列の特徴と全体)',
+      name: 'グループの要約 (グループごとの件数、割合、安定性、列の特徴と全体)',
     })
     const headings = within(summary)
       .getAllByRole('columnheader')
@@ -317,7 +317,7 @@ describe('グループ分けの結果の画面', () => {
 
     // 群の安定性 (モデル, 比べる相手, 差)
     const stability = screen.getByRole('table', {
-      name: '学習のグループの安定性 (モデル, 比べる相手, 差)',
+      name: '学習のグループの安定性 (モデル、比べる相手、差)',
     })
     const ari = within(stability).getAllByRole('row')[1]
     expect(ari).toHaveTextContent('調整ランド指数 (平均)')
@@ -325,7 +325,7 @@ describe('グループ分けの結果の画面', () => {
     expect(ari).toHaveTextContent('0.990')
     expect(ari).toHaveTextContent('-0.020')
     expect(within(stability).getAllByRole('row')[3]).toHaveTextContent('+0.070')
-    expect(screen.getByText(/種を変えて作り直す, 5 回/)).toHaveTextContent(
+    expect(screen.getByText(/種を変えて作り直す、5 回/)).toHaveTextContent(
       '列の特徴をそのまま k-means で分けたグループ',
     )
 

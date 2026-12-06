@@ -83,11 +83,11 @@ const result = {
       max_order: 25,
     },
     sentences: [
-      '書いた損 (品切れ 9, 売れ残り 1. 商品 1 つあたり) と, 先の 7 日の需要の分位点の予測が正しいとすれば, 見込みの損が最も小さいのは水準 τ = 0.9 の分位点から在庫を引いた数',
-      '2 商品のうち 2 商品で発注する (発注の数の和 41. 水準 0.9, 上限 25). 見込みの損の和は 12.5',
+      '書いた損 (品切れ 9、売れ残り 1. 商品 1 つあたり) と、先の 7 日の需要の分位点の予測が正しいとすれば、見込みの損が最も小さいのは水準 τ = 0.9 の分位点から在庫を引いた数',
+      '2 商品のうち 2 商品で発注する (発注の数の和 41. 水準 0.9、上限 25)。見込みの損の和は 12.5',
     ],
     notes: [
-      '書いた損 (品切れ 9, 売れ残り 1. 商品 1 つあたり) と, 先の 7 日の需要の分位点の予測が正しいとすれば, 見込みの損が最も小さいのは水準 τ = 0.9 の分位点から在庫を引いた数',
+      '書いた損 (品切れ 9、売れ残り 1. 商品 1 つあたり) と、先の 7 日の需要の分位点の予測が正しいとすれば、見込みの損が最も小さいのは水準 τ = 0.9 の分位点から在庫を引いた数',
     ],
   },
 } as unknown as Result
@@ -168,7 +168,7 @@ function renderPage() {
 describe('需要の結果の画面', () => {
   beforeEach(() => orders.mockClear())
 
-  it('言葉の説明, 見込みの損の比べ, 需要の分位点, 実験の評価, 発注の数を出し, 列の出力だけの欄を出さない', async () => {
+  it('言葉の説明、見込みの損の比べ、需要の分位点、実験の評価、発注の数を出し、列の出力だけの欄を出さない', async () => {
     renderPage()
     // 結論に初めて出る言葉の説明
     const glossary = await screen.findByLabelText('言葉の説明')
@@ -193,7 +193,7 @@ describe('需要の結果の画面', () => {
     )
     expect(screen.getByText('見込みの損の和').nextSibling).toHaveTextContent('12.5')
     expect(screen.getByText('前の期間と同じ数の発注の見込みの損').nextSibling).toHaveTextContent(
-      '30 (この決め方なら 12.5. 2 商品. 差 17.5, 比 0.4167 倍)',
+      '30 (この決め方なら 12.5。2 商品。差 17.5、比 0.4167 倍)',
     )
     expect(screen.getByText('上限に到達した商品').nextSibling).toHaveTextContent('1 商品')
     expect(screen.getByText(/見込みの損の和は 12.5/)).toBeInTheDocument()
@@ -228,7 +228,7 @@ describe('需要の結果の画面', () => {
     expect(second).not.toHaveTextContent('上限に到達')
     expect(orders).toHaveBeenCalledWith('r1', 0, 100)
     expect(screen.getByText('需要を予測した商品の数')).toBeInTheDocument()
-    expect(screen.getByText('発注の数の和 41, 上限に到達 1 商品')).toBeInTheDocument()
+    expect(screen.getByText('発注の数の和 41、上限に到達 1 商品')).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: '結論の決め方を変える' })).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: /意思決定/ })).not.toBeInTheDocument()
   })

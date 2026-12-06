@@ -67,7 +67,7 @@ export function originNote(target: TargetInfo | null | undefined): string | null
   const origin = target?.origin
   if (!origin || origin.type !== 'process') return null
   const name = origin.name || '今の処理'
-  return `正解は ${name} の出力なので, 予測はその処理との一致までしか分からず, その処理を超えられません`
+  return `正解は ${name} の出力なので、予測はその処理との一致までしか分からず、その処理を超えられません`
 }
 
 /** 学習済みの重みの保存場所の文 */
@@ -105,7 +105,7 @@ export function outputDetails(output: Description['output'], values?: number[] |
   if (output.form === 'table' && output.columns) {
     // 表は 1 件の形の代わりに列の数と 1 件の幅 (符号化した行の幅. 列ごとは tableColumnText)
     details.push(
-      `列 ${output.columns.length}${output.shape?.length ? `, 1 件の幅 ${output.shape.join(', ')}` : ''}`,
+      `列 ${output.columns.length}${output.shape?.length ? `、1 件の幅 ${output.shape.join(', ')}` : ''}`,
     )
   } else if (output.shape && output.shape.length > 0) {
     details.push(`1 件の形 (${output.shape.join(', ')})`)
@@ -156,7 +156,7 @@ export function tableColumnText(column: TableColumnSpec | TableColumn): string {
   const kind = column.integer ? '整数' : '数'
   const spec = column as TableColumnSpec
   if (typeof spec.mean !== 'number' || typeof spec.std !== 'number') return kind
-  return `${kind} (平均 ${formatValue(spec.mean)}, 標準偏差 ${formatValue(spec.std)})`
+  return `${kind} (平均 ${formatValue(spec.mean)}、標準偏差 ${formatValue(spec.std)})`
 }
 
 /**
@@ -199,14 +199,14 @@ export const PREPARE_LABELS: Record<string, string> = {
 /** 推論するデータの欄の名前 (バージョン 4 の一式は入力の項目の種類から, 他は一式の種類から) */
 export function sourceLabel(inputKind: string | null | undefined, kind?: string): string {
   if (inputKind === 'image')
-    return '推論するデータ (画像のファイルか, 画像を並べたフォルダ. バージョン 2 のデータセットも)'
+    return '推論するデータ (画像のファイルか、画像を並べたフォルダ。バージョン 2 のデータセットも)'
   if (inputKind === 'capture')
-    return '推論するデータ (撮影のフォルダか, 撮影を並べたフォルダ. バージョン 2 のデータセットも)'
+    return '推論するデータ (撮影のフォルダか、撮影を並べたフォルダ。バージョン 2 のデータセットも)'
   if (inputKind === 'point_cloud')
-    return '推論するデータ (点群のファイルかフォルダ. バージョン 2 のデータセットも)'
+    return '推論するデータ (点群のファイルかフォルダ。バージョン 2 のデータセットも)'
   if (kind === 'audio')
-    return '推論するデータ (音声のファイルか, 音声を並べたフォルダ. WAVE, FLAC など)'
-  return '推論するデータ (学習のときと同じ列のファイルか, 画像などのフォルダ)'
+    return '推論するデータ (音声のファイルか、音声を並べたフォルダ。WAVE、FLAC など)'
+  return '推論するデータ (学習のときと同じ列のファイルか、画像などのフォルダ)'
 }
 
 /**
@@ -255,5 +255,5 @@ export function stepsText(steps: ItemStep[]): string {
         .join(', ')
       return values ? `${step.op} (${values})` : step.op
     })
-    .join(', ')
+    .join('、')
 }

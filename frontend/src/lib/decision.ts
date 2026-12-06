@@ -18,12 +18,12 @@ export interface DecisionField {
 export const DECISION_TYPES: Record<Decision['type'], { label: string; fields: DecisionField[] }> =
   {
     quantity: {
-      label: '量を決める (補充, 仕入れ, 人員)',
+      label: '量を決める (補充、仕入れ、人員)',
       fields: [
         { key: 'under_cost', label: '1 単位足りないときの損 (欠品の利益など)' },
         {
           key: 'over_cost',
-          label: '1 単位余ったときの損 (捨てるなら原価, 持ち越すなら保管の費用)',
+          label: '1 単位余ったときの損 (捨てるなら原価、持ち越すなら保管の費用)',
         },
         { key: 'stock', label: '今ある量 (数か列の名前)', optional: true },
         { key: 'step', label: '量の刻み (箱の単位など)', optional: true },
@@ -35,13 +35,13 @@ export const DECISION_TYPES: Record<Decision['type'], { label: string; fields: D
       ],
     },
     select: {
-      label: '対象を選ぶ (引き止め, 営業先, 点検)',
+      label: '対象を選ぶ (引き止め、営業先、点検)',
       fields: [
         { key: 'value', label: '当たり 1 件の価値 (数か列の名前)' },
         { key: 'cost', label: '行動 1 件の費用 (数か列の名前)' },
         {
           key: 'effect_kind',
-          label: '効果の渡し方 (防げる割合か, 行動したとき − しないときの当たりの確率)',
+          label: '効果の渡し方 (防げる割合か、行動したとき − しないときの当たりの確率)',
           optional: true,
           choices: [
             { value: 'share', label: '防げる割合 (仮定)' },
@@ -50,11 +50,11 @@ export const DECISION_TYPES: Record<Decision['type'], { label: string; fields: D
         },
         {
           key: 'effect',
-          label: '効果 (割合は 0 から 1, 確率の差は -1 から 1. 数か列の名前)',
+          label: '効果 (割合は 0 から 1、確率の差は -1 から 1。数か列の名前)',
         },
         {
           key: 'effect_goal',
-          label: '当たりをどうしたいか (減らすなら差が負, 増やすなら正が得)',
+          label: '当たりをどうしたいか (減らすなら差が負、増やすなら正が得)',
           choices: [
             { value: 'reduce', label: '減らしたい (解約など)' },
             { value: 'raise', label: '増やしたい (成約など)' },
@@ -70,7 +70,7 @@ export const DECISION_TYPES: Record<Decision['type'], { label: string; fields: D
       ],
     },
     triage: {
-      label: '振り分ける (当たりと見たものだけ行動する. 再検査, 傘を持つ)',
+      label: '振り分ける (当たりと見たものだけ行動する。再検査、傘を持つ)',
       fields: [
         { key: 'miss_cost', label: '当たりを見逃す損' },
         { key: 'false_alarm_cost', label: '外れを回す損 (空振り)' },
@@ -182,34 +182,34 @@ export function fromDecisionForm(
   const problems: string[] = []
   const decision: Decision = { type: form.type }
   if (form.type !== 'quantity') {
-    if (!classes.includes(form.positive)) problems.push('当たりのクラスを選んでください')
+    if (!classes.includes(form.positive)) problems.push('当たりのクラスを選ぶ。')
     decision.positive = form.positive
   }
   const uplift = isUplift(form)
   for (const field of visibleFields(form)) {
     const text = (form.values[field.key] ?? '').trim()
     if (!text) {
-      if (!field.optional) problems.push(`「${field.label}」を書いてください`)
+      if (!field.optional) problems.push(`「${field.label}」を書く。`)
       continue
     }
     if (field.choices) {
       if (!field.choices.some((choice) => choice.value === text))
-        problems.push(`「${field.label}」は選択肢から選んでください`)
+        problems.push(`「${field.label}」は選択肢から選ぶ。`)
       decision[field.key] = text
       continue
     }
     const value = COLUMN_ONLY.has(field.key) ? text : parseValue(text)
     if (NUMBER_ONLY.has(field.key) && typeof value !== 'number')
-      problems.push(`「${field.label}」は数で書いてください`)
+      problems.push(`「${field.label}」は数で書く。`)
     if (typeof value === 'number' && field.key === 'effect' && uplift) {
       if (Math.abs(value) > 1)
-        problems.push(`「${field.label}」は確率の差なので -1 から 1 にしてください`)
+        problems.push(`「${field.label}」は確率の差なので -1 から 1 にする。`)
     } else if (typeof value === 'number') {
-      if (value < 0) problems.push(`「${field.label}」は 0 以上にしてください`)
+      if (value < 0) problems.push(`「${field.label}」は 0 以上にする。`)
       if (field.key === 'effect' && value > 1)
-        problems.push(`「${field.label}」は 0 から 1 にしてください`)
+        problems.push(`「${field.label}」は 0 から 1 にする。`)
       if (INTEGER_ONLY.has(field.key) && !Number.isInteger(value))
-        problems.push(`「${field.label}」は件数なので整数にしてください`)
+        problems.push(`「${field.label}」は件数なので整数にする。`)
     }
     decision[field.key] = value
   }

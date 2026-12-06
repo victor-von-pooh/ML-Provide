@@ -7,7 +7,7 @@ describe('既製のモデルの推論パッケージの文', () => {
     expect(classesText(many)).toBe('c0, c1, c2, c3, c4, c5, c6, c7, c8, c9 ほか 990 種類')
   })
 
-  it('前処理を大きさ, 切り出し, 正規化の文にする', () => {
+  it('前処理を大きさ、切り出し、正規化の文にする', () => {
     const text = preprocessText({
       resize: 256,
       crop: 224,
@@ -20,7 +20,7 @@ describe('既製のモデルの推論パッケージの文', () => {
     expect(text).toContain('[0.485, 0.456, 0.406]')
   })
 
-  it('ライセンスは警告するものだけ文を返し, 情報が無ければ確かめるよう言う', () => {
+  it('ライセンスは警告するものだけ文を返し、情報が無ければ確かめるよう言う', () => {
     const base = {
       license: 'apache-2.0',
       status: 'ok',

@@ -48,7 +48,7 @@ export function AnomalyEvaluationsTable({
   if (entries.length === 0)
     return (
       <p className="text-sm text-ink-2">
-        異常の正解の無い実験なので, 異常スコアの分布と上位の行を人が見て確認します
+        異常の正解の無い実験なので、異常スコアの分布と上位の行を人が見て確認する。
       </p>
     )
   return (
@@ -87,8 +87,8 @@ export function AnomalyEvaluationsTable({
         </tbody>
       </table>
       <p className="mt-2 text-xs text-ink-3">
-        上位 K 件の適合率は異常スコアの上位 K 件のうち本当に異常だった行の割合です. PR-AUC
-        は異常スコアの順で見た異常の見つけやすさ (1 に近いほど異常の行が上位に集まる) です
+        上位 K 件の適合率は異常スコアの上位 K 件のうち本当に異常だった行の割合。PR-AUC
+        は異常スコアの順で見た異常の見つけやすさ (1 に近いほど異常の行が上位に集まる)。
       </p>
     </div>
   )
@@ -109,7 +109,7 @@ function DistributionCard({ summary }: { summary: AnomalySummary }) {
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <caption className="sr-only">
-            異常スコアの分布 (新しい行と学習用の正常の行の中央, 90 % 点, 99 % 点, 最大)
+            異常スコアの分布 (新しい行と学習用の正常の行の中央、90 % 点、99 % 点、最大)
           </caption>
           <thead className="text-xs text-ink-3">
             <tr className="border-b border-line">
@@ -151,8 +151,7 @@ function DistributionCard({ summary }: { summary: AnomalySummary }) {
         {summary.predicted > 0 && ` (${formatPercent(summary.beyond_normal / summary.predicted)})`}
       </p>
       <p className="mt-1 text-xs text-ink-3">
-        異常スコアは大きいほど異常で, 確率ではありません.
-        学習用の正常の行の分布から外れた異常スコアは異常の目安で, 異常かは人の確認で決めます
+        異常スコアは大きいほど異常で、確率ではない。学習用の正常の行の分布から外れた異常スコアは異常の目安で、異常かは人の確認で決める。
       </p>
     </Card>
   )
@@ -170,7 +169,7 @@ function TopRowsCard({ summary }: { summary: AnomalySummary }) {
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <caption className="sr-only">
-              異常スコアの上位の行 (順位, 行の位置, 行の id, 異常スコア, 最も外れた列)
+              異常スコアの上位の行 (順位、行の位置、行の id、異常スコア、最も外れた列)
             </caption>
             <thead className="text-xs text-ink-3">
               <tr className="border-b border-line">
@@ -198,7 +197,7 @@ function TopRowsCard({ summary }: { summary: AnomalySummary }) {
           </table>
         </div>
       ) : (
-        <p className="p-4 text-sm text-ink-2">異常スコアを出した行がありません</p>
+        <p className="p-4 text-sm text-ink-2">異常スコアを出した行がない。</p>
       )}
     </Card>
   )
@@ -245,7 +244,7 @@ function ReviewCard({ result }: { result: Result }) {
           </div>
         ) : (
           <p className="text-sm text-ink-2">
-            振り分けずに推論した結果なので, 人の確認に回した行はありません
+            振り分けずに推論した結果なので、人の確認に回した行はない。
           </p>
         )}
         <p className="text-xs text-ink-2">{ANOMALY_UNSUPPORTED}</p>
@@ -261,7 +260,7 @@ function ReviewCard({ result }: { result: Result }) {
           <>
             <div className="max-w-xs">
               <label htmlFor="reviewer" className="mb-1 block text-xs font-medium text-ink-2">
-                確認した人の名前 (記録に残し, このブラウザに覚えます)
+                確認した人の名前 (記録に残し、このブラウザに覚える)
               </label>
               <input
                 id="reviewer"
@@ -289,14 +288,14 @@ function ReviewCard({ result }: { result: Result }) {
             ) : rows.length > 0 ? (
               <>
                 <p role="status" className="text-xs text-ink-3">
-                  {rows.length} 件のうち {done} 件を確認しました. 同じ行を何度確認してもよく,
-                  最後の記録が今の判断です. 時刻は押したときの時刻です
+                  {rows.length} 件のうち {done}{' '}
+                  件を確認した。同じ行を何度確認してもよく、最後の記録が今の判断になる。時刻は押したときの時刻。
                 </p>
                 <div className="overflow-x-auto">
                   <table className="w-full text-sm">
                     <caption className="sr-only">
-                      人の確認に回した行 (異常スコアの高い順. 順位, 行の id, 異常スコア,
-                      最も外れた列, 今の判断)
+                      人の確認に回した行 (異常スコアの高い順。順位、行の
+                      id、異常スコア、最も外れた列、今の判断)
                     </caption>
                     <thead className="text-xs text-ink-3">
                       <tr className="border-b border-line">
@@ -337,8 +336,8 @@ function ReviewCard({ result }: { result: Result }) {
                               <JudgmentText judgment={row.judgment} />
                               {row.key === null && (
                                 <span className="block text-xs text-ink-3">
-                                  行の id が欠損しているので記録できません. 行の id
-                                  の列を選んで推論し直してください
+                                  行の id が欠損しているので記録できない。行の id
+                                  の列を選んで推論し直す。
                                 </span>
                               )}
                               {row.reviewer && (
@@ -356,7 +355,7 @@ function ReviewCard({ result }: { result: Result }) {
                                     disabled={!!nameProblem || row.key === null || review.isPending}
                                     title={
                                       row.key === null
-                                        ? '行の id が欠損した行は記録できません. 行の id の列を選んで推論し直してください'
+                                        ? '行の id が欠損した行は記録できない。行の id の列を選んで推論し直す。'
                                         : undefined
                                     }
                                     onClick={() => {
@@ -377,7 +376,7 @@ function ReviewCard({ result }: { result: Result }) {
                 </div>
               </>
             ) : (
-              !queue.error && <p className="text-sm text-ink-2">人の確認に回した行はありません</p>
+              !queue.error && <p className="text-sm text-ink-2">人の確認に回した行はない。</p>
             )}
           </>
         )}
@@ -404,7 +403,7 @@ function ReviewRecordsCard({ result }: { result: Result }) {
         <div className="max-h-[24rem] overflow-auto">
           <table className="w-full text-sm">
             <caption className="sr-only">
-              確認の記録 (書いた順. 行の id, 判断, 確認した人, 時刻)
+              確認の記録 (書いた順。行の id、判断、確認した人、時刻)
             </caption>
             <thead className="sticky top-0 bg-surface text-xs text-ink-3">
               <tr className="border-b border-line">
@@ -433,10 +432,10 @@ function ReviewRecordsCard({ result }: { result: Result }) {
           </table>
         </div>
       ) : (
-        !reviews.error && <p className="p-4 text-sm text-ink-2">まだ記録はありません</p>
+        !reviews.error && <p className="p-4 text-sm text-ink-2">まだ記録はない。</p>
       )}
       <p className="border-t border-line px-4 py-2 text-xs text-ink-3">
-        記録は結果の隣の reviews.csv に 1 件ずつ足します (結果を消すと記録も消えます)
+        記録は結果の隣の reviews.csv に 1 件ずつ足す (結果を消すと記録も消える)。
       </p>
     </Card>
   )

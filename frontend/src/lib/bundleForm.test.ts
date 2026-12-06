@@ -21,7 +21,7 @@ const ddim: ProcedureEntry = {
 }
 
 describe('buildInputs', () => {
-  it('名前のある行を出どころと番号にし, 名前の無い行は知らせる', () => {
+  it('名前のある行を出どころと番号にし、名前の無い行は知らせる', () => {
     const { inputs, problems } = buildInputs(
       [
         { id: 1, name: 'x', source: 'state', prepend: '' },
@@ -35,7 +35,7 @@ describe('buildInputs', () => {
     expect(inputs).toEqual({ x: { source: 'state' }, t: { source: 'time' } })
   })
 
-  it('先頭の番号を整数の並びにし, エラーを知らせる', () => {
+  it('先頭の番号を整数の並びにし、エラーを知らせる', () => {
     expect(
       buildInputs([{ id: 4, name: 'ids', source: 'items', prepend: '2001, 5' }]).inputs,
     ).toEqual({
@@ -73,7 +73,7 @@ describe('buildInputs', () => {
     expect(JSON.parse(JSON.stringify(named.inputs)).__proto__).toEqual({ source: 'features' })
   })
 
-  it('番号を足せない出どころの番号は送らず, ノイズだけの推論パッケージは手順の中身と時刻だけ', () => {
+  it('番号を足せない出どころの番号は送らず、ノイズだけの推論パッケージは手順の中身と時刻だけ', () => {
     expect(buildInputs([{ id: 90, name: 'x', source: 'features', prepend: '5' }]).inputs).toEqual({
       x: { source: 'features' },
     })
@@ -103,7 +103,7 @@ describe('buildProcedure', () => {
     expect(buildProcedure(EMPTY_PROCEDURE, undefined)).toEqual({ procedure: null, problems: [] })
   })
 
-  it('回数, 種, 書いた設定だけを渡す', () => {
+  it('回数、種、書いた設定だけを渡す', () => {
     const { procedure, problems } = buildProcedure(
       {
         ...EMPTY_PROCEDURE,
@@ -156,7 +156,7 @@ describe('buildProcedure', () => {
     expect(problems[1]).toContain('eta')
   })
 
-  it('配列と辞書は JSON の決まりで入れ子の値にし, 読めなければ知らせる', () => {
+  it('配列と辞書は JSON の決まりで入れ子の値にし、読めなければ知らせる', () => {
     const custom = { ...ddim, name: 'lab', builtin: false, options: null }
     const { procedure, problems } = buildProcedure(
       {
@@ -218,7 +218,7 @@ describe('buildOutputOptions', () => {
 })
 
 describe('optionValue', () => {
-  it('数, 真偽値, 文字', () => {
+  it('数、真偽値、文字', () => {
     expect(optionValue('1e-4')).toBe(1e-4)
     expect(optionValue('true')).toBe(true)
     expect(optionValue(' fast ')).toBe('fast')
@@ -227,7 +227,7 @@ describe('optionValue', () => {
     expect(optionValue('Infinity')).toBe('Infinity')
   })
 
-  it('null と, JSON の引用符で囲んだ文字 (エスケープは JSON の決まり)', () => {
+  it('null と、JSON の引用符で囲んだ文字 (エスケープは JSON の決まり)', () => {
     expect(optionValue('null')).toBeNull()
     expect(optionValue(' "0" ')).toBe('0')
     expect(optionValue('""')).toBe('')
@@ -239,7 +239,7 @@ describe('optionValue', () => {
     expect(optionValue("'0'")).toBe("'0'")
   })
 
-  it('[ か { で始まる値は JSON の配列か辞書 (入れ子も. 読めなければ文字)', () => {
+  it('[ か { で始まる値は JSON の配列か辞書 (入れ子も。読めなければ文字)', () => {
     expect(optionValue(' [1, 2] ')).toStrictEqual([1, 2])
     expect(optionValue('{"a": 1}')).toStrictEqual({ a: 1 })
     expect(optionValue('{"a": [1, {"b": "x"}]}')).toStrictEqual({ a: [1, { b: 'x' }] })

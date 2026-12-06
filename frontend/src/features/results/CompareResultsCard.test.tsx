@@ -37,7 +37,7 @@ function Where() {
 }
 
 describe('結果の一覧の枠で比べる結果を選ぶ', () => {
-  it('2 つ選ぶと比べられ, 選んだ順ではなく一覧の順で比べの画面に移る', async () => {
+  it('2 つ選ぶと比べられ、選んだ順ではなく一覧の順で比べの画面に移る', async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     render(
       <QueryClientProvider client={client}>

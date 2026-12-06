@@ -21,8 +21,8 @@ function CompareTable({ data, onlyDiffers }: { data: Comparison; onlyDiffers: bo
       <table className="w-full text-sm">
         <caption className="sr-only">
           {data.grouping
-            ? '結果ごとの結論, グループの大きさ, 結果 1 からの割合の差, グループごとの列の特徴 (違う行に「違う」の目印)'
-            : '結果ごとの結論, 判断の内訳, 意思決定 (違う行に「違う」の目印)'}
+            ? '結果ごとの結論、グループの大きさ、結果 1 からの割合の差、グループごとの列の特徴 (違う行に「違う」の目印)'
+            : '結果ごとの結論、判断の内訳、意思決定 (違う行に「違う」の目印)'}
         </caption>
         <thead className="text-xs text-ink-3">
           <tr className="border-b border-line">
@@ -98,15 +98,15 @@ export function ComparePage() {
         title="結果どうしの比べ"
         subtitle={
           data?.comparable
-            ? `${data.basis.map((name) => BASIS[name]).join(', ')}の ${data.results.length} つの結果`
-            : '同じ推論パッケージか同じ入力の結果を並べます'
+            ? `${data.basis.map((name) => BASIS[name]).join('、')}の ${data.results.length} つの結果`
+            : '同じ推論パッケージか同じ入力の結果を並べる。'
         }
         breadcrumb={<Crumbs items={[{ to: '/results', label: '結果' }]} />}
       />
       {compare.isPending && <Spinner />}
       {compare.error && <ErrorBox error={compare.error} live={false} />}
       {data && !data.comparable && (
-        <Card title="比べられません">
+        <Card title="比べられない">
           <ul className="mb-3 flex list-disc flex-col gap-1 pl-5 text-sm">
             {data.reasons.map((reason) => (
               <li key={reason}>{reason}</li>
@@ -139,10 +139,10 @@ export function ComparePage() {
           </label>
           {data.grouping && (
             <p className="text-xs text-ink-3">
-              同じグループ分けの推論パッケージの結果の, グループごとの件数と割合,
-              学習のときの割合との差, 結果 1 からの割合の差, グループを作る列の特徴 (数の列は平均,
-              種類の列は最も多い値とグループの中の割合) です. 割り当てた行の無いグループも 0
-              件で並べます
+              同じグループ分けの推論パッケージの結果の、グループごとの件数と割合、学習のときの割合との差、結果
+              1 からの割合の差、グループを作る列の特徴
+              (数の列は平均、種類の列は最も多い値とグループの中の割合)
+              。割り当てた行の無いグループも 0 件で並べる。
             </p>
           )}
           <CompareTable data={data} onlyDiffers={onlyDiffers} />

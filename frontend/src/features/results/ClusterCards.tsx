@@ -156,10 +156,10 @@ function PhotoThumb({ src, alt }: { src: string; alt: string }) {
     return (
       <span
         role="img"
-        aria-label={`${alt} (読めません)`}
+        aria-label={`${alt} (読めない)`}
         className="flex size-16 items-center justify-center rounded-lg border border-line bg-surface-2 text-xs text-ink-3"
       >
-        読めません
+        読めない
       </span>
     )
   }
@@ -282,7 +282,7 @@ export function ClusterRepresentativesTable({
                     {clusterName(item.group)}
                   </th>
                   <td colSpan={span} className="px-3 py-1.5 text-ink-3">
-                    割り当てた行はありません
+                    割り当てた行はない。
                   </td>
                 </tr>
               ) : (
@@ -353,7 +353,7 @@ export function ClusterStabilityView({ stability }: { stability: ClusterStabilit
     <div className="flex flex-col gap-2">
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
-          <caption className="sr-only">学習のグループの安定性 (モデル, 比べる相手, 差)</caption>
+          <caption className="sr-only">学習のグループの安定性 (モデル、比べる相手、差)</caption>
           <thead className="text-xs text-ink-3">
             <tr className="border-b border-line">
               <th scope="col" className="py-2 pr-3 text-left font-normal">
@@ -388,10 +388,10 @@ export function ClusterStabilityView({ stability }: { stability: ClusterStabilit
         </table>
       </div>
       <p className="text-xs text-ink-3">
-        学習のときに {stabilityMethodText(stability)}, グループの数 {stability.k} で数えた値です
-        {stability.epoch != null ? ` (エポック ${stability.epoch})` : ''}. 比べる相手は「
-        {baseline}」です. 新しいデータではグループを作り直さないので,
-        グループの安定性は学習のときの値です
+        学習のときに {stabilityMethodText(stability)}、グループの数 {stability.k} で数えた値。
+        {stability.epoch != null ? ` (エポック ${stability.epoch})` : ''}。比べる相手は「
+        {baseline}
+        」。新しいデータではグループを作り直さないので、グループの安定性は学習のときの値。
       </p>
     </div>
   )

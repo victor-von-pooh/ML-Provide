@@ -46,7 +46,9 @@ export function reasonsHeading(verdict: Verdict): string {
  */
 export function reasonPoints(brief: Brief): string[] {
   if (brief.points && brief.points.length > 0) return brief.points.slice(0, 3)
-  const rest = splitReason(brief)[1].replace(/^\./, '').trim()
+  const rest = splitReason(brief)[1]
+    .replace(/^[.。]/, '')
+    .trim()
   return rest ? [rest] : []
 }
 

@@ -5,11 +5,11 @@ export const MAX_RANK_K = 1000
 
 /** ランキングの一式で使えない機能 (出力が利用者ごとの品物の一覧のため) */
 export const RANK_UNSUPPORTED =
-  'この推論パッケージは利用者ごとのアイテムの一覧を出すので, 結論は並べた利用者の人数だけです. 結論の決め方と意思決定は数や種類を予測する推論パッケージで使うため, ここでは使えません'
+  'この推論パッケージは利用者ごとのアイテムの一覧を出すので、結論は並べた利用者の人数だけです。結論の決め方と意思決定は数や種類を予測する推論パッケージで使うため、ここでは使えません'
 
 /** ランキングの一式の画面に問題の欄が無い理由 */
 export const RANK_NO_PROBLEM =
-  '問題の欄はありません. 並べる件数と反応の表の列は推論パッケージを作るときに問題からコピーしてあります'
+  '問題の欄はありません。並べる件数と反応の表の列は推論パッケージを作るときに問題からコピーしてあります'
 
 /** 並べた品物の表の見出しの日本語の名前 (CSV の見出しは英字のまま) */
 export const RANK_HEADINGS: Record<string, string> = {
@@ -64,7 +64,7 @@ export function rankKProblem(text: string): string | null {
 export function rankColumnsText(columns: RankColumns): string {
   const parts = [`利用者 ${columns.user}`, `アイテム ${columns.item}`]
   if (columns.reaction) parts.push(`反応の強さ ${columns.reaction}`)
-  return parts.join(', ')
+  return parts.join('、')
 }
 
 /** 反応の表のどの行を反応とするかの文 */
@@ -81,4 +81,4 @@ export function metricText(value: number): string {
 
 /** 検索の結果で使えない機能の説明 */
 export const SEARCH_UNSUPPORTED =
-  '検索の結果はクエリの写真ごとの近い写真の一覧なので, 結論の決め方, 意思決定の編集, バックテスト, 予測誤差の確認, 列の重要度は使えません'
+  '検索の結果はクエリの写真ごとの近い写真の一覧なので、結論の決め方、意思決定の編集、バックテスト、予測誤差の確認、列の重要度は使えません'

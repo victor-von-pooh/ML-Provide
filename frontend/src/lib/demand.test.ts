@@ -34,7 +34,7 @@ describe('需要の推論パッケージの欄と言葉', () => {
     expect(parseMaxOrder('99999999999999999999').problem).toMatch(/大きすぎます/)
   })
 
-  it('水準 τ と, 学んだ水準の範囲の外かを求める', () => {
+  it('水準 τ と、学んだ水準の範囲の外かを求める', () => {
     expect(tauOf(3, 1)).toBe(0.75)
     expect(tauOf(null, 1)).toBeNull()
     expect(levelText(tauOf(1, 2))).toBe('0.3333')

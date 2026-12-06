@@ -65,7 +65,7 @@ function ItemsSummary({ described }: { described: DatasetDescription }) {
     >
       <p>
         バージョン {described.format_version} のデータセット (ファイルの組):{' '}
-        {ROLE_LABELS[described.role ?? ''] ?? described.role}, 正解{' '}
+        {ROLE_LABELS[described.role ?? ''] ?? described.role}、正解{' '}
         {FORM_LABELS[target?.kind ?? ''] ?? target?.kind}
         {origin && ` (出どころ: ${ORIGIN_LABELS[origin] ?? origin})`}
       </p>
@@ -458,7 +458,7 @@ function CreateBundleForm({
   const problems: string[] = []
   if (itemsData) {
     if (needsPoints && (!points.trim() || notCount(points, true)))
-      problems.push('入力が撮影か点群なので, 選ぶ点の数 (学習と同じ数) を正の整数で書いてください')
+      problems.push('入力が撮影か点群なので、選ぶ点の数 (学習と同じ数) を正の整数で書いてください')
     if (needsPoints && notCount(targetPoints, true))
       problems.push('正解から選ぶ点の数は正の整数で書いてください')
     if (needsPoints && notCount(seed))
@@ -472,7 +472,7 @@ function CreateBundleForm({
     )
     if (noData && !procedureForm.name)
       problems.push(
-        'ノイズだけの推論パッケージはノイズから始まる手順 (ddim, euler など) を選んでください',
+        'ノイズだけの推論パッケージはノイズから始まる手順 (ddim、euler など) を選んでください',
       )
     if (!noData && !trainScale && !!center.trim() !== !!scale.trim())
       problems.push('目的の値の平均と標準偏差は両方を書いてください')
@@ -519,7 +519,7 @@ function CreateBundleForm({
           className="mb-3 flex items-center justify-between gap-2 rounded-lg border border-line p-2 text-xs text-ink-2"
         >
           <span>
-            作っていない下書き ({new Date(restoredAt).toLocaleString('ja-JP')}) を欄に戻しました.
+            作っていない下書き ({new Date(restoredAt).toLocaleString('ja-JP')}) を欄に戻しました。
           </span>
           <Button
             variant="ghost"
@@ -542,11 +542,12 @@ function CreateBundleForm({
         }}
       >
         <p className="text-xs text-ink-2">
-          モデルの定義, データの分析の段階で書き出したデータセット (列のデータセットか, 画像と領域,
-          撮影と点群のバージョン 2 かバージョン 3 のデータセット), 学習の実験 (か重みのファイル)
-          を選びます. ノイズだけから作る生成のモデル (拡散やフロー) はデータセットを使いません.
-          学習用の見本 (ノイズだけの推論パッケージは手順で作った 2 件)
-          を推論できることを確かめてから, 推論の段階の保存先に作ります (元のファイルは変えません).
+          モデルの定義、データの分析の段階で書き出したデータセット
+          (列のデータセットか、画像と領域、撮影と点群のバージョン 2 かバージョン 3
+          のデータセット)、学習の実験 (か重みのファイル) を選びます。ノイズだけから作る生成のモデル
+          (拡散やフロー) はデータセットを使いません。学習用の見本
+          (ノイズだけの推論パッケージは手順で作った 2 件)
+          を推論できることを確かめてから、推論の段階の保存先に作ります (元のファイルは変えません)。
         </p>
         <div>
           <label htmlFor="bundle-name" className="mb-1 block text-xs font-medium text-ink-2">
@@ -580,9 +581,9 @@ function CreateBundleForm({
           <div>
             <label htmlFor="bundle-no-data">ノイズだけから作る (データセットを使わない)</label>
             <p id="bundle-no-data-note" className="text-xs text-ink-3">
-              条件の無い生成のモデル (拡散, フロー) の推論パッケージです.
-              推論では件数と種から作ります. ノイズから始まる手順, 配列の出力の形と 1 件の形,
-              入力の出どころ (手順の中身と時刻) を下の欄で選びます
+              条件の無い生成のモデル (拡散、フロー)
+              の推論パッケージです。推論では件数と種から作ります。ノイズから始まる手順、配列の出力の形と
+              1 件の形、入力の出どころ (手順の中身と時刻) を下の欄で選びます
             </p>
           </div>
         </div>
@@ -669,9 +670,9 @@ function CreateBundleForm({
                   />
                 </div>
                 <p className="text-xs text-ink-3 md:col-span-2">
-                  雛形の学習のプロジェクトで学習した実験なら, config の data.input_points と
-                  data.target_points, 種は data.seed + 1 (検証用の分割の種) を書きます.
-                  違う数だと黙って違う予測になります
+                  雛形の学習のプロジェクトで学習した実験なら、config の data.input_points と
+                  data.target_points、種は data.seed + 1 (検証用の分割の種)
+                  を書きます。違う数だと黙って違う予測になります
                 </p>
               </>
             )}
@@ -682,7 +683,7 @@ function CreateBundleForm({
           label="実験のフォルダか重みのファイル"
           value={weights}
           onChange={setWeights}
-          hint="実験のフォルダなら final_model.pt を使い, 状態とベストの値を記録します"
+          hint="実験のフォルダなら final_model.pt を使い、状態とベストの値を記録します"
         />
         {!itemsData && (
           <>
@@ -690,7 +691,7 @@ function CreateBundleForm({
               summary={
                 noData
                   ? `${SECTION_PROCEDURE} (必須)`
-                  : `${SECTION_PROCEDURE} (生成のモデル. あれば)`
+                  : `${SECTION_PROCEDURE} (生成のモデル。あれば)`
               }
               wantOpen={noData}
               problems={builtProcedure.problems.length}
@@ -724,7 +725,7 @@ function CreateBundleForm({
             </AutoDetails>
             <AutoDetails
               summary={
-                noData ? SECTION_INPUTS : `${SECTION_INPUTS} (入力が複数か, 先頭に番号を足した場合)`
+                noData ? SECTION_INPUTS : `${SECTION_INPUTS} (入力が複数か、先頭に番号を足した場合)`
               }
               wantOpen={noData}
               problems={built.problems.length}
@@ -796,8 +797,8 @@ function CreateBundleForm({
             checked={copyWeights}
             onChange={(event) => setCopyWeights(event.target.checked)}
           />
-          重みを推論パッケージにコピーする (外すと実験の重みを指します.
-          実験を消すと推論できなくなります)
+          重みを推論パッケージにコピーする
+          (外すと実験の重みを指します。実験を消すと推論できなくなります)
         </label>
         {project !== null && usable && (
           <label className="flex items-center gap-2 text-sm">

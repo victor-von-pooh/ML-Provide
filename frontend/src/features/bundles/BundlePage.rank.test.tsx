@@ -97,18 +97,18 @@ describe('ランキングの推論パッケージの画面', () => {
     predict.mockReset()
   })
 
-  it('番号の表と件数の既定と反応の表の列を出し, 結論の決め方と意思決定の欄を出さない', async () => {
+  it('番号の表と件数の既定と反応の表の列を出し、結論の決め方と意思決定の欄を出さない', async () => {
     show()
     expect(await screen.findByText(/利用者 4 人とアイテム 6 件/)).toBeInTheDocument()
     expect(screen.getByText('3 件 (問題の件数)')).toBeInTheDocument()
-    expect(screen.getByText('利用者 member, アイテム item_id, 反応の強さ qty')).toBeInTheDocument()
+    expect(screen.getByText('利用者 member、アイテム item_id、反応の強さ qty')).toBeInTheDocument()
     expect(screen.getByText(/qty が 0 より大きい行を反応とします/)).toBeInTheDocument()
     expect(screen.queryByText('モデルの入力')).not.toBeInTheDocument()
     expect(screen.queryByText('読み込み')).not.toBeInTheDocument()
     // 件数の既定は一式の rank.k
     expect(screen.getByLabelText(/^並べる件数 K/)).toHaveValue(3)
     expect(
-      screen.getByText(/数や種類を予測する推論パッケージで使うため, ここでは使えません/),
+      screen.getByText(/数や種類を予測する推論パッケージで使うため、ここでは使えません/),
     ).toBeVisible()
     expect(screen.getByText(/問題の欄はありません/)).toBeVisible()
     expect(screen.queryByRole('region', { name: '意思決定' })).not.toBeInTheDocument()
@@ -117,7 +117,7 @@ describe('ランキングの推論パッケージの画面', () => {
     expect(bundleProblem).not.toHaveBeenCalled()
   })
 
-  it('書いた利用者, 件数, 前に反応したアイテムの表, 正解の反応の表を渡して並べる', async () => {
+  it('書いた利用者、件数、前に反応したアイテムの表、正解の反応の表を渡して並べる', async () => {
     predict.mockResolvedValue({ id: 'r1' })
     show()
     const submit = await screen.findByRole('button', { name: '並べる' })
@@ -157,7 +157,7 @@ describe('ランキングの推論パッケージの画面', () => {
     expect(await screen.findByText('結果の画面')).toBeInTheDocument()
   })
 
-  it('利用者の表のファイルで並べ, 除かなければ前の反応の表を送らない', async () => {
+  it('利用者の表のファイルで並べ、除かなければ前の反応の表を送らない', async () => {
     predict.mockResolvedValue({ id: 'r2' })
     show()
     fireEvent.click(await screen.findByLabelText('利用者の表のファイル'))

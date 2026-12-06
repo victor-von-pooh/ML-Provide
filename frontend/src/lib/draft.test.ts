@@ -31,7 +31,7 @@ afterEach(() => {
 })
 
 describe('useDraftWriter', () => {
-  it('待ってから書き, 外されるときと flushKey が替わるときは待たずに書く', () => {
+  it('待ってから書き、外されるときと flushKey が替わるときは待たずに書く', () => {
     const hook = renderHook(useNameDraft, {
       initialProps: { name: 'A' } as Props,
     })
@@ -58,7 +58,7 @@ describe('useDraftWriter', () => {
     expect(readDraft('form', (value) => value)?.time).toBe(time)
   })
 
-  it('戻した値に打ち直して待つ前に外すと, 前の中身でなく戻した値のまま', () => {
+  it('戻した値に打ち直して待つ前に外すと、前の中身でなく戻した値のまま', () => {
     writeDraft('form', { name: 'A' })
     const hook = renderHook(useNameDraft, {
       initialProps: { name: 'A' } as Props,
@@ -70,7 +70,7 @@ describe('useDraftWriter', () => {
     expect(storedName()).toBe('A')
   })
 
-  it('書いた後に戻した値に打ち直して外すと, 最後に見ていた値を書く', () => {
+  it('書いた後に戻した値に打ち直して外すと、最後に見ていた値を書く', () => {
     writeDraft('form', { name: 'A' })
     const hook = renderHook(useNameDraft, {
       initialProps: { name: 'A' } as Props,
@@ -83,7 +83,7 @@ describe('useDraftWriter', () => {
     expect(storedName()).toBe('A')
   })
 
-  it('空の欄に戻すと下書きを消し, 捨てると待っている書き込みも止める', () => {
+  it('空の欄に戻すと下書きを消し、捨てると待っている書き込みも止める', () => {
     const hook = renderHook(useNameDraft, {
       initialProps: { name: 'A' } as Props,
     })

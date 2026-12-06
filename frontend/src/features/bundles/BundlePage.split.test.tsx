@@ -102,7 +102,7 @@ describe('元のデータセットのテスト用の分割', () => {
     predict.mockClear()
   })
 
-  it('選ぶと場所の欄の代わりに分割を出し, 名前だけを送って推論する', async () => {
+  it('選ぶと場所の欄の代わりに分割を出し、名前だけを送って推論する', async () => {
     show()
     const choice = await screen.findByRole('radio', { name: '元のデータセットのテスト用の分割' })
     fireEvent.click(choice)
@@ -120,7 +120,7 @@ describe('元のデータセットのテスト用の分割', () => {
     expect(body).not.toHaveProperty('dataset')
   })
 
-  it('ML-Studio から開いて登録した直後は, 分割を選んだ状態で開き, ファイルに選び直せる', async () => {
+  it('ML-Studio から開いて登録した直後は、分割を選んだ状態で開き、ファイルに選び直せる', async () => {
     show({ problemLinked: '解約の予測', autoRegistered: true })
     expect(await screen.findByRole('region', { name: 'テスト用の分割' })).toBeInTheDocument()
     expect(screen.getByRole('radio', { name: '元のデータセットのテスト用の分割' })).toBeChecked()
@@ -136,7 +136,7 @@ describe('元のデータセットのテスト用の分割', () => {
     expect(screen.getByLabelText(/推論するデータ \(/)).toBeInTheDocument()
   })
 
-  it('見つからない実験の推論パッケージは, 選び方を出さずに理由を添える', async () => {
+  it('見つからない実験の推論パッケージは、選び方を出さずに理由を添える', async () => {
     shownSplit = {
       ...found,
       split: null,

@@ -53,7 +53,7 @@ function Harness() {
 describe('1 行の予測の理由', () => {
   beforeEach(() => rowReason.mockClear())
 
-  it('押すまで求めず, 選んだ行だけを求めて重要度と理由を出す', async () => {
+  it('押すまで求めず、選んだ行だけを求めて重要度と理由を出す', async () => {
     const client = new QueryClient()
     render(
       <QueryClientProvider client={client}>
@@ -71,7 +71,7 @@ describe('1 行の予測の理由', () => {
     const items = screen.getAllByRole('listitem')
     expect(items.map((item) => item.textContent)).toEqual(['shop+30.2', 'temperature-4.1'])
     expect(screen.getByText(/date: 時刻の列は求めません/)).toBeInTheDocument()
-    expect(screen.getByText(/この行と比べる 200 行, 列ごとに 10 回の平均/)).toBeInTheDocument()
+    expect(screen.getByText(/この行と比べる 200 行、列ごとに 10 回の平均/)).toBeInTheDocument()
   })
 
   it('行の数より大きい行は求めない', () => {

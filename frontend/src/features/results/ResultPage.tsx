@@ -91,7 +91,7 @@ import { RowReasonCard } from './RowReasonCard'
 
 /** 正解の列が複数の一式の結果で, 決め直しと理由の操作を隠したことの 1 文 */
 const MULTI_NOTE =
-  'この推論パッケージは正解の列が複数なので、何をするかの決め直し、結論の決め方、予測誤差の確認、列の重要度、行ごとの理由は使えません。'
+  'この推論パッケージは正解の列が複数なので、何をするかの決め直し、結論の決め方、予測誤差の確認、列の重要度、行ごとの理由は使えない。'
 import { RulesEditor } from './RulesEditor'
 import { useShortPathsIn } from '../../lib/useShortPath'
 
@@ -456,27 +456,27 @@ function RowsTable({
         <>
           {table && (
             <p className="border-b border-line px-4 py-2 text-xs text-ink-3">
-              1 件が 1 行で, 列は学習のときの列の並び (
+              1 件が 1 行で、列は学習のときの列の並び (
               {(result.table_columns ?? [])
                 .map((entry) => `${entry.name}: ${tableColumnText(entry)}`)
                 .join(', ')}
-              ). 推論しなかった行の値は空です. 表の全ての行は CSV で書き出せます
+              )。推論しなかった行の値は空。表の全ての行は CSV で書き出せる。
             </p>
           )}
           {ranking && (
             <p className="border-b border-line px-4 py-2 text-xs text-ink-3">
-              利用者ごとに, 点数の高い順のアイテムが 1 行ずつ並びます
-              (同じ点数なら番号の表で先のアイテム). 並べ不可の利用者は 1 行で, 理由を出します.
-              表の全ての行は CSV で書き出せます
+              利用者ごとに、点数の高い順のアイテムが 1 行ずつ並びます
+              (同じ点数なら番号の表で先のアイテム)。並べ不可の利用者は 1
+              行で、理由を出す。表の全ての行は CSV で書き出せる。
             </p>
           )}
           {grouped && (
             <p className="border-b border-line px-4 py-2 text-xs text-ink-3">
-              1 行ごとに, 最も近いグループの中心の番号 (グループ) と,
-              その中心までの埋め込みの空間の距離 (小さいほどグループの中心に近い) を出します.
+              1 行ごとに、最も近いグループの中心の番号 (グループ)
+              と、その中心までの埋め込みの空間の距離 (小さいほどグループの中心に近い) を出す。
               {farred &&
-                ' 距離が学習のときのグループの距離の上限を超えた行は「中心から遠い」の列に「遠い」と出します.'}{' '}
-              割り当て不可の行は理由を出します. 表の全ての行は CSV で書き出せます
+                ' 距離が学習のときのグループの距離の上限を超えた行は「中心から遠い」の列に「遠い」と出す。'}{' '}
+              割り当て不可の行は理由を出す。表の全ての行は CSV で書き出せる。
             </p>
           )}
           {focus !== null && (
@@ -498,8 +498,8 @@ function RowsTable({
           )}
           {manyProbabilities && (
             <p className="border-b border-line px-4 py-2 text-xs text-ink-3">
-              種類が {probabilities.length.toLocaleString()} あるので, 種類ごとの確率の列 (p:種類)
-              は表に出さず, CSV に入れます
+              種類が {probabilities.length.toLocaleString()} あるので、種類ごとの確率の列 (p:種類)
+              は表に出さず、CSV に入れる。
             </p>
           )}
           <div className="max-h-[32rem] overflow-auto">
@@ -649,7 +649,7 @@ function RankingCard({ result }: { result: Result }) {
               <>
                 -
                 <span className="block text-xs text-ink-3">
-                  前に反応したアイテムも除かずに並べました
+                  前に反応したアイテムも除かずに並べた
                 </span>
               </>
             )}
@@ -664,7 +664,7 @@ function RankingCard({ result }: { result: Result }) {
               <>
                 -
                 <span className="block text-xs text-ink-3">
-                  推論の画面で正解の反応の表を選ぶと, Recall@K と NDCG を数えます
+                  推論の画面で正解の反応の表を選ぶと、Recall@K と NDCG を数える。
                 </span>
               </>
             )}
@@ -689,11 +689,11 @@ function RankingCard({ result }: { result: Result }) {
             <StatTile label="数えた利用者" value={metrics.users.toLocaleString()} />
           </div>
           <p className="mt-2 text-xs text-ink-3">
-            正解のある利用者ごとに, 上位 {metrics.k} 件に入った正解の割合 (Recall@K) と,
-            正解の位置で重みを付けた並びの良さ (NDCG. 正解を上から並べたときを 1) を数え,
-            利用者で平均した値です
-            {ranking.seen ? '. 前に反応したアイテムは正解から除いています' : ''}
-            {metrics.users === 0 ? '. 正解のある利用者がいないので 0 です' : ''}
+            正解のある利用者ごとに、上位 {metrics.k} 件に入った正解の割合 (Recall@K)
+            と、正解の位置で重みを付けた並びの良さ (NDCG。正解を上から並べたときを 1)
+            を数え、利用者で平均した値
+            {ranking.seen ? '。前に反応したアイテムは正解から除いている' : ''}
+            {metrics.users === 0 ? '。正解のある利用者がいないので 0' : ''}。
           </p>
         </>
       )}
@@ -751,11 +751,9 @@ function RepresentativesCard({
       }
     >
       <p className="border-b border-line px-4 py-2 text-xs text-ink-3">
-        グループごとに, グループの中心に近い順の割り当てた行と, グループの要約の列の値です
-        (距離はグループの中心までの埋め込みの空間の距離. 小さいほどグループらしい行).
-        グループの平均や最も多い値と並べて, グループを具体的な行で解釈できます. 「行を見る」で,
-        割り当てた行の表をその行だけにします
-        {photos && '. 写真の縮小画像で, グループらしい写真を見て何のグループかを解釈できます'}
+        グループごとに、グループの中心に近い順の割り当てた行と、グループの要約の列の値
+        (距離はグループの中心までの埋め込みの空間の距離。小さいほどグループらしい行)。グループの平均や最も多い値と並べて、グループを具体的な行で解釈できる。「行を見る」で、割り当てた行の表をその行だけにする
+        {photos && '。写真の縮小画像で、グループらしい写真を見て何のグループかを解釈できる'}。
       </p>
       {!useKept && asked.error && <ErrorBox error={asked.error} live={false} />}
       {groups ? (
@@ -766,11 +764,11 @@ function RepresentativesCard({
             summary={clusterRows(result)}
             onPick={onPick}
             photoUrl={photos ? (path) => api.groupPhotoUrl(result.id, path) : undefined}
-            caption="グループの代表の行 (グループごとに中心に近い順の行, 距離, グループの要約の列の値)"
+            caption="グループの代表の行 (グループごとに中心に近い順の行、距離、グループの要約の列の値)"
           />
         ) : (
           <p className="p-4 text-sm text-ink-2">
-            グループに割り当てた行が無いので, 代表の行はありません
+            グループに割り当てた行が無いので、代表の行はない。
           </p>
         )
       ) : (
@@ -791,21 +789,19 @@ function FarCard({ result, onPick }: { result: Result; onPick: (group: number) =
   return (
     <Card title="グループの中心から遠い行" padded={false}>
       <p className="border-b border-line px-4 py-2 text-xs text-ink-3">
-        グループごとに, 学習の行{learned !== undefined ? ` ${learned.toLocaleString()} 行` : ''}
-        のグループの中心までの距離の {quantileText(far.quantile)}を上限にし,
-        上限より遠い割り当てた行を数えます. 遠い行は学習のときに無かった種類の行かもしれないので,
-        割り当てたグループの特徴で判断する前に確かめてください. 「行を見る」で,
-        割り当てた行の表をそのグループの遠い行だけにします
+        グループごとに、学習の行{learned !== undefined ? ` ${learned.toLocaleString()} 行` : ''}
+        のグループの中心までの距離の {quantileText(far.quantile)}
+        を上限にし、上限より遠い割り当てた行を数える。遠い行は学習のときに無かった種類の行かもしれないので、割り当てたグループの特徴で判断する前に確かめる。「行を見る」で、割り当てた行の表をそのグループの遠い行だけにする。
       </p>
       {far.rows === 0 && (
         <p className="border-b border-line px-4 py-2 text-sm text-ink-2">
-          グループの中心から学習のときより遠い行はありません
+          グループの中心から学習のときより遠い行はない。
         </p>
       )}
       <ClusterFarTable
         far={far}
         onPick={onPick}
-        caption="グループの中心から遠い行 (グループごとの遠い行の件数と距離の上限, 全体)"
+        caption="グループの中心から遠い行 (グループごとの遠い行の件数と距離の上限、全体)"
       />
     </Card>
   )
@@ -832,23 +828,23 @@ function ClusterCards({
         {rows.length > 0 ? (
           <>
             <p className="border-b border-line px-4 py-2 text-xs text-ink-3">
-              割り当てた行のグループごとの件数と割合, グループを作る列ごとの特徴 (数の列は平均,
-              種類の列は最も多い値とグループの中の割合) です. 学習のときの割合と比べると,
-              新しいデータで増えたグループと減ったグループが分かります.
-              安定性は学習のときに作り直したグループとの Jaccard 係数の平均 (1
-              に近いほど作り直しても同じ行が集まるグループ) です. 行の無いグループも 0 件で並べます
+              割り当てた行のグループごとの件数と割合、グループを作る列ごとの特徴
+              (数の列は平均、種類の列は最も多い値とグループの中の割合)
+              。学習のときの割合と比べると、新しいデータで増えたグループと減ったグループが分かる。安定性は学習のときに作り直したグループとの
+              Jaccard 係数の平均 (1 に近いほど作り直しても同じ行が集まるグループ)
+              。行の無いグループも 0 件で並べる。
             </p>
             <ClusterSummaryTable
               rows={rows}
               columns={columns}
               learned={result.grouping?.learned}
               onPick={onPick}
-              caption="グループの要約 (グループごとの件数, 割合, 安定性, 列の特徴と全体)"
+              caption="グループの要約 (グループごとの件数、割合、安定性、列の特徴と全体)"
             />
           </>
         ) : (
           <p className="p-4 text-sm text-ink-2">
-            グループに割り当てた行が無いので, グループの要約はありません
+            グループに割り当てた行が無いので、グループの要約はない。
           </p>
         )}
       </Card>
@@ -1195,7 +1191,7 @@ export function ResultPage() {
           label="値段を変える"
           value={`${chosen?.changed ?? 0} 行`}
           hint={
-            chosen ? `上げる ${chosen.raised} 行, 下げる ${chosen.lowered} 行` : '値段を決めない'
+            chosen ? `上げる ${chosen.raised} 行、下げる ${chosen.lowered} 行` : '値段を決めない'
           }
         />
       ) : demand ? (
@@ -1204,7 +1200,7 @@ export function ResultPage() {
           value={`${ordered?.ordered ?? 0} 商品`}
           hint={
             ordered
-              ? `発注の数の和 ${formatNumber(ordered.total)}, 上限に到達 ${ordered.capped} 商品`
+              ? `発注の数の和 ${formatNumber(ordered.total)}、上限に到達 ${ordered.capped} 商品`
               : '発注の数を決めない'
           }
         />
@@ -1423,7 +1419,7 @@ export function ResultPage() {
                   names={maskNames(bundle.data?.description)}
                   note={
                     bundle.data?.description?.items?.restore === 'shift'
-                      ? '点は元の座標 (正規化の平行移動を戻した, 撮影の世界の座標) です'
+                      ? '点は元の座標 (正規化の平行移動を戻した、撮影の世界の座標)'
                       : null
                   }
                 />

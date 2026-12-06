@@ -39,9 +39,9 @@ export function ExplainCard({ result, bundleAlive }: { result: Result; bundleAli
       {explain.error && <ErrorBox error={explain.error} />}
       {!explanation && !explain.error && (
         <p className="text-sm text-ink-3">
-          列を 1 つずつ行の間で並べ替えて推論し直し, 予測の{' '}
+          列を 1 つずつ行の間で並べ替えて推論し直し、予測の{' '}
           {result.task === 'classification' ? '確率' : '値'}
-          がどれだけ動くかを求めます (正解は必要ありません. 列の数 × 3 回の推論をします).
+          がどれだけ動くかを求める (正解は必要ない。列の数 × 3 回の推論をする)。
         </p>
       )}
       {explanation && (
@@ -63,13 +63,13 @@ export function ExplainCard({ result, bundleAlive }: { result: Result; bundleAli
                 </span>
                 <span className="tabular-nums text-right text-sm text-ink-2">
                   {item.kind === 'time'
-                    ? '求めません'
+                    ? '求めない'
                     : item.effect == null
-                      ? '予測できなくなります'
+                      ? '予測できなくなる'
                       : formatValue(item.effect, explanation.measure === 'probability')}
                   {item.lost > 0 && (
                     <span className="block text-xs text-warning-text">
-                      {Math.round(item.lost).toLocaleString()} 行が予測できなくなります
+                      {Math.round(item.lost).toLocaleString()} 行が予測できなくなる
                     </span>
                   )}
                 </span>
@@ -77,10 +77,9 @@ export function ExplainCard({ result, bundleAlive }: { result: Result; bundleAli
             ))}
           </ul>
           <p className="mt-2 text-xs text-ink-3">
-            並べ替えたときの予測の{unit}の変わり方の平均 ({explanation.rows.toLocaleString()} 行, 3
-            回の平均). この推論パッケージがこのデータでその列にどれだけ頼っているかで,
-            原因の強さではありません. 前処理で使わない列は 0 になります.
-            系列を分ける列は系列の名前だけを入れ替えて求めます.
+            並べ替えたときの予測の{unit}の変わり方の平均 ({explanation.rows.toLocaleString()} 行、3
+            回の平均)。この推論パッケージがこのデータでその列にどれだけ頼っているかで、原因の強さではない。前処理で使わない列は
+            0 になる。系列を分ける列は系列の名前だけを入れ替えて求める。
           </p>
         </>
       )}

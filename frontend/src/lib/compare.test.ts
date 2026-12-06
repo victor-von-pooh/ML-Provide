@@ -57,7 +57,7 @@ function find(sections: ReturnType<typeof compareSections>, title: string, label
 describe('結果どうしの比べ', () => {
   const sections = compareSections([base, other])
 
-  it('違う決め方と意思決定の値を目立たせ, 同じ値と時刻は目立たせない', () => {
+  it('違う決め方と意思決定の値を目立たせ、同じ値と時刻は目立たせない', () => {
     expect(find(sections, '結論の決め方', '保留にする信頼度の下限')).toMatchObject({
       values: ['0.6', null],
       differs: true,
@@ -76,12 +76,12 @@ describe('結果どうしの比べ', () => {
     expect(find(sections, '意思決定', '基準 (全てに行動する) の見込みの損')).toBeUndefined()
   })
 
-  it('判断の内訳は全ての結果の名前の和で, 無い結果は 0 件', () => {
+  it('判断の内訳は全ての結果の名前の和で、無い結果は 0 件', () => {
     expect(find(sections, '判断の内訳', '保留')?.values).toEqual(['7 (70.0%)', '0'])
     expect(find(sections, '結論', '結論の文')?.values).toEqual(['全体の文', '全体の文'])
   })
 
-  it('元の実験の判定が赤の結果は, 結論の文の代わりにまだ出していないことを出す', () => {
+  it('元の実験の判定が赤の結果は、結論の文の代わりにまだ出していないことを出す', () => {
     const held: Result = {
       ...other,
       experiment_verdict: {
@@ -97,17 +97,17 @@ describe('結果どうしの比べ', () => {
     }
     expect(find(compareSections([base, held]), '結論', '結論の文')?.values).toEqual([
       '全体の文',
-      '結論はまだ出していません (学習の評価で比べる相手を明らかに下回りました)',
+      '結論はまだ出していない (学習の評価で比べる相手を明らかに下回りました)',
     ])
   })
 
-  it('値の無い行と, 全ての結果にある列は出さない', () => {
+  it('値の無い行と、全ての結果にある列は出さない', () => {
     expect(find(sections, '結論の決め方', 'まとめる列')).toBeUndefined()
     expect(find(sections, '結論', '予測の平均')).toBeUndefined()
     expect(find(sections, '予測の表の列', '他の結果に無い列')?.values).toEqual([null, 'action'])
   })
 
-  it('データの値が文字の「-」でも値の無いことと分け, 行と違う目印を残す', () => {
+  it('データの値が文字の「-」でも値の無いことと分け、行と違う目印を残す', () => {
     const dash = (r: Result, value: string | undefined): Result => ({
       ...r,
       decision: {
@@ -195,10 +195,10 @@ describe('グループ分けの結果どうしの比べ', () => {
   const sections = compareSections([clusterBase, clusterLater])
   const titles = sections.map((s) => s.title)
 
-  it('結論の決め方, 判断の内訳, 意思決定の代わりにグループの要約を並べる', () => {
+  it('結論の決め方、判断の内訳、意思決定の代わりにグループの要約を並べる', () => {
     expect(titles).not.toContain('結論の決め方')
     expect(titles).not.toContain('判断の内訳')
-    expect(titles).toContain('グループの大きさ (件数, 割合, 学習のときの割合との差)')
+    expect(titles).toContain('グループの大きさ (件数、割合、学習のときの割合との差)')
     expect(titles).toContain('結果 1 からの割合の差')
     expect(titles).toContain('グループ 0 の列の特徴')
     expect(titles).toContain('全体の列の特徴')
@@ -206,16 +206,16 @@ describe('グループ分けの結果どうしの比べ', () => {
     expect(find(sections, '結論', 'グループの数')?.values).toEqual(['3', '3'])
   })
 
-  it('グループごとの件数, 割合と学習のときとの差を並べ, 行の無いグループも 0 件で出す', () => {
-    const title = 'グループの大きさ (件数, 割合, 学習のときの割合との差)'
+  it('グループごとの件数、割合と学習のときとの差を並べ、行の無いグループも 0 件で出す', () => {
+    const title = 'グループの大きさ (件数、割合、学習のときの割合との差)'
     const zero = find(sections, title, 'グループ 0 (学習のとき 50.0%)')
     expect(zero?.values).toEqual([
-      '5 件 (50.0%, 学習から ±0.0 ポイント)',
-      '6 件 (75.0%, 学習から +25.0 ポイント (増えた))',
+      '5 件 (50.0%、学習から ±0.0 ポイント)',
+      '6 件 (75.0%、学習から +25.0 ポイント (増えた))',
     ])
     expect(zero?.differs).toBe(true)
     expect(find(sections, title, 'グループ 2 (学習のとき 20.0%)')?.values[1]).toBe(
-      '0 件 (0.0%, 学習から -20.0 ポイント (減った))',
+      '0 件 (0.0%、学習から -20.0 ポイント (減った))',
     )
   })
 
@@ -228,7 +228,7 @@ describe('グループ分けの結果どうしの比べ', () => {
     expect(find(same, title, 'グループ 0')?.differs).toBe(false)
   })
 
-  it('列の特徴は数の列は平均, 種類の列は最も多い値で, 学習のときの値を添える', () => {
+  it('列の特徴は数の列は平均、種類の列は最も多い値で、学習のときの値を添える', () => {
     expect(find(sections, 'グループ 0 の列の特徴', 'spend (平均) (学習のとき 10)')?.values).toEqual(
       ['11', '12'],
     )
@@ -240,7 +240,7 @@ describe('グループ分けの結果どうしの比べ', () => {
     expect(region?.values).toEqual(['east (50 %)', null])
   })
 
-  it('差をポイントで書き, 表示の桁で 0 なら ±0.0 にする', () => {
+  it('差をポイントで書き、表示の桁で 0 なら ±0.0 にする', () => {
     expect(shareDiffText(0.3, 0.25)).toBe('+5.0 ポイント (増えた)')
     expect(shareDiffText(0.2, 0.25)).toBe('-5.0 ポイント (減った)')
     expect(shareDiffText(0.25001, 0.25)).toBe('±0.0 ポイント')

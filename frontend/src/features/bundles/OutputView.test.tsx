@@ -25,7 +25,7 @@ const base: Description = {
 }
 
 describe('列の出力でない推論パッケージの画面', () => {
-  it('役割, 出力の形, 正解, 手順, 学習済みの重みを出す', () => {
+  it('役割、出力の形、正解、手順、学習済みの重みを出す', () => {
     render(
       <OutputView
         description={{
@@ -55,7 +55,7 @@ describe('列の出力でない推論パッケージの画面', () => {
     expect(screen.getByText(/結論は件数だけです/)).toBeInTheDocument()
     expect(screen.getByText(/今の処理の出力/)).toBeInTheDocument()
     expect(screen.getByText('ddim')).toBeInTheDocument()
-    expect(screen.getByText(/50 回, 乱数の種/)).toBeInTheDocument()
+    expect(screen.getByText(/50 回、乱数の種/)).toBeInTheDocument()
     expect(screen.getByRole('list', { name: '学習済みの重みの置き方' })).toHaveTextContent(
       'org/model @ abc',
     )
@@ -63,7 +63,7 @@ describe('列の出力でない推論パッケージの画面', () => {
     expect(screen.getByText(/推論のときに読み/)).toBeInTheDocument()
   })
 
-  it('表の出力の推論パッケージは列の名前と型, 種類の数を出し, 作った表を CSV で書き出せると書く', () => {
+  it('表の出力の推論パッケージは列の名前と型、種類の数を出し、作った表を CSV で書き出せると書く', () => {
     render(
       <OutputView
         description={{
@@ -85,15 +85,15 @@ describe('列の出力でない推論パッケージの画面', () => {
         modelLoaded={false}
       />,
     )
-    expect(screen.getByText('(列 3, 1 件の幅 5)')).toBeInTheDocument()
+    expect(screen.getByText('(列 3、1 件の幅 5)')).toBeInTheDocument()
     expect(screen.getByText(/CSV で書き出せます/)).toBeInTheDocument()
     const list = screen.getByRole('list', { name: '表の列の名前と型' })
-    expect(list).toHaveTextContent('price: 数 (平均 100, 標準偏差 20)')
-    expect(list).toHaveTextContent('count: 整数 (平均 3, 標準偏差 1.5)')
+    expect(list).toHaveTextContent('price: 数 (平均 100、標準偏差 20)')
+    expect(list).toHaveTextContent('count: 整数 (平均 3、標準偏差 1.5)')
     expect(list).toHaveTextContent('color: 種類 (3 種類: blue, green, red)')
   })
 
-  it('バージョン 2 の推論パッケージは予測するとクラスで, 件数だけとは書かない', () => {
+  it('バージョン 2 の推論パッケージは予測するとクラスで、件数だけとは書かない', () => {
     render(
       <OutputView
         description={{ ...base, format_version: 2, role: 'predict', output: { form: 'class' } }}

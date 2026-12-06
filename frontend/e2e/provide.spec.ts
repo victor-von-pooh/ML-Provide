@@ -146,7 +146,7 @@ test('図形の領域の見本で, 見本の新しい画像の領域を値の名
   await page.getByRole('link', { name: '見本: 図形の領域 (画像の領域の分割)' }).click()
   await expect(page.getByText(/値ごとの名前 0: 背景, 1: 円, 2: 四角/)).toBeVisible()
   await expect(
-    page.getByText(/この推論パッケージの出力は領域なので, 結論は推論した件数だけです/),
+    page.getByText(/この推論パッケージの出力は領域なので、結論は推論した件数だけです/),
   ).toBeVisible()
   await expect(page.getByRole('button', { name: /見本の過去のデータ/ })).toHaveCount(0)
   await page
@@ -306,14 +306,14 @@ test('解約の見本の過去のデータで, 予測誤差を確かめて推論
       timeout: 30_000,
     },
   )
-  await expect(status).toContainText('推論パッケージは変えていません')
+  await expect(status).toContainText('推論パッケージは変えていない')
 
   // 確認して反映すると, もう一度確かめた結果に替わる
   page.once('dialog', (dialog) => dialog.accept())
   await page.getByRole('button', { name: '推論パッケージに反映する' }).click()
-  await expect(status).toContainText('推論パッケージに反映しました', { timeout: 30_000 })
+  await expect(status).toContainText('推論パッケージに反映した', { timeout: 30_000 })
   await page.getByRole('button', { name: '確認する' }).click()
-  await expect(status).toContainText('推論パッケージは変えていません', { timeout: 30_000 })
+  await expect(status).toContainText('推論パッケージは変えていない', { timeout: 30_000 })
   await expect(found).toContainText('記録したときは')
 
   // 一式の画面で, 作ったときの記録に戻す
@@ -343,7 +343,7 @@ test('日々の売上の見本の過去のデータで, 7 段先までの予測�
   await page.getByLabel(/何段先まで/).fill('7')
   await expect(page.getByLabel('予測を始める時刻の列')).toHaveValue('date')
   await page.getByLabel('予測を始める時刻の列').selectOption('')
-  await expect(page.getByText('何段も先の予測誤差には, 時刻の列を選んでください')).toBeVisible()
+  await expect(page.getByText('何段も先の予測誤差には、時刻の列を選ぶ。')).toBeVisible()
   await page.getByLabel('予測を始める時刻の列').selectOption('date')
   await page.getByRole('button', { name: '確認する' }).click()
   // 結果の文は ML-Inference が決めるので写さず, 結果の項目が出たことを見る
@@ -367,7 +367,7 @@ test('日々の売上の見本の過去のデータで, 7 段先までの予測�
   page.once('dialog', (dialog) => dialog.accept())
   await page.getByRole('button', { name: '推論パッケージに反映する' }).click()
   await expect(page.getByRole('status', { name: '予測誤差の確認の状態' })).toContainText(
-    '推論パッケージに反映しました',
+    '推論パッケージに反映した',
     { timeout: 60_000 },
   )
   await page
@@ -388,7 +388,7 @@ test('日々の売上の見本に問題の設定をつなぐと, 損得, 根拠,
 
   // つなぐと, 問題の設定の損得と根拠
   await page
-    .getByLabel('問題 (problem.yaml か, それが入ったフォルダ)')
+    .getByLabel('問題 (problem.yaml か、それが入ったフォルダ)')
     .fill(path.resolve(import.meta.dirname, '.work', 'problem'))
   await page.getByRole('button', { name: 'つなぐ', exact: true }).click()
   await expect(page.getByRole('heading', { name: '問題: 総菜の問題' })).toBeVisible()
@@ -397,7 +397,7 @@ test('日々の売上の見本に問題の設定をつなぐと, 損得, 根拠,
   await expect(page.getByText(/問題「総菜の問題」の損得/)).toBeVisible()
   // 今のやり方は列を足さずに, 問題の設定の決まり (7 期前) で比べる
   await expect(
-    page.getByText('空なので, 問題の今のやり方 (7 期前の値と同じ量) で比べます.'),
+    page.getByText('空なので、問題の今のやり方 (7 期前の値と同じ量) で比べる。'),
   ).toBeVisible()
 
   // その値で推論し, 今のやり方の列の無い過去のデータでたどり直せる
@@ -436,7 +436,7 @@ test('役割が列の予測でない問題の設定は, つなぐとまだ扱わ
   await page.getByRole('link', { name: '見本: 日々の売上の予測 (時系列, 先の予測)' }).click()
   // 前のテストがつないだままでも, 外してから始める (テストの順に依らない)
   const unlink = page.getByRole('button', { name: 'つなぎを外す' })
-  const field = page.getByLabel('問題 (problem.yaml か, それが入ったフォルダ)')
+  const field = page.getByLabel('問題 (problem.yaml か、それが入ったフォルダ)')
   await expect(unlink.or(field)).toBeVisible()
   if (await unlink.isVisible()) await unlink.click()
   const under = page.getByLabel('1 単位足りないときの損 (欠品の利益など)')
@@ -483,7 +483,7 @@ test('バージョン 3 の領域の推論パッケージは, 結論の決め方
       'その処理を超えられません',
     )
     await expect(
-      page.getByText(/この推論パッケージの出力は領域なので, 結論は推論した件数だけです/),
+      page.getByText(/この推論パッケージの出力は領域なので、結論は推論した件数だけです/),
     ).toBeVisible()
     await expect(page.getByRole('region', { name: '結論の決め方' })).toHaveCount(0)
     await expect(page.getByRole('region', { name: '意思決定' })).toHaveCount(0)
@@ -722,7 +722,7 @@ test('判定が赤の実験の推論パッケージの推論の結果は, 結論
     // 結果の一覧も結論の文の代わりに, まだ出していないことを出す
     await page.goto(`/bundles/${bundle.id}`)
     await expect(
-      page.getByText('結論はまだ出していません (学習の評価で比べる相手を明らかに下回りました)'),
+      page.getByText('結論はまだ出していない (学習の評価で比べる相手を明らかに下回りました)'),
     ).toBeVisible()
   } finally {
     if (resultId) await page.request.delete(`/api/results/${resultId}`)
@@ -1164,10 +1164,10 @@ test('表の生成の雛形が実験の中に作った表の出力の推論パ�
   const id = new URL(page.url()).pathname.split('/').pop() ?? ''
   try {
     await expect(page.getByText(/ノイズだけ \(データセットなし/)).toBeVisible()
-    await expect(page.getByText('(列 3, 1 件の幅 5)')).toBeVisible()
+    await expect(page.getByText('(列 3、1 件の幅 5)')).toBeVisible()
     const columns = page.getByRole('list', { name: '表の列の名前と型' })
-    await expect(columns).toContainText('price: 数 (平均 300, 標準偏差 50)')
-    await expect(columns).toContainText('count: 整数 (平均 12, 標準偏差 4)')
+    await expect(columns).toContainText('price: 数 (平均 300、標準偏差 50)')
+    await expect(columns).toContainText('count: 整数 (平均 12、標準偏差 4)')
     await expect(columns).toContainText('shop: 種類 (3 種類: east, north, west)')
 
     // 件数と種で作ると, 配列の出力でなく, 件ごとの列の値の表
@@ -1301,7 +1301,7 @@ test('クラスタリングの雛形の実験の中に作ったグループ分�
     await expect(page.getByText('spend, visits, region', { exact: true })).toBeVisible()
     await expect(page.getByText(/3 個 \(学習で 60 行を分けました/)).toBeVisible()
     await expect(
-      page.getByRole('table', { name: '学習のグループの安定性 (モデル, 比べる相手, 差)' }),
+      page.getByRole('table', { name: '学習のグループの安定性 (モデル、比べる相手、差)' }),
     ).toContainText('0.970')
     await expect(page.getByRole('heading', { name: /^問題(: |$)/ })).toHaveCount(0)
     await expect(page.getByRole('region', { name: '意思決定' })).toHaveCount(0)
@@ -1320,7 +1320,7 @@ test('クラスタリングの雛形の実験の中に作ったグループ分�
       page.getByText('16 行のうち 15 行を 3 個のグループに割り当てた (1 行は割り当てられず)'),
     ).toBeVisible()
     const summary = page.getByRole('table', {
-      name: 'グループの要約 (グループごとの件数, 割合, 安定性, 列の特徴と全体)',
+      name: 'グループの要約 (グループごとの件数、割合、安定性、列の特徴と全体)',
     })
     await expect(summary.locator('thead th')).toHaveText([
       'グループ',
@@ -1337,7 +1337,7 @@ test('クラスタリングの雛形の実験の中に作ったグループ分�
     await expect(summary.locator('tbody tr').nth(1)).toContainText('south (100 %)')
     await expect(summary.locator('tbody tr').nth(3)).toContainText('全体')
     const stability = page.getByRole('table', {
-      name: '学習のグループの安定性 (モデル, 比べる相手, 差)',
+      name: '学習のグループの安定性 (モデル、比べる相手、差)',
     })
     await expect(stability.locator('tbody tr').nth(2)).toContainText('+0.070')
     // 学習の表を渡さずに作った一式 (バージョン 9) は, 群の中心から遠い行の欄と絞る欄を持たない
@@ -1347,7 +1347,7 @@ test('クラスタリングの雛形の実験の中に作ったグループ分�
 
     // 群の代表の行: 群ごとに中心に近い 3 件 (結論のまま) と, 件数を変えて 5 件
     const representatives = page.getByRole('table', {
-      name: 'グループの代表の行 (グループごとに中心に近い順の行, 距離, グループの要約の列の値)',
+      name: 'グループの代表の行 (グループごとに中心に近い順の行、距離、グループの要約の列の値)',
     })
     await expect(representatives.locator('thead th')).toHaveText([
       'グループ',
@@ -1417,7 +1417,7 @@ test('クラスタリングの雛形の実験の中に作ったグループ分�
     const compared = page.getByRole('table')
     await expect(
       compared.getByRole('columnheader', {
-        name: 'グループの大きさ (件数, 割合, 学習のときの割合との差)',
+        name: 'グループの大きさ (件数、割合、学習のときの割合との差)',
       }),
     ).toBeVisible()
     await expect(
@@ -1575,7 +1575,7 @@ test('異常スコアの推論パッケージを場所で登録して推論し, 
     await expect(log.getByRole('row')).toHaveCount(3)
     await expect(log.getByRole('row').nth(1)).toContainText('異常')
     await expect(log.getByRole('row').nth(2)).toContainText('正常')
-    await expect(page.getByText('2 件のうち 2 件を確認しました', { exact: false })).toBeVisible()
+    await expect(page.getByText('2 件のうち 2 件を確認した', { exact: false })).toBeVisible()
     await expect(page.getByRole('heading', { name: /^意思決定/ })).toHaveCount(0)
   } finally {
     await page.request.delete(`/api/bundles/${bundle.id}`)
@@ -1869,7 +1869,7 @@ test('既製のモデルの推論パッケージをプレビューして作り, 
     // 結果の内訳, 表, 種類のカードは「詳しく」の中
     await openMore(page)
     await expect(page.getByText('4 件のうち 3 件を予測')).toBeVisible({ timeout: 30_000 })
-    await expect(page.getByText(/意思決定, 過去のデータでのバックテスト/)).toBeVisible()
+    await expect(page.getByText(/意思決定、過去のデータでのバックテスト/)).toBeVisible()
     await expect(page.getByRole('heading', { name: /^意思決定/ })).toHaveCount(0)
     const table = page.getByRole('table', { name: '予測と判断の表' })
     await expect(table.getByRole('row').filter({ hasText: 'a_red.png' })).toContainText('赤いもの')
@@ -1889,8 +1889,8 @@ test('検索の推論パッケージを場所で登録してクエリの写真�
     // 一式の画面: 既製のモデルの出どころと, 索引, 返す件数, 待ち時間の上限, 骨組みの評価, 問題の欄
     await page.goto(`/bundles/${bundle.id}`)
     await expect(page.getByText(/^登録した写真 9 枚の埋め込み/)).toBeVisible()
-    await expect(page.getByText('5,000 ms (ガードレール指標. 1 件のクエリあたり)')).toBeVisible()
-    await expect(page.getByText(/Recall@K 1\.000, NDCG@K 1\.000/)).toBeVisible()
+    await expect(page.getByText('5,000 ms (ガードレール指標。1 件のクエリあたり)')).toBeVisible()
+    await expect(page.getByText(/Recall@K 1\.000、NDCG@K 1\.000/)).toBeVisible()
     await expect(page.getByLabel(/^返す件数 K/)).toHaveValue('3')
     // 問題の欄を出し, つなぐまでは欄の既定が推論パッケージの値であることを書く
     await expect(page.getByText(/欄の既定は推論パッケージを作ったときの値です/)).toBeVisible()
@@ -1908,14 +1908,14 @@ test('検索の推論パッケージを場所で登録してクエリの写真�
     await expect(list.getByRole('img', { name: /^1 位の写真 red\// })).toBeVisible()
     await expect(list.getByRole('img', { name: /^1 位の写真 blue\// })).toBeVisible()
     await expect(list.getByRole('img')).toHaveCount(2 * 4)
-    await expect(list.getByText(/^並べられませんでした: \S/)).toBeVisible()
+    await expect(list.getByText(/^並べられなかった: \S/)).toBeVisible()
     // 縮小画像が読めて, 画面に出る (読み終わるまで待つ)
     const first = list.getByRole('img').first()
     await expect
       .poll(() => first.evaluate((image) => (image as HTMLImageElement).naturalWidth))
       .toBeGreaterThan(0)
-    await expect(page.getByText(/^中央値 [\d.]+ ms, 最大 [\d.]+ ms$/)).toBeVisible()
-    await expect(page.getByText('5,000 ms. 超えたクエリ 0 枚')).toBeVisible()
+    await expect(page.getByText(/^中央値 [\d.]+ ms、最大 [\d.]+ ms$/)).toBeVisible()
+    await expect(page.getByText('5,000 ms。超えたクエリ 0 枚')).toBeVisible()
 
     // 件数を 1 にすると問いごとに 1 枚
     await page.goto(`/bundles/${bundle.id}`)
@@ -1944,11 +1944,9 @@ test('既製の埋め込みのグループ分けの推論パッケージを場�
     await expect(page.getByRole('heading', { name: '商品の写真のグループ' })).toBeVisible()
     await expect(page.getByText('e2e の colors (重み V1)')).toBeVisible()
     await expect(page.getByText('グループの要約の列 (2)')).toBeVisible()
+    await expect(page.getByText(/^3 個 \(学習で 12 行を分けました。埋め込みの幅 3\)/)).toBeVisible()
     await expect(
-      page.getByText(/^3 個 \(学習で 12 行を分けました\. 埋め込みの幅 3\)/),
-    ).toBeVisible()
-    await expect(
-      page.getByRole('table', { name: '学習のグループの安定性 (モデル, 比べる相手, 差)' }),
+      page.getByRole('table', { name: '学習のグループの安定性 (モデル、比べる相手、差)' }),
     ).toContainText('0.960')
     await expect(page.getByRole('region', { name: '意思決定' })).toHaveCount(0)
     await expect(page.getByText(/雛形の成果物からコピーしてあります/)).toBeVisible()
@@ -1980,7 +1978,7 @@ test('既製の埋め込みのグループ分けの推論パッケージを場�
       page.getByText(/^学習のグループの安定性 \(種を変えて作り直す, 5 回\)/),
     ).toBeVisible()
     const summary = page.getByRole('table', {
-      name: 'グループの要約 (グループごとの件数, 割合, 安定性, 列の特徴と全体)',
+      name: 'グループの要約 (グループごとの件数、割合、安定性、列の特徴と全体)',
     })
     await expect(summary.locator('thead th')).toHaveText([
       'グループ',
@@ -1996,7 +1994,7 @@ test('既製の埋め込みのグループ分けの推論パッケージを場�
     await expect(summary.locator('tbody tr').nth(1)).toContainText('16.7%')
     await expect(summary.locator('tbody tr').nth(3)).toContainText('全体')
     const stability = page.getByRole('table', {
-      name: '学習のグループの安定性 (モデル, 比べる相手, 差)',
+      name: '学習のグループの安定性 (モデル、比べる相手、差)',
     })
     await expect(stability.locator('tbody tr').nth(2)).toContainText('+0.230')
     await expect(
@@ -2005,7 +2003,7 @@ test('既製の埋め込みのグループ分けの推論パッケージを場�
 
     // 群の代表の行は写真の縮小画像と場所を持つ
     const representatives = page.getByRole('table', {
-      name: 'グループの代表の行 (グループごとに中心に近い順の行, 距離, グループの要約の列の値)',
+      name: 'グループの代表の行 (グループごとに中心に近い順の行、距離、グループの要約の列の値)',
     })
     await expect(representatives.locator('thead th')).toHaveText([
       'グループ',
@@ -2054,7 +2052,7 @@ test('既製の埋め込みのグループ分けの推論パッケージを場�
     ).toBeVisible()
     await expect(page.getByText('中心から遠い行 1 行')).toBeVisible()
     const far = page.getByRole('table', {
-      name: 'グループの中心から遠い行 (グループごとの遠い行の件数と距離の上限, 全体)',
+      name: 'グループの中心から遠い行 (グループごとの遠い行の件数と距離の上限、全体)',
     })
     await expect(far.locator('thead th')).toHaveText([
       'グループ',

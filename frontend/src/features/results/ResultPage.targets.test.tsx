@@ -72,7 +72,7 @@ vi.mock('../../api/client', async () =>
 )
 
 describe('正解の列が複数の推論パッケージの結果', () => {
-  it('決め直しと理由の操作を隠し, 使えない理由を 1 文で出す', async () => {
+  it('決め直しと理由の操作を隠し、使えない理由を 1 文で出す', async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     render(
       <QueryClientProvider client={client}>

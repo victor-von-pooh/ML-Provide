@@ -61,7 +61,7 @@ const KINDS = {
       }
     },
     caption: '方策パッケージがある実験',
-    intro: '学習が方策パッケージ (policy. policy.json がある) を書き出した実験',
+    intro: '学習が方策パッケージ (policy。policy.json がある) を書き出した実験',
     checking: '方策パッケージを確認しています',
   },
 } as const
@@ -130,14 +130,14 @@ export function ExperimentsDialog({
   return (
     <Dialog title="実験の一覧から登録" onClose={onClose} busy={pending}>
       <p className="mb-3 text-xs text-ink-3">
-        問題の設定の段階で学習のプロジェクトを書き出した問題から, {config.intro}
-        を新しい順に並べます. 推論パッケージはコピーせずに, 場所だけを覚えます.
+        問題の設定の段階で学習のプロジェクトを書き出した問題から、{config.intro}
+        を新しい順に並べます。推論パッケージはコピーせずに、場所だけを覚えます。
       </p>
       {kind === 'bundle' && project !== null && chosen !== null && (
         <p className="mb-3 text-xs text-ink-3">
           選んだ問題 {chosen} の実験から登録した推論パッケージは登録と同時にその問題につなぎます
-          (つなぐと, 問題の設定を直したときに推論の段階が古いと判定されます).
-          他の問題の実験の推論パッケージは つながずに登録します.
+          (つなぐと、問題の設定を直したときに推論の段階が古いと判定されます)。他の問題の実験の推論パッケージは
+          つながずに登録します。
         </p>
       )}
       {project !== null && chosen !== null && (
@@ -147,7 +147,7 @@ export function ExperimentsDialog({
             checked={!filtering}
             onChange={(event) => setShowAll(event.target.checked)}
           />
-          全ての問題の実験を出す (出さなければ, 選んだ問題 {chosen}
+          全ての問題の実験を出す (出さなければ、選んだ問題 {chosen}
           の実験だけ)
         </label>
       )}
@@ -161,15 +161,14 @@ export function ExperimentsDialog({
       {listing.error && <ErrorBox error={listing.error} live={false} />}
       {data && data.experiments.length === 0 && filtering && (
         <p role="status" className="text-sm text-ink-2">
-          選んだ問題が記録した学習のプロジェクトに, 推論パッケージがある実験がありません.
-          全ての問題の実験を出すか, 「場所で登録」を使ってください. 先に学習することもできます.
+          選んだ問題が記録した学習のプロジェクトに、推論パッケージがある実験がありません。全ての問題の実験を出すか、「場所で登録」を使ってください。先に学習することもできます。
         </p>
       )}
       {data && data.experiments.length === 0 && !filtering && (
         <p role="status" className="text-sm text-ink-2">
-          推論パッケージがある実験がありません ({data.projects} 個の学習のプロジェクトを見ました).
-          問題の設定の段階で学習のプロジェクトを書き出して学習するか, 「場所で登録」を使います.
-          問題の設定の段階の保存先: <span className="font-mono text-xs">{data.problems}</span>
+          推論パッケージがある実験がありません ({data.projects}{' '}
+          個の学習のプロジェクトを見ました)。問題の設定の段階で学習のプロジェクトを書き出して学習するか、「場所で登録」を使います。問題の設定の段階の保存先:{' '}
+          <span className="font-mono text-xs">{data.problems}</span>
         </p>
       )}
       {data && data.experiments.length > 0 && (
@@ -239,7 +238,7 @@ export function ExperimentsDialog({
       )}
       {data?.truncated && (
         <p className="mt-2 text-xs text-warning-text">
-          実験が多いので, 一覧は途中までです. 他の推論パッケージは「場所で登録」で選びます.
+          実験が多いので、一覧は途中までです。他の推論パッケージは「場所で登録」で選びます。
         </p>
       )}
     </Dialog>

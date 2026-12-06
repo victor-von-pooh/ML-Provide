@@ -108,7 +108,7 @@ export function QiniChart({ name, curve }: { name: string; curve: QiniCurve }) {
   const tableId = useId()
   const [focus, setFocus] = useState<number | null>(null)
   const count = curve.fraction.length
-  if (count < 2) return <p className="text-sm text-ink-2">{name}の曲線の点が足りません</p>
+  if (count < 2) return <p className="text-sm text-ink-2">{name}の曲線の点が足りない。</p>
   const values = [...curve.qini, ...curve.random, 0]
   const low = Math.min(...values)
   const high = Math.max(...values)
@@ -184,7 +184,7 @@ export function QiniChart({ name, curve }: { name: string; curve: QiniCurve }) {
           className="w-full touch-none"
           role="img"
           tabIndex={0}
-          aria-label={`${name}の Qini の曲線. 全てに配ったときの増えた結果 ${formatValue(curve.qini[last])}. 値は下の表でも読めます`}
+          aria-label={`${name}の Qini の曲線。全てに配ったときの増えた結果 ${formatValue(curve.qini[last])}。値は下の表でも読める`}
           aria-describedby={tableId}
           onPointerMove={(event) =>
             pick(event.clientX, event.currentTarget.getBoundingClientRect())
@@ -368,7 +368,7 @@ export function UpliftEvaluationsView({
   if (entries.length === 0 && lines.length === 0)
     return (
       <p className="text-sm text-ink-2">
-        実験の評価が無いので, 効果の分布と上位の行を見て確かめます
+        実験の評価が無いので、効果の分布と上位の行を見て確かめる。
       </p>
     )
   return (
@@ -410,10 +410,9 @@ export function UpliftEvaluationsView({
           </table>
           <p className="mt-2 text-xs text-ink-3">
             全ての行の結果の差は分割の処置群の結果の平均 − 対照群の結果の平均
-            (誰にでも配ったときの効果) です. {topText(k)} の効果の差がこれより大きいほど,
-            効果の高い行を選べています. 全ての行の効果 (見積もり)
-            の平均は推論パッケージが見積もった効果の分割の平均で,
-            全ての行の結果の差に近いほど見積もりの大きさが合っています
+            (誰にでも配ったときの効果)。{topText(k)}{' '}
+            の効果の差がこれより大きいほど、効果の高い行を選べている。全ての行の効果 (見積もり)
+            の平均は推論パッケージが見積もった効果の分割の平均で、全ての行の結果の差に近いほど見積もりの大きさが合っている。
           </p>
         </div>
       )}
@@ -434,17 +433,19 @@ function MeasuredView({ measured }: { measured: UpliftMeasured }) {
     <div className="rounded-lg border border-line p-3 text-sm">
       <p className="font-medium">渡した表の処置と結果で数え直した評価</p>
       <p className="mt-1">
-        Qini の係数 <span className="tabular-nums font-semibold">{measured.qini.toFixed(3)}</span>,{' '}
+        Qini の係数 <span className="tabular-nums font-semibold">{measured.qini.toFixed(3)}</span>、
         {topText(measured.k)} の効果の差{' '}
-        <span className="tabular-nums font-semibold">{liftCell(measured.uplift_at_k, true)}</span>,
-        全ての行の結果の差 <span className="tabular-nums">{formatValue(measured.effect)}</span>{' '}
+        <span className="tabular-nums font-semibold">{liftCell(measured.uplift_at_k, true)}</span>
+        、全ての行の結果の差 <span className="tabular-nums">
+          {formatValue(measured.effect)}
+        </span>{' '}
         (処置群 {formatNumber(measured.treated)} 行 / 対照群 {formatNumber(measured.control)} 行
         {measured.excluded > 0 &&
-          `. 処置か結果を読めずに除いた行 ${formatNumber(measured.excluded)} 行`}
+          `。処置か結果を読めずに除いた行 ${formatNumber(measured.excluded)} 行`}
         )
       </p>
       <p className="mt-1 text-xs text-ink-3">
-        配る相手を無作為に分けた記録でだけ, 効果の確認になります
+        配る相手を無作為に分けた記録でだけ、効果の確認になる。
       </p>
     </div>
   )
@@ -474,8 +475,8 @@ function DistributionCard({ summary, k }: { summary: UpliftSummary; k: number | 
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <caption className="sr-only">
-            効果の分布 (新しい行と学習用の行の平均, 最小, 10 % 点, 中央, 90 % 点, 最大,
-            効果が正の行)
+            効果の分布 (新しい行と学習用の行の平均、最小、10 % 点、中央、90 %
+            点、最大、効果が正の行)
           </caption>
           <thead className="text-xs text-ink-3">
             <tr className="border-b border-line">
@@ -507,15 +508,15 @@ function DistributionCard({ summary, k }: { summary: UpliftSummary; k: number | 
           <>
             {' '}
             ({formatNumber(top.rows)} 行): 効果の平均{' '}
-            <span className="tabular-nums font-semibold">{formatValue(top.mean)}</span>,
-            最も低い効果 <span className="tabular-nums">{formatValue(top.lowest)}</span>
+            <span className="tabular-nums font-semibold">{formatValue(top.mean)}</span>
+            、最も低い効果 <span className="tabular-nums">{formatValue(top.lowest)}</span>
           </>
         ) : (
-          ': 行がありません'
+          ': 行がない'
         )}
       </p>
       <p className="mt-1 text-xs text-ink-3">
-        学習用の行の分布と大きく違えば, 新しい行は学習の記録と違う顧客かもしれません
+        学習用の行の分布と大きく違えば、新しい行は学習の記録と違う顧客かもしれない。
       </p>
     </Card>
   )
@@ -529,7 +530,7 @@ function TopRowsCard({ summary }: { summary: UpliftSummary }) {
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <caption className="sr-only">
-              効果の上位の行 (順位, 行の位置, 行の id, 効果, 処置したときとしないときの結果の予測)
+              効果の上位の行 (順位、行の位置、行の id、効果、処置したときとしないときの結果の予測)
             </caption>
             <thead className="text-xs text-ink-3">
               <tr className="border-b border-line">
@@ -558,7 +559,7 @@ function TopRowsCard({ summary }: { summary: UpliftSummary }) {
           </table>
         </div>
       ) : (
-        <p className="p-4 text-sm text-ink-2">効果を見積もった行がありません</p>
+        <p className="p-4 text-sm text-ink-2">効果を見積もった行がない。</p>
       )}
     </Card>
   )
@@ -599,7 +600,7 @@ function TreatedCard({ result }: { result: Result }) {
             </ul>
           </div>
         ) : (
-          <p className="text-sm text-ink-2">配らずに推論した結果なので, 配る行はありません</p>
+          <p className="text-sm text-ink-2">配らずに推論した結果なので、配る行はない。</p>
         )}
         <p className="text-xs text-ink-2">{UPLIFT_UNSUPPORTED}</p>
         {treat && (
@@ -612,8 +613,8 @@ function TreatedCard({ result }: { result: Result }) {
                 <div className="overflow-x-auto">
                   <table className="w-full text-sm">
                     <caption className="sr-only">
-                      配る行 (効果の高い順. 順位, 行の位置, 行の id, 効果,
-                      処置したときとしないときの結果の予測)
+                      配る行 (効果の高い順。順位、行の位置、行の
+                      id、効果、処置したときとしないときの結果の予測)
                     </caption>
                     <thead className="text-xs text-ink-3">
                       <tr className="border-b border-line">
@@ -664,7 +665,7 @@ function TreatedCard({ result }: { result: Result }) {
               </>
             ) : (
               !treated.error && (
-                <p className="text-sm text-ink-2">効果が正の行が無いので, 配る行はありません</p>
+                <p className="text-sm text-ink-2">効果が正の行が無いので、配る行はない。</p>
               )
             )}
           </>

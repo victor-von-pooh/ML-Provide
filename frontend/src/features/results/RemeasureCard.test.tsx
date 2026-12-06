@@ -54,12 +54,12 @@ function show(groupColumns: string[]) {
 describe('予測誤差の確認の分ける列', () => {
   beforeEach(() => remeasure.mockClear())
 
-  it('選んだ列を測り直しに渡し, 種類ごとの文を出す', async () => {
+  it('選んだ列を測り直しに渡し、種類ごとの文を出す', async () => {
     show(['shop', 'a'])
     const select = screen.getByLabelText(/予測誤差を分ける列/)
     // 分けない選択肢は「-」で, 欄の下の説明で分けないことを書く
     expect(within(select).getByRole('option', { name: '-' })).toBeInTheDocument()
-    expect(select).toHaveAccessibleDescription('分けずに, 全ての行を 1 つにまとめて測ります')
+    expect(select).toHaveAccessibleDescription('分けずに、全ての行を 1 つにまとめて測る。')
     fireEvent.change(select, { target: { value: 'shop' } })
     expect(select).not.toHaveAccessibleDescription()
     fireEvent.click(screen.getByRole('button', { name: '確認する' }))

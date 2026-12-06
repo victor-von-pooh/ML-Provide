@@ -46,7 +46,7 @@ describe('効果の欄と結果', () => {
     expect(treatSummary({ ...result, decision: blank })).toBeNull()
   })
 
-  it('K は推論パッケージからコピーした K, 無ければ結論の K, どちらも無ければ null', () => {
+  it('K は推論パッケージからコピーした K、無ければ結論の K、どちらも無ければ null', () => {
     const summary = { top_k: { k: 0.2, rows: 1, mean: 0, lowest: 0 } } as never
     const base = { kind: 'uplift' } as Result
     expect(resultK({ ...base, uplift: { k: 0.25, outcome: 'binary', curves: {} } }, summary)).toBe(
@@ -56,20 +56,20 @@ describe('効果の欄と結果', () => {
     expect(resultK(base, { top_k: null } as never)).toBeNull()
   })
 
-  it('効果の決め方の名前と, 入力の幅と出力の文 (S-learner は処置の列を足した幅と出力 1 つ)', () => {
+  it('効果の決め方の名前と、入力の幅と出力の文 (S-learner は処置の列を足した幅と出力 1 つ)', () => {
     expect(learnerText('s_learner')).toBe(
-      '処置の列を入力の終わりに足した 1 つの予測の差 (S-learner). 処置したときの予測は処置の列を 1 に, しないときの予測は 0 にして入力の終わりに足した 1 つの予測です',
+      '処置の列を入力の終わりに足した 1 つの予測の差 (S-learner)。処置したときの予測は処置の列を 1 に、しないときの予測は 0 にして入力の終わりに足した 1 つの予測です',
     )
-    expect(learnerText('t_learner')).toMatch(/^処置群と対照群の 2 つの予測の差 \(T-learner\)\. /)
+    expect(learnerText('t_learner')).toMatch(/^処置群と対照群の 2 つの予測の差 \(T-learner\)。/)
     expect(learnerText('x_learner')).toBe('x_learner')
     const base = { features: ['age', 'visits'], treatment: 'coupon', input: 'x' }
     const single = { ...base, learner: 's_learner', output: 'outcome' } as UpliftInfo
     expect(modelText(single)).toBe(
-      '入力 x の幅 3 (見積もりに使う列 2 と処置の列 coupon の 1. 処置の列には推論パッケージが 1 と 0 を入れます). 出力は結果の予測 outcome の 1 つで, 処置の列を 1 と 0 にして 2 回予測します',
+      '入力 x の幅 3 (見積もりに使う列 2 と処置の列 coupon の 1 列。処置の列には推論パッケージが 1 と 0 を入れます)。出力は結果の予測 outcome の 1 つで、処置の列を 1 と 0 にして 2 回予測します',
     )
     const pair = { ...base, learner: 't_learner', treated: 'treated', control: 'control' }
     expect(modelText(pair as UpliftInfo)).toBe(
-      '入力 x の幅 2 (見積もりに使う列. 処置の列は入れません). 出力は処置したときの予測 treated としないときの予測 control の 2 つです',
+      '入力 x の幅 2 (見積もりに使う列。処置の列は入れません)。出力は処置したときの予測 treated としないときの予測 control の 2 つです',
     )
   })
 
@@ -86,7 +86,7 @@ describe('効果の欄と結果', () => {
         positive: 0.89,
       }),
     ).toBe(
-      '行 200, 平均 0.36, 最小 -0.3, 10 % 点 -0.02, 中央 0.32, 90 % 点 0.83, 最大 0.97, 効果が正の行 89.0 %',
+      '行 200、平均 0.36、最小 -0.3、10 % 点 -0.02、中央 0.32、90 % 点 0.83、最大 0.97、効果が正の行 89.0 %',
     )
   })
 })

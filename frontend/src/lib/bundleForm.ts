@@ -12,7 +12,7 @@ export const TRAINED_ONLY_FORMS = ['table']
 /** モデルの入力の出どころの名前 (ML-Inference の inputs の source) */
 export const SOURCE_LABELS: Record<string, string> = {
   features: '表の列',
-  items: '中身 (画像, 文の番号などの配列)',
+  items: '中身 (画像、文の番号などの配列)',
   state: '手順の中身 (ノイズか番号の並び)',
   time: '手順の時刻',
 }
@@ -172,7 +172,7 @@ export function buildInputs(
     if (!name) {
       // 名前の無い行は送れない (使わない行は除く. 文は 1 つだけ)
       const problem =
-        'モデルの入力の名前 (モデルの定義の inputs の名前) を書いてください. 使わない行は × で除きます'
+        'モデルの入力の名前 (モデルの定義の inputs の名前) を書いてください。使わない行は × で除きます'
       if (!problems.includes(problem)) problems.push(problem)
       continue
     }
@@ -183,7 +183,7 @@ export function buildInputs(
       )
     if (!stepped && NOISE_SOURCES.includes(row.source))
       problems.push(
-        `入力 ${name} の出どころの手順の中身と時刻は繰り返しの手順を選んだ推論パッケージだけで使えます. 手順を選ぶか, 出どころを表の列か中身にしてください`,
+        `入力 ${name} の出どころの手順の中身と時刻は繰り返しの手順を選んだ推論パッケージだけで使えます。手順を選ぶか、出どころを表の列か中身にしてください`,
       )
     if (ids.some((value) => !isIntegerText(value)))
       problems.push(`入力 ${name} の足した番号は整数で書いてください`)
@@ -198,12 +198,12 @@ export function buildInputs(
 
 /** 引用符で始まるのに JSON の文字として読めない設定のエラーメッセージ */
 function quotedProblem(name: string): string {
-  return `手順の設定 ${name} は引用符で囲んだ全体を JSON の文字として書いてください (閉じた引用符の後ろに何も付けないでください. 中の " と \\ は \\" と \\\\)`
+  return `手順の設定 ${name} は引用符で囲んだ全体を JSON の文字として書いてください (閉じた引用符の後ろに何も付けないでください。中の " と \\ は \\" と \\\\)`
 }
 
 /** [ か { で始まるのに JSON の配列か辞書として読めない設定のエラーメッセージ */
 function nestedProblem(name: string): string {
-  return `手順の設定 ${name} は配列か辞書なら全体を JSON の決まりで書いてください ([1, 2] や {"a": 1}. 辞書の名前と文字は " で囲む). [ か { で始まる文字は "[a" のように引用符で囲みます`
+  return `手順の設定 ${name} は配列か辞書なら全体を JSON の決まりで書いてください ([1, 2] や {"a": 1}。辞書の名前と文字は " で囲む)。[ か { で始まる文字は "[a" のように引用符で囲みます`
 }
 
 /** 設定の値の文のエラー (無ければ空) */
@@ -292,7 +292,7 @@ export function buildOutputOptions(
   }
   if (needsShape && !(ARRAY_FORMS.includes(form) && fields.shape.trim()))
     problems.push(
-      'ノイズから始まる手順には, 配列の出力の形 (領域, 点群, ベクトル, 画像) と 1 件の形が必要です',
+      'ノイズから始まる手順には、配列の出力の形 (領域、点群、ベクトル、画像) と 1 件の形が必要です',
     )
   return { options: Object.keys(options).length > 0 ? options : null, problems }
 }

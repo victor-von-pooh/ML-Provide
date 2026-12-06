@@ -10,13 +10,13 @@ describe('shortPath', () => {
     expect(shortPath('/Users/alice/x', '/Users/alice/')).toBe('~/x')
   })
 
-  it('ホームでない場所は, 名前の形が似ていても縮めない', () => {
+  it('ホームでない場所は、名前の形が似ていても縮めない', () => {
     expect(shortPath('/home/datasets/x', '/home/runner')).toBe('/home/datasets/x')
     expect(shortPath('/Users/Shared/data', '/Users/alice')).toBe('/Users/Shared/data')
     expect(shortPath('/Users/alice2/x', '/Users/alice')).toBe('/Users/alice2/x')
   })
 
-  it('ホームを受け取るまでと受け取れないときは, 全体のパスのまま返す', () => {
+  it('ホームを受け取るまでと受け取れないときは、全体のパスのまま返す', () => {
     expect(shortPath('/Users/alice/x')).toBe('/Users/alice/x')
     expect(shortPath('/Users/alice/x', null)).toBe('/Users/alice/x')
     expect(shortPath('/Users/alice/x', '')).toBe('/Users/alice/x')
@@ -41,7 +41,7 @@ describe('shortPathsIn', () => {
     expect(shortPathsIn('場所 /Users/alice', '/Users/alice')).toBe('場所 ~')
   })
 
-  it('ホームでない場所は縮めず, ホームを受け取るまでは文のまま返す', () => {
+  it('ホームでない場所は縮めず、ホームを受け取るまでは文のまま返す', () => {
     expect(shortPathsIn('/home/datasets/x が無い', '/home/runner')).toBe('/home/datasets/x が無い')
     expect(shortPathsIn('/Users/alice2/x', '/Users/alice')).toBe('/Users/alice2/x')
     expect(shortPathsIn('/Users/alice/x')).toBe('/Users/alice/x')

@@ -21,7 +21,7 @@ const view = (wantOpen: boolean, problems: number) => (
 )
 
 describe('AutoDetails', () => {
-  it('エラーが 0 から 1 以上になると開き, 中の入力が見え, エラーが消えても閉じない', () => {
+  it('エラーが 0 から 1 以上になると開き、中の入力が見え、エラーが消えても閉じない', () => {
     const { rerender } = render(view(false, 0))
     expect(details().open).toBe(false)
     rerender(view(false, 1))
@@ -31,7 +31,7 @@ describe('AutoDetails', () => {
     expect(details().open).toBe(true)
   })
 
-  it('利用者の開き閉じをコピー, エラーが続く間は開き直さない', () => {
+  it('利用者の開き閉じをコピー、エラーが続く間は開き直さない', () => {
     const { rerender } = render(view(false, 1))
     toggle(false)
     rerender(view(false, 2))
@@ -42,7 +42,7 @@ describe('AutoDetails', () => {
     expect(details().open).toBe(true)
   })
 
-  it('wantOpen が真になると開き, 偽になっても閉じない', () => {
+  it('wantOpen が真になると開き、偽になっても閉じない', () => {
     const { rerender } = render(view(false, 0))
     rerender(view(true, 0))
     expect(details().open).toBe(true)

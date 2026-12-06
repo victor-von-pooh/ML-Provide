@@ -20,9 +20,9 @@ describe('役割と出力の形', () => {
     expect(isColumnOutput({ column_output: false })).toBe(false)
   })
 
-  it('正解が今の処理の出力なら, 超えられないと書く', () => {
+  it('正解が今の処理の出力なら、超えられないと書く', () => {
     expect(originNote({ kind: 'mask', origin: { type: 'process', name: '今の判定' } })).toBe(
-      '正解は 今の判定 の出力なので, 予測はその処理との一致までしか分からず, その処理を超えられません',
+      '正解は 今の判定 の出力なので、予測はその処理との一致までしか分からず、その処理を超えられません',
     )
     expect(originNote({ kind: 'mask', origin: { type: 'process' } })).toContain('今の処理 の出力')
     expect(originNote({ kind: 'column', origin: { type: 'annotation' } })).toBeNull()
@@ -59,7 +59,7 @@ describe('役割と出力の形', () => {
     expect(licenseText({ node: 'a', place: 'bundle' }).warn).toBe(true)
   })
 
-  it('バージョン 2 のデータセットの推論パッケージの領域は, 番号でなく領域の値ごとの名前', () => {
+  it('バージョン 2 のデータセットの推論パッケージの領域は、番号でなく領域の値ごとの名前', () => {
     const output = { form: 'mask', classes: ['background', 'circle', 'square'] }
     expect(outputDetails(output, [0, 128, 255])).toEqual([
       '値ごとの名前 0: background, 128: circle, 255: square',
@@ -86,7 +86,7 @@ describe('役割と出力の形', () => {
     expect(maskNames(undefined)).toEqual({})
   })
 
-  it('推論するデータの欄の名前は, バージョン 4 の推論パッケージなら入力の項目の種類から, 他は推論パッケージの種類から', () => {
+  it('推論するデータの欄の名前は、バージョン 4 の推論パッケージなら入力の項目の種類から、他は推論パッケージの種類から', () => {
     expect(sourceLabel('image')).toContain('画像のファイル')
     expect(sourceLabel('capture')).toContain('撮影のフォルダ')
     expect(sourceLabel('point_cloud')).toContain('点群のファイル')
@@ -98,14 +98,14 @@ describe('役割と出力の形', () => {
 describe('1 件ごとの前処理', () => {
   it('手順の名前と引数をかける順に並べる', () => {
     expect(stepsText([{ op: 'resize', width: 64, height: 48 }, { op: 'grayscale' }])).toBe(
-      'resize (width 64, height 48), grayscale',
+      'resize (width 64, height 48)、grayscale',
     )
     expect(stepsText([])).toBe('')
   })
 })
 
 describe('optionsText', () => {
-  it('名前と値を並べ, 入れ子と紛れる文字だけ引用符を付ける', () => {
+  it('名前と値を並べ、入れ子と紛れる文字だけ引用符を付ける', () => {
     expect(
       optionsText({
         eta: 0,
@@ -125,7 +125,7 @@ describe('optionsText', () => {
     )
   })
 
-  it('数, 真偽, null に見える文字に引用符を付け, 型の値と見分ける', () => {
+  it('数、真偽、null に見える文字に引用符を付け、型の値と見分ける', () => {
     const typed = [
       '0',
       '-1.5',
@@ -159,7 +159,7 @@ describe('optionsText', () => {
     )
   })
 
-  it('引用符や括弧で始まる文字にも引用符を付け, 普通の文字はそのまま', () => {
+  it('引用符や括弧で始まる文字にも引用符を付け、普通の文字はそのまま', () => {
     expect(optionsText({ a: '"x"', b: '[1]', c: '{}', d: "'q'" })).toBe(
       'a "\\"x\\"", b "[1]", c "{}", d "\'q\'"',
     )
@@ -180,16 +180,16 @@ describe('optionsText', () => {
 })
 
 describe('表の出力', () => {
-  it('推論パッケージの説明は列の数と符号化した行の幅, 列ごとの型の文', () => {
+  it('推論パッケージの説明は列の数と符号化した行の幅、列ごとの型の文', () => {
     const columns = [
       { name: 'x', type: 'number', mean: 10, std: 2, integer: false },
       { name: 'n', type: 'number', mean: 3, std: 1.5, integer: true },
       { name: 'color', type: 'category', categories: ['blue', 'green', 'red'] },
     ]
-    expect(outputDetails({ form: 'table', shape: [5], columns })).toEqual(['列 3, 1 件の幅 5'])
+    expect(outputDetails({ form: 'table', shape: [5], columns })).toEqual(['列 3、1 件の幅 5'])
     expect(columns.map(tableColumnText)).toEqual([
-      '数 (平均 10, 標準偏差 2)',
-      '整数 (平均 3, 標準偏差 1.5)',
+      '数 (平均 10、標準偏差 2)',
+      '整数 (平均 3、標準偏差 1.5)',
       '種類 (3 種類: blue, green, red)',
     ])
     // 種類の多い列は先頭の 10 個と残りの数. 結果に残した列は種類の数だけ
@@ -201,7 +201,7 @@ describe('表の出力', () => {
     expect(tableColumnText({ name: 'n', type: 'number', integer: true })).toBe('整数')
   })
 
-  it('結果の表は件の番号と種の後に列の符号化の順で, 判断の列を出さない', () => {
+  it('結果の表は件の番号と種の後に列の符号化の順で、判断の列を出さない', () => {
     const table = [
       { name: 'color', type: 'category', categories: 3 },
       { name: 'index', type: 'number', integer: true },

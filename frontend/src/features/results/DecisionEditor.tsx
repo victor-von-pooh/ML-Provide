@@ -30,8 +30,8 @@ export function DecisionEditor({
   if (types.length === 0) {
     return (
       <p className="text-xs text-ink-3">
-        この推論パッケージに使える意思決定の型はありません (量は回帰と予測, 選ぶと振り分けは 2
-        クラスの分類).
+        この推論パッケージに使える意思決定の型はない (量は回帰と予測、選ぶと振り分けは 2
+        クラスの分類)。
       </p>
     )
   }
@@ -60,7 +60,7 @@ export function DecisionEditor({
         </select>
         {!form.type && (
           <span id={`${idBase}-type-hint`} className="text-xs text-ink-3">
-            意思決定せず, 予測と結論だけを出します
+            意思決定せず、予測と結論だけを出す。
           </span>
         )}
       </div>
@@ -90,7 +90,7 @@ export function DecisionEditor({
               </select>
               {!form.positive && (
                 <p id={`${idBase}-positive-hint`} className="mt-1 text-xs text-ink-3">
-                  行動の対象にするクラスを選んでください
+                  行動の対象にするクラスを選ぶ。
                 </p>
               )}
             </div>
@@ -158,14 +158,14 @@ export function DecisionEditor({
               )}
               {item.choices && !item.optional && !form.values[item.key] && (
                 <p id={`${idBase}-${item.key}-hint`} className="mt-1 max-w-56 text-xs text-ink-3">
-                  選択肢から 1 つ選んでください (必要です)
+                  選択肢から 1 つ選ぶ (必須)。
                 </p>
               )}
               {item.key === 'current' && form.type === 'quantity' && form.baseline && (
                 <p id={`${idBase}-baseline`} className="mt-1 max-w-56 text-xs text-ink-3">
                   {activeBaseline(form)
-                    ? `空なので, 問題の今のやり方 (${baselineText(form.baseline)}) で比べます. `
-                    : `列を書いたので, 問題の今のやり方 (${baselineText(form.baseline)}) は使いません. `}
+                    ? `空なので、問題の今のやり方 (${baselineText(form.baseline)}) で比べる。`
+                    : `列を書いたので、問題の今のやり方 (${baselineText(form.baseline)}) は使わない。`}
                   {activeBaseline(form) && (
                     <button
                       type="button"

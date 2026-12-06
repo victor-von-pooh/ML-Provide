@@ -80,7 +80,7 @@ function renderPage() {
 }
 
 describe('方策パッケージの画面', () => {
-  it('空間と安全上の制約を出し, 観測から行動と安全上の制約の結果を出す', async () => {
+  it('空間と安全上の制約を出し、観測から行動と安全上の制約の結果を出す', async () => {
     renderPage()
     expect(await screen.findByText('番号 0 から 1 (2 通り)')).toBeInTheDocument()
     expect(screen.getByText('元の制御に戻す')).toBeInTheDocument()
@@ -98,7 +98,7 @@ describe('方策パッケージの画面', () => {
     expect(screen.getByText('観測の要素 0 が範囲の外 (2.5)')).toBeInTheDocument()
   })
 
-  it('観測を書き換えると前の結果を消し, 数でない観測は送らずにエラーを出す', async () => {
+  it('観測を書き換えると前の結果を消し、数でない観測は送らずにエラーを出す', async () => {
     renderPage()
     const field = await screen.findByLabelText(/^観測 \(/)
     fireEvent.click(screen.getByRole('button', { name: '行動を決める' }))
@@ -111,11 +111,11 @@ describe('方策パッケージの画面', () => {
     expect(act).not.toHaveBeenCalled()
   })
 
-  it('観測のファイルでまとめて決めると, 残した結果の画面に移る', async () => {
+  it('観測のファイルでまとめて決めると、残した結果の画面に移る', async () => {
     renderPage()
     const button = await screen.findByRole('button', { name: 'まとめて決める' })
     expect(button).toBeDisabled()
-    expect(await screen.findByText('まだ結果がありません.')).toBeInTheDocument()
+    expect(await screen.findByText('まだ結果がありません。')).toBeInTheDocument()
     fireEvent.change(screen.getByLabelText(/^観測のファイル \(/), {
       target: { value: ' /data/observations.csv ' },
     })

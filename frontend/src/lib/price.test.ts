@@ -35,7 +35,7 @@ describe('値段の推論パッケージの欄と言葉', () => {
     expect(parseCandidates(many).problem).toMatch(/20 個まで/)
   })
 
-  it('変える幅の上限は省けず, 0 以上の割合', () => {
+  it('変える幅の上限は省けず、0 以上の割合', () => {
     expect(parseMaxChange('0.1')).toEqual({ value: 0.1, problem: null })
     expect(parseMaxChange('0')).toEqual({ value: 0, problem: null })
     expect(parseMaxChange(' ').problem).toMatch(/省けません/)

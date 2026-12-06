@@ -77,7 +77,7 @@ const EXPERIMENTS: ExperimentList = {
       verdict: {
         level: 'bad',
         title: '比べる相手を明らかに下回りました',
-        text: 'テスト用の 12 行で正解率 41.7% (5/12). いつも「no」と答えるだけで 75.0% 当たります.',
+        text: 'テスト用の 12 行で正解率 41.7% (5/12)。いつも「no」と答えるだけで 75.0% 当たります。',
         chance: 'この差が偶然で起きる見込み: 50 回に 1 回ほど',
         reason: null,
         split: 'test',
@@ -97,7 +97,7 @@ const EXPERIMENTS: ExperimentList = {
       verdict: {
         level: 'unclear',
         title: '比べる相手と差があるとは言えません',
-        text: 'テスト用の 12 行のうち, いつも平均を返す場合より誤差が小さい行が 6 行, 大きい行が 6 行でした.',
+        text: 'テスト用の 12 行のうち、いつも平均を返す場合より誤差が小さい行が 6 行、大きい行が 6 行でした。',
         chance: 'この差は偶然でもよく起きます',
         reason: null,
         split: 'test',
@@ -220,7 +220,7 @@ async function settled(fetchMock: ReturnType<typeof stubApi>) {
 }
 
 describe('StageApp', () => {
-  it('学習が足りないときに, 学習・評価の段階を名指す文と, 押すと移るボタンを出す', async () => {
+  it('学習が足りないときに、学習・評価の段階を名指す文と、押すと移るボタンを出す', async () => {
     const fetchMock = stubApi(null, [], NEEDS_TRAIN)
     const onStageChange = vi.fn()
     renderStage({ project: 'aaaa', onStageChange, nextStage: null })
@@ -232,14 +232,14 @@ describe('StageApp', () => {
     expect(onStageChange).toHaveBeenCalledExactlyOnceWith('train')
   })
 
-  it('単独 (onStageChange が無い) では文だけを出し, ボタンは出さない', async () => {
+  it('単独 (onStageChange が無い) では文だけを出し、ボタンは出さない', async () => {
     stubApi(null, [], NEEDS_TRAIN)
     renderStage({ project: 'aaaa', embedded: false })
     expect(await screen.findByText(/学習・評価の段階で学習する/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '学習・評価の段階へ' })).not.toBeInTheDocument()
   })
 
-  it('緑のボタンは, 次にすること 1 つだけにする', async () => {
+  it('緑のボタンは、次にすること 1 つだけにする', async () => {
     // 緑のボタンは Button の primary (bg-primary-bg). ダイアログの外の画面で数える
     const greens = (container: HTMLElement) =>
       Array.from(container.querySelectorAll('button.bg-primary-bg')).map((b) => b.textContent)
@@ -267,7 +267,7 @@ describe('StageApp', () => {
     expect(screen.getByRole('button', { name: '学習の結果から作る' })).toBeEnabled()
   })
 
-  it('一覧は, 要点, ボタン, 詳しく, 右の補足の順に並べ, 状態をラベルで見せる', async () => {
+  it('一覧は、要点、ボタン、詳しく、右の補足の順に並べ、状態をラベルで見せる', async () => {
     stubApi(null, [BUNDLE, { ...BUNDLE, id: 'b2', name: '壊れた物', ok: false, error: '壊れた' }])
     renderStage()
     expect(await screen.findByText('登録した推論パッケージは 2 個。')).toBeInTheDocument()
@@ -284,7 +284,7 @@ describe('StageApp', () => {
     expect(screen.getByRole('complementary', { name: 'この画面の補足' })).toBeInTheDocument()
   })
 
-  it('進捗が学習の足りない状態でなければ, 応答を読み終えても出さない', async () => {
+  it('進捗が学習の足りない状態でなければ、応答を読み終えても出さない', async () => {
     const cases: (StageProgress | number)[] = [
       { state: 'none', summary: '', back: null },
       { state: 'blocked', summary: '', back: 'problem' },
@@ -302,7 +302,7 @@ describe('StageApp', () => {
     }
   })
 
-  it('project が無ければ進捗を読まず, 文も出さない', async () => {
+  it('project が無ければ進捗を読まず、文も出さない', async () => {
     const fetchMock = stubApi(null, [BUNDLE], NEEDS_TRAIN)
     renderStage({ project: null, onStageChange: vi.fn() })
     await screen.findByRole('link', { name: '解約の予測' })
@@ -312,7 +312,7 @@ describe('StageApp', () => {
     )
   })
 
-  it('推論パッケージを足したら進捗を読み直し, 文が消える', async () => {
+  it('推論パッケージを足したら進捗を読み直し、文が消える', async () => {
     let progress: StageProgress = NEEDS_TRAIN
     stubApi(null, [], () => progress)
     renderStage({ project: 'aaaa', onStageChange: vi.fn() })
@@ -324,7 +324,7 @@ describe('StageApp', () => {
     )
   })
 
-  it('API を全て apiBase の下に呼び, 経路を basename の下に置く', async () => {
+  it('API を全て apiBase の下に呼び、経路を basename の下に置く', async () => {
     const fetchMock = stubApi()
     renderStage()
     expect(await screen.findByRole('link', { name: '解約の予測' })).toHaveAttribute(
@@ -337,7 +337,7 @@ describe('StageApp', () => {
     for (const url of urls) expect(url.startsWith('/api/infer/')).toBe(true)
   })
 
-  it('embedded ではアプリの名前とライトモードとダークモードの切り替えを出さず, 左の欄の移動は出す', async () => {
+  it('embedded ではアプリの名前とライトモードとダークモードの切り替えを出さず、左の欄の移動は出す', async () => {
     stubApi()
     renderStage()
     await screen.findByRole('link', { name: '解約の予測' })
@@ -346,7 +346,7 @@ describe('StageApp', () => {
     expect(screen.getByRole('link', { name: '推論パッケージ' })).toBeInTheDocument()
   })
 
-  it('単独ではアプリの名前とライトモードとダークモードの切り替えを出し, 切り替えで html のクラスを書く', async () => {
+  it('単独ではアプリの名前とライトモードとダークモードの切り替えを出し、切り替えで html のクラスを書く', async () => {
     stubApi()
     renderStage({ embedded: false })
     expect(screen.getByText('ML-Provide')).toBeInTheDocument()
@@ -355,7 +355,7 @@ describe('StageApp', () => {
     expect(window.localStorage.getItem('theme')).toBe('dark')
   })
 
-  it('読むだけの明暗は html のクラスを書き換えず, ML-Studio の切り替えを読み直す', async () => {
+  it('読むだけの明暗は html のクラスを書き換えず、ML-Studio の切り替えを読み直す', async () => {
     function Shown() {
       return <p>{useTheme().theme}</p>
     }
@@ -372,7 +372,7 @@ describe('StageApp', () => {
     expect(await screen.findByText('light')).toBeInTheDocument()
   })
 
-  it('部品の範囲に data-stage-root を付け, ダイアログもその中に出す', async () => {
+  it('部品の範囲に data-stage-root を付け、ダイアログもその中に出す', async () => {
     stubApi()
     const { container } = renderStage()
     await screen.findByRole('link', { name: '解約の予測' })
@@ -383,7 +383,7 @@ describe('StageApp', () => {
     expect(root).toContainElement(await screen.findByRole('dialog'))
   })
 
-  it('project を渡すと, 実験の一覧をその問題の設定の実験に絞り, 外せる', async () => {
+  it('project を渡すと、実験の一覧をその問題の設定の実験に絞り、外せる', async () => {
     const fetchMock = stubApi()
     renderStage({ project: 'aaaa' })
     fireEvent.click(await screen.findByRole('button', { name: '実験の一覧から登録' }))
@@ -397,7 +397,7 @@ describe('StageApp', () => {
     expect(await within(dialog).findByText('run/2')).toBeInTheDocument()
   })
 
-  it('赤の実験は判定と「承知の上で登録する」を出し, 黄の実験は注意の見出しと数の文を添える', async () => {
+  it('赤の実験は判定と「承知の上で登録する」を出し、黄の実験は注意の見出しと数の文を添える', async () => {
     const fetchMock = stubApi()
     renderStage()
     fireEvent.click(await screen.findByRole('button', { name: '実験の一覧から登録' }))
@@ -408,7 +408,7 @@ describe('StageApp', () => {
     const bad = rows[1]!
     const unclear = rows[2]!
     expect(bad).toHaveTextContent('比べる相手を明らかに下回りました')
-    expect(bad).toHaveTextContent('いつも「no」と答えるだけで 75.0% 当たります.')
+    expect(bad).toHaveTextContent('いつも「no」と答えるだけで 75.0% 当たります。')
     expect(bad).toHaveTextContent('この差が偶然で起きる見込み: 50 回に 1 回ほど')
     expect(
       within(bad).queryByRole('button', { name: '解約の予測 (run/1) を登録' }),
@@ -431,7 +431,7 @@ describe('StageApp', () => {
     )
   })
 
-  it('project が null なら実験の一覧を絞らず, 絞りの欄も出さない', async () => {
+  it('project が null なら実験の一覧を絞らず、絞りの欄も出さない', async () => {
     stubApi()
     renderStage()
     fireEvent.click(await screen.findByRole('button', { name: '実験の一覧から登録' }))
@@ -441,7 +441,7 @@ describe('StageApp', () => {
     expect(within(dialog).queryByRole('checkbox')).not.toBeInTheDocument()
   })
 
-  it('project を渡すと, 推論パッケージの一覧をその問題をつないだ推論パッケージに絞り, 外せる', async () => {
+  it('project を渡すと、推論パッケージの一覧をその問題をつないだ推論パッケージに絞り、外せる', async () => {
     // 選んだ問題, 他の問題, 保存場所の外の問題かつないでいない一式
     stubApi(null, [
       { ...BUNDLE, id: 'b1', name: '推論パッケージ A', problem_id: 'aaaa' },
@@ -489,7 +489,7 @@ describe('StageApp', () => {
     expect(window.location.pathname).toBe('/infer')
   })
 
-  it('project が null なら推論パッケージの一覧を絞らず, 絞りの欄も出さない', async () => {
+  it('project が null なら推論パッケージの一覧を絞らず、絞りの欄も出さない', async () => {
     stubApi(null, [
       { ...BUNDLE, id: 'b1', name: '推論パッケージ A', problem_id: 'aaaa' },
       { ...BUNDLE, id: 'b3', name: '推論パッケージ C', problem_id: null },
@@ -502,7 +502,7 @@ describe('StageApp', () => {
     ).not.toBeInTheDocument()
   })
 
-  it('project を問題の設定の候補に渡し, 保存先の別の問題の設定をつなぐと知らせる', async () => {
+  it('project を問題の設定の候補に渡し、保存先の別の問題の設定をつなぐと知らせる', async () => {
     window.history.replaceState(null, '', '/infer/bundles/b1')
     const fetchMock = stubApi('bbbb')
     const { onProjectChange } = renderStage({ project: 'aaaa' })
@@ -517,7 +517,7 @@ describe('StageApp', () => {
     expect(onProjectChange).toHaveBeenCalledTimes(1)
   })
 
-  it('同じ識別子と, 保存先の外の問題の設定をつないだときは知らせない', async () => {
+  it('同じ識別子と、保存先の外の問題の設定をつないだときは知らせない', async () => {
     for (const linkedId of ['aaaa', null]) {
       window.history.replaceState(null, '', '/infer/bundles/b1')
       stubApi(linkedId)
@@ -529,7 +529,7 @@ describe('StageApp', () => {
     }
   })
 
-  it('推論パッケージを作る欄の下書きは, 外されるときと project が替わるときに待たずに下書きに書く', async () => {
+  it('推論パッケージを作る欄の下書きは、外されるときと project が替わるときに待たずに下書きに書く', async () => {
     stubApi()
     const view = renderStage({ project: 'aaaa' })
     fireEvent.click(await screen.findByRole('button', { name: '学習の結果から作る' }))
@@ -568,7 +568,7 @@ describe('StageApp', () => {
         ([i, init]) => String(i) === '/api/infer/bundles' && (init?.method ?? 'GET') === 'GET',
       ).length
 
-    it('問題 A の推論パッケージを問題 B を選んで開くと, 文と推論パッケージの一覧へのボタンを出す', async () => {
+    it('問題 A の推論パッケージを問題 B を選んで開くと、文と推論パッケージの一覧へのボタンを出す', async () => {
       window.history.replaceState(null, '', '/infer/bundles/b1')
       const fetchMock = stubApi(null, [{ ...BUNDLE, problem_id: 'aaaa', problem_ids: ['aaaa'] }])
       renderStage({ project: 'bbbb' })
@@ -594,7 +594,7 @@ describe('StageApp', () => {
       await waitFor(() => expect(screen.queryByText(MISMATCH)).toBeNull())
     })
 
-    it('project が無いときは出さず, 一覧も読まない', async () => {
+    it('project が無いときは出さず、一覧も読まない', async () => {
       window.history.replaceState(null, '', '/infer/bundles/b1')
       const fetchMock = stubApi(null, [{ ...BUNDLE, problem_id: 'aaaa' }])
       const view = renderStage({ project: null })
@@ -607,7 +607,7 @@ describe('StageApp', () => {
       expect(listCalls(fetchMock)).toBe(1)
     })
 
-    it('一覧を読み直せなかったときは, 出していた文を消す', async () => {
+    it('一覧を読み直せなかったときは、出していた文を消す', async () => {
       window.history.replaceState(null, '', '/infer/bundles/b1')
       let fail = false
       const base = stubApi(null, [{ ...BUNDLE, problem_id: 'aaaa' }])

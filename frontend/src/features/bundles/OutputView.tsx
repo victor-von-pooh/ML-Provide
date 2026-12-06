@@ -75,12 +75,12 @@ export function OutputView({
       <Row label="役割">{ROLE_LABELS[description.role ?? 'predict'] ?? description.role}</Row>
       <Row label="出力の形">
         {form ? (FORM_LABELS[form] ?? form) : '-'}
-        {details.length > 0 && <span className="text-ink-2"> ({details.join('. ')})</span>}
+        {details.length > 0 && <span className="text-ink-2"> ({details.join('。')})</span>}
         {!column && (
           <p className="text-xs text-ink-2">
-            列の出力でないので, 結論は件数だけです (結論の決め方と意思決定は使えません).{' '}
+            列の出力でないので、結論は件数だけです (結論の決め方と意思決定は使えません)。
             {form === 'table'
-              ? '作った表は結果の画面で見て, CSV で書き出せます'
+              ? '作った表は結果の画面で見て、CSV で書き出せます'
               : '1 件ごとの出力は結果の画面で見られます'}
           </p>
         )}
@@ -95,7 +95,7 @@ export function OutputView({
             ))}
           </ul>
           <p className="text-xs text-ink-3">
-            学習のときの列の並び. 推論の結果は件の番号, 種, 状態, 理由の後にこの順の列が並ぶ表です
+            学習のときの列の並び。推論の結果は件の番号、種、状態、理由の後にこの順の列が並ぶ表です
           </p>
         </Row>
       )}
@@ -112,13 +112,13 @@ export function OutputView({
             )}
           </>
         ) : (
-          '不明 (正解の無いデータセットか, 書いていません)'
+          '不明 (正解の無いデータセットか、書いていません)'
         )}
       </Row>
       <Row label="繰り返しの手順">
         {procedure ? (
           <span>
-            <span className="font-mono">{procedure.name}</span>, {procedure.steps} 回, 乱数の種{' '}
+            <span className="font-mono">{procedure.name}</span>、{procedure.steps} 回、乱数の種{' '}
             {procedure.seed}
             {procedure.options && Object.keys(procedure.options).length > 0 && (
               <span className="font-mono text-xs"> (設定: {optionsText(procedure.options)})</span>
@@ -137,8 +137,8 @@ export function OutputView({
               const license = licenseText(record)
               return (
                 <li key={record.node}>
-                  <span className="font-mono text-xs">{record.node}</span>: {placeText(record)}.
-                  ライセンス{' '}
+                  <span className="font-mono text-xs">{record.node}</span>: {placeText(record)}
+                  。ライセンス{' '}
                   <span className={license.warn ? 'text-warning-text' : undefined}>
                     {license.text}
                   </span>
@@ -150,7 +150,7 @@ export function OutputView({
         )}
         {sourced && !modelLoaded && (
           <p className="text-xs text-ink-3">
-            出どころから読む重みは推論のときに読み, 記録と同じかを確かめます (違えば警告を出します)
+            出どころから読む重みは推論のときに読み、記録と同じかを確かめます (違えば警告を出します)
           </p>
         )}
       </Row>

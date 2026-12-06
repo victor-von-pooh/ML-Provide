@@ -51,7 +51,7 @@ export function RulesEditor({
           {classes.length === 2 && (
             <fieldset>
               <legend className="mb-1 text-xs font-medium text-ink-2">
-                陽性のクラスと, 陽性とする確率 (見逃しを減らすなら低く)
+                陽性のクラスと、陽性とする確率 (見逃しを減らすなら低く)
               </legend>
               <div className="flex gap-2">
                 <label className="sr-only" htmlFor={`${idBase}-positive`}>
@@ -96,7 +96,7 @@ export function RulesEditor({
               </div>
               {!form.positive && (
                 <p id={`${idBase}-positive-hint`} className="mt-1 text-xs text-ink-3">
-                  陽性のクラスを選ばなければ, 確率の最も大きいクラスにします
+                  陽性のクラスを選ばなければ、確率の最も大きいクラスにする。
                 </p>
               )}
             </fieldset>
@@ -106,7 +106,7 @@ export function RulesEditor({
       {!classify && (
         <fieldset className="md:col-span-2">
           <legend className="mb-1 text-xs font-medium text-ink-2">
-            値の区分 (上限の小さい順. 値が上限より小さければその区分. 最後の区分は上限なし)
+            値の区分 (上限の小さい順。値が上限より小さければその区分。最後の区分は上限なし)
           </legend>
           <ul className="flex flex-col gap-1">
             {form.bands.map((band, index) => {
@@ -202,7 +202,7 @@ export function RulesEditor({
             </select>
             {!form.groupBy && (
               <p id={`${idBase}-group-hint`} className="mt-1 text-xs text-ink-3">
-                列を選ばなければ, まとめずに全体を出します
+                列を選ばなければ、まとめずに全体を出す。
               </p>
             )}
           </>
