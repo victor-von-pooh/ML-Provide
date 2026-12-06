@@ -18,8 +18,8 @@ describe('需要の推論パッケージの欄と言葉', () => {
     expect(parseCost('3', '品切れの損')).toEqual({ value: 3, problem: null })
     expect(parseCost(' 0.5 ', '品切れの損')).toEqual({ value: 0.5, problem: null })
     expect(parseCost('1e2', '品切れの損')).toEqual({ value: 100, problem: null })
-    expect(parseCost('', '品切れの損').problem).toBe('品切れの損を書いてください (省けません)')
-    expect(parseCost('abc', '売れ残りの損').problem).toBe('売れ残りの損は数で書いてください')
+    expect(parseCost('', '品切れの損').problem).toBe('品切れの損を書く (省けない)。')
+    expect(parseCost('abc', '売れ残りの損').problem).toBe('売れ残りの損は数で書く。')
     expect(parseCost('0', '売れ残りの損').problem).toMatch(/0 より大きい数/)
     expect(parseCost('-1', '売れ残りの損').problem).toMatch(/0 より大きい数/)
     expect(parseCost('1e400', '売れ残りの損').problem).toMatch(/0 より大きい数/)
@@ -28,10 +28,10 @@ describe('需要の推論パッケージの欄と言葉', () => {
   it('発注の数の上限を 0 以上の整数で読む', () => {
     expect(parseMaxOrder('60')).toEqual({ value: 60, problem: null })
     expect(parseMaxOrder('0')).toEqual({ value: 0, problem: null })
-    expect(parseMaxOrder('').problem).toMatch(/省けません/)
+    expect(parseMaxOrder('').problem).toMatch(/省けない/)
     expect(parseMaxOrder('2.5').problem).toMatch(/0 以上の整数/)
     expect(parseMaxOrder('-1').problem).toMatch(/0 以上の整数/)
-    expect(parseMaxOrder('99999999999999999999').problem).toMatch(/大きすぎます/)
+    expect(parseMaxOrder('99999999999999999999').problem).toMatch(/大きすぎる/)
   })
 
   it('水準 τ と、学んだ水準の範囲の外かを求める', () => {

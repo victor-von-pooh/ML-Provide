@@ -183,7 +183,7 @@ describe('効果の結果の画面', () => {
     // 結論に初めて出る言葉の説明
     const glossary = await screen.findByLabelText('言葉の説明')
     expect(glossary).toHaveTextContent(/効果は処置したとき .* \(確率の差\)/)
-    expect(glossary).toHaveTextContent('処置群は学習の記録で処置した行')
+    expect(glossary).toHaveTextContent('処置群は、学習の記録で処置した行')
     expect(glossary).toHaveTextContent('処置群と対照群の 2 つの予測の差 (T-learner)')
     expect(glossary).toHaveTextContent('Qini の曲線は')
     expect(glossary).toHaveTextContent('上位 30 % の効果の差')

@@ -8,15 +8,15 @@ import type {
 
 /** 群分けの一式で使えない機能 (出力が行ごとの群のため) */
 export const CLUSTER_UNSUPPORTED =
-  'この推論パッケージは行ごとに最も近いグループを出すので、結論はグループごとの件数と特徴です。結論の決め方と意思決定は数や種類を予測する推論パッケージで使うため、ここでは使えません'
+  'この推論パッケージは行ごとに最も近いグループを出すので、結論はグループごとの件数と特徴。結論の決め方と意思決定は、数や種類を予測する推論パッケージで使うため、ここでは使えない。'
 
 /** 群分けの一式の画面に問題の欄が無い理由 (学習した符号化器の一式) */
 export const CLUSTER_NO_PROBLEM =
-  '問題の欄はありません。グループの数とグループを作る列は推論パッケージを作るときに学習の実験からコピーしてあります'
+  '問題の欄はない。グループの数とグループを作る列は、推論パッケージを作るときに学習の実験からコピーした。'
 
 /** 既製の埋め込みの群分けの一式の画面に問題の欄が無い理由 */
 export const READY_CLUSTER_NO_PROBLEM =
-  '問題の欄はありません。グループの数とグループの中心は推論パッケージを作るときに雛形の成果物からコピーしてあります'
+  '問題の欄はない。グループの数とグループの中心は、推論パッケージを作るときに雛形の成果物からコピーした。'
 
 /** 群の要約の最後の行の名前 (ML-EDA と ML-Inference と同じ) */
 export const ALL_ROWS = '全体'
@@ -124,7 +124,7 @@ export function stabilityLines(stability: ClusterStability): StabilityLine[] {
     {
       key: 'silhouette',
       label: 'シルエット係数',
-      note: 'グループどうしの離れ方。-1 から 1 で、高いほど分かれています',
+      note: 'グループどうしの離れ方。-1 から 1 で、高いほど分かれている。',
       model: stability.silhouette,
       baseline: stability.silhouette_baseline,
       diff: stability.silhouette_diff,

@@ -25,7 +25,7 @@ export const MAX_CAPACITY = 1000
 
 /** 異常の度合いの一式で使えないものの文 */
 export const ANOMALY_UNSUPPORTED =
-  '異常スコアは確率ではないので、損得から回すしきい値は決めず、異常スコアの高い順に、人が確認する件数の上限まで人の確認に回します。判断の決め方を変えての出し直し、過去のデータで得と損を確認すること、予測誤差の測り直し、どの列が異常スコアを動かしたかの確認は使えません'
+  '異常スコアは確率ではないので、損得からしきい値を決めない。異常スコアの高い順に、確認する件数の上限まで人の確認に回す。判断の決め方を変えての出し直し、過去のデータで得と損を確認すること、予測誤差の測り直し、どの列が異常スコアを動かしたかの確認は使えない。'
 
 /** 確かめた人の名前を覚えるブラウザの鍵 */
 const REVIEWER_KEY = 'ml-provide:reviewer'
@@ -34,7 +34,7 @@ const REVIEWER_KEY = 'ml-provide:reviewer'
 export function capacityProblem(text: string): string | null {
   const value = text.trim()
   if (!/^\d+$/.test(value) || Number(value) < 1 || Number(value) > MAX_CAPACITY)
-    return `人の確認に回す件数の上限は 1 から ${MAX_CAPACITY} の整数で書いてください`
+    return `人の確認に回す件数の上限は 1 から ${MAX_CAPACITY} の整数で書く。`
   return null
 }
 
@@ -73,8 +73,8 @@ export function saveReviewer(name: string): void {
 
 /** 確かめた人の名前の欄のエラー (無ければ null. 空と改行は ML-Inference も断る) */
 export function reviewerProblem(name: string): string | null {
-  if (!name.trim()) return '確認した人の名前を書いてください'
-  if (name.trim().length > 80) return '確認した人の名前は 80 文字までにしてください'
+  if (!name.trim()) return '確認した人の名前を書く。'
+  if (name.trim().length > 80) return '確認した人の名前は 80 文字までにする。'
   return null
 }
 

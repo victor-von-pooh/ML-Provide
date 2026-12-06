@@ -5,11 +5,11 @@ export const MAX_RANK_K = 1000
 
 /** ランキングの一式で使えない機能 (出力が利用者ごとの品物の一覧のため) */
 export const RANK_UNSUPPORTED =
-  'この推論パッケージは利用者ごとのアイテムの一覧を出すので、結論は並べた利用者の人数だけです。結論の決め方と意思決定は数や種類を予測する推論パッケージで使うため、ここでは使えません'
+  'この推論パッケージは利用者ごとのアイテムの一覧を出すので、結論は並べた利用者の人数だけ。結論の決め方と意思決定は、数や種類を予測する推論パッケージで使うため、ここでは使えない。'
 
 /** ランキングの一式の画面に問題の欄が無い理由 */
 export const RANK_NO_PROBLEM =
-  '問題の欄はありません。並べる件数と反応の表の列は推論パッケージを作るときに問題からコピーしてあります'
+  '問題の欄はない。並べる件数と反応の表の列は、推論パッケージを作るときに問題からコピーした。'
 
 /** 並べた品物の表の見出しの日本語の名前 (CSV の見出しは英字のまま) */
 export const RANK_HEADINGS: Record<string, string> = {
@@ -56,7 +56,7 @@ export function rankKProblem(text: string): string | null {
   if (!value) return null
   const number = Number(value)
   if (!/^\d+$/.test(value) || number < 1 || number > MAX_RANK_K)
-    return `並べる件数は 1 から ${MAX_RANK_K.toLocaleString()} の整数で書いてください`
+    return `並べる件数は 1 から ${MAX_RANK_K.toLocaleString()} の整数で書く。`
   return null
 }
 
@@ -70,8 +70,8 @@ export function rankColumnsText(columns: RankColumns): string {
 /** 反応の表のどの行を反応とするかの文 */
 export function reactionRuleText(columns: RankColumns): string {
   return columns.reaction
-    ? `${columns.reaction} が 0 より大きい行を反応とします`
-    : '全ての行を反応とします'
+    ? `${columns.reaction} が 0 より大きい行を反応とする。`
+    : '全ての行を反応とする。'
 }
 
 /** 0 から 1 の評価の値を小数 3 桁で */
@@ -81,4 +81,4 @@ export function metricText(value: number): string {
 
 /** 検索の結果で使えない機能の説明 */
 export const SEARCH_UNSUPPORTED =
-  '検索の結果はクエリの写真ごとの近い写真の一覧なので、結論の決め方、意思決定の編集、バックテスト、予測誤差の確認、列の重要度は使えません'
+  '検索の結果はクエリの写真ごとの近い写真の一覧なので、結論の決め方、意思決定の編集、バックテスト、予測誤差の確認、列の重要度は使えない。'

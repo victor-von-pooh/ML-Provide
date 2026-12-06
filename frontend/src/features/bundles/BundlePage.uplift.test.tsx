@@ -199,12 +199,12 @@ describe('効果の推論パッケージの画面', () => {
     expect(
       screen.getAllByText(/処置したとき \(クーポンを配るなど\) の結果の予測/).length,
     ).toBeGreaterThan(0)
-    expect(screen.getAllByText(/処置群は学習の記録で処置した行/).length).toBeGreaterThan(0)
+    expect(screen.getAllByText(/処置群は、学習の記録で処置した行/).length).toBeGreaterThan(0)
     expect(screen.getByText('age, visits')).toBeInTheDocument()
     expect(screen.getByText('coupon')).toBeInTheDocument()
     expect(screen.getByText(/8 件 \(実験の評価は上位 30 %\)/)).toBeInTheDocument()
     expect(screen.getByText(/効果が正の行 89.0 %/)).toBeInTheDocument()
-    expect(screen.getByText(/100.0 % が実験の効果と合います/)).toBeInTheDocument()
+    expect(screen.getByText(/100.0 % が実験の効果と合う/)).toBeInTheDocument()
     expect(screen.queryByText('モデルの入力')).not.toBeInTheDocument()
     expect(screen.queryByText('読み込み')).not.toBeInTheDocument()
     expect(screen.queryByText(/学習に使う列/)).not.toBeInTheDocument()
@@ -226,7 +226,7 @@ describe('効果の推論パッケージの画面', () => {
     expect(screen.getByLabelText(/^配る数の上限/)).toHaveValue(8)
     expect(screen.queryByRole('region', { name: '意思決定' })).not.toBeInTheDocument()
     expect(screen.queryByRole('region', { name: '結論の決め方' })).not.toBeInTheDocument()
-    expect(screen.queryByText(/結論は推論した件数だけです/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/結論は推論した件数だけ/)).not.toBeInTheDocument()
     expect(bundleProblem).not.toHaveBeenCalled()
   })
 

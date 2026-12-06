@@ -185,7 +185,7 @@ describe('需要の結果の画面', () => {
     expect(glossary).toHaveTextContent('先の 7 日')
     expect(glossary).toHaveTextContent('在庫の数の列 stock')
     expect(glossary).toHaveTextContent('前の 7 日に販売数の合計')
-    expect(glossary).toHaveTextContent('実際の損は発注の後の販売数で確かめて')
+    expect(glossary).toHaveTextContent('実際の損は、発注後の販売数で確認する')
 
     // 見込みの損の比べと上限に到達した商品
     expect(screen.getByText('水準 τ', { selector: 'dt.text-ink-2' }).nextSibling).toHaveTextContent(

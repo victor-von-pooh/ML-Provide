@@ -102,15 +102,15 @@ describe('ランキングの推論パッケージの画面', () => {
     expect(await screen.findByText(/利用者 4 人とアイテム 6 件/)).toBeInTheDocument()
     expect(screen.getByText('3 件 (問題の件数)')).toBeInTheDocument()
     expect(screen.getByText('利用者 member、アイテム item_id、反応の強さ qty')).toBeInTheDocument()
-    expect(screen.getByText(/qty が 0 より大きい行を反応とします/)).toBeInTheDocument()
+    expect(screen.getByText(/qty が 0 より大きい行を反応とする。/)).toBeInTheDocument()
     expect(screen.queryByText('モデルの入力')).not.toBeInTheDocument()
     expect(screen.queryByText('読み込み')).not.toBeInTheDocument()
     // 件数の既定は一式の rank.k
     expect(screen.getByLabelText(/^並べる件数 K/)).toHaveValue(3)
     expect(
-      screen.getByText(/数や種類を予測する推論パッケージで使うため、ここでは使えません/),
+      screen.getByText(/数や種類を予測する推論パッケージで使うため、ここでは使えない/),
     ).toBeVisible()
-    expect(screen.getByText(/問題の欄はありません/)).toBeVisible()
+    expect(screen.getByText(/問題の欄はない/)).toBeVisible()
     expect(screen.queryByRole('region', { name: '意思決定' })).not.toBeInTheDocument()
     expect(screen.queryByRole('region', { name: '結論の決め方' })).not.toBeInTheDocument()
     // 問題の設定は読まない
@@ -130,13 +130,13 @@ describe('ランキングの推論パッケージの画面', () => {
     // 件数のエラーと, 除くのに表が無いエラー
     const k = screen.getByLabelText(/^並べる件数 K/)
     fireEvent.change(k, { target: { value: '0' } })
-    expect(k).toHaveAccessibleDescription('並べる件数は 1 から 1,000 の整数で書いてください')
+    expect(k).toHaveAccessibleDescription('並べる件数は 1 から 1,000 の整数で書く。')
     expect(k).toHaveAttribute('aria-invalid', 'true')
     fireEvent.change(screen.getByLabelText(/^並べる件数 K/), { target: { value: '2' } })
     fireEvent.click(screen.getByLabelText('前に反応したアイテムを除く'))
     // 欄にまたがるエラーは, 押せないボタンの説明として読ませる
     expect(submit).toHaveAccessibleDescription(
-      expect.stringContaining('前に反応したアイテムの表を選んでください'),
+      expect.stringContaining('前に反応したアイテムの表を選ぶ'),
     )
     expect(submit).toBeDisabled()
     fireEvent.change(screen.getByLabelText(/^前に反応したアイテムの表/), {

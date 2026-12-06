@@ -146,7 +146,7 @@ describe('元のデータセットのテスト用の分割', () => {
     }
     show()
     expect(
-      await screen.findByText(/テスト用の分割は選べません: 学習のデータセットにテスト用の分割/),
+      await screen.findByText(/テスト用の分割は選べない: 学習のデータセットにテスト用の分割/),
     ).toBeInTheDocument()
     expect(screen.queryByRole('radio', { name: '元のデータセットのテスト用の分割' })).toBeNull()
     expect(screen.getByLabelText(/推論するデータ \(/)).toBeInTheDocument()

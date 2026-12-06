@@ -105,7 +105,7 @@ describe('異常スコアの推論パッケージの画面', () => {
     expect(screen.getByText('standardize')).toBeInTheDocument()
     expect(screen.getByText(/1 回に 3 件/)).toBeInTheDocument()
     expect(screen.getByText(/99 % 点 3.39/)).toBeInTheDocument()
-    expect(screen.getByText(/100.0 % が実験の異常スコアと合います/)).toBeInTheDocument()
+    expect(screen.getByText(/100.0 % が実験の異常スコアと合う/)).toBeInTheDocument()
     expect(screen.queryByText('モデルの入力')).not.toBeInTheDocument()
     expect(screen.queryByText('読み込み')).not.toBeInTheDocument()
     expect(screen.queryByText(/学習に使う列/)).not.toBeInTheDocument()
@@ -121,7 +121,7 @@ describe('異常スコアの推論パッケージの画面', () => {
     expect(screen.getByLabelText(/^人の確認に回す件数の上限/)).toHaveValue(3)
     expect(screen.queryByRole('region', { name: '意思決定' })).not.toBeInTheDocument()
     expect(screen.queryByRole('region', { name: '結論の決め方' })).not.toBeInTheDocument()
-    expect(screen.queryByText(/結論は推論した件数だけです/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/結論は推論した件数だけ/)).not.toBeInTheDocument()
     expect(bundleProblem).not.toHaveBeenCalled()
   })
 

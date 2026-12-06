@@ -139,7 +139,7 @@ describe('既製のモデルの推論パッケージの画面', () => {
     expect(await screen.findByRole('note', { name: 'ライセンスの警告' })).toHaveTextContent(
       'ライセンス: 不明 (情報: torchvision)',
     )
-    expect(screen.getByText(/保存場所にありません/)).toBeInTheDocument()
+    expect(screen.getByText(/保存場所にない/)).toBeInTheDocument()
     expect(screen.getByText(/ほか 990 種類/)).toBeInTheDocument()
     expect(await screen.findByLabelText(/推論する画像/)).toBeInTheDocument()
     expect(screen.getByText(/意思決定、過去のデータでのバックテスト/)).toBeInTheDocument()

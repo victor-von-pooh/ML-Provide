@@ -72,7 +72,7 @@ describe('正解の列が複数の推論パッケージの画面', () => {
       </QueryClientProvider>,
     )
     expect(
-      await screen.findByText(/2 つの値 \(降水量、平均気温\) をまとめて予測します。/),
+      await screen.findByText(/2 つの値 \(降水量、平均気温\) をまとめて予測する。/),
     ).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: '意思決定' })).not.toBeInTheDocument()
     expect(screen.queryByRole('region', { name: '結論の決め方' })).not.toBeInTheDocument()

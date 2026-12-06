@@ -577,7 +577,7 @@ describe('段階の物が変わったときの onProgressChange', () => {
     renderIn(<BundlesPage />, '/', '/', 'aaaa')
     fireEvent.click(await screen.findByRole('button', { name: '実験の一覧から登録' }))
     fireEvent.click(await screen.findByRole('button', { name: '解約の予測 (run/1) を登録' }))
-    expect(await screen.findByText(/つながずに登録しました: 推論に渡せません/)).toBeInTheDocument()
+    expect(await screen.findByText(/つながずに登録した: 推論に渡せません/)).toBeInTheDocument()
     expect(screen.queryByText(/につなぎました/)).toBeNull()
   })
 

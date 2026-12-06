@@ -146,7 +146,7 @@ test('図形の領域の見本で, 見本の新しい画像の領域を値の名
   await page.getByRole('link', { name: '見本: 図形の領域 (画像の領域の分割)' }).click()
   await expect(page.getByText(/値ごとの名前 0: 背景, 1: 円, 2: 四角/)).toBeVisible()
   await expect(
-    page.getByText(/この推論パッケージの出力は領域なので、結論は推論した件数だけです/),
+    page.getByText(/この推論パッケージの出力は領域なので、結論は推論した件数だけ。/),
   ).toBeVisible()
   await expect(page.getByRole('button', { name: /見本の過去のデータ/ })).toHaveCount(0)
   await page
@@ -285,7 +285,7 @@ test('解約の見本の過去のデータで, 予測誤差を確かめて推論
 }) => {
   await page.goto('/')
   await page.getByRole('link', { name: '見本: 解約の予測 (表の分類)' }).click()
-  await expect(page.getByText(/検証用の分割 の [\d,]+ 行で測りました/)).toBeVisible()
+  await expect(page.getByText(/検証用の分割 の [\d,]+ 行で測った/)).toBeVisible()
   await page.getByRole('button', { name: /見本の過去のデータ/ }).click()
   await page.getByRole('button', { name: '推論する' }).click()
   await expect(page.getByText('300 件のうち 10 件を選ぶ', { exact: true })).toBeVisible({
@@ -318,10 +318,10 @@ test('解約の見本の過去のデータで, 予測誤差を確かめて推論
 
   // 一式の画面で, 作ったときの記録に戻す
   await page.getByRole('link', { name: '見本: 解約の予測 (表の分類)' }).first().click()
-  await expect(page.getByText(/測り直した実績 \(.+\) の 300 行で測りました/)).toBeVisible()
+  await expect(page.getByText(/測り直した実績 \(.+\) の 300 行で測った/)).toBeVisible()
   page.once('dialog', (dialog) => dialog.accept())
   await page.getByRole('button', { name: '予測誤差を作ったときの記録に戻す' }).click()
-  await expect(page.getByText(/検証用の分割 の [\d,]+ 行で測りました/)).toBeVisible({
+  await expect(page.getByText(/検証用の分割 の [\d,]+ 行で測った/)).toBeVisible({
     timeout: 30_000,
   })
   await expect(page.getByRole('button', { name: '予測誤差を作ったときの記録に戻す' })).toHaveCount(
@@ -483,7 +483,7 @@ test('バージョン 3 の領域の推論パッケージは, 結論の決め方
       'その処理を超えられません',
     )
     await expect(
-      page.getByText(/この推論パッケージの出力は領域なので、結論は推論した件数だけです/),
+      page.getByText(/この推論パッケージの出力は領域なので、結論は推論した件数だけ。/),
     ).toBeVisible()
     await expect(page.getByRole('region', { name: '結論の決め方' })).toHaveCount(0)
     await expect(page.getByRole('region', { name: '意思決定' })).toHaveCount(0)
@@ -1299,7 +1299,7 @@ test('クラスタリングの雛形の実験の中に作ったグループ分�
   const id = new URL(page.url()).pathname.split('/').pop() ?? ''
   try {
     await expect(page.getByText('spend, visits, region', { exact: true })).toBeVisible()
-    await expect(page.getByText(/3 個 \(学習で 60 行を分けました/)).toBeVisible()
+    await expect(page.getByText(/3 個 \(学習で 60 行を分けた/)).toBeVisible()
     await expect(
       page.getByRole('table', { name: '学習のグループの安定性 (モデル、比べる相手、差)' }),
     ).toContainText('0.970')
@@ -1859,7 +1859,7 @@ test('既製のモデルの推論パッケージをプレビューして作り, 
     await expect(page.getByRole('note', { name: 'ライセンスの警告' })).toBeVisible()
     await expect(page.getByText(/e2e の colors \(重み V1\)/)).toBeVisible()
     await expect(page.getByText(/e2e-colors-0123abcd\.pth/)).toBeVisible()
-    await expect(page.getByText(/保存場所にありません/)).toBeVisible()
+    await expect(page.getByText(/保存場所にない/)).toBeVisible()
     await expect(page.getByRole('region', { name: '意思決定' })).toHaveCount(0)
     await expect(page.getByText(/作り方が既製のモデルをそのままの問題/)).toBeVisible()
 
@@ -1944,12 +1944,12 @@ test('既製の埋め込みのグループ分けの推論パッケージを場�
     await expect(page.getByRole('heading', { name: '商品の写真のグループ' })).toBeVisible()
     await expect(page.getByText('e2e の colors (重み V1)')).toBeVisible()
     await expect(page.getByText('グループの要約の列 (2)')).toBeVisible()
-    await expect(page.getByText(/^3 個 \(学習で 12 行を分けました。埋め込みの幅 3\)/)).toBeVisible()
+    await expect(page.getByText(/^3 個 \(学習で 12 行を分けた。埋め込みの幅 3\)/)).toBeVisible()
     await expect(
       page.getByRole('table', { name: '学習のグループの安定性 (モデル、比べる相手、差)' }),
     ).toContainText('0.960')
     await expect(page.getByRole('region', { name: '意思決定' })).toHaveCount(0)
-    await expect(page.getByText(/雛形の成果物からコピーしてあります/)).toBeVisible()
+    await expect(page.getByText(/雛形の成果物からコピーした/)).toBeVisible()
     // 群に分けた写真を渡して作った一式 (バージョン 17) は遠い行の上限を持つ
     await expect(page.getByText('遠い行の上限')).toBeVisible()
     await expect(
