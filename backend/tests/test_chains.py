@@ -1,3 +1,4 @@
+import json
 import shutil
 from pathlib import Path
 from typing import Any
@@ -404,6 +405,53 @@ def test_predict_chain(
         refused = client.post(f"/api/results/{view['id']}/{path}", json={})
         assert refused.status_code == 400
         assert "段をつないだ結果" in refused.json()["detail"]
+
+
+def test_list_results_chain(
+    client: TestClient, chained: dict[str, Any], tmp_path: Path  # noqa: F811
+) -> None:
+    """
+    結果の一覧が, 段をつないだ結果では詳細と同じ chain を返し, 最後の段の
+    一式を単独で使った結果では null を返すことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    chained: dict[str, Any]
+        段に分けた問題と段ごとの一式
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    source = tmp_path / "new.csv"
+    pd.read_csv(chained["csv"]).head(5).to_csv(source, index=False)
+    bundles = {"天気": chained["weather"], "傘": chained["umbrella"]}
+    chain = client.post(f"/api/chains/{PROBLEM_ID}/predict", json={
+        "bundles": bundles, "source": str(source),
+    })
+    assert chain.status_code == 201, chain.text
+    single = client.post(
+        f"/api/bundles/{chained['umbrella']}/predict",
+        json={"source": str(source)},
+    )
+    assert single.status_code == 201, single.text
+
+    # 同じ一式で絞っても, 段をつないだ結果を見分けられる
+    listed = client.get(
+        "/api/results", params={"bundle": chained["umbrella"]}
+    ).json()
+    by_id = {item["id"]: item for item in listed}
+    assert set(by_id) == {chain.json()["id"], single.json()["id"]}
+    detail = client.get(f"/api/results/{chain.json()['id']}").json()
+    assert by_id[chain.json()["id"]]["chain"] == detail["chain"]
+    assert detail["chain"]["final"] == "傘"
+    assert by_id[single.json()["id"]]["chain"] is None
+    # 手元の場所は入れない
+    assert str(tmp_path) not in json.dumps(by_id[chain.json()["id"]]["chain"])
 
 
 def test_predict_chain_missing(
