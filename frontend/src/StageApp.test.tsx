@@ -506,7 +506,7 @@ describe('StageApp', () => {
     window.history.replaceState(null, '', '/infer/bundles/b1')
     const fetchMock = stubApi('bbbb')
     const { onProjectChange } = renderStage({ project: 'aaaa' })
-    expect(await screen.findByText(/選んだ問題を候補にしました/)).toBeVisible()
+    expect(await screen.findByText(/選んだ問題を候補にした。/)).toBeVisible()
     const asked = fetchMock.mock.calls.map(([input]) => String(input))
     expect(asked).toContain('/api/infer/bundles/b1/problem?project=aaaa')
     fireEvent.click(screen.getByRole('button', { name: 'これをつなぐ' }))
@@ -523,7 +523,9 @@ describe('StageApp', () => {
       stubApi(linkedId)
       const { onProjectChange, unmount } = renderStage({ project: 'aaaa' })
       fireEvent.click(await screen.findByRole('button', { name: 'これをつなぐ' }))
-      expect(await screen.findByText(/つなぎました/)).toBeInTheDocument()
+      expect(
+        await screen.findByText(/^つないだ。推論の意思決定と結論の決め方の既定を読み込み直した。$/),
+      ).toBeInTheDocument()
       expect(onProjectChange).not.toHaveBeenCalled()
       unmount()
     }

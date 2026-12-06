@@ -568,7 +568,7 @@ describe('段階の物が変わったときの onProgressChange', () => {
   it('つないでいない推論パッケージの画面は、つなぐまで古さを判定しないことを書く', async () => {
     renderIn(<BundlePage />, '/bundles/:id', '/bundles/b1')
     expect(
-      await screen.findByText(/つなぐまでは、問題の設定を直しても推論の段階が古いと判定されません/),
+      await screen.findByText(/つなぐまでは、問題の設定を直しても推論の段階が古いと判定されない。/),
     ).toBeInTheDocument()
   })
 
