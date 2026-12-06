@@ -6,7 +6,13 @@ import yaml
 from fastapi.testclient import TestClient
 from test_api import client, create, write_project  # noqa: F401
 
-from ml_provide.briefs import brief_of, percent_text, safe_brief, value_text
+from ml_provide.briefs import (
+    brief_of,
+    percent_text,
+    safe_brief,
+    short_text,
+    value_text,
+)
 
 # 図形の写真の仕分け (40 行のうち 34 行を四角と予測した分類の結果)
 SORTING: dict[str, Any] = {
@@ -274,8 +280,8 @@ def test_amount_brief() -> None:
             "いつも正解の平均を答えると、ずれの平均は 165.18 になる。",
             "いつも平均を答えるより、ずれが小さい。",
         ],
-        "headline": "300 件の値を予測した",
-        "headline_note": "予測の平均は 441.55。",
+        "headline": "予測の平均は 441.6",
+        "headline_note": "300 件の値を予測した。範囲は 4.2 から 900.2。",
     }
 
     # 下回らなければ当てにならない
@@ -297,6 +303,28 @@ def test_amount_brief() -> None:
     brief = brief_of(meta)
     assert brief is not None
     assert brief["decided"] == "300 行の値を予測しました."
+    assert (brief["headline"], brief["headline_note"]) == (
+        "300 件の値を予測した", None
+    )
+
+    # 時系列は先の値と言い, 範囲が無ければ件数だけを補足にする
+    meta = {
+        **VISITORS,
+        "task": "forecasting",
+        "summary": {**VISITORS["summary"], "values": {"mean": 12.5}},
+        "check": error(24.54, 165.18),
+    }
+    brief = brief_of(meta)
+    assert brief is not None
+    assert (brief["headline"], brief["headline_note"]) == (
+        "予測の平均は 12.5", "300 件の先の値を予測した。"
+    )
+
+    # 結論の値は有効数字 4 桁 (大きな値は整数, 小さな値は指数の形)
+    assert [short_text(value) for value in (455.39175, 31.1263, 2.5, 12345.6,
+                                            0.00001234)] == [
+        "455.4", "31.13", "2.5", "12,346", "1.234e-5"
+    ]
 
 
 def test_uplift_brief() -> None:

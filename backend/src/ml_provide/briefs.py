@@ -125,6 +125,30 @@ def value_text(value: float) -> str:
     return text
 
 
+def short_text(value: float) -> str:
+    """
+    結論の 1 文に書く値を, 有効数字 4 桁で書く関数 (ML-Inference の結論の
+    文と同じ桁. 1,000 以上と 0.001 未満は value_text と同じ)
+
+    Parameters
+    ----------
+    value: float
+        値
+
+    Returns
+    ----------
+    text: str
+        書いた値
+    """
+    size = abs(value)
+    if size >= 1000 or size < 1e-3 or float(value).is_integer():
+        text = value_text(value)
+    else:
+        text = f"{value:.4g}"
+
+    return text
+
+
 def percent_text(share: float) -> str:
     """
     割合を「30 %」のように % で書く関数 (小数 1 桁まで)
@@ -461,6 +485,48 @@ def class_headline(summary: dict[str, Any]) -> tuple[str, Optional[str]]:
     return found
 
 
+def amount_headline(
+    meta: dict[str, Any], summary: dict[str, Any]
+) -> tuple[str, Optional[str]]:
+    """
+    量 (回帰と時系列) の結果の結論の 1 文と補足を返す関数 (画面の結論の
+    カード. 常体で, 数える単位は件)
+
+    結論は予測の平均で, 補足は予測した件数と予測の範囲. 平均が無ければ
+    結論を予測した件数にし, 補足を出さない
+
+    Parameters
+    ----------
+    meta: dict[str, Any]
+        result.yaml の中身
+    summary: dict[str, Any]
+        結論のまとめ
+
+    Returns
+    ----------
+    found: tuple[str, Optional[str]]
+        結論の 1 文 (句点なし) と補足の文
+    """
+    rows = count_text(summary.get("predicted"))
+    values = mapping(summary.get("values"))
+    mean, low, high = values.get("mean"), values.get("min"), values.get("max")
+    # 時系列は先の時点の値
+    what = "先の値" if meta.get("task") == "forecasting" else "値"
+    found: tuple[str, Optional[str]]
+    if not is_number(mean):
+        found = (f"{rows} 件の{what}を予測した", None)
+        return found
+    note = f"{rows} 件の{what}を予測した。"
+    if is_number(low) and is_number(high):
+        note += (
+            f"範囲は {short_text(float(low))} から "
+            f"{short_text(float(high))}。"
+        )
+    found = (f"予測の平均は {short_text(float(mean))}", note)
+
+    return found
+
+
 def point_percent(share: float) -> str:
     """
     割合を画面の箇条書きの形 (「92%」. 数と % の間を空けない) で書く関数
@@ -517,11 +583,7 @@ def check_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
             f"{rows} 行の値を予測しました (平均 {value_text(float(mean))})."
             if is_number(mean) else f"{rows} 行の値を予測しました."
         )
-        headline = f"{rows} 件の値を予測した"
-        headline_note = (
-            f"予測の平均は {value_text(float(mean))}。" if is_number(mean)
-            else None
-        )
+        headline, headline_note = amount_headline(meta, summary)
     heads = {"headline": headline, "headline_note": headline_note}
     check = meta.get("check")
     if not isinstance(check, dict) or meta.get("forecast") or ahead_of(meta):
