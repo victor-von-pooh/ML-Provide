@@ -264,9 +264,9 @@ export function BundlesPage() {
           {needsTrain && (
             <Card tone="warning">
               <p role="status" className="text-sm">
-                選んだ問題の推論パッケージも, それを作った実験もありません.
-                推論には学習した結果が必要なので, 先に
-                {STAGE_NAMES.train}の段階で学習します.
+                選んだ問題には、推論パッケージも、作った実験もない。
+                推論には学習した結果が要るので、先に
+                {STAGE_NAMES.train}の段階で学習する。
               </p>
               {onStageChange !== undefined && (
                 <Button
@@ -287,8 +287,8 @@ export function BundlesPage() {
           {autoRegister.error && (
             <Card tone="warning">
               <p className="mb-2 text-sm">
-                学習した実験の推論パッケージを自動で登録できませんでした.
-                「実験の一覧から登録」で実験を選んで登録できます.
+                学習した実験の推論パッケージを、自動で登録できなかった。
+                「実験の一覧から登録」で、実験を選んで登録できる。
               </p>
               <ErrorBox error={autoRegister.error} />
             </Card>
@@ -300,7 +300,7 @@ export function BundlesPage() {
           )}
           {nothingAdded && (
             <p role="status" className="text-sm text-ink-2">
-              見本の推論パッケージは既に入っています.
+              見本の推論パッケージは既に入っている。
             </p>
           )}
           {samples.error && <ErrorBox error={samples.error} />}
@@ -332,9 +332,8 @@ export function BundlesPage() {
               )}
               {shown && shown.length === 0 && hidden > 0 && (
                 <p role="status" className="p-4 text-sm text-ink-2">
-                  選んだ問題の推論パッケージがありません.
-                  「全ての推論パッケージを出す」にチェックを入れると他の推論パッケージが出ます.
-                  この問題の推論パッケージは「学習の結果から作る」か「実験の一覧から登録」で足せます.
+                  選んだ問題の推論パッケージはまだ無い。
+                  ほかの問題の分は「全ての推論パッケージを出す」で出る。
                 </p>
               )}
               {shown && shown.length > 0 && (
@@ -430,13 +429,13 @@ export function BundlesPage() {
                     checked={!filtering}
                     onChange={(event) => setShowAll(event.target.checked)}
                   />
-                  全ての推論パッケージを出す (出さなければ, 選んだ問題 {project}{' '}
+                  全ての推論パッケージを出す (出さなければ、選んだ問題 {project}{' '}
                   の推論パッケージだけ)
                 </label>
                 {shown && shown.length > 0 && hidden > 0 && (
                   <p className="text-ink-3">
-                    選んだ問題の推論パッケージでないもの ({hidden.toLocaleString()} 件)
-                    は全ての推論パッケージを出すと出ます.
+                    選んだ問題のものでない推論パッケージが {hidden.toLocaleString()} 件ある。
+                    全て出せば、ほかの問題の推論パッケージも出る。
                   </p>
                 )}
               </div>
@@ -447,7 +446,7 @@ export function BundlesPage() {
       {dialog === 'register' && (
         <PathPicker
           title="推論パッケージを場所で登録"
-          description="inference.yaml が入ったフォルダ (箱のアイコン) を選びます. 推論パッケージはコピーせずに, 場所だけを覚えます."
+          description="inference.yaml が入ったフォルダ (箱のアイコン) を選ぶ。コピーせずに、場所だけを覚える。"
           pickFiles={false}
           onClose={() => setDialog(null)}
           onPick={(path) => {

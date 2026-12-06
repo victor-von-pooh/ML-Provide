@@ -224,7 +224,7 @@ describe('StageApp', () => {
     const fetchMock = stubApi(null, [], NEEDS_TRAIN)
     const onStageChange = vi.fn()
     renderStage({ project: 'aaaa', onStageChange, nextStage: null })
-    expect(await screen.findByText(/学習・評価の段階で学習します/)).toBeInTheDocument()
+    expect(await screen.findByText(/学習・評価の段階で学習する/)).toBeInTheDocument()
     expect(fetchMock.mock.calls.map(([input]) => String(input))).toContain(
       '/api/infer/progress?problem=aaaa',
     )
@@ -235,7 +235,7 @@ describe('StageApp', () => {
   it('単独 (onStageChange が無い) では文だけを出し, ボタンは出さない', async () => {
     stubApi(null, [], NEEDS_TRAIN)
     renderStage({ project: 'aaaa', embedded: false })
-    expect(await screen.findByText(/学習・評価の段階で学習します/)).toBeInTheDocument()
+    expect(await screen.findByText(/学習・評価の段階で学習する/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '学習・評価の段階へ' })).not.toBeInTheDocument()
   })
 
@@ -295,9 +295,9 @@ describe('StageApp', () => {
     for (const progress of cases) {
       const fetchMock = stubApi(null, [BUNDLE], progress)
       renderStage({ project: 'aaaa', onStageChange: vi.fn() })
-      await screen.findByText(/選んだ問題の推論パッケージがありません/)
+      await screen.findByText(/選んだ問題の推論パッケージはまだ無い/)
       await settled(fetchMock)
-      expect(screen.queryByText(/学習・評価の段階で学習します/)).not.toBeInTheDocument()
+      expect(screen.queryByText(/学習・評価の段階で学習する/)).not.toBeInTheDocument()
       cleanup()
     }
   })
@@ -306,7 +306,7 @@ describe('StageApp', () => {
     const fetchMock = stubApi(null, [BUNDLE], NEEDS_TRAIN)
     renderStage({ project: null, onStageChange: vi.fn() })
     await screen.findByRole('link', { name: '解約の予測' })
-    expect(screen.queryByText(/学習・評価の段階で学習します/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/学習・評価の段階で学習する/)).not.toBeInTheDocument()
     expect(fetchMock.mock.calls.map(([i]) => String(i)).some((u) => u.includes('/progress'))).toBe(
       false,
     )
@@ -316,11 +316,11 @@ describe('StageApp', () => {
     let progress: StageProgress = NEEDS_TRAIN
     stubApi(null, [], () => progress)
     renderStage({ project: 'aaaa', onStageChange: vi.fn() })
-    expect(await screen.findByText(/学習・評価の段階で学習します/)).toBeInTheDocument()
+    expect(await screen.findByText(/学習・評価の段階で学習する/)).toBeInTheDocument()
     progress = { state: 'none', summary: '', back: null }
     fireEvent.click(screen.getByRole('button', { name: '見本の推論パッケージを入れる' }))
     await waitFor(() =>
-      expect(screen.queryByText(/学習・評価の段階で学習します/)).not.toBeInTheDocument(),
+      expect(screen.queryByText(/学習・評価の段階で学習する/)).not.toBeInTheDocument(),
     )
   })
 
@@ -455,7 +455,13 @@ describe('StageApp', () => {
     expect(screen.getByRole('link', { name: '推論パッケージ D' })).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: '推論パッケージ B' })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: '推論パッケージ C' })).not.toBeInTheDocument()
-    expect(screen.getByText(/選んだ問題の推論パッケージでないもの \(2 件\)/)).toBeInTheDocument()
+    expect(screen.getByText(/選んだ問題のものでない推論パッケージが 2 件ある/)).toBeInTheDocument()
+    expect(screen.getByText(/全て出せば、ほかの問題の推論パッケージも出る。/)).toBeInTheDocument()
+    expect(
+      screen.getByRole('checkbox', {
+        name: '全ての推論パッケージを出す (出さなければ、選んだ問題 aaaa の推論パッケージだけ)',
+      }),
+    ).toBeInTheDocument()
     const all = screen.getByRole('checkbox', { name: /全ての推論パッケージを出す/ })
     expect(all).not.toBeChecked()
     fireEvent.click(all)
@@ -477,7 +483,9 @@ describe('StageApp', () => {
     expect(screen.getByRole('checkbox', { name: /全ての推論パッケージを出す/ })).not.toBeChecked()
     // 選んだ問題の一式が無ければ, 無いことと出し方を知らせる
     view.rerenderWith({ project: 'cccc' })
-    expect(screen.getByRole('status')).toHaveTextContent('選んだ問題の推論パッケージがありません')
+    expect(screen.getByRole('status')).toHaveTextContent(
+      /選んだ問題の推論パッケージはまだ無い。\s*ほかの問題の分は「全ての推論パッケージを出す」で出る。/,
+    )
     expect(window.location.pathname).toBe('/infer')
   })
 
