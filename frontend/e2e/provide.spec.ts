@@ -1547,12 +1547,13 @@ test('効果の推論パッケージを場所で登録して推論し, 効果の
     await page.getByLabel(/^効果を見積もる行の表/).fill(customers)
     await page.getByLabel(/^配る数の上限/).fill('5')
     await page.getByRole('button', { name: '推論する' }).click()
-    // 頭の要約のバッジに配る件数が出て, 結論と表は「くわしく見る」に畳んである
-    const brief = page.getByRole('region', { name: '要約' })
-    await expect(brief).toContainText('効果の高い 5 行に配る案です.', { timeout: 30_000 })
-    await expect(brief).toContainText(/当てになります|当てになりません|確認できません/)
+    // 結論のカードに配る件数と判定のラベルが出て, 内訳と表は「詳しく」に畳んである
+    const conclusion = page.getByRole('region', { name: '結論', exact: true })
+    await expect(conclusion).toContainText('効果の高い 5 件に配る', { timeout: 30_000 })
+    await expect(conclusion.locator('[data-verdict]')).toHaveText(/^この結果: (良い|注意|失敗)$/)
+    await expect(page.getByRole('region', { name: '決めた前提' })).toContainText('5 件')
     await expect(page.getByText(/^40 行のうち 39 行の効果/)).toBeHidden()
-    await page.getByText('くわしく見る', { exact: true }).click()
+    await openMore(page)
     await expect(page.getByText(/^40 行のうち 39 行の効果/)).toBeVisible()
     await expect(page.getByText(/^効果の高い順に 5 件に配る/)).toBeVisible()
     await expect(page.getByLabel('言葉の説明')).toContainText('処置群は')
@@ -1580,11 +1581,11 @@ test('効果の推論パッケージを場所で登録して推論し, 効果の
     await page.getByLabel(/^効果を見積もる行の表/).fill(customers)
     await page.getByLabel(/^配る数の上限/).fill('2')
     await page.getByRole('button', { name: '推論する' }).click()
-    await expect(page.getByRole('region', { name: '要約' })).toContainText(
-      '効果の高い 2 行に配る案です.',
+    await expect(page.getByRole('region', { name: '結論', exact: true })).toContainText(
+      '効果の高い 2 件に配る',
       { timeout: 30_000 },
     )
-    await page.getByText('くわしく見る', { exact: true }).click()
+    await openMore(page)
     await expect(page.getByText(/^効果の高い順に 2 件に配る/)).toBeVisible()
     const fewer = page.getByRole('table', { name: /^配る行/ })
     await expect(fewer.getByRole('row')).toHaveCount(3)
@@ -1616,7 +1617,15 @@ test('値段の推論パッケージを場所で登録して推論し, 選んだ
     const products = path.join(root, 'products.csv')
     await page.getByLabel(/^値段を選ぶ商品の表/).fill(products)
     await page.getByRole('button', { name: '推論する' }).click()
-    await expect(page.getByText(/^7 行のうち 6 行の販売数/)).toBeVisible({ timeout: 30_000 })
+    // 結論は値段を変える件数で, 判定はいつも注意. 内訳と表は「詳しく」の中
+    const conclusion = page.getByRole('region', { name: '結論', exact: true })
+    await expect(conclusion).toContainText(/件の値段を変える|値段を変える行はない/, {
+      timeout: 30_000,
+    })
+    await expect(conclusion.locator('[data-verdict]')).toHaveText('この結果: 注意')
+    await expect(page.getByRole('region', { name: '決めた前提' })).toContainText('±10%')
+    await openMore(page)
+    await expect(page.getByText(/^7 行のうち 6 行の販売数/)).toBeVisible()
     await expect(page.getByLabel('言葉の説明')).toContainText('弾力性は値段を 1 % 上げたとき')
     await expect(page.getByLabel('言葉の説明')).toContainText('変える幅の上限は')
     await expect(
@@ -1642,6 +1651,7 @@ test('値段の推論パッケージを場所で登録して推論し, 選んだ
     await page.getByLabel(/^変える幅の上限/).fill('0.2')
     await expect(page.getByText(/^% では ±20 %/)).toBeVisible()
     await page.getByRole('button', { name: '推論する' }).click()
+    await openMore(page)
     await expect(page.getByText(/変える幅の上限 0\.2\)/)).toBeVisible({ timeout: 30_000 })
     await expect(
       page
@@ -1696,9 +1706,14 @@ test('需要の推論パッケージを場所で登録して推論し, 発注の
     const daily = path.join(root, 'daily.csv')
     await page.getByLabel(/^発注の数を決める日ごとの記録の表/).fill(daily)
     await page.getByRole('button', { name: '推論する' }).click()
-    await expect(page.getByText(/^5 商品のうち 4 商品の先の 7 日の需要/)).toBeVisible({
-      timeout: 30_000,
-    })
+    // 結論は発注する商品の件数. 内訳と表は「詳しく」の中
+    await expect(page.getByRole('region', { name: '結論', exact: true })).toContainText(
+      /件の商品を発注する|発注する商品はない/,
+      { timeout: 30_000 },
+    )
+    await expect(page.getByRole('region', { name: '決めた前提' })).toContainText('60 個')
+    await openMore(page)
+    await expect(page.getByText(/^5 商品のうち 4 商品の先の 7 日の需要/)).toBeVisible()
     await expect(page.getByLabel('言葉の説明')).toContainText('水準 τ は 品切れの損')
     await expect(page.getByLabel('言葉の説明')).toContainText('発注の数の上限は')
     await expect(
@@ -1722,6 +1737,7 @@ test('需要の推論パッケージを場所で登録して推論し, 発注の
     await page.getByLabel(/^品切れの損/).fill('9')
     await expect(page.getByText(/^水準 τ = 0.9/)).toBeVisible()
     await page.getByRole('button', { name: '推論する' }).click()
+    await openMore(page)
     await expect(page.getByText(/水準 0\.9, 上限 60\)/)).toBeVisible({ timeout: 30_000 })
     const after = await ordersOf()
     for (const key of Object.keys(before)) expect(after[key]).toBeGreaterThanOrEqual(before[key]!)
@@ -1735,6 +1751,7 @@ test('需要の推論パッケージを場所で登録して推論し, 発注の
     await page.getByLabel(/^品切れの損/).fill('9')
     await page.getByLabel(/^発注の数の上限/).fill('1')
     await page.getByRole('button', { name: '推論する' }).click()
+    await openMore(page)
     await expect(page.getByText(/水準 0\.9, 上限 1\)/)).toBeVisible({ timeout: 30_000 })
     const capped = Object.values(after).filter((value) => value > 1).length
     expect(capped).toBeGreaterThan(0)

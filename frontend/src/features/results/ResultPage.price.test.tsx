@@ -175,7 +175,11 @@ describe('値段の結果の画面', () => {
     expect(screen.getByText('上限を超える候補の方が利益の大きい行').nextSibling).toHaveTextContent(
       '1 行',
     )
+    // 値段の候補は決めた前提のタイル (「、」区切り) と, 「詳しく」の利益の比べの 2 か所
     expect(screen.getByText('-10 %, 0 %, +10 %, +20 %')).toBeInTheDocument()
+    const premise = screen.getByRole('region', { name: '決めた前提' })
+    expect(premise).toHaveTextContent('-10%、0%、+10%、+20%')
+    expect(premise).toHaveTextContent('±10%')
     expect(
       screen.getByText('変える幅の上限', { selector: 'dt.text-ink-2' }).nextSibling,
     ).toHaveTextContent('±10 %')

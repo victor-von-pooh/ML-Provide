@@ -1,7 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import clsx from 'clsx'
 import { Download, RefreshCw, Trash2 } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 
 import { useApi } from '../../api/client'
@@ -81,6 +81,7 @@ import {
 import {
   conclusionNote,
   conclusionSentence,
+  kindPremiseTiles,
   premiseTiles,
   reasonPoints,
   reasonsHeading,
@@ -916,17 +917,6 @@ function ConcludeCard({ result }: { result: Result }) {
   )
 }
 
-/** 要約の下の, 専門の語と表の欄. fold のときは「くわしく見る」に畳む */
-function Folded({ fold, children }: { fold: boolean; children: ReactNode }) {
-  if (!fold) return <>{children}</>
-  return (
-    <details className="group rounded-xl border border-line bg-surface">
-      <summary className="cursor-pointer px-4 py-3 text-sm font-medium">くわしく見る</summary>
-      <div className="flex flex-col gap-4 p-4 pt-0">{children}</div>
-    </details>
-  )
-}
-
 /** 推論の結果 (結論の文, 内訳, まとめ, 予測の表) */
 export function ResultPage() {
   const shortIn = useShortPathsIn()
@@ -1037,33 +1027,46 @@ export function ResultPage() {
   // 学習の評価の判定のうち悪い方を 1 行添える
   const verdict = data.experiment_verdict ?? null
   const held = verdict?.level === 'bad' && !shown
-  // 分類と量 (回帰と時系列) の結果の並びは, 結論, 理由, 前提, 詳しくの順 (他の種類の結果は今の並び)
+  // 分類, 量 (回帰と時系列), 効果, 値段, 需要の結果の並びは, 結論, 理由, 前提, 詳しくの順
+  // (他の種類の結果は今の並び)
   const amount = data.task === 'regression' || data.task === 'forecasting'
+  // 推論のときに決める意思決定 (配る, 値段, 発注) の結果
+  const decideKind = !!uplift || !!priced || !!demand
   const classLayout =
-    (data.task === 'classification' || amount) &&
-    column &&
-    !readyModel &&
-    !search &&
-    !ranking &&
-    !grouped &&
-    !anomaly &&
-    !uplift &&
-    !priced &&
-    !demand
+    decideKind ||
+    ((data.task === 'classification' || amount) &&
+      column &&
+      !readyModel &&
+      !search &&
+      !ranking &&
+      !grouped &&
+      !anomaly)
+  // 見出しの下の, この結果で何を決めたかの 1 行
+  const lead = uplift
+    ? treat
+      ? '効果を見積もり、配る相手を決めた。'
+      : '行ごとの効果を見積もった。'
+    : priced
+      ? chosen
+        ? '売れる数の予測をもとに、値段を決めた。'
+        : '今の値段で売れる数を予測した。'
+      : demand
+        ? ordered
+          ? '需要の予測をもとに、発注の数を決めた。'
+          : '商品ごとの需要を予測した。'
+        : data.decision
+          ? amount
+            ? '予測をもとに、行ごとの量を決めた。'
+            : '予測をもとに、手を打つ行を決めた。'
+          : amount
+            ? '予測から、行ごとの値を出した。'
+            : '予測から、行ごとの答えを出した。'
   const header = (
     <PageHeader
       title={chain ? chain.problem : (data.bundle?.name ?? '結果')}
       subtitle={
         classLayout && !held ? (
-          <span className="text-[15px] text-ink-2">
-            {data.decision
-              ? amount
-                ? '予測をもとに、行ごとの量を決めた。'
-                : '予測をもとに、手を打つ行を決めた。'
-              : amount
-                ? '予測から、行ごとの値を出した。'
-                : '予測から、行ごとの答えを出した。'}
-          </span>
+          <span className="text-[15px] text-ink-2">{lead}</span>
         ) : (
           <span>
             {data.forecast && '何段も先の予測 · '}
@@ -1248,7 +1251,6 @@ export function ResultPage() {
       ? '列ごとの予測は「詳しく」の表にある。'
       : conclusionNote(data.decision, brief)
     // 前提のカードは, 意思決定を選べる結果 (2 つの種類の分類と, 量) か, 意思決定のある結果だけ
-    const decidable = !!data.decision || (!multi && (amount || (data.classes?.length ?? 0) === 2))
     const openDecision = () => {
       const more = document.getElementById('more-decision')
       if (!(more instanceof HTMLDetailsElement)) return
@@ -1256,6 +1258,27 @@ export function ResultPage() {
       more.scrollIntoView({ block: 'start' })
       more.querySelector('summary')?.focus()
     }
+    const decidable = decideKind
+      ? !!data.decision || bundleAlive
+      : !!data.decision || (!multi && (amount || (data.classes?.length ?? 0) === 2))
+    // 推論のときに決める意思決定は, 推論パッケージの画面で前提を変えて推論し直す
+    const premise = decideKind
+      ? {
+          tiles: kindPremiseTiles(data.decision),
+          onTry: bundleAlive ? () => navigate(`/bundles/${data.bundle_id}`) : undefined,
+          idle: uplift
+            ? 'まだ決めていない。配る数の上限を書いて推論すると、配る相手を選ぶ。'
+            : priced
+              ? 'まだ決めていない。値段の候補を書いて推論すると、値段を選ぶ。'
+              : 'まだ決めていない。足りない時と余った時の損を書いて推論すると、発注の数を決める。',
+        }
+      : {
+          tiles: data.decision ? premiseTiles(data.decision.decision) : null,
+          onTry: openDecision,
+          idle: amount
+            ? 'まだ決めていない。足りない時と余った時の損を書くと、行ごとの量を決める。'
+            : undefined,
+        }
     return (
       <>
         {header}
@@ -1274,18 +1297,10 @@ export function ResultPage() {
               <ReasonsCard heading={reasonsHeading(brief.verdict)} points={reasonPoints(brief)} />
             )}
             {decidable && (
-              <PremiseCard
-                tiles={data.decision ? premiseTiles(data.decision.decision) : null}
-                onTry={openDecision}
-                idle={
-                  amount
-                    ? 'まだ決めていない。足りない時と余った時の損を書くと、行ごとの量を決める。'
-                    : undefined
-                }
-              />
+              <PremiseCard tiles={premise.tiles} onTry={premise.onTry} idle={premise.idle} />
             )}
             <MoreCard>
-              <MoreItem summary="予測の内訳">
+              <MoreItem summary={uplift ? '効果の内訳' : '予測の内訳'}>
                 <ul className="flex flex-col gap-1 text-[15px]">
                   {data.sentences.slice(0, overall).map((sentence) => (
                     <li key={sentence}>{sentence}</li>
@@ -1301,11 +1316,35 @@ export function ResultPage() {
                     </ul>
                   </details>
                 )}
+                {uplift && (
+                  <UpliftTerms
+                    outcome={uplift.outcome}
+                    k={resultK(data, uplift)}
+                    learner={data.uplift?.learner}
+                  />
+                )}
+                {priced && <PriceTerms cost={priced.cost} step={data.price?.step} />}
+                {demand && <DemandTerms horizon={demand.horizon} stock={demand.stock} />}
                 {summary && <DecisionBars counts={summary} />}
               </MoreItem>
+              {uplift && (
+                <MoreItem summary="効果の分布と配る行">
+                  <UpliftCards result={data} summary={uplift} />
+                </MoreItem>
+              )}
+              {priced && (
+                <MoreItem summary="選んだ値段と評価">
+                  <PriceCards result={data} summary={priced} />
+                </MoreItem>
+              )}
+              {demand && (
+                <MoreItem summary="発注の数と評価">
+                  <DemandCards result={data} summary={demand} />
+                </MoreItem>
+              )}
               <MoreItem
                 id="more-rows"
-                summary={`予測と判断の表 (${(summary?.rows ?? 0).toLocaleString()} 件)`}
+                summary={`${column ? '予測と判断の表' : '予測の表'} (${(summary?.rows ?? 0).toLocaleString()} 件)`}
               >
                 {multi && <p className="text-[15px] text-ink-2">{MULTI_NOTE}</p>}
                 {data.artifacts && (
@@ -1331,7 +1370,7 @@ export function ResultPage() {
                   />
                 </div>
               </MoreItem>
-              {!multi && (
+              {column && !multi && (
                 <MoreItem id="more-decision" summary="何をするかの決め直し">
                   <DecisionCard
                     key={`decision:${JSON.stringify(data.decision?.decision ?? null)}`}
@@ -1354,7 +1393,7 @@ export function ResultPage() {
                   {brief && <p className="text-sm text-ink-2">{brief.next}</p>}
                 </MoreItem>
               )}
-              {!multi && (
+              {column && !multi && (
                 <MoreItem summary="結論の決め方">
                   <ConcludeCard
                     key={`conclude:${JSON.stringify(data.rules ?? {})}`}
@@ -1362,7 +1401,7 @@ export function ResultPage() {
                   />
                 </MoreItem>
               )}
-              {!multi && !chain && (
+              {column && !multi && !chain && (
                 <MoreItem summary="予測誤差の確認">
                   <RemeasureCard
                     key={`remeasure:${data.id}`}
@@ -1373,10 +1412,10 @@ export function ResultPage() {
                   />
                 </MoreItem>
               )}
-              <MoreItem summary="件数と列ごとの数字">
+              <MoreItem summary={column ? '件数と列ごとの数字' : '件数'}>
                 {statTiles}
-                <GroupTable result={data} />
-                {!data.split && !multi && !chain && (
+                {column && <GroupTable result={data} />}
+                {column && !data.split && !multi && !chain && (
                   <ExplainCard result={data} bundleAlive={bundleAlive} />
                 )}
               </MoreItem>
@@ -1404,37 +1443,25 @@ export function ResultPage() {
         {chain && <ChainCard result={data} chain={chain} />}
         <VerdictCaution brief={brief} verdict={verdict} />
         {brief && <BriefCard brief={brief} verdict={verdict} />}
-        <Folded fold={!!uplift}>
-          <Card title="結論">
-            <ul className="mb-4 flex flex-col gap-1 text-base">
-              {data.sentences.slice(0, overall).map((sentence) => (
-                <li key={sentence}>{sentence}</li>
-              ))}
-            </ul>
-            {/* まとめる列ごとの文 (下の表と同じ中身) は畳む */}
-            {overall < data.sentences.length && (
-              <details className="mb-4 text-sm text-ink-2">
-                <summary className="cursor-pointer">{data.rules?.group_by} ごとの文</summary>
-                <ul className="mt-1 flex flex-col gap-0.5">
-                  {data.sentences.slice(overall).map((sentence) => (
-                    <li key={sentence}>{sentence}</li>
-                  ))}
-                </ul>
-              </details>
-            )}
-            {uplift && (
-              <UpliftTerms
-                outcome={uplift.outcome}
-                k={resultK(data, uplift)}
-                learner={data.uplift?.learner}
-              />
-            )}
-            {priced && <PriceTerms cost={priced.cost} step={data.price?.step} />}
-            {demand && <DemandTerms horizon={demand.horizon} stock={demand.stock} />}
-            {summary && <DecisionBars counts={summary} />}
-          </Card>
-          {uplift && <UpliftCards result={data} summary={uplift} />}
-        </Folded>
+        <Card title="結論">
+          <ul className="mb-4 flex flex-col gap-1 text-base">
+            {data.sentences.slice(0, overall).map((sentence) => (
+              <li key={sentence}>{sentence}</li>
+            ))}
+          </ul>
+          {/* まとめる列ごとの文 (下の表と同じ中身) は畳む */}
+          {overall < data.sentences.length && (
+            <details className="mb-4 text-sm text-ink-2">
+              <summary className="cursor-pointer">{data.rules?.group_by} ごとの文</summary>
+              <ul className="mt-1 flex flex-col gap-0.5">
+                {data.sentences.slice(overall).map((sentence) => (
+                  <li key={sentence}>{sentence}</li>
+                ))}
+              </ul>
+            </details>
+          )}
+          {summary && <DecisionBars counts={summary} />}
+        </Card>
         {/* 決め直した後は, 使った決め方で編集を作り直す */}
         {readyModel && <p className="text-xs text-ink-2">{READY_UNSUPPORTED}</p>}
         {ranking && <p className="text-xs text-ink-2">{RANK_UNSUPPORTED}</p>}
@@ -1468,8 +1495,6 @@ export function ResultPage() {
           />
         )}
         {anomaly && <AnomalyCards result={data} summary={anomaly} />}
-        {priced && <PriceCards result={data} summary={priced} />}
-        {demand && <DemandCards result={data} summary={demand} />}
         {column && multi && <p className="text-sm text-ink-2">{MULTI_NOTE}</p>}
         {column && !readyModel && !multi && (
           <DecisionCard

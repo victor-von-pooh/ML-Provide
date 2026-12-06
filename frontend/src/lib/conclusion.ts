@@ -2,6 +2,7 @@ import type { BadgeTone } from '../components/common'
 import type { Brief, Decision, DecisionResult, RunVerdict, Verdict } from '../api/types'
 import { formatNumber } from './format'
 import { splitReason } from './brief'
+import { candidatesText, limitText } from './price'
 
 /**
  * 結論の 1 文に使う, 問題の設定の言葉 (何をするか `action` と, 何を数えるか `unit`).
@@ -210,4 +211,63 @@ export function premiseTiles(decision: Decision): PremiseTile[] {
     tiles.push({ key: field.key, label, value })
   }
   return tiles
+}
+
+/** 割合の「10 %」を, 結論のカードと同じ「10%」の形にする */
+function screenPercent(text: string): string {
+  return text.replace(/ %/g, '%')
+}
+
+/** 数なら 3 桁ごとに区切って書く (数でなければ null) */
+function numberText(value: unknown, unit = ''): string | null {
+  return typeof value === 'number' && Number.isFinite(value)
+    ? `${formatNumber(value)}${unit}`
+    : null
+}
+
+/**
+ * 推論のときに決める意思決定 (効果の上位から配る, 値段を選ぶ, 発注の数を決める) の前提を,
+ * タイルに並べる名前と値にする (値の無い欄は出さない)
+ *
+ * @param decided - 意思決定の結果
+ * @returns タイルの並び (この 3 つの型でなければ null)
+ */
+export function kindPremiseTiles(decided: DecisionResult | null | undefined): PremiseTile[] | null {
+  if (!decided) return null
+  const decision = decided.decision as Record<string, unknown>
+  const type = String(decision.type)
+  const fields: [string, string, string | null][] =
+    type === 'treat'
+      ? [['budget', '配る数の上限', numberText(decision.budget, ' 件')]]
+      : type === 'price'
+        ? [
+            [
+              'candidates',
+              '値段の候補',
+              Array.isArray(decision.candidates)
+                ? screenPercent(candidatesText(decision.candidates as number[])).replace(
+                    /, /g,
+                    '、',
+                  )
+                : null,
+            ],
+            [
+              'max_change',
+              '変える幅の上限',
+              typeof decision.max_change === 'number'
+                ? screenPercent(limitText(decision.max_change))
+                : null,
+            ],
+          ]
+        : type === 'order'
+          ? [
+              ['shortage_cost', '1 個足りない時の損', numberText(decision.shortage_cost)],
+              ['holding_cost', '1 個余った時の損', numberText(decision.holding_cost)],
+              ['max_order', '発注の数の上限', numberText(decision.max_order, ' 個')],
+            ]
+          : []
+  if (fields.length === 0) return null
+  return fields
+    .filter((field): field is [string, string, string] => field[2] !== null)
+    .map(([key, label, value]) => ({ key, label, value }))
 }

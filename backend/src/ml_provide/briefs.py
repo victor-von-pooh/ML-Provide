@@ -28,6 +28,11 @@ RETRAIN_NEXT = "正解の付け方と使う列を見直してから, 学び直�
 # 正解のある表を頼む次にすること
 TARGET_NEXT = "正解のある表を渡して確かめてください."
 
+# 画面の句読点 (「、」「。」) で書いた, 学び直しを勧める次にすること,
+# 基準と同じ値のときに添える理由 (後から足した種類の要約で使う)
+RETRAIN_NEXT_TEXT = "正解の付け方と使う列を見直してから、学び直してください。"
+TIE_REASON = "同じでは当てにしてよい差が無いためです。"
+
 
 def is_number(value: Any) -> TypeGuard[Union[int, float]]:
     """
@@ -208,6 +213,89 @@ def qini_of(value: Any) -> Optional[float]:
     return qini
 
 
+def uplift_headline(
+    summary: dict[str, Any], decided_by: dict[str, Any]
+) -> dict[str, Optional[str]]:
+    """
+    効果の結果の結論の 1 文と補足を返す関数 (画面の結論のカード. 常体で,
+    数える単位は件)
+
+    配る判断があれば配る件数を結論にし, 補足は配る数の上限. 無ければ
+    見積もった件数を結論にする. 補足の終わりに効果が 0 より大きい行の
+    割合を添える
+
+    Parameters
+    ----------
+    summary: dict[str, Any]
+        効果の結果のまとめ
+    decided_by: dict[str, Any]
+        意思決定の結果 (無ければ空)
+
+    Returns
+    ----------
+    heads: dict[str, Optional[str]]
+        headline (句点なし) と headline_note
+    """
+    treat = mapping(decided_by.get("summary"))
+    acted, budget = treat.get("acted"), treat.get("budget")
+    notes: list[str] = []
+    if str(mapping(decided_by.get("decision")).get("type")) == "treat" and (
+        is_number(acted)
+    ):
+        headline = (
+            f"効果の高い {count_text(acted)} 件に配る" if acted > 0
+            else "配る相手はいない"
+        )
+        if is_number(budget):
+            notes.append(f"配る数の上限は {count_text(budget)} 件。")
+    else:
+        headline = f"{count_text(summary.get('predicted'))} 件の効果を見積もった"
+    positive = mapping(summary.get("distribution")).get("positive")
+    if is_number(positive):
+        notes.append(f"効果が 0 より大きいのは {point_percent(positive)}。")
+    heads = {"headline": headline, "headline_note": "".join(notes) or None}
+
+    return heads
+
+
+def uplift_points(
+    test: Optional[float], counted: Optional[float]
+) -> list[str]:
+    """
+    効果の結果の理由の箇条を返す関数 (画面の箇条書きの「、」「。」の文.
+    Qini の係数の語は使わない)
+
+    Parameters
+    ----------
+    test: Optional[float]
+        分けて残した行の Qini の係数 (無ければ None)
+    counted: Optional[float]
+        渡した表で数え直した Qini の係数 (無ければ None)
+
+    Returns
+    ----------
+    points: list[str]
+        箇条
+    """
+
+    def good(value: float) -> str:
+        return "良い" if value > 0 else "良くない"
+
+    points: list[str] = []
+    if test is not None:
+        points.append(f"分けて残した行では、でたらめに配るより{good(test)}。")
+    else:
+        points.append("分けて残した行の結果は無い。")
+    if counted is not None:
+        points.append(
+            f"渡した表で数え直すと、でたらめに配るより{good(counted)}。"
+        )
+    else:
+        points.append("渡した表での数え直しは無い。")
+
+    return points
+
+
 def uplift_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
     """
     効果の結果の要約を返す関数
@@ -246,6 +334,7 @@ def uplift_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
             f"{count_text(summary.get('predicted'))} 行の効果を見積もりました."
             " 配る行は決めていません."
         )
+    heads = uplift_headline(summary, decided_by)
     test = qini_of(mapping(summary.get("evaluations")).get("test"))
     counted = qini_of(summary.get("measured"))
     if test is None and counted is None:
@@ -257,6 +346,11 @@ def uplift_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
                 "渡した表で数え直した値もありません."
             ),
             "next": "処置と結果の列のある表を渡して確かめてください.",
+            "points": [
+                "分けて残した行の結果が無い。",
+                "渡した表で数え直した値も無い。",
+            ],
+            **heads,
         }
         return brief
 
@@ -298,11 +392,201 @@ def uplift_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
         "decided": decided,
         "verdict": verdict,
         "reason": f"{VERDICT_LABELS[verdict]}. {', '.join(parts)}.{only}",
+        "points": uplift_points(test, counted),
+        **heads,
         "next": (
             "配る前に少数の人で試験をして効果を確かめるか, 効果の見える列を"
             "足して学び直してください." if bad
             else "配る前に少数の人で試験をして, 実際の効果を確かめてください."
         ),
+    }
+
+    return brief
+
+
+def price_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
+    """
+    値段の結果の要約を返す関数
+
+    判定はいつも確認できない (値段を変えた後の売れた数は, 変えて売るまで
+    分からないため). 理由の箇条には, 売れた数のずれ (渡した表で数えた
+    値と, テスト用の分割の値) を添える
+
+    Parameters
+    ----------
+    meta: dict[str, Any]
+        result.yaml の中身
+
+    Returns
+    ----------
+    brief: Optional[dict[str, Any]]
+        要約 (値段の結果でなければ None)
+    """
+    summary = meta.get("summary")
+    if meta.get("kind") != "price" or not isinstance(summary, dict) or (
+        "evaluations" not in summary
+    ):
+        return None
+    decided_by = mapping(meta.get("decision"))
+    chosen = mapping(decided_by.get("summary"))
+    changed = chosen.get("changed")
+    rows = count_text(summary.get("predicted"))
+    notes: list[str] = []
+    if str(mapping(decided_by.get("decision")).get("type")) == "price" and (
+        is_number(changed)
+    ):
+        decided = (
+            f"{rows} 件のうち {count_text(changed)} 件の値段を変える案です。"
+            if changed > 0 else "値段を変えるものはありません。"
+        )
+        headline = (
+            f"{count_text(changed)} 件の値段を変える" if changed > 0
+            else "値段を変えるものはない"
+        )
+        raised, lowered = chosen.get("raised"), chosen.get("lowered")
+        if changed > 0 and is_number(raised) and is_number(lowered):
+            notes.append(
+                f"上げるのは {count_text(raised)} 件、下げるのは "
+                f"{count_text(lowered)} 件。"
+            )
+        gain = chosen.get("gain")
+        if is_number(gain) and gain > 0:
+            # 利益は値段の列と同じ単位 (通貨は推論パッケージが持たない)
+            notes.append(
+                f"見込みの利益が {short_text(float(gain))} 増える"
+                "(値段の列と同じ単位)。"
+            )
+    else:
+        decided = f"{rows} 件の売れる数を予測しました。値段は決めていません。"
+        headline = f"{rows} 件の売れる数を予測した"
+        mean = mapping(summary.get("units")).get("mean")
+        if is_number(mean):
+            notes.append(
+                f"今の値段で売れる数の平均は {short_text(float(mean))}。"
+            )
+    points = ["値段を変えた後の売れ行きは、変えて売るまで分からない。"]
+    measured = mapping(summary.get("measured")).get("mae")
+    if is_number(measured):
+        points.append(
+            f"渡した表の売れた数とのずれの平均は {short_text(measured)}。"
+        )
+    test = mapping(mapping(summary.get("evaluations")).get("test")).get("mae")
+    if is_number(test):
+        points.append(
+            f"テスト用の分割では、売れた数のずれの平均は {short_text(test)}。"
+        )
+    brief = {
+        "decided": decided,
+        "verdict": "unknown",
+        "reason": (
+            f"{VERDICT_LABELS['unknown']}。値段を変えた後の売れた数は、"
+            "値段を変えて売るまで分かりません。"
+        ),
+        "next": (
+            "全ての商品で変える前に、一部の商品で試して売れた数を"
+            "確かめてください。"
+        ),
+        "points": points[:3],
+        "headline": headline,
+        "headline_note": "".join(notes) or None,
+    }
+
+    return brief
+
+
+def demand_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
+    """
+    需要の結果の要約を返す関数
+
+    判定は, テスト用の分割で, 選んだ発注の数の見込みの損の和が, 前の期間
+    と同じ数を発注した場合の損の和を下回れば当てになり, 下回らなければ
+    (同じ値も) 当てにならない. テスト用の分割の評価が無ければ確認できない
+
+    Parameters
+    ----------
+    meta: dict[str, Any]
+        result.yaml の中身
+
+    Returns
+    ----------
+    brief: Optional[dict[str, Any]]
+        要約 (需要の結果でなければ None)
+    """
+    summary = meta.get("summary")
+    if meta.get("kind") != "demand" or not isinstance(summary, dict) or (
+        "levels" not in summary
+    ):
+        return None
+    decided_by = mapping(meta.get("decision"))
+    order = mapping(decided_by.get("summary"))
+    ordered = order.get("ordered")
+    rows = count_text(summary.get("predicted"))
+    notes: list[str] = []
+    if str(mapping(decided_by.get("decision")).get("type")) == "order" and (
+        is_number(ordered)
+    ):
+        decided = (
+            f"{rows} 件のうち {count_text(ordered)} 件の商品を発注する案です。"
+            if ordered > 0 else "発注する商品はありません。"
+        )
+        headline = (
+            f"{count_text(ordered)} 件の商品を発注する" if ordered > 0
+            else "発注する商品はない"
+        )
+        total, capped = order.get("total"), order.get("capped")
+        if ordered > 0 and is_number(total):
+            notes.append(f"発注の数の和は {short_text(float(total))}。")
+        if is_number(capped) and capped > 0:
+            notes.append(f"上限に届いた商品は {count_text(capped)} 件。")
+    else:
+        decided = (
+            f"{rows} 件の商品の需要を予測しました。発注の数は決めていません。"
+        )
+        headline = f"{rows} 件の商品の需要を予測した"
+        mean = mapping(summary.get("prediction")).get("mean")
+        if is_number(mean):
+            notes.append(f"需要の中央の予測の平均は {short_text(float(mean))}。")
+    heads = {"headline": headline, "headline_note": "".join(notes) or None}
+    test = mapping(mapping(summary.get("evaluations")).get("test"))
+    cost, baseline = test.get("order_cost"), test.get("baseline_cost")
+    if not (is_number(cost) and is_number(baseline)):
+        brief = {
+            "decided": decided,
+            "verdict": "unknown",
+            "reason": (
+                f"{VERDICT_LABELS['unknown']}。テスト用の分割の評価が"
+                "ありません。"
+            ),
+            "next": "正解のある表を渡して確かめてください。",
+            "points": ["テスト用の分割の評価が無い。"],
+            **heads,
+        }
+        return brief
+    reliable = cost < baseline
+    tie = TIE_REASON if cost == baseline else ""
+    verdict = "reliable" if reliable else "unreliable"
+    brief = {
+        "decided": decided,
+        "verdict": verdict,
+        "reason": (
+            f"{VERDICT_LABELS[verdict]}。テスト用の分割で、選んだ発注の"
+            f"見込みの損 ({short_text(cost)}) は、前の期間と同じ数を発注した"
+            f"場合 ({short_text(baseline)}) を"
+            + ("下回ります。" if reliable else f"下回りません。{tie}")
+        ),
+        "next": (
+            "発注する前に、新しい期間でも損が小さいか確かめてください。"
+            if reliable else RETRAIN_NEXT_TEXT
+        ),
+        "points": [
+            f"テスト用の分割では、見込みの損は {short_text(cost)}。",
+            "前の期間と同じ数を発注すると、損は "
+            f"{short_text(baseline)} になる。",
+            "前の期間と同じ数より、損が小さい。" if reliable
+            else TIE_POINT if tie
+            else "前の期間と同じ数より、損が小さくない。",
+        ],
+        **heads,
     }
 
     return brief
@@ -658,12 +942,14 @@ def brief_of(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
     brief: Optional[dict[str, Any]]
         decided (決めたこと), verdict (reliable, unreliable, unknown),
         reason (判定の言葉から始まる理由), next (次にすること), points
-        (理由の箇条. 画面の箇条書きの「、」「。」の文. 効果の結果は無い),
-        headline と headline_note (結論のカードの常体の 1 文と補足. 分類と
-        量の結果だけ).
+        (理由の箇条. 画面の箇条書きの「、」「。」の文),
+        headline と headline_note (結論のカードの常体の 1 文と補足).
         要約を持たない結果は None
     """
-    brief = uplift_brief(meta) or check_brief(meta)
+    brief = (
+        uplift_brief(meta) or price_brief(meta) or demand_brief(meta)
+        or check_brief(meta)
+    )
 
     return brief
 
