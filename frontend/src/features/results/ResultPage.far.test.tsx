@@ -134,6 +134,8 @@ describe('グループの中心から遠い行のあるグループ分けの結�
       await screen.findByText(/^1 行はグループの中心から学習のときより遠い/),
     ).toBeInTheDocument()
     expect(screen.getByText('中心から遠い行 1 行')).toBeInTheDocument()
+    // グループの要約と表は「詳しく」の中なので, 全て開いてから見る
+    for (const details of Array.from(document.querySelectorAll('details'))) details.open = true
 
     // 群ごとの遠い行の件数と距離の上限 (最後に全体) と, 上限の決め方
     const table = screen.getByRole('table', {

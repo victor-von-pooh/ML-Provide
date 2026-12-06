@@ -270,11 +270,17 @@ describe('グループ分けの結果の画面', () => {
 
   it('グループの要約, 学習のグループの安定性, 行ごとのグループを出し, グループで行を絞る', async () => {
     renderPage()
+    // 要約の無い結果は, 件数の文を結論にし, 同じ文を「詳しく」の内訳にも出す
     expect(
-      await screen.findByText(
+      await screen.findAllByText(
         '4 行のうち 3 行を 3 個のグループに割り当てた (1 行は割り当てられず)',
       ),
-    ).toBeInTheDocument()
+    ).toHaveLength(2)
+    expect(screen.getByRole('region', { name: '結論' })).toHaveTextContent(
+      '4 行のうち 3 行を 3 個のグループに割り当てた',
+    )
+    expect(screen.getByText('行ごとに、最も近いグループを決めた。')).toBeInTheDocument()
+    for (const details of Array.from(document.querySelectorAll('details'))) details.open = true
     expect(screen.getByText('割り当てた行の数')).toBeInTheDocument()
     expect(screen.getByText('割り当て不可の行の数')).toBeInTheDocument()
     expect(screen.getByText('3 個')).toBeInTheDocument()

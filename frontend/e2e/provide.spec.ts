@@ -1266,10 +1266,15 @@ test('クラスタリングの雛形の実験の中に作ったグループ分�
     await page.getByLabel(/^グループに割り当てる行の表/).fill(path.join(tables, 'customers.csv'))
     await page.getByRole('button', { name: '推論する' }).click()
 
-    // 結果: 件数の文, 群の要約, 群の安定性, 行ごとの群
+    // 結果: 結論のカードにグループの数, 「詳しく」に件数の文, 群の要約, 群の安定性, 行ごとの群
+    await expect(page.getByRole('region', { name: '結論', exact: true })).toContainText(
+      '16 件のうち 15 件を 3 個のグループに分けた',
+      { timeout: 30_000 },
+    )
+    await openMore(page)
     await expect(
       page.getByText('16 行のうち 15 行を 3 個のグループに割り当てた (1 行は割り当てられず)'),
-    ).toBeVisible({ timeout: 30_000 })
+    ).toBeVisible()
     const summary = page.getByRole('table', {
       name: 'グループの要約 (グループごとの件数, 割合, 安定性, 列の特徴と全体)',
     })
@@ -1351,6 +1356,11 @@ test('クラスタリングの雛形の実験の中に作ったグループ分�
     await page.goto(`/bundles/${id}`)
     await page.getByLabel(/^グループに割り当てる行の表/).fill(later)
     await page.getByRole('button', { name: '推論する' }).click()
+    await expect(page.getByRole('region', { name: '結論', exact: true })).toContainText(
+      '8 件を 3 個のグループに分けた',
+      { timeout: 30_000 },
+    )
+    await openMore(page)
     await expect(page.getByText(/^8 行のうち 8 行を 3 個のグループに割り当てた/)).toBeVisible({
       timeout: 30_000,
     })
@@ -1486,9 +1496,13 @@ test('異常スコアの推論パッケージを場所で登録して推論し, 
     await page.getByLabel(/^異常スコアを出す行の表/).fill(path.join(root, 'readings.csv'))
     await page.getByLabel(/^人の確認に回す件数の上限/).fill('2')
     await page.getByRole('button', { name: '推論する' }).click()
-    await expect(page.getByText(/^14 行のうち 13 行の異常スコア/)).toBeVisible({
-      timeout: 30_000,
-    })
+    // 結論のカードに人の確認に回す件数と判定のラベル. 分布, 上位の行, 人の確認は「詳しく」の中
+    const conclusion = page.getByRole('region', { name: '結論', exact: true })
+    await expect(conclusion).toContainText('2 件を人の確認に回す', { timeout: 30_000 })
+    await expect(conclusion.locator('[data-verdict]')).toHaveText(/^この結果: (良い|注意|失敗)$/)
+    await expect(page.getByRole('region', { name: '決めた前提' })).toContainText('2 件')
+    await openMore(page)
+    await expect(page.getByText(/^14 行のうち 13 行の異常スコア/)).toBeVisible()
     await expect(page.getByText(/^異常スコアの高い順に 2 件を人の確認に回す/)).toBeVisible()
     await expect(
       page
@@ -1903,10 +1917,15 @@ test('既製の埋め込みのグループ分けの推論パッケージを場�
     await page.getByLabel(/^グループに分ける写真/).fill(path.join(root, 'new'))
     await page.getByRole('button', { name: '推論する' }).click()
 
-    // 結果: 件数の文, 群の要約 (写真の幅と高さ), 群の安定性
+    // 結果: 結論のカードにグループの数, 「詳しく」に件数の文, 群の要約 (写真の幅と高さ), 群の安定性
+    await expect(page.getByRole('region', { name: '結論', exact: true })).toContainText(
+      '7 件のうち 6 件を 3 個のグループに分けた',
+      { timeout: 30_000 },
+    )
+    await openMore(page)
     await expect(
       page.getByText('7 行のうち 6 行を 3 個のグループに割り当てた (1 行は割り当てられず)'),
-    ).toBeVisible({ timeout: 30_000 })
+    ).toBeVisible()
     await expect(
       page.getByText(/^学習のグループの安定性 \(種を変えて作り直す, 5 回\)/),
     ).toBeVisible()

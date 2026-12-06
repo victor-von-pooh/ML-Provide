@@ -1027,20 +1027,15 @@ export function ResultPage() {
   // 学習の評価の判定のうち悪い方を 1 行添える
   const verdict = data.experiment_verdict ?? null
   const held = verdict?.level === 'bad' && !shown
-  // 分類, 量 (回帰と時系列), 効果, 値段, 需要の結果の並びは, 結論, 理由, 前提, 詳しくの順
-  // (他の種類の結果は今の並び)
+  // 分類, 量 (回帰と時系列), 効果, 値段, 需要, 異常, グループ分けの結果の並びは, 結論, 理由,
+  // 前提, 詳しくの順 (他の種類の結果は今の並び)
   const amount = data.task === 'regression' || data.task === 'forecasting'
-  // 推論のときに決める意思決定 (配る, 値段, 発注) の結果
-  const decideKind = !!uplift || !!priced || !!demand
+  // 推論のときに決める意思決定 (配る, 値段, 発注, 人の確認に回す) の結果
+  const decideKind = !!uplift || !!priced || !!demand || !!anomaly
   const classLayout =
     decideKind ||
-    ((data.task === 'classification' || amount) &&
-      column &&
-      !readyModel &&
-      !search &&
-      !ranking &&
-      !grouped &&
-      !anomaly)
+    grouped ||
+    ((data.task === 'classification' || amount) && column && !readyModel && !search && !ranking)
   // 見出しの下の, この結果で何を決めたかの 1 行
   const lead = uplift
     ? treat
@@ -1054,13 +1049,19 @@ export function ResultPage() {
         ? ordered
           ? '需要の予測をもとに、発注の数を決めた。'
           : '商品ごとの需要を予測した。'
-        : data.decision
-          ? amount
-            ? '予測をもとに、行ごとの量を決めた。'
-            : '予測をもとに、手を打つ行を決めた。'
-          : amount
-            ? '予測から、行ごとの値を出した。'
-            : '予測から、行ごとの答えを出した。'
+        : anomaly
+          ? triage
+            ? '異常スコアをもとに、人の確認に回す行を決めた。'
+            : '行ごとの異常スコアを出した。'
+          : grouped
+            ? '行ごとに、最も近いグループを決めた。'
+            : data.decision
+              ? amount
+                ? '予測をもとに、行ごとの量を決めた。'
+                : '予測をもとに、手を打つ行を決めた。'
+              : amount
+                ? '予測から、行ごとの値を出した。'
+                : '予測から、行ごとの答えを出した。'
   const header = (
     <PageHeader
       title={chain ? chain.problem : (data.bundle?.name ?? '結果')}
@@ -1258,6 +1259,12 @@ export function ResultPage() {
       more.scrollIntoView({ block: 'start' })
       more.querySelector('summary')?.focus()
     }
+    // 「詳しく」の行の表を開いてそこへ移る (グループの要約の「行を見る」)
+    const openRows = () => {
+      const more = document.getElementById('more-rows')
+      if (more instanceof HTMLDetailsElement) more.open = true
+      document.getElementById('result-rows')?.scrollIntoView({ block: 'start' })
+    }
     const decidable = decideKind
       ? !!data.decision || bundleAlive
       : !!data.decision || (!multi && (amount || (data.classes?.length ?? 0) === 2))
@@ -1270,7 +1277,9 @@ export function ResultPage() {
             ? 'まだ決めていない。配る数の上限を書いて推論すると、配る相手を選ぶ。'
             : priced
               ? 'まだ決めていない。値段の候補を書いて推論すると、値段を選ぶ。'
-              : 'まだ決めていない。足りない時と余った時の損を書いて推論すると、発注の数を決める。',
+              : anomaly
+                ? 'まだ決めていない。人が確認する件数の上限を書いて推論すると、回す行を選ぶ。'
+                : 'まだ決めていない。足りない時と余った時の損を書いて推論すると、発注の数を決める。',
         }
       : {
           tiles: data.decision ? premiseTiles(data.decision.decision) : null,
@@ -1300,7 +1309,7 @@ export function ResultPage() {
               <PremiseCard tiles={premise.tiles} onTry={premise.onTry} idle={premise.idle} />
             )}
             <MoreCard>
-              <MoreItem summary={uplift ? '効果の内訳' : '予測の内訳'}>
+              <MoreItem summary={uplift ? '効果の内訳' : grouped ? 'グループの内訳' : '予測の内訳'}>
                 <ul className="flex flex-col gap-1 text-[15px]">
                   {data.sentences.slice(0, overall).map((sentence) => (
                     <li key={sentence}>{sentence}</li>
@@ -1342,9 +1351,42 @@ export function ResultPage() {
                   <DemandCards result={data} summary={demand} />
                 </MoreItem>
               )}
+              {anomaly && (
+                <MoreItem summary="異常スコアと人の確認">
+                  <AnomalyCards result={data} summary={anomaly} />
+                </MoreItem>
+              )}
+              {grouped && (
+                <MoreItem summary="グループの要約と代表の行">
+                  <p className="text-sm text-ink-2">{CLUSTER_UNSUPPORTED}</p>
+                  <ClusterCards
+                    result={data}
+                    onPick={(group) => {
+                      // グループの全ての行を見るので, 遠さの絞りも外す
+                      setCluster(String(group))
+                      setFar('')
+                      setFocusRow(null)
+                      openRows()
+                    }}
+                    onPickRow={(row, group) => {
+                      // 代表の行は遠い行とは限らないので, 遠さの絞りも外す
+                      setCluster(String(group))
+                      setFar('')
+                      setFocusRow(row)
+                      openRows()
+                    }}
+                    onPickFar={(group) => {
+                      setCluster(String(group))
+                      setFar('true')
+                      setFocusRow(null)
+                      openRows()
+                    }}
+                  />
+                </MoreItem>
+              )}
               <MoreItem
                 id="more-rows"
-                summary={`${column ? '予測と判断の表' : '予測の表'} (${(summary?.rows ?? 0).toLocaleString()} 件)`}
+                summary={`${grouped ? 'グループに割り当てた行' : column ? '予測と判断の表' : '予測の表'} (${(summary?.rows ?? 0).toLocaleString()} 件)`}
               >
                 {multi && <p className="text-[15px] text-ink-2">{MULTI_NOTE}</p>}
                 {data.artifacts && (
@@ -1367,6 +1409,26 @@ export function ResultPage() {
                     result={data}
                     onView={data.artifacts ? setArtifactRow : undefined}
                     onReason={reasonable ? setReasonRow : undefined}
+                    cluster={cluster}
+                    onCluster={
+                      grouped
+                        ? (group) => {
+                            setCluster(group)
+                            setFocusRow(null)
+                          }
+                        : undefined
+                    }
+                    far={far}
+                    onFar={
+                      grouped
+                        ? (value) => {
+                            setFar(value)
+                            setFocusRow(null)
+                          }
+                        : undefined
+                    }
+                    focus={grouped ? focusRow : null}
+                    onFocus={grouped ? setFocusRow : undefined}
                   />
                 </div>
               </MoreItem>

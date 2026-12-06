@@ -226,11 +226,12 @@ function numberText(value: unknown, unit = ''): string | null {
 }
 
 /**
- * 推論のときに決める意思決定 (効果の上位から配る, 値段を選ぶ, 発注の数を決める) の前提を,
+ * 推論のときに決める意思決定 (効果の上位から配る, 値段を選ぶ, 発注の数を決める, 異常スコアの
+ * 上位を人の確認に回す) の前提を,
  * タイルに並べる名前と値にする (値の無い欄は出さない)
  *
  * @param decided - 意思決定の結果
- * @returns タイルの並び (この 3 つの型でなければ null)
+ * @returns タイルの並び (この 4 つの型でなければ null)
  */
 export function kindPremiseTiles(decided: DecisionResult | null | undefined): PremiseTile[] | null {
   if (!decided) return null
@@ -239,33 +240,36 @@ export function kindPremiseTiles(decided: DecisionResult | null | undefined): Pr
   const fields: [string, string, string | null][] =
     type === 'treat'
       ? [['budget', '配る数の上限', numberText(decision.budget, ' 件')]]
-      : type === 'price'
-        ? [
-            [
-              'candidates',
-              '値段の候補',
-              Array.isArray(decision.candidates)
-                ? screenPercent(candidatesText(decision.candidates as number[])).replace(
-                    /, /g,
-                    '、',
-                  )
-                : null,
-            ],
-            [
-              'max_change',
-              '変える幅の上限',
-              typeof decision.max_change === 'number'
-                ? screenPercent(limitText(decision.max_change))
-                : null,
-            ],
-          ]
-        : type === 'order'
+      : // 異常スコアの振り分けは, 人が確認する件数の上限だけ
+        type === 'triage' && !('miss_cost' in decision)
+        ? [['capacity', '人の確認に回す件数の上限', numberText(decision.capacity, ' 件')]]
+        : type === 'price'
           ? [
-              ['shortage_cost', '1 個足りない時の損', numberText(decision.shortage_cost)],
-              ['holding_cost', '1 個余った時の損', numberText(decision.holding_cost)],
-              ['max_order', '発注の数の上限', numberText(decision.max_order, ' 個')],
+              [
+                'candidates',
+                '値段の候補',
+                Array.isArray(decision.candidates)
+                  ? screenPercent(candidatesText(decision.candidates as number[])).replace(
+                      /, /g,
+                      '、',
+                    )
+                  : null,
+              ],
+              [
+                'max_change',
+                '変える幅の上限',
+                typeof decision.max_change === 'number'
+                  ? screenPercent(limitText(decision.max_change))
+                  : null,
+              ],
             ]
-          : []
+          : type === 'order'
+            ? [
+                ['shortage_cost', '1 個足りない時の損', numberText(decision.shortage_cost)],
+                ['holding_cost', '1 個余った時の損', numberText(decision.holding_cost)],
+                ['max_order', '発注の数の上限', numberText(decision.max_order, ' 個')],
+              ]
+            : []
   if (fields.length === 0) return null
   return fields
     .filter((field): field is [string, string, string] => field[2] !== null)
