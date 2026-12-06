@@ -22,6 +22,7 @@ from ml_provide.cache import describe, read_bundle
 from ml_provide.problem_files import (
     DECISION_KINDS,
     SHAPE_ERRORS,
+    bundle_problem,
     problem_file,
     project_file,
     read_problem,
@@ -79,7 +80,10 @@ def version_of(path: Path) -> str:
     return version
 
 
-def is_usable(path: Path, kind: Optional[str] = None) -> bool:
+def is_usable(
+    path: Path, kind: Optional[str] = None,
+    entry: Optional[dict[str, Any]] = None
+) -> bool:
     """
     推論に渡せる問題の設定のファイルかを確かめる関数
 
@@ -91,6 +95,9 @@ def is_usable(path: Path, kind: Optional[str] = None) -> bool:
         渡す一式のデータの種類 (ready は作り方が既製のモデルをそのままの
         問題の設定を, DECISION_KINDS は型の合う判断のある問題の設定を探す.
         他は列の予測)
+    entry: Optional[dict[str, Any]] = None
+        つなぐ一式の登録 (段に分けた問題は, 一式を作った段で確かめる.
+        無ければ段に分けた問題は渡せない)
 
     Returns
     ----------
@@ -103,6 +110,8 @@ def is_usable(path: Path, kind: Optional[str] = None) -> bool:
         if not path.is_file():
             return False
         problem = read_problem(path)
+        if entry is not None:
+            problem = bundle_problem(problem, entry)
         stages = ml_quest.handoff(problem)
         inference = stages["inference"]
         if kind == "ready":
@@ -810,7 +819,8 @@ def linked_view(
     path: Path
         problem.yaml
     problem: dict[str, Any]
-        問題の設定 (バージョン 2. バージョン 1 は読んだときに移したもの)
+        問題の設定 (バージョン 2. バージョン 1 は読んだときに移したもの.
+        段に分けた問題は, 一式を作った段だけにして読む)
 
     Returns
     ----------
@@ -824,10 +834,12 @@ def linked_view(
     Raises
     ----------
     HTTPException
-        後ろの段階に渡せない問題の設定と, 読めない一式は 422
+        後ろの段階に渡せない問題の設定, 一式を作った段が分からない段に
+        分けた問題と, 読めない一式は 422
     """
     # 渡せる問題の設定かの確認 (機械学習を使わない, 直すところがある場合
-    # は断り)
+    # は断り). 段に分けた問題は一式を作った段
+    problem = bundle_problem(problem, entry)
     try:
         stages = ml_quest.handoff(problem)
         handled = is_column_part(problem)
@@ -1059,7 +1071,8 @@ def outside(path: Path, problems_dir: Path) -> bool:
 
 
 def project_reason(
-    project: str, problems_dir: Path, kind: Optional[str] = None
+    project: str, problems_dir: Path, kind: Optional[str] = None,
+    entry: Optional[dict[str, Any]] = None
 ) -> Optional[str]:
     """
     ML-Studio で選んだ問題を一式につなげない理由を返す関数 (問題の候補と同じ
@@ -1073,6 +1086,8 @@ def project_reason(
         ML-Pathfinder の問題の設定の保存場所
     kind: Optional[str] = None
         つなぐ一式のデータの種類 (is_usable と同じ)
+    entry: Optional[dict[str, Any]] = None
+        つなぐ一式の登録 (is_usable と同じ)
 
     Returns
     ----------
@@ -1084,7 +1099,7 @@ def project_reason(
     path = project_file(project, problems_dir)
     if path is None or not path.is_file() or outside(path, problems_dir):
         reason = f"問題 {project} が問題の設定の段階の保存先にありません"
-    elif not is_usable(path, kind):
+    elif not is_usable(path, kind, entry):
         reason = (
             f"問題 {project} は推論に渡せません (役割が列の予測でないか, "
             "問題の設定の段階で直すところがあります)"
@@ -1097,7 +1112,8 @@ def project_reason(
 
 
 def project_link(
-    place: Path, project: str, problems_dir: Path
+    place: Path, project: str, problems_dir: Path,
+    origin: Optional[dict[str, str]] = None
 ) -> tuple[dict[str, str], Optional[str]]:
     """
     登録する一式に, ML-Studio で選んだ問題 (保存場所の <識別子>/problem.yaml)
@@ -1114,6 +1130,9 @@ def project_link(
         問題の設定の識別子
     problems_dir: Path
         ML-Pathfinder の問題の設定の保存場所
+    origin: Optional[dict[str, str]] = None
+        一式の出どころ (`made_from` など. 登録の項目と同じ形). 段に分けた
+        問題は, 一式の場所と出どころから一式を作った段を選んでつなぐ
 
     Returns
     ----------
@@ -1126,13 +1145,14 @@ def project_link(
         kind = bundle_kind(str(place))
         if not uses_problem(kind):
             return {}, "この推論パッケージは問題を使わないので, つないでいません"
-        reason = project_reason(project, problems_dir, kind)
+        entry = {**(origin or {}), "path": str(place)}
+        reason = project_reason(project, problems_dir, kind, entry)
         path = project_file(project, problems_dir)
         if reason is not None or path is None:
             return {}, reason
         found = problem_file(str(path))
         problem = read_problem(found)
-        linked_view({"path": str(place)}, found, problem)
+        linked_view(entry, found, problem)
     except HTTPException as error:
         return {}, str(error.detail)
     except Exception as error:

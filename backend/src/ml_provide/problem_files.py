@@ -21,6 +21,16 @@ SHAPE_ERRORS = (ValueError, TypeError, AttributeError, KeyError)
 # 問題の設定のファイルの拡張子
 SUFFIXES = (".yaml", ".yml")
 
+# ML-Found の実験の出力先 (プロジェクトのディレクトリから)
+OUTPUTS = "outputs"
+
+# 一式を作った段が分からないときの文
+NO_PART = (
+    "段に分けた問題ですが, この推論パッケージがどの段の学習の結果から"
+    "作られたか分かりません (段の学習のプロジェクトの実験から作った"
+    "推論パッケージだけをつなげます)"
+)
+
 # 問題の設定の欄を出さず, 問題の設定を読まない一式の種類 (雑音だけ,
 # 並べる, 群分け. 結論と意思決定に問題の設定を使わず, 件数と列は一式が
 # 問題の設定か実験の成果物から写す)
@@ -131,6 +141,85 @@ def read_problem(path: Path) -> dict[str, Any]:
     return problem
 
 
+def from_project(entry: dict[str, Any], project: Optional[str]) -> bool:
+    """
+    一式の出どころが, 学習のプロジェクトの出力先の下にあるかを返す関数
+
+    Parameters
+    ----------
+    entry: dict[str, Any]
+        一式の登録 (path, copied_from, made_from を見る)
+    project: Optional[str]
+        学習のプロジェクトの場所 (記録が無ければ None)
+
+    Returns
+    ----------
+    found: bool
+        出力先の下にあれば True (読めない場所は飛ばす)
+    """
+    # 実際のパスどうしの比べ
+    if not project:
+        return False
+    try:
+        root = (Path(project) / OUTPUTS).resolve()
+    except (OSError, RuntimeError, ValueError):
+        return False
+    found = False
+    for key in ("path", "copied_from", "made_from"):
+        text = entry.get(key)
+        if not isinstance(text, str):
+            continue
+        try:
+            place = Path(text).expanduser().resolve()
+        except (OSError, RuntimeError, ValueError):
+            continue
+        found = found or place.is_relative_to(root)
+
+    return found
+
+
+def bundle_problem(
+    problem: dict[str, Any], entry: dict[str, Any]
+) -> dict[str, Any]:
+    """
+    段に分けた問題を, 一式を作った段だけを持つ問題の設定にする関数
+
+    一式の出どころがどの段の学習のプロジェクトの出力先の下にあるかで段を
+    選ぶ (ML-Quest の part_problem). 段が 1 つの問題はそのまま返す
+
+    Parameters
+    ----------
+    problem: dict[str, Any]
+        問題の設定
+    entry: dict[str, Any]
+        一式の登録 (登録する前は path と出どころだけ)
+
+    Returns
+    ----------
+    scoped: dict[str, Any]
+        段が 1 つの問題の設定
+
+    Raises
+    ----------
+    HTTPException
+        段に分けた問題で, 一式を作った段が分からない場合は 422
+    """
+    # 段が 1 つなら今まで通り
+    try:
+        upgraded = ml_quest.upgrade_problem(problem)
+        chained = ml_quest.is_chained(upgraded)
+    except SHAPE_ERRORS:
+        return problem
+    if not chained:
+        return problem
+    for index in range(len(upgraded["ml"]["parts"])):
+        part = ml_quest.part_problem(upgraded, index)
+        if from_project(entry, ml_quest.project_of(part)["path"]):
+            scoped: dict[str, Any] = part
+            return scoped
+    raise HTTPException(422, NO_PART)
+
+
 def linked_guard(
     entry: dict[str, Any]
 ) -> tuple[Optional[dict[str, Any]], Optional[str]]:
@@ -163,7 +252,7 @@ def linked_guard(
         return None, None
     try:
         path = problem_file(text)
-        problem = read_problem(path)
+        problem = bundle_problem(read_problem(path), entry)
     except HTTPException as error:
         return None, (
             "つないだ問題を読めないので, ガードレール指標は数えていません "

@@ -10,6 +10,7 @@ from fastapi import APIRouter, Request
 
 from ml_provide.api import get_store
 from ml_provide.policies import SPEC_FILE, read_policies
+from ml_provide.problem_files import OUTPUTS
 from ml_provide.result_verdicts import place_verdict
 from ml_provide.verdicts import UNREADABLE, read_verdict, unknown
 
@@ -21,8 +22,6 @@ LOGGER = logging.getLogger(__name__)
 READ_ERRORS = (OSError, ValueError, TypeError, AttributeError,
                yaml.YAMLError)
 
-# ML-Found の実験の出力先 (プロジェクトのディレクトリから)
-OUTPUTS = "outputs"
 
 # 出力先から一式までのディレクトリの数の上限 (<名前>/<日付>/<時刻>/
 # inference が 4. 少し深い置き方も拾う)

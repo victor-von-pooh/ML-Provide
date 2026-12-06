@@ -1,3 +1,4 @@
+import shutil
 from pathlib import Path
 from typing import Any
 
@@ -512,3 +513,55 @@ def test_chain_progress(
     body = client.get("/api/progress", params={"problem": PROBLEM_ID}).json()
     assert body["state"] == "done"
     assert body["next"]["path"] == f"/chains/{PROBLEM_ID}"
+
+
+def test_auto_register_parts(
+    client: TestClient, pathfinder_home: Path, tmp_path: Path  # noqa: F811
+) -> None:
+    """
+    段に分けた問題の自動の登録が, 段ごとの実験の推論パッケージを登録し,
+    推論パッケージを作った段で問題につなぐことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    pathfinder_home: Path
+        ML-Pathfinder の保存場所
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 段ごとの実験の出力先に推論パッケージを置く (作った登録は外す)
+    places = chained_problem(pathfinder_home, tmp_path / "projects")
+    runs = {}
+    for key in ("weather", "umbrella"):
+        made = create_part(client, f"{key} の元", places[key])
+        entry = client.get(f"/api/bundles/{made}").json()
+        runs[key] = places[key]["run"] / "inference"
+        shutil.copytree(entry["path"], runs[key])
+        assert client.delete(f"/api/bundles/{made}").status_code in (
+            200, 204
+        )
+
+    # 両方の段を登録し, それぞれ問題につなぐ (段の答えで読む)
+    body = client.post(f"/api/problems/{PROBLEM_ID}/bundle").json()
+    assert body["created"] is True and body["reason"] is None
+    rows = {row["path"]: row for row in client.get("/api/bundles").json()}
+    for key in ("weather", "umbrella"):
+        row = rows[str(runs[key].resolve())]
+        assert row["problem_id"] == PROBLEM_ID
+        state = client.get(f"/api/bundles/{row['id']}/problem").json()
+        assert state["error"] is None, state["error"]
+        assert state["linked"]["role"]
+    progress = client.get("/api/progress", params={
+        "problem": PROBLEM_ID
+    }).json()
+    assert progress["state"] == "done"
+
+    # 2 度目は何もしない
+    again = client.post(f"/api/problems/{PROBLEM_ID}/bundle").json()
+    assert again["created"] is False
