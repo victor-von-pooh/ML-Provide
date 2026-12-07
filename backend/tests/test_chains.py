@@ -14,6 +14,8 @@ from ml_eda import export_dataset, load_data
 from ml_modelcontrol import build_model
 from test_api import client, linear_spec  # noqa: F401
 
+from ml_provide import chains
+
 # 段に分けた問題の識別子
 PROBLEM_ID = "0123456789ab"
 
@@ -613,3 +615,86 @@ def test_auto_register_parts(
     # 2 度目は何もしない
     again = client.post(f"/api/problems/{PROBLEM_ID}/bundle").json()
     assert again["created"] is False
+
+
+def test_chain_ahead_not_checked(
+    client: TestClient, chained: dict[str, Any], tmp_path: Path,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    前の段が何期先を当てる段のつなぎでは, 答えを同じ行の正解と比べず,
+    意思決定があれば答えを行動にして予測を並べることを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    chained: dict[str, Any]
+        段に分けた問題と段ごとの一式
+    tmp_path: Path
+        一時ディレクトリ
+    monkeypatch: pytest.MonkeyPatch
+        天気の段を 3 期先の予測にする差し替え
+
+    Returns
+    ----------
+    None
+    """
+    # 天気の段を 3 期先を当てる段として残す
+    original = chains.chain_meta
+
+    def ahead(*args: Any) -> dict[str, Any]:
+        meta = original(*args)
+        meta["parts"][0]["horizon"] = 3
+        return meta
+
+    monkeypatch.setattr(chains, "chain_meta", ahead)
+    source = tmp_path / "new.csv"
+    pd.read_csv(chained["csv"]).head(8).to_csv(source, index=False)
+    bundles = {"天気": chained["weather"], "傘": chained["umbrella"]}
+    response = client.post(f"/api/chains/{PROBLEM_ID}/predict", json={
+        "bundles": bundles, "source": str(source),
+    })
+    assert response.status_code == 201, response.text
+    view = response.json()
+
+    # 正解の列 (label) があっても確認を数えず, 要約は確認できない
+    assert view["has_target"] is True
+    assert view["check"] is None
+    assert view["brief"]["verdict"] == "unknown"
+    assert "3 期先についての答え" in view["brief"]["reason"]
+
+    # 結論を出し直しても数えない
+    again = client.post(
+        f"/api/results/{view['id']}/conclude", json={"rules": {}}
+    ).json()
+    assert again["check"] is None
+
+    # 意思決定が無ければ答えは予測
+    answers = client.get(f"/api/results/{view['id']}/chain").json()[
+        "answers"
+    ]
+    assert {a["answer"] for a in answers} <= {"要る", "要らない"}
+    assert all(a["prediction"] is None for a in answers)
+
+    # 振り分けで決め直すと, 答えは行動で, 予測が並ぶ
+    triage = {"type": "triage", "positive": "要る", "miss_cost": 5,
+              "false_alarm_cost": 1}
+    decided = client.post(f"/api/results/{view['id']}/decide",
+                          json={"decision": triage})
+    assert decided.status_code == 200, decided.text
+    acting = decided.json()["decision"]["summary"]["acting"]
+    answers = client.get(f"/api/results/{view['id']}/chain").json()[
+        "answers"
+    ]
+    assert {a["answer"] for a in answers} <= {"選ぶ", "選ばない"}
+    assert sum(a["answer"] == "選ぶ" for a in answers) == acting
+    assert {a["prediction"] for a in answers} <= {"要る", "要らない"}
+
+    # 意思決定を外すと, 答えは予測に戻る
+    client.post(f"/api/results/{view['id']}/decide",
+                json={"decision": None})
+    answers = client.get(f"/api/results/{view['id']}/chain").json()[
+        "answers"
+    ]
+    assert {a["answer"] for a in answers} <= {"要る", "要らない"}

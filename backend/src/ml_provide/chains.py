@@ -829,6 +829,38 @@ def read_table(path: Path) -> pd.DataFrame:
     return frame
 
 
+def action_text(value: str, kind: Optional[str]) -> Optional[str]:
+    """
+    意思決定の行動の列の値を, 最終の答えの文字にする関数
+
+    Parameters
+    ----------
+    value: str
+        予測の表の action の値 (文字で読んだもの)
+    kind: Optional[str]
+        意思決定の型 (quantity は足す量, 他は選ぶか)
+
+    Returns
+    ----------
+    text: Optional[str]
+        「選ぶ」「選ばない」「<量> 足す」「足さない」(空なら None)
+    """
+    value = value.strip()
+    if not value or value.lower() == "nan":
+        return None
+    if kind == "quantity":
+        try:
+            amount = float(value)
+        except ValueError:
+            return None
+        if amount <= 0:
+            return "足さない"
+        shown = int(amount) if amount.is_integer() else amount
+        return f"{shown} 足す"
+
+    return "選ぶ" if value == "True" else "選ばない"
+
+
 def answers_of(
     place: Path, meta: dict[str, Any]
 ) -> list[dict[str, Any]]:
@@ -846,8 +878,10 @@ def answers_of(
     ----------
     answers: list[dict[str, Any]]
         行ごとの row, time (何期先を当てる段の target_time. 無ければ
-        None), answer (判断か予測. 予測しなかった行は None), status,
-        reason (多ければ新しい行から MAX_ANSWERS 行)
+        None), answer (意思決定があれば行動, 無ければ判断か予測.
+        予測しなかった行は None), prediction (意思決定があれば判断か
+        予測, 無ければ None), status, reason (多ければ新しい行から
+        MAX_ANSWERS 行)
     """
     # 何期先を当てる段の, 先頭の段の target_time
     final = read_table(place / "predictions.csv")
@@ -862,7 +896,16 @@ def answers_of(
     if times is None and "target_time" in final.columns:
         times = final["target_time"]
 
-    # 結論の判断 (保留やしきい値で決めたクラス) があれば判断, 空なら予測
+    # 意思決定があれば行動を答えにし, 予測を並べる (結論の「n 件のうち
+    # m 件を選ぶ」と表の答えをそろえる. 決め直した後も今の表から作る)
+    decision = meta.get("decision")
+    kind = (
+        str((decision.get("decision") or {}).get("type"))
+        if isinstance(decision, dict) else None
+    )
+    decided = bool(decision) and "action" in final.columns
+
+    # 予測は結論の判断 (保留やしきい値で決めたクラス) があれば判断, 空なら予測
     answers = []
     for row in range(max(0, len(final) - MAX_ANSWERS), len(final)):
         status = str(final["status"].iloc[row])
@@ -871,11 +914,18 @@ def answers_of(
         ) else ""
         if not value.strip():
             value = str(final["prediction"].iloc[row])
+        predicted = str(value) if status == "ok" and str(value) else None
+        answer = predicted
+        if decided and predicted is not None:
+            answer = action_text(str(final["action"].iloc[row]), kind) or (
+                "決めていない"
+            )
         answers.append({
             "row": row,
             "time": (str(times.iloc[row]) or None) if times is not None
             and row < len(times) else None,
-            "answer": str(value) if status == "ok" and str(value) else None,
+            "answer": answer,
+            "prediction": predicted if decided else None,
             "status": status,
             "reason": str(final["reason"].iloc[row]) or None,
         })

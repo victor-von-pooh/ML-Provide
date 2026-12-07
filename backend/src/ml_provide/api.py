@@ -19,7 +19,12 @@ from fastapi import Path as FastPath
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field, StrictInt
 
-from ml_provide.briefs import aligned_brief, safe_brief
+from ml_provide.briefs import (
+    ahead_of,
+    aligned_brief,
+    chain_ahead,
+    safe_brief,
+)
 from ml_provide.cache import (
     describe,
     forget,
@@ -1582,8 +1587,11 @@ def save_result(
             .notna().any()
         ),
         options=options,
+        # (何期先の答えは, 同じ行の正解と比べても意味が無いので数えない.
+        # 前の段が何期先を当てる段のつなぎも同じ)
         check=(
             None if forecast or result.get("horizon")
+            or chain_ahead(extra or {})
             else result_check(
                 result["frame"], str(bundle.dataset.info.get("target")),
                 bundle.task,
@@ -2210,7 +2218,7 @@ def conclude_into(
     # 保留の行は決め方で変わるので, 数えていた確認も数え直す
     if "check" in meta and meta.get("check_target") and not meta.get(
         "forecast"
-    ):
+    ) and not ahead_of(meta) and not chain_ahead(meta):
         meta["check"] = result_check(
             conclusion["frame"], str(meta["check_target"]),
             str(meta.get("task")),
