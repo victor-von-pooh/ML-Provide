@@ -1324,6 +1324,8 @@ export interface BacktestGuard {
   /** 守る線を守れたか (線が無いか数えなければ null) */
   kept: boolean | null
   note: string | null
+  /** 単位が期間あたりなので, データの全体で数えた値を線と比べなかったか (無い前の API では無い) */
+  per_period?: boolean
 }
 
 /** 列ごとの効き (並べ替えの重要度) */
