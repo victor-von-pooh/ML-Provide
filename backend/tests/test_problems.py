@@ -188,7 +188,7 @@ def test_link_and_predict(client: TestClient, tmp_path: Path) -> None:
     assert linked["decision"] == {"type": "quantity", "under_cost": 200,
                                   "over_cost": 150}
     assert linked["conclusion"] == {"group_by": "shop"}
-    assert linked["basis"] == "欠品は粗利 200 円, 廃棄は原価 150 円"
+    assert linked["basis"] == "欠品は粗利 200 円、廃棄は原価 150 円"
     assert "量を決める" in linked["text"] and linked["issues"] == []
     assert client.get("/api/bundles").json()[0]["problem"] == str(
         (project / "problem.yaml").resolve()

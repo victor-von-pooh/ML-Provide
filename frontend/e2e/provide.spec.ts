@@ -392,7 +392,7 @@ test('日々の売上の見本に問題の設定をつなぐと, 損得, 根拠,
     .fill(path.resolve(import.meta.dirname, '.work', 'problem'))
   await page.getByRole('button', { name: 'つなぐ', exact: true }).click()
   await expect(page.getByRole('heading', { name: '問題: 総菜の問題' })).toBeVisible()
-  await expect(page.getByText('損得の根拠: 欠品は粗利 200 円, 廃棄は原価 150 円')).toBeVisible()
+  await expect(page.getByText('損得の根拠: 欠品は粗利 200 円、廃棄は原価 150 円')).toBeVisible()
   await expect(under).toHaveValue('200')
   await expect(page.getByText(/問題「総菜の問題」の損得/)).toBeVisible()
   // 今のやり方は列を足さずに, 問題の設定の決まり (7 期前) で比べる
