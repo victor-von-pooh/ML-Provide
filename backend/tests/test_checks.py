@@ -7,7 +7,7 @@ import yaml
 from fastapi.testclient import TestClient
 
 from ml_provide.app import create_app
-from ml_provide.checks import label_text, result_check
+from ml_provide.checks import label_text, learned_count, result_check
 
 # テストで使うトークン
 TOKEN = "test-token"
@@ -144,6 +144,32 @@ def test_undecided_rows_are_not_counted() -> None:
     # 全ての行が保留なら比べられない
     held = frame_of(truth, guess, decision=["保留"] * 4)
     assert result_check(held, "label", "classification") is None
+
+
+def test_learned_rows_are_not_counted() -> None:
+    """
+    学習に使った件の行を正解率に数えず, その数を返すことを確かめる関数
+
+    Returns
+    ----------
+    None
+    """
+    # 4 件のうち 3 件が学習に使った件 (学習に使った件は全て当たる)
+    frame = frame_of(["a", "a", "b", "b"], ["a", "a", "b", "a"])
+    frame["learned"] = ["train", "valid", "train", ""]
+    found = result_check(frame, "label", "classification")
+    assert found is not None
+    assert found["value"] == 0.0 and found["rows"] == 1
+    assert learned_count(frame, "label", "classification") == 3
+
+    # 全てが学習に使った件なら比べられない
+    frame["learned"] = ["train"] * 4
+    assert result_check(frame, "label", "classification") is None
+    assert learned_count(frame, "label", "classification") == 4
+
+    # learned の列が無い表は 0
+    plain = frame_of(["a"], ["a"])
+    assert learned_count(plain, "label", "classification") == 0
 
 
 def test_mae_check() -> None:

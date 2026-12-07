@@ -131,6 +131,16 @@ def test_class_brief() -> None:
         "headline_note": None,
     }
 
+    # 学習に使った件は比べなかったと添える
+    brief = brief_of(
+        {**SORTING, "check": accuracy(0.8, 0.35), "learned_rows": 255}
+    )
+    assert brief is not None
+    assert brief["reason"].endswith(
+        "学習に使った 255 件は、当たって当然なので比べていません。"
+    )
+    assert brief["points"][-1] == "学習に使った 255 件は比べていない。"
+
     # 上回らなければ当てにならず, 学び直しを勧める
     brief = brief_of({**SORTING, "check": accuracy(0.3, 0.35)})
     assert brief is not None
@@ -227,6 +237,12 @@ def test_class_brief_latin() -> None:
          "答えの日付が来たら、その日の観測と比べて確かめてください。"),
         ({}, "確認できない。この結果は確認を数える前に作られました。",
          "同じ表で推論し直すと確認できます。"),
+        ({"check": None, "learned_rows": 255},
+         "確認できない。正解と比べられる件は、全て学習に使った件です。"
+         "学習で見た件は当たって当然なので、比べてもモデルの力は"
+         "分かりません。",
+         "学習に使っていない件 (テスト用に分けた件や、新しく集めた件) で"
+         "推論して確かめてください。"),
         ({"check": None},
          "確認できない。正解の列と比べられる行がありません (全て保留"
          "か、予測できなかった行です)。",
@@ -238,7 +254,7 @@ def test_unknown_brief(
     extra: dict[str, Any], reason: str, next_step: str
 ) -> None:
     """
-    正解の列と比べられない分類と量の結果が, 6 通りの理由で確かめられない
+    正解の列と比べられない分類と量の結果が, 7 通りの理由で確かめられない
     と言うことを確かめる関数
 
     Parameters

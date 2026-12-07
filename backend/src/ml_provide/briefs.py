@@ -25,6 +25,12 @@ RETRAIN_NEXT = "正解の付け方と使う列を見直してから、学び直�
 # 正解のある表を頼む次にすること
 TARGET_NEXT = "正解のある表を渡して確かめてください。"
 
+# 学習に使った件しか比べられないときの次にすること
+LEARNED_NEXT = (
+    "学習に使っていない件 (テスト用に分けた件や、新しく集めた件) で推論して"
+    "確かめてください。"
+)
+
 # 基準と同じ値のときに添える理由
 TIE_REASON = "同じでは当てにしてよい差が無いためです。"
 
@@ -1091,6 +1097,19 @@ def unknown_brief(meta: dict[str, Any]) -> dict[str, Any]:
             "next": "同じ表で推論し直すと確認できます。",
             "points": ["この結果は、確認を数える前に作られた。"],
         }
+    elif meta.get("learned_rows"):
+        found = {
+            "reason": (
+                f"{label}。正解と比べられる件は、全て学習に使った件です。"
+                "学習で見た件は当たって当然なので、比べてもモデルの力は"
+                "分かりません。"
+            ),
+            "next": LEARNED_NEXT,
+            "points": [
+                "正解と比べられる件は、全て学習に使った件だった。",
+                "学習で見た件は当たって当然なので、良し悪しの根拠にしない。",
+            ],
+        }
     else:
         found = {
             "reason": (
@@ -1341,10 +1360,20 @@ def check_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
             else "いつも平均を答える場合より、ずれが小さくない。",
         ]
     verdict = "reliable" if reliable else "unreliable"
+    learned = meta.get("learned_rows")
+    skipped = ""
+    if learned:
+        skipped = (
+            f"学習に使った {count_text(learned)} 件は、当たって当然なので"
+            "比べていません。"
+        )
+        points.append(
+            f"学習に使った {count_text(learned)} 件は比べていない。"
+        )
     brief = {
         "decided": decided,
         "verdict": verdict,
-        "reason": f"{VERDICT_LABELS[verdict]}。{same}{ending}",
+        "reason": f"{VERDICT_LABELS[verdict]}。{same}{ending}{skipped}",
         "next": next_step if reliable else RETRAIN_NEXT,
         "points": points,
         **heads,
