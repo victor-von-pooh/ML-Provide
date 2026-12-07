@@ -754,9 +754,16 @@ def test_done_target(
     assert response.json()["next"] is None
     monkeypatch.undo()
 
-    # 出どころだけの一式の結果でも, 結果があれば結論の画面へ案内する
+    # 出どころだけの推論パッケージの結果でも, 結果があれば結論の画面へ案内する
     write_result(tmp_path, "r1", "bundle_id", first, amount_result(0.5))
     assert get(client, A).json()["next"]["path"] == "/results/r1"
+
+
+# 黄の分類の数 (12 行で 8 回, いつも no で 7 回)
+UNCLEAR_ROW = {
+    "rows": 12, "correct": 8, "trivial_correct": 7,
+    "trivial_answer": "no"
+}
 
 
 def amount_result(value: float) -> dict[str, Any]:
@@ -820,7 +827,8 @@ def test_done_shaky_result(client: TestClient, tmp_path: Path) -> None:
         "path": "/results/r2",
     }
 
-    # 新しい結果が当てになれば, 前の当てにならない結果は案内せず結論を見る
+    # 新しい結果が当てになれば, 前の当てにならない結果ではなく, 新しい結果の
+    # 「結論を見る」を案内する
     write_result(tmp_path, "r3", "bundle_id", bundle["id"], amount_result(0.5))
     body = get(client, A).json()
     assert body["summary"] == "推論パッケージが 1 件あります。"
@@ -839,7 +847,7 @@ def test_done_shaky_by_bad_experiment(
     client: TestClient, tmp_path: Path
 ) -> None:
     """
-    推論した表では当てになる結果でも, 赤の実験から作った一式なら要約が
+    推論した表では当てになる結果でも, 赤の実験から作った推論パッケージなら要約が
     「当てになりません」に下がり, 進みがその結果の画面へ案内することを
     確かめる関数
 
@@ -1481,3 +1489,116 @@ def test_auto_register_skips(
     # 無い問題と形の違う識別子
     assert auto(client, "cccccccccccc").status_code == 404
     assert auto(client, "x").status_code == 404
+
+
+def test_done_conclusion_by_unclear_experiment(
+    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    推論した表では当てになる結果でも, 黄の実験から作った推論パッケージなら
+    要約が「確認できません」に下がり, 進みが「結論を見る」で結果の画面へ
+    案内することを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+    monkeypatch: pytest.MonkeyPatch
+        差し替え
+
+    Returns
+    ----------
+    None
+    """
+    added = client.post("/api/samples").json()
+    project = tmp_path / "project"
+    place = make_run(project, added[0]["path"])
+    write_evaluation(place.parent, "trivial_test", [UNCLEAR_ROW])
+    save(tmp_path, A, example_problem(FORECAST_SAMPLE), project)
+    bundle = client.post("/api/bundles", json={"path": str(place)}).json()
+    write_result(tmp_path, "r1", "bundle_id", bundle["id"], amount_result(0.5))
+
+    # 結果の数だけなら当てになるが, 黄の実験にそろえて確認できないに下がる
+    from ml_provide import briefs
+
+    verdicts: list[str] = []
+
+    def record(*args: Any, **kwargs: Any) -> Any:
+        brief = briefs.aligned_brief(*args, **kwargs)
+        verdicts.append(brief["verdict"])
+        return brief
+
+    monkeypatch.setattr("ml_provide.progress.aligned_brief", record)
+    body = get(client, A).json()
+    assert body["state"] == "done"
+    assert verdicts == ["unknown"]
+    assert body["next"]["label"] == "結論を見る"
+    assert body["next"]["path"] == "/results/r1"
+
+
+def test_done_conclusion_skips_unreadable_latest(
+    client: TestClient, tmp_path: Path
+) -> None:
+    """
+    最も新しい結果の要約を作れなければ案内せず, 古い有効な結果へは
+    落ちないことと, 壊れて読めない結果は飛ばして古い結果へ向くことを
+    確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    added = client.post("/api/samples").json()
+    project = tmp_path / "project"
+    place = make_run(project, added[0]["path"])
+    save(tmp_path, A, example_problem(FORECAST_SAMPLE), project)
+    bundle = client.post("/api/bundles", json={"path": str(place)}).json()
+    write_result(tmp_path, "r1", "bundle_id", bundle["id"], amount_result(0.5))
+
+    # 読めない結果は飛ばすので, 古い結果の「結論を見る」へ向く
+    broken = tmp_path / "home" / "results" / "r2"
+    broken.mkdir()
+    (broken / "result.yaml").write_text("[broken", encoding="utf-8")
+    assert get(client, A).json()["next"]["path"] == "/results/r1"
+
+    # 読めても要約を作れない新しい結果があれば, 古い結果へは落ちず案内しない
+    write_result(tmp_path, "r3", "bundle_id", bundle["id"])
+    assert get(client, A).json()["next"] is None
+
+
+def test_done_conclusion_ignores_policy_results(
+    client: TestClient, tmp_path: Path
+) -> None:
+    """
+    方策の結果が新しく推論の結果が古いとき, 推論の結果の画面へ案内する
+    ことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    added = client.post("/api/samples").json()
+    project = tmp_path / "project"
+    place = make_run(project, added[0]["path"])
+    save(tmp_path, A, example_problem(FORECAST_SAMPLE), project)
+    bundle = client.post("/api/bundles", json={"path": str(place)}).json()
+    write_result(tmp_path, "r1", "bundle_id", bundle["id"], amount_result(0.5))
+    write_result(tmp_path, "p9", "policy_id", "ffffffffffff")
+
+    assert get(client, A).json()["next"]["path"] == "/results/r1"
