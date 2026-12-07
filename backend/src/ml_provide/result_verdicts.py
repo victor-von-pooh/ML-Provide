@@ -13,10 +13,10 @@ from typing import Any, Optional
 
 import yaml
 from ml_quest.verdict import UNREADABLE, unknown
+from ml_quest.verdict_files import read_verdict
 
 from ml_provide.splits import find_run
 from ml_provide.store import Store
-from ml_provide.verdict_files import read_verdict
 
 LOGGER = logging.getLogger(__name__)
 
