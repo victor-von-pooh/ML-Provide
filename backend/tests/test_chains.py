@@ -755,7 +755,7 @@ def test_chain_terms(
     assert sum(a["answer"] == "傘を持っていく" for a in answers) == acting
     reread = client.get(f"/api/results/{view['id']}").json()
     assert reread["problem_terms"] == view["problem_terms"]
-    # 問題の名前と課題の 1 文と識別子も残る
+    # 問題の名前, 課題の 1 文, 識別子の保存
     assert view["problem_info"] == {
         "id": PROBLEM_ID, "name": "傘を持っていくか",
         "pain": "傘を持っていくかを毎回迷う",

@@ -1158,9 +1158,67 @@ def test_terms_from_problem(client: TestClient, tmp_path: Path) -> None:
     assert made.json()["problem_terms"] == expected
     reread = client.get(f"/api/results/{made.json()['id']}").json()
     assert reread["problem_terms"] == expected
-    # 問題の名前と課題の 1 文も残る (保存場所の外の問題は識別子が無い)
+    # 問題の名前と課題の 1 文の保存 (保存場所の外の問題は識別子が無い)
     info = made.json()["problem_info"]
     assert info["name"] == problem["name"]
     assert info["pain"] == problem["issue"]["pain"]
     assert info["id"] is None
     assert reread["problem_info"] == info
+
+
+def test_problem_info_unreadable(client: TestClient, tmp_path: Path) -> None:
+    """
+    つないだ問題の設定が壊れた場合と, つないだ後に別の問題で上書きされた
+    場合に, 推論は止まらず problem_info が null になることと, problem_info の
+    無い前の結果も読めることを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    added = client.post("/api/samples").json()
+    daily = next(b for b in added if "日々の売上" in b["name"])
+    project, bundle = project_bundle(client, tmp_path, daily["path"])
+    decision = {"type": "quantity", "under_cost": 200, "over_cost": 150}
+    url = f"/api/bundles/{bundle['id']}/predict"
+    body = {"source": daily["sample_past"], "decision": decision}
+    linked = client.put(f"/api/bundles/{bundle['id']}/problem",
+                        json={"path": str(project / "problem.yaml")})
+    assert linked.status_code == 200, linked.text
+    made = client.post(url, json=body)
+    assert made.status_code == 201, made.text
+    assert made.json()["problem_info"]["name"] == shop_problem()["name"]
+
+    # 別の問題で上書きされた後は, 推論は通り, 問題の名前は残さない
+    ml_quest.save_problem(
+        {**shop_problem(), "name": "別の問題",
+         "created_at": "2000-01-01T00:00:00+00:00"}, project
+    )
+    made = client.post(url, json=body)
+    assert made.status_code == 201, made.text
+    assert made.json()["problem_info"] is None
+    assert made.json()["problem_terms"] is None
+
+    # 壊れた問題の設定でも同じ
+    (project / "problem.yaml").write_text("name: [壊れた\n", encoding="utf-8")
+    made = client.post(url, json=body)
+    assert made.status_code == 201, made.text
+    assert made.json()["problem_info"] is None
+
+    # problem_info の無い前の結果は, 読み直しても null
+    meta_file = tmp_path / "home" / "results" / made.json()["id"] / (
+        "result.yaml"
+    )
+    meta = yaml.safe_load(meta_file.read_text(encoding="utf-8"))
+    meta.pop("problem_info", None)
+    meta_file.write_text(yaml.safe_dump(meta), encoding="utf-8")
+    reread = client.get(f"/api/results/{made.json()['id']}")
+    assert reread.status_code == 200, reread.text
+    assert reread.json()["problem_info"] is None

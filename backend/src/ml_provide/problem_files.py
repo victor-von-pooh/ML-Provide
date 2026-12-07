@@ -274,7 +274,7 @@ def linked_terms(entry: dict[str, Any]) -> Optional[dict[str, Any]]:
         return None
     try:
         terms = terms_of(problem)
-    except SHAPE_ERRORS:
+    except (HTTPException, *SHAPE_ERRORS):
         return None
 
     return terms
@@ -335,7 +335,14 @@ def linked_info(
     if problem is None:
         return None
 
-    return problem_info(problem, stored_id(entry.get("problem"), problems_dir))
+    try:
+        info = problem_info(
+            problem, stored_id(entry.get("problem"), problems_dir)
+        )
+    except (HTTPException, *SHAPE_ERRORS):
+        return None
+
+    return info
 
 
 def linked_guard(

@@ -185,7 +185,7 @@ export function MoreItem({
  */
 function ProblemSide({ data }: { data: Result }) {
   const { onProjectChange, onStageChange } = useStage()
-  // 段をつないだ前の結果は問題の名前だけ持つ
+  // 段をつないだ前の結果は問題の名前だけが対象
   const info =
     data.problem_info ??
     (data.chain ? { id: data.chain.problem_id, name: data.chain.problem, pain: null } : null)
