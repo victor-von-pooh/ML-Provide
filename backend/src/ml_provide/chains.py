@@ -838,12 +838,13 @@ def action_text(value: str, kind: Optional[str]) -> Optional[str]:
     value: str
         予測の表の action の値 (文字で読んだもの)
     kind: Optional[str]
-        意思決定の型 (quantity は足す量, 他は選ぶか)
+        意思決定の型 (quantity は足す量, triage は回すか, 他は選ぶか)
 
     Returns
     ----------
     text: Optional[str]
-        「選ぶ」「選ばない」「<量> 足す」「足さない」(空なら None)
+        「選ぶ」「選ばない」「回す」「回さない」「<量> 足す」「足さない」
+        (空なら None)
     """
     value = value.strip()
     if not value or value.lower() == "nan":
@@ -857,6 +858,10 @@ def action_text(value: str, kind: Optional[str]) -> Optional[str]:
             return "足さない"
         shown = int(amount) if amount.is_integer() else amount
         return f"{shown} 足す"
+
+    # 振り分ける型は結論の文 (n 件のうち m 件を回す) と同じ動詞
+    if kind == "triage":
+        return "回す" if value == "True" else "回さない"
 
     return "選ぶ" if value == "True" else "選ばない"
 
@@ -897,7 +902,8 @@ def answers_of(
         times = final["target_time"]
 
     # 意思決定があれば行動を答えにし, 予測を並べる (結論の「n 件のうち
-    # m 件を選ぶ」と表の答えをそろえる. 決め直した後も今の表から作る)
+    # m 件を選ぶ」(振り分けは「回す」) と表の答えをそろえる. 決め直した
+    # 後も今の表から作る)
     decision = meta.get("decision")
     kind = (
         str((decision.get("decision") or {}).get("type"))

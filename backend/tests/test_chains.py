@@ -687,8 +687,8 @@ def test_chain_ahead_not_checked(
     answers = client.get(f"/api/results/{view['id']}/chain").json()[
         "answers"
     ]
-    assert {a["answer"] for a in answers} <= {"選ぶ", "選ばない"}
-    assert sum(a["answer"] == "選ぶ" for a in answers) == acting
+    assert {a["answer"] for a in answers} <= {"回す", "回さない"}
+    assert sum(a["answer"] == "回す" for a in answers) == acting
     assert {a["prediction"] for a in answers} <= {"要る", "要らない"}
 
     # 意思決定を外すと, 答えは予測に戻る

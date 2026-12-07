@@ -80,7 +80,7 @@ const decidedDetail: ChainDetail = {
     {
       row: 0,
       time: '2026-01-01',
-      answer: '選ばない',
+      answer: '回さない',
       prediction: '要らない',
       status: 'ok',
       reason: null,
@@ -88,7 +88,7 @@ const decidedDetail: ChainDetail = {
     {
       row: 1,
       time: '2026-01-02',
-      answer: '選ぶ',
+      answer: '回す',
       prediction: '要らない',
       status: 'ok',
       reason: null,
@@ -175,7 +175,7 @@ describe('段をつないだ結果', () => {
     current = decidedDetail
     renderPage()
     const card = await screen.findByRole('region', { name: '最終の答え' })
-    expect(await screen.findByText('2026-01-02: 選ぶ')).toBeInTheDocument()
+    expect(await screen.findByText('2026-01-02: 回す')).toBeInTheDocument()
     expect(card).toHaveTextContent('予測: 要らない')
     expect(card).toHaveTextContent('答えは「傘」の段の予測から意思決定で決めました。')
     expect(screen.getByRole('columnheader', { name: '予測' })).toBeInTheDocument()
