@@ -12,10 +12,11 @@ from pathlib import Path
 from typing import Any, Optional
 
 import yaml
+from ml_quest.verdict import UNREADABLE, unknown
 
 from ml_provide.splits import find_run
 from ml_provide.store import Store
-from ml_provide.verdicts import UNREADABLE, read_verdict, unknown
+from ml_provide.verdict_files import read_verdict
 
 LOGGER = logging.getLogger(__name__)
 
@@ -179,8 +180,8 @@ def result_origin(
     Returns
     ----------
     verdict: dict[str, Any]
-        判定 (verdicts.Verdict の辞書). 元の実験をたどれない推論パッケージ
-        (場所で登録した実験の外の推論パッケージ, 既製のモデル, 見本など)
+        判定 (ml_quest.verdict.Verdict の辞書). 元の実験をたどれない推論パッケージ
+        (場所で登録した実験の外のもの, 既製のモデル, 見本など)
         は判定できない (灰). 判定は補助の情報なので, どんなエラーでも
         「評価を読めませんでした」の灰にし, エラーは警告のログに残す
     job: Optional[str]

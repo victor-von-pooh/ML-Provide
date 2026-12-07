@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 from ml_quest import example_problem
 from samples import FORECAST_SAMPLE, NO_ML_SAMPLE
 from test_problems import shop_problem
-from test_verdicts import BAD_ROW, write_evaluation
+from test_verdict_files import BAD_ROW, write_evaluation
 
 from ml_provide.app import create_app
 from ml_provide.problem_files import stored_id

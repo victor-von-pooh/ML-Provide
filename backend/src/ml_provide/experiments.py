@@ -7,12 +7,13 @@ from typing import Any, Optional
 import ml_quest
 import yaml
 from fastapi import APIRouter, Request
+from ml_quest.verdict import UNREADABLE, unknown
 
 from ml_provide.api import get_store
 from ml_provide.policies import SPEC_FILE, read_policies
 from ml_provide.problem_files import OUTPUTS
 from ml_provide.result_verdicts import place_verdict
-from ml_provide.verdicts import UNREADABLE, read_verdict, unknown
+from ml_provide.verdict_files import read_verdict
 
 router = APIRouter()
 
