@@ -6,7 +6,8 @@ import { candidatesText, limitText } from './price'
 
 /**
  * 結論の 1 文に使う, 問題の設定の言葉 (何をするか `action` と, 何を数えるか `unit`).
- * 両方があれば「12 人のうち 7 人に連絡する」にし, 無ければ「12 件のうち 7 件を選ぶ」にする
+ * 両方があれば「12 人のうち 7 人に連絡する」にし, 無ければ「12 件のうち 7 件を選ぶ」
+ * (振り分ける型は「回す」) にする
  */
 export interface ConclusionTerms {
   /** 何をするか (例: 連絡する) */
@@ -69,7 +70,8 @@ function countsOf(decided: DecisionResult | null | undefined): [number, number] 
 /**
  * 結論の大きな 1 文
  *
- * 意思決定があれば「n 件のうち m 件を選ぶ」(量を決める意思決定は「n 件のうち m 件に量を足す」.
+ * 意思決定があれば「n 件のうち m 件を選ぶ」(量を決める意思決定は「n 件のうち m 件に量を足す」,
+ * 振り分ける意思決定は ML-Inference の文と同じく「n 件のうち m 件を回す」.
  * 問題の言葉があれば「n 人のうち m 人に連絡する」).
  * 無ければ要約の常体の 1 文 (無い前の API では決めたことの文の本文). どちらも無ければ null
  *
@@ -92,6 +94,8 @@ export function conclusionSentence(
     if (action && unit) return `${rows} ${unit}のうち ${acting} ${unit}に${action}`
     // 量を決める意思決定は, 量を足す件数
     if (decided?.decision.type === 'quantity') return `${rows} 件のうち ${acting} 件に量を足す`
+    // 振り分ける意思決定は, 意思決定の欄の文と同じ動詞
+    if (decided?.decision.type === 'triage') return `${rows} 件のうち ${acting} 件を回す`
     return `${rows} 件のうち ${acting} 件を選ぶ`
   }
   if (brief?.headline) return brief.headline
