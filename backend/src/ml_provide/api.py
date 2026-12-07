@@ -1522,9 +1522,47 @@ def predict(
         request, bundle_id, bundle, result, described=described,
         source=source, forecast=body.forecast, options=body.options,
         ranked=ranked, ranking=ranking, ids=ids, warned=warned,
+        extra=undecided_guard(entry, result),
     )
 
     return view
+
+
+def undecided_guard(
+    entry: dict[str, Any], result: dict[str, Any]
+) -> Optional[dict[str, Any]]:
+    """
+    意思決定の無い結果に, つないだ問題のガードレール指標を添える関数
+
+    意思決定が無ければバックテストで数えないので, 数えていないことを
+    画面で言うために残す
+
+    Parameters
+    ----------
+    entry: dict[str, Any]
+        推論パッケージの登録
+    result: dict[str, Any]
+        ML-Inference の infer の結果
+
+    Returns
+    ----------
+    extra: Optional[dict[str, Any]]
+        problem_guard (name, unit, better, line) を持つ辞書 (意思決定が
+        あるか, ガードレール指標が無いか読めなければ None)
+    """
+    if result.get("decision"):
+        return None
+    try:
+        guard, _ = linked_guard(entry)
+    except HTTPException:
+        return None
+    if not guard:
+        return None
+    extra = {"problem_guard": {
+        key: guard.get(key) for key in ("name", "unit", "better", "line")
+    }}
+
+    return extra
 
 
 def save_result(
@@ -2597,6 +2635,8 @@ def result_view(
     view: dict[str, Any]
         id, 一式, 入力, 時刻, タスク, クラス, 決め方, まとめ, 文, 列,
         学習に使った件で正解と比べなかった行の数 (learned_rows),
+        意思決定の無い結果のつないだ問題のガードレール指標
+        (problem_guard),
         元の実験の判定 (experiment_verdict) と, それにそろえた要約 (brief),
         元の実験を作ったジョブの識別子 (job)
     """
@@ -2633,6 +2673,7 @@ def result_view(
         "check": meta.get("check"),
         "check_counted": "check" in meta,
         "learned_rows": int(meta.get("learned_rows") or 0),
+        "problem_guard": meta.get("problem_guard"),
         "brief": aligned_brief(safe_brief(meta), verdict),
         "experiment_verdict": verdict,
         "job": job,

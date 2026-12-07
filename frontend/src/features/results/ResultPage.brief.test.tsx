@@ -156,6 +156,19 @@ describe('分類の結果の結論、理由、前提', () => {
     ).toEqual(['比べる行がありません。'])
   })
 
+  it('意思決定の無い結果は、問題のガードレール指標を数えていないと言う', async () => {
+    current = {
+      ...sorting,
+      brief: reliable,
+      problem_guard: { name: '値付けのやり直し', unit: '枚', better: 'lower', line: 3 },
+    } as unknown as Result
+    renderPage()
+    const card = await screen.findByRole('region', { name: 'ガードレール指標' })
+    expect(card).toHaveTextContent(
+      '「値付けのやり直し」 (守る線は 3 枚 以下) は、この結果では数えていない。',
+    )
+  })
+
   it('意思決定があれば、選ぶ件数の 1 文、費用の補足、前提のタイルを出す', async () => {
     current = { ...sorting, brief: reliable, decision } as unknown as Result
     renderPage()

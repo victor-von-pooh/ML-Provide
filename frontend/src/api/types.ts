@@ -1192,6 +1192,8 @@ export interface Result {
   check?: ResultCheck | null
   /** 確認を数えた結果か (数える前に作った結果は偽. 数えて比べられなかった結果は真で check が null) */
   check_counted?: boolean
+  /** 意思決定の無い結果の, つないだ問題のガードレール指標 (数えていないことを言うため. 無い前の API と, つないでいない結果は無い) */
+  problem_guard?: ProblemGuard | null
   /** 頭の 3 行の要約 (要約を持たない結果は null. 確かさは元の実験の判定にそろえる) */
   brief?: Brief | null
   /** 一式の元の実験の結果の良し悪しの判定 (たどれない一式は判定できない. 無い前の API は null 扱い) */
@@ -1308,6 +1310,14 @@ export interface Backtest {
   /** 問題の設定の守る指標をこの方針で数えた結果 (つないでいなければ null) */
   guard?: BacktestGuard | null
   sentences: string[]
+}
+
+/** 問題の設定で答えたガードレール指標 (ML-Quest の推論の受け渡しの guard の一部) */
+export interface ProblemGuard {
+  name: string
+  unit: string | null
+  better: 'lower' | 'higher' | null
+  line: number | null
 }
 
 /** たどり直しで数えた守る指標 (ML-Inference の backtest の guard) */

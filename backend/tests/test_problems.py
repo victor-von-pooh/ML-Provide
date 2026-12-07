@@ -1063,3 +1063,53 @@ def test_columns_without_path(tmp_path: Path) -> None:
     place, _, _ = write_sample(tmp_path, names[review], review, 0)
     set_source(place, None)
     assert training_columns(ml_inference.load_bundle(place)) == (None, False)
+
+
+def test_guard_of_undecided_result(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    意思決定の無い結果は, つないだ問題のガードレール指標を problem_guard
+    に残し, 意思決定のある結果は残さないことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    monkeypatch: pytest.MonkeyPatch
+        つないだ問題の守る指標の差し替え
+
+    Returns
+    ----------
+    None
+    """
+    # 値付けのやり直しを 1 日 3 枚以下に守る問題とつないだとする
+    monkeypatch.setattr(
+        "ml_provide.api.linked_guard",
+        lambda entry: ({"name": "値付けのやり直し", "unit": "枚",
+                        "better": "lower", "line": 3,
+                        "counted": None}, None),
+    )
+    added = client.post("/api/samples").json()
+    churn = next(b for b in added if "解約" in b["name"])
+    made = client.post(f"/api/bundles/{churn['id']}/predict", json={
+        "source": churn["sample_input"], "decision": {},
+    })
+    assert made.status_code == 201, made.text
+    assert made.json()["problem_guard"] == {
+        "name": "値付けのやり直し", "unit": "枚", "better": "lower",
+        "line": 3,
+    }
+    result_id = made.json()["id"]
+    assert client.get(f"/api/results/{result_id}").json()[
+        "problem_guard"
+    ]["name"] == "値付けのやり直し"
+
+    # 意思決定のある結果は, たどり直しで数えるので残さない
+    decision = {"type": "triage", "positive": "解約", "miss_cost": 5,
+                "false_alarm_cost": 1}
+    decided = client.post(f"/api/bundles/{churn['id']}/predict", json={
+        "source": churn["sample_input"], "decision": decision,
+    })
+    assert decided.status_code == 201, decided.text
+    assert decided.json()["problem_guard"] is None

@@ -2,7 +2,7 @@ import clsx from 'clsx'
 import { useId, type ReactNode } from 'react'
 import { Link } from 'react-router'
 
-import type { Result, RunVerdict, Verdict } from '../../api/types'
+import type { ProblemGuard, Result, RunVerdict, Verdict } from '../../api/types'
 import { Badge } from '../../components/common'
 import { type PremiseTile, TRAINING_BADGES, VERDICT_BADGES } from '../../lib/conclusion'
 
@@ -86,6 +86,24 @@ export function ReasonsCard({ heading, points }: { heading: string; points: stri
  * 決めた前提のタイルと「前提を変えて試す」. 意思決定が無ければ, 見出しは「何をするか」で,
  * まだ決めていないことと「前提を決めて試す」
  */
+/**
+ * 意思決定の無い結果の, 問題のガードレール指標のカード
+ * (数えていないことを言い, 使う場で確かめるよう案内する)
+ */
+export function GuardPendingCard({ guard }: { guard: ProblemGuard }) {
+  const side = guard.better === 'higher' ? '以上' : '以下'
+  const unit = guard.unit ? ` ${guard.unit}` : ''
+  const line =
+    guard.line === null ? '' : ` (守る線は ${guard.line.toLocaleString()}${unit} ${side})`
+  return (
+    <Panel title="ガードレール指標">
+      <p className="text-[15px]">
+        {`「${guard.name}」${line} は、この結果では数えていない。意思決定をしない問題なので、使う場で数えて守れているかを確かめる。`}
+      </p>
+    </Panel>
+  )
+}
+
 export function PremiseCard({
   tiles,
   onTry,

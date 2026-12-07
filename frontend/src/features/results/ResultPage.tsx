@@ -71,6 +71,7 @@ import { DecisionCard } from './DecisionCard'
 import { ExplainCard } from './ExplainCard'
 import {
   ConclusionCard,
+  GuardPendingCard,
   MoreCard,
   MoreItem,
   PremiseCard,
@@ -1320,6 +1321,7 @@ export function ResultPage() {
           {decidable && (
             <PremiseCard tiles={premise.tiles} onTry={premise.onTry} idle={premise.idle} />
           )}
+          {!data.decision && data.problem_guard && <GuardPendingCard guard={data.problem_guard} />}
           <MoreCard>
             <MoreItem summary={uplift ? '効果の内訳' : grouped ? 'グループの内訳' : '予測の内訳'}>
               <ul className="flex flex-col gap-1 text-[15px]">
