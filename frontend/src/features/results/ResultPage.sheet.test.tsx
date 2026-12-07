@@ -1,0 +1,171 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { MemoryRouter, Route, Routes } from 'react-router'
+
+import type { Result } from '../../api/types'
+import { StageContext } from '../../lib/stage'
+import { ResultPage } from './ResultPage'
+
+// 40 件の分類の結果と, 対象を選ぶ意思決定 (40 件のうち 7 件)
+const result = {
+  id: 'r1',
+  bundle: { name: '解約', path: '/bundles/churn' },
+  bundle_id: 'b1',
+  source: 'churn.csv',
+  created_at: '2026-01-01T00:00:00',
+  task: 'classification',
+  classes: ['解約', '継続'],
+  rules: {},
+  summary: { rows: 40, predicted: 40, skipped: 0, decisions: [] },
+  sentences: ['40 件のうち 40 件を予測'],
+  overall_count: 1,
+  kind: 'table',
+  role: 'predict',
+  output_form: 'class',
+  column_output: true,
+  has_target: true,
+  columns: ['label', 'prediction', 'decision'],
+  problem_terms: { action: 'に連絡する', unit: '人' },
+  decision: {
+    decision: {
+      type: 'select',
+      positive: '解約',
+      value: 24000,
+      cost: 'cost_col',
+      effect: 0.2,
+      budget: 7,
+    },
+    summary: { rows: 40, acting: 7, amount: 10500, expected_gain: 3000 },
+    sentences: ['40 件のうち 7 件'],
+    notes: [],
+  },
+} as unknown as Result
+
+const decideTrial = vi.fn()
+const sheets: string[] = []
+// 結果の元の値 (問題をつないだ結果や赤の結果などに替えて使う)
+let current: Result = result
+
+vi.mock('../../lib/sheet', async (original) => ({
+  ...(await original<typeof import('../../lib/sheet')>()),
+  openSheet: (html: string) => sheets.push(html),
+}))
+
+vi.mock('../../api/client', async () =>
+  (await import('../../test/mockClient')).mockClient({
+    api: {
+      result: () => Promise.resolve(current),
+      bundle: () => Promise.resolve({ id: 'b1', name: '解約' }),
+      rows: () => Promise.resolve({ total: 0, offset: 0, columns: [], rows: [] }),
+      downloadUrl: (id: string) => `/api/results/${id}/download`,
+      decideTrial: (...args: unknown[]) => decideTrial(...args),
+    },
+  }),
+)
+
+function renderPage() {
+  // jsdom は dialog の showModal を持たないので, 開いた目印だけ付ける
+  HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
+    this.setAttribute('open', '')
+  }
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  render(
+    <QueryClientProvider client={client}>
+      <StageContext.Provider
+        value={{
+          project: null,
+          onProjectChange: () => {},
+          embedded: false,
+          onProgressChange: () => {},
+        }}
+      >
+        <MemoryRouter initialEntries={['/results/r1']}>
+          <Routes>
+            <Route path="/results/:id" element={<ResultPage />} />
+          </Routes>
+        </MemoryRouter>
+      </StageContext.Provider>
+    </QueryClientProvider>,
+  )
+}
+
+describe('1 枚に書き出す', () => {
+  beforeEach(() => {
+    decideTrial.mockReset()
+    sheets.length = 0
+    current = {
+      ...result,
+      created_at: '2026-01-01T09:00:00',
+      brief: {
+        decided: '40 件のうち 7 件を選ぶ。',
+        verdict: 'reliable',
+        reason: '当てになります。',
+        next: '確かめる。',
+        points: ['正解率は 80 %。'],
+      },
+    } as unknown as Result
+  })
+
+  it('結論, 根拠, 前提を 1 枚の HTML に入れる', async () => {
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: '1 枚に書き出す' }))
+    expect(sheets).toHaveLength(1)
+    const html = sheets[0] ?? ''
+    expect(html).toContain('40 人のうち 7 人に連絡する。')
+    expect(html).toContain('この結果: 良い')
+    expect(html).toContain('当てにできる理由')
+    expect(html).toContain('正解率は 80 %。')
+    expect(html).toContain('行動する件数の上限')
+  })
+
+  it('前提を変えて試している間は, 試した結論と試した値を入れる', async () => {
+    decideTrial.mockImplementation((_id: string, decision: { budget: number }) =>
+      Promise.resolve({
+        decision: {
+          decision: { type: 'select', ...decision },
+          summary: { rows: 40, acting: decision.budget, amount: 1000, expected_gain: 500 },
+          sentences: [],
+          notes: [],
+        },
+      }),
+    )
+    renderPage()
+    const card = await screen.findByRole('region', { name: '前提を変えて試す' })
+    fireEvent.change(within(card).getByRole('slider', { name: '行動する件数の上限' }), {
+      target: { value: '4' },
+    })
+    await waitFor(() =>
+      expect(screen.getByRole('region', { name: '結論' })).toHaveTextContent('4 人に連絡する'),
+    )
+    fireEvent.click(screen.getByRole('button', { name: '1 枚に書き出す' }))
+    const html = sheets[0] ?? ''
+    expect(html).toContain('40 人のうち 4 人に連絡する。')
+    expect(html).toContain('前提を変えて試した結論')
+    expect(html).toContain('<td class="num">7</td><td class="num">4</td>')
+  })
+
+  it('判定が赤の結果は, 承知の上で結論を見た後も結論の文を書き出さない', async () => {
+    current = {
+      ...current,
+      experiment_verdict: {
+        level: 'bad',
+        title: '比べる相手を明らかに下回りました',
+        text: '正解率は基準を下回る。',
+        chance: null,
+        reason: null,
+        split: 'test',
+      },
+    } as unknown as Result
+    renderPage()
+    // 結論を出していない間は書き出しも出ない
+    await screen.findByText('結論はまだ出していません')
+    expect(screen.queryByRole('button', { name: '1 枚に書き出す' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: '承知の上で結論を見る' }))
+    fireEvent.click(await screen.findByRole('button', { name: '1 枚に書き出す' }))
+    const html = sheets[0] ?? ''
+    expect(html).not.toContain('40 人のうち')
+    expect(html).toContain('比べる相手を明らかに下回りました')
+    expect(html).toContain('学習の評価: 失敗')
+    expect(html).toContain('class="label red"')
+  })
+})

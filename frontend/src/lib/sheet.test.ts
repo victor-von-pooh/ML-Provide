@@ -1,0 +1,59 @@
+import { describe, expect, it } from 'vitest'
+
+import { buildSheet, escapeHtml, type SheetInput } from './sheet'
+
+const base: SheetInput = {
+  name: '解約の予測',
+  createdAt: '2026-01-01 09:00',
+  verdictLabel: 'この結果: 良い',
+  red: false,
+  trainingLines: [],
+  sentence: '40 人のうち 7 人に連絡する。',
+  note: '費用は合わせて 10,500。',
+  tried: false,
+  reasonsHeading: '当てにできる理由',
+  reasons: ['正解率は 80 %。'],
+  premise: [{ key: 'budget', label: '行動する件数の上限', value: '7' }],
+  triedPremise: null,
+}
+
+describe('buildSheet', () => {
+  it('結論, 根拠, 前提を 1 枚に並べる', () => {
+    const html = buildSheet(base)
+    expect(html).toContain('40 人のうち 7 人に連絡する。')
+    expect(html).toContain('当てにできる理由')
+    expect(html).toContain('正解率は 80 %。')
+    expect(html).toContain('行動する件数の上限')
+    expect(html).not.toContain('試した値')
+  })
+
+  it('試した前提は問題の値と並べ, 試した結論であることを書く', () => {
+    const html = buildSheet({
+      ...base,
+      tried: true,
+      sentence: '40 人のうち 4 人に連絡する。',
+      triedPremise: [{ key: 'budget', label: '行動する件数の上限', value: '4' }],
+    })
+    expect(html).toContain('40 人のうち 4 人に連絡する。')
+    expect(html).toContain('前提を変えて試した結論')
+    expect(html).toContain('<td class="num">7</td><td class="num">4</td>')
+  })
+
+  it('判定が赤なら結論の文を書かず, 赤のラベルと理由だけを書く', () => {
+    const html = buildSheet({
+      ...base,
+      red: true,
+      verdictLabel: 'この結果: 失敗',
+      trainingLines: ['比べる相手を明らかに下回った。'],
+    })
+    expect(html).not.toContain('40 人のうち')
+    expect(html).not.toContain('data-conclusion')
+    expect(html).toContain('class="label red"')
+    expect(html).toContain('比べる相手を明らかに下回った。')
+  })
+
+  it('文字を逃がす', () => {
+    expect(escapeHtml('<b>"a"&</b>')).toBe('&lt;b&gt;&quot;a&quot;&amp;&lt;/b&gt;')
+    expect(buildSheet({ ...base, name: '<x>' })).toContain('&lt;x&gt;の結論')
+  })
+})

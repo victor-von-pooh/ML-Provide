@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import clsx from 'clsx'
-import { Download, RefreshCw, Trash2 } from 'lucide-react'
+import { Download, Printer, RefreshCw, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 
@@ -85,9 +85,12 @@ import {
   conclusionSentence,
   kindPremiseTiles,
   premiseTiles,
+  TRAINING_BADGES,
+  VERDICT_BADGES,
   reasonPoints,
   reasonsHeading,
 } from '../../lib/conclusion'
+import { buildSheet, openSheet } from '../../lib/sheet'
 import { trialFields } from '../../lib/trial'
 import { HeldConclusion, VerdictCaution } from './ExperimentVerdict'
 import { RemeasureCard } from './RemeasureCard'
@@ -1325,6 +1328,35 @@ export function ResultPage() {
           ? 'まだ決めていない。足りない時と余った時の損を書くと、行ごとの量を決める。'
           : undefined,
       }
+  // 結論と理由と前提を, 印刷用の 1 枚の HTML にして新しいタブで開く
+  const writeSheet = () => {
+    const red = verdict?.level === 'bad' || brief?.verdict === 'unreliable'
+    openSheet(
+      buildSheet({
+        name: data.bundle?.name ?? '結果',
+        createdAt: data.created_at ? new Date(data.created_at).toLocaleString() : '',
+        // 赤のラベルは, 赤の判定の側の名前で付ける (学習の評価が赤で結果が良いと出ると食い違うため)
+        verdictLabel:
+          verdict?.level === 'bad' && brief?.verdict !== 'unreliable'
+            ? `学習の評価: ${TRAINING_BADGES.bad.text}`
+            : brief
+              ? VERDICT_BADGES[brief.verdict].text
+              : null,
+        red,
+        trainingLines:
+          verdict?.level === 'bad'
+            ? [`学習の評価: ${verdict.title}`, ...(verdict.text ? [verdict.text] : [])]
+            : [],
+        sentence,
+        note,
+        tried: tried !== null,
+        reasonsHeading: brief ? reasonsHeading(brief.verdict) : '理由',
+        reasons: brief ? reasonPoints(brief) : [],
+        premise: premise.tiles ?? [],
+        triedPremise: tried ? premiseTiles(tried.decision) : null,
+      }),
+    )
+  }
   return (
     <>
       {header}
@@ -1343,6 +1375,13 @@ export function ResultPage() {
               note={note}
               tried={tried !== null}
             />
+          )}
+          {sentence && (
+            <div>
+              <Button icon={Printer} onClick={writeSheet}>
+                1 枚に書き出す
+              </Button>
+            </div>
           )}
           {brief && (
             <ReasonsCard heading={reasonsHeading(brief.verdict)} points={reasonPoints(brief)} />
