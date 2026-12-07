@@ -36,8 +36,8 @@ MAX_EVALUATION_ROWS = 2000
 # 評価の名前の決まり (ML-Found の docs/FORMAT.md)
 EVALUATION_NAME = re.compile(r"[A-Za-z0-9_@-][A-Za-z0-9_.@-]*")
 
-# 評価のファイルを, リンクを辿らず (O_NOFOLLOW) 待たずに (O_NONBLOCK) 開く旗と,
-# ディレクトリをリンクを辿らずに開く旗. 旗の無い環境では 0
+# 評価のファイルを, リンクを辿らず (O_NOFOLLOW) 待たずに (O_NONBLOCK) 開くフラグと,
+# ディレクトリをリンクを辿らずに開くフラグ. フラグの無い環境では 0
 FILE_FLAGS = (
     os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
     | getattr(os, "O_BINARY", 0)
@@ -449,7 +449,7 @@ def load_evaluations(folder: Path, files: list[Path]) -> list[Evaluation]:
 
 def read_verdict(run_dir: Path) -> Verdict:
     """
-    実験の判定の数の評価 (evaluations/trivial_<分割>.json) だけを読んで
+    実験の評価のファイル (evaluations/trivial_<分割>.json) だけを読んで
     結果の良し悪しを判定する関数 (ML-Dashboard の read_verdict と同じ読み方)
 
     Parameters
