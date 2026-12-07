@@ -13,6 +13,8 @@ export interface StageAppProps {
   basename: string
   /** API の頭 (例 `/api/infer`). 単独では `/api` */
   apiBase: string
+  /** 問題の設定の段階の API の頭 (例 `/api/problem`). 渡したときだけ「この値を問題に反映する」を出す */
+  problemApiBase?: string
   /** ML-Studio で選んだ問題の識別子. null は選んでいない (実験と一式の一覧を絞らない) */
   project: string | null
   /** 一式に保存場所の別の問題の設定をつないだときに, その識別子で呼ぶ */
@@ -54,6 +56,7 @@ function makeQueryClient(): QueryClient {
 export function StageApp({
   basename,
   apiBase,
+  problemApiBase,
   project,
   onProjectChange,
   embedded,
@@ -62,17 +65,26 @@ export function StageApp({
   onProgressChange,
 }: StageAppProps) {
   const [queryClient] = useState(makeQueryClient)
-  const api = useMemo(() => createApi(apiBase), [apiBase])
+  const api = useMemo(() => createApi(apiBase, problemApiBase), [apiBase, problemApiBase])
   const stage = useMemo<StageValue>(
     () => ({
       project,
       onProjectChange,
       embedded,
+      canReflect: problemApiBase !== undefined,
       onStageChange,
       nextStage,
       onProgressChange: onProgressChange ?? noop,
     }),
-    [project, onProjectChange, embedded, onStageChange, nextStage, onProgressChange],
+    [
+      project,
+      onProjectChange,
+      embedded,
+      problemApiBase,
+      onStageChange,
+      nextStage,
+      onProgressChange,
+    ],
   )
   return (
     <ThemeProvider readOnly={embedded}>

@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { MemoryRouter, Route, Routes } from 'react-router'
 
 import type { Result } from '../../api/types'
+import { StageContext } from '../../lib/stage'
 import { ResultPage } from './ResultPage'
 
 // 40 件の分類の結果と, 対象を選ぶ意思決定 (40 件のうち 7 件)
@@ -40,8 +41,11 @@ const result = {
   },
 } as unknown as Result
 
+const onProgress = vi.fn()
 const decideTrial = vi.fn()
-// 結果の元の値 (赤の結果などに替えて使う)
+const problemDecision = vi.fn()
+const answerProblemDecision = vi.fn()
+// 結果の元の値 (問題をつないだ結果や赤の結果などに替えて使う)
 let current: Result = result
 
 vi.mock('../../api/client', async () =>
@@ -52,19 +56,35 @@ vi.mock('../../api/client', async () =>
       rows: () => Promise.resolve({ total: 0, offset: 0, columns: [], rows: [] }),
       downloadUrl: (id: string) => `/api/results/${id}/download`,
       decideTrial: (...args: unknown[]) => decideTrial(...args),
+      problemDecision: (...args: unknown[]) => problemDecision(...args),
+      answerProblemDecision: (...args: unknown[]) => answerProblemDecision(...args),
     },
   }),
 )
 
-function renderPage() {
+function renderPage(canReflect = false) {
+  // jsdom は dialog の showModal を持たないので, 開いた目印だけ付ける
+  HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
+    this.setAttribute('open', '')
+  }
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={['/results/r1']}>
-        <Routes>
-          <Route path="/results/:id" element={<ResultPage />} />
-        </Routes>
-      </MemoryRouter>
+      <StageContext.Provider
+        value={{
+          project: null,
+          onProjectChange: () => {},
+          embedded: canReflect,
+          canReflect,
+          onProgressChange: onProgress,
+        }}
+      >
+        <MemoryRouter initialEntries={['/results/r1']}>
+          <Routes>
+            <Route path="/results/:id" element={<ResultPage />} />
+          </Routes>
+        </MemoryRouter>
+      </StageContext.Provider>
     </QueryClientProvider>,
   )
 }
@@ -72,6 +92,9 @@ function renderPage() {
 describe('前提を変えて試す', () => {
   beforeEach(() => {
     decideTrial.mockReset()
+    problemDecision.mockReset()
+    answerProblemDecision.mockReset()
+    onProgress.mockReset()
     current = result
     decideTrial.mockImplementation((_id: string, decision: { budget: number }) =>
       Promise.resolve({
@@ -221,5 +244,70 @@ describe('前提を変えて試す', () => {
     expect(screen.getByRole('region', { name: '結論' })).toHaveTextContent(
       '40 人のうち 7 人に連絡する。',
     )
+  })
+
+  const linked = () => {
+    current = {
+      ...result,
+      problem_info: { id: 'p1', name: '解約の引き止め', pain: null },
+    } as Result
+    problemDecision.mockResolvedValue({
+      questions: [
+        { id: 'action.decision', value: { type: 'select', value: 24000, effect: 0.2, budget: 7 } },
+      ],
+    })
+    answerProblemDecision.mockResolvedValue({})
+  }
+
+  it('問題の API を使えない単独の起動と, 動かす前は反映のボタンを出さない', async () => {
+    linked()
+    renderPage(false)
+    const card = await screen.findByRole('region', { name: '前提を変えて試す' })
+    fireEvent.change(within(card).getByRole('slider', { name: '行動する件数の上限' }), {
+      target: { value: '4' },
+    })
+    expect(within(card).queryByRole('button', { name: 'この値を問題に反映する' })).toBeNull()
+  })
+
+  it('反映は確認の後に, 動かした項目だけを問題の今の値に重ねて書く', async () => {
+    linked()
+    renderPage(true)
+    const card = await screen.findByRole('region', { name: '前提を変えて試す' })
+    expect(within(card).queryByRole('button', { name: 'この値を問題に反映する' })).toBeNull()
+    fireEvent.change(within(card).getByRole('slider', { name: '行動する件数の上限' }), {
+      target: { value: '4' },
+    })
+    fireEvent.click(await within(card).findByRole('button', { name: 'この値を問題に反映する' }))
+    const dialog = await screen.findByRole('dialog', { name: 'この値を問題に反映する' })
+    expect(dialog).toHaveTextContent('行動する件数の上限: 7 件 から 4 件')
+    expect(answerProblemDecision).not.toHaveBeenCalled()
+    fireEvent.click(within(dialog).getByRole('button', { name: '書き換える' }))
+    await waitFor(() => expect(onProgress).toHaveBeenCalled())
+    expect(answerProblemDecision).toHaveBeenCalledWith('p1', {
+      type: 'select',
+      value: 24000,
+      effect: 0.2,
+      budget: 4,
+    })
+    expect(
+      await screen.findByText('問題に反映した。次の推論から使う。この結果は変わらない。'),
+    ).toBeVisible()
+  })
+
+  it('問題の意思決定の型が違えば書き換えずに知らせる', async () => {
+    linked()
+    problemDecision.mockResolvedValue({
+      questions: [{ id: 'action.decision', value: { type: 'triage', miss_cost: 9 } }],
+    })
+    renderPage(true)
+    const card = await screen.findByRole('region', { name: '前提を変えて試す' })
+    fireEvent.change(within(card).getByRole('slider', { name: '行動する件数の上限' }), {
+      target: { value: '4' },
+    })
+    fireEvent.click(await within(card).findByRole('button', { name: 'この値を問題に反映する' }))
+    const dialog = await screen.findByRole('dialog', { name: 'この値を問題に反映する' })
+    fireEvent.click(within(dialog).getByRole('button', { name: '書き換える' }))
+    expect(await within(dialog).findByText(/型と違う/)).toBeInTheDocument()
+    expect(answerProblemDecision).not.toHaveBeenCalled()
   })
 })

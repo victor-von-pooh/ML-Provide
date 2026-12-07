@@ -3,8 +3,9 @@ import { useEffect, useId, useRef, useState } from 'react'
 
 import { useApi } from '../../api/client'
 import type { Decision, DecisionResult } from '../../api/types'
-import { Button, ErrorBox } from '../../components/common'
+import { Button, Dialog, ErrorBox } from '../../components/common'
 import { formatNumber } from '../../lib/format'
+import { useStage } from '../../lib/stage'
 import { isMoved, roundTo, trialDecision, type TrialField } from '../../lib/trial'
 import { Panel } from './ClassSummary'
 
@@ -56,6 +57,7 @@ export function TrialCard({
   decision,
   fields,
   onTrial,
+  problemId,
 }: {
   resultId: string
   /** 動かす前の決め方 (結果が持つ値) */
@@ -63,8 +65,15 @@ export function TrialCard({
   fields: TrialField[]
   /** 試した結論 (動かす前に戻したら null) */
   onTrial: (decided: DecisionResult | null) => void
+  /** 結果がつないでいる保存場所の問題の識別子 (無ければ反映しない) */
+  problemId?: string | null
 }) {
   const api = useApi()
+  const { canReflect, onProgressChange } = useStage()
+  const [asking, setAsking] = useState(false)
+  const [reflecting, setReflecting] = useState(false)
+  const [reflected, setReflected] = useState(false)
+  const [reflectError, setReflectError] = useState<unknown>(null)
   const base = useId()
   const initial = () => Object.fromEntries(fields.map((field) => [field.key, field.raw]))
   const [values, setValues] = useState<Record<string, number>>(initial)
@@ -115,6 +124,32 @@ export function TrialCard({
       )
     }, WAIT)
   }
+  // 動かした項目だけを問題の意思決定に書く (型が違えば書き換えずに知らせる)
+  const reflect = async () => {
+    if (!problemId) return
+    setReflecting(true)
+    setReflectError(null)
+    try {
+      const problem = await api.problemDecision(problemId)
+      const saved = problem.questions.find((question) => question.id === 'action.decision')?.value
+      if (!saved || typeof saved !== 'object' || (saved as Decision).type !== decision.type) {
+        throw new Error('問題の意思決定が、この結果の型と違う。問題の設定の段階で直す。')
+      }
+      const moved = Object.fromEntries(
+        fields
+          .filter((field) => values[field.key] !== field.raw)
+          .map((field) => [field.key, values[field.key]]),
+      )
+      await api.answerProblemDecision(problemId, { ...(saved as Decision), ...moved })
+      setReflected(true)
+      setAsking(false)
+      onProgressChange()
+    } catch (failure) {
+      setReflectError(failure)
+    } finally {
+      setReflecting(false)
+    }
+  }
   const set = (name: string, raw: number) => change({ ...current.current, [name]: raw })
   return (
     <Panel
@@ -160,6 +195,43 @@ export function TrialCard({
           )
         })}
       </div>
+      {canReflect && problemId && moved && (
+        <div>
+          <Button onClick={() => setAsking(true)}>この値を問題に反映する</Button>
+        </div>
+      )}
+      {reflected && (
+        <p role="status" className="text-[15px] text-ink-2">
+          問題に反映した。次の推論から使う。この結果は変わらない。
+        </p>
+      )}
+      {asking && (
+        <Dialog title="この値を問題に反映する" onClose={() => setAsking(false)} busy={reflecting}>
+          <div className="flex flex-col gap-3 text-[15px]">
+            <p>問題の設定の損得と上限を、動かした値に書き換える。</p>
+            <ul className="list-disc pl-5">
+              {fields
+                .filter((field) => values[field.key] !== field.raw)
+                .map((field) => (
+                  <li key={field.key}>
+                    {field.label}: {shown(field, field.raw)} から{' '}
+                    {shown(field, values[field.key] ?? field.raw)}
+                  </li>
+                ))}
+            </ul>
+            <p className="text-ink-2">次の推論から使う。この結果は変わらない。</p>
+            {reflectError !== null && <ErrorBox error={reflectError} />}
+            <div className="flex justify-end gap-2">
+              <Button disabled={reflecting} onClick={() => setAsking(false)}>
+                やめる
+              </Button>
+              <Button variant="primary" disabled={reflecting} onClick={() => void reflect()}>
+                {reflecting ? '書き換えている…' : '書き換える'}
+              </Button>
+            </div>
+          </div>
+        </Dialog>
+      )}
       {pending && (
         <p role="status" className="text-[13px] text-ink-3">
           決め直している…

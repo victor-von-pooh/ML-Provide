@@ -102,6 +102,7 @@ ML-Inference と ML-Quest は submodule. 推論パッケージ, 結果, 問題�
 | --- | --- | --- | --- |
 | `basename` | `string` | 画面の経路の頭 (例 `/infer`). 部品の中の経路と移動先はこの下に置く | `""` |
 | `apiBase` | `string` | API の頭 (例 `/api/infer`). API の呼び出しは全てこの下に送る | `/api` |
+| `problemApiBase` | `string \| undefined` | 問題の設定の段階の API の頭 (例 `/api/problem`). 渡したときだけ, 結果の画面の「この値を問題に反映する」が問題の API で意思決定を書き換える (下の「結論の画面」) | 無し |
 | `project` | `string \| null` | ML-Studio で選んだ問題の識別子. ML-Pathfinder の問題の設定の保存場所にある `<識別子>` ディレクトリの名前. null なら選んでいない | `null` |
 | `onProjectChange` | `(project: string \| null) => void` | 推論パッケージに, 保存場所にある別の問題をつないだときに, その識別子を渡して呼ぶ (下の「ML-Studio で選んだ問題」) | 何もしない |
 | `onProjectsChange` | `() => void` | 問題の一覧が変わったときに呼ぶ. このアプリは問題を作らず消さないので, 呼ばない | 何もしない |
