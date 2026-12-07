@@ -32,7 +32,7 @@ from ml_provide.cache import (
     read_bundle,
     remember_warnings,
 )
-from ml_provide.checks import result_check
+from ml_provide.checks import learned_count, result_check
 from ml_provide.member_ids import restore_ids
 from ml_provide.previews import PREVIEW_LIMIT, array_preview, dtype_problem
 from ml_provide.problem_files import linked_guard, stored_id, uses_problem
@@ -1598,6 +1598,11 @@ def save_result(
             )
         ),
         check_target=str(bundle.dataset.info.get("target")),
+        # 学習に使った件で, 正解と比べなかった行の数
+        learned_rows=learned_count(
+            result["frame"], str(bundle.dataset.info.get("target")),
+            bundle.task,
+        ),
         source_path=(
             str(source) if isinstance(source, Path)
             else str(ranked["path"]) if ranked.get("path") else None
@@ -2591,6 +2596,7 @@ def result_view(
     ----------
     view: dict[str, Any]
         id, 一式, 入力, 時刻, タスク, クラス, 決め方, まとめ, 文, 列,
+        学習に使った件で正解と比べなかった行の数 (learned_rows),
         元の実験の判定 (experiment_verdict) と, それにそろえた要約 (brief),
         元の実験を作ったジョブの識別子 (job)
     """
@@ -2626,6 +2632,7 @@ def result_view(
         "has_target": bool(meta.get("has_target")),
         "check": meta.get("check"),
         "check_counted": "check" in meta,
+        "learned_rows": int(meta.get("learned_rows") or 0),
         "brief": aligned_brief(safe_brief(meta), verdict),
         "experiment_verdict": verdict,
         "job": job,

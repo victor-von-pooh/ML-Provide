@@ -264,6 +264,38 @@ def test_photo_name_and_suffix(
                 assert response.json()["top_classes"] == expected
 
 
+def test_learned_photos_are_not_checked(
+    tmp_path: Path, client: TestClient  # noqa: F811
+) -> None:
+    """
+    学習に使った写真を推論すると, 正解と比べずに確認できないと言い, 比べ
+    なかった件の数を残すことを確かめる関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        一時ディレクトリ
+    client: TestClient
+        クライアント
+
+    Returns
+    ----------
+    None
+    """
+    # 学習用と検証用だけの元のフォルダを推論する
+    image = client.post(
+        "/api/bundles", json={"path": str(image_bundle(tmp_path))}
+    )
+    assert image.status_code == 201, image.text
+    response = predict(client, image.json()["id"], tmp_path / "pets")
+    assert response.status_code == 201, response.text
+    result = response.json()
+    assert result["learned_rows"] == 8
+    assert result["check"] is None
+    assert result["brief"]["verdict"] == "unknown"
+    assert "学習に使った件" in result["brief"]["reason"]
+
+
 def test_top_classes_needs_probabilities() -> None:
     """
     種類ごとの確率の列が無い結果は, 上位の種類を空の並びでなく None に
