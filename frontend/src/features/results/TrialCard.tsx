@@ -1,4 +1,5 @@
 import { RotateCcw } from 'lucide-react'
+import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useId, useRef, useState } from 'react'
 
 import { useApi } from '../../api/client'
@@ -69,6 +70,7 @@ export function TrialCard({
   problemId?: string | null
 }) {
   const api = useApi()
+  const client = useQueryClient()
   const { canReflect, onProgressChange } = useStage()
   const [asking, setAsking] = useState(false)
   const [reflecting, setReflecting] = useState(false)
@@ -97,6 +99,9 @@ export function TrialCard({
   const change = (next: Record<string, number>) => {
     current.current = next
     setValues(next)
+    // 前の反映の知らせとエラーは, 値を動かしたら消す
+    setReflected(false)
+    setReflectError(null)
     clearTimeout(timer.current)
     const mine = ++latest.current
     if (!isMoved(fields, next)) {
@@ -143,6 +148,11 @@ export function TrialCard({
       await api.answerProblemDecision(problemId, { ...(saved as Decision), ...moved })
       setReflected(true)
       setAsking(false)
+      // 問題の値が替わったので, 結果の問題の欄と推論パッケージの問題の読みを読み直す
+      await Promise.all([
+        client.invalidateQueries({ queryKey: ['results'] }),
+        client.invalidateQueries({ queryKey: ['bundles'] }),
+      ])
       onProgressChange()
     } catch (failure) {
       setReflectError(failure)
@@ -197,18 +207,26 @@ export function TrialCard({
       </div>
       {canReflect && problemId && moved && (
         <div>
-          <Button onClick={() => setAsking(true)}>この値を問題に反映する</Button>
+          <Button
+            onClick={() => {
+              setReflected(false)
+              setReflectError(null)
+              setAsking(true)
+            }}
+          >
+            この値を問題に反映する
+          </Button>
         </div>
       )}
       {reflected && (
         <p role="status" className="text-[15px] text-ink-2">
-          問題に反映した。次の推論から使う。この結果は変わらない。
+          問題に反映した。次の推論から、この値を使う。この結果は変わらない。
         </p>
       )}
       {asking && (
         <Dialog title="この値を問題に反映する" onClose={() => setAsking(false)} busy={reflecting}>
           <div className="flex flex-col gap-3 text-[15px]">
-            <p>問題の設定の損得と上限を、動かした値に書き換える。</p>
+            <p>問題の設定のうち、動かした値だけを書き換える。</p>
             <ul className="list-disc pl-5">
               {fields
                 .filter((field) => values[field.key] !== field.raw)
@@ -219,7 +237,7 @@ export function TrialCard({
                   </li>
                 ))}
             </ul>
-            <p className="text-ink-2">次の推論から使う。この結果は変わらない。</p>
+            <p className="text-ink-2">次の推論から、この値を使う。この結果は変わらない。</p>
             {reflectError !== null && <ErrorBox error={reflectError} />}
             <div className="flex justify-end gap-2">
               <Button disabled={reflecting} onClick={() => setAsking(false)}>
