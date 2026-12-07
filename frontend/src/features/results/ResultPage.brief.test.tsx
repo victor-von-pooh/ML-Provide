@@ -185,7 +185,7 @@ describe('分類の結果の結論, 理由, 前提', () => {
     expect(within(premise).getByText('行動する件数の上限').nextElementSibling).toHaveTextContent(
       '300',
     )
-    expect(within(premise).getByRole('button', { name: '前提を変えて試す' })).toBeInTheDocument()
+    expect(within(premise).getByRole('button', { name: '前提を直す' })).toBeInTheDocument()
   })
 
   it('問題の言葉 (何をするか, 何を数えるか) があれば, その言葉で書く', async () => {

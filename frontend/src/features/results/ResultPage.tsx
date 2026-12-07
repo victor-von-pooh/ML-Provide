@@ -5,7 +5,7 @@ import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 
 import { useApi } from '../../api/client'
-import type { Counts, Result } from '../../api/types'
+import type { Counts, DecisionResult, Result } from '../../api/types'
 import { Button, Card, ErrorBox, PageHeader, Spinner, StatTile } from '../../components/common'
 import { describedBy } from '../../components/common-utils'
 import { Crumbs, FieldProblems, PageStatus } from '../../components/ui'
@@ -67,6 +67,7 @@ import {
   ClusterStabilityView,
   ClusterSummaryTable,
 } from './ClusterCards'
+import { TrialCard } from './TrialCard'
 import { DecisionCard } from './DecisionCard'
 import { ExplainCard } from './ExplainCard'
 import {
@@ -87,6 +88,7 @@ import {
   reasonPoints,
   reasonsHeading,
 } from '../../lib/conclusion'
+import { trialFields } from '../../lib/trial'
 import { HeldConclusion, VerdictCaution } from './ExperimentVerdict'
 import { RemeasureCard } from './RemeasureCard'
 import { RowReasonCard } from './RowReasonCard'
@@ -936,10 +938,13 @@ export function ResultPage() {
   const [far, setFar] = useState('')
   // 元の実験の判定が赤でも, 承知の上で結論を見ることにした結果 (別の結果に移ったら戻す)
   const [shown, setShown] = useState(false)
+  // 前提を変えて試した結論 (どの決め方に対する試しなのかを添える. 決め直して決め方が替われば捨てる)
+  const [trial, setTrial] = useState<{ base: string; decided: DecisionResult } | null>(null)
   const [artifactOf, setArtifactOf] = useState(id)
   if (artifactOf !== id) {
     setArtifactOf(id)
     setShown(false)
+    setTrial(null)
     setArtifactRow(null)
     setReasonRow(null)
     setCluster('')
@@ -1245,12 +1250,19 @@ export function ResultPage() {
       </>
     )
   }
+  // 前提を変えて試した結論 (今の決め方に対する試しだけ使う)
+  const baseKey = JSON.stringify(data.decision?.decision ?? null)
+  const tried = trial && trial.base === baseKey ? trial.decided : null
   // 正解の列が複数の結果は, 予測した列を並べる (要約の平均は最初の列だけの値のため)
   const targets = bundle.data?.description?.targets ?? []
   const sentence = multi
     ? `${(summary?.predicted ?? 0).toLocaleString()} 件で、${targets.join('、')}を予測した`
-    : (conclusionSentence(data.decision, brief, data.problem_terms) ?? data.sentences[0] ?? null)
-  const note = multi ? '列ごとの予測は「詳しく」の表にある。' : conclusionNote(data.decision, brief)
+    : (conclusionSentence(tried ?? data.decision, brief, data.problem_terms) ??
+      data.sentences[0] ??
+      null)
+  const note = multi
+    ? '列ごとの予測は「詳しく」の表にある。'
+    : conclusionNote(tried ?? data.decision, brief)
   // 前提のカードは, 意思決定を選べる結果 (2 つの種類の分類と, 量) か, 意思決定のある結果だけ
   const openDecision = () => {
     const more = document.getElementById('more-decision')
@@ -1287,6 +1299,12 @@ export function ResultPage() {
     : column &&
       !readyModel &&
       (!!data.decision || (!multi && (amount || (data.classes?.length ?? 0) === 2)))
+  // 前提を変えて試せるのは, 決めた意思決定を持つ列の出力の結果 (推論のときに決める型は推論パッケージの画面で)
+  const trialRows = Number(data.summary?.rows ?? 0)
+  const trialSet =
+    !decideKind && decidable && bundleAlive && data.decision
+      ? trialFields(data.decision.decision, trialRows)
+      : []
   // 推論のときに決める意思決定は, 推論パッケージの画面で前提を変えて推論し直す
   const premise = decideKind
     ? {
@@ -1319,13 +1337,27 @@ export function ResultPage() {
           {/* 要約が無い結果は, 判定の注意を今の 1 行で */}
           {!brief && <VerdictCaution brief={brief} verdict={verdict} />}
           {sentence && (
-            <ConclusionCard verdict={brief?.verdict ?? null} sentence={sentence} note={note} />
+            <ConclusionCard
+              verdict={brief?.verdict ?? null}
+              sentence={sentence}
+              note={note}
+              tried={tried !== null}
+            />
           )}
           {brief && (
             <ReasonsCard heading={reasonsHeading(brief.verdict)} points={reasonPoints(brief)} />
           )}
           {decidable && (
             <PremiseCard tiles={premise.tiles} onTry={premise.onTry} idle={premise.idle} />
+          )}
+          {data.decision && trialSet.length > 0 && (
+            <TrialCard
+              key={`trial:${data.id}:${baseKey}`}
+              resultId={data.id}
+              decision={data.decision.decision}
+              fields={trialSet}
+              onTrial={(decided) => setTrial(decided ? { base: baseKey, decided } : null)}
+            />
           )}
           {!data.decision && data.problem_guard && <GuardPendingCard guard={data.problem_guard} />}
           <MoreCard>

@@ -8,7 +8,7 @@ import { type PremiseTile, TRAINING_BADGES, VERDICT_BADGES } from '../../lib/con
 import { useStage } from '../../lib/stage'
 
 /** 枠のある白いカード (見出しがあれば見出しを名前にした区域) */
-function Panel({
+export function Panel({
   title,
   actions,
   children,
@@ -46,10 +46,13 @@ export function ConclusionCard({
   verdict,
   sentence,
   note,
+  tried = false,
 }: {
   verdict: Verdict | null
   sentence: string
   note: string | null
+  /** 前提を変えて試した結論か (問題と結果はまだ変わっていないことを添える) */
+  tried?: boolean
 }) {
   const badge = verdict ? VERDICT_BADGES[verdict] : null
   return (
@@ -65,6 +68,11 @@ export function ConclusionCard({
       <p className="text-[15px] text-ink-3">結論</p>
       <p className="text-[28px] leading-snug font-bold">{sentence}</p>
       {note && <p className="text-[15px] text-ink-2">{note}</p>}
+      {tried && (
+        <p data-tried className="text-[15px] font-medium text-warning-text">
+          前提を変えて試した結論。問題はまだ変わっていない。
+        </p>
+      )}
     </section>
   )
 }
@@ -127,7 +135,7 @@ export function PremiseCard({
             onClick={onTry}
             className="rounded-md border border-line bg-surface-2 px-3.5 py-2 text-sm hover:bg-surface"
           >
-            {decided ? '前提を変えて試す' : '前提を決めて試す'}
+            {decided ? '前提を直す' : '前提を決めて試す'}
           </button>
         )
       }

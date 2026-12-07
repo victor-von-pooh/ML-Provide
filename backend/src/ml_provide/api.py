@@ -18,6 +18,7 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi import Path as FastPath
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field, StrictInt
+from starlette.concurrency import run_in_threadpool
 
 from ml_provide.briefs import (
     ahead_of,
@@ -2542,6 +2543,45 @@ def decide_into(
         shutil.rmtree(temporary, ignore_errors=True)
 
 
+def trial_decision(
+    place: Path, meta: dict[str, Any], bundle: ml_inference.Bundle,
+    decision: dict[str, Any]
+) -> dict[str, Any]:
+    """
+    決め方を変えたときの意思決定を, 結果を書き換えずに求める関数
+
+    Parameters
+    ----------
+    place: Path
+        結果のディレクトリ
+    meta: dict[str, Any]
+        result.yaml の中身
+    bundle: ml_inference.Bundle
+        結果の一式 (予測誤差を使う)
+    decision: dict[str, Any]
+        意思決定の決め方
+
+    Returns
+    ----------
+    decided: dict[str, Any]
+        意思決定の結果 (decision, summary, sentences, notes. 行ごとの表は
+        含めない)
+
+    Raises
+    ----------
+    ValueError
+        決め方にエラーがある場合
+    """
+    # decide_into と同じく, 前の意思決定が足した列を除いた予測から決める
+    frame = read_frame(place, meta).drop(
+        columns=decision_columns(meta), errors="ignore"
+    )
+    decided: dict[str, Any] = ml_inference.decide(bundle, frame, decision)
+    decided.pop("frame")
+
+    return decided
+
+
 class NewerResult(ValueError):
     """
     知らない新しいバージョンの結果を読んだ場合のエラー
@@ -3682,6 +3722,149 @@ def decide_again(
     view = result_view(result_id, place, store=get_store(request))
 
     return view
+
+
+# 試す決め方の本文の大きさの上限 (バイト. 損得と上限の数個の値だけのため)
+MAX_TRIAL_BODY = 16 * 1024
+
+# 試す決め方の数の絶対値の上限 (これを超える値は損得や件数として使えず,
+# 合計が桁あふれするため)
+MAX_TRIAL_NUMBER = 1e12
+
+
+async def read_limited(request: Request, limit: int) -> bytes:
+    """
+    リクエストの本文を, 上限まで読む関数
+
+    Parameters
+    ----------
+    request: Request
+        リクエスト
+    limit: int
+        本文の大きさの上限 (バイト)
+
+    Returns
+    ----------
+    body: bytes
+        本文
+
+    Raises
+    ----------
+    HTTPException
+        本文が上限を超える場合は 413
+    """
+    chunks: list[bytes] = []
+    size = 0
+    async for chunk in request.stream():
+        size += len(chunk)
+        if size > limit:
+            raise HTTPException(413, "試す決め方が大きすぎます。")
+        chunks.append(chunk)
+
+    return b"".join(chunks)
+
+
+def check_trial_numbers(decision: dict[str, Any]) -> None:
+    """
+    試す決め方の数が, 有限で上限の中にあるかを確かめる関数
+
+    Parameters
+    ----------
+    decision: dict[str, Any]
+        意思決定の決め方
+
+    Returns
+    ----------
+    None
+
+    Raises
+    ----------
+    ValueError
+        数が有限でないか, 絶対値が上限を超える場合
+    """
+    for key, value in decision.items():
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            continue
+        if not math.isfinite(value) or abs(value) > MAX_TRIAL_NUMBER:
+            raise ValueError(
+                f"{key} の値が大きすぎます。"
+                f"絶対値 {MAX_TRIAL_NUMBER:,.0f} 以下の数にしてください。"
+            )
+
+
+@router.post("/results/{result_id}/decide-trial")
+async def decide_trial(request: Request, result_id: str) -> dict[str, Any]:
+    """
+    決め方を変えたときの意思決定を, 結果を書き換えずに返す関数
+
+    Parameters
+    ----------
+    request: Request
+        リクエスト (本文は `DecideRequest` の形. 大きさは上限まで)
+    result_id: str
+        結果の id
+
+    Returns
+    ----------
+    view: dict[str, Any]
+        decision (意思決定の結果) だけを持つ辞書
+
+    Raises
+    ----------
+    HTTPException
+        決め方が空の場合と, エラーがある場合は 400. 本文が大きすぎる場合は
+        413
+    """
+    raw = await read_limited(request, MAX_TRIAL_BODY)
+    try:
+        body = DecideRequest.model_validate_json(raw)
+    except ValueError as error:
+        raise HTTPException(400, "試す決め方の形が正しくありません。") from error
+
+    return await run_in_threadpool(trial_response, request, result_id, body)
+
+
+def trial_response(
+    request: Request, result_id: str, body: DecideRequest
+) -> dict[str, Any]:
+    """
+    決め方を試した結論を返す関数 (読み込みと計算が重いのでスレッドで動かす)
+
+    Parameters
+    ----------
+    request: Request
+        リクエスト
+    result_id: str
+        結果の id
+    body: DecideRequest
+        意思決定の決め方
+
+    Returns
+    ----------
+    view: dict[str, Any]
+        decision (意思決定の結果) だけを持つ辞書
+
+    Raises
+    ----------
+    HTTPException
+        決め方が空の場合と, エラーがある場合は 400
+    """
+    place = find_result(request, result_id)
+    require_column(read_meta(place))
+    if not body.decision:
+        raise HTTPException(400, "試す決め方を渡してください。")
+    bundle = result_bundle(request, read_meta(place))
+    # 決め直しが結果を書き換える間に読まないよう, ロックの中で読む
+    with RESULT_LOCK:
+        try:
+            check_trial_numbers(body.decision)
+            decided = trial_decision(
+                place, read_meta(place), bundle, body.decision
+            )
+        except ValueError as error:
+            raise user_error(error) from error
+
+    return {"decision": decided}
 
 
 def check_guard_kind(

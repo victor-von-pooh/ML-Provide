@@ -202,6 +202,15 @@ test('解約の見本で, 過去のデータを既定の意思決定で推論し
   await expect(page.getByText('300 件のうち 10 件を選ぶ。', { exact: true })).toBeVisible({
     timeout: 30_000,
   })
+  // 前提を変えて試す: 件数の上限を絞ると結論の 1 文が替わり, 戻すと元の文に戻る
+  const trial = page.getByRole('region', { name: '前提を変えて試す' })
+  await trial.getByRole('slider', { name: '行動する件数の上限' }).fill('4')
+  const conclusion = page.getByRole('region', { name: '結論', exact: true })
+  await expect(conclusion).toContainText('300 件のうち 4 件を選ぶ。')
+  await expect(conclusion).toContainText('前提を変えて試した結論。問題はまだ変わっていない。')
+  await trial.getByRole('button', { name: '元に戻す' }).click()
+  await expect(conclusion).toContainText('300 件のうち 10 件を選ぶ。')
+  await expect(conclusion).not.toContainText('前提を変えて試した結論')
   await openMore(page)
   await expect(page.getByText(/効果が当たりの確率に比例することは仮定/)).toBeVisible()
 
