@@ -6,7 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 from ml_quest.verdict import UNREADABLE
 from test_api import client, create, write_project  # noqa: F401
-from test_verdict_files import BAD_ROW, write_evaluation
+from verdict_helpers import BAD_ROW, write_evaluation
 
 from ml_provide import result_verdicts
 from ml_provide.briefs import RETRAIN_NEXT, TARGET_NEXT, aligned_brief

@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 from ml_quest import example_problem
 from ml_quest.verdict import NOT_RECORDED, TOO_LARGE, UNREADABLE
 from samples import FORECAST_SAMPLE
-from test_verdict_files import BAD_ROW, write_evaluation
+from verdict_helpers import BAD_ROW, write_evaluation
 
 from ml_provide import experiments
 from ml_provide.app import create_app
