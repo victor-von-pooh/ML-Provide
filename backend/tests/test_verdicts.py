@@ -1,6 +1,6 @@
 """
 判定のテスト. 計算と文のテスト (test_binomial_tails から
-test_verdict_split_choice) は ML-Dashboard の backend/tests/test_verdict.py
+test_verdict_reported_rival) は ML-Dashboard の backend/tests/test_verdict.py
 と同じ入力と期待にし, 2 つのコピーが食い違わないことを確かめる
 """
 
@@ -330,12 +330,123 @@ def test_verdict_split_choice() -> None:
     assert verdict_of([train, wrong]).reason == NOT_RECORDED
     assert verdict_of([]).reason == NOT_RECORDED
 
-    # 2 行の表は形の違い
-    two = table("trivial_test", "test", [
-        {"rows": 12, "correct": 8, "trivial_correct": 9},
-        {"rows": 12, "correct": 8, "trivial_correct": 9},
-    ])
-    assert verdict_of([two]).reason == BAD_SHAPE
+
+
+def test_verdict_hardest_rival() -> None:
+    """
+    比べる相手が幾つかあれば, 最も手強い相手との判定を出し, 相手の名前と
+    比べた相手の数を文に書くことを確かめる関数
+
+    Parameters
+    ----------
+    None
+
+    Returns
+    ----------
+    None
+    """
+    # 0 の多い値: 平均より良く見えても, いつも 0 より悪い
+    rows = [
+        {"rows": 400, "better_rows": 300, "worse_rows": 100,
+         "trivial_answer": 4.615},
+        {"rows": 400, "better_rows": 120, "worse_rows": 260,
+         "trivial_answer": 0.0, "trivial_name": "いつも 0 を返す場合"},
+        {"rows": 400, "better_rows": 150, "worse_rows": 200,
+         "trivial_answer": 0.5,
+         "trivial_name": "いつも中央値 (0.5) を返す場合"},
+    ]
+    verdict = verdict_of([table("trivial_test", "test", rows)])
+    assert verdict.level == "bad"
+    assert "のうち、いつも 0 を返す場合より誤差が小さい行が 120 行" in (
+        verdict.text or ""
+    )
+    assert "比べた 3 つの相手のうち、最も手強い相手と比べた結果です。" in (
+        verdict.text or ""
+    )
+
+    # 分類で名前のある相手 (今のやり方) が手強い
+    rows = [
+        {"rows": 100, "correct": 90, "trivial_correct": 70,
+         "trivial_answer": "no"},
+        {"rows": 100, "correct": 90, "trivial_correct": 88,
+         "trivial_name": "今のやり方 (前の日と同じ)"},
+    ]
+    verdict = verdict_of([table("trivial_test", "test", rows)])
+    assert verdict.level == "unclear"
+    assert "今のやり方 (前の日と同じ)は 88.0% です。" in (verdict.text or "")
+
+    # 判定できない行は飛ばし, 1 つしか判定できなければ数を添えない
+    rows = [{"rows": 12}, {"rows": 20, "better_rows": 15, "worse_rows": 5}]
+    verdict = verdict_of([table("trivial_test", "test", rows)])
+    assert verdict.level == "good"
+    assert "比べた" not in (verdict.text or "")
+    assert verdict_of(
+        [table("trivial_test", "test", [{"rows": 12}])]
+    ).reason == BAD_SHAPE
+
+
+def test_verdict_reported_rival() -> None:
+    """
+    問題で答えた今のやり方の値 (別のデータで数えた値) の相手に負けた
+    モデルを, いつも一番多い答えに勝っていても良いと判定しないことを
+    確かめる関数
+
+    Parameters
+    ----------
+    None
+
+    Returns
+    ----------
+    None
+    """
+    # 分類: いつも一番多い答え (33.3%) には勝つが, 今のやり方 (97%) に負ける
+    rows = [
+        {"rows": 45, "correct": 29, "trivial_correct": 15,
+         "trivial_answer": "sneaker"},
+        {"rows": 45, "correct": 29, "trivial_rate": 0.97,
+         "trivial_name": "今のやり方"},
+    ]
+    verdict = verdict_of([table("trivial_test", "test", rows)])
+    assert verdict.level == "bad"
+    assert verdict.text == (
+        "テスト用の 45 行で正解率 64.4% (29/45)。今のやり方でも 97.0% "
+        "当たります。今のやり方の値は別のデータで数えたので、目安です。"
+        "比べた 2 つの相手のうち、最も手強い相手と比べた結果です。"
+    )
+
+    # 分類: 今のやり方の値を上回れば, 文に目安であることを添えて緑
+    verdict = verdict_from_row(
+        {"rows": 200, "correct": 190, "trivial_rate": 0.85,
+         "trivial_name": "今のやり方"}, "test"
+    )
+    assert verdict.level == "good"
+    assert verdict.text is not None
+    assert verdict.text.endswith("目安です。")
+
+    # 回帰: 誤差の大小だけで決め, 確率は求めない
+    rows = [
+        {"rows": 50, "better_rows": 40, "worse_rows": 10},
+        {"rows": 50, "error": 12.0, "trivial_error": 8.0,
+         "error_name": "平均絶対誤差", "trivial_name": "今のやり方"},
+    ]
+    verdict = verdict_of([table("trivial_test", "test", rows)])
+    assert verdict.level == "bad"
+    assert verdict.title == "比べる相手を下回りました"
+    assert verdict.p_value is None
+    assert verdict.text is not None
+    assert verdict.text.startswith(
+        "テスト用の 50 行で平均絶対誤差 12。今のやり方 (8) より小さく"
+        "なっていません。"
+    )
+    rows[1]["error"] = 5.0
+    assert verdict_of([table("trivial_test", "test", rows)]).level == "good"
+
+    # 形の違う値 (割合が 1 を超える, 負の誤差) は判定しない
+    for row in (
+        {"rows": 10, "correct": 5, "trivial_rate": 1.5},
+        {"rows": 10, "error": -1.0, "trivial_error": 2.0},
+    ):
+        assert verdict_from_row(row, "test").reason == BAD_SHAPE
 
 
 def write_evaluation(
