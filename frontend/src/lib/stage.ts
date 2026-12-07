@@ -20,6 +20,8 @@ export interface StageValue {
   onProjectChange: (project: string | null) => void
   /** ML-Studio に載せたか (アプリの名前とライトモードとダークモードの切り替えを出さない) */
   embedded: boolean
+  /** 問題の設定の段階の API を使えるか (ML-Studio に載せて頭を渡したときだけ真) */
+  canReflect?: boolean
   /** 段階をまたいで移ってほしいときに呼ぶ (単独では無い) */
   onStageChange?: (stage: StageKey) => void
   /** 次の段階の行き先 (推論は最後の段階なので使わない. 単独では無い) */

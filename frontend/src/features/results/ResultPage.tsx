@@ -1356,6 +1356,7 @@ export function ResultPage() {
               resultId={data.id}
               decision={data.decision.decision}
               fields={trialSet}
+              problemId={data.problem_info?.id}
               onTrial={(decided) => setTrial(decided ? { base: baseKey, decided } : null)}
             />
           )}

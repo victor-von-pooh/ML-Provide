@@ -86,8 +86,9 @@ const json = (method: string, body: unknown): RequestInit => ({
  * API の頭 (単独では `/api`, ML-Studio に載せたときは `/api/infer`) の下に送る呼び出しの一式を作る
  *
  * @param base - API の頭 (末尾の `/` は無し)
+ * @param problemBase - 問題の設定の段階の API の頭 (ML-Studio に載せたときだけ. 例 `/api/problem`)
  */
-export function createApi(base: string) {
+export function createApi(base: string, problemBase?: string) {
   return {
     info: () => request<AppInfo>(`${base}/info`),
     browse: (path: string) => request<Listing>(`${base}/browse?path=${encodeURIComponent(path)}`),
@@ -220,6 +221,15 @@ export function createApi(base: string) {
       request<Result>(`${base}/results/${id}/conclude`, json('POST', { rules })),
     decide: (id: string, decision: Decision | null) =>
       request<Result>(`${base}/results/${id}/decide`, json('POST', { decision })),
+    problemDecision: (id: string) =>
+      request<{ questions: { id: string; value: unknown }[] }>(
+        `${problemBase}/problems/${encodeURIComponent(id)}`,
+      ),
+    answerProblemDecision: (id: string, value: Decision) =>
+      request<unknown>(
+        `${problemBase}/problems/${encodeURIComponent(id)}/answers`,
+        json('PUT', { id: 'action.decision', value }),
+      ),
     decideTrial: (id: string, decision: Decision) =>
       request<{ decision: DecisionResult }>(
         `${base}/results/${id}/decide-trial`,
