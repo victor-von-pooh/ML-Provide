@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import clsx from 'clsx'
-import { Download, RefreshCw, Trash2 } from 'lucide-react'
+import { Download, Printer, RefreshCw, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 
@@ -85,9 +85,12 @@ import {
   conclusionSentence,
   kindPremiseTiles,
   premiseTiles,
+  TRAINING_BADGES,
+  VERDICT_BADGES,
   reasonPoints,
   reasonsHeading,
 } from '../../lib/conclusion'
+import { buildSheet, openSheet } from '../../lib/sheet'
 import { trialFields } from '../../lib/trial'
 import { HeldConclusion, VerdictCaution } from './ExperimentVerdict'
 import { RemeasureCard } from './RemeasureCard'
@@ -940,11 +943,14 @@ export function ResultPage() {
   const [shown, setShown] = useState(false)
   // 前提を変えて試した結論 (どの決め方に対する試しなのかを添える. 決め直して決め方が替われば捨てる)
   const [trial, setTrial] = useState<{ base: string; decided: DecisionResult } | null>(null)
+  // 1 枚の書き出しを開けなかったか (ポップアップの阻止)
+  const [sheetBlocked, setSheetBlocked] = useState(false)
   const [artifactOf, setArtifactOf] = useState(id)
   if (artifactOf !== id) {
     setArtifactOf(id)
     setShown(false)
     setTrial(null)
+    setSheetBlocked(false)
     setArtifactRow(null)
     setReasonRow(null)
     setCluster('')
@@ -1325,6 +1331,35 @@ export function ResultPage() {
           ? 'まだ決めていない。足りない時と余った時の損を書くと、行ごとの量を決める。'
           : undefined,
       }
+  // 結論と根拠と前提を, 印刷用の 1 枚の HTML にして新しいタブで開く (開けなければ知らせる)
+  const writeSheet = () => {
+    const red = verdict?.level === 'bad' || brief?.verdict === 'unreliable'
+    const opened = openSheet(
+      buildSheet({
+        name: data.bundle?.name ?? '結果',
+        createdAt: data.created_at ? new Date(data.created_at).toLocaleString() : '',
+        // 学習の評価が赤なのに「この結果: 良い」と出ると食い違うため, 学習の評価の名前でラベルを付ける
+        verdictLabel:
+          verdict?.level === 'bad' && brief?.verdict !== 'unreliable'
+            ? `学習の評価: ${TRAINING_BADGES.bad.text}`
+            : brief
+              ? VERDICT_BADGES[brief.verdict].text
+              : null,
+        red,
+        trainingLines:
+          verdict?.level === 'bad'
+            ? [`学習の評価: ${verdict.title}`, ...(verdict.text ? [verdict.text] : [])]
+            : [],
+        sentence,
+        note,
+        tried: tried !== null,
+        reasons: brief ? reasonPoints(brief) : [],
+        premise: premise.tiles ?? [],
+        triedPremise: tried ? premiseTiles(tried.decision) : null,
+      }),
+    )
+    setSheetBlocked(!opened)
+  }
   return (
     <>
       {header}
@@ -1343,6 +1378,18 @@ export function ResultPage() {
               note={note}
               tried={tried !== null}
             />
+          )}
+          {sentence && (
+            <div>
+              <Button icon={Printer} onClick={writeSheet}>
+                1 枚に書き出す
+              </Button>
+              {sheetBlocked && (
+                <p role="alert" className="mt-2 text-[15px] text-critical-text">
+                  新しいタブを開けなかった。ブラウザーのポップアップの設定を確かめる。
+                </p>
+              )}
+            </div>
           )}
           {brief && (
             <ReasonsCard heading={reasonsHeading(brief.verdict)} points={reasonPoints(brief)} />

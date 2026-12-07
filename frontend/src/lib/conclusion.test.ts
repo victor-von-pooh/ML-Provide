@@ -1,5 +1,12 @@
 import type { DecisionResult } from '../api/types'
-import { actionCellText, conclusionNote, conclusionSentence, premiseTiles } from './conclusion'
+import type { Brief } from '../api/types'
+import {
+  actionCellText,
+  conclusionNote,
+  conclusionSentence,
+  premiseTiles,
+  reasonPoints,
+} from './conclusion'
 
 const triage = {
   decision: { type: 'triage', positive: 'yes', miss_cost: 9, false_alarm_cost: 1 },
@@ -120,5 +127,24 @@ describe('行ごとの答えの行動', () => {
     expect(actionCellText(true, 'triage', { unit: '人' })).toBeNull()
     expect(actionCellText(3, 'quantity', terms)).toBeNull()
     expect(actionCellText(3, 'select', terms)).toBeNull()
+  })
+})
+
+describe('reasonPoints', () => {
+  it('根拠の箇条に結論の文を含めない (1 枚に書き出すときに結論の文が混ざらないため)', () => {
+    const brief = {
+      decided: '40 行のうち 34 行を「四角」と判断しました。',
+      headline: '40 件のうち 34 件を「四角」と判断した',
+      verdict: 'reliable',
+      reason: '当てになります。正解率は 80 % です。',
+      next: '確かめる。',
+      points: ['正解率は 80 %。', '基準は 35 %。'],
+    } as unknown as Brief
+    const points = reasonPoints(brief)
+    expect(points).toEqual(['正解率は 80 %。', '基準は 35 %。'])
+    expect(points.join('')).not.toContain('判断')
+    // 箇条の無い前の API でも, 決めたことの文は入らない
+    const old = reasonPoints({ ...brief, points: undefined })
+    expect(old.join('')).not.toContain('判断')
   })
 })

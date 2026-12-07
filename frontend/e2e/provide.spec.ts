@@ -208,6 +208,14 @@ test('解約の見本で, 過去のデータを既定の意思決定で推論し
   const conclusion = page.getByRole('region', { name: '結論', exact: true })
   await expect(conclusion).toContainText('300 件のうち 4 件を選ぶ。')
   await expect(conclusion).toContainText('前提を変えて試した結論。問題はまだ変わっていない。')
+  // 書き出した 1 枚に, 試した結論と根拠と前提が入る
+  const sheetTab = page.waitForEvent('popup')
+  await page.getByRole('button', { name: '1 枚に書き出す' }).click()
+  const sheet = await sheetTab
+  await expect(sheet.locator('[data-conclusion]')).toHaveText('300 件のうち 4 件を選ぶ。')
+  await expect(sheet.getByRole('region', { name: '根拠' })).toBeVisible()
+  await expect(sheet.getByRole('region', { name: '前提' })).toContainText('試した値')
+  await sheet.close()
   await trial.getByRole('button', { name: '元に戻す' }).click()
   await expect(conclusion).toContainText('300 件のうち 10 件を選ぶ。')
   await expect(conclusion).not.toContainText('前提を変えて試した結論')
@@ -734,6 +742,17 @@ test('判定が赤の実験の推論パッケージの推論の結果は, 結論
     await expect(page.getByRole('complementary', { name: 'この結果の補足' })).toContainText(
       '学習の評価: 失敗',
     )
+
+    // 書き出した 1 枚には, 赤のラベルと理由だけが入り, 結論の文は入らない
+    const sheetTab = page.waitForEvent('popup')
+    await page.getByRole('button', { name: '1 枚に書き出す' }).click()
+    const sheet = await sheetTab
+    await expect(sheet.locator('[data-verdict]')).toHaveClass(/red/)
+    await expect(sheet.getByRole('region', { name: '根拠' })).toContainText(
+      '比べる相手を明らかに下回りました',
+    )
+    await expect(sheet.locator('[data-conclusion]')).toHaveCount(0)
+    await sheet.close()
 
     // 結果の一覧も結論の文の代わりに, まだ出していないことを出す
     await page.goto(`/bundles/${bundle.id}`)
