@@ -6,15 +6,25 @@ import { candidatesText, limitText } from './price'
 
 /**
  * 結論の 1 文に使う, 問題の設定の言葉 (何をするか `action` と, 何を数えるか `unit`).
- * 両方があれば「12 人のうち 7 人に連絡する」にし, 無ければ「12 件のうち 7 件を選ぶ」
+ * 両方があれば「12 人のうち 7 人に連絡する。」にし, 無ければ「12 件のうち 7 件を選ぶ。」
  * (振り分ける型は「回す」) にする
  */
 export interface ConclusionTerms {
-  /** 何をするか (例: 連絡する) */
+  /** 何をするか (助詞から書く. 例: に連絡する, を発注する) */
   action?: string | null
   /** 何を数えるか (例: 人) */
   unit?: string | null
+  /** 助詞を除いた行動の言い方 (例: 連絡する. 表の行動の列に使う) */
+  verb?: string | null
+  /** 行動しない言い方 (verb の否定. 例: 連絡しない. 確実に作れなければ無い) */
+  negative?: string | null
 }
+
+/** 行動の言い方の頭の助詞 (1 文字の助詞に動詞が続くもの) */
+const PARTICLE = /^[にをへでと]./
+
+/** 助詞だけの行動の言い方 */
+const PARTICLE_ONLY = /^[にをへでと]$/
 
 /** ラベルの色の形 (共通の部品の Badge の tone) */
 export type Tone = BadgeTone
@@ -70,9 +80,10 @@ function countsOf(decided: DecisionResult | null | undefined): [number, number] 
 /**
  * 結論の大きな 1 文
  *
- * 意思決定があれば「n 件のうち m 件を選ぶ」(量を決める意思決定は「n 件のうち m 件に量を足す」,
- * 振り分ける意思決定は ML-Inference の文と同じく「n 件のうち m 件を回す」.
- * 問題の言葉があれば「n 人のうち m 人に連絡する」).
+ * 意思決定があれば「n 件のうち m 件を選ぶ。」(量を決める意思決定は「n 件のうち m 件に量を足す。」,
+ * 振り分ける意思決定は ML-Inference の文と同じく「n 件のうち m 件を回す。」.
+ * 問題の言葉があれば「n 人のうち m 人に連絡する。」. 行動の言い方が助詞 (に, を, へ, で, と) から
+ * 始まらなければ「に」を補う).
  * 無ければ要約の常体の 1 文 (無い前の API では決めたことの文の本文). どちらも無ければ null
  *
  * @param decided - 意思決定の結果
@@ -89,18 +100,49 @@ export function conclusionSentence(
   if (counts) {
     const rows = counts[0].toLocaleString()
     const acting = counts[1].toLocaleString()
-    const action = terms?.action?.trim()
+    // 助詞だけの答えは、答えが無いのと同じ
+    const written = terms?.action?.trim()
+    const action = written && !PARTICLE_ONLY.test(written) ? written : undefined
     const unit = terms?.unit?.trim()
-    if (action && unit) return `${rows} ${unit}のうち ${acting} ${unit}に${action}`
+    if (action && unit) {
+      const phrase = PARTICLE.test(action) ? action : `に${action}`
+      return `${rows} ${unit}のうち ${acting} ${unit}${phrase}。`
+    }
     // 量を決める意思決定は, 量を足す件数
-    if (decided?.decision.type === 'quantity') return `${rows} 件のうち ${acting} 件に量を足す`
+    if (decided?.decision.type === 'quantity') return `${rows} 件のうち ${acting} 件に量を足す。`
     // 振り分ける意思決定は, 意思決定の欄の文と同じ動詞
-    if (decided?.decision.type === 'triage') return `${rows} 件のうち ${acting} 件を回す`
-    return `${rows} 件のうち ${acting} 件を選ぶ`
+    if (decided?.decision.type === 'triage') return `${rows} 件のうち ${acting} 件を回す。`
+    return `${rows} 件のうち ${acting} 件を選ぶ。`
   }
   if (brief?.headline) return brief.headline
   if (brief?.decided) return splitDecided(brief.decided)[0]
   return null
+}
+
+/**
+ * 行ごとの答えの表で, 行動の列の値を問題の言葉で書く
+ *
+ * 行動の言い方とその否定があり, 選ぶか回すかを決める意思決定なら, 行動する行は行動の言い方,
+ * しない行はその否定にする. 量を決める意思決定や, 言葉か否定が無いときは null (値をそのまま出す)
+ *
+ * @param value - 行動の列の値 (真偽か, 文字の True と False)
+ * @param type - 意思決定の型
+ * @param terms - 問題の設定の言葉
+ * @returns 表に出す文字 (言葉を使わなければ null)
+ */
+export function actionCellText(
+  value: unknown,
+  type: string | undefined,
+  terms?: ConclusionTerms | null,
+): string | null {
+  const action = terms?.verb?.trim()
+  const negative = terms?.negative?.trim()
+  // 否定が無ければ、表の中で言葉がそろうよう全て値のまま
+  if (!action || !negative || (type !== 'select' && type !== 'triage')) return null
+  const acting = value === true || value === 'True'
+  const resting = value === false || value === 'False'
+  if (!acting && !resting) return null
+  return acting ? action : negative
 }
 
 /**

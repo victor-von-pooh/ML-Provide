@@ -35,7 +35,12 @@ from ml_provide.cache import (
 from ml_provide.checks import learned_count, result_check
 from ml_provide.member_ids import restore_ids
 from ml_provide.previews import PREVIEW_LIMIT, array_preview, dtype_problem
-from ml_provide.problem_files import linked_guard, stored_id, uses_problem
+from ml_provide.problem_files import (
+    linked_guard,
+    linked_terms,
+    stored_id,
+    uses_problem,
+)
 from ml_provide.procedures import missing_procedure, registered
 from ml_provide.ready import FetchError, make_ready, preview_ready
 from ml_provide.reasons import read_input, row_reason
@@ -1522,10 +1527,36 @@ def predict(
         request, bundle_id, bundle, result, described=described,
         source=source, forecast=body.forecast, options=body.options,
         ranked=ranked, ranking=ranking, ids=ids, warned=warned,
-        extra=undecided_guard(entry, result),
+        extra=with_terms(entry, undecided_guard(entry, result)),
     )
 
     return view
+
+
+def with_terms(
+    entry: dict[str, Any], extra: Optional[dict[str, Any]]
+) -> Optional[dict[str, Any]]:
+    """
+    結果に残す追加の値に, つないだ問題の言葉を足す関数
+
+    Parameters
+    ----------
+    entry: dict[str, Any]
+        推論パッケージの登録
+    extra: Optional[dict[str, Any]]
+        他の追加の値 (無ければ None)
+
+    Returns
+    ----------
+    extra: Optional[dict[str, Any]]
+        problem_terms (action, unit, verb, negative) を足した辞書 (言葉が無ければ
+        元のまま)
+    """
+    terms = linked_terms(entry)
+    if terms is None:
+        return extra
+
+    return {**(extra or {}), "problem_terms": terms}
 
 
 def undecided_guard(
@@ -2636,7 +2667,8 @@ def result_view(
         id, 一式, 入力, 時刻, タスク, クラス, 決め方, まとめ, 文, 列,
         学習に使った件で正解と比べなかった行の数 (learned_rows),
         意思決定の無い結果のつないだ問題のガードレール指標
-        (problem_guard),
+        (problem_guard), つないだ問題の言葉 (problem_terms. action, unit,
+        verb, negative),
         元の実験の判定 (experiment_verdict) と, それにそろえた要約 (brief),
         元の実験を作ったジョブの識別子 (job)
     """
@@ -2674,6 +2706,7 @@ def result_view(
         "check_counted": "check" in meta,
         "learned_rows": int(meta.get("learned_rows") or 0),
         "problem_guard": meta.get("problem_guard"),
+        "problem_terms": meta.get("problem_terms"),
         "brief": aligned_brief(safe_brief(meta), verdict),
         "experiment_verdict": verdict,
         "job": job,

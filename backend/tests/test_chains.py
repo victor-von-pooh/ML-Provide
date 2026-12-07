@@ -698,3 +698,60 @@ def test_chain_ahead_not_checked(
         "answers"
     ]
     assert {a["answer"] for a in answers} <= {"要る", "要らない"}
+
+
+def test_chain_terms(
+    client: TestClient, chained: dict[str, Any], pathfinder_home: Path,  # noqa: F811
+    tmp_path: Path
+) -> None:
+    """
+    最終の答えを決める段の行動の言い方で, 最終の答えの表の行動を書くことを
+    確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    chained: dict[str, Any]
+        段に分けた問題と段ごとの一式
+    pathfinder_home: Path
+        ML-Pathfinder の保存場所
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 振り分ける意思決定と言葉を問題に書く (最終の答えの段の答え)
+    triage = {"type": "triage", "miss_cost": 5, "false_alarm_cost": 1}
+    file = pathfinder_home / "problems" / PROBLEM_ID / "problem.yaml"
+    problem = ml_quest.answer(
+        ml_quest.load_problem(file), "action.decision", triage
+    )
+    problem = ml_quest.answer(problem, "action.terms.action", "に傘を持っていく")
+    problem = ml_quest.answer(problem, "action.terms.unit", "日")
+    ml_quest.save_problem(problem, file)
+    source = tmp_path / "new.csv"
+    pd.read_csv(chained["csv"]).head(8).to_csv(source, index=False)
+    bundles = {"天気": chained["weather"], "傘": chained["umbrella"]}
+    response = client.post(f"/api/chains/{PROBLEM_ID}/predict", json={
+        "bundles": bundles, "source": str(source),
+    })
+    assert response.status_code == 201, response.text
+    view = response.json()
+    assert view["problem_terms"] == {
+        "action": "に傘を持っていく", "unit": "日",
+        "verb": "傘を持っていく", "negative": "傘を持っていかない",
+    }
+    acting = view["decision"]["summary"]["acting"]
+
+    # 行動の言い方が答えになり, 結果を読み直しても同じ言葉
+    answers = client.get(f"/api/results/{view['id']}/chain").json()[
+        "answers"
+    ]
+    assert {a["answer"] for a in answers} <= {"傘を持っていく", "傘を持っていかない",
+                                              None}
+    assert sum(a["answer"] == "傘を持っていく" for a in answers) == acting
+    reread = client.get(f"/api/results/{view['id']}").json()
+    assert reread["problem_terms"] == view["problem_terms"]

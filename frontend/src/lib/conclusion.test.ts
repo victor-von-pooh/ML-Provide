@@ -1,5 +1,5 @@
 import type { DecisionResult } from '../api/types'
-import { conclusionNote, conclusionSentence, premiseTiles } from './conclusion'
+import { actionCellText, conclusionNote, conclusionSentence, premiseTiles } from './conclusion'
 
 const triage = {
   decision: { type: 'triage', positive: 'yes', miss_cost: 9, false_alarm_cost: 1 },
@@ -9,30 +9,30 @@ const triage = {
 } as unknown as DecisionResult
 
 describe('結論の 1 文と前提', () => {
-  it('件数は 3 桁ごとに区切り、問題の言葉が片方だけなら件で書く', () => {
-    expect(conclusionSentence(triage, null)).toBe('1,200 件のうち 30 件を回す')
-    expect(conclusionSentence(triage, null, { action: '確認する', unit: null })).toBe(
-      '1,200 件のうち 30 件を回す',
+  it('件数は 3 桁ごとに区切り, 問題の言葉が片方だけなら件で書く', () => {
+    expect(conclusionSentence(triage, null)).toBe('1,200 件のうち 30 件を回す。')
+    expect(conclusionSentence(triage, null, { action: 'に確認する', unit: null })).toBe(
+      '1,200 件のうち 30 件を回す。',
     )
     const select = { ...triage, decision: { type: 'select' } } as unknown as DecisionResult
-    expect(conclusionSentence(select, null)).toBe('1,200 件のうち 30 件を選ぶ')
-    expect(conclusionSentence(triage, null, { action: '確認する', unit: '台' })).toBe(
-      '1,200 台のうち 30 台に確認する',
+    expect(conclusionSentence(select, null)).toBe('1,200 件のうち 30 件を選ぶ。')
+    expect(conclusionSentence(triage, null, { action: 'に確認する', unit: '台' })).toBe(
+      '1,200 台のうち 30 台に確認する。',
     )
   })
 
-  it('量を決める意思決定は、量を足す件数を言い、補足は足す量', () => {
+  it('量を決める意思決定は, 量を足す件数を言い, 補足は足す量', () => {
     const quantity = {
       decision: { type: 'quantity', under_cost: 3, over_cost: 1 },
       summary: { rows: 48, acting: 40, amount: 1234.5 },
       sentences: [],
       notes: [],
     } as unknown as DecisionResult
-    expect(conclusionSentence(quantity, null)).toBe('48 件のうち 40 件に量を足す')
+    expect(conclusionSentence(quantity, null)).toBe('48 件のうち 40 件に量を足す。')
     expect(conclusionNote(quantity)).toBe('足す量は合わせて 1,235。')
   })
 
-  it('振り分けの補足は見込みの損で、上限の無い前提は「上限なし」', () => {
+  it('振り分けの補足は見込みの損で, 上限の無い前提は「上限なし」', () => {
     expect(conclusionNote(triage)).toBe('見込みの損は合わせて 2,501。')
     expect(premiseTiles(triage.decision)).toEqual([
       { key: 'miss_cost', label: '当たりを見逃す損', value: '9' },
@@ -41,7 +41,7 @@ describe('結論の 1 文と前提', () => {
     ])
   })
 
-  it('列の名前の前提は「行ごと (列「x」)」、確率の差の効果は数のまま書く', () => {
+  it('列の名前の前提は「行ごと (列「x」)」, 確率の差の効果は数のまま書く', () => {
     const tiles = premiseTiles({
       type: 'select',
       value: 'ltv',
@@ -58,7 +58,7 @@ describe('結論の 1 文と前提', () => {
     expect(tiles.map((tile) => tile.key)).not.toContain('budget_cost')
   })
 
-  it('意思決定が無ければ、決めたことの括弧の中身を補足にする', () => {
+  it('意思決定が無ければ, 決めたことの括弧の中身を補足にする', () => {
     const brief = {
       decided: '3 行のうち 1 行を「良い」と判断しました (保留 1 行は正解率に数えません)。',
       verdict: 'unknown',
@@ -70,7 +70,7 @@ describe('結論の 1 文と前提', () => {
     expect(conclusionNote(null, { ...brief, decided: '3 行を予測しました。' })).toBeNull()
   })
 
-  it('意思決定のまとめに件数が無ければ、要約の 1 文と補足に戻す', () => {
+  it('意思決定のまとめに件数が無ければ, 要約の 1 文と補足に戻す', () => {
     const broken = { ...triage, summary: { acting: 3 } } as unknown as DecisionResult
     const brief = {
       decided: '',
@@ -83,5 +83,42 @@ describe('結論の 1 文と前提', () => {
     expect(conclusionSentence(broken, brief)).toBe('12 件のうち 9 件を「no」と判断した')
     expect(conclusionNote(broken, brief)).toBeNull()
     expect(conclusionSentence(broken, null)).toBeNull()
+  })
+})
+
+describe('結論の文の行動の言い方', () => {
+  it('助詞から始まらなければ「に」を補い, 助詞だけの答えは無いものとして扱う', () => {
+    expect(conclusionSentence(triage, null, { action: '確認する', unit: '台' })).toBe(
+      '1,200 台のうち 30 台に確認する。',
+    )
+    expect(conclusionSentence(triage, null, { action: 'を発注する', unit: '品' })).toBe(
+      '1,200 品のうち 30 品を発注する。',
+    )
+    // 助詞だけ (後ろが空) は今の言葉
+    for (const action of ['に', ' を ', 'で']) {
+      expect(conclusionSentence(triage, null, { action, unit: '品' })).toBe(
+        '1,200 件のうち 30 件を回す。',
+      )
+    }
+  })
+})
+
+describe('行ごとの答えの行動', () => {
+  const terms = { action: 'に連絡する', unit: '人', verb: '連絡する', negative: '連絡しない' }
+
+  it('行動の言い方があれば, 選ぶか回すかの値を言い方で書く', () => {
+    expect(actionCellText(true, 'triage', terms)).toBe('連絡する')
+    expect(actionCellText('False', 'select', terms)).toBe('連絡しない')
+    // 否定を作れない言葉は、肯定も含めて値のまま
+    expect(
+      actionCellText(true, 'select', { action: 'に送る', verb: '送る', negative: null }),
+    ).toBeNull()
+  })
+
+  it('言葉が無いか, 量を決める意思決定か, 真偽でない値は書き換えない', () => {
+    expect(actionCellText(true, 'triage', null)).toBeNull()
+    expect(actionCellText(true, 'triage', { unit: '人' })).toBeNull()
+    expect(actionCellText(3, 'quantity', terms)).toBeNull()
+    expect(actionCellText(3, 'select', terms)).toBeNull()
   })
 })

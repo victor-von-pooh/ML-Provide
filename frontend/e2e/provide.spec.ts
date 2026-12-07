@@ -197,7 +197,7 @@ test('解約の見本で, 過去のデータを既定の意思決定で推論し
   await page.getByRole('button', { name: /見本の過去のデータ/ }).click()
   await page.getByRole('button', { name: '推論する' }).click()
   // 結論のカードは選ぶ件数の 1 文. 意思決定の文と前提は「詳しく」の決め直しの中
-  await expect(page.getByText('300 件のうち 10 件を選ぶ', { exact: true })).toBeVisible({
+  await expect(page.getByText('300 件のうち 10 件を選ぶ。', { exact: true })).toBeVisible({
     timeout: 30_000,
   })
   await openMore(page)
@@ -227,7 +227,7 @@ test('同じ入力の結果を結果と推論パッケージの画面で選ん�
   await page.getByRole('link', { name: '見本: 解約の予測 (表の分類)' }).click()
   await page.getByRole('button', { name: /見本の過去のデータ/ }).click()
   await page.getByRole('button', { name: '推論する' }).click()
-  await expect(page.getByText('300 件のうち 10 件を選ぶ', { exact: true })).toBeVisible({
+  await expect(page.getByText('300 件のうち 10 件を選ぶ。', { exact: true })).toBeVisible({
     timeout: 30_000,
   })
   await openMore(page)
@@ -288,7 +288,7 @@ test('解約の見本の過去のデータで, 予測誤差を確かめて推論
   await expect(page.getByText(/検証用の分割 の [\d,]+ 行で測った/)).toBeVisible()
   await page.getByRole('button', { name: /見本の過去のデータ/ }).click()
   await page.getByRole('button', { name: '推論する' }).click()
-  await expect(page.getByText('300 件のうち 10 件を選ぶ', { exact: true })).toBeVisible({
+  await expect(page.getByText('300 件のうち 10 件を選ぶ。', { exact: true })).toBeVisible({
     timeout: 30_000,
   })
   await openMore(page)

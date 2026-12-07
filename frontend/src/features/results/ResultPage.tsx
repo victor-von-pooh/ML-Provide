@@ -79,6 +79,7 @@ import {
   ResultSide,
 } from './ClassSummary'
 import {
+  actionCellText,
   conclusionNote,
   conclusionSentence,
   kindPremiseTiles,
@@ -333,6 +334,9 @@ function RowsTable({
                 (name) => !OWN.has(name) && !name.startsWith('p:') && !idColumns.includes(name),
               ),
             ]
+  // 行動の列は, 問題の言葉があれば行動の言い方で出す
+  const actionText = (value: unknown) =>
+    actionCellText(value, result.decision?.decision.type, result.problem_terms)
   const total = rows.data?.total ?? 0
   const pages = Math.max(1, Math.ceil(total / PAGE))
   return (
@@ -594,12 +598,14 @@ function RowsTable({
                             ? clusterName(row[name])
                             : grouped && farred && name === 'far'
                               ? farMark(row[name])
-                              : formatValue(
-                                  row[name],
-                                  name === 'confidence' ||
-                                    name.startsWith('p:') ||
-                                    name === 'distance',
-                                )}
+                              : name === 'action' && actionText(row[name]) !== null
+                                ? actionText(row[name])
+                                : formatValue(
+                                    row[name],
+                                    name === 'confidence' ||
+                                      name.startsWith('p:') ||
+                                      name === 'distance',
+                                  )}
                       </td>
                     ))}
                   </tr>

@@ -1113,3 +1113,47 @@ def test_guard_of_undecided_result(
     })
     assert decided.status_code == 201, decided.text
     assert decided.json()["problem_guard"] is None
+
+
+def test_terms_from_problem(client: TestClient, tmp_path: Path) -> None:
+    """
+    つないだ問題の設定の行動の言い方と数え方を, 推論の結果に残すことを
+    確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # つないでいなければ言葉は無い
+    added = client.post("/api/samples").json()
+    daily = next(b for b in added if "日々の売上" in b["name"])
+    project, bundle = project_bundle(client, tmp_path, daily["path"])
+    decision = {"type": "quantity", "under_cost": 200, "over_cost": 150}
+    url = f"/api/bundles/{bundle['id']}/predict"
+    body = {"source": daily["sample_past"], "decision": decision}
+    made = client.post(url, json=body)
+    assert made.status_code == 201, made.text
+    assert made.json()["problem_terms"] is None
+
+    # つなぐと, 次の推論の結果が言葉を持ち, 読み直しても同じ
+    problem = ml_quest.load_problem(project)
+    problem = ml_quest.answer(problem, "action.terms.action", "を発注する")
+    problem = ml_quest.answer(problem, "action.terms.unit", "品")
+    ml_quest.save_problem(problem, project)
+    linked = client.put(f"/api/bundles/{bundle['id']}/problem",
+                        json={"path": str(project / "problem.yaml")})
+    assert linked.status_code == 200, linked.text
+    made = client.post(url, json=body)
+    assert made.status_code == 201, made.text
+    expected = {"action": "を発注する", "unit": "品", "verb": "発注する",
+                "negative": "発注しない"}
+    assert made.json()["problem_terms"] == expected
+    reread = client.get(f"/api/results/{made.json()['id']}").json()
+    assert reread["problem_terms"] == expected
