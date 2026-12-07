@@ -14,6 +14,7 @@ import type {
   Comparison,
   DatasetDescription,
   Decision,
+  DecisionResult,
   ExperimentList,
   Judgment,
   Listing,
@@ -219,6 +220,11 @@ export function createApi(base: string) {
       request<Result>(`${base}/results/${id}/conclude`, json('POST', { rules })),
     decide: (id: string, decision: Decision | null) =>
       request<Result>(`${base}/results/${id}/decide`, json('POST', { decision })),
+    decideTrial: (id: string, decision: Decision) =>
+      request<{ decision: DecisionResult }>(
+        `${base}/results/${id}/decide-trial`,
+        json('POST', { decision }),
+      ),
     backtest: (id: string) => request<Result>(`${base}/results/${id}/backtest`, json('POST', {})),
     remeasure: (id: string, write: boolean, horizon?: number, time?: string, groups?: string) =>
       request<Remeasure>(

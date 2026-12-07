@@ -2542,6 +2542,45 @@ def decide_into(
         shutil.rmtree(temporary, ignore_errors=True)
 
 
+def trial_decision(
+    place: Path, meta: dict[str, Any], bundle: ml_inference.Bundle,
+    decision: dict[str, Any]
+) -> dict[str, Any]:
+    """
+    決め方を変えたときの意思決定を, 結果を書き換えずに求める関数
+
+    Parameters
+    ----------
+    place: Path
+        結果のディレクトリ
+    meta: dict[str, Any]
+        result.yaml の中身
+    bundle: ml_inference.Bundle
+        結果の一式 (予測誤差を使う)
+    decision: dict[str, Any]
+        意思決定の決め方
+
+    Returns
+    ----------
+    decided: dict[str, Any]
+        意思決定の結果 (decision, summary, sentences, notes. 行ごとの表は
+        含めない)
+
+    Raises
+    ----------
+    ValueError
+        決め方にエラーがある場合
+    """
+    # decide_into と同じく, 前の意思決定が足した列を除いた予測から決める
+    frame = read_frame(place, meta).drop(
+        columns=decision_columns(meta), errors="ignore"
+    )
+    decided: dict[str, Any] = ml_inference.decide(bundle, frame, decision)
+    decided.pop("frame")
+
+    return decided
+
+
 class NewerResult(ValueError):
     """
     知らない新しいバージョンの結果を読んだ場合のエラー
@@ -3682,6 +3721,49 @@ def decide_again(
     view = result_view(result_id, place, store=get_store(request))
 
     return view
+
+
+@router.post("/results/{result_id}/decide-trial")
+def decide_trial(
+    request: Request, result_id: str, body: DecideRequest
+) -> dict[str, Any]:
+    """
+    決め方を変えたときの意思決定を, 結果を書き換えずに返す関数
+
+    Parameters
+    ----------
+    request: Request
+        リクエスト
+    result_id: str
+        結果の id
+    body: DecideRequest
+        意思決定の決め方 (空は 400)
+
+    Returns
+    ----------
+    view: dict[str, Any]
+        decision (意思決定の結果) だけを持つ辞書
+
+    Raises
+    ----------
+    HTTPException
+        決め方が空の場合と, エラーがある場合は 400
+    """
+    place = find_result(request, result_id)
+    require_column(read_meta(place))
+    if not body.decision:
+        raise HTTPException(400, "試す決め方を渡してください。")
+    bundle = result_bundle(request, read_meta(place))
+    # 決め直しが結果を書き換える間に読まないよう, 鍵の中で読む
+    with RESULT_LOCK:
+        try:
+            decided = trial_decision(
+                place, read_meta(place), bundle, body.decision
+            )
+        except ValueError as error:
+            raise user_error(error) from error
+
+    return {"decision": decided}
 
 
 def check_guard_kind(

@@ -1018,6 +1018,56 @@ def test_decision_flow(client: TestClient) -> None:
     assert off["decision"] is None
 
 
+def test_decide_trial(client: TestClient) -> None:
+    """
+    決め方を試しても結果が書き換わらず, 試した値で決め直した結論が返る
+    ことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+
+    Returns
+    ----------
+    None
+    """
+    added = client.post("/api/samples").json()
+    churn = next(b for b in added if "解約" in b["name"])
+    decision = churn["description"]["decision"]
+    result = client.post(
+        f"/api/bundles/{churn['id']}/predict",
+        json={"source": churn["sample_past"], "decision": decision},
+    ).json()
+    before = result["decision"]["summary"]["acting"]
+
+    # 件数の上限を 3 件に絞ると, 行動する行が減る
+    trial = client.post(
+        f"/api/results/{result['id']}/decide-trial",
+        json={"decision": {**decision, "budget": 3}},
+    ).json()
+    assert trial["decision"]["summary"]["acting"] == 3 < before
+    assert "frame" not in trial["decision"]
+
+    # 結果は書き換わらず, 表の列も変わらない
+    after = client.get(f"/api/results/{result['id']}").json()
+    assert after["decision"]["summary"]["acting"] == before
+    assert after["decision"]["decision"] == result["decision"]["decision"]
+    rows = client.get(f"/api/results/{result['id']}/rows?limit=5").json()
+    assert "gain_if_acted" in rows["columns"]
+
+    # 決め方が空か, 決められない値は 400
+    empty = client.post(
+        f"/api/results/{result['id']}/decide-trial", json={"decision": None}
+    )
+    assert empty.status_code == 400
+    bad = client.post(
+        f"/api/results/{result['id']}/decide-trial",
+        json={"decision": {"type": "quantity"}},
+    )
+    assert bad.status_code == 400
+
+
 def test_remeasure(client: TestClient) -> None:
     """
     過去のデータの結果で予測誤差を確かめ, 一式に反映できることを確かめる
