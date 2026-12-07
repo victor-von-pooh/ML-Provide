@@ -1068,6 +1068,84 @@ def test_decide_trial(client: TestClient) -> None:
     assert bad.status_code == 400
 
 
+@pytest.mark.parametrize(
+    "update",
+    [
+        {"value": -1},
+        {"cost": -5},
+        {"effect": 1.5},
+        {"effect": -0.1},
+        {"budget": -1},
+        {"budget": 2.5},
+        {"budget": "多い"},
+        {"budget": True},
+        {"value": "高い"},
+        {"value": True},
+        {"value": 1e308},
+        {"budget": 10**30},
+    ],
+)
+def test_decide_trial_refuses_bad_values(
+    client: TestClient, update: dict[str, Any]
+) -> None:
+    """
+    決め直せない値 (負の数, 範囲の外の数, 文字, 真偽値, 整数でない件数,
+    大きすぎる値) で試すと 400 になり, 結果は書き換わらないことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    update: dict[str, Any]
+        決め方に重ねる値
+
+    Returns
+    ----------
+    None
+    """
+    added = client.post("/api/samples").json()
+    churn = next(b for b in added if "解約" in b["name"])
+    decision = churn["description"]["decision"]
+    result = client.post(
+        f"/api/bundles/{churn['id']}/predict",
+        json={"source": churn["sample_past"], "decision": decision},
+    ).json()
+    trial = client.post(
+        f"/api/results/{result['id']}/decide-trial",
+        json={"decision": {**decision, **update}},
+    )
+    assert trial.status_code == 400, trial.text
+    after = client.get(f"/api/results/{result['id']}").json()
+    assert after["decision"]["decision"] == result["decision"]["decision"]
+
+
+def test_decide_trial_refuses_large_body(client: TestClient) -> None:
+    """
+    大きすぎる本文は 413 で断り, 形の違う本文は 400 になることを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+
+    Returns
+    ----------
+    None
+    """
+    added = client.post("/api/samples").json()
+    churn = next(b for b in added if "解約" in b["name"])
+    decision = churn["description"]["decision"]
+    result = client.post(
+        f"/api/bundles/{churn['id']}/predict",
+        json={"source": churn["sample_past"], "decision": decision},
+    ).json()
+    url = f"/api/results/{result['id']}/decide-trial"
+    big = client.post(url, json={"decision": {**decision, "note": "あ" * 20000}})
+    assert big.status_code == 413
+    wrong = client.post(url, content=b"[1, 2]")
+    assert wrong.status_code == 400
+
+
 def test_remeasure(client: TestClient) -> None:
     """
     過去のデータの結果で予測誤差を確かめ, 一式に反映できることを確かめる

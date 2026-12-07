@@ -109,6 +109,8 @@ export function TrialCard({
           if (latest.current !== mine) return
           setPending(false)
           setError(failure)
+          // 前の試しの結論を残さない (値と結論がずれるため)
+          onTrial(null)
         },
       )
     }, WAIT)
@@ -163,7 +165,11 @@ export function TrialCard({
           決め直している…
         </p>
       )}
-      {error !== null && <ErrorBox error={error} />}
+      {error !== null && (
+        <ErrorBox error={error}>
+          <p>試せなかった。上の結論は、動かす前の前提のまま。</p>
+        </ErrorBox>
+      )}
     </Panel>
   )
 }

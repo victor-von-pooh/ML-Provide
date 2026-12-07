@@ -938,7 +938,7 @@ export function ResultPage() {
   const [far, setFar] = useState('')
   // 元の実験の判定が赤でも, 承知の上で結論を見ることにした結果 (別の結果に移ったら戻す)
   const [shown, setShown] = useState(false)
-  // 前提を変えて試した結論 (どの決め方に対する試しかを添える. 決め直して決め方が替われば捨てる)
+  // 前提を変えて試した結論 (どの決め方に対する試しなのかを添える. 決め直して決め方が替われば捨てる)
   const [trial, setTrial] = useState<{ base: string; decided: DecisionResult } | null>(null)
   const [artifactOf, setArtifactOf] = useState(id)
   if (artifactOf !== id) {
