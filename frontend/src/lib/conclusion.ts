@@ -23,6 +23,9 @@ export interface ConclusionTerms {
 /** 行動の言い方の頭の助詞 (1 文字の助詞に動詞が続くもの) */
 const PARTICLE = /^[にをへでと]./
 
+/** 助詞だけの行動の言い方 */
+const PARTICLE_ONLY = /^[にをへでと]$/
+
 /** ラベルの色の形 (共通の部品の Badge の tone) */
 export type Tone = BadgeTone
 
@@ -97,7 +100,9 @@ export function conclusionSentence(
   if (counts) {
     const rows = counts[0].toLocaleString()
     const acting = counts[1].toLocaleString()
-    const action = terms?.action?.trim()
+    // 助詞だけの答えは、答えが無いのと同じ
+    const written = terms?.action?.trim()
+    const action = written && !PARTICLE_ONLY.test(written) ? written : undefined
     const unit = terms?.unit?.trim()
     if (action && unit) {
       const phrase = PARTICLE.test(action) ? action : `に${action}`

@@ -86,6 +86,23 @@ describe('結論の 1 文と前提', () => {
   })
 })
 
+describe('結論の文の行動の言い方', () => {
+  it('助詞から始まらなければ「に」を補い, 助詞だけの答えは無いものとして扱う', () => {
+    expect(conclusionSentence(triage, null, { action: '確認する', unit: '台' })).toBe(
+      '1,200 台のうち 30 台に確認する。',
+    )
+    expect(conclusionSentence(triage, null, { action: 'を発注する', unit: '品' })).toBe(
+      '1,200 品のうち 30 品を発注する。',
+    )
+    // 助詞だけ (後ろが空) は今の言葉
+    for (const action of ['に', ' を ', 'で']) {
+      expect(conclusionSentence(triage, null, { action, unit: '品' })).toBe(
+        '1,200 件のうち 30 件を回す。',
+      )
+    }
+  })
+})
+
 describe('行ごとの答えの行動', () => {
   const terms = { action: 'に連絡する', unit: '人', verb: '連絡する', negative: '連絡しない' }
 

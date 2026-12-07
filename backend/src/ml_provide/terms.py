@@ -128,6 +128,11 @@ def terms_of(problem: dict[str, Any]) -> Optional[dict[str, Any]]:
         else None
         for key, text in found.items()
     }
+    # 助詞だけの答えは, 答えが無いのと同じ
+    if terms["action"] and (
+        len(terms["action"]) == 1 and terms["action"] in PARTICLES
+    ):
+        terms["action"] = None
     if not terms["action"] and not terms["unit"]:
         return None
     verb = verb_of(terms["action"]) if terms["action"] else None
