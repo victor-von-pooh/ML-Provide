@@ -63,6 +63,8 @@ export function ChainCard({ result, chain }: { result: Result; chain: ResultChai
   })
   const answers = detail.data?.answers ?? []
   const latest = latestAnswer(answers)
+  // 意思決定があれば, 答えは行動で, 予測を隣に並べる
+  const decided = answers.some((answer) => answer.prediction != null)
   // 日付の文は, 日付のある行があるときだけ
   const time = answers.some((answer) => answer.time) ? timeNote(chain) : null
   const received = receivedNote(chain)
@@ -75,6 +77,9 @@ export function ChainCard({ result, chain }: { result: Result; chain: ResultChai
           <div>
             <p className="text-sm text-ink-2">最も新しい答え</p>
             <p className="text-2xl font-bold">{`${answerLabel(latest)}: ${latest.answer}`}</p>
+            {latest.prediction != null && (
+              <p className="text-sm text-ink-2">{`予測: ${latest.prediction}`}</p>
+            )}
           </div>
         ) : (
           <p className="text-[15px]">
@@ -82,7 +87,9 @@ export function ChainCard({ result, chain }: { result: Result; chain: ResultChai
           </p>
         ))}
       <p className="mt-3 text-sm text-ink-2">
-        {`答えは「${chain.final}」の段の出力から出しました。`}
+        {decided
+          ? `答えは「${chain.final}」の段の予測から意思決定で決めました。`
+          : `答えは「${chain.final}」の段の出力から出しました。`}
         {time}
       </p>
       {received && (
@@ -101,6 +108,11 @@ export function ChainCard({ result, chain }: { result: Result; chain: ResultChai
                 <th scope="col" className="px-3 py-1 text-left">
                   答え
                 </th>
+                {decided && (
+                  <th scope="col" className="px-3 py-1 text-left">
+                    予測
+                  </th>
+                )}
               </tr>
             </thead>
             <tbody>
@@ -115,6 +127,7 @@ export function ChainCard({ result, chain }: { result: Result; chain: ResultChai
                       </span>
                     )}
                   </td>
+                  {decided && <td className="px-3 py-1">{answer.prediction ?? ''}</td>}
                 </tr>
               ))}
             </tbody>

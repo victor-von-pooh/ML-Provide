@@ -74,6 +74,32 @@ const detail: ChainDetail = {
   ],
 }
 
+// 最後の段に振り分けの意思決定をかけた結果 (答えは行動で, 予測を並べる)
+const decidedDetail: ChainDetail = {
+  answers: [
+    {
+      row: 0,
+      time: '2026-01-01',
+      answer: '選ばない',
+      prediction: '要らない',
+      status: 'ok',
+      reason: null,
+    },
+    {
+      row: 1,
+      time: '2026-01-02',
+      answer: '選ぶ',
+      prediction: '要らない',
+      status: 'ok',
+      reason: null,
+    },
+  ],
+  parts: [],
+}
+
+// resultChain が返す値 (テストごとに替える)
+let current = detail
+
 const rows: Rows = { total: 0, offset: 0, columns: ['index'], rows: [] }
 
 const umbrella = {
@@ -101,24 +127,33 @@ vi.mock('../../api/client', async () =>
       result: () => Promise.resolve(shown),
       bundle: () => Promise.resolve(umbrella),
       rows: () => Promise.resolve(rows),
-      resultChain: () => Promise.resolve(detail),
+      resultChain: () => Promise.resolve(current),
       downloadUrl: (id: string) => `/api/results/${id}/download`,
     },
   }),
 )
 
+/** 結果の画面を開く */
+function renderPage() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={['/results/r1']}>
+        <Routes>
+          <Route path="/results/:id" element={<ResultPage />} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+}
+
 describe('段をつないだ結果', () => {
+  afterEach(() => {
+    current = detail
+  })
+
   it('最終の答えを日付と出し、学習のときより悪くなりうることと途中の段の表を出す', async () => {
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-    render(
-      <QueryClientProvider client={client}>
-        <MemoryRouter initialEntries={['/results/r1']}>
-          <Routes>
-            <Route path="/results/:id" element={<ResultPage />} />
-          </Routes>
-        </MemoryRouter>
-      </QueryClientProvider>,
-    )
+    renderPage()
     const card = await screen.findByRole('region', { name: '最終の答え' })
     expect(await screen.findByText('2026-01-02: 要る')).toBeInTheDocument()
     expect(card).toHaveTextContent(
@@ -134,5 +169,15 @@ describe('段をつないだ結果', () => {
 
     // 入力のファイルを読み直す操作は出さない
     expect(screen.queryByText('予測誤差の確認')).not.toBeInTheDocument()
+  })
+
+  it('意思決定があれば、答えを行動にして予測を隣に並べる', async () => {
+    current = decidedDetail
+    renderPage()
+    const card = await screen.findByRole('region', { name: '最終の答え' })
+    expect(await screen.findByText('2026-01-02: 選ぶ')).toBeInTheDocument()
+    expect(card).toHaveTextContent('予測: 要らない')
+    expect(card).toHaveTextContent('答えは「傘」の段の予測から意思決定で決めました。')
+    expect(screen.getByRole('columnheader', { name: '予測' })).toBeInTheDocument()
   })
 })
