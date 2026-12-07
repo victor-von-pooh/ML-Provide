@@ -3,8 +3,9 @@ import { useId, type ReactNode } from 'react'
 import { Link } from 'react-router'
 
 import type { ProblemGuard, Result, RunVerdict, Verdict } from '../../api/types'
-import { Badge } from '../../components/common'
+import { Badge, Button } from '../../components/common'
 import { type PremiseTile, TRAINING_BADGES, VERDICT_BADGES } from '../../lib/conclusion'
+import { useStage } from '../../lib/stage'
 
 /** 枠のある白いカード (見出しがあれば見出しを名前にした区域) */
 function Panel({
@@ -177,7 +178,44 @@ export function MoreItem({
   )
 }
 
-/** 右の補足の欄 (元の学習, この結果, 推論パッケージ) */
+/**
+ * 右の補足の欄の「この問題」. 名前, 課題の 1 文, 決めた行動の言い方と数え方を出す.
+ * つないだ問題の無い結果と前に保存した結果 (問題の値が無い) では出さない.
+ * 問題の設定の段階へは, ML-Studio の下で保存場所の問題なら移れる
+ */
+function ProblemSide({ data }: { data: Result }) {
+  const { onProjectChange, onStageChange } = useStage()
+  // 段をつないだ前の結果は問題の名前だけ持つ
+  const info =
+    data.problem_info ??
+    (data.chain ? { id: data.chain.problem_id, name: data.chain.problem, pain: null } : null)
+  if (!info) return null
+  const terms = data.problem_terms
+  const id = info.id
+  return (
+    <div className="flex flex-col gap-2 border-b border-line pb-5">
+      <h2 className="text-[15px] font-bold">この問題</h2>
+      <p className="font-medium break-words">{info.name}</p>
+      {info.pain && <p className="text-ink-2">{info.pain}</p>}
+      {terms?.action && <p className="text-ink-2">行動: {terms.verb ?? terms.action}</p>}
+      {terms?.unit && <p className="text-ink-2">数え方: {terms.unit}</p>}
+      {onStageChange !== undefined && id && (
+        <div>
+          <Button
+            onClick={() => {
+              onProjectChange(id)
+              onStageChange('problem')
+            }}
+          >
+            問題の設定を開く
+          </Button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** 右の補足の欄 (この問題, 元の学習, この結果, 推論パッケージ) */
 export function ResultSide({
   data,
   verdict,
@@ -194,6 +232,7 @@ export function ResultSide({
   const shown = /^[/~]/.test(source) ? (source.split('/').filter(Boolean).pop() ?? source) : source
   return (
     <aside aria-label="この結果の補足" className="flex flex-col gap-5 text-sm">
+      <ProblemSide data={data} />
       {verdict && (
         <div className="flex flex-col gap-2 border-b border-line pb-5">
           <h2 className="text-[15px] font-bold">元の学習</h2>

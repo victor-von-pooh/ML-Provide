@@ -1141,6 +1141,7 @@ def test_terms_from_problem(client: TestClient, tmp_path: Path) -> None:
     made = client.post(url, json=body)
     assert made.status_code == 201, made.text
     assert made.json()["problem_terms"] is None
+    assert made.json()["problem_info"] is None
 
     # つなぐと, 次の推論の結果が言葉を持ち, 読み直しても同じ
     problem = ml_quest.load_problem(project)
@@ -1157,3 +1158,9 @@ def test_terms_from_problem(client: TestClient, tmp_path: Path) -> None:
     assert made.json()["problem_terms"] == expected
     reread = client.get(f"/api/results/{made.json()['id']}").json()
     assert reread["problem_terms"] == expected
+    # 問題の名前と課題の 1 文も残る (保存場所の外の問題は識別子が無い)
+    info = made.json()["problem_info"]
+    assert info["name"] == problem["name"]
+    assert info["pain"] == problem["issue"]["pain"]
+    assert info["id"] is None
+    assert reread["problem_info"] == info
