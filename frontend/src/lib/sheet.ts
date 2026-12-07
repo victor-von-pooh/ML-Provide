@@ -10,7 +10,7 @@ export interface SheetInput {
   verdictLabel: string | null
   /** 判定が赤か (結果の判定か学習の評価が赤. 真なら結論の文を書かない) */
   red: boolean
-  /** 学習の評価の判定の見出しと文 (赤のときに理由へ添える). 無ければ空 */
+  /** 学習の評価の判定の見出しと文 (赤のときに根拠へ添える). 無ければ空 */
   trainingLines: string[]
   /** 結論の 1 文 */
   sentence: string | null
@@ -18,8 +18,7 @@ export interface SheetInput {
   note: string | null
   /** 前提を変えて試した結論か */
   tried: boolean
-  /** 理由の見出しと箇条 */
-  reasonsHeading: string
+  /** 根拠の箇条 */
   reasons: string[]
   /** 問題の値の前提 */
   premise: PremiseTile[]
@@ -44,6 +43,8 @@ h2{font-size:15px;margin:24px 0 8px}
 .meta{color:#59636e;font-size:13px;margin:0 0 16px}
 .label{display:inline-block;border:1px solid #d0d7de;border-radius:999px;padding:1px 12px;font-size:13px;font-weight:600}
 .label.red{background:#ffebe9;color:#a40e26;border-color:#ff8182}
+.label,.label.red{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+tr,section{break-inside:avoid}
 .conclusion{font-size:28px;line-height:1.4;font-weight:700;margin:12px 0 4px}
 .note{color:#59636e;margin:0}
 .tried{color:#7d4e00;font-weight:600;margin:4px 0 0}
@@ -76,8 +77,8 @@ function premiseTable(input: SheetInput): string {
 /**
  * 結論, 根拠, 前提を 1 枚に並べた印刷用の HTML を作る
  *
- * 判定が赤のときは結論の文を書かず, 赤のラベルと理由だけを書く (渡した先で, 当てにならない
- * 結論だけが読まれないため)
+ * 判定が赤のときは結論の文を書かず, 赤のラベルと根拠だけを書く (渡した先で, 結論の文だけが
+ * 読まれて当てにされないようにするため)
  *
  * @param input - 書き出す中身
  * @returns HTML の全体
@@ -87,7 +88,7 @@ export function buildSheet(input: SheetInput): string {
     ? `<p><span class="label${input.red ? ' red' : ''}" data-verdict>${escapeHtml(input.verdictLabel)}</span></p>`
     : ''
   const conclusion = input.red
-    ? '<p class="note">判定が赤のため、結論の文は書かない。</p>'
+    ? '<p class="note">この結果は当てにならないため、結論の文は書かない。</p>'
     : input.sentence
       ? `<p class="conclusion" data-conclusion>${escapeHtml(input.sentence)}</p>${
           input.note ? `<p class="note">${escapeHtml(input.note)}</p>` : ''
@@ -96,7 +97,7 @@ export function buildSheet(input: SheetInput): string {
   const reasons = [...input.trainingLines, ...input.reasons]
   const reasonList =
     reasons.length > 0
-      ? `<section aria-label="根拠"><h2>${escapeHtml(input.reasonsHeading)}</h2><ul>${reasons
+      ? `<section aria-label="根拠"><h2>根拠</h2><ul>${reasons
           .map((point) => `<li>${escapeHtml(point)}</li>`)
           .join('')}</ul></section>`
       : ''
@@ -127,11 +128,21 @@ ${premiseTable(input)}
 /**
  * 1 枚の HTML を新しいタブで開く
  *
+ * ポップアップをブラウザーに阻止されたら開けない. 開けたタブからは元の画面を触れないよう
+ * opener を外す. HTML の URL は, 開いた画面を閉じるまで残す (タブを再読み込みしても読めるように)
+ *
  * @param html - 書き出した HTML
+ * @returns 開けたか
  */
-export function openSheet(html: string): void {
+export function openSheet(html: string): boolean {
   const url = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }))
-  window.open(url, '_blank', 'noopener')
-  // タブが読み込む間は残す
-  setTimeout(() => URL.revokeObjectURL(url), 60_000)
+  // noopener を付けると成功しても null が返り, 阻止を見分けられない
+  const opened = window.open(url, '_blank')
+  if (!opened) {
+    URL.revokeObjectURL(url)
+    return false
+  }
+  opened.opener = null
+  window.addEventListener('pagehide', () => URL.revokeObjectURL(url), { once: true })
+  return true
 }

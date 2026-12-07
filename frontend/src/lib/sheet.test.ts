@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { buildSheet, escapeHtml, type SheetInput } from './sheet'
+import { buildSheet, escapeHtml, openSheet, type SheetInput } from './sheet'
 
 const base: SheetInput = {
   name: '解約の予測',
@@ -11,7 +11,6 @@ const base: SheetInput = {
   sentence: '40 人のうち 7 人に連絡する。',
   note: '費用は合わせて 10,500。',
   tried: false,
-  reasonsHeading: '当てにできる理由',
   reasons: ['正解率は 80 %。'],
   premise: [{ key: 'budget', label: '行動する件数の上限', value: '7' }],
   triedPremise: null,
@@ -21,7 +20,7 @@ describe('buildSheet', () => {
   it('結論, 根拠, 前提を 1 枚に並べる', () => {
     const html = buildSheet(base)
     expect(html).toContain('40 人のうち 7 人に連絡する。')
-    expect(html).toContain('当てにできる理由')
+    expect(html).toContain('<h2>根拠</h2>')
     expect(html).toContain('正解率は 80 %。')
     expect(html).toContain('行動する件数の上限')
     expect(html).not.toContain('試した値')
@@ -49,11 +48,34 @@ describe('buildSheet', () => {
     expect(html).not.toContain('40 人のうち')
     expect(html).not.toContain('data-conclusion')
     expect(html).toContain('class="label red"')
+    expect(html).toContain('この結果は当てにならないため、結論の文は書かない。')
+    // 色が印刷でも出る
+    expect(html).toContain('print-color-adjust:exact')
+    expect(html).toContain('break-inside:avoid')
     expect(html).toContain('比べる相手を明らかに下回った。')
   })
 
   it('文字を逃がす', () => {
     expect(escapeHtml('<b>"a"&</b>')).toBe('&lt;b&gt;&quot;a&quot;&amp;&lt;/b&gt;')
     expect(buildSheet({ ...base, name: '<x>' })).toContain('&lt;x&gt;の結論')
+  })
+})
+
+describe('openSheet', () => {
+  it('開けたら opener を外し, 阻止されたら false を返して URL を捨てる', () => {
+    const create = vi.fn(() => 'blob:sheet')
+    const revoke = vi.fn()
+    vi.stubGlobal('URL', { createObjectURL: create, revokeObjectURL: revoke })
+    const tab = { opener: 'window' as unknown }
+    const open = vi.spyOn(window, 'open')
+    open.mockReturnValueOnce(tab as unknown as Window)
+    expect(openSheet('<p>a</p>')).toBe(true)
+    expect(tab.opener).toBeNull()
+    expect(revoke).not.toHaveBeenCalled()
+    open.mockReturnValueOnce(null)
+    expect(openSheet('<p>a</p>')).toBe(false)
+    expect(revoke).toHaveBeenCalledWith('blob:sheet')
+    open.mockRestore()
+    vi.unstubAllGlobals()
   })
 })

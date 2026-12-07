@@ -43,12 +43,17 @@ const result = {
 
 const decideTrial = vi.fn()
 const sheets: string[] = []
+// ポップアップを阻止されたか
+let blocked = false
 // 結果の元の値 (問題をつないだ結果や赤の結果などに替えて使う)
 let current: Result = result
 
 vi.mock('../../lib/sheet', async (original) => ({
   ...(await original<typeof import('../../lib/sheet')>()),
-  openSheet: (html: string) => sheets.push(html),
+  openSheet: (html: string) => {
+    sheets.push(html)
+    return !blocked
+  },
 }))
 
 vi.mock('../../api/client', async () =>
@@ -93,6 +98,7 @@ describe('1 枚に書き出す', () => {
   beforeEach(() => {
     decideTrial.mockReset()
     sheets.length = 0
+    blocked = false
     current = {
       ...result,
       created_at: '2026-01-01T09:00:00',
@@ -113,7 +119,7 @@ describe('1 枚に書き出す', () => {
     const html = sheets[0] ?? ''
     expect(html).toContain('40 人のうち 7 人に連絡する。')
     expect(html).toContain('この結果: 良い')
-    expect(html).toContain('当てにできる理由')
+    expect(html).toContain('<h2>根拠</h2>')
     expect(html).toContain('正解率は 80 %。')
     expect(html).toContain('行動する件数の上限')
   })
@@ -167,5 +173,36 @@ describe('1 枚に書き出す', () => {
     expect(html).toContain('比べる相手を明らかに下回りました')
     expect(html).toContain('学習の評価: 失敗')
     expect(html).toContain('class="label red"')
+  })
+
+  it('新しいタブを開けなかったら, 知らせる', async () => {
+    blocked = true
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: '1 枚に書き出す' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      '新しいタブを開けなかった。ブラウザーのポップアップの設定を確かめる。',
+    )
+  })
+
+  it('要約が無く学習の評価だけが赤でも, 赤のラベルを書く', async () => {
+    current = {
+      ...current,
+      brief: null,
+      experiment_verdict: {
+        level: 'bad',
+        title: '比べる相手を明らかに下回りました',
+        text: null,
+        chance: null,
+        reason: null,
+        split: 'test',
+      },
+    } as unknown as Result
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: '承知の上で結論を見る' }))
+    fireEvent.click(await screen.findByRole('button', { name: '1 枚に書き出す' }))
+    const html = sheets[0] ?? ''
+    expect(html).toContain('学習の評価: 失敗')
+    expect(html).toContain('class="label red"')
+    expect(html).not.toContain('40 人のうち')
   })
 })
