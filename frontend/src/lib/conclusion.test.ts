@@ -10,10 +10,12 @@ const triage = {
 
 describe('結論の 1 文と前提', () => {
   it('件数は 3 桁ごとに区切り、問題の言葉が片方だけなら件で書く', () => {
-    expect(conclusionSentence(triage, null)).toBe('1,200 件のうち 30 件を選ぶ')
+    expect(conclusionSentence(triage, null)).toBe('1,200 件のうち 30 件を回す')
     expect(conclusionSentence(triage, null, { action: '確認する', unit: null })).toBe(
-      '1,200 件のうち 30 件を選ぶ',
+      '1,200 件のうち 30 件を回す',
     )
+    const select = { ...triage, decision: { type: 'select' } } as unknown as DecisionResult
+    expect(conclusionSentence(select, null)).toBe('1,200 件のうち 30 件を選ぶ')
     expect(conclusionSentence(triage, null, { action: '確認する', unit: '台' })).toBe(
       '1,200 台のうち 30 台に確認する',
     )

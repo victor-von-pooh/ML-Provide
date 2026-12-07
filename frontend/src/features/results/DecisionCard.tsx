@@ -10,7 +10,7 @@ import { FieldProblems } from '../../components/ui'
 import { problemIds } from '../../lib/problems'
 import { fromDecisionForm, toDecisionForm, type DecisionForm } from '../../lib/decision'
 import { formatValue } from '../../lib/format'
-import { guardAmount, guardLine, guardVerdict } from '../../lib/guard'
+import { guardLine, guardValue, guardVerdict } from '../../lib/guard'
 import { DecisionEditor } from './DecisionEditor'
 
 /** 意思決定 (何をどれだけするか, 前提, たどり直し) と決め直し */
@@ -140,7 +140,7 @@ function GuardBox({ guard }: { guard: BacktestGuard }) {
       </p>
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-0.5">
         <dt>この方針での値</dt>
-        <dd className="tabular-nums">{guardAmount(guard, guard.value)}</dd>
+        <dd className="tabular-nums">{guardValue(guard)}</dd>
         <dt>守る線</dt>
         <dd className="tabular-nums">{guardLine(guard)}</dd>
         <dt>達成か</dt>

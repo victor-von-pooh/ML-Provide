@@ -1334,6 +1334,8 @@ export interface BacktestGuard {
   /** 守る線を守れたか (線が無いか数えなければ null) */
   kept: boolean | null
   note: string | null
+  /** 単位が期間あたりなので, データの全体で数えた値を線と比べなかったか (無い前の API では無い) */
+  per_period?: boolean
 }
 
 /** 列ごとの効き (並べ替えの重要度) */
@@ -1724,7 +1726,7 @@ export interface ChainAnswer {
   row: number
   /** 何期先を当てる段の予測の時点 (無ければ null) */
   time: string | null
-  /** 意思決定があれば行動 (選ぶ, 選ばない, 量を足すか), 無ければ判断か予測 (予測しなかった行は null) */
+  /** 意思決定があれば行動 (回すか, 選ぶか, 量を足すか), 無ければ判断か予測 (予測しなかった行は null) */
   answer: string | null
   /** 意思決定があれば判断か予測 (無ければ null) */
   prediction?: string | null
