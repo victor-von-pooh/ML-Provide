@@ -1144,7 +1144,7 @@ def test_terms_from_problem(client: TestClient, tmp_path: Path) -> None:
 
     # つなぐと, 次の推論の結果が言葉を持ち, 読み直しても同じ
     problem = ml_quest.load_problem(project)
-    problem = ml_quest.answer(problem, "action.terms.action", "発注する")
+    problem = ml_quest.answer(problem, "action.terms.action", "を発注する")
     problem = ml_quest.answer(problem, "action.terms.unit", "品")
     ml_quest.save_problem(problem, project)
     linked = client.put(f"/api/bundles/{bundle['id']}/problem",
@@ -1152,7 +1152,8 @@ def test_terms_from_problem(client: TestClient, tmp_path: Path) -> None:
     assert linked.status_code == 200, linked.text
     made = client.post(url, json=body)
     assert made.status_code == 201, made.text
-    expected = {"action": "発注する", "unit": "品", "negative": "発注しない"}
+    expected = {"action": "を発注する", "unit": "品", "verb": "発注する",
+                "negative": "発注しない"}
     assert made.json()["problem_terms"] == expected
     reread = client.get(f"/api/results/{made.json()['id']}").json()
     assert reread["problem_terms"] == expected

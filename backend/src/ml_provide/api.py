@@ -1549,7 +1549,7 @@ def with_terms(
     Returns
     ----------
     extra: Optional[dict[str, Any]]
-        problem_terms (action, unit, negative) を足した辞書 (言葉が無ければ
+        problem_terms (action, unit, verb, negative) を足した辞書 (言葉が無ければ
         元のまま)
     """
     terms = linked_terms(entry)
@@ -2668,7 +2668,7 @@ def result_view(
         学習に使った件で正解と比べなかった行の数 (learned_rows),
         意思決定の無い結果のつないだ問題のガードレール指標
         (problem_guard), つないだ問題の言葉 (problem_terms. action, unit,
-        negative),
+        verb, negative),
         元の実験の判定 (experiment_verdict) と, それにそろえた要約 (brief),
         元の実験を作ったジョブの識別子 (job)
     """

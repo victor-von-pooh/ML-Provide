@@ -871,8 +871,8 @@ def action_text(
     kind: Optional[str]
         意思決定の型 (quantity は足す量, triage は回すか, 他は選ぶか)
     terms: Optional[dict[str, Any]] = None
-        問題の言葉 (action, negative). 行動の言い方があれば, 選ぶか回すか
-        の答えをその言い方にする (量を足す型は変えない)
+        問題の言葉 (verb, negative). 助詞を除いた行動の言い方とその否定があれば, 選ぶか
+        回すかの答えをその言い方にする (量を足す型は変えない)
 
     Returns
     ----------
@@ -894,11 +894,13 @@ def action_text(
         shown = int(amount) if amount.is_integer() else amount
         return f"{shown} 足す"
 
-    # 問題の言葉があれば, 結論の文と同じ行動の言い方
-    action = (terms or {}).get("action")
-    if action:
-        negative = (terms or {}).get("negative") or "しない"
-        return action if value == "True" else negative
+    # 行動の言い方とその否定の両方があるときだけ, 問題の言葉にする (否定を
+    # 作れなければ, 表の中で言葉がそろうよう全て今の言葉のまま)
+    verb = (terms or {}).get("verb")
+    negative = (terms or {}).get("negative")
+    if verb and negative:
+        text: str = verb if value == "True" else negative
+        return text
 
     # 振り分ける型は結論の文 (n 件のうち m 件を回す) と同じ動詞
     if kind == "triage":

@@ -729,7 +729,7 @@ def test_chain_terms(
     problem = ml_quest.answer(
         ml_quest.load_problem(file), "action.decision", triage
     )
-    problem = ml_quest.answer(problem, "action.terms.action", "持っていく")
+    problem = ml_quest.answer(problem, "action.terms.action", "に傘を持っていく")
     problem = ml_quest.answer(problem, "action.terms.unit", "日")
     ml_quest.save_problem(problem, file)
     source = tmp_path / "new.csv"
@@ -741,7 +741,8 @@ def test_chain_terms(
     assert response.status_code == 201, response.text
     view = response.json()
     assert view["problem_terms"] == {
-        "action": "持っていく", "unit": "日", "negative": "持っていかない"
+        "action": "に傘を持っていく", "unit": "日",
+        "verb": "傘を持っていく", "negative": "傘を持っていかない",
     }
     acting = view["decision"]["summary"]["acting"]
 
@@ -749,8 +750,8 @@ def test_chain_terms(
     answers = client.get(f"/api/results/{view['id']}/chain").json()[
         "answers"
     ]
-    assert {a["answer"] for a in answers} <= {"持っていく", "持っていかない",
+    assert {a["answer"] for a in answers} <= {"傘を持っていく", "傘を持っていかない",
                                               None}
-    assert sum(a["answer"] == "持っていく" for a in answers) == acting
+    assert sum(a["answer"] == "傘を持っていく" for a in answers) == acting
     reread = client.get(f"/api/results/{view['id']}").json()
     assert reread["problem_terms"] == view["problem_terms"]
