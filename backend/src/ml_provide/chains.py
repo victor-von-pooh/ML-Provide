@@ -32,6 +32,7 @@ from ml_provide.problem_files import READ_ERRORS, SHAPE_ERRORS
 from ml_provide.progress import ID_PATTERN, PROBLEM_FILE, progress_problem
 from ml_provide.reasons import read_input
 from ml_provide.sentences import inner
+from ml_provide.terms import terms_of
 
 router = APIRouter()
 LOGGER = logging.getLogger(__name__)
@@ -706,7 +707,7 @@ def predict_chain(
         request, str(bundles[-1][0]["id"]), bundles[-1][1], final,
         described=str(source), source=source, forecast=False, options=None,
         ranked={}, ranking=None, ids=None, warned=warned,
-        extra={"chain": meta},
+        extra={"chain": meta, "problem_terms": final_terms(problem, chain)},
     )
     # 途中の段の表と, 前の段で予測できなかった行を除いた意思決定 (失敗した
     # 結果は, 半端なまま残さずに削除)
@@ -729,6 +730,33 @@ def predict_chain(
     view = result_view(view["id"], place, store=get_store(request))
 
     return view
+
+
+def final_terms(
+    problem: dict[str, Any], chain: dict[str, Any]
+) -> Optional[dict[str, Any]]:
+    """
+    段に分けた問題の, 最終の答えを決める段の言葉を返す関数
+
+    Parameters
+    ----------
+    problem: dict[str, Any]
+        段に分けた問題の設定
+    chain: dict[str, Any]
+        ML-Quest の chain_of
+
+    Returns
+    ----------
+    terms: Optional[dict[str, Any]]
+        action, unit, negative (答えていなければ, 読めなければ None.
+        言葉が無くても推論は通す)
+    """
+    try:
+        terms = terms_of(ml_quest.part_problem(problem, chain["final"]))
+    except SHAPE_ERRORS:
+        return None
+
+    return terms
 
 
 def unused_everywhere(results: list[dict[str, Any]]) -> Optional[list[str]]:
@@ -829,7 +857,10 @@ def read_table(path: Path) -> pd.DataFrame:
     return frame
 
 
-def action_text(value: str, kind: Optional[str]) -> Optional[str]:
+def action_text(
+    value: str, kind: Optional[str],
+    terms: Optional[dict[str, Any]] = None
+) -> Optional[str]:
     """
     意思決定の行動の列の値を, 最終の答えの文字にする関数
 
@@ -839,12 +870,16 @@ def action_text(value: str, kind: Optional[str]) -> Optional[str]:
         予測の表の action の値 (文字で読んだもの)
     kind: Optional[str]
         意思決定の型 (quantity は足す量, triage は回すか, 他は選ぶか)
+    terms: Optional[dict[str, Any]] = None
+        問題の言葉 (action, negative). 行動の言い方があれば, 選ぶか回すか
+        の答えをその言い方にする (量を足す型は変えない)
 
     Returns
     ----------
     text: Optional[str]
         「選ぶ」「選ばない」「回す」「回さない」「<量> 足す」「足さない」
-        (空なら None)
+        (問題の言葉があれば, 選ぶか回すかは行動の言い方と, その否定).
+        空なら None
     """
     value = value.strip()
     if not value or value.lower() == "nan":
@@ -858,6 +893,12 @@ def action_text(value: str, kind: Optional[str]) -> Optional[str]:
             return "足さない"
         shown = int(amount) if amount.is_integer() else amount
         return f"{shown} 足す"
+
+    # 問題の言葉があれば, 結論の文と同じ行動の言い方
+    action = (terms or {}).get("action")
+    if action:
+        negative = (terms or {}).get("negative") or "しない"
+        return action if value == "True" else negative
 
     # 振り分ける型は結論の文 (n 件のうち m 件を回す) と同じ動詞
     if kind == "triage":
@@ -910,6 +951,7 @@ def answers_of(
         if isinstance(decision, dict) else None
     )
     decided = bool(decision) and "action" in final.columns
+    terms = meta.get("problem_terms")
 
     # 予測は結論の判断 (保留やしきい値で決めたクラス) があれば判断, 空なら予測
     answers = []
@@ -923,9 +965,9 @@ def answers_of(
         predicted = str(value) if status == "ok" and str(value) else None
         answer = predicted
         if decided and predicted is not None:
-            answer = action_text(str(final["action"].iloc[row]), kind) or (
-                "決めていない"
-            )
+            answer = action_text(
+                str(final["action"].iloc[row]), kind, terms
+            ) or "決めていない"
         answers.append({
             "row": row,
             "time": (str(times.iloc[row]) or None) if times is not None

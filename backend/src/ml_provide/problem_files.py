@@ -13,6 +13,7 @@ import yaml
 from fastapi import HTTPException
 
 from ml_provide.sentences import inner
+from ml_provide.terms import terms_of
 
 # 問題の設定のファイルを読めないときの例外
 READ_ERRORS = (OSError, ValueError, yaml.YAMLError)
@@ -220,6 +221,38 @@ def bundle_problem(
             scoped: dict[str, Any] = part
             return scoped
     raise HTTPException(422, NO_PART)
+
+
+def linked_terms(entry: dict[str, Any]) -> Optional[dict[str, Any]]:
+    """
+    一式につないだ問題の設定から, 結論の文と答えの表に使う言葉を読む関数
+
+    Parameters
+    ----------
+    entry: dict[str, Any]
+        一式の登録
+
+    Returns
+    ----------
+    terms: Optional[dict[str, Any]]
+        action (行動の言い方), unit (数え方), negative (行動しない言い方).
+        つないでいないか, 言葉を答えていないか, 読めなければ None
+        (言葉が無くても推論は通すので, 問題の設定の崩れでは止めない)
+    """
+    # 推論のたびに読み直す (問題の設定の今の値)
+    text = entry.get("problem")
+    if not isinstance(text, str):
+        return None
+    try:
+        problem = bundle_problem(read_problem(problem_file(text)), entry)
+        created = entry.get("problem_created")
+        if created and str(problem.get("created_at")) != created:
+            return None
+        terms = terms_of(problem)
+    except (HTTPException, *SHAPE_ERRORS):
+        return None
+
+    return terms
 
 
 def linked_guard(

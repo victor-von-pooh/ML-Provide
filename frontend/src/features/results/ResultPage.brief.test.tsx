@@ -36,12 +36,15 @@ const sorting = {
 
 let current: Result = sorting
 
+// 行の表 (行動の列は真偽)
+let tableRows = { total: 0, offset: 0, columns: [], rows: [] } as Rows
+
 vi.mock('../../api/client', async () =>
   (await import('../../test/mockClient')).mockClient({
     api: {
       result: () => Promise.resolve(current),
       bundle: () => Promise.reject(new Error('無い')),
-      rows: () => Promise.resolve({ total: 0, offset: 0, columns: [], rows: [] } as Rows),
+      rows: () => Promise.resolve(tableRows),
       downloadUrl: (id: string) => `/api/results/${id}/download`,
     },
   }),
@@ -196,6 +199,29 @@ describe('分類の結果の結論、理由、前提', () => {
     expect(await screen.findByRole('region', { name: '結論' })).toHaveTextContent(
       '40 人のうち 7 人に連絡する',
     )
+  })
+
+  it('問題の言葉があれば、行ごとの表の行動の列も行動の言い方で書く', async () => {
+    tableRows = {
+      total: 2,
+      offset: 0,
+      columns: ['index', 'status', 'prediction', 'action'],
+      rows: [
+        { index: 0, status: 'ok', prediction: '解約', action: true },
+        { index: 1, status: 'ok', prediction: '継続', action: false },
+      ],
+    } as unknown as Rows
+    current = {
+      ...sorting,
+      brief: reliable,
+      decision,
+      problem_terms: { action: '連絡する', unit: '人', negative: '連絡しない' },
+    } as unknown as Result
+    renderPage()
+    const table = await screen.findByRole('table', { name: '予測と判断の表' })
+    expect(within(table).getByText('連絡する')).toBeInTheDocument()
+    expect(within(table).getByText('連絡しない')).toBeInTheDocument()
+    tableRows = { total: 0, offset: 0, columns: [], rows: [] } as Rows
   })
 
   it('要約が無い結果は、判定のラベルと理由を出さずに結論の文を出す', async () => {

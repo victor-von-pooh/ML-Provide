@@ -14,6 +14,8 @@ export interface ConclusionTerms {
   action?: string | null
   /** 何を数えるか (例: 人) */
   unit?: string | null
+  /** 行動しない言い方 (例: 連絡しない. 無ければ「しない」) */
+  negative?: string | null
 }
 
 /** ラベルの色の形 (共通の部品の Badge の tone) */
@@ -101,6 +103,30 @@ export function conclusionSentence(
   if (brief?.headline) return brief.headline
   if (brief?.decided) return splitDecided(brief.decided)[0]
   return null
+}
+
+/**
+ * 行ごとの答えの表で, 行動の列の値を問題の言葉で書く
+ *
+ * 行動の言い方があり, 選ぶか回すかを決める意思決定なら, 行動する行は行動の言い方,
+ * しない行はその否定にする. 量を決める意思決定や言葉が無いときは null (値をそのまま出す)
+ *
+ * @param value - 行動の列の値 (真偽か, 文字の True と False)
+ * @param type - 意思決定の型
+ * @param terms - 問題の設定の言葉
+ * @returns 表に出す文字 (言葉を使わなければ null)
+ */
+export function actionCellText(
+  value: unknown,
+  type: string | undefined,
+  terms?: ConclusionTerms | null,
+): string | null {
+  const action = terms?.action?.trim()
+  if (!action || (type !== 'select' && type !== 'triage')) return null
+  const acting = value === true || value === 'True'
+  const resting = value === false || value === 'False'
+  if (!acting && !resting) return null
+  return acting ? action : terms?.negative?.trim() || 'しない'
 }
 
 /**

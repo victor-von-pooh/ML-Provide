@@ -1,5 +1,5 @@
 import type { DecisionResult } from '../api/types'
-import { conclusionNote, conclusionSentence, premiseTiles } from './conclusion'
+import { actionCellText, conclusionNote, conclusionSentence, premiseTiles } from './conclusion'
 
 const triage = {
   decision: { type: 'triage', positive: 'yes', miss_cost: 9, false_alarm_cost: 1 },
@@ -83,5 +83,22 @@ describe('結論の 1 文と前提', () => {
     expect(conclusionSentence(broken, brief)).toBe('12 件のうち 9 件を「no」と判断した')
     expect(conclusionNote(broken, brief)).toBeNull()
     expect(conclusionSentence(broken, null)).toBeNull()
+  })
+})
+
+describe('行ごとの答えの行動', () => {
+  const terms = { action: '連絡する', unit: '人', negative: '連絡しない' }
+
+  it('行動の言い方があれば、選ぶか回すかの値を言い方で書く', () => {
+    expect(actionCellText(true, 'triage', terms)).toBe('連絡する')
+    expect(actionCellText('False', 'select', terms)).toBe('連絡しない')
+    expect(actionCellText(false, 'select', { action: '見る' })).toBe('しない')
+  })
+
+  it('言葉が無いか、量を決める意思決定か、真偽でない値は書き換えない', () => {
+    expect(actionCellText(true, 'triage', null)).toBeNull()
+    expect(actionCellText(true, 'triage', { unit: '人' })).toBeNull()
+    expect(actionCellText(3, 'quantity', terms)).toBeNull()
+    expect(actionCellText(3, 'select', terms)).toBeNull()
   })
 })
