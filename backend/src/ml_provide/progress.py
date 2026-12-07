@@ -88,6 +88,11 @@ SHAKY_DETAIL = (
 )
 SHAKY_SUMMARY = " (最も新しい推論の結果は当てにならない)。"
 
+# 最も新しい推論の結果が当てになる (確認できない) ときの, 結論の画面への
+# 次の 1 手. 結論の画面は結果の画面が持つ
+CONCLUSION_LABEL = "結論を見る"
+CONCLUSION_DETAIL = "最も新しい推論の結果の結論と根拠を見ます。"
+
 # 推論の欄の名前が「推論するデータ」でない一式の説明の鍵 (既製のモデルは
 # kind が ready)
 OWN_FIELDS = ("group", "anomaly", "uplift", "price", "demand")
@@ -330,12 +335,11 @@ def has_result(
     return False
 
 
-def shaky_result(
+def latest_result(
     request: Request, bundle_ids: set[str]
-) -> Optional[str]:
+) -> Optional[tuple[str, bool]]:
     """
-    最も新しい推論の結果の要約が「当てになりません」なら, その結果の
-    識別子を返す関数
+    最も新しい推論の結果の識別子と, 要約が「当てになりません」かを返す関数
 
     Parameters
     ----------
@@ -346,10 +350,10 @@ def shaky_result(
 
     Returns
     ----------
-    result_id: Optional[str]
-        一式のどれかの結果のうち最も新しい結果の識別子. その要約 (結果の
-        画面と同じく元の実験の判定にそろえた brief) が unreliable でない
-        か, 結果が無ければ None (読めない結果は飛ばす)
+    latest: Optional[tuple[str, bool]]
+        一式のどれかの結果のうち最も新しい結果の識別子と, その要約 (結果の
+        画面と同じく元の実験の判定にそろえた brief) が unreliable か.
+        結果が無いか, 要約を作れない結果なら None (読めない結果は飛ばす)
     """
     store = get_store(request)
     for result_id in store.result_ids():
@@ -360,9 +364,9 @@ def shaky_result(
         if meta.get("bundle_id") not in bundle_ids:
             continue
         brief = aligned_brief(safe_brief(meta), result_verdict(meta, store))
-        if brief is not None and brief["verdict"] == "unreliable":
-            return result_id
-        return None
+        if brief is None:
+            return None
+        return result_id, brief["verdict"] == "unreliable"
 
     return None
 
@@ -618,23 +622,29 @@ def progress_of(request: Request, problem_id: str) -> dict[str, Any]:
             "画面で確かめてください)。", "problem", step
         )
         return progress
-    # 結果があれば, 最も新しい推論の結果が当てにならないときだけ結果の
-    # 画面へ案内する (済んだと読めるバーを出さないため. 読めなければ案内しない)
+    # 結果があれば最も新しい推論の結果の画面 (結論の画面) へ案内する. 当てに
+    # ならないときは文を替える (読めなければ案内しない)
     summary = f"推論パッケージが {count} 件あります。"
     found = done_step(request, linked, origin, policies)
     if found is None:
         try:
-            shaky = shaky_result(
+            latest = latest_result(
                 request, {str(entry.get("id")) for entry in linked + origin}
             )
         except OSError as error:
             LOGGER.warning("結果の保存先を読めません", exc_info=error)
-            shaky = None
-        if shaky is not None:
-            summary = f"推論パッケージが {count} 件あります{SHAKY_SUMMARY}"
-            found = next_step(
-                SHAKY_LABEL, SHAKY_DETAIL, f"/results/{shaky}"
-            )
+            latest = None
+        if latest is not None:
+            result_id, shaky = latest
+            if shaky:
+                summary = f"推論パッケージが {count} 件あります{SHAKY_SUMMARY}"
+                found = next_step(
+                    SHAKY_LABEL, SHAKY_DETAIL, f"/results/{result_id}"
+                )
+            else:
+                found = next_step(
+                    CONCLUSION_LABEL, CONCLUSION_DETAIL, f"/results/{result_id}"
+                )
     progress = progress_state("done", summary, step=found)
 
     return progress

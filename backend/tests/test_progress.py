@@ -425,9 +425,16 @@ def test_stale_and_done(client: TestClient, tmp_path: Path) -> None:
     broken.mkdir()
     (broken / "result.yaml").write_text("[broken", encoding="utf-8")
     assert get(client, A).json()["next"]["label"] == "推論する"
-    write_result(tmp_path, "r3", "bundle_id", daily["id"])
+    write_result(
+        tmp_path, "r3", "bundle_id", daily["id"], amount_result(0.5)
+    )
     body = get(client, A).json()
-    assert body["state"] == "done" and body["next"] is None
+    assert body["state"] == "done"
+    assert body["next"] == {
+        "label": "結論を見る",
+        "detail": "最も新しい推論の結果の結論と根拠を見ます。",
+        "path": "/results/r3",
+    }
 
     # つないだ後に別の問題で上書きされた stale
     ml_quest.save_problem(
@@ -747,9 +754,9 @@ def test_done_target(
     assert response.json()["next"] is None
     monkeypatch.undo()
 
-    # 出どころだけの一式の結果でも, 結果があれば次の 1 手は無い
-    write_result(tmp_path, "r1", "bundle_id", first)
-    assert get(client, A).json()["next"] is None
+    # 出どころだけの一式の結果でも, 結果があれば結論の画面へ案内する
+    write_result(tmp_path, "r1", "bundle_id", first, amount_result(0.5))
+    assert get(client, A).json()["next"]["path"] == "/results/r1"
 
 
 def amount_result(value: float) -> dict[str, Any]:
@@ -813,13 +820,17 @@ def test_done_shaky_result(client: TestClient, tmp_path: Path) -> None:
         "path": "/results/r2",
     }
 
-    # 新しい結果が当てになれば, 前の当てにならない結果は案内しない
+    # 新しい結果が当てになれば, 前の当てにならない結果は案内せず結論を見る
     write_result(tmp_path, "r3", "bundle_id", bundle["id"], amount_result(0.5))
     body = get(client, A).json()
     assert body["summary"] == "推論パッケージが 1 件あります。"
-    assert body["next"] is None
+    assert body["next"] == {
+        "label": "結論を見る",
+        "detail": "最も新しい推論の結果の結論と根拠を見ます。",
+        "path": "/results/r3",
+    }
 
-    # 確かめられない結果も案内しない
+    # 要約を持たない結果は案内しない (見せる結論が無いため)
     write_result(tmp_path, "r4", "bundle_id", bundle["id"])
     assert get(client, A).json()["next"] is None
 
