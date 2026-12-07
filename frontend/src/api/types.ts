@@ -1184,7 +1184,17 @@ export interface Result {
    * 行動しない言い方 negative). 推論したときにつないだ問題から読み, つないでいないか言葉が
    * 無ければ null
    */
-  problem_terms?: { action?: string | null; unit?: string | null; negative?: string | null } | null
+  problem_terms?: {
+    action?: string | null
+    unit?: string | null
+    verb?: string | null
+    negative?: string | null
+  } | null
+  /**
+   * 結果の画面の「この問題」に出す, 推論したときにつないだ問題の識別子 (保存場所の外の問題は
+   * null), 名前, 課題の 1 文 (無ければ null). つないでいないか, 前に保存した結果は null
+   */
+  problem_info?: { id: string | null; name: string; pain: string | null } | null
   /** 過去のデータでのたどり直し */
   backtest?: Backtest | null
   /** 入力に目的の列があったか (たどり直せるか) */

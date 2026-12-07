@@ -60,6 +60,8 @@ test('見本の推論パッケージを入れ, 見本の新しいデータを推
   await openMore(page)
   await expect(page.getByText('50 件のうち 50 件を予測')).toBeVisible({ timeout: 30_000 })
   await expect(page.getByRole('list', { name: '判断の内訳' })).toContainText('解約')
+  // 問題につないでいない結果の「この問題」は無し
+  await expect(page.getByRole('heading', { name: 'この問題' })).toHaveCount(0)
 
   // 確信の下限に変えて出し直すと, 保留が出る
   await page.getByLabel('陽性のクラス').selectOption('')
@@ -404,6 +406,11 @@ test('日々の売上の見本に問題の設定をつなぐと, 損得, 根拠,
   await page.getByRole('button', { name: /見本の過去のデータ/ }).click()
   await page.getByRole('button', { name: '推論する' }).click()
   await expect(page.getByText(/件のうち/).first()).toBeVisible({ timeout: 30_000 })
+  // つないだ問題は右の補足の欄の「この問題」に表示 (単独では問題の設定の段階へ移るボタンは無し)
+  const side = page.getByRole('complementary', { name: 'この結果の補足' })
+  await expect(side.getByRole('heading', { name: 'この問題' })).toBeVisible()
+  await expect(side).toContainText('総菜の問題')
+  await expect(side.getByRole('button', { name: '問題の設定を開く' })).toHaveCount(0)
   await openMore(page)
   await page.getByRole('button', { name: '過去のデータでバックテストする' }).click()
   const replay = page.getByRole('region', { name: 'バックテスト' })

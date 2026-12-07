@@ -28,7 +28,7 @@ from ml_provide.api import (
 )
 from ml_provide.cache import open_bundle, remember_warnings
 from ml_provide.experiments import origin_ids
-from ml_provide.problem_files import READ_ERRORS, SHAPE_ERRORS
+from ml_provide.problem_files import READ_ERRORS, SHAPE_ERRORS, problem_info
 from ml_provide.progress import ID_PATTERN, PROBLEM_FILE, progress_problem
 from ml_provide.reasons import read_input
 from ml_provide.sentences import inner
@@ -707,7 +707,10 @@ def predict_chain(
         request, str(bundles[-1][0]["id"]), bundles[-1][1], final,
         described=str(source), source=source, forecast=False, options=None,
         ranked={}, ranking=None, ids=None, warned=warned,
-        extra={"chain": meta, "problem_terms": final_terms(problem, chain)},
+        extra={
+            "chain": meta, "problem_terms": final_terms(problem, chain),
+            "problem_info": problem_info(problem, problem_id),
+        },
     )
     # 途中の段の表と, 前の段で予測できなかった行を除いた意思決定 (失敗した
     # 結果は, 半端なまま残さずに削除)

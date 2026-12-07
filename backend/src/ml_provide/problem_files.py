@@ -223,6 +223,36 @@ def bundle_problem(
     raise HTTPException(422, NO_PART)
 
 
+def linked_problem(entry: dict[str, Any]) -> Optional[dict[str, Any]]:
+    """
+    一式につないだ問題の設定を, 一式を作った段だけにして読む関数
+
+    Parameters
+    ----------
+    entry: dict[str, Any]
+        一式の登録
+
+    Returns
+    ----------
+    problem: Optional[dict[str, Any]]
+        問題の設定. つないでいないか, 読めないか, つないだ後に別の問題で
+        上書きされていれば None (推論は通すので, 問題の設定の崩れでは止めない)
+    """
+    # 推論のたびに読み直す (問題の設定の今の値)
+    text = entry.get("problem")
+    if not isinstance(text, str):
+        return None
+    try:
+        problem = bundle_problem(read_problem(problem_file(text)), entry)
+        created = entry.get("problem_created")
+        if created and str(problem.get("created_at")) != created:
+            return None
+    except (HTTPException, *SHAPE_ERRORS):
+        return None
+
+    return problem
+
+
 def linked_terms(entry: dict[str, Any]) -> Optional[dict[str, Any]]:
     """
     一式につないだ問題の設定から, 結論の文と答えの表に使う言葉を読む関数
@@ -239,20 +269,80 @@ def linked_terms(entry: dict[str, Any]) -> Optional[dict[str, Any]]:
         つないでいないか, 言葉を答えていないか, 読めなければ None
         (言葉が無くても推論は通すので, 問題の設定の崩れでは止めない)
     """
-    # 推論のたびに読み直す (問題の設定の今の値)
-    text = entry.get("problem")
-    if not isinstance(text, str):
+    problem = linked_problem(entry)
+    if problem is None:
         return None
     try:
-        problem = bundle_problem(read_problem(problem_file(text)), entry)
-        created = entry.get("problem_created")
-        if created and str(problem.get("created_at")) != created:
-            return None
         terms = terms_of(problem)
     except (HTTPException, *SHAPE_ERRORS):
         return None
 
     return terms
+
+
+def problem_info(
+    problem: dict[str, Any], problem_id: Optional[str]
+) -> Optional[dict[str, Any]]:
+    """
+    結果の画面の「この問題」に出す, 問題の名前と課題の 1 文を作る関数
+
+    Parameters
+    ----------
+    problem: dict[str, Any]
+        問題の設定
+    problem_id: Optional[str]
+        保存場所の識別子 (保存場所の外の問題なら None)
+
+    Returns
+    ----------
+    info: Optional[dict[str, Any]]
+        id, name, pain (課題 `issue.pain`. 無ければ None). 名前が読めなければ
+        None
+    """
+    name = problem.get("name")
+    if not isinstance(name, str) or not name.strip():
+        return None
+    issue = problem.get("issue")
+    pain = issue.get("pain") if isinstance(issue, dict) else None
+    info = {
+        "id": problem_id, "name": name.strip(),
+        "pain": pain.strip() if isinstance(pain, str) and pain.strip()
+        else None,
+    }
+
+    return info
+
+
+def linked_info(
+    entry: dict[str, Any], problems_dir: Path
+) -> Optional[dict[str, Any]]:
+    """
+    一式につないだ問題の, 結果の画面に出す名前と課題を読む関数
+
+    Parameters
+    ----------
+    entry: dict[str, Any]
+        一式の登録
+    problems_dir: Path
+        ML-Pathfinder の問題の設定の保存場所
+
+    Returns
+    ----------
+    info: Optional[dict[str, Any]]
+        problem_info の値. つないでいないか読めなければ None
+    """
+    problem = linked_problem(entry)
+    if problem is None:
+        return None
+
+    try:
+        info = problem_info(
+            problem, stored_id(entry.get("problem"), problems_dir)
+        )
+    except (HTTPException, *SHAPE_ERRORS):
+        return None
+
+    return info
 
 
 def linked_guard(

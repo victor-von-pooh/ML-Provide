@@ -37,6 +37,7 @@ from ml_provide.member_ids import restore_ids
 from ml_provide.previews import PREVIEW_LIMIT, array_preview, dtype_problem
 from ml_provide.problem_files import (
     linked_guard,
+    linked_info,
     linked_terms,
     stored_id,
     uses_problem,
@@ -1527,17 +1528,21 @@ def predict(
         request, bundle_id, bundle, result, described=described,
         source=source, forecast=body.forecast, options=body.options,
         ranked=ranked, ranking=ranking, ids=ids, warned=warned,
-        extra=with_terms(entry, undecided_guard(entry, result)),
+        extra=with_terms(
+            entry, undecided_guard(entry, result),
+            request.app.state.problems_dir,
+        ),
     )
 
     return view
 
 
 def with_terms(
-    entry: dict[str, Any], extra: Optional[dict[str, Any]]
+    entry: dict[str, Any], extra: Optional[dict[str, Any]],
+    problems_dir: Path,
 ) -> Optional[dict[str, Any]]:
     """
-    結果に残す追加の値に, つないだ問題の言葉を足す関数
+    結果に残す追加の値に, つないだ問題の言葉と名前を足す関数
 
     Parameters
     ----------
@@ -1545,18 +1550,26 @@ def with_terms(
         推論パッケージの登録
     extra: Optional[dict[str, Any]]
         他の追加の値 (無ければ None)
+    problems_dir: Path
+        ML-Pathfinder の問題の設定の保存場所
 
     Returns
     ----------
     extra: Optional[dict[str, Any]]
-        problem_terms (action, unit, verb, negative) を足した辞書 (言葉が無ければ
-        元のまま)
+        problem_terms (action, unit, verb, negative) と problem_info (id,
+        name, pain) を足した辞書 (読めなければ足さない)
     """
+    added: dict[str, Any] = {}
     terms = linked_terms(entry)
-    if terms is None:
+    if terms is not None:
+        added["problem_terms"] = terms
+    info = linked_info(entry, problems_dir)
+    if info is not None:
+        added["problem_info"] = info
+    if not added:
         return extra
 
-    return {**(extra or {}), "problem_terms": terms}
+    return {**(extra or {}), **added}
 
 
 def undecided_guard(
@@ -2668,7 +2681,7 @@ def result_view(
         学習に使った件で正解と比べなかった行の数 (learned_rows),
         意思決定の無い結果のつないだ問題のガードレール指標
         (problem_guard), つないだ問題の言葉 (problem_terms. action, unit,
-        verb, negative),
+        verb, negative), つないだ問題の名前 (problem_info. id, name, pain),
         元の実験の判定 (experiment_verdict) と, それにそろえた要約 (brief),
         元の実験を作ったジョブの識別子 (job)
     """
@@ -2707,6 +2720,7 @@ def result_view(
         "learned_rows": int(meta.get("learned_rows") or 0),
         "problem_guard": meta.get("problem_guard"),
         "problem_terms": meta.get("problem_terms"),
+        "problem_info": meta.get("problem_info"),
         "brief": aligned_brief(safe_brief(meta), verdict),
         "experiment_verdict": verdict,
         "job": job,
