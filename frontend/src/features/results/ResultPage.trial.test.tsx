@@ -62,12 +62,16 @@ vi.mock('../../api/client', async () =>
   }),
 )
 
+// 描いた画面の QueryClient (キャッシュの無効化を見るため)
+let queryClient: QueryClient
+
 function renderPage(canReflect = false) {
   // jsdom は dialog の showModal を持たないので, 開いた目印だけ付ける
   HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
     this.setAttribute('open', '')
   }
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const client = queryClient
   render(
     <QueryClientProvider client={client}>
       <StageContext.Provider
@@ -290,7 +294,7 @@ describe('前提を変えて試す', () => {
       budget: 4,
     })
     expect(
-      await screen.findByText('問題に反映した。次の推論から使う。この結果は変わらない。'),
+      await screen.findByText('問題に反映した。次の推論から、この値を使う。この結果は変わらない。'),
     ).toBeVisible()
   })
 
@@ -309,5 +313,66 @@ describe('前提を変えて試す', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: '書き換える' }))
     expect(await within(dialog).findByText(/型と違う/)).toBeInTheDocument()
     expect(answerProblemDecision).not.toHaveBeenCalled()
+  })
+
+  /** 動かして反映のボタンを押し, 確認のダイアログを開く */
+  const openReflect = async () => {
+    const card = await screen.findByRole('region', { name: '前提を変えて試す' })
+    fireEvent.change(within(card).getByRole('slider', { name: '行動する件数の上限' }), {
+      target: { value: '4' },
+    })
+    fireEvent.click(await within(card).findByRole('button', { name: 'この値を問題に反映する' }))
+    return { card, dialog: await screen.findByRole('dialog', { name: 'この値を問題に反映する' }) }
+  }
+
+  it('書き込みに失敗したら, ダイアログを開いたままエラーを出す', async () => {
+    linked()
+    answerProblemDecision.mockRejectedValue(new Error('問題を書けません。'))
+    renderPage(true)
+    const { dialog } = await openReflect()
+    fireEvent.click(within(dialog).getByRole('button', { name: '書き換える' }))
+    expect(await within(dialog).findByText('問題を書けません。')).toBeInTheDocument()
+    expect(dialog).toHaveAttribute('open')
+    expect(onProgress).not.toHaveBeenCalled()
+    expect(screen.queryByText(/問題に反映した。/)).toBeNull()
+  })
+
+  it('確認で「やめる」を押したら書き込まない', async () => {
+    linked()
+    renderPage(true)
+    const { dialog } = await openReflect()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'やめる' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(problemDecision).not.toHaveBeenCalled()
+    expect(answerProblemDecision).not.toHaveBeenCalled()
+  })
+
+  it('反映したら結果と推論パッケージの読みを無効にし, 次に動かしたら知らせを消す', async () => {
+    linked()
+    renderPage(true)
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries')
+    const { card, dialog } = await openReflect()
+    fireEvent.click(within(dialog).getByRole('button', { name: '書き換える' }))
+    await screen.findByText(/問題に反映した。/)
+    const keys = invalidate.mock.calls.map((call) => JSON.stringify(call[0]?.queryKey))
+    expect(keys).toContain(JSON.stringify(['results']))
+    expect(keys).toContain(JSON.stringify(['bundles']))
+    fireEvent.change(within(card).getByRole('slider', { name: '行動する件数の上限' }), {
+      target: { value: '5' },
+    })
+    expect(screen.queryByText(/問題に反映した。/)).toBeNull()
+  })
+
+  it('失敗のエラーは, 開き直したときに消す', async () => {
+    linked()
+    answerProblemDecision.mockRejectedValueOnce(new Error('問題を書けません。'))
+    renderPage(true)
+    const { card, dialog } = await openReflect()
+    fireEvent.click(within(dialog).getByRole('button', { name: '書き換える' }))
+    await within(dialog).findByText('問題を書けません。')
+    fireEvent.click(within(dialog).getByRole('button', { name: 'やめる' }))
+    fireEvent.click(within(card).getByRole('button', { name: 'この値を問題に反映する' }))
+    const again = await screen.findByRole('dialog', { name: 'この値を問題に反映する' })
+    expect(within(again).queryByText('問題を書けません。')).toBeNull()
   })
 })
