@@ -1136,6 +1136,35 @@ export interface ResultCheck {
   rows: number
 }
 
+/** 先の日の答え合わせのずらし方 */
+export interface AheadRule {
+  horizon: number
+  /** 何期先を当てる段の名前 (単独の結果は null) */
+  part: string | null
+  /** 答えの日付と合わせる時刻の列 */
+  time: string
+  /** ずらす間隔 (例: 1D) */
+  freq?: string | null
+  /** 比べる正解の列 */
+  target?: string | null
+  /** 比べない他の正解の列 */
+  others?: string[]
+}
+
+/** 先の日の答え合わせの数 */
+export interface AheadTally {
+  /** 実際の値と比べた行の数 */
+  rows: number
+  /** 答えの日付が入力の表より後で, まだ分からない行の数 */
+  pending: number
+  /** 答えの日付の行か実際の値が無い行の数 */
+  missing: number
+  /** 振り分ける型の分類の, 行動と実際の突き合わせ (他は null) */
+  outcomes: { hit: number; miss: number; false_alarm: number; pass: number } | null
+  /** 見逃しと空振りの損 (損が数でなければ null) */
+  loss: { actual: number; always: number; never: number } | null
+}
+
 /** 当てになるかの 3 通り */
 export type Verdict = 'reliable' | 'unreliable' | 'unknown'
 
@@ -1203,6 +1232,10 @@ export interface Result {
   check?: ResultCheck | null
   /** 確認を数えた結果か (数える前に作った結果は偽. 数えて比べられなかった結果は真で check が null) */
   check_counted?: boolean
+  /** 先の日の答え合わせのずらし方 (答え合わせができない結果は null か無い) */
+  ahead?: AheadRule | null
+  /** 先の日の答え合わせの数 (答え合わせができない結果は null か無い) */
+  ahead_tally?: AheadTally | null
   /** 意思決定の無い結果の, つないだ問題のガードレール指標 (数えていないことを言うため. 無い前の API と, つないでいない結果は無い) */
   problem_guard?: ProblemGuard | null
   /** 頭の 3 行の要約 (要約を持たない結果は null. 確かさは元の実験の判定にそろえる) */
@@ -1743,6 +1776,12 @@ export interface ChainAnswer {
   prediction?: string | null
   status: string
   reason: string | null
+  /** 振り分ける型の分類の, 行動が必要な確率 (他は null か無い) */
+  chance?: number | null
+  /** 答え合わせの実際の値 (答え合わせができなければ null か無い) */
+  actual?: string | null
+  /** 答え合わせの突き合わせ (hit, miss, false_alarm, pass, right, wrong, known, pending, missing) */
+  outcome?: string | null
 }
 
 /** 段をつないだ結果の最終の答えと途中の段の表 */

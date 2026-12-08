@@ -1,4 +1,5 @@
 import { Card } from '../../components/common'
+import { laterText } from '../../lib/ahead'
 
 /**
  * 推論の入力の注意 (何期先の予測か, 推論に使わなかった列).
@@ -6,10 +7,13 @@ import { Card } from '../../components/common'
  */
 export function InputNotices({
   horizon,
+  freq,
   unused,
   columns,
 }: {
   horizon: number | null | undefined
+  /** ずらす間隔 (答え合わせのある結果だけ. 「3 日後」のように答え合わせの文とそろえる) */
+  freq?: string | null
   unused: string[] | null | undefined
   columns: string[]
 }) {
@@ -21,7 +25,7 @@ export function InputNotices({
       {ahead && (
         <Card tone="accent" landmark={false}>
           <p className="text-sm">
-            {`各行の予測は、その行の時点から ${horizon} 期先の値。`}
+            {`各行の予測は、その行の時点から ${laterText(horizon, freq)}の値。`}
             {timed && '何の時点の予測かは target_time の列にある。'}
           </p>
         </Card>

@@ -97,8 +97,70 @@ const decidedDetail: ChainDetail = {
   parts: [],
 }
 
-// resultChain が返す値 (テストごとに替える)
+// 振り分けで傘を持っていくかを決め、答え合わせのできる結果 (確率が 0.5 より低くても持っていく)
+const checked = {
+  ...shown,
+  problem_terms: {
+    action: 'に傘を持っていく',
+    unit: '日',
+    verb: '傘を持っていく',
+    negative: '傘を持っていかない',
+  },
+  decision: {
+    decision: { type: 'triage', positive: '要る', miss_cost: 5, false_alarm_cost: 1 },
+    summary: { rows: 2, acting: 1, threshold_min: 1 / 6, threshold_max: 1 / 6 },
+    sentences: [],
+    notes: [],
+  },
+  ahead: { horizon: 3, part: '天気', time: '日付', freq: '1D', target: '傘', others: [] },
+  brief: {
+    decided: '',
+    verdict: 'unreliable',
+    reason: '当てにならない。',
+    next: '',
+    points: [],
+  },
+  experiment_verdict: { level: 'good', title: '比べる相手を上回りました', text: '' },
+  ahead_tally: {
+    rows: 14,
+    pending: 3,
+    missing: 0,
+    outcomes: { hit: 0, miss: 3, false_alarm: 0, pass: 11 },
+    loss: { actual: 15, always: 11, never: 15 },
+  },
+} as unknown as Result
+
+const checkedDetail: ChainDetail = {
+  answers: [
+    {
+      row: 0,
+      time: '2026-01-01',
+      answer: '傘を持っていかない',
+      prediction: '要らない',
+      chance: 0.09,
+      actual: '要る',
+      outcome: 'miss',
+      status: 'ok',
+      reason: null,
+    },
+    {
+      row: 1,
+      time: '2026-01-02',
+      answer: '傘を持っていく',
+      prediction: '要らない',
+      chance: 0.175,
+      actual: null,
+      outcome: 'pending',
+      status: 'ok',
+      reason: null,
+    },
+  ],
+  parts: [],
+}
+
+// result と resultChain が返す値 (テストごとに替える)
 let current = detail
+let currentResult = shown
 
 const rows: Rows = { total: 0, offset: 0, columns: ['index'], rows: [] }
 
@@ -124,7 +186,7 @@ const umbrella = {
 vi.mock('../../api/client', async () =>
   (await import('../../test/mockClient')).mockClient({
     api: {
-      result: () => Promise.resolve(shown),
+      result: () => Promise.resolve(currentResult),
       bundle: () => Promise.resolve(umbrella),
       rows: () => Promise.resolve(rows),
       resultChain: () => Promise.resolve(current),
@@ -150,15 +212,14 @@ function renderPage() {
 describe('段をつないだ結果', () => {
   afterEach(() => {
     current = detail
+    currentResult = shown
   })
 
   it('最終の答えを日付と出し、学習のときより悪くなりうることと途中の段の表を出す', async () => {
     renderPage()
     const card = await screen.findByRole('region', { name: '最終の答え' })
     expect(await screen.findByText('2026-01-02: 要る')).toBeInTheDocument()
-    expect(card).toHaveTextContent(
-      '日付は、「天気」の段が予測した時点です (各行の時点から 3 期先)。',
-    )
+    expect(card).toHaveTextContent('日付は、天気が予測した時点 (各行の 3 期先) です。')
     expect(card).toHaveTextContent('結果は学習のときより悪くなることがあります。')
     expect(card).toHaveTextContent('予測なし前の段「天気」で予測できなかった行です。')
 
@@ -179,5 +240,38 @@ describe('段をつないだ結果', () => {
     expect(card).toHaveTextContent('予測: 要らない')
     expect(card).toHaveTextContent('答えは「傘」の段の予測から意思決定で決めました。')
     expect(screen.getByRole('columnheader', { name: '予測' })).toBeInTheDocument()
+  })
+
+  it('振り分けの答えは、予測のクラスでなく確率と決め方を出し、答え合わせを行動の言葉で出す', async () => {
+    current = checkedDetail
+    currentResult = checked
+    renderPage()
+    const card = await screen.findByRole('region', { name: '最終の答え' })
+    expect(await screen.findByText('2026-01-02: 傘を持っていく')).toBeInTheDocument()
+    expect(card).toHaveTextContent('傘を持っていく必要がある確率は 17.5%。')
+    expect(card).toHaveTextContent(
+      '傘を持っていく必要があるのに傘を持っていかない損を 5、必要が無いのに傘を持っていく損を 1 としたので、確率が 16.7% 以上なら傘を持っていくと決めた。',
+    )
+    expect(card).not.toHaveTextContent('予測: 要らない')
+    expect(
+      screen.getByRole('columnheader', { name: '傘を持っていく必要がある確率' }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('columnheader', { name: '実際' })).toBeInTheDocument()
+    expect(card).toHaveTextContent('必要だった (見逃し)')
+    expect(card).toHaveTextContent('まだ分からない')
+    expect(card).toHaveTextContent('日付は、天気が予測した時点 (各行の 3 日後) です。')
+
+    // 5 つの数を行動の言葉で (行動しないで当たった数も同じ並びに)
+    const counts = screen.getByRole('list', { name: '答え合わせの数' })
+    expect(counts).toHaveTextContent(
+      '見逃し3 日傘を持っていく必要があったのに、傘を持っていかないと答えた日',
+    )
+    expect(counts).toHaveTextContent('「傘を持っていかない」で当たり11 日')
+    expect(counts).toHaveTextContent('まだ分からない3 日')
+
+    // 右の欄の学習の評価は, 答え合わせが失敗なら緑にせず, 1 文を添える
+    const side = screen.getByRole('complementary', { name: 'この結果の補足' })
+    expect(side).toHaveTextContent('学習のときの評価 (過去のデータ): 良い')
+    expect(side).toHaveTextContent('学習のときは良かったが、今回の期間では当たっていない。')
   })
 })

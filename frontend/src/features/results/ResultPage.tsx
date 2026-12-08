@@ -55,6 +55,7 @@ import { fromForm, toForm, type RulesForm } from '../../lib/rules'
 import { OutputNotices } from '../bundles/OutputView'
 import { InputNotices } from './InputNotices'
 import { ChainCard } from '../chains/ChainCard'
+import { AheadCheck } from './AheadCheck'
 import { AnomalyCards } from './AnomalyCards'
 import { ArtifactCard } from './ArtifactCard'
 import { UpliftCards, UpliftTerms } from './UpliftCards'
@@ -1239,6 +1240,7 @@ export function ResultPage() {
   const inputNotices = (
     <InputNotices
       horizon={data.horizon}
+      freq={data.ahead?.freq}
       unused={data.unused_columns}
       columns={data.columns ?? []}
     />
@@ -1369,6 +1371,7 @@ export function ResultPage() {
           <OutputNotices target={data.target_info} warnings={data.pretrained_warnings} />
           {inputNotices}
           {chain && <ChainCard result={data} chain={chain} />}
+          {!chain && <AheadCheck result={data} framed />}
           {/* 要約が無い結果は, 判定の注意を今の 1 行で */}
           {!brief && <VerdictCaution brief={brief} verdict={verdict} />}
           {sentence && (

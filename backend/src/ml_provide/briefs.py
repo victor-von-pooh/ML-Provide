@@ -31,6 +31,17 @@ LEARNED_NEXT = (
     "確かめてください。"
 )
 
+# 答え合わせで当てになるときの次にすること (比べた行は入力の表の中の
+# 短い期間だけのため)
+AHEAD_NEXT = (
+    "答えの日付が過ぎるたびに、その日までの表で推論し直して答え合わせを"
+    "続けてください。"
+)
+
+# 答え合わせで, 当てになるかを判断できる比べた行の数の下限 (少ない
+# 日数の当たり外れは偶然で大きく変わるため)
+AHEAD_MIN_ROWS = 30
+
 # 基準と同じ値のときに添える理由
 TIE_REASON = "同じでは当てにしてよい差が無いためです。"
 
@@ -1314,12 +1325,44 @@ def check_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
         headline, headline_note = amount_headline(meta, summary)
     heads = {"headline": headline, "headline_note": headline_note}
     check = meta.get("check")
+    # 先の日の答えは, 答え合わせができれば答えの日の正解と比べる
+    tally = meta.get("ahead_tally")
+    ahead = meta.get("ahead")
+    if isinstance(tally, dict) and isinstance(ahead, dict):
+        found = ahead_brief(meta, tally, ahead)
+        if found is not None:
+            return {"decided": decided, **found, **heads}
     if not isinstance(check, dict) or meta.get("forecast") or ahead_of(
         meta
     ) or chain_ahead(meta):
         brief = {"decided": decided, "verdict": "unknown",
                  **unknown_brief(meta), **heads}
         return brief
+    brief = {"decided": decided, **compared_brief(meta, check), **heads}
+
+    return brief
+
+
+def compared_brief(
+    meta: dict[str, Any], check: dict[str, Any], basis: str = "正解の列"
+) -> dict[str, Any]:
+    """
+    分類と量の結果の, 正解と比べた確認からの判定と理由を返す関数
+
+    Parameters
+    ----------
+    meta: dict[str, Any]
+        result.yaml の中身
+    check: dict[str, Any]
+        正解と比べた確認 (metric, value, baseline, baseline_label, rows)
+    basis: str = "正解の列"
+        何と比べたか (理由の文の頭. 答え合わせは「3 期先の行の正解」)
+
+    Returns
+    ----------
+    found: dict[str, Any]
+        verdict, reason, next, points
+    """
     value, baseline = float(check["value"]), float(check["baseline"])
     tie = TIE_REASON if value == baseline else ""
     if check.get("metric") == "accuracy":
@@ -1327,7 +1370,7 @@ def check_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
         right = count_text(math.floor(value * checked + 0.5))
         reliable = value > baseline
         same = (
-            f"正解の列と比べた正解率は {percent_text(value)} ({right} / "
+            f"{basis}と比べた正解率は {percent_text(value)} ({right} / "
             f"{count_text(checked)}) で、この表で最も多い答え「"
             f"{check.get('baseline_label')}」を選んだ場合 "
             f"({percent_text(baseline)}) を"
@@ -1346,7 +1389,7 @@ def check_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
     else:
         reliable = value < baseline
         same = (
-            f"正解の列と比べたずれの平均は {value_text(value)} で、この表の"
+            f"{basis}と比べたずれの平均は {value_text(value)} で、この表の"
             f"正解の平均を答えた場合 ({value_text(baseline)}) を"
         )
         ending = "下回ります。" if reliable else f"下回りません。{tie}"
@@ -1370,16 +1413,309 @@ def check_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
         points.append(
             f"学習に使った {count_text(learned)} 件は比べていない。"
         )
-    brief = {
-        "decided": decided,
+    found = {
         "verdict": verdict,
         "reason": f"{VERDICT_LABELS[verdict]}。{same}{ending}{skipped}",
         "next": next_step if reliable else RETRAIN_NEXT,
         "points": points,
-        **heads,
     }
 
-    return brief
+    return found
+
+
+def action_words(meta: dict[str, Any]) -> tuple[str, str, str]:
+    """
+    答え合わせの文に使う行動の言葉を返す関数
+
+    Parameters
+    ----------
+    meta: dict[str, Any]
+        result.yaml の中身 (problem_terms の verb, negative, unit)
+
+    Returns
+    ----------
+    words: tuple[str, str, str]
+        行動の言い方, その否定, 数え方 (問題の言葉が無ければ「回す」
+        「回さない」「件」)
+    """
+    terms = mapping(meta.get("problem_terms"))
+    verb, negative = terms.get("verb"), terms.get("negative")
+    if not (isinstance(verb, str) and verb and isinstance(negative, str)
+            and negative):
+        verb, negative = "回す", "回さない"
+    unit = terms.get("unit")
+    words = (verb, negative, unit if isinstance(unit, str) and unit else "件")
+
+    return words
+
+
+def later_text(ahead: dict[str, Any]) -> str:
+    """
+    答えが何期先かを, ずらす間隔の言葉で書く関数
+
+    Parameters
+    ----------
+    ahead: dict[str, Any]
+        ahead (horizon, freq)
+
+    Returns
+    ----------
+    text: str
+        「3 日後」のような文 (日, 時間, 週の間隔でなければ「3 期先」)
+    """
+    horizon = count_text(ahead.get("horizon"))
+    freq = str(ahead.get("freq") or "").upper()
+    words = {"D": "日後", "1D": "日後", "H": "時間後", "1H": "時間後",
+             "W": "週間後", "1W": "週間後", "7D": "週間後"}
+    text = f"{horizon} {words[freq]}" if freq in words else (
+        f"{horizon} 期先"
+    )
+
+    return text
+
+
+def two_text(value: float) -> str:
+    """
+    答え合わせのずれを小数 2 桁で書く関数 (1,000 以上は整数)
+
+    Parameters
+    ----------
+    value: float
+        値
+
+    Returns
+    ----------
+    text: str
+        書いた値
+    """
+    text = f"{value:,.0f}" if abs(value) >= 1000 else f"{value:.2f}"
+
+    return text
+
+
+def ahead_check_lines(
+    meta: dict[str, Any], check: dict[str, Any], ahead: dict[str, Any],
+    unit: str
+) -> tuple[str, str, Optional[bool]]:
+    """
+    答え合わせの, 実際の値で数えた確認の文を返す関数
+
+    Parameters
+    ----------
+    meta: dict[str, Any]
+        result.yaml の中身
+    check: dict[str, Any]
+        実際の値で数えた check
+    ahead: dict[str, Any]
+        ahead (target, horizon, freq)
+    unit: str
+        数え方
+
+    Returns
+    ----------
+    lines: tuple[str, str, Optional[bool]]
+        比べた数と値の文, 基準との比べの文, 基準より良いか (同じなら
+        None)
+    """
+    target = ahead.get("target") or meta.get("check_target")
+    rows = count_text(check.get("rows"))
+    value, baseline = float(check["value"]), float(check["baseline"])
+    head = f"{target} を {later_text(ahead)}の実際の値と比べた {rows} {unit}"
+    better: Optional[bool]
+    if check.get("metric") == "accuracy":
+        right = count_text(math.floor(value * float(check["rows"]) + 0.5))
+        line = f"{head}のうち、{right} {unit}が当たり ({point_percent(value)})。"
+        base = f"いつも同じ答えを選ぶ場合 ({point_percent(baseline)})"
+        better = None if value == baseline else value > baseline
+        compare = (
+            f"{base} と同じく全て当たったので、差が無い。"
+            if better is None and value == 1
+            else f"{base} と同じなので、差が無い。" if better is None
+            else f"{base} よりよく当たる。" if better
+            else f"{base} より当たらない。"
+        )
+    else:
+        line = f"{head}で、ずれの平均は {two_text(value)}。"
+        base = f"いつも平均を答える場合 ({two_text(baseline)})"
+        better = None if value == baseline else value < baseline
+        compare = (
+            f"{base} と同じくずれが無いので、差が無い。"
+            if better is None and value == 0
+            else f"{base} と同じずれなので、差が無い。"
+            if better is None
+            else f"{base} よりずれが小さい。" if better
+            else f"{base} よりずれが大きい。"
+        )
+    lines = (line, compare, better)
+
+    return lines
+
+
+def ahead_brief(
+    meta: dict[str, Any], tally: dict[str, Any], ahead: dict[str, Any]
+) -> Optional[dict[str, Any]]:
+    """
+    先の日の答えを, 答えの日の実際の値と比べた答え合わせの判定と理由を
+    返す関数
+
+    損を数えられた振り分けは損で, それ以外は実際の値で数えた check で
+    決める. 比べた数が少ないか, 行動が必要だった行が無ければ, まだ判断
+    できないとして「確認できない」にする
+
+    Parameters
+    ----------
+    meta: dict[str, Any]
+        result.yaml の中身
+    tally: dict[str, Any]
+        ahead_tally (rows, pending, missing, outcomes, loss)
+    ahead: dict[str, Any]
+        ahead (horizon, part, time, freq, target, others)
+
+    Returns
+    ----------
+    found: Optional[dict[str, Any]]
+        verdict, reason, next, points (比べる行があるのに check も損も
+        無ければ None)
+    """
+    verb, negative, unit = action_words(meta)
+    rows = int(tally.get("rows") or 0)
+    pending = int(tally.get("pending") or 0)
+    missing = int(tally.get("missing") or 0)
+
+    # 数えなかった行と, 比べなかった列の箇条
+    notes = []
+    if pending:
+        notes.append(
+            f"まだ分からない {count_text(pending)} {unit}は数えていない "
+            "(答えの日の実際の値が、渡した表にまだ無い)。"
+        )
+    if missing:
+        notes.append(
+            f"答えの日の行が表に無いか、実際の値が空の "
+            f"{count_text(missing)} {unit}は数えていない。"
+        )
+    others = [str(name) for name in ahead.get("others") or []]
+    if others:
+        notes.append(f"{'、'.join(others)} は比べていない。")
+    unknown = VERDICT_LABELS["unknown"]
+    if rows == 0:
+        found: Optional[dict[str, Any]] = {
+            "verdict": "unknown",
+            "reason": (
+                f"{unknown}。答えの日の実際の値が、渡した表にまだ無い。"
+            ),
+            "next": (
+                "答えの日が過ぎたら、その日までの表で推論し直すと"
+                "答え合わせできます。"
+            ),
+            "points": notes or ["答えの日の実際の値が、渡した表に無い。"],
+        }
+        return found
+
+    # 数が少ないか, 行動が必要だった行が無ければ, まだ判断できない
+    outcomes = mapping(tally.get("outcomes"))
+    needed = int(outcomes.get("hit") or 0) + int(outcomes.get("miss") or 0)
+    small = (
+        f"答え合わせできた{unit}が {count_text(rows)} {unit}と少ない"
+        if rows < AHEAD_MIN_ROWS
+        else f"{verb}必要があった{unit}が無い" if outcomes and needed == 0
+        else None
+    )
+    # (まだ判断できない理由ごとに, 次にすることの頭を変える)
+    lead = (
+        f"{unit}数が少ないので、" if rows < AHEAD_MIN_ROWS
+        else f"{verb}必要があった{unit}がまだ無いので、" if small
+        else "基準と差が無いので、"
+    )
+    small_next = (
+        f"{lead}答えの日が過ぎるたびにその日までの表で推論し直して、"
+        "続けて確認してください。"
+    )
+    hits = int(outcomes.get("hit") or 0) + int(outcomes.get("pass") or 0)
+    told = (
+        f"答え合わせできた {count_text(rows)} {unit}のうち、当たり "
+        f"{count_text(hits)} {unit}、"
+        f"見逃し {count_text(outcomes.get('miss'))} {unit}、"
+        f"空振り {count_text(outcomes.get('false_alarm'))} {unit}。"
+    ) if outcomes else None
+
+    # 振り分けは, 見逃しと空振りの損で決める (損得から決めた答えのため)
+    loss = mapping(tally.get("loss"))
+    if loss and all(
+        is_number(loss.get(key)) for key in ("actual", "always", "never")
+    ):
+        actual = float(loss["actual"])
+        always, never = float(loss["always"]), float(loss["never"])
+        best, how = (always, verb) if always <= never else (never, negative)
+        side = (
+            "答えの方が損が小さい" if actual < best
+            else "答えの方が損が大きい" if actual > best
+            else "どちらも損が無い" if actual == 0 else "損は同じ"
+        )
+        core = (
+            f"答え合わせできた {count_text(rows)} {unit}で損を数えると、"
+            f"この答えは {value_text(actual)}、いつも{how}場合は "
+            f"{value_text(best)} で、{side}。"
+        )
+        # 基準と同じ損なら, 損が 0 でも差が無いので判断しない (いつも同
+        # じ答えで済む期間では, 当てになるとも失敗とも言えないため)
+        reliable = actual < best
+        small = small or (
+            None if reliable or actual > best else "基準と損の差が無い"
+        )
+        verdict = "unknown" if small else (
+            "reliable" if reliable else "unreliable"
+        )
+        found = {
+            "verdict": verdict,
+            "reason": (
+                f"{VERDICT_LABELS[verdict]}。{core}"
+                + (f"ただし、{small}ので、まだ判断できない。" if small else "")
+            ),
+            "next": small_next if small
+            else AHEAD_NEXT if reliable else RETRAIN_NEXT,
+            "points": [
+                *([f"{small}ので、まだ判断できない。"] if small else []),
+                *([told] if told else []),
+                f"見逃しと空振りの損は {value_text(actual)}。いつも{verb}"
+                f"場合は {value_text(always)}、{negative}場合は "
+                f"{value_text(never)}。",
+                *notes,
+            ],
+        }
+        return found
+
+    # それ以外は, 実際の値で数えた確認 (損が行ごとに違う振り分けも)
+    check = meta.get("check")
+    if not isinstance(check, dict):
+        return None
+    line, compare, better = ahead_check_lines(meta, check, ahead, unit)
+    method = (
+        "見逃しと空振りの損が行ごとに違うので、損でなく正解率で判定した。"
+        if outcomes else ""
+    )
+    # 基準と同じ値は, 全て当たっても差が無いので判断しない (いつも同じ
+    # 答えで済む期間では, 当てになるとも失敗とも言えないため)
+    if better is None:
+        small = small or "基準と差が無い"
+    verdict = "unknown" if small else (
+        "reliable" if better else "unreliable"
+    )
+    found = {
+        "verdict": verdict,
+        "reason": (
+            f"{VERDICT_LABELS[verdict]}。{method}{line}{compare}"
+            + (f"ただし、{small}ので、まだ判断できない。" if small else "")
+        ),
+        "next": small_next if small
+        else AHEAD_NEXT if better else RETRAIN_NEXT,
+        "points": [
+            *([f"{small}ので、まだ判断できない。"] if small else []),
+            *([told] if told else []), line, compare, *notes,
+        ],
+    }
+
+    return found
 
 
 def brief_of(meta: dict[str, Any]) -> Optional[dict[str, Any]]:

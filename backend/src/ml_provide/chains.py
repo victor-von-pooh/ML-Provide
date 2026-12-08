@@ -15,6 +15,13 @@ import pandas as pd
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
+from ml_provide.aheads import (
+    ACTUAL,
+    TARGET_TIME,
+    ahead_rule,
+    row_outcomes,
+    triage_terms,
+)
 from ml_provide.api import (
     PREDICT_LOCK,
     RESULT_LOCK,
@@ -703,12 +710,14 @@ def predict_chain(
     final = results[-1]
     final["unused_columns"] = unused_everywhere(results)
     meta = chain_meta(problem_id, problem, chain, bundles, results)
+    rule = chain_rule(chain, bundles, results)
     view = save_result(
         request, str(bundles[-1][0]["id"]), bundles[-1][1], final,
         described=str(source), source=source, forecast=False, options=None,
         ranked={}, ranking=None, ids=None, warned=warned,
         extra={
-            "chain": meta, "problem_terms": final_terms(problem, chain),
+            "chain": meta, "ahead": rule,
+            "problem_terms": final_terms(problem, chain),
             "problem_info": problem_info(problem, problem_id),
         },
     )
@@ -733,6 +742,56 @@ def predict_chain(
     view = result_view(view["id"], place, store=get_store(request))
 
     return view
+
+
+def chain_rule(
+    chain: dict[str, Any],
+    bundles: list[tuple[dict[str, Any], ml_inference.Bundle]],
+    results: list[dict[str, Any]]
+) -> Optional[dict[str, Any]]:
+    """
+    最初に何期先を当てる段から, 答え合わせのずらし方を返す関数
+
+    時刻でずらすときは, その段の答えの時刻 (target_time) を最後の段の
+    予測の表に書く (最後の段の表だけで, 出し直しのたびに数え直すため)
+
+    Parameters
+    ----------
+    chain: dict[str, Any]
+        ML-Quest の chain_of
+    bundles: list[tuple[dict[str, Any], ml_inference.Bundle]]
+        段の順の (一式の登録, 一式)
+    results: list[dict[str, Any]]
+        段ごとの infer の結果 (最後の段の frame に target_time を足す)
+
+    Returns
+    ----------
+    rule: Optional[dict[str, Any]]
+        ずらし方 (何期先を当てる段が無いか, 合わせられなければ None)
+    """
+    # 最後の段より前で, 最初に何期先を当てる段 (後ろの段も何期先を当てる
+    # なら, 答えは合わせた期数の先になり, 日付が決まらないので合わせない)
+    aheads = [index for index, result in enumerate(results)
+              if result.get("horizon")]
+    if len(aheads) > 1:
+        return None
+    for link, (_, bundle), result in zip(
+        chain["parts"][:-1], bundles[:-1], results[:-1], strict=False
+    ):
+        if not result.get("horizon"):
+            continue
+        rule = ahead_rule(bundle, str(link["id"]))
+        if rule is None:
+            return None
+        final = results[-1]["frame"]
+        if rule["time"] and TARGET_TIME not in final.columns:
+            times = result["frame"].get(TARGET_TIME)
+            if times is None or len(times) != len(final):
+                return None
+            final[TARGET_TIME] = times.to_numpy()
+        return rule
+
+    return None
 
 
 def final_terms(
@@ -912,6 +971,29 @@ def action_text(
     return "選ぶ" if value == "True" else "選ばない"
 
 
+def actual_text(value: Any) -> Optional[str]:
+    """
+    答え合わせの実際の値を, 一覧に出す文字にする関数
+
+    Parameters
+    ----------
+    value: Any
+        予測の表の actual の値
+
+    Returns
+    ----------
+    text: Optional[str]
+        文字 (空か欠損なら None. 「nan」の文字を出さないため)
+    """
+    if value is None or (isinstance(value, float) and pd.isna(value)):
+        return None
+    text = str(value).strip()
+    if text.lower() in ("", "nan", "none", "<na>", "nat"):
+        return None
+
+    return text
+
+
 def answers_of(
     place: Path, meta: dict[str, Any]
 ) -> list[dict[str, Any]]:
@@ -931,8 +1013,10 @@ def answers_of(
         行ごとの row, time (何期先を当てる段の target_time. 無ければ
         None), answer (意思決定があれば行動, 無ければ判断か予測.
         予測しなかった行は None), prediction (意思決定があれば判断か
-        予測, 無ければ None), status, reason (多ければ新しい行から
-        MAX_ANSWERS 行)
+        予測, 無ければ None), status, reason, chance (振り分ける型の
+        分類の行動が必要な確率. 他は None), actual と outcome (答え合わせ
+        の実際の値と突き合わせ. 答え合わせができなければ None) (多ければ
+        新しい行から MAX_ANSWERS 行)
     """
     # 何期先を当てる段の, 先頭の段の target_time
     final = read_table(place / "predictions.csv")
@@ -958,6 +1042,17 @@ def answers_of(
     decided = bool(decision) and "action" in final.columns
     terms = meta.get("problem_terms")
 
+    # 振り分ける型の分類は, 予測のクラスの代わりに行動が必要な確率を
+    # 並べる (確率が 0.5 より低くても行動するので, クラスと食い違って
+    # 読めるため). 答え合わせができれば, 実際の値と突き合わせも並べる
+    triage = triage_terms(meta) if decided else None
+    chances = (
+        pd.to_numeric(final[f"p:{triage['positive']}"], errors="coerce")
+        if triage is not None and f"p:{triage['positive']}" in final.columns
+        else None
+    )
+    marks = row_outcomes(final, meta)
+
     # 予測は結論の判断 (保留やしきい値で決めたクラス) があれば判断, 空なら予測
     answers = []
     for row in range(max(0, len(final) - MAX_ANSWERS), len(final)):
@@ -981,6 +1076,16 @@ def answers_of(
             "prediction": predicted if decided else None,
             "status": status,
             "reason": str(final["reason"].iloc[row]) or None,
+            "chance": (
+                float(chances.iloc[row]) if chances is not None
+                and predicted is not None
+                and not pd.isna(chances.iloc[row]) else None
+            ),
+            "actual": (
+                actual_text(final[ACTUAL].iloc[row])
+                if marks is not None and ACTUAL in final.columns else None
+            ),
+            "outcome": marks.iloc[row] if marks is not None else None,
         })
 
     return answers
