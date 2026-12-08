@@ -171,7 +171,7 @@ def test_noise_bundle(tmp_path: Path, client: TestClient) -> None:
     response = client.post(url, json={"count": 4, "seed": 7})
     assert response.status_code == 201, response.text
     result = response.json()
-    assert result["source"] == "件数 4, 種 7"
+    assert result["source"] == "件数 4、種 7"
     assert result["kind"] == "noise"
     assert result["column_output"] is False
     assert result["summary"] == {"rows": 4, "predicted": 4, "skipped": 0}
@@ -186,7 +186,7 @@ def test_noise_bundle(tmp_path: Path, client: TestClient) -> None:
     again = client.post(url, json={"count": 4, "seed": 7}).json()
     assert np.array_equal(outputs(client, again["id"], 4), first)
     default = client.post(url, json={"count": 2}).json()
-    assert default["source"] == "件数 2, 種 3"
+    assert default["source"] == "件数 2、種 3"
 
     # 件数が無い, 1 より小さい, 上限を超える, ファイルや文を渡すと断る
     for body in ({}, {"seed": 1}, {"count": 0},

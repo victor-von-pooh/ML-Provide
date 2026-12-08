@@ -168,7 +168,7 @@ def test_rank_bundle(tmp_path: Path, client: TestClient) -> None:
     assert result["summary"] == {"rows": 4, "predicted": 3, "skipped": 1,
                                  "k": 3, "excluded": False}
     assert result["sentences"] == [
-        "利用者 4 人のうち 3 人に, 上位 3 件のアイテムを並べた (1 人は並べられず)"
+        "利用者 4 人のうち 3 人に、上位 3 件のアイテムを並べた (1 人は並べられず)。"
     ]
     assert result["ranking"] == {
         "k": 3, "excluded": False, "columns": COLUMNS, "seen": None,
