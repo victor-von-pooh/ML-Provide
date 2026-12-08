@@ -31,7 +31,7 @@ export function licenseAlert(license: ReadyLicense | null | undefined): string |
   if (!license) return 'ライセンスの情報がありません。使う前に配布元で確かめてください'
   const alert = license.alert ?? license.status !== 'commercial'
   if (!alert) return null
-  // 文末の「。」を外してから括弧を付け、最後に「。」で閉じる
+  // 文末の「。」を外してから括弧を付け, 最後に「。」で閉じる
   const message = (license.message ?? 'ライセンスを確かめてください').replace(/。$/, '')
   return license.source ? `${message} (情報: ${license.source})。` : `${message}。`
 }
