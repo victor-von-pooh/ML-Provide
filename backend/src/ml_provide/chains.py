@@ -58,8 +58,8 @@ class ChainPredict(BaseModel):
     # 段の名前から一式の id
     bundles: dict[str, str] = Field(default_factory=dict)
     source: Optional[str] = Field(default=None, max_length=4096)
-    # 学習のときの読み方に重ねる読み方 (画面の「ファイルの読み方」で変えた
-    # とき. 無ければ段ごとの学習のときの読み方のまま)
+    # 学習のときの読み方に重ねる設定 (画面の「読み方を決める」で決めたとき.
+    # 無ければ段ごとの学習のときの読み方のまま)
     options: Optional[dict[str, Any]] = None
 
 
@@ -635,7 +635,7 @@ def predict_chain(
     problem_id: str
         問題の識別子
     body: ChainPredict
-        段ごとの一式の id, 推論するファイルの場所, 重ねる読み方
+        段ごとの推論パッケージの id, 推論するファイルの場所, 重ねる設定
 
     Returns
     ----------

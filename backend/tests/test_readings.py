@@ -304,3 +304,41 @@ def test_chain_reading(
         .read_text(encoding="utf-8")
     )
     assert meta["options"] == options
+
+
+def test_overlay_on_recorded_reading(
+    tmp_path: Path, client: TestClient  # noqa: F811
+) -> None:
+    """
+    学習のときに読み方を決めた推論パッケージに, 画面で決め直した読み方を
+    重ねると, 学習のときの列の名前の行と比べずに読み, 作る列は学習のとき
+    のまま作ることを確認する関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        一時ディレクトリ
+    client: TestClient
+        クライアント
+
+    Returns
+    ----------
+    None
+    """
+    bundle_id = raw_bundle(client, tmp_path / "project")
+    entry = client.get(f"/api/bundles/{bundle_id}").json()
+    bundle = ml_inference.load_bundle(entry["path"])
+
+    # 項目が足されて列がずれたファイルを, ずれた後の位置で読む
+    shifted = write_raw(tmp_path / "shifted.csv", 5, extra=True)
+    options = {"header_row": 3, "data_start": 6, "columns": [0, 1, 4, 6],
+               "names": ["date", "a", "b", "rain"], "headers": [],
+               "header": None}
+    frame = reasons.read_input(bundle, shifted, options)
+    assert list(frame.columns) == ["date", "a", "b", "rain", "label"]
+    cells = [line.split(",") for line in
+             shifted.read_text(encoding="cp932").splitlines()[6:]]
+    assert frame["b"].tolist() == [float(row[4]) for row in cells]
+    assert frame["label"].tolist() == [
+        "要る" if float(row[6]) >= 1 else "要らない" for row in cells
+    ]

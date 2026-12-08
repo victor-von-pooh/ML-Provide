@@ -51,4 +51,25 @@ describe('推論するファイルの読み方の欄', () => {
     expect(optionsOf(draft).columns).toEqual([0, 1, 4])
     expect(optionsOf(draft).names).toEqual(['date', 'temp_mean', 'temp_max'])
   })
+
+  it('空の列の名前では当てず、学習のときの名前は 1 回だけ使う', () => {
+    const draft = initialDraft({
+      ...reading,
+      recorded: {
+        ...reading.recorded,
+        headers: ['', '平均気温(℃)'],
+        names: ['空の列', 'temp_mean'],
+      },
+      shape: {
+        ...reading.shape!,
+        options: { header_row: 3, data_start: 6, columns: [0, 1, 2] },
+        columns: [
+          { position: 0, header: '', note: '', values: [], used: true },
+          { position: 1, header: '平均気温(℃)', note: '', values: [], used: true },
+          { position: 2, header: '平均気温(℃)', note: '', values: [], used: true },
+        ],
+      },
+    })!
+    expect(optionsOf(draft).names).toEqual(['列1', 'temp_mean', '平均気温(℃)'])
+  })
 })

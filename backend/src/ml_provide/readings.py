@@ -1,5 +1,5 @@
 """
-推論するファイルの読み方を見せ, 変えた読み方で読めるかを確かめる API
+推論するファイルの読み方を見せ, 変えた読み方で読めるかを確認する API
 
 設計は docs/DESIGN.md の「15. 段に分けた問題の推論」の「ファイルの読み方」
 """
@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field
 
 from ml_provide.chains import chain_problem, needed_columns, part_bundles
 from ml_provide.reasons import read_input
+from ml_provide.sentences import inner
 
 router = APIRouter()
 
@@ -30,13 +31,15 @@ class ReadingCheck(BaseModel):
     # 段の名前から推論パッケージの id
     bundles: dict[str, str] = Field(default_factory=dict)
     source: Optional[str] = Field(default=None, max_length=4096)
-    # 学習のときの読み方に重ねる読み方 (無ければ学習のときの読み方のまま)
+    # 学習のときの読み方に重ねる設定 (画面の「読み方を決める」で決めたとき.
+    # 無ければ段ごとの学習のときの読み方のまま)
     options: Optional[dict[str, Any]] = None
 
 
 def recorded_shape(bundle: ml_inference.Bundle) -> dict[str, Any]:
     """
-    推論パッケージの学習のときの読み方のうち, 表に整える設定を返す関数
+    推論パッケージに記録した学習のときの読み方から, 表に整える設定だけを
+    返す関数
 
     Parameters
     ----------
@@ -135,7 +138,7 @@ def chain_reading(
     problem_id: str
         問題の識別子
     body: ReadingCheck
-        段ごとの推論パッケージの id, 推論するファイル, 重ねる読み方
+        段ごとの推論パッケージの id, 推論するファイル, 重ねる設定
 
     Returns
     ----------
@@ -166,16 +169,26 @@ def chain_reading(
     columns: list[str] = []
     rows = 0
     given: set[str] = set()
+    lengths: set[int] = set()
     for link, (_, bundle) in zip(chain["parts"], bundles, strict=True):
         try:
             frame = read_input(bundle, source, body.options)
         except ValueError as failed:
-            error = f"「{link['id']}」の段の読み方で読めません: {failed}"
+            error = (f"「{link['id']}」の段の読み方で読めません: "
+                     f"{inner(failed)}。")
             break
         if not columns:
             columns = [str(column) for column in frame.columns]
             rows = len(frame)
+        lengths.add(len(frame))
         given.update(str(column) for column in frame.columns)
+    # 段ごとの読み方で読んだ行の数が違えば, 推論 (predict_chain) と同じく
+    # 止まるので, 読めないとする
+    if error is None and len(lengths) > 1:
+        error = (
+            "段ごとの読み方でファイルを読むと行の数が違います。"
+            "各段の推論パッケージの読み込みの設定を確かめてください。"
+        )
     missing = [] if error else [
         need["column"] for need in needs if need["column"] not in given
     ]

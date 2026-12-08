@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 
 import type { Chain, ChainReading } from '../../api/types'
@@ -98,6 +98,17 @@ describe('段をつないで推論する画面', () => {
     })
     expect(await screen.findByText('学習のときと同じ読み方で読めます (5 行)。')).toBeInTheDocument()
     expect(run).toBeEnabled()
+
+    // ファイルを替えた直後は, 確認が終わるまで押せない
+    fireEvent.change(screen.getByLabelText(/推論するデータ/), {
+      target: { value: '/data/latest2.csv' },
+    })
+    expect(run).toBeDisabled()
+    await waitFor(() => expect(run).toBeEnabled())
+    fireEvent.change(screen.getByLabelText(/推論するデータ/), {
+      target: { value: '/data/latest.csv' },
+    })
+    await waitFor(() => expect(run).toBeEnabled())
     fireEvent.click(run)
     expect(await screen.findByText('結果の画面')).toBeInTheDocument()
     expect(predictChain).toHaveBeenCalledWith('c0ffee000001', {

@@ -5,7 +5,7 @@ import { useEffect, useId, useMemo, useState } from 'react'
 import { useApi } from '../../api/client'
 import type { ChainReading, ShapeOptions } from '../../api/types'
 import { Button, ErrorBox, Spinner } from '../../components/common'
-import { initialDraft, optionsOf, suggestedDraft, type ReadingDraft } from '../../lib/reading'
+import { initialDraft, optionsOf, type ReadingDraft } from '../../lib/reading'
 import { useDebounced } from '../../lib/useDebounced'
 
 /** 読めるかの結果の文 (読めない理由か, 無い列か, 読めた列と行の数) */
@@ -16,7 +16,7 @@ function CheckNote({ reading }: { reading: ChainReading }) {
   if (reading.missing.length > 0) {
     return (
       <p className="text-sm text-warning-text">
-        {`モデルが使う列のうち、まだ無い列があります: ${reading.missing.join('、')}。下の表の「推論で使う名前」で、ファイルのどの列かを選んでください。`}
+        {`モデルが使う列のうち、ファイルに無い列があります: ${reading.missing.join('、')}。下の表で、その列にあたるファイルの列を探し、その行の「推論で使う名前」に同じ名前 (${reading.missing[0]} など) を入れてください。`}
       </p>
     )
   }
@@ -33,7 +33,7 @@ function RawRows({ rows, draft }: { rows: string[][]; draft: ReadingDraft }) {
   const start = Number.parseInt(draft.dataStart, 10)
   return (
     <div className="max-h-64 overflow-auto rounded-lg border border-line">
-      <table className="text-xs">
+      <table className="text-xs" aria-label="ファイルの先頭の行">
         <tbody>
           {rows.map((cells, index) => {
             const line = index + 1
@@ -68,17 +68,18 @@ function RawRows({ rows, draft }: { rows: string[][]; draft: ReadingDraft }) {
 /** 読み方を決める欄 (行の番号, 使う列, 推論で使う名前) */
 function ReadingEditor({
   reading,
+  shape,
   draft,
   onChange,
   check,
 }: {
   reading: ChainReading
+  shape: NonNullable<ChainReading['shape']>
   draft: ReadingDraft
   onChange: (draft: ReadingDraft) => void
-  check: { data?: ChainReading; error: Error | null; isFetching: boolean }
+  check: { data?: ChainReading; error: Error | null; checking: boolean }
 }) {
   const id = useId()
-  const shape = reading.shape!
   const needs = reading.needs.map((need) => need.column)
   const named = new Set(
     Object.values(draft.columns)
@@ -90,7 +91,7 @@ function ReadingEditor({
       ...draft,
       columns: {
         ...draft.columns,
-        [position]: { ...draft.columns[position]!, ...value },
+        [position]: { use: false, name: '', ...draft.columns[position], ...value },
       },
     })
   return (
@@ -128,14 +129,14 @@ function ReadingEditor({
             <span key={column}>
               {index > 0 && '、'}
               <span className={named.has(column) ? 'text-good-text' : 'text-warning-text'}>
-                {named.has(column) ? column : `${column} (まだ無い)`}
+                {named.has(column) ? column : `${column} (ファイルに無い)`}
               </span>
             </span>
           ))}
         </p>
       )}
       <div className="max-h-96 overflow-auto rounded-lg border border-line">
-        <table className="w-full text-sm">
+        <table className="w-full text-sm" aria-label="ファイルの列と推論で使う名前">
           <thead className="sticky top-0 z-10 bg-surface-2 text-xs">
             <tr>
               <th scope="col" className="px-2 py-1 text-left">
@@ -145,7 +146,7 @@ function ReadingEditor({
                 列
               </th>
               <th scope="col" className="px-2 py-1 text-left">
-                列の名前の行
+                ファイルの列の名前
               </th>
               <th scope="col" className="px-2 py-1 text-left">
                 補足
@@ -168,7 +169,7 @@ function ReadingEditor({
                     <input
                       type="checkbox"
                       checked={value.use}
-                      aria-label={`${label}を使う`}
+                      aria-label={`${label} (${column.header || '名前なし'}) を使う`}
                       onChange={(event) =>
                         setColumn(column.position, { use: event.target.checked })
                       }
@@ -183,7 +184,7 @@ function ReadingEditor({
                       list={`${id}-needs`}
                       value={value.name}
                       disabled={!value.use}
-                      aria-label={`${label}の推論で使う名前`}
+                      aria-label={`${label} (${column.header || '名前なし'}) の推論で使う名前`}
                       onChange={(event) => setColumn(column.position, { name: event.target.value })}
                       className="h-7 w-44 rounded-md border border-line bg-surface px-2 text-sm disabled:opacity-50"
                     />
@@ -200,16 +201,16 @@ function ReadingEditor({
         </datalist>
       </div>
       <div role="status">
-        {check.isFetching && !check.data && <Spinner label="読めるかを確認しています" />}
+        {check.checking && <p className="text-sm text-ink-2">読み方を確認しています。</p>}
         {check.error && <ErrorBox error={check.error} live={false} />}
-        {check.data && <CheckNote reading={check.data} />}
+        {!check.checking && check.data && <CheckNote reading={check.data} />}
       </div>
     </div>
   )
 }
 
 /**
- * 読み方の欄の中身. 読めないか列が足りなければ, 欄を開いておく. 欄を開いている間は,
+ * 読み方の欄の中身. 読めないとき, または列が足りないときは, 欄を開いておく. 欄を開いている間は,
  * 決めた読み方を onOptions で返す (閉じていれば undefined で, 学習のときの読み方のまま)
  */
 function ReadingBody({
@@ -238,12 +239,18 @@ function ReadingBody({
     enabled: asked !== undefined,
     placeholderData: (before) => before,
   })
-  const fits = Boolean(check.data && !check.data.error && check.data.missing.length === 0)
+  // 確認が返るまで (欄を変えて待つ間と, 前の結果を出している間) は, 前の結果で読めるとしない
+  const checking = options !== undefined && (asked !== options || check.isFetching)
+  const fits = Boolean(
+    !checking &&
+    !check.isPlaceholderData &&
+    check.data &&
+    !check.data.error &&
+    check.data.missing.length === 0,
+  )
   useEffect(() => {
-    onOptions(options, options === undefined || (fits && asked === options))
-  }, [options, fits, asked, onOptions])
-  // 欄が無くなったら, 学習のときの読み方に戻す
-  useEffect(() => () => onOptions(undefined, true), [onOptions])
+    onOptions(options, options === undefined || fits)
+  }, [options, fits, onOptions])
 
   if (!editing || !draft || !reading.shape) {
     return (
@@ -253,7 +260,7 @@ function ReadingBody({
             <CheckNote reading={reading} />
             {!reading.shape && (
               <p className="mt-1 text-sm text-ink-2">
-                このファイルは、画面で読み方を決められる形 (CSV など) ではありません。
+                このファイルは、画面で読み方を決められません。学習のときと同じ形のファイルを選んでください。
               </p>
             )}
           </>
@@ -270,20 +277,30 @@ function ReadingBody({
       </div>
     )
   }
+  const reason = reading.error
+    ?.replace(/^「[^」]*」の段の読み方で読めません: /, '')
+    // この欄が「読み方を決める」なので, そこへ案内する ML-EDA の文は除く
+    .replace(/「読み方を決める」で[^。]*。/, '')
   return (
     <>
-      {reading.error ? (
+      {reason != null ? (
         <p className="mt-2 text-sm text-ink-2">
-          {`学習のときの読み方では読めません。${reading.error.replace(/^「[^」]*」の段の読み方で読めません: /, '')}下の欄に、このファイルから作った読み方の案を入れました。使う列と名前を確かめてから推論してください。`}
+          {`学習のときの読み方では読めません。${reason}下の欄に、このファイルから作った読み方の案を入れました。使う列と名前を確認してから推論してください。`}
         </p>
       ) : (
         <p className="mt-2 text-sm text-ink-2">
           このファイルの読み方を決めてください。推論にはこの読み方を使います。
         </p>
       )}
-      <ReadingEditor reading={reading} draft={draft} onChange={setDraft} check={check} />
+      <ReadingEditor
+        reading={reading}
+        shape={reading.shape}
+        draft={draft}
+        onChange={setDraft}
+        check={{ data: check.data, error: check.error, checking }}
+      />
       <div className="mt-3 flex flex-wrap gap-2">
-        <Button onClick={() => setDraft(suggestedDraft(reading))}>ファイルから案を作る</Button>
+        <Button onClick={() => setDraft(initialDraft(reading, true))}>ファイルから案を作る</Button>
         <Button
           variant="ghost"
           onClick={() => {
@@ -299,8 +316,9 @@ function ReadingBody({
 }
 
 /**
- * 推論するファイルの読み方. 学習のときの読み方で読めるかを確かめ, 読めないか列が
- * 足りなければ, 読み方を決める欄を開く
+ * 推論するファイルの読み方. 学習のときの読み方で読めるかを確認し, 読めないとき, または列が
+ * 足りないときは, 読み方を決める欄を開く. ファイルを打っている間と確認している間は, 推論の
+ * ボタンを押せないようにする (前のファイルの読み方を新しいファイルに渡さないため)
  */
 export function ReadingPanel({
   problem,
@@ -320,20 +338,27 @@ export function ReadingPanel({
     queryFn: () => api.chainReading(problem, { bundles, source: file }),
     enabled: file !== '',
   })
-  if (file === '') return null
+  // 欄の中身を出すのは, 打ち終えたファイルを確認し終えたときだけ
+  const pending = source.trim() !== file || (file !== '' && base.isPending)
+  const shown = !pending && base.data != null
+  useEffect(() => {
+    // 欄の中身が無い間は, 学習のときの読み方のまま (確認の途中なら押せない)
+    if (!shown) onOptions(undefined, !pending)
+  }, [shown, pending, onOptions])
+  if (file === '' && !pending) return null
   return (
     <div className="mt-4 rounded-lg border border-line p-4">
       <h3 className="text-[15px] font-bold">読み方を決める</h3>
-      {base.isPending && <Spinner label="ファイルを確認しています" />}
-      {base.error && <ErrorBox error={base.error} live={false} />}
-      {base.data && (
-        // ファイルか段の推論パッケージが替わったら, 欄を作り直す
+      {pending && <Spinner label="ファイルを確認しています" />}
+      {!pending && base.error && <ErrorBox error={base.error} live={false} />}
+      {shown && (
+        // ファイルか段の推論パッケージが変わったら, 欄を作り直す
         <ReadingBody
-          key={base.dataUpdatedAt}
+          key={`${file}\n${JSON.stringify(bundles)}`}
           problem={problem}
           bundles={bundles}
           file={file}
-          reading={base.data}
+          reading={base.data!}
           onOptions={onOptions}
         />
       )}

@@ -14,30 +14,33 @@ function sameText(text: string): string {
 }
 
 /**
- * 初めの欄の値を作る. 学習のときの読み方で読めれば, その読み方 (表に整える設定があれば).
- * 読めなければ, ファイルからの案に, 学習のときの列の名前の行の文字列が同じ列の名前を付ける
- * (項目が足されて列がずれても, 同じ項目に同じ名前を付けるため. 位置では当てない)
+ * 初めの欄の値を作る. 学習のときの読み方で読めて, 表に整える設定の記録があれば, その設定にする.
+ * それ以外 (と fromFile が真のとき) は, ファイルからの案にする. 案の列のうち, 列の名前の行の
+ * 文字列が学習のときと同じ列に, 学習のときの名前を付ける (項目が足されて列がずれても, 同じ
+ * 項目に同じ名前を付けるため. 位置では当てない. 空の文字列では当てず, 1 つの名前は 1 回だけ使う)
  */
-export function initialDraft(reading: ChainReading): ReadingDraft | null {
+export function initialDraft(reading: ChainReading, fromFile = false): ReadingDraft | null {
   const shape = reading.shape
   if (!shape) return null
   const recorded = reading.recorded
   const fromRecord = recorded.header_row != null || (recorded.columns?.length ?? 0) > 0
-  if (fromRecord && !reading.error) return draftOf(recorded, shape.columns)
+  if (fromRecord && !reading.error && !fromFile) return draftOf(recorded, shape.columns)
   const draft = draftOf(shape.options, shape.columns)
   const headers = recorded.headers ?? []
   const names = recorded.names ?? []
+  const taken = new Set<number>()
   for (const column of shape.columns) {
-    const index = headers.findIndex((header) => sameText(header) === sameText(column.header))
     const value = draft.columns[column.position]
-    if (index >= 0 && names[index] && value?.use) value.name = names[index]
+    const text = sameText(column.header)
+    if (!value?.use || text === '') continue
+    const index = headers.findIndex(
+      (header, at) => !taken.has(at) && names[at] && sameText(header) === text,
+    )
+    if (index < 0) continue
+    taken.add(index)
+    value.name = names[index]!
   }
   return draft
-}
-
-/** ファイルからの案の欄の値 (学習のときの列の名前の行の文字列が同じ列には, その名前) */
-export function suggestedDraft(reading: ChainReading): ReadingDraft | null {
-  return initialDraft({ ...reading, error: reading.error ?? 'ファイルからの案' })
 }
 
 /** 読み方の設定を欄の値にする (行の番号は 1 から, 名前の無い列はファイルの列の名前) */
