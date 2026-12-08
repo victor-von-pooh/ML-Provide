@@ -1795,3 +1795,45 @@ export interface ChainDetail {
     total: number
   }[]
 }
+
+/** ML-EDA の表に整える設定 (推論するファイルの読み方) */
+export interface ShapeOptions {
+  header_row?: number | null
+  data_start?: number | null
+  columns?: number[]
+  names?: string[]
+  headers?: string[]
+  /** 表に整える設定と一緒には使えないので, 画面で決めた読み方では null */
+  header?: null
+}
+
+/** 推論するファイルの列ごとの見本 (ML-EDA の suggest_shape の columns) */
+export interface ShapeColumn {
+  position: number
+  header: string
+  note: string
+  values: string[]
+  used: boolean
+}
+
+/** 推論するファイルを読めるかと, 読み方の案 */
+export interface ChainReading {
+  /** 1 段目の学習のときの表に整える設定 (無ければ空) */
+  recorded: ShapeOptions
+  /** 生の行と読み方の案 (表として読めないファイルは null) */
+  shape: {
+    rows: string[][]
+    options: ShapeOptions
+    columns: ShapeColumn[]
+    needed: boolean
+  } | null
+  /** ファイルに要る列と, その列を使う段 */
+  needs: { column: string; parts: string[] }[]
+  /** 読めない理由 (読めれば null) */
+  error: string | null
+  /** 1 段目の読み方で読んだ列の名前 */
+  columns: string[]
+  rows: number
+  /** 要る列のうち, 読んだ列に無いもの */
+  missing: string[]
+}

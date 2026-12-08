@@ -23,6 +23,7 @@ from ml_provide.prices import router as price_router
 from ml_provide.problems import router as problem_router
 from ml_provide.procedures import configured_modules, load_modules
 from ml_provide.progress import router as progress_router
+from ml_provide.readings import router as reading_router
 from ml_provide.reviews import router as review_router
 from ml_provide.searches import router as search_router
 from ml_provide.settings import get_data_dir, get_problems_dir
@@ -55,7 +56,8 @@ VERSION = "0.1.0"
 ROUTERS = [
     router, problem_router, experiment_router, dataset_router,
     policy_router, policy_result_router, review_router, treated_router,
-    price_router, demand_router, search_router, progress_router, chain_router
+    price_router, demand_router, search_router, progress_router, chain_router,
+    reading_router
 ]
 
 

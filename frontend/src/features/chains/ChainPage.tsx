@@ -1,15 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Play } from 'lucide-react'
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 
 import { useApi } from '../../api/client'
-import type { Chain, ChainPart } from '../../api/types'
+import type { Chain, ChainPart, ShapeOptions } from '../../api/types'
 import { PathField } from '../../components/PathPicker'
 import { Button, Card, ErrorBox, PageHeader } from '../../components/common'
 import { Crumbs, PageStatus } from '../../components/ui'
 import { inputsText } from '../../lib/chain'
 import { useStage } from '../../lib/stage'
+import { ReadingPanel } from './ReadingPanel'
 
 /** 1 つの段の推論パッケージを選ぶ欄 */
 function PartCard({
@@ -83,8 +84,21 @@ function ChainForm({ chain }: { chain: Chain }) {
     Object.fromEntries(chain.parts.map((part) => [part.id, part.selected ?? ''])),
   )
   const [source, setSource] = useState('')
+  // 画面で決めた読み方 (欄を閉じていれば undefined で, 学習のときの読み方のまま)
+  const [reading, setReading] = useState<{ options?: ShapeOptions; ready: boolean }>({
+    ready: true,
+  })
+  const onOptions = useCallback(
+    (options: ShapeOptions | undefined, ready: boolean) => setReading({ options, ready }),
+    [],
+  )
   const run = useMutation({
-    mutationFn: () => api.predictChain(chain.id, { bundles: chosen, source: source.trim() }),
+    mutationFn: () =>
+      api.predictChain(chain.id, {
+        bundles: chosen,
+        source: source.trim(),
+        ...(reading.options ? { options: reading.options } : {}),
+      }),
     onSuccess: (result) => {
       client.invalidateQueries({ queryKey: ['results'] })
       client.invalidateQueries({ queryKey: ['progress'] })
@@ -93,7 +107,7 @@ function ChainForm({ chain }: { chain: Chain }) {
     },
   })
   const missing = chain.parts.filter((part) => !chosen[part.id])
-  const ready = missing.length === 0 && source.trim() !== ''
+  const ready = missing.length === 0 && source.trim() !== '' && reading.ready
   return (
     <div className="flex flex-col gap-4">
       <p className="text-[15px]">
@@ -116,6 +130,9 @@ function ChainForm({ chain }: { chain: Chain }) {
           onChange={setSource}
           pickFiles
         />
+        {missing.length === 0 && (
+          <ReadingPanel problem={chain.id} bundles={chosen} source={source} onOptions={onOptions} />
+        )}
         {missing.length > 0 && (
           <p className="mt-2 text-xs text-ink-3">
             {`推論パッケージを選んでいない段があります: ${missing.map((part) => `「${part.id}」`).join('、')}。`}

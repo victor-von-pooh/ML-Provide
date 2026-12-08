@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 from ml_eda import export_dataset, load_data
 from ml_modelcontrol import build_model
 from test_api import client, linear_spec  # noqa: F401
+from test_chains import PROBLEM_ID, chained  # noqa: F401
 
 from ml_provide import reasons
 
@@ -195,3 +196,149 @@ def test_reading_error_keeps_reason(
     message = str(caught.value)
     assert message.startswith("列の名前の行の左から 4 列目は「日照時間」で、")
     assert "「値 b」" in message and message.endswith("。")
+
+
+def write_chain_raw(path: Path, csv: Path) -> Path:
+    """
+    段に分けた問題の表を, 先頭に説明の行と補足の行がある形で書く関数
+
+    Parameters
+    ----------
+    path: Path
+        書くファイル
+    csv: Path
+        段に分けた問題の表 (a, b, c, rain, label)
+
+    Returns
+    ----------
+    path: Path
+        書いたファイル (列の名前は日本語. 品質情報の列が間に入る)
+    """
+    frame = pd.read_csv(csv)
+    lines = [
+        "ダウンロードした時刻：2026/12/08 21:29:38",
+        "",
+        "値 a,値 b,値 b,値 c",
+        ",,品質情報,",
+    ]
+    for _, row in frame.iterrows():
+        lines.append(f"{row['a']},{row['b']},8,{row['c']}")
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+    return path
+
+
+def test_chain_reading(
+    client: TestClient, chained: dict[str, Any],  # noqa: F811
+    tmp_path: Path
+) -> None:
+    """
+    段をつなぐ推論で, ファイルの読み方の案と, 変えた読み方で読めるかを
+    返し, 変えた読み方で推論できることを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    chained: dict[str, Any]
+        段に分けた問題と段ごとの推論パッケージ
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    raw = write_chain_raw(tmp_path / "raw.csv", chained["csv"])
+    bundles = {"天気": chained["weather"], "傘": chained["umbrella"]}
+    url = f"/api/chains/{PROBLEM_ID}/reading"
+
+    # 学習のときの読み方では読めない. 理由と, ファイルから作った案を返す
+    first = client.post(url, json={"bundles": bundles, "source": str(raw)})
+    assert first.status_code == 200, first.text
+    reading = first.json()
+    assert reading["recorded"] == {}
+    assert reading["error"].startswith("「天気」の段の読み方で読めません: ")
+    assert reading["needs"] == [
+        {"column": "a", "parts": ["天気"]},
+        {"column": "b", "parts": ["天気"]},
+        {"column": "c", "parts": ["傘"]},
+    ]
+    suggested = reading["shape"]["options"]
+    assert suggested["header_row"] == 2 and suggested["data_start"] == 4
+    assert suggested["columns"] == [0, 1, 3]
+
+    # 読み方を渡さずに推論すると, 読めない理由が画面に届く (400 の文)
+    refused = client.post(f"/api/chains/{PROBLEM_ID}/predict", json={
+        "bundles": bundles, "source": str(raw),
+    })
+    assert refused.status_code == 400
+    assert refused.json()["detail"].startswith(
+        "「天気」の段でファイルを読めません: raw.csv を表として読めません。"
+    )
+    assert "推論したときの読み込みの設定" not in refused.json()["detail"]
+
+    # 案の列に, モデルが使う名前を付けて読む. 名前が足りなければ無い列を返す
+    options = {"header_row": 2, "data_start": 4, "columns": [0, 1, 3],
+               "names": ["a", "b", "値 c"], "headers": [], "header": None}
+    short = client.post(url, json={
+        "bundles": bundles, "source": str(raw), "options": options,
+    }).json()
+    assert short["error"] is None and short["missing"] == ["c"]
+    options["names"] = ["a", "b", "c"]
+    fit = client.post(url, json={
+        "bundles": bundles, "source": str(raw), "options": options,
+    }).json()
+    assert fit["error"] is None and fit["missing"] == []
+    assert fit["columns"] == ["a", "b", "c"] and fit["rows"] == 40
+
+    # 変えた読み方で推論し, 結果にその読み方を残す
+    done = client.post(f"/api/chains/{PROBLEM_ID}/predict", json={
+        "bundles": bundles, "source": str(raw), "options": options,
+    })
+    assert done.status_code == 201, done.text
+    result = done.json()
+    assert result["summary"]["rows"] == 40
+    meta = yaml.safe_load(
+        (tmp_path / "home" / "results" / result["id"] / "result.yaml")
+        .read_text(encoding="utf-8")
+    )
+    assert meta["options"] == options
+
+
+def test_overlay_on_recorded_reading(
+    tmp_path: Path, client: TestClient  # noqa: F811
+) -> None:
+    """
+    学習のときに読み方を決めた推論パッケージに, 画面で決め直した読み方を
+    重ねると, 学習のときの列の名前の行と比べずに読み, 作る列は学習のとき
+    のまま作ることを確認する関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        一時ディレクトリ
+    client: TestClient
+        クライアント
+
+    Returns
+    ----------
+    None
+    """
+    bundle_id = raw_bundle(client, tmp_path / "project")
+    entry = client.get(f"/api/bundles/{bundle_id}").json()
+    bundle = ml_inference.load_bundle(entry["path"])
+
+    # 項目が足されて列がずれたファイルを, ずれた後の位置で読む
+    shifted = write_raw(tmp_path / "shifted.csv", 5, extra=True)
+    options = {"header_row": 3, "data_start": 6, "columns": [0, 1, 4, 6],
+               "names": ["date", "a", "b", "rain"], "headers": [],
+               "header": None}
+    frame = reasons.read_input(bundle, shifted, options)
+    assert list(frame.columns) == ["date", "a", "b", "rain", "label"]
+    cells = [line.split(",") for line in
+             shifted.read_text(encoding="cp932").splitlines()[6:]]
+    assert frame["b"].tolist() == [float(row[4]) for row in cells]
+    assert frame["label"].tolist() == [
+        "要る" if float(row[6]) >= 1 else "要らない" for row in cells
+    ]
