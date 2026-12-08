@@ -168,7 +168,7 @@ def test_reading_follows_training(
     assert result["summary"]["rows"] == 5
 
 
-def test_reading_error_reaches_screen(
+def test_reading_error_keeps_reason(
     tmp_path: Path, client: TestClient  # noqa: F811
 ) -> None:
     """

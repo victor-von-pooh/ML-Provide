@@ -7,7 +7,7 @@ import ml_inference
 import numpy as np
 import pandas as pd
 
-# ひらがな. 読み込みのエラーの文が利用者に向けた文かを見分けるため (英語
+# ひらがな. 読み込みのエラーの文がユーザー向けの文かを見分けるため (英語
 # の例外の文も, ファイルの列の名前の漢字やカタカナを含むことがある)
 HIRAGANA = re.compile(r"[\u3041-\u309f]")
 
@@ -47,7 +47,7 @@ def uses_lag(bundle: ml_inference.Bundle) -> bool:
 
 def user_reason(error: Optional[BaseException]) -> Optional[str]:
     """
-    読み込みのエラーが利用者に向けた日本語の文なら, その文を返す関数
+    読み込みのエラーがユーザー向けの日本語の文なら, その文を返す関数
 
     ML-EDA の読み込みは, 読めない理由と直し方を画面の文 (ひらがなを含み,
     「。」で閉じる) で書いた ValueError を出す. pandas などの英語の例外は
@@ -61,7 +61,7 @@ def user_reason(error: Optional[BaseException]) -> Optional[str]:
     Returns
     ----------
     reason: Optional[str]
-        利用者に向けた文 (そうでなければ None)
+        ユーザー向けの文 (そうでなければ None)
     """
     if not isinstance(error, ValueError):
         return None

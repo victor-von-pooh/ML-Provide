@@ -917,8 +917,16 @@ def test_read_input_errors(
         reasons.read_input(None, path, None)  # type: ignore[arg-type]
     assert str(caught.value) == reason
 
+    # 末尾の空白と改行は除いて出す
+    fail_with(ValueError(f"{reason}\n "))
+    with pytest.raises(ValueError) as caught:
+        reasons.read_input(None, path, None)  # type: ignore[arg-type]
+    assert str(caught.value) == reason
+
     # 英語の文 (列の名前の漢字を含んでも) と, 値の例外でないものは出さない
+    # 「。」で閉じない日本語の文 (ユーザー向けの文の形でない) も出さない
     for cause in (ValueError("Usecols do not match columns: ['気温']"),
+                  ValueError("列の名前が違います"),
                   KeyError("列の名前が違います。")):
         fail_with(cause)
         with pytest.raises(ValueError) as caught:
