@@ -348,14 +348,20 @@ def test_brief_boundaries() -> None:
     # 行動が必要だった日が 0 日はまだ判断できず, 1 日なら損で決める
     assert verdict(triage(30, 0, 0.0)) == "unknown"
     assert verdict(triage(30, 1, 0.0)) == "reliable"
-    # 損が 0 でなく基準と同じなら, 失敗と言い切らない
+    # 損が基準と同じなら, 0 でも 0 でなくても判断しない
+    rainy = {"rows": 30, "pending": 0, "missing": 0,
+             "outcomes": {"hit": 30, "miss": 0, "false_alarm": 0, "pass": 0},
+             "loss": {"actual": 0.0, "always": 0.0, "never": 150.0}}
+    assert verdict(rainy) == "unknown"
+    brief = brief_of({**TRIAGE, "ahead_tally": rainy, "check": None})
+    assert brief is not None and "どちらも損が無い" in brief["reason"]
     same = triage(30, 1, 5.0)
     assert verdict(same) == "unknown"
     brief = brief_of({**TRIAGE, "ahead_tally": same, "check": None})
     assert brief is not None and brief["next"].startswith("基準と差が無いので")
 
-    # 意思決定の無い分類: 全て当たって基準も 100% なら当てになる.
-    # 基準と同じで全ては当たらないなら, まだ判断できない
+    # 意思決定の無い分類: 基準と同じ正解率なら, 全て当たってもまだ判断
+    # できない. 基準より上なら当てになる
     plain: dict[str, Any] = {
         key: value for key, value in TRIAGE.items()
         if key not in ("decision", "problem_terms")
@@ -364,16 +370,23 @@ def test_brief_boundaries() -> None:
               "loss": None}
     full = {"metric": "accuracy", "value": 1.0, "baseline": 1.0,
             "baseline_label": "0", "rows": 30}
-    assert verdict(counts, full, plain) == "reliable"
+    assert verdict(counts, full, plain) == "unknown"
+    brief = brief_of({**plain, "ahead_tally": counts, "check": full})
+    assert brief is not None
+    assert "と同じく全て当たったので、差が無い。" in brief["reason"]
+    assert verdict(counts, {**full, "baseline": 0.9}, plain) == "reliable"
     half = {**full, "value": 0.5, "baseline": 0.5}
     assert verdict(counts, half, plain) == "unknown"
     assert verdict(counts, {**half, "value": 0.4}, plain) == "unreliable"
     assert verdict({**counts, "rows": 29}, full, plain) == "unknown"
 
-    # 量: ずれも基準も 0 なら当てになる. 0 でなく同じならまだ判断できない
+    # 量: ずれが基準と同じなら, 0 でもまだ判断できない
     amount = {**plain, "task": "regression"}
     zero = {"metric": "mae", "value": 0.0, "baseline": 0.0,
             "baseline_label": None, "rows": 30}
-    assert verdict(counts, zero, amount) == "reliable"
+    assert verdict(counts, zero, amount) == "unknown"
+    brief = brief_of({**amount, "ahead_tally": counts, "check": zero})
+    assert brief is not None
+    assert "と同じくずれが無いので、差が無い。" in brief["reason"]
     assert verdict(counts, {**zero, "value": 1.5, "baseline": 1.5},
                    amount) == "unknown"

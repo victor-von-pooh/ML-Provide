@@ -1528,8 +1528,8 @@ def ahead_check_lines(
         base = f"いつも同じ答えを選ぶ場合 ({point_percent(baseline)})"
         better = None if value == baseline else value > baseline
         compare = (
-            f"{base} と同じだが、全て当たった。" if better is None
-            and value == 1
+            f"{base} と同じく全て当たったので、差が無い。"
+            if better is None and value == 1
             else f"{base} と同じなので、差が無い。" if better is None
             else f"{base} よりよく当たる。" if better
             else f"{base} より当たらない。"
@@ -1539,8 +1539,8 @@ def ahead_check_lines(
         base = f"いつも平均を答える場合 ({two_text(baseline)})"
         better = None if value == baseline else value < baseline
         compare = (
-            f"{base} と同じだが、ずれは無い。" if better is None
-            and value == 0
+            f"{base} と同じくずれが無いので、差が無い。"
+            if better is None and value == 0
             else f"{base} と同じずれなので、差が無い。"
             if better is None
             else f"{base} よりずれが小さい。" if better
@@ -1649,16 +1649,17 @@ def ahead_brief(
         best, how = (always, verb) if always <= never else (never, negative)
         side = (
             "答えの方が損が小さい" if actual < best
-            else "答えの方が損が大きい" if actual > best else "損は同じ"
+            else "答えの方が損が大きい" if actual > best
+            else "どちらも損が無い" if actual == 0 else "損は同じ"
         )
         core = (
             f"答え合わせできた {count_text(rows)} {unit}で損を数えると、"
             f"この答えは {value_text(actual)}、いつも{how}場合は "
             f"{value_text(best)} で、{side}。"
         )
-        # 損が 0 なら, 基準と同じでも当てになるとする. 損が 0 でなく
-        # 基準と同じなら, 差が無いので失敗と言い切らない
-        reliable = actual == 0 or actual < best
+        # 基準と同じ損なら, 損が 0 でも差が無いので判断しない (いつも同
+        # じ答えで済む期間では, 当てになるとも失敗とも言えないため)
+        reliable = actual < best
         small = small or (
             None if reliable or actual > best else "基準と損の差が無い"
         )
@@ -1693,14 +1694,10 @@ def ahead_brief(
         "見逃しと空振りの損が行ごとに違うので、損でなく正解率で判定した。"
         if outcomes else ""
     )
-    # 基準と同じ値は, 全て当たった (ずれが無い) なら当てになるとする.
-    # それ以外は, 差が無いので失敗と言い切らない (損が 0 のときと同じ)
-    perfect = float(check["value"]) == (
-        1.0 if check.get("metric") == "accuracy" else 0.0
-    )
+    # 基準と同じ値は, 全て当たっても差が無いので判断しない (いつも同じ
+    # 答えで済む期間では, 当てになるとも失敗とも言えないため)
     if better is None:
-        better = True if perfect else None
-        small = small or (None if perfect else "基準と差が無い")
+        small = small or "基準と差が無い"
     verdict = "unknown" if small else (
         "reliable" if better else "unreliable"
     )
