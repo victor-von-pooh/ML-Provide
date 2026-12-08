@@ -58,6 +58,9 @@ class ChainPredict(BaseModel):
     # 段の名前から一式の id
     bundles: dict[str, str] = Field(default_factory=dict)
     source: Optional[str] = Field(default=None, max_length=4096)
+    # 学習のときの読み方に重ねる読み方 (画面の「ファイルの読み方」で変えた
+    # とき. 無ければ段ごとの学習のときの読み方のまま)
+    options: Optional[dict[str, Any]] = None
 
 
 def chain_problem(
@@ -632,7 +635,7 @@ def predict_chain(
     problem_id: str
         問題の識別子
     body: ChainPredict
-        段ごとの一式の id と, 推論するファイルの場所
+        段ごとの一式の id, 推論するファイルの場所, 重ねる読み方
 
     Returns
     ----------
@@ -657,7 +660,7 @@ def predict_chain(
     for link, (_, bundle) in zip(chain["parts"], bundles, strict=True):
         # 段ごとに, その段の一式の学習のときの読み方で読む
         try:
-            frames.append(read_input(bundle, source, None))
+            frames.append(read_input(bundle, source, body.options))
         except ValueError as error:
             raise HTTPException(
                 400, f"「{link['id']}」の段でファイルを読めません: {inner(error)}。"
@@ -713,7 +716,8 @@ def predict_chain(
     rule = chain_rule(chain, bundles, results)
     view = save_result(
         request, str(bundles[-1][0]["id"]), bundles[-1][1], final,
-        described=str(source), source=source, forecast=False, options=None,
+        described=str(source), source=source, forecast=False,
+        options=body.options,
         ranked={}, ranking=None, ids=None, warned=warned,
         extra={
             "chain": meta, "ahead": rule,
