@@ -139,7 +139,7 @@ def test_group_bundle(
         "列の特徴をそのまま k-means で分けたグループ"
     )
     assert result["sentences"][0] == (
-        "16 行のうち 15 行を 3 個のグループに割り当てた (1 行は割り当てられず)"
+        "16 行のうち 15 行を 3 個のグループに割り当てた (1 行は割り当てられず)。"
     )
     assert "学習のグループの安定性" in result["sentences"][2]
     assert result["overall_count"] == len(result["sentences"])

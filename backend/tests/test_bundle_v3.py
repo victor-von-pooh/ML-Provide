@@ -315,7 +315,7 @@ def test_vector_bundle(tmp_path: Path, client: TestClient) -> None:
     assert result["output_form"] == "vector" and result["role"] == "group"
     assert result["format_version"] == 2
     assert result["summary"] == {"rows": 6, "predicted": 5, "skipped": 1}
-    assert result["sentences"] == ["6 件のうち 5 件を推論 (1 件は推論できず)"]
+    assert result["sentences"] == ["6 件のうち 5 件を推論 (1 件は推論できず)。"]
     assert result["rules"] == {}
     assert result["artifacts"]["form"] == "vector"
     assert "artifact" in result["columns"]
@@ -408,7 +408,7 @@ def test_mask_bundle(tmp_path: Path, client: TestClient) -> None:
     result = response.json()
     assert result["summary"]["predicted"] == 5
     assert "今の判定 の出力" in result["origin_note"]
-    assert result["sentences"] == ["6 件のうち 5 件を推論 (1 件は推論できず)"]
+    assert result["sentences"] == ["6 件のうち 5 件を推論 (1 件は推論できず)。"]
     assert result["overall_count"] == 1
     assert result["target_info"]["origin"] == origin
 

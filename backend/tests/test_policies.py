@@ -153,7 +153,9 @@ def test_act_matches_ml_inference(
         result = response.json()
         expected = case["result"]
         assert result["status"] == expected["status"]
-        assert result["reasons"] == expected["reasons"]
+        assert [r.removesuffix("。") for r in result["reasons"]] == [
+            r.removesuffix("。") for r in expected["reasons"]
+        ]
         action = expected["action"]
         if isinstance(action, dict):
             assert np.allclose(
@@ -520,7 +522,9 @@ def test_batch_csv(client: TestClient, tmp_path: Path) -> None:
     for row, case in zip(rows["rows"], cases, strict=True):
         assert row["status"] == case["result"]["status"]
         assert json.loads(row["action"]) == case["result"]["action"]
-        assert row["reasons"] == " / ".join(case["result"]["reasons"])
+        assert row["reasons"].removesuffix("。").replace("。 / ", " / ") == (
+            " / ".join(case["result"]["reasons"]).removesuffix("。")
+        )
 
     # 一覧から開き直し, 守りの結果で絞る
     listed = client.get("/api/policy-results").json()

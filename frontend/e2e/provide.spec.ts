@@ -320,7 +320,7 @@ test('解約の見本の過去のデータで, 予測誤差を確かめて推論
   await page.getByRole('button', { name: '確認する' }).click()
   const found = page.getByRole('list', { name: '予測誤差の確認の結果' })
   await expect(found).toContainText(
-    /300 行で, 確率と実際に当たった割合のずれは平均 [\d.]+ ポイント/,
+    /300 行で、確率と実際に当たった割合のずれは平均 [\d.]+ ポイント/,
     {
       timeout: 30_000,
     },
@@ -440,7 +440,7 @@ test('日々の売上の見本に問題の設定をつなぐと, 損得, 根拠,
   await expect(guard).toContainText(/達成|未達/)
   await expect(guard).not.toContainText('shortage_rate')
   await expect(replay).toContainText(
-    /ガードレール指標「欠品の率」\(足りなかった行の割合\) は, この方針で [\d.]+ %/,
+    /ガードレール指標「欠品の率」\(足りなかった行の割合\) は、この方針で [\d.]+ %/,
   )
 
   // 外すと一式の既定値に戻る
@@ -1100,7 +1100,7 @@ test('拡散のモデルの実験から, データセットを使わずにノイ
     // 結果の内訳, 表, 種類のカードは「詳しく」の中
     await openMore(page)
     await expect(page.getByText('5 件のうち 5 件を推論')).toBeVisible({ timeout: 30_000 })
-    await expect(page.getByText('件数 5, 種 7')).toBeVisible()
+    await expect(page.getByText('件数 5、種 7')).toBeVisible()
     await expect(page.getByRole('heading', { name: '1 件の出力 (ベクトル)' })).toBeVisible()
     await expect(page.getByLabel('最初の値')).toBeVisible()
   } finally {
@@ -1212,7 +1212,7 @@ test('表の生成の雛形が実験の中に作った表の出力の推論パ�
     // 結果の内訳, 表, 種類のカードは「詳しく」の中
     await openMore(page)
     await expect(page.getByText('6 件のうち 6 件を推論')).toBeVisible({ timeout: 30_000 })
-    await expect(page.getByText('件数 6, 種 2')).toBeVisible()
+    await expect(page.getByText('件数 6、種 2')).toBeVisible()
     await expect(page.getByRole('heading', { name: /^1 件の出力/ })).toHaveCount(0)
     const rows = page.getByRole('table', { name: '作った表 (件ごとの列の値)' })
     await expect(rows.locator('thead th')).toHaveText([
@@ -1278,7 +1278,7 @@ test('ランキングの雛形の実験の中に作ったランキングの推�
 
     // 結果: 利用者の人数の結論, 評価, 利用者ごとの上位 2 件と並べられなかった理由
     await expect(
-      page.getByText('利用者 3 人のうち 2 人に, 上位 2 件のアイテムを並べた (1 人は並べられず)'),
+      page.getByText('利用者 3 人のうち 2 人に、上位 2 件のアイテムを並べた (1 人は並べられず)。'),
     ).toBeVisible({ timeout: 30_000 })
     await expect(page.getByText('Recall@2 (上位 2 件に入った正解の割合)')).toBeVisible()
     await expect(page.getByText('NDCG (上位 2 件の正解の位置で見た並びの良さ)')).toBeVisible()
@@ -1831,7 +1831,7 @@ test('需要の推論パッケージを場所で登録して推論し, 発注の
     await expect(page.getByText(/^水準 τ = 0.9/)).toBeVisible()
     await page.getByRole('button', { name: '推論する' }).click()
     await openMore(page)
-    await expect(page.getByText(/水準 0\.9, 上限 60\)/)).toBeVisible({ timeout: 30_000 })
+    await expect(page.getByText(/水準 0\.9、上限 60\)/)).toBeVisible({ timeout: 30_000 })
     const after = await ordersOf()
     for (const key of Object.keys(before)) expect(after[key]).toBeGreaterThanOrEqual(before[key]!)
     const sum = (orders: Record<string, number>) =>
@@ -1845,7 +1845,7 @@ test('需要の推論パッケージを場所で登録して推論し, 発注の
     await page.getByLabel(/^発注の数の上限/).fill('1')
     await page.getByRole('button', { name: '推論する' }).click()
     await openMore(page)
-    await expect(page.getByText(/水準 0\.9, 上限 1\)/)).toBeVisible({ timeout: 30_000 })
+    await expect(page.getByText(/水準 0\.9、上限 1\)/)).toBeVisible({ timeout: 30_000 })
     const capped = Object.values(after).filter((value) => value > 1).length
     expect(capped).toBeGreaterThan(0)
     await expect(
@@ -1937,7 +1937,7 @@ test('検索の推論パッケージを場所で登録してクエリの写真�
     // 結果の内訳, 表, 種類のカードは「詳しく」の中
     await openMore(page)
     await expect(
-      page.getByText(/^クエリの写真 3 枚のうち 2 枚に, 索引の写真 9 枚から近い順に上位 3 件/),
+      page.getByText(/^クエリの写真 3 枚のうち 2 枚に、索引の写真 9 枚から近い順に上位 3 件/),
     ).toBeVisible({ timeout: 30_000 })
     const list = page.getByRole('list', { name: 'クエリごとの似た写真' })
     await expect(list.getByRole('img', { name: /^1 位の写真 red\// })).toBeVisible()
@@ -2010,7 +2010,7 @@ test('既製の埋め込みのグループ分けの推論パッケージを場�
       page.getByText('7 行のうち 6 行を 3 個のグループに割り当てた (1 行は割り当てられず)'),
     ).toBeVisible()
     await expect(
-      page.getByText(/^学習のグループの安定性 \(種を変えて作り直す, 5 回\)/),
+      page.getByText(/^学習のグループの安定性 \(種を変えて作り直す、5 回\)/),
     ).toBeVisible()
     const summary = page.getByRole('table', {
       name: 'グループの要約 (グループごとの件数、割合、安定性、列の特徴と全体)',

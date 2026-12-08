@@ -34,7 +34,13 @@ describe('既製のモデルの推論パッケージの文', () => {
     expect(licenseAlert(base)).toBeNull()
     expect(
       licenseAlert({ ...base, alert: true, message: 'ライセンス: 不明', source: 'torchvision' }),
-    ).toBe('ライセンス: 不明 (情報: torchvision)')
+    ).toBe('ライセンス: 不明 (情報: torchvision)。')
+    expect(
+      licenseAlert({ ...base, alert: true, message: 'ライセンス: 不明。', source: 'torchvision' }),
+    ).toBe('ライセンス: 不明 (情報: torchvision)。')
+    expect(licenseAlert({ ...base, alert: true, message: 'ライセンス: 不明。' })).toBe(
+      'ライセンス: 不明。',
+    )
     expect(licenseAlert(null)).toMatch(/確かめて/)
     expect(licenseAlert({ ...base, alert: null, status: 'unknown' })).toMatch(/確かめて/)
     expect(licenseAlert({ ...base, alert: null, status: 'commercial' })).toBeNull()
