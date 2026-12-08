@@ -314,3 +314,66 @@ def test_freq_name() -> None:
                                          "7D", "3D")] == [
         "1D", "1D", "1D", "1H", "1W", "3D"
     ]
+
+
+def test_brief_boundaries() -> None:
+    """
+    比べた日が 29 日と 30 日, 行動が必要だった日が 0 日と 1 日, 基準と同じ
+    値の境目で, 判定が変わることを確かめる関数
+
+    Returns
+    ----------
+    None
+    """
+    def verdict(tally: dict[str, Any], check: Any = None,
+                meta: Optional[dict[str, Any]] = None) -> str:
+        """要約の判定"""
+        brief = brief_of({**(meta or TRIAGE), "ahead_tally": tally,
+                          "check": check})
+        assert brief is not None
+        return str(brief["verdict"])
+
+    # 比べた日が 29 日はまだ判断できず, 30 日なら損で決める
+    def triage(rows: int, need: int, actual: float) -> dict[str, Any]:
+        """損で決める答え合わせの数 (見逃しは 1 日)"""
+        outcomes = {"hit": max(need - 1, 0), "miss": min(need, 1),
+                    "false_alarm": 0, "pass": rows - need}
+        return {"rows": rows, "pending": 0, "missing": 0,
+                "outcomes": outcomes,
+                "loss": {"actual": actual, "always": float(rows - need),
+                         "never": 5.0 * need}}
+
+    assert verdict(triage(29, 3, 5.0)) == "unknown"
+    assert verdict(triage(30, 3, 5.0)) == "reliable"
+    # 行動が必要だった日が 0 日はまだ判断できず, 1 日なら損で決める
+    assert verdict(triage(30, 0, 0.0)) == "unknown"
+    assert verdict(triage(30, 1, 0.0)) == "reliable"
+    # 損が 0 でなく基準と同じなら, 失敗と言い切らない
+    same = triage(30, 1, 5.0)
+    assert verdict(same) == "unknown"
+    brief = brief_of({**TRIAGE, "ahead_tally": same, "check": None})
+    assert brief is not None and brief["next"].startswith("基準と差が無いので")
+
+    # 意思決定の無い分類: 全て当たって基準も 100% なら当てになる.
+    # 基準と同じで全ては当たらないなら, まだ判断できない
+    plain: dict[str, Any] = {
+        key: value for key, value in TRIAGE.items()
+        if key not in ("decision", "problem_terms")
+    }
+    counts = {"rows": 30, "pending": 0, "missing": 0, "outcomes": None,
+              "loss": None}
+    full = {"metric": "accuracy", "value": 1.0, "baseline": 1.0,
+            "baseline_label": "0", "rows": 30}
+    assert verdict(counts, full, plain) == "reliable"
+    half = {**full, "value": 0.5, "baseline": 0.5}
+    assert verdict(counts, half, plain) == "unknown"
+    assert verdict(counts, {**half, "value": 0.4}, plain) == "unreliable"
+    assert verdict({**counts, "rows": 29}, full, plain) == "unknown"
+
+    # 量: ずれも基準も 0 なら当てになる. 0 でなく同じならまだ判断できない
+    amount = {**plain, "task": "regression"}
+    zero = {"metric": "mae", "value": 0.0, "baseline": 0.0,
+            "baseline_label": None, "rows": 30}
+    assert verdict(counts, zero, amount) == "reliable"
+    assert verdict(counts, {**zero, "value": 1.5, "baseline": 1.5},
+                   amount) == "unknown"

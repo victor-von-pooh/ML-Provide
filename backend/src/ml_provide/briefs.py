@@ -1528,7 +1528,9 @@ def ahead_check_lines(
         base = f"いつも同じ答えを選ぶ場合 ({point_percent(baseline)})"
         better = None if value == baseline else value > baseline
         compare = (
-            f"{base} と同じなので、当てにしてよい差が無い。" if better is None
+            f"{base} と同じだが、全て当たった。" if better is None
+            and value == 1
+            else f"{base} と同じなので、差が無い。" if better is None
             else f"{base} よりよく当たる。" if better
             else f"{base} より当たらない。"
         )
@@ -1537,7 +1539,9 @@ def ahead_check_lines(
         base = f"いつも平均を答える場合 ({two_text(baseline)})"
         better = None if value == baseline else value < baseline
         compare = (
-            f"{base} と同じずれなので、当てにしてよい差が無い。"
+            f"{base} と同じだが、ずれは無い。" if better is None
+            and value == 0
+            else f"{base} と同じずれなので、差が無い。"
             if better is None
             else f"{base} よりずれが小さい。" if better
             else f"{base} よりずれが大きい。"
@@ -1617,9 +1621,15 @@ def ahead_brief(
         else f"{verb}必要があった{unit}が無い" if outcomes and needed == 0
         else None
     )
+    # (まだ判断できない理由ごとに, 次にすることの頭を変える)
+    lead = (
+        f"{unit}数が少ないので、" if rows < AHEAD_MIN_ROWS
+        else f"{verb}必要があった{unit}がまだ無いので、" if small
+        else "基準と差が無いので、"
+    )
     small_next = (
-        f"{unit}数が少ないので、答えの日が過ぎるたびにその日までの表で"
-        "推論し直して、続けて確認してください。"
+        f"{lead}答えの日が過ぎるたびにその日までの表で推論し直して、"
+        "続けて確認してください。"
     )
     hits = int(outcomes.get("hit") or 0) + int(outcomes.get("pass") or 0)
     told = (
@@ -1646,8 +1656,12 @@ def ahead_brief(
             f"この答えは {value_text(actual)}、いつも{how}場合は "
             f"{value_text(best)} で、{side}。"
         )
-        # 損が 0 なら, 基準と同じでも当てにならないとは言わない
+        # 損が 0 なら, 基準と同じでも当てになるとする. 損が 0 でなく
+        # 基準と同じなら, 差が無いので失敗と言い切らない
         reliable = actual == 0 or actual < best
+        small = small or (
+            None if reliable or actual > best else "基準と損の差が無い"
+        )
         verdict = "unknown" if small else (
             "reliable" if reliable else "unreliable"
         )
@@ -1679,6 +1693,14 @@ def ahead_brief(
         "見逃しと空振りの損が行ごとに違うので、損でなく正解率で判定した。"
         if outcomes else ""
     )
+    # 基準と同じ値は, 全て当たった (ずれが無い) なら当てになるとする.
+    # それ以外は, 差が無いので失敗と言い切らない (損が 0 のときと同じ)
+    perfect = float(check["value"]) == (
+        1.0 if check.get("metric") == "accuracy" else 0.0
+    )
+    if better is None:
+        better = True if perfect else None
+        small = small or (None if perfect else "基準と差が無い")
     verdict = "unknown" if small else (
         "reliable" if better else "unreliable"
     )

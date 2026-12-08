@@ -1240,6 +1240,7 @@ export function ResultPage() {
   const inputNotices = (
     <InputNotices
       horizon={data.horizon}
+      freq={data.ahead?.freq}
       unused={data.unused_columns}
       columns={data.columns ?? []}
     />

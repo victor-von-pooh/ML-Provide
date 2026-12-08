@@ -17,6 +17,12 @@ describe('推論の入力の注意', () => {
     expect(note).toHaveTextContent('推論に使わなかった列がある: prediction、status。')
   })
 
+  it('ずらす間隔が分かれば、答え合わせの文と同じく「3 日後」と書く', () => {
+    render(<InputNotices horizon={3} freq="1D" unused={null} columns={['target_time']} />)
+    const note = screen.getByRole('note', { name: '推論の入力の注意' })
+    expect(note).toHaveTextContent('その行の時点から 3 日後の値。')
+  })
+
   it('どちらも無ければ何も出さない', () => {
     const { container } = render(<InputNotices horizon={null} unused={[]} columns={[]} />)
     expect(container).toBeEmptyDOMElement()
