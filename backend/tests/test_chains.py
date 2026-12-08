@@ -597,6 +597,13 @@ def test_chain_progress(
     assert body["state"] == "none" and "「傘」" in body["summary"]
     assert body["next"]["label"] == "実験の一覧から登録"
 
+    # 出力先に循環したリンクがあっても, ほかの実験は数える
+    loop = places["umbrella"]["run"].parent / "loop"
+    loop.symlink_to(loop)
+    body = client.get("/api/progress", params={"problem": PROBLEM_ID}).json()
+    assert body["state"] == "none", body
+    loop.unlink()
+
     # 完了の記録が無くても, 推論パッケージを持つ実験があれば登録へ
     (places["umbrella"]["run"] / "run.json").unlink()
     made = create_part(client, "傘の元", places["umbrella"])

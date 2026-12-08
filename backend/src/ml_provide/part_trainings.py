@@ -173,17 +173,40 @@ def run_dirs(project: Path) -> list[Path]:
         if not root.is_dir():
             return []
         base = root.resolve()
-        runs = [
-            path for path in root.glob("*/*/*")
-            if path.is_dir() and path.resolve().is_relative_to(base)
-        ]
+        found = list(root.glob("*/*/*"))
     except (OSError, RuntimeError) as error:
         LOGGER.warning("学習のプロジェクトの出力先を読めません",
                        exc_info=error)
         return []
+    runs = [path for path in found if inside(path, base)]
     runs.sort(key=lambda path: (path.parent.name, path.name), reverse=True)
 
     return runs
+
+
+def inside(path: Path, base: Path) -> bool:
+    """
+    出力先の下の実験のディレクトリかを返す関数
+
+    Parameters
+    ----------
+    path: Path
+        調べる場所
+    base: Path
+        出力先 (リンクを辿った場所)
+
+    Returns
+    ----------
+    found: bool
+        出力先の中のディレクトリなら True. 壊れたリンクと循環したリンクは
+        その場所だけ False (ほかの実験は数える)
+    """
+    try:
+        found = path.is_dir() and path.resolve().is_relative_to(base)
+    except (OSError, RuntimeError):
+        return False
+
+    return found
 
 
 def completed(run_dir: Path) -> bool:
