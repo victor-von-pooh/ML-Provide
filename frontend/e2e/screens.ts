@@ -66,7 +66,7 @@ async function infer(page: Page, bundle: string, sample: RegExp, ahead = false) 
 
 const churn = '見本: 解約の予測 (表の分類)'
 const visits = '見本: 来店数の予測 (表の回帰)'
-const sales = '見本: 日々の売上の予測 (時系列, 先の予測)'
+const sales = '見本: 日々の売上の予測 (時系列、先の予測)'
 
 const browser = await chromium.launch({ channel: process.env.CI ? undefined : 'chrome' })
 const context = await browser.newContext({
