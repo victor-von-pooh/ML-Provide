@@ -4,14 +4,57 @@ import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 
 import { useApi } from '../../api/client'
-import type { Comparison } from '../../api/types'
+import type { Comparison, Result } from '../../api/types'
 import { Card, ErrorBox, PageHeader, Spinner } from '../../components/common'
 import { Crumbs } from '../../components/ui'
 import { compareSections, NONE_TEXT } from '../../lib/compare'
+import { resultName, resultTime } from '../../lib/names'
 import { useShortPathsIn } from '../../lib/useShortPath'
 
 // 全ての結果で同じものの名前
-const BASIS: Record<string, string> = { bundle: '同じ推論パッケージ', source: '同じ入力のファイル' }
+const BASIS: Record<string, string> = {
+  bundle: '同じ推論パッケージ',
+  source: '同じ入力のファイル',
+  problem: '同じ問題',
+}
+
+/** 列の見出しの結果の呼び名 (名前か案. どちらも無ければ「結果 n」) */
+function columnName(result: Result, index: number) {
+  return resultName(result, `結果 ${index + 1}`)
+}
+
+/** 結果を推論した順に並べ替える (時刻の無い結果は後ろ) */
+function byTime(data: Comparison): Comparison {
+  const time = (result: Result) =>
+    result.created_at ? new Date(result.created_at).getTime() : Number.POSITIVE_INFINITY
+  return { ...data, results: [...data.results].sort((a, b) => time(a) - time(b)) }
+}
+
+/** 推論した順の, 隣どうしの結果の違い (段をつないだ結果どうし) */
+function ChangesCard({ data }: { data: Comparison }) {
+  const changes = data.changes ?? []
+  if (changes.length === 0) return null
+  const label = (id: string) => {
+    const index = data.results.findIndex((result) => result.id === id)
+    const result = data.results[index]
+    return result ? columnName(result, index).text : id
+  }
+  return (
+    <Card title="何が違うか">
+      <ul className="flex flex-col gap-1 text-sm">
+        {changes.map((change) => (
+          <li key={`${change.from}-${change.to}`}>
+            <span className="font-medium">{`${label(change.from)} → ${label(change.to)}`}</span>
+            {': '}
+            {change.items.length > 0
+              ? `${change.items.join('、')}。`
+              : '分かる範囲では、違いは見つかりませんでした。'}
+          </li>
+        ))}
+      </ul>
+    </Card>
+  )
+}
 
 /** 比べの表 (行は項目, 列は結果. 違う行を目立たせる) */
 function CompareTable({ data, onlyDiffers }: { data: Comparison; onlyDiffers: boolean }) {
@@ -20,22 +63,32 @@ function CompareTable({ data, onlyDiffers }: { data: Comparison; onlyDiffers: bo
     <div className="overflow-auto rounded-xl border border-line bg-surface">
       <table className="w-full text-sm">
         <caption className="sr-only">
-          {data.grouping
-            ? '結果ごとの結論、グループの大きさ、結果 1 からの割合の差、グループごとの列の特徴 (違う行に「違う」の目印)'
-            : '結果ごとの結論、判断の内訳、意思決定 (違う行に「違う」の目印)'}
+          {data.chain
+            ? '結果ごとの答え合わせ、最終の答え、最終の答えの決め方、何で推論したか (違う行に「違う」の目印)'
+            : data.grouping
+              ? '結果ごとの結論、グループの大きさ、結果 1 からの割合の差、グループごとの列の特徴 (違う行に「違う」の目印)'
+              : '結果ごとの結論、判断の内訳、意思決定 (違う行に「違う」の目印)'}
         </caption>
         <thead className="text-xs text-ink-3">
           <tr className="border-b border-line">
             <th scope="col" className="px-4 py-2 text-left font-normal">
               項目
             </th>
-            {data.results.map((result, index) => (
-              <th key={result.id} scope="col" className="px-4 py-2 text-left font-normal">
-                <Link to={`/results/${result.id}`} className="text-accent-text hover:underline">
-                  結果 {index + 1}
-                </Link>
-              </th>
-            ))}
+            {data.results.map((result, index) => {
+              const name = columnName(result, index)
+              return (
+                <th key={result.id} scope="col" className="px-4 py-2 text-left font-normal">
+                  <Link
+                    to={`/results/${result.id}`}
+                    className="font-medium text-accent-text hover:underline"
+                  >
+                    {name.text}
+                  </Link>
+                  {name.hint && <span className="ml-1">(名前の案)</span>}
+                  {data.chain && <div>{resultTime(result)}</div>}
+                </th>
+              )
+            })}
           </tr>
         </thead>
         {sections.map((section) => {
@@ -91,14 +144,17 @@ export function ComparePage() {
     queryKey: ['results', 'compare', ids],
     queryFn: () => api.compare(ids),
   })
-  const data = compare.data
+  // 段をつないだ結果どうしは推論した順に並べる (何が違うかの「→」と同じ向きに読めるように)
+  const data = compare.data?.chain ? byTime(compare.data) : compare.data
   return (
     <>
       <PageHeader
         title="結果どうしの比べ"
         subtitle={
           data?.comparable
-            ? `${data.basis.map((name) => BASIS[name]).join('、')}の ${data.results.length} つの結果`
+            ? data.chain
+              ? `「${data.results[0]?.chain?.problem ?? ''}」の、段をつないだ ${data.results.length} つの結果`
+              : `${data.basis.map((name) => BASIS[name]).join('、')}の ${data.results.length} つの結果`
             : '同じ推論パッケージか同じ入力の結果を並べる。'
         }
         breadcrumb={<Crumbs items={[{ to: '/results', label: '結果' }]} />}
@@ -137,6 +193,12 @@ export function ComparePage() {
             />
             違う行だけを出す
           </label>
+          {data.chain && (
+            <p className="text-xs text-ink-3">
+              同じ問題で条件を変えて推論した結果の、答え合わせの数、最終の答え、最終の答えの決め方、何で推論したかを並べる。名前は結果の画面で付けられる。
+            </p>
+          )}
+          {data.chain && <ChangesCard data={data} />}
           {data.grouping && (
             <p className="text-xs text-ink-3">
               同じグループ分けの推論パッケージの結果の、グループごとの件数と割合、学習のときの割合との差、結果

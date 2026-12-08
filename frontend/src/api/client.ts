@@ -233,6 +233,11 @@ export function createApi(base: string, problemBase?: string) {
       ),
     conclude: (id: string, rules: Rules) =>
       request<Result>(`${base}/results/${id}/conclude`, json('POST', { rules })),
+    setTitle: (id: string, title: string) =>
+      request<{ id: string; title: string | null }>(
+        `${base}/results/${id}/title`,
+        json('PUT', { title }),
+      ),
     decide: (id: string, decision: Decision | null) =>
       request<Result>(`${base}/results/${id}/decide`, json('POST', { decision })),
     problemDecision: (id: string) =>

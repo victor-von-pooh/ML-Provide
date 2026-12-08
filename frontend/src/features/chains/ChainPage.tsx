@@ -10,6 +10,7 @@ import { Button, Card, ErrorBox, PageHeader } from '../../components/common'
 import { Crumbs, PageStatus } from '../../components/ui'
 import { inputsText } from '../../lib/chain'
 import { useStage } from '../../lib/stage'
+import { CompareResultsCard, MAX_COMPARE } from '../results/CompareResultsCard'
 import { ReadingPanel } from './ReadingPanel'
 
 /** 1 つの段の推論パッケージを選ぶ欄 */
@@ -162,6 +163,12 @@ export function ChainPage() {
   const api = useApi()
   const { id = '' } = useParams()
   const chain = useQuery({ queryKey: ['chain', id], queryFn: () => api.chain(id) })
+  // この問題の段をつないだ結果 (条件を変えて推論し直す場所から離れずに比べるため)
+  const results = useQuery({
+    queryKey: ['results', 'all'],
+    queryFn: () => api.results(),
+    select: (items) => items.filter((item) => item.chain?.problem_id === id),
+  })
   if (!chain.data) {
     return <PageStatus id={id} thing="段に分けた問題" error={chain.error} />
   }
@@ -169,6 +176,14 @@ export function ChainPage() {
     <>
       <PageHeader title={chain.data.name} subtitle="段をつないで推論する" breadcrumb={<Crumbs />} />
       <ChainForm key={chain.data.id} chain={chain.data} />
+      <div className="mt-4">
+        <CompareResultsCard
+          title="この問題の結果"
+          results={results}
+          showBundle={false}
+          hint={`条件を変えて推論した結果を 2 つから ${MAX_COMPARE} つ選ぶと、答え合わせの数と最終の答えを並べて比べる。名前は結果の画面で付けられる。`}
+        />
+      </div>
     </>
   )
 }

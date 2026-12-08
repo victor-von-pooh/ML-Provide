@@ -191,6 +191,10 @@ PYTHONPATH="$E2E_DIR${PYTHONPATH:+:$PYTHONPATH}" \
 PYTHONPATH="$E2E_DIR${PYTHONPATH:+:$PYTHONPATH}" \
   uv run python ../frontend/e2e/make_group_ready.py "$WORK/group-ready"
 
+# 段に分けた問題 (傘を持っていくか) と, 段ごとの学習のプロジェクトの実験 (傘の段は湿度ありと
+# 雨の量だけの 2 つ). 条件を変えた結果に名前を付けて比べるため
+uv run python ../frontend/e2e/make_chain.py "$WORK"
+
 # 既製のモデルの一式で推論する画像 (赤, 緑, 青と, 読めないファイル)
 uv run python - "$WORK/ready-images" <<'PY'
 import copy

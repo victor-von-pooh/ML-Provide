@@ -111,3 +111,70 @@ describe('結果どうしの比べの画面', () => {
     expect(screen.queryByRole('table')).not.toBeInTheDocument()
   })
 })
+
+describe('段をつないだ結果どうしの比べの画面', () => {
+  // 同じ問題で, 傘の段の列だけを変えた 2 つ
+  const part = (columns: string[], bundle: string) => ({
+    id: '傘',
+    index: 1,
+    bundle_id: bundle,
+    bundle,
+    outputs: ['label'],
+    inputs: [],
+    horizon: null,
+    experiment: 'umbrella/2026-12-08/10-00-00',
+    columns,
+  })
+  const chained = (id: string, columns: string[], hit: number, miss: number): Result => ({
+    ...first,
+    id,
+    created_at: '2026-12-09T10:00:00+09:00',
+    problem_terms: {
+      action: 'に傘を持っていく',
+      unit: '日',
+      verb: '傘を持っていく',
+      negative: '傘を持っていかない',
+    },
+    ahead_tally: {
+      rows: 20,
+      pending: 3,
+      missing: 0,
+      outcomes: { hit, miss, false_alarm: 2, pass: 20 - hit - miss - 2 },
+      loss: null,
+    },
+    chain: {
+      problem_id: 'p',
+      problem: '傘の問題',
+      final: '傘',
+      parts: [part(columns, `傘 ${id}`)],
+    },
+  })
+
+  it('名前を見出しにし、何が違うかと答え合わせの数を並べる', async () => {
+    const a = { ...chained('r1', ['c', 'rain'], 6, 1), title: 'rain あり' }
+    const b = { ...chained('r2', ['c'], 3, 4), title_hint: '「傘」の段から rain の列を外した' }
+    view = {
+      results: [a, b],
+      comparable: true,
+      basis: ['problem'],
+      reasons: [],
+      chain: true,
+      changes: [{ from: 'r1', to: 'r2', items: ['「傘」の段から rain の列を外した'] }],
+    }
+    show()
+    expect(await screen.findByText('「傘の問題」の、段をつないだ 2 つの結果')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'rain あり' })).toBeInTheDocument()
+    expect(screen.getByText('(名前の案)')).toBeInTheDocument()
+    expect(
+      screen.getByText(/「傘」の段から rain の列を外した。/, { selector: 'li' }),
+    ).toBeInTheDocument()
+    const miss = screen.getByText('見逃し', { selector: 'th' }).closest('tr')!
+    expect(within(miss).getByText('1 日')).toBeInTheDocument()
+    expect(within(miss).getByText('4 日')).toBeInTheDocument()
+    expect(within(miss).getByText('違う')).toBeInTheDocument()
+    const columns = screen.getByText('「傘」の段で使った列').closest('tr')!
+    expect(within(columns).getByText('c、rain')).toBeInTheDocument()
+    // 英字の列の名前やプログラムの引数を見出しに出さない
+    expect(screen.queryByText(/false_alarm|miss_cost|header_row/)).not.toBeInTheDocument()
+  })
+})

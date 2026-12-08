@@ -47,6 +47,14 @@ from ml_provide.problem_files import (
 from ml_provide.procedures import missing_procedure, registered
 from ml_provide.ready import FetchError, make_ready, preview_ready
 from ml_provide.reasons import read_input, row_reason
+from ml_provide.result_names import (
+    MAX_TITLE,
+    chain_order,
+    changes_between,
+    clean_title,
+    fill_experiments,
+    title_hints,
+)
 from ml_provide.result_verdicts import result_origin
 from ml_provide.samples import write_samples
 from ml_provide.sentences import inner
@@ -241,6 +249,12 @@ class ConcludeRequest(BaseModel):
 
 class DecideRequest(BaseModel):
     decision: Optional[dict[str, Any]] = None
+
+
+class TitleRequest(BaseModel):
+    # 長さは整えた後の名前で見る (続いた空白を数えないため. 送る文字の
+    # 上限は大きな本文を受け付けないため)
+    title: str = Field(default="", max_length=1000)
 
 
 class RemeasureRequest(BaseModel):
@@ -2832,6 +2846,9 @@ def result_view(
         "search": meta.get("search"),
         "top_classes": meta.get("top_classes"),
         "chain": meta.get("chain"),
+        "title": meta.get("title") or None,
+        "title_hint": None,
+        "options": meta.get("options"),
     }
 
     return view
@@ -2954,16 +2971,14 @@ def list_results(
         experiment_verdict は一式の元の実験の判定. job は元の実験を作った
         ジョブの識別子. chain は段をつないだ結果の記録で, 他の結果は None)
     """
-    # 読めない結果は飛ばす (同じ実験の判定と識別子は 1 度だけ読む)
+    # 読めない結果は飛ばす (同じ実験の判定と識別子は 1 度だけ読む. 名前の
+    # 案は絞る前の全ての結果から作る)
     store = get_store(request)
     results = []
     origins: dict[str, tuple[dict[str, Any], Optional[str]]] = {}
-    for result_id in store.result_ids():
-        place = store.results_dir / result_id
-        try:
-            meta = read_meta(place)
-        except (OSError, ValueError, yaml.YAMLError):
-            continue
+    entries = all_metas(store)
+    hints = title_hints(entries)
+    for result_id, meta in entries:
         if bundle is not None and meta.get("bundle_id") != bundle:
             continue
         verdict, job = result_origin(meta, store, origins)
@@ -2980,9 +2995,56 @@ def list_results(
             "experiment_verdict": verdict,
             "job": job,
             "chain": meta.get("chain"),
+            "title": meta.get("title") or None,
+            "title_hint": hints.get(result_id),
         })
 
     return results
+
+
+def all_metas(store: Store) -> list[tuple[str, dict[str, Any]]]:
+    """
+    全ての結果の result.yaml を読む関数
+
+    Parameters
+    ----------
+    store: Store
+        保存場所
+
+    Returns
+    ----------
+    entries: list[tuple[str, dict[str, Any]]]
+        結果の id と result.yaml の中身 (result_ids の順. 読めない結果は
+        飛ばす)
+    """
+    entries = []
+    for result_id in store.result_ids():
+        try:
+            meta = read_meta(store.results_dir / result_id)
+        except (OSError, ValueError, yaml.YAMLError):
+            continue
+        entries.append((result_id, meta))
+
+    return entries
+
+
+def is_chain(meta: dict[str, Any]) -> bool:
+    """
+    結果が段をつないだ結果かを返す関数
+
+    Parameters
+    ----------
+    meta: dict[str, Any]
+        result.yaml の中身
+
+    Returns
+    ----------
+    chained: bool
+        chain の記録があるか
+    """
+    chained = bool(meta.get("chain"))
+
+    return chained
 
 
 def same_value(values: list[Any]) -> bool:
@@ -3122,6 +3184,9 @@ def comparison(metas: list[dict[str, Any]]) -> dict[str, Any]:
         name for name, values in (("bundle", bundles), ("source", sources))
         if same_value(values)
     ]
+    chains = [is_chain(m) for m in metas]
+    if any(chains):
+        return chain_comparison(metas, all(chains))
     clusters = [is_cluster(m) for m in metas]
     grouping = all(clusters)
     reasons = []
@@ -3164,7 +3229,52 @@ def comparison(metas: list[dict[str, Any]]) -> dict[str, Any]:
             "入力によるものかを分けられないためです。"
             "同じ推論パッケージか同じ入力のファイルの結果を選んでください。"
         )
-    found = {"basis": basis, "reasons": reasons, "grouping": grouping}
+    found = {
+        "basis": basis, "reasons": reasons, "grouping": grouping,
+        "chain": False,
+    }
+
+    return found
+
+
+def chain_comparison(
+    metas: list[dict[str, Any]], every: bool
+) -> dict[str, Any]:
+    """
+    段をつないだ結果どうしを比べられるかを返す関数
+
+    同じ問題なら, 推論パッケージも入力も違ってよい (条件を変えて比べたい
+    のが推論パッケージと入力のため. 答え合わせは結果ごとの入力の中で数える)
+
+    Parameters
+    ----------
+    metas: list[dict[str, Any]]
+        result.yaml の中身の並び (1 つ以上が段をつないだ結果)
+    every: bool
+        全てが段をつないだ結果か
+
+    Returns
+    ----------
+    found: dict[str, Any]
+        comparison と同じ形 (同じものは問題 `problem`)
+    """
+    reasons = []
+    if not every:
+        reasons.append(
+            "段をつないだ結果と、推論パッケージ 1 つの結果は比べられません。"
+            "最終の答えと答え合わせの形が違うためです。"
+        )
+    elif not same_value([
+        (m.get("chain") or {}).get("problem_id") for m in metas
+    ]):
+        reasons.append(
+            "違う問題の、段をつないだ結果は比べられません。"
+            "同じ問題の結果を選んでください。"
+        )
+    found = {
+        "basis": [] if reasons else ["problem"], "reasons": reasons,
+        "grouping": False, "chain": every,
+    }
 
     return found
 
@@ -3213,18 +3323,63 @@ def compare_results(
         find_result_meta(request, result_id) for result_id in chosen
     ]
     found = comparison([meta for _, meta in found_metas])
+    store = get_store(request)
+    views = [
+        result_view(result_id, place, meta, store)
+        for result_id, (place, meta) in zip(chosen, found_metas, strict=True)
+    ]
+    changes: list[dict[str, Any]] = []
+    if found["chain"]:
+        # 名前の案は同じ問題の全ての結果から (前の結果は選んでいないことが
+        # ある). 元の実験を残していない前の結果は, 今の登録からたどる
+        hints = title_hints(all_metas(store))
+        for view in views:
+            view["title_hint"] = hints.get(view["id"])
+            fill_experiments(view, store)
+        if not found["reasons"]:
+            changes = chain_changes(chosen, [m for _, m in found_metas])
     view = {
-        "results": [
-            result_view(result_id, place, meta, get_store(request))
-            for result_id, (place, meta) in zip(
-                chosen, found_metas, strict=True
-            )
-        ],
+        "results": views,
         "comparable": not found["reasons"],
+        "changes": changes,
         **found,
     }
 
     return view
+
+
+def chain_changes(
+    ids: list[str], metas: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    """
+    選んだ段をつないだ結果を推論した順に並べ, 隣どうしの違いを返す関数
+
+    Parameters
+    ----------
+    ids: list[str]
+        結果の id
+    metas: list[dict[str, Any]]
+        result.yaml の中身 (ids と同じ順)
+
+    Returns
+    ----------
+    changes: list[dict[str, Any]]
+        from (前の結果の id), to (結果の id), items (違いの文)
+    """
+    ordered = [
+        item for items in chain_order(
+            list(zip(ids, metas, strict=True))
+        ).values() for item in items
+    ]
+    changes = [
+        {
+            "from": before[0], "to": after[0],
+            "items": changes_between(before[1], after[1]),
+        }
+        for before, after in zip(ordered, ordered[1:], strict=False)
+    ]
+
+    return changes
 
 
 @router.get("/results/{result_id}")
@@ -3244,11 +3399,58 @@ def get_result(request: Request, result_id: str) -> dict[str, Any]:
     view: dict[str, Any]
         結果のまとめ
     """
-    view = result_view(
-        result_id, find_result(request, result_id), store=get_store(request)
-    )
+    store = get_store(request)
+    place, meta = find_result_meta(request, result_id)
+    view = result_view(result_id, place, meta, store)
+    if is_chain(meta) and not meta.get("title"):
+        view["title_hint"] = title_hints(all_metas(store)).get(result_id)
 
     return view
+
+
+@router.put("/results/{result_id}/title")
+def put_title(
+    request: Request, result_id: str, body: TitleRequest
+) -> dict[str, Any]:
+    """
+    結果に名前を付ける関数
+
+    Parameters
+    ----------
+    request: Request
+        リクエスト
+    result_id: str
+        結果の id
+    body: TitleRequest
+        名前 (空なら名前を消す)
+
+    Returns
+    ----------
+    saved: dict[str, Any]
+        id と整えた名前 (title. 消したら None)
+
+    Raises
+    ----------
+    HTTPException
+        整えた名前が長すぎる場合は 400
+    """
+    # 名前は結果と同じ記録 (result.yaml) に置く
+    title = clean_title(body.title)
+    if len(title) > MAX_TITLE:
+        raise HTTPException(
+            400, f"名前は {MAX_TITLE} 文字までにしてください。"
+        )
+    place = find_result(request, result_id)
+    with RESULT_LOCK:
+        meta = read_meta(place)
+        if title:
+            meta["title"] = title
+        else:
+            meta.pop("title", None)
+        write_meta(place, meta)
+    saved = {"id": result_id, "title": title or None}
+
+    return saved
 
 
 @router.get("/results/{result_id}/rows")

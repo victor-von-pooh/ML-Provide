@@ -1291,6 +1291,12 @@ export interface Result {
   top_classes?: { name: string; probability: number }[] | null
   /** 段をつないだ結果の段ごとの記録 (他の結果は無い) */
   chain?: ResultChain | null
+  /** ユーザーが付けた名前 (付けていなければ null) */
+  title?: string | null
+  /** 名前の案 (段をつないだ結果で, 同じ問題の前の結果との違いから作る. 無ければ null) */
+  title_hint?: string | null
+  /** 画面で決めた読み方 (決めていなければ null) */
+  options?: ShapeOptions | null
 }
 
 /** 結果どうしの比べ (GET /api/results/compare) */
@@ -1298,12 +1304,23 @@ export interface Comparison {
   results: Result[]
   /** 比べられるか (理由が無いか) */
   comparable: boolean
-  /** 全ての結果で同じもの (bundle は一式, source は入力のファイル) */
-  basis: ('bundle' | 'source')[]
+  /** 全ての結果で同じもの (bundle は一式, source は入力のファイル, problem は段をつないだ問題) */
+  basis: ('bundle' | 'source' | 'problem')[]
   /** 比べられない理由 */
   reasons: string[]
   /** 群分けの結果どうしか (群の要約を並べる) */
   grouping?: boolean
+  /** 段をつないだ結果どうしか (答え合わせの数を並べる) */
+  chain?: boolean
+  /** 推論した順に並べた, 隣どうしの結果の違い (段をつないだ結果どうしのときだけ) */
+  changes?: ResultChange[]
+}
+
+/** 前の結果からの違い (from と to は結果の id) */
+export interface ResultChange {
+  from: string
+  to: string
+  items: string[]
 }
 
 /** 配列の出力の 1 件の見本 */
@@ -1762,6 +1779,10 @@ export interface ResultChain {
     outputs: string[]
     inputs: ChainLink[]
     horizon: number | null
+    /** 元の実験の, 学習のプロジェクトの出力先からの場所 (たどれなければ null. 無い前の結果もある) */
+    experiment?: string | null
+    /** 段のモデルが使う入力の列 (分からなければ null. 無い前の結果もある) */
+    columns?: string[] | null
   }[]
 }
 
