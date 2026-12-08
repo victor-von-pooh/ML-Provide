@@ -3,7 +3,10 @@ import { useQuery } from '@tanstack/react-query'
 import { useApi } from '../../api/client'
 import type { ChainDetail, Result, ResultChain } from '../../api/types'
 import { Card, ErrorBox, Spinner } from '../../components/common'
+import { aheadWords, chanceText, outcomeLabel, triageRuleText } from '../../lib/ahead'
 import { answerLabel, latestAnswer, receivedNote, timeNote } from '../../lib/chain'
+import { formatPercent } from '../../lib/format'
+import { AheadCheck } from '../results/AheadCheck'
 
 /** 途中の段の予測の表 */
 function PartTable({ part }: { part: ChainDetail['parts'][number] }) {
@@ -68,6 +71,13 @@ export function ChainCard({ result, chain }: { result: Result; chain: ResultChai
   // 日付の文は, 日付のある行があるときだけ
   const time = answers.some((answer) => answer.time) ? timeNote(chain) : null
   const received = receivedNote(chain)
+  // 振り分ける型の分類は, 予測のクラスの代わりに行動が必要な確率を出す (確率が 0.5 より
+  // 低くても行動するので, クラスを並べると答えと食い違って読めるため)
+  const words = aheadWords(result)
+  const chanced = answers.some((answer) => answer.chance != null)
+  const rule = chanced ? triageRuleText(result.decision, words) : null
+  // 答え合わせができれば「実際」の列を足す
+  const checked = answers.some((answer) => answer.outcome != null)
   return (
     <Card title="最終の答え" tone="highlight">
       {detail.isPending && <Spinner />}
@@ -77,8 +87,15 @@ export function ChainCard({ result, chain }: { result: Result; chain: ResultChai
           <div>
             <p className="text-sm text-ink-2">最も新しい答え</p>
             <p className="text-2xl font-bold">{`${answerLabel(latest)}: ${latest.answer}`}</p>
-            {latest.prediction != null && (
-              <p className="text-sm text-ink-2">{`予測: ${latest.prediction}`}</p>
+            {latest.chance != null ? (
+              <p className="text-sm text-ink-2">
+                {chanceText(latest.chance, words)}
+                {rule}
+              </p>
+            ) : (
+              latest.prediction != null && (
+                <p className="text-sm text-ink-2">{`予測: ${latest.prediction}`}</p>
+              )
             )}
           </div>
         ) : (
@@ -97,6 +114,7 @@ export function ChainCard({ result, chain }: { result: Result; chain: ResultChai
           {received}
         </p>
       )}
+      <AheadCheck result={result} />
       {answers.length > 0 && (
         <div className="mt-4 max-h-72 overflow-auto rounded-lg border border-line">
           <table className="w-full text-sm">
@@ -110,7 +128,12 @@ export function ChainCard({ result, chain }: { result: Result; chain: ResultChai
                 </th>
                 {decided && (
                   <th scope="col" className="px-3 py-1 text-left">
-                    予測
+                    {chanced ? '確率' : '予測'}
+                  </th>
+                )}
+                {checked && (
+                  <th scope="col" className="px-3 py-1 text-left">
+                    実際
                   </th>
                 )}
               </tr>
@@ -127,7 +150,18 @@ export function ChainCard({ result, chain }: { result: Result; chain: ResultChai
                       </span>
                     )}
                   </td>
-                  {decided && <td className="px-3 py-1">{answer.prediction ?? ''}</td>}
+                  {decided && (
+                    <td className="px-3 py-1 tabular-nums">
+                      {chanced
+                        ? answer.chance != null
+                          ? formatPercent(answer.chance)
+                          : ''
+                        : (answer.prediction ?? '')}
+                    </td>
+                  )}
+                  {checked && (
+                    <td className="px-3 py-1 whitespace-nowrap">{outcomeLabel(answer)}</td>
+                  )}
                 </tr>
               ))}
             </tbody>

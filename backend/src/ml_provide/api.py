@@ -20,6 +20,7 @@ from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field, StrictInt
 from starlette.concurrency import run_in_threadpool
 
+from ml_provide.aheads import ahead_rule, ahead_tally, with_actual
 from ml_provide.briefs import (
     ahead_of,
     aligned_brief,
@@ -1659,8 +1660,18 @@ def save_result(
     HTTPException
         書き出しか結論の出し直しに失敗した場合は 400
     """
+    # 何期先の答えは, 何期先の行の正解と比べる (答え合わせ. 段をつないだ
+    # 結果は, 何期先を当てる段のずらし方を extra で受け取る)
+    extra = dict(extra or {})
+    target = str(bundle.dataset.info.get("target"))
+    rule = extra.pop("ahead", None) if "chain" in extra else (
+        ahead_rule(bundle) if result.get("horizon") and not forecast
+        else None
+    )
+    result["frame"], rule = with_actual(result["frame"], target, rule)
     # 雑音だけの一式の入力の文 (「件数 n, 種 s」) は ML-Inference のまま
     result.update(
+        ahead=rule,
         source=described or result.get("source"),
         bundle_id=bundle_id, task=bundle.task,
         classes=bundle.classes, kind=bundle.kind, forecast=forecast,
@@ -2311,6 +2322,7 @@ def conclude_into(
             conclusion["frame"], str(meta["check_target"]),
             str(meta.get("task")),
         )
+    meta = with_tally(meta, conclusion["frame"])
 
     # 隣に書いてから置き換え (読んでいる途中で壊れた表を見せないように)
     temporary = place / f".writing-{uuid.uuid4().hex[:8]}"
@@ -2495,6 +2507,32 @@ def write_meta(place: Path, meta: dict[str, Any]) -> None:
     os.replace(temporary, place / "result.yaml")
 
 
+def with_tally(meta: dict[str, Any], frame: pd.DataFrame) -> dict[str, Any]:
+    """
+    何期先の答えの答え合わせを数え直した結果の中身を返す関数
+
+    Parameters
+    ----------
+    meta: dict[str, Any]
+        result.yaml の中身
+    frame: pd.DataFrame
+        今の結論の判断と意思決定の行動を持つ予測の表
+
+    Returns
+    ----------
+    meta: dict[str, Any]
+        ahead_tally と, 実際の値で数えた check を入れた中身 (答え合わせ
+        ができない結果はそのまま)
+    """
+    found = ahead_tally(frame, meta)
+    if found is None:
+        return meta
+    tally, check = found
+    meta = {**meta, "ahead_tally": tally, "check": check}
+
+    return meta
+
+
 def decide_into(
     place: Path, meta: dict[str, Any], bundle: ml_inference.Bundle,
     decision: Optional[dict[str, Any]]
@@ -2534,6 +2572,7 @@ def decide_into(
         meta["decision"] = decided
     else:
         meta["decision"] = None
+    meta = with_tally(meta, frame)
     temporary = place / f".writing-{uuid.uuid4().hex[:8]}"
     try:
         ml_inference.write_result({**meta, "frame": frame}, temporary)
@@ -2758,6 +2797,8 @@ def result_view(
         "check": meta.get("check"),
         "check_counted": "check" in meta,
         "learned_rows": int(meta.get("learned_rows") or 0),
+        "ahead": meta.get("ahead"),
+        "ahead_tally": meta.get("ahead_tally"),
         "problem_guard": meta.get("problem_guard"),
         "problem_terms": meta.get("problem_terms"),
         "problem_info": meta.get("problem_info"),
