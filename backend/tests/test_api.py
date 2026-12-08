@@ -872,8 +872,9 @@ def test_read_input_errors(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """
-    結果の入力を読めない文は中の例外の文を出さずに確認の方法を添え, 無い
-    場所とディレクトリの文はそのまま出すことを確かめる関数
+    結果の入力を読めない文は, 読み込みの書いた日本語の文ならそのまま出し,
+    英語の例外の文なら出さずに確認の方法を添え, 無い場所とディレクトリの文は
+    そのまま出すことを確かめる関数
 
     Parameters
     ----------
@@ -902,6 +903,27 @@ def test_read_input_errors(
         "input.csv を読めません。推論したときの読み込みの設定で読める"
         "ファイルかを確かめてください。"
     )
+
+    # 中の例外が読み込みの書いた日本語の文なら, その文をそのまま出す
+    def fail_with(cause: Exception) -> None:
+        def read_source(*args: Any) -> None:
+            raise ValueError(f"input.csv を読めません ({cause})。") from cause
+
+        monkeypatch.setattr(ml_inference, "read_source", read_source)
+
+    reason = "列の名前の行が読み方を決めたときと違います。"
+    fail_with(ValueError(reason))
+    with pytest.raises(ValueError) as caught:
+        reasons.read_input(None, path, None)  # type: ignore[arg-type]
+    assert str(caught.value) == reason
+
+    # 英語の文 (列の名前の漢字を含んでも) と, 値の例外でないものは出さない
+    for cause in (ValueError("Usecols do not match columns: ['気温']"),
+                  KeyError("列の名前が違います。")):
+        fail_with(cause)
+        with pytest.raises(ValueError) as caught:
+            reasons.read_input(None, path, None)  # type: ignore[arg-type]
+        assert str(caught.value).startswith("input.csv を読めません。推論")
 
     # 無い場所とディレクトリの文はそのまま
     for message in (f"{path} がありません",
