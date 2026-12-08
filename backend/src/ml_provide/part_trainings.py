@@ -336,7 +336,8 @@ def remaining_summary(
     学習が済んでいない段と, 学習の結果が古い段を伝える文を作る関数
 
     文は ML-Dashboard の完了したジョブの画面の, 段が残るときの次に
-    することにそろえる
+    することにそろえる. ただし ML-Studio の外 (スマホ) でも読むので,
+    上部のバーなど段を切り替える場所は書かない
 
     Parameters
     ----------
@@ -360,9 +361,8 @@ def remaining_summary(
         sentences.append(f"{quote_parts(stale)}の段の学習の結果が古くなって"
                          "います。")
     action = "学習し直してください" if first in stale else "学習してください"
-    sentences.append(
-        f"まず上部のバーにある「段」の欄で「{first}」を選び、{action}。"
-    )
+    # ML-Studio の外 (スマホ) でも読むので, 切り替える場所は書かない
+    sentences.append(f"「{first}」の段に切り替えて、{action}。")
     sentences.append("全ての段の学習が済むと、段をつないで推論できます。")
     summary = "".join(sentences)
 

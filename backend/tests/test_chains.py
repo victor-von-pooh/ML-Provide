@@ -583,9 +583,8 @@ def test_chain_progress(
     assert body["state"] == "blocked" and body["back"] == "train"
     assert body["next"] is None
     assert body["summary"] == (
-        "「傘」の段の学習がまだ済んでいません。まず上部のバーにある「段」の"
-        "欄で「傘」を選び、学習してください。全ての段の学習が済むと、段を"
-        "つないで推論できます。"
+        "「傘」の段の学習がまだ済んでいません。「傘」の段に切り替えて、学習"
+        "してください。全ての段の学習が済むと、段をつないで推論できます。"
     )
 
     # 傘の段の実験が完了すれば, 推論パッケージがまだ無くても登録へ (天気
@@ -695,9 +694,9 @@ def test_chain_progress_stale(
     body = client.get("/api/progress", params={"problem": PROBLEM_ID}).json()
     assert body["state"] == "blocked" and body["back"] == "train"
     assert body["summary"] == (
-        "「傘」の段の学習の結果が古くなっています。まず上部のバーにある"
-        "「段」の欄で「傘」を選び、学習し直してください。全ての段の学習が"
-        "済むと、段をつないで推論できます。"
+        "「傘」の段の学習の結果が古くなっています。「傘」の段に切り替えて、"
+        "学習し直してください。全ての段の学習が済むと、段をつないで推論"
+        "できます。"
     )
 
     # 天気の段のモデルの定義も変えると, 段の順で天気の段から
@@ -706,8 +705,8 @@ def test_chain_progress_stale(
                     encoding="utf-8")
     body = client.get("/api/progress", params={"problem": PROBLEM_ID}).json()
     assert body["summary"].startswith(
-        "「天気」、「傘」の段の学習の結果が古くなっています。まず上部の"
-        "バーにある「段」の欄で「天気」を選び、学習し直してください。"
+        "「天気」、「傘」の段の学習の結果が古くなっています。「天気」の段に"
+        "切り替えて、学習し直してください。"
     )
 
     # 天気の段の目印の場所が読めない書き方 (知らないユーザーの ~) でも,
