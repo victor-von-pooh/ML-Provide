@@ -1,3 +1,4 @@
+import hashlib
 import json
 import shutil
 from pathlib import Path
@@ -572,20 +573,169 @@ def test_chain_progress(
     ----------
     None
     """
-    # 天気の段だけに推論パッケージがある間は none で, 足りない段を書く
+    # 傘の段を学習していない間は, 推論でなく傘の段の学習へ (ML-Studio が
+    # 渡す part は見ない)
     places = chained_problem(pathfinder_home, tmp_path / "projects")
     create_part(client, "天気の一式", places["weather"])
     body = client.get("/api/progress", params={
         "problem": PROBLEM_ID, "part": "天気"
     }).json()
+    assert body["state"] == "blocked" and body["back"] == "train"
+    assert body["next"] is None
+    assert body["summary"] == (
+        "「傘」の段の学習がまだ済んでいません。「傘」の段に切り替えて、学習"
+        "してください。全ての段の学習が済むと、段をつないで推論できます。"
+    )
+
+    # 傘の段の実験が完了すれば, 推論パッケージがまだ無くても登録へ (天気
+    # の段は書かない)
+    (places["umbrella"]["run"] / "run.json").write_text(
+        json.dumps({"status": "completed"}), encoding="utf-8"
+    )
+    body = client.get("/api/progress", params={"problem": PROBLEM_ID}).json()
+    assert body["state"] == "none" and "「傘」" in body["summary"]
+    assert body["next"]["label"] == "実験の一覧から登録"
+
+    # 出力先に循環したリンクがあっても, ほかの実験は数える
+    loop = places["umbrella"]["run"].parent / "loop"
+    loop.symlink_to(loop)
+    body = client.get("/api/progress", params={"problem": PROBLEM_ID}).json()
+    assert body["state"] == "none", body
+    loop.unlink()
+
+    # 完了の記録が無くても, 推論パッケージを持つ実験があれば登録へ
+    (places["umbrella"]["run"] / "run.json").unlink()
+    made = create_part(client, "傘の元", places["umbrella"])
+    entry = client.get(f"/api/bundles/{made}").json()
+    shutil.copytree(entry["path"], places["umbrella"]["run"] / "inference")
+    assert client.delete(f"/api/bundles/{made}").status_code in (200, 204)
+    body = client.get("/api/progress", params={"problem": PROBLEM_ID}).json()
     assert body["state"] == "none" and "「傘」" in body["summary"]
     assert "「天気」" not in body["summary"]
+    assert body["next"]["label"] == "実験の一覧から登録"
 
-    # 全ての段にあれば done で, 段をつなぐ画面へ (段の選びは見ない)
+    # 全ての段にあれば done で, 段をつなぐ画面へ
     create_part(client, "傘の一式", places["umbrella"])
     body = client.get("/api/progress", params={"problem": PROBLEM_ID}).json()
     assert body["state"] == "done"
     assert body["next"]["path"] == f"/chains/{PROBLEM_ID}"
+
+
+def write_source(run: Path, dataset: Path, spec: Path) -> None:
+    """
+    実験に, ML-Found と同じ形の起動のしかた (source.yaml) を書く関数
+
+    Parameters
+    ----------
+    run: Path
+        実験のディレクトリ
+    dataset: Path
+        データセットのディレクトリ (中の dataset.yaml の sha256 を残す)
+    spec: Path
+        モデルの定義のファイル
+
+    Returns
+    ----------
+    None
+    """
+    def digest(path: Path) -> str:
+        return hashlib.sha256(path.read_bytes()).hexdigest()
+
+    (run / "source.yaml").write_text(yaml.safe_dump({
+        "format_version": 1,
+        "model_spec": {"path": spec.name, "status": "copied",
+                       "sha256": digest(spec)},
+        "dataset": {"path": dataset.name, "status": "hashed",
+                    "sha256": digest(dataset / "dataset.yaml")},
+    }), encoding="utf-8")
+
+
+def test_chain_progress_stale(
+    client: TestClient, pathfinder_home: Path, tmp_path: Path  # noqa: F811
+) -> None:
+    """
+    段に分けた問題で, 段の最も新しい実験より後にデータセットかモデルの
+    定義が変わったら, 推論でなくその段の学習し直しへ案内することを
+    確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    pathfinder_home: Path
+        ML-Pathfinder の保存場所
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 段ごとの実験の出力先に推論パッケージと目印を置き, 登録する
+    places = chained_problem(pathfinder_home, tmp_path / "projects")
+    for key in ("weather", "umbrella"):
+        made = create_part(client, f"{key} の元", places[key])
+        entry = client.get(f"/api/bundles/{made}").json()
+        shutil.copytree(entry["path"], places[key]["run"] / "inference")
+        write_source(places[key]["run"], places[key]["dataset"],
+                     places[key]["spec"])
+        (places[key]["run"] / "run.json").write_text(
+            json.dumps({"status": "completed"}), encoding="utf-8"
+        )
+    body = client.get("/api/progress", params={"problem": PROBLEM_ID}).json()
+    assert body["state"] == "done", body
+
+    # 傘の段のデータセットを書き出し直すと, 傘の段の学習し直しへ
+    dataset_file = places["umbrella"]["dataset"] / "dataset.yaml"
+    dataset_file.write_text(
+        dataset_file.read_text(encoding="utf-8") + "\n# 書き出し直し\n",
+        encoding="utf-8"
+    )
+    body = client.get("/api/progress", params={"problem": PROBLEM_ID}).json()
+    assert body["state"] == "blocked" and body["back"] == "train"
+    assert body["summary"] == (
+        "「傘」の段の学習の結果が古くなっています。「傘」の段に切り替えて、"
+        "学習し直してください。全ての段の学習が済むと、段をつないで推論"
+        "できます。"
+    )
+
+    # 天気の段のモデルの定義も変えると, 段の順で天気の段から
+    spec = places["weather"]["spec"]
+    spec.write_text(spec.read_text(encoding="utf-8") + "\n",
+                    encoding="utf-8")
+    body = client.get("/api/progress", params={"problem": PROBLEM_ID}).json()
+    assert body["summary"].startswith(
+        "「天気」、「傘」の段の学習の結果が古くなっています。「天気」の段に"
+        "切り替えて、学習し直してください。"
+    )
+
+    # 天気の段の目印の場所が読めない書き方 (知らないユーザーの ~) でも,
+    # 比べずに進む (500 にしない)
+    source = places["weather"]["run"] / "source.yaml"
+    record = yaml.safe_load(source.read_text(encoding="utf-8"))
+    record["model_spec"]["path"] = "~no-such-user-for-test/model.yaml"
+    source.write_text(yaml.safe_dump(record), encoding="utf-8")
+    body = client.get("/api/progress", params={"problem": PROBLEM_ID}).json()
+    assert body["summary"].startswith("「傘」の段の学習の結果が古く")
+
+    # 傘の段を学び直して新しい実験が完了すれば, 古くない (古い実験の
+    # 目印は見ない)
+    newer = places["umbrella"]["run"].parent / "00-00-01"
+    newer.mkdir()
+    write_source(newer, places["umbrella"]["dataset"],
+                 places["umbrella"]["spec"])
+    (newer / "run.json").write_text(
+        json.dumps({"status": "completed"}), encoding="utf-8"
+    )
+    body = client.get("/api/progress", params={"problem": PROBLEM_ID}).json()
+    assert body["state"] == "done", body
+    shutil.rmtree(newer)
+
+    # 目印の無い実験は, 新しさが分からないので古いとしない
+    for key in ("weather", "umbrella"):
+        (places[key]["run"] / "source.yaml").unlink()
+    body = client.get("/api/progress", params={"problem": PROBLEM_ID}).json()
+    assert body["state"] == "done"
 
 
 def test_auto_register_parts(

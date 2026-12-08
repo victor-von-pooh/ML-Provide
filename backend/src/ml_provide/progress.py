@@ -35,6 +35,7 @@ from ml_provide.experiments import (
     known_projects,
     origin_ids,
 )
+from ml_provide.part_trainings import part_training, remaining_summary
 from ml_provide.policies import read_policies
 from ml_provide.problem_files import from_project, read_problem, stored_id
 from ml_provide.problems import problem_state
@@ -656,9 +657,11 @@ def chain_progress(
     """
     段に分けた問題の, 推論の段階の進みを決める関数
 
-    推論は段を選ばず全ての段をつなぐので, 全ての段に推論パッケージがあるかで
-    決める. 段の推論パッケージは, 段をつなぐ画面の既定と同じく, 段の学習の
-    プロジェクトの出力先から作ったもの
+    推論は段を選ばず全ての段をつなぐので, 全ての段の学習が済み, 全ての段に
+    推論パッケージがあるかで決める. 学習が済んでいない段か学習の結果が
+    古い段があれば blocked (戻る段階は学習・評価). 段の推論パッケージは,
+    段をつなぐ画面の既定と同じく, 段の学習のプロジェクトの出力先から
+    作ったもの
 
     Parameters
     ----------
@@ -696,8 +699,21 @@ def chain_progress(
         ) from error
     assert chain is not None
 
-    # 推論パッケージの無い段 (段の順)
+    # 学習が済んでいない段と, 学習の結果が古い段 (段の順). 残るうちは
+    # 推論でなく, その段の学習への案内 (戻る段階は学習・評価)
     entries = get_store(request).read(quarantine=False)
+    untrained, stale = part_trainings(upgraded, chain, entries)
+    if untrained or stale:
+        first = next(
+            str(link["id"]) for link in chain["parts"]
+            if str(link["id"]) in untrained + stale
+        )
+        progress = progress_state(
+            "blocked", remaining_summary(untrained, stale, first), "train"
+        )
+        return progress
+
+    # 推論パッケージの無い段 (段の順)
     missing = [
         str(link["id"]) for link in chain["parts"]
         if part_choices(entries, link["project"])[1] is None
@@ -723,6 +739,56 @@ def chain_progress(
     )
 
     return progress
+
+
+def part_trainings(
+    upgraded: dict[str, Any], chain: dict[str, Any],
+    entries: list[dict[str, Any]]
+) -> tuple[list[str], list[str]]:
+    """
+    段に分けた問題で, 学習が済んでいない段と学習の結果が古い段を返す関数
+
+    学習が要らない段 (既製のモデルの段) は数えない. 段の学習のプロジェクト
+    に完了した実験も推論パッケージを持つ実験も無く, そこから作った推論
+    パッケージの登録も無ければ, 学習が済んでいない. 完了した最も新しい
+    実験より後に, データセットかモデルの定義が変わっていれば, 学習の結果
+    が古い
+
+    Parameters
+    ----------
+    upgraded: dict[str, Any]
+        最新のバージョンに上げた問題の設定 (段が 2 つ以上)
+    chain: dict[str, Any]
+        段のつなぎ (ML-Quest の chain_of)
+    entries: list[dict[str, Any]]
+        登録した推論パッケージ (登録の順)
+
+    Returns
+    ----------
+    found: tuple[list[str], list[str]]
+        学習がまだ済んでいない段と, 学習の結果が古い段の名前 (どちらも
+        段の順)
+    """
+    # 学習は済んでも推論パッケージがまだ無い段は, 後の判定 (none) に回す
+    from ml_provide.chains import part_choices
+
+    untrained: list[str] = []
+    stale: list[str] = []
+    for index, link in enumerate(chain["parts"]):
+        needs = ml_quest.stage_needs(upgraded, index)
+        if not needs["infer"]["training"]:
+            continue
+        name = str(link["id"])
+        trained, old = part_training(link["project"], needs)
+        if old:
+            stale.append(name)
+        elif not trained and (
+            part_choices(entries, link["project"])[1] is None
+        ):
+            untrained.append(name)
+    found = (untrained, stale)
+
+    return found
 
 
 @router.get("/progress")

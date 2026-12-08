@@ -78,6 +78,13 @@ export function BundlesPage() {
   })
   const needsTrain =
     project !== null && progress.data?.state === 'blocked' && progress.data.back === 'train'
+  // 段に分けた問題では, 学習が済んでいない段と選ぶ段をサーバーの短い文で出す (段の一覧は
+  // 段をつなぐ行と同じ問い合わせ. 読み終えるまで文を出さず, 読めなければ段に分けない問題の文)
+  const chains = useQuery({ queryKey: ['chains'], queryFn: api.chains })
+  const chained =
+    needsTrain &&
+    Boolean(progress.data?.summary) &&
+    (chains.data ?? []).some((chain) => chain.id === project)
   const [showAll, setShowAll] = useState(false)
   const [allFor, setAllFor] = useState(project)
   if (allFor !== project) {
@@ -261,11 +268,17 @@ export function BundlesPage() {
       <PageHeader title="推論" subtitle="学習したモデルで、新しいデータを推論する。" />
       <div className="flex flex-wrap items-start gap-6">
         <div className="flex min-w-0 flex-[999_1_560px] flex-col gap-4">
-          {needsTrain && (
+          {needsTrain && !chains.isPending && (
             <Card tone="warning">
               <p role="status" className="text-sm">
-                選んだ問題には、推論パッケージも、作った実験もない。推論には学習した結果が要るので、先に
-                {STAGE_NAMES.train}の段階で学習する。
+                {chained ? (
+                  progress.data?.summary
+                ) : (
+                  <>
+                    選んだ問題には、推論パッケージも、作った実験もない。推論には学習した結果が要るので、先に
+                    {STAGE_NAMES.train}の段階で学習する。
+                  </>
+                )}
               </p>
               {onStageChange !== undefined && (
                 <Button
