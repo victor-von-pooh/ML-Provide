@@ -24,6 +24,7 @@ from ml_provide.policies import (
     open_policy,
     to_json,
 )
+from ml_provide.sentences import inner
 from ml_provide.store import Store
 
 router = APIRouter()
@@ -522,7 +523,10 @@ def act_batch(
             "observation": json_text(observation),
             "action": json_text(outcome["action"]),
             "status": status,
-            "reasons": " / ".join(str(r) for r in outcome["reasons"]),
+            # 理由は「。」で閉じた文にそろえ, 続けて並べる
+            "reasons": "".join(
+                f"{inner(r)}。" for r in outcome["reasons"]
+            ),
         })
 
     # 隣に書いてから置き換える (書き出しの途中の結果を残さない)

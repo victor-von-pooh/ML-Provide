@@ -23,7 +23,7 @@ const all: PolicyResultRows['rows'] = [
     observation: '[2.5, 0.0, 0.0, 0.0]',
     action: 'null',
     status: 'handover',
-    reasons: '観測の要素 0 が範囲の外 (2.5)',
+    reasons: '観測の要素 0 が範囲の外 (2.5)。',
   },
   { index: 2, observation: '[0.1, 0.0, 0.0, 0.0]', action: '0', status: 'ok', reasons: '' },
 ]
@@ -79,7 +79,7 @@ describe('方策の結果の画面', () => {
       name: '観測ごとの行動と安全上の制約の結果の表',
     })
     expect(within(table).getAllByRole('row')).toHaveLength(4)
-    expect(within(table).getByText('観測の要素 0 が範囲の外 (2.5)')).toBeInTheDocument()
+    expect(within(table).getByText('観測の要素 0 が範囲の外 (2.5)。')).toBeInTheDocument()
 
     fireEvent.change(screen.getByLabelText('安全上の制約の結果で絞る'), {
       target: { value: 'handover' },
