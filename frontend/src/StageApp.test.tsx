@@ -119,6 +119,7 @@ function stubApi(
   linkedId: string | null = null,
   bundles: Bundle[] = [BUNDLE],
   progress: StageProgress | number | (() => StageProgress) | null = null,
+  chains: { id: string; name: string; parts: string[] }[] = [],
 ) {
   const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input)
@@ -135,6 +136,7 @@ function stubApi(
       if (typeof value === 'number') return new Response(null, { status: value })
       return Response.json(value)
     }
+    if (path === '/chains') return Response.json(chains)
     if (path === '/samples' && method === 'POST') return Response.json([])
     if (path === '/results') return Response.json([])
     if (path === '/project-problem') return Response.json({ usable: true, reason: null })
@@ -228,6 +230,20 @@ describe('StageApp', () => {
     expect(fetchMock.mock.calls.map(([input]) => String(input))).toContain(
       '/api/infer/progress?problem=aaaa',
     )
+    fireEvent.click(screen.getByRole('button', { name: '学習・評価の段階へ' }))
+    expect(onStageChange).toHaveBeenCalledExactlyOnceWith('train')
+  })
+
+  it('段に分けた問題では、学習が済んでいない段を書いたサーバーの文を出す', async () => {
+    const summary =
+      '「傘」の段の学習がまだ済んでいません。まず上部のバーにある「段」の欄で「傘」を選び、学習してください。全ての段の学習が済むと、段をつないで推論できます。'
+    stubApi(null, [], { state: 'blocked', summary, back: 'train' }, [
+      { id: 'aaaa', name: '傘の課題', parts: ['1 段目', '傘'] },
+    ])
+    const onStageChange = vi.fn()
+    renderStage({ project: 'aaaa', onStageChange, nextStage: null })
+    expect(await screen.findByText(summary)).toBeInTheDocument()
+    expect(screen.queryByText(/作った実験もない/)).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '学習・評価の段階へ' }))
     expect(onStageChange).toHaveBeenCalledExactlyOnceWith('train')
   })
