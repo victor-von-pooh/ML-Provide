@@ -180,7 +180,7 @@ test('回帰の見本は値の区分と店ごとにまとめる', async ({ page 
 
 test('時系列の見本で何段も先まで予測する', async ({ page }) => {
   await page.goto('/')
-  await page.getByRole('link', { name: '見本: 日々の売上の予測 (時系列, 先の予測)' }).click()
+  await page.getByRole('link', { name: '見本: 日々の売上の予測 (時系列、先の予測)' }).click()
   await page.getByRole('button', { name: /見本の新しいデータ/ }).click()
   await page.getByLabel(/何段も先まで予測する/).check()
   await page.getByRole('button', { name: '推論する' }).click()
@@ -350,7 +350,7 @@ test('解約の見本の過去のデータで, 予測誤差を確かめて推論
 
 test('日々の売上の見本の過去のデータで, 7 段先までの予測誤差を確かめる', async ({ page }) => {
   await page.goto('/')
-  await page.getByRole('link', { name: '見本: 日々の売上の予測 (時系列, 先の予測)' }).click()
+  await page.getByRole('link', { name: '見本: 日々の売上の予測 (時系列、先の予測)' }).click()
   await page.getByRole('button', { name: /見本の過去のデータ/ }).click()
   await page.getByRole('button', { name: '推論する' }).click()
   await openMore(page)
@@ -390,7 +390,7 @@ test('日々の売上の見本の過去のデータで, 7 段先までの予測�
     { timeout: 60_000 },
   )
   await page
-    .getByRole('link', { name: '見本: 日々の売上の予測 (時系列, 先の予測)' })
+    .getByRole('link', { name: '見本: 日々の売上の予測 (時系列、先の予測)' })
     .first()
     .click()
   await expect(page.getByText(/何段も先の予測誤差は 7 段目まで段ごと/)).toBeVisible()
@@ -400,7 +400,7 @@ test('日々の売上の見本に問題の設定をつなぐと, 損得, 根拠,
   page,
 }) => {
   await page.goto('/')
-  await page.getByRole('link', { name: '見本: 日々の売上の予測 (時系列, 先の予測)' }).click()
+  await page.getByRole('link', { name: '見本: 日々の売上の予測 (時系列、先の予測)' }).click()
   // 一式の既定値 (欠品 3, 余り 1)
   const under = page.getByLabel('1 単位足りないときの損 (欠品の利益など)')
   await expect(under).toHaveValue('3')
@@ -445,7 +445,7 @@ test('日々の売上の見本に問題の設定をつなぐと, 損得, 根拠,
 
   // 外すと一式の既定値に戻る
   await page
-    .getByRole('link', { name: '見本: 日々の売上の予測 (時系列, 先の予測)' })
+    .getByRole('link', { name: '見本: 日々の売上の予測 (時系列、先の予測)' })
     .first()
     .click()
   await page.getByRole('button', { name: 'つなぎを外す' }).click()
@@ -457,7 +457,7 @@ test('役割が列の予測でない問題の設定は, つなぐとまだ扱わ
   page,
 }) => {
   await page.goto('/')
-  await page.getByRole('link', { name: '見本: 日々の売上の予測 (時系列, 先の予測)' }).click()
+  await page.getByRole('link', { name: '見本: 日々の売上の予測 (時系列、先の予測)' }).click()
   // 前のテストがつないだままでも, 外してから始める (テストの順に依らない)
   const unlink = page.getByRole('button', { name: 'つなぎを外す' })
   const field = page.getByLabel('問題 (problem.yaml か、それが入ったフォルダ)')

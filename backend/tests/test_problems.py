@@ -1013,7 +1013,7 @@ def test_columns_without_path(tmp_path: Path) -> None:
     """
     # 場所の残る古いデータセットは, そのファイルの列 (入力の列より先)
     names = list(SAMPLES)
-    daily = names.index("見本: 日々の売上の予測 (時系列, 先の予測)")
+    daily = names.index("見本: 日々の売上の予測 (時系列、先の予測)")
     place, _, _ = write_sample(tmp_path, names[daily], daily, 0)
     set_source(place, place.parent / "train.csv", ["other"])
     assert training_columns(ml_inference.load_bundle(place)) == (

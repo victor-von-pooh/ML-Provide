@@ -26,13 +26,13 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--port", type=int, default=8769, help="ポート番号")
     parser.add_argument(
         "--procedures", default=None,
-        help="自作の繰り返しの手順を登録するモジュール (, で区切る. 省くと"
-        "環境変数 ML_PROVIDE_PROCEDURES). 明示したものだけを読む"
+        help="自作の繰り返しの手順を登録するモジュール (「,」で区切る。省くと"
+        "環境変数 ML_PROVIDE_PROCEDURES)。明示したものだけを読む。"
     )
     parser.add_argument(
         "--units", default=None,
-        help="自作の部品を宣言するモジュール (, で区切る. 省くと環境変数 "
-        "ML_PROVIDE_UNITS). 明示したものだけを読む"
+        help="自作の部品を宣言するモジュール (「,」で区切る。省くと環境変数 "
+        "ML_PROVIDE_UNITS)。明示したものだけを読む。"
     )
     parser.add_argument(
         "--openapi", type=Path, default=None,
@@ -67,8 +67,8 @@ def main() -> None:
     # 外から接続できるホストでは, 他の端末から使える可能性を警告
     if args.host not in ("127.0.0.1", "localhost"):
         print(
-            f"警告: {args.host} で待ち受けます. トークンを知る人は"
-            "手元のファイルを読めます"
+            f"警告: {args.host} で待ち受けます。トークンを知る人は"
+            "手元のファイルを読めます。"
         )
 
     # 起動ごとのトークン付きの URL の表示

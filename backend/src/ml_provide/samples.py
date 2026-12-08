@@ -335,7 +335,7 @@ SAMPLES: dict[str, tuple[Callable[..., Any], dict[str, Any]]] = {
                      "miss_cost": 5000, "false_alarm_cost": 500,
                      "capacity": 10},
     }),
-    "見本: 日々の売上の予測 (時系列, 先の予測)": (daily_frame, {
+    "見本: 日々の売上の予測 (時系列、先の予測)": (daily_frame, {
         "target": "sales", "task": "forecasting",
         "steps": [
             {"op": "lag", "columns": ["sales"], "lags": [1, 7],
