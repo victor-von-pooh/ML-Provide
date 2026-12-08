@@ -38,7 +38,7 @@ def write_raw(path: Path, rows: int, extra: bool = False) -> Path:
     rows: int
         データの行の数
     extra: bool
-        項目を 1 つ足して, 値 b より左の列をずらすか
+        項目を値 b の左に 1 つ足して, 値 b と右の列の位置をずらすか
 
     Returns
     ----------
@@ -78,8 +78,8 @@ def write_raw(path: Path, rows: int, extra: bool = False) -> Path:
 
 def raw_bundle(client: TestClient, root: Path) -> str:  # noqa: F811
     """
-    気象庁の形の表を読み方を決めて読み, 書き出したデータセットから一式を
-    作る関数
+    気象庁の形の表を読み方を決めて読み, 書き出したデータセットから推論
+    パッケージを作る関数
 
     Parameters
     ----------
@@ -91,7 +91,7 @@ def raw_bundle(client: TestClient, root: Path) -> str:  # noqa: F811
     Returns
     ----------
     bundle_id: str
-        作った一式の id
+        作った推論パッケージの id
     """
     # 学習のデータ (作る列 label が目的変数. 日付と降水量は使わない)
     raw = write_raw(root / "train.csv", 40)
@@ -149,6 +149,16 @@ def test_reading_follows_training(
     frame = reasons.read_input(bundle, recent, None)
     assert list(frame.columns) == ["date", "a", "b", "rain", "label"]
     assert len(frame) == 5
+
+    # 値は正しい位置の列から読み, 作る列は降水量から作る (品質情報の列を
+    # 読まない)
+    lines = recent.read_text(encoding="cp932").splitlines()[6:]
+    cells = [line.split(",") for line in lines]
+    assert frame["a"].tolist() == [float(row[1]) for row in cells]
+    assert frame["b"].tolist() == [float(row[3]) for row in cells]
+    assert frame["rain"].tolist() == [float(row[5]) for row in cells]
+    expected = ["要る" if float(row[5]) >= 1 else "要らない" for row in cells]
+    assert frame["label"].tolist() == expected
     response = client.post(
         f"/api/bundles/{bundle_id}/predict", json={"source": str(recent)}
     )
