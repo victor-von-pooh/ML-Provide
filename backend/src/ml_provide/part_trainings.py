@@ -8,7 +8,9 @@ docs/DESIGN.md の「15. 段に分けた問題の推論」
 """
 
 import hashlib
+import json
 import logging
+import os
 import threading
 from pathlib import Path
 from typing import Any, Optional
@@ -17,11 +19,21 @@ import yaml
 
 LOGGER = logging.getLogger(__name__)
 
-# 実験の起動のしかた (データセットとモデルの定義の目印) を ML-Found が書く
+# ML-Found が実験ごとに書く, データセットとモデルの定義の sha256 を残した
 # ファイル
 SOURCE_FILE = "source.yaml"
 
-# ディレクトリのデータセットで, 目印を求めるファイル (ML-Found と同じ)
+# ML-Found が実験ごとに書く, 実験の状態 (status) を残したファイル
+RUN_FILE = "run.json"
+
+# 学習のプロジェクトの出力先 (実験は名前, 日付, 時刻の 3 階層の下)
+OUTPUTS = "outputs"
+
+# 実験の中の推論パッケージを見分けるファイル
+BUNDLE_MARK = Path("inference") / "inference.yaml"
+
+# データセットがディレクトリのとき, sha256 を求める中のファイル (ML-Found
+# と同じ)
 DATASET_FILE = "dataset.yaml"
 
 # ファイルの sha256 を求めるときに読む大きさ
@@ -64,7 +76,7 @@ def file_digest(path: Path) -> Optional[str]:
             for chunk in iter(lambda: handle.read(CHUNK), b""):
                 digest.update(chunk)
     except (OSError, RuntimeError) as error:
-        LOGGER.warning("目印を求めるファイルを読めません", exc_info=error)
+        LOGGER.warning("sha256 を求めるファイルを読めません", exc_info=error)
         return None
     sha256 = digest.hexdigest()
     with DIGEST_LOCK:
@@ -91,7 +103,8 @@ def recorded_place(value: Any, project: Path) -> Optional[Path]:
     """
     if not isinstance(value, str) or not value.strip() or "\0" in value:
         return None
-    place = Path(value).expanduser()
+    # 読めないユーザーの ~ も例外にしない (os.path.expanduser)
+    place = Path(os.path.expanduser(value))
     if not place.is_absolute():
         place = project / place
 
@@ -111,7 +124,8 @@ def changed_mark(
     project: Path
         学習のプロジェクトの場所
     folder: bool
-        ディレクトリなら中の dataset.yaml で比べるか (データセットの目印)
+        データセットの目印なら True (ディレクトリのときは中の dataset.yaml
+        で比べる)
 
     Returns
     ----------
@@ -136,6 +150,98 @@ def changed_mark(
     changed = None if current is None else current != stamp
 
     return changed
+
+
+def run_dirs(project: Path) -> list[Path]:
+    """
+    学習のプロジェクトの出力先の実験のディレクトリを, 新しい順に返す関数
+
+    Parameters
+    ----------
+    project: Path
+        学習のプロジェクトの場所
+
+    Returns
+    ----------
+    runs: list[Path]
+        出力先の下の 3 階層 (名前, 日付, 時刻) のディレクトリ. 並びは
+        ML-Dashboard と同じく日付と時刻の名前の新しい順. 出力先の外を指す
+        リンクと読めない場所は除く
+    """
+    root = project / OUTPUTS
+    try:
+        if not root.is_dir():
+            return []
+        base = root.resolve()
+        runs = [
+            path for path in root.glob("*/*/*")
+            if path.is_dir() and path.resolve().is_relative_to(base)
+        ]
+    except (OSError, RuntimeError) as error:
+        LOGGER.warning("学習のプロジェクトの出力先を読めません",
+                       exc_info=error)
+        return []
+    runs.sort(key=lambda path: (path.parent.name, path.name), reverse=True)
+
+    return runs
+
+
+def completed(run_dir: Path) -> bool:
+    """
+    実験が完了したか (run.json の status が completed か) を返す関数
+
+    Parameters
+    ----------
+    run_dir: Path
+        実験のディレクトリ
+
+    Returns
+    ----------
+    done: bool
+        完了していれば True. 記録が無いか読めなければ False
+    """
+    try:
+        record = json.loads((run_dir / RUN_FILE).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    done = isinstance(record, dict) and record.get("status") == "completed"
+
+    return done
+
+
+def part_training(
+    project: Optional[str], needs: dict[str, Any]
+) -> tuple[bool, bool]:
+    """
+    段の学習が済んだかと, 学習の結果が古いかを返す関数
+
+    判定は ML-Dashboard の学習・評価の段階の進捗にそろえる. 完了した実験
+    (run.json の status が completed) か, 推論パッケージを持つ実験があれば
+    学習が済んでいる. 完了した最も新しい実験の目印が今のファイルと違えば
+    古い
+
+    Parameters
+    ----------
+    project: Optional[str]
+        段の学習のプロジェクトの場所 (記録が無ければ None)
+    needs: dict[str, Any]
+        段の要否 (ML-Quest の stage_needs)
+
+    Returns
+    ----------
+    found: tuple[bool, bool]
+        学習が済んだか, 学習の結果が古いか
+    """
+    if not project:
+        return False, False
+    place = Path(project)
+    runs = run_dirs(place)
+    latest = next((run for run in runs if completed(run)), None)
+    if latest is not None:
+        return True, outdated(latest, place, needs)
+    trained = any((run / BUNDLE_MARK).is_file() for run in runs)
+
+    return trained, False
 
 
 def outdated(
@@ -221,7 +327,7 @@ def remaining_summary(
     Returns
     ----------
     summary: str
-        画面の句読点 (「、」「。」) の文
+        句読点が「、」「。」の画面の文
     """
     sentences: list[str] = []
     if untrained:

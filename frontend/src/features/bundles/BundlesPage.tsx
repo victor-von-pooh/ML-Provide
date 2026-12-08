@@ -81,7 +81,10 @@ export function BundlesPage() {
   // 段に分けた問題では, 学習が済んでいない段と選ぶ段をサーバーの短い文で出す (段の一覧は
   // 段をつなぐ行と同じ問い合わせ. 読み終えるまで文を出さず, 読めなければ段に分けない問題の文)
   const chains = useQuery({ queryKey: ['chains'], queryFn: api.chains })
-  const chained = needsTrain && (chains.data ?? []).some((chain) => chain.id === project)
+  const chained =
+    needsTrain &&
+    Boolean(progress.data?.summary) &&
+    (chains.data ?? []).some((chain) => chain.id === project)
   const [showAll, setShowAll] = useState(false)
   const [allFor, setAllFor] = useState(project)
   if (allFor !== project) {

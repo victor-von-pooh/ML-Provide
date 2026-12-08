@@ -573,8 +573,8 @@ def test_chain_progress(
     ----------
     None
     """
-    # 傘の段を学習していない間は, 推論でなく傘の段の学習へ (段の選びは
-    # 見ない)
+    # 傘の段を学習していない間は, 推論でなく傘の段の学習へ (ML-Studio が
+    # 渡す part は見ない)
     places = chained_problem(pathfinder_home, tmp_path / "projects")
     create_part(client, "天気の一式", places["weather"])
     body = client.get("/api/progress", params={
@@ -588,7 +588,17 @@ def test_chain_progress(
         "つないで推論できます。"
     )
 
-    # 傘の段に推論パッケージを持つ実験があれば, 登録へ (天気の段は書かない)
+    # 傘の段の実験が完了すれば, 推論パッケージがまだ無くても登録へ (天気
+    # の段は書かない)
+    (places["umbrella"]["run"] / "run.json").write_text(
+        json.dumps({"status": "completed"}), encoding="utf-8"
+    )
+    body = client.get("/api/progress", params={"problem": PROBLEM_ID}).json()
+    assert body["state"] == "none" and "「傘」" in body["summary"]
+    assert body["next"]["label"] == "実験の一覧から登録"
+
+    # 完了の記録が無くても, 推論パッケージを持つ実験があれば登録へ
+    (places["umbrella"]["run"] / "run.json").unlink()
     made = create_part(client, "傘の元", places["umbrella"])
     entry = client.get(f"/api/bundles/{made}").json()
     shutil.copytree(entry["path"], places["umbrella"]["run"] / "inference")
@@ -663,6 +673,9 @@ def test_chain_progress_stale(
         shutil.copytree(entry["path"], places[key]["run"] / "inference")
         write_source(places[key]["run"], places[key]["dataset"],
                      places[key]["spec"])
+        (places[key]["run"] / "run.json").write_text(
+            json.dumps({"status": "completed"}), encoding="utf-8"
+        )
     body = client.get("/api/progress", params={"problem": PROBLEM_ID}).json()
     assert body["state"] == "done", body
 
@@ -689,6 +702,28 @@ def test_chain_progress_stale(
         "「天気」、「傘」の段の学習の結果が古くなっています。まず上部の"
         "バーにある「段」の欄で「天気」を選び、学習し直してください。"
     )
+
+    # 天気の段の目印の場所が読めない書き方 (知らないユーザーの ~) でも,
+    # 比べずに進む (500 にしない)
+    source = places["weather"]["run"] / "source.yaml"
+    record = yaml.safe_load(source.read_text(encoding="utf-8"))
+    record["model_spec"]["path"] = "~no-such-user-for-test/model.yaml"
+    source.write_text(yaml.safe_dump(record), encoding="utf-8")
+    body = client.get("/api/progress", params={"problem": PROBLEM_ID}).json()
+    assert body["summary"].startswith("「傘」の段の学習の結果が古く")
+
+    # 傘の段を学び直して新しい実験が完了すれば, 古くない (古い実験の
+    # 目印は見ない)
+    newer = places["umbrella"]["run"].parent / "00-00-01"
+    newer.mkdir()
+    write_source(newer, places["umbrella"]["dataset"],
+                 places["umbrella"]["spec"])
+    (newer / "run.json").write_text(
+        json.dumps({"status": "completed"}), encoding="utf-8"
+    )
+    body = client.get("/api/progress", params={"problem": PROBLEM_ID}).json()
+    assert body["state"] == "done", body
+    shutil.rmtree(newer)
 
     # 目印の無い実験は, 新しさが分からないので古いとしない
     for key in ("weather", "umbrella"):

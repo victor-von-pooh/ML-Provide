@@ -248,6 +248,14 @@ describe('StageApp', () => {
     expect(onStageChange).toHaveBeenCalledExactlyOnceWith('train')
   })
 
+  it('段に分けた問題でも、短い文が空なら段に分けない問題の文を出す', async () => {
+    stubApi(null, [], { state: 'blocked', summary: '', back: 'train' }, [
+      { id: 'aaaa', name: '傘の課題', parts: ['1 段目', '傘'] },
+    ])
+    renderStage({ project: 'aaaa', onStageChange: vi.fn(), nextStage: null })
+    expect(await screen.findByText(/学習・評価の段階で学習する/)).toBeInTheDocument()
+  })
+
   it('単独 (onStageChange が無い) では文だけを出し、ボタンは出さない', async () => {
     stubApi(null, [], NEEDS_TRAIN)
     renderStage({ project: 'aaaa', embedded: false })
