@@ -161,7 +161,7 @@ def write_part(
 
 
 def chained_problem(
-    pathfinder: Path, root: Path, dated: bool = False
+    pathfinder: Path, root: Path, dated: bool = False, twice: bool = False
 ) -> dict[str, Any]:
     """
     段が 2 つの問題を保存場所に書き, 段ごとの学習のプロジェクトを記録する
@@ -175,6 +175,8 @@ def chained_problem(
         学習のプロジェクトを置くディレクトリ
     dated: bool = False
         表に日付の列を足し, 天気の段を 3 日先の雨の量を当てる段にするか
+    twice: bool = False
+        傘の段も 1 日先を当てる段にするか (dated のときだけ)
 
     Returns
     ----------
@@ -210,7 +212,11 @@ def chained_problem(
     }, 2, 1)
     umbrella = write_part(root / "umbrella", csv, {
         "format_version": 1, "target": "label", "task": "classification",
-        "steps": [{"op": "drop_columns", "columns": ["a", "b", *dates]},
+        "steps": [*([
+            {"op": "lead", "horizon": 1, "time": "date", "freq": "1D"},
+            {"op": "drop_missing"},
+        ] if dated and twice else []),
+                  {"op": "drop_columns", "columns": ["a", "b", *dates]},
                   {"op": "standardize", "columns": "auto"}],
         "split": {"method": "random", "valid": 0.2, "seed": 0},
     }, 2, 2)
@@ -813,7 +819,9 @@ def test_chain_answer_check(
     problem = ml_quest.answer(problem, "action.terms.action", "に傘を持っていく")
     problem = ml_quest.answer(problem, "action.terms.unit", "日")
     ml_quest.save_problem(problem, file)
-    table = pd.read_csv(places["csv"]).head(12)
+    # (13 日のうち 7 日目を抜き, その日を答えの日にする行は実際の値が無い)
+    table = pd.read_csv(places["csv"]).head(13).drop(index=6)
+    table = table.reset_index(drop=True)
     source = tmp_path / "new.csv"
     table.to_csv(source, index=False)
     response = client.post(f"/api/chains/{PROBLEM_ID}/predict", json={
@@ -821,33 +829,42 @@ def test_chain_answer_check(
     })
     assert response.status_code == 201, response.text
     view = response.json()
-    assert view["ahead"] == {"horizon": 3, "part": "天気", "time": "date"}
+    assert view["ahead"] == {
+        "horizon": 3, "part": "天気", "time": "date", "freq": "1D",
+        "target": "label", "others": [],
+    }
 
-    # 行ごとの答えと, 3 日後の行の正解の突き合わせ
+    # 行ごとの答えと, 答えの日の行の正解の突き合わせ
     answers = client.get(f"/api/results/{view['id']}/chain").json()[
         "answers"
     ]
-    expected = {}
+    labels = dict(zip(table["date"], table["label"], strict=True))
+    last = table["date"].iloc[-1]
+    expected: dict[str, int] = {}
     for answer in answers:
         if answer["answer"] is None:
             assert answer["outcome"] is None
             continue
-        row = answer["row"]
-        assert answer["time"].startswith(table["date"].iloc[row + 3]) if (
-            row + 3 < len(table)
-        ) else True
+        day = answer["time"][:10]
         assert 0.0 <= answer["chance"] <= 1.0
-        if row + 3 >= len(table):
+        if day > last:
             assert answer["outcome"] == "pending"
             continue
-        need = table["label"].iloc[row + 3] == "要る"
+        if day not in labels:
+            # 抜けた日は実際の値が無い (「nan」の文字にしない)
+            assert answer["outcome"] == "missing"
+            assert answer["actual"] is None
+            expected["missing"] = expected.get("missing", 0) + 1
+            continue
+        need = labels[day] == "要る"
         act = answer["answer"] == "傘を持っていく"
         outcome = ("hit" if act else "miss") if need else (
             "false_alarm" if act else "pass"
         )
         assert answer["outcome"] == outcome
-        assert answer["actual"] == table["label"].iloc[row + 3]
+        assert answer["actual"] == labels[day]
         expected[outcome] = expected.get(outcome, 0) + 1
+    assert expected.pop("missing") == 1
 
     # 数えた答え合わせと, 損で決めた要約 (クラスの値を出さない)
     tally = view["ahead_tally"]
@@ -861,7 +878,10 @@ def test_chain_answer_check(
     assert loss["actual"] == 5 * expected.get("miss", 0) + expected.get(
         "false_alarm", 0
     )
-    assert view["brief"]["verdict"] in ("reliable", "unreliable")
+    assert tally["missing"] == 1
+    # (8 日では少ないので, まだ判断できない)
+    assert view["brief"]["verdict"] == "unknown"
+    assert "まだ判断できない" in view["brief"]["reason"]
     assert "答え合わせできた" in view["brief"]["reason"]
     assert "要る" not in view["brief"]["reason"]
     assert view["check"] is not None
@@ -922,8 +942,50 @@ def test_single_answer_check(
     view = response.json()
 
     # 10 行のうち, 最後の 3 行はまだ分からない
-    assert view["ahead"] == {"horizon": 3, "part": None, "time": "date"}
+    assert view["ahead"] == {
+        "horizon": 3, "part": None, "time": "date", "freq": "1D",
+        "target": "rain", "others": [],
+    }
     assert view["ahead_tally"]["rows"] == 7
     assert view["ahead_tally"]["pending"] == 3
     assert view["check"]["rows"] == 7
-    assert "3 期先の行の正解と比べたずれの平均" in view["brief"]["reason"]
+    assert "rain を 3 日後の実際の値と比べた 7 件で、ずれの平均は" in (
+        view["brief"]["reason"]
+    )
+
+
+def test_chain_two_leads_not_checked(
+    client: TestClient, pathfinder_home: Path, tmp_path: Path  # noqa: F811
+) -> None:
+    """
+    2 段目も何期先を当てる段のつなぎでは, 答えの日が決まらないので答え
+    合わせをしないことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    pathfinder_home: Path
+        ML-Pathfinder の保存場所
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    places = chained_problem(
+        pathfinder_home, tmp_path / "projects", True, True
+    )
+    weather = create_part(client, "天気の一式", places["weather"])
+    umbrella = create_part(client, "傘の一式", places["umbrella"])
+    source = tmp_path / "new.csv"
+    pd.read_csv(places["csv"]).head(12).to_csv(source, index=False)
+    response = client.post(f"/api/chains/{PROBLEM_ID}/predict", json={
+        "bundles": {"天気": weather, "傘": umbrella}, "source": str(source),
+    })
+    assert response.status_code == 201, response.text
+    view = response.json()
+    assert view["ahead"] is None
+    assert view["ahead_tally"] is None
+    assert view["brief"]["verdict"] == "unknown"

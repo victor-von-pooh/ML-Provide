@@ -1668,6 +1668,13 @@ def save_result(
         ahead_rule(bundle) if result.get("horizon") and not forecast
         else None
     )
+    # (比べる列と, 比べない他の正解の列を画面の文のために残す)
+    if rule is not None:
+        targets = bundle.dataset.info.get("targets") or []
+        rule = {
+            **rule, "target": target,
+            "others": [str(name) for name in targets if str(name) != target],
+        }
     result["frame"], rule = with_actual(result["frame"], target, rule)
     # 雑音だけの一式の入力の文 (「件数 n, 種 s」) は ML-Inference のまま
     result.update(
@@ -2509,7 +2516,7 @@ def write_meta(place: Path, meta: dict[str, Any]) -> None:
 
 def with_tally(meta: dict[str, Any], frame: pd.DataFrame) -> dict[str, Any]:
     """
-    何期先の答えの答え合わせを数え直した結果の中身を返す関数
+    先の日の答え合わせを数え直した結果の中身を返す関数
 
     Parameters
     ----------

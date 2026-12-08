@@ -1,8 +1,13 @@
-from typing import Any
+from typing import Any, Optional
 
 import pandas as pd
 
-from ml_provide.aheads import actual_states, ahead_tally, with_actual
+from ml_provide.aheads import (
+    actual_states,
+    ahead_tally,
+    freq_name,
+    with_actual,
+)
 from ml_provide.briefs import brief_of
 
 # 日ごとの傘の表 (3 日先を答える. 11 月 5 日は抜けている)
@@ -11,10 +16,26 @@ DATES = ["2026-11-01", "2026-11-02", "2026-11-03", "2026-11-04",
 UMBRELLA = ["0", "1", "0", "1", "1", "0"]
 
 # 日付で 3 日先へずらす推論パッケージのずらし方
-BY_TIME = {"horizon": 3, "part": None, "time": "date"}
+BY_TIME = {"horizon": 3, "part": None, "time": "date", "freq": "1D",
+           "target": "umbrella", "others": []}
+
+# 傘を持っていくかを振り分ける問題の言葉と決め方
+TRIAGE: dict[str, Any] = {
+    "task": "classification", "column_output": True,
+    "check_target": "umbrella", "ahead": BY_TIME,
+    "summary": {"rows": 6, "predicted": 6, "skipped": 0,
+                "decisions": [{"decision": "0", "count": 6, "share": 1.0}]},
+    "decision": {"decision": {"type": "triage", "positive": 1,
+                              "miss_cost": 5, "false_alarm_cost": 1}},
+    "problem_terms": {"verb": "傘を持っていく",
+                      "negative": "傘を持っていかない", "unit": "日"},
+}
 
 
-def dated_frame(actions: list[str]) -> pd.DataFrame:
+def dated_frame(
+    actions: list[str], dates: Optional[list[str]] = None,
+    umbrella: Optional[list[str]] = None
+) -> pd.DataFrame:
     """
     3 日先の答えの予測の表を作る関数
 
@@ -22,18 +43,23 @@ def dated_frame(actions: list[str]) -> pd.DataFrame:
     ----------
     actions: list[str]
         行ごとの行動 (True か False)
+    dates: Optional[list[str]] = None
+        行ごとの日付 (省くと DATES)
+    umbrella: Optional[list[str]] = None
+        行ごとの正解 (省くと UMBRELLA)
 
     Returns
     ----------
     frame: pd.DataFrame
         date, umbrella, status, prediction, target_time, action の表
     """
+    dates = dates or DATES
     frame = pd.DataFrame({
-        "date": DATES, "umbrella": UMBRELLA,
-        "status": ["ok"] * len(DATES), "prediction": ["0"] * len(DATES),
+        "date": dates, "umbrella": umbrella or UMBRELLA,
+        "status": ["ok"] * len(dates), "prediction": ["0"] * len(dates),
         "target_time": [
             str((pd.Timestamp(day) + pd.Timedelta(days=3)).date())
-            for day in DATES
+            for day in dates
         ],
         "action": actions,
     })
@@ -60,27 +86,68 @@ def test_states_by_time() -> None:
     assert list(actual[[0, 2, 3]]) == ["1", "1", "0"]
 
 
-def test_states_by_rows() -> None:
+def test_states_shuffled_rows() -> None:
     """
-    行でずらすときは h 行後の行の正解を使い, 最後の h 行をまだ分からない
-    とすることを確かめる関数
+    行の順が日付の順でない表でも, 日付で合わせて同じ実際の値にすること
+    を確かめる関数
 
     Returns
     ----------
     None
     """
     frame = dated_frame(["False"] * len(DATES))
-    found = actual_states(frame, "umbrella", {**BY_TIME, "time": None})
+    order = [3, 0, 5, 1, 4, 2]
+    shuffled = frame.iloc[order].reset_index(drop=True)
+    found = actual_states(shuffled, "umbrella", BY_TIME)
+    straight = actual_states(frame, "umbrella", BY_TIME)
+    assert found is not None and straight is not None
+    assert list(found[1]) == [straight[1].iloc[i] for i in order]
+    assert [None if pd.isna(v) else v for v in found[0]] == [
+        None if pd.isna(straight[0].iloc[i]) else straight[0].iloc[i]
+        for i in order
+    ]
+
+
+def test_states_time_zones() -> None:
+    """
+    時刻帯の混ざった列と, 時刻帯の有無の違う列でも止まらずに合わせ,
+    読めない時刻の列では答え合わせをしないことを確かめる関数
+
+    Returns
+    ----------
+    None
+    """
+    # +09:00 と Z の混ざった日時 (同じ時刻) と, 時刻帯の無い答えの日時
+    frame = dated_frame(["False"] * 4, dates=DATES[:4],
+                        umbrella=UMBRELLA[:4])
+    frame["date"] = ["2026-11-01T09:00:00+09:00", "2026-11-02T00:00:00Z",
+                     "2026-11-03T09:00:00+09:00", "2026-11-04T00:00:00Z"]
+    frame["target_time"] = ["2026-11-04", "2026-11-05", "2026-11-06",
+                            "2026-11-07"]
+    found = actual_states(frame, "umbrella", BY_TIME)
     assert found is not None
-    actual, states = found
-    assert list(states) == ["known"] * 3 + ["pending"] * 3
-    assert list(actual[:3]) == ["1", "1", "0"]
+    assert list(found[1]) == ["known", "pending", "pending", "pending"]
+    assert found[0].iloc[0] == "1"
+
+    # 日時の型の列 (時刻帯あり) と文字の答えの日時
+    typed = frame.assign(date=pd.to_datetime(
+        ["2026-11-01", "2026-11-02", "2026-11-03", "2026-11-04"]
+    ).tz_localize("Asia/Tokyo").tz_convert("UTC").tz_localize(None)
+        .tz_localize("UTC"))
+    assert actual_states(typed, "umbrella", BY_TIME) is not None
+
+    # 日時の型で時刻帯の無い列
+    naive = frame.assign(date=pd.to_datetime(
+        ["2026-11-01", "2026-11-02", "2026-11-03", "2026-11-04"]
+    ))
+    found = actual_states(naive, "umbrella", BY_TIME)
+    assert found is not None and found[0].iloc[0] == "1"
 
 
 def test_states_cannot_align() -> None:
     """
-    同じ日付の行が 2 つ以上ある表と, 正解の列が無い表では合わせないこと
-    を確かめる関数
+    同じ日付の行が 2 つ以上ある表, 正解の列が無い表, 時刻の列で合わせ
+    ないずらし方では合わせないことを確かめる関数
 
     Returns
     ----------
@@ -90,14 +157,15 @@ def test_states_cannot_align() -> None:
     twice = frame.assign(date=["2026-11-01"] * len(DATES))
     assert actual_states(twice, "umbrella", BY_TIME) is None
     assert actual_states(frame, "rain", BY_TIME) is None
+    assert actual_states(frame, "umbrella", {**BY_TIME, "time": None}) is None
     kept, rule = with_actual(twice, "umbrella", BY_TIME)
     assert rule is None and "actual" not in kept.columns
 
 
 def test_tally_and_brief() -> None:
     """
-    振り分けの行動を当たり, 見逃し, 空振り, 見送りに分けて損を数え, 要約を
-    損で決めて行動の言葉で書くことを確かめる関数
+    振り分けの行動を当たり, 見逃し, 空振り, 見送りに分けて損を数え, 比べ
+    た数が少なければ, まだ判断できないとすることを確かめる関数
 
     Returns
     ----------
@@ -106,18 +174,7 @@ def test_tally_and_brief() -> None:
     # 11/1 (実際 1 で持っていく: 当たり), 11/3 (実際 1 で持たない: 見逃し),
     # 11/4 (実際 0 で持っていく: 空振り)
     frame = dated_frame(["True", "True", "False", "True", "False", "True"])
-    meta: dict[str, Any] = {
-        "task": "classification", "column_output": True,
-        "check_target": "umbrella", "ahead": BY_TIME,
-        "summary": {"rows": 6, "predicted": 6, "skipped": 0,
-                    "decisions": [{"decision": "0", "count": 6,
-                                   "share": 1.0}]},
-        "decision": {"decision": {"type": "triage", "positive": 1,
-                                  "miss_cost": 5, "false_alarm_cost": 1}},
-        "problem_terms": {"verb": "傘を持っていく",
-                          "negative": "傘を持っていかない", "unit": "日"},
-    }
-    found = ahead_tally(frame, meta)
+    found = ahead_tally(frame, TRIAGE)
     assert found is not None
     tally, check = found
     assert tally == {
@@ -127,31 +184,99 @@ def test_tally_and_brief() -> None:
     }
     assert check is not None and check["rows"] == 3
 
-    # 損 6 は, いつも持っていく場合の損 1 を下回らない
-    brief = brief_of({**meta, "ahead_tally": tally, "check": check})
+    # 3 日では少ないので, まだ判断できない
+    brief = brief_of({**TRIAGE, "ahead_tally": tally, "check": check})
     assert brief is not None
-    assert brief["verdict"] == "unreliable"
+    assert brief["verdict"] == "unknown"
     assert brief["reason"] == (
-        "当てにならない。答え合わせできた 3 日では、見逃し 1 日と空振り 1 日"
-        "の損は 6 で、いつも傘を持っていく場合の損 (1) を下回りません。"
+        "確認できない。答え合わせできた 3 日で損を数えると、この答えは 6、"
+        "いつも傘を持っていく場合は 1 で、答えの方が損が大きい。ただし、"
+        "答え合わせできた日が 3 日と少ないので、まだ判断できない。"
     )
-    assert "答え合わせできた 3 日のうち、当たり 1 日、見逃し 1 日、空振り 1 日。" in (
-        brief["points"]
-    )
+    assert brief["next"].startswith("日数が少ないので")
+    assert brief["points"][:2] == [
+        "答え合わせできた日が 3 日と少ないので、まだ判断できない。",
+        "答え合わせできた 3 日のうち、当たり 1 日、見逃し 1 日、空振り 1 日。",
+    ]
     assert any("まだ分からない 2 日" in point for point in brief["points"])
+    assert any(
+        "答えの日の行が表に無いか、実際の値が空の 1 日" in point
+        for point in brief["points"]
+    )
 
     # 答えの日付が全て先なら, 確認できない
     late = {**tally, "rows": 0, "pending": 6, "missing": 0, "outcomes": None,
             "loss": None}
-    unknown = brief_of({**meta, "ahead_tally": late, "check": None})
+    unknown = brief_of({**TRIAGE, "ahead_tally": late, "check": None})
     assert unknown is not None and unknown["verdict"] == "unknown"
-    assert "まだありません" in unknown["reason"]
+    assert "まだ無い" in unknown["reason"]
+
+
+def test_brief_by_loss() -> None:
+    """
+    比べた数が足りるときは損で決め, 損が 0 なら失敗にせず, 行動が必要
+    だった日が無ければ, まだ判断できないとすることを確かめる関数
+
+    Returns
+    ----------
+    None
+    """
+    outcomes = {"hit": 4, "miss": 3, "false_alarm": 2, "pass": 31}
+    tally = {"rows": 40, "pending": 3, "missing": 0, "outcomes": outcomes,
+             "loss": {"actual": 17.0, "always": 33.0, "never": 35.0}}
+    brief = brief_of({**TRIAGE, "ahead_tally": tally, "check": None})
+    assert brief is not None and brief["verdict"] == "reliable"
+    assert "答えの方が損が小さい" in brief["reason"]
+    assert brief["points"][1] == (
+        "見逃しと空振りの損は 17。いつも傘を持っていく場合は 33、"
+        "傘を持っていかない場合は 35。"
+    )
+
+    # 損が基準より大きければ失敗
+    worse = {**tally, "loss": {"actual": 40.0, "always": 33.0,
+                               "never": 35.0}}
+    brief = brief_of({**TRIAGE, "ahead_tally": worse, "check": None})
+    assert brief is not None and brief["verdict"] == "unreliable"
+    assert "答えの方が損が大きい" in brief["reason"]
+
+    # 雨の日が無い期間を全て当てた (損 0) は, まだ判断できない
+    dry = {**tally, "outcomes": {"hit": 0, "miss": 0, "false_alarm": 0,
+                                 "pass": 40},
+           "loss": {"actual": 0.0, "always": 40.0, "never": 0.0}}
+    brief = brief_of({**TRIAGE, "ahead_tally": dry, "check": None})
+    assert brief is not None and brief["verdict"] == "unknown"
+    assert "傘を持っていく必要があった日が無い" in brief["reason"]
+
+    # 雨の日があって全て当てた (損 0) は, 基準と同じでも失敗にしない
+    perfect = {**tally, "outcomes": {"hit": 5, "miss": 0, "false_alarm": 0,
+                                     "pass": 35},
+               "loss": {"actual": 0.0, "always": 35.0, "never": 25.0}}
+    brief = brief_of({**TRIAGE, "ahead_tally": perfect, "check": None})
+    assert brief is not None and brief["verdict"] == "reliable"
+
+
+def test_tally_counts_learned_and_missing() -> None:
+    """
+    学習に使った件の行は, まだ分からない行と実際の値が無い行にも数えな
+    いことを確かめる関数
+
+    Returns
+    ----------
+    None
+    """
+    frame = dated_frame(["False"] * len(DATES))
+    # 11/2 (実際の値が無い) と 11/6 (まだ分からない) は学習に使った件
+    frame["learned"] = ["", "train", "", "", "train", ""]
+    found = ahead_tally(frame, TRIAGE)
+    assert found is not None
+    tally, _ = found
+    assert (tally["rows"], tally["pending"], tally["missing"]) == (3, 1, 0)
 
 
 def test_brief_without_decision() -> None:
     """
-    意思決定の無い結果は, 何期先の行の正解と比べた正解率で決めることを
-    確かめる関数
+    意思決定の無い結果は, 列の名前と何日後かを書いて, 実際の値と比べた
+    正解率で決めることを確かめる関数
 
     Returns
     ----------
@@ -159,16 +284,33 @@ def test_brief_without_decision() -> None:
     """
     frame = dated_frame(["False"] * len(DATES)).drop(columns=["action"])
     meta: dict[str, Any] = {
-        "task": "classification", "column_output": True,
-        "check_target": "umbrella", "ahead": BY_TIME,
-        "summary": {"rows": 6, "predicted": 6, "skipped": 0,
-                    "decisions": [{"decision": "0", "count": 6,
-                                   "share": 1.0}]},
+        key: value for key, value in TRIAGE.items()
+        if key not in ("decision", "problem_terms")
     }
+    meta["ahead"] = {**BY_TIME, "others": ["rain"]}
     found = ahead_tally(frame, meta)
     assert found is not None
     tally, check = found
     assert tally["outcomes"] is None and tally["rows"] == 3
     brief = brief_of({**meta, "ahead_tally": tally, "check": check})
     assert brief is not None
-    assert "3 期先の行の正解と比べた正解率" in brief["reason"]
+    assert brief["points"][1] == (
+        "umbrella を 3 日後の実際の値と比べた 3 件のうち、1 件が当たり "
+        "(33.3%)。"
+    )
+    assert "rain は比べていない。" in brief["points"]
+
+
+def test_freq_name() -> None:
+    """
+    ずらす間隔を 1 日, 1 時間, 1 週間の名前にそろえ, 他は元の文字のまま
+    にすることを確かめる関数
+
+    Returns
+    ----------
+    None
+    """
+    assert [freq_name(freq) for freq in ("86400s", "1D", None, "60min",
+                                         "7D", "3D")] == [
+        "1D", "1D", "1D", "1H", "1W", "3D"
+    ]

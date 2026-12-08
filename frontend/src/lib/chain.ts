@@ -1,4 +1,5 @@
 import type { ChainAnswer, ChainPart, ResultChain } from '../api/types'
+import { laterText } from './ahead'
 
 // 段をつないだ推論の画面の文と値
 
@@ -25,11 +26,14 @@ export function latestAnswer(answers: ChainAnswer[]): ChainAnswer | null {
   return [...answers].reverse().find((answer) => answer.answer !== null) ?? null
 }
 
-/** 日付がどの段の何期先かの文 (何期先を当てる段が無ければ null) */
-export function timeNote(chain: ResultChain): string | null {
+/**
+ * 日付がどの段の何期先かの文 (何期先を当てる段が無ければ null). ずらす間隔が分かれば
+ * 「3 日後」のように書く
+ */
+export function timeNote(chain: ResultChain, freq?: string | null): string | null {
   const ahead = chain.parts.find((part) => part.horizon)
-  if (!ahead) return null
-  return `日付は、「${ahead.id}」の段が予測した時点です (各行の時点から ${ahead.horizon} 期先)。`
+  if (!ahead?.horizon) return null
+  return `日付は、${ahead.id}が予測した時点 (各行の ${laterText(ahead.horizon, freq)}) です。`
 }
 
 /** 前の段の予測を受け取る段の注意 (学習のときより悪くなりうる) */

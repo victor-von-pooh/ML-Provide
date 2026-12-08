@@ -769,7 +769,12 @@ def chain_rule(
     rule: Optional[dict[str, Any]]
         ずらし方 (何期先を当てる段が無いか, 合わせられなければ None)
     """
-    # 最後の段より前で, 最初に何期先を当てる段
+    # 最後の段より前で, 最初に何期先を当てる段 (後ろの段も何期先を当てる
+    # なら, 答えは合わせた期数の先になり, 日付が決まらないので合わせない)
+    aheads = [index for index, result in enumerate(results)
+              if result.get("horizon")]
+    if len(aheads) > 1:
+        return None
     for link, (_, bundle), result in zip(
         chain["parts"][:-1], bundles[:-1], results[:-1], strict=False
     ):
@@ -966,6 +971,29 @@ def action_text(
     return "選ぶ" if value == "True" else "選ばない"
 
 
+def actual_text(value: Any) -> Optional[str]:
+    """
+    答え合わせの実際の値を, 一覧に出す文字にする関数
+
+    Parameters
+    ----------
+    value: Any
+        予測の表の actual の値
+
+    Returns
+    ----------
+    text: Optional[str]
+        文字 (空か欠損なら None. 「nan」の文字を出さないため)
+    """
+    if value is None or (isinstance(value, float) and pd.isna(value)):
+        return None
+    text = str(value).strip()
+    if text.lower() in ("", "nan", "none", "<na>", "nat"):
+        return None
+
+    return text
+
+
 def answers_of(
     place: Path, meta: dict[str, Any]
 ) -> list[dict[str, Any]]:
@@ -1054,7 +1082,7 @@ def answers_of(
                 and not pd.isna(chances.iloc[row]) else None
             ),
             "actual": (
-                str(final[ACTUAL].iloc[row]) or None
+                actual_text(final[ACTUAL].iloc[row])
                 if marks is not None and ACTUAL in final.columns else None
             ),
             "outcome": marks.iloc[row] if marks is not None else None,

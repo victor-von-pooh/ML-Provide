@@ -112,7 +112,15 @@ const checked = {
     sentences: [],
     notes: [],
   },
-  ahead: { horizon: 3, part: '天気', time: '日付' },
+  ahead: { horizon: 3, part: '天気', time: '日付', freq: '1D', target: '傘', others: [] },
+  brief: {
+    decided: '',
+    verdict: 'unreliable',
+    reason: '当てにならない。',
+    next: '',
+    points: [],
+  },
+  experiment_verdict: { level: 'good', title: '比べる相手を上回りました', text: '' },
   ahead_tally: {
     rows: 14,
     pending: 3,
@@ -211,9 +219,7 @@ describe('段をつないだ結果', () => {
     renderPage()
     const card = await screen.findByRole('region', { name: '最終の答え' })
     expect(await screen.findByText('2026-01-02: 要る')).toBeInTheDocument()
-    expect(card).toHaveTextContent(
-      '日付は、「天気」の段が予測した時点です (各行の時点から 3 期先)。',
-    )
+    expect(card).toHaveTextContent('日付は、天気が予測した時点 (各行の 3 期先) です。')
     expect(card).toHaveTextContent('結果は学習のときより悪くなることがあります。')
     expect(card).toHaveTextContent('予測なし前の段「天気」で予測できなかった行です。')
 
@@ -244,20 +250,28 @@ describe('段をつないだ結果', () => {
     expect(await screen.findByText('2026-01-02: 傘を持っていく')).toBeInTheDocument()
     expect(card).toHaveTextContent('傘を持っていく必要がある確率は 17.5%。')
     expect(card).toHaveTextContent(
-      '見逃しの損 5 と空振りの損 1 から、確率が 16.7% 以上なら傘を持っていくと決めた。',
+      '傘を持っていく必要があるのに傘を持っていかない損を 5、必要が無いのに傘を持っていく損を 1 としたので、確率が 16.7% 以上なら傘を持っていくと決めた。',
     )
     expect(card).not.toHaveTextContent('予測: 要らない')
-    expect(screen.getByRole('columnheader', { name: '確率' })).toBeInTheDocument()
+    expect(
+      screen.getByRole('columnheader', { name: '傘を持っていく必要がある確率' }),
+    ).toBeInTheDocument()
     expect(screen.getByRole('columnheader', { name: '実際' })).toBeInTheDocument()
     expect(card).toHaveTextContent('必要だった (見逃し)')
     expect(card).toHaveTextContent('まだ分からない')
+    expect(card).toHaveTextContent('日付は、天気が予測した時点 (各行の 3 日後) です。')
 
-    // 4 つの数を行動の言葉で
+    // 5 つの数を行動の言葉で (行動しないで当たった数も同じ並びに)
     const counts = screen.getByRole('list', { name: '答え合わせの数' })
     expect(counts).toHaveTextContent(
       '見逃し3 日傘を持っていく必要があったのに、傘を持っていかないと答えた日',
     )
+    expect(counts).toHaveTextContent('「傘を持っていかない」で当たり11 日')
     expect(counts).toHaveTextContent('まだ分からない3 日')
-    expect(card).toHaveTextContent('必要が無く、傘を持っていかないと答えた日は 11 日。')
+
+    // 右の欄の学習の評価は, 答え合わせが失敗なら緑にせず, 1 文を添える
+    const side = screen.getByRole('complementary', { name: 'この結果の補足' })
+    expect(side).toHaveTextContent('学習のときの評価 (過去のデータ): 良い')
+    expect(side).toHaveTextContent('学習のときは良かったが、今回の期間では当たっていない。')
   })
 })

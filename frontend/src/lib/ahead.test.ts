@@ -1,5 +1,14 @@
 import type { AheadTally, DecisionResult, Result } from '../api/types'
-import { aheadWords, checkText, leftText, outcomeCounts, triageRuleText } from './ahead'
+import {
+  aheadWords,
+  checkText,
+  laterText,
+  missingText,
+  othersText,
+  outcomeCounts,
+  percentApart,
+  triageRuleText,
+} from './ahead'
 
 const tally: AheadTally = {
   rows: 7,
@@ -9,52 +18,63 @@ const tally: AheadTally = {
   loss: null,
 }
 
+const rule = { horizon: 3, part: null, time: 'date', freq: '1D', target: 'temp_mean', others: [] }
+
 describe('答え合わせの文', () => {
-  it('問題の言葉が無ければ「回す」「回さない」「件」で書く', () => {
+  it('問題の言葉が無ければ「回す」「回さない」「件」で書き、行動しないで当たった数も並べる', () => {
     const words = aheadWords({ problem_terms: null })
     expect(words).toEqual({ verb: '回す', negative: '回さない', unit: '件' })
     const counts = outcomeCounts(
       { ...tally, outcomes: { hit: 1, miss: 2, false_alarm: 0, pass: 4 } },
       words,
     )
-    expect(counts.map((item) => item.label)).toEqual([
-      '当たり',
-      '見逃し',
-      '空振り',
-      'まだ分からない',
+    expect(counts.map((item) => `${item.label} ${item.count}`)).toEqual([
+      '「回す」で当たり 1',
+      '「回さない」で当たり 4',
+      '見逃し 2',
+      '空振り 0',
+      'まだ分からない 3',
     ])
-    expect(counts[2]?.meaning).toBe('回す必要が無かったのに、回すと答えた件')
+    expect(counts[3]?.meaning).toBe('回す必要が無かったのに、回すと答えた件')
   })
 
-  it('4 つに分けられないときは、比べた数と正解率かずれの平均を書く', () => {
+  it('4 つに分けられないときは、どの列を何日後と比べたかと、正解率かずれの平均を書く', () => {
     const accuracy = {
-      ahead: { horizon: 3, part: null, time: 'date' },
+      ahead: { ...rule, target: 'umbrella' },
       check: { metric: 'accuracy', value: 5 / 7, baseline: 0.5, baseline_label: '0', rows: 7 },
     } as unknown as Result
     expect(checkText(accuracy, tally)).toBe(
-      '3 期先の行の正解と比べた 7 件のうち、5 件が当たり (71.4%)。',
+      'umbrella を 3 日後の実際の値と比べた 7 件のうち、5 件が当たり (71.4%)。',
     )
     const amount = {
-      ahead: { horizon: 3, part: null, time: 'date' },
-      check: { metric: 'mae', value: 1.25, baseline: 2, baseline_label: null, rows: 7 },
+      ahead: { ...rule, others: ['humidity', 'pressure'] },
+      check: { metric: 'mae', value: 1.4295, baseline: 2, baseline_label: null, rows: 7 },
     } as unknown as Result
-    expect(checkText(amount, tally)).toBe('3 期先の行の正解と比べた 7 件で、ずれの平均は 1.25。')
+    expect(checkText(amount, tally)).toBe(
+      'temp_mean を 3 日後の実際の値と比べた 7 件で、ずれの平均は 1.43。',
+    )
+    expect(othersText(amount.ahead)).toBe('humidity、pressure は比べていない。')
     expect(checkText({ ...amount, check: null }, { ...tally, rows: 0 })).toBe(
-      '3 期先の行の正解と比べられる行は、まだありません。',
+      'temp_mean を 3 日後の実際の値と比べられる行は、まだ無い。',
     )
-    expect(leftText(tally, '件')).toBe(
-      'まだ分からない 3 件と、答えの日付の行か実際の値が無い 1 件は数えていない。',
+    expect(missingText(tally, '件')).toBe(
+      '答えの日の行が表に無いか、実際の値が空の 1 件は数えていない。',
     )
+    expect(laterText(2, '1H')).toBe('2 時間後')
+    expect(laterText(2, '3D')).toBe('2 期先')
   })
 
-  it('件数の上限があれば、しきい値を出さない', () => {
+  it('しきい値と確率が同じ文字にならない桁で書き、件数の上限があれば、しきい値を出さない', () => {
+    expect(percentApart(0.1666, 1 / 6)).toBe('16.66%')
+    expect(percentApart(1 / 6, 0.1666)).toBe('16.67%')
+    expect(percentApart(0.175, 1 / 6)).toBe('17.5%')
     const decision = {
       decision: { type: 'triage', positive: '1', miss_cost: 5, false_alarm_cost: 1, capacity: 2 },
       summary: { rows: 4, acting: 2, threshold_min: 0.2, threshold_max: 0.2 },
       sentences: [],
       notes: [],
     } as unknown as DecisionResult
-    expect(triageRuleText(decision, aheadWords({ problem_terms: null }))).toBe(
+    expect(triageRuleText(decision, aheadWords({ problem_terms: null }), 0.3)).toBe(
       '見逃しの損と空振りの損から、行ごとに決めた。',
     )
   })

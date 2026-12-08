@@ -238,6 +238,17 @@ export function ResultSide({
 }) {
   // パスの入力はファイル名だけ (折り返さないため)
   const shown = /^[/~]/.test(source) ? (source.split('/').filter(Boolean).pop() ?? source) : source
+  // 答え合わせのある結果は, 学習のときの評価が過去のデータでの評価だと分かる名前にする.
+  // 学習のときは良くても, 答え合わせが失敗かまだ判断できないときは緑にせず, 1 文を添える
+  // (緑のラベルと答え合わせの失敗が並んで食い違って見えないため)
+  const aheadChecked = Boolean(data.ahead_tally)
+  const checkedVerdict = data.brief?.verdict
+  const doubted =
+    aheadChecked && verdict?.level === 'good' && checkedVerdict && checkedVerdict !== 'reliable'
+      ? checkedVerdict === 'unreliable'
+        ? '学習のときは良かったが、今回の期間では当たっていない。'
+        : '学習のときは良かったが、今回の期間ではまだ判断できない。'
+      : null
   return (
     <aside aria-label="この結果の補足" className="flex flex-col gap-5 text-sm">
       <ProblemSide data={data} />
@@ -245,13 +256,15 @@ export function ResultSide({
         <div className="flex flex-col gap-2 border-b border-line pb-5">
           <h2 className="text-[15px] font-bold">元の学習</h2>
           <div className="flex flex-wrap items-center gap-2" data-level={verdict.level}>
-            <Badge tone={TRAINING_BADGES[verdict.level].tone}>
-              学習の評価: {TRAINING_BADGES[verdict.level].text}
+            <Badge tone={doubted ? 'todo' : TRAINING_BADGES[verdict.level].tone}>
+              {aheadChecked ? '学習のときの評価 (過去のデータ)' : '学習の評価'}:{' '}
+              {TRAINING_BADGES[verdict.level].text}
             </Badge>
           </div>
           <p className="text-ink-2">
             {verdict.level === 'unknown' ? 'この結果の判定には使っていない。' : verdict.title}
           </p>
+          {doubted && <p className="text-ink-2">{doubted}</p>}
         </div>
       )}
       <div className="flex flex-col gap-1.5">

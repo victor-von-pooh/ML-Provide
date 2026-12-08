@@ -1,7 +1,14 @@
-import type { AheadTally, ChainAnswer, Decision, DecisionResult, Result } from '../api/types'
+import type {
+  AheadRule,
+  AheadTally,
+  ChainAnswer,
+  Decision,
+  DecisionResult,
+  Result,
+} from '../api/types'
 import { formatCount, formatNumber, formatPercent } from './format'
 
-// 何期先の答えの答え合わせ (設計の「16. 何期先の答えの答え合わせ」) の画面の文
+// 先の日の答え合わせ (設計の「16. 先の日の答え合わせ」) の画面の文
 
 /** 答え合わせの文に使う行動の言葉 (問題の言葉が無ければ「回す」「回さない」「件」) */
 export interface AheadWords {
@@ -21,6 +28,21 @@ export function aheadWords(result: Pick<Result, 'problem_terms'>): AheadWords {
   }
 }
 
+/** 答えが何期先かを, ずらす間隔の言葉で書く (日, 時間, 週の間隔でなければ「3 期先」) */
+export function laterText(horizon: number, freq?: string | null): string {
+  const words: Record<string, string> = {
+    D: '日後',
+    '1D': '日後',
+    H: '時間後',
+    '1H': '時間後',
+    W: '週間後',
+    '1W': '週間後',
+    '7D': '週間後',
+  }
+  const word = words[(freq ?? '').toUpperCase()]
+  return word ? `${horizon} ${word}` : `${horizon} 期先`
+}
+
 /** 答え合わせの 1 つの数 (見出し, 数, 意味) */
 export interface AheadCount {
   key: string
@@ -30,7 +52,8 @@ export interface AheadCount {
 }
 
 /**
- * 振り分けの答え合わせの 4 つの数 (当たり, 見逃し, 空振り, まだ分からない).
+ * 振り分けの答え合わせの 5 つの数 (行動して当たり, 行動せずに当たり, 見逃し, 空振り,
+ * まだ分からない). 行動しないで当たった数も同じ並びに出す (当たりが少なく見えないため).
  * クラスの値と「陽性」の語は使わず, 行動の言葉で意味を書く
  */
 export function outcomeCounts(tally: AheadTally, words: AheadWords): AheadCount[] {
@@ -40,9 +63,15 @@ export function outcomeCounts(tally: AheadTally, words: AheadWords): AheadCount[
   return [
     {
       key: 'hit',
-      label: '当たり',
+      label: `「${verb}」で当たり`,
       count: outcomes.hit,
       meaning: `${verb}必要があり、${verb}と答えた${unit}`,
+    },
+    {
+      key: 'pass',
+      label: `「${negative}」で当たり`,
+      count: outcomes.pass,
+      meaning: `${verb}必要が無く、${negative}と答えた${unit}`,
     },
     {
       key: 'miss',
@@ -60,45 +89,58 @@ export function outcomeCounts(tally: AheadTally, words: AheadWords): AheadCount[
       key: 'pending',
       label: 'まだ分からない',
       count: tally.pending,
-      meaning: `答えの日付の実際の値が、入力の表にまだ無い${unit}`,
+      meaning: `答えの日の実際の値が、入力の表にまだ無い${unit}`,
     },
   ]
 }
 
-/** 見送り (必要が無く, 行動しなかった) の 1 文 */
-export function passText(tally: AheadTally, words: AheadWords): string | null {
-  if (!tally.outcomes) return null
-  return `必要が無く、${words.negative}と答えた${words.unit}は ${formatCount(tally.outcomes.pass)} ${words.unit}。`
+/** 小数 2 桁の値 (1,000 以上は整数) */
+function twoText(value: number): string {
+  return Math.abs(value) >= 1000 ? formatCount(Math.round(value)) : value.toFixed(2)
 }
 
 /**
- * 4 つに分けられないときの答え合わせの文 (比べた数と, 分類は正解率, 量はずれの平均)
+ * 4 つに分けられないときの答え合わせの文 (どの列を何日後と比べたか, 比べた数,
+ * 分類は当たった数と正解率, 量はずれの平均)
  */
-export function checkText(result: Pick<Result, 'check' | 'ahead'>, tally: AheadTally): string {
-  const horizon = result.ahead?.horizon ?? null
-  const basis = horizon ? `${horizon} 期先の行の正解` : '答えの日付の正解'
+export function checkText(
+  result: Pick<Result, 'check' | 'ahead' | 'problem_terms'>,
+  tally: AheadTally,
+): string {
+  const rule: AheadRule | null | undefined = result.ahead
+  const unit = aheadWords(result).unit
+  const later = rule ? laterText(rule.horizon, rule.freq) : '答えの日'
+  const head = `${rule?.target ?? '正解'} を ${later}の実際の値と比べた`
   const check = result.check
   if (tally.rows === 0 || !check) {
-    return `${basis}と比べられる行は、まだありません。`
+    return `${rule?.target ?? '正解'} を ${later}の実際の値と比べられる行は、まだ無い。`
   }
   if (check.metric === 'accuracy') {
     const right = Math.round(check.value * check.rows)
-    return `${basis}と比べた ${formatCount(check.rows)} 件のうち、${formatCount(right)} 件が当たり (${formatPercent(check.value)})。`
+    return `${head} ${formatCount(check.rows)} ${unit}のうち、${formatCount(right)} ${unit}が当たり (${formatPercent(check.value)})。`
   }
-  return `${basis}と比べた ${formatCount(check.rows)} 件で、ずれの平均は ${formatNumber(check.value)}。`
+  return `${head} ${formatCount(check.rows)} ${unit}で、ずれの平均は ${twoText(check.value)}。`
 }
 
-/** まだ分からない行と, 実際の値が無い行の 1 文 (どちらも無ければ null) */
-export function leftText(tally: AheadTally, unit: string): string | null {
-  const parts = []
-  if (tally.pending > 0) parts.push(`まだ分からない ${formatCount(tally.pending)} ${unit}`)
-  if (tally.missing > 0)
-    parts.push(`答えの日付の行か実際の値が無い ${formatCount(tally.missing)} ${unit}`)
-  if (parts.length === 0) return null
-  return `${parts.join('と、')}は数えていない。`
+/** 比べなかった他の正解の列の 1 文 (無ければ null) */
+export function othersText(rule: AheadRule | null | undefined): string | null {
+  const others = rule?.others ?? []
+  return others.length > 0 ? `${others.join('、')} は比べていない。` : null
 }
 
-/** 最終の答えの一覧の「実際」の欄の文 */
+/** 答えの日の行が表に無いか, 実際の値が空の行の 1 文 (無ければ null) */
+export function missingText(tally: AheadTally, unit: string): string | null {
+  if (tally.missing === 0) return null
+  return `答えの日の行が表に無いか、実際の値が空の ${formatCount(tally.missing)} ${unit}は数えていない。`
+}
+
+/** まだ分からない行の 1 文 (無ければ null) */
+export function pendingText(tally: AheadTally, unit: string): string | null {
+  if (tally.pending === 0) return null
+  return `まだ分からない ${formatCount(tally.pending)} ${unit}は数えていない。`
+}
+
+/** 最終の答えの一覧の「実際」の欄の文 (クラスの値は出さない) */
 export function outcomeLabel(answer: ChainAnswer): string {
   switch (answer.outcome) {
     case 'hit':
@@ -108,11 +150,11 @@ export function outcomeLabel(answer: ChainAnswer): string {
     case 'false_alarm':
       return '必要なかった (空振り)'
     case 'pass':
-      return '必要なかった'
+      return '必要なかった (見送り)'
     case 'right':
-      return `当たり (${answer.actual ?? ''})`
+      return '当たり'
     case 'wrong':
-      return `外れ (${answer.actual ?? ''})`
+      return '外れ'
     case 'known':
       return answer.actual ?? ''
     case 'pending':
@@ -122,32 +164,59 @@ export function outcomeLabel(answer: ChainAnswer): string {
   }
 }
 
-/** 行動が必要な確率の文 (振り分ける型の分類の答え. 例: 傘を持っていく必要がある確率は 17.5%。) */
-export function chanceText(chance: number, words: AheadWords): string {
-  return `${words.verb}必要がある確率は ${formatPercent(chance)}。`
+/**
+ * 確率を, 比べる値と同じ文字にならない桁で書く. 確率としきい値が 1 桁で同じ文字に
+ * なると, 「以上なら」の文と答えが食い違って読めるため, 違う文字になるまで桁を足す
+ * (4 桁まで)
+ */
+export function percentApart(value: number, other: number | null | undefined): string {
+  let digits = 1
+  while (
+    other != null &&
+    value !== other &&
+    digits < 4 &&
+    formatPercent(value, digits) === formatPercent(other, digits)
+  ) {
+    digits += 1
+  }
+  return formatPercent(value, digits)
 }
 
-/**
- * 振り分けの決め方の 1 文. 損が数で件数の上限が無ければしきい値を出し,
- * それ以外は行ごとに決めたことだけを言う
- */
-export function triageRuleText(
-  decision: DecisionResult | null | undefined,
-  words: AheadWords,
-): string | null {
+/** 振り分けのしきい値 (損が数で, 件数の上限が無く, 全ての行で同じときだけ. 他は null) */
+export function triageThreshold(decision: DecisionResult | null | undefined): number | null {
   const rules: Decision | undefined = decision?.decision
   if (!rules || rules.type !== 'triage') return null
   const summary = decision?.summary as Record<string, unknown> | undefined
   const low = summary?.threshold_min
   const high = summary?.threshold_max
-  const miss = rules.miss_cost
-  const alarm = rules.false_alarm_cost
   const fixed =
-    typeof miss === 'number' &&
-    typeof alarm === 'number' &&
+    typeof rules.miss_cost === 'number' &&
+    typeof rules.false_alarm_cost === 'number' &&
     typeof low === 'number' &&
     low === high &&
     (rules.capacity === null || rules.capacity === undefined)
-  if (!fixed) return '見逃しの損と空振りの損から、行ごとに決めた。'
-  return `見逃しの損 ${formatNumber(miss)} と空振りの損 ${formatNumber(alarm)} から、確率が ${formatPercent(low)} 以上なら${words.verb}と決めた。`
+  return fixed ? (low as number) : null
+}
+
+/** 行動が必要な確率の文 (例: 傘を持っていく必要がある確率は 17.5%。) */
+export function chanceText(chance: number, words: AheadWords, threshold: number | null): string {
+  return `${words.verb}必要がある確率は ${percentApart(chance, threshold)}。`
+}
+
+/**
+ * 振り分けの決め方の 1 文. 損が数で件数の上限が無ければ, 2 つの損としきい値を出す.
+ * それ以外は行ごとに決めたことだけを言う. しきい値は, 並べる確率と同じ文字に
+ * ならない桁で書く
+ */
+export function triageRuleText(
+  decision: DecisionResult | null | undefined,
+  words: AheadWords,
+  chance: number | null,
+): string | null {
+  const rules: Decision | undefined = decision?.decision
+  if (!rules || rules.type !== 'triage') return null
+  const threshold = triageThreshold(decision)
+  if (threshold === null) return '見逃しの損と空振りの損から、行ごとに決めた。'
+  const { verb, negative } = words
+  return `${verb}必要があるのに${negative}損を ${formatNumber(rules.miss_cost)}、必要が無いのに${verb}損を ${formatNumber(rules.false_alarm_cost)} としたので、確率が ${percentApart(threshold, chance)} 以上なら${verb}と決めた。`
 }

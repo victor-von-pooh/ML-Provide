@@ -12,8 +12,8 @@ from ml_provide.checks import (
     result_check,
 )
 
-# 何期先の答えの答え合わせ (設計の「16. 何期先の答えの答え合わせ」).
-# 各行の答えを, 何期先の行の正解の列と比べる
+# 先の日の答え合わせ (設計の「16. 先の日の答え合わせ」). 各行の答えを,
+# 答えの日の行の正解の列と比べる
 
 # 予測の表に書く実際の値の列と, 答えの時刻の列
 ACTUAL = "actual"
@@ -23,6 +23,9 @@ TARGET_TIME = "target_time"
 KNOWN = "known"
 PENDING = "pending"
 MISSING = "missing"
+
+# 時刻の列を読めないときのエラー (時刻帯の混ざりや, 時刻帯の有無の違い)
+TIME_ERRORS = (ValueError, TypeError, OverflowError)
 
 
 def ahead_rule(
@@ -42,32 +45,64 @@ def ahead_rule(
     Returns
     ----------
     rule: Optional[dict[str, Any]]
-        horizon, part, time (時刻の列. 行でずらすなら None). ずらす手順が
-        無いか, 系列を分けるか, まとめて当てる手順なら None
+        horizon, part, time (時刻の列), freq (ずらす間隔). ずらす手順が
+        無いか, 時刻でずらさないか, 系列を分けるか, まとめて当てる手順
+        なら None
     """
-    # 系列ごとに合わせる仕組みと, 1 から h 期先までの列は扱わない
+    # 系列ごとに合わせる仕組みと, 1 から h 期先までの列は扱わない. 行で
+    # ずらす手順は, 行の順が時刻の順で欠けが無いかを確かめられないので
+    # 扱わない (別の日の値と黙って比べないため)
     spec = lead_step(bundle)
     if not isinstance(spec, dict) or spec.get("by") or (
         spec.get("mode") == "range"
     ):
         return None
     horizon = spec.get("horizon")
+    time = spec.get("time")
     if not isinstance(horizon, int) or isinstance(horizon, bool) or (
         horizon < 1
-    ):
+    ) or not isinstance(time, str) or not time:
         return None
-    time = spec.get("time")
     rule = {
-        "horizon": horizon, "part": part,
-        "time": time if isinstance(time, str) and time else None,
+        "horizon": horizon, "part": part, "time": time,
+        "freq": freq_name(spec.get("freq")),
     }
 
     return rule
 
 
+def freq_name(freq: Any) -> str:
+    """
+    ずらす間隔を, 画面の言葉を決める名前にそろえる関数
+
+    Parameters
+    ----------
+    freq: Any
+        lead の freq (省くと 1 日)
+
+    Returns
+    ----------
+    name: str
+        1 日, 1 時間, 1 週間なら 1D, 1H, 1W. それ以外は元の文字
+    """
+    text = str(freq) if isinstance(freq, str) and freq else "1D"
+    try:
+        step = pd.to_timedelta(text)
+    except (ValueError, TypeError):
+        return text
+    names = {pd.Timedelta(days=1): "1D", pd.Timedelta(hours=1): "1H",
+             pd.Timedelta(weeks=1): "1W"}
+    name = names.get(step, text)
+
+    return name
+
+
 def as_times(column: pd.Series) -> pd.Series:
     """
-    時刻の列を日時に読む関数 (読めない値は欠損)
+    時刻の列を, 協定世界時の日時に読む関数 (読めない値は欠損)
+
+    時刻帯のある値は協定世界時に直し, 時刻帯の無い値は協定世界時とみなす
+    (時刻帯の混ざった列と, 時刻帯の有無の違う 2 つの列を比べられるように)
 
     Parameters
     ----------
@@ -78,11 +113,21 @@ def as_times(column: pd.Series) -> pd.Series:
     ----------
     times: pd.Series
         日時
+
+    Raises
+    ----------
+    ValueError, TypeError, OverflowError
+        時刻として読めない場合
     """
     if pd.api.types.is_datetime64_any_dtype(column):
-        return column
+        zone = getattr(column.dt, "tz", None)
+        converted: pd.Series = (
+            column.dt.tz_convert("UTC") if zone is not None
+            else column.dt.tz_localize("UTC")
+        )
+        return converted
     times = pd.to_datetime(
-        column.astype("string"), errors="coerce", format="mixed"
+        column.astype("string"), errors="coerce", format="mixed", utc=True
     )
 
     return times
@@ -92,12 +137,12 @@ def actual_states(
     frame: pd.DataFrame, target: str, rule: dict[str, Any]
 ) -> Optional[tuple[pd.Series, pd.Series]]:
     """
-    行ごとの答えの日付の実際の値と, 行の分け方を返す関数
+    行ごとの答えの日の実際の値と, 行の分け方を返す関数
 
     Parameters
     ----------
     frame: pd.DataFrame
-        予測の表 (入力の列と, 時刻でずらすなら target_time の列を持つ)
+        予測の表 (入力の列と target_time の列を持つ)
     target: str
         正解の列の名前
     rule: dict[str, Any]
@@ -107,27 +152,20 @@ def actual_states(
     ----------
     found: Optional[tuple[pd.Series, pd.Series]]
         実際の値 (無ければ欠損) と, 行の分け方 (known, pending, missing).
-        正解の列か時刻の列が無いか, 同じ時刻の行が 2 つ以上あれば None
+        正解の列か時刻の列が無いか, 時刻を読めないか, 同じ時刻の行が 2 つ
+        以上あれば None
     """
-    if target not in frame.columns:
+    time = rule.get("time")
+    if target not in frame.columns or not time or (
+        time not in frame.columns
+    ) or TARGET_TIME not in frame.columns:
         return None
     # 文字で読んだ表の空の値も欠損にする
     truth = frame[target].reset_index(drop=True)
     truth = truth.mask(truth.astype(str).str.strip().isin(["", "nan"]))
-    horizon = int(rule["horizon"])
-    count = len(frame)
-    time = rule.get("time")
 
-    # 行でずらす (h 行後の行の正解. 最後の h 行はまだ分からない)
-    if not time:
-        actual = truth.shift(-horizon)
-        late = pd.Series(
-            [row >= count - horizon for row in range(count)], dtype=bool
-        )
-    else:
-        # 時刻で合わせる (抜けた日があっても行の順でずれないように)
-        if time not in frame.columns or TARGET_TIME not in frame.columns:
-            return None
+    # 時刻で合わせる (抜けた日があっても行の順でずれないように)
+    try:
         rows = as_times(frame[time].reset_index(drop=True))
         answers = as_times(frame[TARGET_TIME].reset_index(drop=True))
         if rows.dropna().duplicated().any():
@@ -144,9 +182,11 @@ def actual_states(
         late = (answers > latest).fillna(False).astype(bool) if not pd.isna(
             latest
         ) else pd.Series(True, index=answers.index)
+    except TIME_ERRORS:
+        return None
     states = pd.Series(
         [PENDING if late.iloc[row] else MISSING if pd.isna(actual.iloc[row])
-         else KNOWN for row in range(count)], dtype=object
+         else KNOWN for row in range(len(frame))], dtype=object
     )
     found = (actual, states)
 
@@ -387,8 +427,8 @@ def ahead_tally(
     )
     tally = {
         "rows": rows,
-        "pending": int((done & (states == PENDING)).sum()),
-        "missing": int((done & (states == MISSING)).sum()),
+        "pending": int((counted & (states == PENDING)).sum()),
+        "missing": int((counted & (states == MISSING)).sum()),
         "outcomes": outcomes,
         "loss": loss,
     }

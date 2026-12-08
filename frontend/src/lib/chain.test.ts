@@ -54,9 +54,8 @@ describe('段をつないだ推論の文', () => {
   })
 
   it('日付の文は何期先を当てる段があるときだけ、注意は予測を受け取る段があるときだけ', () => {
-    expect(timeNote(chain(3, true))).toBe(
-      '日付は、「天気」の段が予測した時点です (各行の時点から 3 期先)。',
-    )
+    expect(timeNote(chain(3, true))).toBe('日付は、天気が予測した時点 (各行の 3 期先) です。')
+    expect(timeNote(chain(3, true), '1D')).toBe('日付は、天気が予測した時点 (各行の 3 日後) です。')
     expect(timeNote(chain(null, true))).toBeNull()
     expect(receivedNote(chain(3, true))).toMatch(/^「傘」の段は、学習では本当の観測で学び/)
     expect(receivedNote(chain(3, false))).toBeNull()

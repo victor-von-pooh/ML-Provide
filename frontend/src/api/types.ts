@@ -1136,16 +1136,22 @@ export interface ResultCheck {
   rows: number
 }
 
-/** 何期先の答えの答え合わせのずらし方 */
+/** 先の日の答え合わせのずらし方 */
 export interface AheadRule {
   horizon: number
   /** 何期先を当てる段の名前 (単独の結果は null) */
   part: string | null
-  /** 答えの日付と合わせる時刻の列 (行でずらすときは null) */
-  time: string | null
+  /** 答えの日付と合わせる時刻の列 */
+  time: string
+  /** ずらす間隔 (例: 1D) */
+  freq?: string | null
+  /** 比べる正解の列 */
+  target?: string | null
+  /** 比べない他の正解の列 */
+  others?: string[]
 }
 
-/** 何期先の答えの答え合わせの数 */
+/** 先の日の答え合わせの数 */
 export interface AheadTally {
   /** 実際の値と比べた行の数 */
   rows: number
@@ -1226,9 +1232,9 @@ export interface Result {
   check?: ResultCheck | null
   /** 確認を数えた結果か (数える前に作った結果は偽. 数えて比べられなかった結果は真で check が null) */
   check_counted?: boolean
-  /** 何期先の答えの答え合わせのずらし方 (答え合わせができない結果は null か無い) */
+  /** 先の日の答え合わせのずらし方 (答え合わせができない結果は null か無い) */
   ahead?: AheadRule | null
-  /** 何期先の答えの答え合わせの数 (答え合わせができない結果は null か無い) */
+  /** 先の日の答え合わせの数 (答え合わせができない結果は null か無い) */
   ahead_tally?: AheadTally | null
   /** 意思決定の無い結果の, つないだ問題のガードレール指標 (数えていないことを言うため. 無い前の API と, つないでいない結果は無い) */
   problem_guard?: ProblemGuard | null
