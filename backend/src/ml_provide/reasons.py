@@ -1,10 +1,15 @@
 import math
+import re
 from pathlib import Path
 from typing import Any, Optional
 
 import ml_inference
 import numpy as np
 import pandas as pd
+
+# ひらがな. 読み込みのエラーの文がユーザー向けの文かを見分けるため (英語
+# の例外の文も, ファイルの列の名前の漢字やカタカナを含むことがある)
+HIRAGANA = re.compile(r"[\u3041-\u309f]")
 
 # 1 行の理由を求めるときに, 選んだ行と一緒に渡す比べる行の数 (行ごとの
 # 効きは「その列の値が他の行の値に替わったら」なので, 他の行が要る.
@@ -40,6 +45,33 @@ def uses_lag(bundle: ml_inference.Bundle) -> bool:
     return lag
 
 
+def user_reason(error: Optional[BaseException]) -> Optional[str]:
+    """
+    読み込みのエラーがユーザー向けの日本語の文なら, その文を返す関数
+
+    ML-EDA の読み込みは, 読めない理由と直し方を画面の文 (ひらがなを含み,
+    「。」で閉じる) で書いた ValueError を出す. pandas などの英語の例外は
+    画面に出さない
+
+    Parameters
+    ----------
+    error: Optional[BaseException]
+        読み込みの例外
+
+    Returns
+    ----------
+    reason: Optional[str]
+        ユーザー向けの文 (そうでなければ None)
+    """
+    if not isinstance(error, ValueError):
+        return None
+    reason = str(error).strip()
+    if not reason.endswith("。") or not HIRAGANA.search(reason):
+        return None
+
+    return reason
+
+
 def read_input(
     bundle: ml_inference.Bundle, path: Path,
     options: Optional[dict[str, Any]]
@@ -69,13 +101,17 @@ def read_input(
     ValueError
         読めない場合
     """
-    # 読めない場合だけ, 中の例外の文 (英語) を出さずに確認の方法を添える
-    # (無い場所とディレクトリの文はそのまま)
+    # 読めない場合は, 読み込み (ML-EDA) が書いた理由と直し方の文をそのまま
+    # 出す (列の名前の行が学習のときと違うなど). 中の例外が英語の文なら
+    # 出さずに確認の方法を添える (無い場所とディレクトリの文はそのまま)
     try:
         data = ml_inference.read_source(bundle, path, options)
     except ValueError as error:
         if not str(error).startswith(f"{path.name} を読めません ("):
             raise
+        reason = user_reason(error.__cause__)
+        if reason is not None:
+            raise ValueError(reason) from error
         raise ValueError(
             f"{path.name} を読めません。推論したときの読み込みの設定で"
             "読めるファイルかを確かめてください。"

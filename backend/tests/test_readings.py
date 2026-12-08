@@ -4,6 +4,7 @@ from typing import Any
 import ml_inference
 import numpy as np
 import pandas as pd
+import pytest
 import torch
 import yaml
 from fastapi.testclient import TestClient
@@ -165,3 +166,32 @@ def test_reading_follows_training(
     assert response.status_code == 201, response.text
     result: dict[str, Any] = response.json()
     assert result["summary"]["rows"] == 5
+
+
+def test_reading_error_keeps_reason(
+    tmp_path: Path, client: TestClient  # noqa: F811
+) -> None:
+    """
+    項目が足されて列がずれたファイルは, 列の名前の行が学習のときと違う
+    ことと直し方を, 読み込みの文のまま返すことを確かめる関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        一時ディレクトリ
+    client: TestClient
+        クライアント
+
+    Returns
+    ----------
+    None
+    """
+    bundle_id = raw_bundle(client, tmp_path / "project")
+    entry = client.get(f"/api/bundles/{bundle_id}").json()
+    bundle = ml_inference.load_bundle(entry["path"])
+    shifted = write_raw(tmp_path / "shifted.csv", 5, extra=True)
+    with pytest.raises(ValueError) as caught:
+        reasons.read_input(bundle, shifted, None)
+    message = str(caught.value)
+    assert message.startswith("列の名前の行の左から 4 列目は「日照時間」で、")
+    assert "「値 b」" in message and message.endswith("。")
