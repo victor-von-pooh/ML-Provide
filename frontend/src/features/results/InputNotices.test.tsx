@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 
 import { InputNotices } from './InputNotices'
 
@@ -36,6 +36,52 @@ describe('推論の入力の注意', () => {
       'ファイルにある prediction:temp_mean、p:1 は前の推論の結果の列なので',
     )
     expect(note).toHaveTextContent('推論に使わなかった列: 天気概況。')
+  })
+
+  it('学習のデータと照らし合わせた結果は、学習のデータに無い列と言い切り、使いたいときにすることを出す', () => {
+    render(<InputNotices horizon={null} unused={['天気概況']} columns={[]} checked />)
+    const note = screen.getByRole('note', { name: '推論の入力の注意' })
+    expect(note).toHaveTextContent(
+      '推論に使わなかった列: 天気概況。学習のデータに無い列なので、モデルは使っていません。' +
+        '結果には影響しないので、このままで問題ありません。',
+    )
+    // 使いたいときの手順は閉じた欄に入れ、初めは見せない (結論を押し下げないため)
+    const toggle = screen.getByText('この列も推論に使いたいとき')
+    const details = toggle.closest('details')
+    expect(details).not.toHaveAttribute('open')
+    for (const item of screen.getAllByRole('listitem')) expect(item).not.toBeVisible()
+    // 開くと、問題の設定から推論までの手順を、段階の順に番号付きで出す
+    fireEvent.click(toggle)
+    expect(details).toHaveAttribute('open')
+    for (const item of screen.getAllByRole('listitem')) expect(item).toBeVisible()
+    expect(note).toHaveTextContent('次の順に進めてください。')
+    const steps = screen.getAllByRole('listitem').map((item) => item.textContent)
+    expect(steps).toEqual([
+      '問題の設定の段階で、列が手元のデータに入るようにしてください。先頭に説明の行がある CSV では、「読み方を変える」で使う列に入れます。',
+      '同じ段階で、学習に使う列を選ぶ問い (「予測の時点で分かっている列はどれですか」など) で、列を選んでください。',
+      'データの分析の段階で、データセットを書き出し直してください。',
+      'モデルの作成・選定の段階で、モデルの定義をデータセットに合わせ直してください。',
+      '学習・評価の段階で、学習し直してください。',
+      '新しい推論パッケージで、推論し直してください。',
+    ])
+  })
+
+  it('段をつないだ結果は、どの段にも無い列と書き、列を使いたい段を指す', () => {
+    render(<InputNotices horizon={null} unused={['memo', 'note']} columns={[]} checked chained />)
+    const note = screen.getByRole('note', { name: '推論の入力の注意' })
+    expect(note).toHaveTextContent('どの段の学習のデータにも無い列なので、モデルは使っていません。')
+    // 2 つ以上の列は「これらの列」と呼ぶ
+    expect(screen.getByText('これらの列も推論に使いたいとき')).toBeInTheDocument()
+    expect(note).toHaveTextContent('同じ段階で、列を使いたい段の、学習に使う列を選ぶ問い')
+    expect(note).toHaveTextContent('学習・評価の段階で、列を使いたい段を学習し直してください。')
+  })
+
+  it('照らし合わせる前に保存した結果は、学習のデータに無いとは言い切らない', () => {
+    render(<InputNotices horizon={null} unused={['memo']} columns={[]} />)
+    const note = screen.getByRole('note', { name: '推論の入力の注意' })
+    expect(note).toHaveTextContent('モデルが使わない列なので、推論には使っていません。')
+    expect(note).not.toHaveTextContent('学習のデータに無い')
+    expect(screen.getByText('この列も推論に使いたいとき')).toBeInTheDocument()
   })
 
   it('ずらす間隔が分かれば、答え合わせの文と同じく「3 日後」と書く', () => {

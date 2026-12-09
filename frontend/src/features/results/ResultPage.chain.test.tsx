@@ -236,6 +236,16 @@ describe('段をつないだ結果', () => {
     expect(screen.queryByText('予測誤差の確認')).not.toBeInTheDocument()
   })
 
+  it('推論に使わなかった列は、どの段の学習のデータにも無い列と書き、列を使いたい段を指す', async () => {
+    currentResult = { ...shown, unused_columns: ['メモ'], unused_checked: true }
+    renderPage()
+    const notes = await screen.findByRole('note', { name: '推論の入力の注意' })
+    expect(notes).toHaveTextContent(
+      'どの段の学習のデータにも無い列なので、モデルは使っていません。',
+    )
+    expect(notes).toHaveTextContent('学習・評価の段階で、列を使いたい段を学習し直してください。')
+  })
+
   it('意思決定があれば、答えを行動にして予測を隣に並べる', async () => {
     current = decidedDetail
     renderPage()

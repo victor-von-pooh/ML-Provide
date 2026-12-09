@@ -11,7 +11,7 @@ import yaml
 from fastapi.testclient import TestClient
 from ml_eda import export_dataset, load_data
 from ml_modelcontrol import build_model
-from test_api import client, linear_spec  # noqa: F401
+from test_api import client, create, linear_spec, write_project  # noqa: F401
 from test_chains import PROBLEM_ID, chained  # noqa: F401
 
 from ml_provide import chains, readings, reasons
@@ -173,6 +173,20 @@ def test_reading_follows_training(
     assert result["summary"]["rows"] == 5
     # 学習で削除した日付と降水量は, 推論に使わなかった列として出さない
     assert result["unused_columns"] == []
+    # 学習のデータの列と照らし合わせたことを残し, 開き直しても返す
+    assert result["unused_checked"] is True
+    assert client.get(
+        f"/api/results/{result['id']}"
+    ).json()["unused_checked"] is True
+    # 照らし合わせる前に保存した結果 (印の無い結果) は false
+    place = tmp_path / "home" / "results" / result["id"] / "result.yaml"
+    meta = yaml.safe_load(place.read_text(encoding="utf-8"))
+    del meta["unused_checked"]
+    place.write_text(yaml.safe_dump(meta, allow_unicode=True),
+                     encoding="utf-8")
+    assert client.get(
+        f"/api/results/{result['id']}"
+    ).json()["unused_checked"] is False
 
 
 def test_reading_error_keeps_reason(
@@ -491,6 +505,42 @@ def test_unknown_columns() -> None:
     assert unknown_columns(["rain"], [bundle(None)]) == ["rain"]
     # 求められなかった (None) はそのまま
     assert unknown_columns(None, [first]) is None
+
+
+def test_unknown_columns_kept_with_mark(
+    tmp_path: Path, client: TestClient  # noqa: F811
+) -> None:
+    """
+    単独の推論で, 学習のデータに無かった列と, 照らし合わせた印が一緒に
+    結果に残ることを確かめる関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        一時ディレクトリ
+    client: TestClient
+        クライアント
+
+    Returns
+    ----------
+    None
+    """
+    # 学習で削除した shop と, 学習のデータに無い memo を渡す
+    paths = write_project(tmp_path / "project")
+    bundle = create(client, paths)
+    source = tmp_path / "new.csv"
+    frame = pd.read_csv(paths["csv"])
+    frame["memo"] = "メモ"
+    frame.to_csv(source, index=False)
+    response = client.post(
+        f"/api/bundles/{bundle['id']}/predict", json={"source": str(source)}
+    )
+    assert response.status_code == 201, response.text
+    result = response.json()
+    # 学習のデータに無い memo だけが残り, 開き直しても同じ
+    for view in (result, client.get(f"/api/results/{result['id']}").json()):
+        assert view["unused_columns"] == ["memo"]
+        assert view["unused_checked"] is True
 
 
 def test_file_answers() -> None:
