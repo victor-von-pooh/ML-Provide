@@ -1,5 +1,14 @@
 import type { ChainAnswer, ChainPart, ResultChain } from '../api/types'
-import { answerLabel, inputsText, latestAnswer, receivedNote, timeNote } from './chain'
+import {
+  answerLabel,
+  inputsText,
+  latestAnswer,
+  partColumns,
+  partHeading,
+  partValue,
+  receivedNote,
+  timeNote,
+} from './chain'
 
 const part = (inputs: ChainPart['inputs']): ChainPart => ({
   id: '傘',
@@ -59,5 +68,97 @@ describe('段をつないだ推論の文', () => {
     expect(timeNote(chain(null, true))).toBeNull()
     expect(receivedNote(chain(3, true))).toMatch(/^「傘」の段は、学習では本当の観測で学び/)
     expect(receivedNote(chain(3, false))).toBeNull()
+  })
+})
+
+describe('途中の段の予測の表', () => {
+  // 気温の段の予測の表の列 (入力の列の後ろに推論が足した列が並ぶ)
+  const columns = [
+    'date',
+    'temp_mean',
+    'humidity',
+    'status',
+    'reason',
+    'prediction',
+    'prediction:temp_mean',
+    'prediction:humidity',
+    'target_time',
+    'decision',
+  ]
+
+  it('日付の次に推論が足した列を並べ、最初の列の予測と同じ prediction は出さない', () => {
+    const rows = [
+      { status: 'skipped', reason: '前の行が足りません。', decision: '予測なし' },
+      { status: 'ok', reason: '', decision: '' },
+    ]
+    expect(partColumns(columns, rows)).toEqual([
+      'date',
+      'target_time',
+      'prediction:temp_mean',
+      'prediction:humidity',
+      'status',
+      'reason',
+      'temp_mean',
+      'humidity',
+    ])
+    // 正解の列が 1 つなら prediction を残す. 判断に中身があれば出し、理由が全て空なら出さない
+    expect(
+      partColumns(
+        ['x', 'prediction', 'status', 'reason', 'decision'],
+        [{ status: 'ok', reason: '', decision: '保留' }],
+      ),
+    ).toEqual(['x', 'prediction', 'status', 'decision'])
+  })
+
+  it('分類の段は予測の次にクラスの確率と信頼度を並べ、action は入力の列として扱う', () => {
+    const rows = [{ status: 'ok', reason: '', decision: '' }]
+    expect(
+      partColumns(
+        ['date', 'action', 'status', 'reason', 'p:0', 'p:1', 'confidence', 'prediction'],
+        rows,
+      ),
+    ).toEqual(['date', 'prediction', 'p:0', 'p:1', 'confidence', 'status', 'action'])
+    expect(partHeading('action', null)).toBe('action')
+  })
+
+  it('推論が足した列は日本語の見出しにし、入力の列は名前のまま出す', () => {
+    expect(columns.map((column) => partHeading(column, '3 日後'))).toEqual([
+      'date',
+      'temp_mean',
+      'humidity',
+      '予測の状態',
+      '予測しなかった理由',
+      '予測',
+      'temp_mean の予測',
+      'humidity の予測',
+      '予測の対象日 (各行の 3 日後)',
+      '結論の判断',
+    ])
+    expect(partHeading('target_time', null)).toBe('予測の対象日')
+    expect(partHeading('target_time', '3 期先')).toBe('予測の対象 (各行の 3 期先)')
+    // 日本語の列の名前には空白を挟まない
+    expect(partHeading('prediction:降水量', null)).toBe('降水量の予測')
+    expect(partHeading('p:1', null)).toBe('クラス 1 の確率')
+    expect(partHeading('p:要る', null)).toBe('クラス「要る」の確率')
+    // 入力の同じ名前の列は ML-Inference が「(入力)」を付けるので、名前のまま
+    expect(partHeading('status (入力)', null)).toBe('status (入力)')
+  })
+
+  it('状態を日本語にし、予測と確率の数を有効数字 4 桁の普通の数にする', () => {
+    expect(partValue('status', 'ok')).toBe('予測した')
+    expect(partValue('status', 'skipped')).toBe('予測しなかった')
+    expect(partValue('decision', '予測なし')).toBe('予測しなかった')
+    expect(partValue('prediction:temp_mean', '8.47204124988275')).toBe('8.472')
+    expect(partValue('prediction:temp_mean', '')).toBe('')
+    // 小さい確率と大きい予測も指数の形にしない
+    expect(partValue('p:1', '0.0000123456')).toBe('0.00001235')
+    expect(partValue('prediction', '123456789.5')).toBe('123,500,000')
+    expect(partValue('prediction', '1012.9608')).toBe('1013')
+    // 数でない予測 (分類のクラス) と入力の値はそのまま
+    expect(partValue('prediction', '要る')).toBe('要る')
+    // 分類の段の予測はクラスの名前なので、数のクラスも丸めない
+    expect(partValue('prediction', '12345', true)).toBe('12345')
+    expect(partValue('p:12345', '0.123456', true)).toBe('0.1235')
+    expect(partValue('temp_mean', '8.47204124988275')).toBe('8.47204124988275')
   })
 })

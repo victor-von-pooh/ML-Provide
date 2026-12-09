@@ -42,3 +42,107 @@ export function receivedNote(chain: ResultChain): string | null {
   if (names.length === 0) return null
   return `${names.join('、')}の段は、学習では本当の観測で学び、推論では前の段の予測を受け取ります。予測には外れがあるので、結果は学習のときより悪くなることがあります。`
 }
+
+/**
+ * 途中の段の予測の表で, 推論が足した列の見出し (予測の列とクラスの確率の列は名前から作る).
+ * 入力に同じ名前の列があれば, ML-Inference が「<名前> (入力)」に変えて残すので取り違えない.
+ * action は途中の段では足さない (意思決定しない) ので, 入力の列として扱う
+ */
+const PART_HEADINGS: Record<string, string> = {
+  prediction: '予測',
+  confidence: '信頼度',
+  decision: '結論の判断',
+  status: '予測の状態',
+  reason: '予測しなかった理由',
+}
+
+/** 推論が足した列か (入力の列でない列) */
+function added(column: string): boolean {
+  return (
+    column in PART_HEADINGS ||
+    column === 'target_time' ||
+    column.startsWith('prediction:') ||
+    column.startsWith('p:')
+  )
+}
+
+/**
+ * 途中の段の予測の表の列の並び. 入力の先頭の列 (日付など) の次に, 推論が足した列 (予測の対象日,
+ * 予測, 状態など) を並べ, その後に残りの入力の列を並べる (予測が表の右の端に隠れないため).
+ * 正解の列が複数ある段では, 最初の列の予測と同じ値の prediction を出さない. 理由と結論の判断は,
+ * 中身のある行が無ければ出さない (途中の段は意思決定しないので, 判断は予測しなかった行の
+ * 「予測なし」だけになり, 状態と同じことを繰り返すため)
+ */
+export function partColumns(columns: string[], rows: Record<string, string>[]): string[] {
+  const many = columns.some((column) => column.startsWith('prediction:'))
+  const filled = (column: string, empty: string[]) =>
+    rows.some((row) => !empty.includes((row[column] ?? '').trim()))
+  const shown = columns.filter(
+    (column) =>
+      !(many && column === 'prediction') &&
+      !(column === 'reason' && !filled(column, [''])) &&
+      !(column === 'decision' && !filled(column, ['', '予測なし'])),
+  )
+  const inputs = shown.filter((column) => !added(column))
+  // 予測の対象日, 予測, 列ごとの予測, クラスの確率, 信頼度, 状態, 理由, 判断の順
+  const rank = (column: string) => {
+    if (column === 'target_time') return 0
+    if (column === 'prediction') return 1
+    if (column.startsWith('prediction:')) return 2
+    if (column.startsWith('p:')) return 3
+    return 4 + ['confidence', 'status', 'reason', 'decision'].indexOf(column)
+  }
+  const outputs = shown.filter(added).sort((a, b) => rank(a) - rank(b))
+  return [...inputs.slice(0, 1), ...outputs, ...inputs.slice(1)]
+}
+
+/** 名前に「の」を付ける (英字や数で終わる名前だけ空白を挟む. 例: temp_mean の予測, 降水量の予測) */
+function withNo(name: string, word: string): string {
+  return /[\x21-\x7e]$/.test(name) ? `${name} の${word}` : `${name}の${word}`
+}
+
+/**
+ * 途中の段の予測の表の見出し (入力の列はそのままの名前). later は「3 日後」など何期先かの言葉.
+ * 日や週の間隔なら「予測の対象日」, それ以外 (時間や期) は「予測の対象」と書く
+ */
+export function partHeading(column: string, later: string | null): string {
+  if (column === 'target_time') {
+    if (!later) return '予測の対象日'
+    const daily = later.endsWith('日後') || later.endsWith('週間後')
+    return `${daily ? '予測の対象日' : '予測の対象'} (各行の ${later})`
+  }
+  if (column.startsWith('prediction:')) return withNo(column.slice('prediction:'.length), '予測')
+  if (column.startsWith('p:')) {
+    // 数のクラスは「クラス 1 の確率」, それ以外は名前の切れ目が分かるようにカギ括弧で囲む
+    const name = column.slice('p:'.length)
+    return /^-?[0-9.]+$/.test(name) ? `クラス ${name} の確率` : `クラス「${name}」の確率`
+  }
+  return PART_HEADINGS[column] ?? column
+}
+
+/** 予測と確率の数を有効数字 4 桁の普通の数にする (指数の形にしない) */
+function significant(value: number): string {
+  return value.toLocaleString(undefined, {
+    maximumSignificantDigits: 4,
+    useGrouping: Math.abs(value) >= 10000,
+  })
+}
+
+/**
+ * 途中の段の予測の表の値 (状態と判断の「予測なし」は日本語の言い方に, 予測と確率の数は有効数字
+ * 4 桁に丸める. 分類の段 (classified. p: の列がある段) の予測と, 数でない予測と入力の値はそのまま)
+ */
+export function partValue(column: string, value: string | undefined, classified = false): string {
+  const text = value ?? ''
+  if (column === 'status') return { ok: '予測した', skipped: '予測しなかった' }[text] ?? text
+  if (column === 'decision' && text === '予測なし') return '予測しなかった'
+  // 分類の段の予測はクラスの名前なので丸めない (12345 のような数のクラスも名前のまま出す)
+  const numeric =
+    (column === 'prediction' && !classified) ||
+    column === 'confidence' ||
+    column.startsWith('prediction:') ||
+    column.startsWith('p:')
+  if (!numeric || text.trim() === '') return text
+  const number = Number(text)
+  return Number.isFinite(number) ? significant(number) : text
+}
