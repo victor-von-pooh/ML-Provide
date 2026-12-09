@@ -405,8 +405,9 @@ def test_file_answers() -> None:
     # 1 段目は気温, 2 段目は降水量から作った傘の要否が正解
     weather = bundle(["temp_mean", "humidity"], None)
     umbrella = bundle(["umbrella"], {"name": "umbrella", "column": "rain"})
+    # (読み方で作る傘の要否はファイルに無くてよいので入れない)
     assert file_answers([({}, weather), ({}, umbrella)]) == [
-        "temp_mean", "humidity", "umbrella", "rain"
+        "temp_mean", "humidity", "rain"
     ]
     # 作る列が並びでも, 重なりは 1 回
     both = bundle(["temp_mean"], [{"name": "x", "column": "rain"},

@@ -16,7 +16,11 @@ function CheckNote({ reading }: { reading: ChainReading }) {
   if (reading.missing.length > 0) {
     return (
       <p className="text-sm text-warning-text">
-        {`モデルが使う列のうち、ファイルに無い列があります: ${reading.missing.join('、')}。下の表で、その列にあたるファイルの列を探してください。その行の「使う」に印を付け、「推論で使う名前」に同じ名前 (${reading.missing[0]} など) を入れてください。`}
+        {`モデルが使う列のうち、ファイルに無い列があります: ${reading.missing.join('、')}。下の表で、その列にあたるファイルの列を探してください。見つけた列の行で「使う」に印を付け、「推論で使う名前」に${
+          reading.missing.length === 1
+            ? ` ${reading.missing[0]} と入れてください。`
+            : `、${reading.missing.join('、')} のうち、その列にあたる名前を入れてください。`
+        }`}
       </p>
     )
   }

@@ -15,16 +15,18 @@ function sameText(text: string): string {
 
 /**
  * モデルが使わない列の「使う」を外す. 外すのは, 学習のときの名前を付けた列のうち, モデルが使う列と
- * 答え合わせに使う列 (正解の列と, 正解の列を作る元の列) のどれでもない列. モデルが使う列が全て
- * そろったときは, 名前を当てられなかった列 (天気概況など, 学習のデータに無い列) も外す. そろって
- * いないときは, 名前を付け直す候補なので残す. 要る列が分からない (表でない推論パッケージなど)
+ * 答え合わせに使う列 (正解の列と, 正解の列を作る元の列) のどれでもない列. モデルが使う列と
+ * 答え合わせに使う列が全てそろったときは, 名前を当てられなかった列 (天気概況など, 学習のデータに
+ * 無い列) も外す. そろっていないときは, 名前を付け直す候補なので残す (見出しが違って当てられ
+ * なかった答え合わせの列を, 黙って外さないため). 要る列が分からない (表でない推論パッケージなど)
  * ときは外さない. 外さないと, 推論に使わなかった列として結果に出て, 何も間違えていないユーザーが
  * 入力を疑うため
  */
 function dropUnused(draft: ReadingDraft, reading: ChainReading): ReadingDraft {
   const needs = reading.needs.map((need) => need.column)
   if (needs.length === 0) return draft
-  const kept = new Set([...needs, ...(reading.answers ?? [])])
+  const answers = reading.answers ?? []
+  const kept = new Set([...needs, ...answers])
   const known = new Set(reading.recorded.names ?? [])
   const values = Object.values(draft.columns)
   for (const value of values) {
@@ -32,7 +34,7 @@ function dropUnused(draft: ReadingDraft, reading: ChainReading): ReadingDraft {
     if (value.use && known.has(name) && !kept.has(name)) value.use = false
   }
   const named = new Set(values.filter((value) => value.use).map((value) => value.name.trim()))
-  if (needs.every((column) => named.has(column))) {
+  if ([...kept].every((column) => named.has(column))) {
     for (const value of values) {
       if (value.use && !kept.has(value.name.trim())) value.use = false
     }

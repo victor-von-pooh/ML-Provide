@@ -68,6 +68,17 @@ describe('推論するファイルの読み方の欄', () => {
     expect(optionsOf(recorded).columns).toEqual([0, 1])
   })
 
+  it('答え合わせに使う列の見出しが違って名前を当てられなければ、名前を当てられなかった列を残す', () => {
+    const needs = [
+      { column: 'date', parts: ['天気'] },
+      { column: 'temp_mean', parts: ['天気'] },
+    ]
+    // 降水量は学習のときの記録に無いので、名前を当てられない
+    const draft = initialDraft({ ...reading, needs, answers: ['rain'] })!
+    expect(optionsOf(draft).columns).toEqual([0, 1, 4])
+    expect(optionsOf(draft).names).toEqual(['date', 'temp_mean', '最大風速(m/s)'])
+  })
+
   it('要る列がそろわなければ、名前を当てられなかった列を名前の付け直しの候補として残す', () => {
     const needs = [
       { column: 'date', parts: ['天気'] },

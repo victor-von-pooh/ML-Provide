@@ -402,7 +402,8 @@ def test_predict_chain(
     assert [p["bundle_id"] for p in view["chain"]["parts"]] == [
         chained["weather"], chained["umbrella"]
     ]
-    # どの段でも使わなかった列だけ (a と b は 1 段目で, c は 2 段目で使う)
+    # どの段でも使わなかった列のうち, 学習のデータに無かった列だけ (a と b
+    # は 1 段目で, c は 2 段目で使う. 学習のデータに無い memo は残す)
     assert view["unused_columns"] == ["memo"]
 
     # 途中の段の表と, 最終の答え

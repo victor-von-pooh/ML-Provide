@@ -14,18 +14,28 @@ describe('推論の入力の注意', () => {
     const note = screen.getByRole('note', { name: '推論の入力の注意' })
     expect(note).toHaveTextContent('その行の時点から 3 期先の値。')
     expect(note).toHaveTextContent('target_time の列')
-    // 前の推論の結果の列は、予測を使っていないことと直し方を出す
-    expect(note).toHaveTextContent('推論に使わなかった列: prediction、status。')
-    expect(note).toHaveTextContent('前の段の予測を入力に使うには、段をつないで推論してください。')
+    // 前の推論の結果の列は、列の名前を入れて、予測を使っていないことと直し方を出す
+    expect(note).toHaveTextContent(
+      'ファイルにある prediction は前の推論の結果の列なので、推論には使っていません。',
+    )
+    expect(note).toHaveTextContent('前の段の予測を使いたいときは、段をつないで推論してください。')
+    // 業務の CSV にもある status は、前の結果の列と見なさない
+    expect(note).toHaveTextContent('推論に使わなかった列: status。')
   })
 
-  it('学習のデータに無いだけの列は、問題ないと分かる目立たない文で出す', () => {
-    render(<InputNotices horizon={null} unused={['天気概況', 'メモ']} columns={[]} />)
+  it('名前の違う予測の列とクラスの確率の列も、前の推論の結果の列として注意する', () => {
+    render(
+      <InputNotices
+        horizon={null}
+        unused={['prediction:temp_mean', 'p:1', '天気概況']}
+        columns={[]}
+      />,
+    )
     const note = screen.getByRole('note', { name: '推論の入力の注意' })
     expect(note).toHaveTextContent(
-      '推論に使わなかった列: 天気概況、メモ。学習のデータに無い列なので、推論には使いませんでした。結果には影響しないので、そのままで問題ありません。',
+      'ファイルにある prediction:temp_mean、p:1 は前の推論の結果の列なので',
     )
-    expect(note).not.toHaveTextContent('段をつないで')
+    expect(note).toHaveTextContent('推論に使わなかった列: 天気概況。')
   })
 
   it('ずらす間隔が分かれば、答え合わせの文と同じく「3 日後」と書く', () => {

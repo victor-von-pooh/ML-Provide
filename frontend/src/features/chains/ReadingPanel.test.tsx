@@ -103,6 +103,11 @@ describe('推論するファイルの読み方', () => {
     expect(
       await screen.findByText(/ファイルに無い列があります: date、temp_mean。/),
     ).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        /見つけた列の行で「使う」に印を付け、「推論で使う名前」に、date、temp_mean のうち、/,
+      ),
+    ).toBeInTheDocument()
     expect(onOptions).toHaveBeenLastCalledWith(expect.anything(), false)
 
     // モデルの列の名前を選ぶと読める
