@@ -39,6 +39,7 @@ const failed: ChainReading = {
     { column: 'date', parts: ['天気'] },
     { column: 'temp_mean', parts: ['天気'] },
   ],
+  answers: [],
   error:
     '「天気」の段の読み方で読めません: jma.csv を表として読めません。先頭に説明の行がある CSV のようです。「読み方を決める」で、列の名前の行、データの始まる行、使う列を選ぶと読めます。',
   columns: [],

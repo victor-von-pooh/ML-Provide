@@ -121,6 +121,43 @@ def read_input(
     return frame
 
 
+def unknown_columns(
+    unused: Any, bundles: list[ml_inference.Bundle]
+) -> Optional[list[str]]:
+    """
+    推論に使わなかった列のうち, どの段の学習のデータにも無かった列を返す
+    関数
+
+    学習のデータにあって学習で削除した列 (気象庁の CSV の最高気温など) は,
+    学習のときも使っていないので, 推論の入力の注意に出さない (何も
+    間違えていないのに, ユーザーが入力を疑うため)
+
+    Parameters
+    ----------
+    unused: Any
+        ML-Inference の unused_columns (推論に使わなかった列. 分からなけ
+        れば None)
+    bundles: list[ml_inference.Bundle]
+        推論した推論パッケージ (段をつないだ推論は段の順)
+
+    Returns
+    ----------
+    unknown: Optional[list[str]]
+        学習のデータに無かった列 (unused が並びでなければ None)
+    """
+    if not isinstance(unused, list):
+        return None
+    known: set[str] = set()
+    for bundle in bundles:
+        info = bundle.dataset.info if bundle.dataset is not None else {}
+        columns = (info.get("source") or {}).get("columns")
+        if isinstance(columns, list):
+            known.update(str(name) for name in columns)
+    unknown = [str(name) for name in unused if str(name) not in known]
+
+    return unknown
+
+
 def rows_for(row: int, total: int, lag: bool) -> list[int]:
     """
     1 行の理由を求めるのに渡す行の位置を返す関数

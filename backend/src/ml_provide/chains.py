@@ -37,7 +37,7 @@ from ml_provide.cache import open_bundle, remember_warnings
 from ml_provide.experiments import origin_ids
 from ml_provide.problem_files import READ_ERRORS, SHAPE_ERRORS, problem_info
 from ml_provide.progress import ID_PATTERN, PROBLEM_FILE, progress_problem
-from ml_provide.reasons import read_input
+from ml_provide.reasons import read_input, unknown_columns
 from ml_provide.result_names import part_experiment
 from ml_provide.sentences import inner
 from ml_provide.store import Store
@@ -711,9 +711,12 @@ def predict_chain(
             results.append(result)
         warned = list(bundles[-1][1].cache.get("pretrained_warnings") or [])
 
-    # 最後の段の結果に, 段ごとの記録と, どの段でも使わなかった列を残す
+    # 最後の段の結果に, 段ごとの記録と, どの段でも使わなかった列のうち
+    # 学習のデータにも無かった列を残す
     final = results[-1]
-    final["unused_columns"] = unused_everywhere(results)
+    final["unused_columns"] = unknown_columns(
+        unused_everywhere(results), [bundle for _, bundle in bundles]
+    )
     meta = chain_meta(
         problem_id, problem, chain, bundles, results, get_store(request)
     )

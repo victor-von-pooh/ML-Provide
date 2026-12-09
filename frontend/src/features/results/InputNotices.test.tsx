@@ -14,7 +14,18 @@ describe('推論の入力の注意', () => {
     const note = screen.getByRole('note', { name: '推論の入力の注意' })
     expect(note).toHaveTextContent('その行の時点から 3 期先の値。')
     expect(note).toHaveTextContent('target_time の列')
-    expect(note).toHaveTextContent('推論に使わなかった列がある: prediction、status。')
+    // 前の推論の結果の列は、予測を使っていないことと直し方を出す
+    expect(note).toHaveTextContent('推論に使わなかった列: prediction、status。')
+    expect(note).toHaveTextContent('前の段の予測を入力に使うには、段をつないで推論してください。')
+  })
+
+  it('学習のデータに無いだけの列は、問題ないと分かる目立たない文で出す', () => {
+    render(<InputNotices horizon={null} unused={['天気概況', 'メモ']} columns={[]} />)
+    const note = screen.getByRole('note', { name: '推論の入力の注意' })
+    expect(note).toHaveTextContent(
+      '推論に使わなかった列: 天気概況、メモ。学習のデータに無い列なので、推論には使いませんでした。結果には影響しないので、そのままで問題ありません。',
+    )
+    expect(note).not.toHaveTextContent('段をつないで')
   })
 
   it('ずらす間隔が分かれば、答え合わせの文と同じく「3 日後」と書く', () => {
