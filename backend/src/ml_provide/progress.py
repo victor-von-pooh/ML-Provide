@@ -385,7 +385,7 @@ def result_step(
     request: Request
         リクエスト
     summary: str
-        今の短い文 (「。」で閉じる)
+        今までの短い文 (「。」で閉じる)
     matches: Callable[[dict[str, Any]], bool]
         数える結果を決める関数 (latest_result と同じ)
 
@@ -393,10 +393,10 @@ def result_step(
     ----------
     found: tuple[str, Optional[dict[str, Any]]]
         短い文 (当てにならない結果なら, そのことを足した文) と, 次の
-        1 手. 結果が無いか, 要約を作れない結果か, 結果の保存場所を
-        読めなければ, 短い文はそのままで次の 1 手は None
+        1 手. 結果が無い, 要約を作れない, 結果の保存先を読めない, の
+        どれかなら, 短い文はそのままで次の 1 手は None
     """
-    # 読めない保存場所は進みを 422 にせず, 次の 1 手だけ出さない
+    # 読めない保存先は進みを 422 にせず, 次の 1 手だけ出さない
     try:
         latest = latest_result(request, matches)
     except OSError as error:
@@ -767,7 +767,7 @@ def chain_progress(
         return progress
     # 段をつないだ結果があれば, 最も新しい結果の画面 (結論の画面) へ
     # 案内する (段の推論パッケージを単独で使った結果は最終の答えでない
-    # ので数えない). 無いか要約を作れなければ, 段をつなぐ画面へ
+    # ので数えない). 無いか要約を作れなければ, 段をつなぐ画面を案内する
     summary, found = result_step(
         request, "全ての段に推論パッケージがあります。",
         lambda meta: chain_problem_id(meta) == problem_id

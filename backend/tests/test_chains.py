@@ -2,7 +2,7 @@ import hashlib
 import json
 import shutil
 from pathlib import Path
-from typing import Any
+from typing import Any, Optional
 
 import ml_quest
 import numpy as np
@@ -577,7 +577,7 @@ def test_chain_progress(
     # 傘の段を学習していない間は, 推論でなく傘の段の学習へ (ML-Studio が
     # 渡す part は見ない)
     places = chained_problem(pathfinder_home, tmp_path / "projects")
-    weather = create_part(client, "天気の一式", places["weather"])
+    weather = create_part(client, "天気の推論パッケージ", places["weather"])
     body = client.get("/api/progress", params={
         "problem": PROBLEM_ID, "part": "天気"
     }).json()
@@ -616,14 +616,14 @@ def test_chain_progress(
     assert body["next"]["label"] == "実験の一覧から登録"
 
     # 全ての段にあれば done で, 段をつなぐ画面へ
-    umbrella = create_part(client, "傘の一式", places["umbrella"])
+    umbrella = create_part(client, "傘の推論パッケージ", places["umbrella"])
     body = client.get("/api/progress", params={"problem": PROBLEM_ID}).json()
     assert body["state"] == "done"
     assert body["next"]["label"] == "段をつないで推論する"
     assert body["next"]["path"] == f"/chains/{PROBLEM_ID}"
 
     # 段の推論パッケージを単独で使った結果は最終の答えでないので, まだ
-    # 段をつなぐ画面へ
+    # 段をつなぐ画面を案内する
     source = tmp_path / "new.csv"
     pd.read_csv(places["csv"]).head(5).to_csv(source, index=False)
     single = client.post(
@@ -633,27 +633,142 @@ def test_chain_progress(
     body = client.get("/api/progress", params={"problem": PROBLEM_ID}).json()
     assert body["next"]["path"] == f"/chains/{PROBLEM_ID}"
 
-    # 段をつないで推論すると, 最も新しい結果の画面 (結論の画面) へ. 文は
-    # 結果の要約で決まる
+    # 段をつないで推論すると, 最も新しい結果の画面 (結論の画面) を案内
+    # する (文は要約で決まるので, 文は下の test_chain_progress_result で
+    # 確認する)
     chain = client.post(f"/api/chains/{PROBLEM_ID}/predict", json={
         "bundles": {"天気": weather, "傘": umbrella}, "source": str(source),
     })
     assert chain.status_code == 201, chain.text
     result_id = chain.json()["id"]
-    brief = client.get(f"/api/results/{result_id}").json()["brief"]
-    assert brief is not None
     body = client.get("/api/progress", params={"problem": PROBLEM_ID}).json()
     assert body["state"] == "done"
     assert body["next"]["path"] == f"/results/{result_id}"
-    if brief["verdict"] == "unreliable":
-        assert body["next"]["label"] == "当てにならない結果を確認する"
-        assert body["summary"] == (
-            "全ての段に推論パッケージがあります"
-            " (最も新しい推論の結果は当てにならない)。"
-        )
-    else:
-        assert body["next"]["label"] == "結論を見る"
-        assert body["summary"] == "全ての段に推論パッケージがあります。"
+
+
+def write_chain_result(
+    tmp_path: Path, name: str, bundle_id: str, problem_id: Optional[str],
+    value: Optional[float]
+) -> None:
+    """
+    保存先に, 段をつないだ結果か推論パッケージを単独で使った結果の記録を
+    置く関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        一時ディレクトリ
+    name: str
+        結果の識別子 (名前の大きい順が新しい順)
+    bundle_id: str
+        推論パッケージの識別子
+    problem_id: Optional[str]
+        段をつないだ問題の識別子 (None なら単独で使った結果)
+    value: Optional[float]
+        正解の列と比べたずれの平均 (基準の 1.0 以上なら当てにならない.
+        None なら要約を作れない結果)
+
+    Returns
+    ----------
+    None
+    """
+    meta: dict[str, Any] = {"format_version": 1, "bundle_id": bundle_id}
+    if problem_id is not None:
+        meta["chain"] = {"problem_id": problem_id}
+    if value is not None:
+        meta.update({
+            "task": "regression", "summary": {"predicted": 12},
+            "check": {"metric": "mae", "value": value, "baseline": 1.0,
+                      "rows": 12},
+        })
+    place = tmp_path / "home" / "results" / name
+    place.mkdir(parents=True)
+    (place / "result.yaml").write_text(json.dumps(meta), encoding="utf-8")
+
+
+def test_chain_progress_result(
+    client: TestClient, chained: dict[str, Any], tmp_path: Path,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    段に分けた問題の進みが, 段をつないだ結果の要約で次にすることの文を
+    決め, 数えない結果と読めない保存先では段をつなぐ画面を案内することを
+    確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    chained: dict[str, Any]
+        段に分けた問題と段ごとの推論パッケージ
+    tmp_path: Path
+        一時ディレクトリ
+    monkeypatch: pytest.MonkeyPatch
+        関数の差し替え
+
+    Returns
+    ----------
+    None
+    """
+    def progress() -> Any:
+        return client.get(
+            "/api/progress", params={"problem": PROBLEM_ID}
+        ).json()
+
+    umbrella = chained["umbrella"]
+    joined = {
+        "label": "段をつないで推論する",
+        "detail": "段の順に推論し、最後の段の出力から最終の答えを出します。",
+        "path": f"/chains/{PROBLEM_ID}",
+    }
+    plain = "全ての段に推論パッケージがあります。"
+
+    # 当てになる結果は「結論を見る」を案内する
+    write_chain_result(tmp_path, "r1", umbrella, PROBLEM_ID, 0.5)
+    body = progress()
+    assert body["state"] == "done" and body["summary"] == plain
+    assert body["next"] == {
+        "label": "結論を見る",
+        "detail": "最も新しい推論の結果の結論と根拠を見ます。",
+        "path": "/results/r1",
+    }
+
+    # 当てにならない結果は「当てにならない結果を確認する」を案内し, 短い
+    # 文にも書く
+    write_chain_result(tmp_path, "r2", umbrella, PROBLEM_ID, 2.0)
+    body = progress()
+    assert body["state"] == "done"
+    assert body["summary"] == (
+        "全ての段に推論パッケージがあります"
+        " (最も新しい推論の結果は当てにならない)。"
+    )
+    assert body["next"] == {
+        "label": "当てにならない結果を確認する",
+        "detail": "最も新しい推論の結果は当てにならない。"
+        "結果の画面で理由と次にすることを確認します。",
+        "path": "/results/r2",
+    }
+
+    # 別の問題の段をつないだ結果と, 単独で使った結果は数えない
+    write_chain_result(tmp_path, "r3", umbrella, "fedcba987654", 0.5)
+    write_chain_result(tmp_path, "r4", umbrella, None, 0.5)
+    assert progress()["next"]["path"] == "/results/r2"
+
+    # 最も新しい結果の要約を作れなければ, 段をつなぐ画面を案内する
+    write_chain_result(tmp_path, "r5", umbrella, PROBLEM_ID, None)
+    body = progress()
+    assert body["summary"] == plain and body["next"] == joined
+
+    # 結果の保存先を読めないときも, 段をつなぐ画面を案内する
+    shutil.rmtree(tmp_path / "home" / "results" / "r5")
+    assert progress()["next"]["path"] == "/results/r2"
+
+    def unreadable(*args: Any) -> None:
+        raise OSError("読めない")
+
+    monkeypatch.setattr("ml_provide.progress.latest_result", unreadable)
+    body = progress()
+    assert body["summary"] == plain and body["next"] == joined
 
 
 def write_source(run: Path, dataset: Path, spec: Path) -> None:
