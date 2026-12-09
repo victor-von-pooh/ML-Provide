@@ -9,6 +9,7 @@ ML-Studio で選んだ問題について, 一式と一式を持つ実験と問�
 
 import logging
 import re
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any, Optional
 
@@ -337,7 +338,7 @@ def has_result(
 
 
 def latest_result(
-    request: Request, bundle_ids: set[str]
+    request: Request, matches: Callable[[dict[str, Any]], bool]
 ) -> Optional[tuple[str, bool]]:
     """
     最も新しい推論の結果の識別子と, 要約が「当てになりません」かを返す関数
@@ -346,13 +347,13 @@ def latest_result(
     ----------
     request: Request
         リクエスト
-    bundle_ids: set[str]
-        推論パッケージの識別子
+    matches: Callable[[dict[str, Any]], bool]
+        結果の result.yaml の中身を受け取り, 数える結果なら True を返す関数
 
     Returns
     ----------
     latest: Optional[tuple[str, bool]]
-        推論パッケージのどれかの結果のうち最も新しい結果の識別子と, その要約 (結果の
+        matches に合う結果のうち最も新しい結果の識別子と, その要約 (結果の
         画面と同じく元の実験の判定にそろえた brief) が unreliable か.
         結果が無いか, 要約を作れない結果なら None (読めない結果は飛ばす)
     """
@@ -362,7 +363,7 @@ def latest_result(
             meta = read_meta(store.results_dir / result_id)
         except RESULT_ERRORS:
             continue
-        if meta.get("bundle_id") not in bundle_ids:
+        if not matches(meta):
             continue
         brief = aligned_brief(safe_brief(meta), result_verdict(meta, store))
         if brief is None:
@@ -370,6 +371,54 @@ def latest_result(
         return result_id, brief["verdict"] == "unreliable"
 
     return None
+
+
+def result_step(
+    request: Request, summary: str,
+    matches: Callable[[dict[str, Any]], bool]
+) -> tuple[str, Optional[dict[str, Any]]]:
+    """
+    最も新しい推論の結果の画面 (結論の画面) への次の 1 手を返す関数
+
+    Parameters
+    ----------
+    request: Request
+        リクエスト
+    summary: str
+        今までの短い文 (「。」で閉じる)
+    matches: Callable[[dict[str, Any]], bool]
+        数える結果を決める関数 (latest_result と同じ)
+
+    Returns
+    ----------
+    found: tuple[str, Optional[dict[str, Any]]]
+        短い文 (当てにならない結果なら, そのことを足した文) と, 次の
+        1 手. 結果が無い, 要約を作れない, 結果の保存先を読めない, の
+        どれかなら, 短い文はそのままで次の 1 手は None
+    """
+    # 読めない保存先は進みを 422 にせず, 次の 1 手だけ出さない
+    try:
+        latest = latest_result(request, matches)
+    except OSError as error:
+        LOGGER.warning("結果の保存先を読めません", exc_info=error)
+        latest = None
+    if latest is None:
+        return summary, None
+    result_id, shaky = latest
+    if shaky:
+        found = (
+            summary.removesuffix("。") + SHAKY_SUMMARY,
+            next_step(SHAKY_LABEL, SHAKY_DETAIL, f"/results/{result_id}"),
+        )
+    else:
+        found = (
+            summary,
+            next_step(
+                CONCLUSION_LABEL, CONCLUSION_DETAIL, f"/results/{result_id}"
+            ),
+        )
+
+    return found
 
 
 def predict_action(entry: dict[str, Any]) -> tuple[str, str]:
@@ -628,24 +677,10 @@ def progress_of(request: Request, problem_id: str) -> dict[str, Any]:
     summary = f"推論パッケージが {count} 件あります。"
     found = done_step(request, linked, origin, policies)
     if found is None:
-        try:
-            latest = latest_result(
-                request, {str(entry.get("id")) for entry in linked + origin}
-            )
-        except OSError as error:
-            LOGGER.warning("結果の保存先を読めません", exc_info=error)
-            latest = None
-        if latest is not None:
-            result_id, shaky = latest
-            if shaky:
-                summary = f"推論パッケージが {count} 件あります{SHAKY_SUMMARY}"
-                found = next_step(
-                    SHAKY_LABEL, SHAKY_DETAIL, f"/results/{result_id}"
-                )
-            else:
-                found = next_step(
-                    CONCLUSION_LABEL, CONCLUSION_DETAIL, f"/results/{result_id}"
-                )
+        ids = {str(entry.get("id")) for entry in linked + origin}
+        summary, found = result_step(
+            request, summary, lambda meta: meta.get("bundle_id") in ids
+        )
     progress = progress_state("done", summary, step=found)
 
     return progress
@@ -661,7 +696,8 @@ def chain_progress(
     推論パッケージがあるかで決める. 学習が済んでいない段か学習の結果が
     古い段があれば blocked (戻る段階は学習・評価). 段の推論パッケージは,
     段をつなぐ画面の既定と同じく, 段の学習のプロジェクトの出力先から
-    作ったもの
+    作ったもの. 全ての段に推論パッケージがあり, 段をつないだ結果が
+    あれば, 次の 1 手は最も新しい結果の画面 (段に分けない問題と同じ)
 
     Parameters
     ----------
@@ -729,16 +765,42 @@ def chain_progress(
             )
         )
         return progress
-    progress = progress_state(
-        "done", "全ての段に推論パッケージがあります。",
-        step=next_step(
+    # 段をつないだ結果があれば, 最も新しい結果の画面 (結論の画面) へ
+    # 案内する (段の推論パッケージを単独で使った結果は最終の答えでない
+    # ので数えない). 無いか要約を作れなければ, 段をつなぐ画面を案内する
+    summary, found = result_step(
+        request, "全ての段に推論パッケージがあります。",
+        lambda meta: chain_problem_id(meta) == problem_id
+    )
+    if found is None:
+        found = next_step(
             "段をつないで推論する",
             "段の順に推論し、最後の段の出力から最終の答えを出します。",
             f"/chains/{problem_id}"
         )
-    )
+    progress = progress_state("done", summary, step=found)
 
     return progress
+
+
+def chain_problem_id(meta: dict[str, Any]) -> Optional[str]:
+    """
+    段をつないだ結果の, 問題の識別子を返す関数
+
+    Parameters
+    ----------
+    meta: dict[str, Any]
+        結果の result.yaml の中身
+
+    Returns
+    ----------
+    problem_id: Optional[str]
+        chain の problem_id (段をつないだ結果でないか, 記録が無ければ None)
+    """
+    chain = meta.get("chain")
+    problem_id = chain.get("problem_id") if isinstance(chain, dict) else None
+
+    return problem_id if isinstance(problem_id, str) else None
 
 
 def part_trainings(
