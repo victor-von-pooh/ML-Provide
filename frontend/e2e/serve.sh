@@ -195,6 +195,9 @@ PYTHONPATH="$E2E_DIR${PYTHONPATH:+:$PYTHONPATH}" \
 # 雨の量だけの 2 つ). 条件を変えた結果に名前を付けて比べるため
 uv run python ../frontend/e2e/make_chain.py "$WORK"
 
+# 段をつないで 3 日後に傘を持っていくかを答えた結果 (正解の列は 0.0 と 1.0 の数.
+# テストが推論の結果の保存場所に写してから開く)
+uv run python ../frontend/e2e/make_chain_result.py "$WORK/chain-result"
 # 既製のモデルの一式で推論する画像 (赤, 緑, 青と, 読めないファイル)
 uv run python - "$WORK/ready-images" <<'PY'
 import copy

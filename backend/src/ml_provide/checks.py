@@ -1,9 +1,13 @@
+import re
 from typing import Any, Optional
 
 import pandas as pd
 
 # 結論の保留の判断 (確信が低く, 予測を使わない行. 正解率には数えない)
 UNDECIDED = "保留"
+
+# 整数の値を小数で書いた文字 (文字で読んだ表の 1.0 など)
+WHOLE_TEXT = re.compile(r"-?[0-9]+\.0+")
 
 # 正解の列と比べて確かめるタスク (分類は正解率, 量は平均絶対誤差)
 CLASSIFICATION = "classification"
@@ -17,15 +21,21 @@ def label_text(value: Any) -> str:
     Parameters
     ----------
     value: Any
-        正解か予測の値 (1 と 1.0 と "1" を同じにする)
+        正解か予測の値 (1, 1.0, "1", "1.0" を同じにする)
 
     Returns
     ----------
     text: str
         比べる文字
     """
+    # 文字で読んだ表の "1.0" も, 数で読んだ表の 1.0 と同じ文字にする
+    # (読み方で答え合わせの結果が変わらないように)
     if isinstance(value, float) and value.is_integer():
         value = int(value)
+    elif isinstance(value, str):
+        text = value.strip()
+        if WHOLE_TEXT.fullmatch(text):
+            value = int(text.split(".")[0])
 
     return str(value)
 
