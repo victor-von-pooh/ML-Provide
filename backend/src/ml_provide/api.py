@@ -2969,8 +2969,8 @@ def list_results(
     bundle: Optional[str] = None
         一式の id で絞る
     problem: Optional[str] = None
-        問題の識別子で絞る (問題の推論パッケージの結果と, その問題の段を
-        つないだ結果)
+        問題の識別子で絞る (問題の推論パッケージを単独で使った結果と,
+        その問題の段をつないだ結果)
 
     Returns
     ----------
@@ -2978,16 +2978,18 @@ def list_results(
         結果のまとめ (表の列を除く. brief は結果の画面の頭の 3 行の要約,
         experiment_verdict は一式の元の実験の判定. job は元の実験を作った
         ジョブの識別子. chain は段をつないだ結果の記録で, 他の結果は None.
-        part は推論パッケージを作った段の名前で, problem を渡さないときと
-        段をつないだ結果は None)
+        kind は推論パッケージの種類 (GET /bundles の description.kind.
+        推論パッケージを消したか読めなければ None). `part` は推論パッケージ
+        を作った段の名前. `problem` を渡さないときと, 段をつないだ結果の
+        ときは None)
 
     Raises
     ----------
     HTTPException
         形の違う問題の識別子は 404
     """
-    # 問題の推論パッケージと段の名前 (chains はこの api を読むので, 関数の
-    # 中で読む)
+    # 問題の推論パッケージと段の名前 (`chains` はこのモジュールを読み込む
+    # ので, 循環を避けるために関数の中で読み込む)
     owned: Optional[set[str]] = None
     parts: dict[str, str] = {}
     if problem is not None:
@@ -3004,18 +3006,25 @@ def list_results(
     origins: dict[str, tuple[dict[str, Any], Optional[str]]] = {}
     entries = all_metas(store)
     hints = title_hints(entries)
+    registered = {
+        str(entry.get("id")): entry for entry in store.read(quarantine=False)
+    }
+    kinds: dict[str, Optional[str]] = {}
     for result_id, meta in entries:
         if bundle is not None and meta.get("bundle_id") != bundle:
             continue
+        # 段をつないだ結果は, 記録した問題で決める (最後の段の推論パッケージ
+        # が別の問題のものでもあるため). 他の結果は推論パッケージで決める
         chain = meta.get("chain")
         if owned is not None and not (
-            meta.get("bundle_id") in owned or (
-                isinstance(chain, dict)
-                and chain.get("problem_id") == problem
-            )
+            chain.get("problem_id") == problem if isinstance(chain, dict)
+            else meta.get("bundle_id") in owned
         ):
             continue
         verdict, job = result_origin(meta, store, origins)
+        bundle_id = str(meta.get("bundle_id"))
+        if bundle_id not in kinds:
+            kinds[bundle_id] = bundle_kind(registered.get(bundle_id))
         results.append({
             "id": result_id,
             "bundle": meta.get("bundle"),
@@ -3028,13 +3037,42 @@ def list_results(
             "brief": aligned_brief(safe_brief(meta), verdict),
             "experiment_verdict": verdict,
             "job": job,
+            "kind": kinds[bundle_id],
             "chain": chain,
-            "part": None if chain else parts.get(str(meta.get("bundle_id"))),
+            "part": None if chain else parts.get(bundle_id),
             "title": meta.get("title") or None,
             "title_hint": hints.get(result_id),
         })
 
     return results
+
+
+def bundle_kind(entry: Optional[dict[str, Any]]) -> Optional[str]:
+    """
+    推論パッケージの種類を返す関数
+
+    Parameters
+    ----------
+    entry: Optional[dict[str, Any]]
+        推論パッケージの登録 (消していれば None)
+
+    Returns
+    ----------
+    kind: Optional[str]
+        説明の kind (GET /bundles の description.kind と同じ値). 登録が
+        無いか, 説明を読めないか, kind が文字でなければ None
+    """
+    # 一覧と同じ説明の読み方 (消えた推論パッケージや壊れた推論パッケージ
+    # は None)
+    if entry is None:
+        return None
+    try:
+        description, _ = describe(str(entry["path"]))
+    except Exception:
+        return None
+    kind = description.get("kind")
+
+    return kind if isinstance(kind, str) else None
 
 
 def all_metas(store: Store) -> list[tuple[str, dict[str, Any]]]:

@@ -174,8 +174,8 @@ def result_scope(
     request: Request, problem_id: str
 ) -> tuple[set[str], dict[str, str]]:
     """
-    問題の推論の結果を絞るための, 問題の推論パッケージと, 推論パッケージを
-    作った段の名前を返す関数
+    問題の結果を絞り込むために, 問題の推論パッケージの識別子と, 推論
+    パッケージごとの段の名前を返す関数
 
     Parameters
     ----------
@@ -187,17 +187,18 @@ def result_scope(
     Returns
     ----------
     scope: tuple[set[str], dict[str, str]]
-        問題の推論パッケージの識別子 (一式の一覧の problem_id と
-        problem_ids の絞りと同じ規則) と, 推論パッケージの識別子から段の
-        名前への対応 (段のつなぎの候補の from_part が真の推論パッケージ.
-        2 つの段に当たれば後の段. 段が 1 つの問題と, 読めない問題は空)
+        問題の推論パッケージの識別子 (推論パッケージの一覧の `problem_id`
+        と `problem_ids` の絞り込みと同じ規則) と, 推論パッケージの識別子
+        から段の名前への対応 (段をつなぐ設定の候補のうち, `from_part` が
+        真の推論パッケージ. 2 つの段に該当するときは後の段. 段が 1 つの
+        問題と, 読めない問題では空)
     """
     # 方策パッケージの結果は別の一覧なので数えない
     linked, origin, _ = problem_bundles(request, problem_id)
     ids = {str(entry.get("id")) for entry in linked + origin}
 
-    # 段のつなぎを読めない問題は, 段の名前を返さないだけにする (結果の
-    # 一覧は止めない)
+    # 段をつなぐ設定を読めない問題では, 段の名前だけを null にし, 結果の
+    # 一覧は返す
     parts: dict[str, str] = {}
     try:
         problem = ml_quest.upgrade_problem(
@@ -210,7 +211,7 @@ def result_scope(
     except HTTPException:
         chain = None
     except SHAPE_ERRORS as error:
-        LOGGER.warning("段のつなぎを作れません", exc_info=error)
+        LOGGER.warning("段をつなぐ設定を作れません", exc_info=error)
         chain = None
     if chain is None:
         return ids, parts

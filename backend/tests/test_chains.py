@@ -482,20 +482,24 @@ def test_list_results_chain(
 
 
 def test_list_results_problem(
-    client: TestClient, chained: dict[str, Any], tmp_path: Path  # noqa: F811
+    client: TestClient, chained: dict[str, Any], tmp_path: Path,  # noqa: F811
+    pathfinder_home: Path
 ) -> None:
     """
-    結果の一覧を問題で絞ると, 問題の結果だけを返し, 推論パッケージを作った
-    段の名前を part に入れることを確かめる関数
+    結果の一覧を問題で絞り込むと, 問題の結果だけを返し, 推論パッケージを
+    作った段の名前を part に, 推論パッケージの種類を kind に入れることを
+    確かめる関数
 
     Parameters
     ----------
     client: TestClient
         クライアント
     chained: dict[str, Any]
-        段に分けた問題と段ごとの一式
+        段に分けた問題と段ごとの推論パッケージ
     tmp_path: Path
         一時ディレクトリ
+    pathfinder_home: Path
+        ML-Pathfinder の保存場所
 
     Returns
     ----------
@@ -528,7 +532,16 @@ def test_list_results_problem(
         chain.json()["id"]: None, singles["weather"]: "天気",
         singles["umbrella"]: "傘", singles["earlier"]: "傘",
     }
-    # 新しい順は絞らないときと同じ
+    # kind は推論パッケージの一覧の description.kind と同じ
+    kinds = {
+        row["id"]: (row["description"] or {}).get("kind")
+        for row in client.get("/api/bundles").json()
+    }
+    assert all(
+        item["kind"] == kinds[item["bundle_id"]] for item in listed
+    )
+    assert any(item["kind"] is not None for item in listed)
+    # 新しい順は絞り込まないときと同じ
     every = client.get("/api/results").json()
     assert [item["id"] for item in listed] == [
         item["id"] for item in every if item["id"] in parts
@@ -536,17 +549,55 @@ def test_list_results_problem(
     # 問題を渡さなければ part は null
     assert all(item["part"] is None for item in every)
 
-    # 一式でも絞れる
+    # 推論パッケージでも絞り込める
     narrowed = client.get("/api/results", params={
         "problem": PROBLEM_ID, "bundle": chained["weather"]
     }).json()
     assert [item["id"] for item in narrowed] == [singles["weather"]]
 
-    # 別の問題の結果は返さない. 形の違う識別子は 404
+    # 別の問題の段をつないだ結果は, 最後の段の推論パッケージがこの問題の
+    # ものでも返さない. 方策パッケージの結果も返さない
+    results_dir = tmp_path / "home" / "results"
+    meta = yaml.safe_load(
+        (results_dir / chain.json()["id"] / "result.yaml").read_text(
+            encoding="utf-8"
+        )
+    )
+    meta["chain"]["problem_id"] = "fedcba987654"
+    (results_dir / "zz-other").mkdir()
+    (results_dir / "zz-other" / "result.yaml").write_text(
+        yaml.safe_dump(meta, allow_unicode=True), encoding="utf-8"
+    )
+    policy = tmp_path / "home" / "policy_results" / "zz-policy"
+    policy.mkdir(parents=True)
+    (policy / "policy_result.yaml").write_text(json.dumps({
+        "format_version": 1, "policy_id": chained["weather"],
+    }), encoding="utf-8")
+    again = client.get(
+        "/api/results", params={"problem": PROBLEM_ID}
+    ).json()
+    assert [item["id"] for item in again] == [item["id"] for item in listed]
+
+    # 別の問題で絞り込むと, その問題の段をつないだ結果だけを返す. 形の
+    # 違う識別子は 404
     other = client.get("/api/results", params={"problem": "fedcba987654"})
-    assert other.status_code == 200 and other.json() == []
+    assert other.status_code == 200
+    assert [item["id"] for item in other.json()] == ["zz-other"]
     wrong = client.get("/api/results", params={"problem": "../x"})
     assert wrong.status_code == 404
+
+    # 1 つの推論パッケージが 2 つの段に該当するときは, 後の段の名前
+    file = pathfinder_home / "problems" / PROBLEM_ID / "problem.yaml"
+    problem = ml_quest.load_problem(file)
+    weather_project = problem["ml"]["parts"][0]["project"]
+    problem["ml"]["parts"][1]["project"] = dict(weather_project)
+    ml_quest.save_problem(problem, file)
+    shared = {
+        item["id"]: item["part"] for item in client.get(
+            "/api/results", params={"problem": PROBLEM_ID}
+        ).json()
+    }
+    assert shared[singles["weather"]] == "傘"
 
 
 def test_predict_chain_missing(

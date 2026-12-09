@@ -435,10 +435,24 @@ def test_stale_and_done(client: TestClient, tmp_path: Path) -> None:
         "detail": "最も新しい推論の結果の結論と根拠を見ます。",
         "path": "/results/r3",
     }
-    # 結果の一覧を問題で絞ると, つないだ一式の結果だけ. 段が 1 つの問題
-    # なので part は null
+    # 結果の一覧を問題で絞り込むと, つないだ推論パッケージの結果だけを
+    # 返す. 段が 1 つの問題なので part は null
     listed = client.get("/api/results", params={"problem": A}).json()
     assert [(item["id"], item["part"]) for item in listed] == [("r3", None)]
+
+    # 問題を読めない (422) か, 問題が無い (404) ときも, つないだ推論
+    # パッケージの結果は返り, part だけが null
+    problem_file = place / "problem.yaml"
+    kept = problem_file.read_bytes()
+    problem_file.write_text("[broken", encoding="utf-8")
+    assert get(client, A).status_code == 422
+    listed = client.get("/api/results", params={"problem": A}).json()
+    assert [(item["id"], item["part"]) for item in listed] == [("r3", None)]
+    problem_file.unlink()
+    assert get(client, A).status_code == 404
+    listed = client.get("/api/results", params={"problem": A}).json()
+    assert [(item["id"], item["part"]) for item in listed] == [("r3", None)]
+    problem_file.write_bytes(kept)
 
     # つないだ後に別の問題で上書きされた stale
     ml_quest.save_problem(
