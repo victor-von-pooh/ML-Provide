@@ -1279,9 +1279,8 @@ test('ランキングの雛形の実験の中に作ったランキングの推�
     await openMore(page)
 
     // 結果: 利用者の人数の結論, 評価, 利用者ごとの上位 2 件と並べられなかった理由
-    await expect(
-      page.getByText('利用者 3 人のうち 2 人に、上位 2 件のアイテムを並べた (1 人は並べられず)。'),
-    ).toBeVisible({ timeout: 30_000 })
+    const head = 'ユーザー 3 人のうち 2 人に、上位 2 件のアイテムを並べた (1 人は並べられず)。'
+    await expect(page.getByText(head)).toBeVisible({ timeout: 30_000 })
     await expect(page.getByText('Recall@2 (上位 2 件に入った正解の割合)')).toBeVisible()
     await expect(page.getByText('NDCG (上位 2 件の正解の位置で見た並びの良さ)')).toBeVisible()
     await expect(page.getByRole('heading', { name: '結論の決め方' })).toHaveCount(0)

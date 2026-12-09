@@ -164,11 +164,11 @@ def test_rank_bundle(tmp_path: Path, client: TestClient) -> None:
     result = predict(client, bundle, users=["u0", "", "007", "103", "nobody"])
     assert result["output_form"] == "ranking"
     assert result["column_output"] is False
-    assert result["source"] == "利用者 4 人"
+    assert result["source"] == "ユーザー 4 人"
     assert result["summary"] == {"rows": 4, "predicted": 3, "skipped": 1,
                                  "k": 3, "excluded": False}
     assert result["sentences"] == [
-        "利用者 4 人のうち 3 人に、上位 3 件のアイテムを並べた (1 人は並べられず)。"
+        "ユーザー 4 人のうち 3 人に、上位 3 件のアイテムを並べた (1 人は並べられず)。"
     ]
     assert result["ranking"] == {
         "k": 3, "excluded": False, "columns": COLUMNS, "seen": None,
