@@ -43,6 +43,7 @@ const failed: FileReading = {
   error:
     'jma.csv を表として読めません。先頭に説明の行がある CSV のようです。「読み方を決める」で、列の名前の行、データの始まる行、使う列を選ぶと読めます。',
   part: '天気',
+  by_reading: true,
   columns: [],
   rows: 0,
   missing: [],
@@ -53,8 +54,8 @@ const failed: FileReading = {
 let hold: Promise<void> | null = null
 
 /**
- * 確認の答え (読み方を渡さなければ読めない. 渡せば, データの始まる行が 100 行目より後なら読めず,
- * ほかは名前を付けた列のうち無い列を返す)
+ * 確認の答え (読み方を渡さなければ読めない. 渡せば, データの始まる行が 100 行目より後なら「天気」
+ * の段で読めず, 50 行目より後なら段ごとに読んだ行の数が違い, ほかは名前を付けた列のうち無い列を返す)
  */
 async function answer(body: { options?: ShapeOptions }): Promise<FileReading> {
   if (!body.options) return failed
@@ -62,9 +63,17 @@ async function answer(body: { options?: ShapeOptions }): Promise<FileReading> {
   if ((body.options.data_start ?? 0) >= 100) {
     return {
       ...failed,
+      // ML-EDA の文 (行の番号は上から 1 で数える)
+      error: `jma.csv には、データの始まる行 (上から ${(body.options.data_start ?? 0) + 1} 行目) より後に行がありません。データの始まる行を選び直してください。`,
+    }
+  }
+  if ((body.options.data_start ?? 0) >= 50) {
+    return {
+      ...failed,
       part: null,
+      by_reading: false,
       error:
-        'jma.csv には、データの始まる行より後に行がありません。データの始まる行を選び直してください。',
+        '段ごとに読んだ行の数が違います。各段の推論パッケージで、ファイルの読み込みの設定を確認してください。',
     }
   }
   const names = body.options.names ?? []
@@ -72,6 +81,7 @@ async function answer(body: { options?: ShapeOptions }): Promise<FileReading> {
     ...failed,
     error: null,
     part: null,
+    by_reading: false,
     columns: names,
     rows: 1,
     missing: ['date', 'temp_mean'].filter((name) => !names.includes(name)),
@@ -125,7 +135,7 @@ describe('推論するファイルの読み方', () => {
     // 理由と, 案の行の番号 (1 から) と使う列 (問い合わせ先は段をつなぐ推論の API だけ)
     expect(
       await screen.findByText(
-        '「天気」の段の学習のときの読み方では、jma.csv を表として読めません。先頭に説明の行がある CSV のようです。下の欄に、このファイルから作った読み方の案を入れました。列の名前の行、データの始まる行、使う列と名前を確認してください。',
+        '「天気」の段を学習のときの読み方で読むと、jma.csv を表として読めません。先頭に説明の行がある CSV のようです。下の欄に、このファイルから作った読み方の案を入れました。列の名前の行、データの始まる行、使う列と名前を確認してください。',
         undefined,
         { timeout: 5000 },
       ),
@@ -199,6 +209,26 @@ describe('推論するファイルの読み方', () => {
       timeout: 5000,
     })
 
+    // 欄で決めた読み方で読めないときも, どの段で読めなかったかを残す
+    fireEvent.change(screen.getByLabelText('データの始まる行'), { target: { value: '500' } })
+    expect(
+      await screen.findByText(
+        '「天気」の段をこの読み方で読むと、jma.csv には、データの始まる行 (上から 500 行目) より後に行がありません。データの始まる行を選び直してください。',
+        undefined,
+        { timeout: 5000 },
+      ),
+    ).toBeInTheDocument()
+
+    // 段ごとに読んだ行の数が違うのは読み方でない理由なので, 頭を付けずに出す
+    fireEvent.change(screen.getByLabelText('データの始まる行'), { target: { value: '60' } })
+    expect(
+      await screen.findByText(
+        '段ごとに読んだ行の数が違います。各段の推論パッケージで、ファイルの読み込みの設定を確認してください。',
+        undefined,
+        { timeout: 5000 },
+      ),
+    ).toBeInTheDocument()
+
     // 学習のときの読み方に戻すと, 読み方を渡さない
     fireEvent.click(screen.getByRole('button', { name: '学習のときの読み方に戻す' }))
     expect(onOptions).toHaveBeenLastCalledWith(undefined, true)
@@ -251,7 +281,7 @@ describe('推論するファイルの読み方', () => {
     fireEvent.change(screen.getByLabelText('データの始まる行'), { target: { value: '500' } })
     expect(
       await screen.findByText(
-        'この読み方では、jma.csv には、データの始まる行より後に行がありません。データの始まる行を選び直してください。',
+        'この読み方では、jma.csv には、データの始まる行 (上から 500 行目) より後に行がありません。データの始まる行を選び直してください。',
         undefined,
         { timeout: 5000 },
       ),
@@ -269,6 +299,7 @@ describe('推論するファイルの読み方', () => {
       needs: [],
       error: null,
       part: null,
+      by_reading: false,
       columns: ['a'],
       rows: 30,
       columns_known: false,
@@ -288,6 +319,8 @@ describe('推論するファイルの読み方', () => {
       ),
     ).toBeInTheDocument()
     expect(screen.queryByText(/読めます/)).not.toBeInTheDocument()
-    await waitFor(() => expect(onOptions).toHaveBeenLastCalledWith(undefined, true))
+    await waitFor(() => expect(onOptions).toHaveBeenLastCalledWith(undefined, true), {
+      timeout: 5000,
+    })
   }, 15_000)
 })

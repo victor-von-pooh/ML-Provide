@@ -27,6 +27,7 @@ const reading: FileReading = {
   answers: [],
   error: '列の名前の行の左から 5 列目は「最大風速(m/s)」です。',
   part: '天気',
+  by_reading: true,
   columns_known: true,
   columns: [],
   rows: 0,

@@ -14,7 +14,7 @@ from ml_modelcontrol import build_model
 from test_api import client, linear_spec  # noqa: F401
 from test_chains import PROBLEM_ID, chained  # noqa: F401
 
-from ml_provide import readings, reasons
+from ml_provide import chains, readings, reasons
 from ml_provide.bundle_kinds import column_bundle, readable_bundle
 from ml_provide.readings import file_answers
 from ml_provide.reasons import unknown_columns
@@ -266,7 +266,7 @@ def test_chain_reading(
     assert reading["recorded"] == {}
     # 理由は頭を付けずに返し, 読めなかった段は別に返す
     assert reading["error"].startswith("raw.csv を表として読めません。")
-    assert reading["part"] == "天気"
+    assert reading["part"] == "天気" and reading["by_reading"] is True
     assert reading["columns_known"] is True
     assert reading["needs"] == [
         {"column": "a", "parts": ["天気"]},
@@ -296,6 +296,13 @@ def test_chain_reading(
         "bundles": bundles, "source": str(raw), "options": options,
     }).json()
     assert short["error"] is None and short["missing"] == ["c"]
+    # 渡した読み方で読めないときも, 読めなかった段と読み方の理由かを返す
+    broken = client.post(url, json={
+        "bundles": bundles, "source": str(raw),
+        "options": {**options, "data_start": 1000},
+    }).json()
+    assert broken["error"] is not None and broken["shape"] is not None
+    assert broken["part"] == "天気" and broken["by_reading"] is True
     options["names"] = ["a", "b", "c"]
     fit = client.post(url, json={
         "bundles": bundles, "source": str(raw), "options": options,
@@ -388,6 +395,7 @@ def test_bundle_reading(
         url, json={"source": str(raw), "options": options}
     ).json()
     assert fit["error"] is None and fit["missing"] == []
+    assert fit["by_reading"] is False
     assert fit["columns"] == ["a", "b"] and fit["rows"] == 40
 
     # 変えた読み方で推論し, 結果にその読み方を残す
@@ -591,3 +599,154 @@ def test_unknown_columns_are_not_checked(
     ).json()
     assert reading["error"] is None and reading["missing"] == []
     assert reading["needs"] == [] and reading["columns_known"] is False
+
+
+def test_rows_mismatch_is_not_a_reading(
+    client: TestClient, chained: dict[str, Any],  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    段ごとに読んだ行の数が違うときは, 読み方でない理由として, 段の名前を
+    付けずに by_reading を偽で返すことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    chained: dict[str, Any]
+        段に分けた問題と段ごとの推論パッケージ
+    monkeypatch: pytest.MonkeyPatch
+        読み込みの差し替え
+
+    Returns
+    ----------
+    None
+    """
+    # 2 段目だけ 1 行少なく読む
+    calls: list[int] = []
+
+    def read_input(bundle: Any, path: Path, options: Any) -> pd.DataFrame:
+        calls.append(1)
+        frame = pd.read_csv(path)
+        return frame if len(calls) == 1 else frame.iloc[1:]
+
+    monkeypatch.setattr(readings, "read_input", read_input)
+    reading = client.post(f"/api/chains/{PROBLEM_ID}/reading", json={
+        "bundles": {"天気": chained["weather"], "傘": chained["umbrella"]},
+        "source": str(chained["csv"]),
+    }).json()
+    assert reading["error"] == (
+        "段ごとに読んだ行の数が違います。"
+        "各段の推論パッケージで、ファイルの読み込みの設定を確認してください。"
+    )
+    assert reading["part"] is None and reading["by_reading"] is False
+
+
+def test_chain_part_without_reading(
+    client: TestClient, chained: dict[str, Any],  # noqa: F811
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    段をつなぐ推論で読めないときに, 読み方の欄の設定を使える段では
+    欄への案内を残し, 使えない段では学習のときと同じ形のファイルを選ぶよう
+    出すことと, 読めなかった段の名前を出すことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    chained: dict[str, Any]
+        段に分けた問題と段ごとの推論パッケージ
+    tmp_path: Path
+        一時ディレクトリ
+    monkeypatch: pytest.MonkeyPatch
+        読み方を決められるかの判定と, 段ごとの読み込みを差し替える
+
+    Returns
+    ----------
+    None
+    """
+    raw = write_chain_raw(tmp_path / "raw.csv", chained["csv"])
+    url = f"/api/chains/{PROBLEM_ID}/predict"
+    body = {
+        "bundles": {"天気": chained["weather"], "傘": chained["umbrella"]},
+        "source": str(raw),
+    }
+
+    # 欄の設定を使える段では, ML-EDA の「読み方を決める」の案内を残す
+    kept = client.post(url, json=body)
+    assert kept.status_code == 400
+    assert kept.json()["detail"].startswith(
+        "「天気」の段でファイルを読めません: raw.csv を表として読めません。"
+    )
+    assert "「読み方を決める」で" in kept.json()["detail"]
+
+    # 欄の設定を使えない段では, 案内の代わりの文を出す
+    monkeypatch.setattr(chains, "readable_bundle", lambda bundle: False)
+    refused = client.post(url, json=body)
+    assert refused.status_code == 400
+    detail = refused.json()["detail"]
+    assert detail.startswith(
+        "「天気」の段でファイルを読めません: raw.csv を表として読めません。"
+    )
+    assert "「読み方を決める」" not in detail
+    assert detail.endswith(
+        "「天気」の段の推論パッケージは、読み方の欄の設定を使えません。"
+        "学習のときと同じ形のファイルを選んでください。"
+    )
+
+    # 2 段目で読めないときは, 2 段目の名前を出す (1 段目は読めたことにする)
+    real = chains.read_input
+    calls: list[int] = []
+
+    def read_input(*args: Any) -> pd.DataFrame:
+        calls.append(1)
+        if len(calls) == 1:
+            return pd.DataFrame({"a": [1.0]})
+        return real(*args)
+
+    monkeypatch.setattr(chains, "read_input", read_input)
+    second = client.post(url, json=body)
+    assert second.status_code == 400
+    detail = second.json()["detail"]
+    assert detail.startswith(
+        "「傘」の段でファイルを読めません: raw.csv を表として読めません。"
+    )
+    assert detail.endswith(
+        "「傘」の段の推論パッケージは、読み方の欄の設定を使えません。"
+        "学習のときと同じ形のファイルを選んでください。"
+    )
+
+
+def test_without_reading_hint() -> None:
+    """
+    読み方を決める欄への案内を除く関数が, 案内の無い文を変えず, 文の
+    途中の案内を除いても前の文を残すことを確かめる関数
+
+    Returns
+    ----------
+    None
+    """
+    # 案内の無い文はそのまま
+    plain = "raw.csv がありません。"
+    assert reasons.without_reading_hint(plain) == plain
+
+    # ML-EDA の表として読めないときの文 (案内が途中にあり, 前の文が続く)
+    message = (
+        "raw.csv を表として読めません。5 行目は 4 列で、それより前の行の "
+        "2 列と違います。区切り文字か列の名前の行が合っていないか、値の中"
+        "の区切り文字が引用符で囲まれていない可能性があります。「読み方を"
+        "決める」で区切り文字やデータの始まる行を選び直すか、列の数がそろう"
+        "ようにファイルを直してください。"
+    )
+    replaced = reasons.without_reading_hint(message)
+    assert replaced == (
+        "raw.csv を表として読めません。5 行目は 4 列で、それより前の行の "
+        "2 列と違います。区切り文字か列の名前の行が合っていないか、値の中"
+        "の区切り文字が引用符で囲まれていない可能性があります。"
+        + reasons.NO_READING_HINT
+    )
+
+    # 代わりの文を渡すと, その文を添える
+    owned = reasons.without_reading_hint(message, "別の文。")
+    assert owned.endswith("可能性があります。別の文。")

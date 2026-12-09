@@ -54,6 +54,7 @@ const readable: FileReading = {
   rows: 5,
   missing: [],
   part: null,
+  by_reading: false,
   columns_known: true,
 }
 

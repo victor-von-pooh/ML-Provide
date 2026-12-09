@@ -78,6 +78,7 @@ const failed: FileReading = {
   answers: [],
   error: 'jma.csv を表として読めません。',
   part: null,
+  by_reading: true,
   columns: [],
   rows: 0,
   missing: [],
@@ -91,6 +92,7 @@ const bundleReading = vi.fn(
     return {
       ...failed,
       error: null,
+      by_reading: false,
       columns: names,
       rows: 30,
       missing: names.includes('humidity') ? [] : ['humidity'],
@@ -146,7 +148,7 @@ describe('推論パッケージ 1 つの画面の読み方', () => {
   beforeEach(() => {
     predict.mockClear()
     bundleReading.mockClear()
-  }, 15_000)
+  })
 
   it('読み方を決めて推論すると options を送り、テスト用の分割では送らない', async () => {
     show('table', true)
@@ -206,6 +208,8 @@ describe('推論パッケージ 1 つの画面の読み方', () => {
     expect(body).not.toHaveProperty('options')
   }, 15_000)
 
+  // 文の推論パッケージは, サーバでは readable が偽になる. ここでは readable を真にして, 欄を出すか
+  // と options を送るかが, 推論するデータのモード (ファイルか文か) で切り替わることだけを見る
   it('文を書いて推論するときは、欄を出さず options も送らない', async () => {
     show('text', true)
     fireEvent.click(await screen.findByRole('radio', { name: '文を書く' }))

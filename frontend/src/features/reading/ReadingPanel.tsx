@@ -28,17 +28,23 @@ function useCheck(target: ReadingTarget) {
 const UNKNOWN_COLUMNS = 'ただし、モデルが使う列がそろっているかは、推論のときに分かります。'
 
 /**
- * 読めない理由の文. API の理由 (頭なし) を, どの読み方で読めなかったかにつなぐ. edited は
- * 欄で決めた読み方で確認したか. 段をつなぐ画面と推論パッケージ 1 つの画面で, 同じ文にするため
+ * 読めない理由の文. API の理由 (頭なし) を, どの段で, どの読み方で読めなかったかにつなぐ. edited は
+ * 欄で決めた読み方で確認したか. 段をつなぐ画面と推論パッケージ 1 つの画面で, 同じ文にするため.
+ * 読み方でない理由 (段ごとに読んだ行の数が違うなど) は, 頭を付けずにそのまま出す
  */
 function reasonText(reading: FileReading, edited: boolean): string {
-  const head = edited
-    ? 'この読み方では、'
-    : reading.part
-      ? `「${reading.part}」の段の学習のときの読み方では、`
-      : '学習のときの読み方では、'
   // この欄が「読み方を決める」なので, そこへ案内する ML-EDA の文は除く
   const reason = (reading.error ?? '').replace(/「読み方を決める」で[^。]*。/, '')
+  // 偽のときだけ頭を外す (古い API などで値が無いときは, 読み方の理由として扱う)
+  if (reading.by_reading === false) return reason
+  const part = reading.part ? `「${reading.part}」の段を` : null
+  const head = edited
+    ? part
+      ? `${part}この読み方で読むと、`
+      : 'この読み方では、'
+    : part
+      ? `${part}学習のときの読み方で読むと、`
+      : '学習のときの読み方では、'
   return `${head}${reason}`
 }
 

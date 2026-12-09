@@ -275,6 +275,7 @@ vi.mock('../../api/client', async () =>
           rows: 3,
           missing: [],
           part: null,
+          by_reading: false,
           columns_known: true,
         }),
       policyBatch: (...args: unknown[]) => A.policyBatch(...args),
