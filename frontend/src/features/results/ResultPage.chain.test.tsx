@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 
 import type { Bundle, ChainDetail, Result, Rows } from '../../api/types'
@@ -74,7 +74,7 @@ const detail: ChainDetail = {
   ],
 }
 
-// 最後の段に振り分けの意思決定をかけた結果 (答えは行動で, 予測を並べる)
+// 最後の段に意思決定をかけた結果の答え (答えは行動で, 予測のクラスも返る. 画面は出さない)
 const decidedDetail: ChainDetail = {
   answers: [
     {
@@ -246,14 +246,87 @@ describe('段をつないだ結果', () => {
     expect(notes).toHaveTextContent('学習・評価の段階で、列を使いたい段を学習し直してください。')
   })
 
-  it('意思決定があれば、答えを行動にして予測を隣に並べる', async () => {
+  it('対象を選ぶ型の分類では、答え (行動) の下にも一覧にも予測のクラスを出さない', async () => {
     current = decidedDetail
+    currentResult = {
+      ...shown,
+      decision: {
+        decision: { type: 'select', positive: '要る', gain: 5, cost: 1 },
+        summary: { rows: 2, acting: 1 },
+        sentences: [],
+        notes: [],
+      },
+    }
     renderPage()
     const card = await screen.findByRole('region', { name: '最終の答え' })
     expect(await screen.findByText('2026-01-02: 回す')).toBeInTheDocument()
-    expect(card).toHaveTextContent('予測: 要らない')
     expect(card).toHaveTextContent('答えは「傘」の段の予測から意思決定で決めました。')
-    expect(screen.getByRole('columnheader', { name: '予測' })).toBeInTheDocument()
+    // 「要らない」は予測のクラスで、行動と並ぶとどちらが答えか分からなくなる
+    expect(card).not.toHaveTextContent('予測: ')
+    expect(card).not.toHaveTextContent('要らない')
+    expect(
+      within(card)
+        .getAllByRole('columnheader')
+        .map((cell) => cell.textContent),
+    ).toEqual(['日付', '答え'])
+  })
+
+  it('意思決定の記録が無い古い結果でも、答えの下にも一覧にも予測のクラスを出さない', async () => {
+    current = decidedDetail
+    currentResult = { ...shown, decision: null }
+    renderPage()
+    const card = await screen.findByRole('region', { name: '最終の答え' })
+    expect(await screen.findByText('2026-01-02: 回す')).toBeInTheDocument()
+    expect(card).not.toHaveTextContent('予測: ')
+    expect(card).not.toHaveTextContent('要らない')
+    expect(
+      within(card)
+        .getAllByRole('columnheader')
+        .map((cell) => cell.textContent),
+    ).toEqual(['日付', '答え'])
+  })
+
+  it('量を決める意思決定では、一覧にだけ何の予測かが分かる見出しで予測の値を出す', async () => {
+    current = {
+      answers: [
+        {
+          row: 0,
+          time: '2026-01-01',
+          answer: '足さない',
+          prediction: '0.4',
+          status: 'ok',
+          reason: null,
+        },
+        {
+          row: 1,
+          time: '2026-01-02',
+          answer: '3 足す',
+          prediction: '2.71828',
+          status: 'ok',
+          reason: null,
+        },
+      ],
+      parts: [],
+    }
+    currentResult = {
+      ...shown,
+      task: 'regression',
+      classes: [],
+      decision: {
+        decision: { type: 'quantity', under_cost: 3, over_cost: 1 },
+        summary: { rows: 2, acting: 1 },
+        sentences: [],
+        notes: [],
+      },
+    }
+    renderPage()
+    const card = await screen.findByRole('region', { name: '最終の答え' })
+    expect(await screen.findByText('2026-01-02: 3 足す')).toBeInTheDocument()
+    // 大きく出す答えの下には予測の値を出さない (足す量と違う数で、答えと読み違えるため)
+    expect(card).not.toHaveTextContent('予測: ')
+    // 一覧には最終の答えを決める段の列の予測として、丸めて出す
+    expect(screen.getByRole('columnheader', { name: '傘の予測' })).toBeInTheDocument()
+    expect(screen.getByRole('cell', { name: '2.718' })).toBeInTheDocument()
   })
 
   it('振り分けの答えは、予測のクラスでなく確率と決め方を出し、答え合わせを行動の言葉で出す', async () => {

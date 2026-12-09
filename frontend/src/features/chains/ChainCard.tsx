@@ -95,7 +95,7 @@ export function ChainCard({ result, chain }: { result: Result; chain: ResultChai
   })
   const answers = detail.data?.answers ?? []
   const latest = latestAnswer(answers)
-  // 意思決定があれば, 答えは行動で, 予測を隣に並べる
+  // 意思決定があれば, 答えは行動 (予測は答えの下に出さない)
   const decided = answers.some((answer) => answer.prediction != null)
   // 日付の文は, 日付のある行があるときだけ
   const time = answers.some((answer) => answer.time) ? timeNote(chain, result.ahead?.freq) : null
@@ -106,6 +106,13 @@ export function ChainCard({ result, chain }: { result: Result; chain: ResultChai
   const chanced = answers.some((answer) => answer.chance != null)
   const threshold = chanced ? triageThreshold(result.decision) : null
   const rule = chanced ? triageRuleText(result.decision, words, latest?.chance ?? null) : null
+  // 量を決める型だけ, 一覧に最終の答えを決める段の予測の値を「<列>の予測」で並べる. 分類の
+  // クラスの値 (「0」など) は問題の言葉にできず, 行動の隣に並ぶとどちらが答えか分からなくなる
+  const amount = decided && result.decision?.decision.type === 'quantity'
+  const target = chain.parts.find((part) => part.id === chain.final)?.outputs[0]
+  const predicted = amount
+    ? partHeading(target ? `prediction:${target}` : 'prediction', null)
+    : null
   // 答え合わせができれば「実際」の列を足す
   const checked = answers.some((answer) => answer.outcome != null)
   return (
@@ -117,15 +124,11 @@ export function ChainCard({ result, chain }: { result: Result; chain: ResultChai
           <div>
             <p className="text-sm text-ink-2">最も新しい答え</p>
             <p className="text-2xl font-bold">{`${answerLabel(latest)}: ${latest.answer}`}</p>
-            {latest.chance != null ? (
+            {latest.chance != null && (
               <p className="text-sm text-ink-2">
                 {chanceText(latest.chance, words, threshold)}
                 {rule}
               </p>
-            ) : (
-              latest.prediction != null && (
-                <p className="text-sm text-ink-2">{`予測: ${latest.prediction}`}</p>
-              )
             )}
           </div>
         ) : (
@@ -156,9 +159,9 @@ export function ChainCard({ result, chain }: { result: Result; chain: ResultChai
                 <th scope="col" className="px-3 py-1 text-left">
                   答え
                 </th>
-                {decided && (
+                {(chanced || predicted) && (
                   <th scope="col" className="px-3 py-1 text-left">
-                    {chanced ? `${words.verb}必要がある確率` : '予測'}
+                    {chanced ? `${words.verb}必要がある確率` : predicted}
                   </th>
                 )}
                 {checked && (
@@ -180,13 +183,14 @@ export function ChainCard({ result, chain }: { result: Result; chain: ResultChai
                       </span>
                     )}
                   </td>
-                  {decided && (
+                  {(chanced || predicted) && (
                     <td className="px-3 py-1 tabular-nums">
                       {chanced
                         ? answer.chance != null
                           ? percentApart(answer.chance, threshold)
                           : ''
-                        : (answer.prediction ?? '')}
+                        : // 予測の数は途中の段の表と同じく有効数字 4 桁に丸める
+                          partValue('prediction', answer.prediction ?? '', false)}
                     </td>
                   )}
                   {checked && (
