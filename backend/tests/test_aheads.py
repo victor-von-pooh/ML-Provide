@@ -1,3 +1,4 @@
+from pathlib import Path
 from typing import Any, Optional
 
 import pandas as pd
@@ -9,6 +10,7 @@ from ml_provide.aheads import (
     with_actual,
 )
 from ml_provide.briefs import brief_of
+from ml_provide.chains import answers_of
 
 # 日ごとの傘の表 (3 日先を答える. 11 月 5 日は抜けている)
 DATES = ["2026-11-01", "2026-11-02", "2026-11-03", "2026-11-04",
@@ -253,6 +255,59 @@ def test_brief_by_loss() -> None:
                "loss": {"actual": 0.0, "always": 35.0, "never": 25.0}}
     brief = brief_of({**TRIAGE, "ahead_tally": perfect, "check": None})
     assert brief is not None and brief["verdict"] == "reliable"
+
+
+def test_table_matches_tally(tmp_path: Path) -> None:
+    """
+    正解が 0.0 と 1.0 の列でも, 日付ごとの表の答え合わせが, 上のカードの
+    数と同じになることを確認する関数
+
+    数で読んだ表から数えた答え合わせと, 文字で読み直した日付ごとの表を
+    比べる. どちらも正解の 1.0 を陽性のクラスと読むかを見る
+
+    Parameters
+    ----------
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 答えの日 (入力の日の 3 日後) ごとに, 11/4 (実際 1 で持っていく:
+    # 当たり), 11/5 (表に無い), 11/6 (実際 1 で持たない: 見逃し), 11/7
+    # (実際 0 で持っていく: 空振り), 11/9 と 11/10 (まだ分からない)
+    frame = dated_frame(
+        ["True", "True", "False", "True", "False", "True"],
+        umbrella=["0.0", "1.0", "0.0", "1.0", "1.0", "0.0"],
+    )
+    frame["umbrella"] = frame["umbrella"].astype(float)
+    frame["action"] = frame["action"] == "True"
+    frame["decision"] = "0"
+    frame["reason"] = ""
+    found = ahead_tally(frame, TRIAGE)
+    assert found is not None
+    outcomes = found[0]["outcomes"]
+    assert outcomes == {"hit": 1, "miss": 1, "false_alarm": 1, "pass": 0}
+
+    # 結果のディレクトリに書き, 日付ごとの表を作り直す
+    frame.to_csv(tmp_path / "predictions.csv", index=False)
+    meta = {**TRIAGE, "chain": {"parts": [{"index": 0, "horizon": None},
+                                          {"index": 1, "horizon": None}]}}
+    answers = answers_of(tmp_path, meta)
+
+    # 表の日付は答えの日で, 実際の値と答え合わせの結果もその日の正解から
+    # 決まる
+    assert [answer["time"] for answer in answers] == list(
+        frame["target_time"]
+    )
+    assert [answer["outcome"] for answer in answers] == [
+        "hit", "missing", "miss", "false_alarm", "pending", "pending",
+    ]
+    assert {
+        name: sum(answer["outcome"] == name for answer in answers)
+        for name in outcomes
+    } == outcomes
 
 
 def test_tally_counts_learned_and_missing() -> None:

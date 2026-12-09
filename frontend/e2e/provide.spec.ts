@@ -2188,3 +2188,46 @@ test('条件を変えた段をつないだ結果に名前を付けて、答え�
     page.getByRole('rowheader', { name: /false_alarm|miss_cost|header_row/ }),
   ).toHaveCount(0)
 })
+
+test('段をつないで 3 日後を答えた結果で, 日付ごとの表の実際の列が上の答え合わせの数とそろう', async ({
+  page,
+}) => {
+  // e2e/make_chain_result.py が作った結果 (正解の列は 0.0 と 1.0 の数) を, 推論の結果の
+  // 保存場所に写して開く
+  // (他のテストの結果の一覧を変えないよう, 終わったら消す)
+  const work = path.resolve(import.meta.dirname, '.work')
+  const id = fs.readdirSync(path.join(work, 'chain-result'))[0]
+  const place = path.join(work, 'home', 'results', id)
+  fs.cpSync(path.join(work, 'chain-result', id), place, { recursive: true })
+  try {
+    await page.goto(`/results/${id}`)
+    const counts = page.getByRole('list', { name: '答え合わせの数' })
+    await expect(counts).toBeVisible({ timeout: 30_000 })
+    const expected: Record<string, [string, number]> = {
+      hit: ['必要だった (当たり)', 1],
+      miss: ['必要だった (見逃し)', 1],
+      false_alarm: ['必要なかった (空振り)', 1],
+      pass: ['必要なかった (見送り)', 6],
+      pending: ['まだ分からない', 3],
+    }
+    for (const [key, [, count]] of Object.entries(expected)) {
+      await expect(counts.locator(`[data-outcome="${key}"]`)).toContainText(`${count} 日`)
+    }
+
+    // 表の日付は答えの日 (3 日後) で, 実際はその日に傘が要ったか
+    const table = page
+      .getByRole('table')
+      .filter({ has: page.getByRole('columnheader', { name: '実際' }) })
+    const rows = table.locator('tbody tr')
+    await expect(rows).toHaveCount(12)
+    await expect(rows.filter({ hasText: '2026-01-05' })).toContainText('必要だった (見逃し)')
+    await expect(rows.filter({ hasText: '2026-01-07' })).toContainText('必要だった (当たり)')
+    await expect(rows.filter({ hasText: '2026-01-11' })).toContainText('必要なかった (空振り)')
+    // 表の行を数えても, 上の数と同じ
+    for (const [label, count] of Object.values(expected)) {
+      await expect(rows.filter({ hasText: label })).toHaveCount(count)
+    }
+  } finally {
+    fs.rmSync(place, { recursive: true, force: true })
+  }
+})

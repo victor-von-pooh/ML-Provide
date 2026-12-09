@@ -72,12 +72,19 @@ def test_label_text() -> None:
     """
     数の正解と文字の予測を同じ文字にして比べられることを確かめる関数
 
+    文字で読んだ表の 1.0 も, 数の 1 と同じ文字にする
+
     Returns
     ----------
     None
     """
     assert label_text(1.0) == label_text(1) == label_text("1") == "1"
     assert label_text(0.5) == "0.5"
+    # 文字で読んだ表の "1.0" も同じ文字にし, 整数でない文字は変えない
+    assert label_text("1.0") == label_text(" 1.00 ") == "1"
+    assert label_text("-0.0") == label_text(-0.0) == "0"
+    assert label_text("1.5") == "1.5"
+    assert label_text("要る") == "要る"
 
 
 def test_accuracy_check() -> None:
