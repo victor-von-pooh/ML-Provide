@@ -178,11 +178,11 @@ function RankRows({ rank }: { rank: NonNullable<Description['rank']> }) {
   return (
     <>
       <Row label="データ">
-        利用者とアイテムの番号の表と、アイテムの埋め込みの索引
-        (データセットなし。推論は利用者から並べる)
+        ユーザーとアイテムの番号の表と、アイテムの埋め込みの索引
+        (データセットなし。推論はユーザーから並べる)
       </Row>
-      <Row label="利用者とアイテム">
-        学習用の反応にいた利用者 {rank.users.toLocaleString()} 人とアイテム{' '}
+      <Row label="ユーザーとアイテム">
+        学習用の反応にいたユーザー {rank.users.toLocaleString()} 人とアイテム{' '}
         {rank.items.toLocaleString()} 件 (埋め込みの幅 {rank.width})
       </Row>
       <Row label="並べる件数の既定">{rank.k} 件 (問題の件数)</Row>
@@ -1601,7 +1601,7 @@ function RankPredictCard({
   const ready =
     (mode === 'users' ? written.length > 0 : source.trim() !== '') && problems.length === 0
   return (
-    <Card title="利用者ごとに並べる">
+    <Card title="ユーザーごとに並べる">
       <form
         className="flex flex-col gap-4"
         onSubmit={(event) => {
@@ -1609,20 +1609,20 @@ function RankPredictCard({
           if (ready) predict.mutate(formKey)
         }}
       >
-        <div role="radiogroup" aria-label="並べる利用者" className="flex gap-4 text-sm">
+        <div role="radiogroup" aria-label="並べるユーザー" className="flex gap-4 text-sm">
           <label className="flex items-center gap-1">
             <input type="radio" checked={mode === 'users'} onChange={() => setMode('users')} />
-            利用者を書く
+            ユーザーを書く
           </label>
           <label className="flex items-center gap-1">
             <input type="radio" checked={mode === 'file'} onChange={() => setMode('file')} />
-            利用者の表のファイル
+            ユーザーの表のファイル
           </label>
         </div>
         {mode === 'users' ? (
           <div>
             <label htmlFor="rank-users" className="mb-1 block text-xs font-medium text-ink-2">
-              並べる利用者 (1 行に 1 人。学習用の反応にいた利用者の値)
+              並べるユーザー (1 行に 1 人。学習用の反応にいたユーザーの値)
             </label>
             <textarea
               id="rank-users"
@@ -1635,11 +1635,11 @@ function RankPredictCard({
         ) : (
           <PathField
             id="rank-source"
-            label={`利用者の表 (利用者の列 ${rank.columns.user} がある CSV、TSV、Parquet)`}
+            label={`ユーザーの表 (ユーザーの列 ${rank.columns.user} がある CSV、TSV、Parquet)`}
             value={source}
             onChange={setSource}
             pickFiles
-            hint="表の上の行の利用者から順に並べ、結果の表もその順になる。値は文字のまま読む (007 は 7 にならない)。"
+            hint="表の上の行のユーザーから順に並べ、結果の表もその順になる。値は文字のまま読む (007 は 7 にならない)。"
           />
         )}
         <div className="max-w-xs">
@@ -1672,7 +1672,7 @@ function RankPredictCard({
             <div>
               <label htmlFor="rank-exclude">前に反応したアイテムを除く</label>
               <p id="rank-exclude-note" className="text-xs text-ink-3">
-                利用者ごとに、前に反応したアイテムの表にあるアイテムを除いて並べる。除くとアイテムが残らない利用者は、理由を付けて並べない。
+                ユーザーごとに、前に反応したアイテムの表にあるアイテムを除いて並べる。除くとアイテムが残らないユーザーは、理由を付けて並べない。
               </p>
             </div>
           </div>

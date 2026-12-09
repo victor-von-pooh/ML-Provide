@@ -1,4 +1,5 @@
 import type { Result, ShapeOptions } from '../api/types'
+import { formatTime } from './format'
 
 // 結果の名前と, 段をつないだ結果どうしの比べの文 (設計の「17. 結果の名前と条件の比べ」)
 
@@ -27,7 +28,7 @@ export function titleLength(title: string): number {
 
 /** 推論した時刻の文 (無ければ id) */
 export function resultTime(result: Pick<Result, 'created_at' | 'id'>): string {
-  return result.created_at ? new Date(result.created_at).toLocaleString() : result.id
+  return result.created_at ? formatTime(result.created_at) : result.id
 }
 
 /** 結果の呼び名 (名前, 案に「(名前の案)」, どちらも無ければ fallback) */

@@ -1259,15 +1259,17 @@ test('ランキングの雛形の実験の中に作ったランキングの推�
   ).toBeVisible({ timeout: 30_000 })
   const id = new URL(page.url()).pathname.split('/').pop() ?? ''
   try {
-    await expect(page.getByText(/利用者 4 人とアイテム 6 件/)).toBeVisible()
+    await expect(page.getByText(/ユーザー 4 人とアイテム 6 件/)).toBeVisible()
     await expect(page.getByText('3 件 (問題の件数)')).toBeVisible()
     await expect(page.getByLabel(/^並べる件数 K/)).toHaveValue('3')
     await expect(page.getByRole('heading', { name: /^問題(: |$)/ })).toHaveCount(0)
     await expect(page.getByRole('region', { name: '意思決定' })).toHaveCount(0)
 
     // 利用者の表のファイルを 2 件ずつ, 前に反応した品物を除き, 後の反応で数える
-    await page.getByLabel('利用者の表のファイル').check()
-    await page.getByLabel(/^利用者の表 \(利用者の列 member/).fill(path.join(tables, 'members.csv'))
+    await page.getByLabel('ユーザーの表のファイル').check()
+    await page
+      .getByLabel(/^ユーザーの表 \(ユーザーの列 member/)
+      .fill(path.join(tables, 'members.csv'))
     await page.getByLabel(/^並べる件数 K/).fill('2')
     await page.getByLabel('前に反応したアイテムを除く').check()
     await page.getByLabel(/^前に反応したアイテムの表/).fill(path.join(tables, 'seen.csv'))
@@ -1284,11 +1286,11 @@ test('ランキングの雛形の実験の中に作ったランキングの推�
     await expect(page.getByText('NDCG (上位 2 件の正解の位置で見た並びの良さ)')).toBeVisible()
     await expect(page.getByRole('heading', { name: '結論の決め方' })).toHaveCount(0)
     const rows = page.getByRole('table', {
-      name: '並べたアイテム (利用者ごとの上位のアイテムと点数)',
+      name: '並べたアイテム (ユーザーごとの上位のアイテムと点数)',
     })
     await expect(rows.locator('thead th')).toHaveText([
       '#',
-      '利用者',
+      'ユーザー',
       '順位',
       'アイテム',
       '点数',

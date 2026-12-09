@@ -27,6 +27,7 @@ import {
   ROLE_LABELS,
   stepsText,
 } from '../../lib/outputs'
+import { formatTime } from '../../lib/format'
 import { problemIds } from '../../lib/problems'
 import { readDraft, useDraftWriter } from '../../lib/draft'
 import { useStage } from '../../lib/stage'
@@ -518,9 +519,7 @@ function CreateBundleForm({
           role="status"
           className="mb-3 flex items-center justify-between gap-2 rounded-lg border border-line p-2 text-xs text-ink-2"
         >
-          <span>
-            作っていない下書き ({new Date(restoredAt).toLocaleString('ja-JP')}) を欄に戻しました。
-          </span>
+          <span>作っていない下書き ({formatTime(restoredAt)}) を欄に戻しました。</span>
           <Button
             variant="ghost"
             onClick={() => {
@@ -547,7 +546,7 @@ function CreateBundleForm({
           のデータセット)、学習の実験 (か重みのファイル) を選びます。ノイズだけから作る生成のモデル
           (拡散やフロー) はデータセットを使いません。学習用の見本
           (ノイズだけの推論パッケージは手順で作った 2 件)
-          を推論できることを確かめてから、推論の段階の保存先に作ります (元のファイルは変えません)。
+          を推論できることを確認してから、推論の段階の保存先に作ります (元のファイルは変えません)。
         </p>
         <div>
           <label htmlFor="bundle-name" className="mb-1 block text-xs font-medium text-ink-2">

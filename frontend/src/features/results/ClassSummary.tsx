@@ -5,6 +5,7 @@ import { Link } from 'react-router'
 import type { ProblemGuard, Result, RunVerdict, Verdict } from '../../api/types'
 import { Badge, Button } from '../../components/common'
 import { type PremiseTile, TRAINING_BADGES, VERDICT_BADGES } from '../../lib/conclusion'
+import { formatTime } from '../../lib/format'
 import { useStage } from '../../lib/stage'
 
 /** 枠のある白いカード (見出しがあれば見出しを名前にした区域) */
@@ -107,7 +108,7 @@ export function GuardPendingCard({ guard }: { guard: ProblemGuard }) {
   return (
     <Panel title="ガードレール指標">
       <p className="text-[15px]">
-        {`「${guard.name}」${line} は、この結果では数えていない。意思決定をしない問題なので、使う場で数えて守れているかを確かめる。`}
+        {`「${guard.name}」${line} は、この結果では数えていない。意思決定をしない問題なので、使う場で数えて守れているかを確認する。`}
       </p>
     </Panel>
   )
@@ -269,9 +270,7 @@ export function ResultSide({
       )}
       <div className="flex flex-col gap-1.5">
         <h2 className="text-[15px] font-bold">この結果</h2>
-        {data.created_at && (
-          <p className="text-ink-2">{new Date(data.created_at).toLocaleString()} に作成</p>
-        )}
+        {data.created_at && <p className="text-ink-2">{formatTime(data.created_at)} に作成</p>}
         {data.forecast && <p className="text-ink-2">何段も先の予測</p>}
         <p className="text-ink-2">
           入力:{' '}

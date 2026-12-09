@@ -110,7 +110,7 @@ export function PriceEvaluationsView({
   if (entries.length === 0)
     return (
       <p className="text-sm text-ink-2">
-        実験の評価が無いので、予測した販売数と弾力性を見て確かめる。
+        実験の評価が無いので、予測した販売数と弾力性を見て確認する。
       </p>
     )
   return (

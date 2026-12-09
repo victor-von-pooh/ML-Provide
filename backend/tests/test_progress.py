@@ -404,7 +404,7 @@ def test_stale_and_done(client: TestClient, tmp_path: Path) -> None:
     body = get(client, A).json()
     assert body["state"] == "stale" and body["back"] == "problem"
     assert "1 件" in body["summary"]
-    assert body["next"]["label"] == "ずれた推論パッケージを確かめる"
+    assert body["next"]["label"] == "ずれた推論パッケージを確認する"
     assert body["next"]["path"] == f"/bundles/{visitors['id']}"
 
     # ずれの無い一式だけの done. 結果が無ければその一式で推論する
@@ -719,7 +719,7 @@ def test_done_target(
     fields = "推論する前に上の欄を埋めてから、「推論する」を押します。"
     cases: list[tuple[Any, str, str]] = [
         ({"search": {}}, "探す", "クエリの写真を選んでから、「探す」を押します。"),
-        ({"rank": {}}, "並べる", "並べる利用者を書くか、利用者の表のファイル"
+        ({"rank": {}}, "並べる", "並べるユーザーを書くか、ユーザーの表のファイル"
          "を選んでから、「並べる」を押します。"),
         ({"kind": "noise"}, "推論する",
          "作る件数を決めてから、「推論する」を押します。"),
@@ -821,9 +821,9 @@ def test_done_shaky_result(client: TestClient, tmp_path: Path) -> None:
         "推論パッケージが 1 件あります (最も新しい推論の結果は当てにならない)。"
     )
     assert body["next"] == {
-        "label": "当てにならない結果を確かめる",
+        "label": "当てにならない結果を確認する",
         "detail": "最も新しい推論の結果は当てにならない。"
-        "結果の画面で理由と次にすることを確かめます。",
+        "結果の画面で理由と次にすることを確認します。",
         "path": "/results/r2",
     }
 
@@ -874,7 +874,7 @@ def test_done_shaky_by_bad_experiment(
     # 学習の評価にそろえて下げた要約による
     body = get(client, A).json()
     assert body["state"] == "done"
-    assert body["next"]["label"] == "当てにならない結果を確かめる"
+    assert body["next"]["label"] == "当てにならない結果を確認する"
     assert body["next"]["path"] == "/results/r1"
 
 

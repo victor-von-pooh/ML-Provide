@@ -61,7 +61,7 @@ RESULT_ERRORS = (OSError, ValueError, yaml.YAMLError)
 # 書く (長い名前を理由の 1 行に入れないため)
 PREDICT_INPUTS = {
     "search": "クエリの写真を選んでから",
-    "rank": "並べる利用者を書くか、利用者の表のファイルを選んでから",
+    "rank": "並べるユーザーを書くか、ユーザーの表のファイルを選んでから",
     "noise": "作る件数を決めてから",
     "fields": "推論する前に上の欄を埋めてから",
     "data": "推論するデータを選んでから",
@@ -82,10 +82,10 @@ AUTO_DETAIL = (
 )
 
 # 最も新しい推論の結果が当てにならないときの, 結果の画面への次の 1 手
-SHAKY_LABEL = "当てにならない結果を確かめる"
+SHAKY_LABEL = "当てにならない結果を確認する"
 SHAKY_DETAIL = (
     "最も新しい推論の結果は当てにならない。"
-    "結果の画面で理由と次にすることを確かめます。"
+    "結果の画面で理由と次にすることを確認します。"
 )
 SHAKY_SUMMARY = " (最も新しい推論の結果は当てにならない)。"
 
@@ -142,7 +142,7 @@ def progress_problem(request: Request, problem_id: str) -> dict[str, Any]:
     except OSError as error:
         LOGGER.warning("問題の場所を調べられません", exc_info=error)
         raise HTTPException(
-            422, "問題の場所を調べられません (権限を確かめてください)。"
+            422, "問題の場所を調べられません (権限を確認してください)。"
         ) from error
     except ValueError as error:
         raise missing from error
@@ -615,12 +615,12 @@ def progress_of(request: Request, problem_id: str) -> dict[str, Any]:
     gapped = [entry for entry in linked if has_issue(request, entry)]
     if gapped:
         step = next_step(
-            "ずれた推論パッケージを確かめる", "問題の設定と食い違う推論パッケージがあります。",
+            "ずれた推論パッケージを確認する", "問題の設定と食い違う推論パッケージがあります。",
             f"/bundles/{gapped[-1]['id']}"
         )
         progress = progress_state(
             "stale", f"問題とずれた推論パッケージが {len(gapped)} 件あります (推論パッケージの"
-            "画面で確かめてください)。", "problem", step
+            "画面で確認してください)。", "problem", step
         )
         return progress
     # 結果があれば最も新しい推論の結果の画面 (結論の画面) へ案内する. 当てに
@@ -826,7 +826,7 @@ def get_progress(request: Request, problem: str) -> dict[str, Any]:
         LOGGER.warning("記録の場所を調べられません", exc_info=error)
         raise HTTPException(
             422, "記録の場所を調べられません (権限と、循環したリンクが無い"
-            "ことを確かめてください)。"
+            "ことを確認してください)。"
         ) from error
 
     return progress
@@ -1048,7 +1048,7 @@ def register_problem_bundle(
         LOGGER.warning("記録の場所を調べられません", exc_info=error)
         raise HTTPException(
             422, "記録の場所を調べられません (権限と、循環したリンクが無い"
-            "ことを確かめてください)。"
+            "ことを確認してください)。"
         ) from error
 
     return outcome

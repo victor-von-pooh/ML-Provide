@@ -455,7 +455,7 @@ export function BundlesPage() {
       {dialog === 'register' && (
         <PathPicker
           title="推論パッケージを場所で登録"
-          description="inference.yaml が入ったフォルダ (箱のアイコン) を選ぶ。コピーせずに、場所だけを覚える。"
+          description="inference.yaml が入ったフォルダ (箱のアイコン) を選ぶ。コピーせずに、場所だけを保存する。"
           pickFiles={false}
           onClose={() => setDialog(null)}
           onPick={(path) => {

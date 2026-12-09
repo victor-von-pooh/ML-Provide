@@ -135,7 +135,7 @@ export function PoliciesPage() {
       {dialog === 'path' && (
         <PathPicker
           title="方策パッケージを場所で登録"
-          description="policy.json と policy.pt が入ったフォルダを選びます。方策パッケージはコピーせずに、場所だけを覚えます。"
+          description="policy.json と policy.pt が入ったフォルダを選びます。方策パッケージはコピーせずに、場所だけを保存します。"
           pickFiles={false}
           onClose={() => setDialog(null)}
           onPick={(path) => {

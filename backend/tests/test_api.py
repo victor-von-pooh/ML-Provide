@@ -267,7 +267,7 @@ def test_standalone_checks(
         assert client.get(path).status_code == 404, path
     # 見つからない物の文は「<物> <識別子> が見つかりません」の形
     assert client.get("/api").json()["detail"] == (
-        "API の経路 /api が見つかりません。"
+        "API のエンドポイント /api が見つかりません。"
     )
     for path in ["/docs", "/openapi.json"]:
         assert client.get(path).text == "画面", path
@@ -901,7 +901,7 @@ def test_read_input_errors(
         reasons.read_input(None, path, None)  # type: ignore[arg-type]
     assert str(caught.value) == (
         "input.csv を読めません。推論したときの読み込みの設定で読める"
-        "ファイルかを確かめてください。"
+        "ファイルかを確認してください。"
     )
 
     # 中の例外が読み込みの書いた日本語の文なら, その文をそのまま出す

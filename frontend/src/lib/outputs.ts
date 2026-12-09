@@ -28,7 +28,7 @@ export const FORM_LABELS: Record<string, string> = {
   text: '文',
   image: '画像',
   table: '表',
-  ranking: '順位 (利用者ごとの上位のアイテム)',
+  ranking: '順位 (ユーザーごとの上位のアイテム)',
   cluster: 'グループ (行ごとに最も近いグループ)',
 }
 

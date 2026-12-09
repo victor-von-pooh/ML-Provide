@@ -251,7 +251,7 @@ def test_uplift_problem_decision(
     assert view["text"].startswith("意思決定: ")
     # 列の予測でないので, ガードレール指標は数えず確かめるのは利用者
     assert "配ったクーポンの数" in view["guard_note"]
-    assert "確かめるのは利用者" in view["guard_note"]
+    assert "確認するのはユーザー" in view["guard_note"]
 
     # 問題の設定を直すと, 次に読んだときから直した値
     problem["action"]["decision"]["budget"] = 30

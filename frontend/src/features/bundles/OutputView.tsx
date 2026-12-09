@@ -150,7 +150,7 @@ export function OutputView({
         )}
         {sourced && !modelLoaded && (
           <p className="text-xs text-ink-3">
-            出どころから読む重みは推論のときに読み、記録と同じかを確かめます (違えば警告を出します)
+            出どころから読む重みは推論のときに読み、記録と同じかを確認します (違えば警告を出します)
           </p>
         )}
       </Row>

@@ -156,7 +156,7 @@ MAX_CANDIDATES = 20
 
 # ランキングの一式だけに渡せる欄を, ほかの一式に渡したときの文
 RANK_ONLY = (
-    "利用者の並び、並べる件数、前に反応したアイテムの表、"
+    "ユーザーの並び、並べる件数、前に反応したアイテムの表、"
     "正解の反応の表は渡せません。"
     "ランキングの推論パッケージだけで使えます。"
 )
@@ -1259,8 +1259,8 @@ def rank_request(
         body.seed is not None
     ):
         raise HTTPException(
-            400, "ランキングの推論パッケージには、利用者を書くか、"
-            "利用者の列がある表のファイルを渡してください。"
+            400, "ランキングの推論パッケージには、ユーザーを書くか、"
+            "ユーザーの列がある表のファイルを渡してください。"
             "文、件数、種は使いません。"
         )
     if body.options:
@@ -1273,27 +1273,27 @@ def rank_request(
     path: Optional[Path] = None
     if body.users is not None and body.source:
         raise HTTPException(
-            400, "利用者は書くか表のファイルかのどちらかで渡してください。"
+            400, "ユーザーは書くか表のファイルかのどちらかで渡してください。"
         )
     if body.users is not None:
         source: Any = [user.strip() for user in body.users if user.strip()]
         if not source:
-            raise HTTPException(400, "利用者がありません。")
+            raise HTTPException(400, "ユーザーがありません。")
         count = len(source)
     elif body.source:
-        path, source = rank_table(body.source, "利用者の表")
+        path, source = rank_table(body.source, "ユーザーの表")
         if column not in source.columns:
             raise HTTPException(
-                400, f"利用者の表に利用者の列 {column} がありません (列: "
+                400, f"ユーザーの表にユーザーの列 {column} がありません (列: "
                 f"{'、'.join(map(str, source.columns))})。"
             )
         count = len(source)
     else:
         raise HTTPException(
-            400, "利用者を書くか、利用者の表のファイルを指定してください。"
+            400, "ユーザーを書くか、ユーザーの表のファイルを指定してください。"
         )
     if count > MAX_TEXTS:
-        raise HTTPException(400, f"利用者は 1 回に {MAX_TEXTS:,} 人までです。")
+        raise HTTPException(400, f"ユーザーは 1 回に {MAX_TEXTS:,} 人までです。")
 
     # 件数 (省くと一式の rank.k) と, 書く表の行の上限
     k = int(bundle.info["rank"]["k"]) if body.k is None else body.k
@@ -1306,8 +1306,8 @@ def rank_request(
     rows = count * min(k, int(bundle.info["rank"]["items"]))
     if rows > MAX_RANK_ROWS:
         raise HTTPException(
-            400, f"利用者 {count:,} 人に {k} 件ずつでは、表が "
-            f"{MAX_RANK_ROWS:,} 行を超えます。利用者か件数を減らしてください。"
+            400, f"ユーザー {count:,} 人に {k} 件ずつでは、表が "
+            f"{MAX_RANK_ROWS:,} 行を超えます。ユーザーか件数を減らしてください。"
         )
     seen = rank_table(
         body.seen, "前に反応したアイテムの表", MAX_REACTION_ROWS
@@ -1318,7 +1318,7 @@ def rank_request(
     request = {
         "source": source, "path": path, "k": k, "seen": seen,
         "truth": truth,
-        "described": None if path is None else f"{path} (利用者 {count:,} 人)",
+        "described": None if path is None else f"{path} (ユーザー {count:,} 人)",
     }
 
     return request
@@ -1485,7 +1485,7 @@ def predict(
         noise or body.k is not None or any(v is not None for v in others)
     ):
         raise HTTPException(
-            400, "分割と、ファイル、文、件数、利用者は一緒に渡せません。"
+            400, "分割と、ファイル、文、件数、ユーザーは一緒に渡せません。"
         )
     ranked: dict[str, Any] = (
         {} if body.split is not None else rank_request(bundle, body)

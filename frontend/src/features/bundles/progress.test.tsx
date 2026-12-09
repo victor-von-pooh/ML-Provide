@@ -744,7 +744,7 @@ describe('段階の物が変わったときの onProgressChange', () => {
     await calledOnce(onProgressChange)
   })
 
-  it('予測誤差を推論パッケージに反映すると 1 度呼ぶが、確かめるだけでは呼ばない', async () => {
+  it('予測誤差を推論パッケージに反映すると 1 度呼ぶが、確認するだけでは呼ばない', async () => {
     const onProgressChange = renderIn(
       <RemeasureCard result={RESULT} bundleAlive forecastable={false} groupColumns={[]} />,
       '/',
@@ -786,7 +786,7 @@ describe('段階の物が変わったときの onProgressChange', () => {
     A.bundleDescribed.current = RANK_BUNDLE
     A.predict.mockResolvedValue({ id: 'r1' })
     const onProgressChange = renderIn(<BundlePage />, '/bundles/:id', '/bundles/b1')
-    fireEvent.change(await screen.findByRole('textbox', { name: /^並べる利用者/ }), {
+    fireEvent.change(await screen.findByRole('textbox', { name: /^並べるユーザー/ }), {
       target: { value: 'u1' },
     })
     fireEvent.click(screen.getByRole('button', { name: '並べる' }))

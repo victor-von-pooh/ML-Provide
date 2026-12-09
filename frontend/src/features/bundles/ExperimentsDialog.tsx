@@ -11,6 +11,7 @@ import type {
   RunVerdict,
 } from '../../api/types'
 import { Button, Dialog, ErrorBox, Spinner } from '../../components/common'
+import { formatTime } from '../../lib/format'
 import { useStage } from '../../lib/stage'
 import { VerdictNote } from './VerdictNote'
 
@@ -131,7 +132,7 @@ export function ExperimentsDialog({
     <Dialog title="実験の一覧から登録" onClose={onClose} busy={pending}>
       <p className="mb-3 text-xs text-ink-3">
         問題の設定の段階で学習のプロジェクトを書き出した問題から、{config.intro}
-        を新しい順に並べます。推論パッケージはコピーせずに、場所だけを覚えます。
+        を新しい順に並べます。推論パッケージはコピーせずに、場所だけを保存します。
       </p>
       {kind === 'bundle' && project !== null && chosen !== null && (
         <p className="mb-3 text-xs text-ink-3">
@@ -197,7 +198,7 @@ export function ExperimentsDialog({
                   {!opened && <VerdictNote verdict={verdictOf(row)} />}
                 </th>
                 <td className="whitespace-nowrap px-2 py-2 text-ink-2">
-                  {new Date(row.modified).toLocaleString('ja-JP')}
+                  {formatTime(row.modified)}
                 </td>
                 <td className="whitespace-nowrap px-2 py-2 text-right">
                   {opened ? (

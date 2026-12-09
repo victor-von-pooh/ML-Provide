@@ -2,7 +2,7 @@ import type { ClusterRow, Result } from '../api/types'
 import { aheadWords, checkText, outcomeCounts } from './ahead'
 import { ALL_ROWS, clusterName, clusterRows, featureHeading } from './clusters'
 import { DECISION_TYPES } from './decision'
-import { formatCount, formatPercent, formatValue, TASK_LABELS } from './format'
+import { formatCount, formatPercent, formatTime, formatValue, TASK_LABELS } from './format'
 import { readingText, resultTime } from './names'
 
 /** 比べの表の 1 行 (結果ごとの値と, 結果の間で違うか) */
@@ -68,7 +68,7 @@ function heads(results: Result[]): CompareSection {
       ),
       row(
         '時刻',
-        results.map((r) => (r.created_at ? new Date(r.created_at).toLocaleString() : NONE)),
+        results.map((r) => (r.created_at ? formatTime(r.created_at) : NONE)),
         true,
       ),
     ],

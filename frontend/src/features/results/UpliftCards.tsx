@@ -368,7 +368,7 @@ export function UpliftEvaluationsView({
   if (entries.length === 0 && lines.length === 0)
     return (
       <p className="text-sm text-ink-2">
-        実験の評価が無いので、効果の分布と上位の行を見て確かめる。
+        実験の評価が無いので、効果の分布と上位の行を見て確認する。
       </p>
     )
   return (

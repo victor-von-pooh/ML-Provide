@@ -254,7 +254,7 @@ def test_rank_files_and_metrics(tmp_path: Path, client: TestClient) -> None:
 
     result = predict(client, bundle, source=str(users), k=2, seen=str(seen),
                      truth=str(truth))
-    assert result["source"] == f"{users.resolve()} (利用者 3 人)"
+    assert result["source"] == f"{users.resolve()} (ユーザー 3 人)"
     assert result["summary"]["k"] == 2
     assert result["summary"]["excluded"] is True
     # 前に反応したアイテムを除く分岐は, 下の並びに前に反応したアイテムが入らないことで
@@ -314,14 +314,14 @@ def test_rank_refusals(tmp_path: Path, client: TestClient) -> None:
         ({"users": ["u0"], "k": 2.5}, "並べる件数は 1 から"),
         ({"users": ["u0"], "k": "3"}, "並べる件数は 1 から"),
         ({"users": ["u0"], "k": True}, "並べる件数は 1 から"),
-        ({"users": ["u0"] * 10001}, "利用者は 1 回に 10,000 人まで"),
+        ({"users": ["u0"] * 10001}, "ユーザーは 1 回に 10,000 人まで"),
         ({"source": str(tmp_path)}, "フォルダでなくファイルを指定してください"),
-        ({"users": ["", " "]}, "利用者がありません"),
-        ({}, "利用者を書くか"),
+        ({"users": ["", " "]}, "ユーザーがありません"),
+        ({}, "ユーザーを書くか"),
         ({"texts": ["u0"]}, "文、件数、種は使いません"),
         ({"count": 3}, "文、件数、種は使いません"),
         ({"users": ["u0"], "source": str(users)}, "どちらか"),
-        ({"source": str(users)}, "利用者の列 member がありません"),
+        ({"source": str(users)}, "ユーザーの列 member がありません"),
         ({"source": str(tmp_path / "none.csv")}, "がありません"),
         ({"users": ["u0"], "seen": str(tmp_path / "none.csv")},
          "前に反応したアイテムの表のファイル"),

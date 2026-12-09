@@ -9,6 +9,7 @@ import type { PolicyAct, PolicyResult } from '../../api/types'
 import { PathField } from '../../components/PathPicker'
 import { Button, Card, ErrorBox, PageHeader, Spinner } from '../../components/common'
 import { Crumbs, PageStatus } from '../../components/ui'
+import { formatTime } from '../../lib/format'
 import { STATUS_LABELS } from '../../lib/policy'
 import { useStage } from '../../lib/stage'
 import { useShortPathsIn } from '../../lib/useShortPath'
@@ -67,7 +68,7 @@ export function PolicyResultList({
             to={`/policy-results/${result.id}`}
             className="text-sm font-medium text-accent-text hover:underline"
           >
-            {result.created_at ? new Date(result.created_at).toLocaleString() : result.id}
+            {result.created_at ? formatTime(result.created_at) : result.id}
           </Link>
           {showPolicy && result.policy?.name && (
             <span className="ml-2 text-xs text-ink-3">{result.policy.name}</span>
@@ -302,7 +303,7 @@ export function PolicyResultPage() {
         title={data.policy?.name ?? '方策の結果'}
         subtitle={
           <span>
-            {data.created_at && new Date(data.created_at).toLocaleString()} ·{' '}
+            {formatTime(data.created_at)} ·{' '}
             <span className="font-mono" title={data.source}>
               {shortIn(data.source)}
             </span>

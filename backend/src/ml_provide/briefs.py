@@ -23,12 +23,12 @@ TIE_POINT = "同じ値なので、当てにしてよい差が無い。"
 RETRAIN_NEXT = "正解の付け方と使う列を見直してから、学び直してください。"
 
 # 正解のある表を頼む次にすること
-TARGET_NEXT = "正解のある表を渡して確かめてください。"
+TARGET_NEXT = "正解のある表を渡して確認してください。"
 
 # 学習に使った件しか比べられないときの次にすること
 LEARNED_NEXT = (
     "学習に使っていない件 (テスト用に分けた件や、新しく集めた件) で推論して"
-    "確かめてください。"
+    "確認してください。"
 )
 
 # 答え合わせで当てになるときの次にすること (比べた行は入力の表の中の
@@ -357,7 +357,7 @@ def uplift_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
                 f"{VERDICT_LABELS['unknown']}。分けて残した行の結果も、"
                 "渡した表で数え直した値もありません。"
             ),
-            "next": "処置と結果の列のある表を渡して確かめてください。",
+            "next": "処置と結果の列のある表を渡して確認してください。",
             "points": [
                 "分けて残した行の結果が無い。",
                 "渡した表で数え直した値も無い。",
@@ -375,7 +375,7 @@ def uplift_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
     parts: list[str] = []
     if test is not None:
         parts.append(
-            f"分けて残した行で確かめると、でたらめに配るより{good(test)}"
+            f"分けて残した行で確認すると、でたらめに配るより{good(test)}"
         )
     if counted is not None:
         if test is None:
@@ -407,9 +407,9 @@ def uplift_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
         "points": uplift_points(test, counted),
         **heads,
         "next": (
-            "配る前に少数の人で試験をして効果を確かめるか、効果の見える列を"
+            "配る前に少数の人で試験をして効果を確認するか、効果の見える列を"
             "足して学び直してください。" if bad
-            else "配る前に少数の人で試験をして、実際の効果を確かめてください。"
+            else "配る前に少数の人で試験をして、実際の効果を確認してください。"
         ),
     }
 
@@ -496,7 +496,7 @@ def price_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
         ),
         "next": (
             "全ての商品で変える前に、一部の商品で試して売れた数を"
-            "確かめてください。"
+            "確認してください。"
         ),
         "points": points[:3],
         "headline": headline,
@@ -569,7 +569,7 @@ def demand_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
                 f"{VERDICT_LABELS['unknown']}。テスト用の分割の評価が"
                 "ありません。"
             ),
-            "next": "正解のある表を渡して確かめてください。",
+            "next": "正解のある表を渡して確認してください。",
             "points": ["テスト用の分割の評価が無い。"],
             **heads,
         }
@@ -587,7 +587,7 @@ def demand_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
             + ("下回ります。" if reliable else f"下回りません。{tie}")
         ),
         "next": (
-            "発注する前に、新しい期間でも損が小さいか確かめてください。"
+            "発注する前に、新しい期間でも損が小さいか確認してください。"
             if reliable else RETRAIN_NEXT
         ),
         "points": [
@@ -702,7 +702,7 @@ def anomaly_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
             + ("上回ります。" if reliable else f"上回りません。{tie}")
         ),
         "next": (
-            "人の確認の記録で、回したものが本当に異常かを確かめてください。"
+            "人の確認の記録で、回したものが本当に異常かを確認してください。"
             if reliable else RETRAIN_NEXT
         ),
         "points": [
@@ -765,7 +765,7 @@ def cluster_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
     far = mapping(summary.get("far")).get("rows")
     if is_number(far) and far > 0:
         notes.append(f"中心から遠いものは {count_text(far)} 件。")
-    points = ["グループ分けには正解が無いので、正しさは確かめられない。"]
+    points = ["グループ分けには正解が無いので、正しさは確認できない。"]
     stability = mapping(summary.get("stability"))
     ari, baseline = stability.get("ari"), stability.get("ari_baseline")
     if is_number(ari) and is_number(baseline):
@@ -784,9 +784,9 @@ def cluster_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
         "verdict": "unknown",
         "reason": (
             f"{VERDICT_LABELS['unknown']}。グループ分けには正解が無いので、"
-            "正しさは確かめられません。"
+            "正しさは確認できません。"
         ),
-        "next": "グループの代表の行を見て、何のグループかを確かめてください。",
+        "next": "グループの代表の行を見て、何のグループかを確認してください。",
         "points": points,
         "headline": headline,
         "headline_note": "".join(notes) or None,
@@ -845,7 +845,7 @@ def search_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
                 f"{VERDICT_LABELS['unknown']}。索引の写真に種類が無いので、"
                 "評価がありません。"
             ),
-            "next": "並べた写真を見て、似ているかを確かめてください。",
+            "next": "並べた写真を見て、似ているかを確認してください。",
             "points": ["索引の写真に種類が無いので、評価が無い。"],
             **heads,
         }
@@ -866,7 +866,7 @@ def search_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
             + ("上回ります。" if reliable else f"上回りません。{tie}")
         ),
         "next": (
-            "並べた写真を見て、似ているかを確かめてください。"
+            "並べた写真を見て、似ているかを確認してください。"
             if reliable else RETRAIN_NEXT
         ),
         "points": [
@@ -913,7 +913,7 @@ def ranking_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
     notes: list[str] = []
     skipped = summary.get("skipped")
     if is_number(skipped) and skipped > 0:
-        notes.append(f"並べられなかった利用者は {count_text(skipped)} 人。")
+        notes.append(f"並べられなかったユーザーは {count_text(skipped)} 人。")
     metrics = mapping(ranking.get("metrics"))
     recall, users = metrics.get("recall_at_k"), metrics.get("users")
     share = (
@@ -933,11 +933,11 @@ def ranking_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
         points = ["正解の反応の表を渡していない。"]
         reason = "正解の反応の表を渡していません。"
     brief = {
-        "decided": f"{rows} 人の利用者にアイテムを並べました。",
+        "decided": f"{rows} 人のユーザーにアイテムを並べました。",
         "verdict": "unknown",
         "reason": f"{VERDICT_LABELS['unknown']}。{reason}",
         "next": (
-            "並べたアイテムを見て、利用者に合うかを確かめてください。"
+            "並べたアイテムを見て、ユーザーに合うかを確認してください。"
             if counted else
             "推論の画面で正解の反応の表を選ぶと、上位に入った正解の割合を"
             "数えます。"
@@ -981,7 +981,7 @@ def output_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
             f"{VERDICT_LABELS['unknown']}。出力が列でないので、正解の列と"
             "比べていません。"
         ),
-        "next": "出力を見て、思った形になっているかを確かめてください。",
+        "next": "出力を見て、思った形になっているかを確認してください。",
         "points": ["出力が列でないので、正解の列と比べていない。"],
         "headline": f"{rows} 件を推論した",
         "headline_note": (
@@ -1078,7 +1078,7 @@ def unknown_brief(meta: dict[str, Any]) -> dict[str, Any]:
                 "期先についての答えなので、同じ行の正解の列とは比べられ"
                 "ません。"
             ),
-            "next": "答えの日付が来たら、その日の観測と比べて確かめてください。",
+            "next": "答えの日付が来たら、その日の観測と比べて確認してください。",
             "points": [
                 f"各行の答えは {horizon} 期先についての答えなので、同じ行の"
                 "正解の列と比べられない。"
@@ -1129,7 +1129,7 @@ def unknown_brief(meta: dict[str, Any]) -> dict[str, Any]:
             ),
             "next": (
                 "結論の決め方で保留を減らして出し直すか、正解のある表を"
-                "渡して確かめてください。"
+                "渡して確認してください。"
             ),
             "points": [
                 "正解の列と比べられる行が無い。",
@@ -1376,7 +1376,7 @@ def compared_brief(
             f"({percent_text(baseline)}) を"
         )
         ending = "上回ります。" if reliable else f"上回りません。{tie}"
-        next_step = "新しい表でも同じ正解率になるか確かめてから使ってください。"
+        next_step = "新しい表でも同じ正解率になるか確認してから使ってください。"
         points = [
             f"正解率は {point_percent(value)} ({count_text(checked)} 件中 "
             f"{right} 件)。",
@@ -1393,7 +1393,7 @@ def compared_brief(
             f"正解の平均を答えた場合 ({value_text(baseline)}) を"
         )
         ending = "下回ります。" if reliable else f"下回りません。{tie}"
-        next_step = "新しい表でも同じずれになるか確かめてから使ってください。"
+        next_step = "新しい表でも同じずれになるか確認してから使ってください。"
         points = [
             f"ずれの平均は {value_text(value)}。",
             "いつも正解の平均を答えると、ずれの平均は "

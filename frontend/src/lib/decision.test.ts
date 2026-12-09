@@ -32,7 +32,7 @@ describe('意思決定の編集', () => {
     })
   })
 
-  it('省けない欄、当たりのクラス、数だけの欄を確かめる', () => {
+  it('省けない欄、当たりのクラス、数だけの欄を確認する', () => {
     const form = { type: 'select' as const, positive: '', values: { value: '100', budget: 'x' } }
     const { problems } = fromDecisionForm(form, ['いる', 'いない'])
     expect(problems).toContain('当たりのクラスを選ぶ。')
@@ -68,7 +68,7 @@ describe('意思決定の編集', () => {
     expect(fromDecisionForm(toDecisionForm(decision), ['no', 'yes']).decision).toEqual(decision)
   })
 
-  it('全角の数字とカンマをそろえ、範囲と整数を確かめる', () => {
+  it('全角の数字とカンマをそろえ、範囲と整数を確認する', () => {
     const form = {
       type: 'select' as const,
       positive: 'いる',
