@@ -20,9 +20,11 @@ describe('API のエラーメッセージ', () => {
     await expect(request('/api/bundles/abc')).rejects.toThrow('推論パッケージ abc が見つかりません')
   })
 
-  it('既定の 404 は API の経路のエラーと出す', async () => {
+  it('既定の 404 は「API のエンドポイントが見つかりません」と出す', async () => {
     respond(404, 'Not Found', JSON.stringify({ detail: 'Not Found' }))
-    await expect(request('/api/nowhere')).rejects.toThrow('API の経路が見つかりません (404)')
+    await expect(request('/api/nowhere')).rejects.toThrow(
+      'API のエンドポイントが見つかりません (404)',
+    )
   })
 
   it('入力の検証のエラーは欄ごとに 1 行にする', async () => {
