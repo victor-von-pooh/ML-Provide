@@ -577,7 +577,7 @@ def test_chain_progress(
     # 傘の段を学習していない間は, 推論でなく傘の段の学習へ (ML-Studio が
     # 渡す part は見ない)
     places = chained_problem(pathfinder_home, tmp_path / "projects")
-    create_part(client, "天気の一式", places["weather"])
+    weather = create_part(client, "天気の一式", places["weather"])
     body = client.get("/api/progress", params={
         "problem": PROBLEM_ID, "part": "天気"
     }).json()
@@ -616,10 +616,44 @@ def test_chain_progress(
     assert body["next"]["label"] == "実験の一覧から登録"
 
     # 全ての段にあれば done で, 段をつなぐ画面へ
-    create_part(client, "傘の一式", places["umbrella"])
+    umbrella = create_part(client, "傘の一式", places["umbrella"])
     body = client.get("/api/progress", params={"problem": PROBLEM_ID}).json()
     assert body["state"] == "done"
+    assert body["next"]["label"] == "段をつないで推論する"
     assert body["next"]["path"] == f"/chains/{PROBLEM_ID}"
+
+    # 段の推論パッケージを単独で使った結果は最終の答えでないので, まだ
+    # 段をつなぐ画面へ
+    source = tmp_path / "new.csv"
+    pd.read_csv(places["csv"]).head(5).to_csv(source, index=False)
+    single = client.post(
+        f"/api/bundles/{umbrella}/predict", json={"source": str(source)}
+    )
+    assert single.status_code == 201, single.text
+    body = client.get("/api/progress", params={"problem": PROBLEM_ID}).json()
+    assert body["next"]["path"] == f"/chains/{PROBLEM_ID}"
+
+    # 段をつないで推論すると, 最も新しい結果の画面 (結論の画面) へ. 文は
+    # 結果の要約で決まる
+    chain = client.post(f"/api/chains/{PROBLEM_ID}/predict", json={
+        "bundles": {"天気": weather, "傘": umbrella}, "source": str(source),
+    })
+    assert chain.status_code == 201, chain.text
+    result_id = chain.json()["id"]
+    brief = client.get(f"/api/results/{result_id}").json()["brief"]
+    assert brief is not None
+    body = client.get("/api/progress", params={"problem": PROBLEM_ID}).json()
+    assert body["state"] == "done"
+    assert body["next"]["path"] == f"/results/{result_id}"
+    if brief["verdict"] == "unreliable":
+        assert body["next"]["label"] == "当てにならない結果を確認する"
+        assert body["summary"] == (
+            "全ての段に推論パッケージがあります"
+            " (最も新しい推論の結果は当てにならない)。"
+        )
+    else:
+        assert body["next"]["label"] == "結論を見る"
+        assert body["summary"] == "全ての段に推論パッケージがあります。"
 
 
 def write_source(run: Path, dataset: Path, spec: Path) -> None:
