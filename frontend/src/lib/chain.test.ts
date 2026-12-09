@@ -110,29 +110,52 @@ describe('途中の段の予測の表', () => {
     ).toEqual(['x', 'prediction', 'status', 'decision'])
   })
 
+  it('分類の段は予測の次にクラスの確率と信頼度を並べ、action は入力の列として扱う', () => {
+    const rows = [{ status: 'ok', reason: '', decision: '' }]
+    expect(
+      partColumns(
+        ['date', 'action', 'status', 'reason', 'p:0', 'p:1', 'confidence', 'prediction'],
+        rows,
+      ),
+    ).toEqual(['date', 'prediction', 'p:0', 'p:1', 'confidence', 'status', 'action'])
+    expect(partHeading('action', null)).toBe('action')
+  })
+
   it('推論が足した列は日本語の見出しにし、入力の列は名前のまま出す', () => {
     expect(columns.map((column) => partHeading(column, '3 日後'))).toEqual([
       'date',
       'temp_mean',
       'humidity',
-      '状態',
+      '予測の状態',
       '予測しなかった理由',
       '予測',
       'temp_mean の予測',
       'humidity の予測',
-      '予測した時点 (各行の 3 日後)',
-      '判断',
+      '予測の対象日 (各行の 3 日後)',
+      '結論の判断',
     ])
-    expect(partHeading('target_time', null)).toBe('予測した時点')
-    expect(partHeading('p:1', null)).toBe('1 の確率')
+    expect(partHeading('target_time', null)).toBe('予測の対象日')
+    expect(partHeading('target_time', '3 期先')).toBe('予測の対象 (各行の 3 期先)')
+    // 日本語の列の名前には空白を挟まない
+    expect(partHeading('prediction:降水量', null)).toBe('降水量の予測')
+    expect(partHeading('p:1', null)).toBe('クラス 1 の確率')
+    expect(partHeading('p:要る', null)).toBe('クラス 要るの確率')
+    // 入力の同じ名前の列は ML-Inference が「(入力)」を付けるので、名前のまま
+    expect(partHeading('status (入力)', null)).toBe('status (入力)')
   })
 
-  it('状態を日本語にし、予測の数だけを丸める', () => {
+  it('状態を日本語にし、予測と確率の数を有効数字 4 桁の普通の数にする', () => {
     expect(partValue('status', 'ok')).toBe('予測した')
-    expect(partValue('status', 'skipped')).toBe('予測なし')
+    expect(partValue('status', 'skipped')).toBe('予測しなかった')
+    expect(partValue('decision', '予測なし')).toBe('予測しなかった')
     expect(partValue('prediction:temp_mean', '8.47204124988275')).toBe('8.472')
     expect(partValue('prediction:temp_mean', '')).toBe('')
-    // 入力の値はファイルのまま
+    // 小さい確率と大きい予測も指数の形にしない
+    expect(partValue('p:1', '0.0000123456')).toBe('0.00001235')
+    expect(partValue('prediction', '123456789.5')).toBe('123,500,000')
+    expect(partValue('prediction', '1012.9608')).toBe('1013')
+    // 数でない予測 (分類のクラス) と入力の値はそのまま
+    expect(partValue('prediction', '要る')).toBe('要る')
     expect(partValue('temp_mean', '8.47204124988275')).toBe('8.47204124988275')
   })
 })

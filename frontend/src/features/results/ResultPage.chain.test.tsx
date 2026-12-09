@@ -228,8 +228,8 @@ describe('段をつないだ結果', () => {
     expect(screen.getByText('「天気」の段 (推論パッケージ 3 日後の気象)')).toBeVisible()
     expect(screen.getByText('4.2')).toBeVisible()
     // 推論が足した列は日本語の見出しにする
-    expect(screen.getByRole('columnheader', { name: '降水量 の予測' })).toBeVisible()
-    expect(screen.getByRole('columnheader', { name: '予測した時点 (各行の 3 期先)' })).toBeVisible()
+    expect(screen.getByRole('columnheader', { name: '降水量の予測' })).toBeVisible()
+    expect(screen.getByRole('columnheader', { name: '予測の対象 (各行の 3 期先)' })).toBeVisible()
     expect(screen.queryByRole('columnheader', { name: 'target_time' })).toBeNull()
 
     // 入力のファイルを読み直す操作は出さない

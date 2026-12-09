@@ -1,6 +1,5 @@
 import type { ChainAnswer, ChainPart, ResultChain } from '../api/types'
 import { laterText } from './ahead'
-import { formatNumber } from './format'
 
 // 段をつないだ推論の画面の文と値
 
@@ -44,13 +43,16 @@ export function receivedNote(chain: ResultChain): string | null {
   return `${names.join('、')}の段は、学習では本当の観測で学び、推論では前の段の予測を受け取ります。予測には外れがあるので、結果は学習のときより悪くなることがあります。`
 }
 
-/** 途中の段の予測の表で, 推論が足した列の見出し (予測の列とクラスの確率の列は名前から作る) */
+/**
+ * 途中の段の予測の表で, 推論が足した列の見出し (予測の列とクラスの確率の列は名前から作る).
+ * 入力に同じ名前の列があれば, ML-Inference が「<名前> (入力)」に変えて残すので取り違えない.
+ * action は途中の段では足さない (意思決定しない) ので, 入力の列として扱う
+ */
 const PART_HEADINGS: Record<string, string> = {
   prediction: '予測',
   confidence: '信頼度',
-  decision: '判断',
-  action: '行動',
-  status: '状態',
+  decision: '結論の判断',
+  status: '予測の状態',
   reason: '予測しなかった理由',
 }
 
@@ -65,9 +67,9 @@ function added(column: string): boolean {
 }
 
 /**
- * 途中の段の予測の表の列の並び. 入力の先頭の列 (日付など) の次に, 推論が足した列 (予測した
- * 時点, 予測, 状態など) を並べ, その後に残りの入力の列を並べる (予測が表の右の端に隠れないため).
- * 正解の列が複数ある段では, 最初の列の予測と同じ値の prediction を出さない. 理由と判断は,
+ * 途中の段の予測の表の列の並び. 入力の先頭の列 (日付など) の次に, 推論が足した列 (予測の対象日,
+ * 予測, 状態など) を並べ, その後に残りの入力の列を並べる (予測が表の右の端に隠れないため).
+ * 正解の列が複数ある段では, 最初の列の予測と同じ値の prediction を出さない. 理由と結論の判断は,
  * 中身のある行が無ければ出さない (途中の段は意思決定しないので, 判断は予測しなかった行の
  * 「予測なし」だけになり, 状態と同じことを繰り返すため)
  */
@@ -82,36 +84,54 @@ export function partColumns(columns: string[], rows: Record<string, string>[]): 
       !(column === 'decision' && !filled(column, ['', '予測なし'])),
   )
   const inputs = shown.filter((column) => !added(column))
-  const order = [
-    'target_time',
-    'prediction',
-    'confidence',
-    'status',
-    'reason',
-    'decision',
-    'action',
-  ]
+  // 予測の対象日, 予測, 列ごとの予測, クラスの確率, 信頼度, 状態, 理由, 判断の順
   const rank = (column: string) => {
-    if (column.startsWith('prediction:')) return order.indexOf('prediction') + 0.5
-    if (column.startsWith('p:')) return order.indexOf('confidence') - 0.5
-    return order.indexOf(column)
+    if (column === 'target_time') return 0
+    if (column === 'prediction') return 1
+    if (column.startsWith('prediction:')) return 2
+    if (column.startsWith('p:')) return 3
+    return 4 + ['confidence', 'status', 'reason', 'decision'].indexOf(column)
   }
   const outputs = shown.filter(added).sort((a, b) => rank(a) - rank(b))
   return [...inputs.slice(0, 1), ...outputs, ...inputs.slice(1)]
 }
 
-/** 途中の段の予測の表の見出し (入力の列はそのままの名前. later は「3 日後」など何期先かの言葉) */
+/** 名前に「の」を付ける (英字や数で終わる名前だけ空白を挟む. 例: temp_mean の予測, 降水量の予測) */
+function withNo(name: string, word: string): string {
+  return /[\x21-\x7e]$/.test(name) ? `${name} の${word}` : `${name}の${word}`
+}
+
+/**
+ * 途中の段の予測の表の見出し (入力の列はそのままの名前). later は「3 日後」など何期先かの言葉.
+ * 日や週の間隔なら「予測の対象日」, それ以外 (時間や期) は「予測の対象」と書く
+ */
 export function partHeading(column: string, later: string | null): string {
-  if (column === 'target_time') return later ? `予測した時点 (各行の ${later})` : '予測した時点'
-  if (column.startsWith('prediction:')) return `${column.slice('prediction:'.length)} の予測`
-  if (column.startsWith('p:')) return `${column.slice('p:'.length)} の確率`
+  if (column === 'target_time') {
+    if (!later) return '予測の対象日'
+    const daily = later.endsWith('日後') || later.endsWith('週間後')
+    return `${daily ? '予測の対象日' : '予測の対象'} (各行の ${later})`
+  }
+  if (column.startsWith('prediction:')) return withNo(column.slice('prediction:'.length), '予測')
+  if (column.startsWith('p:')) return withNo(`クラス ${column.slice('p:'.length)}`, '確率')
   return PART_HEADINGS[column] ?? column
 }
 
-/** 途中の段の予測の表の値 (状態は日本語に, 予測と確率の数は 4 桁までに丸める. 入力の値はそのまま) */
+/** 予測と確率の数を有効数字 4 桁の普通の数にする (指数の形にしない) */
+function significant(value: number): string {
+  return value.toLocaleString(undefined, {
+    maximumSignificantDigits: 4,
+    useGrouping: Math.abs(value) >= 10000,
+  })
+}
+
+/**
+ * 途中の段の予測の表の値 (状態と判断の「予測なし」は日本語の言い方に, 予測と確率の数は有効数字
+ * 4 桁に丸める. 数でない予測 (分類のクラス) と入力の値はそのまま)
+ */
 export function partValue(column: string, value: string | undefined): string {
   const text = value ?? ''
-  if (column === 'status') return { ok: '予測した', skipped: '予測なし' }[text] ?? text
+  if (column === 'status') return { ok: '予測した', skipped: '予測しなかった' }[text] ?? text
+  if (column === 'decision' && text === '予測なし') return '予測しなかった'
   const numeric =
     column === 'prediction' ||
     column === 'confidence' ||
@@ -119,5 +139,5 @@ export function partValue(column: string, value: string | undefined): string {
     column.startsWith('p:')
   if (!numeric || text.trim() === '') return text
   const number = Number(text)
-  return Number.isFinite(number) ? formatNumber(number) : text
+  return Number.isFinite(number) ? significant(number) : text
 }
