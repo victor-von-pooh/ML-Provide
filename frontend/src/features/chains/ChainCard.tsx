@@ -30,6 +30,8 @@ import { AheadCheck } from '../results/AheadCheck'
  */
 function PartTable({ part, later }: { part: ChainDetail['parts'][number]; later: string | null }) {
   const columns = partColumns(part.columns, part.rows)
+  // 分類の段 (クラスの確率の列がある段) の予測はクラスの名前なので丸めない
+  const classified = part.columns.some((column) => column.startsWith('p:'))
   return (
     <div className="mt-3">
       <p className="text-sm font-medium">
@@ -63,7 +65,7 @@ function PartTable({ part, later }: { part: ChainDetail['parts'][number]; later:
                       column === 'reason' ? 'min-w-64' : 'whitespace-nowrap',
                     )}
                   >
-                    {partValue(column, row[column])}
+                    {partValue(column, row[column], classified)}
                   </td>
                 ))}
               </tr>

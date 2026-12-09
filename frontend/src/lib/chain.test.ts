@@ -139,7 +139,7 @@ describe('途中の段の予測の表', () => {
     // 日本語の列の名前には空白を挟まない
     expect(partHeading('prediction:降水量', null)).toBe('降水量の予測')
     expect(partHeading('p:1', null)).toBe('クラス 1 の確率')
-    expect(partHeading('p:要る', null)).toBe('クラス 要るの確率')
+    expect(partHeading('p:要る', null)).toBe('クラス「要る」の確率')
     // 入力の同じ名前の列は ML-Inference が「(入力)」を付けるので、名前のまま
     expect(partHeading('status (入力)', null)).toBe('status (入力)')
   })
@@ -156,6 +156,9 @@ describe('途中の段の予測の表', () => {
     expect(partValue('prediction', '1012.9608')).toBe('1013')
     // 数でない予測 (分類のクラス) と入力の値はそのまま
     expect(partValue('prediction', '要る')).toBe('要る')
+    // 分類の段の予測はクラスの名前なので、数のクラスも丸めない
+    expect(partValue('prediction', '12345', true)).toBe('12345')
+    expect(partValue('p:12345', '0.123456', true)).toBe('0.1235')
     expect(partValue('temp_mean', '8.47204124988275')).toBe('8.47204124988275')
   })
 })

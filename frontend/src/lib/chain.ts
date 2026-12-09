@@ -112,7 +112,11 @@ export function partHeading(column: string, later: string | null): string {
     return `${daily ? '予測の対象日' : '予測の対象'} (各行の ${later})`
   }
   if (column.startsWith('prediction:')) return withNo(column.slice('prediction:'.length), '予測')
-  if (column.startsWith('p:')) return withNo(`クラス ${column.slice('p:'.length)}`, '確率')
+  if (column.startsWith('p:')) {
+    // 数のクラスは「クラス 1 の確率」, それ以外は名前の切れ目が分かるようにカギ括弧で囲む
+    const name = column.slice('p:'.length)
+    return /^-?[0-9.]+$/.test(name) ? `クラス ${name} の確率` : `クラス「${name}」の確率`
+  }
   return PART_HEADINGS[column] ?? column
 }
 
@@ -126,14 +130,15 @@ function significant(value: number): string {
 
 /**
  * 途中の段の予測の表の値 (状態と判断の「予測なし」は日本語の言い方に, 予測と確率の数は有効数字
- * 4 桁に丸める. 数でない予測 (分類のクラス) と入力の値はそのまま)
+ * 4 桁に丸める. 分類の段 (classified. p: の列がある段) の予測と, 数でない予測と入力の値はそのまま)
  */
-export function partValue(column: string, value: string | undefined): string {
+export function partValue(column: string, value: string | undefined, classified = false): string {
   const text = value ?? ''
   if (column === 'status') return { ok: '予測した', skipped: '予測しなかった' }[text] ?? text
   if (column === 'decision' && text === '予測なし') return '予測しなかった'
+  // 分類の段の予測はクラスの名前なので丸めない (12345 のような数のクラスも名前のまま出す)
   const numeric =
-    column === 'prediction' ||
+    (column === 'prediction' && !classified) ||
     column === 'confidence' ||
     column.startsWith('prediction:') ||
     column.startsWith('p:')
