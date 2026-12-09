@@ -52,6 +52,7 @@ from ml_provide.reasons import (
     read_reason,
     row_reason,
     unknown_columns,
+    without_reading_hint,
 )
 from ml_provide.result_names import (
     MAX_TITLE,
@@ -1548,7 +1549,11 @@ def predict(
             ) else None
             if reason is not None:
                 raise HTTPException(400, reason) from error
-            raise user_error(error) from error
+            failed = user_error(error)
+            if not readable_bundle(bundle):
+                # 読み方を決める欄の無い画面なので, 欄への案内は出さない
+                failed.detail = without_reading_hint(str(failed.detail))
+            raise failed from error
         # 元のデータセットの分割は, 前処理で落ちた ID の列を戻す
         ids = (
             restore_ids(entry, source["dataset"], result["frame"])

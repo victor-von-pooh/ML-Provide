@@ -1861,6 +1861,8 @@ export interface FileReading {
   error: string | null
   /** 読めなかった段の名前 (段をつなぐ推論で, 段の学習のときの読み方で読めなかったときだけ) */
   part: string | null
+  /** 読み方で読めなかったか (偽の理由は, 段ごとに読んだ行の数が違うなど読み方でないもので, 頭を付けずに出す) */
+  by_reading: boolean
   /** 1 段目 (推論パッケージ 1 つなら, その推論パッケージ) の読み方で読んだ列の名前 */
   columns: string[]
   rows: number

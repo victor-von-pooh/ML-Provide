@@ -508,6 +508,25 @@ def test_anomaly_bundle_has_no_reading(
     )
     assert refused.status_code == 400
 
+    # 気象庁の CSV の形のファイルは読めない. 読み方を決める欄の無い画面
+    # なので, 欄への案内の代わりに, 同じ形のファイルを選ぶよう出す
+    raw = table.parent / "raw.csv"
+    raw.write_text(
+        "ダウンロードした時刻：2026/12/08 21:29:38\n\n,東京\n年月日,値\n"
+        ",\n2026/1/1,1\n", encoding="cp932"
+    )
+    unread = client.post(
+        f"/api/bundles/{bundle['id']}/predict", json={"source": str(raw)}
+    )
+    assert unread.status_code == 400
+    detail = unread.json()["detail"]
+    assert detail.startswith("raw.csv を表として読めません。"), detail
+    assert "「読み方を決める」" not in detail
+    assert detail.endswith(
+        "この推論パッケージでは、画面で読み方を決められません。"
+        "学習のときと同じ形のファイルを選んでください。"
+    )
+
     # 読み込みのエラーの形でも, 原因の文を残したまま出す
     def infer(*args: object, **kwargs: object) -> None:
         raise ValueError(f"{table.name} を読めません (原因の文)。")

@@ -72,6 +72,43 @@ def user_reason(error: Optional[BaseException]) -> Optional[str]:
     return reason
 
 
+# ML-EDA の読み込みのエラーの文のうち, 画面の「読み方を決める」へ案内する文
+READING_HINT = re.compile(r"「読み方を決める」で[^。]*。")
+
+# 読み方を決める欄が無い画面で, 上の案内の代わりに出す文
+NO_READING_HINT = (
+    "この推論パッケージでは、画面で読み方を決められません。"
+    "学習のときと同じ形のファイルを選んでください。"
+)
+
+
+def without_reading_hint(
+    message: str, replacement: str = NO_READING_HINT
+) -> str:
+    """
+    読み方を決める欄が使えない推論パッケージのために, エラーの文から
+    「読み方を決める」への案内を除き, 代わりの文を添える関数
+
+    Parameters
+    ----------
+    message: str
+        エラーの文 (ML-EDA の読み込みの文を含むもの)
+    replacement: str
+        案内の代わりに添える文 (段をつなぐ推論では, 欄が見えていても
+        正しい, 段の推論パッケージが欄の設定を使えないという文)
+
+    Returns
+    ----------
+    replaced: str
+        案内を除いた文 (案内が無ければ元の文のまま)
+    """
+    if not READING_HINT.search(message):
+        return message
+    replaced = READING_HINT.sub("", message) + replacement
+
+    return replaced
+
+
 def read_reason(error: ValueError, path: Path) -> Optional[str]:
     """
     ML-Inference が出す「… を読めません (…)。」という読み込みのエラーを,

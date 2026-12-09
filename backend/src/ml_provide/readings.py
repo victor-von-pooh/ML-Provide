@@ -321,6 +321,8 @@ def check_reading(
         画面が「学習のときの読み方では、」などの後につなぐので, 頭は
         付けない. 読めれば None), part (読めなかった段の名前. 段を
         つなぐ推論で段の読み方で読めなかったときだけ. ほかは None),
+        by_reading (読み方で読めなかったか. 偽の理由は, 段ごとに読んだ
+        行の数が違うなど読み方でない理由なので, 画面は頭を付けずに出す),
         columns (最初の推論パッケージの読み方で読んだ列の名前), rows
         (読んだ行の数), missing (要る列のうち, 読んだ列に無いもの),
         columns_known (要る列が分かったか. 学習のデータの列が分からない
@@ -330,6 +332,8 @@ def check_reading(
     # 段ごとの読み方で読み, 最初に読めなかった理由と, 要る列のうち無い列
     error: Optional[str] = None
     part: Optional[str] = None
+    # 読み方で読めなかったか (偽なら, 段の組み合わせなど読み方でない理由)
+    by_reading = False
     columns: list[str] = []
     rows = 0
     given: set[str] = set()
@@ -340,6 +344,7 @@ def check_reading(
         except ValueError as failed:
             error = f"{inner(failed)}。"
             part = name
+            by_reading = True
             break
         if not columns:
             columns = [str(column) for column in frame.columns]
@@ -351,7 +356,7 @@ def check_reading(
     if error is None and len(lengths) > 1:
         error = (
             "段ごとに読んだ行の数が違います。"
-            "各段の推論パッケージの読み込みの設定を確認してください。"
+            "各段の推論パッケージで、ファイルの読み込みの設定を確認してください。"
         )
     missing = [] if error else [
         need["column"] for need in needs if need["column"] not in given
@@ -363,6 +368,7 @@ def check_reading(
         "answers": file_answers([({}, bundle) for _, bundle in named]),
         "error": error,
         "part": part,
+        "by_reading": by_reading,
         "columns": columns,
         "rows": rows,
         "missing": missing,

@@ -33,7 +33,7 @@ from ml_provide.api import (
     save_result,
     user_error,
 )
-from ml_provide.bundle_kinds import column_bundle
+from ml_provide.bundle_kinds import column_bundle, readable_bundle
 from ml_provide.cache import open_bundle, remember_warnings
 from ml_provide.experiments import origin_ids
 from ml_provide.problem_files import READ_ERRORS, SHAPE_ERRORS, problem_info
@@ -43,7 +43,11 @@ from ml_provide.progress import (
     problem_bundles,
     progress_problem,
 )
-from ml_provide.reasons import read_input, unknown_columns
+from ml_provide.reasons import (
+    read_input,
+    unknown_columns,
+    without_reading_hint,
+)
 from ml_provide.result_names import part_experiment
 from ml_provide.sentences import inner
 from ml_provide.store import Store
@@ -723,13 +727,23 @@ def predict_chain(
         try:
             frames.append(read_input(bundle, source, body.options))
         except ValueError as error:
+            reason = str(error)
+            if not readable_bundle(bundle):
+                # 画面には読み方の欄があるが, この段の推論パッケージは欄の
+                # 設定を使えないので, 欄への案内の代わりにそう伝える
+                reason = without_reading_hint(
+                    reason,
+                    f"「{link['id']}」の段の推論パッケージは、読み方の欄の"
+                    "設定を使えません。学習のときと同じ形のファイルを"
+                    "選んでください。"
+                )
             raise HTTPException(
-                400, f"「{link['id']}」の段でファイルを読めません: {inner(error)}。"
+                400, f"「{link['id']}」の段でファイルを読めません: {inner(reason)}。"
             ) from error
     if len({len(frame) for frame in frames}) > 1:
         raise HTTPException(
             400, "段ごとの読み方でファイルを読むと行の数が違います。"
-            "各段の推論パッケージの読み込みの設定を確認してください。"
+            "各段の推論パッケージで、ファイルの読み込みの設定を確認してください。"
         )
     check_links(chain, bundles, frames)
     try:
