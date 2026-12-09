@@ -1243,6 +1243,8 @@ export function ResultPage() {
       horizon={data.horizon}
       freq={data.ahead?.freq}
       unused={data.unused_columns}
+      checked={data.unused_checked}
+      chained={data.chain != null}
       columns={data.columns ?? []}
     />
   )

@@ -790,6 +790,7 @@ def predict_chain(
     final["unused_columns"] = unknown_columns(
         unused_everywhere(results), [bundle for _, bundle in bundles]
     )
+    final["unused_checked"] = True
     meta = chain_meta(
         problem_id, problem, chain, bundles, results, get_store(request)
     )

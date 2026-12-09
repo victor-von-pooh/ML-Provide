@@ -1565,6 +1565,8 @@ def predict(
     result["unused_columns"] = unknown_columns(
         result.get("unused_columns"), [bundle]
     )
+    # (照らし合わせたことを残し, 画面が使わなかった理由を書き分ける)
+    result["unused_checked"] = True
     view = save_result(
         request, bundle_id, bundle, result, described=described,
         source=source, forecast=body.forecast, options=body.options,
@@ -2808,7 +2810,8 @@ def result_view(
         (problem_guard), つないだ問題の言葉 (problem_terms. action, unit,
         verb, negative), つないだ問題の名前 (problem_info. id, name, pain),
         元の実験の判定 (experiment_verdict) と, それにそろえた要約 (brief),
-        元の実験を作ったジョブの識別子 (job)
+        元の実験を作ったジョブの識別子 (job), 推論に使わなかった列を学習の
+        データの列と照らし合わせたか (unused_checked)
     """
     # 表の列は先頭の行だけ読んで決める
     if meta is None:
@@ -2859,6 +2862,7 @@ def result_view(
         "target_info": meta.get("target_info"),
         "pretrained_warnings": meta.get("pretrained_warnings") or [],
         "unused_columns": meta.get("unused_columns"),
+        "unused_checked": bool(meta.get("unused_checked")),
         "horizon": meta.get("horizon"),
         "artifacts": meta.get("artifacts"),
         "table_columns": meta.get("table_columns"),

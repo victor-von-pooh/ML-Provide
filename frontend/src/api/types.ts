@@ -1261,6 +1261,8 @@ export interface Result {
   pretrained_warnings?: string[]
   /** 推論に使わなかった入力の列 (表と時系列の列の出力. 求められない結果は null か無し) */
   unused_columns?: string[] | null
+  /** 推論に使わなかった列を学習のデータの列と照らし合わせたか (照らし合わせる前に保存した結果は false) */
+  unused_checked?: boolean
   /** 正解を先へずらしたデータセットの, 何期先の予測か (無ければ null か無し) */
   horizon?: number | null
   artifacts?: {

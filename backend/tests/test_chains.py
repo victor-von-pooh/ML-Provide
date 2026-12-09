@@ -405,6 +405,7 @@ def test_predict_chain(
     # どの段でも使わなかった列のうち, 学習のデータに無かった列だけ (a と b
     # は 1 段目で, c は 2 段目で使う. 学習のデータに無い memo は残す)
     assert view["unused_columns"] == ["memo"]
+    assert view["unused_checked"] is True
 
     # 途中の段の表と, 最終の答え
     detail = client.get(f"/api/results/{view['id']}/chain").json()

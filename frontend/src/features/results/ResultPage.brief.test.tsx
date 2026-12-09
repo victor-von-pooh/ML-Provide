@@ -302,6 +302,7 @@ describe('分類の結果の入力の注意', () => {
       brief: reliable,
       horizon: 3,
       unused_columns: ['天気概況', 'prediction'],
+      unused_checked: true,
       columns: ['label', 'prediction', 'decision', 'target_time'],
     }
     renderPage()
@@ -310,6 +311,8 @@ describe('分類の結果の入力の注意', () => {
     expect(notes).toHaveTextContent('何の時点の予測かは target_time の列にある。')
     expect(notes).toHaveTextContent('ファイルにある prediction は前の推論の結果の列なので')
     expect(notes).toHaveTextContent('推論に使わなかった列: 天気概況。')
+    // 学習のデータと照らし合わせた結果なので, 学習のデータに無い列と言い切る
+    expect(notes).toHaveTextContent('学習のデータに無い列なので、モデルは使っていません。')
   })
 
   it('何期先でもなく, 使わなかった列も無ければ出さない', async () => {
