@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import clsx from 'clsx'
 
 import { useApi } from '../../api/client'
 import type { ChainDetail, Result, ResultChain } from '../../api/types'
@@ -6,16 +7,29 @@ import { Card, ErrorBox, Spinner } from '../../components/common'
 import {
   aheadWords,
   chanceText,
+  laterText,
   outcomeLabel,
   percentApart,
   triageRuleText,
   triageThreshold,
 } from '../../lib/ahead'
-import { answerLabel, latestAnswer, receivedNote, timeNote } from '../../lib/chain'
+import {
+  answerLabel,
+  latestAnswer,
+  partColumns,
+  partHeading,
+  partValue,
+  receivedNote,
+  timeNote,
+} from '../../lib/chain'
 import { AheadCheck } from '../results/AheadCheck'
 
-/** 途中の段の予測の表 */
-function PartTable({ part }: { part: ChainDetail['parts'][number] }) {
+/**
+ * 途中の段の予測の表. 推論が足した列は日本語の見出しにし, 入力の列は名前のまま出す
+ * (later は何期先を当てる段の「3 日後」などの言葉. 無ければ null)
+ */
+function PartTable({ part, later }: { part: ChainDetail['parts'][number]; later: string | null }) {
+  const columns = partColumns(part.columns, part.rows)
   return (
     <div className="mt-3">
       <p className="text-sm font-medium">
@@ -30,9 +44,9 @@ function PartTable({ part }: { part: ChainDetail['parts'][number] }) {
         <table className="w-full text-xs">
           <thead className="sticky top-0 bg-surface-2">
             <tr>
-              {part.columns.map((column) => (
+              {columns.map((column) => (
                 <th key={column} scope="col" className="px-2 py-1 text-left whitespace-nowrap">
-                  {column}
+                  {partHeading(column, later)}
                 </th>
               ))}
             </tr>
@@ -40,9 +54,16 @@ function PartTable({ part }: { part: ChainDetail['parts'][number] }) {
           <tbody>
             {part.rows.map((row, index) => (
               <tr key={index} className="border-t border-line">
-                {part.columns.map((column) => (
-                  <td key={column} className="px-2 py-1 whitespace-nowrap">
-                    {row[column]}
+                {columns.map((column) => (
+                  <td
+                    key={column}
+                    className={clsx(
+                      'px-2 py-1',
+                      // 理由の文は長いので折り返す
+                      column === 'reason' ? 'min-w-64' : 'whitespace-nowrap',
+                    )}
+                  >
+                    {partValue(column, row[column])}
                   </td>
                 ))}
               </tr>
@@ -178,9 +199,16 @@ export function ChainCard({ result, chain }: { result: Result; chain: ResultChai
       {detail.data && detail.data.parts.length > 0 && (
         <details className="mt-4">
           <summary className="cursor-pointer text-sm font-medium">途中の段の結果</summary>
-          {detail.data.parts.map((part) => (
-            <PartTable key={part.id} part={part} />
-          ))}
+          {detail.data.parts.map((part) => {
+            const horizon = chain.parts.find((item) => item.id === part.id)?.horizon
+            return (
+              <PartTable
+                key={part.id}
+                part={part}
+                later={horizon ? laterText(horizon, result.ahead?.freq) : null}
+              />
+            )
+          })}
         </details>
       )}
     </Card>
