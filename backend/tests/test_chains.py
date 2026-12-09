@@ -15,7 +15,7 @@ from ml_eda import export_dataset, load_data
 from ml_modelcontrol import build_model
 from test_api import client, linear_spec  # noqa: F401
 
-from ml_provide import chains
+from ml_provide import api, chains
 
 # 段に分けた問題の識別子
 PROBLEM_ID = "0123456789ab"
@@ -1142,7 +1142,8 @@ def test_chain_two_leads_not_checked(
 
 
 def test_chain_titles_and_compare(
-    client: TestClient, pathfinder_home: Path, tmp_path: Path  # noqa: F811
+    client: TestClient, pathfinder_home: Path, tmp_path: Path,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """
     段をつないだ結果に, 段ごとの元の実験と使った列が残り, 名前の案が前の
@@ -1157,6 +1158,8 @@ def test_chain_titles_and_compare(
         ML-Pathfinder の保存場所
     tmp_path: Path
         一時ディレクトリ
+    monkeypatch: pytest.MonkeyPatch
+        結果の読み込みの差し替え
 
     Returns
     ----------
@@ -1216,6 +1219,14 @@ def test_chain_titles_and_compare(
     assert named["title_hint"] is None
     assert client.put(f"/api/results/{second}/title",
                       json={"title": "あ" * 61}).status_code == 400
+    # 長さは文字 (コードポイント) で数える (画面の [...title].length と同じ)
+    emoji = client.put(f"/api/results/{second}/title",
+                       json={"title": "☔" * 60})
+    assert emoji.status_code == 200, emoji.text
+    assert client.put(f"/api/results/{second}/title",
+                      json={"title": "☔" * 61}).status_code == 400
+    assert client.put(f"/api/results/{second}/title",
+                      json={"title": "雨だけ で決める"}).status_code == 200
     assert client.put(f"/api/results/{first}/title",
                       json={"title": "c あり"}).json()["title"] == "c あり"
     assert client.put(f"/api/results/{first}/title",
@@ -1245,3 +1256,18 @@ def test_chain_titles_and_compare(
     assert mixed["comparable"] is False
     assert "段をつないだ結果" in mixed["reasons"][0]
     assert mixed["changes"] == []
+
+    # 鍵を待つ間に結果を消された場合は 404 (結果を探すときは読め, 鍵を
+    # 取った後の読み込みで無くなっている)
+    calls: list[Path] = []
+    real = api.read_meta
+
+    def gone(place: Path) -> dict[str, Any]:
+        calls.append(place)
+        if len(calls) > 1:
+            raise FileNotFoundError(place)
+        return real(place)
+
+    monkeypatch.setattr(api, "read_meta", gone)
+    missing = client.put(f"/api/results/{first}/title", json={"title": "x"})
+    assert missing.status_code == 404, missing.text

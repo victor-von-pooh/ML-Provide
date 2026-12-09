@@ -510,7 +510,7 @@ function chainSections(results: Result[]): CompareSection[] {
   }
   // 段は結果に出た順 (同じ問題なので, ほとんどは結果 1 の段の並び)
   const names = [...new Set(results.flatMap((r) => (r.chain?.parts ?? []).map((part) => part.id)))]
-  const part = (r: Result, name: string) => r.chain?.parts.find((item) => item.id === name)
+  const part = (r: Result, name: string) => r.chain?.parts?.find((item) => item.id === name)
   const sources = results.map((r) => r.source ?? null)
   const inputs: CompareSection = {
     title: '何で推論したか',

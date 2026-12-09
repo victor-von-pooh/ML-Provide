@@ -5,7 +5,7 @@ import { useId, useState } from 'react'
 import { useApi } from '../../api/client'
 import type { Result } from '../../api/types'
 import { Button, ErrorBox } from '../../components/common'
-import { cleanTitle, TITLE_LIMIT } from '../../lib/names'
+import { cleanTitle, TITLE_LIMIT, titleLength } from '../../lib/names'
 
 /**
  * 結果に名前 (例: rain の列を足した) を付ける欄
@@ -32,13 +32,15 @@ export function ResultTitleField({ result }: { result: Result }) {
     },
   })
 
+  // 長さは整えた後の文字の数 (API と同じ数え方. 入力の maxLength は UTF-16 の単位で数えるので使わない)
+  const tooLong = titleLength(cleanTitle(text)) > TITLE_LIMIT
   if (editing) {
     return (
       <form
         className="-mt-4 mb-4 flex flex-wrap items-center gap-2 text-sm"
         onSubmit={(event) => {
           event.preventDefault()
-          if (!save.isPending) save.mutate(text)
+          if (!save.isPending && !tooLong) save.mutate(text)
         }}
       >
         <label htmlFor={inputId} className="text-ink-3">
@@ -47,7 +49,7 @@ export function ResultTitleField({ result }: { result: Result }) {
         <input
           id={inputId}
           value={text}
-          maxLength={TITLE_LIMIT}
+          aria-invalid={tooLong}
           onChange={(event) => setText(event.target.value)}
           onKeyDown={(event) => {
             if (event.key === 'Escape') {
@@ -59,7 +61,7 @@ export function ResultTitleField({ result }: { result: Result }) {
           className="w-72 rounded-md border border-line bg-surface px-2 py-1 text-sm"
           autoFocus
         />
-        <Button type="submit" disabled={save.isPending}>
+        <Button type="submit" disabled={save.isPending || tooLong}>
           保存
         </Button>
         <Button
@@ -71,6 +73,9 @@ export function ResultTitleField({ result }: { result: Result }) {
         >
           やめる
         </Button>
+        {tooLong && (
+          <p className="w-full text-xs text-critical-text">{`名前は ${TITLE_LIMIT} 文字までにしてください。`}</p>
+        )}
         {save.error && <ErrorBox error={save.error} />}
       </form>
     )

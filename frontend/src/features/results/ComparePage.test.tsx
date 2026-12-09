@@ -165,9 +165,10 @@ describe('段をつないだ結果どうしの比べの画面', () => {
     expect(await screen.findByText('「傘の問題」の、段をつないだ 2 つの結果')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'rain あり' })).toBeInTheDocument()
     expect(screen.getByText('(名前の案)')).toBeInTheDocument()
-    expect(
-      screen.getByText(/「傘」の段から rain の列を外した。/, { selector: 'li' }),
-    ).toBeInTheDocument()
+    const change = screen.getByText(/「傘」の段から rain の列を外した。/, { selector: 'li' })
+    expect(change).toHaveTextContent(
+      /^結果 1 \(.+\) → 結果 2 \(.+\): 「傘」の段から rain の列を外した。$/,
+    )
     const miss = screen.getByText('見逃し', { selector: 'th' }).closest('tr')!
     expect(within(miss).getByText('1 日')).toBeInTheDocument()
     expect(within(miss).getByText('4 日')).toBeInTheDocument()
@@ -176,5 +177,26 @@ describe('段をつないだ結果どうしの比べの画面', () => {
     expect(within(columns).getByText('c、rain')).toBeInTheDocument()
     // 英字の列の名前やプログラムの引数を見出しに出さない
     expect(screen.queryByText(/false_alarm|miss_cost|header_row/)).not.toBeInTheDocument()
+  })
+
+  it('案をそのまま名前にした結果でも、何が違うかに同じ文を 2 回並べない', async () => {
+    const hint = '「傘」の段から rain の列を外した'
+    view = {
+      results: [
+        { ...chained('r1', ['c', 'rain'], 6, 1), created_at: '2026-12-09T09:00:00+09:00' },
+        { ...chained('r2', ['c'], 3, 4), title: hint },
+      ],
+      comparable: true,
+      basis: ['problem'],
+      reasons: [],
+      chain: true,
+      changes: [{ from: 'r1', to: 'r2', items: [hint] }],
+    }
+    show()
+    const change = await screen.findByText(new RegExp(`${hint}。`), { selector: 'li' })
+    expect(change.textContent?.split(hint)).toHaveLength(2)
+    expect(change).toHaveTextContent(/^結果 1 \(.+\) → 結果 2 \(.+\): /)
+    // 名前は表の見出しに出る
+    expect(screen.getByRole('link', { name: hint })).toBeInTheDocument()
   })
 })

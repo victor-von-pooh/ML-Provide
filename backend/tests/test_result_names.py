@@ -60,6 +60,12 @@ def test_clean_title() -> None:
     """
     assert clean_title("  rain を\n足した  ") == "rain を 足した"
     assert clean_title("   ") == ""
+    # 見えない文字 (ゼロ幅の空白, BOM, 書く向きの制御, 制御文字) は除き,
+    # 改行とタブは空白にする
+    assert clean_title("\ufeffrain\u200b を\u202e\t足した\x00") == (
+        "rain を 足した"
+    )
+    assert clean_title("\u200b \u2066") == ""
 
 
 def test_run_label() -> None:

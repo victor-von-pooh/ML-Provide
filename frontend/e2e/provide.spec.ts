@@ -2168,7 +2168,10 @@ test('条件を変えた段をつないだ結果に名前を付けて、答え�
   await results.getByRole('button', { name: '選んだ 2 つを比べる' }).click()
   await expect(page.getByText('「傘を持っていくか」の、段をつないだ 2 つの結果')).toBeVisible()
   const changes = page.getByRole('region', { name: '何が違うか' })
-  await expect(changes).toContainText(`湿度と雨の量 → ${hint}: ${hint}。`)
+  // (結果は「結果 n (時刻)」で指し, 案をそのまま付けた名前と違いの文を 2 回並べない)
+  await expect(changes.getByRole('listitem')).toHaveText(
+    new RegExp(`^結果 1 \\(.+\\) → 結果 2 \\(.+\\): ${hint}。$`),
+  )
   const headers = page.getByRole('columnheader')
   await expect(headers.nth(1)).toContainText('湿度と雨の量')
   await expect(headers.nth(2)).toContainText(hint)

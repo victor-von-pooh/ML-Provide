@@ -1,8 +1,20 @@
-import { cleanTitle, readingText, resultName } from './names'
+import { cleanTitle, readingText, resultName, titleLength } from './names'
 
 describe('結果の名前', () => {
   it('空白を整える', () => {
     expect(cleanTitle('  rain を\n 足した ')).toBe('rain を 足した')
+  })
+
+  it('見えない文字を除き、改行とタブは空白にする (API と同じ)', () => {
+    expect(cleanTitle('\ufeffrain\u200b を\u202e\t足した\u0000')).toBe('rain を 足した')
+    expect(cleanTitle('\u200b \u2066')).toBe('')
+  })
+
+  it('長さを文字で数える (API と同じ)', () => {
+    expect(titleLength('☔'.repeat(60))).toBe(60)
+    expect('☔'.repeat(60).length).toBe(60)
+    expect(titleLength('🌂'.repeat(60))).toBe(60)
+    expect('🌂'.repeat(60).length).toBe(120)
   })
 
   it('名前、案、時刻の順で呼び名を決める', () => {

@@ -3442,12 +3442,18 @@ def put_title(
         )
     place = find_result(request, result_id)
     with RESULT_LOCK:
-        meta = read_meta(place)
-        if title:
-            meta["title"] = title
-        else:
-            meta.pop("title", None)
-        write_meta(place, meta)
+        # (鍵を待つ間に結果を消された場合は, 見つからない結果と同じ 404)
+        try:
+            meta = read_meta(place)
+            if title:
+                meta["title"] = title
+            else:
+                meta.pop("title", None)
+            write_meta(place, meta)
+        except FileNotFoundError as error:
+            raise HTTPException(
+                404, f"結果 {result_id} が見つかりません。"
+            ) from error
     saved = {"id": result_id, "title": title or None}
 
     return saved

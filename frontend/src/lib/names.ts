@@ -5,9 +5,24 @@ import type { Result, ShapeOptions } from '../api/types'
 /** 結果に付ける名前の長さの上限 (API の MAX_TITLE と同じ) */
 export const TITLE_LIMIT = 60
 
-/** 名前の続いた空白を 1 つにまとめ, 前後の空白を除く (API と同じ整え方) */
+// 空白とみなす制御文字 (改行やタブ. 除かずに空白にまとめる. API の CONTROL_SPACES と同じ並び)
+// oxlint-disable-next-line no-control-regex -- 空白とみなす制御文字をわざと拾う
+const CONTROL_SPACES = /[\t\n\v\f\r\u001c-\u001f\u0085]/g
+
+// 名前から除く見えない文字 (Unicode の Cc と Cf. ゼロ幅の空白, BOM, 書く向きの制御など)
+const INVISIBLE = /[\p{Cc}\p{Cf}]/gu
+
+/**
+ * 名前の見えない文字を除き, 続いた空白を 1 つにまとめ, 前後の空白を除く (API の clean_title と
+ * 同じ整え方. 改行とタブは空白にする)
+ */
 export function cleanTitle(title: string): string {
-  return title.replace(/\s+/g, ' ').trim()
+  return title.replace(CONTROL_SPACES, ' ').replace(INVISIBLE, '').replace(/\s+/g, ' ').trim()
+}
+
+/** 名前の長さ (API の len と同じく, UTF-16 の単位でなく文字 (コードポイント) で数える) */
+export function titleLength(title: string): number {
+  return [...title].length
 }
 
 /** 推論した時刻の文 (無ければ id) */

@@ -7,6 +7,7 @@
 """
 
 import re
+import unicodedata
 from pathlib import Path, PurePath
 from typing import Any, Optional
 
@@ -23,10 +24,19 @@ HINT_ITEMS = 2
 # 学習のプロジェクトの出力先 (実験は <出力先>/<名前>/<日付>/<時刻>)
 OUTPUTS = "outputs"
 
+# 空白とみなす制御文字 (改行やタブ. 除かずに空白にまとめる. 画面の
+# cleanTitle と同じ並び)
+CONTROL_SPACES = "\t\n\x0b\x0c\r\x1c\x1d\x1e\x1f\x85"
+
 
 def clean_title(title: str) -> str:
     """
-    名前の続いた空白を 1 つにまとめ, 前後の空白を除く関数
+    名前の見えない文字を除き, 続いた空白を 1 つにまとめ, 前後の空白を
+    除く関数
+
+    制御文字と書式の文字 (Unicode の Cc と Cf. ゼロ幅の空白, BOM, 書く
+    向きの制御など) は, 一覧と見出しで見えないのに名前を違えるので除く.
+    改行とタブは空白にする. 画面の cleanTitle と同じ整え方
 
     Parameters
     ----------
@@ -38,7 +48,12 @@ def clean_title(title: str) -> str:
     cleaned: str
         整えた名前 (空なら名前を消す)
     """
-    cleaned = re.sub(r"\s+", " ", title).strip()
+    visible = "".join(
+        " " if char in CONTROL_SPACES else char for char in title
+        if char in CONTROL_SPACES
+        or unicodedata.category(char) not in ("Cc", "Cf")
+    )
+    cleaned = re.sub(r"\s+", " ", visible).strip()
 
     return cleaned
 
@@ -390,6 +405,10 @@ def chain_order(
     order: dict[str, list[tuple[str, dict[str, Any]]]]
         問題の識別子から, 推論した時刻の順 (同じ時刻は id の順) の結果
     """
+    # 比べの画面 (ComparePage の byTime) も, 推論した時刻の順で同じ時刻は
+    # id の順に並べる. 「何が違うか」の「→」と表の列の向きをそろえるため,
+    # 並べ方を変えるときは両方を変える. 時刻は ML-Inference が書く ISO 8601
+    # の文字列で, 1 つの手元では時刻帯が同じなので, 文字の順が時刻の順になる
     order: dict[str, list[tuple[str, dict[str, Any]]]] = {}
     for result_id, meta in entries:
         problem = (meta.get("chain") or {}).get("problem_id")

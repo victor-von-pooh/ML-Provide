@@ -25,19 +25,27 @@ function columnName(result: Result, index: number) {
 
 /** 結果を推論した順に並べ替える (時刻の無い結果は後ろ) */
 function byTime(data: Comparison): Comparison {
+  // API の chain_order (changes の並べ方) と同じく, 時刻の順で同じ時刻は id の順. 「何が違うか」の
+  // 「→」と表の列の向きをそろえるため, 並べ方を変えるときは両方を変える
   const time = (result: Result) =>
     result.created_at ? new Date(result.created_at).getTime() : Number.POSITIVE_INFINITY
-  return { ...data, results: [...data.results].sort((a, b) => time(a) - time(b)) }
+  const order = (a: Result, b: Result) => {
+    if (time(a) !== time(b)) return time(a) < time(b) ? -1 : 1
+    return a.id < b.id ? -1 : a.id > b.id ? 1 : 0
+  }
+  return { ...data, results: [...data.results].sort(order) }
 }
 
 /** 推論した順の, 隣どうしの結果の違い (段をつないだ結果どうし) */
 function ChangesCard({ data }: { data: Comparison }) {
   const changes = data.changes ?? []
   if (changes.length === 0) return null
+  // 結果は「結果 n (時刻)」で指す (名前は表の見出しに出ている. 案をそのまま名前にした結果で,
+  // 名前と違いの文が 2 回並ばないため)
   const label = (id: string) => {
     const index = data.results.findIndex((result) => result.id === id)
     const result = data.results[index]
-    return result ? columnName(result, index).text : id
+    return result ? `結果 ${index + 1} (${resultTime(result)})` : id
   }
   return (
     <Card title="何が違うか">

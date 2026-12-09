@@ -56,6 +56,17 @@ describe('結果の名前の欄', () => {
     await vi.waitFor(() => expect(setTitle).toHaveBeenCalledWith('r2', '5 mm 以上'))
   })
 
+  it('長さを文字で数え、60 文字を超えると保存できない', () => {
+    show({ ...result, title_hint: null })
+    fireEvent.click(screen.getByRole('button', { name: '名前を付ける' }))
+    const field = screen.getByLabelText('名前')
+    fireEvent.change(field, { target: { value: '🌂'.repeat(60) } })
+    expect(screen.getByRole('button', { name: '保存' })).toBeEnabled()
+    fireEvent.change(field, { target: { value: '🌂'.repeat(61) } })
+    expect(screen.getByRole('button', { name: '保存' })).toBeDisabled()
+    expect(screen.getByText('名前は 60 文字までにしてください。')).toBeInTheDocument()
+  })
+
   it('付けた名前を出し、変えられる', () => {
     show({ ...result, title: 'rain あり' })
     expect(screen.getByText('rain あり')).toBeInTheDocument()
