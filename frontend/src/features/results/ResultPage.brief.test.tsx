@@ -308,7 +308,8 @@ describe('分類の結果の入力の注意', () => {
     const notes = await screen.findByRole('note', { name: '推論の入力の注意' })
     expect(notes).toHaveTextContent('各行の予測は、その行の時点から 3 期先の値。')
     expect(notes).toHaveTextContent('何の時点の予測かは target_time の列にある。')
-    expect(notes).toHaveTextContent('推論に使わなかった列がある: 天気概況、prediction。')
+    expect(notes).toHaveTextContent('ファイルにある prediction は前の推論の結果の列なので')
+    expect(notes).toHaveTextContent('推論に使わなかった列: 天気概況。')
   })
 
   it('何期先でもなく, 使わなかった列も無ければ出さない', async () => {

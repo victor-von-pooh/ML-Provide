@@ -1850,6 +1850,8 @@ export interface ChainReading {
   } | null
   /** ファイルに要る列と, その列を使う段 */
   needs: { column: string; parts: string[] }[]
+  /** 推論には使わないが, 答え合わせに使う列 (段ごとの正解の列と, 正解の列を作る元の列) */
+  answers: string[]
   /** 読めない理由 (読めれば null) */
   error: string | null
   /** 1 段目の読み方で読んだ列の名前 */

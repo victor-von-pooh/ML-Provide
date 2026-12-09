@@ -97,6 +97,46 @@ def file_needs(
     return needs
 
 
+def file_answers(
+    bundles: list[tuple[dict[str, Any], ml_inference.Bundle]]
+) -> list[str]:
+    """
+    推論には使わないが, 答え合わせに使う列を返す関数
+
+    段ごとの正解の列と, 学習のときの読み方で正解の列を作る元の列 (気象庁の
+    CSV の降水量から傘の要否を作るなど). 読み方で作る列 (傘の要否) は,
+    ファイルに無くてよいので除く. 読み方の案でモデルが使わない列を
+    外すときも, これらの列は残す (外すと答え合わせができなくなるため)
+
+    Parameters
+    ----------
+    bundles: list[tuple[dict[str, Any], ml_inference.Bundle]]
+        段の順の (推論パッケージの登録, 推論パッケージ)
+
+    Returns
+    ----------
+    answers: list[str]
+        段の順の列の名前 (重なりは 1 回)
+    """
+    answers: list[str] = []
+    for _, bundle in bundles:
+        source = (bundle.dataset.info.get("source") or {}) \
+            if bundle.dataset else {}
+        derive = (source.get("options") or {}).get("derive") or []
+        specs = [derive] if isinstance(derive, dict) else derive
+        specs = [spec for spec in specs if isinstance(spec, dict)] \
+            if isinstance(specs, list) else []
+        # 作る列はファイルに無くてよいので除き, 元の列を入れる
+        made = {spec.get("name") for spec in specs}
+        sources = [spec.get("column") for spec in specs]
+        for name in [*bundle.targets, *sources]:
+            if isinstance(name, str) and name not in made \
+                    and name not in answers:
+                answers.append(name)
+
+    return answers
+
+
 def file_shape(path: Path) -> Optional[dict[str, Any]]:
     """
     ML-EDA の suggest_shape で, 生の行と読み方の案を返す関数
@@ -145,7 +185,7 @@ def chain_reading(
     reading: dict[str, Any]
         次のもの. recorded (1 段目の学習のときの表に整える設定), shape
         (生の行と読み方の案. 表として読めなければ None), needs (ファイル
-        に要る列), error (読めない理由. 読めれば None), columns (1 段目の
+        に要る列), answers (答え合わせに使う列), error (読めない理由. 読めれば None), columns (1 段目の
         読み方で読んだ列の名前), rows (読んだ行の数), missing (要る列の
         うち, 読んだ列に無いもの)
 
@@ -196,6 +236,7 @@ def chain_reading(
         "recorded": recorded_shape(bundles[0][1]),
         "shape": file_shape(source),
         "needs": needs,
+        "answers": file_answers(bundles),
         "error": error,
         "columns": columns,
         "rows": rows,

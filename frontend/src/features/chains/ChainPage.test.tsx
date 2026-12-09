@@ -48,6 +48,7 @@ const readable: ChainReading = {
   recorded: {},
   shape: null,
   needs: [{ column: '降水量', parts: ['天気'] }],
+  answers: [],
   error: null,
   columns: ['降水量'],
   rows: 5,

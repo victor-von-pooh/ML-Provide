@@ -46,7 +46,7 @@ from ml_provide.problem_files import (
 )
 from ml_provide.procedures import missing_procedure, registered
 from ml_provide.ready import FetchError, make_ready, preview_ready
-from ml_provide.reasons import read_input, row_reason
+from ml_provide.reasons import read_input, row_reason, unknown_columns
 from ml_provide.result_names import (
     MAX_TITLE,
     chain_order,
@@ -1540,6 +1540,10 @@ def predict(
         )
         warned = list(bundle.cache.get("pretrained_warnings") or [])
         remember_warnings(str(entry["path"]), bundle)
+    # 推論に使わなかった列は, 学習のデータにも無かった列だけを残す
+    result["unused_columns"] = unknown_columns(
+        result.get("unused_columns"), [bundle]
+    )
     view = save_result(
         request, bundle_id, bundle, result, described=described,
         source=source, forecast=body.forecast, options=body.options,

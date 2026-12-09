@@ -24,6 +24,7 @@ const reading: ChainReading = {
     needed: true,
   },
   needs: [],
+  answers: [],
   error: '「天気」の段の読み方で読めません: 列の名前の行の左から 5 列目は「最大風速(m/s)」です。',
   columns: [],
   rows: 0,
@@ -50,6 +51,54 @@ describe('推論するファイルの読み方の欄', () => {
     const draft = initialDraft({ ...reading, error: null })!
     expect(optionsOf(draft).columns).toEqual([0, 1, 4])
     expect(optionsOf(draft).names).toEqual(['date', 'temp_mean', 'temp_max'])
+  })
+
+  it('モデルが使わない列は最初から外し、答え合わせに使う列は残す', () => {
+    const needs = [
+      { column: 'date', parts: ['天気'] },
+      { column: 'temp_mean', parts: ['天気'] },
+    ]
+    // ファイルからの案: 要る列がそろうので、学習のデータに無い最大風速を外す. 最高気温は
+    // 正解の列を作る元の列なので残す
+    const draft = initialDraft({ ...reading, needs, answers: ['temp_max'] })!
+    expect(optionsOf(draft).columns).toEqual([0, 1, 5])
+    expect(optionsOf(draft).names).toEqual(['date', 'temp_mean', 'temp_max'])
+    // 学習のときの読み方: 学習で削除した最高気温を外す
+    const recorded = initialDraft({ ...reading, error: null, needs })!
+    expect(optionsOf(recorded).columns).toEqual([0, 1])
+  })
+
+  it('答え合わせに使う列の見出しが違って名前を当てられなければ、名前を当てられなかった列を残す', () => {
+    const needs = [
+      { column: 'date', parts: ['天気'] },
+      { column: 'temp_mean', parts: ['天気'] },
+    ]
+    // 降水量は学習のときの記録に無いので、名前を当てられない
+    const draft = initialDraft({ ...reading, needs, answers: ['rain'] })!
+    expect(optionsOf(draft).columns).toEqual([0, 1, 4])
+    expect(optionsOf(draft).names).toEqual(['date', 'temp_mean', '最大風速(m/s)'])
+  })
+
+  it('答えの列が無い新しいデータでは、名前を当てられなかった列を外さない', () => {
+    const needs = [
+      { column: 'date', parts: ['天気'] },
+      { column: 'temp_mean', parts: ['天気'] },
+    ]
+    // ラベル無しで推論するファイルには正解の列 label が無いので、答え合わせの列がそろわない
+    // (見出しの違う答えの列を黙って外すより、使わなかった列の文が出る方が害が小さい)
+    const draft = initialDraft({ ...reading, needs, answers: ['label'] })!
+    expect(optionsOf(draft).columns).toEqual([0, 1, 4])
+  })
+
+  it('要る列がそろわなければ、名前を当てられなかった列を名前の付け直しの候補として残す', () => {
+    const needs = [
+      { column: 'date', parts: ['天気'] },
+      { column: 'wind_max', parts: ['天気'] },
+    ]
+    const draft = initialDraft({ ...reading, needs })!
+    // 学習のときの名前を付けた temp_mean と temp_max は使わないので外す
+    expect(optionsOf(draft).columns).toEqual([0, 4])
+    expect(optionsOf(draft).names).toEqual(['date', '最大風速(m/s)'])
   })
 
   it('空の列の名前では当てず、学習のときの名前は 1 回だけ使う', () => {

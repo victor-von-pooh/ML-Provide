@@ -39,6 +39,7 @@ const failed: ChainReading = {
     { column: 'date', parts: ['天気'] },
     { column: 'temp_mean', parts: ['天気'] },
   ],
+  answers: [],
   error:
     '「天気」の段の読み方で読めません: jma.csv を表として読めません。先頭に説明の行がある CSV のようです。「読み方を決める」で、列の名前の行、データの始まる行、使う列を選ぶと読めます。',
   columns: [],
@@ -101,6 +102,11 @@ describe('推論するファイルの読み方', () => {
     expect(screen.getByLabelText('左から 3 列目 (平均気温(℃)) を使う')).not.toBeChecked()
     expect(
       await screen.findByText(/ファイルに無い列があります: date、temp_mean。/),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        /見つけた列の行で「使う」に印を付け、「推論で使う名前」には、見つけた列にあたる名前 \(date、temp_mean のどれか\) を入れてください。/,
+      ),
     ).toBeInTheDocument()
     expect(onOptions).toHaveBeenLastCalledWith(expect.anything(), false)
 

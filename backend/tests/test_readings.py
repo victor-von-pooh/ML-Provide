@@ -1,4 +1,5 @@
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import ml_inference
@@ -14,6 +15,8 @@ from test_api import client, linear_spec  # noqa: F401
 from test_chains import PROBLEM_ID, chained  # noqa: F401
 
 from ml_provide import reasons
+from ml_provide.readings import file_answers
+from ml_provide.reasons import unknown_columns
 
 # 気象庁の CSV のように, 先頭に説明の行と補足の行がある表の読み方 (学習の
 # ときに ML-EDA の「読み方を決める」で決めたもの)
@@ -167,6 +170,8 @@ def test_reading_follows_training(
     assert response.status_code == 201, response.text
     result: dict[str, Any] = response.json()
     assert result["summary"]["rows"] == 5
+    # 学習で削除した日付と降水量は, 推論に使わなかった列として出さない
+    assert result["unused_columns"] == []
 
 
 def test_reading_error_keeps_reason(
@@ -264,6 +269,8 @@ def test_chain_reading(
         {"column": "b", "parts": ["天気"]},
         {"column": "c", "parts": ["傘"]},
     ]
+    # 答え合わせに使う正解の列 (段の順)
+    assert reading["answers"] == ["rain", "label"]
     suggested = reading["shape"]["options"]
     assert suggested["header_row"] == 2 and suggested["data_start"] == 4
     assert suggested["columns"] == [0, 1, 3]
@@ -342,3 +349,67 @@ def test_overlay_on_recorded_reading(
     assert frame["label"].tolist() == [
         "要る" if float(row[6]) >= 1 else "要らない" for row in cells
     ]
+
+
+def test_unknown_columns() -> None:
+    """
+    推論に使わなかった列から, 学習のデータにあった列を除くことを確かめる
+    関数
+
+    Parameters
+    ----------
+    None
+
+    Returns
+    ----------
+    None
+    """
+    def bundle(columns: Any) -> Any:
+        # 学習のデータの元の列だけを持つ推論パッケージの代わり
+        info = {"source": {"columns": columns}}
+        return SimpleNamespace(dataset=SimpleNamespace(info=info))
+
+    # 学習で削除した列 (rain) は除き, 学習のデータに無い列だけを残す
+    first = bundle(["date", "temp", "rain"])
+    second = bundle(["date", "temp", "label"])
+    unused = ["rain", "label", "天気概況", "prediction"]
+    assert unknown_columns(unused, [first, second]) == [
+        "天気概況", "prediction"
+    ]
+    # 学習のデータの列が分からない段は, 何も除かない
+    assert unknown_columns(["rain"], [bundle(None)]) == ["rain"]
+    # 求められなかった (None) はそのまま
+    assert unknown_columns(None, [first]) is None
+
+
+def test_file_answers() -> None:
+    """
+    答え合わせに使う列に, 正解の列と, 正解の列を作る元の列が入ることを
+    確かめる関数
+
+    Parameters
+    ----------
+    None
+
+    Returns
+    ----------
+    None
+    """
+    def bundle(targets: list[str], derive: Any) -> Any:
+        # 正解の列と学習のときの読み方だけを持つ推論パッケージの代わり
+        info = {"source": {"options": {"derive": derive}}}
+        return SimpleNamespace(
+            targets=targets, dataset=SimpleNamespace(info=info)
+        )
+
+    # 1 段目は気温, 2 段目は降水量から作った傘の要否が正解
+    weather = bundle(["temp_mean", "humidity"], None)
+    umbrella = bundle(["umbrella"], {"name": "umbrella", "column": "rain"})
+    # (読み方で作る傘の要否はファイルに無くてよいので入れない)
+    assert file_answers([({}, weather), ({}, umbrella)]) == [
+        "temp_mean", "humidity", "rain"
+    ]
+    # 作る列が並びでも, 重なりは 1 回
+    both = bundle(["temp_mean"], [{"name": "x", "column": "rain"},
+                                  {"name": "y", "column": "temp_mean"}])
+    assert file_answers([({}, both)]) == ["temp_mean", "rain"]
