@@ -321,7 +321,7 @@ def test_rank_refusals(tmp_path: Path, client: TestClient) -> None:
         ({"texts": ["u0"]}, "文、件数、種は使いません"),
         ({"count": 3}, "文、件数、種は使いません"),
         ({"users": ["u0"], "source": str(users)}, "どちらか"),
-        ({"source": str(users)}, "ユーザーの列 member がありません"),
+        ({"source": str(users)}, "ユーザーの表に member 列がありません"),
         ({"source": str(tmp_path / "none.csv")}, "がありません"),
         ({"users": ["u0"], "seen": str(tmp_path / "none.csv")},
          "前に反応したアイテムの表のファイル"),

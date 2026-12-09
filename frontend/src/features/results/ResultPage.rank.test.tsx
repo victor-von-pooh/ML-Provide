@@ -125,7 +125,7 @@ describe('ランキングの結果の画面', () => {
         '利用者 3 人のうち 2 人に、上位 2 件のアイテムを並べた (1 人は並べられず)',
       ),
     ).toHaveLength(2)
-    expect(screen.getByText('ユーザーごとに、上位のアイテムを並べた。')).toBeInTheDocument()
+    expect(screen.getByText('各ユーザーに、上位のアイテムを並べた。')).toBeInTheDocument()
     const more = screen.getByRole('region', { name: '詳しく' })
     expect(within(more).getByText('並べ方と評価', { selector: 'summary' })).toBeInTheDocument()
     expect(within(more).getByText('並べたアイテム (ユーザー 3 人)')).toBeInTheDocument()
@@ -140,9 +140,9 @@ describe('ランキングの結果の画面', () => {
     expect(screen.getByText('0.613')).toBeInTheDocument()
     expect(screen.getByText('/data/seen.csv')).toBeInTheDocument()
     // 評価の補足の文は「。」を重ねず, 1 つの「。」で閉じる
-    const note = screen.getByText(/ユーザーで平均した値/)
+    const note = screen.getByText(/全員で平均した値/)
     expect(note.textContent).toContain(
-      'ユーザーで平均した値。前に反応したアイテムは正解から除いている。',
+      '全員で平均した値。前に反応したアイテムは正解から除いている。',
     )
     expect(note.textContent).not.toContain('。。')
     expect(screen.getByText('/data/later.csv')).toBeInTheDocument()

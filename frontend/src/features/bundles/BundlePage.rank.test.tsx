@@ -163,7 +163,7 @@ describe('ランキングの推論パッケージの画面', () => {
     predict.mockResolvedValue({ id: 'r2' })
     show()
     fireEvent.click(await screen.findByLabelText('ユーザーの表のファイル'))
-    fireEvent.change(screen.getByLabelText(/^ユーザーの表 \(ユーザーの列 member/), {
+    fireEvent.change(screen.getByLabelText(/^ユーザーの表 \(ユーザー列 member/), {
       target: { value: '/data/members.csv' },
     })
     fireEvent.click(screen.getByRole('button', { name: '並べる' }))

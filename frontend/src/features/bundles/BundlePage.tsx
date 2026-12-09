@@ -1635,7 +1635,7 @@ function RankPredictCard({
         ) : (
           <PathField
             id="rank-source"
-            label={`ユーザーの表 (ユーザーの列 ${rank.columns.user} がある CSV、TSV、Parquet)`}
+            label={`ユーザーの表 (ユーザー列 ${rank.columns.user} がある CSV、TSV、Parquet)`}
             value={source}
             onChange={setSource}
             pickFiles
@@ -1672,7 +1672,7 @@ function RankPredictCard({
             <div>
               <label htmlFor="rank-exclude">前に反応したアイテムを除く</label>
               <p id="rank-exclude-note" className="text-xs text-ink-3">
-                ユーザーごとに、前に反応したアイテムの表にあるアイテムを除いて並べる。除くとアイテムが残らないユーザーは、理由を付けて並べない。
+                前に反応したアイテムの表を見て、各ユーザーが反応したアイテムを除いて並べる。除くとアイテムが残らないユーザーは、理由を付けて並べない。
               </p>
             </div>
           </div>

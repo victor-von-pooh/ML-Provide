@@ -1284,7 +1284,7 @@ def rank_request(
         path, source = rank_table(body.source, "ユーザーの表")
         if column not in source.columns:
             raise HTTPException(
-                400, f"ユーザーの表にユーザーの列 {column} がありません (列: "
+                400, f"ユーザーの表に {column} 列がありません (列: "
                 f"{'、'.join(map(str, source.columns))})。"
             )
         count = len(source)

@@ -1268,7 +1268,7 @@ test('ランキングの雛形の実験の中に作ったランキングの推�
     // 利用者の表のファイルを 2 件ずつ, 前に反応した品物を除き, 後の反応で数える
     await page.getByLabel('ユーザーの表のファイル').check()
     await page
-      .getByLabel(/^ユーザーの表 \(ユーザーの列 member/)
+      .getByLabel(/^ユーザーの表 \(ユーザー列 member/)
       .fill(path.join(tables, 'members.csv'))
     await page.getByLabel(/^並べる件数 K/).fill('2')
     await page.getByLabel('前に反応したアイテムを除く').check()

@@ -477,7 +477,7 @@ function RowsTable({
           )}
           {ranking && (
             <p className="border-b border-line px-4 py-2 text-xs text-ink-3">
-              ユーザーごとに、点数の高い順のアイテムが 1 行ずつ並びます
+              各ユーザーについて、点数の高い順のアイテムが 1 行ずつ並びます
               (同じ点数なら番号の表で先のアイテム)。並べ不可のユーザーは 1
               行で、理由を出す。表の全ての行は CSV で書き出せる。
             </p>
@@ -650,7 +650,7 @@ function RankingCard({ result }: { result: Result }) {
       <dl className="text-sm">
         <div className="grid grid-cols-[11rem_1fr] gap-2 py-1">
           <dt className="text-ink-3">並べた件数</dt>
-          <dd>ユーザーごとに上位 {ranking.k} 件</dd>
+          <dd>1 人あたり上位 {ranking.k} 件</dd>
         </div>
         <div className="grid grid-cols-[11rem_1fr] gap-2 py-1">
           <dt className="text-ink-3">前に反応したアイテム</dt>
@@ -703,9 +703,9 @@ function RankingCard({ result }: { result: Result }) {
             <StatTile label="数えたユーザー" value={metrics.users.toLocaleString()} />
           </div>
           <p className="mt-2 text-xs text-ink-3">
-            正解のあるユーザーごとに、上位 {metrics.k} 件に入った正解の割合 (Recall@K)
+            ユーザー 1 人ずつ、上位 {metrics.k} 件に入った正解の割合 (Recall@K)
             と、正解の位置で重みを付けた並びの良さ (NDCG。正解を上から並べたときを 1)
-            を数え、ユーザーで平均した値
+            を数えて、全員で平均した値
             {ranking.seen ? '。前に反応したアイテムは正解から除いている' : ''}
             {metrics.users === 0 ? '。正解のあるユーザーがいないので 0' : ''}。
           </p>
@@ -1066,7 +1066,7 @@ export function ResultPage() {
           : grouped
             ? '行ごとに、最も近いグループを決めた。'
             : ranking
-              ? 'ユーザーごとに、上位のアイテムを並べた。'
+              ? '各ユーザーに、上位のアイテムを並べた。'
               : search
                 ? 'クエリの写真ごとに、似た写真を探した。'
                 : !column
