@@ -2110,3 +2110,81 @@ test('既製の埋め込みのグループ分けの推論パッケージを場�
     await page.request.delete(`/api/bundles/${bundle.id}`)
   }
 })
+
+// 段に分けた問題で条件を変えた結果に名前を付け, 答え合わせの数を並べて比べる
+// (e2e/make_chain.py が作った問題と実験. 傘の段は湿度ありと雨の量だけの 2 つ. 推論パッケージを
+// 足すので, 一覧が空であることを見る他のテストより後に置く)
+test('条件を変えた段をつないだ結果に名前を付けて、答え合わせの数を並べて比べる', async ({
+  page,
+}) => {
+  const places = JSON.parse(
+    fs.readFileSync(path.resolve(import.meta.dirname, '.work', 'chain', 'places.json'), 'utf-8'),
+  ) as Record<string, { dataset: string; spec: string; weights: string } | string>
+  const create = async (key: string, name: string) => {
+    const place = places[key] as { dataset: string; spec: string; weights: string }
+    const response = await page.request.post('/api/bundles/create', {
+      data: { name, spec: place.spec, dataset: place.dataset, weights: place.weights },
+    })
+    expect(response.status(), await response.text()).toBe(201)
+    return String((await response.json()).id)
+  }
+  const weather = await create('weather', '天気_3日後の雨')
+  const umbrella = await create('umbrella', '傘_湿度あり')
+  const rainOnly = await create('rain_only', '傘_雨の量だけ')
+  const problem = String(places.problem)
+  for (const part of [umbrella, rainOnly]) {
+    const response = await page.request.post(`/api/chains/${problem}/predict`, {
+      data: { bundles: { 天気: weather, 傘: part }, source: places.source },
+    })
+    expect(response.status(), await response.text()).toBe(201)
+  }
+
+  // 段をつなぐ画面の「この問題の結果」に, 後の結果は前の結果との違いの案で並ぶ
+  await page.goto(`/chains/${problem}`)
+  const results = page.getByRole('region', { name: 'この問題の結果' })
+  const hint = '「傘」の段から humidity の列を外した'
+  await expect(results.getByText('(名前の案)')).toBeVisible()
+  await results.getByRole('link', { name: hint }).click()
+
+  // 結果の画面で案をそのまま名前にする
+  await expect(page.getByText('(前の結果との違いから作った案)')).toBeVisible()
+  await page.getByRole('button', { name: 'この名前にする' }).click()
+  await expect(page.getByRole('button', { name: '名前を変える' })).toBeVisible()
+
+  // 前の結果には名前を書いて付ける
+  await page.goto(`/chains/${problem}`)
+  await expect(results.getByText('(名前の案)')).toHaveCount(0)
+  await results.getByRole('listitem').filter({ hasNotText: hint }).getByRole('link').click()
+  await expect(page.getByText('まだ付けていません')).toBeVisible()
+  await page.getByRole('button', { name: '名前を付ける' }).click()
+  await page.getByLabel('名前', { exact: true }).fill('湿度と雨の量')
+  await page.getByRole('button', { name: '保存' }).click()
+  await expect(page.getByText('湿度と雨の量', { exact: true })).toBeVisible()
+
+  // 2 つを選んで比べる (推論した順に並び, 名前が列の見出しになる)
+  await page.goto(`/chains/${problem}`)
+  await expect(results.getByRole('checkbox')).toHaveCount(2)
+  for (const box of await results.getByRole('checkbox').all()) await box.check()
+  await results.getByRole('button', { name: '選んだ 2 つを比べる' }).click()
+  await expect(page.getByText('「傘を持っていくか」の段をつないだ 2 つの結果')).toBeVisible()
+  const changes = page.getByRole('region', { name: '何が違うか' })
+  // (結果は「結果 n (時刻)」で指し, 案をそのまま付けた名前と違いの文を 2 回並べない)
+  await expect(changes.getByRole('listitem')).toHaveText(
+    new RegExp(`^結果 1 \\(.+\\) → 結果 2 \\(.+\\): ${hint}。$`),
+  )
+  const headers = page.getByRole('columnheader')
+  await expect(headers.nth(1)).toContainText('湿度と雨の量')
+  await expect(headers.nth(2)).toContainText(hint)
+  const row = (name: string) =>
+    page
+      .getByRole('row')
+      .filter({ has: page.getByRole('rowheader', { name: new RegExp(`^${name}(違う)?$`) }) })
+  await expect(row('見逃し')).toContainText('日')
+  await expect(row('「傘」の段で使った列')).toContainText('humidity、rain')
+  await expect(row('「傘」の段で使った列')).toContainText('違う')
+  await expect(row('「天気」の段の元の実験')).toContainText('weather/2026-12-08/09-00-00')
+  // 英字の列の名前やプログラムの引数を見出しに出さない
+  await expect(
+    page.getByRole('rowheader', { name: /false_alarm|miss_cost|header_row/ }),
+  ).toHaveCount(0)
+})

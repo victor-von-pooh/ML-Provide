@@ -26,7 +26,7 @@ export function ResultsPage() {
           title="推論パッケージの結果"
           results={results}
           showBundle
-          hint={`同じ推論パッケージか同じ入力のファイルの結果を 2 つから ${MAX_COMPARE} つ選ぶと、結論、判断の内訳、意思決定を並べて比べる。`}
+          hint={`同じ推論パッケージか同じ入力のファイルの結果を 2 つから ${MAX_COMPARE} つ選ぶと、結論、判断の内訳、意思決定を並べて比べる。段をつないだ結果は、同じ問題の結果どうしで答え合わせの数を比べる。`}
         />
         <Card title="方策の結果">
           {policies.isPending && <Spinner />}

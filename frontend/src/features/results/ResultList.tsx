@@ -1,9 +1,13 @@
 import { Link } from 'react-router'
 
 import type { Result } from '../../api/types'
+import { resultName, resultTime } from '../../lib/names'
 import { useShortPathsIn } from '../../lib/useShortPath'
 
-/** 結果の一覧 (新しい順. 一式の名前を出すかを選べる. onToggle を渡すと比べる結果を選べる) */
+/**
+ * 結果の一覧 (新しい順. 一式の名前を出すかを選べる. onToggle を渡すと比べる結果を選べる).
+ * 名前か名前の案のある結果は名前を先に出し, 時刻を添える
+ */
 export function ResultList({
   results,
   showBundle,
@@ -23,7 +27,10 @@ export function ResultList({
   return (
     <ul className="flex flex-col divide-y divide-line">
       {results.map((result) => {
-        const time = result.created_at ? new Date(result.created_at).toLocaleString() : result.id
+        const time = resultTime(result)
+        const name = resultName(result, time)
+        // 段をつないだ結果は, 最後の段の一式より問題の名前の方が分かる
+        const owner = result.chain ? result.chain.problem : result.bundle?.name
         return (
           <li key={result.id} className="flex items-start gap-3 py-2">
             {onToggle && (
@@ -33,7 +40,7 @@ export function ResultList({
                 checked={selected?.has(result.id) ?? false}
                 disabled={full && !selected?.has(result.id)}
                 onChange={() => onToggle(result.id)}
-                aria-label={`${time} の結果を比べる`}
+                aria-label={`${name.text === time ? time : `${name.text} (${time})`} の結果を比べる`}
               />
             )}
             <div className="min-w-0 flex-1">
@@ -41,11 +48,11 @@ export function ResultList({
                 to={`/results/${result.id}`}
                 className="text-sm font-medium text-accent-text hover:underline"
               >
-                {time}
+                {name.text}
               </Link>
-              {showBundle && result.bundle?.name && (
-                <span className="ml-2 text-xs text-ink-3">{result.bundle.name}</span>
-              )}
+              {name.hint && <span className="ml-1 text-xs text-ink-3">(名前の案)</span>}
+              {name.text !== time && <span className="ml-2 text-xs text-ink-3">{time}</span>}
+              {showBundle && owner && <span className="ml-2 text-xs text-ink-3">{owner}</span>}
               <div className="truncate text-xs text-ink-3" title={result.source ?? undefined}>
                 {shortIn(result.source)}
               </div>

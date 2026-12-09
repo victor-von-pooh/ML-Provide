@@ -15,7 +15,7 @@ from ml_eda import export_dataset, load_data
 from ml_modelcontrol import build_model
 from test_api import client, linear_spec  # noqa: F401
 
-from ml_provide import chains
+from ml_provide import api, chains
 
 # 段に分けた問題の識別子
 PROBLEM_ID = "0123456789ab"
@@ -1139,3 +1139,135 @@ def test_chain_two_leads_not_checked(
     assert view["ahead"] is None
     assert view["ahead_tally"] is None
     assert view["brief"]["verdict"] == "unknown"
+
+
+def test_chain_titles_and_compare(
+    client: TestClient, pathfinder_home: Path, tmp_path: Path,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    段をつないだ結果に, 段ごとの元の実験と使った列が残り, 名前の案が前の
+    結果との違いから出て, 名前を付けられ, 同じ問題の結果どうしを答え合わせ
+    の数で比べられることを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    pathfinder_home: Path
+        ML-Pathfinder の保存場所
+    tmp_path: Path
+        一時ディレクトリ
+    monkeypatch: pytest.MonkeyPatch
+        結果の読み込みの差し替え
+
+    Returns
+    ----------
+    None
+    """
+    # 傘の段を c の列ありとなしで学習し, 同じ入力で 2 回つなぐ
+    # (天気の段の実験は ML-Found の実験と同じく run.json を持ち, 元の実験を
+    # たどれる)
+    places = chained_problem(pathfinder_home, tmp_path / "projects", True)
+    (places["weather"]["run"] / "run.json").write_text("{}", encoding="utf-8")
+    weather = create_part(client, "天気の一式", places["weather"])
+    umbrella = create_part(client, "傘の一式", places["umbrella"])
+    narrow = write_part(tmp_path / "narrow", places["csv"], {
+        "format_version": 1, "target": "label", "task": "classification",
+        "steps": [{"op": "drop_columns", "columns": ["a", "b", "c", "date"]},
+                  {"op": "standardize", "columns": "auto"}],
+        "split": {"method": "random", "valid": 0.2, "seed": 0},
+    }, 1, 2)
+    rain_only = create_part(client, "雨だけの傘の一式", narrow)
+    file = pathfinder_home / "problems" / PROBLEM_ID / "problem.yaml"
+    problem = ml_quest.answer(
+        ml_quest.load_problem(file), "action.decision",
+        {"type": "triage", "miss_cost": 5, "false_alarm_cost": 1},
+    )
+    ml_quest.save_problem(problem, file)
+    source = tmp_path / "new.csv"
+    pd.read_csv(places["csv"]).head(20).to_csv(source, index=False)
+    ids = []
+    for part in (umbrella, rain_only):
+        response = client.post(f"/api/chains/{PROBLEM_ID}/predict", json={
+            "bundles": {"天気": weather, "傘": part}, "source": str(source),
+        })
+        assert response.status_code == 201, response.text
+        ids.append(response.json()["id"])
+    first, second = ids
+
+    # 段ごとの元の実験 (出力先からの場所) と使った列
+    view = client.get(f"/api/results/{first}").json()
+    parts = view["chain"]["parts"]
+    assert parts[0]["experiment"] == "exp/2026-01-01/00-00-00"
+    assert sorted(parts[1]["columns"]) == ["c", "rain"]
+    assert view["title"] is None and view["title_hint"] is None
+    later = client.get(f"/api/results/{second}").json()
+    assert later["chain"]["parts"][1]["columns"] == ["rain"]
+    assert later["title_hint"] == "「傘」の段から c の列を外した"
+    listed = {item["id"]: item for item in client.get("/api/results").json()}
+    assert listed[second]["title_hint"] == "「傘」の段から c の列を外した"
+    assert listed[first]["title_hint"] is None
+
+    # 名前を付ける (空白は整え, 長すぎる名前は断り, 空で消す)
+    saved = client.put(f"/api/results/{second}/title",
+                       json={"title": "  雨だけ   で決める "})
+    assert saved.status_code == 200, saved.text
+    assert saved.json()["title"] == "雨だけ で決める"
+    named = client.get(f"/api/results/{second}").json()
+    assert named["title"] == "雨だけ で決める"
+    assert named["title_hint"] is None
+    assert client.put(f"/api/results/{second}/title",
+                      json={"title": "あ" * 61}).status_code == 400
+    # 長さは文字 (コードポイント) で数える (画面の [...title].length と同じ)
+    emoji = client.put(f"/api/results/{second}/title",
+                       json={"title": "☔" * 60})
+    assert emoji.status_code == 200, emoji.text
+    assert client.put(f"/api/results/{second}/title",
+                      json={"title": "☔" * 61}).status_code == 400
+    assert client.put(f"/api/results/{second}/title",
+                      json={"title": "雨だけ で決める"}).status_code == 200
+    assert client.put(f"/api/results/{first}/title",
+                      json={"title": "c あり"}).json()["title"] == "c あり"
+    assert client.put(f"/api/results/{first}/title",
+                      json={"title": " "}).json()["title"] is None
+
+    # 同じ問題の結果どうしは比べられる (選んだ順によらず推論した順の違い)
+    compare = client.get(
+        f"/api/results/compare?ids={second},{first}"
+    ).json()
+    assert compare["comparable"] is True
+    assert compare["chain"] is True
+    assert compare["basis"] == ["problem"]
+    assert compare["changes"] == [{
+        "from": first, "to": second,
+        "items": ["「傘」の段から c の列を外した"],
+    }]
+    assert [r["title"] for r in compare["results"]] == ["雨だけ で決める", None]
+    assert compare["results"][0]["ahead_tally"]["outcomes"] is not None
+
+    # 推論パッケージ 1 つの結果と混ぜた組は比べない
+    single = client.post(f"/api/bundles/{umbrella}/predict",
+                         json={"source": str(source)})
+    assert single.status_code == 201, single.text
+    mixed = client.get(
+        f"/api/results/compare?ids={first},{single.json()['id']}"
+    ).json()
+    assert mixed["comparable"] is False
+    assert "段をつないだ結果" in mixed["reasons"][0]
+    assert mixed["changes"] == []
+
+    # 鍵を待つ間に結果を消された場合は 404 (結果を探すときは読め, 鍵を
+    # 取った後の読み込みで無くなっている)
+    calls: list[Path] = []
+    real = api.read_meta
+
+    def gone(place: Path) -> dict[str, Any]:
+        calls.append(place)
+        if len(calls) > 1:
+            raise FileNotFoundError(place)
+        return real(place)
+
+    monkeypatch.setattr(api, "read_meta", gone)
+    missing = client.put(f"/api/results/{first}/title", json={"title": "x"})
+    assert missing.status_code == 404, missing.text

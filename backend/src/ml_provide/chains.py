@@ -38,7 +38,9 @@ from ml_provide.experiments import origin_ids
 from ml_provide.problem_files import READ_ERRORS, SHAPE_ERRORS, problem_info
 from ml_provide.progress import ID_PATTERN, PROBLEM_FILE, progress_problem
 from ml_provide.reasons import read_input
+from ml_provide.result_names import part_experiment
 from ml_provide.sentences import inner
+from ml_provide.store import Store
 from ml_provide.terms import terms_of
 
 router = APIRouter()
@@ -712,7 +714,9 @@ def predict_chain(
     # 最後の段の結果に, 段ごとの記録と, どの段でも使わなかった列を残す
     final = results[-1]
     final["unused_columns"] = unused_everywhere(results)
-    meta = chain_meta(problem_id, problem, chain, bundles, results)
+    meta = chain_meta(
+        problem_id, problem, chain, bundles, results, get_store(request)
+    )
     rule = chain_rule(chain, bundles, results)
     view = save_result(
         request, str(bundles[-1][0]["id"]), bundles[-1][1], final,
@@ -855,7 +859,7 @@ def unused_everywhere(results: list[dict[str, Any]]) -> Optional[list[str]]:
 def chain_meta(
     problem_id: str, problem: dict[str, Any], chain: dict[str, Any],
     bundles: list[tuple[dict[str, Any], ml_inference.Bundle]],
-    results: list[dict[str, Any]]
+    results: list[dict[str, Any]], store: Optional[Store] = None
 ) -> dict[str, Any]:
     """
     段をつないだ結果に残す記録を作る関数
@@ -872,16 +876,20 @@ def chain_meta(
         段の順の (一式の登録, 一式)
     results: list[dict[str, Any]]
         段ごとの infer の結果
+    store: Optional[Store] = None
+        登録の保存場所 (元の実験をたどる. 省くと一式の場所だけでたどる)
 
     Returns
     ----------
     meta: dict[str, Any]
         problem_id, problem (名前), final, parts (段ごとの id, index,
-        bundle_id, bundle (名前), outputs, inputs, horizon)
+        bundle_id, bundle (名前), outputs, inputs, horizon, experiment
+        (元の実験の出力先からの場所), columns (モデルが使う入力の列))
     """
-    # 段ごとの一式と何期先
+    # 段ごとの一式と何期先 (元の実験と使った列は, 後で一式を消しても
+    # 何で推論したかが分かるように残す)
     parts = []
-    for link, (entry, _), result in zip(
+    for link, (entry, bundle), result in zip(
         chain["parts"], bundles, results, strict=True
     ):
         horizon = result.get("horizon")
@@ -892,6 +900,10 @@ def chain_meta(
             "outputs": list(link["outputs"]),
             "inputs": [dict(item) for item in link["inputs"]],
             "horizon": int(horizon) if horizon else None,
+            "experiment": part_experiment(
+                str(entry["id"]), str(entry.get("path") or ""), store
+            ),
+            "columns": needed_columns(bundle),
         })
     meta = {
         "problem_id": problem_id,

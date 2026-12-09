@@ -1,7 +1,9 @@
 import type { ClusterRow, Result } from '../api/types'
+import { aheadWords, checkText, outcomeCounts } from './ahead'
 import { ALL_ROWS, clusterName, clusterRows, featureHeading } from './clusters'
 import { DECISION_TYPES } from './decision'
-import { formatPercent, formatValue, TASK_LABELS } from './format'
+import { formatCount, formatPercent, formatValue, TASK_LABELS } from './format'
+import { readingText, resultTime } from './names'
 
 /** 比べの表の 1 行 (結果ごとの値と, 結果の間で違うか) */
 export interface CompareRow {
@@ -386,13 +388,188 @@ function clusterSections(results: Result[]): CompareSection[] {
   ]
 }
 
+/** 段をつないだ結果が全てか (答え合わせの数を並べる表にする) */
+export function isChainComparison(results: Result[]): boolean {
+  return results.length > 0 && results.every((r) => !!r.chain)
+}
+
+/** 数と数え方の単位 (無ければ値なし) */
+function countText(value: number | null | undefined, unit: string): string | null {
+  return value === null || value === undefined ? NONE : `${formatCount(value)} ${unit}`
+}
+
+/** 値の分からない段の記録の文 (前の結果は残していないため) */
+const UNKNOWN_TEXT = '分かりません'
+
+/**
+ * 段をつないだ結果どうしの比べ. 答え合わせ, 最終の答え, 最終の答えの決め方, 何で推論したかの
+ * 順 (使う人が知りたい数を先に, 細部を後に). 同じ問題の結果だけなので, 行動の言葉は結果 1 のもの
+ */
+function chainSections(results: Result[]): CompareSection[] {
+  const words = aheadWords(results[0] ?? {})
+  const { verb, negative, unit } = words
+  const tallies = results.map((r) => r.ahead_tally ?? null)
+  // 5 つの数の見出しは結果の画面の答え合わせと同じ (数の無い結果は値なし)
+  const labels = outcomeCounts(
+    {
+      rows: 0,
+      pending: 0,
+      missing: 0,
+      outcomes: { hit: 0, miss: 0, false_alarm: 0, pass: 0 },
+      loss: null,
+    },
+    words,
+  )
+  const counts = labels.map((item) =>
+    row(
+      item.label,
+      tallies.map((tally) => {
+        if (!tally?.outcomes) return NONE
+        const found = outcomeCounts(tally, words).find((count) => count.key === item.key)
+        return countText(found?.count, unit)
+      }),
+    ),
+  )
+  const checks: CompareSection = {
+    title: '答え合わせ',
+    rows: [
+      row(
+        `答え合わせできた${unit}`,
+        tallies.map((tally) => countText(tally?.rows, unit)),
+      ),
+      ...counts,
+      row(
+        '実際の値が無い',
+        tallies.map((tally) => countText(tally?.missing, unit)),
+      ),
+      // 4 つに分けられない結果は結果の画面と同じ 1 文
+      row(
+        '答え合わせ',
+        results.map((r, index) => {
+          const tally = tallies[index]
+          if (tally?.outcomes) return NONE
+          return tally ? checkText(r, tally) : '答え合わせできない結果'
+        }),
+      ),
+      row(
+        '見逃しと空振りの損',
+        tallies.map((tally) => show(tally?.loss?.actual)),
+      ),
+      row(
+        `いつも「${verb}」と答えたときの損`,
+        tallies.map((tally) => show(tally?.loss?.always)),
+      ),
+      row(
+        `いつも「${negative}」と答えたときの損`,
+        tallies.map((tally) => show(tally?.loss?.never)),
+      ),
+    ],
+  }
+  const decided = (r: Result) => r.decision?.summary
+  const answers: CompareSection = {
+    title: '最終の答え',
+    rows: [
+      row(
+        `答えを出した${unit}`,
+        results.map((r) => countText(decided(r)?.rows ?? r.summary?.predicted, unit)),
+      ),
+      row(
+        `「${verb}」と答えた${unit}`,
+        results.map((r) => countText(decided(r)?.acting, unit)),
+      ),
+      row(
+        `「${negative}」と答えた${unit}`,
+        results.map((r) => {
+          const summary = decided(r)
+          return summary ? countText(summary.rows - summary.acting, unit) : NONE
+        }),
+      ),
+      row(
+        `予測しなかった${unit}`,
+        results.map((r) => countText(r.summary?.skipped, unit)),
+      ),
+    ],
+  }
+  const value = (r: Result, key: string) => show(r.decision?.decision[key])
+  const rule: CompareSection = {
+    title: '最終の答えの決め方',
+    rows: [
+      row(
+        '見逃しの損',
+        results.map((r) => value(r, 'miss_cost')),
+      ),
+      row(
+        '空振りの損',
+        results.map((r) => value(r, 'false_alarm_cost')),
+      ),
+      row(
+        `「${verb}」と答えられる${unit}数の上限`,
+        results.map((r) => value(r, 'capacity')),
+      ),
+    ],
+  }
+  // 段は結果に出た順 (同じ問題なので, ほとんどは結果 1 の段の並び)
+  const names = [...new Set(results.flatMap((r) => (r.chain?.parts ?? []).map((part) => part.id)))]
+  const part = (r: Result, name: string) => r.chain?.parts?.find((item) => item.id === name)
+  const sources = results.map((r) => r.source ?? null)
+  const inputs: CompareSection = {
+    title: '何で推論したか',
+    rows: [
+      // ファイルの名前で出し, 違うかは場所で見る (同じ名前の別のファイルを見分けるため)
+      {
+        label: '推論するデータ',
+        values: sources.map((source) => (source ? (source.split(/[\\/]/).pop() ?? source) : NONE)),
+        differs: new Set(sources).size > 1,
+      },
+      row(
+        '読み方',
+        results.map((r) => readingText(r.options)),
+      ),
+      ...names.flatMap((name) => [
+        row(
+          `「${name}」の段の推論パッケージ`,
+          results.map((r) => part(r, name)?.bundle ?? NONE),
+        ),
+        row(
+          `「${name}」の段の元の実験`,
+          results.map((r) => {
+            const found = part(r, name)
+            return found ? (found.experiment ?? UNKNOWN_TEXT) : NONE
+          }),
+        ),
+        row(
+          `「${name}」の段で使った列`,
+          results.map((r) => {
+            const found = part(r, name)
+            if (!found) return NONE
+            return found.columns ? found.columns.join('、') || NONE : UNKNOWN_TEXT
+          }),
+        ),
+      ]),
+      row(
+        '推論した時刻',
+        results.map((r) => (r.created_at ? resultTime(r) : NONE)),
+        true,
+      ),
+    ],
+  }
+  return [checks, answers, rule, inputs]
+}
+
 /** 比べの表のまとまりを作る (どの結果にも値の無い行と, 行の無いまとまりは除く) */
 export function compareSections(results: Result[]): CompareSection[] {
+  // 段をつないだ結果どうしは, 答え合わせの数と何で推論したかを並べる
+  if (isChainComparison(results)) return tidy(chainSections(results))
   // 群分けの結果どうしは, 結論の決め方, 判断の内訳, 意思決定の代わりに群の要約を並べる
   const body = isClusterComparison(results)
     ? clusterSections(results)
     : [rules(results), ...conclusions(results), decisions(results)]
-  return [heads(results), ...body, columns(results)]
+  return tidy([heads(results), ...body, columns(results)])
+}
+
+/** 空のまとまりと, どの結果にも値の無い行を除く */
+function tidy(sections: (CompareSection | null)[]): CompareSection[] {
+  return sections
     .filter((section): section is CompareSection => !!section)
     .map((section) => ({
       ...section,

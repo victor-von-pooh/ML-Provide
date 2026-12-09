@@ -56,6 +56,7 @@ import { OutputNotices } from '../bundles/OutputView'
 import { InputNotices } from './InputNotices'
 import { ChainCard } from '../chains/ChainCard'
 import { AheadCheck } from './AheadCheck'
+import { ResultTitleField } from './ResultTitleField'
 import { AnomalyCards } from './AnomalyCards'
 import { ArtifactCard } from './ArtifactCard'
 import { UpliftCards, UpliftTerms } from './UpliftCards'
@@ -1249,6 +1250,7 @@ export function ResultPage() {
     return (
       <>
         {header}
+        <ResultTitleField key={data.id} result={data} />
         {remove.error && <ErrorBox error={remove.error} />}
         <div className="flex flex-col gap-4">
           <OutputNotices target={data.target_info} warnings={data.pretrained_warnings} />
@@ -1365,6 +1367,7 @@ export function ResultPage() {
   return (
     <>
       {header}
+      <ResultTitleField key={data.id} result={data} />
       {remove.error && <ErrorBox error={remove.error} />}
       <div className="flex flex-wrap items-start gap-6">
         <div className="flex min-w-0 flex-[999_1_560px] flex-col gap-4">
