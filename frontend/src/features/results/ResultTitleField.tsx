@@ -8,7 +8,7 @@ import { Button, ErrorBox } from '../../components/common'
 import { cleanTitle, TITLE_LIMIT, titleLength } from '../../lib/names'
 
 /**
- * 結果に名前 (例: rain の列を足した) を付ける欄
+ * 結果に名前 (例: 湿度と雨の量) を付ける欄
  *
  * 条件を変えた結果を, 一覧と比べの画面で何を変えたかの名前で見分けるため. 学習・評価の段階の
  * 実験の名前の欄と同じ動き. 付けていなければ, 同じ問題の前の結果との違いから作った名前の案を
@@ -19,6 +19,7 @@ export function ResultTitleField({ result }: { result: Result }) {
   const api = useApi()
   const client = useQueryClient()
   const inputId = useId()
+  const lengthId = useId()
   const [editing, setEditing] = useState(false)
   const [text, setText] = useState('')
   const saved = result.title ?? ''
@@ -50,6 +51,7 @@ export function ResultTitleField({ result }: { result: Result }) {
           id={inputId}
           value={text}
           aria-invalid={tooLong}
+          aria-describedby={tooLong ? lengthId : undefined}
           onChange={(event) => setText(event.target.value)}
           onKeyDown={(event) => {
             if (event.key === 'Escape') {
@@ -57,7 +59,7 @@ export function ResultTitleField({ result }: { result: Result }) {
               setEditing(false)
             }
           }}
-          placeholder={suggestion ?? '例: rain の列を足した'}
+          placeholder={suggestion ?? '例: 湿度と雨の量'}
           className="w-72 rounded-md border border-line bg-surface px-2 py-1 text-sm"
           autoFocus
         />
@@ -74,7 +76,10 @@ export function ResultTitleField({ result }: { result: Result }) {
           やめる
         </Button>
         {tooLong && (
-          <p className="w-full text-xs text-critical-text">{`名前は ${TITLE_LIMIT} 文字までにしてください。`}</p>
+          <p
+            id={lengthId}
+            className="w-full text-xs text-critical-text"
+          >{`名前は ${TITLE_LIMIT} 文字までにしてください。`}</p>
         )}
         {save.error && <ErrorBox error={save.error} />}
       </form>

@@ -3261,14 +3261,14 @@ def chain_comparison(
     reasons = []
     if not every:
         reasons.append(
-            "段をつないだ結果と、推論パッケージ 1 つの結果は比べられません。"
+            "段をつないだ結果と、推論パッケージだけの結果は比べられません。"
             "最終の答えと答え合わせの形が違うためです。"
         )
     elif not same_value([
         (m.get("chain") or {}).get("problem_id") for m in metas
     ]):
         reasons.append(
-            "違う問題の、段をつないだ結果は比べられません。"
+            "違う問題の段をつないだ結果は比べられません。"
             "同じ問題の結果を選んでください。"
         )
     found = {

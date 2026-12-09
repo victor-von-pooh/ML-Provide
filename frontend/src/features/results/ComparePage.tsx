@@ -56,7 +56,7 @@ function ChangesCard({ data }: { data: Comparison }) {
             {': '}
             {change.items.length > 0
               ? `${change.items.join('、')}。`
-              : '分かる範囲では、違いは見つかりませんでした。'}
+              : '違いは見つかりませんでした。'}
           </li>
         ))}
       </ul>
@@ -161,7 +161,7 @@ export function ComparePage() {
         subtitle={
           data?.comparable
             ? data.chain
-              ? `「${data.results[0]?.chain?.problem ?? ''}」の、段をつないだ ${data.results.length} つの結果`
+              ? `「${data.results[0]?.chain?.problem ?? ''}」の段をつないだ ${data.results.length} つの結果`
               : `${data.basis.map((name) => BASIS[name]).join('、')}の ${data.results.length} つの結果`
             : '同じ推論パッケージか同じ入力の結果を並べる。'
         }
@@ -203,7 +203,7 @@ export function ComparePage() {
           </label>
           {data.chain && (
             <p className="text-xs text-ink-3">
-              同じ問題で条件を変えて推論した結果の、答え合わせの数、最終の答え、最終の答えの決め方、何で推論したかを並べる。名前は結果の画面で付けられる。
+              同じ問題で条件を変えて推論した結果を並べ、答え合わせの数、最終の答え、最終の答えの決め方、何で推論したかを比べる。名前は結果の画面で付けられる。
             </p>
           )}
           {data.chain && <ChangesCard data={data} />}

@@ -64,7 +64,8 @@ describe('結果の名前の欄', () => {
     expect(screen.getByRole('button', { name: '保存' })).toBeEnabled()
     fireEvent.change(field, { target: { value: '🌂'.repeat(61) } })
     expect(screen.getByRole('button', { name: '保存' })).toBeDisabled()
-    expect(screen.getByText('名前は 60 文字までにしてください。')).toBeInTheDocument()
+    expect(field).toHaveAccessibleDescription('名前は 60 文字までにしてください。')
+    expect(field).toHaveAttribute('aria-invalid', 'true')
   })
 
   it('付けた名前を出し、変えられる', () => {

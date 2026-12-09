@@ -2166,7 +2166,7 @@ test('条件を変えた段をつないだ結果に名前を付けて、答え�
   await expect(results.getByRole('checkbox')).toHaveCount(2)
   for (const box of await results.getByRole('checkbox').all()) await box.check()
   await results.getByRole('button', { name: '選んだ 2 つを比べる' }).click()
-  await expect(page.getByText('「傘を持っていくか」の、段をつないだ 2 つの結果')).toBeVisible()
+  await expect(page.getByText('「傘を持っていくか」の段をつないだ 2 つの結果')).toBeVisible()
   const changes = page.getByRole('region', { name: '何が違うか' })
   // (結果は「結果 n (時刻)」で指し, 案をそのまま付けた名前と違いの文を 2 回並べない)
   await expect(changes.getByRole('listitem')).toHaveText(

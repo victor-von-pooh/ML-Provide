@@ -456,11 +456,11 @@ function chainSections(results: Result[]): CompareSection[] {
         tallies.map((tally) => show(tally?.loss?.actual)),
       ),
       row(
-        `いつも${verb}場合の損`,
+        `いつも「${verb}」と答えたときの損`,
         tallies.map((tally) => show(tally?.loss?.always)),
       ),
       row(
-        `いつも${negative}場合の損`,
+        `いつも「${negative}」と答えたときの損`,
         tallies.map((tally) => show(tally?.loss?.never)),
       ),
     ],
@@ -503,7 +503,7 @@ function chainSections(results: Result[]): CompareSection[] {
         results.map((r) => value(r, 'false_alarm_cost')),
       ),
       row(
-        `「${verb}」と答える${unit}の上限`,
+        `「${verb}」と答えられる${unit}数の上限`,
         results.map((r) => value(r, 'capacity')),
       ),
     ],

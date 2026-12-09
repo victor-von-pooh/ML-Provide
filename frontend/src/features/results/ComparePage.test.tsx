@@ -162,7 +162,7 @@ describe('段をつないだ結果どうしの比べの画面', () => {
       changes: [{ from: 'r1', to: 'r2', items: ['「傘」の段から rain の列を外した'] }],
     }
     show()
-    expect(await screen.findByText('「傘の問題」の、段をつないだ 2 つの結果')).toBeInTheDocument()
+    expect(await screen.findByText('「傘の問題」の段をつないだ 2 つの結果')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'rain あり' })).toBeInTheDocument()
     expect(screen.getByText('(名前の案)')).toBeInTheDocument()
     const change = screen.getByText(/「傘」の段から rain の列を外した。/, { selector: 'li' })
