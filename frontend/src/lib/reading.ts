@@ -1,4 +1,4 @@
-import type { ChainReading, ShapeColumn, ShapeOptions } from '../api/types'
+import type { FileReading, ShapeColumn, ShapeOptions } from '../api/types'
 
 /** 画面で決める読み方 (行は上から何行目か. 1 から数える) */
 export interface ReadingDraft {
@@ -22,7 +22,7 @@ function sameText(text: string): string {
  * ときは外さない. 外さないと, 推論に使わなかった列として結果に出て, 何も間違えていないユーザーが
  * 入力を疑うため
  */
-function dropUnused(draft: ReadingDraft, reading: ChainReading): ReadingDraft {
+function dropUnused(draft: ReadingDraft, reading: FileReading): ReadingDraft {
   const needs = reading.needs.map((need) => need.column)
   if (needs.length === 0) return draft
   const answers = reading.answers ?? []
@@ -49,7 +49,7 @@ function dropUnused(draft: ReadingDraft, reading: ChainReading): ReadingDraft {
  * 項目に同じ名前を付けるため. 位置では当てない. 空の文字列では当てず, 1 つの名前は 1 回だけ使う).
  * どちらでも, モデルが使わない列は最初から外す
  */
-export function initialDraft(reading: ChainReading, fromFile = false): ReadingDraft | null {
+export function initialDraft(reading: FileReading, fromFile = false): ReadingDraft | null {
   const shape = reading.shape
   if (!shape) return null
   const recorded = reading.recorded

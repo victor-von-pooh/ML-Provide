@@ -1,8 +1,8 @@
-import type { ChainReading } from '../api/types'
+import type { FileReading } from '../api/types'
 import { initialDraft, optionsOf } from './reading'
 
 // 気象庁が項目 (最大風速) を足して, 最高気温が右にずれた CSV
-const reading: ChainReading = {
+const reading: FileReading = {
   recorded: {
     header_row: 3,
     data_start: 6,
@@ -25,7 +25,9 @@ const reading: ChainReading = {
   },
   needs: [],
   answers: [],
-  error: '「天気」の段の読み方で読めません: 列の名前の行の左から 5 列目は「最大風速(m/s)」です。',
+  error: '列の名前の行の左から 5 列目は「最大風速(m/s)」です。',
+  part: '天気',
+  columns_known: true,
   columns: [],
   rows: 0,
   missing: [],

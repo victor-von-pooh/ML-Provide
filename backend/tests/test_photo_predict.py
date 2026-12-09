@@ -316,3 +316,39 @@ def test_top_classes_needs_probabilities() -> None:
         {"name": "dog", "probability": 0.7},
         {"name": "cat", "probability": 0.3},
     ]
+
+
+def test_image_bundle_has_no_reading(
+    tmp_path: Path, client: TestClient  # noqa: F811
+) -> None:
+    """
+    表の列を予測するが学習のデータが画像の推論パッケージは, 画面で読み方を
+    決められず (説明の readable が偽), 読めるかの確認の API も断ることを
+    確かめる関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        一時ディレクトリ
+    client: TestClient
+        クライアント
+
+    Returns
+    ----------
+    None
+    """
+    image = client.post(
+        "/api/bundles", json={"path": str(image_bundle(tmp_path))}
+    )
+    assert image.status_code == 201, image.text
+    bundle = image.json()
+    assert bundle["description"]["column_output"] is True
+    assert bundle["description"]["readable"] is False
+    photo = write_photo(tmp_path / "photo.png", "PNG")
+    refused = client.post(
+        f"/api/bundles/{bundle['id']}/reading", json={"source": str(photo)}
+    )
+    assert refused.status_code == 400
+    assert refused.json()["detail"] == (
+        "この推論パッケージは、画面で読み方を決められません。"
+    )

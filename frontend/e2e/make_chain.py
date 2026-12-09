@@ -212,6 +212,46 @@ def write_run(
     return paths
 
 
+def write_jma(path: Path, frame: pd.DataFrame) -> Path:
+    """
+    日ごとの気象の記録を, 気象庁のサイトから落とした CSV の形で書く関数
+
+    先頭に説明の行と地点の行があり, 項目名の行の後に空の行と品質情報の
+    行が続く. 項目は品質情報の列と並び, 文字コードは Shift_JIS
+
+    Parameters
+    ----------
+    path: Path
+        書くファイル
+    frame: pd.DataFrame
+        日ごとの気象の記録 (date, humidity, pressure, rain)
+
+    Returns
+    ----------
+    path: Path
+        書いたファイル
+    """
+    head = ["年月日", "平均湿度(％)", "平均湿度(％)", "平均現地気圧(hPa)",
+            "平均現地気圧(hPa)", "降水量の合計(mm)", "降水量の合計(mm)"]
+    note = ["", "", "品質情報", "", "品質情報", "", "品質情報"]
+    lines = [
+        "ダウンロードした時刻：2026/12/08 21:29:38",
+        "",
+        "," + ",".join(["東京"] * (len(head) - 1)),
+        ",".join(head),
+        "," * (len(head) - 1),
+        ",".join(note),
+    ]
+    for _, row in frame.iterrows():
+        stamp = pd.Timestamp(row["date"])
+        day = f"{stamp.year}/{stamp.month}/{stamp.day}"
+        lines.append(f"{day},{row['humidity']},8,{row['pressure']},8,"
+                     f"{row['rain']},8")
+    path.write_text("\n".join(lines) + "\n", encoding="cp932")
+
+    return path
+
+
 def main(work: Path) -> None:
     """
     段に分けた問題, 段ごとの実験, 推論するデータを作る関数
@@ -275,11 +315,14 @@ def main(work: Path) -> None:
     folder.mkdir(parents=True)
     ml_quest.save_problem(problem, folder / "problem.yaml")
 
-    # 推論するデータ (直近の 30 日) と, テストが読む場所
+    # 推論するデータ (直近の 30 日) と, 同じ日を気象庁の CSV の形で書いた
+    # もの, テストが読む場所
     source = root / "recent.csv"
     pd.read_csv(csv).tail(30).to_csv(source, index=False)
+    jma = write_jma(root / "jma.csv", pd.read_csv(csv).tail(30))
     (root / "places.json").write_text(json.dumps(
-        {**places, "source": str(source), "problem": PROBLEM_ID},
+        {**places, "source": str(source), "jma": str(jma),
+         "problem": PROBLEM_ID},
         ensure_ascii=False
     ), encoding="utf-8")
 

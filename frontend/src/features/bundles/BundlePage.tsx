@@ -1,10 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Play, Trash2, Undo2 } from 'lucide-react'
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router'
 
 import { useApi } from '../../api/client'
-import type { Bundle, Description, LinkedProblem, UncertaintySummary } from '../../api/types'
+import type {
+  Bundle,
+  Description,
+  LinkedProblem,
+  ShapeOptions,
+  UncertaintySummary,
+} from '../../api/types'
 import { PathField } from '../../components/PathPicker'
 import { Button, Card, ErrorBox, FieldError, PageHeader } from '../../components/common'
 import { describedBy } from '../../components/common-utils'
@@ -105,6 +111,7 @@ import { DecisionEditor } from '../results/DecisionEditor'
 import { RulesEditor } from '../results/RulesEditor'
 import { OutputNotices, OutputView } from './OutputView'
 import { useStage } from '../../lib/stage'
+import { ReadingPanel } from '../reading/ReadingPanel'
 import { belongsToProject } from '../../lib/bundleScope'
 import { ProblemCard } from './ProblemCard'
 import { useShortPath } from '../../lib/useShortPath'
@@ -870,6 +877,18 @@ function PredictCard({
     // 実験の記録は推論の間に変わらないので, 窓に戻るたびにたどり直さない
     staleTime: 60_000,
   })
+  // ファイルの読み方を画面で決められる推論パッケージか (サーバが説明の readable で決める. 確認の
+  // API が受け付ける範囲と同じ. 気象庁の CSV のように先頭に説明の行があるファイルを, そのまま
+  // 推論するため)
+  const readable = description.readable === true
+  // 画面で決めた読み方 (欄を閉じていれば undefined で, 学習のときの読み方のまま)
+  const [reading, setReading] = useState<{ options?: ShapeOptions; ready: boolean }>({
+    ready: true,
+  })
+  const onOptions = useCallback(
+    (options: ShapeOptions | undefined, ready: boolean) => setReading({ options, ready }),
+    [],
+  )
   const splitName = (splittable && testSplit.data?.split) || null
   const split = splitName ? (testSplit.data ?? null) : null
   // 分割を選んだ後に候補が消えたら, ファイルの欄に戻す (隠れた欄の値を送らないため. 選んだ
@@ -880,6 +899,8 @@ function PredictCard({
   const chosen = picked ?? (preferSplit && split ? 'split' : 'file')
   const mode = chosen === 'split' && !split ? 'file' : chosen
   const useSplit = mode === 'split' && splitName !== null
+  // 読み方の欄を出すのは, ファイルを推論するときだけ
+  const reads = readable && mode === 'file'
   // 目的の列の過去の値を使う回帰と予測の一式は, 何段も先まで予測できる
   const canForecast = column && !!description.forecastable
   const [ahead, setAhead] = useState(false)
@@ -997,6 +1018,7 @@ function PredictCard({
                               forecast: canForecast && ahead,
                               // 意思決定しない場合は空 (省くと一式の既定値になる)
                               decision: decision ?? {},
+                              ...(reads && reading.options ? { options: reading.options } : {}),
                             },
       ),
     onSuccess: (result) => {
@@ -1024,10 +1046,13 @@ function PredictCard({
     shortage,
     holding,
     maxOrder,
+    reads ? (reading.options ?? null) : null,
   ])
+  // 読み方を確認している間と, 決めた読み方で読めない間は押せない
   const ready =
     (noise || useSplit || (mode === 'texts' ? texts.trim() : source.trim())) &&
-    problems.length === 0
+    problems.length === 0 &&
+    (!reads || reading.ready)
   return (
     <Card title="推論する">
       <form
@@ -1175,9 +1200,14 @@ function PredictCard({
                             ? `学習のときと同じ形の日ごとの記録 (前処理に必要な元の列${demand.stock ? `、在庫の数の列 ${demand.stock}` : ''})。商品ごとに最も遅い日を発注を決める日とし、その日の販売数は必要ない。過去の販売数の列を作るため、前の日までの記録も入れる。前処理の後に欠損値のある商品と、在庫の数の読めない商品は理由を付けて飛ばす。`
                             : description.items
                               ? '学習のときと同じ 1 件の扱いをかける (撮影は同じ正規化も)。読めない件は理由を付けて飛ばす。'
-                              : '目的変数の列は有っても無くてもかまわない。学習のときと同じ読み込みで読む。'
+                              : reads
+                                ? '目的変数の列は有っても無くてもかまわない。ファイルを選ぶと、学習のときと同じ読み方で読めるかを下の欄で確認する。'
+                                : '目的変数の列は有っても無くてもかまわない。学習のときと同じ読み方で読む。'
               }
             />
+            {reads && (
+              <ReadingPanel target={{ bundle: bundle.id }} source={source} onOptions={onOptions} />
+            )}
             {splittable && !split && testSplit.data?.experiment && testSplit.data.reason && (
               <p className="mt-1 text-xs text-ink-3">
                 元のデータセットのテスト用の分割は選べない: {testSplit.data.reason}

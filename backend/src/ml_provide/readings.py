@@ -1,7 +1,8 @@
 """
 推論するファイルの読み方を見せ, 変えた読み方で読めるかを確認する API
 
-設計は docs/DESIGN.md の「15. 段に分けた問題の推論」の「ファイルの読み方」
+段をつなぐ推論と, 推論パッケージ 1 つの推論の両方で使う. 設計は
+docs/DESIGN.md の「15. 段に分けた問題の推論」の「ファイルの読み方」
 """
 from pathlib import Path
 from typing import Any, Optional
@@ -11,6 +12,9 @@ import ml_inference
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
+from ml_provide.api import USER_ERRORS, bundle_error, find_bundle
+from ml_provide.bundle_kinds import readable_bundle
+from ml_provide.cache import open_bundle
 from ml_provide.chains import chain_problem, needed_columns, part_bundles
 from ml_provide.reasons import read_input
 from ml_provide.sentences import inner
@@ -25,6 +29,13 @@ SHAPE_LINES = 15
 
 # 値の例を見せる数
 SHAPE_SAMPLES = 3
+
+
+class BundleReadingCheck(BaseModel):
+    source: Optional[str] = Field(default=None, max_length=4096)
+    # 学習のときの読み方に重ねる設定 (画面の「読み方を決める」で決めたとき.
+    # 無ければ学習のときの読み方のまま)
+    options: Optional[dict[str, Any]] = None
 
 
 class ReadingCheck(BaseModel):
@@ -183,11 +194,7 @@ def chain_reading(
     Returns
     ----------
     reading: dict[str, Any]
-        次のもの. recorded (1 段目の学習のときの表に整える設定), shape
-        (生の行と読み方の案. 表として読めなければ None), needs (ファイル
-        に要る列), answers (答え合わせに使う列), error (読めない理由. 読めれば None), columns (1 段目の
-        読み方で読んだ列の名前), rows (読んだ行の数), missing (要る列の
-        うち, 読んだ列に無いもの)
+        check_reading と同じ形 (最初の推論パッケージは 1 段目)
 
     Raises
     ----------
@@ -196,26 +203,143 @@ def chain_reading(
     """
     # 問題, 段ごとの推論パッケージ, ファイル
     _, chain = chain_problem(request, problem_id)
-    if not body.source:
+    source = source_file(body.source)
+    bundles = part_bundles(request, chain, body.bundles)
+    named: list[tuple[Optional[str], ml_inference.Bundle]] = [
+        (str(link["id"]), bundle)
+        for link, (_, bundle) in zip(chain["parts"], bundles, strict=True)
+    ]
+    reading = check_reading(
+        source, named, file_needs(chain, bundles), body.options
+    )
+
+    return reading
+
+
+@router.post("/bundles/{bundle_id}/reading")
+def bundle_reading(
+    request: Request, bundle_id: str, body: BundleReadingCheck
+) -> dict[str, Any]:
+    """
+    推論するファイルを推論パッケージ 1 つの読み方で読めるかと, 読み方の
+    案を返す関数
+
+    Parameters
+    ----------
+    request: Request
+        リクエスト
+    bundle_id: str
+        推論パッケージの id
+    body: BundleReadingCheck
+        推論するファイルと重ねる設定
+
+    Returns
+    ----------
+    reading: dict[str, Any]
+        段をつなぐ推論の chain_reading と同じ形 (needs の parts は空で,
+        part はいつも None)
+
+    Raises
+    ----------
+    HTTPException
+        無い推論パッケージは 404. ファイルが無い場合, 読めない推論
+        パッケージ, 表の列を予測する推論パッケージでない場合は 400
+    """
+    # 推論パッケージとファイル
+    entry = find_bundle(request, bundle_id)
+    try:
+        bundle = open_bundle(str(entry["path"]))
+    except (OSError, *USER_ERRORS) as error:
+        raise bundle_error(str(entry["path"]), error) from error
+    # 説明の readable と同じ推論パッケージだけ (画面の欄を出す条件)
+    if not readable_bundle(bundle):
+        raise HTTPException(
+            400, "この推論パッケージは、画面で読み方を決められません。"
+        )
+    source = source_file(body.source)
+    needs = [{"column": column, "parts": []}
+             for column in needed_columns(bundle) or []]
+    reading = check_reading(source, [(None, bundle)], needs, body.options)
+
+    return reading
+
+
+def source_file(given: Optional[str]) -> Path:
+    """
+    推論するファイルの場所を確認して返す関数
+
+    Parameters
+    ----------
+    given: Optional[str]
+        画面で選んだ場所
+
+    Returns
+    ----------
+    source: Path
+        ファイルの絶対パス
+
+    Raises
+    ----------
+    HTTPException
+        場所が空か, ファイルが無い場合は 400
+    """
+    if not given:
         raise HTTPException(400, "推論するファイルを選んでください。")
-    source = Path(body.source).expanduser().resolve()
+    source = Path(given).expanduser().resolve()
     if not source.is_file():
         raise HTTPException(400, f"{source} がありません。")
-    bundles = part_bundles(request, chain, body.bundles)
-    needs = file_needs(chain, bundles)
+
+    return source
+
+
+def check_reading(
+    source: Path, named: list[tuple[Optional[str], ml_inference.Bundle]],
+    needs: list[dict[str, Any]], options: Optional[dict[str, Any]]
+) -> dict[str, Any]:
+    """
+    推論するファイルを推論パッケージごとの読み方で読めるかと, 読み方の
+    案を返す関数
+
+    Parameters
+    ----------
+    source: Path
+        推論するファイル
+    named: list[tuple[Optional[str], ml_inference.Bundle]]
+        段の名前 (推論パッケージ 1 つなら None) と推論パッケージ (段を
+        つなぐ推論は段の順)
+    needs: list[dict[str, Any]]
+        ファイルに要る列と, その列を使う段
+    options: Optional[dict[str, Any]]
+        学習のときの読み方に重ねる設定
+
+    Returns
+    ----------
+    reading: dict[str, Any]
+        次のもの. recorded (最初の推論パッケージの学習のときの表に整える
+        設定), shape (生の行と読み方の案. 表として読めなければ None),
+        needs, answers (答え合わせに使う列), error (読めない理由の文.
+        画面が「学習のときの読み方では、」などの後につなぐので, 頭は
+        付けない. 読めれば None), part (読めなかった段の名前. 段を
+        つなぐ推論で段の読み方で読めなかったときだけ. ほかは None),
+        columns (最初の推論パッケージの読み方で読んだ列の名前), rows
+        (読んだ行の数), missing (要る列のうち, 読んだ列に無いもの),
+        columns_known (要る列が分かったか. 学習のデータの列が分からない
+        推論パッケージがあれば偽で, 列がそろうかは推論まで分からない)
+    """
 
     # 段ごとの読み方で読み, 最初に読めなかった理由と, 要る列のうち無い列
     error: Optional[str] = None
+    part: Optional[str] = None
     columns: list[str] = []
     rows = 0
     given: set[str] = set()
     lengths: set[int] = set()
-    for link, (_, bundle) in zip(chain["parts"], bundles, strict=True):
+    for name, bundle in named:
         try:
-            frame = read_input(bundle, source, body.options)
+            frame = read_input(bundle, source, options)
         except ValueError as failed:
-            error = (f"「{link['id']}」の段の読み方で読めません: "
-                     f"{inner(failed)}。")
+            error = f"{inner(failed)}。"
+            part = name
             break
         if not columns:
             columns = [str(column) for column in frame.columns]
@@ -226,21 +350,25 @@ def chain_reading(
     # 止まるので, 読めないとする
     if error is None and len(lengths) > 1:
         error = (
-            "段ごとの読み方でファイルを読むと行の数が違います。"
+            "段ごとに読んだ行の数が違います。"
             "各段の推論パッケージの読み込みの設定を確認してください。"
         )
     missing = [] if error else [
         need["column"] for need in needs if need["column"] not in given
     ]
     reading = {
-        "recorded": recorded_shape(bundles[0][1]),
+        "recorded": recorded_shape(named[0][1]),
         "shape": file_shape(source),
         "needs": needs,
-        "answers": file_answers(bundles),
+        "answers": file_answers([({}, bundle) for _, bundle in named]),
         "error": error,
+        "part": part,
         "columns": columns,
         "rows": rows,
         "missing": missing,
+        "columns_known": all(
+            needed_columns(bundle) is not None for _, bundle in named
+        ),
     }
 
     return reading

@@ -476,3 +476,45 @@ def test_reviews_only_anomaly(client: TestClient) -> None:
     ):
         assert response.status_code == 400
         assert "異常スコア" in response.json()["detail"]
+
+
+def test_anomaly_bundle_has_no_reading(
+    client: TestClient, anomaly_files: tuple[Path, Path],
+    monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    異常スコアの推論パッケージは, 画面で読み方を決められず (説明の
+    readable が偽, 確認の API は 400), 推論で読めないときの ML-Inference
+    の文も置き換えないことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    anomaly_files: tuple[Path, Path]
+        一式と新しい行の表
+    monkeypatch: pytest.MonkeyPatch
+        推論の差し替え
+
+    Returns
+    ----------
+    None
+    """
+    path, table = anomaly_files
+    bundle = register(client, path)
+    assert bundle["description"]["readable"] is False
+    refused = client.post(
+        f"/api/bundles/{bundle['id']}/reading", json={"source": str(table)}
+    )
+    assert refused.status_code == 400
+
+    # 読み込みのエラーの形でも, 原因の文を残したまま出す
+    def infer(*args: object, **kwargs: object) -> None:
+        raise ValueError(f"{table.name} を読めません (原因の文)。")
+
+    monkeypatch.setattr(ml_inference, "infer", infer)
+    failed = client.post(
+        f"/api/bundles/{bundle['id']}/predict", json={"source": str(table)}
+    )
+    assert failed.status_code == 400
+    assert failed.json()["detail"] == f"{table.name} を読めません (原因の文)。"

@@ -3,15 +3,49 @@ import clsx from 'clsx'
 import { useEffect, useId, useMemo, useState } from 'react'
 
 import { useApi } from '../../api/client'
-import type { ChainReading, ShapeOptions } from '../../api/types'
+import type { FileReading, ShapeOptions } from '../../api/types'
 import { Button, ErrorBox, Spinner } from '../../components/common'
 import { initialDraft, optionsOf, type ReadingDraft } from '../../lib/reading'
 import { useDebounced } from '../../lib/useDebounced'
 
+/**
+ * 読み方を確認する相手. 段をつなぐ推論は問題と段ごとの推論パッケージ, 推論パッケージ 1 つの推論は
+ * その推論パッケージ
+ */
+export type ReadingTarget =
+  { problem: string; bundles: Record<string, string> } | { bundle: string }
+
+/** 読み方の確認を API に聞く (options を省くと学習のときの読み方のまま) */
+function useCheck(target: ReadingTarget) {
+  const api = useApi()
+  return (file: string, options?: ShapeOptions) =>
+    'bundle' in target
+      ? api.bundleReading(target.bundle, { source: file, options })
+      : api.chainReading(target.problem, { bundles: target.bundles, source: file, options })
+}
+
+/** 列がそろうかを確認できないときに添える文 (学習のデータの列が分からない推論パッケージ) */
+const UNKNOWN_COLUMNS = 'ただし、モデルが使う列がそろっているかは、推論のときに分かります。'
+
+/**
+ * 読めない理由の文. API の理由 (頭なし) を, どの読み方で読めなかったかにつなぐ. edited は
+ * 欄で決めた読み方で確認したか. 段をつなぐ画面と推論パッケージ 1 つの画面で, 同じ文にするため
+ */
+function reasonText(reading: FileReading, edited: boolean): string {
+  const head = edited
+    ? 'この読み方では、'
+    : reading.part
+      ? `「${reading.part}」の段の学習のときの読み方では、`
+      : '学習のときの読み方では、'
+  // この欄が「読み方を決める」なので, そこへ案内する ML-EDA の文は除く
+  const reason = (reading.error ?? '').replace(/「読み方を決める」で[^。]*。/, '')
+  return `${head}${reason}`
+}
+
 /** 読めるかの結果の文 (読めない理由か, 無い列か, 読めた列と行の数) */
-function CheckNote({ reading }: { reading: ChainReading }) {
+function CheckNote({ reading, edited }: { reading: FileReading; edited: boolean }) {
   if (reading.error) {
-    return <p className="text-sm text-warning-text">{reading.error}</p>
+    return <p className="text-sm text-warning-text">{reasonText(reading, edited)}</p>
   }
   if (reading.missing.length > 0) {
     return (
@@ -21,6 +55,13 @@ function CheckNote({ reading }: { reading: ChainReading }) {
             ? `に ${reading.missing[0]} と入れてください。`
             : `には、見つけた列にあたる名前 (${reading.missing.join('、')} のどれか) を入れてください。`
         }`}
+      </p>
+    )
+  }
+  if (!reading.columns_known) {
+    return (
+      <p className="text-sm text-ink-2">
+        {`この読み方で、${reading.columns.length} 列、${reading.rows.toLocaleString()} 行を読めました。${UNKNOWN_COLUMNS}`}
       </p>
     )
   }
@@ -77,11 +118,11 @@ function ReadingEditor({
   onChange,
   check,
 }: {
-  reading: ChainReading
-  shape: NonNullable<ChainReading['shape']>
+  reading: FileReading
+  shape: NonNullable<FileReading['shape']>
   draft: ReadingDraft
   onChange: (draft: ReadingDraft) => void
-  check: { data?: ChainReading; error: Error | null; checking: boolean }
+  check: { data?: FileReading; error: Error | null; checking: boolean }
 }) {
   const id = useId()
   const needs = reading.needs.map((need) => need.column)
@@ -207,7 +248,7 @@ function ReadingEditor({
       <div role="status">
         {check.checking && <p className="text-sm text-ink-2">読み方を確認しています。</p>}
         {check.error && <ErrorBox error={check.error} live={false} />}
-        {!check.checking && check.data && <CheckNote reading={check.data} />}
+        {!check.checking && check.data && <CheckNote reading={check.data} edited />}
       </div>
     </div>
   )
@@ -218,19 +259,17 @@ function ReadingEditor({
  * 決めた読み方を onOptions で返す (閉じていれば undefined で, 学習のときの読み方のまま)
  */
 function ReadingBody({
-  problem,
-  bundles,
+  target,
   file,
   reading,
   onOptions,
 }: {
-  problem: string
-  bundles: Record<string, string>
+  target: ReadingTarget
   file: string
-  reading: ChainReading
+  reading: FileReading
   onOptions: (options: ShapeOptions | undefined, ready: boolean) => void
 }) {
-  const api = useApi()
+  const ask = useCheck(target)
   const [editing, setEditing] = useState(
     () => Boolean(reading.shape) && (reading.error != null || reading.missing.length > 0),
   )
@@ -238,8 +277,8 @@ function ReadingBody({
   const options = useMemo(() => (editing && draft ? optionsOf(draft) : undefined), [editing, draft])
   const asked = useDebounced(options, 400)
   const check = useQuery({
-    queryKey: ['chain-reading', problem, bundles, file, asked],
-    queryFn: () => api.chainReading(problem, { bundles, source: file, options: asked }),
+    queryKey: ['reading', target, file, asked],
+    queryFn: () => ask(file, asked),
     enabled: asked !== undefined,
     placeholderData: (before) => before,
   })
@@ -261,7 +300,7 @@ function ReadingBody({
       <div className="mt-2">
         {reading.error || reading.missing.length > 0 ? (
           <>
-            <CheckNote reading={reading} />
+            <CheckNote reading={reading} edited={false} />
             {!reading.shape && (
               <p className="mt-1 text-sm text-ink-2">
                 このファイルは、画面で読み方を決められません。学習のときと同じ形のファイルを選んでください。
@@ -270,7 +309,9 @@ function ReadingBody({
           </>
         ) : (
           <p className="text-sm">
-            {`学習のときと同じ読み方で読めます (${reading.rows.toLocaleString()} 行)。`}
+            {reading.columns_known
+              ? `学習のときと同じ読み方で読めます (${reading.rows.toLocaleString()} 行)。`
+              : `学習のときと同じ読み方で ${reading.rows.toLocaleString()} 行を読めました。${UNKNOWN_COLUMNS}`}
           </p>
         )}
         {reading.shape && (
@@ -281,15 +322,11 @@ function ReadingBody({
       </div>
     )
   }
-  const reason = reading.error
-    ?.replace(/^「[^」]*」の段の読み方で読めません: /, '')
-    // この欄が「読み方を決める」なので, そこへ案内する ML-EDA の文は除く
-    .replace(/「読み方を決める」で[^。]*。/, '')
   return (
     <>
-      {reason != null ? (
+      {reading.error != null ? (
         <p className="mt-2 text-sm text-ink-2">
-          {`学習のときの読み方では読めません。${reason}下の欄に、このファイルから作った読み方の案を入れました。使う列と名前を確認してから推論してください。`}
+          {`${reasonText(reading, false)}下の欄に、このファイルから作った読み方の案を入れました。列の名前の行、データの始まる行、使う列と名前を確認してください。`}
         </p>
       ) : (
         <p className="mt-2 text-sm text-ink-2">
@@ -325,21 +362,19 @@ function ReadingBody({
  * ボタンを押せないようにする (前のファイルの読み方を新しいファイルに渡さないため)
  */
 export function ReadingPanel({
-  problem,
-  bundles,
+  target,
   source,
   onOptions,
 }: {
-  problem: string
-  bundles: Record<string, string>
+  target: ReadingTarget
   source: string
   onOptions: (options: ShapeOptions | undefined, ready: boolean) => void
 }) {
-  const api = useApi()
+  const ask = useCheck(target)
   const file = useDebounced(source.trim(), 400)
   const base = useQuery({
-    queryKey: ['chain-reading', problem, bundles, file],
-    queryFn: () => api.chainReading(problem, { bundles, source: file }),
+    queryKey: ['reading', target, file],
+    queryFn: () => ask(file),
     enabled: file !== '',
   })
   // 欄の中身を出すのは, 打ち終えたファイルを確認し終えたときだけ
@@ -356,11 +391,10 @@ export function ReadingPanel({
       {pending && <Spinner label="ファイルを確認しています" />}
       {!pending && base.error && <ErrorBox error={base.error} live={false} />}
       {shown && (
-        // ファイルか段の推論パッケージが変わったら, 欄を作り直す
+        // ファイルか推論パッケージが変わったら, 欄を作り直す
         <ReadingBody
-          key={`${file}\n${JSON.stringify(bundles)}`}
-          problem={problem}
-          bundles={bundles}
+          key={`${file}\n${JSON.stringify(target)}`}
+          target={target}
           file={file}
           reading={base.data!}
           onOptions={onOptions}

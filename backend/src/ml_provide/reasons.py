@@ -72,6 +72,40 @@ def user_reason(error: Optional[BaseException]) -> Optional[str]:
     return reason
 
 
+def read_reason(error: ValueError, path: Path) -> Optional[str]:
+    """
+    ML-Inference が出す「… を読めません (…)。」という読み込みのエラーを,
+    画面に出す文にする関数
+
+    読み込み (ML-EDA) が書いた理由と直し方の文があれば, その文をそのまま
+    返す (列の名前の行が学習のときと違うなど). 中の例外が英語の文なら,
+    出さずに確認の方法を返す
+
+    Parameters
+    ----------
+    error: ValueError
+        推論か読み込みのエラー
+    path: Path
+        読んだファイル
+
+    Returns
+    ----------
+    reason: Optional[str]
+        画面に出す文 (読み込みのエラーでなければ None. 無いファイルや
+        ディレクトリのエラーは, 呼ぶ側がそのまま出す)
+    """
+    if not str(error).startswith(f"{path.name} を読めません ("):
+        return None
+    reason = user_reason(error.__cause__)
+    if reason is None:
+        reason = (
+            f"{path.name} を読めません。学習のときと同じ読み方で"
+            "読めるファイルかを確認してください。"
+        )
+
+    return reason
+
+
 def read_input(
     bundle: ml_inference.Bundle, path: Path,
     options: Optional[dict[str, Any]]
@@ -101,21 +135,13 @@ def read_input(
     ValueError
         読めない場合
     """
-    # 読めない場合は, 読み込み (ML-EDA) が書いた理由と直し方の文をそのまま
-    # 出す (列の名前の行が学習のときと違うなど). 中の例外が英語の文なら
-    # 出さずに確認の方法を添える (無い場所とディレクトリの文はそのまま)
     try:
         data = ml_inference.read_source(bundle, path, options)
     except ValueError as error:
-        if not str(error).startswith(f"{path.name} を読めません ("):
+        reason = read_reason(error, path)
+        if reason is None:
             raise
-        reason = user_reason(error.__cause__)
-        if reason is not None:
-            raise ValueError(reason) from error
-        raise ValueError(
-            f"{path.name} を読めません。推論したときの読み込みの設定で"
-            "読めるファイルかを確認してください。"
-        ) from error
+        raise ValueError(reason) from error
     frame: pd.DataFrame = data.frame.reset_index(drop=True)
 
     return frame

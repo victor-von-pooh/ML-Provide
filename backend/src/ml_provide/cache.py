@@ -13,6 +13,8 @@ from typing import Any, Optional
 
 import ml_inference
 
+from ml_provide.bundle_kinds import readable_bundle
+
 # 組み立てたモデルを覚える一式の数を変える環境変数
 MODEL_CACHE_ENV = "ML_PROVIDE_MODEL_CACHE"
 
@@ -264,8 +266,9 @@ def describe(path: str) -> tuple[dict[str, Any], bool]:
     Returns
     ----------
     description: dict[str, Any]
-        ML-Inference の describe_bundle (学習済みの重みの警告は, モデルを
-        手放した後も覚えたものを出す)
+        ML-Inference の describe_bundle に, 画面で読み方を決められるか
+        (readable) を足したもの (学習済みの重みの警告は, モデルを手放した
+        後も覚えたものを出す)
     loaded: bool
         組み立てたモデルを今覚えているか
     """
@@ -274,7 +277,8 @@ def describe(path: str) -> tuple[dict[str, Any], bool]:
     loaded = False
     if bundle is not None:
         remember_warnings(path, bundle)
-        description = ml_inference.describe_bundle(bundle)
+        description = {**ml_inference.describe_bundle(bundle),
+                       "readable": readable_bundle(bundle)}
         loaded = "model" in bundle.cache
     else:
         description = cached_description(path)
@@ -341,7 +345,9 @@ def cached_description(path: str) -> dict[str, Any]:
         description = dict(cached[2])
         return description
     bundle = ml_inference.load_bundle(path)
-    description = ml_inference.describe_bundle(bundle)
+    # 画面で読み方を決められるか (推論パッケージ 1 つの画面の欄を出すか)
+    description = {**ml_inference.describe_bundle(bundle),
+                   "readable": readable_bundle(bundle)}
     stamp = bundle_stamp(path, weights_of(bundle))
     with LOCK:
         DESCRIPTIONS[path] = (stamp, weights_of(bundle), description)

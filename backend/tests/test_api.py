@@ -900,7 +900,7 @@ def test_read_input_errors(
     with pytest.raises(ValueError) as caught:
         reasons.read_input(None, path, None)  # type: ignore[arg-type]
     assert str(caught.value) == (
-        "input.csv を読めません。推論したときの読み込みの設定で読める"
+        "input.csv を読めません。学習のときと同じ読み方で読める"
         "ファイルかを確認してください。"
     )
 
@@ -931,7 +931,7 @@ def test_read_input_errors(
         fail_with(cause)
         with pytest.raises(ValueError) as caught:
             reasons.read_input(None, path, None)  # type: ignore[arg-type]
-        assert str(caught.value).startswith("input.csv を読めません。推論")
+        assert str(caught.value).startswith("input.csv を読めません。学習のとき")
 
     # 無い場所とディレクトリの文はそのまま
     for message in (f"{path} がありません",

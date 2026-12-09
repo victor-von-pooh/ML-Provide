@@ -59,6 +59,7 @@ const BUNDLE: Bundle = {
     column_output: true,
     target_info: { kind: 'column' },
     items: null,
+    readable: true,
   } as unknown as Description,
   uses_problem: true,
 }
@@ -262,6 +263,20 @@ vi.mock('../../api/client', async () =>
       deletePolicy: (...args: unknown[]) => A.deletePolicy(...args),
       remeasure: (...args: unknown[]) => A.remeasure(...args),
       predict: (...args: unknown[]) => A.predict(...args),
+      // 学習のときと同じ読み方で読めるファイル
+      bundleReading: () =>
+        Promise.resolve({
+          recorded: {},
+          shape: null,
+          needs: [],
+          answers: [],
+          error: null,
+          columns: ['a'],
+          rows: 3,
+          missing: [],
+          part: null,
+          columns_known: true,
+        }),
       policyBatch: (...args: unknown[]) => A.policyBatch(...args),
       result: () => Promise.resolve(RESULT),
       rows: () => Promise.resolve({ total: 0, offset: 0, columns: RESULT.columns, rows: [] }),
@@ -774,6 +789,9 @@ describe('段階の物が変わったときの onProgressChange', () => {
     fireEvent.change(await screen.findByLabelText(/^推論するデータ \(学習のときと同じ列/), {
       target: { value: '/data/new.csv' },
     })
+    // 読み方を確認し終えるまでは押せない
+    expect(screen.getByRole('button', { name: '推論する' })).toBeDisabled()
+    expect(await screen.findByText('学習のときと同じ読み方で読めます (3 行)。')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '推論する' }))
     await screen.findByRole('alert')
     expect(onProgressChange).not.toHaveBeenCalled()
