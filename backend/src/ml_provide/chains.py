@@ -36,7 +36,12 @@ from ml_provide.api import (
 from ml_provide.cache import open_bundle, remember_warnings
 from ml_provide.experiments import origin_ids
 from ml_provide.problem_files import READ_ERRORS, SHAPE_ERRORS, problem_info
-from ml_provide.progress import ID_PATTERN, PROBLEM_FILE, progress_problem
+from ml_provide.progress import (
+    ID_PATTERN,
+    PROBLEM_FILE,
+    problem_bundles,
+    progress_problem,
+)
 from ml_provide.reasons import read_input, unknown_columns
 from ml_provide.result_names import part_experiment
 from ml_provide.sentences import inner
@@ -163,6 +168,62 @@ def part_choices(
     choices = (mine + others, mine[-1]["id"] if mine else None)
 
     return choices
+
+
+def result_scope(
+    request: Request, problem_id: str
+) -> tuple[set[str], dict[str, str]]:
+    """
+    問題の結果を絞り込むために, 問題の推論パッケージの識別子と, 推論
+    パッケージごとの段の名前を返す関数
+
+    Parameters
+    ----------
+    request: Request
+        リクエスト
+    problem_id: str
+        問題の識別子 (12 桁の 16 進)
+
+    Returns
+    ----------
+    scope: tuple[set[str], dict[str, str]]
+        問題の推論パッケージの識別子 (推論パッケージの一覧の `problem_id`
+        と `problem_ids` の絞り込みと同じ規則) と, 推論パッケージの識別子
+        から段の名前への対応 (段をつなぐ設定の候補のうち, `from_part` が
+        真の推論パッケージ. 2 つの段に該当するときは後の段. 段が 1 つの
+        問題と, 読めない問題では空)
+    """
+    # 方策パッケージの結果は別の一覧なので数えない
+    linked, origin, _ = problem_bundles(request, problem_id)
+    ids = {str(entry.get("id")) for entry in linked + origin}
+
+    # 段をつなぐ設定を読めない問題では, 段の名前だけを null にし, 結果の
+    # 一覧は返す
+    parts: dict[str, str] = {}
+    try:
+        problem = ml_quest.upgrade_problem(
+            progress_problem(request, problem_id)
+        )
+        chain = (
+            ml_quest.chain_of(problem) if ml_quest.is_chained(problem)
+            else None
+        )
+    except HTTPException:
+        chain = None
+    except SHAPE_ERRORS as error:
+        LOGGER.warning("段をつなぐ設定を作れません", exc_info=error)
+        chain = None
+    if chain is None:
+        return ids, parts
+    entries = get_store(request).read(quarantine=False)
+    for link in chain["parts"]:
+        choices, _ = part_choices(entries, link["project"])
+        for choice in choices:
+            if choice["from_part"]:
+                parts[choice["id"]] = str(link["id"])
+    scope = (ids, parts)
+
+    return scope
 
 
 @router.get("/chains")
