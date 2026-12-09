@@ -481,6 +481,74 @@ def test_list_results_chain(
     assert str(tmp_path) not in json.dumps(by_id[chain.json()["id"]]["chain"])
 
 
+def test_list_results_problem(
+    client: TestClient, chained: dict[str, Any], tmp_path: Path  # noqa: F811
+) -> None:
+    """
+    結果の一覧を問題で絞ると, 問題の結果だけを返し, 推論パッケージを作った
+    段の名前を part に入れることを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    chained: dict[str, Any]
+        段に分けた問題と段ごとの一式
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 段をつないだ結果と, 段の推論パッケージを単独で使った結果
+    source = tmp_path / "new.csv"
+    pd.read_csv(chained["csv"]).head(5).to_csv(source, index=False)
+    chain = client.post(f"/api/chains/{PROBLEM_ID}/predict", json={
+        "bundles": {"天気": chained["weather"], "傘": chained["umbrella"]},
+        "source": str(source),
+    })
+    assert chain.status_code == 201, chain.text
+    singles = {}
+    for key in ("weather", "umbrella", "earlier"):
+        made = client.post(
+            f"/api/bundles/{chained[key]}/predict",
+            json={"source": str(source)},
+        )
+        assert made.status_code == 201, made.text
+        singles[key] = made.json()["id"]
+
+    # 段をつないだ結果は null, 段の推論パッケージの結果はその段の名前
+    # (同じ段の前の推論パッケージも)
+    listed = client.get(
+        "/api/results", params={"problem": PROBLEM_ID}
+    ).json()
+    parts = {item["id"]: item["part"] for item in listed}
+    assert parts == {
+        chain.json()["id"]: None, singles["weather"]: "天気",
+        singles["umbrella"]: "傘", singles["earlier"]: "傘",
+    }
+    # 新しい順は絞らないときと同じ
+    every = client.get("/api/results").json()
+    assert [item["id"] for item in listed] == [
+        item["id"] for item in every if item["id"] in parts
+    ]
+    # 問題を渡さなければ part は null
+    assert all(item["part"] is None for item in every)
+
+    # 一式でも絞れる
+    narrowed = client.get("/api/results", params={
+        "problem": PROBLEM_ID, "bundle": chained["weather"]
+    }).json()
+    assert [item["id"] for item in narrowed] == [singles["weather"]]
+
+    # 別の問題の結果は返さない. 形の違う識別子は 404
+    other = client.get("/api/results", params={"problem": "fedcba987654"})
+    assert other.status_code == 200 and other.json() == []
+    wrong = client.get("/api/results", params={"problem": "../x"})
+    assert wrong.status_code == 404
+
+
 def test_predict_chain_missing(
     client: TestClient, chained: dict[str, Any], tmp_path: Path  # noqa: F811
 ) -> None:

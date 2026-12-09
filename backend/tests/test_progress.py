@@ -435,6 +435,10 @@ def test_stale_and_done(client: TestClient, tmp_path: Path) -> None:
         "detail": "最も新しい推論の結果の結論と根拠を見ます。",
         "path": "/results/r3",
     }
+    # 結果の一覧を問題で絞ると, つないだ一式の結果だけ. 段が 1 つの問題
+    # なので part は null
+    listed = client.get("/api/results", params={"problem": A}).json()
+    assert [(item["id"], item["part"]) for item in listed] == [("r3", None)]
 
     # つないだ後に別の問題で上書きされた stale
     ml_quest.save_problem(

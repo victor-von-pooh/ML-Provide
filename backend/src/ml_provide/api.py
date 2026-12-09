@@ -2956,7 +2956,8 @@ def find_result_meta(
 
 @router.get("/results")
 def list_results(
-    request: Request, bundle: Optional[str] = None
+    request: Request, bundle: Optional[str] = None,
+    problem: Optional[str] = None
 ) -> list[dict[str, Any]]:
     """
     結果の一覧を新しい順に返す関数
@@ -2967,14 +2968,35 @@ def list_results(
         リクエスト
     bundle: Optional[str] = None
         一式の id で絞る
+    problem: Optional[str] = None
+        問題の識別子で絞る (問題の推論パッケージの結果と, その問題の段を
+        つないだ結果)
 
     Returns
     ----------
     results: list[dict[str, Any]]
         結果のまとめ (表の列を除く. brief は結果の画面の頭の 3 行の要約,
         experiment_verdict は一式の元の実験の判定. job は元の実験を作った
-        ジョブの識別子. chain は段をつないだ結果の記録で, 他の結果は None)
+        ジョブの識別子. chain は段をつないだ結果の記録で, 他の結果は None.
+        part は推論パッケージを作った段の名前で, problem を渡さないときと
+        段をつないだ結果は None)
+
+    Raises
+    ----------
+    HTTPException
+        形の違う問題の識別子は 404
     """
+    # 問題の推論パッケージと段の名前 (chains はこの api を読むので, 関数の
+    # 中で読む)
+    owned: Optional[set[str]] = None
+    parts: dict[str, str] = {}
+    if problem is not None:
+        from ml_provide.chains import result_scope
+        from ml_provide.progress import ID_PATTERN
+        if not ID_PATTERN.fullmatch(problem):
+            raise HTTPException(404, f"問題 {problem} が見つかりません。")
+        owned, parts = result_scope(request, problem)
+
     # 読めない結果は飛ばす (同じ実験の判定と識別子は 1 度だけ読む. 名前の
     # 案は絞る前の全ての結果から作る)
     store = get_store(request)
@@ -2984,6 +3006,14 @@ def list_results(
     hints = title_hints(entries)
     for result_id, meta in entries:
         if bundle is not None and meta.get("bundle_id") != bundle:
+            continue
+        chain = meta.get("chain")
+        if owned is not None and not (
+            meta.get("bundle_id") in owned or (
+                isinstance(chain, dict)
+                and chain.get("problem_id") == problem
+            )
+        ):
             continue
         verdict, job = result_origin(meta, store, origins)
         results.append({
@@ -2998,7 +3028,8 @@ def list_results(
             "brief": aligned_brief(safe_brief(meta), verdict),
             "experiment_verdict": verdict,
             "job": job,
-            "chain": meta.get("chain"),
+            "chain": chain,
+            "part": None if chain else parts.get(str(meta.get("bundle_id"))),
             "title": meta.get("title") or None,
             "title_hint": hints.get(result_id),
         })
