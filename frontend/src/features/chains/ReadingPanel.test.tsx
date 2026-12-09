@@ -105,7 +105,7 @@ describe('推論するファイルの読み方', () => {
     ).toBeInTheDocument()
     expect(
       screen.getByText(
-        /見つけた列の行で「使う」に印を付け、「推論で使う名前」に、date、temp_mean のうち、/,
+        /見つけた列の行で「使う」に印を付け、「推論で使う名前」には、見つけた列にあたる名前 \(date、temp_mean のどれか\) を入れてください。/,
       ),
     ).toBeInTheDocument()
     expect(onOptions).toHaveBeenLastCalledWith(expect.anything(), false)

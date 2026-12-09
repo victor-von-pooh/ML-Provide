@@ -79,6 +79,17 @@ describe('推論するファイルの読み方の欄', () => {
     expect(optionsOf(draft).names).toEqual(['date', 'temp_mean', '最大風速(m/s)'])
   })
 
+  it('答えの列が無い新しいデータでは、名前を当てられなかった列を外さない', () => {
+    const needs = [
+      { column: 'date', parts: ['天気'] },
+      { column: 'temp_mean', parts: ['天気'] },
+    ]
+    // ラベル無しで推論するファイルには正解の列 label が無いので、答え合わせの列がそろわない
+    // (見出しの違う答えの列を黙って外すより、使わなかった列の文が出る方が害が小さい)
+    const draft = initialDraft({ ...reading, needs, answers: ['label'] })!
+    expect(optionsOf(draft).columns).toEqual([0, 1, 4])
+  })
+
   it('要る列がそろわなければ、名前を当てられなかった列を名前の付け直しの候補として残す', () => {
     const needs = [
       { column: 'date', parts: ['天気'] },
