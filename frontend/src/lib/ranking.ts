@@ -5,7 +5,7 @@ export const MAX_RANK_K = 1000
 
 /** ランキングの一式で使えない機能 (出力が利用者ごとの品物の一覧のため) */
 export const RANK_UNSUPPORTED =
-  'この推論パッケージは利用者ごとのアイテムの一覧を出すので、結論は並べた利用者の人数だけ。結論の決め方と意思決定は、数や種類を予測する推論パッケージで使うため、ここでは使えない。'
+  'この推論パッケージはユーザーごとのアイテムの一覧を出すので、結論は並べたユーザーの人数だけ。結論の決め方と意思決定は、数や種類を予測する推論パッケージで使うため、ここでは使えない。'
 
 /** ランキングの一式の画面に問題の欄が無い理由 */
 export const RANK_NO_PROBLEM =
@@ -14,7 +14,7 @@ export const RANK_NO_PROBLEM =
 /** 並べた品物の表の見出しの日本語の名前 (CSV の見出しは英字のまま) */
 export const RANK_HEADINGS: Record<string, string> = {
   index: '#',
-  user: '利用者',
+  user: 'ユーザー',
   status: '状態',
   reason: '理由',
   rank: '順位',
@@ -62,7 +62,7 @@ export function rankKProblem(text: string): string | null {
 
 /** 反応の表の列の文 (利用者 member, 品物 item_id, 反応の強さ qty) */
 export function rankColumnsText(columns: RankColumns): string {
-  const parts = [`利用者 ${columns.user}`, `アイテム ${columns.item}`]
+  const parts = [`ユーザー ${columns.user}`, `アイテム ${columns.item}`]
   if (columns.reaction) parts.push(`反応の強さ ${columns.reaction}`)
   return parts.join('、')
 }

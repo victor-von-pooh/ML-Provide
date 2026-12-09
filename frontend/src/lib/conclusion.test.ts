@@ -137,7 +137,7 @@ describe('reasonPoints', () => {
       headline: '40 件のうち 34 件を「四角」と判断した',
       verdict: 'reliable',
       reason: '当てになります。正解率は 80 % です。',
-      next: '確かめる。',
+      next: '確認する。',
       points: ['正解率は 80 %。', '基準は 35 %。'],
     } as unknown as Brief
     const points = reasonPoints(brief)

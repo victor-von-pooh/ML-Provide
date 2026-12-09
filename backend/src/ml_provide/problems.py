@@ -931,7 +931,7 @@ def guard_note(problem: dict[str, Any], handled: bool) -> Optional[str]:
         return None
     note = (
         f"ガードレール指標「{name.strip()}」は、推論の段階では数えません。"
-        "確かめるのは利用者です (確認と運用で、問題に書いた測り方で"
+        "この指標はユーザーが確認します (運用の中で、問題に書いた測り方で"
         "測ります)。"
     )
 
@@ -1159,7 +1159,7 @@ def project_link(
     except Exception as error:
         # 例外の文は問題の設定の中身を含みうるので, 型だけを残す
         LOGGER.warning("問題をつなげません: %s", type(error).__name__)
-        return {}, "問題を読めません (問題の設定か推論パッケージを確かめてください)。"
+        return {}, "問題を読めません (問題の設定か推論パッケージを確認してください)。"
 
     return {
         "problem": str(found), "problem_created": str(problem["created_at"])

@@ -31,7 +31,7 @@ describe('AutoDetails', () => {
     expect(details().open).toBe(true)
   })
 
-  it('利用者の開き閉じをコピー、エラーが続く間は開き直さない', () => {
+  it('ユーザーの開き閉じをコピー、エラーが続く間は開き直さない', () => {
     const { rerender } = render(view(false, 1))
     toggle(false)
     rerender(view(false, 2))

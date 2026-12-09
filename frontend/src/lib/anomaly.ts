@@ -1,5 +1,5 @@
 import type { AnomalyNormal, AnomalySummary, Result, TriageSummary } from '../api/types'
-import { formatNumber, formatValue } from './format'
+import { formatNumber, formatTime, formatValue } from './format'
 
 /** 度合いの決め方の日本語の名前 (ML-Inference の結論の文と同じ言葉) */
 export const SCORE_LABELS: Record<string, string> = {
@@ -81,8 +81,7 @@ export function reviewerProblem(name: string): string | null {
 /** 確かめた時刻を手元の時刻で (読めなければそのまま) */
 export function reviewedText(when: string | null | undefined): string {
   if (!when) return '-'
-  const date = new Date(when)
-  return Number.isNaN(date.getTime()) ? when : date.toLocaleString()
+  return formatTime(when)
 }
 
 /** 学習用の正常の行の度合いの分布の 1 行の文 */

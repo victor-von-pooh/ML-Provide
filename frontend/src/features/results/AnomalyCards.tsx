@@ -260,7 +260,7 @@ function ReviewCard({ result }: { result: Result }) {
           <>
             <div className="max-w-xs">
               <label htmlFor="reviewer" className="mb-1 block text-xs font-medium text-ink-2">
-                確認した人の名前 (記録に残し、このブラウザに覚える)
+                確認した人の名前 (記録に残し、このブラウザに保存する)
               </label>
               <input
                 id="reviewer"

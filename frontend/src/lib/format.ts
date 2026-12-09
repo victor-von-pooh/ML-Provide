@@ -18,6 +18,17 @@ export function formatNumber(value: unknown): string {
   return value.toLocaleString(undefined, { maximumFractionDigits: 4 })
 }
 
+// 日付と時刻の書式 (作るのが重いので 1 回だけ作る)
+const TIME_FORMAT = new Intl.DateTimeFormat('ja-JP', { dateStyle: 'short', timeStyle: 'short' })
+
+/** ISO 8601 の時刻を, 手元の日付と時刻で (読めなければそのまま) */
+export function formatTime(value: string | null | undefined): string {
+  if (!value) return ''
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return value
+  return TIME_FORMAT.format(date)
+}
+
 /** バイト数を KB, MB にする */
 export function formatBytes(value: number | null | undefined): string {
   if (value === null || value === undefined) return '-'
@@ -77,7 +88,7 @@ export const KIND_LABELS: Record<string, string> = {
   items: 'ファイルの組',
   noise: 'ノイズだけ',
   ready: '既製のモデル',
-  rank: '並べる (利用者とアイテム)',
+  rank: '並べる (ユーザーとアイテム)',
   group: 'グループ分け',
   anomaly: '異常スコア',
   uplift: '効果の見積もり',

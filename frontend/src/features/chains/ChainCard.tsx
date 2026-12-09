@@ -130,7 +130,7 @@ export function ChainCard({ result, chain }: { result: Result; chain: ResultChai
           </div>
         ) : (
           <p className="text-[15px]">
-            予測できた行がありません。下の一覧で理由を確かめてください。
+            予測できた行がありません。下の一覧で理由を確認してください。
           </p>
         ))}
       <p className="mt-3 text-sm text-ink-2">

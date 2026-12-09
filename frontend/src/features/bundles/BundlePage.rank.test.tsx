@@ -99,9 +99,11 @@ describe('ランキングの推論パッケージの画面', () => {
 
   it('番号の表と件数の既定と反応の表の列を出し、結論の決め方と意思決定の欄を出さない', async () => {
     show()
-    expect(await screen.findByText(/利用者 4 人とアイテム 6 件/)).toBeInTheDocument()
+    expect(await screen.findByText(/ユーザー 4 人とアイテム 6 件/)).toBeInTheDocument()
     expect(screen.getByText('3 件 (問題の件数)')).toBeInTheDocument()
-    expect(screen.getByText('利用者 member、アイテム item_id、反応の強さ qty')).toBeInTheDocument()
+    expect(
+      screen.getByText('ユーザー member、アイテム item_id、反応の強さ qty'),
+    ).toBeInTheDocument()
     expect(screen.getByText(/qty が 0 より大きい行を反応とする。/)).toBeInTheDocument()
     expect(screen.queryByText('モデルの入力')).not.toBeInTheDocument()
     expect(screen.queryByText('読み込み')).not.toBeInTheDocument()
@@ -117,12 +119,12 @@ describe('ランキングの推論パッケージの画面', () => {
     expect(bundleProblem).not.toHaveBeenCalled()
   })
 
-  it('書いた利用者、件数、前に反応したアイテムの表、正解の反応の表を渡して並べる', async () => {
+  it('書いたユーザー、件数、前に反応したアイテムの表、正解の反応の表を渡して並べる', async () => {
     predict.mockResolvedValue({ id: 'r1' })
     show()
     const submit = await screen.findByRole('button', { name: '並べる' })
     expect(submit).toBeDisabled()
-    fireEvent.change(screen.getByRole('textbox', { name: /^並べる利用者/ }), {
+    fireEvent.change(screen.getByRole('textbox', { name: /^並べるユーザー/ }), {
       target: { value: 'u0\n\n 007 \n' },
     })
     expect(submit).toBeEnabled()
@@ -157,11 +159,11 @@ describe('ランキングの推論パッケージの画面', () => {
     expect(await screen.findByText('結果の画面')).toBeInTheDocument()
   })
 
-  it('利用者の表のファイルで並べ、除かなければ前の反応の表を送らない', async () => {
+  it('ユーザーの表のファイルで並べ、除かなければ前の反応の表を送らない', async () => {
     predict.mockResolvedValue({ id: 'r2' })
     show()
-    fireEvent.click(await screen.findByLabelText('利用者の表のファイル'))
-    fireEvent.change(screen.getByLabelText(/^利用者の表 \(利用者の列 member/), {
+    fireEvent.click(await screen.findByLabelText('ユーザーの表のファイル'))
+    fireEvent.change(screen.getByLabelText(/^ユーザーの表 \(ユーザー列 member/), {
       target: { value: '/data/members.csv' },
     })
     fireEvent.click(screen.getByRole('button', { name: '並べる' }))

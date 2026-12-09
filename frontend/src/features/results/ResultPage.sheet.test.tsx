@@ -106,7 +106,7 @@ describe('1 枚に書き出す', () => {
         decided: '40 件のうち 7 件を選ぶ。',
         verdict: 'reliable',
         reason: '当てになります。',
-        next: '確かめる。',
+        next: '確認する。',
         points: ['正解率は 80 %。'],
       },
     } as unknown as Result
@@ -180,7 +180,7 @@ describe('1 枚に書き出す', () => {
     renderPage()
     fireEvent.click(await screen.findByRole('button', { name: '1 枚に書き出す' }))
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      '新しいタブを開けなかった。ブラウザーのポップアップの設定を確かめる。',
+      '新しいタブを開けなかった。ブラウザーのポップアップの設定を確認する。',
     )
   })
 

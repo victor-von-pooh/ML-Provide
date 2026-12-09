@@ -670,7 +670,7 @@ def predict_chain(
     if len({len(frame) for frame in frames}) > 1:
         raise HTTPException(
             400, "段ごとの読み方でファイルを読むと行の数が違います。"
-            "各段の推論パッケージの読み込みの設定を確かめてください。"
+            "各段の推論パッケージの読み込みの設定を確認してください。"
         )
     check_links(chain, bundles, frames)
     try:

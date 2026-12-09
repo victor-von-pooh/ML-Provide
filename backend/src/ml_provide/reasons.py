@@ -114,7 +114,7 @@ def read_input(
             raise ValueError(reason) from error
         raise ValueError(
             f"{path.name} を読めません。推論したときの読み込みの設定で"
-            "読めるファイルかを確かめてください。"
+            "読めるファイルかを確認してください。"
         ) from error
     frame: pd.DataFrame = data.frame.reset_index(drop=True)
 

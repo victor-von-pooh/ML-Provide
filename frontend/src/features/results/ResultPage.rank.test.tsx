@@ -108,7 +108,7 @@ vi.mock('../../api/client', async () =>
 )
 
 describe('ランキングの結果の画面', () => {
-  it('利用者ごとの上位のアイテムと点数、並べられなかった理由、Recall@K と NDCG を出す', async () => {
+  it('ユーザーごとの上位のアイテムと点数、並べられなかった理由、Recall@K と NDCG を出す', async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     render(
       <QueryClientProvider client={client}>
@@ -125,12 +125,12 @@ describe('ランキングの結果の画面', () => {
         '利用者 3 人のうち 2 人に、上位 2 件のアイテムを並べた (1 人は並べられず)',
       ),
     ).toHaveLength(2)
-    expect(screen.getByText('利用者ごとに、上位のアイテムを並べた。')).toBeInTheDocument()
+    expect(screen.getByText('各ユーザーに、上位のアイテムを並べた。')).toBeInTheDocument()
     const more = screen.getByRole('region', { name: '詳しく' })
     expect(within(more).getByText('並べ方と評価', { selector: 'summary' })).toBeInTheDocument()
-    expect(within(more).getByText('並べたアイテム (利用者 3 人)')).toBeInTheDocument()
-    expect(screen.getByText('並べた利用者')).toBeInTheDocument()
-    expect(screen.getAllByText('並べ不可の利用者')).toHaveLength(2)
+    expect(within(more).getByText('並べたアイテム (ユーザー 3 人)')).toBeInTheDocument()
+    expect(screen.getByText('並べたユーザー')).toBeInTheDocument()
+    expect(screen.getAllByText('並べ不可のユーザー')).toHaveLength(2)
     expect(screen.getByText('2 件')).toBeInTheDocument()
 
     // 評価と使った表
@@ -140,21 +140,21 @@ describe('ランキングの結果の画面', () => {
     expect(screen.getByText('0.613')).toBeInTheDocument()
     expect(screen.getByText('/data/seen.csv')).toBeInTheDocument()
     // 評価の補足の文は「。」を重ねず, 1 つの「。」で閉じる
-    const note = screen.getByText(/利用者で平均した値/)
+    const note = screen.getByText(/全員で平均した値/)
     expect(note.textContent).toContain(
-      '利用者で平均した値。前に反応したアイテムは正解から除いている。',
+      '全員で平均した値。前に反応したアイテムは正解から除いている。',
     )
     expect(note.textContent).not.toContain('。。')
     expect(screen.getByText('/data/later.csv')).toBeInTheDocument()
 
     // 表の見出しと状態は日本語で, 判断の列は出さない
     const table = await screen.findByRole('table', {
-      name: '並べたアイテム (利用者ごとの上位のアイテムと点数)',
+      name: '並べたアイテム (ユーザーごとの上位のアイテムと点数)',
     })
     const headings = within(table)
       .getAllByRole('columnheader')
       .map((cell) => cell.textContent)
-    expect(headings).toEqual(['#', '利用者', '順位', 'アイテム', '点数', '状態', '理由'])
+    expect(headings).toEqual(['#', 'ユーザー', '順位', 'アイテム', '点数', '状態', '理由'])
     const body = within(table).getAllByRole('row').slice(1)
     expect(body).toHaveLength(5)
     expect(body[2]).toHaveTextContent('007')
@@ -165,6 +165,6 @@ describe('ランキングの結果の画面', () => {
     expect(screen.queryByLabelText('判断で絞る')).not.toBeInTheDocument()
     // 結論の決め方と意思決定の欄は出さない
     expect(screen.queryByText('結論の決め方')).not.toBeInTheDocument()
-    expect(screen.getByText(/利用者ごとのアイテムの一覧を出すので/)).toBeInTheDocument()
+    expect(screen.getByText(/ユーザーごとのアイテムの一覧を出すので/)).toBeInTheDocument()
   })
 })

@@ -28,11 +28,11 @@ export function preprocessText(preprocess: ReadyPreprocess): string {
  * 警告の目印の無い記録は, 商用で使えると分かったもの (commercial) の他を警告する
  */
 export function licenseAlert(license: ReadyLicense | null | undefined): string | null {
-  if (!license) return 'ライセンスの情報がありません。使う前に配布元で確かめてください'
+  if (!license) return 'ライセンスの情報がありません。使う前に配布元で確認してください'
   const alert = license.alert ?? license.status !== 'commercial'
   if (!alert) return null
   // 文末の「。」を外してから括弧を付け, 最後に「。」で閉じる
-  const message = (license.message ?? 'ライセンスを確かめてください').replace(/。$/, '')
+  const message = (license.message ?? 'ライセンスを確認してください').replace(/。$/, '')
   return license.source ? `${message} (情報: ${license.source})。` : `${message}。`
 }
 

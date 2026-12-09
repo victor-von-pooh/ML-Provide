@@ -20,7 +20,7 @@ describe('既製のモデルの推論パッケージの文', () => {
     expect(text).toContain('[0.485, 0.456, 0.406]')
   })
 
-  it('ライセンスは警告するものだけ文を返し、情報が無ければ確かめるよう言う', () => {
+  it('ライセンスは警告するものだけ文を返し、情報が無ければ確認するよう言う', () => {
     const base = {
       license: 'apache-2.0',
       status: 'ok',
@@ -41,8 +41,8 @@ describe('既製のモデルの推論パッケージの文', () => {
     expect(licenseAlert({ ...base, alert: true, message: 'ライセンス: 不明。' })).toBe(
       'ライセンス: 不明。',
     )
-    expect(licenseAlert(null)).toMatch(/確かめて/)
-    expect(licenseAlert({ ...base, alert: null, status: 'unknown' })).toMatch(/確かめて/)
+    expect(licenseAlert(null)).toMatch(/確認して/)
+    expect(licenseAlert({ ...base, alert: null, status: 'unknown' })).toMatch(/確認して/)
     expect(licenseAlert({ ...base, alert: null, status: 'commercial' })).toBeNull()
   })
 

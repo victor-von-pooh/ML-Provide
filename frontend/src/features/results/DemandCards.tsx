@@ -112,7 +112,7 @@ export function DemandEvaluationsView({
   if (entries.length === 0)
     return (
       <p className="text-sm text-ink-2">
-        実験の評価が無いので、需要の分位点の予測と発注の数を見て確かめる。
+        実験の評価が無いので、需要の分位点の予測と発注の数を見て確認する。
       </p>
     )
   return (

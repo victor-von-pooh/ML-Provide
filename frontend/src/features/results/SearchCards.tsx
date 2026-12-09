@@ -69,7 +69,7 @@ function SearchSummaryCard({ search }: { search: SearchResultInfo }) {
           </>
         ) : (
           <div className="text-xs text-ink-2 md:col-span-2">
-            索引の写真に種類が無いので評価はない。並んだ写真と近さを見て確かめる。
+            索引の写真に種類が無いので評価はない。並んだ写真と近さを見て確認する。
           </div>
         )}
       </dl>

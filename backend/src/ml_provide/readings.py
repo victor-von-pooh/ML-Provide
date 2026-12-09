@@ -227,7 +227,7 @@ def chain_reading(
     if error is None and len(lengths) > 1:
         error = (
             "段ごとの読み方でファイルを読むと行の数が違います。"
-            "各段の推論パッケージの読み込みの設定を確かめてください。"
+            "各段の推論パッケージの読み込みの設定を確認してください。"
         )
     missing = [] if error else [
         need["column"] for need in needs if need["column"] not in given

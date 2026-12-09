@@ -11,7 +11,7 @@ import { describedBy } from '../../components/common-utils'
 import { Crumbs, FieldProblems, PageStatus } from '../../components/ui'
 import { problemIds } from '../../lib/problems'
 import { useStage } from '../../lib/stage'
-import { formatNumber, formatPercent, formatValue } from '../../lib/format'
+import { formatNumber, formatPercent, formatTime, formatValue } from '../../lib/format'
 import {
   FORM_LABELS,
   maskNames,
@@ -376,7 +376,7 @@ function RowsTable({
             <option value="">全ての行</option>
             <option value="ok">
               {ranking
-                ? '並べた利用者の行'
+                ? '並べたユーザーの行'
                 : grouped
                   ? '割り当てた行'
                   : column
@@ -385,7 +385,7 @@ function RowsTable({
             </option>
             <option value="skipped">
               {ranking
-                ? '並べ不可の利用者'
+                ? '並べ不可のユーザー'
                 : grouped
                   ? '割り当て不可の行'
                   : column
@@ -477,8 +477,8 @@ function RowsTable({
           )}
           {ranking && (
             <p className="border-b border-line px-4 py-2 text-xs text-ink-3">
-              利用者ごとに、点数の高い順のアイテムが 1 行ずつ並びます
-              (同じ点数なら番号の表で先のアイテム)。並べ不可の利用者は 1
+              各ユーザーについて、点数の高い順のアイテムが 1 行ずつ並びます
+              (同じ点数なら番号の表で先のアイテム)。並べ不可のユーザーは 1
               行で、理由を出す。表の全ての行は CSV で書き出せる。
             </p>
           )}
@@ -518,7 +518,7 @@ function RowsTable({
             <table className="w-full text-xs">
               <caption className="sr-only">
                 {ranking
-                  ? '並べたアイテム (利用者ごとの上位のアイテムと点数)'
+                  ? '並べたアイテム (ユーザーごとの上位のアイテムと点数)'
                   : grouped
                     ? 'グループに割り当てた行 (行ごとのグループと距離)'
                     : table
@@ -650,7 +650,7 @@ function RankingCard({ result }: { result: Result }) {
       <dl className="text-sm">
         <div className="grid grid-cols-[11rem_1fr] gap-2 py-1">
           <dt className="text-ink-3">並べた件数</dt>
-          <dd>利用者ごとに上位 {ranking.k} 件</dd>
+          <dd>1 人あたり上位 {ranking.k} 件</dd>
         </div>
         <div className="grid grid-cols-[11rem_1fr] gap-2 py-1">
           <dt className="text-ink-3">前に反応したアイテム</dt>
@@ -700,14 +700,14 @@ function RankingCard({ result }: { result: Result }) {
               label={`NDCG (上位 ${metrics.k} 件の正解の位置で見た並びの良さ)`}
               value={metricText(metrics.ndcg)}
             />
-            <StatTile label="数えた利用者" value={metrics.users.toLocaleString()} />
+            <StatTile label="数えたユーザー" value={metrics.users.toLocaleString()} />
           </div>
           <p className="mt-2 text-xs text-ink-3">
-            正解のある利用者ごとに、上位 {metrics.k} 件に入った正解の割合 (Recall@K)
+            ユーザー 1 人ずつ、上位 {metrics.k} 件に入った正解の割合 (Recall@K)
             と、正解の位置で重みを付けた並びの良さ (NDCG。正解を上から並べたときを 1)
-            を数え、利用者で平均した値
+            を数えて、全員で平均した値
             {ranking.seen ? '。前に反応したアイテムは正解から除いている' : ''}
-            {metrics.users === 0 ? '。正解のある利用者がいないので 0' : ''}。
+            {metrics.users === 0 ? '。正解のあるユーザーがいないので 0' : ''}。
           </p>
         </>
       )}
@@ -805,7 +805,7 @@ function FarCard({ result, onPick }: { result: Result; onPick: (group: number) =
       <p className="border-b border-line px-4 py-2 text-xs text-ink-3">
         グループごとに、学習の行{learned !== undefined ? ` ${learned.toLocaleString()} 行` : ''}
         のグループの中心までの距離の {quantileText(far.quantile)}
-        を上限にし、上限より遠い割り当てた行を数える。遠い行は学習のときに無かった種類の行かもしれないので、割り当てたグループの特徴で判断する前に確かめる。「行を見る」で、割り当てた行の表をそのグループの遠い行だけにする。
+        を上限にし、上限より遠い割り当てた行を数える。遠い行は学習のときに無かった種類の行かもしれないので、割り当てたグループの特徴で判断する前に確認する。「行を見る」で、割り当てた行の表をそのグループの遠い行だけにする。
       </p>
       {far.rows === 0 && (
         <p className="border-b border-line px-4 py-2 text-sm text-ink-2">
@@ -1066,7 +1066,7 @@ export function ResultPage() {
           : grouped
             ? '行ごとに、最も近いグループを決めた。'
             : ranking
-              ? '利用者ごとに、上位のアイテムを並べた。'
+              ? '各ユーザーに、上位のアイテムを並べた。'
               : search
                 ? 'クエリの写真ごとに、似た写真を探した。'
                 : !column
@@ -1087,7 +1087,7 @@ export function ResultPage() {
         ) : (
           <span>
             {data.forecast && '何段も先の予測 · '}
-            {data.created_at && new Date(data.created_at).toLocaleString()} ·{' '}
+            {formatTime(data.created_at)} ·{' '}
             <span className="font-mono" title={data.source ?? undefined}>
               {shortIn(data.source)}
             </span>
@@ -1129,7 +1129,7 @@ export function ResultPage() {
   const statTiles = summary && (
     <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
       <StatTile
-        label={search ? 'クエリの写真' : ranking ? '利用者' : demand ? '商品' : '行'}
+        label={search ? 'クエリの写真' : ranking ? 'ユーザー' : demand ? '商品' : '行'}
         value={summary.rows.toLocaleString()}
       />
       <StatTile
@@ -1137,7 +1137,7 @@ export function ResultPage() {
           search
             ? '並べたクエリ'
             : ranking
-              ? '並べた利用者'
+              ? '並べたユーザー'
               : grouped
                 ? '割り当てた行の数'
                 : anomaly
@@ -1159,7 +1159,7 @@ export function ResultPage() {
           search
             ? '並べ不可のクエリ'
             : ranking
-              ? '並べ不可の利用者'
+              ? '並べ不可のユーザー'
               : grouped
                 ? '割り当て不可の行の数'
                 : anomaly
@@ -1294,7 +1294,7 @@ export function ResultPage() {
   // 行の表の項目の件数 (ランキングは利用者, 検索はクエリの写真を数える)
   const rowsTotal = (summary?.rows ?? 0).toLocaleString()
   const rowsCount = ranking
-    ? `利用者 ${rowsTotal} 人`
+    ? `ユーザー ${rowsTotal} 人`
     : search
       ? `クエリ ${rowsTotal} 枚`
       : `${rowsTotal} 件`
@@ -1341,7 +1341,7 @@ export function ResultPage() {
     const opened = openSheet(
       buildSheet({
         name: data.bundle?.name ?? '結果',
-        createdAt: data.created_at ? new Date(data.created_at).toLocaleString() : '',
+        createdAt: formatTime(data.created_at),
         // 学習の評価が赤なのに「この結果: 良い」と出ると食い違うため, 学習の評価の名前でラベルを付ける
         verdictLabel:
           verdict?.level === 'bad' && brief?.verdict !== 'unreliable'
@@ -1392,7 +1392,7 @@ export function ResultPage() {
               </Button>
               {sheetBlocked && (
                 <p role="alert" className="mt-2 text-[15px] text-critical-text">
-                  新しいタブを開けなかった。ブラウザーのポップアップの設定を確かめる。
+                  新しいタブを開けなかった。ブラウザーのポップアップの設定を確認する。
                 </p>
               )}
             </div>
