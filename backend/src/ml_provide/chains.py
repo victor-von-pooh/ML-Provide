@@ -33,6 +33,7 @@ from ml_provide.api import (
     save_result,
     user_error,
 )
+from ml_provide.bundle_kinds import column_bundle
 from ml_provide.cache import open_bundle, remember_warnings
 from ml_provide.experiments import origin_ids
 from ml_provide.problem_files import READ_ERRORS, SHAPE_ERRORS, problem_info
@@ -464,10 +465,7 @@ def part_bundles(
             raise HTTPException(
                 400, f"「{name}」の段の推論パッケージを読めません: {inner(error)}。"
             ) from error
-        if not bundle.column_output or any((
-            bundle.from_anomaly, bundle.from_uplift, bundle.from_price,
-            bundle.from_demand, bundle.from_search, bundle.from_noise
-        )):
+        if not column_bundle(bundle):
             raise HTTPException(
                 400, f"「{name}」の段には、表の列を予測する推論パッケージを"
                 "選んでください。"

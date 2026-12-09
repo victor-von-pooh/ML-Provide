@@ -27,6 +27,7 @@ from ml_provide.briefs import (
     chain_ahead,
     safe_brief,
 )
+from ml_provide.bundle_kinds import readable_bundle
 from ml_provide.cache import (
     describe,
     forget,
@@ -46,7 +47,12 @@ from ml_provide.problem_files import (
 )
 from ml_provide.procedures import missing_procedure, registered
 from ml_provide.ready import FetchError, make_ready, preview_ready
-from ml_provide.reasons import read_input, row_reason, unknown_columns
+from ml_provide.reasons import (
+    read_input,
+    read_reason,
+    row_reason,
+    unknown_columns,
+)
 from ml_provide.result_names import (
     MAX_TITLE,
     chain_order,
@@ -1532,6 +1538,16 @@ def predict(
             )
             ranking = ranking_meta(bundle, result, ranked) if ranked else None
         except Exception as error:
+            # 画面で読み方を決められる推論パッケージは, 読めないファイルの
+            # 理由を読み方を決める欄と同じ文で出す (ほかの種類は, ML-Inference
+            # の原因の文を残すため置き換えない)
+            reason = read_reason(error, source) if isinstance(
+                error, ValueError
+            ) and isinstance(source, Path) and readable_bundle(
+                bundle
+            ) else None
+            if reason is not None:
+                raise HTTPException(400, reason) from error
             raise user_error(error) from error
         # 元のデータセットの分割は, 前処理で落ちた ID の列を戻す
         ids = (
@@ -3896,7 +3912,10 @@ def explain_result(request: Request, result_id: str) -> dict[str, Any]:
         except (OSError, *USER_ERRORS) as error:
             raise bundle_error(str(entry["path"]), error) from error
         try:
-            explanation = ml_inference.explain(bundle, Path(source))
+            # 画面で決めた読み方で推論した結果は, 同じ読み方で読む
+            explanation = ml_inference.explain(
+                bundle, Path(source), options=meta.get("options")
+            )
         except (OSError, *USER_ERRORS) as error:
             raise user_error(error) from error
     with RESULT_LOCK:

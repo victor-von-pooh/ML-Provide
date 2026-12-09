@@ -72,6 +72,8 @@ export interface Description {
   decision?: Decision | null
   /** 目的の列の過去の値を使う回帰と予測の一式か (何段も先まで予測できるか) */
   forecastable?: boolean
+  /** 推論パッケージ 1 つの画面で, 推論するファイルの読み方を決められるか (サーバが決める) */
+  readable?: boolean
   /** 正解の列の並び (2 つ以上なら列ごとの予測だけで, 結論の決め方と意思決定は使えない. 無い前の API は 1 つ扱い) */
   targets?: string[]
   check: RunCheck | null
@@ -1837,9 +1839,9 @@ export interface ShapeColumn {
   used: boolean
 }
 
-/** 推論するファイルを読めるかと, 読み方の案 */
-export interface ChainReading {
-  /** 1 段目の学習のときの表に整える設定 (無ければ空) */
+/** 推論するファイルを読めるかと, 読み方の案 (段をつなぐ推論と, 推論パッケージ 1 つの推論で同じ形) */
+export interface FileReading {
+  /** 1 段目 (推論パッケージ 1 つなら, その推論パッケージ) の学習のときの表に整える設定 (無ければ空) */
   recorded: ShapeOptions
   /** 生の行と読み方の案 (表として読めないファイルは null) */
   shape: {
@@ -1848,15 +1850,22 @@ export interface ChainReading {
     columns: ShapeColumn[]
     needed: boolean
   } | null
-  /** ファイルに要る列と, その列を使う段 */
+  /** ファイルに要る列と, その列を使う段 (推論パッケージ 1 つなら段は空) */
   needs: { column: string; parts: string[] }[]
   /** 推論には使わないが, 答え合わせに使う列 (段ごとの正解の列と, 正解の列を作る元の列) */
   answers: string[]
-  /** 読めない理由 (読めれば null) */
+  /**
+   * 読めない理由の文 (読めれば null). 頭は付けず, 画面が「学習のときの読み方では、」などに
+   * つないで出す
+   */
   error: string | null
-  /** 1 段目の読み方で読んだ列の名前 */
+  /** 読めなかった段の名前 (段をつなぐ推論で, 段の学習のときの読み方で読めなかったときだけ) */
+  part: string | null
+  /** 1 段目 (推論パッケージ 1 つなら, その推論パッケージ) の読み方で読んだ列の名前 */
   columns: string[]
   rows: number
   /** 要る列のうち, 読んだ列に無いもの */
   missing: string[]
+  /** 要る列が分かったか (偽なら, 列がそろうかは推論のときまで分からない) */
+  columns_known: boolean
 }

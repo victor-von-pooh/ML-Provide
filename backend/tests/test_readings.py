@@ -14,7 +14,8 @@ from ml_modelcontrol import build_model
 from test_api import client, linear_spec  # noqa: F401
 from test_chains import PROBLEM_ID, chained  # noqa: F401
 
-from ml_provide import reasons
+from ml_provide import readings, reasons
+from ml_provide.bundle_kinds import column_bundle, readable_bundle
 from ml_provide.readings import file_answers
 from ml_provide.reasons import unknown_columns
 
@@ -263,7 +264,10 @@ def test_chain_reading(
     assert first.status_code == 200, first.text
     reading = first.json()
     assert reading["recorded"] == {}
-    assert reading["error"].startswith("「天気」の段の読み方で読めません: ")
+    # 理由は頭を付けずに返し, 読めなかった段は別に返す
+    assert reading["error"].startswith("raw.csv を表として読めません。")
+    assert reading["part"] == "天気"
+    assert reading["columns_known"] is True
     assert reading["needs"] == [
         {"column": "a", "parts": ["天気"]},
         {"column": "b", "parts": ["天気"]},
@@ -283,7 +287,7 @@ def test_chain_reading(
     assert refused.json()["detail"].startswith(
         "「天気」の段でファイルを読めません: raw.csv を表として読めません。"
     )
-    assert "推論したときの読み込みの設定" not in refused.json()["detail"]
+    assert "学習のときと同じ読み方で" not in refused.json()["detail"]
 
     # 案の列に, モデルが使う名前を付けて読む. 名前が足りなければ無い列を返す
     options = {"header_row": 2, "data_start": 4, "columns": [0, 1, 3],
@@ -311,6 +315,105 @@ def test_chain_reading(
         .read_text(encoding="utf-8")
     )
     assert meta["options"] == options
+
+
+def test_bundle_reading(
+    client: TestClient, chained: dict[str, Any],  # noqa: F811
+    tmp_path: Path
+) -> None:
+    """
+    推論パッケージ 1 つの推論でも, 段をつなぐ推論と同じく, ファイルの読み
+    方の案と, 変えた読み方で読めるかを返し, 変えた読み方で推論できること
+    を確認する関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    chained: dict[str, Any]
+        段に分けた問題と段ごとの推論パッケージ
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    raw = write_chain_raw(tmp_path / "raw.csv", chained["csv"])
+    bundle_id = chained["weather"]
+    url = f"/api/bundles/{bundle_id}/reading"
+
+    # 学習のときの読み方では読めない. 理由と, ファイルから作った案を返す
+    first = client.post(url, json={"source": str(raw)})
+    assert first.status_code == 200, first.text
+    reading = first.json()
+    assert reading["recorded"] == {}
+    # 理由は段をつなぐ推論と同じく頭を付けずに返す (段は無い)
+    assert reading["error"].startswith("raw.csv を表として読めません。")
+    assert reading["part"] is None
+    assert reading["columns_known"] is True
+    assert reading["needs"] == [
+        {"column": "a", "parts": []}, {"column": "b", "parts": []},
+    ]
+    assert reading["answers"] == ["rain"]
+    suggested = reading["shape"]["options"]
+    assert suggested["header_row"] == 2 and suggested["data_start"] == 4
+
+    # 読み方を渡さずに推論すると, 読み方の欄と同じ文が画面に届く
+    # (ML-Inference の「… を読めません (…)。」の形のまま出さない)
+    refused = client.post(
+        f"/api/bundles/{bundle_id}/predict", json={"source": str(raw)}
+    )
+    assert refused.status_code == 400
+    detail = refused.json()["detail"]
+    assert detail.startswith("raw.csv を表として読めません。"), detail
+    assert "を読めません (" not in detail
+
+    # 案の列に, モデルが使う名前を付けて読む. 名前が足りなければ無い列を
+    # 返す. 重ねた読み方で読めない理由も, 頭を付けずに返す
+    options = {"header_row": 2, "data_start": 4, "columns": [0, 1],
+               "names": ["a", "値 b"], "headers": [], "header": None}
+    short = client.post(
+        url, json={"source": str(raw), "options": options}
+    ).json()
+    assert short["error"] is None and short["missing"] == ["b"]
+    broken = client.post(url, json={
+        "source": str(raw), "options": {**options, "data_start": 1000},
+    }).json()
+    assert broken["error"].startswith(
+        "raw.csv には、データの始まる行 (上から 1001 行目) より後に"
+    )
+    options["names"] = ["a", "b"]
+    fit = client.post(
+        url, json={"source": str(raw), "options": options}
+    ).json()
+    assert fit["error"] is None and fit["missing"] == []
+    assert fit["columns"] == ["a", "b"] and fit["rows"] == 40
+
+    # 変えた読み方で推論し, 結果にその読み方を残す
+    done = client.post(f"/api/bundles/{bundle_id}/predict", json={
+        "source": str(raw), "options": options,
+    })
+    assert done.status_code == 201, done.text
+    result = done.json()
+    assert result["summary"]["rows"] == 40
+    meta = yaml.safe_load(
+        (tmp_path / "home" / "results" / result["id"] / "result.yaml")
+        .read_text(encoding="utf-8")
+    )
+    assert meta["options"] == options
+
+    # 列の重要度も, 推論と同じ読み方で読んで求める
+    explained = client.post(f"/api/results/{result['id']}/explain")
+    assert explained.status_code == 200, explained.text
+    assert explained.json()["explanation"]
+
+    # 無いファイルと, 無い推論パッケージは断る
+    missing = client.post(url, json={"source": str(tmp_path / "none.csv")})
+    assert missing.status_code == 400
+    assert client.post(
+        "/api/bundles/none/reading", json={"source": str(raw)}
+    ).status_code == 404
 
 
 def test_overlay_on_recorded_reading(
@@ -413,3 +516,78 @@ def test_file_answers() -> None:
     both = bundle(["temp_mean"], [{"name": "x", "column": "rain"},
                                   {"name": "y", "column": "temp_mean"}])
     assert file_answers([({}, both)]) == ["temp_mean", "rain"]
+
+
+def test_bundle_kinds() -> None:
+    """
+    段をつなぐ推論の段に使える推論パッケージ (column_bundle) と, 画面で
+    読み方を決められる推論パッケージ (readable_bundle) の見分け方を
+    確かめる関数
+
+    Parameters
+    ----------
+    None
+
+    Returns
+    ----------
+    None
+    """
+    flags = ("from_anomaly", "from_uplift", "from_price", "from_demand",
+             "from_search", "from_noise")
+
+    def bundle(kind: Any, column: bool = True, flag: str = "") -> Any:
+        # 種類と出力の形だけを持つ推論パッケージの代わり
+        dataset = None if kind is None else SimpleNamespace(
+            info={"kind": kind}
+        )
+        return SimpleNamespace(
+            column_output=column, dataset=dataset,
+            **{name: name == flag for name in flags}
+        )
+
+    # 表と時系列の列の予測だけが, 段にも使え, 読み方も決められる
+    for kind in ("table", "timeseries"):
+        assert column_bundle(bundle(kind))
+        assert readable_bundle(bundle(kind))
+    # 画像の列の予測は段には使えるが, 表に整える設定で読まない
+    assert column_bundle(bundle("image"))
+    assert not readable_bundle(bundle("image"))
+    assert not readable_bundle(bundle(None))
+    # 列の出力でないものと, 型ごとの推論パッケージはどちらでもない
+    assert not column_bundle(bundle("table", column=False))
+    assert not readable_bundle(bundle("table", column=False))
+    for flag in flags:
+        assert not column_bundle(bundle("table", flag=flag))
+        assert not readable_bundle(bundle("table", flag=flag))
+
+
+def test_unknown_columns_are_not_checked(
+    client: TestClient, chained: dict[str, Any],  # noqa: F811
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    学習のデータの列が分からない推論パッケージでは, 列がそろうかを確認
+    できないことを columns_known で返すことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    chained: dict[str, Any]
+        段に分けた問題と段ごとの推論パッケージ
+    tmp_path: Path
+        一時ディレクトリ
+    monkeypatch: pytest.MonkeyPatch
+        要る列の差し替え
+
+    Returns
+    ----------
+    None
+    """
+    monkeypatch.setattr(readings, "needed_columns", lambda bundle: None)
+    reading = client.post(
+        f"/api/bundles/{chained['weather']}/reading",
+        json={"source": str(chained["csv"])},
+    ).json()
+    assert reading["error"] is None and reading["missing"] == []
+    assert reading["needs"] == [] and reading["columns_known"] is False

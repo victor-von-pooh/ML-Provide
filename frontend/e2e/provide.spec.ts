@@ -2191,6 +2191,68 @@ test('条件を変えた段をつないだ結果に名前を付けて、答え�
   ).toHaveCount(0)
 })
 
+// 気象庁のサイトから落とした CSV (先頭に説明の行があり, Shift_JIS) をそのまま入れても, 推論
+// パッケージ 1 つの画面で読み方を決めて推論できる (e2e/make_chain.py が作った天気の段の実験と,
+// 同じ日を気象庁の形で書いたファイル)
+test('推論パッケージ 1 つの画面でも、気象庁の CSV の読み方を決めて推論する', async ({ page }) => {
+  const places = JSON.parse(
+    fs.readFileSync(path.resolve(import.meta.dirname, '.work', 'chain', 'places.json'), 'utf-8'),
+  ) as Record<string, { dataset: string; spec: string; weights: string } | string>
+  const place = places.weather as { dataset: string; spec: string; weights: string }
+  const created = await page.request.post('/api/bundles/create', {
+    data: {
+      name: '天気_気象庁の形',
+      spec: place.spec,
+      dataset: place.dataset,
+      weights: place.weights,
+    },
+  })
+  expect(created.status(), await created.text()).toBe(201)
+  const id = String((await created.json()).id)
+  let resultId = ''
+  try {
+    await page.goto(`/bundles/${id}`)
+    await page.getByLabel(/^推論するデータ/).fill(String(places.jma))
+
+    // 学習のときの読み方では読めないので, 理由と, ファイルから作った案を入れた欄を出す
+    const panel = page
+      .locator('div', { has: page.getByRole('heading', { name: '読み方を決める' }) })
+      .last()
+    await expect(
+      panel.getByText(/^学習のときの読み方では、jma\.csv を表として読めません。/),
+    ).toBeVisible({
+      timeout: 30_000,
+    })
+    await expect(panel.getByText(/読み方で読めません: /)).toHaveCount(0)
+    await expect(panel.getByLabel('列の名前の行')).toHaveValue('4')
+    await expect(panel.getByLabel('データの始まる行')).toHaveValue('7')
+    await expect(panel.getByText(/ファイルに無い列があります: /)).toBeVisible()
+    const run = page.getByRole('button', { name: '推論する' })
+    await expect(run).toBeDisabled()
+
+    // ファイルの列に, モデルが使う名前を付ける
+    const name = (position: number, header: string) =>
+      panel.getByLabel(`左から ${position} 列目 (${header}) の推論で使う名前`)
+    await name(1, '年月日').fill('date')
+    await name(2, '平均湿度(％)').fill('humidity')
+    await name(4, '平均現地気圧(hPa)').fill('pressure')
+    await name(6, '降水量の合計(mm)').fill('rain')
+    await expect(panel.getByText('この読み方で、4 列、30 行を読めます。')).toBeVisible({
+      timeout: 30_000,
+    })
+
+    // 決めた読み方で推論し, 結果の画面へ移る
+    await expect(run).toBeEnabled()
+    await run.click()
+    await expect(page).toHaveURL(/\/results\/[^/]+$/, { timeout: 30_000 })
+    resultId = page.url().split('/').pop() ?? ''
+    await expect(page.getByText(/^30 件の値を予測した。/)).toBeVisible({ timeout: 30_000 })
+  } finally {
+    if (resultId) await page.request.delete(`/api/results/${resultId}`)
+    await page.request.delete(`/api/bundles/${id}`)
+  }
+})
+
 test('段をつないで 3 日後を答えた結果で, 日付ごとの表の実際の列が上の答え合わせの数とそろう', async ({
   page,
 }) => {

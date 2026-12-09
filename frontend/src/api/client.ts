@@ -10,7 +10,7 @@ import type {
   BundleCreateBody,
   Chain,
   ChainDetail,
-  ChainReading,
+  FileReading,
   ChainSummary,
   Comparison,
   DatasetDescription,
@@ -158,10 +158,13 @@ export function createApi(base: string, problemBase?: string) {
       problem: string,
       body: { bundles: Record<string, string>; source: string; options?: ShapeOptions },
     ) =>
-      request<ChainReading>(
+      request<FileReading>(
         `${base}/chains/${encodeURIComponent(problem)}/reading`,
         json('POST', body),
       ),
+    /** 推論するファイルを推論パッケージ 1 つの読み方 (と重ねる読み方) で読めるかと, 読み方の案 */
+    bundleReading: (id: string, body: { source: string; options?: ShapeOptions }) =>
+      request<FileReading>(`${base}/bundles/${encodeURIComponent(id)}/reading`, json('POST', body)),
     /** 段をつないだ結果の最終の答えと途中の段の表 */
     resultChain: (id: string) => request<ChainDetail>(`${base}/results/${id}/chain`),
     /** 実験から登録した一式の, 元のデータセットのテスト用の分割 */
@@ -178,6 +181,8 @@ export function createApi(base: string, problemBase?: string) {
         seed?: number
         rules?: Rules
         forecast?: boolean
+        /** 画面で決めた読み方 (学習のときの読み方に重ねる. 省くと学習のときの読み方のまま) */
+        options?: ShapeOptions
         /** 効果の一式は効果の上位から配る判断, 値段の一式は値段の判断, 需要の一式は発注の判断 */
         decision?:
           | Decision

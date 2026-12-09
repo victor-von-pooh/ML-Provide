@@ -11,7 +11,7 @@ import { Crumbs, PageStatus } from '../../components/ui'
 import { inputsText } from '../../lib/chain'
 import { useStage } from '../../lib/stage'
 import { CompareResultsCard, MAX_COMPARE } from '../results/CompareResultsCard'
-import { ReadingPanel } from './ReadingPanel'
+import { ReadingPanel } from '../reading/ReadingPanel'
 
 /** 1 つの段の推論パッケージを選ぶ欄 */
 function PartCard({
@@ -132,7 +132,11 @@ function ChainForm({ chain }: { chain: Chain }) {
           pickFiles
         />
         {missing.length === 0 && (
-          <ReadingPanel problem={chain.id} bundles={chosen} source={source} onOptions={onOptions} />
+          <ReadingPanel
+            target={{ problem: chain.id, bundles: chosen }}
+            source={source}
+            onOptions={onOptions}
+          />
         )}
         {missing.length > 0 && (
           <p className="mt-2 text-xs text-ink-3">
