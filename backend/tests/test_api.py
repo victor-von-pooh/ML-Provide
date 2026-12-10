@@ -1021,6 +1021,12 @@ def test_decision_flow(client: TestClient) -> None:
     ).json()
     assert result["decision"]["summary"]["acting"] == 10
     assert result["has_target"] is True
+    # まとめて振り分ける課題は, 結論が推論した全ての行の集計のまま (最新の
+    # 答えを足さない). 価値を列の名前で書いたので, 境目は行ごとに変わり
+    # 決まらない (ML-Quest の decision_threshold が None)
+    assert result["conclusion_scope"] is None
+    assert "latest" not in result["brief"]
+    assert result["decision_threshold"] is None
     rows = client.get(f"/api/results/{result['id']}/rows?limit=5").json()
     assert "action" in rows["columns"] and "gain_if_acted" in rows["columns"]
 
@@ -1032,6 +1038,9 @@ def test_decision_flow(client: TestClient) -> None:
     again = client.post(f"/api/results/{result['id']}/decide",
                         json={"decision": triage}).json()
     assert again["decision"]["decision"]["type"] == "triage"
+    # 振り分けの境目は 1 / (9 + 1) 以上
+    assert again["decision_threshold"]["value"] == pytest.approx(0.1)
+    assert again["decision_threshold"]["inclusive"] is True
     assert again["backtest"] is None
     # 振り分けの列だけが残り, 選ぶ型の列は消える
     columns = client.get(

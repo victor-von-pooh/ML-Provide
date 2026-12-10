@@ -1633,6 +1633,44 @@ def chain_brief(
     return found
 
 
+def latest_brief(
+    brief: dict[str, Any], latest: Optional[dict[str, Any]]
+) -> dict[str, Any]:
+    """
+    結論の型が latest の結果の要約を, 最新の行の答えから始める関数
+
+    推論した全ての行の集計 (「14 日のうち 4 日に傘を持っていく」) は理由の
+    箇条の先頭に回す. 答え合わせの文 (answer_check) はそのまま
+
+    Parameters
+    ----------
+    brief: dict[str, Any]
+        要約
+    latest: Optional[dict[str, Any]]
+        最新の行の答え (ml_provide.latest の latest_of. 無ければ None)
+
+    Returns
+    ----------
+    brief: dict[str, Any]
+        decided, headline, headline_note を最新の答えにし, latest を足した
+        要約 (latest が無ければ元のまま)
+    """
+    if latest is None:
+        return brief
+    points = list(brief.get("points") or [])
+    decided = str(brief.get("decided") or "").strip()
+    if decided:
+        points.insert(0, f"推論した全体では、{decided}")
+    found = {
+        **brief,
+        "decided": f"{latest['text']}。", "headline": latest["text"],
+        "headline_note": latest["note"], "points": points[:3],
+        "latest": latest,
+    }
+
+    return found
+
+
 def ahead_check_lines(
     meta: dict[str, Any], check: dict[str, Any], ahead: dict[str, Any],
     unit: str

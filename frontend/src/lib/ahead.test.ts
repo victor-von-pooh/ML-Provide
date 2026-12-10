@@ -8,6 +8,7 @@ import {
   outcomeCounts,
   percentApart,
   triageRuleText,
+  triageThreshold,
 } from './ahead'
 
 const tally: AheadTally = {
@@ -74,8 +75,22 @@ describe('答え合わせの文', () => {
       sentences: [],
       notes: [],
     } as unknown as DecisionResult
-    expect(triageRuleText(decision, aheadWords({ problem_terms: null }), 0.3)).toBe(
+    const threshold = {
+      type: 'triage',
+      measure: 'probability',
+      value: 1 / 6,
+      inclusive: true,
+      name: '回す確率のしきい値',
+    } as const
+    expect(triageRuleText(decision, threshold, aheadWords({ problem_terms: null }), 0.3)).toBe(
       '見逃しの損と空振りの損から、行ごとに決めた。',
+    )
+    // 上限が無ければ, backend が返した境目を出す (画面で式を持たない)
+    const open = { ...decision, decision: { ...decision.decision, capacity: null } }
+    expect(triageThreshold(open, threshold)).toBe(1 / 6)
+    expect(triageThreshold(open, null)).toBeNull()
+    expect(triageRuleText(open, threshold, aheadWords({ problem_terms: null }), 0.3)).toContain(
+      '確率が 16.7% 以上なら回すと決めた。',
     )
   })
 })

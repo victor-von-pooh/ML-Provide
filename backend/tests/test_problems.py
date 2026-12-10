@@ -8,7 +8,7 @@ import pytest
 import yaml
 from fastapi.testclient import TestClient
 from ml_quest import TARGET_KINDS, example_problem
-from samples import FORECAST_SAMPLE
+from samples import CLASSIFICATION_SAMPLE, FORECAST_SAMPLE
 from test_api import write_project
 
 from ml_provide.app import create_app
@@ -1164,6 +1164,61 @@ def test_terms_from_problem(client: TestClient, tmp_path: Path) -> None:
     assert info["pain"] == problem["issue"]["pain"]
     assert info["id"] is None
     assert reread["problem_info"] == info
+    # 店ごとに先を予測する問題は最新の答えの型で, 結論の頭は店ごとの最も
+    # 新しい日の答え (推論した全体の集計は理由の箇条の先頭に回す)
+    scope = made.json()["conclusion_scope"]
+    assert scope["scope"] == "latest" and scope["series_by"] == ["shop"]
+    latest = made.json()["brief"]["latest"]
+    assert {row["series"]["shop"] for row in latest["rows"]} == {
+        "駅前店", "郊外店"
+    }
+    assert all(row["answer"].endswith("足す") for row in latest["rows"])
+    assert made.json()["brief"]["headline"] == (
+        f"{latest['time']} は 2 品のうち 2 品を発注する"
+    )
+    assert latest["note"] == (
+        "推論した行のうち、shop ごとに最も新しい行の答え (2 件)。"
+    )
+    assert made.json()["brief"]["points"][0].startswith("推論した全体では、")
+
+
+def test_batch_scope(client: TestClient, tmp_path: Path) -> None:
+    """
+    まとめて振り分ける課題 (解約の引き止め) では, 結論の型が batch で, 結論の
+    頭が推論した全ての行の集計のままであることを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 解約の見本の一式を, 引き止めの問題の設定を持つプロジェクトに写してつなぐ
+    added = client.post("/api/samples").json()
+    churn = next(b for b in added if "解約" in b["name"])
+    project = tmp_path / "churn"
+    ml_quest.save_problem(example_problem(CLASSIFICATION_SAMPLE), project)
+    place = project / "experiments" / "run" / "bundle"
+    shutil.copytree(churn["path"], place)
+    bundle = client.post("/api/bundles", json={"path": str(place)}).json()
+    linked = client.put(f"/api/bundles/{bundle['id']}/problem",
+                        json={"path": str(project / "problem.yaml")})
+    assert linked.status_code == 200, linked.text
+    made = client.post(f"/api/bundles/{bundle['id']}/predict", json={
+        "source": churn["sample_past"],
+        "decision": churn["description"]["decision"],
+    })
+    assert made.status_code == 201, made.text
+    view = made.json()
+    assert view["conclusion_scope"]["scope"] == "batch"
+    assert "latest" not in view["brief"]
+    listed = client.get("/api/results").json()
+    assert [item["brief"] for item in listed] == [view["brief"]]
 
 
 def test_problem_info_unreadable(client: TestClient, tmp_path: Path) -> None:

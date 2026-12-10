@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useId, useRef, useState } from 'react'
 
 import { useApi } from '../../api/client'
-import type { Decision, DecisionResult } from '../../api/types'
+import type { Decision, TrialResult } from '../../api/types'
 import { Button, Dialog, ErrorBox } from '../../components/common'
 import { formatNumber } from '../../lib/format'
 import { useStage } from '../../lib/stage'
@@ -65,7 +65,7 @@ export function TrialCard({
   decision: Decision
   fields: TrialField[]
   /** 試した結論 (動かす前に戻したら null) */
-  onTrial: (decided: DecisionResult | null) => void
+  onTrial: (tried: TrialResult | null) => void
   /** 結果がつないでいる保存場所の問題の識別子 (無ければ反映しない) */
   problemId?: string | null
 }) {
@@ -117,7 +117,7 @@ export function TrialCard({
           if (latest.current !== mine) return
           setPending(false)
           setError(null)
-          onTrial(trial.decision)
+          onTrial(trial)
         },
         (failure: unknown) => {
           if (latest.current !== mine) return

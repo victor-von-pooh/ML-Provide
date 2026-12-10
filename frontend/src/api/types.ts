@@ -1190,6 +1190,54 @@ export interface Brief {
   headline_note?: string | null
   /** 段をつないだ結果の答え合わせの当たり, 見逃し, 空振りの数の 1 文 (数えていなければ無い) */
   answer_check?: string
+  /**
+   * 結論の型が最新の答え (`latest`) の結果の, 最新の行の答え. このとき decided と headline は
+   * 最新の答えの文で, 推論した全体の集計は points の先頭にある. 他の結果は無い
+   */
+  latest?: LatestAnswer | null
+}
+
+/** 最新の行 (系列があれば系列ごと) の答え */
+export interface LatestAnswer {
+  /** 最も新しい時刻 (0 時ちょうどなら日付だけ) */
+  time: string | null
+  /** 1 行なら答え (傘を持っていく など). 系列が複数なら null */
+  answer: string | null
+  /** 結論の頭の 1 文 (句点なし. 例「2026-12-12 は傘を持っていく」) */
+  text: string
+  /** 補足の 1 文 */
+  note: string
+  /** 系列ごとの最新の行の答え */
+  rows: { time: string | null; series: Record<string, string>; answer: string | null }[]
+}
+
+/** 行動するかを決める境目 (ML-Quest の decision_threshold) */
+export interface DecisionThreshold {
+  type: string
+  /** 境目と比べる値 (probability は当たりの確率, uplift は確率の差, quantile は分位点の水準) */
+  measure: 'probability' | 'uplift' | 'quantile'
+  value: number
+  /** 境目と同じ値で行動するか (分位点の水準は null) */
+  inclusive: boolean | null
+  name: string
+}
+
+/** 結論の型 (ML-Quest の conclusion_scope) */
+export interface ConclusionScope {
+  scope: 'latest' | 'batch'
+  name: string
+  time_column: string | null
+  series_by: string[]
+  part: number | null
+}
+
+/** 前提を変えて試した結論 */
+export interface TrialResult {
+  decision: DecisionResult
+  /** 試した決め方の境目 (決まらなければ null. 無い前の API は無い) */
+  threshold?: DecisionThreshold | null
+  /** 結論の型が最新の答えなら, 試した決め方での最新の行の答え (他は null) */
+  latest?: LatestAnswer | null
 }
 
 /** 推論の結果のまとめ */
@@ -1229,7 +1277,17 @@ export interface Result {
    * 結果の画面の「この問題」に出す, 推論したときにつないだ問題の識別子 (保存場所の外の問題は
    * null), 名前, 課題の 1 文 (無ければ null). つないでいないか, 前に保存した結果は null
    */
-  problem_info?: { id: string | null; name: string; pain: string | null } | null
+  problem_info?: {
+    id: string | null
+    name: string
+    pain: string | null
+    /** 決めること (`action.what`. 無いか前に保存した結果は null か無い) */
+    what?: string | null
+  } | null
+  /** 推論したときにつないだ問題の結論の型 (つないでいないか, 前に保存した結果は null か無い) */
+  conclusion_scope?: ConclusionScope | null
+  /** 今の意思決定の境目 (ML-Quest の decision_threshold. 決まらなければ null) */
+  decision_threshold?: DecisionThreshold | null
   /** 過去のデータでのたどり直し */
   backtest?: Backtest | null
   /** 入力に目的の列があったか (たどり直せるか) */

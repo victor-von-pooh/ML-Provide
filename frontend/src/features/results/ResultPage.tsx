@@ -5,7 +5,7 @@ import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 
 import { useApi } from '../../api/client'
-import type { Counts, DecisionResult, Result } from '../../api/types'
+import type { Counts, Result, TrialResult } from '../../api/types'
 import { Button, Card, ErrorBox, PageHeader, Spinner, StatTile } from '../../components/common'
 import { describedBy } from '../../components/common-utils'
 import { Crumbs, FieldProblems, PageStatus } from '../../components/ui'
@@ -944,7 +944,7 @@ export function ResultPage() {
   // 元の実験の判定が赤でも, 承知の上で結論を見ることにした結果 (別の結果に移ったら戻す)
   const [shown, setShown] = useState(false)
   // 前提を変えて試した結論 (どの決め方に対する試しなのかを添える. 決め直して決め方が替われば捨てる)
-  const [trial, setTrial] = useState<{ base: string; decided: DecisionResult } | null>(null)
+  const [trial, setTrial] = useState<{ base: string; tried: TrialResult } | null>(null)
   // 1 枚の書き出しを開けなかったか (ポップアップの阻止)
   const [sheetBlocked, setSheetBlocked] = useState(false)
   const [artifactOf, setArtifactOf] = useState(id)
@@ -1264,17 +1264,24 @@ export function ResultPage() {
   }
   // 前提を変えて試した結論 (今の決め方に対する試しだけ使う)
   const baseKey = JSON.stringify(data.decision?.decision ?? null)
-  const tried = trial && trial.base === baseKey ? trial.decided : null
+  const trialOf = trial && trial.base === baseKey ? trial.tried : null
+  const tried = trialOf?.decision ?? null
+  // 結論の型が最新の答えなら, 結論の頭は最新の行の答え (試している間は試した決め方での答え)
+  const latest = trialOf ? (trialOf.latest ?? null) : (brief?.latest ?? null)
   // 正解の列が複数の結果は, 予測した列を並べる (要約の平均は最初の列だけの値のため)
   const targets = bundle.data?.description?.targets ?? []
   const sentence = multi
     ? `${(summary?.predicted ?? 0).toLocaleString()} 件で、${targets.join('、')}を予測した`
-    : (conclusionSentence(tried ?? data.decision, brief, data.problem_terms) ??
-      data.sentences[0] ??
-      null)
+    : latest
+      ? latest.text
+      : (conclusionSentence(tried ?? data.decision, brief, data.problem_terms) ??
+        data.sentences[0] ??
+        null)
   const note = multi
     ? '列ごとの予測は「詳しく」の表にある。'
-    : conclusionNote(tried ?? data.decision, brief)
+    : latest
+      ? latest.note
+      : conclusionNote(tried ?? data.decision, brief)
   // 前提のカードは, 意思決定を選べる結果 (2 つの種類の分類と, 量) か, 意思決定のある結果だけ
   const openDecision = () => {
     const more = document.getElementById('more-decision')
@@ -1342,7 +1349,9 @@ export function ResultPage() {
     const red = verdict?.level === 'bad' || brief?.verdict === 'unreliable'
     const opened = openSheet(
       buildSheet({
-        name: data.bundle?.name ?? '結果',
+        // 題は問題の名前と決めること (人に見せる 1 枚で, 何の結論かが分かるように)
+        name: data.problem_info?.name ?? data.bundle?.name ?? '結果',
+        what: data.problem_info?.what ?? null,
         createdAt: formatTime(data.created_at),
         // 学習の評価が赤なのに「この結果: 良い」と出ると食い違うため, 学習の評価の名前でラベルを付ける
         verdictLabel:
@@ -1412,7 +1421,7 @@ export function ResultPage() {
               decision={data.decision.decision}
               fields={trialSet}
               problemId={data.problem_info?.id}
-              onTrial={(decided) => setTrial(decided ? { base: baseKey, decided } : null)}
+              onTrial={(tried) => setTrial(tried ? { base: baseKey, tried } : null)}
             />
           )}
           {!data.decision && data.problem_guard && <GuardPendingCard guard={data.problem_guard} />}

@@ -14,6 +14,7 @@ import numpy as np
 import pandas as pd
 import yaml
 from fastapi import APIRouter, HTTPException, Request
+from ml_quest.apply import conclusion_scope
 from pydantic import BaseModel, Field
 
 from ml_provide.aheads import (
@@ -848,6 +849,8 @@ def predict_chain(
             "chain": meta, "ahead": rule,
             "problem_terms": final_terms(problem, chain),
             "problem_info": problem_info(problem, problem_id),
+            # 結論の型は問題の全体で決める (段のコピーでなく)
+            "conclusion_scope": conclusion_scope(problem),
         },
     )
     # 途中の段の表と, 前の段で予測できなかった行を除いた意思決定 (失敗した

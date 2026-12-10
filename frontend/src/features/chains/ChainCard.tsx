@@ -104,8 +104,10 @@ export function ChainCard({ result, chain }: { result: Result; chain: ResultChai
   // 低くても行動するので, クラスを並べると答えと食い違って読めるため)
   const words = aheadWords(result)
   const chanced = answers.some((answer) => answer.chance != null)
-  const threshold = chanced ? triageThreshold(result.decision) : null
-  const rule = chanced ? triageRuleText(result.decision, words, latest?.chance ?? null) : null
+  const threshold = chanced ? triageThreshold(result.decision, result.decision_threshold) : null
+  const rule = chanced
+    ? triageRuleText(result.decision, result.decision_threshold, words, latest?.chance ?? null)
+    : null
   // 量を決める型だけ, 一覧に最終の答えを決める段の予測の値を「<列>の予測」で並べる. 分類の
   // クラスの値 (「0」など) は問題の言葉にできず, 行動の隣に並ぶとどちらが答えか分からなくなる
   const amount = decided && result.decision?.decision.type === 'quantity'

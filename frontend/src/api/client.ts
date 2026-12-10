@@ -15,7 +15,6 @@ import type {
   Comparison,
   DatasetDescription,
   Decision,
-  DecisionResult,
   ExperimentList,
   Judgment,
   Listing,
@@ -43,6 +42,7 @@ import type {
   StageProgress,
   TestSplit,
   TreatedRows,
+  TrialResult,
 } from './types'
 
 /** API がエラーを返したときの例外 */
@@ -255,10 +255,7 @@ export function createApi(base: string, problemBase?: string) {
         json('PUT', { id: 'action.decision', value }),
       ),
     decideTrial: (id: string, decision: Decision) =>
-      request<{ decision: DecisionResult }>(
-        `${base}/results/${id}/decide-trial`,
-        json('POST', { decision }),
-      ),
+      request<TrialResult>(`${base}/results/${id}/decide-trial`, json('POST', { decision })),
     backtest: (id: string) => request<Result>(`${base}/results/${id}/backtest`, json('POST', {})),
     remeasure: (id: string, write: boolean, horizon?: number, time?: string, groups?: string) =>
       request<Remeasure>(

@@ -1,0 +1,379 @@
+"""
+結論の型 (ML-Quest の conclusion_scope) に従って, 最新の行の答えを作る
+モジュール
+
+結論の型が latest (最新の答え) の結果は, 結論の頭を最新の行の答えにする.
+設計は docs/DESIGN.md の「結論の型と最新の答え」
+"""
+import logging
+from pathlib import Path
+from typing import Any, Optional, cast
+
+import pandas as pd
+from ml_quest.apply import conclusion_scope, decision_threshold
+
+from ml_provide.api import read_frame
+from ml_provide.briefs import (
+    count_text,
+    decision_headline,
+    latest_brief,
+    mapping,
+)
+from ml_provide.chains import CHAIN_DIR, action_text, read_table
+
+LOGGER = logging.getLogger(__name__)
+
+# 最新の行の答えとして返す行の数の上限 (系列ごとの最新の行)
+MAX_LATEST = 50
+
+# 時刻の文字の, 0 時ちょうどの時刻の部分 (日付だけを書くため)
+MIDNIGHT = (" 00:00:00", "T00:00:00")
+
+
+def scope_of(problem: Any) -> Optional[dict[str, Any]]:
+    """
+    問題の設定から結論の型を返す関数 (決められなければ None)
+
+    Parameters
+    ----------
+    problem: Any
+        問題の設定 (段に分けた問題は全体)
+
+    Returns
+    ----------
+    scope: Optional[dict[str, Any]]
+        ML-Quest の conclusion_scope の値 (scope, name, time_column,
+        series_by, part). 問題が崩れているなどで決められなければ None
+    """
+    try:
+        scope: Optional[dict[str, Any]] = conclusion_scope(problem)
+    except (KeyError, TypeError, ValueError, AttributeError):
+        LOGGER.warning("結論の型を決められません")
+        scope = None
+
+    return scope
+
+
+def threshold_of(decided: Any) -> Optional[dict[str, Any]]:
+    """
+    結果の意思決定から, 行動するかを決める境目を返す関数
+
+    式は画面に持たせず, ML-Quest の decision_threshold を呼ぶ (学習・評価の
+    段階と同じ境目にするため)
+
+    Parameters
+    ----------
+    decided: Any
+        結果の decision (意思決定の結果. decision に決め方を持つ)
+
+    Returns
+    ----------
+    threshold: Optional[dict[str, Any]]
+        decision_threshold の値 (境目が決まらなければ None)
+    """
+    rules = mapping(decided).get("decision")
+    try:
+        threshold: Optional[dict[str, Any]] = decision_threshold(rules)
+    except (KeyError, TypeError, ValueError, ArithmeticError):
+        threshold = None
+
+    return threshold
+
+
+def time_text(value: Any) -> Optional[str]:
+    """
+    時刻の値を, 結論の文に書く文字にする関数
+
+    Parameters
+    ----------
+    value: Any
+        時刻の列の値
+
+    Returns
+    ----------
+    text: Optional[str]
+        0 時ちょうどなら日付だけにした文字 (空か欠損なら None)
+    """
+    if value is None or (isinstance(value, float) and pd.isna(value)):
+        return None
+    text = str(value).strip()
+    if text.lower() in ("", "nan", "nat", "none", "<na>"):
+        return None
+    for tail in MIDNIGHT:
+        if text.endswith(tail):
+            text = text[: -len(tail)]
+
+    return text
+
+
+def chain_times(place: Path, meta: dict[str, Any]) -> Optional[pd.Series]:
+    """
+    段をつないだ結果の行ごとの日付 (何期先を当てる段の target_time) を
+    読む関数 (最終の答えの日付と同じ)
+
+    Parameters
+    ----------
+    place: Path
+        結果のディレクトリ
+    meta: dict[str, Any]
+        result.yaml の中身
+
+    Returns
+    ----------
+    times: Optional[pd.Series]
+        行ごとの日付 (何期先を当てる段が無ければ None)
+    """
+    for part in mapping(meta.get("chain")).get("parts", [])[:-1]:
+        path = place / CHAIN_DIR / f"{part['index']}.csv"
+        if part.get("horizon") and path.is_file():
+            table = read_table(path)
+            if "target_time" in table.columns:
+                times: pd.Series = table["target_time"]
+                return times
+
+    return None
+
+
+def row_times(
+    place: Path, meta: dict[str, Any], frame: pd.DataFrame,
+    scope: dict[str, Any]
+) -> Optional[pd.Series]:
+    """
+    最新の行を決める行ごとの時刻を返す関数
+
+    何期先を当てる結果は答えの日付 (target_time) を, 他は結論の型の時刻の
+    列を使う
+
+    Parameters
+    ----------
+    place: Path
+        結果のディレクトリ
+    meta: dict[str, Any]
+        result.yaml の中身
+    frame: pd.DataFrame
+        予測の表 (段をつないだ結果は最後の段の表)
+    scope: dict[str, Any]
+        結論の型
+
+    Returns
+    ----------
+    times: Optional[pd.Series]
+        行ごとの時刻 (読めなければ None)
+    """
+    times = chain_times(place, meta) if meta.get("chain") else None
+    if times is None and "target_time" in frame.columns:
+        times = frame["target_time"]
+    column = scope.get("time_column")
+    if times is None and isinstance(column, str) and column in frame.columns:
+        times = frame[column]
+    if times is None or len(times) != len(frame):
+        return None
+
+    return times.reset_index(drop=True)
+
+
+def row_answer(
+    frame: pd.DataFrame, row: int, meta: dict[str, Any]
+) -> tuple[Optional[str], bool]:
+    """
+    1 行の答えと, 行動する行かを返す関数
+
+    Parameters
+    ----------
+    frame: pd.DataFrame
+        予測の表
+    row: int
+        行の番号
+    meta: dict[str, Any]
+        result.yaml の中身
+
+    Returns
+    ----------
+    answer: Optional[str]
+        意思決定があれば行動 (傘を持っていく など), 無ければ判断か予測
+        (作れなければ None)
+    acting: bool
+        意思決定で行動する行か (意思決定が無ければ False)
+    """
+    decided = mapping(meta.get("decision"))
+    kind = mapping(decided.get("decision")).get("type")
+    if decided and "action" in frame.columns:
+        value = str(frame["action"].iloc[row]).strip()
+        answer = action_text(value, kind, mapping(meta.get("problem_terms")))
+        acting = value == "True" or (
+            kind == "quantity" and answer not in (None, "足さない")
+        )
+        return answer, acting
+    value = ""
+    if "decision" in frame.columns:
+        value = str(frame["decision"].iloc[row]).strip()
+    if not value or value.lower() == "nan":
+        value = str(frame["prediction"].iloc[row]).strip()
+    if not value or value.lower() == "nan":
+        return None, False
+
+    return value, False
+
+
+def latest_from(
+    place: Path, meta: dict[str, Any], frame: pd.DataFrame
+) -> Optional[dict[str, Any]]:
+    """
+    予測の表から, 最新の行 (系列があれば系列ごと) の答えを作る関数
+
+    Parameters
+    ----------
+    place: Path
+        結果のディレクトリ (段をつないだ結果の日付を読む)
+    meta: dict[str, Any]
+        result.yaml の中身 (conclusion_scope, decision, problem_terms)
+    frame: pd.DataFrame
+        予測の表 (今の意思決定の行動を持つ)
+
+    Returns
+    ----------
+    latest: Optional[dict[str, Any]]
+        time (最新の時刻), answer (1 行なら答え, 系列が複数なら None),
+        text (結論の頭の 1 文. 句点なし), note (補足の 1 文), rows (系列
+        ごとの time, series, answer. MAX_LATEST 行まで). 結論の型が latest
+        でないか, 最新の行を決められなければ None
+    """
+    scope = mapping(meta.get("conclusion_scope"))
+    if scope.get("scope") != "latest" or frame.empty:
+        return None
+    frame = frame.reset_index(drop=True)
+    times = row_times(place, meta, frame, scope)
+    if times is None:
+        return None
+
+    # 予測できた行のうち, 時刻が最も新しい行 (系列があれば系列ごと)
+    parsed = pd.to_datetime(times, errors="coerce")
+    ok = frame["status"].astype(str) == "ok" if (
+        "status" in frame.columns
+    ) else pd.Series(True, index=frame.index)
+    usable = ok & parsed.notna()
+    if not usable.any():
+        return None
+    # 系列を分ける列が表に無ければ, 系列ごとの最新を選べない
+    series = [str(name) for name in scope.get("series_by") or []]
+    if any(name not in frame.columns for name in series):
+        return None
+    picked = frame.index[usable]
+    if series:
+        keys = frame.loc[picked, series].astype(str).agg("\x1f".join, axis=1)
+        newest = parsed[picked].groupby(keys).idxmax()
+        rows = sorted(int(row) for row in newest.tolist())
+    else:
+        rows = [cast(int, parsed[picked].idxmax())]
+
+    # 系列ごとの答え
+    found = []
+    acting = 0
+    for row in rows:
+        said, act = row_answer(frame, row, meta)
+        acting += int(act)
+        found.append({
+            "time": time_text(times.iloc[row]),
+            "series": {name: str(frame[name].iloc[row]) for name in series},
+            "answer": said,
+        })
+    newest_time = time_text(times.iloc[rows[int(parsed[rows].argmax())]])
+    unit = str(mapping(meta.get("problem_terms")).get("unit") or "").strip()
+    unit = unit or "件"
+    total = count_text(int(usable.sum()))
+    answer: Optional[str] = None
+    if len(found) == 1:
+        answer = cast(Optional[str], found[0]["answer"])
+        if answer is None:
+            return None
+        decided = bool(meta.get("decision")) and "action" in frame.columns
+        text = (
+            # (量を足す答えは数から始まるので空ける)
+            f"{newest_time} は{' ' if answer[:1].isdigit() else ''}{answer}"
+            if decided
+            else f"{newest_time} の答えは「{answer}」"
+        )
+        note = f"推論した {total} {unit}のうち、最も新しい{unit}の答え。"
+    else:
+        headline = decision_headline({
+            **meta,
+            "decision": {
+                **mapping(meta.get("decision")),
+                "summary": {"rows": len(found), "acting": acting},
+            },
+        }) if meta.get("decision") else None
+        text = (
+            f"{newest_time} は {headline}" if headline
+            else f"{newest_time} の {count_text(len(found))} 件の答えを出した"
+        )
+        note = (
+            f"推論した行のうち、{'、'.join(series)} ごとに最も新しい行の答え"
+            f" ({count_text(len(found))} 件)。"
+        )
+    latest = {
+        "time": newest_time, "answer": answer, "text": text, "note": note,
+        "rows": found[:MAX_LATEST],
+    }
+
+    return latest
+
+
+def latest_of(
+    place: Path, meta: dict[str, Any],
+    frame: Optional[pd.DataFrame] = None
+) -> Optional[dict[str, Any]]:
+    """
+    結果の最新の行の答えを返し, 作れなければ None を返す関数 (1 つの結果
+    のために一覧の全体をエラーにしないため)
+
+    Parameters
+    ----------
+    place: Path
+        結果のディレクトリ
+    meta: dict[str, Any]
+        result.yaml の中身
+    frame: Optional[pd.DataFrame] = None
+        予測の表 (省くと保存した表を読む. 前提を変えて試すときは試した表)
+
+    Returns
+    ----------
+    latest: Optional[dict[str, Any]]
+        latest_from の値 (結論の型が latest でなければ None)
+    """
+    if mapping(meta.get("conclusion_scope")).get("scope") != "latest":
+        return None
+    try:
+        table = read_frame(place, meta) if frame is None else frame
+        latest = latest_from(place, meta, table)
+    except (OSError, KeyError, TypeError, ValueError, IndexError):
+        LOGGER.warning("最新の行の答えを作れません")
+        latest = None
+
+    return latest
+
+
+def result_brief(
+    place: Path, meta: dict[str, Any],
+    brief: Optional[dict[str, Any]]
+) -> Optional[dict[str, Any]]:
+    """
+    結果の要約に, 結論の型が latest なら最新の行の答えを入れる関数
+
+    Parameters
+    ----------
+    place: Path
+        結果のディレクトリ
+    meta: dict[str, Any]
+        result.yaml の中身
+    brief: Optional[dict[str, Any]]
+        要約 (確かさをそろえた後のもの. 要約を持たない結果は None)
+
+    Returns
+    ----------
+    brief: Optional[dict[str, Any]]
+        latest_brief で直した要約
+    """
+    if brief is None:
+        return None
+
+    return latest_brief(brief, latest_of(place, meta))

@@ -1203,7 +1203,7 @@ def test_chain_terms(
     # 問題の名前, 課題の 1 文, 識別子の保存
     assert view["problem_info"] == {
         "id": PROBLEM_ID, "name": "傘を持っていくか",
-        "pain": "傘を持っていくかを毎回迷う",
+        "pain": "傘を持っていくかを毎回迷う", "what": "折り畳み傘を持っていくか",
     }
     assert reread["problem_info"] == view["problem_info"]
 
@@ -1344,6 +1344,103 @@ def test_chain_answer_check(
     assert again.json()["brief"]["decided"] == (
         f"{counts['rows']} 日のうち 0 日に傘を持っていく。"
     )
+
+
+def test_chain_latest(
+    client: TestClient, pathfinder_home: Path, tmp_path: Path  # noqa: F811
+) -> None:
+    """
+    1 段目が時系列の予測の段に分けた問題 (傘の課題) で, 結論の頭を最新の
+    日の答えにし, 推論した全ての日の集計を理由に回すことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    pathfinder_home: Path
+        ML-Pathfinder の保存場所
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 天気の段を日付の列で 3 日先を予測する段にし, 振り分けの損と言葉を書く
+    places = chained_problem(pathfinder_home, tmp_path / "projects", True)
+    weather = create_part(client, "天気の一式", places["weather"])
+    umbrella = create_part(client, "傘の一式", places["umbrella"])
+    file = pathfinder_home / "problems" / PROBLEM_ID / "problem.yaml"
+    problem = ml_quest.load_problem(file)
+    triage = {"type": "triage", "miss_cost": 5, "false_alarm_cost": 1}
+    for key, value in (
+        ("ml.parts.0.information.columns",
+         ["date", "a", "b", "c", "rain", "label"]),
+        ("ml.parts.0.task", "forecasting"),
+        ("ml.parts.0.time_column", "date"),
+        ("ml.parts.0.horizon", 3),
+        ("ml.parts.0.available_lag", 1),
+        ("action.decision", triage),
+        ("action.terms.action", "に傘を持っていく"),
+        ("action.terms.unit", "日"),
+    ):
+        problem = ml_quest.answer(problem, key, value)
+    ml_quest.save_problem(problem, file)
+    source = tmp_path / "new.csv"
+    pd.read_csv(places["csv"]).head(10).to_csv(source, index=False)
+    response = client.post(f"/api/chains/{PROBLEM_ID}/predict", json={
+        "bundles": {"天気": weather, "傘": umbrella}, "source": str(source),
+    })
+    assert response.status_code == 201, response.text
+    view = response.json()
+    assert view["conclusion_scope"] == {
+        "scope": "latest", "name": "最新の答え", "time_column": "date",
+        "series_by": [], "part": 0,
+    }
+
+    # 結論の頭は, 最終の答えの最も新しい日の答え
+    answers = client.get(f"/api/results/{view['id']}/chain").json()[
+        "answers"
+    ]
+    dated = [a for a in answers if a["answer"] is not None and a["time"]]
+    newest = max(dated, key=lambda a: a["time"])
+    day = newest["time"][:10]
+    brief = view["brief"]
+    assert brief["headline"] == f"{day} は{newest['answer']}"
+    assert brief["decided"] == f"{day} は{newest['answer']}。"
+    assert brief["latest"]["time"] == day
+    assert brief["latest"]["answer"] == newest["answer"]
+    assert brief["headline_note"] == (
+        f"推論した {len(dated)} 日のうち、最も新しい日の答え。"
+    )
+    # 推論した全ての日の集計は理由の箇条の先頭に回す
+    counts = view["decision"]["summary"]
+    assert brief["points"][0] == (
+        f"推論した全体では、{counts['rows']} 日のうち {counts['acting']} "
+        "日に傘を持っていく。"
+    )
+    assert len(brief["points"]) <= 3
+    # 結果の一覧 (ML-Studio の問題のページが読む R30) も同じ要約
+    listed = client.get(f"/api/results?problem={PROBLEM_ID}").json()
+    assert [item["brief"] for item in listed] == [brief]
+
+    # 境目は ML-Quest の decision_threshold で返す (画面で式を持たない)
+    assert view["decision_threshold"]["value"] == pytest.approx(1 / 6)
+    assert view["decision_threshold"]["inclusive"] is True
+
+    # 損を変えて試すと, 試した決め方での最新の答えと境目を返す (どの日も
+    # 持っていかない損にする)
+    tried = client.post(f"/api/results/{view['id']}/decide-trial", json={
+        "decision": {**triage, "positive": "要る", "miss_cost": 0.001,
+                     "false_alarm_cost": 1000},
+    })
+    assert tried.status_code == 200, tried.text
+    body = tried.json()
+    assert body["latest"]["text"] == f"{day} は傘を持っていかない"
+    assert body["threshold"]["value"] == pytest.approx(1000 / 1000.001)
+    # 試しても結果は変わらない
+    again = client.get(f"/api/results/{view['id']}").json()
+    assert again["brief"] == brief
 
 
 def test_single_answer_check(
