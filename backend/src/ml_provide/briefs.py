@@ -3,7 +3,7 @@ import math
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any, Optional, TypeGuard, Union
 
-from ml_provide.checks import label_text
+from ml_provide.checks import acting_positive, label_text
 
 LOGGER = logging.getLogger(__name__)
 
@@ -1673,8 +1673,9 @@ def action_count_text(
     Returns
     ----------
     text: Optional[str]
-        「正解の分かる 150 件で数えると、「関係する」の 38 件のうち、
-        回すのは 28 件、見逃すのは 10 件。回す 30 件のうち 2 件は空振り。」
+        「正解と比べた 150 件で数えると、正解が「関係する」の 38 件の
+        うち、回すのは 28 件、見逃すのは 10 件。回す 30 件のうち 2 件は
+        空振り。」
         (数が数でなければ None)
     """
     values: list[int] = []
@@ -1686,15 +1687,15 @@ def action_count_text(
     rows, positives, caught, missed, alarms = values
     verb, unit = count_words(kind, terms)
     label = label_text(positive)
-    whole = f" (全 {count_text(total)} {unit}のうち) " if (
+    whole = f"全 {count_text(total)} {unit}のうち、" if (
         is_number(total) and int(total) != rows
     ) else ""
-    head = f"正解の分かる {count_text(rows)} {unit}{whole}"
+    head = f"{whole}正解と比べた {count_text(rows)} {unit}"
     first = (
-        f"{head}で数えると、「{label}」の {count_text(positives)} {unit}"
-        f"のうち、{verb}のは {count_text(caught)} {unit}、見逃すのは "
+        f"{head}で数えると、正解が「{label}」の {count_text(positives)} "
+        f"{unit}のうち、{verb}のは {count_text(caught)} {unit}、見逃すのは "
         f"{count_text(missed)} {unit}。"
-    ) if positives > 0 else f"{head}に、「{label}」の行は無い。"
+    ) if positives > 0 else f"{head}に、正解が「{label}」の行は無い。"
     acting = caught + alarms
     second = "" if acting == 0 else (
         f"{verb} {count_text(acting)} {unit}に空振りは無い。" if alarms == 0
@@ -1722,10 +1723,12 @@ def action_check_text(meta: dict[str, Any]) -> Optional[str]:
     """
     actions = mapping(meta.get("check")).get("actions")
     rule = mapping(mapping(meta.get("decision")).get("decision"))
-    if not isinstance(actions, dict) or rule.get("positive") is None:
+    positive = acting_positive(meta.get("decision"))
+    # 効果を確率の差で渡した選ぶ型は, 画面の actionCountText と同じく出さない
+    if not isinstance(actions, dict) or positive is None:
         return None
     text = action_count_text(
-        rule.get("type"), rule["positive"], actions,
+        rule.get("type"), positive, actions,
         mapping(meta.get("problem_terms")),
         mapping(mapping(meta.get("decision")).get("summary")).get("rows"),
     )

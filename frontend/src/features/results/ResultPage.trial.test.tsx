@@ -508,16 +508,16 @@ describe('正解の列と比べた行動の数と, 問題の設定の基準', ()
     renderPage()
     const conclusion = await screen.findByRole('region', { name: '結論' })
     expect(conclusion).toHaveTextContent(
-      '正解の分かる 40 人で数えると、「解約」の 10 人のうち、連絡するのは 6 人、見逃すのは 4 人。連絡する 7 人のうち 1 人は空振り。',
+      '正解と比べた 40 人で数えると、正解が「解約」の 10 人のうち、連絡するのは 6 人、見逃すのは 4 人。連絡する 7 人のうち 1 人は空振り。',
     )
     const reasons = screen.getByRole('region', { name: '当てにできる理由' })
     expect(reasons).toHaveTextContent('成功の基準 (問題の設定): 見逃しが今のやり方より少ない。')
     expect(reasons).toHaveTextContent('比べる相手 (問題の設定): 先月に問い合わせた人。')
     expect(reasons).toHaveTextContent(
-      'この画面で確認できること (正解の分かる 40 人): 連絡するのは 7 人、見逃しは 4 人、空振りは 1 人。',
+      'この画面で確認できること (正解と比べた 40 人): 連絡するのは 7 人、見逃しは 4 人、空振りは 1 人。',
     )
     expect(reasons).toHaveTextContent(
-      'この画面では、上の比べる相手とは比べていない。比べているのは、いつも「継続」と答える場合。',
+      'この画面は、上の比べる相手とは比べていない。比べているのは、いつも「継続」と答える決め方との差。',
     )
     const card = await screen.findByRole('region', { name: '前提を変えて試す' })
     fireEvent.change(within(card).getByRole('slider', { name: '行動する件数の上限' }), {
@@ -525,7 +525,7 @@ describe('正解の列と比べた行動の数と, 問題の設定の基準', ()
     })
     await waitFor(() =>
       expect(conclusion).toHaveTextContent(
-        '正解の分かる 40 人で数えると、「解約」の 10 人のうち、連絡するのは 9 人、見逃すのは 1 人。連絡する 12 人のうち 3 人は空振り。',
+        '正解と比べた 40 人で数えると、正解が「解約」の 10 人のうち、連絡するのは 9 人、見逃すのは 1 人。連絡する 12 人のうち 3 人は空振り。',
       ),
     )
   })
@@ -541,11 +541,11 @@ describe('正解の列と比べた行動の数と, 問題の設定の基準', ()
     renderPage()
     const conclusion = await screen.findByRole('region', { name: '結論' })
     expect(conclusion).toHaveTextContent(
-      '正解の分かる 36 人 (全 40 人のうち) で数えると、「解約」の 10 人のうち、連絡するのは 6 人、見逃すのは 4 人。連絡する 6 人に空振りは無い。',
+      '全 40 人のうち、正解と比べた 36 人で数えると、正解が「解約」の 10 人のうち、連絡するのは 6 人、見逃すのは 4 人。連絡する 6 人に空振りは無い。',
     )
     const reasons = screen.getByRole('region', { name: '当てにできる理由' })
     expect(reasons).toHaveTextContent(
-      'この画面で確認できること (正解の分かる 36 人): 連絡するのは 6 人、見逃しは 4 人、空振りは 0 人。',
+      'この画面で確認できること (正解と比べた 36 人): 連絡するのは 6 人、見逃しは 4 人、空振りは 0 人。',
     )
   })
 

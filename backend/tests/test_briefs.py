@@ -1056,13 +1056,22 @@ def test_answer_check_from_actions() -> None:
     assert brief is not None
     assert brief["decided"] == "40 件のうち 7 件を回す。"
     assert brief["answer_check"] == (
-        "正解の分かる 40 件で数えると、「四角」の 10 件のうち、回すのは 6 件、"
+        "正解と比べた 40 件で数えると、正解が「四角」の 10 件のうち、回すのは 6 件、"
         "見逃すのは 4 件。回す 7 件のうち 1 件は空振り。"
     )
     # 数が数でなければ文を作らない (要約の全体は残す)
     broken = {**meta, "check": {**meta["check"], "actions": {"rows": 1}}}
     kept = brief_of(broken)
     assert kept is not None and "answer_check" not in kept
+    # 効果を確率の差で渡した選ぶ型は数の文を作らない (画面の文と同じ条件)
+    uplift = {**meta, "decision": {
+        "decision": {
+            "type": "select", "positive": "四角", "effect_kind": "uplift",
+        },
+        "summary": {"rows": 40, "acting": 7},
+    }}
+    lifted = brief_of(uplift)
+    assert lifted is not None and "answer_check" not in lifted
 
 
 @pytest.mark.parametrize("summary", [
