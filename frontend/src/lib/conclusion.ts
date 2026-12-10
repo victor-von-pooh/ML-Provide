@@ -44,6 +44,22 @@ export const TRAINING_BADGES: Record<RunVerdict['level'], { tone: Tone; text: st
   unknown: { tone: 'todo', text: '判定なし' },
 }
 
+/** 推論した全体の集計の箇条の頭 (backend の briefs.py の latest_brief と同じ) */
+const TOTAL_HEAD = '推論した全体では、'
+
+/**
+ * 前提を変えて試している間の理由の箇条. 推論した全体の集計の箇条を, 試した決め方で数え直した文に替える
+ * (結論の頭は試した決め方での最新の答えになるので, 集計だけ前の決め方のままだと食い違うため)
+ *
+ * @param points - 理由の箇条 (reasonPoints)
+ * @param total - 試した決め方で数え直した集計の文 (試していなければ null)
+ * @returns 集計の箇条を替えた箇条
+ */
+export function triedPoints(points: string[], total: string | null): string[] {
+  if (total === null || !points[0]?.startsWith(TOTAL_HEAD)) return points
+  return [`${TOTAL_HEAD}${total}`, ...points.slice(1)]
+}
+
 /** 理由の箇条書きの見出し (当てにできるときは, 当てにできる理由) */
 export function reasonsHeading(verdict: Verdict): string {
   return verdict === 'reliable' ? '当てにできる理由' : 'なぜ当てにできないか'
@@ -53,10 +69,10 @@ export function reasonsHeading(verdict: Verdict): string {
  * 理由の箇条 (バックエンドの points. 無い前の API では理由の文の続きを 1 つの箇条にする)
  *
  * @param brief - この結果の要約
- * @returns 3 つまでの箇条
+ * @returns 4 つまでの箇条 (結論の型が最新の答えの結果は, 推論した全体の集計を先頭に足すので 4 つ)
  */
 export function reasonPoints(brief: Brief): string[] {
-  if (brief.points && brief.points.length > 0) return brief.points.slice(0, 3)
+  if (brief.points && brief.points.length > 0) return brief.points.slice(0, 4)
   const rest = splitReason(brief)[1]
     .replace(/^[.。]/, '')
     .trim()

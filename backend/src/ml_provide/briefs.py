@@ -1697,7 +1697,9 @@ def latest_brief(
     結論の型が latest の結果の要約を, 最新の行の答えから始める関数
 
     推論した全ての行の集計 (「14 日のうち 4 日に傘を持っていく」) は理由の
-    箇条の先頭に回す. 答え合わせの文 (answer_check) はそのまま
+    箇条の先頭に回す. 元の箇条 (3 つまで) は落とさないので, 箇条は 4 つまで
+    になる (答え合わせの損の比べを落とさないため). 答え合わせの文
+    (answer_check) はそのまま
 
     Parameters
     ----------
@@ -1721,7 +1723,7 @@ def latest_brief(
     found = {
         **brief,
         "decided": f"{latest['text']}。", "headline": latest["text"],
-        "headline_note": latest["note"], "points": points[:3],
+        "headline_note": latest["note"], "points": points[:4],
         "latest": latest,
     }
 

@@ -90,6 +90,7 @@ import {
   TRAINING_BADGES,
   VERDICT_BADGES,
   reasonPoints,
+  triedPoints,
   reasonsHeading,
 } from '../../lib/conclusion'
 import { aheadWords } from '../../lib/ahead'
@@ -1278,6 +1279,13 @@ export function ResultPage() {
       : (conclusionSentence(tried ?? data.decision, brief, data.problem_terms) ??
         data.sentences[0] ??
         null)
+  // 理由の箇条 (試している間は, 推論した全体の集計を試した決め方で数え直す)
+  const reasons = brief
+    ? triedPoints(
+        reasonPoints(brief),
+        tried && latest ? conclusionSentence(tried, null, data.problem_terms) : null,
+      )
+    : []
   const note = multi
     ? '列ごとの予測は「詳しく」の表にある。'
     : latest
@@ -1369,7 +1377,7 @@ export function ResultPage() {
         sentence,
         note,
         tried: tried !== null,
-        reasons: brief ? reasonPoints(brief) : [],
+        reasons,
         premise: premise.tiles ?? [],
         triedPremise: tried ? premiseTiles(tried.decision) : null,
       }),
@@ -1409,9 +1417,7 @@ export function ResultPage() {
               )}
             </div>
           )}
-          {brief && (
-            <ReasonsCard heading={reasonsHeading(brief.verdict)} points={reasonPoints(brief)} />
-          )}
+          {brief && <ReasonsCard heading={reasonsHeading(brief.verdict)} points={reasons} />}
           {decidable && (
             <PremiseCard tiles={premise.tiles} onTry={premise.onTry} idle={premise.idle} />
           )}

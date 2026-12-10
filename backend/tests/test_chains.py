@@ -1441,7 +1441,11 @@ def test_chain_latest(
         f"推論した全体では、{counts['rows']} 日のうち {counts['acting']} "
         "日に傘を持っていく。"
     )
-    assert len(brief["points"]) <= 3
+    assert len(brief["points"]) <= 4
+    # 答え合わせの損の比べは集計を足しても落とさない
+    assert any(
+        point.startswith("見逃しと空振りの損は") for point in brief["points"]
+    )
     # 結果の一覧 (ML-Studio の問題のページが読む R30) も同じ要約
     listed = client.get(f"/api/results?problem={PROBLEM_ID}").json()
     assert [item["brief"] for item in listed] == [brief]

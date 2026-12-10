@@ -225,7 +225,12 @@ describe('1 枚に書き出す', () => {
     }
     current = {
       ...current,
-      brief: { ...current.brief, headline: latest.text, latest },
+      brief: {
+        ...current.brief,
+        headline: latest.text,
+        latest,
+        points: ['推論した全体では、40 人のうち 2 人に連絡する。', '見逃しと空振りの損は 10。'],
+      },
     } as unknown as Result
     decideTrial.mockImplementation((_id: string, decision: { budget: number }) =>
       Promise.resolve({
@@ -253,6 +258,10 @@ describe('1 枚に書き出す', () => {
         '2026-12-12 は傘を持っていかない',
       ),
     )
+    // 推論した全体の集計も試した決め方で数え直し, 他の箇条はそのまま
+    expect(screen.getByText('推論した全体では、40 人のうち 4 人に連絡する。')).toBeInTheDocument()
+    expect(screen.queryByText('推論した全体では、40 人のうち 2 人に連絡する。')).toBeNull()
+    expect(screen.getByText('見逃しと空振りの損は 10。')).toBeInTheDocument()
   })
 
   it('新しいタブを開けなかったら, 知らせる', async () => {
