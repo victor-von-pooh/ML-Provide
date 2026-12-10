@@ -333,13 +333,17 @@ def problem_info(
     # 成功の基準と比べる相手は, 結果の理由のカードで結論と並べる (今の
     # 答えのもとで要らない問いの古い答えは使わない. 段をつないだ問題の
     # 比べる相手は段ごとにあり, 結論の全体の相手ではないので出さない)
+    # (片方を読めなくても, もう片方は出す)
     try:
         success = ml_quest.active_value(problem, "verification.success")
+    except SHAPE_ERRORS:
+        success = None
+    try:
         baseline = None if ml_quest.is_chained(
             ml_quest.upgrade_problem(problem)
         ) else ml_quest.active_value(problem, "ml.parts.0.baseline")
     except SHAPE_ERRORS:
-        success, baseline = None, None
+        baseline = None
     info = {
         "id": problem_id, "name": name.strip(),
         "pain": text_or_none(pain), "what": text_or_none(what),

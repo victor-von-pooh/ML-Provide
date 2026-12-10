@@ -1109,7 +1109,12 @@ def test_decide_trial(client: TestClient) -> None:
         json={"decision": {**decision, "budget": 3}},
     ).json()
     assert decided["check"]["actions"] == tried
-    assert decided["brief"]["answer_check"].startswith("正解が「")
+    assert decided["brief"]["answer_check"].startswith("正解の分かる ")
+    # 結論を出し直しても, 決め直した行動の数のまま数え直す
+    concluded = client.post(
+        f"/api/results/{result['id']}/conclude", json={"rules": {}}
+    ).json()
+    assert concluded["check"]["actions"] == tried
     off = client.post(
         f"/api/results/{result['id']}/decide", json={"decision": None}
     ).json()

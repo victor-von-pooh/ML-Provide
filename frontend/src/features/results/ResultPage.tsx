@@ -1298,17 +1298,19 @@ export function ResultPage() {
   const actions = tried ? (trialOf?.actions ?? null) : (data.check?.actions ?? null)
   const counted =
     multi || latest ? null : actionCountText(tried ?? data.decision, actions, data.problem_terms)
-  // 理由のカードの先頭の, 問題の設定の成功の基準と比べる相手
-  const criteria = multi
-    ? []
-    : criteriaLines({
-        success: data.problem_info?.success,
-        baseline: data.problem_info?.baseline,
-        decided: latest ? null : (tried ?? data.decision),
-        actions: latest ? null : actions,
-        check: data.check,
-        terms: data.problem_terms,
-      })
+  // 理由のカードの先頭の, 問題の設定の成功の基準と比べる相手 (段をつないだ結果は, 比べる相手が段ごとに
+  // あり, 結論の全体と並べられないので出さない)
+  const criteria =
+    multi || chain
+      ? []
+      : criteriaLines({
+          success: data.problem_info?.success,
+          baseline: data.problem_info?.baseline,
+          decided: latest ? null : (tried ?? data.decision),
+          actions: latest ? null : actions,
+          check: data.check,
+          terms: data.problem_terms,
+        })
   // 前提のカードは, 意思決定を選べる結果 (2 つの種類の分類と, 量) か, 意思決定のある結果だけ
   const openDecision = () => {
     const more = document.getElementById('more-decision')

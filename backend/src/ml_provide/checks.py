@@ -118,10 +118,15 @@ def acting_positive(decision: Any) -> Optional[str]:
     Returns
     ----------
     positive: Optional[str]
-        陽性のクラスの文字 (対象を選ぶか振り分ける意思決定でなければ None)
+        陽性のクラスの文字 (対象を選ぶか振り分ける意思決定でないか, 効果を
+        確率の差で渡した選ぶ型なら None)
     """
     rule = decision.get("decision") if isinstance(decision, dict) else None
     if not isinstance(rule, dict) or rule.get("type") not in ACTING_TYPES:
+        return None
+    # 効果を確率の差で渡した選ぶ型は, 正解が陽性かだけでは行動すべきかが
+    # 決まらない (見逃しと空振りの意味がずれる) ので数えない
+    if rule.get("effect_kind") == "uplift":
         return None
     positive = rule.get("positive")
     if positive is None or str(positive) == "":

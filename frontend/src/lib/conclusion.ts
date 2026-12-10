@@ -166,15 +166,35 @@ function countWords(type: string | undefined, terms?: ConclusionTerms | null): [
 }
 
 /**
+ * 正解のクラスの文字 (backend の checks.py の label_text と同じく, 1 と 1.0 と "1.0" を「1」にそろえる)
+ *
+ * @param value - 陽性のクラス
+ * @returns 文字
+ */
+export function labelText(value: unknown): string {
+  if (typeof value === 'number' && Number.isInteger(value)) return String(Math.trunc(value))
+  if (typeof value === 'string' && /^-?[0-9]+\.0+$/.test(value.trim()))
+    return String(Number.parseInt(value.trim(), 10))
+  return String(value)
+}
+
+/** 効果を確率の差で渡した選ぶ型か (正解が陽性かだけでは行動すべきかが決まらないので数えない) */
+function upliftSelect(decided: DecisionResult | null | undefined): boolean {
+  return decided?.decision.type === 'select' && decided.decision.effect_kind === 'uplift'
+}
+
+/**
  * 正解の列と比べた行動の数 (当たり, 見逃し, 空振り) の文
  *
- * 「正解が「関係する」の 38 件のうち、回すのは 28 件、見逃すのは 10 件。回す 30 件のうち 2 件は空振り。」.
- * 要約の answer_check (backend の briefs.py の action_count_text) と同じ文にする
+ * 「正解の分かる 150 件で数えると、「関係する」の 38 件のうち、回すのは 28 件、見逃すのは 10 件。
+ * 回す 30 件のうち 2 件は空振り。」. 数は正解と比べた行だけで言い切り, 推論した全体の行数と違えば
+ * 「(全 150 件のうち)」を添える. 要約の answer_check (backend の briefs.py の action_count_text) と
+ * 同じ文にする
  *
- * @param decided - 意思決定の結果 (型と陽性のクラス)
+ * @param decided - 意思決定の結果 (型, 陽性のクラス, 全体の行数)
  * @param actions - 正解の列と比べた行動の数
  * @param terms - 問題の設定の言葉
- * @returns 文 (対象を選ぶか振り分ける意思決定でないか, 数が無ければ null)
+ * @returns 文 (対象を選ぶか振り分ける意思決定でないか, 効果を確率の差で渡した選ぶ型か, 数が無ければ null)
  */
 export function actionCountText(
   decided: DecisionResult | null | undefined,
@@ -183,16 +203,26 @@ export function actionCountText(
 ): string | null {
   const type = decided?.decision.type
   const positive = decided?.decision.positive
-  if (!actions || (type !== 'select' && type !== 'triage')) return null
+  if (!actions || (type !== 'select' && type !== 'triage') || upliftSelect(decided)) return null
   if (positive === null || positive === undefined || positive === '') return null
-  const values = [actions.positives, actions.caught, actions.missed, actions.false_alarms]
+  const values = [
+    actions.rows,
+    actions.positives,
+    actions.caught,
+    actions.missed,
+    actions.false_alarms,
+  ]
   if (!values.every((value) => typeof value === 'number' && Number.isFinite(value))) return null
   const [verb, unit] = countWords(type, terms)
-  const label = `正解が「${String(positive)}」の`
+  const label = labelText(positive)
+  const total = decided ? numberOf(decided.summary, 'rows') : null
+  const whole =
+    total !== null && total !== actions.rows ? ` (全 ${total.toLocaleString()} ${unit}のうち) ` : ''
+  const head = `正解の分かる ${actions.rows.toLocaleString()} ${unit}${whole}`
   const first =
     actions.positives > 0
-      ? `${label} ${actions.positives.toLocaleString()} ${unit}のうち、${verb}のは ${actions.caught.toLocaleString()} ${unit}、見逃すのは ${actions.missed.toLocaleString()} ${unit}。`
-      : `${label}行は無い。`
+      ? `${head}で数えると、「${label}」の ${actions.positives.toLocaleString()} ${unit}のうち、${verb}のは ${actions.caught.toLocaleString()} ${unit}、見逃すのは ${actions.missed.toLocaleString()} ${unit}。`
+      : `${head}に、「${label}」の行は無い。`
   const acting = actions.caught + actions.false_alarms
   const second =
     acting === 0
@@ -243,13 +273,15 @@ export function criteriaLines(input: CriteriaInput): string[] {
   const type = input.decided?.decision.type
   if (counts && (type === 'select' || type === 'triage')) {
     const [verb, unit] = countWords(type, input.terms)
-    const parts = [`${verb}のは ${counts[1].toLocaleString()} ${unit}`]
-    const actions = input.actions
+    // 正解と比べた数があれば, その行だけで数えた数にそろえる (全体の件数と混ぜない)
+    const actions = upliftSelect(input.decided) ? null : input.actions
     if (actions) {
-      parts.push(`見逃しは ${actions.missed.toLocaleString()} ${unit}`)
-      parts.push(`空振りは ${actions.false_alarms.toLocaleString()} ${unit}`)
-    }
-    lines.push(`この画面で確認できること: ${parts.join('、')}。`)
+      const acting = actions.caught + actions.false_alarms
+      lines.push(
+        `この画面で確認できること (正解の分かる ${actions.rows.toLocaleString()} ${unit}): ${verb}のは ${acting.toLocaleString()} ${unit}、見逃しは ${actions.missed.toLocaleString()} ${unit}、空振りは ${actions.false_alarms.toLocaleString()} ${unit}。`,
+      )
+    } else
+      lines.push(`この画面で確認できること: ${verb}のは ${counts[1].toLocaleString()} ${unit}。`)
   }
   if (baseline) {
     const check = input.check
@@ -259,7 +291,7 @@ export function criteriaLines(input: CriteriaInput): string[] {
         : check?.metric === 'mae'
           ? '比べているのは、いつも平均を答える場合。'
           : ''
-    lines.push(`この画面では、比べる相手と比べていない。${compared}`)
+    lines.push(`この画面では、上の比べる相手とは比べていない。${compared}`)
   }
   return lines
 }
@@ -351,7 +383,7 @@ export function conclusionNote(
     if (typeof miss !== 'number' || typeof alarm !== 'number')
       return `見込みの損は合わせて ${amountText(cost)}。`
     const unit = countWords(type, terms)[1]
-    return `見込みの損は ${amountText(cost)} (見逃し 1 ${unit}を ${formatNumber(miss)}、空振り 1 ${unit}を ${formatNumber(alarm)} として、予測の確率から見積もった和)。`
+    return `見込みの損は ${amountText(cost)} (見逃し 1 ${unit}の損を ${formatNumber(miss)}、空振り 1 ${unit}の損を ${formatNumber(alarm)} として、予測の確率から見積もった合計)。`
   }
   const amount = numberOf(summary, 'amount')
   return amount === null ? null : `足す量は合わせて ${amountText(amount)}。`

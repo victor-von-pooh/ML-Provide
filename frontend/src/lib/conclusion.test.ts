@@ -6,6 +6,7 @@ import {
   conclusionNote,
   conclusionSentence,
   criteriaLines,
+  labelText,
   premiseTiles,
   reasonPoints,
   triedPoints,
@@ -45,11 +46,11 @@ describe('結論の 1 文と前提', () => {
 
   it('振り分けの補足は見込みの損とその内訳で, 上限の無い前提は「上限なし」', () => {
     expect(conclusionNote(triage)).toBe(
-      '見込みの損は 2,501 (見逃し 1 件を 9、空振り 1 件を 1 として、予測の確率から見積もった和)。',
+      '見込みの損は 2,501 (見逃し 1 件の損を 9、空振り 1 件の損を 1 として、予測の確率から見積もった合計)。',
     )
     // 問題の言葉があれば数え方を合わせる
     expect(conclusionNote(triage, null, false, { action: 'を読む', unit: '本' })).toBe(
-      '見込みの損は 2,501 (見逃し 1 本を 9、空振り 1 本を 1 として、予測の確率から見積もった和)。',
+      '見込みの損は 2,501 (見逃し 1 本の損を 9、空振り 1 本の損を 1 として、予測の確率から見積もった合計)。',
     )
     // 損の重さが列の名前なら、行ごとに違うので内訳を書かない
     const byColumn = {
@@ -221,8 +222,8 @@ describe('理由のカードの先頭の基準と比べる相手', () => {
     ).toEqual([
       '成功の基準 (問題の設定): 見逃しがキーワードの一致より少なく、読むのは週 30 本以下。',
       '比べる相手 (問題の設定): キーワードの一致。',
-      'この画面で確認できること: 回すのは 30 件、見逃しは 10 件、空振りは 2 件。',
-      'この画面では、比べる相手と比べていない。比べているのは、いつも「関係しない」と答える場合。',
+      'この画面で確認できること (正解の分かる 150 件): 回すのは 30 件、見逃しは 10 件、空振りは 2 件。',
+      'この画面では、上の比べる相手とは比べていない。比べているのは、いつも「関係しない」と答える場合。',
     ])
   })
 
@@ -242,16 +243,18 @@ describe('理由のカードの先頭の基準と比べる相手', () => {
         actions,
         terms: { action: '要旨を読む', unit: '本', verb: '要旨を読む' },
       }),
-    ).toContain('この画面で確認できること: 要旨を読むのは 30 本、見逃しは 10 本、空振りは 2 本。')
+    ).toContain(
+      'この画面で確認できること (正解の分かる 150 本): 要旨を読むのは 30 本、見逃しは 10 本、空振りは 2 本。',
+    )
   })
 })
 
 // backend の briefs.py の action_count_text と同じ表で確かめる (片方だけ直して食い違わないため)
 describe('正解の列と比べた行動の数の文を backend と同じ表で確かめる', () => {
-  it.each(shared.counts)('$expected', ({ type, positive, actions, terms, expected }) => {
+  it.each(shared.counts)('$expected', ({ type, positive, total, actions, terms, expected }) => {
     const decided = {
       decision: { type, positive },
-      summary: { rows: actions.rows, acting: actions.caught + actions.false_alarms },
+      summary: { rows: total, acting: actions.caught + actions.false_alarms },
       sentences: [],
       notes: [],
     } as unknown as DecisionResult
@@ -268,6 +271,22 @@ describe('正解の列と比べた行動の数の文を backend と同じ表で�
     } as unknown as DecisionResult
     expect(actionCountText(quantity, actions)).toBeNull()
     expect(actionCountText(triage, null)).toBeNull()
+    // 効果を確率の差で渡した選ぶ型は, 正解が陽性かで行動の良し悪しが決まらないので数えない
+    const uplift = {
+      decision: { type: 'select', positive: 'yes', effect: 0.1, effect_kind: 'uplift' },
+      summary: { rows: 10, acting: 2 },
+      sentences: [],
+      notes: [],
+    } as unknown as DecisionResult
+    expect(actionCountText(uplift, actions)).toBeNull()
+  })
+
+  it('陽性のクラスは 1 と 1.0 と "1.0" を同じ「1」にする (backend の label_text と同じ)', () => {
+    expect(labelText(1)).toBe('1')
+    expect(labelText(1.0)).toBe('1')
+    expect(labelText('1.0')).toBe('1')
+    expect(labelText('1.5')).toBe('1.5')
+    expect(labelText('関係する')).toBe('関係する')
   })
 })
 

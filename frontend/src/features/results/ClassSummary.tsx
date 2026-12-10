@@ -79,7 +79,7 @@ export function ConclusionCard({
       )}
       {tried && (
         <p data-tried className="text-[15px] font-medium text-warning-text">
-          前提を変えて試した結論。問題はまだ変わっていない。
+          前提を変えて試した結論。試しただけで、問題の設定はまだ変えていない。
         </p>
       )}
     </section>

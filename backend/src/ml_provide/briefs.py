@@ -3,6 +3,8 @@ import math
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any, Optional, TypeGuard, Union
 
+from ml_provide.checks import label_text
+
 LOGGER = logging.getLogger(__name__)
 
 # 当てになるかの判定の言葉 (理由の文の頭. 画面はこの言葉に色を付ける)
@@ -1645,45 +1647,54 @@ def count_words(
 
 def action_count_text(
     kind: Any, positive: Any, actions: dict[str, Any],
-    terms: Optional[dict[str, Any]]
+    terms: Optional[dict[str, Any]], total: Any = None
 ) -> Optional[str]:
     """
     正解の列と比べた行動の数 (当たり, 見逃し, 空振り) の文を返す関数
 
-    画面の結論のカード (frontend の conclusion.ts の actionCountText) と
-    同じ文にする
+    数は正解と比べた行 (actions の rows) だけで言い切り, 推論した全体の
+    行数と違えば全体の行数を添える (正解が欠けた行で, 結論の件数と数が
+    食い違って見えないため). 画面の結論のカード (frontend の
+    conclusion.ts の actionCountText) と同じ文にする
 
     Parameters
     ----------
     kind: Any
         意思決定の型 (select か triage)
     positive: Any
-        陽性のクラス
+        陽性のクラス (1 と 1.0 は同じ文字にする)
     actions: dict[str, Any]
-        check の actions (positives, caught, missed, false_alarms)
+        check の actions (rows, positives, caught, missed, false_alarms)
     terms: Optional[dict[str, Any]]
         問題の言葉 (action, unit, verb)
+    total: Any = None
+        推論した全体の行数 (意思決定の summary の rows. 無ければ添えない)
 
     Returns
     ----------
     text: Optional[str]
-        「正解が「関係する」の 38 件のうち、回すのは 28 件、見逃すのは
-        10 件。回す 30 件のうち 2 件は空振り。」 (数が数でなければ None)
+        「正解の分かる 150 件で数えると、「関係する」の 38 件のうち、
+        回すのは 28 件、見逃すのは 10 件。回す 30 件のうち 2 件は空振り。」
+        (数が数でなければ None)
     """
     values: list[int] = []
-    for key in ("positives", "caught", "missed", "false_alarms"):
+    for key in ("rows", "positives", "caught", "missed", "false_alarms"):
         value = actions.get(key)
         if not is_number(value):
             return None
         values.append(int(value))
-    positives, caught, missed, alarms = values
+    rows, positives, caught, missed, alarms = values
     verb, unit = count_words(kind, terms)
-    label = f"正解が「{positive}」の"
+    label = label_text(positive)
+    whole = f" (全 {count_text(total)} {unit}のうち) " if (
+        is_number(total) and int(total) != rows
+    ) else ""
+    head = f"正解の分かる {count_text(rows)} {unit}{whole}"
     first = (
-        f"{label} {count_text(positives)} {unit}のうち、{verb}のは "
-        f"{count_text(caught)} {unit}、見逃すのは {count_text(missed)} "
-        f"{unit}。"
-    ) if positives > 0 else f"{label}行は無い。"
+        f"{head}で数えると、「{label}」の {count_text(positives)} {unit}"
+        f"のうち、{verb}のは {count_text(caught)} {unit}、見逃すのは "
+        f"{count_text(missed)} {unit}。"
+    ) if positives > 0 else f"{head}に、「{label}」の行は無い。"
     acting = caught + alarms
     second = "" if acting == 0 else (
         f"{verb} {count_text(acting)} {unit}に空振りは無い。" if alarms == 0
@@ -1716,6 +1727,7 @@ def action_check_text(meta: dict[str, Any]) -> Optional[str]:
     text = action_count_text(
         rule.get("type"), rule["positive"], actions,
         mapping(meta.get("problem_terms")),
+        mapping(mapping(meta.get("decision")).get("summary")).get("rows"),
     )
 
     return text

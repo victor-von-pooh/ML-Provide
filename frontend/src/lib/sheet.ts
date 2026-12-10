@@ -94,7 +94,7 @@ export function buildSheet(input: SheetInput): string {
     : input.sentence
       ? `<p class="conclusion" data-conclusion>${escapeHtml(input.sentence)}</p>${
           input.note ? `<p class="note">${escapeHtml(input.note)}</p>` : ''
-        }${input.tried ? '<p class="tried">前提を変えて試した結論。問題はまだ変わっていない。</p>' : ''}`
+        }${input.tried ? '<p class="tried">前提を変えて試した結論。試しただけで、問題の設定はまだ変えていない。</p>' : ''}`
       : ''
   const reasons = [...input.trainingLines, ...input.reasons]
   const reasonList =

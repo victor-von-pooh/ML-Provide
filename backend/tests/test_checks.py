@@ -385,3 +385,39 @@ def test_action_check() -> None:
     plain = frame.drop(columns=["action"])
     checked = result_check(plain, "label", "classification", decision)
     assert checked is not None and "actions" not in checked
+
+
+def test_action_check_missing_and_numbers() -> None:
+    """
+    正解が欠けた行を数えず, 数の正解と陽性 (1 と 1.0) を同じに比べる
+    ことと, 効果を確率の差で渡した選ぶ型は数えないことを確かめる関数
+
+    Returns
+    ----------
+    None
+    """
+    # 正解の 2 行が欠けている (比べるのは 4 行). 正解は数, 陽性は 1.0
+    frame = frame_of(
+        [1.0, 1.0, None, 0.0, None, 1.0], [1, 0, 1, 1, 0, 1]
+    )
+    frame["action"] = [True, False, True, True, False, "True"]
+    triage = {"decision": {"type": "triage", "positive": 1.0}}
+    found = result_check(frame, "label", "classification", triage)
+    assert found is not None
+    assert found["actions"] == {
+        "rows": 4, "positives": 3, "caught": 2, "missed": 1,
+        "false_alarms": 1,
+    }
+    # 陽性を文字の "1" で渡しても同じ
+    text = {"decision": {"type": "triage", "positive": "1"}}
+    again = result_check(frame, "label", "classification", text)
+    assert again is not None and again["actions"] == found["actions"]
+
+    # 効果を確率の差で渡した選ぶ型は, 正解が陽性かで行動の良し悪しが
+    # 決まらないので数えない
+    uplift = {"decision": {
+        "type": "select", "positive": 1, "effect": 0.1,
+        "effect_kind": "uplift",
+    }}
+    checked = result_check(frame, "label", "classification", uplift)
+    assert checked is not None and "actions" not in checked

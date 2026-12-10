@@ -1022,7 +1022,8 @@ def test_action_count_text(case: dict[str, Any]) -> None:
     None
     """
     found = action_count_text(
-        case["type"], case["positive"], case["actions"], case["terms"]
+        case["type"], case["positive"], case["actions"], case["terms"],
+        case["total"],
     )
     assert found == case["expected"]
 
@@ -1055,8 +1056,8 @@ def test_answer_check_from_actions() -> None:
     assert brief is not None
     assert brief["decided"] == "40 件のうち 7 件を回す。"
     assert brief["answer_check"] == (
-        "正解が「四角」の 10 件のうち、回すのは 6 件、見逃すのは 4 件。"
-        "回す 7 件のうち 1 件は空振り。"
+        "正解の分かる 40 件で数えると、「四角」の 10 件のうち、回すのは 6 件、"
+        "見逃すのは 4 件。回す 7 件のうち 1 件は空振り。"
     )
     # 数が数でなければ文を作らない (要約の全体は残す)
     broken = {**meta, "check": {**meta["check"], "actions": {"rows": 1}}}
