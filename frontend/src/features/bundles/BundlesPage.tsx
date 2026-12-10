@@ -184,8 +184,10 @@ export function BundlesPage() {
     },
   })
   const { mutate: tryRegister } = autoRegister
-  // 推論パッケージがあって結果の無い none (行き先が推論パッケージか段をつなぐ画面) と, 段の
-  // 学習が残る none と stale (次にすることが無い) は, 登録するものが無いので試さない
+  // 推論パッケージがあって結果の無い none (行き先がパッケージか段をつなぐ画面) は試さない.
+  // ユーザーが登録したパッケージがあるのに, 別の実験のパッケージを重ねて登録しないため. 段の
+  // 学習が残る none と stale (次にすることが無い) も試さない. 学習した段だけを登録して段を
+  // つなぐ画面へ移っても, 残る段が無いので推論できないため
   const step = progress.data?.next
   const fresh = progressState === 'stale' && progress.data?.back === 'train' && step !== null
   const unregistered = progressState === 'none' && step !== null && step?.path == null

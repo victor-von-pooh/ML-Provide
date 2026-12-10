@@ -408,8 +408,8 @@ def test_stale_and_done(client: TestClient, tmp_path: Path) -> None:
     assert body["next"]["label"] == "ずれた推論パッケージを確認する"
     assert body["next"]["path"] == f"/bundles/{visitors['id']}"
 
-    # ずれの無い一式だけでも, 推論の結果が無いうちは済みでなく未着手で,
-    # その一式で推論する
+    # ずれの無い推論パッケージだけでも, 推論の結果が無いうちは済みでなく
+    # 未着手で, そのパッケージで推論する
     client.put(url.format(visitors["id"]), json={"path": ""})
     client.put(url.format(daily["id"]), json={"path": str(place)})
     body = get(client, A).json()
@@ -424,7 +424,8 @@ def test_stale_and_done(client: TestClient, tmp_path: Path) -> None:
         "推論するデータを選んでから、「推論する」を押します。"
     )
 
-    # 他の一式の結果と読めない結果は数えず, その一式の結果があれば済み
+    # 他の推論パッケージの結果と読めない結果は数えず, そのパッケージの結果が
+    # あれば済み
     write_result(tmp_path, "r1", "bundle_id", visitors["id"])
     broken = tmp_path / "home" / "results" / "r2"
     broken.mkdir()

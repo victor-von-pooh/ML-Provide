@@ -908,7 +908,18 @@ def test_chain_progress_result(
 
     monkeypatch.setattr("ml_provide.progress.latest_result", unreadable)
     body = progress()
+    assert body["state"] == "done"
     assert body["summary"] == plain and body["next"] == joined
+
+    # 段をつないだ結果があるかを決められないときは, 済みと言えないので
+    # 未着手にし, 段をつなぐ画面を案内する
+    monkeypatch.setattr("ml_provide.progress.defaults_used", unreadable)
+    body = progress()
+    assert body["state"] == "none" and body["back"] is None
+    assert body["summary"] == (
+        "推論の結果の保存先を読めません (権限を確認してください)。"
+    )
+    assert body["next"] == joined
 
 
 def write_source(run: Path, dataset: Path, spec: Path) -> None:
