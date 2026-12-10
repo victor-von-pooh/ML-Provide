@@ -199,4 +199,78 @@ describe('段をつないだ結果どうしの比べの画面', () => {
     // 名前は表の見出しに出る
     expect(screen.getByRole('link', { name: hint })).toBeInTheDocument()
   })
+
+  it('目的変数の作り方が違えば、損を同じ物差しで並べられないと知らせ、比べる相手との差を出す', async () => {
+    const withLoss = (
+      result: Result,
+      loss: { actual: number; always: number; never: number },
+      target: string,
+    ): Result => ({
+      ...result,
+      ahead_tally: { ...result.ahead_tally!, loss },
+      chain: {
+        ...result.chain!,
+        parts: result.chain!.parts.map((item) => ({
+          ...item,
+          target_text: target,
+          data_text: 'tokyo.csv (3,653 行)',
+        })),
+      },
+    })
+    view = {
+      results: [
+        withLoss(
+          chained('r1', ['c'], 2, 1),
+          { actual: 8, always: 8, never: 15 },
+          'umbrella (rain が 1 以上)',
+        ),
+        withLoss(
+          { ...chained('r2', ['c'], 0, 2), created_at: '2026-12-09T11:00:00+09:00' },
+          { actual: 7, always: 10, never: 10 },
+          'umbrella (rain が 5 以上)',
+        ),
+      ],
+      comparable: true,
+      basis: ['problem'],
+      reasons: [],
+      chain: true,
+      changes: [
+        {
+          from: 'r1',
+          to: 'r2',
+          items: ['「傘」の段で、umbrella の作り方を、rain が 1 以上から 5 以上に変えた'],
+        },
+      ],
+      same_target: false,
+    }
+    show()
+    const notice = await screen.findByRole('region', { name: '損の物差しが違う' })
+    expect(notice).toHaveTextContent('損の数は同じ物差しで並ばない。')
+    const base = screen.getByText('比べる相手', { selector: 'th' }).closest('tr')!
+    expect(within(base).getByText('いつも「傘を持っていく」')).toBeInTheDocument()
+    expect(
+      within(base).getByText('いつも「傘を持っていく」と、いつも「傘を持っていかない」 (同じ損)'),
+    ).toBeInTheDocument()
+    const gap = screen.getByText('比べる相手との損の差', { selector: 'th' }).closest('tr')!
+    expect(within(gap).getByText('比べる相手と同じ')).toBeInTheDocument()
+    expect(within(gap).getByText('比べる相手より 3 小さい')).toBeInTheDocument()
+    const target = screen.getByText('「傘」の段の目的変数', { selector: 'th' }).closest('tr')!
+    expect(within(target).getByText('umbrella (rain が 5 以上)')).toBeInTheDocument()
+    expect(within(target).getByText('違う')).toBeInTheDocument()
+  })
+
+  it('目的変数の作り方が同じなら注意を出さない', async () => {
+    view = {
+      results: [chained('r1', ['c'], 2, 1), chained('r2', ['c', 'rain'], 3, 1)],
+      comparable: true,
+      basis: ['problem'],
+      reasons: [],
+      chain: true,
+      changes: [],
+      same_target: true,
+    }
+    show()
+    await screen.findByText('「傘の問題」の段をつないだ 2 つの結果')
+    expect(screen.queryByRole('region', { name: '損の物差しが違う' })).toBeNull()
+  })
 })

@@ -92,6 +92,7 @@ import {
   reasonPoints,
   reasonsHeading,
 } from '../../lib/conclusion'
+import { aheadWords } from '../../lib/ahead'
 import { buildSheet, openSheet } from '../../lib/sheet'
 import { trialFields } from '../../lib/trial'
 import { HeldConclusion, VerdictCaution } from './ExperimentVerdict'
@@ -1281,7 +1282,7 @@ export function ResultPage() {
     ? '列ごとの予測は「詳しく」の表にある。'
     : latest
       ? latest.note
-      : conclusionNote(tried ?? data.decision, brief)
+      : conclusionNote(tried ?? data.decision, brief, tried !== null)
   // 前提のカードは, 意思決定を選べる結果 (2 つの種類の分類と, 量) か, 意思決定のある結果だけ
   const openDecision = () => {
     const more = document.getElementById('more-decision')
@@ -1421,6 +1422,11 @@ export function ResultPage() {
               decision={data.decision.decision}
               fields={trialSet}
               problemId={data.problem_info?.id}
+              before={{
+                tally: data.ahead_tally ?? null,
+                acting: data.decision.summary.acting,
+                words: aheadWords(data),
+              }}
               onTrial={(tried) => setTrial(tried ? { base: baseKey, tried } : null)}
             />
           )}

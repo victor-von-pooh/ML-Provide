@@ -376,3 +376,82 @@ describe('前提を変えて試す', () => {
     expect(within(again).queryByText('問題を書けません。')).toBeNull()
   })
 })
+
+describe('前提を変えて試すと答え合わせを数え直す', () => {
+  // 答え合わせのある振り分けの結果 (14 日のうち 4 日に傘を持っていく)
+  const triaged = {
+    ...result,
+    problem_terms: {
+      action: 'に傘を持っていく',
+      verb: '傘を持っていく',
+      negative: '傘を持っていかない',
+      unit: '日',
+    },
+    decision: {
+      decision: { type: 'triage', positive: '1', miss_cost: 5, false_alarm_cost: 1 },
+      summary: { rows: 14, acting: 4, expected_cost: 12.5 },
+      sentences: [],
+      notes: [],
+    },
+    ahead_tally: {
+      rows: 11,
+      pending: 3,
+      missing: 0,
+      outcomes: { hit: 1, miss: 2, false_alarm: 2, pass: 6 },
+      loss: { actual: 12, always: 8, never: 15 },
+    },
+  } as unknown as Result
+
+  beforeEach(() => {
+    decideTrial.mockReset()
+    current = triaged
+    decideTrial.mockResolvedValue({
+      decision: {
+        decision: { type: 'triage', positive: '1', miss_cost: 10, false_alarm_cost: 1 },
+        summary: { rows: 14, acting: 11, expected_cost: 20 },
+        sentences: [],
+        notes: [],
+      },
+      ahead_tally: {
+        rows: 11,
+        pending: 3,
+        missing: 0,
+        outcomes: { hit: 3, miss: 0, false_alarm: 6, pass: 2 },
+        loss: { actual: 6, always: 8, never: 30 },
+      },
+      threshold: {
+        type: 'triage',
+        measure: 'probability',
+        value: 1 / 11,
+        inclusive: true,
+        name: '回す確率のしきい値',
+      },
+    })
+  })
+
+  it('動かす前と試した前提の数を並べ, 見込みの損は出さない', async () => {
+    renderPage()
+    const card = await screen.findByRole('region', { name: '前提を変えて試す' })
+    const conclusion = screen.getByRole('region', { name: '結論' })
+    expect(conclusion).toHaveTextContent('見込みの損は合わせて 12.5。')
+    fireEvent.change(within(card).getByRole('slider', { name: '当たりを見逃す損' }), {
+      target: { value: '10' },
+    })
+    const table = await within(card).findByRole('table')
+    expect(card).toHaveTextContent(
+      '傘を持っていく必要がある確率が 9.1% 以上の日を「傘を持っていく」と答える。',
+    )
+    const row = (name: string) => within(table).getByRole('rowheader', { name }).closest('tr')
+    expect(row('「傘を持っていく」と答えた日')).toHaveTextContent('4 日11 日')
+    expect(row('見逃し')).toHaveTextContent('2 日0 日')
+    expect(row('空振り')).toHaveTextContent('2 日6 日')
+    expect(card).toHaveTextContent('前提どうしは、見逃しと空振りの数で比べる。')
+    // 損の数は並べず, 結論の補足からも見込みの損を外す
+    expect(table).not.toHaveTextContent('損')
+    expect(conclusion).not.toHaveTextContent('見込みの損')
+
+    // 元に戻すと数え直しを外す
+    fireEvent.click(within(card).getByRole('button', { name: '元に戻す' }))
+    await waitFor(() => expect(within(card).queryByRole('table')).toBeNull())
+  })
+})

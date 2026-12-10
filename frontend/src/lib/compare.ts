@@ -1,4 +1,4 @@
-import type { ClusterRow, Result } from '../api/types'
+import type { AheadTally, ClusterRow, Result } from '../api/types'
 import { aheadWords, checkText, outcomeCounts } from './ahead'
 import { ALL_ROWS, clusterName, clusterRows, featureHeading } from './clusters'
 import { DECISION_TYPES } from './decision'
@@ -401,6 +401,41 @@ function countText(value: number | null | undefined, unit: string): string | nul
 /** 値の分からない段の記録の文 (前の結果は残していないため) */
 const UNKNOWN_TEXT = '分かりません'
 
+/** 答え合わせの損の, 比べる相手 (いつも同じ答えのうち損の小さい方) と損の差 */
+interface BaselineGap {
+  /** 比べる相手の名前 */
+  name: string
+  /** 比べる相手との損の差の文 (例: 比べる相手より 3 小さい) */
+  gap: string
+}
+
+/**
+ * 比べる相手と, 比べる相手との損の差 (損を数えていなければ null)
+ *
+ * 目的変数の作り方が違う結果どうしは, 損の物差しが違うので, 損の数でなくこの差で比べる
+ */
+export function baselineGap(
+  loss: AheadTally['loss'] | undefined,
+  words: { verb: string; negative: string },
+): BaselineGap | null {
+  if (!loss) return null
+  const base = Math.min(loss.always, loss.never)
+  const name =
+    loss.always === loss.never
+      ? `いつも「${words.verb}」と、いつも「${words.negative}」 (同じ損)`
+      : loss.always < loss.never
+        ? `いつも「${words.verb}」`
+        : `いつも「${words.negative}」`
+  const diff = base - loss.actual
+  const gap =
+    diff === 0
+      ? '比べる相手と同じ'
+      : diff > 0
+        ? `比べる相手より ${formatValue(diff)} 小さい`
+        : `比べる相手より ${formatValue(-diff)} 大きい`
+  return { name, gap }
+}
+
 /**
  * 段をつないだ結果どうしの比べ. 答え合わせ, 最終の答え, 最終の答えの決め方, 何で推論したかの
  * 順 (使う人が知りたい数を先に, 細部を後に). 同じ問題の結果だけなので, 行動の言葉は結果 1 のもの
@@ -462,6 +497,15 @@ function chainSections(results: Result[]): CompareSection[] {
       row(
         `いつも「${negative}」と答えたときの損`,
         tallies.map((tally) => show(tally?.loss?.never)),
+      ),
+      // 目的変数の作り方が違う結果どうしは, 損の数でなくこの差で比べる
+      row(
+        '比べる相手',
+        tallies.map((tally) => baselineGap(tally?.loss, words)?.name ?? NONE),
+      ),
+      row(
+        '比べる相手との損の差',
+        tallies.map((tally) => baselineGap(tally?.loss, words)?.gap ?? NONE),
       ),
     ],
   }
@@ -535,6 +579,20 @@ function chainSections(results: Result[]): CompareSection[] {
           results.map((r) => {
             const found = part(r, name)
             return found ? (found.experiment ?? UNKNOWN_TEXT) : NONE
+          }),
+        ),
+        row(
+          `「${name}」の段の目的変数`,
+          results.map((r) => {
+            const found = part(r, name)
+            return found ? (found.target_text ?? UNKNOWN_TEXT) : NONE
+          }),
+        ),
+        row(
+          `「${name}」の段の学習のデータ`,
+          results.map((r) => {
+            const found = part(r, name)
+            return found ? (found.data_text ?? UNKNOWN_TEXT) : NONE
           }),
         ),
         row(

@@ -1332,6 +1332,28 @@ def test_chain_answer_check(
     head = csv.text.splitlines()[0]
     assert "actual" in head and "target_time" in head
 
+    # 前提を変えて試すと, 結果を書き換えずに試した前提の行動で数え直す.
+    # 境目は ML-Quest の decision_threshold (空振りの損が重いと, どれも
+    # 回さないので空振りが無い)
+    tried = client.post(f"/api/results/{view['id']}/decide-trial", json={
+        "decision": {**triage, "positive": "要る", "miss_cost": 1,
+                     "false_alarm_cost": 1000},
+    })
+    assert tried.status_code == 200, tried.text
+    trial = tried.json()
+    assert trial["threshold"]["value"] == pytest.approx(1000 / 1001)
+    assert trial["threshold"]["inclusive"] is True
+    assert trial["ahead_tally"]["outcomes"]["hit"] == 0
+    assert trial["ahead_tally"]["outcomes"]["false_alarm"] == 0
+    # 見逃しと空振りに数える日は前提で変わらない
+    assert trial["ahead_tally"]["rows"] == tally["rows"]
+    assert trial["ahead_tally"]["outcomes"]["miss"] == (
+        expected.get("hit", 0) + expected.get("miss", 0)
+    )
+    assert client.get(f"/api/results/{view['id']}").json()[
+        "ahead_tally"
+    ] == tally
+
     # 意思決定を決め直すと数え直す (どれも回さないなら空振りが無い)
     again = client.post(f"/api/results/{view['id']}/decide", json={
         "decision": {**triage, "positive": "要る", "miss_cost": 0.001,
@@ -1595,6 +1617,9 @@ def test_chain_titles_and_compare(
     parts = view["chain"]["parts"]
     assert parts[0]["experiment"] == "exp/2026-01-01/00-00-00"
     assert sorted(parts[1]["columns"]) == ["c", "rain"]
+    # 学習したときの目的変数と学習のデータ (読み方は記録していない)
+    assert parts[1]["trained"]["target"] == ["label"]
+    assert parts[1]["trained"]["data"]["rows"] > 0
     assert view["title"] is None and view["title_hint"] is None
     later = client.get(f"/api/results/{second}").json()
     assert later["chain"]["parts"][1]["columns"] == ["rain"]
@@ -1638,6 +1663,26 @@ def test_chain_titles_and_compare(
         "items": ["「傘」の段から c の列を外した"],
     }]
     assert [r["title"] for r in compare["results"]] == ["雨だけ で決める", None]
+    # 目的変数は同じ. 表に出す説明を段ごとに足す
+    assert compare["same_target"] is True
+    shown = compare["results"][0]["chain"]["parts"][1]
+    assert shown["target_text"] == "label"
+    assert shown["data_text"].endswith(" 行)")
+    # 学習のときの記録を残していない前の結果は, 今の登録からたどる
+    saved_file = tmp_path / "home" / "results" / first / "result.yaml"
+    saved_meta = yaml.safe_load(saved_file.read_text(encoding="utf-8"))
+    for item in saved_meta["chain"]["parts"]:
+        item.pop("trained")
+    saved_file.write_text(
+        yaml.safe_dump(saved_meta, allow_unicode=True), encoding="utf-8"
+    )
+    refilled = client.get(
+        f"/api/results/compare?ids={second},{first}"
+    ).json()
+    assert refilled["same_target"] is True
+    assert refilled["results"][1]["chain"]["parts"][1]["trained"][
+        "target"
+    ] == ["label"]
     assert compare["results"][0]["ahead_tally"]["outcomes"] is not None
 
     # 推論パッケージ 1 つの結果と混ぜた組は比べない

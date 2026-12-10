@@ -61,8 +61,13 @@ from ml_provide.result_names import (
     chain_order,
     changes_between,
     clean_title,
+    data_text,
     fill_experiments,
+    fill_trained,
+    same_target,
+    target_text,
     title_hints,
+    trained_of,
 )
 from ml_provide.result_verdicts import result_origin
 from ml_provide.samples import write_samples
@@ -2639,7 +2644,7 @@ def decide_into(
 def trial_decision(
     place: Path, meta: dict[str, Any], bundle: ml_inference.Bundle,
     decision: dict[str, Any]
-) -> tuple[dict[str, Any], pd.DataFrame]:
+) -> tuple[dict[str, Any], pd.DataFrame, Optional[dict[str, Any]]]:
     """
     決め方を変えたときの意思決定を, 結果を書き換えずに求める関数
 
@@ -2656,11 +2661,10 @@ def trial_decision(
 
     Returns
     ----------
-    decided: dict[str, Any]
+    found: tuple[dict[str, Any], pd.DataFrame, Optional[dict[str, Any]]]
         意思決定の結果 (decision, summary, sentences, notes. 行ごとの表は
-        含めない)
-    frame: pd.DataFrame
-        試した決め方の行動を持つ予測の表
+        含めない), 試した決め方の行動を持つ予測の表, 試した前提の行動で
+        数え直した答え合わせ (できなければ None)
 
     Raises
     ----------
@@ -2674,7 +2678,12 @@ def trial_decision(
     decided: dict[str, Any] = ml_inference.decide(bundle, frame, decision)
     tried: pd.DataFrame = decided.pop("frame")
 
-    return decided, tried
+    # 答え合わせは decide_into と同じ数え方で, 試した前提の行動で数え直す
+    # (損の重さを替えても, 見逃しと空振りに数える日は変わらない)
+    counted = ahead_tally(tried, {**meta, "decision": decided})
+    found = (decided, tried, counted[0] if counted else None)
+
+    return found
 
 
 class NewerResult(ValueError):
@@ -3448,6 +3457,7 @@ def compare_results(
         for result_id, (place, meta) in zip(chosen, found_metas, strict=True)
     ]
     changes: list[dict[str, Any]] = []
+    target: Optional[bool] = None
     if found["chain"]:
         # 名前の案は同じ問題の全ての結果から (前の結果は選んでいないことが
         # ある). 元の実験を残していない前の結果は, 今の登録からたどる
@@ -3455,16 +3465,61 @@ def compare_results(
         for view in views:
             view["title_hint"] = hints.get(view["id"])
             fill_experiments(view, store)
+            fill_trained(view, lambda found: registered_trained(
+                store, found
+            ))
         if not found["reasons"]:
-            changes = chain_changes(chosen, [m for _, m in found_metas])
+            # 学習のときの記録を残していない前の結果は, 足した記録で比べる
+            changes = chain_changes(chosen, views)
+            target = same_target(views)
+        for view in views:
+            # 表に出す目的変数と学習のデータの説明 (段ごと)
+            for part in (view.get("chain") or {}).get("parts") or []:
+                trained = part.get("trained")
+                part["target_text"] = target_text(trained)
+                part["data_text"] = data_text(trained)
     view = {
         "results": views,
         "comparable": not found["reasons"],
         "changes": changes,
+        "same_target": target,
         **found,
     }
 
     return view
+
+
+def registered_trained(
+    store: Store, bundle_id: str
+) -> Optional[dict[str, Any]]:
+    """
+    今の登録の推論パッケージから, 学習のときの記録を返す関数
+
+    Parameters
+    ----------
+    store: Store
+        登録の保存場所
+    bundle_id: str
+        推論パッケージの id
+
+    Returns
+    ----------
+    trained: Optional[dict[str, Any]]
+        result_names の trained_of の記録 (消したか読めない推論パッケージ
+        は None)
+    """
+    entry = store.find(bundle_id)
+    if entry is None:
+        return None
+    try:
+        bundle = read_bundle(str(entry["path"]))
+    except (OSError, *USER_ERRORS):
+        return None
+    trained = trained_of(
+        bundle.dataset.info if bundle.dataset is not None else None
+    )
+
+    return trained
 
 
 def chain_changes(
@@ -4224,7 +4279,9 @@ def trial_response(
     view: dict[str, Any]
         decision (意思決定の結果), threshold (行動するかを決める境目.
         ML-Quest の decision_threshold. 決まらなければ None), latest (結論の
-        型が latest なら, 試した決め方での最新の行の答え. 他は None)
+        型が latest なら, 試した決め方での最新の行の答え. 他は None),
+        ahead_tally (試した前提の行動で数え直した答え合わせ. できなければ
+        None)
 
     Raises
     ----------
@@ -4242,7 +4299,7 @@ def trial_response(
         try:
             check_trial_numbers(body.decision)
             meta = read_meta(place)
-            decided, frame = trial_decision(
+            decided, frame, tally = trial_decision(
                 place, meta, bundle, body.decision
             )
         except ValueError as error:
@@ -4251,6 +4308,7 @@ def trial_response(
         "decision": decided,
         "threshold": threshold_of(decided),
         "latest": latest_of(place, meta, frame),
+        "ahead_tally": tally,
     }
 
     return view

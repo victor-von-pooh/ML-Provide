@@ -3,9 +3,10 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useId, useRef, useState } from 'react'
 
 import { useApi } from '../../api/client'
-import type { Decision, TrialResult } from '../../api/types'
+import type { AheadTally, Decision, TrialResult } from '../../api/types'
 import { Button, Dialog, ErrorBox } from '../../components/common'
-import { formatNumber } from '../../lib/format'
+import { outcomeCounts, type AheadWords } from '../../lib/ahead'
+import { formatCount, formatNumber, formatPercent } from '../../lib/format'
 import { useStage } from '../../lib/stage'
 import { isMoved, roundTo, trialDecision, type TrialField } from '../../lib/trial'
 import { Panel } from './ClassSummary'
@@ -49,6 +50,84 @@ function NumberBox({
   )
 }
 
+/** 動かす前の答え合わせ (結果が持つ数) */
+export interface TrialBase {
+  tally: AheadTally | null
+  /** 行動すると答えた数 */
+  acting: number | null
+  words: AheadWords
+}
+
+/**
+ * 試した前提で数え直した答え合わせ. 動かす前と並べ, 試した前提の境目を添える
+ *
+ * 損の重さを替えても, 見逃しと空振りに数える日は変わらないので数は前提どうしで比べられる.
+ * 損と見込みの損は物差しが替わるので出さない
+ */
+function TrialCheck({ base, trial }: { base: TrialBase; trial: TrialResult }) {
+  const before = base.tally
+  const after = trial.ahead_tally
+  if (!before?.outcomes || !after?.outcomes) return null
+  const { verb, unit } = base.words
+  const threshold = trial.threshold
+  const count = (value: number | null | undefined) =>
+    value === null || value === undefined ? '-' : `${formatCount(value)} ${unit}`
+  const acting = trial.decision.summary.acting
+  const rows = [
+    {
+      key: 'acting',
+      label: `「${verb}」と答えた${unit}`,
+      before: count(base.acting),
+      after: count(typeof acting === 'number' ? acting : null),
+    },
+    ...outcomeCounts(before, base.words).map((item) => ({
+      key: item.key,
+      label: item.label,
+      before: count(item.count),
+      after: count(outcomeCounts(after, base.words).find((other) => other.key === item.key)?.count),
+    })),
+  ]
+  return (
+    <div className="flex flex-col gap-2">
+      <h3 className="text-[15px] font-medium">試した前提で答え合わせを数え直す</h3>
+      {threshold?.measure === 'probability' && (
+        <p className="text-[15px] text-ink-2">
+          {`${verb}必要がある確率が ${formatPercent(threshold.value)} ${threshold.inclusive === false ? 'より大きい' : '以上'}の${unit}を「${verb}」と答える。`}
+        </p>
+      )}
+      <table className="w-full max-w-md text-sm">
+        <thead className="text-xs text-ink-3">
+          <tr className="border-b border-line">
+            <th scope="col" className="py-1.5 pr-4 text-left font-normal">
+              答え合わせ
+            </th>
+            <th scope="col" className="py-1.5 pr-4 text-right font-normal">
+              動かす前
+            </th>
+            <th scope="col" className="py-1.5 text-right font-normal">
+              試した前提
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={row.key} className="border-b border-line last:border-0">
+              <th scope="row" className="py-1.5 pr-4 text-left font-medium">
+                {row.label}
+              </th>
+              <td className="py-1.5 pr-4 text-right tabular-nums">{row.before}</td>
+              <td className="py-1.5 text-right tabular-nums">{row.after}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="text-[13px] text-ink-3">
+        損の重さを替えると、損と見込みの損の物差しも替わる。前提どうしは、見逃しと空振りの数で比べる。
+      </p>
+    </div>
+  )
+}
+
 /**
  * 前提を変えて試すカード. 損得と上限をスライダーで動かすと, 動かした値で意思決定を決め直し,
  * その結論を `onTrial` で渡す (結果にも問題にも保存しない)
@@ -59,6 +138,7 @@ export function TrialCard({
   fields,
   onTrial,
   problemId,
+  before,
 }: {
   resultId: string
   /** 動かす前の決め方 (結果が持つ値) */
@@ -68,6 +148,8 @@ export function TrialCard({
   onTrial: (tried: TrialResult | null) => void
   /** 結果がつないでいる保存場所の問題の識別子 (無ければ反映しない) */
   problemId?: string | null
+  /** 動かす前の答え合わせ (答え合わせの無い結果は数え直しを出さない) */
+  before?: TrialBase
 }) {
   const api = useApi()
   const client = useQueryClient()
@@ -83,6 +165,8 @@ export function TrialCard({
   const current = useRef(values)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<unknown>(null)
+  // 試した結論と数え直した答え合わせ (動かす前に戻すと null)
+  const [trial, setTrial] = useState<TrialResult | null>(null)
   // 新しい呼び出しを数え, 古い呼び出しの答えを捨てる
   const latest = useRef(0)
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
@@ -107,6 +191,7 @@ export function TrialCard({
     if (!isMoved(fields, next)) {
       setPending(false)
       setError(null)
+      setTrial(null)
       onTrial(null)
       return
     }
@@ -117,6 +202,7 @@ export function TrialCard({
           if (latest.current !== mine) return
           setPending(false)
           setError(null)
+          setTrial(trial)
           onTrial(trial)
         },
         (failure: unknown) => {
@@ -124,6 +210,7 @@ export function TrialCard({
           setPending(false)
           setError(failure)
           // 前の試しの結論を残さない (値と結論がずれるため)
+          setTrial(null)
           onTrial(null)
         },
       )
@@ -205,6 +292,7 @@ export function TrialCard({
           )
         })}
       </div>
+      {before && trial && moved && <TrialCheck base={before} trial={trial} />}
       {canReflect && problemId && moved && (
         <div>
           <Button

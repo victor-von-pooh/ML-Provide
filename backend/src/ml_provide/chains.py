@@ -50,7 +50,7 @@ from ml_provide.reasons import (
     unknown_columns,
     without_reading_hint,
 )
-from ml_provide.result_names import part_experiment
+from ml_provide.result_names import part_experiment, trained_of
 from ml_provide.sentences import inner
 from ml_provide.store import Store
 from ml_provide.terms import terms_of
@@ -1008,9 +1008,10 @@ def chain_meta(
     meta: dict[str, Any]
         problem_id, problem (名前), final, parts (段ごとの id, index,
         bundle_id, bundle (名前), outputs, inputs, horizon, experiment
-        (元の実験の出力先からの場所), columns (モデルが使う入力の列))
+        (元の実験の出力先からの場所), columns (モデルが使う入力の列),
+        trained (学習したときの目的変数, 読み方, 学習のデータ))
     """
-    # 段ごとの一式と何期先 (元の実験と使った列は, 後で一式を消しても
+    # 段ごとの一式と何期先 (元の実験, 使った列, 学習のときの記録は, 後で一式を消しても
     # 何で推論したかが分かるように残す)
     parts = []
     for link, (entry, bundle), result in zip(
@@ -1028,6 +1029,9 @@ def chain_meta(
                 str(entry["id"]), str(entry.get("path") or ""), store
             ),
             "columns": needed_columns(bundle),
+            "trained": trained_of(
+                bundle.dataset.info if bundle.dataset is not None else None
+            ),
         })
     meta = {
         "problem_id": problem_id,

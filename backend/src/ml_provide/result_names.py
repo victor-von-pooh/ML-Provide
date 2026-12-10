@@ -6,10 +6,16 @@
 段階の実験の名前 (名前, 名前の案) とそろえる
 """
 
+import copy
+import json
+import math
 import re
 import unicodedata
+from collections.abc import Callable
 from pathlib import Path, PurePath
 from typing import Any, Optional
+
+from ml_eda.loaders import number_value
 
 from ml_provide.result_verdicts import traced_run
 from ml_provide.store import Store
@@ -141,6 +147,593 @@ def fill_experiments(meta: dict[str, Any], store: Optional[Store]) -> None:
             part["experiment"] = part_experiment(
                 part.get("bundle_id"), None, store
             )
+
+
+def trained_of(info: Any) -> dict[str, Any]:
+    """
+    推論パッケージを学習したときの問題の設定とデータの読み方を返す関数
+
+    Parameters
+    ----------
+    info: Any
+        推論パッケージにコピーしたデータセットの説明 (dataset.yaml の中身)
+
+    Returns
+    ----------
+    trained: dict[str, Any]
+        target (正解の列の並び), reading (loader と options), data (元の
+        ファイルの名前 name と, 分割の行の数の和 rows). 説明に無い項目は
+        None
+    """
+    info = info if isinstance(info, dict) else {}
+    source = info.get("source")
+    source = source if isinstance(source, dict) else {}
+
+    # 正解の列 (targets が無ければ target だけ)
+    targets = info.get("targets")
+    if isinstance(targets, list) and targets:
+        target: Optional[list[str]] = [str(name) for name in targets]
+    elif info.get("target") is not None:
+        target = [str(info["target"])]
+    else:
+        target = None
+
+    # 読み方 (読み方を記録していない説明は None. 後で書き換えないように写す)
+    options = source.get("options")
+    reading = {
+        "loader": str(source["loader"]),
+        "options": copy.deepcopy(options) if isinstance(options, dict)
+        else {},
+    } if source.get("loader") else None
+
+    # 学習のデータ (行の数は分割の和. 分からない分割があれば None)
+    splits = info.get("splits")
+    counts = [
+        split.get("rows") if isinstance(split, dict) else None
+        for split in splits.values()
+    ] if isinstance(splits, dict) else []
+    numbers = [
+        count for count in counts
+        if isinstance(count, int) and not isinstance(count, bool)
+    ]
+    rows = sum(numbers) if numbers and len(numbers) == len(counts) else None
+    name = source.get("name")
+    data = {
+        "name": str(name) if name else None, "rows": rows
+    } if name or rows is not None else None
+    trained = {"target": target, "reading": reading, "data": data}
+
+    return trained
+
+
+def fill_trained(
+    meta: dict[str, Any], find: Callable[[str], Optional[dict[str, Any]]]
+) -> None:
+    """
+    前の段をつないだ結果の段に, 今の登録からたどった学習のときの記録を
+    足す関数
+
+    推論のときに残していない前の結果のため. 結果の記録は書き換えず, 読んだ
+    中身だけに足す
+
+    Parameters
+    ----------
+    meta: dict[str, Any]
+        result.yaml の中身 (chain の段を書き換える)
+    find: Callable[[str], Optional[dict[str, Any]]]
+        推論パッケージの id から今の登録の学習のときの記録を返す関数
+        (消した推論パッケージは None)
+
+    Returns
+    ----------
+    None
+    """
+    for part in (meta.get("chain") or {}).get("parts") or []:
+        if isinstance(part, dict) and "trained" not in part:
+            part["trained"] = find(str(part.get("bundle_id")))
+
+
+def join_words(left: str, right: str) -> str:
+    """
+    2 つの語をつなぐ関数 (英数字との間だけ空白を入れる)
+
+    Parameters
+    ----------
+    left: str
+        前の語
+    right: str
+        後の語
+
+    Returns
+    ----------
+    joined: str
+        つないだ文 (学習・評価の段階の joinWords と同じ)
+    """
+    def ascii_edge(char: str) -> bool:
+        """空白を除く ASCII の文字か"""
+        return "\x21" <= char <= "\x7e"
+
+    spaced = bool(left) and ascii_edge(left[-1]) or (
+        bool(right) and ascii_edge(right[0])
+    )
+    joined = f"{left} {right}" if spaced else f"{left}{right}"
+
+    return joined
+
+
+def number_text(number: float) -> str:
+    """
+    数を短い文字にする関数 (整数なら小数点を付けない)
+
+    Parameters
+    ----------
+    number: float
+        数
+
+    Returns
+    ----------
+    text: str
+        文字
+    """
+    if math.isfinite(number) and number.is_integer() and abs(number) < 1e21:
+        return str(int(number))
+
+    return repr(number)
+
+
+def value_text(value: Any) -> str:
+    """
+    作る列の条件の値を文に書く形にする関数
+
+    数として読める文字列は「」で囲む (数の列でなければ, 文字列のまま比べる
+    ので, '1' と 1 は違う条件になりうる)
+
+    Parameters
+    ----------
+    value: Any
+        値
+
+    Returns
+    ----------
+    text: str
+        文に書く形
+    """
+    if isinstance(value, str):
+        return f"「{value}」" if number_value(value) is not None else value
+    if isinstance(value, float) and value.is_integer():
+        return number_text(value)
+
+    return json.dumps(value, ensure_ascii=False)
+
+
+def predicate_of(compare: Any, value: Any) -> Optional[tuple[str, bool]]:
+    """
+    比べ方と値を言葉にする関数
+
+    Parameters
+    ----------
+    compare: Any
+        比べ方 (==, !=, <, <=, >, >=, in, notna, isna)
+    value: Any
+        比べる値
+
+    Returns
+    ----------
+    predicate: Optional[tuple[str, bool]]
+        言葉 (例: 1 以上) と, 「から」「に」の前に「という条件」が要るか.
+        分からない比べ方は None
+    """
+    def ordered(words: str) -> tuple[str, bool]:
+        """大小を比べる言葉 (値は数にそろえる)"""
+        number = number_value(value)
+        text = number_text(number) if number is not None else (
+            value_text(value)
+        )
+        return join_words(text, words), words == "より大きい"
+
+    words = {"<": "未満", "<=": "以下", ">": "より大きい", ">=": "以上"}
+    if compare in words:
+        return ordered(words[compare])
+    if compare == "==":
+        return join_words(value_text(value), "と同じ"), True
+    if compare == "!=":
+        return join_words(value_text(value), "以外"), False
+    if compare == "in":
+        items = value.split(",") if isinstance(value, str) else (
+            value if isinstance(value, list) else [value]
+        )
+        texts = [
+            value_text(item.strip() if isinstance(item, str) else item)
+            for item in items
+        ]
+        return join_words("、".join(texts), "のどれか"), False
+    if compare == "notna":
+        return "欠損でない", True
+    if compare == "isna":
+        return "欠損", False
+
+    return None
+
+
+def derived_specs(reading: Any) -> dict[str, dict[str, Any]]:
+    """
+    読み方にある条件から作る列を, 名前ごとに返す関数
+
+    Parameters
+    ----------
+    reading: Any
+        読み方 (loader と options)
+
+    Returns
+    ----------
+    specs: dict[str, dict[str, Any]]
+        名前から作り方 (column, compare, value, positive, negative. 書いて
+        いない比べ方は ==, 値は 1 と 0. ML-EDA と同じ)
+    """
+    options = reading.get("options") if isinstance(reading, dict) else None
+    raw = options.get("derive") if isinstance(options, dict) else None
+    items = raw if isinstance(raw, list) else [raw] if isinstance(
+        raw, dict
+    ) else []
+    specs: dict[str, dict[str, Any]] = {}
+    for item in items:
+        name = str(item.get("name") or "").strip() if isinstance(
+            item, dict
+        ) else ""
+        if not name:
+            continue
+        specs[name] = {
+            "column": item.get("column"),
+            "compare": item.get("compare", "=="),
+            "value": item.get("value"),
+            "positive": item.get("positive", 1),
+            "negative": item.get("negative", 0),
+        }
+
+    return specs
+
+
+def condition_of(spec: dict[str, Any]) -> Optional[tuple[str, bool]]:
+    """
+    作る列の条件の言葉を返す関数
+
+    Parameters
+    ----------
+    spec: dict[str, Any]
+        作り方
+
+    Returns
+    ----------
+    condition: Optional[tuple[str, bool]]
+        言葉 (例: rain が 1 以上) と「という条件」が要るか (分からなければ
+        None)
+    """
+    predicate = predicate_of(spec["compare"], spec["value"])
+    if not isinstance(spec["column"], str) or predicate is None:
+        return None
+    condition = (
+        join_words(f"{spec['column']} が", predicate[0]), predicate[1]
+    )
+
+    return condition
+
+
+def derived_text(name: str, spec: dict[str, Any]) -> str:
+    """
+    作る列 1 つの説明を返す関数 (比べるときもこの文字列を使う)
+
+    Parameters
+    ----------
+    name: str
+        作る列の名前
+    spec: dict[str, Any]
+        作り方
+
+    Returns
+    ----------
+    text: str
+        例: umbrella (rain が 1 以上). 入れる値が 1 と 0 でなければ
+        「合うとき yes、合わないとき no」を添える
+    """
+    condition = condition_of(spec)
+    parts = [condition[0] if condition else "条件が分かりません"]
+    if not (spec["positive"] == 1 and spec["negative"] == 0):
+        def label(value: Any) -> str:
+            """入れる値 (null は欠損)"""
+            return "欠損" if value is None else value_text(value)
+        parts.append(
+            f"{join_words('合うとき', label(spec['positive']))}、"
+            f"{join_words('合わないとき', label(spec['negative']))}"
+        )
+    text = f"{name} ({'、'.join(parts)})"
+
+    return text
+
+
+def derived_change(name: str, before: dict[str, Any],
+                   after: dict[str, Any]) -> str:
+    """
+    作り方の変わった列の文を返す関数
+
+    Parameters
+    ----------
+    name: str
+        作る列の名前
+    before: dict[str, Any]
+        前の作り方
+    after: dict[str, Any]
+        今の作り方
+
+    Returns
+    ----------
+    item: str
+        例: umbrella の作り方を、rain が 1 以上から 5 以上に変えた
+    """
+    was, now = condition_of(before), condition_of(after)
+    if was is None or now is None:
+        return f"{name} の作り方を変えた"
+    if was[0] == now[0]:
+        return f"{name} の列に入れる値を変えた"
+    # 元の列が同じなら, 2 つ目の列の名前を省く
+    if before["column"] == after["column"]:
+        now = predicate_of(after["compare"], after["value"]) or now
+
+    def as_noun(predicate: tuple[str, bool]) -> str:
+        """「から」「に」の前の言い方"""
+        return f"{predicate[0]}という条件" if predicate[1] else predicate[0]
+
+    start = join_words(as_noun(was), "から")
+    end = join_words(as_noun(now), "に")
+    item = f"{name} の作り方を、{join_words(start, end)}変えた"
+
+    return item
+
+
+def target_of(trained: Any) -> Optional[list[str]]:
+    """
+    学習のときの記録の目的変数を返す関数
+
+    Parameters
+    ----------
+    trained: Any
+        段の trained
+
+    Returns
+    ----------
+    target: Optional[list[str]]
+        正解の列の並び (分からなければ None)
+    """
+    target = trained.get("target") if isinstance(trained, dict) else None
+
+    return [str(name) for name in target] if isinstance(target, list) else None
+
+
+def target_text(trained: Any) -> Optional[str]:
+    """
+    目的変数とその作り方の説明を返す関数
+
+    Parameters
+    ----------
+    trained: Any
+        段の trained
+
+    Returns
+    ----------
+    text: Optional[str]
+        例: umbrella (rain が 5 以上). 作る列でなければ列の名前だけ.
+        分からなければ None
+    """
+    target = target_of(trained)
+    if not target:
+        return None
+    specs = derived_specs(trained.get("reading"))
+    text = "、".join(
+        derived_text(name, specs[name]) if name in specs else name
+        for name in target
+    )
+
+    return text
+
+
+def data_text(trained: Any) -> Optional[str]:
+    """
+    学習のデータの説明を返す関数
+
+    Parameters
+    ----------
+    trained: Any
+        段の trained
+
+    Returns
+    ----------
+    text: Optional[str]
+        例: tokyo.csv (3,653 行). 分からなければ None
+    """
+    data = trained.get("data") if isinstance(trained, dict) else None
+    if not isinstance(data, dict):
+        return None
+    name, rows = data.get("name"), data.get("rows")
+    count = f"{rows:,} 行" if isinstance(rows, int) else None
+    if name and count:
+        return f"{name} ({count})"
+
+    return name or count
+
+
+def trained_changes(name: str, before: Any, after: Any) -> list[str]:
+    """
+    段の学習のときの問題の設定とデータの読み方の違いの文を返す関数
+
+    Parameters
+    ----------
+    name: str
+        段の名前
+    before: Any
+        前の結果の段の trained (分からなければ None)
+    after: Any
+        この結果の段の trained
+
+    Returns
+    ----------
+    items: list[str]
+        目的変数の作り方, 他の読み方, 学習のデータの順の違い (分からない
+        ものは比べない)
+    """
+    if not isinstance(before, dict) or not isinstance(after, dict):
+        return []
+    head = f"「{name}」の段で、"
+    items: list[str] = []
+
+    # 目的変数とその作り方
+    was_target, now_target = target_of(before), target_of(after)
+    was_specs = derived_specs(before.get("reading"))
+    now_specs = derived_specs(after.get("reading"))
+    if was_target is not None and now_target is not None:
+        if was_target != now_target:
+            items.append(
+                f"{head}目的変数を {'、'.join(was_target)} から "
+                f"{'、'.join(now_target)} にした"
+            )
+        else:
+            for column in now_target:
+                old, new = was_specs.get(column), now_specs.get(column)
+                if old and new and derived_text(column, old) != (
+                    derived_text(column, new)
+                ):
+                    items.append(f"{head}{derived_change(column, old, new)}")
+
+    # 他の読み方 (目的変数でない作る列も含めてまとめる)
+    def rest(reading: Any, target: Optional[list[str]]) -> Optional[str]:
+        """目的変数の作り方を除いた読み方の文字列 (無ければ None)"""
+        if not isinstance(reading, dict):
+            return None
+        options = dict(reading.get("options") or {})
+        options.pop("derive", None)
+        specs = derived_specs(reading)
+        others = {
+            key: derived_text(key, spec) for key, spec in specs.items()
+            if key not in (target or [])
+        }
+        return json.dumps(
+            {"loader": reading.get("loader"), "options": options,
+             "derived": others, "names": sorted(specs)},
+            ensure_ascii=False, sort_keys=True, default=str
+        )
+    was_rest = rest(before.get("reading"), was_target)
+    now_rest = rest(after.get("reading"), now_target)
+    if was_rest is not None and now_rest is not None and was_rest != now_rest:
+        items.append(f"{head}データの読み方を変えた")
+
+    # 学習のデータ
+    was_data, now_data = before.get("data"), after.get("data")
+    if isinstance(was_data, dict) and isinstance(now_data, dict) and (
+        was_data != now_data
+    ):
+        if was_data.get("name") != now_data.get("name"):
+            items.append(f"{head}学習のデータを {data_text(after)} にした")
+        elif isinstance(was_data.get("rows"), int) and isinstance(
+            now_data.get("rows"), int
+        ):
+            items.append(
+                f"{head}学習のデータを {was_data['rows']:,} 行から "
+                f"{now_data['rows']:,} 行にした"
+            )
+
+    return items
+
+
+def final_part(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
+    """
+    段をつないだ結果の, 最終の答えを決める段の記録を返す関数
+
+    Parameters
+    ----------
+    meta: dict[str, Any]
+        result.yaml の中身
+
+    Returns
+    ----------
+    part: Optional[dict[str, Any]]
+        最後の段の記録 (無ければ None)
+    """
+    chain = meta.get("chain") or {}
+    parts = chain_parts(meta)
+    part = parts.get(str(chain.get("final"))) or (
+        list(parts.values())[-1] if parts else None
+    )
+
+    return part
+
+
+def same_target(metas: list[dict[str, Any]]) -> Optional[bool]:
+    """
+    段をつないだ結果どうしで, 最終の答えの目的変数とその作り方が同じかを
+    返す関数
+
+    Parameters
+    ----------
+    metas: list[dict[str, Any]]
+        result.yaml の中身 (段の trained を足したもの)
+
+    Returns
+    ----------
+    same: Optional[bool]
+        全て同じなら True, 違えば False (trained が分からない結果があれば
+        None)
+    """
+    texts = []
+    for meta in metas:
+        part = final_part(meta)
+        text = target_text(part.get("trained")) if part else None
+        if text is None:
+            return None
+        texts.append(text)
+    same = len(set(texts)) <= 1
+
+    return same
+
+
+# 値を書いて言う最終の答えの決め方の項目
+DECISION_NAMES = {"miss_cost": "見逃しの損", "false_alarm_cost": "空振りの損"}
+
+
+def decision_changes(before: Any, after: Any) -> list[str]:
+    """
+    最終の答えの決め方の違いの文を返す関数
+
+    Parameters
+    ----------
+    before: Any
+        前の結果の意思決定の値
+    after: Any
+        この結果の意思決定の値
+
+    Returns
+    ----------
+    items: list[str]
+        見逃しの損と空振りの損は値を書く. 他の項目だけが違えば「最終の答え
+        の決め方を変えた」(同じなら空)
+    """
+    if before == after:
+        return []
+    if not isinstance(before, dict) or not isinstance(after, dict):
+        return ["最終の答えの決め方を変えた"]
+
+    def shown(value: Any) -> str:
+        """損の値の書き方"""
+        if isinstance(value, float) and value.is_integer():
+            return number_text(value)
+        return str(value)
+    items = [
+        f"{label}を {shown(before.get(key))} から {shown(after.get(key))} にした"
+        for key, label in DECISION_NAMES.items()
+        if before.get(key) != after.get(key)
+    ]
+    rest = {k: v for k, v in before.items() if k not in DECISION_NAMES}
+    if rest != {k: v for k, v in after.items() if k not in DECISION_NAMES}:
+        items.append("最終の答えの決め方を変えた")
+
+    return items
 
 
 def column_changes(
@@ -332,30 +925,40 @@ def changes_between(
     Returns
     ----------
     items: list[str]
-        段ごとの使った列, 段ごとの推論パッケージ, 推論するデータ,
-        読み方, 最終の答えの決め方の順の違い (分からないものは比べない)
+        段ごとの目的変数の作り方, 他の読み方, 学習のデータ, 使った列,
+        推論パッケージ, 推論するデータ, 読み方, 最終の答えの決め方の順の
+        違い (分からないものは比べない)
     """
-    # 段は今の結果の順. 列の変わった段は推論パッケージの違いを言わない
+    # 段は今の結果の順. 学習のときの記録か列の変わった段は推論パッケージの
+    # 違いを言わない (推論パッケージも必ず違うため)
     old_parts = chain_parts(before)
+    trained: list[str] = []
     columns: list[str] = []
     bundles: list[str] = []
     for name, part in chain_parts(after).items():
         old = old_parts.get(name)
         if old is None:
             continue
+        learned = trained_changes(
+            name, old.get("trained"), part.get("trained")
+        )
+        trained.extend(learned)
         found = column_changes(name, known_columns(old), known_columns(part))
         columns.extend(found)
-        if not found and old.get("bundle_id") != part.get("bundle_id"):
+        if not learned and not found and (
+            old.get("bundle_id") != part.get("bundle_id")
+        ):
             bundles.append(
                 f"「{name}」の段の推論パッケージを {part.get('bundle')} にした"
             )
     others = [
         source_change(before.get("source"), after.get("source")),
         options_change(before.get("options"), after.get("options")),
-        None if decision_of(before) == decision_of(after)
-        else "最終の答えの決め方を変えた",
     ]
-    items = [*columns, *bundles, *(item for item in others if item)]
+    items = [
+        *trained, *columns, *bundles, *(item for item in others if item),
+        *decision_changes(decision_of(before), decision_of(after)),
+    ]
 
     return items
 
