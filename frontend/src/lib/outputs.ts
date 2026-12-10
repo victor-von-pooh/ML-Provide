@@ -51,6 +51,9 @@ export const ORIGIN_LABELS: Record<string, string> = {
   annotation: '人の付けた正解',
   measurement: '測った値',
   synthetic: '合成',
+  environment: '環境の報酬',
+  self: 'データ自身から作った正解',
+  none: '無い',
   unknown: '不明',
 }
 
