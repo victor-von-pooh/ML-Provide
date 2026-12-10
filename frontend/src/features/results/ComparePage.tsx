@@ -1,3 +1,4 @@
+import { bundleLabel } from '../../lib/headings'
 import { useQuery } from '@tanstack/react-query'
 import clsx from 'clsx'
 import { useState } from 'react'
@@ -203,7 +204,7 @@ export function ComparePage() {
                   結果 {index + 1}
                 </Link>
                 <span className="ml-2 text-xs text-ink-3">
-                  {result.bundle?.name} /{' '}
+                  {bundleLabel(result.bundle?.name)} /{' '}
                   <span title={result.source ?? undefined}>{shortIn(result.source)}</span>
                 </span>
               </li>

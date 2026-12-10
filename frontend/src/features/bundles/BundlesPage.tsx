@@ -1,3 +1,4 @@
+import { bundleLabel } from '../../lib/headings'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { FlaskConical, FolderInput, ListChecks, Package, PackagePlus, Plus } from 'lucide-react'
 import { useEffect, useState } from 'react'
@@ -396,8 +397,9 @@ export function BundlesPage() {
                               <Link
                                 to={`/bundles/${bundle.id}`}
                                 className="text-accent-text hover:underline"
+                                title={bundle.name}
                               >
-                                {bundle.name}
+                                {bundleLabel(bundle.name)}
                               </Link>
                             </th>
                             <td className="px-4 py-2">

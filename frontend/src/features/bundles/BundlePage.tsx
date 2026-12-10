@@ -1,3 +1,4 @@
+import { bundleLabel } from '../../lib/headings'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Play, Trash2, Undo2 } from 'lucide-react'
 import { useCallback, useState } from 'react'
@@ -1913,7 +1914,7 @@ export function BundlePage() {
   return (
     <>
       <PageHeader
-        title={data.name}
+        title={bundleLabel(data.name)}
         subtitle={
           <span className="font-mono">
             <span title={data.path}>{short(data.path)}</span>

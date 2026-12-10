@@ -1,3 +1,4 @@
+import { bundleLabel } from '../../lib/headings'
 import clsx from 'clsx'
 import { useId, type ReactNode } from 'react'
 import { Link } from 'react-router'
@@ -313,9 +314,11 @@ export function ResultSide({
         <p className="text-ink-2">
           推論パッケージ:{' '}
           {bundleAlive ? (
-            <Link to={`/bundles/${data.bundle_id}`}>{data.bundle?.name ?? '推論パッケージ'}</Link>
+            <Link to={`/bundles/${data.bundle_id}`} title={data.bundle?.name ?? undefined}>
+              {bundleLabel(data.bundle?.name, data.problem_info?.name) || '推論パッケージ'}
+            </Link>
           ) : (
-            (data.bundle?.name ?? '-')
+            bundleLabel(data.bundle?.name, data.problem_info?.name) || '-'
           )}
         </p>
       </div>

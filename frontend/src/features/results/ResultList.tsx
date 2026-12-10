@@ -1,3 +1,4 @@
+import { bundleLabel } from '../../lib/headings'
 import { Link } from 'react-router'
 
 import type { Result } from '../../api/types'
@@ -45,7 +46,7 @@ export function ResultList({
         const time = resultTime(result)
         const name = resultName(result, time)
         // 段をつないだ結果は, 最後の段の一式より問題の名前の方が分かる
-        const owner = result.chain ? result.chain.problem : result.bundle?.name
+        const owner = result.chain ? result.chain.problem : bundleLabel(result.bundle?.name)
         return (
           <li key={result.id} className="flex items-start gap-3 py-2">
             {onToggle && (

@@ -96,6 +96,7 @@ import {
   reasonsHeading,
 } from '../../lib/conclusion'
 import { aheadWords } from '../../lib/ahead'
+import { bundleLabel, PREDICTION_STATUS_LABELS, predictionHeadings } from '../../lib/headings'
 import { buildSheet, openSheet } from '../../lib/sheet'
 import { trialFields } from '../../lib/trial'
 import { HeldConclusion, VerdictCaution } from './ExperimentVerdict'
@@ -314,14 +315,24 @@ function RowsTable({
   // ランキングの結果は利用者と順位ごとの品物と点数 (見出しと状態は日本語. 検索の結果は問いと順位ごと
   // の写真の列のまま)
   const ranking = result.output_form === 'ranking' && !result.search
+  // 見出しは日本語の名前 (設計の「画面に出す名前」. 列のキーと CSV の列名は変えない)
   const headings = ranking
     ? RANK_HEADINGS
     : grouped
       ? clusterHeadings(farred)
       : table
         ? TABLE_HEADINGS
-        : null
-  const statusLabels = ranking ? RANK_STATUS_LABELS : grouped ? CLUSTER_STATUS_LABELS : null
+        : predictionHeadings({
+            uplift: Boolean(result.uplift),
+            image: result.kind === 'image',
+            text: result.kind === 'text',
+            decisionType: result.decision?.decision.type ?? null,
+          })
+  const statusLabels = ranking
+    ? RANK_STATUS_LABELS
+    : grouped
+      ? CLUSTER_STATUS_LABELS
+      : PREDICTION_STATUS_LABELS
   // 前処理で落ちて戻した ID の列 (元のデータセットの分割の結果)
   const idColumns = result.ids?.columns ?? []
   const columns = !rows.data
@@ -545,9 +556,10 @@ function RowsTable({
                     <th
                       key={name}
                       scope="col"
+                      title={headings[name] ? name : undefined}
                       className="px-3 py-2 text-left font-normal whitespace-nowrap"
                     >
-                      {headings ? (headings[name] ?? name) : name === 'index' ? '#' : name}
+                      {headings[name] ?? name}
                     </th>
                   ))}
                 </tr>
@@ -603,7 +615,7 @@ function RowsTable({
                         className="max-w-72 truncate px-3 py-1.5"
                         title={String(row[name] ?? '')}
                       >
-                        {statusLabels && name === 'status'
+                        {name === 'status'
                           ? (statusLabels[String(row[name])] ?? String(row[name] ?? ''))
                           : grouped && name === 'group' && typeof row[name] === 'number'
                             ? clusterName(row[name])
@@ -1084,7 +1096,9 @@ export function ResultPage() {
                       : '予測から、行ごとの答えを出した。'
   const header = (
     <PageHeader
-      title={chain ? chain.problem : (data.bundle?.name ?? '結果')}
+      title={
+        chain ? chain.problem : bundleLabel(data.bundle?.name, data.problem_info?.name) || '結果'
+      }
       subtitle={
         !held ? (
           <span className="text-[15px] text-ink-2">{lead}</span>
@@ -1104,7 +1118,11 @@ export function ResultPage() {
             chain
               ? { to: `/chains/${chain.problem_id}`, label: chain.problem }
               : bundleAlive
-                ? { to: `/bundles/${data.bundle_id}`, label: data.bundle?.name ?? '推論パッケージ' }
+                ? {
+                    to: `/bundles/${data.bundle_id}`,
+                    label:
+                      bundleLabel(data.bundle?.name, data.problem_info?.name) || '推論パッケージ',
+                  }
                 : { to: '/results', label: '結果' },
           ]}
         />
