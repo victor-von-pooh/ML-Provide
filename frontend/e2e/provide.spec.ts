@@ -2140,8 +2140,12 @@ test('条件を変えた段をつないだ結果に名前を付けて、答え�
     expect(response.status(), await response.text()).toBe(201)
   }
 
-  // 段をつなぐ画面の「この問題の結果」に, 後の結果は前の結果との違いの案で並ぶ
+  // 段をつなぐ画面の「この問題の結果」に, 後の結果は前の結果との違いの案で並ぶ. 推論する
+  // データの既定は, 前に段をつないで推論したファイル
   await page.goto(`/chains/${problem}`)
+  await expect(page.getByLabel(/推論するデータ/)).toHaveValue(
+    fs.realpathSync(String(places.source)),
+  )
   const results = page.getByRole('region', { name: 'この問題の結果' })
   const hint = '「傘」の段から humidity の列を外した'
   await expect(results.getByText('(名前の案)')).toBeVisible()

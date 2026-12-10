@@ -120,4 +120,24 @@ describe('段をつないで推論する画面', () => {
       source: '/data/latest.csv',
     })
   })
+
+  it('推論するデータの既定は前に段をつないで推論したファイルで、自動で登録した直後はそのことを出す', async () => {
+    chain.source = '/data/latest.csv'
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter
+          initialEntries={[{ pathname: '/chains/c0ffee000001', state: { autoRegistered: true } }]}
+        >
+          <Routes>
+            <Route path="/chains/:id" element={<ChainPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    await screen.findByText('1 段目「天気」')
+    expect(screen.getByLabelText(/推論するデータ/)).toHaveValue('/data/latest.csv')
+    expect(screen.getByText(/の推論パッケージを登録し、段の既定にした。/)).toBeInTheDocument()
+    chain.source = null
+  })
 })

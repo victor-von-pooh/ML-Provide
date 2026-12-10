@@ -114,6 +114,8 @@ export function BundlesPage() {
       client.invalidateQueries({ queryKey: ['bundles'] })
       client.invalidateQueries({ queryKey: ['progress'] })
       client.invalidateQueries({ queryKey: ['experiments'] })
+      // 段をつなぐ画面は開いたときの値で段の既定を決めるので, 前の値を残さない
+      client.removeQueries({ queryKey: ['chain'] })
       onProgressChange()
       // ML-Studio で選んだ問題につないだ (つなげなかった理由は problem_note) ことは, 一式の画面で知らせる
       const note = bundle.problem_note
@@ -131,9 +133,13 @@ export function BundlesPage() {
   })
   // ML-Studio で選んだ問題に推論パッケージがまだ無ければ (進捗が none), 学習した実験のうち
   // 最も新しいもの (判定が赤の実験を除く) の推論パッケージを自動で登録し, その画面へ移る.
-  // 既にあるかはサーバーがもう一度確かめるので, 二重に登録しない. 登録できた問題では, ページの
-  // 読み込みごとに 1 回だけ試す (外した後と開き直したときに登録し直さない). 登録できなければ,
-  // 次に開いたときにまた試す. 失敗したら理由を出して手動の登録に戻す
+  // 段に分けた問題では段をつなぐ画面へ移る (段の推論パッケージの画面で推論すると, その段だけの
+  // 推論になるため). 既にあるかはサーバーがもう一度確かめるので, 二重に登録しない. 登録できた
+  // 問題では, ページの読み込みごとに 1 回だけ試す (外した後と開き直したときに登録し直さない).
+  // 登録できなければ, 次に開いたときにまた試す. 失敗したら理由を出して手動の登録に戻す.
+  // 登録の後に学習し直した新しい実験があるとき (進捗が stale で戻る段階が学習・評価) も同じく
+  // 登録する. このときはページの読み込みごとの記録を使わない (学習し直すたびに登録するため.
+  // 外した実験を登録し直さないことはサーバーが覚える)
   const autoRegister = useMutation({
     mutationFn: (problem: string) => api.autoRegister(problem),
     // 一時的なエラーでも, 次に開いたときにまた試す
@@ -155,7 +161,13 @@ export function BundlesPage() {
       client.invalidateQueries({ queryKey: ['bundles'] })
       client.invalidateQueries({ queryKey: ['progress'] })
       client.invalidateQueries({ queryKey: ['experiments'] })
+      // 段をつなぐ画面は開いたときの値で段の既定を決めるので, 前の値を残さない
+      client.removeQueries({ queryKey: ['chain'] })
       onProgressChange()
+      if (outcome.chained) {
+        navigate(`/chains/${problem}`, { state: { autoRegistered: true } })
+        return
+      }
       const note = bundle.problem_note
       navigate(`/bundles/${bundle.id}`, {
         state: note
@@ -166,10 +178,11 @@ export function BundlesPage() {
   })
   const { mutate: tryRegister } = autoRegister
   const progressState = progress.data?.state
+  const fresh = progressState === 'stale' && progress.data?.back === 'train'
   useEffect(() => {
-    if (project === null || progressState !== 'none' || !firstTry(project)) return
-    tryRegister(project)
-  }, [project, progressState, tryRegister])
+    if (project === null) return
+    if (fresh || (progressState === 'none' && firstTry(project))) tryRegister(project)
+  }, [project, progressState, fresh, tryRegister])
   const skipped = autoRegister.data?.created === false ? autoRegister.data.reason : null
   // 場所で選んだ一式の元の実験の判定が赤か黄なら, 登録する前に判定を見せる (実験の一覧と
   // 同じ). 緑, 灰, 判定を読めない場合はそのまま登録する (判定は補助の情報のため).

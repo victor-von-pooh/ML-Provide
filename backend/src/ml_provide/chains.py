@@ -12,6 +12,7 @@ import ml_inference
 import ml_quest
 import numpy as np
 import pandas as pd
+import yaml
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
@@ -294,7 +295,8 @@ def get_chain(request: Request, problem_id: str) -> dict[str, Any]:
     view: dict[str, Any]
         id, name, final (最終の答えを決める段), decision (最終の答えの
         意思決定. 無ければ None), decision_text, parts (段ごとの id, index,
-        final, outputs, inputs, project, choices, selected)
+        final, outputs, inputs, project, choices, selected), source (推論
+        するデータの既定. last_source)
     """
     # 段ごとの候補と既定の選択
     problem, chain = chain_problem(request, problem_id)
@@ -311,10 +313,52 @@ def get_chain(request: Request, problem_id: str) -> dict[str, Any]:
             ml_quest.decision_text(decision) if decision
             else "意思決定しない (最後の段の予測をそのまま答えにする)"
         ),
-        "parts": parts,
+        "parts": parts, "source": last_source(request, problem_id),
     }
 
     return view
+
+
+def last_source(request: Request, problem_id: str) -> Optional[str]:
+    """
+    その問題で段をつないで推論した最も新しい結果の, 推論したファイルの
+    場所を返す関数
+
+    作り直したモデルで同じデータを推論し直して, 前の結果と見比べるため
+
+    Parameters
+    ----------
+    request: Request
+        リクエスト
+    problem_id: str
+        問題の識別子
+
+    Returns
+    ----------
+    source: Optional[str]
+        結果の source_path (段をつないだ結果が無い, 場所が残っていない,
+        ファイルが無くなった, 保存先を読めない, のどれかなら None)
+    """
+    # 読めない結果は飛ばし, 読めない保存先は既定を空にする
+    store = get_store(request)
+    try:
+        for result_id in store.result_ids():
+            try:
+                meta = read_meta(store.results_dir / result_id)
+            except (OSError, ValueError, yaml.YAMLError):
+                continue
+            chain = meta.get("chain")
+            if not isinstance(chain, dict) or (
+                chain.get("problem_id") != problem_id
+            ):
+                continue
+            text = meta.get("source_path")
+            found = isinstance(text, str) and Path(text).is_file()
+            return str(text) if found else None
+    except OSError as error:
+        LOGGER.warning("結果の保存先を読めません", exc_info=error)
+
+    return None
 
 
 def needed_columns(bundle: ml_inference.Bundle) -> Optional[list[str]]:

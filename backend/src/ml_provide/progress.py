@@ -10,6 +10,7 @@ ML-Studio で選んだ問題について, 一式と一式を持つ実験と問�
 import logging
 import re
 from collections.abc import Callable
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Optional
 
@@ -35,6 +36,7 @@ from ml_provide.experiments import (
     collect_rows,
     known_projects,
     origin_ids,
+    row_time,
 )
 from ml_provide.part_trainings import part_training, remaining_summary
 from ml_provide.policies import read_policies
@@ -81,6 +83,21 @@ AUTO_DETAIL = (
     "開くと、学習した最も新しい実験の推論パッケージを登録します "
     "(比べる相手を明らかに下回った実験は除きます)。"
 )
+
+# 登録の後に学習し直した新しい実験があるときの短い文 (段に分けた問題では
+# 頭に段の名前を付ける)
+FRESH_SUMMARY = "まだ推論パッケージを登録していない新しい実験があります。"
+
+# 段に分けた問題で, 新しい実験を登録した後の段をつなぐ推論の次にすることの
+# 理由 (AUTO_DETAIL の後に続ける)
+CHAIN_ACTION = "推論するデータを選んでから、「段をつないで推論する」を押します。"
+
+# 段をつなぐ画面への次の 1 手
+CHAIN_LABEL = "段をつないで推論する"
+CHAIN_DETAIL = "段の順に推論し、最後の段の出力から最終の答えを出します。"
+
+# 段の既定の推論パッケージの組で, まだ段をつないで推論していないときの短い文
+CHAIN_UNUSED = "新しい推論パッケージで、まだ段をつないで推論していません。"
 
 # 最も新しい推論の結果が当てにならないときの, 結果の画面への次の 1 手
 SHAKY_LABEL = "当てにならない結果を確認する"
@@ -481,10 +498,13 @@ def done_step(
     Returns
     ----------
     step: Optional[dict[str, Any]]
-        推論の結果が 1 つも無ければ, 開く一式の画面への次の 1 手. 結果が
-        あるか, 結果の保存場所を読めず有無を決められなければ None
+        推論の結果が 1 つも無いか, 最後に登録した一式にまだ結果が無ければ,
+        開く一式の画面への次の 1 手. 最後に登録した一式に結果があるか,
+        結果の保存場所を読めず有無を決められなければ None
     """
     # 読めない保存場所は進みを 422 にせず, 次の 1 手だけ出さない
+    # (学習し直して登録した一式で, まだ推論していなければ推論へ案内し,
+    # 古い一式の結論へは案内しない)
     bundles = linked + origin
     try:
         found = has_result(
@@ -492,6 +512,9 @@ def done_step(
             {str(entry.get("id")) for entry in bundles},
             {str(entry.get("id")) for entry in policies},
         )
+        if found and bundles:
+            target_id = str((linked or origin)[-1].get("id"))
+            found = has_result(request, {target_id}, set())
     except OSError as error:
         LOGGER.warning("結果の保存先を読めません", exc_info=error)
         return None
@@ -672,6 +695,17 @@ def progress_of(request: Request, problem_id: str) -> dict[str, Any]:
             "画面で確認してください)。", "problem", step
         )
         return progress
+    # 学習し直した新しい実験 (開くと自動で登録する)
+    if training:
+        rows, _ = experiment_kinds(request, problem_id)
+        fresh = fresh_row(request, problem_id, rows, linked + origin)
+        if fresh is not None:
+            label, action = predict_action({"path": fresh["path"]})
+            progress = progress_state(
+                "stale", FRESH_SUMMARY, "train",
+                next_step(label, f"{AUTO_DETAIL}{action}")
+            )
+            return progress
     # 結果があれば最も新しい推論の結果の画面 (結論の画面) へ案内する. 当てに
     # ならないときは文を替える (読めなければ案内しない)
     summary = f"推論パッケージが {count} 件あります。"
@@ -765,6 +799,39 @@ def chain_progress(
             )
         )
         return progress
+
+    # 学習し直した新しい実験のある段 (段の順. 開くと自動で登録する)
+    fresh = fresh_parts(request, problem_id, upgraded, chain, entries)
+    if fresh:
+        names = "、".join(f"「{name}」" for name in fresh)
+        progress = progress_state(
+            "stale", f"{names}の段に、{FRESH_SUMMARY}", "train",
+            next_step(CHAIN_LABEL, f"{AUTO_DETAIL}{CHAIN_ACTION}")
+        )
+        return progress
+
+    # 段の既定の推論パッケージの組でまだ推論していなければ, 前の結果が
+    # あっても段をつなぐ画面を案内する (古いモデルの結論へ案内しない)
+    joined = next_step(CHAIN_LABEL, CHAIN_DETAIL, f"/chains/{problem_id}")
+    defaults = {
+        str(link["id"]): part_choices(entries, link["project"])[1]
+        for link in chain["parts"]
+    }
+    since = max(
+        (stamp for entry in entries
+         if str(entry.get("id")) in defaults.values()
+         and (stamp := added_time(entry)) is not None),
+        default=None
+    )
+    try:
+        used = defaults_used(request, problem_id, defaults, since)
+    except OSError as error:
+        LOGGER.warning("結果の保存先を読めません", exc_info=error)
+        used = None
+    if used is False:
+        progress = progress_state("done", CHAIN_UNUSED, step=joined)
+        return progress
+
     # 段をつないだ結果があれば, 最も新しい結果の画面 (結論の画面) へ
     # 案内する (段の推論パッケージを単独で使った結果は最終の答えでない
     # ので数えない). 無いか要約を作れなければ, 段をつなぐ画面を案内する
@@ -772,15 +839,171 @@ def chain_progress(
         request, "全ての段に推論パッケージがあります。",
         lambda meta: chain_problem_id(meta) == problem_id
     )
-    if found is None:
-        found = next_step(
-            "段をつないで推論する",
-            "段の順に推論し、最後の段の出力から最終の答えを出します。",
-            f"/chains/{problem_id}"
-        )
-    progress = progress_state("done", summary, step=found)
+    progress = progress_state("done", summary, step=found or joined)
 
     return progress
+
+
+def defaults_used(
+    request: Request, problem_id: str, defaults: dict[str, Optional[str]],
+    since: Optional[datetime] = None
+) -> Optional[bool]:
+    """
+    段の既定の推論パッケージの組で, 段をつないで推論した結果があるかを
+    返す関数
+
+    Parameters
+    ----------
+    request: Request
+        リクエスト
+    problem_id: str
+        問題の識別子
+    defaults: dict[str, Optional[str]]
+        段の名前から既定の推論パッケージの識別子 (既定が無い段は None)
+    since: Optional[datetime] = None
+        既定の推論パッケージを最後に登録した時刻 (分からなければ None)
+
+    Returns
+    ----------
+    used: Optional[bool]
+        段をつないだ結果のどれかが, 既定のある全ての段で既定の推論
+        パッケージを使っているか, since より後に推論したものなら True
+        (既定を登録した後に選び直して推論したのは利用者が選んだため).
+        どれも当たらなければ False.
+        その問題の段をつないだ結果が無ければ None. 段ごとの推論パッケージを
+        記録していない結果は, 比べられないので既定で推論したものとする
+        (読めない結果は飛ばす)
+    """
+    store = get_store(request)
+    used: Optional[bool] = None
+    for result_id in store.result_ids():
+        try:
+            meta = read_meta(store.results_dir / result_id)
+        except RESULT_ERRORS:
+            continue
+        if chain_problem_id(meta) != problem_id:
+            continue
+        made = result_time(result_id)
+        if since is not None and made is not None and (
+            made >= since.replace(microsecond=0)
+        ):
+            return True
+        parts = meta["chain"].get("parts")
+        if not isinstance(parts, list):
+            return True
+        chosen = {
+            str(part.get("id")): str(part.get("bundle_id"))
+            for part in parts if isinstance(part, dict)
+        }
+        if all(
+            bundle_id is None or chosen.get(name) == bundle_id
+            for name, bundle_id in defaults.items()
+        ):
+            return True
+        used = False
+
+    return used
+
+
+def result_time(result_id: str) -> Optional[datetime]:
+    """
+    結果の識別子の頭の時刻 (秒の単位) を返す関数
+
+    Parameters
+    ----------
+    result_id: str
+        結果の識別子 (頭は「年月日-時分秒」)
+
+    Returns
+    ----------
+    stamp: Optional[datetime]
+        手元の時刻 (タイムゾーン付き. 読めなければ None)
+    """
+    try:
+        stamp = datetime.strptime(result_id[:15], "%Y%m%d-%H%M%S")
+    except ValueError:
+        return None
+
+    return stamp.astimezone()
+
+
+def fresh_parts(
+    request: Request, problem_id: str, upgraded: dict[str, Any],
+    chain: dict[str, Any], entries: list[dict[str, Any]]
+) -> list[str]:
+    """
+    段に分けた問題で, 推論パッケージを登録した後に学習し直した新しい実験の
+    ある段を返す関数
+
+    Parameters
+    ----------
+    request: Request
+        リクエスト
+    problem_id: str
+        問題の識別子
+    upgraded: dict[str, Any]
+        最新のバージョンに上げた問題の設定 (段が 2 つ以上)
+    chain: dict[str, Any]
+        段のつなぎ (ML-Quest の chain_of)
+    entries: list[dict[str, Any]]
+        登録した推論パッケージ (登録の順)
+
+    Returns
+    ----------
+    names: list[str]
+        新しい実験のある段の名前 (段の順. 学習が要らない段は数えない)
+    """
+    rows, _ = experiment_kinds(request, problem_id)
+    names = [
+        str(link["id"]) for index, link in enumerate(chain["parts"])
+        if ml_quest.stage_needs(upgraded, index)["infer"]["training"]
+        and part_fresh(request, problem_id, rows, entries, link["project"])
+    ]
+
+    return names
+
+
+def part_fresh(
+    request: Request, problem_id: str, rows: list[dict[str, Any]],
+    entries: list[dict[str, Any]], project: Optional[str]
+) -> Optional[dict[str, Any]]:
+    """
+    段の学習のプロジェクトの新しい実験の行を返す関数
+
+    Parameters
+    ----------
+    request: Request
+        リクエスト
+    problem_id: str
+        問題の識別子
+    rows: list[dict[str, Any]]
+        問題の推論パッケージを持つ実験の行 (新しい順. 判定 verdict 付き)
+    entries: list[dict[str, Any]]
+        登録した推論パッケージ (登録の順)
+    project: Optional[str]
+        段の学習のプロジェクトの場所
+
+    Returns
+    ----------
+    row: Optional[dict[str, Any]]
+        新しい実験の行 (fresh_row. 段の推論パッケージがまだ無い段と,
+        新しい実験の無い段は None)
+    """
+    # 段の選び方は段をつなぐ画面と同じ (段の学習のプロジェクトの出力先)
+    from ml_provide.chains import from_part
+
+    if not project:
+        return None
+    mine = [
+        entry for entry in entries
+        if not entry.get("error") and from_part(entry, project)
+    ]
+    candidates = [
+        row for row in rows if from_project({"path": row["path"]}, project)
+    ]
+    row = fresh_row(request, problem_id, candidates, mine)
+
+    return row
 
 
 def chain_problem_id(meta: dict[str, Any]) -> Optional[str]:
@@ -919,12 +1142,138 @@ def auto_candidate(
     return row
 
 
+def auto_tried(request: Request) -> set[tuple[str, str]]:
+    """
+    自動で登録した問題と実験の組を返す関数
+
+    Parameters
+    ----------
+    request: Request
+        リクエスト
+
+    Returns
+    ----------
+    tried: set[tuple[str, str]]
+        問題の識別子と実験の推論パッケージの場所の組 (起動している間だけ
+        覚える. 外した後に新しい実験と数え直して登録し直さないため)
+    """
+    state = request.app.state
+    tried: Optional[set[tuple[str, str]]] = getattr(state, "auto_tried", None)
+    if tried is None:
+        tried = set()
+        state.auto_tried = tried
+
+    return tried
+
+
+def made_from_row(entry: dict[str, Any], row: dict[str, Any]) -> bool:
+    """
+    推論パッケージの登録が, 実験の行から作ったものかを返す関数
+
+    Parameters
+    ----------
+    entry: dict[str, Any]
+        推論パッケージの登録 (path, copied_from, made_from を見る)
+    row: dict[str, Any]
+        実験の行 (path は実験の中の推論パッケージの実際の場所)
+
+    Returns
+    ----------
+    found: bool
+        登録の場所かコピーした元が行の推論パッケージと同じか, 作った重み
+        の実験が行の実験の中なら True (読めない場所は飛ばす)
+    """
+    bundle = Path(row["path"])
+    for key in ("path", "copied_from", "made_from"):
+        text = entry.get(key)
+        if not isinstance(text, str):
+            continue
+        try:
+            place = Path(text).expanduser().resolve()
+        except (OSError, RuntimeError, ValueError):
+            continue
+        if place == bundle or place.is_relative_to(bundle.parent):
+            return True
+
+    return False
+
+
+def added_time(entry: dict[str, Any]) -> Optional[datetime]:
+    """
+    推論パッケージを登録した時刻を返す関数
+
+    Parameters
+    ----------
+    entry: dict[str, Any]
+        推論パッケージの登録
+
+    Returns
+    ----------
+    stamp: Optional[datetime]
+        added_at の時刻 (タイムゾーン付き. 無いか読めなければ None)
+    """
+    text = entry.get("added_at")
+    if not isinstance(text, str):
+        return None
+    try:
+        stamp = datetime.fromisoformat(text)
+    except ValueError:
+        return None
+
+    return stamp if stamp.tzinfo is not None else None
+
+
+def fresh_row(
+    request: Request, problem_id: str, rows: list[dict[str, Any]],
+    entries: list[dict[str, Any]]
+) -> Optional[dict[str, Any]]:
+    """
+    推論パッケージを登録した後に学習し直した, 新しい実験の行を返す関数
+
+    Parameters
+    ----------
+    request: Request
+        リクエスト
+    problem_id: str
+        問題の識別子
+    rows: list[dict[str, Any]]
+        学習のプロジェクトの推論パッケージを持つ実験の行 (新しい順. 判定
+        verdict 付き)
+    entries: list[dict[str, Any]]
+        その問題 (段に分けた問題では段) の推論パッケージの登録
+
+    Returns
+    ----------
+    row: Optional[dict[str, Any]]
+        判定が赤でない最も新しい実験 (auto_candidate) が, どの登録からも
+        作られておらず, どの登録よりも後にでき, 前に自動で登録していない
+        ならその行. 登録が無ければ None (最初の 1 回の自動の登録で扱う)
+    """
+    # 新しい実験の後に古い実験を選んで登録したときは, 利用者の選択を覆さない
+    chosen = auto_candidate(rows)
+    if not entries or chosen is None:
+        return None
+    if (problem_id, chosen["path"]) in auto_tried(request):
+        return None
+    if any(made_from_row(entry, chosen) for entry in entries):
+        return None
+    made = row_time(chosen)
+    if any(
+        stamp is not None and stamp >= made
+        for stamp in map(added_time, entries)
+    ):
+        return None
+
+    return chosen
+
+
 def auto_register(request: Request, problem_id: str) -> dict[str, Any]:
     """
     推論パッケージの無い問題に, 学習した実験の推論パッケージを登録する関数
 
-    段に分けた問題は, 推論パッケージの無い段ごとに, その段の学習の
-    プロジェクトの実験から登録する
+    登録の後に学習し直した新しい実験があれば, その実験の推論パッケージを
+    登録する. 段に分けた問題は, 推論パッケージの無い段と新しい実験のある
+    段ごとに, その段の学習のプロジェクトの実験から登録する
 
     Parameters
     ----------
@@ -940,25 +1289,34 @@ def auto_register(request: Request, problem_id: str) -> dict[str, Any]:
         呼ばれた別の要求が先に登録した場合はその推論パッケージ. 段に
         分けた問題では最後に登録したもの. 他は None), problem_name
         (問題の名前), reason (登録しなかった理由. 何もしなくてよいときは
-        None)
+        None), chained (段に分けた問題か)
     """
+    problem = progress_problem(request, problem_id)
+    chained = ml_quest.is_chained(ml_quest.upgrade_problem(problem))
     outcome: dict[str, Any] = {
         "created": False, "bundle": None, "problem_name": None,
-        "reason": None
+        "reason": None, "chained": chained
     }
-    # 推論パッケージが既にある, 前提が不足, などは何もしない (二重に
-    # 登録しないため. 他の実験は「実験の一覧から登録」で足す)
-    if progress_of(request, problem_id)["state"] != "none":
+    # 新しい実験の無い推論パッケージが既にある, 前提が不足, などは何も
+    # しない (二重に登録しないため. 他の実験は「実験の一覧から登録」で足す)
+    progress = progress_of(request, problem_id)
+    fresh = progress["state"] == "stale" and progress["back"] == "train"
+    if progress["state"] != "none" and not fresh:
         return outcome
-    problem = progress_problem(request, problem_id)
-    if ml_quest.is_chained(ml_quest.upgrade_problem(problem)):
-        outcome = chain_register(request, problem_id, problem)
+    if chained:
+        outcome.update(chain_register(request, problem_id, problem))
         return outcome
     # 学習が不要な問題 (既製のモデルから作る) は利用者が選ぶ
     if not ml_quest.stage_needs(problem)["infer"]["training"]:
         return outcome
     rows, _ = experiment_kinds(request, problem_id)
     if not rows:
+        return outcome
+    if fresh:
+        linked, origin, _ = problem_bundles(request, problem_id)
+        chosen = fresh_row(request, problem_id, rows, linked + origin)
+        if chosen is not None:
+            register_row(request, problem_id, chosen, outcome)
         return outcome
     chosen = auto_candidate(rows)
     if chosen is None:
@@ -973,8 +1331,8 @@ def chain_register(
     request: Request, problem_id: str, problem: dict[str, Any]
 ) -> dict[str, Any]:
     """
-    段に分けた問題の, 推論パッケージの無い段ごとに学習した実験の推論
-    パッケージを登録する関数
+    段に分けた問題の, 推論パッケージの無い段と新しい実験のある段ごとに,
+    学習した実験の推論パッケージを登録する関数
 
     Parameters
     ----------
@@ -988,7 +1346,7 @@ def chain_register(
     Returns
     ----------
     outcome: dict[str, Any]
-        auto_register と同じ形
+        auto_register と同じ形 (chained は除く)
     """
     # 段の選び方は実験の一覧と同じ (段の学習のプロジェクトの出力先の下)
     from ml_provide.chains import part_choices
@@ -1008,6 +1366,10 @@ def chain_register(
             ml_quest.part_problem(upgraded, index)
         )["path"]
         if part_choices(entries, project)[1] is not None:
+            # 推論パッケージがある段は, 新しい実験があれば登録する
+            fresh = part_fresh(request, problem_id, rows, entries, project)
+            if fresh is not None:
+                register_row(request, problem_id, fresh, outcome)
             continue
         candidates = [row for row in rows
                       if from_project({"path": row["path"]}, project)]
@@ -1053,6 +1415,8 @@ def register_row(
         chosen["problem"]
     )
     outcome["problem_name"] = name
+    # 自動で登録した実験 (外した後に新しい実験と数え直さないため)
+    auto_tried(request).add((problem_id, str(chosen["path"])))
     body = BundleRegister(
         path=chosen["path"], name=f"{chosen['problem']} "
         f"({chosen['experiment']})", problem=problem_id
@@ -1084,7 +1448,8 @@ def register_problem_bundle(
     パッケージを登録する関数
 
     判定が赤でない実験のうち最も新しいものを, 実験の一覧から登録するのと
-    同じ名前で登録し, 問題につなぐ. 推論パッケージが既にあれば何もしない
+    同じ名前で登録し, 問題につなぐ. 推論パッケージが既にあれば, 登録の後に
+    学習し直した新しい実験があるときだけ同じく登録する
 
     Parameters
     ----------
@@ -1096,7 +1461,7 @@ def register_problem_bundle(
     Returns
     ----------
     outcome: dict[str, Any]
-        created, bundle, problem_name, reason (auto_register)
+        created, bundle, problem_name, reason, chained (auto_register)
 
     Raises
     ----------
