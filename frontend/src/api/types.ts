@@ -1304,6 +1304,8 @@ export interface Result {
   problem_guard?: ProblemGuard | null
   /** 頭の 3 行の要約 (要約を持たない結果は null. 確かさは元の実験の判定にそろえる) */
   brief?: Brief | null
+  /** 意思決定の後の答えの数 (結果の一覧だけ. 意思決定が無ければ null. 無い前の API は無い) */
+  decision_counts?: { rows: number; acting: number } | null
   /** 一式の元の実験の結果の良し悪しの判定 (たどれない一式は判定できない. 無い前の API は null 扱い) */
   experiment_verdict?: RunVerdict | null
   /** 元の実験を作ったジョブの識別子 (元の実験をたどれない結果と, 識別子の無い実験から作った結果は null) */

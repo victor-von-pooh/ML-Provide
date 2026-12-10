@@ -1031,16 +1031,19 @@ CHAINED: dict[str, Any] = {
 
 def test_chain_brief() -> None:
     """
-    段をつないだ結果だけ, 要約の決めたことを最終の答えの文にし, 答え
-    合わせの数の文を添えることを確かめる関数
+    意思決定のある分類の結果は, 要約の決めたことを意思決定の後の答えの文に
+    し, 段をつないだ結果だけ答え合わせの数の文を添えることを確かめる関数
 
     Returns
     ----------
     None
     """
+    # 段をつながない結果も, 予測のクラスの内訳でなく意思決定の後の答え
+    # (クラスの内訳は結論と逆に読めるため)
     single = brief_of({**CHAINED, "chain": None})
     assert single is not None
-    assert single["decided"] == "40 行のうち 34 行を「四角」と判断しました。"
+    assert single["decided"] == "40 日のうち 2 日に傘を持っていく。"
+    assert single["headline_note"] is None
     assert "answer_check" not in single
 
     # 答え合わせが無ければ, 決めたことだけを直す
@@ -1054,7 +1057,7 @@ def test_chain_brief() -> None:
     # 意思決定の無い段をつないだ結果は, 予測の文のまま
     plain = brief_of({**CHAINED, "decision": None})
     assert plain is not None
-    assert plain["decided"] == single["decided"]
+    assert plain["decided"] == "40 行のうち 34 行を「四角」と判断しました。"
 
 
 @pytest.mark.parametrize(("tally", "expected"), [

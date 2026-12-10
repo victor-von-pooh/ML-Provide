@@ -1,16 +1,18 @@
 import { Link } from 'react-router'
 
 import type { Result } from '../../api/types'
+import { Badge } from '../../components/common'
+import { VERDICT_BADGES } from '../../lib/conclusion'
 import { resultName, resultTime } from '../../lib/names'
 import { useShortPathsIn } from '../../lib/useShortPath'
 
 /**
- * 一覧に出す結果の文 (結論の文の頭の 2 つ).
- * 段をつないだ結果は, 最後の段の予測のクラスの内訳でなく, 結果の画面の結論と同じ最終の答えの文と,
- * 答え合わせの数の文にする
+ * 一覧に出す結果の文.
+ * 要約があれば, 予測のクラスの内訳でなく, 結果の画面の結論と同じ文 (意思決定の後の答えか, 最新の
+ * 答え) と, 答え合わせの数の文にする. 要約が無ければ結論の文の頭の 2 つ
  */
 function listSentences(result: Result): string[] {
-  if (result.chain && result.brief) {
+  if (result.brief) {
     const { decided, answer_check: check } = result.brief
     return check ? [decided, check] : [decided]
   }
@@ -75,7 +77,17 @@ export function ResultList({
                   結論はまだ出していない (学習の評価で{result.experiment_verdict.title})
                 </div>
               ) : (
-                <div className="text-xs text-ink-2">{listSentences(result).join(' / ')}</div>
+                <div className="flex flex-wrap items-center gap-2">
+                  {/* 結論の良し悪し (結果の画面の結論のカードと同じラベル) */}
+                  {result.brief && (
+                    <span data-verdict={result.brief.verdict}>
+                      <Badge tone={VERDICT_BADGES[result.brief.verdict].tone}>
+                        {VERDICT_BADGES[result.brief.verdict].text}
+                      </Badge>
+                    </span>
+                  )}
+                  <span className="text-xs text-ink-2">{listSentences(result).join(' / ')}</span>
+                </div>
               )}
             </div>
           </li>

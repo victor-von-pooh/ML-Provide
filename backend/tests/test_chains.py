@@ -1423,6 +1423,10 @@ def test_chain_latest(
     # 結果の一覧 (ML-Studio の問題のページが読む R30) も同じ要約
     listed = client.get(f"/api/results?problem={PROBLEM_ID}").json()
     assert [item["brief"] for item in listed] == [brief]
+    # R30 は意思決定の後の答えの数も返す (予測のクラスの数でなく)
+    assert listed[0]["decision_counts"] == {
+        "rows": counts["rows"], "acting": counts["acting"]
+    }
 
     # 境目は ML-Quest の decision_threshold で返す (画面で式を持たない)
     assert view["decision_threshold"]["value"] == pytest.approx(1 / 6)

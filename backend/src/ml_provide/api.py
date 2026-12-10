@@ -25,6 +25,7 @@ from ml_provide.briefs import (
     ahead_of,
     aligned_brief,
     chain_ahead,
+    decision_counts,
     safe_brief,
 )
 from ml_provide.bundle_kinds import readable_bundle
@@ -3014,6 +3015,8 @@ def list_results(
     ----------
     results: list[dict[str, Any]]
         結果のまとめ (表の列を除く. brief は結果の画面の頭の 3 行の要約,
+        decision_counts は意思決定の後の答えの数 (rows と acting. 意思決定
+        が無ければ None. 結論の良し悪しは brief の verdict),
         experiment_verdict は一式の元の実験の判定. job は元の実験を作った
         ジョブの識別子. chain は段をつないだ結果の記録で, 他の結果は None.
         kind は推論パッケージの種類 (GET /bundles の description.kind.
@@ -3077,6 +3080,7 @@ def list_results(
                 store.results_dir / result_id, meta,
                 aligned_brief(safe_brief(meta), verdict),
             ),
+            "decision_counts": decision_counts(meta),
             "experiment_verdict": verdict,
             "job": job,
             "kind": kinds[bundle_id],
