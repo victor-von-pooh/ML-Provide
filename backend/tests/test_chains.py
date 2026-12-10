@@ -696,19 +696,28 @@ def test_chain_progress(
     ----------
     None
     """
-    # 傘の段を学習していない間は, 推論でなく傘の段の学習へ (ML-Studio が
-    # 渡す part は見ない)
+    # どの段も学習していない間は, 前提が不足で最初の段の学習へ
     places = chained_problem(pathfinder_home, tmp_path / "projects")
+    body = client.get("/api/progress", params={"problem": PROBLEM_ID}).json()
+    assert body["state"] == "blocked" and body["back"] == "train"
+    assert body["next"] is None
+    assert body["summary"].startswith("「天気」、「傘」の段の学習がまだ")
+
+    # 天気の段を学習した後, 傘の段を学習していない間は, 前提が不足でなく
+    # 未着手で, 推論でなく傘の段の学習へ (ML-Studio が渡す part は見ない)
     weather = create_part(client, "天気の推論パッケージ", places["weather"])
     body = client.get("/api/progress", params={
         "problem": PROBLEM_ID, "part": "天気"
     }).json()
-    assert body["state"] == "blocked" and body["back"] == "train"
+    assert body["state"] == "none" and body["back"] is None
     assert body["next"] is None
     assert body["summary"] == (
         "「傘」の段の学習がまだ済んでいません。「傘」の段に切り替えて、学習"
         "してください。全ての段の学習が済むと、段をつないで推論できます。"
     )
+    # 学習の残る段があるうちは, 自動の登録は何もしない
+    again = client.post(f"/api/problems/{PROBLEM_ID}/bundle").json()
+    assert again["created"] is False and again["bundle"] is None
 
     # 傘の段の実験が完了すれば, 推論パッケージがまだ無くても登録へ (天気
     # の段は書かない)
@@ -737,10 +746,15 @@ def test_chain_progress(
     assert "「天気」" not in body["summary"]
     assert body["next"]["label"] == "実験の一覧から登録"
 
-    # 全ての段にあれば done で, 段をつなぐ画面へ
+    # 全ての段にあっても, 段をつないだ結果が無いうちは未着手で, 段を
+    # つなぐ画面へ
     umbrella = create_part(client, "傘の推論パッケージ", places["umbrella"])
     body = client.get("/api/progress", params={"problem": PROBLEM_ID}).json()
-    assert body["state"] == "done"
+    assert body["state"] == "none" and body["back"] is None
+    assert body["summary"] == (
+        "全ての段に推論パッケージがありますが、まだ段をつないで推論して"
+        "いません。"
+    )
     assert body["next"]["label"] == "段をつないで推論する"
     assert body["next"]["path"] == f"/chains/{PROBLEM_ID}"
 
@@ -753,7 +767,11 @@ def test_chain_progress(
     )
     assert single.status_code == 201, single.text
     body = client.get("/api/progress", params={"problem": PROBLEM_ID}).json()
+    assert body["state"] == "none"
     assert body["next"]["path"] == f"/chains/{PROBLEM_ID}"
+    # 結果の無い none では, 自動の登録は何もしない
+    again = client.post(f"/api/problems/{PROBLEM_ID}/bundle").json()
+    assert again["created"] is False and again["bundle"] is None
 
     # 段をつないで推論すると, 最も新しい結果の画面 (結論の画面) を案内
     # する (文は要約で決まるので, 文は下の test_chain_progress_result で
@@ -955,7 +973,7 @@ def test_chain_progress_stale(
             json.dumps({"status": "completed"}), encoding="utf-8"
         )
     body = client.get("/api/progress", params={"problem": PROBLEM_ID}).json()
-    assert body["state"] == "done", body
+    assert body["state"] == "none", body
 
     # 傘の段のデータセットを書き出し直すと, 傘の段の学習し直しへ
     dataset_file = places["umbrella"]["dataset"] / "dataset.yaml"
@@ -964,7 +982,8 @@ def test_chain_progress_stale(
         encoding="utf-8"
     )
     body = client.get("/api/progress", params={"problem": PROBLEM_ID}).json()
-    assert body["state"] == "blocked" and body["back"] == "train"
+    assert body["state"] == "stale" and body["back"] == "train"
+    assert body["next"] is None
     assert body["summary"] == (
         "「傘」の段の学習の結果が古くなっています。「傘」の段に切り替えて、"
         "学習し直してください。全ての段の学習が済むと、段をつないで推論"
@@ -1000,14 +1019,14 @@ def test_chain_progress_stale(
         json.dumps({"status": "completed"}), encoding="utf-8"
     )
     body = client.get("/api/progress", params={"problem": PROBLEM_ID}).json()
-    assert body["state"] == "done", body
+    assert body["state"] == "none", body
     shutil.rmtree(newer)
 
     # 目印の無い実験は, 新しさが分からないので古いとしない
     for key in ("weather", "umbrella"):
         (places[key]["run"] / "source.yaml").unlink()
     body = client.get("/api/progress", params={"problem": PROBLEM_ID}).json()
-    assert body["state"] == "done"
+    assert body["state"] == "none"
 
 
 def test_auto_register_parts(
@@ -1055,7 +1074,9 @@ def test_auto_register_parts(
     progress = client.get("/api/progress", params={
         "problem": PROBLEM_ID
     }).json()
-    assert progress["state"] == "done"
+    # まだ段をつないで推論していないので, 済みでなく未着手
+    assert progress["state"] == "none"
+    assert progress["next"]["label"] == "段をつないで推論する"
 
     # 2 度目は何もしない
     again = client.post(f"/api/problems/{PROBLEM_ID}/bundle").json()

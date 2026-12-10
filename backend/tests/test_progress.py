@@ -408,11 +408,15 @@ def test_stale_and_done(client: TestClient, tmp_path: Path) -> None:
     assert body["next"]["label"] == "ずれた推論パッケージを確認する"
     assert body["next"]["path"] == f"/bundles/{visitors['id']}"
 
-    # ずれの無い一式だけの done. 結果が無ければその一式で推論する
+    # ずれの無い一式だけでも, 推論の結果が無いうちは済みでなく未着手で,
+    # その一式で推論する
     client.put(url.format(visitors["id"]), json={"path": ""})
     client.put(url.format(daily["id"]), json={"path": str(place)})
     body = get(client, A).json()
-    assert body["state"] == "done" and body["back"] is None
+    assert body["state"] == "none" and body["back"] is None
+    assert body["summary"] == (
+        "推論パッケージはありますが、まだ推論していません。"
+    )
     assert body["next"]["label"] == "推論する"
     assert body["next"]["path"] == f"/bundles/{daily['id']}"
     # 推論するデータを選ぶまでボタンを押せないので, 選ぶことを理由に書く
@@ -420,12 +424,13 @@ def test_stale_and_done(client: TestClient, tmp_path: Path) -> None:
         "推論するデータを選んでから、「推論する」を押します。"
     )
 
-    # 他の一式の結果と読めない結果は数えず, その一式の結果があれば無い
+    # 他の一式の結果と読めない結果は数えず, その一式の結果があれば済み
     write_result(tmp_path, "r1", "bundle_id", visitors["id"])
     broken = tmp_path / "home" / "results" / "r2"
     broken.mkdir()
     (broken / "result.yaml").write_text("[broken", encoding="utf-8")
-    assert get(client, A).json()["next"]["label"] == "推論する"
+    body = get(client, A).json()
+    assert body["state"] == "none" and body["next"]["label"] == "推論する"
     write_result(
         tmp_path, "r3", "bundle_id", daily["id"], amount_result(0.5)
     )
@@ -489,10 +494,11 @@ def test_register_with_problem_enters_stale(
     first = make_run(project, visitors["path"])
     second = make_run(project, visitors["path"], day="2")
 
-    # 問題を渡さない登録は, つながないので出どころだけで done
+    # 問題を渡さない登録は, つながないので出どころだけで数える (結果が
+    # 無いので未着手)
     plain = client.post("/api/bundles", json={"path": str(first)}).json()
     assert "problem" not in plain and "problem_note" not in plain
-    assert get(client, A).json()["state"] == "done"
+    assert get(client, A).json()["state"] == "none"
 
     # 問題を渡した登録は, つないで stale になる (登録を外した後に確かめる)
     assert client.delete(f"/api/bundles/{plain['id']}").status_code == 204
@@ -660,7 +666,7 @@ def test_done_by_origin_and_policy(
     assert get(client, A).json()["state"] == "none"
     origin = client.post("/api/bundles", json={"path": str(place)}).json()
     body = get(client, A).json()
-    assert body["state"] == "done"
+    assert body["state"] == "none"
     assert body["next"]["path"] == f"/bundles/{origin['id']}"
 
     # 方策の一式 (別の問題の出力先)
@@ -671,17 +677,21 @@ def test_done_by_origin_and_policy(
     made = client.post("/api/policies", json={"path": str(policy)})
     assert made.status_code == 201
     body = get(client, B).json()
-    assert body["state"] == "done"
+    assert body["state"] == "none"
+    assert body["summary"] == (
+        "方策パッケージはありますが、まだ結果がありません。"
+    )
     assert body["next"]["label"] == "まとめて決める"
     assert body["next"]["detail"] == (
         "観測のファイルを選んでから、「まとめて決める」を押すと結果が残ります。"
     )
     assert body["next"]["path"] == f"/policies/{made.json()['id']}"
-    assert get(client, A).json()["state"] == "done"
+    assert get(client, A).json()["state"] == "none"
 
-    # 方策の結果があれば次の 1 手は無い
+    # 方策の結果があれば済みで, 次の 1 手は無い
     write_result(tmp_path, "p1", "policy_id", made.json()["id"])
-    assert get(client, B).json()["next"] is None
+    body = get(client, B).json()
+    assert body["state"] == "done" and body["next"] is None
 
 
 def test_done_target(
@@ -728,7 +738,7 @@ def test_done_target(
     linked = register(runs[2], A)
     register(runs[3])
     body = get(client, A).json()
-    assert body["state"] == "done"
+    assert body["state"] == "none"
     assert body["next"]["label"] == "推論する"
     assert body["next"]["path"] == f"/bundles/{linked}"
 
@@ -762,21 +772,26 @@ def test_done_target(
         assert (step["label"], step["detail"]) == (label, detail)
     monkeypatch.undo()
 
-    # 結果の保存場所を読めなければ, 進みは done のまま次の 1 手だけ無い
+    # 結果の保存場所を読めなければ, 結果があるか分からないので済みにせず,
+    # 推論するよう案内する (422 にしない)
     def unreadable(*args: Any, **kwargs: Any) -> Any:
         raise PermissionError("読めない")
 
     monkeypatch.setattr("ml_provide.progress.has_result", unreadable)
     response = get(client, A)
     assert response.status_code == 200
-    assert response.json()["state"] == "done"
-    assert response.json()["next"] is None
+    assert response.json()["state"] == "none"
+    assert "読めません" in response.json()["summary"]
+    assert response.json()["next"]["path"] == f"/bundles/{linked}"
     monkeypatch.undo()
 
     # 最後に登録した推論パッケージにまだ結果が無ければ, 前の推論パッケージ
-    # の結果があっても, 最後に登録した推論パッケージで推論するよう案内する
+    # の結果があれば済みのまま, 最後に登録した推論パッケージで推論するよう
+    # 案内する
     write_result(tmp_path, "r1", "bundle_id", first, amount_result(0.5))
-    assert get(client, A).json()["next"]["path"] == f"/bundles/{linked}"
+    body = get(client, A).json()
+    assert body["state"] == "done"
+    assert body["next"]["path"] == f"/bundles/{linked}"
 
     # 最後に登録した推論パッケージに結果があれば, 最も新しい結果の結論の
     # 画面へ案内する (出どころだけの推論パッケージの結果でも)

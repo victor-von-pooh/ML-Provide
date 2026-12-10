@@ -96,6 +96,24 @@ CHAIN_ACTION = "推論するデータを選んでから、「段をつないで�
 CHAIN_LABEL = "段をつないで推論する"
 CHAIN_DETAIL = "段の順に推論し、最後の段の出力から最終の答えを出します。"
 
+# 推論パッケージはあり, まだ推論の結果が無いときの短い文 (未着手)
+NOT_YET_SUMMARY = "推論パッケージはありますが、まだ推論していません。"
+
+# 方策パッケージだけがあり, まだ結果が無いときの短い文 (未着手)
+POLICY_NOT_YET = "方策パッケージはありますが、まだ結果がありません。"
+
+# 結果の保存場所を読めず, 推論の結果があるかを決められないときの短い文
+UNREADABLE_SUMMARY = (
+    "推論の結果の保存先を読めません (権限を確認してください)。"
+)
+
+# 全ての段に推論パッケージがあり, まだ段をつないで推論していないときの
+# 短い文 (未着手)
+CHAIN_NOT_YET = (
+    "全ての段に推論パッケージがありますが、まだ段をつないで推論して"
+    "いません。"
+)
+
 # 段の既定の推論パッケージの組で, まだ段をつないで推論していないときの短い文
 CHAIN_UNUSED = "新しい推論パッケージで、まだ段をつないで推論していません。"
 
@@ -480,9 +498,9 @@ def predict_action(entry: dict[str, Any]) -> tuple[str, str]:
 def done_step(
     request: Request, linked: list[dict[str, Any]],
     origin: list[dict[str, Any]], policies: list[dict[str, Any]]
-) -> Optional[dict[str, Any]]:
+) -> tuple[Optional[bool], Optional[dict[str, Any]]]:
     """
-    済みの段階の次の 1 手 (推論の結果がまだ無ければ推論する) を返す関数
+    推論の結果があるかと, 推論するよう案内する次の 1 手を返す関数
 
     Parameters
     ----------
@@ -497,29 +515,31 @@ def done_step(
 
     Returns
     ----------
-    step: Optional[dict[str, Any]]
-        推論の結果が 1 つも無いか, 最後に登録した一式にまだ結果が無ければ,
-        開く一式の画面への次の 1 手. 最後に登録した一式に結果があるか,
-        結果の保存場所を読めず有無を決められなければ None
+    found: tuple[Optional[bool], Optional[dict[str, Any]]]
+        その問題の一式のどれかに推論の結果があるか (結果の保存場所を
+        読めず有無を決められなければ None) と, 開く一式の画面への次の
+        1 手. 次の 1 手は, 結果が 1 つも無いか, 最後に登録した一式に
+        まだ結果が無いか, 有無を決められないときに返し, 最後に登録した
+        一式に結果があれば None
     """
-    # 読めない保存場所は進みを 422 にせず, 次の 1 手だけ出さない
-    # (学習し直して登録した一式で, まだ推論していなければ推論へ案内し,
-    # 古い一式の結論へは案内しない)
+    # 学習し直して登録した一式で, まだ推論していなければ推論へ案内し,
+    # 古い一式の結論へは案内しない
     bundles = linked + origin
     try:
-        found = has_result(
+        found: Optional[bool] = has_result(
             request,
             {str(entry.get("id")) for entry in bundles},
             {str(entry.get("id")) for entry in policies},
         )
+        target_done = found
         if found and bundles:
             target_id = str((linked or origin)[-1].get("id"))
-            found = has_result(request, {target_id}, set())
+            target_done = has_result(request, {target_id}, set())
     except OSError as error:
         LOGGER.warning("結果の保存先を読めません", exc_info=error)
-        return None
-    if found:
-        return None
+        found, target_done = None, None
+    if target_done:
+        return found, None
 
     # つないだ一式 (推論の既定が問題の値), 出どころで合う一式, 方策の一式
     # の順に, 同じ組では後に登録した一式
@@ -534,7 +554,7 @@ def done_step(
             f"/policies/{policies[-1]['id']}"
         )
 
-    return step
+    return found, step
 
 
 def has_issue(request: Request, entry: dict[str, Any]) -> bool:
@@ -706,16 +726,26 @@ def progress_of(request: Request, problem_id: str) -> dict[str, Any]:
                 next_step(label, f"{AUTO_DETAIL}{action}")
             )
             return progress
-    # 結果があれば最も新しい推論の結果の画面 (結論の画面) へ案内する. 当てに
-    # ならないときは文を替える (読めなければ案内しない)
-    summary = f"推論パッケージが {count} 件あります。"
-    found = done_step(request, linked, origin, policies)
+    # 推論の結果が 1 つも無いうちは, 一式があっても済みにせず, 推論する
+    # よう案内する. 結果の保存場所を読めないときも, 済みとは言えないので
+    # 同じ
+    found, target = done_step(request, linked, origin, policies)
     if found is None:
+        progress = progress_state("none", UNREADABLE_SUMMARY, step=target)
+        return progress
+    if not found:
+        summary = NOT_YET_SUMMARY if linked or origin else POLICY_NOT_YET
+        progress = progress_state("none", summary, step=target)
+        return progress
+    # 結果があれば最も新しい推論の結果の画面 (結論の画面) へ案内する. 当てに
+    # ならないときは文を替える
+    summary = f"推論パッケージが {count} 件あります。"
+    if target is None:
         ids = {str(entry.get("id")) for entry in linked + origin}
-        summary, found = result_step(
+        summary, target = result_step(
             request, summary, lambda meta: meta.get("bundle_id") in ids
         )
-    progress = progress_state("done", summary, step=found)
+    progress = progress_state("done", summary, step=target)
 
     return progress
 
@@ -727,11 +757,13 @@ def chain_progress(
     段に分けた問題の, 推論の段階の進みを決める関数
 
     推論は段を選ばず全ての段をつなぐので, 全ての段の学習が済み, 全ての段に
-    推論パッケージがあるかで決める. 学習が済んでいない段か学習の結果が
-    古い段があれば blocked (戻る段階は学習・評価). 段の推論パッケージは,
-    段をつなぐ画面の既定と同じく, 段の学習のプロジェクトの出力先から
-    作ったもの. 全ての段に推論パッケージがあり, 段をつないだ結果が
-    あれば, 次の 1 手は最も新しい結果の画面 (段に分けない問題と同じ)
+    推論パッケージがあるかと, 段をつないだ結果があるかで決める. 学習が
+    要る段のどれも学習していなければ blocked (戻る段階は学習・評価). 一部
+    の段だけ学習していれば none, 学習の結果が古い段だけが残れば stale
+    (戻る段階は学習・評価). 段の推論パッケージは, 段をつなぐ画面の既定と
+    同じく, 段の学習のプロジェクトの出力先から作ったもの. 全ての段に推論
+    パッケージがあっても, 段をつないだ結果が無ければ none. 結果があれば
+    done で, 次の 1 手は最も新しい結果の画面 (段に分けない問題と同じ)
 
     Parameters
     ----------
@@ -770,7 +802,10 @@ def chain_progress(
     assert chain is not None
 
     # 学習が済んでいない段と, 学習の結果が古い段 (段の順). 残るうちは
-    # 推論でなく, その段の学習への案内 (戻る段階は学習・評価)
+    # 推論でなく, その段の学習への案内 (短い文). 前提が不足 (戻る段階は
+    # 学習・評価) は, 学習が要る段のどれも学習していないときだけ. 一部の
+    # 段を学習した後は未着手, 学習の結果が古い段だけなら古い (戻る段階は
+    # 学習・評価) にし, 進んでいる途中で赤を出さない
     entries = get_store(request).read(quarantine=False)
     untrained, stale = part_trainings(upgraded, chain, entries)
     if untrained or stale:
@@ -778,9 +813,17 @@ def chain_progress(
             str(link["id"]) for link in chain["parts"]
             if str(link["id"]) in untrained + stale
         )
-        progress = progress_state(
-            "blocked", remaining_summary(untrained, stale, first), "train"
-        )
+        summary = remaining_summary(untrained, stale, first)
+        needing = [
+            str(link["id"]) for index, link in enumerate(chain["parts"])
+            if ml_quest.stage_needs(upgraded, index)["infer"]["training"]
+        ]
+        if untrained == needing:
+            progress = progress_state("blocked", summary, "train")
+        elif untrained:
+            progress = progress_state("none", summary)
+        else:
+            progress = progress_state("stale", summary, "train")
         return progress
 
     # 推論パッケージの無い段 (段の順)
@@ -827,7 +870,13 @@ def chain_progress(
         used = defaults_used(request, problem_id, defaults, since)
     except OSError as error:
         LOGGER.warning("結果の保存先を読めません", exc_info=error)
-        used = None
+        progress = progress_state("none", UNREADABLE_SUMMARY, step=joined)
+        return progress
+    # 段をつないだ結果が 1 つも無いうちは, 段の推論パッケージがそろっても
+    # 済みにしない
+    if used is None:
+        progress = progress_state("none", CHAIN_NOT_YET, step=joined)
+        return progress
     if used is False:
         progress = progress_state("done", CHAIN_UNUSED, step=joined)
         return progress
@@ -1302,6 +1351,12 @@ def auto_register(request: Request, problem_id: str) -> dict[str, Any]:
     progress = progress_of(request, problem_id)
     fresh = progress["state"] == "stale" and progress["back"] == "train"
     if progress["state"] != "none" and not fresh:
+        return outcome
+    # 推論パッケージがあって結果の無い none (行き先が推論パッケージの画面か
+    # 段をつなぐ画面) と, 段の学習が残る none と stale (次にすることが
+    # 無い) も何もしない (登録するものが無いため)
+    step = progress.get("next", {})
+    if step is None or (not fresh and step.get("path") is not None):
         return outcome
     if chained:
         outcome.update(chain_register(request, problem_id, problem))

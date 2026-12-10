@@ -502,6 +502,18 @@ describe('段階の物が変わったときの onProgressChange', () => {
     await waitFor(() => expect(A.progress).toHaveBeenCalled())
     await act(async () => {})
     expect(A.autoRegister).not.toHaveBeenCalled()
+    // 推論パッケージがあってまだ推論していない none (行き先が推論パッケージの画面) でも呼ばない
+    cleanup()
+    A.progress.mockResolvedValue({
+      state: 'none',
+      summary: '推論パッケージはありますが、まだ推論していません。',
+      back: null,
+      next: { label: '推論する', detail: '', path: '/bundles/b1' },
+    })
+    renderIn(<BundlesPage />, '/', '/', 'aaaa')
+    await waitFor(() => expect(A.progress).toHaveBeenCalledTimes(2))
+    await act(async () => {})
+    expect(A.autoRegister).not.toHaveBeenCalled()
   })
 
   it('学習し直した新しい実験があれば (stale で戻る段階が学習・評価)、前に登録した問題でも登録する', async () => {
