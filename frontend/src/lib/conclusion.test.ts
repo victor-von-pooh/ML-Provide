@@ -6,6 +6,7 @@ import {
   conclusionSentence,
   premiseTiles,
   reasonPoints,
+  triedPoints,
 } from './conclusion'
 import shared from './conclusion-cases.json'
 
@@ -147,6 +148,39 @@ describe('reasonPoints', () => {
     // 箇条の無い前の API でも, 決めたことの文は入らない
     const old = reasonPoints({ ...brief, points: undefined })
     expect(old.join('')).not.toContain('判断')
+  })
+
+  it('最新の答えの結果は, 全体の集計を足した 4 つの箇条を全て出す (答え合わせの損の比べを落とさないため)', () => {
+    const points = [
+      '推論した全体では、14 日のうち 4 日に傘を持っていく。',
+      '答え合わせできた日が 11 日と少ないので、まだ判断できない。',
+      '答え合わせできた 11 日のうち、当たり 9 日、見逃し 2 日、空振り 0 日。',
+      '見逃しと空振りの損は 10。いつも傘を持っていく場合は 8、傘を持っていかない場合は 15。',
+    ]
+    const brief = {
+      decided: '2026-12-12 は傘を持っていく。',
+      verdict: 'unknown',
+      points,
+    } as unknown as Brief
+    expect(reasonPoints(brief)).toEqual(points)
+  })
+})
+
+describe('triedPoints', () => {
+  it('試している間は, 推論した全体の集計の箇条だけを試した決め方の文に替える', () => {
+    const points = [
+      '推論した全体では、14 日のうち 4 日に傘を持っていく。',
+      '見逃しと空振りの損は 10。',
+    ]
+    expect(triedPoints(points, '14 日のうち 11 日に傘を持っていく。')).toEqual([
+      '推論した全体では、14 日のうち 11 日に傘を持っていく。',
+      '見逃しと空振りの損は 10。',
+    ])
+    // 試していないときと, 集計の箇条が無いときは替えない
+    expect(triedPoints(points, null)).toEqual(points)
+    expect(
+      triedPoints(['見逃しと空振りの損は 10。'], '14 日のうち 11 日に傘を持っていく。'),
+    ).toEqual(['見逃しと空振りの損は 10。'])
   })
 })
 
