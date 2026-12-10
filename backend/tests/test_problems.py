@@ -1219,6 +1219,14 @@ def test_batch_scope(client: TestClient, tmp_path: Path) -> None:
     assert "latest" not in view["brief"]
     listed = client.get("/api/results").json()
     assert [item["brief"] for item in listed] == [view["brief"]]
+    # 決めたことは予測のクラスの内訳でなく, 意思決定の後の答え (R30 で
+    # ML-Studio の問題のページが出す)
+    counts = view["decision"]["summary"]
+    assert listed[0]["decision_counts"] == {
+        "rows": counts["rows"], "acting": counts["acting"]
+    }
+    assert "判断しました" not in view["brief"]["decided"]
+    assert f"のうち {counts['acting']} " in view["brief"]["decided"]
 
 
 def test_problem_info_unreadable(client: TestClient, tmp_path: Path) -> None:

@@ -78,8 +78,33 @@ describe('結果の一覧の文', () => {
       ),
     ).toBeInTheDocument()
     expect(screen.queryByText(/0 19 件/)).not.toBeInTheDocument()
-    // 段をつないでいない結果は、結論の文の頭の 2 つのまま
+    // 結論の良し悪しのラベルも出す (結果の画面の結論のカードと同じ)
+    expect(screen.getAllByText('この結果: 注意')).toHaveLength(2)
+    // 要約の無い結果は、結論の文の頭の 2 つのまま
     expect(screen.getByText('3 件のうち 3 件を予測。 / 「良い」 3 件。')).toBeInTheDocument()
     expect(screen.getByText('20 日のうち 2 日に傘を持っていく。')).toBeInTheDocument()
+  })
+
+  it('段をつないでいない結果も、要約があれば意思決定の後の答えと結論の良し悪しを出す', () => {
+    const decided: Result = {
+      ...results[0]!,
+      sentences: ['40 件のうち 40 件を予測。', '「継続」 33 件。'],
+      brief: {
+        decided: '40 人のうち 7 人に連絡する。',
+        verdict: 'reliable',
+        reason: '当てになる。',
+        next: '確認する。',
+      },
+    }
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter>
+          <ResultList results={[decided]} showBundle={false} />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    expect(screen.getByText('40 人のうち 7 人に連絡する。')).toBeInTheDocument()
+    expect(screen.queryByText(/「継続」/)).not.toBeInTheDocument()
+    expect(screen.getByText('この結果: 良い')).toBeInTheDocument()
   })
 })

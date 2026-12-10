@@ -1541,6 +1541,29 @@ def told_text(tally: dict[str, Any], unit: str) -> Optional[str]:
     return told
 
 
+def decision_counts(meta: dict[str, Any]) -> Optional[dict[str, int]]:
+    """
+    意思決定の後の答えの数 (推論した行の数と, 行動する行の数) を返す関数
+
+    Parameters
+    ----------
+    meta: dict[str, Any]
+        result.yaml の中身
+
+    Returns
+    ----------
+    counts: Optional[dict[str, int]]
+        rows と acting (意思決定が無いか, 数でなければ None)
+    """
+    summary = mapping(mapping(meta.get("decision")).get("summary"))
+    rows, acting = summary.get("rows"), summary.get("acting")
+    if not (is_number(rows) and is_number(acting)):
+        return None
+    counts = {"rows": int(rows), "acting": int(acting)}
+
+    return counts
+
+
 def decision_headline(meta: dict[str, Any]) -> Optional[str]:
     """
     意思決定の行の数と行動する行の数から, 結論の大きな 1 文を返す関数
@@ -1583,6 +1606,40 @@ def decision_headline(meta: dict[str, Any]) -> Optional[str]:
     headline = f"{total} 件のうち {chosen} 件{verb}"
 
     return headline
+
+
+def decided_brief(
+    meta: dict[str, Any], brief: dict[str, Any]
+) -> dict[str, Any]:
+    """
+    分類と量の結果の要約の決めたことを, 意思決定の後の答えの文にする関数
+
+    予測のクラスの内訳 (「14 行のうち 14 行を「0」と判断しました。」) は
+    意思決定の前の値で, 結論 (「14 日のうち 4 日に傘を持っていく」) と逆に
+    読めるため. 結果の一覧と ML-Studio の問題のページが decided を出す
+
+    Parameters
+    ----------
+    meta: dict[str, Any]
+        result.yaml の中身
+    brief: dict[str, Any]
+        check_brief の要約
+
+    Returns
+    ----------
+    found: dict[str, Any]
+        decided と headline を意思決定の文にし, headline_note を None にした
+        要約 (意思決定が無ければ元のまま)
+    """
+    headline = decision_headline(meta)
+    if headline is None:
+        return brief
+    found = {
+        **brief, "decided": f"{headline}。", "headline": headline,
+        "headline_note": None,
+    }
+
+    return found
 
 
 def chain_brief(
@@ -1913,8 +1970,14 @@ def brief_of(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
     brief = (
         uplift_brief(meta) or price_brief(meta) or demand_brief(meta)
         or anomaly_brief(meta) or cluster_brief(meta) or search_brief(meta)
-        or ranking_brief(meta) or check_brief(meta) or output_brief(meta)
+        or ranking_brief(meta)
     )
+    if brief is None:
+        # 分類と量の結果は, 意思決定があれば決めたことを意思決定の後の答えに
+        checked = check_brief(meta)
+        brief = decided_brief(meta, checked) if checked is not None else (
+            output_brief(meta)
+        )
     brief = chain_brief(meta, brief)
 
     return brief
