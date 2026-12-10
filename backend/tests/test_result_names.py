@@ -3,9 +3,13 @@ from pathlib import Path
 from ml_provide.result_names import (
     changes_between,
     clean_title,
+    data_text,
     hint_of,
     run_label,
+    same_target,
+    target_text,
     title_hints,
+    trained_of,
 )
 
 
@@ -120,6 +124,138 @@ def test_changes_between() -> None:
     unknown = chained("p", "0", ["c"])
     unknown["chain"]["parts"][1].pop("columns")  # type: ignore[index]
     assert changes_between(unknown, before) == []
+    # 見逃しの損と空振りの損は値を書く
+    costly = {**before, "decision": {"decision": {
+        "type": "triage", "miss_cost": 5, "false_alarm_cost": 1.0,
+    }}}
+    cheap = {**before, "decision": {"decision": {
+        "type": "triage", "miss_cost": 2, "false_alarm_cost": 1.0,
+    }}}
+    assert changes_between(costly, cheap) == ["見逃しの損を 5 から 2 にした"]
+
+
+def dataset_info(
+    value: object, rows: int = 100, name: str = "tokyo.csv",
+    **options: object
+) -> dict[str, object]:
+    """
+    推論パッケージにコピーしたデータセットの説明を作る関数
+
+    Parameters
+    ----------
+    value: object
+        umbrella を 1 にする rain の下限
+    rows: int = 100
+        学習の行の数 (学習と検証に分ける)
+    name: str = "tokyo.csv"
+        元のファイルの名前
+    **options: object
+        足す読み方の設定
+
+    Returns
+    ----------
+    info: dict[str, object]
+        dataset.yaml の中身
+    """
+    info = {
+        "target": "umbrella",
+        "splits": {"train": {"rows": rows - 10}, "valid": {"rows": 10}},
+        "source": {"name": name, "loader": "csv", "options": {
+            "header_row": 3, **options,
+            "derive": [{"name": "umbrella", "column": "rain",
+                        "compare": ">=", "value": value}],
+        }},
+    }
+
+    return info
+
+
+def with_trained(
+    meta: dict[str, object], info: dict[str, object]
+) -> dict[str, object]:
+    """
+    傘の段に学習のときの記録を足す関数
+
+    Parameters
+    ----------
+    meta: dict[str, object]
+        result.yaml の中身
+    info: dict[str, object]
+        傘の段のデータセットの説明
+
+    Returns
+    ----------
+    meta: dict[str, object]
+        記録を足した中身 (元は書き換えない)
+    """
+    chain = dict(meta["chain"])  # type: ignore[call-overload]
+    parts = [dict(part) for part in chain["parts"]]
+    parts[1]["trained"] = trained_of(info)
+    meta = {**meta, "chain": {**chain, "parts": parts}}
+
+    return meta
+
+
+def test_trained_changes() -> None:
+    """
+    学習のときの目的変数の作り方, 読み方, 学習のデータの違いを先に言い,
+    その段の推論パッケージの違いを言わないことを確かめる関数
+
+    Returns
+    ----------
+    None
+    """
+    info = dataset_info("1")
+    trained = trained_of(info)
+    assert trained == {
+        "target": ["umbrella"],
+        "reading": {"loader": "csv", "options": info["source"][  # type: ignore[index]
+            "options"
+        ]},
+        "data": {"name": "tokyo.csv", "rows": 100},
+    }
+    assert target_text(trained) == "umbrella (rain が 1 以上)"
+    assert data_text(trained) == "tokyo.csv (100 行)"
+    # 読み方の無い説明 (表でない推論パッケージなど) は分からない
+    assert trained_of({}) == {"target": None, "reading": None, "data": None}
+
+    # 傘の決め方を 1 mm から 5 mm にした (推論パッケージも替わる)
+    before = with_trained(chained("p", "1", ["c"]), info)
+    after = with_trained(
+        chained("p", "2", ["c"], bundle="b2"), dataset_info(5)
+    )
+    assert changes_between(before, after) == [
+        "「傘」の段で、umbrella の作り方を、rain が 1 以上から 5 以上に変えた",
+    ]
+    assert same_target([before, after]) is False
+    assert same_target([before, before]) is True
+    # 記録の無い前の結果があれば分からない
+    assert same_target([before, chained("p", "0", ["c"])]) is None
+
+    # 年数と他の読み方を変えた (目的変数の作り方は同じ)
+    longer = with_trained(
+        chained("p", "3", ["c"], bundle="b3"),
+        dataset_info("1", rows=300, data_start=4),
+    )
+    assert changes_between(before, longer) == [
+        "「傘」の段で、データの読み方を変えた",
+        "「傘」の段で、学習のデータを 100 行から 300 行にした",
+    ]
+    assert same_target([before, longer]) is True
+    elsewhere = with_trained(
+        chained("p", "4", ["c"], bundle="b4"),
+        dataset_info("1", name="sapporo.csv"),
+    )
+    assert changes_between(before, elsewhere) == [
+        "「傘」の段で、学習のデータを sapporo.csv (100 行) にした",
+    ]
+    # 目的変数の列が替わった
+    renamed = trained_of({**dataset_info("1"), "target": "rainy"})
+    other = with_trained(chained("p", "5", ["c"], bundle="b5"), {})
+    other["chain"]["parts"][1]["trained"] = renamed  # type: ignore[index]
+    assert changes_between(before, other)[0] == (
+        "「傘」の段で、目的変数を umbrella から rainy にした"
+    )
 
 
 def test_hint_of() -> None:

@@ -169,11 +169,14 @@ function amountText(value: number): string {
  *
  * @param decided - 意思決定の結果
  * @param brief - この結果の要約
+ * @param tried - 前提を変えて試した結論か (振り分けの見込みの損を出さない. 損の重さを替えると
+ *   物差しも替わり, 前提どうしで並べると小さい方が良く見えるため)
  * @returns 補足の文
  */
 export function conclusionNote(
   decided: DecisionResult | null | undefined,
   brief: Brief | null = null,
+  tried = false,
 ): string | null {
   if (!decided || !countsOf(decided)) {
     // 要約の補足 (無い前の API では決めたことの括弧の中身)
@@ -192,6 +195,7 @@ export function conclusionNote(
       : `費用は合わせて ${amountText(amount)}、見込みの得は ${amountText(gain)}。`
   }
   if (type === 'triage') {
+    if (tried) return null
     const cost = numberOf(summary, 'expected_cost')
     return cost === null ? null : `見込みの損は合わせて ${amountText(cost)}。`
   }

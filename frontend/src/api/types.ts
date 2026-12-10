@@ -1236,6 +1236,8 @@ export interface TrialResult {
   decision: DecisionResult
   /** 試した決め方の境目 (決まらなければ null. 無い前の API は無い) */
   threshold?: DecisionThreshold | null
+  /** 試した前提の行動で数え直した答え合わせ (できなければ null) */
+  ahead_tally?: AheadTally | null
   /** 結論の型が最新の答えなら, 試した決め方での最新の行の答え (他は null) */
   latest?: LatestAnswer | null
 }
@@ -1382,6 +1384,11 @@ export interface Comparison {
   chain?: boolean
   /** 推論した順に並べた, 隣どうしの結果の違い (段をつないだ結果どうしのときだけ) */
   changes?: ResultChange[]
+  /**
+   * 最後の段の目的変数とその作り方が全ての結果で同じか (段をつないだ結果どうしのときだけ.
+   * 学習のときの記録が無い結果があれば null)
+   */
+  same_target?: boolean | null
 }
 
 /** 前の結果からの違い (from と to は結果の id) */
@@ -1853,7 +1860,23 @@ export interface ResultChain {
     experiment?: string | null
     /** 段のモデルが使う入力の列 (分からなければ null. 無い前の結果もある) */
     columns?: string[] | null
+    /** 段の推論パッケージを学習したときの目的変数, 読み方, 学習のデータ (無い前の結果もある) */
+    trained?: TrainedRecord | null
+    /** 目的変数とその作り方の説明 (比べの応答だけ. 分からなければ null) */
+    target_text?: string | null
+    /** 学習のデータの説明 (比べの応答だけ. 分からなければ null) */
+    data_text?: string | null
   }[]
+}
+
+/** 推論パッケージを学習したときの問題の設定とデータの読み方 */
+export interface TrainedRecord {
+  /** 正解の列の並び */
+  target: string[] | null
+  /** 元のデータの読み込みの名前と設定 (設定には条件から作る列 derive が入る) */
+  reading: { loader: string; options: Record<string, unknown> } | null
+  /** 元のファイルの名前と, 分割の行の数の和 */
+  data: { name: string | null; rows: number | null } | null
 }
 
 /** 段をつないだ結果の行ごとの最終の答え */

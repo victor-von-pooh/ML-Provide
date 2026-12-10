@@ -64,6 +64,26 @@ function ChangesCard({ data }: { data: Comparison }) {
   )
 }
 
+/**
+ * 目的変数の作り方が違う結果を並べたときの注意. 答え合わせの「必要だった」を結果ごとに別の決め方で
+ * 数えているので, 損の数をそのまま並べず, 比べる相手との差で比べることを伝える
+ */
+function TargetNotice() {
+  return (
+    <section
+      aria-label="損の物差しが違う"
+      className="rounded-xl border border-warning/40 bg-warning/10 px-4 py-3 text-sm"
+    >
+      <p className="font-medium text-warning-text">
+        目的変数の作り方が違う結果を並べている。損の数は同じ物差しで並ばない。
+      </p>
+      <p className="mt-1 text-ink-2">
+        答え合わせで何を「必要だった」と数えるかが、結果ごとに違う。損の数をそのまま比べず、「比べる相手との損の差」で、それぞれが自分の比べる相手にどれだけ勝ったかを比べる。
+      </p>
+    </section>
+  )
+}
+
 /** 比べの表 (行は項目, 列は結果. 違う行を目立たせる) */
 function CompareTable({ data, onlyDiffers }: { data: Comparison; onlyDiffers: boolean }) {
   const sections = compareSections(data.results)
@@ -207,6 +227,7 @@ export function ComparePage() {
             </p>
           )}
           {data.chain && <ChangesCard data={data} />}
+          {data.chain && data.same_target === false && <TargetNotice />}
           {data.grouping && (
             <p className="text-xs text-ink-3">
               同じグループ分けの推論パッケージの結果の、グループごとの件数と割合、学習のときの割合との差、結果
