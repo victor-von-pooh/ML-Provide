@@ -281,6 +281,27 @@ def linked_terms(entry: dict[str, Any]) -> Optional[dict[str, Any]]:
     return terms
 
 
+def text_or_none(value: Any) -> Optional[str]:
+    """
+    問題の設定の答えを, 空でない文字なら前後の空白を除いて返す関数
+
+    Parameters
+    ----------
+    value: Any
+        答え
+
+    Returns
+    ----------
+    text: Optional[str]
+        文字 (文字でないか空なら None)
+    """
+    text = value.strip() if isinstance(value, str) and value.strip() else (
+        None
+    )
+
+    return text
+
+
 def problem_info(
     problem: dict[str, Any], problem_id: Optional[str]
 ) -> Optional[dict[str, Any]]:
@@ -298,7 +319,9 @@ def problem_info(
     ----------
     info: Optional[dict[str, Any]]
         id, name, pain (課題 `issue.pain`. 無ければ None), what (決めること
-        `action.what`. 無ければ None). 名前が読めなければ None
+        `action.what`. 無ければ None), success (成功の基準
+        `verification.success`. 無ければ None), baseline (比べる相手
+        `ml.parts.0.baseline`. 無ければ None). 名前が読めなければ None
     """
     name = problem.get("name")
     if not isinstance(name, str) or not name.strip():
@@ -307,12 +330,20 @@ def problem_info(
     pain = issue.get("pain") if isinstance(issue, dict) else None
     action = problem.get("action")
     what = action.get("what") if isinstance(action, dict) else None
+    # 成功の基準と比べる相手は, 結果の理由のカードで結論と並べる (今の
+    # 答えのもとで要らない問いの古い答えは使わない. 段をつないだ問題の
+    # 比べる相手は段ごとにあり, 結論の全体の相手ではないので出さない)
+    try:
+        success = ml_quest.active_value(problem, "verification.success")
+        baseline = None if ml_quest.is_chained(
+            ml_quest.upgrade_problem(problem)
+        ) else ml_quest.active_value(problem, "ml.parts.0.baseline")
+    except SHAPE_ERRORS:
+        success, baseline = None, None
     info = {
         "id": problem_id, "name": name.strip(),
-        "pain": pain.strip() if isinstance(pain, str) and pain.strip()
-        else None,
-        "what": what.strip() if isinstance(what, str) and what.strip()
-        else None,
+        "pain": text_or_none(pain), "what": text_or_none(what),
+        "success": text_or_none(success), "baseline": text_or_none(baseline),
     }
 
     return info

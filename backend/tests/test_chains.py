@@ -1236,6 +1236,8 @@ def test_chain_terms(
     assert view["problem_info"] == {
         "id": PROBLEM_ID, "name": "傘を持っていくか",
         "pain": "傘を持っていくかを毎回迷う", "what": "折り畳み傘を持っていくか",
+        # 段をつないだ問題の比べる相手は段ごとなので出さない
+        "success": "外れの割合が今のやり方より小さい", "baseline": None,
     }
     assert reread["problem_info"] == view["problem_info"]
 

@@ -1608,6 +1608,119 @@ def decision_headline(meta: dict[str, Any]) -> Optional[str]:
     return headline
 
 
+def count_words(
+    kind: Any, terms: Optional[dict[str, Any]]
+) -> tuple[str, str]:
+    """
+    正解の列と比べた行動の数の文に使う, 行動の言い方と数え方を返す関数
+
+    結論の大きな 1 文 (decision_headline) と同じ条件で問題の言葉を使う
+
+    Parameters
+    ----------
+    kind: Any
+        意思決定の型 (select か triage)
+    terms: Optional[dict[str, Any]]
+        問題の言葉 (action, unit, verb)
+
+    Returns
+    ----------
+    words: tuple[str, str]
+        助詞を除いた行動の言い方と, 数え方 (言葉が無ければ「選ぶ」か
+        「回す」と「件」)
+    """
+    found = mapping(terms)
+    action = str(found.get("action") or "").strip()
+    unit = str(found.get("unit") or "").strip()
+    if action and unit and action not in PARTICLES:
+        verb = str(found.get("verb") or "").strip() or (
+            action[1:] if len(action) > 1 and action[0] in PARTICLES
+            else action
+        )
+        return verb, unit
+    words = ("回す" if kind == "triage" else "選ぶ", "件")
+
+    return words
+
+
+def action_count_text(
+    kind: Any, positive: Any, actions: dict[str, Any],
+    terms: Optional[dict[str, Any]]
+) -> Optional[str]:
+    """
+    正解の列と比べた行動の数 (当たり, 見逃し, 空振り) の文を返す関数
+
+    画面の結論のカード (frontend の conclusion.ts の actionCountText) と
+    同じ文にする
+
+    Parameters
+    ----------
+    kind: Any
+        意思決定の型 (select か triage)
+    positive: Any
+        陽性のクラス
+    actions: dict[str, Any]
+        check の actions (positives, caught, missed, false_alarms)
+    terms: Optional[dict[str, Any]]
+        問題の言葉 (action, unit, verb)
+
+    Returns
+    ----------
+    text: Optional[str]
+        「正解が「関係する」の 38 件のうち、回すのは 28 件、見逃すのは
+        10 件。回す 30 件のうち 2 件は空振り。」 (数が数でなければ None)
+    """
+    values: list[int] = []
+    for key in ("positives", "caught", "missed", "false_alarms"):
+        value = actions.get(key)
+        if not is_number(value):
+            return None
+        values.append(int(value))
+    positives, caught, missed, alarms = values
+    verb, unit = count_words(kind, terms)
+    label = f"正解が「{positive}」の"
+    first = (
+        f"{label} {count_text(positives)} {unit}のうち、{verb}のは "
+        f"{count_text(caught)} {unit}、見逃すのは {count_text(missed)} "
+        f"{unit}。"
+    ) if positives > 0 else f"{label}行は無い。"
+    acting = caught + alarms
+    second = "" if acting == 0 else (
+        f"{verb} {count_text(acting)} {unit}に空振りは無い。" if alarms == 0
+        else f"{verb} {count_text(acting)} {unit}のうち "
+        f"{count_text(alarms)} {unit}は空振り。"
+    )
+    text = first + second
+
+    return text
+
+
+def action_check_text(meta: dict[str, Any]) -> Optional[str]:
+    """
+    結果の正解の列と比べた行動の数を, 結論のカードと同じ文にする関数
+
+    Parameters
+    ----------
+    meta: dict[str, Any]
+        result.yaml の中身 (check の actions, decision, problem_terms)
+
+    Returns
+    ----------
+    text: Optional[str]
+        文 (行動の数を数えていない結果は None)
+    """
+    actions = mapping(meta.get("check")).get("actions")
+    rule = mapping(mapping(meta.get("decision")).get("decision"))
+    if not isinstance(actions, dict) or rule.get("positive") is None:
+        return None
+    text = action_count_text(
+        rule.get("type"), rule["positive"], actions,
+        mapping(meta.get("problem_terms")),
+    )
+
+    return text
+
+
 def decided_brief(
     meta: dict[str, Any], brief: dict[str, Any]
 ) -> dict[str, Any]:
@@ -1629,7 +1742,8 @@ def decided_brief(
     ----------
     found: dict[str, Any]
         decided と headline を意思決定の文にし, headline_note を None にした
-        要約 (意思決定が無ければ元のまま)
+        要約 (意思決定が無ければ元のまま). 正解の列と比べた行動の数が
+        あれば, その文を answer_check に入れる
     """
     headline = decision_headline(meta)
     if headline is None:
@@ -1638,6 +1752,10 @@ def decided_brief(
         **brief, "decided": f"{headline}。", "headline": headline,
         "headline_note": None,
     }
+    # 正解の列と比べた行動の数 (結果の一覧に出すため)
+    counted = action_check_text(meta)
+    if counted is not None:
+        found["answer_check"] = counted
 
     return found
 

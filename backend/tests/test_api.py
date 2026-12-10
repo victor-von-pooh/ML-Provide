@@ -1087,6 +1087,13 @@ def test_decide_trial(client: TestClient) -> None:
     ).json()
     assert trial["decision"]["summary"]["acting"] == 3 < before
     assert "frame" not in trial["decision"]
+    # 正解の列のある見本なので, 行動を正解と比べた数も試した前提で数え直す
+    counted = result["check"]["actions"]
+    tried = trial["actions"]
+    assert counted["caught"] + counted["false_alarms"] == before
+    assert tried["caught"] + tried["false_alarms"] == 3
+    assert tried["positives"] == counted["positives"]
+    assert tried["caught"] + tried["missed"] == tried["positives"]
 
     # 結果は書き換わらず, 表の列も変わらない
     after = client.get(f"/api/results/{result['id']}").json()
@@ -1094,6 +1101,19 @@ def test_decide_trial(client: TestClient) -> None:
     assert after["decision"]["decision"] == result["decision"]["decision"]
     rows = client.get(f"/api/results/{result['id']}/rows?limit=5").json()
     assert "gain_if_acted" in rows["columns"]
+    assert after["check"]["actions"] == counted
+
+    # 決め直すと結果の数も数え直し, 意思決定を外すと数も外す
+    decided = client.post(
+        f"/api/results/{result['id']}/decide",
+        json={"decision": {**decision, "budget": 3}},
+    ).json()
+    assert decided["check"]["actions"] == tried
+    assert decided["brief"]["answer_check"].startswith("正解が「")
+    off = client.post(
+        f"/api/results/{result['id']}/decide", json={"decision": None}
+    ).json()
+    assert "actions" not in off["check"]
 
     # 決め方が空か, 決められない値は 400
     empty = client.post(

@@ -1,5 +1,12 @@
 import type { BadgeTone } from '../components/common'
-import type { Brief, Decision, DecisionResult, RunVerdict, Verdict } from '../api/types'
+import type {
+  ActionCounts,
+  Brief,
+  Decision,
+  DecisionResult,
+  RunVerdict,
+  Verdict,
+} from '../api/types'
 import { formatNumber } from './format'
 import { splitReason } from './brief'
 import { candidatesText, limitText } from './price'
@@ -117,8 +124,7 @@ export function conclusionSentence(
     const rows = counts[0].toLocaleString()
     const acting = counts[1].toLocaleString()
     // 助詞だけの答えは、答えが無いのと同じ
-    const written = terms?.action?.trim()
-    const action = written && !PARTICLE_ONLY.test(written) ? written : undefined
+    const action = writtenAction(terms)
     const unit = terms?.unit?.trim()
     if (action && unit) {
       const phrase = PARTICLE.test(action) ? action : `に${action}`
@@ -133,6 +139,129 @@ export function conclusionSentence(
   if (brief?.headline) return brief.headline
   if (brief?.decided) return splitDecided(brief.decided)[0]
   return null
+}
+
+/** 問題の言葉の行動の言い方 (助詞だけの答えは無いのと同じ) */
+function writtenAction(terms?: ConclusionTerms | null): string | undefined {
+  const written = terms?.action?.trim()
+  return written && !PARTICLE_ONLY.test(written) ? written : undefined
+}
+
+/**
+ * 正解の列と比べた行動の数の文に使う, 行動の言い方と数え方
+ * (結論の大きな 1 文と同じ条件で問題の言葉を使う. 無ければ「選ぶ」か「回す」と「件」)
+ *
+ * @param type - 意思決定の型
+ * @param terms - 問題の設定の言葉
+ * @returns 助詞を除いた行動の言い方と数え方
+ */
+function countWords(type: string | undefined, terms?: ConclusionTerms | null): [string, string] {
+  const action = writtenAction(terms)
+  const unit = terms?.unit?.trim()
+  if (action && unit) {
+    const verb = terms?.verb?.trim() || (PARTICLE.test(action) ? action.slice(1) : action)
+    return [verb, unit]
+  }
+  return [type === 'triage' ? '回す' : '選ぶ', '件']
+}
+
+/**
+ * 正解の列と比べた行動の数 (当たり, 見逃し, 空振り) の文
+ *
+ * 「正解が「関係する」の 38 件のうち、回すのは 28 件、見逃すのは 10 件。回す 30 件のうち 2 件は空振り。」.
+ * 要約の answer_check (backend の briefs.py の action_count_text) と同じ文にする
+ *
+ * @param decided - 意思決定の結果 (型と陽性のクラス)
+ * @param actions - 正解の列と比べた行動の数
+ * @param terms - 問題の設定の言葉
+ * @returns 文 (対象を選ぶか振り分ける意思決定でないか, 数が無ければ null)
+ */
+export function actionCountText(
+  decided: DecisionResult | null | undefined,
+  actions: ActionCounts | null | undefined,
+  terms?: ConclusionTerms | null,
+): string | null {
+  const type = decided?.decision.type
+  const positive = decided?.decision.positive
+  if (!actions || (type !== 'select' && type !== 'triage')) return null
+  if (positive === null || positive === undefined || positive === '') return null
+  const values = [actions.positives, actions.caught, actions.missed, actions.false_alarms]
+  if (!values.every((value) => typeof value === 'number' && Number.isFinite(value))) return null
+  const [verb, unit] = countWords(type, terms)
+  const label = `正解が「${String(positive)}」の`
+  const first =
+    actions.positives > 0
+      ? `${label} ${actions.positives.toLocaleString()} ${unit}のうち、${verb}のは ${actions.caught.toLocaleString()} ${unit}、見逃すのは ${actions.missed.toLocaleString()} ${unit}。`
+      : `${label}行は無い。`
+  const acting = actions.caught + actions.false_alarms
+  const second =
+    acting === 0
+      ? ''
+      : actions.false_alarms === 0
+        ? `${verb} ${acting.toLocaleString()} ${unit}に空振りは無い。`
+        : `${verb} ${acting.toLocaleString()} ${unit}のうち ${actions.false_alarms.toLocaleString()} ${unit}は空振り。`
+  return first + second
+}
+
+/** 文を「。」で閉じる (閉じていればそのまま) */
+function closed(text: string): string {
+  return /[。.！？!?]$/.test(text) ? text : `${text}。`
+}
+
+/** 理由のカードの先頭に並べる, 問題の設定の基準と比べる相手 */
+export interface CriteriaInput {
+  /** 成功の基準 (問題の設定の `verification.success`) */
+  success?: string | null
+  /** 比べる相手 (問題の設定の `ml.parts.0.baseline`) */
+  baseline?: string | null
+  /** 意思決定の結果 (試している間は試した決め方) */
+  decided?: DecisionResult | null
+  /** 正解の列と比べた行動の数 (試している間は試した決め方で数え直したもの) */
+  actions?: ActionCounts | null
+  /** 正解の列と比べた確認 (この画面が比べる相手) */
+  check?: { metric: string; baseline_label: string | null } | null
+  /** 問題の設定の言葉 */
+  terms?: ConclusionTerms | null
+}
+
+/**
+ * 理由のカードの先頭の文. 問題の設定で書いた成功の基準と比べる相手をそのまま出し,
+ * この画面で確認できることと, できないことを並べる. 基準を満たすかは判定しない
+ * (書いた文をアプリは読めず, 使うかはユーザーが決めるため)
+ *
+ * @param input - 基準, 比べる相手, 意思決定, 行動の数, 確認, 問題の言葉
+ * @returns 文の並び (基準も比べる相手も無ければ空)
+ */
+export function criteriaLines(input: CriteriaInput): string[] {
+  const success = input.success?.trim()
+  const baseline = input.baseline?.trim()
+  if (!success && !baseline) return []
+  const lines: string[] = []
+  if (success) lines.push(closed(`成功の基準 (問題の設定): ${success}`))
+  if (baseline) lines.push(closed(`比べる相手 (問題の設定): ${baseline}`))
+  const counts = countsOf(input.decided)
+  const type = input.decided?.decision.type
+  if (counts && (type === 'select' || type === 'triage')) {
+    const [verb, unit] = countWords(type, input.terms)
+    const parts = [`${verb}のは ${counts[1].toLocaleString()} ${unit}`]
+    const actions = input.actions
+    if (actions) {
+      parts.push(`見逃しは ${actions.missed.toLocaleString()} ${unit}`)
+      parts.push(`空振りは ${actions.false_alarms.toLocaleString()} ${unit}`)
+    }
+    lines.push(`この画面で確認できること: ${parts.join('、')}。`)
+  }
+  if (baseline) {
+    const check = input.check
+    const compared =
+      check?.metric === 'accuracy' && check.baseline_label !== null
+        ? `比べているのは、いつも「${check.baseline_label}」と答える場合。`
+        : check?.metric === 'mae'
+          ? '比べているのは、いつも平均を答える場合。'
+          : ''
+    lines.push(`この画面では、比べる相手と比べていない。${compared}`)
+  }
+  return lines
 }
 
 /**
@@ -187,12 +316,14 @@ function amountText(value: number): string {
  * @param brief - この結果の要約
  * @param tried - 前提を変えて試した結論か (振り分けの見込みの損を出さない. 損の重さを替えると
  *   物差しも替わり, 前提どうしで並べると小さい方が良く見えるため)
+ * @param terms - 問題の設定の言葉 (振り分けの損の内訳の数え方に使う)
  * @returns 補足の文
  */
 export function conclusionNote(
   decided: DecisionResult | null | undefined,
   brief: Brief | null = null,
   tried = false,
+  terms?: ConclusionTerms | null,
 ): string | null {
   if (!decided || !countsOf(decided)) {
     // 要約の補足 (無い前の API では決めたことの括弧の中身)
@@ -213,7 +344,14 @@ export function conclusionNote(
   if (type === 'triage') {
     if (tried) return null
     const cost = numberOf(summary, 'expected_cost')
-    return cost === null ? null : `見込みの損は合わせて ${amountText(cost)}。`
+    if (cost === null) return null
+    // 損の重さが 2 つとも数なら, 何の和かを内訳で書く (列の名前なら行ごとに違うので書かない)
+    const miss = decided.decision.miss_cost
+    const alarm = decided.decision.false_alarm_cost
+    if (typeof miss !== 'number' || typeof alarm !== 'number')
+      return `見込みの損は合わせて ${amountText(cost)}。`
+    const unit = countWords(type, terms)[1]
+    return `見込みの損は ${amountText(cost)} (見逃し 1 ${unit}を ${formatNumber(miss)}、空振り 1 ${unit}を ${formatNumber(alarm)} として、予測の確率から見積もった和)。`
   }
   const amount = numberOf(summary, 'amount')
   return amount === null ? null : `足す量は合わせて ${amountText(amount)}。`

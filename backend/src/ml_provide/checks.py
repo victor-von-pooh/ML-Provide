@@ -13,6 +13,13 @@ WHOLE_TEXT = re.compile(r"-?[0-9]+\.0+")
 CLASSIFICATION = "classification"
 AMOUNTS = ("regression", "forecasting")
 
+# 正解の列と行動を比べる意思決定の型 (陽性のクラスに行動するかを決める型)
+ACTING_TYPES = ("select", "triage")
+
+# 行動の列の値 (表を読み直すと文字になる)
+ACTED = (True, "True")
+RESTED = (False, "False")
+
 
 def label_text(value: Any) -> str:
     """
@@ -99,8 +106,79 @@ def learned_count(
     return count
 
 
+def acting_positive(decision: Any) -> Optional[str]:
+    """
+    結果の意思決定から, 行動を正解と比べるときの陽性のクラスを返す関数
+
+    Parameters
+    ----------
+    decision: Any
+        結果の decision (decision と summary を持つ辞書. 無ければ None)
+
+    Returns
+    ----------
+    positive: Optional[str]
+        陽性のクラスの文字 (対象を選ぶか振り分ける意思決定でなければ None)
+    """
+    rule = decision.get("decision") if isinstance(decision, dict) else None
+    if not isinstance(rule, dict) or rule.get("type") not in ACTING_TYPES:
+        return None
+    positive = rule.get("positive")
+    if positive is None or str(positive) == "":
+        return None
+    found = label_text(positive)
+
+    return found
+
+
+def action_check(
+    frame: pd.DataFrame, target: str, positive: str
+) -> Optional[dict[str, int]]:
+    """
+    意思決定の行動を正解の列と比べて, 当たり, 見逃し, 空振りを数える関数
+
+    保留の行も行動は決まっているので数える (正解率とは数える行が違う)
+
+    Parameters
+    ----------
+    frame: pd.DataFrame
+        予測の表 (action の列と正解の列を持つ)
+    target: str
+        正解の列の名前
+    positive: str
+        陽性のクラス (label_text の文字)
+
+    Returns
+    ----------
+    counts: Optional[dict[str, int]]
+        rows (比べた行), positives (正解が陽性の行), caught (そのうち行動
+        する行), missed (行動しない行), false_alarms (行動するが正解が陽性
+        でない行). 比べる行が無ければ None
+    """
+    if target not in frame.columns or "action" not in frame.columns:
+        return None
+    done = frame["status"] == "ok" if "status" in frame.columns else True
+    acted = frame["action"].isin(ACTED)
+    known = acted | frame["action"].isin(RESTED)
+    rows = frame[done & known & frame[target].notna() & ~learned_rows(frame)]
+    if rows.empty:
+        return None
+    hit = rows[target].map(label_text) == positive
+    act = rows["action"].isin(ACTED)
+    counts = {
+        "rows": int(len(rows)),
+        "positives": int(hit.sum()),
+        "caught": int((hit & act).sum()),
+        "missed": int((hit & ~act).sum()),
+        "false_alarms": int((~hit & act).sum()),
+    }
+
+    return counts
+
+
 def result_check(
-    frame: pd.DataFrame, target: str, task: Optional[str]
+    frame: pd.DataFrame, target: str, task: Optional[str],
+    decision: Any = None
 ) -> Optional[dict[str, Any]]:
     """
     予測を正解の列と比べて, 当てになるかの確認の値を数える関数
@@ -115,6 +193,9 @@ def result_check(
         正解の列の名前
     task: Optional[str]
         タスク
+    decision: Any = None
+        結果の意思決定 (対象を選ぶか振り分ける意思決定なら, 行動の数も
+        数える)
 
     Returns
     ----------
@@ -122,6 +203,7 @@ def result_check(
         metric (accuracy か mae), value, baseline (分類はいつも最も多い
         答えにした正解率, 量はいつも平均を答えた平均絶対誤差),
         baseline_label (分類の最も多い答え), rows (比べた行の数).
+        分類で行動を比べられれば, actions (action_check の数) も持つ.
         比べられなければ None (正解の列が無いか空, 予測した行が無い,
         他のタスク, 全ての行が保留か学習に使った件)
     """
@@ -151,6 +233,12 @@ def result_check(
             "baseline_label": str(common.index[0]),
             "rows": int(len(rows)),
         }
+        positive = acting_positive(decision)
+        actions = action_check(frame, target, positive) if (
+            positive is not None
+        ) else None
+        if actions is not None:
+            check["actions"] = actions
         return check
     truth_numbers = pd.to_numeric(rows[target], errors="coerce")
     guess_numbers = pd.to_numeric(rows["prediction"], errors="coerce")
