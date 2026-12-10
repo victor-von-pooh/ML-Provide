@@ -1306,6 +1306,24 @@ def test_chain_answer_check(
     assert "要る" not in view["brief"]["reason"]
     assert view["check"] is not None
 
+    # 要約の決めたことは最後の段のクラスの内訳でなく, 結果の画面の結論と
+    # 同じ最終の答えの文にし, 答え合わせの数を添える (一覧も同じ)
+    counts = view["decision"]["summary"]
+    sentence = (
+        f"{counts['rows']} 日のうち {counts['acting']} 日に傘を持っていく"
+    )
+    assert view["brief"]["headline"] == sentence
+    assert view["brief"]["decided"] == f"{sentence}。"
+    assert view["brief"]["headline_note"] is None
+    hits = expected.get("hit", 0) + expected.get("pass", 0)
+    assert view["brief"]["answer_check"] == (
+        f"答え合わせできた {tally['rows']} 日のうち、当たり {hits} 日、"
+        f"見逃し {expected.get('miss', 0)} 日、"
+        f"空振り {expected.get('false_alarm', 0)} 日。"
+    )
+    listed = client.get(f"/api/results?problem={PROBLEM_ID}").json()
+    assert [item["brief"] for item in listed] == [view["brief"]]
+
     # 予測の表に実際の値の列と答えの日付が残る
     csv = client.get(f"/api/results/{view['id']}/download")
     assert csv.status_code == 200, csv.text
@@ -1321,6 +1339,9 @@ def test_chain_answer_check(
     redone = again.json()["ahead_tally"]
     assert redone["outcomes"]["hit"] == 0
     assert redone["outcomes"]["false_alarm"] == 0
+    assert again.json()["brief"]["decided"] == (
+        f"{counts['rows']} 日のうち 0 日に傘を持っていく。"
+    )
 
 
 def test_single_answer_check(

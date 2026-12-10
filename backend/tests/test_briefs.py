@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 from typing import Any
 
@@ -8,6 +9,8 @@ from test_api import client, create, write_project  # noqa: F401
 
 from ml_provide.briefs import (
     brief_of,
+    chain_brief,
+    decision_headline,
     percent_text,
     safe_brief,
     short_text,
@@ -956,3 +959,143 @@ def test_brief_in_results(
     response = client.get(f"/api/results/{result['id']}")
     assert response.status_code == 200
     assert response.json()["brief"] is None
+
+
+# 結論の 1 文の入力と期待文 (frontend の conclusion.test.ts も同じ表を読む.
+# 片方だけ直して, 画面と一覧の文が食い違わないため)
+SHARED_CASES = json.loads(
+    (Path(__file__).resolve().parents[2] / "frontend" / "src" / "lib"
+     / "conclusion-cases.json").read_text(encoding="utf-8")
+)["cases"]
+
+
+@pytest.mark.parametrize(
+    "case", SHARED_CASES, ids=[case["expected"] for case in SHARED_CASES]
+)
+def test_decision_headline(case: dict[str, Any]) -> None:
+    """
+    意思決定の結論の 1 文が, 画面の結論のカードと同じ表の文になることを
+    確かめる関数
+
+    Parameters
+    ----------
+    case: dict[str, Any]
+        意思決定の型, 行数, 行動する行数, 問題の言葉, 期待文
+
+    Returns
+    ----------
+    None
+    """
+    meta = {
+        "decision": {"decision": {"type": case["type"]},
+                     "summary": {"rows": case["rows"],
+                                 "acting": case["acting"]}},
+        "problem_terms": case["terms"],
+    }
+    assert decision_headline(meta) == case["expected"]
+
+
+@pytest.mark.parametrize("summary", [
+    {"rows": "多い", "acting": 1}, {"rows": 19, "acting": None}, {},
+])
+def test_decision_headline_not_numbers(summary: dict[str, Any]) -> None:
+    """
+    意思決定が無いか, 行数が数字でなければ結論の 1 文を作らないことを
+    確かめる関数
+
+    Parameters
+    ----------
+    summary: dict[str, Any]
+        意思決定のまとめ
+
+    Returns
+    ----------
+    None
+    """
+    meta = {"decision": {"decision": {"type": "triage"}, "summary": summary}}
+    assert decision_headline(meta) is None
+    assert decision_headline({"decision": None}) is None
+
+
+# 段をつないだ傘の結果 (意思決定と問題の言葉がある)
+CHAINED: dict[str, Any] = {
+    **SORTING,
+    "decision": {"decision": {"type": "triage"},
+                 "summary": {"rows": 40, "acting": 2}},
+    "problem_terms": {"action": "に傘を持っていく", "unit": "日",
+                      "verb": "傘を持っていく",
+                      "negative": "傘を持っていかない"},
+    "chain": {"parts": []},
+}
+
+
+def test_chain_brief() -> None:
+    """
+    段をつないだ結果だけ, 要約の決めたことを最終の答えの文にし, 答え
+    合わせの数の文を添えることを確かめる関数
+
+    Returns
+    ----------
+    None
+    """
+    single = brief_of({**CHAINED, "chain": None})
+    assert single is not None
+    assert single["decided"] == "40 行のうち 34 行を「四角」と判断しました。"
+    assert "answer_check" not in single
+
+    # 答え合わせが無ければ, 決めたことだけを直す
+    chained = brief_of(CHAINED)
+    assert chained is not None
+    assert chained["decided"] == "40 日のうち 2 日に傘を持っていく。"
+    assert chained["headline"] == "40 日のうち 2 日に傘を持っていく"
+    assert chained["headline_note"] is None
+    assert "answer_check" not in chained
+
+    # 意思決定の無い段をつないだ結果は, 予測の文のまま
+    plain = brief_of({**CHAINED, "decision": None})
+    assert plain is not None
+    assert plain["decided"] == single["decided"]
+
+
+@pytest.mark.parametrize(("tally", "expected"), [
+    ({"rows": 16, "outcomes": {"hit": 6, "pass": 7, "miss": 3,
+                               "false_alarm": 0}},
+     "答え合わせできた 16 日のうち、当たり 13 日、見逃し 3 日、空振り 0 日。"),
+    # (無いキーは 0 として数える)
+    ({"rows": 4, "outcomes": {"hit": 4}},
+     "答え合わせできた 4 日のうち、当たり 4 日、見逃し 0 日、空振り 0 日。"),
+    ({"rows": 0, "outcomes": {"hit": 0}}, None),
+    ({"rows": 16, "outcomes": {}}, None),
+    ({"rows": 16, "outcomes": None}, None),
+    # (数でない値は, 答え合わせの文だけを付けない)
+    ({"rows": 16, "outcomes": {"hit": "多い"}}, None),
+    ({"rows": "多い", "outcomes": {"hit": 1}}, None),
+])
+def test_chain_brief_answer_check(
+    tally: dict[str, Any], expected: Any
+) -> None:
+    """
+    段をつないだ結果の答え合わせの数の文を, 数えられたときだけ付け, 作れ
+    なくても要約の全体は残すことを確かめる関数
+
+    Parameters
+    ----------
+    tally: dict[str, Any]
+        ahead_tally
+    expected: Any
+        answer_check の文 (付けなければ None)
+
+    Returns
+    ----------
+    None
+    """
+    found = chain_brief(CHAINED, {"decided": "前の文。", "verdict": "unknown"})
+    assert found is not None
+    assert "answer_check" not in found
+    found = chain_brief(
+        {**CHAINED, "ahead_tally": tally},
+        {"decided": "前の文。", "verdict": "unknown"},
+    )
+    assert found is not None
+    assert found["decided"] == "40 日のうち 2 日に傘を持っていく。"
+    assert found.get("answer_check") == expected

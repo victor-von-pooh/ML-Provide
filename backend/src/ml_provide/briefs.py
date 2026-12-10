@@ -42,6 +42,9 @@ AHEAD_NEXT = (
 # 日数の当たり外れは偶然で大きく変わるため)
 AHEAD_MIN_ROWS = 30
 
+# 行動の言い方の頭に来る助詞 (画面の conclusion.ts と同じ)
+PARTICLES = ("に", "を", "へ", "で", "と")
+
 # 基準と同じ値のときに添える理由
 TIE_REASON = "同じでは当てにしてよい差が無いためです。"
 
@@ -1496,6 +1499,140 @@ def two_text(value: float) -> str:
     return text
 
 
+def told_text(tally: dict[str, Any], unit: str) -> Optional[str]:
+    """
+    答え合わせの当たり, 見逃し, 空振りの数の 1 文を返す関数
+
+    Parameters
+    ----------
+    tally: dict[str, Any]
+        ahead_tally (rows, outcomes)
+    unit: str
+        数え方 (日など)
+
+    Returns
+    ----------
+    told: Optional[str]
+        「答え合わせできた 16 日のうち、当たり 13 日、見逃し 3 日、空振り
+        0 日。」. 当たりは見送りを含む (答え合わせを数えていないか, 比べた
+        行が無ければ None)
+
+    Raises
+    ----------
+    ValueError, TypeError
+        行の数が数字でない
+    """
+    rows = int(tally.get("rows") or 0)
+    outcomes = mapping(tally.get("outcomes"))
+    if rows == 0 or not outcomes:
+        return None
+    # 無いキーは 0 として数える (「None 日」と出さないため)
+    hit, miss, alarm, rest = (
+        int(outcomes.get(name) or 0)
+        for name in ("hit", "miss", "false_alarm", "pass")
+    )
+    told = (
+        f"答え合わせできた {count_text(rows)} {unit}のうち、当たり "
+        f"{count_text(hit + rest)} {unit}、"
+        f"見逃し {count_text(miss)} {unit}、"
+        f"空振り {count_text(alarm)} {unit}。"
+    )
+
+    return told
+
+
+def decision_headline(meta: dict[str, Any]) -> Optional[str]:
+    """
+    意思決定の行の数と行動する行の数から, 結論の大きな 1 文を返す関数
+
+    画面の結論のカード (frontend の conclusion.ts の conclusionSentence) と
+    同じ文にする. 問題の言葉 (action と unit) があれば「19 日のうち 1 日に
+    傘を持っていく」, 無ければ型ごとの動詞 (選ぶ, 回す, 量を足す) にする
+
+    Parameters
+    ----------
+    meta: dict[str, Any]
+        result.yaml の中身 (decision と problem_terms)
+
+    Returns
+    ----------
+    headline: Optional[str]
+        結論の 1 文 (句点なし. 意思決定が無いか, 行数が数字でなければ None)
+    """
+    decided = mapping(meta.get("decision"))
+    summary = mapping(decided.get("summary"))
+    rows, acting = summary.get("rows"), summary.get("acting")
+    if not (is_number(rows) and is_number(acting)):
+        return None
+    total, chosen = count_text(rows), count_text(acting)
+    terms = mapping(meta.get("problem_terms"))
+    action = str(terms.get("action") or "").strip()
+    unit = str(terms.get("unit") or "").strip()
+    # 助詞だけの言い方は, 言い方が無いのと同じ
+    if action and unit and action not in PARTICLES:
+        phrase = action if (
+            len(action) > 1 and action[0] in PARTICLES
+        ) else f"に{action}"
+        headline = f"{total} {unit}のうち {chosen} {unit}{phrase}"
+        return headline
+    kind = mapping(decided.get("decision")).get("type")
+    verb = (
+        "に量を足す" if kind == "quantity"
+        else "を回す" if kind == "triage" else "を選ぶ"
+    )
+    headline = f"{total} 件のうち {chosen} 件{verb}"
+
+    return headline
+
+
+def chain_brief(
+    meta: dict[str, Any], brief: Optional[dict[str, Any]]
+) -> Optional[dict[str, Any]]:
+    """
+    段をつないだ結果の要約の決めたことを, 最終の答えの文にする関数
+
+    最後の段の予測のクラスの内訳 (「19 行のうち 19 行を「0」と判断しま
+    した。」) は最終の答えではないので, 意思決定があれば結果の画面の結論と
+    同じ文にする. 答え合わせで当たり (見送りを含む), 見逃し, 空振りを数えて
+    いれば, その数を 1 文にして answer_check に入れる (結果の一覧に出すため.
+    作れなければ answer_check だけを付けない)
+
+    Parameters
+    ----------
+    meta: dict[str, Any]
+        result.yaml の中身
+    brief: Optional[dict[str, Any]]
+        要約 (要約を持たない結果は None)
+
+    Returns
+    ----------
+    found: Optional[dict[str, Any]]
+        直した要約 (段をつないだ結果でなければ元のまま)
+    """
+    if brief is None or not isinstance(meta.get("chain"), dict):
+        return brief
+    found = dict(brief)
+    headline = decision_headline(meta)
+    if headline is not None:
+        found.update({
+            "decided": f"{headline}。", "headline": headline,
+            "headline_note": None,
+        })
+    # 答え合わせの文を作れなくても, 要約の全体は残す
+    tally = meta.get("ahead_tally")
+    try:
+        told = told_text(tally, action_words(meta)[2]) if isinstance(
+            tally, dict
+        ) else None
+    except (TypeError, ValueError):
+        LOGGER.warning("答え合わせの数の文を作れません")
+        told = None
+    if told is not None:
+        found["answer_check"] = told
+
+    return found
+
+
 def ahead_check_lines(
     meta: dict[str, Any], check: dict[str, Any], ahead: dict[str, Any],
     unit: str
@@ -1634,13 +1771,7 @@ def ahead_brief(
         f"{lead}答えの日が過ぎるたびにその日までの表で推論し直して、"
         "続けて確認してください。"
     )
-    hits = int(outcomes.get("hit") or 0) + int(outcomes.get("pass") or 0)
-    told = (
-        f"答え合わせできた {count_text(rows)} {unit}のうち、当たり "
-        f"{count_text(hits)} {unit}、"
-        f"見逃し {count_text(outcomes.get('miss'))} {unit}、"
-        f"空振り {count_text(outcomes.get('false_alarm'))} {unit}。"
-    ) if outcomes else None
+    told = told_text(tally, unit)
 
     # 振り分けは, 見逃しと空振りの損で決める (損得から決めた答えのため)
     loss = mapping(tally.get("loss"))
@@ -1746,6 +1877,7 @@ def brief_of(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
         or anomaly_brief(meta) or cluster_brief(meta) or search_brief(meta)
         or ranking_brief(meta) or check_brief(meta) or output_brief(meta)
     )
+    brief = chain_brief(meta, brief)
 
     return brief
 

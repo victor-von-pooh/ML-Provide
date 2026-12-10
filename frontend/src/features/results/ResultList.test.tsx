@@ -36,3 +36,50 @@ describe('結果の一覧で比べる結果を選ぶ', () => {
     expect(screen.getByLabelText('r2 の結果を比べる')).toBeDisabled()
   })
 })
+
+describe('結果の一覧の文', () => {
+  it('段をつないだ結果は、クラスの内訳でなく最終の答えと答え合わせの数を出す', () => {
+    const chained: Result = {
+      ...results[0]!,
+      sentences: ['19 件のうち 19 件を予測。', '0 19 件 (100.0 %)。'],
+      chain: { problem: '傘を持っていくか' } as unknown as Result['chain'],
+      brief: {
+        decided: '19 日のうち 1 日に傘を持っていく。',
+        verdict: 'unknown',
+        reason: '確認できない。',
+        next: '続けて確認してください。',
+        answer_check: '答え合わせできた 16 日のうち、当たり 13 日、見逃し 3 日、空振り 0 日。',
+      },
+    }
+    const single: Result = {
+      ...results[1]!,
+      sentences: ['3 件のうち 3 件を予測。', '「良い」 3 件。'],
+    }
+    // 答え合わせを数えていない段をつないだ結果は、最終の答えの文だけ
+    const unchecked: Result = {
+      ...chained,
+      id: 'r3',
+      brief: {
+        ...chained.brief!,
+        decided: '20 日のうち 2 日に傘を持っていく。',
+        answer_check: undefined,
+      },
+    }
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter>
+          <ResultList results={[chained, single, unchecked]} showBundle={false} />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    expect(
+      screen.getByText(
+        '19 日のうち 1 日に傘を持っていく。 / 答え合わせできた 16 日のうち、当たり 13 日、見逃し 3 日、空振り 0 日。',
+      ),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/0 19 件/)).not.toBeInTheDocument()
+    // 段をつないでいない結果は、結論の文の頭の 2 つのまま
+    expect(screen.getByText('3 件のうち 3 件を予測。 / 「良い」 3 件。')).toBeInTheDocument()
+    expect(screen.getByText('20 日のうち 2 日に傘を持っていく。')).toBeInTheDocument()
+  })
+})

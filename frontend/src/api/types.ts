@@ -1186,6 +1186,8 @@ export interface Brief {
   headline?: string
   /** 結論のカードの補足の文 (無ければ null) */
   headline_note?: string | null
+  /** 段をつないだ結果の答え合わせの当たり, 見逃し, 空振りの数の 1 文 (数えていなければ無い) */
+  answer_check?: string
 }
 
 /** 推論の結果のまとめ */
