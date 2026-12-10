@@ -5,6 +5,19 @@ import { resultName, resultTime } from '../../lib/names'
 import { useShortPathsIn } from '../../lib/useShortPath'
 
 /**
+ * 一覧に出す結果の文 (結論の文の頭の 2 つ).
+ * 段をつないだ結果は, 最後の段の予測のクラスの内訳でなく, 結果の画面の結論と同じ最終の答えの文と,
+ * 答え合わせの数の文にする
+ */
+function listSentences(result: Result): string[] {
+  if (result.chain && result.brief) {
+    const { decided, answer_check: check } = result.brief
+    return check ? [decided, check] : [decided]
+  }
+  return result.sentences.slice(0, 2)
+}
+
+/**
  * 結果の一覧 (新しい順. 一式の名前を出すかを選べる. onToggle を渡すと比べる結果を選べる).
  * 名前か名前の案のある結果は名前を先に出し, 時刻を添える
  */
@@ -62,7 +75,7 @@ export function ResultList({
                   結論はまだ出していない (学習の評価で{result.experiment_verdict.title})
                 </div>
               ) : (
-                <div className="text-xs text-ink-2">{result.sentences.slice(0, 2).join(' / ')}</div>
+                <div className="text-xs text-ink-2">{listSentences(result).join(' / ')}</div>
               )}
             </div>
           </li>

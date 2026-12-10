@@ -1,0 +1,75 @@
+{
+  "note": "結論の大きな 1 文の入力と期待文. frontend の conclusion.ts (conclusionSentence) と backend の briefs.py (decision_headline) の両方のテストが読む. 期待文は句点なし (画面の文は「。」を足したもの)",
+  "cases": [
+    {
+      "type": "triage",
+      "rows": 19,
+      "acting": 1,
+      "terms": { "action": "に傘を持っていく", "unit": "日" },
+      "expected": "19 日のうち 1 日に傘を持っていく"
+    },
+    {
+      "type": "select",
+      "rows": 1200,
+      "acting": 3,
+      "terms": { "action": "連絡する", "unit": "人" },
+      "expected": "1,200 人のうち 3 人に連絡する"
+    },
+    {
+      "type": "select",
+      "rows": 12,
+      "acting": 7,
+      "terms": { "action": "を発注する", "unit": "個" },
+      "expected": "12 個のうち 7 個を発注する"
+    },
+    {
+      "type": "triage",
+      "rows": 19,
+      "acting": 0,
+      "terms": { "action": " に傘を持っていく ", "unit": " 日 " },
+      "expected": "19 日のうち 0 日に傘を持っていく"
+    },
+    {
+      "type": "triage",
+      "rows": 19,
+      "acting": 1,
+      "terms": { "action": "に", "unit": "日" },
+      "expected": "19 件のうち 1 件を回す"
+    },
+    {
+      "type": "triage",
+      "rows": 19,
+      "acting": 1,
+      "terms": { "action": "に傘を持っていく", "unit": null },
+      "expected": "19 件のうち 1 件を回す"
+    },
+    {
+      "type": "triage",
+      "rows": 19,
+      "acting": 1,
+      "terms": { "action": null, "unit": "日" },
+      "expected": "19 件のうち 1 件を回す"
+    },
+    {
+      "type": "triage",
+      "rows": 1200,
+      "acting": 3,
+      "terms": null,
+      "expected": "1,200 件のうち 3 件を回す"
+    },
+    {
+      "type": "select",
+      "rows": 12,
+      "acting": 7,
+      "terms": null,
+      "expected": "12 件のうち 7 件を選ぶ"
+    },
+    {
+      "type": "quantity",
+      "rows": 12,
+      "acting": 7,
+      "terms": null,
+      "expected": "12 件のうち 7 件に量を足す"
+    }
+  ]
+}

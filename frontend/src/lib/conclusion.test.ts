@@ -7,6 +7,7 @@ import {
   premiseTiles,
   reasonPoints,
 } from './conclusion'
+import shared from './conclusion-cases.json'
 
 const triage = {
   decision: { type: 'triage', positive: 'yes', miss_cost: 9, false_alarm_cost: 1 },
@@ -146,5 +147,18 @@ describe('reasonPoints', () => {
     // 箇条の無い前の API でも, 決めたことの文は入らない
     const old = reasonPoints({ ...brief, points: undefined })
     expect(old.join('')).not.toContain('判断')
+  })
+})
+
+// backend の briefs.py の decision_headline と同じ表で確かめる (片方だけ直して食い違わないため)
+describe('結論の 1 文を backend と同じ表で確かめる', () => {
+  it.each(shared.cases)('$expected', ({ type, rows, acting, terms, expected }) => {
+    const decided = {
+      decision: { type },
+      summary: { rows, acting },
+      sentences: [],
+      notes: [],
+    } as unknown as DecisionResult
+    expect(conclusionSentence(decided, null, terms)).toBe(`${expected}。`)
   })
 })
