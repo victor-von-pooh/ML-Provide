@@ -1094,10 +1094,19 @@ export function ResultPage() {
                     : amount
                       ? '予測から、行ごとの値を出した。'
                       : '予測から、行ごとの答えを出した。'
+  const bundleName = bundleLabel(data.bundle?.name, {
+    problem: data.problem_info?.name,
+    task: data.task,
+  })
   const header = (
     <PageHeader
       title={
-        chain ? chain.problem : bundleLabel(data.bundle?.name, data.problem_info?.name) || '結果'
+        chain ? (
+          chain.problem
+        ) : (
+          // 言い換えた名前でも, 元の名前を title に残す
+          <span title={data.bundle?.name ?? undefined}>{bundleName || '結果'}</span>
+        )
       }
       subtitle={
         !held ? (
@@ -1120,8 +1129,7 @@ export function ResultPage() {
               : bundleAlive
                 ? {
                     to: `/bundles/${data.bundle_id}`,
-                    label:
-                      bundleLabel(data.bundle?.name, data.problem_info?.name) || '推論パッケージ',
+                    label: bundleName || '推論パッケージ',
                   }
                 : { to: '/results', label: '結果' },
           ]}

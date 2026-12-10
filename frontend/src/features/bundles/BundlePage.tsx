@@ -1914,7 +1914,14 @@ export function BundlePage() {
   return (
     <>
       <PageHeader
-        title={bundleLabel(data.name)}
+        title={
+          <span title={data.name}>
+            {bundleLabel(data.name, {
+              target: data.description?.target,
+              task: data.description?.task,
+            })}
+          </span>
+        }
         subtitle={
           <span className="font-mono">
             <span title={data.path}>{short(data.path)}</span>

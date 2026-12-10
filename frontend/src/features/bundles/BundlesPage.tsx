@@ -19,7 +19,7 @@ import {
 } from '../../components/common'
 import { firstTry, forgetTry } from '../../lib/autoRegister'
 import { belongsToProject } from '../../lib/bundleScope'
-import { formatNumber, KIND_LABELS, TASK_LABELS } from '../../lib/format'
+import { formatNumber, formatTime, KIND_LABELS, TASK_LABELS } from '../../lib/format'
 import { FORM_LABELS, isColumnOutput, ROLE_LABELS } from '../../lib/outputs'
 import { classesText } from '../../lib/ready'
 import { STAGE_NAMES, useStage } from '../../lib/stage'
@@ -391,6 +391,12 @@ export function BundlesPage() {
                     <tbody>
                       {shown.map((bundle) => {
                         const run = bundle.description?.run
+                        const label = bundleLabel(bundle.name, {
+                          target: bundle.description?.target,
+                          task: bundle.description?.task,
+                        })
+                        // 問題の分からない既定の名前は型の名前だけになるので, 登録した日時を添えて見分ける
+                        const plain = label.endsWith('の推論パッケージ')
                         return (
                           <tr key={bundle.id} className="border-b border-line last:border-0">
                             <th scope="row" className="px-4 py-2 text-left font-medium">
@@ -399,8 +405,13 @@ export function BundlesPage() {
                                 className="text-accent-text hover:underline"
                                 title={bundle.name}
                               >
-                                {bundleLabel(bundle.name)}
+                                {label}
                               </Link>
+                              {plain && bundle.added_at && (
+                                <span className="ml-2 text-xs font-normal text-ink-3">
+                                  {formatTime(bundle.added_at)} に登録
+                                </span>
+                              )}
                             </th>
                             <td className="px-4 py-2">
                               {bundle.ok ? (

@@ -315,10 +315,18 @@ export function ResultSide({
           推論パッケージ:{' '}
           {bundleAlive ? (
             <Link to={`/bundles/${data.bundle_id}`} title={data.bundle?.name ?? undefined}>
-              {bundleLabel(data.bundle?.name, data.problem_info?.name) || '推論パッケージ'}
+              {bundleLabel(data.bundle?.name, {
+                problem: data.problem_info?.name,
+                task: data.task,
+              }) || '推論パッケージ'}
             </Link>
           ) : (
-            bundleLabel(data.bundle?.name, data.problem_info?.name) || '-'
+            <span title={data.bundle?.name ?? undefined}>
+              {bundleLabel(data.bundle?.name, {
+                problem: data.problem_info?.name,
+                task: data.task,
+              }) || '-'}
+            </span>
           )}
         </p>
       </div>

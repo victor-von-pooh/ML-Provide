@@ -46,7 +46,12 @@ export function ResultList({
         const time = resultTime(result)
         const name = resultName(result, time)
         // 段をつないだ結果は, 最後の段の一式より問題の名前の方が分かる
-        const owner = result.chain ? result.chain.problem : bundleLabel(result.bundle?.name)
+        const owner = result.chain
+          ? result.chain.problem
+          : bundleLabel(result.bundle?.name, {
+              problem: result.problem_info?.name,
+              task: result.task,
+            })
         return (
           <li key={result.id} className="flex items-start gap-3 py-2">
             {onToggle && (
@@ -68,7 +73,14 @@ export function ResultList({
               </Link>
               {name.hint && <span className="ml-1 text-xs text-ink-3">(名前の案)</span>}
               {name.text !== time && <span className="ml-2 text-xs text-ink-3">{time}</span>}
-              {showBundle && owner && <span className="ml-2 text-xs text-ink-3">{owner}</span>}
+              {showBundle && owner && (
+                <span
+                  className="ml-2 text-xs text-ink-3"
+                  title={result.chain ? undefined : (result.bundle?.name ?? undefined)}
+                >
+                  {owner}
+                </span>
+              )}
               <div className="truncate text-xs text-ink-3" title={result.source ?? undefined}>
                 {shortIn(result.source)}
               </div>

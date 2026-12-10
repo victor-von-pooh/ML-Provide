@@ -13,10 +13,10 @@ const PREDICTION_HEADINGS: Record<string, string> = {
   action: '行動',
   level: '足した後の量',
   expected_cost: '見込みの損',
-  point_expected_cost: '予測どおりに置いたときの見込みの損',
+  point_expected_cost: '予測の値で決めたときの見込みの損',
   gain_if_acted: '行動したときの見込みの得',
   expected_gain: '見込みの得',
-  learned: '学習に使った分割',
+  learned: '学習に使ったか',
 }
 
 /** 効果の結果の列の見出し */
@@ -27,7 +27,7 @@ const UPLIFT_HEADINGS: Record<string, string> = {
   rank: '効果の順位',
 }
 
-/** 画像の結果で, 写真を読むときにアプリが足す列の見出し */
+/** 画像の結果で, 画像を読むときにアプリが足す列の見出し */
 const IMAGE_HEADINGS: Record<string, string> = {
   path: 'ファイル',
   width: '幅',
@@ -74,37 +74,41 @@ export function predictionHeadings(options: {
   }
 }
 
-/** 学習のプロジェクトの既定の名前の型 (名前の後ろに付く) と日本語の名前 */
-const SUFFIX_KINDS: Record<string, string> = {
+/** ML-Quest が付ける既定の名前 (目的の列_タスク) のタスクと日本語の名前 */
+const TASK_KINDS: Record<string, string> = {
   classification: '分類',
   regression: '回帰',
   forecasting: '時系列の予測',
-  uplift: '効果の見積もり',
-  price: '価格の最適化',
-  demand: '需要の予測',
-  rank: 'ランキング',
-  policy: '方策',
 }
 
-/** 学習のプロジェクトの既定の名前の型 (名前の前に付く) と日本語の名前 */
-const PREFIX_KINDS: Record<string, string> = {
-  group: 'グループ分け',
-  anomaly: '異常スコア',
+/** 既定の名前かを決めるための, 推論パッケージか結果が持つ手がかり */
+export interface NameContext {
+  /** つないだ問題の名前 (分からなければ null か無し) */
+  problem?: string | null
+  /** 目的の列 (推論パッケージの説明の target. 分からなければ null か無し) */
+  target?: string | null
+  /** タスク (推論パッケージの説明か結果の task) */
+  task?: string | null
 }
 
 /**
- * 学習のプロジェクトの既定の名前 (ML-Quest の experiment_name. 例 label_classification) なら型の
- * 日本語の名前を返す
+ * ML-Quest が付ける既定の名前 (目的の列_タスク. 例 label_classification) なら型の日本語の名前を返す
+ *
+ * ユーザーが指定した名前も同じ形になりうるので, 名前の形だけでは決めない. 名前の後ろがタスクと一致し,
+ * さらに前が目的の列と一致する (目的の列が分からなければ, 問題の名前が分かる) ときだけ既定の名前と見なす
  *
  * @param name - 名前
- * @returns 型の名前 (既定の名前の形でなければ null)
+ * @param context - タスク, 目的の列, 問題の名前
+ * @returns 型の名前 (既定の名前と見なさなければ null)
  */
-export function defaultKind(name: string): string | null {
-  const suffix = /^[\p{L}\p{N}_-]+_([a-z]+)$/u.exec(name)
-  if (suffix?.[1] && SUFFIX_KINDS[suffix[1]]) return SUFFIX_KINDS[suffix[1]] ?? null
-  const prefix = /^([a-z]+)_[\p{L}\p{N}_-]+$/u.exec(name)
-  if (prefix?.[1] && PREFIX_KINDS[prefix[1]]) return PREFIX_KINDS[prefix[1]] ?? null
-  return null
+export function defaultKind(name: string, context: NameContext): string | null {
+  const found = /^(.+)_([a-z]+)$/u.exec(name)
+  const kind = found?.[2] ? TASK_KINDS[found[2]] : undefined
+  if (!found || !kind || found[2] !== context.task) return null
+  // ML-Quest は名前に使えない文字を _ にする
+  const target = context.target ? context.target.replace(/[^\p{L}\p{N}_-]+/gu, '_') : null
+  if (target !== null ? found[1] !== target : !context.problem) return null
+  return kind
 }
 
 /** 学習の実験の場所 (既定の名前/日付/時刻) */
@@ -112,25 +116,28 @@ const RUN = /^([\p{L}\p{N}_-]+)\/(\d{4}-\d{2}-\d{2})\/(\d{2})-(\d{2})-\d{2}$/u
 
 /**
  * 推論パッケージの画面に出す名前. 既定の名前なら「問題の名前 (分類)」(問題が分からなければ
- * 「分類の推論パッケージ」) にし, 登録の名前の括弧の既定の名前と学習の日時は「分類、2026-12-10 22:51 の学習」
- * にする. ユーザーが付けた名前はそのまま
+ * 「分類の推論パッケージ」) にし, 登録の名前の括弧の中の既定の名前と学習の日時は
+ * 「2026/12/10 22:51 に学習した分類」にする. 既定の名前と見なさなければ (ユーザーが付けた名前など)
+ * そのまま. 言い換えた所では, 元の名前を title に残す
  *
  * @param name - 推論パッケージの名前
- * @param problem - つないだ問題の名前 (分からなければ null)
+ * @param context - 問題の名前, 目的の列, タスク
  * @returns 画面に出す名前
  */
-export function bundleLabel(name: string | null | undefined, problem?: string | null): string {
+export function bundleLabel(name: string | null | undefined, context: NameContext = {}): string {
   if (!name) return ''
-  const kind = defaultKind(name)
-  if (kind) return problem ? `${problem} (${kind})` : `${kind}の推論パッケージ`
+  const kind = defaultKind(name, context)
+  if (kind) return context.problem ? `${context.problem} (${kind})` : `${kind}の推論パッケージ`
   const run = RUN.exec(name)
-  const runKind = run?.[1] ? defaultKind(run[1]) : null
-  if (run && runKind) return `${runKind}、${run[2]} ${run[3]}:${run[4]} の学習`
-  // 「問題の名前 (既定の名前/日付/時刻)」の括弧の中
+  const runKind = run?.[1] ? defaultKind(run[1], context) : null
+  // 日付は画面の他の日時 (formatTime) と同じく「/」でつなぐ
+  if (run?.[2] && runKind)
+    return `${run[2].replaceAll('-', '/')} ${run[3]}:${run[4]} に学習した${runKind}`
+  // 「問題の名前 (既定の名前/日付/時刻)」の括弧の中 (括弧の外が問題の名前)
   const wrapped = /^(.*\S)\s*\(([^()]+)\)$/.exec(name)
-  if (wrapped?.[1] && wrapped[2]) {
-    const inner = bundleLabel(wrapped[2])
-    if (inner !== wrapped[2]) return `${wrapped[1]} (${inner.replace(/の推論パッケージ$/, '')})`
+  if (wrapped?.[1] && wrapped[2] && RUN.test(wrapped[2])) {
+    const inner = bundleLabel(wrapped[2], { ...context, problem: context.problem ?? wrapped[1] })
+    if (inner !== wrapped[2]) return `${wrapped[1]} (${inner})`
   }
   return name
 }
