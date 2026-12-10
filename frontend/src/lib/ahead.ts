@@ -4,6 +4,7 @@ import type {
   ChainAnswer,
   Decision,
   DecisionResult,
+  DecisionThreshold,
   Result,
 } from '../api/types'
 import { formatCount, formatNumber, formatPercent } from './format'
@@ -182,20 +183,22 @@ export function percentApart(value: number, other: number | null | undefined): s
   return formatPercent(value, digits)
 }
 
-/** 振り分けのしきい値 (損が数で, 件数の上限が無く, 全ての行で同じときだけ. 他は null) */
-export function triageThreshold(decision: DecisionResult | null | undefined): number | null {
+/**
+ * 振り分けのしきい値 (損が数で, 件数の上限が無いときだけ. 他は null).
+ * 値は backend が ML-Quest の decision_threshold で求めた境目で, 画面では式を持たない
+ */
+export function triageThreshold(
+  decision: DecisionResult | null | undefined,
+  threshold: DecisionThreshold | null | undefined,
+): number | null {
   const rules: Decision | undefined = decision?.decision
-  if (!rules || rules.type !== 'triage') return null
-  const summary = decision?.summary as Record<string, unknown> | undefined
-  const low = summary?.threshold_min
-  const high = summary?.threshold_max
+  if (!rules || rules.type !== 'triage' || !threshold) return null
   const fixed =
     typeof rules.miss_cost === 'number' &&
     typeof rules.false_alarm_cost === 'number' &&
-    typeof low === 'number' &&
-    low === high &&
+    threshold.measure === 'probability' &&
     (rules.capacity === null || rules.capacity === undefined)
-  return fixed ? (low as number) : null
+  return fixed ? threshold.value : null
 }
 
 /** 行動が必要な確率の文 (例: 傘を持っていく必要がある確率は 17.5%。) */
@@ -210,12 +213,13 @@ export function chanceText(chance: number, words: AheadWords, threshold: number 
  */
 export function triageRuleText(
   decision: DecisionResult | null | undefined,
+  limit: DecisionThreshold | null | undefined,
   words: AheadWords,
   chance: number | null,
 ): string | null {
   const rules: Decision | undefined = decision?.decision
   if (!rules || rules.type !== 'triage') return null
-  const threshold = triageThreshold(decision)
+  const threshold = triageThreshold(decision, limit)
   if (threshold === null) return '見逃しの損と空振りの損から、行ごとに決めた。'
   const { verb, negative } = words
   return `${verb}必要があるのに${negative}損を ${formatNumber(rules.miss_cost)}、必要が無いのに${verb}損を ${formatNumber(rules.false_alarm_cost)} としたので、確率が ${percentApart(threshold, chance)} 以上なら${verb}と決めた。`

@@ -175,6 +175,86 @@ describe('1 枚に書き出す', () => {
     expect(html).toContain('class="label red"')
   })
 
+  it('最新の答えの型は, 結論の頭と 1 枚の題を問題の名前, 決めること, 最新の答えにする', async () => {
+    current = {
+      ...current,
+      problem_terms: { action: 'に傘を持っていく', unit: '日' },
+      problem_info: {
+        id: '0123456789ab',
+        name: '傘を持っていくか',
+        pain: null,
+        what: '折り畳み傘を持っていくか',
+      },
+      brief: {
+        decided: '2026-12-12 は傘を持っていく。',
+        verdict: 'unknown',
+        reason: '確認できません。',
+        next: '確認する。',
+        points: ['推論した全体では、14 日のうち 4 日に傘を持っていく。'],
+        headline: '2026-12-12 は傘を持っていく',
+        headline_note: '推論した 14 日のうち、最も新しい日の答え。',
+        latest: {
+          time: '2026-12-12',
+          answer: '傘を持っていく',
+          text: '2026-12-12 は傘を持っていく',
+          note: '推論した 14 日のうち、最も新しい日の答え。',
+          rows: [{ time: '2026-12-12', series: {}, answer: '傘を持っていく' }],
+        },
+      },
+    } as unknown as Result
+    renderPage()
+    const conclusion = await screen.findByRole('region', { name: '結論' })
+    expect(conclusion).toHaveTextContent('2026-12-12 は傘を持っていく')
+    expect(conclusion).toHaveTextContent('推論した 14 日のうち、最も新しい日の答え。')
+    expect(conclusion).not.toHaveTextContent('40 日のうち')
+    fireEvent.click(screen.getByRole('button', { name: '1 枚に書き出す' }))
+    const html = sheets[0] ?? ''
+    expect(html).toContain('<h1>傘を持っていくか</h1>')
+    expect(html).toContain('決めること: 折り畳み傘を持っていくか')
+    expect(html).toContain('2026-12-12 は傘を持っていく')
+    expect(html).toContain('推論した全体では、14 日のうち 4 日に傘を持っていく。')
+  })
+
+  it('最新の答えの型で前提を変えて試すと, 試した決め方での最新の答えを結論にする', async () => {
+    const latest = {
+      time: '2026-12-12',
+      answer: '傘を持っていく',
+      text: '2026-12-12 は傘を持っていく',
+      note: '推論した 14 日のうち、最も新しい日の答え。',
+      rows: [],
+    }
+    current = {
+      ...current,
+      brief: { ...current.brief, headline: latest.text, latest },
+    } as unknown as Result
+    decideTrial.mockImplementation((_id: string, decision: { budget: number }) =>
+      Promise.resolve({
+        decision: {
+          decision: { type: 'select', ...decision },
+          summary: { rows: 40, acting: decision.budget, amount: 1000, expected_gain: 500 },
+          sentences: [],
+          notes: [],
+        },
+        threshold: null,
+        latest: {
+          ...latest,
+          answer: '傘を持っていかない',
+          text: '2026-12-12 は傘を持っていかない',
+        },
+      }),
+    )
+    renderPage()
+    const card = await screen.findByRole('region', { name: '前提を変えて試す' })
+    fireEvent.change(within(card).getByRole('slider', { name: '行動する件数の上限' }), {
+      target: { value: '4' },
+    })
+    await waitFor(() =>
+      expect(screen.getByRole('region', { name: '結論' })).toHaveTextContent(
+        '2026-12-12 は傘を持っていかない',
+      ),
+    )
+  })
+
   it('新しいタブを開けなかったら, 知らせる', async () => {
     blocked = true
     renderPage()

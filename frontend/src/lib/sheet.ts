@@ -2,8 +2,10 @@ import type { PremiseTile } from './conclusion'
 
 /** 1 枚に書き出す中身 */
 export interface SheetInput {
-  /** 推論パッケージの名前 */
+  /** 題 (つないだ問題の名前. 無ければ推論パッケージの名前) */
   name: string
+  /** 決めること (問題の `action.what`. 無ければ null) */
+  what?: string | null
   /** 結果を作った日時 (無ければ空) */
   createdAt: string
   /** 判定のラベルの文 (例「この結果: 良い」). 無ければ null */
@@ -102,6 +104,7 @@ export function buildSheet(input: SheetInput): string {
           .join('')}</ul></section>`
       : ''
   const meta = [input.createdAt].filter(Boolean).join(' ')
+  const what = input.what ? `<p>${escapeHtml(`決めること: ${input.what}`)}</p>` : ''
   return `<!doctype html>
 <html lang="ja">
 <head>
@@ -114,6 +117,7 @@ export function buildSheet(input: SheetInput): string {
 <main>
 <h1>${escapeHtml(input.name)}</h1>
 <p class="meta">${escapeHtml(meta)}</p>
+${what}
 ${label}
 <section aria-label="結論">${conclusion}</section>
 ${reasonList}

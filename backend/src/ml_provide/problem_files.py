@@ -11,6 +11,7 @@ from typing import Any, Optional
 import ml_quest
 import yaml
 from fastapi import HTTPException
+from ml_quest.apply import conclusion_scope
 
 from ml_provide.sentences import inner
 from ml_provide.terms import terms_of
@@ -296,17 +297,21 @@ def problem_info(
     Returns
     ----------
     info: Optional[dict[str, Any]]
-        id, name, pain (課題 `issue.pain`. 無ければ None). 名前が読めなければ
-        None
+        id, name, pain (課題 `issue.pain`. 無ければ None), what (決めること
+        `action.what`. 無ければ None). 名前が読めなければ None
     """
     name = problem.get("name")
     if not isinstance(name, str) or not name.strip():
         return None
     issue = problem.get("issue")
     pain = issue.get("pain") if isinstance(issue, dict) else None
+    action = problem.get("action")
+    what = action.get("what") if isinstance(action, dict) else None
     info = {
         "id": problem_id, "name": name.strip(),
         "pain": pain.strip() if isinstance(pain, str) and pain.strip()
+        else None,
+        "what": what.strip() if isinstance(what, str) and what.strip()
         else None,
     }
 
@@ -343,6 +348,32 @@ def linked_info(
         return None
 
     return info
+
+
+def linked_scope(entry: dict[str, Any]) -> Optional[dict[str, Any]]:
+    """
+    一式につないだ問題の設定から, 結論の型 (ML-Quest の conclusion_scope)
+    を決める関数
+
+    Parameters
+    ----------
+    entry: dict[str, Any]
+        一式の登録
+
+    Returns
+    ----------
+    scope: Optional[dict[str, Any]]
+        結論の型. つないでいないか読めなければ None
+    """
+    problem = linked_problem(entry)
+    if problem is None:
+        return None
+    try:
+        scope: Optional[dict[str, Any]] = conclusion_scope(problem)
+    except (HTTPException, *SHAPE_ERRORS):
+        return None
+
+    return scope
 
 
 def linked_guard(

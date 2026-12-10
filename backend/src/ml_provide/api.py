@@ -41,6 +41,7 @@ from ml_provide.previews import PREVIEW_LIMIT, array_preview, dtype_problem
 from ml_provide.problem_files import (
     linked_guard,
     linked_info,
+    linked_scope,
     linked_terms,
     stored_id,
     uses_problem,
@@ -1599,8 +1600,9 @@ def with_terms(
     Returns
     ----------
     extra: Optional[dict[str, Any]]
-        problem_terms (action, unit, verb, negative) と problem_info (id,
-        name, pain) を足した辞書 (読めなければ足さない)
+        problem_terms (action, unit, verb, negative), problem_info (id,
+        name, pain, what), conclusion_scope (結論の型) を足した辞書 (読めな
+        ければ足さない)
     """
     added: dict[str, Any] = {}
     terms = linked_terms(entry)
@@ -1609,6 +1611,9 @@ def with_terms(
     info = linked_info(entry, problems_dir)
     if info is not None:
         added["problem_info"] = info
+    scope = linked_scope(entry)
+    if scope is not None:
+        added["conclusion_scope"] = scope
     if not added:
         return extra
 
@@ -2633,7 +2638,7 @@ def decide_into(
 def trial_decision(
     place: Path, meta: dict[str, Any], bundle: ml_inference.Bundle,
     decision: dict[str, Any]
-) -> dict[str, Any]:
+) -> tuple[dict[str, Any], pd.DataFrame]:
     """
     決め方を変えたときの意思決定を, 結果を書き換えずに求める関数
 
@@ -2653,6 +2658,8 @@ def trial_decision(
     decided: dict[str, Any]
         意思決定の結果 (decision, summary, sentences, notes. 行ごとの表は
         含めない)
+    frame: pd.DataFrame
+        試した決め方の行動を持つ予測の表
 
     Raises
     ----------
@@ -2664,9 +2671,9 @@ def trial_decision(
         columns=decision_columns(meta), errors="ignore"
     )
     decided: dict[str, Any] = ml_inference.decide(bundle, frame, decision)
-    decided.pop("frame")
+    tried: pd.DataFrame = decided.pop("frame")
 
-    return decided
+    return decided, tried
 
 
 class NewerResult(ValueError):
@@ -2813,7 +2820,9 @@ def result_view(
         元の実験を作ったジョブの識別子 (job), 推論に使わなかった列を学習の
         データの列と照らし合わせたか (unused_checked)
     """
-    # 表の列は先頭の行だけ読んで決める
+    # 表の列は先頭の行だけ読んで決める (`latest` はこのモジュールを読み
+    # 込むので, 循環を避けるために関数の中で読み込む)
+    from ml_provide.latest import result_brief, threshold_of
     if meta is None:
         meta = read_meta(place)
     verdict, job = result_origin(meta, store)
@@ -2851,7 +2860,11 @@ def result_view(
         "problem_guard": meta.get("problem_guard"),
         "problem_terms": meta.get("problem_terms"),
         "problem_info": meta.get("problem_info"),
-        "brief": aligned_brief(safe_brief(meta), verdict),
+        "brief": result_brief(
+            place, meta, aligned_brief(safe_brief(meta), verdict)
+        ),
+        "conclusion_scope": meta.get("conclusion_scope"),
+        "decision_threshold": threshold_of(meta.get("decision")),
         "experiment_verdict": verdict,
         "job": job,
         "explanation": meta.get("explanation"),
@@ -3015,6 +3028,7 @@ def list_results(
     """
     # 問題の推論パッケージと段の名前 (`chains` はこのモジュールを読み込む
     # ので, 循環を避けるために関数の中で読み込む)
+    from ml_provide.latest import result_brief
     owned: Optional[set[str]] = None
     parts: dict[str, str] = {}
     if problem is not None:
@@ -3059,7 +3073,10 @@ def list_results(
             "task": meta.get("task"),
             "summary": meta.get("summary"),
             "sentences": meta.get("sentences") or [],
-            "brief": aligned_brief(safe_brief(meta), verdict),
+            "brief": result_brief(
+                store.results_dir / result_id, meta,
+                aligned_brief(safe_brief(meta), verdict),
+            ),
             "experiment_verdict": verdict,
             "job": job,
             "kind": kinds[bundle_id],
@@ -4164,7 +4181,9 @@ async def decide_trial(request: Request, result_id: str) -> dict[str, Any]:
     Returns
     ----------
     view: dict[str, Any]
-        decision (意思決定の結果) だけを持つ辞書
+        decision (意思決定の結果), threshold (行動するかを決める境目.
+        ML-Quest の decision_threshold. 決まらなければ None), latest (結論の
+        型が latest なら, 試した決め方での最新の行の答え. 他は None)
 
     Raises
     ----------
@@ -4199,13 +4218,16 @@ def trial_response(
     Returns
     ----------
     view: dict[str, Any]
-        decision (意思決定の結果) だけを持つ辞書
+        decision (意思決定の結果), threshold (行動するかを決める境目.
+        ML-Quest の decision_threshold. 決まらなければ None), latest (結論の
+        型が latest なら, 試した決め方での最新の行の答え. 他は None)
 
     Raises
     ----------
     HTTPException
         決め方が空の場合と, エラーがある場合は 400
     """
+    from ml_provide.latest import latest_of, threshold_of
     place = find_result(request, result_id)
     require_column(read_meta(place))
     if not body.decision:
@@ -4215,13 +4237,19 @@ def trial_response(
     with RESULT_LOCK:
         try:
             check_trial_numbers(body.decision)
-            decided = trial_decision(
-                place, read_meta(place), bundle, body.decision
+            meta = read_meta(place)
+            decided, frame = trial_decision(
+                place, meta, bundle, body.decision
             )
         except ValueError as error:
             raise user_error(error) from error
+    view = {
+        "decision": decided,
+        "threshold": threshold_of(decided),
+        "latest": latest_of(place, meta, frame),
+    }
 
-    return {"decision": decided}
+    return view
 
 
 def check_guard_kind(

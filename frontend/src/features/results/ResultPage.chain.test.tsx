@@ -112,6 +112,13 @@ const checked = {
     sentences: [],
     notes: [],
   },
+  decision_threshold: {
+    type: 'triage',
+    measure: 'probability',
+    value: 1 / 6,
+    inclusive: true,
+    name: '回す確率のしきい値',
+  },
   ahead: { horizon: 3, part: '天気', time: '日付', freq: '1D', target: '傘', others: [] },
   brief: {
     decided: '',

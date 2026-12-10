@@ -422,7 +422,11 @@ test('日々の売上の見本に問題の設定をつなぐと, 損得, 根拠,
   // その値で推論し, 今のやり方の列の無い過去のデータでたどり直せる
   await page.getByRole('button', { name: /見本の過去のデータ/ }).click()
   await page.getByRole('button', { name: '推論する' }).click()
-  await expect(page.getByText(/件のうち/).first()).toBeVisible({ timeout: 30_000 })
+  // 店ごとに先を予測する問題なので, 結論の頭は店ごとの最も新しい日の答え
+  await expect(page.getByRole('region', { name: '結論', exact: true })).toContainText(
+    'shop ごとに最も新しい行の答え',
+    { timeout: 30_000 },
+  )
   // つないだ問題は右の補足の欄の「この問題」に表示 (単独では問題の設定の段階へ移るボタンは無し)
   const side = page.getByRole('complementary', { name: 'この結果の補足' })
   await expect(side.getByRole('heading', { name: 'この問題' })).toBeVisible()
