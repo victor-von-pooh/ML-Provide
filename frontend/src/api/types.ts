@@ -1077,6 +1077,8 @@ export interface AutoRegister {
   problem_name: string | null
   /** 登録しなかった理由 (赤の実験しか無いなど. 何もしなくてよいときは null) */
   reason: string | null
+  /** 段に分けた問題か (登録した後に段をつなぐ画面へ移る) */
+  chained: boolean
 }
 
 /** 推論の段階の進み (`GET /api/progress`) */
@@ -1770,6 +1772,8 @@ export interface Chain {
   decision: Record<string, unknown> | null
   decision_text: string
   parts: ChainPart[]
+  /** 推論するデータの既定 (その問題で段をつないで推論した最も新しい結果のファイル. 無ければ null) */
+  source?: string | null
 }
 
 /** 段をつないだ結果に残した段ごとの記録 */

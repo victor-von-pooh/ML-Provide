@@ -1,6 +1,8 @@
 import hashlib
 import json
+import os
 import shutil
+import time
 from pathlib import Path
 from typing import Any, Optional
 
@@ -1562,3 +1564,117 @@ def test_chain_titles_and_compare(
     monkeypatch.setattr(api, "read_meta", gone)
     missing = client.put(f"/api/results/{first}/title", json={"title": "x"})
     assert missing.status_code == 404, missing.text
+
+
+def test_chain_fresh_experiment(
+    client: TestClient, pathfinder_home: Path, tmp_path: Path  # noqa: F811
+) -> None:
+    """
+    段に分けた問題で, 段を学習し直した新しい実験を自動で登録し, 段をつなぐ
+    推論へ案内し, 段をつなぐ画面の推論するデータの既定が前に推論した
+    ファイルになることを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    pathfinder_home: Path
+        ML-Pathfinder の保存場所
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    def progress() -> Any:
+        return client.get(
+            "/api/progress", params={"problem": PROBLEM_ID}
+        ).json()
+
+    # 段ごとの実験の出力先に推論パッケージを置き, 自動で登録する
+    places = chained_problem(pathfinder_home, tmp_path / "projects")
+    runs = {}
+    for key in ("weather", "umbrella"):
+        made = create_part(client, f"{key} の元", places[key])
+        entry = client.get(f"/api/bundles/{made}").json()
+        runs[key] = places[key]["run"] / "inference"
+        shutil.copytree(entry["path"], runs[key])
+        assert client.delete(f"/api/bundles/{made}").status_code in (
+            200, 204
+        )
+    body = client.post(f"/api/problems/{PROBLEM_ID}/bundle").json()
+    assert body["created"] is True and body["chained"] is True
+    view = client.get(f"/api/chains/{PROBLEM_ID}").json()
+    assert view["source"] is None
+    chosen = {part["id"]: part["selected"] for part in view["parts"]}
+
+    # 段をつないで推論すると, 結論の画面へ案内し, 推論したファイルが段を
+    # つなぐ画面の既定になる
+    source = tmp_path / "new.csv"
+    pd.read_csv(places["csv"]).head(5).to_csv(source, index=False)
+    first = client.post(f"/api/chains/{PROBLEM_ID}/predict", json={
+        "bundles": chosen, "source": str(source),
+    })
+    assert first.status_code == 201, first.text
+    assert progress()["next"]["path"] == f"/results/{first.json()['id']}"
+    view = client.get(f"/api/chains/{PROBLEM_ID}").json()
+    assert view["source"] == str(source.resolve())
+
+    # 傘の段を学習し直すと, 推論の段階は stale で, 開くと登録して段を
+    # つなぐ推論へ案内する (古い結果の結論へは案内しない. 結果の時刻は
+    # 秒の単位なので, 秒を変えてから登録する)
+    time.sleep(1.1)
+    newer = places["umbrella"]["run"].parent / "00-00-01" / "inference"
+    shutil.copytree(runs["umbrella"], newer)
+    time.sleep(0.01)
+    stamp = time.time()
+    os.utime(newer / "inference.yaml", (stamp, stamp))
+    body = progress()
+    assert body["state"] == "stale" and body["back"] == "train"
+    assert body["summary"] == (
+        "「傘」の段に、まだ推論パッケージを登録していない新しい実験が"
+        "あります。"
+    )
+    assert body["next"]["label"] == "段をつないで推論する"
+    assert body["next"]["path"] is None
+
+    # 自動の登録は傘の段の新しい実験だけを登録し, 段の既定にする
+    body = client.post(f"/api/problems/{PROBLEM_ID}/bundle").json()
+    assert body["created"] is True and body["chained"] is True
+    assert body["bundle"]["path"] == str(newer.resolve())
+    view = client.get(f"/api/chains/{PROBLEM_ID}").json()
+    selected = {part["id"]: part["selected"] for part in view["parts"]}
+    assert selected["天気"] == chosen["天気"]
+    assert selected["傘"] == body["bundle"]["id"]
+
+    # 新しい推論パッケージで推論するまでは, 段をつなぐ画面へ案内する
+    body = progress()
+    assert body["state"] == "done"
+    assert body["summary"] == (
+        "新しい推論パッケージで、まだ段をつないで推論していません。"
+    )
+    assert body["next"]["label"] == "段をつないで推論する"
+    assert body["next"]["path"] == f"/chains/{PROBLEM_ID}"
+
+    # 推論すると, その結果の結論へ案内する (結果の識別子は秒の単位で
+    # 並ぶので, 秒を変えてから推論する)
+    time.sleep(1.1)
+    second = client.post(f"/api/chains/{PROBLEM_ID}/predict", json={
+        "bundles": selected, "source": str(source),
+    })
+    assert second.status_code == 201, second.text
+    assert progress()["next"]["path"] == f"/results/{second.json()['id']}"
+
+    # 登録した後に前の推論パッケージを選び直して推論した結果も, 利用者が
+    # 選んだものとして結論を指す
+    time.sleep(1.1)
+    third = client.post(f"/api/chains/{PROBLEM_ID}/predict", json={
+        "bundles": chosen, "source": str(source),
+    })
+    assert third.status_code == 201, third.text
+    assert progress()["next"]["path"] == f"/results/{third.json()['id']}"
+
+    # 推論したファイルが無くなれば, 既定は空
+    source.unlink()
+    assert client.get(f"/api/chains/{PROBLEM_ID}").json()["source"] is None

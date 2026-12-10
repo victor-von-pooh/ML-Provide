@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Play } from 'lucide-react'
 import { useCallback, useState } from 'react'
-import { useNavigate, useParams } from 'react-router'
+import { useLocation, useNavigate, useParams } from 'react-router'
 
 import { useApi } from '../../api/client'
 import type { Chain, ChainPart, ShapeOptions } from '../../api/types'
@@ -84,7 +84,9 @@ function ChainForm({ chain }: { chain: Chain }) {
   const [chosen, setChosen] = useState<Record<string, string>>(() =>
     Object.fromEntries(chain.parts.map((part) => [part.id, part.selected ?? ''])),
   )
-  const [source, setSource] = useState('')
+  // 推論するデータの既定は, その問題で前に段をつないで推論したファイル (作り直したモデルで同じ
+  // データを推論し直して見比べるため)
+  const [source, setSource] = useState(chain.source ?? '')
   // 画面で決めた読み方 (欄を閉じていれば undefined で, 学習のときの読み方のまま)
   const [reading, setReading] = useState<{ options?: ShapeOptions; ready: boolean }>({
     ready: true,
@@ -103,6 +105,8 @@ function ChainForm({ chain }: { chain: Chain }) {
     onSuccess: (result) => {
       client.invalidateQueries({ queryKey: ['results'] })
       client.invalidateQueries({ queryKey: ['progress'] })
+      // 推論するデータの既定は開いたときの値で決めるので, 前の値を残さない
+      client.removeQueries({ queryKey: ['chain', chain.id] })
       onProgressChange()
       navigate(`/results/${result.id}`)
     },
@@ -167,6 +171,9 @@ export function ChainPage() {
   const api = useApi()
   const { id = '' } = useParams()
   const chain = useQuery({ queryKey: ['chain', id], queryFn: () => api.chain(id) })
+  // ML-Studio から開いたときに, 段の推論パッケージを自動で登録した直後か
+  const location = useLocation()
+  const autoRegistered = (location.state as { autoRegistered?: boolean } | null)?.autoRegistered
   // この問題の段をつないだ結果 (条件を変えて推論し直す場所から離れずに比べるため)
   const results = useQuery({
     queryKey: ['results', 'all'],
@@ -179,6 +186,12 @@ export function ChainPage() {
   return (
     <>
       <PageHeader title={chain.data.name} subtitle="段をつないで推論する" breadcrumb={<Crumbs />} />
+      {autoRegistered === true && (
+        <p role="status" className="mb-4 text-sm text-ink-2">
+          学習した最も新しい実験 (比べる相手を明らかに下回った実験を除く)
+          の推論パッケージを登録し、段の既定にした。他の実験を使うときは、推論パッケージの一覧の「実験の一覧から登録」で登録してから、段の欄で選ぶ。
+        </p>
+      )}
       <ChainForm key={chain.data.id} chain={chain.data} />
       <div className="mt-4">
         <CompareResultsCard

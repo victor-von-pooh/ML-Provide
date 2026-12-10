@@ -1,6 +1,7 @@
 import json
 import os
 import shutil
+import time
 from pathlib import Path
 from typing import Any, Optional
 
@@ -14,7 +15,7 @@ from verdict_helpers import BAD_ROW, write_evaluation
 
 from ml_provide.app import create_app
 from ml_provide.problem_files import stored_id
-from ml_provide.progress import ALL_BAD_DETAIL, AUTO_DETAIL
+from ml_provide.progress import ALL_BAD_DETAIL, AUTO_DETAIL, FRESH_SUMMARY
 
 # テストで使うトークン
 TOKEN = "test-token"
@@ -772,9 +773,16 @@ def test_done_target(
     assert response.json()["next"] is None
     monkeypatch.undo()
 
-    # 出どころだけの推論パッケージの結果でも, 結果があれば結論の画面へ案内する
+    # 最後に登録した推論パッケージにまだ結果が無ければ, 前の推論パッケージ
+    # の結果があっても, 最後に登録した推論パッケージで推論するよう案内する
     write_result(tmp_path, "r1", "bundle_id", first, amount_result(0.5))
-    assert get(client, A).json()["next"]["path"] == "/results/r1"
+    assert get(client, A).json()["next"]["path"] == f"/bundles/{linked}"
+
+    # 最後に登録した推論パッケージに結果があれば, 最も新しい結果の結論の
+    # 画面へ案内する (出どころだけの推論パッケージの結果でも)
+    write_result(tmp_path, "r2", "bundle_id", linked, amount_result(0.5))
+    write_result(tmp_path, "r3", "bundle_id", first, amount_result(0.5))
+    assert get(client, A).json()["next"]["path"] == "/results/r3"
 
 
 # 黄の分類の数 (12 行で 8 回, いつも no で 7 回)
@@ -1438,7 +1446,7 @@ def test_auto_register(
     body = auto(client, A).json()
     assert body == {
         "created": False, "bundle": None, "problem_name": None,
-        "reason": None
+        "reason": None, "chained": False
     }
     assert len(client.get("/api/bundles").json()) == before + 1
 
@@ -1452,6 +1460,85 @@ def test_auto_register(
     assert body["created"] is False
     assert body["bundle"]["id"] == bundle["id"]
     assert len(client.get("/api/bundles").json()) == before + 1
+
+
+def test_auto_register_fresh(
+    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    登録の後に学習し直した新しい実験があれば, 進みが stale (戻る段階は
+    学習・評価) になり, 自動の登録がその実験を登録し, 登録した推論
+    パッケージで推論するよう案内することを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+    monkeypatch: pytest.MonkeyPatch
+        差し替え
+
+    Returns
+    ----------
+    None
+    """
+    # 最初の実験を自動で登録し, 推論した結果がある
+    added = client.post("/api/samples").json()
+    daily = next(b for b in added if "日々の売上" in b["name"])
+    project = tmp_path / "project"
+    older = make_run(project, daily["path"])
+    os.utime(older / "inference.yaml", (1_000_000, 1_000_000))
+    save(tmp_path, A, shop_problem(), project)
+    first = auto(client, A).json()["bundle"]
+    write_result(tmp_path, "r1", "bundle_id", first["id"], amount_result(0.5))
+    assert get(client, A).json()["next"]["path"] == "/results/r1"
+
+    # 学習し直した実験ができると stale で, 開くと登録する案内
+    def retrain(day: str) -> Path:
+        time.sleep(0.01)
+        place = make_run(project, daily["path"], day=day)
+        stamp = time.time()
+        os.utime(place / "inference.yaml", (stamp, stamp))
+        time.sleep(0.01)
+        return place
+
+    newer = retrain("2")
+    body = get(client, A).json()
+    assert body["state"] == "stale" and body["back"] == "train"
+    assert body["summary"] == FRESH_SUMMARY
+    assert body["next"]["label"] == "推論する"
+    assert body["next"]["detail"].startswith(AUTO_DETAIL)
+    assert body["next"]["path"] is None
+
+    # 自動の登録は新しい実験を登録し, まだ推論していないその推論パッケージ
+    # で推論するよう案内する (古い結果の結論へは案内しない)
+    body = auto(client, A).json()
+    assert body["created"] is True and body["chained"] is False
+    assert body["bundle"]["path"] == str(newer.resolve())
+    fresh = body["bundle"]["id"]
+    rows = {row["id"]: row for row in client.get("/api/bundles").json()}
+    assert rows[fresh]["problem_id"] == A
+    body = get(client, A).json()
+    assert body["state"] == "done"
+    assert body["next"]["path"] == f"/bundles/{fresh}"
+
+    # 自動で登録した推論パッケージを外しても, 同じ実験は登録し直さない
+    assert client.delete(f"/api/bundles/{fresh}").status_code in (200, 204)
+    assert get(client, A).json()["state"] == "done"
+    assert auto(client, A).json()["created"] is False
+
+    # 新しい実験の後に古い実験を選んで登録すれば, 利用者の選択を覆さない
+    middle = make_run(project, daily["path"], day="0")
+    os.utime(middle / "inference.yaml", (2_000_000, 2_000_000))
+    retrain("3")
+    assert get(client, A).json()["state"] == "stale"
+    response = client.post("/api/bundles", json={
+        "path": str(middle), "problem": A
+    })
+    assert response.status_code == 201, response.text
+    assert get(client, A).json()["state"] == "done"
+    assert auto(client, A).json()["created"] is False
 
 
 def test_auto_register_skips(

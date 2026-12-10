@@ -309,6 +309,7 @@ function renderIn(
           <Routes>
             <Route path={path} element={element} />
             <Route path="/bundles/:id" element={<BundlePage />} />
+            <Route path="/chains/aaaa" element={<p>段をつなぐ画面</p>} />
             <Route path="*" element={<p>移った先</p>} />
           </Routes>
         </MemoryRouter>
@@ -501,6 +502,50 @@ describe('段階の物が変わったときの onProgressChange', () => {
     await waitFor(() => expect(A.progress).toHaveBeenCalled())
     await act(async () => {})
     expect(A.autoRegister).not.toHaveBeenCalled()
+  })
+
+  it('学習し直した新しい実験があれば (stale で戻る段階が学習・評価)、前に登録した問題でも登録する', async () => {
+    A.autoRegister.mockResolvedValue({
+      created: true,
+      bundle: { ...BUNDLE, problem: '/p/aaaa/problem.yaml' },
+      problem_name: '解約の予測',
+      reason: null,
+      chained: false,
+    })
+    renderIn(<BundlesPage />, '/', '/', 'aaaa')
+    expect(await screen.findByText(/学習した最も新しい実験/)).toBeInTheDocument()
+    expect(A.autoRegister).toHaveBeenCalledTimes(1)
+    // 同じページのまま学習し直した後に, 推論の段階を開き直す
+    cleanup()
+    A.progress.mockResolvedValue({
+      state: 'stale',
+      summary: 'まだ推論パッケージを登録していない新しい実験があります。',
+      back: 'train',
+    })
+    renderIn(<BundlesPage />, '/', '/', 'aaaa')
+    await waitFor(() => expect(A.autoRegister).toHaveBeenCalledTimes(2))
+    expect(await screen.findByText(/学習した最も新しい実験/)).toBeInTheDocument()
+    // 問題とずれた stale (戻る段階が問題の設定) では呼ばない
+    cleanup()
+    A.progress.mockResolvedValue({ state: 'stale', summary: '', back: 'problem' })
+    renderIn(<BundlesPage />, '/', '/', 'aaaa')
+    await waitFor(() => expect(A.progress).toHaveBeenCalled())
+    await act(async () => {})
+    expect(A.autoRegister).toHaveBeenCalledTimes(2)
+  })
+
+  it('段に分けた問題では、自動で登録した後に段をつなぐ画面へ移る', async () => {
+    A.autoRegister.mockResolvedValue({
+      created: true,
+      bundle: BUNDLE,
+      problem_name: '傘を持っていくか',
+      reason: null,
+      chained: true,
+    })
+    const onProgressChange = renderIn(<BundlesPage />, '/', '/', 'aaaa')
+    expect(await screen.findByText('段をつなぐ画面')).toBeInTheDocument()
+    expect(A.autoRegister).toHaveBeenCalledWith('aaaa')
+    await calledOnce(onProgressChange)
   })
 
   it('自動の登録に失敗したら理由を出し、手動の登録に戻れる', async () => {
