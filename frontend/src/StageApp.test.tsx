@@ -248,6 +248,30 @@ describe('StageApp', () => {
     expect(onStageChange).toHaveBeenCalledExactlyOnceWith('train')
   })
 
+  it('段に分けた問題で一部の段だけ学習した (none) か学習の結果が古い (stale) ときも、学習の残る段を書いた文を出す', async () => {
+    const summary =
+      '「傘」の段の学習がまだ済んでいません。「傘」の段に切り替えて、学習してください。全ての段の学習が済むと、段をつないで推論できます。'
+    const cases: StageProgress[] = [
+      { state: 'none', summary, back: null, next: null },
+      { state: 'stale', summary, back: 'train', next: null },
+    ]
+    for (const progress of cases) {
+      const fetchMock = stubApi(null, [], progress, [
+        { id: 'aaaa', name: '傘の課題', parts: ['1 段目', '傘'] },
+      ])
+      const onStageChange = vi.fn()
+      renderStage({ project: 'aaaa', onStageChange, nextStage: null })
+      expect(await screen.findByText(summary)).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: '学習・評価の段階へ' }))
+      expect(onStageChange).toHaveBeenCalledExactlyOnceWith('train')
+      // 登録するものが無いので、自動の登録は呼ばない
+      expect(
+        fetchMock.mock.calls.some(([input]) => String(input).includes('/problems/aaaa/bundle')),
+      ).toBe(false)
+      cleanup()
+    }
+  })
+
   it('段に分けた問題でも、短い文が空なら段に分けない問題の文を出す', async () => {
     stubApi(null, [], { state: 'blocked', summary: '', back: 'train' }, [
       { id: 'aaaa', name: '傘の課題', parts: ['1 段目', '傘'] },

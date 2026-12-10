@@ -76,15 +76,22 @@ export function BundlesPage() {
     queryFn: () => api.progress(project ?? ''),
     enabled: project !== null,
   })
-  const needsTrain =
-    project !== null && progress.data?.state === 'blocked' && progress.data.back === 'train'
+  const progressState = progress.data?.state
+  const blocked = project !== null && progressState === 'blocked' && progress.data?.back === 'train'
+  // 段に分けた問題で, 一部の段だけ学習した (none) か学習の結果が古い段がある (stale) ときは,
+  // 前提が不足ではないが, 次にすることが無い (null). このときも学習の残る段を名指す
+  const partsLeft =
+    project !== null &&
+    progress.data?.next == null &&
+    (progressState === 'none' || (progressState === 'stale' && progress.data?.back === 'train'))
   // 段に分けた問題では, 学習が済んでいない段と選ぶ段をサーバーの短い文で出す (段の一覧は
   // 段をつなぐ行と同じ問い合わせ. 読み終えるまで文を出さず, 読めなければ段に分けない問題の文)
   const chains = useQuery({ queryKey: ['chains'], queryFn: api.chains })
   const chained =
-    needsTrain &&
+    (blocked || partsLeft) &&
     Boolean(progress.data?.summary) &&
     (chains.data ?? []).some((chain) => chain.id === project)
+  const needsTrain = blocked || chained
   const [showAll, setShowAll] = useState(false)
   const [allFor, setAllFor] = useState(project)
   if (allFor !== project) {
@@ -177,12 +184,17 @@ export function BundlesPage() {
     },
   })
   const { mutate: tryRegister } = autoRegister
-  const progressState = progress.data?.state
-  const fresh = progressState === 'stale' && progress.data?.back === 'train'
+  // 推論パッケージがあって結果の無い none (行き先がパッケージか段をつなぐ画面) は試さない.
+  // ユーザーが登録したパッケージがあるのに, 別の実験のパッケージを重ねて登録しないため. 段の
+  // 学習が残る none と stale (次にすることが無い) も試さない. 学習した段だけを登録して段を
+  // つなぐ画面へ移っても, 残る段が無いので推論できないため
+  const step = progress.data?.next
+  const fresh = progressState === 'stale' && progress.data?.back === 'train' && step !== null
+  const unregistered = progressState === 'none' && step !== null && step?.path == null
   useEffect(() => {
     if (project === null) return
-    if (fresh || (progressState === 'none' && firstTry(project))) tryRegister(project)
-  }, [project, progressState, fresh, tryRegister])
+    if (fresh || (unregistered && firstTry(project))) tryRegister(project)
+  }, [project, unregistered, fresh, tryRegister])
   const skipped = autoRegister.data?.created === false ? autoRegister.data.reason : null
   // 場所で選んだ一式の元の実験の判定が赤か黄なら, 登録する前に判定を見せる (実験の一覧と
   // 同じ). 緑, 灰, 判定を読めない場合はそのまま登録する (判定は補助の情報のため).
