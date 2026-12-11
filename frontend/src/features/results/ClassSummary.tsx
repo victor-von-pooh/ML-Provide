@@ -239,6 +239,7 @@ function ProblemSide({ data }: { data: Result }) {
       {info.pain && <p className="text-ink-2">{info.pain}</p>}
       {terms?.action && <p className="text-ink-2">行動: {terms.verb ?? terms.action}</p>}
       {terms?.unit && <p className="text-ink-2">数え方: {terms.unit}</p>}
+      {terms?.loss_unit && <p className="text-ink-2">損の単位: {terms.loss_unit}</p>}
       {onStageChange !== undefined && id && (
         <div>
           <Button

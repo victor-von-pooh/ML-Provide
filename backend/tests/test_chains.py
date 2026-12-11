@@ -1218,7 +1218,7 @@ def test_chain_terms(
     assert response.status_code == 201, response.text
     view = response.json()
     assert view["problem_terms"] == {
-        "action": "に傘を持っていく", "unit": "日",
+        "action": "に傘を持っていく", "unit": "日", "loss_unit": None,
         "verb": "傘を持っていく", "negative": "傘を持っていかない",
     }
     acting = view["decision"]["summary"]["acting"]

@@ -1153,8 +1153,8 @@ def test_terms_from_problem(client: TestClient, tmp_path: Path) -> None:
     assert linked.status_code == 200, linked.text
     made = client.post(url, json=body)
     assert made.status_code == 201, made.text
-    expected = {"action": "を発注する", "unit": "品", "verb": "発注する",
-                "negative": "発注しない"}
+    expected = {"action": "を発注する", "unit": "品", "loss_unit": None,
+                "verb": "発注する", "negative": "発注しない"}
     assert made.json()["problem_terms"] == expected
     reread = client.get(f"/api/results/{made.json()['id']}").json()
     assert reread["problem_terms"] == expected

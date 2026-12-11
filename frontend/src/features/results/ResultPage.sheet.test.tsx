@@ -147,7 +147,7 @@ describe('1 枚に書き出す', () => {
     const html = sheets[0] ?? ''
     expect(html).toContain('40 人のうち 4 人に連絡する。')
     expect(html).toContain('前提を変えて試した結論')
-    expect(html).toContain('<td class="num">7</td><td class="num">4</td>')
+    expect(html).toContain('<td class="num">7 人</td><td class="num">4 人</td>')
   })
 
   it('判定が赤の結果は, 承知の上で結論を見た後も結論の文を書き出さない', async () => {

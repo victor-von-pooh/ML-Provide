@@ -16,8 +16,9 @@ GODAN = {
     "ぬ": "な", "ぶ": "ば", "む": "ま",
 }
 
-# 行動の言い方の頭に書く助詞 (結論の文の「n 人に連絡する」の「に」)
-PARTICLES = "にをへでと"
+# 行動の言い方の頭に書く助詞 (結論の文の「n 人に連絡する」の「に」. ML-Quest
+# が問いの説明と確認に使う組を読む)
+PARTICLES = ml_quest.TERMS_PARTICLES
 
 # 丁寧の形 (ます, です) は否定にしない
 POLITE = ("ます", "です")
@@ -113,15 +114,15 @@ def terms_of(problem: dict[str, Any]) -> Optional[dict[str, Any]]:
     Returns
     ----------
     terms: Optional[dict[str, Any]]
-        action (行動の言い方. 助詞から書いたまま), unit (数え方), verb (助詞を
-        除いた動詞の部分. 表の行動の列に使う), negative (verb を否定にした
-        もの. 確実に作れるときだけ. 作れなければ None).
-        どれも答えていなければ None
+        action (行動の言い方. 助詞から書いたまま), unit (数え方), loss_unit
+        (損得の値の単位), verb (助詞を除いた動詞の部分. 表の行動の列に
+        使う), negative (verb を否定にしたもの. 確実に作れるときだけ. 作れ
+        なければ None). どれも答えていなければ None
     """
     # 意思決定の無い問題の古い答えは, ML-Quest が使わない
     found = {
         key: ml_quest.active_value(problem, f"action.terms.{key}")
-        for key in ("action", "unit")
+        for key in ("action", "unit", "loss_unit")
     }
     terms: dict[str, Any] = {
         key: text.strip() if isinstance(text, str) and text.strip()
@@ -133,7 +134,7 @@ def terms_of(problem: dict[str, Any]) -> Optional[dict[str, Any]]:
         len(terms["action"]) == 1 and terms["action"] in PARTICLES
     ):
         terms["action"] = None
-    if not terms["action"] and not terms["unit"]:
+    if not any(terms.values()):
         return None
     verb = verb_of(terms["action"]) if terms["action"] else None
     terms["verb"] = verb

@@ -1611,9 +1611,9 @@ def with_terms(
     Returns
     ----------
     extra: Optional[dict[str, Any]]
-        problem_terms (action, unit, verb, negative), problem_info (id,
-        name, pain, what), conclusion_scope (結論の型) を足した辞書 (読めな
-        ければ足さない)
+        problem_terms (action, unit, loss_unit, verb, negative),
+        problem_info (id, name, pain, what), conclusion_scope (結論の型) を
+        足した辞書 (読めなければ足さない)
     """
     added: dict[str, Any] = {}
     terms = linked_terms(entry)

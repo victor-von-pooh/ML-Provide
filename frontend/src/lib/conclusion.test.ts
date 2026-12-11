@@ -9,6 +9,7 @@ import {
   labelText,
   premiseTiles,
   reasonPoints,
+  TERMS_PARTICLES,
   triedPoints,
 } from './conclusion'
 import shared from './conclusion-cases.json'
@@ -65,6 +66,38 @@ describe('結論の 1 文と前提', () => {
       { key: 'false_alarm_cost', label: '外れを回す損', value: '1' },
       { key: 'capacity', label: '回せる件数の上限', value: '上限なし' },
     ])
+  })
+
+  it('問題の言葉に損の単位があれば, 見込みの損と前提の値に添える', () => {
+    const words = { action: 'を読む', unit: '本', loss_unit: '分' }
+    expect(conclusionNote(triage, null, false, words)).toBe(
+      '見込みの損は 2,501 分 (見逃し 1 本の損を 9 分、空振り 1 本の損を 1 分として、予測の確率から見積もった合計)。',
+    )
+    const byColumn = {
+      ...triage,
+      decision: { ...triage.decision, miss_cost: 'loss' },
+    } as unknown as DecisionResult
+    expect(conclusionNote(byColumn, null, false, words)).toBe('見込みの損は合わせて 2,501 分。')
+    const select = {
+      decision: { type: 'select', value: 10, cost: 2 },
+      summary: { rows: 20, acting: 5, amount: 10, expected_gain: 40 },
+      sentences: [],
+      notes: [],
+    } as unknown as DecisionResult
+    expect(conclusionNote(select, null, false, { loss_unit: '円' })).toBe(
+      '費用は合わせて 10 円、見込みの得は 40 円。',
+    )
+    expect(premiseTiles({ ...triage.decision, capacity: 30 }, words)).toEqual([
+      { key: 'miss_cost', label: '当たりを見逃す損', value: '9 分' },
+      { key: 'false_alarm_cost', label: '外れを回す損', value: '1 分' },
+      { key: 'capacity', label: '回せる件数の上限', value: '30 本' },
+    ])
+    // 数え方は行動の言い方もあるときだけ (結論の 1 文と同じ)
+    expect(premiseTiles({ ...triage.decision, capacity: 30 }, { unit: '本' })[2]?.value).toBe('30')
+  })
+
+  it('行動の言い方の頭の助詞は, ML-Quest と同じ組を backend と同じ表で確かめる', () => {
+    expect(TERMS_PARTICLES).toBe(shared.particles)
   })
 
   it('列の名前の前提は「行ごと (列「x」)」, 確率の差の効果は数のまま書く', () => {
