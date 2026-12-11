@@ -255,7 +255,7 @@ test('同じ入力の結果を結果と推論パッケージの画面で選ん�
 
   const toResults = () =>
     page.getByRole('navigation', { name: '移動' }).getByRole('link', { name: '結果' }).click()
-  const compare = page.getByRole('button', { name: /つを比べる/ })
+  const compare = page.getByRole('button', { name: /選んだ結果を比べる/ })
   await toResults()
   const past = page
     .getByRole('listitem')
@@ -1454,7 +1454,7 @@ test('クラスタリングの雛形の実験の中に作ったグループ分�
     const own = page.getByRole('listitem').filter({ hasText: /customers\.csv|later\.csv/ })
     await expect(own).toHaveCount(2)
     for (const item of await own.all()) await item.getByRole('checkbox').check()
-    await page.getByRole('button', { name: /つを比べる/ }).click()
+    await page.getByRole('button', { name: /選んだ結果を比べる/ }).click()
     await expect(page.getByRole('heading', { name: '結果どうしの比べ' })).toBeVisible()
     const compared = page.getByRole('table')
     await expect(
@@ -2176,7 +2176,7 @@ test('条件を変えた段をつないだ結果に名前を付けて、答え�
   await page.goto(`/chains/${problem}`)
   await expect(results.getByRole('checkbox')).toHaveCount(2)
   for (const box of await results.getByRole('checkbox').all()) await box.check()
-  await results.getByRole('button', { name: '選んだ 2 つを比べる' }).click()
+  await results.getByRole('button', { name: '選んだ結果を比べる (2 件)' }).click()
   await expect(page.getByText('「傘を持っていくか」の段をつないだ 2 つの結果')).toBeVisible()
   const changes = page.getByRole('region', { name: '何が違うか' })
   // (結果は「結果 n (時刻)」で指し, 案をそのまま付けた名前と違いの文を 2 回並べない)

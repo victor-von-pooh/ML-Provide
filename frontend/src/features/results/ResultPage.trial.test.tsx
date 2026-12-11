@@ -116,13 +116,13 @@ describe('前提を変えて試す', () => {
     renderPage()
     const card = await screen.findByRole('region', { name: '前提を変えて試す' })
     // 値が列の名前の費用は動かさない
-    expect(within(card).queryByRole('slider', { name: '1 件への行動の費用' })).toBeNull()
+    expect(within(card).queryByRole('slider', { name: '1 人あたりの費用' })).toBeNull()
     expect(within(card).getAllByRole('slider')).toHaveLength(3)
     const conclusion = screen.getByRole('region', { name: '結論' })
     expect(conclusion).toHaveTextContent('40 人のうち 7 人に連絡する。')
     expect(conclusion).not.toHaveTextContent('前提を変えて試した結論')
 
-    fireEvent.change(within(card).getByRole('slider', { name: '行動する件数の上限' }), {
+    fireEvent.change(within(card).getByRole('slider', { name: '連絡する人数の上限' }), {
       target: { value: '4' },
     })
     await waitFor(() => expect(conclusion).toHaveTextContent('40 人のうち 4 人に連絡する。'))
@@ -143,7 +143,7 @@ describe('前提を変えて試す', () => {
   it('数の欄は範囲の中の数だけ受け付け, 割合は % で書く', async () => {
     renderPage()
     const card = await screen.findByRole('region', { name: '前提を変えて試す' })
-    const box = within(card).getByRole('textbox', { name: '行動する件数の上限 (数)' })
+    const box = within(card).getByRole('textbox', { name: '連絡する人数の上限 (数)' })
     fireEvent.change(box, { target: { value: '99' } })
     // 行の数 (40) を超える数は受け付けない
     await new Promise((resolve) => setTimeout(resolve, 400))
@@ -159,7 +159,7 @@ describe('前提を変えて試す', () => {
   it('試しが成功した後に失敗したら, 前の試しの結論を外して試せなかったと添える', async () => {
     renderPage()
     const card = await screen.findByRole('region', { name: '前提を変えて試す' })
-    const slider = within(card).getByRole('slider', { name: '行動する件数の上限' })
+    const slider = within(card).getByRole('slider', { name: '連絡する人数の上限' })
     const conclusion = screen.getByRole('region', { name: '結論' })
     fireEvent.change(slider, { target: { value: '4' } })
     await waitFor(() => expect(conclusion).toHaveTextContent('40 人のうち 4 人に連絡する。'))
@@ -173,7 +173,7 @@ describe('前提を変えて試す', () => {
   it('速く動かしても決め直しは 1 回で, 最後の値で決める', async () => {
     renderPage()
     const card = await screen.findByRole('region', { name: '前提を変えて試す' })
-    const slider = within(card).getByRole('slider', { name: '行動する件数の上限' })
+    const slider = within(card).getByRole('slider', { name: '連絡する人数の上限' })
     for (const value of ['2', '3', '4', '5']) fireEvent.change(slider, { target: { value } })
     await waitFor(() => expect(decideTrial).toHaveBeenCalledTimes(1))
     expect(decideTrial.mock.calls[0]?.[1]).toMatchObject({ budget: 5 })
@@ -202,7 +202,7 @@ describe('前提を変えて試す', () => {
       )
     renderPage()
     const card = await screen.findByRole('region', { name: '前提を変えて試す' })
-    const slider = within(card).getByRole('slider', { name: '行動する件数の上限' })
+    const slider = within(card).getByRole('slider', { name: '連絡する人数の上限' })
     fireEvent.change(slider, { target: { value: '4' } })
     await waitFor(() => expect(decideTrial).toHaveBeenCalledTimes(1))
     fireEvent.change(slider, { target: { value: '6' } })
@@ -243,7 +243,7 @@ describe('前提を変えて試す', () => {
     decideTrial.mockRejectedValue(new Error('決められません。'))
     renderPage()
     const card = await screen.findByRole('region', { name: '前提を変えて試す' })
-    fireEvent.change(within(card).getByRole('slider', { name: '行動する件数の上限' }), {
+    fireEvent.change(within(card).getByRole('slider', { name: '連絡する人数の上限' }), {
       target: { value: '4' },
     })
     expect(await within(card).findByText(/決められません。/)).toBeInTheDocument()
@@ -269,7 +269,7 @@ describe('前提を変えて試す', () => {
     linked()
     renderPage(false)
     const card = await screen.findByRole('region', { name: '前提を変えて試す' })
-    fireEvent.change(within(card).getByRole('slider', { name: '行動する件数の上限' }), {
+    fireEvent.change(within(card).getByRole('slider', { name: '連絡する人数の上限' }), {
       target: { value: '4' },
     })
     expect(within(card).queryByRole('button', { name: 'この値を問題に反映する' })).toBeNull()
@@ -280,12 +280,12 @@ describe('前提を変えて試す', () => {
     renderPage(true)
     const card = await screen.findByRole('region', { name: '前提を変えて試す' })
     expect(within(card).queryByRole('button', { name: 'この値を問題に反映する' })).toBeNull()
-    fireEvent.change(within(card).getByRole('slider', { name: '行動する件数の上限' }), {
+    fireEvent.change(within(card).getByRole('slider', { name: '連絡する人数の上限' }), {
       target: { value: '4' },
     })
     fireEvent.click(await within(card).findByRole('button', { name: 'この値を問題に反映する' }))
     const dialog = await screen.findByRole('dialog', { name: 'この値を問題に反映する' })
-    expect(dialog).toHaveTextContent('行動する件数の上限: 7 件 から 4 件')
+    expect(dialog).toHaveTextContent('連絡する人数の上限: 7 人 から 4 人')
     expect(answerProblemDecision).not.toHaveBeenCalled()
     fireEvent.click(within(dialog).getByRole('button', { name: '書き換える' }))
     await waitFor(() => expect(onProgress).toHaveBeenCalled())
@@ -307,7 +307,7 @@ describe('前提を変えて試す', () => {
     })
     renderPage(true)
     const card = await screen.findByRole('region', { name: '前提を変えて試す' })
-    fireEvent.change(within(card).getByRole('slider', { name: '行動する件数の上限' }), {
+    fireEvent.change(within(card).getByRole('slider', { name: '連絡する人数の上限' }), {
       target: { value: '4' },
     })
     fireEvent.click(await within(card).findByRole('button', { name: 'この値を問題に反映する' }))
@@ -320,7 +320,7 @@ describe('前提を変えて試す', () => {
   /** 動かして反映のボタンを押し, 確認のダイアログを開く */
   const openReflect = async () => {
     const card = await screen.findByRole('region', { name: '前提を変えて試す' })
-    fireEvent.change(within(card).getByRole('slider', { name: '行動する件数の上限' }), {
+    fireEvent.change(within(card).getByRole('slider', { name: '連絡する人数の上限' }), {
       target: { value: '4' },
     })
     fireEvent.click(await within(card).findByRole('button', { name: 'この値を問題に反映する' }))
@@ -359,7 +359,7 @@ describe('前提を変えて試す', () => {
     const keys = invalidate.mock.calls.map((call) => JSON.stringify(call[0]?.queryKey))
     expect(keys).toContain(JSON.stringify(['results']))
     expect(keys).toContain(JSON.stringify(['bundles']))
-    fireEvent.change(within(card).getByRole('slider', { name: '行動する件数の上限' }), {
+    fireEvent.change(within(card).getByRole('slider', { name: '連絡する人数の上限' }), {
       target: { value: '5' },
     })
     expect(screen.queryByText(/問題に反映した。/)).toBeNull()
@@ -436,9 +436,9 @@ describe('前提を変えて試すと答え合わせを数え直す', () => {
     const card = await screen.findByRole('region', { name: '前提を変えて試す' })
     const conclusion = screen.getByRole('region', { name: '結論' })
     expect(conclusion).toHaveTextContent(
-      '見込みの損は 12.5 (見逃し 1 日の損を 5、空振り 1 日の損を 1 として、予測の確率から見積もった合計)。',
+      '見込みの損は 12.5。見逃し 1 日の損を 5、空振り 1 日の損を 1 として、予測の確率から見積もった。',
     )
-    fireEvent.change(within(card).getByRole('slider', { name: '当たりを見逃す損' }), {
+    fireEvent.change(within(card).getByRole('slider', { name: '見逃し 1 日の損' }), {
       target: { value: '10' },
     })
     const table = await within(card).findByRole('table')
@@ -508,24 +508,24 @@ describe('正解の列と比べた行動の数と, 問題の設定の基準', ()
     renderPage()
     const conclusion = await screen.findByRole('region', { name: '結論' })
     expect(conclusion).toHaveTextContent(
-      '正解と比べた 40 人で数えると、正解が「解約」の 10 人のうち、連絡するのは 6 人、見逃すのは 4 人。連絡する 7 人のうち 1 人は空振り。',
+      '正解と比べた 40 人のうち、「解約」が正解なのは 10 人。そのうち 6 人は連絡する。残りの 4 人は見逃す。連絡する 7 人の内訳は、当たりが 6 人、空振りが 1 人。',
     )
     const reasons = screen.getByRole('region', { name: '当てにできる理由' })
     expect(reasons).toHaveTextContent('成功の基準 (問題の設定): 見逃しが今のやり方より少ない。')
     expect(reasons).toHaveTextContent('比べる相手 (問題の設定): 先月に問い合わせた人。')
     expect(reasons).toHaveTextContent(
-      'この画面で確認できること (正解と比べた 40 人): 連絡するのは 7 人、見逃しは 4 人、空振りは 1 人。',
+      'この画面で確認できること (正解と比べた 40 人): 連絡する 7 人の内訳は、当たりが 6 人、空振りが 1 人。見逃し (「解約」が正解なのに、連絡する方に入らなかった人) は 4 人。',
     )
     expect(reasons).toHaveTextContent(
       'この画面は、上の比べる相手とは比べていない。比べているのは、いつも「継続」と答える決め方との差。',
     )
     const card = await screen.findByRole('region', { name: '前提を変えて試す' })
-    fireEvent.change(within(card).getByRole('slider', { name: '行動する件数の上限' }), {
+    fireEvent.change(within(card).getByRole('slider', { name: '連絡する人数の上限' }), {
       target: { value: '12' },
     })
     await waitFor(() =>
       expect(conclusion).toHaveTextContent(
-        '正解と比べた 40 人で数えると、正解が「解約」の 10 人のうち、連絡するのは 9 人、見逃すのは 1 人。連絡する 12 人のうち 3 人は空振り。',
+        '正解と比べた 40 人のうち、「解約」が正解なのは 10 人。そのうち 9 人は連絡する。残りの 1 人は見逃す。連絡する 12 人の内訳は、当たりが 9 人、空振りが 3 人。',
       ),
     )
   })
@@ -541,11 +541,11 @@ describe('正解の列と比べた行動の数と, 問題の設定の基準', ()
     renderPage()
     const conclusion = await screen.findByRole('region', { name: '結論' })
     expect(conclusion).toHaveTextContent(
-      '全 40 人のうち、正解と比べた 36 人で数えると、正解が「解約」の 10 人のうち、連絡するのは 6 人、見逃すのは 4 人。連絡する 6 人に空振りは無い。',
+      '全 40 人のうち、正解と比べたのは 36 人。その 36 人のうち、「解約」が正解なのは 10 人。そのうち 6 人は連絡する。残りの 4 人は見逃す。連絡する 6 人に空振りは無い。',
     )
     const reasons = screen.getByRole('region', { name: '当てにできる理由' })
     expect(reasons).toHaveTextContent(
-      'この画面で確認できること (正解と比べた 36 人): 連絡するのは 6 人、見逃しは 4 人、空振りは 0 人。',
+      'この画面で確認できること (正解と比べた 36 人): 連絡する 6 人の内訳は、当たりが 6 人、空振りが 0 人。見逃し (「解約」が正解なのに、連絡する方に入らなかった人) は 4 人。',
     )
   })
 

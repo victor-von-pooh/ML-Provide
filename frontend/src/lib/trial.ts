@@ -1,4 +1,5 @@
 import type { Decision } from '../api/types'
+import { type ConclusionTerms, premiseLabel, premiseUnit } from './conclusion'
 
 /** スライダーで動かす項目 1 つ (画面の値は `raw * scale`) */
 export interface TrialField {
@@ -65,10 +66,16 @@ export function roundTo(value: number, step: number): number {
  *
  * @param decision - 意思決定の決め方
  * @param rows - 結果の行の数
+ * @param terms - 問題の設定の言葉 (あれば名前と件数の単位を前提のタイルと同じ課題の言葉にする)
  * @returns 動かせる項目 (動かせるものが無ければ空)
  */
-export function trialFields(decision: Decision, rows: number): TrialField[] {
+export function trialFields(
+  decision: Decision,
+  rows: number,
+  terms?: ConclusionTerms | null,
+): TrialField[] {
   const fields: TrialField[] = []
+  const counted = premiseUnit(decision.type, terms) ?? '件'
   for (const item of TRIAL_KEYS[decision.type] ?? []) {
     const raw = decision[item.key]
     if (typeof raw !== 'number' || !Number.isFinite(raw)) continue
@@ -81,7 +88,7 @@ export function trialFields(decision: Decision, rows: number): TrialField[] {
       min = 0
       max = Math.max(rows, raw)
       step = 1
-      unit = ' 件'
+      unit = ` ${counted}`
     } else if (item.key === 'effect') {
       const uplift = decision.effect_kind === 'uplift'
       min = uplift ? -1 : 0
@@ -97,7 +104,8 @@ export function trialFields(decision: Decision, rows: number): TrialField[] {
       max = span
       step = niceStep(max - min)
     }
-    fields.push({ key: item.key, label: item.label, raw, min, max, step, scale, unit })
+    const label = premiseLabel(decision.type, item.key, item.label, terms)
+    fields.push({ key: item.key, label, raw, min, max, step, scale, unit })
   }
   return fields
 }

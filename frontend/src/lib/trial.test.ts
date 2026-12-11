@@ -43,6 +43,40 @@ describe('trialFields', () => {
     expect(triage[2]?.max).toBe(8)
   })
 
+  it('問題の言葉があれば、前提のタイルと同じ課題の言葉の名前と数え方にする', () => {
+    const decision = { type: 'triage' as const, miss_cost: 9, false_alarm_cost: 1, capacity: 4 }
+    const named = trialFields(decision, 8, { action: 'を読む', unit: '本', loss_unit: '分' })
+    expect(named.map((field) => field.label)).toEqual([
+      '見逃し 1 本の損',
+      '空振り 1 本の損',
+      '読む本数の上限',
+    ])
+    expect(named[2]?.unit).toBe(' 本')
+    // 言葉が無ければ元の名前
+    expect(trialFields(decision, 8).map((field) => field.label)).toEqual([
+      '当たりを見逃す損',
+      '外れを回す損',
+      '回せる件数の上限',
+    ])
+    // 行動の言い方だけで数え方が無ければ, 結論の 1 文と同じく元の名前と数え方のまま
+    const unitless = trialFields(decision, 8, { action: 'を読む', unit: null })
+    expect(unitless.map((field) => field.label)).toEqual([
+      '当たりを見逃す損',
+      '外れを回す損',
+      '回せる件数の上限',
+    ])
+    expect(unitless[2]?.unit).toBe(trialFields(decision, 8)[2]?.unit)
+    const select = trialFields({ type: 'select', value: 10, cost: 2, budget: 3 }, 8, {
+      action: 'に連絡する',
+      unit: '人',
+    })
+    expect(select.map((field) => field.label)).toEqual([
+      '当たり 1 人の価値',
+      '1 人あたりの費用',
+      '連絡する人数の上限',
+    ])
+  })
+
   it('動かせる項目が無ければ空', () => {
     expect(trialFields({ type: 'quantity', under_cost: 'a', over_cost: 'b' }, 5)).toEqual([])
   })

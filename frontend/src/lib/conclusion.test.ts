@@ -47,11 +47,11 @@ describe('結論の 1 文と前提', () => {
 
   it('振り分けの補足は見込みの損とその内訳で, 上限の無い前提は「上限なし」', () => {
     expect(conclusionNote(triage)).toBe(
-      '見込みの損は 2,501 (見逃し 1 件の損を 9、空振り 1 件の損を 1 として、予測の確率から見積もった合計)。',
+      '見込みの損は 2,501。見逃し 1 件の損を 9、空振り 1 件の損を 1 として、予測の確率から見積もった。',
     )
     // 問題の言葉があれば数え方を合わせる
     expect(conclusionNote(triage, null, false, { action: 'を読む', unit: '本' })).toBe(
-      '見込みの損は 2,501 (見逃し 1 本の損を 9、空振り 1 本の損を 1 として、予測の確率から見積もった合計)。',
+      '見込みの損は 2,501。見逃し 1 本の損を 9、空振り 1 本の損を 1 として、予測の確率から見積もった。',
     )
     // 損の重さが列の名前なら、行ごとに違うので内訳を書かない
     const byColumn = {
@@ -71,7 +71,7 @@ describe('結論の 1 文と前提', () => {
   it('問題の言葉に損の単位があれば, 見込みの損と前提の値に添える', () => {
     const words = { action: 'を読む', unit: '本', loss_unit: '分' }
     expect(conclusionNote(triage, null, false, words)).toBe(
-      '見込みの損は 2,501 分 (見逃し 1 本の損を 9 分、空振り 1 本の損を 1 分として、予測の確率から見積もった合計)。',
+      '見込みの損は 2,501 分。見逃し 1 本の損を 9 分、空振り 1 本の損を 1 分として、予測の確率から見積もった。',
     )
     const byColumn = {
       ...triage,
@@ -88,15 +88,19 @@ describe('結論の 1 文と前提', () => {
       '費用は合わせて 10 円、見込みの得は 40 円。',
     )
     expect(premiseTiles({ ...triage.decision, capacity: 30 }, words)).toEqual([
-      { key: 'miss_cost', label: '当たりを見逃す損', value: '9 分' },
-      { key: 'false_alarm_cost', label: '外れを回す損', value: '1 分' },
-      { key: 'capacity', label: '回せる件数の上限', value: '30 本' },
+      { key: 'miss_cost', label: '見逃し 1 本の損', value: '9 分' },
+      { key: 'false_alarm_cost', label: '空振り 1 本の損', value: '1 分' },
+      { key: 'capacity', label: '読む本数の上限', value: '30 本' },
     ])
+    // 英字の単位は空白を挟んで続ける (「1 USDとして」にしない)
+    expect(conclusionNote(triage, null, false, { ...words, loss_unit: 'USD' })).toBe(
+      '見込みの損は 2,501 USD。見逃し 1 本の損を 9 USD、空振り 1 本の損を 1 USD として、予測の確率から見積もった。',
+    )
     // 数え方は行動の言い方もあるときだけ (結論の 1 文と同じ)
     expect(premiseTiles({ ...triage.decision, capacity: 30 }, { unit: '本' })[2]?.value).toBe('30')
   })
 
-  it('行動の言い方の頭の助詞は, ML-Quest と同じ組を backend と同じ表で確かめる', () => {
+  it('助詞の組が, ML-Quest と backend の組と同じかを, 共通の表で確認する', () => {
     expect(TERMS_PARTICLES).toBe(shared.particles)
   })
 
@@ -255,7 +259,7 @@ describe('理由のカードの先頭の基準と比べる相手', () => {
     ).toEqual([
       '成功の基準 (問題の設定): 見逃しがキーワードの一致より少なく、読むのは週 30 本以下。',
       '比べる相手 (問題の設定): キーワードの一致。',
-      'この画面で確認できること (正解と比べた 150 件): 回すのは 30 件、見逃しは 10 件、空振りは 2 件。',
+      'この画面で確認できること (正解と比べた 150 件): 回す 30 件の内訳は、当たりが 28 件、空振りが 2 件。見逃し (「関係する」が正解なのに、回す方に入らなかった件) は 10 件。',
       'この画面は、上の比べる相手とは比べていない。比べているのは、いつも「関係しない」と答える決め方との差。',
     ])
   })
@@ -268,6 +272,13 @@ describe('理由のカードの先頭の基準と比べる相手', () => {
     ])
   })
 
+  it('行動する行が無ければ, 内訳の代わりに 0 件と言い, 見逃しは全て正解が陽性の行', () => {
+    const none = { rows: 150, positives: 38, caught: 0, missed: 38, false_alarms: 0 }
+    expect(criteriaLines({ success: '週 30 本以下', decided, actions: none })).toContain(
+      'この画面で確認できること (正解と比べた 150 件): 回すのは 0 件。見逃し (「関係する」が正解なのに、回す方に入らなかった件) は 38 件。',
+    )
+  })
+
   it('問題の言葉があれば, 行動の言い方と数え方を使う', () => {
     expect(
       criteriaLines({
@@ -277,13 +288,13 @@ describe('理由のカードの先頭の基準と比べる相手', () => {
         terms: { action: '要旨を読む', unit: '本', verb: '要旨を読む' },
       }),
     ).toContain(
-      'この画面で確認できること (正解と比べた 150 本): 要旨を読むのは 30 本、見逃しは 10 本、空振りは 2 本。',
+      'この画面で確認できること (正解と比べた 150 本): 要旨を読む 30 本の内訳は、当たりが 28 本、空振りが 2 本。見逃し (「関係する」が正解なのに、要旨を読む方に入らなかった本) は 10 本。',
     )
   })
 })
 
-// backend の briefs.py の action_count_text と同じ表で確かめる (片方だけ直して食い違わないため)
-describe('正解の列と比べた行動の数の文を backend と同じ表で確かめる', () => {
+// backend の briefs.py の action_count_text と同じ表で確認する (片方だけ直して食い違わないため)
+describe('正解の列と比べた行動の数の文を, backend と共通の表で確認する', () => {
   it.each(shared.counts)('$expected', ({ type, positive, total, actions, terms, expected }) => {
     const decided = {
       decision: { type, positive },
@@ -323,8 +334,8 @@ describe('正解の列と比べた行動の数の文を backend と同じ表で�
   })
 })
 
-// backend の briefs.py の decision_headline と同じ表で確かめる (片方だけ直して食い違わないため)
-describe('結論の 1 文を backend と同じ表で確かめる', () => {
+// backend の briefs.py の decision_headline と同じ表で確認する (片方だけ直して食い違わないため)
+describe('結論の 1 文を, backend と共通の表で確認する', () => {
   it.each(shared.cases)('$expected', ({ type, rows, acting, terms, expected }) => {
     const decided = {
       decision: { type },

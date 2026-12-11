@@ -121,7 +121,7 @@ describe('1 枚に書き出す', () => {
     expect(html).toContain('この結果: 良い')
     expect(html).toContain('<h2>根拠</h2>')
     expect(html).toContain('正解率は 80 %。')
-    expect(html).toContain('行動する件数の上限')
+    expect(html).toContain('連絡する人数の上限')
   })
 
   it('前提を変えて試している間は, 試した結論と試した値を入れる', async () => {
@@ -137,7 +137,7 @@ describe('1 枚に書き出す', () => {
     )
     renderPage()
     const card = await screen.findByRole('region', { name: '前提を変えて試す' })
-    fireEvent.change(within(card).getByRole('slider', { name: '行動する件数の上限' }), {
+    fireEvent.change(within(card).getByRole('slider', { name: '連絡する人数の上限' }), {
       target: { value: '4' },
     })
     await waitFor(() =>
@@ -250,7 +250,7 @@ describe('1 枚に書き出す', () => {
     )
     renderPage()
     const card = await screen.findByRole('region', { name: '前提を変えて試す' })
-    fireEvent.change(within(card).getByRole('slider', { name: '行動する件数の上限' }), {
+    fireEvent.change(within(card).getByRole('slider', { name: '連絡する人数の上限' }), {
       target: { value: '4' },
     })
     await waitFor(() =>

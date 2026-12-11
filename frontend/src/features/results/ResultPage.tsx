@@ -1390,7 +1390,7 @@ export function ResultPage() {
   const trialRows = Number(data.summary?.rows ?? 0)
   const trialSet =
     !decideKind && decidable && bundleAlive && data.decision
-      ? trialFields(data.decision.decision, trialRows)
+      ? trialFields(data.decision.decision, trialRows, data.problem_terms)
       : []
   // 推論のときに決める意思決定は, 推論パッケージの画面で前提を変えて推論し直す
   const premise = decideKind
