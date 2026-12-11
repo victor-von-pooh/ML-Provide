@@ -16,7 +16,7 @@ const PREDICTION_HEADINGS: Record<string, string> = {
   point_expected_cost: '予測の値で決めたときの見込みの損',
   gain_if_acted: '行動したときの見込みの得',
   expected_gain: '見込みの得',
-  learned: '学習に使ったか',
+  learned: '学習に使った分け方',
 }
 
 /** 効果の結果の列の見出し */
@@ -32,7 +32,7 @@ const IMAGE_HEADINGS: Record<string, string> = {
   path: 'ファイル',
   width: '幅',
   height: '高さ',
-  channels: 'チャンネル数',
+  channels: 'チャンネルの数',
   mode: '色の形式',
   format: '画像の形式',
   bytes: 'ファイルの大きさ (バイト)',
@@ -85,7 +85,7 @@ const TASK_KINDS: Record<string, string> = {
 export interface NameContext {
   /** つないだ問題の名前 (分からなければ null か無し) */
   problem?: string | null
-  /** 目的の列 (推論パッケージの説明の target. 分からなければ null か無し) */
+  /** 目的の列 (推論パッケージの説明か, 結果の bundle の target. 分からなければ null か無し) */
   target?: string | null
   /** タスク (推論パッケージの説明か結果の task) */
   task?: string | null
@@ -95,24 +95,34 @@ export interface NameContext {
  * ML-Quest が付ける既定の名前 (目的の列_タスク. 例 label_classification) なら型の日本語の名前を返す
  *
  * ユーザーが指定した名前も同じ形になりうるので, 名前の形だけでは決めない. 名前の後ろがタスクと一致し,
- * さらに前が目的の列と一致する (目的の列が分からなければ, 問題の名前が分かる) ときだけ既定の名前と見なす
+ * さらに前が目的の列と一致するときだけ既定の名前と見なす (目的の列が分からなければ見なさない)
  *
  * @param name - 名前
- * @param context - タスク, 目的の列, 問題の名前
+ * @param context - タスクと目的の列
  * @returns 型の名前 (既定の名前と見なさなければ null)
  */
 export function defaultKind(name: string, context: NameContext): string | null {
   const found = /^(.+)_([a-z]+)$/u.exec(name)
   const kind = found?.[2] ? TASK_KINDS[found[2]] : undefined
-  if (!found || !kind || found[2] !== context.task) return null
+  if (!found || !kind || found[2] !== context.task || !context.target) return null
   // ML-Quest は名前に使えない文字を _ にする
-  const target = context.target ? context.target.replace(/[^\p{L}\p{N}_-]+/gu, '_') : null
-  if (target !== null ? found[1] !== target : !context.problem) return null
-  return kind
+  const target = context.target.replace(/[^\p{L}\p{N}_-]+/gu, '_')
+  return found[1] === target ? kind : null
 }
 
 /** 学習の実験の場所 (既定の名前/日付/時刻) */
 const RUN = /^([\p{L}\p{N}_-]+)\/(\d{4}-\d{2}-\d{2})\/(\d{2})-(\d{2})-\d{2}$/u
+
+/** 推論パッケージの画面に出す名前と, どう言い換えたか */
+export interface BundleNaming {
+  /** 画面に出す名前 */
+  text: string
+  /**
+   * 言い換えの形. problem は「問題の名前 (分類)」, plain は「分類の推論パッケージ」(問題が分からない),
+   * run は学習の日時を入れた名前, null は言い換えていない (元の名前のまま)
+   */
+  form: 'problem' | 'plain' | 'run' | null
+}
 
 /**
  * 推論パッケージの画面に出す名前. 既定の名前なら「問題の名前 (分類)」(問題が分からなければ
@@ -122,22 +132,84 @@ const RUN = /^([\p{L}\p{N}_-]+)\/(\d{4}-\d{2}-\d{2})\/(\d{2})-(\d{2})-\d{2}$/u
  *
  * @param name - 推論パッケージの名前
  * @param context - 問題の名前, 目的の列, タスク
- * @returns 画面に出す名前
+ * @returns 画面に出す名前と言い換えの形
  */
-export function bundleLabel(name: string | null | undefined, context: NameContext = {}): string {
-  if (!name) return ''
+export function bundleNaming(
+  name: string | null | undefined,
+  context: NameContext = {},
+): BundleNaming {
+  if (!name) return { text: '', form: null }
   const kind = defaultKind(name, context)
-  if (kind) return context.problem ? `${context.problem} (${kind})` : `${kind}の推論パッケージ`
+  if (kind)
+    return context.problem
+      ? { text: `${context.problem} (${kind})`, form: 'problem' }
+      : { text: `${kind}の推論パッケージ`, form: 'plain' }
   const run = RUN.exec(name)
   const runKind = run?.[1] ? defaultKind(run[1], context) : null
   // 日付は画面の他の日時 (formatTime) と同じく「/」でつなぐ
   if (run?.[2] && runKind)
-    return `${run[2].replaceAll('-', '/')} ${run[3]}:${run[4]} に学習した${runKind}`
-  // 「問題の名前 (既定の名前/日付/時刻)」の括弧の中 (括弧の外が問題の名前)
+    return {
+      text: `${run[2].replaceAll('-', '/')} ${run[3]}:${run[4]} に学習した${runKind}`,
+      form: 'run',
+    }
+  // 「問題の名前 (既定の名前/日付/時刻)」の括弧の中 (見なす条件は括弧の外が無いときと同じ)
   const wrapped = /^(.*\S)\s*\(([^()]+)\)$/.exec(name)
   if (wrapped?.[1] && wrapped[2] && RUN.test(wrapped[2])) {
-    const inner = bundleLabel(wrapped[2], { ...context, problem: context.problem ?? wrapped[1] })
-    if (inner !== wrapped[2]) return `${wrapped[1]} (${inner})`
+    const inner = bundleNaming(wrapped[2], context)
+    if (inner.form) return { text: `${wrapped[1]} (${inner.text})`, form: 'run' }
   }
-  return name
+  return { text: name, form: null }
+}
+
+/**
+ * 推論パッケージの画面に出す名前 (bundleNaming の文だけ)
+ *
+ * @param name - 推論パッケージの名前
+ * @param context - 問題の名前, 目的の列, タスク
+ * @returns 画面に出す名前
+ */
+export function bundleLabel(name: string | null | undefined, context: NameContext = {}): string {
+  return bundleNaming(name, context).text
+}
+
+/** 学習で見張る指標の分割の日本語の名前 (指標の名前の / の前) */
+const MONITOR_SPLITS: Record<string, string> = {
+  valid: '検証用',
+  train: '学習用',
+  train_eval: '学習用',
+  test: 'テスト用',
+}
+
+/** 学習で見張る指標の日本語の名前 (指標の名前の / の後) */
+const MONITOR_METRICS: Record<string, string> = {
+  loss: '損失',
+  accuracy: '正解率',
+  mae: '平均絶対誤差',
+  rmse: '二乗平均平方根誤差',
+}
+
+/**
+ * 学習で見張った指標 (例 valid/loss) の画面に出す名前. 分かる名前なら「検証用の損失」にし,
+ * 知らない名前はそのまま出す
+ *
+ * @param monitor - 指標の名前
+ * @returns 画面に出す名前
+ */
+export function monitorLabel(monitor: string): string {
+  const slash = monitor.lastIndexOf('/')
+  const split = slash >= 0 ? MONITOR_SPLITS[monitor.slice(0, slash)] : undefined
+  const metric = MONITOR_METRICS[monitor.slice(slash + 1)]
+  if (!metric || (slash >= 0 && !split)) return monitor
+  return split ? `${split}の${metric}` : metric
+}
+
+/**
+ * 種類の名前を画面の文で並べる (画面の文なので「、」でつなぐ. 全て数なら数の並びとして「, 」)
+ *
+ * @param classes - 種類の名前
+ * @returns 並べた文
+ */
+export function classList(classes: string[]): string {
+  const numeric = classes.every((value) => /^-?[0-9]+(\.[0-9]+)?$/.test(value.trim()))
+  return classes.join(numeric ? ', ' : '、')
 }

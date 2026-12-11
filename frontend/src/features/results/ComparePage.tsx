@@ -207,6 +207,7 @@ export function ComparePage() {
                   <span title={result.bundle?.name ?? undefined}>
                     {bundleLabel(result.bundle?.name, {
                       problem: result.problem_info?.name,
+                      target: result.bundle?.target,
                       task: result.task,
                     })}
                   </span>{' '}

@@ -457,6 +457,10 @@ def test_create_predict_conclude(tmp_path: Path, client: TestClient) -> None:
     assert "decision" in result["columns"]
     listed = client.get(f"/api/results?bundle={bundle['id']}").json()
     assert [r["id"] for r in listed] == [result["id"]]
+    # 推論パッケージの目的の列も残す (画面が既定の名前かを見分けるため)
+    target = bundle["description"]["target"]
+    assert result["bundle"]["target"] == target
+    assert listed[0]["bundle"]["target"] == target
 
     # 表の一部と絞り込み
     rows = client.get(

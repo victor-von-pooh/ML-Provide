@@ -1,4 +1,11 @@
-import { bundleLabel, defaultKind, predictionHeadings } from './headings'
+import {
+  bundleLabel,
+  bundleNaming,
+  classList,
+  defaultKind,
+  monitorLabel,
+  predictionHeadings,
+} from './headings'
 
 describe('画面に出す名前', () => {
   it('アプリが足した列は日本語にし, データの列と確率の列は元の名前のまま', () => {
@@ -31,36 +38,62 @@ describe('画面に出す名前', () => {
     expect(defaultKind('売上_額_regression', { target: '売上 額', task: 'regression' })).toBe(
       '回帰',
     )
-    // 目的の列が分からなければ, 問題の名前が分かるときだけ
+    // 目的の列が分からなければ, 問題の名前が分かっても見なさない
     expect(defaultKind('label_classification', { task: 'classification' })).toBeNull()
-    expect(defaultKind('label_classification', { problem: '論文', task: 'classification' })).toBe(
-      '分類',
-    )
+    expect(
+      defaultKind('売上_regression', { problem: '売上を当てる', task: 'regression' }),
+    ).toBeNull()
   })
 
   it('既定の名前は問題の名前と型で出し, ユーザーが付けた名前はそのまま', () => {
-    const result = { problem: '論文を見分ける', task: 'classification' }
-    expect(bundleLabel('label_classification', result)).toBe('論文を見分ける (分類)')
-    expect(bundleLabel('label_classification', { target: 'label', task: 'classification' })).toBe(
-      '分類の推論パッケージ',
-    )
-    expect(bundleLabel('label_classification')).toBe('label_classification')
+    const result = { problem: '論文を見分ける', target: 'label', task: 'classification' }
+    expect(bundleNaming('label_classification', result)).toEqual({
+      text: '論文を見分ける (分類)',
+      form: 'problem',
+    })
+    expect(
+      bundleNaming('label_classification', { target: 'label', task: 'classification' }),
+    ).toEqual({ text: '分類の推論パッケージ', form: 'plain' })
+    // 目的の列を持たない結果 (前に保存した結果) は元の名前のまま
+    expect(
+      bundleNaming('label_classification', { problem: '論文', task: 'classification' }),
+    ).toEqual({ text: 'label_classification', form: null })
+    expect(
+      bundleLabel('論文を見分ける (label_classification/2026-12-10/22-51-29)', {
+        target: 'label',
+        task: 'classification',
+      }),
+    ).toBe('論文を見分ける (2026/12/10 22:51 に学習した分類)')
+    // 括弧の形も, 目的の列が分からなければ元の名前のまま
     expect(
       bundleLabel('論文を見分ける (label_classification/2026-12-10/22-51-29)', {
         task: 'classification',
       }),
-    ).toBe('論文を見分ける (2026/12/10 22:51 に学習した分類)')
+    ).toBe('論文を見分ける (label_classification/2026-12-10/22-51-29)')
     expect(
-      bundleLabel('label_classification/2026-12-10/22-51-29', {
+      bundleNaming('label_classification/2026-12-10/22-51-29', {
         target: 'label',
         task: 'classification',
       }),
-    ).toBe('2026/12/10 22:51 に学習した分類')
+    ).toEqual({ text: '2026/12/10 22:51 に学習した分類', form: 'run' })
     expect(bundleLabel('売上_regression', { target: 'sales', task: 'regression' })).toBe(
       '売上_regression',
     )
     expect(bundleLabel('解約の引き止め (見本)', result)).toBe('解約の引き止め (見本)')
     expect(bundleLabel('天気_3日後の雨', result)).toBe('天気_3日後の雨')
     expect(bundleLabel(null)).toBe('')
+  })
+
+  it('学習で見張った指標は分かる名前だけ日本語にする', () => {
+    expect(monitorLabel('valid/loss')).toBe('検証用の損失')
+    expect(monitorLabel('train_eval/accuracy')).toBe('学習用の正解率')
+    expect(monitorLabel('loss')).toBe('損失')
+    expect(monitorLabel('valid/qini')).toBe('valid/qini')
+    expect(monitorLabel('other/loss')).toBe('other/loss')
+  })
+
+  it('種類の名前は画面の文なので「、」で並べ, 全て数なら「, 」のまま', () => {
+    expect(classList(['関係しない', '関係する'])).toBe('関係しない、関係する')
+    expect(classList(['0', '1'])).toBe('0, 1')
   })
 })

@@ -1887,7 +1887,7 @@ test('既製のモデルの推論パッケージをプレビューして作り, 
   await dialog.getByLabel('重みの名前 (バージョン)').fill('V1')
   const preview = dialog.getByRole('region', { name: 'プレビュー' })
   await expect(preview).toContainText('3 種類')
-  await expect(preview).toContainText('赤いもの, 緑のもの, 青いもの')
+  await expect(preview).toContainText('赤いもの、緑のもの、青いもの')
   await expect(preview).toContainText('真ん中の 16 × 16 を切り出し')
   await expect(preview.getByRole('alert')).toContainText('ライセンスの情報を読めませんでした')
   await dialog.getByLabel('推論パッケージの名前').fill('色の分類')

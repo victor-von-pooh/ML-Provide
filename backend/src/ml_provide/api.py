@@ -1787,6 +1787,9 @@ def save_result(
     # 日時のような列のまとめの名前が, 後の出し直しで変わらないように)
     # (書き出しの途中で失敗した結果は, 壊れたまま残さずに削除)
     result_id, place = get_store(request).new_result_dir()
+    # 推論パッケージの目的の列も残す (画面が既定の名前かを見分けるため)
+    if isinstance(result.get("bundle"), dict) and target != "None":
+        result["bundle"] = {**result["bundle"], "target": target}
     meta = {k: v for k, v in result.items() if k != "frame"}
     # (表の出力, 並べる, 群分け, 異常の度合い, 効果, 値段, 需要の結果は
     # infer の結論のまま. 表の出力の件数は数え直しても同じ件数. ランキングの

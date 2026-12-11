@@ -2,9 +2,9 @@ import { classesText, licenseAlert, preprocessText, sha256Problem } from './read
 
 describe('既製のモデルの推論パッケージの文', () => {
   it('種類の名前は多ければ先頭と残りの数にする', () => {
-    expect(classesText(['cat', 'dog'])).toBe('cat, dog')
+    expect(classesText(['cat', 'dog'])).toBe('cat、dog')
     const many = Array.from({ length: 1000 }, (_, i) => `c${i}`)
-    expect(classesText(many)).toBe('c0, c1, c2, c3, c4, c5, c6, c7, c8, c9 ほか 990 種類')
+    expect(classesText(many)).toBe('c0、c1、c2、c3、c4、c5、c6、c7、c8、c9 ほか 990 種類')
   })
 
   it('前処理を大きさ、切り出し、正規化の文にする', () => {

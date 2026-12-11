@@ -13,6 +13,8 @@ import { ErrorBox, FieldError, PageHeader, Spinner } from './common'
 export interface Crumb {
   to: string
   label: string
+  /** リンクの title (言い換えた名前の元の名前など. 無ければ付けない) */
+  title?: string
 }
 
 /**
@@ -26,7 +28,9 @@ export function Crumbs({ items = [] }: { items?: Crumb[] }) {
       {items.map((item) => (
         <Fragment key={item.to}>
           {' / '}
-          <Link to={item.to}>{item.label}</Link>
+          <Link to={item.to} title={item.title}>
+            {item.label}
+          </Link>
         </Fragment>
       ))}
     </>

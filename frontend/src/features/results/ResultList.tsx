@@ -50,6 +50,7 @@ export function ResultList({
           ? result.chain.problem
           : bundleLabel(result.bundle?.name, {
               problem: result.problem_info?.name,
+              target: result.bundle?.target,
               task: result.task,
             })
         return (

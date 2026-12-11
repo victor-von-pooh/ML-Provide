@@ -1,3 +1,4 @@
+import { classList } from './headings'
 import type { ReadyLicense, ReadyPreprocess } from '../api/types'
 
 /** 種類の名前を並べて見せる数 (ImageNet の 1000 などを全ては出さない) */
@@ -9,8 +10,8 @@ export const READY_UNSUPPORTED =
 
 /** 種類の名前の表の要約 (多ければ先頭だけと残りの数) */
 export function classesText(classes: string[], limit = CLASS_PREVIEW): string {
-  if (classes.length <= limit) return classes.join(', ')
-  return `${classes.slice(0, limit).join(', ')} ほか ${(classes.length - limit).toLocaleString()} 種類`
+  if (classes.length <= limit) return classList(classes)
+  return `${classList(classes.slice(0, limit))} ほか ${(classes.length - limit).toLocaleString()} 種類`
 }
 
 /** 前処理の文 (短い辺をそろえ, 真ん中を切り出し, 正規化する) */

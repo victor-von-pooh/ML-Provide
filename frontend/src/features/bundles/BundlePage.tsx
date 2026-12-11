@@ -1,4 +1,4 @@
-import { bundleLabel } from '../../lib/headings'
+import { bundleLabel, monitorLabel } from '../../lib/headings'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Play, Trash2, Undo2 } from 'lucide-react'
 import { useCallback, useState } from 'react'
@@ -718,7 +718,8 @@ function DescriptionView({ description }: { description: Description }) {
           {run.status ?? '状態不明'}
           {run.monitor && run.best_value != null && (
             <>
-              、{run.monitor} {formatNumber(run.best_value)} (エポック {run.best_epoch ?? '-'})
+              、<span title={run.monitor}>{monitorLabel(run.monitor)}</span>{' '}
+              {formatNumber(run.best_value)} (エポック {run.best_epoch ?? '-'})
             </>
           )}
         </Row>

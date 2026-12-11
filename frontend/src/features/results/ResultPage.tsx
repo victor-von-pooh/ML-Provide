@@ -1096,6 +1096,7 @@ export function ResultPage() {
                       : '予測から、行ごとの答えを出した。'
   const bundleName = bundleLabel(data.bundle?.name, {
     problem: data.problem_info?.name,
+    target: data.bundle?.target,
     task: data.task,
   })
   const header = (
@@ -1130,6 +1131,7 @@ export function ResultPage() {
                 ? {
                     to: `/bundles/${data.bundle_id}`,
                     label: bundleName || '推論パッケージ',
+                    title: data.bundle?.name ?? undefined,
                   }
                 : { to: '/results', label: '結果' },
           ]}

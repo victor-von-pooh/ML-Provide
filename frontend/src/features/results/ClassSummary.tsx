@@ -317,6 +317,7 @@ export function ResultSide({
             <Link to={`/bundles/${data.bundle_id}`} title={data.bundle?.name ?? undefined}>
               {bundleLabel(data.bundle?.name, {
                 problem: data.problem_info?.name,
+                target: data.bundle?.target,
                 task: data.task,
               }) || '推論パッケージ'}
             </Link>
@@ -324,6 +325,7 @@ export function ResultSide({
             <span title={data.bundle?.name ?? undefined}>
               {bundleLabel(data.bundle?.name, {
                 problem: data.problem_info?.name,
+                target: data.bundle?.target,
                 task: data.task,
               }) || '-'}
             </span>

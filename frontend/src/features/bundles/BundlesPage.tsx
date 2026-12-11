@@ -1,4 +1,4 @@
-import { bundleLabel } from '../../lib/headings'
+import { bundleNaming, monitorLabel } from '../../lib/headings'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { FlaskConical, FolderInput, ListChecks, Package, PackagePlus, Plus } from 'lucide-react'
 import { useEffect, useState } from 'react'
@@ -391,12 +391,12 @@ export function BundlesPage() {
                     <tbody>
                       {shown.map((bundle) => {
                         const run = bundle.description?.run
-                        const label = bundleLabel(bundle.name, {
+                        const naming = bundleNaming(bundle.name, {
                           target: bundle.description?.target,
                           task: bundle.description?.task,
                         })
                         // 問題の分からない既定の名前は型の名前だけになるので, 登録した日時を添えて見分ける
-                        const plain = label.endsWith('の推論パッケージ')
+                        const plain = naming.form === 'plain'
                         return (
                           <tr key={bundle.id} className="border-b border-line last:border-0">
                             <th scope="row" className="px-4 py-2 text-left font-medium">
@@ -405,7 +405,7 @@ export function BundlesPage() {
                                 className="text-accent-text hover:underline"
                                 title={bundle.name}
                               >
-                                {label}
+                                {naming.text}
                               </Link>
                               {plain && bundle.added_at && (
                                 <span className="ml-2 text-xs font-normal text-ink-3">
@@ -425,9 +425,9 @@ export function BundlesPage() {
                                 </span>
                               )}
                             </td>
-                            <td className="px-4 py-2 text-ink-2">
+                            <td className="px-4 py-2 text-ink-2" title={run?.monitor ?? undefined}>
                               {run?.monitor && run.best_value != null
-                                ? `${run.monitor} ${formatNumber(run.best_value)} (エポック ${run.best_epoch ?? '-'})`
+                                ? `${monitorLabel(run.monitor)} ${formatNumber(run.best_value)} (エポック ${run.best_epoch ?? '-'})`
                                 : '-'}
                             </td>
                           </tr>
