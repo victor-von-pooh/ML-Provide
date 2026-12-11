@@ -22,6 +22,8 @@ export interface SheetInput {
   tried: boolean
   /** 根拠の箇条 */
   reasons: string[]
+  /** 根拠の箇条の上に添える文 (前提を変えて試している間の, どの前提の数かの断り). 無ければ null */
+  reasonsNote?: string | null
   /** 問題の値の前提 */
   premise: PremiseTile[]
   /** 試した前提 (試していなければ null) */
@@ -99,9 +101,9 @@ export function buildSheet(input: SheetInput): string {
   const reasons = [...input.trainingLines, ...input.reasons]
   const reasonList =
     reasons.length > 0
-      ? `<section aria-label="根拠"><h2>根拠</h2><ul>${reasons
-          .map((point) => `<li>${escapeHtml(point)}</li>`)
-          .join('')}</ul></section>`
+      ? `<section aria-label="根拠"><h2>根拠</h2>${
+          input.reasonsNote ? `<p class="tried">${escapeHtml(input.reasonsNote)}</p>` : ''
+        }<ul>${reasons.map((point) => `<li>${escapeHtml(point)}</li>`).join('')}</ul></section>`
       : ''
   const meta = [input.createdAt].filter(Boolean).join(' ')
   const what = input.what ? `<p>${escapeHtml(`決めること: ${input.what}`)}</p>` : ''

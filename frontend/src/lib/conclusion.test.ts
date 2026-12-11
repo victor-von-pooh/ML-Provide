@@ -11,6 +11,7 @@ import {
   reasonPoints,
   TERMS_PARTICLES,
   triedPoints,
+  triedReasonsNote,
 } from './conclusion'
 import shared from './conclusion-cases.json'
 
@@ -235,6 +236,24 @@ describe('triedPoints', () => {
     expect(
       triedPoints(['見逃しと空振りの損は 10。'], '14 日のうち 11 日に傘を持っていく。'),
     ).toEqual(['見逃しと空振りの損は 10。'])
+  })
+})
+
+describe('triedReasonsNote', () => {
+  it('試している間だけ, 判定と箇条が動かす前の前提の数だと断る', () => {
+    expect(triedReasonsNote(false, false)).toBeNull()
+    expect(triedReasonsNote(true, false)).toBe(
+      '判定と下の箇条は、動かす前の前提で数えたもの。試した前提で数え直した数は、結論と「前提を変えて試す」にある。',
+    )
+    // 推論した全体の集計を数え直したときは, それ以外の箇条だと言う
+    expect(triedReasonsNote(true, true)).toBe(
+      '判定と、「推論した全体では」の他の箇条は、動かす前の前提で数えたもの。試した前提で数え直した数は、結論と「前提を変えて試す」にある。',
+    )
+    // 書き出す 1 枚には「前提を変えて試す」が無いので, 断りだけにする
+    expect(triedReasonsNote(true, false, true)).toBe('根拠は、動かす前の前提で数えたもの。')
+    expect(triedReasonsNote(true, true, true)).toBe(
+      '根拠のうち「推論した全体では」の他の箇条は、動かす前の前提で数えたもの。',
+    )
   })
 })
 
