@@ -1,5 +1,6 @@
 import type { Description } from '../api/types'
 import {
+  ORIGIN_LABELS,
   isColumnOutput,
   licenseText,
   maskNames,
@@ -220,5 +221,22 @@ describe('表の出力', () => {
       'x',
       'extra',
     ])
+  })
+})
+
+describe('正解の出どころの名前', () => {
+  it('ML-Found の FORMAT.md の種類の全てに名前がある', () => {
+    const types = [
+      'process',
+      'annotation',
+      'measurement',
+      'synthetic',
+      'environment',
+      'self',
+      'none',
+      'unknown',
+    ]
+    for (const type of types) expect(ORIGIN_LABELS[type], type).toBeTruthy()
+    expect(ORIGIN_LABELS.none).toBe('無い')
   })
 })
