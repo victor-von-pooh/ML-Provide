@@ -102,6 +102,14 @@ NOT_YET_SUMMARY = "推論パッケージはありますが、まだ推論して�
 # 方策パッケージだけがあり, まだ結果が無いときの短い文 (未着手)
 POLICY_NOT_YET = "方策パッケージはありますが、まだ結果がありません。"
 
+# 前の推論パッケージには結果があり, 最後に登録した推論パッケージでは
+# まだ推論していないときの短い文 (古い)
+NEW_NOT_YET = "新しく登録した推論パッケージでは、まだ推論していません。"
+
+# 前の方策パッケージには結果があり, 最後に登録した方策パッケージには
+# まだ結果が無いときの短い文 (古い)
+NEW_POLICY_NOT_YET = "新しく登録した方策パッケージには、まだ結果がありません。"
+
 # 結果の保存場所を読めず, 推論の結果があるかを決められないときの短い文
 UNREADABLE_SUMMARY = (
     "推論の結果の保存先を読めません (権限を確認してください)。"
@@ -520,9 +528,9 @@ def done_step(
         読めず有無を決められなければ None) と, 開くパッケージの画面への
         次の 1 手. 次の 1 手は, 結果が 1 つも無いか, 最後に登録したパッケージにまだ
         結果が無いか, 有無を決められないときに返し, 最後に登録したパッケージに
-        結果があれば None
+        結果があれば None. 推論パッケージがあれば方策パッケージは比べない
     """
-    # 学習し直して登録した推論パッケージで, まだ推論していなければ推論へ案内し,
+    # 学習し直して登録したパッケージで, まだ推論していなければ推論へ案内し,
     # 古いパッケージの結論へは案内しない
     bundles = linked + origin
     try:
@@ -535,6 +543,9 @@ def done_step(
         if found and bundles:
             target_id = str((linked or origin)[-1].get("id"))
             target_done = has_result(request, {target_id}, set())
+        elif found:
+            target_id = str(policies[-1].get("id"))
+            target_done = has_result(request, set(), {target_id})
     except OSError as error:
         LOGGER.warning("結果の保存先を読めません", exc_info=error)
         found, target_done = None, None
@@ -737,14 +748,20 @@ def progress_of(request: Request, problem_id: str) -> dict[str, Any]:
         summary = NOT_YET_SUMMARY if linked or origin else POLICY_NOT_YET
         progress = progress_state("none", summary, step=target)
         return progress
+    # 前のパッケージに結果があっても, 最後に登録したパッケージでまだ推論して
+    # いなければ済みにせず古いにする (前の結果は学習し直す前のモデルの結論.
+    # 戻る段階は, 新しいパッケージを作った学習・評価)
+    if target is not None:
+        summary = NEW_NOT_YET if linked or origin else NEW_POLICY_NOT_YET
+        progress = progress_state("stale", summary, "train", target)
+        return progress
     # 結果があれば最も新しい推論の結果の画面 (結論の画面) へ案内する. 当てに
     # ならないときは文を替える
-    summary = f"推論パッケージが {count} 件あります。"
-    if target is None:
-        ids = {str(entry.get("id")) for entry in linked + origin}
-        summary, target = result_step(
-            request, summary, lambda meta: meta.get("bundle_id") in ids
-        )
+    ids = {str(entry.get("id")) for entry in linked + origin}
+    summary, target = result_step(
+        request, f"推論パッケージが {count} 件あります。",
+        lambda meta: meta.get("bundle_id") in ids
+    )
     progress = progress_state("done", summary, step=target)
 
     return progress
@@ -762,8 +779,10 @@ def chain_progress(
     の段だけ学習していれば none, 学習の結果が古い段だけが残れば stale
     (戻る段階は学習・評価). 段の推論パッケージは, 段をつなぐ画面の既定と
     同じく, 段の学習のプロジェクトの出力先から作ったもの. 全ての段に推論
-    パッケージがあっても, 段をつないだ結果が無ければ none. 結果があれば
-    done で, 次の 1 手は最も新しい結果の画面 (段に分けない問題と同じ)
+    パッケージがあっても, 段をつないだ結果が無ければ none. 前の推論
+    パッケージで段をつないだ結果しか無ければ stale (戻る段階は学習・評価).
+    段の既定の推論パッケージの組で段をつないだ結果があれば done で, 次の
+    1 手は最も新しい結果の画面 (段に分けない問題と同じ)
 
     Parameters
     ----------
@@ -854,7 +873,8 @@ def chain_progress(
         return progress
 
     # 段の既定の推論パッケージの組でまだ推論していなければ, 前の結果が
-    # あっても段をつなぐ画面を案内する (古いモデルの結論へ案内しない)
+    # あっても済みにせず古いにし, 段をつなぐ画面を案内する (古いモデルの
+    # 結論へ案内しない)
     joined = next_step(CHAIN_LABEL, CHAIN_DETAIL, f"/chains/{problem_id}")
     defaults = {
         str(link["id"]): part_choices(entries, link["project"])[1]
@@ -878,7 +898,7 @@ def chain_progress(
         progress = progress_state("none", CHAIN_NOT_YET, step=joined)
         return progress
     if used is False:
-        progress = progress_state("done", CHAIN_UNUSED, step=joined)
+        progress = progress_state("stale", CHAIN_UNUSED, "train", joined)
         return progress
 
     # 段をつないだ結果があれば, 最も新しい結果の画面 (結論の画面) へ

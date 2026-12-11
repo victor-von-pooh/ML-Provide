@@ -694,6 +694,20 @@ def test_done_by_origin_and_policy(
     body = get(client, B).json()
     assert body["state"] == "done" and body["next"] is None
 
+    # 学習し直して方策パッケージを登録すると, 前の方策パッケージに結果が
+    # あっても済みにせず古いにし, 新しい方策パッケージへ案内する
+    newer = make_run(other, str(POLICIES / "box"), "policy", day="2")
+    again = client.post("/api/policies", json={"path": str(newer)})
+    assert again.status_code == 201
+    body = get(client, B).json()
+    assert body["state"] == "stale" and body["back"] == "train"
+    assert body["summary"] == (
+        "新しく登録した方策パッケージには、まだ結果がありません。"
+    )
+    assert body["next"]["path"] == f"/policies/{again.json()['id']}"
+    write_result(tmp_path, "p2", "policy_id", again.json()["id"])
+    assert get(client, B).json()["state"] == "done"
+
 
 def test_done_target(
     client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -787,18 +801,24 @@ def test_done_target(
     monkeypatch.undo()
 
     # 最後に登録した推論パッケージにまだ結果が無ければ, 前の推論パッケージ
-    # の結果があれば済みのまま, 最後に登録した推論パッケージで推論するよう
-    # 案内する
+    # に結果があっても済みにせず古いにし, 最後に登録した推論パッケージで
+    # 推論するよう案内する
     write_result(tmp_path, "r1", "bundle_id", first, amount_result(0.5))
     body = get(client, A).json()
-    assert body["state"] == "done"
+    assert body["state"] == "stale" and body["back"] == "train"
+    assert body["summary"] == (
+        "新しく登録した推論パッケージでは、まだ推論していません。"
+    )
+    assert body["next"]["label"] == "推論する"
     assert body["next"]["path"] == f"/bundles/{linked}"
 
     # 最後に登録した推論パッケージに結果があれば, 最も新しい結果の結論の
     # 画面へ案内する (出どころだけの推論パッケージの結果でも)
     write_result(tmp_path, "r2", "bundle_id", linked, amount_result(0.5))
     write_result(tmp_path, "r3", "bundle_id", first, amount_result(0.5))
-    assert get(client, A).json()["next"]["path"] == "/results/r3"
+    body = get(client, A).json()
+    assert body["state"] == "done"
+    assert body["next"]["path"] == "/results/r3"
 
 
 # 黄の分類の数 (12 行で 8 回, いつも no で 7 回)
@@ -1536,10 +1556,14 @@ def test_auto_register_fresh(
     rows = {row["id"]: row for row in client.get("/api/bundles").json()}
     assert rows[fresh]["problem_id"] == A
     body = get(client, A).json()
-    assert body["state"] == "done"
+    assert body["state"] == "stale" and body["back"] == "train"
+    assert body["summary"] == (
+        "新しく登録した推論パッケージでは、まだ推論していません。"
+    )
     assert body["next"]["path"] == f"/bundles/{fresh}"
 
     # 自動で登録した推論パッケージを外しても, 同じ実験は登録し直さない
+    # (前の推論パッケージが最後に登録したものに戻り, その結果で済み)
     assert client.delete(f"/api/bundles/{fresh}").status_code in (200, 204)
     assert get(client, A).json()["state"] == "done"
     assert auto(client, A).json()["created"] is False
@@ -1553,7 +1577,9 @@ def test_auto_register_fresh(
         "path": str(middle), "problem": A
     })
     assert response.status_code == 201, response.text
-    assert get(client, A).json()["state"] == "done"
+    body = get(client, A).json()
+    assert body["summary"] != FRESH_SUMMARY
+    assert body["next"]["path"] == f"/bundles/{response.json()['id']}"
     assert auto(client, A).json()["created"] is False
 
 
