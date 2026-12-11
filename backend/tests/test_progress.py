@@ -830,12 +830,12 @@ UNCLEAR_ROW = {
 
 def amount_result(value: float) -> dict[str, Any]:
     """
-    正解の列と比べたずれの平均を持つ, 量の結果の記録の値を返す関数
+    正解の列と比べた MAE を持つ, 量の結果の記録の値を返す関数
 
     Parameters
     ----------
     value: float
-        ずれの平均 (基準の 1.0 以上なら当てにならない)
+        MAE (基準の 1.0 以上なら当てにならない)
 
     Returns
     ----------

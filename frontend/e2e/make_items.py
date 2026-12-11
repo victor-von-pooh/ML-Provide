@@ -157,7 +157,7 @@ def cloud_batch(dataset: Path) -> tuple[torch.Tensor, torch.Tensor]:
 
 def chamfer_loss(predicted: torch.Tensor, target: torch.Tensor) -> Any:
     """
-    2 乗の距離の Chamfer の loss を返す関数
+    2 乗の距離の Chamfer loss を返す関数
 
     Parameters
     ----------

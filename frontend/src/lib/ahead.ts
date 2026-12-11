@@ -102,7 +102,7 @@ function twoText(value: number): string {
 
 /**
  * 4 つに分けられないときの答え合わせの文 (どの列を何日後と比べたか, 比べた数,
- * 分類は当たった数と accuracy, 量はずれの平均)
+ * 分類は当たった数と accuracy, 量は MAE)
  */
 export function checkText(
   result: Pick<Result, 'check' | 'ahead' | 'problem_terms'>,
@@ -120,7 +120,7 @@ export function checkText(
     const right = Math.round(check.value * check.rows)
     return `${head} ${formatCount(check.rows)} ${unit}のうち、${formatCount(right)} ${unit}が当たり (${formatPercent(check.value)})。`
   }
-  return `${head} ${formatCount(check.rows)} ${unit}で、ずれの平均は ${twoText(check.value)}。`
+  return `${head} ${formatCount(check.rows)} ${unit}で、MAE は ${twoText(check.value)}。`
 }
 
 /** 比べなかった他の正解の列の 1 文 (無ければ null) */

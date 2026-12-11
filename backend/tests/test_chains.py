@@ -805,7 +805,7 @@ def write_chain_result(
     problem_id: Optional[str]
         段をつないだ問題の識別子 (None なら単独で使った結果)
     value: Optional[float]
-        正解の列と比べたずれの平均 (基準の 1.0 以上なら当てにならない.
+        正解の列と比べた MAE (基準の 1.0 以上なら当てにならない.
         None なら要約を作れない結果)
 
     Returns
@@ -1553,7 +1553,7 @@ def test_single_answer_check(
     assert view["ahead_tally"]["rows"] == 7
     assert view["ahead_tally"]["pending"] == 3
     assert view["check"]["rows"] == 7
-    assert "rain を 3 日後の実際の値と比べた 7 件で、ずれの平均は" in (
+    assert "rain を 3 日後の実際の値と比べた 7 件で、MAE は" in (
         view["brief"]["reason"]
     )
 

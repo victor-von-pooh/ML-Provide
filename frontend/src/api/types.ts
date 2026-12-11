@@ -302,7 +302,7 @@ export interface OrderRows {
 export interface PriceEvaluation {
   rows: number
   products: number
-  /** 記録の値段での売れた数の予測の MAE と二乗平均平方根誤差 */
+  /** 記録の値段での売れた数の予測の MAE と RMSE */
   mae: number
   rmse: number
   /** 弾力性の平均 (%. 数えた行が無ければ null) */

@@ -13,7 +13,7 @@ import { formatCount } from '../../lib/format'
 /**
  * 先の日の答え合わせ. 振り分ける型の分類は, 行動して当たり, 行動せずに当たり, 見逃し,
  * 空振り, まだ分からないの 5 つの数を行動の言葉で並べる. それ以外は, どの列を何日後の
- * 実際の値と比べたかと, accuracy かずれの平均を出す. 段をつないだ結果は最終の答えの
+ * 実際の値と比べたかと, accuracy か MAE を出す. 段をつないだ結果は最終の答えの
  * カードの中 (`framed` が偽), 単独の結果はカードで出す
  */
 export function AheadCheck({ result, framed = false }: { result: Result; framed?: boolean }) {

@@ -208,7 +208,7 @@ const MONITOR_METRICS: Record<string, string> = {
   loss: 'loss',
   accuracy: 'accuracy',
   mae: 'MAE',
-  rmse: '二乗平均平方根誤差',
+  rmse: 'RMSE',
 }
 
 /**

@@ -156,7 +156,7 @@ export function DemandEvaluationsView({
         </tbody>
       </table>
       <p className="mt-2 text-xs text-ink-3">
-        需要の誤差は予測期間の販売数の合計と 0.5 の分位点の MAE (mae) で、pinball loss
+        需要の誤差は予測期間の販売数の合計と 0.5 の分位点の MAE で、pinball loss
         は学んだ全ての水準の分位点の外れの重み付きの平均。どちらも小さいほど良い。損は実験の分割の実際の販売数で数えた損の和で、比が
         1 より小さいほど前の期間と同じ数の発注より損が小さい。
       </p>
