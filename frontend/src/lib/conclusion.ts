@@ -76,25 +76,35 @@ export function triedPoints(points: string[], total: string | null): string[] {
 }
 
 /**
- * 前提を変えて試している間に, 理由の箇条の上に添える文. 判定と箇条はバックエンドが動かす前の前提で
- * 数えたもので, 試した前提では数え直さない (判定に使う損は前提ごとに物差しが替わり, 前提どうしで
- * 比べられないため). 結論と「前提を変えて試す」の数と食い違って見えないよう, どの前提の数かを言う
+ * 前提を変えて試している間に, 理由の箇条の上に添える文. 結論のカードの判定の印 (「この結果: 注意」
+ * など) と箇条はバックエンドが動かす前の前提で数えたもので, 試した前提では数え直さない (判定に使う
+ * 損は前提ごとに物差しが替わり, 前提どうしで比べられないため). 結論と「前提を変えて試す」の数と
+ * 食い違って見えないよう, どの前提の数かを言う. 画面に「判定」という見出しは無いので, 印は画面に
+ * 出ている文字で指す
  *
  * @param tried - 前提を変えて試しているか
  * @param replacedFirst - 先頭の箇条 (推論した全体の集計) を試した決め方で数え直したか
  * @param sheet - 書き出す 1 枚に添える文か (1 枚には「前提を変えて試す」のカードが無い)
+ * @param badge - 結論のカードの判定の印の文字 (例: この結果: 注意. 印が無ければ null)
  * @returns 添える文 (試していなければ null)
  */
 export function triedReasonsNote(
   tried: boolean,
   replacedFirst: boolean,
   sheet = false,
+  badge: string | null = null,
 ): string | null {
   if (!tried) return null
   const head = TOTAL_HEAD.replace(/、$/, '')
   if (sheet)
     return `${replacedFirst ? `根拠のうち「${head}」以外の箇条` : '根拠'}は、動かす前の前提で数えたもの。`
-  const which = replacedFirst ? `判定と、「${head}」以外の箇条` : '判定と下の箇条'
+  // 印が無ければ箇条だけを言う
+  const mark = badge ? `結論の「${badge}」の印` : null
+  const which = replacedFirst
+    ? `${mark ? `${mark}と、` : ''}「${head}」以外の箇条`
+    : mark
+      ? `${mark}と下の箇条`
+      : '下の箇条'
   return `${which}は、動かす前の前提で数えたもの。試した前提で数え直した数は、結論と「前提を変えて試す」に出ている。`
 }
 

@@ -240,14 +240,19 @@ describe('triedPoints', () => {
 })
 
 describe('triedReasonsNote', () => {
-  it('試している間だけ, 判定と箇条が動かす前の前提の数だと断る', () => {
-    expect(triedReasonsNote(false, false)).toBeNull()
-    expect(triedReasonsNote(true, false)).toBe(
-      '判定と下の箇条は、動かす前の前提で数えたもの。試した前提で数え直した数は、結論と「前提を変えて試す」に出ている。',
+  it('試している間だけ, 判定の印と箇条が動かす前の前提の数だと, 画面の文字で断る', () => {
+    expect(triedReasonsNote(false, false, false, 'この結果: 注意')).toBeNull()
+    expect(triedReasonsNote(true, false, false, 'この結果: 注意')).toBe(
+      '結論の「この結果: 注意」の印と下の箇条は、動かす前の前提で数えたもの。試した前提で数え直した数は、結論と「前提を変えて試す」に出ている。',
     )
     // 推論した全体の集計を数え直したときは, それ以外の箇条だと言う
-    expect(triedReasonsNote(true, true)).toBe(
-      '判定と、「推論した全体では」以外の箇条は、動かす前の前提で数えたもの。試した前提で数え直した数は、結論と「前提を変えて試す」に出ている。',
+    expect(triedReasonsNote(true, true, false, 'この結果: 注意')).toBe(
+      '結論の「この結果: 注意」の印と、「推論した全体では」以外の箇条は、動かす前の前提で数えたもの。試した前提で数え直した数は、結論と「前提を変えて試す」に出ている。',
+    )
+    // 画面に無い「判定」の語は使わない. 印が無ければ箇条だけを言う
+    expect(triedReasonsNote(true, true, false, 'この結果: 良い')).not.toContain('判定')
+    expect(triedReasonsNote(true, false)).toBe(
+      '下の箇条は、動かす前の前提で数えたもの。試した前提で数え直した数は、結論と「前提を変えて試す」に出ている。',
     )
     // 書き出す 1 枚には「前提を変えて試す」が無いので, 断りだけにする
     expect(triedReasonsNote(true, false, true)).toBe('根拠は、動かす前の前提で数えたもの。')

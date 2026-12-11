@@ -1330,10 +1330,15 @@ export function ResultPage() {
         tried && latest ? conclusionSentence(tried, null, data.problem_terms) : null,
       )
     : []
-  // 試している間は, 判定と箇条がどの前提の数かを箇条の上で断る (先頭の集計だけは数え直している)
+  // 試している間は, 判定の印と箇条がどの前提の数かを箇条の上で断る (先頭の集計だけは数え直している)
   // triedPoints は数え直したときだけ先頭の箇条を替えるので, 先頭が元と違えば数え直している
   const replacedFirst = reasons[0] !== basePoints[0]
-  const reasonsNote = triedReasonsNote(tried !== null, replacedFirst)
+  const reasonsNote = triedReasonsNote(
+    tried !== null,
+    replacedFirst,
+    false,
+    brief ? VERDICT_BADGES[brief.verdict].text : null,
+  )
   const note = multi
     ? '列ごとの予測は「詳しく」の表にある。'
     : latest
