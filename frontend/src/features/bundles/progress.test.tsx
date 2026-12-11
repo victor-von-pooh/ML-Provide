@@ -544,6 +544,20 @@ describe('段階の物が変わったときの onProgressChange', () => {
     await waitFor(() => expect(A.progress).toHaveBeenCalled())
     await act(async () => {})
     expect(A.autoRegister).toHaveBeenCalledTimes(2)
+    // 新しく登録したパッケージでまだ推論していない stale (行き先がパッケージの画面) でも
+    // 呼ばない
+    cleanup()
+    A.progress.mockClear()
+    A.progress.mockResolvedValue({
+      state: 'stale',
+      summary: '新しく登録した推論パッケージでは、まだ推論していません。',
+      back: 'train',
+      next: { label: '推論する', detail: '', path: '/bundles/b1' },
+    })
+    renderIn(<BundlesPage />, '/', '/', 'aaaa')
+    await waitFor(() => expect(A.progress).toHaveBeenCalled())
+    await act(async () => {})
+    expect(A.autoRegister).toHaveBeenCalledTimes(2)
   })
 
   it('段に分けた問題では、自動で登録した後に段をつなぐ画面へ移る', async () => {

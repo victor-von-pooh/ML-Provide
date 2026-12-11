@@ -1832,9 +1832,10 @@ def test_chain_fresh_experiment(
     assert selected["天気"] == chosen["天気"]
     assert selected["傘"] == body["bundle"]["id"]
 
-    # 新しい推論パッケージで推論するまでは, 段をつなぐ画面へ案内する
+    # 新しい推論パッケージで推論するまでは, 前の結果があっても済みにせず
+    # 古いにし, 段をつなぐ画面へ案内する
     body = progress()
-    assert body["state"] == "done"
+    assert body["state"] == "stale" and body["back"] == "train"
     assert body["summary"] == (
         "新しい推論パッケージで、まだ段をつないで推論していません。"
     )
@@ -1848,7 +1849,9 @@ def test_chain_fresh_experiment(
         "bundles": selected, "source": str(source),
     })
     assert second.status_code == 201, second.text
-    assert progress()["next"]["path"] == f"/results/{second.json()['id']}"
+    body = progress()
+    assert body["state"] == "done"
+    assert body["next"]["path"] == f"/results/{second.json()['id']}"
 
     # 登録した後に前の推論パッケージを選び直して推論した結果も, 利用者が
     # 選んだものとして結論を指す

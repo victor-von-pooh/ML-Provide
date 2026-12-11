@@ -184,12 +184,17 @@ export function BundlesPage() {
     },
   })
   const { mutate: tryRegister } = autoRegister
-  // 推論パッケージがあって結果の無い none (行き先がパッケージか段をつなぐ画面) は試さない.
-  // ユーザーが登録したパッケージがあるのに, 別の実験のパッケージを重ねて登録しないため. 段の
-  // 学習が残る none と stale (次にすることが無い) も試さない. 学習した段だけを登録して段を
-  // つなぐ画面へ移っても, 残る段が無いので推論できないため
+  // 推論パッケージがあって結果の無い none と, 最後に登録したパッケージで推論していない stale
+  // (どちらも行き先がパッケージか段をつなぐ画面) は試さない. ユーザーが登録したパッケージが
+  // あるのに, 別の実験のパッケージを重ねて登録しないため. 段の学習が残る none と stale (次に
+  // することが無い) も試さない. 学習した段だけを登録して段をつなぐ画面へ移っても, 残る段が
+  // 無いので推論できないため
   const step = progress.data?.next
-  const fresh = progressState === 'stale' && progress.data?.back === 'train' && step !== null
+  const fresh =
+    progressState === 'stale' &&
+    progress.data?.back === 'train' &&
+    step !== null &&
+    step?.path == null
   const unregistered = progressState === 'none' && step !== null && step?.path == null
   useEffect(() => {
     if (project === null) return
