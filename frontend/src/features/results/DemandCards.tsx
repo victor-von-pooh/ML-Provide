@@ -127,7 +127,7 @@ export function DemandEvaluationsView({
             <Heading>分割</Heading>
             <Heading right>行</Heading>
             <Heading right>商品</Heading>
-            <Heading right>需要の誤差 (mae)</Heading>
+            <Heading right>需要の MAE</Heading>
             <Heading right>pinball loss</Heading>
             <Heading right>発注の数の損</Heading>
             <Heading right>前の期間と同じ数の損</Heading>

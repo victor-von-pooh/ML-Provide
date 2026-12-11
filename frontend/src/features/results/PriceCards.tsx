@@ -124,8 +124,8 @@ export function PriceEvaluationsView({
             <Heading>分割</Heading>
             <Heading right>行</Heading>
             <Heading right>商品</Heading>
-            <Heading right>販売数の誤差 (mae)</Heading>
-            <Heading right>rmse</Heading>
+            <Heading right>販売数の MAE</Heading>
+            <Heading right>RMSE</Heading>
             <Heading right>弾力性の平均</Heading>
             <Heading right>選んだ値段の利益</Heading>
             <Heading right>今の値段の利益</Heading>
