@@ -1,4 +1,7 @@
 import type { Result } from '../api/types'
+import { laterText } from './ahead'
+import { partHeading } from './chain'
+import { actionCellText } from './conclusion'
 
 // 画面に出す日本語の名前 (設計の「画面に出す名前」). 変えるのは画面の表示だけで, 列のキー, CSV の列名,
 // API の値は変えない
@@ -74,6 +77,114 @@ export function predictionHeadings(options: {
     // 量を決める意思決定の行動の列は, 足す量の数
     ...(options.decisionType === 'quantity' ? { action: '足す量' } : {}),
   }
+}
+
+/** 意思決定で, 行ごとの行動を真偽で決める型 (振り分けと選ぶ型. 量を決める型は足す量) */
+const ACTING_TYPES = new Set(['triage', 'select'])
+
+/**
+ * 振り分けの 2 つの種類を, 問題の行動の言葉で言う (例: 1 は「傘を持っていく必要がある」,
+ * 0 は「傘を持っていく必要が無い」). 結論のカードの「傘を持っていく必要がある確率」と同じ言葉
+ *
+ * @param result - 結果 (種類, 意思決定, 問題の言葉)
+ * @returns 種類から言い方への対応 (振り分けでないか, 言葉や陽性の種類が無ければ null)
+ */
+export function classPhrases(
+  result: Pick<Result, 'classes' | 'decision' | 'problem_terms'>,
+): Record<string, string> | null {
+  const rules = result.decision?.decision
+  const verb = result.problem_terms?.verb?.trim()
+  const negative = result.problem_terms?.negative?.trim()
+  const classes = result.classes ?? []
+  const positive = rules?.positive
+  if (
+    rules?.type !== 'triage' ||
+    !verb ||
+    !negative ||
+    classes.length !== 2 ||
+    positive === null ||
+    positive === undefined ||
+    !classes.includes(String(positive))
+  ) {
+    return null
+  }
+  return Object.fromEntries(
+    classes.map((name) => [
+      name,
+      name === String(positive) ? `${verb}必要がある` : `${verb}必要が無い`,
+    ]),
+  )
+}
+
+/**
+ * 予測と判断の表で, 結果ごとに変わる列の見出し. 種類ごとの確率 (p:種類), 予測の対象日
+ * (target_time), 答え合わせの実際の値 (actual). 判断と行動の列の見出しは変えず, 違いは
+ * actionColumnsNote の文で言う (ML-Studio の通しのテストが見出しで列を探すため)
+ *
+ * @param result - 結果
+ * @param columns - 表の列
+ * @returns 列のキーから見出しへの対応 (ユーザーのデータの列は呼ぶ側で除く)
+ */
+export function resultHeadings(result: Result, columns: string[]): Record<string, string> {
+  const phrases = classPhrases(result)
+  const ahead = result.ahead
+  const headings: Record<string, string> = {}
+  for (const name of columns) {
+    if (name.startsWith('p:')) {
+      const label = name.slice('p:'.length)
+      const phrase = phrases?.[label]
+      // 数の種類は「クラス 1 の確率」, それ以外は名前の切れ目が分かるようにカギ括弧で囲む
+      headings[name] = phrase
+        ? `${phrase}確率`
+        : /^-?[0-9.]+$/.test(label)
+          ? `クラス ${label} の確率`
+          : `クラス「${label}」の確率`
+    } else if (name === 'target_time') {
+      headings[name] = partHeading(name, ahead ? laterText(ahead.horizon, ahead.freq) : null)
+    } else if (name === 'actual') {
+      headings[name] = '実際'
+    }
+  }
+  return headings
+}
+
+/**
+ * 意思決定の「行動」が何を比べて決めたか (振り分けは見逃しと空振りの損, 選ぶ型は当たりの価値と費用).
+ * 効果を確率の差で渡した選ぶ型 (uplift) は, 行動が確率の高いクラスと結び付かないので null
+ *
+ * @param result - 結果 (意思決定)
+ * @returns 比べたものの言い方 (振り分けと選ぶ型でなければ null)
+ */
+export function actionBasis(result: Pick<Result, 'decision'>): string | null {
+  const rules = result.decision?.decision
+  if (!rules || !ACTING_TYPES.has(rules.type)) return null
+  if (rules.type === 'triage') return '見逃しと空振りの損'
+  return rules.effect_kind === 'uplift' ? null : '当たりの価値と費用'
+}
+
+/**
+ * 意思決定のある結果の, 予測と判断の表の上に出す文. 行ごとに「予測」「判断」「行動」が食い違って見え,
+ * どれを信じればよいか迷うので, 見る列 (結論と同じ決め方の「行動」) を言い切り, 確率が低くても
+ * 行動する理由を言う. 振り分けと選ぶ型だけで, 他 (効果を確率の差で渡した選ぶ型も) は null
+ *
+ * @param result - 結果 (意思決定と問題の言葉)
+ * @returns 表の上に出す文
+ */
+export function actionColumnsNote(
+  result: Pick<Result, 'decision' | 'problem_terms'>,
+): string | null {
+  const compared = actionBasis(result)
+  const type = result.decision?.decision.type
+  if (!compared) return null
+  // 行動する行の「行動」の列の文字 (問題の言葉が無ければ表と同じく値のまま)
+  const acting = actionCellText(true, type, result.problem_terms) ?? 'True'
+  const large = type === 'triage' ? '見逃しの損' : '当たりの価値'
+  return [
+    '迷ったら、上の結論と同じ決め方の「行動」の列を見る。',
+    `「行動」は${compared}を比べて決めるので、確率が低くても${large}が大きければ「${acting}」になる。`,
+    '「予測」は確率が最も高いクラスで、「判断」は「結論の決め方」の欄で決めた答え。',
+    `「予測」と「判断」は${compared}を比べないので、「行動」と違う行がある。`,
+  ].join('')
 }
 
 /** ML-Inference が, アプリが足す列と同じ名前の入力の列に付ける印 */

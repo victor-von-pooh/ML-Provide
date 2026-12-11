@@ -1,11 +1,16 @@
+import type { Result } from '../api/types'
 import {
+  actionBasis,
+  actionColumnsNote,
   bundleLabel,
   bundleNaming,
   classList,
+  classPhrases,
   defaultKind,
   inputColumns,
   monitorLabel,
   predictionHeadings,
+  resultHeadings,
 } from './headings'
 
 describe('画面に出す名前', () => {
@@ -114,5 +119,86 @@ describe('ユーザーが入れたデータの列', () => {
         columns: ['status (入力)', 'status', 'prediction'],
       }),
     ).toEqual(new Set(['memo', 'member_id', 'status (入力)']))
+  })
+})
+
+describe('結果ごとに変わる列の見出し', () => {
+  // 傘の課題 (3 日後に雨が降るかの振り分け)
+  const umbrella = {
+    classes: ['0', '1'],
+    decision: {
+      decision: { type: 'triage', positive: '1', miss_cost: 5, false_alarm_cost: 1 },
+      summary: { rows: 3, acting: 1 },
+      sentences: [],
+      notes: [],
+    },
+    problem_terms: { verb: '傘を持っていく', negative: '傘を持っていかない' },
+    ahead: { horizon: 3, part: null, time: 'date', freq: 'D' },
+  } as unknown as Result
+  const columns = ['date', 'p:0', 'p:1', 'target_time', 'actual', 'decision', 'action']
+
+  it('振り分けの確率の列は結論のカードと同じ行動の言葉で, 対象日と実際の値も日本語にする', () => {
+    const headings = resultHeadings(umbrella, columns)
+    expect(headings['p:1']).toBe('傘を持っていく必要がある確率')
+    expect(headings['p:0']).toBe('傘を持っていく必要が無い確率')
+    expect(headings.target_time).toBe('予測の対象日 (各行の 3 日後)')
+    expect(headings.actual).toBe('実際')
+    expect(headings.date).toBeUndefined()
+    // 判断と行動の見出しは変えない (違いは表の上の文で言う)
+    expect(headings.decision).toBeUndefined()
+    expect(headings.action).toBeUndefined()
+    expect(classPhrases(umbrella)).toEqual({
+      '0': '傘を持っていく必要が無い',
+      '1': '傘を持っていく必要がある',
+    })
+  })
+
+  it('意思決定が無ければ確率の列はクラスの名前で, 判断と行動の見出しは変えない', () => {
+    const plain = { classes: ['残る', '解約'] } as unknown as Result
+    const headings = resultHeadings(plain, ['p:残る', 'p:2', 'target_time'])
+    expect(headings['p:残る']).toBe('クラス「残る」の確率')
+    expect(headings['p:2']).toBe('クラス 2 の確率')
+    expect(headings.target_time).toBe('予測の対象日')
+    expect(headings.decision).toBeUndefined()
+    expect(classPhrases(plain)).toBeNull()
+    expect(actionColumnsNote(plain)).toBeNull()
+  })
+
+  it('意思決定のある結果は, 見る列を言い切り, 確率が低くても行動する理由を課題の言葉で言う', () => {
+    expect(actionColumnsNote(umbrella)).toBe(
+      '迷ったら、上の結論と同じ決め方の「行動」の列を見る。「行動」は見逃しと空振りの損を比べて決めるので、確率が低くても見逃しの損が大きければ「傘を持っていく」になる。「予測」は確率が最も高いクラスで、「判断」は「結論の決め方」の欄で決めた答え。「予測」と「判断」は見逃しと空振りの損を比べないので、「行動」と違う行がある。',
+    )
+    // 選ぶ型は当たりの価値と費用で言う
+    const chosen = {
+      decision: {
+        decision: { type: 'select', positive: '解約', value: 100, cost: 10 },
+        summary: { rows: 3, acting: 1 },
+        sentences: [],
+        notes: [],
+      },
+      problem_terms: { verb: '連絡する', negative: '連絡しない' },
+    } as unknown as Result
+    expect(actionColumnsNote(chosen)).toContain(
+      '「行動」は当たりの価値と費用を比べて決めるので、確率が低くても当たりの価値が大きければ「連絡する」になる。',
+    )
+    // 効果を確率の差で渡した選ぶ型は, 予測が確率の高いクラスと結び付かないので出さない
+    const uplift = {
+      decision: {
+        ...chosen.decision,
+        decision: { ...chosen.decision!.decision, effect_kind: 'uplift' },
+      },
+    } as unknown as Result
+    expect(actionColumnsNote(uplift)).toBeNull()
+    expect(actionBasis(uplift)).toBeNull()
+    // 量を決める型は行動が足す量なので出さない
+    const quantity = {
+      decision: {
+        decision: { type: 'quantity', under_cost: 3, over_cost: 1 },
+        summary: { rows: 3, acting: 1 },
+        sentences: [],
+        notes: [],
+      },
+    } as unknown as Result
+    expect(actionColumnsNote(quantity)).toBeNull()
   })
 })
