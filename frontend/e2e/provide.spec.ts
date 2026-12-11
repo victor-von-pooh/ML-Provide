@@ -640,7 +640,7 @@ test('判定が赤の実験は, 実験の一覧で判定と「承知の上で登
   const row = table.getByRole('row').filter({ hasText: 'sales/2026-01-01/09-00-00' })
   await expect(row).toContainText('比べる相手を明らかに下回りました')
   await expect(row).toContainText(
-    'テスト用の 12 行で正解率 41.7% (5/12)。同じ 12 行で、いつも「no」と答えるだけで 75.0% 当たります。',
+    'テスト用の 12 行で、accuracy は 41.7% (5/12) でした。同じ 12 行で、いつも「no」と答えるだけで 75.0% 当たります。',
   )
   await expect(row).toContainText('この差が偶然で起きる見込み: 50 回に 1 回ほど')
   await expect(
@@ -667,7 +667,7 @@ test('判定が赤の実験の推論パッケージを場所で登録すると�
   const dialog = page.getByRole('dialog', { name: '推論パッケージを場所で登録' })
   await expect(dialog).toContainText('比べる相手を明らかに下回りました')
   await expect(dialog).toContainText(
-    'テスト用の 12 行で正解率 41.7% (5/12)。同じ 12 行で、いつも「no」と答えるだけで 75.0% 当たります。',
+    'テスト用の 12 行で、accuracy は 41.7% (5/12) でした。同じ 12 行で、いつも「no」と答えるだけで 75.0% 当たります。',
   )
   await expect(dialog).toContainText('この差が偶然で起きる見込み: 50 回に 1 回ほど')
   await expect(dialog.getByRole('button', { name: '登録', exact: true })).toHaveCount(0)
@@ -730,7 +730,7 @@ test('判定が赤の実験の推論パッケージの推論の結果は, 結論
     const held = page.getByRole('region', { name: '結論はまだ出していません' })
     await expect(held).toContainText('比べる相手を明らかに下回りました')
     await expect(held).toContainText(
-      'テスト用の 12 行で正解率 41.7% (5/12)。同じ 12 行で、いつも「no」と答えるだけで 75.0% 当たります。',
+      'テスト用の 12 行で、accuracy は 41.7% (5/12) でした。同じ 12 行で、いつも「no」と答えるだけで 75.0% 当たります。',
     )
     await expect(held).toContainText('この差が偶然で起きる見込み: 50 回に 1 回ほど')
     await expect(page.getByRole('region', { name: '要約' })).toHaveCount(0)
@@ -743,7 +743,7 @@ test('判定が赤の実験の推論パッケージの推論の結果は, 結論
     await expect(conclusion).toBeVisible()
     await expect(conclusion.locator('[data-verdict]')).toHaveAttribute('data-verdict', 'unreliable')
     await expect(page.getByRole('region', { name: 'なぜ当てにできないか' })).toContainText(
-      '学習のときの評価 (学習に使っていない行): テスト用の 12 行で正解率 41.7% (5/12)。',
+      '学習のときの評価 (学習に使っていない行): テスト用の 12 行で、accuracy は 41.7% (5/12) でした。',
     )
     await expect(page.getByRole('complementary', { name: 'この結果の補足' })).toContainText(
       '学習の評価: 失敗',
