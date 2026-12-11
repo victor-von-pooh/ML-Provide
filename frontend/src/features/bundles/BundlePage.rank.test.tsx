@@ -5,7 +5,7 @@ import { MemoryRouter, Route, Routes } from 'react-router'
 import type { Bundle } from '../../api/types'
 import { BundlePage } from './BundlePage'
 
-// 利用者 4 人と品物 6 件のランキングの一式 (describe_bundle の値)
+// ユーザー 4 人と品物 6 件のランキングの推論パッケージ (describe_bundle の値)
 const shop: Bundle = {
   id: 's1',
   name: 'shop',
@@ -75,7 +75,7 @@ vi.mock('../../api/client', async () =>
   }),
 )
 
-/** 一覧から開いた一式の画面を描く */
+/** 一覧から開いた推論パッケージの画面を描く */
 function show() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   client.setQueryData(['bundles'], [shop])
@@ -107,7 +107,7 @@ describe('ランキングの推論パッケージの画面', () => {
     expect(screen.getByText(/qty が 0 より大きい行を反応とする。/)).toBeInTheDocument()
     expect(screen.queryByText('モデルの入力')).not.toBeInTheDocument()
     expect(screen.queryByText('読み込み')).not.toBeInTheDocument()
-    // 件数の既定は一式の rank.k
+    // 件数の既定は推論パッケージの rank.k
     expect(screen.getByLabelText(/^並べる件数 K/)).toHaveValue(3)
     expect(
       screen.getByText(/数や種類を予測する推論パッケージで使うため、ここでは使えない/),

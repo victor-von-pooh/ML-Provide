@@ -5,7 +5,7 @@ import { MemoryRouter, Route, Routes } from 'react-router'
 import type { Result, Rows } from '../../api/types'
 import { ResultPage } from './ResultPage'
 
-// 遠さの上限を持つ群分けの一式 (バージョン 16) で 3 行を 2 つの群に割り当て, 群 1 の 1 行が遠い結果
+// 遠さの上限を持つ群分けの推論パッケージ (バージョン 16) で 3 行を 2 つの群に割り当て, 群 1 の 1 行が遠い結果
 const groups = [
   { group: 0, rows: 2, share: 2 / 3, stability: 0.9, spend: 1010 },
   { group: 1, rows: 1, share: 1 / 3, stability: 0.92, spend: 90000 },

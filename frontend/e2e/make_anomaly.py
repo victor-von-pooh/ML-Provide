@@ -1,12 +1,12 @@
 """
-画面の E2E テスト用に, 異常の検知の実験と, 異常の度合いの一式 (バージョン 11)
+画面の E2E テスト用に, 異常の検知の実験と, 異常の度合いの推論パッケージ (バージョン 11)
 と, 度合いを出す新しい行の表を作る
 
 ML-Quest の異常の検知の骨組みが実験に書く成果物と同じ形で, 学習用の正常の
 行の中心と精度行列 (距離に基づく度合いの決め方. anomaly_scorer.json), 当て
 はめた値を含む前処理のレシピ (anomaly_recipe.yaml), 行ごとの度合いの表
 (anomaly_scores.csv), 検証用の上位 K 件の評価 (evaluations/anomaly_valid.json)
-を置き, ML-Inference の make_anomaly_bundle で一式を作る. 表は 3 つの列が
+を置き, ML-Inference の make_anomaly_bundle で推論パッケージを作る. 表は 3 つの列が
 連れ立って動くセンサの行と, 振動だけ外れた少しの異常の行
 """
 
@@ -155,19 +155,19 @@ def write_anomaly_run(root: Path, raw: Path) -> Path:
 
 def main(work: Path) -> None:
     """
-    異常の検知の実験と異常の度合いの一式を作り, 度合いを出す新しい行の表を
+    異常の検知の実験と異常の度合いの推論パッケージを作り, 度合いを出す新しい行の表を
     書く関数
 
     Parameters
     ----------
     work: Path
-        作業のディレクトリ (bundle に一式, readings.csv に新しい行)
+        作業のディレクトリ (bundle に推論パッケージ, readings.csv に新しい行)
 
     Returns
     ----------
     None
     """
-    # 学習の元の表, 実験, 元の表で度合いを確かめた一式
+    # 学習の元の表, 実験, 元の表で度合いを確かめた推論パッケージ
     work.mkdir(parents=True, exist_ok=True)
     raw = work / "train.csv"
     sensor_rows().to_csv(raw, index=False)

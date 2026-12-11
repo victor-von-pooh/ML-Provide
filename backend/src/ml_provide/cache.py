@@ -1,8 +1,8 @@
 """
-読み込んだ推論の一式と, その説明を覚えて使い回す仕組み
+読み込んだ推論パッケージと, その説明をキャッシュして使い回す仕組み
 
-組み立てたモデルを持つ一式 (推論に使う) と, 一覧のための説明を分けて
-覚える. 一覧を開いても, 推論に使うモデルを追い出さない
+組み立てたモデルを持つ推論パッケージ (推論に使う) と, 一覧のための説明を分けて
+キャッシュする. 一覧を開いても, 推論に使うモデルを追い出さない
 """
 
 import os
@@ -15,19 +15,19 @@ import ml_inference
 
 from ml_provide.bundle_kinds import readable_bundle
 
-# 組み立てたモデルを覚える一式の数を変える環境変数
+# 組み立てたモデルをキャッシュする推論パッケージの数を変える環境変数
 MODEL_CACHE_ENV = "ML_PROVIDE_MODEL_CACHE"
 
-# 組み立てたモデルを覚える一式の数の既定 (モデルごとにメモリを使う)
+# 組み立てたモデルをキャッシュする推論パッケージの数の既定 (モデルごとにメモリを使う)
 MODEL_CACHE_DEFAULT = 4
 
-# 説明を覚える一式の数 (説明は小さい)
+# 説明をキャッシュする推論パッケージの数 (説明は小さい)
 DESCRIPTION_CACHE_SIZE = 256
 
-# 一式の目印 (一式のディレクトリのファイルと重みの, 更新時刻と大きさ)
+# 推論パッケージの目印 (パッケージのディレクトリのファイルと重みの, 更新時刻と大きさ)
 Stamp = tuple[Any, ...]
 
-# 場所ごとの (目印, 一式)
+# 場所ごとの (目印, 推論パッケージ)
 MODELS: OrderedDict[str, tuple[Stamp, ml_inference.Bundle]] = OrderedDict()
 
 # 場所ごとの (目印, 重みの場所, 説明)
@@ -45,7 +45,7 @@ LOCK = threading.Lock()
 
 def model_cache_size() -> int:
     """
-    組み立てたモデルを覚える一式の数を返す関数
+    組み立てたモデルをキャッシュする推論パッケージの数を返す関数
 
     Parameters
     ----------
@@ -92,20 +92,20 @@ def file_stamp(path: Path) -> tuple[float, ...]:
 
 def weights_of(bundle: ml_inference.Bundle) -> Optional[Path]:
     """
-    一式の重みのファイルを返す関数
+    推論パッケージの重みのファイルを返す関数
 
     Parameters
     ----------
     bundle: ml_inference.Bundle
-        読んだ一式
+        読んだ推論パッケージ
 
     Returns
     ----------
     weights: Optional[Path]
-        重みのファイル (モデルを持たない一式は None. 距離に基づく異常の
-        度合いの一式など)
+        重みのファイル (モデルを持たない推論パッケージは None. 距離に基づく異常の
+        度合いの推論パッケージなど)
     """
-    # 重みの無い一式 (バージョン 11, model が null) は None
+    # 重みの無い推論パッケージ (バージョン 11, model が null) は None
     weights = None if bundle.info.get("model") is None else (
         bundle.weights_path
     )
@@ -115,7 +115,7 @@ def weights_of(bundle: ml_inference.Bundle) -> Optional[Path]:
 
 def bundle_stamp(path: str, weights: Optional[Path]) -> Stamp:
     """
-    一式のディレクトリの全てのファイルと重みの目印を返す関数
+    推論パッケージのディレクトリの全てのファイルと重みの目印を返す関数
 
     定義, データセットの説明, レシピ, inference.yaml のどれが変わっても
     読み直すため
@@ -123,16 +123,16 @@ def bundle_stamp(path: str, weights: Optional[Path]) -> Stamp:
     Parameters
     ----------
     path: str
-        一式のディレクトリ
+        推論パッケージのディレクトリ
     weights: Optional[Path]
-        重みのファイル (一式の外を指す場合があるため. 分からなければ None)
+        重みのファイル (推論パッケージの外を指す場合があるため. 分からなければ None)
 
     Returns
     ----------
     stamp: Stamp
         ファイルの相対パス, 更新時刻, 大きさの並び
     """
-    # 一式のディレクトリの中のファイル (順をそろえたもの)
+    # 推論パッケージのディレクトリの中のファイル (順をそろえたもの)
     root = Path(path)
     parts: list[Any] = []
     for folder, _, names in sorted(os.walk(root)):
@@ -148,19 +148,19 @@ def bundle_stamp(path: str, weights: Optional[Path]) -> Stamp:
 
 def fresh_model(path: str) -> Optional[ml_inference.Bundle]:
     """
-    覚えた推論の一式が古くなければ返す関数
+    キャッシュした推論パッケージが古くなければ返す関数
 
     Parameters
     ----------
     path: str
-        一式のディレクトリ
+        推論パッケージのディレクトリ
 
     Returns
     ----------
     bundle: Optional[ml_inference.Bundle]
-        一式 (覚えていないか古ければ None)
+        推論パッケージ (キャッシュしていないか古ければ None)
     """
-    # 目印の比較 (重みは覚えた一式の場所)
+    # 目印の比較 (重みはキャッシュした推論パッケージの場所)
     with LOCK:
         cached = MODELS.get(path)
     bundle: Optional[ml_inference.Bundle] = None
@@ -178,21 +178,21 @@ def fresh_model(path: str) -> Optional[ml_inference.Bundle]:
 
 def open_bundle(path: str) -> ml_inference.Bundle:
     """
-    推論に使う一式を読む関数 (古くなければ覚えたものを使う)
+    推論に使う推論パッケージを読む関数 (古くなければキャッシュしたものを使う)
 
-    組み立てたモデルも一式と一緒に覚える. 覚える数は model_cache_size
+    組み立てたモデルも推論パッケージと一緒にキャッシュする. キャッシュする数は model_cache_size
 
     Parameters
     ----------
     path: str
-        一式のディレクトリ
+        推論パッケージのディレクトリ
 
     Returns
     ----------
     bundle: ml_inference.Bundle
-        一式
+        推論パッケージ
     """
-    # 覚えた一式か, 読み直した一式
+    # キャッシュした推論パッケージか, 読み直したパッケージ
     found = fresh_model(path)
     if found is not None:
         return found
@@ -210,19 +210,19 @@ def open_bundle(path: str) -> ml_inference.Bundle:
 def read_bundle(path: str) -> ml_inference.Bundle:
     """
     モデルを使わない用途 (登録の確認, 問題の設定とのつなぎ) のために
-    一式を読む関数 (覚えたモデルを追い出さない)
+    推論パッケージを読む関数 (キャッシュしたモデルを追い出さない)
 
     Parameters
     ----------
     path: str
-        一式のディレクトリ
+        推論パッケージのディレクトリ
 
     Returns
     ----------
     bundle: ml_inference.Bundle
-        一式 (覚えた推論の一式が古くなければそれ)
+        推論パッケージ (キャッシュしたパッケージが古くなければそれ)
     """
-    # 推論に使う一式の覚えには入れない読み込み
+    # 推論に使う推論パッケージのキャッシュには入れない読み込み
     bundle = fresh_model(path) or ml_inference.load_bundle(path)
 
     return bundle
@@ -230,20 +230,20 @@ def read_bundle(path: str) -> ml_inference.Bundle:
 
 def remember_warnings(path: str, bundle: ml_inference.Bundle) -> None:
     """
-    組み立てた一式の学習済みの重みの警告を覚える関数
+    組み立てた推論パッケージの学習済みの重みの警告をキャッシュする関数
 
     Parameters
     ----------
     path: str
-        一式のディレクトリ
+        推論パッケージのディレクトリ
     bundle: ml_inference.Bundle
-        一式
+        推論パッケージ
 
     Returns
     ----------
     None
     """
-    # 組み立てる前は警告が分からないので覚えないこと
+    # 組み立てる前は警告が分からないのでキャッシュしないこと
     if "model" not in bundle.cache:
         return
     warnings = list(bundle.cache.get("pretrained_warnings") or [])
@@ -254,25 +254,25 @@ def remember_warnings(path: str, bundle: ml_inference.Bundle) -> None:
 
 def describe(path: str) -> tuple[dict[str, Any], bool]:
     """
-    一式の説明と, モデルを組み立てたかを返す関数
+    推論パッケージの説明と, モデルを組み立てたかを返す関数
 
-    一覧と一式の画面のため. 推論に使う一式の覚えを動かさない
+    一覧と推論パッケージの画面のため. 推論に使うパッケージのキャッシュを動かさない
 
     Parameters
     ----------
     path: str
-        一式のディレクトリ
+        推論パッケージのディレクトリ
 
     Returns
     ----------
     description: dict[str, Any]
         ML-Inference の describe_bundle に, 画面で読み方を決められるか
         (readable) を足したもの (学習済みの重みの警告は, モデルを手放した
-        後も覚えたものを出す)
+        後もキャッシュしたものを出す)
     loaded: bool
-        組み立てたモデルを今覚えているか
+        組み立てたモデルを今キャッシュしているか
     """
-    # 組み立てた一式があればその説明
+    # 組み立てた推論パッケージがあればその説明
     bundle = fresh_model(path)
     loaded = False
     if bundle is not None:
@@ -283,7 +283,7 @@ def describe(path: str) -> tuple[dict[str, Any], bool]:
     else:
         description = cached_description(path)
 
-    # 前に組み立てたときの警告 (一式が変わっていなければ)
+    # 前に組み立てたときの警告 (推論パッケージが変わっていなければ)
     with LOCK:
         known = WARNINGS.get(path)
         weights = DESCRIPTIONS.get(path, (None, None))[1]
@@ -298,21 +298,21 @@ def describe(path: str) -> tuple[dict[str, Any], bool]:
 
 def with_cached_weights(description: dict[str, Any]) -> dict[str, Any]:
     """
-    既製のモデルの一式の, 出どころの重みのファイルがあるかを見直す関数
+    既製のモデルの推論パッケージの, 出どころの重みのファイルがあるかを見直す関数
 
-    出どころの重みは一式の外 (PyTorch の保存場所) にあり, 一式の目印に入らない
-    ので, 覚えた説明でも毎回確かめる
+    出どころの重みは推論パッケージの外 (PyTorch の保存場所) にあり, パッケージの目印に入らない
+    ので, キャッシュした説明でも毎回確かめる
 
     Parameters
     ----------
     description: dict[str, Any]
-        一式の説明
+        推論パッケージの説明
 
     Returns
     ----------
     description: dict[str, Any]
         ready.weights_cached を今のファイルで直した説明 (既製のモデルの
-        一式でなければそのまま)
+        推論パッケージでなければそのまま)
     """
     # 保存場所のファイルの有無だけ (中身のハッシュ値は読むときに確かめる)
     ready = description.get("ready")
@@ -326,19 +326,19 @@ def with_cached_weights(description: dict[str, Any]) -> dict[str, Any]:
 
 def cached_description(path: str) -> dict[str, Any]:
     """
-    覚えた説明が古くなければ返し, 古ければ読み直して覚える関数
+    キャッシュした説明が古くなければ返し, 古ければ読み直してキャッシュする関数
 
     Parameters
     ----------
     path: str
-        一式のディレクトリ
+        推論パッケージのディレクトリ
 
     Returns
     ----------
     description: dict[str, Any]
         説明
     """
-    # 説明だけの覚え (モデルは組み立てないこと)
+    # 説明だけのキャッシュ (モデルは組み立てないこと)
     with LOCK:
         cached = DESCRIPTIONS.get(path)
     if cached is not None and cached[0] == bundle_stamp(path, cached[1]):
@@ -361,12 +361,12 @@ def cached_description(path: str) -> dict[str, Any]:
 
 def forget(path: str) -> None:
     """
-    一式の覚えたもの (モデル, 説明, 警告) を手放す関数
+    推論パッケージのキャッシュしたもの (モデル, 説明, 警告) を手放す関数
 
     Parameters
     ----------
     path: str
-        一式のディレクトリ
+        推論パッケージのディレクトリ
 
     Returns
     ----------

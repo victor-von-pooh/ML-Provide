@@ -18,7 +18,7 @@ export function ExplainCard({ result, bundleAlive }: { result: Result; bundleAli
   if (result.kind && !['table', 'timeseries'].includes(result.kind)) return null
   // 何段も先の予測の結果には出さない (並べ替えて推論し直すのは 1 つ先の予測のため)
   if (result.forecast) return null
-  // 一式が登録されていない (消した) 結果は, 求めた効きだけを見せる
+  // 推論パッケージが登録されていない (消した) 結果は, 求めた効きだけを見せる
   if (!bundleAlive && !result.explanation) return null
   const explanation = result.explanation
   const most = Math.max(...(explanation?.columns.map((item) => item.effect ?? 0) ?? [0]), 1e-12)

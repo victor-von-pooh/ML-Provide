@@ -167,7 +167,7 @@ def head_spec(outputs: int, grid: list[int] | None = None) -> dict[str, Any]:
     outputs: int
         出力の幅
     grid: list[int] | None = None
-        出力を (クラス, 高さ, 幅) に戻す形 (領域の一式)
+        出力を (クラス, 高さ, 幅) に戻す形 (領域の推論パッケージ)
 
     Returns
     ----------
@@ -205,7 +205,7 @@ def make_v3(
     **options: Any
 ) -> Path:
     """
-    ML-Inference でバージョン 3 の一式を作る関数
+    ML-Inference でバージョン 3 の推論パッケージを作る関数
 
     Parameters
     ----------
@@ -214,7 +214,7 @@ def make_v3(
     paths: dict[str, Path]
         write_unlabeled の場所
     name: str
-        一式の名前
+        推論パッケージの名前
     spec: dict[str, Any]
         モデルの定義
     **options: Any
@@ -223,7 +223,7 @@ def make_v3(
     Returns
     ----------
     path: Path
-        一式のディレクトリ
+        推論パッケージのディレクトリ
     """
     # 乱数の初期値のままの重み
     weights = root / f"{name}.pt"
@@ -238,14 +238,14 @@ def make_v3(
 
 def register(client: TestClient, path: Path) -> dict[str, Any]:
     """
-    場所で一式を登録する関数
+    場所で推論パッケージを登録する関数
 
     Parameters
     ----------
     client: TestClient
         クライアント
     path: Path
-        一式のディレクトリ
+        推論パッケージのディレクトリ
 
     Returns
     ----------
@@ -261,7 +261,7 @@ def register(client: TestClient, path: Path) -> dict[str, Any]:
 
 def test_vector_bundle(tmp_path: Path, client: TestClient) -> None:
     """
-    ベクトルの出力の一式を推論し, 件数だけの結論と配列を読めることを
+    ベクトルの出力の推論パッケージを推論し, 件数だけの結論と配列を読めることを
     確かめる関数
 
     Parameters
@@ -292,7 +292,7 @@ def test_vector_bundle(tmp_path: Path, client: TestClient) -> None:
     assert description["pretrained"] == []
     assert description["pretrained_warnings"] == []
     assert bundle["model_loaded"] is False
-    # 問題の設定を読む種類の一式 (ベクトルの出力) は, 問題の設定の欄を出す
+    # 問題の設定を読む種類の推論パッケージ (ベクトルの出力) は, 問題の設定の欄を出す
     assert bundle["uses_problem"] is True
 
     # 決め方と意思決定は断る
@@ -374,7 +374,7 @@ def test_vector_bundle(tmp_path: Path, client: TestClient) -> None:
 
 def test_mask_bundle(tmp_path: Path, client: TestClient) -> None:
     """
-    領域の出力の一式を推論し, 格子を見せ, 正解の出どころの文を添える
+    領域の出力の推論パッケージを推論し, 格子を見せ, 正解の出どころの文を添える
     ことを確かめる関数
 
     Parameters
@@ -388,7 +388,7 @@ def test_mask_bundle(tmp_path: Path, client: TestClient) -> None:
     ----------
     None
     """
-    # 今の処理の出力を正解にした領域の一式
+    # 今の処理の出力を正解にした領域の推論パッケージ
     paths = write_unlabeled(tmp_path / "data")
     origin = {"type": "process", "name": "今の判定"}
     path = make_v3(
@@ -541,7 +541,7 @@ def test_group_sentences_and_origin(
     ----------
     None
     """
-    # 今の処理の出力を正解にした分類の一式
+    # 今の処理の出力を正解にした分類の推論パッケージ
     csv, dataset = labeled(tmp_path / "data")
     origin = {"type": "process", "name": "手作業の判定"}
     path = make_v3(
@@ -577,7 +577,7 @@ def test_model_cache(
     tmp_path: Path, client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """
-    一覧で組み立てたモデルを追い出さず, 一式のファイルが変われば読み直し,
+    一覧で組み立てたモデルを追い出さず, 推論パッケージのファイルが変われば読み直し,
     登録を消すと手放すことを確かめる関数
 
     Parameters
@@ -587,7 +587,7 @@ def test_model_cache(
     client: TestClient
         クライアント
     monkeypatch: pytest.MonkeyPatch
-        覚える数の環境変数を替える
+        キャッシュする数の環境変数を替える
 
     Returns
     ----------
@@ -595,7 +595,7 @@ def test_model_cache(
     """
     from ml_provide import cache
 
-    # 覚えるモデルは 1 つにし, 2 つの一式を一覧に並べる
+    # キャッシュするモデルは 1 つにし, 2 つの推論パッケージを一覧に並べる
     monkeypatch.setenv(cache.MODEL_CACHE_ENV, "1")
     assert cache.model_cache_size() == 1
     monkeypatch.setenv(cache.MODEL_CACHE_ENV, "zero")
@@ -610,7 +610,7 @@ def test_model_cache(
                            json={"source": str(paths["csv"])})
     assert response.status_code == 201
 
-    # 一覧と別の一式の画面を開いても, 推論した一式のモデルは残る
+    # 一覧と別の推論パッケージの画面を開いても, 推論したパッケージのモデルは残る
     for _ in range(2):
         listed = {b["id"]: b for b in client.get("/api/bundles").json()}
         assert listed[first["id"]]["model_loaded"] is True
@@ -618,7 +618,7 @@ def test_model_cache(
         client.get(f"/api/bundles/{second['id']}")
     assert str(Path(first["path"])) in cache.MODELS
 
-    # 定義のファイルが変わると読み直す (覚えたモデルは使わない)
+    # 定義のファイルが変わると読み直す (キャッシュしたモデルは使わない)
     spec = Path(first["path"]) / "model_spec.yaml"
     spec.write_text(spec.read_text(encoding="utf-8") + "\n",
                     encoding="utf-8")
@@ -626,7 +626,7 @@ def test_model_cache(
         f"/api/bundles/{first['id']}"
     ).json()["model_loaded"] is False
 
-    # 登録を消すと, 覚えたものを手放す
+    # 登録を消すと, キャッシュしたものを手放す
     client.post(f"/api/bundles/{first['id']}/predict",
                 json={"source": str(paths["csv"])})
     assert str(Path(first["path"])) in cache.MODELS
@@ -725,7 +725,7 @@ def test_version_two_bundle_unchanged(
     tmp_path: Path, client: TestClient
 ) -> None:
     """
-    バージョン 2 の列の予測の一式が前と同じに動くことを確かめる関数
+    バージョン 2 の列の予測の推論パッケージが前と同じに動くことを確かめる関数
 
     Parameters
     ----------
@@ -738,8 +738,8 @@ def test_version_two_bundle_unchanged(
     ----------
     None
     """
-    # 分類のデータセットとバージョン 3 の一式から, 足した項目を除いたバージョン
-    # 2 の一式
+    # 分類のデータセットとバージョン 3 の推論パッケージから, 足した項目を除いたバージョン
+    # 2 の推論パッケージ
     rng = np.random.default_rng(1)
     root = tmp_path / "data"
     root.mkdir()
@@ -808,7 +808,7 @@ def test_procedures_from_startup_setting(
 ) -> None:
     """
     自作の手順は起動の設定で明示したモジュールだけから登録し, 登録簿に
-    無い手順の一式は設定を案内して止まることを確かめる関数
+    無い手順の推論パッケージは設定を案内して止まることを確かめる関数
 
     Parameters
     ----------
@@ -846,7 +846,7 @@ def test_procedures_from_startup_setting(
     names = {item["name"]: item["builtin"] for item in info["procedures"]}
     assert names["provide_walk"] is False and names["ddim"] is True
 
-    # 自作の手順の一式を推論する (手順の名前, 回数, 種を見せる)
+    # 自作の手順の推論パッケージを推論する (手順の名前, 回数, 種を見せる)
     paths = write_unlabeled(tmp_path / "data")
     spec = head_spec(3)
     procedure = {"name": "provide_walk", "steps": 3, "seed": 7}
@@ -861,7 +861,7 @@ def test_procedures_from_startup_setting(
                            json={"source": str(paths["csv"])})
     assert response.status_code == 201, response.text
 
-    # 登録簿に無い手順は, 起動の設定に足すよう案内 (一式のコードは読まない)
+    # 登録簿に無い手順は, 起動の設定に足すよう案内 (推論パッケージのコードは読まない)
     file = path / "inference.yaml"
     info = yaml.safe_load(file.read_text(encoding="utf-8"))
     info["procedure"]["name"] = "never_registered"
@@ -906,7 +906,7 @@ def test_units_from_startup_setting(
 ) -> None:
     """
     自作の部品は起動の設定で明示したモジュールだけから登録し, 登録されて
-    いない部品の一式は設定を案内して止まることを確かめる関数
+    いない部品の推論パッケージは設定を案内して止まることを確かめる関数
 
     Parameters
     ----------
@@ -944,7 +944,7 @@ def test_units_from_startup_setting(
     info = client.get("/api/info").json()
     assert info["unit_modules"] == [{"name": module, "units": [unit]}]
 
-    # 自作の部品の一式を登録して推論する
+    # 自作の部品の推論パッケージを登録して推論する
     paths = write_unlabeled(tmp_path / "data")
     spec = head_spec(4)
     spec["nodes"]["lab"] = {"unit": unit, "params": {"features": 3},
@@ -979,7 +979,7 @@ def test_units_from_startup_setting(
     assert "never_lab.Block" in response.json()["detail"]
     assert "never_lab" not in sys.modules
 
-    # 画面で作る一式も, 登録されていない部品なら同じ案内
+    # 画面で作る推論パッケージも, 登録されていない部品なら同じ案内
     spec_file = tmp_path / "missing.yaml"
     spec_file.write_text(yaml.safe_dump(written), encoding="utf-8")
     response = client.post("/api/bundles/create", json={

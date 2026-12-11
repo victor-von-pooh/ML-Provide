@@ -1,12 +1,12 @@
 """
 画面の E2E テスト用に, 骨組みのプロジェクトに表の分類のデータセットと,
 そのデータセットを config.yaml の data.dataset に記録した実験と, 実験の
-中の推論の一式を作る
+中の推論パッケージを作る
 
 ML-EDA でワンホットと標準化をかけたデータセット (テスト用の分割を持つ) を
 プロジェクトの data/split-dataset に書き出し, 学習のスクリプトがするように,
 実験 (outputs/<名前>/<日付>/<時刻>) に run.json, config.yaml, 重みと推論の
-一式 (inference) を置く. 分割のファイルは前処理の後の列なので, 場所として
+推論パッケージ (inference) を置く. 分割のファイルは前処理の後の列なので, 場所として
 推論すると前処理が 2 度かかり, 分割の名前で推論したときだけ推論できる
 """
 
@@ -30,7 +30,7 @@ RUN = Path("outputs") / "split" / "2026-01-04" / "09-00-00"
 
 def main(project: Path) -> None:
     """
-    データセット, 実験, 実験の中の一式を作る関数
+    データセット, 実験, 実験の中の推論パッケージを作る関数
 
     Parameters
     ----------
@@ -63,7 +63,7 @@ def main(project: Path) -> None:
     export_dataset(load_data(place / "split.csv"), recipe,
                    project / DATASET)
 
-    # 実験の記録と重みと, 実験の中の一式
+    # 実験の記録と重みと, 実験の中の推論パッケージ
     run = project / RUN
     run.mkdir(parents=True)
     (run / "run.json").write_text('{"status": "completed"}',

@@ -131,8 +131,8 @@ async def check_token(
     response: Response
         応答, Cookie かヘッダーのトークンが合わない API の呼び出しは 401
     """
-    # 手元のファイルを読めるので, 同じ端末の他の利用者からも使えないように
-    # 確認
+    # 手元のファイルを読めるので, 同じ端末の他のユーザーからも使えないように
+    # 確認する
     token: str = request.app.state.token
     path = request.url.path
     # トークンを受け取る GET /api/auth だけを除く (他のメソッドは確かめる)
@@ -369,7 +369,7 @@ def create_api(
     Returns
     ----------
     app: FastAPI
-        頭なしの経路を持つアプリ (仕様の画面は閉じる)
+        頭なしのパスを持つアプリ (仕様の画面は閉じる)
 
     Raises
     ----------
@@ -383,7 +383,7 @@ def create_api(
         docs_url=None, redoc_url=None, openapi_url=None
     )
 
-    # 一式と推論の結果の保存場所と, 問題の設定の保存場所をアプリに保存
+    # 推論パッケージと推論の結果の保存場所と, 問題の設定の保存場所をアプリに保存
     # (ルートは request.app.state から)
     home = data_dir or get_data_dir()
     app.state.store = Store(home)
@@ -407,7 +407,7 @@ def create_api(
 
 def build_openapi() -> dict[str, Any]:
     """
-    単独の起動での経路 (/api の下) の OpenAPI の仕様を作る関数
+    単独の起動でのパス (/api の下) の OpenAPI の仕様を作る関数
 
     外側のアプリの仕様には mount した API が入らないので, API だけの
     アプリの仕様のパスに頭を付ける. 自作の部品と手順のモジュールは読み

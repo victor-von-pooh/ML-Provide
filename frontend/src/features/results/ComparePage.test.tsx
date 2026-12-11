@@ -5,7 +5,7 @@ import { MemoryRouter, Route, Routes } from 'react-router'
 import type { Comparison, Result } from '../../api/types'
 import { ComparePage } from './ComparePage'
 
-// 同じ一式と入力で, 確信の下限だけが違う 2 つ
+// 同じ推論パッケージと入力で, 確信の下限だけが違う 2 つ
 const first: Result = {
   id: 'r1',
   bundle: { name: '評判', path: '/bundles/reviews' },

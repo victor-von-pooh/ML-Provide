@@ -1,9 +1,9 @@
 """
-画面の E2E テスト用に, 骨組みのプロジェクトの実験の中に方策の一式を置く
+画面の E2E テスト用に, 骨組みのプロジェクトの実験の中に方策パッケージを置く
 
 ML-Quest の方策の骨組みの学習のように, 実験 (outputs/<名前>/<日付>/<時刻>)
-の中の policy に方策の一式を書き出し, モデルの定義を一式の model.yaml に
-写して metadata.model.spec に書く. 一式は ML-Inference のテストの方策の一式
+の中の policy に方策パッケージを書き出し, モデルの定義をパッケージの model.yaml に
+写して metadata.model.spec に書く. パッケージは ML-Inference のテストの方策パッケージ
 (ML-Found で書き出した CartPole の方策) を元にする
 """
 
@@ -12,19 +12,19 @@ import shutil
 import sys
 from pathlib import Path
 
-# ML-Inference のテストの方策の一式
+# ML-Inference のテストの方策パッケージ
 SOURCE = (
     Path(__file__).resolve().parents[2] / "ML-Inference" / "tests"
     / "policies" / "cartpole"
 )
 
-# 骨組みが一式に写すモデルの定義のファイルの名前
+# 骨組みが方策パッケージに写すモデルの定義のファイルの名前
 MODEL_SPEC = "model.yaml"
 
 
 def main(project: Path) -> None:
     """
-    プロジェクトの実験の中に, 骨組みの形の方策の一式を置く関数
+    プロジェクトの実験の中に, 骨組みの形の方策パッケージを置く関数
 
     Parameters
     ----------

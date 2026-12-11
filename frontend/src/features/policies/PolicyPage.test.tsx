@@ -5,7 +5,7 @@ import { MemoryRouter, Route, Routes } from 'react-router'
 import type { Policy } from '../../api/types'
 import { PolicyPage } from './PolicyPage'
 
-// CartPole の方策の一式 (観測 4 つ, 行動 2 通り, 外れたら元の制御に戻す)
+// CartPole の方策パッケージ (観測 4 つ, 行動 2 通り, 外れたら元の制御に戻す)
 const cartpole: Policy = {
   id: 'p1',
   name: 'cartpole',

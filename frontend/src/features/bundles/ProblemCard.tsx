@@ -10,9 +10,9 @@ import { useStage } from '../../lib/stage'
 import { useShortPath } from '../../lib/useShortPath'
 
 /**
- * 一式につないだ問題 (損得, 根拠, 一式との食い違い) を出し, つなぐか外す.
- * つないだ一式は, 推論の意思決定と結論の決め方の既定が問題の値になる
- * (既製のモデルの一式は結論の決め方だけ. 意思決定を使えないため)
+ * 推論パッケージにつないだ問題 (損得, 根拠, パッケージとの食い違い) を出し, つなぐか外す.
+ * つないだ推論パッケージは, 推論の意思決定と結論の決め方の既定が問題の値になる
+ * (既製のモデルの推論パッケージは結論の決め方だけ. 意思決定を使えないため)
  */
 export function ProblemCard({
   bundleId,
@@ -36,7 +36,7 @@ export function ProblemCard({
       // 他の ML-Studio での選択で読んだコピーは古いので, 次に使うときに読み直す
       client.invalidateQueries({ queryKey: ['bundle-problem', bundleId], refetchType: 'none' })
       client.setQueryData(['bundle-problem', bundleId, project], next)
-      // ML-Studio での選択が替わった後の値も同じ (つないだ一式は ML-Studio での選択で変わらない)
+      // ML-Studio での選択が替わった後の値も同じ (つないだ推論パッケージは ML-Studio での選択で変わらない)
       if (next.problem_id !== null)
         client.setQueryData(['bundle-problem', bundleId, next.problem_id], next)
       client.invalidateQueries({ queryKey: ['bundles'] })

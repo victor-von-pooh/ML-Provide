@@ -127,7 +127,7 @@ def project_bundle(
 ) -> tuple[Path, dict[str, Any]]:
     """
     骨組みのプロジェクトのように, 問題の設定を持つディレクトリの実験の
-    中に一式を写して登録する関数
+    中に推論パッケージを写して登録する関数
 
     Parameters
     ----------
@@ -136,12 +136,12 @@ def project_bundle(
     tmp_path: Path
         一時ディレクトリ
     source: str
-        写す一式の場所
+        写す推論パッケージの場所
 
     Returns
     ----------
     made: tuple[Path, dict[str, Any]]
-        プロジェクトのディレクトリと, 登録した一式
+        プロジェクトのディレクトリと, 登録した推論パッケージ
     """
     # プロジェクト/problem.yaml と プロジェクト/experiments/run/bundle
     project = tmp_path / "project"
@@ -156,7 +156,7 @@ def project_bundle(
 
 def test_link_and_predict(client: TestClient, tmp_path: Path) -> None:
     """
-    一式の場所から問題の設定の候補を見つけ, つないで読んだ損得と結論の
+    推論パッケージの場所から問題の設定の候補を見つけ, つないで読んだ損得と結論の
     決め方で推論できることを確かめる関数
 
     Parameters
@@ -170,7 +170,7 @@ def test_link_and_predict(client: TestClient, tmp_path: Path) -> None:
     ----------
     None
     """
-    # 見本の一式 (保存場所の中) には候補が無い. プロジェクトの中なら候補
+    # 見本の推論パッケージ (保存場所の中) には候補が無い. プロジェクトの中なら候補
     added = client.post("/api/samples").json()
     daily = next(b for b in added if "日々の売上" in b["name"])
     state = client.get(f"/api/bundles/{daily['id']}/problem").json()
@@ -182,7 +182,7 @@ def test_link_and_predict(client: TestClient, tmp_path: Path) -> None:
     state = client.get(url).json()
     assert state["hint"] == str((project / "problem.yaml").resolve())
 
-    # つなぐと, 問題の設定の損得と, 一式の既定値に重ねた結論の決め方
+    # つなぐと, 問題の設定の損得と, 推論パッケージの既定値に重ねた結論の決め方
     state = client.put(url, json={"path": state["hint"]}).json()
     linked = state["linked"]
     assert linked["decision"] == {"type": "quantity", "under_cost": 200,
@@ -294,7 +294,7 @@ def test_guard_from_problem(
     detail = refused.json()["detail"]
     assert "選んだ件数" in detail and "selected" not in detail
 
-    # ML-Inference の守る指標のエラーは利用者へのエラー (400)
+    # ML-Inference の守る指標のエラーはユーザーへのエラー (400)
     monkeypatch.setattr(
         "ml_provide.api.linked_guard",
         lambda entry: ({"name": "欠品の率", "better": "up"}, None),
@@ -471,7 +471,7 @@ def test_baseline_needs_time() -> None:
     assert decision == quantity
     assert any("時刻の列" in note for note in notes)
 
-    # 一式の過去の値の手順の時刻の列で補う (系列は ML-Inference が補う)
+    # 推論パッケージが使う, 過去の値を作る手順の時刻の列で補う (系列は ML-Inference が補う)
     decision, notes = with_baseline(problem, quantity, "date")
     assert decision == {**quantity, "current": {
         "type": "mean", "periods": 3, "time": "date",
@@ -484,7 +484,7 @@ def test_baseline_needs_time() -> None:
 
 def test_link_problems(client: TestClient, tmp_path: Path) -> None:
     """
-    一式と食い違う問題の設定, 推論に渡せない問題の設定, 置き換わった
+    推論パッケージと食い違う問題の設定, 推論に渡せない問題の設定, 置き換わった
     問題の設定の扱いを確かめる関数
 
     Parameters
@@ -498,7 +498,7 @@ def test_link_problems(client: TestClient, tmp_path: Path) -> None:
     ----------
     None
     """
-    # 来店数の回帰の一式に, 売上の量の問題の設定をつなぐと目的の列が違う
+    # 来店数の回帰の推論パッケージに, 売上の量の問題の設定をつなぐと目的の列が違う
     added = client.post("/api/samples").json()
     visitors = next(b for b in added if "来店数" in b["name"])
     churn = next(b for b in added if "解約" in b["name"])
@@ -520,7 +520,7 @@ def test_link_problems(client: TestClient, tmp_path: Path) -> None:
     # 場所として読めない文字は 422
     assert client.put(url, json={"path": "/tmp/a\x00b"}).status_code == 422
 
-    # 分類の一式に量の意思決定は合わない
+    # 分類の推論パッケージに量の意思決定は合わない
     other = f"/api/bundles/{churn['id']}/problem"
     linked = client.put(other, json={"path": str(path)}).json()["linked"]
     assert any(text.startswith("意思決定:") for text in linked["issues"])
@@ -686,7 +686,7 @@ def test_other_role(client: TestClient, tmp_path: Path) -> None:
     ----------
     None
     """
-    # つなぐと, 意思決定は無く結論の決め方は一式の既定値のまま
+    # つなぐと, 意思決定は無く結論の決め方は推論パッケージの既定値のまま
     added = client.post("/api/samples").json()
     daily = next(b for b in added if "日々の売上" in b["name"])
     place = tmp_path / "generate"
@@ -702,7 +702,7 @@ def test_other_role(client: TestClient, tmp_path: Path) -> None:
     assert "推論の結論はまだ扱いません" in linked["text"]
     assert linked["conclusion"] == {"group_by": "shop"}  # 見本の既定値
 
-    # 読み直しても同じ値. 一式の上にあっても候補には無し
+    # 読み直しても同じ値. 推論パッケージの上にあっても候補には無し
     assert client.get(url).json()["linked"] == linked
     project = tmp_path / "project"
     ml_quest.save_problem(generate_problem(), project)
@@ -775,8 +775,8 @@ def test_origin_hint(client: TestClient, tmp_path: Path) -> None:
 
 def test_shell_project_hint(client: TestClient, tmp_path: Path) -> None:
     """
-    ML-Studio で選んだプロジェクト (問題の設定の識別子) を, 一式の上に候補が
-    無い一式の候補にし, つないだ問題の設定が保存場所のものなら識別子を
+    ML-Studio で選んだプロジェクト (問題の設定の識別子) を, 推論パッケージの上に候補が
+    無い推論パッケージの候補にし, つないだ問題の設定が保存場所のものなら識別子を
     返すことを確かめる関数
 
     Parameters
@@ -790,7 +790,7 @@ def test_shell_project_hint(client: TestClient, tmp_path: Path) -> None:
     ----------
     None
     """
-    # 保存場所の問題の設定と, 保存場所の中の見本の一式 (上に候補が無い)
+    # 保存場所の問題の設定と, 保存場所の中の見本の推論パッケージ (上に候補が無い)
     added = client.post("/api/samples").json()
     daily = next(b for b in added if "日々の売上" in b["name"])
     stored = tmp_path / "pathfinder" / "problems" / "one"
@@ -839,7 +839,7 @@ def test_shell_project_hint(client: TestClient, tmp_path: Path) -> None:
     state = client.put(url, json={"path": state["hint"]}).json()
     assert state["problem_id"] == "two"
 
-    # 上に候補がある一式は, 選んだプロジェクトより上の候補の表示
+    # 上に候補がある推論パッケージは, 選んだプロジェクトより上の候補の表示
     project = tmp_path / "project"
     ml_quest.save_problem(shop_problem(), project)
     place = project / "outputs" / "run" / "inference"
@@ -855,7 +855,7 @@ def test_shell_project_hint(client: TestClient, tmp_path: Path) -> None:
 def test_create_links_project(client: TestClient, tmp_path: Path) -> None:
     """
     学習の結果から作るときに渡した問題の識別子 (ML-Studio で選んだ問題) を
-    作った一式につなぎ, 一式の一覧が保存場所の問題の識別子を返すことを
+    作った推論パッケージにつなぎ, パッケージの一覧が, 問題の識別子を保存場所から返すことを
     確かめる関数 (つなげない問題はつながずに作る)
 
     Parameters
@@ -936,7 +936,7 @@ def test_create_links_project(client: TestClient, tmp_path: Path) -> None:
                for b in client.get("/api/bundles").json()}
     assert origins["gen-run"] == ["gen"] and origins["gen"] == []
 
-    # 作る前の確認 (作る一式は列の予測として, 候補と同じ確認)
+    # 作る前の確認 (作る推論パッケージは列の予測として, 候補と同じ確認)
     for problem, usable in [("one", True), ("gen", False),
                             ("missing", False), ("..", False)]:
         state = client.get(
@@ -945,7 +945,7 @@ def test_create_links_project(client: TestClient, tmp_path: Path) -> None:
         assert state["usable"] is usable, problem
         assert (state["reason"] is None) is usable, problem
 
-    # 一覧の識別子 (つないでいない一式と保存場所の外の問題は無し)
+    # 一覧の識別子 (つないでいない推論パッケージと保存場所の外の問題は無し)
     outside = tmp_path / "elsewhere" / "one"
     ml_quest.save_problem(shop_problem(), outside)
     plain = next(b for b in client.get("/api/bundles").json()
@@ -963,14 +963,14 @@ def set_source(
     columns: Optional[list[str]] = None
 ) -> None:
     """
-    一式のデータセットの説明の source の元の場所と入力の列を書き換える関数
+    推論パッケージのデータセットの説明の source の元の場所と入力の列を書き換える関数
     (古い ML-EDA の書き出しは手元の場所 path を残し, 今の書き出しは名前と
     入力の列 columns だけ)
 
     Parameters
     ----------
     bundle: Path
-        一式のディレクトリ
+        推論パッケージのディレクトリ
     path: Optional[Path]
         残す元のデータの場所 (None なら除いて名前だけにする)
     columns: Optional[list[str]]
@@ -998,7 +998,7 @@ def set_source(
 
 def test_columns_without_path(tmp_path: Path) -> None:
     """
-    元のデータの場所の無いデータセットの一式でも, 学習のデータの列を
+    元のデータの場所の無いデータセットの推論パッケージでも, 学習のデータの列を
     説明の入力の列か, 説明とレシピから取ることを確かめる関数 (説明と
     レシピから集めた列では, データに無い列を知らせない)
 
@@ -1058,7 +1058,7 @@ def test_columns_without_path(tmp_path: Path) -> None:
     assert columns is not None and not complete
     assert {"id", "yearly", "plan", "months", "label"} <= set(columns)
 
-    # 文の一式は表の列が説明に残らないので分からない
+    # 文の推論パッケージは表の列が説明に残らないので分からない
     review = names.index("見本: レビューの分類 (文)")
     place, _, _ = write_sample(tmp_path, names[review], review, 0)
     set_source(place, None)
@@ -1205,7 +1205,7 @@ def test_batch_scope(client: TestClient, tmp_path: Path) -> None:
     ----------
     None
     """
-    # 解約の見本の一式を, 引き止めの問題の設定を持つプロジェクトに写してつなぐ
+    # 解約の見本の推論パッケージを, 引き止めの問題の設定を持つプロジェクトに写してつなぐ
     added = client.post("/api/samples").json()
     churn = next(b for b in added if "解約" in b["name"])
     project = tmp_path / "churn"

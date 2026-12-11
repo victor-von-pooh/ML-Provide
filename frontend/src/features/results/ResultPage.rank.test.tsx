@@ -5,7 +5,7 @@ import { MemoryRouter, Route, Routes } from 'react-router'
 import type { Result, Rows } from '../../api/types'
 import { ResultPage } from './ResultPage'
 
-// 利用者 3 人を 2 件ずつ並べた結果 (1 人は番号の表に無い. 正解の反応の表あり)
+// ユーザー 3 人を 2 件ずつ並べた結果 (1 人は番号の表に無い. 正解の反応の表あり)
 const result: Result = {
   id: 'r1',
   bundle: { name: 'shop', path: '/bundles/shop' },

@@ -57,7 +57,7 @@ def flat_spec(shape: list[int], classes: int) -> dict[str, Any]:
 
 def write_image_bundle(root: Path) -> Path:
     """
-    明るい画像と暗い画像を分ける, 学習した画像の分類の一式を作る関数
+    明るい画像と暗い画像を分ける, 学習した画像の分類の推論パッケージを作る関数
 
     Parameters
     ----------
@@ -67,7 +67,7 @@ def write_image_bundle(root: Path) -> Path:
     Returns
     ----------
     bundle: Path
-        一式のディレクトリ
+        推論パッケージのディレクトリ
     """
     # クラスのフォルダに分けた画像と, 書き出したデータセット
     rng = np.random.default_rng(0)
@@ -88,7 +88,7 @@ def write_image_bundle(root: Path) -> Path:
     }
     export_dataset(load_data(root / "pets"), recipe, root / "ds")
 
-    # 乱数の初期値のままの重みで作った一式
+    # 乱数の初期値のままの重みで作った推論パッケージ
     spec = flat_spec([3, 8, 8], 2)
     weights = root / "w.pt"
     torch.save(build_model(spec, seed=0).state_dict(), weights)
@@ -103,7 +103,7 @@ def test_accepts_photo(
     tmp_path: Path, client: TestClient  # noqa: F811
 ) -> None:
     """
-    画像の分類の一式 (学習した画像の一式と既製のモデル) だけが, 写真 1 枚を
+    画像の分類の推論パッケージ (学習した画像のパッケージと既製のモデル) だけが, 写真 1 枚を
     受け付ける目印を持つことを確かめる関数
 
     Parameters
@@ -140,7 +140,7 @@ def test_accepts_photo(
         others.append(response.json()["id"])
     others.append(create(client, write_project(tmp_path / "table"))["id"])
 
-    # 一覧と一式の説明で同じ目印 (種類の名前は説明の classes)
+    # 一覧と推論パッケージの説明で同じ目印 (種類の名前は説明の classes)
     views = {view["id"]: view for view in client.get("/api/bundles").json()}
     photo = [image.json()["id"], ready.json()["id"]]
     for bundle_id in photo:
@@ -153,7 +153,7 @@ def test_accepts_photo(
         one = client.get(f"/api/bundles/{bundle_id}").json()
         assert one["accepts_photo"] is False
 
-    # 読めなくなった一式も偽
+    # 読めなくなった推論パッケージも偽
     (tmp_path / "bundle" / "inference.yaml").unlink()
     broken = client.get(f"/api/bundles/{photo[0]}").json()
     assert broken["ok"] is False

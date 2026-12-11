@@ -5,7 +5,7 @@ import { MemoryRouter, Route, Routes } from 'react-router'
 import type { Bundle, Description, ProblemState } from '../../api/types'
 import { BundlePage } from './BundlePage'
 
-/** データの種類だけを変えた一式 (表の分類か雑音だけ. 問題の設定の欄を出すかは API の値) */
+/** データの種類だけを変えた推論パッケージ (表の分類か雑音だけ. 問題の設定の欄を出すかは API の値) */
 function makeBundle(id: string, kind: string, usesProblem: boolean): Bundle {
   const description = {
     path: `/bundles/${id}`,
@@ -55,7 +55,7 @@ const problem: ProblemState = {
   hint_project: false,
 }
 
-// 一式の読み込みはテストで終える時を決める
+// 推論パッケージの読み込みはテストで終える時を決める
 const pending: Array<() => void> = []
 const bundles: Record<string, Bundle> = {
   t1: makeBundle('t1', 'table', true),
@@ -77,7 +77,7 @@ vi.mock('../../api/client', async () =>
   }),
 )
 
-/** 一式の画面を描く (一覧の読んだ値があれば先に置く) */
+/** 推論パッケージの画面を描く (一覧の読んだ値があれば先に置く) */
 function renderPage(id: string, listed?: Bundle[], state: unknown = null) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   if (listed) client.setQueryData(['bundles'], listed)

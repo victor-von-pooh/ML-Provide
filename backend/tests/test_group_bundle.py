@@ -21,7 +21,7 @@ NOT_NUMBER = "列 spend の値 '?' を数にできません"
 
 def load_maker() -> ModuleType:
     """
-    画面の E2E テストが使う, 群分けの実験と一式を作るスクリプトを読む関数
+    画面の E2E テストが使う, 群分けの実験と推論パッケージを作るスクリプトを読む関数
 
     Parameters
     ----------
@@ -69,7 +69,7 @@ def client(tmp_path: Path) -> TestClient:
 @pytest.fixture
 def group_files(tmp_path: Path) -> tuple[Path, Path]:
     """
-    骨組みのプロジェクトの実験の中の群分けの一式と, 新しい行の表を作る
+    骨組みのプロジェクトの実験の中の群分けの推論パッケージと, 新しい行の表を作る
     関数
 
     Parameters
@@ -80,7 +80,7 @@ def group_files(tmp_path: Path) -> tuple[Path, Path]:
     Returns
     ----------
     files: tuple[Path, Path]
-        一式のディレクトリと, 新しい行の表 (数にできない行を 1 つ含む)
+        推論パッケージのディレクトリと, 新しい行の表 (数にできない行を 1 つ含む)
     """
     load_maker().main(tmp_path / "project", tmp_path / "tables")
     bundle = next((tmp_path / "project" / "outputs").glob("*/*/*/inference"))
@@ -93,7 +93,7 @@ def test_group_bundle(
     client: TestClient, group_files: tuple[Path, Path]
 ) -> None:
     """
-    群分けの一式を登録して推論し, 群の要約と群の安定性を結論に残し,
+    群分けの推論パッケージを登録して推論し, 群の要約と群の安定性を結論に残し,
     行ごとの群を読めて群で絞れることを確かめる関数
 
     Parameters
@@ -101,13 +101,13 @@ def test_group_bundle(
     client: TestClient
         クライアント
     group_files: tuple[Path, Path]
-        一式と新しい行の表
+        推論パッケージと新しい行の表
 
     Returns
     ----------
     None
     """
-    # バージョン 9 の一式を登録すると, 説明に群の欄があり, 問題の設定を読まない
+    # バージョン 9 の推論パッケージを登録すると, 説明に群の欄があり, 問題の設定を読まない
     path, table = group_files
     bundle = register(client, path)
     description = bundle["description"]
@@ -182,7 +182,7 @@ def test_group_bundle(
     assert {row["group"] for row in one["rows"]} == {1}
     assert {row["region"] for row in one["rows"]} == {"south"}
 
-    # 遠さの上限を持たない一式 (バージョン 9) は目印の列, 件数, 上限のコピーを
+    # 遠さの上限を持たない推論パッケージ (バージョン 9) は目印の列, 件数, 上限のコピーを
     # 持たず, 遠さで絞ると断る
     assert "far" not in rows["columns"] and summary["far"] is None
     assert "far" not in grouping and len(result["sentences"]) == 3
@@ -196,7 +196,7 @@ def test_group_refusals(
     tmp_path: Path, client: TestClient, group_files: tuple[Path, Path]
 ) -> None:
     """
-    群分けの一式に結論の決め方, 意思決定, ランキングの欄を渡すと断り,
+    群分けの推論パッケージに結論の決め方, 意思決定, ランキングの欄を渡すと断り,
     群分けでない結果を群で絞ると断ることを確かめる関数
 
     Parameters
@@ -206,13 +206,13 @@ def test_group_refusals(
     client: TestClient
         クライアント
     group_files: tuple[Path, Path]
-        一式と新しい行の表
+        推論パッケージと新しい行の表
 
     Returns
     ----------
     None
     """
-    # 列の出力でない一式と同じく, 決め方と意思決定とランキングの欄は使えない
+    # 列の出力でない推論パッケージと同じく, 決め方と意思決定とランキングの欄は使えない
     path, table = group_files
     bundle = register(client, path)
     url = f"/api/bundles/{bundle['id']}/predict"
@@ -257,7 +257,7 @@ def test_group_representatives(
     client: TestClient
         クライアント
     group_files: tuple[Path, Path]
-        一式と新しい行の表
+        推論パッケージと新しい行の表
 
     Returns
     ----------
@@ -280,7 +280,7 @@ def test_group_representatives(
     assert set(first) == {"row", "distance", "values"}
     assert list(first["values"]) == ["spend", "visits", "region"]
 
-    # 件数を変えると, 保存場所の表と登録した一式で求め直す (群の行が少なければ
+    # 件数を変えると, 保存場所の表と登録した推論パッケージで求め直す (群の行が少なければ
     # その数だけ)
     url = f"/api/results/{result['id']}/representatives"
     response = client.get(url, params={"count": 10})
@@ -326,7 +326,7 @@ def test_group_representatives(
         assert len(part["rows"]) == total, params
     assert client.get(rows_url, params={"row": -1}).status_code == 422
 
-    # 件数の範囲の外と, 群分けでない結果と, 一式を消した結果は断る
+    # 件数の範囲の外と, 群分けでない結果と, 推論パッケージを消した結果は断る
     for count in (0, 21):
         assert client.get(url, params={"count": count}).status_code == 422
     sample = client.post("/api/samples").json()[0]
@@ -363,7 +363,7 @@ def test_group_text_values(
     client: TestClient
         クライアント
     group_files: tuple[Path, Path]
-        一式と新しい行の表
+        推論パッケージと新しい行の表
 
     Returns
     ----------
@@ -433,7 +433,7 @@ def test_group_compare(
     tmp_path: Path, client: TestClient, group_files: tuple[Path, Path]
 ) -> None:
     """
-    同じ群分けの一式の結果どうしを比べ, 群分けでない結果と混ぜた組は
+    同じ群分けの推論パッケージの結果どうしを比べ, 群分けでない結果と混ぜた組は
     理由を返すことを確かめる関数
 
     Parameters
@@ -443,13 +443,13 @@ def test_group_compare(
     client: TestClient
         クライアント
     group_files: tuple[Path, Path]
-        一式と新しい行の表
+        推論パッケージと新しい行の表
 
     Returns
     ----------
     None
     """
-    # 同じ一式で, 行の違う 2 つの表 (別の時期の新しいデータの代わり)
+    # 同じ推論パッケージで, 行の違う 2 つの表 (別の時期の新しいデータの代わり)
     path, table = group_files
     bundle = register(client, path)
     later = tmp_path / "later.csv"
@@ -483,7 +483,7 @@ def test_group_compare(
     assert any("グループ分けの結果と他の結果" in r for r in mixed["reasons"])
     assert not any("列の出力でない" in r for r in mixed["reasons"])
 
-    # 一式を消しても, 結果に残した群の情報で比べられる
+    # 推論パッケージを消しても, 結果に残した群の情報で比べられる
     assert client.delete(f"/api/bundles/{bundle['id']}").status_code == 204
     kept = client.get(
         f"/api/results/compare?ids={first['id']},{second['id']}"
@@ -494,7 +494,7 @@ def test_group_compare(
 
 def test_group_far(tmp_path: Path, client: TestClient) -> None:
     """
-    学習の表を渡して作った群分けの一式 (バージョン 16) で, 群の中心から遠い行の
+    学習の表を渡して作った群分けの推論パッケージ (バージョン 16) で, 群の中心から遠い行の
     目印, 件数の文, 群ごとの件数と上限を結果に残し, 遠さで絞れることを
     確かめる関数
 
@@ -509,7 +509,7 @@ def test_group_far(tmp_path: Path, client: TestClient) -> None:
     ----------
     None
     """
-    # 学習の表を渡した一式と, 使う額の桁の外れた行を足した新しい表
+    # 学習の表を渡した推論パッケージと, 使う額の桁の外れた行を足した新しい表
     maker = load_maker()
     run = tmp_path / "run"
     train = maker.customer_rows()

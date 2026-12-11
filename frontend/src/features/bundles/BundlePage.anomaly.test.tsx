@@ -5,7 +5,7 @@ import { MemoryRouter, Route, Routes } from 'react-router'
 import type { Bundle } from '../../api/types'
 import { BundlePage } from './BundlePage'
 
-// 距離に基づく異常の度合いの一式 (describe_bundle の値)
+// 距離に基づく異常の度合いの推論パッケージ (describe_bundle の値)
 const sensors = {
   id: 'a1',
   name: 'sensors',
@@ -74,7 +74,7 @@ vi.mock('../../api/client', async () =>
   }),
 )
 
-/** 一覧から開いた一式の画面を描く */
+/** 一覧から開いた推論パッケージの画面を描く */
 function show() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   client.setQueryData(['bundles'], [sensors])

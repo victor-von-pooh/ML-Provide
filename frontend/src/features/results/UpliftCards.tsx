@@ -55,7 +55,7 @@ export function UpliftTerms({
 }: {
   outcome: string | null | undefined
   k: number | null
-  /** 一式の効果の決め方 (結果に写していない古い結果は無し) */
+  /** 推論パッケージの効果の決め方 (結果に写していない古い結果は無し) */
   learner?: string
 }) {
   return (
@@ -352,7 +352,7 @@ function liftCell(lift: number | null, inline = false): React.ReactNode {
 
 /**
  * 実験の Qini の係数と上位 K 割の効果の差の表 (分割ごと) と, Qini の曲線の図.
- * 無ければ実験の評価の無い一式と書く
+ * 無ければ実験の評価の無い推論パッケージと書く
  */
 export function UpliftEvaluationsView({
   evaluations,

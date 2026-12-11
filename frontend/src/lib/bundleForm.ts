@@ -4,8 +4,8 @@ import type { InputSource, ProcedureEntry, Procedure } from '../api/types'
 export const ARRAY_FORMS = ['mask', 'point_cloud', 'vector', 'image']
 
 /**
- * 一式を作るダイアログで選ばせない出力の形. 表 (table) は列の符号化が要り, 学習のスクリプト
- * (ML-Quest の表の生成の骨組み) が実験の中に作る一式を登録して使う
+ * 推論パッケージを作るダイアログで選ばせない出力の形. 表 (table) は列の符号化が要り, 学習のスクリプト
+ * (ML-Quest の表の生成の骨組み) が実験の中に作る推論パッケージを登録して使う
  */
 export const TRAINED_ONLY_FORMS = ['table']
 
@@ -17,7 +17,7 @@ export const SOURCE_LABELS: Record<string, string> = {
   time: '手順の時刻',
 }
 
-/** 一式の説明でのモデルの入力の出どころの短い名前 */
+/** 推論パッケージの説明でのモデルの入力の出どころの短い名前 */
 export const SHORT_SOURCE_LABELS: Record<string, string> = {
   features: '表の列',
   items: '中身',
@@ -25,10 +25,10 @@ export const SHORT_SOURCE_LABELS: Record<string, string> = {
   time: '手順の時刻',
 }
 
-/** 雑音だけの一式で使える入力の出どころ (データの入力は無い) */
+/** 雑音だけの推論パッケージで使える入力の出どころ (データの入力は無い) */
 export const NOISE_SOURCES = ['state', 'time']
 
-/** 入力の欄の 1 行 (行の目印, 名前, 出どころ, 先頭に足す番号の文, 雑音だけの一式で自動で足したか) */
+/** 入力の欄の 1 行 (行の目印, 名前, 出どころ, 先頭に足す番号の文, 雑音だけの推論パッケージで自動で足したか) */
 export interface InputRow {
   id: number
   auto?: boolean
@@ -131,7 +131,7 @@ export function brokenNested(text: string): boolean {
  * 手順の設定の値の文を値にする. 数は数, true と false は真偽値, null は null,
  * JSON の引用符で囲んだ値は JSON の決まりで読んだ文字 (\" と \\ などのエスケープも),
  * [ か { で始まる値は JSON の決まりで読んだ配列か辞書 (入れ子も), 他は前後の空白を除いた文字.
- * 一式の画面に出た値 (optionsText) を写すと元の型に戻る. 組み込みの手順の設定は全て数か整数
+ * 推論パッケージの画面に出た値 (optionsText) を写すと元の型に戻る. 組み込みの手順の設定は全て数か整数
  */
 export function optionValue(
   text: string,
@@ -151,8 +151,8 @@ export function optionValue(
 
 /**
  * 入力の欄から inputs を作る (名前の無い行は飛ばす. 行が無ければ null).
- * noData は雑音だけの一式か (出どころは手順の中身と時刻だけ. 先頭の番号は送らない),
- * stepped は繰り返しの手順を選んだか (手順の中身と時刻は手順のある一式だけ)
+ * noData は雑音だけの推論パッケージか (出どころは手順の中身と時刻だけ. 先頭の番号は送らない),
+ * stepped は繰り返しの手順を選んだか (手順の中身と時刻は手順のある推論パッケージだけ)
  */
 export function buildInputs(
   rows: InputRow[],
@@ -167,7 +167,7 @@ export function buildInputs(
   const inputs = new Map<string, InputSource>()
   for (const row of rows) {
     const name = row.name.trim()
-    // 番号を足せない出どころと雑音だけの一式では, 欄に残った番号を送らない
+    // 番号を足せない出どころと雑音だけの推論パッケージでは, 欄に残った番号を送らない
     const ids = !noData && PREPEND_SOURCES.includes(row.source) ? splitList(row.prepend) : []
     if (!name) {
       // 名前の無い行は送れない (使わない行は除く. 文は 1 つだけ)

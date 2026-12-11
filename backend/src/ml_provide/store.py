@@ -6,7 +6,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Optional
 
-# 登録した一式の一覧のファイル
+# 登録した推論パッケージの一覧のファイル
 BUNDLES_FILE = "bundles.json"
 
 
@@ -20,7 +20,7 @@ class Store:
     @property
     def bundles_path(self) -> Path:
         """
-        登録した一式の一覧のファイルの場所を返す関数
+        登録した推論パッケージの一覧のファイルの場所を返す関数
 
         Parameters
         ----------
@@ -55,7 +55,7 @@ class Store:
 
     def read(self, quarantine: bool = True) -> list[dict[str, Any]]:
         """
-        登録した一式の一覧を読む関数
+        登録した推論パッケージの一覧を読む関数
 
         Parameters
         ----------
@@ -65,7 +65,7 @@ class Store:
         Returns
         ----------
         bundles: list[dict[str, Any]]
-            登録した一式 (無い, 壊れている場合は空)
+            登録した推論パッケージ (無い, 壊れている場合は空)
         """
         # 壊れたファイルは, 登録を失わないように .bak に退避してから空
         try:
@@ -92,12 +92,12 @@ class Store:
 
     def write(self, bundles: list[dict[str, Any]]) -> None:
         """
-        登録した一式の一覧を書く関数
+        登録した推論パッケージの一覧を書く関数
 
         Parameters
         ----------
         bundles: list[dict[str, Any]]
-            登録した一式
+            登録した推論パッケージ
 
         Returns
         ----------
@@ -113,12 +113,12 @@ class Store:
 
     def find(self, bundle_id: str) -> Optional[dict[str, Any]]:
         """
-        登録した一式を id で探す関数
+        登録した推論パッケージを id で探す関数
 
         Parameters
         ----------
         bundle_id: str
-            一式の id
+            推論パッケージの id
 
         Returns
         ----------
@@ -134,7 +134,7 @@ class Store:
 
     def new_bundle_dir(self) -> tuple[str, Path]:
         """
-        保存場所で作る一式の id と場所を決める関数
+        保存場所で作る推論パッケージの id と場所を決める関数
 
         Parameters
         ----------
@@ -157,16 +157,16 @@ class Store:
         extra: Optional[dict[str, Any]] = None
     ) -> dict[str, Any]:
         """
-        一式を登録する関数
+        推論パッケージを登録する関数
 
         Parameters
         ----------
         path: Path
-            一式のディレクトリ
+            推論パッケージのディレクトリ
         name: str
             名前
         managed: bool
-            保存場所で作ったか (登録を消すと一式も消す)
+            保存場所で作ったか (登録を消すと推論パッケージも消す)
         bundle_id: Optional[str] = None
             id (省略すると作る)
         extra: Optional[dict[str, Any]] = None
@@ -208,26 +208,26 @@ class Store:
 
     def relocate(self, bundle_id: str, path: Path) -> dict[str, Any]:
         """
-        登録した一式の場所を, 保存場所に写した一式に移す関数
+        登録した推論パッケージの場所を, 保存場所に写したパッケージに移す関数
 
         Parameters
         ----------
         bundle_id: str
-            一式の id
+            推論パッケージの id
         path: Path
-            写した一式のディレクトリ (保存場所の中)
+            写した推論パッケージのディレクトリ (保存場所の中)
 
         Returns
         ----------
         bundle: dict[str, Any]
-            移した後の登録 (保存場所で作った一式として扱う)
+            移した後の登録 (保存場所で作った推論パッケージとして扱う)
 
         Raises
         ----------
         KeyError
             登録が無い場合
         """
-        # 場所と, 消すときに一式も消す目印 (元の場所は登録に残す)
+        # 場所と, 消すときに推論パッケージも消す目印 (元の場所は登録に残す)
         with self.lock:
             bundles = self.read()
             bundle = next((item for item in bundles
@@ -246,12 +246,12 @@ class Store:
         created: Optional[str] = None
     ) -> dict[str, Any]:
         """
-        登録した一式に問題の設定をつなぐか, つなぎを外す関数
+        登録した推論パッケージに問題の設定をつなぐか, つなぎを外す関数
 
         Parameters
         ----------
         bundle_id: str
-            一式の id
+            推論パッケージの id
         problem: Optional[str]
             problem.yaml の場所 (None で外す)
         created: Optional[str] = None
@@ -285,19 +285,19 @@ class Store:
 
     def remove(self, bundle_id: str) -> bool:
         """
-        一式の登録を消す関数 (保存場所で作った一式は一式も消す)
+        推論パッケージの登録を消す関数 (保存場所で作ったものはパッケージのファイルも消す)
 
         Parameters
         ----------
         bundle_id: str
-            一式の id
+            推論パッケージの id
 
         Returns
         ----------
         removed: bool
             消したか (無ければ False)
         """
-        # 保存場所の中の一式だけ消す
+        # 保存場所の中の推論パッケージだけ消す
         with self.lock:
             bundles = self.read()
             target = next(

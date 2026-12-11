@@ -9,15 +9,15 @@ import { ThemeProvider } from './lib/theme'
 
 /** 推論の段階の画面のルートの部品の props (ML-Studio と単独で同じ形) */
 export interface StageAppProps {
-  /** 画面の経路の頭 (例 `/infer`). 単独では `""` */
+  /** 画面のパスの頭 (例 `/infer`). 単独では `""` */
   basename: string
   /** API の頭 (例 `/api/infer`). 単独では `/api` */
   apiBase: string
   /** 問題の設定の段階の API の頭 (例 `/api/problem`). 渡したときだけ「この値を問題に反映する」を出す */
   problemApiBase?: string
-  /** ML-Studio で選んだ問題の識別子. null は選んでいない (実験と一式の一覧を絞らない) */
+  /** ML-Studio で選んだ問題の識別子. null は選んでいない (実験と推論パッケージの一覧を絞らない) */
   project: string | null
-  /** 一式に保存場所の別の問題の設定をつないだときに, その識別子で呼ぶ */
+  /** 推論パッケージに保存場所の別の問題の設定をつないだときに, その識別子で呼ぶ */
   onProjectChange: (project: string | null) => void
   /** 問題の設定の一覧が変わったときに呼ぶ (このアプリは一覧を変えないので呼ばない) */
   onProjectsChange: () => void
@@ -40,7 +40,7 @@ function makeQueryClient(): QueryClient {
     defaultOptions: {
       queries: {
         refetchOnWindowFocus: false,
-        // エラーの応答などの利用者側のエラーは繰り返さない
+        // エラーの応答などのユーザー側のエラーは繰り返さない
         retry: (count, error) => !(error instanceof ApiError && error.status < 500) && count < 1,
       },
     },

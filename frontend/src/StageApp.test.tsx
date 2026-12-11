@@ -9,7 +9,7 @@ import { StageApp, type StageAppProps } from './StageApp'
 /** 問題の設定の保存場所 */
 const ROOT = '/home/user/.ml-pathfinder/problems'
 
-/** 問題の設定の欄を出す表の分類の一式 */
+/** 問題の設定の欄を出す表の分類の推論パッケージ */
 const BUNDLE: Bundle = {
   id: 'b1',
   name: '解約の予測',
@@ -46,7 +46,7 @@ const BUNDLE: Bundle = {
   uses_problem: true,
 }
 
-/** つないでいない一式の状態 (ML-Studio で選んだ問題を候補にした形) */
+/** つないでいない推論パッケージの状態 (ML-Studio で選んだ問題を候補にした形) */
 function unlinked(project: string | null): ProblemState {
   return {
     path: null,
@@ -112,7 +112,7 @@ const EXPERIMENTS: ExperimentList = {
  * API の頭 `/api/infer` の下だけに答える fetch (他の場所を呼べば 404)
  *
  * @param linkedId - つないだ後に返す問題の設定の識別子 (保存場所の外なら null)
- * @param bundles - 一式の一覧
+ * @param bundles - 推論パッケージの一覧
  * @param progress - 進みの応答 (数は状態コードのエラー, 関数は読むたびに返す値, null は 404)
  */
 function stubApi(
@@ -161,7 +161,7 @@ function stubApi(
   return fetchMock
 }
 
-/** ML-Studio に載せたときの形 (経路の頭 `/infer`, API の頭 `/api/infer`) で描く */
+/** ML-Studio に載せたときの形 (パスの頭 `/infer`, API の頭 `/api/infer`) で描く */
 function renderStage(props: Partial<StageAppProps> = {}) {
   const onProjectChange = vi.fn()
   const onProjectsChange = vi.fn()
@@ -200,7 +200,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-/** 学習が要るのに一式も一式を持つ実験も無い進み */
+/** 学習が要るのに推論パッケージも, パッケージを持つ実験も無い進み */
 const NEEDS_TRAIN: StageProgress = {
   state: 'blocked',
   summary: '推論パッケージも推論パッケージがある実験もありません',
@@ -372,7 +372,7 @@ describe('StageApp', () => {
     )
   })
 
-  it('API を全て apiBase の下に呼び、経路を basename の下に置く', async () => {
+  it('API を全て apiBase の下に呼び、パスを basename の下に置く', async () => {
     const fetchMock = stubApi()
     renderStage()
     expect(await screen.findByRole('link', { name: '解約の予測' })).toHaveAttribute(
@@ -490,12 +490,12 @@ describe('StageApp', () => {
   })
 
   it('project を渡すと、推論パッケージの一覧をその問題をつないだ推論パッケージに絞り、外せる', async () => {
-    // 選んだ問題, 他の問題, 保存場所の外の問題かつないでいない一式
+    // 選んだ問題, 他の問題, 保存場所の外の問題かつないでいない推論パッケージ
     stubApi(null, [
       { ...BUNDLE, id: 'b1', name: '推論パッケージ A', problem_id: 'aaaa' },
       { ...BUNDLE, id: 'b2', name: '推論パッケージ B', problem_id: 'bbbb' },
       { ...BUNDLE, id: 'b3', name: '推論パッケージ C', problem_id: null },
-      // 問題の実験から登録した一式 (問題はつないでいない)
+      // 問題の実験から登録した推論パッケージ (問題はつないでいない)
       { ...BUNDLE, id: 'b4', name: '推論パッケージ D', problem_id: null, problem_ids: ['aaaa'] },
     ])
     const view = renderStage({ project: 'aaaa' })
@@ -529,7 +529,7 @@ describe('StageApp', () => {
     view.rerenderWith({ project: 'bbbb' })
     view.rerenderWith({ project: 'aaaa' })
     expect(screen.getByRole('checkbox', { name: /全ての推論パッケージを出す/ })).not.toBeChecked()
-    // 選んだ問題の一式が無ければ, 無いことと出し方を知らせる
+    // 選んだ問題の推論パッケージが無ければ, 無いことと出し方を知らせる
     view.rerenderWith({ project: 'cccc' })
     expect(screen.getByRole('status')).toHaveTextContent(
       /選んだ問題の推論パッケージはまだ無い。\s*ほかの問題の分は「全ての推論パッケージを出す」で出る。/,
@@ -669,7 +669,7 @@ describe('StageApp', () => {
       vi.stubGlobal('fetch', fetchMock)
       renderStage({ project: 'bbbb' })
       expect(await screen.findByText(MISMATCH)).toBeVisible()
-      // 一覧へ移って読み直しを失敗させ (retry の後に isError), 一式の画面へ戻る
+      // 一覧へ移って読み直しを失敗させ (retry の後に isError), 推論パッケージの画面へ戻る
       fail = true
       fireEvent.click(screen.getByRole('button', { name: '推論パッケージの一覧へ' }))
       await waitFor(() => expect(listCalls(fetchMock as never)).toBe(3), { timeout: 4000 })

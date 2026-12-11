@@ -5,7 +5,7 @@ import { MemoryRouter, Route, Routes } from 'react-router'
 import type { Bundle } from '../../api/types'
 import { BundlePage } from './BundlePage'
 
-// 需要の一式 (describe_bundle の値)
+// 需要の推論パッケージ (describe_bundle の値)
 const evaluation = {
   rows: 8,
   products: 4,
@@ -98,7 +98,7 @@ vi.mock('../../api/client', async () =>
   }),
 )
 
-/** 一覧から開いた一式の画面を描く */
+/** 一覧から開いた推論パッケージの画面を描く */
 function show() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   client.setQueryData(['bundles'], [demand])
@@ -142,7 +142,7 @@ describe('需要の推論パッケージの画面', () => {
     const evaluations = screen.getByRole('table', { name: /^実験の評価/ })
     expect(within(evaluations).getAllByRole('row')[1]).toHaveTextContent('0.8 倍')
 
-    // 推論の欄は記録の表のファイルと, 損と上限 (既定は一式の値). 結論の決め方と意思決定は出さない
+    // 推論の欄は記録の表のファイルと, 損と上限 (既定は推論パッケージの値). 結論の決め方と意思決定は出さない
     expect(screen.getByLabelText(/^発注の数を決める日ごとの記録の表/)).toBeVisible()
     expect(screen.getByLabelText(/^品切れの損/)).toHaveValue(3)
     expect(screen.getByLabelText(/^売れ残りの損/)).toHaveValue(1)

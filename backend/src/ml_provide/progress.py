@@ -217,7 +217,7 @@ def next_step(
     detail: str
         理由の 1 行
     path: Optional[str]
-        段階の経路の頭からの相対の行き先 (段階の頭なら None)
+        段階のパスの頭からの相対の行き先 (段階の頭なら None)
 
     Returns
     ----------
@@ -673,7 +673,7 @@ def progress_of(request: Request, problem_id: str) -> dict[str, Any]:
                 "ありません (学習・評価の段階で学習してください)。", "train"
             )
             return progress
-        # 実験の一覧と既製のモデルのダイアログは経路で開けないので, 押す
+        # 実験の一覧と既製のモデルのダイアログはパスで開けないので, 押す
         # ボタンの名前を理由に書き, 行き先は段階の頭
         summary = ""
         if training and with_bundles:
@@ -682,7 +682,7 @@ def progress_of(request: Request, problem_id: str) -> dict[str, Any]:
                 "(学習の結果から作るか、推論パッケージを登録してください)。"
             )
             # 赤の実験しか無ければ, 判定を確かめてから選ぶことを伝える
-            # (登録するかは利用者が決めるので誘いは消さない)
+            # (登録するかはユーザーが決めるので誘いは消さない)
             # 赤でない実験があれば, 開いたときに最も新しいものを登録して
             # その画面へ移る (行き先は登録するまで決まらないので段階の頭)
             chosen = auto_candidate(bundle_rows)
@@ -937,7 +937,7 @@ def defaults_used(
     used: Optional[bool]
         段をつないだ結果のどれかが, 既定のある全ての段で既定の推論
         パッケージを使っているか, since より後に推論したものなら True
-        (既定を登録した後に選び直して推論したのは利用者が選んだため).
+        (既定を登録した後に選び直して推論したのはユーザーが選んだため).
         どれも当たらなければ False.
         その問題の段をつないだ結果が無ければ None. 段ごとの推論パッケージを
         記録していない結果は, 比べられないので既定で推論したものとする
@@ -1202,7 +1202,7 @@ def auto_candidate(
     ----------
     row: Optional[dict[str, Any]]
         判定が赤でない行のうち最も新しいもの (全て赤なら None. 赤の実験
-        を登録するかは利用者が判定を見て決めるため)
+        を登録するかはユーザーが判定を見て決めるため)
     """
     # 学習・評価の段階は選んだ実験を残さないので, 最も新しいものを使う
     row = next(
@@ -1225,7 +1225,7 @@ def auto_tried(request: Request) -> set[tuple[str, str]]:
     ----------
     tried: set[tuple[str, str]]
         問題の識別子と実験の推論パッケージの場所の組 (起動している間だけ
-        覚える. 外した後に新しい実験と数え直して登録し直さないため)
+        記録する. 外した後に新しい実験と数え直して登録し直さないため)
     """
     state = request.app.state
     tried: Optional[set[tuple[str, str]]] = getattr(state, "auto_tried", None)
@@ -1319,7 +1319,7 @@ def fresh_row(
         作られておらず, どの登録よりも後にでき, 前に自動で登録していない
         ならその行. 登録が無ければ None (最初の 1 回の自動の登録で扱う)
     """
-    # 新しい実験の後に古い実験を選んで登録したときは, 利用者の選択を覆さない
+    # 新しい実験の後に古い実験を選んで登録したときは, ユーザーの選択を覆さない
     chosen = auto_candidate(rows)
     if not entries or chosen is None:
         return None
@@ -1384,7 +1384,7 @@ def auto_register(request: Request, problem_id: str) -> dict[str, Any]:
     if chained:
         outcome.update(chain_register(request, problem_id, problem))
         return outcome
-    # 学習が不要な問題 (既製のモデルから作る) は利用者が選ぶ
+    # 学習が不要な問題 (既製のモデルから作る) はユーザーが選ぶ
     if not ml_quest.stage_needs(problem)["infer"]["training"]:
         return outcome
     rows, _ = experiment_kinds(request, problem_id)

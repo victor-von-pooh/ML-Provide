@@ -2,7 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 
 import { ClusterRepresentativesTable } from './ClusterCards'
 
-// 既製の埋め込みの群分けの一式 (バージョン 10) の代表の行 (値は写真の場所と幅と高さ)
+// 既製の埋め込みの群分けの推論パッケージ (バージョン 10) の代表の行 (値は写真の場所と幅と高さ)
 const groups = [
   {
     group: 0,

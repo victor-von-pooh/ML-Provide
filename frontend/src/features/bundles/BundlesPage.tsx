@@ -30,7 +30,7 @@ import { ExperimentsDialog } from './ExperimentsDialog'
 import { ReadyBundleDialog } from './ReadyBundleDialog'
 import { VerdictNote } from './VerdictNote'
 
-/** 一式の行の, 種類とタスクとクラス */
+/** 推論パッケージの行の, 種類とタスクとクラス */
 function bundleSummary(bundle: Bundle): string {
   const description = bundle.description
   if (!description) return ''
@@ -40,7 +40,7 @@ function bundleSummary(bundle: Bundle): string {
     description.task === 'forecasting'
       ? '予測'
       : (TASK_LABELS[description.task] ?? description.task)
-  // 列の出力でない一式は, 出力の形と役割
+  // 列の出力でない推論パッケージは, 出力の形と役割
   if (!isColumnOutput(description)) {
     const form = description.output?.form ?? ''
     const role = description.role ?? 'predict'
@@ -58,7 +58,7 @@ function bundleSummary(bundle: Bundle): string {
   return `${kind}の${task}${classes}`
 }
 
-/** 登録した推論の一式の一覧 */
+/** 登録した推論パッケージの一覧 */
 export function BundlesPage() {
   const api = useApi()
   const navigate = useNavigate()
@@ -67,10 +67,10 @@ export function BundlesPage() {
   const [dialog, setDialog] = useState<
     'register' | 'experiments' | 'create' | 'ready' | 'verdict' | null
   >(null)
-  // ML-Studio で問題を選んでいれば, その問題の一式に絞る (他の一式は「全ての一式を出す」で出す)
+  // ML-Studio で問題を選んでいれば, その問題の推論パッケージに絞る (他のパッケージは「全ての推論パッケージを出す」で出す)
   // 問題は, つないだ問題か出どころ (問題が記録したプロジェクトの実験の中) で合わせる
   const { project, onStageChange, onProgressChange } = useStage()
-  // 学習が要る問題で一式も一式を持つ実験も無いとき (進みの blocked の戻り先が学習・評価) は,
+  // 学習が要る問題で推論パッケージも, パッケージを持つ実験も無いとき (進みの blocked の戻り先が学習・評価) は,
   // 学習・評価の段階を名指す. 進みを読めなければ出さない
   const progress = useQuery({
     queryKey: ['progress', project],
@@ -125,7 +125,7 @@ export function BundlesPage() {
       // 段をつなぐ画面は開いたときの値で段の既定を決めるので, 前の値を残さない
       client.removeQueries({ queryKey: ['chain'] })
       onProgressChange()
-      // ML-Studio で選んだ問題につないだ (つなげなかった理由は problem_note) ことは, 一式の画面で知らせる
+      // ML-Studio で選んだ問題につないだ (つなげなかった理由は problem_note) ことは, 推論パッケージの画面で知らせる
       const note = bundle.problem_note
       navigate(
         `/bundles/${bundle.id}`,
@@ -147,7 +147,7 @@ export function BundlesPage() {
   // 登録できなければ, 次に開いたときにまた試す. 失敗したら理由を出して手動の登録に戻す.
   // 登録の後に学習し直した新しい実験があるとき (進捗が stale で戻る段階が学習・評価) も同じく
   // 登録する. このときはページの読み込みごとの記録を使わない (学習し直すたびに登録するため.
-  // 外した実験を登録し直さないことはサーバーが覚える)
+  // 外した実験を登録し直さないことはサーバーが記録する)
   const autoRegister = useMutation({
     mutationFn: (problem: string) => api.autoRegister(problem),
     // 一時的なエラーでも, 次に開いたときにまた試す
@@ -202,7 +202,7 @@ export function BundlesPage() {
     if (fresh || (unregistered && firstTry(project))) tryRegister(project)
   }, [project, unregistered, fresh, tryRegister])
   const skipped = autoRegister.data?.created === false ? autoRegister.data.reason : null
-  // 場所で選んだ一式の元の実験の判定が赤か黄なら, 登録する前に判定を見せる (実験の一覧と
+  // 場所で選んだ推論パッケージの元の実験の判定が赤か黄なら, 登録する前に判定を見せる (実験の一覧と
   // 同じ). 緑, 灰, 判定を読めない場合はそのまま登録する (判定は補助の情報のため).
   // 読む間は他のダイアログを開かせず, 結果は最後に選んだ場所の分だけを使う (mutate に渡した
   // 処理は最後の呼び出しの分だけが呼ばれる)
@@ -228,14 +228,14 @@ export function BundlesPage() {
       if (added.length > 0) onProgressChange()
     },
   })
-  // 全て登録済みで何も足さなかった場合の知らせ
+  // 全て登録済みで何も足さなかった場合の通知
   const nothingAdded = samples.isSuccess && samples.data.length === 0
   const opened = (bundle: Bundle) => {
     setDialog(null)
     client.invalidateQueries({ queryKey: ['bundles'] })
     client.invalidateQueries({ queryKey: ['progress'] })
     onProgressChange()
-    // 作るときに問題をつなげなかった理由は, 一式の画面で知らせる
+    // 作るときに問題をつなげなかった理由は, 推論パッケージの画面で知らせる
     navigate(`/bundles/${bundle.id}`, {
       state: bundle.problem_note ? { problemNote: bundle.problem_note } : null,
     })

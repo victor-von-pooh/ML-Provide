@@ -157,7 +157,7 @@ function DistributionCard({ summary }: { summary: AnomalySummary }) {
   )
 }
 
-/** 度合いの上位の行 (一式の K 件) */
+/** 度合いの上位の行 (推論パッケージの K 件) */
 function TopRowsCard({ summary }: { summary: AnomalySummary }) {
   return (
     <Card

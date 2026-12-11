@@ -132,7 +132,7 @@ function ActCard({ id, spec }: { id: string; spec: PolicySpec }) {
   )
 }
 
-/** 方策の一式の画面 */
+/** 方策パッケージの画面 */
 export function PolicyPage() {
   const short = useShortPath()
   const api = useApi()

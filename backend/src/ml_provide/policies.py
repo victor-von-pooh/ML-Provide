@@ -19,31 +19,31 @@ from ml_provide.store import Store
 
 router = APIRouter()
 
-# 登録した方策の一式の一覧のファイル
+# 登録した方策パッケージの一覧のファイル
 POLICIES_FILE = "policies.json"
 
-# 方策の一式の中身を書くファイルと, 重みのファイルの既定
+# 方策パッケージの中身を書くファイルと, 重みのファイルの既定
 SPEC_FILE = "policy.json"
 WEIGHTS_FILE = "policy.pt"
 
-# 読み込んだ方策を覚える数 (方策は小さいので, 推論の一式の既定と同じ 4 つ)
+# 読み込んだ方策をキャッシュする数 (方策は小さいので, 推論パッケージの既定と同じ 4 つ)
 POLICY_CACHE = 4
 
 # 観測の要素の数の上限 (大きな配列で止まらないように. 空間の形と違えば
 # 守りが外れたときの動きにする)
 MAX_OBSERVATION = 100_000
 
-# 方策の一式を読めないときの例外
+# 方策パッケージを読めないときの例外
 READ_ERRORS = (
     OSError, ValueError, KeyError, TypeError, RuntimeError, yaml.YAMLError,
     pickle.UnpicklingError
 )
 
-# 登録の一覧を書き換える鍵と, 覚えた方策の鍵
+# 登録の一覧を書き換える鍵と, キャッシュした方策の鍵
 POLICIES_LOCK = threading.Lock()
 CACHE_LOCK = threading.Lock()
 
-# 方策を動かす鍵 (推論の一式の大きな推論を待たないように, 推論の鍵と分ける)
+# 方策を動かす鍵 (推論パッケージの大きな推論を待たないように, 推論の鍵と分ける)
 ACT_LOCK = threading.Lock()
 
 # ファイルごとの (更新時刻, 大きさ) の組. 無いファイルは None
@@ -64,7 +64,7 @@ class ActRequest(BaseModel):
 
 def policies_path(store: Store) -> Path:
     """
-    登録した方策の一式の一覧のファイルの場所を返す関数
+    登録した方策パッケージの一覧のファイルの場所を返す関数
 
     Parameters
     ----------
@@ -85,7 +85,7 @@ def read_policies(
     store: Store, quarantine: bool = True
 ) -> list[dict[str, Any]]:
     """
-    登録した方策の一式の一覧を読む関数
+    登録した方策パッケージの一覧を読む関数
 
     Parameters
     ----------
@@ -126,7 +126,7 @@ def read_policies(
 
 def write_policies(store: Store, policies: list[dict[str, Any]]) -> None:
     """
-    登録した方策の一式の一覧を書く関数
+    登録した方策パッケージの一覧を書く関数
 
     Parameters
     ----------
@@ -151,14 +151,14 @@ def write_policies(store: Store, policies: list[dict[str, Any]]) -> None:
 
 def find_policy(request: Request, policy_id: str) -> dict[str, Any]:
     """
-    登録した方策の一式を探す関数
+    登録した方策パッケージを探す関数
 
     Parameters
     ----------
     request: Request
         リクエスト
     policy_id: str
-        方策の一式の id
+        方策パッケージの id
 
     Returns
     ----------
@@ -185,12 +185,12 @@ def find_policy(request: Request, policy_id: str) -> dict[str, Any]:
 
 def stamp(path: str) -> Marks:
     """
-    方策の一式のファイルの更新時刻と大きさの組を返す関数
+    方策パッケージのファイルの更新時刻と大きさの組を返す関数
 
     Parameters
     ----------
     path: str
-        方策の一式のディレクトリ
+        方策パッケージのディレクトリ
 
     Returns
     ----------
@@ -198,7 +198,7 @@ def stamp(path: str) -> Marks:
         policy.json, 重み, 写したモデルの定義の (更新時刻, 大きさ). 無い
         ファイルは None
     """
-    # 学習し直して書き出し直した一式を読み直すための目印. 重みと定義の
+    # 学習し直して書き出し直した方策パッケージを読み直すための目印. 重みと定義の
     # 場所は policy.json から読む (確認は読み込みの ML-Inference)
     directory = Path(path)
     names: list[Any] = [SPEC_FILE, WEIGHTS_FILE, None]
@@ -226,12 +226,12 @@ def stamp(path: str) -> Marks:
 
 def open_policy(path: str) -> ml_inference.GuardedPolicy:
     """
-    方策の一式を読む関数 (変わっていなければ覚えたものを使う)
+    方策パッケージを読む関数 (変わっていなければキャッシュしたものを使う)
 
     Parameters
     ----------
     path: str
-        方策の一式のディレクトリ
+        方策パッケージのディレクトリ
 
     Returns
     ----------
@@ -257,12 +257,12 @@ def open_policy(path: str) -> ml_inference.GuardedPolicy:
 
 def forget_policy(path: str) -> None:
     """
-    覚えた方策を手放す関数
+    キャッシュした方策を手放す関数
 
     Parameters
     ----------
     path: str
-        方策の一式のディレクトリ
+        方策パッケージのディレクトリ
 
     Returns
     ----------
@@ -276,7 +276,7 @@ def policy_view(
     entry: dict[str, Any], load: bool = False
 ) -> dict[str, Any]:
     """
-    登録に方策の一式の中身を足して返す関数
+    登録に方策パッケージの中身を足して返す関数
 
     Parameters
     ----------
@@ -290,7 +290,7 @@ def policy_view(
     view: dict[str, Any]
         登録と, ok, error, spec (policy.json の中身), unused_keys
     """
-    # 読めない一式は理由付き (一覧を止めない)
+    # 読めない方策パッケージは理由付き (一覧を止めない)
     view = {**entry, "ok": True, "error": None, "spec": None,
             "unused_keys": None}
     path = str(entry.get("path"))
@@ -367,7 +367,7 @@ def to_json(value: Any) -> Any:
 @router.get("/policies")
 def list_policies(request: Request) -> list[dict[str, Any]]:
     """
-    登録した方策の一式の一覧を返す関数
+    登録した方策パッケージの一覧を返す関数
 
     Parameters
     ----------
@@ -390,14 +390,14 @@ def register_policy(
     request: Request, body: PolicyRegister
 ) -> dict[str, Any]:
     """
-    場所を指定して方策の一式を登録する関数
+    場所を指定して方策パッケージを登録する関数
 
     Parameters
     ----------
     request: Request
         リクエスト
     body: PolicyRegister
-        方策の一式のディレクトリと名前
+        方策パッケージのディレクトリと名前
 
     Returns
     ----------
@@ -407,7 +407,7 @@ def register_policy(
     Raises
     ----------
     HTTPException
-        読めない一式と, 既に登録した場所は 400
+        読めない方策パッケージと, 既に登録した場所は 400
     """
     # 重みまで読めることを確かめてから登録
     path = Path(body.path).expanduser().resolve()
@@ -437,14 +437,14 @@ def register_policy(
 @router.get("/policies/{policy_id}")
 def get_policy(request: Request, policy_id: str) -> dict[str, Any]:
     """
-    方策の一式の中身を返す関数
+    方策パッケージの中身を返す関数
 
     Parameters
     ----------
     request: Request
         リクエスト
     policy_id: str
-        方策の一式の id
+        方策パッケージの id
 
     Returns
     ----------
@@ -459,14 +459,14 @@ def get_policy(request: Request, policy_id: str) -> dict[str, Any]:
 @router.delete("/policies/{policy_id}", status_code=204)
 def delete_policy(request: Request, policy_id: str) -> Response:
     """
-    方策の一式の登録を消す関数 (一式のファイルは消さない)
+    方策パッケージの登録を消す関数 (パッケージのファイルは消さない)
 
     Parameters
     ----------
     request: Request
         リクエスト
     policy_id: str
-        方策の一式の id
+        方策パッケージの id
 
     Returns
     ----------
@@ -508,7 +508,7 @@ def act(
     request: Request
         リクエスト
     policy_id: str
-        方策の一式の id
+        方策パッケージの id
     body: ActRequest
         観測 (数の配列)
 
@@ -521,9 +521,9 @@ def act(
     Raises
     ----------
     HTTPException
-        無い一式は 404, 読めない一式と, 観測が大きすぎる場合は 400
+        無い方策パッケージは 404, 読めないパッケージと, 観測が大きすぎる場合は 400
     """
-    # 無い一式は観測より先に 404
+    # 無い方策パッケージは観測より先に 404
     entry = find_policy(request, policy_id)
 
     # 観測の大きさの上限 (形や値のエラーは守りが外れたときの動きにする)

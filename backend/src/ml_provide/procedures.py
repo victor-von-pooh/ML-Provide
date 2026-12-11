@@ -2,7 +2,7 @@
 繰り返しの手順の登録簿と, 起動の設定で明示したモジュールの読み込み
 
 研究の自作の手順は, 起動の設定で明示したモジュールだけを読み込む (手元で
-任意のコードを読み込まないため). 一式やファイルに書かれたコードは自動では読まない
+任意のコードを読み込まないため). 推論パッケージやファイルに書かれたコードは自動では読まない
 """
 
 import importlib
@@ -197,7 +197,7 @@ def registered() -> list[dict[str, Any]]:
         渡した番号の並び), time (時刻を渡すか), options (設定の名前. 何でも
         受け取る自作の手順は None), defaults (設定の既定値) (名前の順)
     """
-    # 画面で一式の手順と見比べ, 一式を作る欄で選ぶため (設定の名前と既定値
+    # 画面で推論パッケージの手順と見比べ, パッケージを作る欄で選ぶため (設定の名前と既定値
     # の決まりは ML-Inference の procedure_options)
     procedures = []
     for name, item in sorted(PROCEDURES.items()):
@@ -217,12 +217,12 @@ def registered() -> list[dict[str, Any]]:
 
 def missing_procedure(path: str) -> Optional[str]:
     """
-    一式が登録簿に無い手順を使うかを確かめ, 案内の文を返す関数
+    推論パッケージが登録簿に無い手順を使うかを確かめ, 案内の文を返す関数
 
     Parameters
     ----------
     path: str
-        一式のディレクトリ
+        推論パッケージのディレクトリ
 
     Returns
     ----------

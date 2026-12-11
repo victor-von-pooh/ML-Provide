@@ -102,7 +102,7 @@ export function DemandTerms({
   )
 }
 
-/** 実験の評価の表 (分割ごと). 無ければ実験の評価の無い一式と書く */
+/** 実験の評価の表 (分割ごと). 無ければ実験の評価の無い推論パッケージと書く */
 export function DemandEvaluationsView({
   evaluations,
 }: {

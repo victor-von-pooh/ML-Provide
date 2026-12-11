@@ -5,7 +5,7 @@ import { MemoryRouter, Route, Routes } from 'react-router'
 import type { Bundle, Description, ProblemState, Result, TestSplit } from '../../api/types'
 import { BundlePage } from './BundlePage'
 
-// 実験から登録した表の分類の一式 (describe_bundle の値)
+// 実験から登録した表の分類の推論パッケージ (describe_bundle の値)
 const description = {
   path: '/project/outputs/churn/2026-11-28/10-00-00/inference',
   name: '解約',

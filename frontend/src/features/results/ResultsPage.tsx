@@ -6,7 +6,7 @@ import { Crumbs } from '../../components/ui'
 import { PolicyResultList } from '../policies/PolicyResults'
 import { CompareResultsCard, MAX_COMPARE } from './CompareResultsCard'
 
-/** 全ての一式の結果と, 方策の結果 (新しい順). 一式の結果は選んで比べる */
+/** 全ての推論パッケージの結果と, 方策の結果 (新しい順). パッケージの結果は選んで比べる */
 export function ResultsPage() {
   const api = useApi()
   const results = useQuery({ queryKey: ['results', 'all'], queryFn: () => api.results() })

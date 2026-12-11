@@ -19,7 +19,7 @@ def get_data_dir() -> Path:
     Returns
     ----------
     data_dir: Path
-        一式と推論の結果の保存場所 (書き込むときに作成)
+        推論パッケージと推論の結果の保存場所 (書き込むときに作成)
     """
     # 環境変数があればそれを使い, 無ければホームディレクトリの下に設定
     value = os.environ.get(HOME_ENV)

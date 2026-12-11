@@ -162,7 +162,7 @@ function CompareTable({ data, onlyDiffers }: { data: Comparison; onlyDiffers: bo
   )
 }
 
-/** 選んだ結果どうしの比べ (同じ一式か同じ入力の結果だけ) */
+/** 選んだ結果どうしの比べ (同じ推論パッケージか同じ入力の結果だけ) */
 export function ComparePage() {
   const shortIn = useShortPathsIn()
   const api = useApi()

@@ -169,7 +169,7 @@ function restoreDraft(stored: unknown): CreateDraft | null {
       if (typeof item === typeof empty) draft[key] = item
     }
   }
-  // 入力の行は, 出どころを持つものだけ (auto は雑音だけの一式が足した行の目印)
+  // 入力の行は, 出どころを持つものだけ (auto は雑音だけの推論パッケージが足した行の目印)
   if (Array.isArray(value.inputRows)) {
     draft.inputRows = value.inputRows.flatMap((row: unknown) => {
       if (!row || typeof row !== 'object') return []
@@ -201,11 +201,11 @@ function restoreDraft(stored: unknown): CreateDraft | null {
   return draft as unknown as CreateDraft
 }
 
-/** 一式を作る要求の目印 (作っている途中かをダイアログが知るため) */
+/** 推論パッケージを作る要求の目印 (作っている途中かをダイアログが知るため) */
 const CREATE_KEY = ['create-bundle']
 
 /**
- * 学習の結果 (モデルの定義, データセット, 実験) から推論の一式を作る
+ * 学習の結果 (モデルの定義, データセット, 実験) から推論パッケージを作る
  *
  * 欄の書きかけは下書きに残し, 次に開いたときに戻す (ML-Studio の画面の中で段階を移ると部品が外され,
  * 書きかけを確かめずに捨てるため)
@@ -246,7 +246,7 @@ export function CreateBundleDialog({
   )
 }
 
-/** 一式を作る欄 (initial は戻した下書きか空の欄) */
+/** 推論パッケージを作る欄 (initial は戻した下書きか空の欄) */
 function CreateBundleForm({
   initial,
   nameInput,
@@ -264,7 +264,7 @@ function CreateBundleForm({
   const api = useApi()
   const [name, setName] = useState(initial.name)
   const [spec, setSpec] = useState(initial.spec)
-  // データセットを使わない雑音だけの一式 (拡散やフローの生成のモデル)
+  // データセットを使わない雑音だけの推論パッケージ (拡散やフローの生成のモデル)
   const [noData, setNoData] = useState(initial.noData)
   const [dataset, setDataset] = useState(initial.dataset)
   const [weights, setWeights] = useState(initial.weights)
@@ -276,7 +276,7 @@ function CreateBundleForm({
   const [scale, setScale] = useState(initial.scale)
   const [trainScale, setTrainScale] = useState(initial.trainScale)
   const [copyWeights, setCopyWeights] = useState(initial.copyWeights)
-  // 役割と出力の形 (空はタスクから. 正解の無いデータセットと雑音だけの一式は出力の形が要る)
+  // 役割と出力の形 (空はタスクから. 正解の無いデータセットと雑音だけの推論パッケージは出力の形が要る)
   const [role, setRole] = useState(initial.role)
   const [form, setForm] = useState(initial.form)
   const [outputFields, setOutputFields] = useState<OutputForm>(initial.outputFields)
@@ -297,7 +297,7 @@ function CreateBundleForm({
     !noData && described.data && ITEMS_VERSIONS.includes(described.data.format_version)
       ? described.data
       : null
-  // 説明で止めたデータセット (読めない, 一式を作れないバージョン) は作れない
+  // 説明で止めたデータセット (読めない, 推論パッケージを作れないバージョン) は作れない
   const describeFailed = !noData && !!described.error && datasetPath === dataset.trim()
   // 説明を読んでいる間と, 欄が読んだ場所と違う間 (打ってから待つ間) は作れない
   // (前のデータセットの説明で欄を決めて送らないため)
@@ -323,7 +323,7 @@ function CreateBundleForm({
   const [points, setPoints] = useState(initial.points)
   const [targetPoints, setTargetPoints] = useState(initial.targetPoints)
   const [seed, setSeed] = useState(initial.seed)
-  // 列のデータセットと雑音だけの一式の欄 (ファイルの組のデータセットは 1 件の扱いの欄だけ)
+  // 列のデータセットと雑音だけの推論パッケージの欄 (ファイルの組のデータセットは 1 件の扱いの欄だけ)
   const built = buildInputs(inputRows, noData, !!procedureForm.name)
   const maxSteps = info.data?.max_procedure_steps ?? MAX_PROCEDURE_STEPS
   const builtProcedure = buildProcedure(procedureForm, procedureEntry, maxSteps)
@@ -331,7 +331,7 @@ function CreateBundleForm({
   const chooseNoData = (checked: boolean) => {
     setNoData(checked)
     if (checked) {
-      // 雑音だけの一式は手順の中身と時刻を渡すことが多いので, 2 つの入力の行を用意する
+      // 雑音だけの推論パッケージは手順の中身と時刻を渡すことが多いので, 2 つの入力の行を用意する
       if (inputRows.length === 0)
         setInputRows([newInputRow('state', true), newInputRow('time', true)])
       // 候補から外れる手順と出力の形は空にする (欄の表示と送る値を食い違わせない).
@@ -339,7 +339,7 @@ function CreateBundleForm({
       if (procedureEntry && procedureEntry.start !== 'noise') setProcedureForm(EMPTY_PROCEDURE)
       if (form && !ARRAY_FORMS.includes(form)) setForm('')
     } else {
-      // 列のデータセットに戻すと畳む欄なので, 雑音だけの一式のために選んだ値を残さない
+      // 列のデータセットに戻すと畳む欄なので, 雑音だけの推論パッケージのために選んだ値を残さない
       setInputRows(inputRows.filter((row) => !row.auto))
       setProcedureForm(EMPTY_PROCEDURE)
       setRole('')
@@ -347,7 +347,7 @@ function CreateBundleForm({
       setOutputFields(EMPTY_OUTPUT)
     }
   }
-  // ML-Studio で選んだ問題を, 作る一式につなぐ既定にする. 外したのはそのときの問題だけで,
+  // ML-Studio で選んだ問題を, 作る推論パッケージにつなぐ既定にする. 外したのはそのときの問題だけで,
   // ML-Studio で選び直すとまたつなぐ (一覧の絞りと同じ)
   // 推論に渡せない問題と保存場所に無い問題は, 欄を出さずに理由を添える
   const { project } = useStage()
@@ -365,7 +365,7 @@ function CreateBundleForm({
   })
   // 読み終えるまでは欄も理由も出さない (読む間だけ出て消える見た目にしないため)
   // 欄を外したとき以外は, 読み込み中, エラー, つなげない問題でも渡し, つなげるかは
-  // API に任せる (つなげない理由を作った一式の画面に出すため)
+  // API に任せる (つなげない理由を作った推論パッケージの画面に出すため)
   const usable = projectProblem.data?.usable === true
   const linking = project !== null && !unlinked
   const problem = linking ? project : null

@@ -28,7 +28,7 @@ SPLIT = "test"
 # 戻せなかった結果が残す, 画面に出す短い理由の接頭辞
 PREFIX = "ID の列を戻せません"
 
-# 求めた ID の表を覚える数の上限 (推論のたびに元のデータを読み直さない)
+# 求めた ID の表をキャッシュする数の上限 (推論のたびに元のデータを読み直さない)
 CACHE_LIMIT = 8
 
 # 元のデータの更新時刻を同じと見なす差 (秒)
@@ -113,7 +113,7 @@ def read_ids(
     Parameters
     ----------
     entry: dict[str, Any]
-        一式の登録
+        推論パッケージの登録
     dataset: Path
         学習のデータセットのディレクトリ
     rows: int
@@ -123,7 +123,7 @@ def read_ids(
     ----------
     ids: pd.DataFrame
         分割の行の並びの ID の列 (同じ元のデータと問題の設定とデータ
-        セットなら覚えた表)
+        セットならキャッシュした表)
 
     Raises
     ----------
@@ -243,7 +243,7 @@ def restore_ids(
     Parameters
     ----------
     entry: dict[str, Any]
-        一式の登録
+        推論パッケージの登録
     dataset: str
         見つけた学習のデータセットの場所
     frame: pd.DataFrame
@@ -265,7 +265,7 @@ def restore_ids(
     except ValueError as error:
         restored = {"columns": [], "note": f"{PREFIX} ({inner(error)})。"}
     except Exception as error:
-        # 型だけをログに (中身は利用者のデータの値を含みうる)
+        # 型だけをログに (中身はユーザーのデータの値を含みうる)
         LOGGER.warning("ID の列を戻せません: %s", type(error).__name__)
         restored = {
             "columns": [], "note": f"{PREFIX} (想定していないエラーです)。"

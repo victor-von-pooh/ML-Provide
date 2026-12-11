@@ -5,7 +5,7 @@ import { MemoryRouter, Route, Routes } from 'react-router'
 import type { Bundle, ProblemState } from '../../api/types'
 import { BundlePage } from './BundlePage'
 
-// ML-EDA のバージョン 1 の音声のデータセットから作った一式の説明 (describe_bundle の値)
+// ML-EDA のバージョン 1 の音声のデータセットから作った推論パッケージの説明 (describe_bundle の値)
 const audio: Bundle = {
   id: 'a1',
   name: 'sounds',
@@ -41,7 +41,7 @@ const audio: Bundle = {
   },
 }
 
-// 画面に返す一式 (テストごとに差し替える)
+// 画面に返す推論パッケージ (テストごとに差し替える)
 let shown: Bundle = audio
 
 const problem: ProblemState = {
@@ -65,7 +65,7 @@ vi.mock('../../api/client', async () =>
   }),
 )
 
-/** 一式の画面を描く関数 */
+/** 推論パッケージの画面を描く関数 */
 function show() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(

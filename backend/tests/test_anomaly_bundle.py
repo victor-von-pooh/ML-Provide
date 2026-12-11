@@ -19,7 +19,7 @@ TOKEN = "test-token"
 
 def load_maker() -> ModuleType:
     """
-    画面の E2E テストが使う, 異常の検知の実験と一式を作るスクリプトを読む
+    画面の E2E テストが使う, 異常の検知の実験と推論パッケージを作るスクリプトを読む
     関数
 
     Parameters
@@ -68,7 +68,7 @@ def client(tmp_path: Path) -> TestClient:
 @pytest.fixture
 def anomaly_files(tmp_path: Path) -> tuple[Path, Path]:
     """
-    異常の度合いの一式と, 度合いを出す新しい行の表を作る関数
+    異常の度合いの推論パッケージと, 度合いを出す新しい行の表を作る関数
 
     Parameters
     ----------
@@ -78,7 +78,7 @@ def anomaly_files(tmp_path: Path) -> tuple[Path, Path]:
     Returns
     ----------
     files: tuple[Path, Path]
-        一式のディレクトリと, 新しい行の表 (前処理の後に欠ける行を 1 つ
+        推論パッケージのディレクトリと, 新しい行の表 (前処理の後に欠ける行を 1 つ
         含む 14 行)
     """
     load_maker().main(tmp_path / "anomaly")
@@ -92,7 +92,7 @@ def test_anomaly_bundle(
     client: TestClient, anomaly_files: tuple[Path, Path]
 ) -> None:
     """
-    異常の度合いの一式を登録して推論し, 度合いの結論と振り分けを残し,
+    異常の度合いの推論パッケージを登録して推論し, 度合いの結論と振り分けを残し,
     人の確認に回した行を度合いの高い順に読めることを確かめる関数
 
     Parameters
@@ -100,13 +100,13 @@ def test_anomaly_bundle(
     client: TestClient
         クライアント
     anomaly_files: tuple[Path, Path]
-        一式と新しい行の表
+        推論パッケージと新しい行の表
 
     Returns
     ----------
     None
     """
-    # バージョン 11 の一式の登録. 説明の異常の欄と, 読まない問題の設定
+    # バージョン 11 の推論パッケージの登録. 説明の異常の欄と, 読まない問題の設定
     path, table = anomaly_files
     bundle = register(client, path)
     description = bundle["description"]
@@ -183,7 +183,7 @@ def test_anomaly_refusals(
     client: TestClient, anomaly_files: tuple[Path, Path]
 ) -> None:
     """
-    異常の度合いの一式に, 振り分けでない意思決定, 結論の決め方, 何段も先の
+    異常の度合いの推論パッケージに, 振り分けでない意思決定, 結論の決め方, 何段も先の
     予測, 大きすぎる上限を渡すと断り, 列の出力だけの機能も断ることを
     確かめる関数
 
@@ -192,7 +192,7 @@ def test_anomaly_refusals(
     client: TestClient
         クライアント
     anomaly_files: tuple[Path, Path]
-        一式と新しい行の表
+        推論パッケージと新しい行の表
 
     Returns
     ----------
@@ -239,7 +239,7 @@ def test_anomaly_reviews(
     client: TestClient
         クライアント
     anomaly_files: tuple[Path, Path]
-        一式と新しい行の表
+        推論パッケージと新しい行の表
 
     Returns
     ----------
@@ -322,7 +322,7 @@ def test_anomaly_without_id(
     client: TestClient
         クライアント
     anomaly_files: tuple[Path, Path]
-        一式と新しい行の表
+        推論パッケージと新しい行の表
 
     Returns
     ----------
@@ -375,7 +375,7 @@ def test_anomaly_duplicate_ids(
     client: TestClient
         クライアント
     anomaly_files: tuple[Path, Path]
-        一式と新しい行の表
+        推論パッケージと新しい行の表
 
     Returns
     ----------
@@ -415,7 +415,7 @@ def test_anomaly_bundle_reread(
     client: TestClient, anomaly_files: tuple[Path, Path]
 ) -> None:
     """
-    モデルを持たない距離の一式の説明を覚え, 一式が変われば読み直すことを
+    モデルを持たない距離の推論パッケージの説明をキャッシュし, パッケージが変われば読み直すことを
     確かめる関数
 
     Parameters
@@ -423,13 +423,13 @@ def test_anomaly_bundle_reread(
     client: TestClient
         クライアント
     anomaly_files: tuple[Path, Path]
-        一式と新しい行の表
+        推論パッケージと新しい行の表
 
     Returns
     ----------
     None
     """
-    # 重みの無い一式の重みの場所は None
+    # 重みの無い推論パッケージの重みの場所は None
     path, _ = anomaly_files
     assert weights_of(ml_inference.load_bundle(path)) is None
     bundle = register(client, path)
@@ -461,7 +461,7 @@ def test_reviews_only_anomaly(client: TestClient) -> None:
     ----------
     None
     """
-    # 見本の分類の一式の結果
+    # 見本の分類の推論パッケージの結果
     first = client.post("/api/samples").json()[0]
     other = client.post(
         f"/api/bundles/{first['id']}/predict",
@@ -492,7 +492,7 @@ def test_anomaly_bundle_has_no_reading(
     client: TestClient
         クライアント
     anomaly_files: tuple[Path, Path]
-        一式と新しい行の表
+        推論パッケージと新しい行の表
     monkeypatch: pytest.MonkeyPatch
         推論の差し替え
 

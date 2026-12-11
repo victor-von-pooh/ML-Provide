@@ -23,10 +23,10 @@ import { RemeasureCard } from '../results/RemeasureCard'
 import { forgetTries } from '../../lib/autoRegister'
 import { StageContext } from '../../lib/stage'
 
-// 段階の物が変わる操作 (一式を作る, 登録する, 外す, 問題をつなぐ, 予測誤差を戻す, 方策の一式) ごとに,
+// 段階の物が変わる操作 (推論パッケージを作る, 登録する, 外す, 問題をつなぐ, 予測誤差を戻す, 方策パッケージ) ごとに,
 // 要求が通った後に onProgressChange を 1 度だけ呼ぶ
 
-/** 表の分類の一式 */
+/** 表の分類の推論パッケージ */
 const BUNDLE: Bundle = {
   id: 'b1',
   name: '解約の予測',
@@ -64,7 +64,7 @@ const BUNDLE: Bundle = {
   uses_problem: true,
 }
 
-/** つないでいない一式の問題の状態 */
+/** つないでいない推論パッケージの問題の状態 */
 const UNLINKED: ProblemState = {
   path: null,
   problem_id: null,
@@ -165,7 +165,7 @@ const POLICY_RESULT: PolicyResult = {
   counts: { ok: 0, clipped: 0, fallback: 0, stop: 0, handover: 0 },
 }
 
-/** 並べる一式 (利用者ごとに並べる欄を出す) */
+/** 並べる推論パッケージ (ユーザーごとに並べる欄を出す) */
 const RANK_BUNDLE: Bundle = {
   ...BUNDLE,
   description: {
@@ -181,7 +181,7 @@ const RANK_BUNDLE: Bundle = {
   } as unknown as Description,
 }
 
-/** 探す一式 (似た写真を探す欄を出す) */
+/** 探す推論パッケージ (似た写真を探す欄を出す) */
 const SEARCH_BUNDLE: Bundle = {
   ...BUNDLE,
   description: {
@@ -291,7 +291,7 @@ vi.mock('../../api/client', async () =>
   }),
 )
 
-/** ML-Studio に載せたときの形で, 進みの知らせを数えながら描く */
+/** ML-Studio に載せたときの形で, 進みの通知を数えながら描く */
 function renderIn(
   element: React.ReactNode,
   path: string,
@@ -676,7 +676,7 @@ describe('段階の物が変わったときの onProgressChange', () => {
       await screen.findByText(/選んだ問題 bbbb の実験から登録した推論パッケージは/),
     ).toBeInTheDocument()
     fireEvent.click(await screen.findByRole('button', { name: '解約の予測 (run/1) を登録' }))
-    // 一式の画面に移った後 (肯定) に, つないだ旨が無いことを確かめる
+    // 推論パッケージの画面に移った後 (肯定) に, つないだ旨が無いことを確かめる
     await screen.findByRole('heading', { level: 1, name: '解約の予測' })
     expect(A.registerBundle).toHaveBeenLastCalledWith(
       '/project-a/outputs/run/1/inference',

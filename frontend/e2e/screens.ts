@@ -54,7 +54,7 @@ async function shot(page: Page, name: string) {
   await page.screenshot({ path: `${out}/${name}.png` })
 }
 
-/** 一式を開き, 見本のデータ (新しいか過去) で推論して結果の画面に移る */
+/** 推論パッケージを開き, 見本のデータ (新しいか過去) で推論して結果の画面に移る */
 async function infer(page: Page, bundle: string, sample: RegExp, ahead = false) {
   await page.goto(`${base}/`)
   await page.getByRole('link', { name: bundle }).first().click()
@@ -76,7 +76,7 @@ const context = await browser.newContext({
 await context.addInitScript(hideHome, home)
 const page = await context.newPage()
 
-// 一覧: 見本の一式を入れる (その場で学習するので長めに待つ)
+// 一覧: 見本の推論パッケージを入れる (その場で学習するので長めに待つ)
 await page.goto(`${base}/`)
 await page.getByRole('button', { name: '見本の推論パッケージを入れる' }).click()
 await expect(page.getByRole('link', { name: churn })).toBeVisible({ timeout: 180_000 })
@@ -88,7 +88,7 @@ await page.getByRole('button', { name: '学習の結果から作る' }).click()
 await page.getByLabel('名前', { exact: true }).fill('解約の予測')
 await shot(page, 'create')
 
-// 一式の画面
+// 推論パッケージの画面
 await page.goto(`${base}/`)
 await page.getByRole('link', { name: churn }).click()
 await expect(page.getByText('この推論パッケージでの評価')).toBeVisible()
@@ -155,7 +155,7 @@ await expect(page.getByRole('list', { name: '予測誤差の確認の結果' }))
 await scrollTo(page.getByRole('heading', { name: /^予測誤差の確認/ }))
 await shot(page, 'remeasure')
 
-// 方策の一式: 実験の一覧から登録して行動を決める
+// 方策パッケージ: 実験の一覧から登録して行動を決める
 await page.goto(`${base}/policies`)
 await page.getByRole('button', { name: '実験の一覧から登録' }).click()
 await page

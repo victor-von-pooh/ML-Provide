@@ -129,7 +129,7 @@ const result = {
   },
 } as unknown as Result
 
-// S-learner の一式の結果 (効果の決め方だけが違う)
+// S-learner の推論パッケージの結果 (効果の決め方だけが違う)
 const single = { ...result, uplift: { ...result.uplift!, learner: 's_learner' } } as Result
 let shown: Result = result
 

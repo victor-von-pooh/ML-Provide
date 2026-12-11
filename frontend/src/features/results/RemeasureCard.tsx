@@ -18,7 +18,7 @@ interface Inputs {
   groups?: string
 }
 
-/** 予測誤差の確認 (この実績で, 一式の予測誤差の記録が当たっているか) と保存 */
+/** 予測誤差の確認 (この実績で, 推論パッケージの予測誤差の記録が当たっているか) と保存 */
 export function RemeasureCard({
   result,
   bundleAlive,
@@ -28,7 +28,7 @@ export function RemeasureCard({
   result: Result
   bundleAlive: boolean
   forecastable: boolean
-  /** 予測誤差を種類ごとに分けられる列 (回帰と予測の一式だけ. 分けられなければ空) */
+  /** 予測誤差を種類ごとに分けられる列 (回帰と予測の推論パッケージだけ. 分けられなければ空) */
   groupColumns: string[]
 }) {
   const api = useApi()
@@ -37,7 +37,7 @@ export function RemeasureCard({
   // 最後に終わった確認か保存の結果と, そのときの段の数と時刻の列
   // (反映は確かめたときの入力で行う)
   const [shown, setShown] = useState<{ view: Remeasure; inputs: Inputs } | null>(null)
-  // 何段も先の予測誤差 (何段も先まで予測できる一式だけ. 空なら測らない)
+  // 何段も先の予測誤差 (何段も先まで予測できる推論パッケージだけ. 空なら測らない)
   const columns = result.columns ?? []
   const [horizon, setHorizon] = useState('')
   const [time, setTime] = useState(() => columns.find((c) => /date|日付|time/i.test(c)) ?? '')
@@ -66,7 +66,7 @@ export function RemeasureCard({
       api.remeasure(result.id, true, inputs.horizon, inputs.time, inputs.groups),
     onSuccess: (view, inputs) => {
       setShown({ view, inputs })
-      // 一式の説明 (予測誤差の記録) を読み直す
+      // 推論パッケージの説明 (予測誤差の記録) を読み直す
       client.invalidateQueries({ queryKey: ['bundles'] })
       client.invalidateQueries({ queryKey: ['progress'] })
       onProgressChange()
@@ -208,7 +208,7 @@ export function RemeasureCard({
           ))}
         </ul>
       )}
-      {/* 読み上げのため, 知らせの場所は常に置き, 中身だけを替える */}
+      {/* 読み上げのため, 通知の場所は常に置き, 中身だけを替える */}
       <p role="status" aria-label="予測誤差の確認の状態" className="mt-2 text-xs text-ink-3">
         {view &&
           (view.written

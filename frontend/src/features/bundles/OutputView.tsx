@@ -26,7 +26,7 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 
 /**
  * 正解の出どころの注意と学習済みの重みの警告 (必ず出す).
- * 一式の画面と結果の画面で使う
+ * 推論パッケージの画面と結果の画面で使う
  */
 export function OutputNotices({
   target,
@@ -53,7 +53,7 @@ export function OutputNotices({
   )
 }
 
-/** 一式の役割, 出力の形, 正解, 手順, 学習済みの重みの置き方 */
+/** 推論パッケージの役割, 出力の形, 正解, 手順, 学習済みの重みの置き方 */
 export function OutputView({
   description,
   modelLoaded,

@@ -349,7 +349,7 @@ describe('前提を変えて試す', () => {
     expect(answerProblemDecision).not.toHaveBeenCalled()
   })
 
-  it('反映したら結果と推論パッケージの読みを無効にし, 次に動かしたら知らせを消す', async () => {
+  it('反映したら結果と推論パッケージの読みを無効にし, 次に動かしたら通知を消す', async () => {
     linked()
     renderPage(true)
     const invalidate = vi.spyOn(queryClient, 'invalidateQueries')

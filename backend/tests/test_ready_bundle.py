@@ -183,7 +183,7 @@ def write_images(folder: Path) -> Path:
 
 def create_ready(client: TestClient, **extra: Any) -> Any:
     """
-    画面と同じ API でダミーの出どころの既製のモデルの一式を作る関数
+    画面と同じ API でダミーの出どころの既製のモデルの推論パッケージを作る関数
 
     Parameters
     ----------
@@ -253,7 +253,7 @@ def test_ready_preview_unknown_license(
 ) -> None:
     """
     ライセンスの情報を読めない出どころでも, 警告を付けて下見できることを
-    確かめ, 作った一式も警告を持つことを確かめる関数
+    確かめ, 作った推論パッケージも警告を持つことを確かめる関数
 
     Parameters
     ----------
@@ -280,7 +280,7 @@ def test_ready_preview_unknown_license(
     assert license["alert"] is True
     assert "読めません" in license["message"]
 
-    # 作った一式も警告を持つ
+    # 作った推論パッケージも警告を持つ
     response = create_ready(client)
     assert response.status_code == 201, response.text
     recorded = response.json()["description"]["ready"]["license"]
@@ -290,7 +290,7 @@ def test_ready_preview_unknown_license(
 
 def test_ready_bundle_flow(tmp_path: Path, client: TestClient) -> None:
     """
-    既製のモデルの一式を作って登録し, 説明と重みの保存場所の有無を出し,
+    既製のモデルの推論パッケージを作って登録し, 説明と重みの保存場所の有無を出し,
     画像から種類の名前と確信度を推論することを確かめる関数
 
     Parameters
@@ -320,7 +320,7 @@ def test_ready_bundle_flow(tmp_path: Path, client: TestClient) -> None:
     assert len(record["sha256"]) == 64
     assert any("出どころから読み" in note for note in description["notes"])
 
-    # 保存場所に重みのファイルを置くと, 覚えた説明でも置いたと出す
+    # 保存場所に重みのファイルを置くと, キャッシュした説明でも置いたと出す
     place = Path(ready["weights_file"])
     assert place.name == FILE
     place.parent.mkdir(parents=True, exist_ok=True)
@@ -355,7 +355,7 @@ def test_ready_bundle_flow(tmp_path: Path, client: TestClient) -> None:
     response = client.post(f"/api/results/{result['id']}/explain")
     assert response.status_code == 400
 
-    # 消すと保存場所の一式も消える
+    # 消すと保存場所の推論パッケージも消える
     folder = Path(view["path"])
     assert client.delete(f"/api/bundles/{view['id']}").status_code == 204
     assert not folder.exists()
@@ -660,7 +660,7 @@ def test_ready_problem_link(
     tmp_path: Path, client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """
-    既製のモデルの一式に問題の設定をつなぐと, 結論の決め方が既定になり,
+    既製のモデルの推論パッケージに問題の設定をつなぐと, 結論の決め方が既定になり,
     意思決定は使えないと書き, 決めておいた重みとの食い違いを出すことを
     確かめる関数
 
@@ -677,7 +677,7 @@ def test_ready_problem_link(
     ----------
     None
     """
-    # 骨組みと同じく, 問題の設定を持つプロジェクトの中に一式を作って登録
+    # 骨組みと同じく, 問題の設定を持つプロジェクトの中に推論パッケージを作って登録
     project = tmp_path / "project"
     ml_quest.save_problem(example_problem(READY_EXAMPLE), project)
     ml_inference.make_ready_bundle(
@@ -694,7 +694,7 @@ def test_ready_problem_link(
     state = client.get(f"/api/bundles/{bundle_id}/problem").json()
     assert state["hint"] == str((project / "problem.yaml").resolve())
 
-    # 受け渡しの結論の決め方を一式の既定値に重ねる
+    # 受け渡しの結論の決め方を推論パッケージの既定値に重ねる
     handoff = ml_quest.handoff
 
     def with_rules(problem: dict) -> dict:
@@ -713,7 +713,7 @@ def test_ready_problem_link(
     assert "意思決定を使えない" in linked["text"]
 
     # 見本は torchvision の ResNet18 なので, 出どころ, モデル, 重み, ハッシュ値が
-    # 一式と違う
+    # 推論パッケージと違う
     issues = " / ".join(linked["issues"])
     for word in ("出どころ torchvision", "モデル resnet18",
                  "重み IMAGENET1K_V1", "重みのハッシュ値 8ec1484cdbb8"):
@@ -722,8 +722,8 @@ def test_ready_problem_link(
 
 def test_ready_problem_not_pretrained(client: TestClient) -> None:
     """
-    作り方が既製のモデルをそのままでない問題の設定は, 既製のモデルの一式
-    につなぐと使わないと書き, 結論の決め方は一式の既定値のままにする
+    作り方が既製のモデルをそのままでない問題の設定は, 既製のモデルの推論パッケージ
+    につなぐと使わないと書き, 結論の決め方は推論パッケージの既定値のままにする
     ことを確かめる関数
 
     Parameters
@@ -751,7 +751,7 @@ def test_ready_problem_not_pretrained(client: TestClient) -> None:
 
 def test_ready_issues_match(tmp_path: Path, client: TestClient) -> None:
     """
-    決めておいた重みが一式と同じなら, 重みの名前の DEFAULT とハッシュ値の
+    決めておいた重みが推論パッケージと同じなら, 重みの名前の DEFAULT とハッシュ値の
     大文字も食い違いにしないことを確かめる関数
 
     Parameters
@@ -765,7 +765,7 @@ def test_ready_issues_match(tmp_path: Path, client: TestClient) -> None:
     ----------
     None
     """
-    # 一式が読んだ重みのハッシュ値を大文字で決めておく
+    # 推論パッケージが読んだ重みのハッシュ値を大文字で決めておく
     ml_inference.make_ready_bundle(
         tmp_path / "bundle", "tiny", "V1", library="test"
     )
@@ -779,11 +779,11 @@ def test_ready_issues_match(tmp_path: Path, client: TestClient) -> None:
     )
     assert len(other) == 1 and "重みのハッシュ値" in other[0]
 
-    # 一式の記録の大文字も小文字にして比べる
+    # 推論パッケージの記録の大文字も小文字にして比べる
     bundle.info["model"]["pretrained"][0]["sha256"] = sha.upper()
     assert problems_module.ready_issues(bundle, planned) == []
 
-    # 一式にハッシュ値の記録が無ければ, 違うとは言わずに確かめられないと
+    # 推論パッケージにハッシュ値の記録が無ければ, 違うとは言わずに確かめられないと
     # 出す (決めていなければ何も出さない)
     bundle.info["model"]["pretrained"][0].pop("sha256")
     unknown = problems_module.ready_issues(bundle, planned)
@@ -798,13 +798,13 @@ def write_group_artifacts(root: Path, images: Path) -> Path:
     """
     骨組みと同じ手順で, 既製の埋め込みの群分けの成果物を書く関数
 
-    埋め込みの一式 (form="vector") で画像を埋め込み, 赤とそれ以外を 2 つの
+    埋め込みの推論パッケージ (form="vector") で画像を埋め込み, 赤とそれ以外を 2 つの
     群にする
 
     Parameters
     ----------
     root: Path
-        一時ディレクトリ (埋め込みの一式を root / "embedder" に作る)
+        一時ディレクトリ (埋め込みの推論パッケージを root / "embedder" に作る)
     images: Path
         画像のディレクトリ
 
@@ -813,7 +813,7 @@ def write_group_artifacts(root: Path, images: Path) -> Path:
     folder: Path
         成果物のディレクトリ
     """
-    # 埋め込みの一式での, 読めた画像だけの埋め込み (チャンネルの平均)
+    # 埋め込みの推論パッケージでの, 読めた画像だけの埋め込み (チャンネルの平均)
     info = ml_inference.make_ready_bundle(
         root / "embedder", "tiny", "V1", library="test", license=LICENSE,
         form="vector"
@@ -864,8 +864,8 @@ def test_ready_vector_and_group_bundles(
     tmp_path: Path, client: TestClient
 ) -> None:
     """
-    既製のモデルの埋め込みの一式 (form="vector") と既製の埋め込みの群分けの
-    一式 (バージョン 10) を, 登録, 一覧, 推論でエラーなく扱い,
+    既製のモデルの埋め込みの推論パッケージ (form="vector") と既製の埋め込みの群分けの
+    推論パッケージ (バージョン 10) を, 登録, 一覧, 推論でエラーなく扱い,
     読めない新しいバージョンは理由を出すことを確かめる関数
 
     Parameters
@@ -879,7 +879,7 @@ def test_ready_vector_and_group_bundles(
     ----------
     None
     """
-    # 埋め込みの一式と, その埋め込みの群の中心から作った群分けの一式
+    # 埋め込みの推論パッケージと, その埋め込みの群の中心から作った群分けのパッケージ
     images = write_images(tmp_path / "images")
     artifacts = write_group_artifacts(tmp_path, images)
     ml_inference.make_group_bundle(
@@ -905,7 +905,7 @@ def test_ready_vector_and_group_bundles(
     assert group["description"]["ready"]["model"] == "tiny"
     assert group["description"]["group"]["k"] == 2
 
-    # 埋め込みの一式の推論は 1 件ごとのベクトル (読めない画像は飛ばす)
+    # 埋め込みの推論パッケージの推論は 1 件ごとのベクトル (読めない画像は飛ばす)
     response = client.post(
         f"/api/bundles/{ids['embedder']}/predict",
         json={"source": str(images)},
@@ -917,7 +917,7 @@ def test_ready_vector_and_group_bundles(
     preview = client.get(f"/api/results/{result['id']}/artifacts/0").json()
     assert preview["form"] == "vector" and preview["shape"] == [3]
 
-    # 群分けの一式の推論の, 群の要約と群の安定性と行ごとの群
+    # 群分けの推論パッケージの推論の, 群の要約と群の安定性と行ごとの群
     response = client.post(
         f"/api/bundles/{ids['group']}/predict", json={"source": str(images)}
     )
@@ -954,7 +954,7 @@ def test_ready_vector_and_group_bundles(
 
 def test_ready_group_result(tmp_path: Path, client: TestClient) -> None:
     """
-    既製の埋め込みの群分けの一式 (バージョン 10) で写真を推論した結果が, 群の
+    既製の埋め込みの群分けの推論パッケージ (バージョン 10) で写真を推論した結果が, 群の
     要約, 群の安定性, 群の代表の写真と群を作る列の記録を持ち, 読み直しても
     同じことを確かめる関数
 
@@ -969,7 +969,7 @@ def test_ready_group_result(tmp_path: Path, client: TestClient) -> None:
     ----------
     None
     """
-    # 赤とそれ以外の 2 つの群の一式の登録と, 写真のディレクトリの推論
+    # 赤とそれ以外の 2 つの群の推論パッケージの登録と, 写真のディレクトリの推論
     images = write_images(tmp_path / "images")
     artifacts = write_group_artifacts(tmp_path, images)
     ml_inference.make_group_bundle(
@@ -1051,7 +1051,7 @@ def test_ready_group_result(tmp_path: Path, client: TestClient) -> None:
     assert again["summary"]["groups"] == groups
     assert again["output_form"] == "cluster"
 
-    # 写真の一式への読み込みの設定の拒否
+    # 写真の推論パッケージへの読み込みの設定の拒否
     response = client.post(
         f"/api/bundles/{bundle_id}/predict",
         json={"source": str(images), "options": {"loader": "image"}},
@@ -1075,7 +1075,7 @@ def test_ready_group_photos(tmp_path: Path, client: TestClient) -> None:
     ----------
     None
     """
-    # 群分けの一式と埋め込みの一式の登録と, 写真のディレクトリの推論
+    # 群分けの推論パッケージと埋め込みのパッケージの登録と, 写真のディレクトリの推論
     images = write_images(tmp_path / "images")
     artifacts = write_group_artifacts(tmp_path, images)
     ml_inference.make_group_bundle(

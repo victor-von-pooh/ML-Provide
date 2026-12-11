@@ -78,7 +78,7 @@ describe('役割と出力の形', () => {
       128: 'circle',
       255: 'square',
     })
-    // バージョン 3 の一式は番号のまま
+    // バージョン 3 の推論パッケージは番号のまま
     expect(maskNames({ output } as unknown as Description)).toEqual({
       0: 'background',
       1: 'circle',

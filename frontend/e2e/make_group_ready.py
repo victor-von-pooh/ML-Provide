@@ -1,11 +1,11 @@
 """
 画面の E2E テスト用に, 既製の埋め込みの群分けの骨組みと同じ形の成果物
 (群の中心, 写真ごとの群, 群の安定性と群の要約) と, 既製の埋め込みの群分け
-の一式 (群に分けた写真を渡すので, 群の中心から遠い行の上限を持つバージョン 17.
+の推論パッケージ (群に分けた写真を渡すので, 群の中心から遠い行の上限を持つバージョン 17.
 ML-Inference の make_group_bundle) を作り, 群に分ける新しい商品の写真を書く
 
 埋め込みはダミーの出どころ (e2e_ready の e2e. チャンネルの平均) の埋め込みの
-一式で求めるので, ネットワークを使わない. 群の中心は色ごとの埋め込みの平均
+推論パッケージで求めるので, ネットワークを使わない. 群の中心は色ごとの埋め込みの平均
 """
 
 import json
@@ -78,7 +78,7 @@ def write_artifacts(root: Path, photos: Path) -> Path:
     Parameters
     ----------
     root: Path
-        書くディレクトリ (埋め込みの一式を root / "embedder" に作る)
+        書くディレクトリ (埋め込みの推論パッケージを root / "embedder" に作る)
     photos: Path
         群に分けた写真のディレクトリ
 
@@ -87,7 +87,7 @@ def write_artifacts(root: Path, photos: Path) -> Path:
     folder: Path
         成果物のディレクトリ
     """
-    # 埋め込みの一式での, 読めた写真だけの埋め込みと, 最も濃い色の群
+    # 埋め込みの推論パッケージでの, 読めた写真だけの埋め込みと, 最も濃い色の群
     embedder = root / "embedder"
     info = make_ready_bundle(embedder, "colors", "V1", library="e2e",
                              form="vector", overwrite=True)
@@ -131,7 +131,7 @@ def write_artifacts(root: Path, photos: Path) -> Path:
 
 def main(root: Path) -> None:
     """
-    群に分けた写真, 成果物, 一式と新しい商品の写真を書く関数
+    群に分けた写真, 成果物, 推論パッケージと新しい商品の写真を書く関数
 
     Parameters
     ----------
@@ -145,7 +145,7 @@ def main(root: Path) -> None:
     # ダミーの出どころの部品 (起動の設定で読むのと同じモジュール)
     register_units(["e2e_ready"])
 
-    # 色ごとに大きさの違う商品の写真と, 成果物と一式
+    # 色ごとに大きさの違う商品の写真と, 成果物と推論パッケージ
     photos = root / "photos"
     for name, color in COLORS.items():
         for index, size in enumerate(SIZES):

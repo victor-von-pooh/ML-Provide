@@ -36,7 +36,7 @@ LOGGER = logging.getLogger(__name__)
 
 router = APIRouter()
 
-# 一式の場所から問題の設定の候補を探す, 上のディレクトリの数
+# 推論パッケージの場所から問題の設定の候補を探す, 上のディレクトリの数
 HINT_DEPTH = 4
 
 # 役割の短い名前 (ML-Quest の選択肢の名前の括弧の前) と, 正解の種類
@@ -93,20 +93,20 @@ def is_usable(
     path: Path
         problem.yaml
     kind: Optional[str] = None
-        渡す一式のデータの種類 (ready は作り方が既製のモデルをそのままの
+        渡す推論パッケージのデータの種類 (ready は作り方が既製のモデルをそのままの
         問題の設定を, DECISION_KINDS は型の合う判断のある問題の設定を探す.
         他は列の予測)
     entry: Optional[dict[str, Any]] = None
-        つなぐ一式の登録 (段に分けた問題は, 一式を作った段で確かめる.
+        つなぐ推論パッケージの登録 (段に分けた問題は, パッケージを作った段で確かめる.
         無ければ段に分けた問題は渡せない)
 
     Returns
     ----------
     usable: bool
-        読めて, 受け渡しが通り, 一式に合う役割 (列の予測, 既製のモデルを
+        読めて, 受け渡しが通り, 推論パッケージに合う役割 (列の予測, 既製のモデルを
         そのまま, 型の合う判断) なら True
     """
-    # 読めないファイルと, 一式に合わない役割は使わない
+    # 読めないファイルと, 推論パッケージに合わない役割は使わない
     try:
         if not path.is_file():
             return False
@@ -141,9 +141,9 @@ def origin_hint(
     Parameters
     ----------
     copy: Path
-        一式の上で見つけた problem.yaml
+        推論パッケージの上で見つけた problem.yaml
     kind: Optional[str] = None
-        候補をつなぐ一式のデータの種類 (is_usable と同じ)
+        候補をつなぐ推論パッケージのデータの種類 (is_usable と同じ)
 
     Returns
     ----------
@@ -184,19 +184,19 @@ def find_hint(
     bundle_path: Path, home: Path, kind: Optional[str] = None
 ) -> tuple[Optional[str], Optional[str]]:
     """
-    一式の場所から上にたどり, 問題の設定のファイルの候補を探す関数
+    推論パッケージの場所から上にたどり, 問題の設定のファイルの候補を探す関数
 
-    骨組みのプロジェクトは problem.yaml を持ち, 学習の実験の中に一式を
+    骨組みのプロジェクトは problem.yaml を持ち, 学習の実験の中に推論パッケージを
     作るため. 見つけたファイルが元の場所を持つコピーなら, 元を候補にする
 
     Parameters
     ----------
     bundle_path: Path
-        一式のディレクトリ
+        推論パッケージのディレクトリ
     home: Path
-        このアプリの保存場所 (保存場所の中の一式は探さない)
+        このアプリの保存場所 (保存場所の中の推論パッケージは探さない)
     kind: Optional[str] = None
-        一式のデータの種類 (一式に合う問題の設定を探す. is_usable と同じ)
+        推論パッケージのデータの種類 (パッケージに合う問題の設定を探す. is_usable と同じ)
 
     Returns
     ----------
@@ -251,7 +251,7 @@ def named_columns(value: Any) -> list[str]:
 
 def recipe_columns(bundle: ml_inference.Bundle) -> Optional[list[str]]:
     """
-    一式のデータセットの説明とレシピから, 学習のデータの列の名前を集める
+    推論パッケージのデータセットの説明とレシピから, 学習のデータの列の名前を集める
     関数
 
     学習に使う列, 目的の列, レシピの手順が読む列 (当てはめた列を含む),
@@ -261,12 +261,12 @@ def recipe_columns(bundle: ml_inference.Bundle) -> Optional[list[str]]:
     Parameters
     ----------
     bundle: ml_inference.Bundle
-        推論の一式
+        推論パッケージ
 
     Returns
     ----------
     columns: Optional[list[str]]
-        列の名前 (表と時系列でない一式は None. 表の列が説明に残らないため)
+        列の名前 (表と時系列でない推論パッケージは None. 表の列が説明に残らないため)
     """
     # 表と時系列だけ (画像や文は学習に使う列を持たない)
     info = bundle.dataset.info
@@ -305,7 +305,7 @@ def training_columns(
     bundle: ml_inference.Bundle
 ) -> tuple[Optional[list[str]], bool]:
     """
-    一式の学習に使ったデータの列の名前を返す関数 (推論するデータも同じ列
+    推論パッケージの学習に使ったデータの列の名前を返す関数 (推論するデータも同じ列
     を持つ)
 
     次の順で取る. 1. 元のデータの場所 (source.path. 手元の場所を残すバージョン
@@ -317,7 +317,7 @@ def training_columns(
     Parameters
     ----------
     bundle: ml_inference.Bundle
-        推論の一式
+        推論パッケージ
 
     Returns
     ----------
@@ -350,25 +350,25 @@ def issues_of(
     decision: Optional[dict[str, Any]], conclusion: dict[str, Any]
 ) -> list[str]:
     """
-    問題の設定から読んだ値と一式の食い違いを文で返す関数
+    問題の設定から読んだ値と推論パッケージの食い違いを文で返す関数
 
     Parameters
     ----------
     bundle: ml_inference.Bundle
-        推論の一式
+        推論パッケージ
     target: Optional[str]
         問題の設定の目的の列 (受け渡しの data.target)
     decision: Optional[dict[str, Any]]
         問題の設定の意思決定 (ML-Inference の形)
     conclusion: dict[str, Any]
-        一式の既定値に問題の設定の値を重ねた結論の決め方
+        推論パッケージの既定値に問題の設定の値を重ねた結論の決め方
 
     Returns
     ----------
     issues: list[str]
         食い違いの文 (無ければ空)
     """
-    # 目的の列, 意思決定の型と一式のタスクと列, 結論の決め方
+    # 目的の列, 意思決定の型と推論パッケージのタスクと列, 結論の決め方
     issues = []
     bundle_target = bundle.dataset.info.get("target")
     if target and bundle_target and target != bundle_target:
@@ -376,7 +376,7 @@ def issues_of(
             f"問題の目的変数の列 {target} と、推論パッケージの目的変数の列 "
             f"{bundle_target} が違います (別の問題かもしれません)。"
         )
-    # 「データに無い」の知らせは列が全て分かる場合だけ (説明とレシピから
+    # 「データに無い」の通知は列が全て分かる場合だけ (説明とレシピから
     # 集めた列では, 自動で見つけた列を誤って無いと知らせるため)
     known, complete = training_columns(bundle)
     columns = known if complete else None
@@ -415,12 +415,12 @@ def issues_of(
 
 def bundle_time(bundle: ml_inference.Bundle) -> Optional[str]:
     """
-    一式の過去の値の手順の時刻の列を返す関数
+    推論パッケージが使う, 過去の値を作る手順の時刻の列を返す関数
 
     Parameters
     ----------
     bundle: ml_inference.Bundle
-        推論の一式
+        推論パッケージ
 
     Returns
     ----------
@@ -456,8 +456,8 @@ def with_baseline(
     decision: Optional[dict[str, Any]]
         受け渡しの意思決定 (ML-Inference の形)
     fallback_time: Optional[str] = None
-        問題の設定に時刻の列が無い場合の時刻の列 (一式の過去の値の手順の
-        時刻の列. 系列を分ける列も一式の手順から ML-Inference が補う)
+        問題の設定に時刻の列が無い場合の時刻の列 (推論パッケージの過去の値の手順の
+        時刻の列. 系列を分ける列も推論パッケージの手順から ML-Inference が補う)
 
     Returns
     ----------
@@ -478,7 +478,7 @@ def with_baseline(
         result = ({**decision, "current": rule}, notes)
         return result
 
-    # k 期前と平均: 時刻の列 (予測の時刻の列, 分割の時刻の列, 一式の
+    # k 期前と平均: 時刻の列 (予測の時刻の列, 分割の時刻の列, 推論パッケージの
     # 過去の値の手順の順), 系列を分ける列, 1 期の間隔 (データを入れた
     # ときに求めた値. 無ければ推論するデータの時刻の差から)
     time = active_value(problem, f"{PART}.time_column") or active_value(
@@ -542,13 +542,13 @@ def ready_issues(
     bundle: ml_inference.Bundle, planned: dict[str, Any]
 ) -> list[str]:
     """
-    問題の設定で決めておいた既製のモデルと, 一式の出どころの食い違いを
+    問題の設定で決めておいた既製のモデルと, 推論パッケージの出どころの食い違いを
     文で返す関数
 
     Parameters
     ----------
     bundle: ml_inference.Bundle
-        既製のモデルの一式
+        既製のモデルの推論パッケージ
     planned: dict[str, Any]
         受け渡しの推論の ready (library, model, weights, sha256 (重みの
         ハッシュ値). 決めていない値は None)
@@ -578,8 +578,8 @@ def ready_issues(
                 f"{have} が違います。"
             )
 
-    # 重みのハッシュ値 (一式が読んだ重みのハッシュ値と. どちらも小文字に
-    # し, 一式に記録が無ければ比べられないと知らせる)
+    # 重みのハッシュ値 (推論パッケージが読んだ重みのハッシュ値と. どちらも小文字に
+    # し, 推論パッケージに記録が無ければ比べられないと知らせる)
     want = planned.get("sha256")
     records = (bundle.info.get("model") or {}).get("pretrained") or []
     have = next((r.get("sha256") for r in records
@@ -606,15 +606,15 @@ def ready_view(
     bundle: ml_inference.Bundle, stages: dict[str, Any]
 ) -> dict[str, Any]:
     """
-    既製のモデルの一式につないだ問題の設定から, 推論の値を読む関数
+    既製のモデルの推論パッケージにつないだ問題の設定から, 推論の値を読む関数
 
     作り方が既製のモデルをそのままの問題の設定だけ, 結論の決め方を既定に
-    する. 意思決定は使えない (既製のモデルの一式は予測誤差の記録を持たない)
+    する. 意思決定は使えない (既製のモデルの推論パッケージは予測誤差の記録を持たない)
 
     Parameters
     ----------
     bundle: ml_inference.Bundle
-        既製のモデルの一式
+        既製のモデルの推論パッケージ
     stages: dict[str, Any]
         受け渡しの値
 
@@ -623,7 +623,7 @@ def ready_view(
     view: dict[str, Any]
         handled, decision (常に None), conclusion, basis, text, issues
     """
-    # 一式の既定値に問題の設定の結論の決め方を重ねる
+    # 推論パッケージの既定値に問題の設定の結論の決め方を重ねる
     inference = stages["inference"]
     planned = inference.get("ready")
     conclusion = {
@@ -662,16 +662,16 @@ def search_issues(
     bundle: ml_inference.Bundle, problem: dict[str, Any]
 ) -> list[str]:
     """
-    検索の一式で, 問題の設定の待ち時間の上限と一式の値の食い違いを文で
+    検索の推論パッケージで, 問題の設定の待ち時間の上限とパッケージの値の食い違いを文で
     返す関数
 
-    待ち時間の上限は一式が問題の設定から写して持ち, 推論のたびには変え
+    待ち時間の上限は推論パッケージが問題の設定から写して持ち, 推論のたびには変え
     られないため, 違えば書き出し直す手順を添える
 
     Parameters
     ----------
     bundle: ml_inference.Bundle
-        検索の一式
+        検索の推論パッケージ
     problem: dict[str, Any]
         問題の設定
 
@@ -728,7 +728,7 @@ def decision_view(
     stages: dict[str, Any], kind: str
 ) -> dict[str, Any]:
     """
-    判断だけを読む一式につないだ問題の設定から, 推論の欄の既定の判断を
+    判断だけを読む推論パッケージにつないだ問題の設定から, 推論の欄の既定の判断を
     読む関数
 
     型の合う判断 (DECISION_KINDS) だけを既定にする. 結論の決め方は使わない
@@ -736,19 +736,19 @@ def decision_view(
     Parameters
     ----------
     bundle: ml_inference.Bundle
-        異常の度合い, 効果, 値段, 需要, 検索の一式
+        異常の度合い, 効果, 値段, 需要, 検索の推論パッケージ
     problem: dict[str, Any]
         問題の設定
     stages: dict[str, Any]
         受け渡しの値
     kind: str
-        一式のデータの種類 (DECISION_KINDS の鍵)
+        推論パッケージのデータの種類 (DECISION_KINDS の鍵)
 
     Returns
     ----------
     view: dict[str, Any]
         handled (常に偽), decision (型の合う問題の設定の判断. 無ければ
-        None), conclusion (一式の既定値のまま), basis, text, issues
+        None), conclusion (推論パッケージの既定値のまま), basis, text, issues
     """
     # 型の合わない判断 (役割が違う, 判断を答えていない) は使わない
     decision = stages["inference"].get("decision")
@@ -806,40 +806,40 @@ def linked_view(
     """
     問題の設定から推論の値を読み, 画面に出す形にする関数
 
-    列の予測でない役割は推論の値を持たないため, 一式の既定値の
-    結論の決め方と, まだ扱わないことの文を返す. 判断だけを読む一式 (異常
+    列の予測でない役割は推論の値を持たないため, 推論パッケージの既定値の
+    結論の決め方と, まだ扱わないことの文を返す. 判断だけを読む推論パッケージ (異常
     の度合い, 効果, 値段, 需要, 検索) は, 型の合う判断を返す (結論の決め方
-    は一式の既定値のまま). 既製のモデルの一式は,
+    は推論パッケージの既定値のまま). 既製のモデルのパッケージは,
     作り方が既製のモデルをそのままの問題の設定の結論の決め方と, 重みの
     食い違いを返す (意思決定は使えない)
 
     Parameters
     ----------
     entry: dict[str, Any]
-        一式の登録
+        推論パッケージの登録
     path: Path
         problem.yaml
     problem: dict[str, Any]
         問題の設定 (バージョン 2. バージョン 1 は読んだときに移したもの.
-        段に分けた問題は, 一式を作った段だけにして読む)
+        段に分けた問題は, 推論パッケージを作った段だけにして読む)
 
     Returns
     ----------
     view: dict[str, Any]
         name, path, version, created_at, role (役割の名前), handled
         (推論の結論を扱う役割か), decision, conclusion, horizon,
-        basis (損得の根拠), text (意思決定の文), issues (一式との食い違い),
+        basis (損得の根拠), text (意思決定の文), issues (推論パッケージとの食い違い),
         guard_note (列の予測でない役割で, ガードレール指標を推論の段階で
         数えないことの文. 無ければ None)
 
     Raises
     ----------
     HTTPException
-        後ろの段階に渡せない問題の設定, 一式を作った段が分からない段に
-        分けた問題と, 読めない一式は 422
+        後ろの段階に渡せない問題の設定, 推論パッケージを作った段が分からない段に
+        分けた問題と, 読めない推論パッケージは 422
     """
     # 渡せる問題の設定かの確認 (機械学習を使わない, 直すところがある場合
-    # は断り). 段に分けた問題は一式を作った段
+    # は断り). 段に分けた問題は推論パッケージを作った段
     problem = bundle_problem(problem, entry)
     try:
         stages = ml_quest.handoff(problem)
@@ -854,7 +854,7 @@ def linked_view(
         message = unit_hint(error) or f"推論パッケージを読めません: {inner(error)}。"
         raise HTTPException(422, message) from error
 
-    # 既製のモデルの一式は結論の決め方だけ
+    # 既製のモデルの推論パッケージは結論の決め方だけ
     inference = stages["inference"]
     role = part_name(stages["part"])
     head = {
@@ -863,8 +863,8 @@ def linked_view(
         "created_at": str(problem["created_at"]), "role": role,
         "horizon": None,
     }
-    # 判断だけを読む一式 (異常の度合い, 効果, 値段, 需要, 検索. 検索は既製
-    # のモデルの埋め込みの一式でもある) は, 型の合う判断だけを推論の欄の既定に
+    # 判断だけを読む推論パッケージ (異常の度合い, 効果, 値段, 需要, 検索. 検索は既製
+    # のモデルの埋め込みの推論パッケージでもある) は, 型の合う判断だけを推論の欄の既定に
     kind = bundle_kind(str(entry["path"]))
     head["guard_note"] = guard_note(problem, handled)
     if kind in DECISION_KINDS:
@@ -874,7 +874,7 @@ def linked_view(
         view = {**head, **ready_view(bundle, stages)}
         return view
 
-    # 結論の決め方は一式の既定値に重ね, 意思決定は問題の設定のまま
+    # 結論の決め方は推論パッケージの既定値に重ね, 意思決定は問題の設定のまま
     decision, notes = with_baseline(
         problem, inference["decision"] if handled else None,
         bundle_time(bundle)
@@ -911,7 +911,7 @@ def guard_note(problem: dict[str, Any], handled: bool) -> Optional[str]:
     ないことの文を返す関数
 
     推論の段階で数えられるのは, 過去のデータをたどれる列の予測のバック
-    テストだけなので, 他の役割では確かめるのは利用者と知らせる
+    テストだけなので, 他の役割では確かめるのはユーザーだと知らせる
 
     Parameters
     ----------
@@ -940,20 +940,20 @@ def guard_note(problem: dict[str, Any], handled: bool) -> Optional[str]:
 
 def bundle_kind(path: str) -> Optional[str]:
     """
-    一式の説明のデータの種類を返す関数
+    推論パッケージの説明に書かれたデータの種類を返す関数
 
     Parameters
     ----------
     path: str
-        一式のディレクトリ
+        推論パッケージのディレクトリ
 
     Returns
     ----------
     kind: Optional[str]
-        データの種類 (NO_PROBLEM_KINDS は問題の設定を読まない一式, ready
-        は既製のモデルの一式. 読めない一式は None)
+        データの種類 (NO_PROBLEM_KINDS は問題の設定を読まない推論パッケージ, ready
+        は既製のモデルの推論パッケージ. 読めないパッケージは None)
     """
-    # 一覧と同じ覚えた説明 (読めない一式は, 今までどおり読んで理由を出す)
+    # 一覧と同じキャッシュした説明 (読めない推論パッケージは, 今までどおり読んで理由を出す)
     try:
         description, _ = describe(path)
     except Exception:
@@ -969,18 +969,18 @@ def problem_state(
     project: Optional[str] = None
 ) -> dict[str, Any]:
     """
-    一式につないだ問題の設定の今の状態を返す関数
+    推論パッケージにつないだ問題の設定の今の状態を返す関数
 
     Parameters
     ----------
     entry: dict[str, Any]
-        一式の登録
+        推論パッケージの登録
     home: Path
         このアプリの保存場所 (候補を探さない場所)
     problems_dir: Path
         ML-Pathfinder の問題の設定の保存場所
     project: Optional[str] = None
-        ML-Studio で選んだプロジェクト (問題の設定の識別子. 一式の上に候補が
+        ML-Studio で選んだプロジェクト (問題の設定の識別子. 推論パッケージの上に候補が
         無い場合の候補にする)
 
     Returns
@@ -992,9 +992,9 @@ def problem_state(
         (候補がコピーか元かを伝える文), hint_project (候補が ML-Studio で選んだ
         プロジェクトの問題の設定か)
     """
-    # 問題の設定の欄を出さない一式は, 問題の設定の読み込みも候補の探索も
-    # 無し (画面が一式と並べて要求しても, 結論と意思決定に使わない設定.
-    # 並べる件数と反応の表の列, 返す件数と待ち時間の上限は, 一式が問題の
+    # 問題の設定の欄を出さない推論パッケージは, 問題の設定の読み込みも候補の探索も
+    # 無し (画面が推論パッケージと並べて要求しても, 結論と意思決定に使わない設定.
+    # 並べる件数と反応の表の列, 返す件数と待ち時間の上限は, 推論パッケージが問題の
     # 設定から写した値. 群の数と列, 人の確認の件数の上限, 配る数の上限,
     # 値段の候補と上限, 発注の損と上限は実験の成果物から写した値)
     text = entry.get("problem")
@@ -1007,7 +1007,7 @@ def problem_state(
                  "hint_note": None, "hint_project": False}
         return state
 
-    # つないでいなければ候補だけ. 一式の上に候補が無ければ, ML-Studio で選んだ
+    # つないでいなければ候補だけ. 推論パッケージの上に候補が無ければ, ML-Studio で選んだ
     # プロジェクトの問題の設定 (推論に渡せるもの) の候補
     if not isinstance(text, str):
         hint, note = find_hint(Path(str(entry["path"])), home, kind)
@@ -1076,7 +1076,7 @@ def project_reason(
     entry: Optional[dict[str, Any]] = None
 ) -> Optional[str]:
     """
-    ML-Studio で選んだ問題を一式につなげない理由を返す関数 (問題の候補と同じ
+    ML-Studio で選んだ問題を推論パッケージにつなげない理由を返す関数 (問題の候補と同じ
     確認. つなげれば None)
 
     Parameters
@@ -1086,9 +1086,9 @@ def project_reason(
     problems_dir: Path
         ML-Pathfinder の問題の設定の保存場所
     kind: Optional[str] = None
-        つなぐ一式のデータの種類 (is_usable と同じ)
+        つなぐ推論パッケージのデータの種類 (is_usable と同じ)
     entry: Optional[dict[str, Any]] = None
-        つなぐ一式の登録 (is_usable と同じ)
+        つなぐ推論パッケージの登録 (is_usable と同じ)
 
     Returns
     ----------
@@ -1117,7 +1117,7 @@ def project_link(
     origin: Optional[dict[str, str]] = None
 ) -> tuple[dict[str, str], Optional[str]]:
     """
-    登録する一式に, ML-Studio で選んだ問題 (保存場所の <識別子>/problem.yaml)
+    登録する推論パッケージに, ML-Studio で選んだ問題 (保存場所の <識別子>/problem.yaml)
     をつなぐ登録の項目を作る関数
 
     登録と同じ書き込みでつなぐので, つなぎの途中で失敗しても登録は残る
@@ -1126,14 +1126,14 @@ def project_link(
     Parameters
     ----------
     place: Path
-        一式のディレクトリ
+        推論パッケージのディレクトリ
     project: str
         問題の設定の識別子
     problems_dir: Path
         ML-Pathfinder の問題の設定の保存場所
     origin: Optional[dict[str, str]] = None
-        一式の出どころ (`made_from` など. 登録の項目と同じ形). 段に分けた
-        問題は, 一式の場所と出どころから一式を作った段を選んでつなぐ
+        推論パッケージの出どころ (`made_from` など. 登録の項目と同じ形). 段に分けた
+        問題は, 推論パッケージの場所と出どころからパッケージを作った段を選んでつなぐ
 
     Returns
     ----------
@@ -1141,7 +1141,7 @@ def project_link(
         登録に足す項目 (`problem` と `problem_created`. つなげなければ空)
         と, つなげなかった理由 (つないだら None)
     """
-    # 問題の候補と同じ確認 (読めて, 受け渡しが通り, 一式に合う問題だけ)
+    # 問題の候補と同じ確認 (読めて, 受け渡しが通り, 推論パッケージに合う問題だけ)
     try:
         kind = bundle_kind(str(place))
         if not uses_problem(kind):
@@ -1171,7 +1171,7 @@ def get_project_problem(
     request: Request, project: str = Query(max_length=200)
 ) -> dict[str, Any]:
     """
-    ML-Studio で選んだ問題を, 学習の結果から作る一式につなげるかを返す関数
+    ML-Studio で選んだ問題を, 学習の結果から作る推論パッケージにつなげるかを返す関数
 
     Parameters
     ----------
@@ -1185,7 +1185,7 @@ def get_project_problem(
     state: dict[str, Any]
         usable (つなげるか), reason (つなげない理由)
     """
-    # 作る一式の種類はまだ分からないので, 列の予測の一式としての確認
+    # 作る推論パッケージの種類はまだ分からないので, 列の予測のパッケージとしての確認
     reason = project_reason(project, request.app.state.problems_dir)
     state = {"usable": reason is None, "reason": reason}
 
@@ -1197,16 +1197,16 @@ def get_problem(
     request: Request, bundle_id: str, project: Optional[str] = None
 ) -> dict[str, Any]:
     """
-    一式につないだ問題の設定から読んだ推論の値を返す関数
+    推論パッケージにつないだ問題の設定から読んだ推論の値を返す関数
 
     Parameters
     ----------
     request: Request
         リクエスト
     bundle_id: str
-        一式の id
+        推論パッケージの id
     project: Optional[str] = None
-        ML-Studio で選んだプロジェクト (問題の設定の識別子. つないでいない一式
+        ML-Studio で選んだプロジェクト (問題の設定の識別子. つないでいない推論パッケージ
         の候補に使う)
 
     Returns
@@ -1214,7 +1214,7 @@ def get_problem(
     state: dict[str, Any]
         path, problem_id, linked, error, hint, hint_note, hint_project
     """
-    # 推論のたびの読み直し (覚えない)
+    # 推論のたびの読み直し (キャッシュしない)
     state = problem_state(
         find_bundle(request, bundle_id), get_store(request).home,
         request.app.state.problems_dir, project
@@ -1229,14 +1229,14 @@ def link_problem(
     project: Optional[str] = None
 ) -> dict[str, Any]:
     """
-    一式に問題の設定をつなぐか, つなぎを外す関数
+    推論パッケージに問題の設定をつなぐか, つなぎを外す関数
 
     Parameters
     ----------
     request: Request
         リクエスト
     bundle_id: str
-        一式の id
+        推論パッケージの id
     body: ProblemLink
         問題の設定の場所 (空で外す)
     project: Optional[str] = None
@@ -1252,7 +1252,7 @@ def link_problem(
     Raises
     ----------
     HTTPException
-        無い場所は 404, 問題の設定を使わない種類の一式につなぐ場合は 400,
+        無い場所は 404, 問題の設定を使わない種類の推論パッケージにつなぐ場合は 400,
         推論に渡せない問題の設定は 422
     """
     # つなぐ前に, 読めて推論に渡せることの確認
@@ -1269,7 +1269,7 @@ def link_problem(
             entry, store.home, request.app.state.problems_dir, project
         )
         return state
-    # 問題の設定を使わない種類の一式 (並べる, 検索など) にはつながない
+    # 問題の設定を使わない種類の推論パッケージ (並べる, 検索など) にはつながない
     if not uses_problem(bundle_kind(str(entry["path"]))):
         raise HTTPException(
             400, "この推論パッケージは問題を使わないので、つなげません。"

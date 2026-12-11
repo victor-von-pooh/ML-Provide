@@ -77,7 +77,7 @@ def create_noise(
     client: TestClient, paths: dict[str, str], **extra: Any
 ) -> dict[str, Any]:
     """
-    画面と同じ API で雑音だけの一式を作る関数
+    画面と同じ API で雑音だけの推論パッケージを作る関数
 
     Parameters
     ----------
@@ -140,7 +140,7 @@ def outputs(client: TestClient, result_id: str, count: int) -> np.ndarray:
 
 def test_noise_bundle(tmp_path: Path, client: TestClient) -> None:
     """
-    データセットを省いて雑音だけの一式を作り, 件数と種で推論できることを
+    データセットを省いて雑音だけの推論パッケージを作り, 件数と種で推論できることを
     確かめる関数
 
     Parameters
@@ -154,7 +154,7 @@ def test_noise_bundle(tmp_path: Path, client: TestClient) -> None:
     ----------
     None
     """
-    # データセットを省くか空にすると雑音だけの一式 (バージョン 5)
+    # データセットを省くか空にすると雑音だけの推論パッケージ (バージョン 5)
     paths = diffusion_files(tmp_path / "model")
     bundle = create_noise(client, paths)
     assert create_noise(client, paths, dataset="")["ok"] is True
@@ -182,7 +182,7 @@ def test_noise_bundle(tmp_path: Path, client: TestClient) -> None:
     first = outputs(client, result["id"], 4)
     assert first.shape == (4, 16)
 
-    # 同じ種なら同じ出力, 種を省くと一式の手順の種
+    # 同じ種なら同じ出力, 種を省くと推論パッケージの手順の種
     again = client.post(url, json={"count": 4, "seed": 7}).json()
     assert np.array_equal(outputs(client, again["id"], 4), first)
     default = client.post(url, json={"count": 2}).json()
@@ -221,7 +221,7 @@ def test_noise_problem_not_read(
     tmp_path: Path, client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """
-    雑音だけの一式では, 問題の設定を読まず候補も探さないことを確かめる
+    雑音だけの推論パッケージでは, 問題の設定を読まず候補も探さないことを確かめる
     関数
 
     Parameters
@@ -256,7 +256,7 @@ def test_noise_limits(
     tmp_path: Path, client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """
-    件数と種を雑音だけの一式にだけ受け付け, 値の上限で件数を絞ることを
+    件数と種を雑音だけの推論パッケージにだけ受け付け, 値の上限で件数を絞ることを
     確かめる関数
 
     Parameters
@@ -305,7 +305,7 @@ def test_noise_limits(
         assert "大きすぎます" in response.json()["detail"]
     assert sorted(homes.iterdir()) == before
 
-    # データセットのある一式には, 作るときの形の上限を当てない
+    # データセットのある推論パッケージには, 作るときの形の上限を当てない
     data = write_unlabeled(tmp_path / "shaped")
     spec_file = tmp_path / "head.yaml"
     spec_file.write_text(yaml.safe_dump(head_spec(32)), encoding="utf-8")
@@ -319,7 +319,7 @@ def test_noise_limits(
     })
     assert response.status_code == 201, response.text
 
-    # データセットのある一式には件数と種を渡せない
+    # データセットのある推論パッケージには件数と種を渡せない
     data = write_unlabeled(tmp_path / "data")
     path = make_v3(
         tmp_path, data, "embed", head_spec(5), form="vector", role="group"
@@ -331,7 +331,7 @@ def test_noise_limits(
         assert response.status_code == 400
         assert "ノイズだけの推論パッケージ" in response.json()["detail"]
 
-    # 手順が雑音から始まらないか, 1 件の形が無い一式は作らない
+    # 手順が雑音から始まらないか, 1 件の形が無い推論パッケージは作らない
     response = client.post("/api/bundles/create", json={
         "name": "broken", "spec": paths["spec"],
         "weights": paths["weights"],
@@ -476,7 +476,7 @@ def test_procedure_options(
 
 def test_text_output_rows(tmp_path: Path, client: TestClient) -> None:
     """
-    文を出す一式の結果の文と番号を, 数に見えても文字で読み, 予測した行の
+    文を出す推論パッケージの結果の文と番号を, 数に見えても文字で読み, 予測した行の
     空の文を空の文字で返すことを確かめる関数
 
     Parameters
@@ -561,7 +561,7 @@ def test_text_output_rows(tmp_path: Path, client: TestClient) -> None:
 
 def test_table_output(tmp_path: Path, client: TestClient) -> None:
     """
-    表の出力の雑音だけの一式 (バージョン 7) を登録して推論し, 列の符号化の順の
+    表の出力の雑音だけの推論パッケージ (バージョン 7) を登録して推論し, 列の符号化の順の
     列と型を結果に残し, 表と CSV で返すことを確かめる関数
 
     Parameters
@@ -576,7 +576,7 @@ def test_table_output(tmp_path: Path, client: TestClient) -> None:
     None
     """
     # 見本の雑音の予測器を符号化した行の幅 (数の列 2 つと種類の 3 つ) に
-    # して, 列の符号化を写した一式を ML-Inference の make_bundle で作る
+    # して, 列の符号化を写した推論パッケージを ML-Inference の make_bundle で作る
     spec = load_example("diffusion_denoiser")
     spec["inputs"]["x"]["shape"] = [8, 5]
     spec["nodes"]["x_fc"]["params"]["in_features"] = 5

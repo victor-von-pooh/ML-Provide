@@ -16,7 +16,7 @@ TOKEN = "test-token"
 
 def load_maker() -> ModuleType:
     """
-    画面の E2E テストが使う, 価格の最適化の実験と一式を作るスクリプト
+    画面の E2E テストが使う, 価格の最適化の実験と推論パッケージを作るスクリプト
     を読む関数
 
     Parameters
@@ -26,10 +26,10 @@ def load_maker() -> ModuleType:
     Returns
     ----------
     module: ModuleType
-        frontend/e2e/make_price.py (骨組みと同じ形の見本から一式を作る関数
+        frontend/e2e/make_price.py (骨組みと同じ形の見本から推論パッケージを作る関数
         を持つ)
     """
-    # 一式と新しい商品の表の作り方を 2 か所に持たないための, 同じスクリプト
+    # 推論パッケージと新しい商品の表の作り方を 2 か所に持たないための, 同じスクリプト
     path = Path(__file__).parents[2] / "frontend" / "e2e" / "make_price.py"
     spec = importlib.util.spec_from_file_location("make_price", path)
     assert spec is not None and spec.loader is not None
@@ -66,7 +66,7 @@ def client(tmp_path: Path) -> TestClient:
 @pytest.fixture(scope="module")
 def price_files(tmp_path_factory: pytest.TempPathFactory) -> Path:
     """
-    値段の一式と, 値段を選ぶ新しい商品の表を作る関数
+    値段の推論パッケージと, 値段を選ぶ新しい商品の表を作る関数
 
     Parameters
     ----------
@@ -76,7 +76,7 @@ def price_files(tmp_path_factory: pytest.TempPathFactory) -> Path:
     Returns
     ----------
     work: Path
-        bundle (一式), products.csv (値段の読めない行を 1 つ含む 7 行),
+        bundle (推論パッケージ), products.csv (値段の読めない行を 1 つ含む 7 行),
         sales.csv (売れた数の列を持つ記録) を持つディレクトリ
     """
     # このファイルのテストで 1 度だけ
@@ -110,7 +110,7 @@ def within(change: float, limit: float) -> bool:
 
 def test_price_bundle(client: TestClient, price_files: Path) -> None:
     """
-    値段の一式を登録して推論し, 値段の結論と値段の判断と弾力性の分布を
+    値段の推論パッケージを登録して推論し, 値段の結論と値段の判断と弾力性の分布を
     残し, 選んだ値段を利益の差の大きい順に読め, 上限を変えると選ぶ値段が
     上限の中に収まることを確かめる関数
 
@@ -119,13 +119,13 @@ def test_price_bundle(client: TestClient, price_files: Path) -> None:
     client: TestClient
         クライアント
     price_files: Path
-        一式と新しい商品の表を持つディレクトリ
+        推論パッケージと新しい商品の表を持つディレクトリ
 
     Returns
     ----------
     None
     """
-    # バージョン 13 の一式の登録. 説明の値段の欄と, 読まない問題の設定
+    # バージョン 13 の推論パッケージの登録. 説明の値段の欄と, 読まない問題の設定
     bundle = register(client, price_files / "bundle")
     description = bundle["description"]
     assert (description["kind"], description["format_version"]) == (
@@ -256,7 +256,7 @@ def test_price_measured(client: TestClient, price_files: Path) -> None:
     client: TestClient
         クライアント
     price_files: Path
-        一式と売れた数の列を持つ記録を持つディレクトリ
+        推論パッケージと売れた数の列を持つ記録を持つディレクトリ
 
     Returns
     ----------
@@ -277,7 +277,7 @@ def test_price_measured(client: TestClient, price_files: Path) -> None:
 
 def test_price_refusals(client: TestClient, price_files: Path) -> None:
     """
-    値段の一式に, 値段の判断でない意思決定, 形の違う候補と上限, 多すぎる
+    値段の推論パッケージに, 値段の判断でない意思決定, 形の違う候補と上限, 多すぎる
     候補, 結論の決め方, 何段も先の予測, ランキングの欄を渡すと断り, 列の出力と
     異常の度合いだけの機能も断ることを確かめる関数
 
@@ -286,7 +286,7 @@ def test_price_refusals(client: TestClient, price_files: Path) -> None:
     client: TestClient
         クライアント
     price_files: Path
-        一式と新しい商品の表を持つディレクトリ
+        推論パッケージと新しい商品の表を持つディレクトリ
 
     Returns
     ----------
@@ -367,7 +367,7 @@ def test_prices_only_price(client: TestClient) -> None:
     ----------
     None
     """
-    # 見本の分類の一式の結果
+    # 見本の分類の推論パッケージの結果
     first = client.post("/api/samples").json()[0]
     other = client.post(
         f"/api/bundles/{first['id']}/predict",

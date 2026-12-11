@@ -31,7 +31,7 @@ export function ProcedureFields({
   noData: boolean
   maxSteps: number
 }) {
-  // 雑音だけの一式は雑音から始まる手順だけ
+  // 雑音だけの推論パッケージは雑音から始まる手順だけ
   const choices = noData ? procedures.filter((entry) => entry.start === 'noise') : procedures
   const entry = procedures.find((item) => item.name === form.name)
   return (
@@ -160,7 +160,7 @@ export function OutputFields({
   onFields: (fields: OutputForm) => void
   noData: boolean
 }) {
-  // 雑音だけの一式は配列の出力の形だけ (省くとタスクから決められない). 表は学習から作る一式だけ
+  // 雑音だけの推論パッケージは配列の出力の形だけ (省くとタスクから決められない). 表は学習から作るパッケージだけ
   const forms = Object.entries(FORM_LABELS).filter(
     ([value]) => !TRAINED_ONLY_FORMS.includes(value) && (!noData || ARRAY_FORMS.includes(value)),
   )
@@ -317,7 +317,7 @@ export function InputFields({
               )}
             </select>
           </div>
-          {/* 雑音だけの一式は番号の並びを渡さないので, 先頭の番号の欄を出さない */}
+          {/* 雑音だけの推論パッケージは番号の並びを渡さないので, 先頭の番号の欄を出さない */}
           {!noData && (
             <div>
               <label
@@ -361,7 +361,7 @@ export function InputFields({
 }
 
 /**
- * 畳める欄. 開き閉じは利用者の操作を写して持ち, 自動では閉じない.
+ * 畳める欄. 開き閉じはユーザーの操作を写して持ち, 自動では閉じない.
  * wantOpen が偽から真になったとき (雑音だけを選んだ) と, エラーの数が 0 から 1 以上に
  * なったときだけ自動で開く (打っている途中にエラーが消えても, 開いた欄を閉じないため)
  */

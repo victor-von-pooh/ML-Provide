@@ -1,5 +1,5 @@
 """
-画面の E2E テスト用に, 需要の予測と発注の実験と, 需要の一式 (バージョン 14) と,
+画面の E2E テスト用に, 需要の予測と発注の実験と, 需要の推論パッケージ (バージョン 14) と,
 発注の数を決める新しい日ごとの記録の表を作る
 
 実験は ML-Quest の需要の予測と発注の学習のスクリプトと同じ成果物
@@ -8,7 +8,7 @@ demand_recipe.yaml, 発注の数の表 demand_orders.csv, 検証用とテスト�
 evaluations/demand_<分割>.json, 需要のモデルの定義と重み) を,
 ML-Inference のテストの見本の作り方 (tests/test_demand_bundle.py の
 daily_rows と write_demand_run. 在庫の数の列を持つ記録) で書いたもの.
-ML-Inference の make_demand_bundle で一式を作る
+ML-Inference の make_demand_bundle で推論パッケージを作る
 """
 
 import importlib.util
@@ -51,20 +51,20 @@ def load_sample() -> ModuleType:
 
 def main(work: Path) -> None:
     """
-    需要の予測と発注の実験と需要の一式を作り, 発注の数を決める新しい
+    需要の予測と発注の実験と需要の推論パッケージを作り, 発注の数を決める新しい
     日ごとの記録の表を書く関数
 
     Parameters
     ----------
     work: Path
-        作業のディレクトリ (bundle に一式, daily.csv に新しい記録,
+        作業のディレクトリ (bundle に推論パッケージ, daily.csv に新しい記録,
         records.csv に学習の元の記録)
 
     Returns
     ----------
     None
     """
-    # 見本の実験と, 学習の元の表を渡して作った一式 (在庫の数の列を使う)
+    # 見本の実験と, 学習の元の表を渡して作った推論パッケージ (在庫の数の列を使う)
     sample = load_sample()
     work.mkdir(parents=True, exist_ok=True)
     for name in ("experiment", "bundle"):

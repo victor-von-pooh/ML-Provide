@@ -1,10 +1,10 @@
 """
 画面の E2E テスト用に, 似た写真を探す骨組みと同じ形の成果物 (索引の説明と
-埋め込み, 検証用の評価) と, 検索の一式 (バージョン 15. ML-Inference の
+埋め込み, 検証用の評価) と, 検索の推論パッケージ (バージョン 15. ML-Inference の
 make_search_bundle) を作り, 問いの写真を書く
 
 埋め込みはダミーの出どころ (e2e_ready の e2e. チャンネルの平均) の埋め込みの
-一式で求めるので, ネットワークを使わない
+推論パッケージで求めるので, ネットワークを使わない
 """
 
 import json
@@ -52,7 +52,7 @@ def write_image(path: Path, color: tuple[int, int, int], shift: int) -> None:
 
 def main(root: Path) -> None:
     """
-    索引の写真, 成果物, 検索の一式と問いの写真を書く関数
+    索引の写真, 成果物, 検索の推論パッケージと問いの写真を書く関数
 
     Parameters
     ----------

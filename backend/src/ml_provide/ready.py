@@ -1,9 +1,9 @@
 """
-学習しない既製のモデルの一式 (ML-Inference の一式のバージョン 6) の下見と作り方
+学習しない既製のモデルの推論パッケージ (ML-Inference のパッケージのバージョン 6) の下見と作り方
 
 出どころ (ライブラリ), モデルの名前, 重みの名前から, 種類の名前の表,
-前処理, 重みのファイルの名前とライセンスの情報を読み, 一式を作る. 重みは
-一式に写さず, 使うときに出どころから読む (ML-Inference の決まり)
+前処理, 重みのファイルの名前とライセンスの情報を読み, 推論パッケージを作る. 重みは
+推論パッケージに写さず, 使うときに出どころから読む (ML-Inference の決まり)
 """
 
 import hashlib
@@ -29,7 +29,7 @@ MAX_READY_NAME = 120
 # 重みのハッシュ値の形 (sha256 の 16 進の 64 文字)
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
 
-# 既製のモデルの一式を作る処理を 1 つずつにする鍵 (初回は重みを取りに
+# 既製のモデルの推論パッケージを作る処理を 1 つずつにする鍵 (初回は重みを取りに
 # 行くので, 同じファイルを同時に取りに行かないように)
 READY_LOCK = threading.Lock()
 
@@ -164,7 +164,7 @@ def license_view(info: Optional[dict[str, Any]]) -> dict[str, Any]:
 
 def preview_ready(library: str, model: str, weights: str) -> dict[str, Any]:
     """
-    既製のモデルの一式を作る前に, 種類の名前の表, 前処理, 重みのファイル,
+    既製のモデルの推論パッケージを作る前に, 種類の名前の表, 前処理, 重みのファイル,
     ライセンスを読む関数 (重みは取りに行かない)
 
     Parameters
@@ -205,7 +205,7 @@ def make_ready(
     name: str, sha256: Optional[str] = None
 ) -> dict[str, Any]:
     """
-    既製のモデルの一式を作る関数
+    既製のモデルの推論パッケージを作る関数
 
     Parameters
     ----------
@@ -218,7 +218,7 @@ def make_ready(
     weights: str
         重みの名前
     name: str
-        一式の名前
+        推論パッケージの名前
     sha256: Optional[str] = None
         決めておいた重みのハッシュ値 (渡すと, 読んだ重みと違えば作らない)
 
@@ -241,7 +241,7 @@ def make_ready(
         raise ValueError("重みのハッシュ値は sha256 の 16 進の 64 文字で書いてください。")
 
     # 下見と同じライセンスの情報を渡し, 重みを読んでハッシュ値を固定 (読めない
-    # ライセンスも警告の付いた情報にして, 一式の画面で警告する)
+    # ライセンスも警告の付いた情報にして, 推論パッケージの画面で警告する)
     found = ml_inference.READY_LIBRARIES[library](model, weights)
     license = ready_license(found) or {
         "unit": found["unit"], **license_view(None)

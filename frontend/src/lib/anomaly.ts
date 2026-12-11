@@ -23,11 +23,11 @@ export const EVALUATION_SPLITS: Record<string, string> = {
 /** 人の確認に回す件数の上限の上限 (API の MAX_CAPACITY と同じ. 待ち行列を 1 度に返すため) */
 export const MAX_CAPACITY = 1000
 
-/** 異常の度合いの一式で使えないものの文 */
+/** 異常の度合いの推論パッケージで使えないものの文 */
 export const ANOMALY_UNSUPPORTED =
   '異常スコアは確率ではないので、損得からしきい値を決めない。異常スコアの高い順に、確認する件数の上限まで人の確認に回す。判断の決め方を変えての出し直し、過去のデータで得と損を確認すること、予測誤差の測り直し、どの列が異常スコアを動かしたかの確認は使えない。'
 
-/** 確かめた人の名前を覚えるブラウザの鍵 */
+/** 確かめた人の名前を保存するブラウザの鍵 */
 const REVIEWER_KEY = 'ml-provide:reviewer'
 
 /** 件数の上限の欄のエラー (無ければ null) */
@@ -53,7 +53,7 @@ export function triageSummary(result: Result): TriageSummary | null {
   return typeof summary.acted === 'number' ? summary : null
 }
 
-/** 覚えた確かめた人の名前 (読めなければ空) */
+/** 保存した確かめた人の名前 (読めなければ空) */
 export function loadReviewer(): string {
   try {
     return window.localStorage.getItem(REVIEWER_KEY) ?? ''
@@ -62,12 +62,12 @@ export function loadReviewer(): string {
   }
 }
 
-/** 確かめた人の名前を覚える (書けなければ覚えない) */
+/** 確かめた人の名前を保存する (書けなければ保存しない) */
 export function saveReviewer(name: string): void {
   try {
     window.localStorage.setItem(REVIEWER_KEY, name)
   } catch {
-    // 覚えられないブラウザでは, この画面の間だけの名前
+    // 保存できないブラウザでは, この画面の間だけの名前
   }
 }
 

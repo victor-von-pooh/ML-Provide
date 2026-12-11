@@ -83,7 +83,7 @@ describe('buildInputs', () => {
     ]
     expect(buildInputs(rows, false, true).problems).toEqual([])
     expect(buildInputs(rows, true).problems).toHaveLength(1)
-    // 手順の無い一式に手順の中身と時刻, 雑音だけの一式の番号は送らない
+    // 手順の無い推論パッケージに手順の中身と時刻, 雑音だけのパッケージの番号は送らない
     expect(
       buildInputs([{ id: 93, name: 'x', source: 'state', prepend: '' }]).problems,
     ).toHaveLength(1)

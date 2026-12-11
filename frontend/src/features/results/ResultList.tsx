@@ -21,7 +21,7 @@ function listSentences(result: Result): string[] {
 }
 
 /**
- * 結果の一覧 (新しい順. 一式の名前を出すかを選べる. onToggle を渡すと比べる結果を選べる).
+ * 結果の一覧 (新しい順. 推論パッケージの名前を出すかを選べる. onToggle を渡すと比べる結果を選べる).
  * 名前か名前の案のある結果は名前を先に出し, 時刻を添える
  */
 export function ResultList({
@@ -46,7 +46,7 @@ export function ResultList({
       {results.map((result) => {
         const time = times.get(result.id) ?? result.id
         const name = resultName(result, time)
-        // 段をつないだ結果は, 最後の段の一式より問題の名前の方が分かる
+        // 段をつないだ結果は, 最後の段の推論パッケージより問題の名前の方が分かる
         const owner = result.chain
           ? result.chain.problem
           : bundleLabel(result.bundle?.name, {

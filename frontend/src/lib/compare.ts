@@ -45,7 +45,7 @@ function short(label: string): string {
   return label.split(' (')[0] ?? label
 }
 
-/** 何を比べたか (一式, 入力, 時刻) */
+/** 何を比べたか (推論パッケージ, 入力, 時刻) */
 function heads(results: Result[]): CompareSection {
   return {
     title: '何を比べたか',
@@ -261,7 +261,7 @@ function decisions(results: Result[]): CompareSection | null {
   }
 }
 
-/** 予測の表の列のうち, 全ての結果には無い列 (一式で違う列) */
+/** 予測の表の列のうち, 全ての結果には無い列 (推論パッケージで違う列) */
 function columns(results: Result[]): CompareSection | null {
   const all = results.map((r) => new Set(r.columns ?? []))
   const own = (r: Result, index: number) =>
@@ -313,7 +313,7 @@ function clusterConclusion(results: Result[]): CompareSection {
 /**
  * 群分けの結果どうしの比べ. 群の大きさ (件数, 割合, 学習のときの割合との差), 結果 1 からの
  * 割合の差, 群ごとと全体の列の特徴. 値は結論の群の要約 (summary.groups) と, 結果に残した
- * 学習のときの群の要約 (grouping.learned) から取る. 同じ一式の結果だけなので, 群の数,
+ * 学習のときの群の要約 (grouping.learned) から取る. 同じ推論パッケージの結果だけなので, 群の数,
  * 群を作る列, 学習のときの群の要約は結果 1 のものを使う
  */
 function clusterSections(results: Result[]): CompareSection[] {
