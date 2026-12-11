@@ -1545,6 +1545,13 @@ export interface Rows {
   offset: number
   columns: string[]
   rows: Record<string, unknown>[]
+  /** 並べ替えた列 (行の位置の順なら null. 前の API では無い) */
+  sort?: string | null
+  descending?: boolean
+  /** 行の題に使う列 (無ければ null. 前の API では無い) */
+  title_column?: string | null
+  /** rows と同じ順の題 (題の列が無ければ null の並び) */
+  titles?: (string | null)[]
 }
 
 /** 繰り返しの手順の登録簿の 1 つ (GET /api/info) */

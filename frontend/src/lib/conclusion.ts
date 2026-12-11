@@ -150,7 +150,7 @@ export function conclusionSentence(
 }
 
 /** 問題の言葉の行動の言い方 (助詞だけの答えは無いのと同じ) */
-function writtenAction(terms?: ConclusionTerms | null): string | undefined {
+export function writtenAction(terms?: ConclusionTerms | null): string | undefined {
   const written = terms?.action?.trim()
   return written && !PARTICLE_ONLY.test(written) ? written : undefined
 }
@@ -163,7 +163,10 @@ function writtenAction(terms?: ConclusionTerms | null): string | undefined {
  * @param terms - 問題の設定の言葉
  * @returns 助詞を除いた行動の言い方と数え方
  */
-function countWords(type: string | undefined, terms?: ConclusionTerms | null): [string, string] {
+export function countWords(
+  type: string | undefined,
+  terms?: ConclusionTerms | null,
+): [string, string] {
   const action = writtenAction(terms)
   const unit = terms?.unit?.trim()
   if (action && unit) {
