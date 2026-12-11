@@ -96,7 +96,12 @@ import {
   reasonsHeading,
 } from '../../lib/conclusion'
 import { aheadWords } from '../../lib/ahead'
-import { bundleLabel, PREDICTION_STATUS_LABELS, predictionHeadings } from '../../lib/headings'
+import {
+  bundleLabel,
+  inputColumns,
+  PREDICTION_STATUS_LABELS,
+  predictionHeadings,
+} from '../../lib/headings'
 import { buildSheet, openSheet } from '../../lib/sheet'
 import { trialFields } from '../../lib/trial'
 import { HeldConclusion, VerdictCaution } from './ExperimentVerdict'
@@ -333,6 +338,10 @@ function RowsTable({
     : grouped
       ? CLUSTER_STATUS_LABELS
       : PREDICTION_STATUS_LABELS
+  // ユーザーが入れたデータの列 (アプリが足す列と同じ名前でも, 見出しと値を書き換えない)
+  const inputs = inputColumns(result)
+  const own = (name: string) => OWN.has(name) && !inputs.has(name)
+  const heading = (name: string) => (inputs.has(name) ? undefined : headings[name])
   // 前処理で落ちて戻した ID の列 (元のデータセットの分割の結果)
   const idColumns = result.ids?.columns ?? []
   const columns = !rows.data
@@ -349,11 +358,11 @@ function RowsTable({
               ...rows.data.columns.filter((name) => idColumns.includes(name)),
               ...rows.data.columns.filter(
                 (name) =>
-                  (OWN.has(name) && name !== 'index' && (column || name !== 'decision')) ||
+                  (own(name) && name !== 'index' && (column || name !== 'decision')) ||
                   (name.startsWith('p:') && !manyProbabilities),
               ),
               ...rows.data.columns.filter(
-                (name) => !OWN.has(name) && !name.startsWith('p:') && !idColumns.includes(name),
+                (name) => !own(name) && !name.startsWith('p:') && !idColumns.includes(name),
               ),
             ]
   // 行動の列は, 問題の言葉があれば行動の言い方で出す
@@ -556,10 +565,10 @@ function RowsTable({
                     <th
                       key={name}
                       scope="col"
-                      title={headings[name] ? name : undefined}
+                      title={heading(name) ? name : undefined}
                       className="px-3 py-2 text-left font-normal whitespace-nowrap"
                     >
-                      {headings[name] ?? name}
+                      {heading(name) ?? name}
                     </th>
                   ))}
                 </tr>
@@ -615,13 +624,15 @@ function RowsTable({
                         className="max-w-72 truncate px-3 py-1.5"
                         title={String(row[name] ?? '')}
                       >
-                        {name === 'status'
+                        {name === 'status' && !inputs.has(name)
                           ? (statusLabels[String(row[name])] ?? String(row[name] ?? ''))
                           : grouped && name === 'group' && typeof row[name] === 'number'
                             ? clusterName(row[name])
                             : grouped && farred && name === 'far'
                               ? farMark(row[name])
-                              : name === 'action' && actionText(row[name]) !== null
+                              : name === 'action' &&
+                                  !inputs.has(name) &&
+                                  actionText(row[name]) !== null
                                 ? actionText(row[name])
                                 : formatValue(
                                     row[name],

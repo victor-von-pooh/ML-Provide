@@ -29,6 +29,17 @@ export function formatTime(value: string | null | undefined): string {
   return TIME_FORMAT.format(date)
 }
 
+// 秒まで出す日付と時刻の書式 (同じ分の時刻が並ぶときに見分けるため)
+const SECOND_FORMAT = new Intl.DateTimeFormat('ja-JP', { dateStyle: 'short', timeStyle: 'medium' })
+
+/** ISO 8601 の時刻を, 手元の日付と秒までの時刻で (読めなければそのまま) */
+export function formatSeconds(value: string | null | undefined): string {
+  if (!value) return ''
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return value
+  return SECOND_FORMAT.format(date)
+}
+
 /** バイト数を KB, MB にする */
 export function formatBytes(value: number | null | undefined): string {
   if (value === null || value === undefined) return '-'

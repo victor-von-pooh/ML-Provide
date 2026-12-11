@@ -1,4 +1,4 @@
-import { cleanTitle, readingText, resultName, titleLength } from './names'
+import { cleanTitle, listTimes, readingText, resultName, titleLength } from './names'
 
 describe('結果の名前', () => {
   it('空白を整える', () => {
@@ -34,5 +34,20 @@ describe('結果の名前', () => {
     expect(readingText({ header_row: 2, data_start: 3, columns: [0, 1, 4] })).toBe(
       '列の名前は 3 行目、データは 4 行目から、3 列を使う',
     )
+  })
+})
+
+describe('一覧に並べる結果の時刻', () => {
+  it('同じ分の時刻が並ぶ結果だけ秒まで出す', () => {
+    const times = listTimes([
+      { id: 'a', created_at: '2026-12-11T10:00:05' },
+      { id: 'b', created_at: '2026-12-11T10:00:40' },
+      { id: 'c', created_at: '2026-12-11T09:30:00' },
+      { id: 'd', created_at: null },
+    ])
+    expect(times.get('a')).toMatch(/10:00:05$/)
+    expect(times.get('b')).toMatch(/10:00:40$/)
+    expect(times.get('c')).toMatch(/9:30$/)
+    expect(times.get('d')).toBe('d')
   })
 })

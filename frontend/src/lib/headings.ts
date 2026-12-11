@@ -1,3 +1,5 @@
+import type { Result } from '../api/types'
+
 // 画面に出す日本語の名前 (設計の「画面に出す名前」). 変えるのは画面の表示だけで, 列のキー, CSV の列名,
 // API の値は変えない
 
@@ -72,6 +74,27 @@ export function predictionHeadings(options: {
     // 量を決める意思決定の行動の列は, 足す量の数
     ...(options.decisionType === 'quantity' ? { action: '足す量' } : {}),
   }
+}
+
+/** ML-Inference が, アプリが足す列と同じ名前の入力の列に付ける印 */
+const INPUT_MARK = ' (入力)'
+
+/**
+ * 予測の表の列のうち, ユーザーが入れたデータの列. 見出しと状態の値を日本語にするのはアプリが足した
+ * 列だけで, 入力の列は元の名前と値のまま出す
+ *
+ * @param result - 結果 (input_columns の無い前の結果は, 推論に使わなかった列, ID の列と「(入力)」付きの列)
+ * @returns 入力の列の名前
+ */
+export function inputColumns(
+  result: Pick<Result, 'input_columns' | 'unused_columns' | 'ids' | 'columns'>,
+): Set<string> {
+  if (Array.isArray(result.input_columns)) return new Set(result.input_columns)
+  return new Set([
+    ...(result.unused_columns ?? []),
+    ...(result.ids?.columns ?? []),
+    ...(result.columns ?? []).filter((name) => name.endsWith(INPUT_MARK)),
+  ])
 }
 
 /** ML-Quest が付ける既定の名前 (目的の列_タスク) のタスクと日本語の名前 */

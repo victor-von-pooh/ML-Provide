@@ -3,6 +3,7 @@ import {
   bundleNaming,
   classList,
   defaultKind,
+  inputColumns,
   monitorLabel,
   predictionHeadings,
 } from './headings'
@@ -95,5 +96,23 @@ describe('画面に出す名前', () => {
   it('種類の名前は画面の文なので「、」で並べ, 全て数なら「, 」のまま', () => {
     expect(classList(['関係しない', '関係する'])).toBe('関係しない、関係する')
     expect(classList(['0', '1'])).toBe('0, 1')
+  })
+})
+
+describe('ユーザーが入れたデータの列', () => {
+  it('結果が持つ入力の列の一覧を使う', () => {
+    expect(inputColumns({ input_columns: ['status', 'a'], unused_columns: ['x'] })).toEqual(
+      new Set(['status', 'a']),
+    )
+  })
+
+  it('一覧の無い前の結果は、推論に使わなかった列、ID の列と「(入力)」付きの列', () => {
+    expect(
+      inputColumns({
+        unused_columns: ['memo'],
+        ids: { columns: ['member_id'], note: null },
+        columns: ['status (入力)', 'status', 'prediction'],
+      }),
+    ).toEqual(new Set(['memo', 'member_id', 'status (入力)']))
   })
 })

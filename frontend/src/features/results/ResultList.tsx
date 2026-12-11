@@ -4,7 +4,7 @@ import { Link } from 'react-router'
 import type { Result } from '../../api/types'
 import { Badge } from '../../components/common'
 import { VERDICT_BADGES } from '../../lib/conclusion'
-import { resultName, resultTime } from '../../lib/names'
+import { listTimes, resultName } from '../../lib/names'
 import { useShortPathsIn } from '../../lib/useShortPath'
 
 /**
@@ -39,11 +39,12 @@ export function ResultList({
   full?: boolean
 }) {
   const shortIn = useShortPathsIn()
+  const times = listTimes(results)
   if (results.length === 0) return <p className="text-sm text-ink-3">まだ結果がない。</p>
   return (
     <ul className="flex flex-col divide-y divide-line">
       {results.map((result) => {
-        const time = resultTime(result)
+        const time = times.get(result.id) ?? result.id
         const name = resultName(result, time)
         // 段をつないだ結果は, 最後の段の一式より問題の名前の方が分かる
         const owner = result.chain
