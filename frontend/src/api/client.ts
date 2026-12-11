@@ -213,6 +213,11 @@ export function createApi(base: string, problemBase?: string) {
         /** 群の中心から遠い行 (true) か遠くない行 (false) に絞る */
         far?: boolean
         row?: number
+        /** 結論が選んだ行 (true) か, 選ばなかった行 (false) に絞る */
+        action?: boolean
+        /** 並べ替える列 (action を渡せば, 既定は結論の判断に使った値) */
+        sort?: string
+        descending?: boolean
       },
     ) => {
       const search = new URLSearchParams()

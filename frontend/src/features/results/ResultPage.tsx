@@ -81,6 +81,7 @@ import {
   ReasonsCard,
   ResultSide,
 } from './ClassSummary'
+import { ChosenRowsCard } from './ChosenRowsCard'
 import {
   actionCellText,
   actionCountText,
@@ -1465,6 +1466,7 @@ export function ResultPage() {
               tried={tried !== null}
             />
           )}
+          {sentence && !tried && !latest && <ChosenRowsCard result={data} />}
           {sentence && (
             <div>
               <Button icon={Printer} onClick={writeSheet}>
