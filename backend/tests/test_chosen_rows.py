@@ -283,3 +283,56 @@ def test_rows_triage_and_without_decision(client: TestClient) -> None:
     assert refused.json()["detail"] == (
         "行動で絞れるのは、何をするかを決めた結果だけです。"
     )
+
+
+def test_rows_rest_count_with_undecided_rows(
+    client: TestClient, tmp_path: Path
+) -> None:
+    """
+    判断できなかった行がある結果でも, 選ばなかった側の一覧の数が切り替えの
+    ボタンの数 (判断した行の数から選んだ行の数を引いた数) と同じになる
+    ことを確認する関数
+
+    Parameters
+    ----------
+    client: TestClient
+        テスト用のクライアント
+    tmp_path: Path
+        pytest が用意する一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 解約の見本の入力で, 損得の値の列 (yearly) を 3 行だけ空にする
+    # (その 3 行は判断できない)
+    added = client.post("/api/samples").json()
+    bundle = next(item for item in added if "解約" in item["name"])
+    frame = pd.read_csv(bundle["sample_past"])
+    frame.loc[[0, 5, 9], "yearly"] = np.nan
+    source = tmp_path / "past.csv"
+    frame.to_csv(source, index=False)
+    result = client.post(
+        f"/api/bundles/{bundle['id']}/predict",
+        json={"source": str(source),
+              "decision": bundle["description"]["decision"]},
+    ).json()
+    summary = result["decision"]["summary"]
+    assert summary["missing"] == 3
+    assert summary["rows"] == len(frame) - 3
+
+    # 判断した行の数は, 選んだ行と選ばなかった行の一覧の数の和と同じで,
+    # 判断できなかった 3 行はどちらにも入らない
+    url = f"/api/results/{result['id']}/rows"
+    chosen = client.get(url, params={"action": True}).json()
+    left = client.get(url, params={"action": False}).json()
+    assert chosen["total"] == summary["acting"]
+    assert left["total"] == summary["rows"] - summary["acting"]
+    places = {
+        row["index"]
+        for side in (True, False)
+        for row in client.get(
+            url, params={"action": side, "limit": 500}
+        ).json()["rows"]
+    }
+    assert places.isdisjoint({0, 5, 9})
