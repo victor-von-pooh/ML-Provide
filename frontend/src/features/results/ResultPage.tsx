@@ -94,6 +94,7 @@ import {
   VERDICT_BADGES,
   reasonPoints,
   triedPoints,
+  triedReasonsNote,
   reasonsHeading,
 } from '../../lib/conclusion'
 import { aheadWords } from '../../lib/ahead'
@@ -1322,12 +1323,17 @@ export function ResultPage() {
         data.sentences[0] ??
         null)
   // 理由の箇条 (試している間は, 推論した全体の集計を試した決め方で数え直す)
+  const basePoints = brief ? reasonPoints(brief) : []
   const reasons = brief
     ? triedPoints(
-        reasonPoints(brief),
+        basePoints,
         tried && latest ? conclusionSentence(tried, null, data.problem_terms) : null,
       )
     : []
+  // 試している間は, 判定と箇条がどの前提の数かを箇条の上で断る (先頭の集計だけは数え直している)
+  // triedPoints は数え直したときだけ先頭の箇条を替えるので, 先頭が元と違えば数え直している
+  const replacedFirst = reasons[0] !== basePoints[0]
+  const reasonsNote = triedReasonsNote(tried !== null, replacedFirst)
   const note = multi
     ? '列ごとの予測は「詳しく」の表にある。'
     : latest
@@ -1438,6 +1444,7 @@ export function ResultPage() {
         note,
         tried: tried !== null,
         reasons,
+        reasonsNote: triedReasonsNote(tried !== null, replacedFirst, true),
         premise: premise.tiles ?? [],
         triedPremise: tried ? premiseTiles(tried.decision, data.problem_terms) : null,
       }),
@@ -1484,6 +1491,7 @@ export function ResultPage() {
               heading={reasonsHeading(brief.verdict)}
               points={reasons}
               criteria={criteria}
+              note={reasonsNote}
             />
           )}
           {decidable && (

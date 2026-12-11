@@ -38,6 +38,13 @@ describe('buildSheet', () => {
     expect(html).toContain('<td class="num">7</td><td class="num">4</td>')
   })
 
+  it('試した間は, 根拠が動かす前の前提の数だと断る', () => {
+    const note = '根拠は、動かす前の前提で数えたもの。'
+    expect(buildSheet(base)).not.toContain(note)
+    const html = buildSheet({ ...base, tried: true, reasonsNote: note })
+    expect(html).toContain(`<h2>根拠</h2><p class="tried">${note}</p><ul>`)
+  })
+
   it('判定が赤なら結論の文を書かず, 赤のラベルと理由だけを書く', () => {
     const html = buildSheet({
       ...base,

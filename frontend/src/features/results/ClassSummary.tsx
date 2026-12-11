@@ -95,10 +95,13 @@ export function ReasonsCard({
   heading,
   points,
   criteria = [],
+  note = null,
 }: {
   heading: string
   points: string[]
   criteria?: string[]
+  /** 箇条の上に添える文 (前提を変えて試している間の, どの前提の数かの断り) */
+  note?: string | null
 }) {
   if (points.length === 0 && criteria.length === 0) return null
   return (
@@ -112,6 +115,11 @@ export function ReasonsCard({
             <p key={line}>{line}</p>
           ))}
         </div>
+      )}
+      {points.length > 0 && note && (
+        <p data-reasons-note className="text-[15px] font-medium text-warning-text">
+          {note}
+        </p>
       )}
       {points.length > 0 && (
         <ul className="flex list-disc flex-col gap-2 pl-5 text-[15px] leading-relaxed">

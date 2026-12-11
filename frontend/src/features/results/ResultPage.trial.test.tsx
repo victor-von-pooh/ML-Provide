@@ -460,6 +460,80 @@ describe('前提を変えて試すと答え合わせを数え直す', () => {
   })
 })
 
+describe('前提を変えて試す間の, なぜ当てにできないか', () => {
+  // 答え合わせで当てにできないと判定した振り分けの結果 (判定と箇条は動かす前の前提で数えたもの)
+  const judged = {
+    ...result,
+    problem_terms: {
+      action: 'に傘を持っていく',
+      verb: '傘を持っていく',
+      negative: '傘を持っていかない',
+      unit: '日',
+    },
+    decision: {
+      decision: { type: 'triage', positive: '1', miss_cost: 5, false_alarm_cost: 1 },
+      summary: { rows: 16, acting: 1, expected_cost: 12.5 },
+      sentences: [],
+      notes: [],
+    },
+    ahead_tally: {
+      rows: 16,
+      pending: 3,
+      missing: 0,
+      outcomes: { hit: 1, miss: 3, false_alarm: 0, pass: 12 },
+      loss: { actual: 15, always: 12, never: 20 },
+    },
+    brief: {
+      decided: '16 日のうち 1 日に傘を持っていく。',
+      verdict: 'unreliable',
+      reason: '当てにできない。',
+      next: '',
+      points: ['当たり 13 日、見逃し 3 日。', '見逃しと空振りの損は 15。'],
+    },
+  } as unknown as Result
+
+  beforeEach(() => {
+    decideTrial.mockReset()
+    current = judged
+    decideTrial.mockResolvedValue({
+      decision: {
+        decision: { type: 'triage', positive: '1', miss_cost: 10, false_alarm_cost: 1 },
+        summary: { rows: 16, acting: 3, expected_cost: 20 },
+        sentences: [],
+        notes: [],
+      },
+      ahead_tally: {
+        rows: 16,
+        pending: 3,
+        missing: 0,
+        outcomes: { hit: 2, miss: 2, false_alarm: 1, pass: 11 },
+        loss: { actual: 21, always: 12, never: 40 },
+      },
+    })
+  })
+
+  it('動かしている間は, 箇条が動かす前の前提の数だと断り, 戻すと断りを外す', async () => {
+    renderPage()
+    const card = await screen.findByRole('region', { name: '前提を変えて試す' })
+    const reasons = screen.getByRole('region', { name: 'なぜ当てにできないか' })
+    const note = '判定と下の箇条は、動かす前の前提で数えたもの。'
+    expect(reasons).not.toHaveTextContent(note)
+    fireEvent.change(within(card).getByRole('slider', { name: '見逃し 1 日の損' }), {
+      target: { value: '10' },
+    })
+    await within(card).findByRole('table')
+    await waitFor(() => expect(reasons).toHaveTextContent(note))
+    expect(reasons).toHaveTextContent(
+      '試した前提で数え直した数は、結論と「前提を変えて試す」に出ている。',
+    )
+    // 箇条の数は動かす前のまま (断りの下に並ぶ)
+    expect(reasons).toHaveTextContent('当たり 13 日、見逃し 3 日。')
+
+    fireEvent.click(within(card).getByRole('button', { name: '元に戻す' }))
+    await waitFor(() => expect(reasons).not.toHaveTextContent(note))
+  })
+})
+
 describe('正解の列と比べた行動の数と, 問題の設定の基準', () => {
   // 正解の列のある結果 (解約 10 人のうち 6 人に連絡し, 1 人は空振り)
   const counted = {
