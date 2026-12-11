@@ -50,6 +50,7 @@ export function ConclusionCard({
   note,
   counted = null,
   tried = false,
+  caution = null,
 }: {
   verdict: Verdict | null
   sentence: string
@@ -58,6 +59,8 @@ export function ConclusionCard({
   counted?: string | null
   /** 前提を変えて試した結論か (問題と結果はまだ変わっていないことを添える) */
   tried?: boolean
+  /** 「この結果: 注意」のラベルに添える, 何に注意するかの文 (注意でなければ null) */
+  caution?: string | null
 }) {
   const badge = verdict ? VERDICT_BADGES[verdict] : null
   return (
@@ -69,6 +72,11 @@ export function ConclusionCard({
         <div data-verdict={verdict}>
           <Badge tone={badge.tone}>{badge.text}</Badge>
         </div>
+      )}
+      {badge && caution && (
+        <p data-caution className="text-[15px] text-warning-text">
+          {caution}
+        </p>
       )}
       <p className="text-[15px] text-ink-3">結論</p>
       <p className="text-[28px] leading-snug font-bold">{sentence}</p>

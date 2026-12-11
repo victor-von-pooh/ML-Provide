@@ -56,3 +56,34 @@ export function splitReason(brief: Pick<Brief, 'verdict' | 'reason'>): [string, 
   const rest = found ? brief.reason.slice(found.length) : ` ${brief.reason}`
   return [head, rest]
 }
+
+/** 確認できない理由の箇条の終わり (バックエンドの briefs.py の「…ので、まだ判断できない。」) */
+const UNDECIDED_TAIL = 'まだ判断できない。'
+
+/** 理由の文で, 確認できない理由の前に置く接続の語 (バックエンドの「ただし、…ので、まだ判断できない。」) */
+const BUT = 'ただし、'
+
+/**
+ * 「この結果: 注意」のラベルに添える, なぜ確認できないかの文. 判定が「確認できない」の結果だけ返す
+ * (ラベルだけでは何を気にすればよいか分からないため. 「失敗」は画面の先頭の 1 行が理由を出すので返さない).
+ * 理由の文の全文は長く, 一覧で 2 行に切ると本当の理由が切れるので, 理由の部分だけを取る.
+ * 箇条に「…まだ判断できない。」があればそれを使い, 無ければ理由の文の最後の「ただし、」の後ろ,
+ * それも無ければ理由の文から判定の言葉を除いた続きを使う. 頭の「ただし、」は外す
+ * (前の文が無いのに接続の語で始まるため)
+ *
+ * @param brief - この結果の要約 (無ければ null)
+ * @returns なぜ確認できないかの文 (「確認できない」でないか, 理由が無ければ null)
+ */
+export function cautionText(
+  brief: Pick<Brief, 'verdict' | 'reason' | 'points'> | null,
+): string | null {
+  if (brief?.verdict !== 'unknown') return null
+  const point = brief.points?.find((item) => item.endsWith(UNDECIDED_TAIL))
+  const rest = splitReason(brief)[1]
+    .replace(/^[.。]/, '')
+    .trim()
+  const at = rest.lastIndexOf(BUT)
+  const found = (point ?? (at >= 0 ? rest.slice(at) : rest)).trim()
+  const text = found.startsWith(BUT) ? found.slice(BUT.length) : found
+  return text || null
+}

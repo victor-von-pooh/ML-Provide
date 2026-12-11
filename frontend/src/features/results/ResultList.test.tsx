@@ -62,6 +62,8 @@ describe('結果の一覧の文', () => {
       brief: {
         ...chained.brief!,
         decided: '20 日のうち 2 日に傘を持っていく。',
+        reason:
+          '確認できない。答え合わせできた 16 日で損を数えると、この答えは 15、いつも傘を持っていく場合は 12 で、答えの方が損が大きい。ただし、答え合わせできた日が 16 日と少ないので、まだ判断できない。',
         answer_check: undefined,
       },
     }
@@ -80,6 +82,13 @@ describe('結果の一覧の文', () => {
     expect(screen.queryByText(/0 19 件/)).not.toBeInTheDocument()
     // 結論の良し悪しのラベルも出す (結果の画面の結論のカードと同じ)
     expect(screen.getAllByText('この結果: 注意')).toHaveLength(2)
+    // 何に注意するかを印の下に添える (理由の文の続きが無い結果は添えない)
+    expect(
+      screen.getByText('答え合わせできた日が 16 日と少ないので、まだ判断できない。'),
+    ).toHaveAttribute('data-caution')
+    expect(document.querySelectorAll('[data-caution]')).toHaveLength(1)
+    // 長い理由の文の全文は出さない (2 行で切ると本当の理由が切れるため)
+    expect(screen.queryByText(/損を数えると/)).not.toBeInTheDocument()
     // 要約の無い結果は、結論の文の頭の 2 つのまま
     expect(screen.getByText('3 件のうち 3 件を予測。 / 「良い」 3 件。')).toBeInTheDocument()
     expect(screen.getByText('20 日のうち 2 日に傘を持っていく。')).toBeInTheDocument()
@@ -106,5 +115,27 @@ describe('結果の一覧の文', () => {
     expect(screen.getByText('40 人のうち 7 人に連絡する。')).toBeInTheDocument()
     expect(screen.queryByText(/「継続」/)).not.toBeInTheDocument()
     expect(screen.getByText('この結果: 良い')).toBeInTheDocument()
+  })
+
+  it('元の実験の判定が赤の結果は、注意の文を出さない', () => {
+    const red: Result = {
+      ...results[0]!,
+      experiment_verdict: { level: 'bad', title: '失敗' } as Result['experiment_verdict'],
+      brief: {
+        decided: '19 日のうち 1 日に傘を持っていく。',
+        verdict: 'unknown',
+        reason: '確認できない。ただし、答え合わせできた日が 16 日と少ないので、まだ判断できない。',
+        next: '続けて確認してください。',
+      },
+    }
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter>
+          <ResultList results={[red]} showBundle={false} />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    expect(screen.getByText('結論はまだ出していない (学習の評価で失敗)')).toBeInTheDocument()
+    expect(document.querySelector('[data-caution]')).toBeNull()
   })
 })
