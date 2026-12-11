@@ -99,6 +99,7 @@ import {
 } from '../../lib/conclusion'
 import { aheadWords } from '../../lib/ahead'
 import {
+  actionBasis,
   actionColumnsNote,
   bundleLabel,
   classPhrases,
@@ -264,8 +265,11 @@ function RowsTable({
   onFar,
   focus = null,
   onFocus,
+  rulesShown = false,
 }: {
   result: Result
+  /** 「結論の決め方」の欄を出す結果か (表の上の文がその欄を指すので, 無ければ文を出さない) */
+  rulesShown?: boolean
   onView?: (row: number) => void
   onReason?: (row: number) => void
   /** 群分けの結果で絞る群の番号 (空は全ての群. 群の要約の「行を見る」と同じ値) */
@@ -379,7 +383,10 @@ function RowsTable({
     actionCellText(value, result.decision?.decision.type, result.problem_terms)
   // 意思決定のある結果の「予測」「判断」「行動」の違い (行ごとに食い違って見えるため)
   const actionNote =
-    column && rows.data?.columns.includes('action') && rows.data.columns.includes('decision')
+    column &&
+    rulesShown &&
+    rows.data?.columns.includes('action') &&
+    rows.data.columns.includes('decision')
       ? actionColumnsNote(result)
       : null
   const total = rows.data?.total ?? 0
@@ -939,6 +946,8 @@ function ConcludeCard({ result }: { result: Result }) {
   const columns = (result.columns ?? []).filter((name) => !OWN.has(name) && !name.startsWith('p:'))
   // 意思決定 (振り分けと選ぶ型) のある結果は, 結論が行動から決まり, 決め方を変えても結論は変わらない
   const decidedByAction = ['triage', 'select'].includes(String(result.decision?.decision.type))
+  // 行動が何を比べて決めたか (効果を確率の差で渡した選ぶ型は, 意思決定の前提とだけ言う)
+  const basis = actionBasis(result) ?? '意思決定の前提'
   return (
     <Card
       title="結論の決め方"
@@ -965,7 +974,7 @@ function ConcludeCard({ result }: { result: Result }) {
       />
       {decidedByAction && (
         <p className="mt-2 text-xs text-ink-3">
-          ここで変わるのは予測と判断の表の「判断」の列で、上の結論と「行動」の列は前提の損得で決めるので変わらない。
+          {`ここで変わるのは、下の「予測と判断の表」の「判断」の列だけ。結論と「行動」の列は、${basis}で決めているので変わらない。`}
         </p>
       )}
       <FieldProblems idBase="conclude" problems={problems} />
@@ -1645,6 +1654,7 @@ export function ResultPage() {
                 <RowsTable
                   key={`rows:${JSON.stringify(data.rules ?? {})}:${JSON.stringify(data.decision?.decision ?? null)}`}
                   result={data}
+                  rulesShown={column && !multi}
                   onView={data.artifacts ? setArtifactRow : undefined}
                   onReason={reasonable ? setReasonRow : undefined}
                   cluster={cluster}

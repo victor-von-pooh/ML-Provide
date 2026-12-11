@@ -1,6 +1,7 @@
 import type { Result } from '../api/types'
 import { laterText } from './ahead'
 import { partHeading } from './chain'
+import { actionCellText } from './conclusion'
 
 // 画面に出す日本語の名前 (設計の「画面に出す名前」). 変えるのは画面の表示だけで, 列のキー, CSV の列名,
 // API の値は変えない
@@ -148,17 +149,42 @@ export function resultHeadings(result: Result, columns: string[]): Record<string
 }
 
 /**
- * 意思決定のある結果の, 予測と判断の表の「予測」「判断」「行動」の違いの文 (行ごとに食い違って
- * 見えるため). 振り分けと選ぶ型だけで, 他は null
+ * 意思決定の「行動」が何を比べて決めたか (振り分けは見逃しと空振りの損, 選ぶ型は当たりの価値と費用).
+ * 効果を確率の差で渡した選ぶ型 (uplift) は, 行動が確率の高いクラスと結び付かないので null
  *
- * @param result - 結果
+ * @param result - 結果 (意思決定)
+ * @returns 比べたものの言い方 (振り分けと選ぶ型でなければ null)
+ */
+export function actionBasis(result: Pick<Result, 'decision'>): string | null {
+  const rules = result.decision?.decision
+  if (!rules || !ACTING_TYPES.has(rules.type)) return null
+  if (rules.type === 'triage') return '見逃しと空振りの損'
+  return rules.effect_kind === 'uplift' ? null : '当たりの価値と費用'
+}
+
+/**
+ * 意思決定のある結果の, 予測と判断の表の上に出す文. 行ごとに「予測」「判断」「行動」が食い違って見え,
+ * どれを信じればよいか迷うので, 見る列 (結論と同じ決め方の「行動」) を言い切り, 確率が低くても
+ * 行動する理由を言う. 振り分けと選ぶ型だけで, 他 (効果を確率の差で渡した選ぶ型も) は null
+ *
+ * @param result - 結果 (意思決定と問題の言葉)
  * @returns 表の上に出す文
  */
-export function actionColumnsNote(result: Pick<Result, 'decision'>): string | null {
+export function actionColumnsNote(
+  result: Pick<Result, 'decision' | 'problem_terms'>,
+): string | null {
+  const compared = actionBasis(result)
   const type = result.decision?.decision.type
-  if (!ACTING_TYPES.has(String(type))) return null
-  const basis = type === 'triage' ? '見逃しと空振りの損' : '得と費用'
-  return `「行動」は${basis}から決めた答えで、上の結論と同じ決め方。「予測」は確率が最も高いクラスで、「判断」は「結論の決め方」の欄で決めた答え。どちらも${basis}を見ないので、「行動」と違う行もある。`
+  if (!compared) return null
+  // 行動する行の「行動」の列の文字 (問題の言葉が無ければ表と同じく値のまま)
+  const acting = actionCellText(true, type, result.problem_terms) ?? 'True'
+  const large = type === 'triage' ? '見逃しの損' : '当たりの価値'
+  return [
+    '迷ったら、上の結論と同じ決め方の「行動」の列を見る。',
+    `「行動」は${compared}を比べて決めるので、確率が低くても${large}が大きければ「${acting}」になる。`,
+    '「予測」は確率が最も高いクラスで、「判断」は「結論の決め方」の欄で決めた答え。',
+    `「予測」と「判断」は${compared}を比べないので、「行動」と違う行がある。`,
+  ].join('')
 }
 
 /** ML-Inference が, アプリが足す列と同じ名前の入力の列に付ける印 */

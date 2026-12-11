@@ -1,5 +1,6 @@
 import type { Result } from '../api/types'
 import {
+  actionBasis,
   actionColumnsNote,
   bundleLabel,
   bundleNaming,
@@ -163,9 +164,41 @@ describe('結果ごとに変わる列の見出し', () => {
     expect(actionColumnsNote(plain)).toBeNull()
   })
 
-  it('意思決定のある結果は, 行動と判断の違いを文で言う', () => {
+  it('意思決定のある結果は, 見る列を言い切り, 確率が低くても行動する理由を課題の言葉で言う', () => {
     expect(actionColumnsNote(umbrella)).toBe(
-      '「行動」は見逃しと空振りの損から決めた答えで、上の結論と同じ決め方。「予測」は確率が最も高いクラスで、「判断」は「結論の決め方」の欄で決めた答え。どちらも見逃しと空振りの損を見ないので、「行動」と違う行もある。',
+      '迷ったら、上の結論と同じ決め方の「行動」の列を見る。「行動」は見逃しと空振りの損を比べて決めるので、確率が低くても見逃しの損が大きければ「傘を持っていく」になる。「予測」は確率が最も高いクラスで、「判断」は「結論の決め方」の欄で決めた答え。「予測」と「判断」は見逃しと空振りの損を比べないので、「行動」と違う行がある。',
     )
+    // 選ぶ型は当たりの価値と費用で言う
+    const chosen = {
+      decision: {
+        decision: { type: 'select', positive: '解約', value: 100, cost: 10 },
+        summary: { rows: 3, acting: 1 },
+        sentences: [],
+        notes: [],
+      },
+      problem_terms: { verb: '連絡する', negative: '連絡しない' },
+    } as unknown as Result
+    expect(actionColumnsNote(chosen)).toContain(
+      '「行動」は当たりの価値と費用を比べて決めるので、確率が低くても当たりの価値が大きければ「連絡する」になる。',
+    )
+    // 効果を確率の差で渡した選ぶ型は, 予測が確率の高いクラスと結び付かないので出さない
+    const uplift = {
+      decision: {
+        ...chosen.decision,
+        decision: { ...chosen.decision!.decision, effect_kind: 'uplift' },
+      },
+    } as unknown as Result
+    expect(actionColumnsNote(uplift)).toBeNull()
+    expect(actionBasis(uplift)).toBeNull()
+    // 量を決める型は行動が足す量なので出さない
+    const quantity = {
+      decision: {
+        decision: { type: 'quantity', under_cost: 3, over_cost: 1 },
+        summary: { rows: 3, acting: 1 },
+        sentences: [],
+        notes: [],
+      },
+    } as unknown as Result
+    expect(actionColumnsNote(quantity)).toBeNull()
   })
 })
