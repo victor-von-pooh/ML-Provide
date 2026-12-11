@@ -93,9 +93,9 @@ export function triedReasonsNote(
   if (!tried) return null
   const head = TOTAL_HEAD.replace(/、$/, '')
   if (sheet)
-    return `${replacedFirst ? `根拠のうち「${head}」の他の箇条` : '根拠'}は、動かす前の前提で数えたもの。`
-  const which = replacedFirst ? `判定と、「${head}」の他の箇条` : '判定と下の箇条'
-  return `${which}は、動かす前の前提で数えたもの。試した前提で数え直した数は、結論と「前提を変えて試す」にある。`
+    return `${replacedFirst ? `根拠のうち「${head}」以外の箇条` : '根拠'}は、動かす前の前提で数えたもの。`
+  const which = replacedFirst ? `判定と、「${head}」以外の箇条` : '判定と下の箇条'
+  return `${which}は、動かす前の前提で数えたもの。試した前提で数え直した数は、結論と「前提を変えて試す」に出ている。`
 }
 
 /** 理由の箇条書きの見出し (当てにできるときは, 当てにできる理由) */

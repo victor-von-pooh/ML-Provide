@@ -507,7 +507,7 @@ describe('前提を変えて試す間の, なぜ当てにできないか', () =>
         pending: 3,
         missing: 0,
         outcomes: { hit: 2, miss: 2, false_alarm: 1, pass: 11 },
-        loss: { actual: 21, always: 24, never: 40 },
+        loss: { actual: 21, always: 12, never: 40 },
       },
     })
   })
@@ -524,7 +524,7 @@ describe('前提を変えて試す間の, なぜ当てにできないか', () =>
     await within(card).findByRole('table')
     await waitFor(() => expect(reasons).toHaveTextContent(note))
     expect(reasons).toHaveTextContent(
-      '試した前提で数え直した数は、結論と「前提を変えて試す」にある。',
+      '試した前提で数え直した数は、結論と「前提を変えて試す」に出ている。',
     )
     // 箇条の数は動かす前のまま (断りの下に並ぶ)
     expect(reasons).toHaveTextContent('当たり 13 日、見逃し 3 日。')

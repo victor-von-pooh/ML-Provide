@@ -1331,6 +1331,7 @@ export function ResultPage() {
       )
     : []
   // 試している間は, 判定と箇条がどの前提の数かを箇条の上で断る (先頭の集計だけは数え直している)
+  // triedPoints は数え直したときだけ先頭の箇条を替えるので, 先頭が元と違えば数え直している
   const replacedFirst = reasons[0] !== basePoints[0]
   const reasonsNote = triedReasonsNote(tried !== null, replacedFirst)
   const note = multi
