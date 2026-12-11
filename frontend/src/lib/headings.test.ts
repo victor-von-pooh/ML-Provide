@@ -171,7 +171,7 @@ describe('結果ごとに変わる列の見出し', () => {
     // 前提を変えて試している間は, 初めの文を, 表の「行動」が動かす前の前提のままだと言う文に替える
     const tried = actionColumnsNote(umbrella, true)
     expect(tried).toMatch(
-      /^前提を変えて試している間も、この表の「行動」は動かす前の前提で決めた答えのまま。試した前提での答えは、上の結論と「前提を変えて試す」に出ている。「行動」は見逃しと空振りの損を比べて決める/,
+      /^前提を変えて試している間も、表の「行動」は、動かす前の前提で決めた答えのまま。試した前提での答えは、上の結論と「前提を変えて試す」に出ている。「行動」は見逃しと空振りの損を比べて決める/,
     )
     expect(tried).not.toContain('迷ったら')
     expect(actionColumnsNote(umbrella, false)).toBe(actionColumnsNote(umbrella))
