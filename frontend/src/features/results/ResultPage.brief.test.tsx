@@ -159,6 +159,31 @@ describe('分類の結果の結論, 理由, 前提', () => {
     ).toEqual(['比べる行がありません。'])
   })
 
+  it('「この結果: 注意」のラベルの下に, 何に注意するかを出す', async () => {
+    current = {
+      ...sorting,
+      brief: {
+        ...reliable,
+        verdict: 'unknown',
+        reason:
+          '確認できない。答え合わせできた 16 日で損を数えると、この答えは 15、いつも傘を持っていく場合は 12 で、答えの方が損が大きい。ただし、答え合わせできた日が 16 日と少ないので、まだ判断できない。',
+      },
+    }
+    renderPage()
+    expect(await verdictLabel()).toHaveTextContent('この結果: 注意')
+    const conclusion = screen.getByRole('region', { name: '結論' })
+    expect(conclusion.querySelector('[data-caution]')).toHaveTextContent(
+      '答え合わせできた 16 日で損を数えると、この答えは 15、いつも傘を持っていく場合は 12 で、答えの方が損が大きい。ただし、答え合わせできた日が 16 日と少ないので、まだ判断できない。',
+    )
+  })
+
+  it('当てになる結果の結論には, 注意の文を出さない', async () => {
+    current = { ...sorting, brief: reliable }
+    renderPage()
+    expect(await verdictLabel()).toHaveTextContent('この結果: 良い')
+    expect(screen.getByRole('region', { name: '結論' }).querySelector('[data-caution]')).toBeNull()
+  })
+
   it('意思決定の無い結果は, 問題のガードレール指標を数えていないと言う', async () => {
     current = {
       ...sorting,

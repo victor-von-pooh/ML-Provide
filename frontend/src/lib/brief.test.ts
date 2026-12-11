@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { splitReason, worstVerdict } from './brief'
+import { cautionText, splitReason, worstVerdict } from './brief'
 
 describe('worstVerdict', () => {
   it('この結果の赤は、学習の評価の黄と赤より先に選ぶ', () => {
@@ -43,5 +43,25 @@ describe('splitReason', () => {
       '当てにならない',
       '. 理由',
     ])
+  })
+})
+
+describe('cautionText', () => {
+  it('「確認できない」の結果は、理由の文から判定の言葉を除いた続きを返す', () => {
+    expect(
+      cautionText({
+        verdict: 'unknown',
+        reason: '確認できない。ただし、答え合わせできた日が 16 日と少ないので、まだ判断できない。',
+      }),
+    ).toBe('ただし、答え合わせできた日が 16 日と少ないので、まだ判断できない。')
+  })
+
+  it('「確認できない」でない結果と、続きの無い理由と、要約の無い結果は null', () => {
+    expect(cautionText({ verdict: 'reliable', reason: '当てになる。よく当たる。' })).toBeNull()
+    expect(
+      cautionText({ verdict: 'unreliable', reason: '当てにならない。外れが多い。' }),
+    ).toBeNull()
+    expect(cautionText({ verdict: 'unknown', reason: '確認できない。' })).toBeNull()
+    expect(cautionText(null)).toBeNull()
   })
 })

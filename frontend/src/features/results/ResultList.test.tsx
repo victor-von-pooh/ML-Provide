@@ -62,6 +62,7 @@ describe('結果の一覧の文', () => {
       brief: {
         ...chained.brief!,
         decided: '20 日のうち 2 日に傘を持っていく。',
+        reason: '確認できない。答え合わせできた日が 16 日と少ないので、まだ判断できない。',
         answer_check: undefined,
       },
     }
@@ -80,6 +81,11 @@ describe('結果の一覧の文', () => {
     expect(screen.queryByText(/0 19 件/)).not.toBeInTheDocument()
     // 結論の良し悪しのラベルも出す (結果の画面の結論のカードと同じ)
     expect(screen.getAllByText('この結果: 注意')).toHaveLength(2)
+    // 何に注意するかを印の下に添える (理由の文の続きが無い結果は添えない)
+    expect(
+      screen.getByText('答え合わせできた日が 16 日と少ないので、まだ判断できない。'),
+    ).toHaveAttribute('data-caution')
+    expect(document.querySelectorAll('[data-caution]')).toHaveLength(1)
     // 要約の無い結果は、結論の文の頭の 2 つのまま
     expect(screen.getByText('3 件のうち 3 件を予測。 / 「良い」 3 件。')).toBeInTheDocument()
     expect(screen.getByText('20 日のうち 2 日に傘を持っていく。')).toBeInTheDocument()

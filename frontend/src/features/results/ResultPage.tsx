@@ -11,6 +11,7 @@ import { describedBy } from '../../components/common-utils'
 import { Crumbs, FieldProblems, PageStatus } from '../../components/ui'
 import { problemIds } from '../../lib/problems'
 import { useStage } from '../../lib/stage'
+import { cautionText } from '../../lib/brief'
 import { formatNumber, formatPercent, formatTime, formatValue } from '../../lib/format'
 import {
   FORM_LABELS,
@@ -1471,6 +1472,7 @@ export function ResultPage() {
               note={note}
               counted={counted}
               tried={tried !== null}
+              caution={cautionText(brief)}
             />
           )}
           {sentence && !tried && !latest && <ChosenRowsCard result={data} />}

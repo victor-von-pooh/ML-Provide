@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 
 import type { Result } from '../../api/types'
 import { Badge } from '../../components/common'
+import { cautionText } from '../../lib/brief'
 import { VERDICT_BADGES } from '../../lib/conclusion'
 import { listTimes, resultName } from '../../lib/names'
 import { useShortPathsIn } from '../../lib/useShortPath'
@@ -54,6 +55,9 @@ export function ResultList({
               target: result.bundle?.target,
               task: result.task,
             })
+        // 「この結果: 注意」の印に添える, 何に注意するかの文 (結論を出していない赤の結果は出さない)
+        const caution =
+          result.experiment_verdict?.level === 'bad' ? null : cautionText(result.brief ?? null)
         return (
           <li key={result.id} className="flex items-start gap-3 py-2">
             {onToggle && (
@@ -102,6 +106,16 @@ export function ResultList({
                     </span>
                   )}
                   <span className="text-xs text-ink-2">{listSentences(result).join(' / ')}</span>
+                </div>
+              )}
+              {/* 長ければ 2 行で切り, 全文はマウスを置くと出る */}
+              {caution && (
+                <div
+                  data-caution
+                  className="line-clamp-2 text-xs text-warning-text"
+                  title={caution}
+                >
+                  {caution}
                 </div>
               )}
             </div>

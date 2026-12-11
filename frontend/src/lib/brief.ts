@@ -56,3 +56,19 @@ export function splitReason(brief: Pick<Brief, 'verdict' | 'reason'>): [string, 
   const rest = found ? brief.reason.slice(found.length) : ` ${brief.reason}`
   return [head, rest]
 }
+
+/**
+ * 「この結果: 注意」のラベルに添える, 何に注意するかの文. 判定が「確認できない」の結果だけ, 理由の文から
+ * 判定の言葉を除いた続きを返す (ラベルだけでは何を気にすればよいか分からないため. 「失敗」は
+ * 画面の先頭の 1 行が理由を出すので返さない)
+ *
+ * @param brief - この結果の要約 (無ければ null)
+ * @returns 注意の中身の文 (「確認できない」でないか, 続きが無ければ null)
+ */
+export function cautionText(brief: Pick<Brief, 'verdict' | 'reason'> | null): string | null {
+  if (brief?.verdict !== 'unknown') return null
+  const rest = splitReason(brief)[1]
+    .replace(/^[.。]/, '')
+    .trim()
+  return rest || null
+}
