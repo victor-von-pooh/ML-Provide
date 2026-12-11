@@ -13,6 +13,7 @@ export function RulesEditor({
   classes,
   columns,
   suggestions = [],
+  classPhrases = null,
   idBase,
 }: {
   form: RulesForm
@@ -21,6 +22,8 @@ export function RulesEditor({
   classes: string[]
   columns: string[]
   suggestions?: string[]
+  /** 種類を問題の行動の言葉で言う対応 (振り分けの結果だけ. 例: 1 は「傘を持っていく必要がある」) */
+  classPhrases?: Record<string, string> | null
   idBase: string
 }) {
   const set = (patch: Partial<RulesForm>) => onChange({ ...form, ...patch })
@@ -74,7 +77,7 @@ export function RulesEditor({
                   <option value="">-</option>
                   {classes.map((name) => (
                     <option key={name} value={name}>
-                      {name}
+                      {classPhrases?.[name] ? `${name} (${classPhrases[name]})` : name}
                     </option>
                   ))}
                 </select>

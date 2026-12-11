@@ -99,10 +99,13 @@ import {
 } from '../../lib/conclusion'
 import { aheadWords } from '../../lib/ahead'
 import {
+  actionColumnsNote,
   bundleLabel,
+  classPhrases,
   inputColumns,
   PREDICTION_STATUS_LABELS,
   predictionHeadings,
+  resultHeadings,
 } from '../../lib/headings'
 import { buildSheet, openSheet } from '../../lib/sheet'
 import { trialFields } from '../../lib/trial'
@@ -329,12 +332,16 @@ function RowsTable({
       ? clusterHeadings(farred)
       : table
         ? TABLE_HEADINGS
-        : predictionHeadings({
-            uplift: Boolean(result.uplift),
-            image: result.kind === 'image',
-            text: result.kind === 'text',
-            decisionType: result.decision?.decision.type ?? null,
-          })
+        : {
+            ...predictionHeadings({
+              uplift: Boolean(result.uplift),
+              image: result.kind === 'image',
+              text: result.kind === 'text',
+              decisionType: result.decision?.decision.type ?? null,
+            }),
+            // 種類ごとの確率, 予測の対象日, 実際の値は結果の言葉で (結論のカードと同じ言葉)
+            ...resultHeadings(result, rows.data?.columns ?? []),
+          }
   const statusLabels = ranking
     ? RANK_STATUS_LABELS
     : grouped
@@ -370,6 +377,11 @@ function RowsTable({
   // 行動の列は, 問題の言葉があれば行動の言い方で出す
   const actionText = (value: unknown) =>
     actionCellText(value, result.decision?.decision.type, result.problem_terms)
+  // 意思決定のある結果の「予測」「判断」「行動」の違い (行ごとに食い違って見えるため)
+  const actionNote =
+    column && rows.data?.columns.includes('action') && rows.data.columns.includes('decision')
+      ? actionColumnsNote(result)
+      : null
   const total = rows.data?.total ?? 0
   const pages = Math.max(1, Math.ceil(total / PAGE))
   return (
@@ -533,6 +545,9 @@ function RowsTable({
                 </button>
               )}
             </p>
+          )}
+          {!ranking && !grouped && !table && actionNote && (
+            <p className="border-b border-line px-4 py-2 text-xs text-ink-3">{actionNote}</p>
           )}
           {manyProbabilities && (
             <p className="border-b border-line px-4 py-2 text-xs text-ink-3">
@@ -922,6 +937,8 @@ function ConcludeCard({ result }: { result: Result }) {
     },
   })
   const columns = (result.columns ?? []).filter((name) => !OWN.has(name) && !name.startsWith('p:'))
+  // 意思決定 (振り分けと選ぶ型) のある結果は, 結論が行動から決まり, 決め方を変えても結論は変わらない
+  const decidedByAction = ['triage', 'select'].includes(String(result.decision?.decision.type))
   return (
     <Card
       title="結論の決め方"
@@ -942,9 +959,15 @@ function ConcludeCard({ result }: { result: Result }) {
         onChange={setForm}
         task={task}
         classes={result.classes ?? []}
+        classPhrases={classPhrases(result)}
         columns={columns}
         idBase="conclude"
       />
+      {decidedByAction && (
+        <p className="mt-2 text-xs text-ink-3">
+          ここで変わるのは予測と判断の表の「判断」の列で、上の結論と「行動」の列は前提の損得で決めるので変わらない。
+        </p>
+      )}
       <FieldProblems idBase="conclude" problems={problems} />
       {conclude.error && (
         <div className="mt-2">
