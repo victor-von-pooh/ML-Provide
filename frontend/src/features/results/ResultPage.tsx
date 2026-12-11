@@ -1366,6 +1366,8 @@ export function ResultPage() {
     more.scrollIntoView({ block: 'start' })
     more.querySelector('summary')?.focus()
   }
+  // 「この結果: 注意」の印の下の, なぜ確認できないかの文 (下の箇条に同じ文があれば箇条からは外す)
+  const caution = cautionText(brief)
   // 「詳しく」の行の表の項目の名前
   const rowsHeading = ranking
     ? '並べたアイテム'
@@ -1472,7 +1474,7 @@ export function ResultPage() {
               note={note}
               counted={counted}
               tried={tried !== null}
-              caution={cautionText(brief)}
+              caution={caution}
             />
           )}
           {sentence && !tried && !latest && <ChosenRowsCard result={data} />}
@@ -1491,7 +1493,7 @@ export function ResultPage() {
           {brief && (
             <ReasonsCard
               heading={reasonsHeading(brief.verdict)}
-              points={reasons}
+              points={reasons.filter((point) => point !== caution)}
               criteria={criteria}
               note={reasonsNote}
             />

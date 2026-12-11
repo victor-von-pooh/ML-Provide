@@ -151,12 +151,10 @@ describe('分類の結果の結論, 理由, 前提', () => {
     }
     renderPage()
     expect(await verdictLabel()).toHaveTextContent('この結果: 注意')
-    const reasons = screen.getByRole('region', { name: 'なぜ当てにできないか' })
-    expect(
-      within(reasons)
-        .getAllByRole('listitem')
-        .map((item) => item.textContent),
-    ).toEqual(['比べる行がありません。'])
+    // 理由の文の続きは印の下に出すので, 同じ文を箇条には重ねない
+    const conclusion = screen.getByRole('region', { name: '結論' })
+    expect(conclusion.querySelector('[data-caution]')).toHaveTextContent('比べる行がありません。')
+    expect(screen.getAllByText('比べる行がありません。')).toHaveLength(1)
   })
 
   it('「この結果: 注意」のラベルの下に, 何に注意するかを出す', async () => {
@@ -172,9 +170,32 @@ describe('分類の結果の結論, 理由, 前提', () => {
     renderPage()
     expect(await verdictLabel()).toHaveTextContent('この結果: 注意')
     const conclusion = screen.getByRole('region', { name: '結論' })
+    // 長い理由の文から, なぜ確認できないかだけを出す (頭の「ただし、」は外す)
     expect(conclusion.querySelector('[data-caution]')).toHaveTextContent(
-      '答え合わせできた 16 日で損を数えると、この答えは 15、いつも傘を持っていく場合は 12 で、答えの方が損が大きい。ただし、答え合わせできた日が 16 日と少ないので、まだ判断できない。',
+      /^答え合わせできた日が 16 日と少ないので、まだ判断できない。$/,
     )
+  })
+
+  it('注意の文と同じ箇条は, 理由の箇条に重ねて出さない', async () => {
+    const why = '答え合わせできた日が 16 日と少ないので、まだ判断できない。'
+    current = {
+      ...sorting,
+      brief: {
+        ...reliable,
+        verdict: 'unknown',
+        reason: `確認できない。答え合わせできた 16 日で損を数えると、この答えは 15。ただし、${why}`,
+        points: [why, '見逃しと空振りの損は 15。'],
+      },
+    }
+    renderPage()
+    const conclusion = await screen.findByRole('region', { name: '結論' })
+    expect(conclusion.querySelector('[data-caution]')).toHaveTextContent(why)
+    const reasons = screen.getByRole('region', { name: 'なぜ当てにできないか' })
+    expect(
+      within(reasons)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual(['見逃しと空振りの損は 15。'])
   })
 
   it('当てになる結果の結論には, 注意の文を出さない', async () => {
