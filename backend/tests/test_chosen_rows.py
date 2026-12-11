@@ -289,9 +289,9 @@ def test_rows_rest_count_with_undecided_rows(
     client: TestClient, tmp_path: Path
 ) -> None:
     """
-    判断できなかった行がある結果でも, 選ばなかった側の一覧の数が切り替えの
-    ボタンの数 (判断した行の数から選んだ行の数を引いた数) と同じになる
-    ことを確認する関数
+    判断できなかった行がある結果でも, 選ばなかった側の一覧の数が
+    切り替えのボタンの数 (判断した行の数から選んだ行の数を引いた数) と
+    同じになることを確認する関数
 
     Parameters
     ----------
@@ -321,8 +321,8 @@ def test_rows_rest_count_with_undecided_rows(
     assert summary["missing"] == 3
     assert summary["rows"] == len(frame) - 3
 
-    # 判断した行の数は, 選んだ行と選ばなかった行の一覧の数の和と同じで,
-    # 判断できなかった 3 行はどちらにも入らない
+    # 選んだ行と選ばなかった行の数を足すと, 判断した行の数になる.
+    # 判断できなかった 3 行は, どちらの一覧にも入らない
     url = f"/api/results/{result['id']}/rows"
     chosen = client.get(url, params={"action": True}).json()
     left = client.get(url, params={"action": False}).json()
