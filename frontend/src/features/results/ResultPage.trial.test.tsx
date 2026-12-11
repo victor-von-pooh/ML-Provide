@@ -461,7 +461,7 @@ describe('前提を変えて試すと答え合わせを数え直す', () => {
 })
 
 describe('前提を変えて試す間の, なぜ当てにできないか', () => {
-  // 答え合わせで当てにできないと判定した振り分けの結果 (判定と箇条は動かす前の前提で数えたもの)
+  // 答え合わせで当てにできないと判定した振り分けの結果 (判定の印と箇条は動かす前の前提で数えたもの)
   const judged = {
     ...result,
     problem_terms: {
@@ -516,7 +516,8 @@ describe('前提を変えて試す間の, なぜ当てにできないか', () =>
     renderPage()
     const card = await screen.findByRole('region', { name: '前提を変えて試す' })
     const reasons = screen.getByRole('region', { name: 'なぜ当てにできないか' })
-    const note = '判定と下の箇条は、動かす前の前提で数えたもの。'
+    // 判定は画面の印の文字で指す (画面に「判定」の見出しは無いため)
+    const note = '結論の「この結果: 失敗」の印と下の箇条は、動かす前の前提で数えたもの。'
     expect(reasons).not.toHaveTextContent(note)
     fireEvent.change(within(card).getByRole('slider', { name: '見逃し 1 日の損' }), {
       target: { value: '10' },
