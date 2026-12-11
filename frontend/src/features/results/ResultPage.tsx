@@ -267,8 +267,11 @@ function RowsTable({
   focus = null,
   onFocus,
   rulesShown = false,
+  tried = false,
 }: {
   result: Result
+  /** 前提を変えて試しているか (表の「行動」は動かす前の前提のままだと表の上の文で言う) */
+  tried?: boolean
   /** 「結論の決め方」の欄を出す結果か (表の上の文がその欄を指すので, 無ければ文を出さない) */
   rulesShown?: boolean
   onView?: (row: number) => void
@@ -388,7 +391,7 @@ function RowsTable({
     rulesShown &&
     rows.data?.columns.includes('action') &&
     rows.data.columns.includes('decision')
-      ? actionColumnsNote(result)
+      ? actionColumnsNote(result, tried)
       : null
   const total = rows.data?.total ?? 0
   const pages = Math.max(1, Math.ceil(total / PAGE))
@@ -1664,6 +1667,7 @@ export function ResultPage() {
                   key={`rows:${JSON.stringify(data.rules ?? {})}:${JSON.stringify(data.decision?.decision ?? null)}`}
                   result={data}
                   rulesShown={column && !multi}
+                  tried={tried !== null}
                   onView={data.artifacts ? setArtifactRow : undefined}
                   onReason={reasonable ? setReasonRow : undefined}
                   cluster={cluster}

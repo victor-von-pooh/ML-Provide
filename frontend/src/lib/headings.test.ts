@@ -168,6 +168,13 @@ describe('結果ごとに変わる列の見出し', () => {
     expect(actionColumnsNote(umbrella)).toBe(
       '迷ったら、上の結論と同じ決め方の「行動」の列を見る。「行動」は見逃しと空振りの損を比べて決めるので、確率が低くても見逃しの損が大きければ「傘を持っていく」になる。「予測」は確率が最も高いクラスで、「判断」は「結論の決め方」の欄で決めた答え。「予測」と「判断」は見逃しと空振りの損を比べないので、「行動」と違う行がある。',
     )
+    // 前提を変えて試している間は, 初めの文を, 表の「行動」が動かす前の前提のままだと言う文に替える
+    const tried = actionColumnsNote(umbrella, true)
+    expect(tried).toMatch(
+      /^前提を変えて試している間も、表の「行動」は、動かす前の前提で決めた答えのまま。試した前提での答えは、上の結論と「前提を変えて試す」に出ている。「行動」は見逃しと空振りの損を比べて決める/,
+    )
+    expect(tried).not.toContain('迷ったら')
+    expect(actionColumnsNote(umbrella, false)).toBe(actionColumnsNote(umbrella))
     // 選ぶ型は当たりの価値と費用で言う
     const chosen = {
       decision: {

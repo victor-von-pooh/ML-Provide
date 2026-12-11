@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 
 import type { Bundle, Result, Rows } from '../../api/types'
@@ -74,6 +74,8 @@ function bundleOf(targets: string[]): Bundle {
 }
 
 let shown: Result = umbrella
+// 前提を変えて試した決め直し (傘を持っていく日が 1 日から 0 日に変わる)
+const decideTrial = vi.fn()
 let bundle: Bundle = bundleOf(['rain'])
 
 vi.mock('../../api/client', async () =>
@@ -82,6 +84,7 @@ vi.mock('../../api/client', async () =>
       result: () => Promise.resolve(shown),
       bundle: () => Promise.resolve(bundle),
       rows: () => Promise.resolve(rows),
+      decideTrial: (...args: unknown[]) => decideTrial(...args),
       downloadUrl: (id: string) => `/api/results/${id}/download`,
     },
   }),
@@ -90,6 +93,17 @@ vi.mock('../../api/client', async () =>
 beforeEach(() => {
   shown = umbrella
   bundle = bundleOf(['rain'])
+  decideTrial.mockReset()
+  decideTrial.mockImplementation((_id: string, decision: Record<string, unknown>) =>
+    Promise.resolve({
+      decision: {
+        decision: { type: 'triage', ...decision },
+        summary: { rows: 1, acting: 0 },
+        sentences: [],
+        notes: [],
+      },
+    }),
+  )
 })
 
 function renderPage() {
@@ -106,6 +120,8 @@ function renderPage() {
 }
 
 const NOTE = /迷ったら、上の結論と同じ決め方の「行動」の列を見る。/
+const TRIED =
+  /前提を変えて試している間も、表の「行動」は、動かす前の前提で決めた答えのまま。試した前提での答えは、上の結論と「前提を変えて試す」に出ている。/
 
 describe('予測と判断の表の上の、どの列を見るかの文', () => {
   it('振り分けの結果は、見る列と確率が低くても行動する理由を出し、確率の列を課題の言葉で出す', async () => {
@@ -123,6 +139,24 @@ describe('予測と判断の表の上の、どの列を見るかの文', () => {
         'ここで変わるのは、下の「予測と判断の表」の「判断」の列だけ。結論と「行動」の列は、見逃しと空振りの損で決めているので変わらない。',
       ),
     ).toBeInTheDocument()
+  })
+
+  it('前提を変えて試している間は、表の「行動」が動かす前の前提のままだと言い、戻すと元の文に戻る', async () => {
+    renderPage()
+    await screen.findByRole('table', { name: '予測と判断の表' })
+    expect(await screen.findByText(NOTE)).toBeInTheDocument()
+    expect(screen.queryByText(TRIED)).not.toBeInTheDocument()
+
+    const card = await screen.findByRole('region', { name: '前提を変えて試す' })
+    fireEvent.change(within(card).getAllByRole('slider')[0]!, { target: { value: '15' } })
+    expect(await screen.findByText(TRIED)).toHaveTextContent(
+      '確率が低くても見逃しの損が大きければ「傘を持っていく」になる。',
+    )
+    expect(screen.queryByText(NOTE)).not.toBeInTheDocument()
+
+    fireEvent.click(within(card).getByRole('button', { name: '元に戻す' }))
+    await waitFor(() => expect(screen.queryByText(TRIED)).not.toBeInTheDocument())
+    expect(screen.getByText(NOTE)).toBeInTheDocument()
   })
 
   it('正解の列が複数の結果は、結論の決め方の欄が無いので出さない', async () => {
