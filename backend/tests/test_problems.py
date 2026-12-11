@@ -471,7 +471,7 @@ def test_baseline_needs_time() -> None:
     assert decision == quantity
     assert any("時刻の列" in note for note in notes)
 
-    # 推論パッケージの過去の値の手順の時刻の列で補う (系列は ML-Inference が補う)
+    # 推論パッケージが使う, 過去の値を作る手順の時刻の列で補う (系列は ML-Inference が補う)
     decision, notes = with_baseline(problem, quantity, "date")
     assert decision == {**quantity, "current": {
         "type": "mean", "periods": 3, "time": "date",
@@ -855,7 +855,7 @@ def test_shell_project_hint(client: TestClient, tmp_path: Path) -> None:
 def test_create_links_project(client: TestClient, tmp_path: Path) -> None:
     """
     学習の結果から作るときに渡した問題の識別子 (ML-Studio で選んだ問題) を
-    作った推論パッケージにつなぎ, パッケージの一覧が保存場所の問題の識別子を返すことを
+    作った推論パッケージにつなぎ, パッケージの一覧が, 問題の識別子を保存場所から返すことを
     確かめる関数 (つなげない問題はつながずに作る)
 
     Parameters

@@ -56,7 +56,7 @@ def uses_problem(kind: Optional[str]) -> bool:
     Parameters
     ----------
     kind: Optional[str]
-        推論パッケージの説明のデータの種類 (読めないパッケージは None)
+        推論パッケージの説明に書かれたデータの種類 (読めないパッケージは None)
 
     Returns
     ----------

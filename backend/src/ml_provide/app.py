@@ -132,7 +132,7 @@ async def check_token(
         応答, Cookie かヘッダーのトークンが合わない API の呼び出しは 401
     """
     # 手元のファイルを読めるので, 同じ端末の他のユーザーからも使えないように
-    # 確認
+    # 確認する
     token: str = request.app.state.token
     path = request.url.path
     # トークンを受け取る GET /api/auth だけを除く (他のメソッドは確かめる)

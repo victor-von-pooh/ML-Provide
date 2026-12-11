@@ -415,7 +415,7 @@ def issues_of(
 
 def bundle_time(bundle: ml_inference.Bundle) -> Optional[str]:
     """
-    推論パッケージの過去の値の手順の時刻の列を返す関数
+    推論パッケージが使う, 過去の値を作る手順の時刻の列を返す関数
 
     Parameters
     ----------
@@ -911,7 +911,7 @@ def guard_note(problem: dict[str, Any], handled: bool) -> Optional[str]:
     ないことの文を返す関数
 
     推論の段階で数えられるのは, 過去のデータをたどれる列の予測のバック
-    テストだけなので, 他の役割では確かめるのはユーザーと知らせる
+    テストだけなので, 他の役割では確かめるのはユーザーだと知らせる
 
     Parameters
     ----------
@@ -940,7 +940,7 @@ def guard_note(problem: dict[str, Any], handled: bool) -> Optional[str]:
 
 def bundle_kind(path: str) -> Optional[str]:
     """
-    推論パッケージの説明のデータの種類を返す関数
+    推論パッケージの説明に書かれたデータの種類を返す関数
 
     Parameters
     ----------
