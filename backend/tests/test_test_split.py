@@ -87,7 +87,7 @@ def write_experiment(
     task: str = "classification", members: bool = False
 ) -> Path:
     """
-    学習のプロジェクト, 書き出したデータセット, 実験と実験の中の一式を
+    学習のプロジェクト, 書き出したデータセット, 実験と実験の中の推論パッケージを
     作る関数
 
     Parameters
@@ -106,7 +106,7 @@ def write_experiment(
     Returns
     ----------
     bundle: Path
-        実験の中の一式 (inference)
+        実験の中の推論パッケージ (inference)
     """
     # ML-Found のプロジェクトの目印と, ワンホットと標準化のデータセット
     # (分割のファイルは前処理の後の列なので, 前処理を 2 度かけると止まる)
@@ -148,7 +148,7 @@ def write_experiment(
         project / "data" / "dataset"
     )
 
-    # 実験の記録と, 実験の中の一式
+    # 実験の記録と, 実験の中の推論パッケージ
     run = project / RUN
     run.mkdir(parents=True)
     (run / "run.json").write_text("{}", encoding="utf-8")
@@ -168,14 +168,14 @@ def write_experiment(
 
 def register(client: TestClient, bundle: Path) -> dict[str, Any]:
     """
-    場所を指定して一式を登録する関数
+    場所を指定して推論パッケージを登録する関数
 
     Parameters
     ----------
     client: TestClient
         クライアント
     bundle: Path
-        一式のディレクトリ
+        推論パッケージのディレクトリ
 
     Returns
     ----------
@@ -191,7 +191,7 @@ def register(client: TestClient, bundle: Path) -> dict[str, Any]:
 
 def test_predict_test_split(client: TestClient, tmp_path: Path) -> None:
     """
-    実験から登録した一式で, 元のデータセットのテスト用の分割を見つけて
+    実験から登録した推論パッケージで, 元のデータセットのテスト用の分割を見つけて
     推論し, 結果から測り直せることを確かめる関数
 
     Parameters
@@ -205,7 +205,7 @@ def test_predict_test_split(client: TestClient, tmp_path: Path) -> None:
     ----------
     None
     """
-    # 一式から実験, config の data.dataset, dataset.yaml の順に見つける
+    # 推論パッケージから実験, config の data.dataset, dataset.yaml の順に見つける
     project = tmp_path / "project"
     entry = register(client, write_experiment(project))
     found = client.get(f"/api/bundles/{entry['id']}/test-split").json()
@@ -286,7 +286,7 @@ def test_predict_test_split(client: TestClient, tmp_path: Path) -> None:
     )
     moved.rename(dataset)
 
-    # 反映して保存場所に写した一式も, 写した元の実験から見つける
+    # 反映して保存場所に写した推論パッケージも, 写した元の実験から見つける
     saved = client.post(f"/api/results/{result['id']}/remeasure",
                         json={"write": True}).json()
     assert saved["copied_to"]
@@ -331,7 +331,7 @@ def test_split_request_errors(client: TestClient, tmp_path: Path) -> None:
 
 def test_split_not_found(client: TestClient, tmp_path: Path) -> None:
     """
-    実験の外の一式, データセットの記録の無い実験, プロジェクトの外を指す
+    実験の外の推論パッケージ, データセットの記録の無い実験, プロジェクトの外を指す
     データセットでは, 理由を返して推論もしないことを確かめる関数
 
     Parameters
@@ -368,7 +368,7 @@ def test_split_not_found(client: TestClient, tmp_path: Path) -> None:
         )
         assert "プロジェクトの外" in str(find_test_split(entry)["reason"])
 
-    # たどれない場所 (無い利用者の ~, リンクの輪) は 500 でなく理由
+    # たどれない場所 (無いユーザーの ~, リンクの輪) は 500 でなく理由
     (project / "data" / "loop").symlink_to(project / "data" / "loop")
     for place in ("~nosuchuser-for-test/x", "data/loop"):
         (run / "config.yaml").write_text(
@@ -421,7 +421,7 @@ def test_split_outside_experiment(
     client: TestClient, tmp_path: Path
 ) -> None:
     """
-    実験の外 (run.json の無い場所) の一式では, テスト用の分割を選べない
+    実験の外 (run.json の無い場所) の推論パッケージでは, テスト用の分割を選べない
     ことを確かめる関数
 
     Parameters
@@ -435,7 +435,7 @@ def test_split_outside_experiment(
     ----------
     None
     """
-    # 実験の run.json を消した一式
+    # 実験の run.json を消した推論パッケージ
     project = tmp_path / "project"
     bundle = write_experiment(project)
     (project / RUN / "run.json").unlink()
@@ -449,7 +449,7 @@ def test_regression_split_backtest(
     client: TestClient, tmp_path: Path
 ) -> None:
     """
-    目的の列を変換した回帰の一式で, テスト用の分割を推論し, 元の値に
+    目的の列を変換した回帰の推論パッケージで, テスト用の分割を推論し, 元の値に
     戻った目的の列でたどり直せることを確かめる関数
 
     Parameters
@@ -490,14 +490,14 @@ def link_members(
     options: Optional[dict[str, Any]] = None
 ) -> None:
     """
-    会員の元のデータを持つ問題の設定を書き, 一式につなぐ関数
+    会員の元のデータを持つ問題の設定を書き, 推論パッケージにつなぐ関数
 
     Parameters
     ----------
     client: TestClient
         クライアント
     entry: dict[str, Any]
-        登録した一式
+        登録した推論パッケージ
     project: Path
         プロジェクトのディレクトリ
     forbidden: Optional[list[str]] = None
@@ -654,7 +654,7 @@ def test_file_predict_keeps_ids(client: TestClient, tmp_path: Path) -> None:
     ----------
     None
     """
-    # 前処理の前の列 (ID も) を持つファイルは, 一式の前処理が ID を落とす
+    # 前処理の前の列 (ID も) を持つファイルは, 推論パッケージの前処理が ID を落とす
     # が, 結果の表の元の列には残る
     project = tmp_path / "project"
     entry = register(client, write_experiment(project, members=True))

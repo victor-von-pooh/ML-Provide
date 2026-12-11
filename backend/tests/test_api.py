@@ -126,7 +126,7 @@ def write_project(root: Path) -> dict[str, Path]:
 
 def create(client: TestClient, paths: dict[str, Path]) -> dict[str, Any]:
     """
-    画面と同じ API で一式を作る関数
+    画面と同じ API で推論パッケージを作る関数
 
     Parameters
     ----------
@@ -243,7 +243,7 @@ def test_standalone_checks(
     )
     assert header.status_code == 200
 
-    # 別の Origin の書き込みは 403, 同じ Origin は受け付ける (無い一式)
+    # 別の Origin の書き込みは 403, 同じ Origin は受け付ける (無い推論パッケージ)
     foreign = client.delete(
         "/api/bundles/nothing", headers={"origin": "http://evil.example"}
     )
@@ -277,7 +277,7 @@ def test_standalone_checks(
         head = client.head(path)
         assert head.status_code == 200 and head.content == b"", path
 
-    # NUL の字や長すぎる名前のように調べられない経路も index.html
+    # NUL の字や長すぎる名前のように調べられないパスも index.html
     for path in ["/a%00b", "/" + "a" * 300, "/a/" + "b" * 300 + "/c"]:
         assert client.get(path).text == "画面", path
 
@@ -322,7 +322,7 @@ def test_empty_token(
 
 def test_create_api_mounted(tmp_path: Path) -> None:
     """
-    API だけのアプリを別の頭の下に mount して, 情報, 見本の一式の登録,
+    API だけのアプリを別の頭の下に mount して, 情報, 見本の推論パッケージの登録,
     一覧, 消すが動き, 確認を持たないことを確かめる関数
 
     Parameters
@@ -385,7 +385,7 @@ def test_create_api_problems_dir(tmp_path: Path) -> None:
     ----------
     None
     """
-    # 渡した問題の設定の保存場所に, 一式のある実験を記録した問題の設定
+    # 渡した問題の設定の保存場所に, 推論パッケージのある実験を記録した問題の設定
     # (環境変数の保存場所とは別)
     problems_dir = tmp_path / "shared" / "problems"
     shell = FastAPI()
@@ -423,7 +423,7 @@ def test_create_api_problems_dir(tmp_path: Path) -> None:
 
 def test_create_predict_conclude(tmp_path: Path, client: TestClient) -> None:
     """
-    一式を作り, ファイルを推論し, 結論を出し直す流れを確かめる関数
+    推論パッケージを作り, ファイルを推論し, 結論を出し直す流れを確かめる関数
 
     Parameters
     ----------
@@ -436,7 +436,7 @@ def test_create_predict_conclude(tmp_path: Path, client: TestClient) -> None:
     ----------
     None
     """
-    # 一式の作成と一覧
+    # 推論パッケージの作成と一覧
     paths = write_project(tmp_path / "project")
     bundle = create(client, paths)
     assert bundle["ok"] and bundle["managed"]
@@ -592,7 +592,7 @@ def test_input_columns(tmp_path: Path, client: TestClient) -> None:
 
 def test_register_and_delete(tmp_path: Path, client: TestClient) -> None:
     """
-    場所で登録した一式は, 登録を消しても一式を消さないことを確かめる関数
+    場所で登録した推論パッケージは, 登録を消してもパッケージを消さないことを確かめる関数
 
     Parameters
     ----------
@@ -605,7 +605,7 @@ def test_register_and_delete(tmp_path: Path, client: TestClient) -> None:
     ----------
     None
     """
-    # ライブラリで作った一式を場所で登録
+    # ライブラリで作った推論パッケージを場所で登録
     paths = write_project(tmp_path / "project")
     place = tmp_path / "bundle"
     ml_inference.make_bundle(
@@ -618,7 +618,7 @@ def test_register_and_delete(tmp_path: Path, client: TestClient) -> None:
     again = client.post("/api/bundles", json={"path": str(place)})
     assert again.status_code == 400
 
-    # 消しても一式は残る. 保存場所で作った一式は消える
+    # 消しても推論パッケージは残る. 保存場所で作ったパッケージは消える
     assert client.delete(f"/api/bundles/{entry['id']}").status_code == 204
     assert (place / "inference.yaml").is_file()
     made = create(client, paths)
@@ -630,7 +630,7 @@ def test_register_and_delete(tmp_path: Path, client: TestClient) -> None:
 
 def test_errors_are_explained(tmp_path: Path, client: TestClient) -> None:
     """
-    作れない一式, 推論できない入力の理由を返すことを確かめる関数
+    作れない推論パッケージ, 推論できない入力の理由を返すことを確かめる関数
 
     Parameters
     ----------
@@ -658,7 +658,7 @@ def test_errors_are_explained(tmp_path: Path, client: TestClient) -> None:
     )
     assert client.get("/api/bundles").json() == []
 
-    # 一式でない場所, 無い入力, 表の一式への文
+    # 推論パッケージでない場所, 無い入力, 表のパッケージへの文
     assert client.post(
         "/api/bundles", json={"path": str(tmp_path)}
     ).status_code == 400
@@ -783,7 +783,7 @@ def test_number_like_inputs(tmp_path: Path, client: TestClient) -> None:
 
 def test_samples(client: TestClient) -> None:
     """
-    見本の一式を作り, 見本の新しいデータを推論できることを確かめる関数
+    見本の推論パッケージを作り, 見本の新しいデータを推論できることを確かめる関数
 
     Parameters
     ----------
@@ -952,7 +952,7 @@ def test_rows_for() -> None:
     ----------
     None
     """
-    # 過去の値を使わない一式: 選んだ行と, 等しい間隔の 200 行
+    # 過去の値を使わない推論パッケージ: 選んだ行と, 等しい間隔の 200 行
     rows = reasons.rows_for(0, 1000, False)
     assert len(rows) == reasons.COMPARE_ROWS + 1 and rows[0] == 0
     assert rows == sorted(set(rows)) and rows[-1] == 999
@@ -960,7 +960,7 @@ def test_rows_for() -> None:
     middle = reasons.rows_for(500, 1000, False)
     assert 500 in middle and len(middle) == reasons.COMPARE_ROWS + 1
 
-    # 過去の値を使う一式: 選んだ行までの続いた行 (上限 1000 行. 先頭に
+    # 過去の値を使う推論パッケージ: 選んだ行までの続いた行 (上限 1000 行. 先頭に
     # 近い行は先頭から)
     assert reasons.rows_for(3, 5000, True) == [0, 1, 2, 3]
     tail = reasons.rows_for(2000, 5000, True)
@@ -1047,7 +1047,7 @@ def test_row_reason_lag(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """
-    過去の値の列を作る一式では, 選んだ行までの続いた行を渡して理由を
+    過去の値の列を作る推論パッケージでは, 選んだ行までの続いた行を渡して理由を
     求め, 何段も先の予測の結果は断ることを確かめる関数
 
     Parameters
@@ -1313,7 +1313,7 @@ def test_decide_trial_refuses_large_body(client: TestClient) -> None:
 
 def test_remeasure(client: TestClient) -> None:
     """
-    過去のデータの結果で予測誤差を確かめ, 一式に反映できることを確かめる
+    過去のデータの結果で予測誤差を確かめ, 推論パッケージに反映できることを確かめる
     関数
 
     Parameters
@@ -1333,7 +1333,7 @@ def test_remeasure(client: TestClient) -> None:
         json={"source": shop["sample_past"], "decision": {}},
     ).json()
 
-    # 確かめるだけでは一式は変わらない
+    # 確かめるだけでは推論パッケージは変わらない
     checked = client.post(f"/api/results/{result['id']}/remeasure",
                           json={"write": False}).json()
     assert checked["written"] is False and checked["rows"] > 0
@@ -1341,7 +1341,7 @@ def test_remeasure(client: TestClient) -> None:
     described = client.get(f"/api/bundles/{shop['id']}").json()
     assert described["description"]["uncertainty"]["split"] != "recent"
 
-    # 反映すると, 一式の説明の予測誤差が実績の分割になる
+    # 反映すると, 推論パッケージの説明の予測誤差が実績の分割になる
     saved = client.post(f"/api/results/{result['id']}/remeasure",
                         json={"write": True}).json()
     assert saved["written"] is True
@@ -1349,7 +1349,7 @@ def test_remeasure(client: TestClient) -> None:
     assert described["description"]["uncertainty"]["split"] == "recent"
     assert described["description"]["uncertainty"]["restorable"] is True
 
-    # 店ごとに分けて測り, 反映すると一式の説明に分けた列と種類の数
+    # 店ごとに分けて測り, 反映すると推論パッケージの説明に分けた列と種類の数
     grouped = client.post(f"/api/results/{result['id']}/remeasure",
                           json={"write": True, "groups": "shop"})
     assert grouped.status_code == 200, grouped.text
@@ -1409,7 +1409,7 @@ def test_remeasure_keeps_experiment(
     client: TestClient, tmp_path: Path
 ) -> None:
     """
-    学習の実験の中の一式に反映するときは, 実験を書き換えずに保存場所へ写す
+    学習の実験の中の推論パッケージに反映するときは, 実験を書き換えずに保存場所へ写す
     ことを確かめる関数
 
     Parameters
@@ -1423,7 +1423,7 @@ def test_remeasure_keeps_experiment(
     ----------
     None
     """
-    # 見本の一式を, 実験のディレクトリの中の inference に写して登録
+    # 見本の推論パッケージを, 実験のディレクトリの中の inference に写して登録
     added = client.post("/api/samples").json()
     shop = next(b for b in added if "来店数" in b["name"])
     run = tmp_path / "outputs" / "shop" / "2026-11-17" / "22-00-00"
@@ -1475,7 +1475,7 @@ def test_remeasure_keeps_experiment(
 
 def test_compare_results(tmp_path: Path, client: TestClient) -> None:
     """
-    同じ一式か同じ入力の結果を並べ, 比べられない組は理由を返すことを
+    同じ推論パッケージか同じ入力の結果を並べ, 比べられない組は理由を返すことを
     確かめる関数
 
     Parameters
@@ -1489,7 +1489,7 @@ def test_compare_results(tmp_path: Path, client: TestClient) -> None:
     ----------
     None
     """
-    # 同じ一式と入力で決め方だけ違う 2 つ
+    # 同じ推論パッケージと入力で決め方だけ違う 2 つ
     paths = write_project(tmp_path / "project")
     first = create(client, paths)
     second = create(client, paths)
@@ -1516,7 +1516,7 @@ def test_compare_results(tmp_path: Path, client: TestClient) -> None:
     assert both["results"][0]["rules"] == {"min_confidence": 0.55}
     assert both["results"][1]["summary"]["rows"] == 40
 
-    # 一式が違っても入力が同じなら比べる. 一式も入力も違えば理由
+    # 推論パッケージが違っても入力が同じなら比べる. パッケージも入力も違えば理由
     same_source = client.get(
         f"/api/results/compare?ids={free},{shared}"
     ).json()
@@ -1563,7 +1563,7 @@ def test_comparison_reasons() -> None:
     assert ["タスク" in r for r in found["reasons"]] == [True]
     found = comparison([table, {**table, "column_output": False}])
     assert ["列の出力でない" in r for r in found["reasons"]] == [True]
-    # 一式の id が無い古い結果は一式の場所で見る
+    # 推論パッケージの id が無い古い結果はパッケージの場所で見る
     old = {"bundle": {"path": "/bundles/a"}, "task": "classification"}
     found = comparison([old, {**old, "bundle_id": None}])
     assert found["basis"] == ["bundle"] and found["reasons"] == []
@@ -1575,8 +1575,8 @@ def test_comparison_reasons() -> None:
     assert found["basis"] == [] and len(found["reasons"]) == 1
     assert not found["grouping"]
 
-    # 群分けの結果は同じ一式で, 残した群が同じ組だけ (同じ入力でも違う
-    # 一式なら比べない)
+    # 群分けの結果は同じ推論パッケージで, 残した群が同じ組だけ (同じ入力でも違う
+    # 推論パッケージなら比べない)
     learned = [{"group": 0, "rows": 3, "share": 1.0}]
     cluster = {
         "bundle_id": "a", "task": "classification",
@@ -1595,7 +1595,7 @@ def test_comparison_reasons() -> None:
     assert found["basis"] == ["source"]
     assert ["違うグループ分けの推論パッケージ" in r for r in found["reasons"]] == [True]
     # 群の数, 学習のときの群の要約, 群を作る列のどれか 1 つが違っても
-    # 違う一式とする
+    # 違う推論パッケージとする
     for change in ({"k": 2},
                    {"learned": [{"group": 0, "rows": 4, "share": 1.0}]},
                    {"columns": ["y"]}):
@@ -1605,14 +1605,14 @@ def test_comparison_reasons() -> None:
         assert ["違うグループ分けの推論パッケージ" in r for r in found["reasons"]] == [
             True
         ], change
-    # 3 つのうち 1 つだけ一式が違う組 (A, A, B) も比べない
+    # 3 つのうち 1 つだけ推論パッケージが違う組 (A, A, B) も比べない
     found = comparison([
         cluster, {**cluster, "source_path": "/later.csv"},
         {**cluster, "bundle_id": "b", "source_path": "/later.csv"},
     ])
     assert found["basis"] == []
     assert ["違うグループ分けの推論パッケージ" in r for r in found["reasons"]] == [True]
-    # 群の情報を持たない古い結果は, 同じ一式でも古い結果の理由だけ
+    # 群の情報を持たない古い結果は, 同じ推論パッケージでも古い結果の理由だけ
     old_cluster = {k: v for k, v in cluster.items() if k != "grouping"}
     for pair in ([old_cluster, old_cluster], [cluster, old_cluster]):
         found = comparison(pair)

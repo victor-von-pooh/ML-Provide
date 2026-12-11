@@ -161,7 +161,7 @@ def create(
     weights: Path, extra: dict[str, Any]
 ) -> Any:
     """
-    学習の結果から一式を作る API を呼ぶ関数
+    学習の結果から推論パッケージを作る API を呼ぶ関数
 
     Parameters
     ----------
@@ -267,7 +267,7 @@ def test_mask_bundle_from_run(
     client: TestClient, items: dict[str, Path], tmp_path: Path
 ) -> None:
     """
-    バージョン 2 の画像と領域のデータセットと実験からバージョン 4 の一式を作り,
+    バージョン 2 の画像と領域のデータセットと実験からバージョン 4 の推論パッケージを作り,
     元の画像のディレクトリを推論して領域の値の格子を見られることを確かめる関数
 
     Parameters
@@ -332,7 +332,7 @@ def test_mask_bundle_gap_values(
     client: TestClient, items: dict[str, Path], tmp_path: Path
 ) -> None:
     """
-    領域の値が飛ぶ (0, 3, 7) データセットの一式で, 推論した領域が値で出て,
+    領域の値が飛ぶ (0, 3, 7) データセットの推論パッケージで, 推論した領域が値で出て,
     値から名前を引けることを確かめる関数
 
     Parameters
@@ -384,7 +384,7 @@ def test_mask_bundle_version3(
 ) -> None:
     """
     バージョン 3 (中身の手順で大きさをそろえた) のデータセットからもバージョン
-    4 の一式を作り, 大きさの違う元の画像を推論すると元の画像の大きさに
+    4 の推論パッケージを作り, 大きさの違う元の画像を推論すると元の画像の大きさに
     戻した領域が返ることを確かめる関数
 
     Parameters
@@ -412,7 +412,7 @@ def test_mask_bundle_version3(
     assert description["kind"] == "items"
     assert description["check"]["metric"] == "iou"
 
-    # 24 x 24 の元の画像は, 一式が手順をかけて 16 x 16 で推論し, 領域を
+    # 24 x 24 の元の画像は, 推論パッケージが手順をかけて 16 x 16 で推論し, 領域を
     # 元の 24 x 24 に戻して返す
     bundle_id = response.json()["id"]
     response = client.post(f"/api/bundles/{bundle_id}/predict",
@@ -441,7 +441,7 @@ def test_cloud_bundle_needs_points(
     client: TestClient, items: dict[str, Path]
 ) -> None:
     """
-    撮影と点群の一式は選ぶ点の数が要り, 作った一式で元の撮影を推論すると
+    撮影と点群の推論パッケージは選ぶ点の数が要り, 作ったパッケージで元の撮影を推論すると
     元の座標の点群を返すことを確かめる関数
 
     Parameters
@@ -460,7 +460,7 @@ def test_cloud_bundle_needs_points(
     assert response.status_code == 400
     assert "points" in response.json()["detail"]
 
-    # 点の数と種を渡すと, 正規化を戻す一式 (Chamfer の確認)
+    # 点の数と種を渡すと, 正規化を戻す推論パッケージ (Chamfer の確認)
     response = create(client, items, "cloud", items["cloud_weights"], {
         "items": {"options": {"points": POINTS, "target_points": 64,
                               "seed": 1}}
@@ -499,7 +499,7 @@ def test_experiments_list_v4_bundle(
     client: TestClient, items: dict[str, Path], tmp_path: Path
 ) -> None:
     """
-    骨組みの学習が実験の中に作ったバージョン 4 の一式も実験の一覧に出て,
+    骨組みの学習が実験の中に作ったバージョン 4 の推論パッケージも実験の一覧に出て,
     一覧から登録できることを確かめる関数
 
     Parameters
@@ -515,7 +515,7 @@ def test_experiments_list_v4_bundle(
     ----------
     None
     """
-    # 記録したプロジェクトの実験の中に, バージョン 4 の一式 (骨組みの
+    # 記録したプロジェクトの実験の中に, バージョン 4 の推論パッケージ (骨組みの
     # inference)
     project = tmp_path / "project"
     run = fake_run(project / "outputs" / "masks" / "2026-01-02" / "09-00-00",
@@ -530,7 +530,7 @@ def test_experiments_list_v4_bundle(
         tmp_path / "pathfinder" / "problems" / "a"
     )
 
-    # 一覧に出て, 場所で登録するとバージョン 4 の一式
+    # 一覧に出て, 場所で登録するとバージョン 4 の推論パッケージ
     rows = client.get("/api/experiments").json()["experiments"]
     assert [row["experiment"] for row in rows] == [
         "masks/2026-01-02/09-00-00"

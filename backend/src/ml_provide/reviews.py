@@ -45,7 +45,7 @@ def require_anomaly(meta: dict[str, Any]) -> None:
     Raises
     ----------
     HTTPException
-        異常の度合いの一式の結果でない場合は 400
+        異常の度合いの推論パッケージの結果でない場合は 400
     """
     if meta.get("kind") != "anomaly":
         raise HTTPException(

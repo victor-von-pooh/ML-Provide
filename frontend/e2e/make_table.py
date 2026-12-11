@@ -1,11 +1,11 @@
 """
 画面の E2E テスト用に, 表を作る拡散のモデルの実験と, その中の表の出力の
-雑音だけの一式 (バージョン 7) を作る
+雑音だけの推論パッケージ (バージョン 7) を作る
 
 ML-Quest の表の生成の骨組みの学習のスクリプトがするように, 骨組みの
 プロジェクトの実験 (outputs/<名前>/<日付>/<時刻>) に, 重み (final_model.pt),
-run.json, 列の符号化 (table_columns.json) と, 列の符号化を写した推論の一式
-(inference) を置く. 一式は ML-Inference の make_bundle で作る. モデルは
+run.json, 列の符号化 (table_columns.json) と, 列の符号化を写した推論パッケージ
+(inference) を置く. 推論パッケージは ML-Inference の make_bundle で作る. モデルは
 ML-ModelControl の見本の雑音の予測器を符号化した行の幅にしたもので, 合成の
 行を学習の DDPM の損失で少しだけ学習する
 """
@@ -64,7 +64,7 @@ def encoded_batch(count: int) -> torch.Tensor:
 
 def main(project: Path) -> None:
     """
-    骨組みのプロジェクトの中に, 実験と表の出力の雑音だけの一式を作る関数
+    骨組みのプロジェクトの中に, 実験と表の出力の雑音だけの推論パッケージを作る関数
 
     Parameters
     ----------
@@ -114,7 +114,7 @@ def main(project: Path) -> None:
         json.dumps({"columns": COLUMNS}), encoding="utf-8"
     )
 
-    # 骨組みと同じ ddim で, 列の符号化を写した一式
+    # 骨組みと同じ ddim で, 列の符号化を写した推論パッケージ
     make_bundle(
         run / "inference", run / "model.yaml", None, run, role="generate",
         form="table",

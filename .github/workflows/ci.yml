@@ -53,7 +53,7 @@ jobs:
       - run: pnpm build
         working-directory: frontend
 
-  # 実際にアプリを起動し, ブラウザで見本の一式を入れて推論と結論の出し直しをする
+  # 実際にアプリを起動し, ブラウザで見本の推論パッケージを入れて推論と結論の出し直しをする
   e2e:
     runs-on: ubuntu-latest
     steps:

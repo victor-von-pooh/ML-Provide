@@ -241,21 +241,21 @@ def create_part(
     client: TestClient, name: str, paths: dict[str, Path]  # noqa: F811
 ) -> str:
     """
-    段の重みの実験から一式を作る関数
+    段の重みの実験から推論パッケージを作る関数
 
     Parameters
     ----------
     client: TestClient
         クライアント
     name: str
-        一式の名前
+        推論パッケージの名前
     paths: dict[str, Path]
         write_part の場所
 
     Returns
     ----------
     bundle_id: str
-        作った一式の id
+        作った推論パッケージの id
     """
     response = client.post("/api/bundles/create", json={
         "name": name, "spec": str(paths["spec"]),
@@ -272,7 +272,7 @@ def chained(
     client: TestClient, pathfinder_home: Path, tmp_path: Path  # noqa: F811
 ) -> dict[str, Any]:
     """
-    段に分けた問題と, 段ごとの一式を用意する関数
+    段に分けた問題と, 段ごとの推論パッケージを用意する関数
 
     Parameters
     ----------
@@ -286,13 +286,13 @@ def chained(
     Returns
     ----------
     setup: dict[str, Any]
-        csv, weather と umbrella (一式の id), earlier (傘の段の学習の
-        プロジェクトから先に作った一式の id)
+        csv, weather と umbrella (推論パッケージの id), earlier (傘の段の学習の
+        プロジェクトから先に作った推論パッケージの id)
     """
     places = chained_problem(pathfinder_home, tmp_path / "projects")
-    earlier = create_part(client, "前の傘の一式", places["umbrella"])
-    weather = create_part(client, "天気の一式", places["weather"])
-    umbrella = create_part(client, "傘の一式", places["umbrella"])
+    earlier = create_part(client, "前の傘の推論パッケージ", places["umbrella"])
+    weather = create_part(client, "天気の推論パッケージ", places["weather"])
+    umbrella = create_part(client, "傘の推論パッケージ", places["umbrella"])
     setup = {"csv": places["csv"], "weather": weather,
              "umbrella": umbrella, "earlier": earlier}
 
@@ -303,7 +303,7 @@ def test_chain_choices(
     client: TestClient, chained: dict[str, Any]  # noqa: F811
 ) -> None:
     """
-    段ごとに, 段の学習のプロジェクトから作った一式を最後に登録したものから
+    段ごとに, 段の学習のプロジェクトから作った推論パッケージを最後に登録したものから
     選んでおくことを確かめる関数
 
     Parameters
@@ -311,7 +311,7 @@ def test_chain_choices(
     client: TestClient
         クライアント
     chained: dict[str, Any]
-        段に分けた問題と段ごとの一式
+        段に分けた問題と段ごとの推論パッケージ
 
     Returns
     ----------
@@ -378,7 +378,7 @@ def test_predict_chain(
     client: TestClient
         クライアント
     chained: dict[str, Any]
-        段に分けた問題と段ごとの一式
+        段に分けた問題と段ごとの推論パッケージ
     tmp_path: Path
         一時ディレクトリ
 
@@ -386,7 +386,7 @@ def test_predict_chain(
     ----------
     None
     """
-    # 利用者のファイルの rain は観測の値 (使われないこと)
+    # ユーザーのファイルの rain は観測の値 (使われないこと)
     source = tmp_path / "new.csv"
     frame = pd.read_csv(chained["csv"]).head(5)
     frame["rain"] = 1000.0
@@ -442,14 +442,14 @@ def test_list_results_chain(
 ) -> None:
     """
     結果の一覧が, 段をつないだ結果では詳細と同じ chain を返し, 最後の段の
-    一式を単独で使った結果では null を返すことを確かめる関数
+    推論パッケージを単独で使った結果では null を返すことを確かめる関数
 
     Parameters
     ----------
     client: TestClient
         クライアント
     chained: dict[str, Any]
-        段に分けた問題と段ごとの一式
+        段に分けた問題と段ごとの推論パッケージ
     tmp_path: Path
         一時ディレクトリ
 
@@ -470,7 +470,7 @@ def test_list_results_chain(
     )
     assert single.status_code == 201, single.text
 
-    # 同じ一式で絞っても, 段をつないだ結果を見分けられる
+    # 同じ推論パッケージで絞っても, 段をつないだ結果を見分けられる
     listed = client.get(
         "/api/results", params={"bundle": chained["umbrella"]}
     ).json()
@@ -614,7 +614,7 @@ def test_predict_chain_missing(
     client: TestClient
         クライアント
     chained: dict[str, Any]
-        段に分けた問題と段ごとの一式
+        段に分けた問題と段ごとの推論パッケージ
     tmp_path: Path
         一時ディレクトリ
 
@@ -636,7 +636,7 @@ def test_predict_chain_missing(
         "「傘」の段の入力の列 c がありません"
     )
 
-    # 選んでいない段と, つなぎの出力を予測しない一式
+    # 選んでいない段と, つなぎの出力を予測しない推論パッケージ
     response = client.post(f"/api/chains/{PROBLEM_ID}/predict", json={
         "bundles": {"天気": chained["weather"]}, "source": str(chained["csv"]),
     })
@@ -664,13 +664,13 @@ def test_experiments_of_parts(
     client: TestClient
         クライアント
     chained: dict[str, Any]
-        段に分けた問題と段ごとの一式
+        段に分けた問題と段ごとの推論パッケージ
 
     Returns
     ----------
     None
     """
-    # 一式の一覧の問題の識別子 (出どころで合う)
+    # 推論パッケージの一覧の問題の識別子 (出どころで合う)
     rows = {row["id"]: row for row in client.get("/api/bundles").json()}
     for key in ("weather", "umbrella", "earlier"):
         assert rows[chained[key]]["problem_ids"] == [PROBLEM_ID]
@@ -1107,7 +1107,7 @@ def test_chain_ahead_not_checked(
     client: TestClient
         クライアント
     chained: dict[str, Any]
-        段に分けた問題と段ごとの一式
+        段に分けた問題と段ごとの推論パッケージ
     tmp_path: Path
         一時ディレクトリ
     monkeypatch: pytest.MonkeyPatch
@@ -1190,7 +1190,7 @@ def test_chain_terms(
     client: TestClient
         クライアント
     chained: dict[str, Any]
-        段に分けた問題と段ごとの一式
+        段に分けた問題と段ごとの推論パッケージ
     pathfinder_home: Path
         ML-Pathfinder の保存場所
     tmp_path: Path
@@ -1265,8 +1265,8 @@ def test_chain_answer_check(
     """
     # 日付のある表で, 天気の段を 3 日先の雨の量を当てる段にする
     places = chained_problem(pathfinder_home, tmp_path / "projects", True)
-    weather = create_part(client, "天気の一式", places["weather"])
-    umbrella = create_part(client, "傘の一式", places["umbrella"])
+    weather = create_part(client, "天気の推論パッケージ", places["weather"])
+    umbrella = create_part(client, "傘の推論パッケージ", places["umbrella"])
     triage = {"type": "triage", "miss_cost": 5, "false_alarm_cost": 1}
     file = pathfinder_home / "problems" / PROBLEM_ID / "problem.yaml"
     problem = ml_quest.answer(
@@ -1424,8 +1424,8 @@ def test_chain_latest(
     """
     # 天気の段を日付の列で 3 日先を予測する段にし, 振り分けの損と言葉を書く
     places = chained_problem(pathfinder_home, tmp_path / "projects", True)
-    weather = create_part(client, "天気の一式", places["weather"])
-    umbrella = create_part(client, "傘の一式", places["umbrella"])
+    weather = create_part(client, "天気の推論パッケージ", places["weather"])
+    umbrella = create_part(client, "傘の推論パッケージ", places["umbrella"])
     file = pathfinder_home / "problems" / PROBLEM_ID / "problem.yaml"
     problem = ml_quest.load_problem(file)
     triage = {"type": "triage", "miss_cost": 5, "false_alarm_cost": 1}
@@ -1537,7 +1537,7 @@ def test_single_answer_check(
         ],
         "split": {"method": "random", "valid": 0.2, "seed": 0},
     }, 2, 1)
-    bundle = create_part(client, "雨の一式", paths)
+    bundle = create_part(client, "雨の推論パッケージ", paths)
     source = tmp_path / "new.csv"
     pd.read_csv(csv).head(10).to_csv(source, index=False)
     response = client.post(f"/api/bundles/{bundle}/predict",
@@ -1581,8 +1581,8 @@ def test_chain_two_leads_not_checked(
     places = chained_problem(
         pathfinder_home, tmp_path / "projects", True, True
     )
-    weather = create_part(client, "天気の一式", places["weather"])
-    umbrella = create_part(client, "傘の一式", places["umbrella"])
+    weather = create_part(client, "天気の推論パッケージ", places["weather"])
+    umbrella = create_part(client, "傘の推論パッケージ", places["umbrella"])
     source = tmp_path / "new.csv"
     pd.read_csv(places["csv"]).head(12).to_csv(source, index=False)
     response = client.post(f"/api/chains/{PROBLEM_ID}/predict", json={
@@ -1624,15 +1624,15 @@ def test_chain_titles_and_compare(
     # たどれる)
     places = chained_problem(pathfinder_home, tmp_path / "projects", True)
     (places["weather"]["run"] / "run.json").write_text("{}", encoding="utf-8")
-    weather = create_part(client, "天気の一式", places["weather"])
-    umbrella = create_part(client, "傘の一式", places["umbrella"])
+    weather = create_part(client, "天気の推論パッケージ", places["weather"])
+    umbrella = create_part(client, "傘の推論パッケージ", places["umbrella"])
     narrow = write_part(tmp_path / "narrow", places["csv"], {
         "format_version": 1, "target": "label", "task": "classification",
         "steps": [{"op": "drop_columns", "columns": ["a", "b", "c", "date"]},
                   {"op": "standardize", "columns": "auto"}],
         "split": {"method": "random", "valid": 0.2, "seed": 0},
     }, 1, 2)
-    rain_only = create_part(client, "雨だけの傘の一式", narrow)
+    rain_only = create_part(client, "雨だけの傘の推論パッケージ", narrow)
     file = pathfinder_home / "problems" / PROBLEM_ID / "problem.yaml"
     problem = ml_quest.answer(
         ml_quest.load_problem(file), "action.decision",
@@ -1853,7 +1853,7 @@ def test_chain_fresh_experiment(
     assert body["state"] == "done"
     assert body["next"]["path"] == f"/results/{second.json()['id']}"
 
-    # 登録した後に前の推論パッケージを選び直して推論した結果も, 利用者が
+    # 登録した後に前の推論パッケージを選び直して推論した結果も, ユーザーが
     # 選んだものとして結論を指す
     time.sleep(1.1)
     third = client.post(f"/api/chains/{PROBLEM_ID}/predict", json={

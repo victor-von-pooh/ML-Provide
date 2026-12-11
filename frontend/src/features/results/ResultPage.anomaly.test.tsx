@@ -188,7 +188,7 @@ describe('異常スコアの結果の画面', () => {
     fireEvent.click(first)
     await waitFor(() => expect(addReview).toHaveBeenCalledWith('r1', 'r013', 'anomaly', '佐藤'))
 
-    // 今の判断と記録 (名前はブラウザに覚える)
+    // 今の判断と記録 (名前はブラウザに保存する)
     await waitFor(() =>
       expect(
         within(screen.getByRole('table', { name: /^人の確認に回した行/ })).getAllByRole('row')[1],

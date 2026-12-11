@@ -1,7 +1,7 @@
 """
 推論の結果の元の実験の結果の良し悪しの判定
 
-結果から推論の一式の登録をたどり, 一式を作った学習の結果 (実験) の判定を
+結果から推論パッケージの登録をたどり, パッケージを作った学習の結果 (実験) の判定を
 返す. 判定が赤の結果は, 画面が結論を既定で出さない (docs/DESIGN.md の
 「推論の結果の判定」)
 """
@@ -20,14 +20,14 @@ from ml_provide.store import Store
 
 LOGGER = logging.getLogger(__name__)
 
-# 実験の中の推論の一式のディレクトリとファイルの名前 (実験の一覧と同じ)
+# 実験の中の推論パッケージのディレクトリとファイルの名前 (実験の一覧と同じ)
 BUNDLE_DIR = "inference"
 BUNDLE_FILE = "inference.yaml"
 
-# 一式の元の実験をたどれないときの理由
+# 推論パッケージの元の実験をたどれないときの理由
 NOT_TRACED = "推論パッケージの元の学習の結果 (実験) をたどれません。"
 
-# 一式の登録の中の, 元の実験をたどる場所の項目 (写した元, 作った重みの
+# 推論パッケージの登録の中の, 元の実験をたどる場所の項目 (写した元, 作った重みの
 # 実験, 登録の場所の順)
 TRACE_KEYS = ("copied_from", "made_from", "path")
 
@@ -43,12 +43,12 @@ JOB_PATTERN = re.compile(r"[0-9a-f]{12}")
 
 def experiment_of(place: Path) -> Optional[Path]:
     """
-    一式の場所 (か作った重みの場所) から, 元の実験のディレクトリを返す関数
+    推論パッケージの場所 (か作った重みの場所) から, 元の実験のディレクトリを返す関数
 
     Parameters
     ----------
     place: Path
-        一式のディレクトリ, 作るときに選んだ実験のディレクトリか重みの
+        推論パッケージのディレクトリ, 作るときに選んだ実験のディレクトリか重みの
         ファイル
 
     Returns
@@ -57,7 +57,7 @@ def experiment_of(place: Path) -> Optional[Path]:
         実験の一覧と同じ規則 (inference.yaml を持つ inference の親) の
         実験か, 上にたどって run.json を持つ最も近い実験 (無ければ None)
     """
-    # 実験の一覧で選ぶ一式は実験の中の inference
+    # 実験の一覧で選ぶ推論パッケージは実験の中の inference
     resolved = place.expanduser().resolve()
     if resolved.name == BUNDLE_DIR and (resolved / BUNDLE_FILE).is_file():
         return resolved.parent
@@ -75,17 +75,17 @@ def traced_places(
     Parameters
     ----------
     entry: Optional[dict[str, Any]]
-        結果の一式の登録 (一式を消していれば None)
+        結果の推論パッケージの登録 (パッケージを消していれば None)
     meta: dict[str, Any]
         result.yaml の中身
 
     Returns
     ----------
     places: list[Path]
-        登録の写した元, 作った重みの実験, 登録の場所, 推論したときの一式の
+        登録の写した元, 作った重みの実験, 登録の場所, 推論したときの推論パッケージの
         場所の順 (文字列でない項目は飛ばす)
     """
-    # 一式を消していても, 推論したときの一式の場所でたどる
+    # 推論パッケージを消していても, 推論したときのパッケージの場所でたどる
     texts = [(entry or {}).get(key) for key in TRACE_KEYS]
     bundle = meta.get("bundle")
     if isinstance(bundle, dict):
@@ -249,14 +249,14 @@ def place_verdict(place: str) -> dict[str, Any]:
     Parameters
     ----------
     place: str
-        場所で登録する一式のディレクトリか, 学習の結果から作るときに選んだ
+        場所で登録する推論パッケージのディレクトリか, 学習の結果から作るときに選んだ
         実験のディレクトリか重みのファイル (~ から書ける)
 
     Returns
     ----------
     found: dict[str, Any]
         experiment (たどった実験の場所. たどれなければ None) と verdict
-        (判定. たどれなければ「推論の一式の元の学習の結果 (実験) を
+        (判定. たどれなければ「推論パッケージの元の学習の結果 (実験) を
         たどれません」の灰). 判定は補助の情報なので, どんなエラーでも
         「評価を読めませんでした」の灰にして警告のログだけに残す
     """

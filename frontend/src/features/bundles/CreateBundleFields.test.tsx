@@ -8,7 +8,7 @@ function details(): HTMLDetailsElement {
   return screen.getByText('入力の欄').closest('details') as HTMLDetailsElement
 }
 
-/** 開き閉じを利用者が切り替える (onToggle は details の toggle の知らせ) */
+/** 開き閉じをユーザーが切り替える (onToggle は details の toggle の通知) */
 function toggle(open: boolean) {
   details().open = open
   fireEvent(details(), new Event('toggle'))

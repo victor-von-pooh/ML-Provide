@@ -1,5 +1,5 @@
 """
-画面の E2E テスト用に, 価格の最適化の実験と, 値段の一式 (バージョン 13) と,
+画面の E2E テスト用に, 価格の最適化の実験と, 値段の推論パッケージ (バージョン 13) と,
 値段を選ぶ新しい商品の表を作る
 
 実験は ML-Quest の価格の最適化の骨組みの学習を短く動かした成果物の見本
@@ -7,7 +7,7 @@
 price_estimator.json, 当てはめた値を含む前処理のレシピ price_recipe.yaml,
 選んだ値段の表 price_choices.csv, 検証用とテスト用の評価
 evaluations/price_<分割>.json, 売れ行きのモデルの定義と重み, 元の表
-sales.csv) を写したもの. ML-Inference の make_price_bundle で一式を作る
+sales.csv) を写したもの. ML-Inference の make_price_bundle で推論パッケージを作る
 """
 
 import shutil
@@ -26,20 +26,20 @@ SKELETON = (
 
 def main(work: Path) -> None:
     """
-    価格の最適化の実験と値段の一式を作り, 値段を選ぶ新しい商品の表を
+    価格の最適化の実験と値段の推論パッケージを作り, 値段を選ぶ新しい商品の表を
     書く関数
 
     Parameters
     ----------
     work: Path
-        作業のディレクトリ (bundle に一式, products.csv に新しい商品,
+        作業のディレクトリ (bundle に推論パッケージ, products.csv に新しい商品,
         sales.csv に売れた数の列を持つ記録)
 
     Returns
     ----------
     None
     """
-    # 見本の実験と, 学習の元の表を渡して作った一式
+    # 見本の実験と, 学習の元の表を渡して作った推論パッケージ
     work.mkdir(parents=True, exist_ok=True)
     run = work / "experiment"
     if run.exists():

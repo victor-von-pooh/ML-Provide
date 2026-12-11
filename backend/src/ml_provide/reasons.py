@@ -16,7 +16,7 @@ HIRAGANA = re.compile(r"[\u3041-\u309f]")
 # 推論の回数は列の数 × 回数で, 1 回の推論の行の数をこの数に抑える)
 COMPARE_ROWS = 200
 
-# 過去の値の列を作る一式で, 選んだ行の前から渡す続いた行の数 (過去の値
+# 過去の値の列を作る推論パッケージで, 選んだ行の前から渡す続いた行の数 (過去の値
 # に前の行が要るため. 系列が混ざった表でも, 選んだ行の系列の前の行が
 # 入るよう多めにする)
 LAG_ROWS = 1000
@@ -27,12 +27,12 @@ ROW_REPEATS = 10
 
 def uses_lag(bundle: ml_inference.Bundle) -> bool:
     """
-    一式のレシピが過去の値の列を作るかを返す関数
+    推論パッケージのレシピが過去の値の列を作るかを返す関数
 
     Parameters
     ----------
     bundle: ml_inference.Bundle
-        推論の一式
+        推論パッケージ
 
     Returns
     ----------
@@ -156,7 +156,7 @@ def read_input(
     Parameters
     ----------
     bundle: ml_inference.Bundle
-        推論の一式
+        推論パッケージ
     path: Path
         入力のファイル
     options: Optional[dict[str, Any]]
@@ -232,7 +232,7 @@ def rows_for(row: int, total: int, lag: bool) -> list[int]:
     total: int
         入力の行の数
     lag: bool
-        過去の値の列を作る一式か
+        過去の値の列を作る推論パッケージか
 
     Returns
     ----------
@@ -287,7 +287,7 @@ def row_reason(
     Parameters
     ----------
     bundle: ml_inference.Bundle
-        推論の一式 (表か時系列)
+        推論パッケージ (表か時系列)
     frame: pd.DataFrame
         入力の表
     row: int

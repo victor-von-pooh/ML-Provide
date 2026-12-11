@@ -127,7 +127,7 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
   )
 }
 
-/** バージョン 2 のデータセットの一式 (バージョン 4) の 1 件の扱い */
+/** バージョン 2 のデータセットの推論パッケージ (バージョン 4) の 1 件の扱い */
 function ItemsRows({ items }: { items: NonNullable<Description['items']> }) {
   const kind = items.input_kind ?? ''
   const options = Object.entries(items.options)
@@ -156,7 +156,7 @@ function ItemsRows({ items }: { items: NonNullable<Description['items']> }) {
   )
 }
 
-/** 既製のモデルの一式 (バージョン 6) の出どころ, 前処理, 重みの保存場所 */
+/** 既製のモデルの推論パッケージ (バージョン 6) の出どころ, 前処理, 重みの保存場所 */
 function ReadyRows({ ready }: { ready: NonNullable<Description['ready']> }) {
   const short = useShortPath()
   return (
@@ -181,7 +181,7 @@ function ReadyRows({ ready }: { ready: NonNullable<Description['ready']> }) {
   )
 }
 
-/** ランキングの一式 (バージョン 8) の番号の表と索引, 件数の既定, 反応の表の列 */
+/** ランキングの推論パッケージ (バージョン 8) の番号の表と索引, 件数の既定, 反応の表の列 */
 function RankRows({ rank }: { rank: NonNullable<Description['rank']> }) {
   return (
     <>
@@ -204,7 +204,7 @@ function RankRows({ rank }: { rank: NonNullable<Description['rank']> }) {
   )
 }
 
-/** 検索の一式 (バージョン 15) の索引, 返す件数の既定, 待ち時間の上限, 骨組みの評価 */
+/** 検索の推論パッケージ (バージョン 15) の索引, 返す件数の既定, 待ち時間の上限, 骨組みの評価 */
 function SearchRows({ search }: { search: NonNullable<Description['search']> }) {
   const evaluation = search.evaluation
   return (
@@ -245,11 +245,11 @@ function signed(value: number): string {
 }
 
 /**
- * 群分けの一式 (バージョン 9, 10, 16, 17) の列の符号化と群の中心, 群を作る列 (バージョン 10 と 17 は群の要約の
+ * 群分けの推論パッケージ (バージョン 9, 10, 16, 17) の列の符号化と群の中心, 群を作る列 (バージョン 10 と 17 は群の要約の
  * 列), 群の数, 割り当て直しの一致と, 遠い行の上限 (バージョン 16 と 17)
  */
 function GroupRows({ group }: { group: NonNullable<Description['group']> }) {
-  // 既製の埋め込みの群分けの一式 (バージョン 10) は列を符号化しないので, 列は群の要約の列だけ
+  // 既製の埋め込みの群分けの推論パッケージ (バージョン 10) は列を符号化しないので, 列は群の要約の列だけ
   const ready = group.features === null
   return (
     <>
@@ -300,7 +300,7 @@ function GroupRows({ group }: { group: NonNullable<Description['group']> }) {
   )
 }
 
-/** 異常の度合いの一式 (バージョン 11) の度合いの決め方, 列, 前処理, 件数の上限, 正常の行の分布, 確認 */
+/** 異常の度合いの推論パッケージ (バージョン 11) の度合いの決め方, 列, 前処理, 件数の上限, 正常の行の分布, 確認 */
 function AnomalyRows({
   anomaly,
   steps,
@@ -346,7 +346,7 @@ function AnomalyRows({
   )
 }
 
-/** 効果の一式 (バージョン 12 と 18) の効果の決め方, 結果の種類, 列, 入力の幅と出力, 前処理, 配る数の上限, 学習用の行の効果の分布, 確認 */
+/** 効果の推論パッケージ (バージョン 12 と 18) の効果の決め方, 結果の種類, 列, 入力の幅と出力, 前処理, 配る数の上限, 学習用の行の効果の分布, 確認 */
 function UpliftRows({
   uplift,
   steps,
@@ -406,7 +406,7 @@ function UpliftRows({
   )
 }
 
-/** 値段の一式 (バージョン 13) の列, 前処理, 値段の候補と変える幅の上限, 学習用の分割の要約, 確認 */
+/** 値段の推論パッケージ (バージョン 13) の列, 前処理, 値段の候補と変える幅の上限, 学習用の分割の要約, 確認 */
 function PriceRows({
   price,
   steps,
@@ -484,7 +484,7 @@ function PriceRows({
   )
 }
 
-/** 需要の一式 (バージョン 14) の列, 前処理, 先の期間と学んだ水準, 発注の損と上限, 学習用の分割の要約, 確認 */
+/** 需要の推論パッケージ (バージョン 14) の列, 前処理, 先の期間と学んだ水準, 発注の損と上限, 学習用の分割の要約, 確認 */
 function DemandRows({
   demand,
   steps,
@@ -573,7 +573,7 @@ function DemandRows({
   )
 }
 
-/** 群分けの一式の, 学習のときの群の要約と群の安定性 */
+/** 群分けの推論パッケージの, 学習のときの群の要約と群の安定性 */
 function GroupLearnedCard({ group }: { group: NonNullable<Description['group']> }) {
   return (
     <Card title="学習のときのグループ">
@@ -597,7 +597,7 @@ function GroupLearnedCard({ group }: { group: NonNullable<Description['group']> 
   )
 }
 
-/** 既製のモデルの一式の注意 (ライセンスの警告は推論の前に気付けるように上に出す) */
+/** 既製のモデルの推論パッケージの注意 (ライセンスの警告は推論の前に気付けるように上に出す) */
 function ReadyNotices({ ready }: { ready: NonNullable<Description['ready']> }) {
   const alert = licenseAlert(ready.license)
   if (!alert) return null
@@ -610,26 +610,26 @@ function ReadyNotices({ ready }: { ready: NonNullable<Description['ready']> }) {
   )
 }
 
-/** 一式の説明 (何を入れると何が出るか, どの学習の結果か) */
+/** 推論パッケージの説明 (何を入れると何が出るか, どの学習の結果か) */
 function DescriptionView({ description }: { description: Description }) {
   const run = description.run
   const inputs = Object.entries(description.model.inputs)
   const items = description.items
-  // 雑音だけの一式はデータセットを持たず, 件数と種から作る
+  // 雑音だけの推論パッケージはデータセットを持たず, 件数と種から作る
   const noise = description.kind === 'noise'
-  // 既製のモデルの一式は読み込みと前処理の代わりに出どころと重みの前処理
+  // 既製のモデルの推論パッケージは読み込みと前処理の代わりに出どころと重みの前処理
   const ready = description.ready
-  // ランキングの一式は番号の表と索引 (モデルの入力は利用者と品物の番号で, 列の出どころを持たない)
+  // ランキングの推論パッケージは番号の表と索引 (モデルの入力はユーザーと品物の番号で, 列の出どころを持たない)
   const rank = description.rank
-  // 群分けの一式は列の符号化と群の中心 (モデルの入力は群を作る列を一式の式で符号化したもの)
+  // 群分けの推論パッケージは列の符号化と群の中心 (モデルの入力は群を作る列をパッケージの式で符号化したもの)
   const group = description.group
-  // 異常の度合いの一式は度合いの決め方と前処理のレシピ (入力は度合いに使う列を前処理したもの)
+  // 異常の度合いの推論パッケージは度合いの決め方と前処理のレシピ (入力は度合いに使う列を前処理したもの)
   const anomaly = description.anomaly
-  // 効果の一式は効果の決め方と前処理のレシピ (入力は見積もりに使う列を前処理したもの)
+  // 効果の推論パッケージは効果の決め方と前処理のレシピ (入力は見積もりに使う列を前処理したもの)
   const uplift = description.uplift
-  // 値段の一式は値段の決め方と前処理のレシピ (入力は予測に使う列を前処理したもの)
+  // 値段の推論パッケージは値段の決め方と前処理のレシピ (入力は予測に使う列を前処理したもの)
   const price = description.price
-  // 需要の一式は需要の決め方と前処理のレシピ (入力は予測に使う列を前処理したもの)
+  // 需要の推論パッケージは需要の決め方と前処理のレシピ (入力は予測に使う列を前処理したもの)
   const demand = description.demand
   const unit = items ? '件' : '行'
   return (
@@ -639,7 +639,7 @@ function DescriptionView({ description }: { description: Description }) {
       ) : ready ? (
         <>
           <ReadyRows ready={ready} />
-          {/* 既製の埋め込みの群分けの一式 (バージョン 10) は群の行も, 検索の一式 (バージョン 15) は索引の行も */}
+          {/* 既製の埋め込みの群分けの推論パッケージ (バージョン 10) は群の行も, 検索のパッケージ (バージョン 15) は索引の行も */}
           {group && <GroupRows group={group} />}
           {description.search && <SearchRows search={description.search} />}
         </>
@@ -759,14 +759,14 @@ function DescriptionView({ description }: { description: Description }) {
 
 /**
  * 推論するデータと結論の決め方を選んで推論する.
- * 問題の設定をつないだ一式は, 意思決定と結論の決め方の既定を問題の設定の値にする
+ * 問題の設定をつないだ推論パッケージは, 意思決定と結論の決め方の既定を問題の設定の値にする
  */
 /** 1 つの欄だけのエラー (欄の下に置き, 欄の aria-describedby から `${id}-problem` で結ぶ) */
 function ProblemBelow({ id, problem }: { id: string; problem: string | null | undefined }) {
   return problem ? <FieldError id={`${id}-problem`}>{problem}</FieldError> : null
 }
 
-/** 雑音だけの一式の作る件数のエラー */
+/** 雑音だけの推論パッケージの作る件数のエラー */
 function countProblem(count: string, maxSamples: number): string | null {
   const number = Number(count)
   return !/^\d+$/.test(count.trim()) || number < 1 || number > maxSamples
@@ -774,7 +774,7 @@ function countProblem(count: string, maxSamples: number): string | null {
     : null
 }
 
-/** 雑音だけの一式の乱数の種のエラー (空なら一式の種) */
+/** 雑音だけの推論パッケージの乱数の種のエラー (空ならパッケージの種) */
 function seedProblem(seed: string): string | null {
   if (!seed.trim()) return null
   if (!/^-?\d+$/.test(seed.trim())) return '種は整数で書く。'
@@ -799,19 +799,19 @@ function PredictCard({
   const client = useQueryClient()
   const { onProgressChange } = useStage()
   const textual = description.kind === 'text' && !!description.text_column
-  // 雑音だけの一式はファイルと文の代わりに件数と種 (種は空なら一式の手順の種)
+  // 雑音だけの推論パッケージはファイルと文の代わりに件数と種 (種は空ならパッケージの手順の種)
   const noise = description.kind === 'noise'
-  // 既製のモデルの一式は画像だけで, 意思決定を使えない (結論の決め方は使える)
+  // 既製のモデルの推論パッケージは画像だけで, 意思決定を使えない (結論の決め方は使える)
   const readyModel = description.kind === 'ready'
-  // 正解の列が複数の一式は, 結論の決め方と意思決定を使えない (列ごとの予測だけ)
+  // 正解の列が複数の推論パッケージは, 結論の決め方と意思決定を使えない (列ごとの予測だけ)
   const targets = description.targets ?? []
   const multi = targets.length > 1
-  // 群分けの一式は群を作る列を持つ表のファイル (既製の埋め込みの群分けの一式 (バージョン 10.
+  // 群分けの推論パッケージは群を作る列を持つ表のファイル (既製の埋め込みの群分けのパッケージ (バージョン 10.
   // 列を符号化しない) は写真) だけで, 結論は群の要約
   const group = description.group
-  // 異常の度合いの一式は行の表のファイルと, 人の確認に回す件数の上限 (振り分けだけ)
+  // 異常の度合いの推論パッケージは行の表のファイルと, 人の確認に回す件数の上限 (振り分けだけ)
   const anomaly = description.anomaly
-  // 異常スコア, 効果, 値段, 需要の一式は, つないだ問題の型の合う判断を欄の既定にする
+  // 異常スコア, 効果, 値段, 需要の推論パッケージは, つないだ問題の型の合う判断を欄の既定にする
   // (無ければ推論パッケージの既定)
   const kindDecision = (type: string) =>
     linkedDecision(linked, type) ??
@@ -820,11 +820,11 @@ function PredictCard({
   const [capacity, setCapacity] = useState(() =>
     String(triage?.capacity ?? anomaly?.capacity ?? ''),
   )
-  // 効果の一式は行の表のファイルと, 配る数の上限 (効果の上位から配る判断だけ)
+  // 効果の推論パッケージは行の表のファイルと, 配る数の上限 (効果の上位から配る判断だけ)
   const uplift = description.uplift
   const treat = kindDecision('treat')
   const [budget, setBudget] = useState(() => String(treat?.budget ?? uplift?.budget ?? ''))
-  // 値段の一式は行の表のファイルと, 値段の候補と変える幅の上限 (値段の判断だけ. 欄は割合の小数)
+  // 値段の推論パッケージは行の表のファイルと, 値段の候補と変える幅の上限 (値段の判断だけ. 欄は割合の小数)
   const price = description.price
   const priceDefaults = kindDecision('price')
   const [candidates, setCandidates] = useState(() =>
@@ -835,7 +835,7 @@ function PredictCard({
   )
   const parsedCandidates = parseCandidates(candidates)
   const parsedMaxChange = parseMaxChange(maxChange)
-  // 需要の一式は日ごとの記録の表のファイルと, 品切れの損, 売れ残りの損, 発注の数の上限 (発注の判断だけ)
+  // 需要の推論パッケージは日ごとの記録の表のファイルと, 品切れの損, 売れ残りの損, 発注の数の上限 (発注の判断だけ)
   const demand = description.demand
   const orderDefaults = kindDecision('order')
   const [shortage, setShortage] = useState(() =>
@@ -856,14 +856,14 @@ function PredictCard({
   const maxSamples = info.data?.max_samples ?? 1000
   const [count, setCount] = useState('4')
   const [noiseSeed, setNoiseSeed] = useState('')
-  // 列の出力でない一式 (領域, 点群, ベクトル, 画像, 文) は結論が件数だけ
+  // 列の出力でない推論パッケージ (領域, 点群, ベクトル, 画像, 文) は結論が件数だけ
   const column = isColumnOutput(description)
   const outputForm = description.output?.form ?? ''
   const [picked, setMode] = useState<'file' | 'texts' | 'split' | null>(null)
   const [source, setSource] = useState('')
   const [texts, setTexts] = useState('')
-  // 表と時系列の列の予測の一式は, 学習の結果 (実験) から登録していれば, 元のデータセットの
-  // テスト用の分割も選べる (場所はサーバが一式の実験から見つけ, 画面は名前だけを送る)
+  // 表と時系列の列の予測の推論パッケージは, 学習の結果 (実験) から登録していれば, 元のデータセットの
+  // テスト用の分割も選べる (場所はサーバが推論パッケージの実験から見つけ, 画面は名前だけを送る)
   const splittable =
     (description.kind === 'table' || description.kind === 'timeseries') &&
     column &&
@@ -876,7 +876,7 @@ function PredictCard({
     queryKey: ['bundles', bundle.id, 'test-split'],
     queryFn: () => api.testSplit(bundle.id),
     enabled: splittable,
-    // 実験の記録は推論の間に変わらないので, 窓に戻るたびにたどり直さない
+    // 実験の記録は推論の間に変わらないので, ウィンドウに戻るたびにたどり直さない
     staleTime: 60_000,
   })
   // ファイルの読み方を画面で決められる推論パッケージか (サーバが説明の readable で決める. 確認の
@@ -903,10 +903,10 @@ function PredictCard({
   const useSplit = mode === 'split' && splitName !== null
   // 読み方の欄を出すのは, ファイルを推論するときだけ
   const reads = readable && mode === 'file'
-  // 目的の列の過去の値を使う回帰と予測の一式は, 何段も先まで予測できる
+  // 目的の列の過去の値を使う回帰と予測の推論パッケージは, 何段も先まで予測できる
   const canForecast = column && !!description.forecastable
   const [ahead, setAhead] = useState(false)
-  // 推論の結論を扱わない役割の問題の設定は, 一式の既定値のまま
+  // 推論の結論を扱わない役割の問題の設定は, 推論パッケージの既定値のまま
   const defaults =
     linked && linked.handled
       ? { conclusion: linked.conclusion, decision: linked.decision }
@@ -1018,7 +1018,7 @@ function PredictCard({
                               source: source.trim(),
                               rules: withCleared(rules),
                               forecast: canForecast && ahead,
-                              // 意思決定しない場合は空 (省くと一式の既定値になる)
+                              // 意思決定しない場合は空 (省くと推論パッケージの既定値になる)
                               decision: decision ?? {},
                               ...(reads && reading.options ? { options: reading.options } : {}),
                             },
@@ -1064,9 +1064,9 @@ function PredictCard({
           if (ready) predict.mutate(formKey)
         }}
       >
-        {/* 値段の一式は, 推論の欄が値段の言葉の初めて出る所なので, 欄の上に言葉の説明と前提 */}
+        {/* 値段の推論パッケージは, 推論の欄が値段の言葉の初めて出る所なので, 欄の上に言葉の説明と前提 */}
         {price && <PriceTerms cost={price.cost} step={price.elasticity_step} />}
-        {/* 需要の一式も同じく, 欄の上に言葉の説明と前提 */}
+        {/* 需要の推論パッケージも同じく, 欄の上に言葉の説明と前提 */}
         {demand && <DemandTerms horizon={demand.horizon} stock={demand.stock} />}
         {(textual || split) && (
           <div
@@ -1583,7 +1583,7 @@ function PredictCard({
 }
 
 /**
- * ランキングの一式で, 利用者 (書くか表のファイル), 件数 K, 前に反応した品物を除くか,
+ * ランキングの推論パッケージで, ユーザー (書くか表のファイル), 件数 K, 前に反応した品物を除くか,
  * 正解の反応の表 (任意) を選んで並べる. 結論の決め方と意思決定は使えない
  */
 function RankPredictCard({
@@ -1749,7 +1749,7 @@ function RankPredictCard({
   )
 }
 
-/** 検索の一式の推論の欄 (問いの写真と返す件数. 結論の決め方と意思決定は使わない) */
+/** 検索の推論パッケージの推論の欄 (問いの写真と返す件数. 結論の決め方と意思決定は使わない) */
 function SearchPredictCard({
   bundle,
   search,
@@ -1852,7 +1852,7 @@ function SearchPredictCard({
   )
 }
 
-/** 一式の説明, 推論, 過去の結果 */
+/** 推論パッケージの説明, 推論, 過去の結果 */
 export function BundlePage() {
   const short = useShortPath()
   const api = useApi()
@@ -1861,15 +1861,15 @@ export function BundlePage() {
   const client = useQueryClient()
   const bundle = useQuery({ queryKey: ['bundles', id], queryFn: () => api.bundle(id) })
   const results = useQuery({ queryKey: ['results', id], queryFn: () => api.results(id) })
-  // 問題の設定の欄を出さない一式 (雑音だけ, 並べる, 群分け) は問題の設定を読まない.
-  // 出すかは API が一式の種類から決めた値 (種類の並びを API の 1 か所に置くため) を, 一式か一覧の読んだ値から取る.
-  // 分からない間は一式と並べて読む (推論の欄を 1 往復早く出すため.
-  // 読まない種類の一式なら, サーバーは問題の設定を読まずに空の状態を返す)
+  // 問題の設定の欄を出さない推論パッケージ (雑音だけ, 並べる, 群分け) は問題の設定を読まない.
+  // 出すかは API が推論パッケージの種類から決めた値 (種類の並びを API の 1 か所に置くため) を, パッケージか一覧の読んだ値から取る.
+  // 分からない間は推論パッケージと並べて読む (推論の欄を 1 往復早く出すため.
+  // 読まない種類の推論パッケージなら, サーバーは問題の設定を読まずに空の状態を返す)
   const listed = client.getQueryData<Bundle[]>(['bundles'])?.find((item) => item.id === id)
   const noProblem = (bundle.data?.uses_problem ?? listed?.uses_problem) === false
-  // ML-Studio で選んだ問題は, 一式の上に候補が無い場合の候補にする
+  // ML-Studio で選んだ問題は, 推論パッケージの上に候補が無い場合の候補にする
   const { project, onProgressChange } = useStage()
-  // 開いた一式が選んだ問題の物か (一覧の行で, 一覧の絞りと同じ規則で調べる).
+  // 開いた推論パッケージが選んだ問題の物か (一覧の行で, 一覧の絞りと同じ規則で調べる).
   // 一覧を読めない間と読めなかったときは出さない (失敗でも前の値が残るので isError を見る)
   const list = useQuery({ queryKey: ['bundles'], queryFn: api.bundles, enabled: project !== null })
   const listedRow = list.isError ? undefined : list.data?.find((item) => item.id === id)
@@ -1892,14 +1892,14 @@ export function BundlePage() {
     queryKey: ['bundle-problem', id, project],
     queryFn: () => api.bundleProblem(id, project),
     enabled: !noProblem,
-    // ML-Studio で選び直す間も同じ一式の前の値を出し続ける (推論の欄を外して打ちかけを消さないため)
+    // ML-Studio で選び直す間も同じ推論パッケージの前の値を出し続ける (推論の欄を外して打ちかけを消さないため)
     placeholderData: (previous, previousQuery) =>
       previousQuery?.queryKey[1] === id ? previous : undefined,
   })
   const remove = useMutation({
     mutationFn: () => api.deleteBundle(id),
     onSuccess: () => {
-      // 消した一式は取り直さずに外し, 一覧だけを読み直す
+      // 消した推論パッケージは取り直さずに外し, 一覧だけを読み直す
       client.removeQueries({ queryKey: ['bundles', id] })
       client.removeQueries({ queryKey: ['bundle-problem', id] })
       client.invalidateQueries({ queryKey: ['bundles'], exact: true })
@@ -1980,7 +1980,7 @@ export function BundlePage() {
         <ErrorBox error={`推論パッケージを読めない: ${data.error ?? ''}`} live={false} />
       ) : (
         <div className="grid gap-4 xl:grid-cols-[1fr_22rem]">
-          {/* 実験の記録と合わない一式は, 推論の前に気付けるように上に出す */}
+          {/* 実験の記録と合わない推論パッケージは, 推論の前に気付けるように上に出す */}
           {data.description.check?.matches === false && (
             <div className="xl:col-span-2">
               <ErrorBox
@@ -2071,7 +2071,7 @@ export function BundlePage() {
                 />
               </Card>
             )}
-            {/* バージョン 3 からの項目 (バージョン 2 までの一式は前と同じ画面) */}
+            {/* バージョン 3 からの項目 (バージョン 2 までの推論パッケージは前と同じ画面) */}
             {(data.description.format_version ?? 0) >= 3 && (
               <Card title="役割と出力">
                 <OutputView description={data.description} modelLoaded={!!data.model_loaded} />
@@ -2122,7 +2122,7 @@ function UncertaintyText({ summary }: { summary: UncertaintySummary }) {
   )
 }
 
-/** 測り直した予測誤差を, 一式を作ったときの記録に戻すボタン */
+/** 測り直した予測誤差を, 推論パッケージを作ったときの記録に戻すボタン */
 function RestoreButton({ bundle }: { bundle: Bundle }) {
   const api = useApi()
   const client = useQueryClient()

@@ -7,7 +7,7 @@ ML-EDA の合成の見本から画像と領域 (領域の値が 0, 1, 2 と, 飛
 16 にそろえたバージョン 3 のデータセットを書き出し, ML-ModelControl の見本の
 定義 (unet_segmentation, point_cloud_predictor) を 2 エポックだけ学習した
 ML-Found の形の実験 (final_model.pt と run.json) を作る. 骨組みのプロジェクトの
-実験の中に推論の一式 (バージョン 4) を作ったもの (ML-Quest の骨組みの学習の
+実験の中に推論パッケージ (バージョン 4) を作ったもの (ML-Quest の骨組みの学習の
 スクリプトがするように) も並べる
 """
 
@@ -229,7 +229,7 @@ def train(
 
 def main(root: Path, project: Path) -> None:
     """
-    データセット, 定義, 実験と, 骨組みのプロジェクトの実験の一式を作る
+    データセット, 定義, 実験と, 骨組みのプロジェクトの実験の推論パッケージを作る
     関数
 
     Parameters
@@ -259,7 +259,7 @@ def main(root: Path, project: Path) -> None:
     train(specs["cloud"], cloud_batch(paths["clouds"]), "cloud",
           root / "runs" / "cloud")
 
-    # 骨組みの学習のスクリプトのように, 実験の中に推論の一式 (バージョン 4)
+    # 骨組みの学習のスクリプトのように, 実験の中に推論パッケージ (バージョン 4)
     run = project / "outputs" / "masks" / "2026-01-03" / "09-00-00"
     train(unet, mask_batch(paths["masks"]), "mask", run)
     ml_inference.make_bundle(

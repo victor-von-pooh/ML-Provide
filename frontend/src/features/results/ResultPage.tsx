@@ -109,7 +109,7 @@ import { HeldConclusion, VerdictCaution } from './ExperimentVerdict'
 import { RemeasureCard } from './RemeasureCard'
 import { RowReasonCard } from './RowReasonCard'
 
-/** 正解の列が複数の一式の結果で, 決め直しと理由の操作を隠したことの 1 文 */
+/** 正解の列が複数の推論パッケージの結果で, 決め直しと理由の操作を隠したことの 1 文 */
 const MULTI_NOTE =
   'この推論パッケージは正解の列が複数なので、何をするかの決め直し、結論の決め方、予測誤差の確認、列の重要度、行ごとの理由は使えない。'
 import { RulesEditor } from './RulesEditor'
@@ -148,7 +148,7 @@ const OWN = new Set([
 
 /** 判断ごとの件数と割合の横棒 */
 function DecisionBars({ counts }: { counts: Counts }) {
-  // 件数だけの結論 (列の出力でない一式) は判断の内訳を持たない
+  // 件数だけの結論 (列の出力でない推論パッケージ) は判断の内訳を持たない
   if (!counts.decisions || counts.decisions.length === 0) return null
   return (
     <ul aria-label="判断の内訳" className="flex flex-col gap-1.5">
@@ -282,7 +282,7 @@ function RowsTable({
   // 群分けの結果は行ごとの群と距離 (見出しと状態は日本語. 群で絞れる)
   const grouped = result.output_form === 'cluster'
   const clusterCount = result.summary?.k ?? result.grouping?.k ?? 0
-  // 群の中心から遠い行の上限を持つ一式 (バージョン 16 と 17) の結果だけ遠さで絞れる
+  // 群の中心から遠い行の上限を持つ推論パッケージ (バージョン 16 と 17) の結果だけ遠さで絞れる
   const farred = clusterFar(result) !== undefined
   const farValue = farred && far !== '' ? far === 'true' : undefined
   // 群の要約から絞る群を変えたら, ページを初めに戻す
@@ -318,7 +318,7 @@ function RowsTable({
   const manyProbabilities = probabilities.length > MAX_PROBABILITY_COLUMNS
   // 表の出力の結果は作った表 (件の番号と種の後に列の符号化の順の列)
   const table = result.output_form === 'table' && !!result.table_columns
-  // ランキングの結果は利用者と順位ごとの品物と点数 (見出しと状態は日本語. 検索の結果は問いと順位ごと
+  // ランキングの結果はユーザーと順位ごとの品物と点数 (見出しと状態は日本語. 検索の結果は問いと順位ごと
   // の写真の列のまま)
   const ranking = result.output_form === 'ranking' && !result.search
   // 見出しは日本語の名前 (設計の「画面に出す名前」. 列のキーと CSV の列名は変えない)
@@ -821,7 +821,7 @@ function RepresentativesCard({
 }
 
 /**
- * 群分けの結果の群の中心から遠い行 (バージョン 16 と 17 の一式の結果だけ). 群ごとの件数と
+ * 群分けの結果の群の中心から遠い行 (バージョン 16 と 17 の推論パッケージの結果だけ). 群ごとの件数と
  * 距離の上限, 上限の決め方と読み方
  */
 function FarCard({ result, onPick }: { result: Result; onPick: (group: number) => void }) {
@@ -991,7 +991,7 @@ export function ResultPage() {
   const client = useQueryClient()
   const { onProgressChange } = useStage()
   const result = useQuery({ queryKey: ['results', 'one', id], queryFn: () => api.result(id) })
-  // 一式を消しても結果は残るので, 一式があるときだけ一式へ戻る
+  // 推論パッケージを消しても結果は残るので, パッケージがあるときだけパッケージへ戻る
   const bundleId = result.data?.bundle_id ?? ''
   const bundle = useQuery({
     queryKey: ['bundles', bundleId],
@@ -1031,13 +1031,13 @@ export function ResultPage() {
   // (API が数えた数. 無い前の API では文の数から)
   const overall =
     data.overall_count ?? data.sentences.length - Math.min(summary?.groups?.length ?? 0, 10)
-  // 列の出力でない一式の結果は件数だけ (決め方, 意思決定, 列の重要度は使えない)
+  // 列の出力でない推論パッケージの結果は件数だけ (決め方, 意思決定, 列の重要度は使えない)
   const column = data.column_output !== false
-  // 既製のモデルの一式の結果は, 意思決定, たどり直し, 予測誤差の確認を使えない
+  // 既製のモデルの推論パッケージの結果は, 意思決定, たどり直し, 予測誤差の確認を使えない
   const readyModel = data.kind === 'ready'
   // 検索の結果は問いの写真ごとの近い写真 (数えるのは問いの数)
   const search = data.search ?? null
-  // ランキングの結果は利用者ごとの上位の品物 (数えるのは利用者の人数)
+  // ランキングの結果はユーザーごとの上位の品物 (数えるのはユーザーの人数)
   const ranking = data.output_form === 'ranking' && !search
   // 群分けの結果は行ごとの群 (結論は群の要約と学習の群の安定性)
   const grouped = data.output_form === 'cluster'
@@ -1056,17 +1056,17 @@ export function ResultPage() {
   // 頭の 3 行の要約 (判定はバックエンドが決める. 効果の結果は専門の語と表を「くわしく見る」に畳む)
   const brief = data.brief ?? null
   const form = data.artifacts?.form ?? data.output_form ?? ''
-  // 予測誤差を種類ごとに分けられる列 (回帰と予測の一式の, 予測と判断と目的の列を除いた列)
+  // 予測誤差を種類ごとに分けられる列 (回帰と予測の推論パッケージの, 予測と判断と目的の列を除いた列)
   const target = bundle.data?.description?.target
   const groups = groupColumns(data.task, data.columns ?? [], target, OWN)
   // 1 行の予測の理由 (表と時系列の, 書いた文でないファイルを 1 つ先まで予測した結果)
-  // 正解の列が複数の一式の結果は, 決め直しと理由の操作を使えない (押すとエラーになるので隠す)
+  // 正解の列が複数の推論パッケージの結果は, 決め直しと理由の操作を使えない (押すとエラーになるので隠す)
   const multi = (bundle.data?.description?.targets?.length ?? 0) > 1
-  // 段をつないだ結果は, 入力のファイルを最後の段の一式で読み直す操作 (予測誤差の確認, 列の重要度,
+  // 段をつないだ結果は, 入力のファイルを最後の段の推論パッケージで読み直す操作 (予測誤差の確認, 列の重要度,
   // 行ごとの理由) を使わない (前の段の予測でなく観測の値で計算してしまうため)
   const chain = data.chain ?? null
   const reasonable = rowReasonable(data, bundleAlive) && !multi && !chain
-  // 一式の元の実験の判定. 赤は結論を既定で出さない. 結論の先頭には, この結果の判定と
+  // 推論パッケージの元の実験の判定. 赤は結論を既定で出さない. 結論の先頭には, この結果の判定と
   // 学習の評価の判定のうち悪い方を 1 行添える
   const verdict = data.experiment_verdict ?? null
   const held = verdict?.level === 'bad' && !shown
@@ -1369,7 +1369,7 @@ export function ResultPage() {
         : column
           ? '予測と判断の表'
           : '予測の表'
-  // 行の表の項目の件数 (ランキングは利用者, 検索はクエリの写真を数える)
+  // 行の表の項目の件数 (ランキングはユーザー, 検索はクエリの写真を数える)
   const rowsTotal = (summary?.rows ?? 0).toLocaleString()
   const rowsCount = ranking
     ? `ユーザー ${rowsTotal} 人`

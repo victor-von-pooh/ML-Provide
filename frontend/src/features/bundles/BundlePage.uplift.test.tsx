@@ -5,7 +5,7 @@ import { MemoryRouter, Route, Routes } from 'react-router'
 import type { Bundle } from '../../api/types'
 import { BundlePage } from './BundlePage'
 
-// クーポンの効果の一式 (describe_bundle の値)
+// クーポンの効果の推論パッケージ (describe_bundle の値)
 const coupons = {
   id: 'u1',
   name: 'coupons',
@@ -103,7 +103,7 @@ const coupons = {
   },
 } as unknown as Bundle
 
-// 処置の列を入力の終わりに足した 1 つの予測 (S-learner) の効果の一式 (バージョン 18)
+// 処置の列を入力の終わりに足した 1 つの予測 (S-learner) の効果の推論パッケージ (バージョン 18)
 const single = {
   ...coupons,
   id: 'u2',
@@ -135,7 +135,7 @@ vi.mock('../../api/client', async () =>
   }),
 )
 
-/** 一覧から開いた一式の画面を描く */
+/** 一覧から開いた推論パッケージの画面を描く */
 function show() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   client.setQueryData(['bundles'], [shown])

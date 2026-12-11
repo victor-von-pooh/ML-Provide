@@ -231,7 +231,7 @@ MASK_CLASSES = {0: "背景", 1: "円", 2: "四角"}
 
 def write_mask_sample(place: Path, name: str, seed: int) -> Path:
     """
-    図形の領域の見本 (画像と領域のデータセット, 一式, 新しい画像) を書く
+    図形の領域の見本 (画像と領域のデータセット, 推論パッケージ, 新しい画像) を書く
     関数
 
     Parameters
@@ -281,7 +281,7 @@ def write_mask_sample(place: Path, name: str, seed: int) -> Path:
         optimizer.step()
     torch.save(model.state_dict(), place / "weights.pt")
 
-    # 一式づくり (ML-Inference) と, 学習に使っていない新しい画像
+    # 推論パッケージ作り (ML-Inference) と, 学習に使っていない新しい画像
     ml_inference.make_bundle(
         place / "bundle", spec, place / "dataset", place / "weights.pt",
         name=name
@@ -297,7 +297,7 @@ def write_mask_sample(place: Path, name: str, seed: int) -> Path:
 # 見本の名前から, データを作る関数と設定. 保存場所の番号 (sample<n>) は並び
 # の順なので, 新しい見本は最後に足す (列の見本は目的の列, タスク, 前処理,
 # 分割, 読み込みの設定, 結論の決め方の既定値. items の見本は, 作る関数が
-# データセット, 一式, 新しい画像を全て書く)
+# データセット, 推論パッケージ, 新しい画像を全て書く)
 SAMPLES: dict[str, tuple[Callable[..., Any], dict[str, Any]]] = {
     "見本: 解約の予測 (表の分類)": (churn_frame, {
         "target": "label", "task": "classification",
@@ -361,7 +361,7 @@ def write_sample(
     root: Path, name: str, number: int, seed: int
 ) -> tuple[Path, Path, Optional[Path]]:
     """
-    見本の 1 つ (学習用のデータ, 一式, 新しいデータ, 過去のデータ) を書く
+    見本の 1 つ (学習用のデータ, 推論パッケージ, 新しいデータ, 過去のデータ) を書く
     関数
 
     Parameters
@@ -378,7 +378,7 @@ def write_sample(
     Returns
     ----------
     paths: tuple[Path, Path, Optional[Path]]
-        一式のディレクトリ, 推論を試す新しいデータ (列の見本は目的の列の
+        推論パッケージのディレクトリ, 推論を試す新しいデータ (列の見本は目的の列の
         無いファイル, items の見本は画像を並べたディレクトリ), たどり直し
         を試す目的の列のある過去のデータ (学習に使っていない行. items の
         見本は None)
@@ -415,7 +415,7 @@ def write_sample(
     )
     past.to_csv(place / "past.csv", index=False)
 
-    # 前処理, 小さなモデルの学習, 一式づくり (ML-Inference の見本の一式)
+    # 前処理, 小さなモデルの学習, 推論パッケージ作り (ML-Inference の見本のパッケージ)
     recipe = {
         "target": settings["target"], "task": settings["task"],
         "steps": settings["steps"],
@@ -459,7 +459,7 @@ def sample_paths(
     place: Path, name: str
 ) -> tuple[Path, Path, Optional[Path]]:
     """
-    保存場所の見本の, 一式, 新しいデータ, 過去のデータの場所を返す関数
+    保存場所の見本の, 推論パッケージ, 新しいデータ, 過去のデータの場所を返す関数
 
     Parameters
     ----------
@@ -471,7 +471,7 @@ def sample_paths(
     Returns
     ----------
     paths: tuple[Path, Path, Optional[Path]]
-        一式のディレクトリ, 新しいデータ, 過去のデータ (items の見本は
+        推論パッケージのディレクトリ, 新しいデータ, 過去のデータ (items の見本は
         新しい画像のディレクトリと None)
     """
     paths: tuple[Path, Path, Optional[Path]] = (
@@ -497,10 +497,10 @@ def current(place: Path, name: str) -> bool:
     Returns
     ----------
     ready: bool
-        目印のファイルのバージョンと名前が今と同じで, 一式, 新しいデータ,
+        目印のファイルのバージョンと名前が今と同じで, 推論パッケージ, 新しいデータ,
         過去のデータ (items の見本は新しい画像のディレクトリ) があるか
     """
-    # 目印のファイル, 一式, 新しいデータ
+    # 目印のファイル, 推論パッケージ, 新しいデータ
     try:
         mark = yaml.safe_load(
             (place / "sample.yaml").read_text(encoding="utf-8")
@@ -522,7 +522,7 @@ def write_samples(
     root: Path, seed: int = 0
 ) -> dict[str, tuple[Path, Path, Optional[Path]]]:
     """
-    操作を試すための見本の一式を, 無いものだけ書く関数
+    操作を試すための見本の推論パッケージを, 無いものだけ書く関数
 
     Parameters
     ----------
@@ -534,7 +534,7 @@ def write_samples(
     Returns
     ----------
     samples: dict[str, tuple[Path, Path, Optional[Path]]]
-        見本の名前から, 一式のディレクトリ, 新しいデータ, 過去のデータ
+        見本の名前から, 推論パッケージのディレクトリ, 新しいデータ, 過去のデータ
         (items の見本は None)
     """
     # 同じバージョンで作り終えた見本の再利用 (目印のファイルは最後に書く)

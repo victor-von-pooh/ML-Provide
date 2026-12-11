@@ -24,7 +24,7 @@ TOKEN = "test-token"
 A = "aaaaaaaaaaaa"
 B = "bbbbbbbbbbbb"
 
-# ML-Inference のテストの方策の一式
+# ML-Inference のテストの方策パッケージ
 POLICIES = (
     Path(__file__).resolve().parents[2] / "ML-Inference" / "tests" / "policies"
 )
@@ -110,23 +110,23 @@ def make_run(
     project: Path, source: str, folder: str = "inference", day: str = "1"
 ) -> Path:
     """
-    学習のプロジェクトの出力先に, 一式を持つ実験を作る関数
+    学習のプロジェクトの出力先に, 推論パッケージを持つ実験を作る関数
 
     Parameters
     ----------
     project: Path
         学習のプロジェクト
     source: str
-        写す一式の場所
+        写す推論パッケージの場所
     folder: str
-        実験の中の一式のディレクトリの名前
+        実験の中の推論パッケージのディレクトリの名前
     day: str
         実験の日付のディレクトリの名前
 
     Returns
     ----------
     place: Path
-        写した一式の場所
+        写した推論パッケージの場所
     """
     place = project / "outputs" / "run" / day / "10-00-00" / folder
     shutil.copytree(source, place)
@@ -173,7 +173,7 @@ def write_result(
     key: str
         bundle_id (推論の結果) か policy_id (方策の結果)
     value: str
-        一式の識別子
+        推論パッケージの識別子
     extra: Optional[dict[str, Any]] = None
         記録に足す値 (要約を作る task, summary, check など)
 
@@ -219,7 +219,7 @@ def test_skip(
     client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """
-    推論が要らない問題は, 前提と一式に依らず skip になることを確かめる関数
+    推論が要らない問題は, 前提と推論パッケージに依らず skip になることを確かめる関数
 
     Parameters
     ----------
@@ -245,7 +245,7 @@ def test_blocked(
     client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """
-    学習を要し, 一式も一式を持つ実験も無いときに blocked (戻る先は学習) に
+    学習を要し, 推論パッケージも, パッケージを持つ実験も無いときに blocked (戻る先は学習) に
     なることを確かめる関数
 
     Parameters
@@ -278,7 +278,7 @@ def test_none(
     client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """
-    一式を持つ実験があり一式がまだ無い問題と, 学習を要しない問題が none に
+    推論パッケージを持つ実験がありパッケージがまだ無い問題と, 学習を要しない問題が none に
     なることを確かめる関数
 
     Parameters
@@ -294,7 +294,7 @@ def test_none(
     ----------
     None
     """
-    # 学習を要し, 実験 (推論の一式) がある問題
+    # 学習を要し, 実験 (推論パッケージ) がある問題
     added = client.post("/api/samples").json()
     project = tmp_path / "project"
     make_run(project, added[0]["path"])
@@ -308,7 +308,7 @@ def test_none(
     )
     assert body["next"]["path"] is None
 
-    # 方策の一式を持つ実験だけでも足りる前提
+    # 方策パッケージを持つ実験だけでも足りる前提
     policy_project = tmp_path / "policy-project"
     make_run(policy_project, str(POLICIES / "box"), "policy")
     save(tmp_path, B, example_problem(FORECAST_SAMPLE), policy_project)
@@ -332,7 +332,7 @@ def test_none_with_bad_experiments(
     client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """
-    推論の一式を持つ実験の判定が全て赤なら, 次の 1 手の理由で赤を伝え,
+    推論パッケージを持つ実験の判定が全て赤なら, 次の 1 手の理由で赤を伝え,
     赤でない実験が 1 つでもあれば開いたときに登録する案内にすることを確かめる
     関数
 
@@ -380,7 +380,7 @@ def test_none_with_bad_experiments(
 
 def test_stale_and_done(client: TestClient, tmp_path: Path) -> None:
     """
-    つないだ一式に問題とのずれがあれば stale, 無ければ done になる
+    つないだ推論パッケージに問題とのずれがあれば stale, 無ければ done になる
     ことと, 問題を上書きされたときも stale になることを確かめる関数
 
     Parameters
@@ -394,7 +394,7 @@ def test_stale_and_done(client: TestClient, tmp_path: Path) -> None:
     ----------
     None
     """
-    # 来店数の一式に売上の問題をつないだ目的の列のずれ (実物の ml_quest)
+    # 来店数の推論パッケージに売上の問題をつないだ目的の列のずれ (実物の ml_quest)
     added = client.post("/api/samples").json()
     visitors = next(b for b in added if "来店数" in b["name"])
     daily = next(b for b in added if "日々の売上" in b["name"])
@@ -472,7 +472,7 @@ def test_register_with_problem_enters_stale(
     client: TestClient, tmp_path: Path
 ) -> None:
     """
-    ML-Studio で選んだ問題の実験から問題の識別子を渡して登録した一式は問題に
+    ML-Studio で選んだ問題の実験から問題の識別子を渡して登録した推論パッケージは問題に
     つながり, 古さの判定に入ることを確かめる関数 (渡さなければつながず,
     判定に入らない)
 
@@ -487,7 +487,7 @@ def test_register_with_problem_enters_stale(
     ----------
     None
     """
-    # 問題の学習のプロジェクトの実験に, 目的の列がずれた一式を置く
+    # 問題の学習のプロジェクトの実験に, 目的の列がずれた推論パッケージを置く
     added = client.post("/api/samples").json()
     visitors = next(b for b in added if "来店数" in b["name"])
     project = tmp_path / "project"
@@ -645,8 +645,8 @@ def test_done_by_origin_and_policy(
     client: TestClient, tmp_path: Path
 ) -> None:
     """
-    出どころが問題の学習のプロジェクトの下の一式と, 登録の場所が出力先の
-    下の方策の一式を数えることを確かめる関数
+    出どころが問題の学習のプロジェクトの下の推論パッケージと, 登録の場所が出力先の
+    下の方策パッケージを数えることを確かめる関数
 
     Parameters
     ----------
@@ -659,7 +659,7 @@ def test_done_by_origin_and_policy(
     ----------
     None
     """
-    # 出どころだけの一式 (つないでいない)
+    # 出どころだけの推論パッケージ (つないでいない)
     added = client.post("/api/samples").json()
     project = tmp_path / "project"
     place = make_run(project, added[0]["path"])
@@ -670,7 +670,7 @@ def test_done_by_origin_and_policy(
     assert body["state"] == "none"
     assert body["next"]["path"] == f"/bundles/{origin['id']}"
 
-    # 方策の一式 (別の問題の出力先)
+    # 方策パッケージ (別の問題の出力先)
     other = tmp_path / "other"
     policy = make_run(other, str(POLICIES / "box"), "policy")
     save(tmp_path, B, example_problem(FORECAST_SAMPLE), other)
@@ -713,8 +713,8 @@ def test_done_target(
     client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """
-    一式が複数あるとき, 推論する行き先がつないだ一式を先に, 同じ組では
-    後に登録した一式になり, どれかの一式に結果があれば次の 1 手が無い
+    推論パッケージが複数あるとき, 推論する行き先がつないだパッケージを先に, 同じ組では
+    後に登録した推論パッケージになり, どれかのパッケージに結果があれば次の 1 手が無い
     ことを確かめる関数
 
     Parameters
@@ -744,12 +744,12 @@ def test_done_target(
         assert response.status_code == 201, response.text
         return str(response.json()["id"])
 
-    # 出どころだけの一式は後に登録したもの
+    # 出どころだけの推論パッケージは後に登録したもの
     first = register(runs[0])
     second = register(runs[1])
     assert get(client, A).json()["next"]["path"] == f"/bundles/{second}"
 
-    # つないだ一式が出どころの一式より先. つないだ中では後のもの
+    # つないだ推論パッケージが出どころのパッケージより先. つないだ中では後のもの
     linked = register(runs[2], A)
     register(runs[3])
     body = get(client, A).json()
@@ -757,8 +757,8 @@ def test_done_target(
     assert body["next"]["label"] == "推論する"
     assert body["next"]["path"] == f"/bundles/{linked}"
 
-    # 探す一式と並べる一式は画面のボタンの文, 説明を読めなければ推論する.
-    # 理由は一式の種類ごとの, ボタンを押す前にする欄
+    # 探す推論パッケージと並べるパッケージは画面のボタンの文, 説明を読めなければ推論する.
+    # 理由は推論パッケージの種類ごとの, ボタンを押す前にする欄
     data = "推論するデータを選んでから、「推論する」を押します。"
     fields = "推論する前に上の欄を埋めてから、「推論する」を押します。"
     cases: list[tuple[Any, str, str]] = [
@@ -1568,7 +1568,7 @@ def test_auto_register_fresh(
     assert get(client, A).json()["state"] == "done"
     assert auto(client, A).json()["created"] is False
 
-    # 新しい実験の後に古い実験を選んで登録すれば, 利用者の選択を覆さない
+    # 新しい実験の後に古い実験を選んで登録すれば, ユーザーの選択を覆さない
     middle = make_run(project, daily["path"], day="0")
     os.utime(middle / "inference.yaml", (2_000_000, 2_000_000))
     retrain("3")
@@ -1603,7 +1603,7 @@ def test_auto_register_skips(
     ----------
     None
     """
-    # 赤の実験だけなら理由を返す (登録するかは判定を見て利用者が決める)
+    # 赤の実験だけなら理由を返す (登録するかは判定を見てユーザーが決める)
     added = client.post("/api/samples").json()
     before = len(client.get("/api/bundles").json())
     project = tmp_path / "project"

@@ -37,7 +37,7 @@ function NavItem({ to, icon: Icon, label }: { to: string; icon: typeof Package; 
   )
 }
 
-/** 段階の中の知らない経路 (段階の頭の画面へのリンクを出す) */
+/** 段階の中の知らないパス (段階の頭の画面へのリンクを出す) */
 function NotFound() {
   return (
     <>

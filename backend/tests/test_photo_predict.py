@@ -20,7 +20,7 @@ Image = pytest.importorskip("PIL.Image")
 
 def image_bundle(root: Path) -> Path:
     """
-    明るい画像と暗い画像を分ける, 学習した画像の分類の一式を作る関数
+    明るい画像と暗い画像を分ける, 学習した画像の分類の推論パッケージを作る関数
 
     Parameters
     ----------
@@ -30,7 +30,7 @@ def image_bundle(root: Path) -> Path:
     Returns
     ----------
     bundle: Path
-        一式のディレクトリ
+        推論パッケージのディレクトリ
     """
     # クラスのフォルダに分けた画像と, 書き出したデータセット
     rng = np.random.default_rng(0)
@@ -51,7 +51,7 @@ def image_bundle(root: Path) -> Path:
     }
     export_dataset(load_data(root / "pets"), recipe, root / "ds")
 
-    # 平らにして全結合の 1 層で分ける, 乱数の初期値のままの重みの一式
+    # 平らにして全結合の 1 層で分ける, 乱数の初期値のままの重みの推論パッケージ
     spec = {
         "format_version": 1,
         "inputs": {"x": {"shape": [2, 3, 8, 8]}},
@@ -104,7 +104,7 @@ def predict(client: TestClient, bundle_id: str, path: Path) -> Any:  # noqa: F81
     client: TestClient
         クライアント
     bundle_id: str
-        一式の id
+        推論パッケージの id
     path: Path
         写真の場所
 
@@ -125,7 +125,7 @@ def test_photo_predict(
 ) -> None:
     """
     写真 1 枚のファイルを source に渡すと, 学習した画像の分類と既製の
-    モデルの一式で推論でき, 結果が確率の上位の種類を持つことを
+    モデルの推論パッケージで推論でき, 結果が確率の上位の種類を持つことを
     確かめる関数
 
     Parameters

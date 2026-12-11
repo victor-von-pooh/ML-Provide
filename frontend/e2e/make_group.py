@@ -1,5 +1,5 @@
 """
-画面の E2E テスト用に, 群分けの実験と, その中の群分けの一式 (バージョン 9) と,
+画面の E2E テスト用に, 群分けの実験と, その中の群分けの推論パッケージ (バージョン 9) と,
 群に割り当てる新しい行の表を作る
 
 ML-Quest のクラスタリングの骨組みの学習のスクリプトがするように, 骨組みの
@@ -8,7 +8,7 @@ ML-Quest のクラスタリングの骨組みの学習のスクリプトがす�
 学習のスクリプトが書く列の符号化と群の中心 (group_centers.json), 群の
 割り当て (group_assignments.csv), 群の安定性と群の要約
 (evaluations/group_stability.json, evaluations/group_summary.json) を置き,
-ML-Inference の make_group_bundle で実験の中に一式 (inference) を作る.
+ML-Inference の make_group_bundle で実験の中に推論パッケージ (inference) を作る.
 モデルは ML-ModelControl の同梱の対照学習の符号化器を符号化した行の幅に
 したもの. 群の中心は地域ごとの埋め込みの平均
 """
@@ -212,7 +212,7 @@ def write_group_run(run: Path, frame: pd.DataFrame) -> Path:
 
 def main(project: Path, tables: Path) -> None:
     """
-    骨組みのプロジェクトの中に群分けの実験と一式を作り, 推論に渡す表を
+    骨組みのプロジェクトの中に群分けの実験と推論パッケージを作り, 推論に渡す表を
     書く関数
 
     Parameters
@@ -226,7 +226,7 @@ def main(project: Path, tables: Path) -> None:
     ----------
     None
     """
-    # 実験と, 実験の中の一式
+    # 実験と, 実験の中の推論パッケージ
     run = project / "outputs" / "customers" / "2026-01-07" / "09-00-00"
     write_group_run(run, customer_rows())
     make_group_bundle(run / "inference", run, name="customers")

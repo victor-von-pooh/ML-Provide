@@ -17,14 +17,14 @@ from ml_provide.app import create_app
 # テストで使うトークン
 TOKEN = "test-token"
 
-# 番号の表の利用者と品物 (文字と数を混ぜ, 0 で始まる利用者も)
+# 番号の表のユーザーと品物 (文字と数を混ぜ, 0 で始まるユーザーも)
 USERS = ["u0", "u1", "007", 103]
 ITEMS = [f"i{n}" for n in range(6)]
 
 # 反応の表の列の名前 (問題の設定の rank の列)
 COLUMNS = {"user": "member", "item": "item_id", "reaction": "qty"}
 
-# 番号の表に無い利用者の理由 (ML-Inference の文)
+# 番号の表に無いユーザーの理由 (ML-Inference の文)
 UNKNOWN = ml_inference.ranking.UNKNOWN_USER
 
 
@@ -55,7 +55,7 @@ def client(tmp_path: Path) -> TestClient:
 def make_rank(root: Path, k: int = 3) -> Path:
     """
     ランキングの骨組みと同じ実験から, ML-Inference の make_rank_bundle で
-    ランキングの一式を作る関数
+    ランキングの推論パッケージを作る関数
 
     Parameters
     ----------
@@ -67,9 +67,9 @@ def make_rank(root: Path, k: int = 3) -> Path:
     Returns
     ----------
     path: Path
-        一式のディレクトリ
+        推論パッケージのディレクトリ
     """
-    # ML-ModelControl の同梱の 2 塔を利用者 4 人と品物 6 つの大きさにする
+    # ML-ModelControl の同梱の 2 塔をユーザー 4 人と品物 6 つの大きさにする
     spec = load_example("two_tower_retrieval")
     spec["inputs"]["user"]["shape"] = [4, len(USERS)]
     spec["inputs"]["item"]["shape"] = [4, len(ITEMS)]
@@ -102,14 +102,14 @@ def predict(
     client: TestClient, bundle: dict[str, Any], **body: Any
 ) -> dict[str, Any]:
     """
-    一式で推論して結果のまとめを返す関数
+    推論パッケージで推論して結果のまとめを返す関数
 
     Parameters
     ----------
     client: TestClient
         クライアント
     bundle: dict[str, Any]
-        登録した一式
+        登録した推論パッケージ
     **body: Any
         推論の欄
 
@@ -127,8 +127,8 @@ def predict(
 
 def test_rank_bundle(tmp_path: Path, client: TestClient) -> None:
     """
-    ランキングの一式を登録して書いた利用者を並べ, 利用者ごとの上位 K 件と
-    並べられない利用者の理由を返すことを確かめる関数
+    ランキングの推論パッケージを登録して書いたユーザーを並べ, ユーザーごとの上位 K 件と
+    並べられないユーザーの理由を返すことを確かめる関数
 
     Parameters
     ----------
@@ -141,7 +141,7 @@ def test_rank_bundle(tmp_path: Path, client: TestClient) -> None:
     ----------
     None
     """
-    # 説明はバージョン 8 のランキングの一式で, 件数の既定と反応の表の列を持つ
+    # 説明はバージョン 8 のランキングの推論パッケージで, 件数の既定と反応の表の列を持つ
     bundle = register(client, make_rank(tmp_path))
     description = bundle["description"]
     assert description["format_version"] == 8
@@ -160,7 +160,7 @@ def test_rank_bundle(tmp_path: Path, client: TestClient) -> None:
                      "error": None, "hint": None, "hint_note": None,
                      "hint_project": False}
 
-    # 書いた利用者 (空の行は除く. 数の利用者も文字で引く) を既定の件数で
+    # 書いたユーザー (空の行は除く. 数のユーザーも文字で引く) を既定の件数で
     result = predict(client, bundle, users=["u0", "", "007", "103", "nobody"])
     assert result["output_form"] == "ranking"
     assert result["column_output"] is False
@@ -174,11 +174,11 @@ def test_rank_bundle(tmp_path: Path, client: TestClient) -> None:
         "k": 3, "excluded": False, "columns": COLUMNS, "seen": None,
         "truth": None, "metrics": None,
     }
-    # 0 で始まる利用者と, 並べられない利用者の欠けた順位の型を残すバージョン 3
+    # 0 で始まるユーザーと, 並べられないユーザーの欠けた順位の型を残すバージョン 3
     assert result["format_version"] == 3
     assert result["artifacts"] is None
 
-    # 利用者と順位ごとの行 (0 で始まる利用者は文字のまま, 順位は整数)
+    # ユーザーと順位ごとの行 (0 で始まるユーザーは文字のまま, 順位は整数)
     rows = client.get(f"/api/results/{result['id']}/rows").json()
     assert rows["total"] == 10
     assert rows["columns"][:7] == [
@@ -196,13 +196,13 @@ def test_rank_bundle(tmp_path: Path, client: TestClient) -> None:
     assert table[9]["reason"] == UNKNOWN
     assert table[9]["rank"] is None and table[9]["item"] is None
 
-    # 一式の点数と同じ (ML-Inference の predict と同じ並び)
+    # 推論パッケージの点数と同じ (ML-Inference の predict と同じ並び)
     expected = ml_inference.predict(
         Path(bundle["path"]), ["u0", "007", "103", "nobody"]
     )
     assert [row["item"] for row in table[:9]] == expected["item"][:9].tolist()
 
-    # 読み直しても利用者ごとの数え方のまま
+    # 読み直してもユーザーごとの数え方のまま
     reloaded = client.get(f"/api/results/{result['id']}").json()
     assert reloaded["summary"] == result["summary"]
     assert reloaded["ranking"] == result["ranking"]
@@ -220,7 +220,7 @@ def test_rank_bundle(tmp_path: Path, client: TestClient) -> None:
 
 def test_rank_files_and_metrics(tmp_path: Path, client: TestClient) -> None:
     """
-    利用者の表のファイルを, 件数を変え, 前に反応した品物を除いて並べ,
+    ユーザーの表のファイルを, 件数を変え, 前に反応した品物を除いて並べ,
     正解の反応の表から Recall@K と NDCG を数えることを確かめる関数
 
     Parameters
@@ -234,7 +234,7 @@ def test_rank_files_and_metrics(tmp_path: Path, client: TestClient) -> None:
     ----------
     None
     """
-    # 利用者の表と, 前の反応 (qty が 0 の行は反応でない) と後の反応
+    # ユーザーの表と, 前の反応 (qty が 0 の行は反応でない) と後の反応
     path = make_rank(tmp_path)
     bundle = register(client, path)
     users = tmp_path / "members.csv"
@@ -290,7 +290,7 @@ def test_rank_files_and_metrics(tmp_path: Path, client: TestClient) -> None:
 
 def test_rank_refusals(tmp_path: Path, client: TestClient) -> None:
     """
-    ランキングの一式と他の一式の, 渡せない欄の組を理由付きで断ることを
+    ランキングの推論パッケージと他のパッケージの, 渡せない欄の組を理由付きで断ることを
     確かめる関数
 
     Parameters
@@ -342,7 +342,7 @@ def test_rank_refusals(tmp_path: Path, client: TestClient) -> None:
     assert response.status_code == 400
     assert "item_id" in response.json()["detail"]
 
-    # ランキングの欄は他の一式に渡せない
+    # ランキングの欄は他の推論パッケージに渡せない
     paths = write_unlabeled(tmp_path / "data")
     other = register(client, make_v3(
         tmp_path, paths, "embed", head_spec(5), form="vector", role="group"
@@ -361,7 +361,7 @@ def test_rank_formats_and_limits(
 ) -> None:
     """
     TSV と Parquet の表を読み, 正解の反応だけ (前の反応なし) で数え, 前の
-    反応を除くと残らない利用者を理由付きで飛ばし, 行の上限で断ることを
+    反応を除くと残らないユーザーを理由付きで飛ばし, 行の上限で断ることを
     確かめる関数
 
     Parameters
@@ -377,7 +377,7 @@ def test_rank_formats_and_limits(
     ----------
     None
     """
-    # TSV の利用者 (0 で始まる値も文字のまま) と Parquet の正解の反応
+    # TSV のユーザー (0 で始まる値も文字のまま) と Parquet の正解の反応
     path = make_rank(tmp_path)
     bundle = register(client, path)
     users = tmp_path / "members.tsv"
@@ -398,7 +398,7 @@ def test_rank_formats_and_limits(
     rows = client.get(f"/api/results/{result['id']}/rows").json()["rows"]
     assert [row["user"] for row in rows] == ["007"] * 3 + ["u1"] * 3
 
-    # 全ての品物に反応した利用者は, 除くと残らないので理由付きで飛ばす
+    # 全ての品物に反応したユーザーは, 除くと残らないので理由付きで飛ばす
     seen = tmp_path / "seen.parquet"
     pd.DataFrame({"member": ["u0"] * len(ITEMS), "item_id": ITEMS,
                   "qty": [1] * len(ITEMS)}).to_parquet(seen)
@@ -409,7 +409,7 @@ def test_rank_formats_and_limits(
     assert rows[0]["reason"] == ml_inference.ranking.NOTHING_LEFT
     assert [row["user"] for row in rows[1:]] == ["u1"] * 3
 
-    # 書く表の行 (利用者の数 × 件数) と, 前の反応と正解の反応の表の行の上限
+    # 書く表の行 (ユーザーの数 × 件数) と, 前の反応と正解の反応の表の行の上限
     url = f"/api/bundles/{bundle['id']}/predict"
     monkeypatch.setattr(api_module, "MAX_RANK_ROWS", 5)
     response = client.post(url, json={"users": ["u0", "u1"], "k": 3})

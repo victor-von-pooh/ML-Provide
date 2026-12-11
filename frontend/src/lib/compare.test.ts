@@ -140,7 +140,7 @@ describe('結果どうしの比べ', () => {
   })
 })
 
-// 同じ群分けの一式の 2 つの結果 (結果 2 は群 0 が増え, 群 2 に行が無い)
+// 同じ群分けの推論パッケージの 2 つの結果 (結果 2 は群 0 が増え, 群 2 に行が無い)
 const learned = [
   { group: 0, rows: 50, share: 0.5, stability: 0.9, spend: 10, region: 'north (80 %)' },
   { group: 1, rows: 30, share: 0.3, stability: 0.8, spend: 20, region: 'south (70 %)' },

@@ -22,7 +22,7 @@ TOKEN = "test-token"
 
 def load_maker() -> ModuleType:
     """
-    画面の E2E テストが使う, 効果の見積もりの実験と一式を作るスクリプトを
+    画面の E2E テストが使う, 効果の見積もりの実験と推論パッケージを作るスクリプトを
     読む関数
 
     Parameters
@@ -71,7 +71,7 @@ def client(tmp_path: Path) -> TestClient:
 @pytest.fixture(scope="module")
 def uplift_files(tmp_path_factory: pytest.TempPathFactory) -> Path:
     """
-    効果の一式と, 効果を見積もる新しい顧客の表を作る関数
+    効果の推論パッケージと, 効果を見積もる新しい顧客の表を作る関数
 
     Parameters
     ----------
@@ -81,7 +81,7 @@ def uplift_files(tmp_path_factory: pytest.TempPathFactory) -> Path:
     Returns
     ----------
     work: Path
-        bundle (一式), customers.csv (前処理の後に欠ける行を 1 つ含む
+        bundle (推論パッケージ), customers.csv (前処理の後に欠ける行を 1 つ含む
         40 行), trial.csv (処置と結果の列を持つ 120 行) を持つディレクトリ
     """
     # 学習は数秒かかるので, このファイルのテストで 1 度だけ
@@ -93,7 +93,7 @@ def uplift_files(tmp_path_factory: pytest.TempPathFactory) -> Path:
 
 def test_uplift_bundle(client: TestClient, uplift_files: Path) -> None:
     """
-    効果の一式を登録して推論し, 効果の結論と配る判断と Qini の曲線を残し,
+    効果の推論パッケージを登録して推論し, 効果の結論と配る判断と Qini の曲線を残し,
     配る行を効果の高い順に読めることを確かめる関数
 
     Parameters
@@ -101,13 +101,13 @@ def test_uplift_bundle(client: TestClient, uplift_files: Path) -> None:
     client: TestClient
         クライアント
     uplift_files: Path
-        一式と新しい顧客の表を持つディレクトリ
+        推論パッケージと新しい顧客の表を持つディレクトリ
 
     Returns
     ----------
     None
     """
-    # バージョン 12 の一式の登録. 説明の効果の欄と, 読まない問題の設定
+    # バージョン 12 の推論パッケージの登録. 説明の効果の欄と, 読まない問題の設定
     bundle = register(client, uplift_files / "bundle")
     description = bundle["description"]
     assert (description["kind"], description["format_version"]) == (
@@ -174,7 +174,7 @@ def test_uplift_bundle(client: TestClient, uplift_files: Path) -> None:
     again = client.get(f"/api/results/{result['id']}").json()
     assert again["uplift"] == result["uplift"]
 
-    # 一式の Qini の曲線の値のままのコピー
+    # 推論パッケージの Qini の曲線の値のままのコピー
     found = ml_inference.describe_bundle(
         ml_inference.load_bundle(uplift_files / "bundle")
     )["uplift"]
@@ -221,7 +221,7 @@ def test_uplift_problem_decision(
     client: TestClient, uplift_files: Path, tmp_path: Path
 ) -> None:
     """
-    効果の一式に問題の設定をつなぐと, 配る判断を推論の欄の既定にし,
+    効果の推論パッケージに問題の設定をつなぐと, 配る判断を推論の欄の既定にし,
     問題の設定を直せば次に読んだときから直した値になることと, 配る判断の
     無い問題の設定は使わないことを確かめる関数
 
@@ -230,7 +230,7 @@ def test_uplift_problem_decision(
     client: TestClient
         クライアント
     uplift_files: Path
-        一式と新しい顧客の表を持つディレクトリ
+        推論パッケージと新しい顧客の表を持つディレクトリ
     tmp_path: Path
         一時ディレクトリ
 
@@ -249,7 +249,7 @@ def test_uplift_problem_decision(
     assert view["decision"] == {"type": "treat", "budget": 100}
     assert view["handled"] is False and view["issues"] == []
     assert view["text"].startswith("意思決定: ")
-    # 列の予測でないので, ガードレール指標は数えず確かめるのは利用者
+    # 列の予測でないので, ガードレール指標は数えず確かめるのはユーザー
     assert "配ったクーポンの数" in view["guard_note"]
     assert "この指標はユーザーが確認します" in view["guard_note"]
 
@@ -279,7 +279,7 @@ def test_uplift_measured(client: TestClient, uplift_files: Path) -> None:
     client: TestClient
         クライアント
     uplift_files: Path
-        一式と試験の記録を持つディレクトリ
+        推論パッケージと試験の記録を持つディレクトリ
 
     Returns
     ----------
@@ -300,7 +300,7 @@ def test_uplift_measured(client: TestClient, uplift_files: Path) -> None:
 
 def test_uplift_refusals(client: TestClient, uplift_files: Path) -> None:
     """
-    効果の一式に, 配る判断でない意思決定, 結論の決め方, 何段も先の予測,
+    効果の推論パッケージに, 配る判断でない意思決定, 結論の決め方, 何段も先の予測,
     ランキングの欄を渡すと断り, 列の出力と異常の度合いだけの機能も断ることを
     確かめる関数
 
@@ -309,7 +309,7 @@ def test_uplift_refusals(client: TestClient, uplift_files: Path) -> None:
     client: TestClient
         クライアント
     uplift_files: Path
-        一式と新しい顧客の表を持つディレクトリ
+        推論パッケージと新しい顧客の表を持つディレクトリ
 
     Returns
     ----------
@@ -381,7 +381,7 @@ def test_treated_only_uplift(client: TestClient) -> None:
     ----------
     None
     """
-    # 見本の分類の一式の結果
+    # 見本の分類の推論パッケージの結果
     first = client.post("/api/samples").json()[0]
     other = client.post(
         f"/api/bundles/{first['id']}/predict",
@@ -395,7 +395,7 @@ def test_treated_only_uplift(client: TestClient) -> None:
 @pytest.fixture(scope="module")
 def single_files(tmp_path_factory: pytest.TempPathFactory) -> Path:
     """
-    処置の列を入力の終わりに足した 1 つの予測 (s_learner) の効果の一式と,
+    処置の列を入力の終わりに足した 1 つの予測 (s_learner) の効果の推論パッケージと,
     効果を見積もる新しい顧客の表を作る関数
 
     Parameters
@@ -406,7 +406,7 @@ def single_files(tmp_path_factory: pytest.TempPathFactory) -> Path:
     Returns
     ----------
     work: Path
-        experiment (実験), bundle (バージョン 18 の一式), customers.csv,
+        experiment (実験), bundle (バージョン 18 の推論パッケージ), customers.csv,
         trial.csv を持つディレクトリ
     """
     # 学習は数秒かかるので, このファイルのテストで 1 度だけ
@@ -418,7 +418,7 @@ def single_files(tmp_path_factory: pytest.TempPathFactory) -> Path:
 
 def test_s_learner_bundle(client: TestClient, single_files: Path) -> None:
     """
-    S-learner の効果の一式 (バージョン 18) を登録して推論し, 効果の上位から配る
+    S-learner の効果の推論パッケージ (バージョン 18) を登録して推論し, 効果の上位から配る
     結論と, 結果に写す効果の決め方を確かめる関数
 
     Parameters
@@ -426,13 +426,13 @@ def test_s_learner_bundle(client: TestClient, single_files: Path) -> None:
     client: TestClient
         クライアント
     single_files: Path
-        一式と新しい顧客の表を持つディレクトリ
+        推論パッケージと新しい顧客の表を持つディレクトリ
 
     Returns
     ----------
     None
     """
-    # バージョン 18 の一式の登録. 入力は見積もりに使う列と処置の列, 出力は 1 つ
+    # バージョン 18 の推論パッケージの登録. 入力は見積もりに使う列と処置の列, 出力は 1 つ
     bundle = register(client, single_files / "bundle")
     description = bundle["description"]
     assert (description["kind"], description["format_version"]) == (
@@ -490,7 +490,7 @@ def test_s_learner_experiment(
     tmp_path: Path, single_files: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """
-    学習の実験の中に作った S-learner の効果の一式も実験の一覧に出て,
+    学習の実験の中に作った S-learner の効果の推論パッケージも実験の一覧に出て,
     一覧から登録できることを確かめる関数
 
     Parameters
@@ -498,7 +498,7 @@ def test_s_learner_experiment(
     tmp_path: Path
         一時ディレクトリ
     single_files: Path
-        一式を持つディレクトリ
+        推論パッケージを持つディレクトリ
     monkeypatch: pytest.MonkeyPatch
         ML-Pathfinder の保存場所の差し替え
 
@@ -506,7 +506,7 @@ def test_s_learner_experiment(
     ----------
     None
     """
-    # 記録したプロジェクトの実験の中の, バージョン 18 の一式 (inference)
+    # 記録したプロジェクトの実験の中の, バージョン 18 の推論パッケージ (inference)
     project = tmp_path / "project"
     run = project / "outputs" / "coupons" / "2026-01-02" / "09-00-00"
     shutil.copytree(single_files / "bundle", run / "inference")
@@ -522,7 +522,7 @@ def test_s_learner_experiment(
     )
     client = TestClient(app, headers={"x-provide-token": TOKEN})
 
-    # 一覧に出て, 場所で登録すると S-learner の効果の一式
+    # 一覧に出て, 場所で登録すると S-learner の効果の推論パッケージ
     rows = client.get("/api/experiments").json()["experiments"]
     assert [row["experiment"] for row in rows] == [
         "coupons/2026-01-02/09-00-00"

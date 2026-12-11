@@ -24,15 +24,15 @@ READ_ERRORS = (OSError, ValueError, TypeError, AttributeError,
                yaml.YAMLError)
 
 
-# 出力先から一式までのディレクトリの数の上限 (<名前>/<日付>/<時刻>/
+# 出力先から推論パッケージまでのディレクトリの数の上限 (<名前>/<日付>/<時刻>/
 # inference が 4. 少し深い置き方も拾う)
 RUN_DEPTH = 5
 
 # 一覧に出す実験の数の上限 (大きなディレクトリで止まらないように)
 MAX_EXPERIMENTS = 500
 
-# 学習の実験の中の一式のディレクトリと, 一式を見分けるファイルの名前
-# (骨組みの学習のスクリプト. 推論の一式と方策の一式)
+# 学習の実験の中の推論パッケージのディレクトリと, パッケージを見分けるファイルの名前
+# (骨組みの学習のスクリプト. 推論パッケージと方策パッケージ)
 BUNDLE_DIR = "inference"
 BUNDLE_FILE = "inference.yaml"
 POLICY_DIR = "policy"
@@ -152,17 +152,17 @@ def origin_ids(
     entry: dict[str, Any], projects: list[dict[str, Any]]
 ) -> list[str]:
     """
-    一式の出どころ (登録の場所, 写した元, 作った重みの実験) が, 問題の
+    推論パッケージの出どころ (登録の場所, 写した元, 作った重みの実験) が, 問題の
     設定に記録したプロジェクトの出力先の下なら, そのプロジェクトを記録
     した問題の設定の識別子を返す関数
 
-    実験の一覧の絞りと同じ規則 (行の problem_ids) で, 一式の一覧を ML-Studio で
+    実験の一覧の絞りと同じ規則 (行の problem_ids) で, 推論パッケージの一覧を ML-Studio で
     選んだ問題で絞るため
 
     Parameters
     ----------
     entry: dict[str, Any]
-        一式の登録
+        推論パッケージの登録
     projects: list[dict[str, Any]]
         known_projects の並び
 
@@ -198,7 +198,7 @@ def project_bundles(
     marker: str = BUNDLE_FILE
 ) -> list[Path]:
     """
-    プロジェクトの実験の出力先から, 一式を持つ実験を探す関数
+    プロジェクトの実験の出力先から, 推論パッケージを持つ実験を探す関数
 
     Parameters
     ----------
@@ -207,19 +207,19 @@ def project_bundles(
     limit: int
         探す数の上限
     folder: str = BUNDLE_DIR
-        実験の中の一式のディレクトリの名前
+        実験の中の推論パッケージのディレクトリの名前
     marker: str = BUNDLE_FILE
-        一式を見分けるファイルの名前
+        推論パッケージを見分けるファイルの名前
 
     Returns
     ----------
     bundles: list[Path]
-        一式のディレクトリ (marker を持つ folder. 既定は inference.yaml を
+        推論パッケージのディレクトリ (marker を持つ folder. 既定は inference.yaml を
         持つ inference)
     """
     # 出力先の下を決まった深さまで, 名前の新しい順 (日付と時刻の
     # ディレクトリ) に. 上限で打ち切っても新しい実験が残るように. リンク
-    # はたどらず, リンクの一式も拾わない
+    # はたどらず, リンクの推論パッケージも拾わない
     bundles: list[Path] = []
     root = project / OUTPUTS
     if not root.is_dir():
@@ -228,7 +228,7 @@ def project_bundles(
         place = Path(current)
         depth = len(place.relative_to(root).parts)
         bundle = place / folder
-        # 一式と判定した所だけ下りない (実験の名前が folder と同じでも
+        # 推論パッケージと判定した所だけ下りない (実験の名前が folder と同じでも
         # 下りられるように)
         skip = ""
         if folder in dirs and not bundle.is_symlink() and (
@@ -252,18 +252,18 @@ def experiment_row(
     marker: str = BUNDLE_FILE, key: str = "bundle_id"
 ) -> dict[str, Any]:
     """
-    一覧の 1 行 (実験の一式) を作る関数
+    一覧の 1 行 (実験の推論パッケージ) を作る関数
 
     Parameters
     ----------
     bundle: Path
-        一式のディレクトリ
+        推論パッケージのディレクトリ
     project: dict[str, Any]
         プロジェクトの記録 (known_projects の 1 つ)
     registered: dict[str, str]
-        登録した一式の場所 (と写した元の場所) から id
+        登録した推論パッケージの場所 (と写した元の場所) から id
     marker: str = BUNDLE_FILE
-        一式を見分けるファイルの名前 (更新の時刻を読む)
+        推論パッケージを見分けるファイルの名前 (更新の時刻を読む)
     key: str = "bundle_id"
         登録済みの id の項目の名前
 
@@ -272,7 +272,7 @@ def experiment_row(
     row: dict[str, Any]
         path, project, problem, problem_ids (プロジェクトを記録した問題
         の設定の識別子), problems (識別子ごとの名前), experiment (出力先からの実験の場所), modified
-        (一式の更新の時刻), key (登録済みならその id)
+        (推論パッケージの更新の時刻), key (登録済みならその id)
     """
     # 実験の場所は出力先からの相対 (名前/日付/時刻)
     resolved = bundle.resolve()
@@ -297,18 +297,18 @@ def collect_rows(
     marker: str, key: str, problem: Optional[str] = None
 ) -> dict[str, Any]:
     """
-    問題の設定に記録したプロジェクトの, 一式を持つ実験の一覧を作る関数
+    問題の設定に記録したプロジェクトの, 推論パッケージを持つ実験の一覧を作る関数
 
     Parameters
     ----------
     problems_dir: Path
         ML-Pathfinder の問題の設定の保存場所
     registered: dict[str, str]
-        登録した一式の場所から id
+        登録した推論パッケージの場所から id
     folder: str
-        実験の中の一式のディレクトリの名前
+        実験の中の推論パッケージのディレクトリの名前
     marker: str
-        一式を見分けるファイルの名前
+        推論パッケージを見分けるファイルの名前
     key: str
         登録済みの id の項目の名前
     problem: Optional[str] = None
@@ -319,7 +319,7 @@ def collect_rows(
     ----------
     listing: dict[str, Any]
         problems (探した問題の設定の保存場所), projects (見たプロジェクトの
-        数), experiments (新しい順の行. 推論の一式の行は結果の良し悪しの
+        数), experiments (新しい順の行. 推論パッケージの行は結果の良し悪しの
         判定 verdict も), truncated (上限で打ち切ったか)
     """
     # プロジェクトごとの実験 (読めなくなったものは飛ばす)
@@ -350,7 +350,7 @@ def collect_rows(
                 )
             except (OSError, ValueError):
                 continue
-            # 推論の一式の実験には結果の良し悪しの判定を添える (方策の
+            # 推論パッケージの実験には結果の良し悪しの判定を添える (方策の
             # 骨組みは判定の数を書かない)
             # (判定は補助の情報なので, どんなエラーでも一覧と進みは止めず,
             # 警告のログだけに残す)
@@ -374,7 +374,7 @@ def list_experiments(
     request: Request, project: Optional[str] = None
 ) -> dict[str, Any]:
     """
-    問題の設定に記録したプロジェクトの, 推論の一式を持つ実験の一覧を返す
+    問題の設定に記録したプロジェクトの, 推論パッケージを持つ実験の一覧を返す
     関数
 
     Parameters
@@ -392,7 +392,7 @@ def list_experiments(
         数), experiments (新しい順の行. bundle_id と結果の良し悪しの判定
         verdict), truncated (上限で打ち切ったか)
     """
-    # 登録済みの一式は, 場所と写した元の場所の両方で見分ける
+    # 登録済みの推論パッケージは, 場所と写した元の場所の両方で見分ける
     registered: dict[str, str] = {}
     for entry in get_store(request).read():
         for key in ("path", "copied_from"):
@@ -416,7 +416,7 @@ def experiment_verdict(path: str) -> dict[str, Any]:
     Parameters
     ----------
     path: str
-        一式のディレクトリか, 実験のディレクトリか重みのファイル
+        推論パッケージのディレクトリか, 実験のディレクトリか重みのファイル
 
     Returns
     ----------
@@ -433,7 +433,7 @@ def list_policy_experiments(
     request: Request, project: Optional[str] = None
 ) -> dict[str, Any]:
     """
-    問題の設定に記録したプロジェクトの, 方策の一式 (policy.json を持つ
+    問題の設定に記録したプロジェクトの, 方策パッケージ (policy.json を持つ
     policy) を持つ実験の一覧を返す関数
 
     Parameters
@@ -451,7 +451,7 @@ def list_policy_experiments(
         数), experiments (新しい順の行. policy_id), truncated (上限で
         打ち切ったか)
     """
-    # 登録済みの方策の一式は場所で見分ける
+    # 登録済みの方策パッケージは場所で見分ける
     registered = {
         str(entry["path"]): str(entry["id"])
         for entry in read_policies(get_store(request))
@@ -478,7 +478,7 @@ def row_time(row: dict[str, Any]) -> datetime:
     Returns
     ----------
     stamp: datetime
-        一式の更新の時刻 (タイムゾーン付き)
+        推論パッケージの更新の時刻 (タイムゾーン付き)
     """
     # 時差の違う行も時刻で比べる
     stamp = datetime.fromisoformat(str(row["modified"]))

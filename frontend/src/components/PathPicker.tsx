@@ -7,7 +7,7 @@ import { useApi } from '../api/client'
 import { formatBytes } from '../lib/format'
 import { Button, Dialog, ErrorBox, Spinner } from './common'
 
-/** 手元のファイルかディレクトリを選ぶダイアログ (推論の一式のディレクトリには目印) */
+/** 手元のファイルかディレクトリを選ぶダイアログ (推論パッケージのディレクトリには目印) */
 export function PathPicker({
   title,
   description,

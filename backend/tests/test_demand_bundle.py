@@ -11,13 +11,13 @@ from ml_provide.app import create_app
 # テストで使うトークン
 TOKEN = "test-token"
 
-# 見本の一式の学んだ水準 (ML-Inference のテストの見本)
+# 見本の推論パッケージの学んだ水準 (ML-Inference のテストの見本)
 LEVELS = [0.1, 0.25, 0.5, 0.75, 0.9]
 
 
 def load_maker() -> ModuleType:
     """
-    画面の E2E テストが使う, 需要の予測と発注の実験と一式を作る
+    画面の E2E テストが使う, 需要の予測と発注の実験と推論パッケージを作る
     スクリプトを読む関数
 
     Parameters
@@ -27,10 +27,10 @@ def load_maker() -> ModuleType:
     Returns
     ----------
     module: ModuleType
-        frontend/e2e/make_demand.py (骨組みと同じ形の見本から一式を作る
+        frontend/e2e/make_demand.py (骨組みと同じ形の見本から推論パッケージを作る
         関数を持つ)
     """
-    # 一式と新しい記録の表の作り方を 2 か所に持たないための, 同じスクリプト
+    # 推論パッケージと新しい記録の表の作り方を 2 か所に持たないための, 同じスクリプト
     path = Path(__file__).parents[2] / "frontend" / "e2e" / "make_demand.py"
     spec = importlib.util.spec_from_file_location("make_demand", path)
     assert spec is not None and spec.loader is not None
@@ -67,7 +67,7 @@ def client(tmp_path: Path) -> TestClient:
 @pytest.fixture(scope="module")
 def demand_files(tmp_path_factory: pytest.TempPathFactory) -> Path:
     """
-    需要の一式と, 発注の数を決める新しい日ごとの記録の表を作る関数
+    需要の推論パッケージと, 発注の数を決める新しい日ごとの記録の表を作る関数
 
     Parameters
     ----------
@@ -77,7 +77,7 @@ def demand_files(tmp_path_factory: pytest.TempPathFactory) -> Path:
     Returns
     ----------
     work: Path
-        bundle (一式), daily.csv (在庫の数の読めない商品を 1 つ含む 5 商品
+        bundle (推論パッケージ), daily.csv (在庫の数の読めない商品を 1 つ含む 5 商品
         の記録) を持つディレクトリ
     """
     # このファイルのテストで 1 度だけ
@@ -114,7 +114,7 @@ def order_of(
 
 def test_demand_bundle(client: TestClient, demand_files: Path) -> None:
     """
-    需要の一式を登録して推論し, 需要の結論と発注の判断と分位点の要約を
+    需要の推論パッケージを登録して推論し, 需要の結論と発注の判断と分位点の要約を
     残し, 発注の数を大きい順に読め, 損と上限を変えると発注の数が変わる
     ことを確かめる関数
 
@@ -123,13 +123,13 @@ def test_demand_bundle(client: TestClient, demand_files: Path) -> None:
     client: TestClient
         クライアント
     demand_files: Path
-        一式と新しい記録の表を持つディレクトリ
+        推論パッケージと新しい記録の表を持つディレクトリ
 
     Returns
     ----------
     None
     """
-    # バージョン 14 の一式の登録. 説明の需要の欄と, 読まない問題の設定
+    # バージョン 14 の推論パッケージの登録. 説明の需要の欄と, 読まない問題の設定
     bundle = register(client, demand_files / "bundle")
     description = bundle["description"]
     assert (description["kind"], description["format_version"]) == (
@@ -264,7 +264,7 @@ def test_demand_bundle(client: TestClient, demand_files: Path) -> None:
 
 def test_demand_refusals(client: TestClient, demand_files: Path) -> None:
     """
-    需要の一式に, 発注の判断でない意思決定, 形の違う損と上限, 結論の
+    需要の推論パッケージに, 発注の判断でない意思決定, 形の違う損と上限, 結論の
     決め方, 何段も先の予測, ランキングの欄を渡すと断り, 列の出力と異常の
     度合いと値段だけの機能も断ることを確かめる関数
 
@@ -273,7 +273,7 @@ def test_demand_refusals(client: TestClient, demand_files: Path) -> None:
     client: TestClient
         クライアント
     demand_files: Path
-        一式と新しい記録の表を持つディレクトリ
+        推論パッケージと新しい記録の表を持つディレクトリ
 
     Returns
     ----------
@@ -332,7 +332,7 @@ def test_orders_only_demand(client: TestClient) -> None:
     ----------
     None
     """
-    # 見本の分類の一式の結果
+    # 見本の分類の推論パッケージの結果
     first = client.post("/api/samples").json()[0]
     other = client.post(
         f"/api/bundles/{first['id']}/predict",

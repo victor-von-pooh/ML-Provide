@@ -208,7 +208,7 @@ def test_aligned_unchanged() -> None:
 
 def test_experiment_of(tmp_path: Path) -> None:
     """
-    一式の場所から元の実験をたどる規則を確かめる関数
+    推論パッケージの場所から元の実験をたどる規則を確かめる関数
 
     Parameters
     ----------
@@ -242,14 +242,14 @@ def test_experiment_of(tmp_path: Path) -> None:
 
 def predict(api: TestClient, bundle_id: str, csv: Path) -> dict[str, Any]:
     """
-    一式で推論した結果を返す関数
+    推論パッケージで推論した結果を返す関数
 
     Parameters
     ----------
     api: TestClient
         クライアント
     bundle_id: str
-        一式の id
+        推論パッケージの id
     csv: Path
         推論する表
 
@@ -271,7 +271,7 @@ def test_result_verdict_made(
     tmp_path: Path, client: TestClient  # noqa: F811
 ) -> None:
     """
-    学習の結果から作った一式の結果が, 重みの実験の判定と, それにそろえた
+    学習の結果から作った推論パッケージの結果が, 重みの実験の判定と, それにそろえた
     要約を持つことを確かめる関数
 
     Parameters
@@ -329,8 +329,8 @@ def test_result_verdict_registered(
     tmp_path: Path, client: TestClient  # noqa: F811
 ) -> None:
     """
-    実験の中の一式を場所で登録した結果が実験の判定を持ち, 一式を消しても
-    推論したときの一式の場所でたどることを確かめる関数
+    実験の中の推論パッケージを場所で登録した結果が実験の判定を持ち, パッケージを消しても
+    推論したときの推論パッケージの場所でたどることを確かめる関数
 
     Parameters
     ----------
@@ -343,13 +343,13 @@ def test_result_verdict_registered(
     ----------
     None
     """
-    # 保存場所で作った一式 (実験の外) の結果は, たどれない灰
+    # 保存場所で作った推論パッケージ (実験の外) の結果は, たどれない灰
     paths = write_project(tmp_path / "project")
     made = create(client, paths)
     loose = predict(client, made["id"], paths["csv"])
     assert loose["experiment_verdict"]["reason"] == NOT_TRACED
 
-    # 赤の実験の中に写した一式を場所で登録する
+    # 赤の実験の中に写した推論パッケージを場所で登録する
     run = tmp_path / "outputs" / "sales" / "2026-01-01" / "09-00-00"
     shutil.copytree(made["path"], run / "inference")
     write_evaluation(run, "trivial_test", [BAD_ROW])
@@ -361,7 +361,7 @@ def test_result_verdict_registered(
     result = predict(client, entry["id"], paths["csv"])
     assert result["experiment_verdict"]["level"] == "bad"
 
-    # 一式を消しても, 結果は推論したときの一式の場所で赤のまま
+    # 推論パッケージを消しても, 結果は推論したときのパッケージの場所で赤のまま
     assert client.delete(f"/api/bundles/{entry['id']}").status_code == 204
     one = client.get(f"/api/results/{result['id']}").json()
     assert one["experiment_verdict"]["level"] == "bad"
@@ -411,7 +411,7 @@ def test_place_verdict(
     monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """
-    場所で登録する一式と, 学習の結果から作るときの実験か重みの場所から,
+    場所で登録する推論パッケージと, 学習の結果から作るときの実験か重みの場所から,
     元の実験の判定を返すことを確かめる関数
 
     Parameters

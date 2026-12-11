@@ -62,7 +62,7 @@ PY
 
 # ML-Pathfinder の保存場所の問題の設定と, そこから書き出した骨組みのプロジェクト.
 # 実験 (outputs/<名前>/<日付>/<時刻>) は, 学習のスクリプトのように問題の設定のコピーと
-# 推論の一式 (inference. 日々の売上の見本) を持つ. コピーは元の場所 (origin) を持つ
+# 推論パッケージ (inference. 日々の売上の見本) を持つ. コピーは元の場所 (origin) を持つ
 uv run python - "$WORK" <<'PY'
 import json
 import shutil
@@ -99,7 +99,7 @@ shutil.copytree(bundle, red / "inference")
     "epoch": 2, "created_at": "2026-01-01T09:00:00+09:00",
 }, ensure_ascii=False), encoding="utf-8")
 
-# 問題の設定に記録していない, 判定が赤の実験の中の推論の一式 (場所で登録して推論の結果の
+# 問題の設定に記録していない, 判定が赤の実験の中の推論パッケージ (場所で登録して推論の結果の
 # 画面を見るため. 実験の一覧に出さず, 他の手順の一覧を変えない) と, 推論するデータの場所
 outside = work / "red-run"
 shutil.copytree(bundle, outside / "inference")
@@ -113,18 +113,18 @@ shutil.copytree(red / "evaluations", weights_run / "evaluations")
 PY
 
 # 骨組みのプロジェクトに, 表の分類のデータセット (テスト用の分割を持つ) と, それを config.yaml の
-# data.dataset に記録した実験と実験の中の推論の一式を作る (元のデータセットのテスト用の分割の推論)
+# data.dataset に記録した実験と実験の中の推論パッケージを作る (元のデータセットのテスト用の分割の推論)
 uv run python ../frontend/e2e/make_split.py "$WORK/project"
 
-# 推論の一式のバージョン 3 (列の出力でない一式. 領域とベクトル)
+# 推論パッケージのバージョン 3 (列の出力でないパッケージ. 領域とベクトル)
 uv run python ../frontend/e2e/make_v3.py "$WORK/v3"
 
 # バージョン 2 のデータセット (画像と領域, 撮影と点群) と, 見本の定義を 2 エポック学習した実験.
-# 骨組みのプロジェクトの実験の中にも, 学習のスクリプトのように推論の一式 (バージョン 4) を作る
+# 骨組みのプロジェクトの実験の中にも, 学習のスクリプトのように推論パッケージ (バージョン 4) を作る
 uv run python ../frontend/e2e/make_items.py "$WORK/items" "$WORK/project"
 
 # 方策の問題の設定 (棒を立てる制御) とそこから書き出した骨組みのプロジェクトを別に作り,
-# その実験の中に, 方策の骨組みの学習のように方策の一式 (policy) を置く.
+# その実験の中に, 方策の骨組みの学習のように方策パッケージ (policy) を置く.
 # 実験の一覧に出る名前のためのもので, 問題の設定の中身は総菜の見本の名前だけを変えたもの
 uv run python - "$WORK" <<'PY'
 import copy
@@ -144,47 +144,47 @@ ml_quest.save_problem(ml_quest.record_project(problem, project), store)
 PY
 uv run python ../frontend/e2e/make_policy.py "$WORK/policy-project"
 
-# 拡散のモデルの雑音の予測器の定義と, 少しだけ学習した実験 (雑音だけの一式の元)
+# 拡散のモデルの雑音の予測器の定義と, 少しだけ学習した実験 (雑音だけの推論パッケージの元)
 uv run python ../frontend/e2e/make_noise.py "$WORK/noise"
 
 # 骨組みのプロジェクトの実験の中に, 表の生成の骨組みの学習のように, 表を作る拡散のモデルの
-# 重み, 列の符号化と, 表の出力の雑音だけの一式 (バージョン 7. ML-Inference の make_bundle) を作る
+# 重み, 列の符号化と, 表の出力の雑音だけの推論パッケージ (バージョン 7. ML-Inference の make_bundle) を作る
 uv run python ../frontend/e2e/make_table.py "$WORK/project"
 
 # 骨組みのプロジェクトの実験の中に, ランキングの骨組みの学習のように 2 塔のモデルの重み, 定義,
-# 利用者と品物の番号の表と, ランキングの一式 (バージョン 8. ML-Inference の make_rank_bundle) を作り,
-# 並べる利用者, 前の反応, 後の反応の表を書く
+# ユーザーと品物の番号の表と, ランキングの推論パッケージ (バージョン 8. ML-Inference の make_rank_bundle) を作り,
+# 並べるユーザー, 前の反応, 後の反応の表を書く
 uv run python ../frontend/e2e/make_rank.py "$WORK/project" "$WORK/rank"
 
 # 骨組みのプロジェクトの実験の中に, クラスタリングの骨組みの学習のように符号化器の重み, 定義,
-# 列の符号化と群の中心, 群の割り当て, 群の安定性と群の要約と, 群分けの一式 (バージョン 9.
+# 列の符号化と群の中心, 群の割り当て, 群の安定性と群の要約と, 群分けの推論パッケージ (バージョン 9.
 # ML-Inference の make_group_bundle) を作り, 群に割り当てる新しい行の表を書く
 uv run python ../frontend/e2e/make_group.py "$WORK/project" "$WORK/group"
 
 # 異常の検知の骨組みの実験と同じ成果物 (距離に基づく度合いの決め方, 前処理のレシピ, 行ごとの
-# 度合い, 検証用の評価) と, 異常の度合いの一式 (バージョン 11. ML-Inference の make_anomaly_bundle) を作り,
+# 度合い, 検証用の評価) と, 異常の度合いの推論パッケージ (バージョン 11. ML-Inference の make_anomaly_bundle) を作り,
 # 度合いを出す新しい行の表を書く
 uv run python ../frontend/e2e/make_anomaly.py "$WORK/anomaly"
 
 # 効果の見積もりの骨組みの実験と同じ成果物 (効果の決め方, 前処理のレシピ, 行ごとの効果, 検証用と
-# テスト用の評価と Qini の曲線, 2 つの予測のモデル) と, 効果の一式 (バージョン 12. ML-Inference の
+# テスト用の評価と Qini の曲線, 2 つの予測のモデル) と, 効果の推論パッケージ (バージョン 12. ML-Inference の
 # make_uplift_bundle) を作り, 効果を見積もる新しい顧客の表を書く
 uv run python ../frontend/e2e/make_uplift.py "$WORK/uplift"
 
-# 価格の最適化の骨組みと同じ形の見本の実験から, 値段の一式 (バージョン 13. ML-Inference の
+# 価格の最適化の骨組みと同じ形の見本の実験から, 値段の推論パッケージ (バージョン 13. ML-Inference の
 # make_price_bundle) を作り, 値段を選ぶ新しい商品の表を書く
 uv run python ../frontend/e2e/make_price.py "$WORK/price"
 
-# 需要の予測と発注の学習のスクリプトと同じ成果物の見本の実験から, 需要の一式 (バージョン 14.
+# 需要の予測と発注の学習のスクリプトと同じ成果物の見本の実験から, 需要の推論パッケージ (バージョン 14.
 # ML-Inference の make_demand_bundle) を作り, 発注の数を決める新しい日ごとの記録の表を書く
 uv run python ../frontend/e2e/make_demand.py "$WORK/demand"
 
-# 似た写真を探す骨組みと同じ形の成果物から, 検索の一式 (バージョン 15. ML-Inference の
+# 似た写真を探す骨組みと同じ形の成果物から, 検索の推論パッケージ (バージョン 15. ML-Inference の
 # make_search_bundle) を作り, 問いの写真を書く (ダミーの出どころの e2e_ready を読む)
 PYTHONPATH="$E2E_DIR${PYTHONPATH:+:$PYTHONPATH}" \
   uv run python ../frontend/e2e/make_search.py "$WORK/search"
 
-# 既製の埋め込みの群分けの骨組みと同じ形の成果物から, 既製の埋め込みの群分けの一式 (群に分けた
+# 既製の埋め込みの群分けの骨組みと同じ形の成果物から, 既製の埋め込みの群分けの推論パッケージ (群に分けた
 # 写真を渡すので, 群の中心から遠い行の上限を持つバージョン 17. ML-Inference の make_group_bundle) を作り,
 # 群に分ける新しい商品の写真 (学習に無い淡い赤を含む) を書く
 # (ダミーの出どころの e2e_ready を読む)
@@ -198,7 +198,7 @@ uv run python ../frontend/e2e/make_chain.py "$WORK"
 # 段をつないで 3 日後に傘を持っていくかを答えた結果 (正解の列は 0.0 と 1.0 の数.
 # テストが推論の結果の保存場所に写してから開く)
 uv run python ../frontend/e2e/make_chain_result.py "$WORK/chain-result"
-# 既製のモデルの一式で推論する画像 (赤, 緑, 青と, 読めないファイル)
+# 既製のモデルの推論パッケージで推論する画像 (赤, 緑, 青と, 読めないファイル)
 uv run python - "$WORK/ready-images" <<'PY'
 import copy
 import sys
@@ -222,7 +222,7 @@ PY
 export PYTHONPATH="$E2E_DIR${PYTHONPATH:+:$PYTHONPATH}" ML_PROVIDE_UNITS=e2e_units,e2e_ready \
   ML_PATHFINDER_HOME="$WORK/pathfinder" ML_PROVIDE_TOKEN=e2e-token
 if [ -n "${E2E_AS_HOME:-}" ]; then
-  # 作業用の保存場所をホームにし, 一式の保存場所を既定の ~/.ml-provide にする
+  # 作業用の保存場所をホームにし, 推論パッケージの保存場所を既定の ~/.ml-provide にする
   # (画面の例に手元の場所が写らないように. uv の保存場所が変わらないよう venv を直に呼ぶ)
   unset ML_PROVIDE_HOME
   HOME="$WORK" exec .venv/bin/ml-provide --port "$PORT"

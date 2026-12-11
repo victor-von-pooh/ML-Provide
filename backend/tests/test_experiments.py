@@ -18,7 +18,7 @@ from ml_provide.store import Store
 # テストで使うトークン
 TOKEN = "test-token"
 
-# ML-Inference のテストの方策の一式 (ML-Found で書き出したもの)
+# ML-Inference のテストの方策パッケージ (ML-Found で書き出したもの)
 POLICIES = (
     Path(__file__).resolve().parents[2] / "ML-Inference" / "tests" / "policies"
 )
@@ -53,8 +53,8 @@ def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> TestClient:
 
 def test_list_experiments(client: TestClient, tmp_path: Path) -> None:
     """
-    問題の設定に記録したプロジェクトの, 一式を持つ実験だけを新しい順に
-    出し, 登録済みの一式を見分けることを確かめる関数
+    問題の設定に記録したプロジェクトの, 推論パッケージを持つ実験だけを新しい順に
+    出し, 登録済みの推論パッケージを見分けることを確かめる関数
 
     Parameters
     ----------
@@ -74,7 +74,7 @@ def test_list_experiments(client: TestClient, tmp_path: Path) -> None:
         (tmp_path / "pathfinder" / "problems").resolve()
     )
 
-    # 記録したプロジェクトに, 一式のある実験 2 つと一式の無い実験 1 つ
+    # 記録したプロジェクトに, 推論パッケージのある実験 2 つとパッケージの無い実験 1 つ
     added = client.post("/api/samples").json()
     project = tmp_path / "project"
     runs = project / "outputs" / "sales"
@@ -137,14 +137,14 @@ def test_list_experiments(client: TestClient, tmp_path: Path) -> None:
     assert rows[0]["bundle_id"] == bundle.json()["id"]
     assert rows[1]["bundle_id"] is None
 
-    # 一式の一覧の出どころの識別子 (実験の一覧の絞りと同じ規則. 出力先の
-    # 外の一式は無し, つないだ問題の識別子は別の項目)
+    # 推論パッケージの一覧の出どころの識別子 (実験の一覧の絞りと同じ規則. 出力先の
+    # 外の推論パッケージは無し, つないだ問題の識別子は別の項目)
     listed = {b["id"]: b for b in client.get("/api/bundles").json()}
     assert listed[bundle.json()["id"]]["problem_ids"] == ["b", "e"]
     assert listed[bundle.json()["id"]]["problem_id"] is None
     assert listed[added[0]["id"]]["problem_ids"] == []
 
-    # 写した元 (copied_from) が出力先の下なら, 保存場所に写した一式も同じ
+    # 写した元 (copied_from) が出力先の下なら, 保存場所に写した推論パッケージも同じ
     store = Store(tmp_path / "home")
     entries = store.read()
     for entry in entries:
@@ -157,7 +157,7 @@ def test_list_experiments(client: TestClient, tmp_path: Path) -> None:
 
 def test_project_bundles_newest_first(tmp_path: Path) -> None:
     """
-    上限で打ち切っても新しい実験が残り, リンクの一式を拾わないことを
+    上限で打ち切っても新しい実験が残り, リンクの推論パッケージを拾わないことを
     確かめる関数
 
     Parameters
@@ -169,7 +169,7 @@ def test_project_bundles_newest_first(tmp_path: Path) -> None:
     ----------
     None
     """
-    # 日付のディレクトリに一式を 3 つ (古い順に作る)
+    # 日付のディレクトリに推論パッケージを 3 つ (古い順に作る)
     project = tmp_path / "proj"
     for day in ("2026-01-01", "2026-06-01", "2026-11-20"):
         bundle = project / "outputs" / "run" / day / "10-00-00" / "inference"
@@ -181,7 +181,7 @@ def test_project_bundles_newest_first(tmp_path: Path) -> None:
     days = [path.parent.parent.name for path in found]
     assert days == ["2026-11-20", "2026-06-01"]
 
-    # リンクの一式は拾わない
+    # リンクの推論パッケージは拾わない
     outside = tmp_path / "outside" / "inference"
     outside.mkdir(parents=True)
     (outside / "inference.yaml").write_text("format_version: 3\n")
@@ -197,7 +197,7 @@ def test_project_bundles_experiment_named_like_folder(
     tmp_path: Path
 ) -> None:
     """
-    実験の名前が一式のディレクトリと同じでも, その下の一式を拾うことを
+    実験の名前が推論パッケージのディレクトリと同じでも, その下のパッケージを拾うことを
     確かめる関数
 
     Parameters
@@ -223,7 +223,7 @@ def test_project_bundles_experiment_named_like_folder(
     policy.mkdir(parents=True)
     (policy / "policy.json").write_text("{}")
 
-    # 推論の一式も方策の一式も出る
+    # 推論パッケージも方策パッケージも出る
     assert experiments.project_bundles(project, 10) == [inference]
     found = experiments.project_bundles(
         project, 10, "policy", "policy.json"
@@ -235,7 +235,7 @@ def test_list_policy_experiments(
     client: TestClient, tmp_path: Path
 ) -> None:
     """
-    方策の一式を持つ実験だけを出し, 登録済みの方策の一式を見分けることを
+    方策パッケージを持つ実験だけを出し, 登録済みの方策パッケージを見分けることを
     確かめる関数
 
     Parameters
@@ -249,7 +249,7 @@ def test_list_policy_experiments(
     ----------
     None
     """
-    # 記録したプロジェクトに, 方策の一式のある実験と推論の一式の実験
+    # 記録したプロジェクトに, 方策パッケージのある実験と推論パッケージの実験
     project = tmp_path / "project"
     runs = project / "outputs"
     policy = runs / "cartpole" / "2026-01-02" / "09-00-00" / "policy"
@@ -275,7 +275,7 @@ def test_list_policy_experiments(
     linked.mkdir(parents=True)
     (linked / "policy").symlink_to(outside)
 
-    # 方策の一式の一覧は policy.json を持つ policy だけ
+    # 方策パッケージの一覧は policy.json を持つ policy だけ
     listing = client.get("/api/experiments/policies").json()
     assert listing["projects"] == 1 and not listing["truncated"]
     rows = listing["experiments"]
@@ -292,7 +292,7 @@ def test_list_policy_experiments(
         ).json()
         assert len(found["experiments"]) == count, problem_id
 
-    # 推論の一式の一覧には方策の一式が出ない
+    # 推論パッケージの一覧には方策パッケージが出ない
     bundles = client.get("/api/experiments").json()["experiments"]
     assert [row["experiment"] for row in bundles] == [
         "sales/2026-01-01/10-00-00"
@@ -357,7 +357,7 @@ def test_filter_before_limit(
 
 def test_experiments_verdict(client: TestClient, tmp_path: Path) -> None:
     """
-    実験の一覧の推論の一式の行が判定を持つことを確かめる関数
+    実験の一覧の推論パッケージの行が判定を持つことを確かめる関数
 
     Parameters
     ----------

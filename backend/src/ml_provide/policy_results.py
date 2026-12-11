@@ -472,7 +472,7 @@ def act_batch(
     request: Request
         リクエスト
     policy_id: str
-        方策の一式の id
+        方策パッケージの id
     body: BatchRequest
         観測のファイル (.csv の行か .npy の並び)
 
@@ -484,9 +484,9 @@ def act_batch(
     Raises
     ----------
     HTTPException
-        無い一式は 404, 読めない一式とファイルは 400
+        無い方策パッケージは 404, 読めないパッケージとファイルは 400
     """
-    # 一式と観測のファイル
+    # 方策パッケージと観測のファイル
     entry = find_policy(request, policy_id)
     try:
         policy = open_policy(str(entry.get("path")))
@@ -576,7 +576,7 @@ def list_results(
     request: Request
         リクエスト
     policy: Optional[str] = None
-        方策の一式の id で絞る
+        方策パッケージの id で絞る
 
     Returns
     ----------

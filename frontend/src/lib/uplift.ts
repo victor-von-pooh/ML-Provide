@@ -79,7 +79,7 @@ export function liftText(k: number | null): string {
   return `${topText(k)} の効果の差は効果の高い${topText(k)} の行のうち、処置群の結果の平均 − 対照群の結果の平均。`
 }
 
-/** 効果の一式で使えないものの文 */
+/** 効果の推論パッケージで使えないものの文 */
 export const UPLIFT_UNSUPPORTED =
   '損得のしきい値は決めず、効果の高い順に、配る数の上限まで配る。効果が 0 以下の行は、上限の中でも配らない。判断の決め方を変えての出し直し、過去のデータで得と損を確認すること、予測誤差の測り直し、どの列が効果を動かしたかの確認は使えない。'
 
@@ -88,7 +88,7 @@ export function topText(k: number | null): string {
   return k === null ? '上位 K 割' : `上位 ${Number((k * 100).toFixed(4))} %`
 }
 
-/** 結果の評価の上位 K 割の K (一式から写した K. 無ければ結論の上位 K 割の K. どちらも無ければ null) */
+/** 結果の評価の上位 K 割の K (推論パッケージから写した K. 無ければ結論の上位 K 割の K. どちらも無ければ null) */
 export function resultK(result: Result, summary: UpliftSummary): number | null {
   return result.uplift?.k ?? summary.top_k?.k ?? null
 }

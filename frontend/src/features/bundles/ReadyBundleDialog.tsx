@@ -25,7 +25,7 @@ function Label({ htmlFor, children }: { htmlFor: string; children: React.ReactNo
 }
 
 /**
- * 学習しない既製のモデル (ライブラリの学習済みの重み) の一式を作って登録する.
+ * 学習しない既製のモデル (ライブラリの学習済みの重み) の推論パッケージを作って登録する.
  * 出どころ, モデル, 重みを選ぶと, 種類の名前, 前処理, ライセンスを下見する (重みは取りに行かない)
  */
 export function ReadyBundleDialog({

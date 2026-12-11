@@ -791,7 +791,7 @@ SEARCH: dict[str, Any] = {
     },
 }
 
-# 6 人の利用者に上位 2 件ずつ並べたランキングの結果
+# 6 人のユーザーに上位 2 件ずつ並べたランキングの結果
 RANKING: dict[str, Any] = {
     "task": "",
     "kind": "table",

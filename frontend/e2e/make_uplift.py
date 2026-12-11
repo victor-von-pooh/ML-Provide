@@ -1,5 +1,5 @@
 """
-画面の E2E テスト用に, 効果の見積もりの実験と, 効果の一式 (処置の群と
+画面の E2E テスト用に, 効果の見積もりの実験と, 効果の推論パッケージ (処置の群と
 対照の群の 2 つの予測 (t_learner) はバージョン 12, 処置の列を入力の終わりに
 足した 1 つの予測 (s_learner) はバージョン 18) と, 効果を見積もる新しい顧客の
 表を作る
@@ -9,7 +9,7 @@ ML-Quest の効果の見積もりの骨組みが実験に書く成果物と同�
 (uplift_recipe.yaml), 行ごとの効果の表 (uplift_effects.csv), 検証用と
 テスト用の Qini の係数と上位 K 割の効果の差 (evaluations/uplift_<分割>.json),
 検証用とテスト用の Qini の曲線 (evaluations/qini_curve_<分割>.json), 効果の
-モデルの定義と重みを置き, ML-Inference の make_uplift_bundle で一式を
+モデルの定義と重みを置き, ML-Inference の make_uplift_bundle で推論パッケージを
 作る. 表はクーポンを無作為に配った記録で, 来店の多い顧客ほど配ると買う
 """
 
@@ -399,13 +399,13 @@ def write_uplift_run(
 
 def main(work: Path, learner: str = "t_learner") -> None:
     """
-    効果の見積もりの実験と効果の一式を作り, 効果を見積もる新しい顧客の
+    効果の見積もりの実験と効果の推論パッケージを作り, 効果を見積もる新しい顧客の
     表を書く関数
 
     Parameters
     ----------
     work: Path
-        作業のディレクトリ (bundle に一式, customers.csv に新しい顧客,
+        作業のディレクトリ (bundle に推論パッケージ, customers.csv に新しい顧客,
         trial.csv に無作為に配った試験の記録)
     learner: str = "t_learner"
         効果の決め方 (t_learner か s_learner)
@@ -414,7 +414,7 @@ def main(work: Path, learner: str = "t_learner") -> None:
     ----------
     None
     """
-    # 学習の元の表, 実験, 元の表で効果を確かめた一式
+    # 学習の元の表, 実験, 元の表で効果を確かめた推論パッケージ
     work.mkdir(parents=True, exist_ok=True)
     raw = work / "train.csv"
     coupon_rows().to_csv(raw, index=False)

@@ -18,7 +18,7 @@ from ml_provide.app import create_app
 # テストで使うトークン
 TOKEN = "test-token"
 
-# ML-Inference のテストの方策の一式 (ML-Found で書き出したもの) と期待の結果
+# ML-Inference のテストの方策パッケージ (ML-Found で書き出したもの) と期待の結果
 POLICIES = (
     Path(__file__).resolve().parents[2] / "ML-Inference" / "tests" / "policies"
 )
@@ -50,19 +50,19 @@ def client(tmp_path: Path) -> TestClient:
 
 def copy_policy(name: str, tmp_path: Path) -> Path:
     """
-    テストの方策の一式を一時ディレクトリに写す関数
+    テストの方策パッケージを一時ディレクトリに写す関数
 
     Parameters
     ----------
     name: str
-        一式の名前 (cartpole か box)
+        方策パッケージの名前 (cartpole か box)
     tmp_path: Path
         pytest が用意する一時ディレクトリ
 
     Returns
     ----------
     directory: Path
-        写した一式のディレクトリ
+        写した方策パッケージのディレクトリ
     """
     directory = tmp_path / name
     shutil.copytree(POLICIES / name, directory)
@@ -97,14 +97,14 @@ def decode(item: dict) -> Any:
 
 def register(client: TestClient, directory: Path) -> dict[str, Any]:
     """
-    方策の一式を登録する関数
+    方策パッケージを登録する関数
 
     Parameters
     ----------
     client: TestClient
         クライアント
     directory: Path
-        方策の一式のディレクトリ
+        方策パッケージのディレクトリ
 
     Returns
     ----------
@@ -123,7 +123,7 @@ def test_act_matches_ml_inference(
     client: TestClient, tmp_path: Path, name: str
 ) -> None:
     """
-    登録した方策の一式で, 観測から ML-Inference と同じ行動と守りの結果を
+    登録した方策パッケージで, 観測から ML-Inference と同じ行動と守りの結果を
     返すことを確かめる関数
 
     Parameters
@@ -133,7 +133,7 @@ def test_act_matches_ml_inference(
     tmp_path: Path
         pytest が用意する一時ディレクトリ
     name: str
-        一式の名前
+        方策パッケージの名前
 
     Returns
     ----------
@@ -189,7 +189,7 @@ def test_list_detail_and_delete(client: TestClient, tmp_path: Path) -> None:
     detail = client.get(f"/api/policies/{view['id']}").json()
     assert detail["spec"]["guards"]["fallback"]["kind"] == "action"
 
-    # 同じ場所の二重の登録は断り, 消しても一式のファイルは残す
+    # 同じ場所の二重の登録は断り, 消しても方策パッケージのファイルは残す
     again = client.post("/api/policies", json={"path": str(directory)})
     assert again.status_code == 400
     assert client.delete(f"/api/policies/{view['id']}").status_code == 204
@@ -204,7 +204,7 @@ def test_rejects_unreadable_policy(
     client: TestClient, tmp_path: Path
 ) -> None:
     """
-    読めない方策の一式を登録せず, 後で読めなくなった一式は理由付きで
+    読めない方策パッケージを登録せず, 後で読めなくなった方策パッケージは理由付きで
     出すことを確かめる関数
 
     Parameters
@@ -218,7 +218,7 @@ def test_rejects_unreadable_policy(
     ----------
     None
     """
-    # policy.json の無いディレクトリと, 推論の一式の取り違え
+    # policy.json の無いディレクトリと, 方策パッケージの取り違え
     response = client.post("/api/policies", json={"path": str(tmp_path)})
     assert response.status_code == 400
     directory = copy_policy("cartpole", tmp_path)
@@ -231,7 +231,7 @@ def test_rejects_unreadable_policy(
     assert response.status_code == 400
     assert "kind" in response.json()["detail"]
 
-    # 登録した後に重みが変わった一式は, 一覧で理由を出して推論を断る
+    # 登録した後に重みが変わった方策パッケージは, 一覧で理由を出して推論を断る
     spec_path.write_text(json.dumps(spec), encoding="utf-8")
     view = register(client, directory)
     with open(directory / "policy.pt", "ab") as file:
@@ -280,7 +280,7 @@ def test_bad_observation_falls_back(
 
 def test_needs_model_spec(client: TestClient, tmp_path: Path) -> None:
     """
-    モデルの定義を写していない方策の一式 (組み立て方がクラスの名前だけ) を,
+    モデルの定義を写していない方策パッケージ (組み立て方がクラスの名前だけ) を,
     理由付きで登録しないことを確かめる関数
 
     Parameters
@@ -365,7 +365,7 @@ def test_nested_observation_limit(
 
 def test_missing_policy_before_limit(client: TestClient) -> None:
     """
-    無い一式は大きすぎる観測でも 404 にすることを確かめる関数
+    無い方策パッケージは大きすぎる観測でも 404 にすることを確かめる関数
 
     Parameters
     ----------
@@ -432,14 +432,14 @@ def test_reloads_changed_files(client: TestClient, tmp_path: Path) -> None:
     ----------
     None
     """
-    # 定義を壊すと, 覚えた方策を使わずに読み直して理由を出す
+    # 定義を壊すと, キャッシュした方策を使わずに読み直して理由を出す
     directory = copy_policy("cartpole", tmp_path)
     view = register(client, directory)
     (directory / "model_spec.yaml").write_text("[", encoding="utf-8")
     detail = client.get(f"/api/policies/{view['id']}").json()
     assert not detail["ok"]
 
-    # sha256 の合う壊れた重みは, 読めない一式として 400
+    # sha256 の合う壊れた重みは, 読めない方策パッケージとして 400
     other = copy_policy("box", tmp_path)
     weights = b"not a pickle"
     (other / "policy.pt").write_bytes(weights)
@@ -458,7 +458,7 @@ def array_cases(name: str, size: int) -> list[dict[str, Any]]:
     Parameters
     ----------
     name: str
-        一式の名前
+        方策パッケージの名前
     size: int
         観測の大きさ
 

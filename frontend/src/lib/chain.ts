@@ -3,7 +3,7 @@ import { laterText } from './ahead'
 
 // 段をつないだ推論の画面の文と値
 
-/** 段が前の段から受け取る列の文 (前の段ごとにまとめる. 1 段目は利用者のファイルだけ) */
+/** 段が前の段から受け取る列の文 (前の段ごとにまとめる. 1 段目はユーザーのファイルだけ) */
 export function inputsText(part: ChainPart): string {
   if (part.inputs.length === 0) return '推論するファイルの列だけを使います。'
   const byPart = new Map<string, string[]>()

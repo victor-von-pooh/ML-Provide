@@ -1,8 +1,8 @@
 """
-学習の結果 (実験) から登録した一式の, 元のデータセットのテスト用の分割を
+学習の結果 (実験) から登録した推論パッケージの, 元のデータセットのテスト用の分割を
 見つける
 
-一式から実験 (run.json を持つディレクトリ), 実験の config.yaml の
+推論パッケージから実験 (run.json を持つディレクトリ), 実験の config.yaml の
 data.dataset, その dataset.yaml の splits.test の順にたどる. 画面からは
 場所を受け取らず, 推論でも同じ道で見つけ直す
 """
@@ -18,8 +18,8 @@ from ml_provide.sentences import inner
 # 推論するデータに選べる分割の名前 (学習に使わなかった分割)
 TEST_SPLIT = "test"
 
-# 一式から実験までのディレクトリの数 (一式自身, 親, その親. 学習の
-# スクリプトは実験の中の inference に一式を作る)
+# 推論パッケージから実験までのディレクトリの数 (パッケージ自身, 親, その親. 学習の
+# スクリプトは実験の中の inference に推論パッケージを作る)
 RUN_LEVELS = 3
 
 # 実験から上にプロジェクト (configs/default/train.yaml を持つ) を探す数
@@ -32,23 +32,23 @@ MAX_YAML_BYTES = 1024 * 1024
 # プロジェクトを見分けるファイル (ML-Found のプロジェクトの形)
 PROJECT_MARKER = Path("configs") / "default" / "train.yaml"
 
-# 推論できる一式の種類 (表と時系列のバージョン 1 のデータセットの一式)
+# 推論できる推論パッケージの種類 (表と時系列のバージョン 1 のデータセットのパッケージ)
 TABLE_KINDS = ("table", "timeseries")
 
 
 def bundle_source(entry: dict[str, Any]) -> Path:
     """
-    実験をたどる一式の場所を返す関数
+    実験をたどる推論パッケージの場所を返す関数
 
     Parameters
     ----------
     entry: dict[str, Any]
-        一式の登録
+        推論パッケージの登録
 
     Returns
     ----------
     place: Path
-        保存場所に写した一式は写した元 (copied_from), 他は登録した場所
+        保存場所に写した推論パッケージは写した元 (copied_from), 他は登録した場所
     """
     # コピーの元の実験の場所
     copied = entry.get("copied_from")
@@ -59,17 +59,17 @@ def bundle_source(entry: dict[str, Any]) -> Path:
 
 def find_run(bundle: Path) -> Optional[Path]:
     """
-    一式を持つ実験のディレクトリを返す関数
+    推論パッケージを持つ実験のディレクトリを返す関数
 
     Parameters
     ----------
     bundle: Path
-        一式のディレクトリ
+        推論パッケージのディレクトリ
 
     Returns
     ----------
     run: Optional[Path]
-        一式自身か上の 2 つのうち, 普通のファイルの run.json を持つ最も
+        推論パッケージ自身か上の 2 つのうち, 普通のファイルの run.json を持つ最も
         近いディレクトリ (無ければ None)
     """
     # リンクの run.json の除外 (保存の保護の in_experiment は広く見る)
@@ -188,19 +188,19 @@ def inside(place: Path, root: Path) -> bool:
 
 def split_bundle(path: Path) -> Optional[str]:
     """
-    一式が分割を推論できる一式かを確かめる関数
+    推論パッケージが分割を推論できるパッケージかを確かめる関数
 
     Parameters
     ----------
     path: Path
-        一式のディレクトリ
+        推論パッケージのディレクトリ
 
     Returns
     ----------
     reason: Optional[str]
         推論できなければ理由 (できれば None)
     """
-    # 表と時系列のバージョン 1 のデータセットの列の推論の一式だけ (推論のときは
+    # 表と時系列のバージョン 1 のデータセットの列の推論パッケージだけ (推論のときは
     # ML-Inference も確かめる)
     try:
         bundle = read_bundle(str(path))
@@ -220,12 +220,12 @@ def split_bundle(path: Path) -> Optional[str]:
 
 def search_test_split(entry: dict[str, Any]) -> dict[str, Any]:
     """
-    一式の元のデータセットのテスト用の分割を見つける関数
+    推論パッケージの元のデータセットのテスト用の分割を見つける関数
 
     Parameters
     ----------
     entry: dict[str, Any]
-        一式の登録
+        推論パッケージの登録
 
     Returns
     ----------
@@ -234,7 +234,7 @@ def search_test_split(entry: dict[str, Any]) -> dict[str, Any]:
         のたどった後の場所), rows (分割の行の数), experiment (実験の
         場所), reason (見つからない理由. 見つかれば None)
     """
-    # 一式, 実験, プロジェクトの順
+    # 推論パッケージ, 実験, プロジェクトの順
     found: dict[str, Any] = {
         "split": None, "dataset": None, "rows": None, "experiment": None,
         "reason": None,
@@ -307,12 +307,12 @@ def search_test_split(entry: dict[str, Any]) -> dict[str, Any]:
 
 def split_source(entry: dict[str, Any], name: str) -> dict[str, str]:
     """
-    推論に渡す分割の辞書を, 一式から見つけ直して返す関数
+    推論に渡す分割の辞書を, 推論パッケージから見つけ直して返す関数
 
     Parameters
     ----------
     entry: dict[str, Any]
-        一式の登録
+        推論パッケージの登録
     name: str
         画面で選んだ分割の名前
 
@@ -348,7 +348,7 @@ def result_source(
     meta: dict[str, Any]
         結果の result.yaml
     entry: Optional[dict[str, Any]]
-        結果の一式の登録 (登録が無ければ None)
+        結果の推論パッケージの登録 (登録が無ければ None)
 
     Returns
     ----------
@@ -359,11 +359,11 @@ def result_source(
     Raises
     ----------
     ValueError
-        分割の結果で, 一式が登録されていない場合, 一式の実験から分割を
+        分割の結果で, 推論パッケージが登録されていない場合, パッケージの実験から分割を
         見つけ直せない場合 (データセットが消えたなど), 見つけ直した分割が
         記録と違う場合 (理由付き)
     """
-    # 分割は推論と同じ道で一式の実験から見つけ直し, 記録と同じときだけ
+    # 分割は推論と同じ道で推論パッケージの実験から見つけ直し, 記録と同じときだけ
     # (記録した場所をそのまま読まず, 実験が指すデータセットの変化にも
     # 気づくため)
     split = meta.get("split")
@@ -399,21 +399,21 @@ def result_source(
 
 def find_test_split(entry: dict[str, Any]) -> dict[str, Any]:
     """
-    一式の元のデータセットのテスト用の分割を見つけ, たどれない場所を理由に
+    推論パッケージの元のデータセットのテスト用の分割を見つけ, たどれない場所を理由に
     する関数
 
     Parameters
     ----------
     entry: dict[str, Any]
-        一式の登録
+        推論パッケージの登録
 
     Returns
     ----------
     found: dict[str, Any]
-        search_test_split の値. 場所をたどれない場合 (~ の利用者が無い,
+        search_test_split の値. 場所をたどれない場合 (~ のユーザーが無い,
         リンクの輪, NUL の字, 読む権限が無いなど) は split を空にし理由
     """
-    # 記録の値 1 つで一式の画面が止まらないように, 理由にして返す
+    # 記録の値 1 つで推論パッケージの画面が止まらないように, 理由にして返す
     try:
         found = search_test_split(entry)
     except (OSError, RuntimeError, ValueError) as error:

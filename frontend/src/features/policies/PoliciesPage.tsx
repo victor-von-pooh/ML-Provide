@@ -11,7 +11,7 @@ import { Crumbs } from '../../components/ui'
 import { FALLBACK_LABELS, spaceLabel } from '../../lib/policy'
 import { useStage } from '../../lib/stage'
 
-/** 登録した強化学習の方策の一式の一覧 */
+/** 登録した強化学習の方策パッケージの一覧 */
 export function PoliciesPage() {
   const api = useApi()
   const navigate = useNavigate()

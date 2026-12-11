@@ -197,7 +197,7 @@ def get_search_photo(
     Raises
     ----------
     HTTPException
-        検索の結果でない場合, 一式か写真の場所が無い場合, 場所の外を指す
+        検索の結果でない場合, 推論パッケージか写真の場所が無い場合, 場所の外を指す
         場合, 画像として読めない場合は 400
     """
     # 検索の結果と, 問いの写真の場所 (ディレクトリかファイル)
@@ -207,7 +207,7 @@ def get_search_photo(
     if side == "query":
         found = source_file(meta, path)
     else:
-        # 索引の写真は一式の search.root の中だけ
+        # 索引の写真は推論パッケージの search.root の中だけ
         entry = get_store(request).find(str(meta.get("bundle_id")))
         if entry is None:
             raise HTTPException(400, "結果の推論パッケージが登録されていません。")

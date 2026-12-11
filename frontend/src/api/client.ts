@@ -85,7 +85,7 @@ const json = (method: string, body: unknown): RequestInit => ({
 })
 
 /**
- * API の頭 (単独では `/api`, ML-Studio に載せたときは `/api/infer`) の下に送る呼び出しの一式を作る
+ * API の頭 (単独では `/api`, ML-Studio に載せたときは `/api/infer`) の下に送る呼び出しの関数のまとまりを作る
  *
  * @param base - API の頭 (末尾の `/` は無し)
  * @param problemBase - 問題の設定の段階の API の頭 (ML-Studio に載せたときだけ. 例 `/api/problem`)
@@ -96,12 +96,12 @@ export function createApi(base: string, problemBase?: string) {
     browse: (path: string) => request<Listing>(`${base}/browse?path=${encodeURIComponent(path)}`),
     bundles: () => request<Bundle[]>(`${base}/bundles`),
     bundle: (id: string) => request<Bundle>(`${base}/bundles/${id}`),
-    /** 一式を場所で登録する (problem は ML-Studio で選んだ問題の識別子. 渡せば登録と同時につなぐ) */
+    /** 推論パッケージを場所で登録する (problem は ML-Studio で選んだ問題の識別子. 渡せば登録と同時につなぐ) */
     registerBundle: (path: string, name?: string, problem?: string) =>
       request<Bundle>(`${base}/bundles`, json('POST', { path, name, problem })),
     createBundle: (body: BundleCreateBody) =>
       request<Bundle>(`${base}/bundles/create`, json('POST', body)),
-    /** ML-Studio で選んだ問題を, 学習の結果から作る一式につなげるか */
+    /** ML-Studio で選んだ問題を, 学習の結果から作る推論パッケージにつなげるか */
     projectProblem: (project: string) =>
       request<ProjectProblem>(`${base}/project-problem${projectQuery(project)}`),
     /** 選んだ問題に推論パッケージが無ければ, 学習した最も新しい実験の推論パッケージを登録する */
@@ -126,7 +126,7 @@ export function createApi(base: string, problemBase?: string) {
       request<ExperimentList<PolicyExperimentRow>>(
         `${base}/experiments/policies${projectQuery(project)}`,
       ),
-    /** 選んだ場所 (一式か, 実験か重み) の元の実験の判定 */
+    /** 選んだ場所 (推論パッケージか, 実験か重み) の元の実験の判定 */
     placeVerdict: (path: string) =>
       request<PlaceVerdict>(`${base}/experiments/verdict?path=${encodeURIComponent(path)}`),
     describeDataset: (path: string) =>
@@ -135,7 +135,7 @@ export function createApi(base: string, problemBase?: string) {
     restoreUncertainty: (id: string) =>
       request<Bundle>(`${base}/bundles/${id}/restore-uncertainty`, json('POST', {})),
     deleteBundle: (id: string) => request<void>(`${base}/bundles/${id}`, { method: 'DELETE' }),
-    /** つないだ問題の設定 (project は ML-Studio で選んだ問題の識別子. 一式の上に候補が無い場合の候補) */
+    /** つないだ問題の設定 (project は ML-Studio で選んだ問題の識別子. 推論パッケージの上に候補が無い場合の候補) */
     bundleProblem: (id: string, project: string | null = null) =>
       request<ProblemState>(`${base}/bundles/${id}/problem${projectQuery(project)}`),
     linkProblem: (id: string, path: string | null, project: string | null = null) =>
@@ -167,30 +167,30 @@ export function createApi(base: string, problemBase?: string) {
       request<FileReading>(`${base}/bundles/${encodeURIComponent(id)}/reading`, json('POST', body)),
     /** 段をつないだ結果の最終の答えと途中の段の表 */
     resultChain: (id: string) => request<ChainDetail>(`${base}/results/${id}/chain`),
-    /** 実験から登録した一式の, 元のデータセットのテスト用の分割 */
+    /** 実験から登録した推論パッケージの, 元のデータセットのテスト用の分割 */
     testSplit: (id: string) => request<TestSplit>(`${base}/bundles/${id}/test-split`),
     predict: (
       id: string,
       body: {
         source?: string
-        /** 元のデータセットの分割の名前 (場所はサーバが一式の実験から見つけ直す) */
+        /** 元のデータセットの分割の名前 (場所はサーバが推論パッケージの実験から見つけ直す) */
         split?: string
         texts?: string[]
-        /** 雑音だけの一式の件数と種 */
+        /** 雑音だけの推論パッケージの件数と種 */
         count?: number
         seed?: number
         rules?: Rules
         forecast?: boolean
         /** 画面で決めた読み方 (学習のときの読み方に重ねる. 省くと学習のときの読み方のまま) */
         options?: ShapeOptions
-        /** 効果の一式は効果の上位から配る判断, 値段の一式は値段の判断, 需要の一式は発注の判断 */
+        /** 効果の推論パッケージは効果の上位から配る判断, 値段のパッケージは値段の判断, 需要のパッケージは発注の判断 */
         decision?:
           | Decision
           | Record<string, never>
           | { type: 'treat'; budget: number }
           | { type: 'price'; candidates: number[]; max_change: number }
           | { type: 'order'; shortage_cost: number; holding_cost: number; max_order: number }
-        /** ランキングの一式の利用者 (書いた値), 件数, 前に反応した品物の表と正解の反応の表 */
+        /** ランキングの推論パッケージのユーザー (書いた値), 件数, 前に反応した品物の表と正解の反応の表 */
         users?: string[]
         k?: number
         seen?: string
@@ -308,16 +308,16 @@ export function createApi(base: string, problemBase?: string) {
   }
 }
 
-/** 呼び出しの一式の型 */
+/** 呼び出しの関数のまとまりの型 */
 export type Api = ReturnType<typeof createApi>
 
-/** 単独の頭 `/api` の一式 (ルートの部品の外の既定. 画面の部品は useApi を使う) */
+/** 単独の頭 `/api` の関数のまとまり (ルートの部品の外の既定. 画面の部品は useApi を使う) */
 export const api: Api = createApi('/api')
 
-/** ルートの部品が決めた API の頭の呼び出しの一式 */
+/** ルートの部品が決めた API の頭の呼び出しの関数のまとまり */
 export const ApiContext = createContext<Api>(api)
 
-/** ルートの部品が決めた API の頭の呼び出しの一式を使う */
+/** ルートの部品が決めた API の頭の呼び出しの関数のまとまりを使う */
 export function useApi(): Api {
   return useContext(ApiContext)
 }

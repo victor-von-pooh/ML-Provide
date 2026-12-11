@@ -5,7 +5,7 @@ import { MemoryRouter, Route, Routes } from 'react-router'
 import type { Bundle, ProblemState } from '../../api/types'
 import { BundlePage } from './BundlePage'
 
-// torchvision の ResNet18 の既製のモデルの一式 (describe_bundle の値. 重みは保存場所に無い)
+// torchvision の ResNet18 の既製のモデルの推論パッケージ (describe_bundle の値. 重みは保存場所に無い)
 const resnet: Bundle = {
   id: 'r1',
   name: 'resnet18',
@@ -83,7 +83,7 @@ vi.mock('../../api/client', async () =>
   }),
 )
 
-// 作り方が既製のモデルをそのままの問題をつないだ状態 (重みのハッシュ値が一式と違う)
+// 作り方が既製のモデルをそのままの問題をつないだ状態 (重みのハッシュ値が推論パッケージと違う)
 const linkedState: ProblemState = {
   path: '/project/problem.yaml',
   problem_id: null,
@@ -109,7 +109,7 @@ const linkedState: ProblemState = {
   hint_note: null,
 }
 
-/** 一覧から開いた一式の画面を描く */
+/** 一覧から開いた推論パッケージの画面を描く */
 function show() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   client.setQueryData(['bundles'], [resnet])

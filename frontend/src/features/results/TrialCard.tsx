@@ -183,7 +183,7 @@ export function TrialCard({
   const change = (next: Record<string, number>) => {
     current.current = next
     setValues(next)
-    // 前の反映の知らせとエラーは, 値を動かしたら消す
+    // 前の反映の通知とエラーは, 値を動かしたら消す
     setReflected(false)
     setReflectError(null)
     clearTimeout(timer.current)

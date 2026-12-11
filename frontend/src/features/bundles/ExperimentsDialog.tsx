@@ -15,12 +15,12 @@ import { formatTime } from '../../lib/format'
 import { useStage } from '../../lib/stage'
 import { VerdictNote } from './VerdictNote'
 
-/** 一覧から登録する一式の名前 (問題の名前と実験の場所) */
+/** 一覧から登録する推論パッケージの名前 (問題の名前と実験の場所) */
 function experimentName(row: { problem: string; experiment: string }): string {
   return `${row.problem} (${row.experiment})`
 }
 
-/** 行の判定 (推論の一式の行だけが持つ. 方策の一式の行は null) */
+/** 行の判定 (推論パッケージの行だけが持つ. 方策パッケージの行は null) */
 function verdictOf(row: ExperimentRow | PolicyExperimentRow): RunVerdict | null {
   return 'verdict' in row ? row.verdict : null
 }
@@ -31,7 +31,7 @@ interface Row {
   opened: string | null
 }
 
-/** 一式の種類ごとの, 一覧の読み方と文 */
+/** 推論パッケージの種類ごとの, 一覧の読み方と文 */
 const KINDS = {
   bundle: {
     key: 'experiments',
@@ -68,8 +68,8 @@ const KINDS = {
 } as const
 
 /**
- * 問題に記録した学習のプロジェクトの, 推論の一式か方策の一式を持つ実験の一覧.
- * 場所を打たずに, 学習した実験の一式を登録する
+ * 問題に記録した学習のプロジェクトの, 推論パッケージか方策パッケージを持つ実験の一覧.
+ * 場所を打たずに, 学習した実験の推論パッケージを登録する
  */
 export function ExperimentsDialog({
   kind = 'bundle',
@@ -78,12 +78,12 @@ export function ExperimentsDialog({
   pending,
   error,
 }: {
-  /** 並べる一式の種類 (推論の一式か方策の一式) */
+  /** 並べるパッケージの種類 (推論パッケージか方策パッケージ) */
   kind?: keyof typeof KINDS
   onClose: () => void
   /**
-   * 一式の場所と, 登録する名前 (問題の名前と実験の場所). ML-Studio で選んだ問題の実験から登録する
-   * 推論の一式は, その識別子も渡す (登録と同時につなぐため)
+   * 推論パッケージの場所と, 登録する名前 (問題の名前と実験の場所). ML-Studio で選んだ問題の実験から登録する
+   * 推論パッケージは, その識別子も渡す (登録と同時につなぐため)
    */
   onRegister: (path: string, name: string, problem?: string, problemName?: string) => void
   pending: boolean
@@ -118,7 +118,7 @@ export function ExperimentsDialog({
       ? null
       : (data.experiments.flatMap(({ row }) => row.problems).find((item) => item.id === project)
           ?.name ?? project)
-  // 一覧の行の一式を登録する (選んだ問題の実験の推論の一式は, その問題につなぐ)
+  // 一覧の行の推論パッケージを登録する (選んだ問題の実験のパッケージは, その問題につなぐ)
   const register = (row: ExperimentRow | PolicyExperimentRow) =>
     onRegister(
       row.path,

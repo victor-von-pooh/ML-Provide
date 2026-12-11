@@ -81,9 +81,9 @@ export function fromForm(
 }
 
 /**
- * 推論のときに送る決め方 (一式の既定値を消した項目は null で送る)
+ * 推論のときに送る決め方 (推論パッケージの既定値を消した項目は null で送る)
  *
- * ライブラリは一式の既定値に送った決め方を重ね, null の項目を消す
+ * ライブラリは推論パッケージの既定値に送った決め方を重ね, null の項目を消す
  */
 export function withCleared(rules: Rules): Rules {
   return {

@@ -5,7 +5,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import type { Result } from '../../api/types'
 import { CompareResultsCard } from './CompareResultsCard'
 
-// 同じ一式の 3 つの結果 (時刻の無い結果は id を出す)
+// 同じ推論パッケージの 3 つの結果 (時刻の無い結果は id を出す)
 const results: Result[] = ['r1', 'r2', 'r3'].map((id) => ({
   id,
   bundle: null,
@@ -17,7 +17,7 @@ const results: Result[] = ['r1', 'r2', 'r3'].map((id) => ({
   sentences: [],
 }))
 
-/** 一式の画面と同じく, 一式の結果を読んで枠に渡す */
+/** 推論パッケージの画面と同じく, パッケージの結果を読んで枠に渡す */
 function Bundle() {
   const query = useQuery({ queryKey: ['results', 'b1'], queryFn: () => Promise.resolve(results) })
   return (

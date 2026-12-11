@@ -5,7 +5,7 @@ import { MemoryRouter, Route, Routes } from 'react-router'
 import type { Bundle } from '../../api/types'
 import { BundlePage } from './BundlePage'
 
-// 3 つの群の群分けの一式 (describe_bundle の値)
+// 3 つの群の群分けの推論パッケージ (describe_bundle の値)
 const customers = {
   id: 'g1',
   name: 'customers',
@@ -80,7 +80,7 @@ const customers = {
   },
 } as unknown as Bundle
 
-// 既製の埋め込みの群分けの一式 (バージョン 10. 列を符号化せず, 既製のモデルの出どころを持つ)
+// 既製の埋め込みの群分けの推論パッケージ (バージョン 10. 列を符号化せず, 既製のモデルの出どころを持つ)
 const photos = {
   ...customers,
   id: 'g2',
@@ -124,7 +124,7 @@ const photos = {
   },
 } as unknown as Bundle
 
-// 学習の表を渡して作った群分けの一式 (バージョン 16. 群ごとの遠い行の上限を持ち, 群 1 は行が無かった)
+// 学習の表を渡して作った群分けの推論パッケージ (バージョン 16. 群ごとの遠い行の上限を持ち, 群 1 は行が無かった)
 const farred = {
   ...customers,
   id: 'g3',
@@ -154,7 +154,7 @@ vi.mock('../../api/client', async () =>
   }),
 )
 
-/** 一覧から開いた一式の画面を描く */
+/** 一覧から開いた推論パッケージの画面を描く */
 function show() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   client.setQueryData(['bundles'], [current])
@@ -206,7 +206,7 @@ describe('グループ分けの推論パッケージの画面', () => {
     expect(screen.queryByText(/結論は推論した件数だけ/)).not.toBeInTheDocument()
     expect(screen.queryByRole('region', { name: '意思決定' })).not.toBeInTheDocument()
     expect(screen.queryByRole('region', { name: '結論の決め方' })).not.toBeInTheDocument()
-    // 遠さの上限を持たない一式 (バージョン 9) には遠い行の上限の行が無い
+    // 遠さの上限を持たない推論パッケージ (バージョン 9) には遠い行の上限の行が無い
     expect(screen.queryByText('遠い行の上限')).not.toBeInTheDocument()
     expect(bundleProblem).not.toHaveBeenCalled()
   })

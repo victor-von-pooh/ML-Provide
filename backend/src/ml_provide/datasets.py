@@ -18,7 +18,7 @@ READ_ERRORS = (
 @router.get("/datasets/describe")
 def describe_dataset(path: str) -> dict[str, Any]:
     """
-    一式を作る画面のために, データセットのバージョンとファイルの組の項目を返す
+    推論パッケージを作る画面のために, データセットのバージョンとファイルの組の項目を返す
     関数
 
     Parameters

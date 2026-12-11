@@ -50,7 +50,7 @@ def write_image(path: Path, color: tuple[int, int, int]) -> None:
 
 def search_bundle(tmp_path: Path) -> Path:
     """
-    骨組みと同じ形の成果物から, ダミーの出どころの検索の一式を作る関数
+    骨組みと同じ形の成果物から, ダミーの出どころの検索の推論パッケージを作る関数
 
     Parameters
     ----------
@@ -60,7 +60,7 @@ def search_bundle(tmp_path: Path) -> Path:
     Returns
     ----------
     bundle: Path
-        一式のディレクトリ
+        推論パッケージのディレクトリ
     """
     # 索引の写真と埋め込み
     photos = tmp_path / "photos"
@@ -74,7 +74,7 @@ def search_bundle(tmp_path: Path) -> Path:
     frame = ml_inference.predict(embedder, photos)
     points = np.stack(frame["output"].to_list()).astype(np.float32)
 
-    # 索引の説明, 埋め込み, 評価と一式
+    # 索引の説明, 埋め込み, 評価と推論パッケージ
     artifacts = tmp_path / "artifacts"
     (artifacts / "evaluations").mkdir(parents=True)
     (artifacts / "search_index.json").write_text(json.dumps({
@@ -102,7 +102,7 @@ def test_search_predict_and_photos(
     client: TestClient, tmp_path: Path  # noqa: F811
 ) -> None:
     """
-    検索の一式を登録して問いの写真を推論し, 上位 K 件, 待ち時間, 評価と,
+    検索の推論パッケージを登録して問いの写真を推論し, 上位 K 件, 待ち時間, 評価と,
     問いと索引の写真の縮小画像が返ることを確かめる関数
 
     Parameters
@@ -127,7 +127,7 @@ def test_search_predict_and_photos(
 
     # 問題の設定の欄を出し, つないだ問題の設定の検索の判断 (返す件数) を
     # 推論の欄の既定にする. 待ち時間の上限は推論のたびに変えられないので,
-    # 一式と違えば書き出し直す手順を食い違いに出す
+    # 推論パッケージと違えば書き出し直す手順を食い違いに出す
     assert described["uses_problem"] is True
     listed = client.get("/api/bundles").json()
     assert [item["uses_problem"] for item in listed] == [True]
@@ -198,7 +198,7 @@ def test_search_predict_errors(
     client: TestClient, tmp_path: Path  # noqa: F811
 ) -> None:
     """
-    検索の一式に使えない入力と範囲の外の件数を断ることを確かめる関数
+    検索の推論パッケージに使えない入力と範囲の外の件数を断ることを確かめる関数
 
     Parameters
     ----------
@@ -211,7 +211,7 @@ def test_search_predict_errors(
     ----------
     None
     """
-    # 一式と問いの写真
+    # 推論パッケージと問いの写真
     bundle = search_bundle(tmp_path)
     bundle_id = client.post(
         "/api/bundles", json={"path": str(bundle)}

@@ -130,7 +130,7 @@ function usesBaseline(form: DecisionForm): boolean {
 
 /** 意思決定を編集の形にする */
 export function toDecisionForm(decision: Decision | null | undefined): DecisionForm {
-  // 欄の無い型 (効果の一式の配る判断 treat など) は意思決定しない欄
+  // 欄の無い型 (効果の推論パッケージの配る判断 treat など) は意思決定しない欄
   if (!decision || !Object.hasOwn(DECISION_TYPES, decision.type))
     return { type: '', positive: '', values: {} }
   const values: Record<string, string> = {}
@@ -172,7 +172,7 @@ const COLUMN_ONLY = new Set(['current'])
 /**
  * 編集の形を API の意思決定にし, 画面で分かるエラーを返す
  *
- * 細かな確認 (列の有無, 一式の予測誤差など) はライブラリが行い, エラーメッセージを返す
+ * 細かな確認 (列の有無, 推論パッケージの予測誤差など) はライブラリが行い, エラーメッセージを返す
  */
 export function fromDecisionForm(
   form: DecisionForm,

@@ -69,7 +69,7 @@ CHAIN_DIR = "chain"
 
 
 class ChainPredict(BaseModel):
-    # 段の名前から一式の id
+    # 段の名前から推論パッケージの id
     bundles: dict[str, str] = Field(default_factory=dict)
     source: Optional[str] = Field(default=None, max_length=4096)
     # 学習のときの読み方に重ねる設定 (画面の「読み方を決める」で決めたとき.
@@ -120,20 +120,20 @@ def chain_problem(
 
 def from_part(entry: dict[str, Any], project: Optional[str]) -> bool:
     """
-    一式の出どころが, 段の学習のプロジェクトの出力先の下にあるかを返す
+    推論パッケージの出どころが, 段の学習のプロジェクトの出力先の下にあるかを返す
     関数
 
     Parameters
     ----------
     entry: dict[str, Any]
-        一式の登録
+        推論パッケージの登録
     project: Optional[str]
         段の学習のプロジェクトの場所 (記録が無ければ None)
 
     Returns
     ----------
     found: bool
-        段の学習のプロジェクトから作った一式か
+        段の学習のプロジェクトから作った推論パッケージか
     """
     # 実験の一覧の絞りと同じ規則 (登録の場所, 写した元, 作った重みの実験)
     if not project:
@@ -147,20 +147,20 @@ def part_choices(
     entries: list[dict[str, Any]], project: Optional[str]
 ) -> tuple[list[dict[str, Any]], Optional[str]]:
     """
-    段の一式の候補と既定の選択を返す関数
+    段の推論パッケージの候補と既定の選択を返す関数
 
     Parameters
     ----------
     entries: list[dict[str, Any]]
-        登録した一式 (登録の順)
+        登録した推論パッケージ (登録の順)
     project: Optional[str]
         段の学習のプロジェクトの場所
 
     Returns
     ----------
     choices: tuple[list[dict[str, Any]], Optional[str]]
-        候補 (id, name, from_part. 段の学習のプロジェクトから作った一式が
-        先) と, 既定の一式の id (段の学習のプロジェクトから作った一式の
+        候補 (id, name, from_part. 段の学習のプロジェクトから作った推論パッケージが
+        先) と, 既定の推論パッケージの id (段の学習のプロジェクトから作ったパッケージの
         うち最後に登録したもの. 無ければ None)
     """
     # 読めない登録 (理由付き) は候補にしない
@@ -282,7 +282,7 @@ def list_chains(request: Request) -> list[dict[str, Any]]:
 @router.get("/chains/{problem_id}")
 def get_chain(request: Request, problem_id: str) -> dict[str, Any]:
     """
-    段に分けた問題の段のつなぎと, 段ごとの一式の候補を返す関数
+    段に分けた問題の段のつなぎと, 段ごとの推論パッケージの候補を返す関数
 
     Parameters
     ----------
@@ -364,7 +364,7 @@ def last_source(request: Request, problem_id: str) -> Optional[str]:
 
 def needed_columns(bundle: ml_inference.Bundle) -> Optional[list[str]]:
     """
-    一式の推論に要る入力の列を返す関数
+    推論パッケージの推論に要る入力の列を返す関数
 
     学習のデータの列から, 学習で削除した列と, 過去の値を作らない目的変数を
     除く (ML-Inference の unused_columns と同じ読み方)
@@ -372,7 +372,7 @@ def needed_columns(bundle: ml_inference.Bundle) -> Optional[list[str]]:
     Parameters
     ----------
     bundle: ml_inference.Bundle
-        推論の一式
+        推論パッケージ
 
     Returns
     ----------
@@ -416,12 +416,12 @@ def needed_columns(bundle: ml_inference.Bundle) -> Optional[list[str]]:
 
 def target_names(bundle: ml_inference.Bundle) -> list[str]:
     """
-    一式の目的変数と, まとめて予測する列を返す関数
+    推論パッケージの目的変数と, まとめて予測する列を返す関数
 
     Parameters
     ----------
     bundle: ml_inference.Bundle
-        推論の一式
+        推論パッケージ
 
     Returns
     ----------
@@ -442,12 +442,12 @@ def target_names(bundle: ml_inference.Bundle) -> list[str]:
 
 def output_column(bundle: ml_inference.Bundle, output: str) -> Optional[str]:
     """
-    段の出力の列が, 一式の予測の表のどの列に出るかを返す関数
+    段の出力の列が, 推論パッケージの予測の表のどの列に出るかを返す関数
 
     Parameters
     ----------
     bundle: ml_inference.Bundle
-        前の段の一式
+        前の段の推論パッケージ
     output: str
         段の出力の列
 
@@ -455,9 +455,9 @@ def output_column(bundle: ml_inference.Bundle, output: str) -> Optional[str]:
     ----------
     column: Optional[str]
         予測の表の列 (正解の列が複数なら prediction:<列>, 1 つなら
-        prediction. 一式が予測しない列なら None)
+        prediction. 推論パッケージが予測しない列なら None)
     """
-    # 正解の列が複数の一式は列ごとの予測 (ML-Inference の決まり)
+    # 正解の列が複数の推論パッケージは列ごとの予測 (ML-Inference の決まり)
     names = target_names(bundle)
     if output not in names:
         return None
@@ -470,7 +470,7 @@ def part_bundles(
     request: Request, chain: dict[str, Any], chosen: dict[str, str]
 ) -> list[tuple[dict[str, Any], ml_inference.Bundle]]:
     """
-    段ごとに選んだ一式を読む関数
+    段ごとに選んだ推論パッケージを読む関数
 
     Parameters
     ----------
@@ -479,20 +479,20 @@ def part_bundles(
     chain: dict[str, Any]
         ML-Quest の chain_of
     chosen: dict[str, str]
-        段の名前から一式の id
+        段の名前から推論パッケージの id
 
     Returns
     ----------
     bundles: list[tuple[dict[str, Any], ml_inference.Bundle]]
-        段の順の (一式の登録, 一式)
+        段の順の (推論パッケージの登録, パッケージ)
 
     Raises
     ----------
     HTTPException
-        選んでいない段, 登録に無い一式, 読めない一式, 列の予測でない最後
-        の段の一式は 400
+        選んでいない段, 登録に無い推論パッケージ, 読めないパッケージ, 列の予測でない最後
+        の段の推論パッケージは 400
     """
-    # 段の順に, 選んだ一式を読む
+    # 段の順に, 選んだ推論パッケージを読む
     store = get_store(request)
     bundles = []
     for link in chain["parts"]:
@@ -538,9 +538,9 @@ def check_links(
     chain: dict[str, Any]
         ML-Quest の chain_of
     bundles: list[tuple[dict[str, Any], ml_inference.Bundle]]
-        段の順の (一式の登録, 一式)
+        段の順の (推論パッケージの登録, パッケージ)
     frames: list[pd.DataFrame]
-        段ごとの読み方で読んだ利用者のファイル
+        段ごとの読み方で読んだユーザーのファイル
 
     Returns
     ----------
@@ -552,7 +552,7 @@ def check_links(
         足りない列がある場合と, 前の段がつなぎの出力を予測しない場合は
         400 (段の名前と列の名前を添える)
     """
-    # 前の段の一式が出力を予測するか
+    # 前の段の推論パッケージが出力を予測するか
     index = {link["id"]: i for i, link in enumerate(chain["parts"])}
     for link, (_, bundle), frame in zip(
         chain["parts"], bundles, frames, strict=True
@@ -566,7 +566,7 @@ def check_links(
                     "入力にする列です。"
                 )
 
-        # この段の入力 (利用者の列と, つなぎの列)
+        # この段の入力 (ユーザーの列と, つなぎの列)
         needed = needed_columns(bundle)
         if needed is None:
             continue
@@ -592,18 +592,18 @@ def part_input(
     Parameters
     ----------
     frame: pd.DataFrame
-        利用者のファイルの表
+        ユーザーのファイルの表
     link: dict[str, Any]
         段のつなぎ (chain_of の parts の 1 つ)
     done: dict[str, tuple[ml_inference.Bundle, pd.DataFrame]]
-        推論した段の名前から, 一式と予測の表
+        推論した段の名前から, 推論パッケージと予測の表
 
     Returns
     ----------
     table: pd.DataFrame
-        段に渡す表 (行の並びは利用者のファイルと同じ)
+        段に渡す表 (行の並びはユーザーのファイルと同じ)
     """
-    # 利用者の列のうち, つなぎの列だけを前の段の予測に (行は同じ位置)
+    # ユーザーの列のうち, つなぎの列だけを前の段の予測に (行は同じ位置)
     table = frame.copy().reset_index(drop=True)
     for item in link["inputs"]:
         bundle, predicted = done[item["part"]]
@@ -626,7 +626,7 @@ def skipped_before(
     link: dict[str, Any]
         段のつなぎ
     done: dict[str, tuple[ml_inference.Bundle, pd.DataFrame]]
-        推論した段の名前から, 一式と予測の表
+        推論した段の名前から, 推論パッケージと予測の表
     rows: int
         行の数
 
@@ -704,7 +704,7 @@ def final_rules(
     bundle: ml_inference.Bundle
 ) -> dict[str, Any]:
     """
-    最後の段の結論の決め方 (一式の既定値に問題の値を重ねたもの) を返す
+    最後の段の結論の決め方 (推論パッケージの既定値に問題の値を重ねたもの) を返す
     関数
 
     Parameters
@@ -714,14 +714,14 @@ def final_rules(
     chain: dict[str, Any]
         ML-Quest の chain_of
     bundle: ml_inference.Bundle
-        最後の段の一式
+        最後の段の推論パッケージ
 
     Returns
     ----------
     rules: dict[str, Any]
         結論の決め方
     """
-    # 問題の受け渡しの結論の決め方を一式の既定値に重ねる
+    # 問題の受け渡しの結論の決め方を推論パッケージの既定値に重ねる
     stages = ml_quest.handoff(problem, part=chain["final"])
     rules = {
         **(bundle.info.get("conclusion") or {}),
@@ -755,10 +755,10 @@ def predict_chain(
     Raises
     ----------
     HTTPException
-        ファイルが無い場合, 段の一式を選んでいない場合, 列が足りない場合,
+        ファイルが無い場合, 段の推論パッケージを選んでいない場合, 列が足りない場合,
         推論できない場合は 400
     """
-    # 問題と段ごとの一式と, 利用者のファイル (1 段目の一式の読み方)
+    # 問題と段ごとの推論パッケージと, ユーザーのファイル (1 段目のパッケージの読み方)
     problem, chain = chain_problem(request, problem_id)
     if not body.source:
         raise HTTPException(400, "推論するファイルを選んでください。")
@@ -768,7 +768,7 @@ def predict_chain(
     bundles = part_bundles(request, chain, body.bundles)
     frames = []
     for link, (_, bundle) in zip(chain["parts"], bundles, strict=True):
-        # 段ごとに, その段の一式の学習のときの読み方で読む
+        # 段ごとに, その段の推論パッケージの学習のときの読み方で読む
         try:
             frames.append(read_input(bundle, source, body.options))
         except ValueError as error:
@@ -810,7 +810,7 @@ def predict_chain(
                 result = ml_inference.infer(
                     bundle, table,
                     rules=rules if link["final"] else None,
-                    # 途中の段と意思決定しない問題は空の辞書 (省くと一式の
+                    # 途中の段と意思決定しない問題は空の辞書 (省くと推論パッケージの
                     # 既定値. 意思決定は保存した後に決める)
                     decision={},
                 )
@@ -892,7 +892,7 @@ def chain_rule(
     chain: dict[str, Any]
         ML-Quest の chain_of
     bundles: list[tuple[dict[str, Any], ml_inference.Bundle]]
-        段の順の (一式の登録, 一式)
+        段の順の (推論パッケージの登録, パッケージ)
     results: list[dict[str, Any]]
         段ごとの infer の結果 (最後の段の frame に target_time を足す)
 
@@ -997,11 +997,11 @@ def chain_meta(
     chain: dict[str, Any]
         ML-Quest の chain_of
     bundles: list[tuple[dict[str, Any], ml_inference.Bundle]]
-        段の順の (一式の登録, 一式)
+        段の順の (推論パッケージの登録, パッケージ)
     results: list[dict[str, Any]]
         段ごとの infer の結果
     store: Optional[Store] = None
-        登録の保存場所 (元の実験をたどる. 省くと一式の場所だけでたどる)
+        登録の保存場所 (元の実験をたどる. 省くと推論パッケージの場所だけでたどる)
 
     Returns
     ----------
@@ -1011,7 +1011,7 @@ def chain_meta(
         (元の実験の出力先からの場所), columns (モデルが使う入力の列),
         trained (学習したときの目的変数, 読み方, 学習のデータ))
     """
-    # 段ごとの一式と何期先 (元の実験, 使った列, 学習のときの記録は, 後で一式を消しても
+    # 段ごとの推論パッケージと何期先 (元の実験, 使った列, 学習のときの記録は, 後でパッケージを消しても
     # 何で推論したかが分かるように残す)
     parts = []
     for link, (entry, bundle), result in zip(

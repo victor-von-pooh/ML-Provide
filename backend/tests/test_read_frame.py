@@ -219,7 +219,7 @@ def test_text_predictions(tmp_path: Path) -> None:
 
 def test_old_ranking(tmp_path: Path) -> None:
     """
-    列の型を持たないバージョン 1 のランキングの結果で, 利用者と品物を文字,
+    列の型を持たないバージョン 1 のランキングの結果で, ユーザーと品物を文字,
     順位を欠損を持てる整数で読むことを確かめる関数
 
     Parameters
@@ -234,7 +234,7 @@ def test_old_ranking(tmp_path: Path) -> None:
     csv = (
         "user,status,reason,rank,item,score,decision\n"
         "001,ok,,1,010,0.9,\n001,ok,,2,020,0.5,\n"
-        "002,skipped,知らない利用者,,,,予測なし\n"
+        "002,skipped,知らないユーザー,,,,予測なし\n"
     )
     meta = write_old(tmp_path / "rank", csv,
                      {"format_version": 1, "output_form": "ranking"})
@@ -243,7 +243,7 @@ def test_old_ranking(tmp_path: Path) -> None:
     assert values(read["item"]) == ["010", "020", None]
     assert str(read["rank"].dtype) == "Int64"
     assert values(read["rank"]) == [1, 2, None]
-    assert list(read["reason"]) == ["", "", "知らない利用者"]
+    assert list(read["reason"]) == ["", "", "知らないユーザー"]
 
 
 def test_old_artifacts(tmp_path: Path) -> None:
@@ -413,7 +413,7 @@ def test_text_like_read_result(tmp_path: Path) -> None:
 
 def test_given_types(tmp_path: Path) -> None:
     """
-    このアプリが read_result に渡す列の型で, 分類の予測, ランキングの利用者,
+    このアプリが read_result に渡す列の型で, 分類の予測, ランキングのユーザー,
     品物, 順位, 群分けの群の番号と文字の元の列, 表の出力の種類の列を読む
     ことを確かめる関数
 
@@ -438,10 +438,10 @@ def test_given_types(tmp_path: Path) -> None:
     assert str(read["prediction"].dtype) == "str"
     assert values(read["prediction"]) == ["1", "2", None]
 
-    # ランキングの利用者と品物は文字, 順位は欠損を持てる整数
+    # ランキングのユーザーと品物は文字, 順位は欠損を持てる整数
     frame = pd.DataFrame({
         "user": [1, 1, 2], "status": ["ok", "ok", "skipped"],
-        "reason": [None, None, "知らない利用者"],
+        "reason": [None, None, "知らないユーザー"],
         "rank": pd.array([1, 2, None], dtype="Int64"),
         "item": pd.array([10, 20, None], dtype="Int64"),
         "score": [0.9, 0.5, np.nan],

@@ -57,7 +57,7 @@ export const ORIGIN_LABELS: Record<string, string> = {
   unknown: '不明',
 }
 
-/** 列の出力の一式か (バージョン 2 までの一式と項目の無い説明は列の出力) */
+/** 列の出力の推論パッケージか (バージョン 2 までのパッケージと項目の無い説明は列の出力) */
 export function isColumnOutput(description: Pick<Description, 'column_output'>): boolean {
   return description.column_output !== false
 }
@@ -93,7 +93,7 @@ export function licenseText(record: PretrainedRecord): { text: string; warn: boo
 
 /**
  * 出力の形ごとの欄の文 (分布の水準, 領域のクラス, 1 件の形).
- * バージョン 2 のデータセットの一式の領域は, 番号でなく領域の値ごとの名前
+ * バージョン 2 のデータセットの推論パッケージの領域は, 番号でなく領域の値ごとの名前
  */
 export function outputDetails(output: Description['output'], values?: number[] | null): string[] {
   if (!output) return []
@@ -143,7 +143,7 @@ export function tableRowColumns(columns: string[], table: TableColumn[]): string
 
 /**
  * 表の出力の 1 列の型の文 (数 (平均 10, 標準偏差 2), 整数 (…), 種類 (3 種類: blue, green, red)).
- * 一式の説明の列の符号化 (値の種類も持つ) と, 結果に残した列 (種類の数だけ) のどちらも受け取る
+ * 推論パッケージの説明の列の符号化 (値の種類も持つ) と, 結果に残した列 (種類の数だけ) のどちらも受け取る
  */
 export function tableColumnText(column: TableColumnSpec | TableColumn): string {
   if (column.type === 'category') {
@@ -163,7 +163,7 @@ export function tableColumnText(column: TableColumnSpec | TableColumn): string {
 }
 
 /**
- * 領域の格子の値から名前 (バージョン 2 のデータセットの一式は領域の値, 他はクラスの番号).
+ * 領域の格子の値から名前 (バージョン 2 のデータセットの推論パッケージは領域の値, 他はクラスの番号).
  * 凡例で使う
  */
 export function maskNames(description: Description | null | undefined): Record<number, string> {
@@ -176,7 +176,7 @@ export function maskNames(description: Description | null | undefined): Record<n
   return names
 }
 
-/** 一式での評価の指標の名前 */
+/** 推論パッケージでの評価の指標の名前 */
 export const METRIC_LABELS: Record<string, string> = {
   acc: '正解率',
   mae: '平均絶対誤差',
@@ -199,7 +199,7 @@ export const PREPARE_LABELS: Record<string, string> = {
   points: '決まった数の点を選ぶ',
 }
 
-/** 推論するデータの欄の名前 (バージョン 4 の一式は入力の項目の種類から, 他は一式の種類から) */
+/** 推論するデータの欄の名前 (バージョン 4 の推論パッケージは入力の項目の種類から, 他はパッケージの種類から) */
 export function sourceLabel(inputKind: string | null | undefined, kind?: string): string {
   if (inputKind === 'image')
     return '推論するデータ (画像のファイルか、画像を並べたフォルダ。バージョン 2 のデータセットも)'
