@@ -1821,6 +1821,9 @@ def save_result(
             )
         ),
         check_target=str(bundle.dataset.info.get("target")),
+        # 学習に使った件を見分けられたか (予測の表に learned の列がある.
+        # 画面が「学習に使っていない n 件で測った」と言えるかを決める)
+        learned_checked="learned" in result["frame"].columns,
         # 学習に使った件で, 正解と比べなかった行の数
         learned_rows=learned_count(
             result["frame"], str(bundle.dataset.info.get("target")),

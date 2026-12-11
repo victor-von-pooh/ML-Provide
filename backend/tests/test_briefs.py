@@ -128,13 +128,36 @@ def test_class_brief() -> None:
         ),
         "next": "新しい表でも同じ正解率になるか確認してから使ってください。",
         "points": [
-            "正解率は 80% (40 件中 32 件)。",
-            "いつも「四角」と答えるだけでも 35% になる。",
+            "渡した表の 40 件で測った正解率は 80% (32 件が正解)。",
+            "同じ 40 件で、いつも「四角」と答えるだけでも 35% になる。",
             "いつも同じ答えを選ぶより、よく当たる。",
         ],
+        "measures": [{
+            "text": "渡した表の 40 件で測った正解率は 80% (32 件が正解)。",
+            "role": "basis",
+        }],
         "headline": "40 件のうち 34 件を「四角」と判断した",
         "headline_note": None,
     }
+
+    # 学習に使った件を見分けられたら, 学習に使っていない件で測ったと言う
+    brief = brief_of({
+        **SORTING, "check": accuracy(0.8, 0.35), "learned_checked": True
+    })
+    assert brief is not None
+    first = "渡した表の、学習に使っていない 40 件で測った正解率は 80% (32 件が正解)。"
+    assert brief["points"][0] == first
+    assert brief["measures"] == [{"text": first, "role": "basis"}]
+    # 見分けられなければ, 学習に使った件が混ざると高く出ると添える
+    brief = brief_of({
+        **SORTING, "check": accuracy(0.8, 0.35), "learned_checked": False
+    })
+    assert brief is not None
+    assert brief["points"][0].startswith("渡した表の 40 件で測った")
+    assert brief["points"][-1] == (
+        "この推論パッケージは、学習に使った件を見分けられない。学習に使った件が"
+        "混ざっていると、正解率は高く出る。"
+    )
 
     # 学習に使った件は比べなかったと添える
     brief = brief_of(
@@ -306,13 +329,35 @@ def test_amount_brief() -> None:
         ),
         "next": "新しい表でも同じずれになるか確認してから使ってください。",
         "points": [
-            "ずれの平均は 24.54。",
-            "いつも正解の平均を答えると、ずれの平均は 165.18 になる。",
+            "渡した表の 300 件で測ったずれの平均は 24.54。",
+            "同じ 300 件で、いつも正解の平均を答えると、ずれの平均は 165.18 "
+            "になる。",
             "いつも平均を答えるより、ずれが小さい。",
         ],
+        "measures": [{
+            "text": "渡した表の 300 件で測ったずれの平均は 24.54。",
+            "role": "basis",
+        }],
         "headline": "予測の平均は 441.6",
         "headline_note": "300 件の値を予測した。範囲は 4.2 から 900.2。",
     }
+
+    # 学習に使った件を見分けられたら, 学習に使っていない件で測ったと言う
+    brief = brief_of({
+        **VISITORS, "check": error(24.54, 165.18), "learned_checked": True
+    })
+    assert brief is not None
+    first = "渡した表の、学習に使っていない 300 件で測ったずれの平均は 24.54。"
+    assert brief["points"][0] == first
+    assert brief["measures"] == [{"text": first, "role": "basis"}]
+    # 比べた件の数が数でなければ, 件数とデータを言わずに数だけ言う
+    unknown_rows = {**error(24.54, 165.18), "rows": None}
+    brief = brief_of({**VISITORS, "check": unknown_rows})
+    assert brief is not None
+    assert brief["points"][:2] == [
+        "ずれの平均は 24.54。",
+        "いつも正解の平均を答えると、ずれの平均は 165.18 になる。",
+    ]
 
     # 下回らなければ当てにならない
     brief = brief_of({**VISITORS, "check": error(180, 165.18)})

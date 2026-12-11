@@ -1353,6 +1353,72 @@ def check_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
     return brief
 
 
+# 推論パッケージが学習に使った件を見分けられないときの理由の箇条
+UNCHECKED_LEARNED = (
+    "この推論パッケージは、学習に使った件を見分けられない。学習に使った件が"
+    "混ざっていると、{measure}は{direction}出る。"
+)
+
+# 見分けられないときの理由の箇条の書き出し (確かさを下げても残すため)
+UNCHECKED_HEAD = UNCHECKED_LEARNED.split("。")[0]
+
+# 元の実験の判定の分割ごとの, 学習に使ったかの言い方
+SPLIT_USES = {
+    "test": "学習に使っていない行",
+    "valid": "学習を止める時点を選ぶのに使った行",
+}
+
+
+def measured_where(meta: dict[str, Any], rows: str) -> str:
+    """
+    渡した表で正解と比べた数の, 何件のどのデータで測ったかの言い方を返す
+    関数
+
+    Parameters
+    ----------
+    meta: dict[str, Any]
+        result.yaml の中身 (learned_checked は学習に使った件を見分けられ
+        たか. 前の結果には無い)
+    rows: str
+        比べた行の数を表す文字列
+
+    Returns
+    ----------
+    where: str
+        「渡した表の、学習に使っていない 150 件で測った」(見分けられない
+        か分からなければ「渡した表の 150 件で測った」)
+    """
+    if meta.get("learned_checked") is True:
+        return f"渡した表の、学習に使っていない {rows} 件で測った"
+    where = f"渡した表の {rows} 件で測った"
+
+    return where
+
+
+def experiment_measure(verdict: dict[str, Any]) -> Optional[str]:
+    """
+    元の実験の判定の数を, どのデータで測ったかを添えた文にして返す関数
+
+    Parameters
+    ----------
+    verdict: dict[str, Any]
+        元の実験の判定 (result_verdicts.result_verdict)
+
+    Returns
+    ----------
+    text: Optional[str]
+        「学習のときの評価 (学習に使っていない行): テスト用の 225 行で
+        正解率 93.3% (210/225)。…」(数の文が無ければ None)
+    """
+    text = verdict.get("text")
+    use = SPLIT_USES.get(str(verdict.get("split")))
+    if not isinstance(text, str) or not text or use is None:
+        return None
+    measure = f"学習のときの評価 ({use}): {text}"
+
+    return measure
+
+
 def compared_brief(
     meta: dict[str, Any], check: dict[str, Any], basis: str = "正解の列"
 ) -> dict[str, Any]:
@@ -1371,9 +1437,14 @@ def compared_brief(
     Returns
     ----------
     found: dict[str, Any]
-        verdict, reason, next, points
+        verdict, reason, next, points と, 正解の列と比べたときは判定に
+        使った数 (measures)
     """
     value, baseline = float(check["value"]), float(check["baseline"])
+    # 正解の列と比べたときは, 何件のどのデータで測ったかを先頭の箇条に書く
+    # (答え合わせは, 答え合わせの節の文のまま)
+    plain = basis == "正解の列"
+    measures: list[dict[str, str]] = []
     tie = TIE_REASON if value == baseline else ""
     if check.get("metric") == "accuracy":
         checked = float(check["rows"])
@@ -1387,11 +1458,21 @@ def compared_brief(
         )
         ending = "上回ります。" if reliable else f"上回りません。{tie}"
         next_step = "新しい表でも同じ正解率になるか確認してから使ってください。"
-        points = [
+        head = (
+            f"{measured_where(meta, count_text(checked))}正解率は "
+            f"{point_percent(value)} ({right} 件が正解)。"
+            if plain else
             f"正解率は {point_percent(value)} ({count_text(checked)} 件中 "
-            f"{right} 件)。",
-            f"いつも「{check.get('baseline_label')}」と答えるだけでも "
-            f"{point_percent(baseline)} になる。",
+            f"{right} 件)。"
+        )
+        measure, direction = "正解率", "高く"
+        # 比べる相手の数も同じ件で測ったと分かるように「同じ 150 件で、」
+        # を付ける (学習のときの評価の数と並べて読むため)
+        same_rows = f"同じ {count_text(checked)} 件で、" if plain else ""
+        points = [
+            head,
+            f"{same_rows}いつも「{check.get('baseline_label')}」と答えるだけ"
+            f"でも {point_percent(baseline)} になる。",
             "いつも同じ答えを選ぶより、よく当たる。" if reliable
             else TIE_POINT if tie
             else "いつも同じ答えを選ぶ場合を上回らない。",
@@ -1404,15 +1485,31 @@ def compared_brief(
         )
         ending = "下回ります。" if reliable else f"下回りません。{tie}"
         next_step = "新しい表でも同じずれになるか確認してから使ってください。"
+        rows = check.get("rows")
+        head = (
+            f"{measured_where(meta, count_text(rows))}ずれの平均は "
+            f"{value_text(value)}。"
+            if plain and is_number(rows) else
+            f"ずれの平均は {value_text(value)}。"
+        )
+        measure, direction = "ずれの平均", "小さく"
         points = [
-            f"ずれの平均は {value_text(value)}。",
-            "いつも正解の平均を答えると、ずれの平均は "
+            head,
+            ("同じ " + count_text(rows) + " 件で、" if plain and is_number(rows)
+             else "")
+            + "いつも正解の平均を答えると、ずれの平均は "
             f"{value_text(baseline)} になる。",
             "いつも平均を答えるより、ずれが小さい。" if reliable
             else TIE_POINT if tie
             else "いつも平均を答える場合より、ずれが小さくない。",
         ]
     verdict = "reliable" if reliable else "unreliable"
+    if plain:
+        measures.append({"text": head, "role": "basis"})
+        if meta.get("learned_checked") is False:
+            points.append(UNCHECKED_LEARNED.format(
+                measure=measure, direction=direction
+            ))
     learned = meta.get("learned_rows")
     skipped = ""
     if learned:
@@ -1428,6 +1525,7 @@ def compared_brief(
         "reason": f"{VERDICT_LABELS[verdict]}。{same}{ending}{skipped}",
         "next": next_step if reliable else RETRAIN_NEXT,
         "points": points,
+        **({"measures": measures} if measures else {}),
     }
 
     return found
@@ -2191,7 +2289,19 @@ def aligned_brief(
         数を入れた 1 文の順
     """
     level = verdict.get("level")
-    if brief is None or level not in ("bad", "unclear"):
+    if brief is None:
+        return brief
+    # 学習のときの評価の数も, どのデータで測ったかを添えて並べる
+    found = experiment_measure(verdict)
+    measures = [
+        dict(item) for item in brief.get("measures") or []
+        if isinstance(item, dict)
+    ]
+    if found is not None:
+        measures.append({"text": found, "role": "other"})
+    if measures:
+        brief = {**brief, "measures": measures}
+    if level not in ("bad", "unclear"):
         return brief
     if level == "bad" and brief["verdict"] != "unreliable":
         changed, next_step = "unreliable", RETRAIN_NEXT
@@ -2199,11 +2309,32 @@ def aligned_brief(
         changed, next_step = "unknown", TARGET_NEXT
     else:
         return brief
+    # 確かさを下げたときは, 学習のときの評価の数が判定に使った数
+    if found is not None:
+        brief = {**brief, "measures": [
+            {"text": found, "role": "basis"},
+            *(
+                {**item, "role": "other"} for item in measures
+                if item.get("text") != found
+            ),
+        ]}
     text = verdict.get("text")
     detail = f"{text}" if isinstance(text, str) and text else ""
-    # 箇条の先頭は学習の評価の判定, 続きは元の箇条の 2 つまで
-    points = [f"学習の評価の判定は「{verdict.get('title')}」。"]
-    points.extend(list(brief.get("points") or [])[:2])
+    # 箇条の先頭は判定に使った数 (学習のときの評価の文. スマホは箇条を
+    # そのまま出すので, スマホでも判定に使った数が見える). 文が無ければ
+    # 学習の評価の判定の見出し. 続きは元の箇条の 2 つまで (渡した表の数と,
+    # 同じ件で比べる相手の数. 3 つ目の「よく当たる」は下げた確かさと
+    # 食い違うので外す)
+    before = [item for item in brief.get("points") or []]
+    points = [found] if found is not None else [
+        f"学習の評価の判定は「{verdict.get('title')}」。"
+    ]
+    points.extend(before[:2])
+    # 学習に使った件を見分けられない注意は, 外さずに残す
+    points.extend(
+        item for item in before[2:]
+        if isinstance(item, str) and item.startswith(UNCHECKED_HEAD)
+    )
     aligned = {
         **brief,
         "verdict": changed,
