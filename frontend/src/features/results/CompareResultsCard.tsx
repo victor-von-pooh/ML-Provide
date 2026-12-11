@@ -44,7 +44,7 @@ export function CompareResultsCard({
           disabled={!ready}
           onClick={() => navigate(`/results/compare?ids=${chosen.join(',')}`)}
         >
-          選んだ {chosen.length} つを比べる
+          選んだ結果を比べる ({chosen.length} 件)
         </Button>
       }
     >

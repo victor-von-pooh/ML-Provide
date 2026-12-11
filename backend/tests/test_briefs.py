@@ -1008,7 +1008,7 @@ SHARED_COUNTS = json.loads(
 def test_shared_particles() -> None:
     """
     画面と共有する表の助詞の組が, ML-Quest の TERMS_PARTICLES と同じことを
-    確かめる関数 (frontend の conclusion.test.ts は conclusion.ts の組と
+    確認する関数 (frontend の conclusion.test.ts は conclusion.ts の組と
     比べる)
 
     Returns
@@ -1074,8 +1074,9 @@ def test_answer_check_from_actions() -> None:
     assert brief is not None
     assert brief["decided"] == "40 件のうち 7 件を回す。"
     assert brief["answer_check"] == (
-        "正解と比べた 40 件で数えると、正解が「四角」の 10 件のうち、回すのは 6 件、"
-        "見逃すのは 4 件。回す 7 件のうち 1 件は空振り。"
+        "正解と比べた 40 件のうち、「四角」が正解なのは 10 件。そのうち 6 件は"
+        "回す。残りの 4 件は見逃す。回す 7 件の内訳は、当たりが 6 件、空振りが"
+        " 1 件。"
     )
     # 数が数でなければ文を作らない (要約の全体は残す)
     broken = {**meta, "check": {**meta["check"], "actions": {"rows": 1}}}

@@ -1654,8 +1654,9 @@ def action_count_text(
     """
     正解の列と比べた行動の数 (当たり, 見逃し, 空振り) の文を返す関数
 
-    数は正解と比べた行 (actions の rows) だけで言い切り, 推論した全体の
-    行数と違えば全体の行数を添える (正解が欠けた行で, 結論の件数と数が
+    数は正解と比べた行 (actions の rows) だけで言い切る. 推論した全体の
+    行数と違えば, 先頭を「全 160 件のうち、正解と比べたのは 150 件。
+    その 150 件のうち、」にする (正解が欠けた行で, 結論の件数と数が
     食い違って見えないため). 画面の結論のカード (frontend の
     conclusion.ts の actionCountText) と同じ文にする
 
@@ -1675,9 +1676,9 @@ def action_count_text(
     Returns
     ----------
     text: Optional[str]
-        「正解と比べた 150 件で数えると、正解が「関係する」の 38 件の
-        うち、回すのは 28 件、見逃すのは 10 件。回す 30 件のうち 2 件は
-        空振り。」
+        「正解と比べた 150 件のうち、「関係する」が正解なのは 38 件。
+        そのうち 28 件は回す。残りの 10 件は見逃す。回す 30 件の内訳は、
+        当たりが 28 件、空振りが 2 件。」
         (数が数でなければ None)
     """
     values: list[int] = []
@@ -1691,20 +1692,38 @@ def action_count_text(
     # 問題の言葉の数え方があれば「正解が「1」の本は無い」(無ければ「行」)
     things = unit if (verb, unit) != count_words(kind, None) else "行"
     label = label_text(positive)
-    whole = f"全 {count_text(total)} {unit}のうち、" if (
+    compared = f"正解と比べた {count_text(rows)} {unit}"
+    # 全体の行数と違えば「全 160 件のうち、正解と比べたのは 150 件。
+    # その 150 件のうち、」
+    counted = f"{count_text(rows)} {unit}"
+    head = (
+        f"全 {count_text(total)} {unit}のうち、正解と比べたのは {counted}。"
+        f"その {counted}のうち、"
+    ) if (
         is_number(total) and int(total) != rows
-    ) else ""
-    head = f"{whole}正解と比べた {count_text(rows)} {unit}"
+    ) else f"{compared}のうち、"
+    # どちらかが 0 なら「40 人とも連絡する。」(1 つなら「その 1 件は回す。」)
+    # と言い, 「残りの 0 件は見逃す。」のような文を作らない
+    every = (
+        f"その 1 {unit}は" if positives == 1
+        else f"{count_text(positives)} {unit}とも"
+    )
+    split = (
+        f"{every}{verb}。" if missed == 0
+        else f"{every}見逃す。" if caught == 0
+        else f"そのうち {count_text(caught)} {unit}は{verb}。"
+        f"残りの {count_text(missed)} {unit}は見逃す。"
+    )
     first = (
-        f"{head}で数えると、正解が「{label}」の {count_text(positives)} "
-        f"{unit}のうち、{verb}のは {count_text(caught)} {unit}、見逃すのは "
-        f"{count_text(missed)} {unit}。"
-    ) if positives > 0 else f"{head}に、正解が「{label}」の{things}は無い。"
+        f"{head}「{label}」が正解なのは {count_text(positives)} {unit}。"
+        f"{split}"
+    ) if positives > 0 else f"{head}「{label}」が正解の{things}は無い。"
     acting = caught + alarms
     second = "" if acting == 0 else (
         f"{verb} {count_text(acting)} {unit}に空振りは無い。" if alarms == 0
-        else f"{verb} {count_text(acting)} {unit}のうち "
-        f"{count_text(alarms)} {unit}は空振り。"
+        else f"{verb} {count_text(acting)} {unit}の内訳は、"
+        f"当たりが {count_text(caught)} {unit}、"
+        f"空振りが {count_text(alarms)} {unit}。"
     )
     text = first + second
 

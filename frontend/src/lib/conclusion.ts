@@ -31,7 +31,7 @@ export interface ConclusionTerms {
 
 /**
  * 行動の言い方の頭に書く助詞 (ML-Quest の TERMS_PARTICLES と同じ組. 両方のテストが
- * conclusion-cases.json の particles と同じかを確かめる)
+ * conclusion-cases.json の particles と同じかを確認する)
  */
 export const TERMS_PARTICLES = 'にをへでとの'
 
@@ -194,10 +194,10 @@ function upliftSelect(decided: DecisionResult | null | undefined): boolean {
 /**
  * 正解の列と比べた行動の数 (当たり, 見逃し, 空振り) の文
  *
- * 「正解と比べた 150 件で数えると、正解が「関係する」の 38 件のうち、回すのは 28 件、見逃すのは
- * 10 件。回す 30 件のうち 2 件は空振り。」. 数は正解と比べた行だけで言い切り, 推論した全体の行数と
- * 違えば先頭に「全 150 件のうち、」を添える. 要約の answer_check (backend の briefs.py の action_count_text) と
- * 同じ文にする
+ * 「正解と比べた 150 件のうち、「関係する」が正解なのは 38 件。そのうち 28 件は回す。残りの 10 件は
+ * 見逃す。回す 30 件の内訳は、当たりが 28 件、空振りが 2 件。」. 数は正解と比べた行だけで言い切る.
+ * 推論した全体の行数と違えば, 先頭を「全 160 件のうち、正解と比べたのは 150 件。その 150 件のうち、」
+ * にする. 要約の answer_check (backend の briefs.py の action_count_text) と同じ文にする
  *
  * @param decided - 意思決定の結果 (型, 陽性のクラス, 全体の行数)
  * @param actions - 正解の列と比べた行動の数
@@ -227,21 +227,39 @@ export function actionCountText(
   const things = verb !== baseVerb || unit !== baseUnit ? unit : '行'
   const label = labelText(positive)
   const total = decided ? numberOf(decided.summary, 'rows') : null
-  const whole =
-    total !== null && total !== actions.rows ? `全 ${total.toLocaleString()} ${unit}のうち、` : ''
-  const head = `${whole}正解と比べた ${actions.rows.toLocaleString()} ${unit}`
+  const compared = `正解と比べた ${actions.rows.toLocaleString()} ${unit}`
+  const rows = `${actions.rows.toLocaleString()} ${unit}`
+  // 全体の行数と違えば「全 160 件のうち、正解と比べたのは 150 件。その 150 件のうち、」
+  const head =
+    total !== null && total !== actions.rows
+      ? `全 ${total.toLocaleString()} ${unit}のうち、正解と比べたのは ${rows}。その ${rows}のうち、`
+      : `${compared}のうち、`
   const first =
     actions.positives > 0
-      ? `${head}で数えると、正解が「${label}」の ${actions.positives.toLocaleString()} ${unit}のうち、${verb}のは ${actions.caught.toLocaleString()} ${unit}、見逃すのは ${actions.missed.toLocaleString()} ${unit}。`
-      : `${head}に、正解が「${label}」の${things}は無い。`
+      ? `${head}「${label}」が正解なのは ${actions.positives.toLocaleString()} ${unit}。${splitText(actions, verb, unit)}`
+      : `${head}「${label}」が正解の${things}は無い。`
   const acting = actions.caught + actions.false_alarms
   const second =
     acting === 0
       ? ''
       : actions.false_alarms === 0
         ? `${verb} ${acting.toLocaleString()} ${unit}に空振りは無い。`
-        : `${verb} ${acting.toLocaleString()} ${unit}のうち ${actions.false_alarms.toLocaleString()} ${unit}は空振り。`
+        : `${verb} ${acting.toLocaleString()} ${unit}の内訳は、当たりが ${actions.caught.toLocaleString()} ${unit}、空振りが ${actions.false_alarms.toLocaleString()} ${unit}。`
   return first + second
+}
+
+/**
+ * 正解が陽性の行を, 行動する数と見逃す数に分ける文. どちらかが 0 なら「40 人とも連絡する。」
+ * (1 つなら「その 1 件は回す。」) と言い, 「残りの 0 件は見逃す。」のような文を作らない
+ */
+function splitText(actions: ActionCounts, verb: string, unit: string): string {
+  const all =
+    actions.positives === 1
+      ? `その 1 ${unit}は`
+      : `${actions.positives.toLocaleString()} ${unit}とも`
+  if (actions.missed === 0) return `${all}${verb}。`
+  if (actions.caught === 0) return `${all}見逃す。`
+  return `そのうち ${actions.caught.toLocaleString()} ${unit}は${verb}。残りの ${actions.missed.toLocaleString()} ${unit}は見逃す。`
 }
 
 /** 文を「。」で閉じる (閉じていればそのまま) */
@@ -288,8 +306,19 @@ export function criteriaLines(input: CriteriaInput): string[] {
     const actions = upliftSelect(input.decided) ? null : input.actions
     if (actions) {
       const acting = actions.caught + actions.false_alarms
+      // 行動する数は当たりと空振りの和なので, 内訳を添えて結論の数の文の数と並べられるようにする
+      const acted =
+        acting === 0
+          ? `${verb}のは 0 ${unit}。`
+          : `${verb} ${acting.toLocaleString()} ${unit}の内訳は、当たりが ${actions.caught.toLocaleString()} ${unit}、空振りが ${actions.false_alarms.toLocaleString()} ${unit}。`
+      // 見逃しは何の中の数かを括弧で言う (行動の言い方は問題の言葉のまま使い, 活用させない)
+      const positive = input.decided?.decision.positive
+      const missed =
+        positive === null || positive === undefined || positive === ''
+          ? '見逃し'
+          : `見逃し (「${labelText(positive)}」が正解なのに、${verb}方に入らなかった${unit}) `
       lines.push(
-        `この画面で確認できること (正解と比べた ${actions.rows.toLocaleString()} ${unit}): ${verb}のは ${acting.toLocaleString()} ${unit}、見逃しは ${actions.missed.toLocaleString()} ${unit}、空振りは ${actions.false_alarms.toLocaleString()} ${unit}。`,
+        `この画面で確認できること (正解と比べた ${actions.rows.toLocaleString()} ${unit}): ${acted}${missed}は ${actions.missed.toLocaleString()} ${unit}。`,
       )
     } else
       lines.push(`この画面で確認できること: ${verb}のは ${counts[1].toLocaleString()} ${unit}。`)
@@ -359,6 +388,14 @@ function lossText(text: string, terms?: ConclusionTerms | null): string {
 }
 
 /**
+ * 値の後ろに語を続ける. 英字か数で終われば空白を挟み (「1 USD として」「1 として」), 日本語の単位なら
+ * 続けて書く (「1 分として」)
+ */
+function followed(text: string, word: string): string {
+  return /[A-Za-z0-9]$/.test(text) ? `${text} ${word}` : `${text}${word}`
+}
+
+/**
  * 結論の下の 1 文の補足 (意思決定の型ごとの合計. 意思決定が無ければ要約の補足)
  *
  * @param decided - 意思決定の結果
@@ -401,12 +438,58 @@ export function conclusionNote(
       return `見込みの損は合わせて ${lossText(amountText(cost), terms)}。`
     const unit = countWords(type, terms)[1]
     const missText = lossText(formatNumber(miss), terms)
-    // 数の後ろは空けて「1 として」, 単位の後ろは続けて「1 分として」
-    const alarmText = lossText(formatNumber(alarm), terms) + (terms?.loss_unit?.trim() ? '' : ' ')
-    return `見込みの損は ${lossText(amountText(cost), terms)} (見逃し 1 ${unit}の損を ${missText}、空振り 1 ${unit}の損を ${alarmText}として、予測の確率から見積もった合計)。`
+    const alarmText = lossText(formatNumber(alarm), terms)
+    // 単位の有無で文の形を変えない (「見逃し 1 本の損を 10 分」「見逃し 1 件の損を 10」)
+    return `見込みの損は ${lossText(amountText(cost), terms)}。見逃し 1 ${unit}の損を ${missText}、空振り 1 ${unit}の損を ${followed(alarmText, 'として')}、予測の確率から見積もった。`
   }
   const amount = numberOf(summary, 'amount')
   return amount === null ? null : `足す量は合わせて ${amountText(amount)}。`
+}
+
+/**
+ * 問題の言葉 (行動の言い方と数え方) があるときの前提の名前. タイルとスライダーで同じ名前にする
+ * (「空振り 1 本の損」「読む本数の上限」). 言葉が無いか, 言い換えない欄は元の名前のまま
+ *
+ * @param type - 意思決定の型
+ * @param key - 決め方の欄の名前
+ * @param label - 元の名前
+ * @param terms - 問題の設定の言葉
+ * @returns 前提の名前
+ */
+export function premiseLabel(
+  type: string,
+  key: string,
+  label: string,
+  terms?: ConclusionTerms | null,
+): string {
+  const [verb, unit] = countWords(type, terms)
+  const [baseVerb, baseUnit] = countWords(type, null)
+  if (verb === baseVerb && unit === baseUnit) return label
+  const named: Record<string, string> =
+    type === 'triage'
+      ? {
+          miss_cost: `見逃し 1 ${unit}の損`,
+          false_alarm_cost: `空振り 1 ${unit}の損`,
+          capacity: `${verb}${unit}数の上限`,
+        }
+      : type === 'select'
+        ? {
+            value: `当たり 1 ${unit}の価値`,
+            cost: `1 ${unit}あたりの費用`,
+            budget: `${verb}${unit}数の上限`,
+          }
+        : {}
+  return named[key] ?? label
+}
+
+/**
+ * 前提の件数の上限に添える数え方. 結論の 1 文と同じく, 行動の言い方と数え方がそろうときだけ
+ * (無ければ null)
+ */
+export function premiseUnit(type: string, terms?: ConclusionTerms | null): string | null {
+  const [verb, unit] = countWords(type, terms)
+  const [baseVerb, baseUnit] = countWords(type, null)
+  return verb !== baseVerb || unit !== baseUnit ? unit : null
 }
 
 /** 前提のタイル 1 つ (名前と値) */
@@ -459,9 +542,7 @@ const PREMISE_FIELDS: Record<
 export function premiseTiles(decision: Decision, terms?: ConclusionTerms | null): PremiseTile[] {
   const fields = PREMISE_FIELDS[decision.type] ?? []
   // 数え方は, 結論の 1 文と同じく行動の言い方もあるときだけ使う
-  const [verb, unit] = countWords(decision.type, terms)
-  const [baseVerb, baseUnit] = countWords(decision.type, null)
-  const counted = verb !== baseVerb || unit !== baseUnit ? unit : null
+  const counted = premiseUnit(decision.type, terms)
   const tiles: PremiseTile[] = []
   for (const field of fields) {
     const raw = decision[field.key]
@@ -480,7 +561,7 @@ export function premiseTiles(decision: Decision, terms?: ConclusionTerms | null)
         ? decision.effect_kind === 'uplift'
           ? '行動での確率の差'
           : '行動で防げる割合'
-        : field.label
+        : premiseLabel(decision.type, field.key, field.label, terms)
     tiles.push({ key: field.key, label, value })
   }
   return tiles
