@@ -73,7 +73,7 @@ describe('既製のモデルから作るダイアログ', () => {
     const onCreated = renderDialog()
     expect(await screen.findByText('1,000 種類')).toBeInTheDocument()
     expect(readyPreview).toHaveBeenCalledWith('torchvision', 'resnet18', 'IMAGENET1K_V1')
-    expect(screen.getByText(/tench, c1/)).toBeInTheDocument()
+    expect(screen.getByText(/tench、c1/)).toBeInTheDocument()
     expect(screen.getByText(/ほか 990 種類/)).toBeInTheDocument()
     expect(screen.getByText(/224 × 224/)).toBeInTheDocument()
     expect(screen.getByRole('alert')).toHaveTextContent('ライセンス: 不明 (情報: 読み取り不可)')

@@ -1266,7 +1266,8 @@ export interface TrialResult {
 /** 推論の結果のまとめ */
 export interface Result {
   id: string
-  bundle: { name: string | null; path: string } | null
+  /** 推論パッケージの名前と場所. target は目的の列 (前に保存した結果と, 目的の列の無い型には無い) */
+  bundle: { name: string | null; path: string; target?: string | null } | null
   bundle_id: string | null
   source: string | null
   /** 元のデータセットの分割を推論した結果の分割 (データセットの場所と名前. 他の結果は無い) */
@@ -1354,6 +1355,11 @@ export interface Result {
   pretrained_warnings?: string[]
   /** 推論に使わなかった入力の列 (表と時系列の列の出力. 求められない結果は null か無し) */
   unused_columns?: string[] | null
+  /**
+   * 予測の表の列のうち, ユーザーが入れたデータの列 (見出しと値を日本語にしない. 前に保存した結果は
+   * 無い)
+   */
+  input_columns?: string[] | null
   /** 推論に使わなかった列を学習のデータの列と照らし合わせたか (照らし合わせる前に保存した結果は false) */
   unused_checked?: boolean
   /** 正解を先へずらしたデータセットの, 何期先の予測か (無ければ null か無し) */

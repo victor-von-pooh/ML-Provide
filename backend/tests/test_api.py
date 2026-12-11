@@ -457,6 +457,10 @@ def test_create_predict_conclude(tmp_path: Path, client: TestClient) -> None:
     assert "decision" in result["columns"]
     listed = client.get(f"/api/results?bundle={bundle['id']}").json()
     assert [r["id"] for r in listed] == [result["id"]]
+    # 推論パッケージの目的の列も残す (画面が既定の名前かを見分けるため)
+    target = bundle["description"]["target"]
+    assert result["bundle"]["target"] == target
+    assert listed[0]["bundle"]["target"] == target
 
     # 表の一部と絞り込み
     rows = client.get(
@@ -488,6 +492,44 @@ def test_create_predict_conclude(tmp_path: Path, client: TestClient) -> None:
     assert gone.status_code == 404
     assert gone.json()["detail"] == f"結果 {result['id']} が見つかりません。"
 
+
+
+def test_input_columns(tmp_path: Path, client: TestClient) -> None:
+    """
+    アプリが足す列と同じ名前の入力の列を, 入力の列として返すかを確認する
+    関数 (画面が見出しと値を書き換えないため)
+
+    Parameters
+    ----------
+    tmp_path: Path
+        pytest が用意する一時ディレクトリ
+    client: TestClient
+        クライアント
+
+    Returns
+    ----------
+    None
+    """
+    paths = write_project(tmp_path / "project")
+    bundle = create(client, paths)
+    # ユーザーの CSV に status, level, step の列がある
+    frame = pd.read_csv(paths["csv"])
+    frame["status"] = "ok"
+    frame["level"] = 3
+    frame["step"] = 1
+    csv = tmp_path / "with-status.csv"
+    frame.to_csv(csv, index=False)
+    response = client.post(
+        f"/api/bundles/{bundle['id']}/predict", json={"source": str(csv)}
+    )
+    assert response.status_code == 201, response.text
+    result = response.json()
+    inputs = result["input_columns"]
+    # 足す列と同じ名前の status は「(入力)」付きで残り, アプリの status は
+    # 入力の列に入れない. アプリが足さない level と step はそのまま入力の列
+    assert "status (入力)" in inputs and "status" not in inputs
+    assert {"level", "step", "a", "b", "shop", "label"} <= set(inputs)
+    assert "prediction" not in inputs and "reason" not in inputs
 
 def test_register_and_delete(tmp_path: Path, client: TestClient) -> None:
     """

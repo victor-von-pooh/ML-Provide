@@ -1,9 +1,10 @@
+import { bundleLabel } from '../../lib/headings'
 import { Link } from 'react-router'
 
 import type { Result } from '../../api/types'
 import { Badge } from '../../components/common'
 import { VERDICT_BADGES } from '../../lib/conclusion'
-import { resultName, resultTime } from '../../lib/names'
+import { listTimes, resultName } from '../../lib/names'
 import { useShortPathsIn } from '../../lib/useShortPath'
 
 /**
@@ -38,14 +39,21 @@ export function ResultList({
   full?: boolean
 }) {
   const shortIn = useShortPathsIn()
+  const times = listTimes(results)
   if (results.length === 0) return <p className="text-sm text-ink-3">まだ結果がない。</p>
   return (
     <ul className="flex flex-col divide-y divide-line">
       {results.map((result) => {
-        const time = resultTime(result)
+        const time = times.get(result.id) ?? result.id
         const name = resultName(result, time)
         // 段をつないだ結果は, 最後の段の一式より問題の名前の方が分かる
-        const owner = result.chain ? result.chain.problem : result.bundle?.name
+        const owner = result.chain
+          ? result.chain.problem
+          : bundleLabel(result.bundle?.name, {
+              problem: result.problem_info?.name,
+              target: result.bundle?.target,
+              task: result.task,
+            })
         return (
           <li key={result.id} className="flex items-start gap-3 py-2">
             {onToggle && (
@@ -67,7 +75,14 @@ export function ResultList({
               </Link>
               {name.hint && <span className="ml-1 text-xs text-ink-3">(名前の案)</span>}
               {name.text !== time && <span className="ml-2 text-xs text-ink-3">{time}</span>}
-              {showBundle && owner && <span className="ml-2 text-xs text-ink-3">{owner}</span>}
+              {showBundle && owner && (
+                <span
+                  className="ml-2 text-xs text-ink-3"
+                  title={result.chain ? undefined : (result.bundle?.name ?? undefined)}
+                >
+                  {owner}
+                </span>
+              )}
               <div className="truncate text-xs text-ink-3" title={result.source ?? undefined}>
                 {shortIn(result.source)}
               </div>

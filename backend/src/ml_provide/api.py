@@ -1668,6 +1668,65 @@ def undecided_guard(
     return extra
 
 
+# ML-Inference が, アプリが足す列と同じ名前の入力の列に付ける印
+INPUT_MARK = " (入力)"
+
+
+def input_columns_of(
+    bundle: ml_inference.Bundle, frame: pd.DataFrame, unused: Any, ids: Any
+) -> list[str]:
+    """
+    予測の表の列のうち, ユーザーが入れたデータの列を返す関数
+
+    画面はアプリが足した列の見出しと状態の値だけを日本語にし, 入力の列は
+    元の名前と値のまま出す (ユーザーの CSV の status 列などを書き換えて
+    見せないため)
+
+    Parameters
+    ----------
+    bundle: ml_inference.Bundle
+        推論した推論パッケージ
+    frame: pd.DataFrame
+        予測の表
+    unused: Any
+        推論に使わなかった列 (ML-Inference の unused_columns)
+    ids: Any
+        元のデータセットの分割で戻した ID の列 (他は None)
+
+    Returns
+    ----------
+    columns: list[str]
+        入力の列 (予測の表の列の順). 「(入力)」付きの列と, 学習に使う列,
+        学習のデータの元の列, 推論に使わなかった列, ID の列のうち,
+        アプリが同じ名前の列を足していないもの
+    """
+    names = [str(name) for name in frame.columns]
+    known: set[str] = set()
+    dataset = getattr(bundle, "dataset", None)
+    info = dataset.info if dataset is not None else {}
+    # 学習に使う列と学習のデータの元の列は, 表と時系列の推論パッケージだけ
+    # (画像と文の推論パッケージの列は, アプリが画像と文を読んで足した列)
+    if info.get("kind") in ("table", "timeseries"):
+        known.update(
+            str(item["name"]) for item in info.get("features") or []
+            if isinstance(item, dict) and "name" in item
+        )
+        source_columns = (info.get("source") or {}).get("columns")
+        if isinstance(source_columns, list):
+            known.update(str(name) for name in source_columns)
+    if isinstance(unused, list):
+        known.update(str(name) for name in unused)
+    if isinstance(ids, dict) and isinstance(ids.get("columns"), list):
+        known.update(str(name) for name in ids["columns"])
+    columns = [
+        name for name in names
+        if name.endswith(INPUT_MARK)
+        or (name in known and f"{name}{INPUT_MARK}" not in names)
+    ]
+
+    return columns
+
+
 def save_result(
     request: Request, bundle_id: str, bundle: ml_inference.Bundle,
     result: dict[str, Any], described: Optional[str], source: Any,
@@ -1781,12 +1840,18 @@ def save_result(
         demand=demand_meta(bundle, result["frame"]),
         search=search_meta(bundle, result),
         top_classes=top_classes(bundle, result["frame"]),
+        input_columns=input_columns_of(
+            bundle, result["frame"], result.get("unused_columns"), ids
+        ),
         **(extra or {}),
     )
     # 書いた表を読み直して結論を出し直す (出し直しと同じ型の値でまとめ,
     # 日時のような列のまとめの名前が, 後の出し直しで変わらないように)
     # (書き出しの途中で失敗した結果は, 壊れたまま残さずに削除)
     result_id, place = get_store(request).new_result_dir()
+    # 推論パッケージの目的の列も残す (画面が既定の名前かを見分けるため)
+    if isinstance(result.get("bundle"), dict) and target != "None":
+        result["bundle"] = {**result["bundle"], "target": target}
     meta = {k: v for k, v in result.items() if k != "frame"}
     # (表の出力, 並べる, 群分け, 異常の度合い, 効果, 値段, 需要の結果は
     # infer の結論のまま. 表の出力の件数は数え直しても同じ件数. ランキングの
@@ -2966,6 +3031,7 @@ def result_view(
         "target_info": meta.get("target_info"),
         "pretrained_warnings": meta.get("pretrained_warnings") or [],
         "unused_columns": meta.get("unused_columns"),
+        "input_columns": meta.get("input_columns"),
         "unused_checked": bool(meta.get("unused_checked")),
         "horizon": meta.get("horizon"),
         "artifacts": meta.get("artifacts"),

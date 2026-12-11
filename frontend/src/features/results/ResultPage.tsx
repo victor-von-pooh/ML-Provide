@@ -96,6 +96,12 @@ import {
   reasonsHeading,
 } from '../../lib/conclusion'
 import { aheadWords } from '../../lib/ahead'
+import {
+  bundleLabel,
+  inputColumns,
+  PREDICTION_STATUS_LABELS,
+  predictionHeadings,
+} from '../../lib/headings'
 import { buildSheet, openSheet } from '../../lib/sheet'
 import { trialFields } from '../../lib/trial'
 import { HeldConclusion, VerdictCaution } from './ExperimentVerdict'
@@ -314,14 +320,28 @@ function RowsTable({
   // ランキングの結果は利用者と順位ごとの品物と点数 (見出しと状態は日本語. 検索の結果は問いと順位ごと
   // の写真の列のまま)
   const ranking = result.output_form === 'ranking' && !result.search
+  // 見出しは日本語の名前 (設計の「画面に出す名前」. 列のキーと CSV の列名は変えない)
   const headings = ranking
     ? RANK_HEADINGS
     : grouped
       ? clusterHeadings(farred)
       : table
         ? TABLE_HEADINGS
-        : null
-  const statusLabels = ranking ? RANK_STATUS_LABELS : grouped ? CLUSTER_STATUS_LABELS : null
+        : predictionHeadings({
+            uplift: Boolean(result.uplift),
+            image: result.kind === 'image',
+            text: result.kind === 'text',
+            decisionType: result.decision?.decision.type ?? null,
+          })
+  const statusLabels = ranking
+    ? RANK_STATUS_LABELS
+    : grouped
+      ? CLUSTER_STATUS_LABELS
+      : PREDICTION_STATUS_LABELS
+  // ユーザーが入れたデータの列 (アプリが足す列と同じ名前でも, 見出しと値を書き換えない)
+  const inputs = inputColumns(result)
+  const own = (name: string) => OWN.has(name) && !inputs.has(name)
+  const heading = (name: string) => (inputs.has(name) ? undefined : headings[name])
   // 前処理で落ちて戻した ID の列 (元のデータセットの分割の結果)
   const idColumns = result.ids?.columns ?? []
   const columns = !rows.data
@@ -338,11 +358,11 @@ function RowsTable({
               ...rows.data.columns.filter((name) => idColumns.includes(name)),
               ...rows.data.columns.filter(
                 (name) =>
-                  (OWN.has(name) && name !== 'index' && (column || name !== 'decision')) ||
+                  (own(name) && name !== 'index' && (column || name !== 'decision')) ||
                   (name.startsWith('p:') && !manyProbabilities),
               ),
               ...rows.data.columns.filter(
-                (name) => !OWN.has(name) && !name.startsWith('p:') && !idColumns.includes(name),
+                (name) => !own(name) && !name.startsWith('p:') && !idColumns.includes(name),
               ),
             ]
   // 行動の列は, 問題の言葉があれば行動の言い方で出す
@@ -545,9 +565,10 @@ function RowsTable({
                     <th
                       key={name}
                       scope="col"
+                      title={heading(name) ? name : undefined}
                       className="px-3 py-2 text-left font-normal whitespace-nowrap"
                     >
-                      {headings ? (headings[name] ?? name) : name === 'index' ? '#' : name}
+                      {heading(name) ?? name}
                     </th>
                   ))}
                 </tr>
@@ -603,13 +624,15 @@ function RowsTable({
                         className="max-w-72 truncate px-3 py-1.5"
                         title={String(row[name] ?? '')}
                       >
-                        {statusLabels && name === 'status'
+                        {name === 'status' && !inputs.has(name)
                           ? (statusLabels[String(row[name])] ?? String(row[name] ?? ''))
                           : grouped && name === 'group' && typeof row[name] === 'number'
                             ? clusterName(row[name])
                             : grouped && farred && name === 'far'
                               ? farMark(row[name])
-                              : name === 'action' && actionText(row[name]) !== null
+                              : name === 'action' &&
+                                  !inputs.has(name) &&
+                                  actionText(row[name]) !== null
                                 ? actionText(row[name])
                                 : formatValue(
                                     row[name],
@@ -1082,9 +1105,21 @@ export function ResultPage() {
                     : amount
                       ? '予測から、行ごとの値を出した。'
                       : '予測から、行ごとの答えを出した。'
+  const bundleName = bundleLabel(data.bundle?.name, {
+    problem: data.problem_info?.name,
+    target: data.bundle?.target,
+    task: data.task,
+  })
   const header = (
     <PageHeader
-      title={chain ? chain.problem : (data.bundle?.name ?? '結果')}
+      title={
+        chain ? (
+          chain.problem
+        ) : (
+          // 言い換えた名前でも, 元の名前を title に残す
+          <span title={data.bundle?.name ?? undefined}>{bundleName || '結果'}</span>
+        )
+      }
       subtitle={
         !held ? (
           <span className="text-[15px] text-ink-2">{lead}</span>
@@ -1104,7 +1139,11 @@ export function ResultPage() {
             chain
               ? { to: `/chains/${chain.problem_id}`, label: chain.problem }
               : bundleAlive
-                ? { to: `/bundles/${data.bundle_id}`, label: data.bundle?.name ?? '推論パッケージ' }
+                ? {
+                    to: `/bundles/${data.bundle_id}`,
+                    label: bundleName || '推論パッケージ',
+                    title: data.bundle?.name ?? undefined,
+                  }
                 : { to: '/results', label: '結果' },
           ]}
         />

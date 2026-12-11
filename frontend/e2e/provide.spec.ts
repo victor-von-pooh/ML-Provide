@@ -188,7 +188,7 @@ test('時系列の見本で何段も先まで予測する', async ({ page }) => 
   await expect(page.getByText('14 件のうち 14 件を予測')).toBeVisible({ timeout: 30_000 })
   await expect(page.getByText(/何段も先の予測/)).toBeVisible()
   const table = page.getByRole('table', { name: '予測と判断の表' })
-  await expect(table.getByRole('columnheader', { name: 'step' })).toBeVisible()
+  await expect(table.getByRole('columnheader', { name: '何期先' })).toBeVisible()
 })
 
 test('解約の見本で, 過去のデータを既定の意思決定で推論しかバックテストする', async ({ page }) => {
@@ -1887,7 +1887,7 @@ test('既製のモデルの推論パッケージをプレビューして作り, 
   await dialog.getByLabel('重みの名前 (バージョン)').fill('V1')
   const preview = dialog.getByRole('region', { name: 'プレビュー' })
   await expect(preview).toContainText('3 種類')
-  await expect(preview).toContainText('赤いもの, 緑のもの, 青いもの')
+  await expect(preview).toContainText('赤いもの、緑のもの、青いもの')
   await expect(preview).toContainText('真ん中の 16 × 16 を切り出し')
   await expect(preview.getByRole('alert')).toContainText('ライセンスの情報を読めませんでした')
   await dialog.getByLabel('推論パッケージの名前').fill('色の分類')
@@ -1916,7 +1916,7 @@ test('既製のモデルの推論パッケージをプレビューして作り, 
     const table = page.getByRole('table', { name: '予測と判断の表' })
     await expect(table.getByRole('row').filter({ hasText: 'a_red.png' })).toContainText('赤いもの')
     await expect(table.getByRole('row').filter({ hasText: 'c_blue.png' })).toContainText('青いもの')
-    await expect(table.getByRole('columnheader', { name: 'confidence' })).toBeVisible()
+    await expect(table.getByRole('columnheader', { name: '信頼度' })).toBeVisible()
   } finally {
     await page.request.delete(`/api/bundles/${id}`)
   }

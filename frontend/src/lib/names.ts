@@ -1,5 +1,5 @@
 import type { Result, ShapeOptions } from '../api/types'
-import { formatTime } from './format'
+import { formatSeconds, formatTime } from './format'
 
 // 結果の名前と, 段をつないだ結果どうしの比べの文 (設計の「17. 結果の名前と条件の比べ」)
 
@@ -27,8 +27,33 @@ export function titleLength(title: string): number {
 }
 
 /** 推論した時刻の文 (無ければ id) */
-export function resultTime(result: Pick<Result, 'created_at' | 'id'>): string {
-  return result.created_at ? formatTime(result.created_at) : result.id
+export function resultTime(
+  result: Pick<Result, 'created_at' | 'id'>,
+  seconds: boolean = false,
+): string {
+  if (!result.created_at) return result.id
+  return seconds ? formatSeconds(result.created_at) : formatTime(result.created_at)
+}
+
+/**
+ * 一覧に並べる結果の時刻. 同じ分の時刻が 2 つ以上あれば, その結果だけ秒まで出す (同じ名前の推論
+ * パッケージの結果が同じ時刻で並ぶと見分けられないため)
+ *
+ * @param results - 並べる結果
+ * @returns 結果の id から時刻の文への対応
+ */
+export function listTimes(results: Pick<Result, 'created_at' | 'id'>[]): Map<string, string> {
+  const counts = new Map<string, number>()
+  for (const result of results) {
+    const time = resultTime(result)
+    counts.set(time, (counts.get(time) ?? 0) + 1)
+  }
+  return new Map(
+    results.map((result) => {
+      const time = resultTime(result)
+      return [result.id, (counts.get(time) ?? 0) > 1 ? resultTime(result, true) : time]
+    }),
+  )
 }
 
 /** 結果の呼び名 (名前, 案に「(名前の案)」, どちらも無ければ fallback) */
