@@ -42,6 +42,12 @@ from ml_provide.checks import (
     learned_count,
     result_check,
 )
+from ml_provide.chosen_rows import (
+    acting_flags,
+    score_column,
+    title_column,
+    title_text,
+)
 from ml_provide.member_ids import restore_ids
 from ml_provide.previews import PREVIEW_LIMIT, array_preview, dtype_problem
 from ml_provide.problem_files import (
@@ -3714,6 +3720,49 @@ def put_title(
     return saved
 
 
+def sorted_rows(
+    frame: pd.DataFrame, key: str, descending: bool
+) -> pd.DataFrame:
+    """
+    予測の表を 1 つの列で並べ替える関数
+
+    同じ値の行は行の位置の順のまま. 欠けた値は最後に置く
+
+    Parameters
+    ----------
+    frame: pd.DataFrame
+        予測の表
+    key: str
+        並べ替える列の名前
+    descending: bool
+        大きい順か
+
+    Returns
+    ----------
+    ordered: pd.DataFrame
+        並べ替えた表
+
+    Raises
+    ----------
+    HTTPException
+        表に無い列か, 数と文字が混ざって並べられない列の場合は 400
+    """
+    # 安定な並べ替えで, 同じ値の行の順を保つ
+    if key not in frame.columns:
+        raise HTTPException(400, f"並べ替える列「{key}」が結果にありません。")
+    try:
+        ordered = frame.sort_values(
+            key, ascending=not descending, na_position="last",
+            kind="mergesort"
+        )
+    except TypeError as error:
+        raise HTTPException(
+            400, f"列「{key}」は数と文字が混ざっているので並べ替えられません。"
+        ) from error
+
+    return ordered
+
+
 @router.get("/results/{result_id}/rows")
 def get_rows(
     request: Request, result_id: str,
@@ -3721,7 +3770,9 @@ def get_rows(
     status: Optional[str] = None, decision: Optional[str] = None,
     group: Optional[int] = Query(None, ge=0),
     far: Optional[bool] = None,
-    row: Optional[int] = Query(None, ge=0)
+    row: Optional[int] = Query(None, ge=0),
+    action: Optional[bool] = None, sort: Optional[str] = None,
+    descending: bool = True
 ) -> dict[str, Any]:
     """
     予測の表の一部を返す関数
@@ -3747,18 +3798,29 @@ def get_rows(
         から遠い行の上限を持つ群分けの結果だけ)
     row: Optional[int] = Query(None, ge=0)
         行の位置 (index) で 1 行だけに絞る
+    action: Optional[bool] = None
+        結論が行動すると決めた行 (True) か, 決めて行動しない行 (False) に
+        絞る (意思決定のある結果だけ)
+    sort: Optional[str] = None
+        並べ替える列の名前. 渡さないときは, action を渡したら結論の判断に
+        使った値の列 (score_column), action を渡さなければ行の位置の順
+    descending: bool = True
+        大きい順に並べるか (欠けた値は最後)
 
     Returns
     ----------
     rows: dict[str, Any]
         total (絞った後の行の数), offset, columns, rows (行の位置 index
-        付き)
+        付き), sort (並べ替えた列. 行の位置の順なら None), descending
+        (大きい順か. 行の位置の順なら None), title_column (行の題に使う列.
+        無ければ None), titles (rows と同じ順の題)
 
     Raises
     ----------
     HTTPException
-        群分けでない結果に群の番号を渡した場合と, 遠い行の上限を持たない
-        結果に遠さを渡した場合は 400
+        群分けでない結果に群の番号を渡した場合, 遠い行の上限を持たない
+        結果に遠さを渡した場合, 意思決定の無い結果に行動を渡した場合, 表に
+        無い列か並べられない列で並べ替える場合は 400
     """
     # 絞ってから切り出す
     # 行の位置の列 (同じ名前の元の列は名前を変えて残す)
@@ -3772,11 +3834,20 @@ def get_rows(
             "結果だけです。"
         )
     frame = read_frame(place, meta)
+    if action is not None and "action" not in frame.columns:
+        raise HTTPException(
+            400, "行動で絞れるのは、何をするかを決めた結果だけです。"
+        )
     if "index" in frame.columns:
         frame = frame.rename(columns={"index": "index (入力)"})
     # (列の多い表 (種類ごとの確率) は, 読んだ表が断片なのでまとめてから)
     frame = frame.copy()
     frame.insert(0, "index", range(len(frame)))
+    # 題の列は絞る前の表の先頭の行で決める (ページや絞り方で題が変わらない
+    # ように)
+    titled = title_column(
+        frame, meta, OWN_COLUMNS | {"index (入力)"}
+    )
     if status:
         frame = frame[frame["status"] == status]
     if decision is not None and "decision" in frame.columns:
@@ -3787,13 +3858,29 @@ def get_rows(
         frame = frame[frame["far"].fillna(False).astype(bool) == far]
     if row is not None:
         frame = frame[frame["index"] == row]
+    if action is not None:
+        flags = acting_flags(frame["action"])
+        frame = frame[flags if action else ~flags & frame["action"].notna()]
+    key = sort if sort is not None else (
+        score_column(meta, frame.columns) if action is not None else None
+    )
+    if key is not None:
+        frame = sorted_rows(frame, key, descending)
     part = frame.iloc[offset:offset + limit]
     records = json.loads(part.to_json(orient="records", force_ascii=False))
+    titles = (
+        [title_text(value) for value in part[titled]]
+        if titled is not None else [None] * len(part)
+    )
     rows = {
         "total": int(len(frame)),
         "offset": offset,
         "columns": list(frame.columns),
         "rows": records,
+        "sort": key,
+        "descending": descending if key is not None else None,
+        "title_column": titled,
+        "titles": titles,
     }
 
     return rows
