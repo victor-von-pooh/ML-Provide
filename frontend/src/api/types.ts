@@ -1295,6 +1295,8 @@ export interface Result {
     unit?: string | null
     verb?: string | null
     negative?: string | null
+    /** 損得の値の単位 (ML-Quest の action.terms.loss_unit. 前に保存した結果には無い) */
+    loss_unit?: string | null
   } | null
   /**
    * 結果の画面の「この問題」に出す, 推論したときにつないだ問題の識別子 (保存場所の外の問題は

@@ -4,8 +4,13 @@ from decimal import ROUND_HALF_UP, Decimal
 from typing import Any, Optional, TypeGuard, Union
 
 from ml_provide.checks import acting_positive, label_text
+from ml_provide.terms import PARTICLES as TERMS_PARTICLES
 
 LOGGER = logging.getLogger(__name__)
+
+# 行動の言い方の頭に来る助詞 (ML-Quest の TERMS_PARTICLES. 1 文字ずつの組にし,
+# 「action not in」で助詞だけの言い方かを見る)
+PARTICLES = tuple(TERMS_PARTICLES)
 
 # 当てになるかの判定の言葉 (理由の文の頭. 画面はこの言葉に色を付ける)
 VERDICT_LABELS = {
@@ -43,9 +48,6 @@ AHEAD_NEXT = (
 # 答え合わせで, 当てになるかを判断できる比べた行の数の下限 (少ない
 # 日数の当たり外れは偶然で大きく変わるため)
 AHEAD_MIN_ROWS = 30
-
-# 行動の言い方の頭に来る助詞 (画面の conclusion.ts と同じ)
-PARTICLES = ("に", "を", "へ", "で", "と")
 
 # 基準と同じ値のときに添える理由
 TIE_REASON = "同じでは当てにしてよい差が無いためです。"
@@ -1686,6 +1688,8 @@ def action_count_text(
         values.append(int(value))
     rows, positives, caught, missed, alarms = values
     verb, unit = count_words(kind, terms)
+    # 問題の言葉の数え方があれば「正解が「1」の本は無い」(無ければ「行」)
+    things = unit if (verb, unit) != count_words(kind, None) else "行"
     label = label_text(positive)
     whole = f"全 {count_text(total)} {unit}のうち、" if (
         is_number(total) and int(total) != rows
@@ -1695,7 +1699,7 @@ def action_count_text(
         f"{head}で数えると、正解が「{label}」の {count_text(positives)} "
         f"{unit}のうち、{verb}のは {count_text(caught)} {unit}、見逃すのは "
         f"{count_text(missed)} {unit}。"
-    ) if positives > 0 else f"{head}に、正解が「{label}」の行は無い。"
+    ) if positives > 0 else f"{head}に、正解が「{label}」の{things}は無い。"
     acting = caught + alarms
     second = "" if acting == 0 else (
         f"{verb} {count_text(acting)} {unit}に空振りは無い。" if alarms == 0

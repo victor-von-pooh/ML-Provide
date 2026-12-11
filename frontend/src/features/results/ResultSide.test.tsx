@@ -39,13 +39,19 @@ describe('右の補足の欄の「この問題」', () => {
     const side = renderSide({
       ...base,
       problem_info: info,
-      problem_terms: { action: 'に傘を持っていく', unit: '日', verb: '傘を持っていく' },
+      problem_terms: {
+        action: 'に傘を持っていく',
+        unit: '日',
+        verb: '傘を持っていく',
+        loss_unit: '円',
+      },
     })
     const card = within(side).getByRole('heading', { name: 'この問題' }).parentElement
     expect(card).toHaveTextContent('傘を持っていくか')
     expect(card).toHaveTextContent('傘を持っていくかを毎回迷う')
     expect(card).toHaveTextContent('行動: 傘を持っていく')
     expect(card).toHaveTextContent('数え方: 日')
+    expect(card).toHaveTextContent('損の単位: 円')
     // 単独では問題の設定の段階へ移れない
     expect(screen.queryByRole('button', { name: '問題の設定を開く' })).not.toBeInTheDocument()
   })

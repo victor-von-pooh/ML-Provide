@@ -112,14 +112,26 @@ def test_terms_of() -> None:
     assert terms_of(problem) is None
     problem = answer(problem, "action.terms.action", " を発注する ")
     assert terms_of(problem) == {"action": "を発注する", "unit": None,
-                                 "verb": "発注する", "negative": "発注しない"}
+                                 "loss_unit": None, "verb": "発注する",
+                                 "negative": "発注しない"}
     # 否定を作れない言い方は negative が None
     unsure = answer(problem, "action.terms.action", "に送る")
     assert terms_of(unsure) == {"action": "に送る", "unit": None,
-                                "verb": "送る", "negative": None}
+                                "loss_unit": None, "verb": "送る",
+                                "negative": None}
     problem = answer(problem, "action.terms.unit", "品")
     assert terms_of(problem) == {"action": "を発注する", "unit": "品",
-                                 "verb": "発注する", "negative": "発注しない"}
+                                 "loss_unit": None, "verb": "発注する",
+                                 "negative": "発注しない"}
+    # 損の単位も読む (損の単位だけの答えでも作る)
+    problem = answer(problem, "action.terms.loss_unit", " 円 ")
+    found = terms_of(problem)
+    assert found is not None and found["loss_unit"] == "円"
+    alone = answer(example_problem("総菜を作る量"), "action.terms.loss_unit",
+                   "円")
+    assert terms_of(alone) == {"action": None, "unit": None,
+                               "loss_unit": "円", "verb": None,
+                               "negative": None}
 
     # 意思決定しないと答えた問題は使わない
     quiet = answer(problem, "action.decision", {"type": "none"})
@@ -173,16 +185,21 @@ def test_terms_of_particles() -> None:
     """
     # 助詞だけ (後ろが空) は答えが無い. 数え方があれば数え方だけ
     problem = example_problem("総菜を作る量")
-    for text in ("に", " を ", "で", "へ", "と"):
+    for text in ("に", " を ", "で", "へ", "と", "の"):
         only = answer(problem, "action.terms.action", text)
         assert terms_of(only) is None
         assert terms_of(answer(only, "action.terms.unit", "品")) == {
-            "action": None, "unit": "品", "verb": None, "negative": None}
+            "action": None, "unit": "品", "loss_unit": None, "verb": None,
+            "negative": None}
 
     # 助詞つきの答えは, 助詞を除いた動詞の部分と否定
     sell = answer(problem, "action.terms.action", "で売る")
     assert terms_of(sell) == {"action": "で売る", "unit": None,
-                              "verb": "売る", "negative": None}
+                              "loss_unit": None, "verb": "売る",
+                              "negative": None}
+    # 「の」は数の後ろに目的語を続ける言い方 (30 本の要旨を読む)
+    gist = terms_of(answer(problem, "action.terms.action", "の要旨を読む"))
+    assert gist is not None and gist["verb"] == "要旨を読む"
     look = terms_of(answer(problem, "action.terms.action", "を見る"))
     assert look is not None and look["verb"] == "見る"
     assert look["negative"] is None

@@ -1,4 +1,6 @@
 {
+  "particles_note": "行動の言い方の頭に書く助詞の組. ML-Quest の TERMS_PARTICLES と同じ. backend のテストは ML-Quest と, frontend のテストは conclusion.ts の TERMS_PARTICLES と同じかを確かめる",
+  "particles": "にをへでとの",
   "note": "結論の大きな 1 文の入力と期待文. frontend の conclusion.ts (conclusionSentence) と backend の briefs.py (decision_headline) の両方のテストが読む. 期待文は句点なし (画面の文は「。」を足したもの)",
   "cases": [
     {
@@ -91,6 +93,26 @@
       "acting": 7,
       "terms": null,
       "expected": "12 件のうち 7 件に量を足す"
+    },
+    {
+      "type": "triage",
+      "rows": 150,
+      "acting": 30,
+      "terms": {
+        "action": "を読む",
+        "unit": "本"
+      },
+      "expected": "150 本のうち 30 本を読む"
+    },
+    {
+      "type": "triage",
+      "rows": 150,
+      "acting": 30,
+      "terms": {
+        "action": "の要旨を読む",
+        "unit": "本"
+      },
+      "expected": "150 本のうち 30 本の要旨を読む"
     }
   ],
   "counts_note": "正解の列と比べた行動の数の文の入力と期待文. frontend の conclusion.ts (actionCountText) と backend の briefs.py (action_count_text) の両方のテストが読む. total は推論した全体の行数 (意思決定の summary の rows). 期待文は句点まで含む",
@@ -202,6 +224,24 @@
       },
       "terms": null,
       "expected": "全 20 件のうち、正解と比べた 19 件に、正解が「yes」の行は無い。回す 3 件のうち 3 件は空振り。"
+    },
+    {
+      "type": "triage",
+      "positive": 1,
+      "total": 150,
+      "actions": {
+        "rows": 150,
+        "positives": 0,
+        "caught": 0,
+        "missed": 0,
+        "false_alarms": 3
+      },
+      "terms": {
+        "action": "を読む",
+        "unit": "本",
+        "verb": "読む"
+      },
+      "expected": "正解と比べた 150 本に、正解が「1」の本は無い。読む 3 本のうち 3 本は空振り。"
     }
   ]
 }

@@ -2,6 +2,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+import ml_quest
 import pytest
 import yaml
 from fastapi.testclient import TestClient
@@ -1002,6 +1003,23 @@ SHARED_COUNTS = json.loads(
     (Path(__file__).resolve().parents[2] / "frontend" / "src" / "lib"
      / "conclusion-cases.json").read_text(encoding="utf-8")
 )["counts"]
+
+
+def test_shared_particles() -> None:
+    """
+    画面と共有する表の助詞の組が, ML-Quest の TERMS_PARTICLES と同じことを
+    確かめる関数 (frontend の conclusion.test.ts は conclusion.ts の組と
+    比べる)
+
+    Returns
+    ----------
+    None
+    """
+    shared = json.loads(
+        (Path(__file__).resolve().parents[2] / "frontend" / "src" / "lib"
+         / "conclusion-cases.json").read_text(encoding="utf-8")
+    )
+    assert shared["particles"] == ml_quest.TERMS_PARTICLES
 
 
 @pytest.mark.parametrize(

@@ -1367,7 +1367,7 @@ export function ResultPage() {
               : 'まだ決めていない。足りない時と余った時の損を書いて推論すると、発注の数を決める。',
       }
     : {
-        tiles: data.decision ? premiseTiles(data.decision.decision) : null,
+        tiles: data.decision ? premiseTiles(data.decision.decision, data.problem_terms) : null,
         onTry: openDecision,
         idle: amount
           ? 'まだ決めていない。足りない時と余った時の損を書くと、行ごとの量を決める。'
@@ -1399,7 +1399,7 @@ export function ResultPage() {
         tried: tried !== null,
         reasons,
         premise: premise.tiles ?? [],
-        triedPremise: tried ? premiseTiles(tried.decision) : null,
+        triedPremise: tried ? premiseTiles(tried.decision, data.problem_terms) : null,
       }),
     )
     setSheetBlocked(!opened)
