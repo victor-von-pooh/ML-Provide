@@ -38,7 +38,7 @@ function JudgmentText({ judgment }: { judgment: string | null | undefined }) {
   )
 }
 
-/** 実験の上位 K 件の適合率と PR-AUC の表 (分割ごと). 無ければ異常の正解の無い実験と書く */
+/** 実験の上位 K 件の precision と PR-AUC の表 (分割ごと). 無ければ異常の正解の無い実験と書く */
 export function AnomalyEvaluationsTable({
   evaluations,
 }: {
@@ -54,14 +54,16 @@ export function AnomalyEvaluationsTable({
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-sm">
-        <caption className="sr-only">実験の評価 (分割ごとの上位 K 件の適合率と PR-AUC)</caption>
+        <caption className="sr-only">
+          実験の評価 (分割ごとの上位 K 件の precision と PR-AUC)
+        </caption>
         <thead className="text-xs text-ink-3">
           <tr className="border-b border-line">
             <Heading>分割</Heading>
             <Heading right>行</Heading>
             <Heading right>異常の行</Heading>
             <Heading right>K</Heading>
-            <Heading right>上位 K 件の適合率</Heading>
+            <Heading right>上位 K 件の precision</Heading>
             <Heading right>PR-AUC</Heading>
           </tr>
         </thead>
@@ -87,7 +89,7 @@ export function AnomalyEvaluationsTable({
         </tbody>
       </table>
       <p className="mt-2 text-xs text-ink-3">
-        上位 K 件の適合率は異常スコアの上位 K 件のうち本当に異常だった行の割合。PR-AUC
+        上位 K 件の precision は異常スコアの上位 K 件のうち本当に異常だった行の割合。PR-AUC
         は異常スコアの順で見た異常の見つけやすさ (1 に近いほど異常の行が上位に集まる)。
       </p>
     </div>

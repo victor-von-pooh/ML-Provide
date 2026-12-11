@@ -2,7 +2,7 @@
 画面の E2E テスト用に, 拡散のモデルの実験 (雑音だけの推論パッケージの元) を作る
 
 ML-ModelControl の見本の雑音の予測器 (x と時刻 t から加えた雑音) を,
-16 の値の正弦波を学習の DDPM の損失で少しだけ学習し, ML-Found の実験の
+16 の値の正弦波を学習の DDPM の loss で少しだけ学習し, ML-Found の実験の
 ように final_model.pt と run.json を書く. 定義は YAML で並べる
 """
 

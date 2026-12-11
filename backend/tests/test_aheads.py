@@ -331,7 +331,7 @@ def test_tally_counts_learned_and_missing() -> None:
 def test_brief_without_decision() -> None:
     """
     意思決定の無い結果は, 列の名前と何日後かを書いて, 実際の値と比べた
-    正解率で決めることを確かめる関数
+    accuracy で決めることを確かめる関数
 
     Returns
     ----------
@@ -415,7 +415,7 @@ def test_brief_boundaries() -> None:
     brief = brief_of({**TRIAGE, "ahead_tally": same, "check": None})
     assert brief is not None and brief["next"].startswith("基準と差が無いので")
 
-    # 意思決定の無い分類: 基準と同じ正解率なら, 全て当たってもまだ判断
+    # 意思決定の無い分類: 基準と同じ accuracy なら, 全て当たってもまだ判断
     # できない. 基準より上なら当てになる
     plain: dict[str, Any] = {
         key: value for key, value in TRIAGE.items()

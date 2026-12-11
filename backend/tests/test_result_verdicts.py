@@ -116,7 +116,7 @@ def test_aligned_measures() -> None:
     ----------
     None
     """
-    table = {"text": "渡した表の 40 件で測った正解率は 80% (32 件が正解)。",
+    table = {"text": "渡した表の 40 件で測った accuracy は 80% (32 件が正解)。",
              "role": "basis"}
     before = {**brief("reliable"), "measures": [table]}
     test = {**level("good"), "split": "test", "text": "テスト用の数の文。"}
@@ -153,7 +153,7 @@ def test_aligned_measures() -> None:
     # 学習に使った件を見分けられない注意は, 下げても残す
     unchecked = (
         "この推論パッケージは、学習に使った件を見分けられない。学習に使った"
-        "件が混ざっていると、正解率は高く出る。"
+        "件が混ざっていると、accuracy は高く出る。"
     )
     warned = {**listed, "points": [*listed["points"], unchecked]}
     lowered = aligned_brief(warned, {**test, "level": "bad"})

@@ -94,7 +94,7 @@ def test_label_text() -> None:
 
 def test_accuracy_check() -> None:
     """
-    分類の正解率と, いつも最も多い答えにした正解率を数えることを確かめる
+    分類の accuracy と, いつも最も多い答えにした accuracy を数えることを確かめる
     関数
 
     Returns
@@ -136,7 +136,7 @@ def test_accuracy_check() -> None:
 
 def test_undecided_rows_are_not_counted() -> None:
     """
-    保留の行を正解率に数えないことを確かめる関数
+    保留の行を accuracy に数えないことを確かめる関数
 
     Returns
     ----------
@@ -160,7 +160,7 @@ def test_undecided_rows_are_not_counted() -> None:
 
 def test_learned_rows_are_not_counted() -> None:
     """
-    学習に使った件の行を正解率に数えず, その数を返すことを確かめる関数
+    学習に使った件の行を accuracy に数えず, その数を返すことを確かめる関数
 
     Returns
     ----------
@@ -186,7 +186,7 @@ def test_learned_rows_are_not_counted() -> None:
 
 def test_mae_check() -> None:
     """
-    量の平均絶対誤差と, いつも平均を答えた平均絶対誤差を数えることを
+    量の MAE と, いつも平均を答えた MAE を数えることを
     確かめる関数
 
     Returns
@@ -236,7 +236,7 @@ def test_check_in_result(client: TestClient) -> None:
     shop = next(b for b in added if "来店数" in b["name"])
     daily = next(b for b in added if "日々の売上" in b["name"])
 
-    # 分類 (表の分類) は正解率と基準の正解率と件数
+    # 分類 (表の分類) は accuracy と基準の accuracy と件数
     past = client.post(
         f"/api/bundles/{churn['id']}/predict",
         json={"source": churn["sample_past"], "decision": {}},
@@ -252,7 +252,7 @@ def test_check_in_result(client: TestClient) -> None:
     assert again["check"] == check
     assert client.get(f"/api/results/{past['id']}").json()["check"] == check
 
-    # 量は平均絶対誤差と基準の誤差
+    # 量は MAE と基準の誤差
     amount = client.post(
         f"/api/bundles/{shop['id']}/predict",
         json={"source": shop["sample_past"], "decision": {}},

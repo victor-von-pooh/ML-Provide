@@ -86,9 +86,9 @@ describe('画面に出す名前', () => {
   })
 
   it('学習で見張った指標は分かる名前だけ日本語にする', () => {
-    expect(monitorLabel('valid/loss')).toBe('検証用の損失')
-    expect(monitorLabel('train_eval/accuracy')).toBe('学習用の正解率')
-    expect(monitorLabel('loss')).toBe('損失')
+    expect(monitorLabel('valid/loss')).toBe('検証用の loss')
+    expect(monitorLabel('train_eval/accuracy')).toBe('学習用の accuracy')
+    expect(monitorLabel('loss')).toBe('loss')
     expect(monitorLabel('valid/qini')).toBe('valid/qini')
     expect(monitorLabel('other/loss')).toBe('other/loss')
   })

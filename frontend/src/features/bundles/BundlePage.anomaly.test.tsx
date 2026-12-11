@@ -110,7 +110,7 @@ describe('異常スコアの推論パッケージの画面', () => {
     expect(screen.queryByText('読み込み')).not.toBeInTheDocument()
     expect(screen.queryByText(/学習に使う列/)).not.toBeInTheDocument()
     const evaluations = screen.getByRole('table', {
-      name: '実験の評価 (分割ごとの上位 K 件の適合率と PR-AUC)',
+      name: '実験の評価 (分割ごとの上位 K 件の precision と PR-AUC)',
     })
     expect(within(evaluations).getAllByRole('row')[1]).toHaveTextContent('検証用')
     expect(within(evaluations).getAllByRole('row')[1]).toHaveTextContent('0.333')

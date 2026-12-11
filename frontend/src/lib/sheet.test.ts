@@ -11,7 +11,7 @@ const base: SheetInput = {
   sentence: '40 人のうち 7 人に連絡する。',
   note: '費用は合わせて 10,500。',
   tried: false,
-  reasons: ['正解率は 80 %。'],
+  reasons: ['accuracy は 80 %。'],
   premise: [{ key: 'budget', label: '行動する件数の上限', value: '7' }],
   triedPremise: null,
 }
@@ -21,7 +21,7 @@ describe('buildSheet', () => {
     const html = buildSheet(base)
     expect(html).toContain('40 人のうち 7 人に連絡する。')
     expect(html).toContain('<h2>根拠</h2>')
-    expect(html).toContain('正解率は 80 %。')
+    expect(html).toContain('accuracy は 80 %。')
     expect(html).toContain('行動する件数の上限')
     expect(html).not.toContain('試した値')
   })

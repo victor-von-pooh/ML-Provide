@@ -565,7 +565,7 @@ function DemandRows({
           {(demand.check.agreement * 100).toFixed(1)} % が実験の発注の数と合う (水準 τ
           の分位点の差の最大 {formatNumber(demand.check.max_diff)}
           {demand.check.pinball_loss !== null &&
-            `。分位点の損失 ${formatNumber(demand.check.pinball_loss)}`}
+            `。pinball loss は ${formatNumber(demand.check.pinball_loss)}`}
           )
         </Row>
       )}

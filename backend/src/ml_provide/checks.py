@@ -3,13 +3,13 @@ from typing import Any, Optional
 
 import pandas as pd
 
-# 結論の保留の判断 (確信が低く, 予測を使わない行. 正解率には数えない)
+# 結論の保留の判断 (確信が低く, 予測を使わない行. accuracy には数えない)
 UNDECIDED = "保留"
 
 # 整数の値を小数で書いた文字 (文字で読んだ表の 1.0 など)
 WHOLE_TEXT = re.compile(r"-?[0-9]+\.0+")
 
-# 正解の列と比べて確かめるタスク (分類は正解率, 量は平均絶対誤差)
+# 正解の列と比べて確かめるタスク (分類は accuracy, 量は MAE)
 CLASSIFICATION = "classification"
 AMOUNTS = ("regression", "forecasting")
 
@@ -207,7 +207,7 @@ def result_check(
     ----------
     check: Optional[dict[str, Any]]
         metric (accuracy か mae), value, baseline (分類はいつも最も多い
-        答えにした正解率, 量はいつも平均を答えた平均絶対誤差),
+        答えにした accuracy, 量はいつも平均を答えた MAE),
         baseline_label (分類の最も多い答え), rows (比べた行の数).
         分類で行動を比べられれば, actions (action_check の数) も持つ.
         比べられなければ None (正解の列が無いか空, 予測した行が無い,

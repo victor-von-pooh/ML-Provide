@@ -490,12 +490,12 @@ def price_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
     measured = mapping(summary.get("measured")).get("mae")
     if is_number(measured):
         points.append(
-            f"渡した表の売れた数とのずれの平均は {short_text(measured)}。"
+            f"渡した表の売れた数との MAE は {short_text(measured)}。"
         )
     test = mapping(mapping(summary.get("evaluations")).get("test")).get("mae")
     if is_number(test):
         points.append(
-            f"テスト用の分割では、売れた数のずれの平均は {short_text(test)}。"
+            f"テスト用の分割では、売れた数の MAE は {short_text(test)}。"
         )
     brief = {
         "decided": decided,
@@ -1179,7 +1179,7 @@ def class_decided(summary: dict[str, Any]) -> str:
          if item.get("decision") not in (UNPREDICTED, HELD)), None
     )
     note = (
-        f" (保留 {count_text(held.get('count'))} 行は正解率に数えません)"
+        f" (保留 {count_text(held.get('count'))} 行は accuracy に数えません)"
         if held else ""
     )
     if top:
@@ -1226,7 +1226,7 @@ def class_headline(summary: dict[str, Any]) -> tuple[str, Optional[str]]:
         else f"{rows} 件を予測した"
     )
     note = (
-        f"保留の {count_text(held.get('count'))} 件は正解率に数えない。"
+        f"保留の {count_text(held.get('count'))} 件は accuracy に数えない。"
         if held else None
     )
     found = (headline, note)
@@ -1356,7 +1356,7 @@ def check_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
 # 推論パッケージが学習に使った件を見分けられないときの理由の箇条
 UNCHECKED_LEARNED = (
     "この推論パッケージは、学習に使った件を見分けられない。学習に使った件が"
-    "混ざっていると、{measure}は{direction}出る。"
+    "混ざっていると、{measure} は{direction}出る。"
 )
 
 # 見分けられないときの理由の箇条の書き出し (確かさを下げても残すため)
@@ -1408,7 +1408,7 @@ def experiment_measure(verdict: dict[str, Any]) -> Optional[str]:
     ----------
     text: Optional[str]
         「学習のときの評価 (学習に使っていない行): テスト用の 225 行で
-        正解率 93.3% (210/225)。…」(数の文が無ければ None)
+        accuracy 93.3% (210/225)。…」(数の文が無ければ None)
     """
     text = verdict.get("text")
     use = SPLIT_USES.get(str(verdict.get("split")))
@@ -1451,21 +1451,21 @@ def compared_brief(
         right = count_text(math.floor(value * checked + 0.5))
         reliable = value > baseline
         same = (
-            f"{basis}と比べた正解率は {percent_text(value)} ({right} / "
+            f"{basis}と比べた accuracy は {percent_text(value)} ({right} / "
             f"{count_text(checked)}) で、この表で最も多い答え「"
             f"{check.get('baseline_label')}」を選んだ場合 "
             f"({percent_text(baseline)}) を"
         )
         ending = "上回ります。" if reliable else f"上回りません。{tie}"
-        next_step = "新しい表でも同じ正解率になるか確認してから使ってください。"
+        next_step = "新しい表でも同じ accuracy になるか確認してから使ってください。"
         head = (
-            f"{measured_where(meta, count_text(checked))}正解率は "
+            f"{measured_where(meta, count_text(checked))} accuracy は "
             f"{point_percent(value)} ({right} 件が正解)。"
             if plain else
-            f"正解率は {point_percent(value)} ({count_text(checked)} 件中 "
+            f"accuracy は {point_percent(value)} ({count_text(checked)} 件中 "
             f"{right} 件)。"
         )
-        measure, direction = "正解率", "高く"
+        measure, direction = "accuracy", "高く"
         # 比べる相手の数も同じ件で測ったと分かるように「同じ 150 件で、」
         # を付ける (学習のときの評価の数と並べて読むため)
         same_rows = f"同じ {count_text(checked)} 件で、" if plain else ""
@@ -1480,24 +1480,24 @@ def compared_brief(
     else:
         reliable = value < baseline
         same = (
-            f"{basis}と比べたずれの平均は {value_text(value)} で、この表の"
+            f"{basis}と比べた MAE は {value_text(value)} で、この表の"
             f"正解の平均を答えた場合 ({value_text(baseline)}) を"
         )
         ending = "下回ります。" if reliable else f"下回りません。{tie}"
         next_step = "新しい表でも同じずれになるか確認してから使ってください。"
         rows = check.get("rows")
         head = (
-            f"{measured_where(meta, count_text(rows))}ずれの平均は "
+            f"{measured_where(meta, count_text(rows))} MAE は "
             f"{value_text(value)}。"
             if plain and is_number(rows) else
-            f"ずれの平均は {value_text(value)}。"
+            f"MAE は {value_text(value)}。"
         )
-        measure, direction = "ずれの平均", "小さく"
+        measure, direction = "MAE", "小さく"
         points = [
             head,
             ("同じ " + count_text(rows) + " 件で、" if plain and is_number(rows)
              else "")
-            + "いつも正解の平均を答えると、ずれの平均は "
+            + "いつも正解の平均を答えると、MAE は "
             f"{value_text(baseline)} になる。",
             "いつも平均を答えるより、ずれが小さい。" if reliable
             else TIE_POINT if tie
@@ -2026,7 +2026,7 @@ def ahead_check_lines(
             else f"{base} より当たらない。"
         )
     else:
-        line = f"{head}で、ずれの平均は {two_text(value)}。"
+        line = f"{head}で、MAE は {two_text(value)}。"
         base = f"いつも平均を答える場合 ({two_text(baseline)})"
         better = None if value == baseline else value < baseline
         compare = (
@@ -2176,7 +2176,7 @@ def ahead_brief(
         return None
     line, compare, better = ahead_check_lines(meta, check, ahead, unit)
     method = (
-        "見逃しと空振りの損が行ごとに違うので、損でなく正解率で判定した。"
+        "見逃しと空振りの損が行ごとに違うので、損でなく accuracy で判定した。"
         if outcomes else ""
     )
     # 基準と同じ値は, 全て当たっても差が無いので判断しない (いつも同じ

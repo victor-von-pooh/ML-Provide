@@ -1572,7 +1572,7 @@ test('異常スコアの推論パッケージを場所で登録して推論し, 
     await expect(page.getByText('学習用の正常の行の中心からの距離')).toBeVisible()
     await expect(page.getByText(/1 回に 3 件/)).toBeVisible()
     await expect(
-      page.getByRole('table', { name: '実験の評価 (分割ごとの上位 K 件の適合率と PR-AUC)' }),
+      page.getByRole('table', { name: '実験の評価 (分割ごとの上位 K 件の precision と PR-AUC)' }),
     ).toContainText('0.333')
     await expect(page.getByRole('region', { name: '意思決定' })).toHaveCount(0)
     // 問題の欄を出す (つなぐと, 問題の判断を推論の欄の既定にする)

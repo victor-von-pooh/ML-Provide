@@ -147,8 +147,9 @@ describe('元の実験の判定と結論', () => {
   it('黄の学習の評価より悪いこの結果の赤をラベルに出し、学習の評価は補足の欄に書き分ける', async () => {
     const own: Brief = {
       ...brief,
-      reason: '当てになりません。正解の列と比べた正解率は 50.0% (6 / 12) で、基準を上回りません。',
-      points: ['正解率は 50 % (12 件中 6 件)。'],
+      reason:
+        '当てになりません。正解の列と比べた accuracy は 50.0% (6 / 12) で、基準を上回りません。',
+      points: ['accuracy は 50 % (12 件中 6 件)。'],
     }
     current = { ...sorting, brief: own, experiment_verdict: unclear }
     renderPage()
@@ -190,7 +191,7 @@ describe('元の実験の判定と結論', () => {
 
 describe('測った数とデータ', () => {
   it('「詳しく」に、判定に使った数を先にして測った数を並べ、理由の文は重ねない', async () => {
-    const table = '渡した表の、学習に使っていない 150 件で測った正解率は 94.7% (142 件が正解)。'
+    const table = '渡した表の、学習に使っていない 150 件で測った accuracy は 94.7% (142 件が正解)。'
     const trained =
       '学習のときの評価 (学習に使っていない行): テスト用の 225 行で正解率 93.3% (210/225)。'
     const good: RunVerdict = {
@@ -205,7 +206,7 @@ describe('測った数とデータ', () => {
       brief: {
         ...brief,
         verdict: 'reliable',
-        reason: '当てになる。正解の列と比べた正解率は 94.7 % (142 / 150) で、…を上回ります。',
+        reason: '当てになる。正解の列と比べた accuracy は 94.7 % (142 / 150) で、…を上回ります。',
         points: [table, '同じ 150 件で、いつも「丸」と答えるだけでも 74.7% になる。'],
         measures: [
           { text: table, role: 'basis' },
@@ -222,7 +223,7 @@ describe('測った数とデータ', () => {
     expect(items.map((item) => item.dataset.role)).toEqual(['basis', 'other'])
     expect(items[0]).toHaveTextContent(`判定に使った数:${table}`)
     expect(items[1]).toHaveTextContent(trained)
-    expect(screen.queryByText(/正解の列と比べた正解率は 94.7 %/)).toBeNull()
+    expect(screen.queryByText(/正解の列と比べた accuracy は 94.7 %/)).toBeNull()
     expect(screen.queryByText('学習の評価の数字')).toBeNull()
   })
 })

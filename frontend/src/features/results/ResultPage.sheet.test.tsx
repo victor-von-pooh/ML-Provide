@@ -107,7 +107,7 @@ describe('1 枚に書き出す', () => {
         verdict: 'reliable',
         reason: '当てになります。',
         next: '確認する。',
-        points: ['正解率は 80 %。'],
+        points: ['accuracy は 80 %。'],
       },
     } as unknown as Result
   })
@@ -120,7 +120,7 @@ describe('1 枚に書き出す', () => {
     expect(html).toContain('40 人のうち 7 人に連絡する。')
     expect(html).toContain('この結果: 良い')
     expect(html).toContain('<h2>根拠</h2>')
-    expect(html).toContain('正解率は 80 %。')
+    expect(html).toContain('accuracy は 80 %。')
     expect(html).toContain('連絡する人数の上限')
   })
 
@@ -156,7 +156,7 @@ describe('1 枚に書き出す', () => {
       experiment_verdict: {
         level: 'bad',
         title: '比べる相手を明らかに下回りました',
-        text: '正解率は基準を下回る。',
+        text: 'accuracy は基準を下回る。',
         chance: null,
         reason: null,
         split: 'test',

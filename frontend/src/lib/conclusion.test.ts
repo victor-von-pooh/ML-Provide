@@ -123,13 +123,13 @@ describe('結論の 1 文と前提', () => {
 
   it('意思決定が無ければ, 決めたことの括弧の中身を補足にする', () => {
     const brief = {
-      decided: '3 行のうち 1 行を「良い」と判断しました (保留 1 行は正解率に数えません)。',
+      decided: '3 行のうち 1 行を「良い」と判断しました (保留 1 行は accuracy に数えません)。',
       verdict: 'unknown',
       reason: '',
       next: '',
     } as const
     expect(conclusionSentence(null, brief)).toBe('3 行のうち 1 行を「良い」と判断しました')
-    expect(conclusionNote(null, brief)).toBe('保留 1 行は正解率に数えません。')
+    expect(conclusionNote(null, brief)).toBe('保留 1 行は accuracy に数えません。')
     expect(conclusionNote(null, { ...brief, decided: '3 行を予測しました。' })).toBeNull()
   })
 
@@ -192,12 +192,12 @@ describe('reasonPoints', () => {
       decided: '40 行のうち 34 行を「四角」と判断しました。',
       headline: '40 件のうち 34 件を「四角」と判断した',
       verdict: 'reliable',
-      reason: '当てになります。正解率は 80 % です。',
+      reason: '当てになります。accuracy は 80 % です。',
       next: '確認する。',
-      points: ['正解率は 80 %。', '基準は 35 %。'],
+      points: ['accuracy は 80 %。', '基準は 35 %。'],
     } as unknown as Brief
     const points = reasonPoints(brief)
-    expect(points).toEqual(['正解率は 80 %。', '基準は 35 %。'])
+    expect(points).toEqual(['accuracy は 80 %。', '基準は 35 %。'])
     expect(points.join('')).not.toContain('判断')
     // 箇条の無い前の API でも, 決めたことの文は入らない
     const old = reasonPoints({ ...brief, points: undefined })

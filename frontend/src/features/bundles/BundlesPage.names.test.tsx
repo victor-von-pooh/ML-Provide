@@ -94,6 +94,6 @@ it('既定の名前だけに登録の日時を添え, ユーザーが付けた�
     'label_classification',
   )
   // 学習の結果と種類の並びも日本語の画面の文
-  expect(rows[0]).toHaveTextContent('検証用の損失 0.058 (エポック 15)')
+  expect(rows[0]).toHaveTextContent('検証用の loss 0.058 (エポック 15)')
   expect(rows[0]).toHaveTextContent('関係しない、関係する')
 })

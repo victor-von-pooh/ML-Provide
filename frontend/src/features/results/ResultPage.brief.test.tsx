@@ -74,10 +74,10 @@ const reliable: Brief = {
   decided: '40 行のうち 34 行を「四角」と判断しました。',
   verdict: 'reliable',
   reason:
-    '当てになります。正解の列と比べた正解率は 80 % (32 / 40) で、この表で最も多い答え「四角」を選んだ場合 (35 %) を上回ります。',
-  next: '新しい表でも同じ正解率になるか確認してから使ってください。',
+    '当てになります。正解の列と比べた accuracy は 80 % (32 / 40) で、この表で最も多い答え「四角」を選んだ場合 (35 %) を上回ります。',
+  next: '新しい表でも同じ accuracy になるか確認してから使ってください。',
   points: [
-    '正解率は 80 % (40 件中 32 件)。',
+    'accuracy は 80 % (40 件中 32 件)。',
     'いつも「四角」と答えるだけでも 35 % になる。',
     'いつも同じ答えを選ぶより、よく当たる。',
   ],
@@ -126,8 +126,8 @@ describe('分類の結果の結論, 理由, 前提', () => {
       brief: {
         ...reliable,
         verdict: 'unreliable',
-        reason: '当てになりません。正解率が基準を上回りません。',
-        points: ['正解率は 30 % (40 件中 12 件)。', 'いつも同じ答えを選ぶ場合を上回らない。'],
+        reason: '当てになりません。accuracy が基準を上回りません。',
+        points: ['accuracy は 30 % (40 件中 12 件)。', 'いつも同じ答えを選ぶ場合を上回らない。'],
       },
     }
     renderPage()
@@ -249,13 +249,13 @@ describe('分類の結果の結論, 理由, 前提', () => {
       brief: {
         ...reliable,
         headline: '40 件のうち 34 件を「四角」と判断した',
-        headline_note: '保留の 2 件は正解率に数えない。',
+        headline_note: '保留の 2 件は accuracy に数えない。',
       },
     }
     renderPage()
     const card = await screen.findByRole('region', { name: '結論' })
     expect(card).toHaveTextContent('40 件のうち 34 件を「四角」と判断した')
-    expect(card).toHaveTextContent('保留の 2 件は正解率に数えない。')
+    expect(card).toHaveTextContent('保留の 2 件は accuracy に数えない。')
     expect(card).not.toHaveTextContent('判断しました')
   })
 

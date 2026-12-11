@@ -119,16 +119,16 @@ export function DemandEvaluationsView({
     <div className="overflow-x-auto">
       <table className="w-full text-sm">
         <caption className="sr-only">
-          実験の評価
-          (分割ごとの需要の誤差、分位点の損失、選んだ発注の数と前の期間と同じ数の発注の損)
+          実験の評価 (分割ごとの需要の誤差、pinball
+          loss、選んだ発注の数と前の期間と同じ数の発注の損)
         </caption>
         <thead className="text-xs text-ink-3">
           <tr className="border-b border-line">
             <Heading>分割</Heading>
             <Heading right>行</Heading>
             <Heading right>商品</Heading>
-            <Heading right>需要の誤差 (mae)</Heading>
-            <Heading right>分位点の損失</Heading>
+            <Heading right>需要の MAE</Heading>
+            <Heading right>pinball loss</Heading>
             <Heading right>発注の数の損</Heading>
             <Heading right>前の期間と同じ数の損</Heading>
             <Heading right>損の差</Heading>
@@ -156,8 +156,8 @@ export function DemandEvaluationsView({
         </tbody>
       </table>
       <p className="mt-2 text-xs text-ink-3">
-        需要の誤差は予測期間の販売数の合計と 0.5 の分位点の平均絶対誤差 (mae)
-        で、分位点の損失は学んだ全ての水準の分位点の外れの重み付きの平均。どちらも小さいほど良い。損は実験の分割の実際の販売数で数えた損の和で、比が
+        需要の誤差は予測期間の販売数の合計と 0.5 の分位点の MAE で、pinball loss
+        は学んだ全ての水準の分位点の外れの重み付きの平均。どちらも小さいほど良い。損は実験の分割の実際の販売数で数えた損の和で、比が
         1 より小さいほど前の期間と同じ数の発注より損が小さい。
       </p>
     </div>

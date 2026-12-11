@@ -39,7 +39,7 @@ describe('答え合わせの文', () => {
     expect(counts[3]?.meaning).toBe('回す必要が無かったのに、回すと答えた件')
   })
 
-  it('4 つに分けられないときは、どの列を何日後と比べたかと、正解率かずれの平均を書く', () => {
+  it('4 つに分けられないときは、どの列を何日後と比べたかと、accuracy か MAE を書く', () => {
     const accuracy = {
       ahead: { ...rule, target: 'umbrella' },
       check: { metric: 'accuracy', value: 5 / 7, baseline: 0.5, baseline_label: '0', rows: 7 },
@@ -52,7 +52,7 @@ describe('答え合わせの文', () => {
       check: { metric: 'mae', value: 1.4295, baseline: 2, baseline_label: null, rows: 7 },
     } as unknown as Result
     expect(checkText(amount, tally)).toBe(
-      'temp_mean を 3 日後の実際の値と比べた 7 件で、ずれの平均は 1.43。',
+      'temp_mean を 3 日後の実際の値と比べた 7 件で、MAE は 1.43。',
     )
     expect(othersText(amount.ahead)).toBe('humidity、pressure は比べていない。')
     expect(checkText({ ...amount, check: null }, { ...tally, rows: 0 })).toBe(
