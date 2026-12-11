@@ -126,7 +126,9 @@ describe('前提を変えて試す', () => {
       target: { value: '4' },
     })
     await waitFor(() => expect(conclusion).toHaveTextContent('40 人のうち 4 人に連絡する。'))
-    expect(conclusion).toHaveTextContent('前提を変えて試した結論。問題はまだ変わっていない。')
+    expect(conclusion).toHaveTextContent(
+      '前提を変えて試した結論。試しただけで、問題の設定はまだ変えていない。',
+    )
     // 動かした決め方だけが重なる
     expect(decideTrial).toHaveBeenCalledTimes(1)
     expect(decideTrial.mock.calls[0]?.[1]).toMatchObject({ budget: 4, value: 24000, effect: 0.2 })
@@ -433,7 +435,9 @@ describe('前提を変えて試すと答え合わせを数え直す', () => {
     renderPage()
     const card = await screen.findByRole('region', { name: '前提を変えて試す' })
     const conclusion = screen.getByRole('region', { name: '結論' })
-    expect(conclusion).toHaveTextContent('見込みの損は合わせて 12.5。')
+    expect(conclusion).toHaveTextContent(
+      '見込みの損は 12.5 (見逃し 1 日の損を 5、空振り 1 日の損を 1 として、予測の確率から見積もった合計)。',
+    )
     fireEvent.change(within(card).getByRole('slider', { name: '当たりを見逃す損' }), {
       target: { value: '10' },
     })
@@ -453,5 +457,120 @@ describe('前提を変えて試すと答え合わせを数え直す', () => {
     // 元に戻すと数え直しを外す
     fireEvent.click(within(card).getByRole('button', { name: '元に戻す' }))
     await waitFor(() => expect(within(card).queryByRole('table')).toBeNull())
+  })
+})
+
+describe('正解の列と比べた行動の数と, 問題の設定の基準', () => {
+  // 正解の列のある結果 (解約 10 人のうち 6 人に連絡し, 1 人は空振り)
+  const counted = {
+    ...result,
+    check: {
+      metric: 'accuracy',
+      value: 0.9,
+      baseline: 0.75,
+      baseline_label: '継続',
+      rows: 40,
+      actions: { rows: 40, positives: 10, caught: 6, missed: 4, false_alarms: 1 },
+    },
+    brief: {
+      decided: '40 人のうち 7 人に連絡する。',
+      verdict: 'reliable',
+      reason: '当てになる。',
+      next: '',
+      points: ['正解率は 90%。'],
+    },
+    problem_info: {
+      id: null,
+      name: '解約',
+      pain: null,
+      success: '見逃しが今のやり方より少ない',
+      baseline: '先月に問い合わせた人',
+    },
+  } as unknown as Result
+
+  beforeEach(() => {
+    decideTrial.mockReset()
+    current = counted
+    decideTrial.mockImplementation((_id: string, decision: { budget: number }) =>
+      Promise.resolve({
+        decision: {
+          decision: { type: 'select', ...decision },
+          summary: { rows: 40, acting: decision.budget, amount: 1000, expected_gain: 500 },
+          sentences: [],
+          notes: [],
+        },
+        actions: { rows: 40, positives: 10, caught: 9, missed: 1, false_alarms: 3 },
+      }),
+    )
+  })
+
+  it('結論の下に見逃しと空振りを出し, 試すと数え直す', async () => {
+    renderPage()
+    const conclusion = await screen.findByRole('region', { name: '結論' })
+    expect(conclusion).toHaveTextContent(
+      '正解と比べた 40 人で数えると、正解が「解約」の 10 人のうち、連絡するのは 6 人、見逃すのは 4 人。連絡する 7 人のうち 1 人は空振り。',
+    )
+    const reasons = screen.getByRole('region', { name: '当てにできる理由' })
+    expect(reasons).toHaveTextContent('成功の基準 (問題の設定): 見逃しが今のやり方より少ない。')
+    expect(reasons).toHaveTextContent('比べる相手 (問題の設定): 先月に問い合わせた人。')
+    expect(reasons).toHaveTextContent(
+      'この画面で確認できること (正解と比べた 40 人): 連絡するのは 7 人、見逃しは 4 人、空振りは 1 人。',
+    )
+    expect(reasons).toHaveTextContent(
+      'この画面は、上の比べる相手とは比べていない。比べているのは、いつも「継続」と答える決め方との差。',
+    )
+    const card = await screen.findByRole('region', { name: '前提を変えて試す' })
+    fireEvent.change(within(card).getByRole('slider', { name: '行動する件数の上限' }), {
+      target: { value: '12' },
+    })
+    await waitFor(() =>
+      expect(conclusion).toHaveTextContent(
+        '正解と比べた 40 人で数えると、正解が「解約」の 10 人のうち、連絡するのは 9 人、見逃すのは 1 人。連絡する 12 人のうち 3 人は空振り。',
+      ),
+    )
+  })
+
+  it('正解が欠けた行があれば, 比べた行で言い切って全体の件数を添える', async () => {
+    current = {
+      ...counted,
+      check: {
+        ...counted.check,
+        actions: { rows: 36, positives: 10, caught: 6, missed: 4, false_alarms: 0 },
+      },
+    } as unknown as Result
+    renderPage()
+    const conclusion = await screen.findByRole('region', { name: '結論' })
+    expect(conclusion).toHaveTextContent(
+      '全 40 人のうち、正解と比べた 36 人で数えると、正解が「解約」の 10 人のうち、連絡するのは 6 人、見逃すのは 4 人。連絡する 6 人に空振りは無い。',
+    )
+    const reasons = screen.getByRole('region', { name: '当てにできる理由' })
+    expect(reasons).toHaveTextContent(
+      'この画面で確認できること (正解と比べた 36 人): 連絡するのは 6 人、見逃しは 4 人、空振りは 0 人。',
+    )
+  })
+
+  it('前の形の結果 (行動の数も基準も無い) では, 数の文と基準のまとまりを出さない', async () => {
+    current = {
+      ...counted,
+      check: { ...counted.check, actions: undefined },
+      problem_info: { id: null, name: '解約', pain: null },
+    } as unknown as Result
+    renderPage()
+    const conclusion = await screen.findByRole('region', { name: '結論' })
+    expect(conclusion).toHaveTextContent('40 人のうち 7 人に連絡する。')
+    expect(conclusion.querySelector('[data-counted]')).toBeNull()
+    const reasons = screen.getByRole('region', { name: '当てにできる理由' })
+    expect(reasons.querySelector('[data-criteria]')).toBeNull()
+    expect(reasons).toHaveTextContent('正解率は 90%。')
+  })
+
+  it('段をつないだ結果では, 基準のまとまりを出さない', async () => {
+    current = {
+      ...counted,
+      chain: { problem: '解約', parts: [] },
+    } as unknown as Result
+    renderPage()
+    const reasons = await screen.findByRole('region', { name: '当てにできる理由' })
+    expect(reasons.querySelector('[data-criteria]')).toBeNull()
   })
 })

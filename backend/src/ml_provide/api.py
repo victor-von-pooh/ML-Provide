@@ -36,7 +36,12 @@ from ml_provide.cache import (
     read_bundle,
     remember_warnings,
 )
-from ml_provide.checks import learned_count, result_check
+from ml_provide.checks import (
+    acting_positive,
+    action_check,
+    learned_count,
+    result_check,
+)
 from ml_provide.member_ids import restore_ids
 from ml_provide.previews import PREVIEW_LIMIT, array_preview, dtype_problem
 from ml_provide.problem_files import (
@@ -1747,7 +1752,7 @@ def save_result(
             or chain_ahead(extra or {})
             else result_check(
                 result["frame"], str(bundle.dataset.info.get("target")),
-                bundle.task,
+                bundle.task, result.get("decision"),
             )
         ),
         check_target=str(bundle.dataset.info.get("target")),
@@ -2374,13 +2379,7 @@ def conclude_into(
         "frame": conclusion["frame"],
     }
     # 保留の行は決め方で変わるので, 数えていた確認も数え直す
-    if "check" in meta and meta.get("check_target") and not meta.get(
-        "forecast"
-    ) and not ahead_of(meta) and not chain_ahead(meta):
-        meta["check"] = result_check(
-            conclusion["frame"], str(meta["check_target"]),
-            str(meta.get("task")),
-        )
+    meta = rechecked(meta, conclusion["frame"])
     meta = with_tally(meta, conclusion["frame"])
 
     # 隣に書いてから置き換え (読んでいる途中で壊れた表を見せないように)
@@ -2592,6 +2591,87 @@ def with_tally(meta: dict[str, Any], frame: pd.DataFrame) -> dict[str, Any]:
     return meta
 
 
+def same_row_check(meta: dict[str, Any]) -> bool:
+    """
+    結果が, 同じ行の正解の列と予測を比べる確認を持つかを返す関数
+
+    Parameters
+    ----------
+    meta: dict[str, Any]
+        result.yaml の中身
+
+    Returns
+    ----------
+    same: bool
+        確認を数えた結果で, 何段も先や何期先の予測でないか (何期先の
+        答えは同じ行の正解と比べない)
+    """
+    same = bool(
+        "check" in meta and meta.get("check_target")
+        and not meta.get("forecast") and not ahead_of(meta)
+        and not chain_ahead(meta)
+    )
+
+    return same
+
+
+def rechecked(meta: dict[str, Any], frame: pd.DataFrame) -> dict[str, Any]:
+    """
+    正解の列と比べた確認を, 今の判断と行動で数え直した中身を返す関数
+
+    Parameters
+    ----------
+    meta: dict[str, Any]
+        result.yaml の中身 (decision は今の意思決定)
+    frame: pd.DataFrame
+        今の結論の判断と意思決定の行動を持つ予測の表
+
+    Returns
+    ----------
+    meta: dict[str, Any]
+        check を数え直した中身 (同じ行の正解と比べない結果はそのまま)
+    """
+    if not same_row_check(meta):
+        return meta
+    meta = {**meta, "check": result_check(
+        frame, str(meta["check_target"]), str(meta.get("task")),
+        meta.get("decision"),
+    )}
+
+    return meta
+
+
+def trial_actions(
+    meta: dict[str, Any], decided: dict[str, Any], frame: pd.DataFrame
+) -> Optional[dict[str, int]]:
+    """
+    試した決め方の行動を, 正解の列と比べて数える関数
+
+    Parameters
+    ----------
+    meta: dict[str, Any]
+        result.yaml の中身
+    decided: dict[str, Any]
+        試した意思決定の結果
+    frame: pd.DataFrame
+        試した決め方の行動を持つ予測の表
+
+    Returns
+    ----------
+    actions: Optional[dict[str, int]]
+        check の actions と同じ形の数 (分類でないか, 比べられなければ
+        None)
+    """
+    if not same_row_check(meta) or meta.get("task") != "classification":
+        return None
+    positive = acting_positive(decided)
+    if positive is None:
+        return None
+    actions = action_check(frame, str(meta["check_target"]), positive)
+
+    return actions
+
+
 def decide_into(
     place: Path, meta: dict[str, Any], bundle: ml_inference.Bundle,
     decision: Optional[dict[str, Any]]
@@ -2631,7 +2711,8 @@ def decide_into(
         meta["decision"] = decided
     else:
         meta["decision"] = None
-    meta = with_tally(meta, frame)
+    # 行動が変わるので, 正解の列と比べた行動の数も数え直す
+    meta = with_tally(rechecked(meta, frame), frame)
     temporary = place / f".writing-{uuid.uuid4().hex[:8]}"
     try:
         ml_inference.write_result({**meta, "frame": frame}, temporary)
@@ -4281,7 +4362,8 @@ def trial_response(
         ML-Quest の decision_threshold. 決まらなければ None), latest (結論の
         型が latest なら, 試した決め方での最新の行の答え. 他は None),
         ahead_tally (試した前提の行動で数え直した答え合わせ. できなければ
-        None)
+        None), actions (試した前提の行動を正解の列と比べた数. 数えられ
+        なければ None)
 
     Raises
     ----------
@@ -4309,6 +4391,7 @@ def trial_response(
         "threshold": threshold_of(decided),
         "latest": latest_of(place, meta, frame),
         "ahead_tally": tally,
+        "actions": trial_actions(meta, decided, frame),
     }
 
     return view

@@ -7,7 +7,12 @@ import yaml
 from fastapi.testclient import TestClient
 
 from ml_provide.app import create_app
-from ml_provide.checks import label_text, learned_count, result_check
+from ml_provide.checks import (
+    action_check,
+    label_text,
+    learned_count,
+    result_check,
+)
 
 # テストで使うトークン
 TOKEN = "test-token"
@@ -334,3 +339,85 @@ def test_check_counted_and_conclude(
     old = client.get(f"/api/results/{past['id']}").json()
     assert old["has_target"] is True
     assert old["check"] is None and old["check_counted"] is False
+
+
+def test_action_check() -> None:
+    """
+    振り分けの行動を正解の列と比べて, 当たり, 見逃し, 空振りを数える
+    ことを確かめる関数
+
+    保留の行も行動は決まっているので数え, 予測できなかった行と学習に
+    使った件と, 行動の無い行は数えない
+
+    Returns
+    ----------
+    None
+    """
+    frame = frame_of(
+        ["yes", "yes", "yes", "no", "no", "yes", "yes", "no"],
+        ["yes", "no", "yes", "yes", "no", "yes", "yes", "no"],
+        status=["ok"] * 6 + ["error", "ok"],
+        decision=["yes", "保留", "yes", "yes", "no", "yes", None, "no"],
+    )
+    # 表を読み直すと行動の列は文字になる (行動の無い行は空)
+    frame["action"] = [
+        True, "False", "True", True, False, None, True, False
+    ]
+    frame["learned"] = [""] * 7 + ["train"]
+    decision = {"decision": {"type": "triage", "positive": "yes"}}
+    found = result_check(frame, "label", "classification", decision)
+    assert found is not None
+    assert found["actions"] == {
+        "rows": 5, "positives": 3, "caught": 2, "missed": 1,
+        "false_alarms": 1,
+    }
+    assert action_check(frame, "label", "no") == {
+        "rows": 5, "positives": 2, "caught": 1, "missed": 1,
+        "false_alarms": 2,
+    }
+
+    # 量を決める意思決定と, 意思決定の無い結果は行動を数えない
+    quantity = {"decision": {"type": "quantity"}}
+    for other in (quantity, None):
+        checked = result_check(frame, "label", "classification", other)
+        assert checked is not None and "actions" not in checked
+    # 行動の列が無ければ数えない
+    plain = frame.drop(columns=["action"])
+    checked = result_check(plain, "label", "classification", decision)
+    assert checked is not None and "actions" not in checked
+
+
+def test_action_check_missing_and_numbers() -> None:
+    """
+    正解が欠けた行を数えず, 数の正解と陽性 (1 と 1.0) を同じに比べる
+    ことと, 効果を確率の差で渡した選ぶ型は数えないことを確かめる関数
+
+    Returns
+    ----------
+    None
+    """
+    # 正解の 2 行が欠けている (比べるのは 4 行). 正解は数, 陽性は 1.0
+    frame = frame_of(
+        [1.0, 1.0, None, 0.0, None, 1.0], [1, 0, 1, 1, 0, 1]
+    )
+    frame["action"] = [True, False, True, True, False, "True"]
+    triage = {"decision": {"type": "triage", "positive": 1.0}}
+    found = result_check(frame, "label", "classification", triage)
+    assert found is not None
+    assert found["actions"] == {
+        "rows": 4, "positives": 3, "caught": 2, "missed": 1,
+        "false_alarms": 1,
+    }
+    # 陽性を文字の "1" で渡しても同じ
+    text = {"decision": {"type": "triage", "positive": "1"}}
+    again = result_check(frame, "label", "classification", text)
+    assert again is not None and again["actions"] == found["actions"]
+
+    # 効果を確率の差で渡した選ぶ型は, 正解が陽性かで行動の良し悪しが
+    # 決まらないので数えない
+    uplift = {"decision": {
+        "type": "select", "positive": 1, "effect": 0.1,
+        "effect_kind": "uplift",
+    }}
+    checked = result_check(frame, "label", "classification", uplift)
+    assert checked is not None and "actions" not in checked

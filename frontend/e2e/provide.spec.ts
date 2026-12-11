@@ -207,7 +207,9 @@ test('解約の見本で, 過去のデータを既定の意思決定で推論し
   await trial.getByRole('slider', { name: '行動する件数の上限' }).fill('4')
   const conclusion = page.getByRole('region', { name: '結論', exact: true })
   await expect(conclusion).toContainText('300 件のうち 4 件を選ぶ。')
-  await expect(conclusion).toContainText('前提を変えて試した結論。問題はまだ変わっていない。')
+  await expect(conclusion).toContainText(
+    '前提を変えて試した結論。試しただけで、問題の設定はまだ変えていない。',
+  )
   // 書き出した 1 枚に, 試した結論と根拠と前提が入る
   const sheetTab = page.waitForEvent('popup')
   await page.getByRole('button', { name: '1 枚に書き出す' }).click()

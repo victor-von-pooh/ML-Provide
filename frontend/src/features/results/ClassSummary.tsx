@@ -42,16 +42,19 @@ export function Panel({
   )
 }
 
-/** 結論のカード (判定のラベル, 結論の大きな 1 文, 1 文の補足) */
+/** 結論のカード (判定のラベル, 結論の大きな 1 文, 1 文の補足, 正解の列と比べた行動の数) */
 export function ConclusionCard({
   verdict,
   sentence,
   note,
+  counted = null,
   tried = false,
 }: {
   verdict: Verdict | null
   sentence: string
   note: string | null
+  /** 正解の列と比べた行動の数の文 (数えていなければ null) */
+  counted?: string | null
   /** 前提を変えて試した結論か (問題と結果はまだ変わっていないことを添える) */
   tried?: boolean
 }) {
@@ -69,25 +72,53 @@ export function ConclusionCard({
       <p className="text-[15px] text-ink-3">結論</p>
       <p className="text-[28px] leading-snug font-bold">{sentence}</p>
       {note && <p className="text-[15px] text-ink-2">{note}</p>}
+      {counted && (
+        <p data-counted className="text-[15px] text-ink-2">
+          {counted}
+        </p>
+      )}
       {tried && (
         <p data-tried className="text-[15px] font-medium text-warning-text">
-          前提を変えて試した結論。問題はまだ変わっていない。
+          前提を変えて試した結論。試しただけで、問題の設定はまだ変えていない。
         </p>
       )}
     </section>
   )
 }
 
-/** 当てにできるか (できないか) の理由の箇条書き */
-export function ReasonsCard({ heading, points }: { heading: string; points: string[] }) {
-  if (points.length === 0) return null
+/**
+ * 当てにできるか (できないか) の理由の箇条書き. 先頭に, 問題の設定の成功の基準と比べる相手と,
+ * この画面で確認できることを並べる (criteria)
+ */
+export function ReasonsCard({
+  heading,
+  points,
+  criteria = [],
+}: {
+  heading: string
+  points: string[]
+  criteria?: string[]
+}) {
+  if (points.length === 0 && criteria.length === 0) return null
   return (
     <Panel title={heading}>
-      <ul className="flex list-disc flex-col gap-2 pl-5 text-[15px] leading-relaxed">
-        {points.map((point) => (
-          <li key={point}>{point}</li>
-        ))}
-      </ul>
+      {criteria.length > 0 && (
+        <div
+          data-criteria
+          className="flex flex-col gap-1.5 rounded-lg bg-surface-2 px-4 py-3 text-[15px] leading-relaxed"
+        >
+          {criteria.map((line) => (
+            <p key={line}>{line}</p>
+          ))}
+        </div>
+      )}
+      {points.length > 0 && (
+        <ul className="flex list-disc flex-col gap-2 pl-5 text-[15px] leading-relaxed">
+          {points.map((point) => (
+            <li key={point}>{point}</li>
+          ))}
+        </ul>
+      )}
     </Panel>
   )
 }

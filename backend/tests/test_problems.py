@@ -1163,6 +1163,13 @@ def test_terms_from_problem(client: TestClient, tmp_path: Path) -> None:
     assert info["name"] == problem["name"]
     assert info["pain"] == problem["issue"]["pain"]
     assert info["id"] is None
+    # 成功の基準と比べる相手は, 書いたままの文 (理由のカードで結論と並べる)
+    assert info["success"] == ml_quest.active_value(
+        problem, "verification.success"
+    ) and info["success"]
+    assert info["baseline"] == ml_quest.active_value(
+        problem, "ml.parts.0.baseline"
+    ) and info["baseline"]
     assert reread["problem_info"] == info
     # 店ごとに先を予測する問題は最新の答えの型で, 結論の頭は店ごとの最も
     # 新しい日の答え (推論した全体の集計は理由の箇条の先頭に回す)

@@ -2,8 +2,11 @@ import type { DecisionResult } from '../api/types'
 import type { Brief } from '../api/types'
 import {
   actionCellText,
+  actionCountText,
   conclusionNote,
   conclusionSentence,
+  criteriaLines,
+  labelText,
   premiseTiles,
   reasonPoints,
   triedPoints,
@@ -41,8 +44,22 @@ describe('結論の 1 文と前提', () => {
     expect(conclusionNote(quantity)).toBe('足す量は合わせて 1,235。')
   })
 
-  it('振り分けの補足は見込みの損で, 上限の無い前提は「上限なし」', () => {
-    expect(conclusionNote(triage)).toBe('見込みの損は合わせて 2,501。')
+  it('振り分けの補足は見込みの損とその内訳で, 上限の無い前提は「上限なし」', () => {
+    expect(conclusionNote(triage)).toBe(
+      '見込みの損は 2,501 (見逃し 1 件の損を 9、空振り 1 件の損を 1 として、予測の確率から見積もった合計)。',
+    )
+    // 問題の言葉があれば数え方を合わせる
+    expect(conclusionNote(triage, null, false, { action: 'を読む', unit: '本' })).toBe(
+      '見込みの損は 2,501 (見逃し 1 本の損を 9、空振り 1 本の損を 1 として、予測の確率から見積もった合計)。',
+    )
+    // 損の重さが列の名前なら、行ごとに違うので内訳を書かない
+    const byColumn = {
+      ...triage,
+      decision: { ...triage.decision, miss_cost: 'loss' },
+    } as unknown as DecisionResult
+    expect(conclusionNote(byColumn)).toBe('見込みの損は合わせて 2,501。')
+    // 試している間は見込みの損を出さない
+    expect(conclusionNote(triage, null, true)).toBeNull()
     expect(premiseTiles(triage.decision)).toEqual([
       { key: 'miss_cost', label: '当たりを見逃す損', value: '9' },
       { key: 'false_alarm_cost', label: '外れを回す損', value: '1' },
@@ -181,6 +198,95 @@ describe('triedPoints', () => {
     expect(
       triedPoints(['見逃しと空振りの損は 10。'], '14 日のうち 11 日に傘を持っていく。'),
     ).toEqual(['見逃しと空振りの損は 10。'])
+  })
+})
+
+describe('理由のカードの先頭の基準と比べる相手', () => {
+  const decided = {
+    decision: { type: 'triage', positive: '関係する', miss_cost: 10, false_alarm_cost: 1 },
+    summary: { rows: 150, acting: 30, expected_cost: 86.5 },
+    sentences: [],
+    notes: [],
+  } as unknown as DecisionResult
+  const actions = { rows: 150, positives: 38, caught: 28, missed: 10, false_alarms: 2 }
+
+  it('書いた基準と比べる相手をそのまま出し, 確認できることとできないことを並べる', () => {
+    expect(
+      criteriaLines({
+        success: '見逃しがキーワードの一致より少なく、読むのは週 30 本以下',
+        baseline: 'キーワードの一致。',
+        decided,
+        actions,
+        check: { metric: 'accuracy', baseline_label: '関係しない' },
+      }),
+    ).toEqual([
+      '成功の基準 (問題の設定): 見逃しがキーワードの一致より少なく、読むのは週 30 本以下。',
+      '比べる相手 (問題の設定): キーワードの一致。',
+      'この画面で確認できること (正解と比べた 150 件): 回すのは 30 件、見逃しは 10 件、空振りは 2 件。',
+      'この画面は、上の比べる相手とは比べていない。比べているのは、いつも「関係しない」と答える決め方との差。',
+    ])
+  })
+
+  it('基準も比べる相手も無ければ出さず, 行動の数が無ければ件数だけ', () => {
+    expect(criteriaLines({ decided, actions })).toEqual([])
+    expect(criteriaLines({ success: '週 30 本以下', decided })).toEqual([
+      '成功の基準 (問題の設定): 週 30 本以下。',
+      'この画面で確認できること: 回すのは 30 件。',
+    ])
+  })
+
+  it('問題の言葉があれば, 行動の言い方と数え方を使う', () => {
+    expect(
+      criteriaLines({
+        success: '週 30 本以下',
+        decided,
+        actions,
+        terms: { action: '要旨を読む', unit: '本', verb: '要旨を読む' },
+      }),
+    ).toContain(
+      'この画面で確認できること (正解と比べた 150 本): 要旨を読むのは 30 本、見逃しは 10 本、空振りは 2 本。',
+    )
+  })
+})
+
+// backend の briefs.py の action_count_text と同じ表で確かめる (片方だけ直して食い違わないため)
+describe('正解の列と比べた行動の数の文を backend と同じ表で確かめる', () => {
+  it.each(shared.counts)('$expected', ({ type, positive, total, actions, terms, expected }) => {
+    const decided = {
+      decision: { type, positive },
+      summary: { rows: total, acting: actions.caught + actions.false_alarms },
+      sentences: [],
+      notes: [],
+    } as unknown as DecisionResult
+    expect(actionCountText(decided, actions, terms)).toBe(expected)
+  })
+
+  it('対象を選ぶか振り分ける意思決定でないか, 数が無ければ出さない', () => {
+    const actions = { rows: 10, positives: 3, caught: 2, missed: 1, false_alarms: 0 }
+    const quantity = {
+      decision: { type: 'quantity' },
+      summary: { rows: 10, acting: 2 },
+      sentences: [],
+      notes: [],
+    } as unknown as DecisionResult
+    expect(actionCountText(quantity, actions)).toBeNull()
+    expect(actionCountText(triage, null)).toBeNull()
+    // 効果を確率の差で渡した選ぶ型は, 正解が陽性かで行動の良し悪しが決まらないので数えない
+    const uplift = {
+      decision: { type: 'select', positive: 'yes', effect: 0.1, effect_kind: 'uplift' },
+      summary: { rows: 10, acting: 2 },
+      sentences: [],
+      notes: [],
+    } as unknown as DecisionResult
+    expect(actionCountText(uplift, actions)).toBeNull()
+  })
+
+  it('陽性のクラスは 1 と 1.0 と "1.0" を同じ「1」にする (backend の label_text と同じ)', () => {
+    expect(labelText(1)).toBe('1')
+    expect(labelText(1.0)).toBe('1')
+    expect(labelText('1.0')).toBe('1')
+    expect(labelText('1.5')).toBe('1.5')
+    expect(labelText('関係する')).toBe('関係する')
   })
 })
 

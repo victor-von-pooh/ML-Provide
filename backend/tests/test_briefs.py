@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 from test_api import client, create, write_project  # noqa: F401
 
 from ml_provide.briefs import (
+    action_count_text,
     brief_of,
     chain_brief,
     decision_headline,
@@ -993,6 +994,84 @@ def test_decision_headline(case: dict[str, Any]) -> None:
         "problem_terms": case["terms"],
     }
     assert decision_headline(meta) == case["expected"]
+
+
+# 正解の列と比べた行動の数の文の入力と期待文 (frontend の conclusion.test.ts
+# も同じ表を読む)
+SHARED_COUNTS = json.loads(
+    (Path(__file__).resolve().parents[2] / "frontend" / "src" / "lib"
+     / "conclusion-cases.json").read_text(encoding="utf-8")
+)["counts"]
+
+
+@pytest.mark.parametrize(
+    "case", SHARED_COUNTS, ids=[case["expected"] for case in SHARED_COUNTS]
+)
+def test_action_count_text(case: dict[str, Any]) -> None:
+    """
+    正解の列と比べた行動の数の文が, 画面の結論のカードと同じ表の文に
+    なることを確かめる関数
+
+    Parameters
+    ----------
+    case: dict[str, Any]
+        意思決定の型, 陽性のクラス, 行動の数, 問題の言葉, 期待文
+
+    Returns
+    ----------
+    None
+    """
+    found = action_count_text(
+        case["type"], case["positive"], case["actions"], case["terms"],
+        case["total"],
+    )
+    assert found == case["expected"]
+
+
+def test_answer_check_from_actions() -> None:
+    """
+    正解の列と比べた行動の数のある結果で, 要約の answer_check に結論の
+    カードと同じ文が入ることを確かめる関数
+
+    Returns
+    ----------
+    None
+    """
+    actions = {
+        "rows": 40, "positives": 10, "caught": 6, "missed": 4,
+        "false_alarms": 1,
+    }
+    meta = {
+        **SORTING,
+        "check": {
+            "metric": "accuracy", "value": 0.9, "baseline": 0.75,
+            "baseline_label": "丸", "rows": 40, "actions": actions,
+        },
+        "decision": {
+            "decision": {"type": "triage", "positive": "四角"},
+            "summary": {"rows": 40, "acting": 7},
+        },
+    }
+    brief = brief_of(meta)
+    assert brief is not None
+    assert brief["decided"] == "40 件のうち 7 件を回す。"
+    assert brief["answer_check"] == (
+        "正解と比べた 40 件で数えると、正解が「四角」の 10 件のうち、回すのは 6 件、"
+        "見逃すのは 4 件。回す 7 件のうち 1 件は空振り。"
+    )
+    # 数が数でなければ文を作らない (要約の全体は残す)
+    broken = {**meta, "check": {**meta["check"], "actions": {"rows": 1}}}
+    kept = brief_of(broken)
+    assert kept is not None and "answer_check" not in kept
+    # 効果を確率の差で渡した選ぶ型は数の文を作らない (画面の文と同じ条件)
+    uplift = {**meta, "decision": {
+        "decision": {
+            "type": "select", "positive": "四角", "effect_kind": "uplift",
+        },
+        "summary": {"rows": 40, "acting": 7},
+    }}
+    lifted = brief_of(uplift)
+    assert lifted is not None and "answer_check" not in lifted
 
 
 @pytest.mark.parametrize("summary", [

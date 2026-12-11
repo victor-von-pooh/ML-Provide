@@ -83,8 +83,10 @@ import {
 } from './ClassSummary'
 import {
   actionCellText,
+  actionCountText,
   conclusionNote,
   conclusionSentence,
+  criteriaLines,
   kindPremiseTiles,
   premiseTiles,
   TRAINING_BADGES,
@@ -1290,7 +1292,25 @@ export function ResultPage() {
     ? '列ごとの予測は「詳しく」の表にある。'
     : latest
       ? latest.note
-      : conclusionNote(tried ?? data.decision, brief, tried !== null)
+      : conclusionNote(tried ?? data.decision, brief, tried !== null, data.problem_terms)
+  // 正解の列と比べた行動の数 (試している間は試した決め方で数え直した数. 最新の答えの結論は,
+  // 結論の頭が全体の数でないので出さない)
+  const actions = tried ? (trialOf?.actions ?? null) : (data.check?.actions ?? null)
+  const counted =
+    multi || latest ? null : actionCountText(tried ?? data.decision, actions, data.problem_terms)
+  // 理由のカードの先頭の, 問題の設定の成功の基準と比べる相手 (段をつないだ結果は, 比べる相手が段ごとに
+  // あり, 結論の全体と並べられないので出さない)
+  const criteria =
+    multi || chain
+      ? []
+      : criteriaLines({
+          success: data.problem_info?.success,
+          baseline: data.problem_info?.baseline,
+          decided: latest ? null : (tried ?? data.decision),
+          actions: latest ? null : actions,
+          check: data.check,
+          terms: data.problem_terms,
+        })
   // 前提のカードは, 意思決定を選べる結果 (2 つの種類の分類と, 量) か, 意思決定のある結果だけ
   const openDecision = () => {
     const more = document.getElementById('more-decision')
@@ -1402,6 +1422,7 @@ export function ResultPage() {
               verdict={brief?.verdict ?? null}
               sentence={sentence}
               note={note}
+              counted={counted}
               tried={tried !== null}
             />
           )}
@@ -1417,7 +1438,13 @@ export function ResultPage() {
               )}
             </div>
           )}
-          {brief && <ReasonsCard heading={reasonsHeading(brief.verdict)} points={reasons} />}
+          {brief && (
+            <ReasonsCard
+              heading={reasonsHeading(brief.verdict)}
+              points={reasons}
+              criteria={criteria}
+            />
+          )}
           {decidable && (
             <PremiseCard tiles={premise.tiles} onTry={premise.onTry} idle={premise.idle} />
           )}

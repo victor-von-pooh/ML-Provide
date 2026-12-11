@@ -1138,6 +1138,22 @@ export interface ResultCheck {
   baseline_label: string | null
   /** 比べた行の数 */
   rows: number
+  /** 分類で対象を選ぶか振り分ける意思決定の, 正解の列と比べた行動の数 (無い結果は無いか null) */
+  actions?: ActionCounts | null
+}
+
+/** 意思決定の行動を正解の列と比べた数 */
+export interface ActionCounts {
+  /** 比べた行 */
+  rows: number
+  /** 正解が陽性のクラスの行 */
+  positives: number
+  /** そのうち行動する行 */
+  caught: number
+  /** 正解が陽性なのに行動しない行 (見逃し) */
+  missed: number
+  /** 行動するが正解が陽性でない行 (空振り) */
+  false_alarms: number
 }
 
 /** 先の日の答え合わせのずらし方 */
@@ -1188,7 +1204,10 @@ export interface Brief {
   headline?: string
   /** 結論のカードの補足の文 (無ければ null) */
   headline_note?: string | null
-  /** 段をつないだ結果の答え合わせの当たり, 見逃し, 空振りの数の 1 文 (数えていなければ無い) */
+  /**
+   * 答え合わせの当たり, 見逃し, 空振りの数の文 (段をつないだ結果の答え合わせか, 正解の列と比べた
+   * 行動の数. 数えていなければ無い)
+   */
   answer_check?: string
   /**
    * 結論の型が最新の答え (`latest`) の結果の, 最新の行の答え. このとき decided と headline は
@@ -1238,6 +1257,8 @@ export interface TrialResult {
   threshold?: DecisionThreshold | null
   /** 試した前提の行動で数え直した答え合わせ (できなければ null) */
   ahead_tally?: AheadTally | null
+  /** 試した前提の行動を正解の列と比べた数 (数えられなければ null. 無い前の API は無い) */
+  actions?: ActionCounts | null
   /** 結論の型が最新の答えなら, 試した決め方での最新の行の答え (他は null) */
   latest?: LatestAnswer | null
 }
@@ -1285,6 +1306,10 @@ export interface Result {
     pain: string | null
     /** 決めること (`action.what`. 無いか前に保存した結果は null か無い) */
     what?: string | null
+    /** 成功の基準 (`verification.success`. 無いか前に保存した結果は null か無い) */
+    success?: string | null
+    /** 比べる相手 (`ml.parts.0.baseline`. 無いか前に保存した結果は null か無い) */
+    baseline?: string | null
   } | null
   /** 推論したときにつないだ問題の結論の型 (つないでいないか, 前に保存した結果は null か無い) */
   conclusion_scope?: ConclusionScope | null
