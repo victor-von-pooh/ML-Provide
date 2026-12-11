@@ -157,7 +157,7 @@ def cloud_batch(dataset: Path) -> tuple[torch.Tensor, torch.Tensor]:
 
 def chamfer_loss(predicted: torch.Tensor, target: torch.Tensor) -> Any:
     """
-    2 乗の距離の Chamfer の損失を返す関数
+    2 乗の距離の Chamfer の loss を返す関数
 
     Parameters
     ----------
@@ -195,7 +195,7 @@ def train(
     batch: tuple[torch.Tensor, torch.Tensor]
         学習用の入力と正解
     kind: str
-        mask か cloud (損失の選び)
+        mask か cloud (loss の選び)
     run: Path
         実験のディレクトリ (final_model.pt と run.json)
 
@@ -203,7 +203,7 @@ def train(
     ----------
     None
     """
-    # 全ての件を 1 つのバッチで, 損失を監視した実験として記録
+    # 全ての件を 1 つのバッチで, loss を監視した実験として記録
     torch.manual_seed(0)
     model = build_model(spec, seed=0)
     optimizer = torch.optim.Adam(model.parameters(), lr=1e-3)

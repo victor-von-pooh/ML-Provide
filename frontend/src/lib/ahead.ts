@@ -102,7 +102,7 @@ function twoText(value: number): string {
 
 /**
  * 4 つに分けられないときの答え合わせの文 (どの列を何日後と比べたか, 比べた数,
- * 分類は当たった数と正解率, 量はずれの平均)
+ * 分類は当たった数と accuracy, 量はずれの平均)
  */
 export function checkText(
   result: Pick<Result, 'check' | 'ahead' | 'problem_terms'>,

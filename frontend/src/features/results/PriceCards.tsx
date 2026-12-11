@@ -159,7 +159,7 @@ export function PriceEvaluationsView({
         </tbody>
       </table>
       <p className="mt-2 text-xs text-ink-3">
-        販売数の誤差は記録の値段での予測の平均絶対誤差 (mae) と二乗平均平方根誤差 (rmse)
+        販売数の誤差は記録の値段での予測の MAE (mae) と二乗平均平方根誤差 (rmse)
         で、小さいほど良い。利益は商品ごとの 1 行あたりの予測から数えた見込みで、比が 1
         より大きいほど選んだ値段の方が今の値段より利益が大きい見込み。
       </p>
@@ -418,7 +418,7 @@ export function PriceCards({ result, summary }: { result: Result; summary: Price
             <div className="rounded-lg border border-line p-3 text-sm">
               <p className="font-medium">渡した表の販売数で数え直した誤差</p>
               <p className="mt-1">
-                平均絶対誤差{' '}
+                MAE{' '}
                 <span className="tabular-nums font-semibold">
                   {formatValue(summary.measured.mae)}
                 </span>

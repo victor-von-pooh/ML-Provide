@@ -7,7 +7,7 @@ ML-Quest の表の生成の骨組みの学習のスクリプトがするよう�
 run.json, 列の符号化 (table_columns.json) と, 列の符号化を写した推論パッケージ
 (inference) を置く. 推論パッケージは ML-Inference の make_bundle で作る. モデルは
 ML-ModelControl の見本の雑音の予測器を符号化した行の幅にしたもので, 合成の
-行を学習の DDPM の損失で少しだけ学習する
+行を学習の DDPM の loss で少しだけ学習する
 """
 
 import json

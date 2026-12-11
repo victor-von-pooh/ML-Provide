@@ -178,8 +178,8 @@ export function maskNames(description: Description | null | undefined): Record<n
 
 /** 推論パッケージでの評価の指標の名前 */
 export const METRIC_LABELS: Record<string, string> = {
-  acc: '正解率',
-  mae: '平均絶対誤差',
+  acc: 'accuracy',
+  mae: 'MAE',
   iou: 'IoU (背景を除くクラスの平均)',
   chamfer: 'Chamfer 距離',
 }

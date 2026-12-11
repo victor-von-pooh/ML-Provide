@@ -71,9 +71,9 @@ def accuracy(value: float, baseline: float) -> dict[str, Any]:
     Parameters
     ----------
     value: float
-        正解率
+        accuracy
     baseline: float
-        最も多い答えを選んだ正解率
+        最も多い答えを選んだ accuracy
 
     Returns
     ----------
@@ -93,9 +93,9 @@ def error(value: float, baseline: float) -> dict[str, Any]:
     Parameters
     ----------
     value: float
-        平均絶対誤差
+        MAE
     baseline: float
-        正解の平均を答えた平均絶対誤差
+        正解の平均を答えた MAE
 
     Returns
     ----------
@@ -110,7 +110,7 @@ def error(value: float, baseline: float) -> dict[str, Any]:
 
 def test_class_brief() -> None:
     """
-    分類の結果の要約が, 正解率と基準で判定し, 決めたことと次にすることを
+    分類の結果の要約が, accuracy と基準で判定し, 決めたことと次にすることを
     添えることを確かめる関数
 
     Returns
@@ -123,17 +123,17 @@ def test_class_brief() -> None:
         "decided": "40 行のうち 34 行を「四角」と判断しました。",
         "verdict": "reliable",
         "reason": (
-            "当てになる。正解の列と比べた正解率は 80 % (32 / 40) で、"
+            "当てになる。正解の列と比べた accuracy は 80 % (32 / 40) で、"
             "この表で最も多い答え「四角」を選んだ場合 (35 %) を上回ります。"
         ),
-        "next": "新しい表でも同じ正解率になるか確認してから使ってください。",
+        "next": "新しい表でも同じ accuracy になるか確認してから使ってください。",
         "points": [
-            "渡した表の 40 件で測った正解率は 80% (32 件が正解)。",
+            "渡した表の 40 件で測った accuracy は 80% (32 件が正解)。",
             "同じ 40 件で、いつも「四角」と答えるだけでも 35% になる。",
             "いつも同じ答えを選ぶより、よく当たる。",
         ],
         "measures": [{
-            "text": "渡した表の 40 件で測った正解率は 80% (32 件が正解)。",
+            "text": "渡した表の 40 件で測った accuracy は 80% (32 件が正解)。",
             "role": "basis",
         }],
         "headline": "40 件のうち 34 件を「四角」と判断した",
@@ -145,7 +145,7 @@ def test_class_brief() -> None:
         **SORTING, "check": accuracy(0.8, 0.35), "learned_checked": True
     })
     assert brief is not None
-    first = "渡した表の、学習に使っていない 40 件で測った正解率は 80% (32 件が正解)。"
+    first = "渡した表の、学習に使っていない 40 件で測った accuracy は 80% (32 件が正解)。"
     assert brief["points"][0] == first
     assert brief["measures"] == [{"text": first, "role": "basis"}]
     # 見分けられなければ, 学習に使った件が混ざると高く出ると添える
@@ -156,7 +156,7 @@ def test_class_brief() -> None:
     assert brief["points"][0].startswith("渡した表の 40 件で測った")
     assert brief["points"][-1] == (
         "この推論パッケージは、学習に使った件を見分けられない。学習に使った件が"
-        "混ざっていると、正解率は高く出る。"
+        "混ざっていると、accuracy は高く出る。"
     )
 
     # 学習に使った件は比べなかったと添える
@@ -174,7 +174,7 @@ def test_class_brief() -> None:
     assert brief is not None
     assert brief["verdict"] == "unreliable"
     assert brief["reason"] == (
-        "当てにならない。正解の列と比べた正解率は 30 % (12 / 40) で、"
+        "当てにならない。正解の列と比べた accuracy は 30 % (12 / 40) で、"
         "この表で最も多い答え「四角」を選んだ場合 (35 %) を上回りません。"
     )
     assert brief["next"] == (
@@ -214,13 +214,13 @@ def test_class_brief_held() -> None:
     brief = brief_of(meta)
     assert brief is not None
     assert brief["decided"] == (
-        "40 行のうち 14 行を「四角」と判断しました (保留 20 行は正解率に"
+        "40 行のうち 14 行を「四角」と判断しました (保留 20 行は accuracy に"
         "数えません)。"
     )
     assert "保留と判断" not in brief["decided"]
     # 結論のカードの 1 文は常体で件を数え, 保留は補足に回す
     assert brief["headline"] == "40 件のうち 14 件を「四角」と判断した"
-    assert brief["headline_note"] == "保留の 20 件は正解率に数えない。"
+    assert brief["headline_note"] == "保留の 20 件は accuracy に数えない。"
 
 
 def test_class_brief_latin() -> None:

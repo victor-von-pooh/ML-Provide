@@ -458,7 +458,7 @@ def test_create_predict_conclude(tmp_path: Path, client: TestClient) -> None:
     # 測った数には何件のどのデータかを添える. この推論パッケージは学習に
     # 使った件を見分けられない (learned の列が無い) ので, そう添える
     points = result["brief"]["points"]
-    assert points[0].startswith("渡した表の 33 件で測った正解率は ")
+    assert points[0].startswith("渡した表の 33 件で測った accuracy は ")
     assert points[-1].startswith(
         "この推論パッケージは、学習に使った件を見分けられない。"
     )
@@ -545,7 +545,7 @@ def test_learned_checked_saved(
     result = client.get(f"/api/results/{made['id']}").json()
     points = result["brief"]["points"]
     assert points[0].startswith(
-        "渡した表の、学習に使っていない 33 件で測った正解率は "
+        "渡した表の、学習に使っていない 33 件で測った accuracy は "
     )
     assert not any("見分けられない" in point for point in points)
     assert result["brief"]["measures"][0] == {

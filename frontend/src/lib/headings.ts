@@ -205,14 +205,14 @@ const MONITOR_SPLITS: Record<string, string> = {
 
 /** 学習で見張る指標の日本語の名前 (指標の名前の / の後) */
 const MONITOR_METRICS: Record<string, string> = {
-  loss: '損失',
-  accuracy: '正解率',
-  mae: '平均絶対誤差',
+  loss: 'loss',
+  accuracy: 'accuracy',
+  mae: 'MAE',
   rmse: '二乗平均平方根誤差',
 }
 
 /**
- * 学習で見張った指標 (例 valid/loss) の画面に出す名前. 分かる名前なら「検証用の損失」にし,
+ * 学習で見張った指標 (例 valid/loss) の画面に出す名前. 分かる名前なら「検証用の loss」にし,
  * 知らない名前はそのまま出す
  *
  * @param monitor - 指標の名前
@@ -223,7 +223,8 @@ export function monitorLabel(monitor: string): string {
   const split = slash >= 0 ? MONITOR_SPLITS[monitor.slice(0, slash)] : undefined
   const metric = MONITOR_METRICS[monitor.slice(slash + 1)]
   if (!metric || (slash >= 0 && !split)) return monitor
-  return split ? `${split}の${metric}` : metric
+  // 英字の名前 (loss など) は「の」との間に空白を置く (「検証用の loss」)
+  return split ? `${split}の${/^[A-Za-z]/.test(metric) ? ' ' : ''}${metric}` : metric
 }
 
 /**

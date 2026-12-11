@@ -477,7 +477,7 @@ describe('正解の列と比べた行動の数と, 問題の設定の基準', ()
       verdict: 'reliable',
       reason: '当てになる。',
       next: '',
-      points: ['正解率は 90%。'],
+      points: ['accuracy は 90%。'],
     },
     problem_info: {
       id: null,
@@ -561,7 +561,7 @@ describe('正解の列と比べた行動の数と, 問題の設定の基準', ()
     expect(conclusion.querySelector('[data-counted]')).toBeNull()
     const reasons = screen.getByRole('region', { name: '当てにできる理由' })
     expect(reasons.querySelector('[data-criteria]')).toBeNull()
-    expect(reasons).toHaveTextContent('正解率は 90%。')
+    expect(reasons).toHaveTextContent('accuracy は 90%。')
   })
 
   it('段をつないだ結果では, 基準のまとまりを出さない', async () => {

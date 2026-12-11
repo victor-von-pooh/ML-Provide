@@ -165,7 +165,7 @@ export interface SearchResultInfo {
 export interface DemandEvaluation {
   rows: number
   products: number
-  /** 需要の 0.5 の分位点の平均絶対誤差と, 分位点の損失 */
+  /** 需要の 0.5 の分位点の MAE と, pinball loss */
   mae: number
   pinball_loss: number
   /** 選んだ発注の数の損の和と, 前の期間と同じ数の発注の損の和, 差と比 (比べる損が 0 なら null) */
@@ -302,7 +302,7 @@ export interface OrderRows {
 export interface PriceEvaluation {
   rows: number
   products: number
-  /** 記録の値段での売れた数の予測の平均絶対誤差と二乗平均平方根誤差 */
+  /** 記録の値段での売れた数の予測の MAE と二乗平均平方根誤差 */
   mae: number
   rmse: number
   /** 弾力性の平均 (%. 数えた行が無ければ null) */
@@ -566,7 +566,7 @@ export interface AnomalyNormal {
   max: number
 }
 
-/** 実験の 1 つの分割の上位 K 件の適合率と PR-AUC (異常の行のある分割だけ) */
+/** 実験の 1 つの分割の上位 K 件の precision と PR-AUC (異常の行のある分割だけ) */
 export interface AnomalyEvaluation {
   rows: number
   anomalies: number
@@ -1022,7 +1022,7 @@ export interface UncertaintySummary {
 export interface RunCheck {
   split: string
   rows: number
-  /** 正解率, 平均絶対誤差, 領域の IoU, 点群の Chamfer 距離 */
+  /** accuracy, MAE, 領域の IoU, 点群の Chamfer 距離 */
   metric: 'acc' | 'mae' | 'iou' | 'chamfer'
   value: number
   recorded: number | null
@@ -1129,7 +1129,7 @@ export interface Summary extends Counts {
   groups?: (Counts & { group: string })[]
 }
 
-/** 予測を正解の列と比べた確認 (分類は正解率, 量は平均絶対誤差. 基準はいつも最も多い答えか平均を答えた値) */
+/** 予測を正解の列と比べた確認 (分類は accuracy, 量は MAE. 基準はいつも最も多い答えか平均を答えた値) */
 export interface ResultCheck {
   metric: 'accuracy' | 'mae'
   value: number
