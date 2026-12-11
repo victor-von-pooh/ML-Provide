@@ -165,13 +165,19 @@ export function actionBasis(result: Pick<Result, 'decision'>): string | null {
 /**
  * 意思決定のある結果の, 予測と判断の表の上に出す文. 行ごとに「予測」「判断」「行動」が食い違って見え,
  * どれを信じればよいか迷うので, 見る列 (結論と同じ決め方の「行動」) を言い切り, 確率が低くても
- * 行動する理由を言う. 振り分けと選ぶ型だけで, 他 (効果を確率の差で渡した選ぶ型も) は null
+ * 行動する理由を言う. 振り分けと選ぶ型だけで, 他 (効果を確率の差で渡した選ぶ型も) は null.
+ * 前提を変えて試している間は, 表の「行動」は動かす前の前提で決めた答えのままで, 結論とは食い違う.
+ * 「上の結論と同じ決め方」と言うと結論と表のどちらを信じればよいか迷うので, 初めの文を, 表は動かす前の
+ * 前提のままで, 試した前提での答えは結論と「前提を変えて試す」に出ていると言う文に替える
+ * (triedReasonsNote と同じ言い方)
  *
  * @param result - 結果 (意思決定と問題の言葉)
+ * @param tried - 前提を変えて試しているか
  * @returns 表の上に出す文
  */
 export function actionColumnsNote(
   result: Pick<Result, 'decision' | 'problem_terms'>,
+  tried = false,
 ): string | null {
   const compared = actionBasis(result)
   const type = result.decision?.decision.type
@@ -180,7 +186,9 @@ export function actionColumnsNote(
   const acting = actionCellText(true, type, result.problem_terms) ?? 'True'
   const large = type === 'triage' ? '見逃しの損' : '当たりの価値'
   return [
-    '迷ったら、上の結論と同じ決め方の「行動」の列を見る。',
+    tried
+      ? '前提を変えて試している間も、この表の「行動」は動かす前の前提で決めた答えのまま。試した前提での答えは、上の結論と「前提を変えて試す」に出ている。'
+      : '迷ったら、上の結論と同じ決め方の「行動」の列を見る。',
     `「行動」は${compared}を比べて決めるので、確率が低くても${large}が大きければ「${acting}」になる。`,
     '「予測」は確率が最も高いクラスで、「判断」は「結論の決め方」の欄で決めた答え。',
     `「予測」と「判断」は${compared}を比べないので、「行動」と違う行がある。`,
