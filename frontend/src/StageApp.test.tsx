@@ -77,7 +77,7 @@ const EXPERIMENTS: ExperimentList = {
       verdict: {
         level: 'bad',
         title: '比べる相手を明らかに下回りました',
-        text: 'テスト用の 12 行で正解率 41.7% (5/12)。いつも「no」と答えるだけで 75.0% 当たります。',
+        text: 'テスト用の 12 行で正解率 41.7% (5/12)。同じ 12 行で、いつも「no」と答えるだけで 75.0% 当たります。',
         chance: 'この差が偶然で起きる見込み: 50 回に 1 回ほど',
         reason: null,
         split: 'test',
