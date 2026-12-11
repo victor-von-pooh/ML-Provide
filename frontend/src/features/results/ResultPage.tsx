@@ -1648,19 +1648,38 @@ export function ResultPage() {
                 />
               </MoreItem>
             )}
-            {(verdict || brief) && (
-              <MoreItem summary="学習の評価の数字">
-                {verdict && (
-                  <div className="flex flex-col gap-1 text-[15px]">
-                    <p className="font-medium">学習の評価: {verdict.title}</p>
-                    {verdict.text && <p>{verdict.text}</p>}
-                    {verdict.chance && <p className="text-sm text-ink-2">{verdict.chance}</p>}
-                    {verdict.reason && <p className="text-sm text-ink-2">{verdict.reason}</p>}
-                  </div>
-                )}
-                {brief && <p className="text-[15px]">{brief.reason}</p>}
-                {brief && <p className="text-sm text-ink-2">{brief.next}</p>}
+            {brief?.measures && brief.measures.length > 0 ? (
+              <MoreItem summary="測った数">
+                {/* どの数も, 何件のどのデータで測ったかを添える. 判定に使った数を先に */}
+                <ul className="flex flex-col gap-2 text-[15px]">
+                  {brief.measures.map((measure) => (
+                    <li key={measure.text} data-role={measure.role}>
+                      {measure.role === 'basis' && (
+                        <span className="mr-2 font-medium">判定に使った数:</span>
+                      )}
+                      {measure.text}
+                    </li>
+                  ))}
+                </ul>
+                {verdict?.chance && <p className="text-sm text-ink-2">{verdict.chance}</p>}
+                {verdict?.reason && <p className="text-sm text-ink-2">{verdict.reason}</p>}
+                <p className="text-sm text-ink-2">{brief.next}</p>
               </MoreItem>
+            ) : (
+              (verdict || brief) && (
+                <MoreItem summary="学習の評価の数字">
+                  {verdict && (
+                    <div className="flex flex-col gap-1 text-[15px]">
+                      <p className="font-medium">学習の評価: {verdict.title}</p>
+                      {verdict.text && <p>{verdict.text}</p>}
+                      {verdict.chance && <p className="text-sm text-ink-2">{verdict.chance}</p>}
+                      {verdict.reason && <p className="text-sm text-ink-2">{verdict.reason}</p>}
+                    </div>
+                  )}
+                  {brief && <p className="text-[15px]">{brief.reason}</p>}
+                  {brief && <p className="text-sm text-ink-2">{brief.next}</p>}
+                </MoreItem>
+              )
             )}
             {column && !multi && (
               <MoreItem summary="結論の決め方">

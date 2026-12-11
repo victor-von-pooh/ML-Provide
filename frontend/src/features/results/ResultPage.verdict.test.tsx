@@ -188,6 +188,45 @@ describe('元の実験の判定と結論', () => {
   })
 })
 
+describe('測った数とデータ', () => {
+  it('「詳しく」に、判定に使った数を先にして測った数を並べ、理由の文は重ねない', async () => {
+    const table = '渡した表の、学習に使っていない 150 件で測った正解率は 94.7% (142 件が正解)。'
+    const trained =
+      '学習のときの評価 (学習に使っていない行): テスト用の 225 行で正解率 93.3% (210/225)。'
+    const good: RunVerdict = {
+      ...bad,
+      level: 'good',
+      title: '比べる相手を上回りました',
+      text: 'テスト用の 225 行で正解率 93.3% (210/225)。',
+    }
+    current = {
+      ...sorting,
+      experiment_verdict: good,
+      brief: {
+        ...brief,
+        verdict: 'reliable',
+        reason: '当てになる。正解の列と比べた正解率は 94.7 % (142 / 150) で、…を上回ります。',
+        points: [table, '同じ 150 件で、いつも「丸」と答えるだけでも 74.7% になる。'],
+        measures: [
+          { text: table, role: 'basis' },
+          { text: trained, role: 'other' },
+        ],
+      },
+    }
+    renderPage()
+    const reasons = await screen.findByRole('region', { name: '当てにできる理由' })
+    expect(reasons).toHaveTextContent(table)
+    const summary = screen.getByText('測った数')
+    fireEvent.click(summary)
+    const items = screen.getAllByRole('listitem').filter((item) => item.dataset.role)
+    expect(items.map((item) => item.dataset.role)).toEqual(['basis', 'other'])
+    expect(items[0]).toHaveTextContent(`判定に使った数:${table}`)
+    expect(items[1]).toHaveTextContent(trained)
+    expect(screen.queryByText(/正解の列と比べた正解率は 94.7 %/)).toBeNull()
+    expect(screen.queryByText('学習の評価の数字')).toBeNull()
+  })
+})
+
 describe('結果の一覧の判定', () => {
   it('赤の結果は結論の文の代わりに、まだ出していないことを出す', () => {
     render(

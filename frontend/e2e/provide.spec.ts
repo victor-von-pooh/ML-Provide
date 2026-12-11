@@ -736,14 +736,14 @@ test('判定が赤の実験の推論パッケージの推論の結果は, 結論
     await expect(page.getByRole('region', { name: '要約' })).toHaveCount(0)
     await expect(page.getByRole('region', { name: '結論', exact: true })).toHaveCount(0)
 
-    // 承知の上で見ると, 判定にそろえた失敗のラベルと, 理由の先頭に学習の評価の判定を出す.
-    // 学習の評価は右の補足の欄に書き分ける
+    // 承知の上で見ると, 判定にそろえた失敗のラベルと, 理由の先頭に判定に使った数 (学習のときの
+    // 評価の文) を出す. 学習の評価の判定は右の補足の欄に書き分ける
     await held.getByRole('button', { name: '承知の上で結論を見る' }).click()
     const conclusion = page.getByRole('region', { name: '結論', exact: true })
     await expect(conclusion).toBeVisible()
     await expect(conclusion.locator('[data-verdict]')).toHaveAttribute('data-verdict', 'unreliable')
     await expect(page.getByRole('region', { name: 'なぜ当てにできないか' })).toContainText(
-      '学習の評価の判定は「比べる相手を明らかに下回りました」。',
+      '学習のときの評価 (学習に使っていない行): テスト用の 12 行で正解率 41.7% (5/12)。',
     )
     await expect(page.getByRole('complementary', { name: 'この結果の補足' })).toContainText(
       '学習の評価: 失敗',

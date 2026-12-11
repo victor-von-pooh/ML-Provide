@@ -455,6 +455,14 @@ def test_create_predict_conclude(tmp_path: Path, client: TestClient) -> None:
     assert result["summary"]["rows"] == 40
     assert result["rules"] == {"min_confidence": 0.55, "group_by": "shop"}
     assert "decision" in result["columns"]
+    # 測った数には何件のどのデータかを添える. この推論パッケージは学習に
+    # 使った件を見分けられない (learned の列が無い) ので, そう添える
+    points = result["brief"]["points"]
+    assert points[0].startswith("渡した表の 33 件で測った正解率は ")
+    assert points[-1].startswith(
+        "この推論パッケージは、学習に使った件を見分けられない。"
+    )
+    assert result["brief"]["measures"][0]["role"] == "basis"
     listed = client.get(f"/api/results?bundle={bundle['id']}").json()
     assert [r["id"] for r in listed] == [result["id"]]
     # 推論パッケージの目的の列も残す (画面が既定の名前かを見分けるため)
@@ -492,6 +500,57 @@ def test_create_predict_conclude(tmp_path: Path, client: TestClient) -> None:
     assert gone.status_code == 404
     assert gone.json()["detail"] == f"結果 {result['id']} が見つかりません。"
 
+
+
+def test_learned_checked_saved(
+    tmp_path: Path, client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    予測の表に学習に使った件の列 (learned) があれば, 見分けられたことを
+    結果に残し, 測った数を「学習に使っていない」件の数と言うことを
+    確かめる関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        一時ディレクトリ
+    client: TestClient
+        クライアント
+    monkeypatch: pytest.MonkeyPatch
+        推論に学習に使った件の列を足す差し替え
+
+    Returns
+    ----------
+    None
+    """
+    paths = write_project(tmp_path / "project")
+    bundle = create(client, paths)
+    infer = ml_inference.infer
+
+    # 表の推論パッケージは指紋を持たないので, 推論の後に列を足す
+    # (全ての件が学習に使っていない件)
+    def learned_infer(*args: Any, **kwargs: Any) -> dict[str, Any]:
+        result: dict[str, Any] = infer(*args, **kwargs)
+        result["frame"]["learned"] = ""
+        return result
+
+    monkeypatch.setattr(ml_inference, "infer", learned_infer)
+    response = client.post(
+        f"/api/bundles/{bundle['id']}/predict",
+        json={"source": str(paths["csv"])},
+    )
+    assert response.status_code == 201, response.text
+    made = response.json()
+    # 読み直した結果 (保存した result.yaml から作る要約) でも同じ
+    result = client.get(f"/api/results/{made['id']}").json()
+    points = result["brief"]["points"]
+    assert points[0].startswith(
+        "渡した表の、学習に使っていない 33 件で測った正解率は "
+    )
+    assert not any("見分けられない" in point for point in points)
+    assert result["brief"]["measures"][0] == {
+        "text": points[0], "role": "basis"
+    }
 
 
 def test_input_columns(tmp_path: Path, client: TestClient) -> None:

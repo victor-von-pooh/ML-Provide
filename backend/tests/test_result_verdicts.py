@@ -107,6 +107,64 @@ def test_aligned_bad(before: str) -> None:
     ]
 
 
+def test_aligned_measures() -> None:
+    """
+    学習のときの評価の数を, どのデータで測ったかを添えて並べ, 確かさを
+    下げたときは判定に使った数にすることを確認する関数
+
+    Returns
+    ----------
+    None
+    """
+    table = {"text": "渡した表の 40 件で測った正解率は 80% (32 件が正解)。",
+             "role": "basis"}
+    before = {**brief("reliable"), "measures": [table]}
+    test = {**level("good"), "split": "test", "text": "テスト用の数の文。"}
+    trained = (
+        "学習のときの評価 (学習に使っていない行): テスト用の数の文。"
+    )
+    aligned = aligned_brief(before, test)
+    assert aligned is not None
+    assert aligned["verdict"] == "reliable"
+    assert aligned["measures"] == [table, {"text": trained, "role": "other"}]
+    # 検証用は, 学習を止める時点を選ぶのに使った行と言う
+    valid = {**test, "split": "valid"}
+    found = aligned_brief(before, valid)
+    assert found is not None
+    assert found["measures"][1]["text"].startswith(
+        "学習のときの評価 (学習を止める時点を選ぶのに使った行): "
+    )
+    # 黄にそろえて確かさを下げたら, 学習のときの評価の数が判定に使った数
+    lowered = aligned_brief(before, {**test, "level": "unclear"})
+    assert lowered is not None
+    assert lowered["verdict"] == "unknown"
+    assert lowered["measures"] == [
+        {"text": trained, "role": "basis"}, {**table, "role": "other"}
+    ]
+    # 理由の箇条も判定に使った数を先頭にする (スマホは箇条をそのまま出す).
+    # 続きは渡した表の数と同じ件の相手の数で, 「よく当たる」は外す
+    rival = "同じ 40 件で、いつも「四角」と答えるだけでも 35% になる。"
+    listed = {**before, "points": [
+        table["text"], rival, "いつも同じ答えを選ぶより、よく当たる。"
+    ]}
+    lowered = aligned_brief(listed, {**test, "level": "unclear"})
+    assert lowered is not None
+    assert lowered["points"] == [trained, table["text"], rival]
+    # 学習に使った件を見分けられない注意は, 下げても残す
+    unchecked = (
+        "この推論パッケージは、学習に使った件を見分けられない。学習に使った"
+        "件が混ざっていると、正解率は高く出る。"
+    )
+    warned = {**listed, "points": [*listed["points"], unchecked]}
+    lowered = aligned_brief(warned, {**test, "level": "bad"})
+    assert lowered is not None
+    assert lowered["points"] == [trained, table["text"], rival, unchecked]
+    # 判定できない結果は, 判定に使った数が無く, 学習のときの評価だけ
+    plain = aligned_brief(brief("unknown"), test)
+    assert plain is not None
+    assert plain["measures"] == [{"text": trained, "role": "other"}]
+
+
 def test_aligned_unclear() -> None:
     """
     黄の実験の「当てになる」は「確認できません」にそろえ, 他は変えない
@@ -256,7 +314,15 @@ def test_result_verdict_made(
     write_evaluation(paths["run"], "trivial_test", [UNCLEAR_ROW])
     one = client.get(f"/api/results/{result['id']}").json()
     assert one["experiment_verdict"]["level"] == "unclear"
-    assert one["brief"] == plain["brief"]
+    # (学習のときの評価の数を, どのデータで測ったかを添えて並べるだけ)
+    assert {**one["brief"], "measures": None} == {
+        **plain["brief"], "measures": None
+    }
+    assert one["brief"]["measures"] == [
+        *plain["brief"]["measures"],
+        {"text": "学習のときの評価 (学習に使っていない行): "
+         + one["experiment_verdict"]["text"], "role": "other"},
+    ]
 
 
 def test_result_verdict_registered(
