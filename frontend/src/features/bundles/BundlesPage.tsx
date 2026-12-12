@@ -10,7 +10,7 @@ import {
   PackagePlus,
   Plus,
 } from 'lucide-react'
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 
 import { useApi } from '../../api/client'
@@ -229,12 +229,17 @@ export function BundlesPage() {
     })
   // 判定を読む間と登録の間は, 登録と作るダイアログを開かない
   const busy = judge.isPending || register.isPending || autoRegister.isPending
+  // 「推論パッケージを足す」のボタン (見本を入れた後に focus を移す先)
+  const addToggle = useRef<HTMLButtonElement>(null)
   const samples = useMutation({
     mutationFn: api.addSamples,
-    onSuccess: (added) => {
-      client.invalidateQueries({ queryKey: ['bundles'] })
+    onSuccess: async (added) => {
       client.invalidateQueries({ queryKey: ['progress'] })
       if (added.length > 0) onProgressChange()
+      await client.invalidateQueries({ queryKey: ['bundles'] })
+      // 空の一覧から入れると足し方が閉じ, 押したボタンが消えるので, 「推論パッケージを足す」へ
+      // focus を移す (body に落とさないため)
+      if (added.length > 0) addToggle.current?.focus()
     },
   })
   // 全て登録済みで何も足さなかった場合の通知
@@ -249,21 +254,24 @@ export function BundlesPage() {
       state: bundle.problem_note ? { problemNote: bundle.problem_note } : null,
     })
   }
-  // 次にすること 1 つだけを緑にする. 学習が足りなければ学習・評価の段階へ, 推論パッケージが
-  // 1 つも無ければ作る. 一覧に推論パッケージがあれば次は行を選ぶことなので, 緑のボタンは無い.
-  // ダイアログを開いている間は, ダイアログの側が緑を持つ
+  // 次にすること 1 つだけを緑にする. 学習が足りなければ学習・評価の段階へ, 一覧に出す推論
+  // パッケージ (問題を選んでいれば, その問題の分) が 1 つも無ければ作る. 一覧に推論パッケージが
+  // あれば次は行を選ぶことなので, 緑のボタンは無い. ダイアログを開いている間は, ダイアログの
+  // 側が緑を持つ
   const next: 'train' | 'create' | null =
     needsTrain && onStageChange !== undefined
       ? 'train'
-      : !needsTrain && bundles.data?.length === 0
+      : !needsTrain && shown?.length === 0
         ? 'create'
         : null
   const green = (step: 'train' | 'create') =>
     dialog === null && next === step ? 'primary' : 'secondary'
-  // 足し方の一覧は「推論パッケージを足す」で開く. 一覧に推論パッケージがあれば次は行を選ぶ
-  // ことなので閉じておき, 1 つも無ければ足し方を選ぶことが次なので開いておく
+  // 足し方の一覧は「推論パッケージを足す」で開く. 一覧に出す推論パッケージがあれば次は行を
+  // 選ぶことなので閉じておき, 1 つも無ければ足し方を選ぶことが次なので開いておく. 数えるのは
+  // 緑と同じく絞った後の数 (選んだ問題の推論パッケージが無ければ開く). ユーザーが開け閉め
+  // していなければ, 数が 0 から増えたときに閉じる
   const [addOpen, setAddOpen] = useState<boolean | null>(null)
-  const adding = addOpen ?? bundles.data?.length === 0
+  const adding = addOpen ?? shown?.length === 0
   const addId = useId()
   // 足し方ごとのボタンと 1 行の説明 (よく使う順)
   const ways: {
@@ -324,6 +332,7 @@ export function BundlesPage() {
     <div className="flex flex-col gap-3">
       <div>
         <Button
+          ref={addToggle}
           icon={adding ? ChevronUp : ChevronDown}
           aria-expanded={adding}
           aria-controls={adding ? addId : undefined}
@@ -403,6 +412,11 @@ export function BundlesPage() {
           {skipped && (
             <p role="status" className="text-sm text-ink-2">
               {skipped}
+            </p>
+          )}
+          {samples.isSuccess && samples.data.length > 0 && (
+            <p role="status" className="text-sm text-ink-2">
+              見本の推論パッケージを {samples.data.length} 個入れた。
             </p>
           )}
           {nothingAdded && (

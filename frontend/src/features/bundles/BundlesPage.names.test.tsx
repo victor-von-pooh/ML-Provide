@@ -105,3 +105,18 @@ it('行の全体を 1 つのリンクにし, 1 行目に名前, 2 行目に種�
   expect(add).toHaveAttribute('aria-expanded', 'false')
   expect(screen.queryByRole('button', { name: '実験の一覧から登録' })).toBeNull()
 })
+
+it('学習の結果がある行の 2 行目は「種類 ・ 検証用の loss … (エポック …) ・ 時刻 に登録」', async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter>
+        <BundlesPage />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+  const row = await screen.findByRole('link', { name: '解約の推論パッケージ' })
+  expect(row).toHaveAccessibleDescription(
+    '表の分類 (関係しない、関係する) ・ 検証用の loss 0.058 (エポック 15) ・ 2026/12/10 21:30 に登録',
+  )
+})

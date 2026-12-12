@@ -346,6 +346,18 @@ describe('StageApp', () => {
     expect(screen.getByRole('complementary', { name: 'この画面の補足' })).toBeInTheDocument()
   })
 
+  it('選んだ問題の推論パッケージが無ければ、ほかの問題の分があっても足し方を開き、作るボタンを緑にする', async () => {
+    stubApi(null, [BUNDLE], { state: 'skip', summary: '', back: null })
+    const { container } = renderStage({ project: 'aaaa', onStageChange: vi.fn() })
+    await screen.findByText(/選んだ問題の推論パッケージはまだ無い/)
+    expect(screen.getByRole('button', { name: '推論パッケージを足す' })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    )
+    const green = Array.from(container.querySelectorAll('button.bg-primary-bg'))
+    expect(green.map((button) => button.textContent)).toEqual(['学習の結果から作る'])
+  })
+
   it('進捗が学習の足りない状態でなければ、応答を読み終えても出さない', async () => {
     const cases: (StageProgress | number)[] = [
       { state: 'none', summary: '', back: null },
