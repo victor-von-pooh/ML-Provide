@@ -117,6 +117,42 @@ export function classPhrases(
 }
 
 /**
+ * 予測と判断の表の「予測」と「判断」の値に, クラスの言い方を括弧で添える.
+ * 例えば「1 (傘を持っていく必要がある)」. 0 と 1 だけでは, どちらがどの意味かを問題の設定に
+ * 戻って思い出すことになるため. 値を前に残すのは CSV と見比べられるようにするため
+ *
+ * @param value - セルの値
+ * @param phrases - classPhrases の対応 (null なら添えない)
+ * @returns 添えた文 (言い方の無い値と「予測なし」は null)
+ */
+export function classCellText(
+  value: unknown,
+  phrases: Record<string, string> | null,
+): string | null {
+  if (!phrases || value === null || value === undefined) return null
+  const label = String(value).trim()
+  const phrase = phrases[label]
+  return phrase ? `${label} (${phrase})` : null
+}
+
+/**
+ * 予測と判断の表に, 予測しなかった理由の列を出すか. 理由は予測しなかった行にしか入らないので,
+ * そういう行が無い結果では出さない. ページごとに決めるとページを送るたびに列が出たり消えたりする
+ * ので, 結果の全体の件数で決める. ただし, 今のページに中身のある行があれば出す (中身を隠さないため)
+ *
+ * @param skipped - 結果の全体で予測しなかった行の数 (分からなければ null か undefined)
+ * @param rows - 今のページの行
+ * @returns 理由の列を出すか
+ */
+export function reasonShown(
+  skipped: number | null | undefined,
+  rows: Record<string, unknown>[],
+): boolean {
+  if (rows.some((row) => String(row.reason ?? '').trim() !== '')) return true
+  return typeof skipped !== 'number' || skipped > 0
+}
+
+/**
  * 予測と判断の表で, 結果ごとに変わる列の見出し. 種類ごとの確率 (p:種類), 予測の対象日
  * (target_time), 答え合わせの実際の値 (actual). 判断と行動の列の見出しは変えず, 違いは
  * actionColumnsNote の文で言う (ML-Studio の通しのテストが見出しで列を探すため)
@@ -399,7 +435,7 @@ export interface RowColumnGroups {
  * 点数, 値段, 需要の発注の量など) も結果の側に置く
  *
  * @param columns - 行の列 (API の並び)
- * @param options - 入力の列とその一覧が結果にあるか, ID の列, 予測と判断の列, 判断と確率の列を出すか
+ * @param options - 入力の列とその一覧が結果にあるか, ID の列, 予測と判断の列, 判断と確率と理由の列を出すか
  * @returns まとまりごとの列
  */
 export function rowColumnGroups(
@@ -417,6 +453,8 @@ export function rowColumnGroups(
     decision: boolean
     /** 種類ごとの確率の列を出すか (種類が多ければ CSV だけ) */
     probabilities: boolean
+    /** 予測しなかった理由の列を出すか (reasonShown. 省けば出す) */
+    reason?: boolean
   },
 ): RowColumnGroups {
   const { inputs, ids } = options
@@ -425,6 +463,7 @@ export function rowColumnGroups(
   const hidden = (name: string) =>
     app(name) &&
     ((name === 'decision' && !options.decision) ||
+      (name === 'reason' && options.reason === false) ||
       (name.startsWith('p:') && !options.probabilities))
   // 行の位置の列は API がいつも足す (同じ名前の入力の列は「index (入力)」に変わる) ので先頭
   const lead = [

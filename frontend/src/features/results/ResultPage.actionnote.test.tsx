@@ -36,12 +36,13 @@ const umbrella = {
 const rows: Rows = {
   total: 1,
   offset: 0,
-  columns: ['index', 'date', 'status', 'prediction', 'p:0', 'p:1', 'decision', 'action'],
+  columns: ['index', 'date', 'status', 'reason', 'prediction', 'p:0', 'p:1', 'decision', 'action'],
   rows: [
     {
       index: 0,
       date: '2025-12-22',
       status: 'ok',
+      reason: '',
       prediction: '0',
       'p:0': 0.7,
       'p:1': 0.3,
@@ -143,6 +144,40 @@ describe('予測と判断の表の上の、どの列を見るかの文', () => {
     const table = await screen.findByRole('table', { name: '予測と判断の表' })
     expect(within(table).getByRole('columnheader', { name: '行動' })).toBeInTheDocument()
     expect(table.querySelector('thead tr[aria-hidden="true"]')).toBeNull()
+    // クラスの言い方と, 中身の無い理由の列を出さない決まりは, 古い結果でも同じ
+    const cells = within(table)
+      .getAllByRole('cell')
+      .map((cell) => cell.textContent)
+    expect(cells).toContain('0 (傘を持っていく必要が無い)')
+    expect(within(table).queryByRole('columnheader', { name: '理由' })).toBeNull()
+  })
+
+  it('予測と判断の値に、確率の列の見出しと同じ言葉を括弧で添える', async () => {
+    renderPage()
+    const table = await screen.findByRole('table', { name: '予測と判断の表' })
+    const heads = within(table)
+      .getAllByRole('columnheader')
+      .map((cell) => cell.textContent)
+    const cells = within(table)
+      .getAllByRole('cell')
+      .map((cell) => cell.textContent)
+    expect(cells[heads.indexOf('予測')]).toBe('0 (傘を持っていく必要が無い)')
+    expect(cells[heads.indexOf('判断')]).toBe('0 (傘を持っていく必要が無い)')
+    // 行動の列は行動の言い方のまま
+    expect(cells[heads.indexOf('行動')]).toBe('傘を持っていく')
+  })
+
+  it('予測しなかった行が無い結果は、理由の列を出さない', async () => {
+    renderPage()
+    const table = await screen.findByRole('table', { name: '予測と判断の表' })
+    expect(within(table).queryByRole('columnheader', { name: '理由' })).toBeNull()
+  })
+
+  it('予測しなかった行がある結果は、今のページの理由が空でも理由の列を出す', async () => {
+    shown = { ...umbrella, summary: { rows: 2, predicted: 1, skipped: 1 } } as unknown as Result
+    renderPage()
+    const table = await screen.findByRole('table', { name: '予測と判断の表' })
+    expect(within(table).getByRole('columnheader', { name: '理由' })).toBeInTheDocument()
   })
 
   it('振り分けの結果は、見る列と確率が低くても行動する理由を出し、確率の列を課題の言葉で出す', async () => {
