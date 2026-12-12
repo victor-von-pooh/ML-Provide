@@ -346,7 +346,7 @@ describe('予測と判断の表の列の並び', () => {
     const groups = rowColumnGroups(columns, { ...options, reason: false })
     expect(groups.result).not.toContain('reason')
     expect(groups.input).not.toContain('reason')
-    // input_columns を持たない古い結果でも、後ろの列に落とさない
+    // input_columns を持たない古い結果でも, 入力の側に回さない
     const old = rowColumnGroups(['index', 'temp', 'status', 'reason', 'decision'], {
       ...options,
       inputs: new Set(),
@@ -367,8 +367,8 @@ describe('予測と判断の表の列の並び', () => {
   })
 })
 
-describe('予測と判断の表の理由の列', () => {
-  it('予測しなかった行が無い結果では出さず、ある結果では今のページが空でも出す', () => {
+describe('理由の列を出すか (reasonShown)', () => {
+  it('予測しなかった行が無い結果では出さず、ある結果では今のページの理由が空でも出す', () => {
     const empty = [{ reason: '' }, { reason: null }, {}]
     expect(reasonShown(0, empty)).toBe(false)
     expect(reasonShown(3, empty)).toBe(true)
@@ -384,7 +384,7 @@ describe('予測と判断の表の理由の列', () => {
   })
 })
 
-describe('予測と判断の列のクラスの言い方', () => {
+describe('予測と判断の値に添える言葉 (classCellText)', () => {
   const phrases = { '0': '傘を持っていく必要が無い', '1': '傘を持っていく必要がある' }
 
   it('0 と 1 の後ろに、確率の列の見出しと同じ言葉を括弧で添える', () => {

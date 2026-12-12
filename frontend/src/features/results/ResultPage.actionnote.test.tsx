@@ -144,7 +144,7 @@ describe('予測と判断の表の上の、どの列を見るかの文', () => {
     const table = await screen.findByRole('table', { name: '予測と判断の表' })
     expect(within(table).getByRole('columnheader', { name: '行動' })).toBeInTheDocument()
     expect(table.querySelector('thead tr[aria-hidden="true"]')).toBeNull()
-    // クラスの言い方と, 空の理由の列を出さない決まりは, 古い結果でも同じ
+    // クラスの言い方と, 中身の無い理由の列を出さない決まりは, 古い結果でも同じ
     const cells = within(table)
       .getAllByRole('cell')
       .map((cell) => cell.textContent)
@@ -167,7 +167,7 @@ describe('予測と判断の表の上の、どの列を見るかの文', () => {
     expect(cells[heads.indexOf('行動')]).toBe('傘を持っていく')
   })
 
-  it('予測しなかった行が無い結果は、全ての行で空の理由の列を出さない', async () => {
+  it('予測しなかった行が無い結果は、理由の列を出さない', async () => {
     renderPage()
     const table = await screen.findByRole('table', { name: '予測と判断の表' })
     expect(within(table).queryByRole('columnheader', { name: '理由' })).toBeNull()

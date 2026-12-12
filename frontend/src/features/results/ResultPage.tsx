@@ -1551,9 +1551,10 @@ export function ResultPage() {
       {remove.error && <ErrorBox error={remove.error} />}
       {/* 結論, 理由, 前提は右の補足の欄と並べ, 「詳しく」は補足の欄の下まで広げる (表が左の列に詰まり,
           右が空かないように). 並べるかは本文の幅で決める (ML-Studio の中では本文が狭いため). 狭ければ
-          1 列で, 結論, 理由, 前提, 詳しく, 補足の欄の順 */}
+          1 列で, 結論, 理由, 前提, 詳しく, 補足の欄の順. 補足の欄は, 折り返さない札 (学習の評価の判定など)
+          が収まるまで広げる */}
       <div className="@container">
-        <div className="grid items-start gap-x-6 gap-y-4 @min-[52.75rem]:grid-cols-[minmax(0,1fr)_16.25rem]">
+        <div className="grid items-start gap-x-6 gap-y-4 @min-[52.75rem]:grid-cols-[minmax(0,1fr)_minmax(16.25rem,min-content)]">
           <div className="flex min-w-0 flex-col gap-4 @min-[52.75rem]:col-start-1 @min-[52.75rem]:row-start-1">
             <OutputNotices target={data.target_info} warnings={data.pretrained_warnings} />
             {inputNotices}
