@@ -89,7 +89,10 @@ import {
   actionCountText,
   conclusionNote,
   conclusionSentence,
+  chainCriteriaLines,
   criteriaLines,
+  LOSS_LINE_HEAD,
+  LOSS_POINT_HEAD,
   kindPremiseTiles,
   premiseTiles,
   TRAINING_BADGES,
@@ -1441,11 +1444,19 @@ export function ResultPage() {
   const actions = tried ? (trialOf?.actions ?? null) : (data.check?.actions ?? null)
   const counted =
     multi || latest ? null : actionCountText(tried ?? data.decision, actions, data.problem_terms)
-  // 理由のカードの先頭の, 問題の設定の成功の基準と比べる相手 (段をつないだ結果は, 比べる相手が段ごとに
-  // あり, 結論の全体と並べられないので出さない)
-  const criteria =
-    multi || chain
-      ? []
+  // 理由のカードの先頭の, 問題の設定の成功の基準と比べる相手. 段をつないだ結果は, 基準の文と答え合わせの
+  // 損を並べる (比べる相手は 1 つ目の段のものなので出さない). 正解の列が複数の結果は, 比べる相手が列ごとに
+  // あり, 結論の全体と並べられないので出さない
+  const criteria = multi
+    ? []
+    : chain
+      ? chainCriteriaLines({
+          success: data.problem_info?.success,
+          // 試している間の損は動かす前の前提の数なので, 基準の文だけを出す (損は断りの下の箇条に残す)
+          tally: tried ? null : data.ahead_tally,
+          words: aheadWords(data),
+          lossUnit: data.problem_terms?.loss_unit,
+        })
       : criteriaLines({
           success: data.problem_info?.success,
           baseline: data.problem_info?.baseline,
@@ -1464,7 +1475,11 @@ export function ResultPage() {
   }
   // 「この結果: 注意」の印の下の, なぜ確認できないかの文 (下の箇条に同じ文があれば箇条からは外す)
   const caution = cautionText(brief)
-  const shownReasons = reasons.filter((point) => point !== caution)
+  // 比べる数に答え合わせの損を出したときは, 同じ数を言う箇条を外す (2 回出さないため)
+  const lossShown = criteria.some((line) => line.startsWith(LOSS_LINE_HEAD))
+  const shownReasons = reasons.filter(
+    (point) => point !== caution && !(lossShown && point.startsWith(LOSS_POINT_HEAD)),
+  )
   // 「この結果: 失敗」の結論は, 弱めて見せる (枠を赤にし, 理由をカードに入れ, 結論の文は参考として小さく).
   // 学習の評価が赤 (下回る) の結果は, 承知の上で結論を見ると決めた後なので, 今の並びで出す
   const weak = brief?.verdict === 'unreliable' && verdict?.level !== 'bad'

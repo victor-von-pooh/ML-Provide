@@ -640,13 +640,50 @@ describe('正解の列と比べた行動の数と, 問題の設定の基準', ()
     expect(reasons).toHaveTextContent('accuracy は 90%。')
   })
 
-  it('段をつないだ結果では, 基準のまとまりを出さない', async () => {
+  it('段をつないだ結果では, 基準の文だけを出し, 1 つ目の段の比べる相手は出さない', async () => {
     current = {
       ...counted,
       chain: { problem: '解約', parts: [] },
     } as unknown as Result
     renderPage()
     const reasons = await screen.findByRole('region', { name: '当てにできる理由' })
-    expect(reasons.querySelector('[data-criteria]')).toBeNull()
+    const criteria = reasons.querySelector('[data-criteria]')
+    expect(criteria).toHaveTextContent('成功の基準 (問題の設定):')
+    expect(criteria).not.toHaveTextContent('比べる相手')
+    expect(criteria).not.toHaveTextContent('この画面で確認できること')
+  })
+
+  it('段をつないだ結果で試している間は, 基準の文だけを出し, 損の箇条を断りの下に戻す', async () => {
+    const loss = '見逃しと空振りの損は 12。いつも連絡する場合は 8、連絡しない場合は 15。'
+    current = {
+      ...counted,
+      chain: { problem: '解約', parts: [] },
+      problem_terms: { action: 'に連絡する', unit: '人', verb: '連絡する', negative: '連絡しない' },
+      ahead_tally: {
+        rows: 40,
+        pending: 0,
+        missing: 0,
+        outcomes: null,
+        loss: { actual: 12, always: 8, never: 15 },
+      },
+      brief: { ...counted.brief, points: [loss] },
+    } as unknown as Result
+    renderPage()
+    const reasons = await screen.findByRole('region', { name: '当てにできる理由' })
+    const criteria = reasons.querySelector('[data-criteria]')
+    expect(criteria).toHaveTextContent(
+      '損 (答え合わせできた 40 人): この結論どおりにした場合 12、いつも連絡する場合 8、連絡しない場合 15。',
+    )
+    expect(within(reasons).queryByText(loss)).toBeNull()
+
+    const card = await screen.findByRole('region', { name: '前提を変えて試す' })
+    fireEvent.change(within(card).getByRole('slider', { name: '連絡する人数の上限' }), {
+      target: { value: '12' },
+    })
+    await waitFor(() => expect(reasons.querySelector('[data-reasons-note]')).not.toBeNull())
+    expect(reasons.querySelector('[data-criteria]')?.textContent).toBe(
+      '成功の基準 (問題の設定): 見逃しが今のやり方より少ない。',
+    )
+    expect(within(reasons).getByText(loss)).toBeInTheDocument()
   })
 })
