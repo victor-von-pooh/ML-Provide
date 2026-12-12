@@ -2279,8 +2279,8 @@ test('段をつないで 3 日後を答えた結果で, 日付ごとの表の実
     const expected: Record<string, [string, number]> = {
       hit: ['必要だった (当たり)', 1],
       miss: ['必要だった (見逃し)', 1],
-      false_alarm: ['必要なかった (空振り)', 1],
-      pass: ['必要なかった (見送り)', 6],
+      false_alarm: ['必要が無かった (空振り)', 1],
+      pass: ['必要が無かった (見送り)', 6],
       pending: ['まだ分からない', 3],
     }
     for (const [key, [, count]] of Object.entries(expected)) {
@@ -2295,7 +2295,7 @@ test('段をつないで 3 日後を答えた結果で, 日付ごとの表の実
     await expect(rows).toHaveCount(12)
     await expect(rows.filter({ hasText: '2026-01-05' })).toContainText('必要だった (見逃し)')
     await expect(rows.filter({ hasText: '2026-01-07' })).toContainText('必要だった (当たり)')
-    await expect(rows.filter({ hasText: '2026-01-11' })).toContainText('必要なかった (空振り)')
+    await expect(rows.filter({ hasText: '2026-01-11' })).toContainText('必要が無かった (空振り)')
     // 表の行を数えても, 上の数と同じ
     for (const [label, count] of Object.values(expected)) {
       await expect(rows.filter({ hasText: label })).toHaveCount(count)
