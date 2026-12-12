@@ -75,6 +75,7 @@ function bundleOf(targets: string[]): Bundle {
 }
 
 let shown: Result = umbrella
+let rowsShown: Rows = rows
 // 前提を変えて試した決め直し (傘を持っていく日が 1 日から 0 日に変わる)
 const decideTrial = vi.fn()
 let bundle: Bundle = bundleOf(['rain'])
@@ -84,7 +85,7 @@ vi.mock('../../api/client', async () =>
     api: {
       result: () => Promise.resolve(shown),
       bundle: () => Promise.resolve(bundle),
-      rows: () => Promise.resolve(rows),
+      rows: () => Promise.resolve(rowsShown),
       decideTrial: (...args: unknown[]) => decideTrial(...args),
       downloadUrl: (id: string) => `/api/results/${id}/download`,
     },
@@ -93,6 +94,7 @@ vi.mock('../../api/client', async () =>
 
 beforeEach(() => {
   shown = umbrella
+  rowsShown = rows
   bundle = bundleOf(['rain'])
   decideTrial.mockReset()
   decideTrial.mockImplementation((_id: string, decision: Record<string, unknown>) =>
@@ -165,6 +167,39 @@ describe('予測と判断の表の上の、どの列を見るかの文', () => {
     expect(cells[heads.indexOf('判断')]).toBe('0 (傘を持っていく必要が無い)')
     // 行動の列は行動の言い方のまま
     expect(cells[heads.indexOf('行動')]).toBe('傘を持っていく')
+  })
+
+  it('答え合わせの実際の値にも、予測と同じ言葉を括弧で添え、実際が無い行は「-」のまま出す', async () => {
+    shown = {
+      ...umbrella,
+      summary: { rows: 2, predicted: 2, skipped: 0 },
+      columns: [...(umbrella.columns ?? []), 'actual'],
+    } as unknown as Result
+    const base = rows.rows[0]!
+    rowsShown = {
+      ...rows,
+      total: 2,
+      columns: [...rows.columns, 'actual'],
+      rows: [
+        { ...base, actual: 1 },
+        { ...base, index: 1, date: '2025-12-23', actual: null },
+      ],
+    }
+    renderPage()
+    const table = await screen.findByRole('table', { name: '予測と判断の表' })
+    const heads = within(table)
+      .getAllByRole('columnheader')
+      .map((cell) => cell.textContent)
+    const [first, second] = within(table).getAllByRole('row').slice(-2)
+    const cellsOf = (row: HTMLElement | undefined) =>
+      within(row!)
+        .getAllByRole('cell')
+        .map((cell) => cell.textContent)
+    // 数で届いた実際の値も, 予測と同じ言い方になる
+    expect(cellsOf(first)[heads.indexOf('実際')]).toBe('1 (傘を持っていく必要がある)')
+    expect(cellsOf(first)[heads.indexOf('予測')]).toBe('0 (傘を持っていく必要が無い)')
+    // 実際がまだ無い行は「-」のまま
+    expect(cellsOf(second)[heads.indexOf('実際')]).toBe('-')
   })
 
   it('予測しなかった行が無い結果は、理由の列を出さない', async () => {
