@@ -11,6 +11,7 @@ from ml_provide.aheads import (
 )
 from ml_provide.briefs import brief_of
 from ml_provide.chains import answers_of
+from ml_provide.latest import basis_text
 
 # 日ごとの傘の表 (3 日先を答える. 11 月 5 日は抜けている)
 DATES = ["2026-11-01", "2026-11-02", "2026-11-03", "2026-11-04",
@@ -144,6 +145,71 @@ def test_states_time_zones() -> None:
     ))
     found = actual_states(naive, "umbrella", BY_TIME)
     assert found is not None and found[0].iloc[0] == "1"
+
+
+def test_states_added_rows() -> None:
+    """
+    推論のときに足した先の行を, 答えの日を探す行にも最後の時刻にも入れない
+    ことを確かめる関数
+
+    Returns
+    ----------
+    None
+    """
+    # 11/06 までの行と, 足した 11/07 の行 (11/04 の正解は空)
+    dates = pd.date_range("2026-11-01", periods=7).strftime("%Y-%m-%d")
+    frame = pd.DataFrame({
+        "date": dates,
+        "umbrella": ["0", "1", "0", "", "1", "0", None],
+        "target_time": (pd.to_datetime(dates) + pd.Timedelta(days=3))
+        .strftime("%Y-%m-%d"),
+    })
+
+    # 11/04 の行の答え (11/07) は足した行の日だが, 実際の値はまだ無いので
+    # 「まだ分からない」. 答えの日の正解が空の 11/01 の行は「実際の値が空」
+    found = actual_states(frame, "umbrella", {**BY_TIME, "added": 1})
+    assert found is not None
+    assert found[1].tolist() == [
+        "missing", "known", "known", "pending", "pending", "pending",
+        "pending",
+    ]
+    # (足した行を数えないと, 11/04 の行は「実際の値が空」になってしまう)
+    found = actual_states(frame, "umbrella", {**BY_TIME, "added": 0})
+    assert found is not None
+    assert found[1].value_counts().to_dict() == {
+        "pending": 3, "missing": 2, "known": 2,
+    }
+
+
+def test_basis_text() -> None:
+    """
+    何日までの値から出したかの日付を, 正解をずらす間隔でなく lag の間隔で
+    数えることを確かめる関数
+
+    Returns
+    ----------
+    None
+    """
+    frame = pd.DataFrame({"date": ["2026-12-09", "2026-12-09 12:00"]})
+
+    def text(ahead: dict[str, Any], row: int = 0) -> Optional[str]:
+        """ahead だけを持つ結果で文を作る"""
+        return basis_text({"ahead": {"time": "date", **ahead}}, frame, row)
+
+    # 1 週間先を当てても, 前の日の値で答えるなら 1 日前まで
+    assert text({"lag": 1, "lag_freq": "1D", "freq": "1W"}) == (
+        "2026-12-08 までの値から出した答え。"
+    )
+    assert text({"lag": 2, "lag_freq": "1h", "freq": "1D"}, 1) == (
+        "2026-12-09 10:00:00 までの値から出した答え。"
+    )
+    # その行の自分の値を読むなら, 行の日まで
+    assert text({"lag": 0, "lag_freq": None}) == (
+        "2026-12-09 までの値から出した答え。"
+    )
+    # 数えられない結果と, 前に保存した結果には書かない
+    assert text({"lag": None, "lag_freq": None}) is None
+    assert text({}) is None
 
 
 def test_states_cannot_align() -> None:

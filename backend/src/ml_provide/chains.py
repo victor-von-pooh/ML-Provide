@@ -21,8 +21,10 @@ from ml_provide.aheads import (
     ACTUAL,
     TARGET_TIME,
     ahead_rule,
+    newest_basis,
     row_outcomes,
     triage_terms,
+    with_lag,
 )
 from ml_provide.api import (
     PREDICT_LOCK,
@@ -794,7 +796,10 @@ def predict_chain(
     # 手元の値で出せる一番先の答えまで出すため, 全ての段のファイルに同じ
     # 先の行を足す (足した行の入力は推論の後に空に戻す)
     rows = len(frames[0])
-    lag, base = chain_lag(chain, bundles)
+    lag, base = newest_basis([
+        (bundle, [str(item["column"]) for item in link["inputs"]])
+        for link, (_, bundle) in zip(chain["parts"], bundles, strict=True)
+    ])
     if lag and base is not None:
         longer = [ml_inference.future_rows(base, frame, lag)
                   for frame in frames]
@@ -854,11 +859,7 @@ def predict_chain(
         problem_id, problem, chain, bundles, results, get_store(request)
     )
     rule = chain_rule(chain, bundles, results)
-    if rule is not None:
-        rule = {
-            **rule, "lag": lag, "lag_freq": lag_freq(base),
-            "added": len(frames[0]) - rows,
-        }
+    rule = with_lag(rule, lag, base, len(frames[0]) - rows)
     view = save_result(
         request, str(bundles[-1][0]["id"]), bundles[-1][1], final,
         described=str(source), source=source, forecast=False,
@@ -893,76 +894,6 @@ def predict_chain(
     view = result_view(view["id"], place, store=get_store(request))
 
     return view
-
-
-def chain_lag(
-    chain: dict[str, Any],
-    bundles: list[tuple[dict[str, Any], ml_inference.Bundle]]
-) -> tuple[Optional[int], Optional[ml_inference.Bundle]]:
-    """
-    段をつないだ答えが何期前までの値から出るかと, 先の行の時刻の進め方を
-    持つ推論パッケージを返す関数
-
-    Parameters
-    ----------
-    chain: dict[str, Any]
-        ML-Quest の chain_of
-    bundles: list[tuple[dict[str, Any], ml_inference.Bundle]]
-        段の順の (推論パッケージの登録, パッケージ)
-
-    Returns
-    ----------
-    lag: Optional[int]
-        ML-Inference の newest_lag を段ごとに求め (前の段から受け取る列は
-        数えない), その最も小さい値. 次の場合は None (先の行を足さず,
-        何日までの値かも書かない): どの段も数えられない, given なしの
-        newest_lag が None の段がある (学習に使う列が分からない),
-        newest_lag が 1 以上なのに時刻の進め方が決まらない段がある
-        (時刻でずらす lag どうしで freq が違うなど)
-    base: Optional[ml_inference.Bundle]
-        時刻でずらす lag を持つ最初の段の推論パッケージ (無ければ None)
-    """
-    # 段ごとに, ユーザーのファイルから読む値のうち最も新しい値が何期前か
-    # (写した値を読んで誤った答えを出しうる段が 1 つでもあれば足さない)
-    lags = []
-    base = None
-    for link, (_, bundle) in zip(chain["parts"], bundles, strict=True):
-        plain = ml_inference.newest_lag(bundle)
-        timed = bool(ml_inference.time_keys(bundle))
-        if plain is None or (plain >= 1 and not timed):
-            return None, None
-        given = [str(item["column"]) for item in link["inputs"]]
-        found = ml_inference.newest_lag(bundle, given=given)
-        if found is not None:
-            lags.append(found)
-        if base is None and timed:
-            base = bundle
-    lag = min(lags) if lags else None
-
-    return lag, base
-
-
-def lag_freq(bundle: Optional[ml_inference.Bundle]) -> Optional[str]:
-    """
-    時刻でずらす lag の 1 期の間隔を返す関数
-
-    Parameters
-    ----------
-    bundle: Optional[ml_inference.Bundle]
-        chain_lag の base
-
-    Returns
-    ----------
-    freq: Optional[str]
-        時刻でずらす最初の lag の freq (無ければ None)
-    """
-    if bundle is None or bundle.dataset is None:
-        return None
-    for spec in bundle.dataset.recipe.get("steps", []):
-        if spec.get("op") == "lag" and spec.get("time") and spec.get("freq"):
-            return str(spec["freq"])
-
-    return None
 
 
 def chain_rule(

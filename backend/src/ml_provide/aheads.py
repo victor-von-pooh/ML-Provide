@@ -71,6 +71,104 @@ def ahead_rule(
     return rule
 
 
+def newest_basis(
+    parts: list[tuple[ml_inference.Bundle, list[str]]]
+) -> tuple[Optional[int], Optional[ml_inference.Bundle]]:
+    """
+    答えが何期前までの値から出るかと, 先の行の時刻の進め方を持つ推論
+    パッケージを返す関数 (段をつないだ推論と, 推論パッケージ 1 つの推論で
+    使う. 1 つの推論は段が 1 つで受け取る列が無いとみなす)
+
+    Parameters
+    ----------
+    parts: list[tuple[ml_inference.Bundle, list[str]]]
+        段の順の (推論パッケージ, 前の段から受け取る列)
+
+    Returns
+    ----------
+    lag: Optional[int]
+        ML-Inference の newest_lag を段ごとに求め (前の段から受け取る列は
+        数えない), その最も小さい値. 次の場合は None (先の行を足さず,
+        何日までの値かも書かない): どの段も数えられない, given なしの
+        newest_lag が None の段がある (学習に使う列が分からない),
+        newest_lag が 1 以上なのに時刻の進め方が決まらない段がある
+        (時刻でずらす lag どうしで freq が違うなど)
+    base: Optional[ml_inference.Bundle]
+        時刻でずらす lag を持つ最初の段の推論パッケージ (無ければ None)
+    """
+    # 段ごとに, ユーザーのファイルから読む値のうち最も新しい値が何期前か
+    # (写した値を読んで誤った答えを出しうる段が 1 つでもあれば足さない)
+    lags = []
+    base = None
+    for bundle, given in parts:
+        plain = ml_inference.newest_lag(bundle)
+        timed = bool(ml_inference.time_keys(bundle))
+        if plain is None or (plain >= 1 and not timed):
+            return None, None
+        found = ml_inference.newest_lag(bundle, given=given)
+        if found is not None:
+            lags.append(found)
+        if base is None and timed:
+            base = bundle
+    lag = min(lags) if lags else None
+
+    return lag, base
+
+
+def lag_freq(bundle: Optional[ml_inference.Bundle]) -> Optional[str]:
+    """
+    時刻でずらす lag の 1 期の間隔を返す関数
+
+    Parameters
+    ----------
+    bundle: Optional[ml_inference.Bundle]
+        newest_basis の base
+
+    Returns
+    ----------
+    freq: Optional[str]
+        時刻でずらす最初の lag の freq (無ければ None)
+    """
+    if bundle is None or bundle.dataset is None:
+        return None
+    for spec in bundle.dataset.recipe.get("steps", []):
+        if spec.get("op") == "lag" and spec.get("time") and spec.get("freq"):
+            return str(spec["freq"])
+
+    return None
+
+
+def with_lag(
+    rule: Optional[dict[str, Any]], lag: Optional[int],
+    base: Optional[ml_inference.Bundle], added: int
+) -> Optional[dict[str, Any]]:
+    """
+    答え合わせのずらし方に, 何期前までの値から答えたかと足した行の数を
+    足す関数
+
+    Parameters
+    ----------
+    rule: Optional[dict[str, Any]]
+        ahead_rule のずらし方 (None なら答え合わせをしない結果)
+    lag: Optional[int]
+        newest_basis の lag
+    base: Optional[ml_inference.Bundle]
+        newest_basis の base
+    added: int
+        推論のときに足した先の行の数
+
+    Returns
+    ----------
+    rule: Optional[dict[str, Any]]
+        lag, lag_freq, added を足したずらし方 (rule が None なら None)
+    """
+    if rule is None:
+        return None
+    rule = {**rule, "lag": lag, "lag_freq": lag_freq(base), "added": added}
+
+    return rule
+
+
 def freq_name(freq: Any) -> str:
     """
     ずらす間隔を, 画面の言葉を決める名前にそろえる関数

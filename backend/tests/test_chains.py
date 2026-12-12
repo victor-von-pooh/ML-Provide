@@ -18,7 +18,7 @@ from ml_eda import export_dataset, load_data
 from ml_modelcontrol import build_model
 from test_api import client, linear_spec  # noqa: F401
 
-from ml_provide import api, chains
+from ml_provide import aheads, api, chains
 
 # 段に分けた問題の識別子
 PROBLEM_ID = "0123456789ab"
@@ -1603,9 +1603,10 @@ def test_chain_future_rows(
     assert last["status"] == "ok"
 
 
-def test_chain_lag_refuses(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_newest_basis_refuses(monkeypatch: pytest.MonkeyPatch) -> None:
     """
     写した値を読みうる段があれば, 先の行を足さないことを確かめる関数
+    (段をつないだ推論と推論パッケージ 1 つの推論で同じ判定)
 
     Parameters
     ----------
@@ -1616,14 +1617,7 @@ def test_chain_lag_refuses(monkeypatch: pytest.MonkeyPatch) -> None:
     ----------
     None
     """
-    # 段ごとの newest_lag (given なし, given あり) と時刻の進め方の有無
-    chain = {"parts": [
-        {"id": "天気", "inputs": []},
-        {"id": "傘", "inputs": [{"part": "天気", "output": "rain",
-                                 "column": "rain"}]},
-    ]}
-
-    def check(values: dict[str, tuple]) -> tuple:
+    def check(values: dict[str, tuple], parts: list[tuple]) -> tuple:
         """段の名前から (newest_lag, given ありの値, 時刻の列) で数える"""
         monkeypatch.setattr(
             ml_inference, "newest_lag",
@@ -1632,21 +1626,29 @@ def test_chain_lag_refuses(monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setattr(
             ml_inference, "time_keys", lambda bundle: values[bundle][2]
         )
-        bundles = [({}, "天気"), ({}, "傘")]
-        return chains.chain_lag(chain, bundles)  # type: ignore[arg-type]
+        return aheads.newest_basis(parts)
 
     # 傘の課題の形: 1 段目は前の日の値, 2 段目は受け取る列だけ
-    assert check({"天気": (1, 1, ["date"]), "傘": (0, None, [])}) == (
-        1, "天気"
-    )
+    chained = [("天気", []), ("傘", ["rain"])]
+    assert check(
+        {"天気": (1, 1, ["date"]), "傘": (0, None, [])}, chained
+    ) == (1, "天気")
     # 学習に使う列が分からない段があれば足さない
-    assert check({"天気": (1, 1, ["date"]), "傘": (None, None, [])}) == (
-        None, None
-    )
+    assert check(
+        {"天気": (1, 1, ["date"]), "傘": (None, None, [])}, chained
+    ) == (None, None)
     # 1 期前以上なのに時刻の進め方が決まらない段 (間隔の違う lag) も
-    assert check({"天気": (1, 1, ["date"]), "傘": (2, 2, [])}) == (
-        None, None
-    )
+    assert check(
+        {"天気": (1, 1, ["date"]), "傘": (2, 2, [])}, chained
+    ) == (None, None)
+
+    # 推論パッケージ 1 つの推論は, 受け取る列の無い段が 1 つ
+    alone = [("天気", [])]
+    assert check({"天気": (1, 1, ["date"])}, alone) == (1, "天気")
+    # その行の自分の値を読むなら 0 (足さないが, 何日までの値かは書ける)
+    assert check({"天気": (0, 0, [])}, alone) == (0, None)
+    assert check({"天気": (None, None, [])}, alone) == (None, None)
+    assert check({"天気": (1, 1, [])}, alone) == (None, None)
 
 
 def test_single_answer_check(
@@ -1690,7 +1692,8 @@ def test_single_answer_check(
     # 10 行のうち, 最後の 3 行はまだ分からない
     assert view["ahead"] == {
         "horizon": 3, "part": None, "time": "date", "freq": "1D",
-        "target": "rain", "others": [],
+        "target": "rain", "others": [], "lag": 0, "lag_freq": None,
+        "added": 0,
     }
     assert view["ahead_tally"]["rows"] == 7
     assert view["ahead_tally"]["pending"] == 3
@@ -1698,6 +1701,86 @@ def test_single_answer_check(
     assert "rain を 3 日後の実際の値と比べた 7 件で、MAE は" in (
         view["brief"]["reason"]
     )
+
+
+def test_single_future_rows(
+    client: TestClient, pathfinder_home: Path, tmp_path: Path  # noqa: F811
+) -> None:
+    """
+    前の日の値で当てる推論パッケージを単独で使っても, 段をつないだ推論と
+    同じく先の行を足し, 何日までの値から出したかを書くことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    pathfinder_home: Path
+        ML-Pathfinder の保存場所
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 傘の課題の 1 段目 (前の日の a と b で 3 日先の雨の量を当てる)
+    places = chained_problem(
+        pathfinder_home, tmp_path / "projects", True, lagged=True
+    )
+    weather = create_part(client, "天気の推論パッケージ", places["weather"])
+    file = pathfinder_home / "problems" / PROBLEM_ID / "problem.yaml"
+    problem = ml_quest.load_problem(file)
+    for key, value in (
+        ("ml.parts.0.information.columns",
+         ["date", "a", "b", "c", "rain", "label"]),
+        ("ml.parts.0.task", "forecasting"),
+        ("ml.parts.0.time_column", "date"),
+        ("ml.parts.0.horizon", 3),
+        ("ml.parts.0.available_lag", 1),
+        ("action.terms.unit", "日"),
+    ):
+        problem = ml_quest.answer(problem, key, value)
+    ml_quest.save_problem(problem, file)
+    # (推論パッケージを問題につなぎ, 最新の答えを結論にする)
+    linked = client.put(f"/api/bundles/{weather}/problem",
+                        json={"path": str(file)})
+    assert linked.status_code == 200, linked.text
+
+    # 1/10 までのファイル (1/6 の雨の量は空) で, 1/11 の行を足して 1/14 の
+    # 答えまで出す
+    source = tmp_path / "new.csv"
+    frame = pd.read_csv(places["csv"]).head(10)
+    frame.loc[frame["date"] == "2026-01-06", "rain"] = None
+    frame.to_csv(source, index=False)
+    response = client.post(f"/api/bundles/{weather}/predict",
+                           json={"source": str(source)})
+    assert response.status_code == 201, response.text
+    view = response.json()
+    assert view["ahead"]["lag"] == 1
+    assert view["ahead"]["lag_freq"] == "1D"
+    assert view["ahead"]["added"] == 1
+    # 1 行目は前の日が無い. 答えの日が 1/11 から 1/14 の 4 行 (足した行を
+    # 含む) は「まだ分からない」, 答えの日が 1/6 の行は「実際の値が空」.
+    # 答えの日が 1/5 から 1/10 の残りの 5 行と比べる
+    tally = view["ahead_tally"]
+    assert tally["pending"] == 4
+    assert tally["missing"] == 1
+    assert tally["rows"] == 5
+    brief = view["brief"]
+    assert brief["latest"]["time"] == "2026-01-14"
+    assert brief["headline_note"].startswith(
+        "2026-01-10 までの値から出した答え。"
+    )
+
+    # 足した行の入力は空 (日付は残す)
+    table = pd.read_csv(
+        tmp_path / "home" / "results" / view["id"] / "predictions.csv",
+        encoding="utf-8-sig"
+    )
+    last = table.iloc[-1]
+    assert last["date"] == "2026-01-11"
+    assert pd.isna(last["a"]) and pd.isna(last["rain"])
+    assert last["status"] == "ok"
 
 
 def test_chain_two_leads_not_checked(
