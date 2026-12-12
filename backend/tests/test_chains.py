@@ -1602,6 +1602,16 @@ def test_chain_future_rows(
     assert not pd.isna(last["rain"])
     assert last["status"] == "ok"
 
+    # 最後の行で, 天気の段が前の日の値として読む a が空なら足さない
+    blank = pd.read_csv(places["csv"]).head(10)
+    blank.loc[9, "a"] = None
+    blank.to_csv(source, index=False)
+    response = client.post(f"/api/chains/{PROBLEM_ID}/predict", json={
+        "bundles": {"天気": weather, "傘": umbrella}, "source": str(source),
+    })
+    assert response.status_code == 201, response.text
+    assert response.json()["ahead"]["added"] == 0
+
 
 def test_newest_basis_refuses(monkeypatch: pytest.MonkeyPatch) -> None:
     """
@@ -1649,6 +1659,30 @@ def test_newest_basis_refuses(monkeypatch: pytest.MonkeyPatch) -> None:
     assert check({"天気": (0, 0, [])}, alone) == (0, None)
     assert check({"天気": (None, None, [])}, alone) == (None, None)
     assert check({"天気": (1, 1, [])}, alone) == (None, None)
+
+
+def test_lag_columns(monkeypatch: pytest.MonkeyPatch) -> None:
+    """
+    先の行を足す前に見る列を, 全ての段の lag で読む元の列から集めることを
+    確かめる関数
+
+    Parameters
+    ----------
+    monkeypatch: pytest.MonkeyPatch
+        ML-Inference の関数の差し替え
+
+    Returns
+    ----------
+    None
+    """
+    # 段ごとに lag で読む元の列 (前の段から受け取る列は除く)
+    read = {"天気": ["a", "b"], "傘": ["c", "rain"]}
+    monkeypatch.setattr(
+        ml_inference, "lag_columns",
+        lambda bundle, given=(): [c for c in read[bundle] if c not in given]
+    )
+    parts = [("天気", []), ("傘", ["rain"])]
+    assert aheads.lag_columns(parts) == ["a", "b", "c"]  # type: ignore[arg-type]
 
 
 def test_single_answer_check(

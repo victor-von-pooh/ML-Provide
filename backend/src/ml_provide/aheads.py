@@ -115,6 +115,32 @@ def newest_basis(
     return lag, base
 
 
+def lag_columns(
+    parts: list[tuple[ml_inference.Bundle, list[str]]]
+) -> list[str]:
+    """
+    先の行を足す前に, 最後の行で空でないことを確かめる列を返す関数
+
+    Parameters
+    ----------
+    parts: list[tuple[ml_inference.Bundle, list[str]]]
+        段の順の (推論パッケージ, 前の段から受け取る列)
+
+    Returns
+    ----------
+    columns: list[str]
+        段ごとの ML-Inference の lag_columns (前の段から受け取る列は除く)
+        を合わせた列 (名前の順. 時刻の進め方を決める段のほかにも, lag で
+        値を読む段があるため)
+    """
+    columns = sorted({
+        column for bundle, given in parts
+        for column in ml_inference.lag_columns(bundle, given=given)
+    })
+
+    return columns
+
+
 def lag_freq(bundle: Optional[ml_inference.Bundle]) -> Optional[str]:
     """
     時刻でずらす lag の 1 期の間隔を返す関数

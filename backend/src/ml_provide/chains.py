@@ -21,6 +21,7 @@ from ml_provide.aheads import (
     ACTUAL,
     TARGET_TIME,
     ahead_rule,
+    lag_columns,
     newest_basis,
     row_outcomes,
     triage_terms,
@@ -796,12 +797,15 @@ def predict_chain(
     # 手元の値で出せる一番先の答えまで出すため, 全ての段のファイルに同じ
     # 先の行を足す (足した行の入力は推論の後に空に戻す)
     rows = len(frames[0])
-    lag, base = newest_basis([
+    parts = [
         (bundle, [str(item["column"]) for item in link["inputs"]])
         for link, (_, bundle) in zip(chain["parts"], bundles, strict=True)
-    ])
+    ]
+    lag, base = newest_basis(parts)
     if lag and base is not None:
-        longer = [ml_inference.future_rows(base, frame, lag)
+        # (どれかの段が lag で読む元の列が最後の行で空なら, 足さない)
+        columns = lag_columns(parts)
+        longer = [ml_inference.future_rows(base, frame, lag, columns=columns)
                   for frame in frames]
         if len({len(frame) for frame in longer}) == 1:
             frames = longer
