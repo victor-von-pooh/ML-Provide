@@ -1,4 +1,12 @@
-import { cleanTitle, listTimes, readingText, resultName, titleLength } from './names'
+import {
+  cleanTitle,
+  listTimes,
+  readingDetail,
+  readingNames,
+  readingText,
+  resultName,
+  titleLength,
+} from './names'
 
 describe('結果の名前', () => {
   it('空白を整える', () => {
@@ -34,6 +42,34 @@ describe('結果の名前', () => {
     expect(readingText({ header_row: 2, data_start: 3, columns: [0, 1, 4] })).toBe(
       '列の名前は 3 行目、データは 4 行目から、3 列を使う',
     )
+    expect(
+      readingText({
+        header_row: 3,
+        data_start: 6,
+        columns: [0, 1, 5],
+        names: ['date', 'temp_mean', 'temp_max'],
+      }),
+    ).toBe('列の名前は 4 行目、データは 7 行目から、使う列は date、temp_mean、temp_max')
+    // 名前が空なら列の数で書く
+    expect(readingText({ header_row: 0, data_start: 1, columns: [0, 2], names: [] })).toBe(
+      '列の名前は 1 行目、データは 2 行目から、2 列を使う',
+    )
+    expect(readingText({})).toBe('画面で決めた読み方')
+  })
+
+  it('列が多い読み方は, 名前を 5 列まで並べて残りを数で書き, 全ての名前は別に返す', () => {
+    const names = Array.from({ length: 25 }, (_, i) => `c${i + 1}`)
+    const options = { header_row: 0, data_start: 1, columns: names.map((_, i) => i), names }
+    expect(readingText(options)).toBe(
+      '列の名前は 1 行目、データは 2 行目から、使う列は c1、c2、c3、c4、c5 ほか 20 列',
+    )
+    expect(readingNames(options)).toBe(names.join('、'))
+    expect(readingNames({ names: [] })).toBeUndefined()
+  })
+
+  it('具体的に言えることが無い読み方は, 詳しい文を null にする', () => {
+    expect(readingDetail(null)).toBeNull()
+    expect(readingDetail({ headers: [], header: null })).toBeNull()
   })
 })
 
