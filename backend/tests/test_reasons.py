@@ -15,6 +15,8 @@ ENGLISH_REASONS = [
     "表を Parquet として読めません (Parquet magic bytes not found in "
     "footer. Either the file is corrupted or this is not a parquet "
     "file.)。",
+    "a.csv を読めません (Permission denied: 'a.csv')。",
+    "a.wav を読めません (Unsupported format)。",
 ]
 
 # 手元の絶対パスを含む文 (点群の読み込みが前に出していた文と, OS ごと
@@ -26,6 +28,7 @@ PATH_REASONS = [
     "~/points はディレクトリではありません。",
     "C:\\Users\\someone\\points はディレクトリではありません。",
     "\\\\server\\share\\points はディレクトリではありません。",
+    "読めません ('/Users/someone/a.wav')。",
 ]
 
 # 今も画面に出す, 日本語の文 (列の名前やファイルの名前を含むもの)
@@ -45,6 +48,14 @@ KEPT_REASONS = [
     "(1.1 以上が必要です)。",
     "速さ (km/h) の列に数でない値があります。",
     "points はディレクトリではありません。",
+    "データ/train/x.csv はディレクトリではありません。",
+    "文の列 Date of Birth がありません。",
+    "文の列 Sales By Region がありません。",
+    "表に Number of Rooms, Sepal Length の列がありません。",
+    "日付の列 date が日付ではありません (float64)。",
+    "予測の表に行の id Date of Birth の行がありません。",
+    "parquet を読むには pyarrow が必要です (pip install pyarrow)。",
+    "効果を見積もる (task: uplift) には結果の列 (target) が必要です。",
     "表を CSV として読めません。引用符 (\") の閉じ忘れが無いかと、"
     "区切りがカンマになっているかを見てください。",
 ]
