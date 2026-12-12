@@ -108,6 +108,7 @@ import {
   PREDICTION_STATUS_LABELS,
   predictionHeadings,
   resultHeadings,
+  rowColumnGroups,
 } from '../../lib/headings'
 import { buildSheet, openSheet } from '../../lib/sheet'
 import { trialFields } from '../../lib/trial'
@@ -135,7 +136,7 @@ const PAGE = 50
 // 種類ごとの確率の列 (p:<種類>) を表に出す数の上限 (多ければ CSV だけ. ImageNet は 1000)
 const MAX_PROBABILITY_COLUMNS = 20
 
-// 予測と判断の列 (元の列と分けて右に寄せる. 予測誤差を分ける列にもしない. API の OWN_COLUMNS と同じ)
+// 予測と判断の列 (元の列と分けて左に寄せる. 予測誤差を分ける列にもしない. API の OWN_COLUMNS と同じ)
 const OWN = new Set([
   'index',
   'status',
@@ -357,10 +358,20 @@ function RowsTable({
       : PREDICTION_STATUS_LABELS
   // ユーザーが入れたデータの列 (アプリが足す列と同じ名前でも, 見出しと値を書き換えない)
   const inputs = inputColumns(result)
-  const own = (name: string) => OWN.has(name) && !inputs.has(name)
   const heading = (name: string) => (inputs.has(name) ? undefined : headings[name])
   // 前処理で落ちて戻した ID の列 (元のデータセットの分割の結果)
   const idColumns = result.ids?.columns ?? []
+  // 予測と判断の表は, 行を特定する列, 結果の列 (行動, 予測, 判断, 実際など), 入力の列の順
+  const groups =
+    rows.data && !ranking && !grouped && !table
+      ? rowColumnGroups(rows.data.columns, {
+          inputs,
+          ids: idColumns,
+          own: OWN,
+          decision: column,
+          probabilities: !manyProbabilities,
+        })
+      : null
   const columns = !rows.data
     ? []
     : ranking
@@ -369,19 +380,14 @@ function RowsTable({
         ? clusterRowColumns(rows.data.columns, farred)
         : table
           ? tableRowColumns(rows.data.columns, result.table_columns ?? [])
-          : [
-              // 会員の ID の列は行の位置の次 (選んだ行をすぐ ID で特定できるように)
-              ...rows.data.columns.filter((name) => name === 'index'),
-              ...rows.data.columns.filter((name) => idColumns.includes(name)),
-              ...rows.data.columns.filter(
-                (name) =>
-                  (own(name) && name !== 'index' && (column || name !== 'decision')) ||
-                  (name.startsWith('p:') && !manyProbabilities),
-              ),
-              ...rows.data.columns.filter(
-                (name) => !own(name) && !name.startsWith('p:') && !idColumns.includes(name),
-              ),
-            ]
+          : groups
+            ? [...groups.lead, ...groups.result, ...groups.input]
+            : []
+  // 入力の列の初めの列 (結果の列との間に線を引く)
+  const firstInput = groups && groups.result.length > 0 ? groups.input[0] : undefined
+  // 見出しのまとまり (結果の列と入力の列が両方あるときだけ. 行を特定する列とボタンの列は空)
+  const banded = !!groups && groups.result.length > 0 && groups.input.length > 0
+  const leadSpan = (onView ? 1 : 0) + (onReason ? 1 : 0) + (groups?.lead.length ?? 0)
   // 行動の列は, 問題の言葉があれば行動の言い方で出す
   const actionText = (value: unknown) =>
     actionCellText(value, result.decision?.decision.type, result.problem_terms)
@@ -578,6 +584,25 @@ function RowsTable({
                       : '予測と判断の表'}
               </caption>
               <thead className="sticky top-0 bg-surface text-ink-3">
+                {banded && groups && (
+                  // 見た目だけのまとまり (読み上げは各列の見出しで足りる. 列の位置を数えるテストの
+                  // 見出しの数も変えない)
+                  <tr aria-hidden="true" className="border-b border-line">
+                    {leadSpan > 0 && <th colSpan={leadSpan} />}
+                    <th
+                      colSpan={groups.result.length}
+                      className="bg-surface-2 px-3 py-1 text-left font-medium whitespace-nowrap text-ink-2"
+                    >
+                      {groups.result.includes('actual') ? '予測、判断と実際' : '予測と判断'}
+                    </th>
+                    <th
+                      colSpan={groups.input.length}
+                      className="border-l-2 border-line px-3 py-1 text-left font-medium whitespace-nowrap"
+                    >
+                      入力したデータ
+                    </th>
+                  </tr>
+                )}
                 <tr className="border-b border-line">
                   {onView && (
                     <th scope="col" className="px-3 py-2 text-left font-normal">
@@ -594,7 +619,10 @@ function RowsTable({
                       key={name}
                       scope="col"
                       title={heading(name) ? name : undefined}
-                      className="px-3 py-2 text-left font-normal whitespace-nowrap"
+                      className={clsx(
+                        'px-3 py-2 text-left font-normal whitespace-nowrap',
+                        name === firstInput && 'border-l-2 border-line',
+                      )}
                     >
                       {heading(name) ?? name}
                     </th>
@@ -649,7 +677,10 @@ function RowsTable({
                     {columns.map((name) => (
                       <td
                         key={name}
-                        className="max-w-72 truncate px-3 py-1.5"
+                        className={clsx(
+                          'max-w-72 truncate px-3 py-1.5',
+                          name === firstInput && 'border-l-2 border-line',
+                        )}
                         title={String(row[name] ?? '')}
                       >
                         {name === 'status' && !inputs.has(name)

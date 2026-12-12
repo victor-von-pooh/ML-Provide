@@ -124,6 +124,19 @@ const TRIED =
   /前提を変えて試している間も、表の「行動」は、動かす前の前提で決めた答えのまま。試した前提での答えは、上の結論と「前提を変えて試す」に出ている。/
 
 describe('予測と判断の表の上の、どの列を見るかの文', () => {
+  it('行動、予測、判断の列を # と状態の次に置き、入力の列と見出しのまとまりで分ける', async () => {
+    renderPage()
+    const table = await screen.findByRole('table', { name: '予測と判断の表' })
+    const heads = within(table)
+      .getAllByRole('columnheader')
+      .map((cell) => cell.textContent)
+    expect(heads.slice(1, 6)).toEqual(['#', '状態', '行動', '予測', '判断'])
+    expect(heads.at(-1)).toBe('date')
+    // まとまりの見出しは見た目だけ (列の見出しの数を変えない)
+    const band = table.querySelector('thead tr[aria-hidden="true"]')
+    expect(band).toHaveTextContent('予測と判断入力したデータ')
+  })
+
   it('振り分けの結果は、見る列と確率が低くても行動する理由を出し、確率の列を課題の言葉で出す', async () => {
     renderPage()
     await screen.findByRole('table', { name: '予測と判断の表' })

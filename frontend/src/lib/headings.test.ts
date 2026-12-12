@@ -11,6 +11,7 @@ import {
   monitorLabel,
   predictionHeadings,
   resultHeadings,
+  rowColumnGroups,
 } from './headings'
 
 describe('画面に出す名前', () => {
@@ -207,5 +208,85 @@ describe('結果ごとに変わる列の見出し', () => {
       },
     } as unknown as Result
     expect(actionColumnsNote(quantity)).toBeNull()
+  })
+})
+
+describe('予測と判断の表の列の並び', () => {
+  const own = new Set([
+    'index',
+    'status',
+    'reason',
+    'prediction',
+    'confidence',
+    'decision',
+    'action',
+    'expected_cost',
+  ])
+  // 傘の課題 (入力の umbrella は当日の雨, actual は 3 日後の答え)
+  const columns = [
+    'index',
+    'date',
+    'rain',
+    'umbrella',
+    'status',
+    'reason',
+    'prediction',
+    'confidence',
+    'p:0',
+    'p:1',
+    'decision',
+    'action',
+    'expected_cost',
+    'target_time',
+    'actual',
+  ]
+  const options = {
+    inputs: new Set(['date', 'rain', 'umbrella']),
+    ids: [],
+    own,
+    decision: true,
+    probabilities: true,
+  }
+
+  it('結論に関わる列を識別の列のすぐ後に置き, 入力の列は後ろに元の並びで置く', () => {
+    expect(rowColumnGroups(columns, options)).toEqual({
+      lead: ['index', 'status'],
+      result: [
+        'target_time',
+        'action',
+        'prediction',
+        'decision',
+        'confidence',
+        'actual',
+        'expected_cost',
+        'p:0',
+        'p:1',
+        'reason',
+      ],
+      input: ['date', 'rain', 'umbrella'],
+    })
+  })
+
+  it('ID の列は行の位置の次に置き, 判断と確率の列を出さない結果では除く', () => {
+    const groups = rowColumnGroups(['member_id', ...columns], {
+      ...options,
+      ids: ['member_id'],
+      decision: false,
+      probabilities: false,
+    })
+    expect(groups.lead).toEqual(['index', 'member_id', 'status'])
+    expect(groups.result).not.toContain('decision')
+    expect(groups.result).not.toContain('p:0')
+    expect(groups.input).toEqual(['date', 'rain', 'umbrella'])
+  })
+
+  it('アプリが足す列と同じ名前の入力の列は入力の側に置く', () => {
+    const groups = rowColumnGroups(['index', 'status', 'action', 'decision', 'x'], {
+      ...options,
+      inputs: new Set(['decision', 'x']),
+      decision: false,
+    })
+    expect(groups.result).toEqual(['action'])
+    expect(groups.input).toEqual(['decision', 'x'])
   })
 })
