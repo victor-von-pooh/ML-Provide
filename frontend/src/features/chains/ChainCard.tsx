@@ -155,19 +155,21 @@ export function ChainCard({ result, chain }: { result: Result; chain: ResultChai
           <table className="w-full text-sm">
             <thead className="sticky top-0 bg-surface-2">
               <tr>
-                <th scope="col" className="px-3 py-1 text-left">
+                <th scope="col" className="px-3 py-1 text-left whitespace-nowrap">
                   {answers.some((answer) => answer.time) ? '日付' : '行'}
                 </th>
-                <th scope="col" className="px-3 py-1 text-left">
+                <th scope="col" className="px-3 py-1 text-left whitespace-nowrap">
                   答え
                 </th>
                 {(chanced || predicted) && (
-                  <th scope="col" className="px-3 py-1 text-left">
+                  // 長い見出し (「傘を持っていく必要がある確率」) は折り返して表を枠に収める.
+                  // 1 文字ずつに潰れないよう幅の下限を持たせる
+                  <th scope="col" className="min-w-28 px-3 py-1 text-left">
                     {chanced ? `${words.verb}必要がある確率` : predicted}
                   </th>
                 )}
                 {checked && (
-                  <th scope="col" className="px-3 py-1 text-left">
+                  <th scope="col" className="px-3 py-1 text-left whitespace-nowrap">
                     実際
                   </th>
                 )}
@@ -177,16 +179,20 @@ export function ChainCard({ result, chain }: { result: Result; chain: ResultChai
               {answers.map((answer) => (
                 <tr key={answer.row} className="border-t border-line">
                   <td className="px-3 py-1 whitespace-nowrap">{answerLabel(answer)}</td>
-                  <td className="px-3 py-1">
+                  <td className="px-3 py-1 whitespace-nowrap">
                     {answer.answer ?? (
                       <span className="text-ink-2">
                         予測なし
-                        {answer.reason && <span className="block text-xs">{answer.reason}</span>}
+                        {answer.reason && (
+                          <span className="block min-w-48 text-xs whitespace-normal">
+                            {answer.reason}
+                          </span>
+                        )}
                       </span>
                     )}
                   </td>
                   {(chanced || predicted) && (
-                    <td className="px-3 py-1 tabular-nums">
+                    <td className="px-3 py-1 whitespace-nowrap tabular-nums">
                       {chanced
                         ? answer.chance != null
                           ? percentApart(answer.chance, threshold)
