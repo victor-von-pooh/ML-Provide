@@ -1854,10 +1854,12 @@ def save_result(
         role=bundle.role, output_form=bundle.form,
         column_output=bundle.column_output,
         target_info=ml_inference.target_of(bundle),
-        # (正解の列の並び. 複数なら要約の平均は最初の列だけの値)
+        # (正解の列の並び. 複数なら要約の平均は最初の列だけの値. 正解の列
+        # の無い推論パッケージは空)
         targets=[str(name) for name in (
-            bundle.dataset.info.get("targets") or [target]
-        )],
+            bundle.dataset.info.get("targets")
+            or [bundle.dataset.info.get("target")]
+        ) if name is not None],
         origin_note=ml_inference.origin_sentence(
             ml_inference.target_of(bundle)
         ),

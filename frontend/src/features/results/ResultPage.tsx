@@ -87,6 +87,7 @@ import { ChosenRowsCard } from './ChosenRowsCard'
 import {
   actionCellText,
   actionCountText,
+  addedNote,
   conclusionNote,
   conclusionSentence,
   chainCriteriaLines,
@@ -1440,8 +1441,8 @@ export function ResultPage() {
   const note = latest
     ? latest.note
     : multi
-      ? `${added > 0 ? `このうち ${added.toLocaleString()} 件は、先の日の答えのために足した行。` : ''}列ごとの予測は「詳しく」の表にある。`
-      : conclusionNote(tried ?? data.decision, brief, tried !== null, data.problem_terms)
+      ? `${addedNote(added)}列ごとの予測は「詳しく」の表にある。`
+      : conclusionNote(tried ?? data.decision, brief, tried !== null, data.problem_terms, added)
   // 正解の列と比べた行動の数 (試している間は試した決め方で数え直した数. 最新の答えの結論は,
   // 結論の頭が全体の数でないので出さない)
   const actions = tried ? (trialOf?.actions ?? null) : (data.check?.actions ?? null)

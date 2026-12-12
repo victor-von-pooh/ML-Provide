@@ -116,7 +116,7 @@ def newest_basis(
 
 
 def lag_columns(
-    parts: list[tuple[ml_inference.Bundle, list[str]]]
+    parts: list[tuple[ml_inference.Bundle, list[str]]], count: int
 ) -> list[str]:
     """
     先の行を足す前に, 最後の行で空でないことを確かめる列を返す関数
@@ -125,17 +125,22 @@ def lag_columns(
     ----------
     parts: list[tuple[ml_inference.Bundle, list[str]]]
         段の順の (推論パッケージ, 前の段から受け取る列)
+    count: int
+        足す行の数 (newest_basis の lag)
 
     Returns
     ----------
     columns: list[str]
-        段ごとの ML-Inference の lag_columns (前の段から受け取る列は除く)
-        を合わせた列 (名前の順. 時刻の進め方を決める段のほかにも, lag で
+        段ごとの ML-Inference の lag_columns (前の段から受け取る列は除き,
+        within に count を渡して, 足した行が最後の行の値を読む列だけ) を
+        合わせた列 (名前の順. 時刻の進め方を決める段のほかにも, lag で
         値を読む段があるため)
     """
     columns = sorted({
         column for bundle, given in parts
-        for column in ml_inference.lag_columns(bundle, given=given)
+        for column in ml_inference.lag_columns(
+            bundle, given=given, within=count
+        )
     })
 
     return columns

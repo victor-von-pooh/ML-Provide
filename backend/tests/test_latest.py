@@ -4,7 +4,7 @@ from typing import Any
 import pandas as pd
 
 from ml_provide.briefs import brief_of, latest_brief, plain_total
-from ml_provide.latest import latest_from, row_answer
+from ml_provide.latest import latest_from, row_answer, value_of
 
 # 3 日先の気温, 湿度, 気圧をまとめて当てた予測の表 (最後の 12/10 は先の
 # 日の答えのために足した行)
@@ -75,6 +75,17 @@ def test_row_answer_rounds() -> None:
     assert row_answer(labels, 0, {"task": "classification"}) == (
         "12345", False
     )
+    # 区分 (bands) は最初の列にだけ当たるので, 正解の列が複数なら判断の列
+    # より列ごとの予測を答えにする
+    banded = MULTI.assign(decision=["暖かい", "暖かい", "寒い"])
+    assert row_answer(banded, 2, {"task": "forecasting"}) == (
+        "temp_mean 12.67、humidity 68.86、pressure 1,013", False
+    )
+    # 空と無限大は答えにしない
+    for empty in (None, float("nan"), pd.NA, "None", "<NA>", " "):
+        assert value_of(empty, True) is None
+    assert value_of(float("inf"), True) is None
+    assert value_of("-inf", True) is None
     # 列ごとの予測が空の列は並べない
     blank = MULTI.copy()
     blank.loc[2, "prediction:humidity"] = None
@@ -128,3 +139,24 @@ def test_headline_note_added() -> None:
     plain = brief_of({**meta, "ahead": {**META["ahead"], "added": 0}})
     assert plain is not None
     assert "足した行" not in str(plain["headline_note"])
+
+
+def test_latest_unit_rows(tmp_path: Path) -> None:
+    """
+    問題の言葉に数え方が無ければ, 行で数えることを確かめる関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    latest = latest_from(tmp_path, {**META, "problem_terms": None}, MULTI)
+    assert latest is not None
+    assert latest["note"].endswith(
+        "推論した 3 行 (先の日の答えのために足した 1 行を含む) のうち、"
+        "最も新しい行の答え。"
+    )

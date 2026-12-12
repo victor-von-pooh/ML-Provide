@@ -6,6 +6,7 @@
 設計は docs/DESIGN.md の「結論の型と最新の答え」
 """
 import logging
+import math
 from pathlib import Path
 from typing import Any, Optional, cast
 
@@ -278,13 +279,9 @@ def row_answer(
             kind == "quantity" and answer not in (None, "足さない")
         )
         return answer, acting
-    value = ""
-    if "decision" in frame.columns:
-        value = str(frame["decision"].iloc[row]).strip()
-    if value and value.lower() != "nan":
-        return value, False
     # 量の予測は結論の 1 文と同じ有効数字 4 桁. 正解の列が複数なら, 列ごと
-    # の予測を「temp_mean 12.67、humidity 68.86」の形に並べる
+    # の予測を「temp_mean 12.67、humidity 68.86」の形に並べる (ML-Inference
+    # は値の区分 bands を最初の列にだけ当てるので, 判断の列より先に見る)
     amount = meta.get("task") in ("regression", "forecasting")
     columns = multi_columns(frame)
     if columns:
@@ -293,6 +290,11 @@ def row_answer(
             if (text := value_of(frame[name].iloc[row], amount)) is not None
         ]
         return ("、".join(said) if said else None), False
+    value = ""
+    if "decision" in frame.columns:
+        value = str(frame["decision"].iloc[row]).strip()
+    if value and value.lower() != "nan":
+        return value, False
     if "prediction" not in frame.columns:
         return None, False
     answer = value_of(frame["prediction"].iloc[row], amount)
@@ -334,18 +336,21 @@ def value_of(value: Any, amount: bool) -> Optional[str]:
     Returns
     ----------
     text: Optional[str]
-        書いた値 (空か欠損なら None)
+        書いた値 (空か欠損と, 量の無限大は None)
     """
+    if value is None or (not isinstance(value, str) and pd.isna(value)):
+        return None
     text = str(value).strip()
-    if not text or text.lower() == "nan":
+    if text.lower() in ("", "nan", "none", "<na>", "nat"):
         return None
     if amount:
         try:
             number = float(text)
         except ValueError:
             return text
-        if pd.notna(number) and abs(number) != float("inf"):
-            text = short_text(number)
+        if not math.isfinite(number):
+            return None
+        text = short_text(number)
 
     return text
 
@@ -414,7 +419,7 @@ def latest_from(
         })
     newest_time = time_text(times.iloc[rows[int(parsed[rows].argmax())]])
     unit = str(mapping(meta.get("problem_terms")).get("unit") or "").strip()
-    unit = unit or "件"
+    unit = unit or "行"
     total = count_text(int(usable.sum()))
     answer: Optional[str] = None
     if len(found) == 1:

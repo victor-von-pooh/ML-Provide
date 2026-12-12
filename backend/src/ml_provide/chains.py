@@ -804,7 +804,7 @@ def predict_chain(
     lag, base = newest_basis(parts)
     if lag and base is not None:
         # (どれかの段が lag で読む元の列が最後の行で空なら, 足さない)
-        columns = lag_columns(parts)
+        columns = lag_columns(parts, lag)
         longer = [ml_inference.future_rows(base, frame, lag, columns=columns)
                   for frame in frames]
         if len({len(frame) for frame in longer}) == 1:
