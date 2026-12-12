@@ -34,6 +34,14 @@ describe('結果の名前', () => {
     expect(readingText({ header_row: 2, data_start: 3, columns: [0, 1, 4] })).toBe(
       '列の名前は 3 行目、データは 4 行目から、3 列を使う',
     )
+    expect(
+      readingText({
+        header_row: 3,
+        data_start: 6,
+        columns: [0, 1, 5],
+        names: ['date', 'temp_mean', 'temp_max'],
+      }),
+    ).toBe('列の名前は 4 行目、データは 7 行目から、使う列は date、temp_mean、temp_max')
   })
 })
 

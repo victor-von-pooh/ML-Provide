@@ -7,6 +7,7 @@ import type { ProblemGuard, Result, RunVerdict, Verdict } from '../../api/types'
 import { Badge, Button, VerdictBadge } from '../../components/common'
 import { type PremiseTile, TRAINING_BADGES, VERDICT_BADGES } from '../../lib/conclusion'
 import { formatTime } from '../../lib/format'
+import { readingText } from '../../lib/names'
 import { useStage } from '../../lib/stage'
 
 /** 枠のある白いカード (見出しがあれば見出しを名前にした区域) */
@@ -401,6 +402,8 @@ export function ResultSide({
             {shown}
           </span>
         </p>
+        {/* 画面で決めた読み方だけ出す (学習のときと同じなら出さず, 欄を散らかさない) */}
+        {data.options && <p className="text-ink-2">読み方: {readingText(data.options)}</p>}
         <p className="text-ink-2">
           推論パッケージ:{' '}
           {bundleAlive ? (

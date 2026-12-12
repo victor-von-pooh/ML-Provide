@@ -68,13 +68,15 @@ export function resultName(
 
 /**
  * 画面で決めた読み方の文 (行の番号は 1 から数える). 決めていなければ学習のときと同じ.
- * 設定の名前と 0 から数えた番号は出さない
+ * 使う列は推論で使う名前で書き, 名前が無ければ列の数で書く. 設定の名前と 0 から数えた
+ * 番号は出さない. 結果どうしの比べの「読み方」の行と, 結果の画面の補足の欄で使う
  */
 export function readingText(options: ShapeOptions | null | undefined): string {
   if (!options) return '学習のときと同じ'
   const parts: string[] = []
   if (options.header_row != null) parts.push(`列の名前は ${options.header_row + 1} 行目`)
   if (options.data_start != null) parts.push(`データは ${options.data_start + 1} 行目から`)
-  if (options.columns) parts.push(`${options.columns.length} 列を使う`)
+  if (options.names && options.names.length > 0) parts.push(`使う列は ${options.names.join('、')}`)
+  else if (options.columns) parts.push(`${options.columns.length} 列を使う`)
   return parts.length > 0 ? `${parts.join('、')}` : '画面で決めた読み方'
 }

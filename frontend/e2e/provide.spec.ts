@@ -2283,6 +2283,14 @@ test('推論パッケージ 1 つの画面でも、気象庁の CSV の読み方
     await expect(page).toHaveURL(/\/results\/[^/]+$/, { timeout: 30_000 })
     resultId = page.url().split('/').pop() ?? ''
     await expect(page.getByText(/^30 件の値を予測した。/)).toBeVisible({ timeout: 30_000 })
+    // 右の補足の欄に, 決めた読み方を出す (開き直したときに, どの読み方で読んだかが分かるように)
+    await expect(
+      page
+        .getByRole('complementary', { name: 'この結果の補足' })
+        .getByText(
+          '読み方: 列の名前は 4 行目、データは 7 行目から、使う列は date、humidity、pressure、rain',
+        ),
+    ).toBeVisible()
   } finally {
     if (resultId) await page.request.delete(`/api/results/${resultId}`)
     await page.request.delete(`/api/bundles/${id}`)
