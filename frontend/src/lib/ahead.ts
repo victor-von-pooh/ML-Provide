@@ -149,9 +149,9 @@ export function outcomeLabel(answer: ChainAnswer): string {
     case 'miss':
       return '必要だった (見逃し)'
     case 'false_alarm':
-      return '必要なかった (空振り)'
+      return '必要が無かった (空振り)'
     case 'pass':
-      return '必要なかった (見送り)'
+      return '必要が無かった (見送り)'
     case 'right':
       return '当たり'
     case 'wrong':
