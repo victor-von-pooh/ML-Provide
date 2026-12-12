@@ -242,6 +242,7 @@ describe('予測と判断の表の列の並び', () => {
   ]
   const options = {
     inputs: new Set(['date', 'rain', 'umbrella']),
+    inputsKnown: true,
     ids: [],
     own,
     decision: true,
@@ -288,5 +289,54 @@ describe('予測と判断の表の列の並び', () => {
     })
     expect(groups.result).toEqual(['action'])
     expect(groups.input).toEqual(['decision', 'x'])
+  })
+
+  it('行の位置の列は、同じ名前の入力の列があっても先頭に置く', () => {
+    const groups = rowColumnGroups(['index', 'status', 'action', 'x'], {
+      ...options,
+      inputs: new Set(['index', 'status', 'x']),
+    })
+    expect(groups.lead).toEqual(['index'])
+    expect(groups.result).toEqual(['action'])
+    expect(groups.input).toEqual(['status', 'x'])
+  })
+
+  it('異常の結果の点数と列は結果の側に置く', () => {
+    const groups = rowColumnGroups(
+      ['index', 'temp', 'status', 'score', 'column', 'column_share', 'decision'],
+      { ...options, inputs: new Set(['temp']) },
+    )
+    expect(groups.result).toEqual(['decision', 'score', 'column', 'column_share'])
+    expect(groups.input).toEqual(['temp'])
+  })
+
+  it('値段の結果の今の値段や利益の列は結果の側に置く', () => {
+    const priced = ['current_price', 'cost', 'units', 'current_profit', 'elasticity', 'change']
+    const groups = rowColumnGroups(
+      ['index', 'item', 'status', ...priced, 'price', 'price_units', 'profit'],
+      { ...options, inputs: new Set(['item']) },
+    )
+    expect(groups.result).toEqual([...priced, 'price', 'price_units', 'profit'])
+    expect(groups.input).toEqual(['item'])
+  })
+
+  it('需要の結果の発注の量と水準ごとの予測は結果の側に置く', () => {
+    const demand = ['order_date', 'on_hand', 'previous_demand', 'quantile', 'order', 'capped']
+    const groups = rowColumnGroups(
+      ['index', 'shop', 'sales', 'status', 'prediction', ...demand, 'q:0.9', 'baseline_order'],
+      { ...options, inputs: new Set(['shop', 'sales']) },
+    )
+    expect(groups.result).toEqual(['prediction', ...demand, 'q:0.9', 'baseline_order'])
+    expect(groups.input).toEqual(['shop', 'sales'])
+  })
+
+  it('入力の列の一覧の無い前の結果は、予測と判断の列でない列を後ろに置く', () => {
+    const groups = rowColumnGroups(['index', 'temp', 'status', 'score', 'decision', 'actual'], {
+      ...options,
+      inputs: new Set(),
+      inputsKnown: false,
+    })
+    expect(groups.result).toEqual(['decision', 'actual'])
+    expect(groups.input).toEqual(['temp', 'score'])
   })
 })

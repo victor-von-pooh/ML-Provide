@@ -366,6 +366,7 @@ function RowsTable({
     rows.data && !ranking && !grouped && !table
       ? rowColumnGroups(rows.data.columns, {
           inputs,
+          inputsKnown: Array.isArray(result.input_columns),
           ids: idColumns,
           own: OWN,
           decision: column,
@@ -383,10 +384,15 @@ function RowsTable({
           : groups
             ? [...groups.lead, ...groups.result, ...groups.input]
             : []
+  // 見出しのまとまり (結果の列と入力の列が両方あるときだけ. 行を特定する列とボタンの列は空).
+  // 入力の列の一覧の無い前の結果は, 後ろの列にアプリの列が混じりうるので, まとまりも線も出さない
+  const banded =
+    !!groups &&
+    Array.isArray(result.input_columns) &&
+    groups.result.length > 0 &&
+    groups.input.length > 0
   // 入力の列の初めの列 (結果の列との間に線を引く)
-  const firstInput = groups && groups.result.length > 0 ? groups.input[0] : undefined
-  // 見出しのまとまり (結果の列と入力の列が両方あるときだけ. 行を特定する列とボタンの列は空)
-  const banded = !!groups && groups.result.length > 0 && groups.input.length > 0
+  const firstInput = banded ? groups.input[0] : undefined
   const leadSpan = (onView ? 1 : 0) + (onReason ? 1 : 0) + (groups?.lead.length ?? 0)
   // 行動の列は, 問題の言葉があれば行動の言い方で出す
   const actionText = (value: unknown) =>
@@ -599,7 +605,7 @@ function RowsTable({
                       colSpan={groups.input.length}
                       className="border-l-2 border-line px-3 py-1 text-left font-medium whitespace-nowrap"
                     >
-                      入力したデータ
+                      入れたデータ
                     </th>
                   </tr>
                 )}

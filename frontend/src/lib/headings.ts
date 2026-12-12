@@ -385,17 +385,21 @@ export interface RowColumnGroups {
   lead: string[]
   /** 結果の列 (行動, 予測, 判断, 信頼度, 実際, 種類ごとの確率など. 予測しなかった理由は最後) */
   result: string[]
-  /** ユーザーが入れたデータの列 (元の並び) */
+  /**
+   * 結果の列の後ろの列 (元の並び). inputsKnown なら入力の列だけ. そうでなければ (入力の列の一覧の
+   * 無い前の結果), 予測と判断の列でない列を全て置き, 入力の列とは言い切れない
+   */
   input: string[]
 }
 
 /**
  * 予測と判断の表の列を, 行を特定する列, 結果の列, 入力の列の順に分ける. 結論に関わる
  * 「行動」「予測」「判断」を横に送らずに見られるように, 識別の列のすぐ後に置く. 答え合わせの
- * 「実際」も結果の側に置き, 入力の列 (例えば当日の雨) と並べない
+ * 「実際」も結果の側に置き, 入力の列 (例えば当日の雨) と並べない. アプリが足した他の列 (異常の
+ * 点数, 値段, 需要の発注の量など) も結果の側に置く
  *
  * @param columns - 行の列 (API の並び)
- * @param options - 入力の列, ID の列, 判断の列を出すか, 種類ごとの確率の列を出すか
+ * @param options - 入力の列とその一覧が結果にあるか, ID の列, 予測と判断の列, 判断と確率の列を出すか
  * @returns まとまりごとの列
  */
 export function rowColumnGroups(
@@ -403,6 +407,8 @@ export function rowColumnGroups(
   options: {
     /** ユーザーが入れたデータの列 (アプリが足す列と同じ名前でも入力の側に置く) */
     inputs: Set<string>
+    /** 入力の列の一覧 (input_columns) が結果にあるか (無ければアプリが足した列を見分けられない) */
+    inputsKnown: boolean
     /** 前処理で落ちて戻した ID の列 */
     ids: string[]
     /** アプリが足す予測と判断の列 */
@@ -420,19 +426,26 @@ export function rowColumnGroups(
     app(name) &&
     ((name === 'decision' && !options.decision) ||
       (name.startsWith('p:') && !options.probabilities))
+  // 行の位置の列は API がいつも足す (同じ名前の入力の列は「index (入力)」に変わる) ので先頭
   const lead = [
-    ...columns.filter((name) => name === 'index' && app(name)),
-    ...columns.filter((name) => ids.includes(name)),
+    ...columns.filter((name) => name === 'index'),
+    ...columns.filter((name) => ids.includes(name) && name !== 'index'),
     ...columns.filter((name) => name === 'status' && app(name)),
   ]
-  const free = (name: string) => app(name) && !lead.includes(name) && !hidden(name)
-  // 並びの決まった列, 種類ごとの確率, 他の予測と判断の列, 理由の順
+  const free = (name: string) =>
+    app(name) && !lead.includes(name) && !hidden(name) && !name.startsWith('p:')
+  // 並びの決まった列, 種類ごとの確率, 他の予測と判断の列 (入力の列の一覧があれば, 他のアプリの
+  // 列も), 理由の順
   const known = RESULT_ORDER.filter((name) => columns.includes(name) && free(name))
   const result = [
     ...known,
-    ...columns.filter((name) => name.startsWith('p:') && free(name)),
+    ...columns.filter((name) => name.startsWith('p:') && app(name) && !hidden(name)),
     ...columns.filter(
-      (name) => options.own.has(name) && free(name) && !known.includes(name) && name !== 'reason',
+      (name) =>
+        free(name) &&
+        !known.includes(name) &&
+        name !== 'reason' &&
+        (options.own.has(name) || options.inputsKnown),
     ),
     ...columns.filter((name) => name === 'reason' && free(name)),
   ]

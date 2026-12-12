@@ -134,7 +134,15 @@ describe('予測と判断の表の上の、どの列を見るかの文', () => {
     expect(heads.at(-1)).toBe('date')
     // まとまりの見出しは見た目だけ (列の見出しの数を変えない)
     const band = table.querySelector('thead tr[aria-hidden="true"]')
-    expect(band).toHaveTextContent('予測と判断入力したデータ')
+    expect(band).toHaveTextContent('予測と判断入れたデータ')
+  })
+
+  it('入力の列の一覧の無い前の結果は、見出しのまとまりを出さない', async () => {
+    shown = { ...umbrella, input_columns: undefined } as unknown as Result
+    renderPage()
+    const table = await screen.findByRole('table', { name: '予測と判断の表' })
+    expect(within(table).getByRole('columnheader', { name: '行動' })).toBeInTheDocument()
+    expect(table.querySelector('thead tr[aria-hidden="true"]')).toBeNull()
   })
 
   it('振り分けの結果は、見る列と確率が低くても行動する理由を出し、確率の列を課題の言葉で出す', async () => {
