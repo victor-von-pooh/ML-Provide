@@ -172,6 +172,51 @@ def row_times(
     return times.reset_index(drop=True)
 
 
+def basis_text(
+    meta: dict[str, Any], frame: pd.DataFrame, row: int
+) -> Optional[str]:
+    """
+    答えを何日までの値から出したかの文を返す関数
+
+    Parameters
+    ----------
+    meta: dict[str, Any]
+        result.yaml の中身 (ahead の time, lag, lag_freq を読む)
+    frame: pd.DataFrame
+        予測の表
+    row: int
+        答えの行の番号
+
+    Returns
+    ----------
+    text: Optional[str]
+        「2026-12-09 までの値から出した答え。」(行の時刻 − lag × lag_freq.
+        何期前かが無い結果や, 行の時刻が読めなければ None)
+    """
+    ahead = mapping(meta.get("ahead"))
+    lag, column = ahead.get("lag"), ahead.get("time")
+    if not isinstance(lag, int) or isinstance(lag, bool) or not (
+        isinstance(column, str) and column in frame.columns
+    ):
+        return None
+    # (lag は lag の手順の間隔で数えた期の数. 0 なら間隔は要らない)
+    try:
+        step = pd.to_timedelta(str(ahead.get("lag_freq"))) if lag else (
+            pd.Timedelta(0)
+        )
+    except ValueError:
+        return None
+    moment = pd.to_datetime(
+        pd.Series([frame[column].iloc[row]]), errors="coerce", format="mixed"
+    ).iloc[0]
+    if pd.isna(moment):
+        return None
+    said = time_text((moment - step * lag).isoformat(sep=" "))
+    text = f"{said} までの値から出した答え。" if said else None
+
+    return text
+
+
 def row_answer(
     frame: pd.DataFrame, row: int, meta: dict[str, Any]
 ) -> tuple[Optional[str], bool]:
@@ -294,6 +339,9 @@ def latest_from(
             else f"{newest_time} の答えは「{answer}」"
         )
         note = f"推論した {total} {unit}のうち、最も新しい{unit}の答え。"
+        basis = basis_text(meta, frame, rows[0])
+        if basis:
+            note = f"{basis}{note}"
     else:
         headline = decision_headline({
             **meta,

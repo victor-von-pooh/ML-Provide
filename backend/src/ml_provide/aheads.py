@@ -168,17 +168,25 @@ def actual_states(
     try:
         rows = as_times(frame[time].reset_index(drop=True))
         answers = as_times(frame[TARGET_TIME].reset_index(drop=True))
-        if rows.dropna().duplicated().any():
+        # (推論のときに足した先の行は後ろの added 行. 実際の値がまだ無い
+        # ので, 答えの日を探す行にも, 最後の時刻にも入れない)
+        added = rule.get("added")
+        added = added if isinstance(added, int) and not isinstance(
+            added, bool
+        ) and 0 < added < len(rows) else 0
+        own = rows.iloc[: len(rows) - added]
+        if own.dropna().duplicated().any():
             return None
         lookup = {
-            stamp: value for stamp, value in zip(rows, truth, strict=True)
+            stamp: value
+            for stamp, value in zip(own, truth.iloc[: len(own)], strict=True)
             if not pd.isna(stamp)
         }
         actual = pd.Series(
             [lookup.get(stamp) if not pd.isna(stamp) else None
              for stamp in answers], dtype=object
         )
-        latest = rows.max()
+        latest = own.max()
         late = (answers > latest).fillna(False).astype(bool) if not pd.isna(
             latest
         ) else pd.Series(True, index=answers.index)
