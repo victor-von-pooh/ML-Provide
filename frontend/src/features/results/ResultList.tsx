@@ -2,7 +2,7 @@ import { bundleLabel } from '../../lib/headings'
 import { Link } from 'react-router'
 
 import type { Result } from '../../api/types'
-import { Badge } from '../../components/common'
+import { VerdictBadge } from '../../components/common'
 import { cautionText } from '../../lib/brief'
 import { VERDICT_BADGES } from '../../lib/conclusion'
 import { listTimes, resultName } from '../../lib/names'
@@ -100,9 +100,10 @@ export function ResultList({
                   {/* 結論の良し悪し (結果の画面の結論のカードと同じラベル) */}
                   {result.brief && (
                     <span data-verdict={result.brief.verdict}>
-                      <Badge tone={VERDICT_BADGES[result.brief.verdict].tone}>
-                        {VERDICT_BADGES[result.brief.verdict].text}
-                      </Badge>
+                      <VerdictBadge
+                        subject="この結果"
+                        level={VERDICT_BADGES[result.brief.verdict].level}
+                      />
                     </span>
                   )}
                   <span className="text-xs text-ink-2">{listSentences(result).join(' / ')}</span>
