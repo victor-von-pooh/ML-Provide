@@ -674,13 +674,13 @@ describe('StageApp', () => {
       // 一覧へ移って読み直しを失敗させ (retry の後に isError), 推論パッケージの画面へ戻る
       fail = true
       fireEvent.click(screen.getByRole('button', { name: '推論パッケージの一覧へ' }))
-      await waitFor(() => expect(listCalls(fetchMock as never)).toBe(3), { timeout: 4000 })
+      await waitFor(() => expect(listCalls(fetchMock as never)).toBe(3))
       await act(async () => {
         window.history.back()
         await new Promise((resolve) => window.setTimeout(resolve, 0))
       })
       await screen.findByRole('button', { name: '消す' })
-      await waitFor(() => expect(listCalls(fetchMock as never)).toBe(5), { timeout: 4000 })
+      await waitFor(() => expect(listCalls(fetchMock as never)).toBe(5))
       await waitFor(() => expect(screen.queryByText(MISMATCH)).toBeNull())
     })
   })

@@ -136,8 +136,6 @@ describe('推論するファイルの読み方', () => {
     expect(
       await screen.findByText(
         '「天気」の段を学習のときの読み方で読むと、jma.csv を表として読めません。先頭に説明の行がある CSV のようです。下の欄に、このファイルから作った読み方の案を入れました。列の名前の行、データの始まる行、使う列と名前を確認してください。',
-        undefined,
-        { timeout: 5000 },
       ),
     ).toBeInTheDocument()
     expect(chainReading).toHaveBeenCalledWith('c0ffee000001', {
@@ -152,9 +150,7 @@ describe('推論するファイルの読み方', () => {
     expect(screen.getByLabelText('データの始まる行')).toHaveValue(7)
     expect(screen.getByLabelText('左から 3 列目 (平均気温(℃)) を使う')).not.toBeChecked()
     expect(
-      await screen.findByText(/ファイルに無い列があります: date、temp_mean。/, undefined, {
-        timeout: 5000,
-      }),
+      await screen.findByText(/ファイルに無い列があります: date、temp_mean。/),
     ).toBeInTheDocument()
     expect(
       screen.getByText(
@@ -170,9 +166,7 @@ describe('推論するファイルの読み方', () => {
     fireEvent.change(screen.getByLabelText('左から 2 列目 (平均気温(℃)) の推論で使う名前'), {
       target: { value: 'temp_mean' },
     })
-    expect(
-      await screen.findByText('この読み方で、3 列、1 行を読めます。', undefined, { timeout: 5000 }),
-    ).toBeInTheDocument()
+    expect(await screen.findByText('この読み方で、3 列、1 行を読めます。')).toBeInTheDocument()
     await waitFor(() =>
       expect(onOptions).toHaveBeenLastCalledWith(
         {
@@ -196,26 +190,18 @@ describe('推論するファイルの読み方', () => {
       target: { value: 'temp_mean ' },
     })
     expect(onOptions).toHaveBeenLastCalledWith(expect.anything(), false)
-    expect(
-      await screen.findByText('読み方を確認しています。', undefined, { timeout: 5000 }),
-    ).toBeInTheDocument()
+    expect(await screen.findByText('読み方を確認しています。')).toBeInTheDocument()
     expect(onOptions).toHaveBeenLastCalledWith(expect.anything(), false)
     hold = null
     release()
-    expect(
-      await screen.findByText('この読み方で、3 列、1 行を読めます。', undefined, { timeout: 5000 }),
-    ).toBeInTheDocument()
-    await waitFor(() => expect(onOptions).toHaveBeenLastCalledWith(expect.anything(), true), {
-      timeout: 5000,
-    })
+    expect(await screen.findByText('この読み方で、3 列、1 行を読めます。')).toBeInTheDocument()
+    await waitFor(() => expect(onOptions).toHaveBeenLastCalledWith(expect.anything(), true))
 
     // 欄で決めた読み方で読めないときも, どの段で読めなかったかを残す
     fireEvent.change(screen.getByLabelText('データの始まる行'), { target: { value: '500' } })
     expect(
       await screen.findByText(
         '「天気」の段をこの読み方で読むと、jma.csv には、データの始まる行 (上から 500 行目) より後に行がありません。データの始まる行を選び直してください。',
-        undefined,
-        { timeout: 5000 },
       ),
     ).toBeInTheDocument()
 
@@ -224,8 +210,6 @@ describe('推論するファイルの読み方', () => {
     expect(
       await screen.findByText(
         '段ごとに読んだ行の数が違います。各段の推論パッケージで、ファイルの読み込みの設定を確認してください。',
-        undefined,
-        { timeout: 5000 },
       ),
     ).toBeInTheDocument()
 
@@ -248,8 +232,6 @@ describe('推論するファイルの読み方', () => {
     expect(
       await screen.findByText(
         '学習のときの読み方では、jma.csv を表として読めません。先頭に説明の行がある CSV のようです。下の欄に、このファイルから作った読み方の案を入れました。列の名前の行、データの始まる行、使う列と名前を確認してください。',
-        undefined,
-        { timeout: 5000 },
       ),
     ).toBeInTheDocument()
     expect(bundleReading).toHaveBeenCalledWith('b1', {
@@ -258,9 +240,7 @@ describe('推論するファイルの読み方', () => {
     })
     expect(chainReading).not.toHaveBeenCalled()
     expect(
-      await screen.findByText(/ファイルに無い列があります: date、temp_mean。/, undefined, {
-        timeout: 5000,
-      }),
+      await screen.findByText(/ファイルに無い列があります: date、temp_mean。/),
     ).toBeInTheDocument()
     expect(onOptions).toHaveBeenLastCalledWith(expect.anything(), false)
 
@@ -270,25 +250,17 @@ describe('推論するファイルの読み方', () => {
     fireEvent.change(screen.getByLabelText('左から 2 列目 (平均気温(℃)) の推論で使う名前'), {
       target: { value: 'temp_mean' },
     })
-    expect(
-      await screen.findByText('この読み方で、3 列、1 行を読めます。', undefined, { timeout: 5000 }),
-    ).toBeInTheDocument()
-    await waitFor(() => expect(onOptions).toHaveBeenLastCalledWith(expect.anything(), true), {
-      timeout: 5000,
-    })
+    expect(await screen.findByText('この読み方で、3 列、1 行を読めます。')).toBeInTheDocument()
+    await waitFor(() => expect(onOptions).toHaveBeenLastCalledWith(expect.anything(), true))
 
     // 欄で決めた読み方で読めないときは, 「この読み方では、」につないで出す
     fireEvent.change(screen.getByLabelText('データの始まる行'), { target: { value: '500' } })
     expect(
       await screen.findByText(
         'この読み方では、jma.csv には、データの始まる行 (上から 500 行目) より後に行がありません。データの始まる行を選び直してください。',
-        undefined,
-        { timeout: 5000 },
       ),
     ).toBeInTheDocument()
-    await waitFor(() => expect(onOptions).toHaveBeenLastCalledWith(expect.anything(), false), {
-      timeout: 5000,
-    })
+    await waitFor(() => expect(onOptions).toHaveBeenLastCalledWith(expect.anything(), false))
     expect(chainReading).not.toHaveBeenCalled()
   }, 15_000)
 
@@ -314,13 +286,9 @@ describe('推論するファイルの読み方', () => {
     expect(
       await screen.findByText(
         '学習のときと同じ読み方で 30 行を読めました。ただし、モデルが使う列がそろっているかは、推論のときに分かります。',
-        undefined,
-        { timeout: 5000 },
       ),
     ).toBeInTheDocument()
     expect(screen.queryByText(/読めます/)).not.toBeInTheDocument()
-    await waitFor(() => expect(onOptions).toHaveBeenLastCalledWith(undefined, true), {
-      timeout: 5000,
-    })
+    await waitFor(() => expect(onOptions).toHaveBeenLastCalledWith(undefined, true))
   }, 15_000)
 })
