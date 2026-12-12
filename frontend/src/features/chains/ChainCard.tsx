@@ -179,7 +179,8 @@ export function ChainCard({ result, chain }: { result: Result; chain: ResultChai
               {answers.map((answer) => (
                 <tr key={answer.row} className="border-t border-line">
                   <td className="px-3 py-1 whitespace-nowrap">{answerLabel(answer)}</td>
-                  <td className="px-3 py-1 whitespace-nowrap">
+                  {/* 答えは「傘を持っていかない」が 1 行に収まる幅を下限にし, 長い答えだけを折り返す */}
+                  <td className="min-w-40 px-3 py-1">
                     {answer.answer ?? (
                       <span className="text-ink-2">
                         予測なし

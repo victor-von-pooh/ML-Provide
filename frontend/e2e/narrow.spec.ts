@@ -51,11 +51,11 @@ test('狭い画面では左の欄を畳んで本文を幅いっぱいに使い, 
   await expect(menu).toBeHidden()
 })
 
-test('狭い画面でも段をつないだ結果の一覧は答えの列が潰れず、枠の中で横にスクロールする', async ({
+test('狭い画面でも段をつないだ結果の一覧は答えの列が潰れず, 枠の中で横にスクロールする', async ({
   page,
 }) => {
-  // e2e/make_chain_result.py が作った結果を, 推論の結果の保存場所に写して開く
-  // (他のテストの結果の一覧を変えないよう, 終わったら消す)
+  // e2e/make_chain_result.py が作った結果を, 推論の結果を置く場所にコピーして開く
+  // (他のテストが見る結果の一覧を変えないよう, 終わったら消す)
   const work = path.resolve(import.meta.dirname, '.work')
   const id = fs.readdirSync(path.join(work, 'chain-result'))[0]
   const place = path.join(work, 'home', 'results', id)
@@ -66,7 +66,7 @@ test('狭い画面でも段をつないだ結果の一覧は答えの列が潰�
       .getByRole('table')
       .filter({ has: page.getByRole('columnheader', { name: '実際' }) })
     await expect(table).toBeVisible({ timeout: 30_000 })
-    // 答えは 1 行に収まり, 日付の行と同じ高さになる (折り返すと縦に並んで行が高くなる)
+    // 答えの列は「傘を持っていかない」が 1 行に収まる幅になり, 行が高くならない
     const row = table.locator('tbody tr').first()
     const date = await row.locator('td').nth(0).boundingBox()
     const answer = await row.locator('td').nth(1).boundingBox()
@@ -78,6 +78,11 @@ test('狭い画面でも段をつないだ結果の一覧は答えの列が潰�
     expect(sizes[0]).toBeGreaterThan(sizes[1])
     const pageWidth = await page.evaluate(() => document.documentElement.scrollWidth)
     expect(pageWidth).toBeLessThanOrEqual(390)
+    // 広い画面では全ての列が枠に収まり, 横にスクロールしない
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await expect
+      .poll(() => frame.evaluate((element) => element.scrollWidth <= element.clientWidth))
+      .toBe(true)
   } finally {
     fs.rmSync(place, { recursive: true, force: true })
   }
