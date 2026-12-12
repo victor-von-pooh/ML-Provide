@@ -1,7 +1,7 @@
 import type { Result } from '../api/types'
 import { laterText } from './ahead'
 import { partHeading } from './chain'
-import { actionCellText } from './conclusion'
+import { actionCellText, labelText } from './conclusion'
 
 // 画面に出す日本語の名前 (設計の「画面に出す名前」). 変えるのは画面の表示だけで, 列のキー, CSV の列名,
 // API の値は変えない
@@ -117,9 +117,11 @@ export function classPhrases(
 }
 
 /**
- * 予測と判断の表の「予測」と「判断」の値に, クラスの言い方を括弧で添える.
+ * 予測と判断の表の「予測」「判断」「実際」の値に, クラスの言い方を括弧で添える.
  * 例えば「1 (傘を持っていく必要がある)」. 0 と 1 だけでは, どちらがどの意味かを問題の設定に
- * 戻って思い出すことになるため. 値を前に残すのは CSV と見比べられるようにするため
+ * 戻って思い出すことになるため. 値を前に残すのは CSV と見比べられるようにするため.
+ * 実際の値は型が決まっていないので, 答え合わせ (backend の label_text) と同じく labelText で
+ * 1 と 1.0 と "1.0" を「1」に, 真偽の値を「True」「False」にそろえてから引く
  *
  * @param value - セルの値
  * @param phrases - classPhrases の対応 (null なら添えない)
@@ -130,7 +132,7 @@ export function classCellText(
   phrases: Record<string, string> | null,
 ): string | null {
   if (!phrases || value === null || value === undefined) return null
-  const label = String(value).trim()
+  const label = labelText(typeof value === 'string' ? value.trim() : value)
   const phrase = phrases[label]
   return phrase ? `${label} (${phrase})` : null
 }

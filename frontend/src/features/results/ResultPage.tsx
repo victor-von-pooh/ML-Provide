@@ -135,6 +135,9 @@ function withUnit(value: number | null | undefined, unit: string): string {
 // 表の 1 ページの行の数
 const PAGE = 50
 
+// 予測と判断の表で, クラスの値に言い方を添える列 (予測と判断. 答え合わせの実際は ahead がある結果だけ)
+const CLASS_COLUMNS = new Set(['prediction', 'decision'])
+
 // 種類ごとの確率の列 (p:<種類>) を表に出す数の上限 (多ければ CSV だけ. ImageNet は 1000)
 const MAX_PROBABILITY_COLUMNS = 20
 
@@ -400,10 +403,12 @@ function RowsTable({
   // 行動の列は, 問題の言葉があれば行動の言い方で出す
   const actionText = (value: unknown) =>
     actionCellText(value, result.decision?.decision.type, result.problem_terms)
-  // 予測と判断の列は, クラスの言い方があれば値の後ろに添える (「1 (傘を持っていく必要がある)」)
+  // 予測, 判断, 実際の列は, クラスの言い方があれば値の後ろに添える (「1 (傘を持っていく必要がある)」).
+  // 予測と実際を見比べるので, 実際の列も同じ言い方にする. 実際の列はアプリが足したとき (結果に
+  // ahead がある) だけ添える (input_columns の無い古い結果で, 使う人の actual の列に添えないため)
   const phrases = groups ? classPhrases(result) : null
   const classText = (name: string, value: unknown) =>
-    (name === 'prediction' || name === 'decision') && !inputs.has(name)
+    (CLASS_COLUMNS.has(name) || (name === 'actual' && !!result.ahead)) && !inputs.has(name)
       ? classCellText(value, phrases)
       : null
   // 意思決定のある結果の「予測」「判断」「行動」の違い (行ごとに食い違って見えるため)

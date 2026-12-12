@@ -210,12 +210,14 @@ export function countWords(
 }
 
 /**
- * 正解のクラスの文字 (backend の checks.py の label_text と同じく, 1 と 1.0 と "1.0" を「1」にそろえる)
+ * 正解のクラスの文字 (backend の checks.py の label_text と同じく, 1 と 1.0 と "1.0" を「1」にそろえる.
+ * 真偽の値は backend の str(True) と同じく「True」「False」にする)
  *
  * @param value - 陽性のクラス
  * @returns 文字
  */
 export function labelText(value: unknown): string {
+  if (typeof value === 'boolean') return value ? 'True' : 'False'
   if (typeof value === 'number' && Number.isInteger(value)) return String(Math.trunc(value))
   if (typeof value === 'string' && /^-?[0-9]+\.0+$/.test(value.trim()))
     return String(Number.parseInt(value.trim(), 10))

@@ -394,6 +394,19 @@ describe('予測と判断の値に添える言葉 (classCellText)', () => {
     expect(classCellText(1, phrases)).toBe('1 (傘を持っていく必要がある)')
   })
 
+  it('答え合わせと同じく、文字の "1.0" と数の 1.0 を 1 として引く', () => {
+    expect(classCellText('1.0', phrases)).toBe('1 (傘を持っていく必要がある)')
+    expect(classCellText(' 0.0 ', phrases)).toBe('0 (傘を持っていく必要が無い)')
+    expect(classCellText(1.0, phrases)).toBe('1 (傘を持っていく必要がある)')
+  })
+
+  it('真偽の値は、backend と同じく True と False として引く', () => {
+    const named = { False: '傘を持っていく必要が無い', True: '傘を持っていく必要がある' }
+    expect(classCellText(true, named)).toBe('True (傘を持っていく必要がある)')
+    expect(classCellText(false, named)).toBe('False (傘を持っていく必要が無い)')
+    expect(classCellText('True', named)).toBe('True (傘を持っていく必要がある)')
+  })
+
   it('予測しなかった行と言い方の無い値は、添えずにそのまま出す', () => {
     expect(classCellText('予測なし', phrases)).toBeNull()
     expect(classCellText(null, phrases)).toBeNull()

@@ -355,6 +355,9 @@ describe('正解の列と比べた行動の数の文を, backend と共通の表
     expect(labelText('1.0')).toBe('1')
     expect(labelText('1.5')).toBe('1.5')
     expect(labelText('関係する')).toBe('関係する')
+    // 真偽の値は backend の str(True) と同じ
+    expect(labelText(true)).toBe('True')
+    expect(labelText(false)).toBe('False')
   })
 })
 
