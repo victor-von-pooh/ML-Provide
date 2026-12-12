@@ -6,6 +6,7 @@
 設計は docs/DESIGN.md の「結論の型と最新の答え」
 """
 import logging
+import math
 from pathlib import Path
 from typing import Any, Optional, cast
 
@@ -18,6 +19,9 @@ from ml_provide.briefs import (
     decision_headline,
     latest_brief,
     mapping,
+    plain_total,
+    rows_unit,
+    short_text,
 )
 from ml_provide.chains import CHAIN_DIR, action_text, read_table
 
@@ -28,6 +32,9 @@ MAX_LATEST = 50
 
 # 時刻の文字の, 0 時ちょうどの時刻の部分 (日付だけを書くため)
 MIDNIGHT = (" 00:00:00", "T00:00:00")
+
+# 正解の列が複数の推論パッケージの, 列ごとの予測の列の頭
+PREDICTION_OF = "prediction:"
 
 
 def scope_of(problem: Any) -> Optional[dict[str, Any]]:
@@ -217,6 +224,30 @@ def basis_text(
     return text
 
 
+def added_text(meta: dict[str, Any], unit: str) -> str:
+    """
+    推論のときに足した先の行の数を, 件数の後ろに添える文を返す関数
+
+    Parameters
+    ----------
+    meta: dict[str, Any]
+        result.yaml の中身 (ahead の added を読む)
+    unit: str
+        数える単位
+
+    Returns
+    ----------
+    text: str
+        「 (先の日の答えのために足した 1 日を含む) 」(足していなければ空)
+    """
+    added = mapping(meta.get("ahead")).get("added")
+    if not isinstance(added, int) or isinstance(added, bool) or added < 1:
+        return ""
+    text = f" (先の日の答えのために足した {count_text(added)} {unit}を含む) "
+
+    return text
+
+
 def row_answer(
     frame: pd.DataFrame, row: int, meta: dict[str, Any]
 ) -> tuple[Optional[str], bool]:
@@ -249,15 +280,80 @@ def row_answer(
             kind == "quantity" and answer not in (None, "足さない")
         )
         return answer, acting
+    # 量の予測は結論の 1 文と同じ有効数字 4 桁. 正解の列が複数なら, 列ごと
+    # の予測を「temp_mean 12.67、humidity 68.86」の形に並べる (ML-Inference
+    # は値の区分 bands を最初の列にだけ当てるので, 判断の列より先に見る)
+    amount = meta.get("task") in ("regression", "forecasting")
+    columns = multi_columns(frame)
+    if columns:
+        said = [
+            f"{name[len(PREDICTION_OF):]} {text}" for name in columns
+            if (text := value_of(frame[name].iloc[row], amount)) is not None
+        ]
+        return ("、".join(said) if said else None), False
     value = ""
     if "decision" in frame.columns:
         value = str(frame["decision"].iloc[row]).strip()
-    if not value or value.lower() == "nan":
-        value = str(frame["prediction"].iloc[row]).strip()
-    if not value or value.lower() == "nan":
+    if value and value.lower() != "nan":
+        return value, False
+    if "prediction" not in frame.columns:
         return None, False
+    answer = value_of(frame["prediction"].iloc[row], amount)
 
-    return value, False
+    return answer, False
+
+
+def multi_columns(frame: pd.DataFrame) -> list[str]:
+    """
+    正解の列が複数の推論パッケージの, 列ごとの予測の列を返す関数
+
+    Parameters
+    ----------
+    frame: pd.DataFrame
+        予測の表
+
+    Returns
+    ----------
+    columns: list[str]
+        prediction:<列> の列 (2 つ以上のときだけ. 1 つ以下なら空)
+    """
+    columns = [str(name) for name in frame.columns
+               if str(name).startswith(PREDICTION_OF)]
+
+    return columns if len(columns) > 1 else []
+
+
+def value_of(value: Any, amount: bool) -> Optional[str]:
+    """
+    予測の 1 つの値を, 結論の文に書く文字にする関数
+
+    Parameters
+    ----------
+    value: Any
+        予測の値
+    amount: bool
+        量の予測か (量なら有効数字 4 桁に丸める. クラスの名前は丸めない)
+
+    Returns
+    ----------
+    text: Optional[str]
+        書いた値 (空か欠損と, 量の無限大は None)
+    """
+    if value is None or (not isinstance(value, str) and pd.isna(value)):
+        return None
+    text = str(value).strip()
+    if text.lower() in ("", "nan", "none", "<na>", "nat"):
+        return None
+    if amount:
+        try:
+            number = float(text)
+        except ValueError:
+            return text
+        if not math.isfinite(number):
+            return None
+        text = short_text(number)
+
+    return text
 
 
 def latest_from(
@@ -323,8 +419,7 @@ def latest_from(
             "answer": said,
         })
     newest_time = time_text(times.iloc[rows[int(parsed[rows].argmax())]])
-    unit = str(mapping(meta.get("problem_terms")).get("unit") or "").strip()
-    unit = unit or "件"
+    unit = rows_unit(meta)
     total = count_text(int(usable.sum()))
     answer: Optional[str] = None
     if len(found) == 1:
@@ -336,9 +431,14 @@ def latest_from(
             # (量を足す答えは数から始まるので空ける)
             f"{newest_time} は{' ' if answer[:1].isdigit() else ''}{answer}"
             if decided
+            # (列ごとの予測を並べた答えは, 括弧で囲まない)
+            else f"{newest_time} の答えは {answer}" if multi_columns(frame)
             else f"{newest_time} の答えは「{answer}」"
         )
-        note = f"推論した {total} {unit}のうち、最も新しい{unit}の答え。"
+        note = (
+            f"推論した {total} {unit}{added_text(meta, unit)}のうち、"
+            f"最も新しい{unit}の答え。"
+        )
         basis = basis_text(meta, frame, rows[0])
         if basis:
             note = f"{basis}{note}"
@@ -355,7 +455,8 @@ def latest_from(
             else f"{newest_time} の {count_text(len(found))} 件の答えを出した"
         )
         note = (
-            f"推論した行のうち、{'、'.join(series)} ごとに最も新しい行の答え"
+            f"推論した行{added_text(meta, '行')}のうち、{'、'.join(series)} "
+            "ごとに最も新しい行の答え"
             f" ({count_text(len(found))} 件)。"
         )
     latest = {
@@ -424,4 +525,4 @@ def result_brief(
     if brief is None:
         return None
 
-    return latest_brief(brief, latest_of(place, meta))
+    return latest_brief(brief, latest_of(place, meta), plain_total(meta))

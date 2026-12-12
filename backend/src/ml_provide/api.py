@@ -20,7 +20,13 @@ from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field, StrictInt
 from starlette.concurrency import run_in_threadpool
 
-from ml_provide.aheads import ahead_rule, ahead_tally, with_actual
+from ml_provide.aheads import (
+    ahead_rule,
+    ahead_tally,
+    newest_basis,
+    with_actual,
+    with_lag,
+)
 from ml_provide.briefs import (
     ahead_of,
     aligned_brief,
@@ -1541,6 +1547,11 @@ def predict(
     else:
         raise HTTPException(400, "推論するファイルか文を指定してください。")
 
+    # 手元の値で出せる一番先の答えまで出すため, 先の行を足して推論する
+    # (段をつないだ推論と同じ判定. 何段も先の予測とは一緒に使えない)
+    lag, _ = newest_basis([(bundle, [])])
+    extend = bool(lag) and not body.forecast
+
     # 推論と結論 (1 つずつ)
     with PREDICT_LOCK:
         try:
@@ -1553,7 +1564,8 @@ def predict(
                 extra = {"k": decision["k"]}
             result = ml_inference.infer(
                 bundle, source, rules=rules, options=body.options,
-                forecast=body.forecast, decision=decision, **extra
+                forecast=body.forecast, decision=decision, extend=extend,
+                **extra
             )
             ranking = ranking_meta(bundle, result, ranked) if ranked else None
         except Exception as error:
@@ -1786,10 +1798,16 @@ def save_result(
     # 結果は, 何期先を当てる段のずらし方を extra で受け取る)
     extra = dict(extra or {})
     target = str(bundle.dataset.info.get("target"))
-    rule = extra.pop("ahead", None) if "chain" in extra else (
-        ahead_rule(bundle) if result.get("horizon") and not forecast
-        else None
-    )
+    if "chain" in extra:
+        rule = extra.pop("ahead", None)
+    else:
+        # (単独の結果も, 段が 1 つだけの推論とみなして, 段をつないだ推論と
+        # 同じように何期前かを数える)
+        rule = with_lag(
+            ahead_rule(bundle) if result.get("horizon") and not forecast
+            else None, *newest_basis([(bundle, [])]),
+            int(result.get("added_rows") or 0)
+        )
     # (比べる列と, 比べない他の正解の列を画面の文のために残す)
     if rule is not None:
         targets = bundle.dataset.info.get("targets") or []
@@ -1836,6 +1854,12 @@ def save_result(
         role=bundle.role, output_form=bundle.form,
         column_output=bundle.column_output,
         target_info=ml_inference.target_of(bundle),
+        # (正解の列の並び. 複数なら要約の平均は最初の列だけの値. 正解の列
+        # の無い推論パッケージは空)
+        targets=[str(name) for name in (
+            bundle.dataset.info.get("targets")
+            or [bundle.dataset.info.get("target")]
+        ) if name is not None],
         origin_note=ml_inference.origin_sentence(
             ml_inference.target_of(bundle)
         ),

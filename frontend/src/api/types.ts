@@ -1169,6 +1169,12 @@ export interface AheadRule {
   target?: string | null
   /** 比べない他の正解の列 */
   others?: string[]
+  /** 答えを何期前までの値から出したか (数えられなければ null) */
+  lag?: number | null
+  /** lag の 1 期の間隔 (例: 1D) */
+  lag_freq?: string | null
+  /** 推論のときに足した先の行の数 */
+  added?: number
 }
 
 /** 先の日の答え合わせの数 */

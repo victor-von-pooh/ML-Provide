@@ -6,7 +6,7 @@ import type { Bundle, Result, Rows } from '../../api/types'
 import { ResultPage } from './ResultPage'
 
 // 降水量と気温をまとめて予測した結果 (prediction は最初の列)
-const shown = {
+const base = {
   id: 'r1',
   bundle: { name: '3 日後の天気', path: '/bundles/weather' },
   bundle_id: 'w1',
@@ -24,6 +24,7 @@ const shown = {
   column_output: true,
   columns: ['日付', 'status', 'prediction', 'prediction:降水量', 'prediction:平均気温'],
 } as unknown as Result
+let shown: Result = base
 
 const rows: Rows = {
   total: 1,
@@ -71,7 +72,64 @@ vi.mock('../../api/client', async () =>
   }),
 )
 
+function renderPage() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={['/results/r1']}>
+        <Routes>
+          <Route path="/results/:id" element={<ResultPage />} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+}
+
 describe('正解の列が複数の推論パッケージの結果', () => {
+  beforeEach(() => {
+    shown = base
+  })
+
+  it('先の行を足した結果は、件数に足した行が入ることを添える', async () => {
+    shown = {
+      ...base,
+      ahead: { horizon: 3, part: null, time: '日付', added: 1 },
+    } as unknown as Result
+    renderPage()
+    expect(
+      await screen.findByText(
+        'このうち 1 件は、先の日の答えのために足した行。列ごとの予測は「詳しく」の表にある。',
+      ),
+    ).toBeInTheDocument()
+  })
+
+  it('結論の型が最新の答えなら、列ごとの予測を並べた最新の答えを結論にする', async () => {
+    const latest = {
+      time: '2026-01-04',
+      answer: '降水量 1.5、平均気温 7.2',
+      text: '2026-01-04 の答えは 降水量 1.5、平均気温 7.2',
+      note: '2025-12-31 までの値から出した答え。推論した 1 件のうち、最も新しい件の答え。',
+      rows: [],
+    }
+    shown = {
+      ...base,
+      brief: {
+        decided: `${latest.text}。`,
+        verdict: 'unknown',
+        reason: '確認できません。',
+        next: '',
+        points: [],
+        headline: latest.text,
+        headline_note: latest.note,
+        latest,
+      },
+    } as unknown as Result
+    renderPage()
+    expect(await screen.findByText(latest.text)).toBeInTheDocument()
+    expect(screen.getByText(latest.note)).toBeInTheDocument()
+    expect(screen.queryByText(/件で、降水量、平均気温を予測した/)).not.toBeInTheDocument()
+  })
+
   it('決め直しと理由の操作を隠し、使えない理由を 1 文で出す', async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     render(

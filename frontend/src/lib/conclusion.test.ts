@@ -45,6 +45,14 @@ describe('結論の 1 文と前提', () => {
     } as unknown as DecisionResult
     expect(conclusionSentence(quantity, null)).toBe('48 件のうち 40 件に量を足す。')
     expect(conclusionNote(quantity)).toBe('足す量は合わせて 1,235。')
+    // 推論のときに先の行を足したら、件数に入ることを後ろに添える
+    expect(conclusionNote(quantity, null, false, null, 1)).toBe(
+      '足す量は合わせて 1,235。このうち 1 件は、先の日の答えのために足した行。',
+    )
+    // 試している間に補足が無くても、足した行の文は出す
+    expect(conclusionNote(triage, null, true, null, 2)).toBe(
+      'このうち 2 件は、先の日の答えのために足した行。',
+    )
   })
 
   it('振り分けの補足は見込みの損とその内訳で, 上限の無い前提は「上限なし」', () => {

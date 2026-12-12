@@ -1,0 +1,174 @@
+from pathlib import Path
+from typing import Any
+
+import pandas as pd
+
+from ml_provide.briefs import brief_of, latest_brief, plain_total
+from ml_provide.latest import latest_from, row_answer, value_of
+
+# 3 日先の気温, 湿度, 気圧をまとめて当てた予測の表 (最後の 12/10 は先の
+# 日の答えのために足した行)
+MULTI = pd.DataFrame({
+    "date": ["2026-12-08", "2026-12-09", "2026-12-10"],
+    "status": ["ok", "ok", "ok"],
+    "prediction": [14.1, 14.874171263836843, 12.665468943280757],
+    "prediction:temp_mean": [14.1, 14.874171263836843, 12.665468943280757],
+    "prediction:humidity": [70.0, 68.64056074224533, 68.86286116141588],
+    "prediction:pressure": [1012.0, 1011.65298849926, 1013.3292153997497],
+    "target_time": ["2026-12-11", "2026-12-12", "2026-12-13"],
+})
+
+# 最新の答えを結論にする, 時系列の予測の結果
+META: dict[str, Any] = {
+    "task": "forecasting", "column_output": True,
+    "conclusion_scope": {"scope": "latest", "time_column": "date"},
+    "ahead": {"horizon": 3, "part": None, "time": "date", "freq": "1D",
+              "target": "temp_mean", "others": ["humidity", "pressure"],
+              "lag": 1, "lag_freq": "1D", "added": 1},
+    "problem_terms": {"unit": "日"},
+    "summary": {"rows": 3, "predicted": 3, "skipped": 0, "decisions": [],
+                "values": {"mean": 13.88, "min": 12.67, "max": 14.87}},
+    "targets": ["temp_mean", "humidity", "pressure"],
+}
+
+
+def test_multi_latest(tmp_path: Path) -> None:
+    """
+    正解の列が複数の結果でも, 最新の答えを列ごとの予測を並べた文にし,
+    何日までの値かと, 足した行が件数に入ることを書くことを確かめる関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    latest = latest_from(tmp_path, META, MULTI)
+    assert latest is not None
+    assert latest["text"] == (
+        "2026-12-13 の答えは temp_mean 12.67、humidity 68.86、pressure 1,013"
+    )
+    assert latest["note"] == (
+        "2026-12-09 までの値から出した答え。推論した 3 日 (先の日の答えの"
+        "ために足した 1 日を含む) のうち、最も新しい日の答え。"
+    )
+
+
+def test_row_answer_rounds() -> None:
+    """
+    量の答えは有効数字 4 桁に丸め, クラスの名前は丸めないことを確かめる
+    関数
+
+    Returns
+    ----------
+    None
+    """
+    frame = pd.DataFrame({"prediction": [12.665468943280757, 12345.0]})
+    amount = {"task": "regression"}
+    assert row_answer(frame, 0, amount) == ("12.67", False)
+    assert row_answer(frame, 1, amount) == ("12,345", False)
+    # (数のクラスの名前は, 分類なのでそのまま)
+    labels = pd.DataFrame({"prediction": ["12345"]})
+    assert row_answer(labels, 0, {"task": "classification"}) == (
+        "12345", False
+    )
+    # 区分 (bands) は最初の列にだけ当たるので, 正解の列が複数なら判断の列
+    # より列ごとの予測を答えにする
+    banded = MULTI.assign(decision=["暖かい", "暖かい", "寒い"])
+    assert row_answer(banded, 2, {"task": "forecasting"}) == (
+        "temp_mean 12.67、humidity 68.86、pressure 1,013", False
+    )
+    # 空と無限大は答えにしない
+    for empty in (None, float("nan"), pd.NA, "None", "<NA>", " "):
+        assert value_of(empty, True) is None
+    assert value_of(float("inf"), True) is None
+    assert value_of("-inf", True) is None
+    # 列ごとの予測が空の列は並べない
+    blank = MULTI.copy()
+    blank.loc[2, "prediction:humidity"] = None
+    assert row_answer(blank, 2, {"task": "forecasting"}) == (
+        "temp_mean 12.67、pressure 1,013", False
+    )
+
+
+def test_plain_total() -> None:
+    """
+    最新の答えの結果で箇条の先頭に回す集計を常体にし, 正解の列が複数なら
+    平均を書かないことを確かめる関数
+
+    Returns
+    ----------
+    None
+    """
+    assert plain_total(META) == "3 日の先の値を予測した。"
+    single = {**META, "targets": ["temp_mean"],
+              "ahead": {**META["ahead"], "others": []}}
+    assert plain_total(single) == "3 日の先の値を予測した (平均 13.88)。"
+    assert plain_total({**single, "decision": {"summary": {}}}) is None
+    # 数え方が問題の言葉に無ければ, 最新の答えの補足と同じく行で数える
+    bare = {**single, "problem_terms": None}
+    assert plain_total(bare) == "3 行の先の値を予測した (平均 13.88)。"
+    labels = {
+        **bare, "task": "classification",
+        "summary": {"predicted": 3, "decisions": [
+            {"decision": "要る", "count": 2}, {"decision": "保留", "count": 1},
+        ]},
+    }
+    assert plain_total(labels) == (
+        "3 行のうち 2 行を「要る」と判断した。保留の 1 行は accuracy に数えない。"
+    )
+
+    # 箇条の先頭は常体の集計 (decided は API のまま)
+    brief = {"decided": "3 行の値を予測しました。", "points": ["a"]}
+    latest = {"text": "x", "note": "y"}
+    found = latest_brief(brief, latest, plain_total(META))
+    assert found["points"] == ["推論した全体では、3 日の先の値を予測した。", "a"]
+    assert latest_brief(brief, latest)["points"][0] == (
+        "推論した全体では、3 行の値を予測しました。"
+    )
+
+
+def test_headline_note_added() -> None:
+    """
+    先の行を足した結果は, 結論の補足に件数に足した行が入ることを書くこと
+    を確かめる関数
+
+    Returns
+    ----------
+    None
+    """
+    meta = {**META, "conclusion_scope": None, "check": None,
+            "ahead_tally": None}
+    brief = brief_of(meta)
+    assert brief is not None
+    assert str(brief["headline_note"]).endswith(
+        "このうち 1 件は、先の日の答えのために足した行。"
+    )
+    # 足していなければ添えない
+    plain = brief_of({**meta, "ahead": {**META["ahead"], "added": 0}})
+    assert plain is not None
+    assert "足した行" not in str(plain["headline_note"])
+
+
+def test_latest_unit_rows(tmp_path: Path) -> None:
+    """
+    問題の言葉に数え方が無ければ, 行で数えることを確かめる関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    latest = latest_from(tmp_path, {**META, "problem_terms": None}, MULTI)
+    assert latest is not None
+    assert latest["note"].endswith(
+        "推論した 3 行 (先の日の答えのために足した 1 行を含む) のうち、"
+        "最も新しい行の答え。"
+    )
