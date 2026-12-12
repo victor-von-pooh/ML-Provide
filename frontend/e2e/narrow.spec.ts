@@ -3,14 +3,14 @@ import { expect, test } from '@playwright/test'
 // md (768px) より狭い画面. 左の欄を隠し, 上部のバーの移動のメニューで移る
 test.use({ viewport: { width: 390, height: 844 } })
 
-test('狭い画面では左の欄を畳み, 本文を幅いっぱいに使って移動のメニューで移れる', async ({
+test('狭い画面では左の欄を畳んで本文を幅いっぱいに使い, 移動のメニューで移れる', async ({
   page,
 }) => {
   await page.goto('/')
   await expect(page.getByRole('heading', { level: 1, name: '推論' })).toBeVisible()
   // 左の欄は隠れ, 移動の navigation は閉じたメニューの中なので見えない
   await expect(page.getByRole('navigation', { name: '移動' })).toBeHidden()
-  // 本文は画面の幅をほぼ全て使う (左の欄を出したままだと 166px しか残らない)
+  // 本文は画面の幅をほぼ全て使う (左の欄を出したままだと main は 166px で, 余白を除くと 100px ほどしか残らない)
   const main = await page.getByRole('main').boundingBox()
   expect(main?.width).toBeGreaterThanOrEqual(380)
 
