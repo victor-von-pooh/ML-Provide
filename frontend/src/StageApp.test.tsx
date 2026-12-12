@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { Bundle, Description, ExperimentList, ProblemState, StageProgress } from './api/types'
+import { findAddWay } from './test/addWays'
 import { ThemeProvider } from './lib/theme'
 import { useTheme } from './lib/themeContext'
 import { StageApp, type StageAppProps } from './StageApp'
@@ -304,7 +305,7 @@ describe('StageApp', () => {
     await screen.findByText('推論パッケージがありません')
     expect(greens(empty.container)).toEqual(['学習の結果から作る'])
     // ダイアログを開いている間は, 画面の側の緑を外し, ダイアログの緑だけにする
-    fireEvent.click(screen.getByRole('button', { name: '既製のモデルから作る' }))
+    fireEvent.click(await findAddWay('既製のモデルから作る'))
     expect(greens(empty.container)).toEqual(['作って登録'])
     empty.unmount()
     // 推論パッケージがあれば, 次は行を選ぶことなので緑のボタンは無い
@@ -312,24 +313,49 @@ describe('StageApp', () => {
     const listed = renderStage()
     await screen.findByRole('link', { name: '解約の予測' })
     expect(greens(listed.container)).toEqual([])
-    expect(screen.getByRole('button', { name: '学習の結果から作る' })).toBeEnabled()
+    expect(await findAddWay('学習の結果から作る')).toBeEnabled()
   })
 
-  it('一覧は、要点、ボタン、詳しく、右の補足の順に並べ、状態をラベルで見せる', async () => {
+  it('一覧は、要点、足すボタン、右の補足の順に並べ、状態をラベルで見せる', async () => {
     stubApi(null, [BUNDLE, { ...BUNDLE, id: 'b2', name: '壊れた物', ok: false, error: '壊れた' }])
     renderStage()
     expect(await screen.findByText('登録した推論パッケージは 2 個。')).toBeInTheDocument()
     expect(screen.getByText('読めないものがある')).toBeInTheDocument()
     expect(screen.getByText('読めない')).toBeInTheDocument()
-    const add = screen.getByRole('group', { name: '推論パッケージを足す' })
-    const more = screen.getByRole('region', { name: '詳しく' })
-    const table = screen.getByRole('table', { name: '登録した推論パッケージ' })
-    expect(table.compareDocumentPosition(add) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(add.compareDocumentPosition(more) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    // 足し方は詳しくに畳む (閉じた状態)
-    const item = within(more).getByText('推論パッケージの足し方').closest('details')
-    expect(item).not.toHaveAttribute('open')
+    const list = screen.getByRole('list', { name: '登録した推論パッケージ' })
+    const add = screen.getByRole('button', { name: '推論パッケージを足す' })
+    expect(list.compareDocumentPosition(add) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    // 足すボタンは 1 つで, 押すと 5 つの足し方をそれぞれの説明と並べる
+    expect(add).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(add)
+    expect(add).toHaveAttribute('aria-expanded', 'true')
+    const ways = within(screen.getByRole('list', { name: '推論パッケージの足し方' })).getAllByRole(
+      'button',
+    )
+    expect(ways.map((way) => way.textContent)).toEqual([
+      '実験の一覧から登録',
+      '場所で登録',
+      '学習の結果から作る',
+      '既製のモデルから作る',
+      '見本の推論パッケージを入れる',
+    ])
+    for (const way of ways) expect(way).toHaveAccessibleDescription(/。$/)
+    // もう一度押すと閉じる
+    fireEvent.click(add)
+    expect(screen.queryByRole('list', { name: '推論パッケージの足し方' })).toBeNull()
     expect(screen.getByRole('complementary', { name: 'この画面の補足' })).toBeInTheDocument()
+  })
+
+  it('選んだ問題の推論パッケージが無ければ、ほかの問題の分があっても足し方を開き、作るボタンを緑にする', async () => {
+    stubApi(null, [BUNDLE], { state: 'skip', summary: '', back: null })
+    const { container } = renderStage({ project: 'aaaa', onStageChange: vi.fn() })
+    await screen.findByText(/選んだ問題の推論パッケージはまだ無い/)
+    expect(screen.getByRole('button', { name: '推論パッケージを足す' })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    )
+    const green = Array.from(container.querySelectorAll('button.bg-primary-bg'))
+    expect(green.map((button) => button.textContent)).toEqual(['学習の結果から作る'])
   })
 
   it('進捗が学習の足りない状態でなければ、応答を読み終えても出さない', async () => {
@@ -366,7 +392,7 @@ describe('StageApp', () => {
     renderStage({ project: 'aaaa', onStageChange: vi.fn() })
     expect(await screen.findByText(/学習・評価の段階で学習する/)).toBeInTheDocument()
     progress = { state: 'none', summary: '', back: null }
-    fireEvent.click(screen.getByRole('button', { name: '見本の推論パッケージを入れる' }))
+    fireEvent.click(await findAddWay('見本の推論パッケージを入れる'))
     await waitFor(() =>
       expect(screen.queryByText(/学習・評価の段階で学習する/)).not.toBeInTheDocument(),
     )
@@ -429,14 +455,14 @@ describe('StageApp', () => {
     const root = container.querySelector('[data-stage-root]')
     expect(root).not.toBeNull()
     expect(root).toContainElement(screen.getByRole('navigation', { name: '移動' }))
-    fireEvent.click(screen.getByRole('button', { name: '実験の一覧から登録' }))
+    fireEvent.click(await findAddWay('実験の一覧から登録'))
     expect(root).toContainElement(await screen.findByRole('dialog'))
   })
 
   it('project を渡すと、実験の一覧をその問題の設定の実験に絞り、外せる', async () => {
     const fetchMock = stubApi()
     renderStage({ project: 'aaaa' })
-    fireEvent.click(await screen.findByRole('button', { name: '実験の一覧から登録' }))
+    fireEvent.click(await findAddWay('実験の一覧から登録'))
     const dialog = await screen.findByRole('dialog')
     expect(await within(dialog).findByText('run/1')).toBeInTheDocument()
     expect(within(dialog).queryByText('run/2')).not.toBeInTheDocument()
@@ -450,7 +476,7 @@ describe('StageApp', () => {
   it('赤の実験は判定と「承知の上で登録する」を出し、黄の実験は注意の見出しと数の文を添える', async () => {
     const fetchMock = stubApi()
     renderStage()
-    fireEvent.click(await screen.findByRole('button', { name: '実験の一覧から登録' }))
+    fireEvent.click(await findAddWay('実験の一覧から登録'))
     const dialog = await screen.findByRole('dialog')
     const table = await within(dialog).findByRole('table')
     // 赤: 見出しと数の文と偶然の見込み. 「登録」の代わりに承知の上で登録する
@@ -484,7 +510,7 @@ describe('StageApp', () => {
   it('project が null なら実験の一覧を絞らず、絞りの欄も出さない', async () => {
     stubApi()
     renderStage()
-    fireEvent.click(await screen.findByRole('button', { name: '実験の一覧から登録' }))
+    fireEvent.click(await findAddWay('実験の一覧から登録'))
     const dialog = await screen.findByRole('dialog')
     expect(await within(dialog).findByText('run/1')).toBeInTheDocument()
     expect(within(dialog).getByText('run/2')).toBeInTheDocument()
@@ -584,7 +610,7 @@ describe('StageApp', () => {
   it('推論パッケージを作る欄の下書きは、外されるときと project が替わるときに待たずに下書きに書く', async () => {
     stubApi()
     const view = renderStage({ project: 'aaaa' })
-    fireEvent.click(await screen.findByRole('button', { name: '学習の結果から作る' }))
+    fireEvent.click(await findAddWay('学習の結果から作る'))
     fireEvent.change(await screen.findByLabelText('名前'), { target: { value: '下書き' } })
     expect(window.localStorage.getItem('ml-provide:drafts')).toBeNull()
     // ML-Studio でプロジェクトを替えると, 待たずに書く
@@ -597,7 +623,7 @@ describe('StageApp', () => {
 
     // 次に開くと戻し, 捨てると空の欄にして下書きも消す
     renderStage()
-    fireEvent.click(await screen.findByRole('button', { name: '学習の結果から作る' }))
+    fireEvent.click(await findAddWay('学習の結果から作る'))
     expect(await screen.findByLabelText('名前')).toHaveValue('下書き 2')
     // 戻しただけでは書き直さない (下書きの時刻を保つ)
     const stored = window.localStorage.getItem('ml-provide:drafts')

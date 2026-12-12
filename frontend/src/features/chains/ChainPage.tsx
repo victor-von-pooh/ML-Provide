@@ -35,7 +35,7 @@ function PartCard({
       </label>
       {part.choices.length === 0 ? (
         <p className="text-sm text-warning-text">
-          登録した推論パッケージがありません。この段の学習の結果を「実験の一覧から登録」で登録してください。
+          登録した推論パッケージがありません。この段の学習の結果を、推論パッケージの一覧の「推論パッケージを足す」→「実験の一覧から登録」で登録してください。
         </p>
       ) : (
         <select
@@ -189,7 +189,7 @@ export function ChainPage() {
       {autoRegistered === true && (
         <p role="status" className="mb-4 text-sm text-ink-2">
           学習した最も新しい実験 (比べる相手を明らかに下回った実験を除く)
-          の推論パッケージを登録し、段の既定にした。他の実験を使うときは、推論パッケージの一覧の「実験の一覧から登録」で登録してから、段の欄で選ぶ。
+          の推論パッケージを登録し、段の既定にした。他の実験を使うときは、推論パッケージの一覧の「推論パッケージを足す」→「実験の一覧から登録」で登録してから、段の欄で選ぶ。
         </p>
       )}
       <ChainForm key={chain.data.id} chain={chain.data} />

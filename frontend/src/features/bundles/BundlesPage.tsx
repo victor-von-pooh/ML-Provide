@@ -1,7 +1,16 @@
 import { bundleNaming, monitorLabel } from '../../lib/headings'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { FlaskConical, FolderInput, ListChecks, Package, PackagePlus, Plus } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import {
+  ChevronDown,
+  ChevronUp,
+  FlaskConical,
+  FolderInput,
+  ListChecks,
+  Package,
+  PackagePlus,
+  Plus,
+} from 'lucide-react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 
 import { useApi } from '../../api/client'
@@ -24,7 +33,6 @@ import { FORM_LABELS, isColumnOutput, ROLE_LABELS } from '../../lib/outputs'
 import { classesText } from '../../lib/ready'
 import { STAGE_NAMES, useStage } from '../../lib/stage'
 import { ChainsCard } from '../chains/ChainsCard'
-import { MoreCard, MoreItem } from '../results/ClassSummary'
 import { CreateBundleDialog } from './CreateBundleDialog'
 import { ExperimentsDialog } from './ExperimentsDialog'
 import { ReadyBundleDialog } from './ReadyBundleDialog'
@@ -106,6 +114,7 @@ export function BundlesPage() {
   )
   const hidden = (bundles.data?.length ?? 0) - (shown?.length ?? 0)
   const unreadable = shown?.filter((bundle) => !bundle.ok).length ?? 0
+  const listId = useId()
   const register = useMutation({
     mutationFn: ({
       path,
@@ -220,12 +229,17 @@ export function BundlesPage() {
     })
   // 判定を読む間と登録の間は, 登録と作るダイアログを開かない
   const busy = judge.isPending || register.isPending || autoRegister.isPending
+  // 「推論パッケージを足す」のボタン (見本を入れた後に focus を移す先)
+  const addToggle = useRef<HTMLButtonElement>(null)
   const samples = useMutation({
     mutationFn: api.addSamples,
-    onSuccess: (added) => {
-      client.invalidateQueries({ queryKey: ['bundles'] })
+    onSuccess: async (added) => {
       client.invalidateQueries({ queryKey: ['progress'] })
       if (added.length > 0) onProgressChange()
+      await client.invalidateQueries({ queryKey: ['bundles'] })
+      // 空の一覧から入れると足し方が閉じ, 押したボタンが消えるので, 「推論パッケージを足す」へ
+      // focus を移す (body に落とさないため)
+      if (added.length > 0) addToggle.current?.focus()
     },
   })
   // 全て登録済みで何も足さなかった場合の通知
@@ -240,58 +254,118 @@ export function BundlesPage() {
       state: bundle.problem_note ? { problemNote: bundle.problem_note } : null,
     })
   }
-  // 次にすること 1 つだけを緑にする. 学習が足りなければ学習・評価の段階へ, 推論パッケージが
-  // 1 つも無ければ作る. 一覧に推論パッケージがあれば次は行を選ぶことなので, 緑のボタンは無い.
-  // ダイアログを開いている間は, ダイアログの側が緑を持つ
+  // 次にすること 1 つだけを緑にする. 学習が足りなければ学習・評価の段階へ, 一覧に出す推論
+  // パッケージ (問題を選んでいれば, その問題の分) が 1 つも無ければ作る. 一覧に推論パッケージが
+  // あれば次は行を選ぶことなので, 緑のボタンは無い. ダイアログを開いている間は, ダイアログの
+  // 側が緑を持つ
   const next: 'train' | 'create' | null =
     needsTrain && onStageChange !== undefined
       ? 'train'
-      : !needsTrain && bundles.data?.length === 0
+      : !needsTrain && shown?.length === 0
         ? 'create'
         : null
   const green = (step: 'train' | 'create') =>
     dialog === null && next === step ? 'primary' : 'secondary'
+  // 足し方の一覧は「推論パッケージを足す」で開く. 一覧に出す推論パッケージがあれば次は行を
+  // 選ぶことなので閉じておき, 1 つも無ければ足し方を選ぶことが次なので開いておく. 数えるのは
+  // 緑と同じく絞った後の数 (選んだ問題の推論パッケージが無ければ開く). ユーザーが開け閉め
+  // していなければ, 数が 0 から増えたときに閉じる
+  const [addOpen, setAddOpen] = useState<boolean | null>(null)
+  const adding = addOpen ?? shown?.length === 0
+  const addId = useId()
+  // 足し方ごとのボタンと 1 行の説明 (よく使う順)
+  const ways: {
+    key: string
+    label: string
+    note: string
+    icon: typeof Plus
+    onClick: () => void
+    disabled: boolean
+    green?: boolean
+  }[] = [
+    {
+      key: 'experiments',
+      label: '実験の一覧から登録',
+      note: '学習した実験の中にある推論パッケージを、一覧から選んで登録する。',
+      icon: ListChecks,
+      disabled: busy,
+      onClick: () => {
+        register.reset()
+        setDialog('experiments')
+      },
+    },
+    {
+      key: 'register',
+      label: '場所で登録',
+      note: 'inference.yaml が入ったフォルダを選んで登録する。',
+      icon: FolderInput,
+      disabled: busy,
+      onClick: () => setDialog('register'),
+    },
+    {
+      key: 'create',
+      label: '学習の結果から作る',
+      note: 'モデルの定義、データセット、学習した実験を選んで作る。',
+      icon: Plus,
+      disabled: busy,
+      onClick: () => setDialog('create'),
+      green: true,
+    },
+    {
+      key: 'ready',
+      label: '既製のモデルから作る',
+      note: 'ライブラリの学習済みのモデル (torchvision の ResNet18 など) を、学習せずに使う。',
+      icon: PackagePlus,
+      disabled: busy,
+      onClick: () => setDialog('ready'),
+    },
+    {
+      key: 'samples',
+      label: samples.isPending ? '見本を学習しています…' : '見本の推論パッケージを入れる',
+      note: '小さな見本のデータでその場で学習した推論パッケージを入れる。試すだけならこれを使う。',
+      icon: FlaskConical,
+      disabled: samples.isPending,
+      onClick: () => samples.mutate(),
+    },
+  ]
   const actions = (
-    <div role="group" aria-label="推論パッケージを足す" className="flex flex-wrap gap-2">
-      <Button icon={FlaskConical} disabled={samples.isPending} onClick={() => samples.mutate()}>
-        {samples.isPending ? '見本を学習しています…' : '見本の推論パッケージを入れる'}
-      </Button>
-      <Button
-        icon={ListChecks}
-        disabled={busy}
-        onClick={() => {
-          register.reset()
-          setDialog('experiments')
-        }}
-        data-return="experiments"
-      >
-        実験の一覧から登録
-      </Button>
-      <Button
-        icon={FolderInput}
-        disabled={busy}
-        onClick={() => setDialog('register')}
-        data-return="register"
-      >
-        場所で登録
-      </Button>
-      <Button
-        icon={PackagePlus}
-        disabled={busy}
-        onClick={() => setDialog('ready')}
-        data-return="ready"
-      >
-        既製のモデルから作る
-      </Button>
-      <Button
-        variant={green('create')}
-        icon={Plus}
-        disabled={busy}
-        onClick={() => setDialog('create')}
-        data-return="create"
-      >
-        学習の結果から作る
-      </Button>
+    <div className="flex flex-col gap-3">
+      <div>
+        <Button
+          ref={addToggle}
+          icon={adding ? ChevronUp : ChevronDown}
+          aria-expanded={adding}
+          aria-controls={adding ? addId : undefined}
+          onClick={() => setAddOpen(!adding)}
+        >
+          推論パッケージを足す
+        </Button>
+      </div>
+      {adding && (
+        <ul id={addId} aria-label="推論パッケージの足し方" className="flex flex-col gap-3">
+          {ways.map((way) => (
+            <li
+              key={way.key}
+              className="flex flex-col items-start gap-1 sm:flex-row sm:items-center sm:gap-3"
+            >
+              <Button
+                variant={way.green ? green('create') : 'secondary'}
+                icon={way.icon}
+                disabled={way.disabled}
+                onClick={way.onClick}
+                aria-describedby={`${addId}-${way.key}`}
+                data-return={way.key === 'samples' ? undefined : way.key}
+                className="shrink-0"
+              >
+                {way.label}
+              </Button>
+              <p id={`${addId}-${way.key}`} className="text-sm text-ink-2">
+                {way.note}
+              </p>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   )
   return (
@@ -330,7 +404,7 @@ export function BundlesPage() {
           {autoRegister.error && (
             <Card tone="warning">
               <p className="mb-2 text-sm">
-                学習した実験の推論パッケージを、自動で登録できなかった。「実験の一覧から登録」で、実験を選んで登録できる。
+                学習した実験の推論パッケージを、自動で登録できなかった。「推論パッケージを足す」→「実験の一覧から登録」で、実験を選んで登録できる。
               </p>
               <ErrorBox error={autoRegister.error} />
             </Card>
@@ -338,6 +412,11 @@ export function BundlesPage() {
           {skipped && (
             <p role="status" className="text-sm text-ink-2">
               {skipped}
+            </p>
+          )}
+          {samples.isSuccess && samples.data.length > 0 && (
+            <p role="status" className="text-sm text-ink-2">
+              見本の推論パッケージを {samples.data.length} 個入れた。
             </p>
           )}
           {nothingAdded && (
@@ -377,91 +456,63 @@ export function BundlesPage() {
                 </p>
               )}
               {shown && shown.length > 0 && (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-sm">
-                    <caption className="sr-only">登録した推論パッケージ</caption>
-                    <thead className="text-xs text-ink-3">
-                      <tr className="border-b border-line">
-                        <th scope="col" className="px-4 py-2 text-left font-normal">
-                          名前
-                        </th>
-                        <th scope="col" className="px-4 py-2 text-left font-normal">
-                          データとタスク
-                        </th>
-                        <th scope="col" className="px-4 py-2 text-left font-normal">
-                          学習の結果
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {shown.map((bundle) => {
-                        const run = bundle.description?.run
-                        const naming = bundleNaming(bundle.name, {
-                          target: bundle.description?.target,
-                          task: bundle.description?.task,
-                        })
-                        // 問題の分からない既定の名前は型の名前だけになるので, 登録した日時を添えて見分ける
-                        const plain = naming.form === 'plain'
-                        return (
-                          <tr key={bundle.id} className="border-b border-line last:border-0">
-                            <th scope="row" className="px-4 py-2 text-left font-medium">
-                              <Link
-                                to={`/bundles/${bundle.id}`}
-                                className="text-accent-text hover:underline"
-                                title={bundle.name}
-                              >
-                                {naming.text}
-                              </Link>
-                              {plain && bundle.added_at && (
-                                <span className="ml-2 text-xs font-normal text-ink-3">
-                                  {formatTime(bundle.added_at)} に登録
+                <ul aria-label="登録した推論パッケージ">
+                  {shown.map((bundle, index) => {
+                    const run = bundle.description?.run
+                    const naming = bundleNaming(bundle.name, {
+                      target: bundle.description?.target,
+                      task: bundle.description?.task,
+                    })
+                    const lineId = `${listId}-${index}`
+                    // 2 行目は「種類 ・ 学習の結果 ・ 登録の時刻」. 無い物は飛ばす
+                    const details = [
+                      bundle.ok ? bundleSummary(bundle) : '',
+                      run?.monitor && run.best_value != null
+                        ? `${monitorLabel(run.monitor)} ${formatNumber(run.best_value)} (エポック ${run.best_epoch ?? '-'})`
+                        : '',
+                      bundle.added_at ? `${formatTime(bundle.added_at)} に登録` : '',
+                    ].filter((part) => part !== '')
+                    return (
+                      <li key={bundle.id} className="border-b border-line last:border-0">
+                        {/* 行の全体を 1 つのリンクにする (中に別のボタンやリンクを入れない).
+                            名前は 1 行目だけにし, 2 行目は説明として読ませる */}
+                        <Link
+                          to={`/bundles/${bundle.id}`}
+                          title={bundle.name}
+                          aria-labelledby={`${lineId}-name`}
+                          aria-describedby={`${lineId}-detail`}
+                          className="flex flex-col gap-0.5 px-6 py-3 hover:bg-surface-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
+                        >
+                          <span
+                            id={`${lineId}-name`}
+                            className="break-words font-medium text-accent-text"
+                          >
+                            {naming.text}
+                          </span>
+                          <span
+                            id={`${lineId}-detail`}
+                            className="flex flex-wrap items-center gap-x-2 text-sm text-ink-2"
+                          >
+                            {!bundle.ok && (
+                              <>
+                                <Badge tone="fail">読めない</Badge>
+                                <span className="text-critical-text">
+                                  読めません: {bundle.error}
                                 </span>
-                              )}
-                            </th>
-                            <td className="px-4 py-2">
-                              {bundle.ok ? (
-                                bundleSummary(bundle)
-                              ) : (
-                                <span className="inline-flex flex-wrap items-center gap-2">
-                                  <Badge tone="fail">読めない</Badge>
-                                  <span className="text-critical-text">
-                                    読めません: {bundle.error}
-                                  </span>
-                                </span>
-                              )}
-                            </td>
-                            <td className="px-4 py-2 text-ink-2" title={run?.monitor ?? undefined}>
-                              {run?.monitor && run.best_value != null
-                                ? `${monitorLabel(run.monitor)} ${formatNumber(run.best_value)} (エポック ${run.best_epoch ?? '-'})`
-                                : '-'}
-                            </td>
-                          </tr>
-                        )
-                      })}
-                    </tbody>
-                  </table>
-                </div>
+                              </>
+                            )}
+                            {details.join(' ・ ')}
+                          </span>
+                        </Link>
+                      </li>
+                    )
+                  })}
+                </ul>
               )}
             </Card>
           )}
-          {actions}
-          <MoreCard>
-            <MoreItem summary="推論パッケージの足し方">
-              <ul className="flex list-disc flex-col gap-1.5 pl-5 text-[15px] text-ink-2">
-                <li>「実験の一覧から登録」は、学習のスクリプトが作った物を実験から選ぶ。</li>
-                <li>「場所で登録」は、inference.yaml が入ったフォルダを選ぶ。</li>
-                <li>
-                  「既製のモデルから作る」は、学習しないライブラリの学習済みのモデルを使う。torchvision
-                  の ResNet18 など。
-                </li>
-                <li>「学習の結果から作る」は、モデルの定義、データセット、実験から作る。</li>
-                <li>
-                  「見本の推論パッケージを入れる」は、小さな見本のデータで学習した物を入れる。表の分類、表の回帰、時系列の先の予測、文の分類の
-                  4 つ。
-                </li>
-              </ul>
-            </MoreItem>
-          </MoreCard>
+          {/* 足し方を開いておくかは一覧の数で決めるので, 一覧を読んでから出す */}
+          {(bundles.data !== undefined || bundles.error) && actions}
         </div>
         <div className="flex-[1_1_260px]">
           <aside aria-label="この画面の補足" className="flex flex-col gap-5 text-sm">

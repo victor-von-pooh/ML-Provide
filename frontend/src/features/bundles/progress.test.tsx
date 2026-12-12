@@ -21,6 +21,7 @@ import { BatchCard, PolicyResultPage } from '../policies/PolicyResults'
 import { ResultPage } from '../results/ResultPage'
 import { RemeasureCard } from '../results/RemeasureCard'
 import { forgetTries } from '../../lib/autoRegister'
+import { findAddWay } from '../../test/addWays'
 import { StageContext } from '../../lib/stage'
 
 // 段階の物が変わる操作 (推論パッケージを作る, 登録する, 外す, 問題をつなぐ, 予測誤差を戻す, 方策パッケージ) ごとに,
@@ -378,16 +379,16 @@ describe('段階の物が変わったときの onProgressChange', () => {
   it('見本の推論パッケージを入れると 1 度呼び、足した推論パッケージが無ければ呼ばない', async () => {
     A.addSamples.mockResolvedValueOnce([BUNDLE]).mockResolvedValueOnce([])
     const onProgressChange = renderIn(<BundlesPage />, '/', '/')
-    fireEvent.click(await screen.findByRole('button', { name: '見本の推論パッケージを入れる' }))
+    fireEvent.click(await findAddWay('見本の推論パッケージを入れる'))
     await calledOnce(onProgressChange)
-    fireEvent.click(screen.getByRole('button', { name: '見本の推論パッケージを入れる' }))
+    fireEvent.click(await findAddWay('見本の推論パッケージを入れる'))
     await screen.findByText(/既に入っている/)
     expect(onProgressChange).toHaveBeenCalledTimes(1)
   })
 
   it('既製のモデルから推論パッケージを作ると 1 度呼ぶ', async () => {
     const onProgressChange = renderIn(<BundlesPage />, '/', '/')
-    fireEvent.click(await screen.findByRole('button', { name: '既製のモデルから作る' }))
+    fireEvent.click(await findAddWay('既製のモデルから作る'))
     await screen.findByText('1 種類')
     fireEvent.click(screen.getByRole('button', { name: '作って登録' }))
     await calledOnce(onProgressChange)
@@ -396,7 +397,7 @@ describe('段階の物が変わったときの onProgressChange', () => {
   it('学習の結果から推論パッケージを作ると 1 度呼ぶ', async () => {
     A.createBundle.mockResolvedValue(BUNDLE)
     const onProgressChange = renderIn(<BundlesPage />, '/', '/')
-    fireEvent.click(await screen.findByRole('button', { name: '学習の結果から作る' }))
+    fireEvent.click(await findAddWay('学習の結果から作る'))
     fireEvent.change(await screen.findByLabelText('名前'), { target: { value: 'm' } })
     fireEvent.change(screen.getByLabelText('モデルの定義 (YAML か JSON)'), {
       target: { value: '/s.yaml' },
@@ -415,7 +416,7 @@ describe('段階の物が変わったときの onProgressChange', () => {
 
   it('実験の一覧から登録すると 1 度呼ぶ', async () => {
     const onProgressChange = renderIn(<BundlesPage />, '/', '/')
-    fireEvent.click(await screen.findByRole('button', { name: '実験の一覧から登録' }))
+    fireEvent.click(await findAddWay('実験の一覧から登録'))
     fireEvent.click(await screen.findByRole('button', { name: '解約の予測 (run/1) を登録' }))
     await calledOnce(onProgressChange)
     expect(A.registerBundle).toHaveBeenCalled()
@@ -425,7 +426,7 @@ describe('段階の物が変わったときの onProgressChange', () => {
     A.registerBundle.mockResolvedValue({ ...BUNDLE, problem: '/p/aaaa/problem.yaml' })
     const onProgressChange = renderIn(<BundlesPage />, '/', '/', 'aaaa')
     await waitFor(() => expect(A.progress).toHaveBeenCalledTimes(1))
-    fireEvent.click(await screen.findByRole('button', { name: '実験の一覧から登録' }))
+    fireEvent.click(await findAddWay('実験の一覧から登録'))
     expect(await screen.findByText(/登録と同時にその問題につなぎます/)).toBeInTheDocument()
     fireEvent.click(await screen.findByRole('button', { name: '解約の予測 (run/1) を登録' }))
     expect(await screen.findByText(/選んだ問題 解約の予測 につないだ。/)).toBeInTheDocument()
@@ -467,13 +468,13 @@ describe('段階の物が変わったときの onProgressChange', () => {
     // 推論パッケージの画面で外すと一覧へ戻る (進捗は none のまま)
     fireEvent.click(screen.getByRole('button', { name: '消す' }))
     await waitFor(() => expect(A.deleteBundle).toHaveBeenCalled())
-    await screen.findByRole('button', { name: '実験の一覧から登録' })
+    await findAddWay('実験の一覧から登録')
     await act(async () => {})
     expect(A.autoRegister).toHaveBeenCalledTimes(1)
     // 描き直しても (ML-Studio で段階を開き直したときと同じ) 呼ばない
     cleanup()
     renderIn(<BundlesPage />, '/', '/', 'aaaa')
-    await screen.findByRole('button', { name: '実験の一覧から登録' })
+    await findAddWay('実験の一覧から登録')
     await waitFor(() => expect(A.progress).toHaveBeenCalled())
     await act(async () => {})
     expect(A.autoRegister).toHaveBeenCalledTimes(1)
@@ -493,7 +494,7 @@ describe('段階の物が変わったときの onProgressChange', () => {
 
   it('自動の登録は、問題を選んでいないときと進捗が none でないときは呼ばない', async () => {
     renderIn(<BundlesPage />, '/', '/')
-    await screen.findByRole('button', { name: '実験の一覧から登録' })
+    await findAddWay('実験の一覧から登録')
     await act(async () => {})
     expect(A.autoRegister).not.toHaveBeenCalled()
     cleanup()
@@ -579,7 +580,7 @@ describe('段階の物が変わったときの onProgressChange', () => {
     const onProgressChange = renderIn(<BundlesPage />, '/', '/', 'aaaa')
     expect(await screen.findByText(/自動で登録できなかった/)).toBeInTheDocument()
     expect(screen.getByText(/推論パッケージを読めません/)).toBeInTheDocument()
-    const manual = screen.getByRole('button', { name: '実験の一覧から登録' })
+    const manual = await findAddWay('実験の一覧から登録')
     expect(manual).toBeEnabled()
     fireEvent.click(manual)
     fireEvent.click(await screen.findByRole('button', { name: '解約の予測 (run/1) を登録' }))
@@ -632,7 +633,7 @@ describe('段階の物が変わったときの onProgressChange', () => {
 
   it('実験の一覧のダイアログは、選んだ問題を名前で出し、登録の文字を折らない', async () => {
     renderIn(<BundlesPage />, '/', '/', 'aaaa')
-    fireEvent.click(await screen.findByRole('button', { name: '実験の一覧から登録' }))
+    fireEvent.click(await findAddWay('実験の一覧から登録'))
     expect(
       await screen.findByText(/選んだ問題 解約の予測 の実験から登録した推論パッケージは/),
     ).toBeInTheDocument()
@@ -645,7 +646,7 @@ describe('段階の物が変わったときの onProgressChange', () => {
 
   it('同じプロジェクトを記録した別の問題を選んでも、選んだ問題の名前で出す', async () => {
     renderIn(<BundlesPage />, '/', '/', 'cccc')
-    fireEvent.click(await screen.findByRole('button', { name: '実験の一覧から登録' }))
+    fireEvent.click(await findAddWay('実験の一覧から登録'))
     expect(
       await screen.findByText(/選んだ問題 別の問題 の実験から登録した推論パッケージは/),
     ).toBeInTheDocument()
@@ -662,7 +663,7 @@ describe('段階の物が変わったときの onProgressChange', () => {
   it('つなげなかった理由は、つないだ旨の代わりに出る', async () => {
     A.registerBundle.mockResolvedValue({ ...BUNDLE, problem_note: '推論に渡せません' })
     renderIn(<BundlesPage />, '/', '/', 'aaaa')
-    fireEvent.click(await screen.findByRole('button', { name: '実験の一覧から登録' }))
+    fireEvent.click(await findAddWay('実験の一覧から登録'))
     fireEvent.click(await screen.findByRole('button', { name: '解約の予測 (run/1) を登録' }))
     expect(await screen.findByText(/つながずに登録した: 推論に渡せません/)).toBeInTheDocument()
     expect(screen.queryByText(/につないだ。/)).toBeNull()
@@ -670,7 +671,7 @@ describe('段階の物が変わったときの onProgressChange', () => {
 
   it('選んだ問題と違う問題の実験と、問題を選んでいないときはつながない', async () => {
     const other = renderIn(<BundlesPage />, '/', '/', 'bbbb')
-    fireEvent.click(await screen.findByRole('button', { name: '実験の一覧から登録' }))
+    fireEvent.click(await findAddWay('実験の一覧から登録'))
     // 違う問題 (aaaa) の実験の行も出て, つなぐ文が選んだ問題 bbbb を指す
     expect(
       await screen.findByText(/選んだ問題 bbbb の実験から登録した推論パッケージは/),
@@ -687,7 +688,7 @@ describe('段階の物が変わったときの onProgressChange', () => {
     await calledOnce(other)
     cleanup()
     renderIn(<BundlesPage />, '/', '/')
-    fireEvent.click(await screen.findByRole('button', { name: '実験の一覧から登録' }))
+    fireEvent.click(await findAddWay('実験の一覧から登録'))
     const row = await screen.findByRole('button', { name: '解約の予測 (run/1) を登録' })
     expect(screen.queryByText(/登録と同時にその問題につなぎます/)).toBeNull()
     fireEvent.click(row)
@@ -702,7 +703,7 @@ describe('段階の物が変わったときの onProgressChange', () => {
 
   it('場所で登録すると 1 度呼ぶ', async () => {
     const onProgressChange = renderIn(<BundlesPage />, '/', '/')
-    fireEvent.click(await screen.findByRole('button', { name: '場所で登録' }))
+    fireEvent.click(await findAddWay('場所で登録'))
     const dialog = await screen.findByRole('dialog')
     fireEvent.change(within(dialog).getByLabelText('パス'), { target: { value: '/b' } })
     fireEvent.keyDown(within(dialog).getByLabelText('パス'), { key: 'Enter' })
@@ -727,7 +728,7 @@ describe('段階の物が変わったときの onProgressChange', () => {
       },
     })
     const onProgressChange = renderIn(<BundlesPage />, '/', '/')
-    fireEvent.click(await screen.findByRole('button', { name: '場所で登録' }))
+    fireEvent.click(await findAddWay('場所で登録'))
     const picker = await screen.findByRole('dialog')
     fireEvent.change(within(picker).getByLabelText('パス'), { target: { value: '/b' } })
     fireEvent.keyDown(within(picker).getByLabelText('パス'), { key: 'Enter' })
@@ -762,7 +763,7 @@ describe('段階の物が変わったときの onProgressChange', () => {
       },
     })
     renderIn(<BundlesPage />, '/', '/')
-    fireEvent.click(await screen.findByRole('button', { name: '場所で登録' }))
+    fireEvent.click(await findAddWay('場所で登録'))
     const picker = await screen.findByRole('dialog')
     fireEvent.click(await within(picker).findByRole('button', { name: 'このフォルダを選ぶ' }))
     fireEvent.click(within(picker).getByRole('button', { name: '選ぶ' }))
@@ -775,7 +776,7 @@ describe('段階の物が変わったときの onProgressChange', () => {
   it('場所で選んだ推論パッケージの判定を読めなければ、判定を出さずにそのまま登録する', async () => {
     A.placeVerdict.mockRejectedValue(new Error('読めません'))
     renderIn(<BundlesPage />, '/', '/')
-    fireEvent.click(await screen.findByRole('button', { name: '場所で登録' }))
+    fireEvent.click(await findAddWay('場所で登録'))
     const picker = await screen.findByRole('dialog')
     fireEvent.click(await within(picker).findByRole('button', { name: 'このフォルダを選ぶ' }))
     fireEvent.click(within(picker).getByRole('button', { name: '選ぶ' }))
@@ -785,7 +786,7 @@ describe('段階の物が変わったときの onProgressChange', () => {
 
   it('場所で登録のダイアログの「移動」のボタンで打ったパスを開き、変換の確定の Enter では開かない', async () => {
     renderIn(<BundlesPage />, '/', '/')
-    fireEvent.click(await screen.findByRole('button', { name: '場所で登録' }))
+    fireEvent.click(await findAddWay('場所で登録'))
     const dialog = await screen.findByRole('dialog')
     const field = within(dialog).getByLabelText('パス')
     fireEvent.change(field, { target: { value: '/c' } })

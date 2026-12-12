@@ -1962,7 +1962,7 @@ export function BundlePage() {
       {autoRegistered && (
         <p role="status" className="mb-4 text-sm text-ink-2">
           学習した最も新しい実験 (比べる相手を明らかに下回った実験を除く)
-          の推論パッケージを登録した。他の実験を使うときは、推論パッケージの一覧の「実験の一覧から登録」で選ぶ。
+          の推論パッケージを登録した。他の実験を使うときは、推論パッケージの一覧の「推論パッケージを足す」→「実験の一覧から登録」で選ぶ。
         </p>
       )}
       {problemNote && (
