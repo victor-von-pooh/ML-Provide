@@ -1,5 +1,6 @@
 import { bundleLabel } from '../../lib/headings'
 import clsx from 'clsx'
+import { CircleCheck, CircleX, TriangleAlert } from 'lucide-react'
 import { useId, type ReactNode } from 'react'
 import { Link } from 'react-router'
 
@@ -43,7 +44,36 @@ export function Panel({
   )
 }
 
-/** 結論のカード (判定のラベル, 結論の大きな 1 文, 1 文の補足, 正解の列と比べた行動の数) */
+/** 判定ごとの印と色. ML-Mobile の「状態の印と色」と同じ意味にする (良いは緑のチェック, 注意は黄の三角, 失敗は赤の x) */
+const VERDICT_ICONS: Record<Verdict, typeof CircleCheck> = {
+  reliable: CircleCheck,
+  unknown: TriangleAlert,
+  unreliable: CircleX,
+}
+
+/**
+ * 結論のカードの先頭に出す判定のラベル. 印, 色, 文字の 3 つを組にし, 共通のバッジより
+ * 一段大きくする (結論の文より先に, 当てになるかが目に入るように). 印は読み上げず, 文字だけを読む
+ */
+export function VerdictLabel({ verdict }: { verdict: Verdict }) {
+  const Icon = VERDICT_ICONS[verdict]
+  const { tone, text } = VERDICT_BADGES[verdict]
+  // 色と形は共通のバッジ (Badge) のまま使い, 文字と余白だけを外から一段大きくする
+  return (
+    <span className="inline-flex [&>span]:gap-1.5 [&>span]:px-3.5 [&>span]:py-1 [&>span]:text-[15px] [&>span]:font-bold">
+      <Badge tone={tone}>
+        <Icon className="size-4 shrink-0" aria-hidden />
+        {text}
+      </Badge>
+    </span>
+  )
+}
+
+/**
+ * 結論のカード (判定のラベル, 結論の大きな 1 文, 1 文の補足, 正解の列と比べた行動の数).
+ * weak のとき (この結果: 失敗) は, 枠を赤にして見出しを「この結論は当てにできません」にし,
+ * 理由 (children) をカードの中に入れ, 結論の文は下に灰色の小さな文字で参考として残す
+ */
 export function ConclusionCard({
   verdict,
   sentence,
@@ -51,6 +81,8 @@ export function ConclusionCard({
   counted = null,
   tried = false,
   caution = null,
+  weak = false,
+  children,
 }: {
   verdict: Verdict | null
   sentence: string
@@ -61,51 +93,78 @@ export function ConclusionCard({
   tried?: boolean
   /** 「この結果: 注意」のラベルに添える, 何に注意するかの文 (注意でなければ null) */
   caution?: string | null
+  /** 当てにできない結論を弱めて見せるか (この結果: 失敗で, 結論を隠していない結果) */
+  weak?: boolean
+  /** 弱めて見せるときにカードの中に入れる理由 */
+  children?: ReactNode
 }) {
-  const badge = verdict ? VERDICT_BADGES[verdict] : null
+  const triedNote = tried && (
+    <p data-tried className="text-[15px] font-medium text-warning-text">
+      前提を変えて試した結論。試しただけで、問題の設定はまだ変えていない。
+    </p>
+  )
+  if (weak) {
+    return (
+      <section
+        aria-label="結論"
+        data-weak
+        className="flex flex-col gap-3.5 rounded-xl border-2 border-critical bg-surface p-7"
+      >
+        <div data-verdict="unreliable">
+          <VerdictLabel verdict="unreliable" />
+        </div>
+        <h2 className="text-2xl leading-snug font-bold">この結論は当てにできません</h2>
+        {children}
+        {triedNote}
+        <div data-reference className="flex flex-col gap-1 text-sm text-ink-3">
+          <p>
+            {`出た結論 (参考): ${sentence}`}
+            {note && ` ${note}`}
+          </p>
+          {counted && <p data-counted>{counted}</p>}
+        </div>
+      </section>
+    )
+  }
   return (
     <section
       aria-label="結論"
       className="flex flex-col gap-3.5 rounded-xl border border-line bg-surface p-7"
     >
-      {badge && verdict && (
+      {verdict && (
         <div data-verdict={verdict}>
-          <Badge tone={badge.tone}>{badge.text}</Badge>
+          <VerdictLabel verdict={verdict} />
         </div>
       )}
-      {badge && caution && (
+      <p className="text-[15px] text-ink-3">結論</p>
+      <p data-sentence className="text-[28px] leading-snug font-bold">
+        {sentence}
+      </p>
+      {note && <p className="text-[15px] text-ink-2">{note}</p>}
+      {verdict && caution && (
         <p data-caution className="text-[15px] text-warning-text">
           {caution}
         </p>
       )}
-      <p className="text-[15px] text-ink-3">結論</p>
-      <p className="text-[28px] leading-snug font-bold">{sentence}</p>
-      {note && <p className="text-[15px] text-ink-2">{note}</p>}
       {counted && (
         <p data-counted className="text-[15px] text-ink-2">
           {counted}
         </p>
       )}
-      {tried && (
-        <p data-tried className="text-[15px] font-medium text-warning-text">
-          前提を変えて試した結論。試しただけで、問題の設定はまだ変えていない。
-        </p>
-      )}
+      {triedNote}
     </section>
   )
 }
 
 /**
- * 当てにできるか (できないか) の理由の箇条書き. 先頭に, 問題の設定の成功の基準と比べる相手と,
- * この画面で確認できることを並べる (criteria)
+ * 当てにできるか (できないか) の理由の中身. 先頭に, 問題の設定の成功の基準と比べる相手と,
+ * この画面で確認できることを並べる (criteria). 失敗の結論のカードの中にも入れる
  */
-export function ReasonsCard({
-  heading,
+export function ReasonsBody({
   points,
   criteria = [],
   note = null,
 }: {
-  heading: string
   points: string[]
   criteria?: string[]
   /** 箇条の上に添える文 (前提を変えて試している間の, どの前提の数かの断り) */
@@ -113,7 +172,7 @@ export function ReasonsCard({
 }) {
   if (points.length === 0 && criteria.length === 0) return null
   return (
-    <Panel title={heading}>
+    <>
       {criteria.length > 0 && (
         <div
           data-criteria
@@ -136,6 +195,27 @@ export function ReasonsCard({
           ))}
         </ul>
       )}
+    </>
+  )
+}
+
+/** 当てにできるか (できないか) の理由のカード (見出しと ReasonsBody) */
+export function ReasonsCard({
+  heading,
+  points,
+  criteria = [],
+  note = null,
+}: {
+  heading: string
+  points: string[]
+  criteria?: string[]
+  /** 箇条の上に添える文 (前提を変えて試している間の, どの前提の数かの断り) */
+  note?: string | null
+}) {
+  if (points.length === 0 && criteria.length === 0) return null
+  return (
+    <Panel title={heading}>
+      <ReasonsBody points={points} criteria={criteria} note={note} />
     </Panel>
   )
 }

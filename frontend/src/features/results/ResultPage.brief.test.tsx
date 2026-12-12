@@ -134,9 +134,27 @@ describe('分類の結果の結論, 理由, 前提', () => {
     const label = await verdictLabel()
     expect(label).toHaveAttribute('data-verdict', 'unreliable')
     expect(label).toHaveTextContent('この結果: 失敗')
-    expect(screen.getByRole('region', { name: 'なぜ当てにできないか' })).toHaveTextContent(
-      'いつも同じ答えを選ぶ場合を上回らない。',
-    )
+    // 当てにできない結論は弱めて見せる. 枠を赤にし, 見出しで当てにできないと言い, 理由をカードに入れる
+    const conclusion = screen.getByRole('region', { name: '結論' })
+    expect(conclusion).toHaveAttribute('data-weak')
+    expect(
+      within(conclusion).getByRole('heading', { name: 'この結論は当てにできません' }),
+    ).toBeInTheDocument()
+    expect(conclusion).toHaveTextContent('いつも同じ答えを選ぶ場合を上回らない。')
+    expect(screen.queryByRole('region', { name: 'なぜ当てにできないか' })).toBeNull()
+    // 結論の文は隠さずに, 参考として小さく残す
+    expect(conclusion.querySelector('[data-reference]')).toHaveTextContent(/^出た結論 \(参考\): /)
+  })
+
+  it('当てにできる結論は, 弱めずに大きな 1 文で出す', async () => {
+    current = { ...sorting, brief: reliable }
+    renderPage()
+    expect(await verdictLabel()).toHaveTextContent('この結果: 良い')
+    const conclusion = screen.getByRole('region', { name: '結論' })
+    expect(conclusion).not.toHaveAttribute('data-weak')
+    expect(conclusion).toHaveTextContent('結論')
+    expect(conclusion.querySelector('[data-reference]')).toBeNull()
+    expect(screen.getByRole('region', { name: '当てにできる理由' })).toBeInTheDocument()
   })
 
   it('箇条の無い前の API は, 理由の文の続きを 1 つの箇条にする', async () => {
@@ -151,13 +169,13 @@ describe('分類の結果の結論, 理由, 前提', () => {
     }
     renderPage()
     expect(await verdictLabel()).toHaveTextContent('この結果: 注意')
-    // 理由の文の続きは印の下に出すので, 同じ文を箇条には重ねない
+    // 理由の文の続きは結論のカードに出すので, 同じ文を箇条には重ねない
     const conclusion = screen.getByRole('region', { name: '結論' })
     expect(conclusion.querySelector('[data-caution]')).toHaveTextContent('比べる行がありません。')
     expect(screen.getAllByText('比べる行がありません。')).toHaveLength(1)
   })
 
-  it('「この結果: 注意」のラベルの下に, 何に注意するかを出す', async () => {
+  it('「この結果: 注意」の結論の下に, 何に注意するかを出す', async () => {
     current = {
       ...sorting,
       brief: {
@@ -171,9 +189,16 @@ describe('分類の結果の結論, 理由, 前提', () => {
     expect(await verdictLabel()).toHaveTextContent('この結果: 注意')
     const conclusion = screen.getByRole('region', { name: '結論' })
     // 長い理由の文から, なぜ確認できないかだけを出す (頭の「ただし、」は外す)
-    expect(conclusion.querySelector('[data-caution]')).toHaveTextContent(
+    const caution = conclusion.querySelector('[data-caution]') as HTMLElement
+    expect(caution).toHaveTextContent(
       /^答え合わせできた日が 16 日と少ないので、まだ判断できない。$/,
     )
+    // 結論の大きな 1 文を読んだ後に読むよう, 1 文の後ろに置く
+    const sentence = conclusion.querySelector('[data-sentence]') as HTMLElement
+    expect(
+      sentence.compareDocumentPosition(caution) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    expect(conclusion).not.toHaveAttribute('data-weak')
   })
 
   it('注意の文と同じ箇条は, 理由の箇条に重ねて出さない', async () => {
@@ -352,19 +377,29 @@ describe('分類の結果の入力の注意', () => {
       columns: ['label', 'prediction', 'decision', 'target_time'],
     }
     renderPage()
-    const notes = await screen.findByRole('note', { name: '推論の入力の注意' })
+    const notes = await screen.findByRole('note', { name: '推論に渡したデータの注意' })
     expect(notes).toHaveTextContent('各行の予測は、その行の時点から 3 期先の値。')
     expect(notes).toHaveTextContent('何の時点の予測かは target_time の列にある。')
     expect(notes).toHaveTextContent('ファイルにある prediction は前の推論の結果の列なので')
-    expect(notes).toHaveTextContent('推論に使わなかった列: 天気概況。')
+    // 結果に関わらない列は, 結論の前に出さず, 前提の下の閉じた補足に畳む
+    expect(notes).not.toHaveTextContent('推論に使わなかった列: 天気概況。')
+    const unused = screen.getByRole('note', { name: '推論に使わなかった列の補足' })
+    expect(unused).toHaveTextContent('補足: 推論に使わなかった列 (結果には影響しません)')
+    expect(unused).toHaveTextContent('推論に使わなかった列: 天気概況。')
     // 学習のデータと照らし合わせた結果なので, 学習のデータに無い列と言い切る
-    expect(notes).toHaveTextContent('学習のデータに無い列なので、モデルは使っていません。')
+    expect(unused).toHaveTextContent('学習のデータに無い列なので、モデルは使っていません。')
+    expect(unused.querySelector('details[data-unused]')).not.toHaveAttribute('open')
+    // 補足は結論より後ろにある
+    const conclusion = screen.getByRole('region', { name: '結論' })
+    expect(
+      conclusion.compareDocumentPosition(unused) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
   })
 
   it('何期先でもなく, 使わなかった列も無ければ出さない', async () => {
     current = { ...sorting, brief: reliable }
     renderPage()
     await verdictLabel()
-    expect(screen.queryByRole('note', { name: '推論の入力の注意' })).toBeNull()
+    expect(screen.queryByRole('note', { name: '推論に渡したデータの注意' })).toBeNull()
   })
 })

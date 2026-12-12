@@ -243,10 +243,32 @@ describe('段をつないだ結果', () => {
     expect(screen.queryByText('予測誤差の確認')).not.toBeInTheDocument()
   })
 
+  it.each([
+    ['失敗', 'unreliable', 'good', true],
+    ['良い', 'reliable', 'good', false],
+    ['学習の評価が下回る結果を承知の上で見た失敗', 'unreliable', 'bad', false],
+  ] as const)('%s の結論のカードと「最終の答え」の並びの順', async (_, verdict, level, above) => {
+    currentResult = {
+      ...shown,
+      brief: { ...shown.brief, verdict, reason: '理由。', points: ['理由の箇条。'] },
+      experiment_verdict: { ...shown.experiment_verdict, level },
+    } as Result
+    renderPage()
+    if (level === 'bad') {
+      fireEvent.click(await screen.findByRole('button', { name: '承知の上で結論を見る' }))
+    }
+    const answer = await screen.findByRole('region', { name: '最終の答え' })
+    const conclusion = screen.getByRole('region', { name: '結論' })
+    // 失敗の結論だけを「最終の答え」より上に出す. 「最終の答え」は消さずに残す
+    const before = answer.compareDocumentPosition(conclusion) & Node.DOCUMENT_POSITION_PRECEDING
+    expect(Boolean(before)).toBe(above)
+    expect(conclusion.hasAttribute('data-weak')).toBe(above)
+  })
+
   it('推論に使わなかった列は、どの段の学習のデータにも無い列と書き、列を使いたい段を指す', async () => {
     currentResult = { ...shown, unused_columns: ['メモ'], unused_checked: true }
     renderPage()
-    const notes = await screen.findByRole('note', { name: '推論の入力の注意' })
+    const notes = await screen.findByRole('note', { name: '推論に使わなかった列の補足' })
     expect(notes).toHaveTextContent(
       'どの段の学習のデータにも無い列なので、モデルは使っていません。',
     )
