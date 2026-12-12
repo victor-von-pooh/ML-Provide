@@ -265,7 +265,7 @@ describe('段をつないだ結果', () => {
     expect(conclusion.hasAttribute('data-weak')).toBe(above)
   })
 
-  it('失敗の結論のカードの先頭に、成功の基準と答え合わせの損を並べ、同じ損の箇条は外す', async () => {
+  it('失敗のときは結論のカードの先頭に、成功の基準と答え合わせの損を並べ、同じ損の箇条は外す', async () => {
     currentResult = {
       ...shown,
       problem_info: {
@@ -299,7 +299,7 @@ describe('段をつないだ結果', () => {
     const criteria = conclusion.querySelector('[data-criteria]')
     expect(criteria?.textContent).toBe(
       '成功の基準 (問題の設定): 損が、いつも傘を持っていく場合より小さい。' +
-        'この画面の損 (答え合わせできた 40 日): 12。いつも傘を持っていく場合: 8、傘を持っていかない場合: 15。',
+        '損 (答え合わせできた 40 日): この結論どおりにした場合 12、いつも傘を持っていく場合 8、傘を持っていかない場合 15。',
     )
     // 基準を満たすかと, 使うかどうかは言わない. 1 つ目の段の比べる相手も出さない
     expect(criteria).not.toHaveTextContent('満たす')

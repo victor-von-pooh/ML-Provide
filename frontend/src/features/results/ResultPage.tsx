@@ -91,6 +91,7 @@ import {
   conclusionSentence,
   chainCriteriaLines,
   criteriaLines,
+  LOSS_LINE_HEAD,
   LOSS_POINT_HEAD,
   kindPremiseTiles,
   premiseTiles,
@@ -1451,8 +1452,10 @@ export function ResultPage() {
     : chain
       ? chainCriteriaLines({
           success: data.problem_info?.success,
-          tally: data.ahead_tally,
-          terms: data.problem_terms,
+          // 試している間の損は動かす前の前提の数なので, 基準の文だけを出す (損は断りの下の箇条に残す)
+          tally: tried ? null : data.ahead_tally,
+          words: aheadWords(data),
+          lossUnit: data.problem_terms?.loss_unit,
         })
       : criteriaLines({
           success: data.problem_info?.success,
@@ -1473,7 +1476,7 @@ export function ResultPage() {
   // 「この結果: 注意」の印の下の, なぜ確認できないかの文 (下の箇条に同じ文があれば箇条からは外す)
   const caution = cautionText(brief)
   // 比べる数に答え合わせの損を出したときは, 同じ数を言う箇条を外す (2 回出さないため)
-  const lossShown = criteria.some((line) => line.startsWith('この画面の損 '))
+  const lossShown = criteria.some((line) => line.startsWith(LOSS_LINE_HEAD))
   const shownReasons = reasons.filter(
     (point) => point !== caution && !(lossShown && point.startsWith(LOSS_POINT_HEAD)),
   )

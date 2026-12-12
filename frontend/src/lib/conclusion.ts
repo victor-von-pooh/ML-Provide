@@ -374,7 +374,7 @@ export function criteriaLines(input: CriteriaInput): string[] {
   return lines
 }
 
-/** 段をつないだ結果の, 理由のカードの先頭に並べる成功の基準と比べる数 */
+/** 段をつないだ結果で, 理由のカードの先頭に並べる成功の基準と比べる数 */
 export interface ChainCriteriaInput {
   /** 成功の基準 (問題の設定の `verification.success`) */
   success?: string | null
@@ -383,19 +383,24 @@ export interface ChainCriteriaInput {
     rows: number
     loss: { actual: number; always: number; never: number } | null
   } | null
-  /** 問題の設定の言葉 */
-  terms?: ConclusionTerms | null
+  /** 答え合わせのカードと同じ, 行動の言い方, しない言い方, 数え方 (`lib/ahead.ts` の `aheadWords`) */
+  words: { verb: string; negative: string; unit: string }
+  /** 損得の値の単位 (問題の設定の `action.terms.loss_unit`) */
+  lossUnit?: string | null
 }
 
 /** 理由の箇条のうち, 比べる数と同じ損を言う箇条の頭 (backend の briefs.py の答え合わせの箇条) */
 export const LOSS_POINT_HEAD = '見逃しと空振りの損は '
 
+/** 比べる数の損の文の頭 */
+export const LOSS_LINE_HEAD = '損 '
+
 /**
- * 段をつないだ結果の, 理由のカードの先頭の文. 成功の基準を書いたまま出し, すぐ下に答え合わせの損を
+ * 段をつないだ結果で, 理由のカードの先頭に出す文. 成功の基準を書いたまま出し, すぐ下に答え合わせの損を
  * いつも同じ答えを選ぶ場合と並べる. 基準を満たすかは判定しない (書いた文をアプリは読めず,
- * 使うかはユーザーが決めるため). 比べる相手 (`ml.parts.0.baseline`) は 1 つ目の段のものなので出さない
+ * 使うかはユーザーが決めるため). 比べる相手 (`problem_info.baseline`) は 1 つ目の段のものなので出さない
  *
- * @param input - 基準, 答え合わせの数, 問題の言葉
+ * @param input - 基準, 答え合わせの数, 答え合わせのカードと同じ言葉, 損の単位
  * @returns 文の並び (基準が無ければ空)
  */
 export function chainCriteriaLines(input: ChainCriteriaInput): string[] {
@@ -404,14 +409,13 @@ export function chainCriteriaLines(input: ChainCriteriaInput): string[] {
   const lines = [closed(`成功の基準 (問題の設定): ${success}`)]
   const loss = input.tally?.loss
   if (loss && input.tally) {
-    const verb = input.terms?.verb?.trim() || '行動する'
-    const negative = input.terms?.negative?.trim() || '行動しない'
-    const unit = input.terms?.unit?.trim() || '件'
-    const lossUnit = input.terms?.loss_unit?.trim()
+    const { verb, negative, unit } = input.words
+    const lossUnit = input.lossUnit?.trim()
     const value = (amount: number) => `${amountText(amount)}${lossUnit ? ` ${lossUnit}` : ''}`
     lines.push(
-      `この画面の損 (答え合わせできた ${input.tally.rows.toLocaleString()} ${unit}): ${value(loss.actual)}。` +
-        `いつも${verb}場合: ${value(loss.always)}、${negative}場合: ${value(loss.never)}。`,
+      `${LOSS_LINE_HEAD}(答え合わせできた ${input.tally.rows.toLocaleString()} ${unit}): ` +
+        `この結論どおりにした場合 ${value(loss.actual)}、いつも${verb}場合 ${value(loss.always)}、` +
+        `${negative}場合 ${value(loss.never)}。`,
     )
   }
   return lines
