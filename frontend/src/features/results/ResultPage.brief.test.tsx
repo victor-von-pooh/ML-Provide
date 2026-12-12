@@ -146,7 +146,7 @@ describe('分類の結果の結論, 理由, 前提', () => {
     expect(conclusion.querySelector('[data-reference]')).toHaveTextContent(/^出た結論 \(参考\): /)
   })
 
-  it('当てにできる結論と注意の結論は, 弱めずに大きな 1 文で出す', async () => {
+  it('当てにできる結論は, 弱めずに大きな 1 文で出す', async () => {
     current = { ...sorting, brief: reliable }
     renderPage()
     expect(await verdictLabel()).toHaveTextContent('この結果: 良い')
@@ -377,7 +377,7 @@ describe('分類の結果の入力の注意', () => {
       columns: ['label', 'prediction', 'decision', 'target_time'],
     }
     renderPage()
-    const notes = await screen.findByRole('note', { name: '推論の入力の注意' })
+    const notes = await screen.findByRole('note', { name: '推論に渡したデータの注意' })
     expect(notes).toHaveTextContent('各行の予測は、その行の時点から 3 期先の値。')
     expect(notes).toHaveTextContent('何の時点の予測かは target_time の列にある。')
     expect(notes).toHaveTextContent('ファイルにある prediction は前の推論の結果の列なので')
@@ -400,6 +400,6 @@ describe('分類の結果の入力の注意', () => {
     current = { ...sorting, brief: reliable }
     renderPage()
     await verdictLabel()
-    expect(screen.queryByRole('note', { name: '推論の入力の注意' })).toBeNull()
+    expect(screen.queryByRole('note', { name: '推論に渡したデータの注意' })).toBeNull()
   })
 })

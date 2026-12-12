@@ -1374,7 +1374,7 @@ export function ResultPage() {
       )}
     </div>
   )
-  // 推論の入力の注意 (何期先の予測か, 推論に使わなかった列) は, どの並びの結果にも出す. 結論を
+  // 推論に渡したデータの注意 (何期先の予測か, 推論に使わなかった列) は, どの並びの結果にも出す. 結論を
   // 出す並びでは, 結果に関わらない「推論に使わなかった列」を前提の下の補足に畳む
   const noticeProps = {
     horizon: data.horizon,
@@ -1465,7 +1465,7 @@ export function ResultPage() {
   // 「この結果: 注意」の印の下の, なぜ確認できないかの文 (下の箇条に同じ文があれば箇条からは外す)
   const caution = cautionText(brief)
   const shownReasons = reasons.filter((point) => point !== caution)
-  // この結果: 失敗の結論は, 弱めて見せる (枠を赤にし, 理由をカードに入れ, 結論の文は参考として小さく).
+  // 「この結果: 失敗」の結論は, 弱めて見せる (枠を赤にし, 理由をカードに入れ, 結論の文は参考として小さく).
   // 学習の評価が赤 (下回る) の結果は, 承知の上で結論を見ると決めた後なので, 今の並びで出す
   const weak = brief?.verdict === 'unreliable' && verdict?.level !== 'bad'
   // 「詳しく」の行の表の項目の名前
@@ -1554,6 +1554,20 @@ export function ResultPage() {
     )
     setSheetBlocked(!opened)
   }
+  // 結論のカード (段をつないだ結果で失敗のときは, 「最終の答え」より上に置く)
+  const conclusionCard = sentence && (
+    <ConclusionCard
+      verdict={brief?.verdict ?? null}
+      sentence={sentence}
+      note={note}
+      counted={counted}
+      tried={tried !== null}
+      caution={caution}
+      weak={weak}
+    >
+      {weak && <ReasonsBody points={shownReasons} criteria={criteria} note={reasonsNote} />}
+    </ConclusionCard>
+  )
   return (
     <>
       {header}
@@ -1568,25 +1582,13 @@ export function ResultPage() {
           <div className="flex min-w-0 flex-col gap-4 @min-[52.75rem]:col-start-1 @min-[52.75rem]:row-start-1">
             <OutputNotices target={data.target_info} warnings={data.pretrained_warnings} />
             <InputNotices {...noticeProps} part="top" />
+            {/* 段をつないだ結果の失敗の結論は, 「最終の答え」より上に出す (当てにならない答えを先に読ませないため) */}
+            {weak && chain && conclusionCard}
             {chain && <ChainCard result={data} chain={chain} />}
             {!chain && <AheadCheck result={data} framed />}
             {/* 要約が無い結果は, 判定の注意を今の 1 行で */}
             {!brief && <VerdictCaution brief={brief} verdict={verdict} />}
-            {sentence && (
-              <ConclusionCard
-                verdict={brief?.verdict ?? null}
-                sentence={sentence}
-                note={note}
-                counted={counted}
-                tried={tried !== null}
-                caution={caution}
-                weak={weak}
-              >
-                {weak && (
-                  <ReasonsBody points={shownReasons} criteria={criteria} note={reasonsNote} />
-                )}
-              </ConclusionCard>
-            )}
+            {!(weak && chain) && conclusionCard}
             {brief && !weak && (
               <ReasonsCard
                 heading={reasonsHeading(brief.verdict)}

@@ -44,37 +44,27 @@ export function Panel({
   )
 }
 
-/** 判定ごとの印と色 (ML-Mobile の「状態の印と色」と同じ意味. 良いは緑のチェック, 注意は黄の三角, 失敗は赤の x) */
-const VERDICT_MARKS: Record<Verdict, { icon: typeof CircleCheck; tone: string }> = {
-  reliable: {
-    icon: CircleCheck,
-    tone: 'border-label-done-border bg-label-done-bg text-label-done-text',
-  },
-  unknown: {
-    icon: TriangleAlert,
-    tone: 'border-label-warn-border bg-label-warn-bg text-label-warn-text',
-  },
-  unreliable: {
-    icon: CircleX,
-    tone: 'border-label-fail-border bg-label-fail-bg text-label-fail-text',
-  },
+/** 判定ごとの印と色. ML-Mobile の「状態の印と色」と同じ意味にする (良いは緑のチェック, 注意は黄の三角, 失敗は赤の x) */
+const VERDICT_ICONS: Record<Verdict, typeof CircleCheck> = {
+  reliable: CircleCheck,
+  unknown: TriangleAlert,
+  unreliable: CircleX,
 }
 
 /**
- * 結論のカードの頭の, この結果の判定のラベル. 印, 色, 文字の 3 つを組にし, 共通のバッジより
+ * 結論のカードの先頭に出す判定のラベル. 印, 色, 文字の 3 つを組にし, 共通のバッジより
  * 一段大きくする (結論の文より先に, 当てになるかが目に入るように). 印は読み上げず, 文字だけを読む
  */
 export function VerdictLabel({ verdict }: { verdict: Verdict }) {
-  const { icon: Icon, tone } = VERDICT_MARKS[verdict]
+  const Icon = VERDICT_ICONS[verdict]
+  const { tone, text } = VERDICT_BADGES[verdict]
+  // 色と形は共通のバッジ (Badge) のまま使い, 文字と余白だけを外から一段大きくする
   return (
-    <span
-      className={clsx(
-        'inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1 text-[15px] font-bold whitespace-nowrap',
-        tone,
-      )}
-    >
-      <Icon className="size-4 shrink-0" aria-hidden />
-      {VERDICT_BADGES[verdict].text}
+    <span className="inline-flex [&>span]:gap-1.5 [&>span]:px-3.5 [&>span]:py-1 [&>span]:text-[15px] [&>span]:font-bold">
+      <Badge tone={tone}>
+        <Icon className="size-4 shrink-0" aria-hidden />
+        {text}
+      </Badge>
     </span>
   )
 }
@@ -82,7 +72,7 @@ export function VerdictLabel({ verdict }: { verdict: Verdict }) {
 /**
  * 結論のカード (判定のラベル, 結論の大きな 1 文, 1 文の補足, 正解の列と比べた行動の数).
  * weak のとき (この結果: 失敗) は, 枠を赤にして見出しを「この結論は当てにできません」にし,
- * 理由 (children) をカードの中に入れ, 結論の文は下に灰の小さな文字で参考として残す
+ * 理由 (children) をカードの中に入れ, 結論の文は下に灰色の小さな文字で参考として残す
  */
 export function ConclusionCard({
   verdict,

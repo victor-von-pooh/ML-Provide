@@ -22,7 +22,7 @@ function unusedReason(checked: boolean, chained: boolean): string {
 }
 
 /**
- * 推論の入力の注意 (何期先の予測か, 推論に使わなかった列).
+ * 推論に渡したデータの注意 (何期先の予測か, 推論に使わなかった列).
  * 前の推論の結果をそのまま渡したときに, 使われた列を読み違えないため.
  * part が top なら結論の上に置く注意 (何期先か, 前の推論の結果の列) だけを出し, unused なら
  * 結果に関わらない「推論に使わなかった列」だけを閉じた補足の欄で出す (結論より先に読ませないため)
@@ -91,7 +91,7 @@ export function InputNotices({
   return (
     <div
       role="note"
-      aria-label={part === 'unused' ? '推論に使わなかった列の補足' : '推論の入力の注意'}
+      aria-label={part === 'unused' ? '推論に使わなかった列の補足' : '推論に渡したデータの注意'}
       className="flex flex-col gap-1"
     >
       {ahead && (

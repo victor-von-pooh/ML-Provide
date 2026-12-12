@@ -515,7 +515,7 @@ describe('前提を変えて試す間の, なぜ当てにできないか', () =>
   it('動かしている間は, 箇条が動かす前の前提の数だと断り, 戻すと断りを外す', async () => {
     renderPage()
     const card = await screen.findByRole('region', { name: '前提を変えて試す' })
-    // この結果: 失敗の理由は, 結論のカードの中にある
+    // 「この結果: 失敗」の理由は, 結論のカードの中にある
     const reasons = screen.getByRole('region', { name: '結論' })
     // 判定は画面の印の文字で指す (画面に「判定」の見出しは無いため)
     const note = '結論の「この結果: 失敗」の印と下の箇条は、動かす前の前提で数えたもの。'
