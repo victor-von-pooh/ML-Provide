@@ -156,11 +156,7 @@ describe('推論パッケージ 1 つの画面の読み方', () => {
       target: { value: '/data/jma.csv' },
     })
     expect(
-      await screen.findByText(
-        /^学習のときの読み方では、jma\.csv を表として読めません。下の欄に/,
-        undefined,
-        { timeout: 5000 },
-      ),
+      await screen.findByText(/^学習のときの読み方では、jma\.csv を表として読めません。下の欄に/),
     ).toBeInTheDocument()
     expect(bundleReading).toHaveBeenCalledWith('b1', {
       source: '/data/jma.csv',
@@ -172,14 +168,10 @@ describe('推論パッケージ 1 つの画面の読み方', () => {
     fireEvent.change(screen.getByLabelText('左から 1 列目 (平均湿度(％)) の推論で使う名前'), {
       target: { value: 'humidity' },
     })
-    expect(
-      await screen.findByText('この読み方で、1 列、30 行を読めます。', undefined, {
-        timeout: 5000,
-      }),
-    ).toBeInTheDocument()
-    await waitFor(() => expect(run).toBeEnabled(), { timeout: 5000 })
+    expect(await screen.findByText('この読み方で、1 列、30 行を読めます。')).toBeInTheDocument()
+    await waitFor(() => expect(run).toBeEnabled())
     fireEvent.click(run)
-    expect(await screen.findByText('結果の画面', undefined, { timeout: 5000 })).toBeInTheDocument()
+    expect(await screen.findByText('結果の画面')).toBeInTheDocument()
     expect(predict).toHaveBeenCalledTimes(1)
     const body = predict.mock.calls[0]?.[1] ?? {}
     expect(body.source).toBe('/data/jma.csv')
@@ -202,7 +194,7 @@ describe('推論パッケージ 1 つの画面の読み方', () => {
     fireEvent.click(screen.getByRole('radio', { name: '元のデータセットのテスト用の分割' }))
     expect(screen.queryByRole('heading', { name: '読み方を決める' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: '推論する' }))
-    expect(await screen.findByText('結果の画面', undefined, { timeout: 5000 })).toBeInTheDocument()
+    expect(await screen.findByText('結果の画面')).toBeInTheDocument()
     const body = predict.mock.calls[0]?.[1] ?? {}
     expect(body.split).toBe('test')
     expect(body).not.toHaveProperty('options')
@@ -216,7 +208,7 @@ describe('推論パッケージ 1 つの画面の読み方', () => {
     fireEvent.change(screen.getByLabelText(/^推論する文/), { target: { value: '雨が降りそう' } })
     expect(screen.queryByRole('heading', { name: '読み方を決める' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: '推論する' }))
-    expect(await screen.findByText('結果の画面', undefined, { timeout: 5000 })).toBeInTheDocument()
+    expect(await screen.findByText('結果の画面')).toBeInTheDocument()
     const body = predict.mock.calls[0]?.[1] ?? {}
     expect(body.texts).toEqual(['雨が降りそう'])
     expect(body).not.toHaveProperty('options')
@@ -229,7 +221,7 @@ describe('推論パッケージ 1 つの画面の読み方', () => {
       target: { value: '/data/new.csv' },
     })
     fireEvent.click(screen.getByRole('button', { name: '推論する' }))
-    expect(await screen.findByText('結果の画面', undefined, { timeout: 5000 })).toBeInTheDocument()
+    expect(await screen.findByText('結果の画面')).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: '読み方を決める' })).toBeNull()
     expect(bundleReading).not.toHaveBeenCalled()
     expect(predict.mock.calls[0]?.[1]).not.toHaveProperty('options')
