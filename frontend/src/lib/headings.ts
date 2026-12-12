@@ -357,7 +357,7 @@ export function classList(classes: string[]): string {
   return classes.join(numeric ? ', ' : '、')
 }
 
-/** 予測と判断の表で, 結果の側に出す列の並び (結論に関わる列を先に. 他の結果の列はこの後) */
+/** 予測と判断の表で, 結果の側に出す列の並び. 結論に関わる列を先に置き, 他の結果の列はこの後に置く */
 const RESULT_ORDER = [
   'step',
   'target_time',
@@ -383,11 +383,11 @@ const RESULT_ORDER = [
 export interface RowColumnGroups {
   /** 行を特定する列 (行の位置, ID の列, 状態) */
   lead: string[]
-  /** 結果の列 (行動, 予測, 判断, 信頼度, 実際, 種類ごとの確率など. 予測しなかった理由は最後) */
+  /** 結果の列 (行動, 予測, 判断, 信頼度, 実際, 種類ごとの確率など). 予測しなかった理由は最後 */
   result: string[]
   /**
-   * 結果の列の後ろの列 (元の並び). inputsKnown なら入力の列だけ. そうでなければ (入力の列の一覧の
-   * 無い前の結果), 予測と判断の列でない列を全て置き, 入力の列とは言い切れない
+   * 結果の列の後ろの列 (元の並び). inputsKnown なら入力の列だけ. input_columns を持たない古い結果では,
+   * 予測と判断の列でない列を全て置き, 入力の列とは言い切れない
    */
   input: string[]
 }

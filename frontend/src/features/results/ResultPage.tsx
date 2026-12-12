@@ -384,8 +384,8 @@ function RowsTable({
           : groups
             ? [...groups.lead, ...groups.result, ...groups.input]
             : []
-  // 見出しのまとまり (結果の列と入力の列が両方あるときだけ. 行を特定する列とボタンの列は空).
-  // 入力の列の一覧の無い前の結果は, 後ろの列にアプリの列が混じりうるので, まとまりも線も出さない
+  // 見出しのまとまりは, 結果の列と入力の列が両方あるときだけ出す. 行を特定する列とボタンの列の上は空.
+  // input_columns を持たない古い結果は, 後ろの列にアプリの列が混じりうるので, まとまりも線も出さない
   const banded =
     !!groups &&
     Array.isArray(result.input_columns) &&
@@ -591,15 +591,15 @@ function RowsTable({
               </caption>
               <thead className="sticky top-0 bg-surface text-ink-3">
                 {banded && groups && (
-                  // 見た目だけのまとまり (読み上げは各列の見出しで足りる. 列の位置を数えるテストの
-                  // 見出しの数も変えない)
+                  // 見た目だけのまとまり. 読み上げは各列の見出しで足りる. 列の位置を数えるテストの
+                  // 見出しの数も変えない
                   <tr aria-hidden="true" className="border-b border-line">
                     {leadSpan > 0 && <th colSpan={leadSpan} />}
                     <th
                       colSpan={groups.result.length}
                       className="bg-surface-2 px-3 py-1 text-left font-medium whitespace-nowrap text-ink-2"
                     >
-                      {groups.result.includes('actual') ? '予測、判断と実際' : '予測と判断'}
+                      {groups.result.includes('actual') ? '予測、判断、実際' : '予測と判断'}
                     </th>
                     <th
                       colSpan={groups.input.length}

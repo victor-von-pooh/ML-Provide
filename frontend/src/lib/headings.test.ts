@@ -268,7 +268,7 @@ describe('予測と判断の表の列の並び', () => {
     })
   })
 
-  it('ID の列は行の位置の次に置き, 判断と確率の列を出さない結果では除く', () => {
+  it('判断の列や確率の列を出さない結果では、その列を除く', () => {
     const groups = rowColumnGroups(['member_id', ...columns], {
       ...options,
       ids: ['member_id'],
@@ -301,7 +301,7 @@ describe('予測と判断の表の列の並び', () => {
     expect(groups.input).toEqual(['status', 'x'])
   })
 
-  it('異常の結果の点数と列は結果の側に置く', () => {
+  it('異常の結果の score, column, column_share は結果の側に置く', () => {
     const groups = rowColumnGroups(
       ['index', 'temp', 'status', 'score', 'column', 'column_share', 'decision'],
       { ...options, inputs: new Set(['temp']) },
@@ -330,7 +330,7 @@ describe('予測と判断の表の列の並び', () => {
     expect(groups.input).toEqual(['shop', 'sales'])
   })
 
-  it('入力の列の一覧の無い前の結果は、予測と判断の列でない列を後ろに置く', () => {
+  it('input_columns を持たない古い結果は、予測と判断の列でない列を後ろに置く', () => {
     const groups = rowColumnGroups(['index', 'temp', 'status', 'score', 'decision', 'actual'], {
       ...options,
       inputs: new Set(),
