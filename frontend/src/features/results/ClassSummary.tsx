@@ -7,7 +7,7 @@ import type { ProblemGuard, Result, RunVerdict, Verdict } from '../../api/types'
 import { Badge, Button, VerdictBadge } from '../../components/common'
 import { type PremiseTile, TRAINING_BADGES, VERDICT_BADGES } from '../../lib/conclusion'
 import { formatTime } from '../../lib/format'
-import { readingText } from '../../lib/names'
+import { readingDetail, readingNames } from '../../lib/names'
 import { useStage } from '../../lib/stage'
 
 /** 枠のある白いカード (見出しがあれば見出しを名前にした区域) */
@@ -356,6 +356,7 @@ export function ResultSide({
 }) {
   // パスの入力はファイル名だけ (折り返さないため)
   const shown = /^[/~]/.test(source) ? (source.split('/').filter(Boolean).pop() ?? source) : source
+  const reading = readingDetail(data.options)
   // 答え合わせのある結果は, 学習のときの評価が過去のデータでの評価だと分かる名前にする.
   // 学習のときは良くても, 答え合わせが失敗かまだ判断できないときは緑にせず, 1 文を添える
   // (緑のラベルと答え合わせの失敗が並んで食い違って見えないため)
@@ -402,8 +403,12 @@ export function ResultSide({
             {shown}
           </span>
         </p>
-        {/* 画面で決めた読み方だけ出す (学習のときと同じなら出さず, 欄を散らかさない) */}
-        {data.options && <p className="text-ink-2">読み方: {readingText(data.options)}</p>}
+        {/* 画面で決めた読み方だけ出す (学習のときと同じか, 言えることが無ければ出さず, 欄を散らかさない) */}
+        {reading && (
+          <p className="text-ink-2" title={readingNames(data.options)}>
+            読み方: {reading}
+          </p>
+        )}
         <p className="text-ink-2">
           推論パッケージ:{' '}
           {bundleAlive ? (

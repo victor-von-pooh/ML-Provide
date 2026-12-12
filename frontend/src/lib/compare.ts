@@ -3,7 +3,7 @@ import { aheadWords, checkText, outcomeCounts } from './ahead'
 import { ALL_ROWS, clusterName, clusterRows, featureHeading } from './clusters'
 import { DECISION_TYPES } from './decision'
 import { formatCount, formatPercent, formatTime, formatValue, TASK_LABELS } from './format'
-import { readingText, resultTime } from './names'
+import { readingNames, readingText, resultTime } from './names'
 
 /** 比べの表の 1 行 (結果ごとの値と, 結果の間で違うか) */
 export interface CompareRow {
@@ -565,10 +565,14 @@ function chainSections(results: Result[]): CompareSection[] {
         values: sources.map((source) => (source ? (source.split(/[\\/]/).pop() ?? source) : NONE)),
         differs: new Set(sources).size > 1,
       },
-      row(
-        '読み方',
-        results.map((r) => readingText(r.options)),
-      ),
+      // 名前は 5 列までしか出さないので, 違うかは全ての名前で見る
+      {
+        label: '読み方',
+        values: results.map((r) => readingText(r.options)),
+        differs:
+          new Set(results.map((r) => `${readingText(r.options)}|${readingNames(r.options) ?? ''}`))
+            .size > 1,
+      },
       ...names.flatMap((name) => [
         row(
           `「${name}」の段の推論パッケージ`,

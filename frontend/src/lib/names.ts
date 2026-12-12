@@ -66,17 +66,40 @@ export function resultName(
   return { text: fallback, hint: false }
 }
 
+/** 読み方の文で, 名前を並べる列の数 (残りは「ほか N 列」. 列の多いファイルで 1 行が長くならないため) */
+const SHOWN_NAMES = 5
+
 /**
- * 画面で決めた読み方の文 (行の番号は 1 から数える). 決めていなければ学習のときと同じ.
- * 使う列は推論で使う名前で書き, 名前が無ければ列の数で書く. 設定の名前と 0 から数えた
- * 番号は出さない. 結果どうしの比べの「読み方」の行と, 結果の画面の補足の欄で使う
+ * 画面で決めた読み方のうち, 具体的に言える部分の文 (行の番号は 1 から数える). 使う列は推論で
+ * 使う名前で書き (6 列目からは数だけ), 名前が無ければ列の数で書く. ShapeOptions の中の設定の
+ * 名前 (header_row など) と 0 から数えた番号は出さない. 決めていないか, 言えることが何も無ければ
+ * null. 結果の画面の補足の欄は, null なら行を出さない
  */
-export function readingText(options: ShapeOptions | null | undefined): string {
-  if (!options) return '学習のときと同じ'
+export function readingDetail(options: ShapeOptions | null | undefined): string | null {
+  if (!options) return null
   const parts: string[] = []
   if (options.header_row != null) parts.push(`列の名前は ${options.header_row + 1} 行目`)
   if (options.data_start != null) parts.push(`データは ${options.data_start + 1} 行目から`)
-  if (options.names && options.names.length > 0) parts.push(`使う列は ${options.names.join('、')}`)
-  else if (options.columns) parts.push(`${options.columns.length} 列を使う`)
-  return parts.length > 0 ? `${parts.join('、')}` : '画面で決めた読み方'
+  const names = options.names ?? []
+  if (names.length > 0) {
+    const rest = names.length - SHOWN_NAMES
+    const shown = names.slice(0, SHOWN_NAMES).join('、')
+    parts.push(rest > 0 ? `使う列は ${shown} ほか ${rest} 列` : `使う列は ${shown}`)
+  } else if (options.columns) parts.push(`${options.columns.length} 列を使う`)
+  return parts.length > 0 ? parts.join('、') : null
+}
+
+/** 読み方で使う列の名前の全て (title に置く. 名前が無ければ undefined) */
+export function readingNames(options: ShapeOptions | null | undefined): string | undefined {
+  const names = options?.names ?? []
+  return names.length > 0 ? names.join('、') : undefined
+}
+
+/**
+ * 画面で決めた読み方の文. 決めていなければ学習のときと同じ. 結果を比べる画面の「読み方」の
+ * 行で使う (中身は readingDetail. 言えることが何も無ければ「画面で決めた読み方」)
+ */
+export function readingText(options: ShapeOptions | null | undefined): string {
+  if (!options) return '学習のときと同じ'
+  return readingDetail(options) ?? '画面で決めた読み方'
 }
