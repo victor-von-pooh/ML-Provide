@@ -6,6 +6,7 @@ import time
 from pathlib import Path
 from typing import Any, Optional
 
+import ml_inference
 import ml_quest
 import numpy as np
 import pandas as pd
@@ -1299,7 +1300,8 @@ def test_chain_answer_check(
     view = response.json()
     assert view["ahead"] == {
         "horizon": 3, "part": "天気", "time": "date", "freq": "1D",
-        "target": "label", "others": [], "lag": 0, "added": 0,
+        "target": "label", "others": [], "lag": 0, "lag_freq": None,
+        "added": 0,
     }
 
     # 行ごとの答えと, 答えの日の行の正解の突き合わせ
@@ -1575,7 +1577,14 @@ def test_chain_future_rows(
     assert response.status_code == 201, response.text
     view = response.json()
     assert view["ahead"]["lag"] == 1
+    assert view["ahead"]["lag_freq"] == "1D"
     assert view["ahead"]["added"] == 1
+    # 足した行は答え合わせでは「まだ分からない」. 答えの日が足した行の日
+    # (1/11) に当たる元の行も「実際の値が空」でなく「まだ分からない」
+    # (1/10 まで 10 行のうち, 1 行目は前の日が無く, 後ろの 3 行と足した行)
+    tally = view["ahead_tally"]
+    assert tally["pending"] == 4
+    assert tally["missing"] == 0
     brief = view["brief"]
     assert brief["latest"]["time"] == "2026-01-14"
     assert brief["headline_note"].startswith(
@@ -1592,6 +1601,52 @@ def test_chain_future_rows(
     assert pd.isna(last["c"]) and pd.isna(last["label"])
     assert not pd.isna(last["rain"])
     assert last["status"] == "ok"
+
+
+def test_chain_lag_refuses(monkeypatch: pytest.MonkeyPatch) -> None:
+    """
+    写した値を読みうる段があれば, 先の行を足さないことを確かめる関数
+
+    Parameters
+    ----------
+    monkeypatch: pytest.MonkeyPatch
+        ML-Inference の関数の差し替え
+
+    Returns
+    ----------
+    None
+    """
+    # 段ごとの newest_lag (given なし, given あり) と時刻の進め方の有無
+    chain = {"parts": [
+        {"id": "天気", "inputs": []},
+        {"id": "傘", "inputs": [{"part": "天気", "output": "rain",
+                                 "column": "rain"}]},
+    ]}
+
+    def check(values: dict[str, tuple]) -> tuple:
+        """段の名前から (newest_lag, given ありの値, 時刻の列) で数える"""
+        monkeypatch.setattr(
+            ml_inference, "newest_lag",
+            lambda bundle, given=(): values[bundle][1 if given else 0]
+        )
+        monkeypatch.setattr(
+            ml_inference, "time_keys", lambda bundle: values[bundle][2]
+        )
+        bundles = [({}, "天気"), ({}, "傘")]
+        return chains.chain_lag(chain, bundles)  # type: ignore[arg-type]
+
+    # 傘の課題の形: 1 段目は前の日の値, 2 段目は受け取る列だけ
+    assert check({"天気": (1, 1, ["date"]), "傘": (0, None, [])}) == (
+        1, "天気"
+    )
+    # 学習に使う列が分からない段があれば足さない
+    assert check({"天気": (1, 1, ["date"]), "傘": (None, None, [])}) == (
+        None, None
+    )
+    # 1 期前以上なのに時刻の進め方が決まらない段 (間隔の違う lag) も
+    assert check({"天気": (1, 1, ["date"]), "傘": (2, 2, [])}) == (
+        None, None
+    )
 
 
 def test_single_answer_check(

@@ -181,7 +181,7 @@ def basis_text(
     Parameters
     ----------
     meta: dict[str, Any]
-        result.yaml の中身 (ahead の time, freq, lag を読む)
+        result.yaml の中身 (ahead の time, lag, lag_freq を読む)
     frame: pd.DataFrame
         予測の表
     row: int
@@ -190,7 +190,7 @@ def basis_text(
     Returns
     ----------
     text: Optional[str]
-        「2026-12-09 までの値から出した答え。」(行の時刻 − lag × freq.
+        「2026-12-09 までの値から出した答え。」(行の時刻 − lag × lag_freq.
         何期前かが無い結果や, 行の時刻が読めなければ None)
     """
     ahead = mapping(meta.get("ahead"))
@@ -199,8 +199,11 @@ def basis_text(
         isinstance(column, str) and column in frame.columns
     ):
         return None
+    # (lag は lag の手順の間隔で数えた期の数. 0 なら間隔は要らない)
     try:
-        step = pd.to_timedelta(str(ahead.get("freq") or "1D"))
+        step = pd.to_timedelta(str(ahead.get("lag_freq"))) if lag else (
+            pd.Timedelta(0)
+        )
     except ValueError:
         return None
     moment = pd.to_datetime(
