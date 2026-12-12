@@ -1117,7 +1117,7 @@ def test_answer_check_from_actions() -> None:
     }
     brief = brief_of(meta)
     assert brief is not None
-    assert brief["decided"] == "40 件のうち 7 件を回す。"
+    assert brief["decided"] == "40 行のうち 7 行を回す。"
     assert brief["answer_check"] == (
         "正解と比べた 40 件のうち、「四角」が正解なのは 10 件。そのうち 6 件は"
         "回す。残りの 4 件は見逃す。回す 7 件の内訳は、当たりが 6 件、空振りが"

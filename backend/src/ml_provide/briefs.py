@@ -1679,7 +1679,8 @@ def decision_headline(meta: dict[str, Any]) -> Optional[str]:
 
     画面の結論のカード (frontend の conclusion.ts の conclusionSentence) と
     同じ文にする. 問題の言葉 (action と unit) があれば「19 日のうち 1 日に
-    傘を持っていく」, 無ければ型ごとの動詞 (選ぶ, 回す, 量を足す) にする
+    傘を持っていく」, 無ければ型ごとの動詞 (選ぶ, 回す, 量を足す) にする.
+    数える単位は rows_unit (問題の言葉の数え方. 無ければ行)
 
     Parameters
     ----------
@@ -1712,7 +1713,8 @@ def decision_headline(meta: dict[str, Any]) -> Optional[str]:
         "に量を足す" if kind == "quantity"
         else "を回す" if kind == "triage" else "を選ぶ"
     )
-    headline = f"{total} 件のうち {chosen} 件{verb}"
+    unit = rows_unit(meta)
+    headline = f"{total} {unit}のうち {chosen} {unit}{verb}"
 
     return headline
 
