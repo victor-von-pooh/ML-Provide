@@ -11,6 +11,45 @@ import pandas as pd
 # の例外の文も, ファイルの列の名前の漢字やカタカナを含むことがある)
 HIRAGANA = re.compile(r"[\u3041-\u309f]")
 
+# 空白 1 つで続く 3 語以上の ASCII の語. 英語の例外の文を見分けるため
+# (列の名前も Date of Birth のように, この形になることがある)
+ASCII_RUN = re.compile(r"[A-Za-z][\w'.\-]*(?: [\w'.\-]+){2,}", re.ASCII)
+
+# 中身が ASCII だけで, カンマの無い括弧. 英語の例外の文を括弧に入れた所
+# ((Permission denied: 'x.csv') など) を見分けるため
+ASCII_PAREN = re.compile(r"\(([ -'*+\--~]+)\)")
+
+# 括弧の中で数える英語の語 (km/h や 1.1 のような単位と数は数えない)
+ENGLISH_WORD = re.compile(r"[A-Za-z][A-Za-z'\-]*[:;,.!?]?")
+
+# 英語の文によく出る短い語. 3 語以上の並びにこのどれかがあれば英語の文
+# の候補にする (列の名前の並びを英語の文と見誤らないため)
+ENGLISH_WORDS = frozenset({
+    "a", "an", "the", "is", "are", "was", "were", "be", "been", "not",
+    "no", "in", "of", "to", "for", "with", "or", "and", "at", "on",
+    "from", "by", "as", "this", "that", "it", "could", "cannot", "can't",
+    "does", "did", "has", "have", "such", "than", "but",
+})
+
+# 「」で囲んだ所. ファイルの中身 (列の名前の行など) を引いた所なので,
+# 英語の文の見分けから外す
+QUOTED = re.compile(r"「[^「」]*」")
+
+# 手元の絶対パス. よく使う最上位のディレクトリ, 2 段以上の / の並び,
+# ホームの ~, Windows のドライブ (C:\ など) と共有の場所 (\\ で始まる)
+# で見分ける. 文頭, 空白, 括弧, 「, 引用符の直後だけを見るので, 単位の
+# km/h や, 日本語の後ろの相対パス (データ/train/x.csv) は当たらない
+ABSOLUTE_PATH = re.compile(
+    r"(?<![^\s(「（'\"])(?:"
+    r"/(?:Users|home|root|tmp|var|private|opt|mnt|media|Volumes|srv|data"
+    r"|etc|usr|workspace|content|kaggle)(?:/|\b)"
+    r"|/[A-Za-z0-9._\-]+/[A-Za-z0-9._\-]+"
+    r"|~/"
+    r"|[A-Za-z]:[\\/]"
+    r"|\\\\[^\s\\]+"
+    r")"
+)
+
 # 1 行の理由を求めるときに, 選んだ行と一緒に渡す比べる行の数 (行ごとの
 # 効きは「その列の値が他の行の値に替わったら」なので, 他の行が要る.
 # 推論の回数は列の数 × 回数で, 1 回の推論の行の数をこの数に抑える)
@@ -51,7 +90,9 @@ def user_reason(error: Optional[BaseException]) -> Optional[str]:
 
     ML-EDA の読み込みは, 読めない理由と直し方を画面の文 (ひらがなを含み,
     「。」で閉じる) で書いた ValueError を出す. pandas などの英語の例外は
-    画面に出さない
+    画面に出さない. 日本語の文でも, 中に英語の例外の文か手元の絶対パスを
+    含むものは出さない (何を直せばよいかが分からず, 画面の写真を人に
+    見せるときにも困るため)
 
     Parameters
     ----------
@@ -68,8 +109,90 @@ def user_reason(error: Optional[BaseException]) -> Optional[str]:
     reason = str(error).strip()
     if not reason.endswith("。") or not HIRAGANA.search(reason):
         return None
+    if has_english(reason) or ABSOLUTE_PATH.search(reason):
+        return None
 
     return reason
+
+
+def has_english(text: str) -> bool:
+    """
+    文が英語の文 (例外の文など) を含むかを返す関数
+
+    次のどちらかがあれば英語の文とみなす. 1. 空白 1 つで続く 3 語以上の
+    ASCII の語で, 英語の文によく出る短い語 (not, in, the など) を含むもの.
+    2. 中身が ASCII だけでカンマの無い括弧で, 大文字で始まる 2 語以上の
+    英語の語のもの. どちらも, 小文字で始まる普通の語が無ければ, 列の
+    名前 (Date of Birth など) とみなして外す (英語の例外の文は, 小文字の
+    普通の語を必ず含むため. 詳しくは sentence_like). 「」で囲んだ所は
+    ファイルの中身を引いた所なので見ない
+
+    Parameters
+    ----------
+    text: str
+        調べる文
+
+    Returns
+    ----------
+    english: bool
+        英語の文を含むか
+    """
+    plain = QUOTED.sub("", text)
+    runs = [run.group() for run in ASCII_RUN.finditer(plain)]
+    english = any(
+        sentence_like(run.split(" "), in_paren=False) for run in runs
+    ) or any(
+        sentence_like([
+            word for word in inner.split() if ENGLISH_WORD.fullmatch(word)
+        ], in_paren=True)
+        for inner in ASCII_PAREN.findall(plain)
+    )
+
+    return english
+
+
+def sentence_like(words: list[str], in_paren: bool) -> bool:
+    """
+    ASCII の語の並びが英語の文らしいかを返す関数
+
+    短い語 (in, of など) を除いた普通の語のうち, 2 つ目より後ろに小文字
+    で始まる語があれば文らしいとみなす. 語が全て大文字か数字で始まる
+    並びは列の名前 (Date of Birth など) とみなす. 先頭の語を外すのは,
+    列の名前の前に置いた語 (id Date of Birth の id) を数えないため
+
+    Parameters
+    ----------
+    words: list[str]
+        語の並び
+    in_paren: bool
+        括弧の中の語か (括弧の中は, 短い語の代わりに, 大文字で始まる
+        先頭の語を求める. 例外の文は大文字で始まり, task: uplift や
+        pip install pyarrow のような書き方は小文字で始まるため)
+
+    Returns
+    ----------
+    like: bool
+        英語の文らしいか
+    """
+    cleaned = [word.strip(".'-:;,!?") for word in words]
+    cleaned = [word for word in cleaned if word]
+    short = [word for word in cleaned if word.lower() in ENGLISH_WORDS]
+    # 識別子 (read_audio) とファイルの名前 (x.csv) は普通の語に数えない
+    others = [
+        word for word in cleaned
+        if word.lower() not in ENGLISH_WORDS
+        and "_" not in word and "." not in word
+    ]
+    lower = any(word[0].islower() for word in others[1:])
+    if in_paren:
+        like = (
+            len(cleaned) >= 2 and cleaned[0][0].isupper()
+            and cleaned[0].lower() not in ENGLISH_WORDS and lower
+        )
+    else:
+        like = bool(short) and lower
+
+    return like
 
 
 # ML-EDA の読み込みのエラーの文のうち, 画面の「読み方を決める」へ案内する文
