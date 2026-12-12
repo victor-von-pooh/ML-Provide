@@ -20,6 +20,7 @@ from ml_provide.briefs import (
     latest_brief,
     mapping,
     plain_total,
+    rows_unit,
     short_text,
 )
 from ml_provide.chains import CHAIN_DIR, action_text, read_table
@@ -418,8 +419,7 @@ def latest_from(
             "answer": said,
         })
     newest_time = time_text(times.iloc[rows[int(parsed[rows].argmax())]])
-    unit = str(mapping(meta.get("problem_terms")).get("unit") or "").strip()
-    unit = unit or "行"
+    unit = rows_unit(meta)
     total = count_text(int(usable.sum()))
     answer: Optional[str] = None
     if len(found) == 1:

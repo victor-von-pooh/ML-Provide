@@ -103,17 +103,29 @@ def test_plain_total() -> None:
     ----------
     None
     """
-    assert plain_total(META) == "3 件の先の値を予測した。"
+    assert plain_total(META) == "3 日の先の値を予測した。"
     single = {**META, "targets": ["temp_mean"],
               "ahead": {**META["ahead"], "others": []}}
-    assert plain_total(single) == "3 件の先の値を予測した (平均 13.88)。"
+    assert plain_total(single) == "3 日の先の値を予測した (平均 13.88)。"
     assert plain_total({**single, "decision": {"summary": {}}}) is None
+    # 数え方が問題の言葉に無ければ, 最新の答えの補足と同じく行で数える
+    bare = {**single, "problem_terms": None}
+    assert plain_total(bare) == "3 行の先の値を予測した (平均 13.88)。"
+    labels = {
+        **bare, "task": "classification",
+        "summary": {"predicted": 3, "decisions": [
+            {"decision": "要る", "count": 2}, {"decision": "保留", "count": 1},
+        ]},
+    }
+    assert plain_total(labels) == (
+        "3 行のうち 2 行を「要る」と判断した。保留の 1 行は accuracy に数えない。"
+    )
 
     # 箇条の先頭は常体の集計 (decided は API のまま)
     brief = {"decided": "3 行の値を予測しました。", "points": ["a"]}
     latest = {"text": "x", "note": "y"}
     found = latest_brief(brief, latest, plain_total(META))
-    assert found["points"] == ["推論した全体では、3 件の先の値を予測した。", "a"]
+    assert found["points"] == ["推論した全体では、3 日の先の値を予測した。", "a"]
     assert latest_brief(brief, latest)["points"][0] == (
         "推論した全体では、3 行の値を予測しました。"
     )

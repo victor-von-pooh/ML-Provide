@@ -1951,6 +1951,26 @@ def chain_brief(
     return found
 
 
+def rows_unit(meta: dict[str, Any]) -> str:
+    """
+    最新の答えの結果で, 推論した行を数える単位を返す関数 (最新の答えの
+    補足と, 理由の箇条の先頭の集計で同じ単位にするため)
+
+    Parameters
+    ----------
+    meta: dict[str, Any]
+        result.yaml の中身
+
+    Returns
+    ----------
+    unit: str
+        問題の言葉の数え方 (無ければ「行」)
+    """
+    unit = str(mapping(meta.get("problem_terms")).get("unit") or "").strip()
+
+    return unit or "行"
+
+
 def plain_total(meta: dict[str, Any]) -> Optional[str]:
     """
     分類と量の結果の, 推論した全ての行の集計を常体で返す関数 (結論の型が
@@ -1965,7 +1985,8 @@ def plain_total(meta: dict[str, Any]) -> Optional[str]:
     Returns
     ----------
     total: Optional[str]
-        「15 件の先の値を予測した (平均 12.5)。」. 正解の列が複数なら平均
+        「15 行の先の値を予測した (平均 12.5)。」(数える単位は rows_unit.
+        最新の答えの補足と同じ). 正解の列が複数なら平均
         は最初の列だけの値なので書かない. 意思決定のある結果と, 分類と量
         でない結果は None (decided をそのまま使う)
     """
@@ -1975,11 +1996,27 @@ def plain_total(meta: dict[str, Any]) -> Optional[str]:
         task not in ("classification", "regression", "forecasting")
     ):
         return None
-    if task == "classification":
-        headline, note = class_headline(summary)
-        total = f"{headline}。{note or ''}"
-        return total
+    unit = rows_unit(meta)
     rows = count_text(summary.get("predicted"))
+    if task == "classification":
+        top = next((
+            item for item in summary.get("decisions") or []
+            if isinstance(item, dict)
+            and item.get("decision") not in (UNPREDICTED, HELD)
+        ), None)
+        held = next((
+            item for item in summary.get("decisions") or []
+            if isinstance(item, dict) and item.get("decision") == HELD
+        ), None)
+        total = (
+            f"{rows} {unit}のうち {count_text(top.get('count'))} {unit}を"
+            f"「{top.get('decision')}」と判断した。" if top
+            else f"{rows} {unit}を予測した。"
+        ) + (
+            f"保留の {count_text(held.get('count'))} {unit}は accuracy に"
+            "数えない。" if held else ""
+        )
+        return total
     what = "先の値" if task == "forecasting" else "値"
     mean = mapping(summary.get("values")).get("mean")
     # (前に保存した結果は targets が無いので, 答え合わせで比べない列でも見る)
@@ -1988,8 +2025,8 @@ def plain_total(meta: dict[str, Any]) -> Optional[str]:
         mapping(meta.get("ahead")).get("others")
     )
     total = (
-        f"{rows} 件の{what}を予測した (平均 {short_text(float(mean))})。"
-        if is_number(mean) and single else f"{rows} 件の{what}を予測した。"
+        f"{rows} {unit}の{what}を予測した (平均 {short_text(float(mean))})。"
+        if is_number(mean) and single else f"{rows} {unit}の{what}を予測した。"
     )
 
     return total
