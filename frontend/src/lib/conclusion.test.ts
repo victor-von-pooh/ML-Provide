@@ -5,6 +5,7 @@ import {
   actionCountText,
   conclusionNote,
   conclusionSentence,
+  chainCriteriaLines,
   criteriaLines,
   labelText,
   premiseTiles,
@@ -314,6 +315,36 @@ describe('理由のカードの先頭の基準と比べる相手', () => {
     ).toContain(
       'この画面で確認できること (正解と比べた 150 本): 要旨を読む 30 本の内訳は、当たりが 28 本、空振りが 2 本。見逃し (「関係する」が正解なのに、要旨を読む方に入らなかった本) は 10 本。',
     )
+  })
+})
+
+describe('段をつないだ結果の, 理由のカードの先頭の基準と比べる数', () => {
+  const terms = { unit: '日', verb: '傘を持っていく', negative: '傘を持っていかない' }
+  const tally = { rows: 40, loss: { actual: 12, always: 8, never: 15 } }
+
+  it('書いた基準をそのまま出し, すぐ下に答え合わせの損をいつも同じ答えの場合と並べる', () => {
+    expect(
+      chainCriteriaLines({
+        success: '損が、いつも傘を持っていく場合より小さい',
+        tally,
+        terms,
+      }),
+    ).toEqual([
+      '成功の基準 (問題の設定): 損が、いつも傘を持っていく場合より小さい。',
+      'この画面の損 (答え合わせできた 40 日): 12。いつも傘を持っていく場合: 8、傘を持っていかない場合: 15。',
+    ])
+  })
+
+  it('損の単位があれば数に添え, 損が無ければ基準の文だけ, 基準が無ければ何も出さない', () => {
+    expect(
+      chainCriteriaLines({ success: '基準', tally, terms: { ...terms, loss_unit: '円' } })[1],
+    ).toBe(
+      'この画面の損 (答え合わせできた 40 日): 12 円。いつも傘を持っていく場合: 8 円、傘を持っていかない場合: 15 円。',
+    )
+    expect(chainCriteriaLines({ success: '基準', tally: { rows: 40, loss: null }, terms })).toEqual(
+      ['成功の基準 (問題の設定): 基準。'],
+    )
+    expect(chainCriteriaLines({ success: ' ', tally, terms })).toEqual([])
   })
 })
 

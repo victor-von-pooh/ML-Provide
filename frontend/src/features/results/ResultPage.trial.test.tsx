@@ -640,13 +640,16 @@ describe('正解の列と比べた行動の数と, 問題の設定の基準', ()
     expect(reasons).toHaveTextContent('accuracy は 90%。')
   })
 
-  it('段をつないだ結果では, 基準のまとまりを出さない', async () => {
+  it('段をつないだ結果では, 基準の文だけを出し, 1 つ目の段の比べる相手は出さない', async () => {
     current = {
       ...counted,
       chain: { problem: '解約', parts: [] },
     } as unknown as Result
     renderPage()
     const reasons = await screen.findByRole('region', { name: '当てにできる理由' })
-    expect(reasons.querySelector('[data-criteria]')).toBeNull()
+    const criteria = reasons.querySelector('[data-criteria]')
+    expect(criteria).toHaveTextContent('成功の基準 (問題の設定):')
+    expect(criteria).not.toHaveTextContent('比べる相手')
+    expect(criteria).not.toHaveTextContent('この画面で確認できること')
   })
 })

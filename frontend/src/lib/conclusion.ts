@@ -374,6 +374,49 @@ export function criteriaLines(input: CriteriaInput): string[] {
   return lines
 }
 
+/** 段をつないだ結果の, 理由のカードの先頭に並べる成功の基準と比べる数 */
+export interface ChainCriteriaInput {
+  /** 成功の基準 (問題の設定の `verification.success`) */
+  success?: string | null
+  /** 先の日の答え合わせの数 (答え合わせできた行の数と, 見逃しと空振りの損) */
+  tally?: {
+    rows: number
+    loss: { actual: number; always: number; never: number } | null
+  } | null
+  /** 問題の設定の言葉 */
+  terms?: ConclusionTerms | null
+}
+
+/** 理由の箇条のうち, 比べる数と同じ損を言う箇条の頭 (backend の briefs.py の答え合わせの箇条) */
+export const LOSS_POINT_HEAD = '見逃しと空振りの損は '
+
+/**
+ * 段をつないだ結果の, 理由のカードの先頭の文. 成功の基準を書いたまま出し, すぐ下に答え合わせの損を
+ * いつも同じ答えを選ぶ場合と並べる. 基準を満たすかは判定しない (書いた文をアプリは読めず,
+ * 使うかはユーザーが決めるため). 比べる相手 (`ml.parts.0.baseline`) は 1 つ目の段のものなので出さない
+ *
+ * @param input - 基準, 答え合わせの数, 問題の言葉
+ * @returns 文の並び (基準が無ければ空)
+ */
+export function chainCriteriaLines(input: ChainCriteriaInput): string[] {
+  const success = input.success?.trim()
+  if (!success) return []
+  const lines = [closed(`成功の基準 (問題の設定): ${success}`)]
+  const loss = input.tally?.loss
+  if (loss && input.tally) {
+    const verb = input.terms?.verb?.trim() || '行動する'
+    const negative = input.terms?.negative?.trim() || '行動しない'
+    const unit = input.terms?.unit?.trim() || '件'
+    const lossUnit = input.terms?.loss_unit?.trim()
+    const value = (amount: number) => `${amountText(amount)}${lossUnit ? ` ${lossUnit}` : ''}`
+    lines.push(
+      `この画面の損 (答え合わせできた ${input.tally.rows.toLocaleString()} ${unit}): ${value(loss.actual)}。` +
+        `いつも${verb}場合: ${value(loss.always)}、${negative}場合: ${value(loss.never)}。`,
+    )
+  }
+  return lines
+}
+
 /**
  * 行ごとの答えの表で, 行動の列の値を問題の言葉で書く
  *

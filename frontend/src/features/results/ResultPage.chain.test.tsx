@@ -265,6 +265,49 @@ describe('段をつないだ結果', () => {
     expect(conclusion.hasAttribute('data-weak')).toBe(above)
   })
 
+  it('失敗の結論のカードの先頭に、成功の基準と答え合わせの損を並べ、同じ損の箇条は外す', async () => {
+    currentResult = {
+      ...shown,
+      problem_info: {
+        id: 'c0ffee000001',
+        name: '傘を持っていくか',
+        pain: null,
+        success: '損が、いつも傘を持っていく場合より小さい',
+        baseline: '天気予報の降水確率',
+      },
+      problem_terms: { unit: '日', verb: '傘を持っていく', negative: '傘を持っていかない' },
+      ahead_tally: {
+        rows: 40,
+        pending: 3,
+        missing: 0,
+        outcomes: null,
+        loss: { actual: 12, always: 8, never: 15 },
+      },
+      brief: {
+        ...shown.brief,
+        verdict: 'unreliable',
+        reason: '理由。',
+        points: [
+          '見逃しと空振りの損は 12。いつも傘を持っていく場合は 8、傘を持っていかない場合は 15。',
+          '湿度 は比べていない。',
+        ],
+      },
+      experiment_verdict: { ...shown.experiment_verdict, level: 'good' },
+    } as Result
+    renderPage()
+    const conclusion = await screen.findByRole('region', { name: '結論' })
+    const criteria = conclusion.querySelector('[data-criteria]')
+    expect(criteria?.textContent).toBe(
+      '成功の基準 (問題の設定): 損が、いつも傘を持っていく場合より小さい。' +
+        'この画面の損 (答え合わせできた 40 日): 12。いつも傘を持っていく場合: 8、傘を持っていかない場合: 15。',
+    )
+    // 基準を満たすかと, 使うかどうかは言わない. 1 つ目の段の比べる相手も出さない
+    expect(criteria).not.toHaveTextContent('満たす')
+    expect(criteria).not.toHaveTextContent('天気予報の降水確率')
+    expect(conclusion).not.toHaveTextContent('見逃しと空振りの損は')
+    expect(conclusion).toHaveTextContent('湿度 は比べていない。')
+  })
+
   it('推論に使わなかった列は、どの段の学習のデータにも無い列と書き、列を使いたい段を指す', async () => {
     currentResult = { ...shown, unused_columns: ['メモ'], unused_checked: true }
     renderPage()
