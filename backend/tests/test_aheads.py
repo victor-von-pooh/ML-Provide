@@ -166,7 +166,8 @@ def test_states_added_rows() -> None:
     })
 
     # 11/04 の行の答え (11/07) は足した行の日だが, 実際の値はまだ無いので
-    # 「まだ分からない」. 答えの日の正解が空の 11/01 の行は「実際の値が空」
+    # 「まだ分からない」. 11/01 の行は, 答えの日 (11/04) の正解が空なので
+    # 「実際の値が空」
     found = actual_states(frame, "umbrella", {**BY_TIME, "added": 1})
     assert found is not None
     assert found[1].tolist() == [

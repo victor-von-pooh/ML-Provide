@@ -1333,6 +1333,13 @@ def check_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
             if is_number(mean) else f"{rows} 行の値を予測しました。"
         )
         headline, headline_note = amount_headline(meta, summary)
+    # 推論のときに先の行を足したら, 件数が渡したファイルより多い理由を添える
+    added = mapping(meta.get("ahead")).get("added")
+    if isinstance(added, int) and not isinstance(added, bool) and added > 0:
+        headline_note = (
+            f"{headline_note or ''}このうち {count_text(added)} 件は、"
+            "先の日の答えのために足した行。"
+        )
     heads = {"headline": headline, "headline_note": headline_note}
     check = meta.get("check")
     # 先の日の答えは, 答え合わせができれば答えの日の正解と比べる
@@ -1944,8 +1951,53 @@ def chain_brief(
     return found
 
 
+def plain_total(meta: dict[str, Any]) -> Optional[str]:
+    """
+    分類と量の結果の, 推論した全ての行の集計を常体で返す関数 (結論の型が
+    latest の結果で, 理由の箇条の先頭に回す文. decided は敬体のまま API で
+    返すので, 画面の箇条の文は別に作る)
+
+    Parameters
+    ----------
+    meta: dict[str, Any]
+        result.yaml の中身
+
+    Returns
+    ----------
+    total: Optional[str]
+        「15 件の先の値を予測した (平均 12.5)。」. 正解の列が複数なら平均
+        は最初の列だけの値なので書かない. 意思決定のある結果と, 分類と量
+        でない結果は None (decided をそのまま使う)
+    """
+    summary = meta.get("summary")
+    task = meta.get("task")
+    if not isinstance(summary, dict) or meta.get("decision") or (
+        task not in ("classification", "regression", "forecasting")
+    ):
+        return None
+    if task == "classification":
+        headline, note = class_headline(summary)
+        total = f"{headline}。{note or ''}"
+        return total
+    rows = count_text(summary.get("predicted"))
+    what = "先の値" if task == "forecasting" else "値"
+    mean = mapping(summary.get("values")).get("mean")
+    # (前に保存した結果は targets が無いので, 答え合わせで比べない列でも見る)
+    targets = meta.get("targets")
+    single = not (isinstance(targets, list) and len(targets) > 1) and not (
+        mapping(meta.get("ahead")).get("others")
+    )
+    total = (
+        f"{rows} 件の{what}を予測した (平均 {short_text(float(mean))})。"
+        if is_number(mean) and single else f"{rows} 件の{what}を予測した。"
+    )
+
+    return total
+
+
 def latest_brief(
-    brief: dict[str, Any], latest: Optional[dict[str, Any]]
+    brief: dict[str, Any], latest: Optional[dict[str, Any]],
+    total: Optional[str] = None
 ) -> dict[str, Any]:
     """
     結論の型が latest の結果の要約を, 最新の行の答えから始める関数
@@ -1961,6 +2013,9 @@ def latest_brief(
         要約
     latest: Optional[dict[str, Any]]
         最新の行の答え (ml_provide.latest の latest_of. 無ければ None)
+    total: Optional[str] = None
+        箇条の先頭に回す, 推論した全ての行の集計の常体の文 (plain_total.
+        None なら decided)
 
     Returns
     ----------
@@ -1971,7 +2026,7 @@ def latest_brief(
     if latest is None:
         return brief
     points = list(brief.get("points") or [])
-    decided = str(brief.get("decided") or "").strip()
+    decided = str(total or brief.get("decided") or "").strip()
     if decided:
         points.insert(0, f"推論した全体では、{decided}")
     found = {

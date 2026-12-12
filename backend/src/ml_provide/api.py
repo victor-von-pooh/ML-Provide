@@ -1801,7 +1801,8 @@ def save_result(
     if "chain" in extra:
         rule = extra.pop("ahead", None)
     else:
-        # (単独の結果は, 段が 1 つの段をつないだ推論と同じに何期前かを数える)
+        # (単独の結果も, 段が 1 つだけの推論とみなして, 段をつないだ推論と
+        # 同じように何期前かを数える)
         rule = with_lag(
             ahead_rule(bundle) if result.get("horizon") and not forecast
             else None, *newest_basis([(bundle, [])]),
@@ -1853,6 +1854,10 @@ def save_result(
         role=bundle.role, output_form=bundle.form,
         column_output=bundle.column_output,
         target_info=ml_inference.target_of(bundle),
+        # (正解の列の並び. 複数なら要約の平均は最初の列だけの値)
+        targets=[str(name) for name in (
+            bundle.dataset.info.get("targets") or [target]
+        )],
         origin_note=ml_inference.origin_sentence(
             ml_inference.target_of(bundle)
         ),
