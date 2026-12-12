@@ -24,7 +24,7 @@ const triage = {
 } as unknown as DecisionResult
 
 describe('結論の 1 文と前提', () => {
-  it('件数は 3 桁ごとに区切り, 問題の言葉が片方だけなら件で書く', () => {
+  it('件数は 3 桁ごとに区切り, 数え方が問題の言葉に無ければ件で書く', () => {
     expect(conclusionSentence(triage, null)).toBe('1,200 件のうち 30 件を回す。')
     expect(conclusionSentence(triage, null, { action: 'に確認する', unit: null })).toBe(
       '1,200 件のうち 30 件を回す。',
@@ -45,6 +45,14 @@ describe('結論の 1 文と前提', () => {
     } as unknown as DecisionResult
     expect(conclusionSentence(quantity, null)).toBe('48 件のうち 40 件に量を足す。')
     expect(conclusionNote(quantity)).toBe('足す量は合わせて 1,235。')
+    // 推論のときに先の行を足したら、件数に入ることを後ろに添える
+    expect(conclusionNote(quantity, null, false, null, 1)).toBe(
+      '足す量は合わせて 1,235。このうち 1 件は、先の日の答えのために足した行。',
+    )
+    // 試している間に補足が無くても、足した行の文は出す
+    expect(conclusionNote(triage, null, true, null, 2)).toBe(
+      'このうち 2 件は、先の日の答えのために足した行。',
+    )
   })
 
   it('振り分けの補足は見込みの損とその内訳で, 上限の無い前提は「上限なし」', () => {
@@ -159,10 +167,10 @@ describe('結論の文の行動の言い方', () => {
     expect(conclusionSentence(triage, null, { action: 'を発注する', unit: '品' })).toBe(
       '1,200 品のうち 30 品を発注する。',
     )
-    // 助詞だけ (後ろが空) は今の言葉
+    // 助詞だけ (後ろが空) は型ごとの動詞 (数え方は問題の言葉のまま)
     for (const action of ['に', ' を ', 'で']) {
       expect(conclusionSentence(triage, null, { action, unit: '品' })).toBe(
-        '1,200 件のうち 30 件を回す。',
+        '1,200 品のうち 30 品を回す。',
       )
     }
   })

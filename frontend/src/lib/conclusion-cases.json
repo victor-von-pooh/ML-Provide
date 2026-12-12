@@ -51,7 +51,7 @@
         "action": "に",
         "unit": "日"
       },
-      "expected": "19 件のうち 1 件を回す"
+      "expected": "19 日のうち 1 日を回す"
     },
     {
       "type": "triage",
@@ -71,7 +71,7 @@
         "action": null,
         "unit": "日"
       },
-      "expected": "19 件のうち 1 件を回す"
+      "expected": "19 日のうち 1 日を回す"
     },
     {
       "type": "triage",

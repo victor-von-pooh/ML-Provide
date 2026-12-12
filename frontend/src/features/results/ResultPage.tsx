@@ -87,6 +87,7 @@ import { ChosenRowsCard } from './ChosenRowsCard'
 import {
   actionCellText,
   actionCountText,
+  addedNote,
   conclusionNote,
   conclusionSentence,
   chainCriteriaLines,
@@ -1410,10 +1411,11 @@ export function ResultPage() {
   const latest = trialOf ? (trialOf.latest ?? null) : (brief?.latest ?? null)
   // 正解の列が複数の結果は, 予測した列を並べる (要約の平均は最初の列だけの値のため)
   const targets = bundle.data?.description?.targets ?? []
-  const sentence = multi
-    ? `${(summary?.predicted ?? 0).toLocaleString()} 件で、${targets.join('、')}を予測した`
-    : latest
-      ? latest.text
+  // (最新の答えの結論は, 正解の列が複数でも列ごとの予測を並べた答えになる)
+  const sentence = latest
+    ? latest.text
+    : multi
+      ? `${(summary?.predicted ?? 0).toLocaleString()} 件で、${targets.join('、')}を予測した`
       : (conclusionSentence(tried ?? data.decision, brief, data.problem_terms) ??
         data.sentences[0] ??
         null)
@@ -1434,11 +1436,13 @@ export function ResultPage() {
     false,
     brief ? VERDICT_BADGES[brief.verdict].text : null,
   )
-  const note = multi
-    ? '列ごとの予測は「詳しく」の表にある。'
-    : latest
-      ? latest.note
-      : conclusionNote(tried ?? data.decision, brief, tried !== null, data.problem_terms)
+  // 推論のときに先の行を足したら, 件数が渡したファイルより多い理由を添える
+  const added = data.ahead?.added ?? 0
+  const note = latest
+    ? latest.note
+    : multi
+      ? `${addedNote(added)}列ごとの予測は「詳しく」の表にある。`
+      : conclusionNote(tried ?? data.decision, brief, tried !== null, data.problem_terms, added)
   // 正解の列と比べた行動の数 (試している間は試した決め方で数え直した数. 最新の答えの結論は,
   // 結論の頭が全体の数でないので出さない)
   const actions = tried ? (trialOf?.actions ?? null) : (data.check?.actions ?? null)

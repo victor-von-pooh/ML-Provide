@@ -146,6 +146,8 @@ function countsOf(decided: DecisionResult | null | undefined): [number, number] 
  *
  * 意思決定があれば「n 件のうち m 件を選ぶ。」(量を決める意思決定は「n 件のうち m 件に量を足す。」,
  * 振り分ける意思決定は ML-Inference の文と同じく「n 件のうち m 件を回す。」.
+ * 数える単位は問題の言葉の数え方で, 無ければ件 (バックエンドの briefs.rows_unit と同じ).
+ * 行動の言い方が無くても, 数え方があればそれで数える (「19 日のうち 1 日を回す。」).
  * 問題の言葉があれば「n 人のうち m 人に連絡する。」. 行動の言い方が助詞 (に, を, へ, で, と) から
  * 始まらなければ「に」を補う).
  * 無ければ要約の常体の 1 文 (無い前の API では決めたことの文の本文). どちらも無ければ null
@@ -171,11 +173,14 @@ export function conclusionSentence(
       const phrase = PARTICLE.test(action) ? action : `に${action}`
       return `${rows} ${unit}のうち ${acting} ${unit}${phrase}。`
     }
-    // 量を決める意思決定は, 量を足す件数
-    if (decided?.decision.type === 'quantity') return `${rows} 件のうち ${acting} 件に量を足す。`
+    const counted = unit || '件'
+    // 量を決める意思決定は, 量を足す行の数
+    if (decided?.decision.type === 'quantity')
+      return `${rows} ${counted}のうち ${acting} ${counted}に量を足す。`
     // 振り分ける意思決定は, 意思決定の欄の文と同じ動詞
-    if (decided?.decision.type === 'triage') return `${rows} 件のうち ${acting} 件を回す。`
-    return `${rows} 件のうち ${acting} 件を選ぶ。`
+    if (decided?.decision.type === 'triage')
+      return `${rows} ${counted}のうち ${acting} ${counted}を回す。`
+    return `${rows} ${counted}のうち ${acting} ${counted}を選ぶ。`
   }
   if (brief?.headline) return brief.headline
   if (brief?.decided) return splitDecided(brief.decided)[0]
@@ -488,6 +493,8 @@ function followed(text: string, word: string): string {
  * @param tried - 前提を変えて試した結論か (振り分けの見込みの損を出さない. 損の重さを替えると
  *   物差しも替わり, 前提どうしで並べると小さい方が良く見えるため)
  * @param terms - 問題の設定の言葉 (振り分けの損の内訳の数え方と, 損得の値の単位に使う)
+ * @param added - 推論のときに足した先の行の数 (意思決定の補足の後ろに添える. 要約の補足は
+ *   バックエンドが添えている)
  * @returns 補足の文
  */
 export function conclusionNote(
@@ -495,6 +502,7 @@ export function conclusionNote(
   brief: Brief | null = null,
   tried = false,
   terms?: ConclusionTerms | null,
+  added = 0,
 ): string | null {
   if (!decided || !countsOf(decided)) {
     // 要約の補足 (無い前の API では決めたことの括弧の中身)
@@ -502,6 +510,27 @@ export function conclusionNote(
     const aside = brief?.decided ? splitDecided(brief.decided)[1] : null
     return aside ? `${aside}。` : null
   }
+  const note = decisionNote(decided, tried, terms)
+  const extra = addedNote(added)
+  return note || extra ? `${note ?? ''}${extra}` : null
+}
+
+/**
+ * 推論のときに足した先の行が, 件数に入ることを添える文
+ *
+ * @param added - 足した先の行の数
+ * @returns 文 (足していなければ空)
+ */
+export function addedNote(added: number): string {
+  return added > 0 ? `このうち ${added.toLocaleString()} 件は、先の日の答えのために足した行。` : ''
+}
+
+/** 意思決定の型ごとの合計の補足 */
+function decisionNote(
+  decided: DecisionResult,
+  tried: boolean,
+  terms?: ConclusionTerms | null,
+): string | null {
   const summary = decided.summary
   const type = decided.decision.type
   if (type === 'select') {
