@@ -11,6 +11,38 @@ import pandas as pd
 # の例外の文も, ファイルの列の名前の漢字やカタカナを含むことがある)
 HIRAGANA = re.compile(r"[\u3041-\u309f]")
 
+# 空白 1 つで続く 3 語以上の ASCII の語. 英語の例外の文を見分けるため
+# (列の名前は「, 」で並び, 語の間が空白だけの並びにならない)
+ASCII_RUN = re.compile(r"[A-Za-z][\w'.\-]*(?: [\w'.\-]+){2,}", re.ASCII)
+
+# 英語の文にだけ出る短い語. 3 語以上の並びにこのどれかがあれば英語の文
+# とみなす (列の名前の並びを英語の文と見誤らないため)
+ENGLISH_WORDS = frozenset({
+    "a", "an", "the", "is", "are", "was", "were", "be", "been", "not",
+    "no", "in", "of", "to", "for", "with", "or", "and", "at", "on",
+    "from", "by", "as", "this", "that", "it", "could", "cannot", "can't",
+    "does", "did", "has", "have", "such", "than", "but",
+})
+
+# 「」で囲んだ所. ファイルの中身 (列の名前の行など) を引いた所なので,
+# 英語の文の見分けから外す
+QUOTED = re.compile(r"「[^「」]*」")
+
+# 手元の絶対パス. よく使う最上位のディレクトリ, 2 段以上の / の並び,
+# ホームの ~, Windows のドライブ (C:\ など) と共有の場所 (\\ で始まる)
+# で見分ける. 単位の km/h や inference.yaml のようなファイルの名前は
+# 当たらない
+ABSOLUTE_PATH = re.compile(
+    r"(?<![A-Za-z0-9_.])(?:"
+    r"/(?:Users|home|root|tmp|var|private|opt|mnt|media|Volumes|srv|data"
+    r"|etc|usr|workspace|content|kaggle)(?:/|\b)"
+    r"|/[A-Za-z0-9._\-]+/[A-Za-z0-9._\-]+"
+    r"|~/"
+    r"|[A-Za-z]:[\\/]"
+    r"|\\\\[^\s\\]+"
+    r")"
+)
+
 # 1 行の理由を求めるときに, 選んだ行と一緒に渡す比べる行の数 (行ごとの
 # 効きは「その列の値が他の行の値に替わったら」なので, 他の行が要る.
 # 推論の回数は列の数 × 回数で, 1 回の推論の行の数をこの数に抑える)
@@ -51,7 +83,9 @@ def user_reason(error: Optional[BaseException]) -> Optional[str]:
 
     ML-EDA の読み込みは, 読めない理由と直し方を画面の文 (ひらがなを含み,
     「。」で閉じる) で書いた ValueError を出す. pandas などの英語の例外は
-    画面に出さない
+    画面に出さない. 日本語の文でも, 中に英語の例外の文か手元の絶対パスを
+    含むものは出さない (何を直せばよいかが分からず, 画面の写真を人に
+    見せるときにも困るため)
 
     Parameters
     ----------
@@ -68,8 +102,40 @@ def user_reason(error: Optional[BaseException]) -> Optional[str]:
     reason = str(error).strip()
     if not reason.endswith("。") or not HIRAGANA.search(reason):
         return None
+    if has_english(reason) or ABSOLUTE_PATH.search(reason):
+        return None
 
     return reason
+
+
+def has_english(text: str) -> bool:
+    """
+    文が英語の文 (例外の文など) を含むかを返す関数
+
+    空白 1 つで続く 3 語以上の ASCII の語に, 英語の文にだけ出る短い語
+    (not, in, the など) があれば英語の文とみなす. 列の名前の並び
+    (a, b, c) やファイルの名前は英語の文とみなさない. 「」で囲んだ所は
+    ファイルの中身を引いた所なので見ない
+
+    Parameters
+    ----------
+    text: str
+        調べる文
+
+    Returns
+    ----------
+    english: bool
+        英語の文を含むか
+    """
+    english = any(
+        any(
+            word.strip(".'-").lower() in ENGLISH_WORDS
+            for word in run.group().split(" ")
+        )
+        for run in ASCII_RUN.finditer(QUOTED.sub("", text))
+    )
+
+    return english
 
 
 # ML-EDA の読み込みのエラーの文のうち, 画面の「読み方を決める」へ案内する文
