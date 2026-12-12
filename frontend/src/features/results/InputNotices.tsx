@@ -23,7 +23,9 @@ function unusedReason(checked: boolean, chained: boolean): string {
 
 /**
  * 推論の入力の注意 (何期先の予測か, 推論に使わなかった列).
- * 前の推論の結果をそのまま渡したときに, 使われた列を読み違えないため
+ * 前の推論の結果をそのまま渡したときに, 使われた列を読み違えないため.
+ * part が top なら結論の上に置く注意 (何期先か, 前の推論の結果の列) だけを出し, unused なら
+ * 結果に関わらない「推論に使わなかった列」だけを閉じた補足の欄で出す (結論より先に読ませないため)
  */
 export function InputNotices({
   horizon,
@@ -32,6 +34,7 @@ export function InputNotices({
   columns,
   checked = false,
   chained = false,
+  part = 'all',
 }: {
   horizon: number | null | undefined
   /** ずらす間隔 (答え合わせのある結果だけ. 「3 日後」のように答え合わせの文とそろえる) */
@@ -42,15 +45,55 @@ export function InputNotices({
   checked?: boolean
   /** 段をつないだ結果か */
   chained?: boolean
+  /** 出す部分 (all は全て, top は結論の上に置く注意, unused は推論に使わなかった列の補足) */
+  part?: 'all' | 'top' | 'unused'
 }) {
-  const ahead = typeof horizon === 'number' && horizon > 0
-  if (!ahead && !unused?.length) return null
   const timed = columns.includes('target_time')
-  const results = (unused ?? []).filter(fromResult)
-  const others = (unused ?? []).filter((column) => !fromResult(column))
+  const top = part !== 'unused'
+  const ahead = top && typeof horizon === 'number' && horizon > 0
+  const results = top ? (unused ?? []).filter(fromResult) : []
+  const others = part === 'top' ? [] : (unused ?? []).filter((column) => !fromResult(column))
+  if (!ahead && results.length === 0 && others.length === 0) return null
   const these = others.length > 1 ? 'これらの列' : 'この列'
+  const unusedText = (
+    <p>
+      {`推論に使わなかった列: ${others.join('、')}。`}
+      {unusedReason(checked, chained)}
+      結果には影響しないので、このままで問題ありません。
+    </p>
+  )
+  // 使いたい人は一部なので, 手順は閉じた欄に入れて結論を押し下げない
+  const steps = (
+    <details>
+      <summary className="cursor-pointer">{`${these}も推論に使いたいとき`}</summary>
+      <p className="mt-1">次の順に進めてください。</p>
+      <ol className="list-decimal pl-5">
+        <li>
+          問題の設定の段階で、列が手元のデータに入るようにしてください。先頭に説明の行がある CSV
+          では、「読み方を変える」で使う列に入れます。
+        </li>
+        <li>
+          {chained
+            ? '同じ段階で、列を使いたい段の、学習に使う列を選ぶ問い (「予測の時点で分かっている列はどれですか」など) で、列を選んでください。'
+            : '同じ段階で、学習に使う列を選ぶ問い (「予測の時点で分かっている列はどれですか」など) で、列を選んでください。'}
+        </li>
+        <li>データの分析の段階で、データセットを書き出し直してください。</li>
+        <li>モデルの作成・選定の段階で、モデルの定義をデータセットに合わせ直してください。</li>
+        <li>
+          {chained
+            ? '学習・評価の段階で、列を使いたい段を学習し直してください。'
+            : '学習・評価の段階で、学習し直してください。'}
+        </li>
+        <li>新しい推論パッケージで、推論し直してください。</li>
+      </ol>
+    </details>
+  )
   return (
-    <div role="note" aria-label="推論の入力の注意" className="flex flex-col gap-1">
+    <div
+      role="note"
+      aria-label={part === 'unused' ? '推論に使わなかった列の補足' : '推論の入力の注意'}
+      className="flex flex-col gap-1"
+    >
       {ahead && (
         <Card tone="accent" landmark={false}>
           <p className="text-sm">
@@ -73,37 +116,21 @@ export function InputNotices({
         // ことと, 使いたいときにどの段階で何をするかを閉じた欄に書く (学習に使う列が欠けると
         // ML-Inference がエラーで止めるので, 結果が出ていればモデルが使う列はそろっている)
         <div className="flex flex-col gap-0.5 text-sm text-ink-2">
-          <p>
-            {`推論に使わなかった列: ${others.join('、')}。`}
-            {unusedReason(checked, chained)}
-            結果には影響しないので、このままで問題ありません。
-          </p>
-          {/* 使いたい人は一部なので, 手順は閉じた欄に入れて結論を押し下げない */}
-          <details>
-            <summary className="cursor-pointer">{`${these}も推論に使いたいとき`}</summary>
-            <p className="mt-1">次の順に進めてください。</p>
-            <ol className="list-decimal pl-5">
-              <li>
-                問題の設定の段階で、列が手元のデータに入るようにしてください。先頭に説明の行がある
-                CSV では、「読み方を変える」で使う列に入れます。
-              </li>
-              <li>
-                {chained
-                  ? '同じ段階で、列を使いたい段の、学習に使う列を選ぶ問い (「予測の時点で分かっている列はどれですか」など) で、列を選んでください。'
-                  : '同じ段階で、学習に使う列を選ぶ問い (「予測の時点で分かっている列はどれですか」など) で、列を選んでください。'}
-              </li>
-              <li>データの分析の段階で、データセットを書き出し直してください。</li>
-              <li>
-                モデルの作成・選定の段階で、モデルの定義をデータセットに合わせ直してください。
-              </li>
-              <li>
-                {chained
-                  ? '学習・評価の段階で、列を使いたい段を学習し直してください。'
-                  : '学習・評価の段階で、学習し直してください。'}
-              </li>
-              <li>新しい推論パッケージで、推論し直してください。</li>
-            </ol>
-          </details>
+          {part === 'unused' ? (
+            // 結論の下では, 閉じた補足の欄にして結論を読む邪魔をしない
+            <details data-unused>
+              <summary className="cursor-pointer">
+                補足: 推論に使わなかった列 (結果には影響しません)
+              </summary>
+              <div className="mt-1 flex flex-col gap-0.5">
+                {unusedText}
+                {steps}
+              </div>
+            </details>
+          ) : (
+            unusedText
+          )}
+          {part !== 'unused' && steps}
         </div>
       )}
     </div>

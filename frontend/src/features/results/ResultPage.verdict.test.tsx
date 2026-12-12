@@ -122,6 +122,9 @@ describe('元の実験の判定と結論', () => {
     expect(card.querySelector('[data-verdict]')).toHaveAttribute('data-verdict', 'unreliable')
     expect(card).toHaveTextContent('この結果: 失敗')
     expect(card).toHaveTextContent('40 行のうち 34 行を「四角」と判断しました')
+    // 承知の上で見ると決めたので, 失敗でも結論を弱めずに出す
+    expect(card).not.toHaveAttribute('data-weak')
+    expect(card.querySelector('[data-reference]')).toBeNull()
     expect(screen.getByRole('region', { name: 'なぜ当てにできないか' })).toHaveTextContent(
       '学習の評価の判定は「比べる相手を明らかに下回りました」。',
     )
@@ -155,6 +158,9 @@ describe('元の実験の判定と結論', () => {
     renderPage()
     const card = await screen.findByRole('region', { name: '結論' })
     expect(card.querySelector('[data-verdict]')).toHaveAttribute('data-verdict', 'unreliable')
+    // 学習の評価が赤でないのに推論で失敗と分かった結論は, 弱めて見せる
+    expect(card).toHaveAttribute('data-weak')
+    expect(card.querySelector('[data-reference]')).toHaveTextContent('出た結論 (参考): ')
     expect(screen.queryByRole('note', { name: '判定の注意' })).toBeNull()
     const side = screen.getByRole('complementary', { name: 'この結果の補足' })
     expect(side).toHaveTextContent('比べる相手と差があるとは言えません')
@@ -171,6 +177,7 @@ describe('元の実験の判定と結論', () => {
     renderPage()
     const card = await screen.findByRole('region', { name: '結論' })
     expect(card).toHaveTextContent('この結果: 注意')
+    expect(card).not.toHaveAttribute('data-weak')
     expect(screen.getByRole('region', { name: 'なぜ当てにできないか' })).toHaveTextContent(
       '渡した表に正解の列が無い。',
     )

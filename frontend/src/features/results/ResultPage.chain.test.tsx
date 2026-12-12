@@ -246,7 +246,7 @@ describe('段をつないだ結果', () => {
   it('推論に使わなかった列は、どの段の学習のデータにも無い列と書き、列を使いたい段を指す', async () => {
     currentResult = { ...shown, unused_columns: ['メモ'], unused_checked: true }
     renderPage()
-    const notes = await screen.findByRole('note', { name: '推論の入力の注意' })
+    const notes = await screen.findByRole('note', { name: '推論に使わなかった列の補足' })
     expect(notes).toHaveTextContent(
       'どの段の学習のデータにも無い列なので、モデルは使っていません。',
     )
