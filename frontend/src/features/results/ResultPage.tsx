@@ -662,7 +662,7 @@ function RowsTable({
                     )}
                   >
                     {onView && (
-                      <td className="px-3 py-1">
+                      <td className="px-3 py-1 whitespace-nowrap">
                         {row.artifact ? (
                           <button
                             type="button"
@@ -680,7 +680,7 @@ function RowsTable({
                       </td>
                     )}
                     {onReason && (
-                      <td className="px-3 py-1">
+                      <td className="px-3 py-1 whitespace-nowrap">
                         {row.status === 'ok' ? (
                           <button
                             type="button"
