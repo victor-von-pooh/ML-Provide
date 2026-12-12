@@ -397,8 +397,10 @@ describe('StageApp', () => {
   it('単独ではアプリの名前とライトモードとダークモードの切り替えを出し、切り替えで html のクラスを書く', async () => {
     stubApi()
     renderStage({ embedded: false })
-    expect(screen.getByText('ML-Provide')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'ダークモードにする' }))
+    // 左の欄に出す (狭い画面の上部のバーにも同じものを出す)
+    const side = screen.getByRole('navigation', { name: '移動' })
+    expect(within(side).getByText('ML-Provide')).toBeInTheDocument()
+    fireEvent.click(within(side).getByRole('button', { name: 'ダークモードにする' }))
     expect(document.documentElement.classList.contains('dark')).toBe(true)
     expect(window.localStorage.getItem('theme')).toBe('dark')
   })
