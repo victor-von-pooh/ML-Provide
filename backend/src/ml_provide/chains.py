@@ -791,6 +791,16 @@ def predict_chain(
             "各段の推論パッケージで、ファイルの読み込みの設定を確認してください。"
         )
     check_links(chain, bundles, frames)
+    # 手元の値で出せる一番先の答えまで出すため, 全ての段のファイルに同じ
+    # 先の行を足す (足した行の入力は推論の後に空に戻す)
+    rows = len(frames[0])
+    lag, base = chain_lag(chain, bundles)
+    if lag and base is not None:
+        longer = [ml_inference.future_rows(base, frame, lag)
+                  for frame in frames]
+        if len({len(frame) for frame in longer}) == 1:
+            frames = longer
+    keys = ml_inference.time_keys(base) if base is not None else []
     try:
         rules = final_rules(problem, chain, bundles[-1][1])
     except SHAPE_ERRORS as error:
@@ -820,9 +830,13 @@ def predict_chain(
                     failed.status_code,
                     f"「{link['id']}」の段で推論できません: {inner(failed.detail)}。"
                 ) from error
-            result["frame"] = mark_skipped(
-                result["frame"], skipped_before(link, done, len(table)),
-                [str(c) for c in table.columns]
+            result["frame"] = ml_inference.blank_future(
+                mark_skipped(
+                    result["frame"], skipped_before(link, done, len(table)),
+                    [str(c) for c in table.columns]
+                ),
+                rows, [str(c) for c in frame.columns],
+                [*keys, *(item["column"] for item in link["inputs"])]
             )
             remember_warnings(str(entry["path"]), bundle)
             done[link["id"]] = (bundle, result["frame"])
@@ -840,6 +854,8 @@ def predict_chain(
         problem_id, problem, chain, bundles, results, get_store(request)
     )
     rule = chain_rule(chain, bundles, results)
+    if rule is not None:
+        rule = {**rule, "lag": lag, "added": len(frames[0]) - rows}
     view = save_result(
         request, str(bundles[-1][0]["id"]), bundles[-1][1], final,
         described=str(source), source=source, forecast=False,
@@ -874,6 +890,44 @@ def predict_chain(
     view = result_view(view["id"], place, store=get_store(request))
 
     return view
+
+
+def chain_lag(
+    chain: dict[str, Any],
+    bundles: list[tuple[dict[str, Any], ml_inference.Bundle]]
+) -> tuple[Optional[int], Optional[ml_inference.Bundle]]:
+    """
+    段をつないだ答えが何期前までの値から出るかと, 先の行の時刻の進め方を
+    持つ推論パッケージを返す関数
+
+    Parameters
+    ----------
+    chain: dict[str, Any]
+        ML-Quest の chain_of
+    bundles: list[tuple[dict[str, Any], ml_inference.Bundle]]
+        段の順の (推論パッケージの登録, パッケージ)
+
+    Returns
+    ----------
+    lag: Optional[int]
+        段ごとの newest_lag (前の段から受け取る列は数えない) の最も小さい
+        値 (どの段も数えられなければ None)
+    base: Optional[ml_inference.Bundle]
+        時刻でずらす lag を持つ最初の段の推論パッケージ (無ければ None)
+    """
+    # 段ごとに, ユーザーのファイルから読む値のうち最も新しい値が何期前か
+    lags = []
+    base = None
+    for link, (_, bundle) in zip(chain["parts"], bundles, strict=True):
+        given = [str(item["column"]) for item in link["inputs"]]
+        found = ml_inference.newest_lag(bundle, given=given)
+        if found is not None:
+            lags.append(found)
+        if base is None and ml_inference.time_keys(bundle):
+            base = bundle
+    lag = min(lags) if lags else None
+
+    return lag, base
 
 
 def chain_rule(

@@ -164,7 +164,8 @@ def write_part(
 
 
 def chained_problem(
-    pathfinder: Path, root: Path, dated: bool = False, twice: bool = False
+    pathfinder: Path, root: Path, dated: bool = False, twice: bool = False,
+    lagged: bool = False
 ) -> dict[str, Any]:
     """
     段が 2 つの問題を保存場所に書き, 段ごとの学習のプロジェクトを記録する
@@ -180,6 +181,9 @@ def chained_problem(
         表に日付の列を足し, 天気の段を 3 日先の雨の量を当てる段にするか
     twice: bool = False
         傘の段も 1 日先を当てる段にするか (dated のときだけ)
+    lagged: bool = False
+        天気の段を前の日の a と b だけで当てる段にし, 傘の段を雨の量だけで
+        当てる段にするか (dated のときだけ)
 
     Returns
     ----------
@@ -206,9 +210,16 @@ def chained_problem(
         {"op": "drop_missing"},
     ] if dated else []
     dates = ["date"] if dated else []
+    lags = [
+        {"op": "lag", "columns": ["a", "b"], "lags": [1], "time": "date",
+         "freq": "1D"},
+    ] if dated and lagged else []
+    raw = ["a", "b"] if lags else []
     weather = write_part(root / "weather", csv, {
         "format_version": 1, "target": "rain", "task": "regression",
-        "steps": [*ahead,
+        "steps": [*lags, *ahead, *([
+            {"op": "drop_columns", "columns": raw}
+        ] if raw else []),
                   {"op": "drop_columns", "columns": ["c", "label", *dates]},
                   {"op": "standardize", "columns": "auto"}],
         "split": {"method": "random", "valid": 0.2, "seed": 0},
@@ -219,10 +230,11 @@ def chained_problem(
             {"op": "lead", "horizon": 1, "time": "date", "freq": "1D"},
             {"op": "drop_missing"},
         ] if dated and twice else []),
-                  {"op": "drop_columns", "columns": ["a", "b", *dates]},
+                  {"op": "drop_columns",
+                   "columns": ["a", "b", *dates, *(["c"] if raw else [])]},
                   {"op": "standardize", "columns": "auto"}],
         "split": {"method": "random", "valid": 0.2, "seed": 0},
-    }, 2, 2)
+    }, 1 if raw else 2, 2)
     # (雛形の config を書かないので, 記録の場所だけを段に書く)
     for part, place in zip(problem["ml"]["parts"],
                            (root / "weather", root / "umbrella"),
@@ -1287,7 +1299,7 @@ def test_chain_answer_check(
     view = response.json()
     assert view["ahead"] == {
         "horizon": 3, "part": "天気", "time": "date", "freq": "1D",
-        "target": "label", "others": [],
+        "target": "label", "others": [], "lag": 0, "added": 0,
     }
 
     # 行ごとの答えと, 答えの日の行の正解の突き合わせ
@@ -1466,7 +1478,10 @@ def test_chain_latest(
     assert brief["decided"] == f"{day} は{newest['answer']}。"
     assert brief["latest"]["time"] == day
     assert brief["latest"]["answer"] == newest["answer"]
+    # (その日の a と b から答えるので, 答えの 3 日前までの値)
+    basis = (pd.Timestamp(day) - pd.Timedelta(days=3)).strftime("%Y-%m-%d")
     assert brief["headline_note"] == (
+        f"{basis} までの値から出した答え。"
         f"推論した {len(dated)} 日のうち、最も新しい日の答え。"
     )
     # 推論した全ての日の集計は理由の箇条の先頭に回す
@@ -1505,6 +1520,78 @@ def test_chain_latest(
     # 試しても結果は変わらない
     again = client.get(f"/api/results/{view['id']}").json()
     assert again["brief"] == brief
+
+
+def test_chain_future_rows(
+    client: TestClient, pathfinder_home: Path, tmp_path: Path  # noqa: F811
+) -> None:
+    """
+    1 段目が前の日の値で当てる段のとき, 先の行を足して手元の値で出せる
+    一番先の日の答えまで出し, 何日までの値から出したかを書くことを確かめる
+    関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    pathfinder_home: Path
+        ML-Pathfinder の保存場所
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 天気の段は前の日の a と b で 3 日先の雨の量を当て, 傘の段は雨の量だけ
+    places = chained_problem(
+        pathfinder_home, tmp_path / "projects", True, lagged=True
+    )
+    weather = create_part(client, "天気の推論パッケージ", places["weather"])
+    umbrella = create_part(client, "傘の推論パッケージ", places["umbrella"])
+    file = pathfinder_home / "problems" / PROBLEM_ID / "problem.yaml"
+    problem = ml_quest.load_problem(file)
+    for key, value in (
+        ("ml.parts.0.information.columns",
+         ["date", "a", "b", "c", "rain", "label"]),
+        ("ml.parts.0.task", "forecasting"),
+        ("ml.parts.0.time_column", "date"),
+        ("ml.parts.0.horizon", 3),
+        ("ml.parts.0.available_lag", 1),
+        ("action.decision",
+         {"type": "triage", "miss_cost": 5, "false_alarm_cost": 1}),
+        ("action.terms.action", "に傘を持っていく"),
+        ("action.terms.unit", "日"),
+    ):
+        problem = ml_quest.answer(problem, key, value)
+    ml_quest.save_problem(problem, file)
+
+    # 1/10 までのファイルで, 1/11 の行を足して 1/14 の答えまで出す
+    source = tmp_path / "new.csv"
+    pd.read_csv(places["csv"]).head(10).to_csv(source, index=False)
+    response = client.post(f"/api/chains/{PROBLEM_ID}/predict", json={
+        "bundles": {"天気": weather, "傘": umbrella}, "source": str(source),
+    })
+    assert response.status_code == 201, response.text
+    view = response.json()
+    assert view["ahead"]["lag"] == 1
+    assert view["ahead"]["added"] == 1
+    brief = view["brief"]
+    assert brief["latest"]["time"] == "2026-01-14"
+    assert brief["headline_note"].startswith(
+        "2026-01-10 までの値から出した答え。"
+    )
+
+    # 足した行の入力は空 (日付と, 前の段から受け取る雨の量は残す)
+    table = pd.read_csv(
+        tmp_path / "home" / "results" / view["id"] / "predictions.csv",
+        encoding="utf-8-sig"
+    )
+    last = table.iloc[-1]
+    assert last["date"] == "2026-01-11"
+    assert pd.isna(last["c"]) and pd.isna(last["label"])
+    assert not pd.isna(last["rain"])
+    assert last["status"] == "ok"
 
 
 def test_single_answer_check(
