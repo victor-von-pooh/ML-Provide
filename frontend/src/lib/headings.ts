@@ -356,3 +356,102 @@ export function classList(classes: string[]): string {
   const numeric = classes.every((value) => /^-?[0-9]+(\.[0-9]+)?$/.test(value.trim()))
   return classes.join(numeric ? ', ' : '、')
 }
+
+/** 予測と判断の表で, 結果の側に出す列の並び. 結論に関わる列を先に置き, 他の結果の列はこの後に置く */
+const RESULT_ORDER = [
+  'step',
+  'target_time',
+  'action',
+  'prediction',
+  'decision',
+  'confidence',
+  'actual',
+  'label',
+  'level',
+  'expected_cost',
+  'point_expected_cost',
+  'gain_if_acted',
+  'expected_gain',
+  'effect',
+  'treated',
+  'control',
+  'rank',
+  'learned',
+]
+
+/** 予測と判断の表の列の, 見出しのまとまり */
+export interface RowColumnGroups {
+  /** 行を特定する列 (行の位置, ID の列, 状態) */
+  lead: string[]
+  /** 結果の列 (行動, 予測, 判断, 信頼度, 実際, 種類ごとの確率など). 予測しなかった理由は最後 */
+  result: string[]
+  /**
+   * 結果の列の後ろの列 (元の並び). inputsKnown なら入力の列だけ. input_columns を持たない古い結果では,
+   * 予測と判断の列でない列を全て置き, 入力の列とは言い切れない
+   */
+  input: string[]
+}
+
+/**
+ * 予測と判断の表の列を, 行を特定する列, 結果の列, 入力の列の順に分ける. 結論に関わる
+ * 「行動」「予測」「判断」を横に送らずに見られるように, 識別の列のすぐ後に置く. 答え合わせの
+ * 「実際」も結果の側に置き, 入力の列 (例えば当日の雨) と並べない. アプリが足した他の列 (異常の
+ * 点数, 値段, 需要の発注の量など) も結果の側に置く
+ *
+ * @param columns - 行の列 (API の並び)
+ * @param options - 入力の列とその一覧が結果にあるか, ID の列, 予測と判断の列, 判断と確率の列を出すか
+ * @returns まとまりごとの列
+ */
+export function rowColumnGroups(
+  columns: string[],
+  options: {
+    /** ユーザーが入れたデータの列 (アプリが足す列と同じ名前でも入力の側に置く) */
+    inputs: Set<string>
+    /** 入力の列の一覧 (input_columns) が結果にあるか (無ければアプリが足した列を見分けられない) */
+    inputsKnown: boolean
+    /** 前処理で落ちて戻した ID の列 */
+    ids: string[]
+    /** アプリが足す予測と判断の列 */
+    own: Set<string>
+    /** 判断の列を出すか (列を出力しない結果は出さない) */
+    decision: boolean
+    /** 種類ごとの確率の列を出すか (種類が多ければ CSV だけ) */
+    probabilities: boolean
+  },
+): RowColumnGroups {
+  const { inputs, ids } = options
+  // アプリが足した列 (同じ名前の入力の列と ID の列は除く)
+  const app = (name: string) => !inputs.has(name) && !ids.includes(name)
+  const hidden = (name: string) =>
+    app(name) &&
+    ((name === 'decision' && !options.decision) ||
+      (name.startsWith('p:') && !options.probabilities))
+  // 行の位置の列は API がいつも足す (同じ名前の入力の列は「index (入力)」に変わる) ので先頭
+  const lead = [
+    ...columns.filter((name) => name === 'index'),
+    ...columns.filter((name) => ids.includes(name) && name !== 'index'),
+    ...columns.filter((name) => name === 'status' && app(name)),
+  ]
+  const free = (name: string) =>
+    app(name) && !lead.includes(name) && !hidden(name) && !name.startsWith('p:')
+  // 並びの決まった列, 種類ごとの確率, 他の予測と判断の列 (入力の列の一覧があれば, 他のアプリの
+  // 列も), 理由の順
+  const known = RESULT_ORDER.filter((name) => columns.includes(name) && free(name))
+  const result = [
+    ...known,
+    ...columns.filter((name) => name.startsWith('p:') && app(name) && !hidden(name)),
+    ...columns.filter(
+      (name) =>
+        free(name) &&
+        !known.includes(name) &&
+        name !== 'reason' &&
+        (options.own.has(name) || options.inputsKnown),
+    ),
+    ...columns.filter((name) => name === 'reason' && free(name)),
+  ]
+  const input = columns.filter(
+    (name) =>
+      !lead.includes(name) && !result.includes(name) && !hidden(name) && !name.startsWith('p:'),
+  )
+  return { lead, result, input }
+}

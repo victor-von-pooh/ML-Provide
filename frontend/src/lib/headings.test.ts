@@ -11,6 +11,7 @@ import {
   monitorLabel,
   predictionHeadings,
   resultHeadings,
+  rowColumnGroups,
 } from './headings'
 
 describe('画面に出す名前', () => {
@@ -207,5 +208,135 @@ describe('結果ごとに変わる列の見出し', () => {
       },
     } as unknown as Result
     expect(actionColumnsNote(quantity)).toBeNull()
+  })
+})
+
+describe('予測と判断の表の列の並び', () => {
+  const own = new Set([
+    'index',
+    'status',
+    'reason',
+    'prediction',
+    'confidence',
+    'decision',
+    'action',
+    'expected_cost',
+  ])
+  // 傘の課題 (入力の umbrella は当日の雨, actual は 3 日後の答え)
+  const columns = [
+    'index',
+    'date',
+    'rain',
+    'umbrella',
+    'status',
+    'reason',
+    'prediction',
+    'confidence',
+    'p:0',
+    'p:1',
+    'decision',
+    'action',
+    'expected_cost',
+    'target_time',
+    'actual',
+  ]
+  const options = {
+    inputs: new Set(['date', 'rain', 'umbrella']),
+    inputsKnown: true,
+    ids: [],
+    own,
+    decision: true,
+    probabilities: true,
+  }
+
+  it('結論に関わる列を識別の列のすぐ後に置き, 入力の列は後ろに元の並びで置く', () => {
+    expect(rowColumnGroups(columns, options)).toEqual({
+      lead: ['index', 'status'],
+      result: [
+        'target_time',
+        'action',
+        'prediction',
+        'decision',
+        'confidence',
+        'actual',
+        'expected_cost',
+        'p:0',
+        'p:1',
+        'reason',
+      ],
+      input: ['date', 'rain', 'umbrella'],
+    })
+  })
+
+  it('判断の列や確率の列を出さない結果では、その列を除く', () => {
+    const groups = rowColumnGroups(['member_id', ...columns], {
+      ...options,
+      ids: ['member_id'],
+      decision: false,
+      probabilities: false,
+    })
+    expect(groups.lead).toEqual(['index', 'member_id', 'status'])
+    expect(groups.result).not.toContain('decision')
+    expect(groups.result).not.toContain('p:0')
+    expect(groups.input).toEqual(['date', 'rain', 'umbrella'])
+  })
+
+  it('アプリが足す列と同じ名前の入力の列は入力の側に置く', () => {
+    const groups = rowColumnGroups(['index', 'status', 'action', 'decision', 'x'], {
+      ...options,
+      inputs: new Set(['decision', 'x']),
+      decision: false,
+    })
+    expect(groups.result).toEqual(['action'])
+    expect(groups.input).toEqual(['decision', 'x'])
+  })
+
+  it('行の位置の列は、同じ名前の入力の列があっても先頭に置く', () => {
+    const groups = rowColumnGroups(['index', 'status', 'action', 'x'], {
+      ...options,
+      inputs: new Set(['index', 'status', 'x']),
+    })
+    expect(groups.lead).toEqual(['index'])
+    expect(groups.result).toEqual(['action'])
+    expect(groups.input).toEqual(['status', 'x'])
+  })
+
+  it('異常の結果の score, column, column_share は結果の側に置く', () => {
+    const groups = rowColumnGroups(
+      ['index', 'temp', 'status', 'score', 'column', 'column_share', 'decision'],
+      { ...options, inputs: new Set(['temp']) },
+    )
+    expect(groups.result).toEqual(['decision', 'score', 'column', 'column_share'])
+    expect(groups.input).toEqual(['temp'])
+  })
+
+  it('値段の結果の今の値段や利益の列は結果の側に置く', () => {
+    const priced = ['current_price', 'cost', 'units', 'current_profit', 'elasticity', 'change']
+    const groups = rowColumnGroups(
+      ['index', 'item', 'status', ...priced, 'price', 'price_units', 'profit'],
+      { ...options, inputs: new Set(['item']) },
+    )
+    expect(groups.result).toEqual([...priced, 'price', 'price_units', 'profit'])
+    expect(groups.input).toEqual(['item'])
+  })
+
+  it('需要の結果の発注の量と水準ごとの予測は結果の側に置く', () => {
+    const demand = ['order_date', 'on_hand', 'previous_demand', 'quantile', 'order', 'capped']
+    const groups = rowColumnGroups(
+      ['index', 'shop', 'sales', 'status', 'prediction', ...demand, 'q:0.9', 'baseline_order'],
+      { ...options, inputs: new Set(['shop', 'sales']) },
+    )
+    expect(groups.result).toEqual(['prediction', ...demand, 'q:0.9', 'baseline_order'])
+    expect(groups.input).toEqual(['shop', 'sales'])
+  })
+
+  it('input_columns を持たない古い結果は、予測と判断の列でない列を後ろに置く', () => {
+    const groups = rowColumnGroups(['index', 'temp', 'status', 'score', 'decision', 'actual'], {
+      ...options,
+      inputs: new Set(),
+      inputsKnown: false,
+    })
+    expect(groups.result).toEqual(['decision', 'actual'])
+    expect(groups.input).toEqual(['temp', 'score'])
   })
 })
