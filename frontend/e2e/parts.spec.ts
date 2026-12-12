@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test'
 
+import { addWay } from './addWays.ts'
+
 // ML-Studio の共通の部品 (R12): 見出し, 欄の区域, ダイアログの focus と閉じ方, 開けない物, 知らないパス
 test('画面の頭の見出しは段階の名前で, ダイアログは欄に focus を置いて閉じると戻る', async ({
   page,
@@ -9,7 +11,7 @@ test('画面の頭の見出しは段階の名前で, ダイアログは欄に fo
   await expect(page.getByRole('region', { name: '推論パッケージ' })).toBeVisible()
 
   // 開くとパスの欄に focus があり, Esc で閉じると押したボタンに戻る
-  const byPath = page.getByRole('button', { name: '場所で登録' })
+  const byPath = await addWay(page, '場所で登録')
   await byPath.click()
   const picker = page.getByRole('dialog', { name: '推論パッケージを場所で登録' })
   await expect(picker.getByLabel('パス', { exact: true })).toBeFocused()
@@ -18,7 +20,7 @@ test('画面の頭の見出しは段階の名前で, ダイアログは欄に fo
   await expect(byPath).toBeFocused()
 
   // 推論パッケージを作るダイアログは名前の欄に focus を置き, 枠の外 (背景) を押しても閉じる
-  const create = page.getByRole('button', { name: '学習の結果から作る' })
+  const create = await addWay(page, '学習の結果から作る')
   await create.click()
   const dialog = page.getByRole('dialog', { name: '学習の結果から推論パッケージを作る' })
   await expect(dialog.getByLabel('名前', { exact: true })).toBeFocused()

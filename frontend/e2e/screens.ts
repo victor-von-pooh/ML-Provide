@@ -78,12 +78,14 @@ const page = await context.newPage()
 
 // 一覧: 見本の推論パッケージを入れる (その場で学習するので長めに待つ)
 await page.goto(`${base}/`)
+// 一覧が空なので足し方は開いている
 await page.getByRole('button', { name: '見本の推論パッケージを入れる' }).click()
 await expect(page.getByRole('link', { name: churn })).toBeVisible({ timeout: 180_000 })
 await expect(page.getByRole('link', { name: sales })).toBeVisible({ timeout: 180_000 })
 await shot(page, 'bundles')
 
 // 学習の結果から作る
+// 足し方は開いたまま
 await page.getByRole('button', { name: '学習の結果から作る' }).click()
 await page.getByLabel('名前', { exact: true }).fill('解約の予測')
 await shot(page, 'create')

@@ -5,8 +5,8 @@ import { MemoryRouter } from 'react-router'
 import type { Bundle, Description } from '../../api/types'
 import { BundlesPage } from './BundlesPage'
 
-// 推論パッケージの一覧の名前の列: 既定の名前は型の名前で出し, 問題の分からない既定の名前だけに
-// 登録した日時を添える. ユーザーが付けた名前には添えない
+// 推論パッケージの一覧の行: 1 行目は名前 (既定の名前は型の名前で出す), 2 行目は種類, 学習の結果,
+// 登録の時刻. 行の全体を押せる
 
 /** 目的の列が label の表の分類の説明 */
 const DESCRIPTION = {
@@ -70,7 +70,7 @@ vi.mock('../../api/client', async () =>
   }),
 )
 
-it('既定の名前だけに登録の日時を添え, ユーザーが付けた名前と日時を含む名前には添えない', async () => {
+it('行の全体を 1 つのリンクにし, 1 行目に名前, 2 行目に種類と学習の結果と登録の時刻を出す', async () => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
     <QueryClientProvider client={client}>
@@ -79,21 +79,29 @@ it('既定の名前だけに登録の日時を添え, ユーザーが付けた�
       </MemoryRouter>
     </QueryClientProvider>,
   )
-  const table = await screen.findByRole('table', { name: '登録した推論パッケージ' })
-  const rows = within(table).getAllByRole('row').slice(1)
-  const names = rows.map((row) => within(row).getByRole('rowheader').textContent)
-  expect(names).toContain('分類の推論パッケージ2026/12/09 10:05 に登録')
-  // ユーザーが付けた「…の推論パッケージ」には日時を添えない
+  const list = await screen.findByRole('list', { name: '登録した推論パッケージ' })
+  const rows = within(list).getAllByRole('listitem')
+  // 行の全体が 1 つのリンクで, 名前は 1 行目だけ
+  const links = rows.map((row) => within(row).getByRole('link'))
+  expect(links).toHaveLength(4)
+  const names = links.map(
+    (link) => document.getElementById(link.getAttribute('aria-labelledby') ?? '')?.textContent,
+  )
+  expect(names).toContain('分類の推論パッケージ')
+  // ユーザーが付けた名前はそのまま
   expect(names).toContain('解約の推論パッケージ')
-  // 学習の日時を含む名前に, 登録の日時を重ねない
   expect(names).toContain('論文を見分ける (2026/12/10 22:51 に学習した分類)')
   expect(names).toContain('売上_regression')
-  // 言い換えた名前は元の名前を title に残す
-  expect(within(table).getByRole('link', { name: '分類の推論パッケージ' })).toHaveAttribute(
-    'title',
-    'label_classification',
+  // 言い換えた名前は元の名前を title に残し, 推論パッケージの画面へのリンクにする
+  const plain = within(list).getByRole('link', { name: '分類の推論パッケージ' })
+  expect(plain).toHaveAttribute('title', 'label_classification')
+  expect(plain).toHaveAttribute('href', '/bundles/a')
+  // 2 行目は「種類 ・ 学習の結果 ・ 登録の時刻」で, リンクの説明として読む
+  expect(plain).toHaveAccessibleDescription(
+    '表の分類 (関係しない、関係する) ・ 検証用の loss 0.058 (エポック 15) ・ 2026/12/09 10:05 に登録',
   )
-  // 学習の結果と種類の並びも日本語の画面の文
-  expect(rows[0]).toHaveTextContent('検証用の loss 0.058 (エポック 15)')
-  expect(rows[0]).toHaveTextContent('関係しない、関係する')
+  // 足し方は「推論パッケージを足す」の 1 つにまとめ, 一覧があれば閉じておく
+  const add = screen.getByRole('button', { name: '推論パッケージを足す' })
+  expect(add).toHaveAttribute('aria-expanded', 'false')
+  expect(screen.queryByRole('button', { name: '実験の一覧から登録' })).toBeNull()
 })
