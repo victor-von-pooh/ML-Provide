@@ -360,7 +360,7 @@ describe('分類の結果の結論, 理由, 前提', () => {
     renderPage()
     expect(await verdictLabel()).toHaveTextContent('この結果: 良い')
     const side = screen.getByRole('complementary', { name: 'この結果の補足' })
-    expect(side).toHaveTextContent('学習の評価: 判定なし')
+    expect(side).toHaveTextContent('学習の評価: 判定できない')
     expect(side).toHaveTextContent('この結果の判定には使っていない。')
     expect(side).not.toHaveTextContent('判定できません')
   })

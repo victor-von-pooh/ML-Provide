@@ -1,4 +1,4 @@
-import type { BadgeTone } from '../components/common'
+import type { VerdictLevel } from '../components/common'
 import type {
   ActionCounts,
   Brief,
@@ -41,22 +41,25 @@ const PARTICLE = new RegExp(`^[${TERMS_PARTICLES}].`)
 /** 助詞だけの行動の言い方 */
 const PARTICLE_ONLY = new RegExp(`^[${TERMS_PARTICLES}]$`)
 
-/** ラベルの色の形 (共通の部品の Badge の tone) */
-export type Tone = BadgeTone
-
-/** この結果の判定ごとのラベル (色と文字. 色だけで伝えないよう文字も変える) */
-export const VERDICT_BADGES: Record<Verdict, { tone: Tone; text: string }> = {
-  reliable: { tone: 'done', text: 'この結果: 良い' },
-  unknown: { tone: 'warn', text: 'この結果: 注意' },
-  unreliable: { tone: 'fail', text: 'この結果: 失敗' },
+/**
+ * この結果の判定ごとの良し悪し (共通の部品の VerdictBadge の level) と, バッジと同じ
+ * 文字 (書き出しなど, バッジの外で同じ判定を書くときに使う)
+ */
+export const VERDICT_BADGES: Record<Verdict, { level: VerdictLevel; text: string }> = {
+  reliable: { level: 'good', text: 'この結果: 良い' },
+  unknown: { level: 'caution', text: 'この結果: 注意' },
+  unreliable: { level: 'bad', text: 'この結果: 失敗' },
 }
 
-/** 元の学習の評価の判定ごとのラベル (判定できない評価は, この結果の判定に使わない) */
-export const TRAINING_BADGES: Record<RunVerdict['level'], { tone: Tone; text: string }> = {
-  good: { tone: 'done', text: '良い' },
-  unclear: { tone: 'warn', text: '注意' },
-  bad: { tone: 'fail', text: '失敗' },
-  unknown: { tone: 'todo', text: '判定なし' },
+/**
+ * 元の学習の評価の判定ごとの良し悪しと, バッジの「:」の後の語 (判定できない評価は,
+ * この結果の判定に使わない)
+ */
+export const TRAINING_BADGES: Record<RunVerdict['level'], { level: VerdictLevel; text: string }> = {
+  good: { level: 'good', text: '良い' },
+  unclear: { level: 'caution', text: '注意' },
+  bad: { level: 'bad', text: '失敗' },
+  unknown: { level: 'unknown', text: '判定できない' },
 }
 
 /** 推論した全体の集計の箇条の頭 (backend の briefs.py の latest_brief と同じ) */

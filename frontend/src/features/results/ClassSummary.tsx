@@ -1,11 +1,10 @@
 import { bundleLabel } from '../../lib/headings'
 import clsx from 'clsx'
-import { CircleCheck, CircleX, TriangleAlert } from 'lucide-react'
 import { useId, type ReactNode } from 'react'
 import { Link } from 'react-router'
 
 import type { ProblemGuard, Result, RunVerdict, Verdict } from '../../api/types'
-import { Badge, Button } from '../../components/common'
+import { Badge, Button, VerdictBadge } from '../../components/common'
 import { type PremiseTile, TRAINING_BADGES, VERDICT_BADGES } from '../../lib/conclusion'
 import { formatTime } from '../../lib/format'
 import { useStage } from '../../lib/stage'
@@ -44,27 +43,15 @@ export function Panel({
   )
 }
 
-/** 判定ごとの印と色. ML-Mobile の「状態の印と色」と同じ意味にする (良いは緑のチェック, 注意は黄の三角, 失敗は赤の x) */
-const VERDICT_ICONS: Record<Verdict, typeof CircleCheck> = {
-  reliable: CircleCheck,
-  unknown: TriangleAlert,
-  unreliable: CircleX,
-}
-
 /**
- * 結論のカードの先頭に出す判定のラベル. 印, 色, 文字の 3 つを組にし, 共通のバッジより
+ * 結論のカードの先頭に出す判定のラベル. 共通の部品の VerdictBadge (印, 色, 文字の組) を
  * 一段大きくする (結論の文より先に, 当てになるかが目に入るように). 印は読み上げず, 文字だけを読む
  */
 export function VerdictLabel({ verdict }: { verdict: Verdict }) {
-  const Icon = VERDICT_ICONS[verdict]
-  const { tone, text } = VERDICT_BADGES[verdict]
-  // 色と形は共通のバッジ (Badge) のまま使い, 文字と余白だけを外から一段大きくする
+  // 色と形は共通のバッジのまま使い, 文字, 印, 余白だけを外から一段大きくする
   return (
-    <span className="inline-flex [&>span]:gap-1.5 [&>span]:px-3.5 [&>span]:py-1 [&>span]:text-[15px] [&>span]:font-bold">
-      <Badge tone={tone}>
-        <Icon className="size-4 shrink-0" aria-hidden />
-        {text}
-      </Badge>
+    <span className="inline-flex [&>span]:gap-1.5 [&>span]:px-3.5 [&>span]:py-1 [&>span]:text-[15px] [&>span]:font-bold [&_svg]:size-4">
+      <VerdictBadge subject="この結果" level={VERDICT_BADGES[verdict].level} />
     </span>
   )
 }
@@ -386,10 +373,17 @@ export function ResultSide({
         <div className="flex flex-col gap-2 border-b border-line pb-5">
           <h2 className="text-[15px] font-bold">元の学習</h2>
           <div className="flex flex-wrap items-center gap-2" data-level={verdict.level}>
-            <Badge tone={doubted ? 'todo' : TRAINING_BADGES[verdict.level].tone}>
-              {aheadChecked ? '学習のときの評価 (過去のデータ)' : '学習の評価'}:{' '}
-              {TRAINING_BADGES[verdict.level].text}
-            </Badge>
+            {doubted ? (
+              // 学習のときは良かったが今回の期間で当たっていないときは, 良いの緑にせず灰で出す
+              <Badge tone="todo" mark={false}>
+                学習のときの評価 (過去のデータ): {TRAINING_BADGES[verdict.level].text}
+              </Badge>
+            ) : (
+              <VerdictBadge
+                subject={aheadChecked ? '学習のときの評価 (過去のデータ)' : '学習の評価'}
+                level={TRAINING_BADGES[verdict.level].level}
+              />
+            )}
           </div>
           <p className="text-ink-2">
             {verdict.level === 'unknown' ? 'この結果の判定には使っていない。' : verdict.title}
