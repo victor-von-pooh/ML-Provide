@@ -24,13 +24,13 @@ const triage = {
 } as unknown as DecisionResult
 
 describe('結論の 1 文と前提', () => {
-  it('件数は 3 桁ごとに区切り, 数え方が問題の言葉に無ければ行で書く', () => {
-    expect(conclusionSentence(triage, null)).toBe('1,200 行のうち 30 行を回す。')
+  it('件数は 3 桁ごとに区切り, 数え方が問題の言葉に無ければ件で書く', () => {
+    expect(conclusionSentence(triage, null)).toBe('1,200 件のうち 30 件を回す。')
     expect(conclusionSentence(triage, null, { action: 'に確認する', unit: null })).toBe(
-      '1,200 行のうち 30 行を回す。',
+      '1,200 件のうち 30 件を回す。',
     )
     const select = { ...triage, decision: { type: 'select' } } as unknown as DecisionResult
-    expect(conclusionSentence(select, null)).toBe('1,200 行のうち 30 行を選ぶ。')
+    expect(conclusionSentence(select, null)).toBe('1,200 件のうち 30 件を選ぶ。')
     expect(conclusionSentence(triage, null, { action: 'に確認する', unit: '台' })).toBe(
       '1,200 台のうち 30 台に確認する。',
     )
@@ -43,7 +43,7 @@ describe('結論の 1 文と前提', () => {
       sentences: [],
       notes: [],
     } as unknown as DecisionResult
-    expect(conclusionSentence(quantity, null)).toBe('48 行のうち 40 行に量を足す。')
+    expect(conclusionSentence(quantity, null)).toBe('48 件のうち 40 件に量を足す。')
     expect(conclusionNote(quantity)).toBe('足す量は合わせて 1,235。')
     // 推論のときに先の行を足したら、件数に入ることを後ろに添える
     expect(conclusionNote(quantity, null, false, null, 1)).toBe(

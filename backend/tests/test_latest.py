@@ -53,7 +53,7 @@ def test_multi_latest(tmp_path: Path) -> None:
     )
     assert latest["note"] == (
         "2026-12-09 までの値から出した答え。推論した 3 日 (先の日の答えの"
-        "ために足した 1 日を含む) のうち、最も新しい日の答え。"
+        "ために足した 1 日を含む) のうち、日付が最も新しい答え。"
     )
 
 
@@ -108,9 +108,9 @@ def test_plain_total() -> None:
               "ahead": {**META["ahead"], "others": []}}
     assert plain_total(single) == "3 日の先の値を予測した (平均 13.88)。"
     assert plain_total({**single, "decision": {"summary": {}}}) is None
-    # 数え方が問題の言葉に無ければ, 最新の答えの補足と同じく行で数える
+    # 数え方が問題の言葉に無ければ, 最新の答えの補足と同じく件で数える
     bare = {**single, "problem_terms": None}
-    assert plain_total(bare) == "3 行の先の値を予測した (平均 13.88)。"
+    assert plain_total(bare) == "3 件の先の値を予測した (平均 13.88)。"
     labels = {
         **bare, "task": "classification",
         "summary": {"predicted": 3, "decisions": [
@@ -118,7 +118,7 @@ def test_plain_total() -> None:
         ]},
     }
     assert plain_total(labels) == (
-        "3 行のうち 2 行を「要る」と判断した。保留の 1 行は accuracy に数えない。"
+        "3 件のうち 2 件を「要る」と判断した。保留の 1 件は accuracy に数えない。"
     )
 
     # 箇条の先頭は常体の集計 (decided は API のまま)
@@ -153,9 +153,10 @@ def test_headline_note_added() -> None:
     assert "足した行" not in str(plain["headline_note"])
 
 
-def test_latest_unit_rows(tmp_path: Path) -> None:
+def test_latest_unit_default(tmp_path: Path) -> None:
     """
-    問題の言葉に数え方が無ければ, 行で数えることを確かめる関数
+    問題の言葉に数え方が無ければ, ML-Inference の文と同じく件で数えること
+    を確かめる関数
 
     Parameters
     ----------
@@ -169,6 +170,6 @@ def test_latest_unit_rows(tmp_path: Path) -> None:
     latest = latest_from(tmp_path, {**META, "problem_terms": None}, MULTI)
     assert latest is not None
     assert latest["note"].endswith(
-        "推論した 3 行 (先の日の答えのために足した 1 行を含む) のうち、"
-        "最も新しい行の答え。"
+        "推論した 3 件 (先の日の答えのために足した 1 件を含む) のうち、"
+        "日付が最も新しい答え。"
     )

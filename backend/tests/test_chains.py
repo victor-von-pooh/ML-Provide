@@ -1491,7 +1491,7 @@ def test_chain_latest(
     basis = (pd.Timestamp(day) - pd.Timedelta(days=3)).strftime("%Y-%m-%d")
     assert brief["headline_note"] == (
         f"{basis} までの値から出した答え。"
-        f"推論した {len(dated)} 日のうち、最も新しい日の答え。"
+        f"推論した {len(dated)} 日のうち、日付が最も新しい答え。"
     )
     # 推論した全ての日の集計は理由の箇条の先頭に回す
     counts = view["decision"]["summary"]

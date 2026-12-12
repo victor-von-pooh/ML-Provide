@@ -1680,7 +1680,7 @@ def decision_headline(meta: dict[str, Any]) -> Optional[str]:
     画面の結論のカード (frontend の conclusion.ts の conclusionSentence) と
     同じ文にする. 問題の言葉 (action と unit) があれば「19 日のうち 1 日に
     傘を持っていく」, 無ければ型ごとの動詞 (選ぶ, 回す, 量を足す) にする.
-    数える単位は rows_unit (問題の言葉の数え方. 無ければ行)
+    数える単位は rows_unit (問題の言葉の数え方. 無ければ件)
 
     Parameters
     ----------
@@ -1955,8 +1955,8 @@ def chain_brief(
 
 def rows_unit(meta: dict[str, Any]) -> str:
     """
-    最新の答えの結果で, 推論した行を数える単位を返す関数 (最新の答えの
-    補足と, 理由の箇条の先頭の集計で同じ単位にするため)
+    推論した行を数える単位を返す関数 (最新の答えの補足, 理由の箇条の先頭
+    の集計, 意思決定の結論の 1 文で同じ単位にするため)
 
     Parameters
     ----------
@@ -1966,11 +1966,11 @@ def rows_unit(meta: dict[str, Any]) -> str:
     Returns
     ----------
     unit: str
-        問題の言葉の数え方 (無ければ「行」)
+        問題の言葉の数え方 (無ければ「件」. ML-Inference の文と同じ)
     """
     unit = str(mapping(meta.get("problem_terms")).get("unit") or "").strip()
 
-    return unit or "行"
+    return unit or "件"
 
 
 def plain_total(meta: dict[str, Any]) -> Optional[str]:
@@ -1987,7 +1987,7 @@ def plain_total(meta: dict[str, Any]) -> Optional[str]:
     Returns
     ----------
     total: Optional[str]
-        「15 行の先の値を予測した (平均 12.5)。」(数える単位は rows_unit.
+        「15 件の先の値を予測した (平均 12.5)。」(数える単位は rows_unit.
         最新の答えの補足と同じ). 正解の列が複数なら平均
         は最初の列だけの値なので書かない. 意思決定のある結果と, 分類と量
         でない結果は None (decided をそのまま使う)

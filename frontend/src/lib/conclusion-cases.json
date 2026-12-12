@@ -61,7 +61,7 @@
         "action": "に傘を持っていく",
         "unit": null
       },
-      "expected": "19 行のうち 1 行を回す"
+      "expected": "19 件のうち 1 件を回す"
     },
     {
       "type": "triage",
@@ -78,21 +78,21 @@
       "rows": 1200,
       "acting": 3,
       "terms": null,
-      "expected": "1,200 行のうち 3 行を回す"
+      "expected": "1,200 件のうち 3 件を回す"
     },
     {
       "type": "select",
       "rows": 12,
       "acting": 7,
       "terms": null,
-      "expected": "12 行のうち 7 行を選ぶ"
+      "expected": "12 件のうち 7 件を選ぶ"
     },
     {
       "type": "quantity",
       "rows": 12,
       "acting": 7,
       "terms": null,
-      "expected": "12 行のうち 7 行に量を足す"
+      "expected": "12 件のうち 7 件に量を足す"
     },
     {
       "type": "triage",

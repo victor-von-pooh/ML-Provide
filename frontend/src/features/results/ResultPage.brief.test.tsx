@@ -247,7 +247,7 @@ describe('分類の結果の結論, 理由, 前提', () => {
     current = { ...sorting, brief: reliable, decision } as unknown as Result
     renderPage()
     const card = await screen.findByRole('region', { name: '結論' })
-    expect(card).toHaveTextContent('40 行のうち 7 行を選ぶ。')
+    expect(card).toHaveTextContent('40 件のうち 7 件を選ぶ。')
     expect(card).toHaveTextContent('費用は合わせて 10,500、見込みの得は 3,000。')
     const premise = screen.getByRole('region', { name: '決めた前提' })
     expect(within(premise).getByText('行動で防げる割合').nextElementSibling).toHaveTextContent(

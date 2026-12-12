@@ -437,7 +437,7 @@ def latest_from(
         )
         note = (
             f"推論した {total} {unit}{added_text(meta, unit)}のうち、"
-            f"最も新しい{unit}の答え。"
+            "日付が最も新しい答え。"
         )
         basis = basis_text(meta, frame, rows[0])
         if basis:

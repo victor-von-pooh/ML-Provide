@@ -199,14 +199,14 @@ test('解約の見本で, 過去のデータを既定の意思決定で推論し
   await page.getByRole('button', { name: /見本の過去のデータ/ }).click()
   await page.getByRole('button', { name: '推論する' }).click()
   // 結論のカードは選ぶ件数の 1 文. 意思決定の文と前提は「詳しく」の決め直しの中
-  await expect(page.getByText('300 行のうち 10 行を選ぶ。', { exact: true })).toBeVisible({
+  await expect(page.getByText('300 件のうち 10 件を選ぶ。', { exact: true })).toBeVisible({
     timeout: 30_000,
   })
   // 前提を変えて試す: 件数の上限を絞ると結論の 1 文が替わり, 戻すと元の文に戻る
   const trial = page.getByRole('region', { name: '前提を変えて試す' })
   await trial.getByRole('slider', { name: '行動する件数の上限' }).fill('4')
   const conclusion = page.getByRole('region', { name: '結論', exact: true })
-  await expect(conclusion).toContainText('300 行のうち 4 行を選ぶ。')
+  await expect(conclusion).toContainText('300 件のうち 4 件を選ぶ。')
   await expect(conclusion).toContainText(
     '前提を変えて試した結論。試しただけで、問題の設定はまだ変えていない。',
   )
@@ -214,12 +214,12 @@ test('解約の見本で, 過去のデータを既定の意思決定で推論し
   const sheetTab = page.waitForEvent('popup')
   await page.getByRole('button', { name: '1 枚に書き出す' }).click()
   const sheet = await sheetTab
-  await expect(sheet.locator('[data-conclusion]')).toHaveText('300 行のうち 4 行を選ぶ。')
+  await expect(sheet.locator('[data-conclusion]')).toHaveText('300 件のうち 4 件を選ぶ。')
   await expect(sheet.getByRole('region', { name: '根拠' })).toBeVisible()
   await expect(sheet.getByRole('region', { name: '前提' })).toContainText('試した値')
   await sheet.close()
   await trial.getByRole('button', { name: '元に戻す' }).click()
-  await expect(conclusion).toContainText('300 行のうち 10 行を選ぶ。')
+  await expect(conclusion).toContainText('300 件のうち 10 件を選ぶ。')
   await expect(conclusion).not.toContainText('前提を変えて試した結論')
   await openMore(page)
   await expect(page.getByText(/効果が当たりの確率に比例することは仮定/)).toBeVisible()
@@ -248,7 +248,7 @@ test('同じ入力の結果を結果と推論パッケージの画面で選ん�
   await page.getByRole('link', { name: '見本: 解約の予測 (表の分類)' }).click()
   await page.getByRole('button', { name: /見本の過去のデータ/ }).click()
   await page.getByRole('button', { name: '推論する' }).click()
-  await expect(page.getByText('300 行のうち 10 行を選ぶ。', { exact: true })).toBeVisible({
+  await expect(page.getByText('300 件のうち 10 件を選ぶ。', { exact: true })).toBeVisible({
     timeout: 30_000,
   })
   await openMore(page)
@@ -309,7 +309,7 @@ test('解約の見本の過去のデータで, 予測誤差を確かめて推論
   await expect(page.getByText(/検証用の分割 の [\d,]+ 行で測った/)).toBeVisible()
   await page.getByRole('button', { name: /見本の過去のデータ/ }).click()
   await page.getByRole('button', { name: '推論する' }).click()
-  await expect(page.getByText('300 行のうち 10 行を選ぶ。', { exact: true })).toBeVisible({
+  await expect(page.getByText('300 件のうち 10 件を選ぶ。', { exact: true })).toBeVisible({
     timeout: 30_000,
   })
   await openMore(page)
