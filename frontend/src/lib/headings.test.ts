@@ -4,12 +4,14 @@ import {
   actionColumnsNote,
   bundleLabel,
   bundleNaming,
+  classCellText,
   classList,
   classPhrases,
   defaultKind,
   inputColumns,
   monitorLabel,
   predictionHeadings,
+  reasonShown,
   resultHeadings,
   rowColumnGroups,
 } from './headings'
@@ -338,5 +340,64 @@ describe('予測と判断の表の列の並び', () => {
     })
     expect(groups.result).toEqual(['decision', 'actual'])
     expect(groups.input).toEqual(['temp', 'score'])
+  })
+
+  it('理由の列を出さない結果では、結果の側からも入力の側からも除く', () => {
+    const groups = rowColumnGroups(columns, { ...options, reason: false })
+    expect(groups.result).not.toContain('reason')
+    expect(groups.input).not.toContain('reason')
+    // input_columns を持たない古い結果でも、後ろの列に落とさない
+    const old = rowColumnGroups(['index', 'temp', 'status', 'reason', 'decision'], {
+      ...options,
+      inputs: new Set(),
+      inputsKnown: false,
+      reason: false,
+    })
+    expect(old.result).toEqual(['decision'])
+    expect(old.input).toEqual(['temp'])
+  })
+
+  it('入力の列の reason は、理由の列を出さない結果でも入力の側に残す', () => {
+    const groups = rowColumnGroups(['index', 'status', 'reason', 'action'], {
+      ...options,
+      inputs: new Set(['reason']),
+      reason: false,
+    })
+    expect(groups.input).toEqual(['reason'])
+  })
+})
+
+describe('予測と判断の表の理由の列', () => {
+  it('予測しなかった行が無い結果では出さず、ある結果では今のページが空でも出す', () => {
+    const empty = [{ reason: '' }, { reason: null }, {}]
+    expect(reasonShown(0, empty)).toBe(false)
+    expect(reasonShown(3, empty)).toBe(true)
+  })
+
+  it('今のページに中身のある行があれば、件数が 0 でも出す', () => {
+    expect(reasonShown(0, [{ reason: '' }, { reason: '列 x がありません。' }])).toBe(true)
+  })
+
+  it('予測しなかった行の数が分からない結果は、隠さずに出す', () => {
+    expect(reasonShown(undefined, [{ reason: '' }])).toBe(true)
+    expect(reasonShown(null, [])).toBe(true)
+  })
+})
+
+describe('予測と判断の列のクラスの言い方', () => {
+  const phrases = { '0': '傘を持っていく必要が無い', '1': '傘を持っていく必要がある' }
+
+  it('0 と 1 の後ろに、確率の列の見出しと同じ言葉を括弧で添える', () => {
+    expect(classCellText('1', phrases)).toBe('1 (傘を持っていく必要がある)')
+    expect(classCellText('0', phrases)).toBe('0 (傘を持っていく必要が無い)')
+    // 数で届いた値も同じ
+    expect(classCellText(1, phrases)).toBe('1 (傘を持っていく必要がある)')
+  })
+
+  it('予測しなかった行と言い方の無い値は、添えずにそのまま出す', () => {
+    expect(classCellText('予測なし', phrases)).toBeNull()
+    expect(classCellText(null, phrases)).toBeNull()
+    expect(classCellText('', phrases)).toBeNull()
+    expect(classCellText('1', null)).toBeNull()
   })
 })
