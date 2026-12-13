@@ -246,3 +246,47 @@ describe('グループ分けの結果どうしの比べ', () => {
     expect(shareDiffText(0.25001, 0.25)).toBe('±0.0 ポイント')
   })
 })
+
+describe('段をつないだ結果どうしの比べ', () => {
+  /** 段の名前を並べた, 段をつないだ結果 */
+  const chained = (id: string, created: string, names: string[]): Result => ({
+    ...base,
+    id,
+    created_at: created,
+    chain: {
+      problem_id: 'p',
+      problem: '傘の問題',
+      final: '傘',
+      parts: names.map((name, index) => ({
+        id: name,
+        index,
+        bundle_id: name,
+        bundle: `${name}の推論パッケージ`,
+        outputs: [],
+        inputs: [],
+        horizon: null,
+        columns: ['c'],
+      })),
+    },
+  })
+  /** 何で推論したかの, 段の推論パッケージの行に出る段の名前 */
+  const stages = (results: Result[]) =>
+    (compareSections(results).find((s) => s.title === '何で推論したか')?.rows ?? [])
+      .map((r) => /^「(.+)」の段の推論パッケージ$/.exec(r.label)?.[1])
+      .filter(Boolean)
+
+  it('段は一番新しい結果の段の順に並べ、途中に足した段を最後に回さない', () => {
+    const before = chained('r1', '2026-01-01T09:00:00Z', ['天気', '傘'])
+    const after = chained('r2', '2026-01-01T10:00:00Z', ['天気', '雲', '傘'])
+    expect(stages([before, after])).toEqual(['天気', '雲', '傘'])
+  })
+
+  it('一番新しい結果で外した段は、新しい結果から順に後ろに足す', () => {
+    const before = chained('r1', '2026-01-01T09:00:00Z', ['天気', '雲', '傘'])
+    const after = chained('r2', '2026-01-01T10:00:00Z', ['天気', '傘'])
+    expect(stages([before, after])).toEqual(['天気', '傘', '雲'])
+    const middle = chained('r2', '2026-01-01T10:00:00Z', ['天気', '気温', '傘'])
+    const last = chained('r3', '2026-01-01T11:00:00Z', ['傘'])
+    expect(stages([before, middle, last])).toEqual(['傘', '天気', '気温', '雲'])
+  })
+})

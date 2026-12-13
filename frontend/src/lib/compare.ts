@@ -552,8 +552,13 @@ function chainSections(results: Result[]): CompareSection[] {
       ),
     ],
   }
-  // 段は結果に出た順 (同じ問題なので, ほとんどは結果 1 の段の並び)
-  const names = [...new Set(results.flatMap((r) => (r.chain?.parts ?? []).map((part) => part.id)))]
+  // 段は一番新しい結果 (結果は推論した順に並べてある) の段の順にし, その結果に無い段 (外した段) を
+  // 新しい結果から順に後ろに足す. 段を途中に足した結果でも, 違いの文と同じ段の順で読めるため
+  const names = [
+    ...new Set(
+      [...results].reverse().flatMap((r) => (r.chain?.parts ?? []).map((part) => part.id)),
+    ),
+  ]
   const part = (r: Result, name: string) => r.chain?.parts?.find((item) => item.id === name)
   const sources = results.map((r) => r.source ?? null)
   const inputs: CompareSection = {
