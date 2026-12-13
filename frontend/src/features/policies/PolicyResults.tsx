@@ -1,13 +1,13 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import clsx from 'clsx'
-import { Download, Files, Trash2 } from 'lucide-react'
+import { Download, Files } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 
 import { useApi } from '../../api/client'
 import type { PolicyAct, PolicyResult } from '../../api/types'
 import { PathField } from '../../components/PathPicker'
-import { Button, Card, ErrorBox, PageHeader, Spinner } from '../../components/common'
+import { Button, Card, ErrorBox, MoreMenu, PageHeader, Spinner } from '../../components/common'
 import { Crumbs, PageStatus } from '../../components/ui'
 import { formatTime } from '../../lib/format'
 import { STATUS_LABELS } from '../../lib/policy'
@@ -330,13 +330,16 @@ export function PolicyResultPage() {
               <Download className="size-4" aria-hidden />
               CSV
             </a>
-            <Button
-              variant="danger"
-              icon={Trash2}
-              onClick={() => window.confirm('この結果を消しますか') && remove.mutate()}
-            >
-              消す
-            </Button>
+            <MoreMenu
+              actions={[
+                {
+                  label: '消す',
+                  danger: true,
+                  disabled: remove.isPending,
+                  onSelect: () => window.confirm('この結果を消しますか') && remove.mutate(),
+                },
+              ]}
+            />
           </>
         }
       />

@@ -2197,7 +2197,9 @@ test('条件を変えた段をつないだ結果に名前を付けて、答え�
   await page.getByRole('button', { name: '名前を付ける' }).click()
   await page.getByLabel('名前', { exact: true }).fill('湿度と雨の量')
   await page.getByRole('button', { name: '保存' }).click()
-  await expect(page.getByText('湿度と雨の量', { exact: true })).toBeVisible()
+  // 付けた名前が見出しになる
+  await expect(page.getByRole('heading', { level: 1, name: '湿度と雨の量' })).toBeVisible()
+  await expect(page.getByRole('button', { name: '名前を変える' })).toBeVisible()
 
   // 2 つを選んで比べる (推論した順に並び, 名前が列の見出しになる)
   await page.goto(`/chains/${problem}`)

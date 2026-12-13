@@ -663,7 +663,7 @@ describe('StageApp', () => {
       window.history.replaceState(null, '', '/infer/bundles/b1')
       const fetchMock = stubApi(null, [{ ...BUNDLE, ...row }])
       const view = renderStage({ project: 'aaaa' })
-      await screen.findByRole('button', { name: '消す' })
+      await screen.findByRole('button', { name: 'その他の操作' })
       await waitFor(() => expect(listCalls(fetchMock)).toBe(1))
       // 一覧が画面に反映されたことを, 別の問題を選ぶと文が出ることで確かめてから否定を見る
       view.rerenderWith({ project: 'bbbb' })
@@ -676,7 +676,7 @@ describe('StageApp', () => {
       window.history.replaceState(null, '', '/infer/bundles/b1')
       const fetchMock = stubApi(null, [{ ...BUNDLE, problem_id: 'aaaa' }])
       const view = renderStage({ project: null })
-      await screen.findByRole('button', { name: '消す' })
+      await screen.findByRole('button', { name: 'その他の操作' })
       expect(screen.queryByText(MISMATCH)).toBeNull()
       expect(listCalls(fetchMock)).toBe(0)
       // 画面が動いていることを, 問題を選ぶと一覧を読んで文が出ることで確かめる
@@ -705,7 +705,7 @@ describe('StageApp', () => {
         window.history.back()
         await new Promise((resolve) => window.setTimeout(resolve, 0))
       })
-      await screen.findByRole('button', { name: '消す' })
+      await screen.findByRole('button', { name: 'その他の操作' })
       await waitFor(() => expect(listCalls(fetchMock as never)).toBe(5))
       await waitFor(() => expect(screen.queryByText(MISMATCH)).toBeNull())
     })

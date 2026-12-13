@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 
 import type { Result, Rows } from '../../api/types'
@@ -117,19 +117,42 @@ describe('ユーザーが入れたデータの列', () => {
 })
 
 describe('目的の列を残す前の結果', () => {
+  // 推論パッケージを読めない (消した) ので, 名前はパンくずの後ろに小さく添える
   it('推論パッケージの名前を言い換えない', async () => {
     shown = { ...base, bundle: { name: 'label_classification', path: '/bundles/a' } }
     renderPage()
-    expect(
-      await screen.findByRole('heading', { level: 1, name: /label_classification/ }),
-    ).toBeInTheDocument()
+    expect(await screen.findByText(/・ label_classification/)).toBeInTheDocument()
     expect(screen.queryByText(/分類の推論パッケージ/)).not.toBeInTheDocument()
   })
 
   it('目的の列が一致すれば言い換える', async () => {
     renderPage()
+    expect(await screen.findByText(/・ 分類の推論パッケージ/)).toBeInTheDocument()
+  })
+})
+
+describe('結果の画面の見出し', () => {
+  it('名前の無い結果は時刻と「の推論の結果」を見出しにする', async () => {
+    renderPage()
     expect(
-      await screen.findByRole('heading', { level: 1, name: /分類の推論パッケージ/ }),
+      await screen.findByRole('heading', { level: 1, name: '2026-01-01 00:00 の推論の結果' }),
     ).toBeInTheDocument()
+  })
+
+  it('名前を付けた結果は名前を見出しにする', async () => {
+    shown = { ...base, title: '湿度と雨の量' } as Result
+    renderPage()
+    expect(
+      await screen.findByRole('heading', { level: 1, name: '湿度と雨の量' }),
+    ).toBeInTheDocument()
+  })
+
+  it('「消す」は「…」のメニューの中にあり, 赤の文字にする', async () => {
+    renderPage()
+    const more = await screen.findByRole('button', { name: 'その他の操作' })
+    expect(screen.queryByRole('button', { name: '消す' })).not.toBeInTheDocument()
+    fireEvent.click(more)
+    const item = await screen.findByRole('menuitem', { name: '消す' })
+    expect(item).toHaveClass('text-critical-text')
   })
 })
