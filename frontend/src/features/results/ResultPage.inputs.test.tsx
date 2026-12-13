@@ -132,10 +132,10 @@ describe('目的の列を残す前の結果', () => {
 })
 
 describe('結果の画面の見出し', () => {
-  it('名前の無い結果は「推論の結果」と時刻を見出しにする', async () => {
+  it('名前の無い結果は時刻と「の推論の結果」を見出しにする', async () => {
     renderPage()
     expect(
-      await screen.findByRole('heading', { level: 1, name: '推論の結果 2026-01-01 00:00' }),
+      await screen.findByRole('heading', { level: 1, name: '2026-01-01 00:00 の推論の結果' }),
     ).toBeInTheDocument()
   })
 

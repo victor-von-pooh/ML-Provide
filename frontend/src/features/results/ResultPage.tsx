@@ -1218,9 +1218,10 @@ export function ResultPage() {
   })
   const header = (
     <PageHeader
-      // 見出しは結果の名前. 名前が無ければ「推論の結果」と時刻にする (推論パッケージの名前は
-      // パンくずにあり, 結果どうしを見分けるのは名前か時刻のため)
-      title={data.title || `推論の結果 ${formatDateTime(data.created_at)}`}
+      // 見出しは結果の名前. 名前が無ければ時刻と「の推論の結果」にする (推論パッケージの名前は
+      // パンくずにあり, 結果どうしを見分けるのは名前か時刻のため. 狭い幅で見出しが切れても
+      // 時刻が残るよう, 時刻を先に置く)
+      title={data.title || `${formatDateTime(data.created_at)} の推論の結果`}
       subtitle={
         !held ? (
           <span className="text-[15px] text-ink-2">{lead}</span>
