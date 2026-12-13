@@ -1519,8 +1519,10 @@ def test_chain_latest(
     assert brief["headline_note"] == f"{basis} までの値から出した答え。{counted}"
     # 推論した全ての日の集計は理由の箇条の先頭に回す
     counts = view["decision"]["summary"]
+    # (答えが出なかった日があれば, 頭を「答えが出た」にして補足と数を合わせる)
+    head = "推論した全体では、" if len(answers) == len(dated) else "答えが出た "
     assert brief["points"][0] == (
-        f"推論した全体では、{counts['rows']} 日のうち {counts['acting']} "
+        f"{head}{counts['rows']} 日のうち {counts['acting']} "
         "日に傘を持っていく。"
     )
     assert len(brief["points"]) <= 4

@@ -11,6 +11,7 @@ import {
   premiseTiles,
   reasonPoints,
   TERMS_PARTICLES,
+  totalHead,
   triedPoints,
   triedReasonsNote,
 } from './conclusion'
@@ -246,6 +247,19 @@ describe('triedPoints', () => {
       triedPoints(['見逃しと空振りの損は 10。'], '14 日のうち 11 日に傘を持っていく。'),
     ).toEqual(['見逃しと空振りの損は 10。'])
   })
+
+  it('答えが出なかった行がある結果は, 「答えが出た」の頭のまま数え直す', () => {
+    const points = ['答えが出た 20 日のうち 1 日に傘を持っていく。', '見逃しと空振りの損は 10。']
+    expect(triedPoints(points, '20 日のうち 5 日に傘を持っていく。')).toEqual([
+      '答えが出た 20 日のうち 5 日に傘を持っていく。',
+      '見逃しと空振りの損は 10。',
+    ])
+    expect(totalHead(points[0])).toBe('答えが出た ')
+    expect(totalHead('推論した全体では、14 日のうち 4 日に傘を持っていく。')).toBe(
+      '推論した全体では、',
+    )
+    expect(totalHead('見逃しと空振りの損は 10。')).toBeNull()
+  })
 })
 
 describe('triedReasonsNote', () => {
@@ -267,6 +281,14 @@ describe('triedReasonsNote', () => {
     expect(triedReasonsNote(true, false, true)).toBe('根拠は、動かす前の前提で数えたもの。')
     expect(triedReasonsNote(true, true, true)).toBe(
       '根拠のうち「推論した全体では」以外の箇条は、動かす前の前提で数えたもの。',
+    )
+    // 集計の頭が「答えが出た」なら, その文字で指す
+    const first = '答えが出た 20 日のうち 5 日に傘を持っていく。'
+    expect(triedReasonsNote(true, true, false, null, first)).toBe(
+      '「答えが出た」以外の箇条は、動かす前の前提で数えたもの。試した前提で数え直した数は、結論と「前提を変えて試す」に出ている。',
+    )
+    expect(triedReasonsNote(true, true, true, null, first)).toBe(
+      '根拠のうち「答えが出た」以外の箇条は、動かす前の前提で数えたもの。',
     )
   })
 })

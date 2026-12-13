@@ -376,8 +376,9 @@ def latest_from(
     latest: Optional[dict[str, Any]]
         time (最新の時刻), answer (1 行なら答え, 系列が複数なら None),
         text (結論の頭の 1 文. 句点なし), note (補足の 1 文), rows (系列
-        ごとの time, series, answer. MAX_LATEST 行まで). 結論の型が latest
-        でないか, 最新の行を決められなければ None
+        ごとの time, series, answer. MAX_LATEST 行まで), unanswered (答えが
+        出なかった行の数. 理由の箇条の頭を決める). 結論の型が latest でない
+        か, 最新の行を決められなければ None
     """
     scope = mapping(meta.get("conclusion_scope"))
     if scope.get("scope") != "latest" or frame.empty:
@@ -469,6 +470,7 @@ def latest_from(
     latest = {
         "time": newest_time, "answer": answer, "text": text, "note": note,
         "rows": found[:MAX_LATEST],
+        "unanswered": len(frame) - int(usable.sum()),
     }
 
     return latest
