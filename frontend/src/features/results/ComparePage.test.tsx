@@ -173,7 +173,7 @@ describe('段をつないだ結果どうしの比べの画面', () => {
     expect(within(miss).getByText('1 日')).toBeInTheDocument()
     expect(within(miss).getByText('4 日')).toBeInTheDocument()
     expect(within(miss).getByText('違う')).toBeInTheDocument()
-    const columns = screen.getByText('「傘」の段で使った列').closest('tr')!
+    const columns = screen.getByText('2 段目「傘」で使った列').closest('tr')!
     expect(within(columns).getByText('c、rain')).toBeInTheDocument()
     // 英字の列の名前やプログラムの引数を見出しに出さない
     expect(screen.queryByText(/false_alarm|miss_cost|header_row/)).not.toBeInTheDocument()
@@ -254,7 +254,7 @@ describe('段をつないだ結果どうしの比べの画面', () => {
     const gap = screen.getByText('比べる相手との損の差', { selector: 'th' }).closest('tr')!
     expect(within(gap).getByText('比べる相手と同じ')).toBeInTheDocument()
     expect(within(gap).getByText('比べる相手より 3 小さい')).toBeInTheDocument()
-    const target = screen.getByText('「傘」の段の目的変数', { selector: 'th' }).closest('tr')!
+    const target = screen.getByText('2 段目「傘」の目的変数', { selector: 'th' }).closest('tr')!
     expect(within(target).getByText('umbrella (rain が 5 以上)')).toBeInTheDocument()
     expect(within(target).getByText('違う')).toBeInTheDocument()
   })
