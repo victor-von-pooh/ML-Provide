@@ -2387,7 +2387,7 @@ def ahead_brief(
                 *([f"{small}ので、まだ判断できない。"] if small else []),
                 *([told] if told else []),
                 f"見逃しと空振りの損は {value_text(actual)}。いつも{verb}"
-                f"場合は {value_text(always)}、{negative}場合は "
+                f"場合は {value_text(always)}、いつも{negative}場合は "
                 f"{value_text(never)}。",
                 *notes,
             ],
