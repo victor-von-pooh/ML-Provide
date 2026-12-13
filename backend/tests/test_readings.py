@@ -505,6 +505,13 @@ def test_unknown_columns() -> None:
     assert unknown_columns(["rain"], [bundle(None)]) == ["rain"]
     # 求められなかった (None) はそのまま
     assert unknown_columns(None, [first]) is None
+    # 学習の手順が作った特徴量の列 (時系列の過去の値の列) は, モデルが使う
+    # 列なので除く (元のデータセットの分割には作った後の列が入る)
+    lagged = SimpleNamespace(dataset=SimpleNamespace(info={
+        "source": {"columns": ["date", "temp"]},
+        "features": [{"name": "temp_lag1"}],
+    }))
+    assert unknown_columns(["temp_lag1", "memo"], [lagged]) == ["memo"]
 
 
 def test_unknown_columns_kept_with_mark(
