@@ -67,6 +67,13 @@ describe('結果の名前', () => {
     expect(readingNames({ names: [] })).toBeUndefined()
   })
 
+  it('欄で選んだ文字コードと区切り文字は, 選択肢の名前で書き足す', () => {
+    expect(readingDetail({ header_row: 0, encoding: 'cp932', sep: '\t' })).toBe(
+      '列の名前は 1 行目、文字コードは Shift_JIS (cp932)、区切り文字はタブ',
+    )
+    expect(readingDetail({ encoding: 'shift_jis' })).toBe('文字コードは shift_jis')
+  })
+
   it('具体的に言えることが無い読み方は, 詳しい文を null にする', () => {
     expect(readingDetail(null)).toBeNull()
     expect(readingDetail({ headers: [], header: null })).toBeNull()

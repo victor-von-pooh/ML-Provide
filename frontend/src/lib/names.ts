@@ -1,5 +1,6 @@
 import type { Result, ShapeOptions } from '../api/types'
 import { formatSeconds, formatTime } from './format'
+import { ENCODING_CHOICES, SEP_CHOICES } from './reading'
 
 // 結果の名前と, 段をつないだ結果どうしの比べの文 (設計の「17. 結果の名前と条件の比べ」)
 
@@ -86,7 +87,16 @@ export function readingDetail(options: ShapeOptions | null | undefined): string 
     const shown = names.slice(0, SHOWN_NAMES).join('、')
     parts.push(rest > 0 ? `使う列は ${shown} ほか ${rest} 列` : `使う列は ${shown}`)
   } else if (options.columns) parts.push(`${options.columns.length} 列を使う`)
+  // 欄で選んだ文字コードと区切り文字 (選択肢の名前で書く)
+  if (options.encoding)
+    parts.push(`文字コードは ${choiceLabel(ENCODING_CHOICES, options.encoding)}`)
+  if (options.sep) parts.push(`区切り文字は${choiceLabel(SEP_CHOICES, options.sep)}`)
   return parts.length > 0 ? parts.join('、') : null
+}
+
+/** 選択肢の名前 (一覧に無い値はそのまま) */
+function choiceLabel(choices: { value: string; label: string }[], value: string): string {
+  return choices.find((choice) => choice.value === value)?.label ?? value
 }
 
 /** 読み方で使う列の名前の全て (title に置く. 名前が無ければ undefined) */
