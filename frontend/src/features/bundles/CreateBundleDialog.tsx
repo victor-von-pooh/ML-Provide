@@ -27,6 +27,7 @@ import {
   ROLE_LABELS,
   stepsText,
 } from '../../lib/outputs'
+import { chosenProblem } from '../../lib/bundleScope'
 import { formatTime } from '../../lib/format'
 import { problemIds } from '../../lib/problems'
 import { readDraft, useDraftWriter } from '../../lib/draft'
@@ -363,6 +364,13 @@ function CreateBundleForm({
     queryFn: () => api.projectProblem(project ?? ''),
     enabled: project !== null,
   })
+  // 選んだ問題の名前 (推論パッケージの一覧と同じ進みの応答から読む. 識別子は画面に書かない)
+  const progress = useQuery({
+    queryKey: ['progress', project],
+    queryFn: () => api.progress(project ?? ''),
+    enabled: project !== null,
+  })
+  const chosenText = chosenProblem(progress.data?.problem_name)
   // 読み終えるまでは欄も理由も出さない (読む間だけ出て消える見た目にしないため)
   // 欄を外したとき以外は, 読み込み中, エラー, つなげない問題でも渡し, つなげるかは
   // API に任せる (つなげない理由を作った推論パッケージの画面に出すため)
@@ -806,12 +814,12 @@ function CreateBundleForm({
               checked={linking}
               onChange={(event) => setUnlinked(!event.target.checked)}
             />
-            選んだ問題 {project} をつなぐ (問題を使わない推論パッケージはつながずに作る)
+            {chosenText}をつなぐ (問題を使わない推論パッケージはつながずに作る)
           </label>
         )}
         {project !== null && projectProblem.data?.usable === false && (
           <p className="text-xs text-ink-2">
-            選んだ問題 {project} はつながずに作ります: {projectProblem.data?.reason}
+            {chosenText}はつながずに作ります: {projectProblem.data?.reason}
           </p>
         )}
         {/* エラーは打つたびに変わるので読み上げず, 押せない「作る」の説明として結ぶ */}

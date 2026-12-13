@@ -11,6 +11,7 @@ import type {
   RunVerdict,
 } from '../../api/types'
 import { Button, Dialog, ErrorBox, Spinner } from '../../components/common'
+import { chosenProblem } from '../../lib/bundleScope'
 import { formatTime } from '../../lib/format'
 import { useStage } from '../../lib/stage'
 import { VerdictNote } from './VerdictNote'
@@ -122,7 +123,7 @@ export function ExperimentsDialog({
           ?.name?.trim()
   const chosen = project === null || !data ? null : named || project
   // 画面の文で選んだ問題を指す言葉 (12 桁の識別子はユーザーには意味が分からないので書かない)
-  const chosenText = named ? `選んだ問題「${named}」` : '選んだ問題'
+  const chosenText = chosenProblem(named)
   // 一覧の行の推論パッケージを登録する (選んだ問題の実験のパッケージは, その問題につなぐ)
   const register = (row: ExperimentRow | PolicyExperimentRow) =>
     onRegister(
@@ -131,7 +132,7 @@ export function ExperimentsDialog({
       kind === 'bundle' && project !== null && row.problem_ids.includes(project)
         ? project
         : undefined,
-      chosen ?? undefined,
+      named || undefined,
     )
   return (
     <Dialog title="実験の一覧から登録" onClose={onClose} busy={pending}>
