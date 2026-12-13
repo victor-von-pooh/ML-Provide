@@ -214,7 +214,7 @@ def mapping(value: Any) -> dict[str, Any]:
 
 def qini_of(value: Any) -> Optional[float]:
     """
-    評価の辞書の Qini の係数を返す関数
+    評価の辞書の Qini 係数を返す関数
 
     Parameters
     ----------
@@ -282,14 +282,14 @@ def uplift_points(
 ) -> list[str]:
     """
     効果の結果の理由の箇条を返す関数 (画面の箇条書きの「、」「。」の文.
-    Qini の係数の語は使わない)
+    Qini 係数の語は使わない)
 
     Parameters
     ----------
     test: Optional[float]
-        分けて残した行の Qini の係数 (無ければ None)
+        分けて残した行の Qini 係数 (無ければ None)
     counted: Optional[float]
-        渡した表で数え直した Qini の係数 (無ければ None)
+        渡した表で数え直した Qini 係数 (無ければ None)
 
     Returns
     ----------
@@ -319,7 +319,7 @@ def uplift_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
     """
     効果の結果の要約を返す関数
 
-    判定は, 数えられた Qini の係数 (分けて残した行と, 渡した表での数え
+    判定は, 数えられた Qini 係数 (分けて残した行と, 渡した表での数え
     直し) が全て 0 より大きければ当てになり, 1 つでも 0 以下なら当てに
     ならない. 係数は要約に出さない
 

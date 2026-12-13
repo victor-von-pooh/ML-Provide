@@ -5,6 +5,7 @@ import type {
   ClusterStability,
   Result,
 } from '../api/types'
+import { metricName } from './labels'
 
 /** 群分けの推論パッケージで使えない機能 (出力が行ごとの群のため) */
 export const CLUSTER_UNSUPPORTED =
@@ -107,7 +108,7 @@ export function stabilityLines(stability: ClusterStability): StabilityLine[] {
   return [
     {
       key: 'ari',
-      label: '調整ランド指数 (平均)',
+      label: metricName('ari'),
       note: '作り直しても同じグループになるか。1 に近いほど安定',
       model: stability.ari,
       baseline: stability.ari_baseline,
@@ -115,7 +116,7 @@ export function stabilityLines(stability: ClusterStability): StabilityLine[] {
     },
     {
       key: 'ari_min',
-      label: '調整ランド指数 (最も低い)',
+      label: metricName('ari_min'),
       note: '作り直したうち最も違ったグループとの一致',
       model: stability.ari_min,
       baseline: stability.ari_min_baseline,
@@ -123,7 +124,7 @@ export function stabilityLines(stability: ClusterStability): StabilityLine[] {
     },
     {
       key: 'silhouette',
-      label: 'シルエット係数',
+      label: metricName('silhouette'),
       note: 'グループどうしの離れ方。-1 から 1 で、高いほど分かれている。',
       model: stability.silhouette,
       baseline: stability.silhouette_baseline,

@@ -320,7 +320,7 @@ describe('グループ分けの結果の画面', () => {
       name: '学習のグループの安定性 (モデル、比べる相手、差)',
     })
     const ari = within(stability).getAllByRole('row')[1]
-    expect(ari).toHaveTextContent('調整ランド指数 (平均)')
+    expect(ari).toHaveTextContent('調整ランド指数 (ARI) の平均')
     expect(ari).toHaveTextContent('0.970')
     expect(ari).toHaveTextContent('0.990')
     expect(ari).toHaveTextContent('-0.020')

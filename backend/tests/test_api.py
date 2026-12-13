@@ -1,7 +1,9 @@
+import json
 import shutil
 from pathlib import Path
 from typing import Any
 
+import ml_eda
 import ml_inference
 import ml_quest
 import numpy as np
@@ -156,6 +158,35 @@ def create(client: TestClient, paths: dict[str, Path]) -> dict[str, Any]:
     bundle: dict[str, Any] = response.json()
 
     return bundle
+
+
+def test_names_come_from_the_libraries(client: TestClient) -> None:
+    """
+    /api/names が, 名前を ML-Quest と ML-EDA の表のまま返すことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        API を呼ぶクライアント
+
+    Returns
+    ----------
+    None
+    """
+    names = client.get("/api/names").json()
+
+    assert names == {
+        "tasks": ml_quest.TASK_NAMES,
+        "metrics": ml_quest.METRIC_NAMES,
+        "kinds": ml_eda.KIND_NAMES,
+    }
+    # 推論パッケージの種類のうちタスクに当たるものは, タスクの名前で出す
+    assert {"anomaly", "uplift", "price", "demand", "group", "rank"} <= set(
+        names["tasks"]
+    )
+    # 画面のテストが先に置くコピーも同じ中身
+    copy = Path(__file__).parents[2] / "frontend/src/test/names.json"
+    assert json.loads(copy.read_text(encoding="utf-8")) == names
 
 
 def test_info_home_is_the_real_server_home(

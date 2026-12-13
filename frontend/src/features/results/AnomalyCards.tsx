@@ -15,6 +15,7 @@ import {
   triageSummary,
 } from '../../lib/anomaly'
 import { formatNumber, formatPercent, formatValue } from '../../lib/format'
+import { metricName } from '../../lib/labels'
 
 /** 表の見出しの 1 つ */
 function Heading({ children, right = false }: { children: React.ReactNode; right?: boolean }) {
@@ -38,7 +39,7 @@ function JudgmentText({ judgment }: { judgment: string | null | undefined }) {
   )
 }
 
-/** 実験の上位 K 件の precision と PR-AUC の表 (分割ごと). 無ければ異常の正解の無い実験と書く */
+/** 実験の Precision@K と PR-AUC の表 (分割ごと). 無ければ異常の正解の無い実験と書く */
 export function AnomalyEvaluationsTable({
   evaluations,
 }: {
@@ -55,7 +56,8 @@ export function AnomalyEvaluationsTable({
     <div className="relative overflow-x-auto">
       <table className="w-full text-sm">
         <caption className="sr-only">
-          実験の評価 (分割ごとの上位 K 件の precision と PR-AUC)
+          実験の評価 (分割ごとの {metricName('precision_at_k')} と {metricName('average_precision')}
+          )
         </caption>
         <thead className="text-xs text-ink-3">
           <tr className="border-b border-line">
@@ -63,8 +65,8 @@ export function AnomalyEvaluationsTable({
             <Heading right>行</Heading>
             <Heading right>異常の行</Heading>
             <Heading right>K</Heading>
-            <Heading right>上位 K 件の precision</Heading>
-            <Heading right>PR-AUC</Heading>
+            <Heading right>{metricName('precision_at_k')}</Heading>
+            <Heading right>{metricName('average_precision')}</Heading>
           </tr>
         </thead>
         <tbody>
@@ -89,8 +91,9 @@ export function AnomalyEvaluationsTable({
         </tbody>
       </table>
       <p className="mt-2 text-xs text-ink-3">
-        上位 K 件の precision は異常スコアの上位 K 件のうち本当に異常だった行の割合。PR-AUC
-        は異常スコアの順で見た異常の見つけやすさ (1 に近いほど異常の行が上位に集まる)。
+        {metricName('precision_at_k')} は異常スコアの上位 K 件のうち本当に異常だった行の割合。
+        {metricName('average_precision')} は異常スコアの順で見た異常の見つけやすさ (1
+        に近いほど異常の行が上位に集まる)。
       </p>
     </div>
   )

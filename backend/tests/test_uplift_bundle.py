@@ -271,7 +271,7 @@ def test_uplift_problem_decision(
 
 def test_uplift_measured(client: TestClient, uplift_files: Path) -> None:
     """
-    処置と結果の列を持つ表を渡すと, Qini の係数と上位 K 割の効果の差を
+    処置と結果の列を持つ表を渡すと, Qini 係数と上位 K 割の効果の差を
     数え直すことを確かめる関数
 
     Parameters
