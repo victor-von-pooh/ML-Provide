@@ -351,12 +351,29 @@ def test_chain_choices(
         {"part": "天気", "output": "rain", "column": "rain"}
     ]
 
-    # 傘の段の学習のプロジェクトからは 2 つ. 後に登録したものが既定で先頭
+    # 傘の段の学習のプロジェクトからは 2 つ. 後に登録したものが既定で先頭.
+    # ほかの段 (天気) の推論パッケージは候補にしない (天気の段にも傘の段の
+    # 推論パッケージは並べない)
     assert weather["selected"] == chained["weather"]
     assert umbrella["selected"] == chained["umbrella"]
-    assert [c["from_part"] for c in umbrella["choices"]] == [
-        True, True, False
-    ]
+    assert [c["from_part"] for c in umbrella["choices"]] == [True, True]
+    assert chained["weather"] not in [c["id"] for c in umbrella["choices"]]
+    assert [c["id"] for c in weather["choices"]] == [chained["weather"]]
+
+    # どの段のプロジェクトのものでもない推論パッケージ (他の場所に写して
+    # 登録したもの) は, どちらの段にも「ほかの推論パッケージ」として並べる
+    made = client.get("/api/bundles").json()
+    place = next(e["path"] for e in made if e["id"] == chained["weather"])
+    loose = Path(place).parent.parent / "elsewhere" / "inference"
+    shutil.copytree(place, loose)
+    added = client.post("/api/bundles", json={"path": str(loose)})
+    assert added.status_code == 201, added.text
+    view = client.get(f"/api/chains/{PROBLEM_ID}").json()
+    for part in view["parts"]:
+        assert part["choices"][-1] == {
+            "id": added.json()["id"], "name": added.json()["name"],
+            "from_part": False,
+        }
     assert client.get("/api/chains/zzzz").status_code == 404
 
 
