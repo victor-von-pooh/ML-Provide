@@ -4,6 +4,7 @@ from ml_provide.result_names import (
     changes_between,
     clean_title,
     data_text,
+    has_parts,
     hint_of,
     run_label,
     same_target,
@@ -132,6 +133,56 @@ def test_changes_between() -> None:
         "type": "triage", "miss_cost": 2, "false_alarm_cost": 1.0,
     }}}
     assert changes_between(costly, cheap) == ["見逃しの損を 5 から 2 にした"]
+
+
+def test_stage_changes() -> None:
+    """
+    足した段と外した段を, 段ごとの使った列の前に言うことを確かめる関数
+
+    Returns
+    ----------
+    None
+    """
+    before = chained("p", "1", ["c"])
+    # 段を足した結果. 足した段は他の項目で比べない
+    added = chained("p", "2", ["c", "cloud"], bundle="b2")
+    added["chain"]["parts"].insert(  # type: ignore[index]
+        1, {"id": "雲", "bundle_id": "k", "bundle": "雲", "columns": ["a"]}
+    )
+    assert changes_between(before, added) == [
+        "「雲」の段を足した", "「傘」の段に cloud の列を足した",
+    ]
+    assert title_hints(
+        [("r1", before), ("r2", added)]
+    ) == {"r2": "「雲」の段を足した、「傘」の段に cloud の列を足した"}
+    # 段を外した結果
+    assert changes_between(added, before) == [
+        "「雲」の段を外した", "「傘」の段から cloud の列を外した",
+    ]
+    later = {**before, "created_at": "3"}
+    assert title_hints(
+        [("r2", added), ("r3", later)]
+    ) == {"r3": "「雲」の段を外した、「傘」の段から cloud の列を外した"}
+    # 段が同じ結果は段の違いを言わない
+    same = chained("p", "2", ["c"])
+    assert changes_between(before, same) == []
+    assert title_hints([("r1", before), ("r2", same)]) == {"r2": None}
+    # 足した段は今の結果の順, 外した段は前の結果の順で後ろに並べる
+    swapped = chained("p", "2", ["c"])
+    swapped["chain"]["parts"][0] = {  # type: ignore[index]
+        "id": "気温", "bundle_id": "t", "bundle": "気温", "columns": ["a"],
+    }
+    assert changes_between(before, swapped) == [
+        "「気温」の段を足した", "「天気」の段を外した",
+    ]
+    # 段をつないでいない結果とは, 段の違いを言わない
+    single = {"created_at": "0", "source": "/d/new.csv"}
+    assert changes_between(single, before) == []
+    assert changes_between(before, single) == []
+    assert changes_between(single, {**single, "created_at": "1"}) == []
+    assert changes_between(
+        {"chain": {"problem_id": "p"}}, before
+    ) == []
 
 
 def dataset_info(
@@ -290,3 +341,13 @@ def test_title_hints() -> None:
     ]
     hints = title_hints(entries)  # type: ignore[arg-type]
     assert hints == {"r3": "「傘」の段に rain の列を足した"}
+
+
+def test_has_parts_empty() -> None:
+    """
+    段の並びが空の結果を, 段の並びが無い結果と同じに扱うことを確かめる関数
+    """
+    assert has_parts({"chain": {"parts": [{"id": "天気"}]}})
+    assert not has_parts({"chain": {"parts": []}})
+    assert not has_parts({"chain": {}})
+    assert not has_parts({})
