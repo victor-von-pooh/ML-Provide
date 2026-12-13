@@ -411,6 +411,56 @@ def test_result_verdict_made(
     ]
 
 
+def test_result_verdict_column_labels(
+    tmp_path: Path, client: TestClient  # noqa: F811
+) -> None:
+    """
+    前に作った結果を開いても, 元の実験の判定の列ごとの結果が, 画面に出す
+    列の語 (ML-Quest の column_label) を持つことを確かめる関数
+
+    判定は結果に保存せず, 開くたびに元の実験から読み直すので, 列の語が
+    無かった頃に作った結果でも語が付く
+
+    Parameters
+    ----------
+    tmp_path: Path
+        一時ディレクトリ
+    client: TestClient
+        クライアント
+
+    Returns
+    ----------
+    None
+    """
+    # 評価を書く前に作った結果 (列ごとの判定も列の語も無い)
+    paths = write_project(tmp_path / "project")
+    (paths["run"] / "run.json").write_text("{}", encoding="utf-8")
+    bundle = create(client, paths)
+    old = predict(client, bundle["id"], paths["fresh"])
+    assert old["experiment_verdict"].get("columns", []) == []
+
+    # 2 つの列の MAE を, いつも平均を返す場合と比べた評価を後から書く
+    rows = [
+        {"metric": "mae", "metric_name": "MAE", "column": column,
+         "value": value, "trivial_value": rival,
+         "diff_mean": value - rival, "diff_sd": 2.0, "rows": 547,
+         "trivial_name": "いつも平均を返す場合"}
+        for column, value, rival in (
+            ("humidity", 9.474, 12.28), ("pressure", 4.865, 5.352)
+        )
+    ]
+    write_evaluation(paths["run"], "trivial_test", rows)
+    one = client.get(f"/api/results/{old['id']}").json()
+    columns = one["experiment_verdict"]["columns"]
+    assert [column["label"] for column in columns] == [
+        "上回る", "差が小さい (9%)"
+    ]
+    listed = client.get(f"/api/results?bundle={bundle['id']}").json()
+    assert [
+        column["label"] for column in listed[0]["experiment_verdict"]["columns"]
+    ] == ["上回る", "差が小さい (9%)"]
+
+
 def test_result_verdict_registered(
     tmp_path: Path, client: TestClient  # noqa: F811
 ) -> None:
