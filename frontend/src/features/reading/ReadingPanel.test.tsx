@@ -291,4 +291,83 @@ describe('推論するファイルの読み方', () => {
     expect(screen.queryByText(/読めます/)).not.toBeInTheDocument()
     await waitFor(() => expect(onOptions).toHaveBeenLastCalledWith(undefined, true))
   }, 15_000)
+
+  it('文字コードと区切り文字を選び直すと、その値で案を作り直し、推論にもその値を渡す', async () => {
+    // 推定した値 (UTF-8 とカンマ) では読めない
+    const guessed: FileReading = {
+      ...failed,
+      shape: { ...shape, encoding: 'utf-8', sep: ',' },
+      part: null,
+      needs: failed.needs.map((need) => ({ ...need, parts: [] })),
+    }
+    // Shift_JIS で作り直した案 (列は 1 つ)
+    const remade: FileReading = {
+      ...guessed,
+      error: null,
+      shape: {
+        rows: [['date'], ['2026/11/20']],
+        options: { header_row: 0, data_start: 1, columns: [0], names: ['date'], headers: ['date'] },
+        columns: [{ position: 0, header: 'date', note: '', values: ['2026/11/20'], used: true }],
+        needed: false,
+        encoding: 'cp932',
+        sep: ',',
+      },
+      missing: ['temp_mean'],
+    }
+    bundleReading.mockImplementation(async (_bundle, body) => {
+      const options = body.options as
+        (ShapeOptions & { encoding?: string; sep?: string }) | undefined
+      if (!options) return guessed
+      if (options.sep === ';') return { ...remade, shape: null }
+      return { ...remade, columns: options.names ?? [], rows: 1 }
+    })
+    const onOptions = vi.fn()
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={client}>
+        <ReadingPanel target={{ bundle: 'b3' }} source="/data/sjis.csv" onOptions={onOptions} />
+      </QueryClientProvider>,
+    )
+
+    // 推定した値を初めの値にし, 推定した値だと書く
+    const encoding = await screen.findByLabelText(/文字コード/)
+    expect(encoding).toHaveValue('utf-8')
+    expect(screen.getByLabelText(/区切り文字/)).toHaveValue(',')
+    expect(screen.getAllByText('ファイルから推定した値です。')).toHaveLength(2)
+
+    // 文字コードを選ぶと, その値で案を聞き直して欄を作り直す
+    fireEvent.change(encoding, { target: { value: 'cp932' } })
+    expect(
+      await screen.findByText(
+        '選んだ文字コードと区切り文字で、読み方の案を作り直しました。列の名前の行、データの始まる行、使う列と名前を確認してください。',
+      ),
+    ).toBeInTheDocument()
+    expect(bundleReading).toHaveBeenCalledWith('b3', {
+      source: '/data/sjis.csv',
+      options: { encoding: 'cp932', sep: ',' },
+    })
+    expect(screen.getByLabelText(/文字コード/)).toHaveValue('cp932')
+    expect(screen.getAllByText('ここで選んだ値です。')).toHaveLength(2)
+    expect(screen.getByLabelText('列の名前の行')).toHaveValue(1)
+    await waitFor(() =>
+      expect(onOptions).toHaveBeenLastCalledWith(
+        expect.objectContaining({ encoding: 'cp932', sep: ',', columns: [0] }),
+        false,
+      ),
+    )
+
+    // 表の形の行が見つからない値では, 選び直すよう出し, 推論させない
+    fireEvent.change(screen.getByLabelText(/区切り文字/), { target: { value: ';' } })
+    expect(
+      await screen.findByText(
+        'この文字コードと区切り文字では、ファイルに表の形の行が見つかりません。選び直してください。',
+      ),
+    ).toBeInTheDocument()
+    await waitFor(() => expect(onOptions).toHaveBeenLastCalledWith(undefined, false))
+
+    // 学習のときの読み方に戻すと, 推定した値に戻る
+    fireEvent.click(screen.getByRole('button', { name: '学習のときの読み方に戻す' }))
+    expect(await screen.findByLabelText(/文字コード/)).toHaveValue('utf-8')
+    expect(screen.getAllByText('ファイルから推定した値です。')).toHaveLength(2)
+  }, 15_000)
 })

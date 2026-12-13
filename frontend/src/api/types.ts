@@ -1974,6 +1974,10 @@ export interface ShapeOptions {
   headers?: string[]
   /** 表に整える設定と一緒には使えないので, 画面で決めた読み方では null */
   header?: null
+  /** 文字コード (学習のときか, 画面で選んだとき) */
+  encoding?: string
+  /** 区切り文字 (学習のときか, 画面で選んだとき) */
+  sep?: string
 }
 
 /** 推論するファイルの列ごとの見本 (ML-EDA の suggest_shape の columns) */
@@ -1987,7 +1991,10 @@ export interface ShapeColumn {
 
 /** 推論するファイルを読めるかと, 読み方の案 (段をつなぐ推論と, 推論パッケージ 1 つの推論で同じ形) */
 export interface FileReading {
-  /** 1 段目 (推論パッケージ 1 つなら, その推論パッケージ) の学習のときの表に整える設定 (無ければ空) */
+  /**
+   * 1 段目 (推論パッケージ 1 つなら, その推論パッケージ) の学習のときの表に整える設定と, 学習の
+   * ときに選んだ文字コードと区切り文字 (無ければ空. 推定した値は入らない)
+   */
   recorded: ShapeOptions
   /** 生の行と読み方の案 (表として読めないファイルは null) */
   shape: {
@@ -1995,6 +2002,10 @@ export interface FileReading {
     options: ShapeOptions
     columns: ShapeColumn[]
     needed: boolean
+    /** 案に使った文字コード (選んだ値か, 推定した値) */
+    encoding?: string
+    /** 案に使った区切り文字 (選んだ値か, 推定した値) */
+    sep?: string
   } | null
   /** ファイルに要る列と, その列を使う段 (推論パッケージ 1 つなら段は空) */
   needs: { column: string; parts: string[] }[]

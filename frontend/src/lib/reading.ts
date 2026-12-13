@@ -114,3 +114,52 @@ export function optionsOf(draft: ReadingDraft): ShapeOptions {
     header: null,
   }
 }
+
+/** 欄で選ぶ文字コードと区切り文字 */
+export interface TextChoice {
+  encoding: string
+  sep: string
+}
+
+/** 選べる文字コード (ML-EDA が推定で試す値と同じ) */
+export const ENCODING_CHOICES = [
+  { value: 'utf-8', label: 'UTF-8' },
+  { value: 'utf-8-sig', label: 'UTF-8 (BOM 付き)' },
+  { value: 'cp932', label: 'Shift_JIS (cp932)' },
+  { value: 'euc-jp', label: 'EUC-JP' },
+  { value: 'latin-1', label: 'Latin-1' },
+]
+
+/** 選べる区切り文字 (ML-EDA が推定で試す値と同じ) */
+export const SEP_CHOICES = [
+  { value: ',', label: 'カンマ (,)' },
+  { value: '\t', label: 'タブ' },
+  { value: ';', label: 'セミコロン (;)' },
+  { value: '|', label: '縦線 (|)' },
+  { value: ' ', label: '空白' },
+]
+
+/** 選択肢に今の値が無ければ, 値をそのまま名前にして足す (学習のときに一覧に無い値を選んだときなど) */
+export function choicesWith(
+  choices: { value: string; label: string }[],
+  value: string,
+): { value: string; label: string }[] {
+  return value === '' || choices.some((choice) => choice.value === value)
+    ? choices
+    : [...choices, { value, label: value }]
+}
+
+/** 案に使った文字コードと区切り文字 (案が無ければ空の文字) */
+export function textOf(reading: FileReading): TextChoice {
+  return { encoding: reading.shape?.encoding ?? '', sep: reading.shape?.sep ?? '' }
+}
+
+/** 今の値の出どころの文 (欄で選んだ値か, 学習のときに選んだ値か, ファイルから推定した値か) */
+export function textOrigin(
+  key: keyof TextChoice,
+  reading: FileReading,
+  chosen: TextChoice | null,
+): string {
+  if (chosen) return 'ここで選んだ値です。'
+  return reading.recorded[key] ? '学習のときに選んだ値です。' : 'ファイルから推定した値です。'
+}
