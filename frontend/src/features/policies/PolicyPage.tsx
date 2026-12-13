@@ -1,11 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Play, Trash2 } from 'lucide-react'
+import { Play } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 
 import { useApi } from '../../api/client'
 import type { PolicyGuards, PolicySpec } from '../../api/types'
-import { Button, Card, ErrorBox, FieldError, PageHeader } from '../../components/common'
+import { Button, Card, ErrorBox, FieldError, MoreMenu, PageHeader } from '../../components/common'
 import { Crumbs, PageStatus } from '../../components/ui'
 import {
   actionLabel,
@@ -174,16 +174,19 @@ export function PolicyPage() {
         }
         breadcrumb={<Crumbs items={[{ to: '/policies', label: '方策パッケージ' }]} />}
         actions={
-          <Button
-            variant="danger"
-            icon={Trash2}
-            onClick={() => {
-              if (window.confirm('登録を外しますか (方策パッケージのファイルは残ります)'))
-                remove.mutate()
-            }}
-          >
-            登録を外す
-          </Button>
+          <MoreMenu
+            actions={[
+              {
+                label: '登録を外す',
+                danger: true,
+                disabled: remove.isPending,
+                onSelect: () => {
+                  if (window.confirm('登録を外しますか (方策パッケージのファイルは残ります)'))
+                    remove.mutate()
+                },
+              },
+            ]}
+          />
         }
       />
       {remove.error && <ErrorBox error={remove.error} />}
