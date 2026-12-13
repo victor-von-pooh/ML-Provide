@@ -147,6 +147,77 @@ describe('元の実験の判定と結論', () => {
     expect(screen.queryByRole('button', { name: '承知の上で結論を見る' })).toBeNull()
   })
 
+  it('比べる相手との差が小さい列があれば、学習の評価の見出しの下に 1 行出す', async () => {
+    // 傘の課題の 1 段目 (MAE で列ごとに比べ, pressure は上回るが差が 9% だけ)
+    const column = {
+      metric: 'mae',
+      metric_name: 'MAE',
+      trivial_name: 'いつも平均を返す場合',
+      p_value: 0.0001,
+      rows: 547,
+    }
+    current = {
+      ...sorting,
+      experiment_verdict: {
+        ...unclear,
+        columns: [
+          {
+            ...column,
+            column: 'temp_mean',
+            value: 2.514,
+            trivial_value: 2.442,
+            skill: -0.029,
+            level: 'unclear',
+            small: false,
+          },
+          {
+            ...column,
+            column: 'humidity',
+            value: 9.474,
+            trivial_value: 12.18,
+            skill: 0.222,
+            level: 'good',
+            small: false,
+          },
+          {
+            ...column,
+            column: 'pressure',
+            value: 4.865,
+            trivial_value: 5.352,
+            skill: 0.091,
+            level: 'good',
+            small: true,
+          },
+        ],
+      },
+    }
+    renderPage()
+    await screen.findByRole('region', { name: '結論' })
+    const side = screen.getByRole('complementary', { name: 'この結果の補足' })
+    expect(side).toHaveTextContent(
+      '比べる相手と差があるとは言えませんpressure は、比べる相手をわずかに上回るだけ。',
+    )
+    expect(side).not.toHaveTextContent('humidity')
+  })
+
+  it('差が小さい列が無ければ、学習の評価に 1 行も足さない', async () => {
+    current = { ...sorting, experiment_verdict: { ...unclear, columns: [] } }
+    renderPage()
+    await screen.findByRole('region', { name: '結論' })
+    const side = screen.getByRole('complementary', { name: 'この結果の補足' })
+    expect(side).not.toHaveTextContent('わずかに上回るだけ')
+  })
+
+  it('列ごとの判定を持たない前の結果でも落ちず、1 行を足さない', async () => {
+    const { columns: _columns, ...old } = { ...unclear, columns: [] }
+    current = { ...sorting, experiment_verdict: old }
+    renderPage()
+    await screen.findByRole('region', { name: '結論' })
+    const side = screen.getByRole('complementary', { name: 'この結果の補足' })
+    expect(side).toHaveTextContent('比べる相手と差があるとは言えません')
+    expect(side).not.toHaveTextContent('わずかに上回るだけ')
+  })
+
   it('黄の学習の評価より悪いこの結果の赤をラベルに出し、学習の評価は補足の欄に書き分ける', async () => {
     const own: Brief = {
       ...brief,
