@@ -70,6 +70,7 @@ from ml_provide.reasons import (
     read_input,
     read_reason,
     row_reason,
+    screen_hint,
     unknown_columns,
     without_reading_hint,
 )
@@ -1583,6 +1584,8 @@ def predict(
             if not readable_bundle(bundle):
                 # 読み方を決める欄の無い画面なので, 欄への案内は出さない
                 failed.detail = without_reading_hint(str(failed.detail))
+            else:
+                failed.detail = screen_hint(str(failed.detail))
             raise failed from error
         # 元のデータセットの分割は, 前処理で落ちた ID の列を戻す
         ids = (

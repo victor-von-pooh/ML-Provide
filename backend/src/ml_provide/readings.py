@@ -16,13 +16,16 @@ from ml_provide.api import USER_ERRORS, bundle_error, find_bundle
 from ml_provide.bundle_kinds import readable_bundle
 from ml_provide.cache import open_bundle
 from ml_provide.chains import chain_problem, needed_columns, part_bundles
-from ml_provide.reasons import read_input
+from ml_provide.reasons import read_input, screen_hint, without_reading_hint
 from ml_provide.sentences import inner
 
 router = APIRouter()
 
 # ML-EDA の表に整える設定のうち, 画面で見せて変える設定
 SHAPE_KEYS = ("header_row", "data_start", "columns", "names", "headers")
+
+# 画面で見せて変える, 文字コードと区切り文字の設定
+TEXT_KEYS = ("encoding", "sep")
 
 # 生の行を見せる行の数
 SHAPE_LINES = 15
@@ -60,15 +63,69 @@ def recorded_shape(bundle: ml_inference.Bundle) -> dict[str, Any]:
     Returns
     ----------
     shape: dict[str, Any]
-        header_row, data_start, columns, names, headers のうち記録にある
-        もの (無ければ空)
+        header_row, data_start, columns, names, headers と, 学習のときに
+        選んだ encoding, sep のうち記録にあるもの (無ければ空. 推定した
+        文字コードと区切り文字は記録に無い)
+    """
+    options = trained_options(bundle)
+    shape = {key: options[key] for key in (*SHAPE_KEYS, *TEXT_KEYS)
+             if key in options and options[key] not in (None, "")}
+
+    return shape
+
+
+def trained_options(bundle: ml_inference.Bundle) -> dict[str, Any]:
+    """
+    推論パッケージに記録した学習のときの読み込みの設定を返す関数
+
+    Parameters
+    ----------
+    bundle: ml_inference.Bundle
+        推論パッケージ
+
+    Returns
+    ----------
+    options: dict[str, Any]
+        データセットの説明の source.options (無ければ空)
     """
     source = (bundle.dataset.info.get("source") or {}) if bundle.dataset \
         else {}
     options = source.get("options") or {}
-    shape = {key: options[key] for key in SHAPE_KEYS if key in options}
+    options = options if isinstance(options, dict) else {}
 
-    return shape
+    return options
+
+
+def text_options(
+    bundle: ml_inference.Bundle, options: Optional[dict[str, Any]]
+) -> dict[str, Any]:
+    """
+    読み方の案に使う文字コードと区切り文字を返す関数
+
+    重ねる設定にあればその値, 無ければ学習のときに選んだ値にする. どちらにも
+    無ければ入れない (ML-EDA が推定する)
+
+    Parameters
+    ----------
+    bundle: ml_inference.Bundle
+        1 段目の推論パッケージ
+    options: Optional[dict[str, Any]]
+        学習のときの読み方に重ねる設定
+
+    Returns
+    ----------
+    text: dict[str, Any]
+        encoding と sep のうち決まっているもの
+    """
+    trained = trained_options(bundle)
+    given = options or {}
+    text: dict[str, Any] = {}
+    for key in TEXT_KEYS:
+        value = given.get(key) if key in given else trained.get(key)
+        if isinstance(value, str) and value != "":
+            text[key] = value
+
+    return text
 
 
 def file_needs(
@@ -148,7 +205,9 @@ def file_answers(
     return answers
 
 
-def file_shape(path: Path) -> Optional[dict[str, Any]]:
+def file_shape(
+    path: Path, text: dict[str, Any]
+) -> Optional[dict[str, Any]]:
     """
     ML-EDA の suggest_shape で, 生の行と読み方の案を返す関数
 
@@ -156,21 +215,29 @@ def file_shape(path: Path) -> Optional[dict[str, Any]]:
     ----------
     path: Path
         推論するファイル
+    text: dict[str, Any]
+        案に使う文字コード (encoding) と区切り文字 (sep). 無いものは
+        ML-EDA が推定する
 
     Returns
     ----------
     shape: Optional[dict[str, Any]]
-        rows, options, columns, needed (表として読めないファイルは None)
+        rows, options, columns, needed, encoding, sep (表として読めない
+        ファイルと, 選んだ文字コードと区切り文字で表の形の行が見つからない
+        ときは None)
     """
     try:
         found = ml_eda.suggest_shape(
-            path, lines=SHAPE_LINES, samples=SHAPE_SAMPLES
+            path, lines=SHAPE_LINES, samples=SHAPE_SAMPLES,
+            sep=text.get("sep"), encoding=text.get("encoding")
         )
     except Exception:
-        # CSV でないファイル (parquet など) は案を出さない
+        # CSV でないファイル (parquet など) と, 選んだ値で案を求められない
+        # ときは案を出さない
         return None
     shape = {key: found.get(key)
-             for key in ("rows", "options", "columns", "needed")}
+             for key in ("rows", "options", "columns", "needed", "encoding",
+                         "sep")}
 
     return shape
 
@@ -316,7 +383,8 @@ def check_reading(
     ----------
     reading: dict[str, Any]
         次のもの. recorded (最初の推論パッケージの学習のときの表に整える
-        設定), shape (生の行と読み方の案. 表として読めなければ None),
+        設定と, 選んだ文字コードと区切り文字), shape (生の行と読み方の案と,
+        案に使った文字コードと区切り文字. 表として読めなければ None),
         needs, answers (答え合わせに使う列), error (読めない理由の文.
         画面が「学習のときの読み方では、」などの後につなぐので, 頭は
         付けない. 読めれば None), part (読めなかった段の名前. 段を
@@ -342,7 +410,11 @@ def check_reading(
         try:
             frame = read_input(bundle, source, options)
         except ValueError as failed:
+            # 欄の無い推論パッケージ (段) は欄への案内を外し, ほかは
+            # ML-EDA の「読み込みの設定」を欄の言葉に替える
             error = f"{inner(failed)}。"
+            error = screen_hint(error) if readable_bundle(bundle) \
+                else without_reading_hint(error)
             part = name
             by_reading = True
             break
@@ -363,7 +435,7 @@ def check_reading(
     ]
     reading = {
         "recorded": recorded_shape(named[0][1]),
-        "shape": file_shape(source),
+        "shape": file_shape(source, text_options(named[0][1], options)),
         "needs": needs,
         "answers": file_answers([({}, bundle) for _, bundle in named]),
         "error": error,
