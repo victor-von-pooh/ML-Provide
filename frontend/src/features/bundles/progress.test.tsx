@@ -435,7 +435,7 @@ describe('段階の物が変わったときの onProgressChange', () => {
     fireEvent.click(await findAddWay('実験の一覧から登録'))
     expect(await screen.findByText(/登録と同時にその問題につなぎます/)).toBeInTheDocument()
     fireEvent.click(await screen.findByRole('button', { name: '解約の予測 (run/1) を登録' }))
-    expect(await screen.findByText(/選んだ問題 解約の予測 につないだ。/)).toBeInTheDocument()
+    expect(await screen.findByText(/選んだ問題「解約の予測」につないだ。/)).toBeInTheDocument()
     expect(A.registerBundle).toHaveBeenCalledWith(
       '/project-a/outputs/run/1/inference',
       '解約の予測 (run/1)',
@@ -455,7 +455,7 @@ describe('段階の物が変わったときの onProgressChange', () => {
     })
     const onProgressChange = renderIn(<BundlesPage />, '/', '/', 'aaaa')
     expect(await screen.findByText(/学習した最も新しい実験/)).toBeInTheDocument()
-    expect(screen.getByText(/選んだ問題 解約の予測 につないだ。/)).toBeInTheDocument()
+    expect(screen.getByText(/選んだ問題「解約の予測」につないだ。/)).toBeInTheDocument()
     expect(A.autoRegister).toHaveBeenCalledTimes(1)
     expect(A.autoRegister).toHaveBeenCalledWith('aaaa')
     expect(A.registerBundle).not.toHaveBeenCalled()

@@ -113,7 +113,7 @@ import { RulesEditor } from '../results/RulesEditor'
 import { OutputNotices, OutputView } from './OutputView'
 import { useStage } from '../../lib/stage'
 import { ReadingPanel } from '../reading/ReadingPanel'
-import { belongsToProject } from '../../lib/bundleScope'
+import { belongsToProject, chosenProblem } from '../../lib/bundleScope'
 import { ProblemCard } from './ProblemCard'
 import { useShortPath } from '../../lib/useShortPath'
 
@@ -1883,13 +1883,15 @@ export function BundlePage() {
   const location = useLocation()
   const arrival = location.state as {
     problemNote?: string
-    problemLinked?: string
+    problemLinked?: boolean
+    /** つないだ問題の名前 (読めなければ null. 識別子は渡さない) */
+    problemName?: string | null
     registered?: boolean
     autoRegistered?: boolean
   } | null
   const problemNote = arrival?.problemNote
   // 実験の一覧から登録したときにつないだ問題 (登録した直後だけ)
-  const problemLinked = arrival?.problemLinked
+  const problemLinked = arrival?.problemLinked === true
   // ML-Studio から開いたときに自動で登録した直後か (推論するデータの既定をテスト用の分割にする)
   const autoRegistered = arrival?.autoRegistered === true
   const problem = useQuery({
@@ -1979,8 +1981,8 @@ export function BundlePage() {
       )}
       {problemLinked && (
         <p role="status" className="mb-4 text-sm text-ink-2">
-          選んだ問題 {problemLinked} につないだ。問題の設定を直すと、推論の段階が古いと判定される
-          (外すときは「問題」の欄で)。
+          {chosenProblem(arrival?.problemName)}
+          につないだ。問題の設定を直すと、推論の段階が古いと判定される (外すときは「問題」の欄で)。
         </p>
       )}
       {!data.ok || !data.description ? (

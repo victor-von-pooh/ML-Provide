@@ -86,6 +86,14 @@ vi.mock('../../api/client', async () =>
       describeDataset: (path: string) => describeDataset(path),
       createBundle: (body: BundleCreateBody) => createBundle(body),
       projectProblem: (project: string) => projectProblem(project),
+      // 選んだ問題の名前 (aaaa だけ名前を読める. 他は名前の無い問題)
+      progress: (project: string) =>
+        Promise.resolve({
+          state: 'none',
+          summary: '',
+          back: null,
+          problem_name: project === 'aaaa' ? '解約の予測' : null,
+        }),
       placeVerdict: (path: string) => placeVerdict(path),
     },
   }),
@@ -146,8 +154,10 @@ describe('学習の結果から作るダイアログ', () => {
 
   it('ML-Studio で選んだ問題を、作る推論パッケージにつなぐ既定にし、外せる', async () => {
     renderDialog('aaaa')
-    const link = await screen.findByRole('checkbox', { name: /選んだ問題 aaaa をつなぐ/ })
+    // 問題は名前で書き, 識別子は書かない
+    const link = await screen.findByRole('checkbox', { name: /^選んだ問題「解約の予測」をつなぐ/ })
     expect(link).toBeChecked()
+    expect(screen.queryByText(/aaaa/)).toBeNull()
     const submit = await fillColumns()
     fireEvent.click(submit)
     await waitFor(() => expect(createBundle).toHaveBeenCalledTimes(1))
@@ -156,7 +166,9 @@ describe('学習の結果から作るダイアログ', () => {
 
   it('問題のつなぎを外すと、問題を渡さずに作る', async () => {
     renderDialog('aaaa')
-    fireEvent.click(await screen.findByRole('checkbox', { name: /選んだ問題 aaaa をつなぐ/ }))
+    fireEvent.click(
+      await screen.findByRole('checkbox', { name: /選んだ問題「解約の予測」をつなぐ/ }),
+    )
     fireEvent.click(await fillColumns())
     await waitFor(() => expect(createBundle).toHaveBeenCalledTimes(1))
     expect(createBundle.mock.calls[0]?.[0].problem).toBeNull()
@@ -175,7 +187,8 @@ describe('学習の結果から作るダイアログ', () => {
   it('推論に渡せない問題は、つなぐ欄を出さずに理由を添え、問題は渡して API に任せる', async () => {
     renderDialog('bad')
     expect(
-      await screen.findByText(/選んだ問題 bad はつながずに作ります: 問題 bad は推論に渡せません/),
+      // 名前を読めないので「選んだ問題」とだけ書く
+      await screen.findByText(/^選んだ問題はつながずに作ります: 問題 bad は推論に渡せません/),
     ).toBeInTheDocument()
     expect(screen.queryByRole('checkbox', { name: /をつなぐ/ })).toBeNull()
     fireEvent.click(await fillColumns())

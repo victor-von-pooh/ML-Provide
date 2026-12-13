@@ -143,7 +143,7 @@ export function BundlesPage() {
           : {
               state: note
                 ? { problemNote: note, registered: true }
-                : { problemLinked: problemName ?? problem },
+                : { problemLinked: true, problemName: problemName ?? null },
             },
       )
     },
@@ -189,7 +189,11 @@ export function BundlesPage() {
       navigate(`/bundles/${bundle.id}`, {
         state: note
           ? { problemNote: note, registered: true, autoRegistered: true }
-          : { problemLinked: outcome.problem_name ?? problem, autoRegistered: true },
+          : {
+              problemLinked: true,
+              problemName: outcome.problem_name ?? null,
+              autoRegistered: true,
+            },
       })
     },
   })

@@ -19,7 +19,16 @@ export function belongsToProject(bundle: Bundle, project: string): boolean {
  * @param name - 選んだ問題の名前 (`GET /api/progress` の `problem_name`)
  */
 export function showAllLabel(name: string | null | undefined): string {
+  return `全ての推論パッケージを出す (出さなければ、${chosenProblem(name)}の推論パッケージだけ)`
+}
+
+/**
+ * 画面の文で ML-Studio で選んだ問題を指す言葉 (「選んだ問題「<名前>」」. 名前を読めなければ (空, 読む前,
+ * 読めなかった) 「選んだ問題」とだけ書く. 12 桁の識別子はユーザーには意味が分からないので書かない)
+ *
+ * @param name - 選んだ問題の名前
+ */
+export function chosenProblem(name: string | null | undefined): string {
   const title = name?.trim()
-  const problem = title ? `選んだ問題「${title}」` : '選んだ問題'
-  return `全ての推論パッケージを出す (出さなければ、${problem}の推論パッケージだけ)`
+  return title ? `選んだ問題「${title}」` : '選んだ問題'
 }
