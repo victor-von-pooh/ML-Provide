@@ -405,7 +405,7 @@ def test_amount_brief() -> None:
 
 def test_uplift_brief() -> None:
     """
-    効果の結果の要約が, 測れた Qini の係数が全て 0 より大きいかで判定し,
+    効果の結果の要約が, 測れた Qini 係数が全て 0 より大きいかで判定し,
     係数を出さずに言うことを確かめる関数
 
     Returns

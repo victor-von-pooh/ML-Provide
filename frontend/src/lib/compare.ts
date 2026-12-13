@@ -2,7 +2,8 @@ import type { AheadTally, ClusterRow, Result } from '../api/types'
 import { aheadWords, checkText, outcomeCounts } from './ahead'
 import { ALL_ROWS, clusterName, clusterRows, featureHeading } from './clusters'
 import { DECISION_TYPES } from './decision'
-import { formatCount, formatPercent, formatTime, formatValue, TASK_LABELS } from './format'
+import { formatCount, formatPercent, formatTime, formatValue } from './format'
+import { taskName } from './labels'
 import { readingNames, readingText, resultTime } from './names'
 
 /** 比べの表の 1 行 (結果ごとの値と, 結果の間で違うか) */
@@ -56,7 +57,7 @@ function heads(results: Result[]): CompareSection {
       ),
       row(
         'タスク',
-        results.map((r) => TASK_LABELS[r.task ?? ''] ?? show(r.task)),
+        results.map((r) => (r.task ? taskName(r.task) : show(r.task))),
       ),
       row(
         '入力',

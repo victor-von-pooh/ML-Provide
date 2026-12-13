@@ -667,7 +667,7 @@ test('判定が赤の実験は, 実験の一覧で判定と「承知の上で登
   const row = table.getByRole('row').filter({ hasText: 'sales/2026-01-01/09-00-00' })
   await expect(row).toContainText('比べる相手を明らかに下回りました')
   await expect(row).toContainText(
-    'テスト用の 12 行で、accuracy は 41.7% (5/12) でした。同じ 12 行で、いつも「no」と答えるだけで 75.0% 当たります。',
+    'テスト用の 12 行で、accuracy は 41.7% (5/12) でした。同じ 12 行で、常に「no」を返すモデルでも 75.0% 当たります。',
   )
   await expect(row).toContainText('この差が偶然で起きる見込み: 50 回に 1 回ほど')
   await expect(
@@ -694,7 +694,7 @@ test('判定が赤の実験の推論パッケージを場所で登録すると�
   const dialog = page.getByRole('dialog', { name: '推論パッケージを場所で登録' })
   await expect(dialog).toContainText('比べる相手を明らかに下回りました')
   await expect(dialog).toContainText(
-    'テスト用の 12 行で、accuracy は 41.7% (5/12) でした。同じ 12 行で、いつも「no」と答えるだけで 75.0% 当たります。',
+    'テスト用の 12 行で、accuracy は 41.7% (5/12) でした。同じ 12 行で、常に「no」を返すモデルでも 75.0% 当たります。',
   )
   await expect(dialog).toContainText('この差が偶然で起きる見込み: 50 回に 1 回ほど')
   await expect(dialog.getByRole('button', { name: '登録', exact: true })).toHaveCount(0)
@@ -721,7 +721,7 @@ test('学習の結果から作るときに判定が赤の実験を選ぶと, 判
   const dialog = page.getByRole('dialog', { name: '学習の結果から推論パッケージを作る' })
   await dialog.getByLabel(/^実験のフォルダ/).fill(path.join(run, 'final_model.pt'))
   await expect(dialog).toContainText('比べる相手を明らかに下回りました')
-  await expect(dialog).toContainText('いつも「no」と答えるだけで 75.0% 当たります。')
+  await expect(dialog).toContainText('常に「no」を返すモデルでも 75.0% 当たります。')
   await expect(dialog).toContainText('この差が偶然で起きる見込み: 50 回に 1 回ほど')
   await expect(dialog.getByRole('button', { name: '承知の上で作る' })).toBeVisible()
   await expect(dialog.getByRole('button', { name: '作る', exact: true })).toHaveCount(0)
@@ -757,7 +757,7 @@ test('判定が赤の実験の推論パッケージの推論の結果は, 結論
     const held = page.getByRole('region', { name: '結論はまだ出していません' })
     await expect(held).toContainText('比べる相手を明らかに下回りました')
     await expect(held).toContainText(
-      'テスト用の 12 行で、accuracy は 41.7% (5/12) でした。同じ 12 行で、いつも「no」と答えるだけで 75.0% 当たります。',
+      'テスト用の 12 行で、accuracy は 41.7% (5/12) でした。同じ 12 行で、常に「no」を返すモデルでも 75.0% 当たります。',
     )
     await expect(held).toContainText('この差が偶然で起きる見込み: 50 回に 1 回ほど')
     await expect(page.getByRole('region', { name: '要約' })).toHaveCount(0)
@@ -1599,7 +1599,7 @@ test('異常スコアの推論パッケージを場所で登録して推論し, 
     await expect(page.getByText('学習用の正常の行の中心からの距離')).toBeVisible()
     await expect(page.getByText(/1 回に 3 件/)).toBeVisible()
     await expect(
-      page.getByRole('table', { name: '実験の評価 (分割ごとの上位 K 件の precision と PR-AUC)' }),
+      page.getByRole('table', { name: '実験の評価 (分割ごとの Precision@K と PR-AUC)' }),
     ).toContainText('0.333')
     await expect(page.getByRole('region', { name: '意思決定' })).toHaveCount(0)
     // 問題の欄を出す (つなぐと, 問題の判断を推論の欄の既定にする)
@@ -1673,7 +1673,7 @@ test('効果の推論パッケージを場所で登録して推論し, 効果の
     await expect(page.getByText(/2 つの予測の差 \(T-learner\)/)).toBeVisible()
     await expect(page.getByText(/8 件 \(実験の評価は上位 30 %\)/)).toBeVisible()
     await expect(
-      page.getByRole('table', { name: /^実験の評価 \(分割ごとの Qini の係数/ }),
+      page.getByRole('table', { name: /^実験の評価 \(分割ごとの Qini 係数/ }),
     ).toContainText('検証用')
     await expect(page.getByRole('img', { name: /^検証用の Qini の曲線/ })).toBeVisible()
     await expect(page.getByRole('region', { name: '意思決定' })).toHaveCount(0)
@@ -2038,7 +2038,7 @@ test('既製の埋め込みのグループ分けの推論パッケージを場�
 
     // 一覧にも既製のモデルの出どころを添える
     await page.goto('/')
-    await expect(page.getByText(/\(e2e\)からグループ/).first()).toBeVisible()
+    await expect(page.getByText(/グループ分け \(e2e\)/).first()).toBeVisible()
     await page.goto(`/bundles/${bundle.id}`)
 
     // 新しい商品の写真のディレクトリを群に分ける

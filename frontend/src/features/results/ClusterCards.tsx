@@ -344,7 +344,7 @@ export function ClusterRepresentativesTable({
 }
 
 /**
- * 学習の群の安定性. 調整ランド指数, 最も低い調整ランド指数, シルエット係数の,
+ * 学習のグループの安定性. 調整ランド指数 (ARI) の平均, 調整ランド指数 (ARI) の最も低い値, シルエット係数の,
  * モデルの値, 比べる相手の値, 差 (モデル − 比べる相手) と, 作り直し方と比べる相手
  */
 export function ClusterStabilityView({ stability }: { stability: ClusterStability }) {

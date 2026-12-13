@@ -1,6 +1,7 @@
 import { createContext, useContext } from 'react'
 
 import { errorText } from '../components/common-utils'
+import type { Names } from '../lib/labels'
 
 import type {
   AppInfo,
@@ -93,6 +94,8 @@ const json = (method: string, body: unknown): RequestInit => ({
 export function createApi(base: string, problemBase?: string) {
   return {
     info: () => request<AppInfo>(`${base}/info`),
+    /** 画面に出す名前の表 (タスク, 指標, データの種類) */
+    names: () => request<Names>(`${base}/names`),
     browse: (path: string) => request<Listing>(`${base}/browse?path=${encodeURIComponent(path)}`),
     bundles: () => request<Bundle[]>(`${base}/bundles`),
     bundle: (id: string) => request<Bundle>(`${base}/bundles/${id}`),

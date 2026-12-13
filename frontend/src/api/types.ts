@@ -429,7 +429,7 @@ export interface EffectDistribution {
   positive: number
 }
 
-/** 実験の 1 つの分割の Qini の係数と上位 K 割の効果の差 */
+/** 実験の 1 つの分割の Qini 係数と上位 K 割の効果の差 */
 export interface UpliftEvaluation {
   rows: number
   /** 処置の群と対照の群の行の数 */
@@ -566,7 +566,7 @@ export interface AnomalyNormal {
   max: number
 }
 
-/** 実験の 1 つの分割の上位 K 件の precision と PR-AUC (異常の行のある分割だけ) */
+/** 実験の 1 つの分割の Precision@K と PR-AUC (異常の行のある分割だけ) */
 export interface AnomalyEvaluation {
   rows: number
   anomalies: number

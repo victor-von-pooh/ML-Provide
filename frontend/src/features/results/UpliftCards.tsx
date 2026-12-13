@@ -13,6 +13,7 @@ import type {
 import { Button, Card, ErrorBox, Spinner } from '../../components/common'
 import { EVALUATION_SPLITS } from '../../lib/anomaly'
 import { formatNumber, formatValue } from '../../lib/format'
+import { metricName } from '../../lib/labels'
 import {
   effectText,
   GROUPS_TEXT,
@@ -351,7 +352,7 @@ function liftCell(lift: number | null, inline = false): React.ReactNode {
 }
 
 /**
- * 実験の Qini の係数と上位 K 割の効果の差の表 (分割ごと) と, Qini の曲線の図.
+ * 実験の Qini 係数と上位 K 割の効果の差の表 (分割ごと) と, Qini の曲線の図.
  * 無ければ実験の評価の無い推論パッケージと書く
  */
 export function UpliftEvaluationsView({
@@ -377,7 +378,7 @@ export function UpliftEvaluationsView({
         <div className="relative overflow-x-auto">
           <table className="w-full text-sm">
             <caption className="sr-only">
-              実験の評価 (分割ごとの Qini の係数と{topText(k)} の効果の差)
+              実験の評価 (分割ごとの {metricName('qini')}と{topText(k)} の効果の差)
             </caption>
             <thead className="text-xs text-ink-3">
               <tr className="border-b border-line">
@@ -385,7 +386,7 @@ export function UpliftEvaluationsView({
                 <Heading right>行</Heading>
                 <Heading right>処置群</Heading>
                 <Heading right>対照群</Heading>
-                <Heading right>Qini の係数</Heading>
+                <Heading right>{metricName('qini')}</Heading>
                 <Heading right>{topText(k)} の効果の差</Heading>
                 <Heading right>全ての行の結果の差</Heading>
                 <Heading right>全ての行の効果 (見積もり) の平均</Heading>
@@ -433,7 +434,8 @@ function MeasuredView({ measured }: { measured: UpliftMeasured }) {
     <div className="rounded-lg border border-line p-3 text-sm">
       <p className="font-medium">渡した表の処置と結果で数え直した評価</p>
       <p className="mt-1">
-        Qini の係数 <span className="tabular-nums font-semibold">{measured.qini.toFixed(3)}</span>、
+        {metricName('qini')}{' '}
+        <span className="tabular-nums font-semibold">{measured.qini.toFixed(3)}</span>、
         {topText(measured.k)} の効果の差{' '}
         <span className="tabular-nums font-semibold">{liftCell(measured.uplift_at_k, true)}</span>
         、全ての行の結果の差 <span className="tabular-nums">

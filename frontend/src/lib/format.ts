@@ -75,46 +75,6 @@ export function formatInterval(seconds: number | null | undefined): string {
   return `${seconds} 秒`
 }
 
-/** 列の型の日本語の名前 */
-export const TYPE_LABELS: Record<string, string> = {
-  numeric: '数値',
-  categorical: 'カテゴリ',
-  boolean: '2 値',
-  datetime: '日時',
-  text: '文',
-  id: 'ID',
-  constant: '定数',
-  empty: '空',
-  other: 'その他',
-}
-
-/** データの種類の日本語の名前 */
-export const KIND_LABELS: Record<string, string> = {
-  table: '表',
-  timeseries: '時系列',
-  image: '画像',
-  text: '文',
-  pointcloud: '点群',
-  audio: '音声',
-  items: 'ファイルの組',
-  noise: 'ノイズだけ',
-  ready: '既製のモデル',
-  rank: '並べる (ユーザーとアイテム)',
-  group: 'グループ分け',
-  anomaly: '異常スコア',
-  uplift: '効果の見積もり',
-  price: '価格の最適化',
-  demand: '需要の予測と発注',
-}
-
-/** タスクの日本語の名前 */
-export const TASK_LABELS: Record<string, string> = {
-  classification: '分類',
-  regression: '回帰',
-  forecasting: '予測 (時系列)',
-  none: '決めない',
-}
-
 /** 予測の値を見やすくする (大きな値は整数, 確率は小数 3 桁) */
 export function formatValue(value: unknown, probability = false): string {
   if (typeof value !== 'number') return formatNumber(value)

@@ -209,7 +209,7 @@ describe('効果の推論パッケージの画面', () => {
     expect(screen.queryByText('読み込み')).not.toBeInTheDocument()
     expect(screen.queryByText(/学習に使う列/)).not.toBeInTheDocument()
     const evaluations = screen.getByRole('table', {
-      name: '実験の評価 (分割ごとの Qini の係数と上位 30 % の効果の差)',
+      name: '実験の評価 (分割ごとの Qini 係数と上位 30 % の効果の差)',
     })
     const [, valid, test] = within(evaluations).getAllByRole('row')
     expect(valid).toHaveTextContent('検証用')

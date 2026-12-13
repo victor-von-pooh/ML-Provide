@@ -1,9 +1,10 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { BrowserRouter } from 'react-router'
 
 import { App } from './App'
 import { ApiContext, ApiError, createApi } from './api/client'
+import { getNames, setNames, subscribeNames } from './lib/labels'
 import { StageContext, type StageKey, type StageValue } from './lib/stage'
 import { ThemeProvider } from './lib/theme'
 
@@ -66,6 +67,21 @@ export function StageApp({
 }: StageAppProps) {
   const [queryClient] = useState(makeQueryClient)
   const api = useMemo(() => createApi(apiBase, problemApiBase), [apiBase, problemApiBase])
+  // 名前の表は起動のときに 1 回読み込む. 読み込んだ表を置くと, 全体を描き直す (読み込む前と,
+  // 読み込めなかったときは, キーのまま出す)
+  useSyncExternalStore(subscribeNames, getNames)
+  useEffect(() => {
+    let alive = true
+    api
+      .names()
+      .then((names) => {
+        if (alive) setNames(names)
+      })
+      .catch(() => {})
+    return () => {
+      alive = false
+    }
+  }, [api])
   const stage = useMemo<StageValue>(
     () => ({
       project,

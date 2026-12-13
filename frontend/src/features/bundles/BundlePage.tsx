@@ -78,13 +78,13 @@ import {
   stockText,
   tauOf,
 } from '../../lib/demand'
-import { formatNumber, formatValue, KIND_LABELS, TASK_LABELS } from '../../lib/format'
+import { formatNumber, formatValue } from '../../lib/format'
+import { kindName, metricName, taskName } from '../../lib/labels'
 import { fromDecisionForm, toDecisionForm, type DecisionForm } from '../../lib/decision'
 import {
   ENTRY_KIND_LABELS,
   FORM_LABELS,
   isColumnOutput,
-  METRIC_LABELS,
   optionsText,
   PREPARE_LABELS,
   sourceLabel,
@@ -116,6 +116,11 @@ import { ReadingPanel } from '../reading/ReadingPanel'
 import { belongsToProject } from '../../lib/bundleScope'
 import { ProblemCard } from './ProblemCard'
 import { useShortPath } from '../../lib/useShortPath'
+
+/** 推論パッケージでの評価の指標の名前 (IoU は背景を除くクラスの平均で数えるので添える) */
+function checkMetricName(metric: string): string {
+  return metric === 'iou' ? `${metricName(metric)} (背景を除くクラスの平均)` : metricName(metric)
+}
 
 /** 説明の 1 行 */
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
@@ -659,8 +664,8 @@ function DescriptionView({ description }: { description: Description }) {
         <Row label="データ">ノイズだけ (データセットなし。推論は件数と種から作る)</Row>
       ) : (
         <Row label="データとタスク">
-          {KIND_LABELS[description.kind] ?? description.kind} /{' '}
-          {TASK_LABELS[description.task] ?? description.task}
+          {kindName(description.kind)}
+          {description.task ? ` / ${taskName(description.task)}` : ''}
           {description.target && ` (目的変数の列 ${description.target})`}
         </Row>
       )}
@@ -727,8 +732,7 @@ function DescriptionView({ description }: { description: Description }) {
       {description.check && (
         <Row label="この推論パッケージでの評価">
           {description.check.split} の {description.check.rows.toLocaleString()} {unit}で{' '}
-          {METRIC_LABELS[description.check.metric] ?? description.check.metric}{' '}
-          {formatNumber(description.check.value)}
+          {checkMetricName(description.check.metric)} {formatNumber(description.check.value)}
           {description.check.recorded != null && (
             <>
               {' '}

@@ -28,7 +28,8 @@ import {
 } from '../../components/common'
 import { firstTry, forgetTry } from '../../lib/autoRegister'
 import { belongsToProject } from '../../lib/bundleScope'
-import { formatNumber, formatTime, KIND_LABELS, TASK_LABELS } from '../../lib/format'
+import { formatNumber, formatTime } from '../../lib/format'
+import { isTaskKind, kindName, taskName } from '../../lib/labels'
 import { FORM_LABELS, isColumnOutput, ROLE_LABELS } from '../../lib/outputs'
 import { classesText } from '../../lib/ready'
 import { STAGE_NAMES, useStage } from '../../lib/stage'
@@ -42,12 +43,9 @@ import { VerdictNote } from './VerdictNote'
 function bundleSummary(bundle: Bundle): string {
   const description = bundle.description
   if (!description) return ''
-  const kind = KIND_LABELS[description.kind] ?? description.kind
-  // 予測 (時系列) は種類と重なるので, 種類の後は「予測」だけ
-  const task =
-    description.task === 'forecasting'
-      ? '予測'
-      : (TASK_LABELS[description.task] ?? description.task)
+  const kind = kindName(description.kind)
+  // 時系列の予測は種類 (時系列) と重なるので, 種類の後は「予測」だけ
+  const task = description.task === 'forecasting' ? '予測' : taskName(description.task)
   // 列の出力でない推論パッケージは, 出力の形と役割
   if (!isColumnOutput(description)) {
     const form = description.output?.form ?? ''
@@ -55,6 +53,8 @@ function bundleSummary(bundle: Bundle): string {
     const roleLabel = ROLE_LABELS[role] ?? role
     // 既製の埋め込みの群分けは既製のモデルの出どころも添える
     const library = description.ready ? ` (${description.ready.library})` : ''
+    // タスクと同じ名前の種類 (異常の検知, 効果を見積もるなど) は, タスクの名前だけで何をするかが分かる
+    if (isTaskKind(description.kind)) return `${kind}${library}`
     return `${kind}${library}から${FORM_LABELS[form] ?? form} (${roleLabel})`
   }
   // 既製のモデルは種類が多い (ImageNet は 1000) ので数と先頭だけ

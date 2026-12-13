@@ -176,14 +176,6 @@ export function maskNames(description: Description | null | undefined): Record<n
   return names
 }
 
-/** 推論パッケージでの評価の指標の名前 */
-export const METRIC_LABELS: Record<string, string> = {
-  acc: 'accuracy',
-  mae: 'MAE',
-  iou: 'IoU (背景を除くクラスの平均)',
-  chamfer: 'Chamfer 距離',
-}
-
 /** バージョン 2 のデータセットの項目の種類の名前 */
 export const ENTRY_KIND_LABELS: Record<string, string> = {
   image: '画像',
