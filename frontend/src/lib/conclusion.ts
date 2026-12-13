@@ -801,14 +801,6 @@ export function smallColumnsText(verdict: RunVerdict | null): string | null {
   return names.length > 0 ? `${names.join(' と ')} は、比べる相手をわずかに上回るだけ。` : null
 }
 
-/** 列ごとの判定の語 (学習・評価の段階の列の表と, バックエンドの measures の文と同じ) */
-const COLUMN_LABELS: Record<RunVerdict['level'], string> = {
-  good: '上回る',
-  unclear: '差がはっきりしない',
-  bad: '下回る',
-  unknown: '判定できない',
-}
-
 /**
  * 元の学習の判定の列ごとの結果を, 1 列 1 つの文にする (列が 2 つ以上のときだけ. バックエンドの
  * measures の列の文と同じ形). 要約の無い結果の「詳しく」で, 判定の文が「列ごとの結果は次の
@@ -820,14 +812,8 @@ export function columnTexts(verdict: RunVerdict): string[] {
   return columns.map((column) => {
     const shown = (value: number) =>
       column.metric === 'accuracy' ? `${(value * 100).toFixed(1)}%` : formatMetric(value)
-    let label = COLUMN_LABELS[column.level]
-    if (column.level === 'good' && column.small) {
-      // 差が小さいかは今のやり方との差の割合でも決まるので, 表の相手との割合が 20% 以上なら割合を出さない
-      label =
-        column.skill != null && column.skill < 0.2
-          ? `差が小さい (${Math.round(column.skill * 100)}%)`
-          : '差が小さい'
-    }
+    // 列の語はバックエンドが ML-Quest の column_label で決めて返す (学習・評価の段階と同じ語にするため)
+    const label = column.label
     return `${column.column} の ${column.metric_name} は ${shown(column.value)} (比べる相手: ${column.trivial_name}の ${shown(column.trivial_value)})。判定: ${label}。`
   })
 }

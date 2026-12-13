@@ -3,6 +3,8 @@ import math
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any, Optional, TypeGuard, Union
 
+from ml_quest.verdict import column_label
+
 from ml_provide.checks import acting_positive, label_text
 from ml_provide.part_names import part_title
 from ml_provide.terms import PARTICLES as TERMS_PARTICLES
@@ -1404,16 +1406,6 @@ def measured_where(meta: dict[str, Any], rows: str) -> str:
     return where
 
 
-# 列ごとの判定の語 (学習・評価の段階の列の表と同じ)
-COLUMN_LABELS = {
-    "good": "上回る", "unclear": "差がはっきりしない", "bad": "下回る",
-    "unknown": "判定できない",
-}
-
-# 差が小さいとみなす差の割合のしきい値 (ML-Quest の判定と同じ)
-SMALL_SKILL = 0.2
-
-
 def column_value(metric: Any, value: Any) -> str:
     """
     列ごとの判定の値を, 画面に出す形にする関数
@@ -1504,16 +1496,9 @@ def column_measures(verdict: dict[str, Any]) -> list[str]:
             level = str(column["level"])
         except (KeyError, TypeError, ValueError):
             continue
-        label = COLUMN_LABELS.get(level, COLUMN_LABELS["unknown"])
-        if level == "good" and column.get("small") is True:
-            # 差が小さいかは今のやり方との差の割合でも決まるので, 表の相手と
-            # の割合がしきい値以上のときは割合を出さない
-            skill = column.get("skill")
-            label = (
-                f"差が小さい ({math.floor(float(skill) * 100 + 0.5)}%)"
-                if isinstance(skill, (int, float)) and skill < SMALL_SKILL
-                else "差が小さい"
-            )
+        # 列の語は ML-Quest が決める (学習・評価の段階の列の表と同じ語にする
+        # ため). 差が小さい列は, 表の相手との割合が境未満のときだけ割合を付ける
+        label = column_label(level, column.get("small"), column.get("skill"))
         texts.append(
             f"{name} の {metric} は {value} (比べる相手: {trivial}の "
             f"{rival})。判定: {label}。"

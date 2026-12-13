@@ -1789,6 +1789,8 @@ export interface ColumnVerdict {
   p_value: number | null
   /** 相手の行の数 */
   rows: number
+  /** 画面に出す列の語 (ML-Quest の column_label. 学習・評価の段階の列の表と同じ語) */
+  label: string
 }
 
 /** 選んだ場所 (場所で登録する推論パッケージか, 学習の結果から作るときの実験か重み) の元の実験の判定 */
