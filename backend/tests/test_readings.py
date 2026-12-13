@@ -299,7 +299,7 @@ def test_chain_reading(
     })
     assert refused.status_code == 400
     assert refused.json()["detail"].startswith(
-        "「天気」の段でファイルを読めません: raw.csv を表として読めません。"
+        "1 段目「天気」でファイルを読めません: raw.csv を表として読めません。"
     )
     assert "学習のときと同じ読み方で" not in refused.json()["detail"]
 
@@ -734,7 +734,7 @@ def test_chain_part_without_reading(
     kept = client.post(url, json=body)
     assert kept.status_code == 400
     assert kept.json()["detail"].startswith(
-        "「天気」の段でファイルを読めません: raw.csv を表として読めません。"
+        "1 段目「天気」でファイルを読めません: raw.csv を表として読めません。"
     )
     assert "「読み方を決める」で" in kept.json()["detail"]
 
@@ -744,11 +744,11 @@ def test_chain_part_without_reading(
     assert refused.status_code == 400
     detail = refused.json()["detail"]
     assert detail.startswith(
-        "「天気」の段でファイルを読めません: raw.csv を表として読めません。"
+        "1 段目「天気」でファイルを読めません: raw.csv を表として読めません。"
     )
     assert "「読み方を決める」" not in detail
     assert detail.endswith(
-        "「天気」の段の推論パッケージは、読み方の欄の設定を使えません。"
+        "1 段目「天気」の推論パッケージは、読み方の欄の設定を使えません。"
         "学習のときと同じ形のファイルを選んでください。"
     )
 
@@ -767,10 +767,10 @@ def test_chain_part_without_reading(
     assert second.status_code == 400
     detail = second.json()["detail"]
     assert detail.startswith(
-        "「傘」の段でファイルを読めません: raw.csv を表として読めません。"
+        "2 段目「傘」でファイルを読めません: raw.csv を表として読めません。"
     )
     assert detail.endswith(
-        "「傘」の段の推論パッケージは、読み方の欄の設定を使えません。"
+        "2 段目「傘」の推論パッケージは、読み方の欄の設定を使えません。"
         "学習のときと同じ形のファイルを選んでください。"
     )
 

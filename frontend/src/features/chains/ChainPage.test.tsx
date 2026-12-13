@@ -86,7 +86,7 @@ describe('段をつないで推論する画面', () => {
     expect(first).toHaveValue('w1')
     expect(second).toHaveValue('')
     expect(
-      screen.getByText('前の段の予測を受け取ります: 「天気」の段の 降水量。'),
+      screen.getByText('前の段の予測を受け取ります: 1 段目「天気」の 降水量。'),
     ).toBeInTheDocument()
     expect(
       screen.getByText(

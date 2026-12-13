@@ -38,6 +38,7 @@ from ml_provide.experiments import (
     origin_ids,
     row_time,
 )
+from ml_provide.part_names import part_title
 from ml_provide.part_trainings import part_training, remaining_summary
 from ml_provide.policies import read_policies
 from ml_provide.problem_files import from_project, read_problem, stored_id
@@ -827,12 +828,20 @@ def chain_progress(
     # 学習・評価) にし, 進んでいる途中で赤を出さない
     entries = get_store(request).read(quarantine=False)
     untrained, stale = part_trainings(upgraded, chain, entries)
+    # (段は「2 段目「傘」」の形で呼ぶ. ML-Studio の段の欄と同じ)
+    titles = {
+        str(link["id"]): part_title(index, str(link["id"]))
+        for index, link in enumerate(chain["parts"])
+    }
     if untrained or stale:
         first = next(
             str(link["id"]) for link in chain["parts"]
             if str(link["id"]) in untrained + stale
         )
-        summary = remaining_summary(untrained, stale, first)
+        summary = remaining_summary(
+            [titles[name] for name in untrained],
+            [titles[name] for name in stale], titles[first]
+        )
         needing = [
             str(link["id"]) for index, link in enumerate(chain["parts"])
             if ml_quest.stage_needs(upgraded, index)["infer"]["training"]
@@ -851,13 +860,13 @@ def chain_progress(
         if part_choices(entries, link["project"])[1] is None
     ]
     if missing:
-        names = "、".join(f"「{name}」" for name in missing)
+        names = "、".join(titles[name] for name in missing)
         progress = progress_state(
-            "none", f"{names}の段の推論パッケージがまだありません (段の学習の"
+            "none", f"{names}の推論パッケージがまだありません (段の学習の"
             "結果から作ってください)。",
             step=next_step(
                 "実験の一覧から登録",
-                f"{names}の段の学習の結果から推論パッケージを作ります。"
+                f"{names}の学習の結果から推論パッケージを作ります。"
             )
         )
         return progress
@@ -865,9 +874,9 @@ def chain_progress(
     # 学習し直した新しい実験のある段 (段の順. 開くと自動で登録する)
     fresh = fresh_parts(request, problem_id, upgraded, chain, entries)
     if fresh:
-        names = "、".join(f"「{name}」" for name in fresh)
+        names = "、".join(titles[name] for name in fresh)
         progress = progress_state(
-            "stale", f"{names}の段に、{FRESH_SUMMARY}", "train",
+            "stale", f"{names}に、{FRESH_SUMMARY}", "train",
             next_step(CHAIN_LABEL, f"{AUTO_DETAIL}{CHAIN_ACTION}")
         )
         return progress

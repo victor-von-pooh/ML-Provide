@@ -111,13 +111,18 @@ export function ExperimentsDialog({
     staleTime: 0,
   })
   const data = listing.data
-  // 選んだ問題の名前 (一覧の行から読む. 読めないときだけ識別子)
+  // 選んだ問題の名前 (一覧の行から読む. 読めないときは識別子)
   // (一覧を読むまでは出さない. 識別子から名前へのちらつきを避けるため)
-  const chosen =
+  const named =
     project === null || !data
-      ? null
-      : (data.experiments.flatMap(({ row }) => row.problems).find((item) => item.id === project)
-          ?.name ?? project)
+      ? undefined
+      : data.experiments
+          .flatMap(({ row }) => row.problems)
+          .find((item) => item.id === project)
+          ?.name?.trim()
+  const chosen = project === null || !data ? null : named || project
+  // 画面の文で選んだ問題を指す言葉 (12 桁の識別子はユーザーには意味が分からないので書かない)
+  const chosenText = named ? `選んだ問題「${named}」` : '選んだ問題'
   // 一覧の行の推論パッケージを登録する (選んだ問題の実験のパッケージは, その問題につなぐ)
   const register = (row: ExperimentRow | PolicyExperimentRow) =>
     onRegister(
@@ -136,7 +141,7 @@ export function ExperimentsDialog({
       </p>
       {kind === 'bundle' && project !== null && chosen !== null && (
         <p className="mb-3 text-xs text-ink-3">
-          選んだ問題 {chosen} の実験から登録した推論パッケージは登録と同時にその問題につなぎます
+          {chosenText}の実験から登録した推論パッケージは登録と同時にその問題につなぎます
           (つなぐと、問題の設定を直したときに推論の段階が古いと判定されます)。他の問題の実験の推論パッケージは
           つながずに登録します。
         </p>
@@ -148,8 +153,7 @@ export function ExperimentsDialog({
             checked={!filtering}
             onChange={(event) => setShowAll(event.target.checked)}
           />
-          全ての問題の実験を出す (出さなければ、選んだ問題 {chosen}
-          の実験だけ)
+          {`全ての問題の実験を出す (出さなければ、${chosenText}の実験だけ)`}
         </label>
       )}
       {listing.isPending && <Spinner label="実験を探しています" />}

@@ -462,7 +462,7 @@ def test_predict_chain(
     answers = detail["answers"]
     assert [a["status"] for a in answers] == ["skipped"] + ["ok"] * 4
     assert answers[0]["reason"].startswith(
-        "前の段「天気」で予測できなかった行です。その段の理由: "
+        "1 段目「天気」で予測できなかった行です。その段の理由: "
     )
     assert answers[0]["answer"] is None
     assert {a["answer"] for a in answers[1:]} <= {"要る", "要らない"}
@@ -671,7 +671,7 @@ def test_predict_chain_missing(
     })
     assert response.status_code == 400
     assert response.json()["detail"].startswith(
-        "「傘」の段の入力の列 c がありません"
+        "2 段目「傘」の入力の列 c がありません"
     )
 
     # 選んでいない段と, つなぎの出力を予測しない推論パッケージ
@@ -679,13 +679,13 @@ def test_predict_chain_missing(
         "bundles": {"天気": chained["weather"]}, "source": str(chained["csv"]),
     })
     assert response.status_code == 400
-    assert "「傘」の段の推論パッケージを選んでください" in response.json()["detail"]
+    assert "2 段目「傘」の推論パッケージを選んでください" in response.json()["detail"]
     response = client.post(f"/api/chains/{PROBLEM_ID}/predict", json={
         "bundles": {"天気": chained["umbrella"], "傘": chained["umbrella"]},
         "source": str(chained["csv"]),
     })
     assert response.status_code == 400
-    assert "「天気」の段の推論パッケージは rain を予測しません" in (
+    assert "1 段目「天気」の推論パッケージは rain を予測しません" in (
         response.json()["detail"]
     )
 
@@ -739,7 +739,7 @@ def test_chain_progress(
     body = client.get("/api/progress", params={"problem": PROBLEM_ID}).json()
     assert body["state"] == "blocked" and body["back"] == "train"
     assert body["next"] is None
-    assert body["summary"].startswith("「天気」、「傘」の段の学習がまだ")
+    assert body["summary"].startswith("1 段目「天気」、2 段目「傘」の学習がまだ")
 
     # 天気の段を学習した後, 傘の段を学習していない間は, 前提が不足でなく
     # 未着手で, 推論でなく傘の段の学習へ (ML-Studio が渡す part は見ない)
@@ -750,7 +750,7 @@ def test_chain_progress(
     assert body["state"] == "none" and body["back"] is None
     assert body["next"] is None
     assert body["summary"] == (
-        "「傘」の段の学習がまだ済んでいません。「傘」の段に切り替えて、学習"
+        "2 段目「傘」の学習がまだ済んでいません。2 段目「傘」に切り替えて、学習"
         "してください。全ての段の学習が済むと、段をつないで推論できます。"
     )
     # 学習の残る段があるうちは, 自動の登録は何もしない
@@ -1034,7 +1034,7 @@ def test_chain_progress_stale(
     assert body["state"] == "stale" and body["back"] == "train"
     assert body["next"] is None
     assert body["summary"] == (
-        "「傘」の段の学習の結果が古くなっています。「傘」の段に切り替えて、"
+        "2 段目「傘」の学習の結果が古くなっています。2 段目「傘」に切り替えて、"
         "学習し直してください。全ての段の学習が済むと、段をつないで推論"
         "できます。"
     )
@@ -1045,7 +1045,7 @@ def test_chain_progress_stale(
                     encoding="utf-8")
     body = client.get("/api/progress", params={"problem": PROBLEM_ID}).json()
     assert body["summary"].startswith(
-        "「天気」、「傘」の段の学習の結果が古くなっています。「天気」の段に"
+        "1 段目「天気」、2 段目「傘」の学習の結果が古くなっています。1 段目「天気」に"
         "切り替えて、学習し直してください。"
     )
 
@@ -1056,7 +1056,7 @@ def test_chain_progress_stale(
     record["model_spec"]["path"] = "~no-such-user-for-test/model.yaml"
     source.write_text(yaml.safe_dump(record), encoding="utf-8")
     body = client.get("/api/progress", params={"problem": PROBLEM_ID}).json()
-    assert body["summary"].startswith("「傘」の段の学習の結果が古く")
+    assert body["summary"].startswith("2 段目「傘」の学習の結果が古く")
 
     # 傘の段を学び直して新しい実験が完了すれば, 古くない (古い実験の
     # 目印は見ない)
@@ -2036,9 +2036,9 @@ def test_chain_titles_and_compare(
     assert view["title"] is None and view["title_hint"] is None
     later = client.get(f"/api/results/{second}").json()
     assert later["chain"]["parts"][1]["columns"] == ["rain"]
-    assert later["title_hint"] == "「傘」の段から c の列を外した"
+    assert later["title_hint"] == "2 段目「傘」から c の列を外した"
     listed = {item["id"]: item for item in client.get("/api/results").json()}
-    assert listed[second]["title_hint"] == "「傘」の段から c の列を外した"
+    assert listed[second]["title_hint"] == "2 段目「傘」から c の列を外した"
     assert listed[second]["title_hint_source"] == "changes"
     assert listed[first]["title_hint"] is None
 
@@ -2052,7 +2052,7 @@ def test_chain_titles_and_compare(
     assert one["title_hint"] == "rain の列を足した"
     assert one["title_hint_source"] == "experiment"
     later = client.get(f"/api/results/{second}").json()
-    assert later["title_hint"] == "「傘」の段から c の列を外した"
+    assert later["title_hint"] == "2 段目「傘」から c の列を外した"
     assert later["title_hint_source"] == "changes"
     listed = {item["id"]: item for item in client.get("/api/results").json()}
     assert listed[first]["title_hint_source"] == "experiment"
@@ -2108,7 +2108,7 @@ def test_chain_titles_and_compare(
     assert compare["basis"] == ["problem"]
     assert compare["changes"] == [{
         "from": first, "to": second,
-        "items": ["「傘」の段から c の列を外した"],
+        "items": ["2 段目「傘」から c の列を外した"],
     }]
     assert [r["title"] for r in compare["results"]] == ["雨だけ で決める", None]
     # 目的変数は同じ. 表に出す説明を段ごとに足す
@@ -2227,7 +2227,7 @@ def test_chain_fresh_experiment(
     body = progress()
     assert body["state"] == "stale" and body["back"] == "train"
     assert body["summary"] == (
-        "「傘」の段に、まだ推論パッケージを登録していない新しい実験が"
+        "2 段目「傘」に、まだ推論パッケージを登録していない新しい実験が"
         "あります。"
     )
     assert body["next"]["label"] == "段をつないで推論する"

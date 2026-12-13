@@ -109,7 +109,7 @@ def test_changes_between() -> None:
         options={"header_row": 2}, decision={"decision": {"type": "triage"}},
     )
     assert changes_between(before, after) == [
-        "「傘」の段に rain の列を足した",
+        "2 段目「傘」に rain の列を足した",
         "推論するデータを別のフォルダの new.csv にした",
         "読み方を変えた",
         "最終の答えの決め方を変えた",
@@ -117,13 +117,13 @@ def test_changes_between() -> None:
     # 列が同じで推論パッケージが違う段と, 別の名前のファイル
     other = chained("p", "2", ["c"], bundle="b2", source="/d/old.csv")
     assert changes_between(before, other) == [
-        "「傘」の段の推論パッケージを 傘 b2 にした",
+        "2 段目「傘」の推論パッケージを 傘 b2 にした",
         "推論するデータを old.csv にした",
     ]
     # 3 つ以上の列と, 学習のときの読み方に戻したとき
     many = chained("p", "3", ["c", "x", "y", "z"])
     assert changes_between(before, many)[0] == (
-        "「傘」の段に x ほか 2 つの列を足した"
+        "2 段目「傘」に x ほか 2 つの列を足した"
     )
     assert changes_between(
         {**before, "options": {"header_row": 1}}, before
@@ -157,19 +157,19 @@ def test_stage_changes() -> None:
         1, {"id": "雲", "bundle_id": "k", "bundle": "雲", "columns": ["a"]}
     )
     assert changes_between(before, added) == [
-        "「雲」の段を足した", "「傘」の段に cloud の列を足した",
+        "2 段目「雲」を足した", "3 段目「傘」に cloud の列を足した",
     ]
     assert title_hints(
         [("r1", before), ("r2", added)]
-    ) == {"r2": "「雲」の段を足した、「傘」の段に cloud の列を足した"}
+    ) == {"r2": "2 段目「雲」を足した、3 段目「傘」に cloud の列を足した"}
     # 段を外した結果
     assert changes_between(added, before) == [
-        "「雲」の段を外した", "「傘」の段から cloud の列を外した",
+        "2 段目「雲」を外した", "2 段目「傘」から cloud の列を外した",
     ]
     later = {**before, "created_at": "3"}
     assert title_hints(
         [("r2", added), ("r3", later)]
-    ) == {"r3": "「雲」の段を外した、「傘」の段から cloud の列を外した"}
+    ) == {"r3": "2 段目「雲」を外した、2 段目「傘」から cloud の列を外した"}
     # 段が同じ結果は段の違いを言わない
     same = chained("p", "2", ["c"])
     assert changes_between(before, same) == []
@@ -180,7 +180,7 @@ def test_stage_changes() -> None:
         "id": "気温", "bundle_id": "t", "bundle": "気温", "columns": ["a"],
     }
     assert changes_between(before, swapped) == [
-        "「気温」の段を足した", "「天気」の段を外した",
+        "1 段目「気温」を足した", "1 段目「天気」を外した",
     ]
     # 段をつないでいない結果とは, 段の違いを言わない
     single = {"created_at": "0", "source": "/d/new.csv"}
@@ -283,7 +283,7 @@ def test_trained_changes() -> None:
         chained("p", "2", ["c"], bundle="b2"), dataset_info(5)
     )
     assert changes_between(before, after) == [
-        "「傘」の段で、umbrella の作り方を、rain が 1 以上から 5 以上に変えた",
+        "2 段目「傘」で、umbrella の作り方を、rain が 1 以上から 5 以上に変えた",
     ]
     assert same_target([before, after]) is False
     assert same_target([before, before]) is True
@@ -296,8 +296,8 @@ def test_trained_changes() -> None:
         dataset_info("1", rows=300, data_start=4),
     )
     assert changes_between(before, longer) == [
-        "「傘」の段で、データの読み方を変えた",
-        "「傘」の段で、学習のデータを 100 行から 300 行にした",
+        "2 段目「傘」で、データの読み方を変えた",
+        "2 段目「傘」で、学習のデータを 100 行から 300 行にした",
     ]
     assert same_target([before, longer]) is True
     elsewhere = with_trained(
@@ -305,14 +305,14 @@ def test_trained_changes() -> None:
         dataset_info("1", name="sapporo.csv"),
     )
     assert changes_between(before, elsewhere) == [
-        "「傘」の段で、学習のデータを sapporo.csv (100 行) にした",
+        "2 段目「傘」で、学習のデータを sapporo.csv (100 行) にした",
     ]
     # 目的変数の列が替わった
     renamed = trained_of({**dataset_info("1"), "target": "rainy"})
     other = with_trained(chained("p", "5", ["c"], bundle="b5"), {})
     other["chain"]["parts"][1]["trained"] = renamed  # type: ignore[index]
     assert changes_between(before, other)[0] == (
-        "「傘」の段で、目的変数を umbrella から rainy にした"
+        "2 段目「傘」で、目的変数を umbrella から rainy にした"
     )
 
 
@@ -347,7 +347,7 @@ def test_title_hints() -> None:
         ("single", {"created_at": "2026-01-04"}),
     ]
     hints = title_hints(entries)  # type: ignore[arg-type]
-    assert hints == {"r3": "「傘」の段に rain の列を足した"}
+    assert hints == {"r3": "2 段目「傘」に rain の列を足した"}
 
 
 def test_has_parts_empty() -> None:

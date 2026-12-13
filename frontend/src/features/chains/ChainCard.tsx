@@ -18,6 +18,7 @@ import {
   latestAnswer,
   partColumns,
   partHeading,
+  partTitleOf,
   partValue,
   receivedNote,
   timeNote,
@@ -28,14 +29,23 @@ import { AheadCheck } from '../results/AheadCheck'
  * 途中の段の予測の表. 推論が足した列は日本語の見出しにし, 入力の列は名前のまま出す
  * (later は何期先を当てる段の「3 日後」などの言葉. 無ければ null)
  */
-function PartTable({ part, later }: { part: ChainDetail['parts'][number]; later: string | null }) {
+function PartTable({
+  part,
+  title,
+  later,
+}: {
+  part: ChainDetail['parts'][number]
+  /** 段の呼び方 (「1 段目「天気」」) */
+  title: string
+  later: string | null
+}) {
   const columns = partColumns(part.columns, part.rows)
   // 分類の段 (クラスの確率の列がある段) の予測はクラスの名前なので丸めない
   const classified = part.columns.some((column) => column.startsWith('p:'))
   return (
     <div className="mt-3">
       <p className="text-sm font-medium">
-        {`「${part.id}」の段 (推論パッケージ ${part.bundle})`}
+        {`${title} (推論パッケージ ${part.bundle})`}
         {part.total > part.rows.length && (
           <span className="font-normal text-ink-2">
             {` 先頭の ${part.rows.length.toLocaleString()} 行 / ${part.total.toLocaleString()} 行`}
@@ -140,8 +150,8 @@ export function ChainCard({ result, chain }: { result: Result; chain: ResultChai
         ))}
       <p className="mt-3 text-sm text-ink-2">
         {decided
-          ? `答えは「${chain.final}」の段の予測から意思決定で決めました。`
-          : `答えは「${chain.final}」の段の出力から出しました。`}
+          ? `答えは ${partTitleOf(chain.parts, chain.final)}の予測から意思決定で決めました。`
+          : `答えは ${partTitleOf(chain.parts, chain.final)}の出力から出しました。`}
         {time}
       </p>
       {received && (
@@ -220,6 +230,7 @@ export function ChainCard({ result, chain }: { result: Result; chain: ResultChai
               <PartTable
                 key={part.id}
                 part={part}
+                title={partTitleOf(chain.parts, part.id)}
                 later={horizon ? laterText(horizon, result.ahead?.freq) : null}
               />
             )

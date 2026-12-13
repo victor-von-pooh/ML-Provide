@@ -310,25 +310,6 @@ def outdated(
     return stale
 
 
-def quote_parts(names: list[str]) -> str:
-    """
-    段の名前の並びを「A」、「B」の形にする関数
-
-    Parameters
-    ----------
-    names: list[str]
-        段の名前 (段の順)
-
-    Returns
-    ----------
-    text: str
-        かぎ括弧で囲み「、」でつないだ文字
-    """
-    text = "、".join(f"「{name}」" for name in names)
-
-    return text
-
-
 def remaining_summary(
     untrained: list[str], stale: list[str], first: str
 ) -> str:
@@ -342,11 +323,11 @@ def remaining_summary(
     Parameters
     ----------
     untrained: list[str]
-        学習がまだ済んでいない段 (段の順)
+        学習がまだ済んでいない段の呼び方 (part_title. 段の順)
     stale: list[str]
-        学習の結果が古くなった段 (段の順)
+        学習の結果が古くなった段の呼び方 (part_title. 段の順)
     first: str
-        次に選ぶ段 (残る段のうち段の順で最初)
+        次に選ぶ段の呼び方 (残る段のうち段の順で最初)
 
     Returns
     ----------
@@ -355,14 +336,14 @@ def remaining_summary(
     """
     sentences: list[str] = []
     if untrained:
-        sentences.append(f"{quote_parts(untrained)}の段の学習がまだ済んで"
+        sentences.append(f"{'、'.join(untrained)}の学習がまだ済んで"
                          "いません。")
     if stale:
-        sentences.append(f"{quote_parts(stale)}の段の学習の結果が古くなって"
+        sentences.append(f"{'、'.join(stale)}の学習の結果が古くなって"
                          "います。")
     action = "学習し直してください" if first in stale else "学習してください"
     # ML-Studio の外 (スマホ) でも読むので, 切り替える場所は書かない
-    sentences.append(f"「{first}」の段に切り替えて、{action}。")
+    sentences.append(f"{first}に切り替えて、{action}。")
     sentences.append("全ての段の学習が済むと、段をつないで推論できます。")
     summary = "".join(sentences)
 

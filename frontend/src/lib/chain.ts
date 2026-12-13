@@ -12,8 +12,23 @@ export function partTitle(part: Pick<ChainPart, 'index' | 'id'>): string {
   return part.id === order ? order : `${order}「${part.id}」`
 }
 
-/** 段が前の段から受け取る列の文 (前の段ごとにまとめる. 1 段目はユーザーのファイルだけ) */
-export function inputsText(part: ChainPart): string {
+/**
+ * 名前で指した段の呼び方. 段の並びに名前があれば partTitle の形 (「2 段目「傘」」), 無ければ
+ * 並びが分からないので今まで通り「「傘」の段」
+ *
+ * @param parts - 段の並び (段の名前と段の順)
+ * @param name - 段の名前
+ */
+export function partTitleOf(parts: Pick<ChainPart, 'index' | 'id'>[], name: string): string {
+  const found = parts.find((part) => part.id === name)
+  return found ? partTitle(found) : `「${name}」の段`
+}
+
+/**
+ * 段が前の段から受け取る列の文 (前の段ごとにまとめる. 1 段目はユーザーのファイルだけ).
+ * 前の段は parts があれば「1 段目「天気」」の形で呼ぶ
+ */
+export function inputsText(part: ChainPart, parts: Pick<ChainPart, 'index' | 'id'>[] = []): string {
   if (part.inputs.length === 0) return '推論するファイルの列だけを使います。'
   const byPart = new Map<string, string[]>()
   for (const item of part.inputs) {
@@ -21,7 +36,9 @@ export function inputsText(part: ChainPart): string {
       item.output === item.column ? item.output : `${item.output} (この段の ${item.column})`
     byPart.set(item.part, [...(byPart.get(item.part) ?? []), name])
   }
-  const items = [...byPart].map(([name, columns]) => `「${name}」の段の ${columns.join('、')}`)
+  const items = [...byPart].map(
+    ([name, columns]) => `${partTitleOf(parts, name)}の ${columns.join('、')}`,
+  )
   return `前の段の予測を受け取ります: ${items.join('。')}。`
 }
 
@@ -42,14 +59,14 @@ export function latestAnswer(answers: ChainAnswer[]): ChainAnswer | null {
 export function timeNote(chain: ResultChain, freq?: string | null): string | null {
   const ahead = chain.parts.find((part) => part.horizon)
   if (!ahead?.horizon) return null
-  return `日付は、${ahead.id}が予測した時点 (各行の ${laterText(ahead.horizon, freq)}) です。`
+  return `日付は、${partTitle(ahead)}が予測した時点 (各行の ${laterText(ahead.horizon, freq)}) です。`
 }
 
 /** 前の段の予測を受け取る段の注意 (学習のときより悪くなりうる) */
 export function receivedNote(chain: ResultChain): string | null {
-  const names = chain.parts.filter((part) => part.inputs.length > 0).map((part) => `「${part.id}」`)
+  const names = chain.parts.filter((part) => part.inputs.length > 0).map(partTitle)
   if (names.length === 0) return null
-  return `${names.join('、')}の段は、学習では本当の観測で学び、推論では前の段の予測を受け取ります。予測には外れがあるので、結果は学習のときより悪くなることがあります。`
+  return `${names.join('、')}は、学習では本当の観測で学び、推論では前の段の予測を受け取ります。予測には外れがあるので、結果は学習のときより悪くなることがあります。`
 }
 
 /**
