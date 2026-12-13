@@ -2019,19 +2019,39 @@ def test_chain_titles_and_compare(
     assert listed[second]["title_hint_source"] == "changes"
     assert listed[first]["title_hint"] is None
 
-    # 段の元の実験に学習・評価の段階で名前を付けると, その名前が案になる
-    # (前の結果との違いより先. 名前を外すと違いの案に戻る)
-    write_experiment_name(places["weather"]["run"], "rain の列を足した")
-    for result_id in (first, second):
-        one = client.get(f"/api/results/{result_id}").json()
-        assert one["title_hint"] == "rain の列を足した"
-        assert one["title_hint_source"] == "experiment"
+    # 段の元の実験に学習・評価の段階で名前を付けても, 前の結果との違いの
+    # 案は残す (条件を変えた結果を見分けるため). 違いの案が無い最初の結果
+    # だけ, 段の実験の名前が案になる
+    weather_run = places["weather"]["run"]
+    umbrella_run = places["umbrella"]["run"]
+    write_experiment_name(weather_run, "rain の列を足した")
+    one = client.get(f"/api/results/{first}").json()
+    assert one["title_hint"] == "rain の列を足した"
+    assert one["title_hint_source"] == "experiment"
+    later = client.get(f"/api/results/{second}").json()
+    assert later["title_hint"] == "「傘」の段から c の列を外した"
+    assert later["title_hint_source"] == "changes"
     listed = {item["id"]: item for item in client.get("/api/results").json()}
     assert listed[first]["title_hint_source"] == "experiment"
-    write_experiment_name(places["weather"]["run"], None)
-    assert client.get(f"/api/results/{second}").json()["title_hint"] == (
-        "「傘」の段から c の列を外した"
+    assert listed[second]["title_hint_source"] == "changes"
+
+    # 2 つの段に別の名前を付けると段の順に「、」でつなぎ, 同じ名前は 1 つ
+    # にする (傘の段の実験も run.json を置いて元の実験をたどれるようにする)
+    (umbrella_run / "run.json").write_text("{}", encoding="utf-8")
+    write_experiment_name(umbrella_run, "1 mm 以上を雨にした")
+    assert client.get(f"/api/results/{first}").json()["title_hint"] == (
+        "rain の列を足した、1 mm 以上を雨にした"
     )
+    write_experiment_name(umbrella_run, "rain の列を足した")
+    assert client.get(f"/api/results/{first}").json()["title_hint"] == (
+        "rain の列を足した"
+    )
+
+    # 名前を外すと案は無くなる (後の確認のため傘の段の run.json も消す)
+    write_experiment_name(weather_run, None)
+    write_experiment_name(umbrella_run, None)
+    (umbrella_run / "run.json").unlink()
+    assert client.get(f"/api/results/{first}").json()["title_hint"] is None
 
     # 名前を付ける (空白は整え, 長すぎる名前は断り, 空で消す)
     saved = client.put(f"/api/results/{second}/title",

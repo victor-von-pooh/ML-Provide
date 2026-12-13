@@ -1139,9 +1139,9 @@ def experiment_name(
             title = read_experiment_name(run)
         except (OSError, ValueError):
             title = None
-        cache[key] = clean_title(title) if title else None
+        cache[key] = clean_title(title or "") or None
 
-    return cache[key] or None
+    return cache[key]
 
 
 def experiment_hint(
@@ -1200,9 +1200,10 @@ def title_suggestions(
     """
     名前を付けていない結果の, 名前の案と案の出どころを返す関数
 
-    元の実験に名前を付けていれば, その名前を案にする (学習・評価の段階と
-    同じ名前で結果を呼べるようにするため). 無ければ, 段をつないだ結果は
-    前の結果との違いから案を作る
+    段をつないだ結果は, 前の結果との違いから案を作る (条件を変えた結果を
+    見分けるため). 違いの案が無い段をつないだ結果と, 段をつないでいない
+    結果は, 元の実験に付けた名前を案にする (学習・評価の段階と同じ名前で
+    結果を呼べるようにするため)
 
     Parameters
     ----------
@@ -1225,11 +1226,15 @@ def title_suggestions(
     for result_id, meta in entries:
         if (only is not None and result_id not in only) or meta.get("title"):
             continue
-        named = experiment_hint(meta, store, cache)
+        # 段をつないだ結果は, 条件を変えた結果を見分けるため前の結果との
+        # 違いを先にし, 違いが無いとき (最初の結果など) だけ実験の名前に
+        # する (違いを読むのに実験の名前は読まない)
         changed = changes.get(result_id)
+        if changed:
+            suggestions[result_id] = {"text": changed, "source": FROM_CHANGES}
+            continue
+        named = experiment_hint(meta, store, cache)
         if named:
             suggestions[result_id] = {"text": named, "source": FROM_EXPERIMENT}
-        elif changed:
-            suggestions[result_id] = {"text": changed, "source": FROM_CHANGES}
 
     return suggestions

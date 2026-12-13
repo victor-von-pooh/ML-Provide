@@ -3671,9 +3671,16 @@ def compare_results(
     ]
     changes: list[dict[str, Any]] = []
     target: Optional[bool] = None
-    # 名前の案は同じ問題の全ての結果から (前の結果は選んでいないことが
-    # ある)
-    hints = title_suggestions(all_metas(store), store, set(chosen))
+    # 段をつないだ結果の名前の案は同じ問題の全ての結果から (前の結果は
+    # 選んでいないことがある). 他の結果は選んだ結果の記録だけで作る
+    # (全ての結果を読まないため)
+    entries = (
+        all_metas(store) if found["chain"] else [
+            (result_id, meta)
+            for result_id, (_, meta) in zip(chosen, found_metas, strict=True)
+        ]
+    )
+    hints = title_suggestions(entries, store, set(chosen))
     for view in views:
         view.update(hint_fields(hints.get(view["id"])))
     if found["chain"]:

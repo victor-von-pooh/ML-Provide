@@ -1,10 +1,12 @@
 from pathlib import Path
 
+import pytest
 from fastapi.testclient import TestClient
 from ml_found import write_experiment_name
 from test_api import client, create, write_project  # noqa: F401
 from test_result_verdicts import predict
 
+from ml_provide import result_names
 from ml_provide.result_names import (
     changes_between,
     clean_title,
@@ -429,3 +431,52 @@ def test_experiment_name_hint(
     found = client.get(f"/api/results/{loose['id']}").json()
     assert found["experiment_verdict"]["level"] == "unknown"
     assert found["title_hint"] is None
+
+
+def test_experiment_name_read_once(
+    tmp_path: Path, client: TestClient,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    結果の一覧で, 同じ実験の名前のファイルは実験ごとに 1 回だけ読むことを
+    確かめる関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        一時ディレクトリ
+    client: TestClient
+        クライアント
+    monkeypatch: pytest.MonkeyPatch
+        名前を読む関数の差し替え
+
+    Returns
+    ----------
+    None
+    """
+    # 2 つの実験から 3 つずつ推論した結果
+    bundles = []
+    for name in ("one", "two"):
+        paths = write_project(tmp_path / name)
+        (paths["run"] / "run.json").write_text("{}", encoding="utf-8")
+        write_experiment_name(paths["run"], f"{name} の実験")
+        bundle = create(client, paths)
+        for _ in range(3):
+            predict(client, bundle["id"], paths["csv"])
+        bundles.append(bundle)
+
+    # 読んだ実験の場所を数える (名前は元の関数で読む)
+    original = result_names.read_experiment_name
+    calls: list[str] = []
+
+    def counted(run_dir: Path) -> object:
+        calls.append(str(run_dir))
+        return original(run_dir)
+
+    monkeypatch.setattr(result_names, "read_experiment_name", counted)
+    listed = client.get("/api/results").json()
+    assert sorted(item["title_hint"] for item in listed) == (
+        ["one の実験"] * 3 + ["two の実験"] * 3
+    )
+    assert len(calls) == 2
+    assert len(set(calls)) == 2
