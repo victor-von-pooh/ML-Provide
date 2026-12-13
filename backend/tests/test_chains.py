@@ -1258,6 +1258,8 @@ def test_chain_terms(
         "pain": "傘を持っていくかを毎回迷う", "what": "折り畳み傘を持っていくか",
         # 段をつないだ問題の比べる相手は段ごとなので出さない
         "success": "外れの割合が今のやり方より小さい", "baseline": None,
+        # 意思決定の型 (結果の画面の「何をするか」の出し分けに使う)
+        "decision": "triage",
     }
     assert reread["problem_info"] == view["problem_info"]
 

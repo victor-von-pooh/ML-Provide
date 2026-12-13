@@ -321,7 +321,8 @@ def problem_info(
         id, name, pain (課題 `issue.pain`. 無ければ None), what (決めること
         `action.what`. 無ければ None), success (成功の基準
         `verification.success`. 無ければ None), baseline (比べる相手
-        `ml.parts.0.baseline`. 無ければ None). 名前が読めなければ None
+        `ml.parts.0.baseline`. 無ければ None), decision (意思決定の型
+        `action.decision` の type. 無ければ None). 名前が読めなければ None
     """
     name = problem.get("name")
     if not isinstance(name, str) or not name.strip():
@@ -344,10 +345,18 @@ def problem_info(
         ) else ml_quest.active_value(problem, "ml.parts.0.baseline")
     except SHAPE_ERRORS:
         baseline = None
+    # 結果の画面の「何をするか」を問題の答えに合わせるため, 意思決定の型も
+    # 返す (意思決定しないと答えた問題に, 損を書くよう勧めないため)
+    try:
+        decision = ml_quest.active_value(problem, "action.decision")
+    except SHAPE_ERRORS:
+        decision = None
+    kind = decision.get("type") if isinstance(decision, dict) else None
     info = {
         "id": problem_id, "name": name.strip(),
         "pain": text_or_none(pain), "what": text_or_none(what),
         "success": text_or_none(success), "baseline": text_or_none(baseline),
+        "decision": kind if isinstance(kind, str) else None,
     }
 
     return info

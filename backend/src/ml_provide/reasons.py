@@ -351,7 +351,10 @@ def unknown_columns(
 
     学習のデータにあって学習で削除した列 (気象庁の CSV の最高気温など) は,
     学習のときも使っていないので, 推論の入力の注意に出さない (何も
-    間違えていないのに, ユーザーが入力を疑うため)
+    間違えていないのに, ユーザーが入力を疑うため). 学習の手順が作った
+    特徴量の列 (時系列の過去の値の列 temp_lag1 など) も, モデルが使う列
+    なので出さない (元のデータセットのテスト用の分割には, 作った後の列が
+    入っているため)
 
     Parameters
     ----------
@@ -374,6 +377,13 @@ def unknown_columns(
         columns = (info.get("source") or {}).get("columns")
         if isinstance(columns, list):
             known.update(str(name) for name in columns)
+        # 学習の手順が作った特徴量の列
+        features = info.get("features")
+        if isinstance(features, list):
+            known.update(
+                str(feature["name"]) for feature in features
+                if isinstance(feature, dict) and "name" in feature
+            )
     unknown = [str(name) for name in unused if str(name) not in known]
 
     return unknown

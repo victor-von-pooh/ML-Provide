@@ -121,6 +121,20 @@ describe('量の結果の結論、理由、前提', () => {
       expect(details.open).toBe(false)
   })
 
+  it('意思決定しないと答えた問題の量の結果は、損を書くよう勧めない', async () => {
+    current = {
+      ...visitors,
+      brief: reliable,
+      problem_info: { id: 'p1', name: '来店数', pain: null, decision: 'none' },
+    }
+    renderPage()
+    const premise = await screen.findByRole('region', { name: '何をするか' })
+    expect(premise).toHaveTextContent(
+      '問題の設定で、意思決定はしないと答えた。予測を見て人が決める。',
+    )
+    expect(premise).not.toHaveTextContent('損を書くと')
+  })
+
   it('時系列の結果も同じ並びで、確認できなければ注意のラベルを出す', async () => {
     current = {
       ...visitors,
