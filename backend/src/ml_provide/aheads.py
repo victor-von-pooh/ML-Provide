@@ -345,7 +345,7 @@ def as_times(column: pd.Series, zone: Optional[tzinfo] = None) -> pd.Series:
         localized: pd.Series = (
             column if getattr(column.dt, "tz", None) is not None
             else column.dt.tz_localize(
-                place, ambiguous="NaT", nonexistent="NaT"
+                place, ambiguous="NaT", nonexistent="shift_forward"
             )
         ).dt.tz_convert("UTC")
         return localized
@@ -356,7 +356,7 @@ def as_times(column: pd.Series, zone: Optional[tzinfo] = None) -> pd.Series:
             return pd.NaT
         if stamp.tzinfo is None:
             stamp = stamp.tz_localize(
-                place, ambiguous="NaT", nonexistent="NaT"
+                place, ambiguous="NaT", nonexistent="shift_forward"
             )
         return stamp.tz_convert("UTC")
 
