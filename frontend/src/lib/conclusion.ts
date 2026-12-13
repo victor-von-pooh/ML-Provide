@@ -771,6 +771,18 @@ export function smallColumns(verdict: RunVerdict): string[] {
     .map((column) => column.column)
 }
 
+/**
+ * 元の学習の判定で, 差が小さい列を言う 1 文 (結果の画面の補足の欄と, 狭い幅で結論のカードの次に出す).
+ * 平均を答えるのとほぼ同じ弱い列に, 結論を読む前に気付けるようにする
+ *
+ * @param verdict - 元の実験の判定 (無ければ null)
+ * @returns 「pressure は、比べる相手をわずかに上回るだけ。」の形 (差が小さい列が無ければ null)
+ */
+export function smallColumnsText(verdict: RunVerdict | null): string | null {
+  const names = verdict ? smallColumns(verdict) : []
+  return names.length > 0 ? `${names.join(' と ')} は、比べる相手をわずかに上回るだけ。` : null
+}
+
 /** 列ごとの判定の語 (学習・評価の段階の列の表と, バックエンドの measures の文と同じ) */
 const COLUMN_LABELS: Record<RunVerdict['level'], string> = {
   good: '上回る',

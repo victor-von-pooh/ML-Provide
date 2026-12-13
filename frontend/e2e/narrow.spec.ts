@@ -87,3 +87,76 @@ test('狭い画面でも段をつないだ結果の一覧は答えの列が潰�
     fs.rmSync(place, { recursive: true, force: true })
   }
 })
+
+test('狭い画面では差が小さい列を言う 1 行が結論のカードの次に見え, 広い画面では補足の欄だけに出る', async ({
+  page,
+}) => {
+  // e2e/make_chain_result.py が作った結果を開き, 元の学習の判定に差が小さい列 (pressure) を足して返す
+  // (列ごとの判定のある実験を e2e で学習すると時間がかかるため, 応答だけを差し替える)
+  const work = path.resolve(import.meta.dirname, '.work')
+  const id = fs.readdirSync(path.join(work, 'chain-result'))[0]
+  const place = path.join(work, 'home', 'results', id)
+  fs.cpSync(path.join(work, 'chain-result', id), place, { recursive: true })
+  const column = {
+    metric: 'mae',
+    metric_name: 'MAE',
+    trivial_name: 'いつも平均を返す場合',
+    level: 'good',
+    p_value: 0.001,
+    rows: 547,
+  }
+  await page.route(`**/api/results/${id}`, async (route) => {
+    const response = await route.fetch()
+    const body = await response.json()
+    body.experiment_verdict = {
+      level: 'good',
+      title: '比べる相手を上回りました',
+      text: 'テスト用の 547 行で、問題の設定で選んだ MAE を列ごとに比べました。列ごとの結果は次のとおりです。',
+      chance: null,
+      reason: null,
+      split: 'test',
+      rows: 547,
+      p_value: 0.001,
+      columns: [
+        {
+          ...column,
+          column: 'humidity',
+          value: 9.474,
+          trivial_value: 12.18,
+          skill: 0.222,
+          small: false,
+        },
+        {
+          ...column,
+          column: 'pressure',
+          value: 4.865,
+          trivial_value: 5.352,
+          skill: 0.091,
+          small: true,
+        },
+      ],
+    }
+    await route.fulfill({ response, json: body })
+  })
+  try {
+    await page.goto(`/results/${id}`)
+    const conclusion = page.getByRole('region', { name: '結論' })
+    await expect(conclusion).toBeVisible({ timeout: 30_000 })
+    const note = page.getByRole('complementary', { name: '元の学習の差が小さい列' })
+    await expect(note).toBeVisible()
+    await expect(note).toHaveText('元の学習pressure は、比べる相手をわずかに上回るだけ。')
+    // 結論のカードのすぐ下に並ぶ (補足の欄はページの下に回る)
+    const card = await conclusion.boundingBox()
+    const line = await note.boundingBox()
+    expect(line!.y).toBeGreaterThan(card!.y + card!.height)
+    expect(line!.y - (card!.y + card!.height)).toBeLessThan(40)
+    // 広い画面では補足の欄が結論と並ぶので, 結論の下の 1 行は出さず, 補足の欄にだけ出す
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await expect(note).toBeHidden()
+    await expect(page.getByRole('complementary', { name: 'この結果の補足' })).toContainText(
+      'pressure は、比べる相手をわずかに上回るだけ。',
+    )
+  } finally {
+    fs.rmSync(place, { recursive: true, force: true })
+  }
+})
