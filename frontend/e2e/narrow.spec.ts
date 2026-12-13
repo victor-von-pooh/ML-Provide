@@ -125,6 +125,7 @@ test('狭い画面では差が小さい列を言う 1 行が結論のカード�
           trivial_value: 12.18,
           skill: 0.222,
           small: false,
+          label: '上回る',
         },
         {
           ...column,
@@ -133,6 +134,7 @@ test('狭い画面では差が小さい列を言う 1 行が結論のカード�
           trivial_value: 5.352,
           skill: 0.091,
           small: true,
+          label: '差が小さい (9%)',
         },
       ],
     }

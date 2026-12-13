@@ -169,6 +169,7 @@ describe('元の実験の判定と結論', () => {
             skill: -0.029,
             level: 'unclear',
             small: false,
+            label: '差がはっきりしない',
           },
           {
             ...column,
@@ -178,6 +179,7 @@ describe('元の実験の判定と結論', () => {
             skill: 0.222,
             level: 'good',
             small: false,
+            label: '上回る',
           },
           {
             ...column,
@@ -187,6 +189,7 @@ describe('元の実験の判定と結論', () => {
             skill: 0.091,
             level: 'good',
             small: true,
+            label: '差が小さい (9%)',
           },
         ],
       },
@@ -341,6 +344,7 @@ describe('予測する列が複数ある元の実験の判定', () => {
       skill: 0.222,
       level: 'good',
       small: false,
+      label: '上回る',
       p_value: 0.001,
       rows: 547,
     },
@@ -354,6 +358,7 @@ describe('予測する列が複数ある元の実験の判定', () => {
       skill: 0.091,
       level: 'good',
       small: true,
+      label: '差が小さい (9%)',
       p_value: 0.001,
       rows: 547,
     },
@@ -399,7 +404,10 @@ describe('予測する列が複数ある元の実験の判定', () => {
   it('差が小さい列が無ければ、補足の欄に 1 行を足さない', async () => {
     current = {
       ...sorting,
-      experiment_verdict: { ...good, columns: [columns[0]!, { ...columns[1]!, small: false }] },
+      experiment_verdict: {
+        ...good,
+        columns: [columns[0]!, { ...columns[1]!, small: false, label: '上回る' }],
+      },
     }
     renderPage()
     const side = await screen.findByRole('complementary', { name: 'この結果の補足' })
