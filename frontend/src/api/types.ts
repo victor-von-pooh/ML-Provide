@@ -70,7 +70,7 @@ export interface Description {
   conclusion: Rules
   /** 意思決定の決め方の既定値 */
   decision?: Decision | null
-  /** 目的の列の過去の値を使う回帰と予測の推論パッケージか (何段も先まで予測できるか) */
+  /** 目的の列の過去の値を使う回帰と予測の推論パッケージか (何期も先まで予測できるか) */
   forecastable?: boolean
   /** 推論パッケージ 1 つの画面で, 推論するファイルの読み方を決められるか (サーバが決める) */
   readable?: boolean
@@ -1011,7 +1011,7 @@ export interface UncertaintySummary {
   ece: number | null
   /** 推論パッケージを作ったときの記録に戻せるか */
   restorable?: boolean
-  /** 段ごとの予測誤差を測った段の数と, 測れた最も先の段 (0 は測れていない) */
+  /** 期ごとの予測誤差を測った期の数と, 測れた最も先の期 (0 は測れていない) */
   horizon?: number | null
   steps_measured?: number
   /** 予測誤差を種類ごとに測った列と種類の数 (測っていなければ null) */
@@ -1301,7 +1301,7 @@ export interface Result {
   sentences: string[]
   columns?: string[]
   kind?: string | null
-  /** 何段も先の予測の結果か (表は先の行だけ) */
+  /** 何期も先の予測の結果か (表は先の行だけ) */
   forecast?: boolean
   /** 意思決定 (決め方を選んだ場合) */
   decision?: DecisionResult | null

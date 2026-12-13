@@ -65,7 +65,7 @@ function heads(results: Result[]): CompareSection {
         results.map((r) => show(r.source)),
       ),
       row(
-        '何段も先の予測',
+        '何期も先の予測',
         results.map((r) => (r.forecast ? 'はい' : 'いいえ')),
       ),
       row(

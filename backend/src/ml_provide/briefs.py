@@ -1074,12 +1074,12 @@ def unknown_brief(meta: dict[str, Any]) -> dict[str, Any]:
     if meta.get("forecast"):
         found = {
             "reason": (
-                f"{label}。何段も先まで予測した結果は、正解の列と 1 行ずつ"
+                f"{label}。何期も先まで予測した結果は、正解の列と 1 行ずつ"
                 "比べられません。"
             ),
             "next": TARGET_NEXT,
             "points": [
-                "何段も先までの予測は、正解の列と 1 行ずつ比べられない。"
+                "何期も先までの予測は、正解の列と 1 行ずつ比べられない。"
             ],
         }
     elif chain_ahead(meta):

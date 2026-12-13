@@ -1229,7 +1229,7 @@ export function ResultPage() {
           <span className="text-[15px] text-ink-2">{lead}</span>
         ) : (
           <span>
-            {data.forecast && '何段も先の予測 · '}
+            {data.forecast && '何期も先の予測 · '}
             {/* 名前が無い結果は見出しに時刻があるので, ここには出さない */}
             {data.title && `${formatDateTime(data.created_at)} · `}
             <span className="font-mono" title={data.source ?? undefined}>

@@ -203,7 +203,7 @@ def test_mae_check() -> None:
     assert found["baseline"] == pytest.approx(4 / 3)
     assert found["baseline_label"] is None and found["rows"] == 3
 
-    # 時系列の一段先の予測も同じ
+    # 時系列の 1 期先の予測も同じ
     ahead = result_check(
         frame_of([1, 3, 5], [2, 3, 7]), "label", "forecasting"
     )
@@ -219,7 +219,7 @@ def test_mae_check() -> None:
 
 def test_check_in_result(client: TestClient) -> None:
     """
-    過去のデータの結果は check を持ち, 正解の列の無い入力と何段も先の予測の
+    過去のデータの結果は check を持ち, 正解の列の無い入力と何期も先の予測の
     結果は持たないことを確かめる関数
 
     Parameters
@@ -268,7 +268,7 @@ def test_check_in_result(client: TestClient) -> None:
     assert fresh["has_target"] is False
     assert fresh["check"] is None
 
-    # 何段も先まで予測した結果は一行ずつ正解と比べないので check が無い
+    # 何期も先まで予測した結果は一行ずつ正解と比べないので check が無い
     ahead = client.post(
         f"/api/bundles/{daily['id']}/predict",
         json={"source": daily["sample_input"], "forecast": True},

@@ -300,7 +300,7 @@ def test_uplift_measured(client: TestClient, uplift_files: Path) -> None:
 
 def test_uplift_refusals(client: TestClient, uplift_files: Path) -> None:
     """
-    効果の推論パッケージに, 配る判断でない意思決定, 結論の決め方, 何段も先の予測,
+    効果の推論パッケージに, 配る判断でない意思決定, 結論の決め方, 何期も先の予測,
     ランキングの欄を渡すと断り, 列の出力と異常の度合いだけの機能も断ることを
     確かめる関数
 

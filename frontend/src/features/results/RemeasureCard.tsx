@@ -11,7 +11,7 @@ import { useStage } from '../../lib/stage'
 const SAVE_CONFIRM =
   '推論パッケージの予測誤差の記録を、この実績で測り直したものに書き換えます。登録した場所の inference.yaml を書き換えます。学習の実験の中の推論パッケージは実験を書き換えず、推論の段階の保存先にコピーしてから反映します。推論パッケージの画面で作ったときの記録に戻せます。反映しますか'
 
-/** 測り直しの入力 (何段先までと時刻の列, 分ける列. 測らなければ空) */
+/** 測り直しの入力 (何期先までと時刻の列, 分ける列. 測らなければ空) */
 interface Inputs {
   horizon?: number
   time?: string
@@ -34,10 +34,10 @@ export function RemeasureCard({
   const api = useApi()
   const client = useQueryClient()
   const { onProgressChange } = useStage()
-  // 最後に終わった確認か保存の結果と, そのときの段の数と時刻の列
+  // 最後に終わった確認か保存の結果と, そのときの期の数と時刻の列
   // (反映は確かめたときの入力で行う)
   const [shown, setShown] = useState<{ view: Remeasure; inputs: Inputs } | null>(null)
-  // 何段も先の予測誤差 (何段も先まで予測できる推論パッケージだけ. 空なら測らない)
+  // 何期も先の予測誤差 (何期も先まで予測できる推論パッケージだけ. 空なら測らない)
   const columns = result.columns ?? []
   const [horizon, setHorizon] = useState('')
   const [time, setTime] = useState(() => columns.find((c) => /date|日付|time/i.test(c)) ?? '')
@@ -47,9 +47,9 @@ export function RemeasureCard({
   const stepCount = steps === '' ? undefined : Number(steps)
   const stepProblem =
     stepCount !== undefined && (!Number.isInteger(stepCount) || stepCount < 2)
-      ? '「何段先まで」は 2 以上の整数にする。'
+      ? '「何期先まで」は 2 以上の整数にする。'
       : stepCount !== undefined && !time
-        ? '何段も先の予測誤差には、時刻の列を選ぶ。'
+        ? '何期も先の予測誤差には、時刻の列を選ぶ。'
         : null
   const current: Inputs = {
     horizon: stepCount,
@@ -78,7 +78,7 @@ export function RemeasureCard({
     check.reset()
     save.reset()
   }
-  // 目的の列のある入力のファイルの結果だけ (何段も先の予測は除く)
+  // 目的の列のある入力のファイルの結果だけ (何期も先の予測は除く)
   if (!result.has_target || result.forecast || !bundleAlive) return null
   const busy = check.isPending || save.isPending
   const error = check.error ?? save.error
@@ -112,7 +112,7 @@ export function RemeasureCard({
         <div className="mb-3 flex flex-wrap items-end gap-3 text-sm">
           <div>
             <label htmlFor={`steps-${result.id}`} className="mb-1 block text-xs text-ink-2">
-              何段先まで (任意。何段も先の予測で量を決めるなら、段ごとの予測誤差も測る)
+              何期先まで (任意。何期も先の予測で量を決めるなら、期ごとの予測誤差も測る)
             </label>
             <input
               id={`steps-${result.id}`}
@@ -152,7 +152,7 @@ export function RemeasureCard({
             </select>
             {!time && (
               <p id={`time-hint-${result.id}`} className="mt-1 text-xs text-ink-3">
-                段ごとに測るには、予測を始める時刻の列を選ぶ。
+                期ごとに測るには、予測を始める時刻の列を選ぶ。
               </p>
             )}
           </div>
