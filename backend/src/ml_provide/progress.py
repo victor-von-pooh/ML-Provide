@@ -1166,7 +1166,9 @@ def get_progress(request: Request, problem: str) -> dict[str, Any]:
         state (skip, blocked, stale, done, none), summary (短い文), back
         (blocked では train か problem. stale では problem か train. train
         は新しい実験か, 段に分けた問題で学習の結果が古い段. 他は None),
-        next (label, detail, path を持つ次の 1 手. 無ければ None)
+        next (label, detail, path を持つ次の 1 手. 無ければ None),
+        problem_name (問題の設定の名前. 空か読めなければ None. 推論パッケー
+        ジの一覧の「表示する物」の文に, 識別子の代わりに出す)
 
     Raises
     ----------
@@ -1184,7 +1186,33 @@ def get_progress(request: Request, problem: str) -> dict[str, Any]:
             "ことを確認してください)。"
         ) from error
 
-    return progress
+    return {**progress, "problem_name": problem_title(request, problem)}
+
+
+def problem_title(request: Request, problem_id: str) -> Optional[str]:
+    """
+    問題の設定の名前を返す関数 (読めなければ None. 名前のために進捗の全体
+    をエラーにしないため)
+
+    Parameters
+    ----------
+    request: Request
+        リクエスト
+    problem_id: str
+        問題の識別子
+
+    Returns
+    ----------
+    name: Optional[str]
+        問題の設定の name (前後の空白を除く). 空か読めなければ None
+    """
+    try:
+        name = progress_problem(request, problem_id).get("name")
+    except HTTPException:
+        return None
+    text = name.strip() if isinstance(name, str) else ""
+
+    return text or None
 
 
 def auto_candidate(

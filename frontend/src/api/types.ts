@@ -1089,6 +1089,8 @@ export interface StageProgress {
   back: 'train' | 'problem' | null
   /** 次の 1 手 (ML-Studio が「次の 1 手」に出す. 無ければ null か省く) */
   next?: StageNext | null
+  /** 問題の設定の名前 (空か読めなければ null. 前の API には無い) */
+  problem_name?: string | null
 }
 
 /** 進みの次の 1 手 */

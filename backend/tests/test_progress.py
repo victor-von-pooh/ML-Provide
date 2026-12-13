@@ -239,6 +239,12 @@ def test_skip(
     body = get(client, A).json()
     assert body["state"] == "skip" and body["back"] is None
     assert body["summary"] and body["next"] is None
+    # 問題の名前を返す (推論パッケージの一覧に識別子の代わりに出す)
+    problem = example_problem(FORECAST_SAMPLE)
+    assert body["problem_name"] == problem["name"].strip()
+    # 名前が空なら null (画面は「選んだ問題の推論パッケージだけ」と書く)
+    save(tmp_path, A, {**problem, "name": "  "})
+    assert get(client, A).json()["problem_name"] is None
 
 
 def test_blocked(

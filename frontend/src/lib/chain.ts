@@ -155,3 +155,12 @@ export function partValue(column: string, value: string | undefined, classified 
   const number = Number(text)
   return Number.isFinite(number) ? significant(number) : text
 }
+
+/**
+ * 段に分けた問題の行に出す段の並び (「段: 1 段目 → 2 段目「傘」」. 段の名前は段のカードの題と同じ形)
+ *
+ * @param parts - 段の名前 (段の順)
+ */
+export function partsText(parts: string[]): string {
+  return `段: ${parts.map((id, index) => partTitle({ id, index })).join(' → ')}`
+}
