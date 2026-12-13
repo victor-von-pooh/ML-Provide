@@ -814,6 +814,58 @@ def chain_parts(meta: dict[str, Any]) -> dict[str, dict[str, Any]]:
     return parts
 
 
+def stage_changes(
+    before: dict[str, Any], after: dict[str, Any]
+) -> list[str]:
+    """
+    足した段と外した段の文を返す関数
+
+    Parameters
+    ----------
+    before: dict[str, Any]
+        前の結果の result.yaml の中身
+    after: dict[str, Any]
+        この結果の result.yaml の中身
+
+    Returns
+    ----------
+    items: list[str]
+        足した段 (この結果の段の順) と外した段 (前の結果の段の順) の文.
+        どちらかが段をつないだ結果でなければ空 (段の並びが無い結果と
+        比べると, 全ての段を足したように見えるため)
+    """
+    if not has_parts(before) or not has_parts(after):
+        return []
+    old = chain_parts(before)
+    new = chain_parts(after)
+    items = [
+        *(f"「{name}」の段を足した" for name in new if name not in old),
+        *(f"「{name}」の段を外した" for name in old if name not in new),
+    ]
+
+    return items
+
+
+def has_parts(meta: dict[str, Any]) -> bool:
+    """
+    結果に段の並び (chain.parts) が残っているかを返す関数
+
+    Parameters
+    ----------
+    meta: dict[str, Any]
+        result.yaml の中身
+
+    Returns
+    ----------
+    found: bool
+        chain.parts が並びなら True
+    """
+    chain = meta.get("chain")
+    found = isinstance(chain, dict) and isinstance(chain.get("parts"), list)
+
+    return found
+
+
 def known_columns(part: dict[str, Any]) -> Optional[list[str]]:
     """
     段の記録から使った列を返す関数
@@ -925,9 +977,9 @@ def changes_between(
     Returns
     ----------
     items: list[str]
-        段ごとの目的変数の作り方, 他の読み方, 学習のデータ, 使った列,
-        推論パッケージ, 推論するデータ, 読み方, 最終の答えの決め方の順の
-        違い (分からないものは比べない)
+        段ごとの目的変数の作り方, 他の読み方, 学習のデータ, 足した段と
+        外した段, 段ごとの使った列, 推論パッケージ, 推論するデータ, 読み方,
+        最終の答えの決め方の順の違い (分からないものは比べない)
     """
     # 段は今の結果の順. 学習のときの記録か列の変わった段は推論パッケージの
     # 違いを言わない (推論パッケージも必ず違うため)
@@ -956,7 +1008,8 @@ def changes_between(
         options_change(before.get("options"), after.get("options")),
     ]
     items = [
-        *trained, *columns, *bundles, *(item for item in others if item),
+        *trained, *stage_changes(before, after), *columns, *bundles,
+        *(item for item in others if item),
         *decision_changes(decision_of(before), decision_of(after)),
     ]
 
