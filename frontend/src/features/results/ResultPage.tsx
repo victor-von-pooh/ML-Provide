@@ -1,13 +1,21 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import clsx from 'clsx'
-import { Download, Printer, RefreshCw, Trash2 } from 'lucide-react'
+import { Download, Printer, RefreshCw } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 
 import { useApi } from '../../api/client'
 import type { Counts, Result, TrialResult } from '../../api/types'
-import { Button, Card, ErrorBox, PageHeader, Spinner, StatTile } from '../../components/common'
-import { describedBy } from '../../components/common-utils'
+import {
+  Button,
+  Card,
+  ErrorBox,
+  MoreMenu,
+  PageHeader,
+  Spinner,
+  StatTile,
+} from '../../components/common'
+import { describedBy, formatDateTime } from '../../components/common-utils'
 import { Crumbs, FieldProblems, PageStatus } from '../../components/ui'
 import { problemIds } from '../../lib/problems'
 import { useStage } from '../../lib/stage'
@@ -1210,21 +1218,17 @@ export function ResultPage() {
   })
   const header = (
     <PageHeader
-      title={
-        chain ? (
-          chain.problem
-        ) : (
-          // 言い換えた名前でも, 元の名前を title に残す
-          <span title={data.bundle?.name ?? undefined}>{bundleName || '結果'}</span>
-        )
-      }
+      // 見出しは結果の名前. 名前が無ければ「推論の結果」と時刻にする (推論パッケージの名前は
+      // パンくずにあり, 結果どうしを見分けるのは名前か時刻のため)
+      title={data.title || `推論の結果 ${formatDateTime(data.created_at)}`}
       subtitle={
         !held ? (
           <span className="text-[15px] text-ink-2">{lead}</span>
         ) : (
           <span>
             {data.forecast && '何段も先の予測 · '}
-            {formatTime(data.created_at)} ·{' '}
+            {/* 名前が無い結果は見出しに時刻があるので, ここには出さない */}
+            {data.title && `${formatDateTime(data.created_at)} · `}
             <span className="font-mono" title={data.source ?? undefined}>
               {shortIn(data.source)}
             </span>
@@ -1244,6 +1248,8 @@ export function ResultPage() {
                   }
                 : { to: '/results', label: '結果' },
           ]}
+          // 推論パッケージがパンくずに出ないとき (消した後, 段をつないだ結果) は, 名前を小さく添える
+          note={!chain && bundleAlive ? undefined : bundleName || undefined}
         />
       }
       actions={
@@ -1255,13 +1261,16 @@ export function ResultPage() {
             <Download className="size-4" aria-hidden />
             CSV
           </a>
-          <Button
-            variant="danger"
-            icon={Trash2}
-            onClick={() => window.confirm('この結果を消しますか') && remove.mutate()}
-          >
-            消す
-          </Button>
+          <MoreMenu
+            actions={[
+              {
+                label: '消す',
+                danger: true,
+                disabled: remove.isPending,
+                onSelect: () => window.confirm('この結果を消しますか') && remove.mutate(),
+              },
+            ]}
+          />
         </>
       }
     />

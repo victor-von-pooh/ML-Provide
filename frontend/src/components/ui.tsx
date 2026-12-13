@@ -19,9 +19,10 @@ export interface Crumb {
 
 /**
  * パンくず. 頭に段階の名前「推論」で段階の頭の画面 (推論パッケージの一覧) へのリンクを置き,
- * その後に items を並べる (ML-Studio の段階の並びと同じ名前で, 今どこにいるかが分かるように)
+ * その後に items を並べる (ML-Studio の段階の並びと同じ名前で, 今どこにいるかが分かるように).
+ * note は見出しに出さない名前や識別子で, 後ろに小さく添える
  */
-export function Crumbs({ items = [] }: { items?: Crumb[] }) {
+export function Crumbs({ items = [], note }: { items?: Crumb[]; note?: string }) {
   return (
     <>
       <Link to="/">推論</Link>
@@ -33,6 +34,7 @@ export function Crumbs({ items = [] }: { items?: Crumb[] }) {
           </Link>
         </Fragment>
       ))}
+      {note && <span className="text-xs text-ink-3">{` ・ ${note}`}</span>}
     </>
   )
 }

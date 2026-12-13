@@ -368,6 +368,12 @@ afterEach(() => {
 })
 
 /** 1 度だけ呼ばれたことを待って確かめる (後からもう 1 度呼ばれないことも見る) */
+/** 見出しの「…」のメニューを開いて操作を選ぶ (消す, 登録を外すはメニューの中にある) */
+async function chooseFromMenu(label: string) {
+  fireEvent.click(await screen.findByRole('button', { name: 'その他の操作' }))
+  fireEvent.click(await screen.findByRole('menuitem', { name: label }))
+}
+
 async function calledOnce(onProgressChange: ReturnType<typeof vi.fn>) {
   await waitFor(() => expect(onProgressChange).toHaveBeenCalledTimes(1))
   // 残りの更新を流し切っても増えない
@@ -466,7 +472,7 @@ describe('段階の物が変わったときの onProgressChange', () => {
     renderIn(<BundlesPage />, '/', '/', 'aaaa')
     expect(await screen.findByText(/学習した最も新しい実験/)).toBeInTheDocument()
     // 推論パッケージの画面で外すと一覧へ戻る (進捗は none のまま)
-    fireEvent.click(screen.getByRole('button', { name: '消す' }))
+    await chooseFromMenu('消す')
     await waitFor(() => expect(A.deleteBundle).toHaveBeenCalled())
     await findAddWay('実験の一覧から登録')
     await act(async () => {})
@@ -801,7 +807,7 @@ describe('段階の物が変わったときの onProgressChange', () => {
 
   it('推論パッケージの登録を外す (消す) と 1 度呼ぶ', async () => {
     const onProgressChange = renderIn(<BundlePage />, '/bundles/:id', '/bundles/b1')
-    fireEvent.click(await screen.findByRole('button', { name: '消す' }))
+    await chooseFromMenu('消す')
     await calledOnce(onProgressChange)
     expect(A.deleteBundle).toHaveBeenCalled()
   })
@@ -852,7 +858,7 @@ describe('段階の物が変わったときの onProgressChange', () => {
     await calledOnce(registered)
     cleanup()
     const removed = renderIn(<PolicyPage />, '/policies/:id', '/policies/p1')
-    fireEvent.click(await screen.findByRole('button', { name: '登録を外す' }))
+    await chooseFromMenu('登録を外す')
     await calledOnce(removed)
   })
 
@@ -902,7 +908,7 @@ describe('段階の物が変わったときの onProgressChange', () => {
 
   it('推論の結果を消すと 1 度呼ぶ', async () => {
     const onProgressChange = renderIn(<ResultPage />, '/results/:id', '/results/r1')
-    fireEvent.click(await screen.findByRole('button', { name: '消す' }))
+    await chooseFromMenu('消す')
     await calledOnce(onProgressChange)
     expect(A.deleteResult).toHaveBeenCalledWith('r1')
   })
@@ -913,7 +919,7 @@ describe('段階の物が変わったときの onProgressChange', () => {
       '/policy-results/:id',
       '/policy-results/pr1',
     )
-    fireEvent.click(await screen.findByRole('button', { name: '消す' }))
+    await chooseFromMenu('消す')
     await calledOnce(onProgressChange)
     expect(A.deletePolicyResult).toHaveBeenCalledWith('pr1')
   })
@@ -931,7 +937,7 @@ describe('段階の物が変わったときの onProgressChange', () => {
   it('要求が失敗したときは呼ばない', async () => {
     A.deleteBundle.mockRejectedValue(new Error('失敗'))
     const onProgressChange = renderIn(<BundlePage />, '/bundles/:id', '/bundles/b1')
-    fireEvent.click(await screen.findByRole('button', { name: '消す' }))
+    await chooseFromMenu('消す')
     await screen.findByRole('alert')
     expect(A.deleteBundle).toHaveBeenCalled()
     expect(onProgressChange).not.toHaveBeenCalled()

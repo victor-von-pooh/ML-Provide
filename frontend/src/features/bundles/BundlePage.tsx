@@ -1,6 +1,6 @@
 import { bundleLabel, monitorLabel } from '../../lib/headings'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Play, Trash2, Undo2 } from 'lucide-react'
+import { Play, Undo2 } from 'lucide-react'
 import { useCallback, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router'
 
@@ -13,7 +13,7 @@ import type {
   UncertaintySummary,
 } from '../../api/types'
 import { PathField } from '../../components/PathPicker'
-import { Button, Card, ErrorBox, FieldError, PageHeader } from '../../components/common'
+import { Button, Card, ErrorBox, FieldError, MoreMenu, PageHeader } from '../../components/common'
 import { describedBy } from '../../components/common-utils'
 import { Crumbs, FieldProblems, PageStatus } from '../../components/ui'
 import { SEED_RANGE_PROBLEM, SHORT_SOURCE_LABELS } from '../../lib/bundleForm'
@@ -1936,20 +1936,23 @@ export function BundlePage() {
         }
         breadcrumb={<Crumbs />}
         actions={
-          <Button
-            variant="danger"
-            icon={Trash2}
-            onClick={() => {
-              const message = data.copied_from
-                ? 'この推論パッケージを消しますか (学習の実験からコピーした推論パッケージなので、コピーを消す。コピー元の実験の推論パッケージは残る。結果は残る)'
-                : data.managed
-                  ? 'この推論パッケージを消しますか (推論の段階が作った推論パッケージなので、ファイルも消す。結果は残る)'
-                  : '登録を外しますか (推論パッケージのファイルは残る)'
-              if (window.confirm(message)) remove.mutate()
-            }}
-          >
-            {data.managed ? '消す' : '登録を外す'}
-          </Button>
+          <MoreMenu
+            actions={[
+              {
+                label: data.managed ? '消す' : '登録を外す',
+                danger: true,
+                disabled: remove.isPending,
+                onSelect: () => {
+                  const message = data.copied_from
+                    ? 'この推論パッケージを消しますか (学習の実験からコピーした推論パッケージなので、コピーを消す。コピー元の実験の推論パッケージは残る。結果は残る)'
+                    : data.managed
+                      ? 'この推論パッケージを消しますか (推論の段階が作った推論パッケージなので、ファイルも消す。結果は残る)'
+                      : '登録を外しますか (推論パッケージのファイルは残る)'
+                  if (window.confirm(message)) remove.mutate()
+                },
+              },
+            ]}
+          />
         }
       />
       {remove.error && <ErrorBox error={remove.error} />}
