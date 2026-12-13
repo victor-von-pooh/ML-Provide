@@ -976,12 +976,12 @@ def test_brief_in_results(
     ----------
     None
     """
-    # 正解の列のある表の分類の結果
+    # 正解の列のある表の分類の結果 (学習に使っていない行の表)
     paths = write_project(tmp_path / "project")
     bundle = create(client, paths)
     response = client.post(
         f"/api/bundles/{bundle['id']}/predict",
-        json={"source": str(paths["csv"])},
+        json={"source": str(paths["fresh"])},
     )
     assert response.status_code == 201, response.text
     result = response.json()

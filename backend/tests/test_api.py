@@ -88,7 +88,7 @@ def write_project(root: Path) -> dict[str, Path]:
     Returns
     ----------
     paths: dict[str, Path]
-        csv, dataset, spec, run の場所
+        csv, fresh (学習に使っていない行の表), dataset, spec, run の場所
     """
     # 2 クラスの表と, 書き出したデータセット
     rng = np.random.default_rng(0)
@@ -101,6 +101,12 @@ def write_project(root: Path) -> dict[str, Path]:
     })
     csv = root / "data.csv"
     frame.to_csv(csv, index=False)
+    # 学習に使っていない行として推論に渡す表. 学習で削除する列 shop の値
+    # だけを替えるので, 予測は同じで, 学習に使った行の指紋とは合わない
+    fresh = root / "fresh.csv"
+    frame.assign(
+        shop=frame["shop"].map({"東": "北", "西": "南"})
+    ).to_csv(fresh, index=False)
     recipe = {
         "format_version": 1, "target": "label", "task": "classification",
         "steps": [{"op": "drop_columns", "columns": ["shop"]},
@@ -119,7 +125,8 @@ def write_project(root: Path) -> dict[str, Path]:
         build_model(linear_spec(2, 2), seed=0).state_dict(),
         run / "final_model.pt"
     )
-    paths = {"csv": csv, "dataset": dataset, "spec": spec, "run": run}
+    paths = {"csv": csv, "fresh": fresh, "dataset": dataset, "spec": spec,
+             "run": run}
 
     return paths
 
@@ -448,20 +455,21 @@ def test_create_predict_conclude(tmp_path: Path, client: TestClient) -> None:
     # 推論と結果
     response = client.post(
         f"/api/bundles/{bundle['id']}/predict",
-        json={"source": str(paths["csv"]), "rules": {"group_by": "shop"}},
+        json={"source": str(paths["fresh"]), "rules": {"group_by": "shop"}},
     )
     assert response.status_code == 201, response.text
     result = response.json()
     assert result["summary"]["rows"] == 40
     assert result["rules"] == {"min_confidence": 0.55, "group_by": "shop"}
     assert "decision" in result["columns"]
-    # 測った数には何件のどのデータかを添える. この推論パッケージは学習に
-    # 使った件を見分けられない (learned の列が無い) ので, そう添える
+    # 測った数には何件のどのデータかを添える. データセットが学習に使った
+    # 行の指紋を持つので, 学習に使っていない件と言い, 見分けられないとは
+    # 添えない
     points = result["brief"]["points"]
-    assert points[0].startswith("渡した表の 33 件で測った accuracy は ")
-    assert points[-1].startswith(
-        "この推論パッケージは、学習に使った件を見分けられない。"
+    assert points[0].startswith(
+        "渡した表の、学習に使っていない 33 件で測った accuracy は "
     )
+    assert not any("見分けられない" in point for point in points)
     assert result["brief"]["measures"][0]["role"] == "basis"
     listed = client.get(f"/api/results?bundle={bundle['id']}").json()
     assert [r["id"] for r in listed] == [result["id"]]
@@ -527,8 +535,8 @@ def test_learned_checked_saved(
     bundle = create(client, paths)
     infer = ml_inference.infer
 
-    # 表の推論パッケージは指紋を持たないので, 推論の後に列を足す
-    # (全ての件が学習に使っていない件)
+    # 推論の後に学習に使った件の列を空にする (全ての件を学習に使って
+    # いない件にする)
     def learned_infer(*args: Any, **kwargs: Any) -> dict[str, Any]:
         result: dict[str, Any] = infer(*args, **kwargs)
         result["frame"]["learned"] = ""
