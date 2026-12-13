@@ -5,6 +5,7 @@ import {
   latestAnswer,
   partColumns,
   partHeading,
+  partsText,
   partTitle,
   partValue,
   receivedNote,
@@ -175,5 +176,12 @@ describe('段のカードの題', () => {
 
   it('既定の形でも, 順と違う番号の名前は名前として付ける', () => {
     expect(partTitle({ index: 0, id: '2 段目' })).toBe('1 段目「2 段目」')
+  })
+})
+
+describe('段に分けた問題の行の段の並び', () => {
+  it('段のカードの題と同じ形で並べ、既定の名前の段は番号だけにする', () => {
+    expect(partsText(['1 段目', '傘'])).toBe('段: 1 段目 → 2 段目「傘」')
+    expect(partsText(['天気', '傘'])).toBe('段: 1 段目「天気」 → 2 段目「傘」')
   })
 })

@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 
 import { useApi } from '../../api/client'
 import { Card } from '../../components/common'
+import { partsText } from '../../lib/chain'
 
 /**
  * 推論パッケージの一覧の上に出す, 段に分けた問題の行 (段をつないで推論する画面へ).
@@ -27,7 +28,7 @@ export function ChainsCard({ project }: { project: string | null }) {
             >
               {chain.name}
             </Link>
-            <span className="text-sm text-ink-2">{`段: ${chain.parts.join(' → ')}`}</span>
+            <span className="text-sm text-ink-2">{partsText(chain.parts)}</span>
           </li>
         ))}
       </ul>

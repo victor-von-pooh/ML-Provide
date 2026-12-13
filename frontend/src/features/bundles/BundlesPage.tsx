@@ -27,7 +27,7 @@ import {
   Spinner,
 } from '../../components/common'
 import { firstTry, forgetTry } from '../../lib/autoRegister'
-import { belongsToProject } from '../../lib/bundleScope'
+import { belongsToProject, showAllLabel } from '../../lib/bundleScope'
 import { formatNumber, formatTime } from '../../lib/format'
 import { isTaskKind, kindName, taskName } from '../../lib/labels'
 import { FORM_LABELS, isColumnOutput, ROLE_LABELS } from '../../lib/outputs'
@@ -532,8 +532,7 @@ export function BundlesPage() {
                     checked={!filtering}
                     onChange={(event) => setShowAll(event.target.checked)}
                   />
-                  全ての推論パッケージを出す (出さなければ、選んだ問題 {project}{' '}
-                  の推論パッケージだけ)
+                  {showAllLabel(progress.data?.problem_name)}
                 </label>
                 {shown && shown.length > 0 && hidden > 0 && (
                   <p className="text-ink-3">

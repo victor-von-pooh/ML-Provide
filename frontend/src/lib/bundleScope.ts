@@ -11,3 +11,15 @@ import type { Bundle } from '../api/types'
 export function belongsToProject(bundle: Bundle, project: string): boolean {
   return bundle.problem_id === project || (bundle.problem_ids ?? []).includes(project)
 }
+
+/**
+ * 「表示する物」のチェックの文. 問題は名前で書き, 名前を読めなければ (空, 進捗をまだ読んでいない,
+ * 読めなかった) 「選んだ問題」とだけ書く (12 桁の識別子はユーザーには意味が分からないため)
+ *
+ * @param name - 選んだ問題の名前 (`GET /api/progress` の `problem_name`)
+ */
+export function showAllLabel(name: string | null | undefined): string {
+  const title = name?.trim()
+  const problem = title ? `選んだ問題「${title}」` : '選んだ問題'
+  return `全ての推論パッケージを出す (出さなければ、${problem}の推論パッケージだけ)`
+}

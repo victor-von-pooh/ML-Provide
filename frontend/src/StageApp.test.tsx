@@ -517,6 +517,22 @@ describe('StageApp', () => {
     expect(within(dialog).queryByRole('checkbox')).not.toBeInTheDocument()
   })
 
+  it('絞りのチェックの文は、問題の識別子でなく名前で書く', async () => {
+    stubApi(null, [{ ...BUNDLE, id: 'b1', name: '推論パッケージ A', problem_id: 'aaaa' }], {
+      state: 'done',
+      summary: '',
+      back: null,
+      problem_name: '傘を持っていくか',
+    })
+    renderStage({ project: 'aaaa' })
+    expect(
+      await screen.findByRole('checkbox', {
+        name: '全ての推論パッケージを出す (出さなければ、選んだ問題「傘を持っていくか」の推論パッケージだけ)',
+      }),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/aaaa/)).not.toBeInTheDocument()
+  })
+
   it('project を渡すと、推論パッケージの一覧をその問題をつないだ推論パッケージに絞り、外せる', async () => {
     // 選んだ問題, 他の問題, 保存場所の外の問題かつないでいない推論パッケージ
     stubApi(null, [
@@ -535,7 +551,8 @@ describe('StageApp', () => {
     expect(screen.getByText(/全て出せば、ほかの問題の推論パッケージも出る。/)).toBeInTheDocument()
     expect(
       screen.getByRole('checkbox', {
-        name: '全ての推論パッケージを出す (出さなければ、選んだ問題 aaaa の推論パッケージだけ)',
+        // (進みを読めず問題の名前が分からないので, 識別子を書かずに「選んだ問題」とだけ書く)
+        name: '全ての推論パッケージを出す (出さなければ、選んだ問題の推論パッケージだけ)',
       }),
     ).toBeInTheDocument()
     const all = screen.getByRole('checkbox', { name: /全ての推論パッケージを出す/ })
