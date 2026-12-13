@@ -345,8 +345,8 @@ def problem_info(
         ) else ml_quest.active_value(problem, "ml.parts.0.baseline")
     except SHAPE_ERRORS:
         baseline = None
-    # 意思決定の型は, 結果の画面の「何をするか」を問題の答えに合わせるため
-    # (意思決定しないと答えた問題に, 損を書くよう勧めないため)
+    # 結果の画面の「何をするか」を問題の答えに合わせるため, 意思決定の型も
+    # 返す (意思決定しないと答えた問題に, 損を書くよう勧めないため)
     try:
         decision = ml_quest.active_value(problem, "action.decision")
     except SHAPE_ERRORS:
