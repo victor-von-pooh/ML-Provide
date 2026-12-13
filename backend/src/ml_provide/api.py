@@ -206,7 +206,7 @@ OWN_COLUMNS = frozenset({
 # 測り直す入力の無い結果の文
 REMEASURE_INPUT = (
     "測り直すには、目的変数の列がある入力のファイルの結果が必要です。"
-    "書いた文の結果と何段も先の予測の結果は測り直せません。"
+    "書いた文の結果と何期も先の予測の結果は測り直せません。"
 )
 
 # 分割の結果に列の重要度と 1 行の理由を求めたときの文
@@ -1578,7 +1578,7 @@ def predict(
         raise HTTPException(400, "推論するファイルか文を指定してください。")
 
     # 手元の値で出せる一番先の答えまで出すため, 先の行を足して推論する
-    # (段をつないだ推論と同じ判定. 何段も先の予測とは一緒に使えない)
+    # (段をつないだ推論と同じ判定. 何期も先の予測とは一緒に使えない)
     lag, _ = newest_basis([(bundle, [])])
     extend = bool(lag) and not body.forecast
 
@@ -1802,7 +1802,7 @@ def save_result(
     source: Any
         推論した入力 (ファイルの場所なら source_path に残す)
     forecast: bool
-        何段も先まで予測したか
+        何期も先まで予測したか
     options: Optional[dict[str, Any]]
         読み込みの設定
     ranked: dict[str, Any]
@@ -1965,14 +1965,14 @@ def anomaly_decision(
     Raises
     ----------
     HTTPException
-        結論の決め方か何段も先の予測を渡した場合と, 件数の上限が
+        結論の決め方か何期も先の予測を渡した場合と, 件数の上限が
         MAX_CAPACITY を超える場合は 400
     """
-    # 結論の決め方と何段も先の予測は使えないもの
+    # 結論の決め方と何期も先の予測は使えないもの
     given = any(v is not None for v in (body.rules or {}).values())
     if given or body.forecast:
         raise HTTPException(
-            400, "異常スコアの推論パッケージには、結論の決め方と何段も先の予測を"
+            400, "異常スコアの推論パッケージには、結論の決め方と何期も先の予測を"
             "使えません。意思決定は振り分け ({type: triage, capacity}) だけ"
             "です。"
         )
@@ -2014,14 +2014,14 @@ def uplift_decision(
     Raises
     ----------
     HTTPException
-        結論の決め方か何段も先の予測を渡した場合と, 配る数の上限が
+        結論の決め方か何期も先の予測を渡した場合と, 配る数の上限が
         MAX_BUDGET を超える場合は 400
     """
-    # 結論の決め方と何段も先の予測は使えないもの
+    # 結論の決め方と何期も先の予測は使えないもの
     given = any(v is not None for v in (body.rules or {}).values())
     if given or body.forecast:
         raise HTTPException(
-            400, "効果の推論パッケージには、結論の決め方と何段も先の予測を使えません。"
+            400, "効果の推論パッケージには、結論の決め方と何期も先の予測を使えません。"
             "意思決定は効果の上位から配る判断 ({type: treat, budget}) だけ"
             "です。"
         )
@@ -2061,14 +2061,14 @@ def price_decision(
     Raises
     ----------
     HTTPException
-        結論の決め方か何段も先の予測を渡した場合と, 値段の候補が
+        結論の決め方か何期も先の予測を渡した場合と, 値段の候補が
         MAX_CANDIDATES 個を超える場合は 400
     """
-    # 結論の決め方と何段も先の予測は使えないもの
+    # 結論の決め方と何期も先の予測は使えないもの
     given = any(v is not None for v in (body.rules or {}).values())
     if given or body.forecast:
         raise HTTPException(
-            400, "値段の推論パッケージには、結論の決め方と何段も先の予測を使えません。"
+            400, "値段の推論パッケージには、結論の決め方と何期も先の予測を使えません。"
             "意思決定は値段を選ぶ判断だけです。"
             "上限の中で利益が最も大きい値段を選びます ({type: "
             "price、candidates、max_change})。"
@@ -2156,7 +2156,7 @@ def search_decision(
     Raises
     ----------
     HTTPException
-        写真の他の入力, 結論の決め方, 意思決定, 何段も先の予測を渡した
+        写真の他の入力, 結論の決め方, 意思決定, 何期も先の予測を渡した
         場合と, 件数が範囲の外の場合, 写真か表が多すぎる場合は 400
     """
     # 問いの写真だけ (文, 件数と種, 読み込みの設定と決め方は使えない)
@@ -2168,7 +2168,7 @@ def search_decision(
             400, "検索の推論パッケージには、クエリの写真のファイルかフォルダと"
             "返す件数だけを渡してください。"
             "文、件数と種、読み込みの設定、結論の決め方、意思決定、"
-            "何段も先の予測は使いません。"
+            "何期も先の予測は使いません。"
         )
     if not body.source:
         raise HTTPException(
@@ -2259,14 +2259,14 @@ def demand_decision(body: PredictRequest) -> Optional[dict[str, Any]]:
     Raises
     ----------
     HTTPException
-        結論の決め方か何段も先の予測を渡した場合は 400
+        結論の決め方か何期も先の予測を渡した場合は 400
     """
-    # 結論の決め方と何段も先の予測は使えないもの (先の期間は推論パッケージの
+    # 結論の決め方と何期も先の予測は使えないもの (先の期間は推論パッケージの
     # horizon で決まる)
     given = any(v is not None for v in (body.rules or {}).values())
     if given or body.forecast:
         raise HTTPException(
-            400, "需要の推論パッケージには、結論の決め方と何段も先の予測を使えません。"
+            400, "需要の推論パッケージには、結論の決め方と何期も先の予測を使えません。"
             "意思決定は発注する判断だけです。"
             "水準 τ の分位点から在庫を引いて発注します ({type: "
             "order、shortage_cost、holding_cost、max_order})。"
@@ -2612,7 +2612,7 @@ def column_only(form: Any) -> str:
     """
     message = (
         f"出力の形が {form} の推論パッケージは、列の出力でない推論パッケージです。"
-        "その結果には、結論の決め方、意思決定、何段も先の予測を使えません。"
+        "その結果には、結論の決め方、意思決定、何期も先の予測を使えません。"
         "列の重要度、バックテスト、予測誤差の測り直しも使えません。"
         "結論は件数だけです。"
     )
@@ -2733,7 +2733,7 @@ def same_row_check(meta: dict[str, Any]) -> bool:
     Returns
     ----------
     same: bool
-        確認を数えた結果で, 何段も先や何期先の予測でないか (何期先の
+        確認を数えた結果で, 何期も先や何期先の予測でないか (何期先の
         答えは同じ行の正解と比べない)
     """
     same = bool(
@@ -4308,7 +4308,7 @@ def explain_result(request: Request, result_id: str) -> dict[str, Any]:
     refuse_chain(meta)
     if meta.get("forecast"):
         raise HTTPException(
-            400, "何段も先の予測の結果は列の重要度を求めません。"
+            400, "何期も先の予測の結果は列の重要度を求めません。"
             "並べ替えて推論し直すのは 1 つ先の予測のためです。"
         )
     if meta.get("split"):
@@ -4382,7 +4382,7 @@ def explain_row(
         )
     if meta.get("forecast"):
         raise HTTPException(
-            400, "何段も先の予測の結果は行ごとの理由を求めません。"
+            400, "何期も先の予測の結果は行ごとの理由を求めません。"
             "並べ替えて推論し直すのは 1 つ先の予測のためです。"
         )
     if meta.get("split"):
@@ -4736,7 +4736,7 @@ def backtest_result(request: Request, result_id: str) -> dict[str, Any]:
     if source is None or meta.get("forecast"):
         raise HTTPException(
             400, "バックテストするには、目的変数の列がある入力のファイルの結果が"
-            "必要です。書いた文の結果と何段も先の予測の結果は使えません。"
+            "必要です。書いた文の結果と何期も先の予測の結果は使えません。"
         )
     bundle = result_bundle(request, meta)
     entry = get_store(request).find(str(meta.get("bundle_id"))) or {}
@@ -4783,7 +4783,7 @@ def remeasure_result(
     result_id: str
         結果の id
     body: RemeasureRequest
-        write (推論パッケージに反映するか), horizon (何段も先の予測誤差も測る段の
+        write (推論パッケージに反映するか), horizon (何期も先の予測誤差も測る期の
         数), time (予測を始める時刻の列), groups (予測誤差を種類ごとに
         分けて測る列. 回帰と予測の推論パッケージだけ)
 

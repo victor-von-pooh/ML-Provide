@@ -203,7 +203,7 @@ def daily_past(rng: np.random.Generator, count: int) -> pd.DataFrame:
         date, shop, sales の表 (学習のデータの日付の続き. 値は別に作った
         系列)
     """
-    # 学習のデータの日付の続きの 120 日 (何段も先の予測誤差を段ごとに
+    # 学習のデータの日付の続きの 120 日 (何期も先の予測誤差を期ごとに
     # 測れる長さ)
     whole = daily_frame(rng, DAILY_DAYS + 120)
     days = pd.to_datetime(whole["date"])

@@ -59,7 +59,7 @@ async function infer(page: Page, bundle: string, sample: RegExp, ahead = false) 
   await page.goto(`${base}/`)
   await page.getByRole('link', { name: bundle }).first().click()
   await page.getByRole('button', { name: sample }).click()
-  if (ahead) await page.getByLabel(/何段も先まで予測する/).check()
+  if (ahead) await page.getByLabel(/何期も先まで予測する/).check()
   await page.getByRole('button', { name: '推論する' }).click()
   await expect(page.getByText(/件のうち/).first()).toBeVisible({ timeout: 60_000 })
 }

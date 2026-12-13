@@ -205,15 +205,15 @@ test('回帰の見本は値の区分と店ごとにまとめる', async ({ page 
   await expect(page.getByRole('table', { name: /まとめる列の値ごと/ })).toContainText('本店')
 })
 
-test('時系列の見本で何段も先まで予測する', async ({ page }) => {
+test('時系列の見本で何期も先まで予測する', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('link', { name: '見本: 日々の売上の予測 (時系列、先の予測)' }).click()
   await page.getByRole('button', { name: /見本の新しいデータ/ }).click()
-  await page.getByLabel(/何段も先まで予測する/).check()
+  await page.getByLabel(/何期も先まで予測する/).check()
   await page.getByRole('button', { name: '推論する' }).click()
   await openMore(page)
   await expect(page.getByText('14 件のうち 14 件を予測')).toBeVisible({ timeout: 30_000 })
-  await expect(page.getByText(/何段も先の予測/)).toBeVisible()
+  await expect(page.getByText(/何期も先の予測/)).toBeVisible()
   const table = page.getByRole('table', { name: '予測と判断の表' })
   await expect(table.getByRole('columnheader', { name: '何期先' })).toBeVisible()
 })
@@ -377,7 +377,7 @@ test('解約の見本の過去のデータで, 予測誤差を確かめて推論
   )
 })
 
-test('日々の売上の見本の過去のデータで, 7 段先までの予測誤差を確かめる', async ({ page }) => {
+test('日々の売上の見本の過去のデータで, 7 期先までの予測誤差を確かめる', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('link', { name: '見本: 日々の売上の予測 (時系列、先の予測)' }).click()
   await page.getByRole('button', { name: /見本の過去のデータ/ }).click()
@@ -388,10 +388,10 @@ test('日々の売上の見本の過去のデータで, 7 段先までの予測�
   })
 
   // 段の数だけ書いて時刻の列を外すと, 確かめられない
-  await page.getByLabel(/何段先まで/).fill('7')
+  await page.getByLabel(/何期先まで/).fill('7')
   await expect(page.getByLabel('予測を始める時刻の列')).toHaveValue('date')
   await page.getByLabel('予測を始める時刻の列').selectOption('')
-  await expect(page.getByText('何段も先の予測誤差には、時刻の列を選ぶ。')).toBeVisible()
+  await expect(page.getByText('何期も先の予測誤差には、時刻の列を選ぶ。')).toBeVisible()
   await page.getByLabel('予測を始める時刻の列').selectOption('date')
   await page.getByRole('button', { name: '確認する' }).click()
   // 結果の文は ML-Inference が決めるので写さず, 結果の項目が出たことを見る
@@ -422,7 +422,7 @@ test('日々の売上の見本の過去のデータで, 7 段先までの予測�
     .getByRole('link', { name: '見本: 日々の売上の予測 (時系列、先の予測)' })
     .first()
     .click()
-  await expect(page.getByText(/何段も先の予測誤差は 7 段目まで段ごと/)).toBeVisible()
+  await expect(page.getByText(/何期も先の予測誤差は 7 期先まで期ごと/)).toBeVisible()
 })
 
 test('日々の売上の見本に問題の設定をつなぐと, 損得, 根拠, 今のやり方が既定になり, ガードレール指標を数える', async ({

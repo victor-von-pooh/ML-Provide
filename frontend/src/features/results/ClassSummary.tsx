@@ -423,7 +423,7 @@ export function ResultSide({
       <div className="flex flex-col gap-1.5">
         <h2 className="text-[15px] font-bold">この結果</h2>
         {data.created_at && <p className="text-ink-2">{formatTime(data.created_at)} に作成</p>}
-        {data.forecast && <p className="text-ink-2">何段も先の予測</p>}
+        {data.forecast && <p className="text-ink-2">何期も先の予測</p>}
         <p className="text-ink-2">
           入力:{' '}
           <span className="font-mono break-all" title={data.source ?? undefined}>

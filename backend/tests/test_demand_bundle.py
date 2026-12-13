@@ -265,7 +265,7 @@ def test_demand_bundle(client: TestClient, demand_files: Path) -> None:
 def test_demand_refusals(client: TestClient, demand_files: Path) -> None:
     """
     需要の推論パッケージに, 発注の判断でない意思決定, 形の違う損と上限, 結論の
-    決め方, 何段も先の予測, ランキングの欄を渡すと断り, 列の出力と異常の
+    決め方, 何期も先の予測, ランキングの欄を渡すと断り, 列の出力と異常の
     度合いと値段だけの機能も断ることを確かめる関数
 
     Parameters

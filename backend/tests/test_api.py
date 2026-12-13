@@ -1215,7 +1215,7 @@ def test_row_reason_lag(
 ) -> None:
     """
     過去の値の列を作る推論パッケージでは, 選んだ行までの続いた行を渡して理由を
-    求め, 何段も先の予測の結果は断ることを確かめる関数
+    求め, 何期も先の予測の結果は断ることを確かめる関数
 
     Parameters
     ----------
@@ -1253,13 +1253,13 @@ def test_row_reason_lag(
     assert capped.status_code == 200, capped.text
     assert capped.json()["rows"] == 60
 
-    # 何段も先の予測の結果は求めない
+    # 何期も先の予測の結果は求めない
     ahead = client.post(
         f"/api/bundles/{daily['id']}/predict",
         json={"source": daily["sample_input"], "forecast": True},
     ).json()
     refused = client.post(f"/api/results/{ahead['id']}/rows/0/reason")
-    assert refused.status_code == 400 and "何段も先" in refused.text
+    assert refused.status_code == 400 and "何期も先" in refused.text
 
 
 def test_decision_flow(client: TestClient) -> None:
@@ -1543,7 +1543,7 @@ def test_remeasure(client: TestClient) -> None:
     again = client.post(f"/api/bundles/{shop['id']}/restore-uncertainty")
     assert again.status_code == 400
 
-    # 日々の売上の見本の過去のデータで, 7 段先までの予測誤差
+    # 日々の売上の見本の過去のデータで, 7 期先までの予測誤差
     daily = next(b for b in added if "日々の売上" in b["name"])
     past = client.post(
         f"/api/bundles/{daily['id']}/predict",

@@ -907,7 +907,7 @@ function PredictCard({
   const useSplit = mode === 'split' && splitName !== null
   // 読み方の欄を出すのは, ファイルを推論するときだけ
   const reads = readable && mode === 'file'
-  // 目的の列の過去の値を使う回帰と予測の推論パッケージは, 何段も先まで予測できる
+  // 目的の列の過去の値を使う回帰と予測の推論パッケージは, 何期も先まで予測できる
   const canForecast = column && !!description.forecastable
   const [ahead, setAhead] = useState(false)
   // 推論の結論を扱わない役割の問題の設定は, 推論パッケージの既定値のまま
@@ -1163,7 +1163,7 @@ function PredictCard({
             </p>
             <p className="mt-1 text-xs text-ink-3">
               学習に使わなかった行を、前処理を済ませた列のまま推論する。目的変数の列があるので、結果からバックテストと予測誤差の測り直しもできる
-              (前処理の前の列が無いので、何段も先の予測はせず、列の重要度と行ごとの理由も求めない)。
+              (前処理の前の列が無いので、何期も先の予測はせず、列の重要度と行ごとの理由も求めない)。
             </p>
           </section>
         ) : mode !== 'texts' ? (
@@ -1280,13 +1280,13 @@ function PredictCard({
               onChange={(event) => setAhead(event.target.checked)}
             />
             <div>
-              <label htmlFor="predict-ahead">何段も先まで予測する</label>
+              <label htmlFor="predict-ahead">何期も先まで予測する</label>
               {linked?.horizon != null && linked.horizon > 1 && (
                 <p className="text-xs text-ink-2">問題では {linked.horizon} 期先まで予測する。</p>
               )}
               <p id="predict-ahead-note" className="text-xs text-ink-3">
-                目的変数の列が空の先の行を、予測した値を次の行の過去の値に使いながら、系列ごとに順に予測する。結果は先の行だけで、何段目かを
-                step に出す (先の段ほどエラーが積み重なる)。
+                目的変数の列が空の先の行を、予測した値を次の行の過去の値に使いながら、系列ごとに順に予測する。結果は先の行だけで、何期先かを
+                step に出す (先の期ほどエラーが積み重なる)。
               </p>
             </div>
           </div>
@@ -2120,10 +2120,10 @@ function UncertaintyText({ summary }: { summary: UncertaintySummary }) {
         `。80 % の幅がテスト用の分割を覆った割合 ${(summary.coverage['80'] * 100).toFixed(1)} %`}
       {summary.ece != null && `。確率のずれ ${(summary.ece * 100).toFixed(1)} ポイント`}
       {!!summary.steps_measured &&
-        `。何段も先の予測誤差は ${summary.steps_measured} 段目まで段ごと`}
+        `。何期も先の予測誤差は ${summary.steps_measured} 期先まで期ごと`}
       {!!summary.horizon &&
         !summary.steps_measured &&
-        `。何段も先の予測誤差は ${summary.horizon} 段先まで測ろうとしたが、測れる行が少なく測れなかった`}
+        `。何期も先の予測誤差は ${summary.horizon} 期先まで測ろうとしたが、測れる行が少なく測れなかった`}
       {summary.groups &&
         `。${summary.groups.column ?? '-'} ごとに ${summary.groups.count} 種類で測った (20 行より少ない種類は全ての行の予測誤差)`}
       。

@@ -278,7 +278,7 @@ def test_price_measured(client: TestClient, price_files: Path) -> None:
 def test_price_refusals(client: TestClient, price_files: Path) -> None:
     """
     値段の推論パッケージに, 値段の判断でない意思決定, 形の違う候補と上限, 多すぎる
-    候補, 結論の決め方, 何段も先の予測, ランキングの欄を渡すと断り, 列の出力と
+    候補, 結論の決め方, 何期も先の予測, ランキングの欄を渡すと断り, 列の出力と
     異常の度合いだけの機能も断ることを確かめる関数
 
     Parameters

@@ -183,7 +183,7 @@ def test_anomaly_refusals(
     client: TestClient, anomaly_files: tuple[Path, Path]
 ) -> None:
     """
-    異常の度合いの推論パッケージに, 振り分けでない意思決定, 結論の決め方, 何段も先の
+    異常の度合いの推論パッケージに, 振り分けでない意思決定, 結論の決め方, 何期も先の
     予測, 大きすぎる上限を渡すと断り, 列の出力だけの機能も断ることを
     確かめる関数
 
