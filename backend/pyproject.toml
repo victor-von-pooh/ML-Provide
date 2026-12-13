@@ -14,6 +14,9 @@ dependencies = [
     # 推論パッケージを作る画面でファイルの組のデータセットの項目を読む (load_items)
     "ml-eda",
     "ml-inference[all]",
+    # 学習・評価の段階で実験に付けた名前 (name.yaml) を読む (read_experiment_name).
+    # 名前のファイルの形は ML-Found が決める
+    "ml-found",
     # 既製のモデルの推論パッケージの下見でライセンスの情報を読む (pretrained_info)
     "ml-modelcontrol",
     "ml-quest",
@@ -46,6 +49,7 @@ required-version = ">=0.13.10"
 
 [tool.uv.sources]
 ml-eda = { git = "https://github.com/victor-von-pooh/ML-EDA.git" }
+ml-found = { git = "https://github.com/victor-von-pooh/ML-Found.git" }
 ml-inference = { path = "../ML-Inference", editable = true }
 ml-modelcontrol = { git = "https://github.com/victor-von-pooh/ML-ModelControl.git" }
 ml-quest = { path = "../ML-Quest", editable = true }

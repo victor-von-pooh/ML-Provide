@@ -106,6 +106,13 @@ shutil.copytree(bundle, outside / "inference")
 shutil.copytree(red / "evaluations", outside / "evaluations")
 (work / "red-new.txt").write_text(str(new_data), encoding="utf-8")
 
+# 学習・評価の段階で名前を付けた実験の中の推論パッケージ (場所で登録し, 推論の結果の名前の案に
+# 実験の名前が出ることを見るため. 名前は ML-Found の関数で name.yaml に書く)
+from ml_found import write_experiment_name
+named = work / "named-run"
+shutil.copytree(bundle, named / "inference")
+write_experiment_name(named, "rain の列を足した")
+
 # 学習の結果から作るときに選ぶ, 判定が赤の実験 (run.json を持つ. 重みのファイルは選ぶだけで作らない)
 weights_run = work / "red-weights"
 shutil.copytree(red / "evaluations", weights_run / "evaluations")

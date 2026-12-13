@@ -736,6 +736,44 @@ test('学習の結果から作るときに判定が赤の実験を選ぶと, 判
   await expect(dialog).not.toContainText('比べる相手を明らかに下回りました')
 })
 
+test('学習・評価の段階で実験に付けた名前を, その実験の推論パッケージの結果の名前の案に出す', async ({
+  page,
+}) => {
+  const work = path.resolve(import.meta.dirname, '.work')
+  const added = await page.request.post('/api/bundles', {
+    data: { path: path.join(work, 'named-run', 'inference'), name: '名前を付けた実験の売上' },
+  })
+  expect(added.status()).toBe(201)
+  const bundle = (await added.json()) as { id: string }
+  let resultId = ''
+  try {
+    const predicted = await page.request.post(`/api/bundles/${bundle.id}/predict`, {
+      data: { source: fs.readFileSync(path.join(work, 'red-new.txt'), 'utf-8') },
+    })
+    expect(predicted.status()).toBe(201)
+    resultId = ((await predicted.json()) as { id: string }).id
+
+    // 結果の画面の名前の欄に, 実験の名前と, それが実験に付けた名前だと分かる文を出す
+    await page.goto(`/results/${resultId}`)
+    await expect(page.getByText('rain の列を足した', { exact: true })).toBeVisible()
+    await expect(page.getByText('(学習・評価の段階で実験に付けた名前)')).toBeVisible()
+    await expect(page.getByText('(前の結果との違いから作った案)')).toHaveCount(0)
+
+    // 推論パッケージの画面の結果の一覧も, 時刻の代わりに案を出す
+    await page.goto(`/bundles/${bundle.id}`)
+    await expect(page.getByText('rain の列を足した')).toBeVisible()
+
+    // 「この名前にする」で, 実験と同じ名前を結果に付けられる
+    await page.goto(`/results/${resultId}`)
+    await page.getByRole('button', { name: 'この名前にする' }).click()
+    await expect(page.getByRole('button', { name: '名前を変える' })).toBeVisible()
+    await expect(page.getByText('(学習・評価の段階で実験に付けた名前)')).toHaveCount(0)
+  } finally {
+    if (resultId) await page.request.delete(`/api/results/${resultId}`)
+    await page.request.delete(`/api/bundles/${bundle.id}`)
+  }
+})
+
 test('判定が赤の実験の推論パッケージの推論の結果は, 結論を出さずに判定を出し, 承知の上で見ると注意付きで結論を出す', async ({
   page,
 }) => {

@@ -16,6 +16,7 @@ from pathlib import Path, PurePath
 from typing import Any, Optional
 
 from ml_eda.loaders import number_value
+from ml_found import read_experiment_name
 
 from ml_provide.result_verdicts import traced_run
 from ml_provide.store import Store
@@ -24,8 +25,12 @@ from ml_provide.store import Store
 # 学習・評価の段階の実験の名前と同じ)
 MAX_TITLE = 60
 
-# 名前の案につなぐ違いの数
+# 名前の案につなぐ違いの数 (段ごとの実験の名前の数も)
 HINT_ITEMS = 2
+
+# 名前の案の出どころ (学習・評価の段階で実験に付けた名前と, 前の結果との違い)
+FROM_EXPERIMENT = "experiment"
+FROM_CHANGES = "changes"
 
 # 学習のプロジェクトの出力先 (実験は <出力先>/<名前>/<日付>/<時刻>)
 OUTPUTS = "outputs"
@@ -1104,3 +1109,132 @@ def title_hints(
             )
 
     return hints
+
+
+def experiment_name(
+    run: Optional[Path], cache: dict[str, Optional[str]]
+) -> Optional[str]:
+    """
+    実験のディレクトリから, 学習・評価の段階で付けた名前を読む関数
+
+    Parameters
+    ----------
+    run: Optional[Path]
+        実験のディレクトリ (たどれなければ None)
+    cache: dict[str, Optional[str]]
+        実験の場所ごとの名前 (一覧で同じ実験を何度も読まないため)
+
+    Returns
+    ----------
+    name: Optional[str]
+        結果の名前と同じく整えた実験の名前. 実験をたどれないとき, 名前の
+        ファイル (ML-Found の name.yaml) が無いか読めないときは None
+    """
+    if run is None:
+        return None
+    key = str(run)
+    if key not in cache:
+        # 名前の案は補助の情報なので, 読めなければ名前が無いものとする
+        try:
+            title = read_experiment_name(run)
+        except (OSError, ValueError):
+            title = None
+        cache[key] = clean_title(title or "") or None
+
+    return cache[key]
+
+
+def experiment_hint(
+    meta: dict[str, Any], store: Optional[Store],
+    cache: dict[str, Optional[str]]
+) -> Optional[str]:
+    """
+    結果の元の実験に付けた名前から, 名前の案を作る関数
+
+    推論パッケージを作った後で実験の名前を付け直すことがあるので, 推論の
+    パッケージや結果には残さず, 読むたびに元の実験のディレクトリから読む
+
+    Parameters
+    ----------
+    meta: dict[str, Any]
+        result.yaml の中身
+    store: Optional[Store]
+        登録の保存場所 (元の実験をたどる)
+    cache: dict[str, Optional[str]]
+        実験の場所ごとの名前
+
+    Returns
+    ----------
+    hint: Optional[str]
+        元の実験の名前. 段をつないだ結果では, 段ごとの元の実験の名前を段の
+        順に, 同じ名前を除いて 2 つまで「、」でつなぐ (前の結果との違いの
+        案と同じ長さの決まり). 名前を付けた実験が無ければ None
+    """
+    chain = meta.get("chain")
+    if isinstance(chain, dict):
+        # 段をつないだ結果は段ごとの推論パッケージの登録からたどる
+        # (段の推論パッケージの場所は結果に残していない)
+        sources = [
+            {"bundle_id": part.get("bundle_id")}
+            for part in chain.get("parts") or [] if isinstance(part, dict)
+        ]
+    else:
+        sources = [meta]
+    names: list[str] = []
+    for source in sources:
+        try:
+            run = traced_run(source, store)
+        except (OSError, RuntimeError, ValueError):
+            run = None
+        name = experiment_name(run, cache)
+        if name and name not in names:
+            names.append(name)
+
+    return hint_of(names)
+
+
+def title_suggestions(
+    entries: list[tuple[str, dict[str, Any]]], store: Optional[Store],
+    only: Optional[set[str]] = None
+) -> dict[str, dict[str, str]]:
+    """
+    名前を付けていない結果の, 名前の案と案の出どころを返す関数
+
+    段をつないだ結果は, 前の結果との違いから案を作る (条件を変えた結果を
+    見分けるため). 違いの案が無い段をつないだ結果と, 段をつないでいない
+    結果は, 元の実験に付けた名前を案にする (学習・評価の段階と同じ名前で
+    結果を呼べるようにするため)
+
+    Parameters
+    ----------
+    entries: list[tuple[str, dict[str, Any]]]
+        全ての結果の id と result.yaml の中身 (前の結果との違いに使う)
+    store: Optional[Store]
+        登録の保存場所 (元の実験をたどる)
+    only: Optional[set[str]] = None
+        案を作る結果の id (省くと全ての結果)
+
+    Returns
+    ----------
+    suggestions: dict[str, dict[str, str]]
+        結果の id から, 案 (text) と出どころ (source. 実験の名前なら
+        experiment, 前の結果との違いなら changes). 案の無い結果は含めない
+    """
+    changes = title_hints(entries)
+    cache: dict[str, Optional[str]] = {}
+    suggestions: dict[str, dict[str, str]] = {}
+    for result_id, meta in entries:
+        if (only is not None and result_id not in only) or meta.get("title"):
+            continue
+        # 段をつないだ結果は, 条件を変えた結果を見分けるため前の結果との
+        # 違いを先にし, 違いが無いとき (最初の結果など) だけ実験の名前に
+        # する (違いを読むのに実験の名前は読まない)
+        changed = changes.get(result_id)
+        if changed:
+            suggestions[result_id] = {"text": changed, "source": FROM_CHANGES}
+            continue
+        named = experiment_hint(meta, store, cache)
+        if named:
+            suggestions[result_id] = {"text": named, "source": FROM_EXPERIMENT}
+
+    return suggestions
