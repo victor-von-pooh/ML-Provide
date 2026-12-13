@@ -368,12 +368,12 @@ export function ResultSide({
         ? '学習のときは良かったが、今回の期間では当たっていない。'
         : '学習のときは良かったが、今回の期間ではまだ判断できない。'
       : null
-  // 上回ってはいるが比べる相手との差が小さい列 (平均を答えるのとほぼ同じ弱い列に, 結論を読む前に
-  // 気付けるように. 学習・評価の画面の判定のカードと同じ印)
-  const small = (verdict?.columns ?? []).filter((column) => column.small)
+  // 比べる相手を上回ってはいるが, 差が小さい列 (平均を答えるのとほぼ同じ弱い列に, 結論を読む前に
+  // 気付けるように. 学習・評価の画面にある判定のカードと同じ条件)
+  const small = (verdict?.columns ?? []).filter((column) => column.level === 'good' && column.small)
   const smallColumns =
     small.length > 0
-      ? `${small.map((column) => column.column).join(' と ')} は、比べる相手との差が小さい。`
+      ? `${small.map((column) => column.column).join(' と ')} は、比べる相手をわずかに上回るだけ。`
       : null
   return (
     <aside aria-label="この結果の補足" className="flex flex-col gap-5 text-sm">

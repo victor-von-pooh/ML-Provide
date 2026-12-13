@@ -1772,7 +1772,7 @@ export interface ColumnVerdict {
   /** 差の割合 (1 - モデルの値 / 相手の値. 求められなければ null) */
   skill: number | null
   level: 'good' | 'unclear' | 'bad' | 'unknown'
-  /** 緑で, 差の割合が小さいか (20% 未満) */
+  /** 判定が緑 (`good`) で, 差の割合が 20% 未満か (緑でない列では常に false) */
   small: boolean
   /** 観た差の向きの片側の確率 (検定しなければ null) */
   p_value: number | null
