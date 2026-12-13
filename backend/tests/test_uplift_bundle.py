@@ -93,7 +93,7 @@ def uplift_files(tmp_path_factory: pytest.TempPathFactory) -> Path:
 
 def test_uplift_bundle(client: TestClient, uplift_files: Path) -> None:
     """
-    効果の推論パッケージを登録して推論し, 効果の結論と配る判断と Qini の曲線を残し,
+    効果の推論パッケージを登録して推論し, 効果の結論と配る判断と Qini 曲線を残し,
     配る行を効果の高い順に読めることを確かめる関数
 
     Parameters
@@ -174,7 +174,7 @@ def test_uplift_bundle(client: TestClient, uplift_files: Path) -> None:
     again = client.get(f"/api/results/{result['id']}").json()
     assert again["uplift"] == result["uplift"]
 
-    # 推論パッケージの Qini の曲線の値のままのコピー
+    # 推論パッケージの Qini 曲線の値のままのコピー
     found = ml_inference.describe_bundle(
         ml_inference.load_bundle(uplift_files / "bundle")
     )["uplift"]

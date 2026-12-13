@@ -8,7 +8,7 @@ ML-Quest の効果の見積もりの骨組みが実験に書く成果物と同�
 決め方 (uplift_estimator.json), 当てはめた値を含む前処理のレシピ
 (uplift_recipe.yaml), 行ごとの効果の表 (uplift_effects.csv), 検証用と
 テスト用の Qini 係数と上位 K 割の効果の差 (evaluations/uplift_<分割>.json),
-検証用とテスト用の Qini の曲線 (evaluations/qini_curve_<分割>.json), 効果の
+検証用とテスト用の Qini 曲線 (evaluations/qini_curve_<分割>.json), 効果の
 モデルの定義と重みを置き, ML-Inference の make_uplift_bundle で推論パッケージを
 作る. 表はクーポンを無作為に配った記録で, 来店の多い顧客ほど配ると買う
 """
@@ -217,7 +217,7 @@ def qini_curve(
     effect: np.ndarray, t: np.ndarray, y: np.ndarray
 ) -> dict[str, list[float]]:
     """
-    効果の高い順の Qini の曲線と, でたらめに配る線を求める関数
+    効果の高い順の Qini 曲線と, でたらめに配る線を求める関数
 
     Parameters
     ----------

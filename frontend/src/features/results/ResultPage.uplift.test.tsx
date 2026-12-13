@@ -185,7 +185,7 @@ describe('効果の結果の画面', () => {
     expect(glossary).toHaveTextContent(/効果は処置したとき .* \(確率の差\)/)
     expect(glossary).toHaveTextContent('処置群は、学習の記録で処置した行')
     expect(glossary).toHaveTextContent('処置群と対照群の 2 つの予測の差 (T-learner)')
-    expect(glossary).toHaveTextContent('Qini の曲線は')
+    expect(glossary).toHaveTextContent('Qini 曲線は')
     expect(glossary).toHaveTextContent('上位 30 % の効果の差')
     expect(glossary).toHaveTextContent('無作為に配った記録を前提にした見積もり')
 
@@ -198,7 +198,7 @@ describe('効果の結果の画面', () => {
 
     const evaluations = screen.getByRole('table', { name: /^実験の評価/ })
     expect(within(evaluations).getAllByRole('row')[1]).toHaveTextContent('0.139')
-    expect(screen.getByRole('img', { name: /^検証用の Qini の曲線/ })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: /^検証用の Qini 曲線/ })).toBeInTheDocument()
     expect(screen.getByText('渡した表の処置と結果で数え直した評価')).toBeInTheDocument()
 
     const top = screen.getByRole('table', { name: /^効果の上位の行/ })
@@ -239,11 +239,11 @@ describe('効果の結果の画面', () => {
 
   it('曲線の図は矢印のキーで点を選ぶと値を出し、表でも読める', async () => {
     renderPage()
-    const chart = await screen.findByRole('img', { name: /^検証用の Qini の曲線/ })
+    const chart = await screen.findByRole('img', { name: /^検証用の Qini 曲線/ })
     fireEvent.keyDown(chart, { key: 'ArrowRight' })
     fireEvent.keyDown(chart, { key: 'ArrowRight' })
     await waitFor(() => expect(screen.getByText(/上位 50 % \(50 行\)/)).toBeInTheDocument())
-    const values = screen.getByRole('table', { name: '検証用の Qini の曲線の値', hidden: true })
+    const values = screen.getByRole('table', { name: '検証用の Qini 曲線の値', hidden: true })
     expect(within(values).getAllByRole('row', { hidden: true })).toHaveLength(4)
   })
 })

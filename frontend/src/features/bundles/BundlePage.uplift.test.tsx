@@ -218,7 +218,7 @@ describe('効果の推論パッケージの画面', () => {
     // 値が無い比は「-」で, 理由をその欄の下に見える文で出す
     const reason = within(test!).getByText('上位に処置群か対照群の片方が無いため')
     expect(reason.closest('td')).toHaveTextContent(/^-上位に処置群か対照群の片方が無いため$/)
-    expect(screen.getByRole('img', { name: /^検証用の Qini の曲線/ })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: /^検証用の Qini 曲線/ })).toBeInTheDocument()
     expect(screen.getByText('でたらめに配る線')).toBeInTheDocument()
 
     // 推論の欄は表のファイルと配る数の上限だけで, 結論の決め方と意思決定は出さない
