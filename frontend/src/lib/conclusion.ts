@@ -62,8 +62,21 @@ export const TRAINING_BADGES: Record<RunVerdict['level'], { level: VerdictLevel;
   unknown: { level: 'unknown', text: '判定できない' },
 }
 
-/** 推論した全体の集計の箇条の頭 (backend の briefs.py の latest_brief と同じ) */
-const TOTAL_HEAD = '推論した全体では、'
+/**
+ * 推論した全体の集計の箇条の頭 (backend の briefs.py の total_head と同じ). 答えが出なかった行が
+ * あれば「答えが出た」で始める (補足の「推論した 21 日 … 答えが出たのは 20 日」と数を合わせるため)
+ */
+const TOTAL_HEADS = ['推論した全体では、', '答えが出た '] as const
+
+/**
+ * 理由の先頭の箇条が推論した全体の集計なら, その頭を返す
+ *
+ * @param point - 理由の先頭の箇条
+ * @returns 集計の頭 (集計の箇条でなければ null)
+ */
+export function totalHead(point: string | undefined): string | null {
+  return TOTAL_HEADS.find((head) => point?.startsWith(head)) ?? null
+}
 
 /**
  * 前提を変えて試している間の理由の箇条. 推論した全体の集計の箇条を, 試した決め方で数え直した文に替える
@@ -74,8 +87,9 @@ const TOTAL_HEAD = '推論した全体では、'
  * @returns 集計の箇条を替えた箇条
  */
 export function triedPoints(points: string[], total: string | null): string[] {
-  if (total === null || !points[0]?.startsWith(TOTAL_HEAD)) return points
-  return [`${TOTAL_HEAD}${total}`, ...points.slice(1)]
+  const head = totalHead(points[0])
+  if (total === null || head === null) return points
+  return [`${head}${total}`, ...points.slice(1)]
 }
 
 /**
@@ -89,6 +103,7 @@ export function triedPoints(points: string[], total: string | null): string[] {
  * @param replacedFirst - 先頭の箇条 (推論した全体の集計) を試した決め方で数え直したか
  * @param sheet - 書き出す 1 枚に添える文か (1 枚には「前提を変えて試す」のカードが無い)
  * @param badge - 結論のカードの判定の印の文字 (例: この結果: 注意. 印が無ければ null)
+ * @param first - 先頭の箇条 (集計の頭が「推論した全体では」か「答えが出た」かを見る)
  * @returns 添える文 (試していなければ null)
  */
 export function triedReasonsNote(
@@ -96,9 +111,10 @@ export function triedReasonsNote(
   replacedFirst: boolean,
   sheet = false,
   badge: string | null = null,
+  first?: string,
 ): string | null {
   if (!tried) return null
-  const head = TOTAL_HEAD.replace(/、$/, '')
+  const head = (totalHead(first) ?? TOTAL_HEADS[0]).replace(/[、 ]$/, '')
   if (sheet)
     return `${replacedFirst ? `根拠のうち「${head}」以外の箇条` : '根拠'}は、動かす前の前提で数えたもの。`
   // 印が無ければ箇条だけを言う

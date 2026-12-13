@@ -1190,7 +1190,9 @@ def test_terms_from_problem(client: TestClient, tmp_path: Path) -> None:
     assert latest["note"] == (
         "推論した行のうち、shop ごとに最も新しい行の答え (2 件)。"
     )
-    assert made.json()["brief"]["points"][0].startswith("推論した全体では、")
+    # (前の日の値が足りず答えが出なかった行があるので, 頭は「答えが出た」)
+    assert latest["unanswered"] > 0
+    assert made.json()["brief"]["points"][0].startswith("答えが出た ")
 
 
 def test_batch_scope(client: TestClient, tmp_path: Path) -> None:

@@ -80,6 +80,14 @@ def test_latest_note_unanswered(tmp_path: Path) -> None:
         "ために足した 1 日を含む) のうち、答えが出たのは 2 日。その中で"
         "日付が最も新しい答え。"
     )
+    assert latest["unanswered"] == 1
+    # 理由の箇条の頭も, 何の数かが分かる「答えが出た」にする
+    brief = {"decided": "2 日のうち 1 日に傘を持っていく。", "points": ["a"]}
+    assert latest_brief(brief, latest)["points"] == [
+        "答えが出た 2 日のうち 1 日に傘を持っていく。", "a"
+    ]
+    full = latest_from(tmp_path, META, MULTI)
+    assert full is not None and full["unanswered"] == 0
 
 
 def test_row_answer_rounds() -> None:
@@ -152,6 +160,10 @@ def test_plain_total() -> None:
     found = latest_brief(brief, latest, plain_total(META))
     assert found["points"] == ["推論した全体では、3 日の先の値を予測した。", "a"]
     assert latest_brief(brief, latest)["points"][0] == (
+        "推論した全体では、3 行の値を予測しました。"
+    )
+    # 全ての行で答えが出たら「推論した全体では」のまま
+    assert latest_brief(brief, {**latest, "unanswered": 0})["points"][0] == (
         "推論した全体では、3 行の値を予測しました。"
     )
 

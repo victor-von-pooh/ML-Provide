@@ -1447,6 +1447,7 @@ export function ResultPage() {
     replacedFirst,
     false,
     brief ? VERDICT_BADGES[brief.verdict].text : null,
+    reasons[0],
   )
   // 推論のときに先の行を足したら, 件数が渡したファイルより多い理由を添える
   const added = data.ahead?.added ?? 0
@@ -1583,7 +1584,7 @@ export function ResultPage() {
         note,
         tried: tried !== null,
         reasons,
-        reasonsNote: triedReasonsNote(tried !== null, replacedFirst, true),
+        reasonsNote: triedReasonsNote(tried !== null, replacedFirst, true, null, reasons[0]),
         premise: premise.tiles ?? [],
         triedPremise: tried ? premiseTiles(tried.decision, data.problem_terms) : null,
       }),

@@ -2152,6 +2152,29 @@ def plain_total(meta: dict[str, Any]) -> Optional[str]:
     return total
 
 
+def total_head(latest: dict[str, Any]) -> str:
+    """
+    理由の箇条の先頭に回す集計の頭を返す関数 (frontend の conclusion.ts の
+    TOTAL_HEADS と同じ)
+
+    Parameters
+    ----------
+    latest: dict[str, Any]
+        最新の行の答え (ml_provide.latest の latest_of)
+
+    Returns
+    ----------
+    head: str
+        答えが出なかった行があれば「答えが出た 」, 無ければ「推論した全体
+        では、」(前に作った latest で unanswered が無ければ後者)
+    """
+    unanswered = latest.get("unanswered")
+    if isinstance(unanswered, int) and unanswered > 0:
+        return "答えが出た "
+
+    return "推論した全体では、"
+
+
 def latest_brief(
     brief: dict[str, Any], latest: Optional[dict[str, Any]],
     total: Optional[str] = None
@@ -2160,9 +2183,11 @@ def latest_brief(
     結論の型が latest の結果の要約を, 最新の行の答えから始める関数
 
     推論した全ての行の集計 (「14 日のうち 4 日に傘を持っていく」) は理由の
-    箇条の先頭に回す. 元の箇条 (3 つまで) は落とさないので, 箇条は 4 つまで
-    になる (答え合わせの損の比べを落とさないため). 答え合わせの文
-    (answer_check) はそのまま
+    箇条の先頭に回す. 答えが出なかった行があれば, 頭を「推論した全体では」
+    でなく「答えが出た」にする (補足が「推論した 21 日 … 答えが出たのは
+    20 日」と書くので, 何の数かを合わせるため). 元の箇条 (3 つまで) は
+    落とさないので, 箇条は 4 つまでになる (答え合わせの損の比べを落とさない
+    ため). 答え合わせの文 (answer_check) はそのまま
 
     Parameters
     ----------
@@ -2185,7 +2210,7 @@ def latest_brief(
     points = list(brief.get("points") or [])
     decided = str(total or brief.get("decided") or "").strip()
     if decided:
-        points.insert(0, f"推論した全体では、{decided}")
+        points.insert(0, f"{total_head(latest)}{decided}")
     found = {
         **brief,
         "decided": f"{latest['text']}。", "headline": latest["text"],

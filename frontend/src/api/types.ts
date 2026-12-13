@@ -1243,6 +1243,8 @@ export interface LatestAnswer {
   note: string
   /** 系列ごとの最新の行の答え */
   rows: { time: string | null; series: Record<string, string>; answer: string | null }[]
+  /** 答えが出なかった行の数 (前に作った結果には無い. 理由の箇条の頭を決める) */
+  unanswered?: number
 }
 
 /** 行動するかを決める境目 (ML-Quest の decision_threshold) */
