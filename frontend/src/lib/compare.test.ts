@@ -272,13 +272,29 @@ describe('段をつないだ結果どうしの比べ', () => {
   /** 何で推論したかの, 段の推論パッケージの行に出る段の名前 */
   const stages = (results: Result[]) =>
     (compareSections(results).find((s) => s.title === '何で推論したか')?.rows ?? [])
-      .map((r) => /^「(.+)」の段の推論パッケージ$/.exec(r.label)?.[1])
+      .map((r) => /^\d+ 段目「(.+)」の推論パッケージ$/.exec(r.label)?.[1])
       .filter(Boolean)
 
   it('段は一番新しい結果の段の順に並べ、途中に足した段を最後に回さない', () => {
     const before = chained('r1', '2026-01-01T09:00:00Z', ['天気', '傘'])
     const after = chained('r2', '2026-01-01T10:00:00Z', ['天気', '雲', '傘'])
     expect(stages([before, after])).toEqual(['天気', '雲', '傘'])
+  })
+
+  it('段は段のカードの題と同じ「N 段目「名前」」の形で呼び、順は一番新しい結果で決める', () => {
+    const before = chained('r1', '2026-01-01T09:00:00Z', ['天気', '雲', '傘'])
+    const after = chained('r2', '2026-01-01T10:00:00Z', ['天気', '傘'])
+    const labels = (
+      compareSections([before, after]).find((s) => s.title === '何で推論したか')?.rows ?? []
+    )
+      .map((r) => r.label)
+      .filter((label) => label.endsWith('の推論パッケージ'))
+    // 一番新しい結果では傘は 2 段目. 外した雲は前の結果の 2 段目
+    expect(labels).toEqual([
+      '1 段目「天気」の推論パッケージ',
+      '2 段目「傘」の推論パッケージ',
+      '2 段目「雲」の推論パッケージ',
+    ])
   })
 
   it('一番新しい結果で外した段は、新しい結果から順に後ろに足す', () => {

@@ -141,14 +141,14 @@ function ChainForm({ chain }: { chain: Chain }) {
         />
         {missing.length === 0 && (
           <ReadingPanel
-            target={{ problem: chain.id, bundles: chosen }}
+            target={{ problem: chain.id, bundles: chosen, parts: chain.parts }}
             source={source}
             onOptions={onOptions}
           />
         )}
         {missing.length > 0 && (
           <p className="mt-2 text-xs text-ink-3">
-            {`推論パッケージを選んでいない段があります: ${missing.map((part) => `「${part.id}」`).join('、')}。`}
+            {`推論パッケージを選んでいない段があります: ${missing.map((part) => partTitle(part)).join('、')}。`}
           </p>
         )}
         <Button

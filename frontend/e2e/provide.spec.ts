@@ -2277,9 +2277,9 @@ test('条件を変えた段をつないだ結果に名前を付けて、答え�
       .getByRole('row')
       .filter({ has: page.getByRole('rowheader', { name: new RegExp(`^${name}(違う)?$`) }) })
   await expect(row('見逃し')).toContainText('日')
-  await expect(row('「傘」の段で使った列')).toContainText('humidity、rain')
-  await expect(row('「傘」の段で使った列')).toContainText('違う')
-  await expect(row('「天気」の段の元の実験')).toContainText('weather/2026-12-08/09-00-00')
+  await expect(row('2 段目「傘」で使った列')).toContainText('humidity、rain')
+  await expect(row('2 段目「傘」で使った列')).toContainText('違う')
+  await expect(row('1 段目「天気」の元の実験')).toContainText('weather/2026-12-08/09-00-00')
   // 英字の列の名前やプログラムの引数を見出しに出さない
   await expect(
     page.getByRole('rowheader', { name: /false_alarm|miss_cost|header_row/ }),

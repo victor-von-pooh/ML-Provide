@@ -3,8 +3,9 @@ import clsx from 'clsx'
 import { type ReactNode, useEffect, useId, useMemo, useState } from 'react'
 
 import { useApi } from '../../api/client'
-import type { FileReading, ShapeOptions } from '../../api/types'
+import type { ChainPart, FileReading, ShapeOptions } from '../../api/types'
 import { Button, ErrorBox, Spinner } from '../../components/common'
+import { partTitleOf } from '../../lib/chain'
 import {
   choicesWith,
   ENCODING_CHOICES,
@@ -20,10 +21,16 @@ import { useDebounced } from '../../lib/useDebounced'
 
 /**
  * 読み方を確認する相手. 段をつなぐ推論は問題と段ごとの推論パッケージ, 推論パッケージ 1 つの推論は
- * その推論パッケージ
+ * その推論パッケージ. parts は段の並びで, 読めない理由の文で段を「2 段目「傘」」の形で呼ぶのに使う
  */
 export type ReadingTarget =
-  { problem: string; bundles: Record<string, string> } | { bundle: string }
+  | { problem: string; bundles: Record<string, string>; parts?: Pick<ChainPart, 'index' | 'id'>[] }
+  | { bundle: string }
+
+/** 段の並び (段をつなぐ推論だけ. 推論パッケージ 1 つの推論は空) */
+function partsOf(target: ReadingTarget): Pick<ChainPart, 'index' | 'id'>[] {
+  return 'parts' in target ? (target.parts ?? []) : []
+}
 
 /** 読み方の確認を API に聞く (options を省くと学習のときの読み方のまま) */
 function useCheck(target: ReadingTarget) {
@@ -40,14 +47,19 @@ const UNKNOWN_COLUMNS = 'ただし、モデルが使う列がそろっている�
 /**
  * 読めない理由の文. API の理由 (頭なし) を, どの段で, どの読み方で読めなかったかにつなぐ. edited は
  * 欄で決めた読み方で確認したか. 段をつなぐ画面と推論パッケージ 1 つの画面で, 同じ文にするため.
- * 読み方でない理由 (段ごとに読んだ行の数が違うなど) は, 頭を付けずにそのまま出す
+ * 読み方でない理由 (段ごとに読んだ行の数が違うなど) は, 頭を付けずにそのまま出す. 段は parts
+ * (段の並び) から「2 段目「傘」」の形で呼ぶ (段のカードの題と同じ形)
  */
-function reasonText(reading: FileReading, edited: boolean): string {
+function reasonText(
+  reading: FileReading,
+  edited: boolean,
+  parts: Pick<ChainPart, 'index' | 'id'>[],
+): string {
   // この欄が「読み方を決める」なので, そこへ案内する ML-EDA の文は除く
   const reason = (reading.error ?? '').replace(/「読み方を決める」で[^。]*。/, '')
   // 偽のときだけ頭を外す (古い API などで値が無いときは, 読み方の理由として扱う)
   if (reading.by_reading === false) return reason
-  const part = reading.part ? `「${reading.part}」の段を` : null
+  const part = reading.part ? `${partTitleOf(parts, reading.part)}を` : null
   const head = edited
     ? part
       ? `${part}この読み方で読むと、`
@@ -59,9 +71,17 @@ function reasonText(reading: FileReading, edited: boolean): string {
 }
 
 /** 読めるかの結果の文 (読めない理由か, 無い列か, 読めた列と行の数) */
-function CheckNote({ reading, edited }: { reading: FileReading; edited: boolean }) {
+function CheckNote({
+  reading,
+  edited,
+  parts,
+}: {
+  reading: FileReading
+  edited: boolean
+  parts: Pick<ChainPart, 'index' | 'id'>[]
+}) {
   if (reading.error) {
-    return <p className="text-sm text-warning-text">{reasonText(reading, edited)}</p>
+    return <p className="text-sm text-warning-text">{reasonText(reading, edited, parts)}</p>
   }
   if (reading.missing.length > 0) {
     return (
@@ -189,6 +209,7 @@ function ReadingEditor({
   onChange,
   check,
   text,
+  parts,
 }: {
   reading: FileReading
   shape: NonNullable<FileReading['shape']>
@@ -196,6 +217,7 @@ function ReadingEditor({
   onChange: (draft: ReadingDraft) => void
   check: { data?: FileReading; error: Error | null; checking: boolean }
   text: ReactNode
+  parts: Pick<ChainPart, 'index' | 'id'>[]
 }) {
   const id = useId()
   const needs = reading.needs.map((need) => need.column)
@@ -322,7 +344,7 @@ function ReadingEditor({
       <div role="status">
         {check.checking && <p className="text-sm text-ink-2">読み方を確認しています。</p>}
         {check.error && <ErrorBox error={check.error} live={false} />}
-        {!check.checking && check.data && <CheckNote reading={check.data} edited />}
+        {!check.checking && check.data && <CheckNote reading={check.data} edited parts={parts} />}
       </div>
     </div>
   )
@@ -416,7 +438,7 @@ function ReadingBody({
       <div className="mt-2">
         {reading.error || reading.missing.length > 0 ? (
           <>
-            <CheckNote reading={reading} edited={false} />
+            <CheckNote reading={reading} edited={false} parts={partsOf(target)} />
             {!reading.shape && (
               <p className="mt-1 text-sm text-ink-2">
                 このファイルは、画面で読み方を決められません。学習のときと同じ形のファイルを選んでください。
@@ -446,7 +468,7 @@ function ReadingBody({
         </p>
       ) : reading.error != null ? (
         <p className="mt-2 text-sm text-ink-2">
-          {`${reasonText(reading, false)}下の欄に、このファイルから作った読み方の案を入れました。列の名前の行、データの始まる行、使う列と名前を確認してください。`}
+          {`${reasonText(reading, false, partsOf(target))}下の欄に、このファイルから作った読み方の案を入れました。列の名前の行、データの始まる行、使う列と名前を確認してください。`}
         </p>
       ) : (
         <p className="mt-2 text-sm text-ink-2">
@@ -460,6 +482,7 @@ function ReadingBody({
         onChange={setDraft}
         check={{ data: check.data, error: check.error, checking }}
         text={text}
+        parts={partsOf(target)}
       />
       <div className="mt-3 flex flex-wrap gap-2">
         <Button onClick={() => setDraft(initialDraft(reading, true))}>ファイルから案を作る</Button>

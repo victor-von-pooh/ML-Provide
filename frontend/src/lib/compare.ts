@@ -4,6 +4,7 @@ import { ALL_ROWS, clusterName, clusterRows, featureHeading } from './clusters'
 import { DECISION_TYPES } from './decision'
 import { formatCount, formatPercent, formatTime, formatValue } from './format'
 import { taskName } from './labels'
+import { partTitleOf } from './chain'
 import { readingNames, readingText, resultTime } from './names'
 
 /** 比べの表の 1 行 (結果ごとの値と, 結果の間で違うか) */
@@ -561,6 +562,8 @@ function chainSections(results: Result[]): CompareSection[] {
     ),
   ]
   const part = (r: Result, name: string) => r.chain?.parts?.find((item) => item.id === name)
+  // 段の呼び方 (「2 段目「傘」」) は, その段がある一番新しい結果の段の順で決める
+  const order = [...results].reverse().flatMap((r) => r.chain?.parts ?? [])
   const sources = results.map((r) => r.source ?? null)
   const inputs: CompareSection = {
     title: '何で推論したか',
@@ -581,32 +584,32 @@ function chainSections(results: Result[]): CompareSection[] {
       },
       ...names.flatMap((name) => [
         row(
-          `「${name}」の段の推論パッケージ`,
+          `${partTitleOf(order, name)}の推論パッケージ`,
           results.map((r) => part(r, name)?.bundle ?? NONE),
         ),
         row(
-          `「${name}」の段の元の実験`,
+          `${partTitleOf(order, name)}の元の実験`,
           results.map((r) => {
             const found = part(r, name)
             return found ? (found.experiment ?? UNKNOWN_TEXT) : NONE
           }),
         ),
         row(
-          `「${name}」の段の目的変数`,
+          `${partTitleOf(order, name)}の目的変数`,
           results.map((r) => {
             const found = part(r, name)
             return found ? (found.target_text ?? UNKNOWN_TEXT) : NONE
           }),
         ),
         row(
-          `「${name}」の段の学習のデータ`,
+          `${partTitleOf(order, name)}の学習のデータ`,
           results.map((r) => {
             const found = part(r, name)
             return found ? (found.data_text ?? UNKNOWN_TEXT) : NONE
           }),
         ),
         row(
-          `「${name}」の段で使った列`,
+          `${partTitleOf(order, name)}で使った列`,
           results.map((r) => {
             const found = part(r, name)
             if (!found) return NONE

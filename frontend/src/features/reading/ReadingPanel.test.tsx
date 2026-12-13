@@ -125,7 +125,11 @@ describe('推論するファイルの読み方', () => {
     render(
       <QueryClientProvider client={client}>
         <ReadingPanel
-          target={{ problem: 'c0ffee000001', bundles: { 天気: 'w1' } }}
+          target={{
+            problem: 'c0ffee000001',
+            bundles: { 天気: 'w1' },
+            parts: [{ index: 0, id: '天気' }],
+          }}
           source="/data/jma.csv"
           onOptions={onOptions}
         />
@@ -135,7 +139,7 @@ describe('推論するファイルの読み方', () => {
     // 理由と, 案の行の番号 (1 から) と使う列 (問い合わせ先は段をつなぐ推論の API だけ)
     expect(
       await screen.findByText(
-        '「天気」の段を学習のときの読み方で読むと、jma.csv を表として読めません。先頭に説明の行がある CSV のようです。下の欄に、このファイルから作った読み方の案を入れました。列の名前の行、データの始まる行、使う列と名前を確認してください。',
+        '1 段目「天気」を学習のときの読み方で読むと、jma.csv を表として読めません。先頭に説明の行がある CSV のようです。下の欄に、このファイルから作った読み方の案を入れました。列の名前の行、データの始まる行、使う列と名前を確認してください。',
       ),
     ).toBeInTheDocument()
     expect(chainReading).toHaveBeenCalledWith('c0ffee000001', {
@@ -201,7 +205,7 @@ describe('推論するファイルの読み方', () => {
     fireEvent.change(screen.getByLabelText('データの始まる行'), { target: { value: '500' } })
     expect(
       await screen.findByText(
-        '「天気」の段をこの読み方で読むと、jma.csv には、データの始まる行 (上から 500 行目) より後に行がありません。データの始まる行を選び直してください。',
+        '1 段目「天気」をこの読み方で読むと、jma.csv には、データの始まる行 (上から 500 行目) より後に行がありません。データの始まる行を選び直してください。',
       ),
     ).toBeInTheDocument()
 
