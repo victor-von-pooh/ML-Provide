@@ -654,7 +654,7 @@ describe('正解の列と比べた行動の数と, 問題の設定の基準', ()
   })
 
   it('段をつないだ結果で試している間は, 基準の文だけを出し, 損の箇条を断りの下に戻す', async () => {
-    const loss = '見逃しと空振りの損は 12。いつも連絡する場合は 8、連絡しない場合は 15。'
+    const loss = '見逃しと空振りの損は 12。いつも連絡する場合は 8、いつも連絡しない場合は 15。'
     current = {
       ...counted,
       chain: { problem: '解約', parts: [] },
@@ -672,7 +672,7 @@ describe('正解の列と比べた行動の数と, 問題の設定の基準', ()
     const reasons = await screen.findByRole('region', { name: '当てにできる理由' })
     const criteria = reasons.querySelector('[data-criteria]')
     expect(criteria).toHaveTextContent(
-      '損 (答え合わせできた 40 人): この結論どおりにした場合 12、いつも連絡する場合 8、連絡しない場合 15。',
+      '損 (答え合わせできた 40 人): この結論どおりにした場合 12、いつも連絡する場合 8、いつも連絡しない場合 15。',
     )
     expect(within(reasons).queryByText(loss)).toBeNull()
 

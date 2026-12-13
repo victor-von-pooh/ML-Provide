@@ -440,7 +440,7 @@ export function chainCriteriaLines(input: ChainCriteriaInput): string[] {
     lines.push(
       `${LOSS_LINE_HEAD}(答え合わせできた ${input.tally.rows.toLocaleString()} ${unit}): ` +
         `この結論どおりにした場合 ${value(loss.actual)}、いつも${verb}場合 ${value(loss.always)}、` +
-        `${negative}場合 ${value(loss.never)}。`,
+        `いつも${negative}場合 ${value(loss.never)}。`,
     )
   }
   return lines
