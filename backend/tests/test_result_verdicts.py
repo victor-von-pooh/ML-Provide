@@ -165,6 +165,91 @@ def test_aligned_measures() -> None:
     assert plain["measures"] == [{"text": trained, "role": "other"}]
 
 
+def mae_column(name: str, level: str, value: float, skill: float,
+           small: bool = False) -> dict[str, Any]:
+    """
+    列ごとの判定を返す関数
+
+    Parameters
+    ----------
+    name: str
+        列
+    level: str
+        判定
+    value: float
+        モデルの値
+    skill: float
+        差の割合
+    small: bool = False
+        差が小さいか
+
+    Returns
+    ----------
+    found: dict[str, Any]
+        列ごとの判定
+    """
+    found = {"column": name, "metric": "mae", "metric_name": "MAE",
+             "value": value, "trivial_name": "いつも平均を返す場合",
+             "trivial_value": 5.352, "skill": skill, "level": level,
+             "small": small, "p_value": 0.01, "rows": 547}
+
+    return found
+
+
+def test_aligned_columns() -> None:
+    """
+    予測する列が 2 つ以上の判定では, 学習のときの評価の文の後ろに列ごとの
+    結果を 1 列 1 つずつ並べ, 確かさを下げても順を保つことを確認する関数
+
+    Returns
+    ----------
+    None
+    """
+    columns = [
+        mae_column("temp_mean", "unclear", 2.514, -0.029),
+        mae_column("humidity", "good", 9.474, 0.222),
+        mae_column("pressure", "good", 4.865, 0.091, small=True),
+        mae_column("wind", "good", 1.5, 0.35, small=True),
+    ]
+    test = {**level("unclear"), "split": "test",
+            "text": "列ごとの結果は次のとおりです。", "columns": columns}
+    aligned = aligned_brief(brief("reliable"), test)
+    assert aligned is not None
+    texts = [item["text"] for item in aligned["measures"]]
+    assert texts == [
+        "学習のときの評価 (学習に使っていない行): 列ごとの結果は次のとおりです。",
+        "temp_mean の MAE は 2.514 (比べる相手: いつも平均を返す場合の "
+        "5.352)。判定: 差がはっきりしない。",
+        "humidity の MAE は 9.474 (比べる相手: いつも平均を返す場合の "
+        "5.352)。判定: 上回る。",
+        "pressure の MAE は 4.865 (比べる相手: いつも平均を返す場合の "
+        "5.352)。判定: 差が小さい (9%)。",
+        # 今のやり方との差の割合で小さいとした列は, 割合を出さない
+        "wind の MAE は 1.5 (比べる相手: いつも平均を返す場合の 5.352)。"
+        "判定: 差が小さい。",
+    ]
+    # 確かさを下げたときは, 学習のときの評価の文が判定に使った数で, 列の
+    # 結果はその後ろに続く
+    assert [item["role"] for item in aligned["measures"]] == [
+        "basis", "other", "other", "other", "other",
+    ]
+
+    # 列が 1 つなら, 文に値が入っているので並べない. accuracy は % で出す
+    one = {**test, "columns": columns[:1]}
+    found = aligned_brief(brief("reliable"), one)
+    assert found is not None and len(found["measures"]) == 1
+    rate = {**mae_column("rain", "good", 0.87, 0.47), "metric": "accuracy",
+            "metric_name": "accuracy", "trivial_value": 0.755}
+    two = aligned_brief(brief("reliable"), {
+        **test, "level": "good", "columns": [rate, rate],
+    })
+    assert two is not None
+    assert two["measures"][1]["text"] == (
+        "rain の accuracy は 87.0% (比べる相手: いつも平均を返す場合の "
+        "75.5%)。判定: 上回る。"
+    )
+
+
 def test_aligned_unclear() -> None:
     """
     黄の実験の「当てになる」は「確認できません」にそろえ, 他は変えない
