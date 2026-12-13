@@ -11,7 +11,7 @@ import {
   Plus,
 } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 
 import { useApi } from '../../api/client'
 import type { Bundle, RunVerdict } from '../../api/types'
@@ -276,6 +276,29 @@ export function BundlesPage() {
   // していなければ, 数が 0 から増えたときに閉じる
   const [addOpen, setAddOpen] = useState<boolean | null>(null)
   const adding = addOpen ?? shown?.length === 0
+  // URL の add=experiments で, 足し方を開いて実験の一覧のダイアログを開く (進捗の次にすることと,
+  // 段をつなぐ画面のリンクの行き先). 開くのは描く間に決め, 開いた後に add を外す (読み直したときに
+  // また開かないため). 登録の途中は, 済むまで開かずに待つ
+  const [params, setParams] = useSearchParams()
+  const addExperiments = params.get('add') === 'experiments'
+  if (addExperiments && !busy && dialog !== 'experiments') {
+    setAddOpen(true)
+    setDialog('experiments')
+  }
+  const { reset: resetRegister } = register
+  useEffect(() => {
+    if (!addExperiments || dialog !== 'experiments') return
+    // 前の登録のエラーを残さない (足し方のボタンで開いたときと同じ)
+    resetRegister()
+    setParams(
+      (before) => {
+        const after = new URLSearchParams(before)
+        after.delete('add')
+        return after
+      },
+      { replace: true },
+    )
+  }, [addExperiments, dialog, resetRegister, setParams])
   const addId = useId()
   // 足し方ごとのボタンと 1 行の説明 (よく使う順)
   const ways: {

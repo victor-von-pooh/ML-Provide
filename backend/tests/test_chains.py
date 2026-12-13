@@ -18,6 +18,7 @@ from ml_eda import export_dataset, load_data
 from ml_found import write_experiment_name
 from ml_modelcontrol import build_model
 from test_api import client, linear_spec  # noqa: F401
+from verdict_helpers import BAD_ROW, write_evaluation
 
 from ml_provide import aheads, api, chains
 
@@ -764,7 +765,13 @@ def test_chain_progress(
     )
     body = client.get("/api/progress", params={"problem": PROBLEM_ID}).json()
     assert body["state"] == "none" and "「傘」" in body["summary"]
-    assert body["next"]["label"] == "実験の一覧から登録"
+    # 推論パッケージを持つ実験が無いので自動では登録できず, 推論パッケージの
+    # 一覧で実験の一覧のダイアログを開く (段をつなぐ画面にボタンは無い)
+    assert body["next"] == {
+        "label": "実験の一覧から登録",
+        "detail": "2 段目「傘」の学習の結果から推論パッケージを作ります。",
+        "path": "/?add=experiments",
+    }
 
     # 出力先に循環したリンクがあっても, ほかの実験は数える
     loop = places["umbrella"]["run"].parent / "loop"
@@ -782,7 +789,30 @@ def test_chain_progress(
     body = client.get("/api/progress", params={"problem": PROBLEM_ID}).json()
     assert body["state"] == "none" and "「傘」" in body["summary"]
     assert "「天気」" not in body["summary"]
-    assert body["next"]["label"] == "実験の一覧から登録"
+    # 判定が赤でない実験は, 段階の頭を開くと自動で登録して段をつなぐ画面へ
+    # 移るので, 行き先は段階の頭
+    assert body["next"]["label"] == "段をつないで推論する"
+    assert body["next"]["path"] is None
+
+    # 赤の実験しか無ければ自動では登録せず, 判定を確認して選ぶよう実験の
+    # 一覧のダイアログを指す
+    bad = write_evaluation(
+        places["umbrella"]["run"], "trivial_test", [BAD_ROW]
+    )
+    body = client.get("/api/progress", params={"problem": PROBLEM_ID}).json()
+    assert body["state"] == "none"
+    assert body["next"] == {
+        "label": "実験の一覧から登録",
+        "detail": (
+            "2 段目「傘」の学習した実験はどれも比べる相手を明らかに下回り"
+            "ました。推論パッケージの一覧の「実験の一覧から登録」で判定を"
+            "確認してから選びます。"
+        ),
+        "path": "/?add=experiments",
+    }
+    again = client.post(f"/api/problems/{PROBLEM_ID}/bundle").json()
+    assert again["created"] is False and again["bundle"] is None
+    bad.unlink()
 
     # 全ての段にあっても, 段をつないだ結果が無いうちは未着手で, 段を
     # つなぐ画面へ
@@ -1130,6 +1160,87 @@ def test_auto_register_parts(
     # 2 度目は何もしない
     again = client.post(f"/api/problems/{PROBLEM_ID}/bundle").json()
     assert again["created"] is False
+
+
+def test_chain_red_part_after_auto(
+    client: TestClient, pathfinder_home: Path, tmp_path: Path  # noqa: F811
+) -> None:
+    """
+    段に分けた問題で, 赤の実験しか無い段があっても, 自動で登録できるもの
+    (ほかの段の赤でない実験と新しい実験) を先に登録し, それが無くなってから
+    実験の一覧のダイアログを指すことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    pathfinder_home: Path
+        ML-Pathfinder の保存場所
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    def progress() -> Any:
+        return client.get(
+            "/api/progress", params={"problem": PROBLEM_ID}
+        ).json()
+
+    # 段ごとの実験の出力先に推論パッケージを置き, 天気の段の実験だけを赤に
+    places = chained_problem(pathfinder_home, tmp_path / "projects")
+    runs = {}
+    for key in ("weather", "umbrella"):
+        made = create_part(client, f"{key} の元", places[key])
+        entry = client.get(f"/api/bundles/{made}").json()
+        runs[key] = places[key]["run"] / "inference"
+        shutil.copytree(entry["path"], runs[key])
+        assert client.delete(f"/api/bundles/{made}").status_code in (
+            200, 204
+        )
+    write_evaluation(places["weather"]["run"], "trivial_test", [BAD_ROW])
+    to_dialog = {
+        "label": "実験の一覧から登録",
+        "detail": (
+            "1 段目「天気」の学習した実験はどれも比べる相手を明らかに下回り"
+            "ました。推論パッケージの一覧の「実験の一覧から登録」で判定を"
+            "確認してから選びます。"
+        ),
+        "path": "/?add=experiments",
+    }
+
+    # 1 段だけ赤で, ほかの段に赤でない実験がある間は, 行き先を段階の頭に
+    # して, 開いたときの自動の登録を先に済ませる
+    body = progress()
+    assert body["state"] == "none"
+    assert body["next"]["label"] == "段をつないで推論する"
+    assert body["next"]["path"] is None
+    body = client.post(f"/api/problems/{PROBLEM_ID}/bundle").json()
+    assert body["created"] is True and body["chained"] is True
+    assert body["bundle"]["path"] == str(runs["umbrella"].resolve())
+
+    # 赤の段だけが残れば, 実験の一覧のダイアログを指す
+    body = progress()
+    assert body["state"] == "none" and "「天気」" in body["summary"]
+    assert body["next"] == to_dialog
+
+    # 傘の段を学習し直した新しい実験がある間も, 先に自動で登録する
+    # (秒を変えてから実験を置く)
+    time.sleep(1.1)
+    newer = places["umbrella"]["run"].parent / "00-00-01" / "inference"
+    shutil.copytree(runs["umbrella"], newer)
+    time.sleep(0.01)
+    stamp = time.time()
+    os.utime(newer / "inference.yaml", (stamp, stamp))
+    body = progress()
+    assert body["state"] == "none"
+    assert body["next"]["label"] == "段をつないで推論する"
+    assert body["next"]["path"] is None
+    body = client.post(f"/api/problems/{PROBLEM_ID}/bundle").json()
+    assert body["created"] is True
+    assert body["bundle"]["path"] == str(newer.resolve())
+    assert progress()["next"] == to_dialog
 
 
 def test_chain_ahead_not_checked(
