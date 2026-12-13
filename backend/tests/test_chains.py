@@ -15,6 +15,7 @@ import torch
 import yaml
 from fastapi.testclient import TestClient
 from ml_eda import export_dataset, load_data
+from ml_found import write_experiment_name
 from ml_modelcontrol import build_model
 from test_api import client, linear_spec  # noqa: F401
 
@@ -2015,7 +2016,22 @@ def test_chain_titles_and_compare(
     assert later["title_hint"] == "「傘」の段から c の列を外した"
     listed = {item["id"]: item for item in client.get("/api/results").json()}
     assert listed[second]["title_hint"] == "「傘」の段から c の列を外した"
+    assert listed[second]["title_hint_source"] == "changes"
     assert listed[first]["title_hint"] is None
+
+    # 段の元の実験に学習・評価の段階で名前を付けると, その名前が案になる
+    # (前の結果との違いより先. 名前を外すと違いの案に戻る)
+    write_experiment_name(places["weather"]["run"], "rain の列を足した")
+    for result_id in (first, second):
+        one = client.get(f"/api/results/{result_id}").json()
+        assert one["title_hint"] == "rain の列を足した"
+        assert one["title_hint_source"] == "experiment"
+    listed = {item["id"]: item for item in client.get("/api/results").json()}
+    assert listed[first]["title_hint_source"] == "experiment"
+    write_experiment_name(places["weather"]["run"], None)
+    assert client.get(f"/api/results/{second}").json()["title_hint"] == (
+        "「傘」の段から c の列を外した"
+    )
 
     # 名前を付ける (空白は整え, 長すぎる名前は断り, 空で消す)
     saved = client.put(f"/api/results/{second}/title",

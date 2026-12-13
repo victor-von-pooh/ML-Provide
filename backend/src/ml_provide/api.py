@@ -86,7 +86,7 @@ from ml_provide.result_names import (
     fill_trained,
     same_target,
     target_text,
-    title_hints,
+    title_suggestions,
     trained_of,
 )
 from ml_provide.result_verdicts import result_origin
@@ -3112,6 +3112,7 @@ def result_view(
         "chain": meta.get("chain"),
         "title": meta.get("title") or None,
         "title_hint": None,
+        "title_hint_source": None,
         "options": meta.get("options"),
     }
 
@@ -3268,7 +3269,7 @@ def list_results(
     results = []
     origins: dict[str, tuple[dict[str, Any], Optional[str]]] = {}
     entries = all_metas(store)
-    hints = title_hints(entries)
+    hints = title_suggestions(entries, store)
     registered = {
         str(entry.get("id")): entry for entry in store.read(quarantine=False)
     }
@@ -3308,7 +3309,7 @@ def list_results(
             "chain": chain,
             "part": None if chain else parts.get(bundle_id),
             "title": meta.get("title") or None,
-            "title_hint": hints.get(result_id),
+            **hint_fields(hints.get(result_id)),
         })
 
     return results
@@ -3670,12 +3671,14 @@ def compare_results(
     ]
     changes: list[dict[str, Any]] = []
     target: Optional[bool] = None
+    # 名前の案は同じ問題の全ての結果から (前の結果は選んでいないことが
+    # ある)
+    hints = title_suggestions(all_metas(store), store, set(chosen))
+    for view in views:
+        view.update(hint_fields(hints.get(view["id"])))
     if found["chain"]:
-        # 名前の案は同じ問題の全ての結果から (前の結果は選んでいないことが
-        # ある). 元の実験を残していない前の結果は, 今の登録からたどる
-        hints = title_hints(all_metas(store))
+        # 元の実験を残していない前の結果は, 今の登録からたどる
         for view in views:
-            view["title_hint"] = hints.get(view["id"])
             fill_experiments(view, store)
             fill_trained(view, lambda found: registered_trained(
                 store, found
@@ -3788,10 +3791,40 @@ def get_result(request: Request, result_id: str) -> dict[str, Any]:
     store = get_store(request)
     place, meta = find_result_meta(request, result_id)
     view = result_view(result_id, place, meta, store)
-    if is_chain(meta) and not meta.get("title"):
-        view["title_hint"] = title_hints(all_metas(store)).get(result_id)
+    if not meta.get("title"):
+        # 前の結果との違いは段をつないだ結果だけなので, 他の結果は自分の
+        # 記録だけで案を作る (全ての結果を読まないため)
+        entries = (
+            all_metas(store) if is_chain(meta) else [(result_id, meta)]
+        )
+        hint = title_suggestions(entries, store, {result_id}).get(result_id)
+        view.update(hint_fields(hint))
 
     return view
+
+
+def hint_fields(hint: Optional[dict[str, str]]) -> dict[str, Optional[str]]:
+    """
+    名前の案を結果のまとめの項目にする関数
+
+    Parameters
+    ----------
+    hint: Optional[dict[str, str]]
+        title_suggestions の 1 つの結果の案 (無ければ None)
+
+    Returns
+    ----------
+    fields: dict[str, Optional[str]]
+        名前の案 title_hint と, 案の出どころ title_hint_source (学習・評価の
+        段階で実験に付けた名前なら experiment, 前の結果との違いなら
+        changes). 案が無ければどちらも None
+    """
+    fields = {
+        "title_hint": None if hint is None else hint["text"],
+        "title_hint_source": None if hint is None else hint["source"],
+    }
+
+    return fields
 
 
 @router.put("/results/{result_id}/title")

@@ -47,6 +47,15 @@ describe('結果の名前の欄', () => {
     )
   })
 
+  it('学習・評価の段階で実験に付けた名前の案は、そうと分かる文を添えて、そのまま名前にできる', async () => {
+    show({ ...result, title_hint: 'rain の列を足した', title_hint_source: 'experiment' })
+    expect(screen.getByText('rain の列を足した')).toBeInTheDocument()
+    expect(screen.getByText('(学習・評価の段階で実験に付けた名前)')).toBeInTheDocument()
+    expect(screen.queryByText('(前の結果との違いから作った案)')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'この名前にする' }))
+    await vi.waitFor(() => expect(setTitle).toHaveBeenCalledWith('r2', 'rain の列を足した'))
+  })
+
   it('名前を書いて保存する (空白は整える)', async () => {
     show({ ...result, title_hint: null })
     expect(screen.getByText('まだ付けていません')).toBeInTheDocument()

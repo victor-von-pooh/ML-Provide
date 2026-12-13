@@ -1,5 +1,10 @@
 from pathlib import Path
 
+from fastapi.testclient import TestClient
+from ml_found import write_experiment_name
+from test_api import client, create, write_project  # noqa: F401
+from test_result_verdicts import predict
+
 from ml_provide.result_names import (
     changes_between,
     clean_title,
@@ -351,3 +356,76 @@ def test_has_parts_empty() -> None:
     assert not has_parts({"chain": {"parts": []}})
     assert not has_parts({"chain": {}})
     assert not has_parts({})
+
+
+def test_experiment_name_hint(
+    tmp_path: Path, client: TestClient  # noqa: F811
+) -> None:
+    """
+    学習・評価の段階で実験に付けた名前が, その実験の推論パッケージで推論した
+    結果の名前の案になり, 名前が無い, 読めない, たどれないときは案を
+    出さないことを確かめる関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        一時ディレクトリ
+    client: TestClient
+        クライアント
+
+    Returns
+    ----------
+    None
+    """
+    # 名前の無い実験の結果には案を出さない
+    paths = write_project(tmp_path / "project")
+    (paths["run"] / "run.json").write_text("{}", encoding="utf-8")
+    bundle = create(client, paths)
+    first = predict(client, bundle["id"], paths["csv"])
+    second = predict(client, bundle["id"], paths["csv"])
+    one = client.get(f"/api/results/{first['id']}").json()
+    assert one["title_hint"] is None and one["title_hint_source"] is None
+
+    # 名前を付けると, 前に推論した結果も含めて, 結果の画面, 一覧, 比べの
+    # 画面でその名前が案になる (推論パッケージを作った後に付けた名前も読む)
+    write_experiment_name(paths["run"], "rain の列を足した")
+    one = client.get(f"/api/results/{first['id']}").json()
+    assert one["title_hint"] == "rain の列を足した"
+    assert one["title_hint_source"] == "experiment"
+    listed = client.get(f"/api/results?bundle={bundle['id']}").json()
+    assert [item["title_hint"] for item in listed] == ["rain の列を足した"] * 2
+    compare = client.get(
+        f"/api/results/compare?ids={first['id']},{second['id']}"
+    ).json()
+    assert [view["title_hint_source"] for view in compare["results"]] == [
+        "experiment", "experiment"
+    ]
+
+    # 名前を付け直すと新しい名前. 結果の名前の上限 (60 文字) に収める
+    write_experiment_name(paths["run"], "あ" * 80)
+    hint = client.get(f"/api/results/{first['id']}").json()["title_hint"]
+    assert hint == "あ" * 59 + "…"
+
+    # 結果に名前を付けたら案を出さない
+    client.put(f"/api/results/{first['id']}/title", json={"title": "雨"})
+    named = client.get(f"/api/results/{first['id']}").json()
+    assert named["title"] == "雨" and named["title_hint"] is None
+
+    # 読めない名前のファイルと, 名前を外した実験は案を出さない
+    (paths["run"] / "name.yaml").write_text("title: [", encoding="utf-8")
+    one = client.get(f"/api/results/{second['id']}").json()
+    assert one["title_hint"] is None
+    write_experiment_name(paths["run"], None)
+    assert client.get(
+        f"/api/results/{second['id']}"
+    ).json()["title_hint"] is None
+
+    # 元の実験をたどれない推論パッケージ (保存場所で作ったもの) の結果は
+    # 案を出さない
+    loose_paths = write_project(tmp_path / "loose")
+    loose = predict(client, create(client, loose_paths)["id"],
+                    loose_paths["csv"])
+    write_experiment_name(loose_paths["run"], "使わない名前")
+    found = client.get(f"/api/results/{loose['id']}").json()
+    assert found["experiment_verdict"]["level"] == "unknown"
+    assert found["title_hint"] is None

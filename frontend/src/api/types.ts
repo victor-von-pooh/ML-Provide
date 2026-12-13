@@ -1413,8 +1413,13 @@ export interface Result {
   chain?: ResultChain | null
   /** ユーザーが付けた名前 (付けていなければ null) */
   title?: string | null
-  /** 名前の案 (段をつないだ結果で, 同じ問題の前の結果との違いから作る. 無ければ null) */
+  /**
+   * 名前の案 (名前を付けていない結果だけ). 元の実験に学習・評価の段階で付けた名前があればその名前,
+   * 無ければ段をつないだ結果で, 同じ問題の前の結果との違いから作る. 無ければ null
+   */
   title_hint?: string | null
+  /** 名前の案の出どころ (実験に付けた名前は experiment, 前の結果との違いは changes. 案が無ければ null) */
+  title_hint_source?: 'experiment' | 'changes' | null
   /** 画面で決めた読み方 (決めていなければ null) */
   options?: ShapeOptions | null
 }

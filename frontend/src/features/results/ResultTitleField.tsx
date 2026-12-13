@@ -11,8 +11,9 @@ import { cleanTitle, TITLE_LIMIT, titleLength } from '../../lib/names'
  * 結果に名前 (例: 湿度と雨の量) を付ける欄
  *
  * 条件を変えた結果を, 一覧と比べの画面で何を変えたかの名前で見分けるため. 学習・評価の段階の
- * 実験の名前の欄と同じ動き. 付けていなければ, 同じ問題の前の結果との違いから作った名前の案を
- * 出し, 押せばそのまま付けられる. 結果を移るときは呼ぶ側で key を変え, 書きかけの名前を別の
+ * 実験の名前の欄と同じ動き. 付けていなければ名前の案を出し, 押せばそのまま付けられる. 案は,
+ * 元の実験に学習・評価の段階で付けた名前か, 同じ問題の前の結果との違いから作ったもので,
+ * どちらかを案の横に書く. 結果を移るときは呼ぶ側で key を変え, 書きかけの名前を別の
  * 結果に持ち込まない
  */
 export function ResultTitleField({ result }: { result: Result }) {
@@ -93,7 +94,11 @@ export function ResultTitleField({ result }: { result: Result }) {
       ) : suggestion ? (
         <>
           <span className="text-ink-2">{suggestion}</span>
-          <span className="text-xs text-ink-3">(前の結果との違いから作った案)</span>
+          <span className="text-xs text-ink-3">
+            {result.title_hint_source === 'experiment'
+              ? '(学習・評価の段階で実験に付けた名前)'
+              : '(前の結果との違いから作った案)'}
+          </span>
           <Button type="button" onClick={() => save.mutate(suggestion)} disabled={save.isPending}>
             この名前にする
           </Button>
