@@ -374,14 +374,15 @@ def test_result_verdict_made(
     paths = write_project(tmp_path / "project")
     (paths["run"] / "run.json").write_text("{}", encoding="utf-8")
     bundle = create(client, paths)
-    plain = predict(client, bundle["id"], paths["csv"])
+    # (学習に使っていない行の表で, 答え合わせの要約を出す)
+    plain = predict(client, bundle["id"], paths["fresh"])
     assert plain["experiment_verdict"]["level"] == "unknown"
     assert plain["brief"]["reason"].startswith("当てにな")
 
     # 赤の評価を書くと, 推論の応答, 結果のまとめ, 一覧が赤と「当てに
     # なりません」の要約を持つ (前に作った結果も)
     write_evaluation(paths["run"], "trivial_test", [BAD_ROW])
-    result = predict(client, bundle["id"], paths["csv"])
+    result = predict(client, bundle["id"], paths["fresh"])
     verdict = result["experiment_verdict"]
     assert verdict["level"] == "bad"
     assert verdict["text"] == BAD_TEXT

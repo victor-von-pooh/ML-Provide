@@ -1792,8 +1792,12 @@ def test_single_answer_check(
         "split": {"method": "random", "valid": 0.2, "seed": 0},
     }, 2, 1)
     bundle = create_part(client, "雨の推論パッケージ", paths)
+    # (学習で削除する列 c だけを替え, 学習に使った行の指紋と合わない行に
+    # する. 予測は同じ)
     source = tmp_path / "new.csv"
-    pd.read_csv(csv).head(10).to_csv(source, index=False)
+    fresh = pd.read_csv(csv).head(10)
+    fresh["c"] = fresh["c"] + 1000
+    fresh.to_csv(source, index=False)
     response = client.post(f"/api/bundles/{bundle}/predict",
                            json={"source": str(source)})
     assert response.status_code == 201, response.text
@@ -1859,8 +1863,11 @@ def test_single_future_rows(
     # 1/10 までのファイル (1/6 の雨の量は空) で, 1/11 の行を足して 1/14 の
     # 答えまで出す
     source = tmp_path / "new.csv"
+    # (学習で削除する列 c だけを替え, 学習に使った行の指紋と合わない行に
+    # する. 予測は同じ)
     frame = pd.read_csv(places["csv"]).head(10)
     frame.loc[frame["date"] == "2026-01-06", "rain"] = None
+    frame["c"] = frame["c"] + 1000
     frame.to_csv(source, index=False)
     response = client.post(f"/api/bundles/{weather}/predict",
                            json={"source": str(source)})
