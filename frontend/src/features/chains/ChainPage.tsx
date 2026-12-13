@@ -8,7 +8,7 @@ import type { Chain, ChainPart, ShapeOptions } from '../../api/types'
 import { PathField } from '../../components/PathPicker'
 import { Button, Card, ErrorBox, PageHeader } from '../../components/common'
 import { Crumbs, PageStatus } from '../../components/ui'
-import { inputsText } from '../../lib/chain'
+import { inputsText, partTitle } from '../../lib/chain'
 import { useStage } from '../../lib/stage'
 import { CompareResultsCard, MAX_COMPARE } from '../results/CompareResultsCard'
 import { ReadingPanel } from '../reading/ReadingPanel'
@@ -27,7 +27,7 @@ function PartCard({
   const mine = part.choices.filter((choice) => choice.from_part)
   const others = part.choices.filter((choice) => !choice.from_part)
   return (
-    <Card title={`${part.index + 1} 段目「${part.id}」${part.final ? ' (最終の答え)' : ''}`}>
+    <Card title={`${partTitle(part)}${part.final ? ' (最終の答え)' : ''}`}>
       <p className="text-sm">{`予測する列: ${part.outputs.join('、')}`}</p>
       <p className="mt-1 text-sm text-ink-2">{inputsText(part)}</p>
       <label htmlFor={id} className="mt-4 mb-1 block text-xs font-medium text-ink-2">
