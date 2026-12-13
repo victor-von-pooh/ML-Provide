@@ -1162,6 +1162,87 @@ def test_auto_register_parts(
     assert again["created"] is False
 
 
+def test_chain_red_part_after_auto(
+    client: TestClient, pathfinder_home: Path, tmp_path: Path  # noqa: F811
+) -> None:
+    """
+    段に分けた問題で, 赤の実験しか無い段があっても, 自動で登録できるもの
+    (ほかの段の赤でない実験と新しい実験) を先に登録し, それが無くなってから
+    実験の一覧のダイアログを指すことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    pathfinder_home: Path
+        ML-Pathfinder の保存場所
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    def progress() -> Any:
+        return client.get(
+            "/api/progress", params={"problem": PROBLEM_ID}
+        ).json()
+
+    # 段ごとの実験の出力先に推論パッケージを置き, 天気の段の実験だけを赤に
+    places = chained_problem(pathfinder_home, tmp_path / "projects")
+    runs = {}
+    for key in ("weather", "umbrella"):
+        made = create_part(client, f"{key} の元", places[key])
+        entry = client.get(f"/api/bundles/{made}").json()
+        runs[key] = places[key]["run"] / "inference"
+        shutil.copytree(entry["path"], runs[key])
+        assert client.delete(f"/api/bundles/{made}").status_code in (
+            200, 204
+        )
+    write_evaluation(places["weather"]["run"], "trivial_test", [BAD_ROW])
+    to_dialog = {
+        "label": "実験の一覧から登録",
+        "detail": (
+            "1 段目「天気」の学習した実験はどれも比べる相手を明らかに下回り"
+            "ました。推論パッケージの一覧の「実験の一覧から登録」で判定を"
+            "確認してから選びます。"
+        ),
+        "path": "/?add=experiments",
+    }
+
+    # 1 段だけ赤で, ほかの段に赤でない実験がある間は, 行き先を段階の頭に
+    # して, 開いたときの自動の登録を先に済ませる
+    body = progress()
+    assert body["state"] == "none"
+    assert body["next"]["label"] == "段をつないで推論する"
+    assert body["next"]["path"] is None
+    body = client.post(f"/api/problems/{PROBLEM_ID}/bundle").json()
+    assert body["created"] is True and body["chained"] is True
+    assert body["bundle"]["path"] == str(runs["umbrella"].resolve())
+
+    # 赤の段だけが残れば, 実験の一覧のダイアログを指す
+    body = progress()
+    assert body["state"] == "none" and "「天気」" in body["summary"]
+    assert body["next"] == to_dialog
+
+    # 傘の段を学習し直した新しい実験がある間も, 先に自動で登録する
+    # (秒を変えてから実験を置く)
+    time.sleep(1.1)
+    newer = places["umbrella"]["run"].parent / "00-00-01" / "inference"
+    shutil.copytree(runs["umbrella"], newer)
+    time.sleep(0.01)
+    stamp = time.time()
+    os.utime(newer / "inference.yaml", (stamp, stamp))
+    body = progress()
+    assert body["state"] == "none"
+    assert body["next"]["label"] == "段をつないで推論する"
+    assert body["next"]["path"] is None
+    body = client.post(f"/api/problems/{PROBLEM_ID}/bundle").json()
+    assert body["created"] is True
+    assert body["bundle"]["path"] == str(newer.resolve())
+    assert progress()["next"] == to_dialog
+
+
 def test_chain_ahead_not_checked(
     client: TestClient, chained: dict[str, Any], tmp_path: Path,  # noqa: F811
     monkeypatch: pytest.MonkeyPatch
