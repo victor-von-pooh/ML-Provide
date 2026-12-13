@@ -111,9 +111,13 @@ export function triedReasonsNote(
   return `${which}は、動かす前の前提で数えたもの。試した前提で数え直した数は、結論と「前提を変えて試す」に出ている。`
 }
 
-/** 理由の箇条書きの見出し (当てにできるときは, 当てにできる理由) */
+/**
+ * 理由の箇条書きの見出し. 確認できない (`unknown`) のは失敗でなくまだ確かめられないことなので,
+ * 「当てにできない」とは書かない
+ */
 export function reasonsHeading(verdict: Verdict): string {
-  return verdict === 'reliable' ? '当てにできる理由' : 'なぜ当てにできないか'
+  if (verdict === 'reliable') return '当てにできる理由'
+  return verdict === 'unknown' ? 'なぜ確認できないか' : 'なぜ当てにできないか'
 }
 
 /**
@@ -324,7 +328,9 @@ export interface CriteriaInput {
   /** 正解の列と比べた行動の数 (試している間は試した決め方で数え直したもの) */
   actions?: ActionCounts | null
   /** 正解の列と比べた確認 (この画面が比べる相手) */
-  check?: { metric: string; baseline_label: string | null } | null
+  check?: { metric: string; baseline_label: string | null; acting?: boolean | null } | null
+  /** 答え合わせの損 (損が数の振り分けだけ. 判定は損で決めるので, 比べる相手も損で言う) */
+  loss?: { always: number; never: number } | null
   /** 問題の設定の言葉 */
   terms?: ConclusionTerms | null
 }
@@ -371,12 +377,23 @@ export function criteriaLines(input: CriteriaInput): string[] {
   }
   if (baseline) {
     const check = input.check
-    const compared =
-      check?.metric === 'accuracy' && check.baseline_label !== null
-        ? `比べているのは、いつも「${check.baseline_label}」と答える決め方との差。`
-        : check?.metric === 'mae'
-          ? '比べているのは、いつも平均を答える決め方との差。'
-          : ''
+    // 答え合わせを行動で数えた結果は, いつも行動するかしないかと比べる (言葉はバックエンドの
+    // briefs.action_words と同じく, 行動と否定の両方があるときだけ問題の言葉). 損が数なら判定は
+    // 損で決めるので, 損の小さい方 (同じなら行動する方. briefs.ahead_brief と同じ) と比べる
+    const acting = typeof check?.acting === 'boolean' ? check.acting : null
+    const verb = input.terms?.verb?.trim()
+    const negative = input.terms?.negative?.trim()
+    const [doing, notDoing] = verb && negative ? [verb, negative] : ['回す', '回さない']
+    const loss = input.loss
+    const compared = loss
+      ? `比べているのは、いつも${loss.always <= loss.never ? doing : notDoing}場合との損の差。`
+      : acting !== null
+        ? `比べているのは、いつも${acting ? doing : notDoing}場合との差。`
+        : check?.metric === 'accuracy' && check.baseline_label !== null
+          ? `比べているのは、いつも「${check.baseline_label}」と答える決め方との差。`
+          : check?.metric === 'mae'
+            ? '比べているのは、いつも平均を答える決め方との差。'
+            : ''
     lines.push(`この画面は、上の比べる相手とは比べていない。${compared}`)
   }
   return lines

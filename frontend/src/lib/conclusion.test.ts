@@ -297,6 +297,31 @@ describe('理由のカードの先頭の基準と比べる相手', () => {
     ])
   })
 
+  it('行動で数えた答え合わせは, いつも行動するかしないかとの差と言う', () => {
+    const lines = criteriaLines({
+      baseline: 'いつも天気予報で決める。',
+      check: { metric: 'accuracy', baseline_label: null, acting: false },
+      terms: { verb: '傘を持っていく', negative: '傘を持っていかない' },
+    })
+    expect(lines.at(-1)).toBe(
+      'この画面は、上の比べる相手とは比べていない。比べているのは、いつも傘を持っていかない場合との差。',
+    )
+  })
+
+  it('損が数の答え合わせは, accuracy の基準でなく損の小さい方の行動と比べると言う', () => {
+    // 見逃しの損 5, 空振りの損 1. 当たり 5, 見逃し 3, 空振り 2, 見送り 30
+    // (accuracy の基準はいつも持っていかないが, 損はいつも持っていく方が小さい)
+    const lines = criteriaLines({
+      baseline: 'いつも天気予報で決める。',
+      check: { metric: 'accuracy', baseline_label: null, acting: false },
+      loss: { always: 32, never: 40 },
+      terms: { verb: '傘を持っていく', negative: '傘を持っていかない' },
+    })
+    expect(lines.at(-1)).toBe(
+      'この画面は、上の比べる相手とは比べていない。比べているのは、いつも傘を持っていく場合との損の差。',
+    )
+  })
+
   it('基準も比べる相手も無ければ出さず, 行動の数が無ければ件数だけ', () => {
     expect(criteriaLines({ decided, actions })).toEqual([])
     expect(criteriaLines({ success: '週 30 本以下', decided })).toEqual([

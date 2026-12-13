@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatTime, shortPath, shortPathsIn } from './format'
+import { formatTime, joinWords, shortPath, shortPathsIn } from './format'
 
 describe('shortPath', () => {
   it('ホームの下を ~ にする', () => {
@@ -57,5 +57,13 @@ describe('formatTime', () => {
   it('空なら空の文字にし, 読めなければそのまま返す', () => {
     expect(formatTime(null)).toBe('')
     expect(formatTime('不明')).toBe('不明')
+  })
+})
+
+describe('joinWords', () => {
+  it('英数字との間だけ空白を入れる', () => {
+    expect(joinWords('pressure', 'を予測した')).toBe('pressure を予測した')
+    expect(joinWords('降水量、平均気温', 'を予測した')).toBe('降水量、平均気温を予測した')
+    expect(joinWords('降水量', 'p50')).toBe('降水量 p50')
   })
 })

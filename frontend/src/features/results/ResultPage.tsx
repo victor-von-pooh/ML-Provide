@@ -12,7 +12,7 @@ import { Crumbs, FieldProblems, PageStatus } from '../../components/ui'
 import { problemIds } from '../../lib/problems'
 import { useStage } from '../../lib/stage'
 import { cautionText } from '../../lib/brief'
-import { formatNumber, formatPercent, formatTime, formatValue } from '../../lib/format'
+import { formatNumber, formatPercent, formatTime, formatValue, joinWords } from '../../lib/format'
 import {
   FORM_LABELS,
   maskNames,
@@ -1415,7 +1415,7 @@ export function ResultPage() {
   const sentence = latest
     ? latest.text
     : multi
-      ? `${(summary?.predicted ?? 0).toLocaleString()} 件で、${targets.join('、')}を予測した`
+      ? `${(summary?.predicted ?? 0).toLocaleString()} 件で、${joinWords(targets.join('、'), 'を予測した')}`
       : (conclusionSentence(tried ?? data.decision, brief, data.problem_terms) ??
         data.sentences[0] ??
         null)
@@ -1467,6 +1467,7 @@ export function ResultPage() {
           decided: latest ? null : (tried ?? data.decision),
           actions: latest ? null : actions,
           check: data.check,
+          loss: data.ahead_tally?.loss ?? null,
           terms: data.problem_terms,
         })
   // 前提のカードは, 意思決定を選べる結果 (2 つの種類の分類と, 量) か, 意思決定のある結果だけ
