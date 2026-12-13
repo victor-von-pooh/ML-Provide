@@ -14,10 +14,21 @@
 ## 優先度 中
 
 ### 名前の案に, 学習・評価の段階で実験に付けた名前を使う
-- 何を: 結果の名前の案は, 前の結果との違い (使った列, 推論パッケージ, 推論するデータなど) から作る. 学習・評価の段階で実験に付けた名前 (「rain の列を足した」など) は使っていない. ML-Studio の中では, ML-Dashboard の保存場所を `problems_dir` と同じやり方で受け取る. 結果の元の実験 (`traced_run`) が入る学習のプロジェクトを `projects.json` で探し, `notes/<project_id>.json` の中から `run_label` と同じ鍵 (`<名前>/<日付>/<時刻>`) の名前を読む. 名前があれば, それを名前の案にする. ML-Provide を単独で起動したとき (保存場所を渡されないとき) と, 名前が無いときは, 今の名前の案のままにする
+- 何を: 結果の名前の案は, 前の結果との違い (使った列, 推論パッケージ, 推論するデータなど) から作る. 学習・評価の段階で実験に付けた名前 (「rain の列を足した」など) は使っていない. これを次の手順で名前の案に使う
+    - ML-Studio の中では, ML-Provide が ML-Dashboard の保存場所を受け取る. 渡し方は `problems_dir` と同じ
+    - 結果の元の実験は `traced_run` でたどる. その実験が属する学習のプロジェクトを `projects.json` で探す. `path` が実験のパスの上の階層にあるものを選ぶ. 比べるときは両方のパスを resolve する
+    - 鍵は ML-Dashboard の実験の id (`make_run_id`) と同じ作り方にする. プロジェクトの出力先から実験までの相対パスで, 多くは `<名前>/<日付>/<時刻>` になる. 出力先はプロジェクトの config の `experiment.output_dir` から読む. 出力先を `outputs` 以外にした実験もあるので, `run_label` は使わない
+    - `notes/<project_id>.json` から, この鍵の `title` を読む. 名前があれば, それを名前の案にする. 名前の横の「(前の結果との違いから作った案)」も, 実験の名前だと分かる文に替える
+    - ML-Provide を単独で起動したとき (保存場所を渡されないとき) と, 名前が無いときは, 今の名前の案のままにする
 - 理由: 学習・評価の段階で付けた名前と同じ名前で推論の結果を呼べれば, 2 つの段階で同じ条件を探し直さずに済むため
-- 終わりの条件: ML-Studio の中で, 学習・評価の段階で実験に付けた名前が推論の結果の名前の案に出ることを, ML-Provide の単体テストと ML-Studio の e2e が確かめる. 単独で起動したときに今の名前の案が出ることも, ML-Provide の単体テストが確かめる
-- つながり: 保存場所を渡すのは ML-Studio の `create_stage_apis` (`backend/src/ml_studio/app.py`). 名前は ML-Dashboard の保存場所の `notes/<project_id>.json` にあり, 学習のプロジェクトの場所と id は同じ保存場所の `projects.json` にある
+- 終わりの条件: 次の 4 つを確かめる. 初めの 3 つは ML-Provide の単体テストで, 最後の 1 つは ML-Studio の e2e で確かめる
+    - `notes/<project_id>.json` に `{"<名前>/<日付>/<時刻>": {"title": "rain の列を足した"}}` があるとき, その実験から出した結果に付ける名前の案が「rain の列を足した」になる
+    - `notes/<project_id>.json` が無いときは, 今の名前の案になる
+    - 単独で起動したときは, 今の名前の案になる
+    - 学習・評価の段階で実験に名前を付けてから推論する. 推論の結果の画面の「名前:」の横にその名前が出て, 「この名前にする」のボタンがあることを見る
+- つながり: 保存場所を渡すのは ML-Studio の `create_stage_apis` (`backend/src/ml_studio/app.py`). 今は `problems_dir` だけを渡している. ML-Dashboard の保存場所 (ML-Dashboard の `create_api` の `data_dir`) を渡す手順は, これから足す
+    - 名前は ML-Dashboard の保存場所の `notes/<project_id>.json` にある. 学習のプロジェクトの場所と id は, 同じ保存場所の `projects.json` にある
+    - ML-Provide は, ML-Dashboard の notes の形 (`title`) を直接読む. 形を変えるときは, 両方のリポジトリを直す
 
 ## 優先度 低
 
