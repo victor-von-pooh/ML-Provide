@@ -1426,11 +1426,46 @@ def column_value(metric: Any, value: Any) -> str:
     Returns
     ----------
     text: str
-        accuracy なら「87.0%」, 他は有効数字 4 桁
+        accuracy なら「87.0%」, 他は metric_text の形
     """
     number = float(value)
     text = f"{number * 100:.1f}%" if metric == "accuracy" \
-        else f"{number:.4g}"
+        else metric_text(number)
+
+    return text
+
+
+def metric_text(number: float) -> str:
+    """
+    指標の値を, ML-Dashboard の formatMetric と同じ形の文字にする関数
+
+    学習・評価の画面と結論の画面で, 同じ列の値を同じ文字で出すため
+
+    Parameters
+    ----------
+    number: float
+        値
+
+    Returns
+    ----------
+    text: str
+        10 万以上と 0.001 未満は指数 (「1.235e+5」), 整数はそのまま,
+        100 以上は小数 1 桁, 他は有効数字 4 桁 (末尾の 0 を除く)
+    """
+    if not math.isfinite(number):
+        return "-"
+    if number == 0:
+        return "0"
+    size = abs(number)
+    if size >= 1e5 or size < 1e-3:
+        mantissa, exponent = f"{number:.3e}".split("e")
+        text = f"{mantissa}e{int(exponent):+d}"
+    elif number.is_integer():
+        text = str(int(number))
+    elif size >= 100:
+        text = f"{number:.1f}"
+    else:
+        text = f"{number:.4g}"
 
     return text
 
@@ -1473,7 +1508,7 @@ def column_measures(verdict: dict[str, Any]) -> list[str]:
             # の割合がしきい値以上のときは割合を出さない
             skill = column.get("skill")
             label = (
-                f"差が小さい ({round(float(skill) * 100)}%)"
+                f"差が小さい ({math.floor(float(skill) * 100 + 0.5)}%)"
                 if isinstance(skill, (int, float)) and skill < SMALL_SKILL
                 else "差が小さい"
             )

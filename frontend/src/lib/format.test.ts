@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatTime, joinWords, shortPath, shortPathsIn } from './format'
+import { formatMetric, formatTime, joinWords, shortPath, shortPathsIn } from './format'
 
 describe('shortPath', () => {
   it('ホームの下を ~ にする', () => {
@@ -65,5 +65,19 @@ describe('joinWords', () => {
     expect(joinWords('pressure', 'を予測した')).toBe('pressure を予測した')
     expect(joinWords('降水量、平均気温', 'を予測した')).toBe('降水量、平均気温を予測した')
     expect(joinWords('降水量', 'p50')).toBe('降水量 p50')
+  })
+})
+
+describe('formatMetric', () => {
+  it('ML-Dashboard の formatMetric と同じ形にする (バックエンドの metric_text とも同じ)', () => {
+    expect(formatMetric(12345.6)).toBe('12345.6')
+    expect(formatMetric(123456.7)).toBe('1.235e+5')
+    expect(formatMetric(0.0005)).toBe('5.000e-4')
+    expect(formatMetric(548.0)).toBe('548')
+    expect(formatMetric(5.352)).toBe('5.352')
+    expect(formatMetric(1013.27)).toBe('1013.3')
+    expect(formatMetric(0.5)).toBe('0.5')
+    expect(formatMetric(-0.00012)).toBe('-1.200e-4')
+    expect(formatMetric(0)).toBe('0')
   })
 })

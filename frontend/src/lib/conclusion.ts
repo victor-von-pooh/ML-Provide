@@ -7,7 +7,7 @@ import type {
   RunVerdict,
   Verdict,
 } from '../api/types'
-import { formatNumber } from './format'
+import { formatMetric, formatNumber } from './format'
 import { splitReason } from './brief'
 import { candidatesText, limitText } from './price'
 
@@ -789,9 +789,7 @@ export function columnTexts(verdict: RunVerdict): string[] {
   if (columns.length < 2) return []
   return columns.map((column) => {
     const shown = (value: number) =>
-      column.metric === 'accuracy'
-        ? `${(value * 100).toFixed(1)}%`
-        : String(Number(value.toPrecision(4)))
+      column.metric === 'accuracy' ? `${(value * 100).toFixed(1)}%` : formatMetric(value)
     let label = COLUMN_LABELS[column.level]
     if (column.level === 'good' && column.small) {
       // 差が小さいかは今のやり方との差の割合でも決まるので, 表の相手との割合が 20% 以上なら割合を出さない
