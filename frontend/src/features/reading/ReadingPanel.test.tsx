@@ -339,7 +339,7 @@ describe('推論するファイルの読み方', () => {
     fireEvent.change(encoding, { target: { value: 'cp932' } })
     expect(
       await screen.findByText(
-        '選んだ文字コードと区切り文字で、読み方の案を作り直しました。列の名前の行、データの始まる行、使う列と名前を確認してください。',
+        '選んだ値で、読み方の案を作り直しました。列の名前の行、データの始まる行、使う列と名前を確認してください。',
       ),
     ).toBeInTheDocument()
     expect(bundleReading).toHaveBeenCalledWith('b3', {
