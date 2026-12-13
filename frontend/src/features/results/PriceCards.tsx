@@ -114,7 +114,7 @@ export function PriceEvaluationsView({
       </p>
     )
   return (
-    <div className="overflow-x-auto">
+    <div className="relative overflow-x-auto">
       <table className="w-full text-sm">
         <caption className="sr-only">
           実験の評価 (分割ごとの販売数の誤差、弾力性、選んだ値段と今の値段の見込みの利益)
@@ -244,7 +244,7 @@ function ElasticityCard({
   return (
     <Card title="弾力性の分布">
       {found ? (
-        <div className="overflow-x-auto">
+        <div className="relative overflow-x-auto">
           <table className="w-full text-sm">
             <caption className="sr-only">
               弾力性の分布 (予測した行の平均、最小、10 % 点、中央、90 %
@@ -323,7 +323,7 @@ function PricesCard({ result, decided }: { result: Result; decided: PriceDecisio
             <Spinner label="選んだ値段を読んでいます" />
           ) : rows.length > 0 ? (
             <>
-              <div className="overflow-x-auto">
+              <div className="relative overflow-x-auto">
                 <table className="w-full text-sm">
                   <caption className="sr-only">
                     選んだ値段 (見込みの利益の差の大きい順。行の位置、行の id、商品の

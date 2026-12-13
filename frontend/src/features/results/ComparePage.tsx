@@ -89,7 +89,7 @@ function TargetNotice() {
 function CompareTable({ data, onlyDiffers }: { data: Comparison; onlyDiffers: boolean }) {
   const sections = compareSections(data.results)
   return (
-    <div className="overflow-auto rounded-xl border border-line bg-surface">
+    <div className="relative overflow-auto rounded-xl border border-line bg-surface">
       <table className="w-full text-sm">
         <caption className="sr-only">
           {data.chain

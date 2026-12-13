@@ -93,7 +93,7 @@ function RawRows({ rows, draft }: { rows: string[][]; draft: ReadingDraft }) {
   const header = Number.parseInt(draft.headerRow, 10)
   const start = Number.parseInt(draft.dataStart, 10)
   return (
-    <div className="max-h-64 overflow-auto rounded-lg border border-line">
+    <div className="max-h-64 relative overflow-auto rounded-lg border border-line">
       <table className="text-xs" aria-label="ファイルの先頭の行">
         <tbody>
           {rows.map((cells, index) => {
@@ -254,7 +254,7 @@ function ReadingEditor({
           ))}
         </p>
       )}
-      <div className="max-h-96 overflow-auto rounded-lg border border-line">
+      <div className="max-h-96 relative overflow-auto rounded-lg border border-line">
         <table className="w-full text-sm" aria-label="ファイルの列と推論で使う名前">
           <thead className="sticky top-0 z-10 bg-surface-2 text-xs">
             <tr>

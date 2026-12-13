@@ -52,7 +52,7 @@ export function AnomalyEvaluationsTable({
       </p>
     )
   return (
-    <div className="overflow-x-auto">
+    <div className="relative overflow-x-auto">
       <table className="w-full text-sm">
         <caption className="sr-only">
           実験の評価 (分割ごとの上位 K 件の precision と PR-AUC)
@@ -108,7 +108,7 @@ function DistributionCard({ summary }: { summary: AnomalySummary }) {
   ] as const
   return (
     <Card title="異常スコアの分布">
-      <div className="overflow-x-auto">
+      <div className="relative overflow-x-auto">
         <table className="w-full text-sm">
           <caption className="sr-only">
             異常スコアの分布 (新しい行と学習用の正常の行の中央、90 % 点、99 % 点、最大)
@@ -168,7 +168,7 @@ function TopRowsCard({ summary }: { summary: AnomalySummary }) {
       padded={false}
     >
       {summary.top.length > 0 ? (
-        <div className="overflow-x-auto">
+        <div className="relative overflow-x-auto">
           <table className="w-full text-sm">
             <caption className="sr-only">
               異常スコアの上位の行 (順位、行の位置、行の id、異常スコア、最も外れた列)
@@ -293,7 +293,7 @@ function ReviewCard({ result }: { result: Result }) {
                   {rows.length} 件のうち {done}{' '}
                   件を確認した。同じ行を何度確認してもよく、最後の記録が今の判断になる。時刻は押したときの時刻。
                 </p>
-                <div className="overflow-x-auto">
+                <div className="relative overflow-x-auto">
                   <table className="w-full text-sm">
                     <caption className="sr-only">
                       人の確認に回した行 (異常スコアの高い順。順位、行の
@@ -402,7 +402,7 @@ function ReviewRecordsCard({ result }: { result: Result }) {
       {reviews.isPending ? (
         <Spinner label="確認の記録を読んでいます" />
       ) : records.length > 0 ? (
-        <div className="max-h-[24rem] overflow-auto">
+        <div className="max-h-[24rem] relative overflow-auto">
           <table className="w-full text-sm">
             <caption className="sr-only">
               確認の記録 (書いた順。行の id、判断、確認した人、時刻)

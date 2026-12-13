@@ -94,7 +94,7 @@ function QueryRow({ resultId, query }: { resultId: string; query: SearchQuery })
       {query.status !== 'ok' ? (
         <p className="text-xs text-critical-text">並べられなかった: {query.reason}</p>
       ) : (
-        <div className="flex gap-3 overflow-x-auto pb-1">
+        <div className="flex gap-3 relative overflow-x-auto pb-1">
           <figure className="flex w-28 shrink-0 flex-col gap-1">
             <img
               src={api.searchPhotoUrl(resultId, 'query', query.path)}

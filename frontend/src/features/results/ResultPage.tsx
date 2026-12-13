@@ -212,7 +212,7 @@ function GroupTable({ result }: { result: Result }) {
   ]
   return (
     <Card title={`${result.rules?.group_by ?? ''} ごと`} padded={false}>
-      <div className="max-h-96 overflow-auto">
+      <div className="max-h-96 relative overflow-auto">
         <table className="w-full text-sm">
           <caption className="sr-only">まとめる列の値ごとの件数と内訳</caption>
           <thead className="sticky top-0 bg-surface text-xs text-ink-3">
@@ -607,7 +607,7 @@ function RowsTable({
               は表に出さず、CSV に入れる。
             </p>
           )}
-          <div className="max-h-[32rem] overflow-auto">
+          <div className="max-h-[32rem] relative overflow-auto">
             <table className="w-full text-xs">
               <caption className="sr-only">
                 {ranking

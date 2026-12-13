@@ -42,7 +42,7 @@ function PartTable({ part, later }: { part: ChainDetail['parts'][number]; later:
           </span>
         )}
       </p>
-      <div className="mt-1 max-h-80 overflow-auto rounded-lg border border-line">
+      <div className="mt-1 max-h-80 relative overflow-auto rounded-lg border border-line">
         <table className="w-full text-xs">
           <thead className="sticky top-0 bg-surface-2">
             <tr>
@@ -151,7 +151,7 @@ export function ChainCard({ result, chain }: { result: Result; chain: ResultChai
       )}
       <AheadCheck result={result} />
       {answers.length > 0 && (
-        <div className="mt-4 max-h-72 overflow-auto rounded-lg border border-line">
+        <div className="mt-4 max-h-72 relative overflow-auto rounded-lg border border-line">
           <table className="w-full text-sm">
             <thead className="sticky top-0 bg-surface-2">
               <tr>
