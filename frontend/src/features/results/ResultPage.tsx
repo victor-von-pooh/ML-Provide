@@ -1550,9 +1550,13 @@ export function ResultPage() {
     : {
         tiles: data.decision ? premiseTiles(data.decision.decision, data.problem_terms) : null,
         onTry: openDecision,
-        idle: amount
-          ? 'まだ決めていない。足りない時と余った時の損を書くと、行ごとの量を決める。'
-          : undefined,
+        // 問題の設定で意思決定しないと答えた問題は, 損を書くよう勧めずに答えのとおりに出す
+        idle:
+          data.problem_info?.decision === 'none'
+            ? '問題の設定で、意思決定はしないと答えた。予測を見て人が決める。'
+            : amount
+              ? 'まだ決めていない。足りない時と余った時の損を書くと、行ごとの量を決める。'
+              : undefined,
       }
   // 結論と根拠と前提を, 印刷用の 1 枚の HTML にして新しいタブで開く (開けなければ知らせる)
   const writeSheet = () => {

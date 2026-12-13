@@ -1328,6 +1328,8 @@ export interface Result {
     success?: string | null
     /** 比べる相手 (`ml.parts.0.baseline`. 無いか前に保存した結果は null か無い) */
     baseline?: string | null
+    /** 意思決定の型 (`action.decision` の type. 無いか前に保存した結果は null か無い) */
+    decision?: string | null
   } | null
   /** 推論したときにつないだ問題の結論の型 (つないでいないか, 前に保存した結果は null か無い) */
   conclusion_scope?: ConclusionScope | null

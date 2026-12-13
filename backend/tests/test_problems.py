@@ -1170,6 +1170,10 @@ def test_terms_from_problem(client: TestClient, tmp_path: Path) -> None:
     assert info["baseline"] == ml_quest.active_value(
         problem, "ml.parts.0.baseline"
     ) and info["baseline"]
+    # 意思決定の型は, 問題の意思決定の答えの type
+    assert info["decision"] == ml_quest.active_value(
+        problem, "action.decision"
+    )["type"]
     assert reread["problem_info"] == info
     # 店ごとに先を予測する問題は最新の答えの型で, 結論の頭は店ごとの最も
     # 新しい日の答え (推論した全体の集計は理由の箇条の先頭に回す)
