@@ -1700,7 +1700,7 @@ test('異常スコアの推論パッケージを場所で登録して推論し, 
   }
 })
 
-test('効果の推論パッケージを場所で登録して推論し, 効果の上位から配る行と Qini の曲線を見て, 上限を変えると配る行が変わる', async ({
+test('効果の推論パッケージを場所で登録して推論し, 効果の上位から配る行と Qini 曲線を見て, 上限を変えると配る行が変わる', async ({
   page,
 }) => {
   const root = path.resolve(import.meta.dirname, '.work', 'uplift')
@@ -1713,7 +1713,7 @@ test('効果の推論パッケージを場所で登録して推論し, 効果の
     await expect(
       page.getByRole('table', { name: /^実験の評価 \(分割ごとの Qini 係数/ }),
     ).toContainText('検証用')
-    await expect(page.getByRole('img', { name: /^検証用の Qini の曲線/ })).toBeVisible()
+    await expect(page.getByRole('img', { name: /^検証用の Qini 曲線/ })).toBeVisible()
     await expect(page.getByRole('region', { name: '意思決定' })).toHaveCount(0)
     // 問題の欄を出す (つなぐと, 問題の判断を推論の欄の既定にする)
     await expect(page.getByRole('heading', { name: '問題', exact: true })).toBeVisible()
@@ -1733,7 +1733,7 @@ test('効果の推論パッケージを場所で登録して推論し, 効果の
     await expect(page.getByText(/^40 行のうち 39 行の効果/)).toBeVisible()
     await expect(page.getByText(/^効果の高い順に 5 件に配る/)).toBeVisible()
     await expect(page.getByLabel('言葉の説明')).toContainText('処置群は')
-    await expect(page.getByLabel('言葉の説明')).toContainText('Qini の曲線は')
+    await expect(page.getByLabel('言葉の説明')).toContainText('Qini 曲線は')
     await expect(page.getByText(/^効果の高い上位 30 % \(11 行\):/)).toBeVisible()
     await expect(
       page
@@ -1741,7 +1741,7 @@ test('効果の推論パッケージを場所で登録して推論し, 効果の
         .getByRole('row')
         .nth(1),
     ).toContainText('新しい行 (39 行)')
-    await expect(page.getByRole('img', { name: /^テスト用の Qini の曲線/ })).toBeVisible()
+    await expect(page.getByRole('img', { name: /^テスト用の Qini 曲線/ })).toBeVisible()
     const list = page.getByRole('table', { name: /^配る行/ })
     await expect(list.getByRole('row')).toHaveCount(6)
     const first = (await list.getByRole('row').nth(1).textContent()) ?? ''

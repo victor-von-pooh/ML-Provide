@@ -46,7 +46,7 @@ function NumberCell({ children }: { children: React.ReactNode }) {
 }
 
 /**
- * 結論の文に初めて出る言葉 (効果, 処置の群と対照の群, Qini の曲線と係数, 上位 K 割) と効果の決め方の説明と,
+ * 結論の文に初めて出る言葉 (効果, 処置の群と対照の群, Qini 曲線と Qini 係数, 上位 K 割) と効果の決め方の説明と,
  * 無作為に配った記録を前提にした見積もりという前提
  */
 export function UpliftTerms({
@@ -74,7 +74,7 @@ export function UpliftTerms({
       )}
       <dt className="font-medium text-ink">処置群と対照群</dt>
       <dd>{GROUPS_TEXT}</dd>
-      <dt className="font-medium text-ink">Qini の曲線と係数</dt>
+      <dt className="font-medium text-ink">Qini 曲線と Qini 係数</dt>
       <dd>{QINI_TEXT}</dd>
       <dt className="font-medium text-ink">{topText(k)} の効果の差</dt>
       <dd>{liftText(k)}</dd>
@@ -102,7 +102,7 @@ function ticks(low: number, high: number): number[] {
 }
 
 /**
- * Qini の曲線とでたらめに配る線の図 (1 つの分割). 横は配った行の割合, 縦は増えた結果の積み上げ.
+ * Qini 曲線とでたらめに配る線の図 (1 つの分割). 横は配った行の割合, 縦は増えた結果の積み上げ.
  * 指か矢印のキーで点を選ぶと, その点の値を出す
  */
 export function QiniChart({ name, curve }: { name: string; curve: QiniCurve }) {
@@ -161,7 +161,7 @@ export function QiniChart({ name, curve }: { name: string; curve: QiniCurve }) {
               style={{ stroke: 'var(--series-1)' }}
             />
           </svg>
-          Qini の曲線 (効果の高い順に配る)
+          Qini 曲線 (効果の高い順に配る)
         </span>
         <span className="inline-flex items-center gap-1.5">
           <svg width="20" height="8" aria-hidden>
@@ -185,7 +185,7 @@ export function QiniChart({ name, curve }: { name: string; curve: QiniCurve }) {
           className="w-full touch-none"
           role="img"
           tabIndex={0}
-          aria-label={`${name}の Qini の曲線。全てに配ったときの増えた結果 ${formatValue(curve.qini[last])}。値は下の表でも読める`}
+          aria-label={`${name}の Qini 曲線。全てに配ったときの増えた結果 ${formatValue(curve.qini[last])}。値は下の表でも読める`}
           aria-describedby={tableId}
           onPointerMove={(event) =>
             pick(event.clientX, event.currentTarget.getBoundingClientRect())
@@ -297,7 +297,7 @@ export function QiniChart({ name, curve }: { name: string; curve: QiniCurve }) {
               上位 {(point.fraction * 100).toFixed(0)} % ({formatNumber(point.rows)} 行)
             </div>
             <div>
-              Qini の曲線{' '}
+              Qini 曲線{' '}
               <span className="tabular-nums font-semibold">{formatValue(point.qini)}</span>
             </div>
             <div>
@@ -310,12 +310,12 @@ export function QiniChart({ name, curve }: { name: string; curve: QiniCurve }) {
         <summary className="cursor-pointer">{name}の曲線の値を表で見る</summary>
         <div className="mt-1 max-h-56 relative overflow-auto">
           <table id={tableId} className="w-full text-xs">
-            <caption className="sr-only">{name}の Qini の曲線の値</caption>
+            <caption className="sr-only">{name}の Qini 曲線の値</caption>
             <thead className="sticky top-0 bg-surface text-ink-3">
               <tr className="border-b border-line">
                 <Heading right>配った割合</Heading>
                 <Heading right>配った行</Heading>
-                <Heading right>Qini の曲線</Heading>
+                <Heading right>Qini 曲線</Heading>
                 <Heading right>でたらめ</Heading>
               </tr>
             </thead>
@@ -352,7 +352,7 @@ function liftCell(lift: number | null, inline = false): React.ReactNode {
 }
 
 /**
- * 実験の Qini 係数と上位 K 割の効果の差の表 (分割ごと) と, Qini の曲線の図.
+ * 実験の Qini 係数と上位 K 割の効果の差の表 (分割ごと) と, Qini 曲線の図.
  * 無ければ実験の評価の無い推論パッケージと書く
  */
 export function UpliftEvaluationsView({
@@ -677,7 +677,7 @@ function TreatedCard({ result }: { result: Result }) {
   )
 }
 
-/** 効果の結果の, 効果の分布, 実験の評価と Qini の曲線, 上位の行, 配る行 */
+/** 効果の結果の, 効果の分布, 実験の評価と Qini 曲線, 上位の行, 配る行 */
 export function UpliftCards({ result, summary }: { result: Result; summary: UpliftSummary }) {
   const k = resultK(result, summary)
   return (

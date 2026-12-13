@@ -174,7 +174,7 @@ uv run python ../frontend/e2e/make_group.py "$WORK/project" "$WORK/group"
 uv run python ../frontend/e2e/make_anomaly.py "$WORK/anomaly"
 
 # 効果の見積もりの骨組みの実験と同じ成果物 (効果の決め方, 前処理のレシピ, 行ごとの効果, 検証用と
-# テスト用の評価と Qini の曲線, 2 つの予測のモデル) と, 効果の推論パッケージ (バージョン 12. ML-Inference の
+# テスト用の評価と Qini 曲線, 2 つの予測のモデル) と, 効果の推論パッケージ (バージョン 12. ML-Inference の
 # make_uplift_bundle) を作り, 効果を見積もる新しい顧客の表を書く
 uv run python ../frontend/e2e/make_uplift.py "$WORK/uplift"
 

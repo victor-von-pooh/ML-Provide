@@ -2337,7 +2337,7 @@ def demand_meta(
 
 def uplift_meta(bundle: Any) -> Optional[dict[str, Any]]:
     """
-    効果の結果に残す, 実験の Qini の曲線, 結果の種類, K, 効果の決め方を
+    効果の結果に残す, 実験の Qini 曲線, 結果の種類, K, 効果の決め方を
     返す関数
 
     Parameters
