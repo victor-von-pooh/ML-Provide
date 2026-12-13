@@ -664,7 +664,8 @@ function DescriptionView({ description }: { description: Description }) {
         <Row label="データ">ノイズだけ (データセットなし。推論は件数と種から作る)</Row>
       ) : (
         <Row label="データとタスク">
-          {kindName(description.kind)} / {taskName(description.task)}
+          {kindName(description.kind)}
+          {description.task ? ` / ${taskName(description.task)}` : ''}
           {description.target && ` (目的変数の列 ${description.target})`}
         </Row>
       )}

@@ -15,6 +15,6 @@ beforeEach(() => {
   window.localStorage.clear()
 })
 
-// 画面の名前の表は, 動かしたアプリではバックエンドの /api/names から読む. テストでは同じ中身のコピー
-// (names.json. バックエンドのテストが /api/names と同じかを確かめる) を先に置く
+// 実際に動かすアプリでは, 名前の表をバックエンドの /api/names から読み込む. テストでは, その表と同じ
+// 中身のコピー (names.json. バックエンドのテストが /api/names と一致することを確認する) を先に設定する
 setNames(names)

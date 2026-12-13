@@ -162,7 +162,7 @@ def create(client: TestClient, paths: dict[str, Path]) -> dict[str, Any]:
 
 def test_names_come_from_the_libraries(client: TestClient) -> None:
     """
-    /api/names が, 名前を ML-Quest と ML-EDA の表のまま返すことを確かめる関数
+    /api/names が, 名前を ML-Quest と ML-EDA の表のまま返すことを確認する関数
 
     Parameters
     ----------
@@ -180,11 +180,11 @@ def test_names_come_from_the_libraries(client: TestClient) -> None:
         "metrics": ml_quest.METRIC_NAMES,
         "kinds": ml_eda.KIND_NAMES,
     }
-    # 推論パッケージの種類のうちタスクに当たるものは, タスクの名前で出す
+    # 推論パッケージの種類のうちタスクと同じ名前のものは, タスクの名前で出す
     assert {"anomaly", "uplift", "price", "demand", "group", "rank"} <= set(
         names["tasks"]
     )
-    # 画面のテストが先に置くコピーも同じ中身
+    # 画面のテストが使うコピー (names.json) も /api/names と同じ中身
     copy = Path(__file__).parents[2] / "frontend/src/test/names.json"
     assert json.loads(copy.read_text(encoding="utf-8")) == names
 

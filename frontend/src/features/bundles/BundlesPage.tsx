@@ -53,7 +53,7 @@ function bundleSummary(bundle: Bundle): string {
     const roleLabel = ROLE_LABELS[role] ?? role
     // 既製の埋め込みの群分けは既製のモデルの出どころも添える
     const library = description.ready ? ` (${description.ready.library})` : ''
-    // タスクに当たる種類 (異常の検知, 効果を見積もるなど) は, タスクの名前だけで何をするかが分かる
+    // タスクと同じ名前の種類 (異常の検知, 効果を見積もるなど) は, タスクの名前だけで何をするかが分かる
     if (isTaskKind(description.kind)) return `${kind}${library}`
     return `${kind}${library}から${FORM_LABELS[form] ?? form} (${roleLabel})`
   }

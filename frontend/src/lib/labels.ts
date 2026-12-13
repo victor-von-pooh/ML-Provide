@@ -6,7 +6,7 @@
  * そのまま出す
  */
 export interface Names {
-  /** タスクの名前 (キーは推論パッケージの task と, タスクに当たる種類) */
+  /** タスクの名前 (キーは推論パッケージの task と, タスクと同じ名前の種類) */
   tasks: Record<string, string>
   /** 指標の名前 (キーは評価の指標の名前) */
   metrics: Record<string, string>
@@ -20,18 +20,27 @@ const EMPTY: Names = { tasks: {}, metrics: {}, kinds: {} }
 let current: Names = EMPTY
 const listeners = new Set<() => void>()
 
-/** 読んだ名前の表を置き, 描き直しを通知する (欠けた表は空のまま) */
-export function setNames(next: Partial<Names>): void {
-  current = { ...EMPTY, ...next }
+/** 普通のオブジェクトか (null, 配列, 文字などは表として使わない) */
+function isTable(value: unknown): value is Record<string, string> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+/** 読んだ名前の表を置き, 描き直しを通知する (欠けた表と, 普通のオブジェクトでない表は空のまま) */
+export function setNames(next: Partial<Record<keyof Names, unknown>>): void {
+  current = {
+    tasks: isTable(next.tasks) ? next.tasks : {},
+    metrics: isTable(next.metrics) ? next.metrics : {},
+    kinds: isTable(next.kinds) ? next.kinds : {},
+  }
   for (const listener of listeners) listener()
 }
 
-/** 今の名前の表 (useSyncExternalStore で描き直すため, 置き直すまで同じもの) */
+/** 今の名前の表 (useSyncExternalStore が変化を判定できるように, 置き直すまで同じオブジェクトを返す) */
 export function getNames(): Names {
   return current
 }
 
-/** 名前の表が置き直されたときに呼ぶ関数を足す (戻り値で外す) */
+/** 名前の表が置き直されたときに呼ぶ関数を登録する (戻り値の関数を呼ぶと登録を解除する) */
 export function subscribeNames(listener: () => void): () => void {
   listeners.add(listener)
   return () => {
@@ -39,7 +48,7 @@ export function subscribeNames(listener: () => void): () => void {
   }
 }
 
-/** 表からキーの名前を引く (表に無いキーと Object の持つ名前はキーのまま) */
+/** 表からキーに対応する名前を引く (表に無いキーと, toString など Object が持つプロパティ名は, キーのまま返す) */
 function lookup(table: Record<string, string>, key: string): string {
   return Object.hasOwn(table, key) ? table[key]! : key
 }
@@ -54,16 +63,16 @@ export function metricName(metric: string): string {
   return lookup(current.metrics, metric)
 }
 
-/** 推論パッケージの種類のうち, タスクに当たるもの (タスクの名前で出す) */
+/** 推論パッケージの種類のうち, タスクと同じ名前のもの (タスクの名前で出す) */
 const TASK_KINDS = new Set(['anomaly', 'uplift', 'price', 'demand', 'group', 'rank'])
 
-/** 推論パッケージの種類がタスクに当たるか */
+/** 推論パッケージの種類がタスクの名前で出すものか */
 export function isTaskKind(kind: string): boolean {
   return TASK_KINDS.has(kind)
 }
 
 /**
- * 推論パッケージの種類のうち, ML-Inference に固有のもの (データの種類でもタスクでもない) の名前
+ * ML-Inference にしかない推論パッケージの種類 (データの種類でもタスクでもない) の名前
  *
  * ML-Inference が名前を返すようになるまで, このアプリが持つ
  */
@@ -73,7 +82,7 @@ const BUNDLE_KINDS: Readonly<Record<string, string>> = {
   ready: '既製のモデル',
 }
 
-/** 推論パッケージの種類の名前 (タスクに当たる種類はタスクの名前, 他はデータの種類の名前) */
+/** 推論パッケージの種類の名前 (タスクと同じ名前の種類はタスクの名前, 他はデータの種類の名前) */
 export function kindName(kind: string): string {
   if (TASK_KINDS.has(kind)) return taskName(kind)
   if (Object.hasOwn(BUNDLE_KINDS, kind)) return BUNDLE_KINDS[kind]!

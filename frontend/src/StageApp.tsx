@@ -67,7 +67,8 @@ export function StageApp({
 }: StageAppProps) {
   const [queryClient] = useState(makeQueryClient)
   const api = useMemo(() => createApi(apiBase, problemApiBase), [apiBase, problemApiBase])
-  // 名前の表は起動のときに 1 回読む. 置いたら全体を描き直す (読む前と読めないときはキーのまま出す)
+  // 名前の表は起動のときに 1 回読み込む. 読み込んだ表を置くと, 全体を描き直す (読み込む前と,
+  // 読み込めなかったときは, キーのまま出す)
   useSyncExternalStore(subscribeNames, getNames)
   useEffect(() => {
     let alive = true
