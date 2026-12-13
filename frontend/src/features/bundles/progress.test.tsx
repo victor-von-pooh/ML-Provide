@@ -812,6 +812,17 @@ describe('段階の物が変わったときの onProgressChange', () => {
     expect(A.deleteBundle).toHaveBeenCalled()
   })
 
+  it('消すの確認で取り消すと, 推論パッケージを消さない', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(false)
+    renderIn(<BundlePage />, '/bundles/:id', '/bundles/b1')
+    await chooseFromMenu('消す')
+    await act(async () => {})
+    expect(window.confirm).toHaveBeenCalled()
+    expect(A.deleteBundle).not.toHaveBeenCalled()
+    // 取り消した後もメニューのボタンは残る (画面は推論パッケージのまま)
+    expect(screen.getByRole('button', { name: 'その他の操作' })).toBeInTheDocument()
+  })
+
   it('問題をつなぐと 1 度呼ぶ', async () => {
     const onProgressChange = renderIn(<BundlePage />, '/bundles/:id', '/bundles/b1')
     fireEvent.change(await screen.findByLabelText(/^問題 \(problem.yaml/), {
