@@ -239,12 +239,18 @@ export function PremiseCard({
   tiles,
   onTry,
   idle = 'まだ決めていない。損得と上限を書くと、手を打つ行を選ぶ。',
+  reselect = null,
 }: {
   tiles: PremiseTile[] | null
   /** 前提を変えて試す操作 (無ければボタンを出さない) */
   onTry?: () => void
   /** まだ決めていないときの文 */
   idle?: string
+  /**
+   * 問題の設定で意思決定しないと答えた結果の, 意思決定の型の選び直しの案内.
+   * onOpen は問題の設定の段階へ移る操作 (ML-Studio の下で移れるときだけ. 無ければ文だけ)
+   */
+  reselect?: { onOpen?: () => void } | null
 }) {
   const decided = tiles !== null
   return (
@@ -272,7 +278,19 @@ export function PremiseCard({
           ))}
         </dl>
       ) : (
-        <p className="text-[15px] text-ink-2">{idle}</p>
+        <>
+          <p className="text-[15px] text-ink-2">{idle}</p>
+          {reselect && (
+            <p className="text-[15px] text-ink-2">
+              損得で決めたいときは、問題の設定で意思決定の型を選び直す。
+            </p>
+          )}
+          {reselect?.onOpen && (
+            <div>
+              <Button onClick={reselect.onOpen}>問題の設定を開く</Button>
+            </div>
+          )}
+        </>
       )}
     </Panel>
   )

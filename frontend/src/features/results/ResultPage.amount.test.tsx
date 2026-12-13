@@ -1,8 +1,9 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 
 import type { Brief, Result, Rows } from '../../api/types'
+import { StageContext, type StageValue } from '../../lib/stage'
 import { ResultPage } from './ResultPage'
 
 // 来店数の予測 (300 件の値を予測した回帰の結果)
@@ -80,15 +81,18 @@ vi.mock('../../api/client', async () =>
   }),
 )
 
-function renderPage() {
+function renderPage(stage?: StageValue) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const page = (
+    <MemoryRouter initialEntries={['/results/r1']}>
+      <Routes>
+        <Route path="/results/:id" element={<ResultPage />} />
+      </Routes>
+    </MemoryRouter>
+  )
   render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={['/results/r1']}>
-        <Routes>
-          <Route path="/results/:id" element={<ResultPage />} />
-        </Routes>
-      </MemoryRouter>
+      {stage ? <StageContext.Provider value={stage}>{page}</StageContext.Provider> : page}
     </QueryClientProvider>,
   )
 }
@@ -133,6 +137,51 @@ describe('量の結果の結論、理由、前提', () => {
       '問題の設定で、意思決定はしないと答えた。予測を見て人が決める。',
     )
     expect(premise).not.toHaveTextContent('損を書くと')
+    // 損を書くよう勧めるボタンは出さず, 問題の設定で型を選び直すよう案内する
+    expect(within(premise).queryByRole('button', { name: '前提を決めて試す' })).toBeNull()
+    expect(premise).toHaveTextContent('損得で決めたいときは、問題の設定で意思決定の型を選び直す。')
+    // 単独の起動では移る先の段階が無いので, 問題の設定を開くボタンは出さない
+    expect(within(premise).queryByRole('button', { name: '問題の設定を開く' })).toBeNull()
+  })
+
+  it('ML-Studio の下では、意思決定しないと答えた問題の設定の段階へ移れる', async () => {
+    current = {
+      ...visitors,
+      brief: reliable,
+      problem_info: { id: 'p1', name: '来店数', pain: null, decision: 'none' },
+    }
+    const onProjectChange = vi.fn()
+    const onStageChange = vi.fn()
+    renderPage({
+      project: 'p1',
+      onProjectChange,
+      embedded: true,
+      onStageChange,
+      onProgressChange: () => {},
+    })
+    const premise = await screen.findByRole('region', { name: '何をするか' })
+    expect(within(premise).queryByRole('button', { name: '前提を決めて試す' })).toBeNull()
+    fireEvent.click(within(premise).getByRole('button', { name: '問題の設定を開く' }))
+    expect(onProjectChange).toHaveBeenCalledWith('p1')
+    expect(onStageChange).toHaveBeenCalledWith('problem')
+  })
+
+  it('保存場所の外の問題では、ML-Studio の下でも問題の設定を開くボタンを出さない', async () => {
+    current = {
+      ...visitors,
+      brief: reliable,
+      problem_info: { id: null, name: '来店数', pain: null, decision: 'none' },
+    }
+    renderPage({
+      project: null,
+      onProjectChange: () => {},
+      embedded: true,
+      onStageChange: () => {},
+      onProgressChange: () => {},
+    })
+    const premise = await screen.findByRole('region', { name: '何をするか' })
+    expect(premise).toHaveTextContent('損得で決めたいときは、問題の設定で意思決定の型を選び直す。')
+    expect(within(premise).queryByRole('button', { name: '問題の設定を開く' })).toBeNull()
   })
 
   it('時系列の結果も同じ並びで、確認できなければ注意のラベルを出す', async () => {

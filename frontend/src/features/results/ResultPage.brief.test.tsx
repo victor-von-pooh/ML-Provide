@@ -120,6 +120,21 @@ describe('分類の結果の結論, 理由, 前提', () => {
     expect(within(premise).getByRole('button', { name: '前提を決めて試す' })).toBeInTheDocument()
   })
 
+  it('意思決定しないと答えた問題の分類の結果は、前提を決めて試すボタンを出さない', async () => {
+    current = {
+      ...sorting,
+      brief: reliable,
+      problem_info: { id: 'p1', name: '図形の仕分け', pain: null, decision: 'none' },
+    }
+    renderPage()
+    const premise = await screen.findByRole('region', { name: '何をするか' })
+    expect(premise).toHaveTextContent(
+      '問題の設定で、意思決定はしないと答えた。予測を見て人が決める。',
+    )
+    expect(premise).toHaveTextContent('損得で決めたいときは、問題の設定で意思決定の型を選び直す。')
+    expect(within(premise).queryByRole('button', { name: '前提を決めて試す' })).toBeNull()
+  })
+
   it('当てにできない要約は失敗のラベルと, なぜ当てにできないかを出す', async () => {
     current = {
       ...sorting,

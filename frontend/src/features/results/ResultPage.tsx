@@ -1096,7 +1096,7 @@ export function ResultPage() {
   }
   const navigate = useNavigate()
   const client = useQueryClient()
-  const { onProgressChange } = useStage()
+  const { onProgressChange, onProjectChange, onStageChange } = useStage()
   const result = useQuery({ queryKey: ['results', 'one', id], queryFn: () => api.result(id) })
   // 推論パッケージを消しても結果は残るので, パッケージがあるときだけパッケージへ戻る
   const bundleId = result.data?.bundle_id ?? ''
@@ -1535,6 +1535,9 @@ export function ResultPage() {
     !decideKind && decidable && bundleAlive && data.decision
       ? trialFields(data.decision.decision, trialRows, data.problem_terms)
       : []
+  // 問題の設定で意思決定しないと答え, この結果にも意思決定が無い
+  const noDecision = data.problem_info?.decision === 'none' && !data.decision
+  const noDecisionProblem = data.problem_info?.id
   // 推論のときに決める意思決定は, 推論パッケージの画面で前提を変えて推論し直す
   const premise = decideKind
     ? {
@@ -1550,14 +1553,27 @@ export function ResultPage() {
       }
     : {
         tiles: data.decision ? premiseTiles(data.decision.decision, data.problem_terms) : null,
-        onTry: openDecision,
+        // 意思決定しないと答えた問題は, 前提を決めて試すボタンを出さない (損を書くよう勧めないため)
+        onTry: noDecision ? undefined : openDecision,
         // 問題の設定で意思決定しないと答えた問題は, 損を書くよう勧めずに答えのとおりに出す
-        idle:
-          data.problem_info?.decision === 'none'
-            ? '問題の設定で、意思決定はしないと答えた。予測を見て人が決める。'
-            : amount
-              ? 'まだ決めていない。足りない時と余った時の損を書くと、行ごとの量を決める。'
-              : undefined,
+        idle: noDecision
+          ? '問題の設定で、意思決定はしないと答えた。予測を見て人が決める。'
+          : amount
+            ? 'まだ決めていない。足りない時と余った時の損を書くと、行ごとの量を決める。'
+            : undefined,
+        // 損得で決めたいときは問題の設定で型を選び直す. 問題の設定の段階へは,
+        // 右の補足の欄の「この問題」と同じく ML-Studio の下で保存場所の問題なら移れる
+        reselect: noDecision
+          ? {
+              onOpen:
+                onStageChange !== undefined && noDecisionProblem
+                  ? () => {
+                      onProjectChange(noDecisionProblem)
+                      onStageChange('problem')
+                    }
+                  : undefined,
+            }
+          : null,
       }
   // 結論と根拠と前提を, 印刷用の 1 枚の HTML にして新しいタブで開く (開けなければ知らせる)
   const writeSheet = () => {
@@ -1656,7 +1672,12 @@ export function ResultPage() {
             )}
             {sentence && !tried && !latest && <ChosenRowsCard result={data} />}
             {decidable && (
-              <PremiseCard tiles={premise.tiles} onTry={premise.onTry} idle={premise.idle} />
+              <PremiseCard
+                tiles={premise.tiles}
+                onTry={premise.onTry}
+                idle={premise.idle}
+                reselect={'reselect' in premise ? premise.reselect : null}
+              />
             )}
             {data.decision && trialSet.length > 0 && (
               <TrialCard
