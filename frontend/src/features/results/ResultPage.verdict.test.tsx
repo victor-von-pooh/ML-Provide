@@ -385,6 +385,17 @@ describe('予測する列が複数ある元の実験の判定', () => {
     ).toBeInTheDocument()
   })
 
+  it('差が小さい列の 1 行を、狭い幅のために結論のカードの次にも置く', async () => {
+    current = { ...sorting, experiment_verdict: good }
+    renderPage()
+    const note = await screen.findByRole('complementary', { name: '元の学習の差が小さい列' })
+    expect(note).toHaveTextContent('元の学習pressure は、比べる相手をわずかに上回るだけ。')
+    // 結論のカードのすぐ次の要素 (広い幅では補足の欄に同じ 1 行が並ぶので隠す)
+    const conclusion = screen.getByRole('region', { name: '結論' })
+    expect(conclusion.nextElementSibling).toBe(note)
+    expect(note).toHaveClass('@min-[52.75rem]:hidden')
+  })
+
   it('差が小さい列が無ければ、補足の欄に 1 行を足さない', async () => {
     current = {
       ...sorting,
@@ -393,5 +404,8 @@ describe('予測する列が複数ある元の実験の判定', () => {
     renderPage()
     const side = await screen.findByRole('complementary', { name: 'この結果の補足' })
     expect(side).not.toHaveTextContent('差が小さい列です')
+    expect(
+      screen.queryByRole('complementary', { name: '元の学習の差が小さい列' }),
+    ).not.toBeInTheDocument()
   })
 })

@@ -5,7 +5,12 @@ import { Link } from 'react-router'
 
 import type { ProblemGuard, Result, RunVerdict, Verdict } from '../../api/types'
 import { Badge, Button, VerdictBadge } from '../../components/common'
-import { type PremiseTile, TRAINING_BADGES, VERDICT_BADGES } from '../../lib/conclusion'
+import {
+  type PremiseTile,
+  smallColumnsText,
+  TRAINING_BADGES,
+  VERDICT_BADGES,
+} from '../../lib/conclusion'
 import { formatTime } from '../../lib/format'
 import { readingDetail, readingNames } from '../../lib/names'
 import { useStage } from '../../lib/stage'
@@ -370,11 +375,7 @@ export function ResultSide({
       : null
   // 比べる相手を上回ってはいるが, 差が小さい列 (平均を答えるのとほぼ同じ弱い列に, 結論を読む前に
   // 気付けるように. 学習・評価の画面にある判定のカードと同じ条件)
-  const small = (verdict?.columns ?? []).filter((column) => column.level === 'good' && column.small)
-  const smallColumns =
-    small.length > 0
-      ? `${small.map((column) => column.column).join(' と ')} は、比べる相手をわずかに上回るだけ。`
-      : null
+  const smallColumns = smallColumnsText(verdict)
   return (
     <aside aria-label="この結果の補足" className="flex flex-col gap-5 text-sm">
       <ProblemSide data={data} />

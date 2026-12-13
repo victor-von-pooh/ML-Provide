@@ -131,6 +131,7 @@ import { trialFields } from '../../lib/trial'
 import { HeldConclusion, VerdictCaution } from './ExperimentVerdict'
 import { RemeasureCard } from './RemeasureCard'
 import { RowReasonCard } from './RowReasonCard'
+import { SmallColumnsNote } from './SmallColumnsNote'
 
 /** 正解の列が複数の推論パッケージの結果で, 決め直しと理由の操作を隠したことの 1 文 */
 const MULTI_NOTE =
@@ -1599,6 +1600,13 @@ export function ResultPage() {
       {weak && <ReasonsBody points={shownReasons} criteria={criteria} note={reasonsNote} />}
     </ConclusionCard>
   )
+  // 狭い幅では, 差が小さい列の 1 行を結論のカードの次にも出す (補足の欄がページの一番下に回るため)
+  const conclusionBlock = conclusionCard && (
+    <>
+      {conclusionCard}
+      <SmallColumnsNote verdict={verdict} />
+    </>
+  )
   return (
     <>
       {header}
@@ -1614,12 +1622,12 @@ export function ResultPage() {
             <OutputNotices target={data.target_info} warnings={data.pretrained_warnings} />
             <InputNotices {...noticeProps} part="top" />
             {/* 段をつないだ結果の失敗の結論は, 「最終の答え」より上に出す (当てにならない答えを先に読ませないため) */}
-            {weak && chain && conclusionCard}
+            {weak && chain && conclusionBlock}
             {chain && <ChainCard result={data} chain={chain} />}
             {!chain && <AheadCheck result={data} framed />}
             {/* 要約が無い結果は, 判定の注意を今の 1 行で */}
             {!brief && <VerdictCaution brief={brief} verdict={verdict} />}
-            {!(weak && chain) && conclusionCard}
+            {!(weak && chain) && conclusionBlock}
             {brief && !weak && (
               <ReasonsCard
                 heading={reasonsHeading(brief.verdict)}
