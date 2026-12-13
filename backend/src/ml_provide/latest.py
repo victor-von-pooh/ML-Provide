@@ -17,6 +17,7 @@ from ml_provide.api import read_frame
 from ml_provide.briefs import (
     count_text,
     decision_headline,
+    has_unanswered,
     latest_brief,
     mapping,
     plain_total,
@@ -534,4 +535,8 @@ def result_brief(
     if brief is None:
         return None
 
-    return latest_brief(brief, latest_of(place, meta), plain_total(meta))
+    latest = latest_of(place, meta)
+
+    return latest_brief(
+        brief, latest, plain_total(meta, has_unanswered(latest))
+    )

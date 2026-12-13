@@ -259,6 +259,10 @@ describe('triedPoints', () => {
       '推論した全体では、',
     )
     expect(totalHead('見逃しと空振りの損は 10。')).toBeNull()
+    // 意思決定の無い量の結果の, 頭を付けない集計は替えない
+    const amount = ['15 件の答えが出た (平均 12.5)。']
+    expect(totalHead(amount[0])).toBeNull()
+    expect(triedPoints(amount, '15 件のうち 3 件に傘を持っていく。')).toEqual(amount)
   })
 })
 

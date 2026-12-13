@@ -1,9 +1,16 @@
+import re
 from pathlib import Path
 from typing import Any
 
 import pandas as pd
 
-from ml_provide.briefs import brief_of, latest_brief, plain_total
+from ml_provide.briefs import (
+    ANSWERED_HEAD,
+    TOTAL_HEAD,
+    brief_of,
+    latest_brief,
+    plain_total,
+)
 from ml_provide.latest import latest_from, row_answer, value_of
 
 # 3 日先の気温, 湿度, 気圧をまとめて当てた予測の表 (最後の 12/10 は先の
@@ -136,14 +143,18 @@ def test_plain_total() -> None:
     ----------
     None
     """
-    assert plain_total(META) == "3 日の先の値を予測した。"
+    assert plain_total(META) == "推論した全体では、3 日の先の値を予測した。"
     single = {**META, "targets": ["temp_mean"],
               "ahead": {**META["ahead"], "others": []}}
-    assert plain_total(single) == "3 日の先の値を予測した (平均 13.88)。"
+    assert plain_total(single) == (
+        "推論した全体では、3 日の先の値を予測した (平均 13.88)。"
+    )
     assert plain_total({**single, "decision": {"summary": {}}}) is None
     # 数え方が問題の言葉に無ければ, 最新の答えの補足と同じく件で数える
     bare = {**single, "problem_terms": None}
-    assert plain_total(bare) == "3 件の先の値を予測した (平均 13.88)。"
+    assert plain_total(bare) == (
+        "推論した全体では、3 件の先の値を予測した (平均 13.88)。"
+    )
     labels = {
         **bare, "task": "classification",
         "summary": {"predicted": 3, "decisions": [
@@ -151,13 +162,31 @@ def test_plain_total() -> None:
         ]},
     }
     assert plain_total(labels) == (
-        "3 件のうち 2 件を「要る」と判断した。保留の 1 件は accuracy に数えない。"
+        "推論した全体では、3 件のうち 2 件を「要る」と判断した。保留の 1 件は "
+        "accuracy に数えない。"
     )
+    # 答えが出なかった行があれば, 量は頭を付けずに答えが出た数を言う
+    # (「答えが出た 3 件の値を予測した」と回りくどく読めないように)
+    assert plain_total(single, True) == "3 日の答えが出た (平均 13.88)。"
+    assert plain_total(META, True) == "3 日の答えが出た。"
+    # 分類は「答えが出た」の頭で, 何の数かを言う
+    assert plain_total(labels, True) == (
+        "答えが出た 3 件のうち 2 件を「要る」と判断した。保留の 1 件は "
+        "accuracy に数えない。"
+    )
+    bare_labels = {**labels, "summary": {"predicted": 3, "decisions": []}}
+    assert plain_total(bare_labels) == "推論した全体では、3 件を予測した。"
+    assert plain_total(bare_labels, True) == "3 件の答えが出た。"
 
     # 箇条の先頭は常体の集計 (decided は API のまま)
     brief = {"decided": "3 行の値を予測しました。", "points": ["a"]}
     latest = {"text": "x", "note": "y"}
     found = latest_brief(brief, latest, plain_total(META))
+    # (頭は plain_total の文に含むので, latest_brief は重ねない)
+    answered = latest_brief(
+        brief, {**latest, "unanswered": 1}, plain_total(META, True)
+    )
+    assert answered["points"] == ["3 日の答えが出た。", "a"]
     assert found["points"] == ["推論した全体では、3 日の先の値を予測した。", "a"]
     assert latest_brief(brief, latest)["points"][0] == (
         "推論した全体では、3 行の値を予測しました。"
@@ -210,3 +239,22 @@ def test_latest_unit_default(tmp_path: Path) -> None:
         "推論した 3 件 (先の日の答えのために足した 1 件を含む) のうち、"
         "日付が最も新しい答え。"
     )
+
+
+def test_total_heads_match_frontend() -> None:
+    """
+    理由の箇条の先頭の 2 つの頭の文字が, backend と frontend (conclusion.ts
+    の TOTAL_HEADS) で同じことを確かめる関数 (食い違うと, 前提を変えて
+    試すときに画面が集計の箇条を数え直さないため)
+
+    Returns
+    ----------
+    None
+    """
+    source = (
+        Path(__file__).parents[2] / "frontend/src/lib/conclusion.ts"
+    ).read_text(encoding="utf-8")
+    found = re.search(r"const TOTAL_HEADS = \[([^\]]*)\]", source)
+    assert found is not None
+    heads = re.findall(r"'([^']*)'", found.group(1))
+    assert heads == [TOTAL_HEAD, ANSWERED_HEAD]

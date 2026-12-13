@@ -2091,24 +2091,38 @@ def rows_unit(meta: dict[str, Any]) -> str:
     return unit or "件"
 
 
-def plain_total(meta: dict[str, Any]) -> Optional[str]:
+# 理由の箇条の先頭に回す集計の頭 (frontend の conclusion.ts の TOTAL_HEADS
+# と同じ文字. test_latest.py で確認する)
+TOTAL_HEAD = "推論した全体では、"
+ANSWERED_HEAD = "答えが出た "
+
+
+def plain_total(
+    meta: dict[str, Any], unanswered: bool = False
+) -> Optional[str]:
     """
-    分類と量の結果の, 推論した全ての行の集計を常体で返す関数 (結論の型が
-    latest の結果で, 理由の箇条の先頭に回す文. decided は敬体のまま API で
-    返すので, 画面の箇条の文は別に作る)
+    分類と量の結果の, 推論した全ての行の集計を常体で, 頭まで含めて返す
+    関数 (結論の型が latest の結果で, 理由の箇条の先頭に回す文. decided は
+    敬体のまま API で返すので, 画面の箇条の文は別に作る)
 
     Parameters
     ----------
     meta: dict[str, Any]
         result.yaml の中身
+    unanswered: bool = False
+        答えが出なかった行があるか (補足が「答えが出たのは 15 件」と書くの
+        で, 何の数かを合わせる)
 
     Returns
     ----------
     total: Optional[str]
-        「15 件の先の値を予測した (平均 12.5)。」(数える単位は rows_unit.
-        最新の答えの補足と同じ). 正解の列が複数なら平均
-        は最初の列だけの値なので書かない. 意思決定のある結果と, 分類と量
-        でない結果は None (decided をそのまま使う)
+        「推論した全体では、15 件の先の値を予測した (平均 12.5)。」(数える
+        単位は rows_unit. 最新の答えの補足と同じ). 答えが出なかった行が
+        あれば, 量は「15 件の答えが出た (平均 12.5)。」(頭を付けると
+        「答えが出た 15 件の値を予測した」と回りくどく読めるため), 分類は
+        「答えが出た 15 件のうち 3 件を「要る」と判断した。」. 正解の列が
+        複数なら平均は最初の列だけの値なので書かない. 意思決定のある結果
+        と, 分類と量でない結果は None (decided をそのまま使う)
     """
     summary = meta.get("summary")
     task = meta.get("task")
@@ -2128,10 +2142,12 @@ def plain_total(meta: dict[str, Any]) -> Optional[str]:
             item for item in summary.get("decisions") or []
             if isinstance(item, dict) and item.get("decision") == HELD
         ), None)
+        head = ANSWERED_HEAD if unanswered else TOTAL_HEAD
         total = (
-            f"{rows} {unit}のうち {count_text(top.get('count'))} {unit}を"
-            f"「{top.get('decision')}」と判断した。" if top
-            else f"{rows} {unit}を予測した。"
+            f"{head}{rows} {unit}のうち {count_text(top.get('count'))} "
+            f"{unit}を「{top.get('decision')}」と判断した。" if top
+            else f"{rows} {unit}の答えが出た。" if unanswered
+            else f"{TOTAL_HEAD}{rows} {unit}を予測した。"
         ) + (
             f"保留の {count_text(held.get('count'))} {unit}は accuracy に"
             "数えない。" if held else ""
@@ -2144,12 +2160,35 @@ def plain_total(meta: dict[str, Any]) -> Optional[str]:
     single = not (isinstance(targets, list) and len(targets) > 1) and not (
         mapping(meta.get("ahead")).get("others")
     )
+    average = (
+        f" (平均 {short_text(float(mean))})" if is_number(mean) and single
+        else ""
+    )
     total = (
-        f"{rows} {unit}の{what}を予測した (平均 {short_text(float(mean))})。"
-        if is_number(mean) and single else f"{rows} {unit}の{what}を予測した。"
+        f"{rows} {unit}の答えが出た{average}。" if unanswered
+        else f"{TOTAL_HEAD}{rows} {unit}の{what}を予測した{average}。"
     )
 
     return total
+
+
+def has_unanswered(latest: Optional[dict[str, Any]]) -> bool:
+    """
+    答えが出なかった行があるかを返す関数
+
+    Parameters
+    ----------
+    latest: Optional[dict[str, Any]]
+        最新の行の答え (ml_provide.latest の latest_of. 無ければ None)
+
+    Returns
+    ----------
+    unanswered: bool
+        unanswered が 1 以上なら True (前に作った latest で無ければ False)
+    """
+    unanswered = (latest or {}).get("unanswered")
+
+    return isinstance(unanswered, int) and unanswered > 0
 
 
 def total_head(latest: dict[str, Any]) -> str:
@@ -2168,11 +2207,7 @@ def total_head(latest: dict[str, Any]) -> str:
         答えが出なかった行があれば「答えが出た 」, 無ければ「推論した全体
         では、」(前に作った latest で unanswered が無ければ後者)
     """
-    unanswered = latest.get("unanswered")
-    if isinstance(unanswered, int) and unanswered > 0:
-        return "答えが出た "
-
-    return "推論した全体では、"
+    return ANSWERED_HEAD if has_unanswered(latest) else TOTAL_HEAD
 
 
 def latest_brief(
@@ -2197,7 +2232,7 @@ def latest_brief(
         最新の行の答え (ml_provide.latest の latest_of. 無ければ None)
     total: Optional[str] = None
         箇条の先頭に回す, 推論した全ての行の集計の常体の文 (plain_total.
-        None なら decided)
+        頭まで含む. None なら total_head の頭と decided)
 
     Returns
     ----------
@@ -2208,9 +2243,10 @@ def latest_brief(
     if latest is None:
         return brief
     points = list(brief.get("points") or [])
-    decided = str(total or brief.get("decided") or "").strip()
-    if decided:
-        points.insert(0, f"{total_head(latest)}{decided}")
+    decided = str(brief.get("decided") or "").strip()
+    first = total or (f"{total_head(latest)}{decided}" if decided else None)
+    if first:
+        points.insert(0, first)
     found = {
         **brief,
         "decided": f"{latest['text']}。", "headline": latest["text"],

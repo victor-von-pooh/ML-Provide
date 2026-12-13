@@ -64,7 +64,9 @@ export const TRAINING_BADGES: Record<RunVerdict['level'], { level: VerdictLevel;
 
 /**
  * 推論した全体の集計の箇条の頭 (backend の briefs.py の total_head と同じ). 答えが出なかった行が
- * あれば「答えが出た」で始める (補足の「推論した 21 日 … 答えが出たのは 20 日」と数を合わせるため)
+ * あれば「答えが出た」で始める (補足の「推論した 21 日 … 答えが出たのは 20 日」と数を合わせるため).
+ * 意思決定の無い量の結果は, 答えが出なかった行があると頭を付けず「15 件の答えが出た (平均 12.5)。」
+ * とする (前提を変えて試せないので, 数え直さない). 文字は backend の test_latest.py で確認する
  */
 const TOTAL_HEADS = ['推論した全体では、', '答えが出た '] as const
 
