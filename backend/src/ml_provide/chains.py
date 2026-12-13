@@ -148,10 +148,16 @@ def from_part(entry: dict[str, Any], project: Optional[str]) -> bool:
 
 
 def part_choices(
-    entries: list[dict[str, Any]], project: Optional[str]
+    entries: list[dict[str, Any]], project: Optional[str],
+    siblings: Optional[list[Optional[str]]] = None
 ) -> tuple[list[dict[str, Any]], Optional[str]]:
     """
     段の推論パッケージの候補と既定の選択を返す関数
+
+    同じ問題のほかの段の学習のプロジェクトから作った推論パッケージは, この段の
+    候補にしない (1 段目に最終の段の推論パッケージを選べてしまわないため).
+    どの段のプロジェクトのものでもない推論パッケージ (他の場所から登録した
+    ものなど) は, ほかの推論パッケージとして後ろに並べる
 
     Parameters
     ----------
@@ -159,6 +165,8 @@ def part_choices(
         登録した推論パッケージ (登録の順)
     project: Optional[str]
         段の学習のプロジェクトの場所
+    siblings: Optional[list[Optional[str]]] = None
+        同じ問題のほかの段の学習のプロジェクトの場所 (省くと除かない)
 
     Returns
     ----------
@@ -174,8 +182,15 @@ def part_choices(
          "from_part": from_part(e, project)}
         for e in usable
     ]
+    # 出どころの決まりは from_part と同じ (元の実験の判定のたどり方の
+    # traced_places と同じ項目). この段のプロジェクトのものでもあれば残す
+    others_of = [place for place in siblings or [] if place != project]
     mine = [row for row in rows if row["from_part"]]
-    others = [row for row in rows if not row["from_part"]]
+    others = [
+        row for row, entry in zip(rows, usable, strict=True)
+        if not row["from_part"]
+        and not any(from_part(entry, place) for place in others_of)
+    ]
     choices = (mine + others, mine[-1]["id"] if mine else None)
 
     return choices
@@ -307,8 +322,9 @@ def get_chain(request: Request, problem_id: str) -> dict[str, Any]:
     problem, chain = chain_problem(request, problem_id)
     entries = get_store(request).read(quarantine=False)
     parts = []
+    projects = [link["project"] for link in chain["parts"]]
     for link in chain["parts"]:
-        choices, selected = part_choices(entries, link["project"])
+        choices, selected = part_choices(entries, link["project"], projects)
         parts.append({**link, "choices": choices, "selected": selected})
     decision = chain["decision"]
     view = {
