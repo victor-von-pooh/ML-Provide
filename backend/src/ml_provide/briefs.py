@@ -2116,8 +2116,8 @@ def ahead_check_lines(
         if isinstance(acting, bool):
             verb, negative, _ = action_words(meta)
             line = (
-                f"accuracy は、当たりの {right} {unit}を答え合わせできた "
-                f"{rows} {unit}で割った {point_percent(value)}。"
+                f"行動で数えた accuracy は、当たりの {right} {unit}を答え合わせ"
+                f"できた {rows} {unit}で割った {point_percent(value)}。"
             )
             base = (
                 f"いつも{verb if acting else negative}場合 "

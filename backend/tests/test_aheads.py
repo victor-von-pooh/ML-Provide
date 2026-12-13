@@ -175,6 +175,16 @@ def test_states_naive_answers() -> None:
     assert list(found[1]) == ["known", "missing", "known", "known",
                               "pending", "pending"]
 
+    # 夏時間のある時刻帯の日時の型の列では, その時刻帯で答えの日付を読む
+    # (11/1 は夏時間の -04:00, 11/2 からは -05:00)
+    summer = frame.assign(
+        date=pd.to_datetime(DATES).tz_localize("America/New_York"),
+    )
+    found = actual_states(summer, "umbrella", BY_TIME)
+    assert found is not None
+    assert list(found[1]) == ["known", "missing", "known", "known",
+                              "pending", "pending"]
+
     # 逆に, 入力の日付に時刻帯が無く, 答えの日付が時刻帯付き
     swapped = dated_frame(["False"] * len(DATES)).assign(target_time=[
         f"{(pd.Timestamp(day) + pd.Timedelta(days=3)).date()}T00:00:00+09:00"
@@ -372,9 +382,10 @@ def test_brief_by_action_accuracy() -> None:
     ----------
     None
     """
-    # 予測のクラスは全て 0 だが, 行動は 11/1 と 11/4 で持っていく
-    # (11/1 は当たり, 11/3 は見逃し, 11/4 は空振り)
-    frame = dated_frame(["True", "False", "False", "True", "False",
+    # 予測のクラスは全て 0 だが, 行動は 11/1 と 11/3 で持っていく
+    # (答えの日は 11/4 と 11/6 で, どちらも傘が要るので当たり. 11/4 の
+    # 行の答えの日 11/7 は傘が要らず, 持っていかないので見送り)
+    frame = dated_frame(["True", "False", "True", "False", "False",
                          "False"])
     meta = {**TRIAGE, "decision": {"decision": {
         "type": "triage", "positive": 1, "miss_cost": "miss",
@@ -385,13 +396,20 @@ def test_brief_by_action_accuracy() -> None:
     tally, check = found
     assert tally["loss"] is None
     assert tally["outcomes"] == {
-        "hit": 1, "miss": 1, "false_alarm": 1, "pass": 0
+        "hit": 2, "miss": 0, "false_alarm": 0, "pass": 1
     }
-    # 予測のクラスなら 1/3 だが, 行動では当たりの 1 日だけ
-    assert check == {
-        "metric": "accuracy", "value": 1 / 3, "baseline": 2 / 3,
+    # 予測のクラスで数えると 1/3 だが, 行動で数えると 3 日とも当たり
+    action_check = {
+        "metric": "accuracy", "value": 1.0, "baseline": 2 / 3,
         "baseline_label": None, "acting": True, "rows": 3,
     }
+    assert check == action_check
+
+    # 損が数の振り分けでも, check は行動で数える
+    found = ahead_tally(frame, TRIAGE)
+    assert found is not None
+    assert found[0]["loss"] == {"actual": 0.0, "always": 1.0, "never": 10.0}
+    assert found[1] == action_check
 
     # 理由は当たりの数から出した accuracy と, 行動の言葉の基準を書く
     outcomes = {"hit": 5, "miss": 3, "false_alarm": 2, "pass": 30}
@@ -407,13 +425,13 @@ def test_brief_by_action_accuracy() -> None:
     assert brief["points"][:3] == [
         "答え合わせできた 40 日のうち、当たり 35 日、見逃し 3 日、"
         "空振り 2 日。",
-        "accuracy は、当たりの 35 日を答え合わせできた 40 日で割った "
-        "87.5%。",
+        "行動で数えた accuracy は、当たりの 35 日を答え合わせできた 40 日"
+        "で割った 87.5%。",
         "いつも傘を持っていかない場合 (80%) よりよく当たる。",
     ]
     assert brief["reason"].startswith(
         "当てになる。見逃しと空振りの損が行ごとに違うので、損でなく "
-        "accuracy で判定した。accuracy は、"
+        "accuracy で判定した。行動で数えた accuracy は、"
     )
 
 

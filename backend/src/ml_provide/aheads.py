@@ -281,7 +281,7 @@ def read_times(column: pd.Series) -> pd.Series:
 
 def shared_zone(columns: list[pd.Series]) -> Optional[tzinfo]:
     """
-    時刻の列にある時刻帯のある値の, 共通の時刻帯を返す関数
+    時刻帯のある値に共通する時刻帯を返す関数
 
     Parameters
     ----------
@@ -291,20 +291,26 @@ def shared_zone(columns: list[pd.Series]) -> Optional[tzinfo]:
     Returns
     ----------
     zone: Optional[tzinfo]
-        時刻帯のある値が全て同じ協定世界時との差なら, その差の時刻帯.
-        時刻帯のある値が無いか, 差が 2 つ以上あれば None
+        時刻帯のある日時の型の列があれば, その列の時刻帯 (夏時間のある
+        名前付きの時刻帯も, そのまま使う. 列どうしで違えば None). 無けれ
+        ば, 文字の列の時刻帯のある値が全て同じ協定世界時との差のとき,
+        その差の時刻帯. 時刻帯のある値が無いか, 差が 2 つ以上あれば None
+        (夏時間をまたぐ文字の列は差が 2 つになる)
     """
+    typed: dict[str, tzinfo] = {}
     offsets = set()
     for column in columns:
-        # (時刻帯の無い日時の型の列には, 時刻帯のある値が無い)
-        if pd.api.types.is_datetime64_any_dtype(column) and (
-            getattr(column.dt, "tz", None) is None
-        ):
+        if pd.api.types.is_datetime64_any_dtype(column):
+            zone = getattr(column.dt, "tz", None)
+            if zone is not None:
+                typed[str(zone)] = zone
             continue
         for stamp in column.dropna():
             offset = stamp.utcoffset()
             if offset is not None:
                 offsets.add(offset)
+    if typed:
+        return next(iter(typed.values())) if len(typed) == 1 else None
     found = timezone(offsets.pop()) if len(offsets) == 1 else None
 
     return found
@@ -338,7 +344,9 @@ def as_times(column: pd.Series, zone: Optional[tzinfo] = None) -> pd.Series:
     if pd.api.types.is_datetime64_any_dtype(column):
         localized: pd.Series = (
             column if getattr(column.dt, "tz", None) is not None
-            else column.dt.tz_localize(place)
+            else column.dt.tz_localize(
+                place, ambiguous="NaT", nonexistent="NaT"
+            )
         ).dt.tz_convert("UTC")
         return localized
 
@@ -347,7 +355,9 @@ def as_times(column: pd.Series, zone: Optional[tzinfo] = None) -> pd.Series:
         if pd.isna(stamp):
             return pd.NaT
         if stamp.tzinfo is None:
-            stamp = stamp.tz_localize(place)
+            stamp = stamp.tz_localize(
+                place, ambiguous="NaT", nonexistent="NaT"
+            )
         return stamp.tz_convert("UTC")
 
     times = pd.to_datetime(

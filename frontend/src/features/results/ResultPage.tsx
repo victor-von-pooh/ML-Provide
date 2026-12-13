@@ -1467,6 +1467,7 @@ export function ResultPage() {
           decided: latest ? null : (tried ?? data.decision),
           actions: latest ? null : actions,
           check: data.check,
+          loss: data.ahead_tally?.loss ?? null,
           terms: data.problem_terms,
         })
   // 前提のカードは, 意思決定を選べる結果 (2 つの種類の分類と, 量) か, 意思決定のある結果だけ
