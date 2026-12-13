@@ -1491,10 +1491,14 @@ def test_chain_latest(
     assert brief["latest"]["answer"] == newest["answer"]
     # (その日の a と b から答えるので, 答えの 3 日前までの値)
     basis = (pd.Timestamp(day) - pd.Timedelta(days=3)).strftime("%Y-%m-%d")
-    assert brief["headline_note"] == (
-        f"{basis} までの値から出した答え。"
+    # (前の段で予測できなかった行があれば, 表の行の数と答えが出た数を書く)
+    counted = (
         f"推論した {len(dated)} 日のうち、日付が最も新しい答え。"
+        if len(answers) == len(dated) else
+        f"推論した {len(answers)} 日のうち、答えが出たのは {len(dated)} 日。"
+        "その中で日付が最も新しい答え。"
     )
+    assert brief["headline_note"] == f"{basis} までの値から出した答え。{counted}"
     # 推論した全ての日の集計は理由の箇条の先頭に回す
     counts = view["decision"]["summary"]
     assert brief["points"][0] == (
