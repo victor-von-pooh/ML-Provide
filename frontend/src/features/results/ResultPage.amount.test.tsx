@@ -139,7 +139,7 @@ describe('量の結果の結論、理由、前提', () => {
     const card = await screen.findByRole('region', { name: '結論' })
     expect(card.querySelector('[data-verdict]')).toHaveTextContent('この結果: 注意')
     expect(card).toHaveTextContent('300 件の先の値を予測した。')
-    expect(screen.getByRole('region', { name: 'なぜ当てにできないか' })).toHaveTextContent(
+    expect(screen.getByRole('region', { name: 'なぜ確認できないか' })).toHaveTextContent(
       '渡した表に正解の列が無い。',
     )
   })
@@ -155,5 +155,13 @@ describe('量の結果の結論、理由、前提', () => {
     const more = screen.getByRole('region', { name: '詳しく' })
     expect(within(more).queryByText('何をするかの決め直し')).toBeNull()
     expect(within(more).queryByText('結論の決め方')).toBeNull()
+  })
+
+  it('英数字で終わる列の名前は、「を」の前に空白を入れる', async () => {
+    targets = ['temp', 'pressure']
+    current = { ...visitors, task: 'forecasting', brief: reliable }
+    renderPage()
+    const card = await screen.findByRole('region', { name: '結論' })
+    expect(await within(card).findByText('300 件で、temp、pressure を予測した')).toBeVisible()
   })
 })

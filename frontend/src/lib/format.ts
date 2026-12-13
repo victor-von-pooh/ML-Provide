@@ -153,3 +153,16 @@ export function shortPathsIn(text: string | null | undefined, home?: string | nu
   const pattern = new RegExp(`(^|[\\s(「"'])${root}(?=/|$|[\\s)」"'])`, 'g')
   return text.replace(pattern, (_, head: string) => `${head}~`)
 }
+
+/**
+ * 2 つの語をつなぐ (英数字との間だけ空白を入れる. バックエンドの result_names.join_words と同じ)
+ *
+ * @param left - 前の語
+ * @param right - 後の語
+ * @returns つないだ文 (「pressure を」「気温を」)
+ */
+export function joinWords(left: string, right: string): string {
+  const ascii = /[\x21-\x7e]/
+  const spaced = ascii.test(left.slice(-1)) || ascii.test(right.slice(0, 1))
+  return spaced ? `${left} ${right}` : `${left}${right}`
+}

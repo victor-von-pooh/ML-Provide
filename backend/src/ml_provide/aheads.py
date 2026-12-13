@@ -1,3 +1,4 @@
+from datetime import datetime, timedelta, timezone, tzinfo
 from typing import Any, Optional
 
 import ml_inference
@@ -226,17 +227,102 @@ def freq_name(freq: Any) -> str:
     return name
 
 
-def as_times(column: pd.Series) -> pd.Series:
+def stamp_of(value: Any) -> Any:
     """
-    時刻の列を, 協定世界時の日時に読む関数 (読めない値は欠損)
+    1 つの時刻の値を読む関数 (読めない値は NaT)
 
-    時刻帯のある値は協定世界時に直し, 時刻帯の無い値は協定世界時とみなす
-    (時刻帯の混ざった列と, 時刻帯の有無の違う 2 つの列を比べられるように)
+    Parameters
+    ----------
+    value: Any
+        時刻の値 (文字か日時)
+
+    Returns
+    ----------
+    stamp: Any
+        pd.Timestamp (時刻帯は値のまま) か NaT
+    """
+    if value is None or (isinstance(value, float) and pd.isna(value)):
+        return pd.NaT
+    try:
+        stamp = pd.Timestamp(
+            value if isinstance(value, (pd.Timestamp, datetime))
+            else str(value).strip()
+        )
+    except TIME_ERRORS:
+        return pd.NaT
+
+    return stamp
+
+
+def read_times(column: pd.Series) -> pd.Series:
+    """
+    時刻の列を, 時刻帯を値のままにして読む関数
 
     Parameters
     ----------
     column: pd.Series
         時刻の列
+
+    Returns
+    ----------
+    times: pd.Series
+        日時の型の列 (時刻帯が 1 つにそろう列) か, 値ごとに読んだ
+        pd.Timestamp か NaT の列 (時刻帯の有無や時刻帯が混ざる列)
+    """
+    if pd.api.types.is_datetime64_any_dtype(column):
+        return column
+    times = pd.Series(
+        [stamp_of(value) for value in column], index=column.index,
+        dtype=object
+    )
+
+    return times
+
+
+def shared_zone(columns: list[pd.Series]) -> Optional[tzinfo]:
+    """
+    時刻の列にある時刻帯のある値の, 共通の時刻帯を返す関数
+
+    Parameters
+    ----------
+    columns: list[pd.Series]
+        read_times で読んだ列
+
+    Returns
+    ----------
+    zone: Optional[tzinfo]
+        時刻帯のある値が全て同じ協定世界時との差なら, その差の時刻帯.
+        時刻帯のある値が無いか, 差が 2 つ以上あれば None
+    """
+    offsets = set()
+    for column in columns:
+        # (時刻帯の無い日時の型の列には, 時刻帯のある値が無い)
+        if pd.api.types.is_datetime64_any_dtype(column) and (
+            getattr(column.dt, "tz", None) is None
+        ):
+            continue
+        for stamp in column.dropna():
+            offset = stamp.utcoffset()
+            if offset is not None:
+                offsets.add(offset)
+    found = timezone(offsets.pop()) if len(offsets) == 1 else None
+
+    return found
+
+
+def as_times(column: pd.Series, zone: Optional[tzinfo] = None) -> pd.Series:
+    """
+    時刻の列を, 協定世界時の日時に読む関数 (読めない値は欠損)
+
+    時刻帯のある値は協定世界時に直す. 時刻帯の無い値は zone の時刻と
+    みなし, zone が無ければ協定世界時とみなす
+
+    Parameters
+    ----------
+    column: pd.Series
+        read_times で読んだ時刻の列
+    zone: Optional[tzinfo] = None
+        時刻帯の無い値の時刻帯 (shared_zone)
 
     Returns
     ----------
@@ -248,15 +334,26 @@ def as_times(column: pd.Series) -> pd.Series:
     ValueError, TypeError, OverflowError
         時刻として読めない場合
     """
+    place = zone or timezone(timedelta(0))
     if pd.api.types.is_datetime64_any_dtype(column):
-        zone = getattr(column.dt, "tz", None)
-        converted: pd.Series = (
-            column.dt.tz_convert("UTC") if zone is not None
-            else column.dt.tz_localize("UTC")
-        )
-        return converted
+        localized: pd.Series = (
+            column if getattr(column.dt, "tz", None) is not None
+            else column.dt.tz_localize(place)
+        ).dt.tz_convert("UTC")
+        return localized
+
+    def utc(stamp: Any) -> Any:
+        """1 つの値を協定世界時に直す (時刻帯が無ければ place の時刻)"""
+        if pd.isna(stamp):
+            return pd.NaT
+        if stamp.tzinfo is None:
+            stamp = stamp.tz_localize(place)
+        return stamp.tz_convert("UTC")
+
     times = pd.to_datetime(
-        column.astype("string"), errors="coerce", format="mixed", utc=True
+        pd.Series([utc(stamp) for stamp in column], index=column.index,
+                  dtype=object),
+        utc=True
     )
 
     return times
@@ -295,8 +392,11 @@ def actual_states(
 
     # 時刻で合わせる (抜けた日があっても行の順でずれないように)
     try:
-        rows = as_times(frame[time].reset_index(drop=True))
-        answers = as_times(frame[TARGET_TIME].reset_index(drop=True))
+        # (時刻帯の無い値は, 2 つの列の時刻帯が 1 つにそろえばその時刻)
+        read = [read_times(frame[time].reset_index(drop=True)),
+                read_times(frame[TARGET_TIME].reset_index(drop=True))]
+        zone = shared_zone(read)
+        rows, answers = (as_times(column, zone) for column in read)
         # (推論のときに足した先の行は後ろの added 行. 実際の値がまだ無い
         # ので, 答えの日を探す行にも, 最後の時刻にも入れない)
         added = rule.get("added")
@@ -492,6 +592,40 @@ def row_outcomes(
     return outcomes
 
 
+def action_accuracy(outcomes: dict[str, int]) -> Optional[dict[str, Any]]:
+    """
+    行動と実際を 4 つに分けた数から, 行動で数えた accuracy を返す関数
+
+    Parameters
+    ----------
+    outcomes: dict[str, int]
+        hit, miss, false_alarm, pass の数
+
+    Returns
+    ----------
+    check: Optional[dict[str, Any]]
+        metric (accuracy), value (当たりと見送りの割合), baseline (いつも
+        行動した場合といつも行動しない場合の accuracy の大きい方),
+        baseline_label (None), acting (基準がいつも行動する方なら真),
+        rows. 比べた行が無ければ None
+    """
+    rows = sum(outcomes.values())
+    if rows == 0:
+        return None
+    needed = outcomes["hit"] + outcomes["miss"]
+    spared = outcomes["false_alarm"] + outcomes["pass"]
+    check = {
+        "metric": "accuracy",
+        "value": (outcomes["hit"] + outcomes["pass"]) / rows,
+        "baseline": max(needed, spared) / rows,
+        "baseline_label": None,
+        "acting": needed >= spared,
+        "rows": rows,
+    }
+
+    return check
+
+
 def ahead_tally(
     frame: pd.DataFrame, meta: dict[str, Any]
 ) -> Optional[tuple[dict[str, Any], Optional[dict[str, Any]]]]:
@@ -562,6 +696,10 @@ def ahead_tally(
     rows = int(sum(outcomes.values())) if outcomes is not None else (
         int(check["rows"]) if check else 0
     )
+    # 4 つに分けた結果は, accuracy も行動で数える (予測のクラスで数える
+    # と, 当たり, 見逃し, 空振りの数と食い違うため)
+    if outcomes is not None:
+        check = action_accuracy(outcomes)
     tally = {
         "rows": rows,
         "pending": int((counted & (states == PENDING)).sum()),

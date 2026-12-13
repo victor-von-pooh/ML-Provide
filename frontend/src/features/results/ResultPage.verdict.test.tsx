@@ -178,7 +178,7 @@ describe('元の実験の判定と結論', () => {
     const card = await screen.findByRole('region', { name: '結論' })
     expect(card).toHaveTextContent('この結果: 注意')
     expect(card).not.toHaveAttribute('data-weak')
-    expect(screen.getByRole('region', { name: 'なぜ当てにできないか' })).toHaveTextContent(
+    expect(screen.getByRole('region', { name: 'なぜ確認できないか' })).toHaveTextContent(
       '渡した表に正解の列が無い。',
     )
   })

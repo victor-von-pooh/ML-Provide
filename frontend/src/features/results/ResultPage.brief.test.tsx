@@ -215,7 +215,7 @@ describe('分類の結果の結論, 理由, 前提', () => {
     renderPage()
     const conclusion = await screen.findByRole('region', { name: '結論' })
     expect(conclusion.querySelector('[data-caution]')).toHaveTextContent(why)
-    const reasons = screen.getByRole('region', { name: 'なぜ当てにできないか' })
+    const reasons = screen.getByRole('region', { name: 'なぜ確認できないか' })
     expect(
       within(reasons)
         .getAllByRole('listitem')

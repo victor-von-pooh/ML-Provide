@@ -147,6 +147,44 @@ def test_states_time_zones() -> None:
     assert found is not None and found[0].iloc[0] == "1"
 
 
+def test_states_naive_answers() -> None:
+    """
+    入力の日付が時刻帯付きで答えの日付に時刻帯が無いとき, 答えの日付を
+    入力の時刻帯の時刻とみなして合わせることを確かめる関数 (協定世界時と
+    みなすと 9 時間ずれて, どの行も合わない)
+
+    Returns
+    ----------
+    None
+    """
+    frame = dated_frame(["False"] * len(DATES))
+    frame["date"] = [f"{day}T00:00:00+09:00" for day in DATES]
+    found = actual_states(frame, "umbrella", BY_TIME)
+    assert found is not None
+    assert list(found[1]) == ["known", "missing", "known", "known",
+                              "pending", "pending"]
+    assert list(found[0][[0, 2, 3]]) == ["1", "1", "0"]
+
+    # 日時の型の列 (日本の時刻帯) と, 時刻帯の無い日時の型の答えの日付
+    typed = frame.assign(
+        date=pd.to_datetime(DATES).tz_localize("Asia/Tokyo"),
+        target_time=pd.to_datetime(list(frame["target_time"])),
+    )
+    found = actual_states(typed, "umbrella", BY_TIME)
+    assert found is not None
+    assert list(found[1]) == ["known", "missing", "known", "known",
+                              "pending", "pending"]
+
+    # 逆に, 入力の日付に時刻帯が無く, 答えの日付が時刻帯付き
+    swapped = dated_frame(["False"] * len(DATES)).assign(target_time=[
+        f"{(pd.Timestamp(day) + pd.Timedelta(days=3)).date()}T00:00:00+09:00"
+        for day in DATES
+    ])
+    found = actual_states(swapped, "umbrella", BY_TIME)
+    assert found is not None
+    assert list(found[1])[:4] == ["known", "missing", "known", "known"]
+
+
 def test_states_added_rows() -> None:
     """
     推論のときに足した先の行を, 答えの日を探す行にも最後の時刻にも入れない
@@ -322,6 +360,61 @@ def test_brief_by_loss() -> None:
                "loss": {"actual": 0.0, "always": 35.0, "never": 25.0}}
     brief = brief_of({**TRIAGE, "ahead_tally": perfect, "check": None})
     assert brief is not None and brief["verdict"] == "reliable"
+
+
+def test_brief_by_action_accuracy() -> None:
+    """
+    損が行ごとに違う振り分けでは, accuracy を予測のクラスでなく行動で
+    数え, 当たり, 見逃し, 空振りの数と同じものを数えることを確かめる
+    関数
+
+    Returns
+    ----------
+    None
+    """
+    # 予測のクラスは全て 0 だが, 行動は 11/1 と 11/4 で持っていく
+    # (11/1 は当たり, 11/3 は見逃し, 11/4 は空振り)
+    frame = dated_frame(["True", "False", "False", "True", "False",
+                         "False"])
+    meta = {**TRIAGE, "decision": {"decision": {
+        "type": "triage", "positive": 1, "miss_cost": "miss",
+        "false_alarm_cost": "alarm",
+    }}}
+    found = ahead_tally(frame, meta)
+    assert found is not None
+    tally, check = found
+    assert tally["loss"] is None
+    assert tally["outcomes"] == {
+        "hit": 1, "miss": 1, "false_alarm": 1, "pass": 0
+    }
+    # 予測のクラスなら 1/3 だが, 行動では当たりの 1 日だけ
+    assert check == {
+        "metric": "accuracy", "value": 1 / 3, "baseline": 2 / 3,
+        "baseline_label": None, "acting": True, "rows": 3,
+    }
+
+    # 理由は当たりの数から出した accuracy と, 行動の言葉の基準を書く
+    outcomes = {"hit": 5, "miss": 3, "false_alarm": 2, "pass": 30}
+    tally = {"rows": 40, "pending": 0, "missing": 0, "outcomes": outcomes,
+             "loss": None}
+    brief = brief_of({
+        **meta, "ahead_tally": tally,
+        "check": {"metric": "accuracy", "value": 35 / 40,
+                  "baseline": 32 / 40, "baseline_label": None,
+                  "acting": False, "rows": 40},
+    })
+    assert brief is not None and brief["verdict"] == "reliable"
+    assert brief["points"][:3] == [
+        "答え合わせできた 40 日のうち、当たり 35 日、見逃し 3 日、"
+        "空振り 2 日。",
+        "accuracy は、当たりの 35 日を答え合わせできた 40 日で割った "
+        "87.5%。",
+        "いつも傘を持っていかない場合 (80%) よりよく当たる。",
+    ]
+    assert brief["reason"].startswith(
+        "当てになる。見逃しと空振りの損が行ごとに違うので、損でなく "
+        "accuracy で判定した。accuracy は、"
+    )
 
 
 def test_table_matches_tally(tmp_path: Path) -> None:

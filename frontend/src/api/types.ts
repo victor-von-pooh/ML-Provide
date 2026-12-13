@@ -1134,8 +1134,13 @@ export interface ResultCheck {
   metric: 'accuracy' | 'mae'
   value: number
   baseline: number
-  /** 分類の, いつも答える最も多い答え (量は null) */
+  /** 分類の, いつも答える最も多い答え (量と, 行動で数えた答え合わせは null) */
   baseline_label: string | null
+  /**
+   * 答え合わせを行動で数えたときの基準が, いつも行動する方か (振り分ける型の答え合わせだけ.
+   * 他は無い)
+   */
+  acting?: boolean | null
   /** 比べた行の数 */
   rows: number
   /** 分類で対象を選ぶか振り分ける意思決定の, 正解の列と比べた行動の数 (無い結果は無いか null) */

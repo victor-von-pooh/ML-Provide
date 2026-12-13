@@ -2107,10 +2107,22 @@ def ahead_check_lines(
     value, baseline = float(check["value"]), float(check["baseline"])
     head = f"{target} を {later_text(ahead)}の実際の値と比べた {rows} {unit}"
     better: Optional[bool]
+    acting = check.get("acting")
     if check.get("metric") == "accuracy":
         right = count_text(math.floor(value * float(check["rows"]) + 0.5))
         line = f"{head}のうち、{right} {unit}が当たり ({point_percent(value)})。"
         base = f"いつも同じ答えを選ぶ場合 ({point_percent(baseline)})"
+        # 行動で数えた accuracy は, 当たりの数から出したと分かるように書く
+        if isinstance(acting, bool):
+            verb, negative, _ = action_words(meta)
+            line = (
+                f"accuracy は、当たりの {right} {unit}を答え合わせできた "
+                f"{rows} {unit}で割った {point_percent(value)}。"
+            )
+            base = (
+                f"いつも{verb if acting else negative}場合 "
+                f"({point_percent(baseline)})"
+            )
         better = None if value == baseline else value > baseline
         compare = (
             f"{base} と同じく全て当たったので、差が無い。"
