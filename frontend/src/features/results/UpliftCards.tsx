@@ -307,7 +307,7 @@ export function QiniChart({ name, curve }: { name: string; curve: QiniCurve }) {
       </div>
       <details className="text-xs text-ink-2">
         <summary className="cursor-pointer">{name}の曲線の値を表で見る</summary>
-        <div className="mt-1 max-h-56 overflow-auto">
+        <div className="mt-1 max-h-56 relative overflow-auto">
           <table id={tableId} className="w-full text-xs">
             <caption className="sr-only">{name}の Qini の曲線の値</caption>
             <thead className="sticky top-0 bg-surface text-ink-3">
@@ -374,7 +374,7 @@ export function UpliftEvaluationsView({
   return (
     <div className="flex flex-col gap-4">
       {entries.length > 0 && (
-        <div className="overflow-x-auto">
+        <div className="relative overflow-x-auto">
           <table className="w-full text-sm">
             <caption className="sr-only">
               実験の評価 (分割ごとの Qini の係数と{topText(k)} の効果の差)
@@ -472,7 +472,7 @@ function DistributionCard({ summary, k }: { summary: UpliftSummary; k: number | 
   const top = summary.top_k
   return (
     <Card title="効果の分布">
-      <div className="overflow-x-auto">
+      <div className="relative overflow-x-auto">
         <table className="w-full text-sm">
           <caption className="sr-only">
             効果の分布 (新しい行と学習用の行の平均、最小、10 % 点、中央、90 %
@@ -527,7 +527,7 @@ function TopRowsCard({ summary }: { summary: UpliftSummary }) {
   return (
     <Card title={`効果の上位の行 (${summary.top.length} 行)`} name="効果の上位の行" padded={false}>
       {summary.top.length > 0 ? (
-        <div className="overflow-x-auto">
+        <div className="relative overflow-x-auto">
           <table className="w-full text-sm">
             <caption className="sr-only">
               効果の上位の行 (順位、行の位置、行の id、効果、処置したときとしないときの結果の予測)
@@ -610,7 +610,7 @@ function TreatedCard({ result }: { result: Result }) {
               <Spinner label="配る行を読んでいます" />
             ) : rows.length > 0 ? (
               <>
-                <div className="overflow-x-auto">
+                <div className="relative overflow-x-auto">
                   <table className="w-full text-sm">
                     <caption className="sr-only">
                       配る行 (効果の高い順。順位、行の位置、行の

@@ -201,7 +201,7 @@ function ActionsTable({ id }: { id: string }) {
       {rows.isPending && <Spinner />}
       {rows.data && (
         <>
-          <div className="max-h-[32rem] overflow-auto">
+          <div className="max-h-[32rem] relative overflow-auto">
             <table className="w-full text-xs">
               <caption className="sr-only">観測ごとの行動と安全上の制約の結果の表</caption>
               <thead className="sticky top-0 bg-surface text-ink-3">

@@ -1646,6 +1646,17 @@ test('異常スコアの推論パッケージを場所で登録して推論し, 
     await expect(log.getByRole('row').nth(2)).toContainText('正常')
     await expect(page.getByText('2 件のうち 2 件を確認した', { exact: false })).toBeVisible()
     await expect(page.getByRole('heading', { name: /^意思決定/ })).toHaveCount(0)
+
+    // 狭い幅で畳んだ所を全て開いても, 表の中の読み上げ用の文が枠からはみ出さず, ページの横幅は広がらない
+    // (スクロールする枠に relative が無いと, 669px まで広がっていた)
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.evaluate(() =>
+      document.querySelectorAll('details').forEach((element) => {
+        element.open = true
+      }),
+    )
+    await expect(queue).toBeVisible()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
   } finally {
     await page.request.delete(`/api/bundles/${bundle.id}`)
   }

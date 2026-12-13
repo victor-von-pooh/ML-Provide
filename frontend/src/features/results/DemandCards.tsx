@@ -116,7 +116,7 @@ export function DemandEvaluationsView({
       </p>
     )
   return (
-    <div className="overflow-x-auto">
+    <div className="relative overflow-x-auto">
       <table className="w-full text-sm">
         <caption className="sr-only">
           実験の評価 (分割ごとの需要の誤差、pinball
@@ -267,7 +267,7 @@ function QuantileCard({
     <Card title="需要の分位点">
       {found?.quantiles && found.width ? (
         <div className="flex flex-col gap-3">
-          <div className="overflow-x-auto">
+          <div className="relative overflow-x-auto">
             <table className="w-full text-sm">
               <caption className="sr-only">
                 需要の分位点の平均 (予測した商品の、学んだ水準ごとの予測期間の需要の分位点の平均)
@@ -294,7 +294,7 @@ function QuantileCard({
               </tbody>
             </table>
           </div>
-          <div className="overflow-x-auto">
+          <div className="relative overflow-x-auto">
             <table className="w-full text-sm">
               <caption className="sr-only">
                 需要の分位点の幅の分布
@@ -385,7 +385,7 @@ function OrdersCard({ result, decided }: { result: Result; decided: OrderDecisio
             <Spinner label="発注の数を読んでいます" />
           ) : rows.length > 0 ? (
             <>
-              <div className="overflow-x-auto">
+              <div className="relative overflow-x-auto">
                 <table className="w-full text-sm">
                   <caption className="sr-only">
                     発注の数 (発注の数の大きい順。行の位置、行の id、商品の

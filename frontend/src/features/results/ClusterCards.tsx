@@ -44,7 +44,7 @@ export function ClusterSummaryTable({
   )
   const headings = columns.map((name) => featureHeading(name, [...rows, ...(learned ?? [])]))
   return (
-    <div className="max-h-[32rem] overflow-auto">
+    <div className="max-h-[32rem] relative overflow-auto">
       <table className="w-full text-sm">
         <caption className="sr-only">{caption}</caption>
         <thead className="sticky top-0 bg-surface text-xs text-ink-3">
@@ -235,7 +235,7 @@ export function ClusterRepresentativesTable({
   // 群の列の後ろの列の数 (行の無い群の 1 行を横に伸ばす)
   const span = 3 + shown.length + (onPick ? 1 : 0) + (photoUrl ? 1 : 0)
   return (
-    <div className="max-h-[32rem] overflow-auto">
+    <div className="max-h-[32rem] relative overflow-auto">
       <table className="w-full text-sm">
         <caption className="sr-only">{caption}</caption>
         <thead className="sticky top-0 bg-surface text-xs text-ink-3">
@@ -351,7 +351,7 @@ export function ClusterStabilityView({ stability }: { stability: ClusterStabilit
   const baseline = stability.baseline || '比べる相手'
   return (
     <div className="flex flex-col gap-2">
-      <div className="overflow-x-auto">
+      <div className="relative overflow-x-auto">
         <table className="w-full text-sm">
           <caption className="sr-only">学習のグループの安定性 (モデル、比べる相手、差)</caption>
           <thead className="text-xs text-ink-3">
@@ -411,7 +411,7 @@ export function ClusterFarTable({
   caption: string
 }) {
   return (
-    <div className="max-h-[32rem] overflow-auto">
+    <div className="max-h-[32rem] relative overflow-auto">
       <table className="w-full text-sm">
         <caption className="sr-only">{caption}</caption>
         <thead className="sticky top-0 bg-surface text-xs text-ink-3">
