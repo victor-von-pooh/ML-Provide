@@ -854,7 +854,7 @@ def test_reading_text_options(
     assert "UnicodeDecodeError" not in wrong["error"]
     # この画面に無い「読み込みの設定」でなく, 読み方の欄の言葉で案内する
     assert "読み込みの設定" not in wrong["error"]
-    assert "上の「文字コード」で選び直してください。" in wrong["error"]
+    assert "「文字コード」で選び直してください。" in wrong["error"]
 
 
 def test_encoding_hint() -> None:
@@ -876,7 +876,7 @@ def test_encoding_hint() -> None:
     )
     assert reasons.screen_hint(message) == (
         "a.csv は文字コード「utf-8」では読めません。"
-        "上の「文字コード」で選び直してください。"
+        "「文字コード」で選び直してください。"
     )
     assert reasons.without_reading_hint(message) == (
         "a.csv は文字コード「utf-8」では読めません。"
