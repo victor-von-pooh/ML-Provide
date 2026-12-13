@@ -18,6 +18,7 @@ from typing import Any, Optional
 from ml_eda.loaders import number_value
 from ml_found import read_experiment_name
 
+from ml_provide.part_names import part_title
 from ml_provide.result_verdicts import traced_run
 from ml_provide.store import Store
 
@@ -572,7 +573,7 @@ def trained_changes(name: str, before: Any, after: Any) -> list[str]:
     Parameters
     ----------
     name: str
-        段の名前
+        段の呼び方 (part_title. 「2 段目「傘」」)
     before: Any
         前の結果の段の trained (分からなければ None)
     after: Any
@@ -586,7 +587,7 @@ def trained_changes(name: str, before: Any, after: Any) -> list[str]:
     """
     if not isinstance(before, dict) or not isinstance(after, dict):
         return []
-    head = f"「{name}」の段で、"
+    head = f"{name}で、"
     items: list[str] = []
 
     # 目的変数とその作り方
@@ -750,7 +751,7 @@ def column_changes(
     Parameters
     ----------
     name: str
-        段の名前
+        段の呼び方 (part_title. 「2 段目「傘」」)
     before: Optional[list[str]]
         前の結果の使った列 (分からなければ None)
     after: Optional[list[str]]
@@ -767,9 +768,9 @@ def column_changes(
     removed = [c for c in before if c not in after]
     items = []
     if added:
-        items.append(f"「{name}」の段に{columns_text(added)}を足した")
+        items.append(f"{name}に{columns_text(added)}を足した")
     if removed:
-        items.append(f"「{name}」の段から{columns_text(removed)}を外した")
+        items.append(f"{name}から{columns_text(removed)}を外した")
 
     return items
 
@@ -843,9 +844,13 @@ def stage_changes(
         return []
     old = chain_parts(before)
     new = chain_parts(after)
+    # (段は「2 段目「傘」」の形で呼ぶ. 足した段は今の結果の, 外した段は前の
+    # 結果の段の順)
     items = [
-        *(f"「{name}」の段を足した" for name in new if name not in old),
-        *(f"「{name}」の段を外した" for name in old if name not in new),
+        *(f"{part_title(index, name)}を足した"
+          for index, name in enumerate(new) if name not in old),
+        *(f"{part_title(index, name)}を外した"
+          for index, name in enumerate(old) if name not in new),
     ]
 
     return items
@@ -993,21 +998,24 @@ def changes_between(
     trained: list[str] = []
     columns: list[str] = []
     bundles: list[str] = []
-    for name, part in chain_parts(after).items():
+    for index, (name, part) in enumerate(chain_parts(after).items()):
         old = old_parts.get(name)
         if old is None:
             continue
+        title = part_title(index, name)
         learned = trained_changes(
-            name, old.get("trained"), part.get("trained")
+            title, old.get("trained"), part.get("trained")
         )
         trained.extend(learned)
-        found = column_changes(name, known_columns(old), known_columns(part))
+        found = column_changes(
+            title, known_columns(old), known_columns(part)
+        )
         columns.extend(found)
         if not learned and not found and (
             old.get("bundle_id") != part.get("bundle_id")
         ):
             bundles.append(
-                f"「{name}」の段の推論パッケージを {part.get('bundle')} にした"
+                f"{title}の推論パッケージを {part.get('bundle')} にした"
             )
     others = [
         source_change(before.get("source"), after.get("source")),

@@ -2237,7 +2237,7 @@ test('条件を変えた段をつないだ結果に名前を付けて、答え�
   await expect(page.locator('#chain-part-1')).toContainText('傘_湿度あり')
   await expect(page.locator('#chain-part-1')).not.toContainText('天気_3日後の雨')
   const results = page.getByRole('region', { name: 'この問題の結果' })
-  const hint = '「傘」の段から humidity の列を外した'
+  const hint = '2 段目「傘」から humidity の列を外した'
   await expect(results.getByText('(名前の案)')).toBeVisible()
   await results.getByRole('link', { name: hint }).click()
 

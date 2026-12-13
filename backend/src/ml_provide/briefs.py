@@ -4,6 +4,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from typing import Any, Optional, TypeGuard, Union
 
 from ml_provide.checks import acting_positive, label_text
+from ml_provide.part_names import part_title
 from ml_provide.terms import PARTICLES as TERMS_PARTICLES
 
 LOGGER = logging.getLogger(__name__)
@@ -1039,17 +1040,18 @@ def chain_ahead(meta: dict[str, Any]) -> Optional[tuple[str, int]]:
     Returns
     ----------
     ahead: Optional[tuple[str, int]]
-        最初に何期先を当てる段の名前と何期先か (無ければ None)
+        最初に何期先を当てる段の呼び方 (「1 段目「天気」」. part_title) と
+        何期先か (無ければ None)
     """
     # 段ごとの horizon (段をつないだ推論が chain に残す)
     chain = meta.get("chain")
     parts = chain.get("parts") if isinstance(chain, dict) else None
-    for part in parts if isinstance(parts, list) else []:
+    for index, part in enumerate(parts if isinstance(parts, list) else []):
         horizon = part.get("horizon") if isinstance(part, dict) else None
         if isinstance(horizon, int) and not isinstance(horizon, bool) and (
             horizon >= 1
         ):
-            return str(part.get("id")), horizon
+            return part_title(index, str(part.get("id"))), horizon
 
     return None
 
@@ -1084,7 +1086,7 @@ def unknown_brief(meta: dict[str, Any]) -> dict[str, Any]:
         name, horizon = chain_ahead(meta) or ("", 0)
         found = {
             "reason": (
-                f"{label}。各行の答えは「{name}」の段が予測した {horizon} "
+                f"{label}。各行の答えは {name}が予測した {horizon} "
                 "期先についての答えなので、同じ行の正解の列とは比べられ"
                 "ません。"
             ),

@@ -41,6 +41,7 @@ from ml_provide.api import (
 from ml_provide.bundle_kinds import column_bundle, readable_bundle
 from ml_provide.cache import open_bundle, remember_warnings
 from ml_provide.experiments import origin_ids
+from ml_provide.part_names import part_title
 from ml_provide.problem_files import READ_ERRORS, SHAPE_ERRORS, problem_info
 from ml_provide.progress import (
     ID_PATTERN,
@@ -515,28 +516,29 @@ def part_bundles(
     # 段の順に, 選んだ推論パッケージを読む
     store = get_store(request)
     bundles = []
-    for link in chain["parts"]:
+    for position, link in enumerate(chain["parts"]):
         name = link["id"]
+        title = part_title(position, name)
         bundle_id = chosen.get(name)
         if not bundle_id:
             raise HTTPException(
-                400, f"「{name}」の段の推論パッケージを選んでください。"
+                400, f"{title}の推論パッケージを選んでください。"
             )
         entry = store.find(bundle_id)
         if entry is None:
             raise HTTPException(
                 400,
-                f"「{name}」の段の推論パッケージ {bundle_id} が見つかりません。"
+                f"{title}の推論パッケージ {bundle_id} が見つかりません。"
             )
         try:
             bundle = open_bundle(str(entry["path"]))
         except Exception as error:
             raise HTTPException(
-                400, f"「{name}」の段の推論パッケージを読めません: {inner(error)}。"
+                400, f"{title}の推論パッケージを読めません: {inner(error)}。"
             ) from error
         if not column_bundle(bundle):
             raise HTTPException(
-                400, f"「{name}」の段には、表の列を予測する推論パッケージを"
+                400, f"{title}には、表の列を予測する推論パッケージを"
                 "選んでください。"
             )
         bundles.append((entry, bundle))
@@ -581,9 +583,10 @@ def check_links(
             before = bundles[index[item["part"]]][1]
             if output_column(before, item["output"]) is None:
                 raise HTTPException(
-                    400, f"「{item['part']}」の段の推論パッケージは "
-                    f"{item['output']} を予測しません。「{link['id']}」の段の"
-                    "入力にする列です。"
+                    400, f"{part_title(index[item['part']], item['part'])}の"
+                    f"推論パッケージは {item['output']} を予測しません。"
+                    f"{part_title(index[link['id']], link['id'])}の入力にする"
+                    "列です。"
                 )
 
         # この段の入力 (ユーザーの列と, つなぎの列)
@@ -596,7 +599,8 @@ def check_links(
         missing = [name for name in needed if name not in given]
         if missing:
             raise HTTPException(
-                400, f"「{link['id']}」の段の入力の列 {'、'.join(missing)} "
+                400, f"{part_title(index[link['id']], link['id'])}の入力の列 "
+                f"{'、'.join(missing)} "
                 "がありません。推論するファイルにも、前の段からのつなぎにも"
                 "ありません。"
             )
@@ -653,11 +657,13 @@ def skipped_before(
     Returns
     ----------
     reasons: list[Optional[str]]
-        行ごとに, 前の段で予測できなかった理由 (段の名前と, その段の理由.
+        行ごとに, 前の段で予測できなかった理由 (段の呼び方と, その段の理由.
         予測できた行は None)
     """
     # つなぎの元の段の順に, 最初に予測できなかった段
     reasons: list[Optional[str]] = [None] * rows
+    # (段は「1 段目「天気」」の形で呼ぶ. done は段の順に推論した段)
+    order = list(done)
     for name in dict.fromkeys(item["part"] for item in link["inputs"]):
         table = done[name][1]
         status = table["status"].to_numpy()
@@ -665,7 +671,10 @@ def skipped_before(
         for row in range(rows):
             if reasons[row] is not None or status[row] == "ok":
                 continue
-            text = f"前の段「{name}」で予測できなかった行です。"
+            text = (
+                f"{part_title(order.index(name), name)}で予測できなかった"
+                "行です。"
+            )
             if isinstance(before[row], str) and before[row].strip():
                 text += f"その段の理由: {before[row].strip()}"
             reasons[row] = text
@@ -787,7 +796,10 @@ def predict_chain(
         raise HTTPException(400, f"{source} がありません。")
     bundles = part_bundles(request, chain, body.bundles)
     frames = []
-    for link, (_, bundle) in zip(chain["parts"], bundles, strict=True):
+    for position, (link, (_, bundle)) in enumerate(
+        zip(chain["parts"], bundles, strict=True)
+    ):
+        title = part_title(position, link["id"])
         # 段ごとに, その段の推論パッケージの学習のときの読み方で読む
         try:
             frames.append(read_input(bundle, source, body.options))
@@ -800,12 +812,12 @@ def predict_chain(
                 # 設定を使えないので, 欄への案内の代わりにそう伝える
                 reason = without_reading_hint(
                     reason,
-                    f"「{link['id']}」の段の推論パッケージは、読み方の欄の"
+                    f"{title}の推論パッケージは、読み方の欄の"
                     "設定を使えません。学習のときと同じ形のファイルを"
                     "選んでください。"
                 )
             raise HTTPException(
-                400, f"「{link['id']}」の段でファイルを読めません: {inner(reason)}。"
+                400, f"{title}でファイルを読めません: {inner(reason)}。"
             ) from error
     if len({len(frame) for frame in frames}) > 1:
         raise HTTPException(
@@ -840,9 +852,9 @@ def predict_chain(
     done: dict[str, tuple[ml_inference.Bundle, pd.DataFrame]] = {}
     results: list[dict[str, Any]] = []
     with PREDICT_LOCK:
-        for link, (entry, bundle), frame in zip(
+        for position, (link, (entry, bundle), frame) in enumerate(zip(
             chain["parts"], bundles, frames, strict=True
-        ):
+        )):
             table = part_input(frame, link, done)
             try:
                 result = ml_inference.infer(
@@ -856,7 +868,8 @@ def predict_chain(
                 failed = user_error(error)
                 raise HTTPException(
                     failed.status_code,
-                    f"「{link['id']}」の段で推論できません: {inner(failed.detail)}。"
+                    f"{part_title(position, link['id'])}で推論できません: "
+                    f"{inner(failed.detail)}。"
                 ) from error
             result["frame"] = ml_inference.blank_future(
                 mark_skipped(

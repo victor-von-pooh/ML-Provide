@@ -8,7 +8,7 @@ import type { Chain, ChainPart, ShapeOptions } from '../../api/types'
 import { PathField } from '../../components/PathPicker'
 import { Button, Card, ErrorBox, PageHeader } from '../../components/common'
 import { Crumbs, PageStatus } from '../../components/ui'
-import { inputsText, partTitle } from '../../lib/chain'
+import { inputsText, partTitle, partTitleOf } from '../../lib/chain'
 import { useStage } from '../../lib/stage'
 import { CompareResultsCard, MAX_COMPARE } from '../results/CompareResultsCard'
 import { ReadingPanel } from '../reading/ReadingPanel'
@@ -16,10 +16,13 @@ import { ReadingPanel } from '../reading/ReadingPanel'
 /** 1 つの段の推論パッケージを選ぶ欄 */
 function PartCard({
   part,
+  parts,
   value,
   onChange,
 }: {
   part: ChainPart
+  /** 全ての段 (前の段を「1 段目「天気」」の形で呼ぶ) */
+  parts: ChainPart[]
   value: string
   onChange: (value: string) => void
 }) {
@@ -29,7 +32,7 @@ function PartCard({
   return (
     <Card title={`${partTitle(part)}${part.final ? ' (最終の答え)' : ''}`}>
       <p className="text-sm">{`予測する列: ${part.outputs.join('、')}`}</p>
-      <p className="mt-1 text-sm text-ink-2">{inputsText(part)}</p>
+      <p className="mt-1 text-sm text-ink-2">{inputsText(part, parts)}</p>
       <label htmlFor={id} className="mt-4 mb-1 block text-xs font-medium text-ink-2">
         推論パッケージ
       </label>
@@ -116,12 +119,13 @@ function ChainForm({ chain }: { chain: Chain }) {
   return (
     <div className="flex flex-col gap-4">
       <p className="text-[15px]">
-        {`1 段目から順に推論し、前の段の予測を次の段の入力にします。最終の答えは「${chain.final}」の段の出力から出します。`}
+        {`1 段目から順に推論し、前の段の予測を次の段の入力にします。最終の答えは ${partTitleOf(chain.parts, chain.final)}の出力から出します。`}
       </p>
       {chain.parts.map((part) => (
         <PartCard
           key={part.id}
           part={part}
+          parts={chain.parts}
           value={chosen[part.id] ?? ''}
           onChange={(value) => setChosen((before) => ({ ...before, [part.id]: value }))}
         />

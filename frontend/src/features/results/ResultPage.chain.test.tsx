@@ -58,7 +58,7 @@ const detail: ChainDetail = {
       time: '2025-12-31',
       answer: null,
       status: 'skipped',
-      reason: '前の段「天気」で予測できなかった行です。',
+      reason: '1 段目「天気」で予測できなかった行です。',
     },
     { row: 1, time: '2026-01-01', answer: '要らない', status: 'ok', reason: null },
     { row: 2, time: '2026-01-02', answer: '要る', status: 'ok', reason: null },
@@ -226,13 +226,13 @@ describe('段をつないだ結果', () => {
     renderPage()
     const card = await screen.findByRole('region', { name: '最終の答え' })
     expect(await screen.findByText('2026-01-02: 要る')).toBeInTheDocument()
-    expect(card).toHaveTextContent('日付は、天気が予測した時点 (各行の 3 期先) です。')
+    expect(card).toHaveTextContent('日付は、1 段目「天気」が予測した時点 (各行の 3 期先) です。')
     expect(card).toHaveTextContent('結果は学習のときより悪くなることがあります。')
-    expect(card).toHaveTextContent('予測なし前の段「天気」で予測できなかった行です。')
+    expect(card).toHaveTextContent('予測なし1 段目「天気」で予測できなかった行です。')
 
     // 途中の段の表は開けば見られる
     fireEvent.click(screen.getByText('途中の段の結果'))
-    expect(screen.getByText('「天気」の段 (推論パッケージ 3 日後の気象)')).toBeVisible()
+    expect(screen.getByText('1 段目「天気」 (推論パッケージ 3 日後の気象)')).toBeVisible()
     expect(screen.getByText('4.2')).toBeVisible()
     // 推論が足した列は日本語の見出しにする
     expect(screen.getByRole('columnheader', { name: '降水量の予測' })).toBeVisible()
@@ -332,7 +332,7 @@ describe('段をつないだ結果', () => {
     renderPage()
     const card = await screen.findByRole('region', { name: '最終の答え' })
     expect(await screen.findByText('2026-01-02: 回す')).toBeInTheDocument()
-    expect(card).toHaveTextContent('答えは「傘」の段の予測から意思決定で決めました。')
+    expect(card).toHaveTextContent('答えは 2 段目「傘」の予測から意思決定で決めました。')
     // 「要らない」は予測のクラスで、行動と並ぶとどちらが答えか分からなくなる
     expect(card).not.toHaveTextContent('予測: ')
     expect(card).not.toHaveTextContent('要らない')
@@ -418,7 +418,7 @@ describe('段をつないだ結果', () => {
     expect(screen.getByRole('columnheader', { name: '実際' })).toBeInTheDocument()
     expect(card).toHaveTextContent('必要だった (見逃し)')
     expect(card).toHaveTextContent('まだ分からない')
-    expect(card).toHaveTextContent('日付は、天気が予測した時点 (各行の 3 日後) です。')
+    expect(card).toHaveTextContent('日付は、1 段目「天気」が予測した時点 (各行の 3 日後) です。')
 
     // 5 つの数を行動の言葉で (行動しないで当たった数も同じ並びに)
     const counts = screen.getByRole('list', { name: '答え合わせの数' })
