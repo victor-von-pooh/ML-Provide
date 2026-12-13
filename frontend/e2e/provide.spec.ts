@@ -659,6 +659,26 @@ test('起動の設定で読んだ自作の部品の推論パッケージを推�
   }
 })
 
+test('一覧の URL の add=experiments で実験の一覧のダイアログが開き, 閉じて読み直しても開かない', async ({
+  page,
+}) => {
+  // 進捗の次にすることと段をつなぐ画面のリンクの行き先
+  await page.goto('/?add=experiments')
+  const dialog = page.getByRole('dialog', { name: '実験の一覧から登録' })
+  await expect(dialog).toBeVisible()
+  await expect(page.getByRole('button', { name: '推論パッケージを足す' })).toHaveAttribute(
+    'aria-expanded',
+    'true',
+  )
+  // 開いたら URL から add を外す
+  await expect(page).toHaveURL(/\/$/)
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  await page.reload()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('推論')
+  await expect(dialog).toHaveCount(0)
+})
+
 test('判定が赤の実験は, 実験の一覧で判定と「承知の上で登録する」を出す', async ({ page }) => {
   await page.goto('/')
   await (await addWay(page, '実験の一覧から登録')).click()

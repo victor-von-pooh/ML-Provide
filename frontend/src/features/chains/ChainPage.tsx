@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Play } from 'lucide-react'
 import { useCallback, useState } from 'react'
-import { useLocation, useNavigate, useParams } from 'react-router'
+import { Link, useLocation, useNavigate, useParams } from 'react-router'
 
 import { useApi } from '../../api/client'
 import type { Chain, ChainPart, ShapeOptions } from '../../api/types'
@@ -37,9 +37,18 @@ function PartCard({
         推論パッケージ
       </label>
       {part.choices.length === 0 ? (
-        <p className="text-sm text-warning-text">
-          登録した推論パッケージがありません。この段の学習の結果を、推論パッケージの一覧の「推論パッケージを足す」→「実験の一覧から登録」で登録してください。
-        </p>
+        <>
+          <p className="text-sm text-warning-text">
+            登録した推論パッケージがありません。この段の学習の結果を、推論パッケージの一覧の「推論パッケージを足す」→「実験の一覧から登録」で登録してください。
+          </p>
+          {/* この画面には登録のボタンが無いので, 一覧の実験の一覧のダイアログを開くリンクを置く */}
+          <Link
+            to="/?add=experiments"
+            className="mt-2 inline-block text-sm font-medium text-accent-text hover:underline"
+          >
+            実験の一覧を開く
+          </Link>
+        </>
       ) : (
         <select
           id={id}

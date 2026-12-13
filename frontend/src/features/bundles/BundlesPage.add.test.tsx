@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { MemoryRouter } from 'react-router'
+import { MemoryRouter, useLocation } from 'react-router'
 
 import type { Bundle, Description } from '../../api/types'
 import { BundlesPage } from './BundlesPage'
@@ -63,6 +63,8 @@ vi.mock('../../api/client', async () =>
       policies: () => Promise.resolve([]),
       policyResults: () => Promise.resolve([]),
       progress: () => Promise.resolve(null),
+      // ダイアログの一覧は読み終えなくてよい (開いたことだけを見る)
+      experiments: () => new Promise(() => {}),
     },
   }),
 )
@@ -87,4 +89,35 @@ it('空の一覧で見本を入れると, 足し方を閉じて「推論パッ�
   expect(screen.getByRole('status')).toHaveTextContent('見本の推論パッケージを 1 個入れた。')
   await waitFor(() => expect(add).toHaveFocus())
   expect(add).toHaveAttribute('aria-expanded', 'false')
+})
+
+/** 今の URL の検索の部分 (add を外したかを見る) */
+function Search() {
+  return <p data-testid="search">{useLocation().search}</p>
+}
+
+it('URL の add=experiments で, 足し方を開いて実験の一覧のダイアログを開き, add を外す', async () => {
+  // jsdom はダイアログを開けないので, 開いた目印だけを付ける
+  HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
+    this.open = true
+  }
+  // 推論パッケージがあると足し方は閉じている
+  store.bundles = [SAMPLE]
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={['/?project=p&add=experiments']}>
+        <BundlesPage />
+        <Search />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+  expect(await screen.findByRole('dialog', { name: '実験の一覧から登録' })).toBeInTheDocument()
+  // 足し方のボタンは一覧を読んでから出る
+  expect(await screen.findByRole('button', { name: '推論パッケージを足す' })).toHaveAttribute(
+    'aria-expanded',
+    'true',
+  )
+  // ほかの引数は残す
+  await waitFor(() => expect(screen.getByTestId('search')).toHaveTextContent(/^\?project=p$/))
 })

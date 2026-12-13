@@ -93,6 +93,10 @@ FRESH_SUMMARY = "まだ推論パッケージを登録していない新しい実
 # 理由 (AUTO_DETAIL の後に続ける)
 CHAIN_ACTION = "推論するデータを選んでから、「段をつないで推論する」を押します。"
 
+# 推論パッケージの一覧で, 実験の一覧から登録するダイアログを開く行き先
+# (段階の経路の頭からの相対パス. 一覧は URL の add で開く)
+ADD_EXPERIMENTS_PATH = "/?add=experiments"
+
 # 段をつなぐ画面への次の 1 手
 CHAIN_LABEL = "段をつないで推論する"
 CHAIN_DETAIL = "段の順に推論し、最後の段の出力から最終の答えを出します。"
@@ -864,10 +868,7 @@ def chain_progress(
         progress = progress_state(
             "none", f"{names}の推論パッケージがまだありません (段の学習の"
             "結果から作ってください)。",
-            step=next_step(
-                "実験の一覧から登録",
-                f"{names}の学習の結果から推論パッケージを作ります。"
-            )
+            step=missing_step(request, problem_id, chain, missing, titles)
         )
         return progress
 
@@ -1003,6 +1004,65 @@ def result_time(result_id: str) -> Optional[datetime]:
         return None
 
     return stamp.astimezone()
+
+
+def missing_step(
+    request: Request, problem_id: str, chain: dict[str, Any],
+    missing: list[str], titles: dict[str, str]
+) -> dict[str, Any]:
+    """
+    段に分けた問題で, 推論パッケージの無い段があるときの次にすることを返す
+    関数
+
+    Parameters
+    ----------
+    request: Request
+        リクエスト
+    problem_id: str
+        問題の識別子
+    chain: dict[str, Any]
+        段のつなぎ (ML-Quest の chain_of)
+    missing: list[str]
+        推論パッケージの無い段の名前 (段の順)
+    titles: dict[str, str]
+        段の名前ごとの呼び名 (「2 段目「傘」」の形)
+
+    Returns
+    ----------
+    step: dict[str, Any]
+        次にすること (next_step の形)
+    """
+    # 段の推論パッケージを持つ実験 (段の学習のプロジェクトの出力先の下)
+    rows, _ = experiment_kinds(request, problem_id)
+    projects = {str(link["id"]): link["project"] for link in chain["parts"]}
+    part_rows = {
+        name: [row for row in rows
+               if from_project({"path": row["path"]}, projects[name])]
+        for name in missing
+    }
+    # 判定が赤でない実験のある段があれば, 段階の頭を開くと自動で登録して
+    # 段をつなぐ画面へ移る (行き先は登録するまで決まらないので段階の頭)
+    if any(auto_candidate(found) is not None for found in part_rows.values()):
+        step = next_step(CHAIN_LABEL, f"{AUTO_DETAIL}{CHAIN_ACTION}")
+        return step
+    # 自動で登録できなければ, 実験の一覧のダイアログを開く推論パッケージの
+    # 一覧を指す. 段をつなぐ画面にはこのボタンが無く, 段階の頭 (null) を
+    # 指すと, ML-Studio のバーが段をつなぐ画面で「この画面で」と出すため
+    reds = [name for name in missing if part_rows[name]]
+    if reds:
+        detail = (
+            f"{'、'.join(titles[name] for name in reds)}の学習した実験は"
+            "どれも比べる相手を明らかに下回りました。推論パッケージの一覧の"
+            "「実験の一覧から登録」で判定を確認してから選びます。"
+        )
+    else:
+        detail = (
+            f"{'、'.join(titles[name] for name in missing)}の学習の結果から"
+            "推論パッケージを作ります。"
+        )
+    step = next_step("実験の一覧から登録", detail, ADD_EXPERIMENTS_PATH)
+
+    return step
 
 
 def fresh_parts(

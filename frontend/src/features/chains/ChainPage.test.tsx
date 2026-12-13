@@ -140,4 +140,25 @@ describe('段をつないで推論する画面', () => {
     expect(screen.getByText(/の推論パッケージを登録し、段の既定にした。/)).toBeInTheDocument()
     chain.source = null
   })
+  it('推論パッケージが無い段には、一覧の実験の一覧のダイアログを開くリンクを出す', async () => {
+    const choices = chain.parts[1]!.choices
+    chain.parts[1]!.choices = []
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={['/chains/c0ffee000001']}>
+          <Routes>
+            <Route path="/chains/:id" element={<ChainPage />} />
+            <Route path="/" element={<p>推論パッケージの一覧</p>} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    expect(await screen.findByText(/^登録した推論パッケージがありません。/)).toBeInTheDocument()
+    const open = screen.getByRole('link', { name: '実験の一覧を開く' })
+    expect(open).toHaveAttribute('href', '/?add=experiments')
+    fireEvent.click(open)
+    expect(await screen.findByText('推論パッケージの一覧')).toBeInTheDocument()
+    chain.parts[1]!.choices = choices
+  })
 })
