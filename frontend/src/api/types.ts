@@ -1748,6 +1748,36 @@ export interface RunVerdict {
   rows: number | null
   /** 観た差の向きの片側の確率 */
   p_value: number | null
+  /**
+   * 問題の設定で選んだ指標で, 予測する列ごとに判定した結果 (列ごとに判定しなければ空.
+   * 前の ML-Quest で作った応答には無い)
+   */
+  columns?: ColumnVerdict[]
+}
+
+/** 予測する列ごとに, 最も手強い相手と比べた判定 (ML-Quest の ColumnVerdict) */
+export interface ColumnVerdict {
+  /** 列の名前 */
+  column: string
+  /** 指標 (mae, rmse, loss, accuracy など) */
+  metric: string
+  /** 指標の画面の名前 */
+  metric_name: string
+  /** モデルの値 */
+  value: number
+  /** 最も手強い相手の名前 */
+  trivial_name: string
+  /** 相手の値 */
+  trivial_value: number
+  /** 差の割合 (1 - モデルの値 / 相手の値. 求められなければ null) */
+  skill: number | null
+  level: 'good' | 'unclear' | 'bad' | 'unknown'
+  /** 緑で, 差の割合が小さいか (20% 未満) */
+  small: boolean
+  /** 観た差の向きの片側の確率 (検定しなければ null) */
+  p_value: number | null
+  /** 相手の行の数 */
+  rows: number
 }
 
 /** 選んだ場所 (場所で登録する推論パッケージか, 学習の結果から作るときの実験か重み) の元の実験の判定 */
