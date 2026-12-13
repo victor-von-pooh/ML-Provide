@@ -57,6 +57,31 @@ def test_multi_latest(tmp_path: Path) -> None:
     )
 
 
+def test_latest_note_unanswered(tmp_path: Path) -> None:
+    """
+    答えが出なかった行 (前の段で予測できなかった行) がある結果は, 推論した
+    行の数と答えが出た行の数の両方を補足に書くことを確かめる関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    skipped = MULTI.copy()
+    skipped.loc[0, "status"] = "skipped"
+    latest = latest_from(tmp_path, META, skipped)
+    assert latest is not None
+    assert latest["note"] == (
+        "2026-12-09 までの値から出した答え。推論した 3 日 (先の日の答えの"
+        "ために足した 1 日を含む) のうち、答えが出たのは 2 日。その中で"
+        "日付が最も新しい答え。"
+    )
+
+
 def test_row_answer_rounds() -> None:
     """
     量の答えは有効数字 4 桁に丸め, クラスの名前は丸めないことを確かめる

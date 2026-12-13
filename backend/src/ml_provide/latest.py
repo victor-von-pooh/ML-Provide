@@ -435,9 +435,16 @@ def latest_from(
             else f"{newest_time} の答えは {answer}" if multi_columns(frame)
             else f"{newest_time} の答えは「{answer}」"
         )
+        # 前の段で予測できなかった行 (表の「予測なし」) があれば, 表の行の
+        # 数と答えが出た行の数の両方を書く (表の件数と食い違って見えない
+        # ように)
+        rows_text = count_text(len(frame))
         note = (
             f"推論した {total} {unit}{added_text(meta, unit)}のうち、"
             "日付が最も新しい答え。"
+            if rows_text == total else
+            f"推論した {rows_text} {unit}{added_text(meta, unit)}のうち、"
+            f"答えが出たのは {total} {unit}。その中で日付が最も新しい答え。"
         )
         basis = basis_text(meta, frame, rows[0])
         if basis:
