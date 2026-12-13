@@ -16,7 +16,7 @@ from ml_provide.api import USER_ERRORS, bundle_error, find_bundle
 from ml_provide.bundle_kinds import readable_bundle
 from ml_provide.cache import open_bundle
 from ml_provide.chains import chain_problem, needed_columns, part_bundles
-from ml_provide.reasons import read_input
+from ml_provide.reasons import read_input, screen_hint, without_reading_hint
 from ml_provide.sentences import inner
 
 router = APIRouter()
@@ -410,7 +410,11 @@ def check_reading(
         try:
             frame = read_input(bundle, source, options)
         except ValueError as failed:
+            # 欄の無い推論パッケージ (段) は欄への案内を外し, ほかは
+            # ML-EDA の「読み込みの設定」を欄の言葉に替える
             error = f"{inner(failed)}。"
+            error = screen_hint(error) if readable_bundle(bundle) \
+                else without_reading_hint(error)
             part = name
             by_reading = True
             break

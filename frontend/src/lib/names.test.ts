@@ -72,6 +72,7 @@ describe('結果の名前', () => {
       '列の名前は 1 行目、文字コードは Shift_JIS (cp932)、区切り文字はタブ',
     )
     expect(readingDetail({ encoding: 'shift_jis' })).toBe('文字コードは shift_jis')
+    expect(readingDetail({ sep: ':' })).toBe('区切り文字は「:」')
   })
 
   it('具体的に言えることが無い読み方は, 詳しい文を null にする', () => {

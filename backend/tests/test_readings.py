@@ -843,7 +843,7 @@ def test_reading_text_options(
     }).json()
     assert comma["shape"]["sep"] == ","
     assert len(comma["shape"]["columns"]) == 1
-    assert comma["error"] is not None or comma["missing"] == ["a", "b"]
+    assert comma["error"] is None and comma["missing"] == ["a", "b"]
 
     # 読めない文字コードを選ぶと, 読めない理由を日本語の文で返す
     wrong = client.post(url, json={
@@ -852,6 +852,37 @@ def test_reading_text_options(
     assert wrong["error"] is not None
     assert wrong["error"].endswith("。")
     assert "UnicodeDecodeError" not in wrong["error"]
+    # この画面に無い「読み込みの設定」でなく, 読み方の欄の言葉で案内する
+    assert "読み込みの設定" not in wrong["error"]
+    assert "上の「文字コード」で選び直してください。" in wrong["error"]
+
+
+def test_encoding_hint() -> None:
+    """
+    ML-EDA の「読み込みの設定」への案内を, 欄のある画面では欄の言葉に,
+    欄の無い画面では欄が無いことを伝える文に替えることを確認する関数
+
+    Parameters
+    ----------
+    None
+
+    Returns
+    ----------
+    None
+    """
+    message = (
+        "a.csv は文字コード「utf-8」では読めません。"
+        "読み込みの設定で文字コードを選び直してください。"
+    )
+    assert reasons.screen_hint(message) == (
+        "a.csv は文字コード「utf-8」では読めません。"
+        "上の「文字コード」で選び直してください。"
+    )
+    assert reasons.without_reading_hint(message) == (
+        "a.csv は文字コード「utf-8」では読めません。"
+        + reasons.NO_READING_HINT
+    )
+    assert reasons.screen_hint("読めません。") == "読めません。"
 
 
 def test_text_options() -> None:

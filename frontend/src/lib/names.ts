@@ -90,7 +90,15 @@ export function readingDetail(options: ShapeOptions | null | undefined): string 
   // 欄で選んだ文字コードと区切り文字 (選択肢の名前で書く)
   if (options.encoding)
     parts.push(`文字コードは ${choiceLabel(ENCODING_CHOICES, options.encoding)}`)
-  if (options.sep) parts.push(`区切り文字は${choiceLabel(SEP_CHOICES, options.sep)}`)
+  if (options.sep) {
+    // 一覧の名前 (カンマ (,) など) は日本語なので続けて書き, 一覧に無い値はかぎかっこで囲む
+    const known = SEP_CHOICES.some((choice) => choice.value === options.sep)
+    parts.push(
+      known
+        ? `区切り文字は${choiceLabel(SEP_CHOICES, options.sep)}`
+        : `区切り文字は「${options.sep}」`,
+    )
+  }
   return parts.length > 0 ? parts.join('、') : null
 }
 

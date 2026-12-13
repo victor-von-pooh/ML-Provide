@@ -115,7 +115,7 @@ export function optionsOf(draft: ReadingDraft): ShapeOptions {
   }
 }
 
-/** 欄で選ぶ文字コードと区切り文字 */
+/** 欄で選ぶ文字コードと区切り文字 (選んだ値は, 変えた項目だけを Partial で持つ) */
 export interface TextChoice {
   encoding: string
   sep: string
@@ -158,8 +158,9 @@ export function textOf(reading: FileReading): TextChoice {
 export function textOrigin(
   key: keyof TextChoice,
   reading: FileReading,
-  chosen: TextChoice | null,
+  chosen: Partial<TextChoice> | null,
 ): string {
-  if (chosen) return 'ここで選んだ値です。'
+  // 変えた項目だけが選んだ値 (変えていない項目は, 推定か学習のときの値のまま)
+  if (chosen?.[key] !== undefined) return 'ここで選んだ値です。'
   return reading.recorded[key] ? '学習のときに選んだ値です。' : 'ファイルから推定した値です。'
 }

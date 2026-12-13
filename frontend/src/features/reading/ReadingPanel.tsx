@@ -137,11 +137,14 @@ function TextFields({
   onText,
 }: {
   reading: FileReading
-  chosen: TextChoice | null
+  chosen: Partial<TextChoice> | null
   focus: keyof TextChoice | null
-  onText: (text: TextChoice, key: keyof TextChoice) => void
+  onText: (text: Partial<TextChoice>, key: keyof TextChoice) => void
 }) {
-  const value = chosen ?? textOf(reading)
+  // 見せるのは今の値 (選んだ項目は選んだ値). 選び直したときは, 変えた項目だけを返す
+  const value = { ...textOf(reading), ...chosen }
+  // 選んだ区切り文字で列が 1 つしかないときは, 区切り文字が合っていない見込みが高い
+  const oneColumn = chosen?.sep !== undefined && reading.shape?.columns.length === 1
   const fields = [
     { key: 'encoding' as const, label: '文字コード', choices: ENCODING_CHOICES },
     { key: 'sep' as const, label: '区切り文字', choices: SEP_CHOICES },
@@ -154,7 +157,7 @@ function TextFields({
           <select
             value={value[field.key]}
             autoFocus={focus === field.key}
-            onChange={(event) => onText({ ...value, [field.key]: event.target.value }, field.key)}
+            onChange={(event) => onText({ ...chosen, [field.key]: event.target.value }, field.key)}
             className="mt-1 block h-8 w-48 rounded-lg border border-line bg-surface px-2 text-sm"
           >
             {value[field.key] === '' && <option value="">分からない</option>}
@@ -169,6 +172,11 @@ function TextFields({
           </span>
         </label>
       ))}
+      {oneColumn && (
+        <p className="w-full text-sm text-warning-text">
+          この区切り文字では列が 1 つしかありません。区切り文字が合っていない可能性があります。
+        </p>
+      )}
     </div>
   )
 }
@@ -337,11 +345,11 @@ function ReadingBody({
   file: string
   reading: FileReading
   onOptions: (options: ShapeOptions | undefined, ready: boolean) => void
-  /** 欄で選んだ文字コードと区切り文字 (選んでいなければ null) */
-  chosen: TextChoice | null
+  /** 欄で選んだ文字コードと区切り文字 (変えた項目だけ. 選んでいなければ null) */
+  chosen: Partial<TextChoice> | null
   /** 作り直した後に戻す, 選んだ項目 */
   focus: keyof TextChoice | null
-  onText: (text: TextChoice | null, key: keyof TextChoice | null) => void
+  onText: (text: Partial<TextChoice> | null, key: keyof TextChoice | null) => void
 }) {
   const ask = useCheck(target)
   // 文字コードか区切り文字を選んだ後は, 作り直した案で欄を開く
@@ -490,7 +498,7 @@ function ReadingChoice({
   onOptions: (options: ShapeOptions | undefined, ready: boolean) => void
 }) {
   const ask = useCheck(target)
-  const [chosen, setChosen] = useState<TextChoice | null>(null)
+  const [chosen, setChosen] = useState<Partial<TextChoice> | null>(null)
   const [focus, setFocus] = useState<keyof TextChoice | null>(null)
   const asked = useQuery({
     queryKey: ['reading', target, file, 'text', chosen],

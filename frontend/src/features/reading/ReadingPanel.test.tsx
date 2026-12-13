@@ -344,17 +344,31 @@ describe('推論するファイルの読み方', () => {
     ).toBeInTheDocument()
     expect(bundleReading).toHaveBeenCalledWith('b3', {
       source: '/data/sjis.csv',
-      options: { encoding: 'cp932', sep: ',' },
+      options: { encoding: 'cp932' },
     })
     expect(screen.getByLabelText(/文字コード/)).toHaveValue('cp932')
-    expect(screen.getAllByText('ここで選んだ値です。')).toHaveLength(2)
+    // 変えた文字コードだけが選んだ値で, 区切り文字は推定のまま (ML-EDA が推定し続ける)
+    expect(screen.getAllByText('ここで選んだ値です。')).toHaveLength(1)
+    expect(screen.getAllByText('ファイルから推定した値です。')).toHaveLength(1)
     expect(screen.getByLabelText('列の名前の行')).toHaveValue(1)
     await waitFor(() =>
       expect(onOptions).toHaveBeenLastCalledWith(
-        expect.objectContaining({ encoding: 'cp932', sep: ',', columns: [0] }),
+        expect.objectContaining({ encoding: 'cp932', columns: [0] }),
         false,
       ),
     )
+    expect(onOptions.mock.lastCall?.[0]).not.toHaveProperty('sep')
+    // 区切り文字を選んでいなければ, 列が 1 つでも区切り文字の注意は出さない
+    expect(screen.queryByText(/区切り文字が合っていない可能性があります。/)).toBeNull()
+
+    // 選んだ区切り文字で列が 1 つしかなければ, 区切り文字が合っていない見込みを添える
+    fireEvent.change(screen.getByLabelText(/区切り文字/), { target: { value: '|' } })
+    expect(
+      await screen.findByText(
+        'この区切り文字では列が 1 つしかありません。区切り文字が合っていない可能性があります。',
+      ),
+    ).toBeInTheDocument()
+    expect(screen.getAllByText('ここで選んだ値です。')).toHaveLength(2)
 
     // 表の形の行が見つからない値では, 選び直すよう出し, 推論させない
     fireEvent.change(screen.getByLabelText(/区切り文字/), { target: { value: ';' } })

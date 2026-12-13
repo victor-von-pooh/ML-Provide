@@ -198,6 +198,13 @@ def sentence_like(words: list[str], in_paren: bool) -> bool:
 # ML-EDA の読み込みのエラーの文のうち, 画面の「読み方を決める」へ案内する文
 READING_HINT = re.compile(r"「読み方を決める」で[^。]*。")
 
+# ML-EDA の読み込みが, 選んだ文字コードで読めないときに添える案内 (この
+# アプリの画面には「読み込みの設定」が無いので, 読み方の欄の言葉に替える)
+ENCODING_HINT = re.compile(r"読み込みの設定で文字コードを選び直してください。?")
+
+# 読み方の欄がある画面で, 上の案内の代わりに出す文
+ENCODING_SCREEN_HINT = "上の「文字コード」で選び直してください。"
+
 # 読み方を決める欄が無い画面で, 上の案内の代わりに出す文
 NO_READING_HINT = (
     "この推論パッケージでは、画面で読み方を決められません。"
@@ -225,9 +232,33 @@ def without_reading_hint(
     replaced: str
         案内を除いた文 (案内が無ければ元の文のまま)
     """
-    if not READING_HINT.search(message):
+    if not READING_HINT.search(message) and not ENCODING_HINT.search(
+        message
+    ):
         return message
-    replaced = READING_HINT.sub("", message) + replacement
+    replaced = ENCODING_HINT.sub("", READING_HINT.sub("", message)) \
+        + replacement
+
+    return replaced
+
+
+def screen_hint(message: str) -> str:
+    """
+    読み方を決める欄がある画面のために, ML-EDA の文の「読み込みの設定」
+    への案内を, 欄の言葉に替える関数
+
+    Parameters
+    ----------
+    message: str
+        エラーの文 (ML-EDA の読み込みの文を含むもの)
+
+    Returns
+    ----------
+    replaced: str
+        「上の「文字コード」で選び直してください。」に替えた文 (案内が
+        無ければ元の文のまま)
+    """
+    replaced = ENCODING_HINT.sub(ENCODING_SCREEN_HINT, message)
 
     return replaced
 
@@ -262,6 +293,7 @@ def read_reason(error: ValueError, path: Path) -> Optional[str]:
             f"{path.name} を読めません。学習のときと同じ読み方で"
             "読めるファイルかを確認してください。"
         )
+    reason = screen_hint(reason)
 
     return reason
 
