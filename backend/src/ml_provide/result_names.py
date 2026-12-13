@@ -858,10 +858,11 @@ def has_parts(meta: dict[str, Any]) -> bool:
     Returns
     ----------
     found: bool
-        chain.parts が並びなら True
+        chain.parts が空でない並びなら True (空の並びは段が無いのと同じに扱う)
     """
     chain = meta.get("chain")
-    found = isinstance(chain, dict) and isinstance(chain.get("parts"), list)
+    parts = chain.get("parts") if isinstance(chain, dict) else None
+    found = isinstance(parts, list) and len(parts) > 0
 
     return found
 

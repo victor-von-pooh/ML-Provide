@@ -4,6 +4,7 @@ from ml_provide.result_names import (
     changes_between,
     clean_title,
     data_text,
+    has_parts,
     hint_of,
     run_label,
     same_target,
@@ -340,3 +341,13 @@ def test_title_hints() -> None:
     ]
     hints = title_hints(entries)  # type: ignore[arg-type]
     assert hints == {"r3": "「傘」の段に rain の列を足した"}
+
+
+def test_has_parts_empty() -> None:
+    """
+    段の並びが空の結果を, 段の並びが無い結果と同じに扱うことを確かめる関数
+    """
+    assert has_parts({"chain": {"parts": [{"id": "天気"}]}})
+    assert not has_parts({"chain": {"parts": []}})
+    assert not has_parts({"chain": {}})
+    assert not has_parts({})
