@@ -1748,6 +1748,27 @@ export interface RunVerdict {
   rows: number | null
   /** 観た差の向きの片側の確率 */
   p_value: number | null
+  /** 問題の設定で選んだ指標で, 予測する列ごとに判定した結果 (列ごとに判定しなければ空. 前の API では無い) */
+  columns?: ColumnVerdict[]
+}
+
+/** 予測する列ごとの判定 (ML-Quest の ColumnVerdict) */
+export interface ColumnVerdict {
+  column: string
+  metric: string
+  /** 指標の画面の名前 */
+  metric_name: string
+  value: number
+  /** 最も手強い相手の名前と値 */
+  trivial_name: string
+  trivial_value: number
+  /** 差の割合 (求められなければ null) */
+  skill: number | null
+  level: 'good' | 'unclear' | 'bad' | 'unknown'
+  /** 緑だが差が小さいか */
+  small: boolean
+  p_value: number | null
+  rows: number
 }
 
 /** 選んだ場所 (場所で登録する推論パッケージか, 学習の結果から作るときの実験か重み) の元の実験の判定 */

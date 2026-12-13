@@ -1402,6 +1402,89 @@ def measured_where(meta: dict[str, Any], rows: str) -> str:
     return where
 
 
+# 列ごとの判定の語 (学習・評価の段階の列の表と同じ)
+COLUMN_LABELS = {
+    "good": "上回る", "unclear": "差がはっきりしない", "bad": "下回る",
+    "unknown": "判定できない",
+}
+
+# 差が小さいとみなす差の割合のしきい値 (ML-Quest の判定と同じ)
+SMALL_SKILL = 0.2
+
+
+def column_value(metric: Any, value: Any) -> str:
+    """
+    列ごとの判定の値を, 画面に出す形にする関数
+
+    Parameters
+    ----------
+    metric: Any
+        指標 (accuracy は % で出す)
+    value: Any
+        値
+
+    Returns
+    ----------
+    text: str
+        accuracy なら「87.0%」, 他は有効数字 4 桁
+    """
+    number = float(value)
+    text = f"{number * 100:.1f}%" if metric == "accuracy" \
+        else f"{number:.4g}"
+
+    return text
+
+
+def column_measures(verdict: dict[str, Any]) -> list[str]:
+    """
+    元の実験の判定の列ごとの結果を, 1 列 1 つの文にして返す関数
+
+    予測する列が 2 つ以上のときだけ作る (1 つなら判定の文に値が入っている
+    ため)
+
+    Parameters
+    ----------
+    verdict: dict[str, Any]
+        元の実験の判定 (result_verdicts.result_verdict)
+
+    Returns
+    ----------
+    texts: list[str]
+        「temp_mean の MAE は 2.514 (比べる相手: 今のやり方の 2.442)。
+        判定: 差がはっきりしない。」の並び (列の順. 形の違う列は飛ばす)
+    """
+    columns = verdict.get("columns")
+    if not isinstance(columns, list) or len(columns) < 2:
+        return []
+    texts: list[str] = []
+    for column in columns:
+        try:
+            value = column_value(column["metric"], column["value"])
+            rival = column_value(column["metric"], column["trivial_value"])
+            name = str(column["column"])
+            metric = str(column["metric_name"])
+            trivial = str(column["trivial_name"])
+            level = str(column["level"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        label = COLUMN_LABELS.get(level, COLUMN_LABELS["unknown"])
+        if level == "good" and column.get("small") is True:
+            # 差が小さいかは今のやり方との差の割合でも決まるので, 表の相手と
+            # の割合がしきい値以上のときは割合を出さない
+            skill = column.get("skill")
+            label = (
+                f"差が小さい ({round(float(skill) * 100)}%)"
+                if isinstance(skill, (int, float)) and skill < SMALL_SKILL
+                else "差が小さい"
+            )
+        texts.append(
+            f"{name} の {metric} は {value} (比べる相手: {trivial}の "
+            f"{rival})。判定: {label}。"
+        )
+
+    return texts
+
+
 def experiment_measure(verdict: dict[str, Any]) -> Optional[str]:
     """
     元の実験の判定の数を, どのデータで測ったかを添えた文にして返す関数
@@ -2405,6 +2488,10 @@ def aligned_brief(
     ]
     if found is not None:
         measures.append({"text": found, "role": "other"})
+        # 列ごとの結果を後ろに並べる (全ての列が緑のとき, 判定の文は列ごと
+        # の結果を見るように促す文で終わるため)
+        measures.extend({"text": text, "role": "other"}
+                        for text in column_measures(verdict))
     if measures:
         brief = {**brief, "measures": measures}
     if level not in ("bad", "unclear"):

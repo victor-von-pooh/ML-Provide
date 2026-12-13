@@ -256,3 +256,71 @@ describe('結果の一覧の判定', () => {
     expect(screen.getAllByText('40 件のうち 34 件を四角と判断')).toHaveLength(1)
   })
 })
+
+describe('予測する列が複数ある元の実験の判定', () => {
+  // 傘の課題の 1 段目 (3 つの列の MAE. pressure は緑だが差が小さい)
+  const columns: NonNullable<RunVerdict['columns']> = [
+    {
+      column: 'humidity',
+      metric: 'mae',
+      metric_name: 'MAE',
+      value: 9.474,
+      trivial_name: '今のやり方',
+      trivial_value: 12.18,
+      skill: 0.222,
+      level: 'good',
+      small: false,
+      p_value: 0.001,
+      rows: 547,
+    },
+    {
+      column: 'pressure',
+      metric: 'mae',
+      metric_name: 'MAE',
+      value: 4.865,
+      trivial_name: 'いつも平均を返す場合',
+      trivial_value: 5.352,
+      skill: 0.091,
+      level: 'good',
+      small: true,
+      p_value: 0.001,
+      rows: 547,
+    },
+  ]
+  const good: RunVerdict = {
+    ...bad,
+    level: 'good',
+    title: '比べる相手を上回りました',
+    text: 'テスト用の 547 行で、問題の設定で選んだ MAE を列ごとに比べました。列ごとの結果は次のとおりです。',
+    chance: 'この差が偶然で起きる見込み: 1000 回に 1 回もない',
+    rows: 547,
+    p_value: 0.001,
+    columns,
+  }
+
+  it('差が小さい列を補足の欄の見出しの下に 1 行で出し、詳しくには列ごとの結果を並べる', async () => {
+    current = { ...sorting, experiment_verdict: good }
+    renderPage()
+    const side = await screen.findByRole('complementary', { name: 'この結果の補足' })
+    expect(side).toHaveTextContent('pressure は、比べる相手との差が小さい列です。')
+    expect(side).not.toHaveTextContent('humidity は、比べる相手との差が小さい列です。')
+    expect(
+      screen.getByText(
+        'pressure の MAE は 4.865 (比べる相手: いつも平均を返す場合の 5.352)。判定: 差が小さい (9%)。',
+      ),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText('humidity の MAE は 9.474 (比べる相手: 今のやり方の 12.18)。判定: 上回る。'),
+    ).toBeInTheDocument()
+  })
+
+  it('差が小さい列が無ければ、補足の欄に 1 行を足さない', async () => {
+    current = {
+      ...sorting,
+      experiment_verdict: { ...good, columns: [columns[0]!, { ...columns[1]!, small: false }] },
+    }
+    renderPage()
+    const side = await screen.findByRole('complementary', { name: 'この結果の補足' })
+    expect(side).not.toHaveTextContent('差が小さい列です')
+  })
+})

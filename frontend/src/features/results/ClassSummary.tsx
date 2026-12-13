@@ -5,7 +5,12 @@ import { Link } from 'react-router'
 
 import type { ProblemGuard, Result, RunVerdict, Verdict } from '../../api/types'
 import { Badge, Button, VerdictBadge } from '../../components/common'
-import { type PremiseTile, TRAINING_BADGES, VERDICT_BADGES } from '../../lib/conclusion'
+import {
+  type PremiseTile,
+  smallColumns,
+  TRAINING_BADGES,
+  VERDICT_BADGES,
+} from '../../lib/conclusion'
 import { formatTime } from '../../lib/format'
 import { readingDetail, readingNames } from '../../lib/names'
 import { useStage } from '../../lib/stage'
@@ -390,6 +395,13 @@ export function ResultSide({
           <p className="text-ink-2">
             {verdict.level === 'unknown' ? 'この結果の判定には使っていない。' : verdict.title}
           </p>
+          {smallColumns(verdict).length > 0 && (
+            // 平均を答えるのとほぼ同じ弱い列に, 結論を読む前に気付けるように (学習・評価の段階の
+            // 列の表と同じ判定)
+            <p className="text-warning-text">
+              {`${smallColumns(verdict).join('、')} は、比べる相手との差が小さい列です。`}
+            </p>
+          )}
           {doubted && <p className="text-ink-2">{doubted}</p>}
         </div>
       )}

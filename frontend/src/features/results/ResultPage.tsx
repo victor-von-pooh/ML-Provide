@@ -91,6 +91,7 @@ import {
   conclusionNote,
   conclusionSentence,
   chainCriteriaLines,
+  columnTexts,
   criteriaLines,
   LOSS_LINE_HEAD,
   LOSS_POINT_HEAD,
@@ -1824,6 +1825,11 @@ export function ResultPage() {
                       <div className="flex flex-col gap-1 text-[15px]">
                         <p className="font-medium">学習の評価: {verdict.title}</p>
                         {verdict.text && <p>{verdict.text}</p>}
+                        {columnTexts(verdict).map((text) => (
+                          <p key={text} className="text-sm">
+                            {text}
+                          </p>
+                        ))}
                         {verdict.chance && <p className="text-sm text-ink-2">{verdict.chance}</p>}
                         {verdict.reason && <p className="text-sm text-ink-2">{verdict.reason}</p>}
                       </div>
