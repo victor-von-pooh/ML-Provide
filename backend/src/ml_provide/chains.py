@@ -50,6 +50,7 @@ from ml_provide.progress import (
 )
 from ml_provide.reasons import (
     read_input,
+    screen_hint,
     unknown_columns,
     without_reading_hint,
 )
@@ -776,7 +777,9 @@ def predict_chain(
             frames.append(read_input(bundle, source, body.options))
         except ValueError as error:
             reason = str(error)
-            if not readable_bundle(bundle):
+            if readable_bundle(bundle):
+                reason = screen_hint(reason)
+            else:
                 # 画面には読み方の欄があるが, この段の推論パッケージは欄の
                 # 設定を使えないので, 欄への案内の代わりにそう伝える
                 reason = without_reading_hint(

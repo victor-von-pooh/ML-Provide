@@ -800,3 +800,119 @@ def test_without_reading_hint() -> None:
     # 代わりの文を渡すと, その文を添える
     owned = reasons.without_reading_hint(message, "別の文。")
     assert owned.endswith("可能性があります。別の文。")
+
+
+def test_reading_text_options(
+    client: TestClient, chained: dict[str, Any],  # noqa: F811
+    tmp_path: Path
+) -> None:
+    """
+    読み方の案に使った文字コードと区切り文字を返し, 欄で選び直した値で
+    案と読めるかを求め直すことを確認する関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    chained: dict[str, Any]
+        段に分けた問題と段ごとの推論パッケージ
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # セミコロンで区切った Shift_JIS の表 (地点の列は日本語)
+    frame = pd.read_csv(chained["csv"])
+    frame["地点"] = "東京"
+    raw = tmp_path / "semicolon.csv"
+    frame.to_csv(raw, sep=";", index=False, encoding="cp932")
+    url = f"/api/bundles/{chained['weather']}/reading"
+
+    # 学習のときに選んでいなければ, 推定した値で案を作って読む
+    first = client.post(url, json={"source": str(raw)}).json()
+    assert first["recorded"] == {}
+    assert first["shape"]["sep"] == ";"
+    assert first["shape"]["encoding"] == "cp932"
+    assert first["error"] is None and first["missing"] == []
+
+    # 区切り文字を選び直すと, その値で案を作り, その値で読む
+    comma = client.post(url, json={
+        "source": str(raw), "options": {"sep": ",", "encoding": "cp932"},
+    }).json()
+    assert comma["shape"]["sep"] == ","
+    assert len(comma["shape"]["columns"]) == 1
+    assert comma["error"] is None and comma["missing"] == ["a", "b"]
+
+    # 読めない文字コードを選ぶと, 読めない理由を日本語の文で返す
+    wrong = client.post(url, json={
+        "source": str(raw), "options": {"encoding": "utf-8"},
+    }).json()
+    assert wrong["error"] is not None
+    assert wrong["error"].endswith("。")
+    assert "UnicodeDecodeError" not in wrong["error"]
+    # この画面に無い「読み込みの設定」でなく, 読み方の欄の言葉で案内する
+    assert "読み込みの設定" not in wrong["error"]
+    assert "「文字コード」で選び直してください。" in wrong["error"]
+
+
+def test_encoding_hint() -> None:
+    """
+    ML-EDA の「読み込みの設定」への案内を, 欄のある画面では欄の言葉に,
+    欄の無い画面では欄が無いことを伝える文に替えることを確認する関数
+
+    Parameters
+    ----------
+    None
+
+    Returns
+    ----------
+    None
+    """
+    message = (
+        "a.csv は文字コード「utf-8」では読めません。"
+        "読み込みの設定で文字コードを選び直してください。"
+    )
+    assert reasons.screen_hint(message) == (
+        "a.csv は文字コード「utf-8」では読めません。"
+        "「文字コード」で選び直してください。"
+    )
+    assert reasons.without_reading_hint(message) == (
+        "a.csv は文字コード「utf-8」では読めません。"
+        + reasons.NO_READING_HINT
+    )
+    assert reasons.screen_hint("読めません。") == "読めません。"
+
+
+def test_text_options() -> None:
+    """
+    読み方の案に使う文字コードと区切り文字を, 重ねる設定, 学習のときに
+    選んだ値の順に決め, 学習のときに選んだ値を記録として返すことを確認する
+    関数
+
+    Parameters
+    ----------
+    None
+
+    Returns
+    ----------
+    None
+    """
+    trained = SimpleNamespace(dataset=SimpleNamespace(info={
+        "source": {"options": {"encoding": "cp932", "sep": "", **SHAPE}},
+    }))
+    bundle: Any = trained
+    assert readings.text_options(bundle, None) == {"encoding": "cp932"}
+    assert readings.text_options(bundle, {"sep": ";"}) == {
+        "encoding": "cp932", "sep": ";",
+    }
+    assert readings.text_options(bundle, {"encoding": "utf-8"}) == {
+        "encoding": "utf-8",
+    }
+    recorded = readings.recorded_shape(bundle)
+    assert recorded["encoding"] == "cp932" and "sep" not in recorded
+    assert recorded["header_row"] == 3
+    plain: Any = SimpleNamespace(dataset=None)
+    assert readings.text_options(plain, None) == {}
+    assert readings.recorded_shape(plain) == {}
