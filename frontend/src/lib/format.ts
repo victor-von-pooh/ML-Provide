@@ -166,3 +166,17 @@ export function joinWords(left: string, right: string): string {
   const spaced = ascii.test(left.slice(-1)) || ascii.test(right.slice(0, 1))
   return spaced ? `${left} ${right}` : `${left}${right}`
 }
+
+/**
+ * 指標の値を ML-Dashboard の formatMetric と同じ形にする (学習・評価の画面と結論の画面で, 同じ列の
+ * 値を同じ文字で出すため. バックエンドの briefs.metric_text も同じ形)
+ */
+export function formatMetric(value: number | null | undefined): string {
+  if (value == null || !Number.isFinite(value)) return '-'
+  if (value === 0) return '0'
+  const abs = Math.abs(value)
+  if (abs >= 1e5 || abs < 1e-3) return value.toExponential(3)
+  if (Number.isInteger(value)) return String(value)
+  if (abs >= 100) return value.toFixed(1)
+  return value.toPrecision(4).replace(/\.?0+$/, '')
+}

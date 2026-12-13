@@ -13,6 +13,7 @@ from ml_provide.briefs import (
     brief_of,
     chain_brief,
     decision_headline,
+    metric_text,
     percent_text,
     safe_brief,
     short_text,
@@ -1245,3 +1246,33 @@ def test_chain_brief_answer_check(
     assert found is not None
     assert found["decided"] == "40 日のうち 2 日に傘を持っていく。"
     assert found.get("answer_check") == expected
+
+
+@pytest.mark.parametrize(("number", "text"), [
+    (12345.6, "12345.6"),
+    (123456.7, "1.235e+5"),
+    (0.0005, "5.000e-4"),
+    (548.0, "548"),
+    (5.352, "5.352"),
+    (1013.27, "1013.3"),
+    (0.5, "0.5"),
+    (-0.00012, "-1.200e-4"),
+    (0, "0"),
+])
+def test_metric_text(number: float, text: str) -> None:
+    """
+    指標の値を, 画面 (ML-Dashboard と ML-Provide の formatMetric) と同じ
+    文字にすることを確かめる関数
+
+    Parameters
+    ----------
+    number: float
+        値
+    text: str
+        画面と同じ文字
+
+    Returns
+    ----------
+    None
+    """
+    assert metric_text(number) == text

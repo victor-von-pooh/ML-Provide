@@ -7,7 +7,7 @@ import type {
   RunVerdict,
   Verdict,
 } from '../api/types'
-import { formatNumber } from './format'
+import { formatMetric, formatNumber } from './format'
 import { splitReason } from './brief'
 import { candidatesText, limitText } from './price'
 
@@ -762,4 +762,42 @@ export function kindPremiseTiles(decided: DecisionResult | null | undefined): Pr
   return fields
     .filter((field): field is [string, string, string] => field[2] !== null)
     .map(([key, label, value]) => ({ key, label, value }))
+}
+
+/** 元の学習の判定で, 緑だが比べる相手との差が小さい列の名前 (列の順) */
+export function smallColumns(verdict: RunVerdict): string[] {
+  return (verdict.columns ?? [])
+    .filter((column) => column.level === 'good' && column.small)
+    .map((column) => column.column)
+}
+
+/** 列ごとの判定の語 (学習・評価の段階の列の表と, バックエンドの measures の文と同じ) */
+const COLUMN_LABELS: Record<RunVerdict['level'], string> = {
+  good: '上回る',
+  unclear: '差がはっきりしない',
+  bad: '下回る',
+  unknown: '判定できない',
+}
+
+/**
+ * 元の学習の判定の列ごとの結果を, 1 列 1 つの文にする (列が 2 つ以上のときだけ. バックエンドの
+ * measures の列の文と同じ形). 要約の無い結果の「詳しく」で, 判定の文が「列ごとの結果は次の
+ * とおりです。」で終わったまま残らないようにするため
+ */
+export function columnTexts(verdict: RunVerdict): string[] {
+  const columns = verdict.columns ?? []
+  if (columns.length < 2) return []
+  return columns.map((column) => {
+    const shown = (value: number) =>
+      column.metric === 'accuracy' ? `${(value * 100).toFixed(1)}%` : formatMetric(value)
+    let label = COLUMN_LABELS[column.level]
+    if (column.level === 'good' && column.small) {
+      // 差が小さいかは今のやり方との差の割合でも決まるので, 表の相手との割合が 20% 以上なら割合を出さない
+      label =
+        column.skill != null && column.skill < 0.2
+          ? `差が小さい (${Math.round(column.skill * 100)}%)`
+          : '差が小さい'
+    }
+    return `${column.column} の ${column.metric_name} は ${shown(column.value)} (比べる相手: ${column.trivial_name}の ${shown(column.trivial_value)})。判定: ${label}。`
+  })
 }

@@ -368,6 +368,13 @@ export function ResultSide({
         ? '学習のときは良かったが、今回の期間では当たっていない。'
         : '学習のときは良かったが、今回の期間ではまだ判断できない。'
       : null
+  // 比べる相手を上回ってはいるが, 差が小さい列 (平均を答えるのとほぼ同じ弱い列に, 結論を読む前に
+  // 気付けるように. 学習・評価の画面にある判定のカードと同じ条件)
+  const small = (verdict?.columns ?? []).filter((column) => column.level === 'good' && column.small)
+  const smallColumns =
+    small.length > 0
+      ? `${small.map((column) => column.column).join(' と ')} は、比べる相手をわずかに上回るだけ。`
+      : null
   return (
     <aside aria-label="この結果の補足" className="flex flex-col gap-5 text-sm">
       <ProblemSide data={data} />
@@ -390,6 +397,7 @@ export function ResultSide({
           <p className="text-ink-2">
             {verdict.level === 'unknown' ? 'この結果の判定には使っていない。' : verdict.title}
           </p>
+          {smallColumns && <p className="text-ink-2">{smallColumns}</p>}
           {doubted && <p className="text-ink-2">{doubted}</p>}
         </div>
       )}
