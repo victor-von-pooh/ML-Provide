@@ -3,6 +3,15 @@ import { laterText } from './ahead'
 
 // 段をつないだ推論の画面の文と値
 
+/**
+ * 段のカードの題 (「<段の順> 段目「<段の名前>」」. 名前が既定の「<段の順> 段目」なら名前を付けない.
+ * 「1 段目「1 段目」」と番号が 2 つ並ぶのを避けるため. ML-Studio の段の欄と同じ形)
+ */
+export function partTitle(part: Pick<ChainPart, 'index' | 'id'>): string {
+  const order = `${part.index + 1} 段目`
+  return part.id === order ? order : `${order}「${part.id}」`
+}
+
 /** 段が前の段から受け取る列の文 (前の段ごとにまとめる. 1 段目はユーザーのファイルだけ) */
 export function inputsText(part: ChainPart): string {
   if (part.inputs.length === 0) return '推論するファイルの列だけを使います。'

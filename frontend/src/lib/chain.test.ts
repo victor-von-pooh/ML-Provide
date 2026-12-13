@@ -5,6 +5,7 @@ import {
   latestAnswer,
   partColumns,
   partHeading,
+  partTitle,
   partValue,
   receivedNote,
   timeNote,
@@ -160,5 +161,19 @@ describe('途中の段の予測の表', () => {
     expect(partValue('prediction', '12345', true)).toBe('12345')
     expect(partValue('p:12345', '0.123456', true)).toBe('0.1235')
     expect(partValue('temp_mean', '8.47204124988275')).toBe('8.47204124988275')
+  })
+})
+
+describe('段のカードの題', () => {
+  it('名前を「<段の順> 段目」の後に「」で囲んで付ける', () => {
+    expect(partTitle({ index: 1, id: '傘' })).toBe('2 段目「傘」')
+  })
+
+  it('名前が既定の「<段の順> 段目」なら, 番号が 2 つ並ばないよう名前を付けない', () => {
+    expect(partTitle({ index: 0, id: '1 段目' })).toBe('1 段目')
+  })
+
+  it('既定の形でも, 順と違う番号の名前は名前として付ける', () => {
+    expect(partTitle({ index: 0, id: '2 段目' })).toBe('1 段目「2 段目」')
   })
 })
