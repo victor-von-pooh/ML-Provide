@@ -1,7 +1,7 @@
 import { bundleLabel, monitorLabel } from '../../lib/headings'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Play, Undo2 } from 'lucide-react'
-import { type ReactNode, useCallback, useState } from 'react'
+import { type ReactNode, useCallback, useEffect, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router'
 
 import { useApi } from '../../api/client'
@@ -2005,8 +2005,20 @@ export function BundlePage() {
   const problemLinked = arrival?.problemLinked === true
   // ML-Studio から開いたときに自動で登録した直後か (推論するデータの既定をテスト用の分割にする)
   const autoRegistered = arrival?.autoRegistered === true
-  // 結果の画面の「前提を直す」から来たか (判断の欄のある ② 調整する欄を開いて始める)
-  const adjustOpen = arrival?.open === 'adjust'
+  // 結果の画面の「前提を直す」から来たか (判断の欄のある ② 調整する欄を開いて始める).
+  // 開いた直後の値だけを使い, 下で履歴の state から open を外す
+  const [adjustOpen] = useState(() => arrival?.open === 'adjust')
+  // state は履歴の項目に残るので, 外さないと戻る操作や再読み込みのたびに ② が開く.
+  // 他の値 (作った直後の通知など) は残す
+  const { pathname, search, hash } = location
+  useEffect(() => {
+    if (arrival?.open === undefined) return
+    const { open: _open, ...rest } = arrival
+    navigate(pathname + search + hash, {
+      replace: true,
+      state: Object.keys(rest).length > 0 ? rest : null,
+    })
+  }, [arrival, navigate, pathname, search, hash])
   const problem = useQuery({
     queryKey: ['bundle-problem', id, project],
     queryFn: () => api.bundleProblem(id, project),
