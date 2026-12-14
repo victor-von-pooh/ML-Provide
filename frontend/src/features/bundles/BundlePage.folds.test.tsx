@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { MemoryRouter, Route, Routes } from 'react-router'
+import { useEffect } from 'react'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 
 import type { Bundle, ProblemState } from '../../api/types'
 import { BundlePage } from './BundlePage'
@@ -140,11 +141,23 @@ vi.mock('../../api/client', async () =>
   }),
 )
 
-function show(state?: { open: 'adjust' }) {
+// 今の履歴の項目の state (開いた後に書き換えたかを見るため)
+let currentState: unknown
+
+function StateProbe() {
+  const { state } = useLocation()
+  useEffect(() => {
+    currentState = state
+  }, [state])
+  return null
+}
+
+function show(state?: unknown) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  render(
+  return render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[{ pathname: '/bundles/a1', state }]}>
+        <StateProbe />
         <Routes>
           <Route path="/bundles/:id" element={<BundlePage />} />
         </Routes>
@@ -280,6 +293,30 @@ describe('推論パッケージの画面の調整する欄の値', () => {
       'aria-expanded',
       'false',
     )
+  })
+
+  it('「前提を直す」から来た印は履歴から外し、戻る操作や再読み込みでは開かない', async () => {
+    bundle = coupons(8)
+    const view = show({ open: 'adjust', problemNote: '問題が無い' })
+    const adjust = await screen.findByRole('button', { name: /^調整する/ })
+    expect(adjust).toHaveAttribute('aria-expanded', 'true')
+    // open だけを外し, 作った直後の通知などの値は残す
+    await waitFor(() => expect(currentState).toEqual({ problemNote: '問題が無い' }))
+    expect(adjust).toHaveAttribute('aria-expanded', 'true')
+    // 同じ履歴の項目から画面を作り直す (戻る操作や再読み込みと同じ)
+    view.unmount()
+    show(currentState)
+    expect(await screen.findByRole('button', { name: /^調整する/ })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    )
+  })
+
+  it('「前提を直す」から来た印だけなら、外した後の state は空にする', async () => {
+    bundle = coupons(8)
+    show({ open: 'adjust' })
+    await screen.findByRole('button', { name: /^調整する/ })
+    await waitFor(() => expect(currentState).toBeNull())
   })
 
   it('問題のファイルを読めないときは、問題の欄をたたまずに上に出す', async () => {
