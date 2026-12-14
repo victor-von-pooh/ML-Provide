@@ -6,6 +6,11 @@ import type { Result } from '../../api/types'
 import { StageContext } from '../../lib/stage'
 import { ResultPage } from './ResultPage'
 
+// たたむ欄の中身を確かめるので, 欄を開いた形で描く
+vi.mock('../../components/common', async (importOriginal) =>
+  (await import('../../test/foldsOpen')).foldsOpen(importOriginal),
+)
+
 // 40 件の分類の結果と, 対象を選ぶ意思決定 (40 件のうち 7 件)
 const result = {
   id: 'r1',

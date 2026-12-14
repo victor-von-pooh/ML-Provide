@@ -5,6 +5,11 @@ import { MemoryRouter, Route, Routes } from 'react-router'
 import type { Result, Rows } from '../../api/types'
 import { ResultPage } from './ResultPage'
 
+// たたむ欄の中身を確かめるので, 欄を開いた形で描く
+vi.mock('../../components/common', async (importOriginal) =>
+  (await import('../../test/foldsOpen')).foldsOpen(importOriginal),
+)
+
 // ユーザーの CSV に status, level の列がある結果. アプリの status は ML-Inference が足し, 入力の
 // status は「(入力)」付きで残る. level はアプリが足さないので, 入力の列のまま
 const base = {

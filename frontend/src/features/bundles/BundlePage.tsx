@@ -1,7 +1,7 @@
 import { bundleLabel, monitorLabel } from '../../lib/headings'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Play, Undo2 } from 'lucide-react'
-import { useCallback, useState } from 'react'
+import { type ReactNode, useCallback, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router'
 
 import { useApi } from '../../api/client'
@@ -13,7 +13,15 @@ import type {
   UncertaintySummary,
 } from '../../api/types'
 import { PathField } from '../../components/PathPicker'
-import { Button, Card, ErrorBox, FieldError, MoreMenu, PageHeader } from '../../components/common'
+import {
+  Button,
+  Card,
+  ErrorBox,
+  FieldError,
+  Fold,
+  MoreMenu,
+  PageHeader,
+} from '../../components/common'
 import { describedBy } from '../../components/common-utils'
 import { Crumbs, FieldProblems, PageStatus } from '../../components/ui'
 import { SEED_RANGE_PROBLEM, SHORT_SOURCE_LABELS } from '../../lib/bundleForm'
@@ -789,12 +797,21 @@ function PredictCard({
   description,
   linked,
   preferSplit = false,
+  adjustTop,
+  adjustNote,
+  adjustOpen = false,
 }: {
   bundle: Bundle
   description: Description
   linked: LinkedProblem | null
   /** テスト用の分割を選べれば, 推論するデータの既定にする */
   preferSplit?: boolean
+  /** ② 調整する欄の頭に置くもの (問題のカード) */
+  adjustTop?: ReactNode
+  /** ② 調整する欄のたたんだ行の要約に足す文 (問題との食い違いの件数など) */
+  adjustNote?: string | null
+  /** ② 調整する欄を開いて始めるか (結果の画面の「前提を直す」から来たとき) */
+  adjustOpen?: boolean
 }) {
   const short = useShortPath()
   const api = useApi()
@@ -908,7 +925,10 @@ function PredictCard({
   const reads = readable && mode === 'file'
   // 目的の列の過去の値を使う回帰と予測の推論パッケージは, 何期も先まで予測できる
   const canForecast = column && !!description.forecastable
-  const [ahead, setAhead] = useState(false)
+  // 問題が何期も先を答えるなら, 何期も先まで予測するのが既定 (② をたたんだまま推論しても,
+  // 問題の答える期まで予測するため)
+  const aheadDefault = canForecast && (linked?.horizon ?? 0) > 1
+  const [ahead, setAhead] = useState(aheadDefault)
   // 推論の結論を扱わない役割の問題の設定は, 推論パッケージの既定値のまま
   const defaults =
     linked && linked.handled
@@ -937,6 +957,7 @@ function PredictCard({
     setShortage(String(orderDefaults?.shortage_cost ?? demand?.shortage_cost ?? ''))
     setHolding(String(orderDefaults?.holding_cost ?? demand?.holding_cost ?? ''))
     setMaxOrder(String(orderDefaults?.max_order ?? demand?.max_order ?? ''))
+    setAhead(aheadDefault)
   }
   const { decision, problems: decisionProblems } = fromDecisionForm(
     decisionForm,
@@ -1058,530 +1079,619 @@ function PredictCard({
     (noise || useSplit || (mode === 'texts' ? texts.trim() : source.trim())) &&
     problems.length === 0 &&
     (!reads || reading.ready)
-  return (
-    <Card title="推論する">
-      <form
-        className="flex flex-col gap-4"
-        onSubmit={(event) => {
-          event.preventDefault()
-          if (ready) predict.mutate(formKey)
-        }}
-      >
-        {/* 値段の推論パッケージは, 推論の欄が値段の言葉の初めて出る所なので, 欄の上に言葉の説明と前提 */}
-        {price && <PriceTerms cost={price.cost} step={price.elasticity_step} />}
-        {/* 需要の推論パッケージも同じく, 欄の上に言葉の説明と前提 */}
-        {demand && <DemandTerms horizon={demand.horizon} stock={demand.stock} />}
-        {(textual || split) && (
-          <div
-            role="radiogroup"
-            aria-label="推論するデータ"
-            className="flex flex-wrap gap-4 text-sm"
-          >
-            <label className="flex items-center gap-1">
-              <input
-                type="radio"
-                name="predict-data"
-                checked={mode === 'file'}
-                onChange={() => setMode('file')}
-              />
-              ファイル
+  // 判断の欄の既定 (つないだ問題の値か, 推論パッケージの値)
+  const kindDefaults = {
+    capacity: String(triage?.capacity ?? anomaly?.capacity ?? ''),
+    budget: String(treat?.budget ?? uplift?.budget ?? ''),
+    candidates: candidatesInput(
+      (priceDefaults?.candidates as number[] | undefined) ?? price?.candidates ?? [],
+    ),
+    maxChange: String(priceDefaults?.max_change ?? price?.max_change ?? ''),
+    shortage: String(orderDefaults?.shortage_cost ?? demand?.shortage_cost ?? ''),
+    holding: String(orderDefaults?.holding_cost ?? demand?.holding_cost ?? ''),
+    maxOrder: String(orderDefaults?.max_order ?? demand?.max_order ?? ''),
+  }
+  // 判断の欄を ① 決める欄に出すか. 既定の値のままでは推論できないときだけ ① に出し, 済むときは
+  // ② 調整する欄に置く (ML-Studio の R32). 打っている間に欄が移らないよう, 今の値でなく既定の値で決める
+  const kindFirst = Boolean(
+    (anomaly && capacityProblem(kindDefaults.capacity) !== null) ||
+    (uplift && budgetProblem(kindDefaults.budget) !== null) ||
+    (price &&
+      (parseCandidates(kindDefaults.candidates).problem !== null ||
+        parseMaxChange(kindDefaults.maxChange).problem !== null)) ||
+    (demand &&
+      (parseCost(kindDefaults.shortage, '品切れの損').problem !== null ||
+        parseCost(kindDefaults.holding, '売れ残りの損').problem !== null ||
+        parseMaxOrder(kindDefaults.maxOrder).problem !== null)),
+  )
+  // 結論の決め方と意思決定を使える推論パッケージか
+  const rulesShown = column && !multi
+  const decisionShown = column && !readyModel && !multi
+  // ② 調整する欄で既定から変えた項目の数 (たたんだ行に出す)
+  const changed = [
+    canForecast && mode === 'file' && ahead !== aheadDefault,
+    rulesShown && JSON.stringify(form) !== JSON.stringify(toForm(defaults.conclusion)),
+    decisionShown &&
+      JSON.stringify(decisionForm) !== JSON.stringify(toDecisionForm(defaults.decision)),
+    ...(kindFirst
+      ? []
+      : [
+          anomaly && capacity !== kindDefaults.capacity,
+          uplift && budget !== kindDefaults.budget,
+          price && candidates !== kindDefaults.candidates,
+          price && maxChange !== kindDefaults.maxChange,
+          demand && shortage !== kindDefaults.shortage,
+          demand && holding !== kindDefaults.holding,
+          demand && maxOrder !== kindDefaults.maxOrder,
+        ]),
+  ].filter(Boolean).length
+  // ② 調整する欄の中の直すところ (たたんでいても, ① のボタンの下で気付けるようにする)
+  const kindIds = [
+    'predict-capacity',
+    'predict-budget',
+    'predict-candidates',
+    'predict-max-change',
+    'predict-shortage',
+    'predict-holding',
+    'predict-max-order',
+  ]
+  const adjustProblems = [
+    ...formProblems,
+    ...(kindFirst ? [] : kindIds.map((key) => fieldErrors[key]).filter((text) => !!text)),
+  ]
+  // 判断の欄 (異常スコア, 効果, 値段, 需要の推論パッケージ)
+  const kindFields = (
+    <>
+      {/* 値段の推論パッケージは, 推論の欄が値段の言葉の初めて出る所なので, 欄の上に言葉の説明と前提 */}
+      {price && <PriceTerms cost={price.cost} step={price.elasticity_step} />}
+      {/* 需要の推論パッケージも同じく, 欄の上に言葉の説明と前提 */}
+      {demand && <DemandTerms horizon={demand.horizon} stock={demand.stock} />}
+      {anomaly && (
+        <section aria-label="人の確認">
+          <div className="max-w-xs">
+            <label htmlFor="predict-capacity" className="mb-1 block text-xs font-medium text-ink-2">
+              人の確認に回す件数の上限 (この推論パッケージの既定は {anomaly.capacity} 件。
+              {MAX_CAPACITY} 件まで)
             </label>
-            {textual && (
-              <label className="flex items-center gap-1">
-                <input
-                  type="radio"
-                  name="predict-data"
-                  checked={mode === 'texts'}
-                  onChange={() => setMode('texts')}
-                />
-                文を書く
-              </label>
-            )}
-            {split && (
-              <label className="flex items-center gap-1">
-                <input
-                  type="radio"
-                  name="predict-data"
-                  checked={mode === 'split'}
-                  onChange={() => setMode('split')}
-                />
-                元のデータセットのテスト用の分割
-              </label>
-            )}
-          </div>
-        )}
-        {noise ? (
-          <fieldset className="grid gap-3 md:grid-cols-2">
-            <legend className="sr-only">作る件数と種</legend>
-            <div>
-              <label htmlFor="predict-count" className="mb-1 block text-xs font-medium text-ink-2">
-                作る件数 ({maxSamples} 件まで)
-              </label>
-              <input
-                id="predict-count"
-                type="number"
-                min={1}
-                max={maxSamples}
-                value={count}
-                onChange={(event) => setCount(event.target.value)}
-                {...invalid('predict-count')}
-                className="h-8 w-full rounded-lg border border-line bg-surface px-2 text-sm"
-              />
-              <ProblemBelow id="predict-count" problem={fieldErrors['predict-count']} />
-            </div>
-            <div>
-              <label htmlFor="predict-seed" className="mb-1 block text-xs font-medium text-ink-2">
-                乱数の種 (空なら推論パッケージの種 {description.procedure?.seed ?? 0})
-              </label>
-              <input
-                id="predict-seed"
-                type="number"
-                value={noiseSeed}
-                onChange={(event) => setNoiseSeed(event.target.value)}
-                {...invalid('predict-seed')}
-                className="h-8 w-full rounded-lg border border-line bg-surface px-2 text-sm"
-              />
-              <ProblemBelow id="predict-seed" problem={fieldErrors['predict-seed']} />
-            </div>
-            <p className="text-xs text-ink-3 md:col-span-2">
-              同じ件数と種なら、同じ出力になる。始まりのノイズは全ての件の分を一度に作るので、1
-              件の形が大きいと受け付ける件数が減る。
-            </p>
-          </fieldset>
-        ) : useSplit && split ? (
-          <section aria-label="テスト用の分割" className="text-sm">
-            <p>
-              学習に使ったデータセットのテスト用の分割
-              {split.rows !== null && ` (${split.rows.toLocaleString()} 行) `}を推論する。
-            </p>
-            <p
-              className="mt-1 break-all font-mono text-xs text-ink-2"
-              title={split.dataset ?? undefined}
-            >
-              {short(split.dataset)}
-            </p>
-            <p className="mt-1 text-xs text-ink-3">
-              学習に使わなかった行を、前処理を済ませた列のまま推論する。目的変数の列があるので、結果からバックテストと予測誤差の測り直しもできる
-              (前処理の前の列が無いので、何期も先の予測はせず、列の重要度と行ごとの理由も求めない)。
-            </p>
-          </section>
-        ) : mode !== 'texts' ? (
-          <div>
-            <PathField
-              id="predict-source"
-              label={
-                readyModel
-                  ? '推論する画像 (画像のファイルか、画像を並べたフォルダ)'
-                  : group
-                    ? group.features === null
-                      ? 'グループに分ける写真 (画像のファイルか、画像を並べたフォルダ)'
-                      : `グループに割り当てる行の表 (グループを作る列 ${group.columns.join(', ')} があるファイル)`
-                    : anomaly
-                      ? `異常スコアを出す行の表 (前処理に必要な元の列と行の id の列 ${anomaly.id} があるファイル)`
-                      : uplift
-                        ? `効果を見積もる行の表 (前処理に必要な元の列と行の id の列 ${uplift.id} があるファイル)`
-                        : price
-                          ? `値段を選ぶ商品の表 (前処理に必要な元の列、値段の列 ${price.price}、行の id の列 ${price.id} があるファイル)`
-                          : demand
-                            ? `発注の数を決める日ごとの記録の表 (商品の id の列 ${demand.product}、日付の列 ${demand.date}、販売数の列 ${demand.units}、行の id の列 ${demand.id} があるファイル)`
-                            : sourceLabel(description.items?.input_kind, description.kind)
-              }
-              value={source}
-              onChange={setSource}
-              hint={
-                readyModel
-                  ? '重みの説明の前処理 (大きさ、切り出し、正規化) をかけ、種類の名前と信頼度を出す。読めない画像は理由を付けて飛ばす。'
-                  : group
-                    ? group.features === null
-                      ? '重みの説明の前処理 (大きさ、切り出し、正規化) をかけ、既製のモデルの埋め込みを最も近いグループの中心に割り当てる。読めない画像は理由を付けて飛ばす。'
-                      : '行ごとに学習のときと同じ式で列をエンコードし、最も近いグループの中心に割り当てる。数の列を数にできない行は理由を付けて飛ばす。'
-                    : anomaly
-                      ? '学習のときと同じ前処理をかけ、行ごとに異常スコアを出す。前処理の後に欠損値のある行は理由を付けて飛ばす。'
-                      : uplift
-                        ? `学習のときと同じ前処理をかけ、行ごとに効果を見積もる。処置の列 ${uplift.treatment} と結果の列は必要ない (あれば評価を数え直す)。前処理の後に欠損値のある行は理由を付けて飛ばす。`
-                        : price
-                          ? `1 行を 1 つの商品の今の状態とし、値段の列を今の値段にして、候補の値段ごとに販売数を予測する。販売数の列 ${price.units} は必要ない (あれば誤差を数え直す)。前処理の後に欠損値のある行と、値段か原価の読めない行は理由を付けて飛ばす。`
-                          : demand
-                            ? `学習のときと同じ形の日ごとの記録 (前処理に必要な元の列${demand.stock ? `、在庫の数の列 ${demand.stock}` : ''})。商品ごとに最も遅い日を発注を決める日とし、その日の販売数は必要ない。過去の販売数の列を作るため、前の日までの記録も入れる。前処理の後に欠損値のある商品と、在庫の数の読めない商品は理由を付けて飛ばす。`
-                            : description.items
-                              ? '学習のときと同じ 1 件の扱いをかける (撮影は同じ正規化も)。読めない件は理由を付けて飛ばす。'
-                              : reads
-                                ? '目的変数の列は有っても無くてもかまわない。ファイルを選ぶと、学習のときと同じ読み方で読めるかを下の欄で確認する。'
-                                : '目的変数の列は有っても無くてもかまわない。学習のときと同じ読み方で読む。'
-              }
-            />
-            {reads && (
-              <ReadingPanel target={{ bundle: bundle.id }} source={source} onOptions={onOptions} />
-            )}
-            {splittable && !split && testSplit.data?.experiment && testSplit.data.reason && (
-              <p className="mt-1 text-xs text-ink-3">
-                元のデータセットのテスト用の分割は選べない: {testSplit.data.reason}
-              </p>
-            )}
-            {bundle.sample_input && (
-              <p className="mt-1 text-xs text-ink-2">
-                見本の推論パッケージ。
-                <button
-                  type="button"
-                  className="text-accent-text underline"
-                  onClick={() => {
-                    // 時系列の見本は先の行を持つので, 先まで予測するのが既定
-                    setSource(bundle.sample_input ?? '')
-                    if (canForecast) setAhead(true)
-                  }}
-                >
-                  {description.items
-                    ? '見本の新しいデータ (画像を並べたフォルダ) を使う'
-                    : '見本の新しいデータ (目的変数の列の無い表) を使う'}
-                </button>
-                {bundle.sample_past && (
-                  <>
-                    {' '}
-                    ·{' '}
-                    <button
-                      type="button"
-                      className="text-accent-text underline"
-                      onClick={() => {
-                        // 過去のデータは目的の列があるので, 1 つ先の予測でたどり直せる
-                        setSource(bundle.sample_past ?? '')
-                        setAhead(false)
-                      }}
-                    >
-                      見本の過去のデータ (目的変数の列あり。バックテストできる) を使う
-                    </button>
-                  </>
-                )}
-              </p>
-            )}
-          </div>
-        ) : (
-          <div>
-            <label htmlFor="predict-texts" className="mb-1 block text-xs font-medium text-ink-2">
-              推論する文 (1 行に 1 つ)
-            </label>
-            <textarea
-              id="predict-texts"
-              value={texts}
-              onChange={(event) => setTexts(event.target.value)}
-              rows={6}
-              className="w-full rounded-lg border border-line bg-surface p-2 text-sm"
-            />
-          </div>
-        )}
-        {canForecast && mode === 'file' && (
-          <div className="flex items-start gap-2 text-sm">
             <input
-              id="predict-ahead"
-              type="checkbox"
-              className="mt-1"
-              checked={ahead}
-              aria-describedby="predict-ahead-note"
-              onChange={(event) => setAhead(event.target.checked)}
+              id="predict-capacity"
+              type="number"
+              min={1}
+              max={MAX_CAPACITY}
+              value={capacity}
+              onChange={(event) => setCapacity(event.target.value)}
+              {...invalid('predict-capacity')}
+              className="h-8 w-full rounded-lg border border-line bg-surface px-2 text-sm"
             />
-            <div>
-              <label htmlFor="predict-ahead">何期も先まで予測する</label>
-              {linked?.horizon != null && linked.horizon > 1 && (
-                <p className="text-xs text-ink-2">問題では {linked.horizon} 期先まで予測する。</p>
-              )}
-              <p id="predict-ahead-note" className="text-xs text-ink-3">
-                目的変数の列が空の先の行を、予測した値を次の行の過去の値に使いながら、系列ごとに順に予測する。結果は先の行だけで、何期先かを
-                step に出す (先の期ほどエラーが積み重なる)。
-              </p>
-            </div>
+            <ProblemBelow id="predict-capacity" problem={fieldErrors['predict-capacity']} />
           </div>
-        )}
-        {group && (
-          <p className="text-xs text-ink-2">
-            {CLUSTER_UNSUPPORTED}
-            {group.features === null ? READY_CLUSTER_NO_PROBLEM : CLUSTER_NO_PROBLEM}
+          <p className="mt-2 text-xs text-ink-2">
+            {ANOMALY_UNSUPPORTED}
+            {decisionSourceText(linked)}
           </p>
-        )}
-        {anomaly && (
-          <section aria-label="人の確認">
-            <div className="max-w-xs">
+        </section>
+      )}
+      {uplift && (
+        <section aria-label="配る判断">
+          <div className="max-w-xs">
+            <label htmlFor="predict-budget" className="mb-1 block text-xs font-medium text-ink-2">
+              配る数の上限 (
+              {uplift.budget === null
+                ? 'この推論パッケージに既定なし'
+                : `この推論パッケージの既定は ${uplift.budget} 件`}
+              。{MAX_BUDGET.toLocaleString()} 件まで)
+            </label>
+            <input
+              id="predict-budget"
+              type="number"
+              min={1}
+              max={MAX_BUDGET}
+              value={budget}
+              onChange={(event) => setBudget(event.target.value)}
+              {...invalid('predict-budget')}
+              className="h-8 w-full rounded-lg border border-line bg-surface px-2 text-sm"
+            />
+            <ProblemBelow id="predict-budget" problem={fieldErrors['predict-budget']} />
+          </div>
+          <p className="mt-2 text-xs text-ink-2">
+            {UPLIFT_UNSUPPORTED}
+            {decisionSourceText(linked)}
+          </p>
+          <p className="mt-1 text-xs text-ink-3">{PREMISE_TEXT}</p>
+        </section>
+      )}
+      {price && (
+        <section aria-label="値段の判断">
+          <div className="grid gap-3 md:grid-cols-2">
+            <div>
               <label
-                htmlFor="predict-capacity"
+                htmlFor="predict-candidates"
                 className="mb-1 block text-xs font-medium text-ink-2"
               >
-                人の確認に回す件数の上限 (この推論パッケージの既定は {anomaly.capacity} 件。
-                {MAX_CAPACITY} 件まで)
+                値段の候補 (今の値段に対する変える割合の小数をカンマで区切る。0 を含む。
+                {MAX_CANDIDATES} 個まで)
               </label>
               <input
-                id="predict-capacity"
-                type="number"
-                min={1}
-                max={MAX_CAPACITY}
-                value={capacity}
-                onChange={(event) => setCapacity(event.target.value)}
-                {...invalid('predict-capacity')}
-                className="h-8 w-full rounded-lg border border-line bg-surface px-2 text-sm"
+                id="predict-candidates"
+                value={candidates}
+                onChange={(event) => setCandidates(event.target.value)}
+                {...invalid('predict-candidates', 'predict-candidates-note')}
+                className="h-8 w-full rounded-lg border border-line bg-surface px-2 font-mono text-sm"
               />
-              <ProblemBelow id="predict-capacity" problem={fieldErrors['predict-capacity']} />
+              <p id="predict-candidates-note" className="mt-1 text-xs text-ink-3">
+                {parsedCandidates.problem
+                  ? `この推論パッケージの既定は ${candidatesText(price.candidates)}。`
+                  : `% では ${candidatesText(parsedCandidates.values)} (既定はこの推論パッケージの ${candidatesText(price.candidates)})。`}
+              </p>
+              <ProblemBelow id="predict-candidates" problem={fieldErrors['predict-candidates']} />
             </div>
-            <p className="mt-2 text-xs text-ink-2">
-              {ANOMALY_UNSUPPORTED}
-              {decisionSourceText(linked)}
-            </p>
-          </section>
-        )}
-        {uplift && (
-          <section aria-label="配る判断">
-            <div className="max-w-xs">
-              <label htmlFor="predict-budget" className="mb-1 block text-xs font-medium text-ink-2">
-                配る数の上限 (
-                {uplift.budget === null
-                  ? 'この推論パッケージに既定なし'
-                  : `この推論パッケージの既定は ${uplift.budget} 件`}
-                。{MAX_BUDGET.toLocaleString()} 件まで)
+            <div>
+              <label
+                htmlFor="predict-max-change"
+                className="mb-1 block text-xs font-medium text-ink-2"
+              >
+                変える幅の上限 (割合の小数。省けない)
               </label>
               <input
-                id="predict-budget"
+                id="predict-max-change"
                 type="number"
-                min={1}
-                max={MAX_BUDGET}
-                value={budget}
-                onChange={(event) => setBudget(event.target.value)}
-                {...invalid('predict-budget')}
+                min={0}
+                step="any"
+                value={maxChange}
+                onChange={(event) => setMaxChange(event.target.value)}
+                {...invalid('predict-max-change', 'predict-max-change-note')}
                 className="h-8 w-full rounded-lg border border-line bg-surface px-2 text-sm"
               />
-              <ProblemBelow id="predict-budget" problem={fieldErrors['predict-budget']} />
+              <p id="predict-max-change-note" className="mt-1 text-xs text-ink-3">
+                {parsedMaxChange.value === null
+                  ? `この推論パッケージの既定は ${limitText(price.max_change)} (省けない)。`
+                  : `% では ${limitText(parsedMaxChange.value)} (既定はこの推論パッケージの ${limitText(price.max_change)})。`}
+              </p>
+              <ProblemBelow id="predict-max-change" problem={fieldErrors['predict-max-change']} />
             </div>
-            <p className="mt-2 text-xs text-ink-2">
-              {UPLIFT_UNSUPPORTED}
-              {decisionSourceText(linked)}
+          </div>
+          {!parsedCandidates.problem &&
+            outsideCandidates(parsedCandidates.values, parsedMaxChange.value).length > 0 && (
+              <p className="mt-2 text-xs text-warning-text">
+                上限を超える候補{' '}
+                {outsideCandidates(parsedCandidates.values, parsedMaxChange.value)
+                  .map(changeText)
+                  .join(', ')}{' '}
+                は選ばない
+                (利益が大きければ、結果の画面に上限を超える候補の方が利益の大きい行として数える)。
+              </p>
+            )}
+          <p className="mt-2 text-xs text-ink-2">
+            {PRICE_UNSUPPORTED}
+            {decisionSourceText(linked)}
+          </p>
+        </section>
+      )}
+      {demand && (
+        <section aria-label="発注の判断">
+          <div className="grid gap-3 md:grid-cols-3">
+            <div>
+              <label
+                htmlFor="predict-shortage"
+                className="mb-1 block text-xs font-medium text-ink-2"
+              >
+                品切れの損 (1 つ足りないときの損。正の数)
+              </label>
+              <input
+                id="predict-shortage"
+                type="number"
+                min={0}
+                step="any"
+                value={shortage}
+                onChange={(event) => setShortage(event.target.value)}
+                {...invalid('predict-shortage', 'predict-shortage-note')}
+                className="h-8 w-full rounded-lg border border-line bg-surface px-2 text-sm"
+              />
+              <p id="predict-shortage-note" className="mt-1 text-xs text-ink-3">
+                この推論パッケージの既定は {formatNumber(demand.shortage_cost)}
+              </p>
+              <ProblemBelow id="predict-shortage" problem={fieldErrors['predict-shortage']} />
+            </div>
+            <div>
+              <label
+                htmlFor="predict-holding"
+                className="mb-1 block text-xs font-medium text-ink-2"
+              >
+                売れ残りの損 (1 つ余ったときの損。正の数)
+              </label>
+              <input
+                id="predict-holding"
+                type="number"
+                min={0}
+                step="any"
+                value={holding}
+                onChange={(event) => setHolding(event.target.value)}
+                {...invalid('predict-holding', 'predict-holding-note')}
+                className="h-8 w-full rounded-lg border border-line bg-surface px-2 text-sm"
+              />
+              <p id="predict-holding-note" className="mt-1 text-xs text-ink-3">
+                この推論パッケージの既定は {formatNumber(demand.holding_cost)}
+              </p>
+              <ProblemBelow id="predict-holding" problem={fieldErrors['predict-holding']} />
+            </div>
+            <div>
+              <label
+                htmlFor="predict-max-order"
+                className="mb-1 block text-xs font-medium text-ink-2"
+              >
+                発注の数の上限 (0 以上の整数。省けない)
+              </label>
+              <input
+                id="predict-max-order"
+                type="number"
+                min={0}
+                step={1}
+                value={maxOrder}
+                onChange={(event) => setMaxOrder(event.target.value)}
+                {...invalid('predict-max-order', 'predict-max-order-note')}
+                className="h-8 w-full rounded-lg border border-line bg-surface px-2 text-sm"
+              />
+              <p id="predict-max-order-note" className="mt-1 text-xs text-ink-3">
+                この推論パッケージの既定は {formatNumber(demand.max_order)}。
+              </p>
+              <ProblemBelow id="predict-max-order" problem={fieldErrors['predict-max-order']} />
+            </div>
+          </div>
+          <p className="mt-2 text-xs text-ink-2" role="status">
+            {tau === null
+              ? '損を 2 つとも書くと、水準 τ が決まる。'
+              : `水準 τ = ${levelText(tau)} (品切れの損 / (品切れの損 + 売れ残りの損))。学んだ水準は ${levelsText(demand.levels)}。`}
+          </p>
+          {edge !== null && (
+            <p className="mt-1 text-xs text-warning-text">
+              水準 τ が学んだ水準の範囲の外なので、端の水準 {levelText(edge)} の分位点を使う
+              (分布の端は学んでいないので、見込みの損は少なめに出る)。
             </p>
-            <p className="mt-1 text-xs text-ink-3">{PREMISE_TEXT}</p>
-          </section>
-        )}
-        {price && (
-          <section aria-label="値段の判断">
-            <div className="grid gap-3 md:grid-cols-2">
-              <div>
-                <label
-                  htmlFor="predict-candidates"
-                  className="mb-1 block text-xs font-medium text-ink-2"
-                >
-                  値段の候補 (今の値段に対する変える割合の小数をカンマで区切る。0 を含む。
-                  {MAX_CANDIDATES} 個まで)
-                </label>
+          )}
+          {parsedMaxOrder.value === 0 && (
+            <p className="mt-1 text-xs text-warning-text">
+              上限が 0 なので、どの商品も発注しない。
+            </p>
+          )}
+          <p className="mt-2 text-xs text-ink-2">
+            {baselineText(demand.horizon)}
+            {DEMAND_UNSUPPORTED}
+            {decisionSourceText(linked)}
+          </p>
+        </section>
+      )}
+    </>
+  )
+  return (
+    <>
+      <Card title="推論する">
+        <form
+          className="flex flex-col gap-4"
+          onSubmit={(event) => {
+            event.preventDefault()
+            if (ready) predict.mutate(formKey)
+          }}
+        >
+          {(textual || split) && (
+            <div
+              role="radiogroup"
+              aria-label="推論するデータ"
+              className="flex flex-wrap gap-4 text-sm"
+            >
+              <label className="flex items-center gap-1">
                 <input
-                  id="predict-candidates"
-                  value={candidates}
-                  onChange={(event) => setCandidates(event.target.value)}
-                  {...invalid('predict-candidates', 'predict-candidates-note')}
-                  className="h-8 w-full rounded-lg border border-line bg-surface px-2 font-mono text-sm"
+                  type="radio"
+                  name="predict-data"
+                  checked={mode === 'file'}
+                  onChange={() => setMode('file')}
                 />
-                <p id="predict-candidates-note" className="mt-1 text-xs text-ink-3">
-                  {parsedCandidates.problem
-                    ? `この推論パッケージの既定は ${candidatesText(price.candidates)}。`
-                    : `% では ${candidatesText(parsedCandidates.values)} (既定はこの推論パッケージの ${candidatesText(price.candidates)})。`}
-                </p>
-                <ProblemBelow id="predict-candidates" problem={fieldErrors['predict-candidates']} />
-              </div>
+                ファイル
+              </label>
+              {textual && (
+                <label className="flex items-center gap-1">
+                  <input
+                    type="radio"
+                    name="predict-data"
+                    checked={mode === 'texts'}
+                    onChange={() => setMode('texts')}
+                  />
+                  文を書く
+                </label>
+              )}
+              {split && (
+                <label className="flex items-center gap-1">
+                  <input
+                    type="radio"
+                    name="predict-data"
+                    checked={mode === 'split'}
+                    onChange={() => setMode('split')}
+                  />
+                  元のデータセットのテスト用の分割
+                </label>
+              )}
+            </div>
+          )}
+          {noise ? (
+            <fieldset className="grid gap-3 md:grid-cols-2">
+              <legend className="sr-only">作る件数と種</legend>
               <div>
                 <label
-                  htmlFor="predict-max-change"
+                  htmlFor="predict-count"
                   className="mb-1 block text-xs font-medium text-ink-2"
                 >
-                  変える幅の上限 (割合の小数。省けない)
+                  作る件数 ({maxSamples} 件まで)
                 </label>
                 <input
-                  id="predict-max-change"
+                  id="predict-count"
                   type="number"
-                  min={0}
-                  step="any"
-                  value={maxChange}
-                  onChange={(event) => setMaxChange(event.target.value)}
-                  {...invalid('predict-max-change', 'predict-max-change-note')}
+                  min={1}
+                  max={maxSamples}
+                  value={count}
+                  onChange={(event) => setCount(event.target.value)}
+                  {...invalid('predict-count')}
                   className="h-8 w-full rounded-lg border border-line bg-surface px-2 text-sm"
                 />
-                <p id="predict-max-change-note" className="mt-1 text-xs text-ink-3">
-                  {parsedMaxChange.value === null
-                    ? `この推論パッケージの既定は ${limitText(price.max_change)} (省けない)。`
-                    : `% では ${limitText(parsedMaxChange.value)} (既定はこの推論パッケージの ${limitText(price.max_change)})。`}
-                </p>
-                <ProblemBelow id="predict-max-change" problem={fieldErrors['predict-max-change']} />
+                <ProblemBelow id="predict-count" problem={fieldErrors['predict-count']} />
               </div>
-            </div>
-            {!parsedCandidates.problem &&
-              outsideCandidates(parsedCandidates.values, parsedMaxChange.value).length > 0 && (
-                <p className="mt-2 text-xs text-warning-text">
-                  上限を超える候補{' '}
-                  {outsideCandidates(parsedCandidates.values, parsedMaxChange.value)
-                    .map(changeText)
-                    .join(', ')}{' '}
-                  は選ばない
-                  (利益が大きければ、結果の画面に上限を超える候補の方が利益の大きい行として数える)。
+              <div>
+                <label htmlFor="predict-seed" className="mb-1 block text-xs font-medium text-ink-2">
+                  乱数の種 (空なら推論パッケージの種 {description.procedure?.seed ?? 0})
+                </label>
+                <input
+                  id="predict-seed"
+                  type="number"
+                  value={noiseSeed}
+                  onChange={(event) => setNoiseSeed(event.target.value)}
+                  {...invalid('predict-seed')}
+                  className="h-8 w-full rounded-lg border border-line bg-surface px-2 text-sm"
+                />
+                <ProblemBelow id="predict-seed" problem={fieldErrors['predict-seed']} />
+              </div>
+              <p className="text-xs text-ink-3 md:col-span-2">
+                同じ件数と種なら、同じ出力になる。始まりのノイズは全ての件の分を一度に作るので、1
+                件の形が大きいと受け付ける件数が減る。
+              </p>
+            </fieldset>
+          ) : useSplit && split ? (
+            <section aria-label="テスト用の分割" className="text-sm">
+              <p>
+                学習に使ったデータセットのテスト用の分割
+                {split.rows !== null && ` (${split.rows.toLocaleString()} 行) `}を推論する。
+              </p>
+              <p
+                className="mt-1 break-all font-mono text-xs text-ink-2"
+                title={split.dataset ?? undefined}
+              >
+                {short(split.dataset)}
+              </p>
+              <p className="mt-1 text-xs text-ink-3">
+                学習に使わなかった行を、前処理を済ませた列のまま推論する。目的変数の列があるので、結果からバックテストと予測誤差の測り直しもできる
+                (前処理の前の列が無いので、何期も先の予測はせず、列の重要度と行ごとの理由も求めない)。
+              </p>
+            </section>
+          ) : mode !== 'texts' ? (
+            <div>
+              <PathField
+                id="predict-source"
+                label={
+                  readyModel
+                    ? '推論する画像 (画像のファイルか、画像を並べたフォルダ)'
+                    : group
+                      ? group.features === null
+                        ? 'グループに分ける写真 (画像のファイルか、画像を並べたフォルダ)'
+                        : `グループに割り当てる行の表 (グループを作る列 ${group.columns.join(', ')} があるファイル)`
+                      : anomaly
+                        ? `異常スコアを出す行の表 (前処理に必要な元の列と行の id の列 ${anomaly.id} があるファイル)`
+                        : uplift
+                          ? `効果を見積もる行の表 (前処理に必要な元の列と行の id の列 ${uplift.id} があるファイル)`
+                          : price
+                            ? `値段を選ぶ商品の表 (前処理に必要な元の列、値段の列 ${price.price}、行の id の列 ${price.id} があるファイル)`
+                            : demand
+                              ? `発注の数を決める日ごとの記録の表 (商品の id の列 ${demand.product}、日付の列 ${demand.date}、販売数の列 ${demand.units}、行の id の列 ${demand.id} があるファイル)`
+                              : sourceLabel(description.items?.input_kind, description.kind)
+                }
+                value={source}
+                onChange={setSource}
+                hint={
+                  readyModel
+                    ? '重みの説明の前処理 (大きさ、切り出し、正規化) をかけ、種類の名前と信頼度を出す。読めない画像は理由を付けて飛ばす。'
+                    : group
+                      ? group.features === null
+                        ? '重みの説明の前処理 (大きさ、切り出し、正規化) をかけ、既製のモデルの埋め込みを最も近いグループの中心に割り当てる。読めない画像は理由を付けて飛ばす。'
+                        : '行ごとに学習のときと同じ式で列をエンコードし、最も近いグループの中心に割り当てる。数の列を数にできない行は理由を付けて飛ばす。'
+                      : anomaly
+                        ? '学習のときと同じ前処理をかけ、行ごとに異常スコアを出す。前処理の後に欠損値のある行は理由を付けて飛ばす。'
+                        : uplift
+                          ? `学習のときと同じ前処理をかけ、行ごとに効果を見積もる。処置の列 ${uplift.treatment} と結果の列は必要ない (あれば評価を数え直す)。前処理の後に欠損値のある行は理由を付けて飛ばす。`
+                          : price
+                            ? `1 行を 1 つの商品の今の状態とし、値段の列を今の値段にして、候補の値段ごとに販売数を予測する。販売数の列 ${price.units} は必要ない (あれば誤差を数え直す)。前処理の後に欠損値のある行と、値段か原価の読めない行は理由を付けて飛ばす。`
+                            : demand
+                              ? `学習のときと同じ形の日ごとの記録 (前処理に必要な元の列${demand.stock ? `、在庫の数の列 ${demand.stock}` : ''})。商品ごとに最も遅い日を発注を決める日とし、その日の販売数は必要ない。過去の販売数の列を作るため、前の日までの記録も入れる。前処理の後に欠損値のある商品と、在庫の数の読めない商品は理由を付けて飛ばす。`
+                              : description.items
+                                ? '学習のときと同じ 1 件の扱いをかける (撮影は同じ正規化も)。読めない件は理由を付けて飛ばす。'
+                                : reads
+                                  ? '目的変数の列は有っても無くてもかまわない。ファイルを選ぶと、学習のときと同じ読み方で読めるかを下の欄で確認する。'
+                                  : '目的変数の列は有っても無くてもかまわない。学習のときと同じ読み方で読む。'
+                }
+              />
+              {reads && (
+                <ReadingPanel
+                  target={{ bundle: bundle.id }}
+                  source={source}
+                  onOptions={onOptions}
+                />
+              )}
+              {splittable && !split && testSplit.data?.experiment && testSplit.data.reason && (
+                <p className="mt-1 text-xs text-ink-3">
+                  元のデータセットのテスト用の分割は選べない: {testSplit.data.reason}
                 </p>
               )}
-            <p className="mt-2 text-xs text-ink-2">
-              {PRICE_UNSUPPORTED}
-              {decisionSourceText(linked)}
+              {bundle.sample_input && (
+                <p className="mt-1 text-xs text-ink-2">
+                  見本の推論パッケージ。
+                  <button
+                    type="button"
+                    className="text-accent-text underline"
+                    onClick={() => {
+                      // 時系列の見本は先の行を持つので, 先まで予測するのが既定
+                      setSource(bundle.sample_input ?? '')
+                      if (canForecast) setAhead(true)
+                    }}
+                  >
+                    {description.items
+                      ? '見本の新しいデータ (画像を並べたフォルダ) を使う'
+                      : '見本の新しいデータ (目的変数の列の無い表) を使う'}
+                  </button>
+                  {bundle.sample_past && (
+                    <>
+                      {' '}
+                      ·{' '}
+                      <button
+                        type="button"
+                        className="text-accent-text underline"
+                        onClick={() => {
+                          // 過去のデータは目的の列があるので, 1 つ先の予測でたどり直せる
+                          setSource(bundle.sample_past ?? '')
+                          setAhead(false)
+                        }}
+                      >
+                        見本の過去のデータ (目的変数の列あり。バックテストできる) を使う
+                      </button>
+                    </>
+                  )}
+                </p>
+              )}
+            </div>
+          ) : (
+            <div>
+              <label htmlFor="predict-texts" className="mb-1 block text-xs font-medium text-ink-2">
+                推論する文 (1 行に 1 つ)
+              </label>
+              <textarea
+                id="predict-texts"
+                value={texts}
+                onChange={(event) => setTexts(event.target.value)}
+                rows={6}
+                className="w-full rounded-lg border border-line bg-surface p-2 text-sm"
+              />
+            </div>
+          )}
+          {kindFirst && kindFields}
+          {predict.error && predict.variables === formKey && <ErrorBox error={predict.error} />}
+          <div className="flex justify-end">
+            <Button
+              type="submit"
+              variant="primary"
+              icon={Play}
+              disabled={!ready || predict.isPending}
+              aria-describedby={describedBy(adjustProblems.length > 0 && 'predict-adjust-problem')}
+            >
+              {predict.isPending ? '推論しています…' : '推論する'}
+            </Button>
+          </div>
+          {adjustProblems.length > 0 && (
+            <p id="predict-adjust-problem" className="text-right text-sm text-critical-text">
+              「調整する」の欄に直すところがあるので、推論できない。
             </p>
-          </section>
-        )}
-        {demand && (
-          <section aria-label="発注の判断">
-            <div className="grid gap-3 md:grid-cols-3">
+          )}
+        </form>
+      </Card>
+      <Fold
+        title="調整する"
+        summary={[changed > 0 ? `${changed} 項目を変えた` : '既定のまま', adjustNote]
+          .filter(Boolean)
+          .join('、')}
+        defaultOpen={adjustOpen}
+      >
+        <div className="flex flex-col gap-4">
+          {adjustTop}
+          {canForecast && mode === 'file' && (
+            <div className="flex items-start gap-2 text-sm">
+              <input
+                id="predict-ahead"
+                type="checkbox"
+                className="mt-1"
+                checked={ahead}
+                aria-describedby="predict-ahead-note"
+                onChange={(event) => setAhead(event.target.checked)}
+              />
               <div>
-                <label
-                  htmlFor="predict-shortage"
-                  className="mb-1 block text-xs font-medium text-ink-2"
-                >
-                  品切れの損 (1 つ足りないときの損。正の数)
-                </label>
-                <input
-                  id="predict-shortage"
-                  type="number"
-                  min={0}
-                  step="any"
-                  value={shortage}
-                  onChange={(event) => setShortage(event.target.value)}
-                  {...invalid('predict-shortage', 'predict-shortage-note')}
-                  className="h-8 w-full rounded-lg border border-line bg-surface px-2 text-sm"
-                />
-                <p id="predict-shortage-note" className="mt-1 text-xs text-ink-3">
-                  この推論パッケージの既定は {formatNumber(demand.shortage_cost)}
+                <label htmlFor="predict-ahead">何期も先まで予測する</label>
+                {linked?.horizon != null && linked.horizon > 1 && (
+                  <p className="text-xs text-ink-2">問題では {linked.horizon} 期先まで予測する。</p>
+                )}
+                <p id="predict-ahead-note" className="text-xs text-ink-3">
+                  目的変数の列が空の先の行を、予測した値を次の行の過去の値に使いながら、系列ごとに順に予測する。結果は先の行だけで、何期先かを
+                  step に出す (先の期ほどエラーが積み重なる)。
                 </p>
-                <ProblemBelow id="predict-shortage" problem={fieldErrors['predict-shortage']} />
-              </div>
-              <div>
-                <label
-                  htmlFor="predict-holding"
-                  className="mb-1 block text-xs font-medium text-ink-2"
-                >
-                  売れ残りの損 (1 つ余ったときの損。正の数)
-                </label>
-                <input
-                  id="predict-holding"
-                  type="number"
-                  min={0}
-                  step="any"
-                  value={holding}
-                  onChange={(event) => setHolding(event.target.value)}
-                  {...invalid('predict-holding', 'predict-holding-note')}
-                  className="h-8 w-full rounded-lg border border-line bg-surface px-2 text-sm"
-                />
-                <p id="predict-holding-note" className="mt-1 text-xs text-ink-3">
-                  この推論パッケージの既定は {formatNumber(demand.holding_cost)}
-                </p>
-                <ProblemBelow id="predict-holding" problem={fieldErrors['predict-holding']} />
-              </div>
-              <div>
-                <label
-                  htmlFor="predict-max-order"
-                  className="mb-1 block text-xs font-medium text-ink-2"
-                >
-                  発注の数の上限 (0 以上の整数。省けない)
-                </label>
-                <input
-                  id="predict-max-order"
-                  type="number"
-                  min={0}
-                  step={1}
-                  value={maxOrder}
-                  onChange={(event) => setMaxOrder(event.target.value)}
-                  {...invalid('predict-max-order', 'predict-max-order-note')}
-                  className="h-8 w-full rounded-lg border border-line bg-surface px-2 text-sm"
-                />
-                <p id="predict-max-order-note" className="mt-1 text-xs text-ink-3">
-                  この推論パッケージの既定は {formatNumber(demand.max_order)}。
-                </p>
-                <ProblemBelow id="predict-max-order" problem={fieldErrors['predict-max-order']} />
               </div>
             </div>
-            <p className="mt-2 text-xs text-ink-2" role="status">
-              {tau === null
-                ? '損を 2 つとも書くと、水準 τ が決まる。'
-                : `水準 τ = ${levelText(tau)} (品切れの損 / (品切れの損 + 売れ残りの損))。学んだ水準は ${levelsText(demand.levels)}。`}
+          )}
+          {group && (
+            <p className="text-xs text-ink-2">
+              {CLUSTER_UNSUPPORTED}
+              {group.features === null ? READY_CLUSTER_NO_PROBLEM : CLUSTER_NO_PROBLEM}
             </p>
-            {edge !== null && (
-              <p className="mt-1 text-xs text-warning-text">
-                水準 τ が学んだ水準の範囲の外なので、端の水準 {levelText(edge)} の分位点を使う
-                (分布の端は学んでいないので、見込みの損は少なめに出る)。
-              </p>
-            )}
-            {parsedMaxOrder.value === 0 && (
-              <p className="mt-1 text-xs text-warning-text">
-                上限が 0 なので、どの商品も発注しない。
-              </p>
-            )}
-            <p className="mt-2 text-xs text-ink-2">
-              {baselineText(demand.horizon)}
-              {DEMAND_UNSUPPORTED}
-              {decisionSourceText(linked)}
+          )}
+          {!column && !group && !anomaly && !uplift && !price && !demand && (
+            <p className="text-xs text-ink-2">
+              この推論パッケージの出力は{FORM_LABELS[outputForm] ?? outputForm}
+              なので、結論は推論した件数だけ。結論の決め方と意思決定は使えない。
             </p>
-          </section>
-        )}
-        {!column && !group && !anomaly && !uplift && !price && !demand && (
-          <p className="text-xs text-ink-2">
-            この推論パッケージの出力は{FORM_LABELS[outputForm] ?? outputForm}
-            なので、結論は推論した件数だけ。結論の決め方と意思決定は使えない。
-          </p>
-        )}
-        {readyModel && <p className="text-xs text-ink-2">{READY_UNSUPPORTED}</p>}
-        {multi && (
-          <p className="text-xs text-ink-2">
-            {`この推論パッケージは ${targets.length} つの値 (${targets.join('、')}) をまとめて予測する。予測の表の prediction:<列> に列ごとの予測が出る。結論は最初の列 ${targets[0]} で出す。結論の決め方と意思決定は使えない。`}
-          </p>
-        )}
-        {column && !readyModel && !multi && (
-          <section aria-label="意思決定">
-            <h3 className="mb-2 text-xs font-semibold text-ink-2">
-              意思決定 (任意。だから何をするか。結果の画面で変えて決め直せる)
-            </h3>
-            {linked && (
-              <p className="mb-2 text-xs text-ink-3">
-                {!linked.handled
-                  ? `「${linked.name}」: ${linked.text}`
-                  : linked.decision
-                    ? `問題「${linked.name}」の損得と結論の決め方を既定にしている。`
-                    : `問題「${linked.name}」は意思決定しない (予測を見て人が決める) ので、意思決定は空にしている。`}
-              </p>
-            )}
-            <DecisionEditor
-              form={decisionForm}
-              onChange={setDecisionForm}
-              task={description.task}
-              classes={description.classes}
-              idBase="predict-decision"
-            />
-          </section>
-        )}
-        {column && !multi && (
-          <section aria-label="結論の決め方">
-            <h3 className="mb-2 text-xs font-semibold text-ink-2">
-              結論の決め方 (結果の画面で変えて出し直せる)
-            </h3>
-            <RulesEditor
-              form={form}
-              onChange={setForm}
-              task={description.task}
-              classes={description.classes}
-              columns={[]}
-              suggestions={[
-                ...(description.text_column ? [description.text_column] : []),
-                ...description.features,
-              ]}
-              idBase="predict"
-            />
-            <FieldProblems idBase="predict" problems={formProblems} />
-          </section>
-        )}
-        {predict.error && predict.variables === formKey && <ErrorBox error={predict.error} />}
-        <div className="flex justify-end">
-          <Button
-            type="submit"
-            variant="primary"
-            icon={Play}
-            disabled={!ready || predict.isPending}
-            aria-describedby={describedBy(...problemIds('predict', formProblems))}
-          >
-            {predict.isPending ? '推論しています…' : '推論する'}
-          </Button>
+          )}
+          {readyModel && <p className="text-xs text-ink-2">{READY_UNSUPPORTED}</p>}
+          {multi && (
+            <p className="text-xs text-ink-2">
+              {`この推論パッケージは ${targets.length} つの値 (${targets.join('、')}) をまとめて予測する。予測の表の prediction:<列> に列ごとの予測が出る。結論は最初の列 ${targets[0]} で出す。結論の決め方と意思決定は使えない。`}
+            </p>
+          )}
+          {column && !readyModel && !multi && (
+            <section aria-label="意思決定">
+              <h3 className="mb-2 text-xs font-semibold text-ink-2">
+                意思決定 (任意。だから何をするか。結果の画面で変えて決め直せる)
+              </h3>
+              {linked && (
+                <p className="mb-2 text-xs text-ink-3">
+                  {!linked.handled
+                    ? `「${linked.name}」: ${linked.text}`
+                    : linked.decision
+                      ? `問題「${linked.name}」の損得と結論の決め方を既定にしている。`
+                      : `問題「${linked.name}」は意思決定しない (予測を見て人が決める) ので、意思決定は空にしている。`}
+                </p>
+              )}
+              <DecisionEditor
+                form={decisionForm}
+                onChange={setDecisionForm}
+                task={description.task}
+                classes={description.classes}
+                idBase="predict-decision"
+              />
+            </section>
+          )}
+          {column && !multi && (
+            <section aria-label="結論の決め方">
+              <h3 className="mb-2 text-xs font-semibold text-ink-2">
+                結論の決め方 (結果の画面で変えて出し直せる)
+              </h3>
+              <RulesEditor
+                form={form}
+                onChange={setForm}
+                task={description.task}
+                classes={description.classes}
+                columns={[]}
+                suggestions={[
+                  ...(description.text_column ? [description.text_column] : []),
+                  ...description.features,
+                ]}
+                idBase="predict"
+              />
+              <FieldProblems idBase="predict" problems={formProblems} />
+            </section>
+          )}
+          {!kindFirst && kindFields}
         </div>
-      </form>
-    </Card>
+      </Fold>
+    </>
   )
 }
 
@@ -1887,12 +1997,16 @@ export function BundlePage() {
     problemName?: string | null
     registered?: boolean
     autoRegistered?: boolean
+    /** 開いて始める欄 (結果の画面の「前提を直す」から来たときは ② 調整する欄) */
+    open?: 'adjust'
   } | null
   const problemNote = arrival?.problemNote
   // 実験の一覧から登録したときにつないだ問題 (登録した直後だけ)
   const problemLinked = arrival?.problemLinked === true
   // ML-Studio から開いたときに自動で登録した直後か (推論するデータの既定をテスト用の分割にする)
   const autoRegistered = arrival?.autoRegistered === true
+  // 結果の画面の「前提を直す」から来たか (判断の欄のある ② 調整する欄を開いて始める)
+  const adjustOpen = arrival?.open === 'adjust'
   const problem = useQuery({
     queryKey: ['bundle-problem', id, project],
     queryFn: () => api.bundleProblem(id, project),
@@ -1917,6 +2031,23 @@ export function BundlePage() {
     return <PageStatus id={id} thing="推論パッケージ" error={bundle.error} />
   }
   const data = bundle.data
+  // 問題のカードは ② 調整する欄の頭に置く (つなぐと推論の既定が変わるが, つながなくても推論できるため)
+  // 問題の欄. 問題のファイルを読めないときはエラーなので ① 決める欄に出し, それ以外は ② 調整する欄の
+  // 頭に置く (つなぐと推論の既定が変わるが, つながなくても推論できるため)
+  const problemState = !noProblem ? problem.data : undefined
+  const problemBroken =
+    !!problemState && !problemState.linked && !!problemState.path && !!problemState.error
+  const problemView = problemState && data.description && (
+    <ProblemCard
+      bundleId={data.id}
+      state={problemState}
+      readyModel={data.description.kind === 'ready'}
+    />
+  )
+  const problemCard = problemBroken ? null : problemView
+  // 推論パッケージとの食い違いの件数 (② のたたんだ行に出す)
+  const issueCount = problemState?.linked?.issues.length ?? 0
+  const adjustNote = issueCount > 0 ? `食い違い ${issueCount} 件` : null
   return (
     <>
       <PageHeader
@@ -1981,117 +2112,131 @@ export function BundlePage() {
       {problemLinked && (
         <p role="status" className="mb-4 text-sm text-ink-2">
           {chosenProblem(arrival?.problemName)}
-          につないだ。問題の設定を直すと、推論の段階が古いと判定される (外すときは「問題」の欄で)。
+          につないだ。問題の設定を直すと、推論の段階が古いと判定される
+          (外すときは「調整する」の「問題」の欄で)。
         </p>
       )}
       {!data.ok || !data.description ? (
         <ErrorBox error={`推論パッケージを読めない: ${data.error ?? ''}`} live={false} />
       ) : (
-        <div className="grid gap-4 xl:grid-cols-[1fr_22rem]">
-          {/* 実験の記録と合わない推論パッケージは, 推論の前に気付けるように上に出す */}
+        <div className="flex min-w-0 flex-col gap-4">
+          {/* ① 決める欄. 実験の記録と合わない推論パッケージは, 推論の前に気付けるように上に出す */}
           {data.description.check?.matches === false && (
-            <div className="xl:col-span-2">
-              <ErrorBox
-                error="この推論パッケージで推論した検証用の評価が、実験の記録と合わない。予測が誤っている可能性がある (下の「推論パッケージの説明」を参照)。"
-                live={false}
-              />
-            </div>
-          )}
-          <div className="flex min-w-0 flex-col gap-4">
-            {data.description.ready && <ReadyNotices ready={data.description.ready} />}
-            <OutputNotices
-              target={data.description.target_info}
-              warnings={data.description.pretrained_warnings}
+            <ErrorBox
+              error="この推論パッケージで推論した検証用の評価が、実験の記録と合わない。予測が誤っている可能性がある (「詳しく見る」の「推論パッケージの説明」を参照)。"
+              live={false}
             />
-            {!noProblem && problem.isPending && (
-              <p role="status" className="text-xs text-ink-3">
-                問題を読んでいます…
+          )}
+          {data.description.ready && <ReadyNotices ready={data.description.ready} />}
+          <OutputNotices
+            target={data.description.target_info}
+            warnings={data.description.pretrained_warnings}
+          />
+          {!noProblem && problem.isPending && (
+            <p role="status" className="text-xs text-ink-3">
+              問題を読んでいます…
+            </p>
+          )}
+          {!noProblem && problem.error && (
+            <ErrorBox error={problem.error} live={false}>
+              <p className="mt-1 text-xs text-ink-2">
+                推論の既定は、この推論パッケージの既定値。
+                <button
+                  type="button"
+                  className="text-accent-text underline"
+                  onClick={() => void problem.refetch()}
+                >
+                  再読み込み
+                </button>
               </p>
-            )}
-            {!noProblem && problem.error && (
-              <ErrorBox error={problem.error} live={false}>
-                <p className="mt-1 text-xs text-ink-2">
-                  推論の既定は、この推論パッケージの既定値。
-                  <button
-                    type="button"
-                    className="text-accent-text underline"
-                    onClick={() => void problem.refetch()}
-                  >
-                    再読み込み
-                  </button>
-                </p>
-              </ErrorBox>
-            )}
-            {!noProblem && problem.data && (
-              <ProblemCard
-                bundleId={data.id}
-                state={problem.data}
-                readyModel={data.description.kind === 'ready'}
-              />
-            )}
-            {/* 問題の設定を読み終えてから, その値を既定にして出す */}
-            {data.description.search ? (
-              (noProblem || !problem.isPending) && (
+            </ErrorBox>
+          )}
+          {problemBroken && problemView}
+          {/* 問題の設定を読み終えてから, その値を既定にして出す. ② 調整する欄は推論の欄の中で置く
+              (推論の欄の選択肢を持つため). 並べるとき (検索, ランキング) は問題のカードだけを置く */}
+          {data.description.search ? (
+            (noProblem || !problem.isPending) && (
+              <>
                 <SearchPredictCard
                   bundle={data}
                   search={data.description.search}
                   linked={noProblem ? null : (problem.data?.linked ?? null)}
                 />
-              )
-            ) : data.description.rank ? (
+                {problemCard && (
+                  <Fold title="調整する" summary={adjustNote ?? '既定のまま'}>
+                    {problemCard}
+                  </Fold>
+                )}
+              </>
+            )
+          ) : data.description.rank ? (
+            <>
               <RankPredictCard bundle={data} rank={data.description.rank} />
-            ) : (
-              (noProblem || !problem.isPending) && (
-                <PredictCard
-                  bundle={data}
-                  description={data.description}
-                  linked={noProblem ? null : (problem.data?.linked ?? null)}
-                  preferSplit={autoRegistered}
-                />
-              )
-            )}
-            <Card title="推論パッケージの説明">
-              <DescriptionView description={data.description} />
-              {data.description.uncertainty?.restorable && <RestoreButton bundle={data} />}
-            </Card>
-            {data.description.group && <GroupLearnedCard group={data.description.group} />}
-            {data.description.anomaly && (
-              <Card title="実験の評価">
-                <AnomalyEvaluationsTable evaluations={data.description.anomaly.evaluations} />
+              {problemCard && (
+                <Fold title="調整する" summary={adjustNote ?? '既定のまま'}>
+                  {problemCard}
+                </Fold>
+              )}
+            </>
+          ) : (
+            (noProblem || !problem.isPending) && (
+              <PredictCard
+                bundle={data}
+                description={data.description}
+                linked={noProblem ? null : (problem.data?.linked ?? null)}
+                preferSplit={autoRegistered}
+                adjustTop={problemCard}
+                adjustNote={adjustNote}
+                adjustOpen={adjustOpen}
+              />
+            )
+          )}
+          {/* ③ 詳しく見る欄 */}
+          <Fold title="詳しく見る">
+            <div className="flex min-w-0 flex-col gap-4">
+              <Card title="推論パッケージの説明">
+                <DescriptionView description={data.description} />
+                {data.description.uncertainty?.restorable && <RestoreButton bundle={data} />}
               </Card>
-            )}
-            {data.description.price && (
-              <Card title="実験の評価">
-                <PriceEvaluationsView evaluations={data.description.price.evaluations} />
-              </Card>
-            )}
-            {data.description.demand && (
-              <Card title="実験の評価">
-                <DemandEvaluationsView evaluations={data.description.demand.evaluations} />
-              </Card>
-            )}
-            {data.description.uplift && (
-              <Card title="実験の評価">
-                <UpliftEvaluationsView
-                  evaluations={data.description.uplift.evaluations}
-                  curves={data.description.uplift.curves}
-                  k={data.description.uplift.k}
-                />
-              </Card>
-            )}
-            {/* バージョン 3 からの項目 (バージョン 2 までの推論パッケージは前と同じ画面) */}
-            {(data.description.format_version ?? 0) >= 3 && (
-              <Card title="役割と出力">
-                <OutputView description={data.description} modelLoaded={!!data.model_loaded} />
-              </Card>
-            )}
-          </div>
-          <CompareResultsCard
-            title="この推論パッケージの結果"
-            results={results}
-            showBundle={false}
-            hint={`結果を 2 つから ${MAX_COMPARE} つ選ぶと、結論、判断の内訳、意思決定を並べて比べる。`}
-          />
+              {data.description.group && <GroupLearnedCard group={data.description.group} />}
+              {data.description.anomaly && (
+                <Card title="実験の評価">
+                  <AnomalyEvaluationsTable evaluations={data.description.anomaly.evaluations} />
+                </Card>
+              )}
+              {data.description.price && (
+                <Card title="実験の評価">
+                  <PriceEvaluationsView evaluations={data.description.price.evaluations} />
+                </Card>
+              )}
+              {data.description.demand && (
+                <Card title="実験の評価">
+                  <DemandEvaluationsView evaluations={data.description.demand.evaluations} />
+                </Card>
+              )}
+              {data.description.uplift && (
+                <Card title="実験の評価">
+                  <UpliftEvaluationsView
+                    evaluations={data.description.uplift.evaluations}
+                    curves={data.description.uplift.curves}
+                    k={data.description.uplift.k}
+                  />
+                </Card>
+              )}
+              {/* バージョン 3 からの項目 (バージョン 2 までの推論パッケージは前と同じ画面) */}
+              {(data.description.format_version ?? 0) >= 3 && (
+                <Card title="役割と出力">
+                  <OutputView description={data.description} modelLoaded={!!data.model_loaded} />
+                </Card>
+              )}
+              <CompareResultsCard
+                title="この推論パッケージの結果"
+                results={results}
+                showBundle={false}
+                hint={`結果を 2 つから ${MAX_COMPARE} つ選ぶと、結論、判断の内訳、意思決定を並べて比べる。`}
+              />
+            </div>
+          </Fold>
         </div>
       )}
     </>

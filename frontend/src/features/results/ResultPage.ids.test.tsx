@@ -5,6 +5,11 @@ import { MemoryRouter, Route, Routes } from 'react-router'
 import type { Result, Rows } from '../../api/types'
 import { ResultPage } from './ResultPage'
 
+// たたむ欄の中身を確かめるので, 欄を開いた形で描く
+vi.mock('../../components/common', async (importOriginal) =>
+  (await import('../../test/foldsOpen')).foldsOpen(importOriginal),
+)
+
 // 元のデータセットのテスト用の分割の結果 (会員の ID の列を戻した. 対象を選ぶ意思決定つき)
 const base = {
   id: 'r1',

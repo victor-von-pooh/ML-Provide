@@ -5,6 +5,11 @@ import { MemoryRouter, Route, Routes } from 'react-router'
 import type { Bundle, ChainDetail, Result, Rows } from '../../api/types'
 import { ResultPage } from './ResultPage'
 
+// たたむ欄の中身を確かめるので, 欄を開いた形で描く
+vi.mock('../../components/common', async (importOriginal) =>
+  (await import('../../test/foldsOpen')).foldsOpen(importOriginal),
+)
+
 // 傘の課題を 2 つの段につないだ結果 (最後の段は傘が要るかの分類)
 const shown = {
   id: 'r1',

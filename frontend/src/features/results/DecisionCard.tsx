@@ -48,7 +48,6 @@ export function DecisionCard({ result, bundleAlive }: { result: Result; bundleAl
             </Button>
           )}
           <Button
-            variant="primary"
             icon={RefreshCw}
             disabled={problems.length > 0 || decide.isPending || replay.isPending || !bundleAlive}
             aria-describedby={describedBy(...problemIds('decide', problems))}

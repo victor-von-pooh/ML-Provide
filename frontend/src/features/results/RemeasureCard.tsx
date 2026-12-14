@@ -97,7 +97,6 @@ export function RemeasureCard({
           </Button>
           {shown && !shown.view.written && (
             <Button
-              variant="primary"
               icon={Save}
               disabled={busy}
               onClick={() => window.confirm(SAVE_CONFIRM) && save.mutate(shown.inputs)}

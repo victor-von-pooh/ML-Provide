@@ -6,6 +6,11 @@ import type { Brief, Result, Rows } from '../../api/types'
 import { StageContext, type StageValue } from '../../lib/stage'
 import { ResultPage } from './ResultPage'
 
+// たたむ欄の中身を確かめるので, 欄を開いた形で描く
+vi.mock('../../components/common', async (importOriginal) =>
+  (await import('../../test/foldsOpen')).foldsOpen(importOriginal),
+)
+
 // 来店数の予測 (300 件の値を予測した回帰の結果)
 const visitors = {
   id: 'r1',
@@ -115,11 +120,12 @@ describe('量の結果の結論、理由、前提', () => {
     // 意思決定が無い量の結果は, 量を決める案内
     const premise = screen.getByRole('region', { name: '何をするか' })
     expect(premise).toHaveTextContent('足りない時と余った時の損を書くと、行ごとの量を決める。')
-    // 要約のカードは出さず, 表と決め直しは「詳しく」に畳む
+    // 要約のカードは出さず, 表は「詳しく」に畳み, 決め直しは「調整する」に置く
     expect(screen.queryByRole('region', { name: '要約' })).toBeNull()
+    const adjust = screen.getByRole('region', { name: '調整する' })
+    expect(within(adjust).getByText('意思決定 (だから何をするか)')).toBeInTheDocument()
     const more = screen.getByRole('region', { name: '詳しく' })
     expect(within(more).getByText('予測と判断の表 (300 件)')).toBeInTheDocument()
-    expect(within(more).getByText('何をするかの決め直し')).toBeInTheDocument()
     expect(within(more).getByText('予測誤差の確認')).toBeInTheDocument()
     for (const details of Array.from(more.querySelectorAll('details')))
       expect(details.open).toBe(false)
@@ -215,9 +221,9 @@ describe('量の結果の結論、理由、前提', () => {
     expect(await within(card).findByText('300 件で、降水量、平均気温を予測した')).toBeVisible()
     expect(card).not.toHaveTextContent('予測の平均は')
     expect(screen.queryByRole('region', { name: '何をするか' })).toBeNull()
-    const more = screen.getByRole('region', { name: '詳しく' })
-    expect(within(more).queryByText('何をするかの決め直し')).toBeNull()
-    expect(within(more).queryByText('結論の決め方')).toBeNull()
+    const adjust = screen.getByRole('region', { name: '調整する' })
+    expect(within(adjust).queryByText('意思決定 (だから何をするか)')).toBeNull()
+    expect(within(adjust).queryByText('結論の決め方')).toBeNull()
   })
 
   it('英数字で終わる列の名前は、「を」の前に空白を入れる', async () => {

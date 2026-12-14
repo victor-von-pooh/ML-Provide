@@ -5,6 +5,11 @@ import { MemoryRouter, Route, Routes } from 'react-router'
 import type { Bundle, ProblemState } from '../../api/types'
 import { BundlePage } from './BundlePage'
 
+// たたむ欄の中身を確かめるので, 欄を開いた形で描く
+vi.mock('../../components/common', async (importOriginal) =>
+  (await import('../../test/foldsOpen')).foldsOpen(importOriginal),
+)
+
 // ML-EDA のバージョン 1 の音声のデータセットから作った推論パッケージの説明 (describe_bundle の値)
 const audio: Bundle = {
   id: 'a1',

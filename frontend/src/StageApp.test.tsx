@@ -7,6 +7,11 @@ import { ThemeProvider } from './lib/theme'
 import { useTheme } from './lib/themeContext'
 import { StageApp, type StageAppProps } from './StageApp'
 
+// たたむ欄の中身を確かめるので, 欄を開いた形で描く
+vi.mock('./components/common', async (importOriginal) =>
+  (await import('./test/foldsOpen')).foldsOpen(importOriginal),
+)
+
 /** 問題の設定の保存場所 */
 const ROOT = '/home/user/.ml-pathfinder/problems'
 

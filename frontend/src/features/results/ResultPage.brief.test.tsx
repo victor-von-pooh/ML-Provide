@@ -5,6 +5,11 @@ import { MemoryRouter, Route, Routes } from 'react-router'
 import type { Brief, Result, Rows } from '../../api/types'
 import { ResultPage } from './ResultPage'
 
+// たたむ欄の中身を確かめるので, 欄を開いた形で描く
+vi.mock('../../components/common', async (importOriginal) =>
+  (await import('../../test/foldsOpen')).foldsOpen(importOriginal),
+)
+
 // 図形の写真の仕分け (40 件のうち 34 件を四角と予測した分類の結果)
 const sorting = {
   id: 'r1',
@@ -319,12 +324,13 @@ describe('分類の結果の結論, 理由, 前提', () => {
     expect(screen.queryByRole('region', { name: 'なぜ当てにできないか' })).toBeNull()
   })
 
-  it('予測の表と決め直しは「詳しく」に畳む', async () => {
+  it('予測の表は「詳しく」に畳み, 決め直しは「調整する」に置く', async () => {
     current = { ...sorting, brief: reliable }
     renderPage()
     const more = await screen.findByRole('region', { name: '詳しく' })
     expect(within(more).getByText('予測と判断の表 (40 件)')).toBeInTheDocument()
-    expect(within(more).getByText('何をするかの決め直し')).toBeInTheDocument()
+    const adjust = screen.getByRole('region', { name: '調整する' })
+    expect(within(adjust).getByText('意思決定 (だから何をするか)')).toBeInTheDocument()
     for (const details of Array.from(more.querySelectorAll('details')))
       expect(details.open).toBe(false)
   })

@@ -4,6 +4,12 @@ import path from 'node:path'
 import { expect, test } from '@playwright/test'
 
 import { addWay } from './addWays.ts'
+import { autoOpenFolds } from './folds.ts'
+
+// 欄の中身を確かめるので, たたむ欄は出たときに開く (たたんだ形は three-columns.spec.ts で確かめる)
+test.beforeEach(async ({ page }) => {
+  await autoOpenFolds(page)
+})
 
 // md (768px) より狭い画面. 左の欄を隠し, 上部のバーの移動のメニューで移る
 test.use({ viewport: { width: 390, height: 844 } })
@@ -90,7 +96,7 @@ test('狭い画面でも段をつないだ結果の一覧は答えの列が潰�
   }
 })
 
-test('狭い画面では差が小さい列を言う 1 行が結論のカードの次に見え, 広い画面では補足の欄だけに出る', async ({
+test('差が小さい列を言う 1 行は, 狭い画面でも広い画面でも結論のカードの次に見え, 補足の欄にも出る', async ({
   page,
 }) => {
   // e2e/make_chain_result.py が作った結果を開き, 元の学習の判定に差が小さい列 (pressure) を足して返す
@@ -144,19 +150,28 @@ test('狭い画面では差が小さい列を言う 1 行が結論のカード�
   })
   try {
     await page.goto(`/results/${id}`)
-    const conclusion = page.getByRole('region', { name: '結論' })
+    const conclusion = page.getByRole('region', { name: '結論', exact: true })
     await expect(conclusion).toBeVisible({ timeout: 30_000 })
     const note = page.getByRole('complementary', { name: '元の学習の差が小さい列' })
     await expect(note).toBeVisible()
     await expect(note).toHaveText('元の学習pressure は、比べる相手をわずかに上回るだけ。')
     // 結論のカードのすぐ下に並ぶ (補足の欄はページの下に回る)
-    const card = await conclusion.boundingBox()
-    const line = await note.boundingBox()
-    expect(line!.y).toBeGreaterThan(card!.y + card!.height)
-    expect(line!.y - (card!.y + card!.height)).toBeLessThan(40)
-    // 広い画面では補足の欄が結論と並ぶので, 結論の下の 1 行は出さず, 補足の欄にだけ出す
+    // 上の欄 (最終の答えなど) が読み終わると両方が下にずれるので, 2 つの位置は同じ時点で測る
+    const gap = () =>
+      page.evaluate(() => {
+        const card = document.querySelector('section[aria-label="結論"]')!.getBoundingClientRect()
+        const line = document.querySelector('[data-small-columns]')!.getBoundingClientRect()
+        return line.top - card.bottom
+      })
+    await expect
+      .poll(async () => {
+        const value = await gap()
+        return value > 0 && value < 40
+      })
+      .toBe(true)
+    // 広い画面でも, 補足の欄は詳しく見る欄の中なので, 結論の下の 1 行を出す. 補足の欄にも同じ 1 行がある
     await page.setViewportSize({ width: 1280, height: 900 })
-    await expect(note).toBeHidden()
+    await expect(note).toBeVisible()
     await expect(page.getByRole('complementary', { name: 'この結果の補足' })).toContainText(
       'pressure は、比べる相手をわずかに上回るだけ。',
     )

@@ -1,6 +1,12 @@
 import { expect, test } from '@playwright/test'
 
 import { addWay } from './addWays.ts'
+import { autoOpenFolds } from './folds.ts'
+
+// 欄の中身を確かめるので, たたむ欄は出たときに開く (たたんだ形は three-columns.spec.ts で確かめる)
+test.beforeEach(async ({ page }) => {
+  await autoOpenFolds(page)
+})
 
 // ML-Studio の共通の部品 (R12): 見出し, 欄の区域, ダイアログの focus と閉じ方, 開けない物, 知らないパス
 test('画面の頭の見出しは段階の名前で, ダイアログは欄に focus を置いて閉じると戻る', async ({

@@ -10,6 +10,7 @@ import {
   Button,
   Card,
   ErrorBox,
+  Fold,
   MoreMenu,
   PageHeader,
   Spinner,
@@ -1027,7 +1028,6 @@ function ConcludeCard({ result }: { result: Result }) {
       title="結論の決め方"
       actions={
         <Button
-          variant="primary"
           icon={RefreshCw}
           disabled={problems.length > 0 || conclude.isPending}
           aria-describedby={describedBy(...problemIds('conclude', problems))}
@@ -1454,7 +1454,7 @@ export function ResultPage() {
   const note = latest
     ? latest.note
     : multi
-      ? `${addedNote(added)}列ごとの予測は「詳しく」の表にある。`
+      ? `${addedNote(added)}列ごとの予測は「詳しく見る」の表にある。`
       : conclusionNote(tried ?? data.decision, brief, tried !== null, data.problem_terms, added)
   // 正解の列と比べた行動の数 (試している間は試した決め方で数え直した数. 最新の答えの結論は,
   // 結論の頭が全体の数でないので出さない)
@@ -1485,11 +1485,11 @@ export function ResultPage() {
         })
   // 前提のカードは, 意思決定を選べる結果 (2 つの種類の分類と, 量) か, 意思決定のある結果だけ
   const openDecision = () => {
-    const more = document.getElementById('more-decision')
-    if (!(more instanceof HTMLDetailsElement)) return
-    more.open = true
-    more.scrollIntoView({ block: 'start' })
-    more.querySelector('summary')?.focus()
+    // 決め直しの欄は前提のカードと同じ ② 調整する欄の中にあるので, 移るだけ
+    const card = document.getElementById('result-decision')
+    if (!card) return
+    card.scrollIntoView({ block: 'start' })
+    card.focus()
   }
   // 「この結果: 注意」の印の下の, なぜ確認できないかの文 (下の箇条に同じ文があれば箇条からは外す)
   const caution = cautionText(brief)
@@ -1542,7 +1542,10 @@ export function ResultPage() {
   const premise = decideKind
     ? {
         tiles: kindPremiseTiles(data.decision),
-        onTry: bundleAlive ? () => navigate(`/bundles/${data.bundle_id}`) : undefined,
+        // 判断の欄は推論パッケージの画面の ② 調整する欄にあるので, 開いて移る
+        onTry: bundleAlive
+          ? () => navigate(`/bundles/${data.bundle_id}`, { state: { open: 'adjust' } })
+          : undefined,
         idle: uplift
           ? 'まだ決めていない。配る数の上限を書いて推論すると、配る相手を選ぶ。'
           : priced
@@ -1621,56 +1624,57 @@ export function ResultPage() {
       {weak && <ReasonsBody points={shownReasons} criteria={criteria} note={reasonsNote} />}
     </ConclusionCard>
   )
-  // 狭い幅では, 差が小さい列の 1 行を結論のカードの次にも出す (補足の欄がページの一番下に回るため)
+  // 差が小さい列の 1 行は, 幅によらず結論のカードの次にも出す (補足の欄は ③ 詳しく見る欄にたたむため)
   const conclusionBlock = conclusionCard && (
     <>
       {conclusionCard}
       <SmallColumnsNote verdict={verdict} />
     </>
   )
+  // ② 調整する欄で変えた項目の数 (名前を付けたか, 前提を変えて試しているか)
+  const changed = [!!data.title, tried !== null].filter(Boolean).length
   return (
     <>
       {header}
-      <ResultTitleField key={data.id} result={data} />
       {remove.error && <ErrorBox error={remove.error} />}
-      {/* 結論, 理由, 前提は右の補足の欄と並べ, 「詳しく」は補足の欄の下まで広げる (表が左の列に詰まり,
-          右が空かないように). 並べるかは本文の幅で決める (ML-Studio の中では本文が狭いため). 狭ければ
-          1 列で, 結論, 理由, 前提, 詳しく, 補足の欄の順. 補足の欄は, 折り返さない札 (学習の評価の判定など)
-          が収まるまで広げる */}
-      <div className="@container">
-        <div className="grid items-start gap-x-6 gap-y-4 @min-[52.75rem]:grid-cols-[minmax(0,1fr)_minmax(16.25rem,min-content)]">
-          <div className="flex min-w-0 flex-col gap-4 @min-[52.75rem]:col-start-1 @min-[52.75rem]:row-start-1">
-            <OutputNotices target={data.target_info} warnings={data.pretrained_warnings} />
-            <InputNotices {...noticeProps} part="top" />
-            {/* 段をつないだ結果の失敗の結論は, 「最終の答え」より上に出す (当てにならない答えを先に読ませないため) */}
-            {weak && chain && conclusionBlock}
-            {chain && <ChainCard result={data} chain={chain} />}
-            {!chain && <AheadCheck result={data} framed />}
-            {/* 要約が無い結果は, 判定の注意を今の 1 行で */}
-            {!brief && <VerdictCaution brief={brief} verdict={verdict} />}
-            {!(weak && chain) && conclusionBlock}
-            {brief && !weak && (
-              <ReasonsCard
-                heading={reasonsHeading(brief.verdict)}
-                points={shownReasons}
-                criteria={criteria}
-                note={reasonsNote}
-              />
+      {/* ① 決める欄: 結論と理由. 結論の決め方と前提は ② 調整する欄に, 表と補足の欄は ③ 詳しく見る欄に
+          たたむ (ML-Studio の R32. 何を決めたかを先に読み, 細かい数字と道具は要るときに開く) */}
+      <div className="flex min-w-0 flex-col gap-4">
+        <OutputNotices target={data.target_info} warnings={data.pretrained_warnings} />
+        <InputNotices {...noticeProps} part="top" />
+        {/* 段をつないだ結果の失敗の結論は, 「最終の答え」より上に出す (当てにならない答えを先に読ませないため) */}
+        {weak && chain && conclusionBlock}
+        {chain && <ChainCard result={data} chain={chain} />}
+        {!chain && <AheadCheck result={data} framed />}
+        {/* 要約が無い結果は, 判定の注意を今の 1 行で */}
+        {!brief && <VerdictCaution brief={brief} verdict={verdict} />}
+        {!(weak && chain) && conclusionBlock}
+        {brief && !weak && (
+          <ReasonsCard
+            heading={reasonsHeading(brief.verdict)}
+            points={shownReasons}
+            criteria={criteria}
+            note={reasonsNote}
+          />
+        )}
+        {/* 書き出しは理由を読んだ後に置く (理由より先に, 書き出す操作が目に入らないように) */}
+        {sentence && (
+          <div>
+            <Button icon={Printer} onClick={writeSheet}>
+              1 枚に書き出す
+            </Button>
+            {sheetBlocked && (
+              <p role="alert" className="mt-2 text-[15px] text-critical-text">
+                新しいタブを開けなかった。ブラウザーのポップアップの設定を確認する。
+              </p>
             )}
-            {/* 書き出しは理由を読んだ後に置く (理由より先に, 書き出す操作が目に入らないように) */}
-            {sentence && (
-              <div>
-                <Button icon={Printer} onClick={writeSheet}>
-                  1 枚に書き出す
-                </Button>
-                {sheetBlocked && (
-                  <p role="alert" className="mt-2 text-[15px] text-critical-text">
-                    新しいタブを開けなかった。ブラウザーのポップアップの設定を確認する。
-                  </p>
-                )}
-              </div>
-            )}
-            {sentence && !tried && !latest && <ChosenRowsCard result={data} />}
+          </div>
+        )}
+        {!data.decision && data.problem_guard && <GuardPendingCard guard={data.problem_guard} />}
+        {/* ② 調整する欄 */}
+        <Fold title="調整する" summary={changed > 0 ? `${changed} 項目を変えた` : '既定のまま'}>
+          <div className="flex min-w-0 flex-col gap-4">
+            <ResultTitleField key={data.id} result={data} />
             {decidable && (
               <PremiseCard
                 tiles={premise.tiles}
@@ -1694,232 +1698,243 @@ export function ResultPage() {
                 onTrial={(tried) => setTrial(tried ? { base: baseKey, tried } : null)}
               />
             )}
-            {!data.decision && data.problem_guard && (
-              <GuardPendingCard guard={data.problem_guard} />
+            {column && !readyModel && !multi && (
+              <div id="result-decision" tabIndex={-1} className="scroll-mt-4 outline-none">
+                <DecisionCard
+                  key={`decision:${JSON.stringify(data.decision?.decision ?? null)}`}
+                  result={data}
+                  bundleAlive={bundleAlive}
+                />
+              </div>
             )}
-            <InputNotices {...noticeProps} part="unused" />
+            {column && !multi && (
+              <ConcludeCard key={`conclude:${JSON.stringify(data.rules ?? {})}`} result={data} />
+            )}
           </div>
-          <div className="min-w-0 @min-[52.75rem]:col-span-2 @min-[52.75rem]:row-start-2">
-            <MoreCard>
-              <MoreItem summary={uplift ? '効果の内訳' : grouped ? 'グループの内訳' : '予測の内訳'}>
-                <ul className="flex flex-col gap-1 text-[15px]">
-                  {data.sentences.slice(0, overall).map((sentence) => (
-                    <li key={sentence}>{sentence}</li>
-                  ))}
-                </ul>
-                {overall < data.sentences.length && (
-                  <details className="text-sm text-ink-2">
-                    <summary className="cursor-pointer">{data.rules?.group_by} ごとの文</summary>
-                    <ul className="mt-1 flex flex-col gap-0.5">
-                      {data.sentences.slice(overall).map((sentence) => (
+        </Fold>
+        {/* ③ 詳しく見る欄. 本文の幅が広ければ, 表の欄と補足の欄を 2 列に並べる (ML-Studio の中では本文が狭いため,
+            画面の幅でなく本文の幅で決める). 補足の欄は, 折り返さない札 (学習の評価の判定など) が収まるまで広げる */}
+        <Fold title="詳しく見る">
+          <div className="@container">
+            <div className="grid items-start gap-x-6 gap-y-4 @min-[52.75rem]:grid-cols-[minmax(0,1fr)_minmax(16.25rem,min-content)]">
+              <div className="flex min-w-0 flex-col gap-4">
+                {sentence && !tried && !latest && <ChosenRowsCard result={data} />}
+                <InputNotices {...noticeProps} part="unused" />
+                <MoreCard>
+                  <MoreItem
+                    summary={uplift ? '効果の内訳' : grouped ? 'グループの内訳' : '予測の内訳'}
+                  >
+                    <ul className="flex flex-col gap-1 text-[15px]">
+                      {data.sentences.slice(0, overall).map((sentence) => (
                         <li key={sentence}>{sentence}</li>
                       ))}
                     </ul>
-                  </details>
-                )}
-                {uplift && (
-                  <UpliftTerms
-                    outcome={uplift.outcome}
-                    k={resultK(data, uplift)}
-                    learner={data.uplift?.learner}
-                  />
-                )}
-                {priced && <PriceTerms cost={priced.cost} step={data.price?.step} />}
-                {demand && <DemandTerms horizon={demand.horizon} stock={demand.stock} />}
-                {summary && <DecisionBars counts={summary} />}
-                {readyModel && <p className="text-sm text-ink-2">{READY_UNSUPPORTED}</p>}
-              </MoreItem>
-              {uplift && (
-                <MoreItem summary="効果の分布と配る行">
-                  <UpliftCards result={data} summary={uplift} />
-                </MoreItem>
-              )}
-              {priced && (
-                <MoreItem summary="選んだ値段と評価">
-                  <PriceCards result={data} summary={priced} />
-                </MoreItem>
-              )}
-              {demand && (
-                <MoreItem summary="発注の数と評価">
-                  <DemandCards result={data} summary={demand} />
-                </MoreItem>
-              )}
-              {anomaly && (
-                <MoreItem summary="異常スコアと人の確認">
-                  <AnomalyCards result={data} summary={anomaly} />
-                </MoreItem>
-              )}
-              {ranking && (
-                <MoreItem summary="並べ方と評価">
-                  <p className="text-sm text-ink-2">{RANK_UNSUPPORTED}</p>
-                  <RankingCard result={data} />
-                </MoreItem>
-              )}
-              {search && (
-                <MoreItem summary="似た写真と評価">
-                  <p className="text-sm text-ink-2">{SEARCH_UNSUPPORTED}</p>
-                  <SearchCards result={data} search={search} />
-                </MoreItem>
-              )}
-              {grouped && (
-                <MoreItem summary="グループの要約と代表の行">
-                  <p className="text-sm text-ink-2">{CLUSTER_UNSUPPORTED}</p>
-                  <ClusterCards
-                    result={data}
-                    onPick={(group) => {
-                      // グループの全ての行を見るので, 遠さの絞りも外す
-                      setCluster(String(group))
-                      setFar('')
-                      setFocusRow(null)
-                      openRows()
-                    }}
-                    onPickRow={(row, group) => {
-                      // 代表の行は遠い行とは限らないので, 遠さの絞りも外す
-                      setCluster(String(group))
-                      setFar('')
-                      setFocusRow(row)
-                      openRows()
-                    }}
-                    onPickFar={(group) => {
-                      setCluster(String(group))
-                      setFar('true')
-                      setFocusRow(null)
-                      openRows()
-                    }}
-                  />
-                </MoreItem>
-              )}
-              <MoreItem id="more-rows" summary={`${rowsHeading} (${rowsCount})`}>
-                {multi && <p className="text-[15px] text-ink-2">{MULTI_NOTE}</p>}
-                {data.artifacts && (
-                  <ArtifactCard
-                    result={data}
-                    row={artifactRow}
-                    onRow={setArtifactRow}
-                    names={maskNames(bundle.data?.description)}
-                    note={
-                      bundle.data?.description?.items?.restore === 'shift'
-                        ? '点は元の座標 (正規化の平行移動を戻した、撮影の世界の座標)'
-                        : null
-                    }
-                  />
-                )}
-                {reasonable && <RowReasonCard result={data} row={reasonRow} onRow={setReasonRow} />}
-                <div id="result-rows" className="scroll-mt-4">
-                  <RowsTable
-                    key={`rows:${JSON.stringify(data.rules ?? {})}:${JSON.stringify(data.decision?.decision ?? null)}`}
-                    result={data}
-                    rulesShown={column && !multi}
-                    tried={tried !== null}
-                    onView={data.artifacts ? setArtifactRow : undefined}
-                    onReason={reasonable ? setReasonRow : undefined}
-                    cluster={cluster}
-                    onCluster={
-                      grouped
-                        ? (group) => {
-                            setCluster(group)
-                            setFocusRow(null)
-                          }
-                        : undefined
-                    }
-                    far={far}
-                    onFar={
-                      grouped
-                        ? (value) => {
-                            setFar(value)
-                            setFocusRow(null)
-                          }
-                        : undefined
-                    }
-                    focus={grouped ? focusRow : null}
-                    onFocus={grouped ? setFocusRow : undefined}
-                  />
-                </div>
-              </MoreItem>
-              {column && !readyModel && !multi && (
-                <MoreItem id="more-decision" summary="何をするかの決め直し">
-                  <DecisionCard
-                    key={`decision:${JSON.stringify(data.decision?.decision ?? null)}`}
-                    result={data}
-                    bundleAlive={bundleAlive}
-                  />
-                </MoreItem>
-              )}
-              {brief?.measures && brief.measures.length > 0 ? (
-                <MoreItem summary="測った数">
-                  {/* どの数も, 何件のどのデータで測ったかを添える. 判定に使った数を先に */}
-                  <ul className="flex flex-col gap-2 text-[15px]">
-                    {brief.measures.map((measure) => (
-                      <li key={measure.text} data-role={measure.role}>
-                        {measure.role === 'basis' && (
-                          <span className="mr-2 font-medium">判定に使った数:</span>
-                        )}
-                        {measure.text}
-                      </li>
-                    ))}
-                  </ul>
-                  {verdict?.chance && <p className="text-sm text-ink-2">{verdict.chance}</p>}
-                  {verdict?.reason && <p className="text-sm text-ink-2">{verdict.reason}</p>}
-                  <p className="text-sm text-ink-2">{brief.next}</p>
-                </MoreItem>
-              ) : (
-                (verdict || brief) && (
-                  <MoreItem summary="学習の評価の数字">
-                    {verdict && (
-                      <div className="flex flex-col gap-1 text-[15px]">
-                        <p className="font-medium">学習の評価: {verdict.title}</p>
-                        {verdict.text && <p>{verdict.text}</p>}
-                        {columnTexts(verdict).map((text) => (
-                          <p key={text} className="text-sm">
-                            {text}
-                          </p>
-                        ))}
-                        {verdict.chance && <p className="text-sm text-ink-2">{verdict.chance}</p>}
-                        {verdict.reason && <p className="text-sm text-ink-2">{verdict.reason}</p>}
-                      </div>
+                    {overall < data.sentences.length && (
+                      <details className="text-sm text-ink-2">
+                        <summary className="cursor-pointer">
+                          {data.rules?.group_by} ごとの文
+                        </summary>
+                        <ul className="mt-1 flex flex-col gap-0.5">
+                          {data.sentences.slice(overall).map((sentence) => (
+                            <li key={sentence}>{sentence}</li>
+                          ))}
+                        </ul>
+                      </details>
                     )}
-                    {brief && <p className="text-[15px]">{brief.reason}</p>}
-                    {brief && <p className="text-sm text-ink-2">{brief.next}</p>}
+                    {uplift && (
+                      <UpliftTerms
+                        outcome={uplift.outcome}
+                        k={resultK(data, uplift)}
+                        learner={data.uplift?.learner}
+                      />
+                    )}
+                    {priced && <PriceTerms cost={priced.cost} step={data.price?.step} />}
+                    {demand && <DemandTerms horizon={demand.horizon} stock={demand.stock} />}
+                    {summary && <DecisionBars counts={summary} />}
+                    {readyModel && <p className="text-sm text-ink-2">{READY_UNSUPPORTED}</p>}
                   </MoreItem>
-                )
-              )}
-              {column && !multi && (
-                <MoreItem summary="結論の決め方">
-                  <ConcludeCard
-                    key={`conclude:${JSON.stringify(data.rules ?? {})}`}
-                    result={data}
-                  />
-                </MoreItem>
-              )}
-              {column && !readyModel && !multi && !chain && (
-                <MoreItem summary="予測誤差の確認">
-                  <RemeasureCard
-                    key={`remeasure:${data.id}`}
-                    result={data}
-                    bundleAlive={bundleAlive}
-                    forecastable={!!bundle.data?.description?.forecastable}
-                    groupColumns={groups}
-                  />
-                </MoreItem>
-              )}
-              <MoreItem summary={column ? '件数と列ごとの数字' : '件数'}>
-                {statTiles}
-                {column && <GroupTable result={data} />}
-                {column && !data.split && !multi && !chain && (
-                  <ExplainCard result={data} bundleAlive={bundleAlive} />
-                )}
-              </MoreItem>
-            </MoreCard>
+                  {uplift && (
+                    <MoreItem summary="効果の分布と配る行">
+                      <UpliftCards result={data} summary={uplift} />
+                    </MoreItem>
+                  )}
+                  {priced && (
+                    <MoreItem summary="選んだ値段と評価">
+                      <PriceCards result={data} summary={priced} />
+                    </MoreItem>
+                  )}
+                  {demand && (
+                    <MoreItem summary="発注の数と評価">
+                      <DemandCards result={data} summary={demand} />
+                    </MoreItem>
+                  )}
+                  {anomaly && (
+                    <MoreItem summary="異常スコアと人の確認">
+                      <AnomalyCards result={data} summary={anomaly} />
+                    </MoreItem>
+                  )}
+                  {ranking && (
+                    <MoreItem summary="並べ方と評価">
+                      <p className="text-sm text-ink-2">{RANK_UNSUPPORTED}</p>
+                      <RankingCard result={data} />
+                    </MoreItem>
+                  )}
+                  {search && (
+                    <MoreItem summary="似た写真と評価">
+                      <p className="text-sm text-ink-2">{SEARCH_UNSUPPORTED}</p>
+                      <SearchCards result={data} search={search} />
+                    </MoreItem>
+                  )}
+                  {grouped && (
+                    <MoreItem summary="グループの要約と代表の行">
+                      <p className="text-sm text-ink-2">{CLUSTER_UNSUPPORTED}</p>
+                      <ClusterCards
+                        result={data}
+                        onPick={(group) => {
+                          // グループの全ての行を見るので, 遠さの絞りも外す
+                          setCluster(String(group))
+                          setFar('')
+                          setFocusRow(null)
+                          openRows()
+                        }}
+                        onPickRow={(row, group) => {
+                          // 代表の行は遠い行とは限らないので, 遠さの絞りも外す
+                          setCluster(String(group))
+                          setFar('')
+                          setFocusRow(row)
+                          openRows()
+                        }}
+                        onPickFar={(group) => {
+                          setCluster(String(group))
+                          setFar('true')
+                          setFocusRow(null)
+                          openRows()
+                        }}
+                      />
+                    </MoreItem>
+                  )}
+                  <MoreItem id="more-rows" summary={`${rowsHeading} (${rowsCount})`}>
+                    {multi && <p className="text-[15px] text-ink-2">{MULTI_NOTE}</p>}
+                    {data.artifacts && (
+                      <ArtifactCard
+                        result={data}
+                        row={artifactRow}
+                        onRow={setArtifactRow}
+                        names={maskNames(bundle.data?.description)}
+                        note={
+                          bundle.data?.description?.items?.restore === 'shift'
+                            ? '点は元の座標 (正規化の平行移動を戻した、撮影の世界の座標)'
+                            : null
+                        }
+                      />
+                    )}
+                    {reasonable && (
+                      <RowReasonCard result={data} row={reasonRow} onRow={setReasonRow} />
+                    )}
+                    <div id="result-rows" className="scroll-mt-4">
+                      <RowsTable
+                        key={`rows:${JSON.stringify(data.rules ?? {})}:${JSON.stringify(data.decision?.decision ?? null)}`}
+                        result={data}
+                        rulesShown={column && !multi}
+                        tried={tried !== null}
+                        onView={data.artifacts ? setArtifactRow : undefined}
+                        onReason={reasonable ? setReasonRow : undefined}
+                        cluster={cluster}
+                        onCluster={
+                          grouped
+                            ? (group) => {
+                                setCluster(group)
+                                setFocusRow(null)
+                              }
+                            : undefined
+                        }
+                        far={far}
+                        onFar={
+                          grouped
+                            ? (value) => {
+                                setFar(value)
+                                setFocusRow(null)
+                              }
+                            : undefined
+                        }
+                        focus={grouped ? focusRow : null}
+                        onFocus={grouped ? setFocusRow : undefined}
+                      />
+                    </div>
+                  </MoreItem>
+                  {brief?.measures && brief.measures.length > 0 ? (
+                    <MoreItem summary="測った数">
+                      {/* どの数も, 何件のどのデータで測ったかを添える. 判定に使った数を先に */}
+                      <ul className="flex flex-col gap-2 text-[15px]">
+                        {brief.measures.map((measure) => (
+                          <li key={measure.text} data-role={measure.role}>
+                            {measure.role === 'basis' && (
+                              <span className="mr-2 font-medium">判定に使った数:</span>
+                            )}
+                            {measure.text}
+                          </li>
+                        ))}
+                      </ul>
+                      {verdict?.chance && <p className="text-sm text-ink-2">{verdict.chance}</p>}
+                      {verdict?.reason && <p className="text-sm text-ink-2">{verdict.reason}</p>}
+                      <p className="text-sm text-ink-2">{brief.next}</p>
+                    </MoreItem>
+                  ) : (
+                    (verdict || brief) && (
+                      <MoreItem summary="学習の評価の数字">
+                        {verdict && (
+                          <div className="flex flex-col gap-1 text-[15px]">
+                            <p className="font-medium">学習の評価: {verdict.title}</p>
+                            {verdict.text && <p>{verdict.text}</p>}
+                            {columnTexts(verdict).map((text) => (
+                              <p key={text} className="text-sm">
+                                {text}
+                              </p>
+                            ))}
+                            {verdict.chance && (
+                              <p className="text-sm text-ink-2">{verdict.chance}</p>
+                            )}
+                            {verdict.reason && (
+                              <p className="text-sm text-ink-2">{verdict.reason}</p>
+                            )}
+                          </div>
+                        )}
+                        {brief && <p className="text-[15px]">{brief.reason}</p>}
+                        {brief && <p className="text-sm text-ink-2">{brief.next}</p>}
+                      </MoreItem>
+                    )
+                  )}
+                  {column && !readyModel && !multi && !chain && (
+                    <MoreItem summary="予測誤差の確認">
+                      <RemeasureCard
+                        key={`remeasure:${data.id}`}
+                        result={data}
+                        bundleAlive={bundleAlive}
+                        forecastable={!!bundle.data?.description?.forecastable}
+                        groupColumns={groups}
+                      />
+                    </MoreItem>
+                  )}
+                  <MoreItem summary={column ? '件数と列ごとの数字' : '件数'}>
+                    {statTiles}
+                    {column && <GroupTable result={data} />}
+                    {column && !data.split && !multi && !chain && (
+                      <ExplainCard result={data} bundleAlive={bundleAlive} />
+                    )}
+                  </MoreItem>
+                </MoreCard>
+              </div>
+              <div className="min-w-0">
+                <ResultSide
+                  data={data}
+                  verdict={verdict}
+                  bundleAlive={bundleAlive}
+                  source={shortIn(data.source)}
+                />
+              </div>
+            </div>
           </div>
-          <div className="min-w-0 @min-[52.75rem]:col-start-2 @min-[52.75rem]:row-start-1">
-            <ResultSide
-              data={data}
-              verdict={verdict}
-              bundleAlive={bundleAlive}
-              source={shortIn(data.source)}
-            />
-          </div>
-        </div>
+        </Fold>
       </div>
     </>
   )

@@ -1,9 +1,14 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { MemoryRouter, Route, Routes } from 'react-router'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 
 import type { Result, Rows, TreatedRows } from '../../api/types'
 import { ResultPage } from './ResultPage'
+
+// たたむ欄の中身を確かめるので, 欄を開いた形で描く
+vi.mock('../../components/common', async (importOriginal) =>
+  (await import('../../test/foldsOpen')).foldsOpen(importOriginal),
+)
 
 // 4 行のうち 3 行の効果を見積もり, 上位 2 行に配った結果
 const train = {
@@ -147,17 +152,29 @@ const treated = vi.fn((_id: string, offset: number, _limit: number): Promise<Tre
   }),
 )
 
+// 推論パッケージが残っているか (残っていれば, 前提を直すボタンで推論パッケージの画面へ移れる)
+let bundleAlive = false
+
 vi.mock('../../api/client', async () =>
   (await import('../../test/mockClient')).mockClient({
     api: {
       result: () => Promise.resolve(shown),
-      bundle: () => Promise.reject(new Error('無い')),
+      bundle: () =>
+        bundleAlive
+          ? Promise.resolve({ id: 'b1', name: 'coupons' })
+          : Promise.reject(new Error('無い')),
       rows: () => Promise.resolve(rows),
       treated: (id: string, offset: number, limit: number) => treated(id, offset, limit),
       downloadUrl: (id: string) => `/api/results/${id}/download`,
     },
   }),
 )
+
+/** 移った先の推論パッケージの画面の代わりに, 渡された state を出す */
+function BundleState() {
+  const location = useLocation()
+  return <p>推論パッケージの画面 {JSON.stringify(location.state)}</p>
+}
 
 function renderPage() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -166,6 +183,7 @@ function renderPage() {
       <MemoryRouter initialEntries={['/results/r1']}>
         <Routes>
           <Route path="/results/:id" element={<ResultPage />} />
+          <Route path="/bundles/:id" element={<BundleState />} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -250,6 +268,10 @@ describe('効果の結果の画面', () => {
 
 /** 要約のバッジの当てになるかの欄 */
 describe('効果の結果の結論、理由、前提', () => {
+  afterEach(() => {
+    bundleAlive = false
+  })
+
   beforeEach(() => {
     // バックエンドが決めた要約 (判定は ML-Provide のバックエンドの 1 か所)
     shown = {
@@ -295,5 +317,13 @@ describe('効果の結果の結論、理由、前提', () => {
     // 列の出力だけの項目は出さない
     expect(within(more).queryByText('結論の決め方')).toBeNull()
     expect(within(more).queryByText('何をするかの決め直し')).toBeNull()
+  })
+
+  it('前提を直すと、推論パッケージの画面へ調整する欄を開く印を付けて移る', async () => {
+    bundleAlive = true
+    renderPage()
+    const premise = await screen.findByRole('region', { name: '決めた前提' })
+    fireEvent.click(await within(premise).findByRole('button', { name: '前提を直す' }))
+    expect(await screen.findByText('推論パッケージの画面 {"open":"adjust"}')).toBeInTheDocument()
   })
 })
