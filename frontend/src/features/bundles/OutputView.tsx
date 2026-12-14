@@ -10,9 +10,9 @@ import {
   placeText,
   ROLE_LABELS,
   tableColumnText,
-  TARGET_KIND_LABELS,
   optionsText,
 } from '../../lib/outputs'
+import { targetKindName } from '../../lib/labels'
 
 /** 説明の 1 行 */
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
@@ -102,7 +102,7 @@ export function OutputView({
       <Row label="正解">
         {target ? (
           <>
-            {TARGET_KIND_LABELS[target.kind] ?? target.kind}
+            {targetKindName(target.kind)}
             {target.origin && (
               <>
                 {' '}

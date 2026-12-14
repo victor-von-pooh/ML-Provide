@@ -8,6 +8,7 @@ import {
   metricName,
   setNames,
   subscribeNames,
+  targetKindName,
   taskName,
 } from './labels'
 
@@ -29,6 +30,17 @@ test('項目の種類は ML-EDA の名前で出し, 表に無い種類は値の�
   expect(entryName('my_kind')).toBe('my_kind')
   setNames({})
   expect(entryName('capture')).toBe('capture')
+})
+
+test('正解の種類は項目の種類の名前で出し, ML-Inference だけの column は表の列と出す', () => {
+  expect(targetKindName('mask')).toBe('領域')
+  expect(targetKindName('vector')).toBe('ベクトル')
+  expect(targetKindName('column')).toBe('表の列')
+  expect(targetKindName('my_kind')).toBe('my_kind')
+  expect(targetKindName('toString')).toBe('toString')
+  setNames({})
+  expect(targetKindName('mask')).toBe('mask')
+  expect(targetKindName('column')).toBe('表の列')
 })
 
 test('推論パッケージの種類は, タスクと同じ名前のものをタスクの名前で出す', () => {

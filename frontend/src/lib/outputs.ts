@@ -35,16 +35,6 @@ export const FORM_LABELS: Record<string, string> = {
 /** 列の出力の形 (結論の決め方と意思決定を使える) */
 export const COLUMN_FORMS = new Set(['class', 'value', 'distribution'])
 
-/** 正解の種類の日本語の名前 */
-export const TARGET_KIND_LABELS: Record<string, string> = {
-  column: '表の列',
-  mask: '領域',
-  point_cloud: '点群',
-  image: '画像',
-  text: '文',
-  vector: 'ベクトル',
-}
-
 /** 正解の出どころの日本語の名前 */
 export const ORIGIN_LABELS: Record<string, string> = {
   process: '今の処理の出力',
