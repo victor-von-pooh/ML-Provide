@@ -5,6 +5,11 @@ import { MemoryRouter, Route, Routes } from 'react-router'
 import type { Result, Rows } from '../../api/types'
 import { ResultPage } from './ResultPage'
 
+// たたむ欄の中身を確かめるので, 欄を開いた形で描く
+vi.mock('../../components/common', async (importOriginal) =>
+  (await import('../../test/foldsOpen')).foldsOpen(importOriginal),
+)
+
 // 遠さの上限を持つ群分けの推論パッケージ (バージョン 16) で 3 行を 2 つの群に割り当て, 群 1 の 1 行が遠い結果
 const groups = [
   { group: 0, rows: 2, share: 2 / 3, stability: 0.9, spend: 1010 },

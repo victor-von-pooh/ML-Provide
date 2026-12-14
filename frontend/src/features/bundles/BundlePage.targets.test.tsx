@@ -5,6 +5,11 @@ import { MemoryRouter, Route, Routes } from 'react-router'
 import type { Bundle } from '../../api/types'
 import { BundlePage } from './BundlePage'
 
+// たたむ欄の中身を確かめるので, 欄を開いた形で描く
+vi.mock('../../components/common', async (importOriginal) =>
+  (await import('../../test/foldsOpen')).foldsOpen(importOriginal),
+)
+
 // 3 日後の降水量と気温をまとめて予測する推論パッケージ (describe_bundle の値)
 const weather: Bundle = {
   id: 'w1',

@@ -5,6 +5,11 @@ import { MemoryRouter, Route, Routes } from 'react-router'
 import type { OrderRows, Result, Rows } from '../../api/types'
 import { ResultPage } from './ResultPage'
 
+// たたむ欄の中身を確かめるので, 欄を開いた形で描く
+vi.mock('../../components/common', async (importOriginal) =>
+  (await import('../../test/foldsOpen')).foldsOpen(importOriginal),
+)
+
 // 3 商品のうち 2 商品の需要を予測し, 1 商品を上限で切った結果
 const evaluation = {
   rows: 8,

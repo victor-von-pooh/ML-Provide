@@ -4,6 +4,12 @@ import path from 'node:path'
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
 
 import { addWay } from './addWays.ts'
+import { autoOpenFolds } from './folds.ts'
+
+// 欄の中身を確かめるので, たたむ欄は出たときに開く (たたんだ形は three-columns.spec.ts で確かめる)
+test.beforeEach(async ({ page }) => {
+  await autoOpenFolds(page)
+})
 
 test.describe.configure({ mode: 'serial' })
 

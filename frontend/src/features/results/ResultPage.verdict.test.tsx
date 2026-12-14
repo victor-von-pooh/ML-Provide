@@ -6,6 +6,11 @@ import type { Brief, Result, Rows, RunVerdict } from '../../api/types'
 import { ResultList } from './ResultList'
 import { ResultPage } from './ResultPage'
 
+// たたむ欄の中身を確かめるので, 欄を開いた形で描く
+vi.mock('../../components/common', async (importOriginal) =>
+  (await import('../../test/foldsOpen')).foldsOpen(importOriginal),
+)
+
 // 図形の写真の仕分け (40 行のうち 34 行を四角と予測した分類の結果)
 const sorting = {
   id: 'r1',
@@ -390,15 +395,15 @@ describe('予測する列が複数ある元の実験の判定', () => {
     ).toBeInTheDocument()
   })
 
-  it('差が小さい列の 1 行を、狭い幅のために結論のカードの次にも置く', async () => {
+  it('差が小さい列の 1 行を、結論のカードの次にも置く', async () => {
     current = { ...sorting, experiment_verdict: good }
     renderPage()
     const note = await screen.findByRole('complementary', { name: '元の学習の差が小さい列' })
     expect(note).toHaveTextContent('元の学習pressure は、比べる相手をわずかに上回るだけ。')
-    // 結論のカードのすぐ次の要素 (広い幅では補足の欄に同じ 1 行が並ぶので隠す)
+    // 結論のカードのすぐ次の要素 (補足の欄は詳しく見る欄にたたむので, 幅によらず出す)
     const conclusion = screen.getByRole('region', { name: '結論' })
     expect(conclusion.nextElementSibling).toBe(note)
-    expect(note).toHaveClass('@min-[52.75rem]:hidden')
+    expect(note.className).not.toContain('hidden')
   })
 
   it('差が小さい列が無ければ、補足の欄に 1 行を足さない', async () => {

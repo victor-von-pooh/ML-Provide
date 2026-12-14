@@ -5,6 +5,11 @@ import { MemoryRouter, Route, Routes } from 'react-router'
 import type { Bundle, Result, Rows } from '../../api/types'
 import { ResultPage } from './ResultPage'
 
+// たたむ欄の中身を確かめるので, 欄を開いた形で描く
+vi.mock('../../components/common', async (importOriginal) =>
+  (await import('../../test/foldsOpen')).foldsOpen(importOriginal),
+)
+
 // 降水量と気温をまとめて予測した結果 (prediction は最初の列)
 const base = {
   id: 'r1',
@@ -98,7 +103,7 @@ describe('正解の列が複数の推論パッケージの結果', () => {
     renderPage()
     expect(
       await screen.findByText(
-        'このうち 1 件は、先の日の答えのために足した行。列ごとの予測は「詳しく」の表にある。',
+        'このうち 1 件は、先の日の答えのために足した行。列ごとの予測は「詳しく見る」の表にある。',
       ),
     ).toBeInTheDocument()
   })

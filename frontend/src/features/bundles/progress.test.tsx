@@ -24,6 +24,11 @@ import { forgetTries } from '../../lib/autoRegister'
 import { findAddWay } from '../../test/addWays'
 import { StageContext } from '../../lib/stage'
 
+// たたむ欄の中身を確かめるので, 欄を開いた形で描く
+vi.mock('../../components/common', async (importOriginal) =>
+  (await import('../../test/foldsOpen')).foldsOpen(importOriginal),
+)
+
 // 段階の物が変わる操作 (推論パッケージを作る, 登録する, 外す, 問題をつなぐ, 予測誤差を戻す, 方策パッケージ) ごとに,
 // 要求が通った後に onProgressChange を 1 度だけ呼ぶ
 
