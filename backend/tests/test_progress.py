@@ -367,7 +367,10 @@ def test_none_with_bad_experiments(
     assert body["next"]["label"] == "実験の一覧から登録"
     assert body["next"]["detail"] == ALL_BAD_DETAIL
     assert "比べる相手を明らかに下回りました" in ALL_BAD_DETAIL
-    assert body["next"]["path"] is None
+    # 自動では登録できないので, 推論パッケージの一覧で実験の一覧の
+    # ダイアログを開く (段階の頭を指すと, 推論の段階のどの画面でも
+    # ML-Studio のバーが「この画面で」と出すため)
+    assert body["next"]["path"] == "/?add=experiments"
 
     # 深い入れ子の評価で 422 にならない (飛ばして判定できない)
     other = make_run(project, added[0]["path"], day="2")
@@ -1609,7 +1612,8 @@ def test_auto_register_skips(
     ----------
     None
     """
-    # 赤の実験だけなら理由を返す (登録するかは判定を見てユーザーが決める)
+    # 赤の実験だけなら登録しない (登録するかは判定を見てユーザーが決める.
+    # 進捗の次にすることが実験の一覧のダイアログを指すので, 理由は返さない)
     added = client.post("/api/samples").json()
     before = len(client.get("/api/bundles").json())
     project = tmp_path / "project"
@@ -1619,7 +1623,8 @@ def test_auto_register_skips(
     stub_needs(monkeypatch, True, True)
     body = auto(client, A).json()
     assert body["created"] is False and body["bundle"] is None
-    assert body["reason"] == ALL_BAD_DETAIL
+    assert body["reason"] is None
+    assert len(client.get("/api/bundles").json()) == before
 
     # 方策パッケージを持つ実験だけなら何もしない
     policy_project = tmp_path / "policy-project"

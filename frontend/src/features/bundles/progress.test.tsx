@@ -637,6 +637,26 @@ describe('段階の物が変わったときの onProgressChange', () => {
     expect(await screen.findByText(/どれも比べる相手を明らかに下回りました/)).toBeInTheDocument()
   })
 
+  it('次にすることが実験の一覧のダイアログを指すときは、自動の登録を呼ばずに理由を出す', async () => {
+    A.progress.mockResolvedValue({
+      state: 'none',
+      summary: '推論パッケージをまだ作っていません。',
+      back: null,
+      next: {
+        label: '実験の一覧から登録',
+        detail:
+          '学習した実験はどれも比べる相手を明らかに下回りました。「実験の一覧から登録」で判定を確認してから選びます。',
+        path: '/?add=experiments',
+      },
+    })
+    renderIn(<BundlesPage />, '/', '/', 'aaaa')
+    expect(
+      await screen.findByText(/^学習した実験はどれも比べる相手を明らかに下回りました。/),
+    ).toHaveAttribute('role', 'status')
+    await act(async () => {})
+    expect(A.autoRegister).not.toHaveBeenCalled()
+  })
+
   it('実験の一覧のダイアログは、選んだ問題を名前で出し、登録の文字を折らない', async () => {
     renderIn(<BundlesPage />, '/', '/', 'aaaa')
     fireEvent.click(await findAddWay('実験の一覧から登録'))
