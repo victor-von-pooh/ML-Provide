@@ -3,6 +3,8 @@ import path from 'node:path'
 
 import { expect, test } from '@playwright/test'
 
+import { addWay } from './addWays.ts'
+
 // md (768px) より狭い画面. 左の欄を隠し, 上部のバーの移動のメニューで移る
 test.use({ viewport: { width: 390, height: 844 } })
 
@@ -161,4 +163,30 @@ test('狭い画面では差が小さい列を言う 1 行が結論のカード�
   } finally {
     fs.rmSync(place, { recursive: true, force: true })
   }
+})
+
+test('狭い画面でも実験の一覧のダイアログの表がはみ出さず, 「登録」のボタンがダイアログの中に見える', async ({
+  page,
+}) => {
+  await page.goto('/')
+  await (await addWay(page, '実験の一覧から登録')).click()
+  const dialog = page.getByRole('dialog', { name: '実験の一覧から登録' })
+  const table = dialog.getByRole('table', { name: '推論パッケージがある実験' })
+  await expect(table).toBeVisible()
+  // 時刻の列は出さず, 時刻は実験の場所の下に出す
+  await expect(table.getByRole('columnheader', { name: '推論パッケージを作った時刻' })).toBeHidden()
+  await expect(table.getByText(/^推論パッケージを作った時刻: /).first()).toBeVisible()
+  // 表の幅はダイアログの中に収まる
+  const box = await dialog.boundingBox()
+  const tableBox = await table.boundingBox()
+  expect(tableBox!.x + tableBox!.width).toBeLessThanOrEqual(box!.x + box!.width)
+  // どの行の登録のボタンも, 横にはみ出さずダイアログの中にある
+  const buttons = table.getByRole('button', { name: /を(登録|承知の上で登録する)$/ })
+  expect(await buttons.count()).toBeGreaterThan(0)
+  for (const button of await buttons.all()) {
+    const place = await button.boundingBox()
+    expect(place!.x + place!.width).toBeLessThanOrEqual(box!.x + box!.width)
+  }
+  await buttons.first().scrollIntoViewIfNeeded()
+  await expect(buttons.first()).toBeInViewport()
 })
