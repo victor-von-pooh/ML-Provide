@@ -39,6 +39,9 @@ import { ExperimentsDialog } from './ExperimentsDialog'
 import { ReadyBundleDialog } from './ReadyBundleDialog'
 import { VerdictNote } from './VerdictNote'
 
+/** 進捗の次にすることが, 実験の一覧のダイアログを開く行き先 (/?add=experiments) を指すときの値 */
+const ADD_EXPERIMENTS_PATH = '/?add=experiments'
+
 /** 推論パッケージの行の, 種類とタスクとクラス */
 function bundleSummary(bundle: Bundle): string {
   const description = bundle.description
@@ -214,7 +217,13 @@ export function BundlesPage() {
     if (project === null) return
     if (fresh || (unregistered && firstTry(project))) tryRegister(project)
   }, [project, unregistered, fresh, tryRegister])
-  const skipped = autoRegister.data?.created === false ? autoRegister.data.reason : null
+  // 進捗の次にすることが実験の一覧のダイアログ (一覧の add=experiments) を指すとき (赤の実験しか
+  // 無いときなど) は, 自動の登録を呼ばない. 代わりに次にすることの理由を一覧の上に出す (赤の
+  // 実験しか無いことを知らずに登録へ進まないため)
+  const pointed =
+    progressState === 'none' && step?.path === ADD_EXPERIMENTS_PATH ? step.detail : null
+  const skipped =
+    (autoRegister.data?.created === false ? autoRegister.data.reason : null) ?? pointed
   // 場所で選んだ推論パッケージの元の実験の判定が赤か黄なら, 登録する前に判定を見せる (実験の一覧と
   // 同じ). 緑, 灰, 判定を読めない場合はそのまま登録する (判定は補助の情報のため).
   // 読む間は他のダイアログを開かせず, 結果は最後に選んだ場所の分だけを使う (mutate に渡した

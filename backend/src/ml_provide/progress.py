@@ -678,21 +678,26 @@ def progress_of(request: Request, problem_id: str) -> dict[str, Any]:
                 "ありません (学習・評価の段階で学習してください)。", "train"
             )
             return progress
-        # 実験の一覧と既製のモデルのダイアログはパスで開けないので, 押す
-        # ボタンの名前を理由に書き, 行き先は段階の頭
+        # 既製のモデルのダイアログはパスで開けないので, 押すボタンの名前を
+        # 理由に書き, 行き先は段階の頭. 実験の一覧のダイアログは一覧の URL
+        # の add で開く
         summary = ""
         if training and with_bundles:
             summary = (
                 "推論パッケージをまだ作っていません "
                 "(学習の結果から作るか、推論パッケージを登録してください)。"
             )
-            # 赤の実験しか無ければ, 判定を確かめてから選ぶことを伝える
-            # (登録するかはユーザーが決めるので誘いは消さない)
+            # 赤の実験しか無ければ, 判定を確かめてから選ぶことを伝え, 実験
+            # の一覧のダイアログを開く一覧を指す (登録するかはユーザーが
+            # 決めるので誘いは消さない. 段階の頭 (null) を指すと, ML-Studio
+            # のバーが推論の段階のどの画面でも「この画面で」と出すため).
             # 赤でない実験があれば, 開いたときに最も新しいものを登録して
             # その画面へ移る (行き先は登録するまで決まらないので段階の頭)
             chosen = auto_candidate(bundle_rows)
             if chosen is None:
-                step = next_step("実験の一覧から登録", ALL_BAD_DETAIL)
+                step = next_step(
+                    "実験の一覧から登録", ALL_BAD_DETAIL, ADD_EXPERIMENTS_PATH
+                )
             else:
                 label, action = predict_action({"path": chosen["path"]})
                 step = next_step(label, f"{AUTO_DETAIL}{action}")
@@ -1510,6 +1515,8 @@ def auto_register(request: Request, problem_id: str) -> dict[str, Any]:
         return outcome
     chosen = auto_candidate(rows)
     if chosen is None:
+        # 進捗が全て赤の行き先を指す前 (キャッシュが古い間) に呼ばれたときだけ
+        # 届く. 画面はこの理由を出し, 進捗を読み直すと行き先の文に替わる
         outcome["reason"] = ALL_BAD_DETAIL
         return outcome
     register_row(request, problem_id, chosen, outcome)
