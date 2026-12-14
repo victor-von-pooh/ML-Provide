@@ -185,7 +185,8 @@ export function ExperimentsDialog({
               <th scope="col" className="px-2 py-1 text-left font-normal">
                 問題と実験
               </th>
-              <th scope="col" className="px-2 py-1 text-left font-normal">
+              {/* 狭い幅では時刻を実験の場所の下に出し, 列を 2 つにする (「登録」をはみ出させないため) */}
+              <th scope="col" className="hidden px-2 py-1 text-left font-normal sm:table-cell">
                 推論パッケージを作った時刻
               </th>
               <th scope="col" className="px-2 py-1 text-right font-normal">
@@ -198,11 +199,14 @@ export function ExperimentsDialog({
               <tr key={row.path} className="border-b border-line last:border-0">
                 <th scope="row" className="px-2 py-2 text-left font-normal">
                   <span className="font-medium">{row.problem}</span>{' '}
-                  <span className="font-mono text-xs">{row.experiment}</span>
+                  <span className="break-all font-mono text-xs">{row.experiment}</span>
                   <span className="block break-all font-mono text-xs text-ink-3">{row.path}</span>
+                  <span className="block text-xs text-ink-2 sm:hidden">
+                    {`推論パッケージを作った時刻: ${formatTime(row.modified)}`}
+                  </span>
                   {!opened && <VerdictNote verdict={verdictOf(row)} />}
                 </th>
-                <td className="whitespace-nowrap px-2 py-2 text-ink-2">
+                <td className="hidden whitespace-nowrap px-2 py-2 text-ink-2 sm:table-cell">
                   {formatTime(row.modified)}
                 </td>
                 <td className="whitespace-nowrap px-2 py-2 text-right">
