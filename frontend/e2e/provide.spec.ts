@@ -1060,7 +1060,7 @@ test('バージョン 2 の撮影と点群のデータセットは選ぶ点の�
   await dialog.getByLabel(/^データセット/).fill(path.join(root, 'clouds'))
   await dialog.getByLabel(/^実験のフォルダ/).fill(path.join(root, 'runs', 'cloud'))
   await expect(dialog.getByRole('note', { name: 'バージョン 2 のデータセット' })).toContainText(
-    'capture (撮影, 入力)',
+    'capture (多視点の撮影, 入力)',
   )
 
   // 選ぶ点の数が無いと作れない

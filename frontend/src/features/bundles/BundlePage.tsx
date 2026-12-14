@@ -79,10 +79,9 @@ import {
   tauOf,
 } from '../../lib/demand'
 import { formatNumber, formatValue } from '../../lib/format'
-import { kindName, metricName, taskName } from '../../lib/labels'
+import { entryName, kindName, metricName, taskName } from '../../lib/labels'
 import { fromDecisionForm, toDecisionForm, type DecisionForm } from '../../lib/decision'
 import {
-  ENTRY_KIND_LABELS,
   FORM_LABELS,
   isColumnOutput,
   optionsText,
@@ -140,8 +139,8 @@ function ItemsRows({ items }: { items: NonNullable<Description['items']> }) {
     <>
       <Row label="データ">バージョン 2 のデータセット (ファイルの組)</Row>
       <Row label="1 件の扱い">
-        <span className="font-mono text-xs">{items.input}</span> ({ENTRY_KIND_LABELS[kind] ?? kind})
-        → {PREPARE_LABELS[items.prepare] ?? items.prepare}
+        <span className="font-mono text-xs">{items.input}</span> ({entryName(kind)}) →{' '}
+        {PREPARE_LABELS[items.prepare] ?? items.prepare}
         {options.length > 0 && (
           <span className="font-mono text-xs">
             {' '}

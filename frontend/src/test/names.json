@@ -45,5 +45,18 @@
     "audio": "音声",
     "trajectory": "記録した軌跡",
     "reactions": "反応の表"
+  },
+  "entries": {
+    "image": "画像",
+    "mask": "領域",
+    "point_cloud": "点群",
+    "capture": "多視点の撮影",
+    "boxes": "物の箱",
+    "vector": "ベクトル",
+    "row": "表の 1 行",
+    "text": "文",
+    "value": "数の値",
+    "class": "種類の値",
+    "id": "ID"
   }
 }

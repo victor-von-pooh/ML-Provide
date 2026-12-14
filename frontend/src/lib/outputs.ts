@@ -176,14 +176,6 @@ export function maskNames(description: Description | null | undefined): Record<n
   return names
 }
 
-/** バージョン 2 のデータセットの項目の種類の名前 */
-export const ENTRY_KIND_LABELS: Record<string, string> = {
-  image: '画像',
-  mask: '領域',
-  capture: '撮影',
-  point_cloud: '点群',
-}
-
 /** 1 件の扱い方の文 (ML-Inference の items.prepare) */
 export const PREPARE_LABELS: Record<string, string> = {
   image: '画素を 0 から 1 にする',
