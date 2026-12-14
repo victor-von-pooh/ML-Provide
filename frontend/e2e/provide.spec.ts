@@ -593,7 +593,7 @@ test('バージョン 3 のベクトルの推論パッケージは最初の値�
   let laterId = ''
   try {
     await page.goto(`/bundles/${id}`)
-    await expect(page.getByText('まとめる', { exact: true })).toBeVisible()
+    await expect(page.getByText('クラスタリング', { exact: true })).toBeVisible()
     await page.getByLabel(/推論するデータ/).fill(path.join(root, 'new.csv'))
     await page.getByRole('button', { name: '推論する' }).click()
     // 結果の内訳, 表, 種類のカードは「詳しく」の中

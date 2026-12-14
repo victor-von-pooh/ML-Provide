@@ -8,11 +8,10 @@ import {
   originNote,
   outputDetails,
   placeText,
-  ROLE_LABELS,
   tableColumnText,
   optionsText,
 } from '../../lib/outputs'
-import { targetKindName } from '../../lib/labels'
+import { roleName, targetKindName } from '../../lib/labels'
 
 /** 説明の 1 行 */
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
@@ -72,7 +71,7 @@ export function OutputView({
   return (
     <dl className="text-sm">
       <Row label="推論パッケージのバージョン">{description.format_version ?? '-'}</Row>
-      <Row label="役割">{ROLE_LABELS[description.role ?? 'predict'] ?? description.role}</Row>
+      <Row label="役割">{roleName(description.role ?? 'predict')}</Row>
       <Row label="出力の形">
         {form ? (FORM_LABELS[form] ?? form) : '-'}
         {details.length > 0 && <span className="text-ink-2"> ({details.join('。')})</span>}

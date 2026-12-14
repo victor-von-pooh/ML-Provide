@@ -13,7 +13,8 @@ import {
   type OutputForm,
   type ProcedureForm,
 } from '../../lib/bundleForm'
-import { FORM_LABELS, ROLE_LABELS } from '../../lib/outputs'
+import { getNames, roleName } from '../../lib/labels'
+import { FORM_LABELS } from '../../lib/outputs'
 
 const field = 'h-8 rounded-lg border border-line bg-surface px-2 text-sm'
 
@@ -176,8 +177,8 @@ export function OutputFields({
           onChange={(event) => onRole(event.target.value)}
           className={`${field} w-full`}
         >
-          <option value="">{noData ? '作る (既定)' : '予測する (既定)'}</option>
-          {Object.entries(ROLE_LABELS)
+          <option value="">{`${roleName(noData ? 'generate' : 'predict')} (既定)`}</option>
+          {Object.entries(getNames().roles)
             .filter(([value]) => value !== (noData ? 'generate' : 'predict'))
             .map(([value, label]) => (
               <option key={value} value={value}>

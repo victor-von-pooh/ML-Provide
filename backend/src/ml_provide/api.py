@@ -532,8 +532,9 @@ def get_names() -> dict[str, dict[str, str]]:
     """
     画面に出す名前の表を返す関数
 
-    名前は値を決めているライブラリが持つ (タスクと指標は ML-Quest, データの
-    種類と項目の種類は ML-EDA). 画面は名前の表を持たず, ここから読む
+    名前は値を決めているライブラリが持つ (タスク, 指標, 役割は ML-Quest,
+    データの種類と項目の種類は ML-EDA). 画面は名前の表を持たず, ここから
+    読む
 
     Parameters
     ----------
@@ -543,13 +544,14 @@ def get_names() -> dict[str, dict[str, str]]:
     ----------
     names: dict[str, dict[str, str]]
         tasks (タスク), metrics (指標), kinds (データの種類), entries (項目の
-        種類) ごとの, キーから名前への辞書
+        種類), roles (役割) ごとの, キーから名前への辞書
     """
     names = {
         "tasks": dict(ml_quest.TASK_NAMES),
         "metrics": dict(ml_quest.METRIC_NAMES),
         "kinds": dict(ml_eda.KIND_NAMES),
         "entries": dict(ml_eda.ENTRY_KIND_NAMES),
+        "roles": dict(ml_quest.ROLE_NAMES),
     }
 
     return names

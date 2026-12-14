@@ -8,15 +8,6 @@ import type {
 } from '../api/types'
 import { formatValue } from './format'
 
-/** 役割の日本語の名前 (ML-Quest と同じ言葉) */
-export const ROLE_LABELS: Record<string, string> = {
-  predict: '予測する',
-  generate: '作る',
-  rank: '並べる',
-  group: 'まとめる',
-  effect: '効果を見積もる',
-}
-
 /** 出力の形の日本語の名前 */
 export const FORM_LABELS: Record<string, string> = {
   class: 'クラス',

@@ -1,8 +1,8 @@
 /**
  * 画面に出す名前 (バックエンドの `/api/names` が返す表)
  *
- * 表はタスク, 指標, データの種類, 項目の種類の 4 つ. 名前は値を決めているライブラリが持つ.
- * タスクと指標は ML-Quest, データの種類と項目の種類は ML-EDA が持つ.
+ * 名前は値を決めているライブラリが持つ. タスク, 指標, 役割は ML-Quest, データの種類と
+ * 項目の種類は ML-EDA が持つ.
  * 画面は名前の表を持たず, 起動のときに 1 回読んだ表から引く.
  * 読み込む前と, 表に無いキーは, キーをそのまま出す
  */
@@ -15,10 +15,12 @@ export interface Names {
   kinds: Record<string, string>
   /** 項目の種類の名前 (キーはバージョン 2 のデータセットの entries の kind) */
   entries: Record<string, string>
+  /** 役割の名前 (キーは推論パッケージの role. 並びは選択肢の並び) */
+  roles: Record<string, string>
 }
 
 /** 読み込む前の空の表 */
-const EMPTY: Names = { tasks: {}, metrics: {}, kinds: {}, entries: {} }
+const EMPTY: Names = { tasks: {}, metrics: {}, kinds: {}, entries: {}, roles: {} }
 
 let current: Names = EMPTY
 const listeners = new Set<() => void>()
@@ -35,6 +37,7 @@ export function setNames(next: Partial<Record<keyof Names, unknown>>): void {
     metrics: isTable(next.metrics) ? next.metrics : {},
     kinds: isTable(next.kinds) ? next.kinds : {},
     entries: isTable(next.entries) ? next.entries : {},
+    roles: isTable(next.roles) ? next.roles : {},
   }
   for (const listener of listeners) listener()
 }
@@ -65,6 +68,11 @@ export function taskName(task: string): string {
 /** 指標の名前 */
 export function metricName(metric: string): string {
   return lookup(current.metrics, metric)
+}
+
+/** 役割の名前 (推論パッケージの role) */
+export function roleName(role: string): string {
+  return lookup(current.roles, role)
 }
 
 /** 推論パッケージの種類のうち, タスクと同じ名前のもの (タスクの名前で出す) */

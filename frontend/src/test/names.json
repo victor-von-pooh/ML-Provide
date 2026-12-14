@@ -58,5 +58,12 @@
     "value": "数の値",
     "class": "種類の値",
     "id": "ID"
+  },
+  "roles": {
+    "predict": "予測する",
+    "generate": "作る",
+    "rank": "ランキング",
+    "group": "クラスタリング",
+    "effect": "効果を見積もる"
   }
 }
