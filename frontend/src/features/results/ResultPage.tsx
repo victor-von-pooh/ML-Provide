@@ -1542,7 +1542,10 @@ export function ResultPage() {
   const premise = decideKind
     ? {
         tiles: kindPremiseTiles(data.decision),
-        onTry: bundleAlive ? () => navigate(`/bundles/${data.bundle_id}`) : undefined,
+        // 判断の欄は推論パッケージの画面の ② 調整する欄にあるので, 開いて移る
+        onTry: bundleAlive
+          ? () => navigate(`/bundles/${data.bundle_id}`, { state: { open: 'adjust' } })
+          : undefined,
         idle: uplift
           ? 'まだ決めていない。配る数の上限を書いて推論すると、配る相手を選ぶ。'
           : priced
@@ -1621,7 +1624,7 @@ export function ResultPage() {
       {weak && <ReasonsBody points={shownReasons} criteria={criteria} note={reasonsNote} />}
     </ConclusionCard>
   )
-  // 狭い幅では, 差が小さい列の 1 行を結論のカードの次にも出す (補足の欄がページの一番下に回るため)
+  // 差が小さい列の 1 行は, 幅によらず結論のカードの次にも出す (補足の欄は ③ 詳しく見る欄にたたむため)
   const conclusionBlock = conclusionCard && (
     <>
       {conclusionCard}

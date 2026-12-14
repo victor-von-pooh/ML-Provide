@@ -798,6 +798,8 @@ function PredictCard({
   linked,
   preferSplit = false,
   adjustTop,
+  adjustNote,
+  adjustOpen = false,
 }: {
   bundle: Bundle
   description: Description
@@ -806,6 +808,10 @@ function PredictCard({
   preferSplit?: boolean
   /** ② 調整する欄の頭に置くもの (問題のカード) */
   adjustTop?: ReactNode
+  /** ② 調整する欄のたたんだ行の要約に足す文 (問題との食い違いの件数など) */
+  adjustNote?: string | null
+  /** ② 調整する欄を開いて始めるか (結果の画面の「前提を直す」から来たとき) */
+  adjustOpen?: boolean
 }) {
   const short = useShortPath()
   const api = useApi()
@@ -919,7 +925,10 @@ function PredictCard({
   const reads = readable && mode === 'file'
   // 目的の列の過去の値を使う回帰と予測の推論パッケージは, 何期も先まで予測できる
   const canForecast = column && !!description.forecastable
-  const [ahead, setAhead] = useState(false)
+  // 問題が何期も先を答えるなら, 何期も先まで予測するのが既定 (② をたたんだまま推論しても,
+  // 問題の答える期まで予測するため)
+  const aheadDefault = canForecast && (linked?.horizon ?? 0) > 1
+  const [ahead, setAhead] = useState(aheadDefault)
   // 推論の結論を扱わない役割の問題の設定は, 推論パッケージの既定値のまま
   const defaults =
     linked && linked.handled
@@ -948,6 +957,7 @@ function PredictCard({
     setShortage(String(orderDefaults?.shortage_cost ?? demand?.shortage_cost ?? ''))
     setHolding(String(orderDefaults?.holding_cost ?? demand?.holding_cost ?? ''))
     setMaxOrder(String(orderDefaults?.max_order ?? demand?.max_order ?? ''))
+    setAhead(aheadDefault)
   }
   const { decision, problems: decisionProblems } = fromDecisionForm(
     decisionForm,
@@ -1099,7 +1109,7 @@ function PredictCard({
   const decisionShown = column && !readyModel && !multi
   // ② 調整する欄で既定から変えた項目の数 (たたんだ行に出す)
   const changed = [
-    canForecast && mode === 'file' && ahead,
+    canForecast && mode === 'file' && ahead !== aheadDefault,
     rulesShown && JSON.stringify(form) !== JSON.stringify(toForm(defaults.conclusion)),
     decisionShown &&
       JSON.stringify(decisionForm) !== JSON.stringify(toDecisionForm(defaults.decision)),
@@ -1574,10 +1584,7 @@ function PredictCard({
               variant="primary"
               icon={Play}
               disabled={!ready || predict.isPending}
-              aria-describedby={describedBy(
-                ...problemIds('predict', formProblems),
-                adjustProblems.length > 0 && 'predict-adjust-problem',
-              )}
+              aria-describedby={describedBy(adjustProblems.length > 0 && 'predict-adjust-problem')}
             >
               {predict.isPending ? '推論しています…' : '推論する'}
             </Button>
@@ -1589,7 +1596,13 @@ function PredictCard({
           )}
         </form>
       </Card>
-      <Fold title="調整する" summary={changed > 0 ? `${changed} 項目を変えた` : '既定のまま'}>
+      <Fold
+        title="調整する"
+        summary={[changed > 0 ? `${changed} 項目を変えた` : '既定のまま', adjustNote]
+          .filter(Boolean)
+          .join('、')}
+        defaultOpen={adjustOpen}
+      >
         <div className="flex flex-col gap-4">
           {adjustTop}
           {canForecast && mode === 'file' && (
@@ -1984,12 +1997,16 @@ export function BundlePage() {
     problemName?: string | null
     registered?: boolean
     autoRegistered?: boolean
+    /** 開いて始める欄 (結果の画面の「前提を直す」から来たときは ② 調整する欄) */
+    open?: 'adjust'
   } | null
   const problemNote = arrival?.problemNote
   // 実験の一覧から登録したときにつないだ問題 (登録した直後だけ)
   const problemLinked = arrival?.problemLinked === true
   // ML-Studio から開いたときに自動で登録した直後か (推論するデータの既定をテスト用の分割にする)
   const autoRegistered = arrival?.autoRegistered === true
+  // 結果の画面の「前提を直す」から来たか (判断の欄のある ② 調整する欄を開いて始める)
+  const adjustOpen = arrival?.open === 'adjust'
   const problem = useQuery({
     queryKey: ['bundle-problem', id, project],
     queryFn: () => api.bundleProblem(id, project),
@@ -2015,13 +2032,22 @@ export function BundlePage() {
   }
   const data = bundle.data
   // 問題のカードは ② 調整する欄の頭に置く (つなぐと推論の既定が変わるが, つながなくても推論できるため)
-  const problemCard = !noProblem && problem.data && data.description && (
+  // 問題の欄. 問題のファイルを読めないときはエラーなので ① 決める欄に出し, それ以外は ② 調整する欄の
+  // 頭に置く (つなぐと推論の既定が変わるが, つながなくても推論できるため)
+  const problemState = !noProblem ? problem.data : undefined
+  const problemBroken =
+    !!problemState && !problemState.linked && !!problemState.path && !!problemState.error
+  const problemView = problemState && data.description && (
     <ProblemCard
       bundleId={data.id}
-      state={problem.data}
+      state={problemState}
       readyModel={data.description.kind === 'ready'}
     />
   )
+  const problemCard = problemBroken ? null : problemView
+  // 推論パッケージとの食い違いの件数 (② のたたんだ行に出す)
+  const issueCount = problemState?.linked?.issues.length ?? 0
+  const adjustNote = issueCount > 0 ? `食い違い ${issueCount} 件` : null
   return (
     <>
       <PageHeader
@@ -2125,6 +2151,7 @@ export function BundlePage() {
               </p>
             </ErrorBox>
           )}
+          {problemBroken && problemView}
           {/* 問題の設定を読み終えてから, その値を既定にして出す. ② 調整する欄は推論の欄の中で置く
               (推論の欄の選択肢を持つため). 並べるとき (検索, ランキング) は問題のカードだけを置く */}
           {data.description.search ? (
@@ -2136,7 +2163,7 @@ export function BundlePage() {
                   linked={noProblem ? null : (problem.data?.linked ?? null)}
                 />
                 {problemCard && (
-                  <Fold title="調整する" summary="既定のまま">
+                  <Fold title="調整する" summary={adjustNote ?? '既定のまま'}>
                     {problemCard}
                   </Fold>
                 )}
@@ -2146,7 +2173,7 @@ export function BundlePage() {
             <>
               <RankPredictCard bundle={data} rank={data.description.rank} />
               {problemCard && (
-                <Fold title="調整する" summary="既定のまま">
+                <Fold title="調整する" summary={adjustNote ?? '既定のまま'}>
                   {problemCard}
                 </Fold>
               )}
@@ -2159,6 +2186,8 @@ export function BundlePage() {
                 linked={noProblem ? null : (problem.data?.linked ?? null)}
                 preferSplit={autoRegistered}
                 adjustTop={problemCard}
+                adjustNote={adjustNote}
+                adjustOpen={adjustOpen}
               />
             )
           )}
