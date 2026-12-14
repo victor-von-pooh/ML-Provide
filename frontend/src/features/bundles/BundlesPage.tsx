@@ -39,7 +39,7 @@ import { ExperimentsDialog } from './ExperimentsDialog'
 import { ReadyBundleDialog } from './ReadyBundleDialog'
 import { VerdictNote } from './VerdictNote'
 
-/** 進捗の次にすることが, 実験の一覧のダイアログを開く一覧を指すときの行き先 */
+/** 進捗の次にすることが, 実験の一覧のダイアログを開く行き先 (/?add=experiments) を指すときの値 */
 const ADD_EXPERIMENTS_PATH = '/?add=experiments'
 
 /** 推論パッケージの行の, 種類とタスクとクラス */
@@ -217,9 +217,9 @@ export function BundlesPage() {
     if (project === null) return
     if (fresh || (unregistered && firstTry(project))) tryRegister(project)
   }, [project, unregistered, fresh, tryRegister])
-  // 自動で登録できず, 進捗の次にすることが実験の一覧のダイアログ (一覧の add=experiments) を
-  // 指すとき (赤の実験しか無いときなど) は, 自動の登録を呼ばないので, 次にすることの理由を
-  // 一覧の上に出す (赤の実験しか無いことを知らずに登録へ進まないため)
+  // 進捗の次にすることが実験の一覧のダイアログ (一覧の add=experiments) を指すとき (赤の実験しか
+  // 無いときなど) は, 自動の登録を呼ばない. 代わりに次にすることの理由を一覧の上に出す (赤の
+  // 実験しか無いことを知らずに登録へ進まないため)
   const pointed =
     progressState === 'none' && step?.path === ADD_EXPERIMENTS_PATH ? step.detail : null
   const skipped =

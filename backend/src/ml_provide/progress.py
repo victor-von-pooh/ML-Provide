@@ -1515,6 +1515,8 @@ def auto_register(request: Request, problem_id: str) -> dict[str, Any]:
         return outcome
     chosen = auto_candidate(rows)
     if chosen is None:
+        # 進捗が全て赤の行き先を指す前 (キャッシュが古い間) に呼ばれたときだけ
+        # 届く. 画面はこの理由を出し, 進捗を読み直すと行き先の文に替わる
         outcome["reason"] = ALL_BAD_DETAIL
         return outcome
     register_row(request, problem_id, chosen, outcome)
