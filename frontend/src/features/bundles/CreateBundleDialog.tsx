@@ -20,15 +20,10 @@ import {
   type OutputForm,
   type ProcedureForm,
 } from '../../lib/bundleForm'
-import {
-  ENTRY_KIND_LABELS,
-  FORM_LABELS,
-  ORIGIN_LABELS,
-  ROLE_LABELS,
-  stepsText,
-} from '../../lib/outputs'
+import { FORM_LABELS, ORIGIN_LABELS, ROLE_LABELS, stepsText } from '../../lib/outputs'
 import { chosenProblem } from '../../lib/bundleScope'
 import { formatTime } from '../../lib/format'
+import { entryName } from '../../lib/labels'
 import { problemIds } from '../../lib/problems'
 import { readDraft, useDraftWriter } from '../../lib/draft'
 import { useStage } from '../../lib/stage'
@@ -76,7 +71,7 @@ function ItemsSummary({ described }: { described: DatasetDescription }) {
         {(described.entries ?? [])
           .map(
             (entry) =>
-              `${entry.name} (${ENTRY_KIND_LABELS[entry.kind] ?? entry.kind}, ${
+              `${entry.name} (${entryName(entry.kind)}, ${
                 entry.role === 'input' ? '入力' : entry.role === 'target' ? '正解' : entry.role
               })`,
           )
@@ -628,7 +623,7 @@ function CreateBundleForm({
                 >
                   {itemInputs.map((entry) => (
                     <option key={entry.name} value={entry.name}>
-                      {entry.name} ({ENTRY_KIND_LABELS[entry.kind] ?? entry.kind})
+                      {entry.name} ({entryName(entry.kind)})
                     </option>
                   ))}
                 </select>

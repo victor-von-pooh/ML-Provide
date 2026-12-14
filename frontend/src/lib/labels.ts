@@ -1,9 +1,10 @@
 /**
- * 画面に出すタスク, 指標, データの種類の名前 (バックエンドの `/api/names` が返す表)
+ * 画面に出す名前 (バックエンドの `/api/names` が返す表)
  *
- * 名前は値を決めているライブラリが持つ (タスクと指標は ML-Quest, データの種類は ML-EDA). 画面は
- * 名前の表を持たず, 起動のときに 1 回読んだ表から引く. 読み込む前と, 表に無いキーは, キーを
- * そのまま出す
+ * 表はタスク, 指標, データの種類, 項目の種類の 4 つ. 名前は値を決めているライブラリが持つ.
+ * タスクと指標は ML-Quest, データの種類と項目の種類は ML-EDA が持つ.
+ * 画面は名前の表を持たず, 起動のときに 1 回読んだ表から引く.
+ * 読み込む前と, 表に無いキーは, キーをそのまま出す
  */
 export interface Names {
   /** タスクの名前 (キーは推論パッケージの task と, タスクと同じ名前の種類) */
@@ -12,10 +13,12 @@ export interface Names {
   metrics: Record<string, string>
   /** データの種類の名前 (キーは推論パッケージの kind) */
   kinds: Record<string, string>
+  /** 項目の種類の名前 (キーはバージョン 2 のデータセットの entries の kind) */
+  entries: Record<string, string>
 }
 
 /** 読み込む前の空の表 */
-const EMPTY: Names = { tasks: {}, metrics: {}, kinds: {} }
+const EMPTY: Names = { tasks: {}, metrics: {}, kinds: {}, entries: {} }
 
 let current: Names = EMPTY
 const listeners = new Set<() => void>()
@@ -31,6 +34,7 @@ export function setNames(next: Partial<Record<keyof Names, unknown>>): void {
     tasks: isTable(next.tasks) ? next.tasks : {},
     metrics: isTable(next.metrics) ? next.metrics : {},
     kinds: isTable(next.kinds) ? next.kinds : {},
+    entries: isTable(next.entries) ? next.entries : {},
   }
   for (const listener of listeners) listener()
 }
@@ -87,4 +91,26 @@ export function kindName(kind: string): string {
   if (TASK_KINDS.has(kind)) return taskName(kind)
   if (Object.hasOwn(BUNDLE_KINDS, kind)) return BUNDLE_KINDS[kind]!
   return lookup(current.kinds, kind)
+}
+
+/** 項目の種類の名前 (バージョン 2 のデータセットの entries の kind) */
+export function entryName(kind: string): string {
+  return lookup(current.entries, kind)
+}
+
+/**
+ * ML-Inference にしかない正解の種類 (項目の種類に無いもの) の名前
+ *
+ * 列を予測する推論パッケージの正解 `column` だけ. ML-Inference が名前を返すようになるまで,
+ * このアプリが持つ
+ */
+const TARGET_ONLY_KINDS: Readonly<Record<string, string>> = {
+  column: '表の列',
+}
+
+/** 推論パッケージの正解の種類の名前 (項目の種類の名前を先に引き, 無ければ ML-Inference だけの種類) */
+export function targetKindName(kind: string): string {
+  if (Object.hasOwn(current.entries, kind)) return current.entries[kind]!
+  if (Object.hasOwn(TARGET_ONLY_KINDS, kind)) return TARGET_ONLY_KINDS[kind]!
+  return kind
 }

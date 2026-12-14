@@ -1,7 +1,16 @@
 import { afterEach, expect, test } from 'vitest'
 
 import names from '../test/names.json'
-import { getNames, kindName, metricName, setNames, subscribeNames, taskName } from './labels'
+import {
+  entryName,
+  getNames,
+  kindName,
+  metricName,
+  setNames,
+  subscribeNames,
+  targetKindName,
+  taskName,
+} from './labels'
 
 afterEach(() => {
   setNames(names)
@@ -13,6 +22,25 @@ test('読んだ表から名前を引き, 表に無いキーはそのまま出す
   expect(metricName('my_metric')).toBe('my_metric')
   // toString など Object が持つプロパティ名は, キーのまま返す
   expect(taskName('toString')).toBe('toString')
+})
+
+test('項目の種類は ML-EDA の名前で出し, 表に無い種類は値のまま出す', () => {
+  expect(entryName('capture')).toBe('多視点の撮影')
+  expect(entryName('point_cloud')).toBe('点群')
+  expect(entryName('my_kind')).toBe('my_kind')
+  setNames({})
+  expect(entryName('capture')).toBe('capture')
+})
+
+test('正解の種類は項目の種類の名前で出し, ML-Inference だけの column は表の列と出す', () => {
+  expect(targetKindName('mask')).toBe('領域')
+  expect(targetKindName('vector')).toBe('ベクトル')
+  expect(targetKindName('column')).toBe('表の列')
+  expect(targetKindName('my_kind')).toBe('my_kind')
+  expect(targetKindName('toString')).toBe('toString')
+  setNames({})
+  expect(targetKindName('mask')).toBe('mask')
+  expect(targetKindName('column')).toBe('表の列')
 })
 
 test('推論パッケージの種類は, タスクと同じ名前のものをタスクの名前で出す', () => {

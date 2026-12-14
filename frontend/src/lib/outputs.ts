@@ -35,16 +35,6 @@ export const FORM_LABELS: Record<string, string> = {
 /** 列の出力の形 (結論の決め方と意思決定を使える) */
 export const COLUMN_FORMS = new Set(['class', 'value', 'distribution'])
 
-/** 正解の種類の日本語の名前 */
-export const TARGET_KIND_LABELS: Record<string, string> = {
-  column: '表の列',
-  mask: '領域',
-  point_cloud: '点群',
-  image: '画像',
-  text: '文',
-  vector: 'ベクトル',
-}
-
 /** 正解の出どころの日本語の名前 */
 export const ORIGIN_LABELS: Record<string, string> = {
   process: '今の処理の出力',
@@ -174,14 +164,6 @@ export function maskNames(description: Description | null | undefined): Record<n
     names[values?.[i] ?? i] = name
   })
   return names
-}
-
-/** バージョン 2 のデータセットの項目の種類の名前 */
-export const ENTRY_KIND_LABELS: Record<string, string> = {
-  image: '画像',
-  mask: '領域',
-  capture: '撮影',
-  point_cloud: '点群',
 }
 
 /** 1 件の扱い方の文 (ML-Inference の items.prepare) */
