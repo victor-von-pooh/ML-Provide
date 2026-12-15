@@ -308,7 +308,7 @@ export function InputFields({
                   {label}
                 </option>
               ))}
-              {/* 雑音だけに切り替える前の出どころも, 選んでいる値として見せる (問題として知らせる) */}
+              {/* 雑音だけに切り替える前の出どころも, 選んでいる値として見せる (問題として通知する) */}
               {!sources.some(([value]) => value === row.source) && (
                 <option value={row.source}>
                   {SOURCE_LABELS[row.source] ?? row.source} (この推論パッケージでは使えない)

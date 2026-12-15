@@ -137,7 +137,7 @@ export function BundlesPage() {
       // 段をつなぐ画面は開いたときの値で段の既定を決めるので, 前の値を残さない
       client.removeQueries({ queryKey: ['chain'] })
       onProgressChange()
-      // ML-Studio で選んだ問題につないだ (つなげなかった理由は problem_note) ことは, 推論パッケージの画面で知らせる
+      // ML-Studio で選んだ問題につないだ (つなげなかった理由は problem_note) ことは, 推論パッケージの画面で通知する
       const note = bundle.problem_note
       navigate(
         `/bundles/${bundle.id}`,
@@ -262,7 +262,7 @@ export function BundlesPage() {
     client.invalidateQueries({ queryKey: ['bundles'] })
     client.invalidateQueries({ queryKey: ['progress'] })
     onProgressChange()
-    // 作るときに問題をつなげなかった理由は, 推論パッケージの画面で知らせる
+    // 作るときに問題をつなげなかった理由は, 推論パッケージの画面で通知する
     navigate(`/bundles/${bundle.id}`, {
       state: bundle.problem_note ? { problemNote: bundle.problem_note } : null,
     })

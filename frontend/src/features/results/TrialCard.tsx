@@ -216,7 +216,7 @@ export function TrialCard({
       )
     }, WAIT)
   }
-  // 動かした項目だけを問題の意思決定に書く (型が違えば書き換えずに知らせる)
+  // 動かした項目だけを問題の意思決定に書く (型が違えば書き換えずに通知する)
   const reflect = async () => {
     if (!problemId) return
     setReflecting(true)

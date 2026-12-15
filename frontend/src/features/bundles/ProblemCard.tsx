@@ -42,7 +42,7 @@ export function ProblemCard({
       client.invalidateQueries({ queryKey: ['bundles'] })
       client.invalidateQueries({ queryKey: ['progress'] })
       // 保存場所の別の問題をつないだら, ML-Studio での選択をそれにする (同じ識別子と,
-      // 保存場所の外の問題では知らせない)
+      // 保存場所の外の問題では通知しない)
       if (next.problem_id !== null && next.problem_id !== project) {
         onProjectChange(next.problem_id)
       }

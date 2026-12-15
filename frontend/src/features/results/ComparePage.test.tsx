@@ -200,7 +200,7 @@ describe('段をつないだ結果どうしの比べの画面', () => {
     expect(screen.getByRole('link', { name: hint })).toBeInTheDocument()
   })
 
-  it('目的変数の作り方が違えば、損を同じ物差しで並べられないと知らせ、比べる相手との差を出す', async () => {
+  it('目的変数の作り方が違えば、損を同じ物差しで並べられないと通知し、比べる相手との差を出す', async () => {
     const withLoss = (
       result: Result,
       loss: { actual: number; always: number; never: number },

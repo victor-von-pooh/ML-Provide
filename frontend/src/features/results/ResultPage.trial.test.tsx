@@ -305,7 +305,7 @@ describe('前提を変えて試す', () => {
     ).toBeVisible()
   })
 
-  it('問題の意思決定の型が違えば書き換えずに知らせる', async () => {
+  it('問題の意思決定の型が違えば書き換えずに通知する', async () => {
     linked()
     problemDecision.mockResolvedValue({
       questions: [{ id: 'action.decision', value: { type: 'triage', miss_cost: 9 } }],
