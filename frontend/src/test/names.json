@@ -80,6 +80,14 @@
     "cluster": "グループ",
     "effect": "行動ごとの差"
   },
+  "guards": {
+    "ok": "通過",
+    "clipped": "範囲内に補正",
+    "fallback": "決めた行動に切り替え",
+    "stop": "停止",
+    "handover": "元の制御に戻す",
+    "missing": "記録なし"
+  },
   "origins": {
     "process": "今ある処理の出力",
     "annotation": "人が付けた",

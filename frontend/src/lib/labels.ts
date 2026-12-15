@@ -2,7 +2,7 @@
  * 画面に出す名前 (バックエンドの `/api/names` が返す表)
  *
  * 名前は値を決めているライブラリが持つ. タスク, 指標, 役割は ML-Quest, データの種類と
- * 項目の種類, 正解の出どころは ML-EDA, 推論パッケージの出力の形は ML-Inference が持つ.
+ * 項目の種類, 正解の出どころ, 安全上の制約の結果は ML-EDA, 推論パッケージの出力の形は ML-Inference が持つ.
  * 画面は名前の表を持たず, 起動のときに 1 回読んだ表から引く.
  * 読み込む前と, 表に無いキーは, キーをそのまま出す
  */
@@ -19,6 +19,8 @@ export interface Names {
   roles: Record<string, string>
   /** 出力の形の名前 (キーは推論パッケージの output.form. 並びは選択肢の並び) */
   forms: Record<string, string>
+  /** 安全上の制約の結果の名前 (キーは方策の推論の 1 回ごとの status) */
+  guards: Record<string, string>
   /** 正解の出どころの名前 (キーは target.origin.type と task.yaml の出どころ) */
   origins: Record<string, string>
 }
@@ -31,6 +33,7 @@ const EMPTY: Names = {
   entries: {},
   roles: {},
   forms: {},
+  guards: {},
   origins: {},
 }
 
@@ -51,6 +54,7 @@ export function setNames(next: Partial<Record<keyof Names, unknown>>): void {
     entries: isTable(next.entries) ? next.entries : {},
     roles: isTable(next.roles) ? next.roles : {},
     forms: isTable(next.forms) ? next.forms : {},
+    guards: isTable(next.guards) ? next.guards : {},
     origins: isTable(next.origins) ? next.origins : {},
   }
   for (const listener of listeners) listener()
@@ -97,6 +101,11 @@ export function formName(form: string): string {
 /** 正解の出どころの名前 */
 export function originName(value: string): string {
   return lookup(current.origins, value)
+}
+
+/** 安全上の制約の結果の名前 */
+export function guardName(value: string): string {
+  return lookup(current.guards, value)
 }
 
 /** 推論パッケージの種類のうち, タスクと同じ名前のもの (タスクの名前で出す) */

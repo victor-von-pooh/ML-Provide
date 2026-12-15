@@ -13,8 +13,8 @@ import {
   parseObservation,
   spaceLabel,
   spaceSize,
-  STATUS_LABELS,
 } from '../../lib/policy'
+import { guardName } from '../../lib/labels'
 import { useStage } from '../../lib/stage'
 import { BatchCard } from './PolicyResults'
 import { useShortPath } from '../../lib/useShortPath'
@@ -116,7 +116,7 @@ function ActCard({ id, spec }: { id: string; spec: PolicySpec }) {
           <p>
             <span className="text-ink-3">安全上の制約 </span>
             <span className={result.status === 'ok' ? '' : 'font-medium text-warning-text'}>
-              {STATUS_LABELS[result.status] ?? result.status}
+              {guardName(result.status)}
             </span>
           </p>
           {result.reasons.length > 0 && (

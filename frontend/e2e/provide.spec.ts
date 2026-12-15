@@ -1617,7 +1617,7 @@ test('雛形の学習が実験の中に書き出した方策パッケージを, 
   await page.getByRole('button', { name: 'まとめて決める' }).click()
   const bars = page.getByRole('list', { name: '安全上の制約の結果ごとの件数' })
   await expect(bars).toContainText('通過1 件', { timeout: 30_000 })
-  await expect(bars).toContainText('元の制御に引き渡し1 件')
+  await expect(bars).toContainText('元の制御に戻す1 件')
   await page.goto('/results')
   await page
     .locator('section', { has: page.getByRole('heading', { name: '方策の結果' }) })
@@ -1626,7 +1626,7 @@ test('雛形の学習が実験の中に書き出した方策パッケージを, 
     .click()
   await expect(
     page.getByRole('table', { name: '観測ごとの行動と安全上の制約の結果の表' }),
-  ).toContainText('元の制御に引き渡し')
+  ).toContainText('元の制御に戻す')
 
   // 一覧では登録済みと出る
   await page.goto('/policies')
