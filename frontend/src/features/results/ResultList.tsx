@@ -106,6 +106,12 @@ export function ResultList({
                       />
                     </span>
                   )}
+                  {/* 何を上回ったかの見出し (結果の画面の結論のカードと同じ) */}
+                  {result.brief?.title && (
+                    <span data-verdict-title className="text-xs font-medium text-ink">
+                      {result.brief.title}
+                    </span>
+                  )}
                   <span className="text-xs text-ink-2">{listSentences(result).join(' / ')}</span>
                 </div>
               )}

@@ -1587,7 +1587,7 @@ export function ResultPage() {
           verdict?.level === 'bad' && brief?.verdict !== 'unreliable'
             ? `学習の評価: ${TRAINING_BADGES.bad.text}`
             : brief
-              ? VERDICT_BADGES[brief.verdict].text
+              ? `${VERDICT_BADGES[brief.verdict].text}${brief.title ? ` (${brief.title})` : ''}`
               : null,
         red,
         trainingLines:
@@ -1615,6 +1615,7 @@ export function ResultPage() {
       tried={tried !== null}
       caution={caution}
       weak={weak}
+      title={brief?.title ?? null}
     >
       {weak && <ReasonsBody points={shownReasons} criteria={criteria} note={reasonsNote} />}
     </ConclusionCard>
