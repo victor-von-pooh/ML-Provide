@@ -245,6 +245,27 @@ describe('分類の結果の結論, 理由, 前提', () => {
     ).toEqual(['見逃しと空振りの損は 15。'])
   })
 
+  it('答えた比べる相手と比べていない結果は, 何を上回ったかの見出しをラベルの横に出す', async () => {
+    current = {
+      ...sorting,
+      brief: { ...reliable, title: '常に同じ値を返すモデルを上回りました' },
+    }
+    renderPage()
+    const label = await verdictLabel()
+    // 色はこの結果の判定のまま (緑)
+    expect(label).toHaveAttribute('data-verdict', 'reliable')
+    expect(label).toHaveTextContent('この結果: 良い')
+    expect(label.querySelector('[data-verdict-title]')).toHaveTextContent(
+      '常に同じ値を返すモデルを上回りました',
+    )
+  })
+
+  it('見出しの無い結果は, ラベルの横に何も添えない', async () => {
+    current = { ...sorting, brief: reliable }
+    renderPage()
+    expect((await verdictLabel()).querySelector('[data-verdict-title]')).toBeNull()
+  })
+
   it('当てになる結果の結論には, 注意の文を出さない', async () => {
     current = { ...sorting, brief: reliable }
     renderPage()

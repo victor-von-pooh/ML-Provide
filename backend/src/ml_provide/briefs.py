@@ -3,7 +3,12 @@ import math
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any, Optional, TypeGuard, Union
 
-from ml_quest.verdict import UNTESTED_NAMED, column_label, particle_ready
+from ml_quest.verdict import (
+    UNTESTED_NAMED,
+    UNTESTED_TITLES,
+    column_label,
+    particle_ready,
+)
 
 from ml_provide.checks import acting_positive, label_text
 from ml_provide.part_names import part_title
@@ -2709,6 +2714,42 @@ def ahead_brief(
     return found
 
 
+def untested_title(
+    brief: Optional[dict[str, Any]]
+) -> Optional[dict[str, Any]]:
+    """
+    問題の設定で答えた比べる相手と比べずに「当てになる」とした要約に,
+    何を上回ったかの見出し (title) を足す関数
+
+    見出しは ML-Quest の判定と同じ UNTESTED_TITLES の文 (「この結果: 良い」
+    だけでは, 答えた相手にも勝ったと読めるため). 比べていないかは, 理由の
+    箇条に UNTESTED_NAMED の文があるかで見る. 判定 (verdict) と色は変えない
+
+    Parameters
+    ----------
+    brief: Optional[dict[str, Any]]
+        要約 (要約を持たない結果は None)
+
+    Returns
+    ----------
+    found: Optional[dict[str, Any]]
+        見出しを足した要約 (当てにならない, 確認できない, 答えた相手と比べた
+        要約は元のまま)
+    """
+    if brief is None or brief.get("verdict") != "reliable":
+        return brief
+    head = UNTESTED_NAMED.split("{", 1)[0]
+    untested = any(
+        isinstance(item, str) and item.startswith(head)
+        for item in brief.get("points") or []
+    )
+    if not untested:
+        return brief
+    found = {**brief, "title": UNTESTED_TITLES["good"]}
+
+    return found
+
+
 def brief_of(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
     """
     結果の画面の頭の 3 行の要約 (決めたこと, 確かさ, 次にすること) を返す関数
@@ -2727,7 +2768,8 @@ def brief_of(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
         reason (判定の言葉から始まる理由), next (次にすること), points
         (理由の箇条. 画面の箇条書きの「、」「。」の文),
         headline と headline_note (結論のカードの常体の 1 文と補足).
-        要約を持たない結果は None
+        答えた比べる相手と比べずに当てになるとした要約は, 判定のラベルの
+        見出し title (untested_title) も. 要約を持たない結果は None
     """
     brief = (
         uplift_brief(meta) or price_brief(meta) or demand_brief(meta)
@@ -2740,7 +2782,7 @@ def brief_of(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
         brief = decided_brief(meta, checked) if checked is not None else (
             output_brief(meta)
         )
-    brief = chain_brief(meta, brief)
+    brief = untested_title(chain_brief(meta, brief))
 
     return brief
 
@@ -2847,8 +2889,9 @@ def aligned_brief(
             (UNCHECKED_HEAD, *RIVAL_HEADS)
         )
     )
+    # 見出し (untested_title) は「当てになる」のときだけのものなので外す
     aligned = {
-        **brief,
+        **{key: value for key, value in brief.items() if key != "title"},
         "verdict": changed,
         "reason": (
             f"{VERDICT_LABELS[changed]}。学習の評価で"

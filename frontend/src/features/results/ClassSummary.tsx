@@ -51,13 +51,28 @@ export function Panel({
 
 /**
  * 結論のカードの先頭に出す判定のラベル. 共通の部品の VerdictBadge (印, 色, 文字の組) を
- * 一段大きくする (結論の文より先に, 当てになるかが目に入るように). 印は読み上げず, 文字だけを読む
+ * 一段大きくする (結論の文より先に, 当てになるかが目に入るように). 印は読み上げず, 文字だけを読む.
+ * 何を上回ったかの見出し (brief.title) があれば, バッジの外の右に普通の文字で添える (共通の
+ * バッジは文を入れない形のため. 「良い」だけでは, 問題の設定で答えた比べる相手にも勝ったと読めるため)
  */
-export function VerdictLabel({ verdict }: { verdict: Verdict }) {
+export function VerdictLabel({
+  verdict,
+  title = null,
+}: {
+  verdict: Verdict
+  title?: string | null
+}) {
   // 色と形は共通のバッジのまま使い, 文字, 印, 余白だけを外から一段大きくする
   return (
-    <span className="inline-flex [&>span]:gap-1.5 [&>span]:px-3.5 [&>span]:py-1 [&>span]:text-[15px] [&>span]:font-bold [&_svg]:size-4">
-      <VerdictBadge subject="この結果" level={VERDICT_BADGES[verdict].level} />
+    <span className="inline-flex flex-wrap items-center gap-x-2.5 gap-y-1">
+      <span className="inline-flex [&>span]:gap-1.5 [&>span]:px-3.5 [&>span]:py-1 [&>span]:text-[15px] [&>span]:font-bold [&_svg]:size-4">
+        <VerdictBadge subject="この結果" level={VERDICT_BADGES[verdict].level} />
+      </span>
+      {title && (
+        <span data-verdict-title className="text-[15px] font-bold text-ink">
+          {title}
+        </span>
+      )}
     </span>
   )
 }
@@ -75,6 +90,7 @@ export function ConclusionCard({
   tried = false,
   caution = null,
   weak = false,
+  title = null,
   children,
 }: {
   verdict: Verdict | null
@@ -88,6 +104,8 @@ export function ConclusionCard({
   caution?: string | null
   /** 当てにできない結論を弱めて見せるか (この結果: 失敗で, 結論を隠していない結果) */
   weak?: boolean
+  /** 判定のラベルの横に添える, 何を上回ったかの見出し (brief.title. 無ければ null) */
+  title?: string | null
   /** 弱めて見せるときにカードの中に入れる理由 */
   children?: ReactNode
 }) {
@@ -126,7 +144,7 @@ export function ConclusionCard({
     >
       {verdict && (
         <div data-verdict={verdict}>
-          <VerdictLabel verdict={verdict} />
+          <VerdictLabel verdict={verdict} title={title} />
         </div>
       )}
       <p className="text-[15px] text-ink-3">結論</p>

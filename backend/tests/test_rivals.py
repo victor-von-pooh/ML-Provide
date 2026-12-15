@@ -22,7 +22,13 @@ from test_progress import auto, save, stub_needs
 from verdict_helpers import write_evaluation
 
 from ml_provide.aheads import ahead_current, ahead_tally
-from ml_provide.briefs import brief_of, compared_brief, unknown_brief
+from ml_provide.briefs import (
+    aligned_brief,
+    brief_of,
+    compared_brief,
+    unknown_brief,
+    untested_title,
+)
 from ml_provide.checks import result_check
 from ml_provide.rivals import (
     center_answers,
@@ -485,6 +491,9 @@ def test_predict_names_untested_rival(
         "やり方をデータでどう書きますか」に答えて学習し直し、推論パッケージ"
         "を作り直してください。"
     ) in points
+    # 何を上回ったかの見出しは当てになるときだけ (test_untested_title)
+    assert view["brief"]["verdict"] == "unreliable"
+    assert "title" not in view["brief"]
 
 
 def test_untested_row(tmp_path: Path) -> None:
@@ -892,3 +901,38 @@ def test_auto_linked_problem_names_rival(
         "やり方をデータでどう書きますか」に答えて学習し直し、推論パッケージ"
         "を作り直してください。"
     ) in points
+
+
+def test_untested_title() -> None:
+    """
+    答えた比べる相手と比べずに当てになるとした要約にだけ, 何を上回ったか
+    の見出しを足すことを確かめる関数 (ML-Quest の判定と同じ文)
+
+    Returns
+    ----------
+    None
+    """
+    untested = (
+        "問題の設定で答えた比べる相手「前の日と同じ」とは比べていません。"
+    )
+    brief = {"verdict": "reliable", "points": ["MAE は 1 です。", untested]}
+    assert untested_title(brief) == {
+        **brief, "title": "常に同じ値を返すモデルを上回りました"
+    }
+    # 当てにならない要約と, 答えた相手と比べた要約は変えない
+    for kept in (
+        {**brief, "verdict": "unreliable"},
+        {**brief, "verdict": "unknown"},
+        {"verdict": "reliable", "points": ["MAE は 1 です。"]},
+    ):
+        assert untested_title(kept) == kept
+    assert untested_title(None) is None
+    # 学習の評価で確かさを下げた要約からは外す (見出しは当てになるときだけ)
+    titled = untested_title(brief)
+    assert titled is not None
+    lowered = aligned_brief(
+        titled, {"level": "unclear", "title": "注意", "text": ""}
+    )
+    assert lowered is not None
+    assert lowered["verdict"] == "unknown"
+    assert "title" not in lowered
