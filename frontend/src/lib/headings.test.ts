@@ -68,6 +68,22 @@ describe('画面に出す名前', () => {
     }
   })
 
+  it('名前の表を読む前と読めなかったときは, 既定の名前の型をタスクのキーのまま出す', () => {
+    const bundle = { problem: '論文を見分ける', target: 'label', task: 'classification' }
+    try {
+      setNames({})
+      expect(defaultKind('label_classification', bundle)).toBe('classification')
+      expect(bundleNaming('label_classification', bundle)).toEqual({
+        text: '論文を見分ける (classification)',
+        form: 'problem',
+      })
+      // 既定の名前を付けないタスクは, 表が空でも見なさない
+      expect(defaultKind('label_demand', { target: 'label', task: 'demand' })).toBeNull()
+    } finally {
+      setNames(names)
+    }
+  })
+
   it('既定の名前は問題の名前と型で出し, ユーザーが付けた名前はそのまま', () => {
     const result = { problem: '論文を見分ける', target: 'label', task: 'classification' }
     expect(bundleNaming('label_classification', result)).toEqual({
