@@ -85,9 +85,21 @@ describe('段をつないで推論する画面', () => {
     const [first, second] = screen.getAllByRole('combobox')
     expect(first).toHaveValue('w1')
     expect(second).toHaveValue('')
+    // 段の中身と結果の一覧は ③ 詳しく見る欄にたたみ, ② 調整する欄は置かない
+    expect(screen.queryByText(/^前の段の予測を受け取ります/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'この問題の結果' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^調整する/ })).not.toBeInTheDocument()
+    const more = screen.getByRole('button', { name: '詳しく見る' })
+    expect(more).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(more)
     expect(
       screen.getByText('前の段の予測を受け取ります: 1 段目「天気」の 降水量。'),
     ).toBeInTheDocument()
+    expect(screen.getByText('予測する列: 降水量、平均気温')).toBeInTheDocument()
+    expect(
+      screen.getByText('最終の答えの決め方: 意思決定しない (最後の段の予測をそのまま答えにする)'),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'この問題の結果' })).toBeInTheDocument()
     expect(
       screen.getByText(
         'この段の学習のプロジェクトから作った推論パッケージは、まだ登録されていません。',

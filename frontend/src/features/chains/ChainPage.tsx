@@ -6,23 +6,20 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { useApi } from '../../api/client'
 import type { Chain, ChainPart, ShapeOptions } from '../../api/types'
 import { PathField } from '../../components/PathPicker'
-import { Button, Card, ErrorBox, PageHeader } from '../../components/common'
+import { Button, Card, ErrorBox, Fold, PageHeader } from '../../components/common'
 import { Crumbs, PageStatus } from '../../components/ui'
 import { inputsText, partTitle, partTitleOf } from '../../lib/chain'
 import { useStage } from '../../lib/stage'
 import { CompareResultsCard, MAX_COMPARE } from '../results/CompareResultsCard'
 import { ReadingPanel } from '../reading/ReadingPanel'
 
-/** 1 つの段の推論パッケージを選ぶ欄 */
+/** 1 つの段の推論パッケージを選ぶ欄 (① 決める欄. 段の中身は ③ の「段の中身」に置く) */
 function PartCard({
   part,
-  parts,
   value,
   onChange,
 }: {
   part: ChainPart
-  /** 全ての段 (前の段を「1 段目「天気」」の形で呼ぶ) */
-  parts: ChainPart[]
   value: string
   onChange: (value: string) => void
 }) {
@@ -31,9 +28,7 @@ function PartCard({
   const others = part.choices.filter((choice) => !choice.from_part)
   return (
     <Card title={`${partTitle(part)}${part.final ? ' (最終の答え)' : ''}`}>
-      <p className="text-sm">{`予測する列: ${part.outputs.join('、')}`}</p>
-      <p className="mt-1 text-sm text-ink-2">{inputsText(part, parts)}</p>
-      <label htmlFor={id} className="mt-4 mb-1 block text-xs font-medium text-ink-2">
+      <label htmlFor={id} className="mb-1 block text-xs font-medium text-ink-2">
         推論パッケージ
       </label>
       {part.choices.length === 0 ? (
@@ -86,7 +81,28 @@ function PartCard({
   )
 }
 
-/** 段ごとの推論パッケージを選び, 推論するファイルを渡して推論する欄 */
+/**
+ * 段の中身 (③ 詳しく見る欄). 段ごとの予測する列と前の段から受け取る列, 最終の答えの決め方.
+ * 推論パッケージを選ぶのに要らないので, ① の段のカードから分けて置く
+ */
+function PartsDetail({ chain }: { chain: Chain }) {
+  return (
+    <Card title="段の中身">
+      <ol className="flex flex-col gap-3">
+        {chain.parts.map((part) => (
+          <li key={part.id}>
+            <p className="text-sm font-medium">{`${partTitle(part)}${part.final ? ' (最終の答え)' : ''}`}</p>
+            <p className="text-sm">{`予測する列: ${part.outputs.join('、')}`}</p>
+            <p className="text-sm text-ink-2">{inputsText(part, chain.parts)}</p>
+          </li>
+        ))}
+      </ol>
+      <p className="mt-3 text-sm text-ink-2">{`最終の答えの決め方: ${chain.decision_text}`}</p>
+    </Card>
+  )
+}
+
+/** 段ごとの推論パッケージを選び, 推論するファイルを渡して推論する欄 (① 決める欄) */
 function ChainForm({ chain }: { chain: Chain }) {
   const api = useApi()
   const navigate = useNavigate()
@@ -134,13 +150,11 @@ function ChainForm({ chain }: { chain: Chain }) {
         <PartCard
           key={part.id}
           part={part}
-          parts={chain.parts}
           value={chosen[part.id] ?? ''}
           onChange={(value) => setChosen((before) => ({ ...before, [part.id]: value }))}
         />
       ))}
       <Card title="推論する">
-        <p className="mb-3 text-sm text-ink-2">{`最終の答えの決め方: ${chain.decision_text}`}</p>
         <PathField
           id="chain-source"
           label="推論するデータ (最新の数日分など、各段の入力の列があるファイル)"
@@ -206,13 +220,19 @@ export function ChainPage() {
         </p>
       )}
       <ChainForm key={chain.data.id} chain={chain.data} />
-      <div className="mt-4">
-        <CompareResultsCard
-          title="この問題の結果"
-          results={results}
-          showBundle={false}
-          hint={`条件を変えて推論した結果を 2 つから ${MAX_COMPARE} つ選ぶと、答え合わせの数と最終の答えを並べて比べる。名前は結果の画面で付けられる。`}
-        />
+      {/* ② 調整する欄は置かない (docs/DESIGN.md の「3 つの欄」). ③ は段の中身と結果の一覧 */}
+      <div className="mt-6">
+        <Fold key={chain.data.id} title="詳しく見る">
+          <div className="flex flex-col gap-4">
+            <PartsDetail chain={chain.data} />
+            <CompareResultsCard
+              title="この問題の結果"
+              results={results}
+              showBundle={false}
+              hint={`条件を変えて推論した結果を 2 つから ${MAX_COMPARE} つ選ぶと、答え合わせの数と最終の答えを並べて比べる。名前は結果の画面で付けられる。`}
+            />
+          </div>
+        </Fold>
       </div>
     </>
   )
