@@ -183,6 +183,7 @@ def test_names_come_from_the_libraries(client: TestClient) -> None:
         "entries": ml_eda.ENTRY_KIND_NAMES,
         "roles": ml_quest.ROLE_NAMES,
         "forms": ml_inference.FORM_NAMES,
+        "splits": ml_inference.SPLIT_NAMES,
         "guards": ml_eda.GUARD_NAMES,
         "origins": ml_eda.ORIGIN_NAMES,
     }

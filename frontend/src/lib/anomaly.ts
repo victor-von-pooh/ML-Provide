@@ -13,13 +13,6 @@ export const JUDGMENT_LABELS: Record<string, string> = {
   normal: '正常',
 }
 
-/** 実験の評価の分割の名前 (ML-Inference の結論の文と同じ言葉) */
-export const EVALUATION_SPLITS: Record<string, string> = {
-  valid: '検証用',
-  test: 'テスト用',
-  unlabeled: '正解なし',
-}
-
 /** 人の確認に回す件数の上限の上限 (API の MAX_CAPACITY と同じ. 待ち行列を 1 度に返すため) */
 export const MAX_CAPACITY = 1000
 

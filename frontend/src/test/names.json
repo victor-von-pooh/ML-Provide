@@ -80,6 +80,12 @@
     "cluster": "グループ",
     "effect": "行動ごとの差"
   },
+  "splits": {
+    "train": "学習用",
+    "valid": "検証用",
+    "test": "テスト用",
+    "unlabeled": "正解なし"
+  },
   "guards": {
     "ok": "通過",
     "clipped": "範囲内に補正",

@@ -6,7 +6,6 @@ import type { AnomalyEvaluation, AnomalySummary, Judgment, Result } from '../../
 import { Button, Card, ErrorBox, FieldError, Spinner } from '../../components/common'
 import {
   ANOMALY_UNSUPPORTED,
-  EVALUATION_SPLITS,
   JUDGMENT_LABELS,
   loadReviewer,
   reviewedText,
@@ -15,7 +14,7 @@ import {
   triageSummary,
 } from '../../lib/anomaly'
 import { formatNumber, formatPercent, formatValue } from '../../lib/format'
-import { metricName } from '../../lib/labels'
+import { metricName, splitName } from '../../lib/labels'
 
 /** 表の見出しの 1 つ */
 function Heading({ children, right = false }: { children: React.ReactNode; right?: boolean }) {
@@ -73,7 +72,7 @@ export function AnomalyEvaluationsTable({
           {entries.map(([split, item]) => (
             <tr key={split} className="border-b border-line">
               <th scope="row" className="px-3 py-1.5 text-left font-medium">
-                {EVALUATION_SPLITS[split] ?? split}
+                {splitName(split)}
               </th>
               <td className="tabular-nums px-3 py-1.5 text-right">{formatNumber(item.rows)}</td>
               <td className="tabular-nums px-3 py-1.5 text-right">

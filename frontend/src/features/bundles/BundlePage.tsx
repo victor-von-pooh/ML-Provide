@@ -87,7 +87,7 @@ import {
   tauOf,
 } from '../../lib/demand'
 import { formatNumber, formatValue } from '../../lib/format'
-import { entryName, formName, kindName, metricName, taskName } from '../../lib/labels'
+import { entryName, formName, kindName, metricName, splitName, taskName } from '../../lib/labels'
 import { fromDecisionForm, toDecisionForm, type DecisionForm } from '../../lib/decision'
 import { isColumnOutput, optionsText, PREPARE_LABELS, sourceLabel } from '../../lib/outputs'
 import {
@@ -2249,16 +2249,17 @@ export function BundlePage() {
   )
 }
 
-/** 分割の名前 (recent は測り直した実績) */
-const SPLIT_LABELS: Record<string, string> = {
-  valid: '検証用の分割',
-  train: '学習用の分割',
-  recent: '測り直した実績',
+/** 予測誤差を測った分割の文 (recent は測り直した実績. 他は分割の名前) */
+function splitText(split: string | null | undefined): string {
+  if (!split) return '-'
+  if (split === 'recent') return '測り直した実績'
+  const name = splitName(split)
+  return name === split ? split : `${name}の分割`
 }
 
 /** 予測誤差の記録の要約の文 */
 function UncertaintyText({ summary }: { summary: UncertaintySummary }) {
-  const where = SPLIT_LABELS[summary.split ?? ''] ?? summary.split ?? '-'
+  const where = splitText(summary.split)
   const when = summary.measured_at ? ` (${summary.measured_at.slice(0, 16).replace('T', ' ')})` : ''
   return (
     <>

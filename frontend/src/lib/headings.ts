@@ -2,6 +2,7 @@ import type { Result } from '../api/types'
 import { laterText } from './ahead'
 import { partHeading } from './chain'
 import { actionCellText, labelText } from './conclusion'
+import { splitName } from './labels'
 
 // 画面に出す日本語の名前 (設計の「画面に出す名前」). 変えるのは画面の表示だけで, 列のキー, CSV の列名,
 // API の値は変えない
@@ -352,12 +353,9 @@ export function bundleLabel(name: string | null | undefined, context: NameContex
   return bundleNaming(name, context).text
 }
 
-/** 学習で見張る指標の分割の日本語の名前 (指標の名前の / の前) */
+/** 学習で見張る指標の分割 (指標の名前の / の前) のうち, 他の分割の名前で出すもの */
 const MONITOR_SPLITS: Record<string, string> = {
-  valid: '検証用',
-  train: '学習用',
-  train_eval: '学習用',
-  test: 'テスト用',
+  train_eval: 'train',
 }
 
 /** 学習で見張る指標の日本語の名前 (指標の名前の / の後) */
@@ -377,7 +375,11 @@ const MONITOR_METRICS: Record<string, string> = {
  */
 export function monitorLabel(monitor: string): string {
   const slash = monitor.lastIndexOf('/')
-  const split = slash >= 0 ? MONITOR_SPLITS[monitor.slice(0, slash)] : undefined
+  const key = slash >= 0 ? monitor.slice(0, slash) : ''
+  const splitKey = Object.hasOwn(MONITOR_SPLITS, key) ? MONITOR_SPLITS[key]! : key
+  const splitLabel = splitName(splitKey)
+  // 分割の名前の表に無いもの (読む前も) は名前を付けない
+  const split = slash >= 0 && splitLabel !== splitKey ? splitLabel : undefined
   const metric = MONITOR_METRICS[monitor.slice(slash + 1)]
   if (!metric || (slash >= 0 && !split)) return monitor
   // 英字の名前 (loss など) は「の」との間に空白を置く (「検証用の loss」)

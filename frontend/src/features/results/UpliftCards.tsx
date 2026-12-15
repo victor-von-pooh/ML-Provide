@@ -11,9 +11,8 @@ import type {
   UpliftSummary,
 } from '../../api/types'
 import { Button, Card, ErrorBox, Spinner } from '../../components/common'
-import { EVALUATION_SPLITS } from '../../lib/anomaly'
 import { formatNumber, formatValue } from '../../lib/format'
-import { metricName } from '../../lib/labels'
+import { metricName, splitName } from '../../lib/labels'
 import {
   effectText,
   GROUPS_TEXT,
@@ -396,7 +395,7 @@ export function UpliftEvaluationsView({
               {entries.map(([split, item]) => (
                 <tr key={split} className="border-b border-line">
                   <th scope="row" className="px-3 py-1.5 text-left font-medium">
-                    {EVALUATION_SPLITS[split] ?? split}
+                    {splitName(split)}
                   </th>
                   <NumberCell>{formatNumber(item.rows)}</NumberCell>
                   <NumberCell>{formatNumber(item.treated)} 行</NumberCell>
@@ -420,7 +419,7 @@ export function UpliftEvaluationsView({
       {lines.length > 0 && (
         <div className="grid gap-4 lg:grid-cols-2">
           {lines.map(([split, curve]) => (
-            <QiniChart key={split} name={EVALUATION_SPLITS[split] ?? split} curve={curve} />
+            <QiniChart key={split} name={splitName(split)} curve={curve} />
           ))}
         </div>
       )}
