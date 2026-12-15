@@ -142,10 +142,10 @@ export function reasonsHeading(verdict: Verdict): string {
  * 理由の箇条 (バックエンドの points. 無い前の API では理由の文の続きを 1 つの箇条にする)
  *
  * @param brief - この結果の要約
- * @returns 4 つまでの箇条 (結論の型が最新の答えの結果は, 推論した全体の集計を先頭に足すので 4 つ)
+ * @returns 箇条 (バックエンドが数の上限と必ず残す箇条を決めるので, ここでは切らない)
  */
 export function reasonPoints(brief: Brief): string[] {
-  if (brief.points && brief.points.length > 0) return brief.points.slice(0, 4)
+  if (brief.points && brief.points.length > 0) return [...brief.points]
   const rest = splitReason(brief)[1]
     .replace(/^[.。]/, '')
     .trim()

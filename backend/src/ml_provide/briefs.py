@@ -2337,6 +2337,79 @@ def total_head(latest: dict[str, Any]) -> str:
     return ANSWERED_HEAD if has_unanswered(latest) else TOTAL_HEAD
 
 
+# 理由の箇条の数の上限 (1 枚のカードで読める量. 必ず残す箇条だけで超える
+# ときは, 必ず残す箇条を全て出す)
+MAX_POINTS = 6
+
+# 数で切るときも必ず残す箇条の頭. 比べていない相手と, 学習に使った件を
+# 見分けられないことの断り (読まれないと, 結論を信じすぎるため)
+KEY_HEADS = (
+    UNTESTED_NAMED.split("{", 1)[0],
+    UNCHECKED_LEARNED.split("{", 1)[0],
+)
+
+# 数で切るときも必ず残す箇条の終わり方. 数えなかった行と, 比べなかった列
+# や件の断り (「まだ分からない 3 日は数えていません (…)。」など)
+KEY_PARTS = ("は数えていません", "比べていません。")
+
+
+def key_point(point: str) -> bool:
+    """
+    理由の箇条が, 数で切るときも必ず残す断りの箇条かを返す関数
+
+    Parameters
+    ----------
+    point: str
+        箇条の文
+
+    Returns
+    ----------
+    key: bool
+        比べていない相手, 数えなかった行, 比べなかった列, 学習に使った件を
+        見分けられないことのどれかを言う箇条なら True
+    """
+    key = point.startswith(KEY_HEADS) or any(
+        part in point for part in KEY_PARTS
+    )
+
+    return key
+
+
+def trimmed_points(points: list[str]) -> list[str]:
+    """
+    理由の箇条を, 必ず残す断りの箇条を落とさずに MAX_POINTS つまでにする
+    関数
+
+    先頭の箇条と断りの箇条 (key_point) を必ず残し, 残りの箇条を元の順に
+    上限まで足す. 出す順は元の順のまま (末尾から落とすと, 後ろに並ぶ断り
+    の箇条が先に落ちるため)
+
+    Parameters
+    ----------
+    points: list[str]
+        理由の箇条
+
+    Returns
+    ----------
+    kept: list[str]
+        上限までに減らした箇条 (断りの箇条だけで上限を超えれば, 断りの
+        箇条と先頭の箇条を全て残す)
+    """
+    if len(points) <= MAX_POINTS:
+        return list(points)
+    chosen = {
+        index for index, point in enumerate(points)
+        if index == 0 or key_point(point)
+    }
+    for index in range(len(points)):
+        if len(chosen) >= MAX_POINTS:
+            break
+        chosen.add(index)
+    kept = [point for index, point in enumerate(points) if index in chosen]
+
+    return kept
+
+
 def latest_brief(
     brief: dict[str, Any], latest: Optional[dict[str, Any]],
     total: Optional[str] = None
@@ -2347,9 +2420,9 @@ def latest_brief(
     推論した全ての行の集計 (「14 日のうち 4 日に傘を持っていく」) は理由の
     箇条の先頭に回す. 答えが出なかった行があれば, 頭を「推論した全体では」
     でなく「答えが出た」にする (補足が「推論した 21 日 … 答えが出たのは
-    20 日」と書くので, 何の数かを合わせるため). 元の箇条 (3 つまで) は
-    落とさないので, 箇条は 4 つまでになる (答え合わせの損の比べを落とさない
-    ため). 答え合わせの文 (answer_check) はそのまま
+    20 日」と書くので, 何の数かを合わせるため). 元の箇条はここでは切らない
+    (箇条の数の上限は, 結果を返す前に trimmed_points が 1 か所で決める).
+    答え合わせの文 (answer_check) はそのまま
 
     Parameters
     ----------
@@ -2377,7 +2450,7 @@ def latest_brief(
     found = {
         **brief,
         "decided": f"{latest['text']}。", "headline": latest["text"],
-        "headline_note": latest["note"], "points": points[:4],
+        "headline_note": latest["note"], "points": points,
         "latest": latest,
     }
 

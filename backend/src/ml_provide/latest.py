@@ -23,6 +23,7 @@ from ml_provide.briefs import (
     plain_total,
     rows_unit,
     short_text,
+    trimmed_points,
 )
 from ml_provide.chains import CHAIN_DIR, action_text, read_table
 
@@ -530,13 +531,19 @@ def result_brief(
     Returns
     ----------
     brief: Optional[dict[str, Any]]
-        latest_brief で直した要約
+        latest_brief で直し, 理由の箇条を trimmed_points で上限までにした
+        要約
     """
     if brief is None:
         return None
 
     latest = latest_of(place, meta)
-
-    return latest_brief(
+    found = latest_brief(
         brief, latest, plain_total(meta, has_unanswered(latest))
     )
+    # 箇条の数の上限はここだけで決める (画面とスマホは切らずに出す)
+    points = found.get("points")
+    if isinstance(points, list):
+        found = {**found, "points": trimmed_points(points)}
+
+    return found
