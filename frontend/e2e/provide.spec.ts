@@ -508,7 +508,7 @@ test('役割が列の予測でない問題の設定は, つなぐとまだ扱わ
   await field.fill(path.resolve(import.meta.dirname, '.work', 'problem-generate'))
   await page.getByRole('button', { name: 'つなぐ', exact: true }).click()
   await expect(page.getByRole('heading', { name: '問題: 総菜の問題' })).toBeVisible()
-  await expect(page.getByText('役割: 作る、正解の種類は画像')).toBeVisible()
+  await expect(page.getByText('役割: 生成する、正解の種類は画像')).toBeVisible()
   await expect(page.getByText(/推論の結論はまだ扱いません/).first()).toBeVisible()
   await expect(under).toHaveValue('3')
 

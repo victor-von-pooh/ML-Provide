@@ -50,7 +50,7 @@ describe('列の出力でない推論パッケージの画面', () => {
         modelLoaded={false}
       />,
     )
-    expect(screen.getByText('作る')).toBeInTheDocument()
+    expect(screen.getByText('生成する')).toBeInTheDocument()
     expect(screen.getByText(/ベクトル/)).toBeInTheDocument()
     expect(screen.getByText(/結論は件数だけです/)).toBeInTheDocument()
     expect(screen.getByText(/今の処理の出力/)).toBeInTheDocument()
