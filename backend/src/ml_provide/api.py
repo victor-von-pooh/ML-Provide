@@ -2080,8 +2080,7 @@ def price_decision(
         raise HTTPException(
             400, "値段の推論パッケージには、結論の決め方と何期も先の予測を使えません。"
             "意思決定は値段を選ぶ判断だけです。"
-            "上限の中で利益が最も大きい値段を選びます ({type: "
-            "price、candidates、max_change})。"
+            "上限の中で利益が最も大きい値段を選びます。"
         )
     decision = body.decision
     found = bundle.info.get("decision") if decision is None else decision
@@ -2278,8 +2277,7 @@ def demand_decision(body: PredictRequest) -> Optional[dict[str, Any]]:
         raise HTTPException(
             400, "需要の推論パッケージには、結論の決め方と何期も先の予測を使えません。"
             "意思決定は発注する判断だけです。"
-            "水準 τ の分位点から在庫を引いて発注します ({type: "
-            "order、shortage_cost、holding_cost、max_order})。"
+            "水準 τ の分位点から在庫を引いて発注します。"
         )
 
     return body.decision
