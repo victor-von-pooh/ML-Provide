@@ -4,11 +4,11 @@
 
 「機械学習を全て GUI 上で行う」のうち「推論」の段階の画面で, 推論には [ML-Inference](https://github.com/victor-von-pooh/ML-Inference) を使う. 推論パッケージ (モデルの定義, 学習した重み, 前処理のまとまり) は画面で作れる. 材料は, [ML-Fathom](https://github.com/victor-von-pooh/ML-Fathom) で書き出したデータセット, [ML-CreateArchitecture](https://github.com/victor-von-pooh/ML-CreateArchitecture) で組んだモデルの定義, [ML-Found](https://github.com/victor-von-pooh/ML-Found) の実験.
 
-![推論の結果: 50 件のうち 10 件を選ぶ結論, その理由, 決めた前提. 内訳と表は「詳しく」に畳む](docs/images/result.png)
+![推論の結果: 50 件のうち 10 件を選ぶ結論と, その理由. 前提と決め直しは「調整する」に, 内訳と表は「詳しく見る」にたたむ](docs/images/result.png)
 
 <table>
   <tr>
-    <td><img src="docs/images/bundle.png" alt="推論パッケージの画面: 問題, 推論するデータ, 意思決定, 結論の決め方の欄. 右はこの推論パッケージの結果の欄 (まだ結果が無い)"></td>
+    <td><img src="docs/images/bundle.png" alt="推論パッケージの画面: 推論するデータを選んで「推論する」を押す欄. 問題, 意思決定, 結論の決め方は「調整する」に, 説明と結果の一覧は「詳しく見る」にたたむ"></td>
     <td><img src="docs/images/predictions.png" alt="予測の表: 元の列に, 予測, 信頼度, クラスごとの確率, 行ごとの行動と判断を足した表"></td>
   </tr>
   <tr>
