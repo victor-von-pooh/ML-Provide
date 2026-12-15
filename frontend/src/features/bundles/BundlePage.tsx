@@ -790,7 +790,6 @@ function PredictCard({
   bundle,
   description,
   linked,
-  preferSplit = false,
   adjustTop,
   adjustNote,
   adjustOpen = false,
@@ -798,8 +797,6 @@ function PredictCard({
   bundle: Bundle
   description: Description
   linked: LinkedProblem | null
-  /** テスト用の分割を選べれば, 推論するデータの既定にする */
-  preferSplit?: boolean
   /** ② 調整する欄の頭に置くもの (問題のカード) */
   adjustTop?: ReactNode
   /** ② 調整する欄のたたんだ行の要約に足す文 (問題との食い違いの件数など) */
@@ -910,9 +907,9 @@ function PredictCard({
   // 分割を選んだ後に候補が消えたら, ファイルの欄に戻す (隠れた欄の値を送らないため. 選んだ
   // 状態もファイルにし, 候補が戻っても自動で分割へ戻らないように)
   if (picked === 'split' && !split) setMode('file')
-  // 選ぶ前の既定はファイル. ML-Studio から開いて登録した直後は, 学習に使わなかった行で
-  // 確かめられるよう, テスト用の分割を見つけ次第それにする (選び直せる)
-  const chosen = picked ?? (preferSplit && split ? 'split' : 'file')
+  // 選ぶ前の既定は, テスト用の分割を見つければそれ, 無ければファイル. 学習に使わなかった
+  // 行で確認できるよう, 何回目に開いても同じ既定にする (選び直せる)
+  const chosen = picked ?? (split ? 'split' : 'file')
   const mode = chosen === 'split' && !split ? 'file' : chosen
   const useSplit = mode === 'split' && splitName !== null
   // 読み方の欄を出すのは, ファイルを推論するときだけ
@@ -1485,7 +1482,12 @@ function PredictCard({
                               : sourceLabel(description.items?.input_kind, description.kind)
                 }
                 value={source}
-                onChange={setSource}
+                onChange={(value) => {
+                  setSource(value)
+                  // 分割を見つける前に書き始めたら, 見つけた後もファイルのままにする
+                  // (書いている欄を分割に替えて隠さないため)
+                  if (picked === null) setMode('file')
+                }}
                 hint={
                   readyModel
                     ? '重みの説明の前処理 (大きさ、切り出し、正規化) をかけ、種類の名前と信頼度を出す。読めない画像は理由を付けて飛ばす。'
@@ -1997,7 +1999,7 @@ export function BundlePage() {
   const problemNote = arrival?.problemNote
   // 実験の一覧から登録したときにつないだ問題 (登録した直後だけ)
   const problemLinked = arrival?.problemLinked === true
-  // ML-Studio から開いたときに自動で登録した直後か (推論するデータの既定をテスト用の分割にする)
+  // ML-Studio から開いたときに自動で登録した直後か
   const autoRegistered = arrival?.autoRegistered === true
   // 結果の画面の「前提を直す」から来たか (判断の欄のある ② 調整する欄を開いて始める).
   // 開いた直後の値だけを使い, 下で履歴の state から open を外す
@@ -2189,7 +2191,6 @@ export function BundlePage() {
                 bundle={data}
                 description={data.description}
                 linked={noProblem ? null : (problem.data?.linked ?? null)}
-                preferSplit={autoRegistered}
                 adjustTop={problemCard}
                 adjustNote={adjustNote}
                 adjustOpen={adjustOpen}

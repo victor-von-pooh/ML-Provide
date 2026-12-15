@@ -152,6 +152,8 @@ describe('推論パッケージ 1 つの画面の読み方', () => {
 
   it('読み方を決めて推論すると options を送り、テスト用の分割では送らない', async () => {
     show('table', true)
+    // 分割を見つけると既定は分割なので, ファイルに選び直してから書く
+    fireEvent.click(await screen.findByRole('radio', { name: 'ファイル' }))
     fireEvent.change(await screen.findByLabelText(/^推論するデータ \(/), {
       target: { value: '/data/jma.csv' },
     })
@@ -187,6 +189,8 @@ describe('推論パッケージ 1 つの画面の読み方', () => {
 
   it('テスト用の分割を選ぶと、欄を出さず options も送らない', async () => {
     show('table', true)
+    // 分割を見つけると既定は分割なので, ファイルに選び直してから書く
+    fireEvent.click(await screen.findByRole('radio', { name: 'ファイル' }))
     fireEvent.change(await screen.findByLabelText(/^推論するデータ \(/), {
       target: { value: '/data/jma.csv' },
     })

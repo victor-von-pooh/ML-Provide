@@ -64,6 +64,8 @@ const found: TestSplit = {
 
 // 返す分割 (テストごとに差し替える) と, 推論に送った中身
 let shownSplit: TestSplit = found
+// 分割を返すのを待たせるときの約束 (null なら shownSplit をすぐ返す)
+let waitingSplit: Promise<TestSplit> | null = null
 const predict = vi.fn((_id: string, _body: Record<string, unknown>) =>
   Promise.resolve({ id: 'r1' } as Result),
 )
@@ -75,7 +77,7 @@ vi.mock('../../api/client', async () =>
       results: () => Promise.resolve([]),
       bundleProblem: () => Promise.resolve(problem),
       info: () => new Promise(() => {}),
-      testSplit: () => Promise.resolve(shownSplit),
+      testSplit: () => waitingSplit ?? Promise.resolve(shownSplit),
       predict: (id: string, body: Record<string, unknown>) => predict(id, body),
     },
   }),
@@ -99,6 +101,7 @@ function show(state: unknown = null) {
 describe('元のデータセットのテスト用の分割', () => {
   beforeEach(() => {
     shownSplit = found
+    waitingSplit = null
     predict.mockClear()
   })
 
@@ -135,11 +138,25 @@ describe('元のデータセットのテスト用の分割', () => {
     expect(screen.queryByRole('region', { name: 'テスト用の分割' })).toBeNull()
   })
 
-  it('普通に開いたときの既定はファイルのまま', async () => {
+  it('登録した直後でなくても、分割を見つければ分割を選んだ状態で開く', async () => {
     show()
+    expect(await screen.findByRole('region', { name: 'テスト用の分割' })).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: '元のデータセットのテスト用の分割' })).toBeChecked()
+    expect(screen.queryByLabelText(/推論するデータ \(/)).toBeNull()
+  })
+
+  it('分割を見つける前にファイルを書き始めたら、見つけた後もファイルのまま', async () => {
+    let answer: (split: TestSplit) => void = () => {}
+    waitingSplit = new Promise<TestSplit>((resolve) => {
+      answer = resolve
+    })
+    show()
+    const field = await screen.findByLabelText(/推論するデータ \(/)
+    fireEvent.change(field, { target: { value: '/data/new.csv' } })
+    answer(found)
     const choice = await screen.findByRole('radio', { name: '元のデータセットのテスト用の分割' })
     expect(choice).not.toBeChecked()
-    expect(screen.getByLabelText(/推論するデータ \(/)).toBeInTheDocument()
+    expect(screen.getByLabelText(/推論するデータ \(/)).toHaveValue('/data/new.csv')
   })
 
   it('見つからない実験の推論パッケージは、選び方を出さずに理由を添える', async () => {
