@@ -1602,25 +1602,38 @@ def rival_points(check: dict[str, Any]) -> list[str]:
     Parameters
     ----------
     check: dict[str, Any]
-        正解と比べた確認 (baseline_name, rivals, named)
+        正解と比べた確認 (baseline_name, rivals, rival_names, named)
 
     Returns
     ----------
     points: list[str]
-        比べた相手の数と選び方の文と, 問題の設定で答えた比べる相手と比べて
+        比べた相手の名前と選び方の文と, 問題の設定で答えた比べる相手と比べて
         いないことの文 (相手の名前を持たない確認は空)
     """
     points: list[str] = []
-    if not check.get("baseline_name"):
+    name = check.get("baseline_name")
+    if not name:
         return points
+    # 何と比べたかを相手の名前で書く (「2 つの相手」だけでは, 何と比べた
+    # かが分からないため. 名前の並びを持たない結果は, 選んだ相手だけ)
     count = check.get("rivals")
-    if is_number(count) and count > 1:
+    names = [
+        str(item) for item in check.get("rival_names") or []
+        if isinstance(item, str) and item
+    ]
+    if is_number(count) and count > 1 and len(names) == count:
+        listed = "、".join(f"「{item}」" for item in names)
+        points.append(
+            f"学習・評価の判定と同じ {count_text(count)} つの相手 ({listed}) "
+            f"のうち、最も手強い「{name}」と比べました。"
+        )
+    elif is_number(count) and count > 1:
         points.append(
             f"学習・評価の判定と同じ {count_text(count)} つの相手のうち、"
-            "最も手強い相手と比べました。"
+            f"最も手強い「{name}」と比べました。"
         )
     else:
-        points.append("比べる相手は、学習・評価の判定と同じです。")
+        points.append(f"比べる相手は、学習・評価の判定と同じ「{name}」です。")
     named = check.get("named")
     if isinstance(named, str) and named:
         # 比べるために答える問いは, 今のやり方をまだ答えていない問題だけ
