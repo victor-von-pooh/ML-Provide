@@ -10,7 +10,7 @@ import type {
   Result,
 } from '../../api/types'
 import { Button, Card, ErrorBox, Spinner } from '../../components/common'
-import { EVALUATION_SPLITS } from '../../lib/anomaly'
+import { splitName } from '../../lib/labels'
 import { formatNumber, formatValue } from '../../lib/format'
 import {
   candidatesText,
@@ -139,7 +139,7 @@ export function PriceEvaluationsView({
           {entries.map(([split, item]) => (
             <tr key={split} className="border-b border-line">
               <th scope="row" className="px-3 py-1.5 text-left font-medium whitespace-nowrap">
-                {EVALUATION_SPLITS[split] ?? split}
+                {splitName(split)}
               </th>
               <NumberCell>{formatNumber(item.rows)}</NumberCell>
               <NumberCell>{formatNumber(item.products)}</NumberCell>

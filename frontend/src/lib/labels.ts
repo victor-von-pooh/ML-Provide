@@ -1,10 +1,11 @@
 /**
  * 画面に出す名前 (バックエンドの `/api/names` が返す表)
  *
- * 表はタスク, 指標, データの種類, 項目の種類の 4 つ. 名前は値を決めているライブラリが持つ.
- * タスクと指標は ML-Quest, データの種類と項目の種類は ML-EDA が持つ.
+ * 名前は値を決めているライブラリが持つ. タスク, 指標, 役割は ML-Quest, データの種類と
+ * 項目の種類, 正解の出どころ, 安全上の制約の結果は ML-EDA, 推論パッケージの出力の形と分割は ML-Inference が持つ.
  * 画面は名前の表を持たず, 起動のときに 1 回読んだ表から引く.
- * 読み込む前と, 表に無いキーは, キーをそのまま出す
+ * 読み込む前と, 表に無いキーは, キーをそのまま出す. 読み込めなかったときは, 画面に 1 か所だけ通知を出す.
+ * 選択肢の値 (役割と出力の形) は名前と別に下の ROLE_KEYS と FORM_KEYS で持ち, 表が空でもキーのまま選べる
  */
 export interface Names {
   /** タスクの名前 (キーは推論パッケージの task と, タスクと同じ名前の種類) */
@@ -15,13 +16,63 @@ export interface Names {
   kinds: Record<string, string>
   /** 項目の種類の名前 (キーはバージョン 2 のデータセットの entries の kind) */
   entries: Record<string, string>
+  /** 役割の名前 (キーは推論パッケージの role. 並びは選択肢の並び) */
+  roles: Record<string, string>
+  /** 出力の形の名前 (キーは推論パッケージの output.form. 並びは選択肢の並び) */
+  forms: Record<string, string>
+  /** 分割の名前 (キーは評価と予測誤差の記録の split) */
+  splits: Record<string, string>
+  /** 安全上の制約の結果の名前 (キーは方策の推論の 1 回ごとの status) */
+  guards: Record<string, string>
+  /** 正解の出どころの名前 (キーは target.origin.type と task.yaml の出どころ) */
+  origins: Record<string, string>
 }
 
 /** 読み込む前の空の表 */
-const EMPTY: Names = { tasks: {}, metrics: {}, kinds: {}, entries: {} }
+const EMPTY: Names = {
+  tasks: {},
+  metrics: {},
+  kinds: {},
+  entries: {},
+  roles: {},
+  forms: {},
+  splits: {},
+  guards: {},
+  origins: {},
+}
 
 let current: Names = EMPTY
+let failed = false
 const listeners = new Set<() => void>()
+
+/**
+ * 役割の選択肢の値 (選択肢の並び. ML-Quest の ROLES と同じ値)
+ *
+ * 名前の表を読めなくても選べるように, 値だけをここに持つ. 名前は roleName で引く.
+ * テストが names.json の roles の並びと同じかを確かめる
+ */
+export const ROLE_KEYS: readonly string[] = ['predict', 'generate', 'rank', 'group', 'effect']
+
+/**
+ * 出力の形の選択肢の値 (選択肢の並び. ML-Inference の FORMS と同じ値)
+ *
+ * 名前の表を読めなくても選べるように, 値だけをここに持つ. 名前は formName で引く.
+ * テストが names.json の forms の並びと同じかを確かめる
+ */
+export const FORM_KEYS: readonly string[] = [
+  'class',
+  'value',
+  'distribution',
+  'mask',
+  'point_cloud',
+  'vector',
+  'text',
+  'image',
+  'table',
+  'ranking',
+  'cluster',
+  'effect',
+]
 
 /** 普通のオブジェクトか (null, 配列, 文字などは表として使わない) */
 function isTable(value: unknown): value is Record<string, string> {
@@ -35,8 +86,25 @@ export function setNames(next: Partial<Record<keyof Names, unknown>>): void {
     metrics: isTable(next.metrics) ? next.metrics : {},
     kinds: isTable(next.kinds) ? next.kinds : {},
     entries: isTable(next.entries) ? next.entries : {},
+    roles: isTable(next.roles) ? next.roles : {},
+    forms: isTable(next.forms) ? next.forms : {},
+    splits: isTable(next.splits) ? next.splits : {},
+    guards: isTable(next.guards) ? next.guards : {},
+    origins: isTable(next.origins) ? next.origins : {},
   }
+  failed = false
   for (const listener of listeners) listener()
+}
+
+/** 名前の表を読み込めなかったことを置き, 描き直しを通知する (表は前のまま) */
+export function setNamesFailed(): void {
+  failed = true
+  for (const listener of listeners) listener()
+}
+
+/** 名前の表を読み込めなかったか */
+export function namesFailed(): boolean {
+  return failed
 }
 
 /** 今の名前の表 (useSyncExternalStore が変化を判定できるように, 置き直すまで同じオブジェクトを返す) */
@@ -65,6 +133,31 @@ export function taskName(task: string): string {
 /** 指標の名前 */
 export function metricName(metric: string): string {
   return lookup(current.metrics, metric)
+}
+
+/** 役割の名前 (推論パッケージの role) */
+export function roleName(role: string): string {
+  return lookup(current.roles, role)
+}
+
+/** 出力の形の名前 (推論パッケージの output.form) */
+export function formName(form: string): string {
+  return lookup(current.forms, form)
+}
+
+/** 正解の出どころの名前 */
+export function originName(value: string): string {
+  return lookup(current.origins, value)
+}
+
+/** 安全上の制約の結果の名前 */
+export function guardName(value: string): string {
+  return lookup(current.guards, value)
+}
+
+/** 分割の名前 */
+export function splitName(value: string): string {
+  return lookup(current.splits, value)
 }
 
 /** 推論パッケージの種類のうち, タスクと同じ名前のもの (タスクの名前で出す) */

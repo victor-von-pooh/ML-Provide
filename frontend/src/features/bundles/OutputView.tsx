@@ -1,18 +1,15 @@
 import type { Description } from '../../api/types'
 import { Card } from '../../components/common'
 import {
-  FORM_LABELS,
   isColumnOutput,
   licenseText,
-  ORIGIN_LABELS,
   originNote,
   outputDetails,
   placeText,
-  ROLE_LABELS,
   tableColumnText,
   optionsText,
 } from '../../lib/outputs'
-import { targetKindName } from '../../lib/labels'
+import { formName, originName, roleName, targetKindName } from '../../lib/labels'
 
 /** 説明の 1 行 */
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
@@ -72,9 +69,9 @@ export function OutputView({
   return (
     <dl className="text-sm">
       <Row label="推論パッケージのバージョン">{description.format_version ?? '-'}</Row>
-      <Row label="役割">{ROLE_LABELS[description.role ?? 'predict'] ?? description.role}</Row>
+      <Row label="役割">{roleName(description.role ?? 'predict')}</Row>
       <Row label="出力の形">
-        {form ? (FORM_LABELS[form] ?? form) : '-'}
+        {form ? formName(form) : '-'}
         {details.length > 0 && <span className="text-ink-2"> ({details.join('。')})</span>}
         {!column && (
           <p className="text-xs text-ink-2">
@@ -106,7 +103,7 @@ export function OutputView({
             {target.origin && (
               <>
                 {' '}
-                / 出どころ: {ORIGIN_LABELS[target.origin.type] ?? target.origin.type}
+                / 出どころ: {originName(target.origin.type)}
                 {target.origin.name && ` (${target.origin.name})`}
               </>
             )}

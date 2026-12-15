@@ -10,7 +10,7 @@ import { PathField } from '../../components/PathPicker'
 import { Button, Card, ErrorBox, MoreMenu, PageHeader, Spinner } from '../../components/common'
 import { Crumbs, PageStatus } from '../../components/ui'
 import { formatTime } from '../../lib/format'
-import { STATUS_LABELS } from '../../lib/policy'
+import { guardName } from '../../lib/labels'
 import { useStage } from '../../lib/stage'
 import { useShortPathsIn } from '../../lib/useShortPath'
 
@@ -33,7 +33,7 @@ export function StatusBars({ result }: { result: PolicyResult }) {
         const count = result.counts[status] ?? 0
         return (
           <li key={status} className="grid grid-cols-[9rem_1fr_7rem] items-center gap-2">
-            <span className="text-sm">{STATUS_LABELS[status]}</span>
+            <span className="text-sm">{guardName(status)}</span>
             <span className="h-3 rounded bg-surface-2" aria-hidden>
               <span
                 className={clsx('block h-3 rounded', status === 'ok' ? 'bg-accent' : 'bg-warning')}
@@ -79,7 +79,7 @@ export function PolicyResultList({
           <div className="text-xs text-ink-2">
             {result.rows.toLocaleString()} 件 /{' '}
             {STATUSES.filter((status) => (result.counts[status] ?? 0) > 0)
-              .map((status) => `${STATUS_LABELS[status]} ${result.counts[status]}`)
+              .map((status) => `${guardName(status)} ${result.counts[status]}`)
               .join('、')}
           </div>
         </li>
@@ -190,7 +190,7 @@ function ActionsTable({ id }: { id: string }) {
             <option value="">全ての安全上の制約の結果</option>
             {STATUSES.map((name) => (
               <option key={name} value={name}>
-                {STATUS_LABELS[name]}
+                {guardName(name)}
               </option>
             ))}
           </select>
@@ -229,7 +229,7 @@ function ActionsTable({ id }: { id: string }) {
                         row.status !== 'ok' && 'font-medium text-warning-text',
                       )}
                     >
-                      {STATUS_LABELS[row.status] ?? row.status}
+                      {guardName(row.status)}
                     </td>
                     <td className="px-3 py-1.5 text-ink-2">{row.reasons}</td>
                   </tr>

@@ -13,7 +13,7 @@ import {
   type OutputForm,
   type ProcedureForm,
 } from '../../lib/bundleForm'
-import { FORM_LABELS, ROLE_LABELS } from '../../lib/outputs'
+import { FORM_KEYS, formName, ROLE_KEYS, roleName } from '../../lib/labels'
 
 const field = 'h-8 rounded-lg border border-line bg-surface px-2 text-sm'
 
@@ -161,8 +161,9 @@ export function OutputFields({
   noData: boolean
 }) {
   // 雑音だけの推論パッケージは配列の出力の形だけ (省くとタスクから決められない). 表は学習から作るパッケージだけ
-  const forms = Object.entries(FORM_LABELS).filter(
-    ([value]) => !TRAINED_ONLY_FORMS.includes(value) && (!noData || ARRAY_FORMS.includes(value)),
+  // 選択肢の値は名前と別に持つ (名前の表を読めなくても, キーのまま選べるように)
+  const forms = FORM_KEYS.filter(
+    (value) => !TRAINED_ONLY_FORMS.includes(value) && (!noData || ARRAY_FORMS.includes(value)),
   )
   return (
     <div className="grid gap-3 md:grid-cols-2">
@@ -176,14 +177,12 @@ export function OutputFields({
           onChange={(event) => onRole(event.target.value)}
           className={`${field} w-full`}
         >
-          <option value="">{noData ? '作る (既定)' : '予測する (既定)'}</option>
-          {Object.entries(ROLE_LABELS)
-            .filter(([value]) => value !== (noData ? 'generate' : 'predict'))
-            .map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
+          <option value="">{`${roleName(noData ? 'generate' : 'predict')} (既定)`}</option>
+          {ROLE_KEYS.filter((value) => value !== (noData ? 'generate' : 'predict')).map((value) => (
+            <option key={value} value={value}>
+              {roleName(value)}
+            </option>
+          ))}
         </select>
       </div>
       <div>
@@ -197,9 +196,9 @@ export function OutputFields({
           className={`${field} w-full`}
         >
           <option value="">{noData ? '-' : 'タスクから決める'}</option>
-          {forms.map(([value, label]) => (
+          {forms.map((value) => (
             <option key={value} value={value}>
-              {label}
+              {formName(value)}
             </option>
           ))}
         </select>

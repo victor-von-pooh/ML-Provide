@@ -532,8 +532,10 @@ def get_names() -> dict[str, dict[str, str]]:
     """
     画面に出す名前の表を返す関数
 
-    名前は値を決めているライブラリが持つ (タスクと指標は ML-Quest, データの
-    種類と項目の種類は ML-EDA). 画面は名前の表を持たず, ここから読む
+    名前は値を決めているライブラリが持つ (タスク, 指標, 役割は ML-Quest,
+    データの種類, 項目の種類, 正解の出どころ, 安全上の制約の結果は ML-EDA,
+    推論パッケージの出力の形と分割は ML-Inference). 画面は名前の表を持たず,
+    ここから読む
 
     Parameters
     ----------
@@ -543,13 +545,20 @@ def get_names() -> dict[str, dict[str, str]]:
     ----------
     names: dict[str, dict[str, str]]
         tasks (タスク), metrics (指標), kinds (データの種類), entries (項目の
-        種類) ごとの, キーから名前への辞書
+        種類), roles (役割), forms (出力の形), origins (正解の出どころ),
+        guards (安全上の制約の結果), splits (分割) ごとの, キーから名前への
+        辞書
     """
     names = {
         "tasks": dict(ml_quest.TASK_NAMES),
         "metrics": dict(ml_quest.METRIC_NAMES),
         "kinds": dict(ml_eda.KIND_NAMES),
         "entries": dict(ml_eda.ENTRY_KIND_NAMES),
+        "roles": dict(ml_quest.ROLE_NAMES),
+        "forms": dict(ml_inference.FORM_NAMES),
+        "splits": dict(ml_inference.SPLIT_NAMES),
+        "guards": dict(ml_eda.GUARD_NAMES),
+        "origins": dict(ml_eda.ORIGIN_NAMES),
     }
 
     return names

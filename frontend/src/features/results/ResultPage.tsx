@@ -22,13 +22,8 @@ import { problemIds } from '../../lib/problems'
 import { useStage } from '../../lib/stage'
 import { cautionText } from '../../lib/brief'
 import { formatNumber, formatPercent, formatTime, formatValue, joinWords } from '../../lib/format'
-import {
-  FORM_LABELS,
-  maskNames,
-  TABLE_HEADINGS,
-  tableColumnText,
-  tableRowColumns,
-} from '../../lib/outputs'
+import { formName } from '../../lib/labels'
+import { maskNames, TABLE_HEADINGS, tableColumnText, tableRowColumns } from '../../lib/outputs'
 import {
   CLUSTER_STATUS_LABELS,
   CLUSTER_UNSUPPORTED,
@@ -1378,7 +1373,7 @@ export function ResultPage() {
           }
         />
       ) : !column ? (
-        <StatTile label="出力の形" value={FORM_LABELS[form] ?? form} />
+        <StatTile label="出力の形" value={formName(form)} />
       ) : values ? (
         <StatTile
           label="予測の平均"

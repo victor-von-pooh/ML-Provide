@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { Bundle, Description, ExperimentList, ProblemState, StageProgress } from './api/types'
 import { findAddWay } from './test/addWays'
+import names from './test/names.json'
+import { setNames } from './lib/labels'
 import { ThemeProvider } from './lib/theme'
 import { useTheme } from './lib/themeContext'
 import { StageApp, type StageAppProps } from './StageApp'
@@ -134,6 +136,7 @@ function stubApi(
     const [path, query = ''] = url.slice('/api/infer'.length).split('?')
     const params = new URLSearchParams(query)
     if (path === '/info') return new Promise<Response>(() => {})
+    if (path === '/names') return Response.json(names)
     if (path === '/bundles' && method === 'GET') return Response.json(bundles)
     if (path === '/bundles/b1') return Response.json(BUNDLE)
     if (path === '/progress') {
@@ -204,6 +207,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
+  setNames(names)
 })
 
 /** 学習が要るのに推論パッケージも, パッケージを持つ実験も無い進み */
@@ -401,6 +405,30 @@ describe('StageApp', () => {
     await waitFor(() =>
       expect(screen.queryByText(/学習・評価の段階で学習する/)).not.toBeInTheDocument(),
     )
+  })
+
+  it('名前の表を読めたら、通知を出さない', async () => {
+    stubApi()
+    renderStage()
+    await screen.findByRole('link', { name: '解約の予測' })
+    expect(screen.queryByText(/名前の表を読めませんでした/)).not.toBeInTheDocument()
+  })
+
+  it('名前の表を読めなかったら、英字の名前で出していることを 1 か所だけ通知する', async () => {
+    const fetchMock = stubApi()
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) =>
+        String(input).startsWith('/api/infer/names')
+          ? new Response(null, { status: 500 })
+          : fetchMock(input, init),
+      ),
+    )
+    renderStage()
+    expect(
+      await screen.findByText('名前の表を読めませんでした。英字の名前で出しています。'),
+    ).toBeInTheDocument()
+    expect(screen.getAllByText(/名前の表を読めませんでした/)).toHaveLength(1)
   })
 
   it('API を全て apiBase の下に呼び、パスを basename の下に置く', async () => {

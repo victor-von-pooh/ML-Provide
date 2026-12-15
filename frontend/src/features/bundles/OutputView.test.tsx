@@ -50,10 +50,10 @@ describe('列の出力でない推論パッケージの画面', () => {
         modelLoaded={false}
       />,
     )
-    expect(screen.getByText('作る')).toBeInTheDocument()
+    expect(screen.getByText('生成する')).toBeInTheDocument()
     expect(screen.getByText(/ベクトル/)).toBeInTheDocument()
     expect(screen.getByText(/結論は件数だけです/)).toBeInTheDocument()
-    expect(screen.getByText(/今の処理の出力/)).toBeInTheDocument()
+    expect(screen.getByText(/今ある処理の出力/)).toBeInTheDocument()
     expect(screen.getByText('ddim')).toBeInTheDocument()
     expect(screen.getByText(/50 回、乱数の種/)).toBeInTheDocument()
     expect(screen.getByRole('list', { name: '学習済みの重みの置き方' })).toHaveTextContent(

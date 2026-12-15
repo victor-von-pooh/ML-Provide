@@ -69,7 +69,7 @@ describe('方策の結果の画面', () => {
       '範囲内に補正0 件',
       '決めた行動に切り替え0 件',
       '停止0 件',
-      '元の制御に引き渡し1 件',
+      '元の制御に戻す1 件',
     ])
     expect(screen.getByRole('link', { name: 'CSV' })).toHaveAttribute(
       'href',

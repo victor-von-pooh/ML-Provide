@@ -508,7 +508,7 @@ test('役割が列の予測でない問題の設定は, つなぐとまだ扱わ
   await field.fill(path.resolve(import.meta.dirname, '.work', 'problem-generate'))
   await page.getByRole('button', { name: 'つなぐ', exact: true }).click()
   await expect(page.getByRole('heading', { name: '問題: 総菜の問題' })).toBeVisible()
-  await expect(page.getByText('役割: 作る、正解の種類は画像')).toBeVisible()
+  await expect(page.getByText('役割: 生成する、正解の種類は画像')).toBeVisible()
   await expect(page.getByText(/推論の結論はまだ扱いません/).first()).toBeVisible()
   await expect(under).toHaveValue('3')
 
@@ -541,7 +541,7 @@ test('バージョン 3 の領域の推論パッケージは, 結論の決め方
     // 推論パッケージの画面: 役割と出力, 正解の出どころの注意, 決め方と意思決定の欄は無い
     await page.goto(`/bundles/${bundle.id}`)
     await expect(page.getByText(/番号ごとの名前 0: 背景, 1: 物/)).toBeVisible()
-    await expect(page.getByText('今の処理の出力 (今の判定)', { exact: false })).toBeVisible()
+    await expect(page.getByText('今ある処理の出力 (今の判定)', { exact: false })).toBeVisible()
     await expect(page.getByRole('note', { name: '推論パッケージの注意' })).toContainText(
       'その処理を超えられません',
     )
@@ -593,7 +593,7 @@ test('バージョン 3 のベクトルの推論パッケージは最初の値�
   let laterId = ''
   try {
     await page.goto(`/bundles/${id}`)
-    await expect(page.getByText('まとめる', { exact: true })).toBeVisible()
+    await expect(page.getByText('クラスタリング', { exact: true })).toBeVisible()
     await page.getByLabel(/推論するデータ/).fill(path.join(root, 'new.csv'))
     await page.getByRole('button', { name: '推論する' }).click()
     // 結果の内訳, 表, 種類のカードは「詳しく」の中
@@ -1617,7 +1617,7 @@ test('雛形の学習が実験の中に書き出した方策パッケージを, 
   await page.getByRole('button', { name: 'まとめて決める' }).click()
   const bars = page.getByRole('list', { name: '安全上の制約の結果ごとの件数' })
   await expect(bars).toContainText('通過1 件', { timeout: 30_000 })
-  await expect(bars).toContainText('元の制御に引き渡し1 件')
+  await expect(bars).toContainText('元の制御に戻す1 件')
   await page.goto('/results')
   await page
     .locator('section', { has: page.getByRole('heading', { name: '方策の結果' }) })
@@ -1626,7 +1626,7 @@ test('雛形の学習が実験の中に書き出した方策パッケージを, 
     .click()
   await expect(
     page.getByRole('table', { name: '観測ごとの行動と安全上の制約の結果の表' }),
-  ).toContainText('元の制御に引き渡し')
+  ).toContainText('元の制御に戻す')
 
   // 一覧では登録済みと出る
   await page.goto('/policies')

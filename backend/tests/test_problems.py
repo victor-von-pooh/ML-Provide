@@ -696,7 +696,7 @@ def test_other_role(client: TestClient, tmp_path: Path) -> None:
     assert state.status_code == 200, state.text
     linked = state.json()["linked"]
     assert linked["handled"] is False
-    assert linked["role"] == "作る、正解の種類は画像"
+    assert linked["role"] == "生成する、正解の種類は画像"
     assert linked["decision"] is None and linked["horizon"] is None
     assert linked["basis"] is None and linked["issues"] == []
     assert "推論の結論はまだ扱いません" in linked["text"]
