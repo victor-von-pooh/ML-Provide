@@ -183,6 +183,7 @@ def test_names_come_from_the_libraries(client: TestClient) -> None:
         "entries": ml_eda.ENTRY_KIND_NAMES,
         "roles": ml_quest.ROLE_NAMES,
         "forms": ml_inference.FORM_NAMES,
+        "origins": ml_eda.ORIGIN_NAMES,
     }
     # 推論パッケージの種類のうちタスクと同じ名前のものは, タスクの名前で出す
     assert {"anomaly", "uplift", "price", "demand", "group", "rank"} <= set(

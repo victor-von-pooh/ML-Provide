@@ -3,14 +3,13 @@ import { Card } from '../../components/common'
 import {
   isColumnOutput,
   licenseText,
-  ORIGIN_LABELS,
   originNote,
   outputDetails,
   placeText,
   tableColumnText,
   optionsText,
 } from '../../lib/outputs'
-import { formName, roleName, targetKindName } from '../../lib/labels'
+import { formName, originName, roleName, targetKindName } from '../../lib/labels'
 
 /** 説明の 1 行 */
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
@@ -104,7 +103,7 @@ export function OutputView({
             {target.origin && (
               <>
                 {' '}
-                / 出どころ: {ORIGIN_LABELS[target.origin.type] ?? target.origin.type}
+                / 出どころ: {originName(target.origin.type)}
                 {target.origin.name && ` (${target.origin.name})`}
               </>
             )}

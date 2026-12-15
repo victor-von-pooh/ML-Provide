@@ -1,6 +1,6 @@
 import type { Description } from '../api/types'
+import { originName } from './labels'
 import {
-  ORIGIN_LABELS,
   isColumnOutput,
   licenseText,
   maskNames,
@@ -225,7 +225,7 @@ describe('表の出力', () => {
 })
 
 describe('正解の出どころの名前', () => {
-  it('ML-Found の FORMAT.md の種類の全てに名前がある', () => {
+  it('ML-Found の FORMAT.md の種類の全てに, ML-EDA の名前がある', () => {
     const types = [
       'process',
       'annotation',
@@ -236,7 +236,8 @@ describe('正解の出どころの名前', () => {
       'none',
       'unknown',
     ]
-    for (const type of types) expect(ORIGIN_LABELS[type], type).toBeTruthy()
-    expect(ORIGIN_LABELS.none).toBe('無い')
+    // 名前は /api/names の origins (ML-EDA の ORIGIN_NAMES) から引く. 表に無ければ値のまま出る
+    for (const type of types) expect(originName(type), type).not.toBe(type)
+    expect(originName('none')).toBe('正解なし')
   })
 })

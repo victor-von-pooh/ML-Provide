@@ -541,7 +541,7 @@ test('バージョン 3 の領域の推論パッケージは, 結論の決め方
     // 推論パッケージの画面: 役割と出力, 正解の出どころの注意, 決め方と意思決定の欄は無い
     await page.goto(`/bundles/${bundle.id}`)
     await expect(page.getByText(/番号ごとの名前 0: 背景, 1: 物/)).toBeVisible()
-    await expect(page.getByText('今の処理の出力 (今の判定)', { exact: false })).toBeVisible()
+    await expect(page.getByText('今ある処理の出力 (今の判定)', { exact: false })).toBeVisible()
     await expect(page.getByRole('note', { name: '推論パッケージの注意' })).toContainText(
       'その処理を超えられません',
     )
