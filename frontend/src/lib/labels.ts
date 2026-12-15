@@ -4,7 +4,8 @@
  * 名前は値を決めているライブラリが持つ. タスク, 指標, 役割は ML-Quest, データの種類と
  * 項目の種類, 正解の出どころ, 安全上の制約の結果は ML-EDA, 推論パッケージの出力の形と分割は ML-Inference が持つ.
  * 画面は名前の表を持たず, 起動のときに 1 回読んだ表から引く.
- * 読み込む前と, 表に無いキーは, キーをそのまま出す
+ * 読み込む前と, 表に無いキーは, キーをそのまま出す. 読み込めなかったときは, 画面に 1 か所だけ通知を出す.
+ * 選択肢の値 (役割と出力の形) は名前と別に下の ROLE_KEYS と FORM_KEYS で持ち, 表が空でもキーのまま選べる
  */
 export interface Names {
   /** タスクの名前 (キーは推論パッケージの task と, タスクと同じ名前の種類) */
@@ -41,7 +42,37 @@ const EMPTY: Names = {
 }
 
 let current: Names = EMPTY
+let failed = false
 const listeners = new Set<() => void>()
+
+/**
+ * 役割の選択肢の値 (選択肢の並び. ML-Quest の ROLES と同じ値)
+ *
+ * 名前の表を読めなくても選べるように, 値だけをここに持つ. 名前は roleName で引く.
+ * テストが names.json の roles の並びと同じかを確かめる
+ */
+export const ROLE_KEYS: readonly string[] = ['predict', 'generate', 'rank', 'group', 'effect']
+
+/**
+ * 出力の形の選択肢の値 (選択肢の並び. ML-Inference の FORMS と同じ値)
+ *
+ * 名前の表を読めなくても選べるように, 値だけをここに持つ. 名前は formName で引く.
+ * テストが names.json の forms の並びと同じかを確かめる
+ */
+export const FORM_KEYS: readonly string[] = [
+  'class',
+  'value',
+  'distribution',
+  'mask',
+  'point_cloud',
+  'vector',
+  'text',
+  'image',
+  'table',
+  'ranking',
+  'cluster',
+  'effect',
+]
 
 /** 普通のオブジェクトか (null, 配列, 文字などは表として使わない) */
 function isTable(value: unknown): value is Record<string, string> {
@@ -61,7 +92,19 @@ export function setNames(next: Partial<Record<keyof Names, unknown>>): void {
     guards: isTable(next.guards) ? next.guards : {},
     origins: isTable(next.origins) ? next.origins : {},
   }
+  failed = false
   for (const listener of listeners) listener()
+}
+
+/** 名前の表を読み込めなかったことを置き, 描き直しを通知する (表は前のまま) */
+export function setNamesFailed(): void {
+  failed = true
+  for (const listener of listeners) listener()
+}
+
+/** 名前の表を読み込めなかったか */
+export function namesFailed(): boolean {
+  return failed
 }
 
 /** 今の名前の表 (useSyncExternalStore が変化を判定できるように, 置き直すまで同じオブジェクトを返す) */

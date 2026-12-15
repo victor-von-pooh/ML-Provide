@@ -3,10 +3,17 @@ import { afterEach, expect, test } from 'vitest'
 import names from '../test/names.json'
 import {
   entryName,
+  FORM_KEYS,
+  formName,
   getNames,
+  guardName,
   kindName,
   metricName,
+  originName,
+  ROLE_KEYS,
+  roleName,
   setNames,
+  splitName,
   subscribeNames,
   targetKindName,
   taskName,
@@ -79,4 +86,26 @@ test('表を置き直すと通知し, 外した後は通知しない', () => {
   stop()
   setNames(names)
   expect(count).toBe(1)
+})
+
+test('役割, 出力の形, 正解の出どころ, 安全上の制約の結果, 分割の名前を受け取った表から引く', () => {
+  expect(roleName('generate')).toBe('生成する')
+  expect(formName('effect')).toBe('行動ごとの差')
+  expect(originName('none')).toBe('正解なし')
+  expect(guardName('handover')).toBe('元の制御に戻す')
+  expect(splitName('valid')).toBe('検証用')
+})
+
+test('名前の表が空なら、役割, 出力の形, 正解の出どころ, 安全上の制約の結果, 分割はキーのまま出す', () => {
+  setNames({})
+  expect(roleName('generate')).toBe('generate')
+  expect(formName('effect')).toBe('effect')
+  expect(originName('none')).toBe('none')
+  expect(guardName('handover')).toBe('handover')
+  expect(splitName('valid')).toBe('valid')
+})
+
+test('選択肢の値は受け取る表のキーと同じ並び', () => {
+  expect(ROLE_KEYS).toEqual(Object.keys(names.roles))
+  expect(FORM_KEYS).toEqual(Object.keys(names.forms))
 })

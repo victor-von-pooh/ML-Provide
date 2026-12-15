@@ -4,7 +4,7 @@ import { BrowserRouter } from 'react-router'
 
 import { App } from './App'
 import { ApiContext, ApiError, createApi } from './api/client'
-import { getNames, setNames, subscribeNames } from './lib/labels'
+import { getNames, namesFailed, setNames, setNamesFailed, subscribeNames } from './lib/labels'
 import { StageContext, type StageKey, type StageValue } from './lib/stage'
 import { ThemeProvider } from './lib/theme'
 
@@ -68,8 +68,9 @@ export function StageApp({
   const [queryClient] = useState(makeQueryClient)
   const api = useMemo(() => createApi(apiBase, problemApiBase), [apiBase, problemApiBase])
   // 名前の表は起動のときに 1 回読み込む. 読み込んだ表を置くと, 全体を描き直す (読み込む前と,
-  // 読み込めなかったときは, キーのまま出す)
+  // 読み込めなかったときは, キーのまま出す. 読み込めなかったときは, 上に 1 か所だけ通知を出す)
   useSyncExternalStore(subscribeNames, getNames)
+  const failed = useSyncExternalStore(subscribeNames, namesFailed)
   useEffect(() => {
     let alive = true
     api
@@ -77,7 +78,9 @@ export function StageApp({
       .then((names) => {
         if (alive) setNames(names)
       })
-      .catch(() => {})
+      .catch(() => {
+        if (alive) setNamesFailed()
+      })
     return () => {
       alive = false
     }
@@ -110,6 +113,11 @@ export function StageApp({
             <BrowserRouter basename={basename}>
               {/* 部品の範囲の目印 (ML-Studio の画面で押したキーを拾わないため. 箱は作らない) */}
               <div data-stage-root className="contents">
+                {failed && (
+                  <p role="status" className="px-4 py-2 text-xs text-ink-2">
+                    名前の表を読めませんでした。英字の名前で出しています。
+                  </p>
+                )}
                 <App />
               </div>
             </BrowserRouter>
