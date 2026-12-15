@@ -1145,6 +1145,8 @@ export interface ResultCheck {
   baseline_label: string | null
   /** 比べた相手の数 (前の結果は無い) */
   rivals?: number | null
+  /** 比べた相手の名前の並び (前の結果は無い) */
+  rival_names?: string[] | null
   /** 問題の設定で答えた比べる相手の名前 (今のやり方を書いた問題と, rivals を持たない結果は無いか null) */
   named?: string | null
   /** 今のやり方を書く問いの題 (named を出すときに, 何に答えれば比べるかを言うため) */

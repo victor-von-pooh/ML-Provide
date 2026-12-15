@@ -25,6 +25,7 @@ from ml_provide.rivals import (
     current_values,
     table_answers,
     trivial_rows,
+    untested_row,
 )
 
 # 学習・評価の評価の表の行 (回帰. 指標の無い行と, MAE の列ごとの行)
@@ -224,8 +225,18 @@ def test_brief_names_rival() -> None:
         found["points"]
     )
     assert (
-        "学習・評価の判定と同じ 2 つの相手のうち、最も手強い相手と比べました。"
+        "学習・評価の判定と同じ 2 つの相手 (「常に平均値 (10) を返すモデル」、"
+        "「常に中央値 (16) を返すモデル」) のうち、最も手強い「常に中央値 (16) "
+        "を返すモデル」と比べました。"
     ) in found["points"]
+    # 名前の並びを持たない結果は, 選んだ相手の名前だけを書く
+    named_only = compared_brief(
+        {"learned_checked": True}, {**check, "rival_names": None}
+    )
+    assert (
+        "学習・評価の判定と同じ 2 つの相手のうち、最も手強い「常に中央値 "
+        "(16) を返すモデル」と比べました。"
+    ) in named_only["points"]
     # 問いの題が無い (今のやり方を答えたか, 問いが出ない) ときは 1 文だけ
     assert (
         "問題の設定で答えた比べる相手「前の日と同じ」とは比べていません。"
@@ -392,6 +403,109 @@ def test_predict_uses_experiment_table(
     assert f"{view['check']['baseline_name']}の MAE は " in (
         view["brief"]["reason"]
     )
+
+
+def test_predict_names_untested_rival(
+    client: TestClient, tmp_path: Path  # noqa: F811
+) -> None:
+    """
+    学習で今のやり方と比べなかった実験の推論パッケージでは, 問題をつないで
+    いなくても, ML-Quest が書いた比べる相手と比べていないことを理由の箇条
+    に書くことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    csv = write_data(tmp_path / "data", True)
+    paths = write_part(tmp_path / "rain", csv, {
+        "format_version": 1, "target": "rain", "task": "regression",
+        "steps": [
+            {"op": "lead", "horizon": 3, "time": "date", "freq": "1D"},
+            {"op": "drop_missing"},
+            {"op": "drop_columns", "columns": ["c", "label", "date"]},
+            {"op": "standardize", "columns": "auto"},
+        ],
+        "split": {"method": "random", "valid": 0.2, "seed": 0},
+    }, 2, 1)
+    write_evaluation(paths["run"], "trivial_test", [
+        {"rows": 8, "better_rows": 6, "worse_rows": 2,
+         "trivial_answer": 0.05,
+         "trivial_name": "常に平均値 (0.05) を返すモデル"},
+        {"rows": 8, "better_rows": 6, "worse_rows": 2,
+         "trivial_answer": -0.1,
+         "trivial_name": "常に中央値 (-0.1) を返すモデル"},
+    ])
+    write_evaluation(paths["run"], "current_untested", [{
+        "name": "3 日後も前の日と同じと答える",
+        "question": "今のやり方をデータでどう書きますか",
+        "reason": "今のやり方をデータで書いていないため",
+    }])
+    (paths["run"] / "run.json").write_text("{}", encoding="utf-8")
+    response = client.post("/api/bundles/create", json={
+        "name": "雨の量", "spec": str(paths["spec"]),
+        "dataset": str(paths["dataset"]), "weights": str(paths["run"]),
+    })
+    assert response.status_code == 201, response.text
+    bundle = response.json()["id"]
+
+    source = tmp_path / "new.csv"
+    fresh = pd.read_csv(csv)
+    fresh["c"] = fresh["c"] + 1000
+    fresh.to_csv(source, index=False)
+    response = client.post(f"/api/bundles/{bundle}/predict",
+                           json={"source": str(source)})
+    assert response.status_code == 201, response.text
+    view = response.json()
+    assert view["check"]["named"] == "3 日後も前の日と同じと答える"
+    assert view["check"]["rival_names"] == [
+        "常に平均値 (0.05) を返すモデル", "常に中央値 (-0.1) を返すモデル"
+    ]
+    points = view["brief"]["points"]
+    assert (
+        "学習・評価の判定と同じ 2 つの相手 (「常に平均値 (0.05) を返す"
+        "モデル」、「常に中央値 (-0.1) を返すモデル」) のうち、最も手強い"
+        f"「{view['check']['baseline_name']}」と比べました。"
+    ) in points
+    assert (
+        "問題の設定で答えた比べる相手「3 日後も前の日と同じと答える」とは"
+        "比べていません。その相手とも比べるには、学習・評価の段階で「今の"
+        "やり方をデータでどう書きますか」に答えて学習し直し、推論パッケージ"
+        "を作り直してください。"
+    ) in points
+
+
+def test_untested_row(tmp_path: Path) -> None:
+    """
+    今のやり方と比べなかったことの評価を, 判定の表と同じ分割のときだけ
+    読むことを確かめる関数 (ml_quest.verdict の untested_note と同じ)
+
+    Parameters
+    ----------
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    run = tmp_path / "run"
+    row = {"name": " 前の日と同じ ", "question": "", "reason": "理由"}
+    write_evaluation(run, "current_untested", [row])
+    # 判定の表が無ければ読まない
+    assert untested_row(run) is None
+    write_evaluation(run, "trivial_test", TABLE_ROWS)
+    assert untested_row(run) == {"name": "前の日と同じ", "question": ""}
+    # 判定の表と分割が違えば読まない
+    write_evaluation(run, "current_untested", [row], split="valid")
+    assert untested_row(run) is None
 
 
 def lead_frame() -> pd.DataFrame:
@@ -649,9 +763,10 @@ def test_predict_class_actions_with_table(
     assert check["baseline_label"] == "要らない"
     assert check["rivals"] == 1
     assert check["actions"]["rows"] == check["rows"]
-    assert "比べる相手は、学習・評価の判定と同じです。" in (
-        view["brief"]["points"]
-    )
+    assert (
+        "比べる相手は、学習・評価の判定と同じ「常に「要らない」を返す"
+        "モデル」です。"
+    ) in view["brief"]["points"]
 
 
 def test_question_only_when_unanswered() -> None:

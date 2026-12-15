@@ -19,6 +19,7 @@ import pandas as pd
 from ml_quest.problem import applies
 from ml_quest.questions import BY_ID
 from ml_quest.verdict import (
+    UNTESTED_EVALUATION,
     VERDICT_EVALUATIONS,
     MetricRow,
     accuracy_upper,
@@ -132,6 +133,54 @@ def trivial_rows(run: Path) -> Optional[list[dict[str, Any]]]:
         return [row for row in evaluation.rows if isinstance(row, dict)]
 
     return []
+
+
+def untested_row(run: Path) -> Optional[dict[str, str]]:
+    """
+    実験の, 今のやり方と比べなかったことの評価 (current_untested.json) の
+    名前と問いを返す関数
+
+    ML-Quest の学習のスクリプトが判定の表と同じ分割で書き, ML-Quest の判定
+    が文に足すもの. 読み方は ml_quest.verdict の untested_note と同じ
+
+    Parameters
+    ----------
+    run: Path
+        実験のディレクトリ
+
+    Returns
+    ----------
+    untested: Optional[dict[str, str]]
+        name (問題の設定で答えた比べる相手の名前) と question (答えると
+        比べられる問いの題). どちらも無ければ空の文字. 評価が無いか, 判定
+        の表と分割か形が合わなければ None
+    """
+    folder = run / EVALUATIONS_DIR
+    files = verdict_file_paths(folder)
+    evaluations = load_evaluations(folder, files) if files else []
+    by_name = {evaluation.name: evaluation for evaluation in evaluations}
+    # (判定の表と同じ分割の評価だけを使う)
+    split = next((
+        split for name, split in VERDICT_EVALUATIONS
+        if name in by_name and by_name[name].split == split
+    ), None)
+    evaluation = by_name.get(UNTESTED_EVALUATION)
+    if (
+        split is None or evaluation is None or evaluation.kind != "table"
+        or evaluation.split != split or not isinstance(evaluation.rows, list)
+        or len(evaluation.rows) != 1
+        or not isinstance(evaluation.rows[0], dict)
+    ):
+        return None
+    row = evaluation.rows[0]
+    untested = {
+        key: value.strip() if isinstance(value, str) else ""
+        for key, value in (
+            ("name", row.get("name")), ("question", row.get("question"))
+        )
+    }
+
+    return untested
 
 
 def answer_of(name: str, exact: Any, amount: bool) -> Any:
@@ -460,8 +509,10 @@ def rival_spec(
         answers (学習用のデータから作った, 常に同じ値を返すモデルの name
         と answer), current (今のやり方の決まり. 無ければ None),
         current_name (今のやり方の名前), named (問題の設定で答えた比べる
-        相手の名前. 無ければ None), question (今のやり方を書く問いの題.
-        今のやり方を答えた問題, 問いが出ない問題と, 問題が無ければ None), broken (評価の表の形が崩れているか)
+        相手の名前. 学習で今のやり方と比べなかったことの評価の名前が先.
+        無ければ None), question (今のやり方を書く問いの題. 評価があれば
+        その問い. 今のやり方を答えた問題, 問いが出ない問題と, 問題が
+        無ければ None), broken (評価の表の形が崩れているか)
     """
     amount = bundle.task in ("regression", "forecasting")
     entry = store.find(bundle_id) if store is not None else None
@@ -470,6 +521,7 @@ def rival_spec(
     # 表の形が崩れていれば, 学習・評価と同じく判定できないので相手を作らない
     answers: list[dict[str, Any]] = []
     broken = False
+    untested: Optional[dict[str, str]] = None
     try:
         run = traced_run({**meta, "bundle_id": bundle_id}, store)
         rows = trivial_rows(run) if run is not None else []
@@ -477,6 +529,8 @@ def rival_spec(
             broken = True
         else:
             answers = table_answers(rows, target, amount)
+            # 学習で今のやり方と比べなかったこと (ML-Quest が書いた名前と問い)
+            untested = untested_row(run) if run is not None else None
     except Exception as error:
         LOGGER.warning("比べる相手の表を読めません", exc_info=error)
     if not answers and amount and not broken:
@@ -488,17 +542,26 @@ def rival_spec(
         current_rule(problem, bundle, target)
         if problem is not None and not broken else None
     )
-    named = problem_value(problem, NAMED_KEY) if problem is not None else None
+    # 学習で今のやり方と比べなかったことの評価があれば, ML-Quest が書いた
+    # 名前と問いを使う (問題をつないでいない推論パッケージでも, 答えた比べる
+    # 相手と比べていないことを言うため). 無ければ, つないだ問題から読む
+    named = (
+        untested["name"] if untested is not None and untested["name"]
+        else problem_value(problem, NAMED_KEY) if problem is not None
+        else None
+    )
     named = named.strip() if isinstance(named, str) and named.strip() else None
+    question = (
+        untested["question"] or None if untested is not None
+        else current_question(problem) if problem is not None else None
+    )
     spec = {
         "answers": answers, "current": rule,
         "current_name": (
             CURRENT_NAME.format(name=named) if named else DEFAULT_CURRENT
         ),
         "named": named,
-        "question": (
-            current_question(problem) if problem is not None else None
-        ),
+        "question": question,
         "broken": broken,
     }
 
