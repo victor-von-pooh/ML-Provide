@@ -959,6 +959,7 @@ def test_number_texts() -> None:
     assert percent_text(0.0025) == "0.3 %"
 
 
+@pytest.mark.usefixtures("legacy_rivals")
 def test_brief_in_results(
     tmp_path: Path, client: TestClient  # noqa: F811
 ) -> None:

@@ -352,6 +352,7 @@ def predict(api: TestClient, bundle_id: str, csv: Path) -> dict[str, Any]:
     return result
 
 
+@pytest.mark.usefixtures("legacy_rivals")
 def test_result_verdict_made(
     tmp_path: Path, client: TestClient  # noqa: F811
 ) -> None:

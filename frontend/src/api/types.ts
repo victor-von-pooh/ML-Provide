@@ -1131,13 +1131,22 @@ export interface Summary extends Counts {
   groups?: (Counts & { group: string })[]
 }
 
-/** 予測を正解の列と比べた確認 (分類は accuracy, 量は MAE. 基準はいつも最も多い答えか平均を答えた値) */
+/**
+ * 予測を正解の列と比べた確認 (分類は accuracy, 量は MAE. 基準は学習・評価の判定と同じ相手のうち
+ * 最も手強い相手の値)
+ */
 export interface ResultCheck {
   metric: 'accuracy' | 'mae'
   value: number
   baseline: number
-  /** 分類の, いつも答える最も多い答え (量と, 行動で数えた答え合わせは null) */
+  /** 比べた相手の名前 (「常に中央値 (16.6) を返すモデル」など. 前の結果と行動で数えた答え合わせは無い) */
+  baseline_name?: string | null
+  /** 分類の, 相手が常に返す答え (量と, 行動で数えた答え合わせは null) */
   baseline_label: string | null
+  /** 比べた相手の数 (前の結果は無い) */
+  rivals?: number | null
+  /** 問題の 5 の節の比べる相手の文 (今のやり方と比べたときと, 前の結果は無いか null) */
+  named?: string | null
   /**
    * 答え合わせを行動で数えたときの基準が, いつも行動する方か (振り分ける型の答え合わせだけ.
    * 他は無い)

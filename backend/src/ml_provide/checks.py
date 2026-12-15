@@ -3,6 +3,14 @@ from typing import Any, Optional
 
 import pandas as pd
 
+from ml_provide.rivals import (
+    amount_entries,
+    chosen_amount,
+    chosen_class,
+    class_entries,
+    current_values,
+)
+
 # 結論の保留の判断 (確信が低く, 予測を使わない行. accuracy には数えない)
 UNDECIDED = "保留"
 
@@ -182,9 +190,125 @@ def action_check(
     return counts
 
 
+def class_check(
+    truth: pd.Series, guess: pd.Series, target: str, rivals: Any
+) -> Optional[dict[str, Any]]:
+    """
+    分類の結果を, 比べる相手と比べた確認を返す関数
+
+    Parameters
+    ----------
+    truth: pd.Series
+        比べる行の正解 (比べる文字)
+    guess: pd.Series
+        比べる行の予測 (比べる文字)
+    target: str
+        正解の列の名前
+    rivals: Any
+        比べる相手 (rivals.rival_spec の中身. 残す前の結果は None)
+
+    Returns
+    ----------
+    check: Optional[dict[str, Any]]
+        result_check の分類の中身 (actions の無いもの). 相手を残す前の
+        結果は前の数え方 (この表で最も多い答え) で, 相手の名前を持たない.
+        相手が無ければ None
+    """
+    if rivals is None:
+        common = truth.value_counts()
+        legacy = {
+            "metric": "accuracy",
+            "value": float((truth == guess).mean()),
+            "baseline": float(common.iloc[0] / len(truth)),
+            "baseline_label": str(common.index[0]),
+            "rows": int(len(truth)),
+        }
+        return legacy
+    spec = rivals if isinstance(rivals, dict) else {}
+    entries = class_entries(truth, guess, target, spec)
+    chosen = chosen_class(entries)
+    if chosen is None:
+        return None
+    label = next((
+        label_text(item.get("answer"))
+        for item in spec.get("answers") or []
+        if item.get("name") == chosen.trivial_name
+    ), None)
+    check = {
+        "metric": "accuracy",
+        "value": chosen.value,
+        "baseline": chosen.trivial_value,
+        "baseline_name": chosen.trivial_name,
+        "baseline_label": label,
+        "rows": chosen.rows,
+        "rivals": len(entries),
+        "named": spec.get("named"),
+    }
+
+    return check
+
+
+def amount_check(
+    frame: pd.DataFrame, truth: pd.Series, guess: pd.Series, target: str,
+    rivals: Any
+) -> Optional[dict[str, Any]]:
+    """
+    量の結果を, 比べる相手と比べた確認を返す関数
+
+    Parameters
+    ----------
+    frame: pd.DataFrame
+        予測の表 (今のやり方の k 期前を作るため, 比べる行を絞る前の表)
+    truth: pd.Series
+        比べる行の正解 (数)
+    guess: pd.Series
+        比べる行の予測 (数)
+    target: str
+        正解の列の名前
+    rivals: Any
+        比べる相手 (rivals.rival_spec の中身. 残す前の結果は None)
+
+    Returns
+    ----------
+    check: Optional[dict[str, Any]]
+        result_check の量の中身. 相手を残す前の結果は前の数え方 (この表
+        の正解の平均) で, 相手の名前を持たない. 相手が無ければ None
+    """
+    if rivals is None:
+        legacy = {
+            "metric": "mae",
+            "value": float((truth - guess).abs().mean()),
+            "baseline": float((truth - truth.mean()).abs().mean()),
+            "baseline_label": None,
+            "rows": int(len(truth)),
+        }
+        return legacy
+    spec = rivals if isinstance(rivals, dict) else {}
+    current = current_values(frame, spec.get("current"), target)
+    entries = amount_entries(truth, guess, target, spec, current)
+    chosen = chosen_amount(entries)
+    if chosen is None:
+        return None
+    current_name = spec.get("current_name")
+    check = {
+        "metric": "mae",
+        "value": chosen.value,
+        "baseline": chosen.trivial_value,
+        "baseline_name": chosen.trivial_name,
+        "baseline_label": None,
+        "rows": chosen.rows,
+        "rivals": len(entries),
+        "named": None if any(
+            entry.trivial_name == current_name for entry in entries
+        ) else spec.get("named"),
+    }
+
+    return check
+
+
 def result_check(
     frame: pd.DataFrame, target: str, task: Optional[str],
-    decision: Any = None
+    decision: Any = None, rivals: Any = None
 ) -> Optional[dict[str, Any]]:
     """
     予測を正解の列と比べて, 当てになるかの確認の値を数える関数
@@ -202,16 +326,22 @@ def result_check(
     decision: Any = None
         結果の意思決定 (対象を選ぶか振り分ける意思決定なら, 行動の数も
         数える)
+    rivals: Any = None
+        比べる相手 (rivals.rival_spec の中身. 学習・評価と同じ相手. 相手
+        を残す前の結果の None は, 前の数え方 (この表の中の基準))
 
     Returns
     ----------
     check: Optional[dict[str, Any]]
-        metric (accuracy か mae), value, baseline (分類はいつも最も多い
-        答えにした accuracy, 量はいつも平均を答えた MAE),
-        baseline_label (分類の最も多い答え), rows (比べた行の数).
-        分類で行動を比べられれば, actions (action_check の数) も持つ.
-        比べられなければ None (正解の列が無いか空, 予測した行が無い,
-        他のタスク, 全ての行が保留か学習に使った件)
+        metric (accuracy か mae), value, baseline (最も手強い相手の値),
+        baseline_name (その相手の名前), baseline_label (分類の相手の
+        答え. 量は None), rows (比べた行の数), rivals (比べた相手の数),
+        named (5 の節の比べる相手の文. 今のやり方と比べたときは None).
+        今のやり方を選んだときの value と rows は, 今のやり方の値を
+        作れた行の値. 分類で行動を比べられれば, actions (action_check
+        の数) も持つ. 比べられなければ None (正解の列が無いか空, 予測
+        した行が無い, 他のタスク, 全ての行が保留か学習に使った件, 比べる
+        相手が無い)
     """
     if task != CLASSIFICATION and task not in AMOUNTS:
         return None
@@ -231,14 +361,10 @@ def result_check(
     if task == CLASSIFICATION:
         truth = rows[target].map(label_text)
         guess = rows["prediction"].map(label_text)
-        common = truth.value_counts()
-        check: dict[str, Any] = {
-            "metric": "accuracy",
-            "value": float((truth == guess).mean()),
-            "baseline": float(common.iloc[0] / len(truth)),
-            "baseline_label": str(common.index[0]),
-            "rows": int(len(rows)),
-        }
+        found = class_check(truth, guess, target, rivals)
+        if found is None:
+            return None
+        check: dict[str, Any] = found
         positive = acting_positive(decision)
         actions = action_check(frame, target, positive) if (
             positive is not None
@@ -253,14 +379,8 @@ def result_check(
         return None
     truth_numbers = truth_numbers[valid].astype(float)
     guess_numbers = guess_numbers[valid].astype(float)
-    check = {
-        "metric": "mae",
-        "value": float((truth_numbers - guess_numbers).abs().mean()),
-        "baseline": float(
-            (truth_numbers - truth_numbers.mean()).abs().mean()
-        ),
-        "baseline_label": None,
-        "rows": int(valid.sum()),
-    }
+    measured = amount_check(
+        frame, truth_numbers, guess_numbers, target, rivals
+    )
 
-    return check
+    return measured

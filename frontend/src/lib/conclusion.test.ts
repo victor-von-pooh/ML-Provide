@@ -323,6 +323,18 @@ describe('理由のカードの先頭の基準と比べる相手', () => {
     ])
   })
 
+  it('学習・評価と同じ相手の名前を持つ確認は, 比べていないことの文を重ねない', () => {
+    const lines = criteriaLines({
+      baseline: '前の日と同じ気温。',
+      check: {
+        metric: 'mae',
+        baseline_label: null,
+        baseline_name: '常に中央値 (16.6) を返すモデル',
+      },
+    })
+    expect(lines).toEqual(['比べる相手 (問題の設定): 前の日と同じ気温。'])
+  })
+
   it('行動で数えた答え合わせは, いつも行動するかしないかとの差と言う', () => {
     const lines = criteriaLines({
       baseline: 'いつも天気予報で決める。',

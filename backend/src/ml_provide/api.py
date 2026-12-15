@@ -90,6 +90,7 @@ from ml_provide.result_names import (
     trained_of,
 )
 from ml_provide.result_verdicts import result_origin
+from ml_provide.rivals import rival_spec
 from ml_provide.samples import write_samples
 from ml_provide.sentences import inner
 from ml_provide.splits import (
@@ -1858,6 +1859,11 @@ def save_result(
             "others": [str(name) for name in targets if str(name) != target],
         }
     result["frame"], rule = with_actual(result["frame"], target, rule)
+    # 比べる相手は学習・評価の判定と同じ相手 (数え直しでも使うので残す)
+    rivals = rival_spec(
+        get_store(request), bundle_id, bundle,
+        {"bundle": result.get("bundle")}, target
+    )
     # 雑音だけの推論パッケージの入力の文 (「件数 n, 種 s」) は ML-Inference のまま
     result.update(
         ahead=rule,
@@ -1877,9 +1883,10 @@ def save_result(
             or chain_ahead(extra or {})
             else result_check(
                 result["frame"], str(bundle.dataset.info.get("target")),
-                bundle.task, result.get("decision"),
+                bundle.task, result.get("decision"), rivals,
             )
         ),
+        rivals=rivals,
         check_target=str(bundle.dataset.info.get("target")),
         # 学習に使った件を見分けられたか (予測の表に learned の列がある.
         # 画面が「学習に使っていない n 件で測った」と言えるかを決める)
@@ -2775,7 +2782,7 @@ def rechecked(meta: dict[str, Any], frame: pd.DataFrame) -> dict[str, Any]:
         return meta
     meta = {**meta, "check": result_check(
         frame, str(meta["check_target"]), str(meta.get("task")),
-        meta.get("decision"),
+        meta.get("decision"), meta.get("rivals"),
     )}
 
     return meta

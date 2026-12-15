@@ -678,7 +678,10 @@ def ahead_tally(
     # 正解の列の代わりに実際の値で, 今と同じ確認を数える
     swapped = frame.copy()
     swapped[str(target)] = actual.to_numpy()
-    check = result_check(swapped, str(target), meta.get("task"))
+    # (今のやり方の k 期前も, 実際の値に置き換えた表で答えの日から数える)
+    check = result_check(
+        swapped, str(target), meta.get("task"), rivals=meta.get("rivals")
+    )
 
     # 振り分ける型の分類は, 行動と実際を 4 つに分け, 損も数える
     outcomes: Optional[dict[str, int]] = None
@@ -703,8 +706,11 @@ def ahead_tally(
                 "always": spared * alarm_cost,
                 "never": needed * miss_cost,
             }
+    # (比べる相手が無くて check を作れないときも, 比べた行の数は数える)
     rows = int(sum(outcomes.values())) if outcomes is not None else (
-        int(check["rows"]) if check else 0
+        int(check["rows"]) if check
+        else int((counted & (states == KNOWN)).sum())
+        if isinstance(meta.get("rivals"), dict) else 0
     )
     # 4 つに分けた結果は, accuracy も行動で数える (予測のクラスで数える
     # と, 当たり, 見逃し, 空振りの数と食い違うため)

@@ -346,7 +346,12 @@ export interface CriteriaInput {
   /** 正解の列と比べた行動の数 (試している間は試した決め方で数え直したもの) */
   actions?: ActionCounts | null
   /** 正解の列と比べた確認 (この画面が比べる相手) */
-  check?: { metric: string; baseline_label: string | null; acting?: boolean | null } | null
+  check?: {
+    metric: string
+    baseline_label: string | null
+    acting?: boolean | null
+    baseline_name?: string | null
+  } | null
   /** 答え合わせの損 (損が数の振り分けだけ. 判定は損で決めるので, 比べる相手も損で言う) */
   loss?: { always: number; never: number } | null
   /** 問題の設定の言葉 */
@@ -393,7 +398,9 @@ export function criteriaLines(input: CriteriaInput): string[] {
     } else
       lines.push(`この画面で確認できること: ${verb}のは ${counts[1].toLocaleString()} ${unit}。`)
   }
-  if (baseline) {
+  // 学習・評価と同じ相手の名前を持つ確認は, 何と比べたかと 5 の節の相手と比べていないことを
+  // 理由の箇条 (brief.points) が言うので, ここでは重ねない (スマホも同じ箇条を出すため)
+  if (baseline && !input.check?.baseline_name) {
     const check = input.check
     // 答え合わせを行動で数えた結果は, いつも行動するかしないかと比べる (言葉はバックエンドの
     // briefs.action_words と同じく, 行動と否定の両方があるときだけ問題の言葉). 損が数なら判定は

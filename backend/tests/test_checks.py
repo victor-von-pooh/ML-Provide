@@ -217,6 +217,7 @@ def test_mae_check() -> None:
                         "regression") is None
 
 
+@pytest.mark.usefixtures("legacy_rivals")
 def test_check_in_result(client: TestClient) -> None:
     """
     過去のデータの結果は check を持ち, 正解の列の無い入力と何期も先の予測の
@@ -277,6 +278,7 @@ def test_check_in_result(client: TestClient) -> None:
     assert ahead.json()["check"] is None
 
 
+@pytest.mark.usefixtures("legacy_rivals")
 def test_check_counted_and_conclude(
     tmp_path: Path, client: TestClient
 ) -> None:

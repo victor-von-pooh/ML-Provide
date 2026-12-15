@@ -3,7 +3,7 @@ import math
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any, Optional, TypeGuard, Union
 
-from ml_quest.verdict import column_label
+from ml_quest.verdict import column_label, particle_ready
 
 from ml_provide.checks import acting_positive, label_text
 from ml_provide.part_names import part_title
@@ -54,6 +54,12 @@ AHEAD_MIN_ROWS = 30
 
 # 基準と同じ値のときに添える理由
 TIE_REASON = "同じでは当てにしてよい差が無いためです。"
+
+# 比べる相手が無いときの次にすること
+NO_RIVAL_NEXT = (
+    "学習・評価の段階で評価の表を書いた実験から推論パッケージを作ると、"
+    "確認できます。"
+)
 
 
 def is_number(value: Any) -> TypeGuard[Union[int, float]]:
@@ -1058,6 +1064,31 @@ def chain_ahead(meta: dict[str, Any]) -> Optional[tuple[str, int]]:
     return None
 
 
+def no_rival(meta: dict[str, Any]) -> bool:
+    """
+    正解があるのに, 学習・評価と同じ比べる相手が無い結果かを返す関数
+
+    Parameters
+    ----------
+    meta: dict[str, Any]
+        result.yaml の中身
+
+    Returns
+    ----------
+    missing: bool
+        比べる相手 (rivals) を残した結果で, 学習用の値を常に返すモデルが
+        無く, 今のやり方でも比べられなかった (check が無い) なら真 (rivals
+        の無い前の結果は偽)
+    """
+    rivals = meta.get("rivals")
+    missing = bool(
+        meta.get("has_target") and isinstance(rivals, dict)
+        and not rivals.get("answers") and not meta.get("check")
+    )
+
+    return missing
+
+
 def unknown_brief(meta: dict[str, Any]) -> dict[str, Any]:
     """
     正解の列と比べて確かめられないときの理由と次にすることを返す関数
@@ -1082,6 +1113,18 @@ def unknown_brief(meta: dict[str, Any]) -> dict[str, Any]:
             "next": TARGET_NEXT,
             "points": [
                 "何期も先までの予測は、正解の列と 1 行ずつ比べられない。"
+            ],
+        }
+    elif no_rival(meta):
+        found = {
+            "reason": (
+                f"{label}。学習・評価の判定と同じ比べる相手 (学習用の値を"
+                "常に返すモデルか今のやり方) が見つかりません。"
+            ),
+            "next": NO_RIVAL_NEXT,
+            "points": [
+                "学習・評価の判定と同じ比べる相手が見つからないので、"
+                "比べていない。"
             ],
         }
     elif chain_ahead(meta):
@@ -1531,6 +1574,42 @@ def experiment_measure(verdict: dict[str, Any]) -> Optional[str]:
     return measure
 
 
+def rival_points(check: dict[str, Any]) -> list[str]:
+    """
+    正解と比べた確認で, 何と比べたかの箇条を返す関数
+
+    Parameters
+    ----------
+    check: dict[str, Any]
+        正解と比べた確認 (baseline_name, rivals, named)
+
+    Returns
+    ----------
+    points: list[str]
+        比べた相手の数と選び方の文と, 5 の節の比べる相手と比べていない
+        ことの文 (相手の名前の無い前の結果は空)
+    """
+    points: list[str] = []
+    if not check.get("baseline_name"):
+        return points
+    count = check.get("rivals")
+    if is_number(count) and count > 1:
+        points.append(
+            f"比べる相手は、学習・評価の判定と同じ {count_text(count)} つ"
+            "の相手のうち、最も手強い相手にした。"
+        )
+    else:
+        points.append("比べる相手は、学習・評価の判定と同じ相手にした。")
+    named = check.get("named")
+    if isinstance(named, str) and named:
+        points.append(
+            f"問題の 5 の節に書いた比べる相手 ({named}) とは比べていない。"
+            "今のやり方をデータで書くと比べる。"
+        )
+
+    return points
+
+
 def compared_brief(
     meta: dict[str, Any], check: dict[str, Any], basis: str = "正解の列"
 ) -> dict[str, Any]:
@@ -1553,6 +1632,7 @@ def compared_brief(
         使った数 (measures)
     """
     value, baseline = float(check["value"]), float(check["baseline"])
+    name = check.get("baseline_name")
     # 正解の列と比べたときは, 何件のどのデータで測ったかを先頭の箇条に書く
     # (答え合わせは, 答え合わせの節の文のまま)
     plain = basis == "正解の列"
@@ -1562,11 +1642,15 @@ def compared_brief(
         checked = float(check["rows"])
         right = count_text(math.floor(value * checked + 0.5))
         reliable = value > baseline
+        # 相手の名前の無い前の結果は, この表で最も多い答えと比べた文
+        rival = particle_ready(str(name)) if name else None
         same = (
             f"{basis}と比べた accuracy は {percent_text(value)} ({right} / "
-            f"{count_text(checked)}) で、この表で最も多い答え「"
-            f"{check.get('baseline_label')}」を選んだ場合 "
-            f"({percent_text(baseline)}) を"
+            f"{count_text(checked)}) で、"
+            + (f"{rival}の accuracy " if rival else
+               f"この表で最も多い答え「{check.get('baseline_label')}」を"
+               "選んだ場合 ")
+            + f"({percent_text(baseline)}) を"
         )
         ending = "上回ります。" if reliable else f"上回りません。{tie}"
         next_step = "新しい表でも同じ accuracy になるか確認してから使ってください。"
@@ -1583,17 +1667,23 @@ def compared_brief(
         same_rows = f"同じ {count_text(checked)} 件で、" if plain else ""
         points = [
             head,
+            f"{same_rows}{rival}の accuracy は {point_percent(baseline)}"
+            "。" if rival else
             f"{same_rows}いつも「{check.get('baseline_label')}」と答えるだけ"
             f"でも {point_percent(baseline)} になる。",
-            "いつも同じ答えを選ぶより、よく当たる。" if reliable
+            (f"{rival}より、よく当たる。" if rival
+             else "いつも同じ答えを選ぶより、よく当たる。") if reliable
             else TIE_POINT if tie
+            else f"{rival}を上回らない。" if rival
             else "いつも同じ答えを選ぶ場合を上回らない。",
         ]
     else:
         reliable = value < baseline
+        rival = particle_ready(str(name)) if name else None
         same = (
-            f"{basis}と比べた MAE は {value_text(value)} で、この表の"
-            f"正解の平均を答えた場合 ({value_text(baseline)}) を"
+            f"{basis}と比べた MAE は {value_text(value)} で、"
+            + (f"{rival}の MAE " if rival else "この表の正解の平均を答えた場合 ")
+            + f"({value_text(baseline)}) を"
         )
         ending = "下回ります。" if reliable else f"下回りません。{tie}"
         next_step = "新しい表でも同じずれになるか確認してから使ってください。"
@@ -1609,12 +1699,16 @@ def compared_brief(
             head,
             ("同じ " + count_text(rows) + " 件で、" if plain and is_number(rows)
              else "")
-            + "いつも正解の平均を答えると、MAE は "
-            f"{value_text(baseline)} になる。",
-            "いつも平均を答えるより、ずれが小さい。" if reliable
+            + (f"{rival}の MAE は " if rival
+               else "いつも正解の平均を答えると、MAE は ")
+            + f"{value_text(baseline)} になる。",
+            (f"{rival}より、ずれが小さい。" if rival
+             else "いつも平均を答えるより、ずれが小さい。") if reliable
             else TIE_POINT if tie
+            else f"{rival}より、ずれが小さくない。" if rival
             else "いつも平均を答える場合より、ずれが小さくない。",
         ]
+    points += rival_points(check)
     verdict = "reliable" if reliable else "unreliable"
     if plain:
         measures.append({"text": head, "role": "basis"})
@@ -2272,12 +2366,17 @@ def ahead_check_lines(
     rows = count_text(check.get("rows"))
     value, baseline = float(check["value"]), float(check["baseline"])
     head = f"{target} を {later_text(ahead)}の実際の値と比べた {rows} {unit}"
+    name = check.get("baseline_name")
+    rival = particle_ready(str(name)) if name else None
     better: Optional[bool]
     acting = check.get("acting")
     if check.get("metric") == "accuracy":
         right = count_text(math.floor(value * float(check["rows"]) + 0.5))
         line = f"{head}のうち、{right} {unit}が当たり ({point_percent(value)})。"
-        base = f"いつも同じ答えを選ぶ場合 ({point_percent(baseline)})"
+        base = (
+            f"{rival}の accuracy ({point_percent(baseline)})" if rival
+            else f"いつも同じ答えを選ぶ場合 ({point_percent(baseline)})"
+        )
         # 行動で数えた accuracy は, 当たりの数から出したと分かるように書く
         if isinstance(acting, bool):
             verb, negative, _ = action_words(meta)
@@ -2299,7 +2398,10 @@ def ahead_check_lines(
         )
     else:
         line = f"{head}で、MAE は {two_text(value)}。"
-        base = f"いつも平均を答える場合 ({two_text(baseline)})"
+        base = (
+            f"{rival}の MAE ({two_text(baseline)})" if rival
+            else f"いつも平均を答える場合 ({two_text(baseline)})"
+        )
         better = None if value == baseline else value < baseline
         compare = (
             f"{base} と同じくずれが無いので、差が無い。"
@@ -2468,7 +2570,8 @@ def ahead_brief(
         else AHEAD_NEXT if better else RETRAIN_NEXT,
         "points": [
             *([f"{small}ので、まだ判断できない。"] if small else []),
-            *([told] if told else []), line, compare, *notes,
+            *([told] if told else []), line, compare,
+            *rival_points(check), *notes,
         ],
     }
 
