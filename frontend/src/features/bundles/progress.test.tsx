@@ -696,7 +696,9 @@ describe('段階の物が変わったときの onProgressChange', () => {
     renderIn(<BundlesPage />, '/', '/', 'aaaa')
     fireEvent.click(await findAddWay('実験の一覧から登録'))
     fireEvent.click(await screen.findByRole('button', { name: '解約の予測 (run/1) を登録' }))
-    expect(await screen.findByText(/選んだ問題につながずに登録しました: 推論に渡せません/)).toBeInTheDocument()
+    expect(
+      await screen.findByText(/選んだ問題につながずに登録しました: 推論に渡せません/),
+    ).toBeInTheDocument()
     expect(screen.queryByText(/につなぎました。/)).toBeNull()
   })
 
