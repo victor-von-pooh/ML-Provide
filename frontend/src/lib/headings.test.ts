@@ -1,4 +1,5 @@
 import type { Result } from '../api/types'
+import names from '../test/names.json'
 import {
   actionBasis,
   actionColumnsNote,
@@ -15,6 +16,7 @@ import {
   resultHeadings,
   rowColumnGroups,
 } from './headings'
+import { setNames } from './labels'
 
 describe('画面に出す名前', () => {
   it('アプリが足した列は日本語にし, データの列と確率の列は元の名前のまま', () => {
@@ -52,6 +54,18 @@ describe('画面に出す名前', () => {
     expect(
       defaultKind('売上_regression', { problem: '売上を当てる', task: 'regression' }),
     ).toBeNull()
+  })
+
+  it('既定の名前の型の名前は, 画面に持たずに ML-Quest のタスクの名前 (/api/names の tasks) から引く', () => {
+    const bundle = { target: 'label', task: 'classification' }
+    try {
+      setNames({ ...names, tasks: { ...names.tasks, classification: '分類する' } })
+      expect(defaultKind('label_classification', bundle)).toBe('分類する')
+      // 既定の名前を付けないタスクは, 名前の表にあっても見なさない
+      expect(defaultKind('label_demand', { target: 'label', task: 'demand' })).toBeNull()
+    } finally {
+      setNames(names)
+    }
   })
 
   it('既定の名前は問題の名前と型で出し, ユーザーが付けた名前はそのまま', () => {

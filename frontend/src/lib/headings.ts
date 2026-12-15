@@ -2,7 +2,7 @@ import type { Result } from '../api/types'
 import { laterText } from './ahead'
 import { partHeading } from './chain'
 import { actionCellText, labelText } from './conclusion'
-import { splitName } from './labels'
+import { splitName, taskName } from './labels'
 
 // 画面に出す日本語の名前 (設計の「画面に出す名前」). 変えるのは画面の表示だけで, 列のキー, CSV の列名,
 // API の値は変えない
@@ -255,12 +255,11 @@ export function inputColumns(
   ])
 }
 
-/** ML-Quest が付ける既定の名前 (目的の列_タスク) のタスクと日本語の名前 */
-const TASK_KINDS: Record<string, string> = {
-  classification: '分類',
-  regression: '回帰',
-  forecasting: '時系列の予測',
-}
+/**
+ * ML-Quest が既定の名前 (目的の列_タスク) を付けるタスク. 名前は持たず, ML-Quest のタスクの名前
+ * (`/api/names` の tasks) を taskName で引く
+ */
+const DEFAULT_NAME_TASKS = new Set(['classification', 'regression', 'forecasting'])
 
 /** 既定の名前かを決めるための, 推論パッケージか結果が持つ手がかり */
 export interface NameContext {
@@ -284,7 +283,7 @@ export interface NameContext {
  */
 export function defaultKind(name: string, context: NameContext): string | null {
   const found = /^(.+)_([a-z]+)$/u.exec(name)
-  const kind = found?.[2] ? TASK_KINDS[found[2]] : undefined
+  const kind = found?.[2] && DEFAULT_NAME_TASKS.has(found[2]) ? taskName(found[2]) : undefined
   if (!found || !kind || found[2] !== context.task || !context.target) return null
   // ML-Quest は名前に使えない文字を _ にする
   const target = context.target.replace(/[^\p{L}\p{N}_-]+/gu, '_')
