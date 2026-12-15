@@ -577,7 +577,7 @@ export interface AnomalyEvaluation {
 
 /** 異常の度合いの推論パッケージの anomaly の欄 */
 export interface AnomalyInfo {
-  /** autoencoder (自己符号化器の再構成の誤差) か distance (正常の行の中心からの距離) */
+  /** autoencoder (オートエンコーダーの再構成誤差) か distance (正常の行の中心からの距離) */
   score: string
   /** 度合いに使う列 (前処理の後の列) */
   features: string[]
