@@ -219,7 +219,7 @@ def class_check(
         "baseline_label": label,
         "rows": chosen.rows,
         "rivals": len(entries),
-        "named": None if any(
+        "named": None if spec.get("current") is not None or any(
             entry.trivial_name == current_name for entry in entries
         ) else spec.get("named"),
         "question": spec.get("question"),
@@ -277,7 +277,7 @@ def amount_check(
         "baseline_label": None,
         "rows": chosen.rows,
         "rivals": len(entries),
-        "named": None if any(
+        "named": None if spec.get("current") is not None or any(
             entry.trivial_name == current_name for entry in entries
         ) else spec.get("named"),
         "question": spec.get("question"),
@@ -321,8 +321,8 @@ def result_check(
         metric (accuracy か mae), value, baseline (最も手強い相手の値),
         baseline_name (その相手の名前), baseline_label (分類の相手の
         答え. 量は None), rows (比べた行の数), rivals (比べた相手の数),
-        named (問題の設定で答えた比べる相手の名前. 今のやり方と比べた
-        ときは None).
+        named (問題の設定で答えた比べる相手の名前. 今のやり方を書いた問題
+        では None).
         今のやり方を選んだときの value と rows は, 今のやり方の値を
         作れた行の値. 分類で行動を比べられれば, actions (action_check
         の数) も持つ. 比べられなければ None (正解の列が無いか空, 予測

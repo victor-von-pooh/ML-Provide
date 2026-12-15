@@ -652,7 +652,7 @@ def test_learned_rows_left_out(tmp_path: Path, client: TestClient) -> None:
 
     # 学習に使った表だけなら, 比べられる件は全て学習に使った件
     points = measured_points(client, bundle["id"], paths["csv"])
-    assert points[0] == "正解と比べられる件は、全て学習に使った件だった。"
+    assert points[0] == "正解と比べられる件は、全て学習に使った件でした。"
 
     # 学習に使っていない 20 行だけで測った件数
     fresh = tmp_path / "fresh20.csv"
@@ -727,7 +727,7 @@ def test_learned_rows_not_distinguishable(
     assert points[0].startswith("渡した表の ")
     assert "学習に使っていない" not in points[0]
     assert points[-1].startswith(
-        "この推論パッケージは、学習に使った件を見分けられない。"
+        "この推論パッケージは、学習に使った件を見分けられません。"
     )
 
 

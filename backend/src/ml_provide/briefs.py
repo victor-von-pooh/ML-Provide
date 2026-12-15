@@ -3,7 +3,7 @@ import math
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any, Optional, TypeGuard, Union
 
-from ml_quest.verdict import column_label, particle_ready
+from ml_quest.verdict import UNTESTED_NAMED, column_label, particle_ready
 
 from ml_provide.checks import acting_positive, label_text
 from ml_provide.part_names import part_title
@@ -1631,8 +1631,8 @@ def rival_points(check: dict[str, Any]) -> list[str]:
             else CURRENT_QUESTION_FALLBACK
         )
         points.append(
-            f"問題の設定で答えた比べる相手「{named}」とは比べていません。"
-            f"その相手とも比べるには、学習・評価の段階で「{title}」に答えて"
+            UNTESTED_NAMED.format(name=named)
+            + f"その相手とも比べるには、学習・評価の段階で「{title}」に答えて"
             "学習し直し、推論パッケージを作り直してください。"
         )
 
