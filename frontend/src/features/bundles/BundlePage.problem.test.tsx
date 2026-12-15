@@ -60,6 +60,12 @@ const pending: Array<() => void> = []
 const bundles: Record<string, Bundle> = {
   t1: makeBundle('t1', 'table', true),
   n1: makeBundle('n1', 'noise', false),
+  e1: {
+    ...makeBundle('e1', 'table', false),
+    ok: false,
+    error: 'model.pt が無い',
+    description: null,
+  },
 }
 const bundleProblem = vi.fn((_id: string) => Promise.resolve(problem))
 
@@ -121,12 +127,24 @@ describe('推論パッケージの画面の問題の設定の読み込み', () =
 
   it('作るときに選んだ問題をつなげなかった理由を、作った直後の推論パッケージの画面で通知する', async () => {
     renderPage('n1', [bundles.n1 as Bundle], {
-      problemNote: 'この推論パッケージは問題を使わないので、つないでいません',
+      problemNote: 'この推論パッケージは問題を使わないので、つないでいません。',
     })
     await waitFor(() => expect(pending).toHaveLength(1))
     pending[0]?.()
     expect(
-      await screen.findByText(/選んだ問題をつながずに作った: この推論パッケージは問題を使わない/),
+      await screen.findByText(
+        /選んだ問題につながずに作りました: この推論パッケージは問題を使わない/,
+      ),
     ).toBeInTheDocument()
+  })
+
+  it('推論パッケージを読めないときは、エラーの下に保存場所を出す', async () => {
+    renderPage('e1', [bundles.e1 as Bundle])
+    await waitFor(() => expect(pending).toHaveLength(1))
+    pending[0]?.()
+    expect(
+      await screen.findByText(/推論パッケージを読めません: model.pt が無い/),
+    ).toBeInTheDocument()
+    expect(screen.getByText('/bundles/e1')).toBeInTheDocument()
   })
 })

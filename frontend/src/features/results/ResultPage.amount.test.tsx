@@ -114,12 +114,12 @@ describe('量の結果の結論、理由、前提', () => {
     expect(card.querySelector('[data-verdict]')).toHaveTextContent('この結果: 良い')
     expect(card).toHaveTextContent('予測の平均は 441.6')
     expect(card).toHaveTextContent('300 件の値を予測した。範囲は 4.2 から 900.2。')
-    expect(screen.getByText('予測から、行ごとの値を出した。')).toBeInTheDocument()
+    expect(screen.getByText('予測から、行ごとの値を出しました。')).toBeInTheDocument()
     const reasons = screen.getByRole('region', { name: '当てにできる理由' })
     expect(within(reasons).getAllByRole('listitem')).toHaveLength(3)
     // 意思決定が無い量の結果は, 量を決める案内
     const premise = screen.getByRole('region', { name: '何をするか' })
-    expect(premise).toHaveTextContent('足りない時と余った時の損を書くと、行ごとの量を決める。')
+    expect(premise).toHaveTextContent('足りない時と余った時の損を書くと、行ごとの量を決めます。')
     // 要約のカードは出さず, 表は「詳しく」に畳み, 決め直しは「調整する」に置く
     expect(screen.queryByRole('region', { name: '要約' })).toBeNull()
     const adjust = screen.getByRole('region', { name: '調整する' })
@@ -140,12 +140,14 @@ describe('量の結果の結論、理由、前提', () => {
     renderPage()
     const premise = await screen.findByRole('region', { name: '何をするか' })
     expect(premise).toHaveTextContent(
-      '問題の設定で、意思決定はしないと答えた。予測を見て人が決める。',
+      '問題の設定で、意思決定はしないと答えました。予測を見て人が決めます。',
     )
     expect(premise).not.toHaveTextContent('損を書くと')
     // 損を書くよう勧めるボタンは出さず, 問題の設定で型を選び直すよう案内する
     expect(within(premise).queryByRole('button', { name: '前提を決めて試す' })).toBeNull()
-    expect(premise).toHaveTextContent('損得で決めたいときは、問題の設定で意思決定の型を選び直す。')
+    expect(premise).toHaveTextContent(
+      '損得で決めたいときは、問題の設定で意思決定の型を選び直してください。',
+    )
     // 単独の起動では移る先の段階が無いので, 問題の設定を開くボタンは出さない
     expect(within(premise).queryByRole('button', { name: '問題の設定を開く' })).toBeNull()
   })
@@ -186,7 +188,9 @@ describe('量の結果の結論、理由、前提', () => {
       onProgressChange: () => {},
     })
     const premise = await screen.findByRole('region', { name: '何をするか' })
-    expect(premise).toHaveTextContent('損得で決めたいときは、問題の設定で意思決定の型を選び直す。')
+    expect(premise).toHaveTextContent(
+      '損得で決めたいときは、問題の設定で意思決定の型を選び直してください。',
+    )
     expect(within(premise).queryByRole('button', { name: '問題の設定を開く' })).toBeNull()
   })
 

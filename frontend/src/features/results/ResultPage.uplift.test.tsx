@@ -298,7 +298,7 @@ describe('効果の結果の結論、理由、前提', () => {
     expect(card.querySelector('[data-verdict]')).toHaveTextContent('この結果: 良い')
     expect(card).toHaveTextContent('効果の高い 2 件に配る')
     expect(card).toHaveTextContent('配る数の上限は 2 件。')
-    expect(screen.getByText('効果を見積もり、配る相手を決めた。')).toBeInTheDocument()
+    expect(screen.getByText('効果を見積もり、配る相手を決めました。')).toBeInTheDocument()
     const reasons = screen.getByRole('region', { name: '当てにできる理由' })
     expect(within(reasons).getAllByRole('listitem')).toHaveLength(2)
     // 前提は配る数の上限で, 推論パッケージの画面で変えて推論し直す

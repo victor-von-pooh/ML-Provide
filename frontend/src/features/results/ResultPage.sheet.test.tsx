@@ -274,7 +274,7 @@ describe('1 枚に書き出す', () => {
     renderPage()
     fireEvent.click(await screen.findByRole('button', { name: '1 枚に書き出す' }))
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      '新しいタブを開けなかった。ブラウザーのポップアップの設定を確認する。',
+      '新しいタブを開けませんでした。ブラウザーのポップアップの設定を確認してください。',
     )
   })
 

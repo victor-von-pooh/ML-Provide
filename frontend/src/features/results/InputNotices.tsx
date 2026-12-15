@@ -97,8 +97,8 @@ export function InputNotices({
       {ahead && (
         <Card tone="accent" landmark={false}>
           <p className="text-sm">
-            {`各行の予測は、その行の時点から ${laterText(horizon, freq)}の値。`}
-            {timed && '何の時点の予測かは target_time の列にある。'}
+            {`各行の予測は、その行の時点から ${laterText(horizon, freq)}の値です。`}
+            {timed && '何の時点の予測かは target_time の列にあります。'}
           </p>
         </Card>
       )}

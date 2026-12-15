@@ -154,7 +154,7 @@ test('差が小さい列を言う 1 行は, 狭い画面でも広い画面でも
     await expect(conclusion).toBeVisible({ timeout: 30_000 })
     const note = page.getByRole('complementary', { name: '元の学習の差が小さい列' })
     await expect(note).toBeVisible()
-    await expect(note).toHaveText('元の学習pressure は、比べる相手をわずかに上回るだけ。')
+    await expect(note).toHaveText('元の学習の判定: pressure は比べる相手をわずかに上回るだけです。')
     // 結論のカードのすぐ下に並ぶ (補足の欄はページの下に回る)
     // 上の欄 (最終の答えなど) が読み終わると両方が下にずれるので, 2 つの位置は同じ時点で測る
     const gap = () =>
@@ -173,7 +173,7 @@ test('差が小さい列を言う 1 行は, 狭い画面でも広い画面でも
     await page.setViewportSize({ width: 1280, height: 900 })
     await expect(note).toBeVisible()
     await expect(page.getByRole('complementary', { name: 'この結果の補足' })).toContainText(
-      'pressure は、比べる相手をわずかに上回るだけ。',
+      'pressure は比べる相手をわずかに上回るだけです。',
     )
   } finally {
     fs.rmSync(place, { recursive: true, force: true })

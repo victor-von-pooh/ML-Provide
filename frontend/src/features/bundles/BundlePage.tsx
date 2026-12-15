@@ -2065,17 +2065,8 @@ export function BundlePage() {
             })}
           </span>
         }
-        subtitle={
-          <span className="font-mono">
-            <span title={data.path}>{short(data.path)}</span>
-            {data.copied_from && (
-              <span className="font-sans" title={data.copied_from}>
-                {' '}
-                (コピー元の学習の実験: {short(data.copied_from)})
-              </span>
-            )}
-          </span>
-        }
+        // 保存場所のパスは見出しに出さず, ③ 詳しく見る欄の推論パッケージの説明に置く
+        // (使う人が最初に読む所に, 長いパスを並べないため)
         breadcrumb={<Crumbs />}
         actions={
           <MoreMenu
@@ -2100,36 +2091,44 @@ export function BundlePage() {
       {remove.error && <ErrorBox error={remove.error} />}
       {otherProblem && (
         <div role="status" className="mb-4 flex flex-wrap items-center gap-3 text-sm text-ink-2">
-          <p>開いている推論パッケージは、選んだ問題のものではない。</p>
+          <p>開いている推論パッケージは、選んだ問題のものではありません。</p>
           <Button onClick={() => navigate('/')}>推論パッケージの一覧へ</Button>
         </div>
       )}
       {autoRegistered && (
         <p role="status" className="mb-4 text-sm text-ink-2">
           学習した最も新しい実験 (比べる相手を明らかに下回った実験を除く)
-          の推論パッケージを登録した。他の実験を使うときは、推論パッケージの一覧の「推論パッケージを足す」→「実験の一覧から登録」で選ぶ。
+          の推論パッケージを登録しました。他の実験を使うときは、推論パッケージの一覧の「推論パッケージを足す」→「実験の一覧から登録」で選んでください。
         </p>
       )}
       {problemNote && (
         <p role="status" className="mb-4 text-sm text-ink-2">
-          選んだ問題をつながずに{arrival?.registered ? '登録した' : '作った'}: {problemNote}
+          選んだ問題につながずに{arrival?.registered ? '登録しました' : '作りました'}: {problemNote}
         </p>
       )}
       {problemLinked && (
         <p role="status" className="mb-4 text-sm text-ink-2">
           {chosenProblem(arrival?.problemName)}
-          につないだ。問題の設定を直すと、推論の段階が古いと判定される
-          (外すときは「調整する」の「問題」の欄で)。
+          につなぎました。問題の設定を直すと、推論の段階が古いと判定されます
+          (外すときは「調整する」の「問題」の欄で外します)。
         </p>
       )}
       {!data.ok || !data.description ? (
-        <ErrorBox error={`推論パッケージを読めない: ${data.error ?? ''}`} live={false} />
+        <div className="flex min-w-0 flex-col gap-2">
+          <ErrorBox error={`推論パッケージを読めません: ${data.error ?? ''}`} live={false} />
+          {/* 読めないときは ③ を出さないので, 確認する場所をここに出す (エラーの文にパスが入っていれば省く) */}
+          {data.path && !(data.error ?? '').includes(data.path) && (
+            <p className="text-sm break-all text-ink-2">
+              保存場所: <span className="font-mono">{data.path}</span>
+            </p>
+          )}
+        </div>
       ) : (
         <div className="flex min-w-0 flex-col gap-4">
           {/* ① 決める欄. 実験の記録と合わない推論パッケージは, 推論の前に気付けるように上に出す */}
           {data.description.check?.matches === false && (
             <ErrorBox
-              error="この推論パッケージで推論した検証用の評価が、実験の記録と合わない。予測が誤っている可能性がある (「詳しく見る」の「推論パッケージの説明」を参照)。"
+              error="この推論パッケージで推論した検証用の評価が、実験の記録と合いません。予測が誤っている可能性があります (「詳しく見る」の「推論パッケージの説明」を見てください)。"
               live={false}
             />
           )}
@@ -2202,6 +2201,22 @@ export function BundlePage() {
             <div className="flex min-w-0 flex-col gap-4">
               <Card title="推論パッケージの説明">
                 <DescriptionView description={data.description} />
+                <dl className="mt-3 text-sm" aria-label="保存場所">
+                  <div className="flex flex-wrap gap-x-2">
+                    <dt className="text-ink-3">保存場所</dt>
+                    <dd className="font-mono break-all" title={data.path}>
+                      {short(data.path)}
+                    </dd>
+                  </div>
+                  {data.copied_from && (
+                    <div className="flex flex-wrap gap-x-2">
+                      <dt className="text-ink-3">コピー元の学習の実験</dt>
+                      <dd className="font-mono break-all" title={data.copied_from}>
+                        {short(data.copied_from)}
+                      </dd>
+                    </div>
+                  )}
+                </dl>
                 {data.description.uncertainty?.restorable && <RestoreButton bundle={data} />}
               </Card>
               {data.description.group && <GroupLearnedCard group={data.description.group} />}

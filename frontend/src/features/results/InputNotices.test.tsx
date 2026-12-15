@@ -12,7 +12,7 @@ describe('推論に渡したデータの注意', () => {
       />,
     )
     const note = screen.getByRole('note', { name: '推論に渡したデータの注意' })
-    expect(note).toHaveTextContent('その行の時点から 3 期先の値。')
+    expect(note).toHaveTextContent('その行の時点から 3 期先の値です。')
     expect(note).toHaveTextContent('target_time の列')
     // 前の推論の結果の列は、列の名前を入れて、予測を使っていないことと直し方を出す
     expect(note).toHaveTextContent(
@@ -87,7 +87,7 @@ describe('推論に渡したデータの注意', () => {
   it('ずらす間隔が分かれば、答え合わせの文と同じく「3 日後」と書く', () => {
     render(<InputNotices horizon={3} freq="1D" unused={null} columns={['target_time']} />)
     const note = screen.getByRole('note', { name: '推論に渡したデータの注意' })
-    expect(note).toHaveTextContent('その行の時点から 3 日後の値。')
+    expect(note).toHaveTextContent('その行の時点から 3 日後の値です。')
   })
 
   it('どちらも無ければ何も出さない', () => {
@@ -98,7 +98,7 @@ describe('推論に渡したデータの注意', () => {
   it('時刻の列が無ければ、何期先かだけを出す', () => {
     render(<InputNotices horizon={1} unused={null} columns={['x']} />)
     const note = screen.getByRole('note', { name: '推論に渡したデータの注意' })
-    expect(note).toHaveTextContent('1 期先の値。')
+    expect(note).toHaveTextContent('1 期先の値です。')
     expect(note).not.toHaveTextContent('target_time')
   })
 })

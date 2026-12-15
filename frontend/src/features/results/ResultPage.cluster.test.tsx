@@ -284,7 +284,7 @@ describe('グループ分けの結果の画面', () => {
     expect(screen.getByRole('region', { name: '結論' })).toHaveTextContent(
       '4 行のうち 3 行を 3 個のグループに割り当てた',
     )
-    expect(screen.getByText('行ごとに、最も近いグループを決めた。')).toBeInTheDocument()
+    expect(screen.getByText('行ごとに、最も近いグループを決めました。')).toBeInTheDocument()
     for (const details of Array.from(document.querySelectorAll('details'))) details.open = true
     expect(screen.getByText('割り当てた行の数')).toBeInTheDocument()
     expect(screen.getByText('割り当て不可の行の数')).toBeInTheDocument()

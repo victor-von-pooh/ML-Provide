@@ -203,7 +203,7 @@ describe('元の実験の判定と結論', () => {
     await screen.findByRole('region', { name: '結論' })
     const side = screen.getByRole('complementary', { name: 'この結果の補足' })
     expect(side).toHaveTextContent(
-      '比べる相手と差があるとは言えませんpressure は、比べる相手をわずかに上回るだけ。',
+      '比べる相手と差があるとは言えませんpressure は比べる相手をわずかに上回るだけです。',
     )
     expect(side).not.toHaveTextContent('humidity')
   })
@@ -383,8 +383,8 @@ describe('予測する列が複数ある元の実験の判定', () => {
     current = { ...sorting, experiment_verdict: good }
     renderPage()
     const side = await screen.findByRole('complementary', { name: 'この結果の補足' })
-    expect(side).toHaveTextContent('pressure は、比べる相手をわずかに上回るだけ。')
-    expect(side).not.toHaveTextContent('humidity は、比べる相手をわずかに上回るだけ。')
+    expect(side).toHaveTextContent('pressure は比べる相手をわずかに上回るだけです。')
+    expect(side).not.toHaveTextContent('humidity は比べる相手をわずかに上回るだけです。')
     expect(
       screen.getByText(
         'pressure の MAE は 4.865 (比べる相手: いつも平均を返す場合の 5.352)。判定: 差が小さい (9%)。',
@@ -399,7 +399,9 @@ describe('予測する列が複数ある元の実験の判定', () => {
     current = { ...sorting, experiment_verdict: good }
     renderPage()
     const note = await screen.findByRole('complementary', { name: '元の学習の差が小さい列' })
-    expect(note).toHaveTextContent('元の学習pressure は、比べる相手をわずかに上回るだけ。')
+    expect(note).toHaveTextContent(
+      '元の学習の判定: pressure は比べる相手をわずかに上回るだけです。',
+    )
     // 結論のカードのすぐ次の要素 (補足の欄は詳しく見る欄にたたむので, 幅によらず出す)
     const conclusion = screen.getByRole('region', { name: '結論' })
     expect(conclusion.nextElementSibling).toBe(note)

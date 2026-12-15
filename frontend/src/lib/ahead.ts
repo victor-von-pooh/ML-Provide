@@ -114,31 +114,31 @@ export function checkText(
   const head = `${rule?.target ?? '正解'} を ${later}の実際の値と比べた`
   const check = result.check
   if (tally.rows === 0 || !check) {
-    return `${rule?.target ?? '正解'} を ${later}の実際の値と比べられる行は、まだ無い。`
+    return `${rule?.target ?? '正解'} を ${later}の実際の値と比べられる行は、まだありません。`
   }
   if (check.metric === 'accuracy') {
     const right = Math.round(check.value * check.rows)
-    return `${head} ${formatCount(check.rows)} ${unit}のうち、${formatCount(right)} ${unit}が当たり (${formatPercent(check.value)})。`
+    return `${head} ${formatCount(check.rows)} ${unit}のうち、${formatCount(right)} ${unit}が当たりでした (${formatPercent(check.value)})。`
   }
-  return `${head} ${formatCount(check.rows)} ${unit}で、MAE は ${twoText(check.value)}。`
+  return `${head} ${formatCount(check.rows)} ${unit}で、MAE は ${twoText(check.value)} でした。`
 }
 
 /** 比べなかった他の正解の列の 1 文 (無ければ null) */
 export function othersText(rule: AheadRule | null | undefined): string | null {
   const others = rule?.others ?? []
-  return others.length > 0 ? `${others.join('、')} は比べていない。` : null
+  return others.length > 0 ? `${others.join('、')} は実際の値と比べていません。` : null
 }
 
 /** 答えの日の行が表に無いか, 実際の値が空の行の 1 文 (無ければ null) */
 export function missingText(tally: AheadTally, unit: string): string | null {
   if (tally.missing === 0) return null
-  return `答えの日の行が表に無いか、実際の値が空の ${formatCount(tally.missing)} ${unit}は数えていない。`
+  return `答えの日の行が表に無いか、実際の値が空の ${formatCount(tally.missing)} ${unit}は数えていません。`
 }
 
 /** まだ分からない行の 1 文 (無ければ null) */
 export function pendingText(tally: AheadTally, unit: string): string | null {
   if (tally.pending === 0) return null
-  return `まだ分からない ${formatCount(tally.pending)} ${unit}は数えていない。`
+  return `まだ分からない ${formatCount(tally.pending)} ${unit}は数えていません。`
 }
 
 /** 最終の答えの一覧の「実際」の欄の文 (クラスの値は出さない) */

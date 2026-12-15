@@ -45,21 +45,21 @@ describe('答え合わせの文', () => {
       check: { metric: 'accuracy', value: 5 / 7, baseline: 0.5, baseline_label: '0', rows: 7 },
     } as unknown as Result
     expect(checkText(accuracy, tally)).toBe(
-      'umbrella を 3 日後の実際の値と比べた 7 件のうち、5 件が当たり (71.4%)。',
+      'umbrella を 3 日後の実際の値と比べた 7 件のうち、5 件が当たりでした (71.4%)。',
     )
     const amount = {
       ahead: { ...rule, others: ['humidity', 'pressure'] },
       check: { metric: 'mae', value: 1.4295, baseline: 2, baseline_label: null, rows: 7 },
     } as unknown as Result
     expect(checkText(amount, tally)).toBe(
-      'temp_mean を 3 日後の実際の値と比べた 7 件で、MAE は 1.43。',
+      'temp_mean を 3 日後の実際の値と比べた 7 件で、MAE は 1.43 でした。',
     )
-    expect(othersText(amount.ahead)).toBe('humidity、pressure は比べていない。')
+    expect(othersText(amount.ahead)).toBe('humidity、pressure は実際の値と比べていません。')
     expect(checkText({ ...amount, check: null }, { ...tally, rows: 0 })).toBe(
-      'temp_mean を 3 日後の実際の値と比べられる行は、まだ無い。',
+      'temp_mean を 3 日後の実際の値と比べられる行は、まだありません。',
     )
     expect(missingText(tally, '件')).toBe(
-      '答えの日の行が表に無いか、実際の値が空の 1 件は数えていない。',
+      '答えの日の行が表に無いか、実際の値が空の 1 件は数えていません。',
     )
     expect(laterText(2, '1H')).toBe('2 時間後')
     expect(laterText(2, '3D')).toBe('2 期先')

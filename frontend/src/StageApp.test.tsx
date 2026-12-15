@@ -688,7 +688,7 @@ describe('StageApp', () => {
   })
 
   describe('開いている推論パッケージと選んだ問題の食い違い', () => {
-    const MISMATCH = '開いている推論パッケージは、選んだ問題のものではない。'
+    const MISMATCH = '開いている推論パッケージは、選んだ問題のものではありません。'
 
     /** 一覧を読んだ回数 */
     const listCalls = (fetchMock: ReturnType<typeof stubApi>) =>

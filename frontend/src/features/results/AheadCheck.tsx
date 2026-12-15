@@ -31,7 +31,7 @@ export function AheadCheck({ result, framed = false }: { result: Result; framed?
       {counts.length > 0 ? (
         <>
           <p className="text-sm text-ink-2">
-            {`各行の答えを、答えの日の実際の値と比べた。答え合わせできた${words.unit}は ${formatCount(tally.rows)} ${words.unit}。`}
+            {`各行の答えを、答えの日の実際の値と比べました。答え合わせできた${words.unit}は ${formatCount(tally.rows)} ${words.unit}です。`}
           </p>
           <ul className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-5" aria-label="答え合わせの数">
             {counts.map((item) => (

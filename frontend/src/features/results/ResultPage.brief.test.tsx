@@ -121,7 +121,7 @@ describe('分類の結果の結論, 理由, 前提', () => {
     ).toEqual(reliable.points)
     // 意思決定が無い 2 つの種類の分類は, 前提を決めて試す案内
     const premise = screen.getByRole('region', { name: '何をするか' })
-    expect(premise).toHaveTextContent('まだ決めていない。')
+    expect(premise).toHaveTextContent('まだ決めていません。')
     expect(within(premise).getByRole('button', { name: '前提を決めて試す' })).toBeInTheDocument()
   })
 
@@ -134,9 +134,11 @@ describe('分類の結果の結論, 理由, 前提', () => {
     renderPage()
     const premise = await screen.findByRole('region', { name: '何をするか' })
     expect(premise).toHaveTextContent(
-      '問題の設定で、意思決定はしないと答えた。予測を見て人が決める。',
+      '問題の設定で、意思決定はしないと答えました。予測を見て人が決めます。',
     )
-    expect(premise).toHaveTextContent('損得で決めたいときは、問題の設定で意思決定の型を選び直す。')
+    expect(premise).toHaveTextContent(
+      '損得で決めたいときは、問題の設定で意思決定の型を選び直してください。',
+    )
     expect(within(premise).queryByRole('button', { name: '前提を決めて試す' })).toBeNull()
   })
 
@@ -259,7 +261,7 @@ describe('分類の結果の結論, 理由, 前提', () => {
     renderPage()
     const card = await screen.findByRole('region', { name: 'ガードレール指標' })
     expect(card).toHaveTextContent(
-      '「値付けのやり直し」 (守る線は 3 枚 以下) は、この結果では数えていない。',
+      '「値付けのやり直し」 (守る線は 3 枚 以下) は、この結果では数えていません。',
     )
   })
 
@@ -382,7 +384,7 @@ describe('分類の結果の結論, 理由, 前提', () => {
     expect(await verdictLabel()).toHaveTextContent('この結果: 良い')
     const side = screen.getByRole('complementary', { name: 'この結果の補足' })
     expect(side).toHaveTextContent('学習の評価: 判定できない')
-    expect(side).toHaveTextContent('この結果の判定には使っていない。')
+    expect(side).toHaveTextContent('この結果の判定には使っていません。')
     expect(side).not.toHaveTextContent('判定できません')
   })
 })
@@ -399,8 +401,8 @@ describe('分類の結果の入力の注意', () => {
     }
     renderPage()
     const notes = await screen.findByRole('note', { name: '推論に渡したデータの注意' })
-    expect(notes).toHaveTextContent('各行の予測は、その行の時点から 3 期先の値。')
-    expect(notes).toHaveTextContent('何の時点の予測かは target_time の列にある。')
+    expect(notes).toHaveTextContent('各行の予測は、その行の時点から 3 期先の値です。')
+    expect(notes).toHaveTextContent('何の時点の予測かは target_time の列にあります。')
     expect(notes).toHaveTextContent('ファイルにある prediction は前の推論の結果の列なので')
     // 結果に関わらない列は, 結論の前に出さず, 前提の下の閉じた補足に畳む
     expect(notes).not.toHaveTextContent('推論に使わなかった列: 天気概況。')
