@@ -9,6 +9,8 @@ from fastapi.testclient import TestClient
 from test_api import client, create, write_project  # noqa: F401
 
 from ml_provide.briefs import (
+    MAX_POINTS,
+    UNCHECKED_LEARNED,
     action_count_text,
     brief_of,
     chain_brief,
@@ -17,6 +19,7 @@ from ml_provide.briefs import (
     percent_text,
     safe_brief,
     short_text,
+    trimmed_points,
     value_text,
 )
 
@@ -1278,3 +1281,41 @@ def test_metric_text(number: float, text: str) -> None:
     None
     """
     assert metric_text(number) == text
+
+
+def test_trimmed_points_keeps_key_points() -> None:
+    """
+    理由の箇条が上限を超えても, 先頭と断りの箇条を必ず残し, 残りを元の
+    順に足して上限までにすることを確かめる関数
+
+    Returns
+    ----------
+    None
+    """
+    learned = UNCHECKED_LEARNED.format(measure="MAE", direction="小さく")
+    points = [
+        "推論した全体では、40 日の値を予測した (平均 16.2)。",
+        "答え合わせできた日が 7 日と少ないので、まだ判断できません。",
+        "temp_mean を 3 日後の実際の値と比べた 7 日で、MAE は 1.01 です。",
+        "常に平均値 (16.4) を返すモデルの MAE は 1.20 です。",
+        "比べる相手は、学習・評価の判定と同じ「常に平均値 (16.4) を返す"
+        "モデル」です。",
+        "問題の設定で答えた比べる相手「3 日後も前の日と同じと答える」とは"
+        "比べていません。",
+        learned,
+        "まだ分からない 3 日は数えていません (答えの日の実際の値が、渡した"
+        "表にまだ無いため)。",
+        "答えの日の行が表に無いか、実際の値が空の 2 日は数えていません。",
+        "humidity、pressure は実際の値と比べていません。",
+    ]
+    kept = trimmed_points(points)
+    # 断りの箇条だけで上限を超えるので, 先頭と断りの箇条を全て残す
+    assert kept == [points[0], *points[5:]]
+
+    # 断りの箇条が少なければ, 残りを元の順に足して上限までにする
+    fewer = points[:6] + points[7:8]
+    kept = trimmed_points(fewer)
+    assert len(kept) == MAX_POINTS
+    assert kept == [*fewer[:4], fewer[5], fewer[6]]
+    # 上限までなら切らない
+    assert trimmed_points(points[:MAX_POINTS]) == points[:MAX_POINTS]

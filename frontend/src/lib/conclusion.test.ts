@@ -215,7 +215,7 @@ describe('reasonPoints', () => {
     expect(old.join('')).not.toContain('判断')
   })
 
-  it('最新の答えの結果は, 全体の集計を足した 4 つの箇条を全て出す (答え合わせの損の比べを落とさないため)', () => {
+  it('最新の答えの結果は, 全体の集計を足した箇条を全て出す (答え合わせの損の比べを落とさないため)', () => {
     const points = [
       '推論した全体では、14 日のうち 4 日に傘を持っていく。',
       '答え合わせできた日が 11 日と少ないので、まだ判断できません。',
@@ -225,6 +225,23 @@ describe('reasonPoints', () => {
     const brief = {
       decided: '2026-12-12 は傘を持っていく。',
       verdict: 'unknown',
+      points,
+    } as unknown as Brief
+    expect(reasonPoints(brief)).toEqual(points)
+  })
+
+  it('5 つ以上の箇条も切らずに全て出す (数の上限と必ず残す箇条はバックエンドが決めるため)', () => {
+    const points = [
+      '推論した全体では、40 日の値を予測した (平均 16.2)。',
+      'temp_mean を 3 日後の実際の値と比べた 37 日で、MAE は 1.01 です。',
+      '常に平均値 (16.4) を返すモデルの MAE は 1.20 です。',
+      '比べる相手は、学習・評価の判定と同じ「常に平均値 (16.4) を返すモデル」です。',
+      '問題の設定で答えた比べる相手「3 日後も前の日と同じと答える」とは比べていません。',
+      'まだ分からない 3 日は数えていません (答えの日の実際の値が、渡した表にまだ無いため)。',
+    ]
+    const brief = {
+      decided: '2026-12-12 の temp_mean は 16.0。',
+      verdict: 'reliable',
       points,
     } as unknown as Brief
     expect(reasonPoints(brief)).toEqual(points)

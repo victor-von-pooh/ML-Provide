@@ -1638,7 +1638,8 @@ def test_chain_latest(
         "日に傘を持っていく。"
     )
     # 答え合わせの損の比べと, まだ分からない日の断りは, 集計を足しても
-    # 落とさない
+    # 落とさない (集計を足すと 5 つになる入力)
+    assert len(brief["points"]) >= 5
     assert any(
         point.startswith("まだ分からない") for point in brief["points"]
     )
