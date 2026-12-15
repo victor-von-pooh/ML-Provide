@@ -13,19 +13,13 @@ from ml_quest.verdict import (
 from ml_provide.checks import acting_positive, label_text
 from ml_provide.part_names import part_title
 from ml_provide.terms import PARTICLES as TERMS_PARTICLES
+from ml_provide.verdict_names import VERDICT_LABELS
 
 LOGGER = logging.getLogger(__name__)
 
 # 行動の言い方の頭に来る助詞 (ML-Quest の TERMS_PARTICLES. 1 文字ずつの組にし,
 # 「action not in」で助詞だけの言い方かを見る)
 PARTICLES = tuple(TERMS_PARTICLES)
-
-# 当てになるかの判定の言葉 (理由の文の頭. 画面はこの言葉に色を付ける)
-VERDICT_LABELS = {
-    "reliable": "当てになる",
-    "unreliable": "当てにならない",
-    "unknown": "確認できない",
-}
 
 # 保留 (結論で予測を使わない行) と, 予測しなかった行の判断の名前
 HELD = "保留"

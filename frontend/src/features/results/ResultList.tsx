@@ -4,7 +4,8 @@ import { Link } from 'react-router'
 import type { Result } from '../../api/types'
 import { VerdictBadge } from '../../components/common'
 import { cautionText } from '../../lib/brief'
-import { VERDICT_BADGES } from '../../lib/conclusion'
+import { VERDICT_LEVELS } from '../../lib/conclusion'
+import { verdictName } from '../../lib/labels'
 import { listTimes, resultName } from '../../lib/names'
 import { useShortPathsIn } from '../../lib/useShortPath'
 
@@ -101,8 +102,8 @@ export function ResultList({
                   {result.brief && (
                     <span data-verdict={result.brief.verdict}>
                       <VerdictBadge
-                        subject="この結果"
-                        level={VERDICT_BADGES[result.brief.verdict].level}
+                        text={verdictName(result.brief.verdict)}
+                        level={VERDICT_LEVELS[result.brief.verdict]}
                       />
                     </span>
                   )}

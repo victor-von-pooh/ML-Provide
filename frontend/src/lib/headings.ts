@@ -2,7 +2,7 @@ import type { Result } from '../api/types'
 import { laterText } from './ahead'
 import { partHeading } from './chain'
 import { actionCellText, labelText } from './conclusion'
-import { splitName, taskName } from './labels'
+import { getNames, metricName, splitName, taskName } from './labels'
 
 // 画面に出す日本語の名前 (設計の「画面に出す名前」). 変えるのは画面の表示だけで, 列のキー, CSV の列名,
 // API の値は変えない
@@ -357,14 +357,6 @@ const MONITOR_SPLITS: Record<string, string> = {
   train_eval: 'train',
 }
 
-/** 学習で見張る指標の日本語の名前 (指標の名前の / の後) */
-const MONITOR_METRICS: Record<string, string> = {
-  loss: 'loss',
-  accuracy: 'accuracy',
-  mae: 'MAE',
-  rmse: 'RMSE',
-}
-
 /**
  * 学習で見張った指標 (例 valid/loss) の画面に出す名前. 分かる名前なら「検証用の loss」にし,
  * 知らない名前はそのまま出す
@@ -379,7 +371,9 @@ export function monitorLabel(monitor: string): string {
   const splitLabel = splitName(splitKey)
   // 分割の名前の表に無いもの (読む前も) は名前を付けない
   const split = slash >= 0 && splitLabel !== splitKey ? splitLabel : undefined
-  const metric = MONITOR_METRICS[monitor.slice(slash + 1)]
+  // 指標の名前は ML-Quest の表から引く (表に無いもの, 読む前も名前を付けない)
+  const metricKey = monitor.slice(slash + 1)
+  const metric = Object.hasOwn(getNames().metrics, metricKey) ? metricName(metricKey) : undefined
   if (!metric || (slash >= 0 && !split)) return monitor
   // 英字の名前 (loss など) は「の」との間に空白を置く (「検証用の loss」)
   return split ? `${split}の${/^[A-Za-z]/.test(metric) ? ' ' : ''}${metric}` : metric

@@ -10,13 +10,17 @@ import {
   kindName,
   metricName,
   originName,
+  reasonsHeading,
   ROLE_KEYS,
   roleName,
+  scoreName,
   setNames,
   splitName,
   subscribeNames,
   targetKindName,
   taskName,
+  verdictHead,
+  verdictName,
 } from './labels'
 
 afterEach(() => {
@@ -108,4 +112,14 @@ test('名前の表が空なら、役割, 出力の形, 正解の出どころ, �
 test('選択肢の値は受け取る表のキーと同じ並び', () => {
   expect(ROLE_KEYS).toEqual(Object.keys(names.roles))
   expect(FORM_KEYS).toEqual(Object.keys(names.forms))
+})
+
+test('異常の度合いの決め方とこの結果の判定は, 読んだ表の名前で出し, 読む前はキーのまま出す', () => {
+  expect(scoreName('distance')).toBe('学習用の正常の行の中心からの距離')
+  expect(verdictName('reliable')).toBe('この結果: 良い')
+  expect(verdictHead('unknown')).toBe('確認できない')
+  expect(reasonsHeading('unreliable')).toBe('なぜ当てにできないか')
+  setNames({})
+  expect(scoreName('distance')).toBe('distance')
+  expect(verdictName('reliable')).toBe('reliable')
 })

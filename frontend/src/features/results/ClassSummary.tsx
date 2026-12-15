@@ -9,8 +9,9 @@ import {
   type PremiseTile,
   smallColumnsText,
   TRAINING_BADGES,
-  VERDICT_BADGES,
+  VERDICT_LEVELS,
 } from '../../lib/conclusion'
+import { verdictName } from '../../lib/labels'
 import { formatTime } from '../../lib/format'
 import { readingDetail, readingNames } from '../../lib/names'
 import { useStage } from '../../lib/stage'
@@ -66,7 +67,7 @@ export function VerdictLabel({
   return (
     <span className="inline-flex flex-wrap items-center gap-x-2.5 gap-y-1">
       <span className="inline-flex [&>span]:gap-1.5 [&>span]:px-3.5 [&>span]:py-1 [&>span]:text-[15px] [&>span]:font-bold [&_svg]:size-4">
-        <VerdictBadge subject="この結果" level={VERDICT_BADGES[verdict].level} />
+        <VerdictBadge text={verdictName(verdict)} level={VERDICT_LEVELS[verdict]} />
       </span>
       {title && (
         <span data-verdict-title className="text-[15px] font-bold text-ink">
@@ -426,7 +427,7 @@ export function ResultSide({
               </Badge>
             ) : (
               <VerdictBadge
-                subject={aheadChecked ? '学習のときの評価 (過去のデータ)' : '学習の評価'}
+                text={`${aheadChecked ? '学習のときの評価 (過去のデータ)' : '学習の評価'}: ${TRAINING_BADGES[verdict.level].text}`}
                 level={TRAINING_BADGES[verdict.level].level}
               />
             )}

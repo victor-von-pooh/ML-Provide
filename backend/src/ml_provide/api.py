@@ -101,6 +101,11 @@ from ml_provide.splits import (
 )
 from ml_provide.store import Store
 from ml_provide.units import unit_hint
+from ml_provide.verdict_names import (
+    REASON_HEADINGS,
+    VERDICT_LABELS,
+    VERDICT_NAMES,
+)
 
 router = APIRouter()
 
@@ -535,8 +540,9 @@ def get_names() -> dict[str, dict[str, str]]:
 
     名前は値を決めているライブラリが持つ (タスク, 指標, 役割は ML-Quest,
     データの種類, 項目の種類, 正解の出どころ, 安全上の制約の結果は ML-EDA,
-    推論パッケージの出力の形と分割と種類は ML-Inference). 画面は名前の表を
-    持たず, ここから読む
+    推論パッケージの出力の形と分割と種類, 異常の度合いの決め方は ML-Inference,
+    この結果の判定はこのアプリの verdict_names). 画面は名前の表を持たず,
+    ここから読む
 
     Parameters
     ----------
@@ -548,8 +554,10 @@ def get_names() -> dict[str, dict[str, str]]:
         tasks (タスク), metrics (指標), kinds (データの種類), entries (項目の
         種類), roles (役割), forms (出力の形), origins (正解の出どころ),
         guards (安全上の制約の結果), splits (分割), bundle_kinds (推論
-        パッケージの種類のうち, データの種類にもタスクにも無いもの) ごとの,
-        キーから名前への辞書
+        パッケージの種類のうち, データの種類にもタスクにも無いもの), scores
+        (異常の度合いの決め方), verdicts (この結果の判定のラベル),
+        verdict_heads (理由の文の頭の判定の言葉), reason_headings (理由の
+        箇条書きの見出し) ごとの, キーから名前への辞書
     """
     names = {
         "tasks": dict(ml_quest.TASK_NAMES),
@@ -562,6 +570,10 @@ def get_names() -> dict[str, dict[str, str]]:
         "bundle_kinds": dict(ml_inference.BUNDLE_KIND_NAMES),
         "guards": dict(ml_eda.GUARD_NAMES),
         "origins": dict(ml_eda.ORIGIN_NAMES),
+        "scores": dict(ml_inference.SCORE_NAMES),
+        "verdicts": dict(VERDICT_NAMES),
+        "verdict_heads": dict(VERDICT_LABELS),
+        "reason_headings": dict(REASON_HEADINGS),
     }
 
     return names
