@@ -1,4 +1,3 @@
-import re
 from typing import Any, Optional
 
 import pandas as pd
@@ -10,12 +9,12 @@ from ml_provide.rivals import (
     class_entries,
     current_values,
 )
+from ml_provide.rivals import (
+    label_text as label_text,
+)
 
 # 結論の保留の判断 (確信が低く, 予測を使わない行. accuracy には数えない)
 UNDECIDED = "保留"
-
-# 整数の値を小数で書いた文字 (文字で読んだ表の 1.0 など)
-WHOLE_TEXT = re.compile(r"-?[0-9]+\.0+")
 
 # 正解の列と比べて確かめるタスク (分類は accuracy, 量は MAE)
 CLASSIFICATION = "classification"
@@ -27,32 +26,6 @@ ACTING_TYPES = ("select", "triage")
 # 行動の列の値 (表を読み直すと文字になる)
 ACTED = (True, "True")
 RESTED = (False, "False")
-
-
-def label_text(value: Any) -> str:
-    """
-    分類の正解と予測を比べるための文字を返す関数
-
-    Parameters
-    ----------
-    value: Any
-        正解か予測の値 (1, 1.0, "1", "1.0" を同じにする)
-
-    Returns
-    ----------
-    text: str
-        比べる文字
-    """
-    # 文字で読んだ表の "1.0" も, 数で読んだ表の 1.0 と同じ文字にする
-    # (読み方で答え合わせの結果が変わらないように)
-    if isinstance(value, float) and value.is_integer():
-        value = int(value)
-    elif isinstance(value, str):
-        text = value.strip()
-        if WHOLE_TEXT.fullmatch(text):
-            value = int(text.split(".")[0])
-
-    return str(value)
 
 
 def learned_rows(frame: pd.DataFrame) -> pd.Series:
@@ -191,7 +164,8 @@ def action_check(
 
 
 def class_check(
-    truth: pd.Series, guess: pd.Series, target: str, rivals: Any
+    truth: pd.Series, guess: pd.Series, target: str, rivals: Any,
+    current: Optional[pd.Series] = None
 ) -> Optional[dict[str, Any]]:
     """
     分類の結果を, 比べる相手と比べた確認を返す関数
@@ -205,7 +179,9 @@ def class_check(
     target: str
         正解の列の名前
     rivals: Any
-        比べる相手 (rivals.rival_spec の中身. 残す前の結果は None)
+        比べる相手 (rivals.rival_spec の中身. 持たない結果は None)
+    current: Optional[pd.Series] = None
+        行ごとに今のやり方が選んだクラス (無ければ None)
 
     Returns
     ----------
@@ -225,10 +201,11 @@ def class_check(
         }
         return legacy
     spec = rivals if isinstance(rivals, dict) else {}
-    entries = class_entries(truth, guess, target, spec)
+    entries = class_entries(truth, guess, target, spec, current)
     chosen = chosen_class(entries)
     if chosen is None:
         return None
+    current_name = spec.get("current_name")
     label = next((
         label_text(item.get("answer"))
         for item in spec.get("answers") or []
@@ -242,23 +219,24 @@ def class_check(
         "baseline_label": label,
         "rows": chosen.rows,
         "rivals": len(entries),
-        "named": spec.get("named"),
+        "named": None if any(
+            entry.trivial_name == current_name for entry in entries
+        ) else spec.get("named"),
+        "question": spec.get("question"),
     }
 
     return check
 
 
 def amount_check(
-    frame: pd.DataFrame, truth: pd.Series, guess: pd.Series, target: str,
-    rivals: Any
+    truth: pd.Series, guess: pd.Series, target: str, rivals: Any,
+    current: Optional[pd.Series] = None
 ) -> Optional[dict[str, Any]]:
     """
     量の結果を, 比べる相手と比べた確認を返す関数
 
     Parameters
     ----------
-    frame: pd.DataFrame
-        予測の表 (今のやり方の k 期前を作るため, 比べる行を絞る前の表)
     truth: pd.Series
         比べる行の正解 (数)
     guess: pd.Series
@@ -266,7 +244,9 @@ def amount_check(
     target: str
         正解の列の名前
     rivals: Any
-        比べる相手 (rivals.rival_spec の中身. 残す前の結果は None)
+        比べる相手 (rivals.rival_spec の中身. 持たない結果は None)
+    current: Optional[pd.Series] = None
+        行ごとの今のやり方の値 (無ければ None)
 
     Returns
     ----------
@@ -284,7 +264,6 @@ def amount_check(
         }
         return legacy
     spec = rivals if isinstance(rivals, dict) else {}
-    current = current_values(frame, spec.get("current"), target)
     entries = amount_entries(truth, guess, target, spec, current)
     chosen = chosen_amount(entries)
     if chosen is None:
@@ -301,6 +280,7 @@ def amount_check(
         "named": None if any(
             entry.trivial_name == current_name for entry in entries
         ) else spec.get("named"),
+        "question": spec.get("question"),
     }
 
     return check
@@ -308,7 +288,8 @@ def amount_check(
 
 def result_check(
     frame: pd.DataFrame, target: str, task: Optional[str],
-    decision: Any = None, rivals: Any = None
+    decision: Any = None, rivals: Any = None,
+    current: Optional[pd.Series] = None
 ) -> Optional[dict[str, Any]]:
     """
     予測を正解の列と比べて, 当てになるかの確認の値を数える関数
@@ -327,8 +308,12 @@ def result_check(
         結果の意思決定 (対象を選ぶか振り分ける意思決定なら, 行動の数も
         数える)
     rivals: Any = None
-        比べる相手 (rivals.rival_spec の中身. 学習・評価と同じ相手. 相手
-        を残す前の結果の None は, 前の数え方 (この表の中の基準))
+        比べる相手 (rivals.rival_spec の中身. 学習・評価と同じ相手).
+        rivals を持たない結果の None は, 推論した表の中の基準で数える
+    current: Optional[pd.Series] = None
+        行ごとの今のやり方の値 (frame と同じ index). None なら rivals の
+        決まりで frame から作る (答え合わせでは, 決める日までに分かる値で
+        作った値を渡す)
 
     Returns
     ----------
@@ -336,7 +321,8 @@ def result_check(
         metric (accuracy か mae), value, baseline (最も手強い相手の値),
         baseline_name (その相手の名前), baseline_label (分類の相手の
         答え. 量は None), rows (比べた行の数), rivals (比べた相手の数),
-        named (5 の節の比べる相手の文. 今のやり方と比べたときは None).
+        named (問題の設定で答えた比べる相手の名前. 今のやり方と比べた
+        ときは None).
         今のやり方を選んだときの value と rows は, 今のやり方の値を
         作れた行の値. 分類で行動を比べられれば, actions (action_check
         の数) も持つ. 比べられなければ None (正解の列が無いか空, 予測
@@ -358,10 +344,12 @@ def result_check(
     ]
     if rows.empty:
         return None
+    if current is None and isinstance(rivals, dict):
+        current = current_values(frame, rivals.get("current"), target)
     if task == CLASSIFICATION:
         truth = rows[target].map(label_text)
         guess = rows["prediction"].map(label_text)
-        found = class_check(truth, guess, target, rivals)
+        found = class_check(truth, guess, target, rivals, current)
         if found is None:
             return None
         check: dict[str, Any] = found
@@ -380,7 +368,7 @@ def result_check(
     truth_numbers = truth_numbers[valid].astype(float)
     guess_numbers = guess_numbers[valid].astype(float)
     measured = amount_check(
-        frame, truth_numbers, guess_numbers, target, rivals
+        truth_numbers, guess_numbers, target, rivals, current
     )
 
     return measured

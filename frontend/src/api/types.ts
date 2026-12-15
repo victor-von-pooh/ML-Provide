@@ -1145,8 +1145,10 @@ export interface ResultCheck {
   baseline_label: string | null
   /** 比べた相手の数 (前の結果は無い) */
   rivals?: number | null
-  /** 問題の 5 の節の比べる相手の文 (今のやり方と比べたときと, 前の結果は無いか null) */
+  /** 問題の設定で答えた比べる相手の名前 (今のやり方と比べたときと, rivals を持たない結果は無いか null) */
   named?: string | null
+  /** 今のやり方を書く問いの題 (named を出すときに, 何に答えれば比べるかを言うため) */
+  question?: string | null
   /**
    * 答え合わせを行動で数えたときの基準が, いつも行動する方か (振り分ける型の答え合わせだけ.
    * 他は無い)

@@ -1488,9 +1488,9 @@ def test_chain_answer_check(
         "false_alarm", 0
     )
     assert tally["missing"] == 1
-    # (8 日では少ないので, まだ判断できない)
+    # (8 日では少ないので, まだ判断できません)
     assert view["brief"]["verdict"] == "unknown"
-    assert "まだ判断できない" in view["brief"]["reason"]
+    assert "まだ判断できません" in view["brief"]["reason"]
     assert "答え合わせできた" in view["brief"]["reason"]
     assert "要る" not in view["brief"]["reason"]
     assert view["check"] is not None
@@ -1508,7 +1508,7 @@ def test_chain_answer_check(
     assert view["brief"]["answer_check"] == (
         f"答え合わせできた {tally['rows']} 日のうち、当たり {hits} 日、"
         f"見逃し {expected.get('miss', 0)} 日、"
-        f"空振り {expected.get('false_alarm', 0)} 日。"
+        f"空振り {expected.get('false_alarm', 0)} 日です。"
     )
     listed = client.get(f"/api/results?problem={PROBLEM_ID}").json()
     assert [item["brief"] for item in listed] == [view["brief"]]
