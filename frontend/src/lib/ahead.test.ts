@@ -54,7 +54,7 @@ describe('答え合わせの文', () => {
     expect(checkText(amount, tally)).toBe(
       'temp_mean を 3 日後の実際の値と比べた 7 件で、MAE は 1.43 でした。',
     )
-    expect(othersText(amount.ahead)).toBe('humidity、pressure は比べていません。')
+    expect(othersText(amount.ahead)).toBe('humidity、pressure は実際の値と比べていません。')
     expect(checkText({ ...amount, check: null }, { ...tally, rows: 0 })).toBe(
       'temp_mean を 3 日後の実際の値と比べられる行は、まだありません。',
     )

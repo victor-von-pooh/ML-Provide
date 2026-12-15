@@ -126,7 +126,7 @@ export function checkText(
 /** 比べなかった他の正解の列の 1 文 (無ければ null) */
 export function othersText(rule: AheadRule | null | undefined): string | null {
   const others = rule?.others ?? []
-  return others.length > 0 ? `${others.join('、')} は比べていません。` : null
+  return others.length > 0 ? `${others.join('、')} は実際の値と比べていません。` : null
 }
 
 /** 答えの日の行が表に無いか, 実際の値が空の行の 1 文 (無ければ null) */

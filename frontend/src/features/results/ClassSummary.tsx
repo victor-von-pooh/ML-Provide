@@ -282,7 +282,7 @@ export function PremiseCard({
           <p className="text-[15px] text-ink-2">{idle}</p>
           {reselect && (
             <p className="text-[15px] text-ink-2">
-              損得で決めたいときは、問題の設定で意思決定の型を選び直す。
+              損得で決めたいときは、問題の設定で意思決定の型を選び直してください。
             </p>
           )}
           {reselect?.onOpen && (

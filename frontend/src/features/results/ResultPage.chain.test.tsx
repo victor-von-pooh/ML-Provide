@@ -294,7 +294,7 @@ describe('段をつないだ結果', () => {
         reason: '理由。',
         points: [
           '見逃しと空振りの損は 12。いつも傘を持っていく場合は 8、いつも傘を持っていかない場合は 15。',
-          '湿度 は比べていません。',
+          '湿度 は実際の値と比べていません。',
         ],
       },
       experiment_verdict: { ...shown.experiment_verdict, level: 'good' },
@@ -310,7 +310,7 @@ describe('段をつないだ結果', () => {
     expect(criteria).not.toHaveTextContent('満たす')
     expect(criteria).not.toHaveTextContent('天気予報の降水確率')
     expect(conclusion).not.toHaveTextContent('見逃しと空振りの損は')
-    expect(conclusion).toHaveTextContent('湿度 は比べていません。')
+    expect(conclusion).toHaveTextContent('湿度 は実際の値と比べていません。')
   })
 
   it('推論に使わなかった列は、どの段の学習のデータにも無い列と書き、列を使いたい段を指す', async () => {

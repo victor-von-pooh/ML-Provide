@@ -2103,7 +2103,7 @@ export function BundlePage() {
       )}
       {problemNote && (
         <p role="status" className="mb-4 text-sm text-ink-2">
-          選んだ問題をつながずに{arrival?.registered ? '登録しました' : '作りました'}: {problemNote}
+          選んだ問題につながずに{arrival?.registered ? '登録しました' : '作りました'}: {problemNote}
         </p>
       )}
       {problemLinked && (
@@ -2114,7 +2114,15 @@ export function BundlePage() {
         </p>
       )}
       {!data.ok || !data.description ? (
-        <ErrorBox error={`推論パッケージを読めません: ${data.error ?? ''}`} live={false} />
+        <div className="flex min-w-0 flex-col gap-2">
+          <ErrorBox error={`推論パッケージを読めません: ${data.error ?? ''}`} live={false} />
+          {/* 読めないときは ③ を出さないので, 確認する場所をここに出す (エラーの文にパスが入っていれば省く) */}
+          {data.path && !(data.error ?? '').includes(data.path) && (
+            <p className="text-sm break-all text-ink-2">
+              保存場所: <span className="font-mono">{data.path}</span>
+            </p>
+          )}
+        </div>
       ) : (
         <div className="flex min-w-0 flex-col gap-4">
           {/* ① 決める欄. 実験の記録と合わない推論パッケージは, 推論の前に気付けるように上に出す */}

@@ -145,7 +145,7 @@ describe('量の結果の結論、理由、前提', () => {
     expect(premise).not.toHaveTextContent('損を書くと')
     // 損を書くよう勧めるボタンは出さず, 問題の設定で型を選び直すよう案内する
     expect(within(premise).queryByRole('button', { name: '前提を決めて試す' })).toBeNull()
-    expect(premise).toHaveTextContent('損得で決めたいときは、問題の設定で意思決定の型を選び直す。')
+    expect(premise).toHaveTextContent('損得で決めたいときは、問題の設定で意思決定の型を選び直してください。')
     // 単独の起動では移る先の段階が無いので, 問題の設定を開くボタンは出さない
     expect(within(premise).queryByRole('button', { name: '問題の設定を開く' })).toBeNull()
   })
@@ -186,7 +186,7 @@ describe('量の結果の結論、理由、前提', () => {
       onProgressChange: () => {},
     })
     const premise = await screen.findByRole('region', { name: '何をするか' })
-    expect(premise).toHaveTextContent('損得で決めたいときは、問題の設定で意思決定の型を選び直す。')
+    expect(premise).toHaveTextContent('損得で決めたいときは、問題の設定で意思決定の型を選び直してください。')
     expect(within(premise).queryByRole('button', { name: '問題の設定を開く' })).toBeNull()
   })
 

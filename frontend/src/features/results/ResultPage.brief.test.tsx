@@ -136,7 +136,7 @@ describe('分類の結果の結論, 理由, 前提', () => {
     expect(premise).toHaveTextContent(
       '問題の設定で、意思決定はしないと答えました。予測を見て人が決めます。',
     )
-    expect(premise).toHaveTextContent('損得で決めたいときは、問題の設定で意思決定の型を選び直す。')
+    expect(premise).toHaveTextContent('損得で決めたいときは、問題の設定で意思決定の型を選び直してください。')
     expect(within(premise).queryByRole('button', { name: '前提を決めて試す' })).toBeNull()
   })
 
