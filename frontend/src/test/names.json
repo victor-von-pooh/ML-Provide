@@ -86,6 +86,11 @@
     "test": "テスト用",
     "unlabeled": "正解なし"
   },
+  "bundle_kinds": {
+    "items": "ファイルの組",
+    "noise": "ノイズだけ",
+    "ready": "既製のモデル"
+  },
   "guards": {
     "ok": "通過",
     "clipped": "範囲内に補正",
