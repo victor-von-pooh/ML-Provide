@@ -22,7 +22,7 @@ import { problemIds } from '../../lib/problems'
 import { useStage } from '../../lib/stage'
 import { cautionText } from '../../lib/brief'
 import { formatNumber, formatPercent, formatTime, formatValue, joinWords } from '../../lib/format'
-import { formName } from '../../lib/labels'
+import { formName, reasonsHeading, verdictName } from '../../lib/labels'
 import { maskNames, TABLE_HEADINGS, tableColumnText, tableRowColumns } from '../../lib/outputs'
 import {
   CLUSTER_STATUS_LABELS,
@@ -102,11 +102,9 @@ import {
   kindPremiseTiles,
   premiseTiles,
   TRAINING_BADGES,
-  VERDICT_BADGES,
   reasonPoints,
   triedPoints,
   triedReasonsNote,
-  reasonsHeading,
 } from '../../lib/conclusion'
 import { aheadWords } from '../../lib/ahead'
 import {
@@ -1441,7 +1439,7 @@ export function ResultPage() {
     tried !== null,
     replacedFirst,
     false,
-    brief ? VERDICT_BADGES[brief.verdict].text : null,
+    brief ? verdictName(brief.verdict) : null,
     reasons[0],
   )
   // 推論のときに先の行を足したら, 件数が渡したファイルより多い理由を添える
@@ -1587,7 +1585,7 @@ export function ResultPage() {
           verdict?.level === 'bad' && brief?.verdict !== 'unreliable'
             ? `学習の評価: ${TRAINING_BADGES.bad.text}`
             : brief
-              ? `${VERDICT_BADGES[brief.verdict].text}${brief.title ? ` (${brief.title})` : ''}`
+              ? `${verdictName(brief.verdict)}${brief.title ? ` (${brief.title})` : ''}`
               : null,
         red,
         trainingLines:

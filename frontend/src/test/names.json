@@ -109,5 +109,24 @@
     "self": "データ自身から作った正解",
     "none": "正解なし",
     "unknown": "分からない"
+  },
+  "scores": {
+    "autoencoder": "オートエンコーダーの再構成誤差",
+    "distance": "学習用の正常の行の中心からの距離"
+  },
+  "verdicts": {
+    "reliable": "この結果: 良い",
+    "unknown": "この結果: 注意",
+    "unreliable": "この結果: 失敗"
+  },
+  "verdict_heads": {
+    "reliable": "当てになる",
+    "unreliable": "当てにならない",
+    "unknown": "確認できない"
+  },
+  "reason_headings": {
+    "reliable": "当てにできる理由",
+    "unknown": "なぜ確認できないか",
+    "unreliable": "なぜ当てにできないか"
   }
 }

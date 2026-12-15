@@ -25,13 +25,7 @@ import {
 import { describedBy } from '../../components/common-utils'
 import { Crumbs, FieldProblems, PageStatus } from '../../components/ui'
 import { SEED_RANGE_PROBLEM, SHORT_SOURCE_LABELS } from '../../lib/bundleForm'
-import {
-  ANOMALY_UNSUPPORTED,
-  capacityProblem,
-  MAX_CAPACITY,
-  normalText,
-  SCORE_LABELS,
-} from '../../lib/anomaly'
+import { ANOMALY_UNSUPPORTED, capacityProblem, MAX_CAPACITY, normalText } from '../../lib/anomaly'
 import {
   CLUSTER_NO_PROBLEM,
   CLUSTER_UNSUPPORTED,
@@ -87,7 +81,15 @@ import {
   tauOf,
 } from '../../lib/demand'
 import { formatNumber, formatValue } from '../../lib/format'
-import { entryName, formName, kindName, metricName, splitName, taskName } from '../../lib/labels'
+import {
+  entryName,
+  formName,
+  kindName,
+  metricName,
+  scoreName,
+  splitName,
+  taskName,
+} from '../../lib/labels'
 import { fromDecisionForm, toDecisionForm, type DecisionForm } from '../../lib/decision'
 import { isColumnOutput, optionsText, PREPARE_LABELS, sourceLabel } from '../../lib/outputs'
 import {
@@ -320,7 +322,7 @@ function AnomalyRows({
         異常スコアの決め方と前処理のレシピ (データセットなし。推論は表の行ごとに異常スコアを出す)
       </Row>
       <Row label="異常スコアの決め方">
-        {SCORE_LABELS[anomaly.score] ?? anomaly.score}
+        {scoreName(anomaly.score)}
         <span className="block text-xs text-ink-2">大きいほど異常で、確率ではない。</span>
       </Row>
       <Row label={`異常スコアに使う列 (${anomaly.features.length})`}>

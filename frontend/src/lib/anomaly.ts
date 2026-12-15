@@ -1,12 +1,6 @@
 import type { AnomalyNormal, AnomalySummary, Result, TriageSummary } from '../api/types'
 import { formatNumber, formatTime, formatValue } from './format'
 
-/** 度合いの決め方の日本語の名前 (ML-Inference の結論の文と同じ言葉) */
-export const SCORE_LABELS: Record<string, string> = {
-  autoencoder: 'オートエンコーダーの再構成誤差',
-  distance: '学習用の正常の行の中心からの距離',
-}
-
 /** 人の確認の判断の日本語の名前 */
 export const JUDGMENT_LABELS: Record<string, string> = {
   anomaly: '異常',

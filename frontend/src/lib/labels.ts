@@ -2,7 +2,8 @@
  * 画面に出す名前 (バックエンドの `/api/names` が返す表)
  *
  * 名前は値を決めているライブラリが持つ. タスク, 指標, 役割は ML-Quest, データの種類と
- * 項目の種類, 正解の出どころ, 安全上の制約の結果は ML-EDA, 推論パッケージの出力の形と分割と種類は ML-Inference が持つ.
+ * 項目の種類, 正解の出どころ, 安全上の制約の結果は ML-EDA, 推論パッケージの出力の形と分割と種類,
+ * 異常の度合いの決め方は ML-Inference, この結果の判定はこのアプリのバックエンド (verdict_names.py) が持つ.
  * 画面は名前の表を持たず, 起動のときに 1 回読んだ表から引く.
  * 読み込む前と, 表に無いキーは, キーをそのまま出す. 読み込めなかったときは, 画面に 1 か所だけ通知を出す.
  * 選択肢の値 (役割と出力の形) は名前と別に下の ROLE_KEYS と FORM_KEYS で持ち, 表が空でもキーのまま選べる
@@ -28,6 +29,14 @@ export interface Names {
   guards: Record<string, string>
   /** 正解の出どころの名前 (キーは target.origin.type と task.yaml の出どころ) */
   origins: Record<string, string>
+  /** 異常の度合いの決め方の名前 (キーは推論パッケージの anomaly.score) */
+  scores: Record<string, string>
+  /** この結果の判定のラベル (キーは要約の verdict) */
+  verdicts: Record<string, string>
+  /** 理由の文の頭の判定の言葉 (キーは要約の verdict) */
+  verdict_heads: Record<string, string>
+  /** 理由の箇条書きの見出し (キーは要約の verdict) */
+  reason_headings: Record<string, string>
 }
 
 /** 読み込む前の空の表 */
@@ -42,6 +51,10 @@ const EMPTY: Names = {
   bundle_kinds: {},
   guards: {},
   origins: {},
+  scores: {},
+  verdicts: {},
+  verdict_heads: {},
+  reason_headings: {},
 }
 
 let current: Names = EMPTY
@@ -95,6 +108,10 @@ export function setNames(next: Partial<Record<keyof Names, unknown>>): void {
     bundle_kinds: isTable(next.bundle_kinds) ? next.bundle_kinds : {},
     guards: isTable(next.guards) ? next.guards : {},
     origins: isTable(next.origins) ? next.origins : {},
+    scores: isTable(next.scores) ? next.scores : {},
+    verdicts: isTable(next.verdicts) ? next.verdicts : {},
+    verdict_heads: isTable(next.verdict_heads) ? next.verdict_heads : {},
+    reason_headings: isTable(next.reason_headings) ? next.reason_headings : {},
   }
   failed = false
   for (const listener of listeners) listener()
@@ -162,6 +179,26 @@ export function guardName(value: string): string {
 /** 分割の名前 */
 export function splitName(value: string): string {
   return lookup(current.splits, value)
+}
+
+/** 異常の度合いの決め方の名前 (推論パッケージの anomaly.score) */
+export function scoreName(value: string): string {
+  return lookup(current.scores, value)
+}
+
+/** この結果の判定のラベル (「この結果: 良い」など. キーは要約の verdict) */
+export function verdictName(verdict: string): string {
+  return lookup(current.verdicts, verdict)
+}
+
+/** 理由の文の頭の判定の言葉 (「当てになる」など. キーは要約の verdict) */
+export function verdictHead(verdict: string): string {
+  return lookup(current.verdict_heads, verdict)
+}
+
+/** 理由の箇条書きの見出し (「当てにできる理由」など. キーは要約の verdict) */
+export function reasonsHeading(verdict: string): string {
+  return lookup(current.reason_headings, verdict)
 }
 
 /** 推論パッケージの種類のうち, タスクと同じ名前のもの (タスクの名前で出す) */

@@ -42,13 +42,13 @@ const PARTICLE = new RegExp(`^[${TERMS_PARTICLES}].`)
 const PARTICLE_ONLY = new RegExp(`^[${TERMS_PARTICLES}]$`)
 
 /**
- * この結果の判定ごとの良し悪し (共通の部品の VerdictBadge の level) と, バッジと同じ
- * 文字 (書き出しなど, バッジの外で同じ判定を書くときに使う)
+ * この結果の判定ごとの良し悪し (共通の部品の VerdictBadge の level). ラベルの文字は
+ * バックエンドの verdict_names.py が持ち, verdictName で引く
  */
-export const VERDICT_BADGES: Record<Verdict, { level: VerdictLevel; text: string }> = {
-  reliable: { level: 'good', text: 'この結果: 良い' },
-  unknown: { level: 'caution', text: 'この結果: 注意' },
-  unreliable: { level: 'bad', text: 'この結果: 失敗' },
+export const VERDICT_LEVELS: Record<Verdict, VerdictLevel> = {
+  reliable: 'good',
+  unknown: 'caution',
+  unreliable: 'bad',
 }
 
 /**
@@ -127,15 +127,6 @@ export function triedReasonsNote(
       ? `${mark}と下の箇条`
       : '下の箇条'
   return `${which}は、動かす前の前提で数えたもの。試した前提で数え直した数は、結論と「前提を変えて試す」に出ている。`
-}
-
-/**
- * 理由の箇条書きの見出し. 確認できない (`unknown`) のは失敗でなくまだ確かめられないことなので,
- * 「当てにできない」とは書かない
- */
-export function reasonsHeading(verdict: Verdict): string {
-  if (verdict === 'reliable') return '当てにできる理由'
-  return verdict === 'unknown' ? 'なぜ確認できないか' : 'なぜ当てにできないか'
 }
 
 /**

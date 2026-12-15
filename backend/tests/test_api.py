@@ -18,6 +18,11 @@ from ml_modelcontrol import build_model
 
 from ml_provide import reasons
 from ml_provide.app import cookie_name, create_api, create_app
+from ml_provide.verdict_names import (
+    REASON_HEADINGS,
+    VERDICT_LABELS,
+    VERDICT_NAMES,
+)
 
 # テストで使うトークン
 TOKEN = "test-token"
@@ -187,6 +192,10 @@ def test_names_come_from_the_libraries(client: TestClient) -> None:
         "bundle_kinds": ml_inference.BUNDLE_KIND_NAMES,
         "guards": ml_eda.GUARD_NAMES,
         "origins": ml_eda.ORIGIN_NAMES,
+        "scores": ml_inference.SCORE_NAMES,
+        "verdicts": VERDICT_NAMES,
+        "verdict_heads": VERDICT_LABELS,
+        "reason_headings": REASON_HEADINGS,
     }
     # 推論パッケージの種類のうちタスクと同じ名前のものは, タスクの名前で出す
     assert {"anomaly", "uplift", "price", "demand", "group", "rank"} <= set(

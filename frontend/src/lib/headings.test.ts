@@ -123,11 +123,13 @@ describe('画面に出す名前', () => {
     expect(bundleLabel(null)).toBe('')
   })
 
-  it('学習で見張った指標は分かる名前だけ日本語にする', () => {
+  it('学習で見張った指標は ML-Quest の指標の名前と分割の名前で出し, 知らない名前はそのまま出す', () => {
     expect(monitorLabel('valid/loss')).toBe('検証用の loss')
     expect(monitorLabel('train_eval/accuracy')).toBe('学習用の accuracy')
+    expect(monitorLabel('valid/rmse')).toBe('検証用の RMSE')
+    expect(monitorLabel('valid/qini')).toBe('検証用の Qini 係数')
     expect(monitorLabel('loss')).toBe('loss')
-    expect(monitorLabel('valid/qini')).toBe('valid/qini')
+    expect(monitorLabel('valid/my_metric')).toBe('valid/my_metric')
     expect(monitorLabel('other/loss')).toBe('other/loss')
   })
 
