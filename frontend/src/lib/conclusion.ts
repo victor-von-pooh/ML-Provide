@@ -346,7 +346,12 @@ export interface CriteriaInput {
   /** 正解の列と比べた行動の数 (試している間は試した決め方で数え直したもの) */
   actions?: ActionCounts | null
   /** 正解の列と比べた確認 (この画面が比べる相手) */
-  check?: { metric: string; baseline_label: string | null; acting?: boolean | null } | null
+  check?: {
+    metric: string
+    baseline_label: string | null
+    acting?: boolean | null
+    baseline_name?: string | null
+  } | null
   /** 答え合わせの損 (損が数の振り分けだけ. 判定は損で決めるので, 比べる相手も損で言う) */
   loss?: { always: number; never: number } | null
   /** 問題の設定の言葉 */
@@ -393,7 +398,9 @@ export function criteriaLines(input: CriteriaInput): string[] {
     } else
       lines.push(`この画面で確認できること: ${verb}のは ${counts[1].toLocaleString()} ${unit}。`)
   }
-  if (baseline) {
+  // 学習・評価と同じ相手の名前を持つ確認は, 何と比べたかと 5 の節の相手と比べていないことを
+  // 理由の箇条 (brief.points) が言うので, ここでは重ねない (スマホも同じ箇条を出すため)
+  if (baseline && !input.check?.baseline_name) {
     const check = input.check
     // 答え合わせを行動で数えた結果は, いつも行動するかしないかと比べる (言葉はバックエンドの
     // briefs.action_words と同じく, 行動と否定の両方があるときだけ問題の言葉). 損が数なら判定は
@@ -404,13 +411,13 @@ export function criteriaLines(input: CriteriaInput): string[] {
     const [doing, notDoing] = verb && negative ? [verb, negative] : ['回す', '回さない']
     const loss = input.loss
     const compared = loss
-      ? `比べているのは、いつも${loss.always <= loss.never ? doing : notDoing}場合との損の差。`
+      ? `比べているのは、常に${loss.always <= loss.never ? doing : notDoing}場合との損の差。`
       : acting !== null
-        ? `比べているのは、いつも${acting ? doing : notDoing}場合との差。`
+        ? `比べているのは、常に${acting ? doing : notDoing}場合との差。`
         : check?.metric === 'accuracy' && check.baseline_label !== null
-          ? `比べているのは、いつも「${check.baseline_label}」と答える決め方との差。`
+          ? `比べているのは、常に「${check.baseline_label}」と答える決め方との差。`
           : check?.metric === 'mae'
-            ? '比べているのは、いつも平均を答える決め方との差。'
+            ? '比べているのは、常に平均を答える決め方との差。'
             : ''
     lines.push(`この画面は、上の比べる相手とは比べていない。${compared}`)
   }
@@ -457,8 +464,8 @@ export function chainCriteriaLines(input: ChainCriteriaInput): string[] {
     const value = (amount: number) => `${amountText(amount)}${lossUnit ? ` ${lossUnit}` : ''}`
     lines.push(
       `${LOSS_LINE_HEAD}(答え合わせできた ${input.tally.rows.toLocaleString()} ${unit}): ` +
-        `この結論どおりにした場合 ${value(loss.actual)}、いつも${verb}場合 ${value(loss.always)}、` +
-        `いつも${negative}場合 ${value(loss.never)}。`,
+        `この結論どおりにした場合 ${value(loss.actual)}、常に${verb}場合 ${value(loss.always)}、` +
+        `常に${negative}場合 ${value(loss.never)}。`,
     )
   }
   return lines
@@ -814,6 +821,6 @@ export function columnTexts(verdict: RunVerdict): string[] {
       column.metric === 'accuracy' ? `${(value * 100).toFixed(1)}%` : formatMetric(value)
     // 列の語はバックエンドが ML-Quest の column_label で決めて返す (学習・評価の段階と同じ語にするため)
     const label = column.label
-    return `${column.column} の ${column.metric_name} は ${shown(column.value)} (比べる相手: ${column.trivial_name}の ${shown(column.trivial_value)})。判定: ${label}。`
+    return `${column.column} の ${column.metric_name} は ${shown(column.value)} です。比べる相手の「${column.trivial_name}」の ${column.metric_name} は ${shown(column.trivial_value)} です。判定: ${label}。`
   })
 }

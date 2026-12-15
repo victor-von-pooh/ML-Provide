@@ -94,7 +94,7 @@ def test_aligned_bad(before: str) -> None:
             "下回りました。数の文。"
         ),
         "next": RETRAIN_NEXT,
-        "points": ["学習の評価の判定は「比べる相手を明らかに下回りました」。"],
+        "points": ["学習の評価の判定は「比べる相手を明らかに下回りました」です。"],
     }
 
     # 元の箇条は学習の評価の判定の後に 2 つまで続ける
@@ -103,7 +103,7 @@ def test_aligned_bad(before: str) -> None:
     )
     assert found is not None
     assert found["points"] == [
-        "学習の評価の判定は「比べる相手を明らかに下回りました」。", "一。", "二。"
+        "学習の評価の判定は「比べる相手を明らかに下回りました」です。", "一。", "二。"
     ]
 
 
@@ -116,7 +116,7 @@ def test_aligned_measures() -> None:
     ----------
     None
     """
-    table = {"text": "渡した表の 40 件で測った accuracy は 80% (32 件が正解)。",
+    table = {"text": "渡した表の 40 件で測った accuracy は 80% (32 件が正解) です。",
              "role": "basis"}
     before = {**brief("reliable"), "measures": [table]}
     test = {**level("good"), "split": "test", "text": "テスト用の数の文。"}
@@ -143,17 +143,17 @@ def test_aligned_measures() -> None:
     ]
     # 理由の箇条も判定に使った数を先頭にする (スマホは箇条をそのまま出す).
     # 続きは渡した表の数と同じ件の相手の数で, 「よく当たる」は外す
-    rival = "同じ 40 件で、いつも「四角」と答えるだけでも 35% になる。"
+    rival = "同じ 40 件で、常に「四角」と答えるだけでも 35% になります。"
     listed = {**before, "points": [
-        table["text"], rival, "いつも同じ答えを選ぶより、よく当たる。"
+        table["text"], rival, "常に同じ答えを選ぶより、よく当たります。"
     ]}
     lowered = aligned_brief(listed, {**test, "level": "unclear"})
     assert lowered is not None
     assert lowered["points"] == [trained, table["text"], rival]
     # 学習に使った件を見分けられない注意は, 下げても残す
     unchecked = (
-        "この推論パッケージは、学習に使った件を見分けられない。学習に使った"
-        "件が混ざっていると、accuracy は高く出る。"
+        "この推論パッケージは、学習に使った件を見分けられません。学習に使った"
+        "件が混ざっていると、accuracy は高く出ます。"
     )
     warned = {**listed, "points": [*listed["points"], unchecked]}
     lowered = aligned_brief(warned, {**test, "level": "bad"})
@@ -218,14 +218,14 @@ def test_aligned_columns() -> None:
     texts = [item["text"] for item in aligned["measures"]]
     assert texts == [
         "学習のときの評価 (学習に使っていない行): 列ごとの結果は次のとおりです。",
-        "temp_mean の MAE は 2.514 (比べる相手: いつも平均を返す場合の "
-        "5.352)。判定: 差がはっきりしない。",
-        "humidity の MAE は 9.474 (比べる相手: いつも平均を返す場合の "
-        "5.352)。判定: 上回る。",
-        "pressure の MAE は 4.865 (比べる相手: いつも平均を返す場合の "
-        "5.352)。判定: 差が小さい (9%)。",
+        "temp_mean の MAE は 2.514 です。比べる相手の「いつも平均を返す場合」の MAE は "
+        "5.352 です。判定: 差がはっきりしない。",
+        "humidity の MAE は 9.474 です。比べる相手の「いつも平均を返す場合」の MAE は "
+        "5.352 です。判定: 上回る。",
+        "pressure の MAE は 4.865 です。比べる相手の「いつも平均を返す場合」の MAE は "
+        "5.352 です。判定: 差が小さい (9%)。",
         # 今のやり方との差の割合で小さいとした列は, 割合を出さない
-        "wind の MAE は 1.5 (比べる相手: いつも平均を返す場合の 5.352)。"
+        "wind の MAE は 1.5 です。比べる相手の「いつも平均を返す場合」の MAE は 5.352 です。"
         "判定: 差が小さい。",
     ]
     # 確かさを下げたときは, 学習のときの評価の文が判定に使った数で, 列の
@@ -245,8 +245,8 @@ def test_aligned_columns() -> None:
     })
     assert two is not None
     assert two["measures"][1]["text"] == (
-        "rain の accuracy は 87.0% (比べる相手: いつも平均を返す場合の "
-        "75.5%)。判定: 上回る。"
+        "rain の accuracy は 87.0% です。比べる相手の「いつも平均を返す場合」の accuracy "
+        "は 75.5% です。判定: 上回る。"
     )
 
 
@@ -352,6 +352,7 @@ def predict(api: TestClient, bundle_id: str, csv: Path) -> dict[str, Any]:
     return result
 
 
+@pytest.mark.usefixtures("legacy_rivals")
 def test_result_verdict_made(
     tmp_path: Path, client: TestClient  # noqa: F811
 ) -> None:

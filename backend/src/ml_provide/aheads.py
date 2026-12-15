@@ -12,6 +12,7 @@ from ml_provide.checks import (
     learned_rows,
     result_check,
 )
+from ml_provide.rivals import current_values
 
 # 先の日の答え合わせ (設計の「16. 先の日の答え合わせ」). 各行の答えを,
 # 答えの日の行の正解の列と比べる
@@ -369,6 +370,61 @@ def as_times(column: pd.Series, zone: Optional[tzinfo] = None) -> pd.Series:
     return times
 
 
+def ahead_current(
+    frame: pd.DataFrame, target: str, rule: dict[str, Any], rivals: Any
+) -> Optional[pd.Series]:
+    """
+    答え合わせで比べる今のやり方の値を, 決める日までに分かる値から作る
+    関数
+
+    ML-Quest の学習のスクリプト (何期も先を当てる場合の今のやり方) と同じ
+    扱いにする. k 期前は答えの日の k 期前で, それが決める日より後なら
+    決める日の値. 平均は決める日の時点の値. 列は答えの日の行の値
+
+    Parameters
+    ----------
+    frame: pd.DataFrame
+        予測の表 (正解の列は行の時刻の値. 実際の値に置き換える前)
+    target: str
+        正解の列の名前
+    rule: dict[str, Any]
+        ahead_rule のずらし方 (horizon, time)
+    rivals: Any
+        比べる相手 (rivals.rival_spec の中身)
+
+    Returns
+    ----------
+    values: Optional[pd.Series]
+        行ごとの今のやり方の値 (frame と同じ index). 今のやり方が無いか,
+        作れなければ None
+    """
+    current = rivals.get("current") if isinstance(rivals, dict) else None
+    if not isinstance(current, dict):
+        return None
+    horizon = int(rule["horizon"])
+    if current.get("type") == "column":
+        column = str(current.get("column"))
+        led = actual_states(frame, column, rule)
+        if led is None:
+            return None
+        values = current_values(
+            frame.assign(**{column: led[0].to_numpy()}), current, target
+        )
+        return values
+    if current.get("type") == "lag":
+        given = current.get("periods")
+        if not isinstance(given, int) or isinstance(given, bool):
+            return None
+        periods = given - horizon
+        if periods <= 0:
+            values = pd.to_numeric(frame[target], errors="coerce")
+            return values
+        current = {**current, "periods": periods}
+    values = current_values(frame, current, target)
+
+    return values
+
+
 def actual_states(
     frame: pd.DataFrame, target: str, rule: dict[str, Any]
 ) -> Optional[tuple[pd.Series, pd.Series]]:
@@ -675,10 +731,16 @@ def ahead_tally(
     )
     counted = done & kept & ~learned_rows(frame)
 
-    # 正解の列の代わりに実際の値で, 今と同じ確認を数える
+    # 正解の列の代わりに実際の値で, 今と同じ確認を数える. 今のやり方は,
+    # 置き換える前の表で, 決める日までに分かる値から作る
     swapped = frame.copy()
     swapped[str(target)] = actual.to_numpy()
-    check = result_check(swapped, str(target), meta.get("task"))
+    rivals = meta.get("rivals")
+    current = ahead_current(frame, str(target), rule, rivals)
+    check = result_check(
+        swapped, str(target), meta.get("task"), rivals=rivals,
+        current=current, build_current=False,
+    )
 
     # 振り分ける型の分類は, 行動と実際を 4 つに分け, 損も数える
     outcomes: Optional[dict[str, int]] = None
@@ -703,8 +765,9 @@ def ahead_tally(
                 "always": spared * alarm_cost,
                 "never": needed * miss_cost,
             }
-    rows = int(sum(outcomes.values())) if outcomes is not None else (
-        int(check["rows"]) if check else 0
+    # 答え合わせできた行の数 (今のやり方と比べた行の数は check の rows)
+    rows = int(sum(outcomes.values())) if outcomes is not None else int(
+        (counted & (states == KNOWN)).sum()
     )
     # 4 つに分けた結果は, accuracy も行動で数える (予測のクラスで数える
     # と, 当たり, 見逃し, 空振りの数と食い違うため)

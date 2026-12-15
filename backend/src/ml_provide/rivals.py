@@ -1,0 +1,769 @@
+"""
+推論の結果を正解と比べるときの比べる相手
+
+学習・評価の段階の判定と同じ相手 (学習用のデータから作った, 常に同じ値
+を返すモデルと, 今のやり方) を, 元の実験の評価の表と, つないだ問題の今のやり方から決める.
+相手の選び方と名前は ml_quest.verdict と同じにする (docs/DESIGN.md の
+「推論の比べる相手」)
+"""
+
+import logging
+import math
+import re
+from pathlib import Path
+from typing import Any, Optional
+
+import ml_inference
+import ml_quest
+import pandas as pd
+from ml_quest.problem import applies
+from ml_quest.questions import BY_ID
+from ml_quest.verdict import (
+    VERDICT_EVALUATIONS,
+    MetricRow,
+    accuracy_upper,
+    judge_column,
+)
+from ml_quest.verdict_files import (
+    EVALUATIONS_DIR,
+    load_evaluations,
+    verdict_file_paths,
+)
+
+from ml_provide.problem_files import SHAPE_ERRORS, linked_problem
+from ml_provide.result_verdicts import traced_run
+from ml_provide.store import Store
+
+LOGGER = logging.getLogger(__name__)
+
+# 整数の値を小数で書いた文字 (文字で読んだ表の 1.0 など)
+WHOLE_TEXT = re.compile(r"-?[0-9]+\.0+")
+
+# 学習用の値を常に返すモデルの名前 (ML-Quest の学習のスクリプトが評価の
+# 表に書く名前. 量は返す値を有効数字 4 桁で, 分類はクラスを「」で囲む)
+AMOUNT_NAME = re.compile(
+    r"常に(?:列ごとの)?(?:平均値|中央値|最頻値) \((?P<answer>[^()]+)\) を"
+    r"返すモデル"
+)
+CLASS_NAME = re.compile(r"常に「(?P<answer>.+)」を返すモデル")
+
+# 今のやり方の名前 (学習のスクリプトと同じ「今のやり方 (<名前>)」) と,
+# 比べる相手を答えていない問題の名前
+CURRENT_NAME = "今のやり方 ({name})"
+DEFAULT_CURRENT = "今のやり方"
+
+# 今のやり方の問いの場所 (段に分けた問題の最後でない段は段の問い)
+CURRENT_KEYS = ("action.current", f"{ml_quest.PART}.current")
+
+# 問題の設定で答えた比べる相手の名前の問いの場所
+NAMED_KEY = f"{ml_quest.PART}.baseline"
+
+# 分類の今のやり方の当たりのクラスの問いの場所
+POSITIVE_KEY = f"{ml_quest.PART}.positive"
+
+# 今のやり方を書く問い (比べるために答える問いの題を文に出す)
+CURRENT_QUESTION = "action.current"
+
+# 行動したかの列の, 行動した値と行動しなかった値 (ML-Quest の学習の
+# スクリプトの acted と同じ)
+ACTED_YES = ("yes", "y", "true", "1", "はい", "済")
+ACTED_NO = ("no", "n", "false", "0", "いいえ", "未")
+
+# 正解と比べる指標 (量は MAE, 分類は accuracy. 結果の check と同じ)
+AMOUNT_METRIC = ("mae", "MAE")
+CLASS_METRIC = ("accuracy", "accuracy")
+
+
+def label_text(value: Any) -> str:
+    """
+    分類の正解と予測を比べるための文字を返す関数
+
+    Parameters
+    ----------
+    value: Any
+        正解か予測の値 (1, 1.0, "1", "1.0" を同じにする)
+
+    Returns
+    ----------
+    text: str
+        比べる文字
+    """
+    # 文字で読んだ表の "1.0" も, 数で読んだ表の 1.0 と同じ文字にする
+    # (読み方で答え合わせの結果が変わらないように)
+    if isinstance(value, float) and value.is_integer():
+        value = int(value)
+    elif isinstance(value, str):
+        text = value.strip()
+        if WHOLE_TEXT.fullmatch(text):
+            value = int(text.split(".")[0])
+
+    return str(value)
+
+
+def trivial_rows(run: Path) -> Optional[list[dict[str, Any]]]:
+    """
+    実験の評価の表 (trivial_<分割>.json) の行を返す関数
+
+    Parameters
+    ----------
+    run: Path
+        実験のディレクトリ
+
+    Returns
+    ----------
+    rows: Optional[list[dict[str, Any]]]
+        学習・評価の判定と同じ順 (テスト用, 無ければ検証用) で見つけた
+        表の行. 表が無いか読めなければ空. 表の形が崩れていれば None
+        (ml_quest.verdict.verdict_of と同じく判定できないとするため)
+    """
+    folder = run / EVALUATIONS_DIR
+    files = verdict_file_paths(folder)
+    evaluations = load_evaluations(folder, files) if files else []
+    by_name = {evaluation.name: evaluation for evaluation in evaluations}
+    for name, split in VERDICT_EVALUATIONS:
+        evaluation = by_name.get(name)
+        if evaluation is None or evaluation.split != split:
+            continue
+        if (
+            evaluation.kind != "table" or evaluation.total_rows < 1
+            or len(evaluation.rows) != evaluation.total_rows
+        ):
+            return None
+        return [row for row in evaluation.rows if isinstance(row, dict)]
+
+    return []
+
+
+def answer_of(name: str, exact: Any, amount: bool) -> Any:
+    """
+    学習用の値を常に返すモデルの, 返す値を決める関数
+
+    Parameters
+    ----------
+    name: str
+        相手の名前
+    exact: Any
+        同じ名前の, 指標の無い行の trivial_answer (無ければ None)
+    amount: bool
+        量 (回帰と時系列) か
+
+    Returns
+    ----------
+    answer: Any
+        量は数 (指標の無い行の値, 無ければ名前の値), 分類はクラスの文字.
+        学習用の値を常に返すモデルでなければ None
+    """
+    if amount:
+        if isinstance(exact, (int, float)) and not isinstance(exact, bool):
+            return float(exact) if math.isfinite(exact) else None
+        matched = AMOUNT_NAME.fullmatch(name)
+        if matched is None:
+            return None
+        try:
+            number = float(matched["answer"])
+        except ValueError:
+            return None
+        return number if math.isfinite(number) else None
+    matched = CLASS_NAME.fullmatch(name)
+    answer = matched["answer"] if matched is not None else None
+
+    return answer
+
+
+def table_answers(
+    rows: list[dict[str, Any]], column: str, amount: bool
+) -> list[dict[str, Any]]:
+    """
+    評価の表から, 学習用の値を常に返すモデルの名前と返す値を集める関数
+
+    Parameters
+    ----------
+    rows: list[dict[str, Any]]
+        評価の表の行
+    column: str
+        比べる正解の列
+    amount: bool
+        量 (回帰と時系列) か
+
+    Returns
+    ----------
+    answers: list[dict[str, Any]]
+        name (表の名前のまま) と answer の並び (表の順). 選んだ指標の行
+        (列ごと) があればそこから, 無ければ指標の無い行から集める. 今の
+        やり方と, 別のデータで数えた値の行は除く (今のやり方は推論した表
+        で作り直すため)
+    """
+    # 指標の無い行の返す値 (量は名前ごとの正確な値, 分類は最頻値)
+    exact: dict[str, Any] = {}
+    for row in rows:
+        if "metric" in row or "trivial_rate" in row or "trivial_error" in row:
+            continue
+        answer = row.get("trivial_answer")
+        if answer is None or isinstance(answer, bool):
+            continue
+        name = row.get("trivial_name")
+        if not isinstance(name, str) or not name.strip():
+            # 名前の無い分類の行は, 学習・評価の判定と同じ名前にする
+            name = f"常に「{answer}」を返すモデル"
+        exact[name.strip()] = answer
+
+    # 選んだ指標の, その列の行
+    names = [
+        str(row.get("trivial_name") or "").strip() for row in rows
+        if row.get("column") == column and row.get("metric") in (
+            AMOUNT_METRIC[0] if amount else CLASS_METRIC[0],
+            "rmse" if amount else CLASS_METRIC[0],
+        ) and row.get("diff_mean") is not None
+    ]
+    if not names:
+        names = list(exact)
+    answers: list[dict[str, Any]] = []
+    for name in dict.fromkeys(names):
+        answer = answer_of(name, exact.get(name), amount)
+        if answer is not None:
+            answers.append({"name": name, "answer": answer})
+
+    return answers
+
+
+def center_answers(
+    bundle: ml_inference.Bundle, column: str
+) -> list[dict[str, Any]]:
+    """
+    評価の表が無いときに, 推論パッケージの学習用の平均を相手にする関数
+
+    Parameters
+    ----------
+    bundle: ml_inference.Bundle
+        推論パッケージ
+    column: str
+        比べる正解の列
+
+    Returns
+    ----------
+    answers: list[dict[str, Any]]
+        目的の値の標準化の中心 (学習用の平均) を返すモデル 1 つ. 中心が
+        無いか, 列の中心が分からなければ空
+    """
+    scale = (bundle.info.get("model") or {}).get("target_scale")
+    center = scale.get("center") if isinstance(scale, dict) else None
+    if isinstance(center, list):
+        targets = [str(name) for name in bundle.dataset.info.get("targets")
+                   or []]
+        # (正解の列が 1 つなら先頭. 並びに無い列は別の列の値を使わない)
+        index = (
+            targets.index(column) if column in targets
+            else 0 if not targets else None
+        )
+        center = (
+            center[index] if index is not None and index < len(center)
+            else None
+        )
+    if not isinstance(center, (int, float)) or isinstance(center, bool) or (
+        not math.isfinite(center)
+    ):
+        return []
+    answers = [{
+        "name": f"常に平均値 ({float(center):.4g}) を返すモデル",
+        "answer": float(center),
+    }]
+
+    return answers
+
+
+def problem_value(problem: dict[str, Any], key: str) -> Any:
+    """
+    問題の設定の今の答えを, 形が崩れていれば None にして返す関数
+
+    Parameters
+    ----------
+    problem: dict[str, Any]
+        問題の設定
+    key: str
+        問いの場所
+
+    Returns
+    ----------
+    value: Any
+        答え (崩れていれば None)
+    """
+    try:
+        value = ml_quest.active_value(problem, key)
+    except SHAPE_ERRORS:
+        value = None
+
+    return value
+
+
+def current_rule(
+    problem: dict[str, Any], bundle: ml_inference.Bundle, target: str
+) -> Optional[dict[str, Any]]:
+    """
+    つないだ問題の今のやり方を, ML-Inference の今のやり方の決まりにする関数
+
+    Parameters
+    ----------
+    problem: dict[str, Any]
+        推論パッケージを作った段の問題の設定
+    bundle: ml_inference.Bundle
+        推論パッケージ (時刻の列を問題に書いていない場合に, 過去の値の
+        手順の時刻の列を使う)
+    target: str
+        比べる正解の列
+
+    Returns
+    ----------
+    rule: Optional[dict[str, Any]]
+        type と, periods か column. k 期前と平均は time, by, freq, target.
+        分類は class_rule の形. 今のやり方をデータで書いていないか, k 期前
+        と平均で時刻の列が分からなければ None
+    """
+    current = next((
+        value for value in (problem_value(problem, key) for key in CURRENT_KEYS)
+        if isinstance(value, dict) and value.get("type")
+    ), None)
+    if current is None:
+        return None
+    if bundle.task == "classification":
+        return class_rule(problem, bundle, current)
+    if current.get("type") == "column":
+        return {"type": "column", "column": current.get("column")}
+
+    # k 期前と平均は時刻の列で数える (予測の時刻の列, 分割の時刻の列,
+    # 推論パッケージの過去の値の手順の時刻の列の順)
+    times = {
+        str(step["time"]) for step in bundle.dataset.recipe.get("steps", [])
+        if step.get("op") == "lag" and step.get("time")
+    }
+    time = (
+        problem_value(problem, f"{ml_quest.PART}.time_column")
+        or problem_value(problem, f"{ml_quest.PART}.split_time_column")
+        or (next(iter(times)) if len(times) == 1 else None)
+    )
+    if not time:
+        return None
+    rule: dict[str, Any] = {
+        "type": current.get("type"), "periods": current.get("periods"),
+        "time": time, "target": target,
+        "by": list(problem_value(problem, f"{ml_quest.PART}.series_by")
+                   or []),
+    }
+    seconds = ml_quest.get_value(problem, "data.interval_seconds")
+    if isinstance(seconds, (int, float)) and seconds >= 1:
+        rule["freq"] = f"{int(seconds)}s"
+
+    return rule
+
+
+def class_rule(
+    problem: dict[str, Any], bundle: ml_inference.Bundle,
+    current: dict[str, Any]
+) -> Optional[dict[str, Any]]:
+    """
+    分類の今のやり方を, 行動したかの列から選んだクラスを作る決まりにする
+    関数
+
+    ML-Quest の学習のスクリプトと同じく, 当たりのクラスに回したかの列で
+    書いた今のやり方を, 当たりのクラスのある 2 クラスの分類でだけ使う
+
+    Parameters
+    ----------
+    problem: dict[str, Any]
+        推論パッケージを作った段の問題の設定
+    bundle: ml_inference.Bundle
+        推論パッケージ (クラスの並び)
+    current: dict[str, Any]
+        問題の今のやり方の答え
+
+    Returns
+    ----------
+    rule: Optional[dict[str, Any]]
+        type (column), column, positive (当たりのクラス), other (もう 1
+        つのクラス). 使えなければ None
+    """
+    positive = problem_value(problem, POSITIVE_KEY)
+    classes = [label_text(value) for value in bundle.classes]
+    column = current.get("column")
+    if current.get("type") != "column" or not isinstance(column, str) or (
+        positive is None
+    ) or len(classes) != 2 or label_text(positive) not in classes:
+        return None
+    hit = label_text(positive)
+    rule = {
+        "type": "column", "column": column, "positive": hit,
+        "other": next(name for name in classes if name != hit),
+    }
+
+    return rule
+
+
+def current_question(problem: dict[str, Any]) -> Optional[str]:
+    """
+    今のやり方と比べるために答える問いの題を返す関数
+
+    ML-Quest の学習のスクリプト (untested_code) と同じく, 今のやり方を
+    データでまだ答えておらず, その問いが出る問題のときだけ返す (答えた
+    問いに, もう一度答えるよう案内しないため)
+
+    Parameters
+    ----------
+    problem: dict[str, Any]
+        推論パッケージを作った段の問題の設定
+
+    Returns
+    ----------
+    title: Optional[str]
+        問いの題 (ML-Quest の問い). 今のやり方をデータで答えているか, 問い
+        がこの問題に出ないか, 題を取れなければ None
+    """
+    answered = any(
+        isinstance(value, dict) and "type" in value
+        for value in (problem_value(problem, key) for key in CURRENT_KEYS)
+    )
+    question = BY_ID.get(CURRENT_QUESTION)
+    if answered or question is None:
+        return None
+    try:
+        shown = applies(problem, question)
+    except SHAPE_ERRORS:
+        shown = False
+    title = question.get("title") if shown else None
+    if not isinstance(title, str) or not title.strip():
+        return None
+
+    return title.strip()
+
+
+def rival_spec(
+    store: Optional[Store], bundle_id: str, bundle: ml_inference.Bundle,
+    meta: dict[str, Any], target: str
+) -> dict[str, Any]:
+    """
+    推論した結果の比べる相手を決める関数 (結果に残し, 数え直しでも使う)
+
+    Parameters
+    ----------
+    store: Optional[Store]
+        登録の保存場所
+    bundle_id: str
+        推論パッケージの id
+    bundle: ml_inference.Bundle
+        推論パッケージ
+    meta: dict[str, Any]
+        結果の中身 (bundle の path で元の実験をたどる)
+    target: str
+        比べる正解の列
+
+    Returns
+    ----------
+    spec: dict[str, Any]
+        answers (学習用のデータから作った, 常に同じ値を返すモデルの name
+        と answer), current (今のやり方の決まり. 無ければ None),
+        current_name (今のやり方の名前), named (問題の設定で答えた比べる
+        相手の名前. 無ければ None), question (今のやり方を書く問いの題.
+        今のやり方を答えた問題, 問いが出ない問題と, 問題が無ければ None), broken (評価の表の形が崩れているか)
+    """
+    amount = bundle.task in ("regression", "forecasting")
+    entry = store.find(bundle_id) if store is not None else None
+
+    # 元の実験の評価の表 (たどれなければ, 量は目的の値の標準化の中心).
+    # 表の形が崩れていれば, 学習・評価と同じく判定できないので相手を作らない
+    answers: list[dict[str, Any]] = []
+    broken = False
+    try:
+        run = traced_run({**meta, "bundle_id": bundle_id}, store)
+        rows = trivial_rows(run) if run is not None else []
+        if rows is None:
+            broken = True
+        else:
+            answers = table_answers(rows, target, amount)
+    except Exception as error:
+        LOGGER.warning("比べる相手の表を読めません", exc_info=error)
+    if not answers and amount and not broken:
+        answers = center_answers(bundle, target)
+
+    # つないだ問題の今のやり方と, 問題の設定で答えた比べる相手の名前
+    problem = linked_problem(entry) if entry is not None else None
+    rule = (
+        current_rule(problem, bundle, target)
+        if problem is not None and not broken else None
+    )
+    named = problem_value(problem, NAMED_KEY) if problem is not None else None
+    named = named.strip() if isinstance(named, str) and named.strip() else None
+    spec = {
+        "answers": answers, "current": rule,
+        "current_name": (
+            CURRENT_NAME.format(name=named) if named else DEFAULT_CURRENT
+        ),
+        "named": named,
+        "question": (
+            current_question(problem) if problem is not None else None
+        ),
+        "broken": broken,
+    }
+
+    return spec
+
+
+def current_values(
+    frame: pd.DataFrame, rule: Any, target: str
+) -> Optional[pd.Series]:
+    """
+    予測の表から, 行ごとの今のやり方の値を作る関数
+
+    Parameters
+    ----------
+    frame: pd.DataFrame
+        予測の表 (答え合わせでは, 正解の列を実際の値に置き換えた表)
+    rule: Any
+        今のやり方の決まり (rival_spec の current)
+    target: str
+        比べる正解の列
+
+    Returns
+    ----------
+    values: Optional[pd.Series]
+        数にした今のやり方の値 (frame と同じ index. 分類は選んだクラスの
+        比べる文字). 決まりが無いか, 作れなければ None
+    """
+    if not isinstance(rule, dict):
+        return None
+    if "positive" in rule:
+        return class_current(frame, rule)
+    try:
+        values = ml_inference.current_from_baseline(frame, rule, target)
+    except (ValueError, KeyError, TypeError) as error:
+        LOGGER.info("今のやり方の値を作れません: %s", error)
+        return None
+    numbers: pd.Series = pd.to_numeric(values, errors="coerce")
+
+    return numbers
+
+
+def acted(column: pd.Series) -> pd.Series:
+    """
+    行動したかの列を真偽値にする関数 (ML-Quest の学習のスクリプトと同じ)
+
+    Parameters
+    ----------
+    column: pd.Series
+        列 (真偽値, 数, yes や true の文字)
+
+    Returns
+    ----------
+    flags: pd.Series
+        行動したか (読めない値と欠損は欠損)
+    """
+    # 数は 0 より大きいか, 文字は決まった言葉 (読めない文字は欠損)
+    if pd.api.types.is_bool_dtype(column):
+        flags: pd.Series = column.astype("boolean")
+        return flags
+    numbers = pd.to_numeric(column, errors="coerce")
+    if pd.api.types.is_numeric_dtype(column):
+        flags = (numbers > 0).astype("boolean").where(numbers.notna())
+        return flags
+    text = column.astype(str).str.strip().str.lower()
+    yes = text.isin(ACTED_YES)
+    no = text.isin(ACTED_NO)
+    flags = yes.astype("boolean").where(yes | no)
+
+    return flags
+
+
+def class_current(
+    frame: pd.DataFrame, rule: dict[str, Any]
+) -> Optional[pd.Series]:
+    """
+    行動したかの列から, 行ごとに今のやり方が選んだクラスを作る関数
+
+    Parameters
+    ----------
+    frame: pd.DataFrame
+        予測の表 (答え合わせでは, 答えの日の行の値に置き換えた表)
+    rule: dict[str, Any]
+        class_rule の決まり
+
+    Returns
+    ----------
+    values: Optional[pd.Series]
+        行動した行は当たりのクラス, しなかった行はもう 1 つのクラス (比べる
+        文字. 読めない行は欠損). 列が無ければ None
+    """
+    column = rule.get("column")
+    if column not in frame.columns:
+        LOGGER.info("今のやり方の列 %s がありません", column)
+        return None
+    flags = acted(frame[column])
+    values = pd.Series(
+        [None if pd.isna(flag) else rule["positive"] if flag
+         else rule["other"] for flag in flags],
+        index=frame.index, dtype=object,
+    )
+
+    return values
+
+
+def amount_entries(
+    truth: pd.Series, guess: pd.Series, column: str,
+    rivals: dict[str, Any], current: Optional[pd.Series]
+) -> list[MetricRow]:
+    """
+    量の結果で, 比べる相手ごとに MAE を数えた行を作る関数
+
+    Parameters
+    ----------
+    truth: pd.Series
+        比べる行の正解 (数)
+    guess: pd.Series
+        比べる行の予測 (数. truth と同じ index)
+    column: str
+        正解の列
+    rivals: dict[str, Any]
+        rival_spec の中身
+    current: Optional[pd.Series]
+        行ごとの今のやり方の値 (無ければ None)
+
+    Returns
+    ----------
+    entries: list[MetricRow]
+        学習用の値を常に返すモデル (全ての行) と, 今のやり方 (値を作れた
+        行だけ) の行
+    """
+    model = (guess - truth).abs()
+    entries: list[MetricRow] = []
+
+    def entry_of(rival: pd.Series, mask: pd.Series, name: str) -> None:
+        # 行ごとの差 (モデル - 相手) の平均と標準偏差 (1 行なら 0)
+        mine, theirs = model[mask], (rival[mask] - truth[mask]).abs()
+        if mine.empty:
+            return
+        diff = mine - theirs
+        entries.append(MetricRow(
+            column=column, metric=AMOUNT_METRIC[0],
+            metric_name=AMOUNT_METRIC[1], value=float(mine.mean()),
+            trivial_name=name, trivial_value=float(theirs.mean()),
+            rows=int(len(diff)), diff_mean=float(diff.mean()),
+            diff_sd=float(diff.std()) if len(diff) > 1 else 0.0,
+        ))
+
+    every = pd.Series(True, index=truth.index)
+    for item in rivals.get("answers") or []:
+        answer = item.get("answer")
+        if isinstance(answer, (int, float)) and not isinstance(answer, bool):
+            entry_of(pd.Series(float(answer), index=truth.index), every,
+                     str(item.get("name")))
+    if current is not None:
+        aligned = current.reindex(truth.index)
+        entry_of(aligned, aligned.notna(),
+                 str(rivals.get("current_name") or DEFAULT_CURRENT))
+
+    return entries
+
+
+def chosen_amount(entries: list[MetricRow]) -> Optional[MetricRow]:
+    """
+    量の相手のうち, 学習・評価の判定と同じ決め方で最も手強い相手を選ぶ関数
+
+    Parameters
+    ----------
+    entries: list[MetricRow]
+        amount_entries の行
+
+    Returns
+    ----------
+    chosen: Optional[MetricRow]
+        ml_quest.verdict.judge_column が選ぶ相手 (差の割合が最も小さい
+        相手). 行が無ければ None
+    """
+    judged = judge_column(entries) if entries else None
+    if judged is None:
+        return None
+    column = judged[0]
+    chosen = next((
+        entry for entry in entries if entry.trivial_name == column.trivial_name
+        and entry.trivial_value == column.trivial_value
+    ), None)
+
+    return chosen
+
+
+def class_entries(
+    truth: pd.Series, guess: pd.Series, column: str,
+    rivals: dict[str, Any], current: Optional[pd.Series] = None
+) -> list[MetricRow]:
+    """
+    分類の結果で, 学習用の最頻値を常に返すモデルの accuracy を数えた行を
+    作る関数
+
+    Parameters
+    ----------
+    truth: pd.Series
+        比べる行の正解 (比べる文字)
+    guess: pd.Series
+        比べる行の予測 (比べる文字)
+    column: str
+        正解の列
+    rivals: dict[str, Any]
+        rival_spec の中身
+    current: Optional[pd.Series] = None
+        行ごとに今のやり方が選んだクラス (無ければ None)
+
+    Returns
+    ----------
+    entries: list[MetricRow]
+        学習用の最頻値を常に返すモデル (全ての行) と, 今のやり方 (クラスを
+        作れた行だけ) の行
+    """
+    hits = float((truth == guess).mean())
+    entries: list[MetricRow] = []
+    for item in rivals.get("answers") or []:
+        answer = item.get("answer")
+        if answer is None:
+            continue
+        entries.append(MetricRow(
+            column=column, metric=CLASS_METRIC[0],
+            metric_name=CLASS_METRIC[1], value=hits,
+            trivial_name=str(item.get("name")),
+            trivial_value=float((truth == label_text(answer)).mean()),
+            rows=int(len(truth)), diff_mean=None, diff_sd=None,
+        ))
+    if current is not None:
+        aligned = current.reindex(truth.index)
+        mask = aligned.notna()
+        if mask.any():
+            entries.append(MetricRow(
+                column=column, metric=CLASS_METRIC[0],
+                metric_name=CLASS_METRIC[1],
+                value=float((truth[mask] == guess[mask]).mean()),
+                trivial_name=str(
+                    rivals.get("current_name") or DEFAULT_CURRENT
+                ),
+                trivial_value=float((truth[mask] == aligned[mask]).mean()),
+                rows=int(mask.sum()), diff_mean=None, diff_sd=None,
+            ))
+
+    return entries
+
+
+def chosen_class(entries: list[MetricRow]) -> Optional[MetricRow]:
+    """
+    分類の相手のうち, 学習・評価の判定と同じ決め方で最も手強い相手を選ぶ
+    関数
+
+    Parameters
+    ----------
+    entries: list[MetricRow]
+        class_entries の行
+
+    Returns
+    ----------
+    chosen: Optional[MetricRow]
+        上回る側の片側の確率が最も大きい相手 (同じなら先の行. ML-Quest の
+        accuracy_columns と同じ). 行が無ければ None
+    """
+    if not entries:
+        return None
+    uppers = [accuracy_upper(entry) for entry in entries]
+    chosen = entries[uppers.index(max(uppers))]
+
+    return chosen

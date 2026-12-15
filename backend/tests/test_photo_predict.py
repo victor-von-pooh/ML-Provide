@@ -264,6 +264,7 @@ def test_photo_name_and_suffix(
                 assert response.json()["top_classes"] == expected
 
 
+@pytest.mark.usefixtures("legacy_rivals")
 def test_learned_photos_are_not_checked(
     tmp_path: Path, client: TestClient  # noqa: F811
 ) -> None:

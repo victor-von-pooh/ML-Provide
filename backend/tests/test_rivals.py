@@ -1,0 +1,678 @@
+"""
+推論の比べる相手 (学習・評価の判定と同じ相手) のテスト
+"""
+
+import json
+from pathlib import Path
+from types import SimpleNamespace
+from typing import Any
+
+import ml_quest
+import pandas as pd
+from fastapi.testclient import TestClient
+from ml_quest.problem import applies
+from ml_quest.questions import BY_ID
+from test_api import client  # noqa: F401
+from test_chains import write_data, write_part
+from verdict_helpers import write_evaluation
+
+from ml_provide.aheads import ahead_current, ahead_tally
+from ml_provide.briefs import brief_of, compared_brief, unknown_brief
+from ml_provide.checks import result_check
+from ml_provide.rivals import (
+    center_answers,
+    current_question,
+    current_values,
+    table_answers,
+    trivial_rows,
+)
+
+# 学習・評価の評価の表の行 (回帰. 指標の無い行と, MAE の列ごとの行)
+TABLE_ROWS: list[dict[str, Any]] = [
+    {"rows": 4, "better_rows": 3, "worse_rows": 1, "trivial_answer": 10.0,
+     "trivial_name": "常に平均値 (10) を返すモデル"},
+    {"rows": 4, "better_rows": 2, "worse_rows": 2,
+     "trivial_answer": 16.62345, "trivial_name": "常に中央値 (16.62) を返すモデル"},
+    {"rows": 4, "better_rows": 2, "worse_rows": 2, "trivial_answer": None,
+     "trivial_name": "今のやり方 (前の日と同じ)"},
+    {"metric": "mae", "metric_name": "MAE", "column": "temp",
+     "value": 1.0, "trivial_value": 2.0, "diff_mean": -1.0, "diff_sd": 0.5,
+     "rows": 4, "trivial_name": "常に平均値 (10) を返すモデル"},
+    {"metric": "mae", "metric_name": "MAE", "column": "temp",
+     "value": 1.0, "trivial_value": 1.5, "diff_mean": -0.5, "diff_sd": 0.5,
+     "rows": 4, "trivial_name": "常に中央値 (16.62) を返すモデル"},
+    {"metric": "mae", "metric_name": "MAE", "column": "temp",
+     "value": 1.0, "trivial_value": 1.2, "diff_mean": -0.2, "diff_sd": 0.5,
+     "rows": 4, "trivial_name": "今のやり方 (前の日と同じ)"},
+]
+
+# 量の比べる相手 (平均値 10 と中央値 16)
+AMOUNT_RIVALS: dict[str, Any] = {
+    "answers": [
+        {"name": "常に平均値 (10) を返すモデル", "answer": 10.0},
+        {"name": "常に中央値 (16) を返すモデル", "answer": 16.0},
+    ],
+    "current": None, "current_name": "今のやり方 (前の日と同じ)",
+    "named": "前の日と同じ",
+}
+
+
+def amount_frame() -> pd.DataFrame:
+    """
+    量の予測の表を作る関数
+
+    Returns
+    ----------
+    frame: pd.DataFrame
+        正解は 15 から 18, 予測は正解から 0.5 ずれた値
+    """
+    frame = pd.DataFrame({
+        "status": ["ok"] * 4,
+        "temp": [15.0, 16.0, 17.0, 18.0],
+        "prediction": [15.5, 16.5, 16.5, 17.5],
+        "yesterday": [14.0, 15.0, 16.0, 17.0],
+    })
+
+    return frame
+
+
+def test_table_answers() -> None:
+    """
+    評価の表から, 学習用の値を常に返すモデルだけを, 指標の無い行の
+    正確な値で集めることを確かめる関数
+
+    Returns
+    ----------
+    None
+    """
+    answers = table_answers(TABLE_ROWS, "temp", amount=True)
+    assert answers == [
+        {"name": "常に平均値 (10) を返すモデル", "answer": 10.0},
+        {"name": "常に中央値 (16.62) を返すモデル", "answer": 16.62345},
+    ]
+    # 違う列の行は無いので, 指標の無い行から集める
+    assert [item["name"] for item in table_answers(
+        TABLE_ROWS, "other", amount=True
+    )] == ["常に平均値 (10) を返すモデル", "常に中央値 (16.62) を返すモデル"]
+    # 分類の名前の無い行は, 学習・評価と同じ名前にする
+    plain = [{"rows": 4, "correct": 3, "trivial_correct": 2,
+              "trivial_answer": "晴れ"}]
+    assert table_answers(plain, "weather", amount=False) == [
+        {"name": "常に「晴れ」を返すモデル", "answer": "晴れ"}
+    ]
+
+
+def test_trivial_rows(tmp_path: Path) -> None:
+    """
+    実験の評価のファイルを, テスト用を先に読むことを確かめる関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        pytest が用意する一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    folder = tmp_path / "evaluations"
+    folder.mkdir()
+    columns = sorted({key for row in TABLE_ROWS for key in row})
+    for name, split in (("trivial_test", "test"), ("trivial_valid", "valid")):
+        rows = TABLE_ROWS if split == "test" else TABLE_ROWS[:1]
+        (folder / f"{name}.json").write_text(json.dumps({
+            "name": name, "split": split, "columns": columns, "rows": rows,
+        }), encoding="utf-8")
+    assert len(trivial_rows(tmp_path)) == len(TABLE_ROWS)
+    assert trivial_rows(tmp_path / "nothing") == []
+
+
+def test_amount_check_uses_hardest_rival() -> None:
+    """
+    量の確認が, 推論した表の平均でなく, 最も手強い学習用の相手と比べる
+    ことを確かめる関数
+
+    Returns
+    ----------
+    None
+    """
+    check = result_check(amount_frame(), "temp", "regression",
+                         rivals=AMOUNT_RIVALS)
+    assert check is not None
+    # 平均値 10 の MAE は 6.5, 中央値 16 の MAE は 1.0 で, 中央値が手強い
+    assert check["baseline_name"] == "常に中央値 (16) を返すモデル"
+    assert check["baseline"] == 1.0
+    assert check["value"] == 0.5
+    assert check["rivals"] == 2
+    assert check["named"] == "前の日と同じ"
+
+    # 相手が無ければ比べない. 相手を残す前の結果は前の数え方
+    empty = {**AMOUNT_RIVALS, "answers": []}
+    assert result_check(amount_frame(), "temp", "regression",
+                        rivals=empty) is None
+    legacy = result_check(amount_frame(), "temp", "regression")
+    assert legacy is not None and "baseline_name" not in legacy
+
+
+def test_amount_check_with_current() -> None:
+    """
+    今のやり方を書いた問題では, 今のやり方も相手に入れ, 5 の節の相手と
+    比べたことにすることを確かめる関数
+
+    Returns
+    ----------
+    None
+    """
+    rivals = {
+        **AMOUNT_RIVALS,
+        "current": {"type": "column", "column": "yesterday"},
+    }
+    check = result_check(amount_frame(), "temp", "regression", rivals=rivals)
+    assert check is not None
+    # 今のやり方の MAE は 1.0 で中央値と同じ. 差の割合も同じなので先の相手
+    assert check["rivals"] == 3
+    assert check["named"] is None
+
+    # 値を作れない決まりは飛ばす
+    broken = {**rivals, "current": {"type": "column", "column": "nothing"}}
+    check = result_check(amount_frame(), "temp", "regression", rivals=broken)
+    assert check is not None and check["rivals"] == 2
+
+
+def test_class_check_uses_training_answer() -> None:
+    """
+    分類の確認が, 学習用の最頻値を常に返すモデルと比べることを確かめる
+    関数
+
+    Returns
+    ----------
+    None
+    """
+    frame = pd.DataFrame({
+        "status": ["ok"] * 4,
+        "weather": ["雨", "雨", "雨", "晴れ"],
+        "prediction": ["雨", "雨", "晴れ", "晴れ"],
+    })
+    rivals = {"answers": [{"name": "常に「晴れ」を返すモデル",
+                           "answer": "晴れ"}],
+              "current": None, "current_name": "今のやり方", "named": None}
+    check = result_check(frame, "weather", "classification", rivals=rivals)
+    assert check is not None
+    assert check["baseline"] == 0.25
+    assert check["baseline_label"] == "晴れ"
+    assert check["baseline_name"] == "常に「晴れ」を返すモデル"
+
+
+def test_brief_names_rival() -> None:
+    """
+    理由の文と箇条が, 相手の名前と, 5 の節の相手と比べていないことを
+    書くことを確かめる関数
+
+    Returns
+    ----------
+    None
+    """
+    check = result_check(amount_frame(), "temp", "regression",
+                         rivals=AMOUNT_RIVALS)
+    assert check is not None
+    found = compared_brief({"learned_checked": True}, check)
+    assert (
+        "常に中央値 (16) を返すモデルの MAE は 1 です。モデルの MAE は、この値を"
+        "下回ります。"
+    ) in found["reason"]
+    assert "同じ 4 件で、常に中央値 (16) を返すモデルの MAE は 1 です。" in (
+        found["points"]
+    )
+    assert (
+        "学習・評価の判定と同じ 2 つの相手のうち、最も手強い相手と比べました。"
+    ) in found["points"]
+    # 問いの題が無い (今のやり方を答えたか, 問いが出ない) ときは 1 文だけ
+    assert (
+        "問題の設定で答えた比べる相手「前の日と同じ」とは比べていません。"
+    ) in found["points"]
+
+    # 今のやり方をまだ答えていない問題は, 答える問いを案内する
+    asked = result_check(
+        amount_frame(), "temp", "regression",
+        rivals={**AMOUNT_RIVALS, "question": "今のやり方をデータでどう書きますか"},
+    )
+    assert asked is not None
+    points = compared_brief({"learned_checked": True}, asked)["points"]
+    assert (
+        "問題の設定で答えた比べる相手「前の日と同じ」とは比べていません。"
+        "その相手とも比べるには、学習・評価の段階で「今のやり方をデータで"
+        "どう書きますか」に答えて学習し直し、推論パッケージを作り直して"
+        "ください。"
+    ) in points
+
+
+def test_no_rival_brief() -> None:
+    """
+    正解があるのに相手が無い結果は, そのことを理由に確認できないとする
+    ことを確かめる関数
+
+    Returns
+    ----------
+    None
+    """
+    meta = {"has_target": True, "check": None,
+            "rivals": {**AMOUNT_RIVALS, "answers": []}}
+    found = unknown_brief(meta)
+    assert "比べる相手" in found["reason"]
+    assert "見つかりません" in found["reason"]
+
+
+def test_ahead_check_uses_rivals() -> None:
+    """
+    答え合わせの確認も, 残した相手で数え, 文に相手の名前を書くことを
+    確かめる関数
+
+    Returns
+    ----------
+    None
+    """
+    dates = pd.date_range("2024-01-01", periods=40, freq="D")
+    frame = pd.DataFrame({
+        "status": ["ok"] * 40,
+        "date": dates.strftime("%Y-%m-%d"),
+        "temp": [15.0 + (i % 4) for i in range(40)],
+        "prediction": [15.5 + ((i + 1) % 4) for i in range(40)],
+        "target_time": (dates + pd.Timedelta(days=1)).strftime("%Y-%m-%d"),
+    })
+    meta: dict[str, Any] = {
+        "task": "regression", "check_target": "temp", "has_target": True,
+        "ahead": {"horizon": 1, "part": None, "time": "date",
+                  "freq": "1D", "target": "temp", "others": []},
+        "rivals": AMOUNT_RIVALS,
+        "summary": {"predicted": 40, "values": {"mean": 16.5}},
+    }
+    found = ahead_tally(frame, meta)
+    assert found is not None
+    tally, check = found
+    assert check is not None
+    assert check["baseline_name"] == "常に中央値 (16) を返すモデル"
+    brief = brief_of({**meta, "ahead_tally": tally, "check": check})
+    assert brief is not None
+    assert "常に中央値 (16) を返すモデルの MAE は " in brief["reason"]
+
+
+def test_ahead_without_rival() -> None:
+    """
+    答え合わせで相手が無いときも, 比べた行の数を数え, 相手が無いことを
+    理由にすることを確かめる関数
+
+    Returns
+    ----------
+    None
+    """
+    dates = pd.date_range("2024-01-01", periods=40, freq="D")
+    frame = pd.DataFrame({
+        "status": ["ok"] * 40,
+        "date": dates.strftime("%Y-%m-%d"),
+        "temp": [15.0 + (i % 4) for i in range(40)],
+        "prediction": [15.5 + ((i + 1) % 4) for i in range(40)],
+        "target_time": (dates + pd.Timedelta(days=1)).strftime("%Y-%m-%d"),
+    })
+    meta: dict[str, Any] = {
+        "task": "regression", "check_target": "temp", "has_target": True,
+        "ahead": {"horizon": 1, "part": None, "time": "date",
+                  "freq": "1D", "target": "temp", "others": []},
+        "rivals": {**AMOUNT_RIVALS, "answers": []},
+        "summary": {"predicted": 40, "values": {"mean": 16.5}},
+    }
+    found = ahead_tally(frame, meta)
+    assert found is not None
+    tally, check = found
+    assert check is None and tally["rows"] == 39
+    brief = brief_of({**meta, "ahead_tally": tally, "check": check})
+    assert brief is not None and brief["verdict"] == "unknown"
+    assert "見つかりません" in brief["reason"]
+
+
+def test_predict_uses_experiment_table(
+    client: TestClient, tmp_path: Path  # noqa: F811
+) -> None:
+    """
+    推論すると, 元の実験の評価の表の相手を結果に残し, 答え合わせをその
+    相手と比べることを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 3 日先の雨の量を当てる推論パッケージと, 元の実験の評価の表
+    csv = write_data(tmp_path / "data", True)
+    paths = write_part(tmp_path / "rain", csv, {
+        "format_version": 1, "target": "rain", "task": "regression",
+        "steps": [
+            {"op": "lead", "horizon": 3, "time": "date", "freq": "1D"},
+            {"op": "drop_missing"},
+            {"op": "drop_columns", "columns": ["c", "label", "date"]},
+            {"op": "standardize", "columns": "auto"},
+        ],
+        "split": {"method": "random", "valid": 0.2, "seed": 0},
+    }, 2, 1)
+    write_evaluation(paths["run"], "trivial_test", [
+        {"rows": 8, "better_rows": 6, "worse_rows": 2,
+         "trivial_answer": 0.05,
+         "trivial_name": "常に平均値 (0.05) を返すモデル"},
+        {"rows": 8, "better_rows": 6, "worse_rows": 2,
+         "trivial_answer": -0.1,
+         "trivial_name": "常に中央値 (-0.1) を返すモデル"},
+    ])
+    (paths["run"] / "run.json").write_text("{}", encoding="utf-8")
+    response = client.post("/api/bundles/create", json={
+        "name": "雨の量", "spec": str(paths["spec"]),
+        "dataset": str(paths["dataset"]), "weights": str(paths["run"]),
+    })
+    assert response.status_code == 201, response.text
+    bundle = response.json()["id"]
+
+    # 学習に使った行と見分けるため, 学習で削除する列 c だけを替える
+    source = tmp_path / "new.csv"
+    fresh = pd.read_csv(csv)
+    fresh["c"] = fresh["c"] + 1000
+    fresh.to_csv(source, index=False)
+    response = client.post(f"/api/bundles/{bundle}/predict",
+                           json={"source": str(source)})
+    assert response.status_code == 201, response.text
+    view = response.json()
+    assert view["check"]["rows"] == 37
+    assert view["check"]["rivals"] == 2
+    assert view["check"]["baseline_name"] in (
+        "常に平均値 (0.05) を返すモデル", "常に中央値 (-0.1) を返すモデル"
+    )
+    assert f"{view['check']['baseline_name']}の MAE は " in (
+        view["brief"]["reason"]
+    )
+
+
+def lead_frame() -> pd.DataFrame:
+    """
+    3 日先の量を答える予測の表を作る関数 (答え合わせ用)
+
+    Returns
+    ----------
+    frame: pd.DataFrame
+        行 t は決める日で, 正解の列はその日の値 (100 から 1 ずつ増える).
+        答えの日は 3 日後
+    """
+    dates = pd.date_range("2024-01-01", periods=40, freq="D")
+    frame = pd.DataFrame({
+        "status": ["ok"] * 40,
+        "date": dates.strftime("%Y-%m-%d"),
+        "rain": [100.0 + i for i in range(40)],
+        "prediction": [103.5 + i for i in range(40)],
+        "target_time": (dates + pd.Timedelta(days=3)).strftime("%Y-%m-%d"),
+    })
+
+    return frame
+
+
+# 3 日先を答える答え合わせのずらし方
+LEAD_RULE: dict[str, Any] = {
+    "horizon": 3, "part": None, "time": "date", "freq": "1D",
+    "target": "rain", "others": [],
+}
+
+
+def lead_rivals(current: dict[str, Any]) -> dict[str, Any]:
+    """
+    今のやり方だけを持つ比べる相手を作る関数
+
+    Parameters
+    ----------
+    current: dict[str, Any]
+        今のやり方の決まり (time, by, freq, target は足す)
+
+    Returns
+    ----------
+    rivals: dict[str, Any]
+        rival_spec の形
+    """
+    rivals = {
+        "answers": [],
+        "current": {"time": "date", "by": [], "freq": "86400s",
+                    "target": "rain", **current},
+        "current_name": "今のやり方", "named": None,
+    }
+
+    return rivals
+
+
+def test_ahead_current_uses_decide_day() -> None:
+    """
+    答え合わせの今のやり方は, 決める日までに分かる値で作ることを確かめる
+    関数 (ML-Quest の学習のスクリプトの, 何期も先を当てる場合と同じ)
+
+    Returns
+    ----------
+    None
+    """
+    frame = lead_frame()
+    # 1 期前は, 答えの日の 1 期前が決める日より後なので, 決める日の値
+    lag1 = ahead_current(frame, "rain", LEAD_RULE,
+                         lead_rivals({"type": "lag", "periods": 1}))
+    assert lag1 is not None
+    assert lag1.tolist() == frame["rain"].tolist()
+
+    # 5 期前は, 答えの日 (t + 3) の 5 期前 (t - 2) の値
+    lag5 = ahead_current(frame, "rain", LEAD_RULE,
+                         lead_rivals({"type": "lag", "periods": 5}))
+    assert lag5 is not None
+    assert lag5.iloc[2:].tolist() == frame["rain"].iloc[:-2].tolist()
+    assert lag5.iloc[:2].isna().all()
+
+    # 平均は決める日の時点の値 (実際の値に置き換えた表では作らない)
+    rule = lead_rivals({"type": "mean", "periods": 2})
+    mean = ahead_current(frame, "rain", LEAD_RULE, rule)
+    assert mean is not None
+    assert mean.equals(current_values(frame, rule["current"], "rain"))
+
+    # 答え合わせの数: 1 期前の今のやり方 (決める日の値) と比べ, 行の数は
+    # 答え合わせできた全ての行
+    meta: dict[str, Any] = {
+        "task": "regression", "check_target": "rain", "has_target": True,
+        "ahead": LEAD_RULE,
+        "rivals": lead_rivals({"type": "lag", "periods": 1}),
+    }
+    found = ahead_tally(frame, meta)
+    assert found is not None
+    tally, check = found
+    assert check is not None and tally["rows"] == 37
+    # 決める日の値は答えの日の値より 3 小さいので, MAE は 3
+    assert check["baseline"] == 3.0
+    assert check["baseline_name"] == "今のやり方"
+
+
+def test_ahead_rows_with_current() -> None:
+    """
+    今のやり方を作れない行があっても, 答え合わせできた行の数は減らさない
+    ことを確かめる関数
+
+    Returns
+    ----------
+    None
+    """
+    frame = lead_frame()
+    rivals = lead_rivals({"type": "lag", "periods": 10})
+    rivals["answers"] = [{"name": "常に平均値 (0) を返すモデル",
+                          "answer": 0.0}]
+    meta: dict[str, Any] = {
+        "task": "regression", "check_target": "rain", "has_target": True,
+        "ahead": LEAD_RULE, "rivals": rivals,
+    }
+    found = ahead_tally(frame, meta)
+    assert found is not None
+    tally, check = found
+    assert check is not None and check["baseline_name"] == "今のやり方"
+    # 今のやり方は 7 行目からしか作れないが, 答え合わせできたのは 37 行
+    assert check["rows"] == 30
+    assert tally["rows"] == 37
+
+
+def test_class_check_with_current() -> None:
+    """
+    分類でも, 行動したかの列で書いた今のやり方を相手に入れ, 今のやり方と
+    比べたときは答えた相手と比べていない文を出さないことを確かめる関数
+
+    Returns
+    ----------
+    None
+    """
+    frame = pd.DataFrame({
+        "status": ["ok"] * 6,
+        "weather": ["雨", "雨", "晴れ", "晴れ", "雨", "晴れ"],
+        "prediction": ["雨", "晴れ", "晴れ", "晴れ", "雨", "雨"],
+        "carried": ["yes", "yes", "no", "no", "yes", "no"],
+    })
+    rivals: dict[str, Any] = {
+        "answers": [{"name": "常に「晴れ」を返すモデル", "answer": "晴れ"}],
+        "current": {"type": "column", "column": "carried",
+                    "positive": "雨", "other": "晴れ"},
+        "current_name": "今のやり方 (空を見て決める)",
+        "named": "空を見て決める", "question": "今のやり方をデータでどう書きますか",
+    }
+    check = result_check(frame, "weather", "classification", rivals=rivals)
+    assert check is not None
+    assert check["rivals"] == 2
+    # 今のやり方は全て当たるので, 最も手強い相手は今のやり方
+    assert check["baseline_name"] == "今のやり方 (空を見て決める)"
+    assert check["baseline"] == 1.0
+    assert check["named"] is None
+    found = compared_brief({"learned_checked": True}, check)
+    assert not any("とは比べていません" in point for point in found["points"])
+
+
+def test_broken_table_is_unknown(tmp_path: Path) -> None:
+    """
+    評価の表の形が崩れているときは, 学習・評価と同じく判定できないと
+    することを確かめる関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    write_evaluation(tmp_path, "trivial_test", TABLE_ROWS)
+    path = tmp_path / "evaluations" / "trivial_test.json"
+    content = json.loads(path.read_text(encoding="utf-8"))
+    content["rows"] = []
+    path.write_text(json.dumps(content), encoding="utf-8")
+    assert trivial_rows(tmp_path) is None
+
+    meta = {"has_target": True, "check": None,
+            "rivals": {**AMOUNT_RIVALS, "answers": [], "broken": True}}
+    found = unknown_brief(meta)
+    assert "形が崩れている" in found["reason"]
+
+
+def test_center_answers_needs_column() -> None:
+    """
+    正解の列が複数の推論パッケージで, 並びに無い列には別の列の中心を
+    使わないことを確かめる関数
+
+    Returns
+    ----------
+    None
+    """
+    bundle: Any = SimpleNamespace(
+        info={"model": {"target_scale": {"center": [1.0, 2.0]}}},
+        dataset=SimpleNamespace(info={"targets": ["a", "b"]}),
+    )
+    assert center_answers(bundle, "b")[0]["answer"] == 2.0
+    assert center_answers(bundle, "c") == []
+
+
+def test_predict_class_actions_with_table(
+    client: TestClient, tmp_path: Path  # noqa: F811
+) -> None:
+    """
+    分類の推論パッケージを評価の表のある実験から作り, 振り分けて推論すると,
+    学習・評価と同じ相手と比べ, 行動の数も数えることを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    csv = write_data(tmp_path / "data", False)
+    paths = write_part(tmp_path / "umbrella", csv, {
+        "format_version": 1, "target": "label", "task": "classification",
+        "steps": [{"op": "drop_columns", "columns": ["a", "b", "c"]},
+                  {"op": "standardize", "columns": "auto"}],
+        "split": {"method": "random", "valid": 0.2, "seed": 0},
+    }, 1, 2)
+    write_evaluation(paths["run"], "trivial_test", [
+        {"rows": 8, "correct": 6, "trivial_correct": 4,
+         "trivial_answer": "要らない",
+         "trivial_name": "常に「要らない」を返すモデル"},
+    ])
+    (paths["run"] / "run.json").write_text("{}", encoding="utf-8")
+    response = client.post("/api/bundles/create", json={
+        "name": "傘", "spec": str(paths["spec"]),
+        "dataset": str(paths["dataset"]), "weights": str(paths["run"]),
+    })
+    assert response.status_code == 201, response.text
+    bundle = response.json()["id"]
+
+    # 学習に使った行と見分けるため, 学習で削除する列 c だけを替える
+    source = tmp_path / "new.csv"
+    fresh = pd.read_csv(csv)
+    fresh["c"] = fresh["c"] + 1000
+    fresh.to_csv(source, index=False)
+    triage = {"type": "triage", "positive": "要る", "miss_cost": 5,
+              "false_alarm_cost": 1}
+    response = client.post(f"/api/bundles/{bundle}/predict",
+                           json={"source": str(source), "decision": triage})
+    assert response.status_code == 201, response.text
+    view = response.json()
+    check = view["check"]
+    assert check["baseline_name"] == "常に「要らない」を返すモデル"
+    assert check["baseline_label"] == "要らない"
+    assert check["rivals"] == 1
+    assert check["actions"]["rows"] == check["rows"]
+    assert "比べる相手は、学習・評価の判定と同じです。" in (
+        view["brief"]["points"]
+    )
+
+
+def test_question_only_when_unanswered() -> None:
+    """
+    今のやり方をデータで答えた問題では, 答える問いを返さないことを
+    確かめる関数 (答えたのに使えない今のやり方で, もう一度答えるよう案内
+    しないため. ML-Quest の untested_code と同じ)
+
+    Returns
+    ----------
+    None
+    """
+    base = ml_quest.answer(
+        ml_quest.new_problem("傘"), "ml.baseline", "前の日と同じ"
+    )
+    question = BY_ID["action.current"]
+    shown = applies(base, question)
+    assert current_question(base) == (question["title"] if shown else None)
+    # 分類で k 期前を答えたなど, 答えたが使えない今のやり方
+    answered = ml_quest.answer(
+        base, "action.current", {"type": "lag", "periods": 1}
+    )
+    assert current_question(answered) is None
+

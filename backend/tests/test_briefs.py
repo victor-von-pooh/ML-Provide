@@ -124,17 +124,17 @@ def test_class_brief() -> None:
         "decided": "40 行のうち 34 行を「四角」と判断しました。",
         "verdict": "reliable",
         "reason": (
-            "当てになる。正解の列と比べた accuracy は 80 % (32 / 40) で、"
-            "この表で最も多い答え「四角」を選んだ場合 (35 %) を上回ります。"
+            "当てになる。正解の列と比べた accuracy は 80 % (32 / 40) です。"
+            "この表で最も多い答え「四角」を常に選んだ場合 (35 %) を上回ります。"
         ),
         "next": "新しい表でも同じ accuracy になるか確認してから使ってください。",
         "points": [
-            "渡した表の 40 件で測った accuracy は 80% (32 件が正解)。",
-            "同じ 40 件で、いつも「四角」と答えるだけでも 35% になる。",
-            "いつも同じ答えを選ぶより、よく当たる。",
+            "渡した表の 40 件で測った accuracy は 80% (32 件が正解) です。",
+            "同じ 40 件で、常に「四角」と答えるだけでも 35% になります。",
+            "常に同じ答えを選ぶより、よく当たります。",
         ],
         "measures": [{
-            "text": "渡した表の 40 件で測った accuracy は 80% (32 件が正解)。",
+            "text": "渡した表の 40 件で測った accuracy は 80% (32 件が正解) です。",
             "role": "basis",
         }],
         "headline": "40 件のうち 34 件を「四角」と判断した",
@@ -146,7 +146,7 @@ def test_class_brief() -> None:
         **SORTING, "check": accuracy(0.8, 0.35), "learned_checked": True
     })
     assert brief is not None
-    first = "渡した表の、学習に使っていない 40 件で測った accuracy は 80% (32 件が正解)。"
+    first = "渡した表の、学習に使っていない 40 件で測った accuracy は 80% (32 件が正解) です。"
     assert brief["points"][0] == first
     assert brief["measures"] == [{"text": first, "role": "basis"}]
     # 見分けられなければ, 学習に使った件が混ざると高く出ると添える
@@ -156,8 +156,8 @@ def test_class_brief() -> None:
     assert brief is not None
     assert brief["points"][0].startswith("渡した表の 40 件で測った")
     assert brief["points"][-1] == (
-        "この推論パッケージは、学習に使った件を見分けられない。学習に使った件が"
-        "混ざっていると、accuracy は高く出る。"
+        "この推論パッケージは、学習に使った件を見分けられません。学習に使った件"
+        "が混ざっていると、accuracy は高く出ます。"
     )
 
     # 学習に使った件は比べなかったと添える
@@ -168,20 +168,20 @@ def test_class_brief() -> None:
     assert brief["reason"].endswith(
         "学習に使った 255 件は、当たって当然なので比べていません。"
     )
-    assert brief["points"][-1] == "学習に使った 255 件は比べていない。"
+    assert brief["points"][-1] == "学習に使った 255 件は比べていません。"
 
     # 上回らなければ当てにならず, 学び直しを勧める
     brief = brief_of({**SORTING, "check": accuracy(0.3, 0.35)})
     assert brief is not None
     assert brief["verdict"] == "unreliable"
     assert brief["reason"] == (
-        "当てにならない。正解の列と比べた accuracy は 30 % (12 / 40) で、"
-        "この表で最も多い答え「四角」を選んだ場合 (35 %) を上回りません。"
+        "当てにならない。正解の列と比べた accuracy は 30 % (12 / 40) です。"
+        "この表で最も多い答え「四角」を常に選んだ場合 (35 %) を上回りません。"
     )
     assert brief["next"] == (
         "正解の付け方と使う列を見直してから、学び直してください。"
     )
-    assert brief["points"][-1] == "いつも同じ答えを選ぶ場合を上回らない。"
+    assert brief["points"][-1] == "常に同じ答えを選ぶ場合を上回りません。"
 
     # 基準と同じも当てにならず, 差が無いためと添える
     brief = brief_of({**SORTING, "check": accuracy(0.35, 0.35)})
@@ -191,7 +191,7 @@ def test_class_brief() -> None:
         "上回りません。同じでは当てにしてよい差が無いためです。"
     )
     assert "当てになる" not in brief["reason"]
-    assert brief["points"][-1] == "同じ値なので、当てにしてよい差が無い。"
+    assert brief["points"][-1] == "同じ値なので、当てにしてよい差がありません。"
 
 
 def test_class_brief_held() -> None:
@@ -325,18 +325,18 @@ def test_amount_brief() -> None:
         "decided": "300 行の値を予測しました (平均 441.55)。",
         "verdict": "reliable",
         "reason": (
-            "当てになる。正解の列と比べた MAE は 24.54 で、この表の"
-            "正解の平均を答えた場合 (165.18) を下回ります。"
+            "当てになる。正解の列と比べた MAE は 24.54 です。この表の"
+            "正解の平均を常に答えた場合 (165.18) を下回ります。"
         ),
         "next": "新しい表でも同じずれになるか確認してから使ってください。",
         "points": [
-            "渡した表の 300 件で測った MAE は 24.54。",
-            "同じ 300 件で、いつも正解の平均を答えると、MAE は 165.18 "
-            "になる。",
-            "いつも平均を答えるより、ずれが小さい。",
+            "渡した表の 300 件で測った MAE は 24.54 です。",
+            "同じ 300 件で、常に正解の平均を答えると、MAE は 165.18 "
+            "になります。",
+            "常に平均を答えるより、ずれが小さいです。",
         ],
         "measures": [{
-            "text": "渡した表の 300 件で測った MAE は 24.54。",
+            "text": "渡した表の 300 件で測った MAE は 24.54 です。",
             "role": "basis",
         }],
         "headline": "予測の平均は 441.6",
@@ -348,7 +348,7 @@ def test_amount_brief() -> None:
         **VISITORS, "check": error(24.54, 165.18), "learned_checked": True
     })
     assert brief is not None
-    first = "渡した表の、学習に使っていない 300 件で測った MAE は 24.54。"
+    first = "渡した表の、学習に使っていない 300 件で測った MAE は 24.54 です。"
     assert brief["points"][0] == first
     assert brief["measures"] == [{"text": first, "role": "basis"}]
     # 比べた件の数が数でなければ, 件数とデータを言わずに数だけ言う
@@ -356,8 +356,8 @@ def test_amount_brief() -> None:
     brief = brief_of({**VISITORS, "check": unknown_rows})
     assert brief is not None
     assert brief["points"][:2] == [
-        "MAE は 24.54。",
-        "いつも正解の平均を答えると、MAE は 165.18 になる。",
+        "MAE は 24.54 です。",
+        "常に正解の平均を答えると、MAE は 165.18 になります。",
     ]
 
     # 下回らなければ当てにならない
@@ -423,11 +423,11 @@ def test_uplift_brief() -> None:
         ),
         "next": "配る前に少数の人で試験をして、実際の効果を確認してください。",
         "points": [
-            "分けて残した行では、でたらめに配るより良い。",
-            "渡した表で数え直すと、でたらめに配るより良い。",
+            "分けて残した行では、でたらめに配るより良いです。",
+            "渡した表で数え直すと、でたらめに配るより良いです。",
         ],
         "headline": "効果の高い 2 件に配る",
-        "headline_note": "配る数の上限は 5 件。効果が 0 より大きいのは 66.7%。",
+        "headline_note": "配る数の上限は 5 件です。効果が 0 より大きいのは 66.7% です。",
     }
     assert "Qini" not in brief["reason"]
     assert not any("Qini" in point for point in brief["points"])
@@ -491,7 +491,8 @@ def test_uplift_brief() -> None:
         "処置と結果の列のある表を渡して、効果が出ているかを確認してください。"
     )
     assert brief["points"] == [
-        "分けて残した行の結果が無い。", "渡した表で数え直した値も無い。"
+        "分けて残した行の結果がありません。",
+        "渡した表で数え直した値もありません。",
     ]
 
     # 配る判断が無ければ, 見積もった行の数と決めていないこと
@@ -501,7 +502,7 @@ def test_uplift_brief() -> None:
         "3 行の効果を見積もりました。配る行は決めていません。"
     )
     assert (brief["headline"], brief["headline_note"]) == (
-        "3 件の効果を見積もった", "効果が 0 より大きいのは 66.7%。"
+        "3 件の効果を見積もった", "効果が 0 より大きいのは 66.7% です。"
     )
     brief = brief_of({**UPLIFT, "decision": {
         "decision": {"type": "treat"}, "summary": {"acted": 0}
@@ -563,13 +564,13 @@ def test_price_brief() -> None:
     assert brief["decided"] == "12 件のうち 5 件の値段を変える案です。"
     assert (brief["headline"], brief["headline_note"]) == (
         "5 件の値段を変える",
-        "上げるのは 3 件、下げるのは 2 件。見込みの利益が 1,235 増える"
-        "(値段の列と同じ単位)。",
+        "上げるのは 3 件、下げるのは 2 件です。見込みの利益が 1,235 増えます"
+        " (値段の列と同じ単位)。",
     )
     assert brief["points"] == [
-        "値段を変えた後の売れ行きは、変えて売るまで分からない。",
-        "渡した表の売れた数との MAE は 2.25。",
-        "テスト用の分割では、売れた数の MAE は 3.5。",
+        "値段を変えた後の売れ行きは、変えて売るまで分かりません。",
+        "渡した表の売れた数との MAE は 2.25 です。",
+        "テスト用の分割では、売れた数の MAE は 3.5 です。",
     ]
 
     # 画面で読む文は「、」「。」
@@ -580,7 +581,7 @@ def test_price_brief() -> None:
     brief = brief_of({**PRICE, "decision": None})
     assert brief is not None
     assert (brief["headline"], brief["headline_note"]) == (
-        "12 件の売れる数を予測した", "今の値段で売れる数の平均は 41.25。"
+        "12 件の売れる数を予測した", "今の値段で売れる数の平均は 41.25 です。"
     )
     brief = brief_of({**PRICE, "decision": {
         "decision": {"type": "price"}, "summary": {"changed": 0}
@@ -605,20 +606,20 @@ def test_demand_brief() -> None:
     assert brief["verdict"] == "reliable"
     assert brief["decided"] == "8 件のうち 6 件の商品を発注する案です。"
     assert (brief["headline"], brief["headline_note"]) == (
-        "6 件の商品を発注する", "発注の数の和は 130。上限に届いた商品は 1 件。"
+        "6 件の商品を発注する", "発注の数の和は 130 です。上限に届いた商品は 1 件です。"
     )
     assert brief["points"] == [
-        "テスト用の分割では、見込みの損は 120。",
-        "前の期間と同じ数を発注すると、損は 180 になる。",
-        "前の期間と同じ数より、損が小さい。",
+        "テスト用の分割では、見込みの損は 120 です。",
+        "前の期間と同じ数を発注すると、損は 180 になります。",
+        "前の期間と同じ数より、損が小さいです。",
     ]
     for key in ("decided", "reason", "next"):
         assert ". " not in brief[key] and brief[key].endswith("。")
     summary = DEMAND["summary"]
 
     # 損が同じか大きければ当てにならない
-    for cost, last in ((180.0, "同じ値なので、当てにしてよい差が無い。"),
-                       (200.0, "前の期間と同じ数より、損が小さくない。")):
+    for cost, last in ((180.0, "同じ値なので、当てにしてよい差がありません。"),
+                       (200.0, "前の期間と同じ数より、損が大きいか同じです。")):
         brief = brief_of({**DEMAND, "summary": {**summary, "evaluations": {
             "test": {"order_cost": cost, "baseline_cost": 180.0}
         }}})
@@ -635,7 +636,7 @@ def test_demand_brief() -> None:
     assert brief is not None
     assert brief["verdict"] == "unknown"
     assert (brief["headline"], brief["headline_note"]) == (
-        "8 件の商品の需要を予測した", "需要の中央の予測の平均は 20.5。"
+        "8 件の商品の需要を予測した", "需要の中央の予測の平均は 20.5 です。"
     )
 
 
@@ -697,16 +698,16 @@ def test_anomaly_brief() -> None:
         "疑いは、スコアが学習の正常な行の上位 1% より高いもの。",
     )
     assert brief["points"] == [
-        "テスト用の分割では、上位 10 件のうち 40% が異常。",
-        "でたらめに選ぶと、異常は 10%。",
-        "でたらめに選ぶより、異常を上に並べられる。",
+        "テスト用の分割では、上位 10 件のうち 40% が異常です。",
+        "でたらめに選ぶと、異常は 10% です。",
+        "でたらめに選ぶより、異常を上に並べられます。",
     ]
     summary = ANOMALY["summary"]
     test = summary["evaluations"]["test"]
 
     # でたらめに選ぶ場合と同じか下なら当てにならない
-    for found, last in ((0.1, "同じ値なので、当てにしてよい差が無い。"),
-                        (0.05, "でたらめに選ぶ場合を上回らない。")):
+    for found, last in ((0.1, "同じ値なので、当てにしてよい差がありません。"),
+                        (0.05, "でたらめに選ぶ場合を上回りません。")):
         brief = brief_of({**ANOMALY, "summary": {**summary, "evaluations": {
             "test": {**test, "precision_at_k": found}
         }}})
@@ -751,20 +752,20 @@ def test_cluster_brief() -> None:
     assert brief["verdict"] == "unknown"
     assert (brief["headline"], brief["headline_note"]) == (
         "30 件を 3 個のグループに分けた",
-        "最も多いのはグループ 0 で 40%。中心から遠いものは 2 件。",
+        "最も多いのはグループ 0 で 40% です。中心から遠いものは 2 件です。",
     )
     assert brief["points"] == [
-        "グループ分けには正解が無いので、正しさは確認できない。",
+        "グループ分けには正解が無いので、正しさは確認できません。",
         "学習のとき、分け直しても同じ行どうしが同じグループに入る度合いは "
-        "0.82 (最大 1。列をそのまま分けると 0.61)。",
-        "学習のときより中心から遠いものが 2 件ある。",
+        "0.82 (最大 1。列をそのまま分けると 0.61) です。",
+        "学習のときより中心から遠いものが 2 件あります。",
     ]
 
     # 遠い行の上限を持たない推論パッケージの結果は, 遠い行に触れない
     summary = {**CLUSTER["summary"], "far": None, "stability": None}
     brief = brief_of({**CLUSTER, "summary": summary})
     assert brief is not None
-    assert brief["headline_note"] == "最も多いのはグループ 0 で 40%。"
+    assert brief["headline_note"] == "最も多いのはグループ 0 で 40% です。"
     assert len(brief["points"]) == 1
 
     # 割り当てられなかった行があれば, 全体の件数から言う (表の件数と合う)
@@ -818,12 +819,12 @@ def test_search_brief() -> None:
     assert brief is not None
     assert brief["verdict"] == "reliable"
     assert (brief["headline"], brief["headline_note"]) == (
-        "4 枚の写真に、似た写真を 3 件ずつ並べた", "探せなかった写真は 1 枚。"
+        "4 枚の写真に、似た写真を 3 件ずつ並べた", "探せなかった写真は 1 枚です。"
     )
     assert brief["points"] == [
-        "雛形の評価では、上位 3 件に同じ種類が入った割合は 75%。",
-        "画素のままでは 50%。",
-        "画素のままより、同じ種類をよく見つける。",
+        "雛形の評価では、上位 3 件に同じ種類が入った割合は 75% です。",
+        "画素のままでは 50% です。",
+        "画素のままより、同じ種類をよく見つけます。",
     ]
     summary = SEARCH["summary"]
     brief = brief_of({**SEARCH, "summary": {
@@ -833,7 +834,7 @@ def test_search_brief() -> None:
     }})
     assert brief is not None
     assert brief["verdict"] == "unreliable"
-    assert brief["points"][-1] == "同じ値なので、当てにしてよい差が無い。"
+    assert brief["points"][-1] == "同じ値なので、当てにしてよい差がありません。"
 
     assert "%" in brief["reason"] and " %" not in brief["reason"]
     for key in ("decided", "reason", "next"):
@@ -858,16 +859,16 @@ def test_ranking_brief() -> None:
     assert brief is not None
     assert brief["verdict"] == "unknown"
     assert (brief["headline"], brief["headline_note"]) == (
-        "6 人にアイテムを上位 2 件ずつ並べた", "正解の 40% が上位に入った。"
+        "6 人にアイテムを上位 2 件ずつ並べた", "正解の 40% が上位に入りました。"
     )
     assert brief["points"][0] == (
-        "正解の反応のある 5 人で数えると、上位に入った正解は 40%。"
+        "正解の反応のある 5 人で数えると、上位に入った正解は 40% です。"
     )
     for key in ("decided", "reason", "next"):
         assert ". " not in brief[key] and brief[key].endswith("。")
     brief = brief_of({**RANKING, "ranking": {"k": 2, "metrics": None}})
     assert brief is not None
-    assert brief["points"] == ["正解の反応の表を渡していない。"]
+    assert brief["points"] == ["正解の反応の表を渡していません。"]
     assert brief["headline_note"] is None
 
     # 並べた件数が無ければ, 上位の件数を付けずに言う
@@ -959,6 +960,7 @@ def test_number_texts() -> None:
     assert percent_text(0.0025) == "0.3 %"
 
 
+@pytest.mark.usefixtures("legacy_rivals")
 def test_brief_in_results(
     tmp_path: Path, client: TestClient  # noqa: F811
 ) -> None:
@@ -1207,10 +1209,10 @@ def test_chain_brief() -> None:
 @pytest.mark.parametrize(("tally", "expected"), [
     ({"rows": 16, "outcomes": {"hit": 6, "pass": 7, "miss": 3,
                                "false_alarm": 0}},
-     "答え合わせできた 16 日のうち、当たり 13 日、見逃し 3 日、空振り 0 日。"),
+     "答え合わせできた 16 日のうち、当たり 13 日、見逃し 3 日、空振り 0 日です。"),
     # (無いキーは 0 として数える)
     ({"rows": 4, "outcomes": {"hit": 4}},
-     "答え合わせできた 4 日のうち、当たり 4 日、見逃し 0 日、空振り 0 日。"),
+     "答え合わせできた 4 日のうち、当たり 4 日、見逃し 0 日、空振り 0 日です。"),
     ({"rows": 0, "outcomes": {"hit": 0}}, None),
     ({"rows": 16, "outcomes": {}}, None),
     ({"rows": 16, "outcomes": None}, None),

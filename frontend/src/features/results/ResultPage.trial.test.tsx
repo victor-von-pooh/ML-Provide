@@ -607,7 +607,7 @@ describe('正解の列と比べた行動の数と, 問題の設定の基準', ()
       'この画面で確認できること (正解と比べた 40 人): 連絡する 7 人の内訳は、当たりが 6 人、空振りが 1 人。見逃し (「解約」が正解なのに、連絡する方に入らなかった人) は 4 人。',
     )
     expect(reasons).toHaveTextContent(
-      'この画面は、上の比べる相手とは比べていない。比べているのは、いつも「継続」と答える決め方との差。',
+      'この画面は、上の比べる相手とは比べていない。比べているのは、常に「継続」と答える決め方との差。',
     )
     const card = await screen.findByRole('region', { name: '前提を変えて試す' })
     fireEvent.change(within(card).getByRole('slider', { name: '連絡する人数の上限' }), {
@@ -686,7 +686,7 @@ describe('正解の列と比べた行動の数と, 問題の設定の基準', ()
     const reasons = await screen.findByRole('region', { name: '当てにできる理由' })
     const criteria = reasons.querySelector('[data-criteria]')
     expect(criteria).toHaveTextContent(
-      '損 (答え合わせできた 40 人): この結論どおりにした場合 12、いつも連絡する場合 8、いつも連絡しない場合 15。',
+      '損 (答え合わせできた 40 人): この結論どおりにした場合 12、常に連絡する場合 8、常に連絡しない場合 15。',
     )
     expect(within(reasons).queryByText(loss)).toBeNull()
 

@@ -27,3 +27,27 @@ def pathfinder_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setenv("ML_PATHFINDER_HOME", str(home))
 
     return home
+
+
+@pytest.fixture
+def legacy_rivals(monkeypatch: pytest.MonkeyPatch) -> None:
+    """
+    推論した結果に比べる相手を残さず, 相手を残す前の数え方で数えさせる
+    関数
+
+    テストの推論パッケージは学習・評価の評価の表を持たないので, 比べる相手
+    の決め方と関係の無いテスト (学習に使った件の除き方など) で使う. 相手の
+    決め方は tests/test_rivals.py で確かめる
+
+    Parameters
+    ----------
+    monkeypatch: pytest.MonkeyPatch
+        関数の差し替え
+
+    Returns
+    ----------
+    None
+    """
+    import ml_provide.api
+
+    monkeypatch.setattr(ml_provide.api, "rival_spec", lambda *_: None)

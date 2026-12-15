@@ -387,11 +387,13 @@ describe('予測する列が複数ある元の実験の判定', () => {
     expect(side).not.toHaveTextContent('humidity は比べる相手をわずかに上回るだけです。')
     expect(
       screen.getByText(
-        'pressure の MAE は 4.865 (比べる相手: いつも平均を返す場合の 5.352)。判定: 差が小さい (9%)。',
+        'pressure の MAE は 4.865 です。比べる相手の「いつも平均を返す場合」の MAE は 5.352 です。判定: 差が小さい (9%)。',
       ),
     ).toBeInTheDocument()
     expect(
-      screen.getByText('humidity の MAE は 9.474 (比べる相手: 今のやり方の 12.18)。判定: 上回る。'),
+      screen.getByText(
+        'humidity の MAE は 9.474 です。比べる相手の「今のやり方」の MAE は 12.18 です。判定: 上回る。',
+      ),
     ).toBeInTheDocument()
   })
 

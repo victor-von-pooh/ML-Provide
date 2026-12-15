@@ -466,6 +466,7 @@ def test_create_api_problems_dir(tmp_path: Path) -> None:
     assert default.get("/experiments").json()["problems"] == str(expected)
 
 
+@pytest.mark.usefixtures("legacy_rivals")
 def test_create_predict_conclude(tmp_path: Path, client: TestClient) -> None:
     """
     推論パッケージを作り, ファイルを推論し, 結論を出し直す流れを確かめる関数
@@ -548,6 +549,7 @@ def test_create_predict_conclude(tmp_path: Path, client: TestClient) -> None:
 
 
 
+@pytest.mark.usefixtures("legacy_rivals")
 def test_learned_checked_saved(
     tmp_path: Path, client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -628,6 +630,7 @@ def measured_points(
     return points
 
 
+@pytest.mark.usefixtures("legacy_rivals")
 def test_learned_rows_left_out(tmp_path: Path, client: TestClient) -> None:
     """
     学習に使った表をそのまま推論すると, データセットの指紋で学習に使った
@@ -649,7 +652,7 @@ def test_learned_rows_left_out(tmp_path: Path, client: TestClient) -> None:
 
     # 学習に使った表だけなら, 比べられる件は全て学習に使った件
     points = measured_points(client, bundle["id"], paths["csv"])
-    assert points[0] == "正解と比べられる件は、全て学習に使った件だった。"
+    assert points[0] == "正解と比べられる件は、全て学習に使った件でした。"
 
     # 学習に使っていない 20 行だけで測った件数
     fresh = tmp_path / "fresh20.csv"
@@ -672,6 +675,7 @@ def test_learned_rows_left_out(tmp_path: Path, client: TestClient) -> None:
     assert not any("見分けられない" in point for point in points)
 
 
+@pytest.mark.usefixtures("legacy_rivals")
 def test_learned_rows_not_distinguishable(
     tmp_path: Path, client: TestClient
 ) -> None:
@@ -723,7 +727,7 @@ def test_learned_rows_not_distinguishable(
     assert points[0].startswith("渡した表の ")
     assert "学習に使っていない" not in points[0]
     assert points[-1].startswith(
-        "この推論パッケージは、学習に使った件を見分けられない。"
+        "この推論パッケージは、学習に使った件を見分けられません。"
     )
 
 
@@ -1332,6 +1336,7 @@ def test_decision_flow(client: TestClient) -> None:
     assert off["decision"] is None
 
 
+@pytest.mark.usefixtures("legacy_rivals")
 def test_decide_trial(client: TestClient) -> None:
     """
     決め方を試しても結果が書き換わらず, 試した値で決め直した結論が返る
