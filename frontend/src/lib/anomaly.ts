@@ -3,7 +3,7 @@ import { formatNumber, formatTime, formatValue } from './format'
 
 /** 度合いの決め方の日本語の名前 (ML-Inference の結論の文と同じ言葉) */
 export const SCORE_LABELS: Record<string, string> = {
-  autoencoder: 'オートエンコーダーの再構成の誤差',
+  autoencoder: 'オートエンコーダーの再構成誤差',
   distance: '学習用の正常の行の中心からの距離',
 }
 
