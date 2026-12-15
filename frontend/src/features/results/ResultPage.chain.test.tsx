@@ -294,7 +294,7 @@ describe('段をつないだ結果', () => {
         reason: '理由。',
         points: [
           '見逃しと空振りの損は 12。いつも傘を持っていく場合は 8、いつも傘を持っていかない場合は 15。',
-          '湿度 は比べていない。',
+          '湿度 は比べていません。',
         ],
       },
       experiment_verdict: { ...shown.experiment_verdict, level: 'good' },
@@ -310,7 +310,7 @@ describe('段をつないだ結果', () => {
     expect(criteria).not.toHaveTextContent('満たす')
     expect(criteria).not.toHaveTextContent('天気予報の降水確率')
     expect(conclusion).not.toHaveTextContent('見逃しと空振りの損は')
-    expect(conclusion).toHaveTextContent('湿度 は比べていない。')
+    expect(conclusion).toHaveTextContent('湿度 は比べていません。')
   })
 
   it('推論に使わなかった列は、どの段の学習のデータにも無い列と書き、列を使いたい段を指す', async () => {
@@ -436,6 +436,6 @@ describe('段をつないだ結果', () => {
     // 右の欄の学習の評価は, 答え合わせが失敗なら緑にせず, 1 文を添える
     const side = screen.getByRole('complementary', { name: 'この結果の補足' })
     expect(side).toHaveTextContent('学習のときの評価 (過去のデータ): 良い')
-    expect(side).toHaveTextContent('学習のときは良かったが、今回の期間では当たっていない。')
+    expect(side).toHaveTextContent('学習のときは良かったものの、今回の期間では当たっていません。')
   })
 })

@@ -436,6 +436,15 @@ describe('前提を変えて試すと答え合わせを数え直す', () => {
     })
   })
 
+  it('答え合わせは結論のカードより後に出す (狭い幅でも結論を先に読むため)', async () => {
+    renderPage()
+    const check = await screen.findByRole('region', { name: '答え合わせ' })
+    const conclusion = screen.getByRole('region', { name: '結論' })
+    expect(
+      conclusion.compareDocumentPosition(check) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+  })
+
   it('動かす前と試した前提の数を並べ, 見込みの損は出さない', async () => {
     renderPage()
     const card = await screen.findByRole('region', { name: '前提を変えて試す' })

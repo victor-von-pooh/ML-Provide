@@ -122,13 +122,13 @@ describe('元のデータセットのテスト用の分割', () => {
 
   it('つないだ問題の名前を読めなければ、識別子を書かずに「選んだ問題」とだけ書く', async () => {
     show({ problemLinked: true, problemName: null, autoRegistered: true })
-    expect(await screen.findByText(/^選んだ問題につないだ。/)).toBeInTheDocument()
+    expect(await screen.findByText(/^選んだ問題につなぎました。/)).toBeInTheDocument()
   })
 
   it('ML-Studio から開いて登録した直後は、分割を選んだ状態で開き、ファイルに選び直せる', async () => {
     show({ problemLinked: true, problemName: '解約の予測', autoRegistered: true })
     expect(await screen.findByRole('region', { name: 'テスト用の分割' })).toBeInTheDocument()
-    expect(screen.getByText(/^選んだ問題「解約の予測」につないだ。/)).toBeInTheDocument()
+    expect(screen.getByText(/^選んだ問題「解約の予測」につなぎました。/)).toBeInTheDocument()
     expect(screen.getByRole('radio', { name: '元のデータセットのテスト用の分割' })).toBeChecked()
     expect(screen.getByText(/学習した最も新しい実験/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('radio', { name: /ファイル/ }))

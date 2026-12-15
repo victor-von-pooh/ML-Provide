@@ -130,7 +130,7 @@ describe('ランキングの結果の画面', () => {
         'ユーザー 3 人のうち 2 人に、上位 2 件のアイテムを並べた (1 人は並べられず)',
       ),
     ).toHaveLength(2)
-    expect(screen.getByText('各ユーザーに、上位のアイテムを並べた。')).toBeInTheDocument()
+    expect(screen.getByText('各ユーザーに、上位のアイテムを並べました。')).toBeInTheDocument()
     const more = screen.getByRole('region', { name: '詳しく' })
     expect(within(more).getByText('並べ方と評価', { selector: 'summary' })).toBeInTheDocument()
     expect(within(more).getByText('並べたアイテム (ユーザー 3 人)')).toBeInTheDocument()

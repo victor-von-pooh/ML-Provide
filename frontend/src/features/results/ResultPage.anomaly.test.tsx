@@ -168,7 +168,9 @@ describe('異常スコアの結果の画面', () => {
     const card = await screen.findByRole('region', { name: '結論' })
     // 要約の無い結果は, ラベルを出さずに件数の文を結論にする
     expect(card.querySelector('[data-verdict]')).toBeNull()
-    expect(screen.getByText('異常スコアをもとに、人の確認に回す行を決めた。')).toBeInTheDocument()
+    expect(
+      screen.getByText('異常スコアをもとに、人の確認に回す行を決めました。'),
+    ).toBeInTheDocument()
     expect(screen.getByRole('region', { name: '決めた前提' })).toHaveTextContent(
       '人の確認に回す件数の上限2 件',
     )

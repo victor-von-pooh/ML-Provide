@@ -229,7 +229,7 @@ export function GuardPendingCard({ guard }: { guard: ProblemGuard }) {
   return (
     <Panel title="ガードレール指標">
       <p className="text-[15px]">
-        {`「${guard.name}」${line} は、この結果では数えていない。意思決定をしない問題なので、使う場で数えて守れているかを確認する。`}
+        {`「${guard.name}」${line} は、この結果では数えていません。意思決定をしない問題なので、使う場で数えて守れているかを確認してください。`}
       </p>
     </Panel>
   )
@@ -238,7 +238,7 @@ export function GuardPendingCard({ guard }: { guard: ProblemGuard }) {
 export function PremiseCard({
   tiles,
   onTry,
-  idle = 'まだ決めていない。損得と上限を書くと、手を打つ行を選ぶ。',
+  idle = 'まだ決めていません。損得と上限を書くと、手を打つ行を選びます。',
   reselect = null,
 }: {
   tiles: PremiseTile[] | null
@@ -388,8 +388,8 @@ export function ResultSide({
   const doubted =
     aheadChecked && verdict?.level === 'good' && checkedVerdict && checkedVerdict !== 'reliable'
       ? checkedVerdict === 'unreliable'
-        ? '学習のときは良かったが、今回の期間では当たっていない。'
-        : '学習のときは良かったが、今回の期間ではまだ判断できない。'
+        ? '学習のときは良かったものの、今回の期間では当たっていません。'
+        : '学習のときは良かったものの、今回の期間ではまだ判断できません。'
       : null
   // 比べる相手を上回ってはいるが, 差が小さい列 (平均を答えるのとほぼ同じ弱い列に, 結論を読む前に
   // 気付けるように. 学習・評価の画面にある判定のカードと同じ条件)
@@ -414,7 +414,7 @@ export function ResultSide({
             )}
           </div>
           <p className="text-ink-2">
-            {verdict.level === 'unknown' ? 'この結果の判定には使っていない。' : verdict.title}
+            {verdict.level === 'unknown' ? 'この結果の判定には使っていません。' : verdict.title}
           </p>
           {smallColumns && <p className="text-ink-2">{smallColumns}</p>}
           {doubted && <p className="text-ink-2">{doubted}</p>}

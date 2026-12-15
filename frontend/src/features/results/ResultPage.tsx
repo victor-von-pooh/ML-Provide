@@ -1179,35 +1179,35 @@ export function ResultPage() {
   // 見出しの下の, この結果で何を決めたかの 1 行
   const lead = uplift
     ? treat
-      ? '効果を見積もり、配る相手を決めた。'
-      : '行ごとの効果を見積もった。'
+      ? '効果を見積もり、配る相手を決めました。'
+      : '行ごとの効果を見積もりました。'
     : priced
       ? chosen
-        ? '売れる数の予測をもとに、値段を決めた。'
-        : '今の値段で売れる数を予測した。'
+        ? '売れる数の予測をもとに、値段を決めました。'
+        : '今の値段で売れる数を予測しました。'
       : demand
         ? ordered
-          ? '需要の予測をもとに、発注の数を決めた。'
-          : '商品ごとの需要を予測した。'
+          ? '需要の予測をもとに、発注の数を決めました。'
+          : '商品ごとの需要を予測しました。'
         : anomaly
           ? triage
-            ? '異常スコアをもとに、人の確認に回す行を決めた。'
-            : '行ごとの異常スコアを出した。'
+            ? '異常スコアをもとに、人の確認に回す行を決めました。'
+            : '行ごとの異常スコアを出しました。'
           : grouped
-            ? '行ごとに、最も近いグループを決めた。'
+            ? '行ごとに、最も近いグループを決めました。'
             : ranking
-              ? '各ユーザーに、上位のアイテムを並べた。'
+              ? '各ユーザーに、上位のアイテムを並べました。'
               : search
-                ? 'クエリの写真ごとに、似た写真を探した。'
+                ? 'クエリの写真ごとに、似た写真を探しました。'
                 : !column
-                  ? '推論して、行ごとの出力を出した。'
+                  ? '推論して、行ごとの出力を出しました。'
                   : data.decision
                     ? amount
-                      ? '予測をもとに、行ごとの量を決めた。'
-                      : '予測をもとに、手を打つ行を決めた。'
+                      ? '予測をもとに、行ごとの量を決めました。'
+                      : '予測をもとに、手を打つ行を決めました。'
                     : amount
-                      ? '予測から、行ごとの値を出した。'
-                      : '予測から、行ごとの答えを出した。'
+                      ? '予測から、行ごとの値を出しました。'
+                      : '予測から、行ごとの答えを出しました。'
   const bundleName = bundleLabel(data.bundle?.name, {
     problem: data.problem_info?.name,
     target: data.bundle?.target,
@@ -1542,12 +1542,12 @@ export function ResultPage() {
           ? () => navigate(`/bundles/${data.bundle_id}`, { state: { open: 'adjust' } })
           : undefined,
         idle: uplift
-          ? 'まだ決めていない。配る数の上限を書いて推論すると、配る相手を選ぶ。'
+          ? 'まだ決めていません。配る数の上限を書いて推論すると、配る相手を選びます。'
           : priced
-            ? 'まだ決めていない。値段の候補を書いて推論すると、値段を選ぶ。'
+            ? 'まだ決めていません。値段の候補を書いて推論すると、値段を選びます。'
             : anomaly
-              ? 'まだ決めていない。人が確認する件数の上限を書いて推論すると、回す行を選ぶ。'
-              : 'まだ決めていない。足りない時と余った時の損を書いて推論すると、発注の数を決める。',
+              ? 'まだ決めていません。人が確認する件数の上限を書いて推論すると、回す行を選びます。'
+              : 'まだ決めていません。足りない時と余った時の損を書いて推論すると、発注の数を決めます。',
       }
     : {
         tiles: data.decision ? premiseTiles(data.decision.decision, data.problem_terms) : null,
@@ -1555,9 +1555,9 @@ export function ResultPage() {
         onTry: noDecision ? undefined : openDecision,
         // 問題の設定で意思決定しないと答えた問題は, 損を書くよう勧めずに答えのとおりに出す
         idle: noDecision
-          ? '問題の設定で、意思決定はしないと答えた。予測を見て人が決める。'
+          ? '問題の設定で、意思決定はしないと答えました。予測を見て人が決めます。'
           : amount
-            ? 'まだ決めていない。足りない時と余った時の損を書くと、行ごとの量を決める。'
+            ? 'まだ決めていません。足りない時と余った時の損を書くと、行ごとの量を決めます。'
             : undefined,
         // 損得で決めたいときは問題の設定で型を選び直す. 問題の設定の段階へは,
         // 右の補足の欄の「この問題」と同じく ML-Studio の下で保存場所の問題なら移れる
@@ -1640,7 +1640,6 @@ export function ResultPage() {
         {/* 段をつないだ結果の失敗の結論は, 「最終の答え」より上に出す (当てにならない答えを先に読ませないため) */}
         {weak && chain && conclusionBlock}
         {chain && <ChainCard result={data} chain={chain} />}
-        {!chain && <AheadCheck result={data} framed />}
         {/* 要約が無い結果は, 判定の注意を今の 1 行で */}
         {!brief && <VerdictCaution brief={brief} verdict={verdict} />}
         {!(weak && chain) && conclusionBlock}
@@ -1652,6 +1651,8 @@ export function ResultPage() {
             note={reasonsNote}
           />
         )}
+        {/* 答え合わせの数は結論と理由の後に置く (狭い幅でも, 最初の画面で結論を読めるようにするため) */}
+        {!chain && <AheadCheck result={data} framed />}
         {/* 書き出しは理由を読んだ後に置く (理由より先に, 書き出す操作が目に入らないように) */}
         {sentence && (
           <div>
@@ -1660,7 +1661,7 @@ export function ResultPage() {
             </Button>
             {sheetBlocked && (
               <p role="alert" className="mt-2 text-[15px] text-critical-text">
-                新しいタブを開けなかった。ブラウザーのポップアップの設定を確認する。
+                新しいタブを開けませんでした。ブラウザーのポップアップの設定を確認してください。
               </p>
             )}
           </div>

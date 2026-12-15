@@ -14,8 +14,9 @@ export function SmallColumnsNote({ verdict }: { verdict: RunVerdict | null }) {
       data-small-columns
       className="rounded-xl border border-line bg-surface px-4 py-3 text-[15px]"
     >
+      {/* 見出しの語と文を「: 」でつなぎ, 読み上げとコピーでも 1 つの文として読めるようにする */}
       <p>
-        <span className="mr-2 text-sm font-bold">元の学習</span>
+        <span className="text-sm font-bold">元の学習の判定: </span>
         <span className="text-ink-2">{text}</span>
       </p>
     </aside>
