@@ -16,6 +16,7 @@ from typing import Any, Optional
 import ml_inference
 import ml_quest
 import pandas as pd
+from ml_quest.problem import applies
 from ml_quest.questions import BY_ID
 from ml_quest.verdict import (
     VERDICT_EVALUATIONS,
@@ -60,10 +61,8 @@ NAMED_KEY = f"{ml_quest.PART}.baseline"
 # 分類の今のやり方の当たりのクラスの問いの場所
 POSITIVE_KEY = f"{ml_quest.PART}.positive"
 
-# 今のやり方を書く問い (比べるために答える問いの題を文に出す) と, 問いが
-# 出ないか題を取れない場合の言い方
+# 今のやり方を書く問い (比べるために答える問いの題を文に出す)
 CURRENT_QUESTION = "action.current"
-CURRENT_QUESTION_FALLBACK = "今のやり方をデータの上の決まりで書く問い"
 
 # 行動したかの列の, 行動した値と行動しなかった値 (ML-Quest の学習の
 # スクリプトの acted と同じ)
@@ -398,9 +397,13 @@ def class_rule(
     return rule
 
 
-def current_question(problem: dict[str, Any]) -> str:
+def current_question(problem: dict[str, Any]) -> Optional[str]:
     """
     今のやり方と比べるために答える問いの題を返す関数
+
+    ML-Quest の学習のスクリプト (untested_code) と同じく, 今のやり方を
+    データでまだ答えておらず, その問いが出る問題のときだけ返す (答えた
+    問いに, もう一度答えるよう案内しないため)
 
     Parameters
     ----------
@@ -409,18 +412,24 @@ def current_question(problem: dict[str, Any]) -> str:
 
     Returns
     ----------
-    title: str
-        問いの題 (ML-Quest の問い). 問いがこの問題に出ないか, 題を取れ
-        なければ CURRENT_QUESTION_FALLBACK
+    title: Optional[str]
+        問いの題 (ML-Quest の問い). 今のやり方をデータで答えているか, 問い
+        がこの問題に出ないか, 題を取れなければ None
     """
+    answered = any(
+        isinstance(value, dict) and "type" in value
+        for value in (problem_value(problem, key) for key in CURRENT_KEYS)
+    )
     question = BY_ID.get(CURRENT_QUESTION)
+    if answered or question is None:
+        return None
     try:
-        shown = question is not None and ml_quest.applies(problem, question)
+        shown = applies(problem, question)
     except SHAPE_ERRORS:
         shown = False
-    title = question.get("title") if question is not None and shown else None
+    title = question.get("title") if shown else None
     if not isinstance(title, str) or not title.strip():
-        return CURRENT_QUESTION_FALLBACK
+        return None
 
     return title.strip()
 
@@ -452,7 +461,7 @@ def rival_spec(
         と answer), current (今のやり方の決まり. 無ければ None),
         current_name (今のやり方の名前), named (問題の設定で答えた比べる
         相手の名前. 無ければ None), question (今のやり方を書く問いの題.
-        問題が無ければ None), broken (評価の表の形が崩れているか)
+        今のやり方を答えた問題, 問いが出ない問題と, 問題が無ければ None), broken (評価の表の形が崩れているか)
     """
     amount = bundle.task in ("regression", "forecasting")
     entry = store.find(bundle_id) if store is not None else None
@@ -715,7 +724,7 @@ def class_entries(
             column=column, metric=CLASS_METRIC[0],
             metric_name=CLASS_METRIC[1], value=hits,
             trivial_name=str(item.get("name")),
-            trivial_value=float((truth == str(answer)).mean()),
+            trivial_value=float((truth == label_text(answer)).mean()),
             rows=int(len(truth)), diff_mean=None, diff_sd=None,
         ))
     if current is not None:

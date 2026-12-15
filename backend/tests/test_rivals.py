@@ -7,8 +7,11 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
+import ml_quest
 import pandas as pd
 from fastapi.testclient import TestClient
+from ml_quest.problem import applies
+from ml_quest.questions import BY_ID
 from test_api import client  # noqa: F401
 from test_chains import write_data, write_part
 from verdict_helpers import write_evaluation
@@ -18,6 +21,7 @@ from ml_provide.briefs import brief_of, compared_brief, unknown_brief
 from ml_provide.checks import result_check
 from ml_provide.rivals import (
     center_answers,
+    current_question,
     current_values,
     table_answers,
     trivial_rows,
@@ -213,7 +217,8 @@ def test_brief_names_rival() -> None:
     assert check is not None
     found = compared_brief({"learned_checked": True}, check)
     assert (
-        "常に中央値 (16) を返すモデルの MAE は 1 です。この値を下回ります。"
+        "常に中央値 (16) を返すモデルの MAE は 1 です。モデルの MAE は、この値を"
+        "下回ります。"
     ) in found["reason"]
     assert "同じ 4 件で、常に中央値 (16) を返すモデルの MAE は 1 です。" in (
         found["points"]
@@ -221,12 +226,24 @@ def test_brief_names_rival() -> None:
     assert (
         "学習・評価の判定と同じ 2 つの相手のうち、最も手強い相手と比べました。"
     ) in found["points"]
+    # 問いの題が無い (今のやり方を答えたか, 問いが出ない) ときは 1 文だけ
     assert (
         "問題の設定で答えた比べる相手「前の日と同じ」とは比べていません。"
-        "その相手とも比べるには、学習・評価の段階で「今のやり方をデータの上"
-        "の決まりで書く問い」に答えて学習し直し、推論パッケージを作り直して"
-        "ください。"
     ) in found["points"]
+
+    # 今のやり方をまだ答えていない問題は, 答える問いを案内する
+    asked = result_check(
+        amount_frame(), "temp", "regression",
+        rivals={**AMOUNT_RIVALS, "question": "今のやり方をデータでどう書きますか"},
+    )
+    assert asked is not None
+    points = compared_brief({"learned_checked": True}, asked)["points"]
+    assert (
+        "問題の設定で答えた比べる相手「前の日と同じ」とは比べていません。"
+        "その相手とも比べるには、学習・評価の段階で「今のやり方をデータで"
+        "どう書きますか」に答えて学習し直し、推論パッケージを作り直して"
+        "ください。"
+    ) in points
 
 
 def test_no_rival_brief() -> None:
@@ -635,3 +652,27 @@ def test_predict_class_actions_with_table(
     assert "比べる相手は、学習・評価の判定と同じです。" in (
         view["brief"]["points"]
     )
+
+
+def test_question_only_when_unanswered() -> None:
+    """
+    今のやり方をデータで答えた問題では, 答える問いを返さないことを
+    確かめる関数 (答えたのに使えない今のやり方で, もう一度答えるよう案内
+    しないため. ML-Quest の untested_code と同じ)
+
+    Returns
+    ----------
+    None
+    """
+    base = ml_quest.answer(
+        ml_quest.new_problem("傘"), "ml.baseline", "前の日と同じ"
+    )
+    question = BY_ID["action.current"]
+    shown = applies(base, question)
+    assert current_question(base) == (question["title"] if shown else None)
+    # 分類で k 期前を答えたなど, 答えたが使えない今のやり方
+    answered = ml_quest.answer(
+        base, "action.current", {"type": "lag", "periods": 1}
+    )
+    assert current_question(answered) is None
+

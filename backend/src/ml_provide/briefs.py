@@ -64,9 +64,6 @@ NO_RIVAL_NEXT = (
 # 比べる相手の言い方 (学習・評価の判定と同じ)
 TRIVIAL_AMOUNT = "学習用のデータから作った、常に同じ値を返すモデル"
 
-# 今のやり方を書く問いの題を取れないときの言い方
-CURRENT_QUESTION_FALLBACK = "今のやり方をデータの上の決まりで書く問い"
-
 # 何と比べたかの箇条の頭 (学習の評価の判定に合わせて箇条を絞るときも残す)
 RIVAL_HEADS = (
     "学習・評価の判定と同じ", "比べる相手は、学習・評価の判定と同じ",
@@ -1545,8 +1542,8 @@ def column_measures(verdict: dict[str, Any]) -> list[str]:
     Returns
     ----------
     texts: list[str]
-        「temp_mean の MAE は 2.514 (比べる相手: 今のやり方の 2.442)。
-        判定: 差がはっきりしない。」の並び (列の順. 形の違う列は飛ばす)
+        「temp_mean の MAE は 2.514 です。比べる相手の「今のやり方」の
+        MAE は 2.442 です。判定: 差がはっきりしない。」の並び (列の順. 形の違う列は飛ばす)
     """
     columns = verdict.get("columns")
     if not isinstance(columns, list) or len(columns) < 2:
@@ -1565,9 +1562,10 @@ def column_measures(verdict: dict[str, Any]) -> list[str]:
         # 列の語は ML-Quest が決める (学習・評価の段階の列の表と同じ語にする
         # ため). 差が小さい列は, 表の相手との割合が境未満のときだけ割合を付ける
         label = column_label(level, column.get("small"), column.get("skill"))
+        # (相手の名前も括弧を含むので, 相手の値は別の文で言う)
         texts.append(
-            f"{name} の {metric} は {value} (比べる相手: {trivial}の "
-            f"{rival}) です。判定: {label}。"
+            f"{name} の {metric} は {value} です。比べる相手の「{trivial}」"
+            f"の {metric} は {rival} です。判定: {label}。"
         )
 
     return texts
@@ -1625,15 +1623,16 @@ def rival_points(check: dict[str, Any]) -> list[str]:
         points.append("比べる相手は、学習・評価の判定と同じです。")
     named = check.get("named")
     if isinstance(named, str) and named:
+        # 比べるために答える問いは, 今のやり方をまだ答えていない問題だけ
+        # (ML-Quest の判定の文と同じ. 答えた問いを案内しない)
         question = check.get("question")
-        title = (
-            question if isinstance(question, str) and question
-            else CURRENT_QUESTION_FALLBACK
-        )
         points.append(
             UNTESTED_NAMED.format(name=named)
-            + f"その相手とも比べるには、学習・評価の段階で「{title}」に答えて"
-            "学習し直し、推論パッケージを作り直してください。"
+            + (
+                f"その相手とも比べるには、学習・評価の段階で「{question}」に"
+                "答えて学習し直し、推論パッケージを作り直してください。"
+                if isinstance(question, str) and question else ""
+            )
         )
 
     return points
@@ -1679,7 +1678,7 @@ def compared_brief(
         )
         same = (
             f"{result}{rival}の accuracy は {percent_text(baseline)} です。"
-            "この値を" if rival else
+            "モデルの accuracy は、この値を" if rival else
             f"{result}この表で最も多い答え「{check.get('baseline_label')}」"
             f"を常に選んだ場合 ({percent_text(baseline)}) を"
         )
@@ -1713,8 +1712,8 @@ def compared_brief(
         rival = particle_ready(str(name)) if name else None
         result = f"{basis}と比べた MAE は {value_text(value)} です。"
         same = (
-            f"{result}{rival}の MAE は {value_text(baseline)} です。この値を"
-            if rival else
+            f"{result}{rival}の MAE は {value_text(baseline)} です。"
+            "モデルの MAE は、この値を" if rival else
             f"{result}この表の正解の平均を常に答えた場合 "
             f"({value_text(baseline)}) を"
         )
@@ -2430,7 +2429,7 @@ def ahead_check_lines(
             )
             stated = ""
         if stated:
-            base = "この値"
+            base = "モデルは、この値"
         better = None if value == baseline else value > baseline
         compare = stated + (
             f"{base}と同じく全て当たったので、差がありません。"
@@ -2445,7 +2444,7 @@ def ahead_check_lines(
             f"{rival}の MAE は {two_text(baseline)} です。" if rival else ""
         )
         base = (
-            "この値" if rival
+            "モデルは、この値" if rival
             else f"常に平均を答える場合 ({two_text(baseline)}) "
         )
         better = None if value == baseline else value < baseline

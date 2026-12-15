@@ -411,13 +411,13 @@ export function criteriaLines(input: CriteriaInput): string[] {
     const [doing, notDoing] = verb && negative ? [verb, negative] : ['回す', '回さない']
     const loss = input.loss
     const compared = loss
-      ? `比べているのは、いつも${loss.always <= loss.never ? doing : notDoing}場合との損の差。`
+      ? `比べているのは、常に${loss.always <= loss.never ? doing : notDoing}場合との損の差。`
       : acting !== null
-        ? `比べているのは、いつも${acting ? doing : notDoing}場合との差。`
+        ? `比べているのは、常に${acting ? doing : notDoing}場合との差。`
         : check?.metric === 'accuracy' && check.baseline_label !== null
-          ? `比べているのは、いつも「${check.baseline_label}」と答える決め方との差。`
+          ? `比べているのは、常に「${check.baseline_label}」と答える決め方との差。`
           : check?.metric === 'mae'
-            ? '比べているのは、いつも平均を答える決め方との差。'
+            ? '比べているのは、常に平均を答える決め方との差。'
             : ''
     lines.push(`この画面は、上の比べる相手とは比べていない。${compared}`)
   }
@@ -464,8 +464,8 @@ export function chainCriteriaLines(input: ChainCriteriaInput): string[] {
     const value = (amount: number) => `${amountText(amount)}${lossUnit ? ` ${lossUnit}` : ''}`
     lines.push(
       `${LOSS_LINE_HEAD}(答え合わせできた ${input.tally.rows.toLocaleString()} ${unit}): ` +
-        `この結論どおりにした場合 ${value(loss.actual)}、いつも${verb}場合 ${value(loss.always)}、` +
-        `いつも${negative}場合 ${value(loss.never)}。`,
+        `この結論どおりにした場合 ${value(loss.actual)}、常に${verb}場合 ${value(loss.always)}、` +
+        `常に${negative}場合 ${value(loss.never)}。`,
     )
   }
   return lines
@@ -821,6 +821,6 @@ export function columnTexts(verdict: RunVerdict): string[] {
       column.metric === 'accuracy' ? `${(value * 100).toFixed(1)}%` : formatMetric(value)
     // 列の語はバックエンドが ML-Quest の column_label で決めて返す (学習・評価の段階と同じ語にするため)
     const label = column.label
-    return `${column.column} の ${column.metric_name} は ${shown(column.value)} (比べる相手: ${column.trivial_name}の ${shown(column.trivial_value)})。判定: ${label}。`
+    return `${column.column} の ${column.metric_name} は ${shown(column.value)} です。比べる相手の「${column.trivial_name}」の ${column.metric_name} は ${shown(column.trivial_value)} です。判定: ${label}。`
   })
 }

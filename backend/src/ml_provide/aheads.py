@@ -739,7 +739,7 @@ def ahead_tally(
     current = ahead_current(frame, str(target), rule, rivals)
     check = result_check(
         swapped, str(target), meta.get("task"), rivals=rivals,
-        current=current,
+        current=current, build_current=False,
     )
 
     # 振り分ける型の分類は, 行動と実際を 4 つに分け, 損も数える

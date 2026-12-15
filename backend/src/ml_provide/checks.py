@@ -289,7 +289,7 @@ def amount_check(
 def result_check(
     frame: pd.DataFrame, target: str, task: Optional[str],
     decision: Any = None, rivals: Any = None,
-    current: Optional[pd.Series] = None
+    current: Optional[pd.Series] = None, build_current: bool = True
 ) -> Optional[dict[str, Any]]:
     """
     予測を正解の列と比べて, 当てになるかの確認の値を数える関数
@@ -314,6 +314,9 @@ def result_check(
         行ごとの今のやり方の値 (frame と同じ index). None なら rivals の
         決まりで frame から作る (答え合わせでは, 決める日までに分かる値で
         作った値を渡す)
+    build_current: bool = True
+        current が None のときに, rivals の決まりで frame から作るか (答え
+        合わせは, 実際の値に置き換えた表で作らないよう偽を渡す)
 
     Returns
     ----------
@@ -344,7 +347,7 @@ def result_check(
     ]
     if rows.empty:
         return None
-    if current is None and isinstance(rivals, dict):
+    if current is None and build_current and isinstance(rivals, dict):
         current = current_values(frame, rivals.get("current"), target)
     if task == CLASSIFICATION:
         truth = rows[target].map(label_text)
