@@ -14,7 +14,6 @@ import {
   type ProcedureForm,
 } from '../../lib/bundleForm'
 import { getNames, roleName } from '../../lib/labels'
-import { FORM_LABELS } from '../../lib/outputs'
 
 const field = 'h-8 rounded-lg border border-line bg-surface px-2 text-sm'
 
@@ -162,7 +161,7 @@ export function OutputFields({
   noData: boolean
 }) {
   // 雑音だけの推論パッケージは配列の出力の形だけ (省くとタスクから決められない). 表は学習から作るパッケージだけ
-  const forms = Object.entries(FORM_LABELS).filter(
+  const forms = Object.entries(getNames().forms).filter(
     ([value]) => !TRAINED_ONLY_FORMS.includes(value) && (!noData || ARRAY_FORMS.includes(value)),
   )
   return (

@@ -7,7 +7,7 @@ import type { ArtifactPreview, Result } from '../../api/types'
 import { Card, ErrorBox, Spinner } from '../../components/common'
 import { gridPixels, imagePixels, labelColor, projectPoints } from '../../lib/artifacts'
 import { formatNumber } from '../../lib/format'
-import { FORM_LABELS } from '../../lib/outputs'
+import { formName } from '../../lib/labels'
 
 // 点群の散布図の 1 辺
 const PLOT = 320
@@ -193,7 +193,7 @@ export function ArtifactCard({
   const total = result.summary?.rows ?? 0
   return (
     <Card
-      title={`1 件の出力 (${FORM_LABELS[form] ?? form})`}
+      title={`1 件の出力 (${formName(form)})`}
       actions={
         shown !== null && (
           <a

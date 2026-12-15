@@ -29,8 +29,8 @@ import {
 import { firstTry, forgetTry } from '../../lib/autoRegister'
 import { belongsToProject, showAllLabel } from '../../lib/bundleScope'
 import { formatNumber, formatTime } from '../../lib/format'
-import { isTaskKind, kindName, roleName, taskName } from '../../lib/labels'
-import { FORM_LABELS, isColumnOutput } from '../../lib/outputs'
+import { formName, isTaskKind, kindName, roleName, taskName } from '../../lib/labels'
+import { isColumnOutput } from '../../lib/outputs'
 import { classesText } from '../../lib/ready'
 import { STAGE_NAMES, useStage } from '../../lib/stage'
 import { ChainsCard } from '../chains/ChainsCard'
@@ -58,7 +58,7 @@ function bundleSummary(bundle: Bundle): string {
     const library = description.ready ? ` (${description.ready.library})` : ''
     // タスクと同じ名前の種類 (異常の検知, 効果を見積もるなど) は, タスクの名前だけで何をするかが分かる
     if (isTaskKind(description.kind)) return `${kind}${library}`
-    return `${kind}${library}から${FORM_LABELS[form] ?? form} (${roleLabel})`
+    return `${kind}${library}から${formName(form)} (${roleLabel})`
   }
   // 既製のモデルは種類が多い (ImageNet は 1000) ので数と先頭だけ
   if (description.kind === 'ready') {

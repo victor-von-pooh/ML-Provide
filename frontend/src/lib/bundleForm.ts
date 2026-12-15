@@ -5,9 +5,10 @@ export const ARRAY_FORMS = ['mask', 'point_cloud', 'vector', 'image']
 
 /**
  * 推論パッケージを作るダイアログで選ばせない出力の形. 表 (table) は列の符号化が要り, 学習のスクリプト
- * (ML-Quest の表の生成の骨組み) が実験の中に作る推論パッケージを登録して使う
+ * (ML-Quest の表の生成の骨組み) が実験の中に作る推論パッケージを登録して使う. 行動ごとの差 (effect) は,
+ * 効果の見積もりと価格の最適化の実験から作る推論パッケージだけの形
  */
-export const TRAINED_ONLY_FORMS = ['table']
+export const TRAINED_ONLY_FORMS = ['table', 'effect']
 
 /** モデルの入力の出どころの名前 (ML-Inference の inputs の source) */
 export const SOURCE_LABELS: Record<string, string> = {

@@ -2,7 +2,7 @@
  * 画面に出す名前 (バックエンドの `/api/names` が返す表)
  *
  * 名前は値を決めているライブラリが持つ. タスク, 指標, 役割は ML-Quest, データの種類と
- * 項目の種類は ML-EDA が持つ.
+ * 項目の種類は ML-EDA, 推論パッケージの出力の形は ML-Inference が持つ.
  * 画面は名前の表を持たず, 起動のときに 1 回読んだ表から引く.
  * 読み込む前と, 表に無いキーは, キーをそのまま出す
  */
@@ -17,10 +17,12 @@ export interface Names {
   entries: Record<string, string>
   /** 役割の名前 (キーは推論パッケージの role. 並びは選択肢の並び) */
   roles: Record<string, string>
+  /** 出力の形の名前 (キーは推論パッケージの output.form. 並びは選択肢の並び) */
+  forms: Record<string, string>
 }
 
 /** 読み込む前の空の表 */
-const EMPTY: Names = { tasks: {}, metrics: {}, kinds: {}, entries: {}, roles: {} }
+const EMPTY: Names = { tasks: {}, metrics: {}, kinds: {}, entries: {}, roles: {}, forms: {} }
 
 let current: Names = EMPTY
 const listeners = new Set<() => void>()
@@ -38,6 +40,7 @@ export function setNames(next: Partial<Record<keyof Names, unknown>>): void {
     kinds: isTable(next.kinds) ? next.kinds : {},
     entries: isTable(next.entries) ? next.entries : {},
     roles: isTable(next.roles) ? next.roles : {},
+    forms: isTable(next.forms) ? next.forms : {},
   }
   for (const listener of listeners) listener()
 }
@@ -73,6 +76,11 @@ export function metricName(metric: string): string {
 /** 役割の名前 (推論パッケージの role) */
 export function roleName(role: string): string {
   return lookup(current.roles, role)
+}
+
+/** 出力の形の名前 (推論パッケージの output.form) */
+export function formName(form: string): string {
+  return lookup(current.forms, form)
 }
 
 /** 推論パッケージの種類のうち, タスクと同じ名前のもの (タスクの名前で出す) */

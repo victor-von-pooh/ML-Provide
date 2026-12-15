@@ -87,15 +87,9 @@ import {
   tauOf,
 } from '../../lib/demand'
 import { formatNumber, formatValue } from '../../lib/format'
-import { entryName, kindName, metricName, taskName } from '../../lib/labels'
+import { entryName, formName, kindName, metricName, taskName } from '../../lib/labels'
 import { fromDecisionForm, toDecisionForm, type DecisionForm } from '../../lib/decision'
-import {
-  FORM_LABELS,
-  isColumnOutput,
-  optionsText,
-  PREPARE_LABELS,
-  sourceLabel,
-} from '../../lib/outputs'
+import { isColumnOutput, optionsText, PREPARE_LABELS, sourceLabel } from '../../lib/outputs'
 import {
   MAX_RANK_K,
   RANK_NO_PROBLEM,
@@ -1635,7 +1629,7 @@ function PredictCard({
           )}
           {!column && !group && !anomaly && !uplift && !price && !demand && (
             <p className="text-xs text-ink-2">
-              この推論パッケージの出力は{FORM_LABELS[outputForm] ?? outputForm}
+              この推論パッケージの出力は{formName(outputForm)}
               なので、結論は推論した件数だけ。結論の決め方と意思決定は使えない。
             </p>
           )}

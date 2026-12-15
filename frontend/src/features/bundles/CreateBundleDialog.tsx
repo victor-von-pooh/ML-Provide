@@ -20,10 +20,10 @@ import {
   type OutputForm,
   type ProcedureForm,
 } from '../../lib/bundleForm'
-import { FORM_LABELS, ORIGIN_LABELS, stepsText } from '../../lib/outputs'
+import { ORIGIN_LABELS, stepsText } from '../../lib/outputs'
 import { chosenProblem } from '../../lib/bundleScope'
 import { formatTime } from '../../lib/format'
-import { entryName, roleName } from '../../lib/labels'
+import { entryName, roleName, targetKindName } from '../../lib/labels'
 import { problemIds } from '../../lib/problems'
 import { readDraft, useDraftWriter } from '../../lib/draft'
 import { useStage } from '../../lib/stage'
@@ -63,7 +63,7 @@ function ItemsSummary({ described }: { described: DatasetDescription }) {
       <p>
         バージョン {described.format_version} のデータセット (ファイルの組):{' '}
         {described.role ? roleName(described.role) : described.role}、正解{' '}
-        {FORM_LABELS[target?.kind ?? ''] ?? target?.kind}
+        {target?.kind ? targetKindName(target.kind) : target?.kind}
         {origin && ` (出どころ: ${ORIGIN_LABELS[origin] ?? origin})`}
       </p>
       <p>

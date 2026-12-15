@@ -162,7 +162,8 @@ def create(client: TestClient, paths: dict[str, Path]) -> dict[str, Any]:
 
 def test_names_come_from_the_libraries(client: TestClient) -> None:
     """
-    /api/names が, 名前を ML-Quest と ML-EDA の表のまま返すことを確認する関数
+    /api/names が, 名前を ML-Quest, ML-EDA, ML-Inference の表のまま返すことを
+    確認する関数
 
     Parameters
     ----------
@@ -181,6 +182,7 @@ def test_names_come_from_the_libraries(client: TestClient) -> None:
         "kinds": ml_eda.KIND_NAMES,
         "entries": ml_eda.ENTRY_KIND_NAMES,
         "roles": ml_quest.ROLE_NAMES,
+        "forms": ml_inference.FORM_NAMES,
     }
     # 推論パッケージの種類のうちタスクと同じ名前のものは, タスクの名前で出す
     assert {"anomaly", "uplift", "price", "demand", "group", "rank"} <= set(

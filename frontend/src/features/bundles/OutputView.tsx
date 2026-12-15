@@ -1,7 +1,6 @@
 import type { Description } from '../../api/types'
 import { Card } from '../../components/common'
 import {
-  FORM_LABELS,
   isColumnOutput,
   licenseText,
   ORIGIN_LABELS,
@@ -11,7 +10,7 @@ import {
   tableColumnText,
   optionsText,
 } from '../../lib/outputs'
-import { roleName, targetKindName } from '../../lib/labels'
+import { formName, roleName, targetKindName } from '../../lib/labels'
 
 /** 説明の 1 行 */
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
@@ -73,7 +72,7 @@ export function OutputView({
       <Row label="推論パッケージのバージョン">{description.format_version ?? '-'}</Row>
       <Row label="役割">{roleName(description.role ?? 'predict')}</Row>
       <Row label="出力の形">
-        {form ? (FORM_LABELS[form] ?? form) : '-'}
+        {form ? formName(form) : '-'}
         {details.length > 0 && <span className="text-ink-2"> ({details.join('。')})</span>}
         {!column && (
           <p className="text-xs text-ink-2">

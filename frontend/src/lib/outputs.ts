@@ -8,21 +8,6 @@ import type {
 } from '../api/types'
 import { formatValue } from './format'
 
-/** 出力の形の日本語の名前 */
-export const FORM_LABELS: Record<string, string> = {
-  class: 'クラス',
-  value: '値',
-  distribution: '分布 (分位点)',
-  mask: '領域',
-  point_cloud: '点群',
-  vector: 'ベクトル',
-  text: '文',
-  image: '画像',
-  table: '表',
-  ranking: '順位 (ユーザーごとの上位のアイテム)',
-  cluster: 'グループ (行ごとに最も近いグループ)',
-}
-
 /** 列の出力の形 (結論の決め方と意思決定を使える) */
 export const COLUMN_FORMS = new Set(['class', 'value', 'distribution'])
 
