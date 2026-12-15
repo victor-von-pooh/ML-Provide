@@ -21,7 +21,7 @@ const ddim: ProcedureEntry = {
 }
 
 describe('buildInputs', () => {
-  it('名前のある行を出どころと番号にし、名前の無い行は知らせる', () => {
+  it('名前のある行を出どころと番号にし、名前の無い行は通知する', () => {
     const { inputs, problems } = buildInputs(
       [
         { id: 1, name: 'x', source: 'state', prepend: '' },
@@ -35,7 +35,7 @@ describe('buildInputs', () => {
     expect(inputs).toEqual({ x: { source: 'state' }, t: { source: 'time' } })
   })
 
-  it('先頭の番号を整数の並びにし、エラーを知らせる', () => {
+  it('先頭の番号を整数の並びにし、エラーを通知する', () => {
     expect(
       buildInputs([{ id: 4, name: 'ids', source: 'items', prepend: '2001, 5' }]).inputs,
     ).toEqual({
@@ -118,7 +118,7 @@ describe('buildProcedure', () => {
     expect(procedure).toEqual({ name: 'ddim', steps: 50, seed: 0, options: { eta: 0.5 } })
   })
 
-  it('回数と種のエラーを知らせる', () => {
+  it('回数と種のエラーを通知する', () => {
     const form = { ...EMPTY_PROCEDURE, name: 'ddim', steps: '0', seed: '1.5' }
     expect(buildProcedure(form, ddim).problems).toHaveLength(2)
   })
@@ -140,7 +140,7 @@ describe('buildProcedure', () => {
     expect(problems).toHaveLength(1)
   })
 
-  it('引用符で始まるのに JSON の文字として読めない設定の値は知らせる', () => {
+  it('引用符で始まるのに JSON の文字として読めない設定の値は通知する', () => {
     const { procedure, problems } = buildProcedure(
       {
         ...EMPTY_PROCEDURE,
@@ -156,7 +156,7 @@ describe('buildProcedure', () => {
     expect(problems[1]).toContain('eta')
   })
 
-  it('配列と辞書は JSON の決まりで入れ子の値にし、読めなければ知らせる', () => {
+  it('配列と辞書は JSON の決まりで入れ子の値にし、読めなければ通知する', () => {
     const custom = { ...ddim, name: 'lab', builtin: false, options: null }
     const { procedure, problems } = buildProcedure(
       {

@@ -4684,7 +4684,7 @@ def check_guard_kind(
     HTTPException
         数える量が結果の意思決定の型の一覧に無い場合は 400
     """
-    # 量の名前ではなく説明で知らせる (名前は画面に出さない)
+    # 量の名前ではなく説明で通知する (名前は画面に出さない)
     counted = (guard or {}).get("counted")
     counts = ml_inference.GUARD_COUNTS
     if not isinstance(counted, str) or counted in counts.get(

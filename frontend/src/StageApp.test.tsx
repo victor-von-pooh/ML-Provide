@@ -607,7 +607,7 @@ describe('StageApp', () => {
     view.rerenderWith({ project: 'bbbb' })
     view.rerenderWith({ project: 'aaaa' })
     expect(screen.getByRole('checkbox', { name: /全ての推論パッケージを出す/ })).not.toBeChecked()
-    // 選んだ問題の推論パッケージが無ければ, 無いことと出し方を知らせる
+    // 選んだ問題の推論パッケージが無ければ, 無いことと出し方を通知する
     view.rerenderWith({ project: 'cccc' })
     expect(screen.getByRole('status')).toHaveTextContent(
       /選んだ問題の推論パッケージはまだ無い。\s*ほかの問題の分は「全ての推論パッケージを出す」で出る。/,
@@ -628,7 +628,7 @@ describe('StageApp', () => {
     ).not.toBeInTheDocument()
   })
 
-  it('project を問題の設定の候補に渡し、保存先の別の問題の設定をつなぐと知らせる', async () => {
+  it('project を問題の設定の候補に渡し、保存先の別の問題の設定をつなぐと通知する', async () => {
     window.history.replaceState(null, '', '/infer/bundles/b1')
     const fetchMock = stubApi('bbbb')
     const { onProjectChange } = renderStage({ project: 'aaaa' })
@@ -643,7 +643,7 @@ describe('StageApp', () => {
     expect(onProjectChange).toHaveBeenCalledTimes(1)
   })
 
-  it('同じ識別子と、保存先の外の問題の設定をつないだときは知らせない', async () => {
+  it('同じ識別子と、保存先の外の問題の設定をつないだときは通知しない', async () => {
     for (const linkedId of ['aaaa', null]) {
       window.history.replaceState(null, '', '/infer/bundles/b1')
       stubApi(linkedId)

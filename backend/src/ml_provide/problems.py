@@ -377,7 +377,7 @@ def issues_of(
             f"{bundle_target} が違います (別の問題かもしれません)。"
         )
     # 「データに無い」の通知は列が全て分かる場合だけ (説明とレシピから
-    # 集めた列では, 自動で見つけた列を誤って無いと知らせるため)
+    # 集めた列では, 自動で見つけた列を誤って無いと通知するため)
     known, complete = training_columns(bundle)
     columns = known if complete else None
     if decision:
@@ -579,7 +579,7 @@ def ready_issues(
             )
 
     # 重みのハッシュ値 (推論パッケージが読んだ重みのハッシュ値と. どちらも小文字に
-    # し, 推論パッケージに記録が無ければ比べられないと知らせる)
+    # し, 推論パッケージに記録が無ければ比べられないと通知する)
     want = planned.get("sha256")
     records = (bundle.info.get("model") or {}).get("pretrained") or []
     have = next((r.get("sha256") for r in records
@@ -911,7 +911,7 @@ def guard_note(problem: dict[str, Any], handled: bool) -> Optional[str]:
     ないことの文を返す関数
 
     推論の段階で数えられるのは, 過去のデータをたどれる列の予測のバック
-    テストだけなので, 他の役割では確かめるのはユーザーだと知らせる
+    テストだけなので, 他の役割では確かめるのはユーザーだと通知する
 
     Parameters
     ----------

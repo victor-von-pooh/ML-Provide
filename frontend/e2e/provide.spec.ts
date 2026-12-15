@@ -1166,7 +1166,7 @@ test('拡散のモデルの実験から, データセットを使わずにノイ
   await dialog.getByLabel('eta', { exact: true }).fill('0')
   await dialog.getByLabel('出力の形 (必要です)').selectOption('vector')
   await dialog.getByLabel(/^1 件の形/).fill('16')
-  // 入力の名前が空なら送らずに知らせ, 手順の設定は既定値を見せる
+  // 入力の名前が空なら送らずに通知し, 手順の設定は既定値を見せる
   await expect(
     dialog.getByText(/^「モデルの入力ごとの出どころ」: モデルの入力の名前 \(モデルの定義/),
   ).toBeVisible()

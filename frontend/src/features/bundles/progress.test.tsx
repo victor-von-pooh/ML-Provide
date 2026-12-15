@@ -446,7 +446,7 @@ describe('段階の物が変わったときの onProgressChange', () => {
       '解約の予測 (run/1)',
       'aaaa',
     )
-    // 進みを読み直し, ML-Studio にも知らせる
+    // 進みを読み直し, ML-Studio にも通知する
     await waitFor(() => expect(A.progress.mock.calls.length).toBeGreaterThan(1))
     await calledOnce(onProgressChange)
   })

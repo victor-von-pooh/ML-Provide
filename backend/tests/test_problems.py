@@ -284,7 +284,7 @@ def test_guard_from_problem(
     assert guard["note"] == ml_inference.GUARD_UNCOUNTED
 
     # 結果の型で数えられない量 (型を変えて決め直した結果) は, 量の説明で
-    # 知らせる (名前は出さない)
+    # 通知する (名前は出さない)
     monkeypatch.setattr(
         "ml_provide.api.linked_guard",
         lambda entry: ({"name": "選ぶ数", "counted": "selected"}, None),
@@ -359,7 +359,7 @@ def test_backtest_without_guard_of_broken_problem(
     assert backtest["guard"] is None
     assert not any("ガードレール指標" in s for s in backtest["sentences"])
 
-    # 別の問題の設定に置き換わった場合は, 数えずに知らせる
+    # 別の問題の設定に置き換わった場合は, 数えずに通知する
     other = {**problem, "created_at": "2026-01-01T00:00:00+09:00"}
     ml_quest.save_problem(other, project)
     replay = client.post(replay_url)
@@ -367,7 +367,7 @@ def test_backtest_without_guard_of_broken_problem(
     assert any("上書きされているので、ガードレール指標は数えていません" in s
                for s in replay.json()["backtest"]["sentences"])
 
-    # 読めない, 消えた場合も, 数えずに知らせる
+    # 読めない, 消えた場合も, 数えずに通知する
     (project / "problem.yaml").write_text("- 壊れた", encoding="utf-8")
     replay = client.post(replay_url)
     assert replay.status_code == 200, replay.text
@@ -438,7 +438,7 @@ def test_current_from_problem(client: TestClient, tmp_path: Path) -> None:
     assert linked["decision"]["current"] == {"type": "column",
                                              "column": "sales"}
 
-    # 学習のデータに無い列の決まりは, つなぐときに知らせる
+    # 学習のデータに無い列の決まりは, つなぐときに通知する
     missing = ml_quest.answer(problem, "information.columns",
                               ["date", "shop", "sales", "planned"])
     missing = ml_quest.answer(missing, "action.current",
@@ -451,7 +451,7 @@ def test_current_from_problem(client: TestClient, tmp_path: Path) -> None:
 
 def test_baseline_needs_time() -> None:
     """
-    時刻の列の無い問題の設定の k 期前は入れずに知らせ, 選ぶと振り分けは
+    時刻の列の無い問題の設定の k 期前は入れずに通知し, 選ぶと振り分けは
     受け渡しのままにすることを確かめる関数
 
     Parameters
@@ -1000,7 +1000,7 @@ def test_columns_without_path(tmp_path: Path) -> None:
     """
     元のデータの場所の無いデータセットの推論パッケージでも, 学習のデータの列を
     説明の入力の列か, 説明とレシピから取ることを確かめる関数 (説明と
-    レシピから集めた列では, データに無い列を知らせない)
+    レシピから集めた列では, データに無い列を通知しない)
 
     Parameters
     ----------
@@ -1030,7 +1030,7 @@ def test_columns_without_path(tmp_path: Path) -> None:
     assert "path" not in bundle.dataset.info["source"]
     assert training_columns(bundle) == (["date", "shop", "sales"], True)
 
-    # 入力の列ではデータに無い列 (まとめる列と今のやり方の列) を知らせる
+    # 入力の列ではデータに無い列 (まとめる列と今のやり方の列) を通知する
     quantity = {"type": "quantity", "under_cost": 2, "over_cost": 1}
     missing = {**quantity, "current": {"type": "column", "column": "planned"}}
     issues = issues_of(bundle, "sales", missing, {"group_by": "store"})
@@ -1042,7 +1042,7 @@ def test_columns_without_path(tmp_path: Path) -> None:
     }, {"group_by": "shop"}) == []
 
     # どちらも無ければ説明とレシピから集めた列 (手順で作った列も入る).
-    # 全てとは限らないので, データに無い列は知らせない
+    # 全てとは限らないので, データに無い列は通知しない
     set_source(place, None)
     bundle = ml_inference.load_bundle(place)
     columns, complete = training_columns(bundle)

@@ -179,7 +179,7 @@ describe('需要の推論パッケージの画面', () => {
     expect(limit).toHaveAccessibleDescription(expect.stringContaining('0 以上の整数'))
     expect(limit).toHaveAttribute('aria-invalid', 'true')
     expect(screen.getByRole('button', { name: '推論する' })).toBeDisabled()
-    // 学んだ水準の外の τ (19 / 20 = 0.95) は端の水準を使うと知らせる
+    // 学んだ水準の外の τ (19 / 20 = 0.95) は端の水準を使うと通知する
     fireEvent.change(shortage, { target: { value: '19' } })
     fireEvent.change(limit, { target: { value: '0' } })
     expect(screen.getByText(/^水準 τ = 0.95/)).toBeInTheDocument()

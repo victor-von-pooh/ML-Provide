@@ -1573,7 +1573,7 @@ export function ResultPage() {
             }
           : null,
       }
-  // 結論と根拠と前提を, 印刷用の 1 枚の HTML にして新しいタブで開く (開けなければ知らせる)
+  // 結論と根拠と前提を, 印刷用の 1 枚の HTML にして新しいタブで開く (開けなければ通知する)
   const writeSheet = () => {
     const red = verdict?.level === 'bad' || brief?.verdict === 'unreliable'
     const opened = openSheet(

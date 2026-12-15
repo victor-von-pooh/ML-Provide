@@ -331,7 +331,7 @@ function CreateBundleForm({
       if (inputRows.length === 0)
         setInputRows([newInputRow('state', true), newInputRow('time', true)])
       // 候補から外れる手順と出力の形は空にする (欄の表示と送る値を食い違わせない).
-      // 入力の出どころは, 書いた名前を消さないように問題として知らせる
+      // 入力の出どころは, 書いた名前を消さないように問題として通知する
       if (procedureEntry && procedureEntry.start !== 'noise') setProcedureForm(EMPTY_PROCEDURE)
       if (form && !ARRAY_FORMS.includes(form)) setForm('')
     } else {
@@ -458,7 +458,7 @@ function CreateBundleForm({
   )
   // 畳んだ欄の名前 (見出しとエラーに添える名前を同じにする)
   const sectionOutput = noData ? '出力の形' : '役割と出力の形'
-  // 片方だけの欄と数でない値は, 送る前に知らせる (ファイルの組のデータセットは点の欄だけ)
+  // 片方だけの欄と数でない値は, 送る前に通知する (ファイルの組のデータセットは点の欄だけ)
   const problems: string[] = []
   if (itemsData) {
     if (needsPoints && (!points.trim() || notCount(points, true)))

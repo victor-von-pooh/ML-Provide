@@ -269,7 +269,7 @@ describe('1 枚に書き出す', () => {
     expect(screen.getByText('見逃しと空振りの損は 10。')).toBeInTheDocument()
   })
 
-  it('新しいタブを開けなかったら, 知らせる', async () => {
+  it('新しいタブを開けなかったら, 通知する', async () => {
     blocked = true
     renderPage()
     fireEvent.click(await screen.findByRole('button', { name: '1 枚に書き出す' }))
