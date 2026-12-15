@@ -2,7 +2,7 @@
  * 画面に出す名前 (バックエンドの `/api/names` が返す表)
  *
  * 名前は値を決めているライブラリが持つ. タスク, 指標, 役割は ML-Quest, データの種類と
- * 項目の種類, 正解の出どころ, 安全上の制約の結果は ML-EDA, 推論パッケージの出力の形と分割は ML-Inference が持つ.
+ * 項目の種類, 正解の出どころ, 安全上の制約の結果は ML-EDA, 推論パッケージの出力の形と分割と種類は ML-Inference が持つ.
  * 画面は名前の表を持たず, 起動のときに 1 回読んだ表から引く.
  * 読み込む前と, 表に無いキーは, キーをそのまま出す. 読み込めなかったときは, 画面に 1 か所だけ通知を出す.
  * 選択肢の値 (役割と出力の形) は名前と別に下の ROLE_KEYS と FORM_KEYS で持ち, 表が空でもキーのまま選べる
@@ -22,6 +22,8 @@ export interface Names {
   forms: Record<string, string>
   /** 分割の名前 (キーは評価と予測誤差の記録の split) */
   splits: Record<string, string>
+  /** 推論パッケージの種類のうち, データの種類にもタスクにも無いものの名前 (キーは推論パッケージの kind) */
+  bundle_kinds: Record<string, string>
   /** 安全上の制約の結果の名前 (キーは方策の推論の 1 回ごとの status) */
   guards: Record<string, string>
   /** 正解の出どころの名前 (キーは target.origin.type と task.yaml の出どころ) */
@@ -37,6 +39,7 @@ const EMPTY: Names = {
   roles: {},
   forms: {},
   splits: {},
+  bundle_kinds: {},
   guards: {},
   origins: {},
 }
@@ -89,6 +92,7 @@ export function setNames(next: Partial<Record<keyof Names, unknown>>): void {
     roles: isTable(next.roles) ? next.roles : {},
     forms: isTable(next.forms) ? next.forms : {},
     splits: isTable(next.splits) ? next.splits : {},
+    bundle_kinds: isTable(next.bundle_kinds) ? next.bundle_kinds : {},
     guards: isTable(next.guards) ? next.guards : {},
     origins: isTable(next.origins) ? next.origins : {},
   }
@@ -169,20 +173,12 @@ export function isTaskKind(kind: string): boolean {
 }
 
 /**
- * ML-Inference にしかない推論パッケージの種類 (データの種類でもタスクでもない) の名前
- *
- * ML-Inference が名前を返すようになるまで, このアプリが持つ
+ * 推論パッケージの種類の名前. タスクと同じ名前の種類はタスクの名前, ML-Inference にしかない種類
+ * (items, noise, ready) は ML-Inference の名前 (bundle_kinds), 他はデータの種類の名前
  */
-const BUNDLE_KINDS: Readonly<Record<string, string>> = {
-  items: 'ファイルの組',
-  noise: 'ノイズだけ',
-  ready: '既製のモデル',
-}
-
-/** 推論パッケージの種類の名前 (タスクと同じ名前の種類はタスクの名前, 他はデータの種類の名前) */
 export function kindName(kind: string): string {
   if (TASK_KINDS.has(kind)) return taskName(kind)
-  if (Object.hasOwn(BUNDLE_KINDS, kind)) return BUNDLE_KINDS[kind]!
+  if (Object.hasOwn(current.bundle_kinds, kind)) return current.bundle_kinds[kind]!
   return lookup(current.kinds, kind)
 }
 

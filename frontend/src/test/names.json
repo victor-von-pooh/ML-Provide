@@ -86,6 +86,12 @@
     "test": "テスト用",
     "unlabeled": "正解なし"
   },
+  "bundle_kinds": {
+    "items": "ファイルの組",
+    "noise": "ノイズだけ",
+    "ready": "既製のモデル",
+    "search": "似た写真の検索"
+  },
   "guards": {
     "ok": "通過",
     "clipped": "範囲内に補正",
