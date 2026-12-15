@@ -3,17 +3,22 @@
 """
 
 import json
+import shutil
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
 import ml_quest
 import pandas as pd
+import pytest
 from fastapi.testclient import TestClient
+from ml_quest import example_problem
 from ml_quest.problem import applies
 from ml_quest.questions import BY_ID
+from samples import FORECAST_SAMPLE
 from test_api import client  # noqa: F401
 from test_chains import write_data, write_part
+from test_progress import auto, save, stub_needs
 from verdict_helpers import write_evaluation
 
 from ml_provide.aheads import ahead_current, ahead_tally
@@ -791,3 +796,99 @@ def test_question_only_when_unanswered() -> None:
     )
     assert current_question(answered) is None
 
+
+
+def test_auto_linked_problem_names_rival(
+    client: TestClient, tmp_path: Path,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    自動の登録で問題につないだ推論パッケージで推論すると, 結論の型が最新の
+    答えになっても, 問題の設定で答えた比べる相手と比べていないことを理由
+    の箇条から落とさず, 問題の値も結果に入ることを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+    monkeypatch: pytest.MonkeyPatch
+        差し替え
+
+    Returns
+    ----------
+    None
+    """
+    # 3 日先を当てる段が 1 つの問題の, 学習した実験 (今のやり方は答えて
+    # いないので, 学習で今のやり方と比べなかったことの評価は無い)
+    csv = write_data(tmp_path / "data", True)
+    project = tmp_path / "rain"
+    paths = write_part(project, csv, {
+        "format_version": 1, "target": "rain", "task": "regression",
+        "steps": [
+            {"op": "lead", "horizon": 3, "time": "date", "freq": "1D"},
+            {"op": "drop_missing"},
+            {"op": "drop_columns", "columns": ["c", "label", "date"]},
+            {"op": "standardize", "columns": "auto"},
+        ],
+        "split": {"method": "random", "valid": 0.2, "seed": 0},
+    }, 2, 1)
+    write_evaluation(paths["run"], "trivial_test", [{
+        "rows": 8, "better_rows": 6, "worse_rows": 2,
+        "trivial_answer": 0.05,
+        "trivial_name": "常に平均値 (0.05) を返すモデル",
+    }])
+    (paths["run"] / "run.json").write_text("{}", encoding="utf-8")
+    made = client.post("/api/bundles/create", json={
+        "name": "雨の量", "spec": str(paths["spec"]),
+        "dataset": str(paths["dataset"]), "weights": str(paths["run"]),
+    })
+    assert made.status_code == 201, made.text
+    shutil.copytree(made.json()["path"], paths["run"] / "inference")
+    assert client.delete(f"/api/bundles/{made.json()['id']}").is_success
+    problem = example_problem(FORECAST_SAMPLE)
+    part = problem["ml"]["parts"][0]
+    part["target"]["column"] = "rain"
+    part.pop("series_by")
+    part["horizon"] = 3
+    part["baseline"] = "3 日後も前の日と同じと答える"
+    problem["information"] = {
+        "columns": ["date", "a", "b", "c", "rain", "label"],
+        "known": ["a", "b"], "unknown": ["c"],
+    }
+    save(tmp_path, "aaaaaaaaaaaa", problem, project)
+    stub_needs(monkeypatch, True, True)
+
+    # 学習・評価の次にすることから開いたときの登録で, 問題につなぐ
+    body = auto(client, "aaaaaaaaaaaa").json()
+    assert body["created"] is True
+    bundle = body["bundle"]
+    assert bundle["problem_note"] is None and bundle["problem"]
+
+    source = tmp_path / "new.csv"
+    fresh = pd.read_csv(csv)
+    fresh["c"] = fresh["c"] + 1000
+    fresh.to_csv(source, index=False)
+    response = client.post(f"/api/bundles/{bundle['id']}/predict",
+                           json={"source": str(source)})
+    assert response.status_code == 201, response.text
+    view = response.json()
+    # 推論は問題を読んでいる (問題の値と, 問題で答えた比べる相手の名前)
+    assert view["problem_info"]["id"] == "aaaaaaaaaaaa"
+    assert view["problem_info"]["baseline"] == "3 日後も前の日と同じと答える"
+    assert view["check"]["named"] == "3 日後も前の日と同じと答える"
+    # 結論の型は最新の答えで, 集計を先頭に足しても元の箇条を落とさない
+    points = view["brief"]["points"]
+    assert view["brief"].get("latest") is not None
+    assert points[0].startswith("推論した全体では、")
+    assert (
+        "比べる相手は、学習・評価の判定と同じ「常に平均値 (0.05) を返す"
+        "モデル」です。"
+    ) in points
+    assert (
+        "問題の設定で答えた比べる相手「3 日後も前の日と同じと答える」とは"
+        "比べていません。その相手とも比べるには、学習・評価の段階で「今の"
+        "やり方をデータでどう書きますか」に答えて学習し直し、推論パッケージ"
+        "を作り直してください。"
+    ) in points

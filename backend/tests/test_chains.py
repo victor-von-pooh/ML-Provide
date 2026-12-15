@@ -1637,8 +1637,11 @@ def test_chain_latest(
         f"{head}{counts['rows']} 日のうち {counts['acting']} "
         "日に傘を持っていく。"
     )
-    assert len(brief["points"]) <= 4
-    # 答え合わせの損の比べは集計を足しても落とさない
+    # 答え合わせの損の比べと, まだ分からない日の断りは, 集計を足しても
+    # 落とさない
+    assert any(
+        point.startswith("まだ分からない") for point in brief["points"]
+    )
     assert any(
         point.startswith("見逃しと空振りの損は") for point in brief["points"]
     )

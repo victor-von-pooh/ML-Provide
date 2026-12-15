@@ -2347,9 +2347,10 @@ def latest_brief(
     推論した全ての行の集計 (「14 日のうち 4 日に傘を持っていく」) は理由の
     箇条の先頭に回す. 答えが出なかった行があれば, 頭を「推論した全体では」
     でなく「答えが出た」にする (補足が「推論した 21 日 … 答えが出たのは
-    20 日」と書くので, 何の数かを合わせるため). 元の箇条 (3 つまで) は
-    落とさないので, 箇条は 4 つまでになる (答え合わせの損の比べを落とさない
-    ため). 答え合わせの文 (answer_check) はそのまま
+    20 日」と書くので, 何の数かを合わせるため). 元の箇条は全て落とさずに
+    後ろに残す (数で切ると, 答え合わせの損の比べや, 問題の設定で答えた比べる
+    相手と比べていないことの箇条が落ちるため). 答え合わせの文
+    (answer_check) はそのまま
 
     Parameters
     ----------
@@ -2377,7 +2378,7 @@ def latest_brief(
     found = {
         **brief,
         "decided": f"{latest['text']}。", "headline": latest["text"],
-        "headline_note": latest["note"], "points": points[:4],
+        "headline_note": latest["note"], "points": points,
         "latest": latest,
     }
 
