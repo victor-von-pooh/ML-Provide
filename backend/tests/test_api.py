@@ -208,6 +208,9 @@ def test_names_come_from_the_libraries(client: TestClient) -> None:
         "fallbacks": ml_inference.FALLBACK_NAMES,
         "cluster_columns": ml_inference.CLUSTER_COLUMN_NAMES,
         "cluster_statuses": ml_inference.CLUSTER_STATUS_NAMES,
+        "evaluation_titles": ml_quest.EVALUATION_TITLES,
+        "evaluation_columns": ml_quest.EVALUATION_COLUMN_NAMES,
+        "options": ml_eda.OPTION_NAMES,
     }
     # 推論パッケージの種類のうちタスクと同じ名前のものは, タスクの名前で出す
     assert {"anomaly", "uplift", "price", "demand", "group", "rank"} <= set(

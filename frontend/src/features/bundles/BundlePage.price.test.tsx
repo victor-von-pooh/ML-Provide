@@ -152,7 +152,7 @@ describe('値段の推論パッケージの画面', () => {
     // 推論の欄は表のファイルと, 割合の小数の候補と上限 (既定は推論パッケージの値). 結論の決め方と意思決定は出さない
     expect(screen.getByLabelText(/^値段を選ぶ商品の表/)).toBeVisible()
     expect(screen.getByLabelText(/^値段の候補/)).toHaveValue('-0.1, 0, 0.1, 0.2')
-    expect(screen.getByLabelText(/^変える幅の上限/)).toHaveValue(0.1)
+    expect(screen.getByLabelText(/^値段を変える幅の上限/)).toHaveValue(0.1)
     expect(screen.getByText(/^% では -10 %, 0 %, \+10 %, \+20 %/)).toBeInTheDocument()
     expect(screen.getByText(/^% では ±10 %/)).toBeInTheDocument()
     expect(screen.getByText(/上限を超える候補 \+20 % は選ばない/)).toBeInTheDocument()
@@ -169,7 +169,7 @@ describe('値段の推論パッケージの画面', () => {
       target: { value: '/data/products.csv' },
     })
     const candidates = screen.getByLabelText(/^値段の候補/)
-    const limit = screen.getByLabelText(/^変える幅の上限/)
+    const limit = screen.getByLabelText(/^値段を変える幅の上限/)
     fireEvent.change(candidates, { target: { value: '0.1, 0.2' } })
     expect(candidates).toHaveAccessibleDescription(expect.stringContaining('今の値段 (0) を含める'))
     expect(candidates).toHaveAttribute('aria-invalid', 'true')

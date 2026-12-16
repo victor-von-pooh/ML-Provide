@@ -2,8 +2,8 @@
  * 画面に出す名前 (バックエンドの `/api/names` が返す表)
  *
  * 名前は値を決めているライブラリが持つ. タスク, 指標, 役割, 学習の評価の判定, 意思決定の欄,
- * 効果の見積もりと群の安定性の設定は ML-Quest, データの種類と項目の種類, 正解の出どころ,
- * 安全上の制約の結果は ML-EDA, 推論パッケージの出力の形と分割と種類, 異常の度合いの決め方,
+ * 効果の見積もりと群の安定性の設定, 学習の評価の名前と列の名前は ML-Quest, データの種類と
+ * 項目の種類, 正解の出どころ, 安全上の制約の結果, 読み込みの設定は ML-EDA, 推論パッケージの出力の形と分割と種類, 異常の度合いの決め方,
  * 方策の外れたときの動き, 群の割り当ての表は ML-Inference, この結果の判定はこのアプリの
  * バックエンド (verdict_names.py) が持つ.
  * 画面は名前の表を持たず, 起動のときに 1 回読んだ表から引く.
@@ -61,6 +61,12 @@ export interface Names {
   cluster_columns: Record<string, string>
   /** 群の割り当ての表の状態の名前 (キーは status の列の値) */
   cluster_statuses: Record<string, string>
+  /** 学習の評価の種類の名前 (キーは分割を除いた評価の名前) */
+  evaluation_titles: Record<string, string>
+  /** 学習の評価の種類ごとの列の名前 (種類から, 列と名前の表への表) */
+  evaluation_columns: Record<string, Record<string, string>>
+  /** 読み込みの設定の名前 (キーは読み方の項目. sep, encoding など) */
+  options: Record<string, string>
 }
 
 /** 読み込む前の空の表 */
@@ -90,6 +96,9 @@ const EMPTY: Names = {
   fallbacks: {},
   cluster_columns: {},
   cluster_statuses: {},
+  evaluation_titles: {},
+  evaluation_columns: {},
+  options: {},
 }
 
 let current: Names = EMPTY
@@ -160,6 +169,11 @@ export function setNames(next: Partial<Record<keyof Names, unknown>>): void {
     fallbacks: isTable(next.fallbacks) ? next.fallbacks : {},
     cluster_columns: isTable(next.cluster_columns) ? next.cluster_columns : {},
     cluster_statuses: isTable(next.cluster_statuses) ? next.cluster_statuses : {},
+    evaluation_titles: isTable(next.evaluation_titles) ? next.evaluation_titles : {},
+    evaluation_columns: isTable(next.evaluation_columns)
+      ? (next.evaluation_columns as unknown as Record<string, Record<string, string>>)
+      : {},
+    options: isTable(next.options) ? next.options : {},
   }
   failed = false
   for (const listener of listeners) listener()
@@ -318,6 +332,31 @@ export function clusterColumnNames(): Record<string, string> {
 /** 群の割り当ての表の状態の名前の表 */
 export function clusterStatusNames(): Record<string, string> {
   return current.cluster_statuses
+}
+
+/** 学習の評価の種類の名前 (「異常スコアの分布」など. キーは分割を除いた評価の名前) */
+export function evaluationTitle(kind: string): string {
+  return lookup(current.evaluation_titles, kind)
+}
+
+/**
+ * 学習の評価の列の名前 (ML-Quest の EVALUATION_COLUMN_NAMES. 同じ列が評価で別の意味になるので
+ * 種類ごとに引く)
+ *
+ * @param kind - 評価の種類 (分割を除いた評価の名前)
+ * @param column - 列の名前
+ * @returns 列の画面の名前 (表に無い列はキーのまま)
+ */
+export function evaluationColumnName(kind: string, column: string): string {
+  const columns = Object.hasOwn(current.evaluation_columns, kind)
+    ? current.evaluation_columns[kind]
+    : undefined
+  return isTable(columns) && Object.hasOwn(columns, column) ? String(columns[column]) : column
+}
+
+/** 読み込みの設定の名前 (「区切り文字」など. キーは読み方の項目) */
+export function optionName(key: string): string {
+  return lookup(current.options, key)
 }
 
 /** 推論パッケージの種類のうち, タスクと同じ名前のもの (タスクの名前で出す) */

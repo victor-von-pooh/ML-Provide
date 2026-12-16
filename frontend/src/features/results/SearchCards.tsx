@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useApi } from '../../api/client'
 import type { Result, SearchResultInfo } from '../../api/types'
 import { Button, Card, ErrorBox, Spinner } from '../../components/common'
+import { plainDecisionFieldName } from '../../lib/labels'
 import { searchPage, type SearchQuery } from '../../lib/search'
 import { useShortPath } from '../../lib/useShortPath'
 
@@ -25,7 +26,9 @@ function SearchSummaryCard({ search }: { search: SearchResultInfo }) {
           </dd>
         </div>
         <div>
-          <dt className="text-xs text-ink-2">待ち時間の上限 (ガードレール指標)</dt>
+          <dt className="text-xs text-ink-2">
+            {plainDecisionFieldName('max_latency_ms')} (ガードレール指標)
+          </dt>
           <dd>
             {search.max_latency_ms === null
               ? '決めていない'

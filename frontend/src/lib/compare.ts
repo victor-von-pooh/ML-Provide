@@ -3,7 +3,7 @@ import { aheadWords, checkText, outcomeCounts } from './ahead'
 import { ALL_ROWS, clusterName, clusterRows, featureHeading } from './clusters'
 import { DECISION_TYPES } from './decision'
 import { formatCount, formatPercent, formatTime, formatValue } from './format'
-import { taskName } from './labels'
+import { evaluationColumnName, taskName } from './labels'
 import { partTitleOf } from './chain'
 import { readingNames, readingText, resultTime } from './names'
 
@@ -305,7 +305,7 @@ function clusterConclusion(results: Result[]): CompareSection {
         results.map((r) => show(r.summary?.skipped)),
       ),
       row(
-        'グループの数',
+        evaluationColumnName('group_stability', 'k'),
         results.map((r) => show(r.summary?.k ?? r.grouping?.k)),
       ),
     ],
@@ -502,7 +502,7 @@ function chainSections(results: Result[]): CompareSection[] {
       ),
       // 目的変数の作り方が違う結果どうしは, 損の数でなくこの差で比べる
       row(
-        '比べる相手',
+        evaluationColumnName('trivial', 'trivial_name'),
         tallies.map((tally) => baselineGap(tally?.loss, words)?.name ?? NONE),
       ),
       row(

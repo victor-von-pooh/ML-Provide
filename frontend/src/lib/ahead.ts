@@ -8,6 +8,7 @@ import type {
   Result,
 } from '../api/types'
 import { formatCount, formatNumber, formatPercent } from './format'
+import { evaluationColumnName } from './labels'
 
 // 先の日の答え合わせ (設計の「16. 先の日の答え合わせ」) の画面の文
 
@@ -76,13 +77,13 @@ export function outcomeCounts(tally: AheadTally, words: AheadWords): AheadCount[
     },
     {
       key: 'miss',
-      label: '見逃し',
+      label: evaluationColumnName('outcomes', 'miss'),
       count: outcomes.miss,
       meaning: `${verb}必要があったのに、${negative}と答えた${unit}`,
     },
     {
       key: 'false_alarm',
-      label: '空振り',
+      label: evaluationColumnName('outcomes', 'false_alarm'),
       count: outcomes.false_alarm,
       meaning: `${verb}必要が無かったのに、${verb}と答えた${unit}`,
     },

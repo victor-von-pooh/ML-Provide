@@ -18,6 +18,7 @@ import {
   stabilityMethodText,
 } from '../../lib/clusters'
 import { formatPercent, formatValue } from '../../lib/format'
+import { evaluationColumnName } from '../../lib/labels'
 
 /**
  * 群の要約の表. 群ごとの件数, 割合 (横棒), 学習のときの割合 (渡した場合), 安定性,
@@ -50,7 +51,7 @@ export function ClusterSummaryTable({
         <thead className="sticky top-0 bg-surface text-xs text-ink-3">
           <tr className="border-b border-line">
             <th scope="col" className="px-4 py-2 text-left font-normal">
-              グループ
+              {evaluationColumnName('group_summary', 'group')}
             </th>
             <th scope="col" className="px-3 py-2 text-right font-normal">
               件数
@@ -64,7 +65,7 @@ export function ClusterSummaryTable({
               </th>
             )}
             <th scope="col" className="px-3 py-2 text-right font-normal whitespace-nowrap">
-              安定性
+              {evaluationColumnName('group_summary', 'stability')}
             </th>
             {headings.map((heading) => (
               <th
@@ -241,7 +242,7 @@ export function ClusterRepresentativesTable({
         <thead className="sticky top-0 bg-surface text-xs text-ink-3">
           <tr className="border-b border-line">
             <th scope="col" className="px-4 py-2 text-left font-normal">
-              グループ
+              {evaluationColumnName('group_summary', 'group')}
             </th>
             {photoUrl && (
               <th scope="col" className="px-3 py-2 text-left font-normal">
@@ -417,7 +418,7 @@ export function ClusterFarTable({
         <thead className="sticky top-0 bg-surface text-xs text-ink-3">
           <tr className="border-b border-line">
             <th scope="col" className="px-4 py-2 text-left font-normal">
-              グループ
+              {evaluationColumnName('group_summary', 'group')}
             </th>
             <th scope="col" className="px-3 py-2 text-right font-normal whitespace-nowrap">
               遠い行

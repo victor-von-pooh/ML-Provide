@@ -14,7 +14,7 @@ import {
   triageSummary,
 } from '../../lib/anomaly'
 import { formatNumber, formatPercent, formatValue } from '../../lib/format'
-import { metricName, splitName } from '../../lib/labels'
+import { evaluationColumnName, evaluationTitle, metricName, splitName } from '../../lib/labels'
 
 /** 表の見出しの 1 つ */
 function Heading({ children, right = false }: { children: React.ReactNode; right?: boolean }) {
@@ -109,7 +109,7 @@ function DistributionCard({ summary }: { summary: AnomalySummary }) {
     ['最大', 'max'],
   ] as const
   return (
-    <Card title="異常スコアの分布">
+    <Card title={evaluationTitle('anomaly_scores')}>
       <div className="relative overflow-x-auto">
         <table className="w-full text-sm">
           <caption className="sr-only">
@@ -180,8 +180,10 @@ function TopRowsCard({ summary }: { summary: AnomalySummary }) {
                 <Heading right>順位</Heading>
                 <Heading right>行</Heading>
                 <Heading>{summary.id ?? '行の id'}</Heading>
-                <Heading right>異常スコア</Heading>
-                <Heading>最も外れた列 (異常スコアのうちの割合)</Heading>
+                <Heading right>{evaluationColumnName('anomaly_top', 'score')}</Heading>
+                <Heading>
+                  {evaluationColumnName('anomaly_top', 'column')} (異常スコアのうちの割合)
+                </Heading>
               </tr>
             </thead>
             <tbody>
@@ -306,8 +308,8 @@ function ReviewCard({ result }: { result: Result }) {
                         <Heading right>順位</Heading>
                         <Heading right>行</Heading>
                         <Heading>{queue.data?.id ?? '行の id'}</Heading>
-                        <Heading right>異常スコア</Heading>
-                        <Heading>最も外れた列</Heading>
+                        <Heading right>{evaluationColumnName('anomaly_top', 'score')}</Heading>
+                        <Heading>{evaluationColumnName('anomaly_top', 'column')}</Heading>
                         <Heading>今の判断</Heading>
                         <th scope="col" className="px-3 py-2 font-normal">
                           <span className="sr-only">判断を付ける</span>

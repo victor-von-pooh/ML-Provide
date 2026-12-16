@@ -1,5 +1,10 @@
 import type { Decision } from '../api/types'
-import { decisionFieldName, decisionOptionName, plainDecisionFieldName } from './labels'
+import {
+  decisionFieldName,
+  decisionOptionName,
+  evaluationColumnName,
+  plainDecisionFieldName,
+} from './labels'
 
 /** 選んで書く欄の選択肢 (値と, 名前と説明をつないだ文) */
 export interface Choice {
@@ -19,16 +24,20 @@ export interface DecisionField {
  * 名前の後ろに括弧で説明を添えた文 (説明が無ければ名前だけ) を label に持たせる
  *
  * 名前は ML-Quest の表を /api/names から読むので, 読んだ後の名前を使うように, 文は引くたびに作る
- * (label は getter. スプレッドで写すと, その時の値で止まるので写さない)
+ * (label は getter. スプレッドで写すと, その時の値で止まるので写さない). 説明も表の名前を使う
+ * ときは, 引くたびに作る関数で渡す
  */
 function noted<T extends object>(
   base: T,
   name: () => string,
-  note?: string,
+  note?: string | (() => string),
 ): T & { label: string } {
   return Object.defineProperty(base, 'label', {
     enumerable: true,
-    get: () => (note ? `${name()} (${note})` : name()),
+    get: () => {
+      const text = typeof note === 'function' ? note() : note
+      return text ? `${name()} (${text})` : name()
+    },
   }) as T & { label: string }
 }
 
@@ -37,14 +46,14 @@ function noted<T extends object>(
  *
  * @param type - 意思決定の型
  * @param key - 欄 (意思決定の項目)
- * @param note - 名前の後ろに添える説明
+ * @param note - 名前の後ろに添える説明 (表の名前を使う説明は, 引くたびに作る関数)
  * @param rest - 省けるかと選択肢
  * @returns 意思決定の欄
  */
 function decisionField(
   type: string,
   key: string,
-  note?: string,
+  note?: string | (() => string),
   rest: Pick<DecisionField, 'optional' | 'choices'> = {},
 ): DecisionField {
   return noted({ key, ...rest }, () => decisionFieldName(type, key), note)
@@ -108,7 +117,9 @@ export const DECISION_TYPES: Record<Decision['type'], { label: string; fields: D
       label: '振り分ける (当たりと見たものだけ行動する。再検査、傘を持つ)',
       fields: [
         decisionField('triage', 'miss_cost'),
-        decisionField('triage', 'false_alarm_cost', '空振り'),
+        decisionField('triage', 'false_alarm_cost', () =>
+          evaluationColumnName('outcomes', 'false_alarm'),
+        ),
         decisionField('triage', 'capacity', '人手', { optional: true }),
         {
           key: 'current',
@@ -217,7 +228,8 @@ export function fromDecisionForm(
   const problems: string[] = []
   const decision: Decision = { type: form.type }
   if (form.type !== 'quantity') {
-    if (!classes.includes(form.positive)) problems.push('当たりのクラスを選ぶ。')
+    if (!classes.includes(form.positive))
+      problems.push(`${decisionFieldName(form.type, 'positive')}を選ぶ。`)
     decision.positive = form.positive
   }
   const uplift = isUplift(form)

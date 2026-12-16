@@ -6,6 +6,7 @@ import {
   baselineText,
   visibleFields,
 } from '../../lib/decision'
+import { decisionFieldName } from '../../lib/labels'
 
 const field = 'h-8 rounded-lg border border-line bg-surface px-2 text-sm'
 
@@ -72,7 +73,7 @@ export function DecisionEditor({
                 htmlFor={`${idBase}-positive`}
                 className="mb-1 block text-xs font-medium text-ink-2"
               >
-                当たりのクラス (行動の対象)
+                {decisionFieldName(form.type, 'positive')} (行動の対象)
               </label>
               <select
                 id={`${idBase}-positive`}

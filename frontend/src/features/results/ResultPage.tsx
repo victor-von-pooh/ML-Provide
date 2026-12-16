@@ -24,6 +24,7 @@ import { cautionText } from '../../lib/brief'
 import { formatNumber, formatPercent, formatTime, formatValue, joinWords } from '../../lib/format'
 import {
   clusterStatusNames,
+  evaluationColumnName,
   formName,
   levelBadge,
   reasonsHeading,
@@ -1340,7 +1341,7 @@ export function ResultPage() {
         <StatTile label="並べた件数" value={withUnit(summary.k ?? data.ranking?.k, '件')} />
       ) : grouped ? (
         <StatTile
-          label="グループの数"
+          label={evaluationColumnName('group_stability', 'k')}
           value={withUnit(summary.k ?? data.grouping?.k, '個')}
           hint={summary.far ? `中心から遠い行 ${summary.far.rows.toLocaleString()} 行` : undefined}
         />
