@@ -42,6 +42,7 @@ from ml_provide.api import (
 from ml_provide.bundle_kinds import column_bundle, readable_bundle
 from ml_provide.cache import open_bundle, remember_warnings
 from ml_provide.experiments import origin_ids
+from ml_provide.licenses import bundle_licenses
 from ml_provide.part_names import part_title
 from ml_provide.problem_files import READ_ERRORS, SHAPE_ERRORS, problem_info
 from ml_provide.progress import (
@@ -906,6 +907,7 @@ def predict_chain(
         ranked={}, ranking=None, ids=None, warned=warned,
         extra={
             "chain": meta, "ahead": rule,
+            "licenses": bundle_licenses(bundle for _, bundle in bundles),
             "problem_terms": final_terms(problem, chain),
             "problem_info": problem_info(problem, problem_id),
             # 結論の型は問題の全体で決める (段のコピーでなく)

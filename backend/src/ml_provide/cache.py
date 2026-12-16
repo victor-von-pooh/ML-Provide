@@ -14,6 +14,7 @@ from typing import Any, Optional
 import ml_inference
 
 from ml_provide.bundle_kinds import readable_bundle
+from ml_provide.licenses import named_licenses
 
 # 組み立てたモデルをキャッシュする推論パッケージの数を変える環境変数
 MODEL_CACHE_ENV = "ML_PROVIDE_MODEL_CACHE"
@@ -292,6 +293,10 @@ def describe(path: str) -> tuple[dict[str, Any], bool]:
         if known[0] == bundle_stamp(path, weights):
             description = {**description, "pretrained_warnings": known[1]}
     description = with_cached_weights(description)
+    # (既製の重みのライセンスに分類の名前を足す)
+    description = {
+        **description, "licenses": named_licenses(description.get("licenses"))
+    }
 
     return description, loaded
 

@@ -56,7 +56,7 @@ import {
   rankRowColumns,
   SEARCH_UNSUPPORTED,
 } from '../../lib/ranking'
-import { READY_UNSUPPORTED } from '../../lib/ready'
+import { licenseView, READY_UNSUPPORTED } from '../../lib/ready'
 import { anomalySummary, triageSummary } from '../../lib/anomaly'
 import { resultK, treatSummary, upliftSummary } from '../../lib/uplift'
 import { priceDecisionSummary, priceSummary } from '../../lib/price'
@@ -65,6 +65,7 @@ import { groupColumns } from '../../lib/remeasure'
 import { rowReasonable } from '../../lib/rowReason'
 import { fromForm, toForm, type RulesForm } from '../../lib/rules'
 import { OutputNotices } from '../bundles/OutputView'
+import { WeightLicenses } from '../bundles/WeightLicenses'
 import { InputNotices } from './InputNotices'
 import { ChainCard } from '../chains/ChainCard'
 import { AheadCheck } from './AheadCheck'
@@ -1409,6 +1410,7 @@ export function ResultPage() {
         {remove.error && <ErrorBox error={remove.error} />}
         <div className="flex flex-col gap-4">
           <OutputNotices target={data.target_info} warnings={data.pretrained_warnings} />
+          <WeightLicenses licenses={data.licenses} />
           {inputNotices}
           <HeldConclusion verdict={verdict} onShow={() => setShown(true)} />
         </div>
@@ -1611,6 +1613,8 @@ export function ResultPage() {
         reasonsNote: triedReasonsNote(tried !== null, replacedFirst, true, null, reasons[0]),
         premise: premise.tiles ?? [],
         triedPremise: tried ? premiseTiles(tried.decision, data.problem_terms) : null,
+        // 既製の重みのライセンスとクレジット (結論を渡された人が, 使ってよいかを決められるように)
+        licenses: (data.licenses ?? []).map(licenseView),
       }),
     )
     setSheetBlocked(!opened)
@@ -1665,6 +1669,7 @@ export function ResultPage() {
           たたむ (ML-Studio の R32. 何を決めたかを先に読み, 細かい数字と道具は要るときに開く) */}
       <div className="flex min-w-0 flex-col gap-4">
         <OutputNotices target={data.target_info} warnings={data.pretrained_warnings} />
+        <WeightLicenses licenses={data.licenses} />
         <InputNotices {...noticeProps} part="top" />
         {/* 段をつないだ結果の失敗の結論は, 「最終の答え」より上に出す (当てにならない答えを先に読ませないため) */}
         {weak && chain && conclusionBlock}

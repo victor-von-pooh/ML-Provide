@@ -6,7 +6,13 @@ import { useApi } from '../../api/client'
 import type { Bundle } from '../../api/types'
 import { Button, Dialog, ErrorBox, FieldError, Spinner } from '../../components/common'
 import { describedBy } from '../../components/common-utils'
-import { classesText, licenseAlert, preprocessText, sha256Problem } from '../../lib/ready'
+import {
+  classesText,
+  commercialNote,
+  licenseAlert,
+  preprocessText,
+  sha256Problem,
+} from '../../lib/ready'
 import { useDebounced } from '../../lib/useDebounced'
 
 /** 初めに入れておく実例 (torchvision の ImageNet で学習した ResNet18) */
@@ -164,7 +170,12 @@ export function ReadyBundleDialog({
                 {alert ? (
                   <ErrorBox error={alert} />
                 ) : (
-                  <span className="text-xs">{shown.license.license ?? '-'}</span>
+                  <>
+                    <span className="text-xs">{shown.license.license ?? '-'}</span>
+                    {commercialNote(shown.license) && (
+                      <p className="text-xs text-ink-3">{commercialNote(shown.license)}</p>
+                    )}
+                  </>
                 )}
               </dd>
             </dl>

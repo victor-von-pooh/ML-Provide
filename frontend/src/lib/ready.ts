@@ -1,5 +1,5 @@
 import { classList } from './headings'
-import type { ReadyLicense, ReadyPreprocess } from '../api/types'
+import type { ReadyLicense, ReadyPreprocess, WeightLicense } from '../api/types'
 
 /** 種類の名前を並べて見せる数 (ImageNet の 1000 などを全ては出さない) */
 export const CLASS_PREVIEW = 10
@@ -35,6 +35,66 @@ export function licenseAlert(license: ReadyLicense | null | undefined): string |
   // 文末の「。」を外してから括弧を付け, 最後に「。」で閉じる
   const message = (license.message ?? 'ライセンスを確認してください').replace(/。$/, '')
   return license.source ? `${message} (情報: ${license.source})。` : `${message}。`
+}
+
+/** 使う人が書いたライセンスで分類した重み (basis が user) の断り (分類に依らず出す) */
+export const USER_BASIS_NOTE =
+  'この分類は使う人が書いたライセンスによるもので、配布元の記載とは照合していません。'
+
+/**
+ * 「商用で使える」と出すときの断り (何に基づく判断か). 商用で使えるもの以外は null.
+ * ライセンスの文が正しいかまでは確認していないことを, 結論を使う人に伝える
+ */
+export function commercialNote(
+  license: Pick<ReadyLicense, 'status' | 'basis'> | null | undefined,
+): string | null {
+  if (license?.status !== 'commercial') return null
+  return license.basis === 'user'
+    ? USER_BASIS_NOTE
+    : '商用で使えるかは、配布元に書かれたライセンスから判断しました。書かれたライセンスが正しいかまでは確認していません。'
+}
+
+/** 既製の重み 1 つのライセンスの表示 (見出しの 1 文と, 続ける文) */
+export interface LicenseView {
+  title: string
+  lines: string[]
+  /** 注意として出すか (商用で使えると分かったもの以外, この重みを元に学習したもの, 使う人が書いたライセンスのもの) */
+  warn: boolean
+}
+
+/**
+ * 既製の重み 1 つのライセンスを, 画面と「1 枚に書き出す」に出す文にする.
+ * 分からない理由と確認の手順は ML-ModelControl の文をそのまま出す
+ */
+export function licenseView(entry: WeightLicense): LicenseView {
+  const title = `${entry.name}: ライセンス ${entry.license ?? '不明'} (${entry.status_name})。`
+  const lines: string[] = []
+  if (entry.status === 'unknown') {
+    if (entry.reason) lines.push(`分からない理由: ${entry.reason}。`)
+    if (entry.steps) lines.push(`確認する手順: ${entry.steps}`)
+    lines.push('商用で使えると確認できるまでは、この結論を商用の判断に使わないでください。')
+  } else if (entry.status === 'noncommercial') {
+    lines.push('商用の製品には使わず、研究や評価だけに使ってください。')
+  }
+  if (entry.basis === 'user' && entry.status !== 'commercial') {
+    lines.push(USER_BASIS_NOTE)
+  } else if (entry.status === 'commercial') {
+    const note = commercialNote(entry)
+    if (note) lines.push(note)
+  }
+  if (entry.trained) {
+    lines.push(
+      'この推論パッケージの重みは、この重みを元に学習したものです。学習した重みにも元の重みのライセンスが及ぶので、元の重みのライセンスも確認してください。',
+    )
+  }
+  if (entry.url) lines.push(`配布元のページ: ${entry.url}`)
+  if (entry.attribution) lines.push(`表示の義務: ${entry.attribution}`)
+  if (entry.credit) lines.push(`クレジット: ${entry.credit}`)
+  return {
+    title,
+    lines,
+    warn: entry.status !== 'commercial' || entry.trained || entry.basis === 'user',
+  }
 }
 
 /** 重みのハッシュ値の欄のエラー (空は決めない) */

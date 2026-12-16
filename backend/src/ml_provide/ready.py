@@ -57,8 +57,8 @@ class FetchError(Exception):
 
 # 画面に返すライセンスの項目 (ML-Inference が ready.license に写すもの)
 LICENSE_KEYS = (
-    "license", "status", "redistributable", "gated", "alert", "message",
-    "source", "url"
+    "license", "status", "unknown_reason", "basis", "redistributable",
+    "gated", "alert", "message", "source", "url", "attribution", "credit"
 )
 
 
@@ -155,6 +155,10 @@ def license_view(info: Optional[dict[str, Any]]) -> dict[str, Any]:
             "確認してください。",
             "source": "読み取り不可",
             "url": None,
+            "unknown_reason": "not_read",
+            "basis": "source",
+            "attribution": None,
+            "credit": None,
         }
         return view
     view = {key: info.get(key) for key in LICENSE_KEYS}

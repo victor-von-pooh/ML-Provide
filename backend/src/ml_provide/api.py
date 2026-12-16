@@ -57,6 +57,7 @@ from ml_provide.chosen_rows import (
     title_column,
     title_text,
 )
+from ml_provide.licenses import bundle_licenses
 from ml_provide.member_ids import restore_ids
 from ml_provide.previews import PREVIEW_LIMIT, array_preview, dtype_problem
 from ml_provide.problem_files import (
@@ -2020,6 +2021,11 @@ def save_result(
             ml_inference.target_of(bundle)
         ),
         pretrained_warnings=warned,
+        # (既製の重みのライセンス. 段をつないだ結果は extra で全ての段の重み)
+        licenses=(
+            extra.pop("licenses") if "licenses" in extra
+            else bundle_licenses([bundle])
+        ),
         table_columns=table_columns(bundle),
         ranking=ranking,
         ids=ids,
@@ -3218,6 +3224,7 @@ def result_view(
         "column_output": is_column(meta),
         "target_info": meta.get("target_info"),
         "pretrained_warnings": meta.get("pretrained_warnings") or [],
+        "licenses": meta.get("licenses") or [],
         "unused_columns": meta.get("unused_columns"),
         "input_columns": meta.get("input_columns"),
         "unused_checked": bool(meta.get("unused_checked")),
