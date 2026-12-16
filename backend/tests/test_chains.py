@@ -1521,7 +1521,7 @@ def test_chain_answer_check(
     assert "要る" not in view["brief"]["reason"]
     assert view["check"] is not None
 
-    # 結論の判定の写しを result.yaml に残す (学習・評価の段階が読む)
+    # result.yaml に残した結論の判定の写し (学習・評価の段階が読む)
     stored = saved_verdict(tmp_path, view["id"])
     assert stored == {
         "level": view["brief"]["level"], "verdict": "unknown",
@@ -1532,7 +1532,7 @@ def test_chain_answer_check(
         ),
         "reason": view["brief"]["reason"],
     }
-    # (画面と API は写しを読まず, 読むたびに決める)
+    # (画面と API が読まない写し)
     assert "chain_verdict" not in view
 
     # 要約の決めたことは最後の段のクラスの内訳でなく, 結果の画面の結論と
@@ -1593,11 +1593,11 @@ def test_chain_answer_check(
     assert again.json()["brief"]["decided"] == (
         f"{counts['rows']} 日のうち 0 日に傘を持っていく。"
     )
-    # 決め直すと, 写した判定も数え直した判定にする
+    # 決め直した後の写しも, 数え直した判定
     assert saved_verdict(tmp_path, view["id"])["reason"] == (
         again.json()["brief"]["reason"]
     )
-    # 結論の決め方を出し直しても写す. 写しの無い前の結果も読める
+    # 写しの無い前の結果の読み込みと, 結論の決め方の出し直しでの写し
     place = tmp_path / "home" / "results" / view["id"]
     meta = yaml.safe_load((place / "result.yaml").read_text(encoding="utf-8"))
     meta.pop("chain_verdict")

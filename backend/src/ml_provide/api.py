@@ -2064,7 +2064,8 @@ def save_result(
         if not kept:
             with RESULT_LOCK:
                 conclude_into(
-                    place, read_meta(place), meta.get("rules") or {}
+                    place, read_meta(place), meta.get("rules") or {},
+                    get_store(request),
                 )
     except Exception as error:
         shutil.rmtree(place, ignore_errors=True)
@@ -2599,7 +2600,8 @@ def table_columns(bundle: Any) -> Optional[list[dict[str, Any]]]:
 
 
 def conclude_into(
-    place: Path, meta: dict[str, Any], rules: dict[str, Any]
+    place: Path, meta: dict[str, Any], rules: dict[str, Any],
+    store: Optional[Store] = None
 ) -> None:
     """
     保存した予測から結論を出し直し, 結果を書き換える関数
@@ -2612,6 +2614,9 @@ def conclude_into(
         result.yaml の中身
     rules: dict[str, Any]
         結論の決め方
+    store: Optional[Store] = None
+        登録の保存場所 (段をつないだ結果の判定の写しで, 元の実験をたどる.
+        省くと, 推論したときの推論パッケージの場所だけでたどる)
 
     Returns
     ----------
@@ -2641,8 +2646,8 @@ def conclude_into(
     # 保留の行は決め方で変わるので, 数えていた確認も数え直す
     meta = rechecked(meta, conclusion["frame"])
     meta = with_tally(meta, conclusion["frame"])
-    # 段をつないだ結果は, 数え直した結論の判定を写す
-    meta = with_chain_verdict(meta)
+    # 段をつないだ結果の, 数え直した結論の判定の写し
+    meta = with_chain_verdict(meta, store)
 
     # 隣に書いてから置き換え (読んでいる途中で壊れた表を見せないように)
     temporary = place / f".writing-{uuid.uuid4().hex[:8]}"
@@ -2853,14 +2858,23 @@ def with_tally(meta: dict[str, Any], frame: pd.DataFrame) -> dict[str, Any]:
     return meta
 
 
-def with_chain_verdict(meta: dict[str, Any]) -> dict[str, Any]:
+def with_chain_verdict(
+    meta: dict[str, Any], store: Optional[Store] = None
+) -> dict[str, Any]:
     """
     段をつないだ結果の中身に, 結論の判定の写し (chain_verdict) を入れる関数
+
+    元の実験は, 結果の画面と同じく登録 (copied_from, made_from) からも
+    たどる (学習の結果から作った推論パッケージなどで, 画面と食い違わない
+    ため)
 
     Parameters
     ----------
     meta: dict[str, Any]
         result.yaml の中身 (予測の表 frame を持っていてもよい)
+    store: Optional[Store] = None
+        登録の保存場所 (省くと, 推論したときの推論パッケージの場所だけで
+        たどる)
 
     Returns
     ----------
@@ -2874,7 +2888,7 @@ def with_chain_verdict(meta: dict[str, Any]) -> dict[str, Any]:
         key: value for key, value in meta.items()
         if key not in ("frame", "chain_verdict")
     }
-    verdict, _ = result_origin(plain, None)
+    verdict, _ = result_origin(plain, store)
     found = chain_verdict(plain, verdict)
     meta = {k: v for k, v in meta.items() if k != "chain_verdict"}
     if found is not None:
@@ -2966,7 +2980,7 @@ def trial_actions(
 
 def decide_into(
     place: Path, meta: dict[str, Any], bundle: ml_inference.Bundle,
-    decision: Optional[dict[str, Any]]
+    decision: Optional[dict[str, Any]], store: Optional[Store] = None
 ) -> None:
     """
     保存した予測から意思決定をし直し, 結果を書き換える関数
@@ -2981,6 +2995,9 @@ def decide_into(
         結果の推論パッケージ (予測誤差を使う)
     decision: Optional[dict[str, Any]]
         意思決定の決め方 (None で意思決定を外す)
+    store: Optional[Store] = None
+        登録の保存場所 (段をつないだ結果の判定の写しで, 元の実験をたどる.
+        省くと, 推論したときの推論パッケージの場所だけでたどる)
 
     Returns
     ----------
@@ -3004,7 +3021,9 @@ def decide_into(
     else:
         meta["decision"] = None
     # 行動が変わるので, 正解の列と比べた行動の数も数え直す
-    meta = with_chain_verdict(with_tally(rechecked(meta, frame), frame))
+    meta = with_chain_verdict(
+        with_tally(rechecked(meta, frame), frame), store
+    )
     temporary = place / f".writing-{uuid.uuid4().hex[:8]}"
     try:
         ml_inference.write_result({**meta, "frame": frame}, temporary)
@@ -4444,7 +4463,9 @@ def conclude_again(
         rules.pop("threshold", None)
     with RESULT_LOCK:
         try:
-            conclude_into(place, read_meta(place), rules)
+            conclude_into(
+                place, read_meta(place), rules, get_store(request)
+            )
         except ValueError as error:
             raise user_error(error) from error
     view = result_view(result_id, place, store=get_store(request))
@@ -4655,7 +4676,10 @@ def decide_again(
     bundle = result_bundle(request, read_meta(place))
     with RESULT_LOCK:
         try:
-            decide_into(place, read_meta(place), bundle, body.decision)
+            decide_into(
+                place, read_meta(place), bundle, body.decision,
+                get_store(request),
+            )
         except ValueError as error:
             raise user_error(error) from error
     view = result_view(result_id, place, store=get_store(request))
