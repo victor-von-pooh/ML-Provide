@@ -101,6 +101,7 @@ from ml_provide.splits import (
     split_source,
 )
 from ml_provide.store import Store
+from ml_provide.unexpected import mark_user_code, message_of
 from ml_provide.units import unit_hint
 from ml_provide.verdict_names import (
     REASON_HEADINGS,
@@ -340,8 +341,10 @@ def user_error(error: Exception) -> HTTPException:
     """
     # SpecError などのエラーメッセージをそのまま (登録されていない部品は起動の
     # 設定の案内付き)
+    # 推論パッケージのモデルと手順はユーザーのコードなので, 想定外の例外でも
+    # 種類と文をそのまま出す (ML-Studio の DESIGN の「想定外のエラー」)
     message = unit_hint(error) or str(error) or type(error).__name__
-    exception = HTTPException(400, message)
+    exception = mark_user_code(HTTPException(400, message))
 
     return exception
 
@@ -389,7 +392,7 @@ def bundle_error(path: str, error: Exception) -> HTTPException:
     if message is None:
         exception = user_error(error)
         return exception
-    exception = HTTPException(400, message)
+    exception = mark_user_code(HTTPException(400, message))
 
     return exception
 
@@ -1029,9 +1032,10 @@ def add_samples(request: Request) -> list[dict[str, Any]]:
         try:
             samples = write_samples(store.home / "samples")
         except Exception as error:
-            raise HTTPException(
-                500, f"見本を作れませんでした: {inner(error)}。"
-            ) from error
+            raise HTTPException(500, message_of(
+                error, "見本の作成に失敗しました",
+                f"見本を作れませんでした: {inner(error)}。"
+            )) from error
         # 同じ場所か同じ名前の見本の登録は, 登録し直さない (保存場所を移した
         # 場合も重ねない)
         entries = store.read()
@@ -1328,9 +1332,10 @@ def rank_table(
                 dtype=str, keep_default_na=False, na_values=[""]
             )
     except Exception as error:
-        raise HTTPException(
-            400, f"{what}のファイル {path.name} を読めません: {inner(error)}。"
-        ) from error
+        raise HTTPException(400, message_of(
+            error, f"{what}のファイル {path.name} の読み込みに失敗しました",
+            f"{what}のファイル {path.name} を読めません: {inner(error)}。"
+        )) from error
     if most is not None and len(frame) > most:
         raise HTTPException(
             400, f"{what}は {most:,} 行までです (今は {len(frame):,} 行)。"
@@ -4251,7 +4256,12 @@ def get_artifact(
         try:
             array = np.load(path, mmap_mode="r", allow_pickle=False)
         except (OSError, ValueError) as error:
-            raise HTTPException(400, f"配列を読めません: {inner(error)}。") from error
+            # numpy の英語の文は出さず, 考えられる理由を挙げる
+            raise HTTPException(
+                400, "配列を読めません。.npy のファイルが壊れているか、"
+                "オブジェクトの配列 (pickle を使う配列) の可能性があります。"
+                ".npy を落として中身を確認してください。"
+            ) from error
         problem = dtype_problem(array)
         if problem is not None:
             raise HTTPException(400, problem)

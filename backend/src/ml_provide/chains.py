@@ -59,6 +59,7 @@ from ml_provide.result_names import part_experiment, trained_of
 from ml_provide.sentences import inner
 from ml_provide.store import Store
 from ml_provide.terms import terms_of
+from ml_provide.unexpected import mark_user_code
 
 router = APIRouter()
 LOGGER = logging.getLogger(__name__)
@@ -534,9 +535,9 @@ def part_bundles(
         try:
             bundle = open_bundle(str(entry["path"]))
         except Exception as error:
-            raise HTTPException(
+            raise mark_user_code(HTTPException(
                 400, f"{title}の推論パッケージを読めません: {inner(error)}。"
-            ) from error
+            )) from error
         if not column_bundle(bundle):
             raise HTTPException(
                 400, f"{title}には、表の列を予測する推論パッケージを"
