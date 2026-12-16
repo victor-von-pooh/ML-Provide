@@ -3,7 +3,7 @@
  *
  * 名前は値を決めているライブラリが持つ. タスク, 指標, 役割, 学習の評価の判定, 意思決定の欄と型,
  * 効果の見積もりと群の安定性の設定, 学習の評価の名前と列の名前は ML-Quest, データの種類と
- * 項目の種類, 正解の出どころ, 安全上の制約の結果, 読み込みの設定は ML-EDA, 推論パッケージの出力の形と分割と種類, 異常の度合いの決め方,
+ * 項目の種類, 正解の出どころ, 安全上の制約の結果, 読み込みの設定, 前処理の引数は ML-EDA, 推論パッケージの出力の形と分割と種類, 異常の度合いの決め方,
  * 方策の外れたときの動き, 群の割り当ての表は ML-Inference, この結果の判定はこのアプリの
  * バックエンド (verdict_names.py) が持つ.
  * 画面は名前の表を持たず, 起動のときに 1 回読んだ表から引く.
@@ -69,6 +69,8 @@ export interface Names {
   evaluation_columns: Record<string, Record<string, string>>
   /** 読み込みの設定の名前 (キーは読み方の項目. sep, encoding など) */
   options: Record<string, string>
+  /** 前処理の引数の名前 (キーは ML-EDA の前処理の引数. horizon など) */
+  params: Record<string, string>
 }
 
 /** 読み込む前の空の表 */
@@ -102,6 +104,7 @@ const EMPTY: Names = {
   evaluation_titles: {},
   evaluation_columns: {},
   options: {},
+  params: {},
 }
 
 let current: Names = EMPTY
@@ -178,6 +181,7 @@ export function setNames(next: Partial<Record<keyof Names, unknown>>): void {
       ? (next.evaluation_columns as unknown as Record<string, Record<string, string>>)
       : {},
     options: isTable(next.options) ? next.options : {},
+    params: isTable(next.params) ? next.params : {},
   }
   failed = false
   for (const listener of listeners) listener()
@@ -366,6 +370,11 @@ export function evaluationColumnName(kind: string, column: string): string {
 /** 読み込みの設定の名前 (「区切り文字」など. キーは読み方の項目) */
 export function optionName(key: string): string {
   return lookup(current.options, key)
+}
+
+/** 前処理の引数の名前 (「何期先」など. キーは ML-EDA の前処理の引数) */
+export function paramName(key: string): string {
+  return lookup(current.params, key)
 }
 
 /** 推論パッケージの種類のうち, タスクと同じ名前のもの (タスクの名前で出す) */

@@ -324,6 +324,12 @@ describe('グループ分けの結果の画面', () => {
     const stability = screen.getByRole('table', {
       name: '学習のグループの安定性 (モデル、比べる相手、差)',
     })
+    // 比べる相手の見出しは, 比べる相手との比較の評価の列の名前 (ML-Quest の trivial_name)
+    expect(
+      within(stability)
+        .getAllByRole('columnheader')
+        .map((cell) => cell.textContent),
+    ).toEqual(['指標', 'モデル', '比べる相手', '差 (モデル − 比べる相手)'])
     const ari = within(stability).getAllByRole('row')[1]
     expect(ari).toHaveTextContent('調整ランド指数 (ARI) の平均')
     expect(ari).toHaveTextContent('0.970')

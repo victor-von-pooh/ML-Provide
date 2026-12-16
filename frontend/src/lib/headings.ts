@@ -2,17 +2,19 @@ import type { Result } from '../api/types'
 import { laterText } from './ahead'
 import { partHeading } from './chain'
 import { actionCellText, labelText } from './conclusion'
-import { getNames, metricName, splitName, taskName } from './labels'
+import { getNames, metricName, paramName, splitName, taskName } from './labels'
 
 // 画面に出す日本語の名前 (設計の「画面に出す名前」). 変えるのは画面の表示だけで, 列のキー, CSV の列名,
 // API の値は変えない
 
-/** 予測と判断の表で, アプリが足した列の見出し */
+/**
+ * 予測と判断の表で, アプリが足した列の見出し. 何期先の列 (step) の見出しは, ML-EDA の前処理の
+ * 引数 horizon の名前を predictionHeadings で `/api/names` から引く
+ */
 const PREDICTION_HEADINGS: Record<string, string> = {
   index: '#',
   status: '状態',
   reason: '理由',
-  step: '何期先',
   prediction: '予測',
   confidence: '信頼度',
   decision: '判断',
@@ -74,6 +76,7 @@ export function predictionHeadings(options: {
     ...(options.image ? IMAGE_HEADINGS : {}),
     ...(options.text ? TEXT_HEADINGS : {}),
     ...PREDICTION_HEADINGS,
+    step: paramName('horizon'),
     ...(options.uplift ? UPLIFT_HEADINGS : {}),
     // 量を決める意思決定の行動の列は, 足す量の数
     ...(options.decisionType === 'quantity' ? { action: '足す量' } : {}),
