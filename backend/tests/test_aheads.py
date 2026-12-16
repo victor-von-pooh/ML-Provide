@@ -9,7 +9,7 @@ from ml_provide.aheads import (
     freq_name,
     with_actual,
 )
-from ml_provide.briefs import brief_of
+from ml_provide.briefs import aligned_brief, brief_of
 from ml_provide.chains import answers_of
 from ml_provide.latest import basis_text
 
@@ -282,7 +282,7 @@ def test_states_cannot_align() -> None:
 def test_tally_and_brief() -> None:
     """
     振り分けの行動を当たり, 見逃し, 空振り, 見送りに分けて損を数え, 比べ
-    た数が少なければ, まだ判断できませんとすることを確かめる関数
+    た数が少なければ, 差がはっきりしないとすることを確かめる関数
 
     Returns
     ----------
@@ -301,20 +301,26 @@ def test_tally_and_brief() -> None:
     }
     assert check is not None and check["rows"] == 3
 
-    # 3 日では少ないので, まだ判断できません
+    # 3 日では偶然の範囲の差なので, 差があるとは言えない (日数の下限は
+    # 置かず, 損の差の検定で決める)
     brief = brief_of({**TRIAGE, "ahead_tally": tally, "check": check})
     assert brief is not None
-    assert brief["verdict"] == "unknown"
+    assert (brief["verdict"], brief["check_level"]) == ("unknown", "unclear")
     assert brief["reason"] == (
-        "確認できない。答え合わせできた 3 日で損を数えると、この答えは 6、"
-        "常に傘を持っていく場合は 1 で、答えの方が損が大きいです。ただし、"
-        "答え合わせできた日が 3 日と少ないので、まだ判断できません。"
+        "確認できない。問題の設定で決めた損得で数えると、答え合わせできた "
+        "3 日の損は 6 でした。いつも傘を持っていく場合の損は 1 で、差がある"
+        "とは言えません。比べた相手は 2 つあり、この結果は最も手強い相手"
+        "との比較です。"
     )
-    assert brief["next"].startswith("日数が少ないので")
-    assert brief["points"][:2] == [
-        "答え合わせできた日が 3 日と少ないので、まだ判断できません。",
-        "答え合わせできた 3 日のうち、当たり 1 日、見逃し 1 日、空振り 1 日です。",
-    ]
+    assert brief["next"].startswith("差がはっきりしないので")
+    assert brief["points"][2] == (
+        "答え合わせできた 3 日のうち、当たり 1 日、見逃し 1 日、空振り 1 日です。"
+    )
+    # 結論どおりの損が相手より大きいことは, 根拠の先頭に出すために残す
+    assert brief["behind"] == (
+        "答え合わせできた 3 日では、結論どおりの損がいつも傘を持っていく場合"
+        "より大きいですが、日数が少なく差があるとは言えません。"
+    )
     assert any("まだ分からない 2 日" in point for point in brief["points"])
     assert any(
         "答えの日の行が表に無いか、実際の値が空の 1 日" in point
@@ -331,45 +337,55 @@ def test_tally_and_brief() -> None:
 
 def test_brief_by_loss() -> None:
     """
-    比べた数が足りるときは損で決め, 損が 0 なら失敗にせず, 行動が必要
-    だった日が無ければ, まだ判断できませんとすることを確かめる関数
+    損の差を学習・評価の判定と同じ検定で見て, 明らかに小さければ当てに
+    なり, 明らかに大きければ当てにならず, 他は確認できないとすることを
+    確かめる関数
 
     Returns
     ----------
     None
     """
-    outcomes = {"hit": 4, "miss": 3, "false_alarm": 2, "pass": 31}
+    # 見逃し 1 日の損 5, 空振り 1 日の損 1
+    outcomes = {"hit": 8, "miss": 1, "false_alarm": 2, "pass": 29}
     tally = {"rows": 40, "pending": 3, "missing": 0, "outcomes": outcomes,
-             "loss": {"actual": 17.0, "always": 33.0, "never": 35.0}}
+             "loss": {"actual": 7.0, "always": 31.0, "never": 45.0}}
     brief = brief_of({**TRIAGE, "ahead_tally": tally, "check": None})
     assert brief is not None and brief["verdict"] == "reliable"
-    assert "答えの方が損が小さい" in brief["reason"]
-    assert brief["points"][1] == (
-        "見逃しと空振りの損は 17 です。常に傘を持っていく場合は 33、"
-        "常に傘を持っていかない場合は 35 です。"
+    assert brief["check_level"] == "good"
+    assert brief["reason"].startswith(
+        "当てになる。問題の設定で決めた損得で数えると、答え合わせできた "
+        "40 日の損は 7 でした。"
     )
+    assert brief["points"][3] == (
+        "見逃しと空振りの損は 7 です。常に傘を持っていく場合は 31、"
+        "常に傘を持っていかない場合は 45 です。"
+    )
+    assert "behind" not in brief
 
-    # 損が基準より大きければ失敗
-    worse = {**tally, "loss": {"actual": 40.0, "always": 33.0,
-                               "never": 35.0}}
+    # 損が基準より明らかに大きければ当てにならない
+    worse = {**tally, "outcomes": {"hit": 0, "miss": 9, "false_alarm": 20,
+                                   "pass": 11},
+             "loss": {"actual": 65.0, "always": 31.0, "never": 45.0}}
     brief = brief_of({**TRIAGE, "ahead_tally": worse, "check": None})
     assert brief is not None and brief["verdict"] == "unreliable"
-    assert "答えの方が損が大きい" in brief["reason"]
+    assert brief["check_level"] == "bad"
 
-    # 雨の日が無い期間を全て当てた (損 0) は, まだ判断できません
+    # 損が小さくても偶然の範囲の差なら, 確認できない
+    near = {**tally, "outcomes": {"hit": 4, "miss": 3, "false_alarm": 2,
+                                  "pass": 31},
+            "loss": {"actual": 17.0, "always": 33.0, "never": 35.0}}
+    brief = brief_of({**TRIAGE, "ahead_tally": near, "check": None})
+    assert brief is not None and brief["verdict"] == "unknown"
+    assert brief["check_level"] == "unclear"
+    assert "behind" not in brief
+
+    # 雨の日が無い期間を全て当てた (損 0) は, いつも持っていかない場合と
+    # 差が無いので確認できない
     dry = {**tally, "outcomes": {"hit": 0, "miss": 0, "false_alarm": 0,
                                  "pass": 40},
            "loss": {"actual": 0.0, "always": 40.0, "never": 0.0}}
     brief = brief_of({**TRIAGE, "ahead_tally": dry, "check": None})
     assert brief is not None and brief["verdict"] == "unknown"
-    assert "傘を持っていく必要があった日が無い" in brief["reason"]
-
-    # 雨の日があって全て当てた (損 0) は, 基準と同じでも失敗にしない
-    perfect = {**tally, "outcomes": {"hit": 5, "miss": 0, "false_alarm": 0,
-                                     "pass": 35},
-               "loss": {"actual": 0.0, "always": 35.0, "never": 25.0}}
-    brief = brief_of({**TRIAGE, "ahead_tally": perfect, "check": None})
-    assert brief is not None and brief["verdict"] == "reliable"
 
 
 def test_brief_by_action_accuracy() -> None:
@@ -421,7 +437,8 @@ def test_brief_by_action_accuracy() -> None:
                   "baseline": 32 / 40, "baseline_label": None,
                   "acting": False, "rows": 40},
     })
-    assert brief is not None and brief["verdict"] == "reliable"
+    # (35 / 40 と 32 / 40 は偶然の範囲の差なので, 確認できない)
+    assert brief is not None and brief["verdict"] == "unknown"
     assert brief["points"][:3] == [
         "答え合わせできた 40 日のうち、当たり 35 日、見逃し 3 日、"
         "空振り 2 日です。",
@@ -430,8 +447,11 @@ def test_brief_by_action_accuracy() -> None:
         "常に傘を持っていかない場合 (80%) よりよく当たります。",
     ]
     assert brief["reason"].startswith(
-        "当てになる。見逃しと空振りの損が行ごとに違うので、損でなく "
+        "確認できない。見逃しと空振りの損が行ごとに違うので、損でなく "
         "accuracy で判定しました。行動で数えた accuracy は、"
+    )
+    assert brief["reason"].endswith(
+        "偶然の範囲の差で、差があるとは言えません。"
     )
 
 
@@ -527,7 +547,7 @@ def test_brief_without_decision() -> None:
     assert tally["outcomes"] is None and tally["rows"] == 3
     brief = brief_of({**meta, "ahead_tally": tally, "check": check})
     assert brief is not None
-    assert brief["points"][1] == (
+    assert brief["points"][0] == (
         "umbrella を 3 日後の実際の値と比べた 3 件のうち、1 件が当たりました "
         "(33.3%)。"
     )
@@ -551,8 +571,8 @@ def test_freq_name() -> None:
 
 def test_brief_boundaries() -> None:
     """
-    比べた日が 29 日と 30 日, 行動が必要だった日が 0 日と 1 日, 基準と同じ
-    値の境目で, 判定が変わることを確かめる関数
+    答え合わせの日数に下限を置かず, 損の差と accuracy を検定で判定し,
+    基準と同じ値は差が無いので確認できないとすることを確かめる関数
 
     Returns
     ----------
@@ -566,9 +586,8 @@ def test_brief_boundaries() -> None:
         assert brief is not None
         return str(brief["verdict"])
 
-    # 比べた日が 29 日はまだ判断できず, 30 日なら損で決める
     def triage(rows: int, need: int, actual: float) -> dict[str, Any]:
-        """損で決める答え合わせの数 (見逃しは 1 日)"""
+        """損で決める答え合わせの数 (見逃しは 1 日. 見逃しの損は 5)"""
         outcomes = {"hit": max(need - 1, 0), "miss": min(need, 1),
                     "false_alarm": 0, "pass": rows - need}
         return {"rows": rows, "pending": 0, "missing": 0,
@@ -576,25 +595,20 @@ def test_brief_boundaries() -> None:
                 "loss": {"actual": actual, "always": float(rows - need),
                          "never": 5.0 * need}}
 
-    assert verdict(triage(29, 3, 5.0)) == "unknown"
-    assert verdict(triage(30, 3, 5.0)) == "reliable"
-    # 行動が必要だった日が 0 日はまだ判断できず, 1 日なら損で決める
-    assert verdict(triage(30, 0, 0.0)) == "unknown"
-    assert verdict(triage(30, 1, 0.0)) == "reliable"
-    # 損が基準と同じなら, 0 でも 0 でなくても判断しない
+    # 日数が 30 日より少なくても, 損の差がはっきりすれば当てになる
+    short = {"rows": 20, "pending": 0, "missing": 0,
+             "outcomes": {"hit": 8, "miss": 0, "false_alarm": 0, "pass": 12},
+             "loss": {"actual": 0.0, "always": 12.0, "never": 40.0}}
+    assert verdict(short) == "reliable"
+    # 損が基準と同じなら, 0 でも 0 でなくても確認できない
     rainy = {"rows": 30, "pending": 0, "missing": 0,
              "outcomes": {"hit": 30, "miss": 0, "false_alarm": 0, "pass": 0},
              "loss": {"actual": 0.0, "always": 0.0, "never": 150.0}}
     assert verdict(rainy) == "unknown"
-    brief = brief_of({**TRIAGE, "ahead_tally": rainy, "check": None})
-    assert brief is not None and "どちらも損がありません" in brief["reason"]
-    same = triage(30, 1, 5.0)
-    assert verdict(same) == "unknown"
-    brief = brief_of({**TRIAGE, "ahead_tally": same, "check": None})
-    assert brief is not None and brief["next"].startswith("基準と差が無いので")
+    assert verdict(triage(30, 1, 5.0)) == "unknown"
 
-    # 意思決定の無い分類: 基準と同じ accuracy なら, 全て当たってもまだ判断
-    # できない. 基準より上なら当てになる
+    # 意思決定の無い分類: 基準と同じ accuracy なら, 全て当たっても確認でき
+    # ない. 基準より明らかに上なら当てになり, 明らかに下なら当てにならない
     plain: dict[str, Any] = {
         key: value for key, value in TRIAGE.items()
         if key not in ("decision", "problem_terms")
@@ -607,19 +621,157 @@ def test_brief_boundaries() -> None:
     brief = brief_of({**plain, "ahead_tally": counts, "check": full})
     assert brief is not None
     assert "と同じく全て当たったので、差がありません。" in brief["reason"]
-    assert verdict(counts, {**full, "baseline": 0.9}, plain) == "reliable"
+    assert verdict(counts, {**full, "baseline": 0.5}, plain) == "reliable"
     half = {**full, "value": 0.5, "baseline": 0.5}
     assert verdict(counts, half, plain) == "unknown"
-    assert verdict(counts, {**half, "value": 0.4}, plain) == "unreliable"
-    assert verdict({**counts, "rows": 29}, full, plain) == "unknown"
+    assert verdict(counts, {**half, "value": 0.1}, plain) == "unreliable"
+    assert verdict(counts, {**half, "value": 0.4}, plain) == "unknown"
 
-    # 量: ずれが基準と同じなら, 0 でもまだ判断できません
+    # 量: ずれが基準と同じなら, 0 でも確認できない
     amount = {**plain, "task": "regression"}
     zero = {"metric": "mae", "value": 0.0, "baseline": 0.0,
-            "baseline_label": None, "rows": 30}
+            "baseline_label": None, "rows": 30, "diff_mean": 0.0,
+            "diff_sd": 0.0}
     assert verdict(counts, zero, amount) == "unknown"
     brief = brief_of({**amount, "ahead_tally": counts, "check": zero})
     assert brief is not None
     assert "と同じくずれが無いので、差がありません。" in brief["reason"]
-    assert verdict(counts, {**zero, "value": 1.5, "baseline": 1.5},
-                   amount) == "unknown"
+    better = {**zero, "value": 1.0, "baseline": 2.0, "diff_mean": -1.0,
+              "diff_sd": 1.0}
+    assert verdict(counts, better, amount) == "reliable"
+
+
+# 元の実験の損の差の判定 (テスト用の 548 日. 傘の課題の 2 段目の形)
+GOOD_DECISION: dict[str, Any] = {
+    "level": "good", "title": "比べる相手を上回りました",
+    "text": "問題の設定で決めた損得で数えると、テスト用の 548 日の損は 174 "
+            "でした。",
+    "chance": None, "reason": None, "split": "test", "rows": 548,
+    "p_value": 0.001, "columns": [], "measure": "decision",
+    "metric_verdict": None,
+}
+
+
+def test_conclusion_order() -> None:
+    """
+    結論の判定は元の実験の判定の色で決め, 答え合わせは赤のときだけ下げ,
+    黄で負けたことは根拠の先頭に出すことを確かめる関数
+
+    Returns
+    ----------
+    None
+    """
+    # 答え合わせできた 3 日で負けたが黄: 結論はテスト用の分割の緑
+    tally = {
+        "rows": 3, "pending": 0, "missing": 0,
+        "outcomes": {"hit": 1, "miss": 1, "false_alarm": 1, "pass": 0},
+        "loss": {"actual": 6.0, "always": 1.0, "never": 10.0},
+    }
+    meta = {**TRIAGE, "ahead_tally": tally, "check": None}
+    found = aligned_brief(brief_of(meta), GOOD_DECISION, meta)
+    assert found is not None
+    assert (found["verdict"], found["level"]) == ("reliable", "good")
+    assert found["reason"] == (
+        "当てになる。学習の評価で比べる相手を上回りました。"
+        + GOOD_DECISION["text"]
+    )
+    assert found["points"][0] == (
+        "答え合わせできた 3 日では、結論どおりの損がいつも傘を持っていく場合"
+        "より大きいですが、日数が少なく差があるとは言えません。判定は"
+        "テスト用の 548 日で出しています。"
+    )
+    assert found["measures"][0]["role"] == "basis"
+    assert found["basis"] == "experiment"
+    assert "behind" not in found
+
+    # 元の実験が赤なら, 答え合わせで負けた文は先頭に足さない (赤の結論は
+    # 負けたことを既に言っている)
+    meta = {**TRIAGE, "ahead_tally": tally, "check": None}
+    bad = {**GOOD_DECISION, "level": "bad",
+           "title": "比べる相手を明らかに下回りました"}
+    found = aligned_brief(brief_of(meta), bad, meta)
+    assert found is not None
+    assert (found["verdict"], found["level"]) == ("unreliable", "bad")
+    assert not found["points"][0].startswith("答え合わせできた 3 日では")
+    assert "behind" not in found
+
+    # 答え合わせで明らかに負ければ, 結論を下げる
+    worse = {
+        "rows": 40, "pending": 0, "missing": 0,
+        "outcomes": {"hit": 0, "miss": 9, "false_alarm": 20, "pass": 11},
+        "loss": {"actual": 65.0, "always": 31.0, "never": 45.0},
+    }
+    meta = {**TRIAGE, "ahead_tally": worse, "check": None}
+    found = aligned_brief(brief_of(meta), GOOD_DECISION, meta)
+    assert found is not None
+    assert (found["verdict"], found["level"]) == ("unreliable", "bad")
+    assert found["reason"].startswith("当てにならない。問題の設定で決めた")
+    assert "basis" not in found
+
+    # 元の実験が黄なら, 答え合わせが緑でも確認できない
+    good = {
+        "rows": 40, "pending": 0, "missing": 0,
+        "outcomes": {"hit": 8, "miss": 1, "false_alarm": 2, "pass": 29},
+        "loss": {"actual": 7.0, "always": 31.0, "never": 45.0},
+    }
+    meta = {**TRIAGE, "ahead_tally": good, "check": None}
+    unclear = {**GOOD_DECISION, "level": "unclear",
+               "title": "比べる相手と差があるとは言えません"}
+    found = aligned_brief(brief_of(meta), unclear, meta)
+    assert found is not None
+    assert (found["verdict"], found["level"]) == ("unknown", "unclear")
+    assert found["reason"].startswith(
+        "確認できない。学習の評価で比べる相手と差があるとは言えません。"
+    )
+
+    # 元の実験の判定が無ければ, 答え合わせの判定のまま
+    gray = {**GOOD_DECISION, "level": "unknown", "text": None}
+    found = aligned_brief(brief_of(meta), gray, meta)
+    assert found is not None
+    assert (found["verdict"], found["level"]) == ("reliable", "good")
+
+    # 段をつないだ結果は, この段の判定でなく答え合わせで決める
+    chained = {**meta, "ahead_tally": tally, "chain": {"parts": []}}
+    found = aligned_brief(brief_of(chained), GOOD_DECISION, chained)
+    assert found is not None
+    assert (found["verdict"], found["level"]) == ("unknown", "unclear")
+
+
+def test_conclusion_changed_terms() -> None:
+    """
+    決め直して残した損得が学習のときと違えば, 損の差の判定を使わずに灰に
+    することを確かめる関数 (件数の上限だけの違いは使う)
+
+    Returns
+    ----------
+    None
+    """
+    tally = {
+        "rows": 40, "pending": 0, "missing": 0,
+        "outcomes": {"hit": 8, "miss": 1, "false_alarm": 2, "pass": 29},
+        "loss": {"actual": 7.0, "always": 31.0, "never": 45.0},
+    }
+    trained = {"type": "triage", "positive": 1, "miss_cost": 5,
+               "false_alarm_cost": 1}
+    meta = {**TRIAGE, "ahead_tally": tally, "check": None,
+            "trained_decision": trained}
+    found = aligned_brief(brief_of(meta), GOOD_DECISION, meta)
+    assert found is not None and found["verdict"] == "reliable"
+
+    changed = {**meta, "decision": {"decision": {**trained, "miss_cost": 3}}}
+    found = aligned_brief(brief_of(changed), GOOD_DECISION, changed)
+    assert found is not None
+    assert (found["verdict"], found["level"]) == ("unknown", "unknown")
+    assert found["reason"] == (
+        "確認できない。決め直した損得では、まだ判定していません。問題の設定に"
+        "反映して学習し直すと判定が出ます。"
+    )
+
+    # 件数の上限は境目に入らないので, 違っても判定を使う
+    limited = {**meta, "decision": {"decision": {**trained, "capacity": 3}}}
+    found = aligned_brief(brief_of(limited), GOOD_DECISION, limited)
+    assert found is not None and found["verdict"] == "reliable"
+    # 指標で判定した実験は, 損得を変えても判定が変わらないので使う
+    metric = {**GOOD_DECISION, "measure": "metric"}
+    found = aligned_brief(brief_of(changed), metric, changed)
+    assert found is not None and found["verdict"] == "reliable"

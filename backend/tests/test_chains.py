@@ -886,8 +886,9 @@ def write_chain_result(
     if value is not None:
         meta.update({
             "task": "regression", "summary": {"predicted": 12},
+            # (行ごとの差の標準偏差は 0.1. 差の平均の検定で判定する)
             "check": {"metric": "mae", "value": value, "baseline": 1.0,
-                      "rows": 12},
+                      "rows": 12, "diff_mean": value - 1.0, "diff_sd": 0.1},
         })
     place = tmp_path / "home" / "results" / name
     place.mkdir(parents=True)
@@ -1488,9 +1489,9 @@ def test_chain_answer_check(
         "false_alarm", 0
     )
     assert tally["missing"] == 1
-    # (8 日では少ないので, まだ判断できません)
+    # (8 日では偶然の範囲の差なので, 差があるとは言えない)
     assert view["brief"]["verdict"] == "unknown"
-    assert "まだ判断できません" in view["brief"]["reason"]
+    assert "差があるとは言えません" in view["brief"]["reason"]
     assert "答え合わせできた" in view["brief"]["reason"]
     assert "要る" not in view["brief"]["reason"]
     assert view["check"] is not None

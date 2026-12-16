@@ -853,7 +853,9 @@ def amount_result(value: float) -> dict[str, Any]:
     """
     extra = {
         "task": "regression", "summary": {"predicted": 12},
-        "check": {"metric": "mae", "value": value, "baseline": 1.0, "rows": 12},
+        # (行ごとの差の標準偏差は 0.1. 差の平均の検定で判定する)
+        "check": {"metric": "mae", "value": value, "baseline": 1.0, "rows": 12,
+                  "diff_mean": value - 1.0, "diff_sd": 0.1},
     }
 
     return extra

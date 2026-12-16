@@ -509,6 +509,18 @@ describe('結論を先に読む並び', () => {
     expect(visible.split(named)).toHaveLength(2)
   })
 
+  it('結論の判定が黄なら、理由の見出しを「差がはっきりしない理由」にする', async () => {
+    current = {
+      ...sorting,
+      brief: { ...unknown, level: 'unclear' },
+      decision,
+    } as unknown as Result
+    renderPage()
+    await screen.findByRole('region', { name: '結論' })
+    expect(screen.getByRole('region', { name: '差がはっきりしない理由' })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'なぜ確認できないか' })).toBeNull()
+  })
+
   it('選んだ行の上位を、開かずに結論のカードと理由の欄の間に出す', async () => {
     tableRows = chosen
     current = { ...sorting, brief: unknown, decision } as unknown as Result

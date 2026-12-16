@@ -1439,6 +1439,156 @@ def test_decide_trial(client: TestClient) -> None:
     assert bad.status_code == 400
 
 
+# 元の実験を損の差の表で判定した緑 (問題の設定で答えた損得で数えた判定)
+DECISION_GOOD: dict[str, Any] = {
+    "level": "good", "title": "比べる相手を上回りました",
+    "text": "問題の設定で決めた損得で数えると、テスト用の 300 行の損は 120 "
+            "でした。",
+    "chance": None, "reason": None, "split": "test", "rows": 300,
+    "p_value": 0.001, "columns": [], "measure": "decision",
+    "metric_verdict": None,
+}
+
+
+@pytest.fixture
+def decision_origin(monkeypatch: pytest.MonkeyPatch) -> None:
+    """
+    結果の元の実験の判定を, 損の差の表で判定した緑に差し替える関数
+
+    見本の推論パッケージは元の実験をたどれないので, 結論の判定の順の
+    2 (決め直した損得) を API を通して確かめるために使う
+
+    Parameters
+    ----------
+    monkeypatch: pytest.MonkeyPatch
+        関数の差し替え
+
+    Returns
+    ----------
+    None
+    """
+    import ml_provide.api
+
+    monkeypatch.setattr(
+        ml_provide.api, "result_origin",
+        lambda *_args, **_kwargs: (dict(DECISION_GOOD), None),
+    )
+
+
+@pytest.mark.usefixtures("legacy_rivals", "decision_origin")
+def test_trained_decision_kept(client: TestClient) -> None:
+    """
+    推論パッケージの決め方のまま推論した結果は, 決め直した損得として
+    灰にならないことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+
+    Returns
+    ----------
+    None
+    """
+    added = client.post("/api/samples").json()
+    churn = next(b for b in added if "解約" in b["name"])
+    result = client.post(
+        f"/api/bundles/{churn['id']}/predict",
+        json={"source": churn["sample_past"],
+              "decision": churn["description"]["decision"]},
+    ).json()
+
+    # 結論は元の実験の緑 (決め直していないので, 灰の理由は出ない)
+    brief = result["brief"]
+    assert (brief["verdict"], brief["level"]) == ("reliable", "good")
+    assert brief["basis"] == "experiment"
+    assert "決め直した損得" not in brief["reason"]
+    listed = client.get("/api/results").json()
+    assert listed[0]["brief"]["level"] == "good"
+
+
+@pytest.mark.usefixtures("legacy_rivals", "decision_origin")
+def test_changed_decision_gray(client: TestClient) -> None:
+    """
+    損得を決め直すと結論が灰になり, 推論パッケージの決め方に戻すと元の
+    実験の判定に戻ることを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+
+    Returns
+    ----------
+    None
+    """
+    added = client.post("/api/samples").json()
+    churn = next(b for b in added if "解約" in b["name"])
+    decision = churn["description"]["decision"]
+    result = client.post(
+        f"/api/bundles/{churn['id']}/predict",
+        json={"source": churn["sample_past"], "decision": decision},
+    ).json()
+    url = f"/api/results/{result['id']}/decide"
+
+    # 振り分けに決め直すと, 決め直した損得ではまだ判定していないので灰
+    triage = {"type": "triage", "positive": "解約", "miss_cost": 9,
+              "false_alarm_cost": 1}
+    changed = client.post(url, json={"decision": triage}).json()["brief"]
+    assert (changed["verdict"], changed["level"]) == ("unknown", "unknown")
+    assert "決め直した損得では、まだ判定していません。" in changed["reason"]
+    assert "basis" not in changed
+
+    # 件数の上限だけの違いは境目を変えないので, 灰にしない
+    budget = client.post(
+        url, json={"decision": {**decision, "budget": 3}}
+    ).json()["brief"]
+    assert budget["level"] == "good"
+
+    # 推論パッケージの決め方に戻すと, 元の実験の判定に戻る
+    back = client.post(url, json={"decision": decision}).json()["brief"]
+    assert (back["verdict"], back["level"]) == ("reliable", "good")
+    assert client.get(
+        f"/api/results/{result['id']}"
+    ).json()["brief"]["level"] == "good"
+
+
+@pytest.mark.usefixtures("legacy_rivals", "decision_origin")
+def test_trial_keeps_verdict(client: TestClient) -> None:
+    """
+    「前提を変えて試す」の間は, 結果の結論の判定が変わらないことを
+    確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+
+    Returns
+    ----------
+    None
+    """
+    added = client.post("/api/samples").json()
+    churn = next(b for b in added if "解約" in b["name"])
+    result = client.post(
+        f"/api/bundles/{churn['id']}/predict",
+        json={"source": churn["sample_past"],
+              "decision": churn["description"]["decision"]},
+    ).json()
+
+    # 違う型の損得で試しても, 結果の要約は試す前のまま
+    triage = {"type": "triage", "positive": "解約", "miss_cost": 9,
+              "false_alarm_cost": 1}
+    tried = client.post(
+        f"/api/results/{result['id']}/decide-trial",
+        json={"decision": triage},
+    )
+    assert tried.status_code == 200, tried.text
+    after = client.get(f"/api/results/{result['id']}").json()
+    assert after["brief"] == result["brief"]
+    assert after["brief"]["level"] == "good"
+
+
 @pytest.mark.parametrize(
     "update",
     [
