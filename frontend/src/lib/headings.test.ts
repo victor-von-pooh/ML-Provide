@@ -35,6 +35,17 @@ describe('画面に出す名前', () => {
     // 効果の列と, 量を決める意思決定の行動の列
     expect(predictionHeadings({ uplift: true }).treated).toBe('処置したときの予測')
     expect(predictionHeadings({ decisionType: 'quantity' }).action).toBe('足す量')
+    // 何期先の列は ML-EDA の前処理の引数 horizon の名前
+    expect(headings.step).toBe('何期先')
+  })
+
+  it('名前の表を読む前は, 何期先の列の見出しを引数のキーのまま出す', () => {
+    try {
+      setNames({})
+      expect(predictionHeadings({}).step).toBe('horizon')
+    } finally {
+      setNames(names)
+    }
   })
 
   it('既定の名前は, 名前の後ろがタスクと一致し, 前が目的の列と一致するときだけ型の名前で読む', () => {

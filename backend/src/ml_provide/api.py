@@ -542,7 +542,7 @@ def get_names() -> dict[str, dict[str, Any]]:
     名前は値を決めているライブラリが持つ (タスク, 指標, 役割, 学習の評価の
     判定, 意思決定の欄と型, 効果の見積もりと群の安定性の設定, 学習の評価の名前と
     列の名前は ML-Quest, データの種類, 項目の種類, 正解の出どころ, 安全上の
-    制約の結果, 読み込みの設定は ML-EDA, 推論
+    制約の結果, 読み込みの設定, 前処理の引数は ML-EDA, 推論
     パッケージの出力の形と分割と種類, 異常の度合いの決め方, 方策の外れたときの
     動き, 群の割り当ての表は ML-Inference, この結果の判定はこのアプリの
     verdict_names). 画面は名前の表を持たず, ここから読む
@@ -566,7 +566,8 @@ def get_names() -> dict[str, dict[str, Any]]:
         決め方), outcomes (効果の見積もりの結果の種類), effect_units (効果の単位), stabilities (群の安定性の
         数え方), fallbacks (方策の外れたときの動き), cluster_columns (群の
         割り当ての表の列), cluster_statuses (群の割り当ての表の状態),
-        evaluation_titles (学習の評価の種類), options (読み込みの設定) ごとの,
+        evaluation_titles (学習の評価の種類), options (読み込みの設定),
+        params (前処理の引数) ごとの,
         キーから名前への辞書. decision_type_fields (意思決定の型ごとに名前の
         変わる欄) と evaluation_columns (学習の評価の種類ごとの列) だけは,
         型か種類から, 欄か列と名前の辞書への辞書
@@ -607,6 +608,7 @@ def get_names() -> dict[str, dict[str, Any]]:
             for kind, columns in ml_quest.EVALUATION_COLUMN_NAMES.items()
         },
         "options": dict(ml_eda.OPTION_NAMES),
+        "params": dict(ml_eda.PARAM_NAMES),
     }
 
     return names

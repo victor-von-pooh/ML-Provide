@@ -349,7 +349,9 @@ export function ClusterRepresentativesTable({
  * モデルの値, 比べる相手の値, 差 (モデル − 比べる相手) と, 作り直し方と比べる相手
  */
 export function ClusterStabilityView({ stability }: { stability: ClusterStability }) {
-  const baseline = stability.baseline || '比べる相手'
+  // 比べる相手の名前は, 比べる相手との比較の評価 (trivial) の列の名前 (ML-Quest の trivial_name)
+  const rival = evaluationColumnName('trivial', 'trivial_name')
+  const baseline = stability.baseline || rival
   return (
     <div className="flex flex-col gap-2">
       <div className="relative overflow-x-auto">
@@ -364,7 +366,7 @@ export function ClusterStabilityView({ stability }: { stability: ClusterStabilit
                 モデル
               </th>
               <th scope="col" className="px-3 py-2 text-right font-normal">
-                比べる相手
+                {rival}
               </th>
               <th scope="col" className="px-3 py-2 text-right font-normal whitespace-nowrap">
                 差 (モデル − 比べる相手)

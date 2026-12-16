@@ -242,9 +242,9 @@ function SearchRows({ search }: { search: NonNullable<Description['search']> }) 
           検証用のクエリ {evaluation.queries.toLocaleString()} 枚、上位 {evaluation.k} 件: Recall@K{' '}
           {evaluation.recall_at_k.toFixed(3)}、NDCG@K {evaluation.ndcg_at_k.toFixed(3)}
           <span className="block text-xs text-ink-2">
-            {evaluation.baseline ?? '比べる相手'}は {evaluation.recall_at_k_baseline.toFixed(3)}、
-            {evaluation.ndcg_at_k_baseline.toFixed(3)} (差 {signed(evaluation.recall_at_k_diff)}、
-            {signed(evaluation.ndcg_at_k_diff)})
+            {evaluation.baseline ?? evaluationColumnName('trivial', 'trivial_name')}は{' '}
+            {evaluation.recall_at_k_baseline.toFixed(3)}、{evaluation.ndcg_at_k_baseline.toFixed(3)}{' '}
+            (差 {signed(evaluation.recall_at_k_diff)}、{signed(evaluation.ndcg_at_k_diff)})
           </span>
         </Row>
       )}

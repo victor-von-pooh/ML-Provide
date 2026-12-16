@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 
 import type { FileReading, ShapeOptions } from '../../api/types'
 import { ReadingPanel } from './ReadingPanel'
@@ -152,6 +152,10 @@ describe('推論するファイルの読み方', () => {
     expect(screen.queryByText(/「読み方を決める」で/)).not.toBeInTheDocument()
     expect(screen.getByLabelText('列の名前の行')).toHaveValue(4)
     expect(screen.getByLabelText('データの始まる行')).toHaveValue(7)
+    // 先頭の行の表の印. 列の名前の行の印は ML-EDA の読み込みの設定 header の名前
+    const raw = within(screen.getByRole('table', { name: 'ファイルの先頭の行' }))
+    expect(raw.getByRole('row', { name: /^4 列の名前の行/ })).toBeInTheDocument()
+    expect(raw.getByRole('row', { name: /^7 データの始まり/ })).toBeInTheDocument()
     expect(screen.getByLabelText('左から 3 列目 (平均気温(℃)) を使う')).not.toBeChecked()
     expect(
       await screen.findByText(/ファイルに無い列があります: date、temp_mean。/),

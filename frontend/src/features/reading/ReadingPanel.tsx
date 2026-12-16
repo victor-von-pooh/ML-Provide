@@ -119,7 +119,9 @@ function RawRows({ rows, draft }: { rows: string[][]; draft: ReadingDraft }) {
         <tbody>
           {rows.map((cells, index) => {
             const line = index + 1
-            const mark = line === header ? '列の名前' : line === start ? 'データの始まり' : ''
+            // 列の名前の行の印は, ML-EDA の読み込みの設定 header の名前 (「列の名前の行」)
+            const mark =
+              line === header ? optionName('header') : line === start ? 'データの始まり' : ''
             return (
               <tr
                 key={index}
