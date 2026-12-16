@@ -60,7 +60,7 @@ export function ResultList({
         const caution =
           result.experiment_verdict?.level === 'bad' ? null : cautionText(result.brief ?? null)
         // 一覧では頭の 1 文だけを出す (数を入れた続きの文は結果の画面で読む. 各結果の下に
-        // 同じ長い評価の文が並ぶと、一覧が読みにくいため)
+        // 同じ長い評価の文が並ぶと, 一覧が読みにくいため)
         const cautionHead = caution ? (splitSentences(caution)[0] ?? caution) : null
         return (
           <li key={result.id} className="flex items-start gap-3 py-2">
