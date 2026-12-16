@@ -2031,7 +2031,7 @@ def save_result(
                 )
     except Exception as error:
         shutil.rmtree(place, ignore_errors=True)
-        raise user_code_error(error) from error
+        raise user_error(error) from error
     view = result_view(result_id, place, store=get_store(request))
 
     return view
@@ -4278,12 +4278,17 @@ def get_artifact(
     with PREVIEW_SLOTS:
         try:
             array = np.load(path, mmap_mode="r", allow_pickle=False)
-        except (OSError, ValueError) as error:
+        except OSError as error:
+            # 無いファイルや権限は OS の文のまま
+            raise HTTPException(
+                400, f"配列を読めません: {inner(error)}。"
+            ) from error
+        except ValueError as error:
             # numpy の英語の文は出さず, 考えられる理由を挙げる
             raise HTTPException(
-                400, "配列を読めません。.npy のファイルが壊れているか、"
-                "オブジェクトの配列 (pickle を使う配列) の可能性があります。"
-                ".npy を落として中身を確認してください。"
+                400, "配列を読めません。ファイルが壊れているか、pickle を使う"
+                "オブジェクトの配列である可能性があります。ファイルを手元で"
+                "開いて中身を確認してください。"
             ) from error
         problem = dtype_problem(array)
         if problem is not None:

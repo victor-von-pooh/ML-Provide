@@ -37,6 +37,7 @@ from ml_provide.api import (
     result_view,
     save_result,
     user_code_error,
+    user_error,
 )
 from ml_provide.bundle_kinds import column_bundle, readable_bundle
 from ml_provide.cache import open_bundle, remember_warnings
@@ -928,7 +929,7 @@ def predict_chain(
                 )
     except Exception as error:
         shutil.rmtree(place, ignore_errors=True)
-        raise user_code_error(error) from error
+        raise user_error(error) from error
     view = result_view(view["id"], place, store=get_store(request))
 
     return view
