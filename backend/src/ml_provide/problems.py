@@ -30,6 +30,7 @@ from ml_provide.problem_files import (
     uses_problem,
 )
 from ml_provide.sentences import inner
+from ml_provide.unexpected import mark_user_code
 from ml_provide.units import unit_hint
 
 LOGGER = logging.getLogger(__name__)
@@ -852,7 +853,7 @@ def linked_view(
         bundle = read_bundle(str(entry["path"]))
     except Exception as error:
         message = unit_hint(error) or f"推論パッケージを読めません: {inner(error)}。"
-        raise HTTPException(422, message) from error
+        raise mark_user_code(HTTPException(422, message)) from error
 
     # 既製のモデルの推論パッケージは結論の決め方だけ
     inference = stages["inference"]

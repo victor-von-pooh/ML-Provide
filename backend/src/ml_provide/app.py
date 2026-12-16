@@ -29,6 +29,7 @@ from ml_provide.searches import router as search_router
 from ml_provide.settings import get_data_dir, get_problems_dir
 from ml_provide.store import Store
 from ml_provide.treated import router as treated_router
+from ml_provide.unexpected import install as install_unexpected
 from ml_provide.units import configured_units, load_unit_modules
 
 # ビルド済みの画面を置く場所 (パッケージの中)
@@ -401,6 +402,10 @@ def create_api(
     # API の登録
     for part in ROUTERS:
         app.include_router(part)
+
+    # 想定外の例外は, 英語の文を出さずに固定の日本語の文にする (一番外の
+    # ミドルウェアを置くので最後に呼ぶ)
+    install_unexpected(app)
 
     return app
 

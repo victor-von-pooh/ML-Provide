@@ -36,6 +36,7 @@ from ml_provide.api import (
     read_meta,
     result_view,
     save_result,
+    user_code_error,
     user_error,
 )
 from ml_provide.bundle_kinds import column_bundle, readable_bundle
@@ -59,6 +60,7 @@ from ml_provide.result_names import part_experiment, trained_of
 from ml_provide.sentences import inner
 from ml_provide.store import Store
 from ml_provide.terms import terms_of
+from ml_provide.unexpected import mark_user_code
 
 router = APIRouter()
 LOGGER = logging.getLogger(__name__)
@@ -534,9 +536,9 @@ def part_bundles(
         try:
             bundle = open_bundle(str(entry["path"]))
         except Exception as error:
-            raise HTTPException(
+            raise mark_user_code(HTTPException(
                 400, f"{title}の推論パッケージを読めません: {inner(error)}。"
-            ) from error
+            )) from error
         if not column_bundle(bundle):
             raise HTTPException(
                 400, f"{title}には、表の列を予測する推論パッケージを"
@@ -866,12 +868,12 @@ def predict_chain(
                     decision={},
                 )
             except Exception as error:
-                failed = user_error(error)
-                raise HTTPException(
+                failed = user_code_error(error)
+                raise mark_user_code(HTTPException(
                     failed.status_code,
                     f"{part_title(position, link['id'])}で推論できません: "
                     f"{inner(failed.detail)}。"
-                ) from error
+                )) from error
             result["frame"] = ml_inference.blank_future(
                 mark_skipped(
                     result["frame"], skipped_before(link, done, len(table)),

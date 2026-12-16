@@ -101,6 +101,7 @@ from ml_provide.splits import (
     split_source,
 )
 from ml_provide.store import Store
+from ml_provide.unexpected import is_unexpected, mark_user_code, message_of
 from ml_provide.units import unit_hint
 from ml_provide.verdict_names import (
     REASON_HEADINGS,
@@ -346,6 +347,31 @@ def user_error(error: Exception) -> HTTPException:
     return exception
 
 
+def user_code_error(error: Exception) -> HTTPException:
+    """
+    推論パッケージのモデルと手順 (ユーザーのコード) を動かす所で起きた例外を,
+    画面に出す 400 の例外にする関数
+
+    ユーザーが自分のコードを直せるように, 想定外の例外でも固定の文に替えず,
+    種類と文を出す (ML-Studio の DESIGN の「想定外のエラー」)
+
+    Parameters
+    ----------
+    error: Exception
+        起きた例外
+
+    Returns
+    ----------
+    exception: HTTPException
+        目印を付けた 400 の例外
+    """
+    exception = mark_user_code(user_error(error))
+    if is_unexpected(error) and unit_hint(error) is None:
+        exception.detail = f"{type(error).__name__}: {error}"
+
+    return exception
+
+
 def join_hints(*hints: Optional[str]) -> Optional[str]:
     """
     起動の設定の案内をつなぐ関数
@@ -387,9 +413,9 @@ def bundle_error(path: str, error: Exception) -> HTTPException:
     # 無ければ両方の案内)
     message = join_hints(unit_hint(error), missing_procedure(path))
     if message is None:
-        exception = user_error(error)
+        exception = user_code_error(error)
         return exception
-    exception = HTTPException(400, message)
+    exception = mark_user_code(HTTPException(400, message))
 
     return exception
 
@@ -865,7 +891,7 @@ def create_bundle(request: Request, body: BundleCreate) -> dict[str, Any]:
             procedure=body.procedure, items=body.items
         )
     except Exception as error:
-        exception = user_error(error)
+        exception = user_code_error(error)
         # 雑音だけの推論パッケージの 1 件の形のエラー (output.shape のエラーと, モデルの
         # 入力と形が合わない実行時のエラー) は, 画面の 1 件の形の欄へ案内
         # (重みが定義と合わないエラー (state_dict) は形の欄では直らないので
@@ -971,7 +997,7 @@ def create_ready_bundle(
     except FetchError as error:
         raise HTTPException(502, str(error)) from error
     except Exception as error:
-        raise user_error(error) from error
+        raise user_code_error(error) from error
     entry = store.add(place, body.name, managed=True, bundle_id=bundle_id)
     view = bundle_view(entry)
 
@@ -1029,9 +1055,10 @@ def add_samples(request: Request) -> list[dict[str, Any]]:
         try:
             samples = write_samples(store.home / "samples")
         except Exception as error:
-            raise HTTPException(
-                500, f"見本を作れませんでした: {inner(error)}。"
-            ) from error
+            raise HTTPException(500, message_of(
+                error, "見本の作成に失敗しました",
+                f"見本を作れませんでした: {inner(error)}。"
+            )) from error
         # 同じ場所か同じ名前の見本の登録は, 登録し直さない (保存場所を移した
         # 場合も重ねない)
         entries = store.read()
@@ -1328,9 +1355,10 @@ def rank_table(
                 dtype=str, keep_default_na=False, na_values=[""]
             )
     except Exception as error:
-        raise HTTPException(
-            400, f"{what}のファイル {path.name} を読めません: {inner(error)}。"
-        ) from error
+        raise HTTPException(400, message_of(
+            error, f"{what}のファイル {path.name} の読み込みに失敗しました",
+            f"{what}のファイル {path.name} を読めません: {inner(error)}。"
+        )) from error
     if most is not None and len(frame) > most:
         raise HTTPException(
             400, f"{what}は {most:,} 行までです (今は {len(frame):,} 行)。"
@@ -1669,7 +1697,7 @@ def predict(
             ) else None
             if reason is not None:
                 raise HTTPException(400, reason) from error
-            failed = user_error(error)
+            failed = user_code_error(error)
             if not readable_bundle(bundle):
                 # 読み方を決める欄の無い画面なので, 欄への案内は出さない
                 failed.detail = without_reading_hint(str(failed.detail))
@@ -4250,8 +4278,18 @@ def get_artifact(
     with PREVIEW_SLOTS:
         try:
             array = np.load(path, mmap_mode="r", allow_pickle=False)
-        except (OSError, ValueError) as error:
-            raise HTTPException(400, f"配列を読めません: {inner(error)}。") from error
+        except OSError as error:
+            # 無いファイルや権限は OS の文のまま
+            raise HTTPException(
+                400, f"配列を読めません: {inner(error)}。"
+            ) from error
+        except ValueError as error:
+            # numpy の英語の文は出さず, 考えられる理由を挙げる
+            raise HTTPException(
+                400, "配列を読めません。ファイルが壊れているか、pickle を使う"
+                "オブジェクトの配列である可能性があります。ファイルを手元で"
+                "開いて中身を確認してください。"
+            ) from error
         problem = dtype_problem(array)
         if problem is not None:
             raise HTTPException(400, problem)

@@ -511,7 +511,11 @@ def test_unsupported_arrays(tmp_path: Path, client: TestClient) -> None:
             allow_pickle=True)
     response = client.get(f"/api/results/{rid}/artifacts/4")
     assert response.status_code == 400
-    assert "読めません" in response.json()["detail"]
+    assert response.json()["detail"] == (
+        "配列を読めません。ファイルが壊れているか、pickle を使うオブジェクトの"
+        "配列である可能性があります。ファイルを手元で開いて中身を確認して"
+        "ください。"
+    )
 
     # 表の外を指す行
     table = pd.read_csv(place / "predictions.csv", encoding="utf-8-sig")
