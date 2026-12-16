@@ -165,6 +165,45 @@ def test_aligned_measures() -> None:
     assert plain["measures"] == [{"text": trained, "role": "other"}]
 
 
+def test_aligned_same_measure() -> None:
+    """
+    渡した表の数が学習のときの評価と同じ数なら, 理由の箇条に同じ説明を
+    2 回出さないことを確認する関数
+
+    Returns
+    ----------
+    None
+    """
+    text = (
+        "テスト用の 12 行で、accuracy は 91.7% (11/12) でした。同じ 12 行で、"
+        "常に「no」を返すモデルは 75.0% です。"
+    )
+    unclear = {**level("unclear"), "split": "test", "rows": 12, "text": text}
+    before = {**brief("reliable"), "points": [
+        "渡した表の、学習に使っていない 12 件で測った accuracy は 91.7% "
+        "(11 件が正解) です。",
+        "同じ 12 件で、常に「no」を返すモデルの accuracy は 75% です。",
+        "常に「no」を返すモデルより、よく当たります。",
+    ]}
+    check = {"metric": "accuracy", "value": 11 / 12, "baseline": 0.75,
+             "rows": 12}
+    found = aligned_brief(before, unclear, {"check": check})
+    assert found is not None
+    assert found["points"] == [
+        f"学習のときの評価 (学習に使っていない行): {text}"
+    ]
+    # 数が違えば, 渡した表の数も並べる
+    other = aligned_brief(
+        before, unclear, {"check": {**check, "value": 10 / 12}}
+    )
+    assert other is not None
+    assert other["points"][1:] == before["points"][:2]
+    # 件数が違っても並べる
+    rows = aligned_brief(before, {**unclear, "rows": 24}, {"check": check})
+    assert rows is not None
+    assert len(rows["points"]) == 3
+
+
 def mae_column(name: str, level: str, value: float, skill: float,
            small: bool = False) -> dict[str, Any]:
     """
