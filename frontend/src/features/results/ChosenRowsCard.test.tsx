@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react'
 
 import type { Result, Rows } from '../../api/types'
 import { chosenWords, scoreOf } from '../../lib/chosenRows'
-import { ChosenRowsCard } from './ChosenRowsCard'
+import { ChosenRowsCard, PREVIEW } from './ChosenRowsCard'
 
 // 論文 150 本から読む 30 本を選んだ結果 (問題の言葉は「を読む」と「本」)
 const result: Result = {
@@ -70,10 +70,40 @@ describe('結論が選んだ行の一覧', () => {
     rows.mockImplementation((_id, params) => Promise.resolve(page(params?.action)))
   })
 
-  it('結論と同じ言葉のボタンで開き、題を見込みの得の高い順に出す', async () => {
+  it('開かずに、選んだ行の上位を見込みの得の高い順に出す', async () => {
     draw()
-    expect(rows).not.toHaveBeenCalled()
-    fireEvent.click(screen.getByRole('button', { name: '読む 30 本を見る' }))
+    expect(screen.getByRole('heading', { name: '読む 30 本' })).toBeInTheDocument()
+    const list = await screen.findByRole('list', { name: '読む 30 本の上位' })
+    expect(
+      within(list)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual(['1title 深い学習の論文見込みの得 900', '2title 木のモデルの論文見込みの得 800'])
+    expect(rows).toHaveBeenCalledWith('r1', { offset: 0, limit: PREVIEW, action: true })
+    expect(screen.getByText('見込みの得が大きい順の上位 2 本。')).toBeInTheDocument()
+  })
+
+  it('選んだ行が上位の数までなら、全てを上位として出し、開くと選ばなかった行を出す', async () => {
+    const few = {
+      ...result,
+      decision: { ...result.decision!, summary: { rows: 150, acting: 2 } },
+    }
+    draw(few)
+    await screen.findByRole('list', { name: '読む 2 本' })
+    expect(screen.getByText('見込みの得が大きい順に並べた。')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /全て見る/ })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '読まない 148 本も見る' }))
+    const list = await screen.findByRole('list', { name: '読まない 148 本' })
+    expect(within(list).getByText('強化学習の論文')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '読まない 148 本' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+  })
+
+  it('結論と同じ言葉のボタンで全てを開き、題を見込みの得の高い順に出す', async () => {
+    draw()
+    fireEvent.click(screen.getByRole('button', { name: '読む 30 本を全て見る' }))
     const list = await screen.findByRole('list', { name: '読む 30 本' })
     const items = within(list).getAllByRole('listitem')
     expect(items.map((item) => item.textContent)).toEqual([
@@ -82,12 +112,14 @@ describe('結論が選んだ行の一覧', () => {
     ])
     expect(rows).toHaveBeenCalledWith('r1', { offset: 0, limit: 30, action: true })
     expect(screen.getByText('見込みの得が大きい順に並べた。')).toBeInTheDocument()
+    // 開いている間は上位の一覧を重ねて出さない
+    expect(screen.queryByRole('list', { name: '読む 30 本の上位' })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: /もっと見る \(残り 28 本\)/ })).toBeInTheDocument()
   })
 
   it('読まない方に切り替えると、境目に近い行から出す', async () => {
     draw()
-    fireEvent.click(screen.getByRole('button', { name: '読む 30 本を見る' }))
+    fireEvent.click(screen.getByRole('button', { name: '読む 30 本を全て見る' }))
     await screen.findByRole('list', { name: '読む 30 本' })
     const rest = screen.getByRole('button', { name: '読まない 120 本' })
     fireEvent.click(rest)
@@ -111,7 +143,7 @@ describe('結論が選んだ行の一覧', () => {
       },
     }
     draw(budget)
-    fireEvent.click(screen.getByRole('button', { name: '読む 30 本を見る' }))
+    fireEvent.click(screen.getByRole('button', { name: '読む 30 本を全て見る' }))
     await screen.findByRole('list', { name: '読む 30 本' })
     fireEvent.click(screen.getByRole('button', { name: '読まない 120 本' }))
     await screen.findByRole('list', { name: '読まない 120 本' })
@@ -126,7 +158,7 @@ describe('結論が選んだ行の一覧', () => {
       decision: { ...result.decision!, decision: { type: 'quantity' as const } },
     }
     draw(amount)
-    fireEvent.click(screen.getByRole('button', { name: '量を足す 30 件を見る' }))
+    fireEvent.click(screen.getByRole('button', { name: '量を足す 30 件を全て見る' }))
     await screen.findByRole('list', { name: '量を足す 30 件' })
     fireEvent.click(screen.getByRole('button', { name: '量を足さない 120 件' }))
     const list = await screen.findByRole('list', { name: '量を足さない 120 件' })
@@ -141,18 +173,19 @@ describe('結論が選んだ行の一覧', () => {
   it('決め直すと、行の表と一緒に取り直す', async () => {
     const client = new QueryClient()
     draw(result, client)
-    fireEvent.click(screen.getByRole('button', { name: '読む 30 本を見る' }))
+    fireEvent.click(screen.getByRole('button', { name: '読む 30 本を全て見る' }))
     await screen.findByRole('list', { name: '読む 30 本' })
-    expect(rows).toHaveBeenCalledTimes(1)
+    const before = rows.mock.calls.length
     // 決め直したときと同じ鍵で無効にする (DecisionCard と ResultPage の invalidateQueries)
     await act(() => client.invalidateQueries({ queryKey: ['rows', 'r1'] }))
-    expect(rows).toHaveBeenCalledTimes(2)
+    expect(rows).toHaveBeenCalledTimes(before + 1)
+    expect(rows).toHaveBeenLastCalledWith('r1', { offset: 0, limit: 30, action: true })
   })
 
   it('500 行で止まったら、先頭だけ出していると言う', async () => {
     rows.mockImplementation(() => Promise.resolve({ ...page(true), total: 900 }))
     draw()
-    fireEvent.click(screen.getByRole('button', { name: '読む 30 本を見る' }))
+    fireEvent.click(screen.getByRole('button', { name: '読む 30 本を全て見る' }))
     await screen.findByRole('list', { name: '読む 30 本' })
     for (let step = 0; step < 16; step += 1) {
       fireEvent.click(await screen.findByRole('button', { name: /もっと見る/ }))
@@ -169,7 +202,7 @@ describe('結論が選んだ行の一覧', () => {
       ),
     )
     draw()
-    fireEvent.click(screen.getByRole('button', { name: '読む 30 本を見る' }))
+    fireEvent.click(screen.getByRole('button', { name: '読む 30 本を全て見る' }))
     await screen.findByRole('list', { name: '読む 30 本' })
     fireEvent.click(screen.getByRole('button', { name: '読まない 120 本' }))
     expect(await screen.findByText('読まない本が無い。')).toBeInTheDocument()
@@ -189,8 +222,8 @@ describe('結論が選んだ行の一覧', () => {
     rows.mockImplementationOnce(() =>
       Promise.resolve({ ...page(true), title_column: null, titles: [null, null] }),
     )
+    // 初めの問い合わせは開く前の上位の一覧
     draw()
-    fireEvent.click(screen.getByRole('button', { name: '読む 30 本を見る' }))
     expect(await screen.findByText('行 #10')).toBeInTheDocument()
   })
 

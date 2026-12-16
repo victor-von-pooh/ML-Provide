@@ -20,7 +20,7 @@ import { describedBy, formatDateTime } from '../../components/common-utils'
 import { Crumbs, FieldProblems, PageStatus } from '../../components/ui'
 import { problemIds } from '../../lib/problems'
 import { useStage } from '../../lib/stage'
-import { cautionText } from '../../lib/brief'
+import { cautionText, distinctPoints, shortCaution } from '../../lib/brief'
 import { formatNumber, formatPercent, formatTime, formatValue, joinWords } from '../../lib/format'
 import {
   clusterStatusNames,
@@ -109,6 +109,7 @@ import {
   kindPremiseTiles,
   premiseTiles,
   reasonPoints,
+  termsHint,
   triedPoints,
   triedReasonsNote,
 } from '../../lib/conclusion'
@@ -1490,16 +1491,21 @@ export function ResultPage() {
     card.scrollIntoView({ block: 'start' })
     card.focus()
   }
-  // 「この結果: 注意」の印の下の, なぜ確認できないかの文 (下の箇条に同じ文があれば箇条からは外す)
-  const caution = cautionText(brief)
-  // 比べる数に答え合わせの損を出したときは, 同じ数を言う箇条を外す (2 回出さないため)
-  const lossShown = criteria.some((line) => line.startsWith(LOSS_LINE_HEAD))
-  const shownReasons = reasons.filter(
-    (point) => point !== caution && !(lossShown && point.startsWith(LOSS_POINT_HEAD)),
-  )
   // 「この結果: 失敗」の結論は, 弱めて見せる (枠を赤にし, 理由をカードに入れ, 結論の文は参考として小さく).
   // 学習の評価が赤 (下回る) の結果は, 承知の上で結論を見ると決めた後なので, 今の並びで出す
   const weak = brief?.verdict === 'unreliable' && verdict?.level !== 'bad'
+  // 「この結果: 注意」の印の下の, なぜ確認できないかの文. 続きの文が全て下の理由の箇条にあれば,
+  // 頭の 1 文だけを出し, 続きは理由の欄で読む (同じ説明を 2 か所に出さないため)
+  const caution = shortCaution(cautionText(brief), reasons)
+  // 比べる数に答え合わせの損を出したときは, 同じ数を言う箇条を外す (2 回出さないため).
+  // 注意の文と同じ文と, 箇条どうしで重なる文も外す
+  const lossShown = criteria.some((line) => line.startsWith(LOSS_LINE_HEAD))
+  const shownReasons = distinctPoints(
+    reasons.filter((point) => !(lossShown && point.startsWith(LOSS_POINT_HEAD))),
+    caution ? [caution.text] : [],
+  )
+  // 理由の欄を出すか (失敗の結論は, 理由を結論のカードの中に出す)
+  const reasonsShown = !!brief && !weak && (shownReasons.length > 0 || criteria.length > 0)
   // 「詳しく」の行の表の項目の名前
   const rowsHeading = ranking
     ? '並べたアイテム'
@@ -1601,7 +1607,7 @@ export function ResultPage() {
         sentence,
         note,
         tried: tried !== null,
-        reasons,
+        reasons: distinctPoints(reasons),
         reasonsNote: triedReasonsNote(tried !== null, replacedFirst, true, null, reasons[0]),
         premise: premise.tiles ?? [],
         triedPremise: tried ? premiseTiles(tried.decision, data.problem_terms) : null,
@@ -1617,18 +1623,36 @@ export function ResultPage() {
       note={note}
       counted={counted}
       tried={tried !== null}
-      caution={caution}
+      caution={
+        // 頭の 1 文に削ったのに理由の欄が無ければ, 削らずに全文を出す
+        caution && (caution.short && !reasonsShown ? cautionText(brief) : caution.text)
+      }
+      cautionMore={
+        caution?.short && reasonsShown && brief
+          ? `詳しい理由は、下の「${reasonsHeading(brief.verdict)}」にあります。`
+          : null
+      }
+      hint={
+        multi || latest || !data.problem_info?.id
+          ? null
+          : termsHint(tried ?? data.decision, data.problem_terms, tried !== null)
+      }
       weak={weak}
       title={brief?.title ?? null}
     >
       {weak && <ReasonsBody points={shownReasons} criteria={criteria} note={reasonsNote} />}
     </ConclusionCard>
   )
+  // 結論が選んだ行の一覧は, 結論のカード (と差が小さい列の 1 行) のすぐ下に開かずに出す
+  // (誰に何をするかが一番知りたいことのため).
+  // 当てにできない結論 (失敗) は, 一覧を先に読ませないよう ③ 詳しく見る欄に置く
+  const chosenShown = !!sentence && !tried && !latest
   // 差が小さい列の 1 行は, 幅によらず結論のカードの次にも出す (補足の欄は ③ 詳しく見る欄にたたむため)
   const conclusionBlock = conclusionCard && (
     <>
       {conclusionCard}
       <SmallColumnsNote verdict={verdict} />
+      {chosenShown && !weak && <ChosenRowsCard result={data} />}
     </>
   )
   // ② 調整する欄で変えた項目の数 (名前を付けたか, 前提を変えて試しているか)
@@ -1648,7 +1672,7 @@ export function ResultPage() {
         {/* 要約が無い結果は, 判定の注意を今の 1 行で */}
         {!brief && <VerdictCaution brief={brief} verdict={verdict} />}
         {!(weak && chain) && conclusionBlock}
-        {brief && !weak && (
+        {reasonsShown && brief && (
           <ReasonsCard
             heading={reasonsHeading(brief.verdict)}
             points={shownReasons}
@@ -1719,7 +1743,7 @@ export function ResultPage() {
           <div className="@container">
             <div className="grid items-start gap-x-6 gap-y-4 @min-[52.75rem]:grid-cols-[minmax(0,1fr)_minmax(16.25rem,min-content)]">
               <div className="flex min-w-0 flex-col gap-4">
-                {sentence && !tried && !latest && <ChosenRowsCard result={data} />}
+                {chosenShown && weak && <ChosenRowsCard result={data} />}
                 <InputNotices {...noticeProps} part="unused" />
                 <MoreCard>
                   <MoreItem

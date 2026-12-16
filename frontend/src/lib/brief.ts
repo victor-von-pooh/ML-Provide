@@ -81,3 +81,78 @@ export function cautionText(
   const text = found.startsWith(BUT) ? found.slice(BUT.length) : found
   return text || null
 }
+
+/**
+ * 文を「。」ごとに分ける. かぎ括弧 (「」) の中の「。」では分けない (相手の名前などの中にあるため)
+ *
+ * @param text - 文
+ * @returns 「。」で終わる文の並び (最後に「。」の無い残りがあれば, それも 1 つの文にする)
+ */
+export function splitSentences(text: string): string[] {
+  const sentences: string[] = []
+  let depth = 0
+  let start = 0
+  for (let at = 0; at < text.length; at += 1) {
+    const char = text[at]
+    if (char === '「') depth += 1
+    else if (char === '」') depth = Math.max(0, depth - 1)
+    else if (char === '。' && depth === 0) {
+      sentences.push(text.slice(start, at + 1).trim())
+      start = at + 1
+    }
+  }
+  const rest = text.slice(start).trim()
+  if (rest) sentences.push(rest)
+  return sentences.filter((sentence) => sentence !== '')
+}
+
+/**
+ * 理由の箇条から, 同じ文の重なりを除く. 次の 2 つを除き, 空になった箇条は外す.
+ * 1. 箇条の途中の文が, 別の箇条の頭の文と同じなら, その文から後ろ (同じ事柄の続き) を除く.
+ *    その事柄はその別の箇条が言うため
+ * 2. 前の箇条か, 箇条の外 (結論のカードなど) に出した文と同じ文
+ *
+ * @param points - 理由の箇条
+ * @param shown - 箇条の外に出した文
+ * @returns 重なりを除いた箇条
+ */
+export function distinctPoints(points: string[], shown: string[] = []): string[] {
+  const split = points.map(splitSentences)
+  const heads = split.map((sentences) => sentences[0])
+  const seen = new Set(shown.flatMap(splitSentences))
+  const result: string[] = []
+  split.forEach((sentences, index) => {
+    // 別の箇条の頭の文と同じ文が途中にあれば, そこで切る
+    const cut = sentences.findIndex(
+      (sentence, at) => at > 0 && heads.some((head, other) => other !== index && head === sentence),
+    )
+    const kept = (cut >= 0 ? sentences.slice(0, cut) : sentences).filter(
+      (sentence) => !seen.has(sentence),
+    )
+    kept.forEach((sentence) => seen.add(sentence))
+    if (kept.length === 0) return
+    // 何も除かなければ, 元の箇条のまま (文の間の空白を変えない)
+    result.push(kept.length === sentences.length ? (points[index] ?? '') : kept.join(''))
+  })
+  return result
+}
+
+/**
+ * 結論のカードに出す注意の文. 2 文以上あり, 2 文目から後ろが全て理由の箇条にあれば,
+ * 頭の 1 文だけにする (同じ説明を結論のカードと理由の欄の両方に出さないため).
+ * 箇条に無い文があれば, 削らずに全文を返す
+ *
+ * @param caution - cautionText の文
+ * @param points - 理由の箇条 (重なりを除く前)
+ * @returns 頭の 1 文にしたか (short) と, 出す文 (text)
+ */
+export function shortCaution(
+  caution: string | null,
+  points: string[],
+): { text: string; short: boolean } | null {
+  if (!caution) return null
+  const [head, ...rest] = splitSentences(caution)
+  if (!head || rest.length === 0) return { text: caution, short: false }
+  const covered = rest.every((sentence) => points.some((point) => point.includes(sentence)))
+  return covered ? { text: head, short: true } : { text: caution, short: false }
+}

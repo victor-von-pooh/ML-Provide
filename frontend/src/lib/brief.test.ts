@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest'
 
-import { cautionText, splitReason, worstVerdict } from './brief'
+import {
+  cautionText,
+  distinctPoints,
+  shortCaution,
+  splitReason,
+  splitSentences,
+  worstVerdict,
+} from './brief'
 
 describe('worstVerdict', () => {
   it('この結果の赤は、学習の評価の黄と赤より先に選ぶ', () => {
@@ -97,5 +104,55 @@ describe('cautionText', () => {
     ).toBeNull()
     expect(cautionText({ verdict: 'unknown', reason: '確認できない。' })).toBeNull()
     expect(cautionText(null)).toBeNull()
+  })
+})
+
+// 会員の解約の結果の箇条 (学習の評価が黄で「確認できない」にそろえた要約)
+const named = '問題の設定で答えた比べる相手「問い合わせが多い会員に連絡する」とは比べていません。'
+const training = `学習のときの評価 (学習に使っていない行): テスト用の 12 行で、accuracy は 91.7% (11/12) でした。同じ 12 行で、常に「no」を返すモデルは 75.0% です。${named}その相手とも比べるには、「今のやり方をデータでどう書きますか」に答えて学習し直してください。`
+const untested = `${named}その相手とも比べるには、学習・評価の段階で「今のやり方をデータでどう書きますか」に答えて学習し直し、推論パッケージを作り直してください。`
+
+describe('splitSentences', () => {
+  it('「。」ごとに分け、かぎ括弧の中の「。」では分けない', () => {
+    expect(splitSentences('「a。b」を選ぶ。次の文。残り')).toEqual([
+      '「a。b」を選ぶ。',
+      '次の文。',
+      '残り',
+    ])
+  })
+})
+
+describe('distinctPoints', () => {
+  it('別の箇条の頭の文が途中にあれば、そこから後ろを除く', () => {
+    expect(distinctPoints([training, '同じ 12 件で測った。', untested])).toEqual([
+      '学習のときの評価 (学習に使っていない行): テスト用の 12 行で、accuracy は 91.7% (11/12) でした。同じ 12 行で、常に「no」を返すモデルは 75.0% です。',
+      '同じ 12 件で測った。',
+      untested,
+    ])
+  })
+
+  it('前の箇条か箇条の外に出した文と同じ文を除き、空になった箇条は外す', () => {
+    expect(distinctPoints(['a。b。', 'c。b。', 'd。'], ['d。'])).toEqual(['a。b。', 'c。'])
+  })
+
+  it('重なりが無ければ、元の箇条のまま返す', () => {
+    const points = ['a。 b。', 'c。']
+    expect(distinctPoints(points)).toEqual(points)
+  })
+})
+
+describe('shortCaution', () => {
+  it('続きの文が全て箇条にあれば、頭の 1 文だけにする', () => {
+    const caution = `学習の評価で常に同じ値を返すモデルと差があるとは言えません。テスト用の 12 行で、accuracy は 91.7% (11/12) でした。${named}`
+    expect(shortCaution(caution, [training, untested])).toEqual({
+      text: '学習の評価で常に同じ値を返すモデルと差があるとは言えません。',
+      short: true,
+    })
+  })
+
+  it('箇条に無い文があるか、1 文だけなら、削らない', () => {
+    expect(shortCaution('a。b。', ['a。'])).toEqual({ text: 'a。b。', short: false })
+    expect(shortCaution('a。', ['a。'])).toEqual({ text: 'a。', short: false })
+    expect(shortCaution(null, [])).toBeNull()
   })
 })

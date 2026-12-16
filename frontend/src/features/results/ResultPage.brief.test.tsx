@@ -445,3 +445,101 @@ describe('分類の結果の入力の注意', () => {
     expect(screen.queryByRole('note', { name: '推論に渡したデータの注意' })).toBeNull()
   })
 })
+
+describe('結論を先に読む並び', () => {
+  // 学習の評価が黄で「確認できない」にそろえた要約 (注意の文の続きは理由の箇条の先頭にある)
+  const named = '問題の設定で答えた比べる相手「問い合わせが多い会員に連絡する」とは比べていません。'
+  const detail = `テスト用の 12 行で、accuracy は 91.7% (11/12) でした。${named}その相手とも比べるには、「今のやり方をデータでどう書きますか」に答えて学習し直してください。`
+  const head = '学習の評価で常に同じ値を返すモデルと差があるとは言えません。'
+  const untested = `${named}その相手とも比べるには、学習・評価の段階で「今のやり方をデータでどう書きますか」に答えて学習し直し、推論パッケージを作り直してください。`
+  const unknown: Brief = {
+    ...reliable,
+    verdict: 'unknown',
+    reason: `確認できない。${head}${detail}`,
+    points: [
+      `学習のときの評価 (学習に使っていない行): ${detail}`,
+      '同じ 12 件で、常に「no」を返すモデルの accuracy は 75% です。',
+      untested,
+    ],
+  }
+  const chosen = {
+    total: 7,
+    offset: 0,
+    columns: ['index', 'member_id', 'gain_if_acted'],
+    rows: [
+      { index: 31, member_id: 'm31', gain_if_acted: 1680 },
+      { index: 67, member_id: 'm67', gain_if_acted: 1576 },
+    ],
+    sort: 'gain_if_acted',
+    descending: true,
+    title_column: 'member_id',
+    titles: ['m31', 'm67'],
+  } as Rows
+
+  afterEach(() => {
+    tableRows = { total: 0, offset: 0, columns: [], rows: [] } as Rows
+  })
+
+  it('注意の文は頭の 1 文だけを結論に出し、同じ説明は理由の欄に 1 回だけ出す', async () => {
+    current = { ...sorting, brief: unknown, decision } as unknown as Result
+    renderPage()
+    const conclusion = await screen.findByRole('region', { name: '結論' })
+    expect(conclusion.querySelector('[data-caution]')).toHaveTextContent(new RegExp(`^${head}$`))
+    expect(conclusion.querySelector('[data-caution-more]')).toHaveTextContent(
+      '詳しい理由は、下の「なぜ確認できないか」にあります。',
+    )
+    const reasons = screen.getByRole('region', { name: 'なぜ確認できないか' })
+    const items = within(reasons)
+      .getAllByRole('listitem')
+      .map((item) => item.textContent)
+    expect(items).toEqual([
+      '学習のときの評価 (学習に使っていない行): テスト用の 12 行で、accuracy は 91.7% (11/12) でした。',
+      '同じ 12 件で、常に「no」を返すモデルの accuracy は 75% です。',
+      untested,
+    ])
+    // 開かずに読む結論のカードと理由の欄では, 比べていない相手の文は 1 回だけ
+    const visible = `${conclusion.textContent ?? ''}${reasons.textContent ?? ''}`
+    expect(visible.split(named)).toHaveLength(2)
+  })
+
+  it('選んだ行の上位を、開かずに結論のカードと理由の欄の間に出す', async () => {
+    tableRows = chosen
+    current = { ...sorting, brief: unknown, decision } as unknown as Result
+    renderPage()
+    const list = await screen.findByRole('list', { name: '選んだ 7 件の上位' })
+    expect(within(list).getAllByRole('listitem')).toHaveLength(2)
+    const conclusion = screen.getByRole('region', { name: '結論' })
+    const reasons = screen.getByRole('region', { name: 'なぜ確認できないか' })
+    expect(conclusion.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(list.compareDocumentPosition(reasons) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    // 一覧は 1 か所だけ (③ 詳しく見る欄には重ねない)
+    expect(screen.getAllByRole('region', { name: '選んだ行' })).toHaveLength(1)
+  })
+
+  it('問題の言葉に答えていなければ、答えると結論がどう変わるかを結論のカードで 1 回だけ言う', async () => {
+    const problem_info = { id: 'p1', name: '会員の解約', pain: null }
+    current = { ...sorting, brief: reliable, decision, problem_info } as unknown as Result
+    renderPage()
+    const conclusion = await screen.findByRole('region', { name: '結論' })
+    const hint =
+      '問題の設定で行動の言い方、数え方と損得の値の単位に答えると、結論に何をするかと単位が出ます。'
+    expect(conclusion.querySelector('[data-terms-hint]')).toHaveTextContent(hint)
+    expect(screen.getAllByText(hint)).toHaveLength(1)
+  })
+
+  it('問題の言葉に全て答えたか、問題の設定から来ていない結果では、案内を出さない', async () => {
+    const problem_info = { id: 'p1', name: '会員の解約', pain: null }
+    const problem_terms = { action: 'に連絡する', unit: '人', loss_unit: '円' }
+    current = {
+      ...sorting,
+      brief: reliable,
+      decision,
+      problem_info,
+      problem_terms,
+    } as unknown as Result
+    renderPage()
+    const conclusion = await screen.findByRole('region', { name: '結論' })
+    expect(conclusion).toHaveTextContent('40 人のうち 7 人に連絡する。')
+    expect(conclusion.querySelector('[data-terms-hint]')).toBeNull()
+  })
+})

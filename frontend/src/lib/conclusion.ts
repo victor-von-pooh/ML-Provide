@@ -204,6 +204,46 @@ export function conclusionSentence(
   return null
 }
 
+/**
+ * 結論の近くに出す, 問題の言葉に答えると結論がどう変わるかの案内. 問題の設定で答えていない
+ * 任意の問いだけを挙げる. 行動の言い方と数え方は, 対象を選ぶ, 振り分ける, 量を決める意思決定で
+ * 結論の 1 文に使う. 損得の値の単位は, 合わせた費用か見込みの損を書く意思決定 (対象を選ぶ,
+ * 振り分ける) だけで使う
+ *
+ * @param decided - 意思決定の結果 (試しているときは試した決め方)
+ * @param terms - 問題の設定の言葉
+ * @param tried - 前提を変えて試した結論か (振り分ける意思決定は, 試すと見込みの損を書かない)
+ * @returns 案内の文 (答えが全てあるか, 言葉を使わない結論なら null)
+ */
+export function termsHint(
+  decided: DecisionResult | null | undefined,
+  terms: ConclusionTerms | null | undefined,
+  tried = false,
+): string | null {
+  const type = decided?.decision.type
+  if (!decided || !countsOf(decided)) return null
+  if (type !== 'select' && type !== 'triage' && type !== 'quantity') return null
+  const missing: string[] = []
+  if (!writtenAction(terms)) missing.push('行動の言い方')
+  if (!terms?.unit?.trim()) missing.push('数え方')
+  const lossKey =
+    type === 'select' ? 'amount' : type === 'triage' && !tried ? 'expected_cost' : null
+  const loss =
+    lossKey !== null && numberOf(decided.summary, lossKey) !== null && !terms?.loss_unit?.trim()
+  if (loss) missing.push('損得の値の単位')
+  if (missing.length === 0) return null
+  const what =
+    missing.length === 1
+      ? missing[0]
+      : `${missing.slice(0, -1).join('、')}と${missing[missing.length - 1]}`
+  // 行動の言い方と数え方は, 両方そろって初めて結論の 1 文に使う
+  const words = missing.some((name) => name !== '損得の値の単位')
+  const shows = words
+    ? `結論に何をするか${loss ? 'と単位' : ''}が出ます`
+    : '結論の数に単位が付きます'
+  return `問題の設定で${what}に答えると、${shows}。`
+}
+
 /** 問題の言葉の行動の言い方 (助詞だけの答えは無いのと同じ) */
 export function writtenAction(terms?: ConclusionTerms | null): string | undefined {
   const written = terms?.action?.trim()

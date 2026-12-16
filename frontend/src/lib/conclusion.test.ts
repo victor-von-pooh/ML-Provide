@@ -11,6 +11,7 @@ import {
   premiseTiles,
   reasonPoints,
   TERMS_PARTICLES,
+  termsHint,
   totalHead,
   triedPoints,
   triedReasonsNote,
@@ -488,5 +489,47 @@ describe('結論の 1 文を, backend と共通の表で確認する', () => {
       notes: [],
     } as unknown as DecisionResult
     expect(conclusionSentence(decided, null, terms)).toBe(`${expected}。`)
+  })
+})
+
+describe('termsHint', () => {
+  const select = {
+    decision: { type: 'select', positive: 'yes', budget: 20 },
+    summary: { rows: 80, acting: 20, amount: 10000, expected_gain: 27601 },
+    sentences: [],
+    notes: [],
+  } as unknown as DecisionResult
+
+  it('答えていない問いだけを挙げ、結論にどう出るかを言う', () => {
+    expect(termsHint(select, null)).toBe(
+      '問題の設定で行動の言い方、数え方と損得の値の単位に答えると、結論に何をするかと単位が出ます。',
+    )
+    expect(termsHint(select, { action: 'に連絡する', unit: '人' })).toBe(
+      '問題の設定で損得の値の単位に答えると、結論の数に単位が付きます。',
+    )
+    expect(termsHint(select, { unit: '人', loss_unit: '円' })).toBe(
+      '問題の設定で行動の言い方に答えると、結論に何をするかが出ます。',
+    )
+  })
+
+  it('全て答えたか、言葉を使わない結論なら出さない', () => {
+    expect(termsHint(select, { action: 'に連絡する', unit: '人', loss_unit: '円' })).toBeNull()
+    expect(termsHint(null, null)).toBeNull()
+    const treat = { ...select, decision: { type: 'treat' } } as unknown as DecisionResult
+    expect(termsHint(treat, null)).toBeNull()
+  })
+
+  it('量を決める意思決定と、試した振り分けは、損得の単位を聞かない', () => {
+    const quantity = { ...select, decision: { type: 'quantity' } } as unknown as DecisionResult
+    expect(termsHint(quantity, { action: 'を足す', unit: '品' })).toBeNull()
+    const triage = {
+      ...select,
+      decision: { type: 'triage' },
+      summary: { rows: 80, acting: 20, expected_cost: 30 },
+    } as unknown as DecisionResult
+    expect(termsHint(triage, { action: 'を回す', unit: '件' }, true)).toBeNull()
+    expect(termsHint(triage, { action: 'を回す', unit: '件' })).toBe(
+      '問題の設定で損得の値の単位に答えると、結論の数に単位が付きます。',
+    )
   })
 })
