@@ -131,6 +131,21 @@ describe('distinctPoints', () => {
     ])
   })
 
+  it('頭の文だけ同じで、続きが別の箇条に無ければ切らない', () => {
+    const other = `${named}比べるには、問題の設定の相手を学習・評価の段階で選んでください。`
+    const points = [`前の文。${named}この結果は、別の相手とは比べています。`, other]
+    expect(distinctPoints(points)).toEqual([
+      `前の文。${named}この結果は、別の相手とは比べています。`,
+      // 頭の文は前の箇条に出したので外す. 続きは違う文なので残す
+      '比べるには、問題の設定の相手を学習・評価の段階で選んでください。',
+    ])
+  })
+
+  it('頭の句が短い接続の語だけ同じ文は、同じ事柄と見なさない', () => {
+    const points = [`前の文。${named}ただし、数は少ない。`, `${named}ただし、相手は 1 つ。`]
+    expect(distinctPoints(points)[0]).toBe(`前の文。${named}ただし、数は少ない。`)
+  })
+
   it('前の箇条か箇条の外に出した文と同じ文を除き、空になった箇条は外す', () => {
     expect(distinctPoints(['a。b。', 'c。b。', 'd。'], ['d。'])).toEqual(['a。b。', 'c。'])
   })
@@ -148,6 +163,11 @@ describe('shortCaution', () => {
       text: '学習の評価で常に同じ値を返すモデルと差があるとは言えません。',
       short: true,
     })
+  })
+
+  it('重なりを除いた後の箇条で見る。頭の句が同じ文は言われていると見なす', () => {
+    const caution = `学習の評価で差があるとは言えません。${named}その相手とも比べるには、「今のやり方をデータでどう書きますか」に答えて学習し直してください。`
+    expect(shortCaution(caution, distinctPoints([training, untested]))?.short).toBe(true)
   })
 
   it('箇条に無い文があるか、1 文だけなら、削らない', () => {

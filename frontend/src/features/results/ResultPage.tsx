@@ -1494,16 +1494,16 @@ export function ResultPage() {
   // 「この結果: 失敗」の結論は, 弱めて見せる (枠を赤にし, 理由をカードに入れ, 結論の文は参考として小さく).
   // 学習の評価が赤 (下回る) の結果は, 承知の上で結論を見ると決めた後なので, 今の並びで出す
   const weak = brief?.verdict === 'unreliable' && verdict?.level !== 'bad'
-  // 「この結果: 注意」の印の下の, なぜ確認できないかの文. 続きの文が全て下の理由の箇条にあれば,
-  // 頭の 1 文だけを出し, 続きは理由の欄で読む (同じ説明を 2 か所に出さないため)
-  const caution = shortCaution(cautionText(brief), reasons)
-  // 比べる数に答え合わせの損を出したときは, 同じ数を言う箇条を外す (2 回出さないため).
-  // 注意の文と同じ文と, 箇条どうしで重なる文も外す
+  // 比べる数に答え合わせの損を出したときは, 同じ数を言う箇条を外す (2 回出さないため)
   const lossShown = criteria.some((line) => line.startsWith(LOSS_LINE_HEAD))
-  const shownReasons = distinctPoints(
-    reasons.filter((point) => !(lossShown && point.startsWith(LOSS_POINT_HEAD))),
-    caution ? [caution.text] : [],
-  )
+  const lossless = reasons.filter((point) => !(lossShown && point.startsWith(LOSS_POINT_HEAD)))
+  // 「この結果: 注意」の印の下の, なぜ確認できないかの文. 続きの文が全て下の理由の欄に出る箇条に
+  // あれば, 頭の 1 文だけを出し, 続きは理由の欄で読む (同じ説明を 2 か所に出さないため).
+  // 箇条は, 損の箇条を外し, 箇条どうしの重なりを除いた後のもので見る (続きの文を消さないため)
+  const caution = shortCaution(cautionText(brief), distinctPoints(lossless))
+  // 注意の文と同じ文と, 箇条どうしで重なる文も外す. 注意の文は頭の 1 文に削っても, 頭の文しか
+  // 外さないので, 続きの文は箇条に残る
+  const shownReasons = distinctPoints(lossless, caution ? [caution.text] : [])
   // 理由の欄を出すか (失敗の結論は, 理由を結論のカードの中に出す)
   const reasonsShown = !!brief && !weak && (shownReasons.length > 0 || criteria.length > 0)
   // 「詳しく」の行の表の項目の名前

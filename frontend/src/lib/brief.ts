@@ -106,10 +106,31 @@ export function splitSentences(text: string): string[] {
   return sentences.filter((sentence) => sentence !== '')
 }
 
+/** 同じ事柄の続きと見なす, 文の頭の句 (最初の「、」の前) の短さの下限. 「ただし」などの接続の語を除くため */
+const LEAD_MIN = 5
+
+/** 文の頭の句 (最初の「、」の前. 「、」が無いか, 短すぎれば null) */
+function leadOf(sentence: string): string | null {
+  const at = sentence.indexOf('、')
+  return at >= LEAD_MIN ? sentence.slice(0, at) : null
+}
+
+/**
+ * 文が, 別の箇条の文で言われているか. 同じ文があるか, 頭の句 (最初の「、」の前) が同じ文が
+ * あれば言われていると見なす (「その相手とも比べるには、…」のように, 同じ事柄を言い方を
+ * 変えて続ける文のため)
+ */
+function covered(sentence: string, others: string[]): boolean {
+  if (others.includes(sentence)) return true
+  const lead = leadOf(sentence)
+  return lead !== null && others.some((other) => leadOf(other) === lead)
+}
+
 /**
  * 理由の箇条から, 同じ文の重なりを除く. 次の 2 つを除き, 空になった箇条は外す.
- * 1. 箇条の途中の文が, 別の箇条の頭の文と同じなら, その文から後ろ (同じ事柄の続き) を除く.
- *    その事柄はその別の箇条が言うため
+ * 1. 箇条の途中の文が, 別の箇条の頭の文と同じで, そこから後ろの文が全てその別の箇条で
+ *    言われていれば (covered), その文から後ろを除く. 後ろに別の箇条に無い文があれば切らない
+ *    (違う意味の文を消さないため)
  * 2. 前の箇条か, 箇条の外 (結論のカードなど) に出した文と同じ文
  *
  * @param points - 理由の箇条
@@ -118,13 +139,19 @@ export function splitSentences(text: string): string[] {
  */
 export function distinctPoints(points: string[], shown: string[] = []): string[] {
   const split = points.map(splitSentences)
-  const heads = split.map((sentences) => sentences[0])
   const seen = new Set(shown.flatMap(splitSentences))
   const result: string[] = []
   split.forEach((sentences, index) => {
-    // 別の箇条の頭の文と同じ文が途中にあれば, そこで切る
+    // 別の箇条の頭の文と同じ文が途中にあり, 後ろが全てその箇条で言われていれば, そこで切る
     const cut = sentences.findIndex(
-      (sentence, at) => at > 0 && heads.some((head, other) => other !== index && head === sentence),
+      (sentence, at) =>
+        at > 0 &&
+        split.some(
+          (other, which) =>
+            which !== index &&
+            other[0] === sentence &&
+            sentences.slice(at).every((rest) => covered(rest, other)),
+        ),
     )
     const kept = (cut >= 0 ? sentences.slice(0, cut) : sentences).filter(
       (sentence) => !seen.has(sentence),
@@ -138,12 +165,12 @@ export function distinctPoints(points: string[], shown: string[] = []): string[]
 }
 
 /**
- * 結論のカードに出す注意の文. 2 文以上あり, 2 文目から後ろが全て理由の箇条にあれば,
+ * 結論のカードに出す注意の文. 2 文以上あり, 2 文目から後ろが全て理由の箇条で言われていれば (covered),
  * 頭の 1 文だけにする (同じ説明を結論のカードと理由の欄の両方に出さないため).
  * 箇条に無い文があれば, 削らずに全文を返す
  *
  * @param caution - cautionText の文
- * @param points - 理由の箇条 (重なりを除く前)
+ * @param points - 理由の箇条 (distinctPoints で重なりを除いた, 画面に出す箇条)
  * @returns 頭の 1 文にしたか (short) と, 出す文 (text)
  */
 export function shortCaution(
@@ -153,6 +180,11 @@ export function shortCaution(
   if (!caution) return null
   const [head, ...rest] = splitSentences(caution)
   if (!head || rest.length === 0) return { text: caution, short: false }
-  const covered = rest.every((sentence) => points.some((point) => point.includes(sentence)))
-  return covered ? { text: head, short: true } : { text: caution, short: false }
+  // 箇条の頭の文は「学習のときの評価 (…): 」のような見出しで始まることがあるので, 箇条の中に
+  // 文があれば言われていると見なす. 頭の句が同じ文も, 同じ事柄を言うので言われていると見なす
+  const sentences = points.flatMap(splitSentences)
+  const said = rest.every(
+    (sentence) => points.some((point) => point.includes(sentence)) || covered(sentence, sentences),
+  )
+  return said ? { text: head, short: true } : { text: caution, short: false }
 }

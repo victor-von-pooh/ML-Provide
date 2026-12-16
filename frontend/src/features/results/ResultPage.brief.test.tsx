@@ -497,6 +497,13 @@ describe('結論を先に読む並び', () => {
       '同じ 12 件で、常に「no」を返すモデルの accuracy は 75% です。',
       untested,
     ])
+    // 結論のカードで削った続きの文は, 全て理由の欄に出ている (どちらからも消えない)
+    for (const part of [
+      'テスト用の 12 行で、accuracy は 91.7% (11/12) でした。',
+      named,
+      'その相手とも比べるには、',
+    ])
+      expect(reasons).toHaveTextContent(part)
     // 開かずに読む結論のカードと理由の欄では, 比べていない相手の文は 1 回だけ
     const visible = `${conclusion.textContent ?? ''}${reasons.textContent ?? ''}`
     expect(visible.split(named)).toHaveLength(2)
