@@ -84,9 +84,7 @@ describe('意思決定の編集', () => {
     const base = { value: '1000', cost: '50', effect: '-0.2', effect_kind: 'uplift' }
     const form = { type: 'select' as const, positive: 'いる', values: base }
     const { problems } = fromDecisionForm(form, ['いる', 'いない'])
-    expect(problems).toEqual([
-      '「当たりをどうしたいか (減らすなら差が負、増やすなら正が得)」を書く。',
-    ])
+    expect(problems).toEqual(['「効果の向き (減らすなら差が負、増やすなら正が得)」を書く。'])
     const done = fromDecisionForm({ ...form, values: { ...base, effect_goal: 'reduce' } }, [
       'いる',
       'いない',

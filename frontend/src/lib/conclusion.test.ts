@@ -128,7 +128,7 @@ describe('結論の 1 文と前提', () => {
       label: '当たり 1 件の価値',
       value: '行ごと (列「ltv」)',
     })
-    expect(tiles[2]).toEqual({ key: 'effect', label: '行動での確率の差', value: '0.05' })
+    expect(tiles[2]).toEqual({ key: 'effect', label: '確率の差', value: '0.05' })
     expect(tiles.map((tile) => tile.key)).not.toContain('budget_cost')
   })
 

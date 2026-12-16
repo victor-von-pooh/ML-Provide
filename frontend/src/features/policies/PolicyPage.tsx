@@ -7,14 +7,8 @@ import { useApi } from '../../api/client'
 import type { PolicyGuards, PolicySpec } from '../../api/types'
 import { Button, Card, ErrorBox, FieldError, MoreMenu, PageHeader } from '../../components/common'
 import { Crumbs, PageStatus } from '../../components/ui'
-import {
-  actionLabel,
-  FALLBACK_LABELS,
-  parseObservation,
-  spaceLabel,
-  spaceSize,
-} from '../../lib/policy'
-import { guardName } from '../../lib/labels'
+import { actionLabel, parseObservation, spaceLabel, spaceSize } from '../../lib/policy'
+import { fallbackName, guardName } from '../../lib/labels'
 import { useStage } from '../../lib/stage'
 import { BatchCard } from './PolicyResults'
 import { useShortPath } from '../../lib/useShortPath'
@@ -36,7 +30,7 @@ function GuardsList({ guards }: { guards: PolicyGuards }) {
     ['選んでよい行動', guards.allowed_actions ? guards.allowed_actions.join(', ') : '制限なし'],
     [
       '外れたとき',
-      `${FALLBACK_LABELS[fallback.kind] ?? fallback.kind}${
+      `${fallbackName(fallback.kind)}${
         fallback.kind === 'action' ? ` (${JSON.stringify(fallback.action)})` : ''
       }`,
     ],

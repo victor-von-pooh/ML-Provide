@@ -1,17 +1,54 @@
 import type { Decision } from '../api/types'
+import { decisionFieldName, decisionOptionName, plainDecisionFieldName } from './labels'
 
-/** 選んで書く欄の選択肢 (値と説明) */
+/** 選んで書く欄の選択肢 (値と, 名前と説明をつないだ文) */
 export interface Choice {
   value: string
   label: string
 }
 
-/** 意思決定の欄 (名前, 説明, 省けるか, 選んで書くなら選択肢) */
+/** 意思決定の欄 (名前と説明をつないだ文, 省けるか, 選んで書くなら選択肢) */
 export interface DecisionField {
   key: string
   label: string
   optional?: boolean
   choices?: Choice[]
+}
+
+/**
+ * 名前の後ろに括弧で説明を添えた文 (説明が無ければ名前だけ)
+ *
+ * 名前は ML-Quest の表を /api/names から読むので, 読んだ後の名前を使うように, 文は引くたびに作る
+ */
+function noted(name: () => string, note?: string) {
+  return {
+    get label() {
+      return note ? `${name()} (${note})` : name()
+    },
+  }
+}
+
+/**
+ * 意思決定の欄 (名前は ML-Quest の decisionFieldName で引き, 説明は画面が持つ)
+ *
+ * @param type - 意思決定の型
+ * @param key - 欄 (意思決定の項目)
+ * @param note - 名前の後ろに添える説明
+ * @param rest - 省けるかと選択肢
+ * @returns 意思決定の欄
+ */
+function decisionField(
+  type: string,
+  key: string,
+  note?: string,
+  rest: Pick<DecisionField, 'optional' | 'choices'> = {},
+): DecisionField {
+  return { key, ...rest, ...noted(() => decisionFieldName(type, key), note) }
+}
+
+/** 選んで書く値 (名前は ML-Quest の表から引き, 説明は画面が持つ) */
+function option(value: string, note: string): Choice {
+  return { value, ...noted(() => decisionOptionName(value), note) }
 }
 
 /** 意思決定の型の名前と, 型ごとの欄 */
@@ -20,13 +57,10 @@ export const DECISION_TYPES: Record<Decision['type'], { label: string; fields: D
     quantity: {
       label: '量を決める (補充、仕入れ、人員)',
       fields: [
-        { key: 'under_cost', label: '1 単位足りないときの損 (欠品の利益など)' },
-        {
-          key: 'over_cost',
-          label: '1 単位余ったときの損 (捨てるなら原価、持ち越すなら保管の費用)',
-        },
-        { key: 'stock', label: '今ある量 (数か列の名前)', optional: true },
-        { key: 'step', label: '量の刻み (箱の単位など)', optional: true },
+        decisionField('quantity', 'under_cost', '欠品の利益など'),
+        decisionField('quantity', 'over_cost', '捨てるなら原価、持ち越すなら保管の費用'),
+        decisionField('quantity', 'stock', '数か列の名前', { optional: true }),
+        decisionField('quantity', 'step', '箱の単位など', { optional: true }),
         {
           key: 'current',
           label: '今のやり方で足した量の列 (バックテストで比べる)',
@@ -37,31 +71,30 @@ export const DECISION_TYPES: Record<Decision['type'], { label: string; fields: D
     select: {
       label: '対象を選ぶ (引き止め、営業先、点検)',
       fields: [
-        { key: 'value', label: '当たり 1 件の価値 (数か列の名前)' },
-        { key: 'cost', label: '行動 1 件の費用 (数か列の名前)' },
-        {
-          key: 'effect_kind',
-          label: '効果の渡し方 (防げる割合か、行動したとき − しないときの当たりの確率)',
-          optional: true,
-          choices: [
-            { value: 'share', label: '防げる割合 (仮定)' },
-            { value: 'uplift', label: '確率の差 (効果のモデル)' },
-          ],
-        },
+        decisionField('select', 'value', '数か列の名前'),
+        decisionField('select', 'cost', '数か列の名前'),
+        decisionField(
+          'select',
+          'effect_kind',
+          '防げる割合か、行動したとき − しないときの当たりの確率',
+          {
+            optional: true,
+            choices: [option('share', '仮定'), option('uplift', '効果のモデル')],
+          },
+        ),
+        // 効果の欄は渡し方で名前が変わらないように, 欄の名前 (行動の効果) で出す
         {
           key: 'effect',
-          label: '効果 (割合は 0 から 1、確率の差は -1 から 1。数か列の名前)',
+          ...noted(
+            () => plainDecisionFieldName('effect'),
+            '割合は 0 から 1、確率の差は -1 から 1。数か列の名前',
+          ),
         },
-        {
-          key: 'effect_goal',
-          label: '当たりをどうしたいか (減らすなら差が負、増やすなら正が得)',
-          choices: [
-            { value: 'reduce', label: '減らしたい (解約など)' },
-            { value: 'raise', label: '増やしたい (成約など)' },
-          ],
-        },
-        { key: 'budget', label: '行動できる件数の上限', optional: true },
-        { key: 'budget_cost', label: '費用の上限', optional: true },
+        decisionField('select', 'effect_goal', '減らすなら差が負、増やすなら正が得', {
+          choices: [option('reduce', '解約など'), option('raise', '成約など')],
+        }),
+        decisionField('select', 'budget', undefined, { optional: true }),
+        decisionField('select', 'budget_cost', undefined, { optional: true }),
         {
           key: 'current',
           label: '今のやり方で行動したかの列 (バックテストで比べる)',
@@ -72,9 +105,9 @@ export const DECISION_TYPES: Record<Decision['type'], { label: string; fields: D
     triage: {
       label: '振り分ける (当たりと見たものだけ行動する。再検査、傘を持つ)',
       fields: [
-        { key: 'miss_cost', label: '当たりを見逃す損' },
-        { key: 'false_alarm_cost', label: '外れを回す損 (空振り)' },
-        { key: 'capacity', label: '回せる件数の上限 (人手)', optional: true },
+        decisionField('triage', 'miss_cost'),
+        decisionField('triage', 'false_alarm_cost', '空振り'),
+        decisionField('triage', 'capacity', '人手', { optional: true }),
         {
           key: 'current',
           label: '今のやり方で回したかの列 (バックテストで比べる)',

@@ -293,9 +293,7 @@ describe('分類の結果の結論, 理由, 前提', () => {
     expect(card).toHaveTextContent('40 件のうち 7 件を選ぶ。')
     expect(card).toHaveTextContent('費用は合わせて 10,500、見込みの得は 3,000。')
     const premise = screen.getByRole('region', { name: '決めた前提' })
-    expect(within(premise).getByText('行動で防げる割合').nextElementSibling).toHaveTextContent(
-      '20%',
-    )
+    expect(within(premise).getByText('防げる割合').nextElementSibling).toHaveTextContent('20%')
     expect(within(premise).getByText('行動する件数の上限').nextElementSibling).toHaveTextContent(
       '300',
     )

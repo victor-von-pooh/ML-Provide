@@ -5,7 +5,7 @@ import type {
   ClusterStability,
   Result,
 } from '../api/types'
-import { metricName } from './labels'
+import { clusterColumnNames, metricName, stabilityName } from './labels'
 
 /** 群分けの推論パッケージで使えない機能 (出力が行ごとの群のため) */
 export const CLUSTER_UNSUPPORTED =
@@ -22,33 +22,15 @@ export const READY_CLUSTER_NO_PROBLEM =
 /** 群の要約の最後の行の名前 (ML-EDA と ML-Inference と同じ) */
 export const ALL_ROWS = '全体'
 
-/** 群の安定性の作り直し方の日本語の名前 (ML-Inference の文と同じ言葉) */
-export const STABILITY_METHODS: Record<string, string> = {
-  seed: '種を変えて作り直す',
-  sample: '標本を変えて作り直す',
-}
-
-/** 群に割り当てた行の表の見出しの日本語の名前 (CSV の見出しは英字のまま) */
-export const CLUSTER_HEADINGS: Record<string, string> = {
-  index: '#',
-  group: 'グループ',
-  distance: '距離',
-  status: '状態',
-  reason: '理由',
-}
-
 /**
- * 群に割り当てた行の表の見出し. 中心から遠いかの列 (far) の見出しは, 遠さの上限を持つ推論パッケージ
- * (バージョン 16 と 17) の結果だけ (バージョン 9 と 10 の結果の far は元の列のため)
+ * 群に割り当てた行の表の見出し. 行の位置 (index) は画面の行の番号なので「#」. 他の列 (グループ,
+ * 距離など) の名前は ML-Inference の表を /api/names から読む (CSV の見出しは英字のまま).
+ * 中心から遠いかの列 (far) の見出しは, 遠さの上限を持つ推論パッケージ (バージョン 16 と 17) の
+ * 結果だけ (バージョン 9 と 10 の結果の far は元の列のため)
  */
 export function clusterHeadings(farred: boolean): Record<string, string> {
-  return farred ? { ...CLUSTER_HEADINGS, far: '中心から遠い' } : CLUSTER_HEADINGS
-}
-
-/** 群に割り当てた行の表の状態の日本語の名前 */
-export const CLUSTER_STATUS_LABELS: Record<string, string> = {
-  ok: '割り当て済み',
-  skipped: '割り当て不可',
+  const { far, ...columns } = clusterColumnNames()
+  return farred && far !== undefined ? { index: '#', ...columns, far } : { index: '#', ...columns }
 }
 
 /** 群に割り当てた行の表で, 先に並べる列 (行の位置, 群, 距離, 状態, 理由) */
@@ -149,7 +131,7 @@ export function diffText(value: number | null | undefined): string {
 
 /** 作り直し方と回数の文 (種を変えて作り直す, 5 回) */
 export function stabilityMethodText(stability: ClusterStability): string {
-  const method = STABILITY_METHODS[stability.method] ?? stability.method
+  const method = stabilityName(stability.method)
   return `${method}、${stability.repeats} 回`
 }
 

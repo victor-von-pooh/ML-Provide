@@ -41,7 +41,7 @@ import {
   GROUPS_TEXT,
   learnerText,
   modelText,
-  OUTCOME_LABELS,
+  outcomeText,
   PREMISE_TEXT,
   topText,
   UPLIFT_UNSUPPORTED,
@@ -373,7 +373,7 @@ function UpliftRows({
         <span className="block text-xs text-ink-2">{GROUPS_TEXT}</span>
         <span className="block text-xs text-ink-2">{PREMISE_TEXT}</span>
       </Row>
-      <Row label="結果の種類">{OUTCOME_LABELS[uplift.outcome] ?? uplift.outcome}</Row>
+      <Row label="結果の種類">{outcomeText(uplift.outcome)}</Row>
       <Row label={`見積もりに使う列 (${uplift.features.length})`}>
         <span className="font-mono text-xs">{uplift.features.join(', ')}</span>
         <span className="block text-xs text-ink-2">

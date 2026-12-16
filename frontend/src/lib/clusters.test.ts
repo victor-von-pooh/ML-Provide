@@ -68,6 +68,7 @@ describe('グループ分けの結果と欄', () => {
     ).toEqual(['index', 'group', 'distance', 'status', 'reason', 'far', 'customer'])
     expect(clusterHeadings(false).far).toBeUndefined()
     expect(clusterHeadings(false).group).toBe('グループ')
+    expect(clusterHeadings(false).index).toBe('#')
   })
 
   it('遠い行の件数はグループ分けの結果の結論から読み、上限が無い推論パッケージの結果は undefined', () => {

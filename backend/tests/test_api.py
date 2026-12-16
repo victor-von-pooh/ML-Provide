@@ -15,6 +15,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from ml_eda import export_dataset, load_data
 from ml_modelcontrol import build_model
+from ml_quest.verdict import LEVEL_BADGES
 
 from ml_provide import reasons
 from ml_provide.app import cookie_name, create_api, create_app
@@ -196,6 +197,17 @@ def test_names_come_from_the_libraries(client: TestClient) -> None:
         "verdicts": VERDICT_NAMES,
         "verdict_heads": VERDICT_LABELS,
         "reason_headings": REASON_HEADINGS,
+        "level_badges": LEVEL_BADGES,
+        "decision_fields": ml_quest.DECISION_FIELD_NAMES,
+        "decision_type_fields": ml_quest.DECISION_TYPE_FIELD_NAMES,
+        "decision_options": ml_quest.DECISION_OPTION_NAMES,
+        "learners": ml_quest.UPLIFT_LEARNER_NAMES,
+        "outcomes": ml_quest.UPLIFT_OUTCOME_NAMES,
+        "effect_units": ml_quest.EFFECT_UNIT_NAMES,
+        "stabilities": ml_quest.GROUP_STABILITY_NAMES,
+        "fallbacks": ml_inference.FALLBACK_NAMES,
+        "cluster_columns": ml_inference.CLUSTER_COLUMN_NAMES,
+        "cluster_statuses": ml_inference.CLUSTER_STATUS_NAMES,
     }
     # 推論パッケージの種類のうちタスクと同じ名前のものは, タスクの名前で出す
     assert {"anomaly", "uplift", "price", "demand", "group", "rank"} <= set(

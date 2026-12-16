@@ -8,7 +8,8 @@ import { PathPicker } from '../../components/PathPicker'
 import { ExperimentsDialog } from '../bundles/ExperimentsDialog'
 import { Button, Card, EmptyState, ErrorBox, PageHeader, Spinner } from '../../components/common'
 import { Crumbs } from '../../components/ui'
-import { FALLBACK_LABELS, spaceLabel } from '../../lib/policy'
+import { fallbackName } from '../../lib/labels'
+import { spaceLabel } from '../../lib/policy'
 import { useStage } from '../../lib/stage'
 
 /** 登録した強化学習の方策パッケージの一覧 */
@@ -112,10 +113,7 @@ export function PoliciesPage() {
                     )}
                   </td>
                   <td className="px-4 py-2 text-ink-2">
-                    {policy.spec
-                      ? (FALLBACK_LABELS[policy.spec.guards.fallback.kind] ??
-                        policy.spec.guards.fallback.kind)
-                      : '-'}
+                    {policy.spec ? fallbackName(policy.spec.guards.fallback.kind) : '-'}
                   </td>
                 </tr>
               ))}

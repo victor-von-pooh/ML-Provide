@@ -1,12 +1,5 @@
 import type { PolicyAct, PolicySpace } from '../api/types'
 
-/** 外れたときの動きの名前 */
-export const FALLBACK_LABELS: Record<string, string> = {
-  stop: '止める',
-  handover: '元の制御に戻す',
-  action: '決めた行動にする',
-}
-
 /** 空間の要素の数 (discrete は 1 つ) */
 export function spaceSize(space: PolicySpace): number {
   if (space.type === 'discrete') return 1
