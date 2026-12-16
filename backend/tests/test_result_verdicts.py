@@ -909,6 +909,15 @@ def test_chain_verdict_traces_made(
     write_evaluation(paths["run"], "trivial_test", [BAD_ROW])
     untraced = api.with_chain_verdict(meta)["chain_verdict"]
     assert untraced["verdict"] != "unreliable"
+    # API で出し直したときも, 登録からたどった赤の判定の写し
+    concluded = client.post(
+        f"/api/results/{result['id']}/conclude", json={"rules": {}}
+    )
+    assert concluded.status_code == 200, concluded.text
+    written = yaml.safe_load(
+        (place / "result.yaml").read_text(encoding="utf-8")
+    )["chain_verdict"]
+    assert (written["verdict"], written["level"]) == ("unreliable", "bad")
 
 
 def test_chain_verdict_removed() -> None:
