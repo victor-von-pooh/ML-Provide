@@ -34,6 +34,7 @@ from ml_provide.briefs import (
     ahead_of,
     aligned_brief,
     chain_ahead,
+    chain_verdict,
     decision_counts,
     safe_brief,
 )
@@ -2640,6 +2641,8 @@ def conclude_into(
     # 保留の行は決め方で変わるので, 数えていた確認も数え直す
     meta = rechecked(meta, conclusion["frame"])
     meta = with_tally(meta, conclusion["frame"])
+    # 段をつないだ結果は, 数え直した結論の判定を写す
+    meta = with_chain_verdict(meta)
 
     # 隣に書いてから置き換え (読んでいる途中で壊れた表を見せないように)
     temporary = place / f".writing-{uuid.uuid4().hex[:8]}"
@@ -2850,6 +2853,36 @@ def with_tally(meta: dict[str, Any], frame: pd.DataFrame) -> dict[str, Any]:
     return meta
 
 
+def with_chain_verdict(meta: dict[str, Any]) -> dict[str, Any]:
+    """
+    段をつないだ結果の中身に, 結論の判定の写し (chain_verdict) を入れる関数
+
+    Parameters
+    ----------
+    meta: dict[str, Any]
+        result.yaml の中身 (予測の表 frame を持っていてもよい)
+
+    Returns
+    ----------
+    meta: dict[str, Any]
+        chain_verdict を入れた中身. 決められなければ chain_verdict を
+        除いた中身. 段をつないだ結果でなければそのまま
+    """
+    if not isinstance(meta.get("chain"), dict):
+        return meta
+    plain = {
+        key: value for key, value in meta.items()
+        if key not in ("frame", "chain_verdict")
+    }
+    verdict, _ = result_origin(plain, None)
+    found = chain_verdict(plain, verdict)
+    meta = {k: v for k, v in meta.items() if k != "chain_verdict"}
+    if found is not None:
+        meta["chain_verdict"] = found
+
+    return meta
+
+
 def same_row_check(meta: dict[str, Any]) -> bool:
     """
     結果が, 同じ行の正解の列と予測を比べる確認を持つかを返す関数
@@ -2971,7 +3004,7 @@ def decide_into(
     else:
         meta["decision"] = None
     # 行動が変わるので, 正解の列と比べた行動の数も数え直す
-    meta = with_tally(rechecked(meta, frame), frame)
+    meta = with_chain_verdict(with_tally(rechecked(meta, frame), frame))
     temporary = place / f".writing-{uuid.uuid4().hex[:8]}"
     try:
         ml_inference.write_result({**meta, "frame": frame}, temporary)
