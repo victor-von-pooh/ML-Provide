@@ -410,7 +410,7 @@ def test_amount_brief() -> None:
     assert brief is not None
     assert (brief["verdict"], brief["check_level"]) == ("unknown", "unknown")
     assert brief["reason"].endswith(
-        "行ごとの差を記録していないので、差があるかを確かめられません。"
+        "行ごとの差を記録していないので、差があるか確認できません。"
     )
     assert brief["next"] == "同じ表で推論し直すと、差があるかを確認できます。"
 
