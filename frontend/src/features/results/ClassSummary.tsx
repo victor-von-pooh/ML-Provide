@@ -90,6 +90,8 @@ export function ConclusionCard({
   counted = null,
   tried = false,
   caution = null,
+  cautionMore = null,
+  hint = null,
   weak = false,
   title = null,
   children,
@@ -103,6 +105,10 @@ export function ConclusionCard({
   tried?: boolean
   /** 「この結果: 注意」のラベルに添える, 何に注意するかの文 (注意でなければ null) */
   caution?: string | null
+  /** 注意の文の続きを, 理由の欄で読むよう添える文 (注意の文を頭の 1 文に削ったときだけ) */
+  cautionMore?: string | null
+  /** 問題の言葉に答えると結論がどう変わるかの案内 (答えが全てあれば null) */
+  hint?: string | null
   /** 当てにできない結論を弱めて見せるか (この結果: 失敗で, 結論を隠していない結果) */
   weak?: boolean
   /** 判定のラベルの横に添える, 何を上回ったかの見出し (brief.title. 無ければ null) */
@@ -153,9 +159,21 @@ export function ConclusionCard({
         {sentence}
       </p>
       {note && <p className="text-[15px] text-ink-2">{note}</p>}
+      {hint && (
+        <p data-terms-hint className="text-sm text-ink-3">
+          {hint}
+        </p>
+      )}
       {verdict && caution && (
-        <p data-caution className="text-[15px] text-warning-text">
-          {caution}
+        <p className="text-[15px]">
+          <span data-caution className="text-warning-text">
+            {caution}
+          </span>
+          {cautionMore && (
+            <span data-caution-more className="text-ink-2">
+              {cautionMore}
+            </span>
+          )}
         </p>
       )}
       {counted && (
