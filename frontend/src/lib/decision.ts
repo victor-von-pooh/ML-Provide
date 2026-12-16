@@ -16,16 +16,20 @@ export interface DecisionField {
 }
 
 /**
- * 名前の後ろに括弧で説明を添えた文 (説明が無ければ名前だけ)
+ * 名前の後ろに括弧で説明を添えた文 (説明が無ければ名前だけ) を label に持たせる
  *
  * 名前は ML-Quest の表を /api/names から読むので, 読んだ後の名前を使うように, 文は引くたびに作る
+ * (label は getter. スプレッドで写すと, その時の値で止まるので写さない)
  */
-function noted(name: () => string, note?: string) {
-  return {
-    get label() {
-      return note ? `${name()} (${note})` : name()
-    },
-  }
+function noted<T extends object>(
+  base: T,
+  name: () => string,
+  note?: string,
+): T & { label: string } {
+  return Object.defineProperty(base, 'label', {
+    enumerable: true,
+    get: () => (note ? `${name()} (${note})` : name()),
+  }) as T & { label: string }
 }
 
 /**
@@ -43,12 +47,12 @@ function decisionField(
   note?: string,
   rest: Pick<DecisionField, 'optional' | 'choices'> = {},
 ): DecisionField {
-  return { key, ...rest, ...noted(() => decisionFieldName(type, key), note) }
+  return noted({ key, ...rest }, () => decisionFieldName(type, key), note)
 }
 
 /** 選んで書く値 (名前は ML-Quest の表から引き, 説明は画面が持つ) */
 function option(value: string, note: string): Choice {
-  return { value, ...noted(() => decisionOptionName(value), note) }
+  return noted({ value }, () => decisionOptionName(value), note)
 }
 
 /** 意思決定の型の名前と, 型ごとの欄 */
@@ -83,13 +87,11 @@ export const DECISION_TYPES: Record<Decision['type'], { label: string; fields: D
           },
         ),
         // 効果の欄は渡し方で名前が変わらないように, 欄の名前 (行動の効果) で出す
-        {
-          key: 'effect',
-          ...noted(
-            () => plainDecisionFieldName('effect'),
-            '割合は 0 から 1、確率の差は -1 から 1。数か列の名前',
-          ),
-        },
+        noted(
+          { key: 'effect' },
+          () => plainDecisionFieldName('effect'),
+          '割合は 0 から 1、確率の差は -1 から 1。数か列の名前',
+        ),
         decisionField('select', 'effect_goal', '減らすなら差が負、増やすなら正が得', {
           choices: [option('reduce', '解約など'), option('raise', '成約など')],
         }),
