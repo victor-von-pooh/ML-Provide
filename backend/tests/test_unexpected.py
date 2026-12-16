@@ -6,7 +6,7 @@ import pytest
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
-from ml_provide.api import user_error
+from ml_provide.api import user_code_error, user_error
 from ml_provide.app import create_api
 from ml_provide.unexpected import (
     UNEXPECTED_MESSAGE,
@@ -68,6 +68,7 @@ def test_is_unexpected() -> None:
         ValueError("列がありません。"), ValueError("horizon は 1 以上です: 0"),
         IndexError("3 番目の件はありません。"),
         OSError("x"), FileNotFoundError("x"), ImportError("x"),
+        UnicodeDecodeError("utf-8", b"\x82", 0, 1, "invalid start byte"),
         ConfigKeyError("x"),
     ):
         assert not is_unexpected(error), repr(error)
@@ -118,13 +119,13 @@ def test_uncaught_error(
     None
     """
     api = create_api(data_dir=tmp_path)
-    secret = "price"
+    secret, refusal = "price", "列がありません。"
 
     def broken() -> None:
         raise KeyError(secret)
 
     def refused() -> None:
-        raise ValueError("列がありません。")
+        raise ValueError(refusal)
 
     api.add_api_route("/broken", broken)
     api.add_api_route("/refused", refused)
@@ -137,10 +138,14 @@ def test_uncaught_error(
     assert response.json() == {"detail": UNEXPECTED_MESSAGE}
     assert "KeyError" in caplog.text and "'price'" not in caplog.text
 
-    # 想定どおりは例外の文のまま
-    response = client.get("/refused")
+    # 想定どおりは例外の文のままで, ログには warning で種類が残る
+    caplog.clear()
+    with caplog.at_level(logging.WARNING):
+        response = client.get("/refused")
     assert response.status_code == 500
     assert response.json() == {"detail": "列がありません。"}
+    assert [record.levelno for record in caplog.records] == [logging.WARNING]
+    assert "ValueError" in caplog.text and "列がありません" not in caplog.text
 
 
 def test_http_detail(tmp_path: Path) -> None:
@@ -205,7 +210,8 @@ def test_http_detail(tmp_path: Path) -> None:
 def test_user_code_error(tmp_path: Path) -> None:
     """
     推論で起きたユーザーのコードの例外は, 組み込みの例外でも種類と文を
-    そのまま出すことを確かめる関数
+    そのまま出し, ユーザーのコードでない所の例外は固定の文にすることを
+    確かめる関数
 
     Parameters
     ----------
@@ -222,11 +228,24 @@ def test_user_code_error(tmp_path: Path) -> None:
         try:
             raise RuntimeError("mat1 and mat2 shapes cannot be multiplied")
         except RuntimeError as error:
+            raise user_code_error(error) from error
+
+    def store() -> None:
+        try:
+            raise KeyError("price")
+        except KeyError as error:
             raise user_error(error) from error
 
     api.add_api_route("/infer", infer)
-    response = TestClient(api).get("/infer")
+    api.add_api_route("/store", store)
+    client = TestClient(api)
+    response = client.get("/infer")
     assert response.status_code == 400
     assert response.json() == {
-        "detail": "mat1 and mat2 shapes cannot be multiplied"
+        "detail": "RuntimeError: mat1 and mat2 shapes cannot be multiplied"
     }
+
+    # ユーザーのコードでない所 (目印の無い user_error) は固定の文
+    response = client.get("/store")
+    assert response.status_code == 400
+    assert response.json() == {"detail": UNEXPECTED_MESSAGE}

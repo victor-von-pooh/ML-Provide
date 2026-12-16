@@ -2393,3 +2393,42 @@ def test_chain_fresh_experiment(
     # 推論したファイルが無くなれば, 既定は空
     source.unlink()
     assert client.get(f"/api/chains/{PROBLEM_ID}").json()["source"] is None
+
+
+def test_predict_chain_user_code_error(
+    client: TestClient, chained: dict[str, Any], tmp_path: Path,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    段をつないだ推論で, 推論パッケージのモデル (ユーザーのコード) が投げた
+    組み込みの例外が, 固定の文に替わらず種類と文のまま出ることを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    chained: dict[str, Any]
+        段に分けた問題と段ごとの推論パッケージ
+    tmp_path: Path
+        一時ディレクトリ
+    monkeypatch: pytest.MonkeyPatch
+        推論を差し替える pytest の fixture
+
+    Returns
+    ----------
+    None
+    """
+    source = tmp_path / "new.csv"
+    pd.read_csv(chained["csv"]).head(5).to_csv(source, index=False)
+
+    def broken(*args: Any, **kwargs: Any) -> Any:
+        raise RuntimeError("mat1 and mat2 shapes cannot be multiplied")
+
+    monkeypatch.setattr(ml_inference, "infer", broken)
+    bundles = {"天気": chained["weather"], "傘": chained["umbrella"]}
+    response = client.post(f"/api/chains/{PROBLEM_ID}/predict", json={
+        "bundles": bundles, "source": str(source),
+    })
+    assert response.status_code == 400, response.text
+    detail = response.json()["detail"]
+    assert "で推論できません: RuntimeError: mat1 and mat2 shapes" in detail

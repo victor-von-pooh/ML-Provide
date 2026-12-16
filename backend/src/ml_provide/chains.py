@@ -36,7 +36,7 @@ from ml_provide.api import (
     read_meta,
     result_view,
     save_result,
-    user_error,
+    user_code_error,
 )
 from ml_provide.bundle_kinds import column_bundle, readable_bundle
 from ml_provide.cache import open_bundle, remember_warnings
@@ -867,12 +867,12 @@ def predict_chain(
                     decision={},
                 )
             except Exception as error:
-                failed = user_error(error)
-                raise HTTPException(
+                failed = user_code_error(error)
+                raise mark_user_code(HTTPException(
                     failed.status_code,
                     f"{part_title(position, link['id'])}で推論できません: "
                     f"{inner(failed.detail)}。"
-                ) from error
+                )) from error
             result["frame"] = ml_inference.blank_future(
                 mark_skipped(
                     result["frame"], skipped_before(link, done, len(table)),
@@ -928,7 +928,7 @@ def predict_chain(
                 )
     except Exception as error:
         shutil.rmtree(place, ignore_errors=True)
-        raise user_error(error) from error
+        raise user_code_error(error) from error
     view = result_view(view["id"], place, store=get_store(request))
 
     return view

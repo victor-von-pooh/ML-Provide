@@ -101,7 +101,7 @@ from ml_provide.splits import (
     split_source,
 )
 from ml_provide.store import Store
-from ml_provide.unexpected import mark_user_code, message_of
+from ml_provide.unexpected import is_unexpected, mark_user_code, message_of
 from ml_provide.units import unit_hint
 from ml_provide.verdict_names import (
     REASON_HEADINGS,
@@ -341,10 +341,33 @@ def user_error(error: Exception) -> HTTPException:
     """
     # SpecError などのエラーメッセージをそのまま (登録されていない部品は起動の
     # 設定の案内付き)
-    # 推論パッケージのモデルと手順はユーザーのコードなので, 想定外の例外でも
-    # 種類と文をそのまま出す (ML-Studio の DESIGN の「想定外のエラー」)
     message = unit_hint(error) or str(error) or type(error).__name__
-    exception = mark_user_code(HTTPException(400, message))
+    exception = HTTPException(400, message)
+
+    return exception
+
+
+def user_code_error(error: Exception) -> HTTPException:
+    """
+    推論パッケージのモデルと手順 (ユーザーのコード) を動かす所で起きた例外を,
+    画面に出す 400 の例外にする関数
+
+    ユーザーが自分のコードを直せるように, 想定外の例外でも固定の文に替えず,
+    種類と文を出す (ML-Studio の DESIGN の「想定外のエラー」)
+
+    Parameters
+    ----------
+    error: Exception
+        起きた例外
+
+    Returns
+    ----------
+    exception: HTTPException
+        目印を付けた 400 の例外
+    """
+    exception = mark_user_code(user_error(error))
+    if is_unexpected(error) and unit_hint(error) is None:
+        exception.detail = f"{type(error).__name__}: {error}"
 
     return exception
 
@@ -390,7 +413,7 @@ def bundle_error(path: str, error: Exception) -> HTTPException:
     # 無ければ両方の案内)
     message = join_hints(unit_hint(error), missing_procedure(path))
     if message is None:
-        exception = user_error(error)
+        exception = user_code_error(error)
         return exception
     exception = mark_user_code(HTTPException(400, message))
 
@@ -868,7 +891,7 @@ def create_bundle(request: Request, body: BundleCreate) -> dict[str, Any]:
             procedure=body.procedure, items=body.items
         )
     except Exception as error:
-        exception = user_error(error)
+        exception = user_code_error(error)
         # 雑音だけの推論パッケージの 1 件の形のエラー (output.shape のエラーと, モデルの
         # 入力と形が合わない実行時のエラー) は, 画面の 1 件の形の欄へ案内
         # (重みが定義と合わないエラー (state_dict) は形の欄では直らないので
@@ -974,7 +997,7 @@ def create_ready_bundle(
     except FetchError as error:
         raise HTTPException(502, str(error)) from error
     except Exception as error:
-        raise user_error(error) from error
+        raise user_code_error(error) from error
     entry = store.add(place, body.name, managed=True, bundle_id=bundle_id)
     view = bundle_view(entry)
 
@@ -1674,7 +1697,7 @@ def predict(
             ) else None
             if reason is not None:
                 raise HTTPException(400, reason) from error
-            failed = user_error(error)
+            failed = user_code_error(error)
             if not readable_bundle(bundle):
                 # 読み方を決める欄の無い画面なので, 欄への案内は出さない
                 failed.detail = without_reading_hint(str(failed.detail))
@@ -2008,7 +2031,7 @@ def save_result(
                 )
     except Exception as error:
         shutil.rmtree(place, ignore_errors=True)
-        raise user_error(error) from error
+        raise user_code_error(error) from error
     view = result_view(result_id, place, store=get_store(request))
 
     return view
