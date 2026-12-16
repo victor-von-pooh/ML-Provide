@@ -2001,7 +2001,8 @@ test('既製のモデルの推論パッケージをプレビューして作り, 
   const id = new URL(page.url()).pathname.split('/').pop() ?? ''
   try {
     await expect(page.getByRole('note', { name: 'ライセンスの警告' })).toBeVisible()
-    await expect(page.getByText(/e2e の colors \(重み V1\)/)).toBeVisible()
+    // (ライセンスの警告の 1 文も同じ名前で始まるので, 出どころの行だけを見る)
+    await expect(page.getByText('e2e の colors (重み V1)', { exact: true })).toBeVisible()
     await expect(page.getByText(/e2e-colors-0123abcd\.pth/)).toBeVisible()
     await expect(page.getByText(/保存場所にない/)).toBeVisible()
     await expect(page.getByRole('region', { name: '意思決定' })).toHaveCount(0)
@@ -2086,7 +2087,8 @@ test('既製の埋め込みのグループ分けの推論パッケージを場�
     // 推論パッケージの画面: 既製のモデルの出どころと前処理, 群の要約の列, 群の数, 学習の群の安定性
     await page.goto(`/bundles/${bundle.id}`)
     await expect(page.getByRole('heading', { name: '商品の写真のグループ' })).toBeVisible()
-    await expect(page.getByText('e2e の colors (重み V1)')).toBeVisible()
+    // (ライセンスの警告の 1 文も同じ名前で始まるので, 出どころの行だけを見る)
+    await expect(page.getByText('e2e の colors (重み V1)', { exact: true })).toBeVisible()
     await expect(page.getByText('グループの要約の列 (2)')).toBeVisible()
     await expect(page.getByText(/^3 個 \(学習で 12 行を分けた。埋め込みの幅 3\)/)).toBeVisible()
     await expect(
