@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   cautionText,
+  cutSentences,
   distinctPoints,
   shortCaution,
   splitReason,
@@ -141,6 +142,17 @@ describe('distinctPoints', () => {
     ])
   })
 
+  it('数が違う文は、頭の句が同じでも削らない', () => {
+    const lead = '同じ 12 行で、常に「no」を返すモデルは 75.0% です。'
+    const points = [
+      `前の文。${named}${lead}`,
+      `${named}同じ 12 行で、常に「yes」を返すモデルは 40% です。`,
+    ]
+    const found = distinctPoints(points)
+    expect(found.join('')).toContain(lead)
+    expect(found.join('')).toContain('同じ 12 行で、常に「yes」を返すモデルは 40% です。')
+  })
+
   it('頭の句が短い接続の語だけ同じ文は、同じ事柄と見なさない', () => {
     const points = [`前の文。${named}ただし、数は少ない。`, `${named}ただし、相手は 1 つ。`]
     expect(distinctPoints(points)[0]).toBe(`前の文。${named}ただし、数は少ない。`)
@@ -165,9 +177,22 @@ describe('shortCaution', () => {
     })
   })
 
-  it('重なりを除いた後の箇条で見る。頭の句が同じ文は言われていると見なす', () => {
+  it('重なりを除いた後の箇条と、distinctPoints が切った文で見る', () => {
     const caution = `学習の評価で差があるとは言えません。${named}その相手とも比べるには、「今のやり方をデータでどう書きますか」に答えて学習し直してください。`
-    expect(shortCaution(caution, distinctPoints([training, untested]))?.short).toBe(true)
+    const points = [training, untested]
+    // 切った続きの文は別の箇条が言うので、言われていると見なす
+    expect(shortCaution(caution, distinctPoints(points), cutSentences(points))?.short).toBe(true)
+    // 切った文を渡さなければ、画面の箇条に無い文があるので削らない
+    expect(shortCaution(caution, distinctPoints(points))?.short).toBe(false)
+  })
+
+  it('頭の句だけ同じで数が違う文は、言われていると見なさず削らない', () => {
+    const caution = '差があるとは言えません。同じ 12 行で、常に「no」を返すモデルは 75.0% です。'
+    const points = ['同じ 12 行で、常に「yes」を返すモデルは 40% です。']
+    expect(shortCaution(caution, points, cutSentences(points))).toEqual({
+      text: caution,
+      short: false,
+    })
   })
 
   it('箇条に無い文があるか、1 文だけなら、削らない', () => {

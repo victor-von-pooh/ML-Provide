@@ -20,7 +20,7 @@ import { describedBy, formatDateTime } from '../../components/common-utils'
 import { Crumbs, FieldProblems, PageStatus } from '../../components/ui'
 import { problemIds } from '../../lib/problems'
 import { useStage } from '../../lib/stage'
-import { cautionText, distinctPoints, shortCaution } from '../../lib/brief'
+import { cautionText, cutSentences, distinctPoints, shortCaution } from '../../lib/brief'
 import { formatNumber, formatPercent, formatTime, formatValue, joinWords } from '../../lib/format'
 import {
   clusterStatusNames,
@@ -1500,7 +1500,7 @@ export function ResultPage() {
   // 「この結果: 注意」の印の下の, なぜ確認できないかの文. 続きの文が全て下の理由の欄に出る箇条に
   // あれば, 頭の 1 文だけを出し, 続きは理由の欄で読む (同じ説明を 2 か所に出さないため).
   // 箇条は, 損の箇条を外し, 箇条どうしの重なりを除いた後のもので見る (続きの文を消さないため)
-  const caution = shortCaution(cautionText(brief), distinctPoints(lossless))
+  const caution = shortCaution(cautionText(brief), distinctPoints(lossless), cutSentences(lossless))
   // 注意の文と同じ文と, 箇条どうしで重なる文も外す. 注意の文は頭の 1 文に削っても, 頭の文しか
   // 外さないので, 続きの文は箇条に残る
   const shownReasons = distinctPoints(lossless, caution ? [caution.text] : [])
