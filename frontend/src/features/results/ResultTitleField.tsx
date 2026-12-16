@@ -6,6 +6,7 @@ import { useApi } from '../../api/client'
 import type { Result } from '../../api/types'
 import { Button, ErrorBox } from '../../components/common'
 import { cleanTitle, TITLE_LIMIT, titleLength } from '../../lib/names'
+import { STAGE_NAMES } from '../../lib/stage'
 
 /**
  * 結果に名前 (例: 湿度と雨の量) を付ける欄
@@ -96,7 +97,7 @@ export function ResultTitleField({ result }: { result: Result }) {
           <span className="text-ink-2">{suggestion}</span>
           <span className="text-xs text-ink-3">
             {result.title_hint_source === 'experiment'
-              ? '(学習・評価の段階で実験に付けた名前)'
+              ? `(${STAGE_NAMES.train}の段階で実験に付けた名前)`
               : '(前の結果との違いから作った案)'}
           </span>
           <Button type="button" onClick={() => save.mutate(suggestion)} disabled={save.isPending}>

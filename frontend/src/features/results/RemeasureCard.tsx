@@ -5,11 +5,10 @@ import { useState } from 'react'
 import { useApi } from '../../api/client'
 import type { Remeasure, Result } from '../../api/types'
 import { Button, Card, ErrorBox, FieldError } from '../../components/common'
-import { useStage } from '../../lib/stage'
+import { STAGE_NAMES, useStage } from '../../lib/stage'
 
 /** 反映する前の確認 (登録した場所のファイルを書き換えるため) */
-const SAVE_CONFIRM =
-  '推論パッケージの予測誤差の記録を、この実績で測り直したものに書き換えます。登録した場所の推論パッケージのファイルを書き換えます。学習の実験の中の推論パッケージは実験を書き換えず、推論の段階の保存先にコピーしてから反映します。推論パッケージの画面で作ったときの記録に戻せます。反映しますか'
+const SAVE_CONFIRM = `推論パッケージの予測誤差の記録を、この実績で測り直したものに書き換えます。登録した場所の推論パッケージのファイルを書き換えます。学習の実験の中の推論パッケージは実験を書き換えず、${STAGE_NAMES.infer}の段階の保存先にコピーしてから反映します。推論パッケージの画面で作ったときの記録に戻せます。反映しますか`
 
 /** 測り直しの入力 (何期先までと時刻の列, 分ける列. 測らなければ空) */
 interface Inputs {
@@ -211,7 +210,7 @@ export function RemeasureCard({
       <p role="status" aria-label="予測誤差の確認の状態" className="mt-2 text-xs text-ink-3">
         {view &&
           (view.written
-            ? `推論パッケージに反映した${view.copied_to ? ` (学習の実験は変えず、推論の段階の保存先にコピーした推論パッケージ ${view.copied_to} に反映し、この推論パッケージの登録をコピーした方に移した)` : ''}。これからの推論と決め直しで使う (この結果の意思決定は決め直すと変わる。推論パッケージの画面で作ったときの記録に戻せる)。`
+            ? `推論パッケージに反映した${view.copied_to ? ` (学習の実験は変えず、${STAGE_NAMES.infer}の段階の保存先にコピーした推論パッケージ ${view.copied_to} に反映し、この推論パッケージの登録をコピーした方に移した)` : ''}。これからの推論と決め直しで使う (この結果の意思決定は決め直すと変わる。推論パッケージの画面で作ったときの記録に戻せる)。`
             : '確認しただけで、推論パッケージは変えていない。測った実績で方針をバックテストすると良く見えすぎるので、反映した後は別の期間の実績で確認する。')}
       </p>
     </Card>

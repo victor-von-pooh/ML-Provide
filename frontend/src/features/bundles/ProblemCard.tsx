@@ -6,7 +6,7 @@ import { useApi } from '../../api/client'
 import type { ProblemState } from '../../api/types'
 import { PathField } from '../../components/PathPicker'
 import { Button, Card, ErrorBox } from '../../components/common'
-import { useStage } from '../../lib/stage'
+import { STAGE_NAMES, useStage } from '../../lib/stage'
 import { useShortPath } from '../../lib/useShortPath'
 
 /**
@@ -66,12 +66,14 @@ export function ProblemCard({
           {linked.handled ? (
             <p className="text-xs text-ink-3">
               推論の{readyModel ? '' : '意思決定と'}
-              結論の決め方はこの問題の今の値が既定。問題を問題の設定の段階で直すと、次にこの画面を開いたときから使う。
+              結論の決め方はこの問題の今の値が既定。問題を{STAGE_NAMES.problem}
+              の段階で直すと、次にこの画面を開いたときから使う。
             </p>
           ) : linked.decision ? (
             // 判断だけを読む推論パッケージ (異常スコア, 効果, 値段, 需要, 検索) は判断だけ
             <p className="text-xs text-ink-3">
-              推論の判断はこの問題の今の値が既定。問題を問題の設定の段階で直すと、次にこの画面を開いたときから使う。
+              推論の判断はこの問題の今の値が既定。問題を{STAGE_NAMES.problem}
+              の段階で直すと、次にこの画面を開いたときから使う。
             </p>
           ) : (
             <p className="text-xs text-ink-2">役割: {linked.role}</p>
@@ -124,8 +126,8 @@ export function ProblemCard({
           <p className="text-xs text-ink-3">
             {readyModel
               ? '問題 (作り方が既製のモデルをそのままの問題) をつなぐと、結論の決め方を問題の今の値で既定にし、決めておいた出どころ、モデル、重み、重みのハッシュ値と推論パッケージとの食い違いを出す (意思決定は使えない)。'
-              : '問題 (問題の設定の段階で作ったもの) をつなぐと、損得と結論の決め方を問題の今の値で既定にし、損得の根拠と推論パッケージとの食い違いを出す。'}{' '}
-            つなぐまでは、問題の設定を直しても推論の段階が古いと判定されない。
+              : `問題 (${STAGE_NAMES.problem}の段階で作ったもの) をつなぐと、損得と結論の決め方を問題の今の値で既定にし、損得の根拠と推論パッケージとの食い違いを出す。`}{' '}
+            つなぐまでは、問題の設定を直しても{STAGE_NAMES.infer}の段階が古いと判定されない。
           </p>
           {hint && (
             <div className="rounded-lg border border-line p-3 text-xs">
