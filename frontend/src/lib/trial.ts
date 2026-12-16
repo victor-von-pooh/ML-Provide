@@ -1,5 +1,6 @@
 import type { Decision } from '../api/types'
 import { type ConclusionTerms, premiseLabel, premiseUnit } from './conclusion'
+import { decisionFieldName } from './labels'
 
 /** スライダーで動かす項目 1 つ (画面の値は `raw * scale`) */
 export interface TrialField {
@@ -17,24 +18,20 @@ export interface TrialField {
   unit: string
 }
 
-/** 型ごとの動かす項目 (ML-Quest の decision_sensitivity が幅を渡せる項目と同じ) */
-const TRIAL_KEYS: Record<Decision['type'], { key: string; label: string; count?: boolean }[]> = {
-  quantity: [
-    { key: 'under_cost', label: '1 単位足りない時の損' },
-    { key: 'over_cost', label: '1 単位余った時の損' },
-  ],
+/**
+ * 型ごとの動かす項目 (ML-Quest の decision_sensitivity が幅を渡せる項目と同じ). 名前は ML-Quest の
+ * 表を /api/names から読み, 前提のタイルと同じく decisionFieldName で引く
+ */
+const TRIAL_KEYS: Record<Decision['type'], { key: string; count?: boolean }[]> = {
+  quantity: [{ key: 'under_cost' }, { key: 'over_cost' }],
   select: [
-    { key: 'value', label: '当たり 1 件の価値' },
-    { key: 'cost', label: '1 件への行動の費用' },
-    { key: 'effect', label: '行動の効果' },
-    { key: 'budget', label: '行動する件数の上限', count: true },
-    { key: 'budget_cost', label: '費用の上限' },
+    { key: 'value' },
+    { key: 'cost' },
+    { key: 'effect' },
+    { key: 'budget', count: true },
+    { key: 'budget_cost' },
   ],
-  triage: [
-    { key: 'miss_cost', label: '当たりを見逃す損' },
-    { key: 'false_alarm_cost', label: '外れを回す損' },
-    { key: 'capacity', label: '回せる件数の上限', count: true },
-  ],
+  triage: [{ key: 'miss_cost' }, { key: 'false_alarm_cost' }, { key: 'capacity', count: true }],
 }
 
 /** 範囲の 100 分の 1 を 1, 2, 5 の 10 のべきに丸めた刻み */
@@ -104,7 +101,8 @@ export function trialFields(
       max = span
       step = niceStep(max - min)
     }
-    const label = premiseLabel(decision.type, item.key, item.label, terms)
+    const name = decisionFieldName(decision.type, item.key, decision.effect_kind)
+    const label = premiseLabel(decision.type, item.key, name, terms)
     fields.push({ key: item.key, label, raw, min, max, step, scale, unit })
   }
   return fields

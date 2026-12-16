@@ -77,6 +77,22 @@ describe('trialFields', () => {
     ])
   })
 
+  it('名前は前提のタイルと同じく ML-Quest の表から引き, 効果は渡し方の名前にする', () => {
+    const quantity = trialFields({ type: 'quantity', under_cost: 3, over_cost: 1 }, 5)
+    expect(quantity.map((field) => field.label)).toEqual([
+      '1 単位足りないときの損',
+      '1 単位余ったときの損',
+    ])
+    const select = trialFields({ type: 'select', value: 10, cost: 2, effect: 0.2 }, 8)
+    expect(select.map((field) => field.label)).toEqual([
+      '当たり 1 件の価値',
+      '行動 1 件の費用',
+      '防げる割合',
+    ])
+    const uplift = trialFields({ type: 'select', effect_kind: 'uplift', effect: -0.1 }, 8)
+    expect(uplift.map((field) => field.label)).toEqual(['確率の差'])
+  })
+
   it('動かせる項目が無ければ空', () => {
     expect(trialFields({ type: 'quantity', under_cost: 'a', over_cost: 'b' }, 5)).toEqual([])
   })
