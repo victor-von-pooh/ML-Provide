@@ -1,7 +1,7 @@
 /**
  * 画面に出す名前 (バックエンドの `/api/names` が返す表)
  *
- * 名前は値を決めているライブラリが持つ. タスク, 指標, 役割, 学習の評価の判定, 意思決定の欄,
+ * 名前は値を決めているライブラリが持つ. タスク, 指標, 役割, 学習の評価の判定, 意思決定の欄と型,
  * 効果の見積もりと群の安定性の設定, 学習の評価の名前と列の名前は ML-Quest, データの種類と
  * 項目の種類, 正解の出どころ, 安全上の制約の結果, 読み込みの設定は ML-EDA, 推論パッケージの出力の形と分割と種類, 異常の度合いの決め方,
  * 方策の外れたときの動き, 群の割り当ての表は ML-Inference, この結果の判定はこのアプリの
@@ -47,6 +47,8 @@ export interface Names {
   decision_type_fields: Record<string, Record<string, string>>
   /** 意思決定の欄の選んで書く値の名前 (キーは effect_kind と effect_goal の値) */
   decision_options: Record<string, string>
+  /** 意思決定の型の名前 (キーは意思決定の type) */
+  decision_types: Record<string, string>
   /** 効果の決め方の名前 (キーは推論パッケージの learner) */
   learners: Record<string, string>
   /** 効果の見積もりの結果の種類の名前 (キーは推論パッケージの outcome) */
@@ -89,6 +91,7 @@ const EMPTY: Names = {
   decision_fields: {},
   decision_type_fields: {},
   decision_options: {},
+  decision_types: {},
   learners: {},
   outcomes: {},
   effect_units: {},
@@ -162,6 +165,7 @@ export function setNames(next: Partial<Record<keyof Names, unknown>>): void {
       ? (next.decision_type_fields as unknown as Record<string, Record<string, string>>)
       : {},
     decision_options: isTable(next.decision_options) ? next.decision_options : {},
+    decision_types: isTable(next.decision_types) ? next.decision_types : {},
     learners: isTable(next.learners) ? next.learners : {},
     outcomes: isTable(next.outcomes) ? next.outcomes : {},
     effect_units: isTable(next.effect_units) ? next.effect_units : {},
@@ -297,6 +301,11 @@ export function plainDecisionFieldName(field: string): string {
 /** 意思決定の欄の選んで書く値の名前 (効果の渡し方と効果の向き) */
 export function decisionOptionName(value: string): string {
   return lookup(current.decision_options, value)
+}
+
+/** 意思決定の型の名前 (「量を決める」など. キーは意思決定の type) */
+export function decisionTypeName(type: string): string {
+  return lookup(current.decision_types, type)
 }
 
 /** 効果の決め方の名前 (T-learner など. キーは推論パッケージの learner) */

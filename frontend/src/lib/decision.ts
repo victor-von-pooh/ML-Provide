@@ -2,6 +2,7 @@ import type { Decision } from '../api/types'
 import {
   decisionFieldName,
   decisionOptionName,
+  decisionTypeName,
   evaluationColumnName,
   plainDecisionFieldName,
 } from './labels'
@@ -64,11 +65,19 @@ function option(value: string, note: string): Choice {
   return noted({ value }, () => decisionOptionName(value), note)
 }
 
+/** 意思決定の型 (名前は ML-Quest の表から引き, 例は画面が持つ. label は引くたびに作る) */
+function decisionType<T extends { fields: DecisionField[] }>(
+  type: string,
+  note: string,
+  rest: T,
+): T & { label: string } {
+  return noted(rest, () => decisionTypeName(type), note)
+}
+
 /** 意思決定の型の名前と, 型ごとの欄 */
 export const DECISION_TYPES: Record<Decision['type'], { label: string; fields: DecisionField[] }> =
   {
-    quantity: {
-      label: '量を決める (補充、仕入れ、人員)',
+    quantity: decisionType('quantity', '補充、仕入れ、人員', {
       fields: [
         decisionField('quantity', 'under_cost', '欠品の利益など'),
         decisionField('quantity', 'over_cost', '捨てるなら原価、持ち越すなら保管の費用'),
@@ -80,9 +89,8 @@ export const DECISION_TYPES: Record<Decision['type'], { label: string; fields: D
           optional: true,
         },
       ],
-    },
-    select: {
-      label: '対象を選ぶ (引き止め、営業先、点検)',
+    }),
+    select: decisionType('select', '引き止め、営業先、点検', {
       fields: [
         decisionField('select', 'value', '数か列の名前'),
         decisionField('select', 'cost', '数か列の名前'),
@@ -112,9 +120,8 @@ export const DECISION_TYPES: Record<Decision['type'], { label: string; fields: D
           optional: true,
         },
       ],
-    },
-    triage: {
-      label: '振り分ける (当たりと見たものだけ行動する。再検査、傘を持つ)',
+    }),
+    triage: decisionType('triage', '当たりと見たものだけ行動する。再検査、傘を持つ', {
       fields: [
         decisionField('triage', 'miss_cost'),
         decisionField('triage', 'false_alarm_cost', () =>
@@ -127,7 +134,7 @@ export const DECISION_TYPES: Record<Decision['type'], { label: string; fields: D
           optional: true,
         },
       ],
-    },
+    }),
   }
 
 /** 効果を確率の差 (uplift) で渡すか */

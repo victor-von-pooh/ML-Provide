@@ -201,6 +201,7 @@ def test_names_come_from_the_libraries(client: TestClient) -> None:
         "decision_fields": ml_quest.DECISION_FIELD_NAMES,
         "decision_type_fields": ml_quest.DECISION_TYPE_FIELD_NAMES,
         "decision_options": ml_quest.DECISION_OPTION_NAMES,
+        "decision_types": ml_quest.DECISION_TYPE_NAMES,
         "learners": ml_quest.UPLIFT_LEARNER_NAMES,
         "outcomes": ml_quest.UPLIFT_OUTCOME_NAMES,
         "effect_units": ml_quest.EFFECT_UNIT_NAMES,

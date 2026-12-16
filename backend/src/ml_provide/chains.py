@@ -333,7 +333,8 @@ def get_chain(request: Request, problem_id: str) -> dict[str, Any]:
         "final": chain["final"], "decision": decision,
         "decision_text": (
             ml_quest.decision_text(decision) if decision
-            else "意思決定しない (最後の段の予測をそのまま答えにする)"
+            else f"{ml_quest.DECISION_TYPE_NAMES['none']} (最後の段の予測を"
+            "そのまま答えにする)"
         ),
         "parts": parts, "source": last_source(request, problem_id),
     }

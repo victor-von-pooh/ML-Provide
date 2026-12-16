@@ -83,6 +83,7 @@ import {
 import { formatNumber, formatValue } from '../../lib/format'
 import {
   decisionFieldName,
+  decisionTypeName,
   entryName,
   evaluationColumnName,
   formName,
@@ -342,7 +343,7 @@ function AnomalyRows({
       <Row label="前処理">
         <span className="font-mono text-xs">{steps.join(' → ') || '-'}</span>
       </Row>
-      <Row label="人の確認に回す件数の上限">
+      <Row label={decisionFieldName('triage', 'capacity')}>
         1 回に {anomaly.capacity.toLocaleString()} 件 (実験の評価の上位 K 件は{' '}
         {anomaly.k.toLocaleString()} 件)
       </Row>
@@ -1151,7 +1152,8 @@ function PredictCard({
         <section aria-label="人の確認">
           <div className="max-w-xs">
             <label htmlFor="predict-capacity" className="mb-1 block text-xs font-medium text-ink-2">
-              人の確認に回す件数の上限 (この推論パッケージの既定は {anomaly.capacity} 件。
+              {decisionFieldName('triage', 'capacity')} (人が 1
+              回に確認する件数。この推論パッケージの既定は {anomaly.capacity} 件。
               {MAX_CAPACITY} 件まで)
             </label>
             <input
@@ -1663,7 +1665,7 @@ function PredictCard({
                     ? `「${linked.name}」: ${linked.text}`
                     : linked.decision
                       ? `問題「${linked.name}」の損得と結論の決め方を既定にしている。`
-                      : `問題「${linked.name}」は意思決定しない (予測を見て人が決める) ので、意思決定は空にしている。`}
+                      : `問題「${linked.name}」は${decisionTypeName('none')} (予測を見て人が決める) ので、意思決定は空にしている。`}
                 </p>
               )}
               <DecisionEditor

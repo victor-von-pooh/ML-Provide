@@ -172,7 +172,7 @@ describe('異常スコアの結果の画面', () => {
       screen.getByText('異常スコアをもとに、人の確認に回す行を決めました。'),
     ).toBeInTheDocument()
     expect(screen.getByRole('region', { name: '決めた前提' })).toHaveTextContent(
-      '人の確認に回す件数の上限2 件',
+      '回せる件数の上限2 件',
     )
     const more = screen.getByRole('region', { name: '詳しく' })
     expect(within(more).getByText('異常スコアと人の確認')).toBeInTheDocument()

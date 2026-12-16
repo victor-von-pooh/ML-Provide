@@ -1,5 +1,6 @@
 import type { AnomalyNormal, AnomalySummary, Result, TriageSummary } from '../api/types'
 import { formatNumber, formatTime, formatValue } from './format'
+import { decisionFieldName } from './labels'
 
 /** 人の確認の判断の日本語の名前 */
 export const JUDGMENT_LABELS: Record<string, string> = {
@@ -7,7 +8,7 @@ export const JUDGMENT_LABELS: Record<string, string> = {
   normal: '正常',
 }
 
-/** 人の確認に回す件数の上限の上限 (API の MAX_CAPACITY と同じ. 待ち行列を 1 度に返すため) */
+/** 回せる件数の上限の上限 (API の MAX_CAPACITY と同じ. 待ち行列を 1 度に返すため) */
 export const MAX_CAPACITY = 1000
 
 /** 異常の度合いの推論パッケージで使えないものの文 */
@@ -21,7 +22,7 @@ const REVIEWER_KEY = 'ml-provide:reviewer'
 export function capacityProblem(text: string): string | null {
   const value = text.trim()
   if (!/^\d+$/.test(value) || Number(value) < 1 || Number(value) > MAX_CAPACITY)
-    return `人の確認に回す件数の上限は 1 から ${MAX_CAPACITY} の整数で書く。`
+    return `${decisionFieldName('triage', 'capacity')}は 1 から ${MAX_CAPACITY} の整数で書く。`
   return null
 }
 
