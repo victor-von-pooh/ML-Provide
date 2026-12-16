@@ -1693,13 +1693,43 @@ def predict(
         request, bundle_id, bundle, result, described=described,
         source=source, forecast=body.forecast, options=body.options,
         ranked=ranked, ranking=ranking, ids=ids, warned=warned,
-        extra=with_terms(
+        extra=with_trained(bundle, with_terms(
             entry, undecided_guard(entry, result),
             request.app.state.problems_dir,
-        ),
+        )),
     )
 
     return view
+
+
+def with_trained(
+    bundle: ml_inference.Bundle, extra: Optional[dict[str, Any]]
+) -> Optional[dict[str, Any]]:
+    """
+    結果に残す追加の値に, 推論パッケージの意思決定の決め方を足す関数
+
+    元の実験の損の差の判定は, この決め方 (学習のときの問題の設定の損得)
+    で数えたもの. 結果の意思決定の損得がこれと違えば, 結論の判定に元の実験
+    の判定を使わない (briefs.decision_changed)
+
+    Parameters
+    ----------
+    bundle: ml_inference.Bundle
+        推論パッケージ
+    extra: Optional[dict[str, Any]]
+        他の追加の値 (無ければ None)
+
+    Returns
+    ----------
+    extra: Optional[dict[str, Any]]
+        trained_decision を足した辞書 (推論パッケージが決め方を持たなければ
+        元のまま)
+    """
+    trained = bundle.info.get("decision")
+    if not isinstance(trained, dict):
+        return extra
+
+    return {**(extra or {}), "trained_decision": dict(trained)}
 
 
 def with_terms(

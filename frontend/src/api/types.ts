@@ -1249,6 +1249,13 @@ export interface Brief {
    * 当てになるとした結果だけ. ML-Quest の判定と同じ文. 他の結果は無い)
    */
   title?: string | null
+  /**
+   * 結論の判定の色 (verdict の元. 緑は当てになる, 赤は当てにならない, 黄と灰は確認できない. 黄は
+   * 理由の見出しを「差がはっきりしない理由」にする. 無い前の API は無い)
+   */
+  level?: 'good' | 'unclear' | 'bad' | 'unknown'
+  /** 正解か実際の値と比べた判定の色 (分類と量の結果だけ. 結論は赤のときだけ下げる) */
+  check_level?: 'good' | 'unclear' | 'bad' | 'unknown'
 }
 
 /** 最新の行 (系列があれば系列ごと) の答え */

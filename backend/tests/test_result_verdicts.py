@@ -9,7 +9,12 @@ from test_api import client, create, write_project  # noqa: F401
 from verdict_helpers import BAD_ROW, write_evaluation
 
 from ml_provide import result_verdicts
-from ml_provide.briefs import RETRAIN_NEXT, TARGET_NEXT, aligned_brief
+from ml_provide.briefs import (
+    RETRAIN_NEXT,
+    TARGET_NEXT,
+    aligned_brief,
+    with_level,
+)
 from ml_provide.result_verdicts import (
     NOT_TRACED,
     SOURCE_LIMIT,
@@ -95,6 +100,7 @@ def test_aligned_bad(before: str) -> None:
         ),
         "next": RETRAIN_NEXT,
         "points": ["学習の評価の判定は「比べる相手を明らかに下回りました」です。"],
+        "level": "bad",
     }
 
     # 元の箇条は学習の評価の判定の後に 2 つまで続ける
@@ -308,7 +314,7 @@ def test_aligned_unclear() -> None:
     assert aligned["next"] == TARGET_NEXT
     for before in ("unreliable", "unknown"):
         assert aligned_brief(brief(before), level("unclear")) == (
-            brief(before)
+            with_level(brief(before))
         )
 
 
@@ -322,11 +328,13 @@ def test_aligned_unchanged() -> None:
     None
     """
     assert aligned_brief(brief("unreliable"), level("bad")) == (
-        brief("unreliable")
+        with_level(brief("unreliable"))
     )
     for before in ("reliable", "unreliable", "unknown"):
         for name in ("good", "unknown"):
-            assert aligned_brief(brief(before), level(name)) == brief(before)
+            assert aligned_brief(brief(before), level(name)) == (
+                with_level(brief(before))
+            )
     assert aligned_brief(None, level("bad")) is None
 
 
@@ -417,7 +425,11 @@ def test_result_verdict_made(
     # (学習に使っていない行の表で, 答え合わせの要約を出す)
     plain = predict(client, bundle["id"], paths["fresh"])
     assert plain["experiment_verdict"]["level"] == "unknown"
-    assert plain["brief"]["reason"].startswith("当てにな")
+    # (16 / 33 と 17 / 33 は偶然の範囲の差なので, 渡した表の判定は黄)
+    assert plain["brief"]["reason"].startswith(
+        "確認できない。正解の列と比べた accuracy"
+    )
+    assert plain["brief"]["level"] == "unclear"
 
     # 赤の評価を書くと, 推論の応答, 結果のまとめ, 一覧が赤と「当てに
     # なりません」の要約を持つ (前に作った結果も)
@@ -426,9 +438,12 @@ def test_result_verdict_made(
     verdict = result["experiment_verdict"]
     assert verdict["level"] == "bad"
     assert verdict["text"] == BAD_TEXT
-    # (この表の正解と比べて既に「当てになりません」の要約は, 理由を変えない)
+    # (結論の判定は元の実験の判定の色で, 理由は学習の評価の文)
     assert result["brief"]["verdict"] == "unreliable"
-    assert result["brief"]["reason"] == plain["brief"]["reason"]
+    assert result["brief"]["level"] == "bad"
+    assert result["brief"]["reason"] == (
+        f"当てにならない。学習の評価で{verdict['title']}。{BAD_TEXT}"
+    )
     one = client.get(f"/api/results/{result['id']}").json()
     assert one["experiment_verdict"] == verdict
     assert one["brief"] == result["brief"]
@@ -436,18 +451,22 @@ def test_result_verdict_made(
     assert [item["experiment_verdict"] for item in listed] == [verdict] * 2
     assert {item["brief"]["verdict"] for item in listed} == {"unreliable"}
 
-    # 黄の評価は「当てになりません」の要約を変えない
+    # 黄の評価は「確認できない」にし, 学習のときの評価の数を判定に使った
+    # 数として先に並べる (渡した表の数は根拠として後ろに)
     write_evaluation(paths["run"], "trivial_test", [UNCLEAR_ROW])
     one = client.get(f"/api/results/{result['id']}").json()
     assert one["experiment_verdict"]["level"] == "unclear"
-    # (学習のときの評価の数を, どのデータで測ったかを添えて並べるだけ)
-    assert {**one["brief"], "measures": None} == {
-        **plain["brief"], "measures": None
-    }
+    learned = (
+        "学習のときの評価 (学習に使っていない行): "
+        + one["experiment_verdict"]["text"]
+    )
+    assert one["brief"]["verdict"] == "unknown"
+    assert one["brief"]["level"] == "unclear"
+    assert one["brief"]["points"][0] == learned
+    assert one["brief"]["points"][1:] == plain["brief"]["points"]
     assert one["brief"]["measures"] == [
-        *plain["brief"]["measures"],
-        {"text": "学習のときの評価 (学習に使っていない行): "
-         + one["experiment_verdict"]["text"], "role": "other"},
+        {"text": learned, "role": "basis"},
+        *({**item, "role": "other"} for item in plain["brief"]["measures"]),
     ]
 
 

@@ -103,6 +103,10 @@ export function DecisionCard({ result, bundleAlive }: { result: Result; bundleAl
             </tbody>
           </table>
           {result.backtest.guard && <GuardBox guard={result.backtest.guard} />}
+          {/* バックテストの数は判定に使わない参考の数 (結論の判定は学習のテスト用の期間で出す) */}
+          <p data-backtest-note className="mb-1 text-xs text-ink-2">
+            結論の判定は、テスト用の期間で出しています。
+          </p>
           <ul className="flex flex-col gap-0.5 text-xs text-ink-2">
             {result.backtest.sentences.slice(1).map((sentence) => (
               <li key={sentence}>{sentence}</li>

@@ -266,8 +266,14 @@ export function verdictHead(verdict: string): string {
   return lookup(current.verdict_heads, verdict)
 }
 
-/** 理由の箇条書きの見出し (「当てにできる理由」など. キーは要約の verdict) */
-export function reasonsHeading(verdict: string): string {
+/**
+ * 理由の箇条書きの見出し (「当てにできる理由」など. キーは要約の verdict).
+ * 判定の色 (brief.level) が黄なら「差がはっきりしない理由」(キーは unclear)
+ */
+export function reasonsHeading(verdict: string, level?: string | null): string {
+  if (level === 'unclear' && current.reason_headings.unclear) {
+    return current.reason_headings.unclear
+  }
   return lookup(current.reason_headings, verdict)
 }
 
