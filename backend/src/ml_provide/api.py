@@ -185,8 +185,8 @@ KEPT_CONCLUSIONS = frozenset({"table", "ranking", "cluster", "effect"})
 # 同じ value と distribution なので, 種類で見分ける)
 KEPT_KINDS = frozenset({"anomaly", "demand"})
 
-# 異常の度合いの推論パッケージで, 人の確認に回す件数の上限 (確認の待ち行列を 1 度に
-# 返す件数の上限)
+# 異常の度合いの推論パッケージで, 回せる件数の上限に書ける最大の値
+# (確認の待ち行列を 1 度に返す件数の最大)
 MAX_CAPACITY = 1000
 
 # 効果の推論パッケージで, 配る数の上限の上限 (JSON の整数を丸めずに渡せる大きさ)

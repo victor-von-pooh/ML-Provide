@@ -24,6 +24,7 @@ import { cautionText } from '../../lib/brief'
 import { formatNumber, formatPercent, formatTime, formatValue, joinWords } from '../../lib/format'
 import {
   clusterStatusNames,
+  decisionFieldName,
   evaluationColumnName,
   formName,
   levelBadge,
@@ -1545,11 +1546,11 @@ export function ResultPage() {
           ? () => navigate(`/bundles/${data.bundle_id}`, { state: { open: 'adjust' } })
           : undefined,
         idle: uplift
-          ? 'まだ決めていません。配る数の上限を書いて推論すると、配る相手を選びます。'
+          ? `まだ決めていません。${decisionFieldName('treat', 'budget')}を書いて推論すると、配る相手を選びます。`
           : priced
-            ? 'まだ決めていません。値段の候補を書いて推論すると、値段を選びます。'
+            ? `まだ決めていません。${decisionFieldName('price', 'candidates')}を書いて推論すると、値段を選びます。`
             : anomaly
-              ? 'まだ決めていません。人が確認する件数の上限を書いて推論すると、回す行を選びます。'
+              ? `まだ決めていません。${decisionFieldName('triage', 'capacity')}を書いて推論すると、回す行を選びます。`
               : 'まだ決めていません。足りない時と余った時の損を書いて推論すると、発注の数を決めます。',
       }
     : {

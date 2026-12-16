@@ -16,7 +16,7 @@ const PRESSED = 'border border-accent bg-accent-soft font-bold text-ink hover:bg
 const PAGE = 30
 const MAX = 500
 
-// 行動する件数に上限を持つ意思決定の欄 (予算, 費用の上限, 人の確認の件数の上限)
+// 行動する件数に上限を持つ意思決定の欄 (予算, 費用の上限, 回せる件数の上限)
 const LIMIT_FIELDS = ['budget', 'budget_cost', 'capacity']
 
 /**

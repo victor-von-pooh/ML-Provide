@@ -583,7 +583,7 @@ export interface AnomalyInfo {
   features: string[]
   /** 行の id の列 (人の確認の記録が行を指す) */
   id: string
-  /** 人が 1 回に確かめる件数の上限 */
+  /** 回せる件数の上限 (人が 1 回に確認する件数) */
   capacity: number
   /** 実験の評価の上位 K 件の K */
   k: number

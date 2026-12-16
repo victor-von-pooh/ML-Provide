@@ -19,7 +19,7 @@ import pandas as pd
 from ml_eda import export_dataset, load_data, load_dataset
 from ml_inference import make_anomaly_bundle
 
-# 正常の行と異常の行の数, 人が 1 回に確かめる件数の上限
+# 正常の行と異常の行の数, 回せる件数の上限 (人が 1 回に確認する件数)
 NORMAL = 60
 ANOMALIES = 4
 CAPACITY = 3

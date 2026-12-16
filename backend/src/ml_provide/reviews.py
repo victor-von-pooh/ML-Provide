@@ -173,8 +173,8 @@ def get_queue(request: Request, result_id: str) -> dict[str, Any]:
     Returns
     ----------
     queue: dict[str, Any]
-        id (行の id の列. 無ければ None), capacity (人の確認に回す件数の
-        上限. 振り分けていなければ None), problem (人の確認を使えない理由.
+        id (行の id の列. 無ければ None), capacity (回せる件数の上限.
+        振り分けていなければ None), problem (人の確認を使えない理由.
         行の id の重なり. 使えれば None. 理由があれば rows は空), rows
         (行の位置 row, 記録に使う行の id の key (id の値の欠けた行は None),
         行の id の値 id, score, rank, column, column_share, 今の判断
