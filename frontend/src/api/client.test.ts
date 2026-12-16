@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { FETCH_FAILED_TEXT } from '../components/common-utils'
 import { request } from './client'
 
 /** fetch を 1 回だけ, 決まった応答で差し替える */
@@ -39,7 +40,23 @@ describe('API のエラーメッセージ', () => {
   })
 
   it('本文が JSON でなければ状態の番号と文', async () => {
+    respond(404, 'Not Found', 'oops')
+    await expect(request('/api/info')).rejects.toThrow('404 Not Found')
+  })
+
+  it('本文が JSON でない 500 以上の応答は, 英語の状態の文でなく日本語の文にする', async () => {
     respond(500, 'Internal Server Error', 'oops')
-    await expect(request('/api/info')).rejects.toThrow('500 Internal Server Error')
+    await expect(request('/api/info')).rejects.toThrow(
+      'サーバーから読めない応答が返りました (ステータスコード 500)。' +
+        'サーバーを起動した端末に出ているログを確認してください。',
+    )
+  })
+
+  it('サーバーに接続できないときは, 英語の Failed to fetch でなく日本語の文にする', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.reject(new TypeError('Failed to fetch'))),
+    )
+    await expect(request('/api/info')).rejects.toThrow(FETCH_FAILED_TEXT)
   })
 })
