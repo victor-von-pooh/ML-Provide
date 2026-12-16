@@ -866,6 +866,8 @@ export interface WeightLicense {
   /** 確認する手順の文 (分類が unknown のときだけ) */
   steps: string | null
   basis: string
+  /** 申請制の重みか (既製のモデルの推論パッケージだけ. 学習した推論パッケージの記録には無い) */
+  gated?: boolean | null
   /** 配布元のページ */
   url: string | null
   source: string | null

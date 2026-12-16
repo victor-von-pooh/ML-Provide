@@ -88,3 +88,34 @@ def test_user_written_license_keeps_basis() -> None:
     assert second["status"] == "unknown" and second["basis"] == "user"
     assert second["unknown_reason"] == "local_file"
     assert second["steps"]
+
+
+def test_gated_ready_weights() -> None:
+    """
+    申請制の既製のモデルの重みに gated を付け, 学習した推論パッケージの記録
+    には付けないことを確かめる関数
+
+    Parameters
+    ----------
+    None
+
+    Returns
+    ----------
+    None
+    """
+    # 申請制で商用に使えない既製のモデル
+    ready = {
+        "library": "test", "model": "tiny", "weights": "V1",
+        "license": {"status": "noncommercial", "gated": True,
+                    "license": "other", "source": "テストの情報"},
+    }
+    bundles: Any = [SimpleNamespace(info={"ready": ready})]
+    [entry] = bundle_licenses(bundles)
+    assert entry["gated"] is True and entry["source"] == "テストの情報"
+    [named] = named_licenses([{"status": "noncommercial"}], ready)
+    assert named["gated"] is True
+    [trained] = named_licenses(
+        [{"status": "noncommercial", "trained": True}], ready
+    )
+    assert trained["gated"] is False
+    assert named_licenses([{"status": "unknown"}])[0]["gated"] is False

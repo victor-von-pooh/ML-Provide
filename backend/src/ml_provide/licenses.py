@@ -13,40 +13,69 @@ import ml_inference
 from ml_modelcontrol import LICENSE_STATUS_NAMES
 
 
-def named_license(entry: dict[str, Any]) -> dict[str, Any]:
+def ready_gated(ready: Any) -> bool:
     """
-    重みのライセンスのまとめ 1 つに, 分類の名前を足す関数
+    既製のモデルの重みが申請制かを, ready.license から読む関数
+
+    Parameters
+    ----------
+    ready: Any
+        inference.yaml か説明の ready (既製のモデルでなければ None)
+
+    Returns
+    ----------
+    gated: bool
+        ready.license の gated が真なら True
+    """
+    # 前の推論パッケージは license が無いこともある
+    license = ready.get("license") if isinstance(ready, dict) else None
+    gated = isinstance(license, dict) and license.get("gated") is True
+
+    return gated
+
+
+def named_license(
+    entry: dict[str, Any], ready: Any = None
+) -> dict[str, Any]:
+    """
+    重みのライセンスのまとめ 1 つに, 分類の名前と申請制かを足す関数
 
     Parameters
     ----------
     entry: dict[str, Any]
         ML-Inference の weight_licenses の 1 つ
+    ready: Any = None
+        推論パッケージの ready (既製のモデルの重みの申請制を読む)
 
     Returns
     ----------
     named: dict[str, Any]
-        status_name (画面に出す分類の名前) を足したもの
+        status_name (画面に出す分類の名前) と gated (申請制か. 学習した
+        推論パッケージの記録には無いので偽) を足したもの
     """
-    # 知らない分類は分からないものの名前
+    # 知らない分類は分からないものの名前. 申請制は既製のモデルの重みだけ
     status = str(entry.get("status"))
     named = {
         **entry,
         "status_name": LICENSE_STATUS_NAMES.get(
             status, LICENSE_STATUS_NAMES["unknown"]
         ),
+        "gated": not entry.get("trained") and ready_gated(ready),
     }
 
     return named
 
 
-def named_licenses(entries: Any) -> list[dict[str, Any]]:
+def named_licenses(entries: Any, ready: Any = None) -> list[dict[str, Any]]:
     """
-    説明の licenses の全てに, 分類の名前を足す関数
+    説明の licenses の全てに, 分類の名前と申請制かを足す関数
 
     Parameters
     ----------
     entries: Any
         説明の licenses (無い古い説明は None)
+    ready: Any = None
+        説明の ready
 
     Returns
     ----------
@@ -55,7 +84,7 @@ def named_licenses(entries: Any) -> list[dict[str, Any]]:
     """
     # キャッシュした古い説明には licenses が無い
     named = [
-        named_license(entry) for entry in entries or []
+        named_license(entry, ready) for entry in entries or []
         if isinstance(entry, dict)
     ]
 
@@ -88,6 +117,6 @@ def bundle_licenses(
             if key in seen:
                 continue
             seen.add(key)
-            entries.append(named_license(entry))
+            entries.append(named_license(entry, bundle.info.get("ready")))
 
     return entries

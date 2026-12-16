@@ -37,7 +37,7 @@ export function licenseAlert(license: ReadyLicense | null | undefined): string |
   return license.source ? `${message} (情報: ${license.source})。` : `${message}。`
 }
 
-/** 使う人が書いたライセンスで分類した重み (basis が user) の断り (分類に依らず出す) */
+/** 使う人が書いたライセンスで分類した重み (userWritten) の断り (分類に依らず出す) */
 export const USER_BASIS_NOTE =
   'この分類は使う人が書いたライセンスによるもので、配布元の記載とは照合していません。'
 
@@ -46,13 +46,28 @@ export const USER_BASIS_NOTE =
  * ライセンスの文が正しいかまでは確認していないことを, 結論を使う人に伝える
  */
 export function commercialNote(
-  license: Pick<ReadyLicense, 'status' | 'basis'> | null | undefined,
+  license:
+    | (Pick<ReadyLicense, 'status'> & { basis?: string | null; license?: string | null })
+    | null
+    | undefined,
 ): string | null {
   if (license?.status !== 'commercial') return null
-  return license.basis === 'user'
+  return userWritten(license)
     ? USER_BASIS_NOTE
     : '商用で使えるかは、配布元に書かれたライセンスから判断しました。書かれたライセンスが正しいかまでは確認していません。'
 }
+
+/**
+ * 使う人が書いたライセンスで分類した重みか (basis が user で, ライセンスを書いたもの).
+ * ML-ModelControl の user_written と同じ条件. 書いていない手元の重みも basis は user だが,
+ * 分類は unknown で, 分からないものとして理由と手順だけを出す
+ */
+export function userWritten(entry: { basis?: string | null; license?: string | null }): boolean {
+  return entry.basis === 'user' && Boolean(entry.license)
+}
+
+/** 申請制で商用に使えない重みの文 (前の警告と同じ文. ML-ModelControl の説明の文と同じ) */
+export const GATED_NONCOMMERCIAL = '申請制の重みで、研究や評価だけに使い、商用の製品には使わない。'
 
 /** 既製の重み 1 つのライセンスの表示 (見出しの 1 文と, 続ける文) */
 export interface LicenseView {
@@ -74,9 +89,11 @@ export function licenseView(entry: WeightLicense): LicenseView {
     if (entry.steps) lines.push(`確認する手順: ${entry.steps}`)
     lines.push('商用で使えると確認できるまでは、この結論を商用の判断に使わないでください。')
   } else if (entry.status === 'noncommercial') {
-    lines.push('商用の製品には使わず、研究や評価だけに使ってください。')
+    lines.push(
+      entry.gated ? GATED_NONCOMMERCIAL : '商用の製品には使わず、研究や評価だけに使ってください。',
+    )
   }
-  if (entry.basis === 'user' && entry.status !== 'commercial') {
+  if (userWritten(entry) && entry.status !== 'commercial') {
     lines.push(USER_BASIS_NOTE)
   } else if (entry.status === 'commercial') {
     const note = commercialNote(entry)
@@ -84,16 +101,18 @@ export function licenseView(entry: WeightLicense): LicenseView {
   }
   if (entry.trained) {
     lines.push(
-      'この推論パッケージの重みは、この重みを元に学習したものです。学習した重みにも元の重みのライセンスが及ぶので、元の重みのライセンスも確認してください。',
+      'この推論パッケージの重みは、上に書いた重みを元に学習したものです。学習した重みにも元の重みのライセンスが及ぶので、元の重みのライセンスも確認してください。',
     )
   }
+  // どこから読んだか (読めなかった理由) は, 前の警告の「(情報: …)」と同じ
+  if (entry.source) lines.push(`情報: ${entry.source}`)
   if (entry.url) lines.push(`配布元のページ: ${entry.url}`)
   if (entry.attribution) lines.push(`表示の義務: ${entry.attribution}`)
   if (entry.credit) lines.push(`クレジット: ${entry.credit}`)
   return {
     title,
     lines,
-    warn: entry.status !== 'commercial' || entry.trained || entry.basis === 'user',
+    warn: entry.status !== 'commercial' || entry.trained || userWritten(entry),
   }
 }
 

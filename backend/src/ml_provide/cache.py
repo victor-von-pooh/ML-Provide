@@ -293,9 +293,12 @@ def describe(path: str) -> tuple[dict[str, Any], bool]:
         if known[0] == bundle_stamp(path, weights):
             description = {**description, "pretrained_warnings": known[1]}
     description = with_cached_weights(description)
-    # (既製の重みのライセンスに分類の名前を足す)
+    # (既製の重みのライセンスに分類の名前と申請制かを足す)
     description = {
-        **description, "licenses": named_licenses(description.get("licenses"))
+        **description,
+        "licenses": named_licenses(
+            description.get("licenses"), description.get("ready")
+        ),
     }
 
     return description, loaded
