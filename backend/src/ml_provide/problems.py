@@ -890,7 +890,9 @@ def linked_view(
     elif decision:
         text = decision_text(decision)
     else:
-        text = "意思決定しない (予測を見て人が決める)"
+        text = (
+            f"{ml_quest.DECISION_TYPE_NAMES['none']} (予測を見て人が決める)"
+        )
     view = {
         **head, "handled": handled,
         "decision": decision, "conclusion": conclusion,

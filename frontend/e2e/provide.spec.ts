@@ -1671,7 +1671,7 @@ test('異常スコアの推論パッケージを場所で登録して推論し, 
 
     // 新しい行の度合いを出し, 上位 2 件を人の確認に回す
     await page.getByLabel(/^異常スコアを出す行の表/).fill(path.join(root, 'readings.csv'))
-    await page.getByLabel(/^人の確認に回す件数の上限/).fill('2')
+    await page.getByLabel(/^回せる件数の上限/).fill('2')
     await page.getByRole('button', { name: '推論する' }).click()
     // 結論のカードに人の確認に回す件数と判定のラベル. 分布, 上位の行, 人の確認は「詳しく」の中
     const conclusion = page.getByRole('region', { name: '結論', exact: true })

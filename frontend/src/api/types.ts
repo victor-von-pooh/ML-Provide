@@ -657,7 +657,7 @@ export interface ReviewQueueRow {
 export interface ReviewQueue {
   /** 行の id の列 (無ければ null) */
   id: string | null
-  /** 人の確認に回す件数の上限 (振り分けていなければ null) */
+  /** 回せる件数の上限 (人が 1 回に確認する件数. 振り分けていなければ null) */
   capacity: number | null
   /** 人の確認を使えない理由 (行の id の重なり. 使えれば null で, 理由があれば rows は空) */
   problem?: string | null

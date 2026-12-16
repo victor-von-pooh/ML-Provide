@@ -747,7 +747,7 @@ export function kindPremiseTiles(decided: DecisionResult | null | undefined): Pr
       ? [['budget', decisionFieldName(type, 'budget'), numberText(decision.budget, ' 件')]]
       : // 異常スコアの振り分けは, 人が確認する件数の上限だけ
         type === 'triage' && !('miss_cost' in decision)
-        ? [['capacity', '人の確認に回す件数の上限', numberText(decision.capacity, ' 件')]]
+        ? [['capacity', decisionFieldName(type, 'capacity'), numberText(decision.capacity, ' 件')]]
         : type === 'price'
           ? [
               [

@@ -6,8 +6,11 @@ import {
   clusterStatusNames,
   decisionFieldName,
   decisionOptionName,
+  decisionTypeName,
   effectUnit,
   entryName,
+  evaluationColumnName,
+  evaluationTitle,
   fallbackName,
   learnerName,
   levelBadge,
@@ -20,6 +23,7 @@ import {
   guardName,
   kindName,
   metricName,
+  optionName,
   originName,
   reasonsHeading,
   ROLE_KEYS,
@@ -168,4 +172,30 @@ test('名前の表が空なら, 意思決定の欄と方策などの名前はキ
   expect(effectUnit('binary')).toBeNull()
   expect(fallbackName('stop')).toBe('stop')
   expect(clusterColumnNames()).toEqual({})
+})
+
+test('学習の評価の名前と列, 読み込みの設定, 意思決定の型の名前を受け取った表から引く', () => {
+  expect(evaluationTitle('anomaly_scores')).toBe('異常スコアの分布')
+  expect(evaluationColumnName('demand', 'mae')).toBe('需要の MAE')
+  // 同じ列の名前でも, 評価の種類ごとに別の名前を引く
+  expect(evaluationColumnName('price', 'mae')).toBe('販売数の MAE')
+  expect(optionName('sep')).toBe('区切り文字')
+  expect(decisionTypeName('quantity')).toBe('量を決める')
+})
+
+test('表に無いキーは, 学習の評価, 読み込みの設定, 意思決定の型の名前をキーのまま出す', () => {
+  expect(evaluationTitle('my_evaluation')).toBe('my_evaluation')
+  expect(evaluationColumnName('my_evaluation', 'mae')).toBe('mae')
+  expect(evaluationColumnName('demand', 'my_column')).toBe('my_column')
+  expect(evaluationColumnName('toString', 'mae')).toBe('mae')
+  expect(optionName('my_option')).toBe('my_option')
+  expect(decisionTypeName('my_type')).toBe('my_type')
+})
+
+test('名前の表が空なら, 学習の評価, 読み込みの設定, 意思決定の型の名前をキーのまま出す', () => {
+  setNames({})
+  expect(evaluationTitle('anomaly_scores')).toBe('anomaly_scores')
+  expect(evaluationColumnName('demand', 'mae')).toBe('mae')
+  expect(optionName('sep')).toBe('sep')
+  expect(decisionTypeName('quantity')).toBe('quantity')
 })

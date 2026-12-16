@@ -540,7 +540,7 @@ def get_names() -> dict[str, dict[str, Any]]:
     画面に出す名前の表を返す関数
 
     名前は値を決めているライブラリが持つ (タスク, 指標, 役割, 学習の評価の
-    判定, 意思決定の欄, 効果の見積もりと群の安定性の設定, 学習の評価の名前と
+    判定, 意思決定の欄と型, 効果の見積もりと群の安定性の設定, 学習の評価の名前と
     列の名前は ML-Quest, データの種類, 項目の種類, 正解の出どころ, 安全上の
     制約の結果, 読み込みの設定は ML-EDA, 推論
     パッケージの出力の形と分割と種類, 異常の度合いの決め方, 方策の外れたときの
@@ -562,8 +562,8 @@ def get_names() -> dict[str, dict[str, Any]]:
         verdict_heads (理由の文の頭の判定の言葉), reason_headings (理由の
         箇条書きの見出し), level_badges (学習の評価の判定のバッジ),
         decision_fields (意思決定の欄), decision_options (意思決定の欄の
-        選んで書く値), learners (効果の決め方), outcomes (効果の見積もりの
-        結果の種類), effect_units (効果の単位), stabilities (群の安定性の
+        選んで書く値), decision_types (意思決定の型), learners (効果の
+        決め方), outcomes (効果の見積もりの結果の種類), effect_units (効果の単位), stabilities (群の安定性の
         数え方), fallbacks (方策の外れたときの動き), cluster_columns (群の
         割り当ての表の列), cluster_statuses (群の割り当ての表の状態),
         evaluation_titles (学習の評価の種類), options (読み込みの設定) ごとの,
@@ -593,6 +593,7 @@ def get_names() -> dict[str, dict[str, Any]]:
             for kind, fields in ml_quest.DECISION_TYPE_FIELD_NAMES.items()
         },
         "decision_options": dict(ml_quest.DECISION_OPTION_NAMES),
+        "decision_types": dict(ml_quest.DECISION_TYPE_NAMES),
         "learners": dict(ml_quest.UPLIFT_LEARNER_NAMES),
         "outcomes": dict(ml_quest.UPLIFT_OUTCOME_NAMES),
         "effect_units": dict(ml_quest.EFFECT_UNIT_NAMES),
@@ -2048,7 +2049,8 @@ def anomaly_decision(
         capacity > MAX_CAPACITY
     ):
         raise HTTPException(
-            400, f"人の確認に回す件数の上限は {MAX_CAPACITY} 件までに"
+            400, f"{ml_quest.DECISION_FIELD_NAMES['capacity']}は "
+            f"{MAX_CAPACITY} 件までに"
             f"してください (今は {capacity} 件)。"
         )
 
