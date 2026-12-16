@@ -1781,7 +1781,8 @@ def compared_brief(
     ----------
     found: dict[str, Any]
         verdict, reason, next, points と, 正解の列と比べたときは判定に
-        使った数 (measures)
+        使った数 (measures). 相手を上回ったときは, そのことの箇条
+        better_point (aligned_brief が結論の色を見て外す)
     """
     value, baseline = float(check["value"]), float(check["baseline"])
     name = check.get("baseline_name")
@@ -1898,11 +1899,14 @@ def compared_brief(
         "reason": f"{VERDICT_LABELS[verdict]}。{same}{ending}{skipped}",
         "next": next_step if reliable else RETRAIN_NEXT if (
             level == "bad"
-        ) else RECHECK_NEXT if level == "unknown" else TARGET_NEXT,
+        ) else RECHECK_NEXT if level == "unknown" else UNCLEAR_NEXT,
         "points": points,
         **({"measures": measures} if measures else {}),
         "check_level": level,
     }
+    # 上回ったことの箇条 (元の実験が緑でないときは, 結論と食い違うので外す)
+    if better and len(points) > 2:
+        found["better_point"] = points[2]
 
     return found
 
@@ -3107,7 +3111,9 @@ def aligned_brief(
     元の実験の判定が緑, 黄, 赤なら, その色をラベルにする. 正解か実際の値と
     比べた判定は, 赤のときだけ結論を下げ, 他は根拠に並べる. 元の実験の判定
     が無い (灰) ときは, 正解か実際の値と比べた判定にする. 他の結果は,
-    lowered_brief で下げる向きだけそろえる
+    lowered_brief で下げる向きだけそろえる. 元の実験の判定を結論にする
+    とき, 答え合わせで負けた文 (behind) は緑か黄の結論にだけ添え, 推論
+    した表で上回ったという箇条 (better_point) は緑でない結論から外す
 
     Parameters
     ----------
@@ -3127,7 +3133,11 @@ def aligned_brief(
         return brief
     own = brief.get("check_level")
     behind = brief.get("behind")
-    brief = {key: value for key, value in brief.items() if key != "behind"}
+    better_point = brief.get("better_point")
+    brief = {
+        key: value for key, value in brief.items()
+        if key not in ("behind", "better_point")
+    }
     if not isinstance(own, str):
         lowered = lowered_brief(brief, verdict, meta)
         return with_level(lowered)
@@ -3146,9 +3156,16 @@ def aligned_brief(
     # 推論した表か答え合わせで明らかに下回れば, 結論を下げる
     if own == "bad":
         return with_measures({**brief, "level": "bad"}, verdict, "other")
-    aligned = experiment_brief(
-        brief, verdict, meta, behind if own == "unclear" else None
-    )
+    # 答え合わせで負けた文は, 緑か黄の結論の根拠にだけ添える
+    if own != "unclear" or level == "bad":
+        behind = None
+    # 上回ったことの箇条は, 緑でない結論と食い違うので外す
+    if level != "good" and isinstance(better_point, str):
+        brief = {**brief, "points": [
+            point for point in brief.get("points") or []
+            if point != better_point
+        ]}
+    aligned = experiment_brief(brief, verdict, meta, behind)
 
     return aligned
 
@@ -3301,7 +3318,8 @@ def experiment_brief(
     found: dict[str, Any]
         verdict と level を元の実験の判定の色にし, 理由を学習の評価の見出し
         と数を入れた 1 文にした要約. 理由の箇条は, 答え合わせで負けた文,
-        学習のときの評価の文, 元の箇条の順
+        学習のときの評価の文, 元の箇条の順. basis は experiment (画面が
+        バックテストの欄の断りを出すかを決める)
     """
     level = str(verdict.get("level"))
     changed = LEVEL_VERDICTS[level]
@@ -3337,7 +3355,7 @@ def experiment_brief(
     )
     found = {
         **{key: value for key, value in brief.items() if key != "title"},
-        "verdict": changed, "level": level,
+        "verdict": changed, "level": level, "basis": "experiment",
         "reason": f"{VERDICT_LABELS[changed]}。学習の評価で{title}。{detail}",
         "next": level_next(level, str(good_next)),
         "points": points,

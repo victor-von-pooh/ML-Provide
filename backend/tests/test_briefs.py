@@ -10,9 +10,10 @@ from test_api import client, create, write_project  # noqa: F401
 
 from ml_provide.briefs import (
     MAX_POINTS,
-    TARGET_NEXT,
     UNCHECKED_LEARNED,
+    UNCLEAR_NEXT,
     action_count_text,
+    aligned_brief,
     brief_of,
     chain_brief,
     decision_headline,
@@ -147,6 +148,7 @@ def test_class_brief() -> None:
         "headline": "40 件のうち 34 件を「四角」と判断した",
         "headline_note": None,
         "check_level": "good",
+        "better_point": "常に同じ答えを選ぶより、よく当たります。",
     }
 
     # 学習に使った件を見分けられたら, 学習に使っていない件で測ったと言う
@@ -198,7 +200,8 @@ def test_class_brief() -> None:
     assert brief["reason"].endswith(
         "上回りません。偶然の範囲の差で、差があるとは言えません。"
     )
-    assert brief["next"] == TARGET_NEXT
+    # 正解のある表は既に渡したので, 学び直す文
+    assert brief["next"] == UNCLEAR_NEXT
     # 少しでも上回れば当てになる, とはしない
     brief = brief_of({**SORTING, "check": accuracy(0.4, 0.35)})
     assert brief is not None
@@ -213,6 +216,38 @@ def test_class_brief() -> None:
     )
     assert "当てになる" not in brief["reason"]
     assert brief["points"][-1] == "同じ値なので、当てにしてよい差がありません。"
+
+
+def test_better_point_on_unclear() -> None:
+    """
+    元の実験が黄か赤で結論が緑でないときは, 推論した表で上回ったという
+    箇条を外すことを確かめる関数 (ラベルと食い違って読めるため)
+
+    Returns
+    ----------
+    None
+    """
+    meta = {**SORTING, "check": accuracy(0.8, 0.35)}
+    better = "常に同じ答えを選ぶより、よく当たります。"
+    experiment = {
+        "level": "unclear", "title": "比べる相手と差があるとは言えません",
+        "text": "テスト用の数の文。", "split": "test", "rows": 225,
+        "measure": "metric",
+    }
+    for level in ("unclear", "bad"):
+        found = aligned_brief(
+            brief_of(meta), {**experiment, "level": level}, meta
+        )
+        assert found is not None
+        assert found["level"] == level
+        assert better not in found["points"]
+        assert "better_point" not in found
+    # 緑の結論では残す
+    found = aligned_brief(brief_of(meta), {
+        **experiment, "level": "good", "title": "比べる相手を上回りました"
+    }, meta)
+    assert found is not None
+    assert better in found["points"]
 
 
 def test_class_brief_held() -> None:
@@ -363,6 +398,7 @@ def test_amount_brief() -> None:
         "headline": "予測の平均は 441.6",
         "headline_note": "300 件の値を予測した。範囲は 4.2 から 900.2。",
         "check_level": "good",
+        "better_point": "常に平均を答えるより、ずれが小さいです。",
     }
 
     # 行ごとの差を記録していない前の結果は, 差を確かめられない

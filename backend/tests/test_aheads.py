@@ -681,6 +681,18 @@ def test_conclusion_order() -> None:
         "テスト用の 548 日で出しています。"
     )
     assert found["measures"][0]["role"] == "basis"
+    assert found["basis"] == "experiment"
+    assert "behind" not in found
+
+    # 元の実験が赤なら, 答え合わせで負けた文は先頭に足さない (赤の結論は
+    # 負けたことを既に言っている)
+    meta = {**TRIAGE, "ahead_tally": tally, "check": None}
+    bad = {**GOOD_DECISION, "level": "bad",
+           "title": "比べる相手を明らかに下回りました"}
+    found = aligned_brief(brief_of(meta), bad, meta)
+    assert found is not None
+    assert (found["verdict"], found["level"]) == ("unreliable", "bad")
+    assert not found["points"][0].startswith("答え合わせできた 3 日では")
     assert "behind" not in found
 
     # 答え合わせで明らかに負ければ, 結論を下げる
@@ -694,6 +706,7 @@ def test_conclusion_order() -> None:
     assert found is not None
     assert (found["verdict"], found["level"]) == ("unreliable", "bad")
     assert found["reason"].startswith("当てにならない。問題の設定で決めた")
+    assert "basis" not in found
 
     # 元の実験が黄なら, 答え合わせが緑でも確認できない
     good = {

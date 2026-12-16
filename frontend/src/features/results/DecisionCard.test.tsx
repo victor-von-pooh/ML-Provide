@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, within } from '@testing-library/react'
 
-import type { BacktestGuard, Result } from '../../api/types'
+import type { BacktestGuard, Brief, Result } from '../../api/types'
 import { DecisionCard } from './DecisionCard'
 
 vi.mock('../../api/client', async () =>
@@ -9,8 +9,9 @@ vi.mock('../../api/client', async () =>
 )
 
 // 日々の売上の見本の過去のデータで, 量を決めてたどり直した結果
-function resultWith(guard: BacktestGuard | null): Result {
+function resultWith(guard: BacktestGuard | null, brief: Brief | null = null): Result {
   return {
+    brief,
     id: 'r1',
     bundle: { name: '日々の売上', path: '/bundles/daily' },
     bundle_id: 'b1',
@@ -40,11 +41,11 @@ function resultWith(guard: BacktestGuard | null): Result {
 }
 
 /** 意思決定の欄を描く関数 */
-function show(guard: BacktestGuard | null) {
+function show(guard: BacktestGuard | null, brief: Brief | null = null) {
   const client = new QueryClient()
   render(
     <QueryClientProvider client={client}>
-      <DecisionCard result={resultWith(guard)} bundleAlive />
+      <DecisionCard result={resultWith(guard, brief)} bundleAlive />
     </QueryClientProvider>,
   )
 }
@@ -99,5 +100,25 @@ describe('バックテストのガードレール指標', () => {
   it('問題の設定をつないでいなければガードレール指標の欄は無い', () => {
     show(null)
     expect(screen.queryByRole('group', { name: 'ガードレール指標' })).toBeNull()
+  })
+})
+
+describe('バックテストの欄の断り', () => {
+  const brief: Brief = {
+    decided: '30 行の量を決めました',
+    verdict: 'reliable',
+    reason: '当てになる。学習の評価で比べる相手を上回りました。',
+    next: '新しい表でも同じずれになるか確認してから使ってください。',
+  }
+  const note = '結論の判定は、テスト用の期間で出しています。'
+
+  it('結論を元の実験の判定で出したときだけ、テスト用の期間で出したと添える', () => {
+    show(null, { ...brief, basis: 'experiment' })
+    expect(screen.getByText(note)).toBeInTheDocument()
+  })
+
+  it('結論を推論した表の判定で出したときは添えない', () => {
+    show(null, brief)
+    expect(screen.queryByText(note)).toBeNull()
   })
 })

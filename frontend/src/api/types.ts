@@ -1256,6 +1256,8 @@ export interface Brief {
   level?: 'good' | 'unclear' | 'bad' | 'unknown'
   /** 正解か実際の値と比べた判定の色 (分類と量の結果だけ. 結論は赤のときだけ下げる) */
   check_level?: 'good' | 'unclear' | 'bad' | 'unknown'
+  /** 結論の判定の元 (`experiment` は元の実験のテスト用の分割の判定. 他の結果は無い) */
+  basis?: 'experiment'
 }
 
 /** 最新の行 (系列があれば系列ごと) の答え */
