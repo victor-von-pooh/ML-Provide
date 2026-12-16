@@ -3147,7 +3147,7 @@ def result_view(
         "problem_terms": meta.get("problem_terms"),
         "problem_info": meta.get("problem_info"),
         "brief": result_brief(
-            place, meta, aligned_brief(safe_brief(meta), verdict)
+            place, meta, aligned_brief(safe_brief(meta), verdict, meta)
         ),
         "conclusion_scope": meta.get("conclusion_scope"),
         "decision_threshold": threshold_of(meta.get("decision")),
@@ -3365,7 +3365,7 @@ def list_results(
             "sentences": meta.get("sentences") or [],
             "brief": result_brief(
                 store.results_dir / result_id, meta,
-                aligned_brief(safe_brief(meta), verdict),
+                aligned_brief(safe_brief(meta), verdict, meta),
             ),
             "decision_counts": decision_counts(meta),
             "experiment_verdict": verdict,

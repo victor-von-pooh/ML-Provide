@@ -413,7 +413,9 @@ def latest_result(
             continue
         if not matches(meta):
             continue
-        brief = aligned_brief(safe_brief(meta), result_verdict(meta, store))
+        brief = aligned_brief(
+            safe_brief(meta), result_verdict(meta, store), meta
+        )
         if brief is None:
             return None
         return result_id, brief["verdict"] == "unreliable"

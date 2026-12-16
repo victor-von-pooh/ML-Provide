@@ -94,6 +94,31 @@ describe('結果の一覧の文', () => {
     expect(screen.getByText('20 日のうち 2 日に傘を持っていく。')).toBeInTheDocument()
   })
 
+  it('学習の評価にそろえた注意は、一覧では頭の 1 文だけを出す', () => {
+    // 数を入れた続きの文は結果の画面で読む (各結果の下に同じ長い評価の文を並べないため)
+    const aligned: Result = {
+      ...results[0]!,
+      brief: {
+        decided: '40 人のうち 7 人に連絡する。',
+        verdict: 'unknown',
+        reason:
+          '確認できない。学習の評価で比べる相手と差があるとは言えません。テスト用の 12 行で、accuracy は 91.7% (11/12) でした。',
+        next: '',
+      },
+    }
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter>
+          <ResultList results={[aligned]} showBundle={false} />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    const head = document.querySelector('[data-caution]')
+    expect(head).toHaveTextContent(/^学習の評価で比べる相手と差があるとは言えません。$/)
+    // 全文はマウスを置くと読める
+    expect(head).toHaveAttribute('title', expect.stringContaining('accuracy は 91.7%'))
+  })
+
   it('段をつないでいない結果も、要約があれば意思決定の後の答えと結論の良し悪しを出す', () => {
     const decided: Result = {
       ...results[0]!,

@@ -2807,8 +2807,49 @@ def safe_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
     return brief
 
 
+def same_measure(verdict: dict[str, Any], check: Any) -> bool:
+    """
+    渡した表で正解と比べた accuracy が, 学習のときの評価と同じ数かを返す
+    関数
+
+    件数, モデルの accuracy, 比べる相手の accuracy が全て同じなら, 同じ
+    行で測った同じ数と見なす (同じ説明を理由の箇条に 2 回出さないため)
+
+    Parameters
+    ----------
+    verdict: dict[str, Any]
+        元の実験の判定 (rows と, 数を入れた 1 文の text)
+    check: Any
+        result.yaml の check (正解と比べた確認. 無ければ None)
+
+    Returns
+    ----------
+    same: bool
+        同じ数なら True
+    """
+    text = verdict.get("text")
+    found = mapping(check)
+    rows, value = found.get("rows"), found.get("value")
+    baseline = found.get("baseline")
+    counted = verdict.get("rows")
+    if (
+        found.get("metric") != "accuracy" or not isinstance(text, str)
+        or not is_number(rows) or not is_number(value)
+        or not is_number(baseline) or not is_number(counted)
+        or float(counted) != float(rows)
+    ):
+        return False
+    # 学習のときの評価の文は ML-Quest の形 (「91.7% (11/12)」「75.0%」)
+    right = math.floor(value * rows + 0.5)
+    model = f"{value:.1%} ({right}/{int(rows)})"
+    same = model in text and f"{baseline:.1%}" in text.replace(model, "")
+
+    return same
+
+
 def aligned_brief(
-    brief: Optional[dict[str, Any]], verdict: dict[str, Any]
+    brief: Optional[dict[str, Any]], verdict: dict[str, Any],
+    meta: Optional[dict[str, Any]] = None,
 ) -> Optional[dict[str, Any]]:
     """
     結果の要約の確かさを, 元の実験の結果の良し悪しの判定にそろえる関数
@@ -2825,6 +2866,9 @@ def aligned_brief(
         brief_of の要約 (要約を持たない結果は None)
     verdict: dict[str, Any]
         元の実験の判定 (result_verdicts.result_verdict)
+    meta: Optional[dict[str, Any]] = None
+        result.yaml の中身 (渡した表の数が学習のときの評価と同じかを
+        見るため. 省くと見ない)
 
     Returns
     ----------
@@ -2877,7 +2921,12 @@ def aligned_brief(
     points = [found] if found is not None else [
         f"学習の評価の判定は「{verdict.get('title')}」です。"
     ]
-    points.extend(before[:2])
+    # 渡した表の数が学習のときの評価と同じ数なら, 同じ説明になるので
+    # 学習のときの評価の文だけを残す
+    if found is None or meta is None or not same_measure(
+        verdict, meta.get("check")
+    ):
+        points.extend(before[:2])
     # 学習に使った件を見分けられない注意と, 何と比べたかは, 外さずに残す
     points.extend(
         item for item in before[2:]

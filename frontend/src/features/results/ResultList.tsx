@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 
 import type { Result } from '../../api/types'
 import { VerdictBadge } from '../../components/common'
-import { cautionText } from '../../lib/brief'
+import { cautionText, splitSentences } from '../../lib/brief'
 import { VERDICT_LEVELS } from '../../lib/conclusion'
 import { verdictName } from '../../lib/labels'
 import { listTimes, resultName } from '../../lib/names'
@@ -59,6 +59,9 @@ export function ResultList({
         // 「この結果: 注意」の印に添える, 何に注意するかの文 (結論を出していない赤の結果は出さない)
         const caution =
           result.experiment_verdict?.level === 'bad' ? null : cautionText(result.brief ?? null)
+        // 一覧では頭の 1 文だけを出す (数を入れた続きの文は結果の画面で読む. 各結果の下に
+        // 同じ長い評価の文が並ぶと, 一覧が読みにくいため)
+        const cautionHead = caution ? (splitSentences(caution)[0] ?? caution) : null
         return (
           <li key={result.id} className="flex items-start gap-3 py-2">
             {onToggle && (
@@ -116,14 +119,14 @@ export function ResultList({
                   <span className="text-xs text-ink-2">{listSentences(result).join(' / ')}</span>
                 </div>
               )}
-              {/* 長ければ 2 行で切り, 全文はマウスを置くと出る */}
-              {caution && (
+              {/* 頭の 1 文を出し, 長ければ 2 行で切る. 全文はマウスを置くと出る */}
+              {cautionHead && (
                 <div
                   data-caution
                   className="line-clamp-2 text-xs text-warning-text"
-                  title={caution}
+                  title={caution ?? undefined}
                 >
-                  {caution}
+                  {cautionHead}
                 </div>
               )}
             </div>
