@@ -1,4 +1,5 @@
 import type { PremiseTile } from './conclusion'
+import type { LicenseView } from './ready'
 
 /** 1 枚に書き出す中身 */
 export interface SheetInput {
@@ -28,6 +29,8 @@ export interface SheetInput {
   premise: PremiseTile[]
   /** 試した前提 (試していなければ null) */
   triedPremise: PremiseTile[] | null
+  /** 既製の重みのライセンス (重みごとの文とクレジット). 無ければ空 */
+  licenses?: LicenseView[]
 }
 
 /** HTML に入れる文字を逃がす */
@@ -78,6 +81,21 @@ function premiseTable(input: SheetInput): string {
   return `<section aria-label="前提"><h2>前提</h2><table>${head}${rows}</table></section>`
 }
 
+/** 既製の重みのライセンスの区域 (重みごとに分類の 1 文と, 理由, 手順, クレジット) */
+function licenseSection(input: SheetInput): string {
+  const views = input.licenses ?? []
+  if (views.length === 0) return ''
+  const items = views
+    .map(
+      (view) =>
+        `<li>${escapeHtml(view.title)}${view.lines
+          .map((line) => `<br><span class="note">${escapeHtml(line)}</span>`)
+          .join('')}</li>`,
+    )
+    .join('')
+  return `<section aria-label="重みのライセンス"><h2>重みのライセンス</h2><ul>${items}</ul></section>`
+}
+
 /**
  * 結論, 根拠, 前提を 1 枚に並べた印刷用の HTML を作る
  *
@@ -124,6 +142,7 @@ ${label}
 <section aria-label="結論">${conclusion}</section>
 ${reasonList}
 ${premiseTable(input)}
+${licenseSection(input)}
 <button type="button" onclick="window.print()">印刷する</button>
 </main>
 </body>

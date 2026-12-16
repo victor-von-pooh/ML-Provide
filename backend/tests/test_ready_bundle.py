@@ -18,7 +18,12 @@ import torch
 import yaml
 from fastapi.testclient import TestClient
 from ml_eda import Data, describe_groups
-from ml_modelcontrol import register_unit
+from ml_modelcontrol import (
+    LICENSE_STATUS_NAMES,
+    UNKNOWN_REASON_NAMES,
+    UNKNOWN_REASON_STEPS,
+    register_unit,
+)
 from ml_quest import example_problem
 from PIL import Image
 from samples import FORECAST_SAMPLE, READY_SAMPLE
@@ -320,6 +325,16 @@ def test_ready_bundle_flow(tmp_path: Path, client: TestClient) -> None:
     assert len(record["sha256"]) == 64
     assert any("出どころから読み" in note for note in description["notes"])
 
+    # 重みのライセンスのまとめ: 分類の名前, 分からない理由, 確認の手順,
+    # クレジットの例 (保存場所の分からない出どころは無い)
+    [entry] = description["licenses"]
+    assert entry["trained"] is False
+    assert entry["status_name"] == LICENSE_STATUS_NAMES["unknown"]
+    assert entry["reason"] == UNKNOWN_REASON_NAMES["not_read"]
+    assert entry["steps"] == UNKNOWN_REASON_STEPS["not_read"]
+    assert entry["name"] == "test の tiny (重み V1)"
+    assert entry["credit"] is None
+
     # 保存場所に重みのファイルを置くと, キャッシュした説明でも置いたと出す
     place = Path(ready["weights_file"])
     assert place.name == FILE
@@ -337,6 +352,9 @@ def test_ready_bundle_flow(tmp_path: Path, client: TestClient) -> None:
     assert response.status_code == 201, response.text
     result = response.json()
     assert result["kind"] == "ready"
+    # (結果にも推論したときのライセンスのまとめを残す)
+    shown = client.get(f"/api/results/{result['id']}").json()
+    assert shown["licenses"] == description["licenses"]
     assert result["summary"]["predicted"] == 3
     assert result["summary"]["skipped"] == 1
     rows = client.get(f"/api/results/{result['id']}/rows").json()["rows"]

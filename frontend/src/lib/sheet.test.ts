@@ -26,6 +26,27 @@ describe('buildSheet', () => {
     expect(html).not.toContain('試した値')
   })
 
+  it('既製の重みのライセンスとクレジットを書き, 無ければ区域を出さない', () => {
+    expect(buildSheet(base)).not.toContain('重みのライセンス')
+    const html = buildSheet({
+      ...base,
+      licenses: [
+        {
+          title: 'org/demo: ライセンス 不明 (商用で使えるか分からない)。',
+          lines: [
+            '確認する手順: 配布元のページでライセンスを確認する。',
+            'クレジット: org の <demo>',
+          ],
+          warn: true,
+        },
+      ],
+    })
+    expect(html).toContain('<h2>重みのライセンス</h2>')
+    expect(html).toContain('org/demo: ライセンス 不明 (商用で使えるか分からない)。')
+    expect(html).toContain('確認する手順: 配布元のページでライセンスを確認する。')
+    expect(html).toContain('クレジット: org の &lt;demo&gt;')
+  })
+
   it('試した前提は問題の値と並べ, 試した結論であることを書く', () => {
     const html = buildSheet({
       ...base,

@@ -447,6 +447,8 @@ def test_predict_chain(
     # は 1 段目で, c は 2 段目で使う. 学習のデータに無い memo は残す)
     assert view["unused_columns"] == ["memo"]
     assert view["unused_checked"] is True
+    # (既製の重みを使わない段だけなので, 重みのライセンスは空)
+    assert view["licenses"] == []
 
     # 途中の段の表と, 最終の答え
     detail = client.get(f"/api/results/{view['id']}/chain").json()

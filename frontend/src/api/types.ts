@@ -96,6 +96,8 @@ export interface Description {
   pretrained?: PretrainedRecord[]
   /** 出どころから読んだ重みの警告 (モデルを組み立てた後に出る) */
   pretrained_warnings?: string[]
+  /** 既製の重みのライセンス (重みごと. 既製の重みを使わなければ空) */
+  licenses?: WeightLicense[]
   /** バージョン 2 のデータセットの推論パッケージ (バージョン 4) の 1 件の扱い */
   items?: ItemsInfo | null
   /** 既製のモデルの推論パッケージ (バージョン 6) の出どころ, 前処理, ライセンスと重みの保存場所 */
@@ -835,6 +837,42 @@ export interface ReadyLicense {
   message: string | null
   source: string | null
   url: string | null
+  /** 商用で使えるか分からない理由の印 (分類が unknown のときだけ) */
+  unknown_reason?: string | null
+  /** 分類の元 (source は配布元の記載, user は使う人の記載) */
+  basis?: string | null
+  /** ライセンスが求める表示の義務 */
+  attribution?: string | null
+  /** クレジット表記の例 */
+  credit?: string | null
+}
+
+/**
+ * 推論パッケージが使う既製の重みのライセンス (ML-Inference の weight_licenses に分類の名前を足したもの).
+ * 理由の文と確認の手順は ML-ModelControl が持ち, 画面は書き写さずに出す
+ */
+export interface WeightLicense {
+  /** ノードの名前 (既製のモデルの推論パッケージは null) */
+  node: string | null
+  name: string
+  /** 推論パッケージの重みが, この重みを元に学習したものか */
+  trained: boolean
+  license: string | null
+  status: string
+  status_name: string
+  unknown_reason: string | null
+  /** 分からない理由の文 */
+  reason: string | null
+  /** 確認する手順の文 (分類が unknown のときだけ) */
+  steps: string | null
+  basis: string
+  /** 申請制の重みか (既製のモデルの推論パッケージだけ. 学習した推論パッケージの記録には無い) */
+  gated?: boolean | null
+  /** 配布元のページ */
+  url: string | null
+  source: string | null
+  attribution: string | null
+  credit: string | null
 }
 
 /** 既製のモデルの前処理 (短い辺をそろえ, 真ん中を切り出し, 正規化する) */
@@ -1401,6 +1439,8 @@ export interface Result {
   /** 結論の文のうち全体の文の数 (残りはまとめる列ごとの文) */
   overall_count?: number
   pretrained_warnings?: string[]
+  /** 推論したときの既製の重みのライセンス (前に保存した結果は無い) */
+  licenses?: WeightLicense[]
   /** 推論に使わなかった入力の列 (表と時系列の列の出力. 求められない結果は null か無し) */
   unused_columns?: string[] | null
   /**

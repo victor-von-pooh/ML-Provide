@@ -108,6 +108,7 @@ import {
 } from '../../lib/ranking'
 import { decisionSourceText, linkedDecision } from '../../lib/problemDecision'
 import { classesText, licenseAlert, preprocessText, READY_UNSUPPORTED } from '../../lib/ready'
+import { WeightLicenses } from './WeightLicenses'
 import { fromForm, toForm, withCleared, type RulesForm } from '../../lib/rules'
 import { problemIds } from '../../lib/problems'
 import { AnomalyEvaluationsTable } from '../results/AnomalyCards'
@@ -2147,7 +2148,12 @@ export function BundlePage() {
               live={false}
             />
           )}
-          {data.description.ready && <ReadyNotices ready={data.description.ready} />}
+          {/* 既製の重みのライセンス (説明に無い前のキャッシュは既製のモデルの警告だけ) */}
+          {data.description.licenses?.length ? (
+            <WeightLicenses licenses={data.description.licenses} />
+          ) : (
+            data.description.ready && <ReadyNotices ready={data.description.ready} />
+          )}
           <OutputNotices
             target={data.description.target_info}
             warnings={data.description.pretrained_warnings}
