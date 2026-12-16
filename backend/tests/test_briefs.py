@@ -11,7 +11,9 @@ from test_api import client, create, write_project  # noqa: F401
 from ml_provide.briefs import (
     MAX_POINTS,
     UNCHECKED_LEARNED,
+    UNCLEAR_NEXT,
     action_count_text,
+    aligned_brief,
     brief_of,
     chain_brief,
     decision_headline,
@@ -22,6 +24,7 @@ from ml_provide.briefs import (
     trimmed_points,
     value_text,
 )
+from ml_provide.verdict_names import VERDICT_LABELS
 
 # 図形の写真の仕分け (40 行のうち 34 行を四角と予測した分類の結果)
 SORTING: dict[str, Any] = {
@@ -106,8 +109,10 @@ def error(value: float, baseline: float) -> dict[str, Any]:
     check: dict[str, Any]
         確認
     """
+    # 行ごとの差 (モデル − 相手) の平均は MAE の差, 標準偏差は 50
     check = {"metric": "mae", "value": value, "baseline": baseline,
-             "baseline_label": None, "rows": 300}
+             "baseline_label": None, "rows": 300,
+             "diff_mean": value - baseline, "diff_sd": 50.0}
 
     return check
 
@@ -142,6 +147,8 @@ def test_class_brief() -> None:
         }],
         "headline": "40 件のうち 34 件を「四角」と判断した",
         "headline_note": None,
+        "check_level": "good",
+        "better_point": "常に同じ答えを選ぶより、よく当たります。",
     }
 
     # 学習に使った件を見分けられたら, 学習に使っていない件で測ったと言う
@@ -173,12 +180,12 @@ def test_class_brief() -> None:
     )
     assert brief["points"][-1] == "学習に使った 255 件は比べていません。"
 
-    # 上回らなければ当てにならず, 学び直しを勧める
-    brief = brief_of({**SORTING, "check": accuracy(0.3, 0.35)})
+    # 明らかに下回れば当てにならず, 学び直しを勧める
+    brief = brief_of({**SORTING, "check": accuracy(0.1, 0.35)})
     assert brief is not None
     assert brief["verdict"] == "unreliable"
     assert brief["reason"] == (
-        "当てにならない。正解の列と比べた accuracy は 30 % (12 / 40) です。"
+        "当てにならない。正解の列と比べた accuracy は 10 % (4 / 40) です。"
         "この表で最も多い答え「四角」を常に選んだ場合 (35 %) を上回りません。"
     )
     assert brief["next"] == (
@@ -186,15 +193,61 @@ def test_class_brief() -> None:
     )
     assert brief["points"][-1] == "常に同じ答えを選ぶ場合を上回りません。"
 
-    # 基準と同じも当てにならず, 差が無いためと添える
+    # 下回っても偶然の範囲の差なら, 確認できない (差がはっきりしない)
+    brief = brief_of({**SORTING, "check": accuracy(0.3, 0.35)})
+    assert brief is not None
+    assert (brief["verdict"], brief["check_level"]) == ("unknown", "unclear")
+    assert brief["reason"].endswith(
+        "上回りません。偶然の範囲の差で、差があるとは言えません。"
+    )
+    # 正解のある表は既に渡したので, 学び直す文
+    assert brief["next"] == UNCLEAR_NEXT
+    # 少しでも上回れば当てになる, とはしない
+    brief = brief_of({**SORTING, "check": accuracy(0.4, 0.35)})
+    assert brief is not None
+    assert (brief["verdict"], brief["check_level"]) == ("unknown", "unclear")
+
+    # 基準と同じも当てにならないとは言わず, 差が無いためと添える
     brief = brief_of({**SORTING, "check": accuracy(0.35, 0.35)})
     assert brief is not None
-    assert brief["verdict"] == "unreliable"
+    assert brief["verdict"] == "unknown"
     assert brief["reason"].endswith(
         "上回りません。同じでは当てにしてよい差が無いためです。"
     )
     assert "当てになる" not in brief["reason"]
     assert brief["points"][-1] == "同じ値なので、当てにしてよい差がありません。"
+
+
+def test_better_point_on_unclear() -> None:
+    """
+    元の実験が黄か赤で結論が緑でないときは, 推論した表で上回ったという
+    箇条を外すことを確かめる関数 (ラベルと食い違って読めるため)
+
+    Returns
+    ----------
+    None
+    """
+    meta = {**SORTING, "check": accuracy(0.8, 0.35)}
+    better = "常に同じ答えを選ぶより、よく当たります。"
+    experiment = {
+        "level": "unclear", "title": "比べる相手と差があるとは言えません",
+        "text": "テスト用の数の文。", "split": "test", "rows": 225,
+        "measure": "metric",
+    }
+    for level in ("unclear", "bad"):
+        found = aligned_brief(
+            brief_of(meta), {**experiment, "level": level}, meta
+        )
+        assert found is not None
+        assert found["level"] == level
+        assert better not in found["points"]
+        assert "better_point" not in found
+    # 緑の結論では残す
+    found = aligned_brief(brief_of(meta), {
+        **experiment, "level": "good", "title": "比べる相手を上回りました"
+    }, meta)
+    assert found is not None
+    assert better in found["points"]
 
 
 def test_class_brief_held() -> None:
@@ -344,7 +397,22 @@ def test_amount_brief() -> None:
         }],
         "headline": "予測の平均は 441.6",
         "headline_note": "300 件の値を予測した。範囲は 4.2 から 900.2。",
+        "check_level": "good",
+        "better_point": "常に平均を答えるより、ずれが小さいです。",
     }
+
+    # 行ごとの差を記録していない前の結果は, 差を確かめられない
+    legacy = {
+        key: value for key, value in error(24.54, 165.18).items()
+        if key not in ("diff_mean", "diff_sd")
+    }
+    brief = brief_of({**VISITORS, "check": legacy})
+    assert brief is not None
+    assert (brief["verdict"], brief["check_level"]) == ("unknown", "unknown")
+    assert brief["reason"].endswith(
+        "行ごとの差を記録していないので、差があるか確認できません。"
+    )
+    assert brief["next"] == "同じ表で推論し直すと、差があるかを確認できます。"
 
     # 学習に使った件を見分けられたら, 学習に使っていない件で測ったと言う
     brief = brief_of({
@@ -991,8 +1059,8 @@ def test_brief_in_results(
     assert response.status_code == 201, response.text
     result = response.json()
     brief = result["brief"]
-    assert brief["verdict"] in ("reliable", "unreliable")
-    assert brief["reason"].startswith("当てにな")
+    # (判定の言葉から始まる理由. 行の少ない表は差がはっきりしないこともある)
+    assert brief["reason"].startswith(VERDICT_LABELS[brief["verdict"]])
     assert brief["decided"].startswith("40 行のうち ")
     assert client.get(f"/api/results/{result['id']}").json()["brief"] == (
         brief

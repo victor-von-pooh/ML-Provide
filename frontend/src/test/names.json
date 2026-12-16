@@ -127,7 +127,8 @@
   "reason_headings": {
     "reliable": "当てにできる理由",
     "unknown": "なぜ確認できないか",
-    "unreliable": "なぜ当てにできないか"
+    "unreliable": "なぜ当てにできないか",
+    "unclear": "差がはっきりしない理由"
   },
   "level_badges": {
     "good": "良い",

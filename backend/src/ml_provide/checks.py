@@ -218,6 +218,9 @@ def class_check(
         "baseline_name": chosen.trivial_name,
         "baseline_label": label,
         "rows": chosen.rows,
+        # 行ごとの差の平均と標準偏差 (学習・評価の判定と同じ検定に使う)
+        "diff_mean": chosen.diff_mean,
+        "diff_sd": chosen.diff_sd,
         "rivals": len(entries),
         "rival_names": [entry.trivial_name for entry in entries],
         "named": None if spec.get("current") is not None or any(
@@ -277,6 +280,9 @@ def amount_check(
         "baseline_name": chosen.trivial_name,
         "baseline_label": None,
         "rows": chosen.rows,
+        # 行ごとの差の平均と標準偏差 (学習・評価の判定と同じ検定に使う)
+        "diff_mean": chosen.diff_mean,
+        "diff_sd": chosen.diff_sd,
         "rivals": len(entries),
         "rival_names": [entry.trivial_name for entry in entries],
         "named": None if spec.get("current") is not None or any(
@@ -325,7 +331,9 @@ def result_check(
     check: Optional[dict[str, Any]]
         metric (accuracy か mae), value, baseline (最も手強い相手の値),
         baseline_name (その相手の名前), baseline_label (分類の相手の
-        答え. 量は None), rows (比べた行の数), rivals (比べた相手の数),
+        答え. 量は None), rows (比べた行の数), 量は diff_mean と diff_sd
+        (行ごとの絶対誤差の差 (モデル − 相手) の平均と標準偏差. 相手を
+        残す前の結果は持たない), rivals (比べた相手の数),
         rival_names (比べた相手の名前の並び), named (問題の設定で答えた
         比べる相手の名前. 今のやり方を書いた問題では None).
         今のやり方を選んだときの value と rows は, 今のやり方の値を

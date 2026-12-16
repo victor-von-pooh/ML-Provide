@@ -395,8 +395,8 @@ def test_experiments_verdict(client: TestClient, tmp_path: Path) -> None:
     assert rows["sales/2026-01-02/10-00-00"]["verdict"] == {
         "level": "unknown", "title": "判定できません", "text": None,
         "chance": None, "reason": NOT_RECORDED, "split": None,
-        "rows": None, "p_value": None, "columns": [],
-        "measure": "metric", "metric_verdict": None,
+        "rows": None, "p_value": None, "columns": [], "measure": "metric",
+        "metric_verdict": None,
     }
 
     # 深い入れ子の評価は飛ばし, 読む途中の思わないエラーも一覧を止めない

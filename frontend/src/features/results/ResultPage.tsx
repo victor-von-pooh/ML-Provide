@@ -1629,7 +1629,7 @@ export function ResultPage() {
       }
       cautionMore={
         caution?.short && reasonsShown && brief
-          ? `詳しい理由は、下の「${reasonsHeading(brief.verdict)}」にあります。`
+          ? `詳しい理由は、下の「${reasonsHeading(brief.verdict, brief.level)}」にあります。`
           : null
       }
       hint={
@@ -1674,7 +1674,7 @@ export function ResultPage() {
         {!(weak && chain) && conclusionBlock}
         {reasonsShown && brief && (
           <ReasonsCard
-            heading={reasonsHeading(brief.verdict)}
+            heading={reasonsHeading(brief.verdict, brief.level)}
             points={shownReasons}
             criteria={criteria}
             note={reasonsNote}

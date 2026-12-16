@@ -4,9 +4,15 @@ from decimal import ROUND_HALF_UP, Decimal
 from typing import Any, Optional, TypeGuard, Union
 
 from ml_quest.verdict import (
+    TITLES,
     UNTESTED_NAMED,
     UNTESTED_TITLES,
+    MetricRow,
     column_label,
+    decision_verdict,
+    judge_classification,
+    judge_column,
+    judge_decision_row,
     particle_ready,
 )
 
@@ -47,9 +53,39 @@ AHEAD_NEXT = (
     "続けてください。"
 )
 
-# 答え合わせで, 当てになるかを判断できる比べた行の数の下限 (少ない
-# 日数の当たり外れは偶然で大きく変わるため)
-AHEAD_MIN_ROWS = 30
+# 判定の色 (ML-Quest の判定の level) から, 結論のラベル (要約の verdict)
+# への対応. 黄と灰は「確認できない」
+LEVEL_VERDICTS = {
+    "good": "reliable", "bad": "unreliable", "unclear": "unknown",
+    "unknown": "unknown",
+}
+
+# 差がはっきりしないときの次にすること (テスト用の分割か比べた行で, 偶然の
+# 範囲の差しか無いため)
+UNCLEAR_NEXT = (
+    "学習に使うデータを増やすか、使う列を見直して学び直してください。"
+)
+
+# 行ごとの差を記録していない前の結果の, 差を確かめられない理由
+NO_DIFFS = "行ごとの差を記録していないので、差があるか確認できません。"
+
+# 行ごとの差を記録していない前の結果の次にすること
+RECHECK_NEXT = "同じ表で推論し直すと、差があるかを確認できます。"
+
+# 決め直した損得では, 学習のときの判定を使えないときの理由と次にすること
+CHANGED_REASON = (
+    "決め直した損得では、まだ判定していません。問題の設定に反映して"
+    "学習し直すと判定が出ます。"
+)
+CHANGED_NEXT = (
+    "決め直した損得を問題の設定に反映して学習し直し、推論パッケージを"
+    "作り直してください。"
+)
+
+# 意思決定の決め方で, 損得と境目に入らない項目 (件数と費用の上限は, 境目
+# を越えた行から選ぶときだけに使うため. ML-Quest の decision_threshold と
+# 同じ)
+LIMIT_KEYS = frozenset({"budget", "budget_cost", "capacity"})
 
 # 基準と同じ値のときに添える理由
 TIE_REASON = "同じでは当てにしてよい差が無いためです。"
@@ -1444,6 +1480,10 @@ SPLIT_USES = {
 }
 
 
+# 学習のときの評価の分割の呼び方 (「判定はテスト用の 548 日で出しています」)
+SPLIT_USES_SHORT = {"test": "テスト用の", "valid": "検証用の"}
+
+
 def measured_where(meta: dict[str, Any], rows: str) -> str:
     """
     渡した表で正解と比べた数の, 何件のどのデータで測ったかの言い方を返す
@@ -1652,6 +1692,76 @@ def rival_points(check: dict[str, Any]) -> list[str]:
     return points
 
 
+def check_level(check: dict[str, Any]) -> str:
+    """
+    正解か実際の値と比べた確認を, 学習・評価の判定と同じ検定で判定する
+    関数
+
+    Parameters
+    ----------
+    check: dict[str, Any]
+        正解と比べた確認 (metric, value, baseline, rows. 量は任意で
+        diff_mean と diff_sd)
+
+    Returns
+    ----------
+    level: str
+        判定の色 (good, unclear, bad, unknown). accuracy は当たりの数を
+        二項分布で, MAE は行ごとの差の平均を正規分布の近似で見る
+        (ml_quest.verdict と同じ). 行ごとの差を記録していない MAE と,
+        行の無い確認は unknown
+    """
+    rows = check.get("rows")
+    value, baseline = check.get("value"), check.get("baseline")
+    if not is_number(rows) or not is_number(value) or not is_number(
+        baseline
+    ) or rows < 1:
+        return "unknown"
+    count = int(rows)
+    if check.get("metric") == "accuracy":
+        # 当たりの数は割合から戻す (比べた行の数との積を丸める)
+        right = math.floor(float(value) * count + 0.5)
+        rival = math.floor(float(baseline) * count + 0.5)
+        level = str(judge_classification(count, right, rival, "test").level)
+        return level
+    diff_mean, diff_sd = check.get("diff_mean"), check.get("diff_sd")
+    if not is_number(diff_mean) or not is_number(diff_sd):
+        return "unknown"
+    judged = judge_column([MetricRow(
+        column=str(check.get("target") or ""), metric="mae",
+        metric_name="MAE", value=float(value),
+        trivial_name=str(check.get("baseline_name") or ""),
+        trivial_value=float(baseline), rows=count,
+        diff_mean=float(diff_mean), diff_sd=float(diff_sd),
+    )])
+    level = judged[0].level if judged is not None else "unknown"
+
+    return level
+
+
+def level_ending(level: str) -> str:
+    """
+    正解と比べた確認の文の, 判定の色ごとの結びを返す関数
+
+    Parameters
+    ----------
+    level: str
+        判定の色 (check_level)
+
+    Returns
+    ----------
+    text: str
+        黄なら差があるとは言えないこと, 灰なら差を確かめられないことの
+        文. 緑と赤は空
+    """
+    text = (
+        "偶然の範囲の差で、差があるとは言えません。" if level == "unclear"
+        else NO_DIFFS if level == "unknown" else ""
+    )
+
+    return text
+
+
 def compared_brief(
     meta: dict[str, Any], check: dict[str, Any], basis: str = "正解の列"
 ) -> dict[str, Any]:
@@ -1671,7 +1781,8 @@ def compared_brief(
     ----------
     found: dict[str, Any]
         verdict, reason, next, points と, 正解の列と比べたときは判定に
-        使った数 (measures)
+        使った数 (measures). 相手を上回ったときは, そのことの箇条
+        better_point (aligned_brief が結論の色を見て外す)
     """
     value, baseline = float(check["value"]), float(check["baseline"])
     name = check.get("baseline_name")
@@ -1680,10 +1791,14 @@ def compared_brief(
     plain = basis == "正解の列"
     measures: list[dict[str, str]] = []
     tie = TIE_REASON if value == baseline else ""
+    # 当てになるかは, 学習・評価の判定と同じ検定で決める (少しでも上回れば
+    # 当てになる, とはしない)
+    level = check_level(check)
+    reliable = level == "good"
     if check.get("metric") == "accuracy":
         checked = float(check["rows"])
         right = count_text(math.floor(value * checked + 0.5))
-        reliable = value > baseline
+        better = value > baseline
         # rivals を持たない結果は, この表で最も多い答えと比べた文
         rival = particle_ready(str(name)) if name else None
         result = (
@@ -1696,7 +1811,7 @@ def compared_brief(
             f"{result}この表で最も多い答え「{check.get('baseline_label')}」"
             f"を常に選んだ場合 ({percent_text(baseline)}) を"
         )
-        ending = "上回ります。" if reliable else f"上回りません。{tie}"
+        ending = "上回ります。" if better else f"上回りません。{tie}"
         next_step = "新しい表でも同じ accuracy になるか確認してから使ってください。"
         head = (
             f"{measured_where(meta, count_text(checked))} accuracy は "
@@ -1716,13 +1831,13 @@ def compared_brief(
             f"{same_rows}常に「{check.get('baseline_label')}」と答えるだけ"
             f"でも {point_percent(baseline)} になります。",
             (f"{rival}より、よく当たります。" if rival
-             else "常に同じ答えを選ぶより、よく当たります。") if reliable
+             else "常に同じ答えを選ぶより、よく当たります。") if better
             else TIE_POINT if tie
             else f"{rival}を上回りません。" if rival
             else "常に同じ答えを選ぶ場合を上回りません。",
         ]
     else:
-        reliable = value < baseline
+        better = value < baseline
         rival = particle_ready(str(name)) if name else None
         result = f"{basis}と比べた MAE は {value_text(value)} です。"
         same = (
@@ -1731,7 +1846,7 @@ def compared_brief(
             f"{result}この表の正解の平均を常に答えた場合 "
             f"({value_text(baseline)}) を"
         )
-        ending = "下回ります。" if reliable else f"下回りません。{tie}"
+        ending = "下回ります。" if better else f"下回りません。{tie}"
         next_step = "新しい表でも同じずれになるか確認してから使ってください。"
         rows = check.get("rows")
         head = (
@@ -1750,13 +1865,19 @@ def compared_brief(
             + f"{value_text(baseline)} "
             + ("です。" if rival else "になります。"),
             (f"{rival}より、ずれが小さいです。" if rival
-             else "常に平均を答えるより、ずれが小さいです。") if reliable
+             else "常に平均を答えるより、ずれが小さいです。") if better
             else TIE_POINT if tie
             else f"{rival}より、ずれが大きいか同じです。" if rival
             else "常に平均を答える場合より、ずれが大きいか同じです。",
         ]
+    # 黄と灰は, 差がはっきりしないことか確かめられないことを添える (同じ
+    # 値は, 差が無いことを既に添えている)
+    closing = "" if tie and level == "unclear" else level_ending(level)
+    if closing:
+        ending += closing
+        points.append(closing)
     points += rival_points(check)
-    verdict = "reliable" if reliable else "unreliable"
+    verdict = LEVEL_VERDICTS[level]
     if plain:
         measures.append({"text": head, "role": "basis"})
         if meta.get("learned_checked") is False:
@@ -1776,10 +1897,16 @@ def compared_brief(
     found = {
         "verdict": verdict,
         "reason": f"{VERDICT_LABELS[verdict]}。{same}{ending}{skipped}",
-        "next": next_step if reliable else RETRAIN_NEXT,
+        "next": next_step if reliable else RETRAIN_NEXT if (
+            level == "bad"
+        ) else RECHECK_NEXT if level == "unknown" else UNCLEAR_NEXT,
         "points": points,
         **({"measures": measures} if measures else {}),
+        "check_level": level,
     }
+    # 上回ったことの箇条 (元の実験が緑でないときは, 結論と食い違うので外す)
+    if better and len(points) > 2:
+        found["better_point"] = points[2]
 
     return found
 
@@ -2606,108 +2733,232 @@ def ahead_brief(
                 "答え合わせできます。"
             ),
             "points": notes or ["答えの日の実際の値が、渡した表にありません。"],
+            "check_level": "unknown",
         }
         return found
 
-    # 数が少ないか, 行動が必要だった行が無ければ, まだ判断できない
-    outcomes = mapping(tally.get("outcomes"))
-    needed = int(outcomes.get("hit") or 0) + int(outcomes.get("miss") or 0)
-    small = (
-        f"答え合わせできた{unit}が {count_text(rows)} {unit}と少ない"
-        if rows < AHEAD_MIN_ROWS
-        else f"{verb}必要があった{unit}が無い" if outcomes and needed == 0
-        else None
-    )
-    # (まだ判断できない理由ごとに, 次にすることの頭を変える)
-    lead = (
-        f"{unit}数が少ないので、" if rows < AHEAD_MIN_ROWS
-        else f"{verb}必要があった{unit}がまだ無いので、" if small
-        else "基準と差が無いので、"
-    )
-    small_next = (
-        f"{lead}答えの日が過ぎるたびにその日までの表で推論し直して、"
-        "続けて確認してください。"
-    )
+    # 損を数えられた振り分けは, 損の差を学習・評価の判定と同じ検定で見る
+    # (損得から決めた答えのため. 日数の下限は置かず, 少ない日数は差が
+    # はっきりしない黄になる)
     told = told_text(tally, unit)
-
-    # 振り分けは, 見逃しと空振りの損で決める (損得から決めた答えのため)
+    outcomes = mapping(tally.get("outcomes"))
     loss = mapping(tally.get("loss"))
-    if loss and all(
-        is_number(loss.get(key)) for key in ("actual", "always", "never")
-    ):
+    rows_table = loss_rows(outcomes, loss, verb, negative, unit)
+    if rows_table is not None:
+        judged = decision_verdict(rows_table, "test")
+        level = judged.level
+        verdict = LEVEL_VERDICTS[level]
         actual = float(loss["actual"])
         always, never = float(loss["always"]), float(loss["never"])
-        best, how = (always, verb) if always <= never else (never, negative)
-        side = (
-            "答えの方が損が小さいです" if actual < best
-            else "答えの方が損が大きいです" if actual > best
-            else "どちらも損がありません" if actual == 0 else "損は同じです"
-        )
-        core = (
-            f"答え合わせできた {count_text(rows)} {unit}で損を数えると、"
-            f"この答えは {value_text(actual)}、常に{how}場合は "
-            f"{value_text(best)} で、{side}。"
-        )
-        # 基準と同じ損なら, 損が 0 でも差が無いので判断しない (いつも同
-        # じ答えで済む期間では, 当てになるとも失敗とも言えないため)
-        reliable = actual < best
-        small = small or (
-            None if reliable or actual > best else "基準と損の差が無い"
-        )
-        verdict = "unknown" if small else (
-            "reliable" if reliable else "unreliable"
-        )
+        text = judged.text or ""
         found = {
             "verdict": verdict,
-            "reason": (
-                f"{VERDICT_LABELS[verdict]}。{core}"
-                + (f"ただし、{small}ので、まだ判断できません。" if small else "")
-            ),
-            "next": small_next if small
-            else AHEAD_NEXT if reliable else RETRAIN_NEXT,
+            "reason": f"{VERDICT_LABELS[verdict]}。{text}"
+            + (judged.reason or ""),
+            "next": level_next(level, AHEAD_NEXT, ahead=True),
             "points": [
-                *([f"{small}ので、まだ判断できません。"] if small else []),
+                *([text] if text else []),
+                *([judged.chance] if judged.chance else []),
                 *([told] if told else []),
                 f"見逃しと空振りの損は {value_text(actual)} です。常に{verb}"
                 f"場合は {value_text(always)}、常に{negative}場合は "
                 f"{value_text(never)} です。",
                 *notes,
             ],
+            "check_level": level,
         }
+        behind = behind_text(rows_table, judged, rows, unit)
+        if behind is not None:
+            found["behind"] = behind
         return found
 
     # それ以外は, 実際の値で数えた確認 (損が行ごとに違う振り分けも)
     check = meta.get("check")
     if not isinstance(check, dict):
         return None
-    line, compare, better = ahead_check_lines(meta, check, ahead, unit)
+    line, compare, _ = ahead_check_lines(meta, check, ahead, unit)
     method = (
         "見逃しと空振りの損が行ごとに違うので、損でなく accuracy で判定しました。"
         if outcomes else ""
     )
-    # 基準と同じ値は, 全て当たっても差が無いので判断しない (いつも同じ
-    # 答えで済む期間では, 当てになるとも失敗とも言えないため)
-    if better is None:
-        small = small or "基準と差が無い"
-    verdict = "unknown" if small else (
-        "reliable" if better else "unreliable"
-    )
+    level = check_level(check)
+    verdict = LEVEL_VERDICTS[level]
+    closing = level_ending(level)
     found = {
         "verdict": verdict,
         "reason": (
-            f"{VERDICT_LABELS[verdict]}。{method}{line}{compare}"
-            + (f"ただし、{small}ので、まだ判断できません。" if small else "")
+            f"{VERDICT_LABELS[verdict]}。{method}{line}{compare}{closing}"
         ),
-        "next": small_next if small
-        else AHEAD_NEXT if better else RETRAIN_NEXT,
+        "next": level_next(level, AHEAD_NEXT, ahead=True),
         "points": [
-            *([f"{small}ので、まだ判断できません。"] if small else []),
             *([told] if told else []), line, compare,
+            *([closing] if closing else []),
             *rival_points(check), *notes,
         ],
+        "check_level": level,
     }
 
     return found
+
+
+def loss_rows(
+    outcomes: dict[str, Any], loss: dict[str, Any], verb: str,
+    negative: str, unit: str
+) -> Optional[list[dict[str, Any]]]:
+    """
+    答え合わせの 4 つの数と損から, ML-Quest の損の差の表の行を作る関数
+
+    Parameters
+    ----------
+    outcomes: dict[str, Any]
+        hit, miss, false_alarm, pass の数
+    loss: dict[str, Any]
+        actual, always, never (損の合計)
+    verb: str
+        行動の言葉 (「傘を持っていく」)
+    negative: str
+        行動しない言葉 (「傘を持っていかない」)
+    unit: str
+        数え方 (「日」)
+
+    Returns
+    ----------
+    rows: Optional[list[dict[str, Any]]]
+        いつも行動する場合と, いつも行動しない場合の 2 行. 行ごとの損の差
+        (モデル − 相手) を値ごとの数 (diff_counts) で持つ. 数か損が数で
+        ないか, 行が無ければ None
+    """
+    names = ("hit", "miss", "false_alarm", "pass")
+    if not all(
+        is_number(outcomes.get(name)) for name in names
+    ) or not all(
+        is_number(loss.get(key)) for key in ("actual", "always", "never")
+    ):
+        return None
+    hit, miss, alarm, spared = (int(outcomes[name]) for name in names)
+    total = hit + miss + alarm + spared
+    if total == 0:
+        return None
+    actual = float(loss["actual"])
+    # 1 日あたりの損 (常に行動する場合は空振りの日の数, しない場合は行動が
+    # 必要だった日の数で割る. 日が無ければ差に効かないので 0)
+    alarm_cost = (
+        float(loss["always"]) / (alarm + spared) if alarm + spared else 0.0
+    )
+    miss_cost = float(loss["never"]) / (hit + miss) if hit + miss else 0.0
+    # 相手ごとの, 損の差の値と日の数 (差の無い日は 0 に数える)
+    pairs = {
+        f"いつも{verb}場合": (
+            float(loss["always"]),
+            [(miss_cost, miss), (-alarm_cost, spared), (0.0, hit + alarm)],
+        ),
+        f"いつも{negative}場合": (
+            float(loss["never"]),
+            [(-miss_cost, hit), (alarm_cost, alarm), (0.0, miss + spared)],
+        ),
+    }
+    rows: list[dict[str, Any]] = []
+    for name, (rival, counts) in pairs.items():
+        mean = sum(value * count for value, count in counts) / total
+        square = sum(
+            (value - mean) ** 2 * count for value, count in counts
+        )
+        # 同じ値の組はまとめる (損が 0 の日の差は 0 と重なりうる)
+        merged: dict[float, int] = {}
+        for value, count in counts:
+            key = round(value, 9)
+            merged[key] = merged.get(key, 0) + count
+        rows.append({
+            "rows": total, "value": actual, "trivial_name": name,
+            "trivial_value": rival, "diff_mean": mean,
+            "diff_sd": math.sqrt(square / (total - 1)) if total > 1 else 0.0,
+            "diff_counts": [[value, count] for value, count in merged.items()],
+            "better": "lower", "unit": unit, "where": "答え合わせできた",
+        })
+
+    return rows
+
+
+def behind_text(
+    table: list[dict[str, Any]], judged: Any, rows: int, unit: str
+) -> Optional[str]:
+    """
+    答え合わせで結論どおりの損が相手より大きいのに, 差がはっきりしない
+    ときの根拠の文を返す関数
+
+    結論の判定がテスト用の分割で「当てになる」でも, 答え合わせで負けて
+    いることを隠さないため
+
+    Parameters
+    ----------
+    table: list[dict[str, Any]]
+        loss_rows の行
+    judged: Any
+        表の判定 (ml_quest.verdict.Verdict)
+    rows: int
+        答え合わせできた行の数
+    unit: str
+        数え方
+
+    Returns
+    ----------
+    text: Optional[str]
+        「答え合わせできた 11 日では、結論どおりの損がいつも傘を持っていく
+        場合より大きいですが、日数が少なく差があるとは言えません。」.
+        判定が黄でないか, 最も手強い相手より損が大きくなければ None
+    """
+    if judged.level != "unclear":
+        return None
+    # 判定と同じ, 最も手強い相手 (良い向きの片側の確率が最も大きい相手)
+    tails = [judge_decision_row(row, "test") for row in table]
+    usable = [
+        (row, tail) for row, (found, tail) in zip(table, tails, strict=True)
+        if found.level != "unknown"
+    ]
+    if not usable:
+        return None
+    row = max(usable, key=lambda pair: pair[1])[0]
+    if not float(row["value"]) > float(row["trivial_value"]):
+        return None
+    text = (
+        f"答え合わせできた {count_text(rows)} {unit}では、結論どおりの損が"
+        f"{row['trivial_name']}より大きいですが、{unit}数が少なく差がある"
+        "とは言えません。"
+    )
+
+    return text
+
+
+def level_next(level: str, good: str, ahead: bool = False) -> str:
+    """
+    判定の色ごとの次にすることを返す関数
+
+    Parameters
+    ----------
+    level: str
+        判定の色
+    good: str
+        緑のときの次にすること
+    ahead: bool = False
+        答え合わせの判定か (黄と灰で, 推論し直して続けることを勧める)
+
+    Returns
+    ----------
+    text: str
+        次にすること
+    """
+    if level == "good":
+        return good
+    if level == "bad":
+        return RETRAIN_NEXT
+    if ahead:
+        return (
+            "差がはっきりしないので、答えの日が過ぎるたびにその日までの表で"
+            "推論し直して、続けて確認してください。"
+        )
+    text = UNCLEAR_NEXT if level == "unclear" else RECHECK_NEXT
+
+    return text
 
 
 def untested_title(
@@ -2852,7 +3103,278 @@ def aligned_brief(
     meta: Optional[dict[str, Any]] = None,
 ) -> Optional[dict[str, Any]]:
     """
-    結果の要約の確かさを, 元の実験の結果の良し悪しの判定にそろえる関数
+    結果の要約の判定を, 結論の判定の順で決める関数
+
+    分類と量の結果 (正解か実際の値と比べた判定 check_level を持つ要約) は,
+    次の順で決める. 段をつないだ結果は, 答え合わせの判定にする. 決め直した
+    損得が学習のときと違い, 元の実験を損の差で判定したときは灰にする.
+    元の実験の判定が緑, 黄, 赤なら, その色をラベルにする. 正解か実際の値と
+    比べた判定は, 赤のときだけ結論を下げ, 他は根拠に並べる. 元の実験の判定
+    が無い (灰) ときは, 正解か実際の値と比べた判定にする. 他の結果は,
+    lowered_brief で下げる向きだけそろえる. 元の実験の判定を結論にする
+    とき, 答え合わせで負けた文 (behind) は緑か黄の結論にだけ添え, 推論
+    した表で上回ったという箇条 (better_point) は緑でない結論から外す
+
+    Parameters
+    ----------
+    brief: Optional[dict[str, Any]]
+        brief_of の要約 (要約を持たない結果は None)
+    verdict: dict[str, Any]
+        元の実験の判定 (result_verdicts.result_verdict)
+    meta: Optional[dict[str, Any]] = None
+        result.yaml の中身 (省くと, 段をつないだかと決め直した損得を見ない)
+
+    Returns
+    ----------
+    aligned: Optional[dict[str, Any]]
+        決めた要約. 判定の色 level (good, unclear, bad, unknown) を足す
+    """
+    if brief is None:
+        return brief
+    own = brief.get("check_level")
+    behind = brief.get("behind")
+    better_point = brief.get("better_point")
+    brief = {
+        key: value for key, value in brief.items()
+        if key not in ("behind", "better_point")
+    }
+    if not isinstance(own, str):
+        lowered = lowered_brief(brief, verdict, meta)
+        return with_level(lowered)
+    meta = meta or {}
+    level = verdict.get("level")
+
+    # 段をつないだ結果は, この段だけの判定でなく答え合わせで決める
+    if isinstance(meta.get("chain"), dict):
+        return {**brief, "level": own}
+    # 決め直した損得は, 学習のときの損の差の判定と違う決め方になる
+    if verdict.get("measure") == "decision" and decision_changed(meta):
+        return changed_brief(brief)
+    # 元の実験の判定が無ければ, 正解か実際の値と比べた判定のまま
+    if level not in ("good", "unclear", "bad"):
+        return with_measures({**brief, "level": own}, verdict, "other")
+    # 推論した表か答え合わせで明らかに下回れば, 結論を下げる
+    if own == "bad":
+        return with_measures({**brief, "level": "bad"}, verdict, "other")
+    # 答え合わせで負けた文は, 緑か黄の結論の根拠にだけ添える
+    if own != "unclear" or level == "bad":
+        behind = None
+    # 上回ったことの箇条は, 緑でない結論と食い違うので外す
+    if level != "good" and isinstance(better_point, str):
+        brief = {**brief, "points": [
+            point for point in brief.get("points") or []
+            if point != better_point
+        ]}
+    aligned = experiment_brief(brief, verdict, meta, behind)
+
+    return aligned
+
+
+def with_level(brief: Optional[dict[str, Any]]) -> Optional[dict[str, Any]]:
+    """
+    要約に, ラベルから判定の色 (level) を足す関数
+
+    Parameters
+    ----------
+    brief: Optional[dict[str, Any]]
+        要約
+
+    Returns
+    ----------
+    found: Optional[dict[str, Any]]
+        level を足した要約 (当てになるは good, 当てにならないは bad, 他は
+        unknown)
+    """
+    if brief is None:
+        return brief
+    colors = {"reliable": "good", "unreliable": "bad"}
+    found = {**brief, "level": colors.get(str(brief.get("verdict")),
+                                          "unknown")}
+
+    return found
+
+
+def with_measures(
+    brief: dict[str, Any], verdict: dict[str, Any], role: str
+) -> dict[str, Any]:
+    """
+    要約の測った数に, 学習のときの評価の数を足す関数
+
+    Parameters
+    ----------
+    brief: dict[str, Any]
+        要約
+    verdict: dict[str, Any]
+        元の実験の判定
+    role: str
+        学習のときの評価の数の役割 (判定に使った数なら basis, 他は other)
+
+    Returns
+    ----------
+    found: dict[str, Any]
+        学習のときの評価の数と列ごとの結果を足した要約. basis なら先頭に,
+        他の数を other にして並べる
+    """
+    found = experiment_measure(verdict)
+    if found is None:
+        return brief
+    measures = [
+        dict(item) for item in brief.get("measures") or []
+        if isinstance(item, dict)
+    ]
+    added = [
+        {"text": found, "role": role},
+        *({"text": text, "role": "other"}
+          for text in column_measures(verdict)),
+    ]
+    if role == "basis":
+        measures = [*added, *({**item, "role": "other"} for item in measures)]
+    else:
+        measures = [*measures, *added]
+    result = {**brief, "measures": measures}
+
+    return result
+
+
+def decision_changed(meta: dict[str, Any]) -> bool:
+    """
+    結果の意思決定の損得か境目が, 学習のときの決め方と違うかを返す関数
+
+    Parameters
+    ----------
+    meta: dict[str, Any]
+        result.yaml の中身 (decision と, 推論パッケージの決め方の
+        trained_decision)
+
+    Returns
+    ----------
+    changed: bool
+        件数と費用の上限 (LIMIT_KEYS) を除いた項目が 1 つでも違えば真.
+        どちらかの決め方が無い結果は偽
+    """
+    decided = mapping(meta.get("decision")).get("decision")
+    trained = meta.get("trained_decision")
+    if not isinstance(decided, dict) or not isinstance(trained, dict):
+        return False
+    keys = (set(decided) | set(trained)) - LIMIT_KEYS
+    for key in keys:
+        mine, theirs = decided.get(key), trained.get(key)
+        if is_number(mine) and is_number(theirs):
+            if float(mine) != float(theirs):
+                return True
+        elif mine != theirs:
+            return True
+
+    return False
+
+
+def changed_brief(brief: dict[str, Any]) -> dict[str, Any]:
+    """
+    決め直した損得の結果の要約を, 判定できない (灰) にする関数
+
+    Parameters
+    ----------
+    brief: dict[str, Any]
+        要約
+
+    Returns
+    ----------
+    found: dict[str, Any]
+        確認できないにし, 理由と次にすることを決め直した損得の文にした要約
+        (元の理由の箇条は根拠として後ろに残す)
+    """
+    found = {
+        **{key: value for key, value in brief.items() if key != "title"},
+        "verdict": "unknown", "level": "unknown",
+        "reason": f"{VERDICT_LABELS['unknown']}。{CHANGED_REASON}",
+        "next": CHANGED_NEXT,
+        "points": [CHANGED_REASON, *(brief.get("points") or [])],
+    }
+
+    return found
+
+
+def experiment_brief(
+    brief: dict[str, Any], verdict: dict[str, Any], meta: dict[str, Any],
+    behind: Any = None
+) -> dict[str, Any]:
+    """
+    元の実験の判定 (緑, 黄, 赤) を結論の判定にした要約を返す関数
+
+    Parameters
+    ----------
+    brief: dict[str, Any]
+        正解か実際の値と比べた要約 (check_level が赤でない)
+    verdict: dict[str, Any]
+        元の実験の判定
+    meta: dict[str, Any]
+        result.yaml の中身
+    behind: Any = None
+        答え合わせで結論どおりの損が相手より大きく, 差がはっきりしない
+        ときの文 (behind_text. 無ければ None)
+
+    Returns
+    ----------
+    found: dict[str, Any]
+        verdict と level を元の実験の判定の色にし, 理由を学習の評価の見出し
+        と数を入れた 1 文にした要約. 理由の箇条は, 答え合わせで負けた文,
+        学習のときの評価の文, 元の箇条の順. basis は experiment (画面が
+        バックテストの欄の断りを出すかを決める)
+    """
+    level = str(verdict.get("level"))
+    changed = LEVEL_VERDICTS[level]
+    title = verdict.get("title")
+    text = verdict.get("text")
+    detail = text if isinstance(text, str) and text else ""
+    found_text = experiment_measure(verdict)
+
+    # 箇条の先頭は, 答え合わせで負けたこと, 判定に使った数の順
+    points: list[Any] = []
+    if isinstance(behind, str) and behind:
+        unit = action_words(meta)[2]
+        where = SPLIT_USES_SHORT.get(str(verdict.get("split")), "テスト用の")
+        rows = verdict.get("rows")
+        points.append(
+            f"{behind}判定は{where} {count_text(rows)} {unit}で出しています。"
+            if is_number(rows) else behind
+        )
+    points.append(found_text if found_text is not None else (
+        f"学習の評価の判定は「{title}」です。"
+    ))
+    # 渡した表の数が学習のときの評価と同じ数なら, 同じ説明になるので
+    # 元の箇条の 2 つ (渡した表の数と, 同じ件の比べる相手の数) を外す
+    before = list(brief.get("points") or [])
+    if found_text is not None and same_measure(verdict, meta.get("check")):
+        before = before[2:]
+    points.extend(before)
+
+    # 次にすること (緑は元の要約が当てになるならその文)
+    good_next = brief.get("next") if brief.get("verdict") == "reliable" else (
+        AHEAD_NEXT if isinstance(meta.get("ahead_tally"), dict)
+        else "新しい表でも同じように当たるか確認してから使ってください。"
+    )
+    found = {
+        **{key: value for key, value in brief.items() if key != "title"},
+        "verdict": changed, "level": level, "basis": "experiment",
+        "reason": f"{VERDICT_LABELS[changed]}。学習の評価で{title}。{detail}",
+        "next": level_next(level, str(good_next)),
+        "points": points,
+    }
+    # 問題の設定で答えた相手と比べずに上回ったときは, ML-Quest の見出し
+    if level == "good" and isinstance(title, str) and title != TITLES["good"]:
+        found["title"] = title
+    found = with_measures(found, verdict, "basis")
+
+    return found
+
+
+def lowered_brief(
+    brief: Optional[dict[str, Any]], verdict: dict[str, Any],
+    meta: Optional[dict[str, Any]] = None,
+) -> Optional[dict[str, Any]]:
+    """
+    分類と量でない結果の要約の確かさを, 元の実験の結果の良し悪しの判定に
+    そろえる関数
 
     そろえるのは確かさを下げる向きだけ. 赤の実験の結果は「当てに
     なりません」, 黄の実験の「当てになります」は「確認できません」にする.
