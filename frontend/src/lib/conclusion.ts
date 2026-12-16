@@ -8,6 +8,7 @@ import type {
   Verdict,
 } from '../api/types'
 import { formatMetric, formatNumber } from './format'
+import { decisionFieldName } from './labels'
 import { splitReason } from './brief'
 import { candidatesText, limitText } from './price'
 
@@ -52,14 +53,14 @@ export const VERDICT_LEVELS: Record<Verdict, VerdictLevel> = {
 }
 
 /**
- * 元の学習の評価の判定ごとの良し悪しと, バッジの「:」の後の語 (判定できない評価は,
- * この結果の判定に使わない)
+ * 元の学習の評価の判定ごとの良し悪し (判定できない評価は, この結果の判定に使わない).
+ * バッジの「:」の後の語は ML-Quest の表を /api/names から読み, levelBadge で引く
  */
-export const TRAINING_BADGES: Record<RunVerdict['level'], { level: VerdictLevel; text: string }> = {
-  good: { level: 'good', text: '良い' },
-  unclear: { level: 'caution', text: '注意' },
-  bad: { level: 'bad', text: '失敗' },
-  unknown: { level: 'unknown', text: '判定できない' },
+export const TRAINING_LEVELS: Record<RunVerdict['level'], VerdictLevel> = {
+  good: 'good',
+  unclear: 'caution',
+  bad: 'bad',
+  unknown: 'unknown',
 }
 
 /**
@@ -649,12 +650,14 @@ export interface PremiseTile {
   value: string
 }
 
-/** 意思決定の型ごとの, タイルに出す欄 (短い名前. 省ける欄は値が無ければ「上限なし」など) */
+/**
+ * 意思決定の型ごとの, タイルに出す欄 (省ける欄は値が無ければ「上限なし」など). 欄の名前は
+ * ML-Quest の表を /api/names から読み, decisionFieldName で引く
+ */
 const PREMISE_FIELDS: Record<
   Decision['type'],
   {
     key: string
-    label: string
     empty?: string
     optional?: boolean
     /** 値の単位 (loss は損得の値の単位, count は数え方. 問題の言葉にあるときだけ添える) */
@@ -662,22 +665,22 @@ const PREMISE_FIELDS: Record<
   }[]
 > = {
   select: [
-    { key: 'value', label: '当たり 1 件の価値', measure: 'loss' },
-    { key: 'cost', label: '1 件への行動の費用', measure: 'loss' },
-    { key: 'effect', label: '行動の効果' },
-    { key: 'budget', label: '行動する件数の上限', empty: '上限なし', measure: 'count' },
-    { key: 'budget_cost', label: '費用の上限', optional: true, measure: 'loss' },
+    { key: 'value', measure: 'loss' },
+    { key: 'cost', measure: 'loss' },
+    { key: 'effect' },
+    { key: 'budget', empty: '上限なし', measure: 'count' },
+    { key: 'budget_cost', optional: true, measure: 'loss' },
   ],
   triage: [
-    { key: 'miss_cost', label: '当たりを見逃す損', measure: 'loss' },
-    { key: 'false_alarm_cost', label: '外れを回す損', measure: 'loss' },
-    { key: 'capacity', label: '回せる件数の上限', empty: '上限なし', measure: 'count' },
+    { key: 'miss_cost', measure: 'loss' },
+    { key: 'false_alarm_cost', measure: 'loss' },
+    { key: 'capacity', empty: '上限なし', measure: 'count' },
   ],
   quantity: [
-    { key: 'under_cost', label: '1 単位足りない時の損', measure: 'loss' },
-    { key: 'over_cost', label: '1 単位余った時の損', measure: 'loss' },
-    { key: 'stock', label: '今ある量', optional: true },
-    { key: 'step', label: '量の刻み', optional: true },
+    { key: 'under_cost', measure: 'loss' },
+    { key: 'over_cost', measure: 'loss' },
+    { key: 'stock', optional: true },
+    { key: 'step', optional: true },
   ],
 }
 
@@ -706,12 +709,9 @@ export function premiseTiles(decision: Decision, terms?: ConclusionTerms | null)
     else if (field.measure === 'loss') value = lossText(formatNumber(raw), terms)
     else if (field.measure === 'count' && counted) value = `${formatNumber(raw)} ${counted}`
     else value = formatNumber(raw)
+    const name = decisionFieldName(decision.type, field.key, decision.effect_kind)
     const label =
-      field.key === 'effect'
-        ? decision.effect_kind === 'uplift'
-          ? '行動での確率の差'
-          : '行動で防げる割合'
-        : premiseLabel(decision.type, field.key, field.label, terms)
+      field.key === 'effect' ? name : premiseLabel(decision.type, field.key, name, terms)
     tiles.push({ key: field.key, label, value })
   }
   return tiles
@@ -743,7 +743,7 @@ export function kindPremiseTiles(decided: DecisionResult | null | undefined): Pr
   const type = String(decision.type)
   const fields: [string, string, string | null][] =
     type === 'treat'
-      ? [['budget', '配る数の上限', numberText(decision.budget, ' 件')]]
+      ? [['budget', decisionFieldName(type, 'budget'), numberText(decision.budget, ' 件')]]
       : // 異常スコアの振り分けは, 人が確認する件数の上限だけ
         type === 'triage' && !('miss_cost' in decision)
         ? [['capacity', '人の確認に回す件数の上限', numberText(decision.capacity, ' 件')]]
@@ -751,7 +751,7 @@ export function kindPremiseTiles(decided: DecisionResult | null | undefined): Pr
           ? [
               [
                 'candidates',
-                '値段の候補',
+                decisionFieldName(type, 'candidates'),
                 Array.isArray(decision.candidates)
                   ? screenPercent(candidatesText(decision.candidates as number[])).replace(
                       /, /g,
@@ -761,7 +761,7 @@ export function kindPremiseTiles(decided: DecisionResult | null | undefined): Pr
               ],
               [
                 'max_change',
-                '変える幅の上限',
+                decisionFieldName(type, 'max_change'),
                 typeof decision.max_change === 'number'
                   ? screenPercent(limitText(decision.max_change))
                   : null,
@@ -769,9 +769,21 @@ export function kindPremiseTiles(decided: DecisionResult | null | undefined): Pr
             ]
           : type === 'order'
             ? [
-                ['shortage_cost', '1 個足りない時の損', numberText(decision.shortage_cost)],
-                ['holding_cost', '1 個余った時の損', numberText(decision.holding_cost)],
-                ['max_order', '発注の数の上限', numberText(decision.max_order, ' 個')],
+                [
+                  'shortage_cost',
+                  decisionFieldName(type, 'shortage_cost'),
+                  numberText(decision.shortage_cost),
+                ],
+                [
+                  'holding_cost',
+                  decisionFieldName(type, 'holding_cost'),
+                  numberText(decision.holding_cost),
+                ],
+                [
+                  'max_order',
+                  decisionFieldName(type, 'max_order'),
+                  numberText(decision.max_order, ' 個'),
+                ],
               ]
             : []
   if (fields.length === 0) return null

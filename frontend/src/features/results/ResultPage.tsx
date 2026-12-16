@@ -22,10 +22,15 @@ import { problemIds } from '../../lib/problems'
 import { useStage } from '../../lib/stage'
 import { cautionText } from '../../lib/brief'
 import { formatNumber, formatPercent, formatTime, formatValue, joinWords } from '../../lib/format'
-import { formName, reasonsHeading, verdictName } from '../../lib/labels'
+import {
+  clusterStatusNames,
+  formName,
+  levelBadge,
+  reasonsHeading,
+  verdictName,
+} from '../../lib/labels'
 import { maskNames, TABLE_HEADINGS, tableColumnText, tableRowColumns } from '../../lib/outputs'
 import {
-  CLUSTER_STATUS_LABELS,
   CLUSTER_UNSUPPORTED,
   clusterFar,
   clusterHeadings,
@@ -101,7 +106,6 @@ import {
   LOSS_POINT_HEAD,
   kindPremiseTiles,
   premiseTiles,
-  TRAINING_BADGES,
   reasonPoints,
   triedPoints,
   triedReasonsNote,
@@ -368,7 +372,7 @@ function RowsTable({
   const statusLabels = ranking
     ? RANK_STATUS_LABELS
     : grouped
-      ? CLUSTER_STATUS_LABELS
+      ? clusterStatusNames()
       : PREDICTION_STATUS_LABELS
   // ユーザーが入れたデータの列 (アプリが足す列と同じ名前でも, 見出しと値を書き換えない)
   const inputs = inputColumns(result)
@@ -1583,7 +1587,7 @@ export function ResultPage() {
         // 学習の評価が赤なのに「この結果: 良い」と出ると食い違うため, 学習の評価の名前でラベルを付ける
         verdictLabel:
           verdict?.level === 'bad' && brief?.verdict !== 'unreliable'
-            ? `学習の評価: ${TRAINING_BADGES.bad.text}`
+            ? `学習の評価: ${levelBadge('bad')}`
             : brief
               ? `${verdictName(brief.verdict)}${brief.title ? ` (${brief.title})` : ''}`
               : null,

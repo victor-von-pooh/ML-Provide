@@ -6,11 +6,15 @@ import type {
   UpliftSummary,
 } from '../api/types'
 import { formatNumber, formatValue } from './format'
+import { effectUnit, learnerName, outcomeName } from './labels'
 
-/** 効果の決め方の日本語の名前 */
-export const LEARNER_LABELS: Record<string, string> = {
-  t_learner: '処置群と対照群の 2 つの予測の差 (T-learner)',
-  s_learner: '処置の列を入力の終わりに足した 1 つの予測の差 (S-learner)',
+/**
+ * 効果の決め方の説明 (名前の前に置く). 名前 (T-learner など) は ML-Quest の表を
+ * /api/names から読み, learnerName で引く
+ */
+const LEARNER_NOTES: Record<string, string> = {
+  t_learner: '処置群と対照群の 2 つの予測の差',
+  s_learner: '処置の列を入力の終わりに足した 1 つの予測の差',
 }
 
 /** 効果の決め方ごとの, 処置したときとしないときの予測の出し方 */
@@ -23,7 +27,9 @@ export const LEARNER_TEXTS: Record<string, string> = {
 
 /** 効果の決め方の名前と予測の出し方の文 (知らない決め方は名前だけ) */
 export function learnerText(learner: string): string {
-  const label = LEARNER_LABELS[learner] ?? learner
+  const name = learnerName(learner)
+  const note = Object.hasOwn(LEARNER_NOTES, learner) ? LEARNER_NOTES[learner] : undefined
+  const label = note ? `${note} (${name})` : name
   const text = LEARNER_TEXTS[learner]
   return text ? `${label}。${text}` : label
 }
@@ -41,16 +47,13 @@ export function modelText(uplift: UpliftInfo): string {
   return `入力 ${input}の幅 ${columns} (見積もりに使う列。処置の列は入れない)。出力は処置したときの予測 ${treated} としないときの予測 ${control} の 2 つ。`
 }
 
-/** 結果の種類の日本語の名前 (ML-Inference の結論の文と同じ言葉) */
-export const OUTCOME_LABELS: Record<string, string> = {
-  binary: '結果が起きたか (0 と 1)',
-  amount: '量',
-}
-
-/** 結果の種類ごとの効果の単位 */
-export const EFFECT_UNITS: Record<string, string> = {
-  binary: '確率の差',
-  amount: '値の差',
+/**
+ * 結果の種類の名前と値の範囲 (起きたかは 0 と 1). 名前は ML-Quest の表を /api/names から
+ * 読み, outcomeName で引く
+ */
+export function outcomeText(outcome: string): string {
+  const name = outcomeName(outcome)
+  return outcome === 'binary' ? `${name} (0 と 1)` : name
 }
 
 /** 配る行の一覧の 1 ページの行の数 */
@@ -58,7 +61,7 @@ export const TREATED_PAGE = 100
 
 /** 効果の説明 (結果の種類に合わせる. 画面で効果が初めて出る所に置く) */
 export function effectText(outcome: string | null | undefined): string {
-  const unit = EFFECT_UNITS[outcome ?? ''] ?? '確率の差か値の差'
+  const unit = effectUnit(outcome ?? '') ?? '確率の差か値の差'
   return `効果は処置したとき (クーポンを配るなど) の結果の予測から、しないときの結果の予測を引いた値 (${unit})。正なら配ると結果が増え、0 以下なら配っても増えない見込み。`
 }
 

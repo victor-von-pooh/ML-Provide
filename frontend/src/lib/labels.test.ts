@@ -2,7 +2,18 @@ import { afterEach, expect, test } from 'vitest'
 
 import names from '../test/names.json'
 import {
+  clusterColumnNames,
+  clusterStatusNames,
+  decisionFieldName,
+  decisionOptionName,
+  effectUnit,
   entryName,
+  fallbackName,
+  learnerName,
+  levelBadge,
+  outcomeName,
+  plainDecisionFieldName,
+  stabilityName,
   FORM_KEYS,
   formName,
   getNames,
@@ -122,4 +133,39 @@ test('異常の度合いの決め方とこの結果の判定は, 読んだ表の
   setNames({})
   expect(scoreName('distance')).toBe('distance')
   expect(verdictName('reliable')).toBe('reliable')
+})
+
+test('意思決定の欄は, 型で変わる欄を型の名前, 効果を渡し方の名前で出す (ML-Quest の decision_field_name と同じ)', () => {
+  expect(decisionFieldName('select', 'budget')).toBe('行動する件数の上限')
+  expect(decisionFieldName('treat', 'budget')).toBe('配る数の上限')
+  expect(decisionFieldName('select', 'effect')).toBe('防げる割合')
+  expect(decisionFieldName('select', 'effect', 'uplift')).toBe('確率の差')
+  expect(plainDecisionFieldName('effect')).toBe('行動の効果')
+  expect(decisionFieldName('order', 'shortage_cost')).toBe('品切れの損')
+  expect(decisionFieldName('select', 'my_field')).toBe('my_field')
+  expect(decisionFieldName('toString', 'budget')).toBe('行動する件数の上限')
+  expect(decisionOptionName('reduce')).toBe('当たりを減らす')
+})
+
+test('学習の評価のバッジ, 効果の見積もり, 群, 方策の名前を受け取った表から引く', () => {
+  expect(levelBadge('unclear')).toBe('注意')
+  expect(learnerName('t_learner')).toBe('T-learner')
+  expect(outcomeName('binary')).toBe('起きたか')
+  expect(effectUnit('amount')).toBe('値の差')
+  expect(effectUnit('my_kind')).toBeNull()
+  expect(stabilityName('seed')).toBe('種を変えて作り直す')
+  expect(fallbackName('handover')).toBe('元の制御に戻す')
+  expect(clusterColumnNames().far).toBe('中心から遠い')
+  expect(clusterStatusNames().skipped).toBe('割り当て不可')
+})
+
+test('名前の表が空なら, 意思決定の欄と方策などの名前はキーのまま出し, 効果の単位は無い', () => {
+  setNames({})
+  expect(decisionFieldName('treat', 'budget')).toBe('budget')
+  expect(decisionFieldName('select', 'effect', 'uplift')).toBe('effect')
+  expect(levelBadge('bad')).toBe('bad')
+  expect(learnerName('s_learner')).toBe('s_learner')
+  expect(effectUnit('binary')).toBeNull()
+  expect(fallbackName('stop')).toBe('stop')
+  expect(clusterColumnNames()).toEqual({})
 })

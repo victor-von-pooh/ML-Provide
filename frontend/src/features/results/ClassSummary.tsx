@@ -8,10 +8,10 @@ import { Badge, Button, VerdictBadge } from '../../components/common'
 import {
   type PremiseTile,
   smallColumnsText,
-  TRAINING_BADGES,
+  TRAINING_LEVELS,
   VERDICT_LEVELS,
 } from '../../lib/conclusion'
-import { verdictName } from '../../lib/labels'
+import { levelBadge, verdictName } from '../../lib/labels'
 import { formatTime } from '../../lib/format'
 import { readingDetail, readingNames } from '../../lib/names'
 import { useStage } from '../../lib/stage'
@@ -423,12 +423,12 @@ export function ResultSide({
             {doubted ? (
               // 学習のときは良かったが今回の期間で当たっていないときは, 良いの緑にせず灰で出す
               <Badge tone="todo" mark={false}>
-                学習のときの評価 (過去のデータ): {TRAINING_BADGES[verdict.level].text}
+                学習のときの評価 (過去のデータ): {levelBadge(verdict.level)}
               </Badge>
             ) : (
               <VerdictBadge
-                text={`${aheadChecked ? '学習のときの評価 (過去のデータ)' : '学習の評価'}: ${TRAINING_BADGES[verdict.level].text}`}
-                level={TRAINING_BADGES[verdict.level].level}
+                text={`${aheadChecked ? '学習のときの評価 (過去のデータ)' : '学習の評価'}: ${levelBadge(verdict.level)}`}
+                level={TRAINING_LEVELS[verdict.level]}
               />
             )}
           </div>

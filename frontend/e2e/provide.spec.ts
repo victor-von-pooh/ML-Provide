@@ -519,10 +519,10 @@ test('役割が列の予測でない問題の設定は, つなぐとまだ扱わ
 test('効果を確率の差で渡すと, 向きの欄が出て, 無作為の試験で確かめると書く', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('link', { name: '見本: 解約の予測 (表の分類)' }).click()
-  await expect(page.getByLabel(/当たりをどうしたいか/)).toHaveCount(0)
+  await expect(page.getByLabel(/効果の向き/)).toHaveCount(0)
   await page.getByLabel(/効果の渡し方/).selectOption('uplift')
-  await page.getByLabel(/^効果 \(/).fill('-0.1')
-  await page.getByLabel(/当たりをどうしたいか/).selectOption('reduce')
+  await page.getByLabel(/^行動の効果 \(/).fill('-0.1')
+  await page.getByLabel(/効果の向き/).selectOption('reduce')
   await page.getByRole('button', { name: /見本の新しいデータ/ }).click()
   await page.getByRole('button', { name: '推論する' }).click()
   await openMore(page)

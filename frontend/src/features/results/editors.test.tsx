@@ -39,7 +39,7 @@ describe('選ばない選択肢の「-」と欄の下の説明', () => {
     const positive = screen.getByLabelText('当たりのクラス (行動の対象)')
     expect(within(positive).getByRole('option', { name: '-' })).toBeInTheDocument()
     expect(positive).toHaveAccessibleDescription('行動の対象にするクラスを選ぶ。')
-    const goal = screen.getByLabelText(/^当たりをどうしたいか/)
+    const goal = screen.getByLabelText(/^効果の向き/)
     expect(within(goal).getByRole('option', { name: '-' })).toBeInTheDocument()
     expect(goal).toHaveAccessibleDescription('選択肢から 1 つ選ぶ (必須)。')
 
@@ -58,7 +58,7 @@ describe('選ばない選択肢の「-」と欄の下の説明', () => {
       />,
     )
     expect(screen.getByLabelText('当たりのクラス (行動の対象)')).not.toHaveAccessibleDescription()
-    expect(screen.getByLabelText(/^当たりをどうしたいか/)).not.toHaveAccessibleDescription()
+    expect(screen.getByLabelText(/^効果の向き/)).not.toHaveAccessibleDescription()
   })
 
   it('陽性のクラスとまとめる列は「-」で、選ばないときの動きを欄の下の説明につなぐ', () => {

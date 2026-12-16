@@ -1,6 +1,31 @@
-import { baselineText, fromDecisionForm, toDecisionForm, visibleFields } from './decision'
+import { afterEach } from 'vitest'
+
+import names from '../test/names.json'
+import {
+  baselineText,
+  DECISION_TYPES,
+  fromDecisionForm,
+  toDecisionForm,
+  visibleFields,
+} from './decision'
+import { setNames } from './labels'
 
 describe('意思決定の編集', () => {
+  afterEach(() => {
+    setNames(names)
+  })
+
+  it('欄と選択肢の名前は, モジュールを読んだ後に置いた名前の表から引く (起動の後に /api/names を読むため)', () => {
+    setNames({})
+    const triage = DECISION_TYPES.triage.fields
+    expect(triage[0]?.label).toBe('miss_cost')
+    setNames(names)
+    expect(triage[0]?.label).toBe('当たりを見逃す損')
+    expect(triage[1]?.label).toBe('外れを回す損 (空振り)')
+    const goal = DECISION_TYPES.select.fields.find((field) => field.key === 'effect_goal')
+    expect(goal?.choices?.[0]?.label).toBe('当たりを減らす (解約など)')
+  })
+
   it('欄の無い型 (効果の推論パッケージの配る判断) は意思決定しない欄として読む', () => {
     const treat = { type: 'treat', budget: 8 } as unknown as Parameters<typeof toDecisionForm>[0]
     const form = toDecisionForm(treat)
@@ -84,9 +109,7 @@ describe('意思決定の編集', () => {
     const base = { value: '1000', cost: '50', effect: '-0.2', effect_kind: 'uplift' }
     const form = { type: 'select' as const, positive: 'いる', values: base }
     const { problems } = fromDecisionForm(form, ['いる', 'いない'])
-    expect(problems).toEqual([
-      '「当たりをどうしたいか (減らすなら差が負、増やすなら正が得)」を書く。',
-    ])
+    expect(problems).toEqual(['「効果の向き (減らすなら差が負、増やすなら正が得)」を書く。'])
     const done = fromDecisionForm({ ...form, values: { ...base, effect_goal: 'reduce' } }, [
       'いる',
       'いない',

@@ -1,9 +1,11 @@
 /**
  * 画面に出す名前 (バックエンドの `/api/names` が返す表)
  *
- * 名前は値を決めているライブラリが持つ. タスク, 指標, 役割は ML-Quest, データの種類と
- * 項目の種類, 正解の出どころ, 安全上の制約の結果は ML-EDA, 推論パッケージの出力の形と分割と種類,
- * 異常の度合いの決め方は ML-Inference, この結果の判定はこのアプリのバックエンド (verdict_names.py) が持つ.
+ * 名前は値を決めているライブラリが持つ. タスク, 指標, 役割, 学習の評価の判定, 意思決定の欄,
+ * 効果の見積もりと群の安定性の設定は ML-Quest, データの種類と項目の種類, 正解の出どころ,
+ * 安全上の制約の結果は ML-EDA, 推論パッケージの出力の形と分割と種類, 異常の度合いの決め方,
+ * 方策の外れたときの動き, 群の割り当ての表は ML-Inference, この結果の判定はこのアプリの
+ * バックエンド (verdict_names.py) が持つ.
  * 画面は名前の表を持たず, 起動のときに 1 回読んだ表から引く.
  * 読み込む前と, 表に無いキーは, キーをそのまま出す. 読み込めなかったときは, 画面に 1 か所だけ通知を出す.
  * 選択肢の値 (役割と出力の形) は名前と別に下の ROLE_KEYS と FORM_KEYS で持ち, 表が空でもキーのまま選べる
@@ -37,6 +39,28 @@ export interface Names {
   verdict_heads: Record<string, string>
   /** 理由の箇条書きの見出し (キーは要約の verdict) */
   reason_headings: Record<string, string>
+  /** 学習の評価の判定のバッジの語 (「良い」など. キーは判定の level) */
+  level_badges: Record<string, string>
+  /** 意思決定の欄の名前 (キーは意思決定の項目) */
+  decision_fields: Record<string, string>
+  /** 意思決定の型ごとに名前の変わる欄 (型から, 欄と名前の表への表) */
+  decision_type_fields: Record<string, Record<string, string>>
+  /** 意思決定の欄の選んで書く値の名前 (キーは effect_kind と effect_goal の値) */
+  decision_options: Record<string, string>
+  /** 効果の決め方の名前 (キーは推論パッケージの learner) */
+  learners: Record<string, string>
+  /** 効果の見積もりの結果の種類の名前 (キーは推論パッケージの outcome) */
+  outcomes: Record<string, string>
+  /** 効果の単位 (キーは効果の見積もりの結果の種類) */
+  effect_units: Record<string, string>
+  /** 群の安定性の数え方の名前 (キーは stability の method) */
+  stabilities: Record<string, string>
+  /** 方策の外れたときの動きの名前 (キーは guards.fallback.kind) */
+  fallbacks: Record<string, string>
+  /** 群の割り当ての表の, 元の列でない列の名前 (キーは列の名前) */
+  cluster_columns: Record<string, string>
+  /** 群の割り当ての表の状態の名前 (キーは status の列の値) */
+  cluster_statuses: Record<string, string>
 }
 
 /** 読み込む前の空の表 */
@@ -55,6 +79,17 @@ const EMPTY: Names = {
   verdicts: {},
   verdict_heads: {},
   reason_headings: {},
+  level_badges: {},
+  decision_fields: {},
+  decision_type_fields: {},
+  decision_options: {},
+  learners: {},
+  outcomes: {},
+  effect_units: {},
+  stabilities: {},
+  fallbacks: {},
+  cluster_columns: {},
+  cluster_statuses: {},
 }
 
 let current: Names = EMPTY
@@ -112,6 +147,19 @@ export function setNames(next: Partial<Record<keyof Names, unknown>>): void {
     verdicts: isTable(next.verdicts) ? next.verdicts : {},
     verdict_heads: isTable(next.verdict_heads) ? next.verdict_heads : {},
     reason_headings: isTable(next.reason_headings) ? next.reason_headings : {},
+    level_badges: isTable(next.level_badges) ? next.level_badges : {},
+    decision_fields: isTable(next.decision_fields) ? next.decision_fields : {},
+    decision_type_fields: isTable(next.decision_type_fields)
+      ? (next.decision_type_fields as unknown as Record<string, Record<string, string>>)
+      : {},
+    decision_options: isTable(next.decision_options) ? next.decision_options : {},
+    learners: isTable(next.learners) ? next.learners : {},
+    outcomes: isTable(next.outcomes) ? next.outcomes : {},
+    effect_units: isTable(next.effect_units) ? next.effect_units : {},
+    stabilities: isTable(next.stabilities) ? next.stabilities : {},
+    fallbacks: isTable(next.fallbacks) ? next.fallbacks : {},
+    cluster_columns: isTable(next.cluster_columns) ? next.cluster_columns : {},
+    cluster_statuses: isTable(next.cluster_statuses) ? next.cluster_statuses : {},
   }
   failed = false
   for (const listener of listeners) listener()
@@ -199,6 +247,77 @@ export function verdictHead(verdict: string): string {
 /** 理由の箇条書きの見出し (「当てにできる理由」など. キーは要約の verdict) */
 export function reasonsHeading(verdict: string): string {
   return lookup(current.reason_headings, verdict)
+}
+
+/** 学習の評価の判定のバッジの語 (「良い」など. キーは判定の level) */
+export function levelBadge(level: string): string {
+  return lookup(current.level_badges, level)
+}
+
+/**
+ * 意思決定の欄の名前 (ML-Quest の decision_field_name と同じ引き方).
+ * 型で名前の変わる欄は型の名前, 効果は渡し方の名前 (既定は防げる割合), 他は欄の名前
+ *
+ * @param type - 意思決定の型
+ * @param field - 欄 (意思決定の項目)
+ * @param effectKind - 効果の渡し方 (effect_kind. 無ければ防げる割合)
+ * @returns 欄の名前 (表に無い欄はキーのまま)
+ */
+export function decisionFieldName(type: string, field: string, effectKind?: unknown): string {
+  const typed = Object.hasOwn(current.decision_type_fields, type)
+    ? current.decision_type_fields[type]
+    : undefined
+  if (isTable(typed) && Object.hasOwn(typed, field)) return String(typed[field])
+  if (field === 'effect') {
+    const kind = typeof effectKind === 'string' && effectKind ? effectKind : 'share'
+    if (Object.hasOwn(current.decision_options, kind)) return current.decision_options[kind]!
+  }
+  return plainDecisionFieldName(field)
+}
+
+/** 意思決定の欄の, 型と渡し方で変わる前の名前 (効果は「行動の効果」) */
+export function plainDecisionFieldName(field: string): string {
+  return lookup(current.decision_fields, field)
+}
+
+/** 意思決定の欄の選んで書く値の名前 (効果の渡し方と効果の向き) */
+export function decisionOptionName(value: string): string {
+  return lookup(current.decision_options, value)
+}
+
+/** 効果の決め方の名前 (T-learner など. キーは推論パッケージの learner) */
+export function learnerName(learner: string): string {
+  return lookup(current.learners, learner)
+}
+
+/** 効果の見積もりの結果の種類の名前 (キーは推論パッケージの outcome) */
+export function outcomeName(outcome: string): string {
+  return lookup(current.outcomes, outcome)
+}
+
+/** 効果の単位 (確率の差など. 表に無い種類は null) */
+export function effectUnit(outcome: string): string | null {
+  return Object.hasOwn(current.effect_units, outcome) ? current.effect_units[outcome]! : null
+}
+
+/** 群の安定性の数え方の名前 (キーは stability の method) */
+export function stabilityName(method: string): string {
+  return lookup(current.stabilities, method)
+}
+
+/** 方策の外れたときの動きの名前 (キーは guards.fallback.kind) */
+export function fallbackName(kind: string): string {
+  return lookup(current.fallbacks, kind)
+}
+
+/** 群の割り当ての表の, 元の列でない列の名前の表 */
+export function clusterColumnNames(): Record<string, string> {
+  return current.cluster_columns
+}
+
+/** 群の割り当ての表の状態の名前の表 */
+export function clusterStatusNames(): Record<string, string> {
+  return current.cluster_statuses
 }
 
 /** 推論パッケージの種類のうち, タスクと同じ名前のもの (タスクの名前で出す) */

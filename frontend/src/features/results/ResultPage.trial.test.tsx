@@ -155,7 +155,7 @@ describe('前提を変えて試す', () => {
     expect(decideTrial).not.toHaveBeenCalled()
     fireEvent.change(box, { target: { value: '10' } })
     await waitFor(() => expect(decideTrial).toHaveBeenCalledTimes(1))
-    expect(within(card).getByRole('slider', { name: '行動の効果' })).toHaveAttribute(
+    expect(within(card).getByRole('slider', { name: '防げる割合' })).toHaveAttribute(
       'aria-valuetext',
       '20%',
     )

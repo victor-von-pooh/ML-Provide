@@ -128,5 +128,78 @@
     "reliable": "当てにできる理由",
     "unknown": "なぜ確認できないか",
     "unreliable": "なぜ当てにできないか"
+  },
+  "level_badges": {
+    "good": "良い",
+    "unclear": "注意",
+    "bad": "失敗",
+    "unknown": "判定できない"
+  },
+  "decision_fields": {
+    "under_cost": "1 単位足りないときの損",
+    "over_cost": "1 単位余ったときの損",
+    "stock": "今ある量",
+    "step": "量の刻み",
+    "value": "当たり 1 件の価値",
+    "cost": "行動 1 件の費用",
+    "effect_kind": "効果の渡し方",
+    "effect": "行動の効果",
+    "effect_goal": "効果の向き",
+    "budget": "行動する件数の上限",
+    "budget_cost": "費用の上限",
+    "miss_cost": "当たりを見逃す損",
+    "false_alarm_cost": "外れを回す損",
+    "capacity": "回せる件数の上限",
+    "positive": "当たりのクラス",
+    "candidates": "値段の候補",
+    "max_change": "値段を変える幅の上限",
+    "shortage_cost": "品切れの損",
+    "holding_cost": "売れ残りの損",
+    "max_order": "発注の数の上限",
+    "k": "返す件数",
+    "max_latency_ms": "待ち時間の上限"
+  },
+  "decision_type_fields": {
+    "treat": {
+      "budget": "配る数の上限"
+    }
+  },
+  "decision_options": {
+    "share": "防げる割合",
+    "uplift": "確率の差",
+    "reduce": "当たりを減らす",
+    "raise": "当たりを増やす"
+  },
+  "learners": {
+    "t_learner": "T-learner",
+    "s_learner": "S-learner"
+  },
+  "outcomes": {
+    "binary": "起きたか",
+    "amount": "量"
+  },
+  "effect_units": {
+    "binary": "確率の差",
+    "amount": "値の差"
+  },
+  "stabilities": {
+    "seed": "種を変えて作り直す",
+    "sample": "標本を変えて作り直す"
+  },
+  "fallbacks": {
+    "stop": "止める",
+    "handover": "元の制御に戻す",
+    "action": "決めた行動にする"
+  },
+  "cluster_columns": {
+    "group": "グループ",
+    "distance": "距離",
+    "far": "中心から遠い",
+    "status": "状態",
+    "reason": "理由"
+  },
+  "cluster_statuses": {
+    "ok": "割り当て済み",
+    "skipped": "割り当て不可"
   }
 }
