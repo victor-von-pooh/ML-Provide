@@ -1813,7 +1813,7 @@ test('値段の推論パッケージを場所で登録して推論し, 選んだ
     // 問題の欄を出す (つなぐと, 問題の判断を推論の欄の既定にする)
     await expect(page.getByRole('heading', { name: '問題', exact: true })).toBeVisible()
     await expect(page.getByLabel(/^値段の候補/)).toHaveValue('-0.1, 0, 0.1, 0.2')
-    await expect(page.getByLabel(/^変える幅の上限/)).toHaveValue('0.1')
+    await expect(page.getByLabel(/^値段を変える幅の上限/)).toHaveValue('0.1')
 
     // 新しい商品の値段を既定の候補と上限 (10 %) で選ぶ
     const products = path.join(root, 'products.csv')
@@ -1829,7 +1829,7 @@ test('値段の推論パッケージを場所で登録して推論し, 選んだ
     await openMore(page)
     await expect(page.getByText(/^7 行のうち 6 行の販売数/)).toBeVisible()
     await expect(page.getByLabel('言葉の説明')).toContainText('弾力性は値段を 1 % 上げたとき')
-    await expect(page.getByLabel('言葉の説明')).toContainText('変える幅の上限は')
+    await expect(page.getByLabel('言葉の説明')).toContainText('値段を変える幅の上限は')
     await expect(
       page
         .getByRole('table', { name: /^弾力性の分布/ })
@@ -1850,7 +1850,7 @@ test('値段の推論パッケージを場所で登録して推論し, 選んだ
     // 上限を 20 % に広げて推論し直すと, 選ぶ割合は 20 % の中で, 上限を超える候補の方が良い行は 0
     await page.goto(`/bundles/${bundle.id}`)
     await page.getByLabel(/^値段を選ぶ商品の表/).fill(products)
-    await page.getByLabel(/^変える幅の上限/).fill('0.2')
+    await page.getByLabel(/^値段を変える幅の上限/).fill('0.2')
     await expect(page.getByText(/^% では ±20 %/)).toBeVisible()
     await page.getByRole('button', { name: '推論する' }).click()
     await openMore(page)

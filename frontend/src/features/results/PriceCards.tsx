@@ -10,7 +10,7 @@ import type {
   Result,
 } from '../../api/types'
 import { Button, Card, ErrorBox, Spinner } from '../../components/common'
-import { splitName } from '../../lib/labels'
+import { decisionFieldName, evaluationColumnName, splitName } from '../../lib/labels'
 import { formatNumber, formatValue } from '../../lib/format'
 import {
   candidatesText,
@@ -19,10 +19,10 @@ import {
   costText,
   elasticityText,
   limitText,
-  MAX_CHANGE_TEXT,
+  maxChangeText,
   PREMISE_TEXT,
   PRICE_TEXT,
-  PRICE_UNSUPPORTED,
+  priceUnsupportedText,
   priceDecisionSummary,
   PRICES_PAGE,
   PROFIT_TEXT,
@@ -52,7 +52,7 @@ function elasticityCell(value: number | null | undefined): string {
 }
 
 /**
- * 結論の文に初めて出る言葉 (値段, 売れた数, 原価, 利益, 弾力性, 変える割合, 変える幅の上限) の説明と,
+ * 結論の文に初めて出る言葉 (値段, 売れた数, 原価, 利益, 弾力性, 変える割合, 値段を変える幅の上限) の説明と,
  * 試しに値段を変えた記録を前提にした予測という前提
  */
 export function PriceTerms({
@@ -79,8 +79,8 @@ export function PriceTerms({
       <dd>{elasticityText(step)}</dd>
       <dt className="font-medium text-ink">変える割合</dt>
       <dd>{CHANGE_TEXT}</dd>
-      <dt className="font-medium text-ink">変える幅の上限</dt>
-      <dd>{MAX_CHANGE_TEXT}</dd>
+      <dt className="font-medium text-ink">{decisionFieldName('price', 'max_change')}</dt>
+      <dd>{maxChangeText()}</dd>
       <dt className="font-medium text-ink">前提</dt>
       <dd>{PREMISE_TEXT}</dd>
     </dl>
@@ -124,7 +124,7 @@ export function PriceEvaluationsView({
             <Heading>分割</Heading>
             <Heading right>行</Heading>
             <Heading right>商品</Heading>
-            <Heading right>販売数の MAE</Heading>
+            <Heading right>{evaluationColumnName('price', 'mae')}</Heading>
             <Heading right>RMSE</Heading>
             <Heading right>弾力性の平均</Heading>
             <Heading right>選んだ値段の利益</Heading>
@@ -132,7 +132,7 @@ export function PriceEvaluationsView({
             <Heading right>利益の差</Heading>
             <Heading right>利益の比</Heading>
             <Heading right>値段を変える商品</Heading>
-            <Heading right>変える幅の上限</Heading>
+            <Heading right>{evaluationColumnName('price', 'max_change')}</Heading>
           </tr>
         </thead>
         <tbody>
@@ -187,9 +187,9 @@ function ProfitCard({ result, decided }: { result: Result; decided: PriceDecisio
               {formatNumber(decided.changed)} / {formatNumber(decided.rows)} 行 (上げる{' '}
               {formatNumber(decided.raised)} 行、下げる {formatNumber(decided.lowered)} 行)
             </dd>
-            <dt className="text-ink-2">値段の候補 (変える割合)</dt>
+            <dt className="text-ink-2">{decisionFieldName('price', 'candidates')} (変える割合)</dt>
             <dd className="tabular-nums">{candidatesText(decided.candidates)}</dd>
-            <dt className="text-ink-2">変える幅の上限</dt>
+            <dt className="text-ink-2">{decisionFieldName('price', 'max_change')}</dt>
             <dd className="tabular-nums">{limitText(decided.max_change)}</dd>
             <dt className="text-ink-2">上限を超える候補の方が利益の大きい行</dt>
             <dd>
@@ -227,7 +227,7 @@ function ProfitCard({ result, decided }: { result: Result; decided: PriceDecisio
           値段を決めずに推論した結果なので、利益を比べた結果と選んだ値段はない。
         </p>
       )}
-      <p className="mt-3 text-xs text-ink-2">{PRICE_UNSUPPORTED}</p>
+      <p className="mt-3 text-xs text-ink-2">{priceUnsupportedText()}</p>
     </Card>
   )
 }

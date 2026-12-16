@@ -56,12 +56,12 @@ import {
   elasticityText,
   limitText,
   MAX_CANDIDATES,
-  MAX_CHANGE_TEXT,
+  maxChangeText,
   outsideCandidates,
   parseCandidates,
   parseMaxChange,
   PRICE_TEXT,
-  PRICE_UNSUPPORTED,
+  priceUnsupportedText,
   UNITS_TEXT,
 } from '../../lib/price'
 import {
@@ -82,10 +82,14 @@ import {
 } from '../../lib/demand'
 import { formatNumber, formatValue } from '../../lib/format'
 import {
+  decisionFieldName,
   entryName,
+  evaluationColumnName,
   formName,
   kindName,
   metricName,
+  optionName,
+  plainDecisionFieldName,
   scoreName,
   splitName,
   taskName,
@@ -227,7 +231,7 @@ function SearchRows({ search }: { search: NonNullable<Description['search']> }) 
         </span>
       </Row>
       <Row label="返す件数の既定">{search.k} 件 (問題の件数)</Row>
-      <Row label="待ち時間の上限">
+      <Row label={plainDecisionFieldName('max_latency_ms')}>
         {search.max_latency_ms === null
           ? '決めていない'
           : `${search.max_latency_ms.toLocaleString()} ms (ガードレール指標。1 件のクエリあたり)`}
@@ -276,7 +280,7 @@ function GroupRows({ group }: { group: NonNullable<Description['group']> }) {
             : '推論する表にはこの列がある。数の列は学習のときの平均と標準偏差で、種類の列は学習のときの値ごとにエンコードする (学習のときに無かった値は、どの値にも当たらないものとして扱う)。'}
         </span>
       </Row>
-      <Row label="グループの数">
+      <Row label={evaluationColumnName('group_stability', 'k')}>
         {group.k} 個 (学習で {group.rows.toLocaleString()} 行を分けた。
         {group.features !== null && `エンコード後の列数 ${group.features}、`}埋め込みの幅{' '}
         {group.width})
@@ -393,7 +397,7 @@ function UpliftRows({
       <Row label="前処理">
         <span className="font-mono text-xs">{steps.join(' → ') || '-'}</span>
       </Row>
-      <Row label="配る数の上限">
+      <Row label={decisionFieldName('treat', 'budget')}>
         {uplift.budget === null ? '-' : `${uplift.budget.toLocaleString()} 件`} (実験の評価は
         {topText(uplift.k)})
         {uplift.budget === null && (
@@ -459,13 +463,13 @@ function PriceRows({
       <Row label="前処理">
         <span className="font-mono text-xs">{steps.join(' → ') || '-'}</span>
       </Row>
-      <Row label="値段の候補 (変える割合)">
+      <Row label={`${decisionFieldName('price', 'candidates')} (変える割合)`}>
         <span className="tabular-nums">{candidatesText(price.candidates)}</span>
         <span className="block text-xs text-ink-2">{CHANGE_TEXT}</span>
       </Row>
-      <Row label="変える幅の上限">
+      <Row label={decisionFieldName('price', 'max_change')}>
         <span className="tabular-nums">{limitText(price.max_change)}</span>
-        <span className="block text-xs text-ink-2">{MAX_CHANGE_TEXT}</span>
+        <span className="block text-xs text-ink-2">{maxChangeText()}</span>
       </Row>
       <Row label="実験の今の値段">
         {CURRENT_LABELS[price.current] ?? price.current}
@@ -555,7 +559,7 @@ function DemandRows({
           {HOLDING_TEXT}
         </span>
       </Row>
-      <Row label="発注の数の上限">
+      <Row label={decisionFieldName('order', 'max_order')}>
         <span className="tabular-nums">{formatNumber(demand.max_order)}</span>
         <span className="block text-xs text-ink-2">{MAX_ORDER_TEXT}</span>
       </Row>
@@ -682,7 +686,9 @@ function DescriptionView({ description }: { description: Description }) {
           <span className="font-mono text-xs">{description.features.join(', ')}</span>
         </Row>
       )}
-      {description.text_column && <Row label="文の列">{description.text_column}</Row>}
+      {description.text_column && (
+        <Row label={optionName('text_column')}>{description.text_column}</Row>
+      )}
       {!items &&
         !noise &&
         !ready &&
@@ -860,8 +866,8 @@ function PredictCard({
   const [maxOrder, setMaxOrder] = useState(() =>
     String(orderDefaults?.max_order ?? demand?.max_order ?? ''),
   )
-  const parsedShortage = parseCost(shortage, '品切れの損')
-  const parsedHolding = parseCost(holding, '売れ残りの損')
+  const parsedShortage = parseCost(shortage, decisionFieldName('order', 'shortage_cost'))
+  const parsedHolding = parseCost(holding, decisionFieldName('order', 'holding_cost'))
   const parsedMaxOrder = parseMaxOrder(maxOrder)
   const tau = tauOf(parsedShortage.value, parsedHolding.value)
   const edge = outsideLevel(tau, demand?.levels ?? [])
@@ -1093,8 +1099,10 @@ function PredictCard({
       (parseCandidates(kindDefaults.candidates).problem !== null ||
         parseMaxChange(kindDefaults.maxChange).problem !== null)) ||
     (demand &&
-      (parseCost(kindDefaults.shortage, '品切れの損').problem !== null ||
-        parseCost(kindDefaults.holding, '売れ残りの損').problem !== null ||
+      (parseCost(kindDefaults.shortage, decisionFieldName('order', 'shortage_cost')).problem !==
+        null ||
+        parseCost(kindDefaults.holding, decisionFieldName('order', 'holding_cost')).problem !==
+          null ||
         parseMaxOrder(kindDefaults.maxOrder).problem !== null)),
   )
   // 結論の決め方と意思決定を使える推論パッケージか
@@ -1201,7 +1209,8 @@ function PredictCard({
                 htmlFor="predict-candidates"
                 className="mb-1 block text-xs font-medium text-ink-2"
               >
-                値段の候補 (今の値段に対する変える割合の小数をカンマで区切る。0 を含む。
+                {decisionFieldName('price', 'candidates')}{' '}
+                (今の値段に対する変える割合の小数をカンマで区切る。0 を含む。
                 {MAX_CANDIDATES} 個まで)
               </label>
               <input
@@ -1223,7 +1232,7 @@ function PredictCard({
                 htmlFor="predict-max-change"
                 className="mb-1 block text-xs font-medium text-ink-2"
               >
-                変える幅の上限 (割合の小数。省けない)
+                {decisionFieldName('price', 'max_change')} (割合の小数。省けない)
               </label>
               <input
                 id="predict-max-change"
@@ -1255,7 +1264,7 @@ function PredictCard({
               </p>
             )}
           <p className="mt-2 text-xs text-ink-2">
-            {PRICE_UNSUPPORTED}
+            {priceUnsupportedText()}
             {decisionSourceText(linked)}
           </p>
         </section>
@@ -1936,7 +1945,7 @@ function SearchPredictCard({
           />
           {kProblem && (
             <FieldError id="search-k-problem">
-              {kProblem.replace('並べる件数', '返す件数')}
+              {kProblem.replace('並べる件数', plainDecisionFieldName('k'))}
             </FieldError>
           )}
         </div>

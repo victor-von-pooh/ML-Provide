@@ -6,6 +6,7 @@ import { useApi } from '../../api/client'
 import type { ChainPart, FileReading, ShapeOptions } from '../../api/types'
 import { Button, ErrorBox, Spinner } from '../../components/common'
 import { partTitleOf } from '../../lib/chain'
+import { optionName } from '../../lib/labels'
 import {
   choicesWith,
   ENCODING_CHOICES,
@@ -166,8 +167,8 @@ function TextFields({
   // 選んだ区切り文字で列が 1 つしかないときは, 区切り文字が合っていない見込みが高い
   const oneColumn = chosen?.sep !== undefined && reading.shape?.columns.length === 1
   const fields = [
-    { key: 'encoding' as const, label: '文字コード', choices: ENCODING_CHOICES },
-    { key: 'sep' as const, label: '区切り文字', choices: SEP_CHOICES },
+    { key: 'encoding' as const, label: optionName('encoding'), choices: ENCODING_CHOICES },
+    { key: 'sep' as const, label: optionName('sep'), choices: SEP_CHOICES },
   ]
   return (
     <div className="flex flex-wrap gap-4">
@@ -243,7 +244,7 @@ function ReadingEditor({
       <RawRows rows={shape.rows} draft={draft} />
       <div className="flex flex-wrap gap-4">
         <label className="text-xs font-medium text-ink-2">
-          列の名前の行
+          {optionName('header')}
           <input
             type="number"
             min={1}
@@ -253,7 +254,7 @@ function ReadingEditor({
           />
         </label>
         <label className="text-xs font-medium text-ink-2">
-          データの始まる行
+          {optionName('data_start')}
           <input
             type="number"
             min={1}

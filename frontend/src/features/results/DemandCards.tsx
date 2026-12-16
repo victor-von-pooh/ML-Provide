@@ -10,7 +10,7 @@ import type {
   Result,
 } from '../../api/types'
 import { Button, Card, ErrorBox, Spinner } from '../../components/common'
-import { splitName } from '../../lib/labels'
+import { decisionFieldName, evaluationColumnName, splitName } from '../../lib/labels'
 import {
   baselineText,
   DEMAND_UNSUPPORTED,
@@ -82,15 +82,15 @@ export function DemandTerms({
       <dd>{demandText(horizon)}</dd>
       <dt className="font-medium text-ink">分位点</dt>
       <dd>{QUANTILE_TEXT}</dd>
-      <dt className="font-medium text-ink">品切れの損</dt>
+      <dt className="font-medium text-ink">{decisionFieldName('order', 'shortage_cost')}</dt>
       <dd>{SHORTAGE_TEXT}</dd>
-      <dt className="font-medium text-ink">売れ残りの損</dt>
+      <dt className="font-medium text-ink">{decisionFieldName('order', 'holding_cost')}</dt>
       <dd>{HOLDING_TEXT}</dd>
       <dt className="font-medium text-ink">水準 τ</dt>
       <dd>{LEVEL_TEXT}</dd>
       <dt className="font-medium text-ink">在庫</dt>
       <dd>{stockText(stock)}</dd>
-      <dt className="font-medium text-ink">発注の数の上限</dt>
+      <dt className="font-medium text-ink">{decisionFieldName('order', 'max_order')}</dt>
       <dd>{MAX_ORDER_TEXT}</dd>
       <dt className="font-medium text-ink">見込みの損</dt>
       <dd>{EXPECTED_COST_TEXT}</dd>
@@ -127,7 +127,7 @@ export function DemandEvaluationsView({
             <Heading>分割</Heading>
             <Heading right>行</Heading>
             <Heading right>商品</Heading>
-            <Heading right>需要の MAE</Heading>
+            <Heading right>{evaluationColumnName('demand', 'mae')}</Heading>
             <Heading right>pinball loss</Heading>
             <Heading right>発注の数の損</Heading>
             <Heading right>前の期間と同じ数の損</Heading>
@@ -171,7 +171,10 @@ function CostCard({ result, decided }: { result: Result; decided: OrderDecisionS
       {decided ? (
         <div className="flex flex-col gap-3">
           <dl className="grid gap-x-4 gap-y-1 text-sm md:grid-cols-[16rem_1fr]">
-            <dt className="text-ink-2">品切れの損と売れ残りの損</dt>
+            <dt className="text-ink-2">
+              {decisionFieldName('order', 'shortage_cost')}と
+              {decisionFieldName('order', 'holding_cost')}
+            </dt>
             <dd className="tabular-nums">
               {formatNumber(decided.shortage_cost)} と {formatNumber(decided.holding_cost)} (商品 1
               つあたり)
@@ -186,7 +189,7 @@ function CostCard({ result, decided }: { result: Result; decided: OrderDecisionS
                 </span>
               )}
             </dd>
-            <dt className="text-ink-2">発注の数の上限</dt>
+            <dt className="text-ink-2">{decisionFieldName('order', 'max_order')}</dt>
             <dd className="tabular-nums">{formatNumber(decided.max_order)}</dd>
             <dt className="text-ink-2">発注する商品</dt>
             <dd>

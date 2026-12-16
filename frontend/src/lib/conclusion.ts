@@ -8,7 +8,7 @@ import type {
   Verdict,
 } from '../api/types'
 import { formatMetric, formatNumber } from './format'
-import { decisionFieldName } from './labels'
+import { decisionFieldName, evaluationColumnName } from './labels'
 import { splitReason } from './brief'
 import { candidatesText, limitText } from './price'
 
@@ -380,10 +380,11 @@ export function criteriaLines(input: CriteriaInput): string[] {
           : `${verb} ${acting.toLocaleString()} ${unit}の内訳は、当たりが ${actions.caught.toLocaleString()} ${unit}、空振りが ${actions.false_alarms.toLocaleString()} ${unit}。`
       // 見逃しは何の中の数かを括弧で言う (行動の言い方は問題の言葉のまま使い, 活用させない)
       const positive = input.decided?.decision.positive
+      const missName = evaluationColumnName('outcomes', 'miss')
       const missed =
         positive === null || positive === undefined || positive === ''
-          ? '見逃し'
-          : `見逃し (「${labelText(positive)}」が正解なのに、${verb}方に入らなかった${unit}) `
+          ? missName
+          : `${missName} (「${labelText(positive)}」が正解なのに、${verb}方に入らなかった${unit}) `
       lines.push(
         `この画面で確認できること (正解と比べた ${actions.rows.toLocaleString()} ${unit}): ${acted}${missed}は ${actions.missed.toLocaleString()} ${unit}。`,
       )
