@@ -118,7 +118,7 @@ import { CompareResultsCard, MAX_COMPARE } from '../results/CompareResultsCard'
 import { DecisionEditor } from '../results/DecisionEditor'
 import { RulesEditor } from '../results/RulesEditor'
 import { OutputNotices, OutputView } from './OutputView'
-import { useStage } from '../../lib/stage'
+import { STAGE_NAMES, useStage } from '../../lib/stage'
 import { ReadingPanel } from '../reading/ReadingPanel'
 import { belongsToProject, chosenProblem } from '../../lib/bundleScope'
 import { ProblemCard } from './ProblemCard'
@@ -2092,7 +2092,7 @@ export function BundlePage() {
                   const message = data.copied_from
                     ? 'この推論パッケージを消しますか (学習の実験からコピーした推論パッケージなので、コピーを消す。コピー元の実験の推論パッケージは残る。結果は残る)'
                     : data.managed
-                      ? 'この推論パッケージを消しますか (推論の段階が作った推論パッケージなので、ファイルも消す。結果は残る)'
+                      ? `この推論パッケージを消しますか (${STAGE_NAMES.infer}の段階が作った推論パッケージなので、ファイルも消す。結果は残る)`
                       : '登録を外しますか (推論パッケージのファイルは残ります)'
                   if (window.confirm(message)) remove.mutate()
                 },
@@ -2122,7 +2122,7 @@ export function BundlePage() {
       {problemLinked && (
         <p role="status" className="mb-4 text-sm text-ink-2">
           {chosenProblem(arrival?.problemName)}
-          につなぎました。問題の設定を直すと、推論の段階が古いと判定されます
+          につなぎました。問題の設定を直すと、{STAGE_NAMES.infer}の段階が古いと判定されます
           (外すときは「調整する」の「問題」の欄で外します)。
         </p>
       )}

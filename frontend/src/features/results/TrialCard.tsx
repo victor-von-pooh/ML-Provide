@@ -7,7 +7,7 @@ import type { AheadTally, Decision, TrialResult } from '../../api/types'
 import { Button, Dialog, ErrorBox } from '../../components/common'
 import { outcomeCounts, type AheadWords } from '../../lib/ahead'
 import { formatCount, formatNumber, formatPercent } from '../../lib/format'
-import { useStage } from '../../lib/stage'
+import { STAGE_NAMES, useStage } from '../../lib/stage'
 import { isMoved, roundTo, trialDecision, type TrialField } from '../../lib/trial'
 import { Panel } from './ClassSummary'
 
@@ -225,7 +225,9 @@ export function TrialCard({
       const problem = await api.problemDecision(problemId)
       const saved = problem.questions.find((question) => question.id === 'action.decision')?.value
       if (!saved || typeof saved !== 'object' || (saved as Decision).type !== decision.type) {
-        throw new Error('問題の意思決定が、この結果の型と違う。問題の設定の段階で直す。')
+        throw new Error(
+          `問題の意思決定が、この結果の型と違う。${STAGE_NAMES.problem}の段階で直す。`,
+        )
       }
       const moved = Object.fromEntries(
         fields

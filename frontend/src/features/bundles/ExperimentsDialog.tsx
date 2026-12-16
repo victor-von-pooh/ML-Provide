@@ -13,7 +13,7 @@ import type {
 import { Button, Dialog, ErrorBox, Spinner } from '../../components/common'
 import { chosenProblem } from '../../lib/bundleScope'
 import { formatTime } from '../../lib/format'
-import { useStage } from '../../lib/stage'
+import { STAGE_NAMES, useStage } from '../../lib/stage'
 import { VerdictNote } from './VerdictNote'
 
 /** 一覧から登録する推論パッケージの名前 (問題の名前と実験の場所) */
@@ -137,14 +137,14 @@ export function ExperimentsDialog({
   return (
     <Dialog title="実験の一覧から登録" onClose={onClose} busy={pending}>
       <p className="mb-3 text-xs text-ink-3">
-        問題の設定の段階で学習のプロジェクトを書き出した問題から、{config.intro}
+        {STAGE_NAMES.problem}の段階で学習のプロジェクトを書き出した問題から、{config.intro}
         を新しい順に並べます。推論パッケージはコピーせずに、場所だけを保存します。
       </p>
       {kind === 'bundle' && project !== null && chosen !== null && (
         <p className="mb-3 text-xs text-ink-3">
           {chosenText}の実験から登録した推論パッケージは登録と同時にその問題につなぎます
-          (つなぐと、問題の設定を直したときに推論の段階が古いと判定されます)。他の問題の実験の推論パッケージは
-          つながずに登録します。
+          (つなぐと、問題の設定を直したときに{STAGE_NAMES.infer}
+          の段階が古いと判定されます)。他の問題の実験の推論パッケージは つながずに登録します。
         </p>
       )}
       {project !== null && chosen !== null && (
@@ -172,8 +172,10 @@ export function ExperimentsDialog({
       )}
       {data && data.experiments.length === 0 && !filtering && (
         <p role="status" className="text-sm text-ink-2">
-          推論パッケージがある実験がありません ({data.projects}{' '}
-          個の学習のプロジェクトを見ました)。問題の設定の段階で学習のプロジェクトを書き出して学習するか、「場所で登録」を使います。問題の設定の段階の保存先:{' '}
+          推論パッケージがある実験がありません ({data.projects} 個の学習のプロジェクトを見ました)。
+          {STAGE_NAMES.problem}
+          の段階で学習のプロジェクトを書き出して学習するか、「場所で登録」を使います。
+          {STAGE_NAMES.problem}の段階の保存先:{' '}
           <span className="font-mono text-xs">{data.problems}</span>
         </p>
       )}

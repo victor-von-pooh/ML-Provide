@@ -14,7 +14,7 @@ import {
 import { levelBadge, verdictName } from '../../lib/labels'
 import { formatTime } from '../../lib/format'
 import { readingDetail, readingNames } from '../../lib/names'
-import { useStage } from '../../lib/stage'
+import { STAGE_NAMES, useStage } from '../../lib/stage'
 
 /** 枠のある白いカード (見出しがあれば見出しを名前にした区域) */
 export function Panel({
@@ -301,12 +301,12 @@ export function PremiseCard({
           <p className="text-[15px] text-ink-2">{idle}</p>
           {reselect && (
             <p className="text-[15px] text-ink-2">
-              損得で決めたいときは、問題の設定で意思決定の型を選び直してください。
+              損得で決めたいときは、{STAGE_NAMES.problem}で意思決定の型を選び直してください。
             </p>
           )}
           {reselect?.onOpen && (
             <div>
-              <Button onClick={reselect.onOpen}>問題の設定を開く</Button>
+              <Button onClick={reselect.onOpen}>{STAGE_NAMES.problem}を開く</Button>
             </div>
           )}
         </>
@@ -375,7 +375,7 @@ function ProblemSide({ data }: { data: Result }) {
               onStageChange('problem')
             }}
           >
-            問題の設定を開く
+            {STAGE_NAMES.problem}を開く
           </Button>
         </div>
       )}

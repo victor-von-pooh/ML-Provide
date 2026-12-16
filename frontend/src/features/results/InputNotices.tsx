@@ -1,5 +1,6 @@
 import { Card } from '../../components/common'
 import { laterText } from '../../lib/ahead'
+import { STAGE_NAMES } from '../../lib/stage'
 
 /**
  * 前の推論の結果の列か (予測と, クラスごとの確率の列). status や reason のような名前は業務の
@@ -69,7 +70,8 @@ export function InputNotices({
       <p className="mt-1">次の順に進めてください。</p>
       <ol className="list-decimal pl-5">
         <li>
-          問題の設定の段階で、列が手元のデータに入るようにしてください。先頭に説明の行がある CSV
+          {STAGE_NAMES.problem}
+          の段階で、列が手元のデータに入るようにしてください。先頭に説明の行がある CSV
           では、「読み方を変える」で使う列に入れます。
         </li>
         <li>
@@ -77,12 +79,12 @@ export function InputNotices({
             ? '同じ段階で、列を使いたい段の、学習に使う列を選ぶ問い (「予測の時点で分かっている列はどれですか」など) で、列を選んでください。'
             : '同じ段階で、学習に使う列を選ぶ問い (「予測の時点で分かっている列はどれですか」など) で、列を選んでください。'}
         </li>
-        <li>データの分析の段階で、データセットを書き出し直してください。</li>
-        <li>モデルの作成・選定の段階で、モデルの定義をデータセットに合わせ直してください。</li>
+        <li>{STAGE_NAMES.data}の段階で、データセットを書き出し直してください。</li>
+        <li>{STAGE_NAMES.model}の段階で、モデルの定義をデータセットに合わせ直してください。</li>
         <li>
           {chained
-            ? '学習・評価の段階で、列を使いたい段を学習し直してください。'
-            : '学習・評価の段階で、学習し直してください。'}
+            ? `${STAGE_NAMES.train}の段階で、列を使いたい段を学習し直してください。`
+            : `${STAGE_NAMES.train}の段階で、学習し直してください。`}
         </li>
         <li>新しい推論パッケージで、推論し直してください。</li>
       </ol>

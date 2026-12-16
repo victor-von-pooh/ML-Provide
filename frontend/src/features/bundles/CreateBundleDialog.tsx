@@ -26,7 +26,7 @@ import { formatTime } from '../../lib/format'
 import { entryName, originName, roleName, targetKindName } from '../../lib/labels'
 import { problemIds } from '../../lib/problems'
 import { readDraft, useDraftWriter } from '../../lib/draft'
-import { useStage } from '../../lib/stage'
+import { STAGE_NAMES, useStage } from '../../lib/stage'
 import { useDebounced } from '../../lib/useDebounced'
 import { AutoDetails, InputFields, OutputFields, ProcedureFields } from './CreateBundleFields'
 import { VerdictNote } from './VerdictNote'
@@ -544,12 +544,12 @@ function CreateBundleForm({
         }}
       >
         <p className="text-xs text-ink-2">
-          モデルの定義、データの分析の段階で書き出したデータセット
+          モデルの定義、{STAGE_NAMES.data}の段階で書き出したデータセット
           (列のデータセットか、画像と領域、撮影と点群のバージョン 2 かバージョン 3
           のデータセット)、学習の実験 (か重みのファイル) を選びます。ノイズだけから作る生成のモデル
           (拡散やフロー) はデータセットを使いません。学習用の見本
-          (ノイズだけの推論パッケージは手順で作った 2 件)
-          を推論できることを確認してから、推論の段階の保存先に作ります (元のファイルは変えません)。
+          (ノイズだけの推論パッケージは手順で作った 2 件) を推論できることを確認してから、
+          {STAGE_NAMES.infer}の段階の保存先に作ります (元のファイルは変えません)。
         </p>
         <div>
           <label htmlFor="bundle-name" className="mb-1 block text-xs font-medium text-ink-2">

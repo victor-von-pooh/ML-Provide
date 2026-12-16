@@ -7,6 +7,7 @@ import { Fragment } from 'react'
 import { Link } from 'react-router'
 
 import { problemIds } from '../lib/problems'
+import { STAGE_NAMES } from '../lib/stage'
 import { ErrorBox, FieldError, PageHeader, Spinner } from './common'
 
 /** パンくずの 1 つの項目 (段階の頭の画面より下の画面へのリンク) */
@@ -25,7 +26,7 @@ export interface Crumb {
 export function Crumbs({ items = [], note }: { items?: Crumb[]; note?: string }) {
   return (
     <>
-      <Link to="/">推論</Link>
+      <Link to="/">{STAGE_NAMES.infer}</Link>
       {items.map((item) => (
         <Fragment key={item.to}>
           {' / '}
