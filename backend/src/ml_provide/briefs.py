@@ -19,7 +19,7 @@ from ml_quest.verdict import (
 from ml_provide.checks import acting_positive, label_text
 from ml_provide.part_names import part_title
 from ml_provide.terms import PARTICLES as TERMS_PARTICLES
-from ml_provide.verdict_names import VERDICT_LABELS
+from ml_provide.verdict_names import REASON_HEADINGS, VERDICT_LABELS
 
 LOGGER = logging.getLogger(__name__)
 
@@ -3168,6 +3168,50 @@ def aligned_brief(
     aligned = experiment_brief(brief, verdict, meta, behind)
 
     return aligned
+
+
+def chain_verdict(
+    meta: dict[str, Any], verdict: dict[str, Any]
+) -> Optional[dict[str, Any]]:
+    """
+    段をつないだ結果の結論の判定を, result.yaml に写す形で返す関数
+
+    判定は aligned_brief で決めたものを写すだけにする (学習・評価の段階が
+    このアプリを読み込まずに, 結論の画面と同じ判定と文を出すため)
+
+    Parameters
+    ----------
+    meta: dict[str, Any]
+        result.yaml の中身
+    verdict: dict[str, Any]
+        元の実験の判定 (result_verdicts.result_verdict)
+
+    Returns
+    ----------
+    found: Optional[dict[str, Any]]
+        level (判定の色), verdict (ラベルのキー), label (ラベル), heading
+        (理由の箇条の見出し), reason (理由の文). 段をつないだ結果でないか,
+        要約を決められなければ None
+    """
+    if not isinstance(meta.get("chain"), dict):
+        return None
+    brief = aligned_brief(safe_brief(meta), verdict, meta)
+    if brief is None:
+        return None
+    key, level = brief.get("verdict"), brief.get("level")
+    reason = brief.get("reason")
+    if (
+        key not in VERDICT_LABELS or not isinstance(reason, str)
+        or level not in ("good", "unclear", "bad", "unknown")
+    ):
+        return None
+    found = {
+        "level": level, "verdict": key, "label": VERDICT_LABELS[key],
+        "heading": REASON_HEADINGS["unclear" if level == "unclear" else key],
+        "reason": reason,
+    }
+
+    return found
 
 
 def with_level(brief: Optional[dict[str, Any]]) -> Optional[dict[str, Any]]:

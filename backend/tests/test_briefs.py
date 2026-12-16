@@ -16,6 +16,7 @@ from ml_provide.briefs import (
     aligned_brief,
     brief_of,
     chain_brief,
+    chain_verdict,
     decision_headline,
     metric_text,
     percent_text,
@@ -1387,3 +1388,16 @@ def test_trimmed_points_keeps_key_points() -> None:
     assert kept == [*fewer[:4], fewer[5], fewer[6]]
     # 上限までなら切らない
     assert trimmed_points(points[:MAX_POINTS]) == points[:MAX_POINTS]
+
+
+def test_chain_verdict_only_for_chain() -> None:
+    """
+    結論の判定の写しは, 段をつないだ結果だけに作ることを確かめる関数
+
+    Returns
+    ----------
+    None
+    """
+    assert chain_verdict(SORTING, {}) is None
+    # 要約を持たない段をつないだ結果も作らない
+    assert chain_verdict({"chain": {}}, {}) is None

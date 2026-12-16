@@ -3,12 +3,13 @@ from pathlib import Path
 from typing import Any, Optional
 
 import pytest
+import yaml
 from fastapi.testclient import TestClient
 from ml_quest.verdict import UNREADABLE
 from test_api import client, create, write_project  # noqa: F401
 from verdict_helpers import BAD_ROW, write_evaluation
 
-from ml_provide import result_verdicts
+from ml_provide import api, result_verdicts
 from ml_provide.briefs import (
     RETRAIN_NEXT,
     TARGET_NEXT,
@@ -21,6 +22,8 @@ from ml_provide.result_verdicts import (
     experiment_of,
     read_job,
 )
+from ml_provide.store import Store
+from ml_provide.verdict_names import REASON_HEADINGS, VERDICT_LABELS
 
 # 黄の評価 (12 行で 9 行が当たり, いつも一番多い答えも 9 行)
 UNCLEAR_ROW = {"rows": 12, "correct": 9, "trivial_correct": 9,
@@ -845,3 +848,92 @@ def test_result_origin_once(
     listed = client.get(f"/api/results?bundle={bundle['id']}").json()
     assert [item["job"] for item in listed] == ["abc123def456"] * 3
     assert calls == {"verdict": 1, "job": 1}
+
+
+# 緑の分類の数 (40 行で 38 回, いつも no で 20 回)
+GOOD_ROW = {"rows": 40, "correct": 38, "trivial_correct": 20,
+            "trivial_answer": "no"}
+
+
+def test_chain_verdict_traces_made(
+    tmp_path: Path, client: TestClient  # noqa: F811
+) -> None:
+    """
+    段をつないだ結果の判定の写しが, 学習の結果から作った推論パッケージでも,
+    登録から元の実験をたどって画面の要約と同じ判定になることを確かめる
+    関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        一時ディレクトリ
+    client: TestClient
+        クライアント
+
+    Returns
+    ----------
+    None
+    """
+    # 学習の結果から作った推論パッケージの場所は, 実験の外 (保存場所の中)
+    paths = write_project(tmp_path / "project")
+    (paths["run"] / "run.json").write_text("{}", encoding="utf-8")
+    bundle = create(client, paths)
+    result = predict(client, bundle["id"], paths["fresh"])
+    place = tmp_path / "home" / "results" / result["id"]
+    meta = yaml.safe_load((place / "result.yaml").read_text(encoding="utf-8"))
+    # (答え合わせの無い, 段をつないだ結果の形)
+    meta["chain"] = {"problem_id": "abcdef012345", "parts": []}
+    (place / "result.yaml").write_text(
+        yaml.safe_dump(meta, allow_unicode=True, sort_keys=False),
+        encoding="utf-8"
+    )
+    store = Store(tmp_path / "home")
+    # (赤は画面も写しも「当てにならない」. 緑は下げないので, 画面と同じ
+    # 渡した表の判定のまま)
+    for row, expected in ((BAD_ROW, "unreliable"), (GOOD_ROW, None)):
+        write_evaluation(paths["run"], "trivial_test", [row])
+        brief = client.get(f"/api/results/{result['id']}").json()["brief"]
+        verdict, level = brief["verdict"], brief["level"]
+        if expected is not None:
+            assert verdict == expected
+        stored = api.with_chain_verdict(meta, store)["chain_verdict"]
+        assert stored == {
+            "level": level, "verdict": verdict,
+            "label": VERDICT_LABELS[verdict],
+            "heading": REASON_HEADINGS[
+                "unclear" if level == "unclear" else verdict
+            ],
+            "reason": brief["reason"],
+        }
+    # 登録を見ないと元の実験をたどれず, 赤でも画面と違う判定になる
+    write_evaluation(paths["run"], "trivial_test", [BAD_ROW])
+    untraced = api.with_chain_verdict(meta)["chain_verdict"]
+    assert untraced["verdict"] != "unreliable"
+    # API で出し直したときも, 登録からたどった赤の判定の写し
+    concluded = client.post(
+        f"/api/results/{result['id']}/conclude", json={"rules": {}}
+    )
+    assert concluded.status_code == 200, concluded.text
+    written = yaml.safe_load(
+        (place / "result.yaml").read_text(encoding="utf-8")
+    )["chain_verdict"]
+    assert (written["verdict"], written["level"]) == ("unreliable", "bad")
+
+
+def test_chain_verdict_removed() -> None:
+    """
+    要約を決められなくなった段をつないだ結果では, 前の写しを消すことを
+    確かめる関数
+
+    Returns
+    ----------
+    None
+    """
+    meta = {
+        "chain": {"problem_id": "abcdef012345", "parts": []},
+        "chain_verdict": {"level": "good", "verdict": "reliable"},
+    }
+    assert "chain_verdict" not in api.with_chain_verdict(meta)
+    # 段をつないでいない結果はそのまま
+    plain = {"chain_verdict": {"level": "good"}}
+    assert api.with_chain_verdict(plain) == plain

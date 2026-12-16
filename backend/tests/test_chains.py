@@ -1397,6 +1397,29 @@ def test_chain_terms(
     assert reread["problem_info"] == view["problem_info"]
 
 
+def saved_verdict(tmp_path: Path, result_id: str) -> Any:
+    """
+    結果の result.yaml に写した結論の判定 (chain_verdict) を読む関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        一時ディレクトリ (保存場所は home)
+    result_id: str
+        結果の id
+
+    Returns
+    ----------
+    stored: Any
+        chain_verdict (無ければ None)
+    """
+    place = tmp_path / "home" / "results" / result_id
+    meta = yaml.safe_load((place / "result.yaml").read_text(encoding="utf-8"))
+    stored = meta.get("chain_verdict")
+
+    return stored
+
+
 def test_chain_answer_check(
     client: TestClient, pathfinder_home: Path, tmp_path: Path  # noqa: F811
 ) -> None:
@@ -1498,6 +1521,20 @@ def test_chain_answer_check(
     assert "要る" not in view["brief"]["reason"]
     assert view["check"] is not None
 
+    # result.yaml に残した結論の判定の写し (学習・評価の段階が読む)
+    stored = saved_verdict(tmp_path, view["id"])
+    assert stored == {
+        "level": view["brief"]["level"], "verdict": "unknown",
+        "label": "確認できない",
+        "heading": (
+            "差がはっきりしない理由" if view["brief"]["level"] == "unclear"
+            else "なぜ確認できないか"
+        ),
+        "reason": view["brief"]["reason"],
+    }
+    # (画面と API が読まない写し)
+    assert "chain_verdict" not in view
+
     # 要約の決めたことは最後の段のクラスの内訳でなく, 結果の画面の結論と
     # 同じ最終の答えの文にし, 答え合わせの数を添える (一覧も同じ)
     counts = view["decision"]["summary"]
@@ -1555,6 +1592,28 @@ def test_chain_answer_check(
     assert redone["outcomes"]["false_alarm"] == 0
     assert again.json()["brief"]["decided"] == (
         f"{counts['rows']} 日のうち 0 日に傘を持っていく。"
+    )
+    # 決め直した後の写しも, 数え直した判定
+    assert saved_verdict(tmp_path, view["id"])["reason"] == (
+        again.json()["brief"]["reason"]
+    )
+    # 写しの無い前の結果の読み込みと, 結論の決め方の出し直しでの写し
+    place = tmp_path / "home" / "results" / view["id"]
+    meta = yaml.safe_load((place / "result.yaml").read_text(encoding="utf-8"))
+    meta.pop("chain_verdict")
+    (place / "result.yaml").write_text(
+        yaml.safe_dump(meta, allow_unicode=True, sort_keys=False),
+        encoding="utf-8"
+    )
+    old = client.get(f"/api/results/{view['id']}")
+    assert old.status_code == 200, old.text
+    assert old.json()["brief"] == again.json()["brief"]
+    concluded = client.post(
+        f"/api/results/{view['id']}/conclude", json={"rules": {}}
+    )
+    assert concluded.status_code == 200, concluded.text
+    assert saved_verdict(tmp_path, view["id"])["reason"] == (
+        concluded.json()["brief"]["reason"]
     )
 
 

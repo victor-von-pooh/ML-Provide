@@ -927,7 +927,8 @@ def predict_chain(
         if chain["decision"]:
             with RESULT_LOCK:
                 decide_into(
-                    place, read_meta(place), bundles[-1][1], chain["decision"]
+                    place, read_meta(place), bundles[-1][1],
+                    chain["decision"], get_store(request),
                 )
     except Exception as error:
         shutil.rmtree(place, ignore_errors=True)
