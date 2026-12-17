@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { cleanup, render, screen } from '@testing-library/react'
 
 import type { ArtifactPreview, Description } from '../../api/types'
 import { ArtifactBody } from '../results/ArtifactCard'
@@ -103,6 +103,9 @@ describe('列の出力でない推論パッケージの画面', () => {
     container.remove()
     // ライセンスの欄が無い前のキャッシュは、この欄に出す
     render(<OutputView description={{ ...base, pretrained }} modelLoaded={false} />)
+    expect(screen.getAllByText(/情報: 読み取り不可/)).toHaveLength(1)
+    cleanup()
+    render(<OutputView description={{ ...base, pretrained, licenses: [] }} modelLoaded={false} />)
     expect(screen.getAllByText(/情報: 読み取り不可/)).toHaveLength(1)
   })
 
