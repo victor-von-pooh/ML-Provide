@@ -70,6 +70,7 @@ from ml_provide.problem_files import (
     uses_problem,
 )
 from ml_provide.procedures import missing_procedure, registered
+from ml_provide.qini_tests import measured_interval
 from ml_provide.ready import FetchError, make_ready, preview_ready
 from ml_provide.reasons import (
     read_input,
@@ -2031,7 +2032,9 @@ def save_result(
         ranking=ranking,
         ids=ids,
         grouping=grouping_meta(bundle, result["frame"]),
-        uplift=uplift_meta(bundle),
+        uplift=uplift_meta(
+            bundle, result["frame"], result.get("summary")
+        ),
         price=price_meta(bundle, result["frame"]),
         demand=demand_meta(bundle, result["frame"]),
         search=search_meta(bundle, result),
@@ -2466,22 +2469,29 @@ def demand_meta(
     return demand
 
 
-def uplift_meta(bundle: Any) -> Optional[dict[str, Any]]:
+def uplift_meta(
+    bundle: Any, frame: pd.DataFrame, summary: Any
+) -> Optional[dict[str, Any]]:
     """
-    効果の結果に残す, 実験の Qini 曲線, 結果の種類, K, 効果の決め方を
-    返す関数
+    効果の結果に残す, 実験の Qini 曲線, 結果の種類, K, 効果の決め方と,
+    渡した表で数え直した Qini 係数の信頼区間を返す関数
 
     Parameters
     ----------
     bundle: Any
         読んだ推論パッケージ (ML-Inference の Bundle)
+    frame: pd.DataFrame
+        推論した予測の表
+    summary: Any
+        効果の結論の要約 (数え直しの measured があるときだけ信頼区間を数える)
 
     Returns
     ----------
     uplift: Optional[dict[str, Any]]
         curves (分割ごとの rows, fraction, qini, random の並び), outcome
-        (binary か amount), k, learner (t_learner か s_learner). 効果の
-        推論パッケージでなければ None
+        (binary か amount), k, learner (t_learner か s_learner),
+        measured_interval (qini_tests.measured_interval の信頼区間. 数え直しが
+        無ければ None). 効果の推論パッケージでなければ None
     """
     # 推論パッケージの登録を消した後も結果の画面に曲線と決め方を出すためのコピー
     if not bundle.from_uplift:
@@ -2492,6 +2502,8 @@ def uplift_meta(bundle: Any) -> Optional[dict[str, Any]]:
         "outcome": str(found["outcome"]),
         "k": float(found["k"]),
         "learner": str(found["learner"]),
+        # 渡した表の Qini 係数が偶然の範囲かを, 結論の判定で読むために残す
+        "measured_interval": measured_interval(bundle, frame, summary),
     }
 
     return uplift

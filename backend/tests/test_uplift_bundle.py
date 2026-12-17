@@ -145,6 +145,8 @@ def test_uplift_bundle(client: TestClient, uplift_files: Path) -> None:
     assert result["uplift"]["outcome"] == "binary"
     assert result["uplift"]["k"] == 0.3
     assert set(result["uplift"]["curves"]) == {"valid", "test"}
+    # 処置と結果の列の無い表では, 数え直しも信頼区間も無い
+    assert result["uplift"]["measured_interval"] is None
     decided = result["decision"]
     assert decided["decision"] == {"type": "treat", "budget": 8}
     assert decided["summary"]["acted"] == 8
@@ -296,6 +298,12 @@ def test_uplift_measured(client: TestClient, uplift_files: Path) -> None:
     assert measured["rows"] == 120 and measured["k"] == 0.3
     assert measured["treated"] + measured["control"] == 120
     assert isinstance(measured["qini"], float)
+    # 数え直した Qini 係数の信頼区間 (結論の判定で読む)
+    interval = response.json()["uplift"]["measured_interval"]
+    assert interval["low"] <= interval["high"]
+    assert interval["verdict"] in ("good", "chance", "bad")
+    assert interval["level"] == 0.95 and interval["draws"] == 1000
+    assert interval["method"] == "percentile"
 
 
 def test_uplift_refusals(client: TestClient, uplift_files: Path) -> None:

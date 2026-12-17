@@ -1301,6 +1301,118 @@ def test_diff_brief_lowers_on_measured_qini() -> None:
         assert found is not None and found["level"] == level
 
 
+def with_interval(
+    meta: dict[str, Any], qini: float, verdict: str
+) -> dict[str, Any]:
+    """
+    渡した表で数え直した Qini 係数とその信頼区間の判定を入れた効果の結果を
+    返す関数
+
+    Parameters
+    ----------
+    meta: dict[str, Any]
+        効果の結果
+    qini: float
+        数え直した Qini 係数
+    verdict: str
+        信頼区間の判定 (good, chance, bad)
+
+    Returns
+    ----------
+    changed: dict[str, Any]
+        result.yaml の中身
+    """
+    changed = {
+        **meta,
+        "summary": {**meta["summary"], "measured": {"qini": qini}},
+        "uplift": {"measured_interval": {
+            "low": qini - 0.1, "high": qini + 0.1, "level": 0.95,
+            "draws": 1000, "seed": 0, "method": "percentile",
+            "verdict": verdict,
+        }},
+    }
+
+    return changed
+
+
+def test_uplift_brief_with_interval() -> None:
+    """
+    信頼区間のある効果の結果の要約が, 区間が 0 を含めば確認できない,
+    全て 0 より下なら当てにならないと判定することを確かめる関数
+
+    Returns
+    ----------
+    None
+    """
+    chance = "渡した表で数え直すと、でたらめに配る場合との差は偶然の範囲です。"
+    # 区間が 0 より上なら当てになる
+    brief = brief_of(with_interval(UPLIFT, 0.5, "good"))
+    assert brief is not None and brief["verdict"] == "reliable"
+    # 0 を含めば, 係数が正でも確認できない
+    brief = brief_of(with_interval(UPLIFT, 0.05, "chance"))
+    assert brief is not None
+    assert brief["verdict"] == "unknown"
+    assert brief["reason"] == (
+        "確認できない。分けて残した行で確認すると、でたらめに配るより"
+        "良い結果でした、渡した表で数え直すと、でたらめに配る場合との差は"
+        "偶然の範囲でした。"
+    )
+    assert brief["points"][1] == chance
+    assert brief["next"] == UPLIFT_RETRY
+    # 0 を含めば, 係数が負でも当てにならないとは言わない
+    brief = brief_of(with_interval(UPLIFT, -0.05, "chance"))
+    assert brief is not None and brief["verdict"] == "unknown"
+    # 全て 0 より下なら当てにならない
+    brief = brief_of(with_interval(UPLIFT, -0.3, "bad"))
+    assert brief is not None
+    assert brief["verdict"] == "unreliable"
+    assert brief["points"][1] == (
+        "渡した表で数え直すと、でたらめに配るより良くありません。"
+    )
+
+
+def test_diff_brief_with_measured_interval() -> None:
+    """
+    効果で, 数え直した Qini 係数の信頼区間が全て 0 より下のときだけ結論を
+    赤に下げ, 0 を含むときは元の実験の判定の色のままにすることを確かめる
+    関数
+
+    Returns
+    ----------
+    None
+    """
+    bad = "渡した表で数え直すと、でたらめに配るより悪く、偶然の差とは言えません。"
+    chance = "渡した表で数え直すと、でたらめに配る場合との差は偶然の範囲です。"
+    # 緑で区間が 0 を含めば, 係数が負でも緑のまま (偶然の範囲)
+    meta, verdict = uplift_case(0.2)
+    changed = with_interval(meta, -0.05, "chance")
+    found = aligned_brief(brief_of(changed), verdict, changed)
+    assert found is not None
+    assert (found["level"], found["verdict"]) == ("good", "reliable")
+    assert chance in found["points"]
+    # 緑でも黄でも, 区間が全て 0 より下なら赤
+    for qini, level in ((0.2, "good"), (0.0, "unclear")):
+        meta, verdict = uplift_case(qini)
+        assert verdict["level"] == level
+        changed = with_interval(meta, -0.3, "bad")
+        found = aligned_brief(brief_of(changed), verdict, changed)
+        assert found is not None
+        assert (found["level"], found["verdict"]) == ("bad", "unreliable")
+        assert found["reason"] == f"{VERDICT_LABELS['unreliable']}。{bad}"
+        assert found["points"][0] == bad
+        assert not any(
+            "渡した表で数え直すと" in point
+            for point in found["points"][1:]
+        )
+        assert found["next"] == UPLIFT_RETRY
+        assert "title" not in found
+    # 黄で区間が 0 より上でも, 色は上げない
+    meta, verdict = uplift_case(0.0)
+    changed = with_interval(meta, 0.5, "good")
+    found = aligned_brief(brief_of(changed), verdict, changed)
+    assert found is not None and found["level"] == "unclear"
+
+
 @pytest.mark.parametrize("kind", ["uplift", "demand", "anomaly"])
 def test_diff_brief_without_experiment(kind: str) -> None:
     """

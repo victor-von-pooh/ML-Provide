@@ -496,6 +496,24 @@ export interface UpliftTopRow {
   control: number
 }
 
+/** 渡した表で数え直した Qini 係数のブートストラップの信頼区間 */
+export interface QiniInterval {
+  /** 区間の下端 (2.5 % 点) */
+  low: number
+  /** 区間の上端 (97.5 % 点) */
+  high: number
+  /** 区間の水準 (0.95) */
+  level: number
+  /** 選び直した回数 */
+  draws: number
+  /** 乱数の種 */
+  seed: number
+  /** percentile は選び直した値の 2.5 % 点と 97.5 % 点, normal は表の値 ∓ 1.96 × 選び直しの標準偏差 (古い結果は無い) */
+  method?: 'percentile' | 'normal'
+  /** good は区間が 0 より上, bad は 0 より下, chance は 0 を含む */
+  verdict: 'good' | 'bad' | 'chance'
+}
+
 /** 渡した表の処置と結果で数え直した評価 */
 export interface UpliftMeasured {
   rows: number
@@ -1465,12 +1483,13 @@ export interface Result {
   ranking?: RankingInfo | null
   /** 群分けの結果の群を作る列と学習のときの群の要約 */
   grouping?: GroupingInfo | null
-  /** 効果の結果の, 推論パッケージの実験の Qini 曲線, 結果の種類, K, 効果の決め方 (t_learner か s_learner) */
+  /** 効果の結果の, 推論パッケージの実験の Qini 曲線, 結果の種類, K, 効果の決め方 (t_learner か s_learner), 渡した表で数え直した Qini 係数の信頼区間 */
   uplift?: {
     curves: Record<string, QiniCurve>
     outcome: string
     k: number
     learner?: string
+    measured_interval?: QiniInterval | null
   } | null
   /** 値段の結果の, 予測した行の弾力性の分布 (数えた行が無ければ null) と弾力性の上げ幅 */
   price?: { step: number; elasticity: ElasticityDistribution | null } | null

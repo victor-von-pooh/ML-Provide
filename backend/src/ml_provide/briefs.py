@@ -113,6 +113,15 @@ UPLIFT_MEASURED_WORSE = (
 )
 # 渡した表で数え直した Qini 係数が 0 以下のときの効果の箇条 (uplift_points)
 UPLIFT_MEASURED_POINT = "渡した表で数え直すと、でたらめに配るより良くありません。"
+# 渡した表で数え直した Qini 係数の信頼区間が 0 を含むときの効果の箇条
+UPLIFT_MEASURED_CHANCE = (
+    "渡した表で数え直すと、でたらめに配る場合との差は偶然の範囲です。"
+)
+# 渡した表で数え直した Qini 係数の信頼区間が全て 0 より下のときの理由 (結論を赤に
+# 下げ, 箇条の先頭にも置く)
+UPLIFT_MEASURED_BAD = (
+    "渡した表で数え直すと、でたらめに配るより悪く、偶然の差とは言えません。"
+)
 # ランキングの結果の, 比べる基準が無いことの箇条と, 元の実験の判定を結論に
 # したときにその箇条に替える文 (渡した表の割合は参考にとどめる)
 RANKING_UNJUDGED = "比べる基準が無いので、良し悪しは決めません。"
@@ -385,8 +394,41 @@ def uplift_headline(
     return heads
 
 
+def measured_level(meta: dict[str, Any]) -> Optional[str]:
+    """
+    効果の結果で, 渡した表を使って数え直した Qini 係数の判定を返す関数
+
+    推論したときに数えた Qini 係数の信頼区間 (`uplift.measured_interval`) が
+    あれば信頼区間で決める. 信頼区間の無い結果は係数の符号で決める
+
+    Parameters
+    ----------
+    meta: dict[str, Any]
+        result.yaml の中身
+
+    Returns
+    ----------
+    level: Optional[str]
+        good (信頼区間が全て 0 より上), chance (信頼区間が 0 を含む), bad (信頼区間が全て
+        0 より下), 信頼区間の無い結果は good (0 より大きい) か untested (0 以下).
+        数え直しが無ければ None
+    """
+    counted = qini_of(mapping(meta.get("summary")).get("measured"))
+    if counted is None:
+        return None
+    interval = mapping(mapping(meta.get("uplift")).get("measured_interval"))
+    found = interval.get("verdict")
+    level: Optional[str]
+    if found in ("good", "chance", "bad"):
+        level = str(found)
+    else:
+        level = "good" if counted > 0 else "untested"
+
+    return level
+
+
 def uplift_points(
-    test: Optional[float], counted: Optional[float]
+    test: Optional[float], counted: Optional[str]
 ) -> list[str]:
     """
     効果の結果の理由の箇条を返す関数 (画面の箇条書きの「、」「。」の文.
@@ -396,8 +438,9 @@ def uplift_points(
     ----------
     test: Optional[float]
         分けて残した行の Qini 係数 (無ければ None)
-    counted: Optional[float]
-        渡した表で数え直した Qini 係数 (無ければ None)
+    counted: Optional[str]
+        渡した表で数え直した Qini 係数の判定 (measured_level. 無ければ
+        None)
 
     Returns
     ----------
@@ -413,10 +456,12 @@ def uplift_points(
         points.append(f"分けて残した行では、でたらめに配るより{good(test)}。")
     else:
         points.append("分けて残した行の結果はありません。")
-    if counted is not None:
-        points.append(
-            f"渡した表で数え直すと、でたらめに配るより{good(counted)}。"
-        )
+    if counted == "good":
+        points.append("渡した表で数え直すと、でたらめに配るより良いです。")
+    elif counted == "chance":
+        points.append(UPLIFT_MEASURED_CHANCE)
+    elif counted is not None:
+        points.append(UPLIFT_MEASURED_POINT)
     else:
         points.append("渡した表での数え直しはありません。")
 
@@ -427,9 +472,10 @@ def uplift_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
     """
     効果の結果の要約を返す関数
 
-    判定は, 数えられた Qini 係数 (分けて残した行と, 渡した表での数え
-    直し) が全て 0 より大きければ当てになり, 1 つでも 0 以下なら当てに
-    ならない. 係数は要約に出さない
+    判定は, 分けて残した行の Qini 係数が 0 以下か, 渡した表で数え直した
+    Qini 係数の信頼区間が全て 0 より下なら当てにならない. それ以外で, 数え直した
+    係数の信頼区間が 0 を含めば確認できない. 他は当てになる. 信頼区間の無い結果の数え
+    直しは, 0 以下なら当てにならない. 係数は要約に出さない
 
     Parameters
     ----------
@@ -463,7 +509,7 @@ def uplift_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
         )
     heads = uplift_headline(summary, decided_by)
     test = qini_of(mapping(summary.get("evaluations")).get("test"))
-    counted = qini_of(summary.get("measured"))
+    counted = measured_level(meta)
     if test is None and counted is None:
         brief = {
             "decided": decided,
@@ -487,23 +533,27 @@ def uplift_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
     def good(value: float) -> str:
         return "良い結果でした" if value > 0 else "良くない結果でした"
 
-    bad = (test is not None and test <= 0) or (
-        counted is not None and counted <= 0
-    )
+    bad = (test is not None and test <= 0) or counted in ("bad", "untested")
     parts: list[str] = []
     if test is not None:
         parts.append(
             f"分けて残した行で確認すると、でたらめに配るより{good(test)}"
         )
-    if counted is not None:
+    if counted == "chance":
+        parts.append(
+            "渡した表で数え直すと、でたらめに配る場合との差は偶然の範囲でした"
+        )
+    elif counted is not None:
+        # (数え直しの良し悪しは, 信頼区間か符号の判定で決まる)
+        better = 1.0 if counted == "good" else 0.0
         if test is None:
             parts.append(
-                f"渡した表で数え直すと、でたらめに配るより{good(counted)}"
+                f"渡した表で数え直すと、でたらめに配るより{good(better)}"
             )
-        elif (counted > 0) == (test > 0):
+        elif (better > 0) == (test > 0):
             parts.append("渡した表で数え直しても同じでした")
         else:
-            parts.append(f"渡した表で数え直すと{good(counted)}")
+            parts.append(f"渡した表で数え直すと{good(better)}")
     # 片方だけ測れたときは, どちらだけで確かめたかを添える
     if test is None:
         only = (
@@ -517,14 +567,17 @@ def uplift_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
         )
     else:
         only = ""
-    verdict = "unreliable" if bad else "reliable"
+    verdict = (
+        "unreliable" if bad else "unknown" if counted == "chance"
+        else "reliable"
+    )
     brief = {
         "decided": decided,
         "verdict": verdict,
         "reason": f"{VERDICT_LABELS[verdict]}。{'、'.join(parts)}。{only}",
         "points": uplift_points(test, counted),
         **heads,
-        "next": UPLIFT_RETRY_NEXT if bad else UPLIFT_NEXT,
+        "next": UPLIFT_NEXT if verdict == "reliable" else UPLIFT_RETRY_NEXT,
     }
 
     return brief
@@ -3660,12 +3713,30 @@ def followed_brief(
     found = experiment_brief(brief, verdict, meta, use=rule["use"])
     # 型ごとの次にすること (学習しない検索で学び直す文を出さないため)
     found["next"] = rule[level]
-    # 効果の緑で, 渡した表で数え直した Qini 係数が 0 以下のときの黄への
-    # 引き下げ (学習の評価の緑も差の符号だけで決め, 検定が無いため)
-    measured = qini_of(mapping(meta.get("summary")).get("measured"))
-    if meta.get("kind") == "uplift" and level == "good" and (
-        measured is not None and measured <= 0
-    ):
+    # 効果で, 渡した表で数え直した Qini 係数の信頼区間が全て 0 より下のときの
+    # 赤への引き下げ (分類と量の推論した表の判定が赤のときと同じ扱い. 信頼区間が
+    # 0 を含むときは偶然の範囲なので色を変えない)
+    measured = (
+        measured_level(meta) if meta.get("kind") == "uplift" else None
+    )
+    if measured == "bad" and level != "bad":
+        found = {
+            **{key: value for key, value in found.items() if key != "title"},
+            "verdict": "unreliable", "level": "bad",
+            "reason": (
+                f"{VERDICT_LABELS['unreliable']}。{UPLIFT_MEASURED_BAD}"
+            ),
+            "next": UPLIFT_RETRY_NEXT,
+            # 箇条の最後の数え直しの文は, 先頭の文と同じ中身なので外す
+            "points": [UPLIFT_MEASURED_BAD, *(
+                point for point in found.get("points") or []
+                if point != UPLIFT_MEASURED_POINT
+            )],
+        }
+    # 信頼区間の無い結果で, 緑なのに数え直した Qini 係数が 0 以下のときの黄への
+    # 引き下げ (検定の無い 2 つの値が逆の向きを示し, 片方だけで当てになる
+    # とは言えないため)
+    if measured == "untested" and level == "good":
         found = {
             **{key: value for key, value in found.items() if key != "title"},
             "verdict": "unknown", "level": "unclear",
