@@ -1053,6 +1053,279 @@ def test_search_brief_without_experiment() -> None:
     )
 
 
+def diff_verdict_of(
+    name: str, metric: str, value: float, baseline: float, better: str,
+    rival: str
+) -> dict[str, Any]:
+    """
+    比べる相手との差の列を持つテスト用の分割の評価を, 学習・評価の段階と
+    同じ ML-Quest の判定で読んだ元の実験の判定を返す関数
+
+    Parameters
+    ----------
+    name: str
+        評価の名前 (uplift_test など)
+    metric: str
+        差を数えた指標の列
+    value: float
+        モデルの値
+    baseline: float
+        比べる相手の値
+    better: str
+        指標の向き (higher か lower)
+    rival: str
+        比べる相手の名前
+
+    Returns
+    ----------
+    verdict: dict[str, Any]
+        元の実験の判定
+    """
+    row = {
+        metric: value, f"{metric}_baseline": baseline,
+        f"{metric}_diff": value - baseline,
+    }
+    evaluation = Evaluation(
+        name=name, split="test", kind="table", rows=[row], total_rows=1,
+        columns=list(row), better={metric: better}, baseline=rival,
+    )
+    verdict: dict[str, Any] = verdict_of([evaluation]).to_dict()
+
+    return verdict
+
+
+def uplift_case(qini: float) -> tuple[dict[str, Any], dict[str, Any]]:
+    """
+    テスト用の分割の Qini 係数を変えた効果の結果と, 元の実験の判定を返す
+    関数
+
+    Parameters
+    ----------
+    qini: float
+        テスト用の分割の Qini 係数
+
+    Returns
+    ----------
+    case: tuple[dict[str, Any], dict[str, Any]]
+        result.yaml の中身と元の実験の判定
+    """
+    summary = UPLIFT["summary"]
+    meta = {**UPLIFT, "summary": {**summary, "evaluations": {
+        **summary["evaluations"], "test": {"qini": qini}
+    }}}
+    verdict = diff_verdict_of(
+        "uplift_test", "qini", qini, 0.0, "higher", "無作為に配る場合"
+    )
+
+    return meta, verdict
+
+
+def demand_case(cost: float) -> tuple[dict[str, Any], dict[str, Any]]:
+    """
+    テスト用の分割の発注の数の損を変えた需要の結果と, 元の実験の判定を
+    返す関数
+
+    Parameters
+    ----------
+    cost: float
+        テスト用の分割の発注の数の損 (前の期間と同じ数の損は 180)
+
+    Returns
+    ----------
+    case: tuple[dict[str, Any], dict[str, Any]]
+        result.yaml の中身と元の実験の判定
+    """
+    summary = DEMAND["summary"]
+    meta = {**DEMAND, "summary": {**summary, "evaluations": {
+        "test": {"order_cost": cost, "baseline_cost": 180.0}
+    }}}
+    verdict = diff_verdict_of(
+        "demand_test", "order_cost", cost, 180.0, "lower",
+        "前の期間と同じ数を発注する場合"
+    )
+
+    return meta, verdict
+
+
+def anomaly_case(found: float) -> tuple[dict[str, Any], dict[str, Any]]:
+    """
+    テスト用の分割の Precision@K を変えた異常の結果と, 元の実験の判定を
+    返す関数
+
+    Parameters
+    ----------
+    found: float
+        テスト用の分割の Precision@K (異常の割合は 0.1)
+
+    Returns
+    ----------
+    case: tuple[dict[str, Any], dict[str, Any]]
+        result.yaml の中身と元の実験の判定
+    """
+    summary = ANOMALY["summary"]
+    meta = {**ANOMALY, "summary": {**summary, "evaluations": {"test": {
+        **summary["evaluations"]["test"], "precision_at_k": found
+    }}}}
+    verdict = diff_verdict_of(
+        "anomaly_test", "precision_at_k", found, 0.1, "higher",
+        "無作為に K 件を選ぶ場合"
+    )
+
+    return meta, verdict
+
+
+# 効果の結果の, 当てになるとき以外の次にすること
+UPLIFT_RETRY = (
+    "配る前に少数の人で試験をして効果を確認するか、効果の見える列を"
+    "足して学び直してください。"
+)
+
+# 型ごとの結果の作り方, 緑, 黄, 赤になる値, 判定の色ごとの次にすること,
+# 結論が緑でないときに外す箇条
+FOLLOWED: dict[str, Any] = {
+    "uplift": (uplift_case, (0.2, 0.0, -0.1), {
+        "good": "配る前に少数の人で試験をして、実際の効果を確認してください。",
+        "unclear": UPLIFT_RETRY,
+        "bad": UPLIFT_RETRY,
+    }, None),
+    "demand": (demand_case, (120.0, 180.0, 200.0), {
+        "good": "発注する前に、新しい期間でも損が小さいか確認してください。",
+        "unclear": UNCLEAR_NEXT,
+        "bad": "正解の付け方と使う列を見直してから、学び直してください。",
+    }, "前の期間と同じ数より、損が小さいです。"),
+    "anomaly": (anomaly_case, (0.4, 0.1, 0.05), {
+        "good": (
+            "人が確認した記録と見比べて、回したものが本当に異常かを"
+            "調べてください。"
+        ),
+        "unclear": UNCLEAR_NEXT,
+        "bad": "正解の付け方と使う列を見直してから、学び直してください。",
+    }, "でたらめに選ぶより、異常を上に並べられます。"),
+}
+
+
+@pytest.mark.parametrize("kind", ["uplift", "demand", "anomaly"])
+@pytest.mark.parametrize(
+    ("index", "level", "label"),
+    [(0, "good", "reliable"), (1, "unclear", "unknown"),
+     (2, "bad", "unreliable")],
+)
+def test_diff_brief_follows_experiment(
+    kind: str, index: int, level: str, label: str
+) -> None:
+    """
+    効果, 需要, 異常の結果の結論が, 元の実験の判定 (学習・評価の段階と
+    同じ差の表の判定) と同じ色になることを確かめる関数. 差がちょうど 0
+    のときは黄 (確認できない) にそろう
+
+    Parameters
+    ----------
+    kind: str
+        結果の型
+    index: int
+        FOLLOWED の値の位置
+    level: str
+        学習・評価の段階の判定の色
+    label: str
+        結論のラベルのキー
+
+    Returns
+    ----------
+    None
+    """
+    make, values, nexts, better = FOLLOWED[kind]
+    meta, verdict = make(values[index])
+    assert verdict["level"] == level
+    found = aligned_brief(brief_of(meta), verdict, meta)
+    assert found is not None
+    assert (found["level"], found["verdict"]) == (level, label)
+    assert found["basis"] == "experiment"
+    assert found["reason"] == (
+        f"{VERDICT_LABELS[label]}。学習の評価で{verdict['title']}。"
+        f"{verdict['text']}"
+    )
+    head = "学習のときの評価 (学習に使っていない行): "
+    assert found["points"][0] == head + verdict["text"]
+    assert found["measures"][0] == {
+        "text": head + verdict["text"], "role": "basis"
+    }
+    assert found["next"] == nexts[level]
+    if better is not None:
+        assert (better in found["points"]) == (level == "good")
+    assert "better_point" not in found
+
+
+def test_diff_brief_lowers_on_measured_qini() -> None:
+    """
+    効果で学習の評価が緑でも, 渡した表を使って数え直した Qini 係数が 0 以下
+    なら, 結論を黄 (確認できない) に下げることを確かめる関数
+
+    Returns
+    ----------
+    None
+    """
+    worse = (
+        "学習の評価では良い結果でしたが、渡した表で数え直すと、でたらめに"
+        "配るより良くありません。"
+    )
+    meta, verdict = uplift_case(0.2)
+    assert verdict["level"] == "good"
+    for measured, level in ((-0.1, "unclear"), (0.0, "unclear"),
+                            (0.5, "good")):
+        changed = {**meta, "summary": {**meta["summary"], "measured": {
+            "qini": measured
+        }}}
+        found = aligned_brief(brief_of(changed), verdict, changed)
+        assert found is not None
+        assert found["level"] == level
+        if level == "unclear":
+            assert found["verdict"] == "unknown"
+            assert found["reason"] == f"{VERDICT_LABELS['unknown']}。{worse}"
+            assert found["points"][0] == worse
+            # 同じ中身の数え直しの箇条は, 先頭の 1 回だけ
+            assert not any(
+                "渡した表で数え直すと" in point
+                for point in found["points"][1:]
+            )
+            assert found["next"] == UPLIFT_RETRY
+            assert "title" not in found
+        else:
+            assert worse not in found["points"]
+    # 元の判定が黄と赤のときは, 数え直した値で色を変えない
+    for qini, level in ((0.0, "unclear"), (-0.1, "bad")):
+        meta, verdict = uplift_case(qini)
+        changed = {**meta, "summary": {**meta["summary"], "measured": {
+            "qini": -0.1
+        }}}
+        found = aligned_brief(brief_of(changed), verdict, changed)
+        assert found is not None and found["level"] == level
+
+
+@pytest.mark.parametrize("kind", ["uplift", "demand", "anomaly"])
+def test_diff_brief_without_experiment(kind: str) -> None:
+    """
+    元の実験の判定が無い (灰. 差の列を書く前の実験) 効果, 需要, 異常の
+    結果は, 要約の判定のままにすることを確かめる関数
+
+    Parameters
+    ----------
+    kind: str
+        結果の型
+
+    Returns
+    ----------
+    None
+    """
+    make, values, _, _ = FOLLOWED[kind]
+    meta, _ = make(values[1])
+    verdict = {"level": "unknown", "title": "判定できません", "text": None}
+    brief = brief_of(meta)
+    found = aligned_brief(brief, verdict, meta)
+    assert brief is not None and found is not None
+    assert found["verdict"] == brief["verdict"] == "unreliable"
+    assert "basis" not in found and "better_point" not in found
+
+
 def test_ranking_brief() -> None:
     """
     ランキングの結果の要約が, いつも確認できないと言い, 正解の反応の表で
