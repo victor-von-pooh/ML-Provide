@@ -65,6 +65,8 @@ export function OutputView({
   const target = description.target_info
   const procedure = description.procedure
   const pretrained = description.pretrained ?? []
+  // 重みのライセンスの欄 (WeightLicenses) が「情報: …」を出すときは, ここでは出さない (2 回並ぶため)
+  const hasLicenses = (description.licenses?.length ?? 0) > 0
   const sourced = pretrained.some((record) => record.place === 'source')
   return (
     <dl className="text-sm">
@@ -139,7 +141,9 @@ export function OutputView({
                   <span className={license.warn ? 'text-warning-text' : undefined}>
                     {license.text}
                   </span>
-                  {record.source && <span className="text-ink-3"> (情報: {record.source})</span>}
+                  {record.source && !hasLicenses && (
+                    <span className="text-ink-3"> (情報: {record.source})</span>
+                  )}
                 </li>
               )
             })}
