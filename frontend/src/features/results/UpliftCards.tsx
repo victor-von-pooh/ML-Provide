@@ -432,7 +432,7 @@ export function UpliftEvaluationsView({
 const INTERVAL_TEXTS: Record<QiniInterval['verdict'], string> = {
   good: '区間が 0 より上にあるので、でたらめに配るより良いと言える。',
   bad: '区間が 0 より下にあるので、でたらめに配るより悪いと言える。',
-  chance: '区間が 0 を含むので、でたらめに配る場合との差は偶然の範囲。',
+  chance: '区間が 0 を含むので、でたらめに配る場合との差は偶然の範囲に収まる。',
 }
 
 /** 渡した表の処置と結果で数え直した評価 */
@@ -461,12 +461,12 @@ function MeasuredView({
       </p>
       {interval && (
         <p className="mt-1">
-          {metricName('qini')}の {Math.round(interval.level * 100)} % 信頼区間 (ブートストラップ{' '}
-          {formatNumber(interval.draws)} 回){' '}
+          {metricName('qini')}の {Math.round(interval.level * 100)} % 信頼区間は{' '}
           <span className="tabular-nums">
             {interval.low.toFixed(3)} 〜 {interval.high.toFixed(3)}
-          </span>
-          。{INTERVAL_TEXTS[interval.verdict]}
+          </span>{' '}
+          (ブートストラップ {formatNumber(interval.draws)} 回
+          {interval.method === 'normal' && '、正規近似'})。{INTERVAL_TEXTS[interval.verdict]}
         </p>
       )}
       <p className="mt-1 text-xs text-ink-3">

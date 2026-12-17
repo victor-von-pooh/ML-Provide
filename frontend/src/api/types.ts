@@ -508,6 +508,8 @@ export interface QiniInterval {
   draws: number
   /** 乱数の種 */
   seed: number
+  /** percentile は選び直した値の 2.5 % 点と 97.5 % 点, normal は表の値 ∓ 1.96 × 選び直しの標準偏差 (古い結果は無い) */
+  method?: 'percentile' | 'normal'
   /** good は区間が 0 より上, bad は 0 より下, chance は 0 を含む */
   verdict: 'good' | 'bad' | 'chance'
 }

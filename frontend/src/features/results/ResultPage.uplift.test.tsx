@@ -118,6 +118,7 @@ const result = {
       level: 0.95,
       draws: 1000,
       seed: 0,
+      method: 'percentile',
       verdict: 'chance',
     },
   },
@@ -227,10 +228,9 @@ describe('効果の結果の画面', () => {
     expect(screen.getByRole('img', { name: /^検証用の Qini 曲線/ })).toBeInTheDocument()
     expect(screen.getByText('渡した表の処置と結果で数え直した評価')).toBeInTheDocument()
     // 数え直した Qini 係数の信頼区間と, 0 を含むときの偶然の範囲の文
-    expect(
-      screen.getByText(/Qini 係数の 95 % 信頼区間 \(ブートストラップ 1,000 回\)/),
-    ).toHaveTextContent(
-      '-0.120 〜 0.800。区間が 0 を含むので、でたらめに配る場合との差は偶然の範囲。',
+    expect(screen.getByText(/^Qini 係数の 95 % 信頼区間は/)).toHaveTextContent(
+      'Qini 係数の 95 % 信頼区間は -0.120 〜 0.800 (ブートストラップ 1,000 回)。' +
+        '区間が 0 を含むので、でたらめに配る場合との差は偶然の範囲に収まる。',
     )
 
     const top = screen.getByRole('table', { name: /^効果の上位の行/ })

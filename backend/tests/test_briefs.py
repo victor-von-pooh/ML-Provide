@@ -1327,7 +1327,8 @@ def with_interval(
         "summary": {**meta["summary"], "measured": {"qini": qini}},
         "uplift": {"measured_interval": {
             "low": qini - 0.1, "high": qini + 0.1, "level": 0.95,
-            "draws": 1000, "seed": 0, "verdict": verdict,
+            "draws": 1000, "seed": 0, "method": "percentile",
+            "verdict": verdict,
         }},
     }
 

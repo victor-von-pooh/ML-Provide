@@ -13,12 +13,16 @@ import numpy as np
 import pandas as pd
 from ml_inference.uplift import OK, binary_values, frame_name, tie_order
 
-# 選び直す回数の上限と下限, 信頼区間の水準, 乱数の種 (同じ表なら同じ信頼区間になる
-# ように固定). 回数は行の数 × 回数が CELLS を超えない数にする (10 万行で
-# 2 秒ほど. 推論のたびに数えるため)
+# 選び直す回数, 信頼区間の水準, 乱数の種 (同じ表なら同じ信頼区間になるように
+# 固定). 推論のたびに数えるので, 回数は行の数 × 回数が CELLS を超えない数に
+# する. MIN_DRAWS 回を選び直せない大きい表は, 回数を減らして選び直しの標準
+# 偏差から正規近似の区間にする (NORMAL_DRAWS 回より減らさない)
 DRAWS = 1000
 MIN_DRAWS = 200
+NORMAL_DRAWS = 50
 CELLS = 20_000_000
+# 正規近似の区間の幅 (標準偏差の何倍か. 95 % の両側)
+NORMAL_Z = 1.959963984540054
 LEVEL = 0.95
 SEED = 0
 # 一度に選び直す行の数の上限 (行の数 × 回数の配列の大きさを抑えるため)
@@ -153,7 +157,7 @@ def resampled_qini(
 
 def qini_interval(
     scores: np.ndarray, treatment: np.ndarray, outcome: np.ndarray,
-    draws: Optional[int] = None, seed: int = SEED
+    seed: int = SEED
 ) -> dict[str, Any]:
     """
     Qini 係数の信頼区間をブートストラップで求める関数
@@ -166,26 +170,29 @@ def qini_interval(
         処置の群なら 1, 対照の群なら 0
     outcome: np.ndarray
         結果 (0 と 1 か額)
-    draws: Optional[int] = None
-        選び直す回数 (省くと行の数から決める. 1000 回まで, 200 回から)
     seed: int = SEED
         乱数の種
 
     Returns
     ----------
     interval: dict[str, Any]
-        low と high (選び直した Qini 係数の 2.5 % 点と 97.5 % 点), level
-        (信頼区間の水準), draws (選び直した回数), seed (乱数の種), verdict (信頼区間が
-        全て 0 より上なら good, 全て 0 より下なら bad, 0 を含めば chance)
+        low と high (区間の両端), level (区間の水準), draws (選び直した
+        回数), seed (乱数の種), method (区間の求め方), verdict (区間が全て
+        0 より上なら good, 全て 0 より下なら bad, 0 を含めば chance).
+        method は, 選び直した Qini 係数の 2.5 % 点と 97.5 % 点なら
+        percentile, 表の Qini 係数 ∓ 1.96 × 選び直しの標準偏差なら normal
     """
     scores = np.asarray(scores, dtype=np.float64)
     treatment = np.asarray(treatment, dtype=np.float64)
     outcome = np.asarray(outcome, dtype=np.float64)
     rows = len(scores)
-    if draws is None:
-        draws = max(MIN_DRAWS, min(DRAWS, CELLS // max(rows, 1)))
+    draws = min(DRAWS, CELLS // max(rows, 1))
+    method = "percentile"
+    if draws < MIN_DRAWS:
+        draws = max(NORMAL_DRAWS, draws)
+        method = "normal"
     rng = np.random.default_rng(seed)
-    # 選び直しは行の位置を重複を許して選ぶ. 一度に選ぶ数は配列の大きさで
+    # 選び直しでは, 行の位置を重複ありで選ぶ. 一度に選ぶ数は配列の大きさで
     # 区切る
     step = max(1, CHUNK_CELLS // max(rows, 1))
     found: list[np.ndarray] = []
@@ -196,14 +203,23 @@ def qini_interval(
         found.append(resampled_qini(scores, treatment, outcome, picked))
         done += size
     coefficients = np.concatenate(found)
-    tail = (1 - LEVEL) / 2
-    low, high = (float(value) for value in np.quantile(
-        coefficients, [tail, 1 - tail]
-    ))
+    if method == "percentile":
+        tail = (1 - LEVEL) / 2
+        low, high = (float(value) for value in np.quantile(
+            coefficients, [tail, 1 - tail]
+        ))
+    else:
+        # 行が多いと Qini 係数の分布は正規に近いので, 表の値 ∓ 1.96 × 標準
+        # 偏差
+        center = float(resampled_qini(
+            scores, treatment, outcome, np.arange(rows)[None, :]
+        )[0])
+        spread = NORMAL_Z * float(np.std(coefficients, ddof=1))
+        low, high = center - spread, center + spread
     verdict = "good" if low > 0 else "bad" if high < 0 else "chance"
     interval = {
         "low": low, "high": high, "level": LEVEL, "draws": int(draws),
-        "seed": int(seed), "verdict": verdict,
+        "seed": int(seed), "method": method, "verdict": verdict,
     }
 
     return interval

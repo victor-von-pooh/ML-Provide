@@ -2502,7 +2502,7 @@ def uplift_meta(
         "outcome": str(found["outcome"]),
         "k": float(found["k"]),
         "learner": str(found["learner"]),
-        # (渡した表の Qini 係数が偶然の範囲かを結論の判定で読むため)
+        # 渡した表の Qini 係数が偶然の範囲かを, 結論の判定で読むために残す
         "measured_interval": measured_interval(bundle, frame, summary),
     }
 

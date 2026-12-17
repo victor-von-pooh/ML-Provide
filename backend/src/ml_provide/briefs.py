@@ -544,7 +544,7 @@ def uplift_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
             "渡した表で数え直すと、でたらめに配る場合との差は偶然の範囲でした"
         )
     elif counted is not None:
-        # (数え直しの良し悪しは信頼区間か符号の判定から)
+        # (数え直しの良し悪しは, 信頼区間か符号の判定で決まる)
         better = 1.0 if counted == "good" else 0.0
         if test is None:
             parts.append(

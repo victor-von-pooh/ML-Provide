@@ -1,6 +1,8 @@
 import numpy as np
+import pytest
 from ml_inference.uplift import qini_coefficient
 
+from ml_provide import qini_tests
 from ml_provide.qini_tests import qini_interval, resampled_qini
 
 
@@ -74,6 +76,7 @@ def test_qini_interval_verdicts() -> None:
     found = qini_interval(scores, treatment, outcome)
     assert found["verdict"] == "good" and found["low"] > 0
     assert (found["level"], found["draws"], found["seed"]) == (0.95, 1000, 0)
+    assert found["method"] == "percentile"
     assert found == qini_interval(scores, treatment, outcome)
     # 効かない記録 (処置で何も変わらない) は, どの種でも good にならない
     for seed in range(5):
@@ -88,8 +91,8 @@ def test_qini_interval_verdicts() -> None:
 
 def test_qini_interval_draws_by_rows() -> None:
     """
-    選び直す回数を行の数から決め, 大きい表では回数を減らすことを確かめる
-    関数
+    選び直す回数を行の数から決め, 行の数 × 回数が上限を超えない回数に
+    減らすことを確かめる関数
 
     Returns
     ----------
@@ -97,4 +100,41 @@ def test_qini_interval_draws_by_rows() -> None:
     """
     scores, treatment, outcome = trial(100_000, 0.3, 0)
     found = qini_interval(scores, treatment, outcome)
-    assert found["draws"] == 200 and found["verdict"] == "good"
+    assert (found["draws"], found["method"]) == (200, "percentile")
+    assert found["verdict"] == "good"
+
+
+def test_qini_interval_normal_for_large_tables(
+    monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    200 回を選び直せない大きい表では, 回数を減らして正規近似の区間にし,
+    判定は percentile の区間と同じ向きになることを確かめる関数
+
+    Parameters
+    ----------
+    monkeypatch: pytest.MonkeyPatch
+        行の数 × 回数の上限を小さくして, 小さい表を大きい表として扱う
+
+    Returns
+    ----------
+    None
+    """
+    scores, treatment, outcome = trial(2000, 0.3, 0)
+    wide = qini_interval(scores, treatment, outcome)
+    # 2000 行 × 200 回が上限を超えるので, 60 回の正規近似
+    monkeypatch.setattr(qini_tests, "CELLS", 2000 * 60)
+    found = qini_interval(scores, treatment, outcome)
+    assert (found["draws"], found["method"]) == (60, "normal")
+    center = qini_coefficient(scores, treatment, outcome)
+    assert np.isclose((found["low"] + found["high"]) / 2, center)
+    assert found["verdict"] == wide["verdict"] == "good"
+    # 上限がもっと小さくても, 50 回より減らさない
+    monkeypatch.setattr(qini_tests, "CELLS", 2000)
+    found = qini_interval(scores, treatment, outcome)
+    assert (found["draws"], found["method"]) == (50, "normal")
+    # 効かない記録は, 正規近似でも good にならない
+    for seed in range(5):
+        scores, treatment, outcome = trial(2000, 0.0, seed)
+        found = qini_interval(scores, treatment, outcome)
+        assert found["verdict"] != "good"

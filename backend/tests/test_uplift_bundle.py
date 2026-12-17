@@ -303,6 +303,7 @@ def test_uplift_measured(client: TestClient, uplift_files: Path) -> None:
     assert interval["low"] <= interval["high"]
     assert interval["verdict"] in ("good", "chance", "bad")
     assert interval["level"] == 0.95 and interval["draws"] == 1000
+    assert interval["method"] == "percentile"
 
 
 def test_uplift_refusals(client: TestClient, uplift_files: Path) -> None:
