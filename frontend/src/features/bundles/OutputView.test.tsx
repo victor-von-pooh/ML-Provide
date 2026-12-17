@@ -3,6 +3,7 @@ import { render, screen } from '@testing-library/react'
 import type { ArtifactPreview, Description } from '../../api/types'
 import { ArtifactBody } from '../results/ArtifactCard'
 import { OutputNotices, OutputView } from './OutputView'
+import { WeightLicenses } from './WeightLicenses'
 
 const base: Description = {
   path: '/b',
@@ -61,6 +62,48 @@ describe('列の出力でない推論パッケージの画面', () => {
     )
     expect(screen.getByText(/再配布できない/)).toBeInTheDocument()
     expect(screen.getByText(/推論のときに読み/)).toBeInTheDocument()
+  })
+
+  it('重みのライセンスの欄が情報を出すときは、学習済みの重みの欄に同じ情報を出さない', () => {
+    const pretrained = [
+      {
+        node: 'backbone',
+        hub_id: 'org/model',
+        pinned_revision: 'abc',
+        license: 'other',
+        redistributable: false,
+        place: 'bundle',
+        source: '読み取り不可',
+      },
+    ]
+    const entry = {
+      node: 'backbone',
+      name: 'org/model',
+      trained: true,
+      license: 'other',
+      status: 'unknown',
+      status_name: '商用で使えるか分からない',
+      unknown_reason: null,
+      reason: null,
+      steps: null,
+      basis: 'source',
+      url: null,
+      source: '読み取り不可',
+      attribution: null,
+      credit: null,
+    }
+    // 画面の全体では, 欄の側が 1 回だけ出す
+    const { container } = render(
+      <>
+        <WeightLicenses licenses={[entry]} />
+        <OutputView description={{ ...base, pretrained, licenses: [entry] }} modelLoaded={false} />
+      </>,
+    )
+    expect(container.textContent?.match(/情報: 読み取り不可/g)).toHaveLength(1)
+    container.remove()
+    // ライセンスの欄が無い前のキャッシュは、この欄に出す
+    render(<OutputView description={{ ...base, pretrained }} modelLoaded={false} />)
+    expect(screen.getAllByText(/情報: 読み取り不可/)).toHaveLength(1)
   })
 
   it('表の出力の推論パッケージは列の名前と型、種類の数を出し、作った表を CSV で書き出せると書く', () => {
