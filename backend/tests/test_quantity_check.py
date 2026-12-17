@@ -135,6 +135,42 @@ def test_quantile_answer(tmp_path: Path) -> None:
     assert quantile_answer(tmp_path) is None
 
 
+@pytest.mark.parametrize(
+    ("exact", "expected"),
+    [(12345.6, 12345.6), (None, 12350.0), ("12345.6", 12350.0),
+     (True, 12350.0), (float("nan"), 12350.0)],
+)
+def test_quantile_answer_exact(
+    tmp_path: Path, exact: Any, expected: float
+) -> None:
+    """
+    相手の行に trivial_answer の数があれば, 名前の中の 4 桁の値でなく
+    その値を答える値にすることを確かめる関数 (数でない値と, 列の無い
+    前の実験は名前の値)
+
+    Parameters
+    ----------
+    tmp_path: Path
+        pytest が用意する一時ディレクトリ
+    exact: Any
+        行の trivial_answer (None は列を書かない)
+    expected: float
+        読むはずの答える値
+
+    Returns
+    ----------
+    None
+    """
+    name = "常に学習用データの 75% 分位点 (1.235e+04) を答える場合"
+    row: dict[str, Any] = {"rows": 10, "value": 1.0, "trivial_name": name,
+                           "trivial_value": 2.0, "better": "lower"}
+    if exact is not None:
+        row["trivial_answer"] = exact
+    write_evaluation(tmp_path, "decision_test", [row], "test")
+    found = quantile_answer(tmp_path)
+    assert found == {"name": name, "percent": 75, "answer": expected}
+
+
 def test_quantity_check_counts_losses() -> None:
     """
     量を決める型の結果を, 置いた量の損で比べることを確かめる関数
