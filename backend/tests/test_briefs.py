@@ -1018,7 +1018,7 @@ def test_search_brief_follows_experiment(
         "unclear": "並べた写真を見て、似ているかを確認してください。",
         "bad": (
             "写真の種類の付け方を見直すか、埋め込みを作る既製のモデルを"
-            "変えて索引を作り直してください。"
+            "変えて、索引を作り直してください。"
         ),
     }
     if level in nexts:
@@ -1039,6 +1039,18 @@ def test_search_brief_without_experiment() -> None:
     assert found is not None
     assert (found["level"], found["verdict"]) == ("good", "reliable")
     assert "basis" not in found and "better_point" not in found
+    # 要約が当てにならないときも, 学び直す文でなく検索の雛形で変えられる所
+    summary = SEARCH["summary"]
+    tied = {**SEARCH, "summary": {**summary, "evaluation": {
+        **summary["evaluation"], "recall_at_k": 0.5
+    }}}
+    found = aligned_brief(brief_of(tied), verdict, tied)
+    assert found is not None
+    assert found["verdict"] == "unreliable"
+    assert found["next"] == (
+        "写真の種類の付け方を見直すか、埋め込みを作る既製のモデルを変えて、"
+        "索引を作り直してください。"
+    )
 
 
 def test_ranking_brief() -> None:
