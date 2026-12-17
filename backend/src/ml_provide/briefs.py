@@ -105,12 +105,18 @@ UPLIFT_RETRY_NEXT = (
     "配る前に少数の人で試験をして効果を確認するか、効果の見える列を"
     "足して学び直してください。"
 )
+# 効果の学習の評価は良いが, 渡した表で数え直した Qini 係数が 0 以下のときの
+# 理由 (結論を黄に下げ, 箇条の先頭にも置く)
+UPLIFT_MEASURED_WORSE = (
+    "学習の評価では良い結果でしたが、渡した表で数え直すと、でたらめに配るより"
+    "良くありません。"
+)
 # 需要と異常の結果の, 当てになるときの次にすること
 DEMAND_NEXT = "発注する前に、新しい期間でも損が小さいか確認してください。"
 ANOMALY_NEXT = (
     "人が確認した記録と見比べて、回したものが本当に異常かを調べてください。"
 )
-# 需要と異常の結果の, 比べる相手を上回ったことの箇条 (結論が緑でなければ
+# 需要と異常の結果の, 比べる相手より良かったことの箇条 (結論が緑でなければ
 # 外す)
 DEMAND_BETTER = "前の期間と同じ数より、損が小さいです。"
 ANOMALY_BETTER = "でたらめに選ぶより、異常を上に並べられます。"
@@ -689,7 +695,8 @@ def demand_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
         ],
         **heads,
     }
-    # 結論が緑でないときに aligned_brief が外す, 下回ったことの箇条
+    # 結論が緑でないときに aligned_brief が外す, 比べる相手より良かった
+    # ことの箇条
     if reliable:
         brief["better_point"] = DEMAND_BETTER
 
@@ -3480,12 +3487,13 @@ def followed_rule(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
     kind = meta.get("kind")
     rule: Optional[dict[str, Any]]
     if isinstance(meta.get("search"), dict):
-        # 検索の雛形は学習しないので, 学び直す文は出さない
+        # 学習しない検索の雛形の, 学び直す文を出さない扱い
         rule = {"use": SEARCH_USE, "good": SEARCH_NEXT,
                 "unclear": SEARCH_NEXT, "bad": SEARCH_RETRY_NEXT}
     elif kind == "uplift":
+        # 効果は当てになるとき以外も, 試験と効果の見える列を勧める文
         rule = {"use": None, "good": UPLIFT_NEXT,
-                "unclear": UNCLEAR_NEXT, "bad": UPLIFT_RETRY_NEXT}
+                "unclear": UPLIFT_RETRY_NEXT, "bad": UPLIFT_RETRY_NEXT}
     elif kind == "demand":
         rule = {"use": None, "good": DEMAND_NEXT,
                 "unclear": UNCLEAR_NEXT, "bad": RETRAIN_NEXT}
@@ -3508,8 +3516,9 @@ def followed_brief(
 
     元の実験の判定は, 要約と同じ評価を比べる相手との差の表として読んだ
     もの (検索は Recall@K と NDCG@K の悪い方, 効果は Qini 係数, 需要は
-    発注の数の損, 異常は Precision@K). 渡した表で数え直した Qini 係数には
-    検定の数が無いので, 結論を下げずに箇条に残す
+    発注の数の損, 異常は Precision@K). 効果で渡した表を使って数え直した
+    Qini 係数が 0 以下なら, 緑の結論を黄に下げる (どちらの値にも検定が
+    無く, 渡した表は結論を使う場面に近いため)
 
     Parameters
     ----------
@@ -3540,6 +3549,19 @@ def followed_brief(
     found = experiment_brief(brief, verdict, meta, use=rule["use"])
     # 型ごとの次にすること (学習しない検索で学び直す文を出さないため)
     found["next"] = rule[level]
+    # 効果の緑で, 渡した表で数え直した Qini 係数が 0 以下のときの黄への
+    # 引き下げ (緑の側も差の符号だけで決め, 検定が無いため)
+    measured = qini_of(mapping(meta.get("summary")).get("measured"))
+    if meta.get("kind") == "uplift" and level == "good" and (
+        measured is not None and measured <= 0
+    ):
+        found = {
+            **{key: value for key, value in found.items() if key != "title"},
+            "verdict": "unknown", "level": "unclear",
+            "reason": f"{VERDICT_LABELS['unknown']}。{UPLIFT_MEASURED_WORSE}",
+            "next": UPLIFT_RETRY_NEXT,
+            "points": [UPLIFT_MEASURED_WORSE, *(found.get("points") or [])],
+        }
 
     return found
 

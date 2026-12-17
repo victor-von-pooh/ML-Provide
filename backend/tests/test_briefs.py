@@ -1174,16 +1174,19 @@ def anomaly_case(found: float) -> tuple[dict[str, Any], dict[str, Any]]:
     return meta, verdict
 
 
+# 効果の結果の, 当てになるとき以外の次にすること
+UPLIFT_RETRY = (
+    "配る前に少数の人で試験をして効果を確認するか、効果の見える列を"
+    "足して学び直してください。"
+)
+
 # 型ごとの結果の作り方, 緑, 黄, 赤になる値, 判定の色ごとの次にすること,
 # 結論が緑でないときに外す箇条
 FOLLOWED: dict[str, Any] = {
     "uplift": (uplift_case, (0.2, 0.0, -0.1), {
         "good": "配る前に少数の人で試験をして、実際の効果を確認してください。",
-        "unclear": UNCLEAR_NEXT,
-        "bad": (
-            "配る前に少数の人で試験をして効果を確認するか、効果の見える列を"
-            "足して学び直してください。"
-        ),
+        "unclear": UPLIFT_RETRY,
+        "bad": UPLIFT_RETRY,
     }, None),
     "demand": (demand_case, (120.0, 180.0, 200.0), {
         "good": "発注する前に、新しい期間でも損が小さいか確認してください。",
@@ -1252,26 +1255,45 @@ def test_diff_brief_follows_experiment(
     assert "better_point" not in found
 
 
-def test_diff_brief_keeps_measured_point() -> None:
+def test_diff_brief_lowers_on_measured_qini() -> None:
     """
-    渡した表で数え直した Qini 係数が 0 以下でも, 検定の数が無いので
-    結論を下げず, 箇条に残すことを確かめる関数
+    効果で学習の評価が緑でも, 渡した表を使って数え直した Qini 係数が 0 以下
+    なら, 結論を黄 (確認できない) に下げることを確かめる関数
 
     Returns
     ----------
     None
     """
-    meta, verdict = uplift_case(0.2)
-    meta = {**meta, "summary": {**meta["summary"], "measured": {
-        "qini": -0.1
-    }}}
-    found = aligned_brief(brief_of(meta), verdict, meta)
-    assert found is not None
-    assert (found["level"], found["verdict"]) == ("good", "reliable")
-    assert (
-        "渡した表で数え直すと、でたらめに配るより良くありません。"
-        in found["points"]
+    worse = (
+        "学習の評価では良い結果でしたが、渡した表で数え直すと、でたらめに"
+        "配るより良くありません。"
     )
+    meta, verdict = uplift_case(0.2)
+    assert verdict["level"] == "good"
+    for measured, level in ((-0.1, "unclear"), (0.0, "unclear"),
+                            (0.5, "good")):
+        changed = {**meta, "summary": {**meta["summary"], "measured": {
+            "qini": measured
+        }}}
+        found = aligned_brief(brief_of(changed), verdict, changed)
+        assert found is not None
+        assert found["level"] == level
+        if level == "unclear":
+            assert found["verdict"] == "unknown"
+            assert found["reason"] == f"{VERDICT_LABELS['unknown']}。{worse}"
+            assert found["points"][0] == worse
+            assert found["next"] == UPLIFT_RETRY
+            assert "title" not in found
+        else:
+            assert worse not in found["points"]
+    # 元の判定が黄と赤のときは, 数え直した値で色を変えない
+    for qini, level in ((0.0, "unclear"), (-0.1, "bad")):
+        meta, verdict = uplift_case(qini)
+        changed = {**meta, "summary": {**meta["summary"], "measured": {
+            "qini": -0.1
+        }}}
+        found = aligned_brief(brief_of(changed), verdict, changed)
+        assert found is not None and found["level"] == level
 
 
 @pytest.mark.parametrize("kind", ["uplift", "demand", "anomaly"])
