@@ -138,15 +138,15 @@ def test_quantile_answer(tmp_path: Path) -> None:
 @pytest.mark.parametrize(
     ("exact", "expected"),
     [(12345.6, 12345.6), (None, 12350.0), ("12345.6", 12350.0),
-     (True, 12350.0), (float("nan"), 12350.0)],
+     (True, 12350.0), (float("nan"), 12350.0), (float("inf"), 12350.0)],
 )
 def test_quantile_answer_exact(
     tmp_path: Path, exact: Any, expected: float
 ) -> None:
     """
     相手の行に trivial_answer の数があれば, 名前の中の 4 桁の値でなく
-    その値を答える値にすることを確かめる関数 (数でない値と, 列の無い
-    前の実験は名前の値)
+    その値を答える値にすることを確かめる関数 (有限の数でない値と, 列の
+    無い前の実験は名前の値)
 
     Parameters
     ----------

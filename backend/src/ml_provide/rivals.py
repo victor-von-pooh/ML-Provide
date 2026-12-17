@@ -209,7 +209,7 @@ def quantile_answer(run: Path) -> Optional[dict[str, Any]]:
     ----------
     found: Optional[dict[str, Any]]
         name (表の名前のまま), percent (分位点の水準の %), answer (答える
-        値. 行の trivial_answer が数ならその値, 無ければ名前の中の値).
+        値. 行の trivial_answer が有限の数ならその値, 違えば名前の中の値).
         テスト用 (無ければ検証用) の表に相手の行が無いか, 表が無いか
         読めなければ None
     """
@@ -246,7 +246,8 @@ def exact_answer(value: Any, written: str) -> Optional[float]:
     学習用の分位点を常に答える相手の, 答える値を決める関数
 
     損の差の表の行の trivial_answer (ML-Quest が丸めずに書く数) を先に
-    使い, それが無い前の実験だけ名前の中の値 (有効数字 4 桁) を使う
+    使う. それが有限の数でないとき (列の無い前の実験, 文字, 真偽, nan,
+    inf) は名前の中の値 (有効数字 4 桁) を使う
 
     Parameters
     ----------
@@ -265,7 +266,7 @@ def exact_answer(value: Any, written: str) -> Optional[float]:
         exact = float(value)
         if math.isfinite(exact):
             return exact
-    # 名前の中の値 (trivial_answer の無い前の実験)
+    # 名前の中の値 (trivial_answer が有限の数でないとき)
     try:
         answer = float(written)
     except ValueError:
