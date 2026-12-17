@@ -309,7 +309,7 @@ def test_ready_bundle_flow(tmp_path: Path, client: TestClient) -> None:
     ----------
     None
     """
-    # 作って登録 (重みは写さず, ライセンスの警告とハッシュ値を持つ)
+    # 作って登録 (重みはコピーせず, ライセンスの警告とハッシュ値を持つ)
     response = create_ready(client)
     assert response.status_code == 201, response.text
     view = response.json()
@@ -1020,7 +1020,7 @@ def test_ready_group_result(tmp_path: Path, client: TestClient) -> None:
     assert summary["far"]["rows"] == 0
     assert [row["rows"] for row in summary["far"]["groups"]] == [0, 0]
     # 遠い行が無い分岐は, 上の遠い行の数 (0) と群ごとの数で確かめた. 文は ML-Inference が
-    # 返すので写さず, その分岐の文が出ていることを確かめる
+    # 返すのでコピーせず, その分岐の文が出ていることを確かめる
     assert result["sentences"][2]
     assert result["grouping"]["far"]["quantile"] == 0.99
     rows = client.get(
@@ -1061,7 +1061,7 @@ def test_ready_group_result(tmp_path: Path, client: TestClient) -> None:
         f"/api/results/{result['id']}/rows", params={"status": "skipped"}
     ).json()["rows"]
     assert [row["path"] for row in rows] == ["d_broken.png"]
-    # 読めない理由の文は ML-Inference が返すので写さず, 理由があることを確かめる
+    # 読めない理由の文は ML-Inference が返すのでコピーせず, 理由があることを確かめる
     assert rows[0]["reason"]
 
     # 読み直した結果の結論は推論の直後と同じ

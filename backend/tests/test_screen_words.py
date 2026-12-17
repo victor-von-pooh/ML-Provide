@@ -2,10 +2,10 @@
 画面に出る文に, 使わない語と関数の名前が入っていないことを確認するテスト
 
 使わない語の表は同じフォルダの screen_words.json で, ML-Studio の
-parts/screen-words.json の写し. 写しを直さず, 語を足すときは ML-Studio の
-正を直してから写す. 画面に出る文は, backend の文字列 (docstring とコメントを
+parts/screen-words.json のコピー. コピーを直さず, 語を足すときは ML-Studio の
+正を直してからコピーする. 画面に出る文は, backend の文字列 (docstring とコメントを
 除く) と, README と GUIDE. frontend の文字列は frontend/src/screenWords.test.ts
-が見る (同じ表の写しを読む)
+が見る (同じ表のコピーを読む)
 """
 
 import ast

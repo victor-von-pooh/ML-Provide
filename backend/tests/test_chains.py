@@ -361,7 +361,7 @@ def test_chain_choices(
     assert chained["weather"] not in [c["id"] for c in umbrella["choices"]]
     assert [c["id"] for c in weather["choices"]] == [chained["weather"]]
 
-    # どの段のプロジェクトのものでもない推論パッケージ (他の場所に写して
+    # どの段のプロジェクトのものでもない推論パッケージ (他の場所にコピーして
     # 登録したもの) は, どちらの段にも「ほかの推論パッケージ」として並べる
     made = client.get("/api/bundles").json()
     place = next(e["path"] for e in made if e["id"] == chained["weather"])
@@ -1399,7 +1399,7 @@ def test_chain_terms(
 
 def saved_verdict(tmp_path: Path, result_id: str) -> Any:
     """
-    結果の result.yaml に写した結論の判定 (chain_verdict) を読む関数
+    結果の result.yaml に残した結論の判定のコピー (chain_verdict) を読む関数
 
     Parameters
     ----------
@@ -1521,7 +1521,7 @@ def test_chain_answer_check(
     assert "要る" not in view["brief"]["reason"]
     assert view["check"] is not None
 
-    # result.yaml に残した結論の判定の写し (学習・評価の段階が読む)
+    # result.yaml に残した結論の判定のコピー (学習・評価の段階が読む)
     stored = saved_verdict(tmp_path, view["id"])
     assert stored == {
         "level": view["brief"]["level"], "verdict": "unknown",
@@ -1532,7 +1532,7 @@ def test_chain_answer_check(
         ),
         "reason": view["brief"]["reason"],
     }
-    # (画面と API が読まない写し)
+    # (画面と API が読まないコピー)
     assert "chain_verdict" not in view
 
     # 要約の決めたことは最後の段のクラスの内訳でなく, 結果の画面の結論と
@@ -1593,11 +1593,11 @@ def test_chain_answer_check(
     assert again.json()["brief"]["decided"] == (
         f"{counts['rows']} 日のうち 0 日に傘を持っていく。"
     )
-    # 決め直した後の写しも, 数え直した判定
+    # 決め直した後のコピーも, 数え直した判定
     assert saved_verdict(tmp_path, view["id"])["reason"] == (
         again.json()["brief"]["reason"]
     )
-    # 写しの無い前の結果の読み込みと, 結論の決め方の出し直しでの写し
+    # コピーの無い前の結果の読み込みと, 結論の決め方の出し直しでのコピー
     place = tmp_path / "home" / "results" / view["id"]
     meta = yaml.safe_load((place / "result.yaml").read_text(encoding="utf-8"))
     meta.pop("chain_verdict")
@@ -1826,7 +1826,7 @@ def test_chain_future_rows(
 
 def test_newest_basis_refuses(monkeypatch: pytest.MonkeyPatch) -> None:
     """
-    写した値を読みうる段があれば, 先の行を足さないことを確かめる関数
+    コピーした値を読みうる段があれば, 先の行を足さないことを確かめる関数
     (段をつないだ推論と推論パッケージ 1 つの推論で同じ判定)
 
     Parameters

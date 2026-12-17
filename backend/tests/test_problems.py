@@ -127,7 +127,7 @@ def project_bundle(
 ) -> tuple[Path, dict[str, Any]]:
     """
     骨組みのプロジェクトのように, 問題の設定を持つディレクトリの実験の
-    中に推論パッケージを写して登録する関数
+    中に推論パッケージをコピーして登録する関数
 
     Parameters
     ----------
@@ -136,7 +136,7 @@ def project_bundle(
     tmp_path: Path
         一時ディレクトリ
     source: str
-        写す推論パッケージの場所
+        コピーする推論パッケージの場所
 
     Returns
     ----------
@@ -301,7 +301,7 @@ def test_guard_from_problem(
     )
     refused = client.post(replay_url)
     assert refused.status_code == 400
-    # エラーメッセージは ML-Inference が返すので写さず, エラーがあることを
+    # エラーメッセージは ML-Inference が返すのでコピーせず, エラーがあることを
     # 確かめる
     assert refused.json()["detail"]
 
@@ -716,7 +716,7 @@ def test_other_role(client: TestClient, tmp_path: Path) -> None:
 
 def test_origin_hint(client: TestClient, tmp_path: Path) -> None:
     """
-    実験に写した問題の設定が元の場所を持てば元を候補にし, 元が無ければ
+    実験にコピーした問題の設定が元の場所を持てば元を候補にし, 元が無ければ
     コピーを文付きで候補にすることを確かめる関数
 
     Parameters
@@ -1211,7 +1211,7 @@ def test_batch_scope(client: TestClient, tmp_path: Path) -> None:
     ----------
     None
     """
-    # 解約の見本の推論パッケージを, 引き止めの問題の設定を持つプロジェクトに写してつなぐ
+    # 解約の見本の推論パッケージを, 引き止めの問題の設定を持つプロジェクトにコピーしてつなぐ
     added = client.post("/api/samples").json()
     churn = next(b for b in added if "解約" in b["name"])
     project = tmp_path / "churn"

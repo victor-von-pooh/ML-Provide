@@ -849,7 +849,7 @@ export interface ReadyLicense {
 
 /**
  * 推論パッケージが使う既製の重みのライセンス (ML-Inference の weight_licenses に分類の名前を足したもの).
- * 理由の文と確認の手順は ML-ModelControl が持ち, 画面は書き写さずに出す
+ * 理由の文と確認の手順は ML-ModelControl が持ち, 画面はコピーせずに出す
  */
 export interface WeightLicense {
   /** ノードの名前 (既製のモデルの推論パッケージは null) */
@@ -1033,7 +1033,7 @@ export interface PretrainedRecord {
   status?: string | null
   redistributable?: boolean | null
   source?: string | null
-  /** bundle (推論パッケージの重みに写した) か source (出どころから読む) */
+  /** bundle (推論パッケージの重みにコピーした) か source (出どころから読む) */
   place: 'bundle' | 'source' | string
   sha256?: string | null
   keys?: number | null
@@ -1074,7 +1074,7 @@ export interface Bundle {
   path: string
   managed: boolean
   added_at: string
-  /** 学習の実験の中から保存場所に写した推論パッケージの, 写した元 */
+  /** 学習の実験の中から保存場所にコピーした推論パッケージの, コピー元 */
   copied_from?: string
   /** 見本の推論パッケージの, 推論を試す新しいデータ */
   sample_input?: string
@@ -1093,7 +1093,7 @@ export interface Bundle {
   accepts_photo?: boolean
   /** つないだ問題が保存場所の <識別子>/problem.yaml なら識別子 (一覧だけ. ML-Studio で選んだ問題で絞る) */
   problem_id?: string | null
-  /** 出どころ (登録の場所か写した元) を出力先に持つプロジェクトを記録した問題の識別子 (一覧だけ) */
+  /** 出どころ (登録の場所かコピー元) を出力先に持つプロジェクトを記録した問題の識別子 (一覧だけ) */
   problem_ids?: string[]
   /** 作るときに渡した問題をつなげなかった理由 (つないだか, 渡していなければ null か無し) */
   problem_note?: string | null
@@ -1716,7 +1716,7 @@ export interface Remeasure {
   before: { coverage?: Record<'80' | '90', number>; ece?: number }
   sentences: string[]
   written: boolean
-  /** 学習の実験の中の推論パッケージを反映するために写した場所 (写さなければ null) */
+  /** 学習の実験の中の推論パッケージを反映するためにコピーした場所 (コピーしなければ null) */
   copied_to: string | null
 }
 

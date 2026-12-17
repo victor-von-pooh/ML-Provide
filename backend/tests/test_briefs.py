@@ -1392,7 +1392,7 @@ def test_trimmed_points_keeps_key_points() -> None:
 
 def test_chain_verdict_only_for_chain() -> None:
     """
-    結論の判定の写しは, 段をつないだ結果だけに作ることを確かめる関数
+    結論の判定のコピーは, 段をつないだ結果だけに作ることを確かめる関数
 
     Returns
     ----------

@@ -195,7 +195,7 @@ def stamp(path: str) -> Marks:
     Returns
     ----------
     marks: Marks
-        policy.json, 重み, 写したモデルの定義の (更新時刻, 大きさ). 無い
+        policy.json, 重み, コピーしたモデルの定義の (更新時刻, 大きさ). 無い
         ファイルは None
     """
     # 学習し直して書き出し直した方策パッケージを読み直すための目印. 重みと定義の

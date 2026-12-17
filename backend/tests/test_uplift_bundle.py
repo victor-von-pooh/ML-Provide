@@ -419,7 +419,7 @@ def single_files(tmp_path_factory: pytest.TempPathFactory) -> Path:
 def test_s_learner_bundle(client: TestClient, single_files: Path) -> None:
     """
     S-learner の効果の推論パッケージ (バージョン 18) を登録して推論し, 効果の上位から配る
-    結論と, 結果に写す効果の決め方を確かめる関数
+    結論と, 結果にコピーする効果の決め方を確かめる関数
 
     Parameters
     ----------

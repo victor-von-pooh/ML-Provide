@@ -184,7 +184,7 @@ def trained_of(info: Any) -> dict[str, Any]:
     else:
         target = None
 
-    # 読み方 (読み方を記録していない説明は None. 後で書き換えないように写す)
+    # 読み方 (読み方を記録していない説明は None. 後で書き換えないようにコピーする)
     options = source.get("options")
     reading = {
         "loader": str(source["loader"]),

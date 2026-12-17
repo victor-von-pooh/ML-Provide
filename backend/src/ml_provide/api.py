@@ -713,7 +713,7 @@ def list_bundles(request: Request) -> list[dict[str, Any]]:
     bundles: list[dict[str, Any]]
         登録と説明 (新しい順). problem_id はつないだ問題が保存場所の
         <識別子>/problem.yaml なら識別子, problem_ids は出どころ (登録の
-        場所, 写した元, 作った重みの実験) を出力先に持つプロジェクトを記録した問題の設定の
+        場所, コピー元, 作った重みの実験) を出力先に持つプロジェクトを記録した問題の設定の
         識別子 (ML-Studio で選んだ問題で絞るため)
     """
     # experiments はこの api を読むので, 関数の中で読む
@@ -1131,7 +1131,7 @@ def restore_uncertainty(request: Request, bundle_id: str) -> dict[str, Any]:
         戻せる記録が無い場合と, 書けない場合は 400
     """
     # 推論と同じ鍵の中での保存 (測り直しと重ならないように). 学習の
-    # 実験の中の推論パッケージは, 保存と同じく保存場所に写した方への保存
+    # 実験の中の推論パッケージは, 保存と同じく保存場所にコピーした方への保存
     find_bundle(request, bundle_id)
     store = get_store(request)
     with PREDICT_LOCK:
@@ -2615,7 +2615,7 @@ def conclude_into(
     rules: dict[str, Any]
         結論の決め方
     store: Optional[Store] = None
-        登録の保存場所 (段をつないだ結果の判定の写しで, 元の実験をたどる.
+        登録の保存場所 (段をつないだ結果に判定をコピーするとき, 元の実験をたどる.
         省くと, 推論したときの推論パッケージの場所だけでたどる)
 
     Returns
@@ -2646,7 +2646,7 @@ def conclude_into(
     # 保留の行は決め方で変わるので, 数えていた確認も数え直す
     meta = rechecked(meta, conclusion["frame"])
     meta = with_tally(meta, conclusion["frame"])
-    # 段をつないだ結果の, 数え直した結論の判定の写し
+    # 段をつないだ結果の, 数え直した結論の判定をコピーしたもの
     meta = with_chain_verdict(meta, store)
 
     # 隣に書いてから置き換え (読んでいる途中で壊れた表を見せないように)
@@ -2862,7 +2862,7 @@ def with_chain_verdict(
     meta: dict[str, Any], store: Optional[Store] = None
 ) -> dict[str, Any]:
     """
-    段をつないだ結果の中身に, 結論の判定の写し (chain_verdict) を入れる関数
+    段をつないだ結果の中身に, 結論の判定のコピー (chain_verdict) を入れる関数
 
     元の実験は, 結果の画面と同じく登録 (copied_from, made_from) からも
     たどる (学習の結果から作った推論パッケージなどで, 画面と食い違わない
@@ -2996,7 +2996,7 @@ def decide_into(
     decision: Optional[dict[str, Any]]
         意思決定の決め方 (None で意思決定を外す)
     store: Optional[Store] = None
-        登録の保存場所 (段をつないだ結果の判定の写しで, 元の実験をたどる.
+        登録の保存場所 (段をつないだ結果に判定をコピーするとき, 元の実験をたどる.
         省くと, 推論したときの推論パッケージの場所だけでたどる)
 
     Returns
@@ -5028,7 +5028,7 @@ def remeasure_result(
         if source is None:
             raise HTTPException(400, REMEASURE_INPUT)
 
-        # 学習の実験の中の推論パッケージは書き換えず, 保存場所に写した方への保存
+        # 学習の実験の中の推論パッケージは書き換えず, 保存場所にコピーした方への保存
         # (実験は書き換えないという ML-Found の約束). 登録を移すのは
         # 保存できた後だけで, 失敗したらコピーを消去
         copied = None
@@ -5088,7 +5088,7 @@ def in_experiment(path: Path) -> bool:
 
 def copy_into_store(store: Store, entry: dict[str, Any]) -> Path:
     """
-    登録した推論パッケージを保存場所に写す関数
+    登録した推論パッケージを保存場所にコピーする関数
 
     Parameters
     ----------
@@ -5100,7 +5100,7 @@ def copy_into_store(store: Store, entry: dict[str, Any]) -> Path:
     Returns
     ----------
     place: Path
-        写した推論パッケージのディレクトリ (保存場所の bundles の下)
+        コピーした推論パッケージのディレクトリ (保存場所の bundles の下)
     """
     # 推論パッケージの中の重みごとのコピー (外の重みは絶対パスのまま)
     _, place = store.new_bundle_dir()

@@ -286,7 +286,7 @@ def test_predict_test_split(client: TestClient, tmp_path: Path) -> None:
     )
     moved.rename(dataset)
 
-    # 反映して保存場所に写した推論パッケージも, 写した元の実験から見つける
+    # 反映して保存場所にコピーした推論パッケージも, コピー元の実験から見つける
     saved = client.post(f"/api/results/{result['id']}/remeasure",
                         json={"write": True}).json()
     assert saved["copied_to"]

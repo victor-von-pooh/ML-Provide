@@ -101,7 +101,7 @@ TRIVIAL_AMOUNT = "学習用のデータから作った、常に同じ値を返�
 
 # 何と比べたかの箇条の頭 (学習の評価の判定に合わせて箇条を絞るときも残す).
 # 問題の設定で答えた比べる相手の箇条は ML-Quest の UNTESTED_NAMED の文なので,
-# 頭も写さずにその文から取る
+# 頭もコピーせずにその文から取る
 RIVAL_HEADS = (
     "学習・評価の判定と同じ", "比べる相手は、学習・評価の判定と同じ",
     UNTESTED_NAMED.split("{", 1)[0],
@@ -3174,9 +3174,9 @@ def chain_verdict(
     meta: dict[str, Any], verdict: dict[str, Any]
 ) -> Optional[dict[str, Any]]:
     """
-    段をつないだ結果の結論の判定を, result.yaml に写す形で返す関数
+    段をつないだ結果の結論の判定を, result.yaml にコピーする形で返す関数
 
-    判定は aligned_brief で決めたものを写すだけにする (学習・評価の段階が
+    判定は aligned_brief で決めたものをコピーするだけにする (学習・評価の段階が
     このアプリを読み込まずに, 結論の画面と同じ判定と文を出すため)
 
     Parameters

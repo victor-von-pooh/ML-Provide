@@ -152,7 +152,7 @@ def origin_ids(
     entry: dict[str, Any], projects: list[dict[str, Any]]
 ) -> list[str]:
     """
-    推論パッケージの出どころ (登録の場所, 写した元, 作った重みの実験) が, 問題の
+    推論パッケージの出どころ (登録の場所, コピー元, 作った重みの実験) が, 問題の
     設定に記録したプロジェクトの出力先の下なら, そのプロジェクトを記録
     した問題の設定の識別子を返す関数
 
@@ -261,7 +261,7 @@ def experiment_row(
     project: dict[str, Any]
         プロジェクトの記録 (known_projects の 1 つ)
     registered: dict[str, str]
-        登録した推論パッケージの場所 (と写した元の場所) から id
+        登録した推論パッケージの場所 (とコピー元の場所) から id
     marker: str = BUNDLE_FILE
         推論パッケージを見分けるファイルの名前 (更新の時刻を読む)
     key: str = "bundle_id"
@@ -392,7 +392,7 @@ def list_experiments(
         数), experiments (新しい順の行. bundle_id と結果の良し悪しの判定
         verdict), truncated (上限で打ち切ったか)
     """
-    # 登録済みの推論パッケージは, 場所と写した元の場所の両方で見分ける
+    # 登録済みの推論パッケージは, 場所とコピー元の場所の両方で見分ける
     registered: dict[str, str] = {}
     for entry in get_store(request).read():
         for key in ("path", "copied_from"):

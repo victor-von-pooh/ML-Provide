@@ -4,7 +4,7 @@
 
 ML-Quest のクラスタリングの骨組みの学習のスクリプトがするように, 骨組みの
 プロジェクトの実験 (outputs/<名前>/<日付>/<時刻>) に, ML-Found が書く重み
-(final_model.pt), 写した定義 (model_spec.yaml), 実験の状態 (run.json) と,
+(final_model.pt), コピーした定義 (model_spec.yaml), 実験の状態 (run.json) と,
 学習のスクリプトが書く列の符号化と群の中心 (group_centers.json), 群の
 割り当て (group_assignments.csv), 群の安定性と群の要約
 (evaluations/group_stability.json, evaluations/group_summary.json) を置き,

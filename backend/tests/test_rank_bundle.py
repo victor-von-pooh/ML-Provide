@@ -258,7 +258,7 @@ def test_rank_files_and_metrics(tmp_path: Path, client: TestClient) -> None:
     assert result["summary"]["k"] == 2
     assert result["summary"]["excluded"] is True
     # 前に反応したアイテムを除く分岐は, 下の並びに前に反応したアイテムが入らないことで
-    # 値として確かめる. 結論の文は ML-Inference が返すので写さず, 文が出ていることを確かめる
+    # 値として確かめる. 結論の文は ML-Inference が返すのでコピーせず, 文が出ていることを確かめる
     assert result["sentences"]
     ranking = result["ranking"]
     assert ranking["k"] == 2 and ranking["excluded"] is True

@@ -400,7 +400,7 @@ test('日々の売上の見本の過去のデータで, 7 期先までの予測�
   await expect(page.getByText('何期も先の予測誤差には、時刻の列を選ぶ。')).toBeVisible()
   await page.getByLabel('予測を始める時刻の列').selectOption('date')
   await page.getByRole('button', { name: '確認する' }).click()
-  // 結果の文は ML-Inference が決めるので写さず, 結果の項目が出たことを見る
+  // 結果の文は ML-Inference が決めるのでコピーせず, 結果の項目が出たことを見る
   await expect(
     page.getByRole('list', { name: '予測誤差の確認の結果' }).getByRole('listitem').first(),
   ).toBeVisible({ timeout: 60_000 })
@@ -1395,7 +1395,7 @@ test('ランキングの雛形の実験の中に作ったランキングの推�
     ])
     await expect(rows.locator('tbody tr')).toHaveCount(5)
     await expect(rows.locator('tbody tr').nth(2)).toContainText('007')
-    // 並べられなかった理由 (文は ML-Inference が返すので写さず, 理由があることを確かめる)
+    // 並べられなかった理由 (文は ML-Inference が返すのでコピーせず, 理由があることを確かめる)
     await expect(rows.locator('tbody tr').nth(4).locator('td').last()).not.toBeEmpty()
     // 前に反応した品物 (u0 の i0 と i1) は並ばない
     const first = await rows.locator('tbody tr').nth(0).locator('td').nth(3).textContent()
@@ -1595,7 +1595,7 @@ test('雛形の学習が実験の中に書き出した方策パッケージを, 
     .getByRole('button', { name: '棒を立てる制御 (cartpole/2026-01-04/09-00-00) を登録' })
     .click()
 
-  // 方策の画面に移り, 推論パッケージに写した定義から組み立てた方策で行動を決める
+  // 方策の画面に移り, 推論パッケージにコピーした定義から組み立てた方策で行動を決める
   await expect(
     page.getByRole('heading', { name: '棒を立てる制御 (cartpole/2026-01-04/09-00-00)' }),
   ).toBeVisible({ timeout: 30_000 })
@@ -2188,7 +2188,7 @@ test('既製の埋め込みのグループ分けの推論パッケージを場�
     await page.getByLabel('グループで絞る').selectOption('')
     await page.getByLabel('状態で絞る').selectOption('skipped')
     await expect(rows.locator('tbody tr')).toHaveCount(1)
-    // 読めない理由の文は ML-Inference が返すので写さず, 理由があることを確かめる
+    // 読めない理由の文は ML-Inference が返すのでコピーせず, 理由があることを確かめる
     await expect(rows.locator('tbody tr').first().locator('td').last()).not.toBeEmpty()
     await page.getByLabel('状態で絞る').selectOption('')
 
@@ -2388,7 +2388,7 @@ test('段をつないで 3 日後を答えた結果で, 日付ごとの表の実
   page,
 }) => {
   // e2e/make_chain_result.py が作った結果 (正解の列は 0.0 と 1.0 の数) を, 推論の結果の
-  // 保存場所に写して開く
+  // 保存場所にコピーして開く
   // (他のテストの結果の一覧を変えないよう, 終わったら消す)
   const work = path.resolve(import.meta.dirname, '.work')
   const id = fs.readdirSync(path.join(work, 'chain-result'))[0]

@@ -24,7 +24,7 @@ import sys
 import ml_quest
 from ml_quest import example_problem, find_example
 
-# 見本は名前を写さず, 一から学習する列の予測で時系列の予測の最初の見本を使う (見本の名前は
+# 見本は名前をコピーせず, 一から学習する列の予測で時系列の予測の最初の見本を使う (見本の名前は
 # ML-Quest が決める). 問題の名前は, この E2E テストが決める (画面の確認が見本の名前に頼らない)
 base = example_problem(find_example("scratch", "predict", "forecasting"))
 problem = copy.deepcopy(base)
@@ -203,7 +203,7 @@ PYTHONPATH="$E2E_DIR${PYTHONPATH:+:$PYTHONPATH}" \
 uv run python ../frontend/e2e/make_chain.py "$WORK"
 
 # 段をつないで 3 日後に傘を持っていくかを答えた結果 (正解の列は 0.0 と 1.0 の数.
-# テストが推論の結果の保存場所に写してから開く)
+# テストが推論の結果の保存場所にコピーしてから開く)
 uv run python ../frontend/e2e/make_chain_result.py "$WORK/chain-result"
 # 既製のモデルの推論パッケージで推論する画像 (赤, 緑, 青と, 読めないファイル)
 uv run python - "$WORK/ready-images" <<'PY'
@@ -230,7 +230,7 @@ export PYTHONPATH="$E2E_DIR${PYTHONPATH:+:$PYTHONPATH}" ML_PROVIDE_UNITS=e2e_uni
   ML_PATHFINDER_HOME="$WORK/pathfinder" ML_PROVIDE_TOKEN=e2e-token
 if [ -n "${E2E_AS_HOME:-}" ]; then
   # 作業用の保存場所をホームにし, 推論パッケージの保存場所を既定の ~/.ml-provide にする
-  # (画面の例に手元の場所が写らないように. uv の保存場所が変わらないよう venv を直に呼ぶ)
+  # (画面の例に手元の場所が出ないように. uv の保存場所が変わらないよう venv を直に呼ぶ)
   unset ML_PROVIDE_HOME
   HOME="$WORK" exec .venv/bin/ml-provide --port "$PORT"
 fi
