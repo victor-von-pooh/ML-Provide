@@ -123,7 +123,11 @@ RANKING_REFERENCE = (
 # ユーザーとアイテムの番号だけで学ぶので, 列でなく反応の記録とモデルを見直す)
 RANKING_NEXT = "並べたアイテムを見て、ユーザーに合うかを確認してください。"
 RANKING_RETRY_NEXT = (
-    "反応の記録を増やすか、モデルの定義を見直してから、学び直してください。"
+    "反応の記録を増やすか、モデルの定義を見直して、学び直してください。"
+)
+# ランキングの結果の, 正解の反応の表を渡していないときの次にすること
+RANKING_TABLE_NEXT = (
+    "推論の画面で正解の反応の表を選ぶと、上位に入った正解の割合を数えます。"
 )
 # 需要と異常の結果の, 当てになるときの次にすること
 DEMAND_NEXT = "発注する前に、新しい期間でも損が小さいか確認してください。"
@@ -999,6 +1003,32 @@ def search_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
     return brief
 
 
+def ranking_share(meta: dict[str, Any]) -> Optional[float]:
+    """
+    ランキングの結果で, 正解の反応の表で数えた上位に入った正解の割合を
+    返す関数
+
+    Parameters
+    ----------
+    meta: dict[str, Any]
+        result.yaml の中身
+
+    Returns
+    ----------
+    share: Optional[float]
+        割合 (Recall@K). 正解の反応の表を渡していないか, 数えたユーザーが
+        いなければ None
+    """
+    metrics = mapping(mapping(meta.get("ranking")).get("metrics"))
+    recall, users = metrics.get("recall_at_k"), metrics.get("users")
+    share = (
+        float(recall) if is_number(recall) and is_number(users) and users > 0
+        else None
+    )
+
+    return share
+
+
 def ranking_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
     """
     ランキングの結果の要約を返す関数
@@ -1033,12 +1063,8 @@ def ranking_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
         notes.append(
             f"並べられなかったユーザーは {count_text(skipped)} 人です。"
         )
-    metrics = mapping(ranking.get("metrics"))
-    recall, users = metrics.get("recall_at_k"), metrics.get("users")
-    share = (
-        float(recall) if is_number(recall) and is_number(users) and users > 0
-        else None
-    )
+    share = ranking_share(meta)
+    users = mapping(ranking.get("metrics")).get("users")
     counted = share is not None
     if share is not None:
         notes.append(f"正解の {point_percent(share)} が上位に入りました。")
@@ -1055,11 +1081,7 @@ def ranking_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
         "decided": f"{rows} 人のユーザーにアイテムを並べました。",
         "verdict": "unknown",
         "reason": f"{VERDICT_LABELS['unknown']}。{reason}",
-        "next": (
-            RANKING_NEXT if counted else
-            "推論の画面で正解の反応の表を選ぶと、上位に入った正解の割合を"
-            "数えます。"
-        ),
+        "next": RANKING_NEXT if counted else RANKING_TABLE_NEXT,
         "points": points,
         "headline": f"{rows} 人にアイテムを{each}並べた",
         "headline_note": "".join(notes) or None,
@@ -3483,9 +3505,9 @@ def followed_rule(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
     元の実験の判定の色を結論にする, 分類と量でない結果の決まりを返す関数
 
     検索, 効果, 需要, 異常, ランキングの雛形は, 評価に比べる相手との差の
-    列を書くので, 学習・評価の段階が緑, 黄, 赤を出す. 要約は同じ評価を
-    基準と比べるだけか, 比べる基準を持たないので, 結論はその判定の色に
-    そろえる
+    列を書くので, 学習・評価の段階が緑, 黄, 赤を出す. 要約は, 同じ評価を
+    基準と比べるだけ (検索, 効果, 需要, 異常) か, 比べる基準を持たない
+    (ランキング) ので, 結論はその判定の色にそろえる
 
     Parameters
     ----------
@@ -3516,8 +3538,13 @@ def followed_rule(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
         rule = {"use": None, "good": ANOMALY_NEXT,
                 "unclear": UNCLEAR_NEXT, "bad": RETRAIN_NEXT}
     elif meta.get("output_form") == "ranking":
-        # 人気順と比べた学習の評価で決めるので, 渡した表の割合は参考
-        rule = {"use": None, "good": RANKING_NEXT,
+        # 人気順と比べた学習の評価で決めるので, 渡した表の割合は参考.
+        # 正解の反応の表を渡していない緑は, 表を選ぶ案内のまま
+        good = (
+            RANKING_NEXT if ranking_share(meta) is not None
+            else RANKING_TABLE_NEXT
+        )
+        rule = {"use": None, "good": good,
                 "unclear": RANKING_RETRY_NEXT, "bad": RANKING_RETRY_NEXT,
                 "points": {RANKING_UNJUDGED: RANKING_REFERENCE}}
     else:

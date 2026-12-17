@@ -1332,10 +1332,10 @@ def test_diff_brief_without_experiment(kind: str) -> None:
         (0.4, "good", "reliable",
          "並べたアイテムを見て、ユーザーに合うかを確認してください。"),
         (0.3, "unclear", "unknown",
-         "反応の記録を増やすか、モデルの定義を見直してから、学び直して"
+         "反応の記録を増やすか、モデルの定義を見直して、学び直して"
          "ください。"),
         (0.2, "bad", "unreliable",
-         "反応の記録を増やすか、モデルの定義を見直してから、学び直して"
+         "反応の記録を増やすか、モデルの定義を見直して、学び直して"
          "ください。"),
     ],
 )
@@ -1385,18 +1385,22 @@ def test_ranking_brief_follows_experiment(
         "渡した正解の反応の表では人気順と比べていないので、この割合は参考です。"
         in found["points"]
     )
-    # 正解の反応の表を渡していない結果も, 学習の評価の色にする
+    # 正解の反応の表を渡していない結果も, 学習の評価の色にする. 緑なら,
+    # 次にすることは表を選ぶ案内のまま
     meta = {**RANKING, "ranking": {"k": 2}}
     found = aligned_brief(brief_of(meta), verdict, meta)
     assert found is not None and found["level"] == level
-    assert found["next"] == next_step
+    assert found["next"] == (
+        "推論の画面で正解の反応の表を選ぶと、上位に入った正解の割合を"
+        "数えます。" if level == "good" else next_step
+    )
     assert "正解の反応の表を渡していません。" in found["points"]
 
 
 def test_ranking_brief_without_experiment() -> None:
     """
     元の実験の判定が無い (灰) ランキングの結果は, 今までどおり確認できない
-    とし, 比べる基準が無いことを言うことを確かめる関数
+    とし, 比べる基準が無いと言うことを確かめる関数
 
     Returns
     ----------
