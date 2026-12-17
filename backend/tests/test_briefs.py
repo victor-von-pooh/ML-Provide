@@ -1282,6 +1282,11 @@ def test_diff_brief_lowers_on_measured_qini() -> None:
             assert found["verdict"] == "unknown"
             assert found["reason"] == f"{VERDICT_LABELS['unknown']}。{worse}"
             assert found["points"][0] == worse
+            # 同じ中身の数え直しの箇条は, 先頭の 1 回だけ
+            assert not any(
+                "渡した表で数え直すと" in point
+                for point in found["points"][1:]
+            )
             assert found["next"] == UPLIFT_RETRY
             assert "title" not in found
         else:

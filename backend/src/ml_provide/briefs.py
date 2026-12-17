@@ -111,6 +111,8 @@ UPLIFT_MEASURED_WORSE = (
     "学習の評価では良い結果でしたが、渡した表で数え直すと、でたらめに配るより"
     "良くありません。"
 )
+# 渡した表で数え直した Qini 係数が 0 以下のときの効果の箇条 (uplift_points)
+UPLIFT_MEASURED_POINT = "渡した表で数え直すと、でたらめに配るより良くありません。"
 # 需要と異常の結果の, 当てになるときの次にすること
 DEMAND_NEXT = "発注する前に、新しい期間でも損が小さいか確認してください。"
 ANOMALY_NEXT = (
@@ -3550,7 +3552,7 @@ def followed_brief(
     # 型ごとの次にすること (学習しない検索で学び直す文を出さないため)
     found["next"] = rule[level]
     # 効果の緑で, 渡した表で数え直した Qini 係数が 0 以下のときの黄への
-    # 引き下げ (緑の側も差の符号だけで決め, 検定が無いため)
+    # 引き下げ (学習の評価の緑も差の符号だけで決め, 検定が無いため)
     measured = qini_of(mapping(meta.get("summary")).get("measured"))
     if meta.get("kind") == "uplift" and level == "good" and (
         measured is not None and measured <= 0
@@ -3560,7 +3562,11 @@ def followed_brief(
             "verdict": "unknown", "level": "unclear",
             "reason": f"{VERDICT_LABELS['unknown']}。{UPLIFT_MEASURED_WORSE}",
             "next": UPLIFT_RETRY_NEXT,
-            "points": [UPLIFT_MEASURED_WORSE, *(found.get("points") or [])],
+            # 箇条の最後の数え直しの文は, 先頭の文と同じ中身なので外す
+            "points": [UPLIFT_MEASURED_WORSE, *(
+                point for point in found.get("points") or []
+                if point != UPLIFT_MEASURED_POINT
+            )],
         }
 
     return found
