@@ -50,7 +50,8 @@ AMOUNT_NAME = re.compile(
 CLASS_NAME = re.compile(r"常に「(?P<answer>.+)」を返すモデル")
 
 # 量を決める型の損の差の表で, 学習用の分位点を常に答える相手の名前 (ML-Quest
-# の学習のスクリプトが書く名前. 答える値は有効数字 4 桁)
+# の学習のスクリプトが書く名前. 答える値は有効数字 4 桁. 丸めない値は行の
+# trivial_answer)
 QUANTILE_NAME = re.compile(
     r"常に学習用データの (?P<percent>[0-9]+)% 分位点 \((?P<answer>[^()]+)\) "
     r"を答える場合"
@@ -208,7 +209,8 @@ def quantile_answer(run: Path) -> Optional[dict[str, Any]]:
     ----------
     found: Optional[dict[str, Any]]
         name (表の名前のまま), percent (分位点の水準の %), answer (答える
-        値). テスト用 (無ければ検証用) の表に相手の行が無いか, 表が無いか
+        値. 行の trivial_answer が有限の数ならその値, 違えば名前の中の値).
+        テスト用 (無ければ検証用) の表に相手の行が無いか, 表が無いか
         読めなければ None
     """
     folder = run / EVALUATIONS_DIR
@@ -228,11 +230,8 @@ def quantile_answer(run: Path) -> Optional[dict[str, Any]]:
             matched = QUANTILE_NAME.fullmatch(title)
             if matched is None:
                 continue
-            try:
-                answer = float(matched["answer"])
-            except ValueError:
-                continue
-            if math.isfinite(answer):
+            answer = exact_answer(row.get("trivial_answer"), matched["answer"])
+            if answer is not None:
                 found = {"name": title,
                          "percent": int(matched["percent"]),
                          "answer": answer}
@@ -240,6 +239,40 @@ def quantile_answer(run: Path) -> Optional[dict[str, Any]]:
         return None
 
     return None
+
+
+def exact_answer(value: Any, written: str) -> Optional[float]:
+    """
+    学習用の分位点を常に答える相手の, 答える値を決める関数
+
+    損の差の表の行の trivial_answer (ML-Quest が丸めずに書く数) を先に
+    使う. それが有限の数でないとき (列の無い前の実験, 文字, 真偽, nan,
+    inf) は名前の中の値 (有効数字 4 桁) を使う
+
+    Parameters
+    ----------
+    value: Any
+        行の trivial_answer (無ければ None)
+    written: str
+        名前の中の値の文字
+
+    Returns
+    ----------
+    answer: Optional[float]
+        有限の数にできなければ None
+    """
+    # 数で書いた値 (真偽は数として扱わない)
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        exact = float(value)
+        if math.isfinite(exact):
+            return exact
+    # 名前の中の値 (trivial_answer が有限の数でないとき)
+    try:
+        answer = float(written)
+    except ValueError:
+        return None
+
+    return answer if math.isfinite(answer) else None
 
 
 def answer_of(name: str, exact: Any, amount: bool) -> Any:
