@@ -1554,6 +1554,64 @@ def test_changed_decision_gray(client: TestClient) -> None:
 
 
 @pytest.mark.usefixtures("legacy_rivals", "decision_origin")
+def test_old_result_changed_gray(
+    tmp_path: Path, client: TestClient
+) -> None:
+    """
+    推論パッケージの決め方を持たない前の結果でも, 決め直した損得なら灰に
+    なり, 決め直していなければ元の実験の判定のままなことを確かめる関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        一時ディレクトリ
+    client: TestClient
+        クライアント
+
+    Returns
+    ----------
+    None
+    """
+    added = client.post("/api/samples").json()
+    churn = next(b for b in added if "解約" in b["name"])
+    decision = churn["description"]["decision"]
+    result = client.post(
+        f"/api/bundles/{churn['id']}/predict",
+        json={"source": churn["sample_past"], "decision": decision},
+    ).json()
+    # (trained_decision をコピーする前に推論した結果の形)
+    file = tmp_path / "home" / "results" / result["id"] / "result.yaml"
+    meta = yaml.safe_load(file.read_text(encoding="utf-8"))
+    del meta["trained_decision"]
+    file.write_text(
+        yaml.safe_dump(meta, allow_unicode=True, sort_keys=False),
+        encoding="utf-8"
+    )
+
+    # 決め直していない前の結果は, 元の実験の緑のまま
+    one = client.get(f"/api/results/{result['id']}").json()["brief"]
+    assert (one["verdict"], one["level"]) == ("reliable", "good")
+    assert client.get("/api/results").json()[0]["brief"]["level"] == "good"
+
+    # 振り分けに決め直すと, 推論パッケージの決め方と比べて灰
+    url = f"/api/results/{result['id']}/decide"
+    triage = {"type": "triage", "positive": "解約", "miss_cost": 9,
+              "false_alarm_cost": 1}
+    changed = client.post(url, json={"decision": triage}).json()["brief"]
+    assert (changed["verdict"], changed["level"]) == ("unknown", "unknown")
+    assert "決め直した損得では、まだ判定していません。" in changed["reason"]
+    listed = client.get("/api/results").json()[0]["brief"]
+    assert listed["level"] == "unknown"
+    # (読んだ決め方は result.yaml に書き戻さない)
+    stored = yaml.safe_load(file.read_text(encoding="utf-8"))
+    assert "trained_decision" not in stored
+
+    # 推論パッケージの決め方に戻すと, 元の実験の判定に戻る
+    back = client.post(url, json={"decision": decision}).json()["brief"]
+    assert (back["verdict"], back["level"]) == ("reliable", "good")
+
+
+@pytest.mark.usefixtures("legacy_rivals", "decision_origin")
 def test_trial_keeps_verdict(client: TestClient) -> None:
     """
     「前提を変えて試す」の間は, 結果の結論の判定が変わらないことを

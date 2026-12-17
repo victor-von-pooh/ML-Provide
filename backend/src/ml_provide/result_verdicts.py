@@ -36,6 +36,10 @@ TRACE_KEYS = ("copied_from", "made_from", "path")
 SOURCE_FILE = "source.yaml"
 SOURCE_LIMIT = 64 * 1024
 
+# 推論パッケージの説明 (inference.yaml) を読む大きさの上限 (大きなファイル
+# を読み込まないため)
+INFO_LIMIT = 1024 * 1024
+
 # 元の実験を作ったジョブの識別子の形 (学習・評価の段階がジョブに付ける
 # 識別子と同じ, 12 桁の 16 進数)
 JOB_PATTERN = re.compile(r"[0-9a-f]{12}")
@@ -281,3 +285,137 @@ def place_verdict(place: str) -> dict[str, Any]:
     }
 
     return found
+
+
+def read_decision(place: Path) -> Optional[dict[str, Any]]:
+    """
+    推論パッケージの inference.yaml から意思決定の決め方を返す関数
+
+    Parameters
+    ----------
+    place: Path
+        推論パッケージのディレクトリ
+
+    Returns
+    ----------
+    decision: Optional[dict[str, Any]]
+        inference.yaml の decision. 次の場合は None: ファイルが無い,
+        上限 (INFO_LIMIT) を超える, 読めない, decision が辞書でない
+    """
+    path = place.expanduser() / BUNDLE_FILE
+    try:
+        if not path.is_file() or path.stat().st_size > INFO_LIMIT:
+            return None
+        info = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, yaml.YAMLError):
+        return None
+    decision = info.get("decision") if isinstance(info, dict) else None
+    if not isinstance(decision, dict):
+        return None
+
+    return dict(decision)
+
+
+def bundle_decision(
+    meta: dict[str, Any], store: Optional[Store]
+) -> Optional[dict[str, Any]]:
+    """
+    結果を推論した推論パッケージの意思決定の決め方を返す関数
+
+    推論パッケージの決め方は作った後に変わらず, 元の実験の推論パッケージ
+    も同じ問題の設定から作るので, どこから読んでも同じ決め方になる
+
+    Parameters
+    ----------
+    meta: dict[str, Any]
+        result.yaml の中身
+    store: Optional[Store]
+        登録の保存場所 (省くと, 推論したときの推論パッケージの場所と元の
+        実験だけで読む)
+
+    Returns
+    ----------
+    decision: Optional[dict[str, Any]]
+        登録の場所, 推論したときの推論パッケージの場所, 元の実験の
+        inference の順に, 最初に読めた決め方 (どこからも読めなければ None)
+    """
+    bundle_id = meta.get("bundle_id")
+    entry = (
+        store.find(bundle_id)
+        if store is not None and isinstance(bundle_id, str) else None
+    )
+    bundle = meta.get("bundle")
+    texts = [
+        (entry or {}).get("path"),
+        bundle.get("path") if isinstance(bundle, dict) else None,
+    ]
+    places = [Path(text) for text in texts if isinstance(text, str) and text]
+    for place in places:
+        found = read_decision(place)
+        if found is not None:
+            return found
+    try:
+        run = traced_run(meta, store)
+    except (OSError, RuntimeError, ValueError):
+        return None
+    if run is None:
+        return None
+
+    return read_decision(run / BUNDLE_DIR)
+
+
+def with_bundle_decision(
+    meta: dict[str, Any], store: Optional[Store],
+    cache: Optional[dict[str, Optional[dict[str, Any]]]] = None
+) -> dict[str, Any]:
+    """
+    推論パッケージの決め方を持たない結果の中身に, 決め方を足す関数
+
+    推論パッケージの決め方 (trained_decision) は, 推論したときにコピー
+    する. コピーする前に推論した結果は, 決め直した損得が推論パッケージの
+    決め方と違うかを, 推論パッケージを読んで見分ける (docs/DESIGN.md の
+    「結論の判定の順」の 2). result.yaml には書き戻さない
+
+    Parameters
+    ----------
+    meta: dict[str, Any]
+        result.yaml の中身
+    store: Optional[Store]
+        登録の保存場所 (bundle_decision)
+    cache: Optional[dict[str, Optional[dict[str, Any]]]] = None
+        推論パッケージの識別子と場所ごとの決め方 (一覧で同じ推論パッケージ
+        を何度も読まないため)
+
+    Returns
+    ----------
+    meta: dict[str, Any]
+        trained_decision を足した中身. 既に持つ結果, 意思決定の無い結果,
+        推論パッケージの決め方を読めない結果は元のまま. どんなエラーでも
+        元のままにし, エラーは警告のログに残す
+    """
+    if isinstance(meta.get("trained_decision"), dict):
+        return meta
+    decided = meta.get("decision")
+    if not isinstance(decided, dict) or not isinstance(
+        decided.get("decision"), dict
+    ):
+        return meta
+    bundle = meta.get("bundle")
+    key = "\n".join((
+        str(meta.get("bundle_id")),
+        str(bundle.get("path") if isinstance(bundle, dict) else None),
+    ))
+    if cache is not None and key in cache:
+        trained = cache[key]
+    else:
+        try:
+            trained = bundle_decision(meta, store)
+        except Exception as error:
+            LOGGER.warning("推論パッケージの決め方を読めません", exc_info=error)
+            trained = None
+        if cache is not None:
+            cache[key] = trained
+    if trained is None:
+        return meta
+
+    return {**meta, "trained_decision": dict(trained)}

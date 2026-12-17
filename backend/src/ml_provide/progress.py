@@ -43,7 +43,7 @@ from ml_provide.part_trainings import part_training, remaining_summary
 from ml_provide.policies import read_policies
 from ml_provide.problem_files import from_project, read_problem, stored_id
 from ml_provide.problems import problem_state
-from ml_provide.result_verdicts import result_verdict
+from ml_provide.result_verdicts import result_verdict, with_bundle_decision
 
 router = APIRouter()
 
@@ -414,7 +414,8 @@ def latest_result(
         if not matches(meta):
             continue
         brief = aligned_brief(
-            safe_brief(meta), result_verdict(meta, store), meta
+            safe_brief(meta), result_verdict(meta, store),
+            with_bundle_decision(meta, store),
         )
         if brief is None:
             return None
