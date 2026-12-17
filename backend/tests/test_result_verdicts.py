@@ -17,10 +17,13 @@ from ml_provide.briefs import (
     with_level,
 )
 from ml_provide.result_verdicts import (
+    INFO_LIMIT,
     NOT_TRACED,
     SOURCE_LIMIT,
     experiment_of,
+    read_decision,
     read_job,
+    with_bundle_decision,
 )
 from ml_provide.store import Store
 from ml_provide.verdict_names import REASON_HEADINGS, VERDICT_LABELS
@@ -937,3 +940,148 @@ def test_chain_verdict_removed() -> None:
     # 段をつないでいない結果はそのまま
     plain = {"chain_verdict": {"level": "good"}}
     assert api.with_chain_verdict(plain) == plain
+
+
+# 推論パッケージの決め方 (振り分け)
+TRAINED = {"type": "triage", "positive": "yes", "miss_cost": 5,
+           "false_alarm_cost": 1}
+
+
+def write_info(place: Path, info: Any) -> None:
+    """
+    推論パッケージの inference.yaml を書く関数
+
+    Parameters
+    ----------
+    place: Path
+        推論パッケージのディレクトリ
+    info: Any
+        inference.yaml の中身
+
+    Returns
+    ----------
+    None
+    """
+    place.mkdir(parents=True, exist_ok=True)
+    (place / "inference.yaml").write_text(
+        yaml.safe_dump(info, allow_unicode=True), encoding="utf-8"
+    )
+
+
+def test_read_decision(tmp_path: Path) -> None:
+    """
+    inference.yaml から決め方を読み, 読めないときは None を返すことを
+    確かめる関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    place = tmp_path / "bundle"
+    assert read_decision(place) is None
+    write_info(place, {"decision": TRAINED})
+    assert read_decision(place) == TRAINED
+    # 決め方の無い推論パッケージ, 辞書でない中身, 壊れたファイル
+    for info in ({"format_version": 1}, ["decision"]):
+        write_info(place, info)
+        assert read_decision(place) is None
+    (place / "inference.yaml").write_text("a: [", encoding="utf-8")
+    assert read_decision(place) is None
+    # 上限を超えるファイルは読まない
+    (place / "inference.yaml").write_text(
+        "#" * (INFO_LIMIT + 1), encoding="utf-8"
+    )
+    assert read_decision(place) is None
+
+
+def test_with_bundle_decision(tmp_path: Path) -> None:
+    """
+    決め方を持たない結果に, 推論パッケージの決め方を登録の場所, 推論した
+    ときの場所, 元の実験の順で足すことを確かめる関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    store = Store(tmp_path / "home")
+    decided = {"decision": {**TRAINED, "miss_cost": 9}}
+    run = tmp_path / "outputs" / "rain" / "2026-01-01" / "09-00-00"
+    (run / "run.json").parent.mkdir(parents=True)
+    (run / "run.json").write_text("{}", encoding="utf-8")
+    inferred = tmp_path / "inferred"
+    meta = {"bundle_id": "abc", "decision": decided,
+            "bundle": {"path": str(inferred)}}
+
+    # どこからも読めなければ元のまま (決め直したかを言えない)
+    assert with_bundle_decision(meta, store) == meta
+
+    # 元の実験の inference から読む
+    write_info(run / "inference", {"decision": {**TRAINED, "x": 0}})
+    traced = {**meta, "bundle": {"path": str(run / "inference")}}
+    found = with_bundle_decision(traced, store)
+    assert found["trained_decision"] == {**TRAINED, "x": 0}
+
+    # 推論したときの推論パッケージの場所が, 元の実験より先
+    write_info(inferred, {"decision": {**TRAINED, "x": 1}})
+    found = with_bundle_decision(meta, store)
+    assert found["trained_decision"] == {**TRAINED, "x": 1}
+    assert "trained_decision" not in meta
+
+    # 既に決め方を持つ結果と, 意思決定の無い結果は元のまま
+    kept = {**meta, "trained_decision": TRAINED}
+    assert with_bundle_decision(kept, store) is kept
+    plain = {**meta, "decision": None}
+    assert with_bundle_decision(plain, store) is plain
+
+
+def test_with_bundle_decision_cache(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    同じ推論パッケージの決め方を 1 度だけ読み, 読むときのエラーでは
+    元のままにすることを確かめる関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        一時ディレクトリ
+    monkeypatch: pytest.MonkeyPatch
+        決め方を読む関数の差し替え
+
+    Returns
+    ----------
+    None
+    """
+    place = tmp_path / "bundle"
+    write_info(place, {"decision": TRAINED})
+    meta = {"bundle_id": "abc", "decision": {"decision": TRAINED},
+            "bundle": {"path": str(place)}}
+    calls = []
+    read = result_verdicts.read_decision
+
+    def counted(found: Path) -> Optional[dict[str, Any]]:
+        calls.append(found)
+        return read(found)
+
+    monkeypatch.setattr(result_verdicts, "read_decision", counted)
+    cache: dict[str, Optional[dict[str, Any]]] = {}
+    for _ in range(3):
+        found = with_bundle_decision(meta, None, cache)
+        assert found["trained_decision"] == TRAINED
+    assert len(calls) == 1
+
+    def broken(*_args: Any) -> None:
+        raise RuntimeError("壊れた登録")
+
+    monkeypatch.setattr(result_verdicts, "bundle_decision", broken)
+    assert with_bundle_decision(meta, None) == meta

@@ -92,7 +92,7 @@ from ml_provide.result_names import (
     title_suggestions,
     trained_of,
 )
-from ml_provide.result_verdicts import result_origin
+from ml_provide.result_verdicts import result_origin, with_bundle_decision
 from ml_provide.rivals import rival_spec
 from ml_provide.samples import write_samples
 from ml_provide.sentences import inner
@@ -2889,7 +2889,7 @@ def with_chain_verdict(
         if key not in ("frame", "chain_verdict")
     }
     verdict, _ = result_origin(plain, store)
-    found = chain_verdict(plain, verdict)
+    found = chain_verdict(with_bundle_decision(plain, store), verdict)
     meta = {k: v for k, v in meta.items() if k != "chain_verdict"}
     if found is not None:
         meta["chain_verdict"] = found
@@ -3263,7 +3263,9 @@ def result_view(
         "problem_terms": meta.get("problem_terms"),
         "problem_info": meta.get("problem_info"),
         "brief": result_brief(
-            place, meta, aligned_brief(safe_brief(meta), verdict, meta)
+            place, meta, aligned_brief(
+                safe_brief(meta), verdict, with_bundle_decision(meta, store)
+            )
         ),
         "conclusion_scope": meta.get("conclusion_scope"),
         "decision_threshold": threshold_of(meta.get("decision")),
@@ -3450,6 +3452,7 @@ def list_results(
     store = get_store(request)
     results = []
     origins: dict[str, tuple[dict[str, Any], Optional[str]]] = {}
+    decisions: dict[str, Optional[dict[str, Any]]] = {}
     entries = all_metas(store)
     hints = title_suggestions(entries, store)
     registered = {
@@ -3482,7 +3485,10 @@ def list_results(
             "sentences": meta.get("sentences") or [],
             "brief": result_brief(
                 store.results_dir / result_id, meta,
-                aligned_brief(safe_brief(meta), verdict, meta),
+                aligned_brief(
+                    safe_brief(meta), verdict,
+                    with_bundle_decision(meta, store, decisions),
+                ),
             ),
             "decision_counts": decision_counts(meta),
             "experiment_verdict": verdict,
