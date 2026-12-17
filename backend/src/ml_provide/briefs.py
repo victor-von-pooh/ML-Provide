@@ -626,7 +626,9 @@ def demand_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
 
     判定は, テスト用の分割で, 選んだ発注の数の見込みの損の和が, 前の期間
     と同じ数を発注した場合の損の和を下回れば当てになり, 下回らなければ
-    (同じ値も) 当てにならない. テスト用の分割の評価が無ければ確認できない
+    (同じ値も) 当てにならない. テスト用の分割の評価が無ければ確認できない.
+    この判定を結論にするのは, 元の実験の判定が無い (灰) ときだけ
+    (aligned_brief)
 
     Parameters
     ----------
@@ -1779,7 +1781,8 @@ def check_level(check: dict[str, Any]) -> str:
     ----------
     level: str
         判定の色 (good, unclear, bad, unknown). accuracy は当たりの数を
-        二項分布で, MAE は行ごとの差の平均を正規分布の近似で見る
+        二項分布で, MAE は行ごとの差の平均を正規分布の近似で見る. 置いた
+        量の損 (loss) は損の差の表の行を decision_verdict で見る
         (ml_quest.verdict と同じ). 行ごとの差を記録していない MAE と,
         行の無い確認は unknown
     """
@@ -1790,6 +1793,14 @@ def check_level(check: dict[str, Any]) -> str:
     ) or rows < 1:
         return "unknown"
     count = int(rows)
+    if check.get("metric") == "loss":
+        # 置いた量の損は, 相手ごとの損の差の表を学習・評価と同じ検定で見る
+        table = check.get("loss_rows")
+        if not isinstance(table, list) or not table or not all(
+            isinstance(row, dict) for row in table
+        ):
+            return "unknown"
+        return str(decision_verdict(table, "test").level)
     if check.get("metric") == "accuracy":
         # 当たりの数は割合から戻す (比べた行の数との積を丸める)
         right = math.floor(float(value) * count + 0.5)
@@ -1845,7 +1856,8 @@ def compared_brief(
     meta: dict[str, Any]
         result.yaml の中身
     check: dict[str, Any]
-        正解と比べた確認 (metric, value, baseline, baseline_label, rows)
+        正解と比べた確認 (metric, value, baseline, baseline_label, rows.
+        置いた量の損 (metric が loss) は loss_rows も)
     basis: str = "正解の列"
         何と比べたか (理由の文の頭. 答え合わせは「3 期先の行の正解」)
 
@@ -1867,7 +1879,39 @@ def compared_brief(
     # 当てになる, とはしない)
     level = check_level(check)
     reliable = level == "good"
-    if check.get("metric") == "accuracy":
+    # 黄と灰の結びを理由の文が既に言うか (損の差の表の文)
+    closed = False
+    if check.get("metric") == "loss":
+        rows = check.get("rows")
+        counted = count_text(rows)
+        rival = particle_ready(str(name)) if name else "比べる相手"
+        better = value < baseline
+        # 理由の文は, 学習・評価の判定と同じ損の差の表の文 (ML-Quest)
+        # (差があるとは言えないことと判定できない理由も, その文が言う)
+        judged = decision_verdict(list(check.get("loss_rows") or []), "test")
+        same, ending = judged.text or "", judged.reason or ""
+        closed = True
+        next_step = (
+            "新しい表でも同じように損が小さいか確認してから使ってください。"
+        )
+        head = (
+            f"{measured_where(meta, counted)}、置いた量の損は "
+            f"{value_text(value)} です。"
+            if plain and is_number(rows) else
+            f"置いた量の損は {value_text(value)} です。"
+        )
+        measure, direction = "損", "小さく"
+        points = [
+            head,
+            ("同じ " + counted + " 件で、" if plain and is_number(rows)
+             else "") + f"{rival}の損は {value_text(baseline)} です。",
+            f"{rival}より、損が小さいです。" if better
+            else TIE_POINT if tie
+            else f"{rival}より、損が大きいか同じです。",
+        ]
+        if judged.chance:
+            points.append(judged.chance)
+    elif check.get("metric") == "accuracy":
         checked = float(check["rows"])
         right = count_text(math.floor(value * checked + 0.5))
         better = value > baseline
@@ -1944,7 +1988,9 @@ def compared_brief(
         ]
     # 黄と灰は, 差がはっきりしないことか確かめられないことを添える (同じ
     # 値は, 差が無いことを既に添えている)
-    closing = "" if tie and level == "unclear" else level_ending(level)
+    closing = "" if closed or (tie and level == "unclear") else (
+        level_ending(level)
+    )
     if closing:
         ending += closing
         points.append(closing)
@@ -1953,9 +1999,10 @@ def compared_brief(
     if plain:
         measures.append({"text": head, "role": "basis"})
         if meta.get("learned_checked") is False:
+            # (英語の指標の名前は「MAE は」と空け, 日本語の「損」は空けない)
             points.append(UNCHECKED_LEARNED.format(
                 measure=measure, direction=direction
-            ))
+            ).replace("損 は", "損は"))
     learned = meta.get("learned_rows")
     skipped = ""
     if learned:
@@ -3184,7 +3231,8 @@ def aligned_brief(
     比べた判定は, 赤のときだけ結論を下げ, 他は根拠に並べる. 元の実験の判定
     が無い (灰) ときは, 正解か実際の値と比べた判定にする. 検索, 効果,
     需要, 異常の結果は, 元の実験の判定が緑, 黄, 赤ならその色にする
-    (followed_brief). 他の結果は,
+    (followed_brief. 決め直した損得が学習のときと違い, 元の実験を損の差
+    で判定したときは灰). 他の結果は,
     lowered_brief で下げる向きだけそろえる. 元の実験の判定を結論にする
     とき, 答え合わせで負けた文 (behind) は緑か黄の結論にだけ添え, 推論
     した表で上回ったという箇条 (better_point) は緑でない結論から外す
@@ -3215,6 +3263,12 @@ def aligned_brief(
     # 元の実験の判定がある検索, 効果, 需要, 異常の結果の, その色での結論
     # (同じ評価で学習・評価の段階が判定するため)
     rule = followed_rule(mapping(meta))
+    # 決め直した損得は, 学習のときの損の差の判定と違う決め方になる (需要の
+    # 発注の損など)
+    if rule is not None and verdict.get("measure") == "decision" and (
+        decision_changed(mapping(meta))
+    ):
+        return changed_brief(brief)
     if rule is not None and (
         verdict.get("level") in ("good", "unclear", "bad")
     ):
@@ -3504,8 +3558,9 @@ def followed_rule(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
     """
     元の実験の判定の色を結論にする, 分類と量でない結果の決まりを返す関数
 
-    検索, 効果, 需要, 異常, ランキングの雛形は, 評価に比べる相手との差の
-    列を書くので, 学習・評価の段階が緑, 黄, 赤を出す. 要約は, 同じ評価を
+    検索, 効果, 異常, ランキングの雛形は, 評価に比べる相手との差の列を
+    書き, 需要の雛形は損の差の表 (decision_<分割>) を書くので, 学習・評価
+    の段階が緑, 黄, 赤を出す. 要約は, 同じ評価を
     基準と比べるだけ (検索, 効果, 需要, 異常) か, 比べる基準を持たない
     (ランキング) ので, 結論はその判定の色にそろえる
 
@@ -3562,7 +3617,8 @@ def followed_brief(
     (緑, 黄, 赤) の色にする関数
 
     元の実験の判定は, 評価を比べる相手との差の表として読んだもの (検索は
-    Recall@K と NDCG@K の悪い方, 効果は Qini 係数, 需要は発注の数の損,
+    Recall@K と NDCG@K の悪い方, 効果は Qini 係数, 需要は損の差の表の
+    最も手強い相手との発注の損,
     異常は Precision@K, ランキングは人気順と比べた Recall@K, NDCG などの
     悪い方). 効果で渡した表を使って数え直した
     Qini 係数が 0 以下なら, 緑の結論を黄に下げる (どちらの値にも検定が
