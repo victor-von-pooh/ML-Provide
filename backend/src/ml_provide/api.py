@@ -2862,7 +2862,7 @@ def with_chain_verdict(
     meta: dict[str, Any], store: Optional[Store] = None
 ) -> dict[str, Any]:
     """
-    段をつないだ結果の中身に, コピーした結論の判定 (chain_verdict) を入れる関数
+    段をつないだ結果の中身に, 結論の判定のコピー (chain_verdict) を入れる関数
 
     元の実験は, 結果の画面と同じく登録 (copied_from, made_from) からも
     たどる (学習の結果から作った推論パッケージなどで, 画面と食い違わない

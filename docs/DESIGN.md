@@ -529,7 +529,7 @@ API と, 確認と画面の配信を, 2 つの FastAPI のアプリに分ける 
 ├── samples/sample<n>/  # 見本 (学習用のデータ, 推論パッケージ, 推論を試す新しいデータと過去のデータ. 領域の見本はデータセットと新しい画像)
 └── results/<id>/       # 推論の結果 (ML-Inference の write_result の形. 結果の形のバージョン 1 から 5)
     ├── predictions.csv # 予測と判断の表 (結論を出し直すときは, 判断の列を除いて読み直す)
-    ├── result.yaml     # 推論パッケージ, 入力, 時刻, 決め方, まとめ, 文. 段をつないだ結果はコピーした結論の判定 (chain_verdict) も
+    ├── result.yaml     # 推論パッケージ, 入力, 時刻, 決め方, まとめ, 文. 段をつないだ結果は結論の判定のコピー (chain_verdict) も
     ├── artifacts/      # 表に収まらない中身 (配列の出力の推論パッケージの結果だけ. バージョン 2)
     └── reviews.csv     # 人の確認の記録 (異常スコアの結果だけ. ML-Inference の record_review の形)
 ```

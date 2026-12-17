@@ -1399,7 +1399,7 @@ def test_chain_terms(
 
 def saved_verdict(tmp_path: Path, result_id: str) -> Any:
     """
-    結果の result.yaml にコピーした結論の判定 (chain_verdict) を読む関数
+    結果の result.yaml に残した結論の判定のコピー (chain_verdict) を読む関数
 
     Parameters
     ----------
@@ -1521,7 +1521,7 @@ def test_chain_answer_check(
     assert "要る" not in view["brief"]["reason"]
     assert view["check"] is not None
 
-    # result.yaml に残したコピーした結論の判定 (学習・評価の段階が読む)
+    # result.yaml に残した結論の判定のコピー (学習・評価の段階が読む)
     stored = saved_verdict(tmp_path, view["id"])
     assert stored == {
         "level": view["brief"]["level"], "verdict": "unknown",
