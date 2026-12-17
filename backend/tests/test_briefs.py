@@ -6,6 +6,7 @@ import ml_quest
 import pytest
 import yaml
 from fastapi.testclient import TestClient
+from ml_quest.verdict import Evaluation, verdict_of
 from test_api import client, create, write_project  # noqa: F401
 
 from ml_provide.briefs import (
@@ -916,6 +917,122 @@ def test_search_brief() -> None:
     brief = brief_of({**SEARCH, "summary": {**summary, "evaluation": None}})
     assert brief is not None
     assert brief["verdict"] == "unknown"
+
+
+def search_verdict(recall: float, ndcg: float) -> dict[str, Any]:
+    """
+    検索の雛形の評価 (search_valid) を, 学習・評価の段階と同じ ML-Quest の
+    判定で読んだ元の実験の判定を返す関数
+
+    Parameters
+    ----------
+    recall: float
+        Recall@K (比べる相手は 0.5)
+    ndcg: float
+        NDCG@K (比べる相手は 0.5)
+
+    Returns
+    ----------
+    verdict: dict[str, Any]
+        元の実験の判定
+    """
+    columns = [
+        "k", "queries", "recall_at_k", "recall_at_k_baseline",
+        "recall_at_k_diff", "ndcg_at_k", "ndcg_at_k_baseline",
+        "ndcg_at_k_diff",
+    ]
+    row = {
+        "k": 3, "queries": 4, "recall_at_k": recall,
+        "recall_at_k_baseline": 0.5, "recall_at_k_diff": recall - 0.5,
+        "ndcg_at_k": ndcg, "ndcg_at_k_baseline": 0.5,
+        "ndcg_at_k_diff": ndcg - 0.5,
+    }
+    evaluation = Evaluation(
+        name="search_valid", split="valid", kind="table", rows=[row],
+        total_rows=1, columns=columns,
+        better={"recall_at_k": "higher", "ndcg_at_k": "higher"},
+        baseline="画素のまま",
+    )
+    verdict: dict[str, Any] = verdict_of([evaluation]).to_dict()
+
+    return verdict
+
+
+@pytest.mark.parametrize(
+    ("recall", "ndcg", "level", "label"),
+    [
+        (0.75, 0.7, "good", "reliable"),
+        (0.5, 0.6, "unclear", "unknown"),
+        (0.75, 0.4, "bad", "unreliable"),
+        (0.25, 0.4, "bad", "unreliable"),
+    ],
+)
+def test_search_brief_follows_experiment(
+    recall: float, ndcg: float, level: str, label: str
+) -> None:
+    """
+    検索の結果の結論が, 元の実験の判定 (学習・評価の段階と同じ判定) と
+    同じ色になることを確かめる関数
+
+    Parameters
+    ----------
+    recall: float
+        雛形の評価の Recall@K
+    ndcg: float
+        雛形の評価の NDCG@K
+    level: str
+        学習・評価の段階の判定の色
+    label: str
+        結論のラベルのキー
+
+    Returns
+    ----------
+    None
+    """
+    summary = SEARCH["summary"]
+    meta = {**SEARCH, "summary": {**summary, "evaluation": {
+        **summary["evaluation"], "recall_at_k": recall
+    }}}
+    verdict = search_verdict(recall, ndcg)
+    assert verdict["level"] == level
+    found = aligned_brief(brief_of(meta), verdict, meta)
+    assert found is not None
+    assert (found["level"], found["verdict"]) == (level, label)
+    assert found["basis"] == "experiment"
+    assert found["reason"] == (
+        f"{VERDICT_LABELS[label]}。学習の評価で{verdict['title']}。"
+        f"{verdict['text']}"
+    )
+    # 判定に使った数は, 学習しない検索の雛形の検証用のクエリと書く
+    head = "学習のときの評価 (索引と分けた検証用のクエリの写真): "
+    assert found["points"][0] == head + verdict["text"]
+    assert found["measures"][0] == {
+        "text": head + verdict["text"], "role": "basis"
+    }
+    # 上回ったことの箇条は, 緑の結論にだけ残す
+    better = "画素のままより、同じ種類をよく見つけます。"
+    assert (better in found["points"]) == (level == "good")
+    assert "better_point" not in found and "behind" not in found
+    if level == "unclear":
+        assert found["next"] == (
+            "並べた写真を見て、似ているかを確認してください。"
+        )
+
+
+def test_search_brief_without_experiment() -> None:
+    """
+    元の実験の判定が無い (灰) 検索の結果は, 要約の判定のままにすることを
+    確かめる関数
+
+    Returns
+    ----------
+    None
+    """
+    verdict = {"level": "unknown", "title": "判定できません", "text": None}
+    found = aligned_brief(brief_of(SEARCH), verdict, SEARCH)
+    assert found is not None
+    assert (found["level"], found["verdict"]) == ("good", "reliable")
+    assert "basis" not in found and "better_point" not in found
 
 
 def test_ranking_brief() -> None:
