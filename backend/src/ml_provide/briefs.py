@@ -99,6 +99,21 @@ SEARCH_RETRY_NEXT = (
     "写真の種類の付け方を見直すか、埋め込みを作る既製のモデルを変えて、"
     "索引を作り直してください。"
 )
+# 効果の結果の, 当てになるときと当てにならないときの次にすること
+UPLIFT_NEXT = "配る前に少数の人で試験をして、実際の効果を確認してください。"
+UPLIFT_RETRY_NEXT = (
+    "配る前に少数の人で試験をして効果を確認するか、効果の見える列を"
+    "足して学び直してください。"
+)
+# 需要と異常の結果の, 当てになるときの次にすること
+DEMAND_NEXT = "発注する前に、新しい期間でも損が小さいか確認してください。"
+ANOMALY_NEXT = (
+    "人が確認した記録と見比べて、回したものが本当に異常かを調べてください。"
+)
+# 需要と異常の結果の, 比べる相手を上回ったことの箇条 (結論が緑でなければ
+# 外す)
+DEMAND_BETTER = "前の期間と同じ数より、損が小さいです。"
+ANOMALY_BETTER = "でたらめに選ぶより、異常を上に並べられます。"
 # 基準と同じ値のときに添える理由
 TIE_REASON = "同じでは当てにしてよい差が無いためです。"
 
@@ -485,11 +500,7 @@ def uplift_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
         "reason": f"{VERDICT_LABELS[verdict]}。{'、'.join(parts)}。{only}",
         "points": uplift_points(test, counted),
         **heads,
-        "next": (
-            "配る前に少数の人で試験をして効果を確認するか、効果の見える列を"
-            "足して学び直してください。" if bad
-            else "配る前に少数の人で試験をして、実際の効果を確認してください。"
-        ),
+        "next": UPLIFT_RETRY_NEXT if bad else UPLIFT_NEXT,
     }
 
     return brief
@@ -667,20 +678,20 @@ def demand_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
             f"場合 ({short_text(baseline)}) を"
             + ("下回ります。" if reliable else f"下回りません。{tie}")
         ),
-        "next": (
-            "発注する前に、新しい期間でも損が小さいか確認してください。"
-            if reliable else RETRAIN_NEXT
-        ),
+        "next": DEMAND_NEXT if reliable else RETRAIN_NEXT,
         "points": [
             f"テスト用の分割では、見込みの損は {short_text(cost)} です。",
             "前の期間と同じ数を発注すると、損は "
             f"{short_text(baseline)} になります。",
-            "前の期間と同じ数より、損が小さいです。" if reliable
+            DEMAND_BETTER if reliable
             else TIE_POINT if tie
             else "前の期間と同じ数より、損が大きいか同じです。",
         ],
         **heads,
     }
+    # 結論が緑でないときに aligned_brief が外す, 下回ったことの箇条
+    if reliable:
+        brief["better_point"] = DEMAND_BETTER
 
     return brief
 
@@ -782,19 +793,18 @@ def anomaly_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
             f"場合 ({point_percent(base)}) を"
             + ("上回ります。" if reliable else f"上回りません。{tie}")
         ),
-        "next": (
-            "人が確認した記録と見比べて、回したものが本当に異常かを調べてください。"
-            if reliable else RETRAIN_NEXT
-        ),
+        "next": ANOMALY_NEXT if reliable else RETRAIN_NEXT,
         "points": [
             f"テスト用の分割では、{top}のうち {point_percent(found)} が異常です。",
             f"でたらめに選ぶと、異常は {point_percent(base)} です。",
-            "でたらめに選ぶより、異常を上に並べられます。" if reliable
-            else TIE_POINT if tie
+            ANOMALY_BETTER if reliable else TIE_POINT if tie
             else "でたらめに選ぶ場合を上回りません。",
         ],
         **heads,
     }
+    # 結論が緑でないときに aligned_brief が外す, 上回ったことの箇条
+    if reliable:
+        brief["better_point"] = ANOMALY_BETTER
 
     return brief
 
@@ -3129,8 +3139,9 @@ def aligned_brief(
     損得が学習のときと違い, 元の実験を損の差で判定したときは灰にする.
     元の実験の判定が緑, 黄, 赤なら, その色をラベルにする. 正解か実際の値と
     比べた判定は, 赤のときだけ結論を下げ, 他は根拠に並べる. 元の実験の判定
-    が無い (灰) ときは, 正解か実際の値と比べた判定にする. 検索の結果は,
-    元の実験の判定が緑, 黄, 赤ならその色にする (searched_brief). 他の結果は,
+    が無い (灰) ときは, 正解か実際の値と比べた判定にする. 検索, 効果,
+    需要, 異常の結果は, 元の実験の判定が緑, 黄, 赤ならその色にする
+    (followed_brief). 他の結果は,
     lowered_brief で下げる向きだけそろえる. 元の実験の判定を結論にする
     とき, 答え合わせで負けた文 (behind) は緑か黄の結論にだけ添え, 推論
     した表で上回ったという箇条 (better_point) は緑でない結論から外す
@@ -3158,12 +3169,15 @@ def aligned_brief(
         key: value for key, value in brief.items()
         if key not in ("behind", "better_point")
     }
-    # 元の実験の判定がある検索の結果の, その色での結論 (同じ雛形の評価で
-    # 学習・評価の段階が判定するため)
-    if isinstance(mapping(meta).get("search"), dict) and (
+    # 元の実験の判定がある検索, 効果, 需要, 異常の結果の, その色での結論
+    # (同じ評価で学習・評価の段階が判定するため)
+    rule = followed_rule(mapping(meta))
+    if rule is not None and (
         verdict.get("level") in ("good", "unclear", "bad")
     ):
-        return searched_brief(brief, verdict, mapping(meta), better_point)
+        return followed_brief(
+            brief, verdict, mapping(meta), rule, better_point
+        )
     if not isinstance(own, str):
         lowered = lowered_brief(brief, verdict, meta)
         return with_level(lowered)
@@ -3443,47 +3457,89 @@ def experiment_brief(
     return found
 
 
-def searched_brief(
+def followed_rule(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
+    """
+    元の実験の判定の色を結論にする, 分類と量でない結果の決まりを返す関数
+
+    検索, 効果, 需要, 異常の雛形は, 要約と同じ評価に比べる相手との差の
+    列を書くので, 学習・評価の段階が緑, 黄, 赤を出す. 要約は同じ評価を
+    基準と比べるだけなので, 結論はその判定の色にそろえる
+
+    Parameters
+    ----------
+    meta: dict[str, Any]
+        result.yaml の中身
+
+    Returns
+    ----------
+    rule: Optional[dict[str, Any]]
+        use (判定に使ったデータの呼び方. None なら分割の名前から),
+        good, unclear, bad (判定の色ごとの次にすること). 当たらない結果は
+        None
+    """
+    kind = meta.get("kind")
+    rule: Optional[dict[str, Any]]
+    if isinstance(meta.get("search"), dict):
+        # 検索の雛形は学習しないので, 学び直す文は出さない
+        rule = {"use": SEARCH_USE, "good": SEARCH_NEXT,
+                "unclear": SEARCH_NEXT, "bad": SEARCH_RETRY_NEXT}
+    elif kind == "uplift":
+        rule = {"use": None, "good": UPLIFT_NEXT,
+                "unclear": UNCLEAR_NEXT, "bad": UPLIFT_RETRY_NEXT}
+    elif kind == "demand":
+        rule = {"use": None, "good": DEMAND_NEXT,
+                "unclear": UNCLEAR_NEXT, "bad": RETRAIN_NEXT}
+    elif kind == "anomaly":
+        rule = {"use": None, "good": ANOMALY_NEXT,
+                "unclear": UNCLEAR_NEXT, "bad": RETRAIN_NEXT}
+    else:
+        rule = None
+
+    return rule
+
+
+def followed_brief(
     brief: dict[str, Any], verdict: dict[str, Any], meta: dict[str, Any],
-    better_point: Any = None
+    rule: dict[str, Any], better_point: Any = None
 ) -> dict[str, Any]:
     """
-    検索の結果の要約を, 元の実験の判定 (緑, 黄, 赤) の色にする関数
+    検索, 効果, 需要, 異常の結果の要約を, 元の実験の判定 (緑, 黄, 赤) の
+    色にする関数
 
-    元の実験の判定は, 要約と同じ雛形の評価を比べる相手との差の表として
-    読み, Recall@K と NDCG@K の悪い方で決めたもの. 推論した表には正解が
-    無いので, 結論を下げる判定は無い
+    元の実験の判定は, 要約と同じ評価を比べる相手との差の表として読んだ
+    もの (検索は Recall@K と NDCG@K の悪い方, 効果は Qini 係数, 需要は
+    発注の数の損, 異常は Precision@K). 渡した表で数え直した Qini 係数には
+    検定の数が無いので, 結論を下げずに箇条に残す
 
     Parameters
     ----------
     brief: dict[str, Any]
-        search_brief の要約 (better_point を除いたもの)
+        型ごとの要約 (better_point を除いたもの)
     verdict: dict[str, Any]
         元の実験の判定 (level が good, unclear, bad のどれか)
     meta: dict[str, Any]
         result.yaml の中身
+    rule: dict[str, Any]
+        followed_rule の決まり
     better_point: Any = None
         上回ったことの箇条 (緑でない結論では外す)
 
     Returns
     ----------
     found: dict[str, Any]
-        experiment_brief で決めた要約. 判定に使ったデータは SEARCH_USE で
-        呼び, 黄の次にすることは SEARCH_NEXT, 赤は SEARCH_RETRY_NEXT にする
+        experiment_brief で決めた要約. 判定に使ったデータは決まりの use で
+        呼び, 次にすることは決まりの判定の色ごとの文にする
     """
-    level = verdict.get("level")
+    level = str(verdict.get("level"))
     # 上回ったことの箇条は, 緑でない結論と食い違うので外す
     if level != "good" and isinstance(better_point, str):
         brief = {**brief, "points": [
             point for point in brief.get("points") or []
             if point != better_point
         ]}
-    found = experiment_brief(brief, verdict, meta, use=SEARCH_USE)
-    # 学習しない検索の雛形での, 学び直す文の置き換え
-    if level == "unclear":
-        found["next"] = SEARCH_NEXT
-    elif level == "bad":
-        found["next"] = SEARCH_RETRY_NEXT
+    found = experiment_brief(brief, verdict, meta, use=rule["use"])
+    # 型ごとの次にすること (学習しない検索で学び直す文を出さないため)
+    found["next"] = rule[level]
 
     return found
 
