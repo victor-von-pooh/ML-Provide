@@ -1003,7 +1003,7 @@ def test_search_brief_follows_experiment(
         f"{VERDICT_LABELS[label]}。学習の評価で{verdict['title']}。"
         f"{verdict['text']}"
     )
-    # 判定に使った数は, 学習しない検索の雛形の検証用のクエリと書く
+    # 判定に使った数のデータは, 索引と分けた検証用のクエリと書く
     head = "学習のときの評価 (索引と分けた検証用のクエリの写真): "
     assert found["points"][0] == head + verdict["text"]
     assert found["measures"][0] == {
@@ -1013,10 +1013,16 @@ def test_search_brief_follows_experiment(
     better = "画素のままより、同じ種類をよく見つけます。"
     assert (better in found["points"]) == (level == "good")
     assert "better_point" not in found and "behind" not in found
-    if level == "unclear":
-        assert found["next"] == (
-            "並べた写真を見て、似ているかを確認してください。"
-        )
+    # 次にすることは, 学び直す文でなく検索の雛形で変えられる所
+    nexts = {
+        "unclear": "並べた写真を見て、似ているかを確認してください。",
+        "bad": (
+            "写真の種類の付け方を見直すか、埋め込みを作る既製のモデルを"
+            "変えて索引を作り直してください。"
+        ),
+    }
+    if level in nexts:
+        assert found["next"] == nexts[level]
 
 
 def test_search_brief_without_experiment() -> None:

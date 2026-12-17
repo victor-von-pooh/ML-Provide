@@ -91,8 +91,14 @@ LIMIT_KEYS = frozenset({"budget", "budget_cost", "capacity"})
 # クエリは索引と分けただけの写真で, 学習を止める時点の選択には使わない)
 SEARCH_USE = "索引と分けた検証用のクエリの写真"
 # 検索の結果の, 当てになるときと差がはっきりしないときの次にすること
-# (学び直す学習が無いため, 並べた写真を見て確認する)
+# (確認できないときも同じ. 学び直す学習が無いため, 並べた写真を見て確認)
 SEARCH_NEXT = "並べた写真を見て、似ているかを確認してください。"
+# 検索の結果の, 当てにならないときの次にすること (学び直す学習が無いため,
+# 雛形の config で変えられる種類の付け方と既製のモデルの見直し)
+SEARCH_RETRY_NEXT = (
+    "写真の種類の付け方を見直すか、埋め込みを作る既製のモデルを変えて"
+    "索引を作り直してください。"
+)
 # 基準と同じ値のときに添える理由
 TIE_REASON = "同じでは当てにしてよい差が無いためです。"
 
@@ -945,7 +951,7 @@ def search_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
             f"({point_percent(base)}) を"
             + ("上回ります。" if reliable else f"上回りません。{tie}")
         ),
-        "next": SEARCH_NEXT if reliable else RETRAIN_NEXT,
+        "next": SEARCH_NEXT if reliable else SEARCH_RETRY_NEXT,
         "points": [
             f"雛形の評価では、{top_text}に同じ種類が入った割合は "
             f"{point_percent(found)} です。",
@@ -955,7 +961,7 @@ def search_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
         ],
         **heads,
     }
-    # 上回ったことの箇条は, 結論が緑でなければ aligned_brief が外す
+    # 結論が緑でないときに aligned_brief が外す, 上回ったことの箇条
     if reliable:
         brief["better_point"] = better
 
@@ -3152,7 +3158,7 @@ def aligned_brief(
         key: value for key, value in brief.items()
         if key not in ("behind", "better_point")
     }
-    # 検索の結果は, 元の実験の判定があればその色にする (同じ雛形の評価で
+    # 元の実験の判定がある検索の結果の, その色での結論 (同じ雛形の評価で
     # 学習・評価の段階が判定するため)
     if isinstance(mapping(meta).get("search"), dict) and (
         verdict.get("level") in ("good", "unclear", "bad")
@@ -3463,7 +3469,7 @@ def searched_brief(
     ----------
     found: dict[str, Any]
         experiment_brief で決めた要約. 判定に使ったデータは SEARCH_USE で
-        呼び, 黄の次にすることは SEARCH_NEXT にする
+        呼び, 黄の次にすることは SEARCH_NEXT, 赤は SEARCH_RETRY_NEXT にする
     """
     level = verdict.get("level")
     # 上回ったことの箇条は, 緑でない結論と食い違うので外す
@@ -3473,9 +3479,11 @@ def searched_brief(
             if point != better_point
         ]}
     found = experiment_brief(brief, verdict, meta, use=SEARCH_USE)
-    # 検索の雛形は学習しないので, 学び直す文は出さない
+    # 学習しない検索の雛形での, 学び直す文の置き換え
     if level == "unclear":
         found["next"] = SEARCH_NEXT
+    elif level == "bad":
+        found["next"] = SEARCH_RETRY_NEXT
 
     return found
 
