@@ -1326,6 +1326,94 @@ def test_diff_brief_without_experiment(kind: str) -> None:
     assert "basis" not in found and "better_point" not in found
 
 
+@pytest.mark.parametrize(
+    ("recall", "level", "label", "next_step"),
+    [
+        (0.4, "good", "reliable",
+         "並べたアイテムを見て、ユーザーに合うかを確認してください。"),
+        (0.3, "unclear", "unknown",
+         "反応の記録を増やすか、モデルの定義を見直して、学び直して"
+         "ください。"),
+        (0.2, "bad", "unreliable",
+         "反応の記録を増やすか、モデルの定義を見直して、学び直して"
+         "ください。"),
+    ],
+)
+def test_ranking_brief_follows_experiment(
+    recall: float, level: str, label: str, next_step: str
+) -> None:
+    """
+    ランキングの結果の結論が, 人気順と比べた元の実験の判定 (学習・評価の
+    段階と同じ差の表の判定) と同じ色になり, 渡した表の割合を参考と言う
+    ことを確かめる関数
+
+    Parameters
+    ----------
+    recall: float
+        学習のときのテスト用の分割の Recall@K (人気順は 0.3)
+    level: str
+        学習・評価の段階の判定の色
+    label: str
+        結論のラベルのキー
+    next_step: str
+        次にすること
+
+    Returns
+    ----------
+    None
+    """
+    verdict = diff_verdict_of(
+        "ranking_test", "recall_at_k", recall, 0.3, "higher",
+        "人気順 (学習用の反応の多い順)"
+    )
+    assert verdict["level"] == level
+    found = aligned_brief(brief_of(RANKING), verdict, RANKING)
+    assert found is not None
+    assert (found["level"], found["verdict"]) == (level, label)
+    assert found["basis"] == "experiment"
+    assert found["reason"] == (
+        f"{VERDICT_LABELS[label]}。学習の評価で{verdict['title']}。"
+        f"{verdict['text']}"
+    )
+    assert found["points"][0] == (
+        f"学習のときの評価 (学習に使っていない行): {verdict['text']}"
+    )
+    assert found["next"] == next_step
+    # 比べる基準が無いという箇条は, 渡した表の割合は参考という文に替える
+    assert "比べる基準が無いので、良し悪しは決めません。" not in found["points"]
+    assert (
+        "渡した正解の反応の表では人気順と比べていないので、この割合は参考です。"
+        in found["points"]
+    )
+    # 正解の反応の表を渡していない結果も, 学習の評価の色にする. 緑なら,
+    # 次にすることは表を選ぶ案内のまま
+    meta = {**RANKING, "ranking": {"k": 2}}
+    found = aligned_brief(brief_of(meta), verdict, meta)
+    assert found is not None and found["level"] == level
+    assert found["next"] == (
+        "推論の画面で正解の反応の表を選ぶと、上位に入った正解の割合を"
+        "数えます。" if level == "good" else next_step
+    )
+    assert "正解の反応の表を渡していません。" in found["points"]
+
+
+def test_ranking_brief_without_experiment() -> None:
+    """
+    元の実験の判定が無い (灰) ランキングの結果は, 今までどおり確認できない
+    とし, 比べる基準が無いと言うことを確かめる関数
+
+    Returns
+    ----------
+    None
+    """
+    verdict = {"level": "unknown", "title": "判定できません", "text": None}
+    found = aligned_brief(brief_of(RANKING), verdict, RANKING)
+    assert found is not None
+    assert (found["level"], found["verdict"]) == ("unknown", "unknown")
+    assert "比べる基準が無いので、良し悪しは決めません。" in found["points"]
+    assert "basis" not in found
+
+
 def test_ranking_brief() -> None:
     """
     ランキングの結果の要約が, いつも確認できないと言い, 正解の反応の表で

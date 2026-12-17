@@ -113,6 +113,22 @@ UPLIFT_MEASURED_WORSE = (
 )
 # 渡した表で数え直した Qini 係数が 0 以下のときの効果の箇条 (uplift_points)
 UPLIFT_MEASURED_POINT = "渡した表で数え直すと、でたらめに配るより良くありません。"
+# ランキングの結果の, 比べる基準が無いことの箇条と, 元の実験の判定を結論に
+# したときにその箇条に替える文 (渡した表の割合は参考にとどめる)
+RANKING_UNJUDGED = "比べる基準が無いので、良し悪しは決めません。"
+RANKING_REFERENCE = (
+    "渡した正解の反応の表では人気順と比べていないので、この割合は参考です。"
+)
+# ランキングの結果の, 当てになるときと, それ以外の次にすること (雛形は
+# ユーザーとアイテムの番号だけで学ぶので, 列でなく反応の記録とモデルを見直す)
+RANKING_NEXT = "並べたアイテムを見て、ユーザーに合うかを確認してください。"
+RANKING_RETRY_NEXT = (
+    "反応の記録を増やすか、モデルの定義を見直して、学び直してください。"
+)
+# ランキングの結果の, 正解の反応の表を渡していないときの次にすること
+RANKING_TABLE_NEXT = (
+    "推論の画面で正解の反応の表を選ぶと、上位に入った正解の割合を数えます。"
+)
 # 需要と異常の結果の, 当てになるときの次にすること
 DEMAND_NEXT = "発注する前に、新しい期間でも損が小さいか確認してください。"
 ANOMALY_NEXT = (
@@ -987,12 +1003,39 @@ def search_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
     return brief
 
 
+def ranking_share(meta: dict[str, Any]) -> Optional[float]:
+    """
+    ランキングの結果で, 正解の反応の表で数えた上位に入った正解の割合を
+    返す関数
+
+    Parameters
+    ----------
+    meta: dict[str, Any]
+        result.yaml の中身
+
+    Returns
+    ----------
+    share: Optional[float]
+        割合 (Recall@K). 正解の反応の表を渡していないか, 数えたユーザーが
+        いなければ None
+    """
+    metrics = mapping(mapping(meta.get("ranking")).get("metrics"))
+    recall, users = metrics.get("recall_at_k"), metrics.get("users")
+    share = (
+        float(recall) if is_number(recall) and is_number(users) and users > 0
+        else None
+    )
+
+    return share
+
+
 def ranking_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
     """
     ランキングの結果の要約を返す関数
 
-    判定はいつも確認できない (正解の反応の表で数えた割合はあっても, 比べる
-    基準が無いため). 理由の箇条に, 正解の反応の表で数えた値を添える
+    判定は確認できない (正解の反応の表で数えた割合はあっても, 人気順などの
+    比べる基準が無いため). 理由の箇条に, 正解の反応の表で数えた値を添える.
+    元の実験の判定があれば, aligned_brief がその色を結論にする
 
     Parameters
     ----------
@@ -1020,21 +1063,17 @@ def ranking_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
         notes.append(
             f"並べられなかったユーザーは {count_text(skipped)} 人です。"
         )
-    metrics = mapping(ranking.get("metrics"))
-    recall, users = metrics.get("recall_at_k"), metrics.get("users")
-    share = (
-        float(recall) if is_number(recall) and is_number(users) and users > 0
-        else None
-    )
+    share = ranking_share(meta)
+    users = mapping(ranking.get("metrics")).get("users")
     counted = share is not None
     if share is not None:
         notes.append(f"正解の {point_percent(share)} が上位に入りました。")
         points = [
             f"正解の反応のある {count_text(users)} 人で数えると、上位に入った"
             f"正解は {point_percent(share)} です。",
-            "比べる基準が無いので、良し悪しは決めません。",
+            RANKING_UNJUDGED,
         ]
-        reason = "比べる基準が無いので、良し悪しは決めません。"
+        reason = RANKING_UNJUDGED
     else:
         points = ["正解の反応の表を渡していません。"]
         reason = "正解の反応の表を渡していません。"
@@ -1042,12 +1081,7 @@ def ranking_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
         "decided": f"{rows} 人のユーザーにアイテムを並べました。",
         "verdict": "unknown",
         "reason": f"{VERDICT_LABELS['unknown']}。{reason}",
-        "next": (
-            "並べたアイテムを見て、ユーザーに合うかを確認してください。"
-            if counted else
-            "推論の画面で正解の反応の表を選ぶと、上位に入った正解の割合を"
-            "数えます。"
-        ),
+        "next": RANKING_NEXT if counted else RANKING_TABLE_NEXT,
         "points": points,
         "headline": f"{rows} 人にアイテムを{each}並べた",
         "headline_note": "".join(notes) or None,
@@ -3470,9 +3504,10 @@ def followed_rule(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
     """
     元の実験の判定の色を結論にする, 分類と量でない結果の決まりを返す関数
 
-    検索, 効果, 需要, 異常の雛形は, 要約と同じ評価に比べる相手との差の
-    列を書くので, 学習・評価の段階が緑, 黄, 赤を出す. 要約は同じ評価を
-    基準と比べるだけなので, 結論はその判定の色にそろえる
+    検索, 効果, 需要, 異常, ランキングの雛形は, 評価に比べる相手との差の
+    列を書くので, 学習・評価の段階が緑, 黄, 赤を出す. 要約は, 同じ評価を
+    基準と比べるだけ (検索, 効果, 需要, 異常) か, 比べる基準を持たない
+    (ランキング) ので, 結論はその判定の色にそろえる
 
     Parameters
     ----------
@@ -3483,8 +3518,8 @@ def followed_rule(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
     ----------
     rule: Optional[dict[str, Any]]
         use (判定に使ったデータの呼び方. None なら分割の名前から),
-        good, unclear, bad (判定の色ごとの次にすること). 当たらない結果は
-        None
+        good, unclear, bad (判定の色ごとの次にすること), points (箇条の
+        置き換え. 元の箇条から替える文への辞書). 当たらない結果は None
     """
     kind = meta.get("kind")
     rule: Optional[dict[str, Any]]
@@ -3502,6 +3537,16 @@ def followed_rule(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
     elif kind == "anomaly":
         rule = {"use": None, "good": ANOMALY_NEXT,
                 "unclear": UNCLEAR_NEXT, "bad": RETRAIN_NEXT}
+    elif meta.get("output_form") == "ranking":
+        # 人気順と比べた学習の評価で決めるので, 渡した表の割合は参考.
+        # 正解の反応の表を渡していない緑は, 表を選ぶ案内のまま
+        good = (
+            RANKING_NEXT if ranking_share(meta) is not None
+            else RANKING_TABLE_NEXT
+        )
+        rule = {"use": None, "good": good,
+                "unclear": RANKING_RETRY_NEXT, "bad": RANKING_RETRY_NEXT,
+                "points": {RANKING_UNJUDGED: RANKING_REFERENCE}}
     else:
         rule = None
 
@@ -3513,12 +3558,13 @@ def followed_brief(
     rule: dict[str, Any], better_point: Any = None
 ) -> dict[str, Any]:
     """
-    検索, 効果, 需要, 異常の結果の要約を, 元の実験の判定 (緑, 黄, 赤) の
-    色にする関数
+    検索, 効果, 需要, 異常, ランキングの結果の要約を, 元の実験の判定
+    (緑, 黄, 赤) の色にする関数
 
-    元の実験の判定は, 要約と同じ評価を比べる相手との差の表として読んだ
-    もの (検索は Recall@K と NDCG@K の悪い方, 効果は Qini 係数, 需要は
-    発注の数の損, 異常は Precision@K). 効果で渡した表を使って数え直した
+    元の実験の判定は, 評価を比べる相手との差の表として読んだもの (検索は
+    Recall@K と NDCG@K の悪い方, 効果は Qini 係数, 需要は発注の数の損,
+    異常は Precision@K, ランキングは人気順と比べた Recall@K, NDCG などの
+    悪い方). 効果で渡した表を使って数え直した
     Qini 係数が 0 以下なら, 緑の結論を黄に下げる (どちらの値にも検定が
     無く, 渡した表は結論を使う場面に近いため)
 
@@ -3547,6 +3593,13 @@ def followed_brief(
         brief = {**brief, "points": [
             point for point in brief.get("points") or []
             if point != better_point
+        ]}
+    # 型ごとの箇条の置き換え (ランキングの比べる基準が無いことの文など)
+    swaps = rule.get("points") or {}
+    if swaps:
+        brief = {**brief, "points": [
+            swaps.get(point, point) if isinstance(point, str) else point
+            for point in brief.get("points") or []
         ]}
     found = experiment_brief(brief, verdict, meta, use=rule["use"])
     # 型ごとの次にすること (学習しない検索で学び直す文を出さないため)
