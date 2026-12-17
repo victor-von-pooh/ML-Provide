@@ -19,6 +19,7 @@ import pandas as pd
 from ml_quest.problem import applies
 from ml_quest.questions import BY_ID
 from ml_quest.verdict import (
+    DECISION_EVALUATIONS,
     UNTESTED_EVALUATION,
     VERDICT_EVALUATIONS,
     MetricRow,
@@ -47,6 +48,13 @@ AMOUNT_NAME = re.compile(
     r"返すモデル"
 )
 CLASS_NAME = re.compile(r"常に「(?P<answer>.+)」を返すモデル")
+
+# 量を決める型の損の差の表で, 学習用の分位点を常に答える相手の名前 (ML-Quest
+# の学習のスクリプトが書く名前. 答える値は有効数字 4 桁)
+QUANTILE_NAME = re.compile(
+    r"常に学習用データの (?P<percent>[0-9]+)% 分位点 \((?P<answer>[^()]+)\) "
+    r"を答える場合"
+)
 
 # 今のやり方の名前 (学習のスクリプトと同じ「今のやり方 (<名前>)」) と,
 # 比べる相手を答えていない問題の名前
@@ -181,6 +189,57 @@ def untested_row(run: Path) -> Optional[dict[str, str]]:
     }
 
     return untested
+
+
+def quantile_answer(run: Path) -> Optional[dict[str, Any]]:
+    """
+    実験の損の差の表 (decision_<分割>.json) から, 学習用の分位点を常に答える
+    相手の名前と値を返す関数
+
+    量を決める型の学習・評価の判定 (ML-Quest の read_verdict) と同じ表を
+    使う. 推論の段階でも同じ相手と損で比べるため
+
+    Parameters
+    ----------
+    run: Path
+        実験のディレクトリ
+
+    Returns
+    ----------
+    found: Optional[dict[str, Any]]
+        name (表の名前のまま), percent (分位点の水準の %), answer (答える
+        値). テスト用 (無ければ検証用) の表に相手の行が無いか, 表が無いか
+        読めなければ None
+    """
+    folder = run / EVALUATIONS_DIR
+    files = verdict_file_paths(folder)
+    evaluations = load_evaluations(folder, files) if files else []
+    by_name = {evaluation.name: evaluation for evaluation in evaluations}
+    for name, split in DECISION_EVALUATIONS:
+        evaluation = by_name.get(name)
+        if evaluation is None or evaluation.split != split:
+            continue
+        rows = evaluation.rows if isinstance(evaluation.rows, list) else []
+        for row in rows:
+            title = row.get("trivial_name") if isinstance(row, dict) else None
+            if not isinstance(title, str):
+                continue
+            title = title.strip()
+            matched = QUANTILE_NAME.fullmatch(title)
+            if matched is None:
+                continue
+            try:
+                answer = float(matched["answer"])
+            except ValueError:
+                continue
+            if math.isfinite(answer):
+                found = {"name": title,
+                         "percent": int(matched["percent"]),
+                         "answer": answer}
+                return found
+        return None
+
+    return None
 
 
 def answer_of(name: str, exact: Any, amount: bool) -> Any:
@@ -512,7 +571,9 @@ def rival_spec(
         相手の名前. 学習で今のやり方と比べなかったことの評価の名前が先.
         無ければ None), question (今のやり方を書く問いの題. 評価があれば
         その問い. 今のやり方を答えた問題, 問いが出ない問題と, 問題が
-        無ければ None), broken (評価の表の形が崩れているか)
+        無ければ None), broken (評価の表の形が崩れているか), quantile
+        (量を決める型の損の差の表の, 学習用の分位点を常に答える相手.
+        quantile_answer の中身. 無ければ None)
     """
     amount = bundle.task in ("regression", "forecasting")
     entry = store.find(bundle_id) if store is not None else None
@@ -522,6 +583,7 @@ def rival_spec(
     answers: list[dict[str, Any]] = []
     broken = False
     untested: Optional[dict[str, str]] = None
+    quantile: Optional[dict[str, Any]] = None
     try:
         run = traced_run({**meta, "bundle_id": bundle_id}, store)
         rows = trivial_rows(run) if run is not None else []
@@ -531,6 +593,9 @@ def rival_spec(
             answers = table_answers(rows, target, amount)
             # 学習で今のやり方と比べなかったこと (ML-Quest が書いた名前と問い)
             untested = untested_row(run) if run is not None else None
+            # 量を決める型の損の差の表の相手 (推論の段階も損で比べるため)
+            if amount and run is not None:
+                quantile = quantile_answer(run)
     except Exception as error:
         LOGGER.warning("比べる相手の表を読めません", exc_info=error)
     if not answers and amount and not broken:
@@ -563,6 +628,7 @@ def rival_spec(
         "named": named,
         "question": question,
         "broken": broken,
+        "quantile": quantile,
     }
 
     return spec

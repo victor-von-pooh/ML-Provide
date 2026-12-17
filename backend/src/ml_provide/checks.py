@@ -1,6 +1,10 @@
+import math
 from typing import Any, Optional
 
+import numpy as np
 import pandas as pd
+from ml_inference.decision import quantity_cost
+from ml_quest.verdict import judge_decision_row
 
 from ml_provide.rivals import (
     amount_entries,
@@ -16,12 +20,20 @@ from ml_provide.rivals import (
 # 結論の保留の判断 (確信が低く, 予測を使わない行. accuracy には数えない)
 UNDECIDED = "保留"
 
-# 正解の列と比べて確かめるタスク (分類は accuracy, 量は MAE)
+# 正解の列と比べて確かめるタスク (分類は accuracy, 量は MAE. 量を決める型
+# は置いた量の損)
 CLASSIFICATION = "classification"
 AMOUNTS = ("regression", "forecasting")
 
 # 正解の列と行動を比べる意思決定の型 (陽性のクラスに行動するかを決める型)
 ACTING_TYPES = ("select", "triage")
+
+# 損の差の表に差の値ごとの行の数を書く, 値の種類の上限 (ML-Quest の学習の
+# スクリプトと同じ)
+MAX_DIFF_KINDS = 64
+
+# 損の差の表の行の数え方 (結論の画面の数える単位)
+LOSS_UNIT = "件"
 
 # 行動の列の値 (表を読み直すと文字になる)
 ACTED = (True, "True")
@@ -294,6 +306,213 @@ def amount_check(
     return check
 
 
+def quantity_rule(decision: Any) -> Optional[dict[str, float]]:
+    """
+    結果の意思決定から, 置いた量の損で比べるときの損得を返す関数
+
+    ML-Quest の学習のスクリプトが損の差の表を書く場合 (quantity_costs) と
+    同じ場合だけ返す. 学習・評価の段階と推論の段階で同じ損で比べるため
+
+    Parameters
+    ----------
+    decision: Any
+        結果の decision (decision と summary を持つ辞書. 無ければ None)
+
+    Returns
+    ----------
+    costs: Optional[dict[str, float]]
+        under_cost, over_cost, stock (書かなければ 0), step (書かなければ
+        1). 量を決める型でないか, 損得, 今ある量, 刻みのどれかが数でない
+        (列の名前で書いた) か, 損が 2 つとも 0 か, 刻みが 0 以下なら None
+    """
+    rule = decision.get("decision") if isinstance(decision, dict) else None
+    if not isinstance(rule, dict) or rule.get("type") != "quantity":
+        return None
+    found = {"stock": 0.0, "step": 1.0}
+    for name in ("under_cost", "over_cost", "stock", "step"):
+        value = rule.get(name)
+        if value is None and name in found:
+            continue
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            return None
+        if not math.isfinite(value):
+            return None
+        found[name] = float(value)
+    if found["step"] <= 0 or found["under_cost"] + found["over_cost"] <= 0:
+        return None
+
+    return found
+
+
+def quantile_percent(costs: dict[str, float]) -> int:
+    """
+    置く量の目指す点の水準 (%) を返す関数
+
+    Parameters
+    ----------
+    costs: dict[str, float]
+        quantity_rule の損得
+
+    Returns
+    ----------
+    percent: int
+        損の比 τ = under / (under + over) を百分位に丸め, 1 から 99 に
+        収めた値 (ML-Inference の decide_quantity と同じ)
+    """
+    under, over = costs["under_cost"], costs["over_cost"]
+    tau = under / max(under + over, 1e-12)
+    percent = int(np.clip(np.round(tau * 100), 1, 99))
+
+    return percent
+
+
+def loss_row(
+    model: np.ndarray, rival: np.ndarray, name: str
+) -> dict[str, Any]:
+    """
+    行ごとの置いた量の損と相手の損から, 損の差の表の 1 行を作る関数
+
+    Parameters
+    ----------
+    model: np.ndarray
+        行ごとの, 置いた量の損
+    rival: np.ndarray
+        行ごとの, 相手の損 (model と同じ行)
+    name: str
+        相手の名前
+
+    Returns
+    ----------
+    row: dict[str, Any]
+        ML-Quest の損の差の表と同じ形の行 (rows, value, trivial_name,
+        trivial_value, diff_mean, diff_sd, diff_counts, better, unit,
+        where). 差の値の種類が MAX_DIFF_KINDS を超えれば diff_counts は
+        None
+    """
+    diff = model - rival
+    values, counts = np.unique(np.round(diff, 9), return_counts=True)
+    pairs = [
+        [float(value), int(count)]
+        for value, count in zip(values, counts, strict=True)
+    ] if len(values) <= MAX_DIFF_KINDS else None
+    row = {
+        "rows": int(len(diff)), "value": float(model.sum()),
+        "trivial_name": name, "trivial_value": float(rival.sum()),
+        "diff_mean": float(diff.mean()),
+        "diff_sd": float(diff.std(ddof=1)) if len(diff) > 1 else None,
+        "diff_counts": pairs, "better": "lower", "unit": LOSS_UNIT,
+        "where": "渡した表の",
+    }
+
+    return row
+
+
+def quantity_check(
+    rows: pd.DataFrame, target: str, costs: dict[str, float],
+    rivals: dict[str, Any], current: Optional[pd.Series]
+) -> Optional[dict[str, Any]]:
+    """
+    量を決める型の結果を, 置いた量の損で比べる相手と比べた確認を返す関数
+
+    相手は, 学習・評価の段階の損の差の表と同じ 2 つ. 常に学習用の分位点を
+    答える場合 (置いた量は今ある量と刻みにそろえる) と, 今のやり方 (値を
+    作れた行だけ. 今ある量より少なければ今ある量)
+
+    Parameters
+    ----------
+    rows: pd.DataFrame
+        比べる行 (level の列と正解の列を持つ)
+    target: str
+        正解の列の名前
+    costs: dict[str, float]
+        quantity_rule の損得
+    rivals: dict[str, Any]
+        比べる相手 (rivals.rival_spec の中身. quantile を持つ)
+    current: Optional[pd.Series]
+        行ごとの今のやり方の値 (無ければ None)
+
+    Returns
+    ----------
+    check: Optional[dict[str, Any]]
+        metric (loss), value (置いた量の損の合計), baseline (最も手強い
+        相手の損の合計), baseline_name, baseline_label (None), rows,
+        loss_rows (相手ごとの損の差の表の行), rivals, rival_names. 置いた
+        量のある行が無いか, 相手が無ければ None
+    """
+    quantile = rivals.get("quantile")
+    if "level" not in rows.columns or not isinstance(quantile, dict):
+        return None
+    level = pd.to_numeric(rows["level"], errors="coerce")
+    actual = pd.to_numeric(rows[target], errors="coerce")
+    valid = level.notna() & actual.notna()
+    if not valid.any():
+        return None
+    level, actual = level[valid].astype(float), actual[valid].astype(float)
+    under = np.full(len(level), costs["under_cost"])
+    over = np.full(len(level), costs["over_cost"])
+    stock, step = costs["stock"], costs["step"]
+
+    def losses_of(placed: np.ndarray, mask: pd.Series) -> np.ndarray:
+        # 置いた量と実際の値から, 行ごとの損 (ML-Inference と同じ式)
+        found: np.ndarray = quantity_cost(
+            placed, actual[mask].to_numpy(dtype=float),
+            under[mask.to_numpy()], over[mask.to_numpy()]
+        )
+        return found
+
+    every = pd.Series(True, index=level.index)
+    model = losses_of(level.to_numpy(dtype=float), every)
+    loss_rows: list[dict[str, Any]] = []
+    # 常に学習用の分位点を答える場合 (決め直した損得で目指す点の水準が
+    # 変われば, 学習のときの相手と違うので比べない)
+    answer = quantile.get("answer")
+    if quantile.get("percent") == quantile_percent(costs) and isinstance(
+        answer, (int, float)
+    ) and not isinstance(answer, bool):
+        placed = stock + max(
+            float(np.round((float(answer) - stock) / step) * step), 0.0
+        )
+        loss_rows.append(loss_row(
+            model, losses_of(np.full(len(level), placed), every),
+            str(quantile.get("name")),
+        ))
+    # 今のやり方 (値を作れた行だけ)
+    if current is not None:
+        aligned = pd.to_numeric(
+            current.reindex(level.index), errors="coerce"
+        )
+        mask = aligned.notna()
+        if mask.any():
+            base = np.maximum(aligned[mask].to_numpy(dtype=float), stock)
+            loss_rows.append(loss_row(
+                model[mask.to_numpy()], losses_of(base, mask),
+                str(rivals.get("current_name") or "今のやり方"),
+            ))
+    if not loss_rows:
+        return None
+    # 最も手強い相手 (良い向きの片側の確率が最も大きい相手. ML-Quest の
+    # decision_verdict と同じ選び方)
+    judged = [judge_decision_row(row, "test") for row in loss_rows]
+    tails = [
+        tail if verdict.level != "unknown" else -1.0
+        for verdict, tail in judged
+    ]
+    chosen = loss_rows[tails.index(max(tails))]
+    check = {
+        "metric": "loss",
+        "value": chosen["value"],
+        "baseline": chosen["trivial_value"],
+        "baseline_name": chosen["trivial_name"],
+        "baseline_label": None,
+        "rows": chosen["rows"],
+        "loss_rows": loss_rows,
+        "rivals": len(loss_rows),
+        "rival_names": [row["trivial_name"] for row in loss_rows],
+    }
+
+    return check
+
+
 def result_check(
     frame: pd.DataFrame, target: str, task: Optional[str],
     decision: Any = None, rivals: Any = None,
@@ -338,7 +557,9 @@ def result_check(
         比べる相手の名前. 今のやり方を書いた問題では None).
         今のやり方を選んだときの value と rows は, 今のやり方の値を
         作れた行の値. 分類で行動を比べられれば, actions (action_check
-        の数) も持つ. 比べられなければ None (正解の列が無いか空, 予測
+        の数) も持つ. 量を決める型で元の実験の損の差の表に相手があれば,
+        置いた量の損で比べた quantity_check の中身 (metric は loss) に
+        named と question を足したもの. 比べられなければ None (正解の列が無いか空, 予測
         した行が無い, 他のタスク, 全ての行が保留か学習に使った件, 比べる
         相手が無い)
     """
@@ -373,6 +594,22 @@ def result_check(
         if actions is not None:
             check["actions"] = actions
         return check
+    # 量を決める型は, 学習・評価の段階と同じく置いた量の損で比べる (元の
+    # 実験の損の差の表に相手があるときだけ)
+    costs = quantity_rule(decision)
+    if costs is not None and isinstance(rivals, dict):
+        found_loss = quantity_check(rows, target, costs, rivals, current)
+        if found_loss is not None:
+            spec_named = rivals.get("named")
+            current_name = rivals.get("current_name")
+            found_loss.update({
+                "named": None if rivals.get("current") is not None or any(
+                    name == current_name
+                    for name in found_loss["rival_names"]
+                ) else spec_named,
+                "question": rivals.get("question"),
+            })
+            return found_loss
     truth_numbers = pd.to_numeric(rows[target], errors="coerce")
     guess_numbers = pd.to_numeric(rows["prediction"], errors="coerce")
     valid = truth_numbers.notna() & guess_numbers.notna()
