@@ -143,7 +143,7 @@ def from_part(entry: dict[str, Any], project: Optional[str]) -> bool:
     found: bool
         段の学習のプロジェクトから作った推論パッケージか
     """
-    # 実験の一覧の絞りと同じ規則 (登録の場所, 写した元, 作った重みの実験)
+    # 実験の一覧の絞りと同じ規則 (登録の場所, コピー元, 作った重みの実験)
     if not project:
         return False
     found = bool(origin_ids(entry, [{"path": project, "problem_ids": ["_"]}]))

@@ -208,14 +208,14 @@ class Store:
 
     def relocate(self, bundle_id: str, path: Path) -> dict[str, Any]:
         """
-        登録した推論パッケージの場所を, 保存場所に写したパッケージに移す関数
+        登録した推論パッケージの場所を, 保存場所にコピーしたパッケージに移す関数
 
         Parameters
         ----------
         bundle_id: str
             推論パッケージの id
         path: Path
-            写した推論パッケージのディレクトリ (保存場所の中)
+            コピーした推論パッケージのディレクトリ (保存場所の中)
 
         Returns
         ----------

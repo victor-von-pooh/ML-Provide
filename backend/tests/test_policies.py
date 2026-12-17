@@ -50,7 +50,7 @@ def client(tmp_path: Path) -> TestClient:
 
 def copy_policy(name: str, tmp_path: Path) -> Path:
     """
-    テストの方策パッケージを一時ディレクトリに写す関数
+    テストの方策パッケージを一時ディレクトリにコピーする関数
 
     Parameters
     ----------
@@ -62,7 +62,7 @@ def copy_policy(name: str, tmp_path: Path) -> Path:
     Returns
     ----------
     directory: Path
-        写した方策パッケージのディレクトリ
+        コピーした方策パッケージのディレクトリ
     """
     directory = tmp_path / name
     shutil.copytree(POLICIES / name, directory)
@@ -280,7 +280,7 @@ def test_bad_observation_falls_back(
 
 def test_needs_model_spec(client: TestClient, tmp_path: Path) -> None:
     """
-    モデルの定義を写していない方策パッケージ (組み立て方がクラスの名前だけ) を,
+    モデルの定義をコピーしていない方策パッケージ (組み立て方がクラスの名前だけ) を,
     理由付きで登録しないことを確かめる関数
 
     Parameters
@@ -331,7 +331,7 @@ def test_huge_integer_falls_back(client: TestClient, tmp_path: Path) -> None:
     assert response.status_code == 200, response.text
     result = response.json()
     assert result["action"] is None and result["status"] == "handover"
-    # 理由の文は ML-Found が返すので写さず, 理由があることを確かめる
+    # 理由の文は ML-Found が返すのでコピーせず, 理由があることを確かめる
     assert result["reasons"][0]
 
 
@@ -418,7 +418,7 @@ def test_act_does_not_wait_for_predict(
 
 def test_reloads_changed_files(client: TestClient, tmp_path: Path) -> None:
     """
-    写したモデルの定義が変わると読み直し, 読めない重みは 400 にすることを
+    コピーしたモデルの定義が変わると読み直し, 読めない重みは 400 にすることを
     確かめる関数
 
     Parameters

@@ -144,7 +144,7 @@ def test_list_experiments(client: TestClient, tmp_path: Path) -> None:
     assert listed[bundle.json()["id"]]["problem_id"] is None
     assert listed[added[0]["id"]]["problem_ids"] == []
 
-    # 写した元 (copied_from) が出力先の下なら, 保存場所に写した推論パッケージも同じ
+    # コピー元 (copied_from) が出力先の下なら, 保存場所にコピーした推論パッケージも同じ
     store = Store(tmp_path / "home")
     entries = store.read()
     for entry in entries:

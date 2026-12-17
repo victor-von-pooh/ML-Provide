@@ -55,7 +55,7 @@ export function UpliftTerms({
 }: {
   outcome: string | null | undefined
   k: number | null
-  /** 推論パッケージの効果の決め方 (結果に写していない古い結果は無し) */
+  /** 推論パッケージの効果の決め方 (結果にコピーしていない古い結果は無し) */
   learner?: string
 }) {
   return (

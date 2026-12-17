@@ -1741,7 +1741,7 @@ def test_remeasure(client: TestClient) -> None:
     steps = client.post(f"/api/results/{past['id']}/remeasure",
                         json={"write": False, "horizon": 7,
                               "time": "date"}).json()
-    # 文は ML-Inference が決めるので写さず, 段を渡さないときより 1 文多い
+    # 文は ML-Inference が決めるのでコピーせず, 段を渡さないときより 1 文多い
     # ことだけを見る
     plain = client.post(f"/api/results/{past['id']}/remeasure",
                         json={"write": False}).json()
@@ -1765,7 +1765,7 @@ def test_remeasure_keeps_experiment(
     client: TestClient, tmp_path: Path
 ) -> None:
     """
-    学習の実験の中の推論パッケージに反映するときは, 実験を書き換えずに保存場所へ写す
+    学習の実験の中の推論パッケージに反映するときは, 実験を書き換えずに保存場所へコピーする
     ことを確かめる関数
 
     Parameters
@@ -1779,7 +1779,7 @@ def test_remeasure_keeps_experiment(
     ----------
     None
     """
-    # 見本の推論パッケージを, 実験のディレクトリの中の inference に写して登録
+    # 見本の推論パッケージを, 実験のディレクトリの中の inference にコピーして登録
     added = client.post("/api/samples").json()
     shop = next(b for b in added if "来店数" in b["name"])
     run = tmp_path / "outputs" / "shop" / "2026-11-17" / "22-00-00"
@@ -1794,7 +1794,7 @@ def test_remeasure_keeps_experiment(
         json={"source": shop["sample_past"], "decision": {}},
     ).json()
 
-    # 確かめるだけなら写さず, 反映すると写した方への書き込み
+    # 確かめるだけならコピーせず, 反映するとコピーした方への書き込み
     checked = client.post(f"/api/results/{result['id']}/remeasure",
                           json={"write": False}).json()
     assert checked["copied_to"] is None
@@ -1810,7 +1810,7 @@ def test_remeasure_keeps_experiment(
     assert moved["description"]["uncertainty"]["split"] == "recent"
     assert moved["copied_from"] == str((run / "inference").resolve())
 
-    # 2 回目は写した方に書き, 戻すのも写した方. 実験のファイルは変わらない
+    # 2 回目はコピーした方に書き, 戻すのもコピーした方. 実験のファイルは変わらない
     before = {p: p.read_bytes() for p in run.rglob("*") if p.is_file()}
     again = client.post(f"/api/results/{result['id']}/remeasure",
                         json={"write": True}).json()
@@ -1821,7 +1821,7 @@ def test_remeasure_keeps_experiment(
         before
     )
 
-    # 写した元の場所はもう一度登録できない. 消すとコピーだけが消える
+    # コピー元の場所はもう一度登録できない. 消すとコピーだけが消える
     twice = client.post("/api/bundles", json={"path": str(run / "inference")})
     assert twice.status_code == 400
     assert client.delete(f"/api/bundles/{entry['id']}").status_code == 204

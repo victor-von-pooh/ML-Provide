@@ -25,7 +25,7 @@ export interface DecisionField {
  * 名前の後ろに括弧で説明を添えた文 (説明が無ければ名前だけ) を label に持たせる
  *
  * 名前は ML-Quest の表を /api/names から読むので, 読んだ後の名前を使うように, 文は引くたびに作る
- * (label は getter. スプレッドで写すと, その時の値で止まるので写さない). 説明も表の名前を使う
+ * (label は getter. スプレッドでコピーすると, その時の値で止まるのでコピーしない). 説明も表の名前を使う
  * ときは, 引くたびに作る関数で渡す
  */
 function noted<T extends object>(

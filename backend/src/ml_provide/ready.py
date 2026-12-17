@@ -3,7 +3,7 @@
 
 出どころ (ライブラリ), モデルの名前, 重みの名前から, 種類の名前の表,
 前処理, 重みのファイルの名前とライセンスの情報を読み, 推論パッケージを作る. 重みは
-推論パッケージに写さず, 使うときに出どころから読む (ML-Inference の決まり)
+推論パッケージにコピーせず, 使うときに出どころから読む (ML-Inference の決まり)
 """
 
 import hashlib
@@ -55,7 +55,7 @@ class FetchError(Exception):
     出どころから重みを取れないエラー (ネットワークのエラーと時間の上限)
     """
 
-# 画面に返すライセンスの項目 (ML-Inference が ready.license に写すもの)
+# 画面に返すライセンスの項目 (ML-Inference が ready.license にコピーするもの)
 LICENSE_KEYS = (
     "license", "status", "unknown_reason", "basis", "redistributable",
     "gated", "alert", "message", "source", "url", "attribution", "credit"

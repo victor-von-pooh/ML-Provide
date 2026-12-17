@@ -20,7 +20,7 @@ export function RowReasonCard({
 }) {
   const api = useApi()
   // 求めるのは選んだ行だけ (推論の回数は列の数 × 回数なので, 押すまで求めない)
-  // 表の「理由」で選んだ行は欄にも写す
+  // 表の「理由」で選んだ行は欄にもコピーする
   const [draft, setDraft] = useState(row === null ? '' : String(row))
   const [copied, setCopied] = useState(row)
   if (copied !== row) {

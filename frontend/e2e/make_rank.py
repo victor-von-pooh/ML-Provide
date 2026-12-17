@@ -4,7 +4,7 @@
 
 ML-Quest のランキングの骨組みの学習のスクリプトがするように, 骨組みの
 プロジェクトの実験 (outputs/<名前>/<日付>/<時刻>) に, ML-Found が書く重み
-(final_model.pt), 写した定義 (model_spec.yaml), 実験の状態 (run.json) と,
+(final_model.pt), コピーした定義 (model_spec.yaml), 実験の状態 (run.json) と,
 学習のスクリプトが書くユーザーと品物の番号の表 (rank_index.json) を置き,
 ML-Inference の make_rank_bundle で実験の中に推論パッケージ (inference) を作る.
 モデルは ML-ModelControl の同梱の 2 塔を番号の表の大きさにしたもの

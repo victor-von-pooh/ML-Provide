@@ -132,7 +132,7 @@ export function brokenNested(text: string): boolean {
  * 手順の設定の値の文を値にする. 数は数, true と false は真偽値, null は null,
  * JSON の引用符で囲んだ値は JSON の決まりで読んだ文字 (\" と \\ などのエスケープも),
  * [ か { で始まる値は JSON の決まりで読んだ配列か辞書 (入れ子も), 他は前後の空白を除いた文字.
- * 推論パッケージの画面に出た値 (optionsText) を写すと元の型に戻る. 組み込みの手順の設定は全て数か整数
+ * 推論パッケージの画面に出た値 (optionsText) をコピーすると元の型に戻る. 組み込みの手順の設定は全て数か整数
  */
 export function optionValue(
   text: string,

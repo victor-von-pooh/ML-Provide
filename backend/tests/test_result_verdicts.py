@@ -547,7 +547,7 @@ def test_result_verdict_registered(
     loose = predict(client, made["id"], paths["csv"])
     assert loose["experiment_verdict"]["reason"] == NOT_TRACED
 
-    # 赤の実験の中に写した推論パッケージを場所で登録する
+    # 赤の実験の中にコピーした推論パッケージを場所で登録する
     run = tmp_path / "outputs" / "sales" / "2026-01-01" / "09-00-00"
     shutil.copytree(made["path"], run / "inference")
     write_evaluation(run, "trivial_test", [BAD_ROW])
@@ -859,7 +859,7 @@ def test_chain_verdict_traces_made(
     tmp_path: Path, client: TestClient  # noqa: F811
 ) -> None:
     """
-    段をつないだ結果の判定の写しが, 学習の結果から作った推論パッケージでも,
+    段をつないだ結果にコピーした判定が, 学習の結果から作った推論パッケージでも,
     登録から元の実験をたどって画面の要約と同じ判定になることを確かめる
     関数
 
@@ -888,7 +888,7 @@ def test_chain_verdict_traces_made(
         encoding="utf-8"
     )
     store = Store(tmp_path / "home")
-    # (赤は画面も写しも「当てにならない」. 緑は下げないので, 画面と同じ
+    # (赤は画面もコピーも「当てにならない」. 緑は下げないので, 画面と同じ
     # 渡した表の判定のまま)
     for row, expected in ((BAD_ROW, "unreliable"), (GOOD_ROW, None)):
         write_evaluation(paths["run"], "trivial_test", [row])
@@ -909,7 +909,7 @@ def test_chain_verdict_traces_made(
     write_evaluation(paths["run"], "trivial_test", [BAD_ROW])
     untraced = api.with_chain_verdict(meta)["chain_verdict"]
     assert untraced["verdict"] != "unreliable"
-    # API で出し直したときも, 登録からたどった赤の判定の写し
+    # API で出し直したときも, 登録からたどった赤の判定のコピー
     concluded = client.post(
         f"/api/results/{result['id']}/conclude", json={"rules": {}}
     )
@@ -922,7 +922,7 @@ def test_chain_verdict_traces_made(
 
 def test_chain_verdict_removed() -> None:
     """
-    要約を決められなくなった段をつないだ結果では, 前の写しを消すことを
+    要約を決められなくなった段をつないだ結果では, 前のコピーを消すことを
     確かめる関数
 
     Returns

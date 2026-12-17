@@ -48,7 +48,7 @@ def bundle_source(entry: dict[str, Any]) -> Path:
     Returns
     ----------
     place: Path
-        保存場所に写した推論パッケージは写した元 (copied_from), 他は登録した場所
+        保存場所にコピーした推論パッケージはコピー元 (copied_from), 他は登録した場所
     """
     # コピーの元の実験の場所
     copied = entry.get("copied_from")

@@ -3,7 +3,7 @@
 
 ML-Quest の方策の骨組みの学習のように, 実験 (outputs/<名前>/<日付>/<時刻>)
 の中の policy に方策パッケージを書き出し, モデルの定義をパッケージの model.yaml に
-写して metadata.model.spec に書く. パッケージは ML-Inference のテストの方策パッケージ
+コピーして metadata.model.spec に書く. パッケージは ML-Inference のテストの方策パッケージ
 (ML-Found で書き出した CartPole の方策) を元にする
 """
 
@@ -18,7 +18,7 @@ SOURCE = (
     / "policies" / "cartpole"
 )
 
-# 骨組みが方策パッケージに写すモデルの定義のファイルの名前
+# 骨組みが方策パッケージにコピーするモデルの定義のファイルの名前
 MODEL_SPEC = "model.yaml"
 
 

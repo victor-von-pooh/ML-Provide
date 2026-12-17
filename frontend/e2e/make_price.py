@@ -7,7 +7,7 @@
 price_estimator.json, 当てはめた値を含む前処理のレシピ price_recipe.yaml,
 選んだ値段の表 price_choices.csv, 検証用とテスト用の評価
 evaluations/price_<分割>.json, 売れ行きのモデルの定義と重み, 元の表
-sales.csv) を写したもの. ML-Inference の make_price_bundle で推論パッケージを作る
+sales.csv) をコピーしたもの. ML-Inference の make_price_bundle で推論パッケージを作る
 """
 
 import shutil

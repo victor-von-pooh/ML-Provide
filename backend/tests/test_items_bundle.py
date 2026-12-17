@@ -138,7 +138,7 @@ def fake_run(path: Path, weights: Path, monitor: str) -> Path:
     path: Path
         実験のディレクトリ
     weights: Path
-        写す重み
+        コピーする重み
     monitor: str
         監視した指標
 

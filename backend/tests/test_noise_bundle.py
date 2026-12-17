@@ -576,7 +576,7 @@ def test_table_output(tmp_path: Path, client: TestClient) -> None:
     None
     """
     # 見本の雑音の予測器を符号化した行の幅 (数の列 2 つと種類の 3 つ) に
-    # して, 列の符号化を写した推論パッケージを ML-Inference の make_bundle で作る
+    # して, 列の符号化をコピーした推論パッケージを ML-Inference の make_bundle で作る
     spec = load_example("diffusion_denoiser")
     spec["inputs"]["x"]["shape"] = [8, 5]
     spec["nodes"]["x_fc"]["params"]["in_features"] = 5

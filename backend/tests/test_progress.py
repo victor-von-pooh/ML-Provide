@@ -117,7 +117,7 @@ def make_run(
     project: Path
         学習のプロジェクト
     source: str
-        写す推論パッケージの場所
+        コピーする推論パッケージの場所
     folder: str
         実験の中の推論パッケージのディレクトリの名前
     day: str
@@ -126,7 +126,7 @@ def make_run(
     Returns
     ----------
     place: Path
-        写した推論パッケージの場所
+        コピーした推論パッケージの場所
     """
     place = project / "outputs" / "run" / day / "10-00-00" / folder
     shutil.copytree(source, place)

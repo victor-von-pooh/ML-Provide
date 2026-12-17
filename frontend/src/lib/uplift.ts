@@ -91,7 +91,7 @@ export function topText(k: number | null): string {
   return k === null ? '上位 K 割' : `上位 ${Number((k * 100).toFixed(4))} %`
 }
 
-/** 結果の評価の上位 K 割の K (推論パッケージから写した K. 無ければ結論の上位 K 割の K. どちらも無ければ null) */
+/** 結果の評価の上位 K 割の K (推論パッケージからコピーした K. 無ければ結論の上位 K 割の K. どちらも無ければ null) */
 export function resultK(result: Result, summary: UpliftSummary): number | null {
   return result.uplift?.k ?? summary.top_k?.k ?? null
 }
