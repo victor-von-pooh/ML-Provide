@@ -87,6 +87,18 @@ CHANGED_NEXT = (
 # 同じ)
 LIMIT_KEYS = frozenset({"budget", "budget_cost", "capacity"})
 
+# 検索の雛形の評価の分割の呼び方 (検索の雛形は学習しないので, 検証用の
+# クエリは索引と分けただけの写真で, 学習を止める時点の選択には使わない)
+SEARCH_USE = "索引と分けた検証用のクエリの写真"
+# 検索の結果の, 当てになるときと差がはっきりしないときの次にすること
+# (確認できないときも同じ. 学び直す学習が無いため, 並べた写真を見て確認)
+SEARCH_NEXT = "並べた写真を見て、似ているかを確認してください。"
+# 検索の結果の, 当てにならないときの次にすること (学び直す学習が無いため,
+# 雛形の config で変えられる種類の付け方と既製のモデルの見直し)
+SEARCH_RETRY_NEXT = (
+    "写真の種類の付け方を見直すか、埋め込みを作る既製のモデルを変えて、"
+    "索引を作り直してください。"
+)
 # 基準と同じ値のときに添える理由
 TIE_REASON = "同じでは当てにしてよい差が無いためです。"
 
@@ -871,7 +883,8 @@ def search_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
     判定は, 雛形の評価 (`summary.evaluation`) で, 上位 K 件に同じ種類の
     写真が入った割合 (Recall@K) が, 比べる相手の割合を上回れば当てに
     なり, 上回らなければ (同じ値も) 当てにならない. 索引の写真に種類が
-    無く評価が無ければ確認できない
+    無く評価が無ければ確認できない. この判定を結論にするのは, 元の実験の
+    判定が無いときだけ (aligned_brief)
 
     Parameters
     ----------
@@ -881,7 +894,8 @@ def search_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
     Returns
     ----------
     brief: Optional[dict[str, Any]]
-        要約 (検索の結果でなければ None)
+        要約 (検索の結果でなければ None). 当てになるときは, 上回ったことの
+        箇条を better_point にも残す (aligned_brief が結論の色を見て外す)
     """
     summary = meta.get("summary")
     if not isinstance(meta.get("search"), dict) or (
@@ -916,7 +930,7 @@ def search_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
                 f"{VERDICT_LABELS['unknown']}。索引の写真に種類が無いので、"
                 "評価がありません。"
             ),
-            "next": "並べた写真を見て、似ているかを確認してください。",
+            "next": SEARCH_NEXT,
             "points": ["索引の写真に種類が無いので、評価がありません。"],
             **heads,
         }
@@ -927,6 +941,7 @@ def search_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
     reliable = found > base
     tie = TIE_REASON if found == base else ""
     verdict = "reliable" if reliable else "unreliable"
+    better = f"{name}より、同じ種類をよく見つけます。"
     brief = {
         "decided": decided,
         "verdict": verdict,
@@ -936,20 +951,19 @@ def search_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
             f"({point_percent(base)}) を"
             + ("上回ります。" if reliable else f"上回りません。{tie}")
         ),
-        "next": (
-            "並べた写真を見て、似ているかを確認してください。"
-            if reliable else RETRAIN_NEXT
-        ),
+        "next": SEARCH_NEXT if reliable else SEARCH_RETRY_NEXT,
         "points": [
             f"雛形の評価では、{top_text}に同じ種類が入った割合は "
             f"{point_percent(found)} です。",
             f"{name}では {point_percent(base)} です。",
-            f"{name}より、同じ種類をよく見つけます。" if reliable
-            else TIE_POINT if tie
+            better if reliable else TIE_POINT if tie
             else f"{name}を上回りません。",
         ],
         **heads,
     }
+    # 結論が緑でないときに aligned_brief が外す, 上回ったことの箇条
+    if reliable:
+        brief["better_point"] = better
 
     return brief
 
@@ -1612,7 +1626,9 @@ def column_measures(verdict: dict[str, Any]) -> list[str]:
     return texts
 
 
-def experiment_measure(verdict: dict[str, Any]) -> Optional[str]:
+def experiment_measure(
+    verdict: dict[str, Any], use: Optional[str] = None
+) -> Optional[str]:
     """
     元の実験の判定の数を, どのデータで測ったかを添えた文にして返す関数
 
@@ -1620,6 +1636,9 @@ def experiment_measure(verdict: dict[str, Any]) -> Optional[str]:
     ----------
     verdict: dict[str, Any]
         元の実験の判定 (result_verdicts.result_verdict)
+    use: Optional[str] = None
+        判定に使ったデータの呼び方 (省くと分割の名前から SPLIT_USES で
+        決める)
 
     Returns
     ----------
@@ -1628,7 +1647,7 @@ def experiment_measure(verdict: dict[str, Any]) -> Optional[str]:
         accuracy 93.3% (210/225)。…」(数の文が無ければ None)
     """
     text = verdict.get("text")
-    use = SPLIT_USES.get(str(verdict.get("split")))
+    use = use or SPLIT_USES.get(str(verdict.get("split")))
     if not isinstance(text, str) or not text or use is None:
         return None
     measure = f"学習のときの評価 ({use}): {text}"
@@ -3110,7 +3129,8 @@ def aligned_brief(
     損得が学習のときと違い, 元の実験を損の差で判定したときは灰にする.
     元の実験の判定が緑, 黄, 赤なら, その色をラベルにする. 正解か実際の値と
     比べた判定は, 赤のときだけ結論を下げ, 他は根拠に並べる. 元の実験の判定
-    が無い (灰) ときは, 正解か実際の値と比べた判定にする. 他の結果は,
+    が無い (灰) ときは, 正解か実際の値と比べた判定にする. 検索の結果は,
+    元の実験の判定が緑, 黄, 赤ならその色にする (searched_brief). 他の結果は,
     lowered_brief で下げる向きだけそろえる. 元の実験の判定を結論にする
     とき, 答え合わせで負けた文 (behind) は緑か黄の結論にだけ添え, 推論
     した表で上回ったという箇条 (better_point) は緑でない結論から外す
@@ -3138,6 +3158,12 @@ def aligned_brief(
         key: value for key, value in brief.items()
         if key not in ("behind", "better_point")
     }
+    # 元の実験の判定がある検索の結果の, その色での結論 (同じ雛形の評価で
+    # 学習・評価の段階が判定するため)
+    if isinstance(mapping(meta).get("search"), dict) and (
+        verdict.get("level") in ("good", "unclear", "bad")
+    ):
+        return searched_brief(brief, verdict, mapping(meta), better_point)
     if not isinstance(own, str):
         lowered = lowered_brief(brief, verdict, meta)
         return with_level(lowered)
@@ -3239,7 +3265,8 @@ def with_level(brief: Optional[dict[str, Any]]) -> Optional[dict[str, Any]]:
 
 
 def with_measures(
-    brief: dict[str, Any], verdict: dict[str, Any], role: str
+    brief: dict[str, Any], verdict: dict[str, Any], role: str,
+    use: Optional[str] = None
 ) -> dict[str, Any]:
     """
     要約の測った数に, 学習のときの評価の数を足す関数
@@ -3252,6 +3279,8 @@ def with_measures(
         元の実験の判定
     role: str
         学習のときの評価の数の役割 (判定に使った数なら basis, 他は other)
+    use: Optional[str] = None
+        判定に使ったデータの呼び方 (experiment_measure)
 
     Returns
     ----------
@@ -3259,7 +3288,7 @@ def with_measures(
         学習のときの評価の数と列ごとの結果を足した要約. basis なら先頭に,
         他の数を other にして並べる
     """
-    found = experiment_measure(verdict)
+    found = experiment_measure(verdict, use)
     if found is None:
         return brief
     measures = [
@@ -3340,7 +3369,7 @@ def changed_brief(brief: dict[str, Any]) -> dict[str, Any]:
 
 def experiment_brief(
     brief: dict[str, Any], verdict: dict[str, Any], meta: dict[str, Any],
-    behind: Any = None
+    behind: Any = None, use: Optional[str] = None
 ) -> dict[str, Any]:
     """
     元の実験の判定 (緑, 黄, 赤) を結論の判定にした要約を返す関数
@@ -3356,6 +3385,8 @@ def experiment_brief(
     behind: Any = None
         答え合わせで結論どおりの損が相手より大きく, 差がはっきりしない
         ときの文 (behind_text. 無ければ None)
+    use: Optional[str] = None
+        判定に使ったデータの呼び方 (experiment_measure)
 
     Returns
     ----------
@@ -3370,7 +3401,7 @@ def experiment_brief(
     title = verdict.get("title")
     text = verdict.get("text")
     detail = text if isinstance(text, str) and text else ""
-    found_text = experiment_measure(verdict)
+    found_text = experiment_measure(verdict, use)
 
     # 箇条の先頭は, 答え合わせで負けたこと, 判定に使った数の順
     points: list[Any] = []
@@ -3407,7 +3438,52 @@ def experiment_brief(
     # 問題の設定で答えた相手と比べずに上回ったときは, ML-Quest の見出し
     if level == "good" and isinstance(title, str) and title != TITLES["good"]:
         found["title"] = title
-    found = with_measures(found, verdict, "basis")
+    found = with_measures(found, verdict, "basis", use)
+
+    return found
+
+
+def searched_brief(
+    brief: dict[str, Any], verdict: dict[str, Any], meta: dict[str, Any],
+    better_point: Any = None
+) -> dict[str, Any]:
+    """
+    検索の結果の要約を, 元の実験の判定 (緑, 黄, 赤) の色にする関数
+
+    元の実験の判定は, 要約と同じ雛形の評価を比べる相手との差の表として
+    読み, Recall@K と NDCG@K の悪い方で決めたもの. 推論した表には正解が
+    無いので, 結論を下げる判定は無い
+
+    Parameters
+    ----------
+    brief: dict[str, Any]
+        search_brief の要約 (better_point を除いたもの)
+    verdict: dict[str, Any]
+        元の実験の判定 (level が good, unclear, bad のどれか)
+    meta: dict[str, Any]
+        result.yaml の中身
+    better_point: Any = None
+        上回ったことの箇条 (緑でない結論では外す)
+
+    Returns
+    ----------
+    found: dict[str, Any]
+        experiment_brief で決めた要約. 判定に使ったデータは SEARCH_USE で
+        呼び, 黄の次にすることは SEARCH_NEXT, 赤は SEARCH_RETRY_NEXT にする
+    """
+    level = verdict.get("level")
+    # 上回ったことの箇条は, 緑でない結論と食い違うので外す
+    if level != "good" and isinstance(better_point, str):
+        brief = {**brief, "points": [
+            point for point in brief.get("points") or []
+            if point != better_point
+        ]}
+    found = experiment_brief(brief, verdict, meta, use=SEARCH_USE)
+    # 学習しない検索の雛形での, 学び直す文の置き換え
+    if level == "unclear":
+        found["next"] = SEARCH_NEXT
+    elif level == "bad":
+        found["next"] = SEARCH_RETRY_NEXT
 
     return found
 
