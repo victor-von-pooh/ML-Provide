@@ -5,6 +5,7 @@ import { useApi } from '../../api/client'
 import type {
   EffectDistribution,
   QiniCurve,
+  QiniInterval,
   Result,
   UpliftEvaluation,
   UpliftMeasured,
@@ -427,8 +428,21 @@ export function UpliftEvaluationsView({
   )
 }
 
+/** 数え直した Qini 係数の信頼区間の判定ごとの文 */
+const INTERVAL_TEXTS: Record<QiniInterval['verdict'], string> = {
+  good: '区間が 0 より上にあるので、でたらめに配るより良いと言える。',
+  bad: '区間が 0 より下にあるので、でたらめに配るより悪いと言える。',
+  chance: '区間が 0 を含むので、でたらめに配る場合との差は偶然の範囲。',
+}
+
 /** 渡した表の処置と結果で数え直した評価 */
-function MeasuredView({ measured }: { measured: UpliftMeasured }) {
+function MeasuredView({
+  measured,
+  interval,
+}: {
+  measured: UpliftMeasured
+  interval: QiniInterval | null
+}) {
   return (
     <div className="rounded-lg border border-line p-3 text-sm">
       <p className="font-medium">渡した表の処置と結果で数え直した評価</p>
@@ -445,6 +459,16 @@ function MeasuredView({ measured }: { measured: UpliftMeasured }) {
           `。処置か結果を読めずに除いた行 ${formatNumber(measured.excluded)} 行`}
         )
       </p>
+      {interval && (
+        <p className="mt-1">
+          {metricName('qini')}の {Math.round(interval.level * 100)} % 信頼区間 (ブートストラップ{' '}
+          {formatNumber(interval.draws)} 回){' '}
+          <span className="tabular-nums">
+            {interval.low.toFixed(3)} 〜 {interval.high.toFixed(3)}
+          </span>
+          。{INTERVAL_TEXTS[interval.verdict]}
+        </p>
+      )}
       <p className="mt-1 text-xs text-ink-3">
         配る相手を無作為に分けた記録でだけ、効果の確認になる。
       </p>
@@ -689,7 +713,12 @@ export function UpliftCards({ result, summary }: { result: Result; summary: Upli
             curves={result.uplift?.curves ?? {}}
             k={k}
           />
-          {summary.measured && <MeasuredView measured={summary.measured} />}
+          {summary.measured && (
+            <MeasuredView
+              measured={summary.measured}
+              interval={result.uplift?.measured_interval ?? null}
+            />
+          )}
         </div>
       </Card>
       <TopRowsCard summary={summary} />

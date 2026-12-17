@@ -112,6 +112,14 @@ const result = {
     curves: {
       valid: { rows: [0, 50, 100], fraction: [0, 0.5, 1], qini: [0, 20, 32], random: [0, 16, 32] },
     },
+    measured_interval: {
+      low: -0.12,
+      high: 0.8,
+      level: 0.95,
+      draws: 1000,
+      seed: 0,
+      verdict: 'chance',
+    },
   },
   decision: {
     decision: { type: 'treat', budget: 2 },
@@ -218,6 +226,12 @@ describe('効果の結果の画面', () => {
     expect(within(evaluations).getAllByRole('row')[1]).toHaveTextContent('0.139')
     expect(screen.getByRole('img', { name: /^検証用の Qini 曲線/ })).toBeInTheDocument()
     expect(screen.getByText('渡した表の処置と結果で数え直した評価')).toBeInTheDocument()
+    // 数え直した Qini 係数の信頼区間と, 0 を含むときの偶然の範囲の文
+    expect(
+      screen.getByText(/Qini 係数の 95 % 信頼区間 \(ブートストラップ 1,000 回\)/),
+    ).toHaveTextContent(
+      '-0.120 〜 0.800。区間が 0 を含むので、でたらめに配る場合との差は偶然の範囲。',
+    )
 
     const top = screen.getByRole('table', { name: /^効果の上位の行/ })
     expect(within(top).getAllByRole('row')).toHaveLength(4)
