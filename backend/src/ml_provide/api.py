@@ -3020,6 +3020,54 @@ def decide_into(
     ValueError
         決め方にエラーがある場合
     """
+    meta, frame = decided_meta(place, meta, bundle, decision, store)
+    temporary = place / f".writing-{uuid.uuid4().hex[:8]}"
+    try:
+        ml_inference.write_result({**meta, "frame": frame}, temporary)
+        for name in ("predictions.csv", "result.yaml"):
+            os.replace(temporary / name, place / name)
+    finally:
+        shutil.rmtree(temporary, ignore_errors=True)
+
+
+def decided_meta(
+    place: Path, meta: dict[str, Any], bundle: ml_inference.Bundle,
+    decision: Optional[dict[str, Any]], store: Optional[Store] = None
+) -> tuple[dict[str, Any], pd.DataFrame]:
+    """
+    保存した予測から意思決定をし直した結果の中身と予測の表を, 書かずに
+    返す関数
+
+    決め直し (decide_into) と「前提を変えて試す」(trial_response) は,
+    どちらもこの関数で数える (試した前提の結論と理由が, 決め直した後の
+    結果と同じ数え方になるように)
+
+    Parameters
+    ----------
+    place: Path
+        結果のディレクトリ
+    meta: dict[str, Any]
+        result.yaml の中身
+    bundle: ml_inference.Bundle
+        結果の推論パッケージ (予測誤差を使う)
+    decision: Optional[dict[str, Any]]
+        意思決定の決め方 (None で意思決定を外す)
+    store: Optional[Store] = None
+        登録の保存場所 (段をつないだ結果に判定をコピーするとき, 元の実験を
+        たどる. 省くと, 推論したときの推論パッケージの場所だけでたどる)
+
+    Returns
+    ----------
+    found: tuple[dict[str, Any], pd.DataFrame]
+        決め直した中身 (正解の列と比べた行動の数, 答え合わせ, 段をつないだ
+        結論の判定のコピーも数え直す. バックテストは古くなるので外す) と,
+        決め直した行動を持つ予測の表
+
+    Raises
+    ----------
+    ValueError
+        決め方にエラーがある場合
+    """
     # 前の意思決定が足した列を除いた予測から決め直す (たどり直しの結果は
     # 古くなる)
     frame = read_frame(place, meta).drop(
@@ -3036,56 +3084,7 @@ def decide_into(
     meta = with_chain_verdict(
         with_tally(rechecked(meta, frame), frame), store
     )
-    temporary = place / f".writing-{uuid.uuid4().hex[:8]}"
-    try:
-        ml_inference.write_result({**meta, "frame": frame}, temporary)
-        for name in ("predictions.csv", "result.yaml"):
-            os.replace(temporary / name, place / name)
-    finally:
-        shutil.rmtree(temporary, ignore_errors=True)
-
-
-def trial_decision(
-    place: Path, meta: dict[str, Any], bundle: ml_inference.Bundle,
-    decision: dict[str, Any]
-) -> tuple[dict[str, Any], pd.DataFrame, Optional[dict[str, Any]]]:
-    """
-    決め方を変えたときの意思決定を, 結果を書き換えずに求める関数
-
-    Parameters
-    ----------
-    place: Path
-        結果のディレクトリ
-    meta: dict[str, Any]
-        result.yaml の中身
-    bundle: ml_inference.Bundle
-        結果の推論パッケージ (予測誤差を使う)
-    decision: dict[str, Any]
-        意思決定の決め方
-
-    Returns
-    ----------
-    found: tuple[dict[str, Any], pd.DataFrame, Optional[dict[str, Any]]]
-        意思決定の結果 (decision, summary, sentences, notes. 行ごとの表は
-        含めない), 試した決め方の行動を持つ予測の表, 試した前提の行動で
-        数え直した答え合わせ (できなければ None)
-
-    Raises
-    ----------
-    ValueError
-        決め方にエラーがある場合
-    """
-    # decide_into と同じく, 前の意思決定が足した列を除いた予測から決める
-    frame = read_frame(place, meta).drop(
-        columns=decision_columns(meta), errors="ignore"
-    )
-    decided: dict[str, Any] = ml_inference.decide(bundle, frame, decision)
-    tried: pd.DataFrame = decided.pop("frame")
-
-    # 答え合わせは decide_into と同じ数え方で, 試した前提の行動で数え直す
-    # (損の重さを替えても, 見逃しと空振りに数える日は変わらない)
-    counted = ahead_tally(tried, {**meta, "decision": decided})
-    found = (decided, tried, counted[0] if counted else None)
+    found = (meta, frame)
 
     return found
 
@@ -4788,9 +4787,8 @@ async def decide_trial(request: Request, result_id: str) -> dict[str, Any]:
     Returns
     ----------
     view: dict[str, Any]
-        decision (意思決定の結果), threshold (行動するかを決める境目.
-        ML-Quest の decision_threshold. 決まらなければ None), latest (結論の
-        型が latest なら, 試した決め方での最新の行の答え. 他は None)
+        trial_response の値 (decision, threshold, latest, ahead_tally,
+        actions, check, brief)
 
     Raises
     ----------
@@ -4830,35 +4828,53 @@ def trial_response(
         型が latest なら, 試した決め方での最新の行の答え. 他は None),
         ahead_tally (試した前提の行動で数え直した答え合わせ. できなければ
         None), actions (試した前提の行動を正解の列と比べた数. 数えられ
-        なければ None)
+        なければ None), check (試した前提で数え直した正解の列との確認),
+        brief (試した前提で決め直した結果の要約. 決め直し (decide) の後の
+        結果の brief と同じ決め方)
 
     Raises
     ----------
     HTTPException
         決め方が空の場合と, エラーがある場合は 400
     """
-    from ml_provide.latest import latest_of, threshold_of
+    from ml_provide.latest import latest_of, result_brief, threshold_of
     place = find_result(request, result_id)
     require_column(read_meta(place))
     if not body.decision:
         raise HTTPException(400, "試す決め方を渡してください。")
     bundle = result_bundle(request, read_meta(place))
+    store = get_store(request)
     # 決め直しが結果を書き換える間に読まないよう, ロックの中で読む
     with RESULT_LOCK:
         try:
             check_trial_numbers(body.decision)
             meta = read_meta(place)
-            decided, frame, tally = trial_decision(
-                place, meta, bundle, body.decision
+            # 決め直し (decide) と同じ数え方で, 書かずに決め直す
+            tried, frame = decided_meta(
+                place, meta, bundle, body.decision, store
             )
         except ValueError as error:
             raise user_error(error) from error
+    decided = tried["decision"]
+    verdict, _ = result_origin(tried, store)
+    # 答え合わせは試した前提の行動で数え直せたときだけ返す (数えられない
+    # ときに, 中身に残った動かす前の前提の数を返さないため)
+    counted = ahead_tally(frame, tried)
     view = {
         "decision": decided,
         "threshold": threshold_of(decided),
-        "latest": latest_of(place, meta, frame),
-        "ahead_tally": tally,
-        "actions": trial_actions(meta, decided, frame),
+        "latest": latest_of(place, tried, frame),
+        "ahead_tally": counted[0] if counted else None,
+        "actions": trial_actions(tried, decided, frame),
+        "check": tried.get("check"),
+        # 判定の印と理由の箇条も試した前提で数える (結果の画面の brief と
+        # 同じ決め方. 動かす前の前提の数と 1 つの欄に混ざらないように)
+        "brief": result_brief(
+            place, tried, aligned_brief(
+                safe_brief(tried), verdict,
+                with_bundle_decision(tried, store)
+            ), frame
+        ),
     }
 
     return view

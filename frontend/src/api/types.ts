@@ -1363,6 +1363,13 @@ export interface TrialResult {
   actions?: ActionCounts | null
   /** 結論の型が最新の答えなら, 試した決め方での最新の行の答え (他は null) */
   latest?: LatestAnswer | null
+  /** 試した前提で数え直した正解の列との確認 (無い前の API は無い) */
+  check?: ResultCheck | null
+  /**
+   * 試した前提で決め直した要約 (判定の印と理由の箇条. 決め直した後の結果の brief と同じ決め方.
+   * 無い前の API は無い)
+   */
+  brief?: Brief | null
 }
 
 /** 推論の結果のまとめ */

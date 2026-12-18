@@ -1646,6 +1646,15 @@ def test_trial_keeps_verdict(client: TestClient) -> None:
     assert after["brief"] == result["brief"]
     assert after["brief"]["level"] == "good"
 
+    # 試した前提の要約は, 同じ前提で決め直した後の要約と同じ (判定の印と
+    # 理由の箇条に, 動かす前の前提の数を混ぜない)
+    trial = tried.json()["brief"]
+    assert (trial["verdict"], trial["level"]) == ("unknown", "unknown")
+    decided = client.post(
+        f"/api/results/{result['id']}/decide", json={"decision": triage}
+    ).json()
+    assert trial == decided["brief"]
+
 
 @pytest.mark.parametrize(
     "update",

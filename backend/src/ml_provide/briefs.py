@@ -2518,8 +2518,7 @@ def rows_unit(meta: dict[str, Any]) -> str:
     return unit or "件"
 
 
-# 理由の箇条の先頭に回す集計の頭 (frontend の conclusion.ts の TOTAL_HEADS
-# と同じ文字. test_latest.py で確認する)
+# 理由の箇条の先頭に回す集計の頭
 TOTAL_HEAD = "推論した全体では、"
 ANSWERED_HEAD = "答えが出た "
 
@@ -2620,8 +2619,7 @@ def has_unanswered(latest: Optional[dict[str, Any]]) -> bool:
 
 def total_head(latest: dict[str, Any]) -> str:
     """
-    理由の箇条の先頭に回す集計の頭を返す関数 (frontend の conclusion.ts の
-    TOTAL_HEADS と同じ)
+    理由の箇条の先頭に回す集計の頭を返す関数
 
     Parameters
     ----------

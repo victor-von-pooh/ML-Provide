@@ -474,8 +474,8 @@ describe('前提を変えて試すと答え合わせを数え直す', () => {
   })
 })
 
-describe('前提を変えて試す間の, なぜ当てにできないか', () => {
-  // 答え合わせで当てにできないと判定した振り分けの結果 (判定の印と箇条は動かす前の前提で数えたもの)
+describe('前提を変えて試す間の, 判定の印と理由', () => {
+  // 答え合わせで当てにできないと判定した振り分けの結果
   const judged = {
     ...result,
     problem_terms: {
@@ -487,8 +487,8 @@ describe('前提を変えて試す間の, なぜ当てにできないか', () =>
     decision: {
       decision: { type: 'triage', positive: '1', miss_cost: 5, false_alarm_cost: 1 },
       summary: { rows: 16, acting: 1, expected_cost: 12.5 },
-      sentences: [],
-      notes: [],
+      sentences: ['16 日のうち 1 日に傘を持っていく。'],
+      notes: ['見逃しの損は 5。'],
     },
     ahead_tally: {
       rows: 16,
@@ -509,12 +509,13 @@ describe('前提を変えて試す間の, なぜ当てにできないか', () =>
   beforeEach(() => {
     decideTrial.mockReset()
     current = judged
+    // 試した前提で決め直した要約は, 決め直した後の結果と同じ決め方 (損を変えたので確認できない)
     decideTrial.mockResolvedValue({
       decision: {
         decision: { type: 'triage', positive: '1', miss_cost: 10, false_alarm_cost: 1 },
         summary: { rows: 16, acting: 3, expected_cost: 20 },
-        sentences: [],
-        notes: [],
+        sentences: ['16 日のうち 3 日に傘を持っていく。'],
+        notes: ['見逃しの損は 10。'],
       },
       ahead_tally: {
         rows: 16,
@@ -523,30 +524,70 @@ describe('前提を変えて試す間の, なぜ当てにできないか', () =>
         outcomes: { hit: 2, miss: 2, false_alarm: 1, pass: 11 },
         loss: { actual: 21, always: 12, never: 40 },
       },
+      brief: {
+        decided: '16 日のうち 3 日に傘を持っていく。',
+        verdict: 'unknown',
+        level: 'unknown',
+        reason: '確認できない。',
+        next: '',
+        points: ['決め直した損得では、まだ判定していません。', '当たり 13 日、見逃し 2 日。'],
+      },
     })
   })
 
-  it('動かしている間は, 箇条が動かす前の前提の数だと断り, 戻すと断りを外す', async () => {
+  it('動かしている間は, 判定の印と箇条も試した前提の数にし, 戻すと元に戻す', async () => {
     renderPage()
     const card = await screen.findByRole('region', { name: '前提を変えて試す' })
     // 「この結果: 失敗」の理由は, 結論のカードの中にある
-    const reasons = screen.getByRole('region', { name: '結論' })
-    // 判定は画面の印の文字で指す (画面に「判定」の見出しは無いため)
-    const note = '結論の「この結果: 失敗」の印と下の箇条は、動かす前の前提で数えたもの。'
-    expect(reasons).not.toHaveTextContent(note)
+    const conclusion = screen.getByRole('region', { name: '結論' })
+    expect(conclusion).toHaveTextContent('この結果: 失敗')
+    expect(conclusion).toHaveTextContent('当たり 13 日、見逃し 3 日。')
     fireEvent.change(within(card).getByRole('slider', { name: '見逃し 1 日の損' }), {
       target: { value: '10' },
     })
     await within(card).findByRole('table')
-    await waitFor(() => expect(reasons).toHaveTextContent(note))
-    expect(reasons).toHaveTextContent(
-      '試した前提で数え直した数は、結論と「前提を変えて試す」に出ている。',
+    // 印も箇条も試した前提で決め直した要約から出す (動かす前の前提の数と混ぜない)
+    await waitFor(() =>
+      expect(screen.getByRole('region', { name: '結論' })).toHaveTextContent('この結果: 注意'),
     )
-    // 箇条の数は動かす前のまま (断りの下に並ぶ)
-    expect(reasons).toHaveTextContent('当たり 13 日、見逃し 3 日。')
+    const tried = screen.getByRole('region', { name: '結論' })
+    expect(tried).not.toHaveTextContent('この結果: 失敗')
+    expect(document.body).toHaveTextContent('当たり 13 日、見逃し 2 日。')
+    expect(document.body).not.toHaveTextContent('当たり 13 日、見逃し 3 日。')
+    expect(document.body).toHaveTextContent(
+      '結論の「この結果: 注意」の印と下の箇条も、試した前提で数え直したもの。',
+    )
+    // 答え合わせの数も試した前提で数え直した数
+    const outcomes = screen.getByRole('list', { name: '答え合わせの数' })
+    expect(outcomes.querySelector('[data-outcome="miss"]')).toHaveTextContent('2 日')
 
     fireEvent.click(within(card).getByRole('button', { name: '元に戻す' }))
-    await waitFor(() => expect(reasons).not.toHaveTextContent(note))
+    await waitFor(() =>
+      expect(screen.getByRole('region', { name: '結論' })).toHaveTextContent('この結果: 失敗'),
+    )
+    expect(document.body).toHaveTextContent('当たり 13 日、見逃し 3 日。')
+    expect(document.body).not.toHaveTextContent('試した前提で数え直したもの。')
+  })
+
+  it('動かしている間は, 意思決定の欄の件数と前提も試した値で決めた答えにする', async () => {
+    renderPage()
+    const card = await screen.findByRole('region', { name: '前提を変えて試す' })
+    const decision = screen.getByRole('region', { name: '意思決定 (だから何をするか)' })
+    expect(decision).toHaveTextContent('16 日のうち 1 日に傘を持っていく。')
+    fireEvent.change(within(card).getByRole('slider', { name: '見逃し 1 日の損' }), {
+      target: { value: '10' },
+    })
+    await within(card).findByRole('table')
+    await waitFor(() => expect(decision).toHaveTextContent('16 日のうち 3 日に傘を持っていく。'))
+    expect(decision).not.toHaveTextContent('16 日のうち 1 日に傘を持っていく。')
+    expect(decision).toHaveTextContent('見逃しの損は 10。')
+    expect(decision).toHaveTextContent(
+      '前提を変えて試した値で決めた答え。決め直すまで、結果には保存しない。',
+    )
+
+    fireEvent.click(within(card).getByRole('button', { name: '元に戻す' }))
+    await waitFor(() => expect(decision).toHaveTextContent('16 日のうち 1 日に傘を持っていく。'))
+    expect(decision).not.toHaveTextContent('前提を変えて試した値で決めた答え。')
   })
 })
 

@@ -12,8 +12,6 @@ import {
   reasonPoints,
   TERMS_PARTICLES,
   termsHint,
-  totalHead,
-  triedPoints,
   triedReasonsNote,
 } from './conclusion'
 import shared from './conclusion-cases.json'
@@ -249,69 +247,17 @@ describe('reasonPoints', () => {
   })
 })
 
-describe('triedPoints', () => {
-  it('試している間は, 推論した全体の集計の箇条だけを試した決め方の文に替える', () => {
-    const points = [
-      '推論した全体では、14 日のうち 4 日に傘を持っていく。',
-      '見逃しと空振りの損は 10。',
-    ]
-    expect(triedPoints(points, '14 日のうち 11 日に傘を持っていく。')).toEqual([
-      '推論した全体では、14 日のうち 11 日に傘を持っていく。',
-      '見逃しと空振りの損は 10。',
-    ])
-    // 試していないときと, 集計の箇条が無いときは替えない
-    expect(triedPoints(points, null)).toEqual(points)
-    expect(
-      triedPoints(['見逃しと空振りの損は 10。'], '14 日のうち 11 日に傘を持っていく。'),
-    ).toEqual(['見逃しと空振りの損は 10。'])
-  })
-
-  it('答えが出なかった行がある結果は, 「答えが出た」の頭のまま数え直す', () => {
-    const points = ['答えが出た 20 日のうち 1 日に傘を持っていく。', '見逃しと空振りの損は 10。']
-    expect(triedPoints(points, '20 日のうち 5 日に傘を持っていく。')).toEqual([
-      '答えが出た 20 日のうち 5 日に傘を持っていく。',
-      '見逃しと空振りの損は 10。',
-    ])
-    expect(totalHead(points[0])).toBe('答えが出た ')
-    expect(totalHead('推論した全体では、14 日のうち 4 日に傘を持っていく。')).toBe(
-      '推論した全体では、',
-    )
-    expect(totalHead('見逃しと空振りの損は 10。')).toBeNull()
-    // 意思決定の無い量の結果の, 頭を付けない集計は替えない
-    const amount = ['15 件の答えが出た (平均 12.5)。']
-    expect(totalHead(amount[0])).toBeNull()
-    expect(triedPoints(amount, '15 件のうち 3 件に傘を持っていく。')).toEqual(amount)
-  })
-})
-
 describe('triedReasonsNote', () => {
-  it('試している間だけ, 判定の印と箇条が動かす前の前提の数だと, 画面の文字で断る', () => {
-    expect(triedReasonsNote(false, false, false, 'この結果: 注意')).toBeNull()
-    expect(triedReasonsNote(true, false, false, 'この結果: 注意')).toBe(
-      '結論の「この結果: 注意」の印と下の箇条は、動かす前の前提で数えたもの。試した前提で数え直した数は、結論と「前提を変えて試す」に出ている。',
-    )
-    // 推論した全体の集計を数え直したときは, それ以外の箇条だと言う
-    expect(triedReasonsNote(true, true, false, 'この結果: 注意')).toBe(
-      '結論の「この結果: 注意」の印と、「推論した全体では」以外の箇条は、動かす前の前提で数えたもの。試した前提で数え直した数は、結論と「前提を変えて試す」に出ている。',
+  it('試している間だけ, 判定の印と箇条も試した前提の数だと, 画面の文字で言う', () => {
+    expect(triedReasonsNote(false, false, 'この結果: 注意')).toBeNull()
+    expect(triedReasonsNote(true, false, 'この結果: 注意')).toBe(
+      '結論の「この結果: 注意」の印と下の箇条も、試した前提で数え直したもの。',
     )
     // 画面に無い「判定」の語は使わない. 印が無ければ箇条だけを言う
-    expect(triedReasonsNote(true, true, false, 'この結果: 良い')).not.toContain('判定')
-    expect(triedReasonsNote(true, false)).toBe(
-      '下の箇条は、動かす前の前提で数えたもの。試した前提で数え直した数は、結論と「前提を変えて試す」に出ている。',
-    )
-    // 書き出す 1 枚には「前提を変えて試す」が無いので, 断りだけにする
-    expect(triedReasonsNote(true, false, true)).toBe('根拠は、動かす前の前提で数えたもの。')
-    expect(triedReasonsNote(true, true, true)).toBe(
-      '根拠のうち「推論した全体では」以外の箇条は、動かす前の前提で数えたもの。',
-    )
-    // 集計の頭が「答えが出た」なら, その文字で指す
-    const first = '答えが出た 20 日のうち 5 日に傘を持っていく。'
-    expect(triedReasonsNote(true, true, false, null, first)).toBe(
-      '「答えが出た」以外の箇条は、動かす前の前提で数えたもの。試した前提で数え直した数は、結論と「前提を変えて試す」に出ている。',
-    )
-    expect(triedReasonsNote(true, true, true, null, first)).toBe(
-      '根拠のうち「答えが出た」以外の箇条は、動かす前の前提で数えたもの。',
-    )
+    expect(triedReasonsNote(true, false, 'この結果: 良い')).not.toContain('判定')
+    expect(triedReasonsNote(true)).toBe('下の箇条も、試した前提で数え直したもの。')
+    // 書き出す 1 枚には「前提を変えて試す」が無いので, 根拠と言う
+    expect(triedReasonsNote(true, true)).toBe('根拠も、試した前提で数え直したもの。')
   })
 })
 

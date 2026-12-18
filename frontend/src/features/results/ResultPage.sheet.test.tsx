@@ -251,6 +251,15 @@ describe('1 枚に書き出す', () => {
           answer: '傘を持っていかない',
           text: '2026-12-12 は傘を持っていかない',
         },
+        // 試した前提で決め直した要約 (推論した全体の集計も試した決め方で数える)
+        brief: {
+          ...current.brief,
+          headline: '2026-12-12 は傘を持っていかない',
+          points: [
+            `推論した全体では、40 人のうち ${decision.budget} 人に連絡する。`,
+            '見逃しと空振りの損は 10。',
+          ],
+        },
       }),
     )
     renderPage()
@@ -263,7 +272,7 @@ describe('1 枚に書き出す', () => {
         '2026-12-12 は傘を持っていかない',
       ),
     )
-    // 推論した全体の集計も試した決め方で数え直し, 他の箇条はそのまま
+    // 理由の箇条は, 試した前提で決め直した要約の箇条
     expect(screen.getByText('推論した全体では、40 人のうち 4 人に連絡する。')).toBeInTheDocument()
     expect(screen.queryByText('推論した全体では、40 人のうち 2 人に連絡する。')).toBeNull()
     expect(screen.getByText('見逃しと空振りの損は 10。')).toBeInTheDocument()

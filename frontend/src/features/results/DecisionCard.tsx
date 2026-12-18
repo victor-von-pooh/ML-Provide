@@ -3,7 +3,7 @@ import { History, RefreshCw } from 'lucide-react'
 import { useState } from 'react'
 
 import { useApi } from '../../api/client'
-import type { BacktestGuard, Result } from '../../api/types'
+import type { BacktestGuard, DecisionResult, Result } from '../../api/types'
 import { Button, Card, ErrorBox } from '../../components/common'
 import { describedBy } from '../../components/common-utils'
 import { FieldProblems } from '../../components/ui'
@@ -13,12 +13,26 @@ import { formatValue } from '../../lib/format'
 import { guardLine, guardValue, guardVerdict } from '../../lib/guard'
 import { DecisionEditor } from './DecisionEditor'
 
-/** 意思決定 (何をどれだけするか, 前提, たどり直し) と決め直し */
-export function DecisionCard({ result, bundleAlive }: { result: Result; bundleAlive: boolean }) {
+/**
+ * 意思決定 (何をどれだけするか, 前提, たどり直し) と決め直し. 前提を変えて試している間は, 何をどれだけ
+ * するかと前提を試した値で決めた答えにする (同じ画面の結論と数が食い違わないように)
+ */
+export function DecisionCard({
+  result,
+  bundleAlive,
+  tried = null,
+}: {
+  result: Result
+  bundleAlive: boolean
+  /** 前提を変えて試した意思決定 (試していなければ null) */
+  tried?: DecisionResult | null
+}) {
   const api = useApi()
   const client = useQueryClient()
-  const decided = result.decision
-  const [form, setForm] = useState<DecisionForm>(() => toDecisionForm(decided?.decision))
+  const saved = result.decision
+  // 欄に出す意思決定 (試している間は試した値で決めた答え)
+  const decided = tried ?? saved
+  const [form, setForm] = useState<DecisionForm>(() => toDecisionForm(saved?.decision))
   const { decision, problems } = fromDecisionForm(form, result.classes ?? [])
   // 結果を返った値に置き換え, 表を読み直す
   const refresh = (next: Result) => {
@@ -30,9 +44,10 @@ export function DecisionCard({ result, bundleAlive }: { result: Result; bundleAl
     onSuccess: refresh,
   })
   const replay = useMutation({ mutationFn: () => api.backtest(result.id), onSuccess: refresh })
-  // 段をつないだ結果は, 入力のファイルに前の段の予測が無いのでバックテストしない
+  // 段をつないだ結果は, 入力のファイルに前の段の予測が無いのでバックテストしない. 保存した
+  // バックテストは動かす前の前提で数えるので, 試している間はバックテストの結果も操作も出さない
   const canReplay =
-    !!decided && !!result.has_target && !result.forecast && bundleAlive && !result.chain
+    !!saved && !!result.has_target && !result.forecast && bundleAlive && !result.chain && !tried
   return (
     <Card
       title="意思決定 (だから何をするか)"
@@ -60,6 +75,11 @@ export function DecisionCard({ result, bundleAlive }: { result: Result; bundleAl
     >
       {decided ? (
         <>
+          {tried && (
+            <p data-decision-tried className="mb-2 text-[15px] font-medium text-warning-text">
+              前提を変えて試した値で決めた答え。決め直すまで、結果には保存しない。
+            </p>
+          )}
           <ul className="mb-2 flex flex-col gap-1 text-base">
             {decided.sentences.map((sentence) => (
               <li key={sentence}>{sentence}</li>
@@ -80,7 +100,12 @@ export function DecisionCard({ result, bundleAlive }: { result: Result; bundleAl
           を書くと、行ごとの行動と、その前提での見込みの得と損を出す。
         </p>
       )}
-      {result.backtest && (
+      {result.backtest && tried && (
+        <p data-backtest-tried className="mb-4 text-sm text-ink-2">
+          過去のデータでバックテストした結果は、動かす前の前提で数えたもの。試している間は出さない。
+        </p>
+      )}
+      {result.backtest && !tried && (
         <section aria-label="バックテスト" className="mb-4 rounded-lg border border-line p-3">
           <h3 className="mb-2 text-xs font-semibold text-ink-2">
             過去のデータでバックテストした結果 ({result.backtest.rows.toLocaleString()} 行)

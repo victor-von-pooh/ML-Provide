@@ -1,12 +1,9 @@
-import re
 from pathlib import Path
 from typing import Any
 
 import pandas as pd
 
 from ml_provide.briefs import (
-    ANSWERED_HEAD,
-    TOTAL_HEAD,
     brief_of,
     latest_brief,
     plain_total,
@@ -239,22 +236,3 @@ def test_latest_unit_default(tmp_path: Path) -> None:
         "推論した 3 件 (先の日の答えのために足した 1 件を含む) のうち、"
         "日付が最も新しい答え。"
     )
-
-
-def test_total_heads_match_frontend() -> None:
-    """
-    理由の箇条の先頭の 2 つの頭の文字が, backend と frontend (conclusion.ts
-    の TOTAL_HEADS) で同じことを確かめる関数 (食い違うと, 前提を変えて
-    試すときに画面が集計の箇条を数え直さないため)
-
-    Returns
-    ----------
-    None
-    """
-    source = (
-        Path(__file__).parents[2] / "frontend/src/lib/conclusion.ts"
-    ).read_text(encoding="utf-8")
-    found = re.search(r"const TOTAL_HEADS = \[([^\]]*)\]", source)
-    assert found is not None
-    heads = re.findall(r"'([^']*)'", found.group(1))
-    assert heads == [TOTAL_HEAD, ANSWERED_HEAD]

@@ -111,7 +111,6 @@ import {
   premiseTiles,
   reasonPoints,
   termsHint,
-  triedPoints,
   triedReasonsNote,
 } from '../../lib/conclusion'
 import { aheadWords } from '../../lib/ahead'
@@ -1161,8 +1160,9 @@ export function ResultPage() {
   // 需要の結果は商品ごとの先の期間の需要の分位点 (結論は分位点と実験の評価, 意思決定は水準 τ の分位点から在庫を引いた発注)
   const demand = demandSummary(data)
   const ordered = orderDecisionSummary(data)
-  // 頭の 3 行の要約 (判定はバックエンドが決める. 効果の結果は専門の語と表を「くわしく見る」に畳む)
-  const brief = data.brief ?? null
+  // 頭の 3 行の要約 (判定はバックエンドが決める. 効果の結果は専門の語と表を「くわしく見る」に畳む).
+  // 前提を変えて試している間は, 下で試した前提の要約に替える
+  const savedBrief = data.brief ?? null
   const form = data.artifacts?.form ?? data.output_form ?? ''
   // 予測誤差を種類ごとに分けられる列 (回帰と予測の推論パッケージの, 予測と判断と目的の列を除いた列)
   const target = bundle.data?.description?.target
@@ -1421,6 +1421,12 @@ export function ResultPage() {
   const baseKey = JSON.stringify(data.decision?.decision ?? null)
   const trialOf = trial && trial.base === baseKey ? trial.tried : null
   const tried = trialOf?.decision ?? null
+  // 試している間は, 判定の印と理由の箇条も試した前提で決め直した要約にする (バックエンドが決め直しと
+  // 同じ決め方で返す. 動かす前の前提の数と 1 つの欄に混ざらないように)
+  const brief = trialOf && trialOf.brief !== undefined ? trialOf.brief : savedBrief
+  // 試している間の答え合わせと, 正解の列との確認 (試した前提で数え直した数)
+  const tally = trialOf ? (trialOf.ahead_tally ?? null) : (data.ahead_tally ?? null)
+  const check = trialOf && trialOf.check !== undefined ? trialOf.check : (data.check ?? null)
   // 結論の型が最新の答えなら, 結論の頭は最新の行の答え (試している間は試した決め方での答え)
   const latest = trialOf ? (trialOf.latest ?? null) : (brief?.latest ?? null)
   // 正解の列が複数の結果は, 予測した列を並べる (要約の平均は最初の列だけの値のため)
@@ -1433,23 +1439,13 @@ export function ResultPage() {
       : (conclusionSentence(tried ?? data.decision, brief, data.problem_terms) ??
         data.sentences[0] ??
         null)
-  // 理由の箇条 (試している間は, 推論した全体の集計を試した決め方で数え直す)
-  const basePoints = brief ? reasonPoints(brief) : []
-  const reasons = brief
-    ? triedPoints(
-        basePoints,
-        tried && latest ? conclusionSentence(tried, null, data.problem_terms) : null,
-      )
-    : []
-  // 試している間は, 判定の印と箇条がどの前提の数かを箇条の上で断る (先頭の集計だけは数え直している)
-  // triedPoints は数え直したときだけ先頭の箇条を替えるので, 先頭が元と違えば数え直している
-  const replacedFirst = reasons[0] !== basePoints[0]
+  // 理由の箇条 (試している間は, 試した前提で決め直した要約の箇条)
+  const reasons = brief ? reasonPoints(brief) : []
+  // 試している間は, 判定の印と箇条も試した前提の数だと箇条の上で言う
   const reasonsNote = triedReasonsNote(
     tried !== null,
-    replacedFirst,
     false,
     brief ? verdictName(brief.verdict) : null,
-    reasons[0],
   )
   // 推論のときに先の行を足したら, 件数が渡したファイルより多い理由を添える
   const added = data.ahead?.added ?? 0
@@ -1471,8 +1467,8 @@ export function ResultPage() {
     : chain
       ? chainCriteriaLines({
           success: data.problem_info?.success,
-          // 試している間の損は動かす前の前提の数なので, 基準の文だけを出す (損は断りの下の箇条に残す)
-          tally: tried ? null : data.ahead_tally,
+          // 試している間は試した前提で数え直した答え合わせの損
+          tally,
           words: aheadWords(data),
           lossUnit: data.problem_terms?.loss_unit,
         })
@@ -1481,8 +1477,8 @@ export function ResultPage() {
           baseline: data.problem_info?.baseline,
           decided: latest ? null : (tried ?? data.decision),
           actions: latest ? null : actions,
-          check: data.check,
-          loss: data.ahead_tally?.loss ?? null,
+          check,
+          loss: tally?.loss ?? null,
           terms: data.problem_terms,
         })
   // 前提のカードは, 意思決定を選べる結果 (2 つの種類の分類と, 量) か, 意思決定のある結果だけ
@@ -1610,7 +1606,7 @@ export function ResultPage() {
         note,
         tried: tried !== null,
         reasons: distinctPoints(reasons),
-        reasonsNote: triedReasonsNote(tried !== null, replacedFirst, true, null, reasons[0]),
+        reasonsNote: triedReasonsNote(tried !== null, true),
         premise: premise.tiles ?? [],
         triedPremise: tried ? premiseTiles(tried.decision, data.problem_terms) : null,
         // 既製の重みのライセンスとクレジット (結論を渡された人が, 使ってよいかを決められるように)
@@ -1686,7 +1682,8 @@ export function ResultPage() {
           />
         )}
         {/* 答え合わせの数は結論と理由の後に置く (狭い幅でも, 最初の画面で結論を読めるようにするため) */}
-        {!chain && <AheadCheck result={data} framed />}
+        {/* 試している間は, 試した前提の行動で数え直した答え合わせ (結論と理由と同じ前提の数) */}
+        {!chain && <AheadCheck result={{ ...data, ahead_tally: tally }} framed />}
         {/* 書き出しは理由を読んだ後に置く (理由より先に, 書き出す操作が目に入らないように) */}
         {sentence && (
           <div>
@@ -1734,6 +1731,7 @@ export function ResultPage() {
                   key={`decision:${JSON.stringify(data.decision?.decision ?? null)}`}
                   result={data}
                   bundleAlive={bundleAlive}
+                  tried={tried}
                 />
               </div>
             )}

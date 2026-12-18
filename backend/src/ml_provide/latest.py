@@ -514,7 +514,8 @@ def latest_of(
 
 def result_brief(
     place: Path, meta: dict[str, Any],
-    brief: Optional[dict[str, Any]]
+    brief: Optional[dict[str, Any]],
+    frame: Optional[pd.DataFrame] = None
 ) -> Optional[dict[str, Any]]:
     """
     結果の要約に, 結論の型が latest なら最新の行の答えを入れる関数
@@ -527,6 +528,8 @@ def result_brief(
         result.yaml の中身
     brief: Optional[dict[str, Any]]
         要約 (確かさをそろえた後のもの. 要約を持たない結果は None)
+    frame: Optional[pd.DataFrame] = None
+        予測の表 (省くと保存した表を読む. 前提を変えて試すときは試した表)
 
     Returns
     ----------
@@ -537,7 +540,7 @@ def result_brief(
     if brief is None:
         return None
 
-    latest = latest_of(place, meta)
+    latest = latest_of(place, meta, frame)
     found = latest_brief(
         brief, latest, plain_total(meta, has_unanswered(latest))
     )

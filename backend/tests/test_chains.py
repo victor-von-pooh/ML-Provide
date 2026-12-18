@@ -1581,12 +1581,26 @@ def test_chain_answer_check(
         "ahead_tally"
     ] == tally
 
+    # 前提を変えて試した要約 (判定の印と理由の箇条) は, 同じ前提で決め
+    # 直した後の要約と同じ (動かす前の前提の数を混ぜない)
+    redecided = {**triage, "positive": "要る", "miss_cost": 0.001,
+                 "false_alarm_cost": 1000}
+    preview = client.post(
+        f"/api/results/{view['id']}/decide-trial",
+        json={"decision": redecided},
+    ).json()
+    assert preview["brief"] != view["brief"]
+
     # 意思決定を決め直すと数え直す (どれも回さないなら空振りが無い)
-    again = client.post(f"/api/results/{view['id']}/decide", json={
-        "decision": {**triage, "positive": "要る", "miss_cost": 0.001,
-                     "false_alarm_cost": 1000},
-    })
+    again = client.post(
+        f"/api/results/{view['id']}/decide", json={"decision": redecided}
+    )
     assert again.status_code == 200, again.text
+    assert preview["brief"] == again.json()["brief"]
+    assert preview["check"] == again.json()["check"]
+    assert preview["decision"]["sentences"] == (
+        again.json()["decision"]["sentences"]
+    )
     redone = again.json()["ahead_tally"]
     assert redone["outcomes"]["hit"] == 0
     assert redone["outcomes"]["false_alarm"] == 0

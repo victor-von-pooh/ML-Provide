@@ -211,7 +211,6 @@ export function actionBasis(result: Pick<Result, 'decision'>): string | null {
  * 前提を変えて試している間は, 表の「行動」は動かす前の前提で決めた答えのままで, 結論とは食い違う.
  * 「上の結論と同じ決め方」と言うと結論と表のどちらを信じればよいか迷うので, 初めの文を, 表は動かす前の
  * 前提のままで, 試した前提での答えは結論と「前提を変えて試す」に出ていると言う文に替える
- * (triedReasonsNote と同じ言い方)
  *
  * @param result - 結果 (意思決定と問題の言葉)
  * @param tried - 前提を変えて試しているか
