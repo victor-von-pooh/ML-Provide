@@ -555,7 +555,11 @@ describe('前提を変えて試す間の, 判定の印と理由', () => {
     expect(document.body).toHaveTextContent('当たり 13 日、見逃し 2 日。')
     expect(document.body).not.toHaveTextContent('当たり 13 日、見逃し 3 日。')
     expect(document.body).toHaveTextContent(
-      '結論の「この結果: 注意」の印と下の箇条も、試した前提で数え直したもの。',
+      '結論の「この結果: 注意」の印と下の箇条も、試した前提で決め直したもの。',
+    )
+    // 印のすぐ下で, 試した前提の判定だと言う (保存した判定と取り違えないように)
+    expect(tried).toHaveTextContent(
+      'この印は、試した前提で決め直した判定。元に戻すと、保存した結果の判定に戻る。',
     )
     // 答え合わせの数も試した前提で数え直した数
     const outcomes = screen.getByRole('list', { name: '答え合わせの数' })
@@ -566,7 +570,8 @@ describe('前提を変えて試す間の, 判定の印と理由', () => {
       expect(screen.getByRole('region', { name: '結論' })).toHaveTextContent('この結果: 失敗'),
     )
     expect(document.body).toHaveTextContent('当たり 13 日、見逃し 3 日。')
-    expect(document.body).not.toHaveTextContent('試した前提で数え直したもの。')
+    expect(document.body).not.toHaveTextContent('試した前提で決め直したもの。')
+    expect(document.body).not.toHaveTextContent('この印は、試した前提で決め直した判定。')
   })
 
   it('動かしている間は, 意思決定の欄の件数と前提も試した値で決めた答えにする', async () => {
@@ -582,7 +587,7 @@ describe('前提を変えて試す間の, 判定の印と理由', () => {
     expect(decision).not.toHaveTextContent('16 日のうち 1 日に傘を持っていく。')
     expect(decision).toHaveTextContent('見逃しの損は 10。')
     expect(decision).toHaveTextContent(
-      '前提を変えて試した値で決めた答え。決め直すまで、結果には保存しない。',
+      '前提を変えて試した値で決めた答え。この結果には保存していない。',
     )
 
     fireEvent.click(within(card).getByRole('button', { name: '元に戻す' }))

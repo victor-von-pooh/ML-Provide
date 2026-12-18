@@ -77,7 +77,7 @@ export function DecisionCard({
         <>
           {tried && (
             <p data-decision-tried className="mb-2 text-[15px] font-medium text-warning-text">
-              前提を変えて試した値で決めた答え。決め直すまで、結果には保存しない。
+              前提を変えて試した値で決めた答え。この結果には保存していない。この値を結果に残すには、下の欄に同じ値を入れて決め直す。
             </p>
           )}
           <ul className="mb-2 flex flex-col gap-1 text-base">

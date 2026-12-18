@@ -1747,6 +1747,15 @@ def test_chain_latest(
     # 試しても結果は変わらない
     again = client.get(f"/api/results/{view['id']}").json()
     assert again["brief"] == brief
+    # 試した要約と確認は, 同じ値で決め直した後の結果と同じ (試すときだけ
+    # 読み直さない予測の表を最新の答えに使っても食い違わない)
+    redo = client.post(f"/api/results/{view['id']}/decide", json={
+        "decision": {**triage, "positive": "要る", "miss_cost": 0.001,
+                     "false_alarm_cost": 1000},
+    })
+    assert redo.status_code == 200, redo.text
+    assert body["brief"] == redo.json()["brief"]
+    assert body["check"] == redo.json()["check"]
 
 
 def test_chain_future_rows(

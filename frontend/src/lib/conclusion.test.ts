@@ -251,7 +251,7 @@ describe('triedReasonsNote', () => {
   it('試している間だけ, 判定の印と箇条も試した前提の数だと, 画面の文字で言う', () => {
     expect(triedReasonsNote(false, false, 'この結果: 注意')).toBeNull()
     expect(triedReasonsNote(true, false, 'この結果: 注意')).toBe(
-      '結論の「この結果: 注意」の印と下の箇条も、試した前提で数え直したもの。',
+      '結論の「この結果: 注意」の印と下の箇条も、試した前提で決め直したもの。',
     )
     // 画面に無い「判定」の語は使わない. 印が無ければ箇条だけを言う
     expect(triedReasonsNote(true, false, 'この結果: 良い')).not.toContain('判定')

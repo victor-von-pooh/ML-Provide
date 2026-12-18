@@ -9,6 +9,7 @@ import {
   type PremiseTile,
   smallColumnsText,
   TRAINING_LEVELS,
+  TRIED_VERDICT_NOTE,
   VERDICT_LEVELS,
 } from '../../lib/conclusion'
 import { levelBadge, verdictName } from '../../lib/labels'
@@ -116,6 +117,12 @@ export function ConclusionCard({
   /** 弱めて見せるときにカードの中に入れる理由 */
   children?: ReactNode
 }) {
+  // 試している間は, 印のすぐ下で試した前提の判定だと言う (保存した結果の判定と取り違えないように)
+  const triedVerdict = tried && (
+    <p data-verdict-tried className="text-[15px] font-medium text-warning-text">
+      {TRIED_VERDICT_NOTE}
+    </p>
+  )
   const triedNote = tried && (
     <p data-tried className="text-[15px] font-medium text-warning-text">
       前提を変えて試した結論。試しただけで、問題の設定はまだ変えていない。
@@ -131,6 +138,7 @@ export function ConclusionCard({
         <div data-verdict="unreliable">
           <VerdictLabel verdict="unreliable" />
         </div>
+        {triedVerdict}
         <h2 className="text-2xl leading-snug font-bold">この結論は当てにできません</h2>
         {children}
         {triedNote}
@@ -154,6 +162,7 @@ export function ConclusionCard({
           <VerdictLabel verdict={verdict} title={title} />
         </div>
       )}
+      {verdict && triedVerdict}
       <p className="text-[15px] text-ink-3">結論</p>
       <p data-sentence className="text-[28px] leading-snug font-bold">
         {sentence}
