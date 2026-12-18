@@ -1942,7 +1942,9 @@ def compared_brief(
         # 理由の文は, 学習・評価の判定と同じ損の差の表の文 (ML-Quest)
         # (差があるとは言えないことと判定できない理由も, その文が言う)
         judged = decision_verdict(list(check.get("loss_rows") or []), "test")
-        same, ending = judged.text or "", judged.reason or ""
+        # 損は結果の意思決定の損得で数えたので, その値を文の頭で言う
+        same = counted_text(judged.text or "", meta)
+        ending = judged.reason or ""
         closed = True
         next_step = (
             "新しい表でも同じように損が小さいか確認してから使ってください。"
@@ -2845,6 +2847,88 @@ def ahead_check_lines(
     return lines
 
 
+# ML-Quest の損の差の判定の文の頭 (学習・評価の段階では, 問題の設定で
+# 決めた損得で数えるので当たる)
+QUEST_DECISION_HEAD = "問題の設定で決めた損得で数えると、"
+
+
+def cost_head(meta: dict[str, Any], unit: str = "件") -> Optional[str]:
+    """
+    結果の意思決定の損得の値で数えたことを言う, 判定の文の頭を返す関数
+
+    推論の結果の損は, 結果の意思決定の損得で数える. 決め直した結果と,
+    前提を変えて試している間は, 問題の設定の損得と違う値で数えるので,
+    値をそのまま書く
+
+    Parameters
+    ----------
+    meta: dict[str, Any]
+        result.yaml の中身 (decision は今の意思決定)
+    unit: str = "件"
+        数え方 (傘の課題なら「日」)
+
+    Returns
+    ----------
+    head: Optional[str]
+        「見逃し 1 日の損を 5、空振り 1 日の損を 1 として数えると、」の
+        ような頭 (振り分ける型と量を決める型で, 損得が数のときだけ. 他は
+        None)
+    """
+    decision = mapping(mapping(meta.get("decision")).get("decision"))
+    kind = decision.get("type")
+    keys = {
+        "triage": ("miss_cost", "false_alarm_cost"),
+        "quantity": ("under_cost", "over_cost"),
+    }.get(str(kind))
+    if keys is None:
+        return None
+    first, second = (decision.get(key) for key in keys)
+    if not is_number(first) or not is_number(second):
+        return None
+    one, other = value_text(float(first)), value_text(float(second))
+    if kind == "triage":
+        head = (
+            f"見逃し 1 {unit}の損を {one}、空振り 1 {unit}の損を {other} "
+            "として数えると、"
+        )
+    else:
+        head = (
+            f"1 単位足りないときの損を {one}、1 単位余ったときの損を {other} "
+            "として数えると、"
+        )
+
+    return head
+
+
+def counted_text(
+    text: str, meta: dict[str, Any], unit: str = "件"
+) -> str:
+    """
+    ML-Quest の損の差の判定の文の頭を, 結果の意思決定の損得の値で言い
+    直す関数
+
+    Parameters
+    ----------
+    text: str
+        decision_verdict の文
+    meta: dict[str, Any]
+        result.yaml の中身
+    unit: str = "件"
+        数え方
+
+    Returns
+    ----------
+    text: str
+        頭を言い直した文 (頭が違うか, 損得の値を書けなければそのまま)
+    """
+    head = cost_head(meta, unit)
+    if head is None or not text.startswith(QUEST_DECISION_HEAD):
+        return text
+    text = head + text[len(QUEST_DECISION_HEAD):]
+
+    return text
+
+
 def ahead_brief(
     meta: dict[str, Any], tally: dict[str, Any], ahead: dict[str, Any]
 ) -> Optional[dict[str, Any]]:
@@ -2920,7 +3004,8 @@ def ahead_brief(
         verdict = LEVEL_VERDICTS[level]
         actual = float(loss["actual"])
         always, never = float(loss["always"]), float(loss["never"])
-        text = judged.text or ""
+        # 損は結果の意思決定の損得で数えたので, その値を文の頭で言う
+        text = counted_text(judged.text or "", meta, unit)
         found = {
             "verdict": verdict,
             "reason": f"{VERDICT_LABELS[verdict]}。{text}"

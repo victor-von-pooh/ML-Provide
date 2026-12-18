@@ -4788,7 +4788,7 @@ async def decide_trial(request: Request, result_id: str) -> dict[str, Any]:
     ----------
     view: dict[str, Any]
         trial_response の値 (decision, threshold, latest, ahead_tally,
-        actions, check, brief)
+        actions, check, brief, chain_answers)
 
     Raises
     ----------
@@ -4830,13 +4830,16 @@ def trial_response(
         None), actions (試した前提の行動を正解の列と比べた数. 数えられ
         なければ None), check (試した前提で数え直した正解の列との確認),
         brief (試した前提で決め直した結果の要約. 決め直し (decide) の後の
-        結果の brief と同じ決め方)
+        結果の brief と同じ決め方), chain_answers (段をつないだ結果の
+        試した前提での行ごとの最終の答え. 他は None)
 
     Raises
     ----------
     HTTPException
         決め方が空の場合と, エラーがある場合は 400
     """
+    # (chains はこのモジュールを読み込むので, 循環を避けて関数の中で読む)
+    from ml_provide.chains import tried_answers
     from ml_provide.latest import latest_of, result_brief, threshold_of
     place = find_result(request, result_id)
     require_column(read_meta(place))
@@ -4867,6 +4870,9 @@ def trial_response(
         "ahead_tally": counted[0] if counted else None,
         "actions": trial_actions(tried, decided, frame),
         "check": tried.get("check"),
+        # 段をつないだ結果の行ごとの最終の答え (「最終の答え」のカードも
+        # 試した前提で出すため. 他の結果は None)
+        "chain_answers": tried_answers(place, tried, frame),
         # 判定の印と理由の箇条も試した前提で数える (結果の画面の brief と
         # 同じ決め方. 動かす前の前提の数と 1 つの欄に混ざらないように)
         "brief": result_brief(

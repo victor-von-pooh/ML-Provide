@@ -1583,6 +1583,9 @@ def test_chain_answer_check(
 
     # 前提を変えて試した要約 (判定の印と理由の箇条) は, 同じ前提で決め
     # 直した後の要約と同じ (動かす前の前提の数を混ぜない)
+    chain_answers = client.get(
+        f"/api/results/{view['id']}/chain"
+    ).json()["answers"]
     redecided = {**triage, "positive": "要る", "miss_cost": 0.001,
                  "false_alarm_cost": 1000}
     preview = client.post(
@@ -1598,6 +1601,18 @@ def test_chain_answer_check(
     assert again.status_code == 200, again.text
     assert preview["brief"] == again.json()["brief"]
     assert preview["check"] == again.json()["check"]
+    # 「最終の答え」の行ごとの答えも, 決め直した後の答えと同じ
+    redone_answers = client.get(
+        f"/api/results/{view['id']}/chain"
+    ).json()["answers"]
+    assert preview["chain_answers"] == redone_answers
+    assert preview["chain_answers"] != chain_answers
+    # 損は試した損得で数えたので, 理由の文の頭は問題の設定の損得と言わず,
+    # 試した値を言う
+    assert "問題の設定で決めた損得" not in preview["brief"]["reason"]
+    assert "見逃し 1 日の損を 0.001、空振り 1 日の損を 1,000 として" in (
+        preview["brief"]["reason"]
+    )
     assert preview["decision"]["sentences"] == (
         again.json()["decision"]["sentences"]
     )
@@ -1756,6 +1771,9 @@ def test_chain_latest(
     assert redo.status_code == 200, redo.text
     assert body["brief"] == redo.json()["brief"]
     assert body["check"] == redo.json()["check"]
+    assert body["chain_answers"] == client.get(
+        f"/api/results/{view['id']}/chain"
+    ).json()["answers"]
 
 
 def test_chain_future_rows(

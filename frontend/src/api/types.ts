@@ -1370,6 +1370,8 @@ export interface TrialResult {
    * 無い前の API は無い)
    */
   brief?: Brief | null
+  /** 段をつないだ結果の, 試した前提での行ごとの最終の答え (他の結果と無い前の API は無いか null) */
+  chain_answers?: ChainAnswer[] | null
 }
 
 /** 推論の結果のまとめ */

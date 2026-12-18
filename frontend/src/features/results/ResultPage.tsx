@@ -1669,7 +1669,22 @@ export function ResultPage() {
         <InputNotices {...noticeProps} part="top" />
         {/* 段をつないだ結果の失敗の結論は, 「最終の答え」より上に出す (当てにならない答えを先に読ませないため) */}
         {weak && chain && conclusionBlock}
-        {chain && <ChainCard result={data} chain={chain} />}
+        {chain && (
+          <ChainCard
+            result={data}
+            chain={chain}
+            tried={
+              trialOf
+                ? {
+                    decision: trialOf.decision,
+                    threshold: trialOf.threshold ?? null,
+                    tally,
+                    answers: trialOf.chain_answers ?? null,
+                  }
+                : null
+            }
+          />
+        )}
         {/* 要約が無い結果は, 判定の注意を今の 1 行で */}
         {!brief && <VerdictCaution brief={brief} verdict={verdict} />}
         {!(weak && chain) && conclusionBlock}

@@ -307,8 +307,8 @@ def test_tally_and_brief() -> None:
     assert brief is not None
     assert (brief["verdict"], brief["check_level"]) == ("unknown", "unclear")
     assert brief["reason"] == (
-        "確認できない。問題の設定で決めた損得で数えると、答え合わせできた "
-        "3 日の損は 6 でした。いつも傘を持っていく場合の損は 1 で、差がある"
+        "確認できない。見逃し 1 日の損を 5、空振り 1 日の損を 1 として数えると、"
+        "答え合わせできた 3 日の損は 6 でした。いつも傘を持っていく場合の損は 1 で、差がある"
         "とは言えません。比べた相手は 2 つあり、この結果は最も手強い相手"
         "との比較です。"
     )
@@ -353,8 +353,8 @@ def test_brief_by_loss() -> None:
     assert brief is not None and brief["verdict"] == "reliable"
     assert brief["check_level"] == "good"
     assert brief["reason"].startswith(
-        "当てになる。問題の設定で決めた損得で数えると、答え合わせできた "
-        "40 日の損は 7 でした。"
+        "当てになる。見逃し 1 日の損を 5、空振り 1 日の損を 1 として数えると、"
+        "答え合わせできた 40 日の損は 7 でした。"
     )
     assert brief["points"][3] == (
         "見逃しと空振りの損は 7 です。常に傘を持っていく場合は 31、"
@@ -705,7 +705,7 @@ def test_conclusion_order() -> None:
     found = aligned_brief(brief_of(meta), GOOD_DECISION, meta)
     assert found is not None
     assert (found["verdict"], found["level"]) == ("unreliable", "bad")
-    assert found["reason"].startswith("当てにならない。問題の設定で決めた")
+    assert found["reason"].startswith("当てにならない。見逃し 1 日の損を 5、")
     assert "basis" not in found
 
     # 元の実験が黄なら, 答え合わせが緑でも確認できない

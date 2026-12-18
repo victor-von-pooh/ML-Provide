@@ -2,7 +2,15 @@ import { useQuery } from '@tanstack/react-query'
 import clsx from 'clsx'
 
 import { useApi } from '../../api/client'
-import type { ChainDetail, Result, ResultChain } from '../../api/types'
+import type {
+  AheadTally,
+  ChainAnswer,
+  ChainDetail,
+  DecisionResult,
+  DecisionThreshold,
+  Result,
+  ResultChain,
+} from '../../api/types'
 import { Card, ErrorBox, Spinner } from '../../components/common'
 import {
   aheadWords,
@@ -87,23 +95,50 @@ function PartTable({
   )
 }
 
+/** 前提を変えて試している間に「最終の答え」に出す, 試した前提の値 */
+export interface ChainTried {
+  decision: DecisionResult
+  threshold: DecisionThreshold | null
+  tally: AheadTally | null
+  /** 試した前提での行ごとの最終の答え (無い前の API は null) */
+  answers: ChainAnswer[] | null
+}
+
 /**
  * 段をつないだ結果の最終の答え. 最も新しい行の答えを大きく出し, 行ごとの答えと,
- * 開けば途中の段の予測の表を見られるようにする
+ * 開けば途中の段の予測の表を見られるようにする. 前提を変えて試している間は, 答え, 境目,
+ * 答え合わせの数を試した前提の値で出す (同じ画面の結論と数が食い違わないように)
  */
-export function ChainCard({ result, chain }: { result: Result; chain: ResultChain }) {
+export function ChainCard({
+  result: saved,
+  chain,
+  tried = null,
+}: {
+  result: Result
+  chain: ResultChain
+  tried?: ChainTried | null
+}) {
   const api = useApi()
+  // 試している間は, 意思決定, 境目, 答え合わせを試した前提の値にした結果で読む
+  const result: Result = tried
+    ? {
+        ...saved,
+        decision: tried.decision,
+        decision_threshold: tried.threshold,
+        ahead_tally: tried.tally,
+      }
+    : saved
   // 結論や判断を出し直したら読み直す (答えは最後の段の今の表から作る)
   const detail = useQuery({
     queryKey: [
       'result-chain',
-      result.id,
-      JSON.stringify(result.rules ?? {}),
-      JSON.stringify(result.decision?.decision ?? null),
+      saved.id,
+      JSON.stringify(saved.rules ?? {}),
+      JSON.stringify(saved.decision?.decision ?? null),
     ],
-    queryFn: () => api.resultChain(result.id),
+    queryFn: () => api.resultChain(saved.id),
   })
-  const answers = detail.data?.answers ?? []
+  const answers = (tried ? tried.answers : null) ?? detail.data?.answers ?? []
   const latest = latestAnswer(answers)
   // 意思決定があれば, 答えは行動 (予測は答えの下に出さない)
   const decided = answers.some((answer) => answer.prediction != null)
@@ -129,6 +164,11 @@ export function ChainCard({ result, chain }: { result: Result; chain: ResultChai
   const checked = answers.some((answer) => answer.outcome != null)
   return (
     <Card title="最終の答え" tone="highlight">
+      {tried && (
+        <p data-chain-tried className="mb-2 text-[15px] font-medium text-warning-text">
+          前提を変えて試した値で決めた答え。この結果には保存していない。
+        </p>
+      )}
       {detail.isPending && <Spinner />}
       {detail.error && <ErrorBox error={detail.error} live={false} />}
       {detail.data &&

@@ -3,10 +3,11 @@
 
 設計は docs/DESIGN.md の「15. 段に分けた問題の推論」
 """
+import io
 import logging
 import shutil
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Optional, Union
 
 import ml_inference
 import ml_quest
@@ -1104,14 +1105,14 @@ def chain_meta(
     return meta
 
 
-def read_table(path: Path) -> pd.DataFrame:
+def read_table(path: Union[Path, io.StringIO]) -> pd.DataFrame:
     """
     途中の段の予測の表を読む関数 (値は文字のまま)
 
     Parameters
     ----------
-    path: Path
-        予測の表の CSV
+    path: Union[Path, io.StringIO]
+        予測の表の CSV (前提を変えて試すときは, 書いた CSV の中身)
 
     Returns
     ----------
@@ -1201,7 +1202,8 @@ def actual_text(value: Any) -> Optional[str]:
 
 
 def answers_of(
-    place: Path, meta: dict[str, Any]
+    place: Path, meta: dict[str, Any],
+    final: Optional[pd.DataFrame] = None
 ) -> list[dict[str, Any]]:
     """
     最後の段の予測の表から, 行ごとの最終の答えを作る関数
@@ -1212,6 +1214,9 @@ def answers_of(
         結果のディレクトリ
     meta: dict[str, Any]
         result.yaml の中身
+    final: Optional[pd.DataFrame] = None
+        最後の段の予測の表 (値は文字. 省くと保存した表を読む. 前提を
+        変えて試すときは試した表)
 
     Returns
     ----------
@@ -1225,7 +1230,8 @@ def answers_of(
         新しい行から MAX_ANSWERS 行)
     """
     # 何期先を当てる段の, 先頭の段の target_time
-    final = read_table(place / "predictions.csv")
+    if final is None:
+        final = read_table(place / "predictions.csv")
     times: Optional[pd.Series] = None
     for part in meta["chain"]["parts"][:-1]:
         path = place / CHAIN_DIR / f"{part['index']}.csv"
@@ -1293,6 +1299,38 @@ def answers_of(
             ),
             "outcome": marks.iloc[row] if marks is not None else None,
         })
+
+    return answers
+
+
+def tried_answers(
+    place: Path, meta: dict[str, Any], frame: pd.DataFrame
+) -> Optional[list[dict[str, Any]]]:
+    """
+    前提を変えて試した予測の表から, 段をつないだ結果の行ごとの最終の答え
+    を作る関数
+
+    保存した表と同じく CSV に書いた中身を文字で読み直して作る (決め直した
+    後の結果と同じ答えになるように)
+
+    Parameters
+    ----------
+    place: Path
+        結果のディレクトリ
+    meta: dict[str, Any]
+        試した前提で決め直した中身
+    frame: pd.DataFrame
+        試した決め方の行動を持つ予測の表
+
+    Returns
+    ----------
+    answers: Optional[list[dict[str, Any]]]
+        answers_of の値 (段をつないだ結果でなければ None)
+    """
+    if not meta.get("chain"):
+        return None
+    final = read_table(io.StringIO(frame.to_csv(index=False)))
+    answers = answers_of(place, meta, final)
 
     return answers
 
