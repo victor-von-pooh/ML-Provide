@@ -270,7 +270,7 @@ def test_brief_names_rival() -> None:
 
 def test_no_rival_brief() -> None:
     """
-    正解があるのに相手が無い結果は, そのことを理由に確認できないとする
+    正解があるのに相手が無い結果は, そのことを理由に判定できないとする
     ことを確かめる関数
 
     Returns

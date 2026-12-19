@@ -21,7 +21,7 @@ from ml_provide import reasons
 from ml_provide.app import cookie_name, create_api, create_app
 from ml_provide.verdict_names import (
     REASON_HEADINGS,
-    VERDICT_LABELS,
+    REASON_HEADS,
     VERDICT_NAMES,
 )
 
@@ -195,7 +195,7 @@ def test_names_come_from_the_libraries(client: TestClient) -> None:
         "origins": ml_eda.ORIGIN_NAMES,
         "scores": ml_inference.SCORE_NAMES,
         "verdicts": VERDICT_NAMES,
-        "verdict_heads": VERDICT_LABELS,
+        "verdict_heads": REASON_HEADS,
         "reason_headings": REASON_HEADINGS,
         "level_badges": LEVEL_BADGES,
         "decision_fields": ml_quest.DECISION_FIELD_NAMES,

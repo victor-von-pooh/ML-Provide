@@ -1288,7 +1288,7 @@ def test_chain_ahead_not_checked(
     assert response.status_code == 201, response.text
     view = response.json()
 
-    # 正解の列 (label) があっても確認を数えず, 要約は確認できない
+    # 正解の列 (label) があっても確認を数えず, 要約は判定できない
     assert view["has_target"] is True
     assert view["check"] is None
     assert view["brief"]["verdict"] == "unknown"
@@ -1525,10 +1525,13 @@ def test_chain_answer_check(
     stored = saved_verdict(tmp_path, view["id"])
     assert stored == {
         "level": view["brief"]["level"], "verdict": "unknown",
-        "label": "確認できない",
+        "label": (
+            "差がはっきりしない" if view["brief"]["level"] == "unclear"
+            else "判定できない"
+        ),
         "heading": (
             "差がはっきりしない理由" if view["brief"]["level"] == "unclear"
-            else "なぜ確認できないか"
+            else "なぜ判定できないか"
         ),
         "reason": view["brief"]["reason"],
     }

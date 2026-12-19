@@ -4,8 +4,8 @@ import type {
   Brief,
   Decision,
   DecisionResult,
+  BriefLevel,
   RunVerdict,
-  Verdict,
 } from '../api/types'
 import { formatMetric, formatNumber } from './format'
 import { decisionFieldName, evaluationColumnName } from './labels'
@@ -43,13 +43,14 @@ const PARTICLE = new RegExp(`^[${TERMS_PARTICLES}].`)
 const PARTICLE_ONLY = new RegExp(`^[${TERMS_PARTICLES}]$`)
 
 /**
- * この結果の判定ごとの良し悪し (共通の部品の VerdictBadge の level). ラベルの文字は
- * バックエンドの verdict_names.py が持ち, verdictName で引く
+ * この結果の判定の色ごとの良し悪し (共通の部品の VerdictBadge の level). 黄と灰を分ける.
+ * ラベルの文字はバックエンドの verdict_names.py が持ち, verdictName で引く
  */
-export const VERDICT_LEVELS: Record<Verdict, VerdictLevel> = {
-  reliable: 'good',
-  unknown: 'caution',
-  unreliable: 'bad',
+export const VERDICT_LEVELS: Record<BriefLevel, VerdictLevel> = {
+  good: 'good',
+  unclear: 'caution',
+  bad: 'bad',
+  unknown: 'unknown',
 }
 
 /**

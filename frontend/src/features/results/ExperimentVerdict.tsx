@@ -56,7 +56,7 @@ export function VerdictCaution({
   let rest: string | null
   if (worst.source === 'result' && brief) {
     const [label, detail] = splitReason(brief)
-    head = `${RESULT_HEADING}: ${label}`
+    head = `${RESULT_HEADING}: ${label ?? ''}`
     rest = detail.replace(/^[.。]/, '').trim()
   } else {
     head = `${TRAINING_HEADING}: ${verdict?.title ?? ''}`

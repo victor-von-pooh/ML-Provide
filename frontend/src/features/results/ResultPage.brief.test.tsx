@@ -185,16 +185,20 @@ describe('分類の結果の結論, 理由, 前提', () => {
       brief: {
         ...reliable,
         verdict: 'unknown',
-        reason: '確認できません。比べる行がありません。',
+        level: 'unknown',
+        reason: '比べる行がありません。',
         points: undefined,
       },
     }
     renderPage()
-    expect(await verdictLabel()).toHaveTextContent('この結果: 注意')
+    expect(await verdictLabel()).toHaveTextContent('この結果: 判定できない')
     // 理由の文の続きは結論のカードに出すので, 同じ文を箇条には重ねない
     const conclusion = screen.getByRole('region', { name: '結論' })
     expect(conclusion.querySelector('[data-caution]')).toHaveTextContent('比べる行がありません。')
-    expect(screen.getAllByText('比べる行がありません。')).toHaveLength(1)
+    // (たたんだ「詳しく」の中の理由の全文は数えない. 灰の理由の文は頭の言葉を持たないので同じ文になる)
+    expect(
+      screen.getAllByText('比べる行がありません。').filter((item) => !item.closest('details')),
+    ).toHaveLength(1)
   })
 
   it('「この結果: 注意」の結論の下に, 何に注意するかを出す', async () => {
@@ -203,14 +207,17 @@ describe('分類の結果の結論, 理由, 前提', () => {
       brief: {
         ...reliable,
         verdict: 'unknown',
+        level: 'unclear',
         reason:
-          '確認できない。答え合わせできた 16 日で損を数えると、この答えは 15、いつも傘を持っていく場合は 12 で、答えの方が損が大きい。ただし、答え合わせできた日が 16 日と少ないので、まだ判断できません。',
+          '差がはっきりしない。答え合わせできた 16 日で損を数えると、この答えは 15、いつも傘を持っていく場合は 12 で、答えの方が損が大きい。ただし、答え合わせできた日が 16 日と少ないので、まだ判断できません。',
       },
     }
     renderPage()
     expect(await verdictLabel()).toHaveTextContent('この結果: 注意')
+    // 黄はバッジのすぐ後に理由の文の頭を出す
+    expect(await verdictLabel()).toHaveTextContent('差がはっきりしない')
     const conclusion = screen.getByRole('region', { name: '結論' })
-    // 長い理由の文から, なぜ確認できないかだけを出す (頭の「ただし、」は外す)
+    // 長い理由の文から, 何に注意するかだけを出す (頭の「ただし、」は外す)
     const caution = conclusion.querySelector('[data-caution]') as HTMLElement
     expect(caution).toHaveTextContent(
       /^答え合わせできた日が 16 日と少ないので、まだ判断できません。$/,
@@ -230,14 +237,15 @@ describe('分類の結果の結論, 理由, 前提', () => {
       brief: {
         ...reliable,
         verdict: 'unknown',
-        reason: `確認できない。答え合わせできた 16 日で損を数えると、この答えは 15。ただし、${why}`,
+        level: 'unclear',
+        reason: `差がはっきりしない。答え合わせできた 16 日で損を数えると、この答えは 15。ただし、${why}`,
         points: [why, '見逃しと空振りの損は 15。'],
       },
     }
     renderPage()
     const conclusion = await screen.findByRole('region', { name: '結論' })
     expect(conclusion.querySelector('[data-caution]')).toHaveTextContent(why)
-    const reasons = screen.getByRole('region', { name: 'なぜ確認できないか' })
+    const reasons = screen.getByRole('region', { name: '差がはっきりしない理由' })
     expect(
       within(reasons)
         .getAllByRole('listitem')
@@ -447,7 +455,7 @@ describe('分類の結果の入力の注意', () => {
 })
 
 describe('結論を先に読む並び', () => {
-  // 学習の評価が黄で「確認できない」にそろえた要約 (注意の文の続きは理由の箇条の先頭にある)
+  // 学習の評価が黄で「差がはっきりしない」にそろえた要約 (注意の文の続きは理由の箇条の先頭にある)
   const named = '問題の設定で答えた比べる相手「問い合わせが多い会員に連絡する」とは比べていません。'
   const detail = `テスト用の 12 行で、accuracy は 91.7% (11/12) でした。${named}その相手とも比べるには、「今のやり方をデータでどう書きますか」に答えて学習し直してください。`
   const head = '学習の評価で常に同じ値を返すモデルと差があるとは言えません。'
@@ -455,7 +463,8 @@ describe('結論を先に読む並び', () => {
   const unknown: Brief = {
     ...reliable,
     verdict: 'unknown',
-    reason: `確認できない。${head}${detail}`,
+    level: 'unclear',
+    reason: `差がはっきりしない。${head}${detail}`,
     points: [
       `学習のときの評価 (学習に使っていない行): ${detail}`,
       '同じ 12 件で、常に「no」を返すモデルの accuracy は 75% です。',
@@ -486,9 +495,9 @@ describe('結論を先に読む並び', () => {
     const conclusion = await screen.findByRole('region', { name: '結論' })
     expect(conclusion.querySelector('[data-caution]')).toHaveTextContent(new RegExp(`^${head}$`))
     expect(conclusion.querySelector('[data-caution-more]')).toHaveTextContent(
-      '詳しい理由は、下の「なぜ確認できないか」にあります。',
+      '詳しい理由は、下の「差がはっきりしない理由」にあります。',
     )
-    const reasons = screen.getByRole('region', { name: 'なぜ確認できないか' })
+    const reasons = screen.getByRole('region', { name: '差がはっきりしない理由' })
     const items = within(reasons)
       .getAllByRole('listitem')
       .map((item) => item.textContent)
@@ -518,7 +527,7 @@ describe('結論を先に読む並び', () => {
     renderPage()
     await screen.findByRole('region', { name: '結論' })
     expect(screen.getByRole('region', { name: '差がはっきりしない理由' })).toBeInTheDocument()
-    expect(screen.queryByRole('region', { name: 'なぜ確認できないか' })).toBeNull()
+    expect(screen.queryByRole('region', { name: 'なぜ判定できないか' })).toBeNull()
   })
 
   it('選んだ行の上位を、開かずに結論のカードと理由の欄の間に出す', async () => {
@@ -528,7 +537,7 @@ describe('結論を先に読む並び', () => {
     const list = await screen.findByRole('list', { name: '選んだ 7 件の上位' })
     expect(within(list).getAllByRole('listitem')).toHaveLength(2)
     const conclusion = screen.getByRole('region', { name: '結論' })
-    const reasons = screen.getByRole('region', { name: 'なぜ確認できないか' })
+    const reasons = screen.getByRole('region', { name: '差がはっきりしない理由' })
     expect(conclusion.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(list.compareDocumentPosition(reasons) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     // 一覧は 1 か所だけ (③ 詳しく見る欄には重ねない)

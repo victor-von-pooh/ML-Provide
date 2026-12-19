@@ -26,7 +26,7 @@ from ml_provide.briefs import (
     trimmed_points,
     value_text,
 )
-from ml_provide.verdict_names import VERDICT_LABELS
+from ml_provide.verdict_names import REASON_HEADS
 
 # 図形の写真の仕分け (40 行のうち 34 行を四角と予測した分類の結果)
 SORTING: dict[str, Any] = {
@@ -195,7 +195,7 @@ def test_class_brief() -> None:
     )
     assert brief["points"][-1] == "常に同じ答えを選ぶ場合を上回りません。"
 
-    # 下回っても偶然の範囲の差なら, 確認できない (差がはっきりしない)
+    # 下回っても偶然の範囲の差なら, 差がはっきりしない
     brief = brief_of({**SORTING, "check": accuracy(0.3, 0.35)})
     assert brief is not None
     assert (brief["verdict"], brief["check_level"]) == ("unknown", "unclear")
@@ -306,32 +306,32 @@ def test_class_brief_latin() -> None:
     ("extra", "reason", "next_step"),
     [
         ({"has_target": False, "check": None},
-         "確認できない。渡した表に正解の列がありません。",
+         "渡した表に正解の列がありません。",
          "正解のある表を渡して、当たるかを確認してください。"),
         ({"forecast": True, "check": None},
-         "確認できない。何期も先まで予測した結果は、正解の列と 1 行"
+         "何期も先まで予測した結果は、正解の列と 1 行"
          "ずつ比べられません。",
          "正解のある表を渡して、当たるかを確認してください。"),
         ({"horizon": 3, "check": {"value": 1.0, "baseline": 2.0}},
-         "確認できない。各行の予測は 3 期先の値なので、同じ行の正解の列"
+         "各行の予測は 3 期先の値なので、同じ行の正解の列"
          "とは比べられません。",
          "正解のある表を渡して、当たるかを確認してください。"),
         ({"chain": {"parts": [{"id": "天気", "horizon": 3},
                               {"id": "傘", "horizon": None}]},
           "check": {"value": 1.0, "baseline": 2.0}},
-         "確認できない。各行の答えは 1 段目「天気」が予測した 3 期先について"
+         "各行の答えは 1 段目「天気」が予測した 3 期先について"
          "の答えなので、同じ行の正解の列とは比べられません。",
          "答えの日付が来たら、その日の観測と比べて確認してください。"),
-        ({}, "確認できない。この結果は確認を数える前に作られました。",
+        ({}, "この結果は確認を数える前に作られました。",
          "同じ表で推論し直すと確認できます。"),
         ({"check": None, "learned_rows": 255},
-         "確認できない。正解と比べられる件は、全て学習に使った件です。"
+         "正解と比べられる件は、全て学習に使った件です。"
          "学習で見た件は当たって当然なので、比べてもモデルの力は"
          "分かりません。",
          "学習に使っていない件 (テスト用に分けた件や、新しく集めた件) で"
          "推論して、当たるかを確認してください。"),
         ({"check": None},
-         "確認できない。正解の列と比べられる行がありません (全て保留"
+         "正解の列と比べられる行がありません (全て保留"
          "か、予測できなかった行です)。",
          "結論の決め方で保留を減らして出し直すか、正解のある表を渡して、"
          "当たるかを確認してください。"),
@@ -623,7 +623,7 @@ DEMAND: dict[str, Any] = {
 
 def test_price_brief() -> None:
     """
-    値段の結果の要約が, いつも確認できないと言い, 値段の判断の件数と
+    値段の結果の要約が, いつも判定できないと言い, 値段の判断の件数と
     売れた数のずれを添えることを確かめる関数
 
     Returns
@@ -633,7 +633,7 @@ def test_price_brief() -> None:
     brief = brief_of(PRICE)
     assert brief is not None
     assert brief["verdict"] == "unknown"
-    assert brief["reason"].startswith("確認できない。")
+    assert brief["reason"].startswith("値段を変えた後の売れた数は")
     assert brief["decided"] == "12 件のうち 5 件の値段を変える案です。"
     assert (brief["headline"], brief["headline_note"]) == (
         "5 件の値段を変える",
@@ -813,7 +813,7 @@ def test_anomaly_brief() -> None:
 
 def test_cluster_brief() -> None:
     """
-    グループ分けの結果の要約が, いつも確認できないと言い, グループの数と
+    グループ分けの結果の要約が, いつも判定できないと言い, グループの数と
     最も多いグループ, 中心から遠い行を添えることを確かめる関数
 
     Returns
@@ -1000,7 +1000,7 @@ def test_search_brief_follows_experiment(
     assert (found["level"], found["verdict"]) == (level, label)
     assert found["basis"] == "experiment"
     assert found["reason"] == (
-        f"{VERDICT_LABELS[label]}。学習の評価で{verdict['title']}。"
+        f"{REASON_HEADS[level]}。学習の評価で{verdict['title']}。"
         f"{verdict['text']}"
     )
     # 判定に使った数のデータは, 索引と分けた検証用のクエリと書く
@@ -1216,7 +1216,7 @@ def test_diff_brief_follows_experiment(
     """
     効果, 需要, 異常の結果の結論が, 元の実験の判定 (学習・評価の段階と
     同じ差の表の判定) と同じ色になることを確かめる関数. 差がちょうど 0
-    のときは黄 (確認できない) にそろう
+    のときは黄 (差がはっきりしない) にそろう
 
     Parameters
     ----------
@@ -1241,7 +1241,7 @@ def test_diff_brief_follows_experiment(
     assert (found["level"], found["verdict"]) == (level, label)
     assert found["basis"] == "experiment"
     assert found["reason"] == (
-        f"{VERDICT_LABELS[label]}。学習の評価で{verdict['title']}。"
+        f"{REASON_HEADS[level]}。学習の評価で{verdict['title']}。"
         f"{verdict['text']}"
     )
     head = "学習のときの評価 (学習に使っていない行): "
@@ -1258,7 +1258,7 @@ def test_diff_brief_follows_experiment(
 def test_diff_brief_lowers_on_measured_qini() -> None:
     """
     効果で学習の評価が緑でも, 渡した表を使って数え直した Qini 係数が 0 以下
-    なら, 結論を黄 (確認できない) に下げることを確かめる関数
+    なら, 結論を黄 (差がはっきりしない) に下げることを確かめる関数
 
     Returns
     ----------
@@ -1280,7 +1280,7 @@ def test_diff_brief_lowers_on_measured_qini() -> None:
         assert found["level"] == level
         if level == "unclear":
             assert found["verdict"] == "unknown"
-            assert found["reason"] == f"{VERDICT_LABELS['unknown']}。{worse}"
+            assert found["reason"] == f"{REASON_HEADS['unclear']}。{worse}"
             assert found["points"][0] == worse
             # 同じ中身の数え直しの箇条は, 先頭の 1 回だけ
             assert not any(
@@ -1337,7 +1337,7 @@ def with_interval(
 
 def test_uplift_brief_with_interval() -> None:
     """
-    信頼区間のある効果の結果の要約が, 区間が 0 を含めば確認できない,
+    信頼区間のある効果の結果の要約が, 区間が 0 を含めば差がはっきりしない,
     全て 0 より下なら当てにならないと判定することを確かめる関数
 
     Returns
@@ -1348,12 +1348,12 @@ def test_uplift_brief_with_interval() -> None:
     # 区間が 0 より上なら当てになる
     brief = brief_of(with_interval(UPLIFT, 0.5, "good"))
     assert brief is not None and brief["verdict"] == "reliable"
-    # 0 を含めば, 係数が正でも確認できない
+    # 0 を含めば, 係数が正でも差がはっきりしない
     brief = brief_of(with_interval(UPLIFT, 0.05, "chance"))
     assert brief is not None
     assert brief["verdict"] == "unknown"
     assert brief["reason"] == (
-        "確認できない。分けて残した行で確認すると、でたらめに配るより"
+        "分けて残した行で確認すると、でたらめに配るより"
         "良い結果でした、渡した表で数え直すと、でたらめに配る場合との差は"
         "偶然の範囲でした。"
     )
@@ -1398,7 +1398,7 @@ def test_diff_brief_with_measured_interval() -> None:
         found = aligned_brief(brief_of(changed), verdict, changed)
         assert found is not None
         assert (found["level"], found["verdict"]) == ("bad", "unreliable")
-        assert found["reason"] == f"{VERDICT_LABELS['unreliable']}。{bad}"
+        assert found["reason"] == f"{REASON_HEADS['bad']}。{bad}"
         assert found["points"][0] == bad
         assert not any(
             "渡した表で数え直すと" in point
@@ -1484,7 +1484,7 @@ def test_ranking_brief_follows_experiment(
     assert (found["level"], found["verdict"]) == (level, label)
     assert found["basis"] == "experiment"
     assert found["reason"] == (
-        f"{VERDICT_LABELS[label]}。学習の評価で{verdict['title']}。"
+        f"{REASON_HEADS[level]}。学習の評価で{verdict['title']}。"
         f"{verdict['text']}"
     )
     assert found["points"][0] == (
@@ -1511,7 +1511,7 @@ def test_ranking_brief_follows_experiment(
 
 def test_ranking_brief_without_experiment() -> None:
     """
-    元の実験の判定が無い (灰) ランキングの結果は, 今までどおり確認できない
+    元の実験の判定が無い (灰) ランキングの結果は, 今までどおり判定できない
     とし, 比べる基準が無いと言うことを確かめる関数
 
     Returns
@@ -1528,7 +1528,7 @@ def test_ranking_brief_without_experiment() -> None:
 
 def test_ranking_brief() -> None:
     """
-    ランキングの結果の要約が, いつも確認できないと言い, 正解の反応の表で
+    ランキングの結果の要約が, いつも判定できないと言い, 正解の反応の表で
     数えた割合を添えることを確かめる関数
 
     Returns
@@ -1562,7 +1562,7 @@ def test_ranking_brief() -> None:
 
 def test_output_brief() -> None:
     """
-    列の出力でない推論パッケージの結果の要約が, いつも確認できないと言い,
+    列の出力でない推論パッケージの結果の要約が, いつも判定できないと言い,
     推論した件数を結論にすることを確かめる関数
 
     Returns
@@ -1669,7 +1669,7 @@ def test_brief_in_results(
     result = response.json()
     brief = result["brief"]
     # (判定の言葉から始まる理由. 行の少ない表は差がはっきりしないこともある)
-    assert brief["reason"].startswith(VERDICT_LABELS[brief["verdict"]])
+    assert brief["reason"].startswith(REASON_HEADS.get(brief["level"], ""))
     assert brief["decided"].startswith("40 行のうち ")
     assert client.get(f"/api/results/{result['id']}").json()["brief"] == (
         brief

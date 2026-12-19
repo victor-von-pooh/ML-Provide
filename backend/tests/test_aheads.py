@@ -307,7 +307,7 @@ def test_tally_and_brief() -> None:
     assert brief is not None
     assert (brief["verdict"], brief["check_level"]) == ("unknown", "unclear")
     assert brief["reason"] == (
-        "確認できない。問題の設定で決めた損得で数えると、答え合わせできた "
+        "問題の設定で決めた損得で数えると、答え合わせできた "
         "3 日の損は 6 でした。いつも傘を持っていく場合の損は 1 で、差がある"
         "とは言えません。比べた相手は 2 つあり、この結果は最も手強い相手"
         "との比較です。"
@@ -327,7 +327,7 @@ def test_tally_and_brief() -> None:
         for point in brief["points"]
     )
 
-    # 答えの日付が全て先なら, 確認できない
+    # 答えの日付が全て先なら, 判定できない
     late = {**tally, "rows": 0, "pending": 6, "missing": 0, "outcomes": None,
             "loss": None}
     unknown = brief_of({**TRIAGE, "ahead_tally": late, "check": None})
@@ -338,7 +338,7 @@ def test_tally_and_brief() -> None:
 def test_brief_by_loss() -> None:
     """
     損の差を学習・評価の判定と同じ検定で見て, 明らかに小さければ当てに
-    なり, 明らかに大きければ当てにならず, 他は確認できないとすることを
+    なり, 明らかに大きければ当てにならず, 他は差がはっきりしないとすることを
     確かめる関数
 
     Returns
@@ -370,7 +370,7 @@ def test_brief_by_loss() -> None:
     assert brief is not None and brief["verdict"] == "unreliable"
     assert brief["check_level"] == "bad"
 
-    # 損が小さくても偶然の範囲の差なら, 確認できない
+    # 損が小さくても偶然の範囲の差なら, 差がはっきりしない
     near = {**tally, "outcomes": {"hit": 4, "miss": 3, "false_alarm": 2,
                                   "pass": 31},
             "loss": {"actual": 17.0, "always": 33.0, "never": 35.0}}
@@ -380,7 +380,7 @@ def test_brief_by_loss() -> None:
     assert "behind" not in brief
 
     # 雨の日が無い期間を全て当てた (損 0) は, いつも持っていかない場合と
-    # 差が無いので確認できない
+    # 差が無いので差がはっきりしない
     dry = {**tally, "outcomes": {"hit": 0, "miss": 0, "false_alarm": 0,
                                  "pass": 40},
            "loss": {"actual": 0.0, "always": 40.0, "never": 0.0}}
@@ -437,7 +437,7 @@ def test_brief_by_action_accuracy() -> None:
                   "baseline": 32 / 40, "baseline_label": None,
                   "acting": False, "rows": 40},
     })
-    # (35 / 40 と 32 / 40 は偶然の範囲の差なので, 確認できない)
+    # (35 / 40 と 32 / 40 は偶然の範囲の差なので, 差がはっきりしない)
     assert brief is not None and brief["verdict"] == "unknown"
     assert brief["points"][:3] == [
         "答え合わせできた 40 日のうち、当たり 35 日、見逃し 3 日、"
@@ -447,7 +447,7 @@ def test_brief_by_action_accuracy() -> None:
         "常に傘を持っていかない場合 (80%) よりよく当たります。",
     ]
     assert brief["reason"].startswith(
-        "確認できない。見逃しと空振りの損が行ごとに違うので、損でなく "
+        "見逃しと空振りの損が行ごとに違うので、損でなく "
         "accuracy で判定しました。行動で数えた accuracy は、"
     )
     assert brief["reason"].endswith(
@@ -572,7 +572,7 @@ def test_freq_name() -> None:
 def test_brief_boundaries() -> None:
     """
     答え合わせの日数に下限を置かず, 損の差と accuracy を検定で判定し,
-    基準と同じ値は差が無いので確認できないとすることを確かめる関数
+    基準と同じ値は差が無いので差がはっきりしないとすることを確かめる関数
 
     Returns
     ----------
@@ -600,7 +600,7 @@ def test_brief_boundaries() -> None:
              "outcomes": {"hit": 8, "miss": 0, "false_alarm": 0, "pass": 12},
              "loss": {"actual": 0.0, "always": 12.0, "never": 40.0}}
     assert verdict(short) == "reliable"
-    # 損が基準と同じなら, 0 でも 0 でなくても確認できない
+    # 損が基準と同じなら, 0 でも 0 でなくても差がはっきりしない
     rainy = {"rows": 30, "pending": 0, "missing": 0,
              "outcomes": {"hit": 30, "miss": 0, "false_alarm": 0, "pass": 0},
              "loss": {"actual": 0.0, "always": 0.0, "never": 150.0}}
@@ -627,7 +627,7 @@ def test_brief_boundaries() -> None:
     assert verdict(counts, {**half, "value": 0.1}, plain) == "unreliable"
     assert verdict(counts, {**half, "value": 0.4}, plain) == "unknown"
 
-    # 量: ずれが基準と同じなら, 0 でも確認できない
+    # 量: ずれが基準と同じなら, 0 でも差がはっきりしない
     amount = {**plain, "task": "regression"}
     zero = {"metric": "mae", "value": 0.0, "baseline": 0.0,
             "baseline_label": None, "rows": 30, "diff_mean": 0.0,
@@ -708,7 +708,7 @@ def test_conclusion_order() -> None:
     assert found["reason"].startswith("当てにならない。問題の設定で決めた")
     assert "basis" not in found
 
-    # 元の実験が黄なら, 答え合わせが緑でも確認できない
+    # 元の実験が黄なら, 答え合わせが緑でも差がはっきりしない
     good = {
         "rows": 40, "pending": 0, "missing": 0,
         "outcomes": {"hit": 8, "miss": 1, "false_alarm": 2, "pass": 29},
@@ -721,7 +721,7 @@ def test_conclusion_order() -> None:
     assert found is not None
     assert (found["verdict"], found["level"]) == ("unknown", "unclear")
     assert found["reason"].startswith(
-        "確認できない。学習の評価で比べる相手と差があるとは言えません。"
+        "差がはっきりしない。学習の評価で比べる相手と差があるとは言えません。"
     )
 
     # 元の実験の判定が無ければ, 答え合わせの判定のまま
@@ -763,7 +763,7 @@ def test_conclusion_changed_terms() -> None:
     assert found is not None
     assert (found["verdict"], found["level"]) == ("unknown", "unknown")
     assert found["reason"] == (
-        "確認できない。決め直した損得では、まだ判定していません。問題の設定に"
+        "決め直した損得では、まだ判定していません。問題の設定に"
         "反映して学習し直すと判定が出ます。"
     )
 

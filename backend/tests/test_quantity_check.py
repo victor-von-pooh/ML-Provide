@@ -306,7 +306,7 @@ def test_unjudged_loss_check() -> None:
 def test_demand_with_changed_costs_is_unknown() -> None:
     """
     需要の結果で, 発注の損得を決め直し, 元の実験を損の差の表で判定した
-    ときは, 灰の「確認できない」にすることを確かめる関数
+    ときは, 灰の「判定できない」にすることを確かめる関数
 
     Returns
     ----------

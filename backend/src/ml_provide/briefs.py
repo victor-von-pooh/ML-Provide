@@ -4,6 +4,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from typing import Any, Optional, TypeGuard, Union
 
 from ml_quest.verdict import (
+    LEVEL_BADGES,
     TITLES,
     UNTESTED_NAMED,
     UNTESTED_TITLES,
@@ -19,7 +20,7 @@ from ml_quest.verdict import (
 from ml_provide.checks import acting_positive, label_text
 from ml_provide.part_names import part_title
 from ml_provide.terms import PARTICLES as TERMS_PARTICLES
-from ml_provide.verdict_names import REASON_HEADINGS, VERDICT_LABELS
+from ml_provide.verdict_names import REASON_HEADINGS, REASON_HEADS
 
 LOGGER = logging.getLogger(__name__)
 
@@ -54,11 +55,89 @@ AHEAD_NEXT = (
 )
 
 # 判定の色 (ML-Quest の判定の level) から, 結論のラベル (要約の verdict)
-# への対応. 黄と灰は「確認できない」
+# への対応. 黄と灰はどちらも unknown (画面の語と色は level から決める)
 LEVEL_VERDICTS = {
     "good": "reliable", "bad": "unreliable", "unclear": "unknown",
     "unknown": "unknown",
 }
+
+# ラベルのキーから判定の色 (色が決まる前の要約の, 理由の文の頭を引くため.
+# unknown は黄か灰かが決まらないので頭を付けず, aligned_brief が色から付ける)
+VERDICT_LEVELS = {"reliable": "good", "unreliable": "bad"}
+
+# 灰の理由の文の頭から外す接続の語 (前の文が無いのに接続の語で始まるため)
+BUT = "ただし、"
+
+
+def head_of(verdict: str) -> str:
+    """
+    要約を組み立てるときの, 理由の文の頭 (「当てになる。」など) を返す関数
+
+    Parameters
+    ----------
+    verdict: str
+        ラベルのキー (reliable, unreliable, unknown)
+
+    Returns
+    ----------
+    head: str
+        判定の言葉と「。」. unknown は黄か灰かが決まらないので空の文字
+        (aligned_brief が判定の色から付ける)
+    """
+    level = VERDICT_LEVELS.get(verdict)
+    head = f"{REASON_HEADS[level]}。" if level is not None else ""
+
+    return head
+
+
+def reason_body(reason: str) -> str:
+    """
+    理由の文から, 頭の判定の言葉を除いた続きを返す関数
+
+    Parameters
+    ----------
+    reason: str
+        理由の文
+
+    Returns
+    ----------
+    body: str
+        頭の判定の言葉 (REASON_HEADS の語と「。」) を除いた続き. 頭が
+        無ければそのまま
+    """
+    for head in REASON_HEADS.values():
+        if reason.startswith(f"{head}。"):
+            return reason[len(head) + 1:]
+
+    return reason
+
+
+def headed_reason(reason: str, level: str) -> str:
+    """
+    理由の文の頭を, 判定の色 (ML-Studio の docs/DESIGN.md の R33 の
+    「判定の定義」) の言葉にそろえる関数
+
+    Parameters
+    ----------
+    reason: str
+        理由の文 (頭の判定の言葉は有っても無くてもよい)
+    level: str
+        判定の色 (good, unclear, bad, unknown)
+
+    Returns
+    ----------
+    headed: str
+        緑, 黄, 赤は色の言葉と「。」から始まる文. 灰は頭を付けず, 何が
+        足りないかから始める (先頭の「ただし、」も外す)
+    """
+    body = reason_body(reason)
+    if level in REASON_HEADS:
+        return f"{REASON_HEADS[level]}。{body}"
+    if body.startswith(BUT):
+        body = body[len(BUT):]
+
+    return body
+
 
 # 差がはっきりしないときの次にすること (テスト用の分割か比べた行で, 偶然の
 # 範囲の差しか無いため)
@@ -515,7 +594,7 @@ def uplift_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
             "decided": decided,
             "verdict": "unknown",
             "reason": (
-                f"{VERDICT_LABELS['unknown']}。分けて残した行の結果も、"
+                "分けて残した行の結果も、"
                 "渡した表で数え直した値もありません。"
             ),
             "next": (
@@ -574,7 +653,7 @@ def uplift_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
     brief = {
         "decided": decided,
         "verdict": verdict,
-        "reason": f"{VERDICT_LABELS[verdict]}。{'、'.join(parts)}。{only}",
+        "reason": f"{head_of(verdict)}{'、'.join(parts)}。{only}",
         "points": uplift_points(test, counted),
         **heads,
         "next": UPLIFT_NEXT if verdict == "reliable" else UPLIFT_RETRY_NEXT,
@@ -658,7 +737,7 @@ def price_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
         "decided": decided,
         "verdict": "unknown",
         "reason": (
-            f"{VERDICT_LABELS['unknown']}。値段を変えた後の売れた数は、"
+            "値段を変えた後の売れた数は、"
             "値段を変えて売るまで分かりません。"
         ),
         "next": (
@@ -737,7 +816,7 @@ def demand_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
             "decided": decided,
             "verdict": "unknown",
             "reason": (
-                f"{VERDICT_LABELS['unknown']}。テスト用の分割の評価が"
+                "テスト用の分割の評価が"
                 "ありません。"
             ),
             "next": TARGET_NEXT,
@@ -752,7 +831,7 @@ def demand_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
         "decided": decided,
         "verdict": verdict,
         "reason": (
-            f"{VERDICT_LABELS[verdict]}。テスト用の分割で、選んだ発注の"
+            f"{head_of(verdict)}テスト用の分割で、選んだ発注の"
             f"見込みの損 ({short_text(cost)}) は、前の期間と同じ数を発注した"
             f"場合 ({short_text(baseline)}) を"
             + ("下回ります。" if reliable else f"下回りません。{tie}")
@@ -851,7 +930,7 @@ def anomaly_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
             "decided": decided,
             "verdict": "unknown",
             "reason": (
-                f"{VERDICT_LABELS['unknown']}。テスト用の分割に、異常の正解の"
+                "テスト用の分割に、異常の正解の"
                 "付いた行がありません。"
             ),
             "next": "異常の正解を付けた行を足して学び直すと確認できます。",
@@ -868,7 +947,7 @@ def anomaly_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
         "decided": decided,
         "verdict": verdict,
         "reason": (
-            f"{VERDICT_LABELS[verdict]}。テスト用の分割で、異常スコアの{top}"
+            f"{head_of(verdict)}テスト用の分割で、異常スコアの{top}"
             f"のうち異常の割合 ({point_percent(found)}) は、でたらめに選んだ"
             f"場合 ({point_percent(base)}) を"
             + ("上回ります。" if reliable else f"上回りません。{tie}")
@@ -954,7 +1033,7 @@ def cluster_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
         "decided": f"{rows} 件をグループに割り当てました。",
         "verdict": "unknown",
         "reason": (
-            f"{VERDICT_LABELS['unknown']}。グループ分けには正解が無いので、"
+            "グループ分けには正解が無いので、"
             "正しさは確認できません。"
         ),
         "next": "グループの代表の行を見て、何のグループかを確認してください。",
@@ -1017,7 +1096,7 @@ def search_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
             "decided": decided,
             "verdict": "unknown",
             "reason": (
-                f"{VERDICT_LABELS['unknown']}。索引の写真に種類が無いので、"
+                "索引の写真に種類が無いので、"
                 "評価がありません。"
             ),
             "next": SEARCH_NEXT,
@@ -1036,7 +1115,7 @@ def search_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
         "decided": decided,
         "verdict": verdict,
         "reason": (
-            f"{VERDICT_LABELS[verdict]}。雛形の評価で、{top_text}に同じ種類の"
+            f"{head_of(verdict)}雛形の評価で、{top_text}に同じ種類の"
             f"写真が入った割合 ({point_percent(found)}) は、{name} "
             f"({point_percent(base)}) を"
             + ("上回ります。" if reliable else f"上回りません。{tie}")
@@ -1135,7 +1214,7 @@ def ranking_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
     brief = {
         "decided": f"{rows} 人のユーザーにアイテムを並べました。",
         "verdict": "unknown",
-        "reason": f"{VERDICT_LABELS['unknown']}。{reason}",
+        "reason": f"{reason}",
         "next": RANKING_NEXT if counted else RANKING_TABLE_NEXT,
         "points": points,
         "headline": f"{rows} 人にアイテムを{each}並べた",
@@ -1173,7 +1252,7 @@ def output_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
         "decided": f"{rows} 件を推論しました。",
         "verdict": "unknown",
         "reason": (
-            f"{VERDICT_LABELS['unknown']}。出力が列でないので、正解の列と"
+            "出力が列でないので、正解の列と"
             "比べていません。"
         ),
         "next": "出力を見て、思った形になっているかを確認してください。",
@@ -1279,11 +1358,10 @@ def unknown_brief(meta: dict[str, Any]) -> dict[str, Any]:
     found: dict[str, Any]
         理由 (reason) と次にすること (next)
     """
-    label = VERDICT_LABELS["unknown"]
     if meta.get("forecast"):
         found = {
             "reason": (
-                f"{label}。何期も先まで予測した結果は、正解の列と 1 行ずつ"
+                "何期も先まで予測した結果は、正解の列と 1 行ずつ"
                 "比べられません。"
             ),
             "next": TARGET_NEXT,
@@ -1294,10 +1372,10 @@ def unknown_brief(meta: dict[str, Any]) -> dict[str, Any]:
     elif no_rival(meta):
         found = {
             "reason": (
-                f"{label}。学習・評価の判定で使った評価の表の形が崩れている"
+                "学習・評価の判定で使った評価の表の形が崩れている"
                 "ので、比べる相手を決められません。"
                 if mapping(meta.get("rivals")).get("broken") else
-                f"{label}。学習・評価の判定で使った比べる相手 ("
+                f"学習・評価の判定で使った比べる相手 ("
                 f"{TRIVIAL_AMOUNT}か、今のやり方) が見つかりません。"
             ),
             "next": NO_RIVAL_NEXT,
@@ -1310,7 +1388,7 @@ def unknown_brief(meta: dict[str, Any]) -> dict[str, Any]:
         name, horizon = chain_ahead(meta) or ("", 0)
         found = {
             "reason": (
-                f"{label}。各行の答えは {name}が予測した {horizon} "
+                f"各行の答えは {name}が予測した {horizon} "
                 "期先についての答えなので、同じ行の正解の列とは比べられ"
                 "ません。"
             ),
@@ -1323,7 +1401,7 @@ def unknown_brief(meta: dict[str, Any]) -> dict[str, Any]:
     elif ahead_of(meta):
         found = {
             "reason": (
-                f"{label}。各行の予測は {ahead_of(meta)} 期先の値なので、"
+                f"各行の予測は {ahead_of(meta)} 期先の値なので、"
                 "同じ行の正解の列とは比べられません。"
             ),
             "next": TARGET_NEXT,
@@ -1333,21 +1411,21 @@ def unknown_brief(meta: dict[str, Any]) -> dict[str, Any]:
         }
     elif not meta.get("has_target"):
         found = {
-            "reason": f"{label}。渡した表に正解の列がありません。",
+            "reason": "渡した表に正解の列がありません。",
             "next": TARGET_NEXT,
             "points": ["渡した表に正解の列がありません。"],
         }
     elif "check" not in meta:
         # 確認を数える前に作った結果は, 正解の列があっても比べていない
         found = {
-            "reason": f"{label}。この結果は確認を数える前に作られました。",
+            "reason": "この結果は確認を数える前に作られました。",
             "next": "同じ表で推論し直すと確認できます。",
             "points": ["この結果は、確認を数える前に作られました。"],
         }
     elif meta.get("learned_rows"):
         found = {
             "reason": (
-                f"{label}。正解と比べられる件は、全て学習に使った件です。"
+                "正解と比べられる件は、全て学習に使った件です。"
                 "学習で見た件は当たって当然なので、比べてもモデルの力は"
                 "分かりません。"
             ),
@@ -1360,7 +1438,7 @@ def unknown_brief(meta: dict[str, Any]) -> dict[str, Any]:
     else:
         found = {
             "reason": (
-                f"{label}。正解の列と比べられる行がありません (全て保留か、"
+                "正解の列と比べられる行がありません (全て保留か、"
                 "予測できなかった行です)。"
             ),
             "next": (
@@ -2068,7 +2146,7 @@ def compared_brief(
         )
     found = {
         "verdict": verdict,
-        "reason": f"{VERDICT_LABELS[verdict]}。{same}{ending}{skipped}",
+        "reason": f"{head_of(verdict)}{same}{ending}{skipped}",
         "next": next_step if reliable else RETRAIN_NEXT if (
             level == "bad"
         ) else RECHECK_NEXT if level == "unknown" else UNCLEAR_NEXT,
@@ -2856,7 +2934,7 @@ def ahead_brief(
 
     損を数えられた振り分けは損で, それ以外は実際の値で数えた check で
     決める. 比べた数が少ないか, 行動が必要だった行が無ければ, まだ判断
-    できないとして「確認できない」にする
+    できないとして黄 (差がはっきりしない) か灰 (判定できない) にする
 
     Parameters
     ----------
@@ -2893,12 +2971,11 @@ def ahead_brief(
     others = [str(name) for name in ahead.get("others") or []]
     if others:
         notes.append(f"{'、'.join(others)} は実際の値と比べていません。")
-    unknown = VERDICT_LABELS["unknown"]
     if rows == 0:
         found: Optional[dict[str, Any]] = {
             "verdict": "unknown",
             "reason": (
-                f"{unknown}。答えの日の実際の値が、渡した表にまだありません。"
+                "答えの日の実際の値が、渡した表にまだありません。"
             ),
             "next": (
                 "答えの日が過ぎたら、その日までの表で推論し直すと"
@@ -2925,7 +3002,7 @@ def ahead_brief(
         text = judged.text or ""
         found = {
             "verdict": verdict,
-            "reason": f"{VERDICT_LABELS[verdict]}。{text}"
+            "reason": f"{head_of(verdict)}{text}"
             + (judged.reason or ""),
             "next": level_next(level, AHEAD_NEXT, ahead=True),
             "points": [
@@ -2959,7 +3036,7 @@ def ahead_brief(
     found = {
         "verdict": verdict,
         "reason": (
-            f"{VERDICT_LABELS[verdict]}。{method}{line}{compare}{closing}"
+            f"{head_of(verdict)}{method}{line}{compare}{closing}"
         ),
         "next": level_next(level, AHEAD_NEXT, ahead=True),
         "points": [
@@ -3152,7 +3229,7 @@ def untested_title(
     Returns
     ----------
     found: Optional[dict[str, Any]]
-        見出しを足した要約 (当てにならない, 確認できない, 答えた相手と比べた
+        見出しを足した要約 (当てにならない, 黄か灰, 答えた相手と比べた
         要約は元のまま)
     """
     if brief is None or brief.get("verdict") != "reliable":
@@ -3275,6 +3352,46 @@ def aligned_brief(
     meta: Optional[dict[str, Any]] = None,
 ) -> Optional[dict[str, Any]]:
     """
+    結果の要約の判定を結論の判定の順で決め, 理由の文の頭を判定の色の
+    言葉にそろえる関数
+
+    色は judged_brief が決める. 理由の文の頭は色から決め, ラベルのキー
+    (verdict) からは決めない (黄と灰はキーがどちらも unknown のため. 灰は
+    頭を付けない)
+
+    Parameters
+    ----------
+    brief: Optional[dict[str, Any]]
+        brief_of の要約 (要約を持たない結果は None)
+    verdict: dict[str, Any]
+        元の実験の判定 (result_verdicts.result_verdict)
+    meta: Optional[dict[str, Any]] = None
+        result.yaml の中身 (省くと, 段をつないだかと決め直した損得を見ない)
+
+    Returns
+    ----------
+    aligned: Optional[dict[str, Any]]
+        決めた要約. 判定の色 level (good, unclear, bad, unknown) を持ち,
+        reason は色の言葉から始まる (灰は頭の言葉を持たない)
+    """
+    judged = judged_brief(brief, verdict, meta)
+    if judged is None:
+        return judged
+    if judged.get("level") not in ("good", "unclear", "bad", "unknown"):
+        judged = with_level(judged) or judged
+    reason = judged.get("reason")
+    if not isinstance(reason, str):
+        return judged
+    aligned = {**judged, "reason": headed_reason(reason, judged["level"])}
+
+    return aligned
+
+
+def judged_brief(
+    brief: Optional[dict[str, Any]], verdict: dict[str, Any],
+    meta: Optional[dict[str, Any]] = None,
+) -> Optional[dict[str, Any]]:
+    """
     結果の要約の判定を, 結論の判定の順で決める関数
 
     分類と量の結果 (正解か実際の値と比べた判定 check_level を持つ要約) は,
@@ -3379,8 +3496,10 @@ def chain_verdict(
     Returns
     ----------
     found: Optional[dict[str, Any]]
-        level (判定の色), verdict (ラベルのキー), label (ラベル), heading
-        (理由の箇条の見出し), reason (理由の文). 段をつないだ結果でないか,
+        level (判定の色), verdict (ラベルのキー), label (色の言葉. 緑,
+        黄, 赤は理由の文の頭の言葉, 灰はバッジの語の「判定できない」),
+        heading (理由の箇条の見出し), reason (理由の文). 段をつないだ
+        結果でないか,
         要約を決められなければ None
     """
     if not isinstance(meta.get("chain"), dict):
@@ -3391,14 +3510,14 @@ def chain_verdict(
     key, level = brief.get("verdict"), brief.get("level")
     reason = brief.get("reason")
     if (
-        key not in VERDICT_LABELS or not isinstance(reason, str)
-        or level not in ("good", "unclear", "bad", "unknown")
+        key not in LEVEL_VERDICTS.values() or not isinstance(reason, str)
+        or level not in REASON_HEADINGS
     ):
         return None
     found = {
-        "level": level, "verdict": key, "label": VERDICT_LABELS[key],
-        "heading": REASON_HEADINGS["unclear" if level == "unclear" else key],
-        "reason": reason,
+        "level": level, "verdict": key,
+        "label": REASON_HEADS.get(level, LEVEL_BADGES[level]),
+        "heading": REASON_HEADINGS[level], "reason": reason,
     }
 
     return found
@@ -3417,13 +3536,14 @@ def with_level(brief: Optional[dict[str, Any]]) -> Optional[dict[str, Any]]:
     ----------
     found: Optional[dict[str, Any]]
         level を足した要約 (当てになるは good, 当てにならないは bad, 他は
-        unknown)
+        unknown. 色を決めた要約 (黄に下げた要約など) は level をそのまま)
     """
     if brief is None:
         return brief
-    colors = {"reliable": "good", "unreliable": "bad"}
-    found = {**brief, "level": colors.get(str(brief.get("verdict")),
-                                          "unknown")}
+    if brief.get("level") in ("good", "unclear", "bad", "unknown"):
+        return brief
+    found = {**brief, "level": VERDICT_LEVELS.get(str(brief.get("verdict")),
+                                                  "unknown")}
 
     return found
 
@@ -3517,13 +3637,14 @@ def changed_brief(brief: dict[str, Any]) -> dict[str, Any]:
     Returns
     ----------
     found: dict[str, Any]
-        確認できないにし, 理由と次にすることを決め直した損得の文にした要約
+        灰 (判定できない) にし, 理由と次にすることを決め直した損得の文に
+        した要約
         (元の理由の箇条は根拠として後ろに残す)
     """
     found = {
         **{key: value for key, value in brief.items() if key != "title"},
         "verdict": "unknown", "level": "unknown",
-        "reason": f"{VERDICT_LABELS['unknown']}。{CHANGED_REASON}",
+        "reason": f"{CHANGED_REASON}",
         "next": CHANGED_NEXT,
         "points": [CHANGED_REASON, *(brief.get("points") or [])],
     }
@@ -3595,7 +3716,7 @@ def experiment_brief(
     found = {
         **{key: value for key, value in brief.items() if key != "title"},
         "verdict": changed, "level": level, "basis": "experiment",
-        "reason": f"{VERDICT_LABELS[changed]}。学習の評価で{title}。{detail}",
+        "reason": f"{head_of(changed)}学習の評価で{title}。{detail}",
         "next": level_next(level, str(good_next)),
         "points": points,
     }
@@ -3724,7 +3845,7 @@ def followed_brief(
             **{key: value for key, value in found.items() if key != "title"},
             "verdict": "unreliable", "level": "bad",
             "reason": (
-                f"{VERDICT_LABELS['unreliable']}。{UPLIFT_MEASURED_BAD}"
+                f"{head_of('unreliable')}{UPLIFT_MEASURED_BAD}"
             ),
             "next": UPLIFT_RETRY_NEXT,
             # 箇条の最後の数え直しの文は, 先頭の文と同じ中身なので外す
@@ -3740,7 +3861,7 @@ def followed_brief(
         found = {
             **{key: value for key, value in found.items() if key != "title"},
             "verdict": "unknown", "level": "unclear",
-            "reason": f"{VERDICT_LABELS['unknown']}。{UPLIFT_MEASURED_WORSE}",
+            "reason": f"{UPLIFT_MEASURED_WORSE}",
             "next": UPLIFT_RETRY_NEXT,
             # 箇条の最後の数え直しの文は, 先頭の文と同じ中身なので外す
             "points": [UPLIFT_MEASURED_WORSE, *(
@@ -3761,7 +3882,8 @@ def lowered_brief(
     そろえる関数
 
     そろえるのは確かさを下げる向きだけ. 赤の実験の結果は「当てに
-    なりません」, 黄の実験の「当てになります」は「確認できません」にする.
+    ならない」(赤), 黄の実験の「当てになる」は「差がはっきりしない」(黄)
+    にする.
     緑と判定できない実験と, 判定より確かさの低い要約はそのまま (推論した
     表の正解と比べて当てにならないと分かった結果を, 学習の評価で当てに
     なるとは言わないため)
@@ -3843,9 +3965,9 @@ def lowered_brief(
     # 見出し (untested_title) は「当てになる」のときだけのものなので外す
     aligned = {
         **{key: value for key, value in brief.items() if key != "title"},
-        "verdict": changed,
+        "verdict": changed, "level": level,
         "reason": (
-            f"{VERDICT_LABELS[changed]}。学習の評価で"
+            f"{head_of(changed)}学習の評価で"
             f"{verdict.get('title')}。{detail}"
         ),
         "next": next_step,

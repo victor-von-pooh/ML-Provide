@@ -1267,8 +1267,11 @@ export interface AheadTally {
   loss: { actual: number; always: number; never: number } | null
 }
 
-/** 当てになるかの 3 通り */
+/** 当てになるかの 3 通り (黄と灰はどちらも unknown. 画面の語と色は BriefLevel から決める) */
 export type Verdict = 'reliable' | 'unreliable' | 'unknown'
+
+/** 結論の判定の色 (緑, 黄, 赤, 灰) */
+export type BriefLevel = 'good' | 'unclear' | 'bad' | 'unknown'
 
 /** 結果の画面の頭に置く 3 行の要約 (判定はバックエンドが決める) */
 export interface Brief {
@@ -1306,10 +1309,11 @@ export interface Brief {
    */
   title?: string | null
   /**
-   * 結論の判定の色 (verdict の元. 緑は当てになる, 赤は当てにならない, 黄と灰は確認できない. 黄は
-   * 理由の見出しを「差がはっきりしない理由」にする. 無い前の API は無い)
+   * 結論の判定の色 (ML-Studio の R33 の「判定の定義」. 緑は当てになる, 黄は差がはっきりしない,
+   * 赤は当てにならない, 灰は判定できない). ラベル, 理由の文の頭, 理由の見出しはこの色から決め,
+   * verdict からは決めない (黄と灰は verdict がどちらも unknown のため). 無い前の API は無い
    */
-  level?: 'good' | 'unclear' | 'bad' | 'unknown'
+  level?: BriefLevel
   /** 正解か実際の値と比べた判定の色 (分類と量の結果だけ. 結論は赤のときだけ下げる) */
   check_level?: 'good' | 'unclear' | 'bad' | 'unknown'
   /** 結論の判定の元 (`experiment` は元の実験のテスト用の分割の判定. 他の結果は無い) */

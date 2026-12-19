@@ -269,7 +269,7 @@ def test_learned_photos_are_not_checked(
     tmp_path: Path, client: TestClient  # noqa: F811
 ) -> None:
     """
-    学習に使った写真を推論すると, 正解と比べずに確認できないと言い, 比べ
+    学習に使った写真を推論すると, 正解と比べずに判定できないと言い, 比べ
     なかった件の数を残すことを確かめる関数
 
     Parameters

@@ -20,7 +20,13 @@ import { describedBy, formatDateTime } from '../../components/common-utils'
 import { Crumbs, FieldProblems, PageStatus } from '../../components/ui'
 import { problemIds } from '../../lib/problems'
 import { useStage } from '../../lib/stage'
-import { cautionText, cutSentences, distinctPoints, shortCaution } from '../../lib/brief'
+import {
+  briefLevel,
+  cautionText,
+  cutSentences,
+  distinctPoints,
+  shortCaution,
+} from '../../lib/brief'
 import { formatNumber, formatPercent, formatTime, formatValue, joinWords } from '../../lib/format'
 import {
   clusterStatusNames,
@@ -1448,7 +1454,7 @@ export function ResultPage() {
     tried !== null,
     replacedFirst,
     false,
-    brief ? verdictName(brief.verdict) : null,
+    brief ? verdictName(briefLevel(brief)) : null,
     reasons[0],
   )
   // 推論のときに先の行を足したら, 件数が渡したファイルより多い理由を添える
@@ -1599,7 +1605,7 @@ export function ResultPage() {
           verdict?.level === 'bad' && brief?.verdict !== 'unreliable'
             ? `学習の評価: ${levelBadge('bad')}`
             : brief
-              ? `${verdictName(brief.verdict)}${brief.title ? ` (${brief.title})` : ''}`
+              ? `${verdictName(briefLevel(brief))}${brief.title ? ` (${brief.title})` : ''}`
               : null,
         red,
         trainingLines:
@@ -1623,6 +1629,7 @@ export function ResultPage() {
   const conclusionCard = sentence && (
     <ConclusionCard
       verdict={brief?.verdict ?? null}
+      level={brief ? briefLevel(brief) : null}
       sentence={sentence}
       note={note}
       counted={counted}
@@ -1633,7 +1640,7 @@ export function ResultPage() {
       }
       cautionMore={
         caution?.short && reasonsShown && brief
-          ? `詳しい理由は、下の「${reasonsHeading(brief.verdict, brief.level)}」にあります。`
+          ? `詳しい理由は、下の「${reasonsHeading(briefLevel(brief))}」にあります。`
           : null
       }
       hint={
@@ -1679,7 +1686,7 @@ export function ResultPage() {
         {!(weak && chain) && conclusionBlock}
         {reasonsShown && brief && (
           <ReasonsCard
-            heading={reasonsHeading(brief.verdict, brief.level)}
+            heading={reasonsHeading(briefLevel(brief))}
             points={shownReasons}
             criteria={criteria}
             note={reasonsNote}

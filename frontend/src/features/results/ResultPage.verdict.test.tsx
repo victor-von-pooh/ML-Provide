@@ -245,19 +245,20 @@ describe('元の実験の判定と結論', () => {
     expect(side).toHaveTextContent('比べる相手と差があるとは言えません')
   })
 
-  it('この結果が確認できなければ、注意のラベルを出す', async () => {
+  it('この結果が判定できなければ、判定できないのラベルを出す', async () => {
     const own: Brief = {
       ...brief,
       verdict: 'unknown',
-      reason: '確認できません。正解の列がありません。',
+      level: 'unknown',
+      reason: '正解の列がありません。',
       points: ['渡した表に正解の列が無い。'],
     }
     current = { ...sorting, brief: own, experiment_verdict: unclear }
     renderPage()
     const card = await screen.findByRole('region', { name: '結論' })
-    expect(card).toHaveTextContent('この結果: 注意')
+    expect(card).toHaveTextContent('この結果: 判定できない')
     expect(card).not.toHaveAttribute('data-weak')
-    expect(screen.getByRole('region', { name: 'なぜ確認できないか' })).toHaveTextContent(
+    expect(screen.getByRole('region', { name: 'なぜ判定できないか' })).toHaveTextContent(
       '渡した表に正解の列が無い。',
     )
   })

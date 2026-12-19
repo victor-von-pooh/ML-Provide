@@ -3,7 +3,7 @@ import clsx from 'clsx'
 import { useId, type ReactNode } from 'react'
 import { Link } from 'react-router'
 
-import type { ProblemGuard, Result, RunVerdict, Verdict } from '../../api/types'
+import type { BriefLevel, ProblemGuard, Result, RunVerdict, Verdict } from '../../api/types'
 import { Badge, Button, VerdictBadge } from '../../components/common'
 import {
   type PremiseTile,
@@ -11,7 +11,7 @@ import {
   TRAINING_LEVELS,
   VERDICT_LEVELS,
 } from '../../lib/conclusion'
-import { levelBadge, verdictName } from '../../lib/labels'
+import { levelBadge, verdictHead, verdictName } from '../../lib/labels'
 import { formatTime } from '../../lib/format'
 import { readingDetail, readingNames } from '../../lib/names'
 import { STAGE_NAMES, useStage } from '../../lib/stage'
@@ -53,22 +53,30 @@ export function Panel({
 /**
  * 結論のカードの先頭に出す判定のラベル. 共通の部品の VerdictBadge (印, 色, 文字の組) を
  * 一段大きくする (結論の文より先に, 当てになるかが目に入るように). 印は読み上げず, 文字だけを読む.
- * 何を上回ったかの見出し (brief.title) があれば, バッジの外の右に普通の文字で添える (共通の
- * バッジは文を入れない形のため. 「良い」だけでは, 問題の設定で答えた比べる相手にも勝ったと読めるため)
+ * 語と色は判定の色 (level) から決める (黄と灰を同じラベルにしないため).
+ * 黄はバッジのすぐ後に理由の文の頭「差がはっきりしない」を添える (「注意」だけでは何に注意するかが
+ * 分からないため). 何を上回ったかの見出し (brief.title) があれば, バッジの外の右に普通の文字で
+ * 添える (共通のバッジは文を入れない形のため. 「良い」だけでは, 問題の設定で答えた比べる相手にも
+ * 勝ったと読めるため)
  */
 export function VerdictLabel({
-  verdict,
+  level,
   title = null,
 }: {
-  verdict: Verdict
+  level: BriefLevel
   title?: string | null
 }) {
   // 色と形は共通のバッジのまま使い, 文字, 印, 余白だけを外から一段大きくする
   return (
     <span className="inline-flex flex-wrap items-center gap-x-2.5 gap-y-1">
       <span className="inline-flex [&>span]:gap-1.5 [&>span]:px-3.5 [&>span]:py-1 [&>span]:text-[15px] [&>span]:font-bold [&_svg]:size-4">
-        <VerdictBadge text={verdictName(verdict)} level={VERDICT_LEVELS[verdict]} />
+        <VerdictBadge text={verdictName(level)} level={VERDICT_LEVELS[level]} />
       </span>
+      {level === 'unclear' && (
+        <span data-verdict-head className="text-[15px] font-bold text-warning-text">
+          {verdictHead(level)}
+        </span>
+      )}
       {title && (
         <span data-verdict-title className="text-[15px] font-bold text-ink">
           {title}
@@ -85,6 +93,7 @@ export function VerdictLabel({
  */
 export function ConclusionCard({
   verdict,
+  level,
   sentence,
   note,
   counted = null,
@@ -96,7 +105,10 @@ export function ConclusionCard({
   title = null,
   children,
 }: {
+  /** この結果の判定のキー (data-verdict に出す) */
   verdict: Verdict | null
+  /** この結果の判定の色 (ラベルの語と色. verdict が無ければ使わない) */
+  level: BriefLevel | null
   sentence: string
   note: string | null
   /** 正解の列と比べた行動の数の文 (数えていなければ null) */
@@ -129,7 +141,7 @@ export function ConclusionCard({
         className="flex flex-col gap-3.5 rounded-xl border-2 border-critical bg-surface p-7"
       >
         <div data-verdict="unreliable">
-          <VerdictLabel verdict="unreliable" />
+          <VerdictLabel level="bad" />
         </div>
         <h2 className="text-2xl leading-snug font-bold">この結論は当てにできません</h2>
         {children}
@@ -149,9 +161,9 @@ export function ConclusionCard({
       aria-label="結論"
       className="flex flex-col gap-3.5 rounded-xl border border-line bg-surface p-7"
     >
-      {verdict && (
-        <div data-verdict={verdict}>
-          <VerdictLabel verdict={verdict} title={title} />
+      {verdict && level && (
+        <div data-verdict={verdict} data-level={level}>
+          <VerdictLabel level={level} title={title} />
         </div>
       )}
       <p className="text-[15px] text-ink-3">結論</p>
