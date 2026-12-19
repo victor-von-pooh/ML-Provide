@@ -278,12 +278,15 @@
       "rows": "数えた行の数",
       "value": "モデルの答えどおりの損得",
       "trivial_name": "比べる相手",
+      "trivial_answer": "相手がいつも返す答え",
       "trivial_value": "相手の損得",
       "diff_mean": "差の平均",
       "diff_sd": "差の標準偏差",
       "diff_counts": "差の値ごとの行の数",
       "better": "損得の向き",
-      "unit": "数え方"
+      "unit": "数え方",
+      "where": "数えた所",
+      "reason": "判定できない理由"
     },
     "outcomes": {
       "rows": "行の数",
@@ -500,6 +503,7 @@
     "freq": "ずらす間隔",
     "gap": "移動平均の始まり",
     "horizon": "何期先",
+    "how": "集計の仕方",
     "indicator": "欠損を示す列を加える",
     "lags": "ラグ幅",
     "windows": "移動平均の幅",
@@ -514,6 +518,7 @@
     "strategy": "埋め方",
     "time": "時刻の列",
     "to": "変換後の型",
+    "until": "埋める範囲の終わり",
     "width": "幅",
     "height": "高さ",
     "points": "点の数",
