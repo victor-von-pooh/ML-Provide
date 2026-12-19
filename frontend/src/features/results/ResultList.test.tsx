@@ -97,6 +97,33 @@ describe('結果の一覧の文', () => {
     expect(screen.getByText('20 日のうち 2 日に傘を持っていく。')).toBeInTheDocument()
   })
 
+  it('灰の結果の何に注意するかの文は、灰の色で出す', () => {
+    // 黄と灰を混ぜない (R33). 灰の理由の文は頭の言葉を持たない
+    const gray: Result = {
+      ...results[0]!,
+      brief: {
+        decided: '40 人のうち 7 人に連絡する。',
+        verdict: 'unknown',
+        level: 'unknown',
+        reason: '正解の列が無いので比べられません。',
+        next: '',
+      },
+    }
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter>
+          <ResultList results={[gray]} showBundle={false} />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    expect(screen.getByText('この結果: 判定できない')).toBeInTheDocument()
+    expect(document.querySelector('[data-verdict-head]')).toBeNull()
+    const head = document.querySelector('[data-caution]')
+    expect(head).toHaveTextContent(/^正解の列が無いので比べられません。$/)
+    expect(head).toHaveClass('text-ink-2')
+    expect(head).not.toHaveClass('text-warning-text')
+  })
+
   it('学習の評価にそろえた注意は、一覧では頭の 1 文だけを出す', () => {
     // 数を入れた続きの文は結果の画面で読む (各結果の下に同じ長い評価の文を並べないため)
     const aligned: Result = {
@@ -119,6 +146,8 @@ describe('結果の一覧の文', () => {
     )
     const head = document.querySelector('[data-caution]')
     expect(head).toHaveTextContent(/^学習の評価で比べる相手と差があるとは言えません。$/)
+    // 黄の文は黄の色で出す
+    expect(head).toHaveClass('text-warning-text')
     // 全文はマウスを置くと読める
     expect(head).toHaveAttribute('title', expect.stringContaining('accuracy は 91.7%'))
   })

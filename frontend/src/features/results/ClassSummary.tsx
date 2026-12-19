@@ -115,7 +115,7 @@ export function ConclusionCard({
   counted?: string | null
   /** 前提を変えて試した結論か (問題と結果はまだ変わっていないことを添える) */
   tried?: boolean
-  /** 「この結果: 注意」のラベルに添える, 何に注意するかの文 (注意でなければ null) */
+  /** 「この結果: 注意」と「この結果: 判定できない」のラベルに添える, 何に注意するかの文 (黄か灰でなければ null) */
   caution?: string | null
   /** 注意の文の続きを, 理由の欄で読むよう添える文 (注意の文を頭の 1 文に削ったときだけ) */
   cautionMore?: string | null
@@ -178,7 +178,8 @@ export function ConclusionCard({
       )}
       {verdict && caution && (
         <p className="text-[15px]">
-          <span data-caution className="text-warning-text">
+          {/* 文の色はラベルと同じにする (黄は黄, 灰は灰. R33 で黄と灰を混ぜないため) */}
+          <span data-caution className={level === 'unknown' ? 'text-ink-2' : 'text-warning-text'}>
             {caution}
           </span>
           {cautionMore && (

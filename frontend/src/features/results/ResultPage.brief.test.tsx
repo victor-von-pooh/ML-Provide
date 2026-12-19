@@ -195,6 +195,9 @@ describe('分類の結果の結論, 理由, 前提', () => {
     // 理由の文の続きは結論のカードに出すので, 同じ文を箇条には重ねない
     const conclusion = screen.getByRole('region', { name: '結論' })
     expect(conclusion.querySelector('[data-caution]')).toHaveTextContent('比べる行がありません。')
+    // 灰の文は灰の色で出す (黄と灰を混ぜない. R33)
+    expect(conclusion.querySelector('[data-caution]')).toHaveClass('text-ink-2')
+    expect(conclusion.querySelector('[data-caution]')).not.toHaveClass('text-warning-text')
     // (たたんだ「詳しく」の中の理由の全文は数えない. 灰の理由の文は頭の言葉を持たないので同じ文になる)
     expect(
       screen.getAllByText('比べる行がありません。').filter((item) => !item.closest('details')),
@@ -222,6 +225,8 @@ describe('分類の結果の結論, 理由, 前提', () => {
     expect(caution).toHaveTextContent(
       /^答え合わせできた日が 16 日と少ないので、まだ判断できません。$/,
     )
+    // 黄の文は黄の色で出す
+    expect(caution).toHaveClass('text-warning-text')
     // 結論の大きな 1 文を読んだ後に読むよう, 1 文の後ろに置く
     const sentence = conclusion.querySelector('[data-sentence]') as HTMLElement
     expect(

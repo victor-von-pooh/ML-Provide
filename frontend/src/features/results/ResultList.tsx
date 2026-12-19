@@ -1,4 +1,5 @@
 import { bundleLabel } from '../../lib/headings'
+import clsx from 'clsx'
 import { Link } from 'react-router'
 
 import type { Result } from '../../api/types'
@@ -126,10 +127,16 @@ export function ResultList({
                 </div>
               )}
               {/* 頭の 1 文を出し, 長ければ 2 行で切る. 全文はマウスを置くと出る */}
+              {/* 文の色はラベルと同じにする (黄は黄, 灰は灰. R33 で黄と灰を混ぜないため) */}
               {cautionHead && (
                 <div
                   data-caution
-                  className="line-clamp-2 text-xs text-warning-text"
+                  className={clsx(
+                    'line-clamp-2 text-xs',
+                    result.brief && briefLevel(result.brief) === 'unknown'
+                      ? 'text-ink-2'
+                      : 'text-warning-text',
+                  )}
                   title={caution ?? undefined}
                 >
                   {cautionHead}

@@ -1505,7 +1505,7 @@ export function ResultPage() {
   // 比べる数に答え合わせの損を出したときは, 同じ数を言う箇条を外す (2 回出さないため)
   const lossShown = criteria.some((line) => line.startsWith(LOSS_LINE_HEAD))
   const lossless = reasons.filter((point) => !(lossShown && point.startsWith(LOSS_POINT_HEAD)))
-  // 「この結果: 注意」の印の下の, なぜ確認できないかの文. 続きの文が全て下の理由の欄に出る箇条に
+  // 「この結果: 注意」と「この結果: 判定できない」の印の下の, 何に注意するかの文. 続きの文が全て下の理由の欄に出る箇条に
   // あれば, 頭の 1 文だけを出し, 続きは理由の欄で読む (同じ説明を 2 か所に出さないため).
   // 箇条は, 損の箇条を外し, 箇条どうしの重なりを除いた後のもので見る (続きの文を消さないため)
   const caution = shortCaution(cautionText(brief), distinctPoints(lossless), cutSentences(lossless))

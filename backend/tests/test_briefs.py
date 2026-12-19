@@ -1371,6 +1371,50 @@ def test_uplift_brief_with_interval() -> None:
     )
 
 
+def test_uplift_chance_is_unclear_without_experiment() -> None:
+    """
+    効果で, 数え直した Qini 係数の差が偶然の範囲なら, 元の実験の判定が
+    無くても黄 (差がはっきりしない) にし, 灰にしないことを確かめる関数
+
+    Returns
+    ----------
+    None
+    """
+    brief = brief_of(with_interval(UPLIFT, 0.05, "chance"))
+    assert brief is not None and brief["level"] == "unclear"
+    # 元の実験の判定が無い (空か灰) ときも, 黄のまま理由の頭を付ける
+    for verdict in ({}, {"level": "unknown"}):
+        aligned = aligned_brief(brief, verdict)
+        assert aligned is not None
+        assert aligned["verdict"] == "unknown"
+        assert aligned["level"] == "unclear"
+        assert aligned["reason"].startswith(f"{REASON_HEADS['unclear']}。")
+    # 数え直した係数が負でも, 区間が 0 を含めば黄
+    negative = brief_of(with_interval(UPLIFT, -0.05, "chance"))
+    assert negative is not None and negative["level"] == "unclear"
+
+
+def test_gray_reason_drops_but() -> None:
+    """
+    灰の理由の文は頭の言葉を付けず, 先頭の「ただし、」も外すことを確かめる
+    関数 (前の文が無いのに接続の語で始まるため)
+
+    Returns
+    ----------
+    None
+    """
+    brief = {
+        "decided": "40 行を予測しました。", "verdict": "unknown",
+        "level": "unknown",
+        "reason": "ただし、正解の列が無いので比べられません。",
+        "next": "正解の列のある表を渡してください。",
+    }
+    aligned = aligned_brief(brief, {})
+    assert aligned is not None
+    assert aligned["level"] == "unknown"
+    assert aligned["reason"] == "正解の列が無いので比べられません。"
+
+
 def test_diff_brief_with_measured_interval() -> None:
     """
     効果で, 数え直した Qini 係数の信頼区間が全て 0 より下のときだけ結論を
