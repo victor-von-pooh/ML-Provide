@@ -129,7 +129,7 @@ export function DemandEvaluationsView({
             <Heading right>商品</Heading>
             <Heading right>{evaluationColumnName('demand', 'mae')}</Heading>
             <Heading right>pinball loss</Heading>
-            <Heading right>発注の数の損</Heading>
+            <Heading right>{evaluationColumnName('demand', 'order_cost')}</Heading>
             <Heading right>前の期間と同じ数の損</Heading>
             <Heading right>損の差</Heading>
             <Heading right>損の比</Heading>
