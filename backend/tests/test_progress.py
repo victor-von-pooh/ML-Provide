@@ -1680,7 +1680,7 @@ def test_done_conclusion_by_unclear_experiment(
     bundle = client.post("/api/bundles", json={"path": str(place)}).json()
     write_result(tmp_path, "r1", "bundle_id", bundle["id"], amount_result(0.5))
 
-    # 結果の数だけなら当てになるが, 黄の実験にそろえて確認できないに下がる
+    # 結果の数だけなら当てになるが, 黄の実験にそろえて差がはっきりしないに下がる
     from ml_provide import briefs
 
     verdicts: list[str] = []

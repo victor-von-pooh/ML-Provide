@@ -20,7 +20,13 @@ import { describedBy, formatDateTime } from '../../components/common-utils'
 import { Crumbs, FieldProblems, PageStatus } from '../../components/ui'
 import { problemIds } from '../../lib/problems'
 import { useStage } from '../../lib/stage'
-import { cautionText, cutSentences, distinctPoints, shortCaution } from '../../lib/brief'
+import {
+  briefLevel,
+  cautionText,
+  cutSentences,
+  distinctPoints,
+  shortCaution,
+} from '../../lib/brief'
 import { formatNumber, formatPercent, formatTime, formatValue, joinWords } from '../../lib/format'
 import {
   clusterStatusNames,
@@ -1448,7 +1454,7 @@ export function ResultPage() {
     tried !== null,
     replacedFirst,
     false,
-    brief ? verdictName(brief.verdict) : null,
+    brief ? verdictName(briefLevel(brief)) : null,
     reasons[0],
   )
   // 推論のときに先の行を足したら, 件数が渡したファイルより多い理由を添える
@@ -1499,7 +1505,7 @@ export function ResultPage() {
   // 比べる数に答え合わせの損を出したときは, 同じ数を言う箇条を外す (2 回出さないため)
   const lossShown = criteria.some((line) => line.startsWith(LOSS_LINE_HEAD))
   const lossless = reasons.filter((point) => !(lossShown && point.startsWith(LOSS_POINT_HEAD)))
-  // 「この結果: 注意」の印の下の, なぜ確認できないかの文. 続きの文が全て下の理由の欄に出る箇条に
+  // 「この結果: 注意」と「この結果: 判定できない」の印の下の, 何に注意するかの文. 続きの文が全て下の理由の欄に出る箇条に
   // あれば, 頭の 1 文だけを出し, 続きは理由の欄で読む (同じ説明を 2 か所に出さないため).
   // 箇条は, 損の箇条を外し, 箇条どうしの重なりを除いた後のもので見る (続きの文を消さないため)
   const caution = shortCaution(cautionText(brief), distinctPoints(lossless), cutSentences(lossless))
@@ -1599,7 +1605,7 @@ export function ResultPage() {
           verdict?.level === 'bad' && brief?.verdict !== 'unreliable'
             ? `学習の評価: ${levelBadge('bad')}`
             : brief
-              ? `${verdictName(brief.verdict)}${brief.title ? ` (${brief.title})` : ''}`
+              ? `${verdictName(briefLevel(brief))}${brief.title ? ` (${brief.title})` : ''}`
               : null,
         red,
         trainingLines:
@@ -1623,6 +1629,7 @@ export function ResultPage() {
   const conclusionCard = sentence && (
     <ConclusionCard
       verdict={brief?.verdict ?? null}
+      level={brief ? briefLevel(brief) : null}
       sentence={sentence}
       note={note}
       counted={counted}
@@ -1633,7 +1640,7 @@ export function ResultPage() {
       }
       cautionMore={
         caution?.short && reasonsShown && brief
-          ? `詳しい理由は、下の「${reasonsHeading(brief.verdict, brief.level)}」にあります。`
+          ? `詳しい理由は、下の「${reasonsHeading(briefLevel(brief))}」にあります。`
           : null
       }
       hint={
@@ -1679,7 +1686,7 @@ export function ResultPage() {
         {!(weak && chain) && conclusionBlock}
         {reasonsShown && brief && (
           <ReasonsCard
-            heading={reasonsHeading(brief.verdict, brief.level)}
+            heading={reasonsHeading(briefLevel(brief))}
             points={shownReasons}
             criteria={criteria}
             note={reasonsNote}

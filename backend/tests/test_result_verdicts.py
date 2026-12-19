@@ -5,7 +5,7 @@ from typing import Any, Optional
 import pytest
 import yaml
 from fastapi.testclient import TestClient
-from ml_quest.verdict import UNREADABLE
+from ml_quest.verdict import LEVEL_BADGES, UNREADABLE
 from test_api import client, create, write_project  # noqa: F401
 from verdict_helpers import BAD_ROW, write_evaluation
 
@@ -26,7 +26,7 @@ from ml_provide.result_verdicts import (
     with_bundle_decision,
 )
 from ml_provide.store import Store
-from ml_provide.verdict_names import REASON_HEADINGS, VERDICT_LABELS
+from ml_provide.verdict_names import REASON_HEADINGS, REASON_HEADS
 
 # 黄の評価 (12 行で 9 行が当たり, いつも一番多い答えも 9 行)
 UNCLEAR_ROW = {"rows": 12, "correct": 9, "trivial_correct": 9,
@@ -53,8 +53,12 @@ def brief(verdict: str) -> dict[str, str]:
     found: dict[str, str]
         要約
     """
+    # 理由の文は, 色の決まった緑と赤だけが判定の言葉から始まる (黄か灰かが
+    # 決まらない unknown は頭を持たない)
+    head = {"reliable": "当てになる。", "unreliable": "当てにならない。"}
     found = {"decided": "40 行のうち 34 行を「四角」と判断しました。",
-             "verdict": verdict, "reason": "元の理由", "next": "元の次にすること"}
+             "verdict": verdict, "reason": f"{head.get(verdict, '')}元の理由",
+             "next": "元の次にすること"}
 
     return found
 
@@ -303,7 +307,7 @@ def test_aligned_columns() -> None:
 
 def test_aligned_unclear() -> None:
     """
-    黄の実験の「当てになる」は「確認できません」にそろえ, 他は変えない
+    黄の実験の「当てになる」は「差がはっきりしない」にそろえ, 他は変えない
     ことを確かめる関数
 
     Returns
@@ -314,7 +318,7 @@ def test_aligned_unclear() -> None:
     assert aligned is not None
     assert aligned["verdict"] == "unknown"
     assert aligned["reason"] == (
-        "確認できない。学習の評価で比べる相手と差があるとは言えません。"
+        "差がはっきりしない。学習の評価で比べる相手と差があるとは言えません。"
         "数の文。"
     )
     assert aligned["next"] == TARGET_NEXT
@@ -433,7 +437,7 @@ def test_result_verdict_made(
     assert plain["experiment_verdict"]["level"] == "unknown"
     # (16 / 33 と 17 / 33 は偶然の範囲の差なので, 渡した表の判定は黄)
     assert plain["brief"]["reason"].startswith(
-        "確認できない。正解の列と比べた accuracy"
+        "差がはっきりしない。正解の列と比べた accuracy"
     )
     assert plain["brief"]["level"] == "unclear"
 
@@ -457,7 +461,7 @@ def test_result_verdict_made(
     assert [item["experiment_verdict"] for item in listed] == [verdict] * 2
     assert {item["brief"]["verdict"] for item in listed} == {"unreliable"}
 
-    # 黄の評価は「確認できない」にし, 学習のときの評価の数を判定に使った
+    # 黄の評価は「差がはっきりしない」にし, 学習のときの評価の数を判定に使った
     # 数として先に並べる (渡した表の数は根拠として後ろに)
     write_evaluation(paths["run"], "trivial_test", [UNCLEAR_ROW])
     one = client.get(f"/api/results/{result['id']}").json()
@@ -902,10 +906,8 @@ def test_chain_verdict_traces_made(
         stored = api.with_chain_verdict(meta, store)["chain_verdict"]
         assert stored == {
             "level": level, "verdict": verdict,
-            "label": VERDICT_LABELS[verdict],
-            "heading": REASON_HEADINGS[
-                "unclear" if level == "unclear" else verdict
-            ],
+            "label": REASON_HEADS.get(level, LEVEL_BADGES[level]),
+            "heading": REASON_HEADINGS[level],
             "reason": brief["reason"],
         }
     # 登録を見ないと元の実験をたどれず, 赤でも画面と違う判定になる

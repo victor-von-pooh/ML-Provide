@@ -109,7 +109,7 @@ from ml_provide.unexpected import is_unexpected, mark_user_code, message_of
 from ml_provide.units import unit_hint
 from ml_provide.verdict_names import (
     REASON_HEADINGS,
-    VERDICT_LABELS,
+    REASON_HEADS,
     VERDICT_NAMES,
 )
 
@@ -601,7 +601,7 @@ def get_names() -> dict[str, dict[str, Any]]:
         パッケージの種類のうち, データの種類にもタスクにも無いもの), scores
         (異常の度合いの決め方), verdicts (この結果の判定のラベル),
         verdict_heads (理由の文の頭の判定の言葉), reason_headings (理由の
-        箇条書きの見出し), level_badges (学習の評価の判定のバッジ),
+        箇条書きの見出し. この 3 つのキーは判定の色 level), level_badges (学習の評価の判定のバッジ),
         decision_fields (意思決定の欄), decision_options (意思決定の欄の
         選んで書く値), decision_types (意思決定の型), learners (効果の
         決め方), outcomes (効果の見積もりの結果の種類), effect_units (効果の単位), stabilities (群の安定性の
@@ -626,7 +626,7 @@ def get_names() -> dict[str, dict[str, Any]]:
         "origins": dict(ml_eda.ORIGIN_NAMES),
         "scores": dict(ml_inference.SCORE_NAMES),
         "verdicts": dict(VERDICT_NAMES),
-        "verdict_heads": dict(VERDICT_LABELS),
+        "verdict_heads": dict(REASON_HEADS),
         "reason_headings": dict(REASON_HEADINGS),
         "level_badges": dict(LEVEL_BADGES),
         "decision_fields": dict(ml_quest.DECISION_FIELD_NAMES),

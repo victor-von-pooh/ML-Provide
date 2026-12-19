@@ -1,11 +1,12 @@
 import { bundleLabel } from '../../lib/headings'
+import clsx from 'clsx'
 import { Link } from 'react-router'
 
 import type { Result } from '../../api/types'
 import { VerdictBadge } from '../../components/common'
-import { cautionText, splitSentences } from '../../lib/brief'
+import { briefLevel, cautionText, splitSentences } from '../../lib/brief'
 import { VERDICT_LEVELS } from '../../lib/conclusion'
-import { verdictName } from '../../lib/labels'
+import { verdictHead, verdictName } from '../../lib/labels'
 import { listTimes, resultName } from '../../lib/names'
 import { useShortPathsIn } from '../../lib/useShortPath'
 
@@ -103,11 +104,17 @@ export function ResultList({
                 <div className="flex flex-wrap items-center gap-2">
                   {/* 結論の良し悪し (結果の画面の結論のカードと同じラベル) */}
                   {result.brief && (
-                    <span data-verdict={result.brief.verdict}>
+                    <span data-verdict={result.brief.verdict} data-level={briefLevel(result.brief)}>
                       <VerdictBadge
-                        text={verdictName(result.brief.verdict)}
-                        level={VERDICT_LEVELS[result.brief.verdict]}
+                        text={verdictName(briefLevel(result.brief))}
+                        level={VERDICT_LEVELS[briefLevel(result.brief)]}
                       />
+                    </span>
+                  )}
+                  {/* 黄はバッジのすぐ後に理由の文の頭を添える (「注意」だけでは何に注意するかが分からないため) */}
+                  {result.brief && briefLevel(result.brief) === 'unclear' && (
+                    <span data-verdict-head className="text-xs font-medium text-warning-text">
+                      {verdictHead('unclear')}
                     </span>
                   )}
                   {/* 何を上回ったかの見出し (結果の画面の結論のカードと同じ) */}
@@ -120,10 +127,16 @@ export function ResultList({
                 </div>
               )}
               {/* 頭の 1 文を出し, 長ければ 2 行で切る. 全文はマウスを置くと出る */}
+              {/* 文の色はラベルと同じにする (黄は黄, 灰は灰. R33 で黄と灰を混ぜないため) */}
               {cautionHead && (
                 <div
                   data-caution
-                  className="line-clamp-2 text-xs text-warning-text"
+                  className={clsx(
+                    'line-clamp-2 text-xs',
+                    result.brief && briefLevel(result.brief) === 'unknown'
+                      ? 'text-ink-2'
+                      : 'text-warning-text',
+                  )}
                   title={caution ?? undefined}
                 >
                   {cautionHead}
