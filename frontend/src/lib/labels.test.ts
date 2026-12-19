@@ -131,12 +131,17 @@ test('選択肢の値は受け取る表のキーと同じ並び', () => {
 
 test('異常の度合いの決め方とこの結果の判定は, 読んだ表の名前で出し, 読む前はキーのまま出す', () => {
   expect(scoreName('distance')).toBe('学習用の正常の行の中心からの距離')
-  expect(verdictName('reliable')).toBe('この結果: 良い')
-  expect(verdictHead('unknown')).toBe('確認できない')
-  expect(reasonsHeading('unreliable')).toBe('なぜ当てにできないか')
+  expect(verdictName('good')).toBe('この結果: 良い')
+  expect(verdictName('unclear')).toBe('この結果: 注意')
+  expect(verdictName('unknown')).toBe('この結果: 判定できない')
+  expect(verdictHead('unclear')).toBe('差がはっきりしない')
+  // 灰の理由の文は頭の言葉を持たない
+  expect(verdictHead('unknown')).toBeNull()
+  expect(reasonsHeading('bad')).toBe('なぜ当てにできないか')
+  expect(reasonsHeading('unknown')).toBe('なぜ判定できないか')
   setNames({})
   expect(scoreName('distance')).toBe('distance')
-  expect(verdictName('reliable')).toBe('reliable')
+  expect(verdictName('good')).toBe('good')
 })
 
 test('意思決定の欄は, 型で変わる欄を型の名前, 効果を渡し方の名前で出す (ML-Quest の decision_field_name と同じ)', () => {

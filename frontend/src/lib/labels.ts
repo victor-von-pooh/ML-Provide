@@ -33,11 +33,11 @@ export interface Names {
   origins: Record<string, string>
   /** 異常の度合いの決め方の名前 (キーは推論パッケージの anomaly.score) */
   scores: Record<string, string>
-  /** この結果の判定のラベル (キーは要約の verdict) */
+  /** この結果の判定のラベル (キーは要約の level) */
   verdicts: Record<string, string>
-  /** 理由の文の頭の判定の言葉 (キーは要約の verdict) */
+  /** 理由の文の頭の判定の言葉 (キーは要約の level. 灰の unknown は頭を持たない) */
   verdict_heads: Record<string, string>
-  /** 理由の箇条書きの見出し (キーは要約の verdict) */
+  /** 理由の箇条書きの見出し (キーは要約の level) */
   reason_headings: Record<string, string>
   /** 学習の評価の判定のバッジの語 (「良い」など. キーは判定の level) */
   level_badges: Record<string, string>
@@ -256,25 +256,23 @@ export function scoreName(value: string): string {
   return lookup(current.scores, value)
 }
 
-/** この結果の判定のラベル (「この結果: 良い」など. キーは要約の verdict) */
-export function verdictName(verdict: string): string {
-  return lookup(current.verdicts, verdict)
-}
-
-/** 理由の文の頭の判定の言葉 (「当てになる」など. キーは要約の verdict) */
-export function verdictHead(verdict: string): string {
-  return lookup(current.verdict_heads, verdict)
+/** この結果の判定のラベル (「この結果: 良い」など. キーは要約の level) */
+export function verdictName(level: string): string {
+  return lookup(current.verdicts, level)
 }
 
 /**
- * 理由の箇条書きの見出し (「当てにできる理由」など. キーは要約の verdict).
- * 判定の色 (brief.level) が黄なら「差がはっきりしない理由」(キーは unclear)
+ * 理由の文の頭の判定の言葉 (「当てになる」など. キーは要約の level).
+ * 灰 (unknown) の理由の文は頭の言葉を持たないので null
  */
-export function reasonsHeading(verdict: string, level?: string | null): string {
-  if (level === 'unclear' && current.reason_headings.unclear) {
-    return current.reason_headings.unclear
-  }
-  return lookup(current.reason_headings, verdict)
+export function verdictHead(level: string): string | null {
+  if (level === 'unknown') return null
+  return lookup(current.verdict_heads, level)
+}
+
+/** 理由の箇条書きの見出し (「当てにできる理由」など. キーは要約の level) */
+export function reasonsHeading(level: string): string {
+  return lookup(current.reason_headings, level)
 }
 
 /** 学習の評価の判定のバッジの語 (「良い」など. キーは判定の level) */

@@ -194,7 +194,7 @@ describe('量の結果の結論、理由、前提', () => {
     expect(within(premise).queryByRole('button', { name: '問題の設定を開く' })).toBeNull()
   })
 
-  it('時系列の結果も同じ並びで、確認できなければ注意のラベルを出す', async () => {
+  it('時系列の結果も同じ並びで、判定できなければ判定できないのラベルを出す', async () => {
     current = {
       ...visitors,
       task: 'forecasting',
@@ -202,7 +202,8 @@ describe('量の結果の結論、理由、前提', () => {
       brief: {
         ...reliable,
         verdict: 'unknown',
-        reason: '確認できません。渡した表に正解の列がありません。',
+        level: 'unknown',
+        reason: '渡した表に正解の列がありません。',
         points: ['渡した表に正解の列が無い。'],
         headline: '予測の平均は 441.6',
         headline_note: '300 件の先の値を予測した。',
@@ -210,9 +211,9 @@ describe('量の結果の結論、理由、前提', () => {
     }
     renderPage()
     const card = await screen.findByRole('region', { name: '結論' })
-    expect(card.querySelector('[data-verdict]')).toHaveTextContent('この結果: 注意')
+    expect(card.querySelector('[data-verdict]')).toHaveTextContent('この結果: 判定できない')
     expect(card).toHaveTextContent('300 件の先の値を予測した。')
-    expect(screen.getByRole('region', { name: 'なぜ確認できないか' })).toHaveTextContent(
+    expect(screen.getByRole('region', { name: 'なぜ判定できないか' })).toHaveTextContent(
       '渡した表に正解の列が無い。',
     )
   })

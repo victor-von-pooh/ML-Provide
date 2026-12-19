@@ -1,13 +1,25 @@
-import type { Brief, RunVerdict, Verdict } from '../api/types'
+import type { Brief, BriefLevel, RunVerdict, Verdict } from '../api/types'
 import { verdictHead } from './labels'
 
-export type { Brief, Verdict } from '../api/types'
+export type { Brief, BriefLevel, Verdict } from '../api/types'
 
 /** 古い API の判定の言葉 (今の判定の言葉はバックエンドの verdict_names.py が持ち, verdictHead で引く) */
 const LEGACY_LABELS: Record<Verdict, string> = {
   reliable: '当てになります',
   unreliable: '当てになりません',
   unknown: '確認できません',
+}
+
+/**
+ * この結果の判定の色. 色を持たない前の API の要約は, 当てになるを緑, 当てにならないを赤,
+ * 他を灰にする (黄か灰かが分からないので, 判定できないとする)
+ *
+ * @param brief - この結果の要約
+ * @returns 判定の色
+ */
+export function briefLevel(brief: Pick<Brief, 'verdict' | 'level'>): BriefLevel {
+  if (brief.level) return brief.level
+  return brief.verdict === 'reliable' ? 'good' : brief.verdict === 'unreliable' ? 'bad' : 'unknown'
 }
 
 /** 結果の画面で何についての判定かを書く見出し (この推論の結果と, 元の実験の学習の評価) */
@@ -38,40 +50,48 @@ export function worstVerdict(
 }
 
 /**
- * 理由の文を, 判定の言葉と続きに分ける (理由の文は判定の言葉から始まる)
+ * 理由の文を, 判定の言葉と続きに分ける. 緑, 黄, 赤の理由の文は判定の色の言葉から始まる.
+ * 灰の理由の文は頭の言葉を持たないので, 言葉は null で続きが全文になる
  *
  * @param brief - 要約
- * @returns 判定の言葉と, 理由の続き
+ * @returns 判定の言葉 (灰は null) と, 理由の続き
  */
-export function splitReason(brief: Pick<Brief, 'verdict' | 'reason'>): [string, string] {
-  const head = verdictHead(brief.verdict)
+export function splitReason(
+  brief: Pick<Brief, 'verdict' | 'level' | 'reason'>,
+): [string | null, string] {
+  const head = verdictHead(briefLevel(brief))
   // 古い API の理由は「です・ます」の言葉で始まる
-  const found = [head, LEGACY_LABELS[brief.verdict]].find((label) => brief.reason.startsWith(label))
-  const rest = found ? brief.reason.slice(found.length) : ` ${brief.reason}`
+  const found = [head, LEGACY_LABELS[brief.verdict]].find(
+    (label): label is string => !!label && brief.reason.startsWith(label),
+  )
+  const rest = found ? brief.reason.slice(found.length) : head ? ` ${brief.reason}` : brief.reason
   return [head, rest]
 }
 
-/** 確認できない理由の箇条の終わり (バックエンドの briefs.py の「…ので、まだ判断できません。」) */
+/** 判定できない理由の箇条の終わり (バックエンドの briefs.py の「…ので、まだ判断できません。」) */
 const UNDECIDED_TAIL = 'まだ判断できません。'
 
-/** 理由の文で, 確認できない理由の前に置く接続の語 (バックエンドの「ただし、…ので、まだ判断できません。」) */
+/** 理由の文で, 判定できない理由の前に置く接続の語 (バックエンドの「ただし、…ので、まだ判断できません。」) */
 const BUT = 'ただし、'
 
 /**
- * 「この結果: 注意」のラベルに添える, なぜ確認できないかの文. 判定が「確認できない」の結果だけ返す
- * (ラベルだけでは何を気にすればよいか分からないため. 「失敗」は画面の先頭の 1 行が理由を出すので返さない).
- * 理由の文の全文は長く, 一覧で 2 行に切ると本当の理由が切れるので, 理由の部分だけを取る.
+ * 「この結果: 注意」と「この結果: 判定できない」のラベルに添える, 何に注意するかの文. 判定の色が
+ * 黄か灰の結果だけ返す (ラベルだけでは何を気にすればよいか分からないため. 「失敗」は画面の先頭の
+ * 1 行が理由を出すので返さない). 黄の頭の言葉「差がはっきりしない」はラベルのすぐ後に出すので,
+ * ここでは除く. 理由の文の全文は長く, 一覧で 2 行に切ると本当の理由が切れるので, 理由の部分だけを取る.
  * 箇条に「…まだ判断できません。」があればそれを使い, 無ければ理由の文の最後の「ただし、」の後ろ,
  * それも無ければ理由の文から判定の言葉を除いた続きを使う. 頭の「ただし、」は外す
  * (前の文が無いのに接続の語で始まるため)
  *
  * @param brief - この結果の要約 (無ければ null)
- * @returns なぜ確認できないかの文 (「確認できない」でないか, 理由が無ければ null)
+ * @returns 何に注意するかの文 (黄か灰でないか, 理由が無ければ null)
  */
 export function cautionText(
-  brief: Pick<Brief, 'verdict' | 'reason' | 'points'> | null,
+  brief: Pick<Brief, 'verdict' | 'level' | 'reason' | 'points'> | null,
 ): string | null {
-  if (brief?.verdict !== 'unknown') return null
+  if (!brief) return null
+  const level = briefLevel(brief)
+  if (level !== 'unclear' && level !== 'unknown') return null
   const point = brief.points?.find((item) => item.endsWith(UNDECIDED_TAIL))
   const rest = splitReason(brief)[1]
     .replace(/^[.。]/, '')

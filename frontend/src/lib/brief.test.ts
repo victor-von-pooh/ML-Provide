@@ -56,12 +56,13 @@ describe('splitReason', () => {
 
 describe('cautionText', () => {
   const long =
-    '確認できない。答え合わせできた 16 日で損を数えると、この答えは 15、いつも傘を持っていく場合は 12 で、答えの方が損が大きい。ただし、答え合わせできた日が 16 日と少ないので、まだ判断できません。'
+    '差がはっきりしない。答え合わせできた 16 日で損を数えると、この答えは 15、いつも傘を持っていく場合は 12 で、答えの方が損が大きい。ただし、答え合わせできた日が 16 日と少ないので、まだ判断できません。'
 
   it('箇条に「…まだ判断できません。」があれば、その箇条を返す', () => {
     expect(
       cautionText({
         verdict: 'unknown',
+        level: 'unclear',
         reason: long,
         points: [
           '推論した全体では、19 日のうち 1 日に傘を持っていく。',
@@ -73,7 +74,7 @@ describe('cautionText', () => {
   })
 
   it('箇条が無ければ、長い理由の文から「ただし、」の後ろの理由だけを切り出し、「ただし、」を外す', () => {
-    expect(cautionText({ verdict: 'unknown', reason: long })).toBe(
+    expect(cautionText({ verdict: 'unknown', level: 'unclear', reason: long })).toBe(
       '答え合わせできた日が 16 日と少ないので、まだ判断できません。',
     )
   })
@@ -82,7 +83,8 @@ describe('cautionText', () => {
     expect(
       cautionText({
         verdict: 'unknown',
-        reason: '確認できない。ただし、基準と差が無いので、まだ判断できません。',
+        level: 'unclear',
+        reason: '差がはっきりしない。ただし、基準と差が無いので、まだ判断できません。',
         points: [],
       }),
     ).toBe('基準と差が無いので、まだ判断できません。')
@@ -92,23 +94,37 @@ describe('cautionText', () => {
     expect(
       cautionText({
         verdict: 'unknown',
-        reason: '確認できない。渡した表に正解の列がありません。',
+        level: 'unclear',
+        reason: '差がはっきりしない。渡した表に正解の列がありません。',
         points: ['渡した表に正解の列がありません。'],
       }),
     ).toBe('渡した表に正解の列がありません。')
   })
 
-  it('「確認できない」でない結果と、続きの無い理由と、要約の無い結果は null', () => {
+  it('灰の理由の文は頭の言葉を持たないので、全文を返す', () => {
+    expect(
+      cautionText({
+        verdict: 'unknown',
+        level: 'unknown',
+        reason: '渡した表に正解の列がありません。',
+        points: [],
+      }),
+    ).toBe('渡した表に正解の列がありません。')
+  })
+
+  it('黄と灰でない結果と、続きの無い理由と、要約の無い結果は null', () => {
     expect(cautionText({ verdict: 'reliable', reason: '当てになる。よく当たる。' })).toBeNull()
     expect(
       cautionText({ verdict: 'unreliable', reason: '当てにならない。外れが多い。' }),
     ).toBeNull()
-    expect(cautionText({ verdict: 'unknown', reason: '確認できない。' })).toBeNull()
+    expect(
+      cautionText({ verdict: 'unknown', level: 'unclear', reason: '差がはっきりしない。' }),
+    ).toBeNull()
     expect(cautionText(null)).toBeNull()
   })
 })
 
-// 会員の解約の結果の箇条 (学習の評価が黄で「確認できない」にそろえた要約)
+// 会員の解約の結果の箇条 (学習の評価が黄で「差がはっきりしない」にそろえた要約)
 const named = '問題の設定で答えた比べる相手「問い合わせが多い会員に連絡する」とは比べていません。'
 const training = `学習のときの評価 (学習に使っていない行): テスト用の 12 行で、accuracy は 91.7% (11/12) でした。同じ 12 行で、常に「no」を返すモデルは 75.0% です。${named}その相手とも比べるには、「今のやり方をデータでどう書きますか」に答えて学習し直してください。`
 const untested = `${named}その相手とも比べるには、学習・評価の段階で「今のやり方をデータでどう書きますか」に答えて学習し直し、推論パッケージを作り直してください。`

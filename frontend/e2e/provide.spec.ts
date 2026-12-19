@@ -1676,7 +1676,10 @@ test('異常スコアの推論パッケージを場所で登録して推論し, 
     // 結論のカードに人の確認に回す件数と判定のラベル. 分布, 上位の行, 人の確認は「詳しく」の中
     const conclusion = page.getByRole('region', { name: '結論', exact: true })
     await expect(conclusion).toContainText('2 件を人の確認に回す', { timeout: 30_000 })
-    await expect(conclusion.locator('[data-verdict]')).toHaveText(/^この結果: (良い|注意|失敗)$/)
+    // (黄はバッジのすぐ後に理由の文の頭「差がはっきりしない」が続く)
+    await expect(conclusion.locator('[data-verdict]')).toHaveText(
+      /^この結果: (良い|失敗|判定できない|注意差がはっきりしない)$/,
+    )
     await expect(page.getByRole('region', { name: '決めた前提' })).toContainText('2 件')
     await openMore(page)
     await expect(page.getByText(/^14 行のうち 13 行の異常スコア/)).toBeVisible()
@@ -1752,7 +1755,10 @@ test('効果の推論パッケージを場所で登録して推論し, 効果の
     // 結論のカードに配る件数と判定のラベルが出て, 内訳と表は「詳しく」に畳んである
     const conclusion = page.getByRole('region', { name: '結論', exact: true })
     await expect(conclusion).toContainText('効果の高い 5 件に配る', { timeout: 30_000 })
-    await expect(conclusion.locator('[data-verdict]')).toHaveText(/^この結果: (良い|注意|失敗)$/)
+    // (黄はバッジのすぐ後に理由の文の頭「差がはっきりしない」が続く)
+    await expect(conclusion.locator('[data-verdict]')).toHaveText(
+      /^この結果: (良い|失敗|判定できない|注意差がはっきりしない)$/,
+    )
     await expect(page.getByRole('region', { name: '決めた前提' })).toContainText('5 件')
     await expect(page.getByText(/^40 行のうち 39 行の効果/)).toBeHidden()
     await openMore(page)
@@ -1819,12 +1825,12 @@ test('値段の推論パッケージを場所で登録して推論し, 選んだ
     const products = path.join(root, 'products.csv')
     await page.getByLabel(/^値段を選ぶ商品の表/).fill(products)
     await page.getByRole('button', { name: '推論する' }).click()
-    // 結論は値段を変える件数で, 判定はいつも注意. 内訳と表は「詳しく」の中
+    // 結論は値段を変える件数で, 判定はいつも灰 (判定できない). 内訳と表は「詳しく」の中
     const conclusion = page.getByRole('region', { name: '結論', exact: true })
     await expect(conclusion).toContainText(/件の値段を変える|値段を変える行はない/, {
       timeout: 30_000,
     })
-    await expect(conclusion.locator('[data-verdict]')).toHaveText('この結果: 注意')
+    await expect(conclusion.locator('[data-verdict]')).toHaveText('この結果: 判定できない')
     await expect(page.getByRole('region', { name: '決めた前提' })).toContainText('±10%')
     await openMore(page)
     await expect(page.getByText(/^7 行のうち 6 行の販売数/)).toBeVisible()
