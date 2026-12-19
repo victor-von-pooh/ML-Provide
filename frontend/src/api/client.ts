@@ -18,6 +18,9 @@ import type {
   Decision,
   ExperimentList,
   Judgment,
+  FinderInfo,
+  FinderKind,
+  FinderResult,
   Listing,
   OrderRows,
   PlaceVerdict,
@@ -97,6 +100,13 @@ export function createApi(base: string, problemBase?: string) {
     /** 画面に出す名前の表 (タスク, 指標, データの種類) */
     names: () => request<Names>(`${base}/names`),
     browse: (path: string) => request<Listing>(`${base}/browse?path=${encodeURIComponent(path)}`),
+    // Finder のダイアログを使えるか (macOS で, 手元の画面から開いたときだけ使える)
+    finder: () => request<FinderInfo>(`${base}/finder`),
+    // Finder のダイアログを開く (選ぶか閉じるまで返らない)
+    chooseInFinder: (kind: FinderKind) =>
+      request<FinderResult>(`${base}/finder`, json('POST', { kind })),
+    // 開いている Finder のダイアログを閉じる (待っている chooseInFinder は null を返す)
+    stopFinder: () => request<{ stopped: boolean }>(`${base}/finder`, { method: 'DELETE' }),
     bundles: () => request<Bundle[]>(`${base}/bundles`),
     bundle: (id: string) => request<Bundle>(`${base}/bundles/${id}`),
     /** 推論パッケージを場所で登録する (problem は ML-Studio で選んだ問題の識別子. 渡せば登録と同時につなぐ) */

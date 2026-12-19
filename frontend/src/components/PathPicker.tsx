@@ -1,13 +1,18 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query'
 import clsx from 'clsx'
 import { ArrowUp, File, Folder, Home, Package } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 import { useApi } from '../api/client'
+import type { FinderKind } from '../api/types'
 import { formatBytes } from '../lib/format'
 import { Button, Dialog, ErrorBox, Spinner } from './common'
+import { FinderButtons } from './finder-buttons'
 
-/** 手元のファイルかディレクトリを選ぶダイアログ (推論パッケージのディレクトリには目印) */
+/**
+ * 手元のファイルかディレクトリを選ぶダイアログ (推論パッケージのディレクトリには目印).
+ * macOS では Finder のダイアログでも選べる
+ */
 export function PathPicker({
   title,
   description,
@@ -38,6 +43,27 @@ export function PathPicker({
   const [missing, setMissing] = useState('')
   // 開いたらパスを打つ欄に focus を置く (打って移るのが最初の操作のため)
   const pathInput = useRef<HTMLInputElement>(null)
+  // Finder のダイアログ (使えるかは起動の間は変わらないので 1 度だけ聞く. 聞けなければ出さない).
+  // ボタンはこのダイアログで選べる種類だけを出す
+  const finder = useQuery({ queryKey: ['finder'], queryFn: api.finder, staleTime: Infinity })
+  const choose = useMutation({ mutationFn: (kind: FinderKind) => api.chooseInFinder(kind) })
+  const stopFinder = useMutation({ mutationFn: () => api.stopFinder() })
+  const kinds: FinderKind[] = [
+    ...(pickFiles ? ['file' as const] : []),
+    ...(pickDirs ? ['folder' as const] : []),
+  ]
+  const waiting = choose.isPending
+  // 待っている間にダイアログを閉じたら, Finder のダイアログも閉じる (外した後は結果を使わない)
+  const waitingNow = useRef(false)
+  useLayoutEffect(() => {
+    waitingNow.current = waiting
+  }, [waiting])
+  useEffect(
+    () => () => {
+      if (waitingNow.current) void api.stopFinder().catch(() => undefined)
+    },
+    [api],
+  )
   // 打ったパスがディレクトリなら開き, ファイルならそれを選ぶ. ダイアログは外側のフォーム
   // (推論のフォームなど) の中に描かれ, form の入れ子は submit が外まで届かず画面が
   // 読み直されるので, ダイアログの中は form にせず, ボタンと Enter のキーで動かす
@@ -88,6 +114,25 @@ export function PathPicker({
         <div className="mb-2">
           <ErrorBox id="picker-path-error" error={missing} live={false} />
         </div>
+      )}
+      {finder.data?.available && kinds.length > 0 && (
+        <FinderButtons
+          kinds={kinds}
+          waiting={waiting}
+          error={choose.error ?? stopFinder.error}
+          onChoose={(kind) =>
+            // 結果は呼び出しの callback で使う (ダイアログを外した後は呼ばれない)
+            choose.mutate(kind, {
+              onSuccess: (result) => {
+                // 選び終えたので, この後に閉じても Finder を止めに行かない
+                waitingNow.current = false
+                // 「選ぶ」を押したのと同じに使う (選ばずに閉じたら何もしない)
+                if (result.path) onPick(result.path)
+              },
+            })
+          }
+          onStop={() => stopFinder.mutate()}
+        />
       )}
       <div className="mb-2 flex items-center gap-2 text-xs text-ink-3">
         <Button
@@ -167,7 +212,12 @@ export function PathPicker({
         <span className="flex-1 truncate font-mono text-sm" aria-live="polite">
           {picked ?? '選んでいません'}
         </span>
-        <Button variant="primary" disabled={!picked} onClick={() => picked && onPick(picked)}>
+        {/* Finder のダイアログを待つ間は押せない (後から返った場所と食い違わないため) */}
+        <Button
+          variant="primary"
+          disabled={!picked || waiting}
+          onClick={() => picked && onPick(picked)}
+        >
           選ぶ
         </Button>
       </div>

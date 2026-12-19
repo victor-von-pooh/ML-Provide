@@ -1,7 +1,8 @@
 import hashlib
 import os
 import secrets
-from collections.abc import Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any, Optional
 from urllib.parse import urlsplit
@@ -12,6 +13,7 @@ from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.routing import APIRoute
 from fastapi.staticfiles import StaticFiles
 
+from ml_provide import finder
 from ml_provide.api import router
 from ml_provide.chains import router as chain_router
 from ml_provide.datasets import router as dataset_router
@@ -342,6 +344,28 @@ def authenticate(request: Request, token: str = "") -> Response:
     return response
 
 
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    """
+    単独の起動の始まりと終わりの処理 (終わりに開いたままの Finder の
+    ダイアログを閉じる)
+
+    Parameters
+    ----------
+    app: FastAPI
+        アプリ
+
+    Returns
+    ----------
+    iterator: AsyncIterator[None]
+        起動の間
+    """
+    # ML-Studio に mount したときは走らないので, finder はプロセスの終わりでも
+    # 止める
+    yield
+    finder.stop()
+
+
 def create_api(
     data_dir: Optional[Path] = None, *, problems_dir: Optional[Path] = None,
     procedures: Optional[list[str]] = None,
@@ -476,7 +500,7 @@ def create_app(
     # 確認と画面の配信を持つ外側のアプリ (仕様の画面は閉じる)
     app = FastAPI(
         title=TITLE, version=VERSION, docs_url=None, redoc_url=None,
-        openapi_url=None
+        openapi_url=None, lifespan=lifespan
     )
 
     # トークンの無い呼び出し, 他のサイトからの書き込み,
