@@ -96,8 +96,8 @@ META: dict[str, Any] = {**SORTING, "check": accuracy(0.8, 0.35)}
 
 # その他の指標の断り (成功の基準を書いた問題)
 POINT = (
-    f"その他の指標 {NAME} は、問題の設定から書き出した学習のスクリプトが"
-    "記録しないので、最良のモデルは代わりに「accuracy」で選びました。"
+    f"書き出した学習のスクリプトはその他の指標 {NAME} を記録しません。"
+    "最良のモデルは代わりに「accuracy」で選んでいます。"
     f"成功の基準を {NAME} で書いているなら、この結果からはその基準を"
     "満たしたかを判定できません。"
 )
@@ -162,7 +162,8 @@ def test_other_point() -> None:
     found = aligned_brief(brief_of(meta), {}, meta)
     assert found is not None
     assert found["points"][-1] == (
-        "2 段目「傘」で選んだ" + POINT.split("成功の基準")[0]
+        "2 段目「傘」の学習のスクリプト"
+        + POINT.split("成功の基準")[0].removeprefix("書き出した学習のスクリプト")
     )
     # 前に保存した結果 (others が無い) と, 崩れた others では足さない
     info = info_of("F1")

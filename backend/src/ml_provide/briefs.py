@@ -69,14 +69,15 @@ VERDICT_LEVELS = {"reliable": "good", "unreliable": "bad"}
 # 最良を選ぶ指標をその他にした段の断り (書き出す学習のスクリプトは記録せず,
 # 最良のモデルを代わりの指標で選ぶ. 断りが無いと, 代わりの指標の結果を
 # 課題の指標の結果と取り違えるため)
-OTHER_METRIC_KEY = "書き出した学習のスクリプトが記録しない"
+OTHER_METRIC_KEY = "を記録しません。最良のモデルは代わりに"
 OTHER_METRIC = (
-    f"その他の指標 {{name}} は、問題の設定から{OTHER_METRIC_KEY}ので、"
-    "最良のモデルは代わりに「{stand_in}」で選びました。"
+    f"{{head}}はその他の指標 {{name}} {OTHER_METRIC_KEY}"
+    "「{stand_in}」で選んでいます。"
 )
 
-# その他の指標の断りの頭 (段をつないだ結果)
-OTHER_METRIC_PART = "{part}で選んだ"
+# その他の指標の断りの頭 (段の無い結果と, 段をつないだ結果)
+OTHER_METRIC_HEAD = "書き出した学習のスクリプト"
+OTHER_METRIC_PART = "{part}の学習のスクリプト"
 
 # 成功の基準を書いた問題で, その他の指標の断りに足す文
 OTHER_METRIC_SUCCESS = (
@@ -3447,9 +3448,9 @@ def other_points(meta: Optional[dict[str, Any]]) -> list[str]:
         if not isinstance(name, str) or not isinstance(stand_in, str):
             continue
         part = item.get("part")
-        text = OTHER_METRIC.format(name=name, stand_in=stand_in)
-        if isinstance(part, str) and part:
-            text = OTHER_METRIC_PART.format(part=part) + text
+        head = (OTHER_METRIC_PART.format(part=part)
+                if isinstance(part, str) and part else OTHER_METRIC_HEAD)
+        text = OTHER_METRIC.format(head=head, name=name, stand_in=stand_in)
         if isinstance(success, str) and success.strip():
             text += OTHER_METRIC_SUCCESS.format(name=name)
         points.append(text)
