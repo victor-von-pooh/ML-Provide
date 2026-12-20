@@ -19,7 +19,6 @@ from ml_provide.progress import (
     ALL_BAD_DETAIL,
     AUTO_DETAIL,
     FRESH_SUMMARY,
-    PRETRAINED_SUMMARY,
 )
 
 # テストで使うトークン
@@ -139,9 +138,7 @@ def make_run(
     return place
 
 
-def stub_needs(
-    monkeypatch: pytest.MonkeyPatch, needed: bool, training: bool
-) -> None:
+def stub_needs(monkeypatch: pytest.MonkeyPatch, needed: bool) -> None:
     """
     ML-Quest の stage_needs を差し替える関数
 
@@ -151,15 +148,33 @@ def stub_needs(
         差し替え
     needed: bool
         推論が要るか
-    training: bool
-        学習を要するか
 
     Returns
     ----------
     None
     """
-    value = {"infer": {"needed": needed, "training": training}}
+    # 学習を要するか (training) は ML-Quest がいつも真で返す
+    value = {"infer": {"needed": needed, "training": True}}
     monkeypatch.setattr(ml_quest, "stage_needs", lambda problem: value)
+
+
+def retired_problem() -> dict[str, Any]:
+    """
+    選べなくなった作り方 (既製のモデルをそのまま) の答えが残る古い問題の
+    設定を作る関数
+
+    答える関数は選べない作り方を断るので, 時系列の予測の見本の作り方の
+    値を直接書き換える
+
+    Returns
+    ----------
+    problem: dict[str, Any]
+        古い問題の設定
+    """
+    problem = example_problem(FORECAST_SAMPLE)
+    problem["ml"]["parts"][0]["method"] = "pretrained"
+
+    return problem
 
 
 def write_result(
@@ -240,7 +255,7 @@ def test_skip(
     None
     """
     save(tmp_path, A, example_problem(FORECAST_SAMPLE))
-    stub_needs(monkeypatch, False, True)
+    stub_needs(monkeypatch, False)
     body = get(client, A).json()
     assert body["state"] == "skip" and body["back"] is None
     assert body["summary"] and body["next"] is None
@@ -273,7 +288,7 @@ def test_blocked(
     None
     """
     # 記録の無い問題, 場所の無い記録, 実験の無いプロジェクト
-    stub_needs(monkeypatch, True, True)
+    stub_needs(monkeypatch, True)
     save(tmp_path, A, example_problem(FORECAST_SAMPLE))
     assert get(client, A).json()["state"] == "blocked"
     assert get(client, A).json()["back"] == "train"
@@ -310,7 +325,7 @@ def test_none(
     project = tmp_path / "project"
     make_run(project, added[0]["path"])
     save(tmp_path, A, example_problem(FORECAST_SAMPLE), project)
-    stub_needs(monkeypatch, True, True)
+    stub_needs(monkeypatch, True)
     body = get(client, A).json()
     assert body["state"] == "none" and body["back"] is None
     assert body["next"]["label"] == "推論する"
@@ -329,14 +344,6 @@ def test_none(
     assert "「方策パッケージ」" in body["next"]["detail"]
     assert body["next"]["path"] == "/policies"
 
-    # 学習を要しない問題 (作り方が既製のモデルをそのまま) は, 学ぶ作り方を
-    # 選び直すよう問題の設定へ戻す
-    stub_needs(monkeypatch, True, False)
-    save(tmp_path, "cccccccccccc", example_problem(FORECAST_SAMPLE))
-    body = get(client, "cccccccccccc").json()
-    assert body["state"] == "blocked" and body["back"] == "problem"
-    assert body["summary"] == PRETRAINED_SUMMARY
-    assert body["next"] is None
 
 
 def test_none_with_bad_experiments(
@@ -366,7 +373,7 @@ def test_none_with_bad_experiments(
     place = make_run(project, added[0]["path"])
     write_evaluation(place.parent, "trivial_test", [BAD_ROW])
     save(tmp_path, A, example_problem(FORECAST_SAMPLE), project)
-    stub_needs(monkeypatch, True, True)
+    stub_needs(monkeypatch, True)
     body = get(client, A).json()
     assert body["state"] == "none"
     assert body["next"]["label"] == "実験の一覧から登録"
@@ -1097,8 +1104,9 @@ def test_unfinished_problem(client: TestClient, tmp_path: Path) -> None:
 
 def test_real_ml_quest(client: TestClient, tmp_path: Path) -> None:
     """
-    実物の stage_needs で, 機械学習を使わない問題は skip, 既製のモデルの
-    問題は問題の設定へ戻す blocked になることを確かめる関数
+    実物の stage_needs で, 機械学習を使わない問題は skip, 選べなくなった
+    作り方 (既製のモデルをそのまま) の答えが残る古い問題は, 問題の設定へ
+    戻す blocked になることを確かめる関数
 
     Parameters
     ----------
@@ -1115,18 +1123,13 @@ def test_real_ml_quest(client: TestClient, tmp_path: Path) -> None:
     save(tmp_path, A, off)
     assert get(client, A).json()["state"] == "skip"
 
-    # 学習を要さない既製のモデルの役割
-    ready = example_problem(FORECAST_SAMPLE)
-    for key, value in (
-        (f"{PART}.method", "pretrained"),
-        (f"{PART}.ready.library", "torchvision"),
-        (f"{PART}.ready.model", "resnet18"),
-        (f"{PART}.ready.weights", "IMAGENET1K_V1"),
-    ):
-        ready = ml_quest.answer(ready, key, value)
-    assert ml_quest.stage_needs(ready)["infer"]["training"] is False
-    save(tmp_path, B, ready)
-    assert get(client, B).json()["back"] == "problem"
+    # 選べなくなった作り方の答えが残る古い問題 (答える関数は断るので, 値を
+    # 直接書く). 確認の error で, 仕上がっていない問題として戻す
+    old = retired_problem()
+    save(tmp_path, B, old)
+    body = get(client, B).json()
+    assert body["state"] == "blocked" and body["back"] == "problem"
+    assert "仕上" in body["summary"]
 
     # 学習を要し前提が無い問題の blocked
     save(tmp_path, "cccccccccccc", example_problem(FORECAST_SAMPLE))
@@ -1478,7 +1481,7 @@ def test_auto_register(
     write_evaluation(newer.parent, "trivial_test", [BAD_ROW])
     os.utime(older / "inference.yaml", (1_000_000, 1_000_000))
     save(tmp_path, A, example_problem(FORECAST_SAMPLE), project)
-    stub_needs(monkeypatch, True, True)
+    stub_needs(monkeypatch, True)
 
     # 赤の実験を飛ばし, 古い方を実験の一覧と同じ名前で登録してつなぐ
     response = auto(client, A)
@@ -1603,8 +1606,9 @@ def test_auto_register_skips(
     client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """
-    赤の実験だけの問題, 推論パッケージを持つ実験の無い問題, 学習が不要な
-    問題では登録せず, 無い問題は 404 になることを確かめる関数
+    赤の実験だけの問題, 推論パッケージを持つ実験の無い問題, 選べなくなった
+    作り方の答えが残る古い問題では登録せず, 無い問題は 404 になることを
+    確かめる関数
 
     Parameters
     ----------
@@ -1627,7 +1631,7 @@ def test_auto_register_skips(
     place = make_run(project, added[0]["path"])
     write_evaluation(place.parent, "trivial_test", [BAD_ROW])
     save(tmp_path, A, example_problem(FORECAST_SAMPLE), project)
-    stub_needs(monkeypatch, True, True)
+    stub_needs(monkeypatch, True)
     body = auto(client, A).json()
     assert body["created"] is False and body["bundle"] is None
     assert body["reason"] is None
@@ -1641,12 +1645,11 @@ def test_auto_register_skips(
     assert body["created"] is False and body["reason"] is None
     assert len(client.get("/api/bundles").json()) == before
 
-    # 学習が不要な問題は, 推論パッケージを持つ実験があっても登録しない
-    # (問題の設定へ戻す blocked)
+    # 選べなくなった作り方の答えが残る古い問題は, 推論パッケージを持つ実験が
+    # あっても登録しない (問題の設定へ戻す blocked)
     other = tmp_path / "other-project"
     make_run(other, added[0]["path"])
-    save(tmp_path, "dddddddddddd", example_problem(FORECAST_SAMPLE), other)
-    stub_needs(monkeypatch, True, False)
+    save(tmp_path, "dddddddddddd", retired_problem(), other)
     assert get(client, "dddddddddddd").json()["state"] == "blocked"
     body = auto(client, "dddddddddddd").json()
     assert body["created"] is False and body["reason"] is None

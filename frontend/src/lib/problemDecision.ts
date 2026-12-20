@@ -2,7 +2,7 @@ import type { Decision, LinkedProblem } from '../api/types'
 import { STAGE_NAMES } from './stage'
 
 /**
- * 判断だけを読む推論パッケージ (異常スコア, 効果, 値段, 需要, 検索) で,
+ * 判断だけを読む推論パッケージ (異常スコア, 効果, 値段, 需要) で,
  * つないだ問題の判断を返す (型が合わなければ null. 推論の欄の既定にする)
  */
 export function linkedDecision(linked: LinkedProblem | null, type: string): Decision | null {

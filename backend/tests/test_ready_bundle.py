@@ -21,10 +21,9 @@ from ml_modelcontrol import (
 )
 from ml_quest import example_problem
 from PIL import Image
-from samples import FORECAST_SAMPLE, READY_SAMPLE
+from samples import FORECAST_SAMPLE
 from torch import nn
 
-import ml_provide.problems as problems_module
 from ml_provide.app import create_app
 
 # テストで使うトークン
@@ -291,17 +290,14 @@ def test_ready_bundle_flow(tmp_path: Path, client: TestClient) -> None:
     assert folder.exists()
 
 
-# 作り方が既製のモデルをそのままの問題の設定の見本
-READY_EXAMPLE = READY_SAMPLE
-
-
-def test_ready_problem_link(
-    tmp_path: Path, client: TestClient, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_ready_no_problem(tmp_path: Path, client: TestClient) -> None:
     """
-    既製のモデルの推論パッケージに問題の設定をつなぐと, 結論の決め方が既定になり,
-    意思決定は使えないと書き, 決めておいた重みとの食い違いを出すことを
-    確かめる関数
+    既製のモデルの推論パッケージは問題の設定の欄を出さず, 上のディレクトリに
+    問題の設定があっても候補にせず, 結論の決め方は推論パッケージの既定値の
+    ままにすることを確かめる関数
+
+    既製のモデルの推論パッケージを作る作り方は問題の設定で選べなくなり,
+    合う問題の設定が無いため
 
     Parameters
     ----------
@@ -309,8 +305,6 @@ def test_ready_problem_link(
         一時ディレクトリ
     client: TestClient
         クライアント
-    monkeypatch: pytest.MonkeyPatch
-        受け渡しの結論の決め方の差し替え
 
     Returns
     ----------
@@ -318,7 +312,7 @@ def test_ready_problem_link(
     """
     # 骨組みと同じく, 問題の設定を持つプロジェクトの中に推論パッケージを作って登録
     project = tmp_path / "project"
-    ml_quest.save_problem(example_problem(READY_EXAMPLE), project)
+    ml_quest.save_problem(example_problem(FORECAST_SAMPLE), project)
     ml_inference.make_ready_bundle(
         project / "outputs" / "inference", "tiny", "V1", library="test",
         conclusion={"min_confidence": 0.5}
@@ -327,114 +321,13 @@ def test_ready_problem_link(
         "/api/bundles", json={"path": str(project / "outputs" / "inference")}
     )
     assert response.status_code == 201, response.text
-    bundle_id = response.json()["id"]
+    view = response.json()
+    assert view["uses_problem"] is False
+    assert view["description"]["conclusion"] == {"min_confidence": 0.5}
 
-    # つないでいなければ, 上のディレクトリの問題の設定が候補
-    state = client.get(f"/api/bundles/{bundle_id}/problem").json()
-    assert state["hint"] == str((project / "problem.yaml").resolve())
-
-    # 受け渡しの結論の決め方を推論パッケージの既定値に重ねる
-    handoff = ml_quest.handoff
-
-    def with_rules(problem: dict) -> dict:
-        stages = handoff(problem)
-        stages["inference"]["conclusion"] = {"min_confidence": 0.8}
-        return stages
-
-    monkeypatch.setattr(ml_quest, "handoff", with_rules)
-    response = client.put(
-        f"/api/bundles/{bundle_id}/problem", json={"path": state["hint"]}
-    )
-    assert response.status_code == 200, response.text
-    linked = response.json()["linked"]
-    assert linked["handled"] is True and linked["decision"] is None
-    assert linked["conclusion"] == {"min_confidence": 0.8}
-    assert "意思決定を使えない" in linked["text"]
-
-    # 見本は torchvision の ResNet18 なので, 出どころ, モデル, 重み, ハッシュ値が
-    # 推論パッケージと違う
-    issues = " / ".join(linked["issues"])
-    for word in ("出どころ torchvision", "モデル resnet18",
-                 "重み IMAGENET1K_V1", "重みのハッシュ値 8ec1484cdbb8"):
-        assert word in issues, issues
-
-
-def test_ready_problem_not_pretrained(
-    tmp_path: Path, client: TestClient
-) -> None:
-    """
-    作り方が既製のモデルをそのままでない問題の設定は, 既製のモデルの推論パッケージ
-    につなぐと使わないと書き, 結論の決め方は推論パッケージの既定値のままにする
-    ことを確かめる関数
-
-    Parameters
-    ----------
-    tmp_path: Path
-        一時ディレクトリ
-    client: TestClient
-        クライアント
-
-    Returns
-    ----------
-    None
-    """
-    # 列の予測の問題の設定 (総菜を作る量)
-    response = create_ready(client, tmp_path)
-    assert response.status_code == 201, response.text
-    bundle_id = response.json()["id"]
-    folder = tmp_path / "problem"
-    ml_quest.save_problem(example_problem(FORECAST_SAMPLE), folder)
-    linked = client.put(
-        f"/api/bundles/{bundle_id}/problem", json={"path": str(folder)}
-    ).json()["linked"]
-    assert linked["handled"] is False and linked["decision"] is None
-    assert "既製のモデルをそのままではない" in linked["text"]
-    assert linked["issues"] == []
-
-
-def test_ready_issues_match(tmp_path: Path, client: TestClient) -> None:
-    """
-    決めておいた重みが推論パッケージと同じなら, 重みの名前の DEFAULT とハッシュ値の
-    大文字も食い違いにしないことを確かめる関数
-
-    Parameters
-    ----------
-    tmp_path: Path
-        一時ディレクトリ
-    client: TestClient
-        ダミーの出どころを足したクライアント
-
-    Returns
-    ----------
-    None
-    """
-    # 推論パッケージが読んだ重みのハッシュ値を大文字で決めておく
-    ml_inference.make_ready_bundle(
-        tmp_path / "bundle", "tiny", "V1", library="test"
-    )
-    bundle = ml_inference.load_bundle(tmp_path / "bundle")
-    sha = bundle.info["model"]["pretrained"][0]["sha256"]
-    planned = {"library": "test", "model": "tiny", "weights": "DEFAULT",
-               "sha256": f" {sha.upper()} "}
-    assert problems_module.ready_issues(bundle, planned) == []
-    other = problems_module.ready_issues(
-        bundle, {**planned, "sha256": "0" * 64, "model": None}
-    )
-    assert len(other) == 1 and "重みのハッシュ値" in other[0]
-
-    # 推論パッケージの記録の大文字も小文字にして比べる
-    bundle.info["model"]["pretrained"][0]["sha256"] = sha.upper()
-    assert problems_module.ready_issues(bundle, planned) == []
-
-    # 推論パッケージにハッシュ値の記録が無ければ, 違うとは言わずに確かめられないと
-    # 出す (決めていなければ何も出さない)
-    bundle.info["model"]["pretrained"][0].pop("sha256")
-    unknown = problems_module.ready_issues(bundle, planned)
-    assert len(unknown) == 1 and "確認できません" in unknown[0]
-    assert "違います" not in unknown[0]
-    assert problems_module.ready_issues(
-        bundle, {**planned, "sha256": None}
-    ) == []
+    # 問題の設定を読まず, 候補も出さない
+    state = client.get(f"/api/bundles/{view['id']}/problem").json()
+    assert state["linked"] is None and state["hint"] is None
 
 
 def write_group_artifacts(root: Path, images: Path) -> Path:

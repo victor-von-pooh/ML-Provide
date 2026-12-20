@@ -94,9 +94,8 @@ def is_usable(
     path: Path
         problem.yaml
     kind: Optional[str] = None
-        渡す推論パッケージのデータの種類 (ready は作り方が既製のモデルをそのままの
-        問題の設定を, DECISION_KINDS は型の合う判断のある問題の設定を探す.
-        他は列の予測)
+        渡す推論パッケージのデータの種類 (DECISION_KINDS は型の合う判断の
+        ある問題の設定を探す. 他は列の予測)
     entry: Optional[dict[str, Any]] = None
         つなぐ推論パッケージの登録 (段に分けた問題は, パッケージを作った段で確かめる.
         無ければ段に分けた問題は渡せない)
@@ -104,8 +103,8 @@ def is_usable(
     Returns
     ----------
     usable: bool
-        読めて, 受け渡しが通り, 推論パッケージに合う役割 (列の予測, 既製のモデルを
-        そのまま, 型の合う判断) なら True
+        読めて, 受け渡しが通り, 推論パッケージに合う役割 (列の予測, 型の合う
+        判断) なら True
     """
     # 読めないファイルと, 推論パッケージに合わない役割は使わない
     try:
@@ -116,9 +115,7 @@ def is_usable(
             problem = bundle_problem(problem, entry)
         stages = ml_quest.handoff(problem)
         inference = stages["inference"]
-        if kind == "ready":
-            usable = inference.get("ready") is not None
-        elif kind in DECISION_KINDS:
+        if kind in DECISION_KINDS:
             usable = (inference.get("decision") or {}).get("type") == (
                 DECISION_KINDS[kind]
             )
@@ -506,224 +503,6 @@ def with_baseline(
     return result
 
 
-def resolved_weights(library: str, model: str, weights: str) -> str:
-    """
-    重みの名前を, バージョンの決まった名前に直す関数 (DEFAULT を IMAGENET1K_V1
-    など)
-
-    Parameters
-    ----------
-    library: str
-        出どころ (READY_LIBRARIES の名前)
-    model: str
-        モデルの名前
-    weights: str
-        重みの名前
-
-    Returns
-    ----------
-    name: str
-        直した名前 (出どころが読めない名前なら, 渡した名前のまま)
-    """
-    # 出どころの読み方は ML-Inference の READY_LIBRARIES (重みは取りに行か
-    # ない)
-    reader = ml_inference.READY_LIBRARIES.get(library)
-    if reader is None:
-        return weights
-    try:
-        found = reader(model, weights)
-    except Exception:
-        return weights
-    name = str((found.get("params") or {}).get("weights") or weights)
-
-    return name
-
-
-def ready_issues(
-    bundle: ml_inference.Bundle, planned: dict[str, Any]
-) -> list[str]:
-    """
-    問題の設定で決めておいた既製のモデルと, 推論パッケージの出どころの食い違いを
-    文で返す関数
-
-    Parameters
-    ----------
-    bundle: ml_inference.Bundle
-        既製のモデルの推論パッケージ
-    planned: dict[str, Any]
-        受け渡しの推論の ready (library, model, weights, sha256 (重みの
-        ハッシュ値). 決めていない値は None)
-
-    Returns
-    ----------
-    issues: list[str]
-        食い違いの文 (無ければ空)
-    """
-    # 出どころ, モデル, 重みの名前 (重みはバージョンの決まった名前で比べる)
-    ready = bundle.info.get("ready") or {}
-    labels = {"library": "出どころ", "model": "モデル", "weights": "重み"}
-    issues = []
-    for key, label in labels.items():
-        want = planned.get(key)
-        have = ready.get(key)
-        if not isinstance(want, str) or not want:
-            continue
-        if key == "weights" and isinstance(have, str):
-            want = resolved_weights(
-                str(planned.get("library") or ready.get("library")),
-                str(planned.get("model") or ready.get("model")), want
-            )
-        if want != have:
-            issues.append(
-                f"既製のモデル: 問題の{label} {want} と、推論パッケージの{label} "
-                f"{have} が違います。"
-            )
-
-    # 重みのハッシュ値 (推論パッケージが読んだ重みのハッシュ値と. どちらも小文字に
-    # し, 推論パッケージに記録が無ければ比べられないと通知する)
-    want = planned.get("sha256")
-    records = (bundle.info.get("model") or {}).get("pretrained") or []
-    have = next((r.get("sha256") for r in records
-                 if isinstance(r, dict) and isinstance(r.get("sha256"), str)
-                 and r.get("sha256")), None)
-    if not isinstance(want, str) or not want.strip():
-        return issues
-    if have is None:
-        issues.append(
-            "既製のモデル: 推論パッケージに重みのハッシュ値の記録が無いので、問題の重み"
-            "のハッシュ値を確認できません。"
-        )
-    elif want.strip().lower() != have.strip().lower():
-        issues.append(
-            f"既製のモデル: 問題の重みのハッシュ値 {want.strip()[:12]}… "
-            f"と、推論パッケージが読んだ重みのハッシュ値 {have.strip()[:12]}… が違います"
-            " (別の重みかもしれません)。"
-        )
-
-    return issues
-
-
-def ready_view(
-    bundle: ml_inference.Bundle, stages: dict[str, Any]
-) -> dict[str, Any]:
-    """
-    既製のモデルの推論パッケージにつないだ問題の設定から, 推論の値を読む関数
-
-    作り方が既製のモデルをそのままの問題の設定だけ, 結論の決め方を既定に
-    する. 意思決定は使えない (既製のモデルの推論パッケージは予測誤差の記録を持たない)
-
-    Parameters
-    ----------
-    bundle: ml_inference.Bundle
-        既製のモデルの推論パッケージ
-    stages: dict[str, Any]
-        受け渡しの値
-
-    Returns
-    ----------
-    view: dict[str, Any]
-        handled, decision (常に None), conclusion, basis, text, issues
-    """
-    # 推論パッケージの既定値に問題の設定の結論の決め方を重ねる
-    inference = stages["inference"]
-    planned = inference.get("ready")
-    conclusion = {
-        **(bundle.info.get("conclusion") or {}), **inference["conclusion"]
-    }
-    view: dict[str, Any]
-    if planned is None:
-        view = {
-            "handled": False, "decision": None,
-            "conclusion": dict(bundle.info.get("conclusion") or {}),
-            "basis": None, "issues": [],
-            "text": (
-                "この問題の作り方は既製のモデルをそのままではないので、"
-                "既製のモデルの推論パッケージには使いません。結論の決め方は推論パッケージの既定値"
-                "のままです。"
-            ),
-        }
-        return view
-    view = {
-        "handled": True, "decision": None, "conclusion": conclusion,
-        "basis": None,
-        "text": (
-            "既製のモデルの推論パッケージは意思決定を使えないので、問題の意思決定"
-            "は使いません。結論の決め方は問題の値を既定にします。"
-        ),
-        "issues": ready_issues(bundle, planned) + [
-            f"結論の決め方: {inner(message)}。" for message in
-            ml_inference.check_rules(conclusion, bundle.task, bundle.classes)
-        ],
-    }
-
-    return view
-
-
-def search_issues(
-    bundle: ml_inference.Bundle, problem: dict[str, Any]
-) -> list[str]:
-    """
-    検索の推論パッケージで, 問題の設定の待ち時間の上限とパッケージの値の食い違いを文で
-    返す関数
-
-    待ち時間の上限は推論パッケージが問題の設定からコピーして持ち, 推論のたびには変え
-    られないため, 違えば書き出し直す手順を添える
-
-    Parameters
-    ----------
-    bundle: ml_inference.Bundle
-        検索の推論パッケージ
-    problem: dict[str, Any]
-        問題の設定
-
-    Returns
-    ----------
-    issues: list[str]
-        食い違いの文 (無ければ空)
-    """
-    # 問題の設定の検索の判断の max_latency_ms (無ければ上限なし)
-    raw = active_value(problem, "action.decision")
-    want = raw.get("max_latency_ms") if isinstance(raw, dict) else None
-    have = (bundle.info.get("search") or {}).get("max_latency_ms")
-    if want == have or (
-        isinstance(want, (int, float)) and isinstance(have, (int, float))
-        and float(want) == float(have)
-    ):
-        return []
-    issues = [
-        f"待ち時間の上限: 問題の値 ({ms_text(want)}) と推論パッケージの値 "
-        f"({ms_text(have)}) が違います。待ち時間の上限は推論のたびには変え"
-        "られません。問題の値を使うには、問題の設定の段階で雛形を書き出し"
-        "直し、書き出したプロジェクトで推論パッケージを作り直してください。"
-    ]
-
-    return issues
-
-
-def ms_text(value: Any) -> str:
-    """
-    待ち時間の上限を文にする関数
-
-    Parameters
-    ----------
-    value: Any
-        ミリ秒の数か None
-
-    Returns
-    ----------
-    text: str
-        「1,000 ms」か「上限なし」
-    """
-    # 整数の値の小数は整数で (10,000.0 ms と書かない)
-    if not isinstance(value, (int, float)) or isinstance(value, bool):
-        return "上限なし"
-    if isinstance(value, float) and value.is_integer():
-        value = int(value)
-    text = f"{value:,} ms"
-
-    return text
-
-
 def decision_view(
     bundle: ml_inference.Bundle, problem: dict[str, Any],
     stages: dict[str, Any], kind: str
@@ -737,7 +516,7 @@ def decision_view(
     Parameters
     ----------
     bundle: ml_inference.Bundle
-        異常の度合い, 効果, 値段, 需要, 検索の推論パッケージ
+        異常の度合い, 効果, 値段, 需要の推論パッケージ
     problem: dict[str, Any]
         問題の設定
     stages: dict[str, Any]
@@ -771,7 +550,7 @@ def decision_view(
         "handled": False, "decision": decision, "conclusion": conclusion,
         "basis": active_value(problem, "action.basis"),
         "text": decision_text(decision),
-        "issues": search_issues(bundle, problem) if kind == "search" else [],
+        "issues": [],
     }
 
     return view
@@ -809,10 +588,8 @@ def linked_view(
 
     列の予測でない役割は推論の値を持たないため, 推論パッケージの既定値の
     結論の決め方と, まだ扱わないことの文を返す. 判断だけを読む推論パッケージ (異常
-    の度合い, 効果, 値段, 需要, 検索) は, 型の合う判断を返す (結論の決め方
-    は推論パッケージの既定値のまま). 既製のモデルのパッケージは,
-    作り方が既製のモデルをそのままの問題の設定の結論の決め方と, 重みの
-    食い違いを返す (意思決定は使えない)
+    の度合い, 効果, 値段, 需要) は, 型の合う判断を返す (結論の決め方
+    は推論パッケージの既定値のまま)
 
     Parameters
     ----------
@@ -855,7 +632,6 @@ def linked_view(
         message = unit_hint(error) or f"推論パッケージを読めません: {inner(error)}。"
         raise mark_user_code(HTTPException(422, message)) from error
 
-    # 既製のモデルの推論パッケージは結論の決め方だけ
     inference = stages["inference"]
     role = part_name(stages["part"])
     head = {
@@ -864,15 +640,12 @@ def linked_view(
         "created_at": str(problem["created_at"]), "role": role,
         "horizon": None,
     }
-    # 判断だけを読む推論パッケージ (異常の度合い, 効果, 値段, 需要, 検索. 検索は既製
-    # のモデルの埋め込みの推論パッケージでもある) は, 型の合う判断だけを推論の欄の既定に
+    # 判断だけを読む推論パッケージ (異常の度合い, 効果, 値段, 需要) は, 型の合う
+    # 判断だけを推論の欄の既定に
     kind = bundle_kind(str(entry["path"]))
     head["guard_note"] = guard_note(problem, handled)
     if kind in DECISION_KINDS:
         view = {**head, **decision_view(bundle, problem, stages, kind)}
-        return view
-    if bundle.from_ready:
-        view = {**head, **ready_view(bundle, stages)}
         return view
 
     # 結論の決め方は推論パッケージの既定値に重ね, 意思決定は問題の設定のまま
@@ -953,8 +726,8 @@ def bundle_kind(path: str) -> Optional[str]:
     Returns
     ----------
     kind: Optional[str]
-        データの種類 (NO_PROBLEM_KINDS は問題の設定を読まない推論パッケージ, ready
-        は既製のモデルの推論パッケージ. 読めないパッケージは None)
+        データの種類 (NO_PROBLEM_KINDS は問題の設定を読まない推論パッケージ.
+        読めないパッケージは None)
     """
     # 一覧と同じキャッシュした説明 (読めない推論パッケージは, 今までどおり読んで理由を出す)
     try:
