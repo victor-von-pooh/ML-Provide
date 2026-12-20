@@ -12,7 +12,11 @@ import ml_quest
 import yaml
 from fastapi import HTTPException
 from ml_quest.apply import conclusion_scope
+from ml_quest.check import choice_label
+from ml_quest.handoff import training_of
+from ml_quest.parts import part_name
 
+from ml_provide.part_names import part_title
 from ml_provide.sentences import inner
 from ml_provide.terms import terms_of
 
@@ -322,7 +326,8 @@ def problem_info(
         `action.what`. 無ければ None), success (成功の基準
         `verification.success`. 無ければ None), baseline (比べる相手
         `ml.parts.0.baseline`. 無ければ None), decision (意思決定の型
-        `action.decision` の type. 無ければ None). 名前が読めなければ None
+        `action.decision` の type. 無ければ None), others (最良を選ぶ指標を
+        その他にした段. other_metrics). 名前が読めなければ None
     """
     name = problem.get("name")
     if not isinstance(name, str) or not name.strip():
@@ -357,9 +362,65 @@ def problem_info(
         "pain": text_or_none(pain), "what": text_or_none(what),
         "success": text_or_none(success), "baseline": text_or_none(baseline),
         "decision": kind if isinstance(kind, str) else None,
+        "others": other_metrics(problem),
     }
 
     return info
+
+
+def other_metrics(problem: dict[str, Any]) -> list[dict[str, Any]]:
+    """
+    最良を選ぶ指標をその他にした段ごとに, 書いた名前と代わりの指標を返す
+    関数
+
+    書き出す学習のスクリプトはその他の指標を記録せず, 最良のモデルを代わり
+    の指標で選ぶ (ML-Quest の受け渡しの学習・評価). 結果の理由の箇条で,
+    成功の基準をその指標で書いていると判定できないことを伝えるため
+
+    Parameters
+    ----------
+    problem: dict[str, Any]
+        問題の設定 (段に分けた問題の段の推論パッケージは, その段だけの問題)
+
+    Returns
+    ----------
+    others: list[dict[str, Any]]
+        part (段をつないだ問題の段の呼び方. 他は None), name (書いた名前),
+        better (lower か higher), stand_in (代わりの指標の, 問題の設定の
+        選択肢と同じ言葉) の並び. その他を選んだ段が無いか, 読めなければ空
+    """
+    # 段をつないだ問題は段ごとに, 他は問題の全体を 1 つの段として見る
+    others: list[dict[str, Any]] = []
+    try:
+        upgraded = ml_quest.upgrade_problem(problem)
+        chained = ml_quest.is_chained(upgraded)
+        count = len(upgraded["ml"]["parts"]) if chained else 1
+        for index in range(count):
+            scoped = ml_quest.part_problem(upgraded, index) if chained else (
+                upgraded
+            )
+            training = training_of(scoped)
+            other = training.get("other")
+            if not isinstance(other, dict):
+                continue
+            name, better = other.get("name"), other.get("better")
+            if not isinstance(name, str) or not name.strip():
+                continue
+            others.append({
+                "part": part_title(index, part_name(upgraded, index))
+                if chained else None,
+                "name": name.strip(),
+                "better": better if better in ("lower", "higher") else None,
+                # 「」は箇条の文で付けるので外す
+                "stand_in": choice_label(
+                    ml_quest.METRICS, training.get("metric"), scoped,
+                    short=True
+                )[1:-1],
+            })
+    except SHAPE_ERRORS:
+        return []
+
+    return others
 
 
 def linked_info(

@@ -66,6 +66,25 @@ LEVEL_VERDICTS = {
 # aligned_brief が色から付ける)
 VERDICT_LEVELS = {"reliable": "good", "unreliable": "bad"}
 
+# 最良を選ぶ指標をその他にした段の断り (書き出す学習のスクリプトは記録せず,
+# 最良のモデルを代わりの指標で選ぶ. 断りが無いと, 代わりの指標の結果を
+# 課題の指標の結果と取り違えるため)
+OTHER_METRIC_KEY = "を記録しません。最良のモデルは代わりに"
+OTHER_METRIC = (
+    f"{{head}}はその他の指標 {{name}} {OTHER_METRIC_KEY}"
+    "「{stand_in}」で選んでいます。"
+)
+
+# その他の指標の断りの頭 (段の無い結果と, 段をつないだ結果)
+OTHER_METRIC_HEAD = "書き出した学習のスクリプト"
+OTHER_METRIC_PART = "{part}の学習のスクリプト"
+
+# 成功の基準を書いた問題で, その他の指標の断りに足す文
+OTHER_METRIC_SUCCESS = (
+    "成功の基準を {name} で書いているなら、この結果からはその基準を"
+    "満たしたかを判定できません。"
+)
+
 # 灰の理由の文の頭から外す接続の語 (前の文が無いのに接続の語で始まるため)
 BUT = "ただし、"
 
@@ -2731,9 +2750,10 @@ KEY_HEADS = (
     UNCHECKED_LEARNED.split("{", 1)[0],
 )
 
-# 数で切るときも必ず残す箇条の終わり方. 数えなかった行と, 比べなかった列
-# や件の断り (「まだ分からない 3 日は数えていません (…)。」など)
-KEY_PARTS = ("は数えていません", "比べていません。")
+# 数で切るときも必ず残す箇条の一部. 数えなかった行と, 比べなかった列や件
+# の断り (「まだ分からない 3 日は数えていません (…)。」など) と, その他の
+# 指標を記録しないことの断り
+KEY_PARTS = ("は数えていません", "比べていません。", OTHER_METRIC_KEY)
 
 
 def key_point(point: str) -> bool:
@@ -2749,7 +2769,8 @@ def key_point(point: str) -> bool:
     ----------
     key: bool
         比べていない相手, 数えなかった行, 比べなかった列, 学習に使った件を
-        見分けられないことのどれかを言う箇条なら True
+        見分けられないこと, その他の指標を記録しないことのどれかを言う
+        箇条なら True
     """
     key = point.startswith(KEY_HEADS) or any(
         part in point for part in KEY_PARTS
@@ -3384,12 +3405,57 @@ def aligned_brief(
         return judged
     if judged.get("level") not in ("good", "unclear", "bad", "unknown"):
         judged = with_level(judged) or judged
+    # その他の指標の断りは, 判定をそろえた後に足す (どの判定の道でも
+    # 落ちず, 画面とスマホが同じ箇条を読むため)
+    others = other_points(meta)
+    if others:
+        judged = {
+            **judged, "points": list(judged.get("points") or []) + others
+        }
     reason = judged.get("reason")
     if not isinstance(reason, str):
         return judged
     aligned = {**judged, "reason": headed_reason(reason, judged["level"])}
 
     return aligned
+
+
+def other_points(meta: Optional[dict[str, Any]]) -> list[str]:
+    """
+    最良を選ぶ指標をその他にした段ごとに, 記録していないことの断りの箇条を
+    作る関数
+
+    Parameters
+    ----------
+    meta: Optional[dict[str, Any]]
+        result.yaml の中身 (無ければ断りも無い)
+
+    Returns
+    ----------
+    points: list[str]
+        断りの箇条 (problem_info.others が無いか空なら空. 前に保存した結果
+        も空). 成功の基準を書いた問題では, 基準を判定できないことも添える
+    """
+    info = mapping((meta or {}).get("problem_info"))
+    others = info.get("others")
+    if not isinstance(others, list):
+        return []
+    success = info.get("success")
+    points: list[str] = []
+    for other in others:
+        item = mapping(other)
+        name, stand_in = item.get("name"), item.get("stand_in")
+        if not isinstance(name, str) or not isinstance(stand_in, str):
+            continue
+        part = item.get("part")
+        head = (OTHER_METRIC_PART.format(part=part)
+                if isinstance(part, str) and part else OTHER_METRIC_HEAD)
+        text = OTHER_METRIC.format(head=head, name=name, stand_in=stand_in)
+        if isinstance(success, str) and success.strip():
+            text += OTHER_METRIC_SUCCESS.format(name=name)
+        points.append(text)
+
+    return points
 
 
 def judged_brief(
