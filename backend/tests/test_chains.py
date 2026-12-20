@@ -856,6 +856,59 @@ def test_chain_progress(
     assert body["next"]["path"] == f"/results/{result_id}"
 
 
+def test_chain_progress_pretrained_part(
+    client: TestClient, pathfinder_home: Path, tmp_path: Path,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    段に分けた問題で, 作り方が既製のモデルをそのままの段に推論パッケージが
+    無ければ, 問題の設定へ戻す blocked になることを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    pathfinder_home: Path
+        ML-Pathfinder の保存場所
+    tmp_path: Path
+        一時ディレクトリ
+    monkeypatch: pytest.MonkeyPatch
+        傘の段の要否の差し替え
+
+    Returns
+    ----------
+    None
+    """
+    # 傘の段 (2 段目) は学習が要らない (作り方が既製のモデルをそのまま)
+    places = chained_problem(pathfinder_home, tmp_path / "projects")
+    needs = ml_quest.stage_needs
+
+    def pretrained_umbrella(
+        problem: dict[str, Any], index: Optional[int] = None
+    ) -> dict[str, Any]:
+        found = needs(problem, index)
+        if index == 1:
+            found["infer"] = {**found["infer"], "training": False}
+        return found
+
+    monkeypatch.setattr(ml_quest, "stage_needs", pretrained_umbrella)
+
+    # 天気の段だけに推論パッケージがあると, 実験の一覧ではなく, 問題の設定で
+    # 傘の段の作り方を変えるよう案内する
+    create_part(client, "天気の推論パッケージ", places["weather"])
+    body = client.get("/api/progress", params={"problem": PROBLEM_ID}).json()
+    assert body["state"] == "blocked" and body["back"] == "problem"
+    assert body["next"] is None
+    assert body["summary"] == (
+        "2 段目「傘」は作り方が「既製のモデルをそのまま」なので、推論パッケージ"
+        "を作れません。問題の設定の段階で、その段の作り方を「一部を微調整」など"
+        "の学習するものに変えてください。"
+    )
+    # 行き止まりの段があるうちは, 自動の登録は何もしない
+    again = client.post(f"/api/problems/{PROBLEM_ID}/bundle").json()
+    assert again["created"] is False and again["bundle"] is None
+
+
 def write_chain_result(
     tmp_path: Path, name: str, bundle_id: str, problem_id: Optional[str],
     value: Optional[float]

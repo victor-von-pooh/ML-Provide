@@ -90,12 +90,41 @@ AUTO_DETAIL = (
 FRESH_SUMMARY = "まだ推論パッケージを登録していない新しい実験があります。"
 
 # 作り方が既製のモデルをそのままの問題で, 推論パッケージが無いときの短い文.
-# 推論の段階は学習しない推論パッケージを作らないので, 学ぶ作り方を案内する
-PRETRAINED_SUMMARY = (
-    "この問題は作り方が既製のモデルをそのままなので、推論パッケージを作れません。"
-    "問題の設定の段階で、既製のモデルを微調整するか部品として組み込んで学ぶ"
-    "作り方を選んでください。"
+# 推論の段階は学習しない推論パッケージを作らないので, 問題の設定の画面の
+# 選択肢の名前 (ML-Quest の METHOD_NAMES) で学習する作り方を案内する
+PRETRAINED_NAME = ml_quest.METHOD_NAMES["pretrained"]
+PRETRAINED_FIX = (
+    f"作り方を「{ml_quest.METHOD_NAMES['partial']}」などの学習するものに"
+    "変えてください。"
 )
+PRETRAINED_SUMMARY = (
+    f"作り方が「{PRETRAINED_NAME}」の問題では、推論パッケージを作れません。"
+    f"問題の設定の段階で、{PRETRAINED_FIX}"
+)
+
+
+def pretrained_parts_summary(names: str) -> str:
+    """
+    段に分けた問題で, 作り方が既製のモデルをそのままの段に推論パッケージが
+    無いときの短い文を作る関数
+
+    Parameters
+    ----------
+    names: str
+        段の名前 (「2 段目「傘」」の形を「、」で並べたもの)
+
+    Returns
+    ----------
+    summary: str
+        推論パッケージを作れないことと, 問題の設定で直すこと
+    """
+    summary = (
+        f"{names}は作り方が「{PRETRAINED_NAME}」なので、推論パッケージを"
+        f"作れません。問題の設定の段階で、その段の{PRETRAINED_FIX}"
+    )
+
+    return summary
+
 
 # 段に分けた問題で, 新しい実験を登録した後の段をつなぐ推論の次にすることの
 # 理由 (AUTO_DETAIL の後に続ける)
@@ -875,6 +904,23 @@ def chain_progress(
         str(link["id"]) for link in chain["parts"]
         if part_choices(entries, link["project"])[1] is None
     ]
+    # 作り方が既製のモデルをそのままの段は, 実験が無く推論の段階で作る
+    # 入口も無いので, 問題の設定で作り方を選び直す (段に分けない問題と同じ)
+    indexes = {
+        str(link["id"]): index for index, link in enumerate(chain["parts"])
+    }
+    pretrained = [
+        name for name in missing
+        if not ml_quest.stage_needs(upgraded, indexes[name])["infer"][
+            "training"
+        ]
+    ]
+    if pretrained:
+        names = "、".join(titles[name] for name in pretrained)
+        progress = progress_state(
+            "blocked", pretrained_parts_summary(names), "problem"
+        )
+        return progress
     if missing:
         names = "、".join(titles[name] for name in missing)
         progress = progress_state(
