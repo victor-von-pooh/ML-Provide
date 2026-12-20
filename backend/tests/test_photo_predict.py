@@ -143,7 +143,7 @@ def test_photo_predict(
         "/api/bundles", json={"path": str(image_bundle(tmp_path))}
     )
     assert image.status_code == 201, image.text
-    ready = create_ready(client)
+    ready = create_ready(client, tmp_path)
     assert ready.status_code == 201, ready.text
     cases = [
         (image.json()["id"], ["dark", "light"]),
@@ -196,7 +196,7 @@ def test_photo_predict_not_top(
     ----------
     None
     """
-    ready = create_ready(client)
+    ready = create_ready(client, tmp_path)
     assert ready.status_code == 201, ready.text
     bundle_id = ready.json()["id"]
 
@@ -244,7 +244,7 @@ def test_photo_name_and_suffix(
         "/api/bundles", json={"path": str(image_bundle(tmp_path))}
     )
     assert image.status_code == 201, image.text
-    ready = create_ready(client)
+    ready = create_ready(client, tmp_path)
     assert ready.status_code == 201, ready.text
     for bundle_id in (image.json()["id"], ready.json()["id"]):
         for kind, right in (("JPEG", "photo.jpg"), ("PNG", "photo.png")):

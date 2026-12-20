@@ -7,7 +7,6 @@ import {
   FolderInput,
   ListChecks,
   Package,
-  PackagePlus,
   Plus,
 } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
@@ -36,7 +35,6 @@ import { STAGE_NAMES, useStage } from '../../lib/stage'
 import { ChainsCard } from '../chains/ChainsCard'
 import { CreateBundleDialog } from './CreateBundleDialog'
 import { ExperimentsDialog } from './ExperimentsDialog'
-import { ReadyBundleDialog } from './ReadyBundleDialog'
 import { VerdictNote } from './VerdictNote'
 
 /** 進捗の次にすることが, 実験の一覧のダイアログを開く行き先 (/?add=experiments) を指すときの値 */
@@ -75,9 +73,9 @@ export function BundlesPage() {
   const navigate = useNavigate()
   const client = useQueryClient()
   const bundles = useQuery({ queryKey: ['bundles'], queryFn: api.bundles })
-  const [dialog, setDialog] = useState<
-    'register' | 'experiments' | 'create' | 'ready' | 'verdict' | null
-  >(null)
+  const [dialog, setDialog] = useState<'register' | 'experiments' | 'create' | 'verdict' | null>(
+    null,
+  )
   // ML-Studio で問題を選んでいれば, その問題の推論パッケージに絞る (他のパッケージは「全ての推論パッケージを出す」で出す)
   // 問題は, つないだ問題か出どころ (問題が記録したプロジェクトの実験の中) で合わせる
   const { project, onStageChange, onProgressChange } = useStage()
@@ -346,14 +344,6 @@ export function BundlesPage() {
       disabled: busy,
       onClick: () => setDialog('create'),
       green: true,
-    },
-    {
-      key: 'ready',
-      label: '既製のモデルから作る',
-      note: 'ライブラリの学習済みのモデル (torchvision の ResNet18 など) を、学習せずに使う。',
-      icon: PackagePlus,
-      disabled: busy,
-      onClick: () => setDialog('ready'),
     },
     {
       key: 'samples',
@@ -640,9 +630,6 @@ export function BundlesPage() {
             register.mutate({ path, name, problem, problemName })
           }
         />
-      )}
-      {dialog === 'ready' && (
-        <ReadyBundleDialog onClose={() => setDialog(null)} onCreated={opened} />
       )}
       {dialog === 'create' && (
         <CreateBundleDialog onClose={() => setDialog(null)} onCreated={opened} />

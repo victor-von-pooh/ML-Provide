@@ -9,7 +9,6 @@ import type {
   Policy,
   PolicyResult,
   ProblemState,
-  ReadyPreview,
   Remeasure,
   Result,
 } from '../../api/types'
@@ -115,27 +114,6 @@ const EXPERIMENTS: ExperimentList = {
   ],
 }
 
-const PREVIEW: ReadyPreview = {
-  library: 'torchvision',
-  model: 'resnet18',
-  weights: 'IMAGENET1K_V1',
-  classes: ['tench'],
-  input: 'image',
-  preprocess: { resize: 256, crop: 224, interpolation: 'bilinear', mean: [0], std: [1] },
-  url: 'https://example.com/w.pth',
-  file: 'w.pth',
-  license: {
-    license: 'mit',
-    status: 'ok',
-    redistributable: true,
-    gated: false,
-    alert: false,
-    message: 'ライセンス: MIT',
-    source: 'test',
-    url: null,
-  },
-}
-
 const POLICY = {
   id: 'p1',
   name: 'cartpole',
@@ -221,7 +199,6 @@ const A = vi.hoisted(() => {
     progress: vi.fn(),
     addSamples: vi.fn(),
     createBundle: vi.fn(),
-    createReadyBundle: vi.fn(),
     deleteBundle: vi.fn(),
     restoreUncertainty: vi.fn(),
     linkProblem: vi.fn(),
@@ -241,7 +218,7 @@ const A = vi.hoisted(() => {
 vi.mock('../../api/client', async () =>
   (await import('../../test/mockClient')).mockClient({
     api: {
-      info: () => Promise.resolve({ ready_libraries: ['torchvision'], procedures: [] }),
+      info: () => Promise.resolve({ procedures: [] }),
       bundles: () => Promise.resolve([]),
       bundle: () => Promise.resolve(A.bundleDescribed.current),
       results: () => Promise.resolve([]),
@@ -251,7 +228,6 @@ vi.mock('../../api/client', async () =>
       policies: () => Promise.resolve([]),
       policy: () => Promise.resolve(POLICY),
       policyResults: () => Promise.resolve([]),
-      readyPreview: () => Promise.resolve(PREVIEW),
       browse: (path: string) => A.browse(path),
       placeVerdict: (path: string) => A.placeVerdict(path),
       describeDataset: () => Promise.resolve({ format_version: 1 }),
@@ -260,7 +236,6 @@ vi.mock('../../api/client', async () =>
       autoRegister: (...args: unknown[]) => A.autoRegister(...args),
       addSamples: () => A.addSamples(),
       createBundle: (...args: unknown[]) => A.createBundle(...args),
-      createReadyBundle: (...args: unknown[]) => A.createReadyBundle(...args),
       deleteBundle: (...args: unknown[]) => A.deleteBundle(...args),
       restoreUncertainty: (...args: unknown[]) => A.restoreUncertainty(...args),
       linkProblem: (...args: unknown[]) => A.linkProblem(...args),
@@ -341,7 +316,6 @@ beforeEach(() => {
     reason: null,
   })
   A.progress.mockResolvedValue({ state: 'none', summary: '', back: null })
-  A.createReadyBundle.mockResolvedValue(BUNDLE)
   A.deleteBundle.mockResolvedValue(undefined)
   A.deletePolicy.mockResolvedValue(undefined)
   A.deleteResult.mockResolvedValue(undefined)
@@ -395,14 +369,6 @@ describe('段階の物が変わったときの onProgressChange', () => {
     fireEvent.click(await findAddWay('見本の推論パッケージを入れる'))
     await screen.findByText(/既に入っている/)
     expect(onProgressChange).toHaveBeenCalledTimes(1)
-  })
-
-  it('既製のモデルから推論パッケージを作ると 1 度呼ぶ', async () => {
-    const onProgressChange = renderIn(<BundlesPage />, '/', '/')
-    fireEvent.click(await findAddWay('既製のモデルから作る'))
-    await screen.findByText('1 種類')
-    fireEvent.click(screen.getByRole('button', { name: '作って登録' }))
-    await calledOnce(onProgressChange)
   })
 
   it('学習の結果から推論パッケージを作ると 1 度呼ぶ', async () => {

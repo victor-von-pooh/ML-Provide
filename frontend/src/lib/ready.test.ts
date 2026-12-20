@@ -6,7 +6,6 @@ import {
   licenseView,
   preprocessText,
   GATED_NONCOMMERCIAL,
-  sha256Problem,
   USER_BASIS_NOTE,
   userWritten,
 } from './ready'
@@ -55,13 +54,6 @@ describe('既製のモデルの推論パッケージの文', () => {
     expect(licenseAlert(null)).toMatch(/確認して/)
     expect(licenseAlert({ ...base, alert: null, status: 'unknown' })).toMatch(/確認して/)
     expect(licenseAlert({ ...base, alert: null, status: 'commercial' })).toBeNull()
-  })
-
-  it('重みのハッシュ値は空か 16 進の 64 文字', () => {
-    expect(sha256Problem('')).toBeNull()
-    expect(sha256Problem(` ${'A'.repeat(64)} `)).toBeNull()
-    expect(sha256Problem('abc')).toMatch(/64 文字/)
-    expect(sha256Problem('g'.repeat(64))).toMatch(/64 文字/)
   })
 
   it('分からない重みは理由と確認する手順を出し、学習した重みは元の重みも確認するよう言う', () => {

@@ -122,7 +122,7 @@ def test_accepts_photo(
         "/api/bundles", json={"path": str(write_image_bundle(tmp_path))}
     )
     assert image.status_code == 201, image.text
-    ready = create_ready(client)
+    ready = create_ready(client, tmp_path)
     assert ready.status_code == 201, ready.text
 
     # 既製の埋め込みと既製の埋め込みの群分け, 表の分類

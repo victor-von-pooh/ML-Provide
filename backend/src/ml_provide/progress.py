@@ -89,6 +89,14 @@ AUTO_DETAIL = (
 # 頭に段の名前を付ける)
 FRESH_SUMMARY = "まだ推論パッケージを登録していない新しい実験があります。"
 
+# 作り方が既製のモデルをそのままの問題で, 推論パッケージが無いときの短い文.
+# 推論の段階は学習しない推論パッケージを作らないので, 学ぶ作り方を案内する
+PRETRAINED_SUMMARY = (
+    "この問題は作り方が既製のモデルをそのままなので、推論パッケージを作れません。"
+    "問題の設定の段階で、既製のモデルを微調整するか部品として組み込んで学ぶ"
+    "作り方を選んでください。"
+)
+
 # 段に分けた問題で, 新しい実験を登録した後の段をつなぐ推論の次にすることの
 # 理由 (AUTO_DETAIL の後に続ける)
 CHAIN_ACTION = "推論するデータを選んでから、「段をつないで推論する」を押します。"
@@ -681,9 +689,7 @@ def progress_of(request: Request, problem_id: str) -> dict[str, Any]:
                 "ありません (学習・評価の段階で学習してください)。", "train"
             )
             return progress
-        # 既製のモデルのダイアログはパスで開けないので, 押すボタンの名前を
-        # 理由に書き, 行き先は段階の頭. 実験の一覧のダイアログは一覧の URL
-        # の add で開く
+        # 実験の一覧のダイアログは一覧の URL の add で開く
         summary = ""
         if training and with_bundles:
             summary = (
@@ -716,14 +722,12 @@ def progress_of(request: Request, problem_id: str) -> dict[str, Any]:
                 "/policies"
             )
         else:
-            summary = (
-                "推論パッケージをまだ作っていません "
-                "(既製のモデルなどから作れます)。"
+            # 作り方が既製のモデルをそのままの問題. 推論の段階では学習しない
+            # 推論パッケージを作らないので, 問題の設定で作り方を選び直す
+            progress = progress_state(
+                "blocked", PRETRAINED_SUMMARY, "problem"
             )
-            step = next_step(
-                "既製のモデルから作る",
-                "学習は必要ありません。「既製のモデルから作る」で作れます。"
-            )
+            return progress
         progress = progress_state("none", summary, step=step)
         return progress
 
@@ -1504,7 +1508,7 @@ def auto_register(request: Request, problem_id: str) -> dict[str, Any]:
     if chained:
         outcome.update(chain_register(request, problem_id, problem))
         return outcome
-    # 学習が不要な問題 (既製のモデルから作る) はユーザーが選ぶ
+    # 学習が不要な問題 (作り方が既製のモデルをそのまま) は登録する実験が無い
     if not ml_quest.stage_needs(problem)["infer"]["training"]:
         return outcome
     rows, _ = experiment_kinds(request, problem_id)

@@ -15,7 +15,12 @@ from verdict_helpers import BAD_ROW, write_evaluation
 
 from ml_provide.app import create_app
 from ml_provide.problem_files import stored_id
-from ml_provide.progress import ALL_BAD_DETAIL, AUTO_DETAIL, FRESH_SUMMARY
+from ml_provide.progress import (
+    ALL_BAD_DETAIL,
+    AUTO_DETAIL,
+    FRESH_SUMMARY,
+    PRETRAINED_SUMMARY,
+)
 
 # テストで使うトークン
 TOKEN = "test-token"
@@ -324,14 +329,14 @@ def test_none(
     assert "「方策パッケージ」" in body["next"]["detail"]
     assert body["next"]["path"] == "/policies"
 
-    # 学習を要しない問題は実験が無くても none
+    # 学習を要しない問題 (作り方が既製のモデルをそのまま) は, 学ぶ作り方を
+    # 選び直すよう問題の設定へ戻す
     stub_needs(monkeypatch, True, False)
     save(tmp_path, "cccccccccccc", example_problem(FORECAST_SAMPLE))
     body = get(client, "cccccccccccc").json()
-    assert body["state"] == "none" and body["back"] is None
-    assert body["next"]["label"] == "既製のモデルから作る"
-    assert "「既製のモデルから作る」" in body["next"]["detail"]
-    assert body["next"]["path"] is None
+    assert body["state"] == "blocked" and body["back"] == "problem"
+    assert body["summary"] == PRETRAINED_SUMMARY
+    assert body["next"] is None
 
 
 def test_none_with_bad_experiments(
@@ -1093,7 +1098,7 @@ def test_unfinished_problem(client: TestClient, tmp_path: Path) -> None:
 def test_real_ml_quest(client: TestClient, tmp_path: Path) -> None:
     """
     実物の stage_needs で, 機械学習を使わない問題は skip, 既製のモデルの
-    問題は実験が無くても none になることを確かめる関数
+    問題は問題の設定へ戻す blocked になることを確かめる関数
 
     Parameters
     ----------
@@ -1121,7 +1126,7 @@ def test_real_ml_quest(client: TestClient, tmp_path: Path) -> None:
         ready = ml_quest.answer(ready, key, value)
     assert ml_quest.stage_needs(ready)["infer"]["training"] is False
     save(tmp_path, B, ready)
-    assert get(client, B).json()["state"] == "none"
+    assert get(client, B).json()["back"] == "problem"
 
     # 学習を要し前提が無い問題の blocked
     save(tmp_path, "cccccccccccc", example_problem(FORECAST_SAMPLE))
@@ -1637,11 +1642,12 @@ def test_auto_register_skips(
     assert len(client.get("/api/bundles").json()) == before
 
     # 学習が不要な問題は, 推論パッケージを持つ実験があっても登録しない
+    # (問題の設定へ戻す blocked)
     other = tmp_path / "other-project"
     make_run(other, added[0]["path"])
     save(tmp_path, "dddddddddddd", example_problem(FORECAST_SAMPLE), other)
     stub_needs(monkeypatch, True, False)
-    assert get(client, "dddddddddddd").json()["state"] == "none"
+    assert get(client, "dddddddddddd").json()["state"] == "blocked"
     body = auto(client, "dddddddddddd").json()
     assert body["created"] is False and body["reason"] is None
     assert len(client.get("/api/bundles").json()) == before
