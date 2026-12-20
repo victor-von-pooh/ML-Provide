@@ -3,6 +3,7 @@ import json
 import os
 import shutil
 import time
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Optional
 
@@ -1563,8 +1564,11 @@ def test_chain_answer_check(
     assert "要る" not in view["brief"]["reason"]
     assert view["check"] is not None
 
-    # result.yaml に残した結論の判定のコピー (学習・評価の段階が読む)
-    stored = saved_verdict(tmp_path, view["id"])
+    # result.yaml に残した結論の判定のコピー (学習・評価の段階が読む. 書いた
+    # 時刻を添える)
+    stored = dict(saved_verdict(tmp_path, view["id"]))
+    written = stored.pop("written_at")
+    assert datetime.fromisoformat(written).tzinfo is not None
     assert stored == {
         "level": view["brief"]["level"], "verdict": "unknown",
         "label": (
@@ -1638,11 +1642,14 @@ def test_chain_answer_check(
     assert again.json()["brief"]["decided"] == (
         f"{counts['rows']} 日のうち 0 日に傘を持っていく。"
     )
-    # 決め直した後のコピーも, 数え直した判定
-    assert saved_verdict(tmp_path, view["id"])["reason"] == (
-        again.json()["brief"]["reason"]
-    )
-    # コピーの無い前の結果の読み込みと, 結論の決め方の出し直しでのコピー
+    # 決め直した後のコピーも, 数え直した判定 (書いた時刻も新しくする)
+    redecided = saved_verdict(tmp_path, view["id"])
+    assert redecided["reason"] == again.json()["brief"]["reason"]
+    assert datetime.fromisoformat(
+        redecided["written_at"]
+    ) > datetime.fromisoformat(written)
+    # コピーの無い前の結果は, 読むとコピーが入る. 結論の決め方を出し直した
+    # ときもコピーを書く
     place = tmp_path / "home" / "results" / view["id"]
     meta = yaml.safe_load((place / "result.yaml").read_text(encoding="utf-8"))
     meta.pop("chain_verdict")
@@ -1653,6 +1660,9 @@ def test_chain_answer_check(
     old = client.get(f"/api/results/{view['id']}")
     assert old.status_code == 200, old.text
     assert old.json()["brief"] == again.json()["brief"]
+    assert saved_verdict(tmp_path, view["id"])["reason"] == (
+        again.json()["brief"]["reason"]
+    )
     concluded = client.post(
         f"/api/results/{view['id']}/conclude", json={"rules": {}}
     )

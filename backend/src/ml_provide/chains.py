@@ -38,6 +38,7 @@ from ml_provide.api import (
     save_result,
     user_code_error,
     user_error,
+    writing,
 )
 from ml_provide.bundle_kinds import column_bundle, readable_bundle
 from ml_provide.cache import open_bundle, remember_warnings
@@ -916,23 +917,26 @@ def predict_chain(
     )
     # 途中の段の表と, 前の段で予測できなかった行を除いた意思決定 (失敗した
     # 結果は, 半端なまま残さずに削除)
+    # (書いている間は, 判定のコピーの書き直しから外す. 失敗して消す
+    # 結果に書き直しを書き込まないため)
     place = find_result(request, view["id"])
-    try:
-        (place / CHAIN_DIR).mkdir(exist_ok=True)
-        for index, result in enumerate(results[:-1]):
-            result["frame"].to_csv(
-                place / CHAIN_DIR / f"{index}.csv", index=False,
-                encoding="utf-8"
-            )
-        if chain["decision"]:
-            with RESULT_LOCK:
-                decide_into(
-                    place, read_meta(place), bundles[-1][1],
-                    chain["decision"], get_store(request),
+    with writing(place):
+        try:
+            (place / CHAIN_DIR).mkdir(exist_ok=True)
+            for index, result in enumerate(results[:-1]):
+                result["frame"].to_csv(
+                    place / CHAIN_DIR / f"{index}.csv", index=False,
+                    encoding="utf-8"
                 )
-    except Exception as error:
-        shutil.rmtree(place, ignore_errors=True)
-        raise user_error(error) from error
+            if chain["decision"]:
+                with RESULT_LOCK:
+                    decide_into(
+                        place, read_meta(place), bundles[-1][1],
+                        chain["decision"], get_store(request),
+                    )
+        except Exception as error:
+            shutil.rmtree(place, ignore_errors=True)
+            raise user_error(error) from error
     view = result_view(view["id"], place, store=get_store(request))
 
     return view
