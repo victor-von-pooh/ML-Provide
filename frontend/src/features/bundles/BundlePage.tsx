@@ -240,8 +240,9 @@ function SearchRows({ search }: { search: NonNullable<Description['search']> }) 
       </Row>
       {evaluation && (
         <Row label="雛形の評価">
-          検証用のクエリ {evaluation.queries.toLocaleString()} 枚、上位 {evaluation.k} 件: Recall@K{' '}
-          {evaluation.recall_at_k.toFixed(3)}、NDCG@K {evaluation.ndcg_at_k.toFixed(3)}
+          検証用のクエリ {evaluation.queries.toLocaleString()} 枚、上位 {evaluation.k} 件:{' '}
+          {metricName('recall_at_k')} {evaluation.recall_at_k.toFixed(3)}、{metricName('ndcg_at_k')}{' '}
+          {evaluation.ndcg_at_k.toFixed(3)}
           <span className="block text-xs text-ink-2">
             {evaluation.baseline ?? evaluationColumnName('trivial', 'trivial_name')}は{' '}
             {evaluation.recall_at_k_baseline.toFixed(3)}、{evaluation.ndcg_at_k_baseline.toFixed(3)}{' '}
@@ -1848,7 +1849,7 @@ function RankPredictCard({
           value={truth}
           onChange={setTruth}
           pickFiles
-          hint="渡すと、上位 K 件に入った正解から Recall@K と NDCG を数える (前に反応したアイテムを除くときは、そのアイテムを正解から除く)。"
+          hint={`渡すと、上位 K 件に入った正解から ${metricName('recall_at_k')} と ${metricName('ndcg')} を数える (前に反応したアイテムを除くときは、そのアイテムを正解から除く)。`}
         />
         <p className="text-xs text-ink-2">
           {RANK_UNSUPPORTED}

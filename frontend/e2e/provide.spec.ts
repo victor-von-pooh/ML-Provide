@@ -1378,8 +1378,12 @@ test('ランキングの雛形の実験の中に作ったランキングの推�
     // 結果: ユーザーの人数の結論, 評価, ユーザーごとの上位 2 件と並べられなかった理由
     const head = 'ユーザー 3 人のうち 2 人に、上位 2 件のアイテムを並べた (1 人は並べられず)。'
     await expect(page.getByText(head)).toBeVisible({ timeout: 30_000 })
-    await expect(page.getByText('Recall@2 (上位 2 件に入った正解の割合)')).toBeVisible()
-    await expect(page.getByText('NDCG (上位 2 件の正解の位置で見た並びの良さ)')).toBeVisible()
+    await expect(page.getByText('Recall@K (上位 2 件)')).toBeVisible()
+    await expect(page.getByText('NDCG (上位 2 件)')).toBeVisible()
+    // 指標の意味の文は ML-Quest の表の文
+    await expect(page.getByLabel('指標の意味')).toContainText(
+      '正解のアイテムのうち、上位 K 件に入った割合。',
+    )
     await expect(page.getByRole('heading', { name: '結論の決め方' })).toHaveCount(0)
     const rows = page.getByRole('table', {
       name: '並べたアイテム (ユーザーごとの上位のアイテムと点数)',
@@ -1436,6 +1440,17 @@ test('クラスタリングの雛形の実験の中に作ったグループ分�
     await expect(
       page.getByRole('table', { name: '学習のグループの安定性 (モデル、比べる相手、差)' }),
     ).toContainText('0.970')
+    // 指標の意味の文は ML-Quest の表の文 (ARI の平均と最も低い値は同じ文で, 違いは名前が言う)
+    await expect(
+      page.getByRole('table', { name: '学習のグループの安定性 (モデル、比べる相手、差)' }),
+    ).toContainText('グループのまとまりの良さ。-1 から 1。')
+    // 向きは表の向きから 3 つの指標の名前に添える (ARI は表に行が無く, METRIC_EXTRA_BETTER の向き)
+    const stabilityRows = page
+      .getByRole('table', { name: '学習のグループの安定性 (モデル、比べる相手、差)' })
+      .locator('tbody tr')
+    await expect(stabilityRows.nth(0)).toContainText('調整ランド指数 (ARI) の平均 (大きいほど良い)')
+    await expect(stabilityRows.nth(1)).toContainText('(大きいほど良い)')
+    await expect(stabilityRows.nth(2)).toContainText('シルエット係数 (大きいほど良い)')
     await expect(page.getByRole('heading', { name: /^問題(: |$)/ })).toHaveCount(0)
     await expect(page.getByRole('region', { name: '意思決定' })).toHaveCount(0)
 
@@ -1665,6 +1680,12 @@ test('異常スコアの推論パッケージを場所で登録して推論し, 
     await expect(
       page.getByRole('table', { name: '実験の評価 (分割ごとの Precision@K と PR-AUC)' }),
     ).toContainText('0.333')
+    // 指標の意味の文は ML-Quest の表の文
+    await expect(page.getByLabel('指標の意味')).toContainText(
+      '異常スコアの高い順の上位 K 件のうち、本当に異常だった行の割合。',
+    )
+    // 向きは表の better から名前の横に添える
+    await expect(page.getByLabel('指標の意味')).toContainText('PR-AUC (大きいほど良い)')
     await expect(page.getByRole('region', { name: '意思決定' })).toHaveCount(0)
     // 問題の欄を出す (つなぐと, 問題の判断を推論の欄の既定にする)
     await expect(page.getByRole('heading', { name: '問題', exact: true })).toBeVisible()

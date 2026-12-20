@@ -1,12 +1,12 @@
 """
-指標の表 (ML-Quest の METRICS) から, 結論の文に出す指標の名前と向きを引く
+指標の表 (ML-Quest の METRICS) から, 結論の文に出す指標の名前と向き, 画面に出す向きと意味の文を引く
 
 問題の設定と学習・評価の段階と同じ表を読み, 同じ指標を段階をまたいで同じ
-名前と向きで読めるようにする (docs/DESIGN.md の「指標の名前と向き」)
+名前, 向き, 意味で読めるようにする (docs/DESIGN.md の「指標の名前, 向き, 意味の文」)
 """
 
 from functools import cache
-from typing import Any, Literal, Optional
+from typing import Literal, Optional
 
 import ml_quest
 
@@ -39,14 +39,13 @@ def table_key(metric: str) -> str:
     return key
 
 
-@cache
-def table_directions() -> dict[str, Better]:
+def metric_directions() -> dict[str, Better]:
     """
-    指標の表の値から, 向きへの辞書を返す関数
+    画面に渡す指標の向きの辞書を返す関数
 
-    同じ値の行で向きが食い違う値と, 向きの無い other は除く (表から
-    1 つに決まらない向きで判定しないため). 表は動いている間に変わらない
-    ので 1 回だけ作る (呼ぶ側は返した辞書を書き換えない)
+    向きは ML-Quest の metric_better で引く (METRICS の better と, 表に行の
+    無い指標の METRIC_EXTRA_BETTER. 別名は読み替えた先の向き). 向きの無い
+    other と, 行どうしで向きが食い違う値は入れない
 
     Parameters
     ----------
@@ -55,17 +54,20 @@ def table_directions() -> dict[str, Better]:
     Returns
     ----------
     directions: dict[str, Better]
-        METRICS の値から, higher か lower への辞書
+        METRICS の値, 別名, METRIC_EXTRA_BETTER の指標から, higher か
+        lower への辞書
     """
-    found: dict[str, set[Any]] = {}
-    for item in ml_quest.METRICS:
-        found.setdefault(item["value"], set()).add(item.get("better"))
+    # 引く指標の名前 (表の並びの順)
+    keys = list(dict.fromkeys(
+        [str(item["value"]) for item in ml_quest.METRICS]
+        + [str(key) for key in ml_quest.METRIC_ALIASES]
+        + [str(key) for key in ml_quest.METRIC_EXTRA_BETTER]
+    ))
     directions: dict[str, Better] = {}
-    for value, betters in found.items():
-        if betters == {"higher"}:
-            directions[value] = "higher"
-        elif betters == {"lower"}:
-            directions[value] = "lower"
+    for key in keys:
+        better = metric_better(key)
+        if better is not None:
+            directions[key] = better
 
     return directions
 
@@ -131,9 +133,14 @@ def metric_better(metric: str) -> Optional[Better]:
     Returns
     ----------
     better: Optional[Better]
-        表の向き. 表に無いか向きが 1 つに決まらなければ None
+        表の向き (ML-Quest の metric_better). 表に無いか向きが 1 つに
+        決まらなければ None
     """
-    better = table_directions().get(table_key(metric))
+    found = ml_quest.metric_better(table_key(metric))
+    better: Optional[Better] = (
+        "higher" if found == "higher"
+        else "lower" if found == "lower" else None
+    )
 
     return better
 
@@ -187,3 +194,35 @@ def inflated_word(metric: str) -> str:
     word = "高く" if beats(metric, 1.0, 0.0) else "小さく"
 
     return word
+
+
+@cache
+def metric_notes() -> dict[str, str]:
+    """
+    画面に出す指標の意味の文を, ML-Quest の metric_note で引いて返す関数
+
+    問題の設定は渡さない (画面は役割をまたいで同じ文を出すため. 役割で
+    意味の違う loss は, どの役割にも当てはまる文になる). 表は動いている
+    間に変わらないので 1 回だけ作る (呼ぶ側は返した辞書を書き換えない)
+
+    Parameters
+    ----------
+    None
+
+    Returns
+    ----------
+    notes: dict[str, str]
+        METRICS の値, METRIC_ALIASES の別名, METRIC_EXTRA_NOTES の指標から,
+        意味の文への辞書 (文の無い other は除く)
+    """
+    # 引く指標の名前 (表の並びの順)
+    keys = list(dict.fromkeys(
+        [str(item["value"]) for item in ml_quest.METRICS]
+        + [str(key) for key in ml_quest.METRIC_ALIASES]
+        + [str(key) for key in ml_quest.METRIC_EXTRA_NOTES]
+    ))
+    found = {key: ml_quest.metric_note(key) for key in keys}
+    notes = {key: note for key, note in found.items()
+             if isinstance(note, str)}
+
+    return notes

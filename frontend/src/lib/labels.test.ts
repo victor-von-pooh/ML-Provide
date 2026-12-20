@@ -22,7 +22,9 @@ import {
   getNames,
   guardName,
   kindName,
+  metricBetterText,
   metricName,
+  metricNote,
   optionName,
   originName,
   reasonsHeading,
@@ -48,6 +50,31 @@ test('読んだ表から名前を引き, 表に無いキーはそのまま出す
   expect(metricName('my_metric')).toBe('my_metric')
   // toString など Object が持つプロパティ名は, キーのまま返す
   expect(taskName('toString')).toBe('toString')
+})
+
+test('指標の意味の文を表から引き, 読み込む前と表に文の無い指標は null にする', () => {
+  expect(metricNote('precision_at_k')).toBe(names.metric_notes.precision_at_k)
+  expect(metricNote('silhouette')).toBe('グループのまとまりの良さ。-1 から 1。')
+  // ari と ari_min は同じ文で, 平均か最も低い値かは名前が言う
+  expect(metricNote('ari_min')).toBe(metricNote('ari'))
+  expect(metricName('ari_min')).not.toBe(metricName('ari'))
+  expect(metricNote('other')).toBeNull()
+  expect(metricNote('toString')).toBeNull()
+  setNames({})
+  expect(metricNote('precision_at_k')).toBeNull()
+})
+
+test('指標の向きの語を表の better から決め, 向きの無い指標と読み込む前は null にする', () => {
+  expect(metricBetterText('average_precision')).toBe('大きいほど良い')
+  expect(metricBetterText('mae')).toBe('小さいほど良い')
+  expect(metricBetterText('acc')).toBe('大きいほど良い')
+  // 表に行の無い指標 (ari) は METRIC_EXTRA_BETTER の向き. 向きの無い other は添えない
+  expect(metricBetterText('ari')).toBe('大きいほど良い')
+  expect(metricBetterText('ndcg_at_k')).toBe('大きいほど良い')
+  expect(metricBetterText('other')).toBeNull()
+  expect(metricBetterText('toString')).toBeNull()
+  setNames({})
+  expect(metricBetterText('mae')).toBeNull()
 })
 
 test('項目の種類は ML-EDA の名前で出し, 表に無い種類は値のまま出す', () => {

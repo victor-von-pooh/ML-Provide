@@ -5,7 +5,7 @@ import type {
   ClusterStability,
   Result,
 } from '../api/types'
-import { clusterColumnNames, metricName, stabilityName } from './labels'
+import { clusterColumnNames, metricName, metricNote, stabilityName } from './labels'
 
 /** 群分けの推論パッケージで使えない機能 (出力が行ごとの群のため) */
 export const CLUSTER_UNSUPPORTED =
@@ -79,7 +79,8 @@ export function clusterName(group: number | string): string {
 export interface StabilityLine {
   key: 'ari' | 'ari_min' | 'silhouette'
   label: string
-  note: string
+  /** 意味の文 (ML-Quest の表の文. 読み込む前は null) */
+  note: string | null
   model: number
   baseline: number
   diff: number
@@ -91,7 +92,7 @@ export function stabilityLines(stability: ClusterStability): StabilityLine[] {
     {
       key: 'ari',
       label: metricName('ari'),
-      note: '作り直しても同じグループになるか。1 に近いほど安定',
+      note: metricNote('ari'),
       model: stability.ari,
       baseline: stability.ari_baseline,
       diff: stability.ari_diff,
@@ -99,7 +100,7 @@ export function stabilityLines(stability: ClusterStability): StabilityLine[] {
     {
       key: 'ari_min',
       label: metricName('ari_min'),
-      note: '作り直したうち最も違ったグループとの一致',
+      note: metricNote('ari_min'),
       model: stability.ari_min,
       baseline: stability.ari_min_baseline,
       diff: stability.ari_min_diff,
@@ -107,7 +108,7 @@ export function stabilityLines(stability: ClusterStability): StabilityLine[] {
     {
       key: 'silhouette',
       label: metricName('silhouette'),
-      note: 'グループどうしの離れ方。-1 から 1 で、高いほど分かれている。',
+      note: metricNote('silhouette'),
       model: stability.silhouette,
       baseline: stability.silhouette_baseline,
       diff: stability.silhouette_diff,

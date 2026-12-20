@@ -1,9 +1,12 @@
+import names from '../test/names.json'
 import type { Result, UpliftInfo } from '../api/types'
+import { setNames } from './labels'
 import {
   budgetProblem,
   distributionText,
   learnerText,
   modelText,
+  qiniText,
   resultK,
   topText,
   treatSummary,
@@ -11,6 +14,27 @@ import {
 } from './uplift'
 
 describe('効果の欄と結果', () => {
+  it('Qini 係数の意味は ML-Quest の表の文で書き, 図での求め方を添える', () => {
+    const text = qiniText()
+    expect(text).toContain(
+      'Qini 係数は効果の見積もりが高い順に並べたときの並びの良さ。1 は理想の並び、0 は無作為に配る場合と同じ。',
+    )
+    expect(text).toContain(
+      '図では曲線と無作為に配った線の間の面積を理想の並びの面積で割って求める。',
+    )
+  })
+
+  it('表を読めず名前が qini のままでも, 名前と「は」の間を空ける', () => {
+    setNames({})
+    try {
+      expect(qiniText()).toContain(
+        'qini は曲線と無作為に配った線の間の面積を理想の並びの面積で割った値。',
+      )
+    } finally {
+      setNames(names)
+    }
+  })
+
   it('上位 K 割を % で書く (小数の誤差を出さない)', () => {
     expect(topText(0.3)).toBe('上位 30 %')
     expect(topText(0.25)).toBe('上位 25 %')

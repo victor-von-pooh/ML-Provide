@@ -34,6 +34,7 @@ import {
   evaluationColumnName,
   formName,
   levelBadge,
+  metricName,
   reasonsHeading,
   verdictName,
 } from '../../lib/labels'
@@ -72,6 +73,7 @@ import { rowReasonable } from '../../lib/rowReason'
 import { fromForm, toForm, type RulesForm } from '../../lib/rules'
 import { OutputNotices } from '../bundles/OutputView'
 import { WeightLicenses } from '../bundles/WeightLicenses'
+import { MetricNotes } from './MetricNotes'
 import { InputNotices } from './InputNotices'
 import { ChainCard } from '../chains/ChainCard'
 import { AheadCheck } from './AheadCheck'
@@ -811,7 +813,8 @@ function RankingCard({ result }: { result: Result }) {
               <>
                 -
                 <span className="block text-xs text-ink-3">
-                  推論の画面で正解の反応の表を選ぶと、Recall@K と NDCG を数える。
+                  推論の画面で正解の反応の表を選ぶと、{metricName('recall_at_k')} と{' '}
+                  {metricName('ndcg')} を数える。
                 </span>
               </>
             )}
@@ -826,19 +829,18 @@ function RankingCard({ result }: { result: Result }) {
         <>
           <div className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-3">
             <StatTile
-              label={`Recall@${metrics.k} (上位 ${metrics.k} 件に入った正解の割合)`}
+              label={`${metricName('recall_at_k')} (上位 ${metrics.k} 件)`}
               value={metricText(metrics.recall_at_k)}
             />
             <StatTile
-              label={`NDCG (上位 ${metrics.k} 件の正解の位置で見た並びの良さ)`}
+              label={`${metricName('ndcg')} (上位 ${metrics.k} 件)`}
               value={metricText(metrics.ndcg)}
             />
             <StatTile label="数えたユーザー" value={metrics.users.toLocaleString()} />
           </div>
+          <MetricNotes metrics={['recall_at_k', 'ndcg']} />
           <p className="mt-2 text-xs text-ink-3">
-            ユーザー 1 人ずつ、上位 {metrics.k} 件に入った正解の割合 (Recall@K)
-            と、正解の位置で重みを付けた並びの良さ (NDCG。正解を上から並べたときを 1)
-            を数えて、全員で平均した値
+            どちらもユーザー 1 人ずつ上位 {metrics.k} 件で数えて、全員で平均した値
             {ranking.seen ? '。前に反応したアイテムは正解から除いている' : ''}
             {metrics.users === 0 ? '。正解のあるユーザーがいないので 0' : ''}。
           </p>

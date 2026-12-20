@@ -1,7 +1,7 @@
 /**
  * 画面に出す名前 (バックエンドの `/api/names` が返す表)
  *
- * 名前は値を決めているライブラリが持つ. タスク, 指標, 役割, 学習の評価の判定, 意思決定の欄と型,
+ * 名前は値を決めているライブラリが持つ. タスク, 指標 (名前と意味の文), 役割, 学習の評価の判定, 意思決定の欄と型,
  * 効果の見積もりと群の安定性の設定, 学習の評価の名前と列の名前は ML-Quest, データの種類と
  * 項目の種類, 正解の出どころ, 安全上の制約の結果, 読み込みの設定, 前処理の引数は ML-EDA, 推論パッケージの出力の形と分割と種類, 異常の度合いの決め方,
  * 方策の外れたときの動き, 群の割り当ての表は ML-Inference, この結果の判定はこのアプリの
@@ -71,6 +71,10 @@ export interface Names {
   options: Record<string, string>
   /** 前処理の引数の名前 (キーは ML-EDA の前処理の引数. horizon など) */
   params: Record<string, string>
+  /** 指標の向き (ML-Quest の metric_better. キーは METRICS の値, 別名, METRIC_EXTRA_BETTER の指標. 値は higher か lower) */
+  metric_better: Record<string, string>
+  /** 指標の意味の文 (ML-Quest の metric_note. キーは指標の名前) */
+  metric_notes: Record<string, string>
 }
 
 /** 読み込む前の空の表 */
@@ -105,6 +109,8 @@ const EMPTY: Names = {
   evaluation_columns: {},
   options: {},
   params: {},
+  metric_better: {},
+  metric_notes: {},
 }
 
 let current: Names = EMPTY
@@ -182,6 +188,8 @@ export function setNames(next: Partial<Record<keyof Names, unknown>>): void {
       : {},
     options: isTable(next.options) ? next.options : {},
     params: isTable(next.params) ? next.params : {},
+    metric_better: isTable(next.metric_better) ? next.metric_better : {},
+    metric_notes: isTable(next.metric_notes) ? next.metric_notes : {},
   }
   failed = false
   for (const listener of listeners) listener()
@@ -224,6 +232,27 @@ export function taskName(task: string): string {
 /** 指標の名前 */
 export function metricName(metric: string): string {
   return lookup(current.metrics, metric)
+}
+
+/**
+ * 指標の意味の文 (ML-Quest の表の文. 名前と一緒に出す). 表を読み込む前と, 表に文の無い指標は
+ * null (キーを意味の文として出さないため)
+ */
+export function metricNote(metric: string): string | null {
+  return Object.hasOwn(current.metric_notes, metric) ? current.metric_notes[metric]! : null
+}
+
+/**
+ * 指標の向きの語 (「大きいほど良い」か「小さいほど良い」. 表の better から決める). 表の意味の文は
+ * 向きを書かないので, 画面が名前の横に添える. 表を読み込む前と, 表に向きの無い指標は null
+ */
+export function metricBetterText(metric: string): string | null {
+  const better = Object.hasOwn(current.metric_better, metric)
+    ? current.metric_better[metric]
+    : undefined
+  if (better === 'higher') return '大きいほど良い'
+  if (better === 'lower') return '小さいほど良い'
+  return null
 }
 
 /** 役割の名前 (推論パッケージの role) */

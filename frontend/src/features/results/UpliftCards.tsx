@@ -14,13 +14,14 @@ import type {
 import { Button, Card, ErrorBox, Spinner } from '../../components/common'
 import { formatNumber, formatValue } from '../../lib/format'
 import { metricName, splitName } from '../../lib/labels'
+import { BetterMark } from './MetricNotes'
 import {
   effectText,
   GROUPS_TEXT,
   learnerText,
   liftText,
   PREMISE_TEXT,
-  QINI_TEXT,
+  qiniText,
   resultK,
   topText,
   TREATED_PAGE,
@@ -74,8 +75,11 @@ export function UpliftTerms({
       )}
       <dt className="font-medium text-ink">処置群と対照群</dt>
       <dd>{GROUPS_TEXT}</dd>
-      <dt className="font-medium text-ink">Qini 曲線と Qini 係数</dt>
-      <dd>{QINI_TEXT}</dd>
+      <dt className="font-medium text-ink">
+        Qini 曲線と {metricName('qini')}
+        <BetterMark metric="qini" />
+      </dt>
+      <dd>{qiniText()}</dd>
       <dt className="font-medium text-ink">{topText(k)} の効果の差</dt>
       <dd>{liftText(k)}</dd>
       <dt className="font-medium text-ink">前提</dt>
@@ -386,7 +390,10 @@ export function UpliftEvaluationsView({
                 <Heading right>行</Heading>
                 <Heading right>処置群</Heading>
                 <Heading right>対照群</Heading>
-                <Heading right>{metricName('qini')}</Heading>
+                <Heading right>
+                  {metricName('qini')}
+                  <BetterMark metric="qini" />
+                </Heading>
                 <Heading right>{topText(k)} の効果の差</Heading>
                 <Heading right>全ての行の結果の差</Heading>
                 <Heading right>全ての行の効果 (見積もり) の平均</Heading>

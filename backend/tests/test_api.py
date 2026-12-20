@@ -19,6 +19,7 @@ from ml_quest.verdict import LEVEL_BADGES
 
 from ml_provide import reasons
 from ml_provide.app import cookie_name, create_api, create_app
+from ml_provide.metric_table import metric_directions, metric_notes
 from ml_provide.verdict_names import (
     REASON_HEADINGS,
     REASON_HEADS,
@@ -213,6 +214,8 @@ def test_names_come_from_the_libraries(client: TestClient) -> None:
         "evaluation_columns": ml_quest.EVALUATION_COLUMN_NAMES,
         "options": ml_eda.OPTION_NAMES,
         "params": ml_eda.PARAM_NAMES,
+        "metric_better": metric_directions(),
+        "metric_notes": metric_notes(),
     }
     # 推論パッケージの種類のうちタスクと同じ名前のものは, タスクの名前で出す
     assert {"anomaly", "uplift", "price", "demand", "group", "rank"} <= set(

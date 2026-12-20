@@ -15,6 +15,7 @@ import {
 } from '../../lib/anomaly'
 import { formatNumber, formatPercent, formatValue } from '../../lib/format'
 import { evaluationColumnName, evaluationTitle, metricName, splitName } from '../../lib/labels'
+import { MetricNotes } from './MetricNotes'
 
 /** 表の見出しの 1 つ */
 function Heading({ children, right = false }: { children: React.ReactNode; right?: boolean }) {
@@ -89,11 +90,7 @@ export function AnomalyEvaluationsTable({
           ))}
         </tbody>
       </table>
-      <p className="mt-2 text-xs text-ink-3">
-        {metricName('precision_at_k')} は異常スコアの上位 K 件のうち本当に異常だった行の割合。
-        {metricName('average_precision')} は異常スコアの順で見た異常の見つけやすさ (1
-        に近いほど異常の行が上位に集まる)。
-      </p>
+      <MetricNotes metrics={['precision_at_k', 'average_precision']} />
     </div>
   )
 }

@@ -139,8 +139,14 @@ describe('ランキングの結果の画面', () => {
     expect(screen.getByText('2 件')).toBeInTheDocument()
 
     // 評価と使った表
-    expect(screen.getByText('Recall@2 (上位 2 件に入った正解の割合)')).toBeInTheDocument()
-    expect(screen.getByText('NDCG (上位 2 件の正解の位置で見た並びの良さ)')).toBeInTheDocument()
+    expect(screen.getByText('Recall@K (上位 2 件)')).toBeInTheDocument()
+    expect(screen.getByText('NDCG (上位 2 件)')).toBeInTheDocument()
+    // 指標の意味の文は ML-Quest の表から引き, 名前と並べる
+    const notes = screen.getByLabelText('指標の意味')
+    expect(
+      within(notes).getByText('正解のアイテムのうち、上位 K 件に入った割合。'),
+    ).toBeInTheDocument()
+    expect(within(notes).getByText('NDCG')).toBeInTheDocument()
     expect(screen.getByText('0.750')).toBeInTheDocument()
     expect(screen.getByText('0.613')).toBeInTheDocument()
     expect(screen.getByText('/data/seen.csv')).toBeInTheDocument()
