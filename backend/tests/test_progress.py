@@ -345,7 +345,6 @@ def test_none(
     assert body["next"]["path"] == "/policies"
 
 
-
 def test_none_with_bad_experiments(
     client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
