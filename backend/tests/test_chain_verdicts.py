@@ -1,3 +1,4 @@
+import os
 import shutil
 import threading
 from datetime import datetime
@@ -382,3 +383,83 @@ def test_keep_skips_writing(tmp_path: Path) -> None:
     write_yaml(place, {"format_version": 1, "chain": None})
     assert api.keep_chain_verdict(place, store) is False
     assert api.keep_chain_verdicts(store) == 0
+
+
+def test_written_at_follows_evaluation(
+    client: TestClient, pathfinder_home: Path, tmp_path: Path  # noqa: F811
+) -> None:
+    """
+    判定が同じでも元の実験の評価のファイルが written_at より新しければ
+    written_at だけを進め, 評価が古ければ書かないことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    pathfinder_home: Path
+        ML-Pathfinder の保存場所
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    place, view, places = chain_result(client, pathfinder_home, tmp_path)
+    url = f"/api/results/{view['id']}"
+    evaluation = write_evaluation(
+        places["umbrella"]["run"], "trivial_test", [BAD_ROW]
+    )
+    assert client.get(url).json()["brief"]["level"] == "bad"
+    # (1 時間前に確かめたコピーにする. 評価のファイルの時刻を今より前で
+    # 動かすため)
+    first = read_yaml(place)
+    earlier = datetime.now().astimezone().timestamp() - 3600
+    first["chain_verdict"]["written_at"] = datetime.fromtimestamp(
+        earlier
+    ).astimezone().isoformat()
+    write_yaml(place, first)
+    written = earlier
+
+    # 評価のファイルが written_at より古ければ, 判定が同じなので書かない
+    os.utime(evaluation, (written - 60, written - 60))
+    stamp = (place / "result.yaml").stat().st_mtime_ns
+    assert client.get(url).status_code == 200
+    assert client.get("/api/results").status_code == 200
+    assert api.keep_chain_verdicts(Store(tmp_path / "home")) == 0
+    assert (place / "result.yaml").stat().st_mtime_ns == stamp
+    assert read_yaml(place) == first
+
+    # 判定が同じでも評価のファイルの方が新しければ, written_at だけを進める
+    # (結果の画面で読んだとき)
+    os.utime(evaluation, (written + 1, written + 1))
+    assert client.get(url).json()["brief"]["level"] == "bad"
+    second = read_yaml(place)
+    assert without_copy(second) == without_copy(first)
+    assert {
+        k: v for k, v in second["chain_verdict"].items() if k != "written_at"
+    } == {
+        k: v for k, v in first["chain_verdict"].items() if k != "written_at"
+    }
+    renewed = datetime.fromisoformat(
+        second["chain_verdict"]["written_at"]
+    ).timestamp()
+    assert renewed > written
+    # (進めた後は評価の方が古いので, もう書かない)
+    assert api.keep_chain_verdicts(Store(tmp_path / "home")) == 0
+
+    # 起動の後の決め直しでも同じ (評価のファイルの方が新しい結果だけ)
+    write_yaml(place, first)
+    assert api.keep_chain_verdicts(Store(tmp_path / "home")) == 1
+    third = read_yaml(place)
+    assert without_copy(third) == without_copy(first)
+    assert datetime.fromisoformat(
+        third["chain_verdict"]["written_at"]
+    ).timestamp() > written + 1
+
+    # 時刻の無いコピーは, 確かめた時刻が分からないので時刻を入れる
+    meta = read_yaml(place)
+    meta["chain_verdict"].pop("written_at")
+    write_yaml(place, meta)
+    assert client.get(url).status_code == 200
+    assert "written_at" in read_yaml(place)["chain_verdict"]

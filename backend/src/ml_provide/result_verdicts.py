@@ -13,7 +13,7 @@ from typing import Any, Optional
 
 import yaml
 from ml_quest.verdict import UNREADABLE, unknown
-from ml_quest.verdict_files import read_verdict
+from ml_quest.verdict_files import EVALUATIONS_DIR, read_verdict
 
 from ml_provide.splits import find_run
 from ml_provide.store import Store
@@ -132,6 +132,47 @@ def traced_run(
             return run
 
     return None
+
+
+def evaluation_time(
+    meta: dict[str, Any], store: Optional[Store]
+) -> Optional[float]:
+    """
+    結果の元の実験の評価のファイルのうち, 最も新しい更新時刻を返す関数
+
+    学習・評価の段階が判定のコピーの書いた時刻 (written_at) と比べるファイル
+    と同じものを見る (docs/DESIGN.md の「15. 段に分けた問題の推論」)
+
+    Parameters
+    ----------
+    meta: dict[str, Any]
+        result.yaml の中身
+    store: Optional[Store]
+        登録の保存場所 (省くと, 推論したときの推論パッケージの場所だけで
+        たどる)
+
+    Returns
+    ----------
+    newest: Optional[float]
+        元の実験の evaluations/ の直下の .json のファイル (名前が . で
+        始まるもの, ディレクトリ, リンクを除く) の更新時刻の最大 (エポック
+        からの秒). 元の実験をたどれないか, evaluations/ が無いかリンクか,
+        ファイルが無ければ None
+    """
+    run = traced_run(meta, store)
+    if run is None:
+        return None
+    folder = run / EVALUATIONS_DIR
+    if folder.is_symlink() or not folder.is_dir():
+        return None
+    times = [
+        path.lstat().st_mtime for path in folder.glob("*.json")
+        if not path.name.startswith(".") and not path.is_symlink()
+        and path.is_file()
+    ]
+    newest = max(times, default=None)
+
+    return newest
 
 
 def read_job(run: Path) -> Optional[str]:

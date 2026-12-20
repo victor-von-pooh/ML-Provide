@@ -98,7 +98,11 @@ from ml_provide.result_names import (
     title_suggestions,
     trained_of,
 )
-from ml_provide.result_verdicts import result_origin, with_bundle_decision
+from ml_provide.result_verdicts import (
+    evaluation_time,
+    result_origin,
+    with_bundle_decision,
+)
 from ml_provide.rivals import rival_spec
 from ml_provide.samples import write_samples
 from ml_provide.sentences import inner
@@ -3093,11 +3097,12 @@ def keep_chain_verdict(
     decisions: Optional[dict[str, Optional[dict[str, Any]]]] = None
 ) -> bool:
     """
-    段をつないだ結果のコピーが今の判定と違えば, chain_verdict だけを書き直す
-    関数
+    段をつないだ結果のコピーが古ければ, chain_verdict だけを書き直す関数
 
-    判定はまず鍵の外で決め (画面を待たせないため), 違うときだけ鍵の中で
-    result.yaml を読み直して書く. 推論が書いている途中の結果は飛ばす
+    古いのは, 今の判定と違うときと, 判定が同じでも元の実験の評価のファイル
+    が書いた時刻より新しいとき (stale_copy). 判定はまず鍵の外で決め (画面
+    を待たせないため), 古いときだけ鍵の中で result.yaml を読み直して書く.
+    推論が書いている途中の結果は飛ばす
 
     Parameters
     ----------
@@ -3124,7 +3129,7 @@ def keep_chain_verdict(
     if not is_chain(meta):
         return False
     found = current_chain_verdict(meta, store, origins, decisions)
-    if same_verdict(meta.get("chain_verdict"), found):
+    if not stale_copy(meta, store, found):
         return False
     with RESULT_LOCK:
         # (鍵を待つ間に推論が書き始めたか, 結果を消されたなら書かない)
@@ -3134,11 +3139,56 @@ def keep_chain_verdict(
         if now != meta:
             # 鍵を待つ間に他の書き換えがあれば, その中身で決め直す
             found = current_chain_verdict(now, store, origins, decisions)
-            if same_verdict(now.get("chain_verdict"), found):
+            if not stale_copy(now, store, found):
                 return False
         write_meta(place, replaced_verdict(now, found))
 
     return True
+
+
+def stale_copy(
+    meta: dict[str, Any], store: Optional[Store],
+    found: Optional[dict[str, Any]]
+) -> bool:
+    """
+    result.yaml のコピーを書き直すかを返す関数
+
+    判定が違うときと, 判定が同じでも元の実験の評価のファイルが書いた時刻
+    (written_at) より新しいときに書き直す. written_at は「この時点の元の
+    実験の評価で判定を確かめた時刻」なので, 確かめ直した時刻にするため
+
+    Parameters
+    ----------
+    meta: dict[str, Any]
+        result.yaml の中身
+    store: Optional[Store]
+        登録の保存場所 (元の実験をたどる)
+    found: Optional[dict[str, Any]]
+        今の判定のコピー (current_chain_verdict)
+
+    Returns
+    ----------
+    stale: bool
+        書き直すか (判定が同じで評価も変わっていなければ偽)
+    """
+    stored = meta.get("chain_verdict")
+    if not same_verdict(stored, found):
+        return True
+    if found is None or not isinstance(stored, dict):
+        return False
+    newest = evaluation_time(meta, store)
+    if newest is None:
+        return False
+    # (時刻の無いか読めないコピーは, 確かめた時刻が分からないので書き直す)
+    try:
+        written = datetime.datetime.fromisoformat(str(stored["written_at"]))
+    except (KeyError, ValueError):
+        return True
+    if written.tzinfo is None:
+        written = written.astimezone()
+    stale = newest > written.timestamp()
+
+    return stale
 
 
 def keep_on_read(
