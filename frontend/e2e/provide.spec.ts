@@ -1687,7 +1687,7 @@ test('異常スコアの推論パッケージを場所で登録して推論し, 
     ).toContainText('0.333')
     // 指標の意味の文は ML-Quest の表の文
     await expect(page.getByLabel('指標の意味')).toContainText(
-      '異常の度合いの高い順の上位 K 件のうち、本当に異常だった行の割合。',
+      '異常スコアの高い順の上位 K 件のうち、本当に異常だった行の割合。',
     )
     // 向きは表の better から名前の横に添える
     await expect(page.getByLabel('指標の意味')).toContainText('PR-AUC (大きいほど良い)')
