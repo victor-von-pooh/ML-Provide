@@ -1444,18 +1444,13 @@ test('クラスタリングの雛形の実験の中に作ったグループ分�
     await expect(
       page.getByRole('table', { name: '学習のグループの安定性 (モデル、比べる相手、差)' }),
     ).toContainText('グループのまとまりの良さ。-1 から 1。')
-    // 向きは表に向きのあるシルエット係数にだけ添える (ARI は表に向きが無い)
-    const silhouette = page
+    // 向きは表の向きから 3 つの指標の名前に添える (ARI は表に行が無く, METRIC_EXTRA_BETTER の向き)
+    const stabilityRows = page
       .getByRole('table', { name: '学習のグループの安定性 (モデル、比べる相手、差)' })
       .locator('tbody tr')
-      .nth(2)
-    await expect(silhouette).toContainText('(大きいほど良い)')
-    await expect(
-      page
-        .getByRole('table', { name: '学習のグループの安定性 (モデル、比べる相手、差)' })
-        .locator('tbody tr')
-        .nth(0),
-    ).not.toContainText('ほど良い')
+    await expect(stabilityRows.nth(0)).toContainText('調整ランド指数 (ARI) の平均 (大きいほど良い)')
+    await expect(stabilityRows.nth(1)).toContainText('(大きいほど良い)')
+    await expect(stabilityRows.nth(2)).toContainText('シルエット係数 (大きいほど良い)')
     await expect(page.getByRole('heading', { name: /^問題(: |$)/ })).toHaveCount(0)
     await expect(page.getByRole('region', { name: '意思決定' })).toHaveCount(0)
 

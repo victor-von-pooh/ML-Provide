@@ -6,7 +6,7 @@
 """
 
 from functools import cache
-from typing import Any, Literal, Optional
+from typing import Literal, Optional
 
 import ml_quest
 
@@ -39,43 +39,13 @@ def table_key(metric: str) -> str:
     return key
 
 
-@cache
-def table_directions() -> dict[str, Better]:
-    """
-    指標の表の値から, 向きへの辞書を返す関数
-
-    同じ値の行で向きが食い違う値と, 向きの無い other は除く (表から
-    1 つに決まらない向きで判定しないため). 表は動いている間に変わらない
-    ので 1 回だけ作る (呼ぶ側は返した辞書を書き換えない)
-
-    Parameters
-    ----------
-    None
-
-    Returns
-    ----------
-    directions: dict[str, Better]
-        METRICS の値から, higher か lower への辞書
-    """
-    found: dict[str, set[Any]] = {}
-    for item in ml_quest.METRICS:
-        found.setdefault(item["value"], set()).add(item.get("better"))
-    directions: dict[str, Better] = {}
-    for value, betters in found.items():
-        if betters == {"higher"}:
-            directions[value] = "higher"
-        elif betters == {"lower"}:
-            directions[value] = "lower"
-
-    return directions
-
-
 def metric_directions() -> dict[str, Better]:
     """
     画面に渡す指標の向きの辞書を返す関数
 
-    table_directions の値に, 別名 (METRIC_ALIASES) を読み替えた先の向きを
-    足す (画面は別名でもそのまま引くため). 向きの無い指標は入れない
+    向きは ML-Quest の metric_better で引く (METRICS の better と, 表に行の
+    無い指標の METRIC_EXTRA_BETTER. 別名は読み替えた先の向き). 向きの無い
+    other と, 行どうしで向きが食い違う値は入れない
 
     Parameters
     ----------
@@ -84,12 +54,20 @@ def metric_directions() -> dict[str, Better]:
     Returns
     ----------
     directions: dict[str, Better]
-        METRICS の値と別名から, higher か lower への辞書
+        METRICS の値, 別名, METRIC_EXTRA_BETTER の指標から, higher か
+        lower への辞書
     """
-    directions = dict(table_directions())
-    for alias, value in ml_quest.METRIC_ALIASES.items():
-        if value in directions:
-            directions[str(alias)] = directions[value]
+    # 引く指標の名前 (表の並びの順)
+    keys = list(dict.fromkeys(
+        [str(item["value"]) for item in ml_quest.METRICS]
+        + [str(key) for key in ml_quest.METRIC_ALIASES]
+        + [str(key) for key in ml_quest.METRIC_EXTRA_BETTER]
+    ))
+    directions: dict[str, Better] = {}
+    for key in keys:
+        better = metric_better(key)
+        if better is not None:
+            directions[key] = better
 
     return directions
 
@@ -155,9 +133,14 @@ def metric_better(metric: str) -> Optional[Better]:
     Returns
     ----------
     better: Optional[Better]
-        表の向き. 表に無いか向きが 1 つに決まらなければ None
+        表の向き (ML-Quest の metric_better). 表に無いか向きが 1 つに
+        決まらなければ None
     """
-    better = table_directions().get(table_key(metric))
+    found = ml_quest.metric_better(table_key(metric))
+    better: Optional[Better] = (
+        "higher" if found == "higher"
+        else "lower" if found == "lower" else None
+    )
 
     return better
 

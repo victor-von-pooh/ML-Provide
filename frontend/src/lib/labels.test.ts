@@ -68,8 +68,9 @@ test('指標の向きの語を表の better から決め, 向きの無い指標�
   expect(metricBetterText('average_precision')).toBe('大きいほど良い')
   expect(metricBetterText('mae')).toBe('小さいほど良い')
   expect(metricBetterText('acc')).toBe('大きいほど良い')
-  // 表に行の無い指標 (ari) と向きの無い other は添えない
-  expect(metricBetterText('ari')).toBeNull()
+  // 表に行の無い指標 (ari) は METRIC_EXTRA_BETTER の向き. 向きの無い other は添えない
+  expect(metricBetterText('ari')).toBe('大きいほど良い')
+  expect(metricBetterText('ndcg_at_k')).toBe('大きいほど良い')
   expect(metricBetterText('other')).toBeNull()
   expect(metricBetterText('toString')).toBeNull()
   setNames({})

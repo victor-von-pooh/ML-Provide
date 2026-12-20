@@ -61,13 +61,20 @@ describe('指標の意味の文 (ML-Quest の表から引く)', () => {
     ).toBeInTheDocument()
   })
 
+  it('表に行の無い ARI にも, METRIC_EXTRA_BETTER の向きを添える', () => {
+    render(<MetricNotes metrics={['ari', 'ari_min', 'silhouette']} />)
+    const notes = screen.getByLabelText('指標の意味')
+    expect(within(notes).getAllByText('(大きいほど良い)', { exact: false })).toHaveLength(3)
+    expect(within(notes).getByText('調整ランド指数 (ARI) の平均')).toHaveTextContent(
+      '調整ランド指数 (ARI) の平均 (大きいほど良い)',
+    )
+  })
+
   it('表に向きの無い指標には向きを添えない', () => {
+    setNames({ ...names, metric_better: {} })
     render(<MetricNotes metrics={['ari', 'silhouette']} />)
     const notes = screen.getByLabelText('指標の意味')
-    expect(within(notes).getAllByText('(大きいほど良い)', { exact: false })).toHaveLength(1)
-    expect(within(notes).getByText('シルエット係数')).toHaveTextContent(
-      'シルエット係数 (大きいほど良い)',
-    )
+    expect(within(notes).queryByText('(大きいほど良い)', { exact: false })).toBeNull()
     expect(within(notes).getByText('調整ランド指数 (ARI) の平均')).toHaveTextContent(
       /^調整ランド指数 \(ARI\) の平均$/,
     )

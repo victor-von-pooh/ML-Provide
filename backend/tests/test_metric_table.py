@@ -1,4 +1,3 @@
-from collections.abc import Iterator
 from typing import Any
 
 import ml_quest
@@ -26,24 +25,8 @@ from ml_provide.metric_table import (
     metric_name,
     metric_notes,
     spaced_name,
-    table_directions,
 )
 from ml_provide.rivals import amount_entries, class_entries
-
-
-@pytest.fixture(autouse=True)
-def fresh_directions() -> Iterator[None]:
-    """
-    向きの辞書のキャッシュを, テストの前後で消す関数 (表を差し替えるテスト
-    の向きを, 他のテストに残さないため)
-
-    Returns
-    ----------
-    None
-    """
-    table_directions.cache_clear()
-    yield
-    table_directions.cache_clear()
 
 
 def flipped(metric: str) -> list[dict[str, Any]]:
@@ -246,8 +229,8 @@ def test_brief_direction_from_table(
     brief = brief_of(meta)
     assert brief is not None and brief["verdict"] == "reliable"
 
-    monkeypatch.setattr(ml_quest, "METRICS", flipped(metric))
-    table_directions.cache_clear()
+    # 向きを引く ML-Quest の metric_better が読む表を差し替える
+    monkeypatch.setattr(ml_quest.problem, "METRICS", flipped(metric))
     brief = brief_of(meta)
     assert brief is not None and brief["verdict"] == "unreliable"
 
@@ -280,8 +263,8 @@ def test_notes_come_from_the_table() -> None:
 
 def test_directions_for_the_screen() -> None:
     """
-    画面に渡す向きが表の better のままで, 別名を含み, 向きの無い指標を
-    入れないことを確かめる関数
+    画面に渡す向きが表の better のままで, 別名と表に行の無い指標を含み,
+    向きの無い other を入れないことを確かめる関数
 
     Returns
     ----------
@@ -294,6 +277,8 @@ def test_directions_for_the_screen() -> None:
     assert directions["mae"] == "lower"
     # 別名は読み替えた先の向き
     assert directions["acc"] == directions["accuracy"]
-    # 表に行の無い指標と, 向きの無い other は入れない
-    assert "ari" not in directions
+    # 表に行の無い指標は METRIC_EXTRA_BETTER の向き. 向きの無い other は
+    # 入れない
+    for key in ["ari", "ari_min", "ndcg_at_k", "uplift_at_k"]:
+        assert directions[key] == ml_quest.METRIC_EXTRA_BETTER[key]
     assert "other" not in directions

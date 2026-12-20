@@ -550,7 +550,12 @@
     "ndcg": "higher",
     "silhouette": "higher",
     "qini": "higher",
-    "acc": "higher"
+    "acc": "higher",
+    "ari": "higher",
+    "ari_min": "higher",
+    "ndcg_at_k": "higher",
+    "uplift_at_k": "higher",
+    "presentation_auc": "higher"
   },
   "metric_notes": {
     "accuracy": "予測が正解と合った行の割合。0 から 1。",
