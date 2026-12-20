@@ -72,7 +72,8 @@ export function SearchSummaryCard({ search }: { search: SearchResultInfo }) {
             </div>
             <div className="text-xs text-ink-2 md:col-span-2">
               雛形が検証用のクエリ {evaluation.queries.toLocaleString()} 枚で数えた評価 (上位{' '}
-              {evaluation.k} 件)。正解は、クエリと同じ種類の写真。比べる相手は
+              {evaluation.k}{' '}
+              件)。どちらもクエリごとに数えて平均した値。正解はクエリと同じ種類の写真。比べる相手は
               {evaluation.baseline ?? '写真を縮めた画素'}。
             </div>
           </>

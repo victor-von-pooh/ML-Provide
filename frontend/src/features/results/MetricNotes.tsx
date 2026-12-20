@@ -14,6 +14,7 @@ export function MetricNotes({ metrics }: { metrics: string[] }) {
   if (lines.length === 0) return null
   return (
     <dl
+      role="group"
       aria-label="指標の意味"
       className="mt-2 grid gap-x-3 gap-y-0.5 text-xs text-ink-3 sm:grid-cols-[auto_1fr]"
     >

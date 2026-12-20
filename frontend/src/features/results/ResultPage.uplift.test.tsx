@@ -213,6 +213,8 @@ describe('効果の結果の画面', () => {
     expect(glossary).toHaveTextContent('処置群は、学習の記録で処置した行')
     expect(glossary).toHaveTextContent('処置群と対照群の 2 つの予測の差 (T-learner)')
     expect(glossary).toHaveTextContent('Qini 曲線は')
+    // Qini 係数の見出しには表の向きを添える
+    expect(glossary).toHaveTextContent('Qini 曲線と Qini 係数 (大きいほど良い)')
     expect(glossary).toHaveTextContent('上位 30 % の効果の差')
     expect(glossary).toHaveTextContent('無作為に配った記録を前提にした見積もり')
 
@@ -225,6 +227,9 @@ describe('効果の結果の画面', () => {
 
     const evaluations = screen.getByRole('table', { name: /^実験の評価/ })
     expect(within(evaluations).getAllByRole('row')[1]).toHaveTextContent('0.139')
+    expect(within(evaluations).getAllByRole('columnheader')[4]).toHaveTextContent(
+      'Qini 係数 (大きいほど良い)',
+    )
     expect(screen.getByRole('img', { name: /^検証用の Qini 曲線/ })).toBeInTheDocument()
     expect(screen.getByText('渡した表の処置と結果で数え直した評価')).toBeInTheDocument()
     // 数え直した Qini 係数の信頼区間と, 0 を含むときの偶然の範囲の文

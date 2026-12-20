@@ -56,7 +56,9 @@ describe('指標の意味の文 (ML-Quest の表から引く)', () => {
     )
     expect(screen.getByText(names.metric_notes.recall_at_k)).toBeInTheDocument()
     expect(screen.getByText(names.metric_notes.ndcg_at_k)).toBeInTheDocument()
-    expect(screen.getByText(/正解は、クエリと同じ種類の写真。/)).toBeInTheDocument()
+    expect(
+      screen.getByText(/どちらもクエリごとに数えて平均した値。正解はクエリと同じ種類の写真。/),
+    ).toBeInTheDocument()
   })
 
   it('表に向きの無い指標には向きを添えない', () => {

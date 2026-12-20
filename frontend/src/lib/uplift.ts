@@ -79,13 +79,15 @@ export const PREMISE_TEXT =
  */
 export function qiniText(): string {
   const name = metricName('qini')
+  // 英数字で終わる名前 (表を読めずキーのままの qini など) は「は」の前を空ける (backend の spaced_name と同じ決め方)
+  const subject = name && name.charCodeAt(name.length - 1) < 128 ? `${name} は` : `${name}は`
   const note = metricNote('qini')
   const curve =
-    'Qini 曲線は、効果の高い順に配る行を増やしたときの、配ったことで増えた結果の積み上げ (上位の処置群の結果の和 − 対照群の結果の和 × 処置群の行の数 / 対照群の行の数)。点線は、でたらめに配ったときの線。'
+    'Qini 曲線は、効果の高い順に配る行を増やしたときの、配ったことで増えた結果の積み上げ (上位の処置群の結果の和 − 対照群の結果の和 × 処置群の行の数 / 対照群の行の数)。点線は、無作為に配ったときの線。'
   // 表の文が無ければ, 図での求め方を係数の説明にする
   return note
-    ? `${curve}${name}は、${note}図では、曲線とでたらめの線の間の面積を、理想の並びの面積で割って求める。`
-    : `${curve}${name}は、曲線とでたらめの線の間の面積を、理想の並びの面積で割った値。`
+    ? `${curve}${subject}${note}図では曲線と無作為に配った線の間の面積を理想の並びの面積で割って求める。`
+    : `${curve}${subject}曲線と無作為に配った線の間の面積を理想の並びの面積で割った値。`
 }
 
 /** 上位 K 割の効果の差の説明 */
