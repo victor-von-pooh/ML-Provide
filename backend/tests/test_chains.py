@@ -1393,6 +1393,8 @@ def test_chain_terms(
         "success": "外れの割合が今のやり方より小さい", "baseline": None,
         # 意思決定の型 (結果の画面の「何をするか」の出し分けに使う)
         "decision": "triage",
+        # その他の指標を選んだ段は無い
+        "others": [],
     }
     assert reread["problem_info"] == view["problem_info"]
 
