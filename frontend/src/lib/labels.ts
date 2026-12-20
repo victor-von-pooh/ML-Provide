@@ -71,6 +71,8 @@ export interface Names {
   options: Record<string, string>
   /** 前処理の引数の名前 (キーは ML-EDA の前処理の引数. horizon など) */
   params: Record<string, string>
+  /** 指標の向き (ML-Quest の METRICS の better. キーは METRICS の値と別名, 値は higher か lower) */
+  metric_better: Record<string, string>
   /** 指標の意味の文 (ML-Quest の metric_note. キーは指標の名前) */
   metric_notes: Record<string, string>
 }
@@ -107,6 +109,7 @@ const EMPTY: Names = {
   evaluation_columns: {},
   options: {},
   params: {},
+  metric_better: {},
   metric_notes: {},
 }
 
@@ -185,6 +188,7 @@ export function setNames(next: Partial<Record<keyof Names, unknown>>): void {
       : {},
     options: isTable(next.options) ? next.options : {},
     params: isTable(next.params) ? next.params : {},
+    metric_better: isTable(next.metric_better) ? next.metric_better : {},
     metric_notes: isTable(next.metric_notes) ? next.metric_notes : {},
   }
   failed = false
@@ -236,6 +240,19 @@ export function metricName(metric: string): string {
  */
 export function metricNote(metric: string): string | null {
   return Object.hasOwn(current.metric_notes, metric) ? current.metric_notes[metric]! : null
+}
+
+/**
+ * 指標の向きの語 (「大きいほど良い」か「小さいほど良い」. 表の better から決める). 表の意味の文は
+ * 向きを書かないので, 画面が名前の横に添える. 表を読み込む前と, 表に向きの無い指標は null
+ */
+export function metricBetterText(metric: string): string | null {
+  const better = Object.hasOwn(current.metric_better, metric)
+    ? current.metric_better[metric]
+    : undefined
+  if (better === 'higher') return '大きいほど良い'
+  if (better === 'lower') return '小さいほど良い'
+  return null
 }
 
 /** 役割の名前 (推論パッケージの role) */

@@ -22,6 +22,7 @@ from ml_provide.metric_table import (
     beats,
     inflated_word,
     metric_better,
+    metric_directions,
     metric_name,
     metric_notes,
     spaced_name,
@@ -275,3 +276,24 @@ def test_notes_come_from_the_table() -> None:
     # 文の無い other は入れない
     assert "other" not in notes
     assert all(isinstance(note, str) and note for note in notes.values())
+
+
+def test_directions_for_the_screen() -> None:
+    """
+    画面に渡す向きが表の better のままで, 別名を含み, 向きの無い指標を
+    入れないことを確かめる関数
+
+    Returns
+    ----------
+    None
+    """
+    directions = metric_directions()
+
+    assert directions["average_precision"] == "higher"
+    assert directions["silhouette"] == "higher"
+    assert directions["mae"] == "lower"
+    # 別名は読み替えた先の向き
+    assert directions["acc"] == directions["accuracy"]
+    # 表に行の無い指標と, 向きの無い other は入れない
+    assert "ari" not in directions
+    assert "other" not in directions

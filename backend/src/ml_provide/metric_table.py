@@ -1,5 +1,5 @@
 """
-指標の表 (ML-Quest の METRICS) から, 結論の文に出す指標の名前と向き, 画面に出す意味の文を引く
+指標の表 (ML-Quest の METRICS) から, 結論の文に出す指標の名前と向き, 画面に出す向きと意味の文を引く
 
 問題の設定と学習・評価の段階と同じ表を読み, 同じ指標を段階をまたいで同じ
 名前, 向き, 意味で読めるようにする (docs/DESIGN.md の「指標の名前, 向き, 意味の文」)
@@ -66,6 +66,30 @@ def table_directions() -> dict[str, Better]:
             directions[value] = "higher"
         elif betters == {"lower"}:
             directions[value] = "lower"
+
+    return directions
+
+
+def metric_directions() -> dict[str, Better]:
+    """
+    画面に渡す指標の向きの辞書を返す関数
+
+    table_directions の値に, 別名 (METRIC_ALIASES) を読み替えた先の向きを
+    足す (画面は別名でもそのまま引くため). 向きの無い指標は入れない
+
+    Parameters
+    ----------
+    None
+
+    Returns
+    ----------
+    directions: dict[str, Better]
+        METRICS の値と別名から, higher か lower への辞書
+    """
+    directions = dict(table_directions())
+    for alias, value in ml_quest.METRIC_ALIASES.items():
+        if value in directions:
+            directions[str(alias)] = directions[value]
 
     return directions
 

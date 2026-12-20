@@ -1444,6 +1444,18 @@ test('クラスタリングの雛形の実験の中に作ったグループ分�
     await expect(
       page.getByRole('table', { name: '学習のグループの安定性 (モデル、比べる相手、差)' }),
     ).toContainText('グループのまとまりの良さ。-1 から 1。')
+    // 向きは表に向きのあるシルエット係数にだけ添える (ARI は表に向きが無い)
+    const silhouette = page
+      .getByRole('table', { name: '学習のグループの安定性 (モデル、比べる相手、差)' })
+      .locator('tbody tr')
+      .nth(2)
+    await expect(silhouette).toContainText('(大きいほど良い)')
+    await expect(
+      page
+        .getByRole('table', { name: '学習のグループの安定性 (モデル、比べる相手、差)' })
+        .locator('tbody tr')
+        .nth(0),
+    ).not.toContainText('ほど良い')
     await expect(page.getByRole('heading', { name: /^問題(: |$)/ })).toHaveCount(0)
     await expect(page.getByRole('region', { name: '意思決定' })).toHaveCount(0)
 
@@ -1677,6 +1689,8 @@ test('異常スコアの推論パッケージを場所で登録して推論し, 
     await expect(page.getByLabel('指標の意味')).toContainText(
       '異常の度合いの高い順の上位 K 件のうち、本当に異常だった行の割合。',
     )
+    // 向きは表の better から名前の横に添える
+    await expect(page.getByLabel('指標の意味')).toContainText('PR-AUC (大きいほど良い)')
     await expect(page.getByRole('region', { name: '意思決定' })).toHaveCount(0)
     // 問題の欄を出す (つなぐと, 問題の判断を推論の欄の既定にする)
     await expect(page.getByRole('heading', { name: '問題', exact: true })).toBeVisible()

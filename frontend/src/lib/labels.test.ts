@@ -22,6 +22,7 @@ import {
   getNames,
   guardName,
   kindName,
+  metricBetterText,
   metricName,
   metricNote,
   optionName,
@@ -61,6 +62,18 @@ test('指標の意味の文を表から引き, 読み込む前と表に文の無
   expect(metricNote('toString')).toBeNull()
   setNames({})
   expect(metricNote('precision_at_k')).toBeNull()
+})
+
+test('指標の向きの語を表の better から決め, 向きの無い指標と読み込む前は null にする', () => {
+  expect(metricBetterText('average_precision')).toBe('大きいほど良い')
+  expect(metricBetterText('mae')).toBe('小さいほど良い')
+  expect(metricBetterText('acc')).toBe('大きいほど良い')
+  // 表に行の無い指標 (ari) と向きの無い other は添えない
+  expect(metricBetterText('ari')).toBeNull()
+  expect(metricBetterText('other')).toBeNull()
+  expect(metricBetterText('toString')).toBeNull()
+  setNames({})
+  expect(metricBetterText('mae')).toBeNull()
 })
 
 test('項目の種類は ML-EDA の名前で出し, 表に無い種類は値のまま出す', () => {

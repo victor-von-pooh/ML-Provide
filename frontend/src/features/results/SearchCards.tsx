@@ -7,6 +7,7 @@ import { Button, Card, ErrorBox, Spinner } from '../../components/common'
 import { metricName, metricNote, plainDecisionFieldName } from '../../lib/labels'
 import { searchPage, type SearchQuery } from '../../lib/search'
 import { useShortPath } from '../../lib/useShortPath'
+import { BetterMark } from './MetricNotes'
 
 /** 1 ページに出す問いの数 (行は問いの数 × 件数. API の 1 回の上限は 500 行) */
 const QUERIES_PER_PAGE = 10
@@ -46,6 +47,7 @@ export function SearchSummaryCard({ search }: { search: SearchResultInfo }) {
             <div>
               <dt className="text-xs text-ink-2">
                 {metricName('recall_at_k')}
+                <BetterMark metric="recall_at_k" />
                 <NoteLine metric="recall_at_k" />
               </dt>
               <dd>
@@ -58,6 +60,7 @@ export function SearchSummaryCard({ search }: { search: SearchResultInfo }) {
             <div>
               <dt className="text-xs text-ink-2">
                 {metricName('ndcg_at_k')}
+                <BetterMark metric="ndcg_at_k" />
                 <NoteLine metric="ndcg_at_k" />
               </dt>
               <dd>

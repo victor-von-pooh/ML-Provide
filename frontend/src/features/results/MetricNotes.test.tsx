@@ -22,6 +22,8 @@ describe('指標の意味の文 (ML-Quest の表から引く)', () => {
     )
     const notes = screen.getByLabelText('指標の意味')
     expect(within(notes).getByText('Precision@K')).toBeInTheDocument()
+    // 表の文は向きを書かないので, 名前の横に表の better から向きを添える
+    expect(within(notes).getAllByText('(大きいほど良い)', { exact: false })).toHaveLength(2)
     expect(within(notes).getByText(names.metric_notes.precision_at_k)).toBeInTheDocument()
     expect(within(notes).getByText('PR-AUC')).toBeInTheDocument()
     expect(within(notes).getByText(names.metric_notes.average_precision)).toBeInTheDocument()
@@ -55,6 +57,18 @@ describe('指標の意味の文 (ML-Quest の表から引く)', () => {
     expect(screen.getByText(names.metric_notes.recall_at_k)).toBeInTheDocument()
     expect(screen.getByText(names.metric_notes.ndcg_at_k)).toBeInTheDocument()
     expect(screen.getByText(/正解は、クエリと同じ種類の写真。/)).toBeInTheDocument()
+  })
+
+  it('表に向きの無い指標には向きを添えない', () => {
+    render(<MetricNotes metrics={['ari', 'silhouette']} />)
+    const notes = screen.getByLabelText('指標の意味')
+    expect(within(notes).getAllByText('(大きいほど良い)', { exact: false })).toHaveLength(1)
+    expect(within(notes).getByText('シルエット係数')).toHaveTextContent(
+      'シルエット係数 (大きいほど良い)',
+    )
+    expect(within(notes).getByText('調整ランド指数 (ARI) の平均')).toHaveTextContent(
+      /^調整ランド指数 \(ARI\) の平均$/,
+    )
   })
 
   it('名前の表を読み込む前は意味の文を出さない (キーを文として出さない)', () => {

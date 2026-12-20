@@ -1,4 +1,4 @@
-import { metricName, metricNote } from '../../lib/labels'
+import { metricBetterText, metricName, metricNote } from '../../lib/labels'
 
 /**
  * 指標の名前と意味の文の並び (文は ML-Quest の表から引き, 画面は持たない). 表を読み込む前と,
@@ -19,10 +19,19 @@ export function MetricNotes({ metrics }: { metrics: string[] }) {
     >
       {lines.map(({ metric, note }) => (
         <div key={metric} className="contents">
-          <dt className="font-medium text-ink-2">{metricName(metric)}</dt>
+          <dt className="font-medium text-ink-2">
+            {metricName(metric)}
+            <BetterMark metric={metric} />
+          </dt>
           <dd>{note}</dd>
         </div>
       ))}
     </dl>
   )
+}
+
+/** 指標の名前の横に添える向き (「(大きいほど良い)」. 表に向きの無い指標は何も出さない) */
+export function BetterMark({ metric }: { metric: string }) {
+  const text = metricBetterText(metric)
+  return text ? <span className="font-normal text-ink-3">{` (${text})`}</span> : null
 }

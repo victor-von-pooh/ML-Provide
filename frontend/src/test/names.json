@@ -533,6 +533,25 @@
     "length": "並びの長さ",
     "unit": "区切りの単位"
   },
+  "metric_better": {
+    "accuracy": "higher",
+    "loss": "lower",
+    "mae": "lower",
+    "rmse": "lower",
+    "reward": "higher",
+    "iou": "higher",
+    "chamfer": "lower",
+    "cer": "lower",
+    "fid": "lower",
+    "column_distance": "lower",
+    "average_precision": "higher",
+    "precision_at_k": "higher",
+    "recall_at_k": "higher",
+    "ndcg": "higher",
+    "silhouette": "higher",
+    "qini": "higher",
+    "acc": "higher"
+  },
   "metric_notes": {
     "accuracy": "予測が正解と合った行の割合。0 から 1。",
     "loss": "学習で小さくしていく値。何を数えるかは役割とモデルで変わります。",
