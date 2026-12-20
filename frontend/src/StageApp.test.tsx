@@ -314,8 +314,8 @@ describe('StageApp', () => {
     await screen.findByText('推論パッケージがありません')
     expect(greens(empty.container)).toEqual(['学習の結果から作る'])
     // ダイアログを開いている間は, 画面の側の緑を外し, ダイアログの緑だけにする
-    fireEvent.click(await findAddWay('既製のモデルから作る'))
-    expect(greens(empty.container)).toEqual(['作って登録'])
+    fireEvent.click(await findAddWay('学習の結果から作る'))
+    expect(greens(empty.container)).toEqual(['作る'])
     empty.unmount()
     // 推論パッケージがあれば, 次は行を選ぶことなので緑のボタンは無い
     stubApi(null, [BUNDLE])
@@ -334,7 +334,7 @@ describe('StageApp', () => {
     const list = screen.getByRole('list', { name: '登録した推論パッケージ' })
     const add = screen.getByRole('button', { name: '推論パッケージを足す' })
     expect(list.compareDocumentPosition(add) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    // 足すボタンは 1 つで, 押すと 5 つの足し方をそれぞれの説明と並べる
+    // 足すボタンは 1 つで, 押すと 4 つの足し方をそれぞれの説明と並べる
     expect(add).toHaveAttribute('aria-expanded', 'false')
     fireEvent.click(add)
     expect(add).toHaveAttribute('aria-expanded', 'true')
@@ -345,7 +345,6 @@ describe('StageApp', () => {
       '実験の一覧から登録',
       '場所で登録',
       '学習の結果から作る',
-      '既製のモデルから作る',
       '見本の推論パッケージを入れる',
     ])
     for (const way of ways) expect(way).toHaveAccessibleDescription(/。$/)

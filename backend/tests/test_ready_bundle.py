@@ -1,13 +1,8 @@
-import hashlib
-import http.client
 import io
 import json
-import time
-import urllib.request
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
-from urllib.error import URLError
 
 import ml_inference
 import ml_quest
@@ -30,7 +25,6 @@ from samples import FORECAST_SAMPLE, READY_SAMPLE
 from torch import nn
 
 import ml_provide.problems as problems_module
-import ml_provide.ready as ready_module
 from ml_provide.app import create_app
 
 # テストで使うトークン
@@ -136,18 +130,15 @@ def client(
     tmp_path: Path
         pytest が用意する一時ディレクトリ
     monkeypatch: pytest.MonkeyPatch
-        出どころとライセンスの読み方の差し替え
+        出どころの差し替え
 
     Returns
     ----------
     client: Iterator[TestClient]
         トークン付きのクライアント
     """
-    # 出どころ, ライセンス, 重みの保存場所を差し替える (ネットワークを使わない)
+    # 出どころと重みの保存場所を差し替える (ネットワークを使わない)
     monkeypatch.setitem(ml_inference.READY_LIBRARIES, "test", tiny_weights)
-    monkeypatch.setattr(
-        ready_module, "pretrained_info", lambda unit, params: dict(LICENSE)
-    )
     hub = torch.hub.get_dir()
     torch.hub.set_dir(str(tmp_path / "hub"))
     app = create_app(
@@ -186,117 +177,38 @@ def write_images(folder: Path) -> Path:
     return folder
 
 
-def create_ready(client: TestClient, **extra: Any) -> Any:
+def create_ready(client: TestClient, root: Path) -> Any:
     """
-    画面と同じ API でダミーの出どころの既製のモデルの推論パッケージを作る関数
+    ダミーの出どころの既製のモデルの推論パッケージを ML-Inference で作り,
+    場所で登録する関数 (前に作った推論パッケージを読む場合)
 
     Parameters
     ----------
     client: TestClient
         クライアント
-    **extra: Any
-        上書きする欄
+    root: Path
+        推論パッケージを作るディレクトリ (root / "ready" に作る)
 
     Returns
     ----------
     response: Any
-        応答
+        登録の応答
     """
-    body = {
-        "name": "tiny", "library": "test", "model": "tiny", "weights": "V1",
-        **extra,
-    }
-    response = client.post("/api/bundles/ready", json=body)
+    # 重みはコピーせず, ライセンスの情報とハッシュ値を持つ推論パッケージ
+    place = root / "ready"
+    ml_inference.make_ready_bundle(
+        place, "tiny", "V1", library="test", name="tiny",
+        license=dict(LICENSE)
+    )
+    response = client.post("/api/bundles", json={"path": str(place)})
 
     return response
 
 
-def test_ready_preview(client: TestClient) -> None:
-    """
-    下見が種類の名前, 前処理, ライセンスの警告を返し, エラーを理由付きで
-    返すことを確かめる関数
-
-    Parameters
-    ----------
-    client: TestClient
-        クライアント
-
-    Returns
-    ----------
-    None
-    """
-    # 出どころの一覧と下見 (DEFAULT はバージョンの決まった名前に直る)
-    assert "test" in client.get("/api/info").json()["ready_libraries"]
-    response = client.get(
-        "/api/ready/preview",
-        params={"library": "test", "model": " tiny ", "weights": "DEFAULT"},
-    )
-    assert response.status_code == 200
-    preview = response.json()
-    assert preview["model"] == "tiny"
-    assert preview["weights"] == "V1"
-    assert preview["classes"] == CLASSES
-    assert preview["preprocess"] == PREPROCESS
-    assert preview["file"] == FILE
-    assert preview["license"]["alert"] is True
-    assert preview["license"]["message"] == LICENSE["message"]
-    assert "unit" not in preview["license"]
-
-    # 無い出どころ, 無い重み, 空の名前
-    for params, word in [
-        ({"library": "nothing", "model": "tiny", "weights": "V1"}, "出どころ"),
-        ({"library": "test", "model": "tiny", "weights": "V9"}, "V9"),
-        ({"library": "test", "model": " ", "weights": "V1"}, "モデルの名前"),
-    ]:
-        response = client.get("/api/ready/preview", params=params)
-        assert response.status_code == 400
-        assert word in response.json()["detail"]
-
-
-def test_ready_preview_unknown_license(
-    client: TestClient, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """
-    ライセンスの情報を読めない出どころでも, 警告を付けて下見できることを
-    確かめ, 作った推論パッケージも警告を持つことを確かめる関数
-
-    Parameters
-    ----------
-    client: TestClient
-        クライアント
-    monkeypatch: pytest.MonkeyPatch
-        ライセンスの読み方の差し替え
-
-    Returns
-    ----------
-    None
-    """
-    # 読めないライセンスは警告
-    def broken(unit: str, params: dict[str, Any]) -> dict[str, Any]:
-        raise KeyError(unit)
-
-    monkeypatch.setattr(ready_module, "pretrained_info", broken)
-    response = client.get(
-        "/api/ready/preview",
-        params={"library": "test", "model": "tiny", "weights": "V1"},
-    )
-    assert response.status_code == 200
-    license = response.json()["license"]
-    assert license["alert"] is True
-    assert "読めません" in license["message"]
-
-    # 作った推論パッケージも警告を持つ
-    response = create_ready(client)
-    assert response.status_code == 201, response.text
-    recorded = response.json()["description"]["ready"]["license"]
-    assert recorded["alert"] is True
-    assert "読めません" in recorded["message"]
-
-
 def test_ready_bundle_flow(tmp_path: Path, client: TestClient) -> None:
     """
-    既製のモデルの推論パッケージを作って登録し, 説明と重みの保存場所の有無を出し,
-    画像から種類の名前と確信度を推論することを確かめる関数
+    前に作った既製のモデルの推論パッケージを登録すると, 説明と重みの保存場所の
+    有無を出し, 画像から種類の名前と確信度を推論することを確かめる関数
 
     Parameters
     ----------
@@ -309,11 +221,11 @@ def test_ready_bundle_flow(tmp_path: Path, client: TestClient) -> None:
     ----------
     None
     """
-    # 作って登録 (重みはコピーせず, ライセンスの警告とハッシュ値を持つ)
-    response = create_ready(client)
+    # 場所で登録 (重みはコピーせず, ライセンスの警告とハッシュ値を持つ)
+    response = create_ready(client, tmp_path)
     assert response.status_code == 201, response.text
     view = response.json()
-    assert view["managed"] is True
+    assert view["managed"] is False
     description = view["description"]
     assert description["kind"] == "ready"
     assert description["classes"] == CLASSES
@@ -373,301 +285,10 @@ def test_ready_bundle_flow(tmp_path: Path, client: TestClient) -> None:
     response = client.post(f"/api/results/{result['id']}/explain")
     assert response.status_code == 400
 
-    # 消すと保存場所の推論パッケージも消える
+    # 場所で登録した推論パッケージは, 消しても登録を外すだけ
     folder = Path(view["path"])
     assert client.delete(f"/api/bundles/{view['id']}").status_code == 204
-    assert not folder.exists()
-
-
-def test_ready_bundle_refuses(client: TestClient) -> None:
-    """
-    ハッシュ値が違う場合と形が違う場合, 名前の無い場合に作らず登録もしない
-    ことを確かめる関数
-
-    Parameters
-    ----------
-    client: TestClient
-        クライアント
-
-    Returns
-    ----------
-    None
-    """
-    # 決めておいたハッシュ値と違う重み, ハッシュ値の形のエラー, 無い重み
-    for extra, word in [
-        ({"sha256": "0" * 64}, "hash"),
-        ({"sha256": "abc"}, "64 文字"),
-        ({"weights": "V9"}, "V9"),
-        ({"library": "nothing"}, "出どころ"),
-    ]:
-        response = create_ready(client, **extra)
-        assert response.status_code == 400, extra
-        assert word in response.json()["detail"]
-    assert client.get("/api/bundles").json() == []
-
-    # 読んだハッシュ値を決めておけば作れる (大文字と前後の空白はそろえる)
-    first = create_ready(client).json()
-    sha256 = first["description"]["pretrained"][0]["sha256"]
-    response = create_ready(client, sha256=f" {sha256.upper()} ")
-    assert response.status_code == 201, response.text
-
-
-class FakeResponse:
-    """
-    open_url の応答のダミー (決めた塊を返し, 尽きたら空)
-    """
-
-    def __init__(
-        self, chunks: list[Any], wait: float = 0.0,
-        url: str = f"https://example.com/{FILE}"
-    ):
-        # 返す塊 (例外なら投げる), 1 回の読み込みで待つ秒, 転送の後の URL
-        self.chunks = list(chunks)
-        self.wait = wait
-        self.url = url
-
-    def __enter__(self) -> "FakeResponse":
-        return self
-
-    def __exit__(self, *args: Any) -> None:
-        return None
-
-    def geturl(self) -> str:
-        """
-        転送の後の URL を返す関数
-
-        Returns
-        ----------
-        url: str
-            URL
-        """
-        return self.url
-
-    def read1(self, size: int) -> bytes:
-        """
-        次の塊を返す関数 (届いた分だけ返す読み方. read は持たない)
-
-        Parameters
-        ----------
-        size: int
-            読む大きさ (使わない)
-
-        Returns
-        ----------
-        chunk: bytes
-            次の塊 (尽きたら空)
-        """
-        # 小さく読むこと. 待ってから次の塊 (例外は投げる. 無限の塊は ...)
-        assert size <= 1 << 16
-        time.sleep(self.wait)
-        if not self.chunks:
-            return b""
-        chunk = self.chunks[0]
-        if chunk is ...:
-            return b"x"
-        self.chunks.pop(0)
-        if isinstance(chunk, Exception):
-            raise chunk
-        assert isinstance(chunk, bytes)
-
-        return chunk
-
-
-def use_fetch(
-    monkeypatch: pytest.MonkeyPatch, answer: Any, file: str = FILE
-) -> list[str]:
-    """
-    ダミーの出どころの重みを取りに行かせ, open_url と重みのファイルの名前を
-    差し替える関数
-
-    Parameters
-    ----------
-    monkeypatch: pytest.MonkeyPatch
-        差し替え
-    answer: Any
-        open_url が返す応答 (例外なら投げる)
-    file: str = FILE
-        出どころの重みのファイルの名前
-
-    Returns
-    ----------
-    calls: list[str]
-        開いた URL
-    """
-    calls: list[str] = []
-
-    def fake_open(url: str, timeout: float) -> Any:
-        # 読み込みの上限を渡すことも確かめる
-        calls.append(url)
-        assert timeout == ready_module.READ_SECONDS
-        if isinstance(answer, Exception):
-            raise answer
-        return answer
-
-    def named(model: str, weights: str) -> dict[str, Any]:
-        found = tiny_weights(model, weights)
-        found.update(url=f"https://example.com/{file}", file=file)
-        return found
-
-    monkeypatch.setattr(ready_module, "FETCHED_LIBRARIES", ("test",))
-    monkeypatch.setattr(ready_module, "open_url", fake_open)
-    monkeypatch.setitem(ml_inference.READY_LIBRARIES, "test", named)
-
-    return calls
-
-
-def test_ready_fetch_timeout(
-    client: TestClient, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """
-    重みの取得が時間の上限を超えると 502 で断り, 鍵を手放して途中の
-    ファイルを残さないことを確かめる関数
-
-    Parameters
-    ----------
-    client: TestClient
-        クライアント
-    monkeypatch: pytest.MonkeyPatch
-        取得と上限の差し替え
-
-    Returns
-    ----------
-    None
-    """
-    # 細く流れ続ける取得 (1 バイトずつ尽きない) を短い上限で止める
-    monkeypatch.setattr(ready_module, "FETCH_SECONDS", 0.05)
-    use_fetch(monkeypatch, FakeResponse([...], wait=0.01))
-    response = create_ready(client)
-    assert response.status_code == 502, response.text
-    assert "時間の上限" in response.json()["detail"]
-    assert not ready_module.READY_LOCK.locked()
-    assert client.get("/api/bundles").json() == []
-    checkpoints = Path(torch.hub.get_dir()) / "checkpoints"
-    assert list(checkpoints.iterdir()) == []
-
-    # 読み込みが途切れたもの (socket の上限) も同じエラー
-    use_fetch(monkeypatch, FakeResponse([b"x", TimeoutError("timed out")]))
-    response = create_ready(client)
-    assert response.status_code == 502
-    assert "時間の上限" in response.json()["detail"]
-    assert not ready_module.READY_LOCK.locked()
-
-
-def test_ready_fetch_network_error(
-    client: TestClient, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """
-    ネットワークのエラーと壊れた重みを 502 で断り, 重みを取れれば保存場所に
-    置いて作り, 次からは取りに行かないことを確かめる関数
-
-    Parameters
-    ----------
-    client: TestClient
-        クライアント
-    monkeypatch: pytest.MonkeyPatch
-        取得の差し替え
-
-    Returns
-    ----------
-    None
-    """
-    # つながらない場合
-    use_fetch(monkeypatch, URLError("no route"))
-    response = create_ready(client)
-    assert response.status_code == 502
-    assert "取れません" in response.json()["detail"]
-
-    # 途中で切れた応答 (OSError でないエラー) と, http への転送
-    for answer in (
-        FakeResponse([b"x", http.client.IncompleteRead(b"x", 10)]),
-        FakeResponse([b"x"], url=f"http://example.com/{FILE}"),
-    ):
-        use_fetch(monkeypatch, answer)
-        response = create_ready(client)
-        assert response.status_code == 502
-        assert "取れません" in response.json()["detail"] or "https" in (
-            response.json()["detail"]
-        )
-        checkpoints = Path(torch.hub.get_dir()) / "checkpoints"
-        assert list(checkpoints.iterdir()) == []
-
-    # 名前のハッシュ値の頭と違う中身 (一時ファイルも残さない)
-    use_fetch(monkeypatch, FakeResponse([b"weights"]))
-    response = create_ready(client)
-    assert response.status_code == 502
-    assert "ハッシュ値の頭" in response.json()["detail"]
-    assert list(checkpoints.iterdir()) == []
-    assert client.get("/api/bundles").json() == []
-
-    # 名前のハッシュ値の頭と合う中身は保存場所に置く
-    content = b"tiny weights"
-    file = f"tiny-{hashlib.sha256(content).hexdigest()[:8]}.pth"
-    calls = use_fetch(monkeypatch, FakeResponse([content[:4], content[4:]]),
-                      file=file)
-    response = create_ready(client)
-    assert response.status_code == 201, response.text
-    ready = response.json()["description"]["ready"]
-    assert ready["weights_cached"] is True
-    assert Path(ready["weights_file"]).read_bytes() == content
-    assert calls == [f"https://example.com/{file}"]
-
-    # 保存場所にあれば取りに行かない
-    response = create_ready(client)
-    assert response.status_code == 201
-    assert len(calls) == 1
-
-
-def test_ready_fetch_refuses_plain_http(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    """
-    https でない重みの URL を取りに行かないことを確かめる関数
-
-    Parameters
-    ----------
-    monkeypatch: pytest.MonkeyPatch
-        保存場所の差し替え
-    tmp_path: Path
-        一時ディレクトリ
-
-    Returns
-    ----------
-    None
-    """
-    # 保存場所に無いファイルを http で
-    hub = torch.hub.get_dir()
-    torch.hub.set_dir(str(tmp_path / "hub"))
-    try:
-        with pytest.raises(ready_module.FetchError, match="https"):
-            ready_module.fetch_weights({"url": f"http://example.com/{FILE}", "file": FILE})
-    finally:
-        torch.hub.set_dir(hub)
-
-
-def test_ready_fetch_refuses_plain_redirect() -> None:
-    """
-    https でない URL への転送を断り, https への転送には従うことを確かめる
-    関数
-
-    Returns
-    ----------
-    None
-    """
-    # 転送の扱いだけを直に呼ぶ (ネットワークを使わない)
-    handler = ready_module.HttpsOnlyRedirect()
-    request = urllib.request.Request(f"https://example.com/{FILE}")
-    headers = http.client.HTTPMessage()
-    with pytest.raises(ready_module.FetchError, match="https でない"):
-        handler.redirect_request(
-            request, io.BytesIO(), 302, "Found", headers,
-            f"http://example.com/{FILE}"
-        )
-    moved = handler.redirect_request(
-        request, io.BytesIO(), 302, "Found", headers,
-        f"https://mirror.example.com/{FILE}"
-    )
-    assert moved is not None
-    assert moved.full_url == f"https://mirror.example.com/{FILE}"
+    assert folder.exists()
 
 
 # 作り方が既製のモデルをそのままの問題の設定の見本
@@ -738,7 +359,9 @@ def test_ready_problem_link(
         assert word in issues, issues
 
 
-def test_ready_problem_not_pretrained(client: TestClient) -> None:
+def test_ready_problem_not_pretrained(
+    tmp_path: Path, client: TestClient
+) -> None:
     """
     作り方が既製のモデルをそのままでない問題の設定は, 既製のモデルの推論パッケージ
     につなぐと使わないと書き, 結論の決め方は推論パッケージの既定値のままにする
@@ -746,6 +369,8 @@ def test_ready_problem_not_pretrained(client: TestClient) -> None:
 
     Parameters
     ----------
+    tmp_path: Path
+        一時ディレクトリ
     client: TestClient
         クライアント
 
@@ -754,10 +379,10 @@ def test_ready_problem_not_pretrained(client: TestClient) -> None:
     None
     """
     # 列の予測の問題の設定 (総菜を作る量)
-    response = create_ready(client)
+    response = create_ready(client, tmp_path)
     assert response.status_code == 201, response.text
     bundle_id = response.json()["id"]
-    folder = Path(response.json()["path"]).parent / "problem"
+    folder = tmp_path / "problem"
     ml_quest.save_problem(example_problem(FORECAST_SAMPLE), folder)
     linked = client.put(
         f"/api/bundles/{bundle_id}/problem", json={"path": str(folder)}

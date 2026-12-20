@@ -38,7 +38,7 @@ test('一覧は足すボタンが 1 つで, 空なら足し方を説明と並べ
   await expect(toggle).toHaveCount(1)
   await expect(toggle).toHaveAttribute('aria-expanded', 'true')
   const ways = page.getByRole('list', { name: '推論パッケージの足し方' }).getByRole('button')
-  await expect(ways).toHaveCount(5)
+  await expect(ways).toHaveCount(4)
   const greens = page.locator('button.bg-primary-bg')
   await expect(greens).toHaveCount(1)
   await expect(greens).toHaveText('学習の結果から作る')
@@ -2000,33 +2000,22 @@ test('需要の推論パッケージを場所で登録して推論し, 発注の
   }
 })
 
-test('既製のモデルの推論パッケージをプレビューして作り, ライセンスの警告と重みの保存場所を見て, 画像の種類を推論する', async ({
+test('前に作った既製のモデルの推論パッケージを場所で登録し, ライセンスの警告と重みの保存場所を見て, 画像の種類を推論する', async ({
   page,
 }) => {
-  const images = path.resolve(import.meta.dirname, '.work', 'ready-images')
+  const root = path.resolve(import.meta.dirname, '.work', 'ready')
+  const images = path.join(root, 'images')
+  // 足し方には既製のモデルから作る入口が無い
   await page.goto('/')
-  await (await addWay(page, '既製のモデルから作る')).click()
-  const dialog = page.getByRole('dialog', { name: '既製のモデルから作る' })
-  // 起動の設定で足したダミーの出どころ (ネットワークを使わない)
-  await dialog.getByLabel('出どころ').selectOption('e2e')
-  await dialog.getByLabel('モデルの名前').fill('colors')
-  await dialog.getByLabel('重みの名前 (バージョン)').fill('V9')
-  await expect(dialog.getByText(/colors の重みに V9 がありません/)).toBeVisible()
-  await expect(dialog.getByRole('button', { name: '作って登録' })).toBeDisabled()
-  await dialog.getByLabel('重みの名前 (バージョン)').fill('V1')
-  const preview = dialog.getByRole('region', { name: 'プレビュー' })
-  await expect(preview).toContainText('3 種類')
-  await expect(preview).toContainText('赤いもの、緑のもの、青いもの')
-  await expect(preview).toContainText('真ん中の 16 × 16 を切り出し')
-  await expect(preview.getByRole('alert')).toContainText('ライセンスの情報を読めませんでした')
-  await dialog.getByLabel('推論パッケージの名前').fill('色の分類')
-  await dialog.getByRole('button', { name: '作って登録' }).click()
+  await expect(await addWay(page, '学習の結果から作る')).toBeVisible()
+  await expect(await addWay(page, '既製のモデルから作る')).toHaveCount(0)
 
   // 推論パッケージの画面: ライセンスの警告, 出どころ, 重みの保存場所. 意思決定の欄は出さず,
   // 問題の設定は既製のモデルの問題の設定をつなげると書く
-  await expect(page.getByRole('heading', { name: '色の分類' })).toBeVisible({ timeout: 30_000 })
-  const id = new URL(page.url()).pathname.split('/').pop() ?? ''
+  const id = await registerFresh(page.request, path.join(root, 'bundle'))
   try {
+    await page.goto(`/bundles/${id}`)
+    await expect(page.getByRole('heading', { name: '色の分類' })).toBeVisible({ timeout: 30_000 })
     await expect(page.getByRole('note', { name: 'ライセンスの警告' })).toBeVisible()
     // (ライセンスの警告の 1 文も同じ名前で始まるので, 出どころの行だけを見る)
     await expect(page.getByText('e2e の colors (重み V1)', { exact: true })).toBeVisible()

@@ -205,23 +205,10 @@ uv run python ../frontend/e2e/make_chain.py "$WORK"
 # 段をつないで 3 日後に傘を持っていくかを答えた結果 (正解の列は 0.0 と 1.0 の数.
 # テストが推論の結果の保存場所にコピーしてから開く)
 uv run python ../frontend/e2e/make_chain_result.py "$WORK/chain-result"
-# 既製のモデルの推論パッケージで推論する画像 (赤, 緑, 青と, 読めないファイル)
-uv run python - "$WORK/ready-images" <<'PY'
-import copy
-import sys
-from pathlib import Path
-
-import numpy as np
-from PIL import Image
-
-folder = Path(sys.argv[1])
-folder.mkdir(parents=True)
-for index, name in enumerate(["a_red", "b_green", "c_blue"]):
-    array = np.zeros((24, 32, 3), dtype=np.uint8)
-    array[:, :, index] = 255
-    Image.fromarray(array).save(folder / f"{name}.png")
-(folder / "d_broken.png").write_bytes(b"not an image")
-PY
+# 前に作った既製のモデルの推論パッケージ (バージョン 6. ML-Inference の make_ready_bundle) と, それで
+# 推論する画像 (赤, 緑, 青と, 読めないファイル) を書く (ダミーの出どころの e2e_ready を読む)
+PYTHONPATH="$E2E_DIR${PYTHONPATH:+:$PYTHONPATH}" \
+  uv run python ../frontend/e2e/make_ready.py "$WORK/ready"
 
 # 決まったトークンで起動. 自作の部品は起動の設定 (環境変数) で明示した
 # 見本のモジュール (e2e/e2e_units.py と, 既製のモデルのダミーの出どころを足す

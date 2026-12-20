@@ -930,29 +930,6 @@ export interface ReadyInfo {
   weights_cached: boolean
 }
 
-/** 既製のモデルの推論パッケージを作る前の下見 (重みは取りに行かない) */
-export interface ReadyPreview {
-  library: string
-  model: string
-  /** バージョンの決まった重みの名前 (DEFAULT は直した名前) */
-  weights: string
-  classes: string[]
-  input: string | null
-  preprocess: ReadyPreprocess
-  url: string | null
-  file: string | null
-  license: ReadyLicense
-}
-
-export interface ReadyCreateBody {
-  name: string
-  library: string
-  model: string
-  weights: string
-  /** 決めておいた重みのハッシュ値 (読んだ重みと違えば作らない) */
-  sha256?: string | null
-}
-
 /** バージョン 4 の推論パッケージの 1 件の扱い (学習のスクリプトと同じ扱いを推論でかける) */
 export interface ItemsInfo {
   /** モデルに渡す入力の項目の名前と種類 (image, capture, point_cloud) */
@@ -1721,8 +1698,6 @@ export interface AppInfo {
   max_samples: number
   /** 画面で作る推論パッケージの手順の回数の上限 */
   max_procedure_steps: number
-  /** 既製のモデルの出どころ (ML-Inference の READY_LIBRARIES) */
-  ready_libraries?: string[]
   /** このアプリを動かしているユーザーのホーム (場所を ~ から書くため) */
   home: string
 }

@@ -32,8 +32,6 @@ import type {
   PriceRows,
   ProblemState,
   ProjectProblem,
-  ReadyCreateBody,
-  ReadyPreview,
   Remeasure,
   Representatives,
   Result,
@@ -126,12 +124,6 @@ export function createApi(base: string, problemBase?: string) {
     /** ML-Studio で選んだ問題の推論の段階の進み */
     progress: (project: string) =>
       request<StageProgress>(`${base}/progress?problem=${encodeURIComponent(project)}`),
-    readyPreview: (library: string, model: string, weights: string) =>
-      request<ReadyPreview>(
-        `${base}/ready/preview?${new URLSearchParams({ library, model, weights }).toString()}`,
-      ),
-    createReadyBundle: (body: ReadyCreateBody) =>
-      request<Bundle>(`${base}/bundles/ready`, json('POST', body)),
     /** 実験の一覧 (project は ML-Studio で選んだ問題の識別子. 渡せばそのプロジェクトの実験だけ) */
     experiments: (project: string | null = null) =>
       request<ExperimentList>(`${base}/experiments${projectQuery(project)}`),

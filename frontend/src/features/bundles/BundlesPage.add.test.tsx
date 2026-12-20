@@ -52,7 +52,7 @@ const store: { bundles: Bundle[] } = { bundles: [] }
 vi.mock('../../api/client', async () =>
   (await import('../../test/mockClient')).mockClient({
     api: {
-      info: () => Promise.resolve({ ready_libraries: [], procedures: [] }),
+      info: () => Promise.resolve({ procedures: [] }),
       bundles: () => Promise.resolve(store.bundles),
       addSamples: () => {
         store.bundles = [SAMPLE]
