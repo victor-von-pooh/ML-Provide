@@ -1873,31 +1873,23 @@ function RankPredictCard({
   )
 }
 
-/** 検索の推論パッケージの推論の欄 (問いの写真と返す件数. 結論の決め方と意思決定は使わない) */
+/**
+ * 検索の推論パッケージの推論の欄 (問いの写真と返す件数. 結論の決め方と意思決定は使わない).
+ * 返す件数の既定は推論パッケージの値 (問題の設定は読まない)
+ */
 function SearchPredictCard({
   bundle,
   search,
-  linked,
 }: {
   bundle: Bundle
   search: NonNullable<Description['search']>
-  /** つないだ問題 (検索の判断の返す件数を欄の既定にする) */
-  linked: LinkedProblem | null
 }) {
   const api = useApi()
   const navigate = useNavigate()
   const client = useQueryClient()
   const { onProgressChange } = useStage()
   const [source, setSource] = useState('')
-  const initialK = () => String(linkedDecision(linked, 'search')?.k ?? search.k)
-  const [k, setK] = useState(initialK)
-  // つないだ問題が変わったら (つなぐ, 外す, 中身を直す), 既定を読み直す
-  const defaultsKey = linked ? linked.version : 'bundle'
-  const [seenKey, setSeenKey] = useState(defaultsKey)
-  if (seenKey !== defaultsKey) {
-    setSeenKey(defaultsKey)
-    setK(initialK())
-  }
+  const [k, setK] = useState(() => String(search.k))
   const kProblem = rankKProblem(k)
   const predict = useMutation({
     // 送ったときの欄の目印 (欄を変えたら前のエラーを出さないため)
@@ -1958,7 +1950,7 @@ function SearchPredictCard({
           件のクエリの待ち時間を出す
           {search.max_latency_ms !== null &&
             ` (待ち時間の上限 ${search.max_latency_ms.toLocaleString()} ms を超えたクエリを数える)`}
-          。{decisionSourceText(linked)}
+          。返す件数の既定は推論パッケージを作ったときの値。
         </p>
         {predict.error && predict.variables === formKey && <ErrorBox error={predict.error} />}
         <div className="flex justify-end">
@@ -2061,11 +2053,7 @@ export function BundlePage() {
   const problemBroken =
     !!problemState && !problemState.linked && !!problemState.path && !!problemState.error
   const problemView = problemState && data.description && (
-    <ProblemCard
-      bundleId={data.id}
-      state={problemState}
-      readyModel={data.description.kind === 'ready'}
-    />
+    <ProblemCard bundleId={data.id} state={problemState} />
   )
   const problemCard = problemBroken ? null : problemView
   // 推論パッケージとの食い違いの件数 (② のたたんだ行に出す)
@@ -2180,22 +2168,10 @@ export function BundlePage() {
           )}
           {problemBroken && problemView}
           {/* 問題の設定を読み終えてから, その値を既定にして出す. ② 調整する欄は推論の欄の中で置く
-              (推論の欄の選択肢を持つため). 並べるとき (検索, ランキング) は問題のカードだけを置く */}
+              (推論の欄の選択肢を持つため). 並べるとき (ランキング) は問題のカードだけを置く.
+              検索は問題の設定を読まないので, 推論の欄だけを置く */}
           {data.description.search ? (
-            (noProblem || !problem.isPending) && (
-              <>
-                <SearchPredictCard
-                  bundle={data}
-                  search={data.description.search}
-                  linked={noProblem ? null : (problem.data?.linked ?? null)}
-                />
-                {problemCard && (
-                  <Fold title="調整する" summary={adjustNote ?? '既定のまま'}>
-                    {problemCard}
-                  </Fold>
-                )}
-              </>
-            )
+            <SearchPredictCard bundle={data} search={data.description.search} />
           ) : data.description.rank ? (
             <>
               <RankPredictCard bundle={data} rank={data.description.rank} />

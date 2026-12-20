@@ -2010,8 +2010,8 @@ test('前に作った既製のモデルの推論パッケージを場所で登�
   await expect(await addWay(page, '学習の結果から作る')).toBeVisible()
   await expect(await addWay(page, '既製のモデルから作る')).toHaveCount(0)
 
-  // 推論パッケージの画面: ライセンスの警告, 出どころ, 重みの保存場所. 意思決定の欄は出さず,
-  // 問題の設定は既製のモデルの問題の設定をつなげると書く
+  // 推論パッケージの画面: ライセンスの警告, 出どころ, 重みの保存場所. 意思決定の欄と
+  // 問題の欄は出さない (合う問題の設定が無い)
   const id = await registerFresh(page.request, path.join(root, 'bundle'))
   try {
     await page.goto(`/bundles/${id}`)
@@ -2022,7 +2022,7 @@ test('前に作った既製のモデルの推論パッケージを場所で登�
     await expect(page.getByText(/e2e-colors-0123abcd\.pth/)).toBeVisible()
     await expect(page.getByText(/保存場所にない/)).toBeVisible()
     await expect(page.getByRole('region', { name: '意思決定' })).toHaveCount(0)
-    await expect(page.getByText(/作り方が既製のモデルをそのままの問題/)).toBeVisible()
+    await expect(page.getByText(/をつなぐと、損得と結論の決め方/)).toHaveCount(0)
 
     // 画像のディレクトリを推論し, 種類の名前と確信度を見る (読めない画像は飛ばす)
     await page.getByLabel(/推論する画像/).fill(images)
@@ -2047,15 +2047,15 @@ test('検索の推論パッケージを場所で登録してクエリの写真�
   const root = path.resolve(import.meta.dirname, '.work', 'search')
   const bundle = { id: await registerFresh(page.request, path.join(root, 'bundle')) }
   try {
-    // 推論パッケージの画面: 既製のモデルの出どころと, 索引, 返す件数, 待ち時間の上限, 骨組みの評価, 問題の欄
+    // 推論パッケージの画面: 既製のモデルの出どころと, 索引, 返す件数, 待ち時間の上限, 骨組みの評価
     await page.goto(`/bundles/${bundle.id}`)
     await expect(page.getByText(/^登録した写真 9 枚の埋め込み/)).toBeVisible()
     await expect(page.getByText('5,000 ms (ガードレール指標。1 件のクエリあたり)')).toBeVisible()
     await expect(page.getByText(/Recall@K 1\.000、NDCG@K 1\.000/)).toBeVisible()
     await expect(page.getByLabel(/^返す件数 K/)).toHaveValue('3')
-    // 問題の欄を出し, つなぐまでは欄の既定が推論パッケージの値であることを書く
-    await expect(page.getByText(/欄の既定は推論パッケージを作ったときの値。/)).toBeVisible()
-    await expect(page.getByRole('heading', { name: '問題', exact: true })).toBeVisible()
+    // 問題の欄は出さず, 返す件数の既定が推論パッケージの値であることを書く
+    await expect(page.getByText(/返す件数の既定は推論パッケージを作ったときの値。/)).toBeVisible()
+    await expect(page.getByRole('heading', { name: '問題', exact: true })).toHaveCount(0)
 
     // 問いの写真を推論して, 問いごとの近い写真を見る
     await page.getByLabel(/^クエリの写真/).fill(path.join(root, 'queries'))

@@ -867,7 +867,7 @@ def test_auto_linked_problem_names_rival(
         "known": ["a", "b"], "unknown": ["c"],
     }
     save(tmp_path, "aaaaaaaaaaaa", problem, project)
-    stub_needs(monkeypatch, True, True)
+    stub_needs(monkeypatch, True)
 
     # 学習・評価の次にすることから開いたときの登録で, 問題につなぐ
     body = auto(client, "aaaaaaaaaaaa").json()
