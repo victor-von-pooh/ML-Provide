@@ -13,7 +13,7 @@ from test_api import client  # noqa: F401
 from test_chains import PROBLEM_ID, chained_problem, create_part
 from verdict_helpers import BAD_ROW, write_evaluation
 
-from ml_provide import api
+from ml_provide import api, result_verdicts
 from ml_provide.app import create_api
 from ml_provide.store import Store
 from ml_provide.verdict_names import REASON_HEADINGS
@@ -294,7 +294,9 @@ def test_copy_kept_after_start(
         assert {k: v for k, v in copied.items() if k != "written_at"} == {
             k: v for k, v in current.items() if k != "written_at"
         }
-        assert copied["written_at"] != STALE["written_at"]
+        assert datetime.fromisoformat(
+            copied["written_at"]
+        ) > datetime.fromisoformat(STALE["written_at"])
         assert without_copy(meta) == without_copy(read_yaml(place))
     # 今の判定のままの結果, 失敗した結果, 書いている途中の結果は書かない
     for name, stamp in stamps.items():
@@ -463,3 +465,126 @@ def test_written_at_follows_evaluation(
     write_yaml(place, meta)
     assert client.get(url).status_code == 200
     assert "written_at" in read_yaml(place)["chain_verdict"]
+
+
+def test_written_at_before_deciding(
+    client: TestClient, pathfinder_home: Path, tmp_path: Path,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    written_at を判定を決め始める前の時刻にすることを確かめる関数. 鍵の
+    中で読み直して決め直すときは, その決め直しを始める前の時刻にする
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    pathfinder_home: Path
+        ML-Pathfinder の保存場所
+    tmp_path: Path
+        一時ディレクトリ
+    monkeypatch: pytest.MonkeyPatch
+        関数の差し替え
+
+    Returns
+    ----------
+    None
+    """
+    place, _, _ = chain_result(client, pathfinder_home, tmp_path)
+    store = Store(tmp_path / "home")
+    keep = api.current_chain_verdict
+    entered: list[datetime] = []
+
+    def recorded(*args: Any) -> Any:
+        entered.append(datetime.now().astimezone())
+        return keep(*args)
+
+    def written() -> datetime:
+        return datetime.fromisoformat(
+            read_yaml(place)["chain_verdict"]["written_at"]
+        )
+
+    monkeypatch.setattr(api, "current_chain_verdict", recorded)
+
+    # 結果を書き換える場面 (結論の決め方の出し直し) でも, 決め始める前
+    concluded = client.post(
+        f"/api/results/{place.name}/conclude", json={"rules": {}}
+    )
+    assert concluded.status_code == 200, concluded.text
+    assert entered and written() <= entered[-1]
+
+    # 鍵の外で決めた判定がコピーと違い, 鍵の中で読み直した中身も違えば,
+    # 読み直した中身で決め直し, その決め直しを始める前の時刻にする
+    # (鍵を待つ間に名前を付けたことにする)
+    current = {**read_yaml(place), "chain_verdict": STALE}
+    write_yaml(place, {**current, "title": "名前"})
+    entered.clear()
+    assert api.keep_chain_verdict(place, store, current) is True
+    assert len(entered) == 2
+    assert entered[0] < written() <= entered[1]
+    assert without_copy(read_yaml(place)) == {
+        **without_copy(current), "title": "名前"
+    }
+
+
+def test_evaluation_time_skips(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    元の実験の評価のファイルの時刻から, 名前が . で始まるファイル,
+    ディレクトリ, リンクを除き, evaluations/ が無いかリンクなら比べない
+    ことを確かめる関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        一時ディレクトリ
+    monkeypatch: pytest.MonkeyPatch
+        関数の差し替え
+
+    Returns
+    ----------
+    None
+    """
+    run = tmp_path / "run"
+    monkeypatch.setattr(result_verdicts, "traced_run", lambda *_: run)
+    meta: dict[str, Any] = {}
+
+    # evaluations/ が無ければ比べない
+    run.mkdir()
+    assert result_verdicts.evaluation_time(meta, None) is None
+    folder = run / "evaluations"
+    folder.mkdir()
+    assert result_verdicts.evaluation_time(meta, None) is None
+
+    # 比べるのは普通の .json だけ (他は更新時刻が新しくても見ない)
+    plain = folder / "trivial_test.json"
+    plain.write_text("{}", "utf-8")
+    os.utime(plain, (1000, 1000))
+    other = folder / "notes.txt"
+    other.write_text("", "utf-8")
+    hidden = folder / ".trivial_test.json"
+    hidden.write_text("{}", "utf-8")
+    inner = folder / "inner.json"
+    inner.mkdir()
+    target = tmp_path / "elsewhere.json"
+    target.write_text("{}", "utf-8")
+    link = folder / "link.json"
+    link.symlink_to(target)
+    for path in (other, hidden, inner, target):
+        os.utime(path, (5000, 5000))
+    os.utime(link, (5000, 5000), follow_symlinks=False)
+    assert result_verdicts.evaluation_time(meta, None) == 1000
+
+    # 普通の .json がリンクを指されていても, そのファイル自身の時刻
+    os.utime(plain, (2000, 2000))
+    assert result_verdicts.evaluation_time(meta, None) == 2000
+
+    # evaluations/ 自体がリンクなら比べない
+    shutil.move(str(folder), str(tmp_path / "real"))
+    folder.symlink_to(tmp_path / "real")
+    assert result_verdicts.evaluation_time(meta, None) is None
+
+    # 元の実験をたどれなければ比べない
+    monkeypatch.setattr(result_verdicts, "traced_run", lambda *_: None)
+    assert result_verdicts.evaluation_time(meta, None) is None

@@ -1645,7 +1645,9 @@ def test_chain_answer_check(
     # 決め直した後のコピーも, 数え直した判定 (書いた時刻も新しくする)
     redecided = saved_verdict(tmp_path, view["id"])
     assert redecided["reason"] == again.json()["brief"]["reason"]
-    assert redecided["written_at"] > written
+    assert datetime.fromisoformat(
+        redecided["written_at"]
+    ) > datetime.fromisoformat(written)
     # コピーの無い前の結果は, 読むとコピーが入る. 結論の決め方を出し直した
     # ときもコピーを書く
     place = tmp_path / "home" / "results" / view["id"]

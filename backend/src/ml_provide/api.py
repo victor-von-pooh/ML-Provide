@@ -2979,8 +2979,9 @@ def with_chain_verdict(
     """
     段をつないだ結果の中身に, 結論の判定のコピー (chain_verdict) を入れる関数
 
-    結果を書き換える場面で使うので, 判定が前と同じでも書いた時刻
-    (written_at) を今の時刻にする
+    結果を書き換える場面で使うので, 判定が前と同じでも確かめた時刻
+    (written_at) を新しくする. 時刻は判定を決め始める前の時刻 (決める間に
+    元の実験の評価が書き換わっても, 新しい評価で確かめたことにしないため)
 
     Parameters
     ----------
@@ -2998,16 +2999,37 @@ def with_chain_verdict(
     """
     if not isinstance(meta.get("chain"), dict):
         return meta
-    meta = replaced_verdict(meta, current_chain_verdict(meta, store))
+    started = checked_time()
+    meta = replaced_verdict(
+        meta, current_chain_verdict(meta, store), started
+    )
 
     return meta
 
 
+def checked_time() -> str:
+    """
+    判定を決め始める前の時刻を, written_at の形で返す関数
+
+    Parameters
+    ----------
+    None
+
+    Returns
+    ----------
+    text: str
+        時刻帯の付いた ISO 8601 の文字列 (created_at と同じ形)
+    """
+    text = datetime.datetime.now().astimezone().isoformat()
+
+    return text
+
+
 def replaced_verdict(
-    meta: dict[str, Any], found: Optional[dict[str, Any]]
+    meta: dict[str, Any], found: Optional[dict[str, Any]], started: str
 ) -> dict[str, Any]:
     """
-    中身の chain_verdict だけを, 今の時刻を添えたコピーに入れ替える関数
+    中身の chain_verdict だけを, 確かめた時刻を添えたコピーに入れ替える関数
 
     Parameters
     ----------
@@ -3015,6 +3037,8 @@ def replaced_verdict(
         result.yaml の中身
     found: Optional[dict[str, Any]]
         書いた時刻を除いたコピー (None なら chain_verdict を消す)
+    started: str
+        判定を決め始める前の時刻 (checked_time. written_at に入れる)
 
     Returns
     ----------
@@ -3025,10 +3049,7 @@ def replaced_verdict(
     # ファイルの時刻と比べる)
     if found is None:
         return {k: v for k, v in meta.items() if k != "chain_verdict"}
-    stamped = {
-        **found,
-        "written_at": datetime.datetime.now().astimezone().isoformat(),
-    }
+    stamped = {**found, "written_at": started}
     if "chain_verdict" in meta:
         return {
             k: stamped if k == "chain_verdict" else v
@@ -3093,7 +3114,6 @@ def writing(place: Path) -> Iterator[None]:
 def keep_chain_verdict(
     place: Path, store: Optional[Store] = None,
     meta: Optional[dict[str, Any]] = None,
-    origins: Optional[dict[str, tuple[dict[str, Any], Optional[str]]]] = None,
     decisions: Optional[dict[str, Optional[dict[str, Any]]]] = None
 ) -> bool:
     """
@@ -3102,7 +3122,8 @@ def keep_chain_verdict(
     古いのは, 今の判定と違うときと, 判定が同じでも元の実験の評価のファイル
     が書いた時刻より新しいとき (stale_copy). 判定はまず鍵の外で決め (画面
     を待たせないため), 古いときだけ鍵の中で result.yaml を読み直して書く.
-    推論が書いている途中の結果は飛ばす
+    推論が書いている途中の結果は飛ばす. 元の実験の判定は, 決め始めた後に
+    毎回読む (前に読んだ判定を使うと, 確かめた時刻より古い評価になるため)
 
     Parameters
     ----------
@@ -3112,8 +3133,6 @@ def keep_chain_verdict(
         登録の保存場所 (元の実験と推論パッケージの決め方をたどる)
     meta: Optional[dict[str, Any]] = None
         読んだ result.yaml の中身 (省くと読む)
-    origins: Optional[dict[str, tuple[dict[str, Any], Optional[str]]]] = None
-        実験の場所ごとの判定と識別子 (current_chain_verdict)
     decisions: Optional[dict[str, Optional[dict[str, Any]]]] = None
         推論パッケージごとの決め方 (current_chain_verdict)
 
@@ -3128,7 +3147,10 @@ def keep_chain_verdict(
         meta = read_meta(place)
     if not is_chain(meta):
         return False
-    found = current_chain_verdict(meta, store, origins, decisions)
+    # (確かめた時刻は決め始める前の時刻. 鍵を待つ間に元の実験の評価が
+    # 書き換わっても, 古い評価で決めた判定に新しい時刻を付けないため)
+    started = checked_time()
+    found = current_chain_verdict(meta, store, None, decisions)
     if not stale_copy(meta, store, found):
         return False
     with RESULT_LOCK:
@@ -3137,11 +3159,13 @@ def keep_chain_verdict(
             return False
         now = read_meta(place)
         if now != meta:
-            # 鍵を待つ間に他の書き換えがあれば, その中身で決め直す
-            found = current_chain_verdict(now, store, origins, decisions)
+            # 鍵を待つ間に他の書き換えがあれば, その中身で決め直す (元の
+            # 実験の判定は読み直す)
+            started = checked_time()
+            found = current_chain_verdict(now, store, None, decisions)
             if not stale_copy(now, store, found):
                 return False
-        write_meta(place, replaced_verdict(now, found))
+        write_meta(place, replaced_verdict(now, found, started))
 
     return True
 
@@ -3179,7 +3203,7 @@ def stale_copy(
     newest = evaluation_time(meta, store)
     if newest is None:
         return False
-    # (時刻の無いか読めないコピーは, 確かめた時刻が分からないので書き直す)
+    # (時刻が無いか読めないコピーは, 確かめた時刻が分からないので書き直す)
     try:
         written = datetime.datetime.fromisoformat(str(stored["written_at"]))
     except (KeyError, ValueError):
@@ -3193,7 +3217,6 @@ def stale_copy(
 
 def keep_on_read(
     place: Path, store: Optional[Store], meta: dict[str, Any],
-    origins: Optional[dict[str, tuple[dict[str, Any], Optional[str]]]] = None,
     decisions: Optional[dict[str, Optional[dict[str, Any]]]] = None
 ) -> None:
     """
@@ -3207,8 +3230,6 @@ def keep_on_read(
         登録の保存場所
     meta: dict[str, Any]
         読んだ result.yaml の中身
-    origins: Optional[dict[str, tuple[dict[str, Any], Optional[str]]]] = None
-        実験の場所ごとの判定と識別子 (current_chain_verdict)
     decisions: Optional[dict[str, Optional[dict[str, Any]]]] = None
         推論パッケージごとの決め方 (current_chain_verdict)
 
@@ -3220,7 +3241,7 @@ def keep_on_read(
     if not is_chain(meta):
         return
     try:
-        keep_chain_verdict(place, store, meta, origins, decisions)
+        keep_chain_verdict(place, store, meta, decisions)
     except Exception as error:
         LOGGER.warning(
             "結果 %s の判定のコピーを書き直せません: %s", place.name,
@@ -3244,14 +3265,13 @@ def keep_chain_verdicts(store: Store) -> int:
     written: int
         書き直した結果の数
     """
-    origins: dict[str, tuple[dict[str, Any], Optional[str]]] = {}
     decisions: dict[str, Optional[dict[str, Any]]] = {}
     written = 0
     for result_id in store.result_ids():
         try:
             written += keep_chain_verdict(
                 store.results_dir / result_id, store,
-                origins=origins, decisions=decisions,
+                decisions=decisions,
             )
         except Exception as error:
             LOGGER.warning(
@@ -3890,9 +3910,7 @@ def list_results(
             **hint_fields(hints.get(result_id)),
         })
         # 段をつないだ結果の判定のコピーを, 今の判定に保つ
-        keep_on_read(
-            store.results_dir / result_id, store, meta, origins, decisions
-        )
+        keep_on_read(store.results_dir / result_id, store, meta, decisions)
 
     return results
 
