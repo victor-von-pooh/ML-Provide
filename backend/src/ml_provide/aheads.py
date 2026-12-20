@@ -12,6 +12,7 @@ from ml_provide.checks import (
     learned_rows,
     result_check,
 )
+from ml_provide.metric_table import CLASS_METRIC
 from ml_provide.rivals import current_values
 
 # 先の日の答え合わせ (設計の「16. 先の日の答え合わせ」). 各行の答えを,
@@ -681,7 +682,7 @@ def action_accuracy(outcomes: dict[str, int]) -> Optional[dict[str, Any]]:
     needed = outcomes["hit"] + outcomes["miss"]
     spared = outcomes["false_alarm"] + outcomes["pass"]
     check = {
-        "metric": "accuracy",
+        "metric": CLASS_METRIC,
         "value": (outcomes["hit"] + outcomes["pass"]) / rows,
         "baseline": max(needed, spared) / rows,
         "baseline_label": None,

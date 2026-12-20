@@ -2013,7 +2013,7 @@ def test_trimmed_points_keeps_key_points() -> None:
     ----------
     None
     """
-    learned = UNCHECKED_LEARNED.format(measure="MAE", direction="小さく")
+    learned = UNCHECKED_LEARNED.format(measure="MAE ", direction="小さく")
     points = [
         "推論した全体では、40 日の値を予測した (平均 16.2)。",
         "答え合わせできた日が 7 日と少ないので、まだ判断できません。",
