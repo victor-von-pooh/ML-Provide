@@ -32,6 +32,7 @@ from ml_quest.verdict_files import (
     verdict_file_paths,
 )
 
+from ml_provide.metric_table import AMOUNT_METRIC, CLASS_METRIC, metric_name
 from ml_provide.problem_files import SHAPE_ERRORS, linked_problem
 from ml_provide.result_verdicts import traced_run
 from ml_provide.store import Store
@@ -78,10 +79,6 @@ CURRENT_QUESTION = "action.current"
 # スクリプトの acted と同じ)
 ACTED_YES = ("yes", "y", "true", "1", "はい", "済")
 ACTED_NO = ("no", "n", "false", "0", "いいえ", "未")
-
-# 正解と比べる指標 (量は MAE, 分類は accuracy. 結果の check と同じ)
-AMOUNT_METRIC = ("mae", "MAE")
-CLASS_METRIC = ("accuracy", "accuracy")
 
 
 def label_text(value: Any) -> str:
@@ -348,12 +345,11 @@ def table_answers(
             name = f"常に「{answer}」を返すモデル"
         exact[name.strip()] = answer
 
-    # 選んだ指標の, その列の行
+    # 選んだ指標の, その列の行 (指標のキーは雛形が評価の表に書くキー)
     names = [
         str(row.get("trivial_name") or "").strip() for row in rows
         if row.get("column") == column and row.get("metric") in (
-            AMOUNT_METRIC[0] if amount else CLASS_METRIC[0],
-            "rmse" if amount else CLASS_METRIC[0],
+            (AMOUNT_METRIC, "rmse") if amount else (CLASS_METRIC,)
         ) and row.get("diff_mean") is not None
     ]
     if not names:
@@ -801,8 +797,9 @@ def amount_entries(
             return
         diff = mine - theirs
         entries.append(MetricRow(
-            column=column, metric=AMOUNT_METRIC[0],
-            metric_name=AMOUNT_METRIC[1], value=float(mine.mean()),
+            column=column, metric=AMOUNT_METRIC,
+            metric_name=metric_name(AMOUNT_METRIC),
+            value=float(mine.mean()),
             trivial_name=name, trivial_value=float(theirs.mean()),
             rows=int(len(diff)), diff_mean=float(diff.mean()),
             diff_sd=float(diff.std()) if len(diff) > 1 else 0.0,
@@ -883,8 +880,8 @@ def class_entries(
         if answer is None:
             continue
         entries.append(MetricRow(
-            column=column, metric=CLASS_METRIC[0],
-            metric_name=CLASS_METRIC[1], value=hits,
+            column=column, metric=CLASS_METRIC,
+            metric_name=metric_name(CLASS_METRIC), value=hits,
             trivial_name=str(item.get("name")),
             trivial_value=float((truth == label_text(answer)).mean()),
             rows=int(len(truth)), diff_mean=None, diff_sd=None,
@@ -894,8 +891,8 @@ def class_entries(
         mask = aligned.notna()
         if mask.any():
             entries.append(MetricRow(
-                column=column, metric=CLASS_METRIC[0],
-                metric_name=CLASS_METRIC[1],
+                column=column, metric=CLASS_METRIC,
+                metric_name=metric_name(CLASS_METRIC),
                 value=float((truth[mask] == guess[mask]).mean()),
                 trivial_name=str(
                     rivals.get("current_name") or DEFAULT_CURRENT

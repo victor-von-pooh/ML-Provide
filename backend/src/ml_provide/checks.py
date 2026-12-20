@@ -6,6 +6,7 @@ import pandas as pd
 from ml_inference.decision import quantity_cost
 from ml_quest.verdict import judge_decision_row
 
+from ml_provide.metric_table import AMOUNT_METRIC, CLASS_METRIC
 from ml_provide.rivals import (
     amount_entries,
     chosen_amount,
@@ -205,7 +206,7 @@ def class_check(
     if rivals is None:
         common = truth.value_counts()
         legacy = {
-            "metric": "accuracy",
+            "metric": CLASS_METRIC,
             "value": float((truth == guess).mean()),
             "baseline": float(common.iloc[0] / len(truth)),
             "baseline_label": str(common.index[0]),
@@ -224,7 +225,7 @@ def class_check(
         if item.get("name") == chosen.trivial_name
     ), None)
     check = {
-        "metric": "accuracy",
+        "metric": CLASS_METRIC,
         "value": chosen.value,
         "baseline": chosen.trivial_value,
         "baseline_name": chosen.trivial_name,
@@ -272,7 +273,7 @@ def amount_check(
     """
     if rivals is None:
         legacy = {
-            "metric": "mae",
+            "metric": AMOUNT_METRIC,
             "value": float((truth - guess).abs().mean()),
             "baseline": float((truth - truth.mean()).abs().mean()),
             "baseline_label": None,
@@ -286,7 +287,7 @@ def amount_check(
         return None
     current_name = spec.get("current_name")
     check = {
-        "metric": "mae",
+        "metric": AMOUNT_METRIC,
         "value": chosen.value,
         "baseline": chosen.trivial_value,
         "baseline_name": chosen.trivial_name,

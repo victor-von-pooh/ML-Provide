@@ -1,0 +1,159 @@
+"""
+指標の表 (ML-Quest の METRICS) から, 結論の文に出す指標の名前と向きを引く
+
+問題の設定と学習・評価の段階と同じ表を読み, 同じ指標を段階をまたいで同じ
+名前と向きで読めるようにする (docs/DESIGN.md の「指標の名前と向き」)
+"""
+
+from functools import cache
+from typing import Any, Literal, Optional
+
+import ml_quest
+
+# 指標の向き (大きいほど良いか小さいほど良いか)
+Better = Literal["higher", "lower"]
+
+# 推論の結果を正解と比べるときに数える指標 (量は MAE, 分類は accuracy.
+# 数え方はこのリポジトリが決めるのでキーはここに置き, 名前と向きは表から引く)
+AMOUNT_METRIC = "mae"
+CLASS_METRIC = "accuracy"
+
+
+def table_key(metric: str) -> str:
+    """
+    指標の名前から, 分割の前置きを除き, 別名を読み替えた表の値を返す関数
+
+    Parameters
+    ----------
+    metric: str
+        指標の名前 (valid/mae のように分割が付けば最後の / の後で引く)
+
+    Returns
+    ----------
+    key: str
+        表の値 (METRIC_ALIASES の別名は読み替えた先)
+    """
+    plain = metric.rsplit("/", 1)[-1]
+    key = str(ml_quest.METRIC_ALIASES.get(plain, plain))
+
+    return key
+
+
+@cache
+def table_directions() -> dict[str, Better]:
+    """
+    指標の表の値から, 向きへの辞書を返す関数
+
+    同じ値の行で向きが食い違う値と, 向きの無い other は除く (表から
+    1 つに決まらない向きで判定しないため). 表は動いている間に変わらない
+    ので 1 回だけ作る (呼ぶ側は返した辞書を書き換えない)
+
+    Parameters
+    ----------
+    None
+
+    Returns
+    ----------
+    directions: dict[str, Better]
+        METRICS の値から, higher か lower への辞書
+    """
+    found: dict[str, set[Any]] = {}
+    for item in ml_quest.METRICS:
+        found.setdefault(item["value"], set()).add(item.get("better"))
+    directions: dict[str, Better] = {}
+    for value, betters in found.items():
+        if betters == {"higher"}:
+            directions[value] = "higher"
+        elif betters == {"lower"}:
+            directions[value] = "lower"
+
+    return directions
+
+
+def metric_name(metric: str) -> str:
+    """
+    結論の文に出す指標の名前を, 指標の表から引く関数
+
+    Parameters
+    ----------
+    metric: str
+        指標の名前 (別名と分割の前置きは読み替えてから引く)
+
+    Returns
+    ----------
+    name: str
+        METRIC_NAMES の名前. 表に無ければ元の名前のまま
+    """
+    name = str(ml_quest.METRIC_NAMES.get(table_key(metric), metric))
+
+    return name
+
+
+def metric_better(metric: str) -> Optional[Better]:
+    """
+    指標の向きを, 指標の表から引く関数
+
+    Parameters
+    ----------
+    metric: str
+        指標の名前 (別名と分割の前置きは読み替えてから引く)
+
+    Returns
+    ----------
+    better: Optional[Better]
+        表の向き. 表に無いか向きが 1 つに決まらなければ None
+    """
+    better = table_directions().get(table_key(metric))
+
+    return better
+
+
+def beats(metric: str, value: float, base: float) -> bool:
+    """
+    指標の値が比べる値を表の向きで上回るかを返す関数
+
+    Parameters
+    ----------
+    metric: str
+        指標の名前 (表に向きのある指標)
+    value: float
+        モデルの値
+    base: float
+        比べる値 (相手の値やでたらめに選んだ場合の値)
+
+    Returns
+    ----------
+    beaten: bool
+        表の向きで上回れば True. 同じ値は False
+
+    Raises
+    ----------
+    ValueError
+        表に向きの無い指標のとき (比べる指標を誤って渡した作りの誤り)
+    """
+    better = metric_better(metric)
+    if better is None:
+        raise ValueError(f"指標の表に {metric} の向きがありません")
+    beaten = value > base if better == "higher" else value < base
+
+    return beaten
+
+
+def inflated_word(metric: str) -> str:
+    """
+    学習に使った件が混ざったときに, 指標の値がどちらにずれるかの語を返す
+    関数 (良く見える向き. 表の向きから決める)
+
+    Parameters
+    ----------
+    metric: str
+        指標の名前 (表に向きのある指標)
+
+    Returns
+    ----------
+    word: str
+        大きいほど良い指標は「高く」, 小さいほど良い指標は「小さく」
+    """
+    word = "高く" if beats(metric, 1.0, 0.0) else "小さく"
+
+    return word
