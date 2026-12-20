@@ -14,7 +14,7 @@ from fastapi.routing import APIRoute
 from fastapi.staticfiles import StaticFiles
 
 from ml_provide import finder
-from ml_provide.api import router
+from ml_provide.api import router, start_chain_verdicts
 from ml_provide.chains import router as chain_router
 from ml_provide.datasets import router as dataset_router
 from ml_provide.demands import router as demand_router
@@ -369,7 +369,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 def create_api(
     data_dir: Optional[Path] = None, *, problems_dir: Optional[Path] = None,
     procedures: Optional[list[str]] = None,
-    units: Optional[list[str]] = None
+    units: Optional[list[str]] = None, keep_verdicts: bool = True
 ) -> FastAPI:
     """
     確認と画面の配信を持たない, API だけのアプリを組み立てる関数
@@ -390,11 +390,15 @@ def create_api(
     units: Optional[list[str]] = None
         自作の部品を宣言するモジュール, None の場合は環境変数
         ML_PROVIDE_UNITS (起動の設定で明示したものだけを読む)
+    keep_verdicts: bool = True
+        段をつないだ結果の判定のコピーを, 裏で今の判定に保ち始めるか
+        (仕様の書き出しでは保存場所を読まないので偽)
 
     Returns
     ----------
     app: FastAPI
-        頭なしのパスを持つアプリ (仕様の画面は閉じる)
+        頭なしのパスを持つアプリ (仕様の画面は閉じる). 裏の処理のスレッドは
+        state.chain_verdicts (始めなければ None)
 
     Raises
     ----------
@@ -431,6 +435,13 @@ def create_api(
     # ミドルウェアを置くので最後に呼ぶ)
     install_unexpected(app)
 
+    # 段をつないだ結果の判定のコピーを, 今の決め方で決め直して保つ (裏で
+    # 行い, 起動を待たせない. ML-Studio に mount したときは lifespan が
+    # 走らないので, 組み立てたときに始める)
+    app.state.chain_verdicts = (
+        start_chain_verdicts(app.state.store) if keep_verdicts else None
+    )
+
     return app
 
 
@@ -451,7 +462,9 @@ def build_openapi() -> dict[str, Any]:
     schema: dict[str, Any]
         OpenAPI の仕様
     """
-    schema = create_api(procedures=[], units=[]).openapi()
+    schema = create_api(
+        procedures=[], units=[], keep_verdicts=False
+    ).openapi()
     schema["paths"] = {
         API_PREFIX + path: item for path, item in schema["paths"].items()
     }

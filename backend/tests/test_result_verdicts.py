@@ -903,7 +903,8 @@ def test_chain_verdict_traces_made(
         verdict, level = brief["verdict"], brief["level"]
         if expected is not None:
             assert verdict == expected
-        stored = api.with_chain_verdict(meta, store)["chain_verdict"]
+        # (書いた時刻を除いた今の判定)
+        stored = api.current_chain_verdict(meta, store)
         assert stored == {
             "level": level, "verdict": verdict,
             "label": REASON_HEADS.get(level, LEVEL_BADGES[level]),

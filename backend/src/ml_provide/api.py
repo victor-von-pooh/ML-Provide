@@ -1,11 +1,15 @@
+import contextlib
 import copy
+import datetime
 import json
 import logging
 import math
 import os
 import shutil
 import threading
+import time
 import uuid
+from collections.abc import Iterator
 from itertools import islice
 from pathlib import Path
 from typing import Any, Literal, Optional, Union
@@ -120,6 +124,9 @@ PREDICT_LOCK = threading.Lock()
 
 # 結果の書き換えを 1 つずつにする鍵
 RESULT_LOCK = threading.Lock()
+
+# 推論が書いている途中の結果のディレクトリ (判定のコピーを書き直さない)
+WRITING: set[Path] = set()
 
 # 見本を作って登録する処理を 1 つずつにする鍵
 SAMPLES_LOCK = threading.Lock()
@@ -2103,20 +2110,22 @@ def save_result(
     # の評価は件数だけの結論に無い中身)
     # (出し直しは書いた result.yaml を読んで渡す. 予測の表を読む列の型
     # column_types は write_result が書くときに決めるため)
-    try:
-        ml_inference.write_result(result, place)
-        kept = meta.get("output_form") in KEPT_CONCLUSIONS or (
-            meta.get("kind") in KEPT_KINDS
-        )
-        if not kept:
-            with RESULT_LOCK:
-                conclude_into(
-                    place, read_meta(place), meta.get("rules") or {},
-                    get_store(request),
-                )
-    except Exception as error:
-        shutil.rmtree(place, ignore_errors=True)
-        raise user_error(error) from error
+    # (書いている間は, 判定のコピーの書き直しから外す)
+    with writing(place):
+        try:
+            ml_inference.write_result(result, place)
+            kept = meta.get("output_form") in KEPT_CONCLUSIONS or (
+                meta.get("kind") in KEPT_KINDS
+            )
+            if not kept:
+                with RESULT_LOCK:
+                    conclude_into(
+                        place, read_meta(place), meta.get("rules") or {},
+                        get_store(request),
+                    )
+        except Exception as error:
+            shutil.rmtree(place, ignore_errors=True)
+            raise user_error(error) from error
     view = result_view(result_id, place, store=get_store(request))
 
     return view
@@ -2914,15 +2923,60 @@ def with_tally(meta: dict[str, Any], frame: pd.DataFrame) -> dict[str, Any]:
     return meta
 
 
+def current_chain_verdict(
+    meta: dict[str, Any], store: Optional[Store] = None,
+    origins: Optional[dict[str, tuple[dict[str, Any], Optional[str]]]] = None,
+    decisions: Optional[dict[str, Optional[dict[str, Any]]]] = None
+) -> Optional[dict[str, Any]]:
+    """
+    段をつないだ結果の結論の判定を, 今の決め方で決めてコピーの形で返す関数
+
+    元の実験は, 結果の画面と同じく登録 (copied_from, made_from) からも
+    たどる (学習の結果から作った推論パッケージなどで, 画面と食い違わない
+    ため)
+
+    Parameters
+    ----------
+    meta: dict[str, Any]
+        result.yaml の中身 (予測の表 frame を持っていてもよい)
+    store: Optional[Store] = None
+        登録の保存場所 (省くと, 推論したときの推論パッケージの場所だけで
+        たどる)
+    origins: Optional[dict[str, tuple[dict[str, Any], Optional[str]]]] = None
+        実験の場所ごとの判定と識別子 (result_origin. 一覧で同じ実験を何度も
+        読まないため)
+    decisions: Optional[dict[str, Optional[dict[str, Any]]]] = None
+        推論パッケージごとの決め方 (with_bundle_decision. 一覧で同じ推論
+        パッケージを何度も読まないため)
+
+    Returns
+    ----------
+    found: Optional[dict[str, Any]]
+        書いた時刻 (written_at) を除いたコピー. 段をつないだ結果でないか,
+        要約を決められなければ None
+    """
+    if not isinstance(meta.get("chain"), dict):
+        return None
+    plain = {
+        key: value for key, value in meta.items()
+        if key not in ("frame", "chain_verdict")
+    }
+    verdict, _ = result_origin(plain, store, origins)
+    found = chain_verdict(
+        with_bundle_decision(plain, store, decisions), verdict
+    )
+
+    return found
+
+
 def with_chain_verdict(
     meta: dict[str, Any], store: Optional[Store] = None
 ) -> dict[str, Any]:
     """
     段をつないだ結果の中身に, 結論の判定のコピー (chain_verdict) を入れる関数
 
-    元の実験は, 結果の画面と同じく登録 (copied_from, made_from) からも
-    たどる (学習の結果から作った推論パッケージなどで, 画面と食い違わない
-    ため)
+    結果を書き換える場面で使うので, 判定が前と同じでも書いた時刻
+    (written_at) を今の時刻にする
 
     Parameters
     ----------
@@ -2940,17 +2994,247 @@ def with_chain_verdict(
     """
     if not isinstance(meta.get("chain"), dict):
         return meta
-    plain = {
-        key: value for key, value in meta.items()
-        if key not in ("frame", "chain_verdict")
-    }
-    verdict, _ = result_origin(plain, store)
-    found = chain_verdict(with_bundle_decision(plain, store), verdict)
-    meta = {k: v for k, v in meta.items() if k != "chain_verdict"}
-    if found is not None:
-        meta["chain_verdict"] = found
+    meta = replaced_verdict(meta, current_chain_verdict(meta, store))
 
     return meta
+
+
+def replaced_verdict(
+    meta: dict[str, Any], found: Optional[dict[str, Any]]
+) -> dict[str, Any]:
+    """
+    中身の chain_verdict だけを, 今の時刻を添えたコピーに入れ替える関数
+
+    Parameters
+    ----------
+    meta: dict[str, Any]
+        result.yaml の中身
+    found: Optional[dict[str, Any]]
+        書いた時刻を除いたコピー (None なら chain_verdict を消す)
+
+    Returns
+    ----------
+    meta: dict[str, Any]
+        chain_verdict だけを入れ替えた中身 (他の値と並びはそのまま)
+    """
+    # (時刻は created_at と同じ形. 学習・評価の段階が元の実験の評価の
+    # ファイルの時刻と比べる)
+    if found is None:
+        return {k: v for k, v in meta.items() if k != "chain_verdict"}
+    stamped = {
+        **found,
+        "written_at": datetime.datetime.now().astimezone().isoformat(),
+    }
+    if "chain_verdict" in meta:
+        return {
+            k: stamped if k == "chain_verdict" else v
+            for k, v in meta.items()
+        }
+    meta = {**meta, "chain_verdict": stamped}
+
+    return meta
+
+
+def same_verdict(stored: Any, found: Optional[dict[str, Any]]) -> bool:
+    """
+    result.yaml のコピーが, 今の判定と同じかを返す関数
+
+    Parameters
+    ----------
+    stored: Any
+        result.yaml の chain_verdict (無ければ None)
+    found: Optional[dict[str, Any]]
+        今の判定のコピー (current_chain_verdict)
+
+    Returns
+    ----------
+    same: bool
+        書いた時刻 (written_at) を除いて同じか. どちらも無ければ真
+    """
+    if found is None or not isinstance(stored, dict):
+        return found is None and stored is None
+    same = {
+        k: v for k, v in stored.items() if k != "written_at"
+    } == found
+
+    return same
+
+
+@contextlib.contextmanager
+def writing(place: Path) -> Iterator[None]:
+    """
+    推論が結果を書いている間, コピーの書き直しから外す印を付ける関数
+
+    印を付けるときは結果の書き換えの鍵を取るので, 書き直しの途中なら
+    終わるまで待つ
+
+    Parameters
+    ----------
+    place: Path
+        書いている結果のディレクトリ
+
+    Returns
+    ----------
+    iterator: Iterator[None]
+        書いている間
+    """
+    with RESULT_LOCK:
+        WRITING.add(place)
+    try:
+        yield
+    finally:
+        WRITING.discard(place)
+
+
+def keep_chain_verdict(
+    place: Path, store: Optional[Store] = None,
+    meta: Optional[dict[str, Any]] = None,
+    origins: Optional[dict[str, tuple[dict[str, Any], Optional[str]]]] = None,
+    decisions: Optional[dict[str, Optional[dict[str, Any]]]] = None
+) -> bool:
+    """
+    段をつないだ結果のコピーが今の判定と違えば, chain_verdict だけを書き直す
+    関数
+
+    判定はまず鍵の外で決め (画面を待たせないため), 違うときだけ鍵の中で
+    result.yaml を読み直して書く. 推論が書いている途中の結果は飛ばす
+
+    Parameters
+    ----------
+    place: Path
+        結果のディレクトリ
+    store: Optional[Store] = None
+        登録の保存場所 (元の実験と推論パッケージの決め方をたどる)
+    meta: Optional[dict[str, Any]] = None
+        読んだ result.yaml の中身 (省くと読む)
+    origins: Optional[dict[str, tuple[dict[str, Any], Optional[str]]]] = None
+        実験の場所ごとの判定と識別子 (current_chain_verdict)
+    decisions: Optional[dict[str, Optional[dict[str, Any]]]] = None
+        推論パッケージごとの決め方 (current_chain_verdict)
+
+    Returns
+    ----------
+    written: bool
+        書き直したか
+    """
+    if place in WRITING:
+        return False
+    if meta is None:
+        meta = read_meta(place)
+    if not is_chain(meta):
+        return False
+    found = current_chain_verdict(meta, store, origins, decisions)
+    if same_verdict(meta.get("chain_verdict"), found):
+        return False
+    with RESULT_LOCK:
+        # (鍵を待つ間に推論が書き始めたか, 結果を消されたなら書かない)
+        if place in WRITING or not (place / "result.yaml").is_file():
+            return False
+        now = read_meta(place)
+        if now != meta:
+            # 鍵を待つ間に他の書き換えがあれば, その中身で決め直す
+            found = current_chain_verdict(now, store, origins, decisions)
+            if same_verdict(now.get("chain_verdict"), found):
+                return False
+        write_meta(place, replaced_verdict(now, found))
+
+    return True
+
+
+def keep_on_read(
+    place: Path, store: Optional[Store], meta: dict[str, Any],
+    origins: Optional[dict[str, tuple[dict[str, Any], Optional[str]]]] = None,
+    decisions: Optional[dict[str, Optional[dict[str, Any]]]] = None
+) -> None:
+    """
+    結果を読んだときに, コピーを今の判定に保つ関数 (失敗しても止めない)
+
+    Parameters
+    ----------
+    place: Path
+        結果のディレクトリ
+    store: Optional[Store]
+        登録の保存場所
+    meta: dict[str, Any]
+        読んだ result.yaml の中身
+    origins: Optional[dict[str, tuple[dict[str, Any], Optional[str]]]] = None
+        実験の場所ごとの判定と識別子 (current_chain_verdict)
+    decisions: Optional[dict[str, Optional[dict[str, Any]]]] = None
+        推論パッケージごとの決め方 (current_chain_verdict)
+
+    Returns
+    ----------
+    None
+    """
+    # 画面の応答はコピーを読まないので, 書けなくても今までどおり返す
+    if not is_chain(meta):
+        return
+    try:
+        keep_chain_verdict(place, store, meta, origins, decisions)
+    except Exception as error:
+        LOGGER.warning(
+            "結果 %s の判定のコピーを書き直せません: %s", place.name,
+            type(error).__name__,
+        )
+
+
+def keep_chain_verdicts(store: Store) -> int:
+    """
+    全ての段をつないだ結果のコピーを, 今の判定に保つ関数
+
+    起動の後に裏で呼ぶ. 決め直しに失敗した結果はログに残して飛ばす
+
+    Parameters
+    ----------
+    store: Store
+        保存場所
+
+    Returns
+    ----------
+    written: int
+        書き直した結果の数
+    """
+    origins: dict[str, tuple[dict[str, Any], Optional[str]]] = {}
+    decisions: dict[str, Optional[dict[str, Any]]] = {}
+    written = 0
+    for result_id in store.result_ids():
+        try:
+            written += keep_chain_verdict(
+                store.results_dir / result_id, store,
+                origins=origins, decisions=decisions,
+            )
+        except Exception as error:
+            LOGGER.warning(
+                "結果 %s の判定を決め直せません: %s", result_id,
+                type(error).__name__,
+            )
+        # 結果ごとに他のスレッドへ譲る (画面の応答を待たせないため)
+        time.sleep(0)
+
+    return written
+
+
+def start_chain_verdicts(store: Store) -> threading.Thread:
+    """
+    段をつないだ結果のコピーを今の判定に保つ処理を, 裏で始める関数
+
+    Parameters
+    ----------
+    store: Store
+        保存場所
+
+    Returns
+    ----------
+    thread: threading.Thread
+        始めたスレッド (起動を待たせないため, 終わりを待たないデーモン)
+    """
+    thread = threading.Thread(
+        target=keep_chain_verdicts, args=(store,),
+        name="chain-verdicts", daemon=True,
+    )
+    thread.start()
+
+    return thread
 
 
 def same_row_check(meta: dict[str, Any]) -> bool:
@@ -3555,6 +3839,10 @@ def list_results(
             "title": meta.get("title") or None,
             **hint_fields(hints.get(result_id)),
         })
+        # 段をつないだ結果の判定のコピーを, 今の判定に保つ
+        keep_on_read(
+            store.results_dir / result_id, store, meta, origins, decisions
+        )
 
     return results
 
@@ -4042,6 +4330,8 @@ def get_result(request: Request, result_id: str) -> dict[str, Any]:
     store = get_store(request)
     place, meta = find_result_meta(request, result_id)
     view = result_view(result_id, place, meta, store)
+    # 段をつないだ結果の判定のコピーを, 今の判定に保つ
+    keep_on_read(place, store, meta)
     if not meta.get("title"):
         # 前の結果との違いは段をつないだ結果だけなので, 他の結果は自分の
         # 記録だけで案を作る (全ての結果を読まないため)
