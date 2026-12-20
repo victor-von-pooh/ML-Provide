@@ -360,9 +360,9 @@ ML-Studio の `project` は問題の識別子. このアプリでは, ML-Pathfin
 
 ### 指標の名前と向き
 
-結論の文に出す指標の名前と, 良し悪しを決める向き (大きいほど良いか小さいほど良いか) は, ML-Quest の指標の表 (`METRICS`, `METRIC_NAMES`, `METRIC_ALIASES`) から引く. 問題の設定と学習・評価の段階も同じ表を読むので, 使う人は段階をまたいで同じ指標を同じ名前と向きで読める. 表に行を足せば, 結論にも届く. 引くのはバックエンドの `ml_provide/metric_table.py` の 1 か所で, `briefs.py` と `rivals.py` はここを通す.
+結論の文に出す指標の名前と, 良し悪しを決める向き (大きいほど良いか小さいほど良いか) は, ML-Quest の指標の表 (`METRICS`, `METRIC_NAMES`, `METRIC_ALIASES`) から引く. 問題の設定と学習・評価の段階も同じ表を読むので, 使う人は段階をまたいで同じ指標を同じ名前と向きで読める. 表の名前と向きを変えれば, 結論にも届く. 引くのはバックエンドの `ml_provide/metric_table.py` の 1 か所で, `briefs.py`, `rivals.py`, `checks.py`, `aheads.py` はここを通す.
 
-- 名前: `METRIC_NAMES` の名前 (`mae` は「MAE」, `accuracy` は「accuracy」). 別名 (`acc`) と分割の前置き (`valid/mae`) は, 読み替えてから引く. 表に無い名前は, キーのまま出す
+- 名前: `METRIC_NAMES` の名前 (`mae` は「MAE」, `accuracy` は「accuracy」). 別名 (`acc`) と分割の前置き (`valid/mae`) は, 読み替えてから引く. 表に無い名前は, キーのまま出す. 文の中では, 英数字で始まる名前は前に, 英数字で終わる名前は後ろに空白を置く (ML-Quest の判定の文と同じ決め方). 文の頭と,「、」や「(」の直後では前を空けない. 空白は `spaced_name` が決め, 呼ぶ側は書かない
 - 向き: `METRICS` の `better`. 同じ値の行で向きが食い違う値と, 向きの無い `other` は引かない (表から 1 つに決まらない向きで判定しないため). 推論の結果を相手と比べるとき (分類の accuracy, 量の MAE, 異常の Precision@K, 検索の Recall@K, 効果の Qini 係数) は, この向きで上回ったかを決める. 表に向きの無い指標で比べようとするのは作りの誤りなので, エラーにする
 - 表から引かないもの
   - 結果と評価のファイルのキー (`summary.measured.mae`, `evaluation.recall_at_k`, 評価の表の行の `metric` など): 書く側 (ML-Inference と ML-Quest の雛形) が正なので, そのキーで読む

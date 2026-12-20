@@ -24,6 +24,7 @@ from ml_provide.metric_table import (
     beats,
     inflated_word,
     metric_name,
+    spaced_name,
 )
 from ml_provide.part_names import part_title
 from ml_provide.terms import PARTICLES as TERMS_PARTICLES
@@ -756,16 +757,16 @@ def price_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
             )
     points = ["値段を変えた後の売れ行きは、変えて売るまで分かりません。"]
     # (キーは ML-Inference が結果に書くキー. 名前は指標の表から引く)
-    mae = metric_name("mae")
+    mae = spaced_name("mae")
     measured = mapping(summary.get("measured")).get("mae")
     if is_number(measured):
         points.append(
-            f"渡した表の売れた数との {mae} は {short_text(measured)} です。"
+            f"渡した表の売れた数との{mae}は {short_text(measured)} です。"
         )
     test = mapping(mapping(summary.get("evaluations")).get("test")).get("mae")
     if is_number(test):
         points.append(
-            f"テスト用の分割では、売れた数の {mae} は {short_text(test)} です。"
+            f"テスト用の分割では、売れた数の{mae}は {short_text(test)} です。"
         )
     brief = {
         "decided": decided,
@@ -1517,8 +1518,8 @@ def class_decided(summary: dict[str, Any]) -> str:
          if item.get("decision") not in (UNPREDICTED, HELD)), None
     )
     note = (
-        f" (保留 {count_text(held.get('count'))} 行は "
-        f"{metric_name(CLASS_METRIC)} に数えません)"
+        f" (保留 {count_text(held.get('count'))} 行は"
+        f"{spaced_name(CLASS_METRIC)}に数えません)"
         if held else ""
     )
     if top:
@@ -1565,8 +1566,8 @@ def class_headline(summary: dict[str, Any]) -> tuple[str, Optional[str]]:
         else f"{rows} 件を予測した"
     )
     note = (
-        f"保留の {count_text(held.get('count'))} 件は "
-        f"{metric_name(CLASS_METRIC)} に数えない。"
+        f"保留の {count_text(held.get('count'))} 件は"
+        f"{spaced_name(CLASS_METRIC)}に数えない。"
         if held else None
     )
     found = (headline, note)
@@ -1703,7 +1704,7 @@ def check_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
 # 推論パッケージが学習に使った件を見分けられないときの理由の箇条
 UNCHECKED_LEARNED = (
     "この推論パッケージは、学習に使った件を見分けられません。学習に使った件"
-    "が混ざっていると、{measure} は{direction}出ます。"
+    "が混ざっていると、{measure}は{direction}出ます。"
 )
 
 # 見分けられないときの理由の箇条の書き出し (確かさを下げても残すため)
@@ -1763,7 +1764,7 @@ def column_value(metric: Any, value: Any) -> str:
         accuracy なら「87.0%」, 他は metric_text の形
     """
     number = float(value)
-    text = f"{number * 100:.1f}%" if metric == "accuracy" \
+    text = f"{number * 100:.1f}%" if metric == CLASS_METRIC \
         else metric_text(number)
 
     return text
@@ -2082,37 +2083,39 @@ def compared_brief(
         checked = float(check["rows"])
         right = count_text(math.floor(value * checked + 0.5))
         better = beats(CLASS_METRIC, value, baseline)
-        accuracy = metric_name(CLASS_METRIC)
+        accuracy = spaced_name(CLASS_METRIC)
         # rivals を持たない結果は, この表で最も多い答えと比べた文
         rival = particle_ready(str(name)) if name else None
         result = (
-            f"{basis}と比べた {accuracy} は {percent_text(value)} ({right} / "
+            f"{basis}と比べた{accuracy}は {percent_text(value)} ({right} / "
             f"{count_text(checked)}) です。"
         )
         same = (
-            f"{result}{rival}の {accuracy} は {percent_text(baseline)} です。"
-            f"モデルの {accuracy} は、この値を" if rival else
+            f"{result}{rival}の{accuracy}は {percent_text(baseline)} です。"
+            f"モデルの{accuracy}は、この値を" if rival else
             f"{result}この表で最も多い答え「{check.get('baseline_label')}」"
             f"を常に選んだ場合 ({percent_text(baseline)}) を"
         )
         ending = "上回ります。" if better else f"上回りません。{tie}"
         next_step = (
-            f"新しい表でも同じ {accuracy} になるか確認してから使ってください。"
+            f"新しい表でも同じ{accuracy}になるか確認してから使ってください。"
         )
         head = (
-            f"{measured_where(meta, count_text(checked))} {accuracy} は "
+            f"{measured_where(meta, count_text(checked))}{accuracy}は "
             f"{point_percent(value)} ({right} 件が正解) です。"
             if plain else
-            f"{accuracy} は {point_percent(value)} ({count_text(checked)} "
-            f"件中 {right} 件) です。"
+            f"{spaced_name(CLASS_METRIC, lead=False)}は "
+            f"{point_percent(value)} ({count_text(checked)} 件中 {right} 件)"
+            " です。"
         )
-        measure, direction = accuracy, inflated_word(CLASS_METRIC)
+        measure = spaced_name(CLASS_METRIC, lead=False)
+        direction = inflated_word(CLASS_METRIC)
         # 比べる相手の数も同じ件で測ったと分かるように「同じ 150 件で、」
         # を付ける (学習のときの評価の数と並べて読むため)
         same_rows = f"同じ {count_text(checked)} 件で、" if plain else ""
         points = [
             head,
-            f"{same_rows}{rival}の {accuracy} は {point_percent(baseline)}"
+            f"{same_rows}{rival}の{accuracy}は {point_percent(baseline)}"
             " です。" if rival else
             f"{same_rows}常に「{check.get('baseline_label')}」と答えるだけ"
             f"でも {point_percent(baseline)} になります。",
@@ -2124,12 +2127,12 @@ def compared_brief(
         ]
     else:
         better = beats(AMOUNT_METRIC, value, baseline)
-        mae = metric_name(AMOUNT_METRIC)
+        mae = spaced_name(AMOUNT_METRIC)
         rival = particle_ready(str(name)) if name else None
-        result = f"{basis}と比べた {mae} は {value_text(value)} です。"
+        result = f"{basis}と比べた{mae}は {value_text(value)} です。"
         same = (
-            f"{result}{rival}の {mae} は {value_text(baseline)} です。"
-            f"モデルの {mae} は、この値を" if rival else
+            f"{result}{rival}の{mae}は {value_text(baseline)} です。"
+            f"モデルの{mae}は、この値を" if rival else
             f"{result}この表の正解の平均を常に答えた場合 "
             f"({value_text(baseline)}) を"
         )
@@ -2137,18 +2140,21 @@ def compared_brief(
         next_step = "新しい表でも同じずれになるか確認してから使ってください。"
         rows = check.get("rows")
         head = (
-            f"{measured_where(meta, count_text(rows))} {mae} は "
+            f"{measured_where(meta, count_text(rows))}{mae}は "
             f"{value_text(value)} です。"
             if plain and is_number(rows) else
-            f"{mae} は {value_text(value)} です。"
+            f"{spaced_name(AMOUNT_METRIC, lead=False)}は "
+            f"{value_text(value)} です。"
         )
-        measure, direction = mae, inflated_word(AMOUNT_METRIC)
+        measure = spaced_name(AMOUNT_METRIC, lead=False)
+        direction = inflated_word(AMOUNT_METRIC)
         points = [
             head,
             ("同じ " + count_text(rows) + " 件で、" if plain and is_number(rows)
              else "")
-            + (f"{rival}の {mae} は " if rival
-               else f"常に正解の平均を答えると、{mae} は ")
+            + (f"{rival}の{mae}は " if rival
+               else "常に正解の平均を答えると、"
+               f"{spaced_name(AMOUNT_METRIC, lead=False)}は ")
             + f"{value_text(baseline)} "
             + ("です。" if rival else "になります。"),
             (f"{rival}より、ずれが小さいです。" if rival
@@ -2173,7 +2179,7 @@ def compared_brief(
             # (英語の指標の名前は「MAE は」と空け, 日本語の「損」は空けない)
             points.append(UNCHECKED_LEARNED.format(
                 measure=measure, direction=direction
-            ).replace("損 は", "損は"))
+            ))
     learned = meta.get("learned_rows")
     skipped = ""
     if learned:
@@ -2694,8 +2700,8 @@ def plain_total(
             else f"{rows} {unit}の答えが出た。" if unanswered
             else f"{TOTAL_HEAD}{rows} {unit}を予測した。"
         ) + (
-            f"保留の {count_text(held.get('count'))} {unit}は "
-            f"{metric_name(CLASS_METRIC)} に数えない。" if held else ""
+            f"保留の {count_text(held.get('count'))} {unit}は"
+            f"{spaced_name(CLASS_METRIC)}に数えない。" if held else ""
         )
         return total
     what = "先の値" if task == "forecasting" else "値"
@@ -2912,7 +2918,7 @@ def ahead_check_lines(
     # 相手の名前がある確認は, 相手の値を先に言い, 「この値」と比べる
     # (名前の括弧と値の括弧が続くと, 数の役割が読めないため)
     if check.get("metric") == CLASS_METRIC:
-        accuracy = metric_name(CLASS_METRIC)
+        accuracy = spaced_name(CLASS_METRIC)
         right = count_text(math.floor(value * float(check["rows"]) + 0.5))
         line = (
             f"{head}のうち、{right} {unit}が当たりました "
@@ -2920,14 +2926,14 @@ def ahead_check_lines(
         )
         base = f"常に同じ答えを選ぶ場合 ({point_percent(baseline)}) "
         stated = (
-            f"{rival}の {accuracy} は {point_percent(baseline)} です。"
+            f"{rival}の{accuracy}は {point_percent(baseline)} です。"
             if rival else ""
         )
         # 行動で数えた accuracy は, 当たりの数から出したと分かるように書く
         if isinstance(acting, bool):
             verb, negative, _ = action_words(meta)
             line = (
-                f"行動で数えた {accuracy} は、当たりの {right} {unit}を答え合わせ"
+                f"行動で数えた{accuracy}は、当たりの {right} {unit}を答え合わせ"
                 f"できた {rows} {unit}で割った {point_percent(value)} です。"
             )
             base = (
@@ -2949,10 +2955,13 @@ def ahead_check_lines(
             else f"{base}より当たりません。"
         )
     else:
-        mae = metric_name(AMOUNT_METRIC)
-        line = f"{head}で、{mae} は {two_text(value)} です。"
+        mae = spaced_name(AMOUNT_METRIC)
+        line = (
+            f"{head}で、{spaced_name(AMOUNT_METRIC, lead=False)}は "
+            f"{two_text(value)} です。"
+        )
         stated = (
-            f"{rival}の {mae} は {two_text(baseline)} です。" if rival else ""
+            f"{rival}の{mae}は {two_text(baseline)} です。" if rival else ""
         )
         base = (
             "モデルは、この値" if rival
@@ -3077,8 +3086,8 @@ def ahead_brief(
         return None
     line, compare, _ = ahead_check_lines(meta, check, ahead, unit)
     method = (
-        "見逃しと空振りの損が行ごとに違うので、損でなく "
-        f"{metric_name(CLASS_METRIC)} で判定しました。"
+        "見逃しと空振りの損が行ごとに違うので、損でなく"
+        f"{spaced_name(CLASS_METRIC)}で判定しました。"
         if outcomes else ""
     )
     level = check_level(check)

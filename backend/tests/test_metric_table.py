@@ -23,6 +23,7 @@ from ml_provide.metric_table import (
     inflated_word,
     metric_better,
     metric_name,
+    spaced_name,
     table_directions,
 )
 from ml_provide.rivals import amount_entries, class_entries
@@ -31,7 +32,7 @@ from ml_provide.rivals import amount_entries, class_entries
 @pytest.fixture(autouse=True)
 def fresh_directions() -> Iterator[None]:
     """
-    向きの辞書の写しを, テストの前後で作り直す関数 (表を差し替えるテスト
+    向きの辞書のキャッシュを, テストの前後で消す関数 (表を差し替えるテスト
     の向きを, 他のテストに残さないため)
 
     Returns
@@ -81,6 +82,27 @@ def test_metric_name() -> None:
     assert metric_name("valid/mae") == ml_quest.METRIC_NAMES["mae"]
     assert metric_name("recall_at_k") == "Recall@K"
     assert metric_name("f1") == "f1"
+
+
+def test_spaced_name(monkeypatch: pytest.MonkeyPatch) -> None:
+    """
+    英数字で始まる名前は前に, 終わる名前は後ろに空白を置き, 前に空白を
+    置かない場所では前を空けないことを確かめる関数
+
+    Parameters
+    ----------
+    monkeypatch: pytest.MonkeyPatch
+        表の名前を差し替える
+
+    Returns
+    ----------
+    None
+    """
+    assert spaced_name("mae") == " MAE "
+    assert spaced_name("mae", lead=False) == "MAE "
+    assert spaced_name("qini") == " Qini 係数"
+    monkeypatch.setitem(ml_quest.METRIC_NAMES, "mae", "平均絶対誤差")
+    assert spaced_name("mae") == "平均絶対誤差"
 
 
 def test_metric_better() -> None:
@@ -139,20 +161,28 @@ def test_brief_names_from_table(monkeypatch: pytest.MonkeyPatch) -> None:
 
     brief = brief_of({**SORTING, "check": accuracy(0.8, 0.35)})
     assert brief is not None
-    assert "正解の列と比べた 正解率 は 80 % (32 / 40) です。" in brief["reason"]
+    assert "正解の列と比べた正解率は 80 % (32 / 40) です。" in brief["reason"]
     assert brief["next"] == (
-        "新しい表でも同じ 正解率 になるか確認してから使ってください。"
+        "新しい表でも同じ正解率になるか確認してから使ってください。"
+    )
+    assert brief["points"][0] == (
+        "渡した表の 40 件で測った正解率は 80% (32 件が正解) です。"
     )
     assert "accuracy" not in "".join(brief["points"])
 
     brief = brief_of({**VISITORS, "check": error(24.54, 165.18)})
     assert brief is not None
-    assert "平均絶対誤差 は 24.54" in brief["reason"]
+    assert "正解の列と比べた平均絶対誤差は 24.54" in brief["reason"]
+    assert "常に正解の平均を答えると、平均絶対誤差は 165.18 " in (
+        "".join(brief["points"])
+    )
     assert "MAE" not in brief["reason"] + "".join(brief["points"])
 
     brief = brief_of(PRICE)
     assert brief is not None
-    assert any("平均絶対誤差 は 2.25" in point for point in brief["points"])
+    assert "渡した表の売れた数との平均絶対誤差は 2.25 です。" in (
+        brief["points"]
+    )
 
 
 def test_rival_names_from_table(monkeypatch: pytest.MonkeyPatch) -> None:

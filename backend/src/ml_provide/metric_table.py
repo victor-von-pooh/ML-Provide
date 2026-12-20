@@ -89,6 +89,36 @@ def metric_name(metric: str) -> str:
     return name
 
 
+def spaced_name(metric: str, lead: bool = True) -> str:
+    """
+    指標の名前を, 文の中に置く形にして返す関数
+
+    空白の決め方は ML-Quest の verdict.spaced と particle_ready と同じ
+    (英数字で始まる名前は前に, 終わる名前は後ろに空白を置く). 呼ぶ側は
+    名前の前後に空白を書かない
+
+    Parameters
+    ----------
+    metric: str
+        指標の名前 (metric_name で表の名前を引く)
+    lead: bool = True
+        前に空白を置いてよいか (文の頭と,「、」や「(」の直後では False)
+
+    Returns
+    ----------
+    text: str
+        前後に要るだけの空白を置いた名前
+    """
+    name = metric_name(metric)
+    text = name
+    if lead and name[:1].isascii():
+        text = " " + text
+    if name[-1:].isascii():
+        text += " "
+
+    return text
+
+
 def metric_better(metric: str) -> Optional[Better]:
     """
     指標の向きを, 指標の表から引く関数
