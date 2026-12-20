@@ -71,7 +71,7 @@ export interface Names {
   options: Record<string, string>
   /** 前処理の引数の名前 (キーは ML-EDA の前処理の引数. horizon など) */
   params: Record<string, string>
-  /** 指標の向き (ML-Quest の METRICS の better. キーは METRICS の値と別名, 値は higher か lower) */
+  /** 指標の向き (ML-Quest の metric_better. キーは METRICS の値, 別名, METRIC_EXTRA_BETTER の指標. 値は higher か lower) */
   metric_better: Record<string, string>
   /** 指標の意味の文 (ML-Quest の metric_note. キーは指標の名前) */
   metric_notes: Record<string, string>
