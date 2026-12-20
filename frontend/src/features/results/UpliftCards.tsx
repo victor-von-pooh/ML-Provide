@@ -20,7 +20,7 @@ import {
   learnerText,
   liftText,
   PREMISE_TEXT,
-  QINI_TEXT,
+  qiniText,
   resultK,
   topText,
   TREATED_PAGE,
@@ -74,8 +74,8 @@ export function UpliftTerms({
       )}
       <dt className="font-medium text-ink">処置群と対照群</dt>
       <dd>{GROUPS_TEXT}</dd>
-      <dt className="font-medium text-ink">Qini 曲線と Qini 係数</dt>
-      <dd>{QINI_TEXT}</dd>
+      <dt className="font-medium text-ink">Qini 曲線と {metricName('qini')}</dt>
+      <dd>{qiniText()}</dd>
       <dt className="font-medium text-ink">{topText(k)} の効果の差</dt>
       <dd>{liftText(k)}</dd>
       <dt className="font-medium text-ink">前提</dt>

@@ -378,7 +378,7 @@ export function ClusterStabilityView({ stability }: { stability: ClusterStabilit
               <tr key={line.key} className="border-b border-line last:border-0">
                 <th scope="row" className="py-1.5 pr-3 text-left font-normal">
                   <span className="font-medium">{line.label}</span>
-                  <span className="block text-xs text-ink-3">{line.note}</span>
+                  {line.note && <span className="block text-xs text-ink-3">{line.note}</span>}
                 </th>
                 <td className="tabular-nums px-3 py-1.5 text-right font-semibold">
                   {scoreText(line.model)}

@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { useApi } from '../../api/client'
 import type { Result, SearchResultInfo } from '../../api/types'
 import { Button, Card, ErrorBox, Spinner } from '../../components/common'
-import { plainDecisionFieldName } from '../../lib/labels'
+import { metricName, metricNote, plainDecisionFieldName } from '../../lib/labels'
 import { searchPage, type SearchQuery } from '../../lib/search'
 import { useShortPath } from '../../lib/useShortPath'
 
@@ -12,7 +12,7 @@ import { useShortPath } from '../../lib/useShortPath'
 const QUERIES_PER_PAGE = 10
 
 /** 待ち時間, 上限と, 骨組みの評価 */
-function SearchSummaryCard({ search }: { search: SearchResultInfo }) {
+export function SearchSummaryCard({ search }: { search: SearchResultInfo }) {
   const evaluation = search.evaluation
   return (
     <Card title="待ち時間と評価">
@@ -45,7 +45,8 @@ function SearchSummaryCard({ search }: { search: SearchResultInfo }) {
           <>
             <div>
               <dt className="text-xs text-ink-2">
-                Recall@K (上位 K 件に入った同じ種類の写真の割合)
+                {metricName('recall_at_k')}
+                <NoteLine metric="recall_at_k" />
               </dt>
               <dd>
                 {evaluation.recall_at_k.toFixed(3)}{' '}
@@ -56,7 +57,8 @@ function SearchSummaryCard({ search }: { search: SearchResultInfo }) {
             </div>
             <div>
               <dt className="text-xs text-ink-2">
-                NDCG@K (上位 K 件の同じ種類の写真の位置で見た並びの良さ)
+                {metricName('ndcg_at_k')}
+                <NoteLine metric="ndcg_at_k" />
               </dt>
               <dd>
                 {evaluation.ndcg_at_k.toFixed(3)}{' '}
@@ -67,7 +69,8 @@ function SearchSummaryCard({ search }: { search: SearchResultInfo }) {
             </div>
             <div className="text-xs text-ink-2 md:col-span-2">
               雛形が検証用のクエリ {evaluation.queries.toLocaleString()} 枚で数えた評価 (上位{' '}
-              {evaluation.k} 件)。比べる相手は{evaluation.baseline ?? '写真を縮めた画素'}。
+              {evaluation.k} 件)。正解は、クエリと同じ種類の写真。比べる相手は
+              {evaluation.baseline ?? '写真を縮めた画素'}。
             </div>
           </>
         ) : (
@@ -127,6 +130,12 @@ function QueryRow({ resultId, query }: { resultId: string; query: SearchQuery })
       )}
     </li>
   )
+}
+
+/** 指標の名前の下に置く意味の文 (ML-Quest の表の文. 表に文が無ければ出さない) */
+function NoteLine({ metric }: { metric: string }) {
+  const note = metricNote(metric)
+  return note ? <span className="block text-ink-3">{note}</span> : null
 }
 
 /** 検索の結果: 待ち時間と評価, 問いごとの似た写真 */

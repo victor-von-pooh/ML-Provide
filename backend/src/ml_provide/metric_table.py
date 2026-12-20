@@ -1,8 +1,8 @@
 """
-指標の表 (ML-Quest の METRICS) から, 結論の文に出す指標の名前と向きを引く
+指標の表 (ML-Quest の METRICS) から, 結論の文に出す指標の名前と向き, 画面に出す意味の文を引く
 
 問題の設定と学習・評価の段階と同じ表を読み, 同じ指標を段階をまたいで同じ
-名前と向きで読めるようにする (docs/DESIGN.md の「指標の名前と向き」)
+名前, 向き, 意味で読めるようにする (docs/DESIGN.md の「指標の名前, 向き, 意味の文」)
 """
 
 from functools import cache
@@ -187,3 +187,35 @@ def inflated_word(metric: str) -> str:
     word = "高く" if beats(metric, 1.0, 0.0) else "小さく"
 
     return word
+
+
+@cache
+def metric_notes() -> dict[str, str]:
+    """
+    画面に出す指標の意味の文を, ML-Quest の metric_note で引いて返す関数
+
+    問題の設定は渡さない (画面は役割をまたいで同じ文を出すため. 役割で
+    意味の違う loss は, どの役割にも当てはまる文になる). 表は動いている
+    間に変わらないので 1 回だけ作る (呼ぶ側は返した辞書を書き換えない)
+
+    Parameters
+    ----------
+    None
+
+    Returns
+    ----------
+    notes: dict[str, str]
+        METRICS の値, METRIC_ALIASES の別名, METRIC_EXTRA_NOTES の指標から,
+        意味の文への辞書 (文の無い other は除く)
+    """
+    # 引く指標の名前 (表の並びの順)
+    keys = list(dict.fromkeys(
+        [str(item["value"]) for item in ml_quest.METRICS]
+        + [str(key) for key in ml_quest.METRIC_ALIASES]
+        + [str(key) for key in ml_quest.METRIC_EXTRA_NOTES]
+    ))
+    found = {key: ml_quest.metric_note(key) for key in keys}
+    notes = {key: note for key, note in found.items()
+             if isinstance(note, str)}
+
+    return notes

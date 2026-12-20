@@ -121,6 +121,18 @@ describe('グループ分けの結果と欄', () => {
       ['ari_min', 0.95, 0.98, -0.03],
       ['silhouette', 0.62, 0.55, 0.07],
     ])
+    // 名前と意味の文は ML-Quest の表から引く (ari と ari_min は同じ文で, 違いは名前が言う)
+    expect(lines.map((line) => [line.label, line.note])).toEqual([
+      [
+        '調整ランド指数 (ARI) の平均',
+        '作り直したグループとの一致度。1 は同じグループ、0 は偶然と同じ。',
+      ],
+      [
+        '調整ランド指数 (ARI) の最も低い値',
+        '作り直したグループとの一致度。1 は同じグループ、0 は偶然と同じ。',
+      ],
+      ['シルエット係数', 'グループのまとまりの良さ。-1 から 1。'],
+    ])
     expect(scoreText(0.62)).toBe('0.620')
     expect(scoreText(null)).toBe('-')
     expect(diffText(0.07)).toBe('+0.070')

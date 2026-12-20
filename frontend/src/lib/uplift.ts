@@ -6,7 +6,7 @@ import type {
   UpliftSummary,
 } from '../api/types'
 import { formatNumber, formatValue } from './format'
-import { effectUnit, learnerName, outcomeName } from './labels'
+import { effectUnit, learnerName, metricName, metricNote, outcomeName } from './labels'
 
 /**
  * 効果の決め方の説明 (名前の前に置く). 名前 (T-learner など) は ML-Quest の表を
@@ -73,9 +73,20 @@ export const GROUPS_TEXT =
 export const PREMISE_TEXT =
   '効果は、処置を無作為に配った記録を前提にした見積もり (配る相手を選んだ記録から学ぶと偏る)。配った効果を確認するには、配る相手を無作為に分けた試験を行う。'
 
-/** Qini 曲線と Qini 係数の説明 */
-export const QINI_TEXT =
-  'Qini 曲線は、効果の高い順に配る行を増やしたときの、配ったことで増えた結果の積み上げ (上位の処置群の結果の和 − 対照群の結果の和 × 処置群の行の数 / 対照群の行の数)。点線は、でたらめに配ったときの線。Qini 係数は、曲線とでたらめの線の間の面積を理想の並びの面積で割った値。1 に近いほど、効果の高い行を上に並べられている (0 はでたらめと同じ)。'
+/**
+ * Qini 曲線と Qini 係数の説明. 曲線の読み方と図での係数の求め方は画面が持ち, 係数の意味の文は
+ * ML-Quest の表から引く (名前も表から引くので, 読んだ後の名前を使うように引くたびに作る)
+ */
+export function qiniText(): string {
+  const name = metricName('qini')
+  const note = metricNote('qini')
+  const curve =
+    'Qini 曲線は、効果の高い順に配る行を増やしたときの、配ったことで増えた結果の積み上げ (上位の処置群の結果の和 − 対照群の結果の和 × 処置群の行の数 / 対照群の行の数)。点線は、でたらめに配ったときの線。'
+  // 表の文が無ければ, 図での求め方を係数の説明にする
+  return note
+    ? `${curve}${name}は、${note}図では、曲線とでたらめの線の間の面積を、理想の並びの面積で割って求める。`
+    : `${curve}${name}は、曲線とでたらめの線の間の面積を、理想の並びの面積で割った値。`
+}
 
 /** 上位 K 割の効果の差の説明 */
 export function liftText(k: number | null): string {

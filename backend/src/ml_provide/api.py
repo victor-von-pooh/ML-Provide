@@ -61,6 +61,7 @@ from ml_provide.chosen_rows import (
 )
 from ml_provide.licenses import bundle_licenses
 from ml_provide.member_ids import restore_ids
+from ml_provide.metric_table import metric_notes
 from ml_provide.previews import PREVIEW_LIMIT, array_preview, dtype_problem
 from ml_provide.problem_files import (
     linked_guard,
@@ -609,7 +610,8 @@ def get_names() -> dict[str, dict[str, Any]]:
         割り当ての表の列), cluster_statuses (群の割り当ての表の状態),
         evaluation_titles (学習の評価の種類), options (読み込みの設定),
         params (前処理の引数) ごとの,
-        キーから名前への辞書. decision_type_fields (意思決定の型ごとに名前の
+        キーから名前への辞書. metric_notes (指標の意味の文) は, 指標から
+        意味の文への辞書. decision_type_fields (意思決定の型ごとに名前の
         変わる欄) と evaluation_columns (学習の評価の種類ごとの列) だけは,
         型か種類から, 欄か列と名前の辞書への辞書
     """
@@ -650,6 +652,7 @@ def get_names() -> dict[str, dict[str, Any]]:
         },
         "options": dict(ml_eda.OPTION_NAMES),
         "params": dict(ml_eda.PARAM_NAMES),
+        "metric_notes": dict(metric_notes()),
     }
 
     return names

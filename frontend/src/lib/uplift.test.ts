@@ -4,6 +4,7 @@ import {
   distributionText,
   learnerText,
   modelText,
+  qiniText,
   resultK,
   topText,
   treatSummary,
@@ -11,6 +12,16 @@ import {
 } from './uplift'
 
 describe('効果の欄と結果', () => {
+  it('Qini 係数の意味は ML-Quest の表の文で書き, 図での求め方を添える', () => {
+    const text = qiniText()
+    expect(text).toContain(
+      'Qini 係数は、効果の見積もりが高い順に並べたときの並びの良さ。1 は理想の並び、0 は無作為に配る場合と同じ。',
+    )
+    expect(text).toContain(
+      '図では、曲線とでたらめの線の間の面積を、理想の並びの面積で割って求める。',
+    )
+  })
+
   it('上位 K 割を % で書く (小数の誤差を出さない)', () => {
     expect(topText(0.3)).toBe('上位 30 %')
     expect(topText(0.25)).toBe('上位 25 %')
