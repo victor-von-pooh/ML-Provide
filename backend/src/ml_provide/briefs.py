@@ -3,6 +3,7 @@ import math
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any, Optional, TypeGuard, Union
 
+from ml_quest import METRIC_NAMES
 from ml_quest.verdict import (
     LEVEL_BADGES,
     TITLES,
@@ -81,6 +82,10 @@ OTHER_METRIC_KEY = "を記録しません。最良のモデルは代わりに"
 OTHER_METRIC = (
     f"{{head}}はその他の指標 {{name}} {OTHER_METRIC_KEY}"
     "「{stand_in}」で選んでいます。"
+)
+# 雛形が記録しない表の指標 (mIoU など) の断り (その他と呼ばない)
+LISTED_METRIC = (
+    f"{{head}}は {{name}} {OTHER_METRIC_KEY}「{{stand_in}}」で選んでいます。"
 )
 
 # その他の指標の断りの頭 (段の無い結果と, 段をつないだ結果)
@@ -253,6 +258,9 @@ ANOMALY_NEXT = (
 # 需要と異常の結果の, 比べる相手より良かったことの箇条 (結論が緑でなければ
 # 外す)
 DEMAND_BETTER = "前の期間と同じ数より、損が小さいです。"
+# 需要の判定で比べる損の名前 (実験の評価の表の見出しと同じ, ML-Quest の
+# 指標の名前)
+ORDER_COST_NAME = METRIC_NAMES["order_cost"]
 ANOMALY_BETTER = "でたらめに選ぶより、異常を上に並べられます。"
 # 基準と同じ値のときに添える理由
 TIE_REASON = "同じでは当てにしてよい差が無いためです。"
@@ -791,8 +799,8 @@ def demand_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
     """
     需要の結果の要約を返す関数
 
-    判定は, テスト用の分割で, 選んだ発注の数の見込みの損の和が, 前の期間
-    と同じ数を発注した場合の損の和を下回れば当てになり, 下回らなければ
+    判定は, テスト用の分割で, 選んだ発注の数での損の和 (発注の損) が,
+    前の期間と同じ数を発注した場合の損の和を下回れば当てになり, 下回らなければ
     (同じ値も) 当てにならない. テスト用の分割の評価が無ければ灰.
     この判定を結論にするのは, 元の実験の判定が無い (灰) ときだけ
     (aligned_brief)
@@ -866,15 +874,16 @@ def demand_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
         "decided": decided,
         "verdict": verdict,
         "reason": (
-            f"{head_of(verdict)}テスト用の分割で、選んだ発注の"
-            f"見込みの損 ({short_text(cost)}) は、前の期間と同じ数を発注した"
-            f"場合 ({short_text(baseline)}) を"
+            f"{head_of(verdict)}テスト用の分割で、{ORDER_COST_NAME} "
+            f"({short_text(cost)}) は、前の期間と同じ数を発注した場合 "
+            f"({short_text(baseline)}) を"
             + ("下回ります。" if reliable else f"下回りません。{tie}")
         ),
         "next": DEMAND_NEXT if reliable else RETRAIN_NEXT,
         "points": [
-            f"テスト用の分割では、見込みの損は {short_text(cost)} です。",
-            "前の期間と同じ数を発注すると、損は "
+            f"テスト用の分割では、{ORDER_COST_NAME}は {short_text(cost)} "
+            "です。",
+            f"前の期間と同じ数を発注すると、{ORDER_COST_NAME}は "
             f"{short_text(baseline)} になります。",
             DEMAND_BETTER if reliable
             else TIE_POINT if tie
@@ -3456,8 +3465,8 @@ def aligned_brief(
 
 def other_points(meta: Optional[dict[str, Any]]) -> list[str]:
     """
-    最良を選ぶ指標をその他にした段ごとに, 記録していないことの断りの箇条を
-    作る関数
+    最良を選ぶ指標をその他か雛形が記録しない表の指標にした段ごとに,
+    記録していないことの断りの箇条を作る関数
 
     Parameters
     ----------
@@ -3484,7 +3493,8 @@ def other_points(meta: Optional[dict[str, Any]]) -> list[str]:
         part = item.get("part")
         head = (OTHER_METRIC_PART.format(part=part)
                 if isinstance(part, str) and part else OTHER_METRIC_HEAD)
-        text = OTHER_METRIC.format(head=head, name=name, stand_in=stand_in)
+        form = LISTED_METRIC if item.get("listed") is True else OTHER_METRIC
+        text = form.format(head=head, name=name, stand_in=stand_in)
         if isinstance(success, str) and success.strip():
             text += OTHER_METRIC_SUCCESS.format(name=name)
         points.append(text)

@@ -151,9 +151,16 @@ test('名前の表が空なら、役割, 出力の形, 正解の出どころ, �
   expect(splitName('valid')).toBe('valid')
 })
 
-test('選択肢の値は受け取る表のキーと同じ並び', () => {
-  expect(ROLE_KEYS).toEqual(Object.keys(names.roles))
-  expect(FORM_KEYS).toEqual(Object.keys(names.forms))
+// 名前だけを決めた出力の形 (ML-Inference の NAME_ONLY_FORMS. 推論パッケージを作れないので選択肢に出さない)
+const NAME_ONLY_FORMS = ['action', 'boxes', 'structured', 'audio']
+// 推論パッケージの役割に無い役割 (ML-Quest の ROLES にあり, ML-Inference の ROLES に無い)
+const UNPACKED_ROLES = ['act']
+
+test('選択肢の値は受け取る表のキーと同じ並び (推論パッケージを作れないものを除く)', () => {
+  expect(ROLE_KEYS).toEqual(Object.keys(names.roles).filter((key) => !UNPACKED_ROLES.includes(key)))
+  expect(FORM_KEYS).toEqual(
+    Object.keys(names.forms).filter((key) => !NAME_ONLY_FORMS.includes(key)),
+  )
 })
 
 test('異常の度合いの決め方とこの結果の判定は, 読んだ表の名前で出し, 読む前はキーのまま出す', () => {

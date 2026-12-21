@@ -121,7 +121,7 @@ const listeners = new Set<() => void>()
  * 役割の選択肢の値 (選択肢の並び. ML-Quest の ROLES と同じ値)
  *
  * 名前の表を読めなくても選べるように, 値だけをここに持つ. 名前は roleName で引く.
- * テストが names.json の roles の並びと同じかを確かめる
+ * テストが names.json の roles の並び (推論パッケージの役割に無いものを除く) と同じかを確かめる
  */
 export const ROLE_KEYS: readonly string[] = ['predict', 'generate', 'rank', 'group', 'effect']
 
@@ -129,7 +129,8 @@ export const ROLE_KEYS: readonly string[] = ['predict', 'generate', 'rank', 'gro
  * 出力の形の選択肢の値 (選択肢の並び. ML-Inference の FORMS と同じ値)
  *
  * 名前の表を読めなくても選べるように, 値だけをここに持つ. 名前は formName で引く.
- * テストが names.json の forms の並びと同じかを確かめる
+ * テストが names.json の forms の並び (推論パッケージを作れない, 名前だけを決めた形を除く) と
+ * 同じかを確かめる
  */
 export const FORM_KEYS: readonly string[] = [
   'class',
@@ -144,6 +145,7 @@ export const FORM_KEYS: readonly string[] = [
   'ranking',
   'cluster',
   'effect',
+  'position',
 ]
 
 /** 普通のオブジェクトか (null, 配列, 文字などは表として使わない) */

@@ -1412,13 +1412,14 @@ export interface Result {
     /** 意思決定の型 (`action.decision` の type. 無いか前に保存した結果は null か無い) */
     decision?: string | null
     /**
-     * 最良を選ぶ指標をその他にした段ごとの, 段の呼び方 (段をつないだ結果だけ), 書いた名前, 向き,
-     * 最良のモデルを選んだ代わりの指標の言葉. 断りの文は `brief.points` にあるので, 画面はこれを
-     * 読まない. 前に保存した結果には無い
+     * 最良を選ぶ指標をその他か雛形が記録しない表の指標にした段ごとの, 段の呼び方 (段をつないだ結果
+     * だけ), 書いた名前 (表の指標は指標の名前), 表の指標か, 向き, 最良のモデルを選んだ代わりの指標の
+     * 言葉. 断りの文は `brief.points` にあるので, 画面はこれを読まない. 前に保存した結果には無い
      */
     others?: {
       part: string | null
       name: string
+      listed?: boolean
       better: 'lower' | 'higher' | null
       stand_in: string
     }[]

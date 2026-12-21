@@ -682,12 +682,14 @@ def test_demand_brief() -> None:
         "6 件の商品を発注する", "発注の数の和は 130 です。上限に届いた商品は 1 件です。"
     )
     assert brief["points"] == [
-        "テスト用の分割では、見込みの損は 120 です。",
-        "前の期間と同じ数を発注すると、損は 180 になります。",
+        "テスト用の分割では、発注の損は 120 です。",
+        "前の期間と同じ数を発注すると、発注の損は 180 になります。",
         "前の期間と同じ数より、損が小さいです。",
     ]
     for key in ("decided", "reason", "next"):
         assert ". " not in brief[key] and brief[key].endswith("。")
+    # 損は実験の評価の表の見出しと同じ名前 (ML-Quest の指標の名前) で呼ぶ
+    assert "テスト用の分割で、発注の損 (120) は" in brief["reason"]
     summary = DEMAND["summary"]
 
     # 損が同じか大きければ当てにならない
@@ -1122,13 +1124,13 @@ def uplift_case(qini: float) -> tuple[dict[str, Any], dict[str, Any]]:
 
 def demand_case(cost: float) -> tuple[dict[str, Any], dict[str, Any]]:
     """
-    テスト用の分割の発注の数の損を変えた需要の結果と, 元の実験の判定を
+    テスト用の分割の発注の損を変えた需要の結果と, 元の実験の判定を
     返す関数
 
     Parameters
     ----------
     cost: float
-        テスト用の分割の発注の数の損 (前の期間と同じ数の損は 180)
+        テスト用の分割の発注の損 (前の期間と同じ数の損は 180)
 
     Returns
     ----------

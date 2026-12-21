@@ -100,6 +100,7 @@ describe('OutputFields', () => {
       'image',
       'ranking',
       'cluster',
+      'position',
     ])
   })
 })

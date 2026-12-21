@@ -214,9 +214,23 @@ describe('需要の結果の画面', () => {
     expect(screen.getByText(/前の 7 日の販売数の合計の平均/)).toHaveTextContent('18')
 
     const evaluations = screen.getByRole('table', { name: /^実験の評価/ })
+    // 損の列の見出しは ML-Quest の評価の列の名前 (判定の文と同じ「発注の損」)
+    expect(
+      within(evaluations)
+        .getAllByRole('columnheader')
+        .map((cell) => cell.textContent)
+        .slice(5, 9),
+    ).toEqual([
+      '発注の損',
+      '発注の損 (比べる相手の値)',
+      '発注の損 (比べる相手との差)',
+      '発注の損の比',
+    ])
     const [, valid, test] = within(evaluations).getAllByRole('row')
     expect(valid).toHaveTextContent('4.5')
     expect(valid).toHaveTextContent('0.8 倍')
+    // 比べる相手との差は, 選んだ発注の数での損から比べる相手の損を引いた値 (40 − 50)
+    expect(within(valid!).getAllByRole('cell')[6]).toHaveTextContent('-10')
     // 値が無い比は「-」で, 理由をその欄の下に見える文で出す
     const reason = within(test!).getByText('前の期間と同じ数の発注の損が 0 のため')
     expect(reason.closest('td')).toHaveTextContent(/^-前の期間と同じ数の発注の損が 0 のため$/)
