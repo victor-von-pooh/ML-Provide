@@ -3,6 +3,7 @@ import { render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 
 import type { Result, Rows } from '../../api/types'
+import names from '../../test/names.json'
 import { ResultPage } from './ResultPage'
 
 // たたむ欄の中身を確かめるので, 欄を開いた形で描く
@@ -143,9 +144,7 @@ describe('ランキングの結果の画面', () => {
     expect(screen.getByText('NDCG (上位 2 件)')).toBeInTheDocument()
     // 指標の意味の文は ML-Quest の表から引き, 名前と並べる
     const notes = screen.getByLabelText('指標の意味')
-    expect(
-      within(notes).getByText('正解のアイテムのうち、上位 K 件に入った割合。'),
-    ).toBeInTheDocument()
+    expect(within(notes).getByText(names.metric_notes.recall_at_k)).toBeInTheDocument()
     expect(within(notes).getByText('NDCG')).toBeInTheDocument()
     expect(screen.getByText('0.750')).toBeInTheDocument()
     expect(screen.getByText('0.613')).toBeInTheDocument()
