@@ -1148,7 +1148,7 @@ wheels = [
 [[package]]
 name = "ml-eda"
 version = "0.1.0"
-source = { git = "https://github.com/victor-von-pooh/ML-EDA.git#129036bd1b6e02326c611122cdf9fde832d13f8d" }
+source = { git = "https://github.com/victor-von-pooh/ML-EDA.git#8f77059c9bd78c0e2f08a23267cff93dd72e51ac" }
 dependencies = [
     { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
     { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
@@ -1206,6 +1206,7 @@ all = [
 [package.metadata]
 requires-dist = [
     { name = "ml-eda", extras = ["all"], marker = "extra == 'all'", git = "https://github.com/victor-von-pooh/ML-EDA.git" },
+    { name = "ml-eda", extras = ["huggingface"], marker = "extra == 'huggingface'", git = "https://github.com/victor-von-pooh/ML-EDA.git" },
     { name = "ml-eda", extras = ["parquet"], git = "https://github.com/victor-von-pooh/ML-EDA.git" },
     { name = "ml-modelcontrol", git = "https://github.com/victor-von-pooh/ML-ModelControl.git" },
     { name = "numpy" },
@@ -1214,12 +1215,12 @@ requires-dist = [
     { name = "pyyaml" },
     { name = "torch", specifier = ">=2.2" },
 ]
-provides-extras = ["all", "dev"]
+provides-extras = ["all", "huggingface", "dev"]
 
 [[package]]
 name = "ml-modelcontrol"
 version = "0.1.0"
-source = { git = "https://github.com/victor-von-pooh/ML-ModelControl.git#89057a3bc0e3c818f3ff60bb66beabfc2b93679c" }
+source = { git = "https://github.com/victor-von-pooh/ML-ModelControl.git#e0d7f8ef60bd60a03fc68a702e654dd31792b3b2" }
 dependencies = [
     { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
     { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
@@ -1296,7 +1297,7 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
-    { name = "ml-eda", extras = ["image", "audio"], marker = "extra == 'data'", git = "https://github.com/victor-von-pooh/ML-EDA.git?rev=e22287e" },
+    { name = "ml-eda", extras = ["image", "audio"], marker = "extra == 'data'", git = "https://github.com/victor-von-pooh/ML-EDA.git?rev=8f77059" },
     { name = "pandas", specifier = ">=2.0" },
     { name = "pytest", marker = "extra == 'dev'" },
     { name = "pyyaml" },
