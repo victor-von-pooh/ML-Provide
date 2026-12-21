@@ -5,6 +5,7 @@ from typing import Any
 import ml_quest
 from fastapi.testclient import TestClient
 from ml_quest import example_problem
+from ml_quest.problem import set_value
 from samples import CLASSIFICATION_SAMPLE
 from test_briefs import SORTING, accuracy
 from test_chains import COMMON, UMBRELLA, WEATHER
@@ -61,7 +62,7 @@ def test_others_single() -> None:
     assert problem_info(problem, None)["others"] == []
     info = problem_info(with_other(problem), None)
     assert info["others"] == [{
-        "part": None, "name": NAME, "better": "higher",
+        "part": None, "name": NAME, "listed": False, "better": "higher",
         "stand_in": "accuracy",
     }]
 
@@ -86,9 +87,47 @@ def test_others_chained() -> None:
     assert problem_info(problem, None)["others"] == []
     info = problem_info(with_other(problem, 1, "recall_rain"), None)
     assert info["others"] == [{
-        "part": "2 段目「傘」", "name": "recall_rain", "better": "higher",
-        "stand_in": "accuracy",
+        "part": "2 段目「傘」", "name": "recall_rain", "listed": False,
+        "better": "higher", "stand_in": "accuracy",
     }]
+
+
+def test_others_listed() -> None:
+    """
+    雛形が記録しない表の指標 (mIoU など) を選ぶと, problem_info がその他と
+    分けた目印と表の名前を持ち, 断りの文でその他の指標と呼ばないことを
+    確かめる関数
+
+    Returns
+    ----------
+    None
+    """
+    # 表で雛形が記録しない組の先頭 (役割と正解の種類を直に書いた問題)
+    metric, role, kind = next(
+        (item["value"], fit["role"], fit["kinds"][0])
+        for item in ml_quest.METRICS for fit in item["fits"]
+        if fit.get("recorded") is False and fit.get("kinds")
+    )
+    problem = example_problem(CLASSIFICATION_SAMPLE)
+    for key, value in (("role", role), ("target.kind", kind),
+                       ("evaluation.metric", metric)):
+        set_value(problem, f"ml.parts.0.{key}", value)
+    better = next(item["better"] for item in ml_quest.METRICS
+                  if item["value"] == metric)
+    info = problem_info(problem, None)
+    assert info["others"] == [{
+        "part": None, "name": ml_quest.METRIC_NAMES[metric], "listed": True,
+        "better": better, "stand_in": "loss",
+    }]
+
+    # 断りは表の名前で書き, その他の指標と呼ばない
+    meta = {**META, "problem_info": {**info_of(None), "others": info["others"]}}
+    found = aligned_brief(brief_of(meta), {}, meta)
+    assert found is not None
+    assert found["points"][-1] == (
+        f"書き出した学習のスクリプトは {ml_quest.METRIC_NAMES[metric]} を"
+        "記録しません。最良のモデルは代わりに「loss」で選んでいます。"
+    )
 
 
 # 理由の箇条を持つ分類の結果 (正解と比べた確認)
@@ -226,7 +265,7 @@ def test_other_metric_result(
     assert made.status_code == 201, made.text
     view = made.json()
     assert view["problem_info"]["others"] == [{
-        "part": None, "name": NAME, "better": "higher",
+        "part": None, "name": NAME, "listed": False, "better": "higher",
         "stand_in": "accuracy",
     }]
     # (見本の問題は成功の基準を書いているので, 判定できないことも添える)

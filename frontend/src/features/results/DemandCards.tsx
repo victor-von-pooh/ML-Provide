@@ -130,9 +130,9 @@ export function DemandEvaluationsView({
             <Heading right>{evaluationColumnName('demand', 'mae')}</Heading>
             <Heading right>pinball loss</Heading>
             <Heading right>{evaluationColumnName('demand', 'order_cost')}</Heading>
-            <Heading right>前の期間と同じ数の損</Heading>
-            <Heading right>損の差</Heading>
-            <Heading right>損の比</Heading>
+            <Heading right>{evaluationColumnName('demand', 'order_cost_baseline')}</Heading>
+            <Heading right>{evaluationColumnName('demand', 'order_cost_diff')}</Heading>
+            <Heading right>{evaluationColumnName('demand', 'order_cost_ratio')}</Heading>
             <Heading right>上限で切った行</Heading>
           </tr>
         </thead>
@@ -148,7 +148,7 @@ export function DemandEvaluationsView({
               <NumberCell>{formatValue(item.pinball_loss)}</NumberCell>
               <NumberCell>{formatValue(item.order_cost)}</NumberCell>
               <NumberCell>{formatValue(item.baseline_cost)}</NumberCell>
-              <NumberCell>{formatValue(item.order_cost_saving)}</NumberCell>
+              <NumberCell>{formatValue(item.order_cost - item.baseline_cost)}</NumberCell>
               <NumberCell>{ratioText(item.order_cost_ratio)}</NumberCell>
               <NumberCell>{formatNumber(item.capped)}</NumberCell>
             </tr>
@@ -157,8 +157,8 @@ export function DemandEvaluationsView({
       </table>
       <p className="mt-2 text-xs text-ink-3">
         需要の誤差は予測期間の販売数の合計と 0.5 の分位点の MAE で、pinball loss
-        は学んだ全ての水準の分位点の外れの重み付きの平均。どちらも小さいほど良い。損は実験の分割の実際の販売数で数えた損の和で、比が
-        1 より小さいほど前の期間と同じ数の発注より損が小さい。
+        は学んだ全ての水準の分位点の外れの重み付きの平均。どちらも小さいほど良い。損は実験の分割の実際の販売数で数えた和で、比べる相手は前の期間と同じ数の発注。比べる相手との差が負で、比が
+        1 より小さければ、比べる相手より損が小さい。
       </p>
     </div>
   )

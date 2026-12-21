@@ -387,9 +387,11 @@ def other_metrics(problem: dict[str, Any]) -> list[dict[str, Any]]:
     Returns
     ----------
     others: list[dict[str, Any]]
-        part (段をつないだ問題の段の呼び方. 他は None), name (書いた名前),
-        better (lower か higher), stand_in (代わりの指標の, 問題の設定の
-        選択肢と同じ言葉) の並び. その他を選んだ段が無いか, 読めなければ空
+        part (段をつないだ問題の段の呼び方. 他は None), name (書いた名前.
+        雛形が記録しない表の指標は ML-Quest の METRIC_NAMES の名前),
+        listed (表の指標なら真), better (lower か higher), stand_in (代わり
+        の指標の, 問題の設定の選択肢と同じ言葉) の並び. その他か記録しない
+        指標を選んだ段が無いか, 読めなければ空
     """
     # 段をつないだ問題は段ごとに, 他は問題の全体を 1 つの段として見る
     others: list[dict[str, Any]] = []
@@ -408,10 +410,18 @@ def other_metrics(problem: dict[str, Any]) -> list[dict[str, Any]]:
             name, better = other.get("name"), other.get("better")
             if not isinstance(name, str) or not name.strip():
                 continue
+            # 雛形が記録しない表の指標 (miou など) は, 表の値でなく名前で
+            # (その他は書いた名前のまま. 表の値は書けない名前ではないが,
+            # 同じ値なら同じ指標として読む)
+            listed = name != "other" and name in ml_quest.METRIC_NAMES and any(
+                item["value"] == name for item in ml_quest.METRICS
+            )
             others.append({
                 "part": part_title(index, part_name(upgraded, index))
                 if chained else None,
-                "name": name.strip(),
+                "name": ml_quest.METRIC_NAMES[name] if listed
+                else name.strip(),
+                "listed": listed,
                 "better": better if better in ("lower", "higher") else None,
                 # 「」は箇条の文で付けるので外す
                 "stand_in": choice_label(
