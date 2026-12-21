@@ -39,14 +39,7 @@ COMMON = {
     "action.who": "自分",
     "action.when": "前の夜",
     "ml.use": True,
-    "ml.reason": "先の降水を今のやり方で追えない",
-    "verification.method": "backtest",
-    "verification.backtest": "過去 1 年で外れの割合を比べる",
     "verification.success": "外れの割合が今のやり方より小さい",
-    "operation.review": "月に 1 回",
-    "operation.approver": "自分",
-    "operation.stop": "外れが増えたら止める",
-    "operation.remeasure": "月に 1 回",
     "information.columns": ["date", "humidity", "pressure", "rain", "label"],
 }
 
@@ -60,10 +53,8 @@ WEATHER = {
     "information.known": ["humidity", "pressure"],
     "information.unknown": ["label"],
     "ml.parts.0.what": "雨の量",
-    "ml.parts.0.item": "日ごとの 1 行",
     "ml.parts.0.baseline": "前の日と同じ",
     "ml.parts.0.evaluation.metric": "mae",
-    "ml.parts.0.evaluation.link": "雨の量の誤差が小さいほど判断が当たる",
 }
 
 # 2 段目 (傘が要るか) の答え
@@ -81,10 +72,8 @@ UMBRELLA = {
     "ml.parts.1.information.unknown": ["pressure"],
     "ml.parts.1.from": [{"part": "天気", "output": "rain", "column": "rain"}],
     "ml.parts.1.what": "傘が要るか",
-    "ml.parts.1.item": "日ごとの 1 行",
     "ml.parts.1.baseline": "予報で雨なら持っていく",
     "ml.parts.1.evaluation.metric": "accuracy",
-    "ml.parts.1.evaluation.link": "判断の外れが減る",
     "action.part": "傘",
     "action.decision": {"type": "triage", "miss_cost": 5,
                         "false_alarm_cost": 1},

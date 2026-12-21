@@ -707,8 +707,8 @@ def guard_note(problem: dict[str, Any], handled: bool) -> Optional[str]:
         return None
     note = (
         f"ガードレール指標「{name.strip()}」は、推論の段階では数えません。"
-        "この指標はユーザーが確認します (運用の中で、問題に書いた測り方で"
-        "測ります)。"
+        "この指標はユーザーが確認します (試すときも使い始めた後も、問題に"
+        "書いた測り方で測ります)。"
     )
 
     return note
