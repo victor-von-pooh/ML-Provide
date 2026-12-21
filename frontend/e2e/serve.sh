@@ -50,11 +50,10 @@ other["ml"]["parts"] = [{}]
 for key in ("decision", "basis", "current"):
     other["action"].pop(key, None)
 for key, value in (
-    ("role", "generate"), ("what", "品の見本の画像"), ("item", "1 枚"),
+    ("role", "generate"), ("what", "品の見本の画像"),
     ("baseline", "手で撮る"), ("unit", "pair"), ("output", "image"),
     ("target.source", "files"), ("method", "finetune"),
     ("target.kind", "image"), ("evaluation.metric", "fid"),
-    ("evaluation.link", "見本が自然なほど撮る手間が減る"),
 ):
     other = ml_quest.answer(other, f"ml.parts.0.{key}", value)
 ml_quest.save_problem(other, sys.argv[1] + "-generate")
