@@ -19,6 +19,7 @@ from ml_provide.chains import router as chain_router
 from ml_provide.datasets import router as dataset_router
 from ml_provide.demands import router as demand_router
 from ml_provide.experiments import router as experiment_router
+from ml_provide.owned import router as owned_router
 from ml_provide.policies import router as policy_router
 from ml_provide.policy_results import router as policy_result_router
 from ml_provide.prices import router as price_router
@@ -60,7 +61,7 @@ ROUTERS = [
     router, problem_router, experiment_router, dataset_router,
     policy_router, policy_result_router, review_router, treated_router,
     price_router, demand_router, search_router, progress_router, chain_router,
-    reading_router
+    reading_router, owned_router
 ]
 
 
