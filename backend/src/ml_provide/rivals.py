@@ -32,7 +32,12 @@ from ml_quest.verdict_files import (
     verdict_file_paths,
 )
 
-from ml_provide.metric_table import AMOUNT_METRIC, CLASS_METRIC, metric_name
+from ml_provide.metric_table import (
+    AMOUNT_METRIC,
+    CLASS_METRIC,
+    NAMED_AMOUNTS,
+    metric_name,
+)
 from ml_provide.problem_files import SHAPE_ERRORS, linked_problem
 from ml_provide.result_verdicts import traced_run
 from ml_provide.store import Store
@@ -349,7 +354,8 @@ def table_answers(
     names = [
         str(row.get("trivial_name") or "").strip() for row in rows
         if row.get("column") == column and row.get("metric") in (
-            (AMOUNT_METRIC, "rmse") if amount else (CLASS_METRIC,)
+            (AMOUNT_METRIC, "rmse", *NAMED_AMOUNTS) if amount
+            else (CLASS_METRIC,)
         ) and row.get("diff_mean") is not None
     ]
     if not names:
@@ -602,7 +608,9 @@ def rival_spec(
         その問い. 今のやり方を答えた問題, 問いが出ない問題と, 問題が
         無ければ None), broken (評価の表の形が崩れているか), quantile
         (量を決める型の損の差の表の, 学習用の分位点を常に答える相手.
-        quantile_answer の中身. 無ければ None)
+        quantile_answer の中身. 無ければ None), metric (元の実験が量を
+        平均位置誤差で比べたならその指標. 結論の数をその名前で出す. 他は
+        None)
     """
     amount = bundle.task in ("regression", "forecasting")
     entry = store.find(bundle_id) if store is not None else None
@@ -613,6 +621,7 @@ def rival_spec(
     broken = False
     untested: Optional[dict[str, str]] = None
     quantile: Optional[dict[str, Any]] = None
+    metric: Optional[str] = None
     try:
         run = traced_run({**meta, "bundle_id": bundle_id}, store)
         rows = trivial_rows(run) if run is not None else []
@@ -620,6 +629,7 @@ def rival_spec(
             broken = True
         else:
             answers = table_answers(rows, target, amount)
+            metric = named_amount(rows, target) if amount else None
             # 学習で今のやり方と比べなかったこと (ML-Quest が書いた名前と問い)
             untested = untested_row(run) if run is not None else None
             # 量を決める型の損の差の表の相手 (推論の段階も損で比べるため)
@@ -658,9 +668,36 @@ def rival_spec(
         "question": question,
         "broken": broken,
         "quantile": quantile,
+        "metric": metric,
     }
 
     return spec
+
+
+def named_amount(rows: list[dict[str, Any]], column: str) -> Optional[str]:
+    """
+    元の実験が, 量を名前の違う指標 (平均位置誤差) で比べたかを返す関数
+
+    Parameters
+    ----------
+    rows: list[dict[str, Any]]
+        元の実験の判定の表の行
+    column: str
+        比べる正解の列
+
+    Returns
+    ----------
+    metric: Optional[str]
+        判定の表のその列の行の指標が NAMED_AMOUNTS のどれかなら, その
+        指標 (座標の列が複数で, 列の名前を並べた行は比べる列と違うので
+        None). 他は None
+    """
+    metric = next((
+        str(row["metric"]) for row in rows
+        if row.get("metric") in NAMED_AMOUNTS and row.get("column") == column
+    ), None)
+
+    return metric
 
 
 def current_values(

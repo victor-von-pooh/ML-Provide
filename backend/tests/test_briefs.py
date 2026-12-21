@@ -368,6 +368,28 @@ def test_unknown_brief(
         assert not any(". " in point for point in brief["points"])
 
 
+def test_position_error_brief() -> None:
+    """
+    元の実験が平均位置誤差で比べた量の結果は, 測った数と相手の数を平均
+    位置誤差の名前で出すことを確かめる関数
+
+    Returns
+    ----------
+    None
+    """
+    check = {**error(7.25, 72.48), "metric": "position_error",
+             "baseline_name": "常に中央値 (107.3) を返すモデル"}
+    brief = brief_of({**VISITORS, "check": check})
+    assert brief is not None
+    assert brief["points"][:3] == [
+        "渡した表の 300 件で測った平均位置誤差は 7.25 です。",
+        "同じ 300 件で、常に中央値 (107.3) を返すモデルの平均位置誤差は "
+        "72.48 です。",
+        "常に中央値 (107.3) を返すモデルより、ずれが小さいです。",
+    ]
+    assert "MAE" not in str(brief)
+
+
 def test_amount_brief() -> None:
     """
     量の結果の要約が, MAE と基準で判定し, 平均の無い結果は平均を

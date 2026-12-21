@@ -1179,10 +1179,11 @@ export interface Summary extends Counts {
 
 /**
  * 予測を正解の列と比べた確認 (分類は accuracy, 量は MAE, 量を決める型は置いた量の損 loss. 基準は
- * 学習・評価の判定と同じ相手のうち最も手強い相手の値)
+ * 学習・評価の判定と同じ相手のうち最も手強い相手の値). 元の実験が平均位置誤差で比べた量は
+ * position_error (座標の列が 1 つなので MAE と同じ値)
  */
 export interface ResultCheck {
-  metric: 'accuracy' | 'mae' | 'loss'
+  metric: 'accuracy' | 'mae' | 'loss' | 'position_error'
   value: number
   baseline: number
   /** 比べた相手の名前 (「常に中央値 (16.6) を返すモデル」など. 前の結果と行動で数えた答え合わせは無い) */

@@ -6,7 +6,7 @@ import pandas as pd
 from ml_inference.decision import quantity_cost
 from ml_quest.verdict import judge_decision_row
 
-from ml_provide.metric_table import AMOUNT_METRIC, CLASS_METRIC
+from ml_provide.metric_table import AMOUNT_METRIC, CLASS_METRIC, NAMED_AMOUNTS
 from ml_provide.rivals import (
     amount_entries,
     chosen_amount,
@@ -286,8 +286,10 @@ def amount_check(
     if chosen is None:
         return None
     current_name = spec.get("current_name")
+    # 元の実験が平均位置誤差で比べたなら, 同じ値をその名前で出す
+    named = spec.get("metric")
     check = {
-        "metric": AMOUNT_METRIC,
+        "metric": named if named in NAMED_AMOUNTS else AMOUNT_METRIC,
         "value": chosen.value,
         "baseline": chosen.trivial_value,
         "baseline_name": chosen.trivial_name,
