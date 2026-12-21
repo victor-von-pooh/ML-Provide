@@ -166,6 +166,36 @@ def test_amount_check_uses_hardest_rival() -> None:
     assert legacy is not None and "baseline_name" not in legacy
 
 
+def test_amount_check_names_position_error() -> None:
+    """
+    元の実験が平均位置誤差で比べたら, 同じ値を平均位置誤差の名前で返し,
+    座標の列を並べた行は比べる列と違うので MAE のままであることを確かめる
+    関数
+
+    Returns
+    ----------
+    None
+    """
+    from ml_provide.rivals import named_amount
+
+    # 座標の列が 1 つなら, その列の行の指標
+    row = {"metric": "position_error", "column": "temp"}
+    assert named_amount([row], "temp") == "position_error"
+    assert named_amount([{**row, "column": "temp, wind"}], "temp") is None
+    assert named_amount([{**row, "metric": "mae"}], "temp") is None
+
+    # 数え方は MAE と同じで, 名前だけ替わる
+    plain = result_check(amount_frame(), "temp", "regression",
+                         rivals=AMOUNT_RIVALS)
+    named = result_check(amount_frame(), "temp", "regression",
+                         rivals={**AMOUNT_RIVALS,
+                                 "metric": "position_error"})
+    assert plain is not None and named is not None
+    assert (plain["metric"], named["metric"]) == ("mae", "position_error")
+    assert named["value"] == plain["value"]
+    assert named["baseline"] == plain["baseline"]
+
+
 def test_amount_check_with_current() -> None:
     """
     今のやり方を書いた問題では, 今のやり方も相手に入れ, 5 の節の相手と

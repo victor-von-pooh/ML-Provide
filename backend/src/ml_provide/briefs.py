@@ -22,6 +22,7 @@ from ml_provide.checks import acting_positive, label_text
 from ml_provide.metric_table import (
     AMOUNT_METRIC,
     CLASS_METRIC,
+    NAMED_AMOUNTS,
     beats,
     inflated_word,
     metric_name,
@@ -2135,8 +2136,11 @@ def compared_brief(
             else "常に同じ答えを選ぶ場合を上回りません。",
         ]
     else:
-        better = beats(AMOUNT_METRIC, value, baseline)
-        mae = spaced_name(AMOUNT_METRIC)
+        # 元の実験が平均位置誤差で比べたなら, 同じ値をその名前で出す
+        amount = (str(check["metric"])
+                  if check.get("metric") in NAMED_AMOUNTS else AMOUNT_METRIC)
+        better = beats(amount, value, baseline)
+        mae = spaced_name(amount)
         rival = particle_ready(str(name)) if name else None
         result = f"{basis}と比べた{mae}は {value_text(value)} です。"
         same = (
@@ -2152,18 +2156,18 @@ def compared_brief(
             f"{measured_where(meta, count_text(rows))}{mae}は "
             f"{value_text(value)} です。"
             if plain and is_number(rows) else
-            f"{spaced_name(AMOUNT_METRIC, lead=False)}は "
+            f"{spaced_name(amount, lead=False)}は "
             f"{value_text(value)} です。"
         )
-        measure = spaced_name(AMOUNT_METRIC, lead=False)
-        direction = inflated_word(AMOUNT_METRIC)
+        measure = spaced_name(amount, lead=False)
+        direction = inflated_word(amount)
         points = [
             head,
             ("同じ " + count_text(rows) + " 件で、" if plain and is_number(rows)
              else "")
             + (f"{rival}の{mae}は " if rival
                else "常に正解の平均を答えると、"
-               f"{spaced_name(AMOUNT_METRIC, lead=False)}は ")
+               f"{spaced_name(amount, lead=False)}は ")
             + f"{value_text(baseline)} "
             + ("です。" if rival else "になります。"),
             (f"{rival}より、ずれが小さいです。" if rival

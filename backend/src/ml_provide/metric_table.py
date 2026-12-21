@@ -18,6 +18,11 @@ Better = Literal["higher", "lower"]
 AMOUNT_METRIC = "mae"
 CLASS_METRIC = "accuracy"
 
+# 量の結果を正解と比べた数を, 元の実験の判定の表と同じ名前で出す指標.
+# 平均位置誤差 (座標の列が正解の列 1 つ) は, 行ごとの距離が絶対誤差なので
+# MAE と同じ値になり, 数え方は変えずに名前だけ替える
+NAMED_AMOUNTS = ("position_error",)
+
 
 def table_key(metric: str) -> str:
     """
