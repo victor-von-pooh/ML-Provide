@@ -301,6 +301,10 @@ RIVAL_HEADS = (
     UNTESTED_NAMED.split("{", 1)[0],
 )
 
+# 数え直せた相手を言う箇条の頭 (渡した表の数を外すときは, 数え直しの
+# 話だけが残らないように, この箇条も外す)
+COUNTED_HEAD = "数え直せた相手"
+
 
 def is_number(value: Any) -> TypeGuard[Union[int, float]]:
     """
@@ -1990,11 +1994,11 @@ def rival_points(check: dict[str, Any]) -> list[str]:
         if len(names) > 1:
             listed = "、".join(f"「{item}」" for item in names)
             points.append(
-                f"数え直せた相手 ({listed}) のうち、最も手強い「{name}」と"
+                f"{COUNTED_HEAD} ({listed}) のうち、最も手強い「{name}」と"
                 "比べました。"
             )
         else:
-            points.append(f"数え直せた相手は「{name}」だけです。")
+            points.append(f"{COUNTED_HEAD}は「{name}」だけです。")
     elif is_number(count) and count > 1 and len(names) == count:
         listed = "、".join(f"「{item}」" for item in names)
         points.append(
@@ -3533,6 +3537,10 @@ def same_measure(verdict: dict[str, Any], meta: dict[str, Any]) -> bool:
 
     件数, モデルの accuracy, 比べる相手の accuracy が全て同じなら, 同じ
     行で測った同じ数と見なす (同じ説明を理由の箇条に 2 回出さないため).
+    相手の accuracy は, 判定の文でモデルの数の次の 1 文 (相手を言う文)
+    だけで探す. 相手の名前があれば, その文に名前があることも確かめる
+    (後ろの「この判定は…とだけ比べています。」や別の相手の数に当たって,
+    違う相手の数を同じ数と見なさないため).
     答え合わせの check は答えの日の実際の値で数えるので, 学習のときの
     評価と同じ行にはならない. 数がたまたま同じでも同じ数と見なさない
     (見なすと, 箇条の先頭の答え合わせの 2 つの文を外してしまうため)
@@ -3567,7 +3575,14 @@ def same_measure(verdict: dict[str, Any], meta: dict[str, Any]) -> bool:
     # 学習のときの評価の文は ML-Quest の形 (「91.7% (11/12)」「75.0%」)
     right = math.floor(value * rows + 0.5)
     model = f"{value:.1%} ({right}/{int(rows)})"
-    same = model in text and f"{baseline:.1%}" in text.replace(model, "")
+    if model not in text:
+        return False
+    rival = text.split(model, 1)[1].split("。", 2)
+    sentence = rival[1] if len(rival) > 1 else ""
+    name = found.get("baseline_name")
+    same = f"{baseline:.1%}" in sentence and (
+        not isinstance(name, str) or not name or name in sentence
+    )
 
     return same
 
@@ -4030,7 +4045,10 @@ def experiment_brief(
     before = list(brief.get("points") or [])
     same = found_text is not None and same_measure(verdict, meta)
     if same:
-        before = before[2:]
+        before = [
+            point for point in before[2:]
+            if not (isinstance(point, str) and point.startswith(COUNTED_HEAD))
+        ]
     # 渡した表の数が参考であることの文は, その数を続けないときと, 答え
     # 合わせで負けた文が判定に使った数を言うときは添えない
     if same or (isinstance(behind, str) and behind):
