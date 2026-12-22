@@ -45,6 +45,17 @@ UNPREDICTED = "予測なし"
 # 基準と同じ値のときの理由の箇条 (画面の箇条書きの「、」「。」の文)
 TIE_POINT = "同じ値なので、当てにしてよい差がありません。"
 
+# 学習・評価の相手の一部を渡した表で数え直せず, 学習のときの判定も無い
+# ときの理由と次にすること (灰. 数え直せた相手だけで判定すると, 最も
+# 手強い相手と比べていない判定になるため)
+UNCOUNTED_REASON = (
+    "学習のときの判定がありません。学習・評価の相手の一部は渡した表で数え"
+    "直せないので、この表だけでは判定しません。"
+)
+UNCOUNTED_NEXT = (
+    "学習・評価の段階で実験の判定が出ているかを確かめてください。"
+)
+
 # 元の実験の判定を結論にしたとき, 推論した表の判定の文の代わりに, 推論
 # した表の数の後に添える文 (ML-Studio の R33 の「参考の数」. 結論の色を
 # 決めなかった数に判定の言葉を付けないため)
@@ -1963,16 +1974,37 @@ def rival_points(check: dict[str, Any]) -> list[str]:
         str(item) for item in check.get("rival_names") or []
         if isinstance(item, str) and item
     ]
-    if is_number(count) and count > 1 and len(names) == count:
+    uncounted = [
+        str(item) for item in check.get("uncounted") or []
+        if isinstance(item, str) and item
+    ]
+    if uncounted:
+        # 学習・評価の相手の一部しか数え直せないときは, 同じ相手とは言わず,
+        # 数え直せなかった相手と数え直せた相手を分けて書く (相手の数は
+        # 決め打ちしない)
+        missing = "、".join(f"「{item}」" for item in uncounted)
+        points.append(
+            f"学習・評価の判定の相手のうち、{missing}は渡した表で数え直せ"
+            "ないので比べていません。"
+        )
+        if len(names) > 1:
+            listed = "、".join(f"「{item}」" for item in names)
+            points.append(
+                f"数え直せた相手 ({listed}) のうち、最も手強い「{name}」と"
+                "比べました。"
+            )
+        else:
+            points.append(f"数え直せた相手は「{name}」だけです。")
+    elif is_number(count) and count > 1 and len(names) == count:
         listed = "、".join(f"「{item}」" for item in names)
         points.append(
-            f"学習・評価の判定と同じ {count_text(count)} つの相手 ({listed}) "
-            f"のうち、最も手強い「{name}」と比べました。"
+            f"学習・評価の判定と同じ相手 ({listed}) のうち、最も手強い"
+            f"「{name}」と比べました。"
         )
     elif is_number(count) and count > 1:
         points.append(
-            f"学習・評価の判定と同じ {count_text(count)} つの相手のうち、"
-            f"最も手強い「{name}」と比べました。"
+            f"学習・評価の判定と同じ相手のうち、最も手強い「{name}」と"
+            "比べました。"
         )
     else:
         points.append(f"比べる相手は、学習・評価の判定と同じ「{name}」です。")
@@ -3699,11 +3731,18 @@ def judged_brief(
     # 決め直した損得は, 学習のときの損の差の判定と違う決め方になる
     if verdict.get("measure") == "decision" and decision_changed(meta):
         return changed_brief(brief)
-    # 元の実験の判定が無ければ, 正解か実際の値と比べた判定のまま
+    # 学習・評価の相手の一部を数え直せなかった確認は, 最も手強い相手と
+    # 比べていないので結論を決めない (学習のときの判定を結論にし, 確認の
+    # 数は参考にする. ML-Studio の R33)
+    uncounted = mapping(meta.get("check")).get("uncounted")
+    # 元の実験の判定が無ければ, 正解か実際の値と比べた判定のまま (数え
+    # 直せない相手があれば, 学習のときの判定が無いので灰)
     if level not in ("good", "unclear", "bad"):
+        if uncounted:
+            return uncounted_brief(brief, reference)
         return with_measures({**brief, "level": own}, verdict, "other")
     # 推論した表か答え合わせで明らかに下回れば, 結論を下げる
-    if own == "bad":
+    if own == "bad" and not uncounted:
         return with_measures({**brief, "level": "bad"}, verdict, "other")
     # 答え合わせで負けた文は, 緑か黄の結論の根拠にだけ添える
     if own != "unclear" or level == "bad":
@@ -3721,6 +3760,45 @@ def judged_brief(
     aligned = experiment_brief(brief, verdict, meta, behind)
 
     return aligned
+
+
+def uncounted_brief(
+    brief: dict[str, Any], reference: Any
+) -> dict[str, Any]:
+    """
+    学習・評価の相手の一部を渡した表で数え直せず, 元の実験の判定も無い
+    結果の要約 (灰) を返す関数
+
+    Parameters
+    ----------
+    brief: dict[str, Any]
+        正解か実際の値と比べた要約
+    reference: Any
+        要約の reference_points (判定の文を外し, 数と参考であることの文に
+        した箇条. 無ければ要約の箇条のまま)
+
+    Returns
+    ----------
+    found: dict[str, Any]
+        灰の要約. 理由は足りないものと次にすることから始める
+    """
+    # 学習のときの評価で出したと言う参考の文は, 判定が無いことと食い違う
+    # ので外す. 理由の文は箇条に重ねない
+    points = [
+        point for point in (
+            reference if isinstance(reference, list)
+            else brief.get("points") or []
+        ) if point != REFERENCE_POINT
+    ]
+    found = {
+        **{key: value for key, value in brief.items() if key != "title"},
+        "verdict": "unknown", "level": "unknown",
+        "reason": UNCOUNTED_REASON,
+        "next": UNCOUNTED_NEXT,
+        "points": points,
+    }
+
+    return found
 
 
 def chain_verdict(
@@ -4112,10 +4190,12 @@ def followed_brief(
                 f"{head_of('unreliable')}{UPLIFT_MEASURED_BAD}"
             ),
             "next": UPLIFT_RETRY_NEXT,
-            # 箇条の最後の数え直しの文は, 先頭の文と同じ中身なので外す
+            # 箇条の最後の数え直しの文は, 先頭の文と同じ中身なので外す.
+            # 分けて残した行で良いという箇条も, 赤の結論の色を決めなかった
+            # 判定の文なので外す (R33 の「参考の数」)
             "points": [UPLIFT_MEASURED_BAD, *(
                 point for point in found.get("points") or []
-                if point != UPLIFT_MEASURED_POINT
+                if point not in (UPLIFT_MEASURED_POINT, better_point)
             )],
         }
     # 信頼区間の無い結果で, 緑なのに数え直した Qini 係数が 0 以下のときの黄への
@@ -4127,10 +4207,12 @@ def followed_brief(
             "verdict": "unknown", "level": "unclear",
             "reason": f"{UPLIFT_MEASURED_WORSE}",
             "next": UPLIFT_RETRY_NEXT,
-            # 箇条の最後の数え直しの文は, 先頭の文と同じ中身なので外す
+            # 箇条の最後の数え直しの文は, 先頭の文と同じ中身なので外す.
+            # 分けて残した行で良いという箇条も, 黄に下げた結論と食い違う
+            # ので外す
             "points": [UPLIFT_MEASURED_WORSE, *(
                 point for point in found.get("points") or []
-                if point != UPLIFT_MEASURED_POINT
+                if point not in (UPLIFT_MEASURED_POINT, better_point)
             )],
         }
 

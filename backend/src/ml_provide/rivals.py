@@ -63,6 +63,20 @@ QUANTILE_NAME = re.compile(
     r"を答える場合"
 )
 
+# 判定の表と損の差の表の相手の行の種類 (trivial_kind. ML-Quest の学習の
+# スクリプトが書く) のうち, 推論パッケージに無いモデルで, 推論の段階で数え
+# 直せない種類 (微調整の前のモデルと, 既製の特徴の上に頭だけ学習したモデル)
+# と, 今のやり方の種類
+UNCOUNTED_KINDS = frozenset({"before", "head"})
+CURRENT_KIND = "current"
+
+# 種類の無い前の行で, 推論の段階で数え直せない相手と確かに分かる名前の
+# 始まり (ML-Quest の学習のスクリプトが書く, 微調整の前のモデルと, 既製の
+# 特徴の上に頭だけ学習したモデルの名前)
+UNCOUNTED_HEADS = (
+    "微調整の前の既製のモデル (", "既製の特徴の上に頭だけ学習したモデル (",
+)
+
 # 今のやり方の名前 (学習のスクリプトと同じ「今のやり方 (<名前>)」) と,
 # 比べる相手を答えていない問題の名前
 CURRENT_NAME = "今のやり方 ({name})"
@@ -369,6 +383,75 @@ def table_answers(
     return answers
 
 
+def uncounted_names(
+    rows: list[dict[str, Any]], column: str, current: bool
+) -> list[str]:
+    """
+    評価の表の相手のうち, 推論の段階で渡した表を使って数え直せない相手の
+    名前を集める関数
+
+    数え直せるのは, 学習用の値を常に返すモデル (名前から返す値が分かる)
+    と, 今のやり方 (問題の設定の決まりで作り直せるとき) だけ. 頭だけ学習
+    したモデルや微調整の前のモデルのように, 推論パッケージに無いモデルの
+    相手は数え直せない. 行に相手の種類 trivial_kind があれば種類で見分け
+    (before と head は数え直せない. current は作り直せなければ数え直せ
+    ない. constant は答えの形によらず数え直せる). 種類の無い前の行は,
+    数え直せないと名前で確かに分かる行 (微調整の前のモデル, 頭だけ学習
+    したモデル, 作り直せない今のやり方) だけを挙げる. 分からない行は挙げ
+    ない (列ごとの平均値を返すモデルのように, 名前から答えを読めなくても
+    数え直せる相手を取り違えて, 結論を下げなくなるのを避けるため) (ML-Studio の R33. 数え直せない相手を黙って外して
+    比べると, 学習・評価で赤の実験が推論の段階で緑になりうるため)
+
+    Parameters
+    ----------
+    rows: list[dict[str, Any]]
+        評価の表の行
+    column: str
+        比べる正解の列
+    current: bool
+        今のやり方を推論した表で作り直せるか
+
+    Returns
+    ----------
+    names: list[str]
+        数え直せない相手の名前 (表の順. 重なりは除く). 別のデータで数えた
+        値の行は, 推論の段階でも数え直さない相手なので含めない
+    """
+    names: list[str] = []
+    for row in rows:
+        # (評価のファイルを読むと, 他の行にだけある列も None で埋まるので,
+        # 列の名前でなく値で見る)
+        if row.get("trivial_rate") is not None or (
+            row.get("trivial_error") is not None
+        ):
+            continue
+        # 相手の行は, 指標の無い行 (当たりの数か誤差の大小の数) と, 選んだ
+        # 指標のその列の行 (行ごとの差)
+        if row.get("metric") is not None:
+            if row.get("column") != column or row.get("diff_mean") is None:
+                continue
+        elif row.get("trivial_correct") is None and (
+            row.get("better_rows") is None
+        ):
+            continue
+        name = row.get("trivial_name")
+        if not isinstance(name, str) or not name.strip():
+            # 名前の無い行は, 学習用の値を常に返すモデル
+            continue
+        name = name.strip()
+        kind = row.get("trivial_kind")
+        if isinstance(kind, str) and kind:
+            if kind in UNCOUNTED_KINDS or (kind == CURRENT_KIND and not current):
+                names.append(name)
+            continue
+        if name.startswith(UNCOUNTED_HEADS) or (
+            name.startswith(DEFAULT_CURRENT) and not current
+        ):
+            names.append(name)
+
+    return list(dict.fromkeys(names))
+
+
 def center_answers(
     bundle: ml_inference.Bundle, column: str
 ) -> list[dict[str, Any]]:
@@ -602,7 +685,9 @@ def rival_spec(
     spec: dict[str, Any]
         answers (学習用のデータから作った, 常に同じ値を返すモデルの name
         と answer), current (今のやり方の決まり. 無ければ None),
-        current_name (今のやり方の名前), named (問題の設定で答えた比べる
+        current_name (今のやり方の名前), uncounted (評価の表の相手のうち,
+        渡した表で数え直せない相手の名前. uncounted_names), named (問題の
+        設定で答えた比べる
         相手の名前. 学習で今のやり方と比べなかったことの評価の名前が先.
         無ければ None), question (今のやり方を書く問いの題. 評価があれば
         その問い. 今のやり方を答えた問題, 問いが出ない問題と, 問題が
@@ -618,6 +703,7 @@ def rival_spec(
     # 元の実験の評価の表 (たどれなければ, 量は目的の値の標準化の中心).
     # 表の形が崩れていれば, 学習・評価と同じく判定できないので相手を作らない
     answers: list[dict[str, Any]] = []
+    table: list[dict[str, Any]] = []
     broken = False
     untested: Optional[dict[str, str]] = None
     quantile: Optional[dict[str, Any]] = None
@@ -628,6 +714,7 @@ def rival_spec(
         if rows is None:
             broken = True
         else:
+            table = rows
             answers = table_answers(rows, target, amount)
             metric = named_amount(rows, target) if amount else None
             # 学習で今のやり方と比べなかったこと (ML-Quest が書いた名前と問い)
@@ -661,6 +748,7 @@ def rival_spec(
     )
     spec = {
         "answers": answers, "current": rule,
+        "uncounted": uncounted_names(table, target, rule is not None),
         "current_name": (
             CURRENT_NAME.format(name=named) if named else DEFAULT_CURRENT
         ),

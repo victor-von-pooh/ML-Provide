@@ -15,6 +15,7 @@ from fastapi.testclient import TestClient
 from ml_quest import example_problem
 from ml_quest.problem import applies
 from ml_quest.questions import BY_ID
+from ml_quest.verdict import UNTESTED_TITLES
 from samples import FORECAST_SAMPLE
 from test_api import client  # noqa: F401
 from test_chains import write_data, write_part
@@ -266,7 +267,7 @@ def test_brief_names_rival() -> None:
         found["points"]
     )
     assert (
-        "学習・評価の判定と同じ 2 つの相手 (「常に平均値 (10) を返すモデル」、"
+        "学習・評価の判定と同じ相手 (「常に平均値 (10) を返すモデル」、"
         "「常に中央値 (16) を返すモデル」) のうち、最も手強い「常に中央値 (16) "
         "を返すモデル」と比べました。"
     ) in found["points"]
@@ -275,7 +276,7 @@ def test_brief_names_rival() -> None:
         {"learned_checked": True}, {**check, "rival_names": None}
     )
     assert (
-        "学習・評価の判定と同じ 2 つの相手のうち、最も手強い「常に中央値 "
+        "学習・評価の判定と同じ相手のうち、最も手強い「常に中央値 "
         "(16) を返すモデル」と比べました。"
     ) in named_only["points"]
     # 問いの題が無い (今のやり方を答えたか, 問いが出ない) ときは 1 文だけ
@@ -511,7 +512,7 @@ def test_predict_names_untested_rival(
     ]
     points = view["brief"]["points"]
     assert (
-        "学習・評価の判定と同じ 2 つの相手 (「常に平均値 (0.05) を返す"
+        "学習・評価の判定と同じ相手 (「常に平均値 (0.05) を返す"
         "モデル」、「常に中央値 (-0.1) を返すモデル」) のうち、最も手強い"
         f"「{view['check']['baseline_name']}」と比べました。"
     ) in points
@@ -947,7 +948,7 @@ def test_untested_title() -> None:
     )
     brief = {"verdict": "reliable", "points": ["MAE は 1 です。", untested]}
     assert untested_title(brief) == {
-        **brief, "title": "常に同じ値を返すモデルを上回りました"
+        **brief, "title": UNTESTED_TITLES["good"]
     }
     # 当てにならない要約と, 答えた相手と比べた要約は変えない
     for kept in (

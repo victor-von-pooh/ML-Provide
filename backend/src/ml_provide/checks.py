@@ -522,6 +522,34 @@ def result_check(
     current: Optional[pd.Series] = None, build_current: bool = True
 ) -> Optional[dict[str, Any]]:
     """
+    予測を正解の列と比べて, 当てになるかの確認の値を数え, 数え直せない
+    相手の名前を添える関数
+
+    引数は counted_check と同じ
+
+    Returns
+    ----------
+    check: Optional[dict[str, Any]]
+        counted_check の中身. 評価の表に渡した表で数え直せない相手が
+        あれば, その名前の並び uncounted も持つ (結論は学習のときの判定に
+        し, この確認は参考の数にするため. ML-Studio の R33)
+    """
+    check = counted_check(
+        frame, target, task, decision, rivals, current, build_current
+    )
+    uncounted = rivals.get("uncounted") if isinstance(rivals, dict) else None
+    if check is not None and isinstance(uncounted, list) and uncounted:
+        check["uncounted"] = [str(name) for name in uncounted]
+
+    return check
+
+
+def counted_check(
+    frame: pd.DataFrame, target: str, task: Optional[str],
+    decision: Any = None, rivals: Any = None,
+    current: Optional[pd.Series] = None, build_current: bool = True
+) -> Optional[dict[str, Any]]:
+    """
     予測を正解の列と比べて, 当てになるかの確認の値を数える関数
 
     Parameters
