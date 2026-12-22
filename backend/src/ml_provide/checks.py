@@ -8,6 +8,7 @@ from ml_quest.verdict import judge_decision_row
 
 from ml_provide.metric_table import AMOUNT_METRIC, CLASS_METRIC, NAMED_AMOUNTS
 from ml_provide.rivals import (
+    DEFAULT_CURRENT,
     amount_entries,
     chosen_amount,
     chosen_class,
@@ -489,7 +490,7 @@ def quantity_check(
             base = np.maximum(aligned[mask].to_numpy(dtype=float), stock)
             loss_rows.append(loss_row(
                 model[mask.to_numpy()], losses_of(base, mask),
-                str(rivals.get("current_name") or "今のやり方"),
+                str(rivals.get("current_name") or DEFAULT_CURRENT),
             ))
     if not loss_rows:
         return None
