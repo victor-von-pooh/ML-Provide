@@ -590,6 +590,35 @@ def uplift_points(
     return points
 
 
+def measured_text(meta: dict[str, Any], qini: float) -> str:
+    """
+    渡した表で数え直した Qini 係数の数だけの文を返す関数 (判定の言葉は
+    使わない. 元の実験の判定を結論にしたときの参考の数)
+
+    Parameters
+    ----------
+    meta: dict[str, Any]
+        result.yaml の中身
+    qini: float
+        数え直した Qini 係数
+
+    Returns
+    ----------
+    text: str
+        係数と, 信頼区間があればその幅の文
+    """
+    interval = mapping(mapping(meta.get("uplift")).get("measured_interval"))
+    low, high = interval.get("low"), interval.get("high")
+    text = f"渡した表で数え直した Qini 係数は {value_text(qini)} です。"
+    if is_number(low) and is_number(high):
+        text += (
+            f"95 % の信頼区間は {value_text(float(low))} から "
+            f"{value_text(float(high))} です。"
+        )
+
+    return text
+
+
 def uplift_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
     """
     効果の結果の要約を返す関数
@@ -707,6 +736,14 @@ def uplift_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
         # 数はそろって比べたが差が偶然の範囲なので黄 (R33). 色を付けないと,
         # 元の実験の判定が無いときに unknown から灰になるため
         brief["level"] = "unclear"
+    # 元の実験の判定を結論にし, 数え直しが結論の色を変えないときの箇条
+    # (数え直しの判定の文の代わりに, 係数の数と参考であることの文)
+    measured_qini = qini_of(summary.get("measured"))
+    if counted is not None and measured_qini is not None:
+        brief["reference_points"] = [
+            uplift_points(test, counted)[0], measured_text(meta, measured_qini),
+            REFERENCE_POINT,
+        ]
 
     return brief
 
@@ -2030,6 +2067,35 @@ def level_ending(level: str) -> str:
     return text
 
 
+def reference_of(
+    points: list[str], judging: list[str], at: int
+) -> list[str]:
+    """
+    元の実験の判定を結論にするときの箇条を作る関数
+
+    結論の色を決めなかった表の判定の文を外し, 数の後に REFERENCE_POINT
+    を置く (ML-Studio の R33 の「参考の数」)
+
+    Parameters
+    ----------
+    points: list[str]
+        要約の箇条
+    judging: list[str]
+        外す判定の文
+    at: int
+        REFERENCE_POINT を置く場所 (判定の文を外した後の並びで数える)
+
+    Returns
+    ----------
+    found: list[str]
+        判定の文を外し, REFERENCE_POINT を置いた箇条
+    """
+    found = [point for point in points if point not in judging]
+    found.insert(min(at, len(found)), REFERENCE_POINT)
+
+    return found
+
+
 def compared_brief(
     meta: dict[str, Any], check: dict[str, Any], basis: str = "正解の列"
 ) -> dict[str, Any]:
@@ -2051,9 +2117,9 @@ def compared_brief(
     found: dict[str, Any]
         verdict, reason, next, points と, 正解の列と比べたときは判定に
         使った数 (measures). 相手を上回ったときは, そのことの箇条
-        better_point (aligned_brief が結論の色を見て外す). 推論した表の
-        判定の文 (相手との大小の文, 偶然の見込み, 黄と灰の結び) の箇条
-        check_points (元の実験の判定を結論にするとき aligned_brief が外す)
+        better_point (aligned_brief が結論の色を見て外す). 元の実験の
+        判定を結論にするときの箇条 reference_points (推論した表の判定の
+        文を外し, 数の後に REFERENCE_POINT を置いたもの)
     """
     value, baseline = float(check["value"]), float(check["baseline"])
     name = check.get("baseline_name")
@@ -2229,9 +2295,9 @@ def compared_brief(
     # 上回ったことの箇条 (元の実験が緑でないときは, 結論と食い違うので外す)
     if better and len(points) > 2:
         found["better_point"] = points[2]
-    # 推論した表の判定の文 (大小の文と, 偶然の見込みと結び. 元の実験の
-    # 判定を結論にしたときは参考の数にするので外す)
-    found["check_points"] = [points[2], *judging]
+    # 元の実験の判定を結論にしたときの箇条 (推論した表の判定の文を外し,
+    # 数の後に参考であることを添える)
+    found["reference_points"] = reference_of(points, [points[2], *judging], 2)
 
     return found
 
@@ -2802,9 +2868,12 @@ KEY_HEADS = (
 )
 
 # 数で切るときも必ず残す箇条の一部. 数えなかった行と, 比べなかった列や件
-# の断り (「まだ分からない 3 日は数えていません (…)。」など) と, その他の
-# 指標を記録しないことの断り
-KEY_PARTS = ("は数えていません", "比べていません。", OTHER_METRIC_KEY)
+# の断り (「まだ分からない 3 日は数えていません (…)。」など), その他の
+# 指標を記録しないことの断り, 渡した表の数が参考であることの断り (落ちると,
+# 判定の言葉の無い数が何の数か分からないため)
+KEY_PARTS = (
+    "は数えていません", "比べていません。", OTHER_METRIC_KEY, REFERENCE_POINT
+)
 
 
 def key_point(point: str) -> bool:
@@ -2915,7 +2984,7 @@ def latest_brief(
 def ahead_check_lines(
     meta: dict[str, Any], check: dict[str, Any], ahead: dict[str, Any],
     unit: str
-) -> tuple[str, str, Optional[bool]]:
+) -> tuple[str, str, Optional[bool], str]:
     """
     答え合わせの, 実際の値で数えた確認の文を返す関数
 
@@ -2932,9 +3001,10 @@ def ahead_check_lines(
 
     Returns
     ----------
-    lines: tuple[str, str, Optional[bool]]
+    lines: tuple[str, str, Optional[bool], str]
         比べた数と値の文, 基準との比べの文, 基準より良いか (同じなら
-        None)
+        None), 基準の値だけの文 (元の実験の判定を結論にしたときに, 比べの
+        文の代わりに出す)
     """
     target = ahead.get("target") or meta.get("check_target")
     rows = count_text(check.get("rows"))
@@ -2970,6 +3040,12 @@ def ahead_check_lines(
                 f"({point_percent(baseline)}) "
             )
             stated = ""
+        # 基準の値だけの文 (「常に傘を持っていかない場合 (80%) 」を
+        # 「常に傘を持っていかない場合の accuracy は 80% です。」に)
+        named = base.rstrip().rsplit(" (", 1)[0]
+        rival_line = stated or (
+            f"{named}の{accuracy}は {point_percent(baseline)} です。"
+        )
         if stated:
             base = "モデルは、この値"
         better = (
@@ -2996,6 +3072,9 @@ def ahead_check_lines(
             "モデルは、この値" if rival
             else f"常に平均を答える場合 ({two_text(baseline)}) "
         )
+        rival_line = stated or (
+            f"常に平均を答える場合の{mae}は {two_text(baseline)} です。"
+        )
         better = (
             None if value == baseline
             else beats(AMOUNT_METRIC, value, baseline)
@@ -3008,7 +3087,7 @@ def ahead_check_lines(
             else f"{base}よりずれが小さいです。" if better
             else f"{base}よりずれが大きいです。"
         )
-    lines = (line, compare, better)
+    lines = (line, compare, better, rival_line)
 
     return lines
 
@@ -3088,6 +3167,11 @@ def ahead_brief(
         actual = float(loss["actual"])
         always, never = float(loss["always"]), float(loss["never"])
         text = judged.text or ""
+        losses = (
+            f"見逃しと空振りの損は {value_text(actual)} です。常に{verb}"
+            f"場合は {value_text(always)}、常に{negative}場合は "
+            f"{value_text(never)} です。"
+        )
         found = {
             "verdict": verdict,
             "reason": f"{head_of(verdict)}{text}"
@@ -3097,12 +3181,15 @@ def ahead_brief(
                 *([text] if text else []),
                 *([judged.chance] if judged.chance else []),
                 *([told] if told else []),
-                f"見逃しと空振りの損は {value_text(actual)} です。常に{verb}"
-                f"場合は {value_text(always)}、常に{negative}場合は "
-                f"{value_text(never)} です。",
+                losses,
                 *notes,
             ],
             "check_level": level,
+            # 元の実験の判定を結論にしたときの箇条 (損の差の判定の文と偶然
+            # の見込みを外し, 損の数の後に参考であることを添える)
+            "reference_points": [
+                *([told] if told else []), losses, REFERENCE_POINT, *notes,
+            ],
         }
         behind = behind_text(rows_table, judged, rows, unit)
         if behind is not None:
@@ -3113,7 +3200,7 @@ def ahead_brief(
     check = meta.get("check")
     if not isinstance(check, dict):
         return None
-    line, compare, _ = ahead_check_lines(meta, check, ahead, unit)
+    line, compare, _, rival_line = ahead_check_lines(meta, check, ahead, unit)
     method = (
         "見逃しと空振りの損が行ごとに違うので、損でなく"
         f"{spaced_name(CLASS_METRIC)}で判定しました。"
@@ -3134,8 +3221,12 @@ def ahead_brief(
             *rival_points(check), *notes,
         ],
         "check_level": level,
-        # 元の実験の判定を結論にしたときに外す, 答え合わせの判定の文
-        "check_points": [closing] if closing else [],
+        # 元の実験の判定を結論にしたときの箇条 (大小の文と結びの代わりに,
+        # 相手の値だけの文と参考であることの文)
+        "reference_points": [
+            *([told] if told else []), line, rival_line, REFERENCE_POINT,
+            *rival_points(check), *notes,
+        ],
     }
 
     return found
@@ -3536,7 +3627,7 @@ def judged_brief(
     損得が学習のときと違い, 元の実験を損の差で判定したときは灰にする.
     元の実験の判定が緑, 黄, 赤なら, その色をラベルにする. 正解か実際の値と
     比べた判定は, 赤のときだけ結論を下げる. 他は数を参考として並べ, 判定
-    の文 (check_points) は外す. 元の実験の判定
+    の文は外す (reference_points). 元の実験の判定
     が無い (灰) ときは, 正解か実際の値と比べた判定にする. 検索, 効果,
     需要, 異常の結果は, 元の実験の判定が緑, 黄, 赤ならその色にする
     (followed_brief. 決め直した損得が学習のときと違い, 元の実験を損の差
@@ -3565,13 +3656,10 @@ def judged_brief(
     own = brief.get("check_level")
     behind = brief.get("behind")
     better_point = brief.get("better_point")
-    judging = [
-        point for point in brief.get("check_points") or []
-        if isinstance(point, str)
-    ]
+    reference = brief.get("reference_points")
     brief = {
         key: value for key, value in brief.items()
-        if key not in ("behind", "better_point", "check_points")
+        if key not in ("behind", "better_point", "reference_points")
     }
     # 元の実験の判定がある検索, 効果, 需要, 異常の結果の, その色での結論
     # (同じ評価で学習・評価の段階が判定するため)
@@ -3586,7 +3674,7 @@ def judged_brief(
         verdict.get("level") in ("good", "unclear", "bad")
     ):
         return followed_brief(
-            brief, verdict, mapping(meta), rule, better_point
+            brief, verdict, mapping(meta), rule, better_point, reference
         )
     if not isinstance(own, str):
         lowered = lowered_brief(brief, verdict, meta)
@@ -3609,13 +3697,17 @@ def judged_brief(
     # 答え合わせで負けた文は, 緑か黄の結論の根拠にだけ添える
     if own != "unclear" or level == "bad":
         behind = None
-    # 推論した表の判定の文 (上回ったことの箇条も) は, 結論の色を決め
-    # ないので外し, 数は参考の数にする
-    if isinstance(better_point, str) and better_point not in judging:
-        judging.append(better_point)
-    aligned = experiment_brief(
-        brief, verdict, meta, behind, reference=tuple(judging)
-    )
+    # 推論した表の判定の文は, 結論の色を決めないので外し, 数は参考の数に
+    # する (reference_points の無い要約は, 上回ったことの箇条を緑でない
+    # 結論から外す)
+    if isinstance(reference, list):
+        brief = {**brief, "points": reference}
+    elif level != "good" and isinstance(better_point, str):
+        brief = {**brief, "points": [
+            point for point in brief.get("points") or []
+            if point != better_point
+        ]}
+    aligned = experiment_brief(brief, verdict, meta, behind)
 
     return aligned
 
@@ -3797,8 +3889,7 @@ def changed_brief(brief: dict[str, Any]) -> dict[str, Any]:
 
 def experiment_brief(
     brief: dict[str, Any], verdict: dict[str, Any], meta: dict[str, Any],
-    behind: Any = None, use: Optional[str] = None,
-    reference: tuple[str, ...] = (),
+    behind: Any = None, use: Optional[str] = None
 ) -> dict[str, Any]:
     """
     元の実験の判定 (緑, 黄, 赤) を結論の判定にした要約を返す関数
@@ -3816,10 +3907,6 @@ def experiment_brief(
         ときの文 (behind_text. 無ければ None)
     use: Optional[str] = None
         判定に使ったデータの呼び方 (experiment_measure)
-    reference: tuple[str, ...] = ()
-        元の箇条のうち推論した表の判定の文 (check_points). 結論の色を
-        決めないので外し, 最初の文の場所に REFERENCE_POINT を置く
-        (ML-Studio の R33 の「参考の数」)
 
     Returns
     ----------
@@ -3855,15 +3942,10 @@ def experiment_brief(
     same = found_text is not None and same_measure(verdict, meta.get("check"))
     if same:
         before = before[2:]
-    # 推論した表の判定の文は外し, 数の後に参考であることを添える (数を
-    # 続けないときは添えない)
-    dropped = [index for index, point in enumerate(before)
-               if point in reference]
-    if dropped:
-        kept = [point for point in before if point not in reference]
-        if not same:
-            kept.insert(dropped[0], REFERENCE_POINT)
-        before = kept
+    # 渡した表の数が参考であることの文は, その数を続けないときと, 答え
+    # 合わせで負けた文が判定に使った数を言うときは添えない
+    if same or (isinstance(behind, str) and behind):
+        before = [point for point in before if point != REFERENCE_POINT]
     points.extend(before)
 
     # 次にすること (緑は元の要約が当てになるならその文)
@@ -3942,7 +4024,7 @@ def followed_rule(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
 
 def followed_brief(
     brief: dict[str, Any], verdict: dict[str, Any], meta: dict[str, Any],
-    rule: dict[str, Any], better_point: Any = None
+    rule: dict[str, Any], better_point: Any = None, reference: Any = None
 ) -> dict[str, Any]:
     """
     検索, 効果, 需要, 異常, ランキングの結果の要約を, 元の実験の判定
@@ -3968,6 +4050,10 @@ def followed_brief(
         followed_rule の決まり
     better_point: Any = None
         上回ったことの箇条 (緑でない結論では外す)
+    reference: Any = None
+        渡した表の判定が結論の色を変えないときの箇条 (効果の
+        reference_points. 渡した表の判定の文を外し, 数と参考であることの
+        文にしたもの. 無ければ None)
 
     Returns
     ----------
@@ -3976,6 +4062,18 @@ def followed_brief(
         呼び, 次にすることは決まりの判定の色ごとの文にする
     """
     level = str(verdict.get("level"))
+    # 効果の渡した表で数え直した判定 (赤と, 信頼区間の無い 0 以下は, 結論を
+    # 下げることがある)
+    measured = (
+        measured_level(meta) if meta.get("kind") == "uplift" else None
+    )
+    lowered = (measured == "bad" and level != "bad") or (
+        measured == "untested" and level == "good"
+    )
+    # 渡した表の判定が結論の色を変えないときは, その判定の文を外して数を
+    # 参考の数にする (ML-Studio の R33 の「参考の数」)
+    if isinstance(reference, list) and not lowered:
+        brief = {**brief, "points": reference}
     # 上回ったことの箇条は, 緑でない結論と食い違うので外す
     if level != "good" and isinstance(better_point, str):
         brief = {**brief, "points": [
@@ -3995,9 +4093,6 @@ def followed_brief(
     # 効果で, 渡した表で数え直した Qini 係数の信頼区間が全て 0 より下のときの
     # 赤への引き下げ (分類と量の推論した表の判定が赤のときと同じ扱い. 信頼区間が
     # 0 を含むときは偶然の範囲なので色を変えない)
-    measured = (
-        measured_level(meta) if meta.get("kind") == "uplift" else None
-    )
     if measured == "bad" and level != "bad":
         found = {
             **{key: value for key, value in found.items() if key != "title"},

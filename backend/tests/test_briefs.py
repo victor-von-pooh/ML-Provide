@@ -156,7 +156,11 @@ def test_class_brief() -> None:
         "headline_note": None,
         "check_level": "good",
         "better_point": "常に同じ答えを選ぶより、よく当たります。",
-        "check_points": ["常に同じ答えを選ぶより、よく当たります。"],
+        "reference_points": [
+            "渡した表の 40 件で測った accuracy は 80% (32 件が正解) です。",
+            "同じ 40 件で、常に「四角」と答えるだけでも 35% になります。",
+            REFERENCE_POINT,
+        ],
     }
 
     # 学習に使った件を見分けられたら, 学習に使っていない件で測ったと言う
@@ -483,7 +487,12 @@ def test_amount_brief() -> None:
         "headline_note": "300 件の値を予測した。範囲は 4.2 から 900.2。",
         "check_level": "good",
         "better_point": "常に平均を答えるより、ずれが小さいです。",
-        "check_points": ["常に平均を答えるより、ずれが小さいです。"],
+        "reference_points": [
+            "渡した表の 300 件で測った MAE は 24.54 です。",
+            "同じ 300 件で、常に正解の平均を答えると、MAE は 165.18 "
+            "になります。",
+            REFERENCE_POINT,
+        ],
     }
 
     # 行ごとの差を記録していない前の結果は, 差を確かめられない
@@ -584,6 +593,11 @@ def test_uplift_brief() -> None:
         ],
         "headline": "効果の高い 2 件に配る",
         "headline_note": "配る数の上限は 5 件です。効果が 0 より大きいのは 66.7% です。",
+        "reference_points": [
+            "分けて残した行では、でたらめに配るより良いです。",
+            "渡した表で数え直した Qini 係数は 0.5 です。",
+            REFERENCE_POINT,
+        ],
     }
     assert "Qini" not in brief["reason"]
     assert not any("Qini" in point for point in brief["points"])
@@ -1512,13 +1526,23 @@ def test_diff_brief_with_measured_interval() -> None:
     """
     bad = "渡した表で数え直すと、でたらめに配るより悪く、偶然の差とは言えません。"
     chance = "渡した表で数え直すと、でたらめに配る場合との差は偶然の範囲です。"
-    # 緑で区間が 0 を含めば, 係数が負でも緑のまま (偶然の範囲)
+    # 緑で区間が 0 を含めば, 係数が負でも緑のまま (偶然の範囲). 渡した表の
+    # 判定の文は出さず, 係数と区間を参考の数として出す (R33 の「参考の数」)
     meta, verdict = uplift_case(0.2)
     changed = with_interval(meta, -0.05, "chance")
     found = aligned_brief(brief_of(changed), verdict, changed)
     assert found is not None
     assert (found["level"], found["verdict"]) == ("good", "reliable")
-    assert chance in found["points"]
+    assert chance not in found["points"]
+    assert found["points"][-2:] == [
+        "渡した表で数え直した Qini 係数は -0.05 です。95 % の信頼区間は "
+        "-0.15 から 0.05 です。",
+        REFERENCE_POINT,
+    ]
+    # 元の実験の判定が無ければ, 渡した表の判定が結論で, その文を残す
+    found = aligned_brief(brief_of(changed), {"level": "unknown"}, changed)
+    assert found is not None and chance in found["points"]
+    assert REFERENCE_POINT not in found["points"]
     # 緑でも黄でも, 区間が全て 0 より下なら赤
     for qini, level in ((0.2, "good"), (0.0, "unclear")):
         meta, verdict = uplift_case(qini)
@@ -1535,11 +1559,16 @@ def test_diff_brief_with_measured_interval() -> None:
         )
         assert found["next"] == UPLIFT_RETRY
         assert "title" not in found
-    # 黄で区間が 0 より上でも, 色は上げない
+    # 黄で区間が 0 より上でも, 色は上げない. 黄の結論の下に「良いです」も
+    # 出さない
     meta, verdict = uplift_case(0.0)
     changed = with_interval(meta, 0.5, "good")
     found = aligned_brief(brief_of(changed), verdict, changed)
     assert found is not None and found["level"] == "unclear"
+    assert "渡した表で数え直すと、でたらめに配るより良いです。" not in (
+        found["points"]
+    )
+    assert REFERENCE_POINT in found["points"]
 
 
 @pytest.mark.parametrize("kind", ["uplift", "demand", "anomaly"])
@@ -2125,6 +2154,13 @@ def test_trimmed_points_keeps_key_points() -> None:
     assert kept == [*fewer[:4], fewer[5], fewer[6]]
     # 上限までなら切らない
     assert trimmed_points(points[:MAX_POINTS]) == points[:MAX_POINTS]
+
+    # 渡した表の数が参考であることの文も落とさない (落ちると, 判定の言葉の
+    # 無い数が何の数か分からないため)
+    many = [f"箇条 {index}。" for index in range(8)]
+    many.insert(7, REFERENCE_POINT)
+    kept = trimmed_points(many)
+    assert len(kept) == MAX_POINTS and REFERENCE_POINT in kept
 
 
 def test_chain_verdict_only_for_chain() -> None:
