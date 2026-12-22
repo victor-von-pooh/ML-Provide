@@ -1990,8 +1990,8 @@ def rival_points(check: dict[str, Any]) -> list[str]:
         if len(names) > 1:
             listed = "、".join(f"「{item}」" for item in names)
             points.append(
-                f"数え直せた {count_text(len(names))} つの相手 ({listed}) の"
-                f"うち、最も手強い「{name}」と比べました。"
+                f"数え直せた相手 ({listed}) のうち、最も手強い「{name}」と"
+                "比べました。"
             )
         else:
             points.append(f"数え直せた相手は「{name}」だけです。")

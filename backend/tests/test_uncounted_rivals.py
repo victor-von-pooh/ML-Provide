@@ -17,6 +17,7 @@ from ml_provide.briefs import (
     UNCOUNTED_REASON,
     aligned_brief,
     brief_of,
+    rival_points,
 )
 from ml_provide.rivals import uncounted_names
 
@@ -256,3 +257,31 @@ def test_uncounted_without_experiment() -> None:
     assert found["points"][0] == UNCOUNTED_REASON
     assert REFERENCE_POINT in found["points"]
     assert "よく当たります" not in "".join(found["points"])
+
+
+def test_rival_points_without_count() -> None:
+    """
+    数え直せない相手があるとき, 何と比べたかの箇条が相手の数を言わない
+    ことを確かめる関数 (数を決め打ちすると事実と合わず, 10 以上で
+    「10つ」と読めるため. ML-Quest の判定の文と同じ)
+
+    Returns
+    ----------
+    None
+    """
+    names = [f"常に「{label}」を返すモデル" for label in "abcdefghijk"]
+    check = {
+        "baseline_name": names[0], "rivals": len(names), "rival_names": names,
+        "uncounted": [HEAD],
+    }
+    points = rival_points(check)
+    listed = "、".join(f"「{name}」" for name in names)
+    assert points == [
+        UNCOUNTED_POINT,
+        f"数え直せた相手 ({listed}) のうち、最も手強い「{names[0]}」と"
+        "比べました。",
+    ]
+    assert not any("つの相手" in point for point in points)
+    # 1 つなら, その相手だけと言う
+    single = {**check, "rivals": 1, "rival_names": names[:1]}
+    assert rival_points(single)[1] == f"数え直せた相手は「{names[0]}」だけです。"
