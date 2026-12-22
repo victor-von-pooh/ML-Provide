@@ -11,6 +11,7 @@ from test_api import client, create, write_project  # noqa: F401
 
 from ml_provide.briefs import (
     MAX_POINTS,
+    REFERENCE_POINT,
     UNCHECKED_LEARNED,
     UNCLEAR_NEXT,
     action_count_text,
@@ -73,7 +74,9 @@ UPLIFT: dict[str, Any] = {
 }
 
 
-def accuracy(value: float, baseline: float) -> dict[str, Any]:
+def accuracy(
+    value: float, baseline: float, rows: int = 40
+) -> dict[str, Any]:
     """
     分類の正解の列と比べた確認を返す関数
 
@@ -83,6 +86,8 @@ def accuracy(value: float, baseline: float) -> dict[str, Any]:
         accuracy
     baseline: float
         最も多い答えを選んだ accuracy
+    rows: int = 40
+        比べた行の数
 
     Returns
     ----------
@@ -90,7 +95,7 @@ def accuracy(value: float, baseline: float) -> dict[str, Any]:
         確認
     """
     check = {"metric": "accuracy", "value": value, "baseline": baseline,
-             "baseline_label": "四角", "rows": 40}
+             "baseline_label": "四角", "rows": rows}
 
     return check
 
@@ -151,6 +156,7 @@ def test_class_brief() -> None:
         "headline_note": None,
         "check_level": "good",
         "better_point": "常に同じ答えを選ぶより、よく当たります。",
+        "check_points": ["常に同じ答えを選ぶより、よく当たります。"],
     }
 
     # 学習に使った件を見分けられたら, 学習に使っていない件で測ったと言う
@@ -222,8 +228,9 @@ def test_class_brief() -> None:
 
 def test_better_point_on_unclear() -> None:
     """
-    元の実験が黄か赤で結論が緑でないときは, 推論した表で上回ったという
-    箇条を外すことを確かめる関数 (ラベルと食い違って読めるため)
+    元の実験の判定を結論にしたとき, 推論した表で上回ったという箇条を
+    結論の色によらず外し, 数は参考として残すことを確かめる関数
+    (ML-Studio の R33 の「参考の数」)
 
     Returns
     ----------
@@ -236,7 +243,7 @@ def test_better_point_on_unclear() -> None:
         "text": "テスト用の数の文。", "split": "test", "rows": 225,
         "measure": "metric",
     }
-    for level in ("unclear", "bad"):
+    for level in ("unclear", "bad", "good"):
         found = aligned_brief(
             brief_of(meta), {**experiment, "level": level}, meta
         )
@@ -244,12 +251,65 @@ def test_better_point_on_unclear() -> None:
         assert found["level"] == level
         assert better not in found["points"]
         assert "better_point" not in found
-    # 緑の結論では残す
-    found = aligned_brief(brief_of(meta), {
-        **experiment, "level": "good", "title": "比べる相手を上回りました"
+        assert "check_points" not in found
+        # 推論した表の数は残し, その後に参考であることを添える
+        assert found["points"][1:] == [
+            "渡した表の 40 件で測った accuracy は 80% (32 件が正解) です。",
+            "同じ 40 件で、常に「四角」と答えるだけでも 35% になります。",
+            REFERENCE_POINT,
+        ]
+
+
+def test_unclear_check_under_good() -> None:
+    """
+    元の実験が緑で推論した表の判定が黄のとき, 結論を緑にし, 推論した
+    表の黄の結びを理由の箇条に出さないことを確かめる関数
+
+    学習の評価で上回った結論と「差があるとは言えません」が並ぶと, 使う
+    人はどちらを信じればよいか分からないため. 学習の評価がテスト用の
+    45 行で緑, 渡した表の 60 件で黄になった音声の分類の数
+
+    Returns
+    ----------
+    None
+    """
+    meta = {**SORTING, "check": accuracy(0.15, 0.1, rows=60)}
+    brief = brief_of(meta)
+    assert brief is not None and brief["check_level"] == "unclear"
+    experiment = {
+        "level": "good", "title": "比べる相手を上回りました",
+        "text": "テスト用の数の文。", "split": "test", "rows": 45,
+        "measure": "metric",
+    }
+    found = aligned_brief(brief, experiment, meta)
+    assert found is not None
+    assert found["level"] == "good"
+    assert found["reason"].startswith("当てになる。学習の評価で比べる相手を")
+    joined = "".join(found["points"])
+    assert "偶然の範囲" not in joined and "差があるとは言えません" not in joined
+    assert "よく当たります" not in joined
+    assert REFERENCE_POINT in found["points"]
+    # 黄の結論でも, 推論した表の黄の結びを重ねて出さない
+    found = aligned_brief(brief, {
+        **experiment, "level": "unclear",
+        "title": "比べる相手と差があるとは言えません",
     }, meta)
     assert found is not None
-    assert better in found["points"]
+    assert "偶然の範囲の差で、差があるとは言えません。" not in found["points"]
+    # 赤の結論でも, 推論した表の黄の文を並べない
+    found = aligned_brief(brief, {
+        **experiment, "level": "bad",
+        "title": "比べる相手を明らかに下回りました",
+    }, meta)
+    assert found is not None
+    assert found["level"] == "bad"
+    assert "偶然の範囲の差で、差があるとは言えません。" not in found["points"]
+    # 元の実験の判定が無ければ, 推論した表の判定が結論で, 結びを残す
+    found = aligned_brief(brief, {"level": "unknown"}, meta)
+    assert found is not None
+    assert found["level"] == "unclear"
+    assert "偶然の範囲の差で、差があるとは言えません。" in found["points"]
+    assert REFERENCE_POINT not in found["points"]
 
 
 def test_class_brief_held() -> None:
@@ -423,6 +483,7 @@ def test_amount_brief() -> None:
         "headline_note": "300 件の値を予測した。範囲は 4.2 から 900.2。",
         "check_level": "good",
         "better_point": "常に平均を答えるより、ずれが小さいです。",
+        "check_points": ["常に平均を答えるより、ずれが小さいです。"],
     }
 
     # 行ごとの差を記録していない前の結果は, 差を確かめられない

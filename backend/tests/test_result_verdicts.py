@@ -11,6 +11,7 @@ from verdict_helpers import BAD_ROW, write_evaluation
 
 from ml_provide import api, result_verdicts
 from ml_provide.briefs import (
+    REFERENCE_POINT,
     RETRAIN_NEXT,
     TARGET_NEXT,
     aligned_brief,
@@ -473,7 +474,11 @@ def test_result_verdict_made(
     assert one["brief"]["verdict"] == "unknown"
     assert one["brief"]["level"] == "unclear"
     assert one["brief"]["points"][0] == learned
-    assert one["brief"]["points"][1:] == plain["brief"]["points"]
+    # (渡した表の数は参考として残し, 渡した表の判定の文の代わりに参考で
+    # あることを添える)
+    assert one["brief"]["points"][1:] == [
+        *plain["brief"]["points"][:2], REFERENCE_POINT
+    ]
     assert one["brief"]["measures"] == [
         {"text": learned, "role": "basis"},
         *({**item, "role": "other"} for item in plain["brief"]["measures"]),

@@ -9,7 +9,7 @@ from ml_provide.aheads import (
     freq_name,
     with_actual,
 )
-from ml_provide.briefs import aligned_brief, brief_of
+from ml_provide.briefs import REFERENCE_POINT, aligned_brief, brief_of
 from ml_provide.chains import answers_of
 from ml_provide.latest import basis_text
 
@@ -453,6 +453,17 @@ def test_brief_by_action_accuracy() -> None:
     assert brief["reason"].endswith(
         "偶然の範囲の差で、差があるとは言えません。"
     )
+
+    # 元の実験が緑なら結論は緑で, 答え合わせの黄の結びは理由の箇条に
+    # 出さず, 数は参考として残す (緑の結論と黄の文を並べないため)
+    found = aligned_brief(brief, {
+        "level": "good", "title": "比べる相手を上回りました",
+        "text": "テスト用の数の文。", "split": "test", "rows": 548,
+        "measure": "metric",
+    }, {**meta, "ahead_tally": tally, "check": {"metric": "accuracy"}})
+    assert found is not None and found["level"] == "good"
+    assert "偶然の範囲の差で、差があるとは言えません。" not in found["points"]
+    assert found["points"][1:5] == [*brief["points"][:3], REFERENCE_POINT]
 
 
 def test_table_matches_tally(tmp_path: Path) -> None:

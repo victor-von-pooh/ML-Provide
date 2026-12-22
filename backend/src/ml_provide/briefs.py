@@ -45,6 +45,13 @@ UNPREDICTED = "予測なし"
 # 基準と同じ値のときの理由の箇条 (画面の箇条書きの「、」「。」の文)
 TIE_POINT = "同じ値なので、当てにしてよい差がありません。"
 
+# 元の実験の判定を結論にしたとき, 推論した表の判定の文の代わりに, 推論
+# した表の数の後に添える文 (ML-Studio の R33 の「参考の数」. 結論の色を
+# 決めなかった数に判定の言葉を付けないため)
+REFERENCE_POINT = (
+    "渡した表の数は参考です。結論の判定は、学習のときの評価で出しています。"
+)
+
 # 学び直す前の見直しの次にすること (分類と量で同じ文)
 RETRAIN_NEXT = "正解の付け方と使う列を見直してから、学び直してください。"
 
@@ -2044,7 +2051,9 @@ def compared_brief(
     found: dict[str, Any]
         verdict, reason, next, points と, 正解の列と比べたときは判定に
         使った数 (measures). 相手を上回ったときは, そのことの箇条
-        better_point (aligned_brief が結論の色を見て外す)
+        better_point (aligned_brief が結論の色を見て外す). 推論した表の
+        判定の文 (相手との大小の文, 偶然の見込み, 黄と灰の結び) の箇条
+        check_points (元の実験の判定を結論にするとき aligned_brief が外す)
     """
     value, baseline = float(check["value"]), float(check["baseline"])
     name = check.get("baseline_name")
@@ -2059,6 +2068,8 @@ def compared_brief(
     reliable = level == "good"
     # 黄と灰の結びを理由の文が既に言うか (損の差の表の文)
     closed = False
+    # 推論した表の判定の文 (大小の文の他の, 偶然の見込みと結び)
+    judging: list[str] = []
     if check.get("metric") == "loss":
         rows = check.get("rows")
         counted = count_text(rows)
@@ -2089,6 +2100,7 @@ def compared_brief(
         ]
         if judged.chance:
             points.append(judged.chance)
+            judging.append(judged.chance)
     elif check.get("metric") == CLASS_METRIC:
         checked = float(check["rows"])
         right = count_text(math.floor(value * checked + 0.5))
@@ -2184,6 +2196,7 @@ def compared_brief(
     if closing:
         ending += closing
         points.append(closing)
+        judging.append(closing)
     points += rival_points(check)
     verdict = LEVEL_VERDICTS[level]
     if plain:
@@ -2216,6 +2229,9 @@ def compared_brief(
     # 上回ったことの箇条 (元の実験が緑でないときは, 結論と食い違うので外す)
     if better and len(points) > 2:
         found["better_point"] = points[2]
+    # 推論した表の判定の文 (大小の文と, 偶然の見込みと結び. 元の実験の
+    # 判定を結論にしたときは参考の数にするので外す)
+    found["check_points"] = [points[2], *judging]
 
     return found
 
@@ -3118,6 +3134,8 @@ def ahead_brief(
             *rival_points(check), *notes,
         ],
         "check_level": level,
+        # 元の実験の判定を結論にしたときに外す, 答え合わせの判定の文
+        "check_points": [closing] if closing else [],
     }
 
     return found
@@ -3517,14 +3535,16 @@ def judged_brief(
     次の順で決める. 段をつないだ結果は, 答え合わせの判定にする. 決め直した
     損得が学習のときと違い, 元の実験を損の差で判定したときは灰にする.
     元の実験の判定が緑, 黄, 赤なら, その色をラベルにする. 正解か実際の値と
-    比べた判定は, 赤のときだけ結論を下げ, 他は根拠に並べる. 元の実験の判定
+    比べた判定は, 赤のときだけ結論を下げる. 他は数を参考として並べ, 判定
+    の文 (check_points) は外す. 元の実験の判定
     が無い (灰) ときは, 正解か実際の値と比べた判定にする. 検索, 効果,
     需要, 異常の結果は, 元の実験の判定が緑, 黄, 赤ならその色にする
     (followed_brief. 決め直した損得が学習のときと違い, 元の実験を損の差
     で判定したときは灰). 他の結果は,
     lowered_brief で下げる向きだけそろえる. 元の実験の判定を結論にする
-    とき, 答え合わせで負けた文 (behind) は緑か黄の結論にだけ添え, 推論
-    した表で上回ったという箇条 (better_point) は緑でない結論から外す
+    とき, 答え合わせで負けた文 (behind) は緑か黄の結論にだけ添える. 推論
+    した表で上回ったという箇条 (better_point) は, 分類と量では結論の色に
+    よらず外し, 他の結果では緑でない結論から外す
 
     Parameters
     ----------
@@ -3545,9 +3565,13 @@ def judged_brief(
     own = brief.get("check_level")
     behind = brief.get("behind")
     better_point = brief.get("better_point")
+    judging = [
+        point for point in brief.get("check_points") or []
+        if isinstance(point, str)
+    ]
     brief = {
         key: value for key, value in brief.items()
-        if key not in ("behind", "better_point")
+        if key not in ("behind", "better_point", "check_points")
     }
     # 元の実験の判定がある検索, 効果, 需要, 異常の結果の, その色での結論
     # (同じ評価で学習・評価の段階が判定するため)
@@ -3585,13 +3609,13 @@ def judged_brief(
     # 答え合わせで負けた文は, 緑か黄の結論の根拠にだけ添える
     if own != "unclear" or level == "bad":
         behind = None
-    # 上回ったことの箇条は, 緑でない結論と食い違うので外す
-    if level != "good" and isinstance(better_point, str):
-        brief = {**brief, "points": [
-            point for point in brief.get("points") or []
-            if point != better_point
-        ]}
-    aligned = experiment_brief(brief, verdict, meta, behind)
+    # 推論した表の判定の文 (上回ったことの箇条も) は, 結論の色を決め
+    # ないので外し, 数は参考の数にする
+    if isinstance(better_point, str) and better_point not in judging:
+        judging.append(better_point)
+    aligned = experiment_brief(
+        brief, verdict, meta, behind, reference=tuple(judging)
+    )
 
     return aligned
 
@@ -3773,7 +3797,8 @@ def changed_brief(brief: dict[str, Any]) -> dict[str, Any]:
 
 def experiment_brief(
     brief: dict[str, Any], verdict: dict[str, Any], meta: dict[str, Any],
-    behind: Any = None, use: Optional[str] = None
+    behind: Any = None, use: Optional[str] = None,
+    reference: tuple[str, ...] = (),
 ) -> dict[str, Any]:
     """
     元の実験の判定 (緑, 黄, 赤) を結論の判定にした要約を返す関数
@@ -3791,6 +3816,10 @@ def experiment_brief(
         ときの文 (behind_text. 無ければ None)
     use: Optional[str] = None
         判定に使ったデータの呼び方 (experiment_measure)
+    reference: tuple[str, ...] = ()
+        元の箇条のうち推論した表の判定の文 (check_points). 結論の色を
+        決めないので外し, 最初の文の場所に REFERENCE_POINT を置く
+        (ML-Studio の R33 の「参考の数」)
 
     Returns
     ----------
@@ -3823,8 +3852,18 @@ def experiment_brief(
     # 渡した表の数が学習のときの評価と同じ数なら, 同じ説明になるので
     # 元の箇条の 2 つ (渡した表の数と, 同じ件の比べる相手の数) を外す
     before = list(brief.get("points") or [])
-    if found_text is not None and same_measure(verdict, meta.get("check")):
+    same = found_text is not None and same_measure(verdict, meta.get("check"))
+    if same:
         before = before[2:]
+    # 推論した表の判定の文は外し, 数の後に参考であることを添える (数を
+    # 続けないときは添えない)
+    dropped = [index for index, point in enumerate(before)
+               if point in reference]
+    if dropped:
+        kept = [point for point in before if point not in reference]
+        if not same:
+            kept.insert(dropped[0], REFERENCE_POINT)
+        before = kept
     points.extend(before)
 
     # 次にすること (緑は元の要約が当てになるならその文)
