@@ -20,6 +20,7 @@ from ml_quest.problem import applies
 from ml_quest.questions import BY_ID
 from ml_quest.verdict import (
     DECISION_EVALUATIONS,
+    KIND_NAMES,
     UNTESTED_EVALUATION,
     VERDICT_EVALUATIONS,
     MetricRow,
@@ -78,9 +79,9 @@ UNCOUNTED_HEADS = (
 )
 
 # 今のやり方の名前 (学習のスクリプトと同じ「今のやり方 (<名前>)」) と,
-# 比べる相手を答えていない問題の名前
-CURRENT_NAME = "今のやり方 ({name})"
-DEFAULT_CURRENT = "今のやり方"
+# 比べる相手を答えていない問題の名前 (呼び方は ML-Quest の判定の文と同じ物)
+DEFAULT_CURRENT = KIND_NAMES["current"]
+CURRENT_NAME = DEFAULT_CURRENT + " ({name})"
 
 # 今のやり方の問いの場所 (段に分けた問題の最後でない段は段の問い)
 CURRENT_KEYS = ("action.current", f"{ml_quest.PART}.current")
