@@ -15,6 +15,7 @@ from fastapi.testclient import TestClient
 from ml_quest import example_problem
 from ml_quest.problem import applies
 from ml_quest.questions import BY_ID
+from ml_quest.verdict import UNTESTED_TITLES
 from samples import FORECAST_SAMPLE
 from test_api import client  # noqa: F401
 from test_chains import write_data, write_part
@@ -947,7 +948,7 @@ def test_untested_title() -> None:
     )
     brief = {"verdict": "reliable", "points": ["MAE は 1 です。", untested]}
     assert untested_title(brief) == {
-        **brief, "title": "常に同じ値を返すモデルを上回りました"
+        **brief, "title": UNTESTED_TITLES["good"]
     }
     # 当てにならない要約と, 答えた相手と比べた要約は変えない
     for kept in (

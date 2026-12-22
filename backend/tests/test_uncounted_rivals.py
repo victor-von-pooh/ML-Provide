@@ -1,0 +1,258 @@
+"""
+推論の段階で数え直せない比べる相手 (頭だけ学習したモデルなど) を含む判定の
+表のテスト (ML-Studio の R33. 数え直せない相手を黙って外して比べず, 学習
+のときの判定を結論にする)
+"""
+from pathlib import Path
+from typing import Any
+
+import pytest
+from fastapi.testclient import TestClient
+from test_api import client, create, write_project  # noqa: F401
+from test_result_verdicts import predict
+from verdict_helpers import write_evaluation
+
+from ml_provide.briefs import (
+    REFERENCE_POINT,
+    UNCOUNTED_REASON,
+    aligned_brief,
+    brief_of,
+)
+from ml_provide.rivals import uncounted_names
+
+# 頭だけ学習したモデルの名前 (ML-Quest の学習のスクリプトが判定の表に書く名前)
+HEAD = "既製の特徴の上に頭だけ学習したモデル (backbone: openai/whisper-tiny)"
+
+# 数え直せないことを言う箇条
+UNCOUNTED_POINT = (
+    f"学習・評価の判定の相手のうち、「{HEAD}」は渡した表で数え直せないので"
+    "比べていません。"
+)
+
+
+def table(correct: int, constant: int, head: int) -> list[dict[str, Any]]:
+    """
+    常に「no」を返すモデルと頭だけ学習したモデルを相手にした, 12 行の
+    判定の表の行を返す関数 (ML-Quest の分類の雛形が書く形. 指標の無い行と,
+    accuracy の列ごとの行)
+
+    Parameters
+    ----------
+    correct: int
+        モデルが当てた行の数
+    constant: int
+        常に「no」を返すモデルが当てた行の数
+    head: int
+        頭だけ学習したモデルが当てた行の数
+
+    Returns
+    ----------
+    rows: list[dict[str, Any]]
+        判定の表の行
+    """
+    rows: list[dict[str, Any]] = [
+        {"rows": 12, "correct": correct, "trivial_correct": constant,
+         "trivial_answer": "no"},
+        {"rows": 12, "correct": correct, "trivial_correct": head,
+         "trivial_answer": None, "trivial_name": HEAD},
+    ]
+    for name, hits in (("常に「no」を返すモデル", constant), (HEAD, head)):
+        rows.append({
+            "rows": 12, "correct": correct, "metric": "accuracy",
+            "metric_name": "accuracy", "column": "label",
+            "value": correct / 12, "trivial_value": hits / 12,
+            "diff_mean": (correct - hits) / 12, "diff_sd": 0.5,
+            "trivial_name": name,
+        })
+    # (評価のファイルの列は全ての行にそろえる. 学習のスクリプトが書く表も,
+    # 他の行にだけある列を None で埋める)
+    keys = list(dict.fromkeys(key for row in rows for key in row))
+    rows = [{key: row.get(key) for key in keys} for row in rows]
+
+    return rows
+
+
+def test_uncounted_names() -> None:
+    """
+    判定の表の相手のうち, 常に同じ答えを返すモデルと作り直せる今のやり方を
+    除いた相手を, 数え直せない相手として集めることを確かめる関数
+
+    Returns
+    ----------
+    None
+    """
+    rows = [
+        *table(9, 9, 9),
+        {"rows": 12, "correct": 9, "trivial_correct": 8,
+         "trivial_answer": None, "trivial_name": "今のやり方 (前の日と同じ)"},
+        {"rows": 12, "correct": 9, "trivial_rate": 0.7,
+         "trivial_answer": None, "trivial_name": "今のやり方"},
+    ]
+    assert uncounted_names(rows, "label", False, True) == [HEAD]
+    # 今のやり方を作り直せなければ, その相手も数え直せない
+    assert uncounted_names(rows, "label", False, False) == [
+        HEAD, "今のやり方 (前の日と同じ)"
+    ]
+    # 常に同じ答えを返す相手だけなら空
+    assert uncounted_names(table(9, 9, 9)[:1], "label", False, True) == []
+
+
+
+def test_uncounted_names_by_kind() -> None:
+    """
+    相手の行に種類 (trivial_kind) があれば, 名前でなく種類で数え直せる
+    かを見分けることを確かめる関数
+
+    Returns
+    ----------
+    None
+    """
+    rows = [
+        {"rows": 12, "correct": 9, "trivial_correct": 8, "trivial_answer": None,
+         "trivial_name": name, "trivial_kind": kind}
+        for name, kind in (
+            ("ある既製のモデル", "before"), ("別の名前の相手", "head"),
+            ("常に「no」を返すモデル", "constant"), ("決まりの相手", "current"),
+            # 種類が constant なら, 名前が決まりの形でなくても数え直せる
+            ("学習用の最頻値の相手", "constant"),
+        )
+    ]
+    assert uncounted_names(rows, "label", False, True) == [
+        "ある既製のモデル", "別の名前の相手"
+    ]
+    assert uncounted_names(rows, "label", False, False) == [
+        "ある既製のモデル", "別の名前の相手", "決まりの相手"
+    ]
+
+
+@pytest.mark.parametrize(
+    ("correct", "constant", "head", "level"),
+    [(5, 3, 11, "bad"), (12, 3, 3, "good"), (9, 9, 9, "unclear")],
+)
+def test_predict_with_head_rival(
+    tmp_path: Path, client: TestClient,  # noqa: F811
+    correct: int, constant: int, head: int, level: str,
+) -> None:
+    """
+    頭だけ学習したモデルを含む判定の表で学習した実験の推論の結果が, 学習の
+    ときの判定 (赤, 緑, 黄) を結論にし, 数え直せた相手との数を参考として
+    出すことを確かめる関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        一時ディレクトリ
+    client: TestClient
+        クライアント
+    correct: int
+        モデルが当てた行の数
+    constant: int
+        常に「no」を返すモデルが当てた行の数
+    head: int
+        頭だけ学習したモデルが当てた行の数
+    level: str
+        学習・評価の判定の色
+
+    Returns
+    ----------
+    None
+    """
+    paths = write_project(tmp_path / "project")
+    write_evaluation(paths["run"], "trivial_test", table(
+        correct, constant, head
+    ))
+    (paths["run"] / "run.json").write_text("{}", encoding="utf-8")
+    bundle = create(client, paths)
+    result = predict(client, bundle["id"], paths["fresh"])
+    assert result["experiment_verdict"]["level"] == level
+    check = result["check"]
+    # 数え直せない相手を外したことは, 黙らずに確認に残す
+    assert check["uncounted"] == [HEAD]
+    assert check["rivals"] == 1
+    found = result["brief"]
+    assert found["level"] == level
+    assert found["basis"] == "experiment"
+    points = found["points"]
+    assert UNCOUNTED_POINT in points
+    assert REFERENCE_POINT in points
+    # 渡した表の判定の言葉と, 相手の数の決め打ちは出さない
+    joined = "".join(points[1:])
+    for word in ("偶然の範囲", "よく当たります", "上回りません", "同じ 2 つ"):
+        assert word not in joined
+
+
+def uncounted_meta(own: tuple[float, float]) -> dict[str, Any]:
+    """
+    数え直せない相手を持つ, 正解の列と比べた分類の結果を返す関数
+
+    Parameters
+    ----------
+    own: tuple[float, float]
+        渡した表のモデルの accuracy と, 数え直せた相手の accuracy
+
+    Returns
+    ----------
+    meta: dict[str, Any]
+        result.yaml の中身
+    """
+    value, baseline = own
+    check = {
+        "metric": "accuracy", "value": value, "baseline": baseline,
+        "baseline_name": "常に「no」を返すモデル", "baseline_label": "no",
+        "rows": 60, "rivals": 1, "rival_names": ["常に「no」を返すモデル"],
+        "uncounted": [HEAD],
+    }
+    meta = {
+        "task": "classification", "summary": {"predicted": 60},
+        "has_target": True, "check": check,
+    }
+
+    return meta
+
+
+def test_uncounted_check_does_not_lower() -> None:
+    """
+    数え直せない相手があれば, 渡した表で数え直せた相手に明らかに負けても
+    結論を下げず, 学習のときの判定のままにすることを確かめる関数
+    (最も手強い相手と比べていない判定で, 結論を決めないため)
+
+    Returns
+    ----------
+    None
+    """
+    meta = uncounted_meta((0.1, 0.5))
+    brief = brief_of(meta)
+    assert brief is not None and brief["check_level"] == "bad"
+    good = {
+        "level": "good", "title": "比べる相手を上回りました",
+        "text": "テスト用の数の文。", "split": "test", "rows": 45,
+        "measure": "metric",
+    }
+    found = aligned_brief(brief, good, meta)
+    assert found is not None and found["level"] == "good"
+    assert REFERENCE_POINT in found["points"]
+    assert "常に「no」を返すモデルを上回りません。" not in found["points"]
+    # 数え直せない相手が無ければ, 今までどおり渡した表の赤で下げる
+    plain = uncounted_meta((0.1, 0.5))
+    del plain["check"]["uncounted"]
+    found = aligned_brief(brief_of(plain), good, plain)
+    assert found is not None and found["level"] == "bad"
+
+
+def test_uncounted_without_experiment() -> None:
+    """
+    数え直せない相手があり, 学習のときの判定も無ければ, 渡した表の判定に
+    せず灰にすることを確かめる関数
+
+    Returns
+    ----------
+    None
+    """
+    meta = uncounted_meta((0.9, 0.5))
+    found = aligned_brief(brief_of(meta), {"level": "unknown"}, meta)
+    assert found is not None
+    assert (found["level"], found["verdict"]) == ("unknown", "unknown")
+    assert found["reason"] == UNCOUNTED_REASON
+    assert found["points"][0] == UNCOUNTED_REASON
+    assert REFERENCE_POINT in found["points"]
+    assert "よく当たります" not in "".join(found["points"])

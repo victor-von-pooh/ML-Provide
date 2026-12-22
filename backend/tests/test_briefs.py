@@ -1596,6 +1596,15 @@ def test_uplift_test_point_follows_conclusion() -> None:
             )
             assert found is not None and found["level"] == level
             assert better not in found["points"]
+    # 数え直しで赤に下げた結論 (区間が全て 0 より下) と, 区間の無い 0 以下
+    # で黄に下げた結論からも外す (結論の色を決めなかった方の判定の文のため)
+    for changed in (
+        with_interval(meta, -0.3, "bad"),
+        {**meta, "summary": {**meta["summary"], "measured": {"qini": -0.1}}},
+    ):
+        found = aligned_brief(brief_of(changed), verdict, changed)
+        assert found is not None and found["level"] in ("bad", "unclear")
+        assert better not in found["points"]
 
 
 @pytest.mark.parametrize("kind", ["uplift", "demand", "anomaly"])

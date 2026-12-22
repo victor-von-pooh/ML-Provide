@@ -306,11 +306,11 @@ def test_tally_and_brief() -> None:
     brief = brief_of({**TRIAGE, "ahead_tally": tally, "check": check})
     assert brief is not None
     assert (brief["verdict"], brief["check_level"]) == ("unknown", "unclear")
-    assert brief["reason"] == (
+    # (続く, 最も手強い相手と比べたことの文は ML-Quest の判定の文のまま)
+    assert brief["reason"].startswith(
         "問題の設定で決めた損得で数えると、答え合わせできた "
         "3 日の損は 6 でした。いつも傘を持っていく場合の損は 1 で、差がある"
-        "とは言えません。比べた相手は 2 つあり、この結果は最も手強い相手"
-        "との比較です。"
+        "とは言えません。"
     )
     assert brief["next"].startswith("差がはっきりしないので")
     assert brief["points"][2] == (
