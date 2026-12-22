@@ -9,7 +9,7 @@ from ml_provide.aheads import (
     freq_name,
     with_actual,
 )
-from ml_provide.briefs import aligned_brief, brief_of
+from ml_provide.briefs import REFERENCE_POINT, aligned_brief, brief_of
 from ml_provide.chains import answers_of
 from ml_provide.latest import basis_text
 
@@ -454,6 +454,22 @@ def test_brief_by_action_accuracy() -> None:
         "偶然の範囲の差で、差があるとは言えません。"
     )
 
+    # 元の実験が緑なら結論は緑で, 答え合わせの大小の文と黄の結びは理由の
+    # 箇条に出さず, 数は参考として残す (緑の結論と黄の文を並べないため)
+    found = aligned_brief(brief, {
+        "level": "good", "title": "比べる相手を上回りました",
+        "text": "テスト用の数の文。", "split": "test", "rows": 548,
+        "measure": "metric",
+    }, {**meta, "ahead_tally": tally, "check": {"metric": "accuracy"}})
+    assert found is not None and found["level"] == "good"
+    assert "偶然の範囲の差で、差があるとは言えません。" not in found["points"]
+    assert found["points"][1:5] == [
+        *brief["points"][:2],
+        "常に傘を持っていかない場合の accuracy は 80% です。",
+        REFERENCE_POINT,
+    ]
+    assert not any("よく当たります" in point for point in found["points"])
+
 
 def test_table_matches_tally(tmp_path: Path) -> None:
     """
@@ -680,6 +696,8 @@ def test_conclusion_order() -> None:
         "より大きいですが、日数が少なく差があるとは言えません。判定は"
         "テスト用の 548 日で出しています。"
     )
+    # (判定に使った数は先頭の文が言うので, 参考であることの文は重ねない)
+    assert REFERENCE_POINT not in found["points"]
     assert found["measures"][0]["role"] == "basis"
     assert found["basis"] == "experiment"
     assert "behind" not in found
@@ -775,3 +793,87 @@ def test_conclusion_changed_terms() -> None:
     metric = {**GOOD_DECISION, "measure": "metric"}
     found = aligned_brief(brief_of(changed), metric, changed)
     assert found is not None and found["verdict"] == "reliable"
+
+
+def test_loss_tally_as_reference() -> None:
+    """
+    答え合わせを損で数えた結果で, 元の実験の判定を結論にしたとき, 答え
+    合わせの損の差の判定の文と偶然の見込みを出さず, 損の数を参考として
+    出すことを確かめる関数 (ML-Studio の R33 の「参考の数」)
+
+    Returns
+    ----------
+    None
+    """
+    outcomes = {"hit": 4, "miss": 3, "false_alarm": 2, "pass": 31}
+    losses = (
+        "見逃しと空振りの損は 17 です。常に傘を持っていく場合は 33、"
+        "常に傘を持っていかない場合は 35 です。"
+    )
+    # 損は小さいが偶然の範囲 (黄) の答え合わせと, 緑の学習の評価
+    near = {"rows": 40, "pending": 0, "missing": 0, "outcomes": outcomes,
+            "loss": {"actual": 17.0, "always": 33.0, "never": 35.0}}
+    meta = {**TRIAGE, "ahead_tally": near, "check": None}
+    brief = brief_of(meta)
+    assert brief is not None and brief["check_level"] == "unclear"
+    found = aligned_brief(brief, GOOD_DECISION, meta)
+    assert found is not None and found["level"] == "good"
+    joined = "".join(found["points"])
+    assert "差があるとは言えません" not in joined
+    assert "偶然" not in joined
+    assert losses in found["points"]
+    assert found["points"].index(REFERENCE_POINT) == (
+        found["points"].index(losses) + 1
+    )
+
+    # 損が明らかに小さい (緑) 答え合わせと, 黄の学習の評価
+    tally = {**near, "outcomes": {"hit": 8, "miss": 1, "false_alarm": 2,
+                                  "pass": 29},
+             "loss": {"actual": 7.0, "always": 31.0, "never": 45.0}}
+    meta = {**TRIAGE, "ahead_tally": tally, "check": None}
+    brief = brief_of(meta)
+    assert brief is not None and brief["check_level"] == "good"
+    unclear = {**GOOD_DECISION, "level": "unclear",
+               "title": "比べる相手と差があるとは言えません"}
+    found = aligned_brief(brief, unclear, meta)
+    assert found is not None and found["level"] == "unclear"
+    joined = "".join(found["points"][1:])
+    assert "損が小さくなります" not in joined
+    assert "偶然" not in joined
+    assert REFERENCE_POINT in found["points"]
+
+
+def test_ahead_accuracy_not_same_measure() -> None:
+    """
+    答え合わせの accuracy が学習の評価と件数も値も同じでも, 同じ数と
+    見なさず, 答え合わせの文を残すことを確かめる関数
+
+    答え合わせは答えの日の実際の値で数えるので, 学習の評価と同じ行には
+    ならない. 同じ数と見なすと, 先頭の答え合わせの 2 つの文が外れ, 相手の
+    値だけが残るため
+
+    Returns
+    ----------
+    None
+    """
+    outcomes = {"hit": 5, "miss": 3, "false_alarm": 2, "pass": 30}
+    tally = {"rows": 40, "pending": 0, "missing": 0, "outcomes": outcomes,
+             "loss": None}
+    check = {"metric": "accuracy", "value": 35 / 40, "baseline": 32 / 40,
+             "baseline_label": None, "acting": False, "rows": 40}
+    meta = {**TRIAGE, "ahead_tally": tally, "check": check}
+    verdict = {
+        "level": "good", "title": "比べる相手を上回りました",
+        "split": "test", "rows": 40, "measure": "metric",
+        "text": "テスト用の 40 行で、accuracy は 87.5% (35/40) でした。"
+                "同じ 40 行で、常に「no」を返すモデル (80.0%) を上回りました。",
+    }
+    brief = brief_of(meta)
+    assert brief is not None
+    found = aligned_brief(brief, verdict, meta)
+    assert found is not None
+    assert found["points"][1:] == [
+        *brief["points"][:2],
+        "常に傘を持っていかない場合の accuracy は 80% です。",
+        REFERENCE_POINT,
+    ]

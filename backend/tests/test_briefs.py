@@ -11,6 +11,7 @@ from test_api import client, create, write_project  # noqa: F401
 
 from ml_provide.briefs import (
     MAX_POINTS,
+    REFERENCE_POINT,
     UNCHECKED_LEARNED,
     UNCLEAR_NEXT,
     action_count_text,
@@ -73,7 +74,9 @@ UPLIFT: dict[str, Any] = {
 }
 
 
-def accuracy(value: float, baseline: float) -> dict[str, Any]:
+def accuracy(
+    value: float, baseline: float, rows: int = 40
+) -> dict[str, Any]:
     """
     分類の正解の列と比べた確認を返す関数
 
@@ -83,6 +86,8 @@ def accuracy(value: float, baseline: float) -> dict[str, Any]:
         accuracy
     baseline: float
         最も多い答えを選んだ accuracy
+    rows: int = 40
+        比べた行の数
 
     Returns
     ----------
@@ -90,7 +95,7 @@ def accuracy(value: float, baseline: float) -> dict[str, Any]:
         確認
     """
     check = {"metric": "accuracy", "value": value, "baseline": baseline,
-             "baseline_label": "四角", "rows": 40}
+             "baseline_label": "四角", "rows": rows}
 
     return check
 
@@ -151,6 +156,11 @@ def test_class_brief() -> None:
         "headline_note": None,
         "check_level": "good",
         "better_point": "常に同じ答えを選ぶより、よく当たります。",
+        "reference_points": [
+            "渡した表の 40 件で測った accuracy は 80% (32 件が正解) です。",
+            "同じ 40 件で、常に「四角」と答えるだけでも 35% になります。",
+            REFERENCE_POINT,
+        ],
     }
 
     # 学習に使った件を見分けられたら, 学習に使っていない件で測ったと言う
@@ -222,8 +232,9 @@ def test_class_brief() -> None:
 
 def test_better_point_on_unclear() -> None:
     """
-    元の実験が黄か赤で結論が緑でないときは, 推論した表で上回ったという
-    箇条を外すことを確かめる関数 (ラベルと食い違って読めるため)
+    元の実験の判定を結論にしたとき, 推論した表で上回ったという箇条を
+    結論の色によらず外し, 数は参考として残すことを確かめる関数
+    (ML-Studio の R33 の「参考の数」)
 
     Returns
     ----------
@@ -236,7 +247,7 @@ def test_better_point_on_unclear() -> None:
         "text": "テスト用の数の文。", "split": "test", "rows": 225,
         "measure": "metric",
     }
-    for level in ("unclear", "bad"):
+    for level in ("unclear", "bad", "good"):
         found = aligned_brief(
             brief_of(meta), {**experiment, "level": level}, meta
         )
@@ -244,12 +255,65 @@ def test_better_point_on_unclear() -> None:
         assert found["level"] == level
         assert better not in found["points"]
         assert "better_point" not in found
-    # 緑の結論では残す
-    found = aligned_brief(brief_of(meta), {
-        **experiment, "level": "good", "title": "比べる相手を上回りました"
+        assert "check_points" not in found
+        # 推論した表の数は残し, その後に参考であることを添える
+        assert found["points"][1:] == [
+            "渡した表の 40 件で測った accuracy は 80% (32 件が正解) です。",
+            "同じ 40 件で、常に「四角」と答えるだけでも 35% になります。",
+            REFERENCE_POINT,
+        ]
+
+
+def test_unclear_check_under_good() -> None:
+    """
+    元の実験が緑で推論した表の判定が黄のとき, 結論を緑にし, 推論した
+    表の黄の結びを理由の箇条に出さないことを確かめる関数
+
+    学習の評価で上回った結論と「差があるとは言えません」が並ぶと, 使う
+    人はどちらを信じればよいか分からないため. 学習の評価がテスト用の
+    45 行で緑, 渡した表の 60 件で黄になった音声の分類の数
+
+    Returns
+    ----------
+    None
+    """
+    meta = {**SORTING, "check": accuracy(0.15, 0.1, rows=60)}
+    brief = brief_of(meta)
+    assert brief is not None and brief["check_level"] == "unclear"
+    experiment = {
+        "level": "good", "title": "比べる相手を上回りました",
+        "text": "テスト用の数の文。", "split": "test", "rows": 45,
+        "measure": "metric",
+    }
+    found = aligned_brief(brief, experiment, meta)
+    assert found is not None
+    assert found["level"] == "good"
+    assert found["reason"].startswith("当てになる。学習の評価で比べる相手を")
+    joined = "".join(found["points"])
+    assert "偶然の範囲" not in joined and "差があるとは言えません" not in joined
+    assert "よく当たります" not in joined
+    assert REFERENCE_POINT in found["points"]
+    # 黄の結論でも, 推論した表の黄の結びを重ねて出さない
+    found = aligned_brief(brief, {
+        **experiment, "level": "unclear",
+        "title": "比べる相手と差があるとは言えません",
     }, meta)
     assert found is not None
-    assert better in found["points"]
+    assert "偶然の範囲の差で、差があるとは言えません。" not in found["points"]
+    # 赤の結論でも, 推論した表の黄の文を並べない
+    found = aligned_brief(brief, {
+        **experiment, "level": "bad",
+        "title": "比べる相手を明らかに下回りました",
+    }, meta)
+    assert found is not None
+    assert found["level"] == "bad"
+    assert "偶然の範囲の差で、差があるとは言えません。" not in found["points"]
+    # 元の実験の判定が無ければ, 推論した表の判定が結論で, 結びを残す
+    found = aligned_brief(brief, {"level": "unknown"}, meta)
+    assert found is not None
+    assert found["level"] == "unclear"
+    assert "偶然の範囲の差で、差があるとは言えません。" in found["points"]
+    assert REFERENCE_POINT not in found["points"]
 
 
 def test_class_brief_held() -> None:
@@ -423,6 +487,12 @@ def test_amount_brief() -> None:
         "headline_note": "300 件の値を予測した。範囲は 4.2 から 900.2。",
         "check_level": "good",
         "better_point": "常に平均を答えるより、ずれが小さいです。",
+        "reference_points": [
+            "渡した表の 300 件で測った MAE は 24.54 です。",
+            "同じ 300 件で、常に正解の平均を答えると、MAE は 165.18 "
+            "になります。",
+            REFERENCE_POINT,
+        ],
     }
 
     # 行ごとの差を記録していない前の結果は, 差を確かめられない
@@ -523,6 +593,12 @@ def test_uplift_brief() -> None:
         ],
         "headline": "効果の高い 2 件に配る",
         "headline_note": "配る数の上限は 5 件です。効果が 0 より大きいのは 66.7% です。",
+        "reference_points": [
+            "分けて残した行では、でたらめに配るより良いです。",
+            "渡した表で数え直した Qini 係数は 0.5 です。",
+            REFERENCE_POINT,
+        ],
+        "better_point": "分けて残した行では、でたらめに配るより良いです。",
     }
     assert "Qini" not in brief["reason"]
     assert not any("Qini" in point for point in brief["points"])
@@ -1451,13 +1527,23 @@ def test_diff_brief_with_measured_interval() -> None:
     """
     bad = "渡した表で数え直すと、でたらめに配るより悪く、偶然の差とは言えません。"
     chance = "渡した表で数え直すと、でたらめに配る場合との差は偶然の範囲です。"
-    # 緑で区間が 0 を含めば, 係数が負でも緑のまま (偶然の範囲)
+    # 緑で区間が 0 を含めば, 係数が負でも緑のまま (偶然の範囲). 渡した表の
+    # 判定の文は出さず, 係数と区間を参考の数として出す (R33 の「参考の数」)
     meta, verdict = uplift_case(0.2)
     changed = with_interval(meta, -0.05, "chance")
     found = aligned_brief(brief_of(changed), verdict, changed)
     assert found is not None
     assert (found["level"], found["verdict"]) == ("good", "reliable")
-    assert chance in found["points"]
+    assert chance not in found["points"]
+    assert found["points"][-2:] == [
+        "渡した表で数え直した Qini 係数は -0.05 です。95% の信頼区間は "
+        "-0.15 から 0.05 です。",
+        REFERENCE_POINT,
+    ]
+    # 元の実験の判定が無ければ, 渡した表の判定が結論で, その文を残す
+    found = aligned_brief(brief_of(changed), {"level": "unknown"}, changed)
+    assert found is not None and chance in found["points"]
+    assert REFERENCE_POINT not in found["points"]
     # 緑でも黄でも, 区間が全て 0 より下なら赤
     for qini, level in ((0.2, "good"), (0.0, "unclear")):
         meta, verdict = uplift_case(qini)
@@ -1474,11 +1560,42 @@ def test_diff_brief_with_measured_interval() -> None:
         )
         assert found["next"] == UPLIFT_RETRY
         assert "title" not in found
-    # 黄で区間が 0 より上でも, 色は上げない
+    # 黄で区間が 0 より上でも, 色は上げない. 黄の結論の下に「良いです」も
+    # 出さない
     meta, verdict = uplift_case(0.0)
     changed = with_interval(meta, 0.5, "good")
     found = aligned_brief(brief_of(changed), verdict, changed)
     assert found is not None and found["level"] == "unclear"
+    assert "渡した表で数え直すと、でたらめに配るより良いです。" not in (
+        found["points"]
+    )
+    assert REFERENCE_POINT in found["points"]
+
+
+def test_uplift_test_point_follows_conclusion() -> None:
+    """
+    効果の「分けて残した行では、でたらめに配るより良いです。」の箇条を,
+    緑の結論には残し, 黄と赤の結論からは外すことを確かめる関数
+
+    この文は学習の評価と同じ分割の Qini 係数の符号で良し悪しを言うので,
+    緑でない結論の下に出すと 2 つ目の判定になるため
+
+    Returns
+    ----------
+    None
+    """
+    better = "分けて残した行では、でたらめに配るより良いです。"
+    meta, verdict = uplift_case(0.2)
+    assert verdict["level"] == "good"
+    for changed in (meta, with_interval(meta, -0.05, "chance")):
+        found = aligned_brief(brief_of(changed), verdict, changed)
+        assert found is not None and better in found["points"]
+        for level in ("unclear", "bad"):
+            found = aligned_brief(
+                brief_of(changed), {**verdict, "level": level}, changed
+            )
+            assert found is not None and found["level"] == level
+            assert better not in found["points"]
 
 
 @pytest.mark.parametrize("kind", ["uplift", "demand", "anomaly"])
@@ -2064,6 +2181,13 @@ def test_trimmed_points_keeps_key_points() -> None:
     assert kept == [*fewer[:4], fewer[5], fewer[6]]
     # 上限までなら切らない
     assert trimmed_points(points[:MAX_POINTS]) == points[:MAX_POINTS]
+
+    # 渡した表の数が参考であることの文も落とさない (落ちると, 判定の言葉の
+    # 無い数が何の数か分からないため)
+    many = [f"箇条 {index}。" for index in range(8)]
+    many.insert(7, REFERENCE_POINT)
+    kept = trimmed_points(many)
+    assert len(kept) == MAX_POINTS and REFERENCE_POINT in kept
 
 
 def test_chain_verdict_only_for_chain() -> None:

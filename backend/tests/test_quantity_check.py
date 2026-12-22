@@ -17,6 +17,7 @@ from verdict_helpers import write_evaluation
 from ml_provide.briefs import (
     CHANGED_NEXT,
     CHANGED_REASON,
+    REFERENCE_POINT,
     aligned_brief,
     brief_of,
     check_level,
@@ -287,6 +288,14 @@ def test_same_verdict_as_training(
     head = "渡した表の 10 件で測った、置いた量の損は "
     assert any(point.startswith(head) for point in found["points"])
     assert not any(" MAE " in point for point in found["points"])
+    # 学習の評価を結論にしたときは, 渡した表の損の差の判定の文 (大小と
+    # 偶然の見込み) を外し, 参考であることを添える. 赤は渡した表の判定で
+    # 結論を下げるので, その文を残す
+    chance = any(point.startswith("この差") for point in found["points"])
+    if color == "bad":
+        assert REFERENCE_POINT not in found["points"]
+    else:
+        assert REFERENCE_POINT in found["points"] and not chance
 
 
 def test_unjudged_loss_check() -> None:
