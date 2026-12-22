@@ -267,7 +267,7 @@ def test_brief_names_rival() -> None:
         found["points"]
     )
     assert (
-        "学習・評価の判定と同じ 2 つの相手 (「常に平均値 (10) を返すモデル」、"
+        "学習・評価の判定と同じ相手 (「常に平均値 (10) を返すモデル」、"
         "「常に中央値 (16) を返すモデル」) のうち、最も手強い「常に中央値 (16) "
         "を返すモデル」と比べました。"
     ) in found["points"]
@@ -276,7 +276,7 @@ def test_brief_names_rival() -> None:
         {"learned_checked": True}, {**check, "rival_names": None}
     )
     assert (
-        "学習・評価の判定と同じ 2 つの相手のうち、最も手強い「常に中央値 "
+        "学習・評価の判定と同じ相手のうち、最も手強い「常に中央値 "
         "(16) を返すモデル」と比べました。"
     ) in named_only["points"]
     # 問いの題が無い (今のやり方を答えたか, 問いが出ない) ときは 1 文だけ
@@ -512,7 +512,7 @@ def test_predict_names_untested_rival(
     ]
     points = view["brief"]["points"]
     assert (
-        "学習・評価の判定と同じ 2 つの相手 (「常に平均値 (0.05) を返す"
+        "学習・評価の判定と同じ相手 (「常に平均値 (0.05) を返す"
         "モデル」、「常に中央値 (-0.1) を返すモデル」) のうち、最も手強い"
         f"「{view['check']['baseline_name']}」と比べました。"
     ) in points

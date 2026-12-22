@@ -1998,13 +1998,13 @@ def rival_points(check: dict[str, Any]) -> list[str]:
     elif is_number(count) and count > 1 and len(names) == count:
         listed = "、".join(f"「{item}」" for item in names)
         points.append(
-            f"学習・評価の判定と同じ {count_text(count)} つの相手 ({listed}) "
-            f"のうち、最も手強い「{name}」と比べました。"
+            f"学習・評価の判定と同じ相手 ({listed}) のうち、最も手強い"
+            f"「{name}」と比べました。"
         )
     elif is_number(count) and count > 1:
         points.append(
-            f"学習・評価の判定と同じ {count_text(count)} つの相手のうち、"
-            f"最も手強い「{name}」と比べました。"
+            f"学習・評価の判定と同じ相手のうち、最も手強い「{name}」と"
+            "比べました。"
         )
     else:
         points.append(f"比べる相手は、学習・評価の判定と同じ「{name}」です。")
@@ -3782,15 +3782,20 @@ def uncounted_brief(
     found: dict[str, Any]
         灰の要約. 理由は足りないものと次にすることから始める
     """
-    points = reference if isinstance(reference, list) else list(
-        brief.get("points") or []
-    )
+    # 学習のときの評価で出したと言う参考の文は, 判定が無いことと食い違う
+    # ので外す. 理由の文は箇条に重ねない
+    points = [
+        point for point in (
+            reference if isinstance(reference, list)
+            else brief.get("points") or []
+        ) if point != REFERENCE_POINT
+    ]
     found = {
         **{key: value for key, value in brief.items() if key != "title"},
         "verdict": "unknown", "level": "unknown",
         "reason": UNCOUNTED_REASON,
         "next": UNCOUNTED_NEXT,
-        "points": [UNCOUNTED_REASON, *points],
+        "points": points,
     }
 
     return found

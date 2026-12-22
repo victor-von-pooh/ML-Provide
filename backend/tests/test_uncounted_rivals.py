@@ -89,13 +89,13 @@ def test_uncounted_names() -> None:
         {"rows": 12, "correct": 9, "trivial_rate": 0.7,
          "trivial_answer": None, "trivial_name": "今のやり方"},
     ]
-    assert uncounted_names(rows, "label", False, True) == [HEAD]
+    assert uncounted_names(rows, "label", True) == [HEAD]
     # 今のやり方を作り直せなければ, その相手も数え直せない
-    assert uncounted_names(rows, "label", False, False) == [
+    assert uncounted_names(rows, "label", False) == [
         HEAD, "今のやり方 (前の日と同じ)"
     ]
     # 常に同じ答えを返す相手だけなら空
-    assert uncounted_names(table(9, 9, 9)[:1], "label", False, True) == []
+    assert uncounted_names(table(9, 9, 9)[:1], "label", True) == []
 
 
 
@@ -118,10 +118,10 @@ def test_uncounted_names_by_kind() -> None:
             ("学習用の最頻値の相手", "constant"),
         )
     ]
-    assert uncounted_names(rows, "label", False, True) == [
+    assert uncounted_names(rows, "label", True) == [
         "ある既製のモデル", "別の名前の相手"
     ]
-    assert uncounted_names(rows, "label", False, False) == [
+    assert uncounted_names(rows, "label", False) == [
         "ある既製のモデル", "別の名前の相手", "決まりの相手"
     ]
 
@@ -254,8 +254,11 @@ def test_uncounted_without_experiment() -> None:
     assert found is not None
     assert (found["level"], found["verdict"]) == ("unknown", "unknown")
     assert found["reason"] == UNCOUNTED_REASON
-    assert found["points"][0] == UNCOUNTED_REASON
-    assert REFERENCE_POINT in found["points"]
+    # 理由と同じ文を箇条に重ねず, 学習のときの評価で出したと言う参考の文も
+    # 出さない (判定が無いことと食い違うため)
+    assert UNCOUNTED_REASON not in found["points"]
+    assert REFERENCE_POINT not in found["points"]
+    assert UNCOUNTED_POINT in found["points"]
     assert "よく当たります" not in "".join(found["points"])
 
 
@@ -285,3 +288,37 @@ def test_rival_points_without_count() -> None:
     # 1 つなら, その相手だけと言う
     single = {**check, "rivals": 1, "rival_names": names[:1]}
     assert rival_points(single)[1] == f"数え直せた相手は「{names[0]}」だけです。"
+
+
+def test_column_mean_rival_is_counted() -> None:
+    """
+    正解の列が複数ある回帰の, 常に列ごとの平均値を返すモデルを, 数え直せ
+    ない相手と取り違えないことを確かめる関数
+
+    答えが「1.2, 3.4」の文字で名前から読めなくても, 数え直せないと確かに
+    分かる行ではないので挙げない. 挙げると, 渡した表が赤でも結論を下げ
+    なくなるため
+
+    Returns
+    ----------
+    None
+    """
+    name = "常に列ごとの平均値 (1.2, 3.4) を返すモデル"
+    rows: list[dict[str, Any]] = [
+        {"rows": 20, "better_rows": 12, "worse_rows": 8,
+         "trivial_answer": "1.2, 3.4", "trivial_name": name},
+        {"rows": 20, "metric": "mae", "column": "y1", "value": 1.0,
+         "trivial_value": 1.5, "diff_mean": -0.5, "diff_sd": 1.0,
+         "trivial_name": name},
+    ]
+    assert uncounted_names(rows, "y1", True) == []
+    assert uncounted_names(rows, "y1", False) == []
+    # 種類が constant なら, 答えの形によらず数え直せる
+    kinds = [{**row, "trivial_kind": "constant"} for row in rows]
+    assert uncounted_names(kinds, "y1", False) == []
+    # 名前で確かに分かる, 微調整の前のモデルは挙げる
+    before = {**rows[0], "trivial_name": "微調整の前の既製のモデル (base)",
+              "trivial_answer": None}
+    assert uncounted_names([*rows, before], "y1", True) == [
+        "微調整の前の既製のモデル (base)"
+    ]

@@ -70,6 +70,13 @@ QUANTILE_NAME = re.compile(
 UNCOUNTED_KINDS = frozenset({"before", "head"})
 CURRENT_KIND = "current"
 
+# 種類の無い前の行で, 推論の段階で数え直せない相手と確かに分かる名前の
+# 始まり (ML-Quest の学習のスクリプトが書く, 微調整の前のモデルと, 既製の
+# 特徴の上に頭だけ学習したモデルの名前)
+UNCOUNTED_HEADS = (
+    "微調整の前の既製のモデル (", "既製の特徴の上に頭だけ学習したモデル (",
+)
+
 # 今のやり方の名前 (学習のスクリプトと同じ「今のやり方 (<名前>)」) と,
 # 比べる相手を答えていない問題の名前
 CURRENT_NAME = "今のやり方 ({name})"
@@ -377,8 +384,7 @@ def table_answers(
 
 
 def uncounted_names(
-    rows: list[dict[str, Any]], column: str, amount: bool,
-    current: bool
+    rows: list[dict[str, Any]], column: str, current: bool
 ) -> list[str]:
     """
     評価の表の相手のうち, 推論の段階で渡した表を使って数え直せない相手の
@@ -389,7 +395,11 @@ def uncounted_names(
     したモデルや微調整の前のモデルのように, 推論パッケージに無いモデルの
     相手は数え直せない. 行に相手の種類 trivial_kind があれば種類で見分け
     (before と head は数え直せない. current は作り直せなければ数え直せ
-    ない), 種類の無い前の行は名前で見分ける (ML-Studio の R33. 数え直せない相手を黙って外して
+    ない. constant は答えの形によらず数え直せる). 種類の無い前の行は,
+    数え直せないと名前で確かに分かる行 (微調整の前のモデル, 頭だけ学習
+    したモデル, 作り直せない今のやり方) だけを挙げる. 分からない行は挙げ
+    ない (列ごとの平均値を返すモデルのように, 名前から答えを読めなくても
+    数え直せる相手を取り違えて, 結論を下げなくなるのを避けるため) (ML-Studio の R33. 数え直せない相手を黙って外して
     比べると, 学習・評価で赤の実験が推論の段階で緑になりうるため)
 
     Parameters
@@ -398,8 +408,6 @@ def uncounted_names(
         評価の表の行
     column: str
         比べる正解の列
-    amount: bool
-        量 (回帰と時系列) か
     current: bool
         今のやり方を推論した表で作り直せるか
 
@@ -436,11 +444,10 @@ def uncounted_names(
             if kind in UNCOUNTED_KINDS or (kind == CURRENT_KIND and not current):
                 names.append(name)
             continue
-        if answer_of(name, row.get("trivial_answer"), amount) is not None:
-            continue
-        if name.startswith(DEFAULT_CURRENT) and current:
-            continue
-        names.append(name)
+        if name.startswith(UNCOUNTED_HEADS) or (
+            name.startswith(DEFAULT_CURRENT) and not current
+        ):
+            names.append(name)
 
     return list(dict.fromkeys(names))
 
@@ -741,7 +748,7 @@ def rival_spec(
     )
     spec = {
         "answers": answers, "current": rule,
-        "uncounted": uncounted_names(table, target, amount, rule is not None),
+        "uncounted": uncounted_names(table, target, rule is not None),
         "current_name": (
             CURRENT_NAME.format(name=named) if named else DEFAULT_CURRENT
         ),
