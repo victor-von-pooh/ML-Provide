@@ -612,7 +612,7 @@ def measured_text(meta: dict[str, Any], qini: float) -> str:
     text = f"渡した表で数え直した Qini 係数は {value_text(qini)} です。"
     if is_number(low) and is_number(high):
         text += (
-            f"95 % の信頼区間は {value_text(float(low))} から "
+            f"95% の信頼区間は {value_text(float(low))} から "
             f"{value_text(float(high))} です。"
         )
 
@@ -739,11 +739,16 @@ def uplift_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
     # 元の実験の判定を結論にし, 数え直しが結論の色を変えないときの箇条
     # (数え直しの判定の文の代わりに, 係数の数と参考であることの文)
     measured_qini = qini_of(summary.get("measured"))
+    first = uplift_points(test, counted)[0]
     if counted is not None and measured_qini is not None:
         brief["reference_points"] = [
-            uplift_points(test, counted)[0], measured_text(meta, measured_qini),
-            REFERENCE_POINT,
+            first, measured_text(meta, measured_qini), REFERENCE_POINT,
         ]
+    # 分けて残した行で良いという箇条は, 学習の評価と同じ分割の Qini 係数
+    # の符号で言う 2 つ目の判定なので, 緑でない結論からは外す
+    # (followed_brief)
+    if tested:
+        brief["better_point"] = first
 
     return brief
 
@@ -3489,28 +3494,34 @@ def safe_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
     return brief
 
 
-def same_measure(verdict: dict[str, Any], check: Any) -> bool:
+def same_measure(verdict: dict[str, Any], meta: dict[str, Any]) -> bool:
     """
     渡した表で正解と比べた accuracy が, 学習のときの評価と同じ数かを返す
     関数
 
     件数, モデルの accuracy, 比べる相手の accuracy が全て同じなら, 同じ
-    行で測った同じ数と見なす (同じ説明を理由の箇条に 2 回出さないため)
+    行で測った同じ数と見なす (同じ説明を理由の箇条に 2 回出さないため).
+    答え合わせの check は答えの日の実際の値で数えるので, 学習のときの
+    評価と同じ行にはならない. 数がたまたま同じでも同じ数と見なさない
+    (見なすと, 箇条の先頭の答え合わせの 2 つの文を外してしまうため)
 
     Parameters
     ----------
     verdict: dict[str, Any]
         元の実験の判定 (rows と, 数を入れた 1 文の text)
-    check: Any
-        result.yaml の check (正解と比べた確認. 無ければ None)
+    meta: dict[str, Any]
+        result.yaml の中身 (check は正解と比べた確認. ahead_tally があれば
+        答え合わせの結果)
 
     Returns
     ----------
     same: bool
         同じ数なら True
     """
+    if isinstance(meta.get("ahead_tally"), dict):
+        return False
     text = verdict.get("text")
-    found = mapping(check)
+    found = mapping(meta.get("check"))
     rows, value = found.get("rows"), found.get("value")
     baseline = found.get("baseline")
     counted = verdict.get("rows")
@@ -3939,7 +3950,7 @@ def experiment_brief(
     # 渡した表の数が学習のときの評価と同じ数なら, 同じ説明になるので
     # 元の箇条の 2 つ (渡した表の数と, 同じ件の比べる相手の数) を外す
     before = list(brief.get("points") or [])
-    same = found_text is not None and same_measure(verdict, meta.get("check"))
+    same = found_text is not None and same_measure(verdict, meta)
     if same:
         before = before[2:]
     # 渡した表の数が参考であることの文は, その数を続けないときと, 答え
@@ -4204,9 +4215,7 @@ def lowered_brief(
     ]
     # 渡した表の数が学習のときの評価と同じ数なら, 同じ説明になるので
     # 学習のときの評価の文だけを残す
-    if found is None or meta is None or not same_measure(
-        verdict, meta.get("check")
-    ):
+    if found is None or meta is None or not same_measure(verdict, meta):
         points.extend(before[:2])
     # 学習に使った件を見分けられない注意と, 何と比べたかは, 外さずに残す
     points.extend(

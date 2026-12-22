@@ -841,3 +841,39 @@ def test_loss_tally_as_reference() -> None:
     assert "損が小さくなります" not in joined
     assert "偶然" not in joined
     assert REFERENCE_POINT in found["points"]
+
+
+def test_ahead_accuracy_not_same_measure() -> None:
+    """
+    答え合わせの accuracy が学習の評価と件数も値も同じでも, 同じ数と
+    見なさず, 答え合わせの文を残すことを確かめる関数
+
+    答え合わせは答えの日の実際の値で数えるので, 学習の評価と同じ行には
+    ならない. 同じ数と見なすと, 先頭の答え合わせの 2 つの文が外れ, 相手の
+    値だけが残るため
+
+    Returns
+    ----------
+    None
+    """
+    outcomes = {"hit": 5, "miss": 3, "false_alarm": 2, "pass": 30}
+    tally = {"rows": 40, "pending": 0, "missing": 0, "outcomes": outcomes,
+             "loss": None}
+    check = {"metric": "accuracy", "value": 35 / 40, "baseline": 32 / 40,
+             "baseline_label": None, "acting": False, "rows": 40}
+    meta = {**TRIAGE, "ahead_tally": tally, "check": check}
+    verdict = {
+        "level": "good", "title": "比べる相手を上回りました",
+        "split": "test", "rows": 40, "measure": "metric",
+        "text": "テスト用の 40 行で、accuracy は 87.5% (35/40) でした。"
+                "同じ 40 行で、常に「no」を返すモデル (80.0%) を上回りました。",
+    }
+    brief = brief_of(meta)
+    assert brief is not None
+    found = aligned_brief(brief, verdict, meta)
+    assert found is not None
+    assert found["points"][1:] == [
+        *brief["points"][:2],
+        "常に傘を持っていかない場合の accuracy は 80% です。",
+        REFERENCE_POINT,
+    ]

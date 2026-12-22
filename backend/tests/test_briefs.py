@@ -598,6 +598,7 @@ def test_uplift_brief() -> None:
             "渡した表で数え直した Qini 係数は 0.5 です。",
             REFERENCE_POINT,
         ],
+        "better_point": "分けて残した行では、でたらめに配るより良いです。",
     }
     assert "Qini" not in brief["reason"]
     assert not any("Qini" in point for point in brief["points"])
@@ -1535,7 +1536,7 @@ def test_diff_brief_with_measured_interval() -> None:
     assert (found["level"], found["verdict"]) == ("good", "reliable")
     assert chance not in found["points"]
     assert found["points"][-2:] == [
-        "渡した表で数え直した Qini 係数は -0.05 です。95 % の信頼区間は "
+        "渡した表で数え直した Qini 係数は -0.05 です。95% の信頼区間は "
         "-0.15 から 0.05 です。",
         REFERENCE_POINT,
     ]
@@ -1569,6 +1570,32 @@ def test_diff_brief_with_measured_interval() -> None:
         found["points"]
     )
     assert REFERENCE_POINT in found["points"]
+
+
+def test_uplift_test_point_follows_conclusion() -> None:
+    """
+    効果の「分けて残した行では、でたらめに配るより良いです。」の箇条を,
+    緑の結論には残し, 黄と赤の結論からは外すことを確かめる関数
+
+    この文は学習の評価と同じ分割の Qini 係数の符号で良し悪しを言うので,
+    緑でない結論の下に出すと 2 つ目の判定になるため
+
+    Returns
+    ----------
+    None
+    """
+    better = "分けて残した行では、でたらめに配るより良いです。"
+    meta, verdict = uplift_case(0.2)
+    assert verdict["level"] == "good"
+    for changed in (meta, with_interval(meta, -0.05, "chance")):
+        found = aligned_brief(brief_of(changed), verdict, changed)
+        assert found is not None and better in found["points"]
+        for level in ("unclear", "bad"):
+            found = aligned_brief(
+                brief_of(changed), {**verdict, "level": level}, changed
+            )
+            assert found is not None and found["level"] == level
+            assert better not in found["points"]
 
 
 @pytest.mark.parametrize("kind", ["uplift", "demand", "anomaly"])
