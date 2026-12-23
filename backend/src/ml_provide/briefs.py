@@ -67,10 +67,10 @@ REFERENCE_POINT = (
 # 列の出力でない結果の, 正解の列と比べないことの箇条 (元の実験の判定が
 # 無いときの灰の理由)
 OUTPUT_UNCOMPARED = "出力が列でないので、正解の列と比べていません。"
-# 列の出力でない結果で, 元の実験の判定を結論にしたときの断り (理由の文の
-# 最後と, 上の箇条の代わり. 渡したデータで確かめた判定と取り違えないため)
+# 列の出力でない結果で, 元の実験の判定を結論にしたときの断り (上の箇条の
+# 代わり. 渡したデータで確かめた判定と取り違えないため)
 OUTPUT_REFERENCE = (
-    "出力が列でないので、渡したデータでは数え直さず、学習のときの評価で"
+    "この出力は渡したデータの正解と比べられないので、学習のときの評価で"
     "判定しています。"
 )
 # 列の出力でない結果の, 学習のときの評価の分割ごとの言い方 (要約と同じく
@@ -4214,12 +4214,11 @@ def followed_rule(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
                 "points": {RANKING_UNJUDGED: RANKING_REFERENCE}}
     elif plain_output(meta):
         # 列の出力でない結果 (領域, 文, 配列など) は, 渡したデータを正解の
-        # 列と比べないので, 学習のときの評価の判定だけで決める. 理由の文に
-        # も, 数え直していないことを添える
+        # 列と比べないので, 学習のときの評価の判定だけで決める. そのことは
+        # 箇条で断る (理由の文にも足すと, 先頭の 1 行と箇条で 2 度出るため)
         rule = {"use": OUTPUT_USES, "good": OUTPUT_NEXT,
                 "unclear": OUTPUT_UNCLEAR_NEXT, "bad": OUTPUT_RETRY_NEXT,
-                "points": {OUTPUT_UNCOMPARED: OUTPUT_REFERENCE},
-                "note": OUTPUT_REFERENCE}
+                "points": {OUTPUT_UNCOMPARED: OUTPUT_REFERENCE}}
     else:
         rule = None
 
@@ -4298,11 +4297,6 @@ def followed_brief(
     found = experiment_brief(brief, verdict, meta, use=use)
     # 型ごとの次にすること (学習しない検索で学び直す文を出さないため)
     found["next"] = rule[level]
-    # 型ごとの理由の文の断り (列の出力でない結果の, 渡したデータで数え直して
-    # いないことの文)
-    note = rule.get("note")
-    if isinstance(note, str) and note:
-        found["reason"] = f"{found['reason']}{note}"
     # 効果で, 渡した表で数え直した Qini 係数の信頼区間が全て 0 より下のときの
     # 赤への引き下げ (分類と量の推論した表の判定が赤のときと同じ扱い. 信頼区間が
     # 0 を含むときは偶然の範囲なので色を変えない)

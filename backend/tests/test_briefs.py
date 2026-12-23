@@ -1813,14 +1813,14 @@ def test_output_verdict(level: str) -> None:
     found = aligned_brief(brief_of(meta), verdict, meta)
     assert found is not None
     reference = (
-        "出力が列でないので、渡したデータでは数え直さず、学習のときの評価で"
+        "この出力は渡したデータの正解と比べられないので、学習のときの評価で"
         "判定しています。"
     )
     measure = f"学習のときの評価 (学習に使っていない件): {OUTPUT_TEXT}"
     assert (found["level"], found["basis"]) == (level, "experiment")
     assert found["reason"] == (
         f"{REASON_HEADS[level]}。学習の評価で{OUTPUT_TITLES[level]}。"
-        f"{OUTPUT_TEXT}{reference}"
+        f"{OUTPUT_TEXT}"
     )
     assert found["points"] == [measure, reference]
     assert found["measures"] == [{"text": measure, "role": "basis"}]
