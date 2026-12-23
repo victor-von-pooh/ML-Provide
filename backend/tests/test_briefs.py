@@ -1756,7 +1756,7 @@ def test_ranking_brief() -> None:
 
 def test_output_brief() -> None:
     """
-    列の出力でない推論パッケージの結果の要約が, いつも判定できないと言い,
+    列の出力でない推論パッケージの結果の要約が, 判定できないと言い,
     推論した件数を結論にすることを確かめる関数
 
     Returns
@@ -1774,6 +1774,95 @@ def test_output_brief() -> None:
     assert (brief["headline"], brief["headline_note"]) == (
         "9 件を推論した", "推論しなかったのは 1 件。"
     )
+
+
+# 列の出力でない結果の, 学習のときの評価の判定 (色ごとの見出しと数の文)
+OUTPUT_TITLES = {
+    "good": "比べる相手を上回りました",
+    "unclear": "比べる相手と差があるとは言えません",
+    "bad": "比べる相手を明らかに下回りました",
+}
+OUTPUT_TEXT = (
+    "テスト用の 50 件で、WER は 12.0% でした。微調整の前のモデルは "
+    "20.0% です。"
+)
+
+
+@pytest.mark.parametrize("level", ["good", "unclear", "bad"])
+def test_output_verdict(level: str) -> None:
+    """
+    列の出力でない結果の結論が, 元の実験の判定があればその色と理由になり,
+    渡したデータで数え直していないことを理由に添えることを確かめる関数
+
+    Parameters
+    ----------
+    level: str
+        元の実験の判定の色
+
+    Returns
+    ----------
+    None
+    """
+    meta = {
+        "task": "speech_recognition", "kind": "files", "output_form": "text",
+        "column_output": False,
+        "summary": {"rows": 10, "predicted": 9, "skipped": 1},
+    }
+    verdict = {"level": level, "title": OUTPUT_TITLES[level],
+               "text": OUTPUT_TEXT, "split": "test", "rows": 50}
+    found = aligned_brief(brief_of(meta), verdict, meta)
+    assert found is not None
+    reference = (
+        "この出力は渡したデータの正解と比べられないので、学習のときの評価で"
+        "判定しています。"
+    )
+    measure = f"学習のときの評価 (学習に使っていない件): {OUTPUT_TEXT}"
+    assert (found["level"], found["basis"]) == (level, "experiment")
+    assert found["reason"] == (
+        f"{REASON_HEADS[level]}。学習の評価で{OUTPUT_TITLES[level]}。"
+        f"{OUTPUT_TEXT}"
+    )
+    assert found["points"] == [measure, reference]
+    assert found["measures"] == [{"text": measure, "role": "basis"}]
+    assert found["next"] == {
+        "good": "出力を見て、思った形になっているかを確認してください。",
+        "unclear": (
+            "学習に使うデータを増やすか、モデルの定義を見直して、"
+            "学び直してください。"
+        ),
+        "bad": "正解の付け方とモデルの定義を見直してから、学び直してください。",
+    }[level]
+    # 決めたことは推論した件数のまま
+    assert found["headline"] == "9 件を推論した"
+
+
+def test_output_verdict_unknown() -> None:
+    """
+    元の実験の判定が無い列の出力でない結果と, 値段とグループ分けの結果は,
+    学習のときの評価で結論を出さないことを確かめる関数
+
+    Returns
+    ----------
+    None
+    """
+    meta = {
+        "task": "segmentation", "kind": "files", "output_form": "mask",
+        "column_output": False,
+        "summary": {"rows": 10, "predicted": 9, "skipped": 1},
+    }
+    unknown = {"level": "unknown", "title": "判定できません", "text": None}
+    found = aligned_brief(brief_of(meta), unknown, meta)
+    assert found is not None
+    assert (found["level"], found["reason"], found["points"]) == (
+        "unknown", "出力が列でないので、正解の列と比べていません。",
+        ["出力が列でないので、正解の列と比べていません。"],
+    )
+    good = {"level": "good", "title": OUTPUT_TITLES["good"],
+            "text": OUTPUT_TEXT, "split": "test", "rows": 50}
+    for other in (PRICE, CLUSTER):
+        kept = aligned_brief(brief_of(other), good, other)
+        assert kept is not None and kept["level"] == "unknown"
+        assert "basis" not in kept
 
 
 def test_no_brief() -> None:
