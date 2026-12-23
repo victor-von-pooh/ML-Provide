@@ -302,6 +302,13 @@ RIVAL_HEADS = (
     UNTESTED_NAMED.split("{", 1)[0],
 )
 
+# ML-Quest の分類の判定の文で, 相手の accuracy を言う 3 つの形 (上回った,
+# でも当たる, 偶然の範囲. judge_classification の文の終わり)
+RIVAL_SHOWN = re.compile(
+    r" \((\d+\.\d%)\) を上回りました|でも (\d+\.\d%) 当たります"
+    r"|は (\d+\.\d%) です"
+)
+
 # 数え直せた相手を言う箇条の頭 (渡した表の数を外すときは, 数え直しの
 # 話だけが残らないように, この箇条も外す)
 COUNTED_HEAD = "数え直せた相手"
@@ -3538,12 +3545,12 @@ def same_measure(verdict: dict[str, Any], meta: dict[str, Any]) -> bool:
 
     件数, モデルの accuracy, 比べる相手の accuracy が全て同じなら, 同じ
     行で測った同じ数と見なす (同じ説明を理由の箇条に 2 回出さないため).
-    相手の accuracy は, 判定の文のうち, モデルの数より後で最初に出る割合
-    (相手を言う文の数) と比べる. その割合より前に数え直せない相手の名前
-    があれば, 同じ数と見なさない (頭だけ学習したモデルなど別の相手の数を,
-    数え直した相手の数と取り違えないため. 名前に「。」が入っても, 名前の
-    書き方が ML-Quest と違っても読めるように, 文を区切らずに名前と割合で
-    見る).
+    相手の accuracy は, 判定の文のうち, モデルの数より後で最初に ML-Quest
+    の相手の数の形 (RIVAL_SHOWN) に当たる割合と比べる. その割合より前に
+    数え直せない相手の名前があれば, 同じ数と見なさない (頭だけ学習した
+    モデルなど別の相手の数を, 数え直した相手の数と取り違えないため. 名前に
+    「。」や割合が入っても, 名前の書き方が ML-Quest と違っても読めるように,
+    文の終わりの形で見る).
     答え合わせの check は答えの日の実際の値で数えるので, 学習のときの
     評価と同じ行にはならない. 数がたまたま同じでも同じ数と見なさない
     (見なすと, 箇条の先頭の答え合わせの 2 つの文を外してしまうため)
@@ -3581,14 +3588,15 @@ def same_measure(verdict: dict[str, Any], meta: dict[str, Any]) -> bool:
     if model not in text:
         return False
     rest = text.split(model, 1)[1]
-    shown = re.search(r"\d+(?:\.\d+)?%", rest)
+    shown = RIVAL_SHOWN.search(rest)
     before = rest[:shown.start()] if shown is not None else ""
     uncounted = [
         str(item) for item in found.get("uncounted") or []
         if isinstance(item, str) and item
     ]
     same = (
-        shown is not None and shown.group() == f"{baseline:.1%}"
+        shown is not None
+        and next(item for item in shown.groups() if item) == f"{baseline:.1%}"
         and not any(item in before for item in uncounted)
     )
 

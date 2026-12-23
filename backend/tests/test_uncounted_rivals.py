@@ -327,6 +327,9 @@ def test_same_measure_reads_rival_sentence() -> None:
         "同じ 60 行で、常に「1」を返すモデル (50.0%) を上回りました。",
         "同じ 60 行で、常に「no」を返すモデルでも 50.0% 当たります。",
         "常に「no」を返すモデルは 50.0% です。（別のデータの数です。）",
+        "同じ 60 行で、今のやり方 (上位 50% を選ぶ) (50.0%) を上回りました。",
+        "同じ 60 行で、割引 1.5% のときの今のやり方でも 50.0% 当たります。",
+        "同じ 60 行で、常に「50%」を返すモデル (50.0%) を上回りました。",
     ):
         verdict = {
             "text": "テスト用の 60 行で、accuracy は 90.0% (54/60) でした。"
@@ -334,6 +337,13 @@ def test_same_measure_reads_rival_sentence() -> None:
             "rows": 60,
         }
         assert same_measure(verdict, meta), rival
+    # 名前の中の割合が相手の数と同じ形でも, 本当の相手の数で比べる
+    mixed = {
+        "text": "テスト用の 60 行で、accuracy は 90.0% (54/60) でした。"
+        "同じ 60 行で、今のやり方 (上位 50.0%) (70.0%) を上回りました。",
+        "rows": 60,
+    }
+    assert not same_measure(mixed, meta)
 
 
 def test_rival_points_without_count() -> None:
