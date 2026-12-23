@@ -64,6 +64,32 @@ REFERENCE_POINT = (
     "渡した表の数は参考です。結論の判定は、学習のときの評価で出しています。"
 )
 
+# 列の出力でない結果の, 正解の列と比べないことの箇条 (元の実験の判定が
+# 無いときの灰の理由)
+OUTPUT_UNCOMPARED = "出力が列でないので、正解の列と比べていません。"
+# 列の出力でない結果で, 元の実験の判定を結論にしたときの断り (理由の文の
+# 最後と, 上の箇条の代わり. 渡したデータで確かめた判定と取り違えないため)
+OUTPUT_REFERENCE = (
+    "出力が列でないので、渡したデータでは数え直さず、学習のときの評価で"
+    "判定しています。"
+)
+# 列の出力でない結果の, 学習のときの評価の分割ごとの言い方 (要約と同じく
+# 件で数える. 入力が表でなく, ファイルのことが多いため)
+OUTPUT_USES = {
+    "test": "学習に使っていない件",
+    "valid": "学習を止める時点を選ぶのに使った件",
+}
+# 列の出力でない結果の, 当てになるときと判定できないときの次にすること
+OUTPUT_NEXT = "出力を見て、思った形になっているかを確認してください。"
+# 列の出力でない結果の, 差がはっきりしないときと当てにならないときの次に
+# すること (入力は列でないことが多いので, 列でなくモデルの定義を見直す)
+OUTPUT_UNCLEAR_NEXT = (
+    "学習に使うデータを増やすか、モデルの定義を見直して、学び直してください。"
+)
+OUTPUT_RETRY_NEXT = (
+    "正解の付け方とモデルの定義を見直してから、学び直してください。"
+)
+
 # 学び直す前の見直しの次にすること (分類と量で同じ文)
 RETRAIN_NEXT = "正解の付け方と使う列を見直してから、学び直してください。"
 
@@ -1346,7 +1372,8 @@ def output_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
     列の出力でない推論パッケージの結果 (領域, 表, 配列, 生成など) の要約を
     返す関数
 
-    判定はいつも灰 (出力が列でないので, 正解の列と比べないため)
+    要約の判定は灰 (出力が列でないので, 正解の列と比べないため). 元の
+    実験の判定があれば, aligned_brief でその色を結論にする (followed_rule)
 
     Parameters
     ----------
@@ -1368,12 +1395,9 @@ def output_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
     brief = {
         "decided": f"{rows} 件を推論しました。",
         "verdict": "unknown",
-        "reason": (
-            "出力が列でないので、正解の列と"
-            "比べていません。"
-        ),
-        "next": "出力を見て、思った形になっているかを確認してください。",
-        "points": ["出力が列でないので、正解の列と比べていません。"],
+        "reason": OUTPUT_UNCOMPARED,
+        "next": OUTPUT_NEXT,
+        "points": [OUTPUT_UNCOMPARED],
         "headline": f"{rows} 件を推論した",
         "headline_note": (
             f"推論しなかったのは {count_text(skipped)} 件。"
@@ -3498,11 +3522,7 @@ def brief_of(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
         答えた比べる相手と比べずに当てになるとした要約は, 判定のラベルの
         見出し title (untested_title) も. 要約を持たない結果は None
     """
-    brief = (
-        uplift_brief(meta) or price_brief(meta) or demand_brief(meta)
-        or anomaly_brief(meta) or cluster_brief(meta) or search_brief(meta)
-        or ranking_brief(meta)
-    )
+    brief = typed_brief(meta)
     if brief is None:
         # 分類と量の結果は, 意思決定があれば決めたことを意思決定の後の答えに
         checked = check_brief(meta)
@@ -3512,6 +3532,53 @@ def brief_of(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
     brief = untested_title(chain_brief(meta, brief))
 
     return brief
+
+
+def typed_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
+    """
+    分類と量でも, 列の出力でもない型 (効果, 値段, 需要, 異常, グループ
+    分け, 検索, ランキング) の結果の要約を返す関数
+
+    Parameters
+    ----------
+    meta: dict[str, Any]
+        result.yaml の中身
+
+    Returns
+    ----------
+    brief: Optional[dict[str, Any]]
+        型ごとの要約 (どの型にも当たらなければ None)
+    """
+    brief = (
+        uplift_brief(meta) or price_brief(meta) or demand_brief(meta)
+        or anomaly_brief(meta) or cluster_brief(meta) or search_brief(meta)
+        or ranking_brief(meta)
+    )
+
+    return brief
+
+
+def plain_output(meta: dict[str, Any]) -> bool:
+    """
+    要約が列の出力でない結果の要約 (output_brief) になる結果かを返す関数
+
+    Parameters
+    ----------
+    meta: dict[str, Any]
+        result.yaml の中身
+
+    Returns
+    ----------
+    plain: bool
+        型ごとの要約も, 正解と比べた確認の要約も無く, output_brief の要約
+        がある結果なら真 (値段とグループ分けは型ごとの要約があるので偽)
+    """
+    plain = (
+        output_brief(meta) is not None and typed_brief(meta) is None
+        and check_brief(meta) is None
+    )
+
+    return plain
 
 
 def safe_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
@@ -4100,7 +4167,10 @@ def followed_rule(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
     書き, 需要の雛形は損の差の表 (decision_<分割>) を書くので, 学習・評価
     の段階が緑, 黄, 赤を出す. 要約は, 同じ評価を
     基準と比べるだけ (検索, 効果, 需要, 異常) か, 比べる基準を持たない
-    (ランキング) ので, 結論はその判定の色にそろえる
+    (ランキング) ので, 結論はその判定の色にそろえる. 列の出力でない結果
+    (領域, 文, 配列など. 文字起こしの微調整は微調整の前のモデルと比べる)
+    は, 要約が渡したデータを正解の列と比べないので, 学習・評価の段階の
+    判定をそのまま結論にする (ML-Studio の R33 と R36)
 
     Parameters
     ----------
@@ -4110,9 +4180,11 @@ def followed_rule(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
     Returns
     ----------
     rule: Optional[dict[str, Any]]
-        use (判定に使ったデータの呼び方. None なら分割の名前から),
+        use (判定に使ったデータの呼び方. None なら分割の名前から
+        SPLIT_USES で, 辞書なら分割の名前からその辞書で引く),
         good, unclear, bad (判定の色ごとの次にすること), points (箇条の
-        置き換え. 元の箇条から替える文への辞書). 当たらない結果は None
+        置き換え. 元の箇条から替える文への辞書), note (理由の文の最後に
+        足す断り). 当たらない結果は None
     """
     kind = meta.get("kind")
     rule: Optional[dict[str, Any]]
@@ -4140,6 +4212,14 @@ def followed_rule(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
         rule = {"use": None, "good": good,
                 "unclear": RANKING_RETRY_NEXT, "bad": RANKING_RETRY_NEXT,
                 "points": {RANKING_UNJUDGED: RANKING_REFERENCE}}
+    elif plain_output(meta):
+        # 列の出力でない結果 (領域, 文, 配列など) は, 渡したデータを正解の
+        # 列と比べないので, 学習のときの評価の判定だけで決める. 理由の文に
+        # も, 数え直していないことを添える
+        rule = {"use": OUTPUT_USES, "good": OUTPUT_NEXT,
+                "unclear": OUTPUT_UNCLEAR_NEXT, "bad": OUTPUT_RETRY_NEXT,
+                "points": {OUTPUT_UNCOMPARED: OUTPUT_REFERENCE},
+                "note": OUTPUT_REFERENCE}
     else:
         rule = None
 
@@ -4151,8 +4231,8 @@ def followed_brief(
     rule: dict[str, Any], better_point: Any = None, reference: Any = None
 ) -> dict[str, Any]:
     """
-    検索, 効果, 需要, 異常, ランキングの結果の要約を, 元の実験の判定
-    (緑, 黄, 赤) の色にする関数
+    検索, 効果, 需要, 異常, ランキング, 列の出力でない結果の要約を, 元の
+    実験の判定 (緑, 黄, 赤) の色にする関数
 
     元の実験の判定は, 評価を比べる相手との差の表として読んだもの (検索は
     Recall@K と NDCG@K の悪い方, 効果は Qini 係数, 需要は損の差の表の
@@ -4183,7 +4263,8 @@ def followed_brief(
     ----------
     found: dict[str, Any]
         experiment_brief で決めた要約. 判定に使ったデータは決まりの use で
-        呼び, 次にすることは決まりの判定の色ごとの文にする
+        呼び, 次にすることは決まりの判定の色ごとの文にする. 決まりに断り
+        (note) があれば理由の文の最後に足す
     """
     level = str(verdict.get("level"))
     # 効果の渡した表で数え直した判定 (赤と, 信頼区間の無い 0 以下は, 結論を
@@ -4211,9 +4292,17 @@ def followed_brief(
             swaps.get(point, point) if isinstance(point, str) else point
             for point in brief.get("points") or []
         ]}
-    found = experiment_brief(brief, verdict, meta, use=rule["use"])
+    use = rule["use"]
+    if isinstance(use, dict):
+        use = use.get(str(verdict.get("split")))
+    found = experiment_brief(brief, verdict, meta, use=use)
     # 型ごとの次にすること (学習しない検索で学び直す文を出さないため)
     found["next"] = rule[level]
+    # 型ごとの理由の文の断り (列の出力でない結果の, 渡したデータで数え直して
+    # いないことの文)
+    note = rule.get("note")
+    if isinstance(note, str) and note:
+        found["reason"] = f"{found['reason']}{note}"
     # 効果で, 渡した表で数え直した Qini 係数の信頼区間が全て 0 より下のときの
     # 赤への引き下げ (分類と量の推論した表の判定が赤のときと同じ扱い. 信頼区間が
     # 0 を含むときは偶然の範囲なので色を変えない)
