@@ -1,5 +1,6 @@
 import logging
 import math
+import re
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any, Optional, TypeGuard, Union
 
@@ -300,6 +301,17 @@ RIVAL_HEADS = (
     "学習・評価の判定と同じ", "比べる相手は、学習・評価の判定と同じ",
     UNTESTED_NAMED.split("{", 1)[0],
 )
+
+# ML-Quest の分類の判定の文で, 相手の accuracy を言う 3 つの形 (上回った,
+# でも当たる, 偶然の範囲. judge_classification の文の終わり)
+RIVAL_SHOWN = re.compile(
+    r" \((\d+\.\d%)\) を上回りました|でも (\d+\.\d%) 当たります"
+    r"|は (\d+\.\d%) です"
+)
+
+# 数え直せた相手を言う箇条の頭 (渡した表の数を外すときは, 数え直しの
+# 話だけが残らないように, この箇条も外す)
+COUNTED_HEAD = "数え直せた相手"
 
 
 def is_number(value: Any) -> TypeGuard[Union[int, float]]:
@@ -1990,11 +2002,11 @@ def rival_points(check: dict[str, Any]) -> list[str]:
         if len(names) > 1:
             listed = "、".join(f"「{item}」" for item in names)
             points.append(
-                f"数え直せた相手 ({listed}) のうち、最も手強い「{name}」と"
+                f"{COUNTED_HEAD} ({listed}) のうち、最も手強い「{name}」と"
                 "比べました。"
             )
         else:
-            points.append(f"数え直せた相手は「{name}」だけです。")
+            points.append(f"{COUNTED_HEAD}は「{name}」だけです。")
     elif is_number(count) and count > 1 and len(names) == count:
         listed = "、".join(f"「{item}」" for item in names)
         points.append(
@@ -3533,6 +3545,12 @@ def same_measure(verdict: dict[str, Any], meta: dict[str, Any]) -> bool:
 
     件数, モデルの accuracy, 比べる相手の accuracy が全て同じなら, 同じ
     行で測った同じ数と見なす (同じ説明を理由の箇条に 2 回出さないため).
+    相手の accuracy は, 判定の文のうち, モデルの数より後で最初に ML-Quest
+    の相手の数の形 (RIVAL_SHOWN) に当たる割合と比べる. その割合より前に
+    数え直せない相手の名前があれば, 同じ数と見なさない (頭だけ学習した
+    モデルなど別の相手の数を, 数え直した相手の数と取り違えないため. 名前に
+    「。」や割合が入っても, 名前の書き方が ML-Quest と違っても読めるように,
+    文の終わりの形で見る).
     答え合わせの check は答えの日の実際の値で数えるので, 学習のときの
     評価と同じ行にはならない. 数がたまたま同じでも同じ数と見なさない
     (見なすと, 箇条の先頭の答え合わせの 2 つの文を外してしまうため)
@@ -3567,7 +3585,20 @@ def same_measure(verdict: dict[str, Any], meta: dict[str, Any]) -> bool:
     # 学習のときの評価の文は ML-Quest の形 (「91.7% (11/12)」「75.0%」)
     right = math.floor(value * rows + 0.5)
     model = f"{value:.1%} ({right}/{int(rows)})"
-    same = model in text and f"{baseline:.1%}" in text.replace(model, "")
+    if model not in text:
+        return False
+    rest = text.split(model, 1)[1]
+    shown = RIVAL_SHOWN.search(rest)
+    before = rest[:shown.start()] if shown is not None else ""
+    uncounted = [
+        str(item) for item in found.get("uncounted") or []
+        if isinstance(item, str) and item
+    ]
+    same = (
+        shown is not None
+        and next(item for item in shown.groups() if item) == f"{baseline:.1%}"
+        and not any(item in before for item in uncounted)
+    )
 
     return same
 
@@ -4026,11 +4057,15 @@ def experiment_brief(
         f"学習の評価の判定は「{title}」です。"
     ))
     # 渡した表の数が学習のときの評価と同じ数なら, 同じ説明になるので
-    # 元の箇条の 2 つ (渡した表の数と, 同じ件の比べる相手の数) を外す
+    # 元の箇条の 2 つ (渡した表の数と, 同じ件の比べる相手の数) を外す.
+    # 数え直せた相手の箇条も, 数を出さないので外す
     before = list(brief.get("points") or [])
     same = found_text is not None and same_measure(verdict, meta)
     if same:
-        before = before[2:]
+        before = [
+            point for point in before[2:]
+            if not (isinstance(point, str) and point.startswith(COUNTED_HEAD))
+        ]
     # 渡した表の数が参考であることの文は, その数を続けないときと, 答え
     # 合わせで負けた文が判定に使った数を言うときは添えない
     if same or (isinstance(behind, str) and behind):

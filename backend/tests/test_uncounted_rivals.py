@@ -18,6 +18,7 @@ from ml_provide.briefs import (
     aligned_brief,
     brief_of,
     rival_points,
+    same_measure,
 )
 from ml_provide.rivals import uncounted_names
 
@@ -260,6 +261,89 @@ def test_uncounted_without_experiment() -> None:
     assert REFERENCE_POINT not in found["points"]
     assert UNCOUNTED_POINT in found["points"]
     assert "よく当たります" not in "".join(found["points"])
+
+
+def test_same_measure_drops_counted_point() -> None:
+    """
+    渡した表の数が学習のときの評価と同じで数を外すときは, 数え直せた相手
+    の箇条も外し, 数え直せない相手の箇条は残すことを確かめる関数
+    (数を出していないのに, 数え直しの話だけが残らないように)
+
+    Returns
+    ----------
+    None
+    """
+    meta = uncounted_meta((0.9, 0.5))
+    good = {
+        "level": "good", "title": "比べる相手を上回りました",
+        "text": (
+            "テスト用の 60 行で、accuracy は 90.0% (54/60) でした。"
+            "同じ 60 行で、常に「no」を返すモデル (50.0%) を上回りました。"
+        ),
+        "split": "test", "rows": 60, "measure": "metric",
+    }
+    assert same_measure(good, meta)
+    found = aligned_brief(brief_of(meta), good, meta)
+    assert found is not None and found["level"] == "good"
+    points = found["points"]
+    assert UNCOUNTED_POINT in points
+    assert not any(point.startswith("数え直せた相手") for point in points)
+    assert REFERENCE_POINT not in points
+
+
+def test_same_measure_reads_rival_sentence() -> None:
+    """
+    同じ数かを, モデルの数より後で最初に出る割合で見ることを確かめる関数
+    (別の相手の数を, 数え直した相手の数と取り違えないため. 名前に「。」
+    が入っても, 名前の書き方が違っても, 同じ数を見落とさないため)
+
+    Returns
+    ----------
+    None
+    """
+    meta = uncounted_meta((0.9, 0.5))
+    head = (
+        "テスト用の 60 行で、accuracy は 90.0% (54/60) でした。"
+        f"同じ 60 行で、{HEAD} (50.0%) を上回りました。"
+    )
+    verdict = {"text": head, "rows": 60}
+    # 相手の文は頭だけ学習したモデルの数なので, 数がたまたま同じでも
+    # 数え直した常に「no」を返すモデルの数とは見なさない
+    assert not same_measure(verdict, meta)
+    later = {
+        "text": (
+            "テスト用の 60 行で、accuracy は 90.0% (54/60) でした。"
+            f"同じ 60 行で、{HEAD} (70.0%) を上回りました。"
+            "常に「no」を返すモデルは 50.0% です。"
+        ),
+        "rows": 60,
+    }
+    assert not same_measure(later, meta)
+    # 名前に「。」が入っても, 名前の書き方が違っても (「1」と「1.0」),
+    # 同じ数と読む. bad と unclear の文の形も同じ
+    for rival in (
+        "同じ 60 行で、今のやり方 (担当者が判断。月末に見直し) (50.0%) を"
+        "上回りました。",
+        "同じ 60 行で、常に「1」を返すモデル (50.0%) を上回りました。",
+        "同じ 60 行で、常に「no」を返すモデルでも 50.0% 当たります。",
+        "常に「no」を返すモデルは 50.0% です。（別のデータの数です。）",
+        "同じ 60 行で、今のやり方 (上位 50% を選ぶ) (50.0%) を上回りました。",
+        "同じ 60 行で、割引 1.5% のときの今のやり方でも 50.0% 当たります。",
+        "同じ 60 行で、常に「50%」を返すモデル (50.0%) を上回りました。",
+    ):
+        verdict = {
+            "text": "テスト用の 60 行で、accuracy は 90.0% (54/60) でした。"
+            + rival,
+            "rows": 60,
+        }
+        assert same_measure(verdict, meta), rival
+    # 名前の中の割合が相手の数と同じ形でも, 本当の相手の数で比べる
+    mixed = {
+        "text": "テスト用の 60 行で、accuracy は 90.0% (54/60) でした。"
+        "同じ 60 行で、今のやり方 (上位 50.0%) (70.0%) を上回りました。",
+        "rows": 60,
+    }
+    assert not same_measure(mixed, meta)
 
 
 def test_rival_points_without_count() -> None:
