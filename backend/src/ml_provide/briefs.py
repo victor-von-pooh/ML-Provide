@@ -1,5 +1,6 @@
 import logging
 import math
+import re
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any, Optional, TypeGuard, Union
 
@@ -3537,10 +3538,12 @@ def same_measure(verdict: dict[str, Any], meta: dict[str, Any]) -> bool:
 
     件数, モデルの accuracy, 比べる相手の accuracy が全て同じなら, 同じ
     行で測った同じ数と見なす (同じ説明を理由の箇条に 2 回出さないため).
-    相手の accuracy は, 判定の文でモデルの数の次の 1 文 (相手を言う文)
-    だけで探す. 相手の名前があれば, その文に名前があることも確かめる
-    (後ろの「この判定は…とだけ比べています。」や別の相手の数に当たって,
-    違う相手の数を同じ数と見なさないため).
+    相手の accuracy は, 判定の文のうち, モデルの数より後で最初に出る割合
+    (相手を言う文の数) と比べる. その割合より前に数え直せない相手の名前
+    があれば, 同じ数と見なさない (頭だけ学習したモデルなど別の相手の数を,
+    数え直した相手の数と取り違えないため. 名前に「。」が入っても, 名前の
+    書き方が ML-Quest と違っても読めるように, 文を区切らずに名前と割合で
+    見る).
     答え合わせの check は答えの日の実際の値で数えるので, 学習のときの
     評価と同じ行にはならない. 数がたまたま同じでも同じ数と見なさない
     (見なすと, 箇条の先頭の答え合わせの 2 つの文を外してしまうため)
@@ -3577,11 +3580,16 @@ def same_measure(verdict: dict[str, Any], meta: dict[str, Any]) -> bool:
     model = f"{value:.1%} ({right}/{int(rows)})"
     if model not in text:
         return False
-    rival = text.split(model, 1)[1].split("。", 2)
-    sentence = rival[1] if len(rival) > 1 else ""
-    name = found.get("baseline_name")
-    same = f"{baseline:.1%}" in sentence and (
-        not isinstance(name, str) or not name or name in sentence
+    rest = text.split(model, 1)[1]
+    shown = re.search(r"\d+(?:\.\d+)?%", rest)
+    before = rest[:shown.start()] if shown is not None else ""
+    uncounted = [
+        str(item) for item in found.get("uncounted") or []
+        if isinstance(item, str) and item
+    ]
+    same = (
+        shown is not None and shown.group() == f"{baseline:.1%}"
+        and not any(item in before for item in uncounted)
     )
 
     return same
@@ -4041,7 +4049,8 @@ def experiment_brief(
         f"学習の評価の判定は「{title}」です。"
     ))
     # 渡した表の数が学習のときの評価と同じ数なら, 同じ説明になるので
-    # 元の箇条の 2 つ (渡した表の数と, 同じ件の比べる相手の数) を外す
+    # 元の箇条の 2 つ (渡した表の数と, 同じ件の比べる相手の数) を外す.
+    # 数え直せた相手の箇条も, 数を出さないので外す
     before = list(brief.get("points") or [])
     same = found_text is not None and same_measure(verdict, meta)
     if same:

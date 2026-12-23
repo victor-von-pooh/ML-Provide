@@ -293,9 +293,9 @@ def test_same_measure_drops_counted_point() -> None:
 
 def test_same_measure_reads_rival_sentence() -> None:
     """
-    同じ数かを, 判定の文でモデルの数の次の 1 文 (相手を言う文) だけで
-    確かめることを確かめる関数 (別の相手の数や, 後ろの文の数に当たって,
-    違う相手の数を同じ数と見なさないため)
+    同じ数かを, モデルの数より後で最初に出る割合で見ることを確かめる関数
+    (別の相手の数を, 数え直した相手の数と取り違えないため. 名前に「。」
+    が入っても, 名前の書き方が違っても, 同じ数を見落とさないため)
 
     Returns
     ----------
@@ -319,6 +319,21 @@ def test_same_measure_reads_rival_sentence() -> None:
         "rows": 60,
     }
     assert not same_measure(later, meta)
+    # 名前に「。」が入っても, 名前の書き方が違っても (「1」と「1.0」),
+    # 同じ数と読む. bad と unclear の文の形も同じ
+    for rival in (
+        "同じ 60 行で、今のやり方 (担当者が判断。月末に見直し) (50.0%) を"
+        "上回りました。",
+        "同じ 60 行で、常に「1」を返すモデル (50.0%) を上回りました。",
+        "同じ 60 行で、常に「no」を返すモデルでも 50.0% 当たります。",
+        "常に「no」を返すモデルは 50.0% です。（別のデータの数です。）",
+    ):
+        verdict = {
+            "text": "テスト用の 60 行で、accuracy は 90.0% (54/60) でした。"
+            + rival,
+            "rows": 60,
+        }
+        assert same_measure(verdict, meta), rival
 
 
 def test_rival_points_without_count() -> None:
