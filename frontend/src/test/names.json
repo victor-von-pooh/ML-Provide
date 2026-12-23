@@ -578,7 +578,9 @@
     "length": "並びの長さ",
     "unit": "区切りの単位",
     "model": "既製のモデルの名前",
-    "revision": "モデルのリビジョン"
+    "revision": "モデルのリビジョン",
+    "language": "言語",
+    "task": "課題"
   },
   "metric_better": {
     "accuracy": "higher",
