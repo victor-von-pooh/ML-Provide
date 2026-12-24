@@ -1148,7 +1148,7 @@ wheels = [
 [[package]]
 name = "ml-eda"
 version = "0.1.0"
-source = { git = "https://github.com/victor-von-pooh/ML-EDA.git#d4bb11d6a8c071342eb45c9c62777ac46986e61f" }
+source = { git = "https://github.com/victor-von-pooh/ML-EDA.git#538f67fc77b2a1a2ace3f16e775398ad8847a5f1" }
 dependencies = [
     { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
     { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
@@ -1221,7 +1221,7 @@ provides-extras = ["all", "huggingface", "dev"]
 [[package]]
 name = "ml-modelcontrol"
 version = "0.1.0"
-source = { git = "https://github.com/victor-von-pooh/ML-ModelControl.git#c1e69fc7a0314e804bf2477346d5cec91f7961fe" }
+source = { git = "https://github.com/victor-von-pooh/ML-ModelControl.git#e5a7bae902c59441eee35967d0e607e7bc442399" }
 dependencies = [
     { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
     { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },

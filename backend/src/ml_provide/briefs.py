@@ -1373,7 +1373,8 @@ def output_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
     返す関数
 
     要約の判定は灰 (出力が列でないので, 正解の列と比べないため). 元の
-    実験の判定があれば, aligned_brief でその色を結論にする (followed_rule)
+    実験の判定があれば, aligned_brief でその色を結論にする (followed_rule).
+    時間の区間の結果は, 見つけた区間の数も結論に入れる (segments_lines)
 
     Parameters
     ----------
@@ -1392,20 +1393,87 @@ def output_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
         return None
     rows = count_text(summary.get("predicted"))
     skipped = summary.get("skipped")
+    skipped_note = (
+        f"推論しなかったのは {count_text(skipped)} 件。"
+        if is_number(skipped) and skipped > 0 else None
+    )
+    decided, headline, note = (
+        segments_lines(meta, rows, skipped_note)
+        if meta.get("output_form") == "segments" else None
+    ) or (f"{rows} 件を推論しました。", f"{rows} 件を推論した", skipped_note)
     brief = {
-        "decided": f"{rows} 件を推論しました。",
+        "decided": decided,
         "verdict": "unknown",
         "reason": OUTPUT_UNCOMPARED,
         "next": OUTPUT_NEXT,
         "points": [OUTPUT_UNCOMPARED],
-        "headline": f"{rows} 件を推論した",
-        "headline_note": (
-            f"推論しなかったのは {count_text(skipped)} 件。"
-            if is_number(skipped) and skipped > 0 else None
-        ),
+        "headline": headline,
+        "headline_note": note,
     }
 
     return brief
+
+
+def segments_lines(
+    meta: dict[str, Any], rows: str, skipped_note: Optional[str]
+) -> Optional[tuple[str, str, Optional[str]]]:
+    """
+    時間の区間の結果の, 決めたこと, 結論の 1 文, 補足を返す関数
+
+    件は ML-Inference の結論のとおり音声の数で数え, 区間の行では数えない.
+    補足には, クラスごとの区間の秒の合計, 区間が 1 つも無かった件の数,
+    推論しなかった件の数を, あるものだけ並べる
+
+    Parameters
+    ----------
+    meta: dict[str, Any]
+        result.yaml の中身 (summary は ML-Inference の conclude_segments.
+        segments は区間の無い件の数 empty を持つ)
+    rows: str
+        推論した件の数を書いた文字
+    skipped_note: Optional[str]
+        推論しなかった件の文 (無ければ None)
+
+    Returns
+    ----------
+    lines: Optional[tuple[str, str, Optional[str]]]
+        決めたこと, 結論の 1 文, 補足. 区間の数の無い前の結果と, 1 件も
+        推論しなかった結果は None (件数だけの文にする)
+    """
+    # 区間の数は ML-Inference の結論, 区間の無い件の数はこのアプリが数えた数
+    summary = meta["summary"]
+    found = summary.get("segments")
+    if not is_number(found) or summary.get("predicted") == 0:
+        return None
+    if found == 0:
+        lines = (
+            f"{rows} 件を推論しましたが、区間は 1 つも見つかりませんでした。",
+            f"{rows} 件を推論したが、区間は 1 つも見つからなかった",
+            skipped_note,
+        )
+        return lines
+    seconds = summary.get("seconds")
+    parts = "、".join(
+        f"{name} {float(value):,.2f} 秒"
+        for name, value in (
+            seconds.items() if isinstance(seconds, dict) else []
+        ) if is_number(value)
+    )
+    empty = (meta.get("segments") or {}).get("empty")
+    notes = [
+        f"クラスごとの秒の合計は {parts}。" if parts else "",
+        f"区間が 1 つも無かったのは {count_text(empty)} 件。"
+        if is_number(empty) and empty > 0 else "",
+        skipped_note or "",
+    ]
+    count = count_text(found)
+    lines = (
+        f"{rows} 件を推論し、区間を {count} 個見つけました。",
+        f"{rows} 件を推論し、区間を {count} 個見つけた",
+        "".join(notes) or None,
+    )
+
+    return lines
 
 
 def ahead_of(meta: dict[str, Any]) -> Optional[int]:
