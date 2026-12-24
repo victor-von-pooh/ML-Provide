@@ -1005,7 +1005,8 @@ test('作るときに渡した問題の識別子を作った推論パッケー�
 }) => {
   // ML-Studio で選んだ問題の代わりに, 画面と同じ要求で識別子を渡す (単独の起動は問題を選ばない)
   const root = path.resolve(import.meta.dirname, '.work', 'items')
-  const original = path.join(import.meta.dirname, '.work', 'pathfinder', 'problems', 'p1')
+  // 領域の推論パッケージなので, 出力の形が同じ領域の問題 (p3) をつなぐ
+  const original = path.join(import.meta.dirname, '.work', 'pathfinder', 'problems', 'p3')
   const body = {
     spec: path.join(root, 'mask_spec.yaml'),
     dataset: path.join(root, 'masks'),
@@ -1014,9 +1015,9 @@ test('作るときに渡した問題の識別子を作った推論パッケー�
   }
   const ids: string[] = []
   try {
-    // 保存場所の問題 (p1) はつなぎ, 保存場所に無い識別子はつながずに作る
+    // 保存場所の問題 (p3) はつなぎ, 保存場所に無い識別子はつながずに作る
     for (const [name, problem] of [
-      ['問題をつないだ領域', 'p1'],
+      ['問題をつないだ領域', 'p3'],
       ['問題をつながない領域', 'missing'],
     ]) {
       const response = await page.request.post('/api/bundles/create', {
@@ -1026,7 +1027,7 @@ test('作るときに渡した問題の識別子を作った推論パッケー�
       const made = (await response.json()) as { id: string; problem_note: string | null }
       ids.push(made.id)
       // つなげなかった識別子には理由が付く
-      if (problem === 'p1') expect(made.problem_note).toBeNull()
+      if (problem === 'p3') expect(made.problem_note).toBeNull()
       else expect(made.problem_note).toContain('ありません')
     }
     const rows = (await (await page.request.get('/api/bundles')).json()) as Array<{
@@ -1036,7 +1037,7 @@ test('作るときに渡した問題の識別子を作った推論パッケー�
     }>
     const [linked, plain] = ids.map((id) => rows.find((row) => row.id === id))
     expect(linked?.problem).toBe(fs.realpathSync(path.join(original, 'problem.yaml')))
-    expect(linked?.problem_id).toBe('p1')
+    expect(linked?.problem_id).toBe('p3')
     expect(plain?.problem).toBeUndefined()
     expect(plain?.problem_id).toBeNull()
 
