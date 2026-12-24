@@ -1836,6 +1836,87 @@ def test_output_verdict(level: str) -> None:
     assert found["headline"] == "9 件を推論した"
 
 
+def test_output_truth_reference() -> None:
+    """
+    文と時間の区間の結果で, 渡したデータの正解と比べた数 (truth_metric) を
+    参考の数として出し, 元の実験の判定があれば結論はその色のまま, 比べた
+    数に学習のときの評価で判定したことを添えることを確かめる関数
+
+    Parameters
+    ----------
+    None
+
+    Returns
+    ----------
+    None
+    """
+    meta = {
+        "task": "none", "kind": "files", "output_form": "text",
+        "column_output": False,
+        "summary": {"rows": 10, "predicted": 9, "skipped": 1},
+        "truth_metric": {
+            "metric": "cer", "column": "text", "rows": 5, "skipped": 1,
+            "missing": 0, "learned": 3, "numerator": 6, "denominator": 48,
+            "value": 0.125, "reason": None,
+        },
+    }
+    measured = (
+        "渡したデータの、学習に使っていない 5 件で測った CER は 0.125 です。"
+        "学習に使った 3 件と、予測できなかった 1 件は外しました。"
+    )
+
+    # 元の実験の判定が無ければ灰. 比べる相手が無いので判定に使わない
+    brief = brief_of(meta)
+    assert brief is not None
+    assert brief["verdict"] == "unknown"
+    assert brief["reason"] == (
+        "比べる相手が無いので判定していません。渡したデータの正解と比べた数は"
+        "参考です。"
+    )
+    assert brief["points"] == [measured]
+    assert brief["measures"] == [{"text": measured, "role": "other"}]
+
+    # 元の実験の判定があればその色. 比べた数は参考の数として後ろに並べる
+    verdict = {"level": "good", "title": OUTPUT_TITLES["good"],
+               "text": OUTPUT_TEXT, "split": "test", "rows": 50}
+    found = aligned_brief(brief, verdict, meta)
+    assert found is not None
+    measure = f"学習のときの評価 (学習に使っていない件): {OUTPUT_TEXT}"
+    assert found["level"] == "good"
+    assert found["points"] == [
+        measure, f"{measured}結論の判定は、学習のときの評価で出しています。"
+    ]
+    assert found["measures"] == [
+        {"text": measure, "role": "basis"},
+        {"text": measured, "role": "other"},
+    ]
+
+    # 学習に使った件を見分けられなければ, 学習に使っていないと言わない
+    meta["truth_metric"] = {**meta["truth_metric"], "learned": None}
+    brief = brief_of(meta)
+    assert brief is not None
+    assert brief["points"] == [
+        "渡したデータの 5 件で測った CER は 0.125 です。予測できなかった 1 件"
+        "は外しました。この推論パッケージは学習に使った件を見分けられない"
+        "ので、学習に使った件が混ざっていると CER は低く出ます。"
+    ]
+
+    # 比べなかったときは ML-Inference の理由. 元の実験の判定があれば添える
+    reason = "渡したデータに正解の文の列 text が無いので、正解と比べていません。"
+    meta["truth_metric"] = {
+        **meta["truth_metric"], "value": None, "reason": reason
+    }
+    brief = brief_of(meta)
+    assert brief is not None
+    assert (brief["reason"], brief["points"]) == (reason, [reason])
+    assert "measures" not in brief
+    found = aligned_brief(brief, verdict, meta)
+    assert found is not None
+    assert found["points"] == [
+        measure, f"{reason}結論の判定は、学習のときの評価で出しています。"
+    ]
+
+
 def test_output_verdict_unknown() -> None:
     """
     元の実験の判定が無い列の出力でない結果と, 値段とグループ分けの結果は,

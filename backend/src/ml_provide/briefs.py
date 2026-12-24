@@ -73,6 +73,16 @@ OUTPUT_REFERENCE = (
     "この出力は渡したデータの正解と比べられないので、学習のときの評価で"
     "判定しています。"
 )
+# 列の出力でない結果 (文, 時間の区間) で, 渡したデータの正解と比べた数
+# (ML-Inference の truth_metric) があり, 元の実験の判定が無いときの灰の
+# 理由. 正解と比べた数には比べる相手が無いので, 判定に使わない
+TRUTH_UNJUDGED = (
+    "比べる相手が無いので判定していません。渡したデータの正解と比べた数は"
+    "参考です。"
+)
+# 元の実験の判定を結論にしたときに, 正解と比べた数か比べなかった理由の
+# 箇条に添える文 (ML-Studio の R33 の「参考の数」)
+TRUTH_REFERENCE = "結論の判定は、学習のときの評価で出しています。"
 # 列の出力でない結果の, 学習のときの評価の分割ごとの言い方 (要約と同じく
 # 件で数える. 入力が表でなく, ファイルのことが多いため)
 OUTPUT_USES = {
@@ -1401,17 +1411,92 @@ def output_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
         segments_lines(meta, rows, skipped_note)
         if meta.get("output_form") == "segments" else None
     ) or (f"{rows} 件を推論しました。", f"{rows} 件を推論した", skipped_note)
+    # 渡したデータの正解と比べた数は参考の数 (比べる相手が無いので判定に
+    # 使わない). 比べなかったときは ML-Inference の理由の文
+    measured, unmeasured = truth_texts(meta)
+    point = measured or unmeasured or OUTPUT_UNCOMPARED
+    reason = TRUTH_UNJUDGED if measured else point
     brief = {
         "decided": decided,
         "verdict": "unknown",
-        "reason": OUTPUT_UNCOMPARED,
+        "reason": reason,
         "next": OUTPUT_NEXT,
-        "points": [OUTPUT_UNCOMPARED],
+        "points": [point],
         "headline": headline,
         "headline_note": note,
+        **({"measures": [{"text": measured, "role": "other"}]}
+           if measured else {}),
     }
 
     return brief
+
+
+def truth_texts(meta: dict[str, Any]) -> tuple[Optional[str], Optional[str]]:
+    """
+    列の出力でない結果の, 渡したデータの正解と比べた数の文と, 比べなかった
+    理由を返す関数
+
+    数は ML-Inference が推論のときに数えた truth_metric (文は CER, 時間の
+    区間は区間の誤り率. 学習のときと同じ比べ方). 比べる相手が無いので
+    判定には使わず, 何件のどのデータで測ったかと外した件を添えた参考の
+    数にする (ML-Studio の R33 の「参考の数」)
+
+    Parameters
+    ----------
+    meta: dict[str, Any]
+        result.yaml の中身 (truth_metric は metric, rows (比べた件),
+        skipped (予測できなかった件), missing (正解の無い件), learned
+        (学習に使って外した件. 見分けられなければ None), value, reason
+        (値を出さない理由) を持つ. 文と区間でない結果と前の結果には無い)
+
+    Returns
+    ----------
+    texts: tuple[Optional[str], Optional[str]]
+        比べた数の文 (「渡したデータの、学習に使っていない 4 件で測った
+        区間の誤り率は 0.3125 です。学習に使った 12 件は外しました。」.
+        値が無ければ None) と, 比べなかった理由 (ML-Inference の文. 比べた
+        か, 理由が無ければ None)
+    """
+    truth = meta.get("truth_metric")
+    if not isinstance(truth, dict):
+        return None, None
+    value = truth.get("value")
+    if not is_number(value):
+        reason = truth.get("reason")
+        text = reason.strip() if isinstance(reason, str) else ""
+        return None, text or None
+    # 何件のどのデータで測ったか (学習に使った件を見分けられたときだけ,
+    # 学習に使っていないと言う)
+    metric = str(truth.get("metric"))
+    rows = count_text(truth.get("rows"))
+    learned = truth.get("learned")
+    where = (
+        f"渡したデータの、学習に使っていない {rows} 件"
+        if is_number(learned) else f"渡したデータの {rows} 件"
+    )
+    text = (
+        f"{where}で測った{spaced_name(metric)}は "
+        f"{value_text(float(value))} です。"
+    )
+    # 外した件 (あるものだけ)
+    dropped = [
+        f"{label} {count_text(count)} 件"
+        for label, count in (
+            ("学習に使った", learned), ("予測できなかった", truth.get("skipped")),
+            ("正解の無い", truth.get("missing")),
+        )
+        if is_number(count) and count > 0
+    ]
+    if dropped:
+        text += f"{'と、'.join(dropped)}は外しました。"
+    if not is_number(learned):
+        text += (
+            "この推論パッケージは学習に使った件を見分けられないので、学習に"
+            f"使った件が混ざっていると{spaced_name(metric)}は"
+            "低く出ます。"
+        )
+
+    return text, None
 
 
 def segments_lines(
@@ -4292,10 +4377,19 @@ def followed_rule(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
     elif plain_output(meta):
         # 列の出力でない結果 (領域, 文, 配列など) は, 渡したデータを正解の
         # 列と比べないので, 学習のときの評価の判定だけで決める. そのことは
-        # 箇条で断る (理由の文にも足すと, 先頭の 1 行と箇条で 2 度出るため)
+        # 箇条で断る (理由の文にも足すと, 先頭の 1 行と箇条で 2 度出るため).
+        # 文と時間の区間で渡したデータの正解と比べた数か比べなかった理由が
+        # あれば, その箇条に参考であることを添える
+        point = next(
+            (text for text in truth_texts(meta) if text is not None), None
+        )
+        swaps = (
+            {point: f"{point}{TRUTH_REFERENCE}"} if point is not None
+            else {OUTPUT_UNCOMPARED: OUTPUT_REFERENCE}
+        )
         rule = {"use": OUTPUT_USES, "good": OUTPUT_NEXT,
                 "unclear": OUTPUT_UNCLEAR_NEXT, "bad": OUTPUT_RETRY_NEXT,
-                "points": {OUTPUT_UNCOMPARED: OUTPUT_REFERENCE}}
+                "points": swaps}
     else:
         rule = None
 

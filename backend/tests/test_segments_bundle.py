@@ -291,6 +291,63 @@ def segments_meta(
     return meta
 
 
+def test_segments_truth_metric(
+    tmp_path: Path, client: TestClient
+) -> None:
+    """
+    区間の表を持つ音声のフォルダを推論すると, 学習に使っていない件を正解と
+    比べた区間の誤り率を参考の数として結論に出し, 比べられないときは理由
+    を出すことを確かめる関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        pytest が用意する一時ディレクトリ
+    client: TestClient
+        クライアント
+
+    Returns
+    ----------
+    None
+    """
+    bundle = client.post(
+        "/api/bundles", json={"path": str(segments_bundle(tmp_path))}
+    ).json()
+
+    # 大きい音が 0.1 秒と 0.3 秒の 2 件 (正解は 0.2 秒まで) と, 学習に使った
+    # 件と同じ中身の 1 件. 2 件とも 0.4 秒のうち 0.2 秒がずれる
+    checked = tmp_path / "checked"
+    lines = ["file_name,start,end,label"]
+    for index, loud in enumerate((10, 30)):
+        write_level(checked / f"n{index}.wav",
+                    [0.5] * loud + [0.0] * (STEPS - loud))
+        lines += [f"n{index}.wav,0.0,0.2,loud", f"n{index}.wav,0.2,0.4,quiet"]
+    write_level(checked / "n2.wav", [0.5] * 20 + [0.0] * (STEPS - 20))
+    (checked / "segments.csv").write_text("\n".join(lines) + "\n", "utf-8")
+    response = client.post(f"/api/bundles/{bundle['id']}/predict",
+                           json={"source": str(checked)})
+    assert response.status_code == 201, response.text
+    brief = response.json()["brief"]
+    measured = (
+        "渡したデータの、学習に使っていない 2 件で測った区間の誤り率は 0.5 "
+        "です。学習に使った 1 件は外しました。"
+    )
+    assert brief["verdict"] == "unknown"
+    assert brief["points"] == [measured]
+    assert brief["measures"] == [{"text": measured, "role": "other"}]
+
+    # 区間の表の無いフォルダは, 比べなかった理由を出す
+    response = client.post(f"/api/bundles/{bundle['id']}/predict",
+                           json={"source": str(write_fresh(tmp_path))})
+    assert response.status_code == 201, response.text
+    brief = response.json()["brief"]
+    reason = (
+        "渡したデータに区間の表 segments.csv が無いので、正解と比べて"
+        "いません。"
+    )
+    assert (brief["reason"], brief["points"]) == (reason, [reason])
+
+
 def test_segments_brief_edges() -> None:
     """
     区間が 1 つも無い結果, 1 件も推論しなかった結果, 区間の数の無い前の
