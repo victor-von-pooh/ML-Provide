@@ -79,6 +79,17 @@ project = work / "project"
 ml_quest.save_problem(problem, store)
 ml_quest.make_project(problem, project, origin=store)
 ml_quest.save_problem(ml_quest.record_project(problem, project), store)
+# 画像の領域の問題 (一から学習する画像の分類の見本の正解を領域にしたもの). 領域の推論パッケージを
+# 作るときにつなぐ問題 (列の予測の問題は出力の形が合わないのでつながない)
+region = ml_quest.example_problem(ml_quest.find_example(
+    "scratch", "predict", "classification", {"data.loader": "image_folder"}
+))
+for key, value in (
+    ("ml.parts.0.target.kind", "mask"), ("ml.parts.0.output", "region"),
+    ("ml.parts.0.evaluation.metric", "miou"),
+):
+    region = ml_quest.answer(region, key, value)
+ml_quest.save_problem(region, work / "pathfinder" / "problems" / "p3")
 name = next(key for key in SAMPLES if "日々の売上" in key)
 bundle, new_data, _ = write_sample(work / "experiment-source", name, 3, 0)
 run = project / "outputs" / "sales" / "2026-01-02" / "09-00-00"

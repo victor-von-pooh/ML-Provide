@@ -68,7 +68,12 @@ export function ProblemCard({ bundleId, state }: { bundleId: string; state: Prob
           ) : (
             <p className="text-xs text-ink-2">役割: {linked.role}</p>
           )}
-          <p className={linked.handled || linked.decision ? undefined : 'text-warning-text'}>
+          {/* 列でない出力 (文, 時間の区間など) は出力の形ごとの結論を作るので, 扱わない役割の注意の色にしない */}
+          <p
+            className={
+              linked.handled || linked.decision || linked.output ? undefined : 'text-warning-text'
+            }
+          >
             {linked.text}
           </p>
           {linked.basis ? (
