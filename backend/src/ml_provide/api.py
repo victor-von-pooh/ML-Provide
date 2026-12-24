@@ -4805,7 +4805,10 @@ def get_artifact(
             raise HTTPException(
                 400, f"音声を読めません: {inner(error)}。"
             ) from error
-        frame = ml_inference.read_result(place)["frame"]
+        try:
+            frame = ml_inference.read_result(place)["frame"]
+        except (OSError, ValueError, yaml.YAMLError) as error:
+            raise HTTPException(400, str(error)) from error
         found, note = input_audio(meta, frame, row)
         audio_preview = {
             "row": row, "file": path.name, **shown_audio,

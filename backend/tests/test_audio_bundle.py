@@ -10,6 +10,7 @@ from typing import Any
 import ml_inference
 import ml_quest
 import numpy as np
+import pandas as pd
 import pytest
 import torch
 from fastapi.testclient import TestClient
@@ -20,6 +21,7 @@ from ml_quest.problem import set_value
 
 from ml_provide.app import create_app
 from ml_provide.briefs import aligned_brief, output_brief, value_text
+from ml_provide.sounds import input_audio
 
 # テストで使うトークン
 TOKEN = "test-token"
@@ -357,14 +359,41 @@ def test_audio_input_outside(tmp_path: Path, client: TestClient) -> None:
     played = client.get(f"/api/results/{result['id']}/inputs/0/file")
     assert played.content == single.read_bytes()
 
-    # 結果の表の場所が外を指すときは配らない
-    home = tmp_path / "home"
-    table = next(home.rglob(f"{result['id']}/predictions.csv"))
+    # フォルダを推論した結果の表の場所が, フォルダの外 (.., 絶対パス, 外を
+    # 指すリンク) か音声でないファイルを指すときは配らない
+    fresh = tmp_path / "pairs"
+    folder = client.post(f"/api/bundles/{bundle['id']}/predict",
+                         json={"source": str(fresh)}).json()
+    outside = tmp_path / "outside.wav"
+    write_wave(outside, tone(3))
+    (fresh / "noisy" / "link.wav").symlink_to(outside)
+    table = next(
+        (tmp_path / "home").rglob(f"{folder['id']}/predictions.csv")
+    )
     text = table.read_text("utf-8")
-    table.write_text(text.replace("single.wav", "../w.pt"), "utf-8")
+    for given in ("../outside.wav", "../../outside.wav", str(outside),
+                  "noisy/link.wav", "metadata.csv"):
+        table.write_text(text.replace("noisy/00.wav", given, 1), "utf-8")
+        preview = client.get(
+            f"/api/results/{folder['id']}/artifacts/0"
+        ).json()
+        assert preview["input"] is None, given
+        assert preview["input_note"].startswith(f"入力の音声 {given} が")
+        assert client.get(
+            f"/api/results/{folder['id']}/inputs/0/file"
+        ).status_code == 404, given
+    table.write_text(text, "utf-8")
     assert client.get(
-        f"/api/results/{result['id']}/inputs/0/file"
-    ).status_code == 404
+        f"/api/results/{folder['id']}/inputs/0/file"
+    ).status_code == 200
+
+    # データセットの分割を推論した結果は, 元の入力の音声を聞けないと言う
+    meta = {"source_path": None, "split": {"dataset": "d", "name": "test"}}
+    assert input_audio(meta, pd.DataFrame({"path": ["a.wav"]}), 0) == (
+        None,
+        "データセットの分割を推論した結果なので、元の入力の音声はここでは"
+        "聞けません。",
+    )
 
     # 配列の出力の結果 (領域) には入力の音声が無い
     added = client.post("/api/samples").json()

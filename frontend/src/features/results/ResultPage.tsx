@@ -1440,7 +1440,7 @@ export function ResultPage() {
       ) : audio ? (
         <StatTile
           label="出力の音声"
-          value={typeof summary.seconds === 'number' ? `${formatNumber(summary.seconds)} 秒` : '-'}
+          value={typeof summary.seconds === 'number' ? `${summary.seconds.toFixed(2)} 秒` : '-'}
           hint={`書き出した wav ${(data.artifacts?.count ?? 0).toLocaleString()} 件`}
         />
       ) : !column ? (

@@ -7,9 +7,12 @@ import type { Result } from '../../api/types'
 import { Card, ErrorBox, Spinner } from '../../components/common'
 import { formatNumber } from '../../lib/format'
 
-/** ブラウザーが鳴らせなかったときの文 (AIFF などの形式) */
+/**
+ * 鳴らせなかったときの文. 読めないファイル (動かした, 消した) とブラウザーが読めない形式 (AIFF など) は,
+ * audio の要素のエラーでは見分けられないので, どちらにも当てはまる言い方にする
+ */
 export const AUDIO_UNPLAYABLE =
-  'この音声はブラウザーで鳴らせません。ファイルを手元のアプリで開いてください。'
+  'この音声を鳴らせませんでした。ファイルを動かしたか消したか、ブラウザーが読めない形式の可能性があります。'
 
 /** 1 つの音声の再生の欄 (鳴らせなかったときは文を出す. 場所が変われば部品ごと作り直す) */
 function Player({
@@ -40,7 +43,11 @@ function Player({
           className="w-full max-w-md"
         />
       )}
-      {failed && <p className="text-xs text-warning-text">{AUDIO_UNPLAYABLE}</p>}
+      {failed && (
+        <p role="status" className="text-xs text-warning-text">
+          {AUDIO_UNPLAYABLE}
+        </p>
+      )}
       {note && <p className="text-xs text-ink-2">{note}</p>}
     </figure>
   )
@@ -77,7 +84,8 @@ export function AudioCard({
   })
   const total = result.summary?.rows ?? 0
   const data = preview.data
-  const output = shown === null ? null : api.artifactUrl(result.id, shown)
+  // (推論しなかった行は見本が読めないので, 出力の場所と落とす先も出さない)
+  const output = shown === null || !data ? null : api.artifactUrl(result.id, shown)
   const input = shown === null || !data?.input ? null : api.inputUrl(result.id, shown)
   return (
     <Card
@@ -119,7 +127,7 @@ export function AudioCard({
       )}
       {preview.isPending && shown !== null && <Spinner />}
       {preview.error && <ErrorBox error={preview.error} live={false} />}
-      {data && output && (
+      {data && output && shown !== null && (
         <div className="flex flex-col gap-3 text-sm">
           <Player
             key={input ?? `none:${shown}`}

@@ -9,7 +9,7 @@ import { SEGMENTS_UNSUPPORTED, segmentsRuleText } from '../../lib/segments'
 export function SegmentsCard({ result }: { result: Result }) {
   // (音声の結果の秒の合計は数 1 つなので, クラスごとの表としては読まない)
   const total = result.summary?.seconds
-  const seconds = typeof total === 'object' ? total : {}
+  const seconds = total && typeof total === 'object' ? total : {}
   const classes = result.segments?.classes ?? Object.keys(seconds)
   const found = result.summary?.segments ?? 0
   // 区間の無い件の数は結論の数 (ML-Inference の conclude_segments). 数を持たない結果では言わない

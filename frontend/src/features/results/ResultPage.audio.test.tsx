@@ -180,8 +180,11 @@ describe('音声の結果の画面', () => {
     )
     expect(screen.queryByLabelText('入力の音声')).not.toBeInTheDocument()
 
-    // ブラウザーが鳴らせない形式は, 手元で開くように言う
+    // 鳴らせなかったときは, 考えられる理由を言う. 行を替えると, その行の音声で出し直す
     fireEvent.error(screen.getByLabelText('出力の音声'))
-    expect(screen.getByText(AUDIO_UNPLAYABLE)).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent(AUDIO_UNPLAYABLE)
+    fireEvent.change(screen.getByLabelText('行 (#)'), { target: { value: '1' } })
+    expect(await screen.findByText('入力の音声 (noisy/01.wav)')).toBeInTheDocument()
+    expect(screen.queryByText(AUDIO_UNPLAYABLE)).not.toBeInTheDocument()
   })
 })

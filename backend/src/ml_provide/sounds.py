@@ -118,7 +118,8 @@ def input_audio(
     Parameters
     ----------
     meta: dict[str, Any]
-        result.yaml の中身 (source_path に推論したデータの場所)
+        result.yaml の中身 (source_path に推論したデータの場所. データセット
+        の分割を推論した結果は split を持ち, source_path を持たない)
     frame: Any
         結果の予測の表 (pd.DataFrame. path の列に入力の場所)
     row: int
@@ -129,8 +130,15 @@ def input_audio(
     found: tuple[Optional[Path], Optional[str]]
         入力のファイルと, 見つからなければその理由 (画面に出す文)
     """
-    # 推論したデータの場所と, 行の入力の場所
+    # 推論したデータの場所と, 行の入力の場所 (分割を推論した結果は, 元の
+    # 音声の場所をデータセットが持たないので聞けない)
     source = meta.get("source_path")
+    if not source and meta.get("split"):
+        reason = (
+            "データセットの分割を推論した結果なので、元の入力の音声はここでは"
+            "聞けません。"
+        )
+        return None, reason
     if not source:
         reason = (
             "推論したデータの場所が記録に無いので、入力の音声は聞けません。"
