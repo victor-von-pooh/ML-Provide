@@ -146,6 +146,7 @@ export const FORM_KEYS: readonly string[] = [
   'cluster',
   'effect',
   'position',
+  'segments',
 ]
 
 /** 普通のオブジェクトか (null, 配列, 文字などは表として使わない) */

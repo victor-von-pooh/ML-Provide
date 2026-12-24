@@ -39,6 +39,14 @@ import {
   verdictName,
 } from '../../lib/labels'
 import { maskNames, TABLE_HEADINGS, tableColumnText, tableRowColumns } from '../../lib/outputs'
+import { SegmentsCard } from './SegmentsCard'
+import {
+  emptySegmentText,
+  SEGMENT_HEADINGS,
+  segmentRowColumns,
+  SEGMENTS_FORM,
+  SEGMENTS_TABLE_NOTE,
+} from '../../lib/segments'
 import {
   CLUSTER_UNSUPPORTED,
   clusterFar,
@@ -364,6 +372,8 @@ function RowsTable({
   // ランキングの結果はユーザーと順位ごとの品物と点数 (見出しと状態は日本語. 検索の結果は問いと順位ごと
   // の写真の列のまま)
   const ranking = result.output_form === 'ranking' && !result.search
+  // 時間の区間の結果は 1 行が 1 つの区間 (件, 始まり, 終わり, ラベル, 確率. 区間の無い件も 1 行)
+  const segmented = result.output_form === SEGMENTS_FORM
   // 見出しは日本語の名前 (設計の「画面に出す名前」. 列のキーと CSV の列名は変えない)
   const headings = ranking
     ? RANK_HEADINGS
@@ -371,16 +381,18 @@ function RowsTable({
       ? clusterHeadings(farred)
       : table
         ? TABLE_HEADINGS
-        : {
-            ...predictionHeadings({
-              uplift: Boolean(result.uplift),
-              image: result.kind === 'image',
-              text: result.kind === 'text',
-              decisionType: result.decision?.decision.type ?? null,
-            }),
-            // 種類ごとの確率, 予測の対象日, 実際の値は結果の言葉で (結論のカードと同じ言葉)
-            ...resultHeadings(result, rows.data?.columns ?? []),
-          }
+        : segmented
+          ? SEGMENT_HEADINGS
+          : {
+              ...predictionHeadings({
+                uplift: Boolean(result.uplift),
+                image: result.kind === 'image',
+                text: result.kind === 'text',
+                decisionType: result.decision?.decision.type ?? null,
+              }),
+              // 種類ごとの確率, 予測の対象日, 実際の値は結果の言葉で (結論のカードと同じ言葉)
+              ...resultHeadings(result, rows.data?.columns ?? []),
+            }
   const statusLabels = ranking
     ? RANK_STATUS_LABELS
     : grouped
@@ -393,7 +405,7 @@ function RowsTable({
   const idColumns = result.ids?.columns ?? []
   // 予測と判断の表は, 行を特定する列, 結果の列 (行動, 予測, 判断, 実際など), 入力の列の順
   const groups =
-    rows.data && !ranking && !grouped && !table
+    rows.data && !ranking && !grouped && !table && !segmented
       ? rowColumnGroups(rows.data.columns, {
           inputs,
           inputsKnown: Array.isArray(result.input_columns),
@@ -412,9 +424,11 @@ function RowsTable({
         ? clusterRowColumns(rows.data.columns, farred)
         : table
           ? tableRowColumns(rows.data.columns, result.table_columns ?? [])
-          : groups
-            ? [...groups.lead, ...groups.result, ...groups.input]
-            : []
+          : segmented
+            ? segmentRowColumns(rows.data.columns)
+            : groups
+              ? [...groups.lead, ...groups.result, ...groups.input]
+              : []
   // 見出しのまとまりは, 結果の列と入力の列が両方あるときだけ出す. 行を特定する列とボタンの列の上は空.
   // input_columns を持たない古い結果は, 後ろの列にアプリの列が混じりうるので, まとまりも線も出さない
   const banded =
@@ -455,7 +469,9 @@ function RowsTable({
             ? 'グループに割り当てた行'
             : table
               ? '作った表'
-              : '予測の表'
+              : segmented
+                ? '時間の区間の表'
+                : '予測の表'
       }
       padded={false}
       actions={
@@ -575,6 +591,11 @@ function RowsTable({
               )。推論しなかった行の値は空。表の全ての行は CSV で書き出せる。
             </p>
           )}
+          {segmented && (
+            <p className="border-b border-line px-4 py-2 text-xs text-ink-3">
+              {SEGMENTS_TABLE_NOTE}
+            </p>
+          )}
           {ranking && (
             <p className="border-b border-line px-4 py-2 text-xs text-ink-3">
               各ユーザーについて、点数の高い順のアイテムが 1 行ずつ並びます
@@ -608,7 +629,7 @@ function RowsTable({
               )}
             </p>
           )}
-          {!ranking && !grouped && !table && actionNote && (
+          {!ranking && !grouped && !table && !segmented && actionNote && (
             <p className="border-b border-line px-4 py-2 text-xs text-ink-3">{actionNote}</p>
           )}
           {manyProbabilities && (
@@ -626,7 +647,9 @@ function RowsTable({
                     ? 'グループに割り当てた行 (行ごとのグループと距離)'
                     : table
                       ? '作った表 (件ごとの列の値)'
-                      : '予測と判断の表'}
+                      : segmented
+                        ? '時間の区間の表 (件ごとの区間の始まり、終わり、ラベル、確率)'
+                        : '予測と判断の表'}
               </caption>
               <thead className="sticky top-0 bg-surface text-ink-3">
                 {banded && groups && (
@@ -737,17 +760,20 @@ function RowsTable({
                             ? clusterName(row[name])
                             : grouped && farred && name === 'far'
                               ? farMark(row[name])
-                              : name === 'action' &&
-                                  !inputs.has(name) &&
-                                  actionText(row[name]) !== null
-                                ? actionText(row[name])
-                                : (classText(name, row[name]) ??
-                                  formatValue(
-                                    row[name],
-                                    name === 'confidence' ||
-                                      name.startsWith('p:') ||
-                                      name === 'distance',
-                                  ))}
+                              : segmented && name === 'label' && emptySegmentText(row) !== null
+                                ? emptySegmentText(row)
+                                : name === 'action' &&
+                                    !inputs.has(name) &&
+                                    actionText(row[name]) !== null
+                                  ? actionText(row[name])
+                                  : (classText(name, row[name]) ??
+                                    formatValue(
+                                      row[name],
+                                      name === 'confidence' ||
+                                        name.startsWith('p:') ||
+                                        name === 'distance' ||
+                                        (segmented && name === 'score'),
+                                    ))}
                       </td>
                     ))}
                   </tr>
@@ -1157,6 +1183,8 @@ export function ResultPage() {
   const ranking = data.output_form === 'ranking' && !search
   // 群分けの結果は行ごとの群 (結論は群の要約と学習の群の安定性)
   const grouped = data.output_form === 'cluster'
+  // 時間の区間の結果は区間ごとの行 (数えるのは件. 結論は区間の数とクラスごとの秒の合計)
+  const segmented = data.output_form === SEGMENTS_FORM
   // 異常の度合いの結果は行ごとの度合い (結論は度合いの分布と上位の行, 意思決定は人の確認への振り分け)
   const anomaly = anomalySummary(data)
   const triage = triageSummary(data)
@@ -1213,15 +1241,17 @@ export function ResultPage() {
               ? '各ユーザーに、上位のアイテムを並べました。'
               : search
                 ? 'クエリの写真ごとに、似た写真を探しました。'
-                : !column
-                  ? '推論して、行ごとの出力を出しました。'
-                  : data.decision
-                    ? amount
-                      ? '予測をもとに、行ごとの量を決めました。'
-                      : '予測をもとに、手を打つ行を決めました。'
-                    : amount
-                      ? '予測から、行ごとの値を出しました。'
-                      : '予測から、行ごとの答えを出しました。'
+                : segmented
+                  ? '音声ごとに、時間の区間を探しました。'
+                  : !column
+                    ? '推論して、行ごとの出力を出しました。'
+                    : data.decision
+                      ? amount
+                        ? '予測をもとに、行ごとの量を決めました。'
+                        : '予測をもとに、手を打つ行を決めました。'
+                      : amount
+                        ? '予測から、行ごとの値を出しました。'
+                        : '予測から、行ごとの答えを出しました。'
   const bundleName = bundleLabel(data.bundle?.name, {
     problem: data.problem_info?.name,
     target: data.bundle?.target,
@@ -1291,7 +1321,9 @@ export function ResultPage() {
   const statTiles = summary && (
     <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
       <StatTile
-        label={search ? 'クエリの写真' : ranking ? 'ユーザー' : demand ? '商品' : '行'}
+        label={
+          search ? 'クエリの写真' : ranking ? 'ユーザー' : demand ? '商品' : segmented ? '件' : '行'
+        }
         value={summary.rows.toLocaleString()}
       />
       <StatTile
@@ -1310,9 +1342,11 @@ export function ResultPage() {
                       ? '販売数を予測した行の数'
                       : demand
                         ? '需要を予測した商品の数'
-                        : column
-                          ? '予測した行の数'
-                          : '推論した行の数'
+                        : segmented
+                          ? '推論した件の数'
+                          : column
+                            ? '予測した行の数'
+                            : '推論した行の数'
         }
         value={summary.predicted.toLocaleString()}
       />
@@ -1332,9 +1366,11 @@ export function ResultPage() {
                       ? '予測できなかった行の数'
                       : demand
                         ? '需要を予測できなかった商品の数'
-                        : column
-                          ? '予測しなかった行の数'
-                          : '推論しなかった行の数'
+                        : segmented
+                          ? '推論しなかった件の数'
+                          : column
+                            ? '予測しなかった行の数'
+                            : '推論しなかった行の数'
         }
         value={summary.skipped.toLocaleString()}
       />
@@ -1385,6 +1421,12 @@ export function ResultPage() {
               ? `発注の数の和 ${formatNumber(ordered.total)}、上限に到達 ${ordered.capped} 商品`
               : '発注の数を決めない'
           }
+        />
+      ) : segmented ? (
+        <StatTile
+          label="見つけた区間"
+          value={`${(summary.segments ?? 0).toLocaleString()} 個`}
+          hint={`区間が無かった件 ${(data.segments?.empty ?? 0).toLocaleString()} 件`}
         />
       ) : !column ? (
         <StatTile label="出力の形" value={formName(form)} />
@@ -1523,16 +1565,21 @@ export function ResultPage() {
       ? 'グループに割り当てた行'
       : data.output_form === 'table' && data.table_columns
         ? '作った表'
-        : column
-          ? '予測と判断の表'
-          : '予測の表'
+        : segmented
+          ? '時間の区間の表'
+          : column
+            ? '予測と判断の表'
+            : '予測の表'
   // 行の表の項目の件数 (ランキングはユーザー, 検索はクエリの写真を数える)
   const rowsTotal = (summary?.rows ?? 0).toLocaleString()
+  // (時間の区間は 1 行が 1 つの区間なので, 件の数と区間の数を並べる)
   const rowsCount = ranking
     ? `ユーザー ${rowsTotal} 人`
     : search
       ? `クエリ ${rowsTotal} 枚`
-      : `${rowsTotal} 件`
+      : segmented
+        ? `${rowsTotal} 件、区間 ${(summary?.segments ?? 0).toLocaleString()} 個`
+        : `${rowsTotal} 件`
   // 「詳しく」の行の表を開いてそこへ移る (グループの要約の「行を見る」)
   const openRows = () => {
     const more = document.getElementById('more-rows')
@@ -1822,6 +1869,11 @@ export function ResultPage() {
                     <MoreItem summary="似た写真と評価">
                       <p className="text-sm text-ink-2">{SEARCH_UNSUPPORTED}</p>
                       <SearchCards result={data} search={search} />
+                    </MoreItem>
+                  )}
+                  {segmented && (
+                    <MoreItem summary="クラスごとの区間">
+                      <SegmentsCard result={data} />
                     </MoreItem>
                   )}
                   {grouped && (

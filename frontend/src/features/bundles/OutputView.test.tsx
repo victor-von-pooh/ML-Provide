@@ -154,6 +154,38 @@ describe('列の出力でない推論パッケージの画面', () => {
     }
   })
 
+  it('時間の区間の推論パッケージは区間に戻す決め方と、区間の数まで出す結論を書く', () => {
+    render(
+      <OutputView
+        description={{
+          ...base,
+          kind: 'audio',
+          format_version: 21,
+          role: 'predict',
+          output: {
+            form: 'segments',
+            classes: ['speech', 'music'],
+            step: 0.02,
+            threshold: 0.5,
+            min_seconds: 0.1,
+          },
+          column_output: false,
+        }}
+        modelLoaded={false}
+      />,
+    )
+    expect(screen.getByText(/時間の区間/)).toHaveTextContent('番号ごとの名前 0: speech, 1: music')
+    expect(
+      screen.getByText(
+        '確率 0.5 以上の刻みが続く所を区間にし、0.1 秒より短い隙間を埋めてから 0.1 秒より短い区間を除く (モデルの出力の 1 刻みは 0.02 秒)。',
+      ),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText(/結論は件数、見つけた区間の数、クラスごとの秒の合計です/),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/結論は件数だけです/)).not.toBeInTheDocument()
+  })
+
   it('正解の出どころの注意と重みの警告を必ず出す', () => {
     const { container } = render(
       <OutputNotices

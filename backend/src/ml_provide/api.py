@@ -105,6 +105,7 @@ from ml_provide.result_verdicts import (
 )
 from ml_provide.rivals import rival_spec
 from ml_provide.samples import write_samples
+from ml_provide.segments import segments_meta
 from ml_provide.sentences import inner
 from ml_provide.splits import (
     find_test_split,
@@ -201,8 +202,10 @@ RANK_TABLES = {".csv": ",", ".tsv": "\t", ".parquet": None}
 MAX_REPRESENTATIVES = 20
 
 # 推論の後に表を読み直して結論を出し直さない出力の形 (表の出力, 並べる,
-# 群分け, 効果. infer の結論のまま残す)
-KEPT_CONCLUSIONS = frozenset({"table", "ranking", "cluster", "effect"})
+# 群分け, 効果, 時間の区間. infer の結論のまま残す)
+KEPT_CONCLUSIONS = frozenset(
+    {"table", "ranking", "cluster", "effect", "segments"}
+)
 
 # 同じく出し直さない推論パッケージの種類 (異常の度合いと需要. 出力の形が列の出力と
 # 同じ value と distribution なので, 種類で見分ける)
@@ -2093,6 +2096,7 @@ def save_result(
         price=price_meta(bundle, result["frame"]),
         demand=demand_meta(bundle, result["frame"]),
         search=search_meta(bundle, result),
+        segments=segments_meta(bundle, result["frame"]),
         top_classes=top_classes(bundle, result["frame"]),
         input_columns=input_columns_of(
             bundle, result["frame"], result.get("unused_columns"), ids
@@ -2107,11 +2111,13 @@ def save_result(
     if isinstance(result.get("bundle"), dict) and target != "None":
         result["bundle"] = {**result["bundle"], "target": target}
     meta = {k: v for k, v in result.items() if k != "frame"}
-    # (表の出力, 並べる, 群分け, 異常の度合い, 効果, 値段, 需要の結果は
-    # infer の結論のまま. 表の出力の件数は数え直しても同じ件数. ランキングの
-    # ユーザーごとの数え方, 群分けの群の要約と群の安定性, 異常の度合いと効果
-    # の分布と上位の行, 値段の弾力性と実験の評価, 需要の分位点の要約と実験
-    # の評価は件数だけの結論に無い中身)
+    # (表の出力, 並べる, 群分け, 異常の度合い, 効果, 値段, 需要, 時間の区間の
+    # 結果は infer の結論のまま. 表の出力の件数は数え直しても同じ件数.
+    # ランキングのユーザーごとの数え方, 群分けの群の要約と群の安定性, 異常の
+    # 度合いと効果の分布と上位の行, 値段の弾力性と実験の評価, 需要の分位点の
+    # 要約と実験の評価, 区間の数とクラスごとの秒の合計は件数だけの結論に無い
+    # 中身. 時間の区間の表は 1 行が 1 つの区間なので, 件数だけの結論で数え
+    # 直すと区間の行を件と数えてしまう)
     # (出し直しは書いた result.yaml を読んで渡す. 予測の表を読む列の型
     # column_types は write_result が書くときに決めるため)
     # (書いている間は, 判定のコピーの書き直しから外す)
@@ -3702,6 +3708,7 @@ def result_view(
         "price": meta.get("price"),
         "demand": meta.get("demand"),
         "search": meta.get("search"),
+        "segments": meta.get("segments"),
         "top_classes": meta.get("top_classes"),
         "chain": meta.get("chain"),
         "title": meta.get("title") or None,

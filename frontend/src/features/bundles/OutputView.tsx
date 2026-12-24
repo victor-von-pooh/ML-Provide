@@ -10,6 +10,7 @@ import {
   optionsText,
 } from '../../lib/outputs'
 import { formName, originName, roleName, targetKindName } from '../../lib/labels'
+import { SEGMENTS_FORM, segmentsOutputText } from '../../lib/segments'
 
 /** 説明の 1 行 */
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
@@ -61,6 +62,8 @@ export function OutputView({
   const form = description.output?.form
   const column = isColumnOutput(description)
   const details = outputDetails(description.output, description.items?.values)
+  // 時間の区間は, 刻みごとの確率を区間に戻す決め方も出す
+  const segmentRule = segmentsOutputText(description.output)
   const columns = description.output?.columns ?? []
   const target = description.target_info
   const procedure = description.procedure
@@ -75,7 +78,14 @@ export function OutputView({
       <Row label="出力の形">
         {form ? formName(form) : '-'}
         {details.length > 0 && <span className="text-ink-2"> ({details.join('。')})</span>}
-        {!column && (
+        {segmentRule && <p className="text-xs text-ink-2">{segmentRule}。</p>}
+        {!column && form === SEGMENTS_FORM && (
+          <p className="text-xs text-ink-2">
+            列の出力でないので、結論は件数、見つけた区間の数、クラスごとの秒の合計です
+            (結論の決め方と意思決定は使えません)。区間は結果の画面の表で見て、CSV で書き出せます
+          </p>
+        )}
+        {!column && form !== SEGMENTS_FORM && (
           <p className="text-xs text-ink-2">
             列の出力でないので、結論は件数だけです (結論の決め方と意思決定は使えません)。
             {form === 'table'

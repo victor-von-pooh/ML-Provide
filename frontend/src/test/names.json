@@ -91,6 +91,7 @@
     "cluster": "グループ",
     "effect": "行動ごとの差",
     "position": "座標",
+    "segments": "時間の区間",
     "action": "行動",
     "boxes": "バウンディングボックス",
     "structured": "構造化された生成物",
@@ -584,7 +585,8 @@
     "model": "既製のモデルの名前",
     "revision": "モデルのリビジョン",
     "language": "言語",
-    "task": "課題"
+    "task": "課題",
+    "step": "刻みの秒"
   },
   "metric_better": {
     "accuracy": "higher",

@@ -977,18 +977,36 @@ export interface DatasetDescription {
   normalized?: boolean
 }
 
-/** 出力の形 (class, value, distribution, mask, point_cloud, vector, text, image) と形ごとの欄 */
+/** 出力の形 (class, value, distribution, mask, point_cloud, vector, text, image, segments など) と形ごとの欄 */
 export interface OutputInfo {
   form: string
   /** 分布の分位点の水準 */
   quantiles?: number[]
-  /** 領域の番号ごとの名前 */
+  /** 領域の番号ごとの名前 (時間の区間はクラスの名前の並び) */
   classes?: string[]
+  /** 時間の区間の, モデルの出力の 1 刻みの秒, 区間にする確率の境目, 除く短い区間と隙間の秒 */
+  step?: number
+  threshold?: number
+  min_seconds?: number
   /** 雑音から始まる手順の 1 件の形 (表は符号化した行の幅) */
   shape?: number[]
   /** 表の出力の列の符号化 (列の順. ML-Inference の output.columns) */
   columns?: TableColumnSpec[]
   [key: string]: unknown
+}
+
+/** 時間の区間の結果に残した, 区間に戻した設定と区間の無い件の数 */
+export interface ResultSegments {
+  /** クラスの名前の並び */
+  classes: string[]
+  /** モデルの出力の 1 刻みの秒 */
+  step: number
+  /** 区間にする確率の境目 */
+  threshold: number
+  /** これより短い区間と隙間を除く秒 */
+  min_seconds: number
+  /** 推論したのに区間が 1 つも無かった件の数 */
+  empty: number
 }
 
 /** 表の出力の 1 列の符号化 (数の列は mean, std, integer. 種類の列は categories) */
@@ -1171,6 +1189,9 @@ export interface Counts {
   /** 群分けの結果の群の中心から遠い行の件数 (上限を持たない推論パッケージの結果は null) */
   far?: ClusterFar | null
   values?: { sum: number; mean: number | null; min: number | null; max: number | null }
+  /** 時間の区間の結果の, 見つけた区間の数とクラスごとの秒の合計 (rows は区間の行でなく件の数) */
+  segments?: number
+  seconds?: Record<string, number>
 }
 
 export interface Summary extends Counts {
@@ -1504,6 +1525,8 @@ export interface Result {
   demand?: DemandQuantiles | null
   /** 検索の結果の件数, 索引, 待ち時間, 評価 */
   search?: SearchResultInfo | null
+  /** 時間の区間の結果の, 区間に戻した設定と区間の無い件の数 (他の結果は無いか null) */
+  segments?: ResultSegments | null
   /** 画像の分類の写真 1 枚の結果の, 確率の大きい順の種類 (5 つまで. 他の結果は null) */
   top_classes?: { name: string; probability: number }[] | null
   /** 段をつないだ結果の段ごとの記録 (他の結果は無い) */

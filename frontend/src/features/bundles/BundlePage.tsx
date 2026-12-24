@@ -111,6 +111,7 @@ import { classesText, licenseAlert, preprocessText, READY_UNSUPPORTED } from '..
 import { WeightLicenses } from './WeightLicenses'
 import { fromForm, toForm, withCleared, type RulesForm } from '../../lib/rules'
 import { problemIds } from '../../lib/problems'
+import { SEGMENTS_FORM, SEGMENTS_UNSUPPORTED } from '../../lib/segments'
 import { AnomalyEvaluationsTable } from '../results/AnomalyCards'
 import { UpliftEvaluationsView } from '../results/UpliftCards'
 import { PriceEvaluationsView, PriceTerms } from '../results/PriceCards'
@@ -1644,12 +1645,21 @@ function PredictCard({
               {group.features === null ? READY_CLUSTER_NO_PROBLEM : CLUSTER_NO_PROBLEM}
             </p>
           )}
-          {!column && !group && !anomaly && !uplift && !price && !demand && (
-            <p className="text-xs text-ink-2">
-              この推論パッケージの出力は{formName(outputForm)}
-              なので、結論は推論した件数だけ。結論の決め方と意思決定は使えない。
-            </p>
+          {outputForm === SEGMENTS_FORM && (
+            <p className="text-xs text-ink-2">{SEGMENTS_UNSUPPORTED}</p>
           )}
+          {!column &&
+            !group &&
+            !anomaly &&
+            !uplift &&
+            !price &&
+            !demand &&
+            outputForm !== SEGMENTS_FORM && (
+              <p className="text-xs text-ink-2">
+                この推論パッケージの出力は{formName(outputForm)}
+                なので、結論は推論した件数だけ。結論の決め方と意思決定は使えない。
+              </p>
+            )}
           {readyModel && <p className="text-xs text-ink-2">{READY_UNSUPPORTED}</p>}
           {multi && (
             <p className="text-xs text-ink-2">
