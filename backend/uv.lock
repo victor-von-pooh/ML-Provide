@@ -1221,7 +1221,7 @@ provides-extras = ["all", "huggingface", "dev"]
 [[package]]
 name = "ml-modelcontrol"
 version = "0.1.0"
-source = { git = "https://github.com/victor-von-pooh/ML-ModelControl.git#ee2ab8dd4fbc33df83505b07b0fc627c06789449" }
+source = { git = "https://github.com/victor-von-pooh/ML-ModelControl.git#7de385c431215ae774a0b2612202506da4c4faae" }
 dependencies = [
     { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
     { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
