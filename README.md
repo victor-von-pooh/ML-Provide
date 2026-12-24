@@ -107,6 +107,12 @@ make serve   # 画面をビルドして http://127.0.0.1:8769 で起動 (Ctrl+C 
 
 開いたら「見本の推論パッケージを入れる」を押す. 見本の推論パッケージの画面で「見本の新しいデータ (目的変数の列の無い表) を使う」→「推論する」と押すと, 推論を試せる.
 
+Hugging Face の既製のモデル (Whisper や wav2vec2 など) を使う推論パッケージには, `make setup` で入らない transformers が要る. 入れないと, 登録と推論が「transformers が必要です。」で止まる. そのときは `make setup` の後に次を実行する (止まったときの文にある `pip install "ml-inference[huggingface]"` は, このアプリの環境で実行しても何も入らない). `make setup` をし直すと消えるので, そのたびに入れ直す.
+
+```bash
+cd backend && uv pip install "transformers>=4.40" "sentencepiece>=0.2"
+```
+
 画面は API を使って動くが, API は画面のためのもの. スクリプトから推論する場合は ML-Inference を直接使う.
 
 ## 文書
