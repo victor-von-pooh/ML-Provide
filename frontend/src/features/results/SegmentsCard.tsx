@@ -10,9 +10,14 @@ export function SegmentsCard({ result }: { result: Result }) {
   const seconds = result.summary?.seconds ?? {}
   const classes = result.segments?.classes ?? Object.keys(seconds)
   const found = result.summary?.segments ?? 0
-  const empty = result.segments?.empty ?? 0
+  // 区間の無い件の数は結論の数 (ML-Inference の conclude_segments). 数を持たない結果では言わない
+  const empty = result.summary?.empty
+  const emptyText =
+    empty == null
+      ? ''
+      : `区間が 1 つも無かった件は ${empty.toLocaleString()} 件 (表のラベルの列に「区間なし」と出る)。`
   // 文は 1 つの文字にする (JSX の改行で文の途中に空白が入らないように)
-  const counts = `見つけた区間は ${found.toLocaleString()} 個。区間が 1 つも無かった件は ${empty.toLocaleString()} 件 (表のラベルの列に「区間なし」と出る)。同じクラスの重なる区間は 1 つにつないで秒を数える。`
+  const counts = `見つけた区間は ${found.toLocaleString()} 個。${emptyText}同じクラスの重なる区間は 1 つにつないで秒を数える。`
   const rule = result.segments
     ? `${segmentsRuleText(result.segments, true)}。確率の境目と除く秒は、推論パッケージを作るときに決めたもの。`
     : null

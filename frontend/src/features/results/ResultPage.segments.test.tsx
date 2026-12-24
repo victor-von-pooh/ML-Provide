@@ -26,6 +26,7 @@ const result: Result = {
     predicted: 3,
     skipped: 1,
     segments: 3,
+    empty: 1,
     seconds: { loud: 0.15, quiet: 0.65 },
   },
   sentences: [
@@ -40,7 +41,7 @@ const result: Result = {
   output_form: 'segments',
   column_output: false,
   artifacts: null,
-  segments: { classes: ['loud', 'quiet'], step: 0.01, threshold: 0.9, min_seconds: 0.1, empty: 1 },
+  segments: { classes: ['loud', 'quiet'], step: 0.01, threshold: 0.9, min_seconds: 0.1 },
   brief: {
     decided: '3 件を推論し、区間を 3 個見つけました。',
     verdict: 'unknown',
@@ -107,10 +108,13 @@ const rows: Rows = {
   titles: [null, null, null, null, null],
 }
 
+// 画面に渡す結果 (テストごとに差し替える)
+let shown: Result = result
+
 vi.mock('../../api/client', async () =>
   (await import('../../test/mockClient')).mockClient({
     api: {
-      result: () => Promise.resolve(result),
+      result: () => Promise.resolve(shown),
       bundle: () => Promise.reject(new Error('無い')),
       rows: () => Promise.resolve(rows),
       downloadUrl: (id: string) => `/api/results/${id}/download`,
@@ -118,18 +122,27 @@ vi.mock('../../api/client', async () =>
   }),
 )
 
+/** 結果の画面を描く */
+function renderPage() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={['/results/r1']}>
+        <Routes>
+          <Route path="/results/:id" element={<ResultPage />} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+}
+
 describe('時間の区間の結果の画面', () => {
+  afterEach(() => {
+    shown = result
+  })
+
   it('件で数えた結論、クラスごとの秒の合計、区間の表、区間の無い件を出す', async () => {
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-    render(
-      <QueryClientProvider client={client}>
-        <MemoryRouter initialEntries={['/results/r1']}>
-          <Routes>
-            <Route path="/results/:id" element={<ResultPage />} />
-          </Routes>
-        </MemoryRouter>
-      </QueryClientProvider>,
-    )
+    renderPage()
     // 結論は区間の行でなく件で数え, 補足にクラスごとの秒の合計と区間の無い件
     expect(await screen.findByText('3 件を推論し、区間を 3 個見つけた')).toBeInTheDocument()
     expect(
@@ -190,5 +203,35 @@ describe('時間の区間の結果の画面', () => {
     expect(screen.queryByLabelText('判断で絞る')).not.toBeInTheDocument()
     // 結論の決め方と意思決定の欄は出さない
     expect(screen.queryByText('結論の決め方')).not.toBeInTheDocument()
+  })
+
+  it('区間の無い件の数を持たない結果では、その数を言わない', async () => {
+    // 結論の summary に empty の無い結果 (区間の数とクラスごとの秒の合計はある)
+    shown = {
+      ...result,
+      summary: {
+        rows: 4,
+        predicted: 3,
+        skipped: 1,
+        segments: 3,
+        seconds: { loud: 0.15, quiet: 0.65 },
+      },
+      brief: result.brief && {
+        ...result.brief,
+        headline_note:
+          'クラスごとの秒の合計は loud 0.15 秒、quiet 0.65 秒。推論しなかったのは 1 件。',
+      },
+    }
+    renderPage()
+    const more = await screen.findByRole('region', { name: '詳しく' })
+    expect(within(more).getByText('見つけた区間')).toBeInTheDocument()
+    expect(within(more).getByText('3 個')).toBeInTheDocument()
+    expect(within(more).queryByText(/区間が無かった件/)).not.toBeInTheDocument()
+    expect(
+      within(more).getByText(
+        /^見つけた区間は 3 個。同じクラスの重なる区間は 1 つにつないで秒を数える。$/,
+      ),
+    ).toBeInTheDocument()
+    expect(within(more).queryByText(/区間が 1 つも無かった件は/)).not.toBeInTheDocument()
   })
 })

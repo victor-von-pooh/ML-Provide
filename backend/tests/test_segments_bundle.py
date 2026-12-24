@@ -4,7 +4,7 @@
 """
 import wave
 from pathlib import Path
-from typing import Any
+from typing import Any, Optional
 
 import numpy as np
 import pytest
@@ -207,20 +207,23 @@ def test_segments_counted_by_items(
     assert {k: summary[k] for k in ("rows", "predicted", "skipped")} == {
         "rows": 4, "predicted": 3, "skipped": 1
     }
-    assert summary["segments"] == 3
+    assert (summary["segments"], summary["empty"]) == (3, 1)
     assert summary["seconds"] == pytest.approx({"loud": 0.15, "quiet": 0.65})
     assert result["sentences"][0] == "4 件のうち 3 件を推論 (1 件は推論できず)。"
     assert result["segments"] == {
         "classes": ["loud", "quiet"], "step": 0.01, "threshold": 0.9,
-        "min_seconds": 0.1, "empty": 1,
+        "min_seconds": 0.1, "seconds": SECONDS,
     }
 
-    # 結論のカードは件と区間の数. 補足にクラスごとの秒と区間の無い件
+    # 結論のカードは件と区間の数. 補足にクラスごとの秒, 区間の無い件,
+    # 音声の先頭から見た秒 (データセットのレシピのそろえた秒)
     brief = result["brief"]
     assert brief["headline"] == "3 件を推論し、区間を 3 個見つけた"
     assert brief["headline_note"] == (
         "クラスごとの秒の合計は loud 0.15 秒、quiet 0.65 秒。"
         "区間が 1 つも無かったのは 1 件。推論しなかったのは 1 件。"
+        "音声は先頭から 0.4 秒までしか見ていないので、それより後ろの区間は"
+        "出ない。"
     )
 
     # 表は 1 行が 1 つの区間. 区間の無い件と読めない件も 1 行で残る
@@ -240,8 +243,7 @@ def test_segments_counted_by_items(
     listed = client.get("/api/results").json()
     assert listed[0]["summary"]["rows"] == 4
     again = client.get(f"/api/results/{result['id']}").json()
-    assert again["summary"]["segments"] == 3
-    assert again["segments"]["empty"] == 1
+    assert (again["summary"]["segments"], again["summary"]["empty"]) == (3, 1)
 
     # 結論の決め方は列の出力だけ
     response = client.post(f"/api/results/{result['id']}/conclude",
@@ -250,7 +252,8 @@ def test_segments_counted_by_items(
 
 
 def segments_meta(
-    predicted: int, found: Any, empty: int = 0, skipped: int = 0
+    predicted: int, found: Any, empty: int = 0, skipped: int = 0,
+    seconds: Optional[float] = None
 ) -> dict[str, Any]:
     """
     時間の区間の結果の result.yaml の中身を作る関数
@@ -265,6 +268,8 @@ def segments_meta(
         区間の無い件の数
     skipped: int
         推論しなかった件の数
+    seconds: Optional[float]
+        音声をそろえた秒 (無い結果は None)
 
     Returns
     ----------
@@ -276,10 +281,11 @@ def segments_meta(
         "skipped": skipped,
     }
     if found is not None:
-        summary.update(segments=found, seconds={"a": 0.0, "b": 0.0})
+        summary.update(segments=found, empty=empty,
+                       seconds={"a": 0.0, "b": 0.0})
     meta = {
         "column_output": False, "output_form": "segments",
-        "summary": summary, "segments": {"empty": empty},
+        "summary": summary, "segments": {"seconds": seconds},
     }
 
     return meta
@@ -288,7 +294,7 @@ def segments_meta(
 def test_segments_brief_edges() -> None:
     """
     区間が 1 つも無い結果, 1 件も推論しなかった結果, 区間の数の無い前の
-    結果の要約を確かめる関数
+    結果, 区間の無い件の数の無い結果の要約を確かめる関数
 
     Returns
     ----------
@@ -300,6 +306,15 @@ def test_segments_brief_edges() -> None:
     assert brief["headline"] == "3 件を推論したが、区間は 1 つも見つからなかった"
     assert brief["headline_note"] is None
 
+    # 区間が無くても, 音声の先頭から見た秒は補足に書く (長い音声の後ろに
+    # 区間があっても出ないことを伝えるため)
+    brief = output_brief(segments_meta(3, 0, empty=3, skipped=1, seconds=10.0))
+    assert brief is not None
+    assert brief["headline_note"] == (
+        "推論しなかったのは 1 件。音声は先頭から 10 秒までしか見ていないので、"
+        "それより後ろの区間は出ない。"
+    )
+
     # 1 件も推論しなかった結果と, 区間の数の無い前の結果は件数だけ
     for meta in (segments_meta(0, 0, skipped=2), segments_meta(2, None)):
         brief = output_brief(meta)
@@ -308,3 +323,11 @@ def test_segments_brief_edges() -> None:
     assert output_brief(segments_meta(0, 0, skipped=2))["headline_note"] == (
         "推論しなかったのは 2 件。"
     )
+
+    # 区間の無い件の数を持たない結果は, その数を補足に書かない
+    meta = segments_meta(2, 1)
+    del meta["summary"]["empty"]
+    brief = output_brief(meta)
+    assert brief is not None
+    assert brief["headline"] == "2 件を推論し、区間を 1 個見つけた"
+    assert "区間が 1 つも無かった" not in str(brief["headline_note"])

@@ -995,7 +995,7 @@ export interface OutputInfo {
   [key: string]: unknown
 }
 
-/** 時間の区間の結果に残した, 区間に戻した設定と区間の無い件の数 */
+/** 時間の区間の結果に残した, 区間に戻した設定 (区間の数と区間の無い件の数は結論の summary) */
 export interface ResultSegments {
   /** クラスの名前の並び */
   classes: string[]
@@ -1005,8 +1005,8 @@ export interface ResultSegments {
   threshold: number
   /** これより短い区間と隙間を除く秒 */
   min_seconds: number
-  /** 推論したのに区間が 1 つも無かった件の数 */
-  empty: number
+  /** 音声をそろえた秒 (推論でも先頭からこの秒までを見る. 読めなかった結果と前の結果は無い) */
+  seconds?: number | null
 }
 
 /** 表の出力の 1 列の符号化 (数の列は mean, std, integer. 種類の列は categories) */
@@ -1189,8 +1189,12 @@ export interface Counts {
   /** 群分けの結果の群の中心から遠い行の件数 (上限を持たない推論パッケージの結果は null) */
   far?: ClusterFar | null
   values?: { sum: number; mean: number | null; min: number | null; max: number | null }
-  /** 時間の区間の結果の, 見つけた区間の数とクラスごとの秒の合計 (rows は区間の行でなく件の数) */
+  /**
+   * 時間の区間の結果の, 見つけた区間の数, 推論したのに区間が 1 つも無かった件の数, クラスごとの秒の
+   * 合計 (ML-Inference の conclude_segments. rows は区間の行でなく件の数)
+   */
   segments?: number
+  empty?: number
   seconds?: Record<string, number>
 }
 

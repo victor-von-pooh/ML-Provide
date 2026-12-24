@@ -1426,7 +1426,11 @@ export function ResultPage() {
         <StatTile
           label="見つけた区間"
           value={`${(summary.segments ?? 0).toLocaleString()} 個`}
-          hint={`区間が無かった件 ${(data.segments?.empty ?? 0).toLocaleString()} 件`}
+          hint={
+            summary.empty == null
+              ? undefined
+              : `区間が無かった件 ${summary.empty.toLocaleString()} 件`
+          }
         />
       ) : !column ? (
         <StatTile label="出力の形" value={formName(form)} />
