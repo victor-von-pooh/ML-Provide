@@ -147,6 +147,7 @@ export const FORM_KEYS: readonly string[] = [
   'effect',
   'position',
   'segments',
+  'audio',
 ]
 
 /** 普通のオブジェクトか (null, 配列, 文字などは表として使わない) */

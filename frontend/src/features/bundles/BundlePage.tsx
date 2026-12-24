@@ -112,6 +112,7 @@ import { WeightLicenses } from './WeightLicenses'
 import { fromForm, toForm, withCleared, type RulesForm } from '../../lib/rules'
 import { problemIds } from '../../lib/problems'
 import { SEGMENTS_FORM, SEGMENTS_UNSUPPORTED } from '../../lib/segments'
+import { AUDIO_FORM, AUDIO_UNSUPPORTED } from '../../lib/audio'
 import { AnomalyEvaluationsTable } from '../results/AnomalyCards'
 import { UpliftEvaluationsView } from '../results/UpliftCards'
 import { PriceEvaluationsView, PriceTerms } from '../results/PriceCards'
@@ -1648,13 +1649,15 @@ function PredictCard({
           {outputForm === SEGMENTS_FORM && (
             <p className="text-xs text-ink-2">{SEGMENTS_UNSUPPORTED}</p>
           )}
+          {outputForm === AUDIO_FORM && <p className="text-xs text-ink-2">{AUDIO_UNSUPPORTED}</p>}
           {!column &&
             !group &&
             !anomaly &&
             !uplift &&
             !price &&
             !demand &&
-            outputForm !== SEGMENTS_FORM && (
+            outputForm !== SEGMENTS_FORM &&
+            outputForm !== AUDIO_FORM && (
               <p className="text-xs text-ink-2">
                 この推論パッケージの出力は{formName(outputForm)}
                 なので、結論は推論した件数だけ。結論の決め方と意思決定は使えない。

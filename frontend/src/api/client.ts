@@ -279,6 +279,8 @@ export function createApi(base: string, problemBase?: string) {
     artifact: (id: string, row: number) =>
       request<ArtifactPreview>(`${base}/results/${id}/artifacts/${row}`),
     artifactUrl: (id: string, row: number) => `${base}/results/${id}/artifacts/${row}/file`,
+    /** 音声の出力の結果の, 行の入力の音声のファイルの場所 */
+    inputUrl: (id: string, row: number) => `${base}/results/${id}/inputs/${row}/file`,
     /** 検索の結果の, 問いの写真 (query) か索引の写真 (item) の縮小画像の場所 */
     searchPhotoUrl: (id: string, side: 'query' | 'item', path: string) =>
       `${base}/results/${id}/search-photo?${new URLSearchParams({ side, path }).toString()}`,

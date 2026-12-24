@@ -107,6 +107,7 @@ from ml_provide.rivals import rival_spec
 from ml_provide.samples import write_samples
 from ml_provide.segments import segments_meta
 from ml_provide.sentences import inner
+from ml_provide.sounds import AUDIO_TYPES, input_audio, wave_preview
 from ml_provide.splits import (
     find_test_split,
     result_source,
@@ -202,9 +203,9 @@ RANK_TABLES = {".csv": ",", ".tsv": "\t", ".parquet": None}
 MAX_REPRESENTATIVES = 20
 
 # 推論の後に表を読み直して結論を出し直さない出力の形 (表の出力, 並べる,
-# 群分け, 効果, 時間の区間. infer の結論のまま残す)
+# 群分け, 効果, 時間の区間, 音声. infer の結論のまま残す)
 KEPT_CONCLUSIONS = frozenset(
-    {"table", "ranking", "cluster", "effect", "segments"}
+    {"table", "ranking", "cluster", "effect", "segments", "audio"}
 )
 
 # 同じく出し直さない推論パッケージの種類 (異常の度合いと需要. 出力の形が列の出力と
@@ -2111,13 +2112,13 @@ def save_result(
     if isinstance(result.get("bundle"), dict) and target != "None":
         result["bundle"] = {**result["bundle"], "target": target}
     meta = {k: v for k, v in result.items() if k != "frame"}
-    # (表の出力, 並べる, 群分け, 異常の度合い, 効果, 値段, 需要, 時間の区間の
-    # 結果は infer の結論のまま. 表の出力の件数は数え直しても同じ件数.
+    # (表の出力, 並べる, 群分け, 異常の度合い, 効果, 値段, 需要, 時間の区間,
+    # 音声の結果は infer の結論のまま. 表の出力の件数は数え直しても同じ件数.
     # ランキングのユーザーごとの数え方, 群分けの群の要約と群の安定性, 異常の
     # 度合いと効果の分布と上位の行, 値段の弾力性と実験の評価, 需要の分位点の
-    # 要約と実験の評価, 区間の数とクラスごとの秒の合計は件数だけの結論に無い
-    # 中身. 時間の区間の表は 1 行が 1 つの区間なので, 件数だけの結論で数え
-    # 直すと区間の行を件と数えてしまう)
+    # 要約と実験の評価, 区間の数とクラスごとの秒の合計, 出力の音声の秒の
+    # 合計は件数だけの結論に無い中身. 時間の区間の表は 1 行が 1 つの区間
+    # なので, 件数だけの結論で数え直すと区間の行を件と数えてしまう)
     # (出し直しは書いた result.yaml を読んで渡す. 予測の表を読む列の型
     # column_types は write_result が書くときに決めるため)
     # (書いている間は, 判定のコピーの書き直しから外す)
@@ -4719,7 +4720,7 @@ PREVIEW_SLOTS = threading.Semaphore(2)
 
 def artifact_file(place: Path, row: int) -> Path:
     """
-    結果の行の位置の配列のファイルを返す関数
+    結果の行の位置の配列か音声のファイルを返す関数
 
     Parameters
     ----------
@@ -4731,17 +4732,18 @@ def artifact_file(place: Path, row: int) -> Path:
     Returns
     ----------
     path: Path
-        配列のファイル (結果のディレクトリの中)
+        配列 (.npy) か音声 (.wav) のファイル (結果のディレクトリの中)
 
     Raises
     ----------
     HTTPException
-        配列の出力の結果でない場合, 行が無い場合, 推論しなかった行の
-        場合は 404
+        配列か音声の出力の結果でない場合, 行が無い場合, 推論しなかった
+        行の場合は 404
     """
     # 配列の記録の無い結果 (バージョン 1) は読まずに断り, 他は read_result で
     # バージョンを確かめ, artifact_path で結果の中に解決
-    if not (read_meta(place).get("artifacts") or {}).get("form"):
+    artifacts = read_meta(place).get("artifacts") or {}
+    if not artifacts.get("form"):
         raise HTTPException(404, "この結果には配列の出力がありません。")
     try:
         result = ml_inference.read_result(place)
@@ -4754,7 +4756,10 @@ def artifact_file(place: Path, row: int) -> Path:
         raise HTTPException(404, f"行 {row} が見つかりません。")
     relative = str(frame["artifact"].iloc[row] or "")
     if not relative:
-        raise HTTPException(404, "この行は推論していないので配列がありません。")
+        what = "音声" if artifacts.get("format") == "wav" else "配列"
+        raise HTTPException(
+            404, f"この行は推論していないので{what}がありません。"
+        )
     try:
         path: Path = ml_inference.artifact_path(place, relative)
     except ValueError as error:
@@ -4784,13 +4789,36 @@ def get_artifact(
     Returns
     ----------
     preview: dict[str, Any]
-        row, file (配列のファイルの名前) と配列の見本
+        row, file (配列のファイルの名前) と配列の見本. 音声の結果は, wav の
+        頭から読んだ形と秒, 入力の音声の場所 input (結果の表の path. 聞け
+        なければ None) と聞けない理由 input_note
     """
+    # 音声の結果は wav の頭だけの読み込み (numpy の配列としては開かず, 画面
+    # が wav をそのまま鳴らす). 入力の音声は推論したデータの場所の中だけ
+    place, meta = find_result_meta(request, result_id)
+    path = artifact_file(place, row)
+    artifacts = meta.get("artifacts") or {}
+    if artifacts.get("format") == "wav":
+        try:
+            shown_audio = wave_preview(path)
+        except (OSError, ValueError) as error:
+            raise HTTPException(
+                400, f"音声を読めません: {inner(error)}。"
+            ) from error
+        try:
+            frame = ml_inference.read_result(place)["frame"]
+        except (OSError, ValueError, yaml.YAMLError) as error:
+            raise HTTPException(400, str(error)) from error
+        found, note = input_audio(meta, frame, row)
+        audio_preview = {
+            "row": row, "file": path.name, **shown_audio,
+            "input": None if found is None else str(frame["path"].iloc[row]),
+            "input_note": note,
+        }
+        return audio_preview
     # 配列は pickle を読まずに mmap で開き, 間引いた分だけの読み込み
     # (大きすぎる配列と数でない型は断り. ファイルは落とせるもの)
-    place = find_result(request, result_id)
-    path = artifact_file(place, row)
-    form = str((read_meta(place).get("artifacts") or {}).get("form"))
+    form = str(artifacts.get("form"))
     with PREVIEW_SLOTS:
         try:
             array = np.load(path, mmap_mode="r", allow_pickle=False)
@@ -4830,7 +4858,10 @@ def get_artifact_file(
     request: Request, result_id: str, row: int = FastPath(ge=0)
 ) -> FileResponse:
     """
-    配列の出力の結果の, 行の位置の配列のファイル (.npy) を返す関数
+    配列か音声の出力の結果の, 行の位置のファイル (.npy か .wav) を返す関数
+
+    音声は画面の audio の要素がそのまま鳴らせるように, 種類を audio/wav に
+    する (落としたときの名前も .wav)
 
     Parameters
     ----------
@@ -4844,13 +4875,64 @@ def get_artifact_file(
     Returns
     ----------
     response: FileResponse
-        .npy のファイル
+        .npy か .wav のファイル
     """
-    place = find_result(request, result_id)
+    place, meta = find_result_meta(request, result_id)
     path = artifact_file(place, row)
+    wav = (meta.get("artifacts") or {}).get("format") == "wav"
     response = FileResponse(
-        path, media_type="application/octet-stream",
-        filename=f"{result_id}-{row:06d}.npy"
+        path, media_type="audio/wav" if wav else "application/octet-stream",
+        filename=f"{result_id}-{row:06d}.{'wav' if wav else 'npy'}"
+    )
+
+    return response
+
+
+@router.get("/results/{result_id}/inputs/{row}/file")
+def get_input_file(
+    request: Request, result_id: str, row: int = FastPath(ge=0)
+) -> FileResponse:
+    """
+    音声の出力の結果の, 行の位置の入力の音声のファイルを返す関数
+
+    出力の音声と聞き比べるため. 結果に記録した推論したデータの場所の中の
+    音声のファイルだけを返す
+
+    Parameters
+    ----------
+    request: Request
+        リクエスト
+    result_id: str
+        結果の id
+    row: int = FastPath(ge=0)
+        行の位置
+
+    Returns
+    ----------
+    response: FileResponse
+        入力の音声のファイル (拡張子ごとの種類)
+
+    Raises
+    ----------
+    HTTPException
+        音声の出力の結果でない場合と, 行が無い場合は 404. 入力の音声が
+        場所の中に無い場合は 404 (理由の文)
+    """
+    place, meta = find_result_meta(request, result_id)
+    if (meta.get("artifacts") or {}).get("format") != "wav":
+        raise HTTPException(404, "この結果には入力の音声がありません。")
+    try:
+        frame = ml_inference.read_result(place)["frame"]
+    except (OSError, ValueError, yaml.YAMLError) as error:
+        raise HTTPException(400, str(error)) from error
+    if row >= len(frame):
+        raise HTTPException(404, f"行 {row} が見つかりません。")
+    path, note = input_audio(meta, frame, row)
+    if path is None:
+        raise HTTPException(404, note)
+    response = FileResponse(
+        path, media_type=AUDIO_TYPES[path.suffix.lower()],
+        filename=path.name
     )
 
     return response

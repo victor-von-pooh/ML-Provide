@@ -1751,6 +1751,57 @@ test('異常スコアの推論パッケージを場所で登録して推論し, 
   }
 })
 
+test('雑音の除去の推論パッケージを場所で登録して推論し, 1 件ごとに入力と出力の音声を鳴らして聞き比べる', async ({
+  page,
+}) => {
+  const root = path.resolve(import.meta.dirname, '.work', 'audio')
+  const bundle = { id: await registerFresh(page.request, path.join(root, 'bundle')) }
+  try {
+    // 推論パッケージの画面: 出力の形は音声で, 結論は件数と出力の秒の合計. 意思決定の欄は無い
+    await page.goto(`/bundles/${bundle.id}`)
+    await expect(page.getByText(/結論は件数と出力の音声の秒の合計です/)).toBeVisible()
+    await expect(page.getByRole('region', { name: '意思決定' })).toHaveCount(0)
+
+    // 正解の表のあるフォルダを推論すると, 件で数えた結論と, 正解と比べた SI-SDR が出る
+    await page.getByLabel(/推論するデータ/).fill(path.join(root, 'fresh'))
+    await page.getByRole('button', { name: '推論する' }).click()
+    const conclusion = page.getByRole('region', { name: '結論', exact: true })
+    await expect(conclusion).toContainText('3 件を推論し、出力の音声を 3 件書き出した', {
+      timeout: 30_000,
+    })
+    await expect(conclusion).toContainText('出力の音声は合計 1.50 秒。')
+    await expect(
+      page.getByText(/^渡したデータの、学習に使っていない 3 件で測った SI-SDR は /).first(),
+    ).toBeVisible()
+
+    // 1 件目の入力と出力の音声を, ブラウザーが読めて鳴らせる
+    await openMore(page)
+    const input = page.getByLabel('入力の音声', { exact: true })
+    const output = page.getByLabel('出力の音声', { exact: true })
+    await expect(page.getByText('入力の音声 (noisy/00.wav)')).toBeVisible()
+    for (const player of [input, output]) {
+      await expect
+        .poll(() => player.evaluate((element) => (element as HTMLAudioElement).duration))
+        .toBeCloseTo(0.5, 1)
+    }
+    // 出力の音声は最後まで鳴る (画面を押した後なので, ブラウザーは再生を止めない)
+    await page.getByText('1 件の入力と出力 (音声)').click()
+    await output.evaluate((element) => (element as HTMLAudioElement).play())
+    await expect
+      .poll(() => output.evaluate((element) => (element as HTMLAudioElement).ended), {
+        timeout: 10_000,
+      })
+      .toBe(true)
+
+    // 表の「見る」で選んだ行の音声に替わる
+    await page.getByRole('button', { name: '2 行目の出力を見る' }).click()
+    await expect(page.getByText('入力の音声 (noisy/02.wav)')).toBeVisible()
+    await expect(output).toHaveAttribute('src', /\/artifacts\/2\/file$/)
+  } finally {
+    await page.request.delete(`/api/bundles/${bundle.id}`)
+  }
+})
+
 test('効果の推論パッケージを場所で登録して推論し, 効果の上位から配る行と Qini 曲線を見て, 上限を変えると配る行が変わる', async ({
   page,
 }) => {
