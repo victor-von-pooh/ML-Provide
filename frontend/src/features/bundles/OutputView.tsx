@@ -11,6 +11,7 @@ import {
 } from '../../lib/outputs'
 import { formName, originName, roleName, targetKindName } from '../../lib/labels'
 import { SEGMENTS_FORM, segmentsOutputText } from '../../lib/segments'
+import { AUDIO_FORM, AUDIO_OUTPUT_NOTE } from '../../lib/audio'
 
 /** 説明の 1 行 */
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
@@ -85,7 +86,10 @@ export function OutputView({
             (結論の決め方と意思決定は使えません)。区間は結果の画面の表で見て、CSV で書き出せます
           </p>
         )}
-        {!column && form !== SEGMENTS_FORM && (
+        {!column && form === AUDIO_FORM && (
+          <p className="text-xs text-ink-2">{AUDIO_OUTPUT_NOTE}</p>
+        )}
+        {!column && form !== SEGMENTS_FORM && form !== AUDIO_FORM && (
           <p className="text-xs text-ink-2">
             列の出力でないので、結論は件数だけです (結論の決め方と意思決定は使えません)。
             {form === 'table'

@@ -88,6 +88,7 @@ import { AheadCheck } from './AheadCheck'
 import { ResultTitleField } from './ResultTitleField'
 import { AnomalyCards } from './AnomalyCards'
 import { ArtifactCard } from './ArtifactCard'
+import { AudioCard } from './AudioCard'
 import { UpliftCards, UpliftTerms } from './UpliftCards'
 import { PriceCards, PriceTerms } from './PriceCards'
 import { DemandCards, DemandTerms } from './DemandCards'
@@ -1185,6 +1186,8 @@ export function ResultPage() {
   const grouped = data.output_form === 'cluster'
   // 時間の区間の結果は区間ごとの行 (数えるのは件. 結論は区間の数とクラスごとの秒の合計)
   const segmented = data.output_form === SEGMENTS_FORM
+  // 音声の結果は 1 件ごとに wav を書く (1 件の出力は配列でなく, 入力と並べて聞く)
+  const audio = data.artifacts?.format === 'wav'
   // 異常の度合いの結果は行ごとの度合い (結論は度合いの分布と上位の行, 意思決定は人の確認への振り分け)
   const anomaly = anomalySummary(data)
   const triage = triageSummary(data)
@@ -1243,15 +1246,17 @@ export function ResultPage() {
                 ? 'クエリの写真ごとに、似た写真を探しました。'
                 : segmented
                   ? '音声ごとに、時間の区間を探しました。'
-                  : !column
-                    ? '推論して、行ごとの出力を出しました。'
-                    : data.decision
-                      ? amount
-                        ? '予測をもとに、行ごとの量を決めました。'
-                        : '予測をもとに、手を打つ行を決めました。'
-                      : amount
-                        ? '予測から、行ごとの値を出しました。'
-                        : '予測から、行ごとの答えを出しました。'
+                  : audio
+                    ? '音声ごとに、出力の音声を書き出しました。'
+                    : !column
+                      ? '推論して、行ごとの出力を出しました。'
+                      : data.decision
+                        ? amount
+                          ? '予測をもとに、行ごとの量を決めました。'
+                          : '予測をもとに、手を打つ行を決めました。'
+                        : amount
+                          ? '予測から、行ごとの値を出しました。'
+                          : '予測から、行ごとの答えを出しました。'
   const bundleName = bundleLabel(data.bundle?.name, {
     problem: data.problem_info?.name,
     target: data.bundle?.target,
@@ -1432,6 +1437,12 @@ export function ResultPage() {
               : `区間が無かった件 ${summary.empty.toLocaleString()} 件`
           }
         />
+      ) : audio ? (
+        <StatTile
+          label="出力の音声"
+          value={typeof summary.seconds === 'number' ? `${formatNumber(summary.seconds)} 秒` : '-'}
+          hint={`書き出した wav ${(data.artifacts?.count ?? 0).toLocaleString()} 件`}
+        />
       ) : !column ? (
         <StatTile label="出力の形" value={formName(form)} />
       ) : values ? (
@@ -1571,9 +1582,11 @@ export function ResultPage() {
         ? '作った表'
         : segmented
           ? '時間の区間の表'
-          : column
-            ? '予測と判断の表'
-            : '予測の表'
+          : audio
+            ? '1 件ごとの音声と予測の表'
+            : column
+              ? '予測と判断の表'
+              : '予測の表'
   // 行の表の項目の件数 (ランキングはユーザー, 検索はクエリの写真を数える)
   const rowsTotal = (summary?.rows ?? 0).toLocaleString()
   // (時間の区間は 1 行が 1 つの区間なので, 件の数と区間の数を並べる)
@@ -1910,7 +1923,8 @@ export function ResultPage() {
                   )}
                   <MoreItem id="more-rows" summary={`${rowsHeading} (${rowsCount})`}>
                     {multi && <p className="text-[15px] text-ink-2">{MULTI_NOTE}</p>}
-                    {data.artifacts && (
+                    {audio && <AudioCard result={data} row={artifactRow} onRow={setArtifactRow} />}
+                    {data.artifacts && !audio && (
                       <ArtifactCard
                         result={data}
                         row={artifactRow}

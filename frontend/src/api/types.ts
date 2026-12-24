@@ -1195,7 +1195,8 @@ export interface Counts {
    */
   segments?: number
   empty?: number
-  seconds?: Record<string, number>
+  /** 時間の区間はクラスごとの秒の合計. 音声は出力の音声の秒の合計 (ML-Inference の conclude_audio) */
+  seconds?: Record<string, number> | number
 }
 
 export interface Summary extends Counts {
@@ -1505,9 +1506,12 @@ export interface Result {
   artifacts?: {
     directory: string
     column: string
+    /** npy (配列) か wav (音声) */
     format: string
     form: string
     count: number
+    /** 音声の結果のサンプリング周波数 (wav だけ) */
+    rate?: number
   } | null
   /** 表の出力の結果の列 (列の符号化の順. 他の結果は無いか null) */
   table_columns?: TableColumn[] | null
@@ -1584,8 +1588,8 @@ export interface ArtifactPreview {
   form: string
   shape: number[]
   dtype: string
-  /** 見せ方 (領域の格子, 画像, 点群, 値だけ) */
-  view: 'grid' | 'image' | 'points' | 'values'
+  /** 見せ方 (領域の格子, 画像, 点群, 値だけ, 音声) */
+  view: 'grid' | 'image' | 'points' | 'values' | 'audio'
   /** 最初の値 */
   values: number[]
   size: number
@@ -1598,6 +1602,14 @@ export interface ArtifactPreview {
   /** 間引いた点 (最初の 3 つの次元まで) */
   points?: number[][]
   total?: number
+  /** 音声のサンプリング周波数 (音声だけ) */
+  rate?: number
+  /** 音声の秒 (音声だけ) */
+  seconds?: number
+  /** 入力の音声の場所 (結果の表の path. 音声だけ. 聞けなければ null) */
+  input?: string | null
+  /** 入力の音声を聞けない理由 (音声だけ. 聞ければ null) */
+  input_note?: string | null
 }
 
 /** 意思決定の決め方 (値は数か, 予測の表の列の名前) */

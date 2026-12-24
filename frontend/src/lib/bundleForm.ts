@@ -7,9 +7,11 @@ export const ARRAY_FORMS = ['mask', 'point_cloud', 'vector', 'image']
  * 推論パッケージを作るダイアログで選ばせない出力の形. 表 (table) は列の符号化が要り, 学習のスクリプト
  * (ML-Quest の表の生成の骨組み) が実験の中に作る推論パッケージを登録して使う. 行動ごとの差 (effect) は,
  * 効果の見積もりと価格の最適化の実験から作る推論パッケージだけの形. 時間の区間 (segments) はクラスと
- * モデルの出力の 1 刻みの秒が要り, 学習のスクリプトが作る推論パッケージを登録して使う
+ * モデルの出力の 1 刻みの秒が要り, 学習のスクリプトが作る推論パッケージを登録して使う. 音声 (audio) は
+ * 学習の正解を入力にそろえた正解の音声にする学習のスクリプト (雑音の除去の部品) が作る推論パッケージを
+ * 登録して使う
  */
-export const TRAINED_ONLY_FORMS = ['table', 'effect', 'segments']
+export const TRAINED_ONLY_FORMS = ['table', 'effect', 'segments', 'audio']
 
 /** モデルの入力の出どころの名前 (ML-Inference の inputs の source) */
 export const SOURCE_LABELS: Record<string, string> = {

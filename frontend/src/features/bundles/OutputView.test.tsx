@@ -186,6 +186,27 @@ describe('列の出力でない推論パッケージの画面', () => {
     expect(screen.queryByText(/結論は件数だけです/)).not.toBeInTheDocument()
   })
 
+  it('音声の推論パッケージは、結論に出力の秒の合計まで出し、結果の画面で聞き比べられると書く', () => {
+    render(
+      <OutputView
+        description={{
+          ...base,
+          kind: 'audio',
+          format_version: 22,
+          role: 'predict',
+          output: { form: 'audio' },
+          column_output: false,
+        }}
+        modelLoaded={false}
+      />,
+    )
+    expect(screen.getByText('音声')).toBeInTheDocument()
+    expect(screen.getByText(/結論は件数と出力の音声の秒の合計です/)).toHaveTextContent(
+      '1 件ごとに入力と出力の音声を結果の画面で聞き比べて、wav で書き出せます',
+    )
+    expect(screen.queryByText(/結論は件数だけです/)).not.toBeInTheDocument()
+  })
+
   it('正解の出どころの注意と重みの警告を必ず出す', () => {
     const { container } = render(
       <OutputNotices

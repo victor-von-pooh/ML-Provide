@@ -26,6 +26,7 @@ from ml_provide.metric_table import (
     NAMED_AMOUNTS,
     beats,
     inflated_word,
+    metric_better,
     metric_name,
     spaced_name,
 )
@@ -91,6 +92,12 @@ OUTPUT_USES = {
 }
 # 列の出力でない結果の, 当てになるときと判定できないときの次にすること
 OUTPUT_NEXT = "出力を見て、思った形になっているかを確認してください。"
+# 音声の結果の, 当てになるときと判定できないときの次にすること (出力は
+# 見るのでなく, 入力と聞き比べて確かめるため)
+AUDIO_NEXT = (
+    "1 件ずつ入力と出力の音声を聞き比べて、思った音になっているかを確認して"
+    "ください。"
+)
 # 列の出力でない結果の, 差がはっきりしないときと当てにならないときの次に
 # すること (入力は列でないことが多いので, 列でなくモデルの定義を見直す)
 OUTPUT_UNCLEAR_NEXT = (
@@ -1384,7 +1391,8 @@ def output_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
 
     要約の判定は灰 (出力が列でないので, 正解の列と比べないため). 元の
     実験の判定があれば, aligned_brief でその色を結論にする (followed_rule).
-    時間の区間の結果は, 見つけた区間の数も結論に入れる (segments_lines)
+    時間の区間の結果は, 見つけた区間の数も結論に入れる (segments_lines).
+    音声の結果は, 書き出した音声の数と秒の合計を結論に入れる (audio_lines)
 
     Parameters
     ----------
@@ -1407,9 +1415,11 @@ def output_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
         f"推論しなかったのは {count_text(skipped)} 件。"
         if is_number(skipped) and skipped > 0 else None
     )
+    form = meta.get("output_form")
     decided, headline, note = (
-        segments_lines(meta, rows, skipped_note)
-        if meta.get("output_form") == "segments" else None
+        segments_lines(meta, rows, skipped_note) if form == "segments"
+        else audio_lines(meta, rows, skipped_note) if form == "audio"
+        else None
     ) or (f"{rows} 件を推論しました。", f"{rows} 件を推論した", skipped_note)
     # 渡したデータの正解と比べた数は参考の数 (比べる相手が無いので判定に
     # 使わない). 比べなかったときは ML-Inference の理由の文
@@ -1420,7 +1430,7 @@ def output_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
         "decided": decided,
         "verdict": "unknown",
         "reason": reason,
-        "next": OUTPUT_NEXT,
+        "next": AUDIO_NEXT if form == "audio" else OUTPUT_NEXT,
         "points": [point],
         "headline": headline,
         "headline_note": note,
@@ -1437,7 +1447,8 @@ def truth_texts(meta: dict[str, Any]) -> tuple[Optional[str], Optional[str]]:
     理由を返す関数
 
     数は ML-Inference が推論のときに数えた truth_metric (文は CER, 時間の
-    区間は区間の誤り率. 学習のときと同じ比べ方). 比べる相手が無いので
+    区間は区間の誤り率, 音声は SI-SDR. 学習のときと同じ比べ方). 比べる
+    相手が無いので
     判定には使わず, 何件のどのデータで測ったかと外した件を添えた参考の
     数にする (ML-Studio の R33 の「参考の数」)
 
@@ -1447,7 +1458,8 @@ def truth_texts(meta: dict[str, Any]) -> tuple[Optional[str], Optional[str]]:
         result.yaml の中身 (truth_metric は metric, rows (比べた件),
         skipped (予測できなかった件), missing (正解の無い件), learned
         (学習に使って外した件. 見分けられなければ None), value, reason
-        (値を出さない理由) を持つ. 文と区間でない結果と前の結果には無い)
+        (値を出さない理由) を持つ. 文, 区間, 音声でない結果と前の結果には
+        無い)
 
     Returns
     ----------
@@ -1490,10 +1502,12 @@ def truth_texts(meta: dict[str, Any]) -> tuple[Optional[str], Optional[str]]:
     if dropped:
         text += f"{'と、'.join(dropped)}は外しました。"
     if not is_number(learned):
+        # 学習に使った件で良く見える向き (SI-SDR は高く, CER は低く)
+        word = "高く" if metric_better(metric) == "higher" else "低く"
         text += (
             "この推論パッケージは学習に使った件を見分けられないので、学習に"
             f"使った件が混ざっていると{spaced_name(metric)}は"
-            "低く出ます。"
+            f"{word}出ます。"
         )
 
     return text, None
@@ -1564,6 +1578,55 @@ def segments_lines(
     lines = (
         f"{rows} 件を推論し、区間を {count} 個見つけました。",
         f"{rows} 件を推論し、区間を {count} 個見つけた",
+        "".join(notes) or None,
+    )
+
+    return lines
+
+
+def audio_lines(
+    meta: dict[str, Any], rows: str, skipped_note: Optional[str]
+) -> Optional[tuple[str, str, Optional[str]]]:
+    """
+    音声の結果の, 決めたこと, 結論の 1 文, 補足を返す関数
+
+    件は ML-Inference の結論のとおり音声の数で数える. 結論の 1 文は書き出した
+    音声の数で言い, 補足には出力の音声の秒の合計と, 推論しなかった件の数を
+    並べる (1 件ずつ聞くときに, どれだけの長さがあるかを先に伝えるため)
+
+    Parameters
+    ----------
+    meta: dict[str, Any]
+        result.yaml の中身 (summary は ML-Inference の conclude_audio で,
+        出力の音声の秒の合計 seconds を持つ. artifacts は書き出した音声の数
+        count を持つ)
+    rows: str
+        推論した件の数を書いた文字
+    skipped_note: Optional[str]
+        推論しなかった件の文 (無ければ None)
+
+    Returns
+    ----------
+    lines: Optional[tuple[str, str, Optional[str]]]
+        決めたこと, 結論の 1 文, 補足. 1 件も推論しなかった結果は None
+        (件数だけの文にする)
+    """
+    # 書き出した数は結果の記録の数 (無ければ推論した件の数. 推論した件は
+    # 1 件ごとに wav を書くので同じ数)
+    summary = meta["summary"]
+    if summary.get("predicted") == 0:
+        return None
+    count = (meta.get("artifacts") or {}).get("count")
+    written = count_text(count) if is_number(count) else rows
+    seconds = summary.get("seconds")
+    notes = [
+        f"出力の音声は合計 {float(seconds):,.2f} 秒。"
+        if is_number(seconds) else "",
+        skipped_note or "",
+    ]
+    lines = (
+        f"{rows} 件を推論し、出力の音声を {written} 件書き出しました。",
+        f"{rows} 件を推論し、出力の音声を {written} 件書き出した",
         "".join(notes) or None,
     )
 
@@ -4378,8 +4441,8 @@ def followed_rule(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
         # 列の出力でない結果 (領域, 文, 配列など) は, 渡したデータを正解の
         # 列と比べないので, 学習のときの評価の判定だけで決める. そのことは
         # 箇条で断る (理由の文にも足すと, 先頭の 1 行と箇条で 2 度出るため).
-        # 文と時間の区間で渡したデータの正解と比べた数か比べなかった理由が
-        # あれば, その箇条に参考であることを添える
+        # 文, 時間の区間, 音声で渡したデータの正解と比べた数か比べなかった
+        # 理由があれば, その箇条に参考であることを添える
         point = next(
             (text for text in truth_texts(meta) if text is not None), None
         )
@@ -4387,7 +4450,10 @@ def followed_rule(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
             {point: f"{point}{TRUTH_REFERENCE}"} if point is not None
             else {OUTPUT_UNCOMPARED: OUTPUT_REFERENCE}
         )
-        rule = {"use": OUTPUT_USES, "good": OUTPUT_NEXT,
+        good = (
+            AUDIO_NEXT if meta.get("output_form") == "audio" else OUTPUT_NEXT
+        )
+        rule = {"use": OUTPUT_USES, "good": good,
                 "unclear": OUTPUT_UNCLEAR_NEXT, "bad": OUTPUT_RETRY_NEXT,
                 "points": swaps}
     else:
