@@ -40,6 +40,11 @@ router = APIRouter()
 # 推論パッケージの場所から問題の設定の候補を探す, 上のディレクトリの数
 HINT_DEPTH = 4
 
+# 問題の設定の出力の形 (ML-Quest の OUTPUTS の値) のうち, 推論パッケージの
+# 出力の形 (ML-Inference の FORM_NAMES の鍵) と呼び方が違うもの. 他は同じ
+# 呼び方なのでそのまま比べる
+PROBLEM_FORMS = {"region": "mask", "shape": "point_cloud"}
+
 # 役割の短い名前 (ML-Quest の選択肢の名前の括弧の前) と, 正解の種類
 # の名前 (表の列と合成の表を見分けるため, 括弧も残す)
 ROLE_NAMES: dict[str, str] = {
@@ -84,7 +89,7 @@ def version_of(path: Path) -> str:
 
 def is_usable(
     path: Path, kind: Optional[str] = None,
-    entry: Optional[dict[str, Any]] = None
+    entry: Optional[dict[str, Any]] = None, form: Optional[str] = None
 ) -> bool:
     """
     推論に渡せる問題の設定のファイルかを確かめる関数
@@ -99,12 +104,15 @@ def is_usable(
     entry: Optional[dict[str, Any]] = None
         つなぐ推論パッケージの登録 (段に分けた問題は, パッケージを作った段で確かめる.
         無ければ段に分けた問題は渡せない)
+    form: Optional[str] = None
+        渡す推論パッケージの, 列でない出力の形 (bundle_form. 文, 時間の区間
+        など. 列の出力は None)
 
     Returns
     ----------
     usable: bool
         読めて, 受け渡しが通り, 推論パッケージに合う役割 (列の予測, 型の合う
-        判断) なら True
+        判断, 出力の形が推論パッケージと同じ) なら True
     """
     # 読めないファイルと, 推論パッケージに合わない役割は使わない
     try:
@@ -119,6 +127,8 @@ def is_usable(
             usable = (inference.get("decision") or {}).get("type") == (
                 DECISION_KINDS[kind]
             )
+        elif form is not None:
+            usable = problem_form(stages) == form
         else:
             usable = bool(is_column_part(problem))
     except (HTTPException, OSError, *SHAPE_ERRORS):
@@ -128,7 +138,7 @@ def is_usable(
 
 
 def origin_hint(
-    copy: Path, kind: Optional[str] = None
+    copy: Path, kind: Optional[str] = None, form: Optional[str] = None
 ) -> tuple[str, str]:
     """
     コピーした問題の設定から, 候補に出す問題の設定と添える文を決める関数
@@ -142,6 +152,8 @@ def origin_hint(
         推論パッケージの上で見つけた problem.yaml
     kind: Optional[str] = None
         候補をつなぐ推論パッケージのデータの種類 (is_usable と同じ)
+    form: Optional[str] = None
+        候補をつなぐ推論パッケージの列でない出力の形 (is_usable と同じ)
 
     Returns
     ----------
@@ -161,7 +173,9 @@ def origin_hint(
             "つないでください。"
         )
         return hint
-    if Path(origin) != copy and is_usable(Path(origin), kind):
+    if Path(origin) != copy and is_usable(
+        Path(origin), kind, form=form
+    ):
         hint = (
             origin,
             f"学習の時点のコピー ({copy}) が指す元の問題です。"
@@ -179,7 +193,8 @@ def origin_hint(
 
 
 def find_hint(
-    bundle_path: Path, home: Path, kind: Optional[str] = None
+    bundle_path: Path, home: Path, kind: Optional[str] = None,
+    form: Optional[str] = None
 ) -> tuple[Optional[str], Optional[str]]:
     """
     推論パッケージの場所から上にたどり, 問題の設定のファイルの候補を探す関数
@@ -195,6 +210,8 @@ def find_hint(
         このアプリの保存場所 (保存場所の中の推論パッケージは探さない)
     kind: Optional[str] = None
         推論パッケージのデータの種類 (パッケージに合う問題の設定を探す. is_usable と同じ)
+    form: Optional[str] = None
+        推論パッケージの列でない出力の形 (is_usable と同じ)
 
     Returns
     ----------
@@ -214,9 +231,9 @@ def find_hint(
             break
         candidate = place / "problem.yaml"
         place = place.parent
-        if not is_usable(candidate, kind):
+        if not is_usable(candidate, kind, form=form):
             continue
-        found = origin_hint(candidate, kind)
+        found = origin_hint(candidate, kind, form)
         return found
 
     return found
@@ -343,6 +360,93 @@ def training_columns(
     return found
 
 
+def problem_form(stages: dict[str, Any]) -> str:
+    """
+    問題の設定の出力の形を, 推論パッケージの出力の形の呼び方で返す関数
+
+    Parameters
+    ----------
+    stages: dict[str, Any]
+        問題の設定の受け渡し (ml_quest.handoff)
+
+    Returns
+    ----------
+    form: str
+        出力の形 (ML-Inference の FORM_NAMES の鍵. 領域は mask, 3D の形は
+        point_cloud)
+    """
+    output = str(stages["part"]["output"])
+    form = PROBLEM_FORMS.get(output, output)
+
+    return form
+
+
+def target_issues(
+    bundle: ml_inference.Bundle, target: Optional[str]
+) -> list[str]:
+    """
+    問題の設定の目的の列と推論パッケージの目的の列の食い違いを文で返す関数
+
+    Parameters
+    ----------
+    bundle: ml_inference.Bundle
+        推論パッケージ
+    target: Optional[str]
+        問題の設定の目的の列 (受け渡しの data.target)
+
+    Returns
+    ----------
+    issues: list[str]
+        食い違いの文 (どちらかが無いか, 同じなら空)
+    """
+    issues = []
+    bundle_target = bundle.dataset.info.get("target")
+    if target and bundle_target and target != bundle_target:
+        issues.append(
+            f"問題の目的変数の列 {target} と、推論パッケージの目的変数の列 "
+            f"{bundle_target} が違います (別の問題かもしれません)。"
+        )
+
+    return issues
+
+
+def output_issues(
+    bundle: ml_inference.Bundle, stages: dict[str, Any], form: str
+) -> list[str]:
+    """
+    列でない出力の推論パッケージと, つないだ問題の設定の食い違いを文で返す
+    関数
+
+    出力の形ごとの結論 (文, 時間の区間など) は問題の設定の意思決定と結論の
+    決め方を読まないので, 比べるのは目的の列と出力の形だけにする
+
+    Parameters
+    ----------
+    bundle: ml_inference.Bundle
+        推論パッケージ
+    stages: dict[str, Any]
+        問題の設定の受け渡し (ml_quest.handoff)
+    form: str
+        推論パッケージの出力の形
+
+    Returns
+    ----------
+    issues: list[str]
+        食い違いの文 (無ければ空)
+    """
+    issues = target_issues(bundle, stages["data"]["target"])
+    found = problem_form(stages)
+    if found != form:
+        names = ml_inference.FORM_NAMES
+        issues.append(
+            f"問題の出力の形 {names.get(found, found)} と、推論パッケージの"
+            f"出力の形 {names.get(form, form)} が違います (別の問題かもしれ"
+            "ません)。"
+        )
+
+    return issues
+
+
 def issues_of(
     bundle: ml_inference.Bundle, target: Optional[str],
     decision: Optional[dict[str, Any]], conclusion: dict[str, Any]
@@ -367,13 +471,7 @@ def issues_of(
         食い違いの文 (無ければ空)
     """
     # 目的の列, 意思決定の型と推論パッケージのタスクと列, 結論の決め方
-    issues = []
-    bundle_target = bundle.dataset.info.get("target")
-    if target and bundle_target and target != bundle_target:
-        issues.append(
-            f"問題の目的変数の列 {target} と、推論パッケージの目的変数の列 "
-            f"{bundle_target} が違います (別の問題かもしれません)。"
-        )
+    issues = target_issues(bundle, target)
     # 「データに無い」の通知は列が全て分かる場合だけ (説明とレシピから
     # 集めた列では, 自動で見つけた列を誤って無いと通知するため)
     known, complete = training_columns(bundle)
@@ -587,7 +685,9 @@ def linked_view(
     問題の設定から推論の値を読み, 画面に出す形にする関数
 
     列の予測でない役割は推論の値を持たないため, 推論パッケージの既定値の
-    結論の決め方と, まだ扱わないことの文を返す. 判断だけを読む推論パッケージ (異常
+    結論の決め方と, まだ扱わないことの文を返す. 列でない出力の推論パッケージ
+    (文, 時間の区間など) は, 出力の形ごとの結論を作ることの文と, 出力の形と
+    目的の列の食い違いを返す. 判断だけを読む推論パッケージ (異常
     の度合い, 効果, 値段, 需要) は, 型の合う判断を返す (結論の決め方
     は推論パッケージの既定値のまま)
 
@@ -605,7 +705,8 @@ def linked_view(
     ----------
     view: dict[str, Any]
         name, path, version, created_at, role (役割の名前), handled
-        (推論の結論を扱う役割か), decision, conclusion, horizon,
+        (推論の結論を扱う役割か), output (列でない出力の推論パッケージの
+        出力の形の名前. 他は None), decision, conclusion, horizon,
         basis (損得の根拠), text (意思決定の文), issues (推論パッケージとの食い違い),
         guard_note (列の予測でない役割で, ガードレール指標を推論の段階で
         数えないことの文. 無ければ None)
@@ -619,9 +720,11 @@ def linked_view(
     # 渡せる問題の設定かの確認 (機械学習を使わない, 直すところがある場合
     # は断り). 段に分けた問題は推論パッケージを作った段
     problem = bundle_problem(problem, entry)
+    form = bundle_form(str(entry["path"]))
     try:
         stages = ml_quest.handoff(problem)
-        handled = is_column_part(problem)
+        # 問題の意思決定と結論の決め方は, 列の出力の推論パッケージにだけ使う
+        handled = is_column_part(problem) and form is None
     except SHAPE_ERRORS as error:
         raise HTTPException(
             422, f"問題を推論に渡せません: {inner(error)}。"
@@ -639,6 +742,8 @@ def linked_view(
         "version": version_of(path),
         "created_at": str(problem["created_at"]), "role": role,
         "horizon": None,
+        "output": None if form is None
+        else ml_inference.FORM_NAMES.get(form, form),
     }
     # 判断だけを読む推論パッケージ (異常の度合い, 効果, 値段, 需要) は, 型の合う
     # 判断だけを推論の欄の既定に
@@ -656,7 +761,12 @@ def linked_view(
     conclusion = {
         **(bundle.info.get("conclusion") or {}), **inference["conclusion"]
     }
-    if not handled:
+    if form is not None:
+        text = (
+            f"この問題の出力は{head['output']}です。意思決定は付けず、結論は"
+            "出力の形ごとの決め方で出します。"
+        )
+    elif not handled:
         text = (
             f"この問題の役割 ({role}) の推論の結論はまだ扱いません。"
             "意思決定と結論の決め方は推論パッケージの既定値のままです。"
@@ -675,7 +785,9 @@ def linked_view(
         "text": text,
         "issues": notes + issues_of(
             bundle, stages["data"]["target"], decision, conclusion
-        ) if handled else [],
+        ) if handled else (
+            [] if form is None else output_issues(bundle, stages, form)
+        ),
     }
 
     return view
@@ -740,6 +852,37 @@ def bundle_kind(path: str) -> Optional[str]:
     return kind
 
 
+def bundle_form(path: str) -> Optional[str]:
+    """
+    推論パッケージの説明に書かれた, 列でない出力の形を返す関数
+
+    Parameters
+    ----------
+    path: str
+        推論パッケージのディレクトリ
+
+    Returns
+    ----------
+    form: Optional[str]
+        出力の形 (文, 時間の区間など. ML-Inference の FORM_NAMES の鍵).
+        列の出力と読めない推論パッケージと, 判断だけを読む推論パッケージ
+        (DECISION_KINDS. 問題は判断の型で選ぶ) は None
+    """
+    # 一覧と同じキャッシュした説明 (bundle_kind と同じ)
+    if bundle_kind(path) in DECISION_KINDS:
+        return None
+    try:
+        description, _ = describe(path)
+    except Exception:
+        return None
+    if description.get("column_output") is not False:
+        return None
+    found = (description.get("output") or {}).get("form")
+    form = found if isinstance(found, str) else None
+
+    return form
+
+
 def problem_state(
     entry: dict[str, Any], home: Path, problems_dir: Path,
     project: Optional[str] = None
@@ -776,6 +919,7 @@ def problem_state(
     text = entry.get("problem")
     state: dict[str, Any]
     kind = bundle_kind(str(entry["path"]))
+    form = bundle_form(str(entry["path"]))
     if not uses_problem(kind):
         place = text if isinstance(text, str) else None
         state = {"path": place, "problem_id": stored_id(place, problems_dir),
@@ -786,10 +930,12 @@ def problem_state(
     # つないでいなければ候補だけ. 推論パッケージの上に候補が無ければ, ML-Studio で選んだ
     # プロジェクトの問題の設定 (推論に渡せるもの) の候補
     if not isinstance(text, str):
-        hint, note = find_hint(Path(str(entry["path"])), home, kind)
+        hint, note = find_hint(
+            Path(str(entry["path"])), home, kind, form
+        )
         chosen = project_file(project, problems_dir)
         from_project = hint is None and chosen is not None and is_usable(
-            chosen, kind
+            chosen, kind, form=form
         )
         if from_project and chosen is not None:
             hint = str(chosen.resolve())
@@ -849,7 +995,7 @@ def outside(path: Path, problems_dir: Path) -> bool:
 
 def project_reason(
     project: str, problems_dir: Path, kind: Optional[str] = None,
-    entry: Optional[dict[str, Any]] = None
+    entry: Optional[dict[str, Any]] = None, form: Optional[str] = None
 ) -> Optional[str]:
     """
     ML-Studio で選んだ問題を推論パッケージにつなげない理由を返す関数 (問題の候補と同じ
@@ -865,6 +1011,8 @@ def project_reason(
         つなぐ推論パッケージのデータの種類 (is_usable と同じ)
     entry: Optional[dict[str, Any]] = None
         つなぐ推論パッケージの登録 (is_usable と同じ)
+    form: Optional[str] = None
+        つなぐ推論パッケージの列でない出力の形 (is_usable と同じ)
 
     Returns
     ----------
@@ -876,13 +1024,19 @@ def project_reason(
     path = project_file(project, problems_dir)
     if path is None or not path.is_file() or outside(path, problems_dir):
         reason = f"問題 {project} が問題の設定の段階の保存先にありません。"
-    elif not is_usable(path, kind, entry):
+    elif not is_usable(path, kind, entry, form):
+        if kind in DECISION_KINDS:
+            why = "この推論パッケージに合う判断が無い"
+        elif form is not None:
+            why = (
+                "問題の出力の形が推論パッケージの出力の形 "
+                f"({ml_inference.FORM_NAMES.get(form, form)}) と違う"
+            )
+        else:
+            why = "役割が列の予測でない"
         reason = (
-            f"問題 {project} は推論に渡せません (役割が列の予測でないか、"
-            "問題の設定の段階で直すところがあります)。"
-            if kind not in DECISION_KINDS else
-            f"問題 {project} は推論に渡せません (この推論パッケージに合う判断"
-            "が無いか、問題の設定の段階で直すところがあります)。"
+            f"問題 {project} は推論に渡せません ({why}か、問題の設定の段階で"
+            "直すところがあります)。"
         )
 
     return reason
@@ -923,7 +1077,9 @@ def project_link(
         if not uses_problem(kind):
             return {}, "この推論パッケージは問題を使わないので、つないでいません。"
         entry = {**(origin or {}), "path": str(place)}
-        reason = project_reason(project, problems_dir, kind, entry)
+        reason = project_reason(
+            project, problems_dir, kind, entry, bundle_form(str(place))
+        )
         path = project_file(project, problems_dir)
         if reason is not None or path is None:
             return {}, reason

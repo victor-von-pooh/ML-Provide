@@ -1471,12 +1471,14 @@ def test_auto_register(
     ----------
     None
     """
-    # 古い緑でない実験と, 新しい赤の実験
+    # 古い緑でない実験と, 新しい赤の実験 (需要の予測の問題に合う, 列を
+    # 予測する推論パッケージ)
     added = client.post("/api/samples").json()
+    daily = next(b for b in added if "日々の売上" in b["name"])
     before = len(client.get("/api/bundles").json())
     project = tmp_path / "project"
-    older = make_run(project, added[0]["path"])
-    newer = make_run(project, added[0]["path"], day="2")
+    older = make_run(project, daily["path"])
+    newer = make_run(project, daily["path"], day="2")
     write_evaluation(newer.parent, "trivial_test", [BAD_ROW])
     os.utime(older / "inference.yaml", (1_000_000, 1_000_000))
     save(tmp_path, A, example_problem(FORECAST_SAMPLE), project)
