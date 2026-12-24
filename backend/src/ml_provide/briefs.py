@@ -1422,13 +1422,15 @@ def segments_lines(
 
     件は ML-Inference の結論のとおり音声の数で数え, 区間の行では数えない.
     補足には, クラスごとの区間の秒の合計, 区間が 1 つも無かった件の数,
-    推論しなかった件の数を, あるものだけ並べる
+    推論しなかった件の数, 音声の先頭から何秒までを見たかを, あるものだけ
+    並べる (そろえた秒より長い音声の後ろの区間が出ない理由を伝えるため)
 
     Parameters
     ----------
     meta: dict[str, Any]
-        result.yaml の中身 (summary は ML-Inference の conclude_segments.
-        segments は区間の無い件の数 empty を持つ)
+        result.yaml の中身 (summary は ML-Inference の conclude_segments で,
+        区間の数 segments, 区間の無い件の数 empty, クラスごとの秒の合計
+        seconds を持つ. segments は音声をそろえた秒 seconds を持つ)
     rows: str
         推論した件の数を書いた文字
     skipped_note: Optional[str]
@@ -1440,16 +1442,22 @@ def segments_lines(
         決めたこと, 結論の 1 文, 補足. 区間の数の無い前の結果と, 1 件も
         推論しなかった結果は None (件数だけの文にする)
     """
-    # 区間の数は ML-Inference の結論, 区間の無い件の数はこのアプリが数えた数
+    # 区間の数と区間の無い件の数は ML-Inference の結論のまま
     summary = meta["summary"]
     found = summary.get("segments")
     if not is_number(found) or summary.get("predicted") == 0:
         return None
+    aligned = (meta.get("segments") or {}).get("seconds")
+    seen = (
+        f"音声は先頭から {value_text(float(aligned))} 秒までしか見ていない"
+        "ので、それより後ろの区間は出ない。"
+        if is_number(aligned) else ""
+    )
     if found == 0:
         lines = (
             f"{rows} 件を推論しましたが、区間は 1 つも見つかりませんでした。",
             f"{rows} 件を推論したが、区間は 1 つも見つからなかった",
-            skipped_note,
+            (skipped_note or "") + seen or None,
         )
         return lines
     seconds = summary.get("seconds")
@@ -1459,12 +1467,13 @@ def segments_lines(
             seconds.items() if isinstance(seconds, dict) else []
         ) if is_number(value)
     )
-    empty = (meta.get("segments") or {}).get("empty")
+    empty = summary.get("empty")
     notes = [
         f"クラスごとの秒の合計は {parts}。" if parts else "",
         f"区間が 1 つも無かったのは {count_text(empty)} 件。"
         if is_number(empty) and empty > 0 else "",
         skipped_note or "",
+        seen,
     ]
     count = count_text(found)
     lines = (

@@ -2096,7 +2096,7 @@ def save_result(
         price=price_meta(bundle, result["frame"]),
         demand=demand_meta(bundle, result["frame"]),
         search=search_meta(bundle, result),
-        segments=segments_meta(bundle, result["frame"]),
+        segments=segments_meta(bundle),
         top_classes=top_classes(bundle, result["frame"]),
         input_columns=input_columns_of(
             bundle, result["frame"], result.get("unused_columns"), ids
