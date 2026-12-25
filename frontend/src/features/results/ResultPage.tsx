@@ -375,7 +375,7 @@ function RowsTable({
   const ranking = result.output_form === 'ranking' && !result.search
   // 時間の区間の結果は 1 行が 1 つの区間 (件, 始まり, 終わり, ラベル, 確率. 区間の無い件も 1 行)
   const segmented = result.output_form === SEGMENTS_FORM
-  // 見出しは日本語の名前 (設計の「画面に出す名前」. 列のキーと CSV の列名は変えない)
+  // 見出しは日本語の名前 (列のキーと CSV の列名は変えない)
   const headings = ranking
     ? RANK_HEADINGS
     : grouped

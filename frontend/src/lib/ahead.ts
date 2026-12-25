@@ -10,7 +10,7 @@ import type {
 import { formatCount, formatNumber, formatPercent } from './format'
 import { evaluationColumnName } from './labels'
 
-// 先の日の答え合わせ (設計の「16. 先の日の答え合わせ」) の画面の文
+// 先の日の答え合わせの画面の文
 
 /** 答え合わせの文に使う行動の言葉 (問題の言葉が無ければ「回す」「回さない」「件」) */
 export interface AheadWords {

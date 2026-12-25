@@ -140,7 +140,7 @@ README と操作ガイドの画面の例 (`docs/images/`) は, 画面の E2E テ
 | `frontend/` | 画面 (TypeScript, React, Vite) |
 | `ML-Inference/` | submodule (推論のライブラリ) |
 | `ML-Quest/` | submodule (problem.yaml を読むため) |
-| `docs/` | 操作ガイド, 設計, README の画面の例 (`images/`) |
+| `docs/` | 操作ガイド, README の画面の例 (`images/`) |
 
 ## ライセンス
 

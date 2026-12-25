@@ -2,7 +2,7 @@ import type { Result, ShapeOptions } from '../api/types'
 import { formatSeconds, formatTime } from './format'
 import { ENCODING_CHOICES, SEP_CHOICES } from './reading'
 
-// 結果の名前と, 段をつないだ結果どうしの比べの文 (設計の「17. 結果の名前と条件の比べ」)
+// 結果の名前と, 段をつないだ結果どうしの比べの文
 
 /** 結果に付ける名前の長さの上限 (API の MAX_TITLE と同じ) */
 export const TITLE_LIMIT = 60
