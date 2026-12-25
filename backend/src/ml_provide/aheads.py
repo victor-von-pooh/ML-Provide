@@ -15,8 +15,7 @@ from ml_provide.checks import (
 from ml_provide.metric_table import CLASS_METRIC
 from ml_provide.rivals import current_values
 
-# 先の日の答え合わせ. 各行の答えを,
-# 答えの日の行の正解の列と比べる
+# 先の日の答え合わせ. 各行の答えを, 答えの日の行の正解の列と比べる
 
 # 予測の表に書く実際の値の列と, 答えの時刻の列
 ACTUAL = "actual"
