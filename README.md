@@ -107,7 +107,11 @@ make serve   # 画面をビルドして http://127.0.0.1:8769 で起動 (Ctrl+C 
 
 起動すると `ML-Provide を開く: http://127.0.0.1:8769/api/auth?token=...` の行が出るので, その URL をブラウザで開く (トークンは起動ごとに変わる. 決まったトークンにする場合は環境変数 `ML_PROVIDE_TOKEN`). ポートは `make serve PORT=8800` のように変えられる.
 
-登録した推論パッケージと推論の結果は `~/.ml-provide/` に置く. 場所は環境変数 `ML_PROVIDE_HOME` で変えられる. 自作の部品と繰り返しの手順は, 読み込むモジュールの名前を環境変数 `ML_PROVIDE_UNITS` と `ML_PROVIDE_PROCEDURES` に `,` で区切って書く (`ml-provide` を直に起動するときは `--units` と `--procedures` でもよい). 読めないモジュールがあると起動しない. 組み立てたモデルは 4 つまで覚えて使い回すので, メモリが足りなければ環境変数 `ML_PROVIDE_MODEL_CACHE` で数を減らす.
+登録した推論パッケージと推論の結果は `~/.ml-provide/` に置く. 場所は環境変数 `ML_PROVIDE_HOME` で変えられる. 問題の一覧は, ML-Pathfinder の保存場所 `~/.ml-pathfinder/` から読む. この場所は, ML-Pathfinder と同じ環境変数 `ML_PATHFINDER_HOME` で変えられる.
+
+自作の部品と, 拡散のサンプリングのような繰り返しの手順を使うときは, 読み込むモジュールの名前を環境変数 `ML_PROVIDE_UNITS` と `ML_PROVIDE_PROCEDURES` に `,` で区切って書く (`ml-provide` を直接起動するときは `--units` と `--procedures` でもよい). 部品の書き方は [ML-ModelControl の README](https://github.com/victor-von-pooh/ML-ModelControl#readme) にあり, 手順は `ml_inference.register_procedure` で登録する. モジュールは, バックエンドの Python から import できる場所に置く. `make serve` は `backend` のディレクトリで起動するので, `PYTHONPATH` は絶対パスで書く. 読めないモジュールがあると起動しない.
+
+組み立てたモデルは 4 つまでメモリに残して使い回す. メモリが足りなければ, 環境変数 `ML_PROVIDE_MODEL_CACHE` で数を減らす.
 
 開いたら「見本の推論パッケージを入れる」を押す. 見本の推論パッケージの画面で「見本の新しいデータ (目的変数の列の無い表) を使う」→「推論する」と押すと, 推論を試せる.
 
