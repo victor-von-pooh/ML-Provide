@@ -111,9 +111,7 @@ make serve   # 画面をビルドして http://127.0.0.1:8769 で起動 (Ctrl+C 
 
 自作の部品と, 拡散のサンプリングのような繰り返しの手順も使える. 読み込むモジュールの名前を, 部品は環境変数 `ML_PROVIDE_UNITS` に, 手順は `ML_PROVIDE_PROCEDURES` に, `,` で区切って書く (`ml-provide` を直接起動するときは `--units` と `--procedures` でもよい). 部品の書き方は [ML-ModelControl の README](https://github.com/victor-von-pooh/ML-ModelControl#readme) にあり, 手順は `ml_inference.register_procedure` で登録する. モジュールを置いたディレクトリは, 環境変数 `PYTHONPATH` に足して, バックエンドの Python から import できるようにする. `make serve` は `backend` のディレクトリで起動するので, `PYTHONPATH` は絶対パスで書く. 読めないモジュールがあると起動しない. モジュールを直したら起動し直す.
 
-推論パッケージ 4 つ分のモデルをメモリに残して使い回す. メモリが足りなければ, 環境変数 `ML_PROVIDE_MODEL_CACHE` で数を減らす.
-
-開いたら「見本の推論パッケージを入れる」を押す. 見本の推論パッケージの画面で「見本の新しいデータ (目的変数の列の無い表) を使う」→「推論する」と押すと, 推論を試せる.
+組み立てたモデルは, 推論パッケージ 4 つ分までメモリに残して使い回す. メモリが足りなければ, 環境変数 `ML_PROVIDE_MODEL_CACHE` で数を減らす.
 
 Hugging Face の既製のモデル (Whisper や wav2vec2 など) を使う推論パッケージには, `make setup` で入らない transformers が要る. 入れないと, 登録と推論が「transformers が必要です。」で止まる. そのときは `make setup` の後に次を実行する. `make setup` をし直すと消えるので, そのたびに入れ直す.
 
