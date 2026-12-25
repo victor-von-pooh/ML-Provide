@@ -120,7 +120,6 @@ cd backend && uv pip install "transformers>=4.40" "sentencepiece>=0.2"
 ## 文書
 
 - [操作ガイド](docs/GUIDE.md): 画面の順の操作ガイド (自分の推論パッケージの作り方, 意思決定, 起動の設定). 最後の章が「困ったとき」
-- [設計](docs/DESIGN.md): 今の設計と決まり (ML-Inference と ML-Quest との約束, 画面, API, 用語, 保存場所, 安全)
 
 ## 開発
 

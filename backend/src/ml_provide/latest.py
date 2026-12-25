@@ -2,8 +2,7 @@
 結論の型 (ML-Quest の conclusion_scope) に従って, 最新の行の答えを作る
 モジュール
 
-結論の型が latest (最新の答え) の結果は, 結論の頭を最新の行の答えにする.
-設計は docs/DESIGN.md の「結論の型と最新の答え」
+結論の型が latest (最新の答え) の結果は, 結論の頭を最新の行の答えにする
 """
 import logging
 import math

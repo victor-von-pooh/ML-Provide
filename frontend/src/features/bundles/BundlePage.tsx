@@ -1096,7 +1096,7 @@ function PredictCard({
     maxOrder: String(orderDefaults?.max_order ?? demand?.max_order ?? ''),
   }
   // 判断の欄を ① 決める欄に出すか. 既定の値のままでは推論できないときだけ ① に出し, 済むときは
-  // ② 調整する欄に置く (ML-Studio の R32). 打っている間に欄が移らないよう, 今の値でなく既定の値で決める
+  // ② 調整する欄に置く. 打っている間に欄が移らないよう, 今の値でなく既定の値で決める
   const kindFirst = Boolean(
     (anomaly && capacityProblem(kindDefaults.capacity) !== null) ||
     (uplift && budgetProblem(kindDefaults.budget) !== null) ||

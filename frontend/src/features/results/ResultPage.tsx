@@ -1739,7 +1739,7 @@ export function ResultPage() {
       {header}
       {remove.error && <ErrorBox error={remove.error} />}
       {/* ① 決める欄: 結論と理由. 結論の決め方と前提は ② 調整する欄に, 表と補足の欄は ③ 詳しく見る欄に
-          たたむ (ML-Studio の R32. 何を決めたかを先に読み, 細かい数字と道具は要るときに開く) */}
+          たたむ (何を決めたかを先に読み, 細かい数字と道具は要るときに開く) */}
       <div className="flex min-w-0 flex-col gap-4">
         <OutputNotices target={data.target_info} warnings={data.pretrained_warnings} />
         <WeightLicenses licenses={data.licenses} />

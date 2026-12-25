@@ -234,7 +234,6 @@ def test_better_point_on_unclear() -> None:
     """
     元の実験の判定を結論にしたとき, 推論した表で上回ったという箇条を
     結論の色によらず外し, 数は参考として残すことを確かめる関数
-    (ML-Studio の R33 の「参考の数」)
 
     Returns
     ----------
@@ -1528,7 +1527,7 @@ def test_diff_brief_with_measured_interval() -> None:
     bad = "渡した表で数え直すと、でたらめに配るより悪く、偶然の差とは言えません。"
     chance = "渡した表で数え直すと、でたらめに配る場合との差は偶然の範囲です。"
     # 緑で区間が 0 を含めば, 係数が負でも緑のまま (偶然の範囲). 渡した表の
-    # 判定の文は出さず, 係数と区間を参考の数として出す (R33 の「参考の数」)
+    # 判定の文は出さず, 係数と区間を参考の数として出す
     meta, verdict = uplift_case(0.2)
     changed = with_interval(meta, -0.05, "chance")
     found = aligned_brief(brief_of(changed), verdict, changed)

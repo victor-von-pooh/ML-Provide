@@ -533,7 +533,7 @@ def result_check(
     check: Optional[dict[str, Any]]
         counted_check の中身. 評価の表に渡した表で数え直せない相手が
         あれば, その名前の並び uncounted も持つ (結論は学習のときの判定に
-        し, この確認は参考の数にするため. ML-Studio の R33)
+        し, この確認は参考の数にするため)
     """
     check = counted_check(
         frame, target, task, decision, rivals, current, build_current
