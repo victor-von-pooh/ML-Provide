@@ -107,7 +107,11 @@ make serve   # 画面をビルドして http://127.0.0.1:8769 で起動 (Ctrl+C 
 
 起動すると `ML-Provide を開く: http://127.0.0.1:8769/api/auth?token=...` の行が出るので, その URL をブラウザで開く (トークンは起動ごとに変わる. 決まったトークンにする場合は環境変数 `ML_PROVIDE_TOKEN`). ポートは `make serve PORT=8800` のように変えられる.
 
-開いたら「見本の推論パッケージを入れる」を押す. 見本の推論パッケージの画面で「見本の新しいデータ (目的変数の列の無い表) を使う」→「推論する」と押すと, 推論を試せる.
+登録した推論パッケージと推論の結果は `~/.ml-provide/` に置く. 場所は環境変数 `ML_PROVIDE_HOME` で変えられる. 問題の一覧は, ML-Pathfinder の保存場所 `~/.ml-pathfinder/` から読む. この場所は, ML-Pathfinder と同じ環境変数 `ML_PATHFINDER_HOME` で変えられる.
+
+自作の部品と, 拡散のサンプリングのような繰り返しの手順も使える. 読み込むモジュールの名前を, 部品は環境変数 `ML_PROVIDE_UNITS` に, 手順は `ML_PROVIDE_PROCEDURES` に, `,` で区切って書く (`ml-provide` を直接起動するときは `--units` と `--procedures` でもよい). 部品の書き方は [ML-ModelControl の README](https://github.com/victor-von-pooh/ML-ModelControl#readme) にあり, 手順は `ml_inference.register_procedure` で登録する. モジュールを置いたディレクトリは, 環境変数 `PYTHONPATH` に足して, バックエンドの Python から import できるようにする. `make serve` は `backend` のディレクトリで起動するので, `PYTHONPATH` は絶対パスで書く. 読めないモジュールがあると起動しない. モジュールを直したら起動し直す.
+
+組み立てたモデルは, 推論パッケージ 4 つ分までメモリに残して使い回す. メモリが足りなければ, 環境変数 `ML_PROVIDE_MODEL_CACHE` で数を減らす.
 
 Hugging Face の既製のモデル (Whisper や wav2vec2 など) を使う推論パッケージには, `make setup` で入らない transformers が要る. 入れないと, 登録と推論が「transformers が必要です。」で止まる. そのときは `make setup` の後に次を実行する. `make setup` をし直すと消えるので, そのたびに入れ直す.
 
@@ -116,10 +120,6 @@ cd backend && uv pip install "transformers>=4.40" "sentencepiece>=0.2"
 ```
 
 画面は API を使って動くが, API は画面のためのもの. スクリプトから推論する場合は ML-Inference を直接使う.
-
-## 文書
-
-- [操作ガイド](docs/GUIDE.md): 画面の順の操作ガイド (自分の推論パッケージの作り方, 意思決定, 起動の設定). 最後の章が「困ったとき」
 
 ## 開発
 
@@ -132,7 +132,7 @@ cd frontend && pnpm e2e   # 画面の E2E テスト
 
 `make dev-frontend` の画面のサーバーは `/api` を Host を変えずに転送する (`frontend/vite.config.ts` の `changeOrigin: false`). バックエンドは Origin と Host が違う書き込みを断るので, Host を転送先に変えると画面からの書き込みが全て 403 になる.
 
-README と操作ガイドの画面の例 (`docs/images/`) は, 画面の E2E テストと同じ見本で撮る. `cd frontend && pnpm build` の後, `bash e2e/screens.sh` で起動し, 別の端末の `frontend` で `node e2e/screens.ts` を実行する.
+README の画面の例 (`docs/images/`) は, 画面の E2E テストと同じ見本で撮る. `cd frontend && pnpm build` の後, `bash e2e/screens.sh` で起動し, 別の端末の `frontend` で `node e2e/screens.ts` を実行する.
 
 | ディレクトリ | 内容 |
 | --- | --- |
@@ -140,7 +140,7 @@ README と操作ガイドの画面の例 (`docs/images/`) は, 画面の E2E テ
 | `frontend/` | 画面 (TypeScript, React, Vite) |
 | `ML-Inference/` | submodule (推論のライブラリ) |
 | `ML-Quest/` | submodule (problem.yaml を読むため) |
-| `docs/` | 操作ガイド, README の画面の例 (`images/`) |
+| `docs/` | README の画面の例 (`images/`) |
 
 ## ライセンス
 

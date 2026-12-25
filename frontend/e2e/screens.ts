@@ -1,6 +1,6 @@
 /// <reference lib="dom" />
 /// <reference lib="dom.iterable" />
-// README と操作ガイドの画面の例 (docs/images/*.png) を撮る (CI では使わない).
+// README の画面の例 (docs/images/*.png) を撮る (CI では使わない).
 // 先に pnpm build をして, 別の端末で bash e2e/screens.sh を起動しておき,
 // frontend で node e2e/screens.ts を実行する. 推論パッケージの画面と結果の画面は 3 つの欄
 // (① 決める, ② 調整する, ③ 詳しく見る) に分かれていて, ② と ③ は開いた時だけ撮る
@@ -92,16 +92,6 @@ await page.goto(`${base}/`)
 await (await addWay(page, '見本の推論パッケージを入れる')).click()
 await expect(page.getByRole('link', { name: churn })).toBeVisible({ timeout: 180_000 })
 await expect(page.getByRole('link', { name: sales })).toBeVisible({ timeout: 180_000 })
-// 開き直して画面の頭から撮る (推論パッケージがあるので足し方はたたまる)
-await page.goto(`${base}/`)
-await expect(page.getByRole('link', { name: churn })).toBeVisible()
-await shot(page, 'bundles')
-
-// 学習の結果から作る
-// 足すと足し方はたたまるので, 開き直す
-await (await addWay(page, '学習の結果から作る')).click()
-await page.getByLabel('名前', { exact: true }).fill('解約の予測')
-await shot(page, 'create')
 
 // 推論パッケージの画面: ① 推論するデータと「推論する」, ② と ③ はたたんだまま
 await page.goto(`${base}/`)
@@ -110,11 +100,6 @@ const run = page.getByRole('region', { name: '推論する' })
 await expect(run).toBeVisible({ timeout: 30_000 })
 await run.getByRole('button', { name: /見本の新しいデータ/ }).click()
 await shot(page, 'bundle')
-
-// 意思決定の欄 (② 調整する欄の中)
-await openFold(page, '調整する')
-await scrollTo(page.getByRole('region', { name: '意思決定' }))
-await shot(page, 'decision-form')
 
 // 結果: 結論と理由 (新しいデータ 50 行). ② と ③ はたたんだまま
 await run.getByRole('button', { name: '推論する', exact: true }).click()
@@ -126,17 +111,6 @@ await openFold(page, '詳しく見る')
 await openMore(page, '予測と判断の表')
 await scrollTo(page.getByRole('table', { name: '予測と判断の表' }))
 await shot(page, 'predictions')
-
-// 決め方 (② 調整する欄の中) を変えて出し直し, 保留で絞る
-await openMore(page, '予測の内訳')
-await openFold(page, '調整する')
-await page.getByLabel('陽性のクラス').selectOption('')
-await page.getByLabel(/信頼度の下限/).fill('0.8')
-await page.getByRole('button', { name: '出し直す' }).click()
-await expect(page.getByRole('list', { name: '判断の内訳' })).toContainText('保留')
-await page.getByLabel('判断で絞る').selectOption('保留')
-await scrollTo(page.getByRole('heading', { name: '予測の表' }))
-await shot(page, 'reconclude')
 
 // 過去のデータ 300 行でたどり直す
 await infer(page, churn, /見本の過去のデータ/)
@@ -153,31 +127,15 @@ await openFold(page, '調整する')
 await scrollTo(page.getByRole('heading', { name: /^意思決定/ }))
 await shot(page, 'decision-quantity')
 
-// 回帰: 値の区分と店ごと
+// 列の重要度 (回帰の結果の ③ 詳しく見る欄の「件数と列ごとの数字」の中)
 await infer(page, visits, /見本の新しいデータ/)
 await openFold(page, '詳しく見る')
 await openMore(page, '件数と列ごとの数字')
-await expect(page.getByRole('heading', { name: 'shop ごと' })).toBeVisible()
-await scrollTo(page.getByRole('heading', { name: 'shop ごと' }))
-await shot(page, 'regression')
-
-// 列の重要度 (③ 詳しく見る欄の「件数と列ごとの数字」の中. 回帰の続きで開いたまま)
 await page.getByRole('button', { name: '求める', exact: true }).click()
 const effects = page.getByRole('list', { name: '列の重要度' })
 await expect(effects).toContainText('shop', { timeout: 60_000 })
 await scrollTo(page.getByRole('heading', { name: /^列の重要度/ }))
 await shot(page, 'explain')
-
-// 予測誤差の確認: 来店数の過去のデータ
-await infer(page, visits, /見本の過去のデータ/)
-await openFold(page, '詳しく見る')
-await openMore(page, '予測誤差の確認')
-await page.getByRole('button', { name: '確認する' }).click()
-await expect(page.getByRole('list', { name: '予測誤差の確認の結果' })).toContainText('300 行', {
-  timeout: 60_000,
-})
-await scrollTo(page.getByRole('heading', { name: /^予測誤差の確認/ }))
-await shot(page, 'remeasure')
 
 // 方策パッケージ: 実験の一覧から登録して行動を決める
 await page.goto(`${base}/policies`)
