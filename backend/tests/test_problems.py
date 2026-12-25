@@ -1231,7 +1231,7 @@ def test_batch_scope(client: TestClient, tmp_path: Path) -> None:
     assert "latest" not in view["brief"]
     listed = client.get("/api/results").json()
     assert [item["brief"] for item in listed] == [view["brief"]]
-    # 決めたことは予測のクラスの内訳でなく, 意思決定の後の答え (R30 で
+    # 決めたことは予測のクラスの内訳でなく, 意思決定の後の答え (結果の一覧から
     # ML-Studio の問題のページが出す)
     counts = view["decision"]["summary"]
     assert listed[0]["decision_counts"] == {

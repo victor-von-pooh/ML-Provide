@@ -4,7 +4,7 @@ import { partHeading } from './chain'
 import { actionCellText, labelText } from './conclusion'
 import { getNames, metricName, paramName, splitName, taskName } from './labels'
 
-// 画面に出す日本語の名前 (設計の「画面に出す名前」). 変えるのは画面の表示だけで, 列のキー, CSV の列名,
+// 画面に出す日本語の名前. 変えるのは画面の表示だけで, 列のキー, CSV の列名,
 // API の値は変えない
 
 /**

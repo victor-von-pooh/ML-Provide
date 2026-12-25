@@ -178,7 +178,7 @@ export function ConclusionCard({
       )}
       {verdict && caution && (
         <p className="text-[15px]">
-          {/* 文の色はラベルと同じにする (黄は黄, 灰は灰. R33 で黄と灰を混ぜないため) */}
+          {/* 文の色はラベルと同じにする (黄は黄, 灰は灰. 黄と灰を混ぜないため) */}
           <span data-caution className={level === 'unknown' ? 'text-ink-2' : 'text-warning-text'}>
             {caution}
           </span>

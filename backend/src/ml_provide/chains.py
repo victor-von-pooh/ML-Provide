@@ -1,7 +1,5 @@
 """
 段に分けた問題の段をつなぎ, 段の順に推論する API
-
-設計は docs/DESIGN.md の「15. 段に分けた問題の推論」
 """
 import logging
 import shutil

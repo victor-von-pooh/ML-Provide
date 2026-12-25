@@ -375,7 +375,7 @@ function RowsTable({
   const ranking = result.output_form === 'ranking' && !result.search
   // 時間の区間の結果は 1 行が 1 つの区間 (件, 始まり, 終わり, ラベル, 確率. 区間の無い件も 1 行)
   const segmented = result.output_form === SEGMENTS_FORM
-  // 見出しは日本語の名前 (設計の「画面に出す名前」. 列のキーと CSV の列名は変えない)
+  // 見出しは日本語の名前 (列のキーと CSV の列名は変えない)
   const headings = ranking
     ? RANK_HEADINGS
     : grouped
@@ -1739,7 +1739,7 @@ export function ResultPage() {
       {header}
       {remove.error && <ErrorBox error={remove.error} />}
       {/* ① 決める欄: 結論と理由. 結論の決め方と前提は ② 調整する欄に, 表と補足の欄は ③ 詳しく見る欄に
-          たたむ (ML-Studio の R32. 何を決めたかを先に読み, 細かい数字と道具は要るときに開く) */}
+          たたむ (何を決めたかを先に読み, 細かい数字と道具は要るときに開く) */}
       <div className="flex min-w-0 flex-col gap-4">
         <OutputNotices target={data.target_info} warnings={data.pretrained_warnings} />
         <WeightLicenses licenses={data.licenses} />

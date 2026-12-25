@@ -220,7 +220,7 @@ export function ChainPage() {
         </p>
       )}
       <ChainForm key={chain.data.id} chain={chain.data} />
-      {/* ② 調整する欄は置かない (docs/DESIGN.md の「3 つの欄」). ③ は段の中身と結果の一覧 */}
+      {/* ② 調整する欄は置かない. ③ は段の中身と結果の一覧 */}
       <div className="mt-6">
         <Fold key={chain.data.id} title="詳しく見る">
           <div className="flex flex-col gap-4">

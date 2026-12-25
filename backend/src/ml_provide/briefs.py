@@ -59,8 +59,8 @@ UNCOUNTED_NEXT = (
 )
 
 # 元の実験の判定を結論にしたとき, 推論した表の判定の文の代わりに, 推論
-# した表の数の後に添える文 (ML-Studio の R33 の「参考の数」. 結論の色を
-# 決めなかった数に判定の言葉を付けないため)
+# した表の数の後に添える文 (結論の色を決めなかった数に判定の言葉を
+# 付けないため)
 REFERENCE_POINT = (
     "渡した表の数は参考です。結論の判定は、学習のときの評価で出しています。"
 )
@@ -82,7 +82,7 @@ TRUTH_UNJUDGED = (
     "参考です。"
 )
 # 元の実験の判定を結論にしたときに, 正解と比べた数か比べなかった理由の
-# 箇条に添える文 (ML-Studio の R33 の「参考の数」)
+# 箇条に添える文
 TRUTH_REFERENCE = "結論の判定は、学習のときの評価で出しています。"
 # 列の出力でない結果の, 学習のときの評価の分割ごとの言い方 (要約と同じく
 # 件で数える. 入力が表でなく, ファイルのことが多いため)
@@ -210,8 +210,7 @@ def reason_body(reason: str) -> str:
 
 def headed_reason(reason: str, level: str) -> str:
     """
-    理由の文の頭を, 判定の色 (ML-Studio の docs/DESIGN.md の R33 の
-    「判定の定義」) の言葉にそろえる関数
+    理由の文の頭を, 判定の色の言葉にそろえる関数
 
     Parameters
     ----------
@@ -799,7 +798,7 @@ def uplift_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
         "next": UPLIFT_NEXT if verdict == "reliable" else UPLIFT_RETRY_NEXT,
     }
     if counted == "chance" and not bad:
-        # 数はそろって比べたが差が偶然の範囲なので黄 (R33). 色を付けないと,
+        # 数はそろって比べたが差が偶然の範囲なので黄. 色を付けないと,
         # 元の実験の判定が無いときに unknown から灰になるため
         brief["level"] = "unclear"
     # 元の実験の判定を結論にし, 数え直しが結論の色を変えないときの箇条
@@ -1450,7 +1449,7 @@ def truth_texts(meta: dict[str, Any]) -> tuple[Optional[str], Optional[str]]:
     区間は区間の誤り率, 音声は SI-SDR. 学習のときと同じ比べ方). 比べる
     相手が無いので
     判定には使わず, 何件のどのデータで測ったかと外した件を添えた参考の
-    数にする (ML-Studio の R33 の「参考の数」)
+    数にする
 
     Parameters
     ----------
@@ -2372,7 +2371,7 @@ def reference_of(
     元の実験の判定を結論にするときの箇条を作る関数
 
     結論の色を決めなかった表の判定の文を外し, 数の後に REFERENCE_POINT
-    を置く (ML-Studio の R33 の「参考の数」)
+    を置く
 
     Parameters
     ----------
@@ -4056,7 +4055,7 @@ def judged_brief(
         return changed_brief(brief)
     # 学習・評価の相手の一部を数え直せなかった確認は, 最も手強い相手と
     # 比べていないので結論を決めない (学習のときの判定を結論にし, 確認の
-    # 数は参考にする. ML-Studio の R33)
+    # 数は参考にする)
     uncounted = mapping(meta.get("check")).get("uncounted")
     # 元の実験の判定が無ければ, 正解か実際の値と比べた判定のまま (数え
     # 直せない相手があれば, 学習のときの判定が無いので灰)
@@ -4395,7 +4394,7 @@ def followed_rule(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
     (ランキング) ので, 結論はその判定の色にそろえる. 列の出力でない結果
     (領域, 文, 配列など. 文字起こしの微調整は微調整の前のモデルと比べる)
     は, 要約が渡したデータを正解の列と比べないので, 学習・評価の段階の
-    判定をそのまま結論にする (ML-Studio の R33 と R36)
+    判定をそのまま結論にする
 
     Parameters
     ----------
@@ -4512,7 +4511,7 @@ def followed_brief(
         measured == "untested" and level == "good"
     )
     # 渡した表の判定が結論の色を変えないときは, その判定の文を外して数を
-    # 参考の数にする (ML-Studio の R33 の「参考の数」)
+    # 参考の数にする
     if isinstance(reference, list) and not lowered:
         brief = {**brief, "points": reference}
     # 上回ったことの箇条は, 緑でない結論と食い違うので外す
@@ -4547,7 +4546,7 @@ def followed_brief(
             "next": UPLIFT_RETRY_NEXT,
             # 箇条の最後の数え直しの文は, 先頭の文と同じ中身なので外す.
             # 分けて残した行で良いという箇条も, 赤の結論の色を決めなかった
-            # 判定の文なので外す (R33 の「参考の数」)
+            # 判定の文なので外す
             "points": [UPLIFT_MEASURED_BAD, *(
                 point for point in found.get("points") or []
                 if point not in (UPLIFT_MEASURED_POINT, better_point)

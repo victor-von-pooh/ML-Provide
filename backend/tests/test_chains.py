@@ -1752,10 +1752,10 @@ def test_chain_latest(
     assert any(
         point.startswith("見逃しと空振りの損は") for point in brief["points"]
     )
-    # 結果の一覧 (ML-Studio の問題のページが読む R30) も同じ要約
+    # 結果の一覧 (ML-Studio の問題のページが読むもの) も同じ要約
     listed = client.get(f"/api/results?problem={PROBLEM_ID}").json()
     assert [item["brief"] for item in listed] == [brief]
-    # R30 は意思決定の後の答えの数も返す (予測のクラスの数でなく)
+    # 結果の一覧は意思決定の後の答えの数も返す (予測のクラスの数でなく)
     assert listed[0]["decision_counts"] == {
         "rows": counts["rows"], "acting": counts["acting"]
     }

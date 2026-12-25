@@ -2,8 +2,7 @@
 この結果の判定 (要約の level と verdict) の名前の表
 
 判定の色 (level の good, unclear, bad, unknown) は briefs.py が決めるので,
-理由の文の頭と理由の見出しもここに 1 つだけ置く. 色ごとの語は ML-Studio の
-docs/DESIGN.md の R33 の「判定の定義」の表のとおり. 「この結果: <語>」の語は
+理由の文の頭と理由の見出しもここに 1 つだけ置く. 「この結果: <語>」の語は
 ML-Quest の LEVEL_BADGES が持つ. このアプリの画面は /api/names から,
 ML-Studio は import して読む
 """

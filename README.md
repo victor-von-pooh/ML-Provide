@@ -120,7 +120,6 @@ cd backend && uv pip install "transformers>=4.40" "sentencepiece>=0.2"
 ## 文書
 
 - [操作ガイド](docs/GUIDE.md): 画面の順の操作ガイド (自分の推論パッケージの作り方, 意思決定, 起動の設定). 最後の章が「困ったとき」
-- [設計](docs/DESIGN.md): 今の設計と決まり (ML-Inference と ML-Quest との約束, 画面, API, 用語, 保存場所, 安全)
 
 ## 開発
 
@@ -141,7 +140,7 @@ README と操作ガイドの画面の例 (`docs/images/`) は, 画面の E2E テ
 | `frontend/` | 画面 (TypeScript, React, Vite) |
 | `ML-Inference/` | submodule (推論のライブラリ) |
 | `ML-Quest/` | submodule (problem.yaml を読むため) |
-| `docs/` | 操作ガイド, 設計, README の画面の例 (`images/`) |
+| `docs/` | 操作ガイド, README の画面の例 (`images/`) |
 
 ## ライセンス
 

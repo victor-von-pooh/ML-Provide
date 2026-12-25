@@ -3,8 +3,7 @@
 
 推論は全ての段をつなぐので, 学習が済んでいない段か, 学習の結果が古い段が
 あるうちは推論へ案内しない. 判定の言い方と結論は, 学習・評価の段階の段
-ごとの進捗 (ML-Dashboard の GET /progress/parts) にそろえる. 設計は
-docs/DESIGN.md の「15. 段に分けた問題の推論」
+ごとの進捗 (ML-Dashboard の GET /progress/parts) にそろえる
 """
 
 import hashlib

@@ -195,7 +195,7 @@ describe('分類の結果の結論, 理由, 前提', () => {
     // 理由の文の続きは結論のカードに出すので, 同じ文を箇条には重ねない
     const conclusion = screen.getByRole('region', { name: '結論' })
     expect(conclusion.querySelector('[data-caution]')).toHaveTextContent('比べる行がありません。')
-    // 灰の文は灰の色で出す (黄と灰を混ぜない. R33)
+    // 灰の文は灰の色で出す (黄と灰を混ぜない)
     expect(conclusion.querySelector('[data-caution]')).toHaveClass('text-ink-2')
     expect(conclusion.querySelector('[data-caution]')).not.toHaveClass('text-warning-text')
     // (たたんだ「詳しく」の中の理由の全文は数えない. 灰の理由の文は頭の言葉を持たないので同じ文になる)

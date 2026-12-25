@@ -6,7 +6,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { addWay } from './addWays.ts'
 import { openFold } from './folds.ts'
 
-// 推論パッケージの画面と結果の画面の 3 つの欄 (docs/DESIGN.md の「3 つの欄」).
+// 推論パッケージの画面と結果の画面の 3 つの欄.
 // ② 調整する欄と ③ 詳しく見る欄を開かずに, ① 決める欄の操作だけで推論して結論を読めるかを確かめる
 test.describe.configure({ mode: 'serial' })
 

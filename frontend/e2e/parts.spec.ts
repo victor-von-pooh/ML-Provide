@@ -8,7 +8,7 @@ test.beforeEach(async ({ page }) => {
   await autoOpenFolds(page)
 })
 
-// ML-Studio の共通の部品 (R12): 見出し, 欄の区域, ダイアログの focus と閉じ方, 開けない物, 知らないパス
+// ML-Studio の共通の部品: 見出し, 欄の区域, ダイアログの focus と閉じ方, 開けない物, 知らないパス
 test('画面の頭の見出しは段階の名前で, ダイアログは欄に focus を置いて閉じると戻る', async ({
   page,
 }) => {

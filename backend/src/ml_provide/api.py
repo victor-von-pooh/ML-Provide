@@ -375,7 +375,7 @@ def user_code_error(error: Exception) -> HTTPException:
     画面に出す 400 の例外にする関数
 
     ユーザーが自分のコードを直せるように, 想定外の例外でも固定の文に替えず,
-    種類と文を出す (ML-Studio の DESIGN の「想定外のエラー」)
+    種類と文を出す
 
     Parameters
     ----------

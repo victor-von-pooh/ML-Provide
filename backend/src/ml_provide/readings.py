@@ -1,8 +1,7 @@
 """
 推論するファイルの読み方を見せ, 変えた読み方で読めるかを確認する API
 
-段をつなぐ推論と, 推論パッケージ 1 つの推論の両方で使う. 設計は
-docs/DESIGN.md の「15. 段に分けた問題の推論」の「ファイルの読み方」
+段をつなぐ推論と, 推論パッケージ 1 つの推論の両方で使う
 """
 from pathlib import Path
 from typing import Any, Optional
