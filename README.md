@@ -117,10 +117,6 @@ cd backend && uv pip install "transformers>=4.40" "sentencepiece>=0.2"
 
 画面は API を使って動くが, API は画面のためのもの. スクリプトから推論する場合は ML-Inference を直接使う.
 
-## 文書
-
-- [操作ガイド](docs/GUIDE.md): 画面の順の操作ガイド (自分の推論パッケージの作り方, 意思決定, 起動の設定). 最後の章が「困ったとき」
-
 ## 開発
 
 ```bash
@@ -132,7 +128,7 @@ cd frontend && pnpm e2e   # 画面の E2E テスト
 
 `make dev-frontend` の画面のサーバーは `/api` を Host を変えずに転送する (`frontend/vite.config.ts` の `changeOrigin: false`). バックエンドは Origin と Host が違う書き込みを断るので, Host を転送先に変えると画面からの書き込みが全て 403 になる.
 
-README と操作ガイドの画面の例 (`docs/images/`) は, 画面の E2E テストと同じ見本で撮る. `cd frontend && pnpm build` の後, `bash e2e/screens.sh` で起動し, 別の端末の `frontend` で `node e2e/screens.ts` を実行する.
+README の画面の例 (`docs/images/`) は, 画面の E2E テストと同じ見本で撮る. `cd frontend && pnpm build` の後, `bash e2e/screens.sh` で起動し, 別の端末の `frontend` で `node e2e/screens.ts` を実行する.
 
 | ディレクトリ | 内容 |
 | --- | --- |
@@ -140,7 +136,7 @@ README と操作ガイドの画面の例 (`docs/images/`) は, 画面の E2E テ
 | `frontend/` | 画面 (TypeScript, React, Vite) |
 | `ML-Inference/` | submodule (推論のライブラリ) |
 | `ML-Quest/` | submodule (problem.yaml を読むため) |
-| `docs/` | 操作ガイド, README の画面の例 (`images/`) |
+| `docs/` | README の画面の例 (`images/`) |
 
 ## ライセンス
 
