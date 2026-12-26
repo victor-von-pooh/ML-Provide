@@ -310,7 +310,15 @@ def test_result_found_in_any_spelling(
     project = tmp_path / "project"
     place = make_run(project, source)
     save(tmp_path, A, example_problem(FORECAST_SAMPLE), project)
-    made = client.post("/api/bundles", json={"path": str(place)}).json()["id"]
+    drawn = client.post("/api/bundles", json={"path": str(place)}).json()["id"]
+    # 乱数の識別子が数字だけだと, 引用符の無い書き方を YAML が数として読むので,
+    # 英字の入った決まった値に替える
+    made = "a1b2c3d4e5f6"
+    listed = tmp_path / "home" / "bundles.json"
+    listed.write_text(
+        listed.read_text(encoding="utf-8").replace(drawn, made),
+        encoding="utf-8",
+    )
     text = SPELLINGS[spelling]
     if "CODE" in text:
         text = text.replace("CODE", f"{ord(made[0]):x}")
