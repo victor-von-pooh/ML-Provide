@@ -628,6 +628,28 @@ def class_rule(
     return rule
 
 
+def has_current(problem: dict[str, Any]) -> bool:
+    """
+    今のやり方をデータで答えた問題かを返す関数
+
+    Parameters
+    ----------
+    problem: dict[str, Any]
+        推論パッケージを作った段の問題の設定
+
+    Returns
+    ----------
+    answered: bool
+        答えていれば True (答えから行ごとの値を作れるかは見ない)
+    """
+    answered = any(
+        isinstance(value, dict) and "type" in value
+        for value in (problem_value(problem, key) for key in CURRENT_KEYS)
+    )
+
+    return answered
+
+
 def current_question(problem: dict[str, Any]) -> Optional[str]:
     """
     今のやり方と比べるために答える問いの題を返す関数
@@ -647,12 +669,8 @@ def current_question(problem: dict[str, Any]) -> Optional[str]:
         問いの題 (ML-Quest の問い). 今のやり方をデータで答えているか, 問い
         がこの問題に出ないか, 題を取れなければ None
     """
-    answered = any(
-        isinstance(value, dict) and "type" in value
-        for value in (problem_value(problem, key) for key in CURRENT_KEYS)
-    )
     question = BY_ID.get(CURRENT_QUESTION)
-    if answered or question is None:
+    if has_current(problem) or question is None:
         return None
     try:
         shown = applies(problem, question)
