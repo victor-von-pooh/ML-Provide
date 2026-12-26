@@ -782,7 +782,7 @@ def progress_of(request: Request, problem_id: str) -> dict[str, Any]:
     # ならないときは文を替える
     ids = {str(entry.get("id")) for entry in linked + origin}
     summary, target = result_step(
-        request, f"推論パッケージが {count} 件あります。",
+        request, packages_text(len(ids), len(policies)),
         lambda meta: meta.get("bundle_id") in ids
     )
     progress = progress_state("done", summary, step=target)
@@ -966,6 +966,31 @@ def chain_progress(
     return progress
 
 
+def packages_text(bundles: int, policies: int) -> str:
+    """
+    登録したパッケージの数を, 種類ごとに言う文を返す関数
+
+    Parameters
+    ----------
+    bundles: int
+        推論パッケージの数
+    policies: int
+        方策パッケージの数
+
+    Returns
+    ----------
+    text: str
+        1 つも無い種類は言わない文 (「推論パッケージが 2 件あります。」)
+    """
+    counts = [
+        f"{name}が {count} 件" for name, count in
+        (("推論パッケージ", bundles), ("方策パッケージ", policies)) if count
+    ]
+    text = f"{'、'.join(counts)}あります。"
+
+    return text
+
+
 def outside_progress(
     request: Request, problem_id: str, upgraded: dict[str, Any],
     chain: dict[str, Any], titles: dict[str, str],
@@ -979,7 +1004,8 @@ def outside_progress(
     パッケージも自動では登録しない. 推論パッケージの無い段があれば none,
     学習し直した新しい実験があるか, 新しく登録した推論パッケージでまだ推論
     していなければ stale. どれも無ければ, 最後の段の推論パッケージの結果で
-    決める
+    決める. 方策を学ぶ段は, 推論パッケージの代わりに方策パッケージで同じように
+    決める (登録していない新しい実験は見ない)
 
     Parameters
     ----------
@@ -1002,10 +1028,10 @@ def outside_progress(
     progress: dict[str, Any]
         state, summary, back, next
     """
-    # 推論パッケージの無い段 (段の順). 登録するものはユーザーが選ぶ
     from ml_provide.chains import from_part, part_choices
 
-    # 方策を学ぶ段は, 推論パッケージでなく方策パッケージを作る
+    # パッケージの無い段 (段の順). 登録するものはユーザーが選ぶ. 方策を学ぶ
+    # 段は, 推論パッケージでなく方策パッケージを作る
     acts = {
         str(link["id"]) for link in chain["parts"]
         if ml_quest.handoff(upgraded, str(link["id"]))["policy"] is not None
@@ -1096,7 +1122,9 @@ def outside_progress(
             )
             return progress
         if used is None and name == last:
-            progress = progress_state("none", unused, step=step)
+            progress = progress_state(
+                "none", f"{titles[name]}の{unused}", step=step
+            )
             return progress
 
     # 最終の答えに最も近い, 最後の段の結果の画面へ案内する. つなぎの文は
@@ -1104,7 +1132,7 @@ def outside_progress(
     # 結論の画面が無いので, 最後の段が方策なら次の 1 手は出さない (段に
     # 分けない問題と同じ)
     summary, found = result_step(
-        request, f"推論パッケージが {len(chain['parts'])} 件あります。",
+        request, packages_text(len(defaults), len(acting)),
         lambda meta: last in defaults
         and meta.get("bundle_id") == defaults[last]
     )

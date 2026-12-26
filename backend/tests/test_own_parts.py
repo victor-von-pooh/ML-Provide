@@ -22,6 +22,8 @@ from test_chains import (
 )
 from test_progress import POLICIES, make_run, write_result
 
+from ml_provide.progress import packages_text
+
 # 合う雛形の無い段の答え (表現を学ぶ段)
 OWN_PART = {
     "role": "own", "keeps": ["representation"],
@@ -330,12 +332,13 @@ def test_policy_part_waits_for_policy(
     body = progress(client)
     assert body["state"] == "none"
     assert body["summary"] == (
-        "方策パッケージはありますが、まだ結果がありません。"
+        "2 段目「動作」の方策パッケージはありますが、まだ結果がありません。"
     )
     assert body["next"]["path"] == f"/policies/{made['id']}"
     write_result(tmp_path, "p1", "policy_id", made["id"])
     body = progress(client)
     assert body["state"] == "done" and body["next"] is None
+    assert body["summary"].startswith("方策パッケージが 1 件あります。")
     assert "自分のコードで用意" in body["summary"]
 
     # 学習し直した方策パッケージを登録したら, 結果を作り直すまで古い
@@ -360,3 +363,71 @@ def test_mixed_problem_is_not_joined(
     response = client.get(f"/api/chains/{PROBLEM_ID}")
     assert response.status_code == 422
     assert "自分のコードでつないで" in response.json()["detail"]
+
+
+def test_policy_before_prediction(
+    client: TestClient, pathfinder_home: Path, tmp_path: Path  # noqa: F811
+) -> None:
+    """
+    方策の後ろに予測の段がある問題は両方のパッケージを待ち, 方策だけを新しく
+    すると古くなる. 途中で止めた学習が残した方策パッケージも使え, ほかの
+    プロジェクトの方策パッケージは数えない
+    """
+    # 1 段目の方策が動かした記録を受け取って, 2 段目が傘を予測する問題
+    places = chained_problem(pathfinder_home, tmp_path / "projects")
+    project = tmp_path / "policy-project"
+    problem = places["problem"]
+    problem["ml"]["parts"][0]["project"] = {"path": str(project.resolve())}
+    save_answers(pathfinder_home, problem, {
+        "ml.parts.1.from": None,
+        **{f"ml.parts.0.{key}": value for key, value in POLICY_PART.items()},
+        "ml.parts.1.uses": [{"part": "天気", "gives": "data"}],
+    })
+    (places["umbrella"]["run"] / "run.json").write_text(
+        json.dumps({"status": "completed"}), encoding="utf-8"
+    )
+    assert "1 段目「天気」の学習がまだ" in progress(client)["summary"]
+
+    # 途中で止めた学習でも, 方策パッケージがあれば登録へ進める
+    packed = make_run(project, str(POLICIES / "box"), "policy")
+    (packed.parent / "run.json").write_text(
+        json.dumps({"status": "stopped"}), encoding="utf-8"
+    )
+    umbrella = create_part(client, "傘の推論パッケージ", places["umbrella"])
+    other = make_run(tmp_path / "other", str(POLICIES / "box"), "policy")
+    client.post("/api/policies", json={"path": str(other)})
+    body = progress(client)
+    assert "1 段目「天気」の方策パッケージがまだありません" in body["summary"]
+
+    # 最後の段の結果があれば済み. 数は種類ごとに言う
+    first = client.post("/api/policies", json={"path": str(packed)}).json()
+    body = progress(client)
+    assert body["summary"] == (
+        "2 段目「傘」の推論パッケージはありますが、まだ推論していません。"
+    )
+    write_result(tmp_path, "p1", "policy_id", first["id"])
+    response = client.post(f"/api/bundles/{umbrella}/predict", json={
+        "source": str(places["csv"])
+    })
+    assert response.status_code == 201, response.text
+    body = progress(client)
+    assert body["state"] == "done"
+    assert body["next"]["path"].startswith("/results/")
+
+    # 方策だけを新しくすると, その結果ができるまで古い
+    newer = make_run(project, str(POLICIES / "box"), "policy", day="2")
+    client.post("/api/policies", json={"path": str(newer)})
+    body = progress(client)
+    assert (body["state"], body["back"]) == ("stale", "train")
+    assert body["summary"].startswith("1 段目「天気」の新しく登録した方策")
+
+
+def test_packages_text() -> None:
+    """
+    パッケージの数は種類ごとに言い, 1 つも無い種類は言わない
+    """
+    assert packages_text(2, 0) == "推論パッケージが 2 件あります。"
+    assert packages_text(0, 1) == "方策パッケージが 1 件あります。"
+    assert packages_text(1, 2) == (
+        "推論パッケージが 1 件、方策パッケージが 2 件あります。"
+    )
