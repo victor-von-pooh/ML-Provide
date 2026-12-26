@@ -353,7 +353,11 @@ def table_answers(
     # 指標の無い行の返す値 (量は名前ごとの正確な値, 分類は最頻値)
     exact: dict[str, Any] = {}
     for row in rows:
-        if "metric" in row or "trivial_rate" in row or "trivial_error" in row:
+        # (評価のファイルを読むと, 他の行にだけある列も None で埋まるので,
+        # 列の名前でなく値で見る)
+        if any(row.get(key) is not None for key in (
+            "metric", "trivial_rate", "trivial_error"
+        )):
             continue
         answer = row.get("trivial_answer")
         if answer is None or isinstance(answer, bool):
@@ -696,7 +700,8 @@ def rival_spec(
         (量を決める型の損の差の表の, 学習用の分位点を常に答える相手.
         quantile_answer の中身. 無ければ None), metric (元の実験が量を
         平均位置誤差で比べたならその指標. 結論の数をその名前で出す. 他は
-        None)
+        None), chosen_metric (元の実験が分類を accuracy 以外の指標で比べたなら
+        その指標の名前. 他は None)
     """
     amount = bundle.task in ("regression", "forecasting")
     entry = store.find(bundle_id) if store is not None else None
@@ -709,6 +714,7 @@ def rival_spec(
     untested: Optional[dict[str, str]] = None
     quantile: Optional[dict[str, Any]] = None
     metric: Optional[str] = None
+    chosen: Optional[str] = None
     try:
         run = traced_run({**meta, "bundle_id": bundle_id}, store)
         rows = trivial_rows(run) if run is not None else []
@@ -723,6 +729,8 @@ def rival_spec(
             # 量を決める型の損の差の表の相手 (推論の段階も損で比べるため)
             if amount and run is not None:
                 quantile = quantile_answer(run)
+            if bundle.task == "classification":
+                chosen = chosen_metric(rows, target)
     except Exception as error:
         LOGGER.warning("比べる相手の表を読めません", exc_info=error)
     if not answers and amount and not broken:
@@ -758,9 +766,40 @@ def rival_spec(
         "broken": broken,
         "quantile": quantile,
         "metric": metric,
+        "chosen_metric": chosen,
     }
 
     return spec
+
+
+def chosen_metric(rows: list[dict[str, Any]], column: str) -> Optional[str]:
+    """
+    元の実験が, 分類を accuracy 以外の指標で比べたかを返す関数
+
+    推論の段階は, 渡した表をいつも accuracy で比べる. 学習・評価の段階が
+    別の指標で比べたときは相手も違う (cross-entropy loss の相手は, 常に
+    学習用の割合を返すモデル) ので, 同じ相手と比べたとは言わないため
+
+    Parameters
+    ----------
+    rows: list[dict[str, Any]]
+        元の実験の判定の表の行
+    column: str
+        比べる正解の列
+
+    Returns
+    ----------
+    metric: Optional[str]
+        その列の指標の行が accuracy 以外なら, 評価の表に書かれた指標の名前.
+        他は None
+    """
+    metric = next((
+        str(row.get("metric_name") or row["metric"]) for row in rows
+        if row.get("metric") not in (None, CLASS_METRIC)
+        and row.get("column") == column
+    ), None)
+
+    return metric
 
 
 def named_amount(rows: list[dict[str, Any]], column: str) -> Optional[str]:

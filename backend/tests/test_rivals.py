@@ -27,12 +27,14 @@ from ml_provide.briefs import (
     aligned_brief,
     brief_of,
     compared_brief,
+    rival_points,
     unknown_brief,
     untested_title,
 )
 from ml_provide.checks import result_check
 from ml_provide.rivals import (
     center_answers,
+    chosen_metric,
     current_question,
     current_values,
     table_answers,
@@ -58,6 +60,27 @@ TABLE_ROWS: list[dict[str, Any]] = [
      "value": 1.0, "trivial_value": 1.2, "diff_mean": -0.2, "diff_sd": 0.5,
      "rows": 4, "trivial_name": "今のやり方 (前の日と同じ)"},
 ]
+
+# 学習・評価の評価の表の行 (accuracy でなく loss を選んだ分類. 当たりの数
+# の行と, loss の行)
+LOSS_ROWS: list[dict[str, Any]] = [
+    {"rows": 8, "correct": 6, "trivial_correct": 4,
+     "trivial_answer": "要らない", "trivial_kind": "constant"},
+    {"rows": 8, "correct": 6, "trivial_kind": "constant", "metric": "loss",
+     "metric_name": "cross-entropy loss", "column": "label", "value": 0.58,
+     "trivial_value": 0.69, "diff_mean": -0.11, "diff_sd": 0.32,
+     "trivial_name": "常に学習用の割合 (要らない 50.0%、要る 50.0%) を"
+                     "返すモデル"},
+]
+
+# 何と比べたかの箇条 (accuracy を選んだ実験と, loss を選んだ実験)
+SAME_RIVAL = (
+    "比べる相手は、学習・評価の判定と同じ「常に「要らない」を返すモデル」です。"
+)
+LOSS_RIVAL = (
+    "渡した表では、問題の設定で選んだ cross-entropy loss でなく、accuracy で"
+    "「常に「要らない」を返すモデル」と比べました。"
+)
 
 # 量の比べる相手 (平均値 10 と中央値 16)
 AMOUNT_RIVALS: dict[str, Any] = {
@@ -138,6 +161,84 @@ def test_trivial_rows(tmp_path: Path) -> None:
         }), encoding="utf-8")
     assert len(trivial_rows(tmp_path)) == len(TABLE_ROWS)
     assert trivial_rows(tmp_path / "nothing") == []
+
+
+def test_table_answers_from_file(tmp_path: Path) -> None:
+    """
+    ファイルから読んだ評価の表でも, 指標の無い行から相手を集めることを
+    確かめる関数 (他の行にだけある列が None で埋まっている)
+
+    Parameters
+    ----------
+    tmp_path: Path
+        pytest が用意する一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # accuracy 以外の指標を選んだ分類 (指標の行の相手はクラスごとの割合を
+    # 返すので, 正解の数の行の相手を使う)
+    write_evaluation(tmp_path / "loss", "trivial_test", LOSS_ROWS)
+    rows = trivial_rows(tmp_path / "loss")
+    assert rows is not None and rows[0]["metric"] is None
+    assert table_answers(rows, "label", amount=False) == [
+        {"name": "常に「要らない」を返すモデル", "answer": "要らない"}
+    ]
+
+    # 量は, 名前の丸めた値でなく, 指標の無い行の正確な値を使う
+    write_evaluation(tmp_path / "amount", "trivial_test", TABLE_ROWS)
+    rows = trivial_rows(tmp_path / "amount")
+    assert rows is not None and rows[0]["metric"] is None
+    assert [item["answer"] for item in table_answers(
+        rows, "temp", amount=True
+    )] == [10.0, 16.62345]
+
+
+def test_chosen_metric() -> None:
+    """
+    元の実験が分類を accuracy 以外の指標で比べたときだけ, その指標の名前を
+    返すことを確かめる関数
+
+    Returns
+    ----------
+    None
+    """
+    assert chosen_metric(LOSS_ROWS, "label") == "cross-entropy loss"
+    # 別の列の行, accuracy を選んだ表, 指標の行の無い表
+    assert chosen_metric(LOSS_ROWS, "other") is None
+    accuracy = {**LOSS_ROWS[1], "metric": "accuracy",
+                "metric_name": "accuracy"}
+    assert chosen_metric([LOSS_ROWS[0], accuracy], "label") is None
+    assert chosen_metric(LOSS_ROWS[:1], "label") is None
+
+
+def test_rival_points_with_chosen_metric() -> None:
+    """
+    元の実験が別の指標で比べたときは, 学習・評価の判定と同じ相手とは言わず,
+    渡した表を何で比べたかを書くことを確かめる関数
+
+    Returns
+    ----------
+    None
+    """
+    check: dict[str, Any] = {
+        "baseline_name": "常に「要らない」を返すモデル", "rivals": 1,
+        "rival_names": ["常に「要らない」を返すモデル"],
+        "chosen_metric": "cross-entropy loss",
+    }
+    assert rival_points(check) == [LOSS_RIVAL]
+    # 相手が 2 つあり, 数え直せない相手もあるとき
+    more = {**check, "rivals": 2, "uncounted": ["微調整の前の既製のモデル"],
+            "rival_names": [*check["rival_names"], "今のやり方 (空を見る)"]}
+    assert rival_points(more) == [
+        "学習・評価の判定の相手のうち、「微調整の前の既製のモデル」は渡した"
+        "表で数え直せないので比べていません。",
+        "渡した表では、問題の設定で選んだ cross-entropy loss でなく、"
+        "accuracy で比べました。比べた相手 (「常に「要らない」を返すモデル」、"
+        "「今のやり方 (空を見る)」) のうち、最も手強いのは「常に「要らない」"
+        "を返すモデル」です。",
+    ]
 
 
 def test_amount_check_uses_hardest_rival() -> None:
@@ -754,12 +855,20 @@ def test_center_answers_needs_column() -> None:
     assert center_answers(bundle, "c") == []
 
 
+@pytest.mark.parametrize(("table", "point"), [
+    ([{"rows": 8, "correct": 6, "trivial_correct": 4,
+       "trivial_answer": "要らない",
+       "trivial_name": "常に「要らない」を返すモデル"}], SAME_RIVAL),
+    (LOSS_ROWS, LOSS_RIVAL),
+], ids=["accuracy", "loss"])
 def test_predict_class_actions_with_table(
-    client: TestClient, tmp_path: Path  # noqa: F811
+    client: TestClient, tmp_path: Path,  # noqa: F811
+    table: list[dict[str, Any]], point: str
 ) -> None:
     """
     分類の推論パッケージを評価の表のある実験から作り, 振り分けて推論すると,
-    学習・評価と同じ相手と比べ, 行動の数も数えることを確かめる関数
+    選んだ指標によらず学習用の最頻値を返すモデルと比べ, 行動の数も数える
+    ことを確かめる関数
 
     Parameters
     ----------
@@ -767,6 +876,10 @@ def test_predict_class_actions_with_table(
         クライアント
     tmp_path: Path
         一時ディレクトリ
+    table: list[dict[str, Any]]
+        実験の評価の表の行
+    point: str
+        何と比べたかの箇条
 
     Returns
     ----------
@@ -779,11 +892,7 @@ def test_predict_class_actions_with_table(
                   {"op": "standardize", "columns": "auto"}],
         "split": {"method": "random", "valid": 0.2, "seed": 0},
     }, 1, 2)
-    write_evaluation(paths["run"], "trivial_test", [
-        {"rows": 8, "correct": 6, "trivial_correct": 4,
-         "trivial_answer": "要らない",
-         "trivial_name": "常に「要らない」を返すモデル"},
-    ])
+    write_evaluation(paths["run"], "trivial_test", table)
     (paths["run"] / "run.json").write_text("{}", encoding="utf-8")
     response = client.post("/api/bundles/create", json={
         "name": "傘", "spec": str(paths["spec"]),
@@ -808,10 +917,10 @@ def test_predict_class_actions_with_table(
     assert check["baseline_label"] == "要らない"
     assert check["rivals"] == 1
     assert check["actions"]["rows"] == check["rows"]
-    assert (
-        "比べる相手は、学習・評価の判定と同じ「常に「要らない」を返す"
-        "モデル」です。"
-    ) in view["brief"]["points"]
+    assert [
+        item for item in view["brief"]["points"]
+        if item in (SAME_RIVAL, LOSS_RIVAL)
+    ] == [point]
 
 
 def test_question_only_when_unanswered() -> None:

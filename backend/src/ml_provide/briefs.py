@@ -336,11 +336,15 @@ NO_RIVAL_NEXT = (
 # 比べる相手の言い方 (学習・評価の判定と同じ)
 TRIVIAL_AMOUNT = "学習用のデータから作った、常に同じ値を返すモデル"
 
+# 選んだ指標が accuracy でない分類で, 渡した表を何で比べたかを言う箇条の頭
+CHOSEN_METRIC_HEAD = "渡した表では、問題の設定で選んだ"
+
 # 何と比べたかの箇条の頭 (学習の評価の判定に合わせて箇条を絞るときも残す).
 # 問題の設定で答えた比べる相手の箇条は ML-Quest の UNTESTED_NAMED の文なので,
 # 頭もコピーせずにその文から取る
 RIVAL_HEADS = (
     "学習・評価の判定と同じ", "比べる相手は、学習・評価の判定と同じ",
+    CHOSEN_METRIC_HEAD,
     UNTESTED_NAMED.split("{", 1)[0],
 )
 
@@ -2215,7 +2219,8 @@ def rival_points(check: dict[str, Any]) -> list[str]:
     Parameters
     ----------
     check: dict[str, Any]
-        正解と比べた確認 (baseline_name, rivals, rival_names, named)
+        正解と比べた確認 (baseline_name, rivals, rival_names, named, 分類は
+        任意で chosen_metric)
 
     Returns
     ----------
@@ -2247,6 +2252,21 @@ def rival_points(check: dict[str, Any]) -> list[str]:
             f"学習・評価の判定の相手のうち、{missing}は渡した表で数え直せ"
             "ないので比べていません。"
         )
+    chosen = check.get("chosen_metric")
+    if isinstance(chosen, str) and chosen:
+        # 指標が違えば学習・評価の段階とは相手も違うので, 同じ相手とは言わない
+        # (判定が何で出たかは損得や今のやり方でも変わるので, ここでは言わず,
+        # 学習のときの評価の箇条に任せる)
+        head = f"{CHOSEN_METRIC_HEAD}{spaced_name(chosen)}でなく、"
+        accuracy = spaced_name(CLASS_METRIC, lead=False)
+        listed = "、".join(f"「{item}」" for item in names)
+        points.append(
+            f"{head}{accuracy}で比べました。比べた相手 ({listed}) のうち、"
+            f"最も手強いのは「{name}」です。"
+            if len(names) > 1 else
+            f"{head}{accuracy}で「{name}」と比べました。"
+        )
+    elif uncounted:
         if len(names) > 1:
             listed = "、".join(f"「{item}」" for item in names)
             points.append(
