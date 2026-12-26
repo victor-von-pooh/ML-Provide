@@ -33,9 +33,12 @@ def write_evaluation(
     """
     path = run_dir / "evaluations" / f"{name}.json"
     path.parent.mkdir(parents=True, exist_ok=True)
+    # ML-Found と同じく, 全ての行の列を並べ, 行に無い列は None で埋める
+    columns = list(dict.fromkeys(key for row in rows for key in row))
     data = {
         "name": name, "split": split, "kind": "table", "x": None,
-        "columns": list(rows[0]) if rows else [], "rows": rows,
+        "columns": columns,
+        "rows": [{key: row.get(key) for key in columns} for row in rows],
         "description": None, "baseline": "いつも一番多い答え",
         "guard": False, "epoch": 2,
         "created_at": "2026-11-08T22:00:03+09:00"

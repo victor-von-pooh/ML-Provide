@@ -353,7 +353,11 @@ def table_answers(
     # 指標の無い行の返す値 (量は名前ごとの正確な値, 分類は最頻値)
     exact: dict[str, Any] = {}
     for row in rows:
-        if "metric" in row or "trivial_rate" in row or "trivial_error" in row:
+        # (評価のファイルを読むと, 他の行にだけある列も None で埋まるので,
+        # 列の名前でなく値で見る)
+        if any(row.get(key) is not None for key in (
+            "metric", "trivial_rate", "trivial_error"
+        )):
             continue
         answer = row.get("trivial_answer")
         if answer is None or isinstance(answer, bool):

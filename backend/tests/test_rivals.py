@@ -59,6 +59,18 @@ TABLE_ROWS: list[dict[str, Any]] = [
      "rows": 4, "trivial_name": "今のやり方 (前の日と同じ)"},
 ]
 
+# 学習・評価の評価の表の行 (accuracy でなく loss を選んだ分類. 当たりの数
+# の行と, loss の行)
+LOSS_ROWS: list[dict[str, Any]] = [
+    {"rows": 8, "correct": 6, "trivial_correct": 4,
+     "trivial_answer": "要らない", "trivial_kind": "constant"},
+    {"rows": 8, "correct": 6, "trivial_kind": "constant", "metric": "loss",
+     "metric_name": "cross-entropy loss", "column": "label", "value": 0.58,
+     "trivial_value": 0.69, "diff_mean": -0.11, "diff_sd": 0.32,
+     "trivial_name": "常に学習用の割合 (要らない 50.0%、要る 50.0%) を"
+                     "返すモデル"},
+]
+
 # 量の比べる相手 (平均値 10 と中央値 16)
 AMOUNT_RIVALS: dict[str, Any] = {
     "answers": [
@@ -138,6 +150,38 @@ def test_trivial_rows(tmp_path: Path) -> None:
         }), encoding="utf-8")
     assert len(trivial_rows(tmp_path)) == len(TABLE_ROWS)
     assert trivial_rows(tmp_path / "nothing") == []
+
+
+def test_table_answers_from_file(tmp_path: Path) -> None:
+    """
+    ファイルから読んだ評価の表でも, 指標の無い行から相手を集めることを
+    確かめる関数 (他の行にだけある列が None で埋まっている)
+
+    Parameters
+    ----------
+    tmp_path: Path
+        pytest が用意する一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # accuracy 以外の指標を選んだ分類 (指標の行の相手は, いつも返す答えが
+    # 1 つに決まらない)
+    write_evaluation(tmp_path / "loss", "trivial_test", LOSS_ROWS)
+    rows = trivial_rows(tmp_path / "loss")
+    assert rows is not None and rows[0]["metric"] is None
+    assert table_answers(rows, "label", amount=False) == [
+        {"name": "常に「要らない」を返すモデル", "answer": "要らない"}
+    ]
+
+    # 量は, 名前の丸めた値でなく, 指標の無い行の正確な値を使う
+    write_evaluation(tmp_path / "amount", "trivial_test", TABLE_ROWS)
+    rows = trivial_rows(tmp_path / "amount")
+    assert rows is not None and rows[0]["metric"] is None
+    assert [item["answer"] for item in table_answers(
+        rows, "temp", amount=True
+    )] == [10.0, 16.62345]
 
 
 def test_amount_check_uses_hardest_rival() -> None:
@@ -754,12 +798,20 @@ def test_center_answers_needs_column() -> None:
     assert center_answers(bundle, "c") == []
 
 
+@pytest.mark.parametrize("table", [
+    [{"rows": 8, "correct": 6, "trivial_correct": 4,
+      "trivial_answer": "要らない",
+      "trivial_name": "常に「要らない」を返すモデル"}],
+    LOSS_ROWS,
+], ids=["accuracy", "loss"])
 def test_predict_class_actions_with_table(
-    client: TestClient, tmp_path: Path  # noqa: F811
+    client: TestClient, tmp_path: Path,  # noqa: F811
+    table: list[dict[str, Any]]
 ) -> None:
     """
     分類の推論パッケージを評価の表のある実験から作り, 振り分けて推論すると,
-    学習・評価と同じ相手と比べ, 行動の数も数えることを確かめる関数
+    選んだ指標によらず学習・評価と同じ相手と比べ, 行動の数も数えることを
+    確かめる関数
 
     Parameters
     ----------
@@ -767,6 +819,8 @@ def test_predict_class_actions_with_table(
         クライアント
     tmp_path: Path
         一時ディレクトリ
+    table: list[dict[str, Any]]
+        実験の評価の表の行
 
     Returns
     ----------
@@ -779,11 +833,7 @@ def test_predict_class_actions_with_table(
                   {"op": "standardize", "columns": "auto"}],
         "split": {"method": "random", "valid": 0.2, "seed": 0},
     }, 1, 2)
-    write_evaluation(paths["run"], "trivial_test", [
-        {"rows": 8, "correct": 6, "trivial_correct": 4,
-         "trivial_answer": "要らない",
-         "trivial_name": "常に「要らない」を返すモデル"},
-    ])
+    write_evaluation(paths["run"], "trivial_test", table)
     (paths["run"] / "run.json").write_text("{}", encoding="utf-8")
     response = client.post("/api/bundles/create", json={
         "name": "傘", "spec": str(paths["spec"]),
