@@ -20,7 +20,7 @@ from ml_provide.briefs import (
     rival_points,
     same_measure,
 )
-from ml_provide.rivals import UNIT_NOTE, uncounted_names
+from ml_provide.rivals import uncounted_names
 
 # 頭だけ学習したモデルの名前 (ML-Quest の学習のスクリプトが判定の表に書く名前)
 HEAD = "既製の特徴の上に頭だけ学習したモデル (backbone: openai/whisper-tiny)"
@@ -266,6 +266,10 @@ def test_uncounted_without_experiment() -> None:
 # 目的の値を対数にして学習したので外した相手と, 残った相手の名前
 LOST = "常に平均値 (2.475) を返すモデル"
 KEPT = "常に中央値 (11.7) を返すモデル"
+LOST_POINT = (
+    f"目的の値を対数などに変えて学習しているので、「{LOST}」は元の単位に戻せず、"
+    "渡した表では比べていません。"
+)
 
 
 def unrestored_meta(value: float, **more: Any) -> dict[str, Any]:
@@ -339,7 +343,7 @@ def test_unrestored_check_lowers(
     }
     found = aligned_brief(brief_of(meta), verdict, meta)
     assert found is not None and found["level"] == level
-    assert UNIT_NOTE.format(names=f"「{LOST}」") in found["points"]
+    assert LOST_POINT in found["points"]
     assert (found["reason"] == UNRESTORED_REASON) == (level == "unknown")
     if level == "unknown":
         assert REFERENCE_POINT not in found["points"]
@@ -373,9 +377,7 @@ def test_uncounted_and_unrestored(learned: str, level: str) -> None:
     found = aligned_brief(brief_of(meta), verdict, meta)
     assert found is not None and found["level"] == level
     assert (found["reason"] == UNCOUNTED_REASON) == (level == "unknown")
-    assert {UNCOUNTED_POINT, UNIT_NOTE.format(names=f"「{LOST}」")} <= set(
-        found["points"]
-    )
+    assert {UNCOUNTED_POINT, LOST_POINT} <= set(found["points"])
 
 
 def test_rival_points_with_unrestored() -> None:
@@ -389,18 +391,17 @@ def test_rival_points_with_unrestored() -> None:
     None
     """
     check = unrestored_meta(20.0)["check"]
-    note = UNIT_NOTE.format(names=f"「{LOST}」")
     assert rival_points(check) == [
-        note, f"比べた相手は「{KEPT}」だけです。"
+        LOST_POINT, f"比べた相手は「{KEPT}」だけです。"
     ]
     more = {**check, "rivals": 2, "rival_names": [KEPT, "今のやり方"]}
     listed = (
         f"比べた相手 (「{KEPT}」、「今のやり方」) のうち、最も手強いのは"
         f"「{KEPT}」です。"
     )
-    assert rival_points(more) == [note, listed]
+    assert rival_points(more) == [LOST_POINT, listed]
     assert rival_points({**more, "uncounted": [HEAD]}) == [
-        UNCOUNTED_POINT, note, listed
+        UNCOUNTED_POINT, LOST_POINT, listed
     ]
 
 

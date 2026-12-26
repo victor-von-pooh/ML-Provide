@@ -9,21 +9,30 @@
 データのファイルが書き換わっていれば番号が変わり, 測り直しになる
 """
 
+import contextlib
 import hashlib
 import json
 import re
 import uuid
-from collections.abc import Callable
-from dataclasses import asdict, dataclass
+from collections.abc import Callable, Iterator
+from dataclasses import asdict, dataclass, replace
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Optional
 
 import ml_inference
 import ml_quest
+import numpy as np
 from ml_inference.evaluation import evaluation_rows, path_version
 from ml_inference.measure import POSITIVE_METRICS
-from ml_inference.predict import TABLE_KINDS, lead_step, load_source
+from ml_inference.predict import (
+    TABLE_KINDS,
+    features_of,
+    lead_step,
+    load_source,
+)
+from ml_inference.row_links import DEDUPLICATE
+from ml_inference.set_aside import ROW_ORDER_OPS
 from ml_quest.measurement import MEASUREMENT_VERSION, require_same
 from ml_quest.theme import EVALUATION_UNVERSIONED, has_evaluation_shape
 
@@ -57,6 +66,19 @@ CHANCE_METRIC = "loss"
 
 # 前の期の行から値を作る, 今のやり方の種類 (k 期前と, k 期の平均)
 PAST_TYPES = ("lag", "mean")
+
+# モデルが使う列が足りないという ML-EDA の失敗の文. 手順の名前か, 読み込みの
+# 関数の名前を含む
+ABSENT_FORMS = (
+    re.compile(
+        r"(?:[a-z_]+ にかける|時刻の|系列を分ける)列がありません: "
+        r"(?P<names>.+?)。?"
+    ),
+    re.compile(
+        r"前処理の後に、学習に使う列が足りません: (?P<names>.+) "
+        r"\(元のデータと同じ列を渡してください。.+"
+    ),
+)
 
 # 比べられるのが同じ設定で測った結果だけの, 測り方の設定と画面の名前
 SAME_SETTINGS = {
@@ -132,6 +154,18 @@ LEAD_CURRENT = (
 ASIDE_CURRENT = (
     "今のやり方が前の期の値を使いますが、取り分けた評価の行には前の期の行が"
     "揃っていないので作れません。"
+)
+ASIDE_MODEL = (
+    "このモデルは前後の行の値も使って予測しますが、取り分けた評価の行には前後の"
+    "行が揃っていないので、正しく測れません。"
+)
+ASIDE_COPIES = (
+    "このモデルは重複とみなした行を除いて学習していますが、取り分けた評価の行には"
+    "その重複が残っているので、正しく測れません。"
+)
+MISSING_COLUMNS = (
+    "モデルが予測に使う列 ({names}) が評価のデータに無いので、測れません。学習に"
+    "使ったデータと同じ列があるデータを選んでください。"
 )
 NO_COLUMN = "今のやり方の列「{name}」が評価のデータにありません。"
 NO_CURRENT_ROWS = (
@@ -743,9 +777,147 @@ def steady_bundle(path: str) -> tuple[ml_inference.Bundle, str]:
     raise ValueError(REBUILT)
 
 
+def recipe_steps(bundle: ml_inference.Bundle) -> list[dict[str, Any]]:
+    """
+    推論パッケージの前処理の手順を返す関数
+
+    Parameters
+    ----------
+    bundle: ml_inference.Bundle
+        推論パッケージ
+
+    Returns
+    ----------
+    steps: list[dict[str, Any]]
+        手順 (前処理の無い推論パッケージなら空)
+    """
+    recipe = getattr(bundle.dataset, "recipe", None) or {}
+    steps = list(recipe.get("steps") or [])
+
+    return steps
+
+
+def missing_columns(
+    bundle: ml_inference.Bundle, error: Exception
+) -> Optional[str]:
+    """
+    モデルが使う列が足りないという ML-EDA の失敗から, 評価のデータに無い列の
+    名前を読む関数
+
+    元の文は前処理の手順の名前や, 前の行の値から作った列の名前を含み, 使う人
+    にはどの列を足せばよいかが分からないので, 元の列の名前で書き直すため
+
+    Parameters
+    ----------
+    bundle: ml_inference.Bundle
+        推論パッケージ
+    error: Exception
+        測るときに起きた失敗
+
+    Returns
+    ----------
+    names: Optional[str]
+        「, 」でつないだ列の名前 (列が足りない失敗でなければ None)
+    """
+    text = str(error)
+    found = next((
+        matched for matched in (form.fullmatch(text) for form in ABSENT_FORMS)
+        if matched is not None
+    ), None)
+    if found is None:
+        return None
+    # 前の行の値から作った列 (x_lag1 や x_mean7_gap2) は, 元の列の名前にする
+    shifted = "|".join(
+        re.escape(str(column)) for step in recipe_steps(bundle)
+        if step.get("op") == "lag" for column in step.get("columns") or []
+    )
+    made = re.compile(rf"({shifted})_(?:lag\d+|mean\d+(?:_gap\d+)?)")
+    names = ", ".join(dict.fromkeys(
+        made.sub(r"\1", name) if made.fullmatch(name) else name
+        for name in found["names"].split(", ")
+    ))
+
+    return names
+
+
+@contextlib.contextmanager
+def naming_columns(bundle: ml_inference.Bundle) -> Iterator[None]:
+    """
+    モデルが使う列が足りずに失敗したら, 無い列の名前を挙げた文にする関数
+
+    Parameters
+    ----------
+    bundle: ml_inference.Bundle
+        推論パッケージ
+
+    Returns
+    ----------
+    iterator: Iterator[None]
+        評価のデータに前処理をかけている間
+
+    Raises
+    ----------
+    ValueError
+        列が足りない場合 (他の失敗は, そのまま投げ直す)
+    """
+    try:
+        yield
+    except ValueError as error:
+        names = missing_columns(bundle, error)
+        if names is None:
+            raise
+        raise ValueError(MISSING_COLUMNS.format(names=names)) from error
+
+
+def check_set_aside(bundle: ml_inference.Bundle, basis: Basis) -> None:
+    """
+    問題のデータから取り分けた行で, 推論パッケージを正しく測れるかを確かめる
+    関数
+
+    抜き出した行でも予測はできてしまい, 黙って違う値になる場合を断る
+
+    Parameters
+    ----------
+    bundle: ml_inference.Bundle
+        推論パッケージ
+    basis: Basis
+        測り方の設定
+
+    Returns
+    ----------
+    None
+
+    Raises
+    ----------
+    ValueError
+        前後の行の値を使うモデルの場合と, 重複とみなされて別の行の値で予測
+        される行がある場合
+    """
+    steps = recipe_steps(bundle)
+    if any(step["op"] in ROW_ORDER_OPS for step in steps):
+        raise ValueError(ASIDE_MODEL)
+    # 文や画像のモデルは, 表の列にかける手順の結果を予測に使わない
+    alone = [step for step in steps if step["op"] != DEDUPLICATE]
+    if len(alone) == len(steps) or all(
+        item["source"] != "features" for item in bundle.input_plan().values()
+    ):
+        return
+
+    # 重複とみなされた 2 行目からは, 最初の行の値で予測される. 重複を除かない
+    # 前処理をかけた値と比べるので, 全ての列が同じ行どうしなら断らない
+    data = ml_inference.read_source(bundle, basis.source, basis.options)
+    own = replace(bundle, dataset=replace(
+        bundle.dataset, recipe={**bundle.dataset.recipe, "steps": alone}
+    ))
+    with naming_columns(bundle):
+        used, plain = (features_of(item, data)[0] for item in (bundle, own))
+    if not np.array_equal(used, plain, equal_nan=True):
+        raise ValueError(ASIDE_COPIES)
+
+
 def measure_model(
     store: Store, entry: dict[str, Any], bundle: ml_inference.Bundle,
-    mark: str, basis: Basis
+    mark: str, basis: Basis, set_aside: bool
 ) -> Found:
     """
     推論パッケージを測る関数
@@ -762,6 +934,8 @@ def measure_model(
         推論パッケージの中身の印 (steady_bundle の値)
     basis: Basis
         測り方の設定
+    set_aside: bool
+        問題のデータから取り分けた評価の行か
 
     Returns
     ----------
@@ -773,17 +947,21 @@ def measure_model(
     ValueError
         測れない場合と, 測っている間に推論パッケージが作り直された場合
     """
+    # (同じ評価を取り分けた行でないとして測った結果も, 使い回さずに断る)
+    if set_aside:
+        check_set_aside(bundle, basis)
     identity = {
         "kind": "bundle", "bundle_id": entry["id"], "bundle_mark": mark
     }
 
     def make() -> dict[str, Any]:
         # (目的変数が複数あって 1 つを選んでいなければ, 全てで測る)
-        counted = ml_inference.measure_bundle(
-            bundle, basis.source, metrics_of(basis.evaluation),
-            target=basis.targets[0] if len(basis.targets) == 1 else None,
-            **basis.arguments()
-        )
+        with naming_columns(bundle):
+            counted = ml_inference.measure_bundle(
+                bundle, basis.source, metrics_of(basis.evaluation),
+                target=basis.targets[0] if len(basis.targets) == 1 else None,
+                **basis.arguments()
+            )
         if bundle_mark(Path(entry["path"]), weights_of(bundle)) != mark:
             raise ValueError(REBUILT)
         content = content_of(
@@ -1279,7 +1457,8 @@ def notes_of(content: dict[str, Any], set_aside: bool) -> list[str]:
         ))
     if subject.get("unrestored"):
         notes.append(UNIT_NOTE.format(
-            names="、".join(f"「{name}」" for name in subject["unrestored"])
+            names="、".join(f"「{name}」" for name in subject["unrestored"]),
+            where="評価のデータ"
         ))
 
     return notes

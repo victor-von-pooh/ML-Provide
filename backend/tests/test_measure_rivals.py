@@ -610,7 +610,7 @@ def test_logged_target_keeps_unit(
     assert len(view["simple"]["candidates"]) == 1
     lost = f"常に平均値 ({centers['平均値']:.4g}) を返すモデル"
     assert simple["notes"] == [UNIT_NOTE.format(
-        names=f"「{lost}」"
+        names=f"「{lost}」", where="評価のデータ"
     )]
     assert view["measurement"]["notes"] == []
 
@@ -743,7 +743,9 @@ def test_logged_model_is_judged_by_rest(
     else:
         assert (brief["level"], brief["verdict"]) == ("good", "reliable")
         assert brief["basis"] == "experiment"
-    assert UNIT_NOTE.format(names=f"「{lost}」") in brief["points"]
+    assert UNIT_NOTE.format(names=f"「{lost}」", where="渡した表") in (
+        brief["points"]
+    )
     joined = "".join(brief["points"])
     assert "数え直せ" not in joined
     assert "学習・評価の判定と同じ相手" not in joined

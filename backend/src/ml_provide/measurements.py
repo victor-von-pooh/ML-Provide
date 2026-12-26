@@ -422,7 +422,8 @@ def measure(
                 evaluation, source, mark, entry, bundle, body.target,
                 body.positive, body.id_column, body.group_column
             )
-            result = measure_model(store, entry, bundle, made, basis)
+            result = measure_model(store, entry, bundle, made, basis,
+                                   body.set_aside)
         except Exception as error:
             raise user_code_error(error) from error
         rows = len(result[1]["items"]) + sum(result[1]["left_out"].values())
@@ -463,7 +464,7 @@ def measure(
                 )
 
                 return measure_model(store, other_entry, rival, other_made,
-                                     same)
+                                     same, body.set_aside)
 
             other = attempt(
                 measure_other,
