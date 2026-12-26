@@ -20,12 +20,25 @@ from test_chains import (
     chained_problem,
     create_part,
 )
+from test_progress import POLICIES, make_run, write_result
 
 # 合う雛形の無い段の答え (表現を学ぶ段)
 OWN_PART = {
     "role": "own", "keeps": ["representation"],
     "what": "気温と湿度から、天気の表現を学ぶ",
     "baseline": "乱数で初期化した表現",
+}
+
+# 方策をシミュレータで学ぶ段の答え
+POLICY_PART = {
+    "keeps": ["behavior"], "role": "effect", "autonomous": True,
+    "collect": "simulator", "simulator": "mujoco", "env_id": "Hopper-v5", "unit": "row",
+    "output": "effect", "target.source": "intervention",
+    "method": "scratch", "what": "台車の動かし方", "baseline": "動かさない",
+    "evaluation.metric": "loss",
+    "policy.action_limits": "行動の下限: -0.5\n行動の上限: 0.5",
+    "policy.stop": "観測の上限: 0.3", "policy.approver": "設備の責任者",
+    "policy.fallback": "stop",
 }
 
 
@@ -279,6 +292,61 @@ def test_retrained_part_is_stale(
             for entry in client.get("/api/bundles").json()}
     expected = newer if key == "umbrella" else packed["umbrella"]
     assert result["bundle_id"] == last[str(expected.resolve())]
+
+
+def test_policy_part_waits_for_policy(
+    client: TestClient, pathfinder_home: Path, tmp_path: Path  # noqa: F811
+) -> None:
+    """
+    方策を学ぶ段は, 推論パッケージでなく方策パッケージと, その結果を待つ
+    """
+    # 1 段目の表現を受け取って, 2 段目が方策をシミュレータで学ぶ問題
+    problem = save_answers(pathfinder_home, ml_quest.new_problem("方策"), {
+        **COMMON,
+        **{f"ml.parts.0.{key}": value for key, value in OWN_PART.items()},
+    })
+    project = tmp_path / "policy-project"
+    problem = ml_quest.add_part(problem, "動作")
+    problem["ml"]["parts"][1]["project"] = {"path": str(project.resolve())}
+    save_answers(pathfinder_home, problem, {
+        **{f"ml.parts.1.{key}": value for key, value in POLICY_PART.items()},
+        "ml.parts.1.uses": [{"part": "1 段目", "gives": "representation"}],
+        "action.part": "動作",
+    })
+    assert progress(client)["state"] == "blocked"
+
+    # 学習が済めば, 方策パッケージの登録へ案内する
+    packed = make_run(project, str(POLICIES / "box"), "policy")
+    (packed.parent / "run.json").write_text(
+        json.dumps({"status": "completed"}), encoding="utf-8"
+    )
+    body = progress(client)
+    assert body["state"] == "none"
+    assert "2 段目「動作」の方策パッケージがまだありません" in body["summary"]
+    assert body["next"]["path"] == "/policies"
+
+    # 登録すれば, その画面で決めるよう案内し, 結果があれば済み
+    made = client.post("/api/policies", json={"path": str(packed)}).json()
+    body = progress(client)
+    assert body["state"] == "none"
+    assert body["summary"] == (
+        "方策パッケージはありますが、まだ結果がありません。"
+    )
+    assert body["next"]["path"] == f"/policies/{made['id']}"
+    write_result(tmp_path, "p1", "policy_id", made["id"])
+    body = progress(client)
+    assert body["state"] == "done" and body["next"] is None
+    assert "自分のコードで用意" in body["summary"]
+
+    # 学習し直した方策パッケージを登録したら, 結果を作り直すまで古い
+    newer = make_run(project, str(POLICIES / "box"), "policy", day="2")
+    again = client.post("/api/policies", json={"path": str(newer)}).json()
+    body = progress(client)
+    assert (body["state"], body["back"]) == ("stale", "train")
+    assert body["summary"] == (
+        "2 段目「動作」の新しく登録した方策パッケージには、まだ結果がありません。"
+    )
+    assert body["next"]["path"] == f"/policies/{again['id']}"
 
 
 def test_mixed_problem_is_not_joined(

@@ -514,6 +514,30 @@ def predict_action(entry: dict[str, Any]) -> tuple[str, str]:
     return label, detail
 
 
+def policy_step(entry: dict[str, Any]) -> dict[str, Any]:
+    """
+    方策パッケージの画面で決めるよう案内する次の 1 手を返す関数
+
+    Parameters
+    ----------
+    entry: dict[str, Any]
+        方策パッケージの登録
+
+    Returns
+    ----------
+    step: dict[str, Any]
+        次の 1 手
+    """
+    # 押すと結果が残るボタンの文
+    step = next_step(
+        "まとめて決める",
+        "観測のファイルを選んでから、「まとめて決める」を押すと結果が残ります。",
+        f"/policies/{entry['id']}"
+    )
+
+    return step
+
+
 def done_step(
     request: Request, linked: list[dict[str, Any]],
     origin: list[dict[str, Any]], policies: list[dict[str, Any]]
@@ -570,11 +594,7 @@ def done_step(
         label, detail = predict_action(target)
         step = next_step(label, detail, f"/bundles/{target['id']}")
     else:
-        step = next_step(
-            "まとめて決める",
-            "観測のファイルを選んでから、「まとめて決める」を押すと結果が残ります。",
-            f"/policies/{policies[-1]['id']}"
-        )
+        step = policy_step(policies[-1])
 
     return found, step
 
@@ -983,11 +1003,24 @@ def outside_progress(
         state, summary, back, next
     """
     # 推論パッケージの無い段 (段の順). 登録するものはユーザーが選ぶ
-    from ml_provide.chains import part_choices
+    from ml_provide.chains import from_part, part_choices
 
+    # 方策を学ぶ段は, 推論パッケージでなく方策パッケージを作る
+    acts = {
+        str(link["id"]) for link in chain["parts"]
+        if ml_quest.handoff(upgraded, str(link["id"]))["policy"] is not None
+    }
+    policies = read_policies(get_store(request), quarantine=False)
+    acting = {
+        str(link["id"]): next(
+            (entry for entry in reversed(policies)
+             if from_part(entry, link["project"])), None
+        )
+        for link in chain["parts"] if str(link["id"]) in acts
+    }
     defaults = {
         str(link["id"]): part_choices(entries, link["project"])[1]
-        for link in chain["parts"]
+        for link in chain["parts"] if str(link["id"]) not in acts
     }
     missing = [titles[name] for name, chosen in defaults.items()
                if chosen is None]
@@ -1000,6 +1033,19 @@ def outside_progress(
                 "実験の一覧から登録",
                 f"{names}の学習の結果から推論パッケージを作ります。",
                 ADD_EXPERIMENTS_PATH
+            )
+        )
+        return progress
+    unset = [titles[name] for name, entry in acting.items() if entry is None]
+    if unset:
+        names = "、".join(unset)
+        progress = progress_state(
+            "none", f"{names}の方策パッケージがまだありません (方策パッケージの"
+            "「実験の一覧から登録」で登録してください)。",
+            step=next_step(
+                "実験の一覧から登録",
+                "「方策パッケージ」の「実験の一覧から登録」で選びます。",
+                "/policies"
             )
         )
         return progress
@@ -1021,33 +1067,46 @@ def outside_progress(
     # 前の推論パッケージの結果しか無い段は, 段の順に古いと伝える. 結果が
     # 1 つも無い段は, 自分のコードだけで使うこともあるので, 最後の段で
     # だけ推論へ案内する
-    last = list(defaults)[-1]
+    last = str(chain["parts"][-1]["id"])
     for link in chain["parts"]:
         name = str(link["id"])
-        chosen = next(entry for entry in entries
-                      if str(entry.get("id")) == defaults[name])
-        label, detail = predict_action(chosen)
-        step = next_step(label, detail, f"/bundles/{chosen['id']}")
+        chosen = acting.get(name) or next(
+            entry for entry in entries
+            if str(entry.get("id")) == defaults.get(name)
+        )
+        if name in acting:
+            step = policy_step(chosen)
+            unused, newer = POLICY_NOT_YET, NEW_POLICY_NOT_YET
+        else:
+            label, detail = predict_action(chosen)
+            step = next_step(label, detail, f"/bundles/{chosen['id']}")
+            unused, newer = NOT_YET_SUMMARY, NEW_NOT_YET
         try:
-            used = default_used(request, chosen, entries, link["project"])
+            used = default_used(
+                request, chosen, policies if name in acting else entries,
+                link["project"], name in acting
+            )
         except OSError as error:
             LOGGER.warning("結果の保存先を読めません", exc_info=error)
             progress = progress_state("none", UNREADABLE_SUMMARY, step=step)
             return progress
         if used is False:
             progress = progress_state(
-                "stale", f"{titles[name]}の{NEW_NOT_YET}", "train", step
+                "stale", f"{titles[name]}の{newer}", "train", step
             )
             return progress
         if used is None and name == last:
-            progress = progress_state("none", NOT_YET_SUMMARY, step=step)
+            progress = progress_state("none", unused, step=step)
             return progress
 
     # 最終の答えに最も近い, 最後の段の結果の画面へ案内する. つなぎの文は
-    # 最後に足す (当てにならない結果の文を先に読めるように)
+    # 最後に足す (当てにならない結果の文を先に読めるように). 方策の結果には
+    # 結論の画面が無いので, 最後の段が方策なら次の 1 手は出さない (段に
+    # 分けない問題と同じ)
     summary, found = result_step(
-        request, f"推論パッケージが {len(defaults)} 件あります。",
-        lambda meta: meta.get("bundle_id") == defaults[last]
+        request, f"推論パッケージが {len(chain['parts'])} 件あります。",
+        lambda meta: last in defaults
+        and meta.get("bundle_id") == defaults[last]
     )
     progress = progress_state("done", summary + JOIN_OUTSIDE, step=found)
 
@@ -1056,7 +1115,7 @@ def outside_progress(
 
 def default_used(
     request: Request, chosen: dict[str, Any], entries: list[dict[str, Any]],
-    project: str
+    project: str, acts: bool = False
 ) -> Optional[bool]:
     """
     段の既定の推論パッケージに, 推論の結果があるかを返す関数
@@ -1071,6 +1130,8 @@ def default_used(
         登録した推論パッケージ (登録の順)
     project: str
         段の学習のプロジェクトの場所
+    acts: bool = False
+        方策を学ぶ段か (chosen と entries は方策パッケージの登録)
 
     Returns
     ----------
@@ -1086,11 +1147,14 @@ def default_used(
     # 段の選び方は段をつなぐ画面と同じ (段の学習のプロジェクトの出力先)
     from ml_provide.chains import from_part
 
-    if has_result(request, {str(chosen.get("id"))}, set()):
-        return True
+    mine = {str(chosen.get("id"))}
     others = {str(entry.get("id")) for entry in entries
               if not entry.get("error") and from_part(entry, project)}
-    used = False if has_result(request, others, set()) else None
+    used: Optional[bool] = None
+    for ids, found in ((mine, True), (others, False)):
+        if has_result(request, set() if acts else ids, ids if acts else set()):
+            used = found
+            break
 
     return used
 
