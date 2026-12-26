@@ -14,6 +14,7 @@ import yaml
 from ml_quest.verdict import UNREADABLE, unknown
 from ml_quest.verdict_files import EVALUATIONS_DIR, read_verdict
 
+from ml_provide.class_words import CLASS_WORDS, worded_rivals
 from ml_provide.splits import find_run
 from ml_provide.store import Store
 
@@ -219,7 +220,9 @@ def result_origin(
         登録の保存場所 (省くと, 推論したときの推論パッケージの場所だけで
         たどる)
     cache: Optional[dict[str, tuple[dict[str, Any], Optional[str]]]] = None
-        実験の場所ごとの判定と識別子 (一覧で同じ実験を何度も読まないため)
+        実験の場所ごとの判定と識別子 (一覧で同じ実験を何度も読まないため.
+        元の値で答えた結果と番号で答えた結果で文が違うので, 名前を直す前の
+        判定を入れる)
 
     Returns
     ----------
@@ -227,7 +230,8 @@ def result_origin(
         判定 (ml_quest.verdict.Verdict の辞書). 元の実験をたどれない推論パッケージ
         (場所で登録した実験の外のもの, 既製のモデル, 見本など)
         は判定できない (灰). 判定は補助の情報なので, どんなエラーでも
-        「評価を読めませんでした」の灰にし, エラーは警告のログに残す
+        「評価を読めませんでした」の灰にし, エラーは警告のログに残す. 元の
+        値で答えた結果では, 比べる相手の名前の番号も元の値にする
     job: Optional[str]
         元の実験を作ったジョブの識別子. 元の実験をたどれない結果と,
         識別子の無い実験 (学習・評価の段階を通さずに動かした学習, 古い
@@ -243,8 +247,10 @@ def result_origin(
     if run is None:
         return unknown(NOT_TRACED).to_dict(), None
     key = str(run)
+    words = meta.get(CLASS_WORDS) or {}
     if cache is not None and key in cache:
-        return cache[key]
+        kept, name = cache[key]
+        return worded_rivals(kept, words), name
     try:
         verdict = read_verdict(run).to_dict()
     except Exception as error:
@@ -259,7 +265,7 @@ def result_origin(
     if cache is not None:
         cache[key] = (verdict, job)
 
-    return verdict, job
+    return worded_rivals(verdict, words), job
 
 
 def result_verdict(

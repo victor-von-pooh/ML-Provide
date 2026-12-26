@@ -6,6 +6,7 @@ import pandas as pd
 from ml_inference.decision import quantity_cost
 from ml_quest.verdict import judge_decision_row
 
+from ml_provide.class_words import label_text
 from ml_provide.metric_table import AMOUNT_METRIC, CLASS_METRIC, NAMED_AMOUNTS
 from ml_provide.rivals import (
     DEFAULT_CURRENT,
@@ -14,9 +15,6 @@ from ml_provide.rivals import (
     chosen_class,
     class_entries,
     current_values,
-)
-from ml_provide.rivals import (
-    label_text as label_text,
 )
 
 # 結論の保留の判断 (確信が低く, 予測を使わない行. accuracy には数えない)
