@@ -192,4 +192,4 @@ def test_mixed_problem_is_not_joined(
     assert [row["joinable"] for row in listed] == [False]
     response = client.get(f"/api/chains/{PROBLEM_ID}")
     assert response.status_code == 422
-    assert "表の列でないものを渡す" in response.json()["detail"]
+    assert "自分のコードでつないで" in response.json()["detail"]

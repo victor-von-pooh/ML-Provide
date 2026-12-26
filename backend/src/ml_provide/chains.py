@@ -122,8 +122,9 @@ def chain_problem(
         raise HTTPException(422, "段に分けた問題ではありません。")
     if ml_quest.passes_any(problem):
         raise HTTPException(
-            422, "段の間で表の列でないものを渡す問題なので、この画面では"
-            "段をつなげません。自分のコードでつないでください。"
+            422, "合う雛形の無い段か、ほかの段から受け取るものがある問題"
+            "なので、この画面では段をつなげません。段と段は、自分のコードで"
+            "つないでください。"
         )
     try:
         chain = ml_quest.chain_of(problem)

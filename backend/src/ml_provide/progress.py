@@ -787,9 +787,10 @@ def chain_progress(
     段の既定の推論パッケージの組で段をつないだ結果があれば done で, 次の
     1 手は最も新しい結果の画面 (段に分けない問題と同じ)
 
-    合う雛形の無い段は, 学習のコードもユーザーが用意するので待たない. その
-    段だけの問題は skip. 段の間で表の列でないものを渡す問題は, 段をつなぐ
-    画面を使えないので, 段ごとの推論で決める (outside_progress)
+    合う雛形の無い段は, 学習のコードもユーザーが用意するので, 学習と推論
+    パッケージを待たない. 全ての段がそうなら skip. 段の間で表の列でない
+    ものを渡す問題は, 段をつなぐ画面を使えないので, 段ごとの推論で決める
+    (outside_progress)
 
     Parameters
     ----------
@@ -1003,10 +1004,11 @@ def outside_progress(
         progress = progress_state("none", NOT_YET_SUMMARY, step=target)
         return progress
     summary, step = result_step(
-        request, f"推論パッケージが {len(chosen)} 件あります。{JOIN_OUTSIDE}",
+        request, f"推論パッケージが {len(chosen)} 件あります。",
         lambda meta: meta.get("bundle_id") in order
     )
-    progress = progress_state("done", summary, step=step)
+    # つなぎの文は最後に足す (当てにならない結果の文を先に読めるように)
+    progress = progress_state("done", summary + JOIN_OUTSIDE, step=step)
 
     return progress
 
