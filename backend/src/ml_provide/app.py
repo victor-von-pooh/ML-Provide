@@ -30,6 +30,7 @@ from ml_provide.progress import router as progress_router
 from ml_provide.readings import router as reading_router
 from ml_provide.reviews import router as review_router
 from ml_provide.searches import router as search_router
+from ml_provide.set_aside import router as set_aside_router
 from ml_provide.settings import get_data_dir, get_problems_dir
 from ml_provide.store import Store
 from ml_provide.treated import router as treated_router
@@ -62,7 +63,7 @@ ROUTERS = [
     router, problem_router, experiment_router, dataset_router,
     policy_router, policy_result_router, review_router, treated_router,
     price_router, demand_router, search_router, progress_router, chain_router,
-    reading_router, owned_router, measurement_router
+    reading_router, owned_router, measurement_router, set_aside_router
 ]
 
 

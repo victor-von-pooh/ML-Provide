@@ -2263,7 +2263,8 @@ def rival_points(check: dict[str, Any]) -> list[str]:
         )
     if unrestored:
         points.append(UNIT_NOTE.format(
-            names="、".join(f"「{item}」" for item in unrestored)
+            names="、".join(f"「{item}」" for item in unrestored),
+            where="渡した表"
         ))
     chosen = check.get("chosen_metric")
     if isinstance(chosen, str) and chosen:
