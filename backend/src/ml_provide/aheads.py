@@ -8,10 +8,10 @@ from ml_inference.predict import lead_step
 from ml_provide.checks import (
     CLASSIFICATION,
     UNDECIDED,
-    label_text,
     learned_rows,
     result_check,
 )
+from ml_provide.class_words import label_text
 from ml_provide.metric_table import CLASS_METRIC
 from ml_provide.rivals import current_values
 
