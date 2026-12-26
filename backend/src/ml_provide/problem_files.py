@@ -324,8 +324,10 @@ def problem_info(
     Returns
     ----------
     info: Optional[dict[str, Any]]
-        id, name, pain (課題 `issue.pain`. 無ければ None), what (決めること
-        `action.what`. 無ければ None), success (成功の基準
+        id, name, kind (課題の種類 `issue.kind`. 答えていなければ None),
+        pain (課題か, 作りたいものか, 知りたいこと `issue.pain`. 無ければ
+        None), what (決めること `action.what`. 無いか, 何かを決める課題で
+        なければ None), success (成功の基準
         `verification.success`. 無ければ None), baseline (比べる相手
         `ml.parts.0.baseline`. 無ければ None), decision (意思決定の型
         `action.decision` の type. 無ければ None), others (最良を選ぶ指標を
@@ -335,9 +337,13 @@ def problem_info(
     if not isinstance(name, str) or not name.strip():
         return None
     issue = problem.get("issue")
-    pain = issue.get("pain") if isinstance(issue, dict) else None
-    action = problem.get("action")
-    what = action.get("what") if isinstance(action, dict) else None
+    issue = issue if isinstance(issue, dict) else {}
+    # 課題の種類を後から変えると, 前の決めることの答えが残る. 今の種類で
+    # 聞かない答えは出さない
+    try:
+        what = ml_quest.active_value(problem, "action.what")
+    except SHAPE_ERRORS:
+        what = None
     # 成功の基準と比べる相手は, 結果の理由のカードで結論と並べる (今の
     # 答えのもとで要らない問いの古い答えは使わない. 段をつないだ問題の
     # 比べる相手は段ごとにあり, 結論の全体の相手ではないので出さない)
@@ -361,7 +367,8 @@ def problem_info(
     kind = decision.get("type") if isinstance(decision, dict) else None
     info = {
         "id": problem_id, "name": name.strip(),
-        "pain": text_or_none(pain), "what": text_or_none(what),
+        "kind": text_or_none(issue.get("kind")),
+        "pain": text_or_none(issue.get("pain")), "what": text_or_none(what),
         "success": text_or_none(success), "baseline": text_or_none(baseline),
         "decision": kind if isinstance(kind, str) else None,
         "others": other_metrics(problem),

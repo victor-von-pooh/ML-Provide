@@ -1842,7 +1842,8 @@ def with_terms(
     ----------
     extra: Optional[dict[str, Any]]
         problem_terms (action, unit, loss_unit, verb, negative),
-        problem_info (id, name, pain, what), conclusion_scope (結論の型) を
+        problem_info (id, name, kind, pain, what),
+        conclusion_scope (結論の型) を
         足した辞書 (読めなければ足さない)
     """
     added: dict[str, Any] = {}

@@ -1429,8 +1429,11 @@ export interface Result {
   problem_info?: {
     id: string | null
     name: string
+    /** 課題の種類 (`issue.kind` の decide, build, learn. 答えていないか前に保存した結果は null か無い) */
+    kind?: string | null
+    /** 課題. 作る課題では作りたいもの, 知る課題では知りたいこと (`issue.pain`) */
     pain: string | null
-    /** 決めること (`action.what`. 無いか前に保存した結果は null か無い) */
+    /** 決めること (`action.what`. 無いか, 何かを決める課題でないか, 前に保存した結果は null か無い) */
     what?: string | null
     /** 成功の基準 (`verification.success`. 無いか前に保存した結果は null か無い) */
     success?: string | null

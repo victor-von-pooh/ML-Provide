@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { buildSheet, escapeHtml, openSheet, type SheetInput } from './sheet'
+import { buildSheet, escapeHtml, openSheet, sheetAim, type SheetInput } from './sheet'
 
 const base: SheetInput = {
   name: '解約の予測',
@@ -24,6 +24,24 @@ describe('buildSheet', () => {
     expect(html).toContain('accuracy は 80 %。')
     expect(html).toContain('行動する件数の上限')
     expect(html).not.toContain('試した値')
+  })
+
+  it('課題の種類に合う 1 行を題の下に書き, 決めることの無い課題では決めることを書かない', () => {
+    const info = { id: null, name: '読み上げ', pain: '自分の声で読む <音声合成>', what: null }
+    const html = buildSheet({ ...base, aim: sheetAim({ ...info, kind: 'build' }) })
+    expect(html).toContain('<p>作りたいもの: 自分の声で読む &lt;音声合成&gt;</p>')
+    expect(html).not.toContain('決めること')
+    expect(sheetAim({ ...info, kind: 'learn' })).toBe('知りたいこと: 自分の声で読む <音声合成>')
+
+    // 何かを決める課題と, 種類の無い前の結果は, 決めることを書く
+    expect(sheetAim({ ...info, kind: 'decide', what: '作る量' })).toBe('決めること: 作る量')
+    expect(sheetAim({ ...info, what: '作る量' })).toBe('決めること: 作る量')
+
+    // 書く答えが無ければ行を出さない
+    expect(sheetAim({ ...info, kind: 'build', pain: null })).toBeNull()
+    expect(sheetAim(info)).toBeNull()
+    expect(sheetAim(null)).toBeNull()
+    expect(buildSheet({ ...base, aim: null })).toBe(buildSheet(base))
   })
 
   it('既製の重みのライセンスとクレジットを書き, 無ければ区域を出さない', () => {
