@@ -218,6 +218,55 @@ def test_link_and_predict(client: TestClient, tmp_path: Path) -> None:
     assert "problem" not in client.get("/api/bundles").json()[0]
 
 
+@pytest.mark.parametrize(("kind", "reading"), [
+    ("decide", "予測を見て人が決める"),
+    ("build", "予測をそのまま使う"),
+    ("learn", "予測をそのまま使う"),
+])
+def test_link_without_decision(
+    client: TestClient, tmp_path: Path, kind: str, reading: str
+) -> None:
+    """
+    意思決定しないと答えた問題と, 損得を聞かない種類の課題をつなぐと, 推論の
+    意思決定が空になり, その理由の文が課題の種類に合うことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+    kind: str
+        課題の種類
+    reading: str
+        意思決定が空の理由の文に入る, 予測の使い方
+
+    Returns
+    ----------
+    None
+    """
+    added = client.post("/api/samples").json()
+    daily = next(b for b in added if "日々の売上" in b["name"])
+    project, bundle = project_bundle(client, tmp_path, daily["path"])
+    problem = ml_quest.answer(
+        ml_quest.load_problem(project), "issue.kind", kind
+    )
+    # 作る課題と知る課題は, 前に答えた損得が残っていても使わない
+    if kind == "decide":
+        problem = ml_quest.answer(
+            problem, "action.decision", {"type": "none"}
+        )
+    else:
+        assert ml_quest.get_value(problem, "action.decision.under_cost")
+    ml_quest.save_problem(problem, project)
+    linked = client.put(
+        f"/api/bundles/{bundle['id']}/problem",
+        json={"path": str(project / "problem.yaml")},
+    ).json()["linked"]
+    assert linked["handled"] and linked["decision"] is None
+    assert linked["text"] == f"意思決定しない ({reading})"
+
+
 def test_guard_from_problem(
     client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

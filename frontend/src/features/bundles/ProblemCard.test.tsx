@@ -55,6 +55,13 @@ describe('問題のカードの結論の文', () => {
     expect(screen.getByText(text)).not.toHaveClass('text-warning-text')
   })
 
+  it('配る数の上限を聞かない課題は、推論の欄で上限を書けるので注意の色にしない', () => {
+    const text = 'この課題では、配る数の上限を問題の設定で聞きません。'
+    const state = linkedState('効果を見積もる', text, null)
+    renderCard({ ...state, linked: { ...state.linked!, unasked: true } })
+    expect(screen.getByText(text)).not.toHaveClass('text-warning-text')
+  })
+
   it('推論の結論をまだ扱わない役割は、注意の色で出す', () => {
     const text = 'この問題の役割 (生成する、正解の種類は画像) の推論の結論はまだ扱いません。'
     renderCard(linkedState('生成する、正解の種類は画像', text, null))

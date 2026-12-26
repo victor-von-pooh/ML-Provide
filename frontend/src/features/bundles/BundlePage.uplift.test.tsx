@@ -197,6 +197,58 @@ describe('効果の推論パッケージの画面', () => {
     ).toBeInTheDocument()
   })
 
+  it('配る数の上限を聞かない課題では、上限が空のまま効果だけを推論できる', async () => {
+    shown = {
+      ...coupons,
+      uses_problem: true,
+      description: {
+        ...coupons.description,
+        decision: null,
+        uplift: { ...coupons.description!.uplift, budget: null },
+      },
+    } as unknown as Bundle
+    const linked = {
+      name: 'クーポン',
+      path: '/p/problem.yaml',
+      version: 'v1',
+      created_at: '2026-01-01',
+      role: '効果を見積もる',
+      handled: false,
+      decision: null,
+      unasked: true,
+      conclusion: {},
+      horizon: null,
+      basis: null,
+      text: 'この課題では、配る数の上限を問題の設定で聞きません。',
+      issues: [],
+    }
+    bundleProblem.mockResolvedValue({
+      path: '/p/problem.yaml',
+      problem_id: null,
+      error: null,
+      hint: null,
+      hint_note: null,
+      hint_project: false,
+      linked,
+    })
+    predict.mockResolvedValue({ id: 'r1' })
+    show()
+    fireEvent.change(await screen.findByLabelText(/^効果を見積もる行の表/), {
+      target: { value: '/data/customers.csv' },
+    })
+    const budget = screen.getByLabelText(/^配る数の上限/)
+    expect(budget).toHaveValue(null)
+    expect(budget).not.toHaveAttribute('aria-invalid')
+    // 書いた値は今までどおり確かめる
+    fireEvent.change(budget, { target: { value: '0' } })
+    expect(screen.getByRole('button', { name: '推論する' })).toBeDisabled()
+    fireEvent.change(budget, { target: { value: '' } })
+    fireEvent.click(screen.getByRole('button', { name: '推論する' }))
+    await waitFor(() =>
+      expect(predict).toHaveBeenCalledWith('u1', { source: '/data/customers.csv', decision: {} }),
+    )
+  })
+
   it('効果の決め方、列、配る数の上限、学習用の行の効果、実験の評価と曲線を出し、問題の設定を読まない', async () => {
     show()
     expect(await screen.findByText(/効果の決め方と前処理のレシピ/)).toBeInTheDocument()

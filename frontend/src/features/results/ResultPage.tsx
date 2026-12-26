@@ -1614,8 +1614,10 @@ export function ResultPage() {
     !decideKind && decidable && bundleAlive && data.decision
       ? trialFields(data.decision.decision, trialRows, data.problem_terms)
       : []
-  // 問題の設定で意思決定しないと答え, この結果にも意思決定が無い
+  // 問題の設定で意思決定しないと答えたか損得を聞かない課題で, この結果にも意思決定が無い
   const noDecision = data.problem_info?.decision === 'none' && !data.decision
+  // 作る課題と知る課題には損得を聞いていないので, 「しないと答えました」とは出さない
+  const unasked = ['build', 'learn'].includes(data.problem_info?.kind ?? '')
   const noDecisionProblem = data.problem_info?.id
   // 推論のときに決める意思決定は, 推論パッケージの画面で前提を変えて推論し直す
   const premise = decideKind
@@ -1639,14 +1641,17 @@ export function ResultPage() {
         onTry: noDecision ? undefined : openDecision,
         // 問題の設定で意思決定しないと答えた問題は, 損を書くよう勧めずに答えのとおりに出す
         idle: noDecision
-          ? '問題の設定で、意思決定はしないと答えました。予測を見て人が決めます。'
+          ? unasked
+            ? 'この課題では行動を決めません。予測をそのまま使います。'
+            : '問題の設定で、意思決定はしないと答えました。予測を見て人が決めます。'
           : amount
             ? 'まだ決めていません。足りない時と余った時の損を書くと、行ごとの量を決めます。'
             : undefined,
-        // 損得で決めたいときは問題の設定で型を選び直す. 問題の設定の段階へは,
+        // 損得で決めたいときは問題の設定で型か課題の種類を選び直す. 問題の設定の段階へは,
         // 右の補足の欄の「この問題」と同じく ML-Studio の下で保存場所の問題なら移れる
         reselect: noDecision
           ? {
+              unasked,
               onOpen:
                 onStageChange !== undefined && noDecisionProblem
                   ? () => {

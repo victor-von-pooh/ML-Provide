@@ -152,6 +152,26 @@ describe('量の結果の結論、理由、前提', () => {
     expect(within(premise).queryByRole('button', { name: '問題の設定を開く' })).toBeNull()
   })
 
+  it.each(['build', 'learn'])(
+    '損得を聞かない課題 (%s) の結果は、意思決定しないと答えたとは言わずに課題の種類を案内する',
+    async (kind) => {
+      current = {
+        ...visitors,
+        brief: reliable,
+        problem_info: { id: 'p1', name: '来店数', kind, pain: null, decision: 'none' },
+      }
+      renderPage()
+      const premise = await screen.findByRole('region', { name: '何をするか' })
+      expect(premise).toHaveTextContent('この課題では行動を決めません。予測をそのまま使います。')
+      expect(premise).toHaveTextContent(
+        '損得で決めたいときは、問題の設定で課題の種類を「出力を使って何かを決める」に変えてください。',
+      )
+      expect(premise).not.toHaveTextContent('答えました')
+      expect(premise).not.toHaveTextContent('損を書くと')
+      expect(within(premise).queryByRole('button', { name: '前提を決めて試す' })).toBeNull()
+    },
+  )
+
   it('ML-Studio の下では、意思決定しないと答えた問題の設定の段階へ移れる', async () => {
     current = {
       ...visitors,

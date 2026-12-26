@@ -15,6 +15,7 @@ from ml_quest import (
     get_value,
     is_column_part,
 )
+from ml_quest.problem import skips_payoff
 from pydantic import BaseModel, Field
 
 from ml_provide.api import find_bundle, get_store
@@ -87,6 +88,38 @@ def version_of(path: Path) -> str:
     return version
 
 
+def leaves_budget(
+    problem: dict[str, Any], stages: dict[str, Any], kind: Optional[str]
+) -> bool:
+    """
+    効果の推論パッケージにつなぐ, 配る数の上限を問題の設定で聞かない課題かを
+    返す関数
+
+    作る課題と知る課題では上限を聞かないので, 判断が空でも合う問題として
+    つなぐ (上限は推論の欄で書ける)
+
+    Parameters
+    ----------
+    problem: dict[str, Any]
+        問題の設定
+    stages: dict[str, Any]
+        受け渡しの値
+    kind: Optional[str]
+        推論パッケージのデータの種類
+
+    Returns
+    ----------
+    leaves: bool
+        効果の見積もりの問題で, 上限を聞いていなければ真
+    """
+    leaves = (
+        kind == "uplift" and stages.get("uplift") is not None
+        and skips_payoff(problem)
+    )
+
+    return leaves
+
+
 def is_usable(
     path: Path, kind: Optional[str] = None,
     entry: Optional[dict[str, Any]] = None, form: Optional[str] = None
@@ -112,7 +145,8 @@ def is_usable(
     ----------
     usable: bool
         読めて, 受け渡しが通り, 推論パッケージに合う役割 (列の予測, 型の合う
-        判断, 出力の形が推論パッケージと同じ) なら True
+        判断, 上限を聞かない効果の見積もり, 出力の形が推論パッケージと同じ)
+        なら True
     """
     # 読めないファイルと, 推論パッケージに合わない役割は使わない
     try:
@@ -126,7 +160,7 @@ def is_usable(
         if kind in DECISION_KINDS:
             usable = (inference.get("decision") or {}).get("type") == (
                 DECISION_KINDS[kind]
-            )
+            ) or leaves_budget(problem, stages, kind)
         elif form is not None:
             usable = problem_form(stages) == form
         else:
@@ -626,7 +660,8 @@ def decision_view(
     ----------
     view: dict[str, Any]
         handled (常に偽), decision (型の合う問題の設定の判断. 無ければ
-        None), conclusion (推論パッケージの既定値のまま), basis, text, issues
+        None), unasked (配る数の上限を聞かない課題か), conclusion (推論
+        パッケージの既定値のまま), basis, text, issues
     """
     # 型の合わない判断 (役割が違う, 判断を答えていない) は使わない
     decision = stages["inference"].get("decision")
@@ -635,17 +670,23 @@ def decision_view(
     if not isinstance(decision, dict) or (
         decision.get("type") != DECISION_KINDS[kind]
     ):
+        unasked = leaves_budget(problem, stages, kind)
         view = {
-            "handled": False, "decision": None, "conclusion": conclusion,
-            "basis": None, "issues": [],
+            "handled": False, "decision": None, "unasked": unasked,
+            "conclusion": conclusion, "basis": None, "issues": [],
             "text": (
+                "この課題では、配る数の上限を問題の設定で聞きません。推論の欄に"
+                "上限を書くと、効果の高い順にその数まで、配る相手を選びます。"
+                "空のままなら、効果の見積もりだけを出します。"
+            ) if unasked else (
                 "この問題にはこの推論パッケージに合う判断が無いので、使いません。"
                 "推論の欄の既定は推論パッケージの既定値のままです。"
             ),
         }
         return view
     view = {
-        "handled": False, "decision": decision, "conclusion": conclusion,
+        "handled": False, "decision": decision, "unasked": False,
+        "conclusion": conclusion,
         "basis": active_value(problem, "action.basis"),
         "text": decision_text(decision),
         "issues": [],
@@ -708,6 +749,7 @@ def linked_view(
         (推論の結論を扱う役割か), output (列でない出力の推論パッケージの
         出力の形の名前. 他は None), decision, conclusion, horizon,
         basis (損得の根拠), text (意思決定の文), issues (推論パッケージとの食い違い),
+        unasked (判断だけを読む推論パッケージで, 配る数の上限を聞かない課題か),
         guard_note (列の予測でない役割で, ガードレール指標を推論の段階で
         数えないことの文. 無ければ None)
 
@@ -774,9 +816,12 @@ def linked_view(
     elif decision:
         text = decision_text(decision)
     else:
-        text = (
-            f"{ml_quest.DECISION_TYPE_NAMES['none']} (予測を見て人が決める)"
+        # 作る課題と知る課題は損得を聞かないので, 人が決めるとは書かない
+        reading = (
+            "予測をそのまま使う" if skips_payoff(problem)
+            else "予測を見て人が決める"
         )
+        text = f"{ml_quest.DECISION_TYPE_NAMES['none']} ({reading})"
     view = {
         **head, "handled": handled,
         "decision": decision, "conclusion": conclusion,
