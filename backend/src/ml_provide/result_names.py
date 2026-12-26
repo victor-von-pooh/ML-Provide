@@ -1006,13 +1006,19 @@ def changes_between(
             title, old.get("trained"), part.get("trained")
         )
         trained.extend(learned)
-        found = column_changes(
-            title, known_columns(old), known_columns(part)
-        )
+        same = old.get("bundle_id") == part.get("bundle_id")
+        before_columns = known_columns(old)
+        if same and before_columns is not None:
+            # 前のバージョンは, 推論に使わない正解の列も使った列に数えて残した
+            kept = known_columns(part) or []
+            answers = target_of(part.get("trained")) or []
+            before_columns = [
+                name for name in before_columns
+                if name in kept or name not in answers
+            ]
+        found = column_changes(title, before_columns, known_columns(part))
         columns.extend(found)
-        if not learned and not found and (
-            old.get("bundle_id") != part.get("bundle_id")
-        ):
+        if not learned and not found and not same:
             bundles.append(
                 f"{title}の推論パッケージを {part.get('bundle')} にした"
             )

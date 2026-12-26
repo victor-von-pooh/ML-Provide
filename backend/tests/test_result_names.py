@@ -142,6 +142,32 @@ def test_changes_between() -> None:
     assert changes_between(costly, cheap) == ["見逃しの損を 5 から 2 にした"]
 
 
+def test_unused_answer_is_not_a_change() -> None:
+    """
+    前のバージョンが使った列に数えて残した正解の列を, 同じ推論パッケージの
+    新しい結果との違いに数えないことを確かめる関数
+
+    Returns
+    ----------
+    None
+    """
+    before = chained("p", "1", ["c", "rain", "label"])
+    after = chained("p", "2", ["c", "rain"])
+    after["chain"]["parts"][1]["trained"] = {  # type: ignore[index]
+        "target": ["label"]
+    }
+    assert changes_between(before, after) == []
+    # 正解でない列と, 作り直した推論パッケージの列は今までどおり言う
+    after["chain"]["parts"][1]["columns"] = ["c"]  # type: ignore[index]
+    assert changes_between(before, after) == [
+        "2 段目「傘」から rain の列を外した"
+    ]
+    after["chain"]["parts"][1]["bundle_id"] = "b2"  # type: ignore[index]
+    assert changes_between(before, after) == [
+        "2 段目「傘」から rain、label の列を外した"
+    ]
+
+
 def test_stage_changes() -> None:
     """
     足した段と外した段を, 段ごとの使った列の前に言うことを確かめる関数
