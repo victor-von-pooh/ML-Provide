@@ -31,6 +31,7 @@ from ml_provide.metric_table import (
     spaced_name,
 )
 from ml_provide.part_names import part_title
+from ml_provide.rivals import UNIT_NOTE
 from ml_provide.terms import PARTICLES as TERMS_PARTICLES
 from ml_provide.verdict_names import REASON_HEADINGS, REASON_HEADS
 
@@ -56,6 +57,13 @@ UNCOUNTED_REASON = (
 )
 UNCOUNTED_NEXT = (
     "学習・評価の段階で実験の判定が出ているかを確かめてください。"
+)
+
+# 元の単位に戻せずに外した相手がある結果で, 残った相手に負けてはおらず, 学習の
+# ときの判定も無いときの理由 (灰. 外した相手の方が手強いことがあるため)
+UNRESTORED_REASON = (
+    "学習のときの判定がありません。比べる相手の一部は元の単位に戻せず比べていな"
+    "いので、この表だけでは判定しません。"
 )
 
 # 元の実験の判定を結論にしたとき, 推論した表の判定の文の代わりに, 推論
@@ -2239,10 +2247,11 @@ def rival_points(check: dict[str, Any]) -> list[str]:
         str(item) for item in check.get("rival_names") or []
         if isinstance(item, str) and item
     ]
-    uncounted = [
-        str(item) for item in check.get("uncounted") or []
-        if isinstance(item, str) and item
-    ]
+    uncounted, unrestored = (
+        [str(item) for item in check.get(key) or []
+         if isinstance(item, str) and item]
+        for key in ("uncounted", "unrestored")
+    )
     if uncounted:
         # 学習・評価の相手の一部しか数え直せないときは, 同じ相手とは言わず,
         # 数え直せなかった相手と数え直せた相手を分けて書く (相手の数は
@@ -2252,6 +2261,10 @@ def rival_points(check: dict[str, Any]) -> list[str]:
             f"学習・評価の判定の相手のうち、{missing}は渡した表で数え直せ"
             "ないので比べていません。"
         )
+    if unrestored:
+        points.append(UNIT_NOTE.format(
+            names="、".join(f"「{item}」" for item in unrestored)
+        ))
     chosen = check.get("chosen_metric")
     if isinstance(chosen, str) and chosen:
         # 指標が違えば学習・評価の段階とは相手も違うので, 同じ相手とは言わない
@@ -2265,6 +2278,12 @@ def rival_points(check: dict[str, Any]) -> list[str]:
             f"最も手強いのは「{name}」です。"
             if len(names) > 1 else
             f"{head}{accuracy}で「{name}」と比べました。"
+        )
+    elif unrestored:
+        listed = "、".join(f"「{item}」" for item in names)
+        points.append(
+            f"比べた相手 ({listed}) のうち、最も手強いのは「{name}」です。"
+            if len(names) > 1 else f"比べた相手は「{name}」だけです。"
         )
     elif uncounted:
         if len(names) > 1:
@@ -4075,13 +4094,17 @@ def judged_brief(
         return changed_brief(brief)
     # 学習・評価の相手の一部を数え直せなかった確認は, 最も手強い相手と
     # 比べていないので結論を決めない (学習のときの判定を結論にし, 確認の
-    # 数は参考にする)
-    uncounted = mapping(meta.get("check")).get("uncounted")
-    # 元の実験の判定が無ければ, 正解か実際の値と比べた判定のまま (数え
-    # 直せない相手があれば, 学習のときの判定が無いので灰)
+    # 数は参考にする). 元の単位に戻せずに外した相手があるときは, 残った相手に
+    # 負けたら結論を下げる
+    check = mapping(meta.get("check"))
+    uncounted = check.get("uncounted")
+    # 元の実験の判定が無ければ, 正解か実際の値と比べた判定のまま (比べて
+    # いない相手があれば, 学習のときの判定が無いので灰)
     if level not in ("good", "unclear", "bad"):
         if uncounted:
-            return uncounted_brief(brief, reference)
+            return uncounted_brief(brief, reference, UNCOUNTED_REASON)
+        if check.get("unrestored") and own != "bad":
+            return uncounted_brief(brief, reference, UNRESTORED_REASON)
         return with_measures({**brief, "level": own}, verdict, "other")
     # 推論した表か答え合わせで明らかに下回れば, 結論を下げる
     if own == "bad" and not uncounted:
@@ -4105,10 +4128,10 @@ def judged_brief(
 
 
 def uncounted_brief(
-    brief: dict[str, Any], reference: Any
+    brief: dict[str, Any], reference: Any, reason: str
 ) -> dict[str, Any]:
     """
-    学習・評価の相手の一部を渡した表で数え直せず, 元の実験の判定も無い
+    学習・評価の相手の一部と渡した表で比べておらず, 元の実験の判定も無い
     結果の要約 (灰) を返す関数
 
     Parameters
@@ -4118,6 +4141,8 @@ def uncounted_brief(
     reference: Any
         要約の reference_points (判定の文を外し, 数と参考であることの文に
         した箇条. 無ければ要約の箇条のまま)
+    reason: str
+        理由の文 (UNCOUNTED_REASON か UNRESTORED_REASON)
 
     Returns
     ----------
@@ -4135,7 +4160,7 @@ def uncounted_brief(
     found = {
         **{key: value for key, value in brief.items() if key != "title"},
         "verdict": "unknown", "level": "unknown",
-        "reason": UNCOUNTED_REASON,
+        "reason": reason,
         "next": UNCOUNTED_NEXT,
         "points": points,
     }

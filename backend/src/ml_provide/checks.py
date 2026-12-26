@@ -527,7 +527,7 @@ def result_check(
     current: Optional[pd.Series] = None, build_current: bool = True
 ) -> Optional[dict[str, Any]]:
     """
-    予測を正解の列と比べて, 当てになるかの確認の値を数え, 数え直せない
+    予測を正解の列と比べて, 当てになるかの確認の値を数え, 比べていない
     相手の名前を添える関数
 
     引数は counted_check と同じ
@@ -537,14 +537,24 @@ def result_check(
     check: Optional[dict[str, Any]]
         counted_check の中身. 評価の表に渡した表で数え直せない相手が
         あれば, その名前の並び uncounted も持つ (結論は学習のときの判定に
-        し, この確認は参考の数にするため)
+        し, この確認は参考の数にするため). 元の単位に戻せずに外した相手が
+        あれば, その名前の並び unrestored も持つ (外したことを知らせ, 残った
+        相手に負けたら結論を下げるため)
     """
     check = counted_check(
         frame, target, task, decision, rivals, current, build_current
     )
-    uncounted = rivals.get("uncounted") if isinstance(rivals, dict) else None
-    if check is not None and isinstance(uncounted, list) and uncounted:
-        check["uncounted"] = [str(name) for name in uncounted]
+    if check is None or not isinstance(rivals, dict):
+        return check
+    # 損で比べる相手は学習用の分位点と今のやり方だけなので, 元の単位に戻せ
+    # ない平均値はもともと相手でない
+    keys = ("uncounted",) if check["metric"] == "loss" else (
+        "uncounted", "unrestored"
+    )
+    for key in keys:
+        names = rivals.get(key)
+        if isinstance(names, list) and names:
+            check[key] = [str(name) for name in names]
 
     return check
 

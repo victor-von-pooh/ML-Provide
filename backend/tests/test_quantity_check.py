@@ -196,6 +196,18 @@ def test_quantity_check_counts_losses() -> None:
     assert row["diff_mean"] == pytest.approx(float(diff.mean()))
     assert row["better"] == "lower" and row["where"] == "渡した表の"
 
+    # 損で比べる相手に平均値はもともと無いので, 元の単位に戻せずに外したとは
+    # 言わない (MAE で比べるときは言う)
+    lost = {**rivals_of(), "answers": [],
+            "unrestored": ["常に平均値 (1.7) を返すモデル"]}
+    found = result_check(frame_of(level), "demand", "regression", QUANTITY,
+                         lost)
+    assert found == check
+    lost["answers"] = [{"name": "常に中央値 (5) を返すモデル", "answer": 5.0}]
+    found = result_check(frame_of(level), "demand", "regression", None, lost)
+    assert found is not None and found["metric"] == "mae"
+    assert found["unrestored"] == lost["unrestored"]
+
     # 目指す点の水準が違う (決め直した損得) か, 相手が無ければ MAE で比べる
     for rivals in (rivals_of(50), {**rivals_of(), "quantile": None}):
         other = result_check(frame_of(level), "demand", "regression",

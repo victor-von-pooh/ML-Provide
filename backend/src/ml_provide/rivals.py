@@ -62,6 +62,13 @@ CLASS_NAME = re.compile(r"常に「(?P<answer>.+)」を返すモデル")
 # 等しさは対数にしても変わらない. 平均は, 戻しても元の値の平均にならない
 CURVE_LABELS = frozenset({"中央値", "最頻値"})
 
+# 元の単位に戻せずに外した相手を知らせる文. 外した相手の方が手強いことがある
+# ので, 黙って外さない
+UNIT_NOTE = (
+    "目的の値を対数などに変えて学習しているので、{names}は元の単位に戻せず、比べて"
+    "いません。"
+)
+
 # 量を決める型の損の差の表で, 学習用の分位点を常に答える相手の名前 (ML-Quest
 # の学習のスクリプトが書く名前. 答える値は有効数字 4 桁. 丸めない値は行の
 # trivial_answer)
@@ -891,11 +898,11 @@ def rival_spec(
         answers (学習用のデータから作った, 常に同じ値を返すモデルの name
         と answer), current (今のやり方の決まり. 無ければ None),
         current_name (今のやり方の名前), uncounted (評価の表の相手のうち,
-        渡した表で数え直せない相手の名前. uncounted_names と unrestored),
-        unrestored (目的の値を変えて学習したので, 元の単位に戻せずに外した
-        相手の名前), named (問題の設定で答えた比べる相手の名前. 学習で
-        今のやり方と比べなかったことの評価の名前が先.
-        無ければ None), question (今のやり方を書く問いの題. 評価があれば
+        渡した表で数え直せない相手の名前. uncounted_names), unrestored (目的の
+        値を変えて学習したので, 元の単位に戻せずに外した相手の名前. 残った
+        相手に負けたら結論を下げるので, uncounted には入れない), named (問題
+        の設定で答えた比べる相手の名前. 学習で今のやり方と比べなかったことの
+        評価の名前が先. 無ければ None), question (今のやり方を書く問いの題. 評価があれば
         その問い. 今のやり方を答えた問題, 問いが出ない問題と, 問題が
         無ければ None), broken (評価の表の形が崩れているか), quantile
         (量を決める型の損の差の表の, 学習用の分位点を常に答える相手.
@@ -962,9 +969,7 @@ def rival_spec(
     )
     spec = {
         "answers": answers, "current": rule,
-        "uncounted": [
-            *uncounted_names(table, target, rule is not None), *unrestored
-        ],
+        "uncounted": uncounted_names(table, target, rule is not None),
         "unrestored": unrestored,
         "current_name": (
             CURRENT_NAME.format(name=named) if named else DEFAULT_CURRENT

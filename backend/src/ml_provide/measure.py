@@ -32,6 +32,7 @@ from ml_provide.problem_files import linked_problem
 from ml_provide.reasons import UNREADABLE_FILE
 from ml_provide.rivals import (
     POSITIVE_KEY,
+    UNIT_NOTE,
     class_current,
     has_current,
     label_text,
@@ -153,10 +154,6 @@ SPLIT_NOTE = (
 PART_NOTE = (
     "モデルが測れた {total} {unit}のうち {count} {unit}は、答えを作れなかった"
     "ので比べていません。"
-)
-UNIT_NOTE = (
-    "学習のときに比べた{names}は、目的の値を対数などに変えて学習していて、元の"
-    "単位に戻せないので比べていません。"
 )
 UNCHECKED_OTHER = (
     "比べる相手が学習に使った件を確かめられないので、差が相手に有利に出ている"
@@ -1280,7 +1277,6 @@ def notes_of(content: dict[str, Any], set_aside: bool) -> list[str]:
             total=len(content["items"]) + failed, count=failed,
             unit=content["unit"]
         ))
-    # 外した相手の方が手強いことがあるので, 黙って良い答えを出さない
     if subject.get("unrestored"):
         notes.append(UNIT_NOTE.format(
             names="、".join(f"「{name}」" for name in subject["unrestored"])

@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any, Optional
 
 import ml_inference
+import ml_quest
 import numpy as np
 import pandas as pd
 import pytest
@@ -40,7 +41,7 @@ from verdict_helpers import write_evaluation
 from ml_provide import measure as measure_module
 from ml_provide import measurements as measurements_module
 from ml_provide.measure import aligned
-from ml_provide.rivals import rival_spec
+from ml_provide.rivals import UNIT_NOTE, rival_spec
 from ml_provide.store import Store
 
 
@@ -608,7 +609,7 @@ def test_logged_target_keeps_unit(
     assert error_of(centers["中央値"], rows["y"]) > value * 1.5
     assert len(view["simple"]["candidates"]) == 1
     lost = f"常に平均値 ({centers['平均値']:.4g}) を返すモデル"
-    assert simple["notes"] == [measure_module.UNIT_NOTE.format(
+    assert simple["notes"] == [UNIT_NOTE.format(
         names=f"「{lost}」"
     )]
     assert view["measurement"]["notes"] == []
@@ -619,7 +620,8 @@ def test_logged_target_keeps_unit(
     check = response.json()["check"]
     assert check["baseline_name"] == simple["subject"]["name"]
     assert check["baseline"] == pytest.approx(value, rel=1e-3)
-    assert check["uncounted"] == [lost]
+    assert check["unrestored"] == [lost]
+    assert "uncounted" not in check
 
     # 損で比べる相手 (学習用の分位点を常に答える) も元の単位
     write_evaluation(tmp_path / "対数" / "run", "decision_test", [{
@@ -644,6 +646,107 @@ def test_logged_target_keeps_unit(
         "candidates": [],
     }
     assert view["answer"]["level"] == "unknown"
+
+
+@pytest.mark.parametrize("turned", [True, False])
+def test_logged_model_is_judged_by_rest(
+    client: TestClient, tmp_path: Path, turned: bool  # noqa: F811
+) -> None:
+    """
+    目的の値を対数にして学習したモデルが, 渡した表で残った相手に大きく負けたら,
+    学習のときの評価が良くても「当てにならない」と結論を出し, 勝てば学習の
+    ときの判定のままにすることを確かめる関数
+
+    平均値を比べる相手から外したことは, 数え直せないからでなく, 元の単位に
+    戻せないからだと知らせる
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+    turned: bool
+        渡した表で x と y の関係が逆になったか
+
+    Returns
+    ----------
+    None
+    """
+    random = np.random.default_rng(0)
+    count = 200
+    train = pd.DataFrame({
+        "x": random.uniform(1, 4, count).round(4),
+        "day": pd.date_range("2025-01-01", periods=count).strftime("%Y-%m-%d"),
+    })
+    train["y"] = np.expm1(train["x"] + random.normal(0, 0.2, count)).round(3)
+    train["now"] = (
+        train["y"] * np.exp(random.normal(0, 0.5, count))
+    ).round(3)
+    # 学習のときの評価では, 60 行のうち 55 行で勝っている
+    logged = np.log1p(train["y"])
+    table = [
+        {**row, "rows": 60, "better_rows": 55, "worse_rows": 5}
+        for row in constant_table({"平均値": logged.mean(),
+                                   "中央値": logged.median()})
+    ]
+    rows = pd.DataFrame({
+        "x": random.uniform(1, 4, 100).round(4),
+        "day": pd.date_range("2026-01-01", periods=100).strftime("%Y-%m-%d"),
+    })
+    noise = random.normal(0, 0.2, 100)
+    rows["y"] = np.expm1(
+        (5 - rows["x"] if turned else rows["x"]) + noise
+    ).round(3)
+    rows["now"] = (rows["y"] * np.exp(
+        random.normal(0, 0.2 if turned else 0.9, 100)
+    )).round(3)
+    csv = tmp_path / "rows.csv"
+    rows.to_csv(csv, index=False)
+    problem = example_problem("総菜を作る量")
+    part = problem["ml"]["parts"][0]
+    part["target"]["column"] = "y"
+    part["time_column"] = "day"
+    part.pop("series_by")
+    problem["information"] = {
+        "columns": ["x", "day", "now", "y"], "known": ["x"], "unknown": [],
+    }
+    problem = ml_quest.answer(problem, "action.current",
+                              {"type": "column", "column": "now"})
+    save(tmp_path, PROBLEM, {**problem, "created_at": CREATED})
+    steps = [{"op": "drop_columns", "columns": ["now", "day"]},
+             {"op": "log", "columns": ["y"]}]
+    bundle = add_model(
+        client, tmp_path, "対数", train,
+        {"target": "y", "task": "regression", "steps": steps}, [[1.0]], [0.0],
+        table, PROBLEM
+    )
+    response = client.post(f"/api/bundles/{bundle}/predict",
+                           json={"source": str(csv)})
+    assert response.status_code == 201, response.text
+    check, brief = (response.json()[key] for key in ("check", "brief"))
+    center = f"常に中央値 ({train['y'].median():.4g}) を返すモデル"
+    lost = table[0]["trivial_name"]
+    model = error_of(np.expm1(rows["x"]), rows["y"])
+    assert check["value"] == pytest.approx(model, rel=1e-3)
+    assert check["unrestored"] == [lost]
+    assert center in check["rival_names"] and len(check["rival_names"]) == 2
+    if turned:
+        # モデル 21.48, いつも中央値 11.15, 今のやり方 1.98
+        best = error_of(rows["now"], rows["y"])
+        rest = error_of(train["y"].median(), rows["y"])
+        assert [round(value, 2) for value in (model, rest, best)] == [
+            21.48, 11.15, 1.98
+        ]
+        assert check["baseline"] == pytest.approx(best, rel=1e-3)
+        assert (brief["level"], brief["verdict"]) == ("bad", "unreliable")
+    else:
+        assert (brief["level"], brief["verdict"]) == ("good", "reliable")
+        assert brief["basis"] == "experiment"
+    assert UNIT_NOTE.format(names=f"「{lost}」") in brief["points"]
+    joined = "".join(brief["points"])
+    assert "数え直せ" not in joined
+    assert "学習・評価の判定と同じ相手" not in joined
 
 
 @pytest.mark.parametrize("step", ["standardize", "minmax"])
