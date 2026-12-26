@@ -3,6 +3,7 @@
 """
 import logging
 import shutil
+from functools import partial
 from pathlib import Path
 from typing import Any, Optional
 
@@ -40,6 +41,12 @@ from ml_provide.api import (
 )
 from ml_provide.bundle_kinds import column_bundle, readable_bundle
 from ml_provide.cache import open_bundle, remember_warnings
+from ml_provide.class_words import (
+    answered,
+    linked_values,
+    spoken,
+    worded,
+)
 from ml_provide.experiments import origin_ids
 from ml_provide.licenses import bundle_licenses
 from ml_provide.part_names import part_title
@@ -585,7 +592,7 @@ def part_bundles(
                 f"{title}の推論パッケージ {bundle_id} が見つかりません。"
             )
         try:
-            bundle = open_bundle(str(entry["path"]))
+            bundle = worded(open_bundle(str(entry["path"])))
         except Exception as error:
             raise mark_user_code(HTTPException(
                 400, f"{title}の推論パッケージを読めません: {inner(error)}。"
@@ -662,7 +669,8 @@ def check_links(
 
 def part_input(
     frame: pd.DataFrame, link: dict[str, Any],
-    done: dict[str, tuple[ml_inference.Bundle, pd.DataFrame]]
+    done: dict[str, tuple[ml_inference.Bundle, pd.DataFrame]],
+    after: ml_inference.Bundle
 ) -> pd.DataFrame:
     """
     段に渡す表を作る関数 (つなぎの列を前の段の予測で置き換える)
@@ -675,6 +683,8 @@ def part_input(
         段のつなぎ (chain_of の parts の 1 つ)
     done: dict[str, tuple[ml_inference.Bundle, pd.DataFrame]]
         推論した段の名前から, 推論パッケージと予測の表
+    after: ml_inference.Bundle
+        この段の推論パッケージ
 
     Returns
     ----------
@@ -686,8 +696,10 @@ def part_input(
     for item in link["inputs"]:
         bundle, predicted = done[item["part"]]
         column = output_column(bundle, item["output"])
-        # (前の段が分類なら文字のクラスのまま)
-        table[item["column"]] = predicted[str(column)].to_numpy()
+        # (前の段が分類なら, この段が学習した書き方の文字のクラス)
+        table[item["column"]] = linked_values(
+            bundle, after, predicted[str(column)], str(item["column"])
+        ).to_numpy()
 
     return table
 
@@ -814,6 +826,36 @@ def final_rules(
     return rules
 
 
+def infer_part(
+    bundle: ml_inference.Bundle, table: pd.DataFrame,
+    rules: Optional[dict[str, Any]]
+) -> dict[str, Any]:
+    """
+    1 つの段を推論する関数
+
+    Parameters
+    ----------
+    bundle: ml_inference.Bundle
+        段の推論パッケージ
+    table: pd.DataFrame
+        段に渡す表
+    rules: Optional[dict[str, Any]]
+        最後の段の結論の決め方 (途中の段は None)
+
+    Returns
+    ----------
+    result: dict[str, Any]
+        ML-Inference の infer の結果
+    """
+    # 途中の段と意思決定しない問題は空の辞書 (省くと推論パッケージの既定値.
+    # 意思決定は保存した後に決める)
+    result: dict[str, Any] = ml_inference.infer(
+        bundle, table, rules=spoken(bundle, rules), decision={}
+    )
+
+    return result
+
+
 @router.post("/chains/{problem_id}/predict", status_code=201)
 def predict_chain(
     request: Request, problem_id: str, body: ChainPredict
@@ -909,14 +951,11 @@ def predict_chain(
         for position, (link, (entry, bundle), frame) in enumerate(zip(
             chain["parts"], bundles, frames, strict=True
         )):
-            table = part_input(frame, link, done)
+            table = part_input(frame, link, done, bundle)
+            wanted = rules if link["final"] else None
             try:
-                result = ml_inference.infer(
-                    bundle, table,
-                    rules=rules if link["final"] else None,
-                    # 途中の段と意思決定しない問題は空の辞書 (省くと推論パッケージの
-                    # 既定値. 意思決定は保存した後に決める)
-                    decision={},
+                bundle, result, unread = answered(
+                    bundle, partial(infer_part, table=table, rules=wanted)
                 )
             except Exception as error:
                 failed = user_code_error(error)
@@ -934,6 +973,7 @@ def predict_chain(
                 [*keys, *(item["column"] for item in link["inputs"])]
             )
             remember_warnings(str(entry["path"]), bundle)
+            bundles[position] = (entry, bundle)
             done[link["id"]] = (bundle, result["frame"])
             results.append(result)
         warned = list(bundles[-1][1].cache.get("pretrained_warnings") or [])
@@ -963,6 +1003,7 @@ def predict_chain(
             # 結論の型は問題の全体で決める (段のコピーでなく)
             "conclusion_scope": conclusion_scope(problem),
         },
+        unread=unread,
     )
     # 途中の段の表と, 前の段で予測できなかった行を除いた意思決定 (失敗した
     # 結果は, 半端なまま残さずに削除)
@@ -981,7 +1022,8 @@ def predict_chain(
                 with RESULT_LOCK:
                     decide_into(
                         place, read_meta(place), bundles[-1][1],
-                        chain["decision"], get_store(request),
+                        spoken(bundles[-1][1], chain["decision"]),
+                        get_store(request),
                     )
         except Exception as error:
             shutil.rmtree(place, ignore_errors=True)

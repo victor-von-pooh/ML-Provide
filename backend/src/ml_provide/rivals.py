@@ -16,7 +16,6 @@ import ml_inference
 import ml_quest
 import numpy as np
 import pandas as pd
-from ml_inference.class_labels import class_names
 from ml_inference.predict import inverse_column
 from ml_quest.problem import applies
 from ml_quest.questions import BY_ID
@@ -35,6 +34,12 @@ from ml_quest.verdict_files import (
     verdict_file_paths,
 )
 
+from ml_provide.class_words import (
+    WordedBundle,
+    label_text,
+    positive_class,
+    worded_rivals,
+)
 from ml_provide.metric_table import (
     AMOUNT_METRIC,
     CLASS_METRIC,
@@ -46,9 +51,6 @@ from ml_provide.result_verdicts import traced_run
 from ml_provide.store import Store
 
 LOGGER = logging.getLogger(__name__)
-
-# 整数の値を小数で書いた文字 (文字で読んだ表の 1.0 など)
-WHOLE_TEXT = re.compile(r"-?[0-9]+\.0+")
 
 # 学習用の値を常に返すモデルの名前 (ML-Quest の学習のスクリプトが評価の
 # 表に書く名前. 量は返す値を有効数字 4 桁で, 分類はクラスを「」で囲む)
@@ -113,32 +115,6 @@ CURRENT_QUESTION = "action.current"
 # スクリプトの acted と同じ)
 ACTED_YES = ("yes", "y", "true", "1", "はい", "済")
 ACTED_NO = ("no", "n", "false", "0", "いいえ", "未")
-
-
-def label_text(value: Any) -> str:
-    """
-    分類の正解と予測を比べるための文字を返す関数
-
-    Parameters
-    ----------
-    value: Any
-        正解か予測の値 (1, 1.0, "1", "1.0" を同じにする)
-
-    Returns
-    ----------
-    text: str
-        比べる文字
-    """
-    # 文字で読んだ表の "1.0" も, 数で読んだ表の 1.0 と同じ文字にする
-    # (読み方で答え合わせの結果が変わらないように)
-    if isinstance(value, float) and value.is_integer():
-        value = int(value)
-    elif isinstance(value, str):
-        text = value.strip()
-        if WHOLE_TEXT.fullmatch(text):
-            value = int(text.split(".")[0])
-
-    return str(value)
 
 
 def trivial_rows(run: Path) -> Optional[list[dict[str, Any]]]:
@@ -716,67 +692,6 @@ def current_rule(
     return rule
 
 
-def written_names(bundle: ml_inference.Bundle) -> dict[str, str]:
-    """
-    推論パッケージのクラスから, データに書いてある名前への対応を返す関数
-
-    学習の結果の評価の表と今のやり方の決まりは, 推論パッケージのクラスで
-    書かれている. クラスを番号に変えて学習していれば, データに書いてある
-    名前に戻さないと正解と合わない
-
-    Parameters
-    ----------
-    bundle: ml_inference.Bundle
-        推論パッケージ
-
-    Returns
-    ----------
-    names: dict[str, str]
-        比べる文字にしたクラスから名前 (分類でなければ空)
-    """
-    names = dict(zip(
-        (label_text(value) for value in bundle.classes), class_names(bundle),
-        strict=True
-    )) if bundle.form == "class" else {}
-
-    return names
-
-
-def positive_class(
-    bundle: ml_inference.Bundle, value: Any
-) -> Optional[str]:
-    """
-    問題に書いた当たりのクラスが, 推論パッケージのどのクラスかを返す関数
-
-    問題には, 目的の列に書いてある値で答える (ML-Quest が候補に出すのも,
-    データに無いと知らせるのもその値). 1 と 2 を番号の 0 と 1 に変えて学習
-    したなら, 「1」は番号の 1 でなく値の 1 を指す. 値に無いときだけ, 番号と
-    して読む (ML-Quest の学習のスクリプトは番号と比べるので, 番号で答え直し
-    ている問題もあるため)
-
-    Parameters
-    ----------
-    bundle: ml_inference.Bundle
-        推論パッケージ
-    value: Any
-        問題に書いた当たりのクラス (答えていなければ None)
-
-    Returns
-    ----------
-    label: Optional[str]
-        推論パッケージのクラス (比べる文字. 当たるクラスが無ければ None)
-    """
-    if value in (None, ""):
-        return None
-    text = label_text(value)
-    written = written_names(bundle)
-    found = next((label for label, name in written.items()
-                  if label_text(name) == text),
-                 text if text in written else None)
-
-    return found
-
-
 def class_rule(
     problem: dict[str, Any], bundle: ml_inference.Bundle,
     current: dict[str, Any]
@@ -940,6 +855,14 @@ def rival_spec(
                 quantile = quantile_answer(run)
             if bundle.task == "classification":
                 chosen = chosen_metric(rows, target)
+            # 評価の表のクラスは番号なので, 予測と同じ元の値にする
+            if isinstance(bundle, WordedBundle):
+                answers = [
+                    {"name": worded_rivals(item["name"], bundle.words),
+                     "answer": bundle.words.get(
+                         label_text(item["answer"]), item["answer"]
+                     )} for item in answers
+                ]
     except Exception as error:
         LOGGER.warning("比べる相手の表を読めません", exc_info=error)
     if not answers and amount and not broken:

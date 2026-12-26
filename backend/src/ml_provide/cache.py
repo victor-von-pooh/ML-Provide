@@ -14,6 +14,7 @@ from typing import Any, Optional
 import ml_inference
 
 from ml_provide.bundle_kinds import readable_bundle
+from ml_provide.class_words import worded
 from ml_provide.licenses import named_licenses
 
 # 組み立てたモデルをキャッシュする推論パッケージの数を変える環境変数
@@ -269,7 +270,8 @@ def describe(path: str) -> tuple[dict[str, Any], bool]:
     description: dict[str, Any]
         ML-Inference の describe_bundle に, 画面で読み方を決められるか
         (readable) を足したもの (学習済みの重みの警告は, モデルを手放した
-        後もキャッシュしたものを出す)
+        後もキャッシュしたものを出す). クラスと当たりのクラスは, 番号に
+        変えて学習していてもデータに書いてある値
     loaded: bool
         組み立てたモデルを今キャッシュしているか
     """
@@ -278,7 +280,7 @@ def describe(path: str) -> tuple[dict[str, Any], bool]:
     loaded = False
     if bundle is not None:
         remember_warnings(path, bundle)
-        description = {**ml_inference.describe_bundle(bundle),
+        description = {**ml_inference.describe_bundle(worded(bundle)),
                        "readable": readable_bundle(bundle)}
         loaded = "model" in bundle.cache
     else:
@@ -354,7 +356,7 @@ def cached_description(path: str) -> dict[str, Any]:
         return description
     bundle = ml_inference.load_bundle(path)
     # 画面で読み方を決められるか (推論パッケージ 1 つの画面の欄を出すか)
-    description = {**ml_inference.describe_bundle(bundle),
+    description = {**ml_inference.describe_bundle(worded(bundle)),
                    "readable": readable_bundle(bundle)}
     stamp = bundle_stamp(path, weights_of(bundle))
     with LOCK:

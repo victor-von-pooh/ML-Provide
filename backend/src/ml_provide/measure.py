@@ -37,6 +37,7 @@ from ml_quest.measurement import MEASUREMENT_VERSION, require_same
 from ml_quest.theme import EVALUATION_UNVERSIONED, has_evaluation_shape
 
 from ml_provide.cache import open_bundle, weights_of
+from ml_provide.class_words import label_text, positive_class, written_names
 from ml_provide.problem_files import linked_problem
 from ml_provide.reasons import UNREADABLE_FILE
 from ml_provide.rivals import (
@@ -44,10 +45,7 @@ from ml_provide.rivals import (
     UNIT_NOTE,
     class_current,
     has_current,
-    label_text,
-    positive_class,
     problem_value,
-    written_names,
 )
 from ml_provide.store import Store
 

@@ -34,6 +34,7 @@ from ml_provide.briefs import (
     untested_title,
 )
 from ml_provide.checks import result_check
+from ml_provide.class_words import positive_class
 from ml_provide.rivals import (
     center_answers,
     chosen_metric,
@@ -41,7 +42,6 @@ from ml_provide.rivals import (
     current_values,
     original_answers,
     original_quantile,
-    positive_class,
     table_answers,
     trivial_rows,
     untested_row,
@@ -1008,7 +1008,7 @@ def test_positive_class_reads_written_value_first(
     None
     """
     bundle: Any = SimpleNamespace(form="class", classes=["0", "1"])
-    monkeypatch.setattr("ml_provide.rivals.class_names",
+    monkeypatch.setattr("ml_provide.class_words.class_names",
                         lambda _: ["1", "2"])
     for value, label in (("1", "0"), (1, "0"), (1.0, "0"), ("2", "1"),
                          ("0", "0"), ("3", None), (None, None), ("", None)):
