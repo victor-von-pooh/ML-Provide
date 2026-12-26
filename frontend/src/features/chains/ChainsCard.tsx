@@ -7,12 +7,15 @@ import { partsText } from '../../lib/chain'
 
 /**
  * 推論パッケージの一覧の上に出す, 段に分けた問題の行 (段をつないで推論する画面へ).
- * ML-Studio で問題を選んでいれば, その問題が段に分けた問題のときだけ出す
+ * ML-Studio で問題を選んでいれば, その問題が段に分けた問題のときだけ出す.
+ * 段の間で表の列でないものを渡す問題は, この画面ではつなげないので出さない
  */
 export function ChainsCard({ project }: { project: string | null }) {
   const api = useApi()
   const chains = useQuery({ queryKey: ['chains'], queryFn: api.chains })
-  const shown = (chains.data ?? []).filter((chain) => project === null || chain.id === project)
+  const shown = (chains.data ?? []).filter(
+    (chain) => chain.joinable && (project === null || chain.id === project),
+  )
   if (shown.length === 0) return null
   return (
     <Card title="段に分けた問題" className="mb-4">

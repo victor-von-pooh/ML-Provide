@@ -310,7 +310,8 @@ def outdated(
 
 
 def remaining_summary(
-    untrained: list[str], stale: list[str], first: str
+    untrained: list[str], stale: list[str], first: str,
+    joined: bool = True
 ) -> str:
     """
     学習が済んでいない段と, 学習の結果が古い段を伝える文を作る関数
@@ -327,6 +328,9 @@ def remaining_summary(
         学習の結果が古くなった段の呼び方 (part_title. 段の順)
     first: str
         次に選ぶ段の呼び方 (残る段のうち段の順で最初)
+    joined: bool = True
+        段をつなぐ画面を使う問題か (使わない問題では, 段をつないで推論
+        できるとは伝えない)
 
     Returns
     ----------
@@ -343,7 +347,8 @@ def remaining_summary(
     action = "学習し直してください" if first in stale else "学習してください"
     # ML-Studio の外 (スマホ) でも読むので, 切り替える場所は書かない
     sentences.append(f"{first}に切り替えて、{action}。")
-    sentences.append("全ての段の学習が済むと、段をつないで推論できます。")
+    if joined:
+        sentences.append("全ての段の学習が済むと、段をつないで推論できます。")
     summary = "".join(sentences)
 
     return summary

@@ -332,7 +332,7 @@ def test_chain_choices(
     # 一覧と段のつなぎ
     listed = client.get("/api/chains").json()
     assert listed == [{"id": PROBLEM_ID, "name": "傘を持っていくか",
-                       "parts": ["天気", "傘"]}]
+                       "parts": ["天気", "傘"], "joinable": True}]
     view = client.get(f"/api/chains/{PROBLEM_ID}").json()
     assert view["final"] == "傘"
     assert view["decision"] is None

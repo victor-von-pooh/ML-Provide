@@ -1,0 +1,195 @@
+"""
+合う雛形の無い段と, 段の間で表の列でないものを渡す問題を, 推論の段階が
+どう扱うかを確認するテスト
+"""
+
+import json
+from pathlib import Path
+from typing import Any
+
+import ml_quest
+import pytest
+from fastapi.testclient import TestClient
+from test_api import client  # noqa: F401
+from test_chains import (
+    COMMON,
+    PROBLEM_ID,
+    chained_problem,
+    create_part,
+)
+
+# 合う雛形の無い段の答え (表現を学ぶ段)
+OWN_PART = {
+    "role": "own", "keeps": ["representation"],
+    "what": "気温と湿度から、天気の表現を学ぶ",
+    "baseline": "乱数で初期化した表現",
+}
+
+
+def save_answers(
+    pathfinder: Path, problem: dict[str, Any], answers: dict[str, Any]
+) -> dict[str, Any]:
+    """
+    問題に答えを足し, 直すところが無いことを確認して保存する関数
+
+    Parameters
+    ----------
+    pathfinder: Path
+        ML-Pathfinder の保存場所
+    problem: dict[str, Any]
+        問題の設定
+    answers: dict[str, Any]
+        項目の場所ごとの答え
+
+    Returns
+    ----------
+    problem: dict[str, Any]
+        保存した問題の設定
+    """
+    # 答えの順に足す
+    for key, value in answers.items():
+        problem = ml_quest.answer(problem, key, value)
+    errors = [item for item in ml_quest.check(problem)
+              if item["level"] == "error"]
+    assert not errors, errors
+    folder = pathfinder / "problems" / PROBLEM_ID
+    folder.mkdir(parents=True, exist_ok=True)
+    ml_quest.save_problem(problem, folder / "problem.yaml")
+
+    return problem
+
+
+def progress(client: TestClient) -> dict[str, Any]:  # noqa: F811
+    """
+    推論の段階の進みを読む関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+
+    Returns
+    ----------
+    body: dict[str, Any]
+        進み
+    """
+    response = client.get("/api/progress", params={"problem": PROBLEM_ID})
+    assert response.status_code == 200, response.text
+    body: dict[str, Any] = response.json()
+
+    return body
+
+
+@pytest.fixture
+def mixed(
+    client: TestClient, pathfinder_home: Path, tmp_path: Path  # noqa: F811
+) -> dict[str, Any]:
+    """
+    天気の段に合う雛形が無く, 傘の段がその表現を受け取る問題を用意する関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    pathfinder_home: Path
+        ML-Pathfinder の保存場所
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    places: dict[str, Any]
+        chained_problem の場所
+    """
+    places = chained_problem(pathfinder_home, tmp_path / "projects")
+    save_answers(pathfinder_home, places["problem"], {
+        **{f"ml.parts.0.{key}": value for key, value in OWN_PART.items()},
+        # 前の段の列は無くなったので, つなぎを消して表現を受け取る
+        "ml.parts.1.from": None,
+        "ml.parts.1.uses": [{"part": "天気", "gives": "representation",
+                             "how": "固定して入力に足す"}],
+    })
+
+    return places
+
+
+def test_own_problem_skips_infer(
+    client: TestClient, pathfinder_home: Path  # noqa: F811
+) -> None:
+    """
+    合う雛形の無い問題は, 理由を添えて推論の段階を要らないとする
+    """
+    problem = save_answers(pathfinder_home, ml_quest.new_problem("表現"), {
+        **COMMON,
+        **{f"ml.parts.0.{key}": value for key, value in OWN_PART.items()},
+    })
+    body = progress(client)
+    assert body["state"] == "skip"
+    assert "自分で用意する" in body["summary"]
+
+    # 段に分けても, 合う雛形のある段が無ければ同じ
+    problem = ml_quest.add_part(problem, "認識")
+    save_answers(pathfinder_home, problem, {
+        **{f"ml.parts.1.{key}": value for key, value in OWN_PART.items()},
+        "ml.parts.1.uses": [{"part": "1 段目", "gives": "representation"}],
+        "action.part": "認識",
+    })
+    body = progress(client)
+    assert body["state"] == "skip"
+    assert "自分で用意する" in body["summary"]
+
+
+def test_mixed_problem_waits_only_for_templates(
+    client: TestClient, mixed: dict[str, Any]  # noqa: F811
+) -> None:
+    """
+    合う雛形の無い段の学習と推論パッケージは待たず, 段をつなぐ画面へも
+    案内しない
+    """
+    # 学習が残るのは雛形のある段だけ
+    body = progress(client)
+    assert body["state"] == "blocked" and body["back"] == "train"
+    assert body["summary"] == (
+        "2 段目「傘」の学習がまだ済んでいません。2 段目「傘」に切り替えて、学習"
+        "してください。"
+    )
+
+    # 学習が済めば, その段の推論パッケージだけを待つ. 自動では登録しない
+    (mixed["umbrella"]["run"] / "run.json").write_text(
+        json.dumps({"status": "completed"}), encoding="utf-8"
+    )
+    body = progress(client)
+    assert body["state"] == "none"
+    assert "「傘」" in body["summary"] and "「天気」" not in body["summary"]
+    assert body["next"]["path"] == "/?add=experiments"
+    outcome = client.post(f"/api/problems/{PROBLEM_ID}/bundle").json()
+    assert outcome["created"] is False and outcome["chained"] is False
+
+    # 推論パッケージがあれば, その画面で推論するよう案内する
+    umbrella = create_part(client, "傘の推論パッケージ", mixed["umbrella"])
+    body = progress(client)
+    assert body["state"] == "none"
+    assert body["next"]["path"] == f"/bundles/{umbrella}"
+
+    # 推論の結果があれば済み. 段のつなぎは自分で用意すると伝える
+    response = client.post(f"/api/bundles/{umbrella}/predict", json={
+        "source": str(mixed["csv"])
+    })
+    assert response.status_code == 201, response.text
+    body = progress(client)
+    assert body["state"] == "done"
+    assert "自分のコードで用意" in body["summary"]
+    assert body["next"]["path"].startswith("/results/")
+
+
+def test_mixed_problem_is_not_joined(
+    client: TestClient, mixed: dict[str, Any]  # noqa: F811
+) -> None:
+    """
+    表の列でないものを渡す問題は, 段をつなぐ画面を開けない
+    """
+    listed = client.get("/api/chains").json()
+    assert [row["joinable"] for row in listed] == [False]
+    response = client.get(f"/api/chains/{PROBLEM_ID}")
+    assert response.status_code == 422
+    assert "表の列でないものを渡す" in response.json()["detail"]
