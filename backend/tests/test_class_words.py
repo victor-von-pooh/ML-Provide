@@ -30,7 +30,10 @@ from ml_provide.class_words import (
     CODES,
     NAMES,
     class_words,
+    codes_read,
+    learned_values,
     linked_values,
+    mixed_words,
     read_words,
     worded,
     worded_rivals,
@@ -42,6 +45,12 @@ ENCODE = [{"op": "label_encode", "columns": ["y"]}]
 # 番号と見分けられる名前と, 番号の 0 と 1 にも読める名前
 WORDS = ("継続", "解約")
 DIGITS = ("1", "2")
+
+# 傘の段の, つなぎの列の前処理と重み
+ONE_HOT = [{"op": "one_hot", "columns": ["sky"]}]
+SCALE = [{"op": "standardize", "columns": ["sky"]}]
+HOT = [[5.0, 0.0], [0.0, 5.0]]
+SLOPE = [[-5.0], [5.0]]
 
 # 評価の表 (相手は, 学習用のデータで一番多いクラスを常に返すモデル)
 SCORES = {"rows": 40, "correct": 36, "trivial_correct": 20,
@@ -293,6 +302,20 @@ def test_coded_table_is_counted_by_codes(
     assert view["check"]["value"] == pytest.approx(0.9)
     assert view["check"]["actions"]["caught"] == 18
     assert "常に「0」を返すモデル" in str(view["brief"])
+    # 自分で付けた番号だったときに気付けるように, 番号の読み方を伝える
+    read = (f"正解の列の 0 を「{names[0]}」、1 を「{names[1]}」として読みました。"
+            "違う場合は、正解の列をクラスの名前で書いた表を渡してください。")
+    assert view["brief"]["points"][-1] == read
+    opened = client.get(f"/api/results/{view['id']}").json()
+    assert opened["brief"]["points"][-1] == read
+
+    # 知らない値に付いた番号 (-1) と空の行があっても, 番号の表
+    frame = rows_of((0, 1))
+    frame["y"] = frame["y"].astype(float)
+    frame.loc[5:6, "y"] = [-1, np.nan]
+    partly = predicted(client, tmp_path, bundle, frame)
+    assert partly["classes"] == ["0", "1"]
+    assert partly["check"]["rows"] == 39
 
     # 一覧でも, 結果ごとに予測と同じ書き方で相手の名前を出す
     # (判定は同じ実験で使い回すので, 後に読む結果でも直ることを 2 つで見る)
@@ -308,6 +331,114 @@ def test_coded_table_is_counted_by_codes(
     again = client.post(f"/api/results/{view['id']}/decide",
                         json={"decision": triage("1")}).json()
     assert again["check"]["actions"] == view["check"]["actions"]
+    assert again["brief"]["points"][-1] == read
+
+
+@pytest.mark.parametrize("given", ["names", "none", "codes"])
+@pytest.mark.parametrize(("names", "positive"), [
+    (WORDS, "解約"), (DIGITS, "1"), (DIGITS, "2"),
+], ids=["words", "first", "second"])
+def test_linked_decision_acts_on_its_class(
+    client: TestClient, tmp_path: Path,  # noqa: F811
+    names: tuple[str, str], positive: str, given: str
+) -> None:
+    """
+    つないだ問題の意思決定をそのまま使うと, どの書き方の表でも, 問題で答えた
+    当たりのクラスの行に行動することを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+    names: tuple[str, str]
+        クラスの値
+    positive: str
+        問題で答えた当たりのクラス
+    given: str
+        渡す表の正解の列 (names は元の値, none は列が無い, codes は番号)
+
+    Returns
+    ----------
+    None
+    """
+    problem = ml_quest.answer(
+        example_problem("解約の引き止め"), "action.decision",
+        {"type": "triage", "miss_cost": 3, "false_alarm_cost": 1}
+    )
+    part = problem["ml"]["parts"][0]
+    part["target"]["column"] = "y"
+    part["positive"] = positive
+    problem["information"] = {"columns": ["x", "y"], "known": ["x"],
+                              "unknown": []}
+    save(tmp_path, PROBLEM, {**problem, "created_at": CREATED})
+    bundle = add_kinds(client, tmp_path, "番号", rows_of(names, 0.01),
+                       ENCODE, "0", PROBLEM)
+    linked = client.get(f"/api/bundles/{bundle}/problem").json()["linked"]
+    assert linked["issues"] == []
+    assert linked["decision"]["positive"] == positive
+
+    frame = rows_of((0, 1) if given == "codes" else names)
+    view = predicted(
+        client, tmp_path, bundle,
+        frame.drop(columns=["y"]) if given == "none" else frame,
+        decision=linked["decision"], rules=linked["conclusion"]
+    )
+    # 境目 (x が 1.5) の近くは損得で決まるので, 離れた行で見る
+    far = [row for row in view["rows"] if abs(row["x"] - 1.5) > 0.5]
+    assert [row["action"] for row in far] == [
+        (row["x"] > 1.5) == (positive == names[1]) for row in far
+    ]
+    assert view["decision"]["decision"]["positive"] == (
+        str(names.index(positive)) if given == "codes" else positive
+    )
+
+
+@pytest.mark.parametrize("given", ["names", "none", "codes"])
+@pytest.mark.parametrize("names", [WORDS, DIGITS], ids=["words", "digits"])
+def test_bundle_decision_acts_on_its_class(
+    client: TestClient, tmp_path: Path,  # noqa: F811
+    names: tuple[str, str], given: str
+) -> None:
+    """
+    推論パッケージが番号のクラスで持つ既定の意思決定も, 元の値にそろえて同じ
+    クラスの行に行動することを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+    names: tuple[str, str]
+        クラスの値
+    given: str
+        渡す表の正解の列 (names は元の値, none は列が無い, codes は番号)
+
+    Returns
+    ----------
+    None
+    """
+    # ML-Quest の学習のスクリプトは, 意思決定を番号のクラスで書いて渡す
+    paths = write_run(tmp_path / "project", rows_of(names, 0.01), {
+        "target": "y", "steps": ENCODE,
+    }, [[-4.0], [4.0]], [6.0, -6.0])
+    place = Path(paths["weights"]) / "inference"
+    ml_inference.make_bundle(place, name="既定", decision=triage("0"), **paths)
+    added = client.post("/api/bundles", json={"path": str(place)})
+    bundle = added.json()["id"]
+    shown = client.get(f"/api/bundles/{bundle}").json()["description"]
+    assert shown["decision"]["positive"] == names[0]
+
+    frame = rows_of((0, 1) if given == "codes" else names)
+    view = predicted(client, tmp_path, bundle,
+                     frame.drop(columns=["y"]) if given == "none" else frame)
+    far = [row for row in view["rows"] if abs(row["x"] - 1.5) > 0.5]
+    assert [row["action"] for row in far] == [row["x"] < 1.5 for row in far]
+    assert view["decision"]["decision"]["positive"] == (
+        "0" if given == "codes" else names[0]
+    )
 
 
 @pytest.mark.parametrize("positive", ["解約", "1"], ids=["name", "code"])
@@ -408,6 +539,14 @@ def test_linked_problem_speaks_written_values(
     (rows_of(WORDS, 0.01), ENCODE, ("yes", "no"),
      "値 (no、yes) が、学習のときのクラスのどれとも合わない",
      "クラスの名前 (継続、解約) で書いた表を渡すと"),
+    # 1 から付けた自分の番号 (1 は番号でもあるが, 2 は番号に無い)
+    (rows_of(WORDS, 0.01), ENCODE, ("1", "2"),
+     "クラスの名前でも番号でもない値 (2) が入っている",
+     "クラスの名前 (継続、解約) で書いた表を渡すと"),
+    # 番号の表に, ほかの値が混ざった表
+    (rows_of(DIGITS, 0.01), ENCODE, ("0", "不明"),
+     "クラスの名前でも番号でもない値 (不明) が入っている",
+     "クラスの名前 (1、2) で書いた表を渡すと"),
     # 学習のときに 2 つに分けた数
     (rows_of((100, 900), 0.01), [
         {"op": "condition", "column": "y", "compare": ">=", "value": 500,
@@ -419,7 +558,7 @@ def test_linked_problem_speaks_written_values(
         {"op": "normalize_text", "columns": ["y"], "lowercase": True},
     ], ("ＮＯ", "ＹＥＳ"), "クラスへ直す前の値 (ＹＥＳ、ＮＯ) が入っている",
      "クラスの名前 (no、yes) で書いた表を渡すと"),
-], ids=["one", "mixed", "unknown", "condition", "normalize"])
+], ids=["one", "mixed", "unknown", "own", "stray", "condition", "normalize"])
 def test_unreadable_truth_is_not_compared(
     client: TestClient, tmp_path: Path,  # noqa: F811
     train: pd.DataFrame, steps: list[dict[str, Any]],
@@ -470,6 +609,79 @@ def test_unreadable_truth_is_not_compared(
     assert refused.status_code == 400
     assert reason in refused.json()["detail"]
     assert following in refused.json()["detail"]
+
+
+@pytest.mark.parametrize("given", [("01", "02"), ("01", "01")],
+                         ids=["both", "one"])
+def test_zero_led_classes_read_as_numbers(
+    client: TestClient, tmp_path: Path,  # noqa: F811
+    given: tuple[str, str]
+) -> None:
+    """
+    0 で始まるクラスが CSV で数として読まれたら, 番号とは読まずに直し方を伝える
+    ことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+    given: tuple[str, str]
+        渡す表のクラスの値
+
+    Returns
+    ----------
+    None
+    """
+    bundle = write_stage(
+        client, tmp_path / "zero", rows_of(("01", "02"), 0.01),
+        {"target": "y", "steps": ENCODE}, [[-4.0], [4.0]], [6.0, -6.0]
+    )
+    view = predicted(client, tmp_path, bundle, rows_of(given))
+    assert view["has_target"] is False
+    assert "0 で始まるクラス (01、02) が数として読まれた" in (
+        view["brief"]["reason"]
+    )
+    assert "Parquet の表を渡すか" in view["brief"]["next"]
+
+    # 案内どおりの表なら数える
+    source = tmp_path / "given.parquet"
+    rows_of(given).to_parquet(source, index=False)
+    view = client.post(f"/api/bundles/{bundle}/predict",
+                       json={"source": str(source)}).json()
+    assert view["has_target"] is True
+
+
+def test_retraining_advice_names_the_step(
+    client: TestClient, tmp_path: Path  # noqa: F811
+) -> None:
+    """
+    表を書き直しても見分けられないクラスでは, 前処理のどこを直すかを伝える
+    ことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 0 から 10 は文字の順に番号が付くので, 2 は元の値の 2 とも番号の 2 とも
+    # 読める
+    train = pd.DataFrame({"x": np.linspace(0, 3, 44), "y": [*range(11)] * 4})
+    bundle = write_stage(client, tmp_path / "many", train, {
+        "target": "y", "steps": ENCODE,
+    }, [[0.0]] * 11, [0.0] * 11)
+    view = predicted(client, tmp_path, bundle, train)
+    assert "値 (0、1、2 など) が、元の値なのか" in view["brief"]["reason"]
+    assert view["brief"]["next"].startswith(
+        "前処理の「ラベルエンコード」の列から目的の列「y」を外し"
+    )
 
 
 @pytest.mark.parametrize(("train", "step", "given", "value"), [
@@ -530,6 +742,7 @@ def numbered(monkeypatch: pytest.MonkeyPatch) -> pytest.MonkeyPatch:
         差し替え (undo で今のバージョンに戻る)
     """
     monkeypatch.setattr(api_module, "worded", lambda bundle: bundle)
+    monkeypatch.setattr(api_module, "class_words", lambda bundle: {})
     monkeypatch.setattr(api_module, "spoken", lambda _, settings: settings)
     monkeypatch.setattr(
         api_module, "answered",
@@ -597,6 +810,19 @@ def test_saved_codes_are_not_mixed_with_names(
         f"/api/results/compare?ids={old['id']},{new['id']}"
     ).json()
     assert "クラスの番号で保存した結果" in str(compared["reasons"])
+    assert "として読みました" not in str(opened["brief"])
+
+    # 同じ学習で作り直した推論パッケージの結果とも比べない
+    rebuilt = add_kinds(client, tmp_path, "作り直し", rows_of(DIGITS, 0.01),
+                        ENCODE, "0")
+    again = predicted(client, tmp_path, rebuilt, rows_of(DIGITS))
+    compared = client.get(
+        f"/api/results/compare?ids={old['id']},{again['id']}"
+    ).json()
+    assert compared["basis"] == ["source"]
+    assert len(compared["reasons"]) == 1
+    assert "クラスの番号で保存した結果" in compared["reasons"][0]
+
     for item, path, body in (
         (old, "decide", {"decision": triage("1")}),
         (other, "conclude", {"rules": {}}),
@@ -668,13 +894,20 @@ def test_plain_model_keeps_no_words(
     """
     bundle = add_kinds(client, tmp_path, "そのまま", rows_of(DIGITS, 0.01),
                        [], "1")
+    # 元の値で答える, 番号に変えたモデルの結果とは比べられる
+    coded = add_kinds(client, tmp_path, "番号", rows_of(DIGITS, 0.01),
+                      ENCODE, "0")
+    both = [predicted(client, tmp_path, item, rows_of(DIGITS))["id"]
+            for item in (bundle, coded)]
+    compared = client.get(f"/api/results/compare?ids={','.join(both)}").json()
+    assert compared["comparable"] is True
     view = predicted(client, tmp_path, bundle, rows_of((0, 1)))
     assert view["check"]["value"] < 0.5
     kept = yaml.safe_load(
         (tmp_path / "home" / "results" / view["id"] / "result.yaml")
         .read_text(encoding="utf-8")
     )
-    assert "class_words" not in kept and "truth_unread" not in kept
+    assert not {"class_words", "truth_codes", "truth_unread"} & set(kept)
 
 
 def write_run(
@@ -704,9 +937,10 @@ def write_run(
     """
     run = place / "outputs" / "exp" / "2026-01-01" / "00-00-00"
     run.mkdir(parents=True)
-    csv = place / "train.csv"
-    frame.to_csv(csv, index=False)
-    export_dataset(load_data(csv), {
+    # (01 のような値を文字のまま持てる形)
+    source = place / "train.parquet"
+    frame.to_parquet(source, index=False)
+    export_dataset(load_data(source), {
         "format_version": 1, "task": "classification", "split": ALL, **recipe
     }, place / "dataset")
     spec = place / "model.yaml"
@@ -801,16 +1035,30 @@ def save_chain(home: Path, names: dict[str, str], **answers: Any) -> None:
 
 @pytest.mark.parametrize("coded_table", [False, True],
                          ids=["words", "codes"])
-@pytest.mark.parametrize(("learned", "step", "weight", "entered"), [
-    ("names", "one_hot", [[5.0, 0.0], [0.0, 5.0]], {"1", "2"}),
-    ("codes", "one_hot", [[5.0, 0.0], [0.0, 5.0]], {"0", "1"}),
-    # 数として学習した列には種類の一覧が残らないので, 番号のまま渡す
-    ("codes", "standardize", [[-5.0], [5.0]], {"0", "1"}),
-], ids=["names", "codes", "numbers"])
+@pytest.mark.parametrize(("names", "learned", "steps", "weight", "bias"), [
+    ((1, 2), "names", ONE_HOT, HOT, [0.0, 0.0]),
+    ((1, 2), "codes", ONE_HOT, HOT, [0.0, 0.0]),
+    (("晴", "雨"), "names", ONE_HOT, HOT, [0.0, 0.0]),
+    # 数として学習した列には種類の一覧が残らないので, 元の値が数なら元の値を,
+    # 文字なら番号を渡す
+    ((1, 2), "names", SCALE, SLOPE, [0.0, 0.0]),
+    ((10, 20), "names", SCALE, SLOPE, [0.0, 0.0]),
+    ((1, 2), "names", [], SLOPE, [7.5, -7.5]),
+    (("晴", "雨"), "codes", SCALE, SLOPE, [0.0, 0.0]),
+    # 種類の一覧が無くても, 条件で比べる値から分かる
+    (("晴", "雨"), "names", [{"op": "condition", "column": "sky",
+                               "compare": "==", "value": "雨"}],
+     SLOPE, [2.5, -2.5]),
+    # 一覧がどちらの書き方とも違っても, 文字なら番号ではない
+    (("ＮＯ", "ＹＥＳ"), "names",
+     [{"op": "normalize_text", "columns": ["sky"]}, *ONE_HOT],
+     HOT, [0.0, 0.0]),
+], ids=["names", "codes", "words", "numbers", "tens", "plain", "word-codes",
+        "condition", "normalize"])
 def test_chain_follows_next_part(
     client: TestClient, tmp_path: Path, pathfinder_home: Path,  # noqa: F811
-    learned: str, step: str, weight: list[list[float]], entered: set[str],
-    coded_table: bool
+    names: tuple[Any, Any], learned: str, steps: list[dict[str, Any]],
+    weight: list[list[float]], bias: list[float], coded_table: bool
 ) -> None:
     """
     前の段の予測を, 次の段が学習した書き方で渡すことを確かめる関数
@@ -823,14 +1071,16 @@ def test_chain_follows_next_part(
         一時ディレクトリ
     pathfinder_home: Path
         ML-Pathfinder の保存場所
+    names: tuple[Any, Any]
+        つなぎの列の元の値 (番号の順)
     learned: str
         次の段が学習した, つなぎの列の書き方 (names か codes)
-    step: str
+    steps: list[dict[str, Any]]
         次の段の, つなぎの列の前処理
     weight: list[list[float]]
         次の段の重み (つなぎの列が 2 つ目の種類なら「要る」)
-    entered: set[str]
-        次の段に入るはずの値
+    bias: list[float]
+        次の段の切片
     coded_table: bool
         ユーザーのファイルのつなぎの列が番号か
 
@@ -842,7 +1092,7 @@ def test_chain_follows_next_part(
     x = np.linspace(0, 3, 40)
     above = (x > 1.5).astype(int)
     frame = pd.DataFrame({
-        "x": x, "sky": above + 1,
+        "x": x, "sky": [names[item] for item in above],
         "label": np.where(above == 1, "要る", "要らない"),
     })
     weather = write_stage(client, tmp_path / "weather", frame, {
@@ -854,12 +1104,11 @@ def test_chain_follows_next_part(
     own = frame if learned == "names" else frame.assign(sky=above)
     umbrella = write_stage(client, tmp_path / "umbrella", own, {
         "target": "label", "steps": [
-            {"op": "drop_columns", "columns": ["x"]},
-            {"op": step, "columns": ["sky"]},
+            {"op": "drop_columns", "columns": ["x"]}, *steps,
         ],
-    }, weight, [0.0, 0.0])
+    }, weight, bias)
 
-    save_chain(pathfinder_home, {"sky": "2", "label": "要る"})
+    save_chain(pathfinder_home, {"sky": str(names[1]), "label": "要る"})
 
     # つないだ推論
     source = tmp_path / "given.csv"
@@ -872,13 +1121,16 @@ def test_chain_follows_next_part(
     assert response.status_code == 201, response.text
     place = f"/api/results/{response.json()['id']}"
     rows = client.get(f"{place}/rows?limit=100").json()["rows"]
-    assert {str(row["sky"]) for row in rows} == entered
+    written = {str(name) for name in names}
+    assert {str(row["sky"]) for row in rows} == (
+        {"0", "1"} if learned == "codes" else written
+    )
     assert [row["prediction"] for row in rows] == list(frame["label"])
 
     # 途中の段の表は, ユーザーのファイルと同じ書き方
     first = client.get(f"{place}/chain").json()["parts"][0]["rows"]
     assert {str(row["prediction"]) for row in first} == (
-        {"0", "1"} if coded_table else {"1", "2"}
+        {"0", "1"} if coded_table else written
     )
 
 
@@ -947,6 +1199,21 @@ def test_chain_last_part_in_written_values(
         assert "学習のときのクラスのどれとも" in view["brief"]["reason"]
     else:
         assert view["has_target"] is True
+
+    # 元の値の表の結果とは, 番号で答えたときだけ比べない
+    source = tmp_path / "written.csv"
+    frame.to_csv(source, index=False)
+    other = client.post(f"/api/chains/{PROBLEM_ID}/predict", json={
+        "bundles": {"天気": weather, "傘": umbrella}, "source": str(source),
+    }).json()
+    compared = client.get(
+        f"/api/results/compare?ids={view['id']},{other['id']}"
+    ).json()
+    assert compared["chain"] is True
+    assert compared["comparable"] is (classes[0] != "0")
+    assert ("クラスの番号で保存した結果" in str(compared["reasons"])) is (
+        classes[0] == "0"
+    )
 
 
 def test_split_is_read_as_names(
@@ -1110,6 +1377,120 @@ def test_read_words(values: list[str], expected: Optional[str]) -> None:
     """
     readings = {NAMES: {"1": "0", "2": "1"}, CODES: {"0": "0", "1": "1"}}
     assert read_words(values, readings) == expected
+
+
+@pytest.mark.parametrize(("others", "expected"), [
+    ([{"classes": ["0", "1"]}], True),
+    # 学習のデータに無い値の番号 (-1) があっても番号
+    ([{"classes": ["-1", "0", "1"]}], True),
+    ([{"classes": ["1", "2"]}], False),
+    ([{"classes": ["1", "2", "3"]}], False),
+    ([{"classes": ["1", "2"], "class_words": {"0": "1", "1": "2"}}], False),
+    ([{"classes": []}, {}], False),
+    ([{"classes": ["1", "2"]}, {"classes": ["0", "1"]}], True),
+], ids=["codes", "unknown", "plain", "more", "words", "empty", "third"])
+def test_mixed_words(others: list[dict[str, Any]], expected: bool) -> None:
+    """
+    元の値で答えた結果に, 番号で答えた結果が混ざっているときだけ, 比べられ
+    ないとすることを確かめる関数
+
+    Parameters
+    ----------
+    others: list[dict[str, Any]]
+        元の値 (1 と 2) で答えた結果と並べる結果
+    expected: bool
+        混ざっているか
+
+    Returns
+    ----------
+    None
+    """
+    mine = {"classes": ["1", "2"], "class_words": {"0": "1", "1": "2"}}
+    assert mixed_words([mine, *others]) is expected
+    assert mixed_words([*others, mine]) is expected
+    assert mixed_words(others) is False
+
+
+def test_mixed_words_looks_at_the_order() -> None:
+    """
+    番号と元の値が同じ文字の集まりでも, 並びが違えば比べられないとすることを
+    確かめる関数
+
+    Parameters
+    ----------
+    None
+
+    Returns
+    ----------
+    None
+    """
+    # 0 から 10 は文字の順に番号が付くので, 番号の 2 は元の値の 10
+    names = sorted(map(str, range(11)))
+    codes = [str(number) for number in range(11)]
+    mine = {"classes": names,
+            "class_words": dict(zip(codes, names, strict=True))}
+    assert mixed_words([mine, {"classes": codes}]) is True
+    assert mixed_words([mine, {"classes": names}]) is False
+    # どちらも元の値なら, クラスが違っても混ざっていない
+    other = {"classes": ["1", "2"], "class_words": {"0": "1", "1": "2"}}
+    assert mixed_words([mine, other]) is False
+
+
+@pytest.mark.parametrize(("steps", "expected"), [
+    ([], []),
+    ([{"op": "standardize", "state": {"values": {"sky": [0, 1]}}}], []),
+    ([{"op": "one_hot", "state": {"categories": {"sky": [1.0, "雨"]}}}],
+     ["1", "雨"]),
+    # ほかの列の手順は読まず, 列を最初に使う手順の値を返す
+    ([{"op": "condition", "column": "wind", "compare": "==", "value": "強"},
+      {"op": "one_hot", "state": {"categories": {"wind": ["弱"]}}},
+      {"op": "condition", "column": "sky", "compare": "in",
+       "value": ["雨", "雪"]},
+      {"op": "one_hot", "state": {"categories": {"sky": ["1", "0"]}}}],
+     ["雨", "雪"]),
+], ids=["none", "scale", "list", "first"])
+def test_learned_values(
+    steps: list[dict[str, Any]], expected: list[str]
+) -> None:
+    """
+    前処理に残っている, つなぎの列の値だけを読むことを確かめる関数
+
+    Parameters
+    ----------
+    steps: list[dict[str, Any]]
+        前処理の手順
+    expected: list[str]
+        読むはずの値
+
+    Returns
+    ----------
+    None
+    """
+    bundle: Any = SimpleNamespace(
+        dataset=SimpleNamespace(recipe={"steps": steps})
+    )
+    assert learned_values(bundle, "sky") == expected
+
+
+def test_codes_read_counts_the_rest() -> None:
+    """
+    クラスが多いときは, 書いた対応の残りの数を添えることを確かめる関数
+
+    Parameters
+    ----------
+    None
+
+    Returns
+    ----------
+    None
+    """
+    meta = {"has_target": True, "truth_codes": {
+        str(number): name for number, name in enumerate("abcdefg")
+    }}
+    text = codes_read(meta)
+    assert text is not None
+    assert "4 を「e」として読みました (ほかに 2 クラス)。" in text
+    assert codes_read({**meta, "has_target": False}) is None
 
 
 def test_read_words_keeps_different_values() -> None:

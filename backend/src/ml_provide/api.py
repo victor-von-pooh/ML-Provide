@@ -65,10 +65,14 @@ from ml_provide.chosen_rows import (
 )
 from ml_provide.class_words import (
     CLASS_WORDS,
+    MIXED_WORDS,
+    TRUTH_CODES,
     TRUTH_UNREAD,
     Unread,
     WordedBundle,
     answered,
+    class_words,
+    mixed_words,
     refused_truth,
     rewrites_classes,
     same_words,
@@ -2101,9 +2105,11 @@ def save_result(
             ml_inference.target_of(bundle)
         ),
         pretrained_warnings=warned,
-        # (元の値で答えた結果の, 番号からの対応)
-        **({CLASS_WORDS: bundle.words}
-           if isinstance(bundle, WordedBundle) else {}),
+        # (番号と元の値の対応. 元の値で答えた結果と, 番号の表を番号で答えた
+        # 結果で鍵を分ける)
+        **({CLASS_WORDS: bundle.words} if isinstance(bundle, WordedBundle)
+           else {TRUTH_CODES: class_words(bundle)} if class_words(bundle)
+           else {}),
         # (既製の重みのライセンス. 段をつないだ結果は extra で全ての段の重み)
         licenses=(
             extra.pop("licenses") if "licenses" in extra
@@ -4338,6 +4344,8 @@ def comparison(metas: list[dict[str, Any]]) -> dict[str, Any]:
             "タスクの違う結果は比べられません。"
             "判断の内訳と得の意味が違うためです。"
         )
+    if mixed_words(metas):
+        reasons.append(MIXED_WORDS)
     if grouping:
         # 群の情報 (grouping) を残す前の結果は, 群の数, 群を作る列,
         # 学習のときの群の要約を持たないので比べない. 群の番号の意味は
@@ -4355,15 +4363,6 @@ def comparison(metas: list[dict[str, Any]]) -> dict[str, Any]:
                 "推論パッケージごとに違うためです。"
                 "同じグループ分けの推論パッケージの結果を選んでください。"
             )
-    elif "bundle" in basis and len({
-        bool(m.get(CLASS_WORDS)) for m in metas
-    }) > 1:
-        # 元の値が 1 と 2 で番号が 0 と 1 なら, 同じ「1」が別のクラスを指す
-        reasons.append(
-            "予測をクラスの番号で保存した結果と、元の値で保存した結果は比べ"
-            "られません。同じ「1」でも別のクラスを指すことがあるためです。"
-            "番号で保存した結果の表で推論し直してください。"
-        )
     elif not basis:
         reasons.append(
             "推論パッケージも入力も違う結果は比べられません。"
@@ -4413,6 +4412,8 @@ def chain_comparison(
             "違う問題の段をつないだ結果は比べられません。"
             "同じ問題の結果を選んでください。"
         )
+    if mixed_words(metas):
+        reasons.append(MIXED_WORDS)
     found = {
         "basis": [] if reasons else ["problem"], "reasons": reasons,
         "grouping": False, "chain": every,

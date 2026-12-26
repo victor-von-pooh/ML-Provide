@@ -20,7 +20,7 @@ from ml_quest.verdict import (
 )
 
 from ml_provide.checks import acting_positive
-from ml_provide.class_words import TRUTH_UNREAD, label_text
+from ml_provide.class_words import TRUTH_UNREAD, codes_read, label_text
 from ml_provide.metric_table import (
     AMOUNT_METRIC,
     CLASS_METRIC,
@@ -3976,9 +3976,10 @@ def aligned_brief(
         return judged
     if judged.get("level") not in ("good", "unclear", "bad", "unknown"):
         judged = with_level(judged) or judged
-    # その他の指標の断りは, 判定をそろえた後に足す (どの判定の道でも
-    # 落ちず, 画面とスマホが同じ箇条を読むため)
-    others = other_points(meta)
+    # 正解の列の番号の読み方と, その他の指標の断りは, 判定をそろえた後に足す
+    # (どの判定の道でも落ちず, 画面とスマホが同じ箇条を読むため)
+    read = codes_read(meta or {})
+    others = [*([read] if read else []), *other_points(meta)]
     if others:
         judged = {
             **judged, "points": list(judged.get("points") or []) + others
