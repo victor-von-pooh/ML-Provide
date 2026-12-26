@@ -74,6 +74,12 @@ MAX_ANSWERS = 1000
 # 途中の段の予測の表を置く場所 (結果のディレクトリから)
 CHAIN_DIR = "chain"
 
+# 推論のときに, 正解の列がどれも無くてよい手順 (ほかの手順は, 正解の列が複数
+# なら 2 つ目からが無いと止まる)
+OPTIONAL_STEPS = (
+    "aggregate_rows", "fill_dates", "drop_missing", "drop_duplicates"
+)
+
 
 class ChainPredict(BaseModel):
     # 段の名前から推論パッケージの id
@@ -386,12 +392,55 @@ def last_source(request: Request, problem_id: str) -> Optional[str]:
     return None
 
 
+def step_columns(spec: dict[str, Any], targets: list[str]) -> set[str]:
+    """
+    レシピの手順が推論のときに読む列を返す関数
+
+    推論では正解の分からない行を予測するので, 目的変数だけを書き換える手順
+    (番号, 対数, 標準化, 条件など) は目的変数が無ければ飛ばす (ML-EDA の
+    Dataset.transform と同じ決まり)
+
+    Parameters
+    ----------
+    spec: dict[str, Any]
+        手順 (drop_columns 以外)
+    targets: list[str]
+        目的変数の列 (正解の列が複数なら全て. データセットの説明の順)
+
+    Returns
+    ----------
+    read: set[str]
+        読む列 (目的変数は, 無いと推論できないか, 予測が変わるときだけ)
+    """
+    names = spec.get("state", {}).get("columns") or spec.get("columns")
+    changed = {str(name) for name in (
+        [names] if isinstance(names, str) else names or []
+    )}
+    if isinstance(spec.get("column"), str):
+        changed.add(spec["column"])
+    by = spec.get("by") or []
+    keys = {str(name) for name in ([by] if isinstance(by, str) else by)}
+    if isinstance(spec.get("time"), str):
+        keys.add(spec["time"])
+
+    # 過去の値の列は, 目的変数の値から作る. 重複を目的変数とほかの列で比べる
+    # 手順は, 目的変数が無いと違う行を重複とみなし, 前の行の予測を写す
+    op = spec.get("op")
+    if op == "lag" or (op == "drop_duplicates" and changed - set(targets)):
+        read = changed | keys
+    else:
+        skipped = targets if op in OPTIONAL_STEPS else targets[:1]
+        read = (changed - set(skipped)) | keys
+
+    return read
+
+
 def needed_columns(bundle: ml_inference.Bundle) -> Optional[list[str]]:
     """
     推論パッケージの推論に要る入力の列を返す関数
 
-    学習のデータの列から, 学習で削除した列と, 過去の値を作らない目的変数を
-    除く (ML-Inference の unused_columns と同じ読み方)
+    学習のデータの列から, 学習で削除した列と, 推論のときに読まない目的変数を
+    除く
 
     Parameters
     ----------
@@ -413,22 +462,24 @@ def needed_columns(bundle: ml_inference.Bundle) -> Optional[list[str]]:
     if not isinstance(known, list):
         return None
 
+    # 何期先までをまとめて当てるデータセットの目的変数は, ずらした後の列.
+    # ずらす前の列も正解にしか使わない
+    steps = dataset.recipe.get("steps", [])
+    targets = target_names(bundle)
+    if any(spec.get("op") == "lead" and spec.get("mode") == "range"
+           for spec in steps):
+        targets.append(str(dataset.recipe.get("target")))
+
     # 削除した列は, 他の手順が読まなければ使わない
     dropped: set[str] = set()
     read: set[str] = set()
-    for spec in dataset.recipe.get("steps", []):
-        names = spec.get("state", {}).get("columns") or spec.get("columns")
-        names = [names] if isinstance(names, str) else list(names or [])
+    for spec in steps:
         if spec.get("op") == "drop_columns":
+            names = spec.get("state", {}).get("columns") or spec.get("columns")
+            names = [names] if isinstance(names, str) else list(names or [])
             dropped.update(str(name) for name in names)
-            continue
-        by = spec.get("by") or []
-        read.update(str(name) for name in names)
-        read.update(str(name) for name in ([by] if isinstance(by, str)
-                                           else by))
-        read.update(str(spec[key]) for key in ("column", "time")
-                    if isinstance(spec.get(key), str))
-    targets = {str(name) for name in target_names(bundle)}
+        else:
+            read |= step_columns(spec, targets)
     needed = [
         str(name) for name in known
         if str(name) not in dropped - read
