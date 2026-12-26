@@ -27,6 +27,7 @@ from ml_provide.briefs import (
     aligned_brief,
     brief_of,
     compared_brief,
+    rival_points,
     unknown_brief,
     untested_title,
 )
@@ -35,6 +36,7 @@ from ml_provide.rivals import (
     center_answers,
     current_question,
     current_values,
+    judged_metric,
     table_answers,
     trivial_rows,
     untested_row,
@@ -69,6 +71,18 @@ LOSS_ROWS: list[dict[str, Any]] = [
      "trivial_value": 0.69, "diff_mean": -0.11, "diff_sd": 0.32,
      "trivial_name": "常に学習用の割合 (要らない 50.0%、要る 50.0%) を"
                      "返すモデル"},
+]
+
+# 学習・評価の判定と同じ相手と比べたことの箇条
+SAME_RIVAL = (
+    "比べる相手は、学習・評価の判定と同じ「常に「要らない」を返すモデル」です。"
+)
+
+# 同じ表で, loss の差で判定できる件数のもの (上は件数が少ないので, 学習・評価
+# の判定は正解の数で出る)
+MANY_LOSS_ROWS: list[dict[str, Any]] = [
+    {**LOSS_ROWS[0], "rows": 40, "correct": 30, "trivial_correct": 20},
+    {**LOSS_ROWS[1], "rows": 40, "correct": 30},
 ]
 
 # 量の比べる相手 (平均値 10 と中央値 16)
@@ -166,8 +180,8 @@ def test_table_answers_from_file(tmp_path: Path) -> None:
     ----------
     None
     """
-    # accuracy 以外の指標を選んだ分類 (指標の行の相手は, いつも返す答えが
-    # 1 つに決まらない)
+    # accuracy 以外の指標を選んだ分類 (指標の行の相手はクラスごとの割合を
+    # 返すので, 正解の数の行の相手を使う)
     write_evaluation(tmp_path / "loss", "trivial_test", LOSS_ROWS)
     rows = trivial_rows(tmp_path / "loss")
     assert rows is not None and rows[0]["metric"] is None
@@ -182,6 +196,57 @@ def test_table_answers_from_file(tmp_path: Path) -> None:
     assert [item["answer"] for item in table_answers(
         rows, "temp", amount=True
     )] == [10.0, 16.62345]
+
+
+def test_judged_metric() -> None:
+    """
+    学習・評価の判定が accuracy 以外の指標で出たときだけ, その指標の名前を
+    返すことを確かめる関数
+
+    Returns
+    ----------
+    None
+    """
+    assert judged_metric(MANY_LOSS_ROWS) == "cross-entropy loss"
+    # 件数が少なければ, loss を選んでいても正解の数で判定する
+    assert judged_metric(LOSS_ROWS) is None
+    # accuracy を選んだ表と, 表の無い実験
+    accuracy = {**MANY_LOSS_ROWS[1], "metric": "accuracy",
+                "metric_name": "accuracy", "value": 0.75,
+                "trivial_value": 0.5, "diff_mean": 0.25}
+    assert judged_metric([MANY_LOSS_ROWS[0], accuracy]) is None
+    assert judged_metric([]) is None
+
+
+def test_rival_points_with_judged_metric() -> None:
+    """
+    学習・評価の判定が別の指標で出たときは, 同じ相手と比べたとは言わず,
+    判定の指標と渡した表で比べた相手を分けて書くことを確かめる関数
+
+    Returns
+    ----------
+    None
+    """
+    check: dict[str, Any] = {
+        "baseline_name": "常に「晴れ」を返すモデル", "rivals": 1,
+        "rival_names": ["常に「晴れ」を返すモデル"],
+        "judged": "cross-entropy loss",
+    }
+    assert rival_points(check) == [
+        "学習・評価の判定は cross-entropy loss で出しています。渡した表では、"
+        "「常に「晴れ」を返すモデル」と accuracy で比べました。"
+    ]
+    # 相手が 2 つあり, 数え直せない相手もあるとき
+    more = {**check, "rivals": 2, "uncounted": ["微調整の前の既製のモデル"],
+            "rival_names": [*check["rival_names"], "今のやり方 (傘を見る)"]}
+    assert rival_points(more) == [
+        "学習・評価の判定の相手のうち、「微調整の前の既製のモデル」は渡した"
+        "表で数え直せないので比べていません。",
+        "学習・評価の判定は cross-entropy loss で出しています。渡した表では"
+        " accuracy で比べました。比べた相手 (「常に「晴れ」を返すモデル」、"
+        "「今のやり方 (傘を見る)」) のうち、最も手強いのは「常に「晴れ」を"
+        "返すモデル」です。",
+    ]
 
 
 def test_amount_check_uses_hardest_rival() -> None:
@@ -798,20 +863,23 @@ def test_center_answers_needs_column() -> None:
     assert center_answers(bundle, "c") == []
 
 
-@pytest.mark.parametrize("table", [
-    [{"rows": 8, "correct": 6, "trivial_correct": 4,
-      "trivial_answer": "要らない",
-      "trivial_name": "常に「要らない」を返すモデル"}],
-    LOSS_ROWS,
-], ids=["accuracy", "loss"])
+@pytest.mark.parametrize(("table", "point"), [
+    ([{"rows": 8, "correct": 6, "trivial_correct": 4,
+       "trivial_answer": "要らない",
+       "trivial_name": "常に「要らない」を返すモデル"}], SAME_RIVAL),
+    (LOSS_ROWS, SAME_RIVAL),
+    (MANY_LOSS_ROWS,
+     "学習・評価の判定は cross-entropy loss で出しています。渡した表では、"
+     "「常に「要らない」を返すモデル」と accuracy で比べました。"),
+], ids=["accuracy", "loss", "many_loss"])
 def test_predict_class_actions_with_table(
     client: TestClient, tmp_path: Path,  # noqa: F811
-    table: list[dict[str, Any]]
+    table: list[dict[str, Any]], point: str
 ) -> None:
     """
     分類の推論パッケージを評価の表のある実験から作り, 振り分けて推論すると,
-    選んだ指標によらず学習・評価と同じ相手と比べ, 行動の数も数えることを
-    確かめる関数
+    選んだ指標によらず学習用の最頻値を返すモデルと比べ, 行動の数も数える
+    ことを確かめる関数
 
     Parameters
     ----------
@@ -821,6 +889,8 @@ def test_predict_class_actions_with_table(
         一時ディレクトリ
     table: list[dict[str, Any]]
         実験の評価の表の行
+    point: str
+        何と比べたかの箇条
 
     Returns
     ----------
@@ -858,10 +928,8 @@ def test_predict_class_actions_with_table(
     assert check["baseline_label"] == "要らない"
     assert check["rivals"] == 1
     assert check["actions"]["rows"] == check["rows"]
-    assert (
-        "比べる相手は、学習・評価の判定と同じ「常に「要らない」を返す"
-        "モデル」です。"
-    ) in view["brief"]["points"]
+    assert point in view["brief"]["points"]
+    assert (SAME_RIVAL in view["brief"]["points"]) == (point == SAME_RIVAL)
 
 
 def test_question_only_when_unanswered() -> None:

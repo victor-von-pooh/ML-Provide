@@ -200,7 +200,8 @@ def class_check(
     Returns
     ----------
     check: Optional[dict[str, Any]]
-        result_check の分類の中身 (actions の無いもの). 相手を残す前の
+        result_check の分類の中身 (actions の無いもの). 学習・評価の判定が
+        accuracy 以外の指標で出たなら, その名前 judged も持つ. 相手を残す前の
         結果は前の数え方 (この表で最も多い答え) で, 相手の名前を持たない.
         相手が無ければ None
     """
@@ -242,6 +243,9 @@ def class_check(
         ) else spec.get("named"),
         "question": spec.get("question"),
     }
+    # 学習・評価の判定が別の指標で出たなら, 同じ相手と言わないために残す
+    if spec.get("judged"):
+        check["judged"] = str(spec["judged"])
 
     return check
 

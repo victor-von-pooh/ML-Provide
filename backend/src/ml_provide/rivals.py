@@ -25,6 +25,7 @@ from ml_quest.verdict import (
     MetricRow,
     accuracy_upper,
     judge_column,
+    table_judgment,
 )
 from ml_quest.verdict_files import (
     EVALUATIONS_DIR,
@@ -700,7 +701,8 @@ def rival_spec(
         (量を決める型の損の差の表の, 学習用の分位点を常に答える相手.
         quantile_answer の中身. 無ければ None), metric (元の実験が量を
         平均位置誤差で比べたならその指標. 結論の数をその名前で出す. 他は
-        None)
+        None), judged (元の実験が分類を accuracy 以外の指標で判定したなら
+        その指標の名前. judged_metric. 他は None)
     """
     amount = bundle.task in ("regression", "forecasting")
     entry = store.find(bundle_id) if store is not None else None
@@ -713,6 +715,7 @@ def rival_spec(
     untested: Optional[dict[str, str]] = None
     quantile: Optional[dict[str, Any]] = None
     metric: Optional[str] = None
+    judged: Optional[str] = None
     try:
         run = traced_run({**meta, "bundle_id": bundle_id}, store)
         rows = trivial_rows(run) if run is not None else []
@@ -727,6 +730,8 @@ def rival_spec(
             # 量を決める型の損の差の表の相手 (推論の段階も損で比べるため)
             if amount and run is not None:
                 quantile = quantile_answer(run)
+            if bundle.task == "classification":
+                judged = judged_metric(rows)
     except Exception as error:
         LOGGER.warning("比べる相手の表を読めません", exc_info=error)
     if not answers and amount and not broken:
@@ -762,9 +767,42 @@ def rival_spec(
         "broken": broken,
         "quantile": quantile,
         "metric": metric,
+        "judged": judged,
     }
 
     return spec
+
+
+def judged_metric(rows: list[dict[str, Any]]) -> Optional[str]:
+    """
+    元の実験の分類の判定が, accuracy 以外の指標で出たかを返す関数
+
+    推論の段階は, 渡した表をいつも accuracy で比べる. 学習・評価の判定が
+    別の指標で出たときは比べる相手も違う (cross-entropy loss の相手は, 常に
+    学習用の割合を返すモデル) ので, 同じ相手と比べたとは言わないため
+
+    Parameters
+    ----------
+    rows: list[dict[str, Any]]
+        元の実験の判定の表の行
+
+    Returns
+    ----------
+    metric: Optional[str]
+        判定で比べた行が accuracy 以外の指標の行なら, その指標の名前. 他
+        (指標が accuracy か, 件数が少なく正解の数で判定した) は None
+    """
+    if not rows:
+        return None
+    # どの行で判定するかは件数でも変わるので, ML-Quest の判定に聞く (分割は
+    # 文に出る名前だけに使われる)
+    _, compared, _ = table_judgment(rows, "test")
+    name = next((
+        str(row.get("metric_name") or row["metric"]) for row in compared
+        if row.get("metric") not in (None, CLASS_METRIC)
+    ), None)
+
+    return name
 
 
 def named_amount(rows: list[dict[str, Any]], column: str) -> Optional[str]:
