@@ -20,6 +20,7 @@ from pydantic import BaseModel, Field
 
 from ml_provide.api import find_bundle, get_store
 from ml_provide.cache import describe, read_bundle
+from ml_provide.class_words import spoken, worded
 from ml_provide.problem_files import (
     DECISION_KINDS,
     SHAPE_ERRORS,
@@ -772,7 +773,8 @@ def linked_view(
             422, f"問題を推論に渡せません: {inner(error)}。"
         ) from error
     try:
-        bundle = read_bundle(str(entry["path"]))
+        # (当たりのクラスは, 問題と同じくデータに書いてある値で扱う)
+        bundle = worded(read_bundle(str(entry["path"])))
     except Exception as error:
         message = unit_hint(error) or f"推論パッケージを読めません: {inner(error)}。"
         raise mark_user_code(HTTPException(422, message)) from error
@@ -797,7 +799,8 @@ def linked_view(
 
     # 結論の決め方は推論パッケージの既定値に重ね, 意思決定は問題の設定のまま
     decision, notes = with_baseline(
-        problem, inference["decision"] if handled else None,
+        problem,
+        spoken(bundle, inference["decision"]) if handled else None,
         bundle_time(bundle)
     )
     conclusion = {

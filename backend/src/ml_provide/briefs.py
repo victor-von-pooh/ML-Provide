@@ -19,7 +19,8 @@ from ml_quest.verdict import (
     particle_ready,
 )
 
-from ml_provide.checks import acting_positive, label_text
+from ml_provide.checks import acting_positive
+from ml_provide.class_words import TRUTH_UNREAD, label_text
 from ml_provide.metric_table import (
     AMOUNT_METRIC,
     CLASS_METRIC,
@@ -1745,6 +1746,15 @@ def unknown_brief(meta: dict[str, Any]) -> dict[str, Any]:
             "points": [
                 "何期も先までの予測は、正解の列と 1 行ずつ比べられません。"
             ],
+        }
+    elif meta.get(TRUTH_UNREAD):
+        # 正解の列はあるが, 予測と同じ書き方に読めなかった結果 (直し方も,
+        # 畳まずに見える結論の下に出す)
+        unread = mapping(meta[TRUTH_UNREAD])
+        reason, following = str(unread.get("reason")), str(unread.get("next"))
+        found = {
+            "reason": reason, "next": following,
+            "points": [reason, following],
         }
     elif no_rival(meta):
         found = {

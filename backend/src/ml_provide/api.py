@@ -63,6 +63,18 @@ from ml_provide.chosen_rows import (
     title_column,
     title_text,
 )
+from ml_provide.class_words import (
+    CLASS_WORDS,
+    TRUTH_UNREAD,
+    Unread,
+    WordedBundle,
+    answered,
+    refused_truth,
+    rewrites_classes,
+    same_words,
+    spoken,
+    worded,
+)
 from ml_provide.licenses import bundle_licenses
 from ml_provide.member_ids import restore_ids
 from ml_provide.metric_table import metric_directions, metric_notes
@@ -1658,7 +1670,7 @@ def predict(
     # 推論パッケージと入力
     entry = find_bundle(request, bundle_id)
     try:
-        bundle = open_bundle(str(entry["path"]))
+        bundle = worded(open_bundle(str(entry["path"])))
     except (OSError, *USER_ERRORS) as error:
         raise bundle_error(str(entry["path"]), error) from error
     rules, decision = body.rules, body.decision
@@ -1742,10 +1754,12 @@ def predict(
             }
             if bundle.from_search and decision:
                 extra = {"k": decision["k"]}
-            result = ml_inference.infer(
-                bundle, source, rules=rules, options=body.options,
-                forecast=body.forecast, decision=decision, extend=extend,
-                **extra
+            bundle, result, unread = answered(
+                bundle, lambda chosen: ml_inference.infer(
+                    chosen, source, rules=spoken(chosen, rules),
+                    options=body.options, forecast=body.forecast,
+                    decision=spoken(chosen, decision), extend=extend, **extra
+                ), settled=body.split is not None
             )
             ranking = ranking_meta(bundle, result, ranked) if ranked else None
         except Exception as error:
@@ -1787,6 +1801,7 @@ def predict(
             entry, undecided_guard(entry, result),
             request.app.state.problems_dir,
         )),
+        unread=unread,
     )
 
     return view
@@ -1963,7 +1978,8 @@ def save_result(
     result: dict[str, Any], described: Optional[str], source: Any,
     forecast: bool, options: Optional[dict[str, Any]],
     ranked: dict[str, Any], ranking: Optional[dict[str, Any]], ids: Any,
-    warned: list[Any], extra: Optional[dict[str, Any]] = None
+    warned: list[Any], extra: Optional[dict[str, Any]] = None,
+    unread: Optional[Unread] = None
 ) -> dict[str, Any]:
     """
     推論の結果に推論パッケージの値を添え, 結論を出し直して保存する関数
@@ -1996,6 +2012,8 @@ def save_result(
         学習済みの重みの警告
     extra: Optional[dict[str, Any]] = None
         結果に足して残す値 (段をつないだ結果の chain など)
+    unread: Optional[Unread] = None
+        正解の列を予測と比べられない理由 (class_words.answered の値)
 
     Returns
     ----------
@@ -2083,6 +2101,9 @@ def save_result(
             ml_inference.target_of(bundle)
         ),
         pretrained_warnings=warned,
+        # (元の値で答えた結果の, 番号からの対応)
+        **({CLASS_WORDS: bundle.words}
+           if isinstance(bundle, WordedBundle) else {}),
         # (既製の重みのライセンス. 段をつないだ結果は extra で全ての段の重み)
         licenses=(
             extra.pop("licenses") if "licenses" in extra
@@ -2105,6 +2126,8 @@ def save_result(
         ),
         **(extra or {}),
     )
+    if unread is not None:
+        result = without_truth(result, unread)
     # 書いた表を読み直して結論を出し直す (出し直しと同じ型の値でまとめ,
     # 日時のような列のまとめの名前が, 後の出し直しで変わらないように)
     # (書き出しの途中で失敗した結果は, 壊れたまま残さずに削除)
@@ -3315,6 +3338,166 @@ def start_chain_verdicts(store: Store) -> threading.Thread:
     return thread
 
 
+def without_truth(
+    meta: dict[str, Any], unread: Unread
+) -> dict[str, Any]:
+    """
+    正解の列を予測と比べない結果にする関数
+
+    正解と比べる所 (確認, 答え合わせ, 行動の数) は全て check_target の列を
+    読むので, その列を空にして止める
+
+    Parameters
+    ----------
+    meta: dict[str, Any]
+        result.yaml の中身
+    unread: Unread
+        比べられない理由
+
+    Returns
+    ----------
+    meta: dict[str, Any]
+        比べない理由を持つ中身
+    """
+    meta = {
+        **meta, "check": None, "check_target": None, "has_target": False,
+        "ahead_tally": None, TRUTH_UNREAD: unread._asdict(),
+    }
+
+    return meta
+
+
+def refused_result(
+    meta: dict[str, Any], place: Path, bundle: ml_inference.Bundle
+) -> dict[str, Any]:
+    """
+    保存した結果を数え直す前に, 予測と正解の列が同じ書き方かを確かめる関数
+
+    クラスの番号で保存した結果に元の値の列があると, 1 件も合わない. 数え直し
+    ても同じ誤りになるので, 比べない結果にする
+
+    Parameters
+    ----------
+    meta: dict[str, Any]
+        result.yaml の中身
+    place: Path
+        結果のディレクトリ
+    bundle: ml_inference.Bundle
+        結果と同じ名前で答える推論パッケージ
+
+    Returns
+    ----------
+    meta: dict[str, Any]
+        比べられればそのまま. 比べられなければ without_truth の値
+    """
+    target = meta.get("check_target")
+    if not target or not (meta.get("check") or meta.get("ahead_tally")) or (
+        not rewrites_classes(bundle)
+    ):
+        return meta
+    frame = read_frame(place, meta)
+    if target not in frame.columns:
+        return meta
+    unread = refused_truth(bundle, frame[target])
+    if unread is not None:
+        meta = without_truth(meta, unread)
+
+    return meta
+
+
+def check_source_truth(
+    meta: dict[str, Any], bundle: ml_inference.Bundle, source: Any
+) -> None:
+    """
+    入力を読み直して正解と比べる前に, 予測と同じ書き方かを確かめる関数
+
+    Parameters
+    ----------
+    meta: dict[str, Any]
+        result.yaml の中身
+    bundle: ml_inference.Bundle
+        結果と同じ名前で答える推論パッケージ
+    source: Any
+        読み直す入力 (書き出した分割は ML-Inference がクラスの名前に戻す
+        ので, 確かめない)
+
+    Returns
+    ----------
+    None
+
+    Raises
+    ----------
+    HTTPException
+        正解の列を予測と比べられない場合は 400
+    """
+    if not rewrites_classes(bundle) or isinstance(source, dict):
+        return
+    frame = ml_inference.read_source(
+        bundle, source, meta.get("options")
+    ).frame
+    target = bundle.dataset.info.get("target")
+    if target not in frame.columns:
+        return
+    unread = refused_truth(bundle, frame[target])
+    if unread is not None:
+        raise HTTPException(400, f"{unread.reason}{unread.next}")
+
+
+def result_words(
+    bundle: ml_inference.Bundle, settings: Optional[dict[str, Any]]
+) -> Optional[dict[str, Any]]:
+    """
+    保存した結果の画面で選んだ当たりのクラスを, 結果の予測の名前にする関数
+
+    Parameters
+    ----------
+    bundle: ml_inference.Bundle
+        結果と同じ名前で答える推論パッケージ
+    settings: Optional[dict[str, Any]]
+        結論の決め方か意思決定
+
+    Returns
+    ----------
+    settings: Optional[dict[str, Any]]
+        元の値で答えた結果なら spoken の値. 番号で保存した結果の画面では番号
+        から選ぶので, 値として読まずにそのまま返す
+    """
+    if isinstance(bundle, WordedBundle):
+        settings = spoken(bundle, settings)
+
+    return settings
+
+
+def kept_bundle(
+    store: Store, meta: dict[str, Any]
+) -> Optional[ml_inference.Bundle]:
+    """
+    分類の結果の推論パッケージを, 登録に残っていれば読む関数
+
+    Parameters
+    ----------
+    store: Store
+        登録の保存場所
+    meta: dict[str, Any]
+        result.yaml の中身
+
+    Returns
+    ----------
+    bundle: Optional[ml_inference.Bundle]
+        結果と同じ名前で答える推論パッケージ (分類でない結果と, 消したか
+        読めない推論パッケージは None. 結論は保存した予測だけで出し直せる)
+    """
+    entry = store.find(str(meta.get("bundle_id")))
+    if entry is None or meta.get("task") != "classification":
+        return None
+    try:
+        bundle = same_words(read_bundle(str(entry["path"])), meta)
+    except (OSError, *USER_ERRORS):
+        return None
+
+    return bundle
+
+
 def same_row_check(meta: dict[str, Any]) -> bool:
     """
     結果が, 同じ行の正解の列と予測を比べる確認を持つかを返す関数
@@ -4172,6 +4355,15 @@ def comparison(metas: list[dict[str, Any]]) -> dict[str, Any]:
                 "推論パッケージごとに違うためです。"
                 "同じグループ分けの推論パッケージの結果を選んでください。"
             )
+    elif "bundle" in basis and len({
+        bool(m.get(CLASS_WORDS)) for m in metas
+    }) > 1:
+        # 元の値が 1 と 2 で番号が 0 と 1 なら, 同じ「1」が別のクラスを指す
+        reasons.append(
+            "予測をクラスの番号で保存した結果と、元の値で保存した結果は比べ"
+            "られません。同じ「1」でも別のクラスを指すことがあるためです。"
+            "番号で保存した結果の表で推論し直してください。"
+        )
     elif not basis:
         reasons.append(
             "推論パッケージも入力も違う結果は比べられません。"
@@ -4971,11 +5163,14 @@ def conclude_again(
     rules = {k: v for k, v in body.rules.items() if v is not None}
     if "positive" not in rules:
         rules.pop("threshold", None)
+    bundle = kept_bundle(get_store(request), read_meta(place))
     with RESULT_LOCK:
         try:
-            conclude_into(
-                place, read_meta(place), rules, get_store(request)
-            )
+            meta = read_meta(place)
+            if bundle is not None:
+                rules = result_words(bundle, rules) or {}
+                meta = refused_result(meta, place, bundle)
+            conclude_into(place, meta, rules, get_store(request))
         except ValueError as error:
             raise user_error(error) from error
     view = result_view(result_id, place, store=get_store(request))
@@ -5124,7 +5319,7 @@ def result_bundle(
     request: Request, meta: dict[str, Any]
 ) -> ml_inference.Bundle:
     """
-    結果の推論パッケージを読む関数
+    結果の推論パッケージを, 結果の予測と同じ名前で答えるように読む関数
 
     Parameters
     ----------
@@ -5147,7 +5342,7 @@ def result_bundle(
     if entry is None:
         raise HTTPException(400, "推論パッケージが登録されていないので決められません。")
     try:
-        bundle = open_bundle(str(entry["path"]))
+        bundle = same_words(open_bundle(str(entry["path"])), meta)
     except (OSError, *USER_ERRORS) as error:
         raise bundle_error(str(entry["path"]), error) from error
 
@@ -5187,7 +5382,8 @@ def decide_again(
     with RESULT_LOCK:
         try:
             decide_into(
-                place, read_meta(place), bundle, body.decision,
+                place, refused_result(read_meta(place), place, bundle),
+                bundle, result_words(bundle, body.decision),
                 get_store(request),
             )
         except ValueError as error:
@@ -5339,9 +5535,10 @@ def trial_response(
     with RESULT_LOCK:
         try:
             check_trial_numbers(body.decision)
-            meta = read_meta(place)
+            meta = refused_result(read_meta(place), place, bundle)
             decided, frame, tally = trial_decision(
-                place, meta, bundle, body.decision
+                place, meta, bundle,
+                result_words(bundle, body.decision) or {}
             )
         except ValueError as error:
             raise user_error(error) from error
@@ -5451,6 +5648,7 @@ def backtest_result(request: Request, result_id: str) -> dict[str, Any]:
     check_guard_kind(guard, decided["decision"])
     with PREDICT_LOCK:
         try:
+            check_source_truth(meta, bundle, source)
             replay = ml_inference.backtest(
                 bundle, source, decided["decision"],
                 options=meta.get("options"), guard=guard
@@ -5503,7 +5701,7 @@ def remeasure_result(
     ----------
     HTTPException
         入力のファイルが無い場合, 目的の列が無い場合, 行が少ない場合,
-        分ける列が使えない場合は 400
+        正解の列が予測と同じ書き方でない場合, 分ける列が使えない場合は 400
     """
     # 予測と判断の列と種類ごとの確率の列では分けない (画面と同じ決まり.
     # 入力の列ではないので, 種類にならない)
@@ -5544,11 +5742,14 @@ def remeasure_result(
         copied = None
         target = Path(entry["path"])
         try:
+            check_source_truth(
+                meta, same_words(read_bundle(str(target)), meta), source
+            )
             if body.write and in_experiment(target):
                 copied = copy_into_store(store, entry)
                 target = copied
             measured = ml_inference.remeasure(
-                str(target), source,
+                same_words(ml_inference.load_bundle(target), meta), source,
                 options=meta.get("options"), write=body.write,
                 horizon=body.horizon, time=body.time or None,
                 groups=body.groups or None
