@@ -113,8 +113,8 @@ def chain_problem(
     ----------
     HTTPException
         無い問題と保存場所の外の問題は 404, 壊れた問題, 段が 1 つの問題,
-        段をつなげない問題 (機械学習を使わない, 直すところがある, 段の間で
-        表の列でないものを渡す) は 422
+        段をつなげない問題 (機械学習を使わない, 直すところがある, 合う
+        雛形の無い段がある, 段の間で表の列でないものを渡す) は 422
     """
     # 進捗と同じ確かめ方で読む
     problem = ml_quest.upgrade_problem(progress_problem(request, problem_id))
@@ -122,9 +122,9 @@ def chain_problem(
         raise HTTPException(422, "段に分けた問題ではありません。")
     if ml_quest.passes_any(problem):
         raise HTTPException(
-            422, "合う雛形の無い段か、ほかの段から受け取るものがある問題"
-            "なので、この画面では段をつなげません。段と段は、自分のコードで"
-            "つないでください。"
+            422, "「合う雛形は無い」と答えた段か、ほかの段から表の列以外の"
+            "ものを受け取る段があります。この画面では段をつなげないので、段と"
+            "段は自分のコードでつないでください。"
         )
     try:
         chain = ml_quest.chain_of(problem)
@@ -283,8 +283,8 @@ def list_chains(request: Request) -> list[dict[str, Any]]:
     ----------
     chains: list[dict[str, Any]]
         id, name, parts (段の名前の並び), joinable (この段階で段を
-        つなげるか. 段の間で表の列でないものを渡す問題は偽). 読めない問題
-        と段が 1 つの問題は除く
+        つなげるか. 合う雛形の無い段があるか, 段の間で表の列でないものを
+        渡す問題は偽). 読めない問題と段が 1 つの問題は除く
     """
     # 識別子の形のディレクトリだけ (読めないものは飛ばす)
     chains: list[dict[str, Any]] = []

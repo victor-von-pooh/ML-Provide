@@ -130,7 +130,7 @@ CHAIN_NOT_YET = (
 # 段の既定の推論パッケージの組で, まだ段をつないで推論していないときの短い文
 CHAIN_UNUSED = "新しい推論パッケージで、まだ段をつないで推論していません。"
 
-# 段の間で表の列でないものを渡す問題の, 済みの短い文に足す文
+# 段をつなぐ画面を使えない問題の, 済みの短い文に足す文
 JOIN_OUTSIDE = "段の間のつなぎは、自分のコードで用意してください。"
 
 # 最も新しい推論の結果が当てにならないときの, 結果の画面への次の 1 手
@@ -788,8 +788,9 @@ def chain_progress(
     1 手は最も新しい結果の画面 (段に分けない問題と同じ)
 
     合う雛形の無い段は, 学習のコードもユーザーが用意するので, 学習と推論
-    パッケージを待たない. 全ての段がそうなら skip. 段の間で表の列でない
-    ものを渡す問題は, 段をつなぐ画面を使えないので, 段ごとの推論で決める
+    パッケージを待たない. 全ての段がそうなら skip. 合う雛形の無い段がある
+    か, 段の間で表の列でないものを渡す問題は, 段をつなぐ画面を使えないので,
+    段ごとの推論で決める
     (outside_progress)
 
     Parameters
@@ -806,7 +807,7 @@ def chain_progress(
     progress: dict[str, Any]
         state, summary, back, next
     """
-    # 書きかけ (確認に error が残る) は段をつなげない
+    # 合う雛形の無い段だけなら, この段階は要らない
     from ml_provide.chains import part_choices
 
     upgraded = ml_quest.upgrade_problem(problem)
@@ -817,6 +818,8 @@ def chain_progress(
     if reason is not None and not any(need["needed"] for need in needs):
         progress = progress_state("skip", reason)
         return progress
+
+    # 書きかけ (確認に error が残る) は段をつなげない
     unfinished = ml_quest.get_value(upgraded, "ml.use") is not True or any(
         item["level"] == "error" for item in ml_quest.check(upgraded)
     )
@@ -870,7 +873,9 @@ def chain_progress(
             progress = progress_state("stale", summary, "train")
         return progress
     if not joined_here:
-        progress = outside_progress(request, chain, titles, entries)
+        progress = outside_progress(
+            request, problem_id, upgraded, chain, titles, entries
+        )
         return progress
 
     # 推論パッケージの無い段 (段の順)
@@ -942,21 +947,28 @@ def chain_progress(
 
 
 def outside_progress(
-    request: Request, chain: dict[str, Any], titles: dict[str, str],
+    request: Request, problem_id: str, upgraded: dict[str, Any],
+    chain: dict[str, Any], titles: dict[str, str],
     entries: list[dict[str, Any]]
 ) -> dict[str, Any]:
     """
-    段の間で表の列でないものを渡す問題の, 学習が済んだ後の推論の進みを
-    決める関数
+    合う雛形の無い段があるか, 段の間で表の列でないものを渡す問題の, 学習が
+    済んだ後の推論の進みを決める関数
 
-    段をつなぐのはユーザーのコードなので, 段をつなぐ画面へは案内しない.
-    推論パッケージの無い段があれば none で, 実験の一覧から登録するよう案内
-    する. そろえば, 最後の段の推論パッケージの結果で決める
+    段をつなぐのはユーザーのコードなので, 段をつなぐ画面へは案内せず, 推論
+    パッケージも自動では登録しない. 推論パッケージの無い段があれば none,
+    学習し直した新しい実験があるか, 新しく登録した推論パッケージでまだ推論
+    していなければ stale. どれも無ければ, 最後の段の推論パッケージの結果で
+    決める
 
     Parameters
     ----------
     request: Request
         リクエスト
+    problem_id: str
+        問題の識別子
+    upgraded: dict[str, Any]
+        最新のバージョンに上げた問題の設定 (段が 2 つ以上)
     chain: dict[str, Any]
         段のつなぎ (ML-Quest の chain_of から, 推論パッケージの要る段だけを
         残したもの)
@@ -992,25 +1004,95 @@ def outside_progress(
         )
         return progress
 
-    # 最後の段の推論パッケージの結果があるか (段の順の最後を見る)
-    order = list(defaults.values())
-    chosen = [entry for name in order for entry in entries
-              if str(entry.get("id")) == name]
-    found, target = done_step(request, chosen, [], [])
-    if found is None:
-        progress = progress_state("none", UNREADABLE_SUMMARY, step=target)
+    # 学習し直した新しい実験のある段 (段の順)
+    fresh = fresh_parts(request, problem_id, upgraded, chain, entries)
+    if fresh:
+        names = "、".join(titles[name] for name in fresh)
+        progress = progress_state(
+            "stale", f"{names}に、{FRESH_SUMMARY}", "train",
+            next_step(
+                "実験の一覧から登録",
+                f"{names}の新しい実験の推論パッケージを登録します。",
+                ADD_EXPERIMENTS_PATH
+            )
+        )
         return progress
-    if target is not None:
-        progress = progress_state("none", NOT_YET_SUMMARY, step=target)
-        return progress
-    summary, step = result_step(
-        request, f"推論パッケージが {len(chosen)} 件あります。",
-        lambda meta: meta.get("bundle_id") in order
+
+    # 前の推論パッケージの結果しか無い段は, 段の順に古いと伝える. 結果が
+    # 1 つも無い段は, 自分のコードだけで使うこともあるので, 最後の段で
+    # だけ推論へ案内する
+    last = list(defaults)[-1]
+    for link in chain["parts"]:
+        name = str(link["id"])
+        chosen = next(entry for entry in entries
+                      if str(entry.get("id")) == defaults[name])
+        label, detail = predict_action(chosen)
+        step = next_step(label, detail, f"/bundles/{chosen['id']}")
+        try:
+            used = default_used(request, chosen, entries, link["project"])
+        except OSError as error:
+            LOGGER.warning("結果の保存先を読めません", exc_info=error)
+            progress = progress_state("none", UNREADABLE_SUMMARY, step=step)
+            return progress
+        if used is False:
+            progress = progress_state(
+                "stale", f"{titles[name]}の{NEW_NOT_YET}", "train", step
+            )
+            return progress
+        if used is None and name == last:
+            progress = progress_state("none", NOT_YET_SUMMARY, step=step)
+            return progress
+
+    # 最終の答えに最も近い, 最後の段の結果の画面へ案内する. つなぎの文は
+    # 最後に足す (当てにならない結果の文を先に読めるように)
+    summary, found = result_step(
+        request, f"推論パッケージが {len(defaults)} 件あります。",
+        lambda meta: meta.get("bundle_id") == defaults[last]
     )
-    # つなぎの文は最後に足す (当てにならない結果の文を先に読めるように)
-    progress = progress_state("done", summary + JOIN_OUTSIDE, step=step)
+    progress = progress_state("done", summary + JOIN_OUTSIDE, step=found)
 
     return progress
+
+
+def default_used(
+    request: Request, chosen: dict[str, Any], entries: list[dict[str, Any]],
+    project: str
+) -> Optional[bool]:
+    """
+    段の既定の推論パッケージに, 推論の結果があるかを返す関数
+
+    Parameters
+    ----------
+    request: Request
+        リクエスト
+    chosen: dict[str, Any]
+        段の既定の推論パッケージの登録
+    entries: list[dict[str, Any]]
+        登録した推論パッケージ (登録の順)
+    project: str
+        段の学習のプロジェクトの場所
+
+    Returns
+    ----------
+    used: Optional[bool]
+        既定の推論パッケージに結果があれば True. その段のほかの推論
+        パッケージにだけ結果があれば False. どれにも無ければ None
+
+    Raises
+    ----------
+    OSError
+        結果の保存場所を読めない場合
+    """
+    # 段の選び方は段をつなぐ画面と同じ (段の学習のプロジェクトの出力先)
+    from ml_provide.chains import from_part
+
+    if has_result(request, {str(chosen.get("id"))}, set()):
+        return True
+    others = {str(entry.get("id")) for entry in entries
+              if not entry.get("error") and from_part(entry, project)}
+    used = False if has_result(request, others, set()) else None
+
+    return used
 
 
 def defaults_used(

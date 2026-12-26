@@ -4,6 +4,9 @@
 """
 
 import json
+import os
+import shutil
+import time
 from pathlib import Path
 from typing import Any
 
@@ -180,6 +183,102 @@ def test_mixed_problem_waits_only_for_templates(
     assert body["state"] == "done"
     assert "自分のコードで用意" in body["summary"]
     assert body["next"]["path"].startswith("/results/")
+
+
+def infer_part(
+    client: TestClient, place: dict[str, Path], csv: Path  # noqa: F811
+) -> Path:
+    """
+    段の学習を済ませ, 推論パッケージを実験の出力先に置き, 登録して推論する
+    関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    place: dict[str, Path]
+        段の場所 (write_part の paths)
+    csv: Path
+        推論するデータ
+
+    Returns
+    ----------
+    packed: Path
+        実験の出力先の推論パッケージの場所
+    """
+    # 作った推論パッケージを, 学習のスクリプトが書き出した場所へ移す
+    (place["run"] / "run.json").write_text(
+        json.dumps({"status": "completed"}), encoding="utf-8"
+    )
+    made = create_part(client, "元", place)
+    packed = place["run"] / "inference"
+    shutil.copytree(client.get(f"/api/bundles/{made}").json()["path"], packed)
+    assert client.delete(f"/api/bundles/{made}").status_code in (200, 204)
+    added = client.post("/api/bundles", json={"path": str(packed)})
+    assert added.status_code == 201, added.text
+    response = client.post(
+        f"/api/bundles/{added.json()['id']}/predict",
+        json={"source": str(csv)}
+    )
+    assert response.status_code == 201, response.text
+
+    return packed
+
+
+@pytest.mark.parametrize("key", ["weather", "umbrella"])
+def test_retrained_part_is_stale(
+    client: TestClient, pathfinder_home: Path,  # noqa: F811
+    tmp_path: Path, key: str
+) -> None:
+    """
+    段をつなぐ画面を使えない問題でも, どの段を学習し直したときも, 新しい推論
+    パッケージで推論するまでは済みにしない
+    """
+    # どちらの段にも雛形があり, 傘の段が天気の段のモデルも受け取る問題
+    places = chained_problem(pathfinder_home, tmp_path / "projects")
+    save_answers(pathfinder_home, places["problem"], {
+        "ml.parts.1.uses": [{"part": "天気", "gives": "model"}],
+    })
+    packed = {name: infer_part(client, places[name], places["csv"])
+              for name in ("weather", "umbrella")}
+    body = progress(client)
+    assert body["state"] == "done", body
+
+    # 学習し直すと, 実験の一覧から登録するよう案内する (自動では登録しない)
+    title = {"weather": "1 段目「天気」", "umbrella": "2 段目「傘」"}[key]
+    time.sleep(1.1)
+    newer = places[key]["run"].parent / "00-00-01" / "inference"
+    shutil.copytree(packed[key], newer)
+    stamp = time.time()
+    os.utime(newer / "inference.yaml", (stamp, stamp))
+    body = progress(client)
+    assert (body["state"], body["back"]) == ("stale", "train")
+    assert body["summary"] == (
+        f"{title}に、まだ推論パッケージを登録していない新しい実験があります。"
+    )
+    assert body["next"]["path"] == "/?add=experiments"
+
+    # 登録しただけでは, 前の結果があっても済みにしない
+    added = client.post("/api/bundles", json={"path": str(newer)}).json()
+    body = progress(client)
+    assert (body["state"], body["back"]) == ("stale", "train")
+    assert body["summary"] == (
+        f"{title}の新しく登録した推論パッケージでは、まだ推論していません。"
+    )
+    assert body["next"]["path"] == f"/bundles/{added['id']}"
+
+    # 推論すれば済み. 結果は最後の段のものへ案内する
+    response = client.post(f"/api/bundles/{added['id']}/predict", json={
+        "source": str(places["csv"])
+    })
+    assert response.status_code == 201, response.text
+    body = progress(client)
+    assert body["state"] == "done"
+    result = client.get(f"/api{body['next']['path']}").json()
+    last = {entry["path"]: entry["id"]
+            for entry in client.get("/api/bundles").json()}
+    expected = newer if key == "umbrella" else packed["umbrella"]
+    assert result["bundle_id"] == last[str(expected.resolve())]
 
 
 def test_mixed_problem_is_not_joined(
