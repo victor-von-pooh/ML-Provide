@@ -1,3 +1,4 @@
+import type { Result } from '../api/types'
 import type { PremiseTile } from './conclusion'
 import type { LicenseView } from './ready'
 
@@ -5,8 +6,8 @@ import type { LicenseView } from './ready'
 export interface SheetInput {
   /** 題 (つないだ問題の名前. 無ければ推論パッケージの名前) */
   name: string
-  /** 決めること (問題の `action.what`. 無ければ null) */
-  what?: string | null
+  /** 題の下に出す, 何のための結論かを示す 1 行 (sheetAim の文. 無ければ null) */
+  aim?: string | null
   /** 結果を作った日時 (無ければ空) */
   createdAt: string
   /** 判定のラベルの文 (例「この結果: 良い」). 無ければ null */
@@ -40,6 +41,21 @@ export function escapeHtml(text: string): string {
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
+}
+
+/** 課題の種類 (`issue.kind`) が build と learn のときに, `issue.pain` の前に付ける見出し */
+const AIM_LABELS: Record<string, string> = { build: '作りたいもの', learn: '知りたいこと' }
+
+/**
+ * シートの題の下に出す, 何のための結論かを示す 1 行を作る
+ *
+ * @param info - 推論したときにつないだ問題 (つないでいなければ null か無い)
+ * @returns 作る課題なら作りたいもの, 知る課題なら知りたいこと, 他は決めること (答えが無ければ null)
+ */
+export function sheetAim(info: Result['problem_info']): string | null {
+  const label = AIM_LABELS[info?.kind ?? '']
+  if (label) return info?.pain ? `${label}: ${info.pain}` : null
+  return info?.what ? `決めること: ${info.what}` : null
 }
 
 const STYLE = `
@@ -124,7 +140,7 @@ export function buildSheet(input: SheetInput): string {
         }<ul>${reasons.map((point) => `<li>${escapeHtml(point)}</li>`).join('')}</ul></section>`
       : ''
   const meta = [input.createdAt].filter(Boolean).join(' ')
-  const what = input.what ? `<p>${escapeHtml(`決めること: ${input.what}`)}</p>` : ''
+  const aim = input.aim ? `<p>${escapeHtml(input.aim)}</p>` : ''
   return `<!doctype html>
 <html lang="ja">
 <head>
@@ -137,7 +153,7 @@ export function buildSheet(input: SheetInput): string {
 <main>
 <h1>${escapeHtml(input.name)}</h1>
 <p class="meta">${escapeHtml(meta)}</p>
-${what}
+${aim}
 ${label}
 <section aria-label="結論">${conclusion}</section>
 ${reasonList}

@@ -159,7 +159,8 @@ def info_of(success: Any, part: Any = None) -> dict[str, Any]:
         problem_info
     """
     info = {
-        "id": None, "name": "解約", "pain": None, "what": None,
+        "id": None, "name": "解約", "kind": None, "pain": None,
+        "what": None,
         "success": success, "baseline": None, "decision": None,
         "others": [{"part": part, "name": NAME, "better": "higher",
                     "stand_in": "accuracy"}],

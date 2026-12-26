@@ -1418,6 +1418,8 @@ def test_chain_terms(
     # 問題の名前, 課題の 1 文, 識別子の保存
     assert view["problem_info"] == {
         "id": PROBLEM_ID, "name": "傘を持っていくか",
+        # 種類を答えていない問題は, 何かを決める課題として扱う
+        "kind": None,
         "pain": "傘を持っていくかを毎回迷う", "what": "折り畳み傘を持っていくか",
         # 段をつないだ問題の比べる相手は段ごとなので出さない
         "success": "外れの割合が今のやり方より小さい", "baseline": None,

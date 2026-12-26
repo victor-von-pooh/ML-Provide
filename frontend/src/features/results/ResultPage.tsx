@@ -145,7 +145,7 @@ import {
   resultHeadings,
   rowColumnGroups,
 } from '../../lib/headings'
-import { buildSheet, openSheet } from '../../lib/sheet'
+import { buildSheet, openSheet, sheetAim } from '../../lib/sheet'
 import { trialFields } from '../../lib/trial'
 import { HeldConclusion, VerdictCaution } from './ExperimentVerdict'
 import { RemeasureCard } from './RemeasureCard'
@@ -1662,9 +1662,10 @@ export function ResultPage() {
     const red = verdict?.level === 'bad' || brief?.verdict === 'unreliable'
     const opened = openSheet(
       buildSheet({
-        // 題は問題の名前と決めること (人に見せる 1 枚で, 何の結論かが分かるように)
+        // 題に問題の名前を書き, その下に決めること, 作りたいもの, 知りたいことのどれかを書く
+        // (人に見せる 1 枚で, 何の結論かが分かるように)
         name: data.problem_info?.name ?? data.bundle?.name ?? '結果',
-        what: data.problem_info?.what ?? null,
+        aim: sheetAim(data.problem_info),
         createdAt: formatTime(data.created_at),
         // 学習の評価が赤なのに「この結果: 良い」と出ると食い違うため, 学習の評価の名前でラベルを付ける
         verdictLabel:
