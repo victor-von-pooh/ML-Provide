@@ -395,7 +395,7 @@ def training_columns(
     return found
 
 
-def problem_form(stages: dict[str, Any]) -> str:
+def problem_form(stages: dict[str, Any]) -> Optional[str]:
     """
     問題の設定の出力の形を, 推論パッケージの出力の形の呼び方で返す関数
 
@@ -406,11 +406,14 @@ def problem_form(stages: dict[str, Any]) -> str:
 
     Returns
     ----------
-    form: str
+    form: Optional[str]
         出力の形 (ML-Inference の FORM_NAMES の鍵. 領域は mask, 3D の形は
-        point_cloud)
+        point_cloud. 合う雛形の無い問題は出力の形を自由に書くので None)
     """
-    output = str(stages["part"]["output"])
+    output = stages["part"]["output"]
+    if output is None:
+        return None
+    output = str(output)
     form = PROBLEM_FORMS.get(output, output)
 
     return form
@@ -470,8 +473,9 @@ def output_issues(
         食い違いの文 (無ければ空)
     """
     issues = target_issues(bundle, stages["data"]["target"])
+    # 合う雛形の無い問題の出力の形は自分の言葉なので, 比べない
     found = problem_form(stages)
-    if found != form:
+    if found is not None and found != form:
         names = ml_inference.FORM_NAMES
         issues.append(
             f"問題の出力の形 {names.get(found, found)} と、推論パッケージの"
@@ -812,10 +816,12 @@ def linked_view(
             "出力の形ごとの決め方で出します。"
         )
     elif not handled:
+        # 後から「合う雛形は無い」に替えた問題は, 役割の名前で言うと通じない
         text = (
-            f"この問題の役割 ({role}) の推論の結論はまだ扱いません。"
-            "意思決定と結論の決め方は推論パッケージの既定値のままです。"
-        )
+            "合う雛形の無い問題なので、問題の設定からは結論の決め方を"
+            "決められません。" if ml_quest.is_own(problem)
+            else f"この問題の役割 ({role}) の推論の結論はまだ扱いません。"
+        ) + "意思決定と結論の決め方は推論パッケージの既定値のままです。"
     elif decision:
         text = decision_text(decision)
     else:

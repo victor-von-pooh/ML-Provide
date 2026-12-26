@@ -123,12 +123,19 @@ def chain_problem(
     ----------
     HTTPException
         無い問題と保存場所の外の問題は 404, 壊れた問題, 段が 1 つの問題,
-        段をつなげない問題 (機械学習を使わない, 直すところがある) は 422
+        段をつなげない問題 (機械学習を使わない, 直すところがある, 合う
+        雛形の無い段がある, 段の間で表の列でないものを渡す) は 422
     """
     # 進捗と同じ確かめ方で読む
     problem = ml_quest.upgrade_problem(progress_problem(request, problem_id))
     if not ml_quest.is_chained(problem):
         raise HTTPException(422, "段に分けた問題ではありません。")
+    if ml_quest.passes_any(problem):
+        raise HTTPException(
+            422, "この画面でつなげるのは、前の段で予測した表の列だけを、後ろの"
+            "段に渡す問題です。この問題はこれに当てはまらないので、段と段は"
+            "自分のコードでつないでください。"
+        )
     try:
         chain = ml_quest.chain_of(problem)
     except SHAPE_ERRORS as error:
@@ -285,8 +292,9 @@ def list_chains(request: Request) -> list[dict[str, Any]]:
     Returns
     ----------
     chains: list[dict[str, Any]]
-        id, name, parts (段の名前の並び). 読めない問題と段が 1 つの問題は
-        除く
+        id, name, parts (段の名前の並び), joinable (この段階で段を
+        つなげるか. 合う雛形の無い段があるか, 段の間で表の列でないものを
+        渡す問題は偽). 読めない問題と段が 1 つの問題は除く
     """
     # 識別子の形のディレクトリだけ (読めないものは飛ばす)
     chains: list[dict[str, Any]] = []
@@ -308,11 +316,12 @@ def list_chains(request: Request) -> list[dict[str, Any]]:
             if not ml_quest.is_chained(problem):
                 continue
             names = [str(part.get("id")) for part in problem["ml"]["parts"]]
+            joinable = not ml_quest.passes_any(problem)
         except (*READ_ERRORS, *SHAPE_ERRORS):
             continue
         chains.append({
             "id": child.name, "name": str(problem.get("name") or child.name),
-            "parts": names,
+            "parts": names, "joinable": joinable,
         })
 
     return chains

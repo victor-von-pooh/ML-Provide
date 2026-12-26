@@ -2042,6 +2042,8 @@ export interface ChainSummary {
   name: string
   /** 段の名前 (段の順) */
   parts: string[]
+  /** この段階で段をつなげるか (合う雛形の無い段があるか, 段の間で表の列でないものを渡す問題は偽) */
+  joinable: boolean
 }
 
 /** 段のつなぎ (前の段の出力の列と, この段の入力の列) */

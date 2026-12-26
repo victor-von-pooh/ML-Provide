@@ -31,6 +31,9 @@ OUTPUTS = "outputs"
 # 実験の中の推論パッケージを見分けるファイル
 BUNDLE_MARK = Path("inference") / "inference.yaml"
 
+# 方策を学ぶ段の実験が書き出す方策パッケージの目印 (実験のディレクトリから)
+POLICY_MARK = Path("policy") / "policy.json"
+
 # データセットがディレクトリのとき, sha256 を求める中のファイル (ML-Found
 # と同じ)
 DATASET_FILE = "dataset.yaml"
@@ -238,7 +241,8 @@ def part_training(
     段の学習が済んだかと, 学習の結果が古いかを返す関数
 
     判定は ML-Dashboard の学習・評価の段階の進捗にそろえる. 完了した実験
-    (run.json の status が completed) か, 推論パッケージを持つ実験があれば
+    (run.json の status が completed) か, 推論パッケージか方策パッケージを持つ
+    実験があれば
     学習が済んでいる. 完了した最も新しい実験の目印が今のファイルと違えば
     古い
 
@@ -261,7 +265,11 @@ def part_training(
     latest = next((run for run in runs if completed(run)), None)
     if latest is not None:
         return True, outdated(latest, place, needs)
-    trained = any((run / BUNDLE_MARK).is_file() for run in runs)
+    # 途中で止めた学習も, 使えるパッケージを残していれば学習済みとする
+    trained = any(
+        (run / mark).is_file() for run in runs
+        for mark in (BUNDLE_MARK, POLICY_MARK)
+    )
 
     return trained, False
 
@@ -310,7 +318,8 @@ def outdated(
 
 
 def remaining_summary(
-    untrained: list[str], stale: list[str], first: str
+    untrained: list[str], stale: list[str], first: str,
+    joined: bool = True
 ) -> str:
     """
     学習が済んでいない段と, 学習の結果が古い段を伝える文を作る関数
@@ -327,6 +336,9 @@ def remaining_summary(
         学習の結果が古くなった段の呼び方 (part_title. 段の順)
     first: str
         次に選ぶ段の呼び方 (残る段のうち段の順で最初)
+    joined: bool = True
+        段をつなぐ画面を使う問題か (使わない問題では, 段をつないで推論
+        できるとは伝えない)
 
     Returns
     ----------
@@ -343,7 +355,8 @@ def remaining_summary(
     action = "学習し直してください" if first in stale else "学習してください"
     # ML-Studio の外 (スマホ) でも読むので, 切り替える場所は書かない
     sentences.append(f"{first}に切り替えて、{action}。")
-    sentences.append("全ての段の学習が済むと、段をつないで推論できます。")
+    if joined:
+        sentences.append("全ての段の学習が済むと、段をつないで推論できます。")
     summary = "".join(sentences)
 
     return summary
