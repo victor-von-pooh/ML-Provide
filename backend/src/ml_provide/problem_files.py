@@ -325,9 +325,10 @@ def problem_info(
     ----------
     info: Optional[dict[str, Any]]
         id, name, kind (課題の種類 `issue.kind`. 答えていなければ None),
-        pain (課題か, 作りたいものか, 知りたいこと `issue.pain`. 無ければ
-        None), what (決めること `action.what`. 無いか, 何かを決める課題で
-        なければ None), success (成功の基準
+        pain (`issue.pain`. 課題の種類により, 困っていること, 作りたい
+        もの, 知りたいことのどれか. 無ければ None), what (決めること
+        `action.what`. 答えが無いときと, 何かを決める課題でないときは
+        None), success (成功の基準
         `verification.success`. 無ければ None), baseline (比べる相手
         `ml.parts.0.baseline`. 無ければ None), decision (意思決定の型
         `action.decision` の type. 無ければ None), others (最良を選ぶ指標を
@@ -338,8 +339,8 @@ def problem_info(
         return None
     issue = problem.get("issue")
     issue = issue if isinstance(issue, dict) else {}
-    # 課題の種類を後から変えると, 前の決めることの答えが残る. 今の種類で
-    # 聞かない答えは出さない
+    # 課題の種類を後から変えると, 前に答えた「決めること」が残る. 今の
+    # 種類で聞かない答えは出さない
     try:
         what = ml_quest.active_value(problem, "action.what")
     except SHAPE_ERRORS:

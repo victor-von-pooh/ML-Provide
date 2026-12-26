@@ -9,8 +9,8 @@ from ml_provide.problem_files import problem_info
 @pytest.mark.parametrize("kind", ["build", "learn"])
 def test_what_follows_kind(kind: str) -> None:
     """
-    何かを決める課題から種類を変えると, 結果の画面とシートに出す課題の値に,
-    前の決めることの答えを出さないことを確かめる関数
+    何かを決める課題から種類を変えると, 結果の画面とシートに出す課題の
+    情報に, 前に答えた「決めること」を含めないことを確かめる関数
 
     Parameters
     ----------
@@ -21,7 +21,7 @@ def test_what_follows_kind(kind: str) -> None:
     ----------
     None
     """
-    # 何かを決める課題は決めることを持つ
+    # 何かを決める課題には決めることがある
     problem = example_problem(CLASSIFICATION_SAMPLE)
     info = problem_info(problem, None)
     assert info is not None
@@ -34,7 +34,7 @@ def test_what_follows_kind(kind: str) -> None:
     found = problem_info(changed, None)
     assert found == {**info, "kind": kind, "what": None}
 
-    # 種類を答えていない前の問題は, 今までどおり
+    # 種類の問いを足す前に作った問題は, 今までどおり
     old = ml_quest.answer(problem, "issue.kind", None)
     assert problem_info(old, None) == {**info, "kind": None}
 

@@ -6,7 +6,7 @@ import type { LicenseView } from './ready'
 export interface SheetInput {
   /** 題 (つないだ問題の名前. 無ければ推論パッケージの名前) */
   name: string
-  /** 題の下に出す, 何のための結論かの 1 行 (sheetAim の文. 無ければ null) */
+  /** 題の下に出す, 何のための結論かを示す 1 行 (sheetAim の文. 無ければ null) */
   aim?: string | null
   /** 結果を作った日時 (無ければ空) */
   createdAt: string
@@ -43,11 +43,11 @@ export function escapeHtml(text: string): string {
     .replace(/"/g, '&quot;')
 }
 
-/** 何かを決める課題でない課題の種類 (`issue.kind`) ごとの, 課題の 1 文の見出し */
+/** 課題の種類 (`issue.kind`) が build と learn のときに, `issue.pain` の前に付ける見出し */
 const AIM_LABELS: Record<string, string> = { build: '作りたいもの', learn: '知りたいこと' }
 
 /**
- * シートの題の下に出す, 何のための結論かの 1 行を作る
+ * シートの題の下に出す, 何のための結論かを示す 1 行を作る
  *
  * @param info - 推論したときにつないだ問題 (つないでいなければ null か無い)
  * @returns 作る課題なら作りたいもの, 知る課題なら知りたいこと, 他は決めること (答えが無ければ null)
