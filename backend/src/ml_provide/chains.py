@@ -87,6 +87,10 @@ OPTIONAL_STEPS = (
     "aggregate_rows", "fill_dates", "drop_missing", "drop_duplicates"
 )
 
+# 推論のときに, ほかの行の値を使う手順 (過去の値の列を作るものと, 重複した行に
+# 残した行の予測を写すもの)
+ROW_STEPS = ("lag", "drop_duplicates")
+
 
 class ChainPredict(BaseModel):
     # 段の名前から推論パッケージの id
@@ -399,6 +403,63 @@ def last_source(request: Request, problem_id: str) -> Optional[str]:
     return None
 
 
+def step_names(spec: dict[str, Any]) -> set[str]:
+    """
+    レシピの手順をかける列の名前を返す関数
+
+    Parameters
+    ----------
+    spec: dict[str, Any]
+        手順
+
+    Returns
+    ----------
+    names: set[str]
+        当てはめた列か, 手順に書いた列 (書いていなければ空)
+    """
+    found = spec.get("state", {}).get("columns") or spec.get("columns")
+    names = {str(name) for name in (
+        [found] if isinstance(found, str) else found or []
+    )}
+    if isinstance(spec.get("column"), str):
+        names.add(spec["column"])
+
+    return names
+
+
+def thinning_columns(spec: dict[str, Any], targets: list[str]) -> set[str]:
+    """
+    推論のときに, 値によって表の行を減らす目的変数を返す関数
+
+    全ての列を見る手順 (列を書いていないもの) は数えない. 残る行が変わる
+    のは, 目的変数だけが違う行か, 目的変数が空の行のある表だけで, 数えると
+    正解の無い表をほとんど断ってしまうため
+
+    Parameters
+    ----------
+    spec: dict[str, Any]
+        手順
+    targets: list[str]
+        目的変数の列 (データセットの説明の順)
+
+    Returns
+    ----------
+    names: set[str]
+        目的変数の列 (行を減らさない手順なら空)
+    """
+    # 推論では, 1 つ目の目的変数が空の行も残して予測する (ML-EDA の
+    # Dataset.drop_rows と同じ決まり)
+    op = spec.get("op")
+    kept = op == "filter_rows" and spec.get("compare") == "notna"
+    names: set[str] = set()
+    if op in ("filter_rows", "drop_duplicates") and not kept:
+        names = step_names(spec) & set(targets)
+    elif op == "drop_missing":
+        names = step_names(spec) & set(targets[1:])
+
+    return names
+
+
 def step_columns(spec: dict[str, Any], targets: list[str]) -> set[str]:
     """
     レシピの手順が推論のときに読む列を返す関数
@@ -419,12 +480,7 @@ def step_columns(spec: dict[str, Any], targets: list[str]) -> set[str]:
     read: set[str]
         読む列 (目的変数は, 無いと推論できないか, 予測が変わるときだけ)
     """
-    names = spec.get("state", {}).get("columns") or spec.get("columns")
-    changed = {str(name) for name in (
-        [names] if isinstance(names, str) else names or []
-    )}
-    if isinstance(spec.get("column"), str):
-        changed.add(spec["column"])
+    changed = step_names(spec)
     by = spec.get("by") or []
     keys = {str(name) for name in ([by] if isinstance(by, str) else by)}
     if isinstance(spec.get("time"), str):
@@ -477,16 +533,22 @@ def needed_columns(bundle: ml_inference.Bundle) -> Optional[list[str]]:
            for spec in steps):
         targets.append(str(dataset.recipe.get("target")))
 
-    # 削除した列は, 他の手順が読まなければ使わない
+    # 削除した列は, 他の手順が読まなければ使わない. 目的変数の値で行を減らした
+    # 後にほかの行の値を使うと, 目的変数が無いときは減らせずに違う行の値を
+    # 使うので, その目的変数も要る (休みの日を除いてから前の営業日の値を
+    # 読む場合など)
     dropped: set[str] = set()
     read: set[str] = set()
+    thinned: set[str] = set()
     for spec in steps:
         if spec.get("op") == "drop_columns":
-            names = spec.get("state", {}).get("columns") or spec.get("columns")
-            names = [names] if isinstance(names, str) else list(names or [])
-            dropped.update(str(name) for name in names)
-        else:
-            read |= step_columns(spec, targets)
+            dropped |= step_names(spec)
+            continue
+        read |= step_columns(spec, targets)
+        names = step_names(spec)
+        if spec.get("op") in ROW_STEPS and names:
+            read |= thinned - names
+        thinned |= thinning_columns(spec, targets)
     needed = [
         str(name) for name in known
         if str(name) not in dropped - read

@@ -104,11 +104,13 @@ def answers_of(
     Returns
     ----------
     answers: list[list[Any]]
-        status と, 予測の列の値
+        status と, 予測と確信度の列の値
     """
     result = ml_inference.infer(bundle, frame)["frame"]
-    names = ["status", *(name for name in result.columns
-                         if name.startswith("prediction"))]
+    names = ["status", *(
+        name for name in result.columns
+        if name.startswith("prediction") or name == "confidence"
+    )]
     answers: list[list[Any]] = result[names].to_numpy().tolist()
 
     return answers
@@ -149,8 +151,13 @@ def answers_of(
         {"op": "drop_missing", "columns": ["amount", "other"]},
         {"op": "drop_columns", "columns": ["date", "label"]},
     ]}, ["x"]),
+    # 正解が空でない行だけを残す手順は, 推論では行を減らさない
+    ({"steps": [{"op": "drop_missing", "columns": ["amount"]},
+                {"op": "filter_rows", "column": "amount",
+                 "compare": "notna"},
+                {"op": "lag", "columns": ["x"], "lags": [1]}, DROP]}, ["x"]),
 ], ids=["encode", "condition", "log", "standardize", "minmax", "rows",
-        "lead", "range", "aggregate", "made", "several"])
+        "lead", "range", "aggregate", "made", "several", "known"])
 def test_rewritten_target_is_not_needed(
     tmp_path: Path, recipe: dict[str, Any], expected: list[str]
 ) -> None:
@@ -253,6 +260,90 @@ def test_target_read_by_steps_is_needed(
         assert answers_of(bundle, part) != answers_of(bundle, frame)
 
 
+# 前の行の x を作る手順
+PAST = {"op": "lag", "columns": ["x"], "lags": [1]}
+
+# x が同じ行を 1 つにする手順
+ONCE = {"op": "drop_duplicates", "columns": ["x"]}
+
+# 量が少ない行を除く手順
+LARGE = {"op": "filter_rows", "column": "amount", "compare": ">",
+         "value": 20.2}
+
+
+@pytest.mark.parametrize(("recipe", "answer", "needed"), [
+    # 「休み」の日を除いてから前の営業日の値を読むのと同じ形
+    ({"target": "label", "task": "classification", "steps": [
+        {"op": "filter_rows", "column": "label", "compare": "!=",
+         "value": "休み"}, PAST,
+        {"op": "drop_columns", "columns": ["date", "amount", "other"]},
+    ]}, "label", True),
+    ({"steps": [LARGE, PAST, DROP]}, "amount", True),
+    # 除いた行が無いと, 除くはずの行の予測を写す
+    ({"steps": [LARGE, ONCE, {"op": "drop_columns",
+                              "columns": ["date", "label"]}]},
+     "amount", True),
+    ({"steps": [{"op": "drop_duplicates", "columns": ["amount"]}, PAST,
+                DROP]}, "amount", True),
+    # 2 つ目の正解は, 欠損のある行を推論でも除く
+    ({"targets": ["amount", "other"], "steps": [
+        {"op": "drop_missing", "columns": ["other"]}, PAST,
+        {"op": "drop_columns", "columns": ["date", "label"]},
+    ]}, "other", True),
+    ({"targets": ["amount", "other"], "steps": [
+        {"op": "drop_missing", "columns": ["amount", "other"]},
+        {"op": "drop_duplicates", "columns": ["amount"]},
+        {"op": "drop_columns", "columns": ["date", "label"]},
+    ]}, "other", True),
+    # ほかの行の値を使ってから除くなら, 残る行の値は同じ
+    ({"steps": [PAST, LARGE, DROP]}, "amount", False),
+    ({"steps": [ONCE, LARGE, DROP]}, "amount", False),
+    ({"steps": [LARGE, DROP]}, "amount", False),
+    # 正解だけで重複を見る手順は, 正解が無ければ飛ばす. 全ての列が同じ行は,
+    # どちらの行の予測を写しても同じ
+    ({"steps": [LARGE, {"op": "drop_duplicates", "columns": ["amount"]},
+                DROP]}, "amount", False),
+    ({"steps": [LARGE, {"op": "drop_duplicates"}, DROP]}, "amount", False),
+], ids=["closed", "past", "copied", "answers", "second", "partly",
+        "past-first", "once-first", "alone", "answers-last", "whole"])
+def test_target_that_removes_rows(
+    tmp_path: Path, recipe: dict[str, Any], answer: str, needed: bool
+) -> None:
+    """
+    目的変数の値で行を除いた後にほかの行の値を使うレシピだけ, 目的変数を要る
+    列に数え, 数えないレシピでは予測の値が変わらないことを確かめる関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        一時ディレクトリ
+    recipe: dict[str, Any]
+        データセットのレシピ
+    answer: str
+        行を除くのに使う正解の列
+    needed: bool
+        正解の列が要るか
+
+    Returns
+    ----------
+    None
+    """
+    bundle = bundle_of(tmp_path, recipe)
+    assert (answer in (needed_columns(bundle) or [])) == needed
+    # 休みの日, 量が少なく同じ値の行, 2 つ目の正解が空の行のある表 (x が同じ
+    # 2 行の 1 行目を選び, 除くかで次の行の値が変わるようにする)
+    frame = daily_rows().assign(other=np.arange(40.0) % 7)
+    frame.loc[[4, 14, 26], "label"] = "休み"
+    frame.loc[[24, 30], "amount"] = 15.0
+    frame.loc[[6, 18, 24], "other"] = np.nan
+    pairs = zip(answers_of(bundle, frame),
+                answers_of(bundle, frame.drop(columns=[answer])), strict=True)
+    # 除かれずに両方で予測した行の値
+    same = [str(full) == str(part) for full, part in pairs
+            if full[0] == part[0]]
+    assert len(same) > 5 and all(same) != needed
+
+
 @pytest.mark.parametrize("answers", [["rain", "label"], ["rain"], ["label"]],
                          ids=["none", "first", "last"])
 def test_chain_without_answers(
@@ -323,12 +414,18 @@ def test_chain_without_answers(
     assert found[1] == found[0]
 
 
+@pytest.mark.parametrize("steps", [
+    [{"op": "lag", "columns": ["rain"], "lags": [1]}],
+    [{"op": "filter_rows", "column": "rain", "compare": ">", "value": 0},
+     {"op": "lag", "columns": ["a"], "lags": [1]}],
+], ids=["past", "removed"])
 def test_chain_still_refuses_missing_past(
-    client: TestClient, chained: dict[str, Any], tmp_path: Path  # noqa: F811
+    client: TestClient, chained: dict[str, Any], tmp_path: Path,  # noqa: F811
+    steps: list[dict[str, Any]]
 ) -> None:
     """
-    前の行の雨の量から当てる段では, 雨の量が無い表を推論の前に断ることを
-    確かめる関数
+    前の行の雨の量から当てる段と, 雨の量で行を除いてから前の行の値を読む段
+    では, 雨の量が無い表を推論の前に断ることを確かめる関数
 
     Parameters
     ----------
@@ -338,6 +435,8 @@ def test_chain_still_refuses_missing_past(
         段に分けた問題と段ごとの推論パッケージ
     tmp_path: Path
         一時ディレクトリ
+    steps: list[dict[str, Any]]
+        前の段の, 雨の量を読む手順
 
     Returns
     ----------
@@ -347,8 +446,7 @@ def test_chain_still_refuses_missing_past(
         tmp_path / "lagged", chained["csv"], {
             "format_version": 1, "target": "rain", "task": "regression",
             "steps": [
-                {"op": "lag", "columns": ["rain"], "lags": [1]},
-                {"op": "drop_columns", "columns": ["c", "label"]},
+                *steps, {"op": "drop_columns", "columns": ["c", "label"]},
             ], "split": {"method": "random", "valid": 0.2, "seed": 0},
         }, 3, 1
     ))
@@ -369,7 +467,9 @@ def test_chain_still_refuses_missing_past(
 @pytest.mark.parametrize(("steps", "missing"), [
     ([{"op": "standardize", "columns": ["a", "b", "rain"]}], []),
     ([{"op": "lag", "columns": ["rain"], "lags": [1]}], ["rain"]),
-], ids=["rewritten", "past"])
+    ([{"op": "filter_rows", "column": "rain", "compare": ">", "value": 0},
+      {"op": "lag", "columns": ["a"], "lags": [1]}], ["rain"]),
+], ids=["rewritten", "past", "removed"])
 def test_reading_does_not_ask_for_answers(
     client: TestClient, chained: dict[str, Any], tmp_path: Path,  # noqa: F811
     steps: list[dict[str, Any]], missing: list[str]
@@ -395,7 +495,7 @@ def test_reading_does_not_ask_for_answers(
     ----------
     None
     """
-    lagged = steps[0]["op"] == "lag"
+    lagged = steps[-1]["op"] == "lag"
     bundle = create_part(client, "天気だけ", write_part(
         tmp_path / "alone", chained["csv"], {
             "format_version": 1, "target": "rain", "task": "regression",
