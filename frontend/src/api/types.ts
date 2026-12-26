@@ -1807,6 +1807,11 @@ export interface LinkedProblem {
   output?: string | null
   /** 意思決定 (意思決定しない問題の設定と, 扱わない役割は null) */
   decision: Decision | null
+  /**
+   * 効果の推論パッケージで, 配る数の上限を問題の設定で聞かない課題 (作る課題と知る課題) か.
+   * 真なら上限は推論の欄で書き, 空のままなら効果だけを出す
+   */
+  unasked?: boolean
   /** 推論パッケージの既定値に問題の設定の値を重ねた結論の決め方 */
   conclusion: Rules
   /** 何期先まで予測するか */

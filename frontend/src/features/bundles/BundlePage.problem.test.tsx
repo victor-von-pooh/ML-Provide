@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 
 import type { Bundle, Description, ProblemState } from '../../api/types'
@@ -112,6 +112,37 @@ describe('推論パッケージの画面の問題の設定の読み込み', () =
     // 読み込み中の見出しも識別子なので, 読み終えてから確かめる
     await waitFor(() => expect(screen.queryByText('読み込み中')).toBeNull())
     expect(screen.getByRole('heading', { level: 1, name: 't1' })).toBeInTheDocument()
+  })
+
+  it('意思決定が空の理由は、課題の種類に合う API の文で出す', async () => {
+    bundleProblem.mockResolvedValueOnce({
+      ...problem,
+      path: '/p/problem.yaml',
+      linked: {
+        name: '解約の要因',
+        path: '/p/problem.yaml',
+        version: 'v1',
+        created_at: '2026-01-01',
+        role: '予測する',
+        handled: true,
+        decision: null,
+        conclusion: {},
+        horizon: null,
+        basis: null,
+        text: '意思決定しない (予測をそのまま使う)',
+        issues: [],
+      },
+    })
+    renderPage('t1')
+    await waitFor(() => expect(pending).toHaveLength(1))
+    pending[0]?.()
+    fireEvent.click(await screen.findByRole('button', { name: /^調整する/ }))
+    expect(
+      await screen.findByText(
+        '問題「解約の要因」は意思決定しない (予測をそのまま使う) ので、意思決定は空にしている。',
+      ),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/人が決める/)).toBeNull()
   })
 
   it('一覧で問題の設定の欄を出さないと分かる推論パッケージは、問題の設定を読まない', async () => {

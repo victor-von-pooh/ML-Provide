@@ -68,10 +68,13 @@ export function ProblemCard({ bundleId, state }: { bundleId: string; state: Prob
           ) : (
             <p className="text-xs text-ink-2">役割: {linked.role}</p>
           )}
-          {/* 列でない出力 (文, 時間の区間など) は出力の形ごとの結論を作るので, 扱わない役割の注意の色にしない */}
+          {/* 列でない出力 (文, 時間の区間など) は出力の形ごとの結論を作り, 上限を聞かない効果の見積もりは
+              推論の欄で上限を書けるので, 扱わない役割の注意の色にしない */}
           <p
             className={
-              linked.handled || linked.decision || linked.output ? undefined : 'text-warning-text'
+              linked.handled || linked.decision || linked.output || linked.unasked
+                ? undefined
+                : 'text-warning-text'
             }
           >
             {linked.text}

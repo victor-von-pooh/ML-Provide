@@ -297,10 +297,11 @@ export function PremiseCard({
   /** まだ決めていないときの文 */
   idle?: string
   /**
-   * 問題の設定で意思決定しないと答えた結果の, 意思決定の型の選び直しの案内.
+   * 意思決定が無い問題の結果の, 問題の設定での選び直しの案内.
+   * unasked は損得を聞かない課題 (意思決定の型でなく課題の種類を選び直す) か.
    * onOpen は問題の設定の段階へ移る操作 (ML-Studio の下で移れるときだけ. 無ければ文だけ)
    */
-  reselect?: { onOpen?: () => void } | null
+  reselect?: { unasked: boolean; onOpen?: () => void } | null
 }) {
   const decided = tiles !== null
   return (
@@ -332,7 +333,10 @@ export function PremiseCard({
           <p className="text-[15px] text-ink-2">{idle}</p>
           {reselect && (
             <p className="text-[15px] text-ink-2">
-              損得で決めたいときは、{STAGE_NAMES.problem}で意思決定の型を選び直してください。
+              損得で決めたいときは、{STAGE_NAMES.problem}で
+              {reselect.unasked
+                ? '課題の種類を「出力を使って何かを決める」に変えてください。'
+                : '意思決定の型を選び直してください。'}
             </p>
           )}
           {reselect?.onOpen && (

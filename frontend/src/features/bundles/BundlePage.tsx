@@ -83,7 +83,6 @@ import {
 import { formatNumber, formatValue } from '../../lib/format'
 import {
   decisionFieldName,
-  decisionTypeName,
   entryName,
   evaluationColumnName,
   formName,
@@ -407,7 +406,7 @@ function UpliftRows({
         {topText(uplift.k)})
         {uplift.budget === null && (
           <span className="block text-xs text-ink-2">
-            この推論パッケージに既定が無いので、推論の欄で決める。
+            この推論パッケージに既定が無い。配る相手を選ぶときは、推論の欄に書く。
           </span>
         )}
       </Row>
@@ -848,6 +847,9 @@ function PredictCard({
   const uplift = description.uplift
   const treat = kindDecision('treat')
   const [budget, setBudget] = useState(() => String(treat?.budget ?? uplift?.budget ?? ''))
+  // 上限を聞かない課題では, 上限が空なら配る相手を選ばずに効果だけを出す
+  const estimatesOnly = Boolean(uplift && linked?.unasked)
+  const noBudget = estimatesOnly && budget.trim() === ''
   // 値段の推論パッケージは行の表のファイルと, 値段の候補と変える幅の上限 (値段の判断だけ. 欄は割合の小数)
   const price = description.price
   const priceDefaults = kindDecision('price')
@@ -973,7 +975,7 @@ function PredictCard({
     column && !multi ? [...ruleProblems, ...(readyModel ? [] : decisionProblems)] : []
   const fieldErrors: Record<string, string | null> = {
     'predict-capacity': anomaly ? capacityProblem(capacity) : null,
-    'predict-budget': uplift ? budgetProblem(budget) : null,
+    'predict-budget': uplift && !noBudget ? budgetProblem(budget) : null,
     'predict-candidates': price ? parsedCandidates.problem : null,
     'predict-max-change': price ? parsedMaxChange.problem : null,
     'predict-shortage': demand ? parsedShortage.problem : null,
@@ -1004,7 +1006,10 @@ function PredictCard({
           : anomaly
             ? { source: source.trim(), decision: { type: 'triage', capacity: Number(capacity) } }
             : uplift
-              ? { source: source.trim(), decision: { type: 'treat', budget: Number(budget) } }
+              ? {
+                  source: source.trim(),
+                  decision: noBudget ? {} : { type: 'treat', budget: Number(budget) },
+                }
               : price
                 ? {
                     source: source.trim(),
@@ -1099,7 +1104,7 @@ function PredictCard({
   // ② 調整する欄に置く. 打っている間に欄が移らないよう, 今の値でなく既定の値で決める
   const kindFirst = Boolean(
     (anomaly && capacityProblem(kindDefaults.capacity) !== null) ||
-    (uplift && budgetProblem(kindDefaults.budget) !== null) ||
+    (uplift && !estimatesOnly && budgetProblem(kindDefaults.budget) !== null) ||
     (price &&
       (parseCandidates(kindDefaults.candidates).problem !== null ||
         parseMaxChange(kindDefaults.maxChange).problem !== null)) ||
@@ -1680,7 +1685,7 @@ function PredictCard({
                     ? `「${linked.name}」: ${linked.text}`
                     : linked.decision
                       ? `問題「${linked.name}」の損得と結論の決め方を既定にしている。`
-                      : `問題「${linked.name}」は${decisionTypeName('none')} (予測を見て人が決める) ので、意思決定は空にしている。`}
+                      : `問題「${linked.name}」は${linked.text} ので、意思決定は空にしている。`}
                 </p>
               )}
               <DecisionEditor

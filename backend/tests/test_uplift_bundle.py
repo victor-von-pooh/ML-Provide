@@ -6,12 +6,14 @@ from types import ModuleType
 import ml_inference
 import ml_quest
 import pytest
+import yaml
 from fastapi.testclient import TestClient
 from ml_quest import example_problem
 from samples import CLASSIFICATION_SAMPLE
 from test_bundle_v3 import register
 
 from ml_provide.app import create_app
+from ml_provide.problems import is_usable
 
 # 配る判断を持つ見本の問題の設定 (配る数の上限 100)
 COUPON_SAMPLE = "クーポンを配る相手 (効果の見積もり)"
@@ -269,6 +271,67 @@ def test_uplift_problem_decision(
     assert "合う判断が無い" in view["linked"]["text"]
     # 列の予測の問題の設定は, バックテストで数えるので文は無し
     assert view["linked"]["guard_note"] is None
+
+
+@pytest.mark.parametrize("kind", ["build", "learn"])
+def test_uplift_problem_without_budget(
+    client: TestClient, uplift_files: Path, tmp_path: Path, kind: str
+) -> None:
+    """
+    配る数の上限を聞かない課題の効果の見積もりは, 合う判断が無いとは言わずに
+    つなぎ, 上限を空のままにして効果だけを出せることを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    uplift_files: Path
+        推論パッケージと新しい顧客の表を持つディレクトリ
+    tmp_path: Path
+        一時ディレクトリ
+    kind: str
+        課題の種類
+
+    Returns
+    ----------
+    None
+    """
+    # 前に答えた上限 (100) が残っていても, 推論の欄の既定にしない
+    bundle = register(client, uplift_files / "bundle")
+    url = f"/api/bundles/{bundle['id']}"
+    problem = ml_quest.answer(
+        example_problem(COUPON_SAMPLE), "issue.kind", kind
+    )
+    ml_quest.save_problem(problem, tmp_path / "coupon")
+    path = tmp_path / "coupon" / "problem.yaml"
+    linked = client.put(f"{url}/problem", json={"path": str(path)})
+    assert linked.status_code == 200, linked.text
+    view = linked.json()["linked"]
+    assert view["decision"] is None and view["unasked"] is True
+    assert "合う判断が無い" not in view["text"]
+    assert "空のままなら、効果の見積もりだけを出します。" in view["text"]
+    made = client.post(f"{url}/predict", json={
+        "source": str(uplift_files / "customers.csv"), "decision": {}
+    })
+    assert made.status_code == 201, made.text
+    assert made.json()["decision"] is None
+
+    # ML-Studio で選んだ問題の候補にもなる. 効果でない推論パッケージと,
+    # 列の予測の問題では今までどおり
+    assert is_usable(path, "uplift")
+    assert not is_usable(path, "anomaly") and not is_usable(path)
+    ml_quest.save_problem(ml_quest.answer(
+        example_problem(CLASSIFICATION_SAMPLE), "issue.kind", kind
+    ), tmp_path / "column")
+    assert not is_usable(tmp_path / "column" / "problem.yaml", "uplift")
+
+    # 何かを決める課題で上限が空の問題は, 今までどおりつながない
+    decide = tmp_path / "decide" / "problem.yaml"
+    decide.parent.mkdir()
+    decide.write_text(yaml.safe_dump(ml_quest.answer(
+        example_problem(COUPON_SAMPLE), "action.decision", None
+    ), allow_unicode=True), encoding="utf-8")
+    assert not is_usable(decide, "uplift")
 
 
 def test_uplift_measured(client: TestClient, uplift_files: Path) -> None:
