@@ -14,6 +14,7 @@ from samples import FORECAST_SAMPLE
 from test_chains import (  # noqa: F401
     PROBLEM_ID,
     chained,
+    chained_problem,
     write_chain_result,
 )
 from test_progress import (  # noqa: F401
@@ -464,6 +465,75 @@ def test_shared_project(
     )
     for name in (A, B):
         assert get(client, name).json()["next"]["path"] == "/results/r1"
+
+
+def test_shared_part_project(
+    client: TestClient, pathfinder_home: Path, tmp_path: Path,  # noqa: F811
+) -> None:
+    """
+    段の学習のプロジェクトを別の問題も記録しているとき, 段の自動の登録でも
+    名前の順で先の問題の名前を使うことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    pathfinder_home: Path
+        ML-Pathfinder の保存場所
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    source = client.post("/api/samples").json()[0]["path"]
+    projects = tmp_path / "projects"
+    chained_problem(pathfinder_home, projects)
+    for part in ("weather", "umbrella"):
+        make_run(projects / part, source)
+    problem = example_problem(FORECAST_SAMPLE)
+    save(
+        tmp_path, "000000000000", {**problem, "name": "先の問題"},
+        projects / "umbrella"
+    )
+    body = auto(client, PROBLEM_ID).json()
+    assert body["created"] is True and body["chained"] is True
+    assert "先の問題" in body["bundle"]["name"]
+    assert body["problem_name"] == "傘を持っていくか"
+
+
+def test_id_in_other_field_is_not_counted(
+    client: TestClient, tmp_path: Path  # noqa: F811
+) -> None:
+    """
+    識別子が別の項目に書かれているだけの結果 (前の段で使った推論パッケージ
+    など) を, その推論パッケージの結果と数えないことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    source = client.post("/api/samples").json()[0]["path"]
+    project = tmp_path / "project"
+    place = make_run(project, source)
+    save(tmp_path, A, example_problem(FORECAST_SAMPLE), project)
+    made = client.post("/api/bundles", json={"path": str(place)}).json()["id"]
+    before = get(client, A).json()
+    parts = {"chain": {"problem_id": B, "parts": [{"bundle_id": made}]}}
+    write_result(tmp_path, "z1", "bundle_id", "ffffffffffff", parts)
+    assert before["state"] == "none" and get(client, A).json() == before
+
+    # 自分の結果があっても, 案内する結果は変わらない
+    write_result(tmp_path, "a1", "bundle_id", made, amount_result(0.5))
+    assert get(client, A).json()["next"]["path"] == "/results/a1"
 
 
 def test_truncated_listing_keeps_order(

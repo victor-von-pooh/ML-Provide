@@ -398,9 +398,9 @@ def results_with(
     ids: set[str]
         推論パッケージか問題の識別子
 
-    Yields
+    Returns
     ----------
-    result: tuple[str, dict[str, Any]]
+    iterator: Iterator[tuple[str, dict[str, Any]]]
         結果の識別子と result.yaml の中身 (読めない結果と, 途中で消えた
         結果は飛ばす). 識別子がどの項目の値かは, 受け取る側で確かめる
     """
