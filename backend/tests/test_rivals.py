@@ -34,9 +34,9 @@ from ml_provide.briefs import (
 from ml_provide.checks import result_check
 from ml_provide.rivals import (
     center_answers,
+    chosen_metric,
     current_question,
     current_values,
-    judged_metric,
     table_answers,
     trivial_rows,
     untested_row,
@@ -73,17 +73,14 @@ LOSS_ROWS: list[dict[str, Any]] = [
                      "返すモデル"},
 ]
 
-# 学習・評価の判定と同じ相手と比べたことの箇条
+# 何と比べたかの箇条 (accuracy を選んだ実験と, loss を選んだ実験)
 SAME_RIVAL = (
     "比べる相手は、学習・評価の判定と同じ「常に「要らない」を返すモデル」です。"
 )
-
-# 同じ表で, loss の差で判定できる件数のもの (上は件数が少ないので, 学習・評価
-# の判定は正解の数で出る)
-MANY_LOSS_ROWS: list[dict[str, Any]] = [
-    {**LOSS_ROWS[0], "rows": 40, "correct": 30, "trivial_correct": 20},
-    {**LOSS_ROWS[1], "rows": 40, "correct": 30},
-]
+LOSS_RIVAL = (
+    "渡した表では、問題の設定で選んだ cross-entropy loss でなく、accuracy で"
+    "「常に「要らない」を返すモデル」と比べました。"
+)
 
 # 量の比べる相手 (平均値 10 と中央値 16)
 AMOUNT_RIVALS: dict[str, Any] = {
@@ -198,54 +195,49 @@ def test_table_answers_from_file(tmp_path: Path) -> None:
     )] == [10.0, 16.62345]
 
 
-def test_judged_metric() -> None:
+def test_chosen_metric() -> None:
     """
-    学習・評価の判定が accuracy 以外の指標で出たときだけ, その指標の名前を
+    元の実験が分類を accuracy 以外の指標で比べたときだけ, その指標の名前を
     返すことを確かめる関数
 
     Returns
     ----------
     None
     """
-    assert judged_metric(MANY_LOSS_ROWS) == "cross-entropy loss"
-    # 件数が少なければ, loss を選んでいても正解の数で判定する
-    assert judged_metric(LOSS_ROWS) is None
-    # accuracy を選んだ表と, 表の無い実験
-    accuracy = {**MANY_LOSS_ROWS[1], "metric": "accuracy",
-                "metric_name": "accuracy", "value": 0.75,
-                "trivial_value": 0.5, "diff_mean": 0.25}
-    assert judged_metric([MANY_LOSS_ROWS[0], accuracy]) is None
-    assert judged_metric([]) is None
+    assert chosen_metric(LOSS_ROWS, "label") == "cross-entropy loss"
+    # 別の列の行, accuracy を選んだ表, 指標の行の無い表
+    assert chosen_metric(LOSS_ROWS, "other") is None
+    accuracy = {**LOSS_ROWS[1], "metric": "accuracy",
+                "metric_name": "accuracy"}
+    assert chosen_metric([LOSS_ROWS[0], accuracy], "label") is None
+    assert chosen_metric(LOSS_ROWS[:1], "label") is None
 
 
-def test_rival_points_with_judged_metric() -> None:
+def test_rival_points_with_chosen_metric() -> None:
     """
-    学習・評価の判定が別の指標で出たときは, 同じ相手と比べたとは言わず,
-    判定の指標と渡した表で比べた相手を分けて書くことを確かめる関数
+    元の実験が別の指標で比べたときは, 学習・評価の判定と同じ相手とは言わず,
+    渡した表を何で比べたかを書くことを確かめる関数
 
     Returns
     ----------
     None
     """
     check: dict[str, Any] = {
-        "baseline_name": "常に「晴れ」を返すモデル", "rivals": 1,
-        "rival_names": ["常に「晴れ」を返すモデル"],
-        "judged": "cross-entropy loss",
+        "baseline_name": "常に「要らない」を返すモデル", "rivals": 1,
+        "rival_names": ["常に「要らない」を返すモデル"],
+        "chosen_metric": "cross-entropy loss",
     }
-    assert rival_points(check) == [
-        "学習・評価の判定は cross-entropy loss で出しています。渡した表では、"
-        "「常に「晴れ」を返すモデル」と accuracy で比べました。"
-    ]
+    assert rival_points(check) == [LOSS_RIVAL]
     # 相手が 2 つあり, 数え直せない相手もあるとき
     more = {**check, "rivals": 2, "uncounted": ["微調整の前の既製のモデル"],
-            "rival_names": [*check["rival_names"], "今のやり方 (傘を見る)"]}
+            "rival_names": [*check["rival_names"], "今のやり方 (空を見る)"]}
     assert rival_points(more) == [
         "学習・評価の判定の相手のうち、「微調整の前の既製のモデル」は渡した"
         "表で数え直せないので比べていません。",
-        "学習・評価の判定は cross-entropy loss で出しています。渡した表では"
-        " accuracy で比べました。比べた相手 (「常に「晴れ」を返すモデル」、"
-        "「今のやり方 (傘を見る)」) のうち、最も手強いのは「常に「晴れ」を"
-        "返すモデル」です。",
+        "渡した表では、問題の設定で選んだ cross-entropy loss でなく、"
+        "accuracy で比べました。比べた相手 (「常に「要らない」を返すモデル」、"
+        "「今のやり方 (空を見る)」) のうち、最も手強いのは「常に「要らない」"
+        "を返すモデル」です。",
     ]
 
 
@@ -867,11 +859,8 @@ def test_center_answers_needs_column() -> None:
     ([{"rows": 8, "correct": 6, "trivial_correct": 4,
        "trivial_answer": "要らない",
        "trivial_name": "常に「要らない」を返すモデル"}], SAME_RIVAL),
-    (LOSS_ROWS, SAME_RIVAL),
-    (MANY_LOSS_ROWS,
-     "学習・評価の判定は cross-entropy loss で出しています。渡した表では、"
-     "「常に「要らない」を返すモデル」と accuracy で比べました。"),
-], ids=["accuracy", "loss", "many_loss"])
+    (LOSS_ROWS, LOSS_RIVAL),
+], ids=["accuracy", "loss"])
 def test_predict_class_actions_with_table(
     client: TestClient, tmp_path: Path,  # noqa: F811
     table: list[dict[str, Any]], point: str
@@ -928,8 +917,10 @@ def test_predict_class_actions_with_table(
     assert check["baseline_label"] == "要らない"
     assert check["rivals"] == 1
     assert check["actions"]["rows"] == check["rows"]
-    assert point in view["brief"]["points"]
-    assert (SAME_RIVAL in view["brief"]["points"]) == (point == SAME_RIVAL)
+    assert [
+        item for item in view["brief"]["points"]
+        if item in (SAME_RIVAL, LOSS_RIVAL)
+    ] == [point]
 
 
 def test_question_only_when_unanswered() -> None:

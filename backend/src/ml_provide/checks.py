@@ -200,10 +200,10 @@ def class_check(
     Returns
     ----------
     check: Optional[dict[str, Any]]
-        result_check の分類の中身 (actions の無いもの). 学習・評価の判定が
-        accuracy 以外の指標で出たなら, その名前 judged も持つ. 相手を残す前の
-        結果は前の数え方 (この表で最も多い答え) で, 相手の名前を持たない.
-        相手が無ければ None
+        result_check の分類の中身 (actions の無いもの). 元の実験が accuracy
+        以外の指標で比べたなら, その名前 chosen_metric も持つ. 相手を残す
+        前の結果は前の数え方 (この表で最も多い答え) で, 相手の名前を持た
+        ない. 相手が無ければ None
     """
     if rivals is None:
         common = truth.value_counts()
@@ -243,9 +243,9 @@ def class_check(
         ) else spec.get("named"),
         "question": spec.get("question"),
     }
-    # 学習・評価の判定が別の指標で出たなら, 同じ相手と言わないために残す
-    if spec.get("judged"):
-        check["judged"] = str(spec["judged"])
+    # 元の実験が別の指標で比べたなら, 同じ相手と言わないために残す
+    if spec.get("chosen_metric"):
+        check["chosen_metric"] = str(spec["chosen_metric"])
 
     return check
 
