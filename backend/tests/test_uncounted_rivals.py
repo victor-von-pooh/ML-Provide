@@ -14,12 +14,13 @@ from verdict_helpers import write_evaluation
 from ml_provide.briefs import (
     REFERENCE_POINT,
     UNCOUNTED_REASON,
+    UNRESTORED_REASON,
     aligned_brief,
     brief_of,
     rival_points,
     same_measure,
 )
-from ml_provide.rivals import uncounted_names
+from ml_provide.rivals import UNIT_NOTE, uncounted_names
 
 # 頭だけ学習したモデルの名前 (ML-Quest の学習のスクリプトが判定の表に書く名前)
 HEAD = "既製の特徴の上に頭だけ学習したモデル (backbone: openai/whisper-tiny)"
@@ -260,6 +261,147 @@ def test_uncounted_without_experiment() -> None:
     assert REFERENCE_POINT not in found["points"]
     assert UNCOUNTED_POINT in found["points"]
     assert "よく当たります" not in "".join(found["points"])
+
+
+# 目的の値を対数にして学習したので外した相手と, 残った相手の名前
+LOST = "常に平均値 (2.475) を返すモデル"
+KEPT = "常に中央値 (11.7) を返すモデル"
+
+
+def unrestored_meta(value: float, **more: Any) -> dict[str, Any]:
+    """
+    元の単位に戻せずに外した相手を持つ, 正解の列と比べた回帰の結果を返す関数
+
+    Parameters
+    ----------
+    value: float
+        渡した表のモデルの MAE (残った相手は 10)
+    **more: Any
+        確認に足す項目
+
+    Returns
+    ----------
+    meta: dict[str, Any]
+        result.yaml の中身
+    """
+    check = {
+        "metric": "mae", "value": value, "baseline": 10.0,
+        "baseline_name": KEPT, "baseline_label": None, "rows": 100,
+        "diff_mean": value - 10.0, "diff_sd": 5.0, "rivals": 1,
+        "rival_names": [KEPT], "unrestored": [LOST], **more,
+    }
+    meta = {
+        "task": "regression", "summary": {"predicted": 100},
+        "has_target": True, "check": check,
+    }
+
+    return meta
+
+
+@pytest.mark.parametrize(
+    ("value", "learned", "level"),
+    [
+        # 負けたら, 学習のときの判定があっても無くても下げる
+        (20.0, "good", "bad"), (20.0, "unclear", "bad"), (20.0, "bad", "bad"),
+        (20.0, "unknown", "bad"),
+        # 勝つか, 差がはっきりしなければ, 学習のときの判定のまま
+        (2.0, "good", "good"), (2.0, "unclear", "unclear"),
+        (2.0, "bad", "bad"), (10.1, "good", "good"),
+        # 外した相手の方が手強いことがあるので, 判定が無ければ言い切らない
+        (2.0, "unknown", "unknown"), (10.1, "unknown", "unknown"),
+    ],
+)
+def test_unrestored_check_lowers(
+    value: float, learned: str, level: str
+) -> None:
+    """
+    元の単位に戻せずに外した相手があっても, 残った相手に負けたら結論を下げる
+    ことを確かめる関数 (数え直せない相手とは違い, 結論の決め方は変えない)
+
+    Parameters
+    ----------
+    value: float
+        渡した表のモデルの MAE (残った相手は 10)
+    learned: str
+        学習のときの判定
+    level: str
+        結論の色
+
+    Returns
+    ----------
+    None
+    """
+    meta = unrestored_meta(value)
+    verdict = {
+        "level": learned, "title": "学習のときの見出し",
+        "text": "テスト用の数の文。", "split": "test", "rows": 60,
+        "measure": "metric",
+    }
+    found = aligned_brief(brief_of(meta), verdict, meta)
+    assert found is not None and found["level"] == level
+    assert UNIT_NOTE.format(names=f"「{LOST}」") in found["points"]
+    assert (found["reason"] == UNRESTORED_REASON) == (level == "unknown")
+    if level == "unknown":
+        assert REFERENCE_POINT not in found["points"]
+
+
+@pytest.mark.parametrize(
+    ("learned", "level"), [("good", "good"), ("unknown", "unknown")]
+)
+def test_uncounted_and_unrestored(learned: str, level: str) -> None:
+    """
+    数え直せない相手と, 元の単位に戻せずに外した相手の両方があれば, 負けても
+    数え直せない相手の決まりのとおり結論を下げないことを確かめる関数
+
+    Parameters
+    ----------
+    learned: str
+        学習のときの判定
+    level: str
+        結論の色
+
+    Returns
+    ----------
+    None
+    """
+    meta = unrestored_meta(20.0, uncounted=[HEAD])
+    verdict = {
+        "level": learned, "title": "学習のときの見出し",
+        "text": "テスト用の数の文。", "split": "test", "rows": 60,
+        "measure": "metric",
+    }
+    found = aligned_brief(brief_of(meta), verdict, meta)
+    assert found is not None and found["level"] == level
+    assert (found["reason"] == UNCOUNTED_REASON) == (level == "unknown")
+    assert {UNCOUNTED_POINT, UNIT_NOTE.format(names=f"「{LOST}」")} <= set(
+        found["points"]
+    )
+
+
+def test_rival_points_with_unrestored() -> None:
+    """
+    元の単位に戻せずに外した相手があるとき, 外した理由と比べた相手を書き,
+    学習・評価の判定と同じ相手とも, 数え直せないとも言わないことを確かめる
+    関数
+
+    Returns
+    ----------
+    None
+    """
+    check = unrestored_meta(20.0)["check"]
+    note = UNIT_NOTE.format(names=f"「{LOST}」")
+    assert rival_points(check) == [
+        note, f"比べた相手は「{KEPT}」だけです。"
+    ]
+    more = {**check, "rivals": 2, "rival_names": [KEPT, "今のやり方"]}
+    listed = (
+        f"比べた相手 (「{KEPT}」、「今のやり方」) のうち、最も手強いのは"
+        f"「{KEPT}」です。"
+    )
+    assert rival_points(more) == [note, listed]
+    assert rival_points({**more, "uncounted": [HEAD]}) == [
+        UNCOUNTED_POINT, note, listed
+    ]
 
 
 def test_same_measure_drops_counted_point() -> None:

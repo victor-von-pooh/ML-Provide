@@ -14,7 +14,10 @@ from typing import Any, Optional
 
 import ml_inference
 import ml_quest
+import numpy as np
 import pandas as pd
+from ml_inference.class_labels import class_names
+from ml_inference.predict import inverse_column
 from ml_quest.problem import applies
 from ml_quest.questions import BY_ID
 from ml_quest.verdict import (
@@ -50,10 +53,21 @@ WHOLE_TEXT = re.compile(r"-?[0-9]+\.0+")
 # 学習用の値を常に返すモデルの名前 (ML-Quest の学習のスクリプトが評価の
 # 表に書く名前. 量は返す値を有効数字 4 桁で, 分類はクラスを「」で囲む)
 AMOUNT_NAME = re.compile(
-    r"常に(?:列ごとの)?(?:平均値|中央値|最頻値) \((?P<answer>[^()]+)\) を"
-    r"返すモデル"
+    r"常に(?:列ごとの)?(?P<label>平均値|中央値|最頻値) "
+    r"\((?P<answer>[^()]+)\) を返すモデル"
 )
 CLASS_NAME = re.compile(r"常に「(?P<answer>.+)」を返すモデル")
+
+# 目的の値を対数にして学習しても, 戻せば元の値のものになる相手. 順番と
+# 等しさは対数にしても変わらない. 平均は, 戻しても元の値の平均にならない
+CURVE_LABELS = frozenset({"中央値", "最頻値"})
+
+# 元の単位に戻せずに外した相手を知らせる文. 外した相手の方が手強いことがある
+# ので, 黙って外さない
+UNIT_NOTE = (
+    "目的の値を対数などに変えて学習しているので、{names}は元の単位に戻せず、比べて"
+    "いません。"
+)
 
 # 量を決める型の損の差の表で, 学習用の分位点を常に答える相手の名前 (ML-Quest
 # の学習のスクリプトが書く名前. 答える値は有効数字 4 桁. 丸めない値は行の
@@ -502,6 +516,121 @@ def center_answers(
     return answers
 
 
+def original_answers(
+    bundle: ml_inference.Bundle, column: str, answers: list[dict[str, Any]]
+) -> tuple[list[dict[str, Any]], list[str]]:
+    """
+    学習用の値を常に返すモデルの, 返す値と名前の中の値を, 目的の値の元の
+    単位に戻す関数
+
+    評価の表の値は前処理の後の単位で書かれているが, 比べる正解は元の単位
+    のため
+
+    Parameters
+    ----------
+    bundle: ml_inference.Bundle
+        推論パッケージ (レシピの目的の値の変え方)
+    column: str
+        比べる正解の列
+    answers: list[dict[str, Any]]
+        量の相手 (table_answers か center_answers の値)
+
+    Returns
+    ----------
+    restored: tuple[list[dict[str, Any]], list[str]]
+        元の単位の相手と, 戻すと名前と中身が合わなくなるので外した相手の
+        名前. 目的の値を変えずに学習していれば, 渡した相手のまま
+    """
+    # 目盛りの間が等しいままなら, 足し算と掛け算だけの変え方 (標準化など)
+    marks = np.arange(3, dtype=np.float64)
+    points = inverse_column(bundle, marks, column)
+    if np.array_equal(points, marks):
+        return answers, []
+    steps = np.diff(points)
+    straight = bool(np.isclose(steps[0], steps[1], atol=0.0))
+    kept: list[dict[str, Any]] = []
+    lost: list[str] = []
+    for item in answers:
+        matched = AMOUNT_NAME.fullmatch(item["name"])
+        label = matched["label"] if matched is not None else None
+        value = float(inverse_column(bundle, item["answer"], column))
+        if not math.isfinite(value) or not (
+            straight or label in CURVE_LABELS
+        ):
+            lost.append(item["name"])
+            continue
+        kept.append({"name": renamed(item["name"], matched, value),
+                     "answer": value})
+
+    return kept, lost
+
+
+def original_quantile(
+    bundle: ml_inference.Bundle, column: str,
+    quantile: Optional[dict[str, Any]]
+) -> Optional[dict[str, Any]]:
+    """
+    学習用の分位点を常に答える相手の値を, 目的の値の元の単位に戻す関数
+
+    大小の順は対数や標準化で変わらないので, 戻した値も同じ水準の分位点に
+    なる
+
+    Parameters
+    ----------
+    bundle: ml_inference.Bundle
+        推論パッケージ (レシピの目的の値の変え方)
+    column: str
+        比べる正解の列
+    quantile: Optional[dict[str, Any]]
+        quantile_answer の値
+
+    Returns
+    ----------
+    restored: Optional[dict[str, Any]]
+        元の単位の相手. 目的の値を変えずに学習していれば渡したまま. 相手が
+        無いか, 有限の値に戻せなければ None
+    """
+    if quantile is None:
+        return None
+    value = float(inverse_column(bundle, quantile["answer"], column))
+    if value == quantile["answer"]:
+        return quantile
+    if not math.isfinite(value):
+        return None
+    name = renamed(quantile["name"], QUANTILE_NAME.fullmatch(quantile["name"]),
+                   value)
+    restored = {**quantile, "name": name, "answer": value}
+
+    return restored
+
+
+def renamed(name: str, matched: Optional[re.Match[str]], value: float) -> str:
+    """
+    相手の名前の中の値を書き換える関数
+
+    Parameters
+    ----------
+    name: str
+        名前
+    matched: Optional[re.Match[str]]
+        名前を AMOUNT_NAME か QUANTILE_NAME で読んだもの (合わなければ
+        None)
+    value: float
+        新しい値
+
+    Returns
+    ----------
+    text: str
+        値を有効数字 4 桁で入れた名前 (値の無い名前はそのまま)
+    """
+    if matched is None:
+        return name
+    start, end = matched.span("answer")
+    text = f"{name[:start]}{value:.4g}{name[end:]}"
+
+    return text
+
+
 def problem_value(problem: dict[str, Any], key: str) -> Any:
     """
     問題の設定の今の答えを, 形が崩れていれば None にして返す関数
@@ -586,6 +715,67 @@ def current_rule(
     return rule
 
 
+def written_names(bundle: ml_inference.Bundle) -> dict[str, str]:
+    """
+    推論パッケージのクラスから, データに書いてある名前への対応を返す関数
+
+    学習の結果の評価の表と今のやり方の決まりは, 推論パッケージのクラスで
+    書かれている. クラスを番号に変えて学習していれば, データに書いてある
+    名前に戻さないと正解と合わない
+
+    Parameters
+    ----------
+    bundle: ml_inference.Bundle
+        推論パッケージ
+
+    Returns
+    ----------
+    names: dict[str, str]
+        比べる文字にしたクラスから名前 (分類でなければ空)
+    """
+    names = dict(zip(
+        (label_text(value) for value in bundle.classes), class_names(bundle),
+        strict=True
+    )) if bundle.form == "class" else {}
+
+    return names
+
+
+def positive_class(
+    bundle: ml_inference.Bundle, value: Any
+) -> Optional[str]:
+    """
+    問題に書いた当たりのクラスが, 推論パッケージのどのクラスかを返す関数
+
+    問題には, 目的の列に書いてある値で答える (ML-Quest が候補に出すのも,
+    データに無いと知らせるのもその値). 1 と 2 を番号の 0 と 1 に変えて学習
+    したなら, 「1」は番号の 1 でなく値の 1 を指す. 値に無いときだけ, 番号と
+    して読む (ML-Quest の学習のスクリプトは番号と比べるので, 番号で答え直し
+    ている問題もあるため)
+
+    Parameters
+    ----------
+    bundle: ml_inference.Bundle
+        推論パッケージ
+    value: Any
+        問題に書いた当たりのクラス (答えていなければ None)
+
+    Returns
+    ----------
+    label: Optional[str]
+        推論パッケージのクラス (比べる文字. 当たるクラスが無ければ None)
+    """
+    if value in (None, ""):
+        return None
+    text = label_text(value)
+    written = written_names(bundle)
+    found = next((label for label, name in written.items()
+                  if label_text(name) == text),
+                 text if text in written else None)
+
+    return found
+
+
 def class_rule(
     problem: dict[str, Any], bundle: ml_inference.Bundle,
     current: dict[str, Any]
@@ -612,20 +802,41 @@ def class_rule(
         type (column), column, positive (当たりのクラス), other (もう 1
         つのクラス). 使えなければ None
     """
-    positive = problem_value(problem, POSITIVE_KEY)
+    hit = positive_class(bundle, problem_value(problem, POSITIVE_KEY))
     classes = [label_text(value) for value in bundle.classes]
     column = current.get("column")
     if current.get("type") != "column" or not isinstance(column, str) or (
-        positive is None
-    ) or len(classes) != 2 or label_text(positive) not in classes:
+        hit is None
+    ) or len(classes) != 2:
         return None
-    hit = label_text(positive)
     rule = {
         "type": "column", "column": column, "positive": hit,
         "other": next(name for name in classes if name != hit),
     }
 
     return rule
+
+
+def has_current(problem: dict[str, Any]) -> bool:
+    """
+    今のやり方をデータで答えた問題かを返す関数
+
+    Parameters
+    ----------
+    problem: dict[str, Any]
+        推論パッケージを作った段の問題の設定
+
+    Returns
+    ----------
+    answered: bool
+        答えていれば True (答えから行ごとの値を作れるかは見ない)
+    """
+    answered = any(
+        isinstance(value, dict) and "type" in value
+        for value in (problem_value(problem, key) for key in CURRENT_KEYS)
+    )
+
+    return answered
 
 
 def current_question(problem: dict[str, Any]) -> Optional[str]:
@@ -647,12 +858,8 @@ def current_question(problem: dict[str, Any]) -> Optional[str]:
         問いの題 (ML-Quest の問い). 今のやり方をデータで答えているか, 問い
         がこの問題に出ないか, 題を取れなければ None
     """
-    answered = any(
-        isinstance(value, dict) and "type" in value
-        for value in (problem_value(problem, key) for key in CURRENT_KEYS)
-    )
     question = BY_ID.get(CURRENT_QUESTION)
-    if answered or question is None:
+    if has_current(problem) or question is None:
         return None
     try:
         shown = applies(problem, question)
@@ -691,10 +898,11 @@ def rival_spec(
         answers (学習用のデータから作った, 常に同じ値を返すモデルの name
         と answer), current (今のやり方の決まり. 無ければ None),
         current_name (今のやり方の名前), uncounted (評価の表の相手のうち,
-        渡した表で数え直せない相手の名前. uncounted_names), named (問題の
-        設定で答えた比べる
-        相手の名前. 学習で今のやり方と比べなかったことの評価の名前が先.
-        無ければ None), question (今のやり方を書く問いの題. 評価があれば
+        渡した表で数え直せない相手の名前. uncounted_names), unrestored (目的の
+        値を変えて学習したので, 元の単位に戻せずに外した相手の名前. 残った
+        相手に負けたら結論を下げるので, uncounted には入れない), named (問題
+        の設定で答えた比べる相手の名前. 学習で今のやり方と比べなかったことの
+        評価の名前が先. 無ければ None), question (今のやり方を書く問いの題. 評価があれば
         その問い. 今のやり方を答えた問題, 問いが出ない問題と, 問題が
         無ければ None), broken (評価の表の形が崩れているか), quantile
         (量を決める型の損の差の表の, 学習用の分位点を常に答える相手.
@@ -735,6 +943,10 @@ def rival_spec(
         LOGGER.warning("比べる相手の表を読めません", exc_info=error)
     if not answers and amount and not broken:
         answers = center_answers(bundle, target)
+    unrestored: list[str] = []
+    if amount:
+        answers, unrestored = original_answers(bundle, target, answers)
+        quantile = original_quantile(bundle, target, quantile)
 
     # つないだ問題の今のやり方と, 問題の設定で答えた比べる相手の名前
     problem = linked_problem(entry) if entry is not None else None
@@ -758,6 +970,7 @@ def rival_spec(
     spec = {
         "answers": answers, "current": rule,
         "uncounted": uncounted_names(table, target, rule is not None),
+        "unrestored": unrestored,
         "current_name": (
             CURRENT_NAME.format(name=named) if named else DEFAULT_CURRENT
         ),

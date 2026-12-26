@@ -65,7 +65,7 @@ make serve   # 画面をビルドして http://127.0.0.1:8769 で起動 (Ctrl+C 
 
 起動すると `ML-Provide を開く: http://127.0.0.1:8769/api/auth?token=...` の行が出るので, その URL をブラウザで開く (トークンは起動ごとに変わる. 決まったトークンにする場合は環境変数 `ML_PROVIDE_TOKEN`). ポートは `make serve PORT=8800` のように変えられる.
 
-登録した推論パッケージと推論の結果は `~/.ml-provide/` に置く. 場所は環境変数 `ML_PROVIDE_HOME` で変えられる. 問題の一覧は, ML-Pathfinder の保存場所 `~/.ml-pathfinder/` から読む. この場所は, ML-Pathfinder と同じ環境変数 `ML_PATHFINDER_HOME` で変えられる.
+登録した推論パッケージ, 推論の結果, 決めた評価で測った結果は `~/.ml-provide/` に置く. 場所は環境変数 `ML_PROVIDE_HOME` で変えられる. 問題の一覧は, ML-Pathfinder の保存場所 `~/.ml-pathfinder/` から読む. この場所は, ML-Pathfinder と同じ環境変数 `ML_PATHFINDER_HOME` で変えられる.
 
 自作の部品と, 拡散のサンプリングのような繰り返しの手順も使える. 読み込むモジュールの名前を, 部品は環境変数 `ML_PROVIDE_UNITS` に, 手順は `ML_PROVIDE_PROCEDURES` に, `,` で区切って書く (`ml-provide` を直接起動するときは `--units` と `--procedures` でもよい). 部品の書き方は [ML-ModelControl の README](https://github.com/victor-von-pooh/ML-ModelControl#readme) にあり, 手順は `ml_inference.register_procedure` で登録する. モジュールを置いたディレクトリは, 環境変数 `PYTHONPATH` に足して, バックエンドの Python から import できるようにする. `make serve` は `backend` のディレクトリで起動するので, `PYTHONPATH` は絶対パスで書く. 読めないモジュールがあると起動しない. モジュールを直したら起動し直す.
 
