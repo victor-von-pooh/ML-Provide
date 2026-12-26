@@ -21,21 +21,23 @@ from typing import Any, Optional
 
 import ml_inference
 import ml_quest
-from ml_inference.class_labels import class_names
 from ml_inference.evaluation import evaluation_rows, path_version
 from ml_inference.measure import POSITIVE_METRICS
-from ml_inference.predict import lead_step
-from ml_quest.measurement import MEASUREMENT_VERSION
+from ml_inference.predict import TABLE_KINDS, lead_step, load_source
+from ml_quest.measurement import MEASUREMENT_VERSION, require_same
 from ml_quest.theme import EVALUATION_UNVERSIONED, has_evaluation_shape
 
-from ml_provide.cache import weights_of
+from ml_provide.cache import open_bundle, weights_of
 from ml_provide.problem_files import linked_problem
+from ml_provide.reasons import UNREADABLE_FILE
 from ml_provide.rivals import (
     POSITIVE_KEY,
     class_current,
     has_current,
     label_text,
+    positive_class,
     problem_value,
+    written_names,
 )
 from ml_provide.store import Store
 
@@ -78,6 +80,9 @@ BAD_OPTIONS = (
 CHANGED = (
     "測っている間に評価のデータが書き換わりました。もう一度測ってください。"
 )
+REBUILT = (
+    "測っている間に推論パッケージが作り直されました。もう一度測ってください。"
+)
 UNREADABLE = "測った結果 {name} のファイルを読めません。測り直してください。"
 MANY_TARGETS = (
     "目的変数が 2 つ以上あるモデルなので、行ごとの答えを 1 つに決められませ"
@@ -94,9 +99,17 @@ NO_SIMPLE = (
     "学習用のデータで、いつも同じ答えを返すとしたら何を答えるかが分かりません"
     "。学習の結果の評価の表がある推論パッケージなら測れます。"
 )
+NO_UNIT = (
+    "目的の値を対数などに変えて学習しているので、いつも同じ答えを返すやり方の"
+    "値を元の単位に戻せず、測れません。"
+)
 NO_PROBLEM = (
     "この推論パッケージには問題がつながっていないので、今のやり方が分かりま"
     "せん。"
+)
+LOST_PROBLEM = (
+    "つないだ問題のファイルが無いか、読めないか、別の問題に変わっているので、"
+    "今のやり方が分かりません。問題をつなぎ直してください。"
 )
 UNANSWERED = (
     "今のやり方をデータで書いていないので、比べられません。比べるには、問題の"
@@ -138,8 +151,28 @@ SPLIT_NOTE = (
     "さい。"
 )
 PART_NOTE = (
-    "答えを作れなかった件が {count} {unit}あり、その件は比べていません。"
+    "モデルが測れた {total} {unit}のうち {count} {unit}は、答えを作れなかった"
+    "ので比べていません。"
 )
+UNIT_NOTE = (
+    "学習のときに比べた{names}は、目的の値を対数などに変えて学習していて、元の"
+    "単位に戻せないので比べていません。"
+)
+UNCHECKED_OTHER = (
+    "比べる相手が学習に使った件を確かめられないので、差が相手に有利に出ている"
+    "かもしれません。"
+)
+UNCHECKED_RESULT = (
+    "このモデルが学習に使った件を確かめられないので、差がこのモデルに有利に"
+    "出ているかもしれません。"
+)
+
+
+# 測った結果の番号と, ml_quest.measured の値
+Found = tuple[str, dict[str, Any]]
+
+# 開いている間に推論パッケージが作り直されたときに, 開き直す回数の上限
+OPEN_TRIES = 3
 
 
 @dataclass(frozen=True)
@@ -315,15 +348,24 @@ def positive_of(
     ----------
     positive: Optional[str]
         問題の当たりのクラス, 推論パッケージの意思決定か結論の決め方の陽性の
-        クラスの順に, 最初に見つけたもの (どれも無ければ None)
+        クラスの順に, 最初に見つけたものの, データに書いてある名前 (どれも
+        無ければ None)
     """
-    found = [problem_value(problem, POSITIVE_KEY)] if problem else []
-    found += [(bundle.info.get(key) or {}).get("positive")
-              for key in ("decision", "conclusion")]
-    positive = next(
+    # 問題の答えはデータに書いてある値で, 決め方は推論パッケージのクラスで
+    # 書かれている. どのクラスでもない値は, 断る文に出すのでそのまま返す
+    written = written_names(bundle)
+    if problem is not None:
+        value = problem_value(problem, POSITIVE_KEY)
+        if value not in (None, ""):
+            label = positive_class(bundle, value)
+            return label_text(value) if label is None else written[label]
+    found = [(bundle.info.get(key) or {}).get("positive")
+             for key in ("decision", "conclusion")]
+    label = next(
         (label_text(value) for value in found if value not in (None, "")),
         None
     )
+    positive = None if label is None else written.get(label, label)
 
     return positive
 
@@ -530,7 +572,7 @@ def measurement_key(basis: Basis, identity: dict[str, Any]) -> str:
 def measured_once(
     store: Store, basis: Basis, identity: dict[str, Any],
     make: Callable[[], dict[str, Any]]
-) -> tuple[str, dict[str, Any]]:
+) -> Found:
     """
     前に測った結果があれば返し, 無ければ測って残す関数
 
@@ -547,7 +589,7 @@ def measured_once(
 
     Returns
     ----------
-    found: tuple[str, dict[str, Any]]
+    found: Found
         番号と, ml_quest.measured の値
 
     Raises
@@ -639,10 +681,75 @@ def bundle_mark(path: Path, weights: Optional[Path]) -> str:
     return mark
 
 
+def data_mark(bundle: ml_inference.Bundle, source: Path) -> str:
+    """
+    評価のデータの中身の印を返す関数
+
+    Parameters
+    ----------
+    bundle: ml_inference.Bundle
+        推論パッケージ
+    source: Path
+        評価のデータの場所
+
+    Returns
+    ----------
+    mark: str
+        ファイルかフォルダの中身の印
+
+    Raises
+    ----------
+    ValueError
+        表の推論パッケージにフォルダを渡されたか, 読めないファイルの場合
+    """
+    # 表の推論パッケージは推論と同じ文でフォルダを断る. 印を取るために, 中の
+    # ファイルを全て読む前に
+    if source.is_dir() and bundle.kind in TABLE_KINDS:
+        load_source(bundle, source)
+    try:
+        mark: str = path_version(source)
+    except PermissionError as error:
+        name = Path(error.filename or source).name
+        raise ValueError(UNREADABLE_FILE.format(name=name)) from error
+
+    return mark
+
+
+def steady_bundle(path: str) -> tuple[ml_inference.Bundle, str]:
+    """
+    推論パッケージを開き, 開いたものと同じ中身の印と一緒に返す関数
+
+    開いてから印を取るまでに作り直されると, 新しい中身の番号に古いモデルの
+    結果が残り, 測り直しても直らなくなるため
+
+    Parameters
+    ----------
+    path: str
+        推論パッケージのディレクトリ
+
+    Returns
+    ----------
+    opened: tuple[ml_inference.Bundle, str]
+        推論パッケージと, 中身の印 (bundle_mark)
+
+    Raises
+    ----------
+    ValueError
+        開き直すたびに中身が変わる場合
+    """
+    for _ in range(OPEN_TRIES):
+        bundle = open_bundle(path)
+        mark = bundle_mark(Path(path), weights_of(bundle))
+        # (中身が変わっていなければ, キャッシュした同じものが返る)
+        if open_bundle(path) is bundle:
+            return bundle, mark
+    raise ValueError(REBUILT)
+
+
 def measure_model(
     store: Store, entry: dict[str, Any], bundle: ml_inference.Bundle,
-    basis: Basis
-) -> tuple[str, dict[str, Any]]:
+    mark: str, basis: Basis
+) -> Found:
     """
     推論パッケージを測る関数
 
@@ -654,22 +761,23 @@ def measure_model(
         推論パッケージの登録
     bundle: ml_inference.Bundle
         推論パッケージ
+    mark: str
+        推論パッケージの中身の印 (steady_bundle の値)
     basis: Basis
         測り方の設定
 
     Returns
     ----------
-    found: tuple[str, dict[str, Any]]
+    found: Found
         番号と, ml_quest.measured の値
 
     Raises
     ----------
     ValueError
-        測れない場合
+        測れない場合と, 測っている間に推論パッケージが作り直された場合
     """
     identity = {
-        "kind": "bundle", "bundle_id": entry["id"],
-        "bundle_mark": bundle_mark(Path(entry["path"]), weights_of(bundle)),
+        "kind": "bundle", "bundle_id": entry["id"], "bundle_mark": mark
     }
 
     def make() -> dict[str, Any]:
@@ -679,6 +787,8 @@ def measure_model(
             target=basis.targets[0] if len(basis.targets) == 1 else None,
             **basis.arguments()
         )
+        if bundle_mark(Path(entry["path"]), weights_of(bundle)) != mark:
+            raise ValueError(REBUILT)
         content = content_of(
             basis, {**identity, "name": entry.get("name")}, counted,
             counted["learned_checked"]
@@ -721,40 +831,16 @@ def rival_metrics(basis: Basis) -> list[str]:
     return names
 
 
-def written_names(bundle: ml_inference.Bundle) -> dict[str, str]:
-    """
-    推論パッケージのクラスから, 評価のデータに書いてある名前への対応を返す
-    関数
-
-    学習の結果の評価の表と問題の今のやり方の決まりは, 推論パッケージのクラス
-    で書かれている. クラスを番号に変えて学習していれば, 評価のデータの名前に
-    戻さないと正解と合わない
-
-    Parameters
-    ----------
-    bundle: ml_inference.Bundle
-        推論パッケージ
-
-    Returns
-    ----------
-    names: dict[str, str]
-        比べる文字にしたクラスから名前 (分類でなければ空)
-    """
-    names = dict(zip(
-        (label_text(value) for value in bundle.classes), class_names(bundle),
-        strict=True
-    )) if bundle.form == "class" else {}
-
-    return names
-
-
 def measure_simple(
     store: Store, bundle: ml_inference.Bundle, basis: Basis,
     spec: dict[str, Any], rows: int
-) -> tuple[str, dict[str, Any]]:
+) -> list[Found]:
     """
-    簡単なやり方 (学習用のデータの平均や一番多い種類をいつも答える) を測る
-    関数
+    簡単なやり方 (学習用のデータの平均や一番多い種類をいつも答える) を, 候補
+    ごとに測る関数
+
+    一番手強い候補は, モデルが測れた件によって変わる. ここでは選ばずに全て
+    残し, 比べるときに選ぶ (hardest)
 
     Parameters
     ----------
@@ -771,9 +857,8 @@ def measure_simple(
 
     Returns
     ----------
-    found: tuple[str, dict[str, Any]]
-        番号と, ml_quest.measured の値. 平均と中央値のように候補が複数あれば,
-        学習の直後の判定と同じく, 一番手強いものを残す
+    found: list[Found]
+        候補 (平均と中央値など) ごとの, 番号と ml_quest.measured の値
 
     Raises
     ----------
@@ -784,43 +869,50 @@ def measure_simple(
     if spec["broken"]:
         raise ValueError(BROKEN)
     if not spec["answers"]:
-        raise ValueError(NO_SIMPLE)
+        raise ValueError(NO_UNIT if spec["unrestored"] else NO_SIMPLE)
     written = written_names(bundle)
 
-    def make() -> dict[str, Any]:
-        contents = []
-        for item in spec["answers"]:
-            answer = written.get(label_text(item["answer"]), item["answer"])
+    def measure_one(name: str, answer: Any) -> Found:
+        # 番号は, データに書いてある名前に戻した答えから決める. 学習のときの
+        # 番号のままだと, 0 が別のクラスを指すモデルの結果を返してしまう
+        identity = {"kind": "simple", "name": name, "answer": answer,
+                    "unrestored": spec["unrestored"]}
+
+        def make() -> dict[str, Any]:
             counted = ml_inference.measure_answers(
                 basis.source, [answer] * rows, names, basis.targets[0],
                 **basis.arguments()
             )
-            contents.append(content_of(
-                basis, {"kind": "simple", "name": item["name"],
-                        "answer": answer}, counted, None
-            ))
+            content = content_of(basis, identity, counted, None)
 
-        return hardest(contents)
+            return content
 
-    found = measured_once(
-        store, basis, {"kind": "simple", "answers": spec["answers"]}, make
-    )
+        return measured_once(store, basis, identity, make)
+
+    found = []
+    for item in spec["answers"]:
+        label = label_text(item["answer"])
+        answer = written.get(label, item["answer"])
+        found.append(measure_one(
+            # (名前の中の番号も, 書いてある名前にする)
+            str(item["name"]).replace(f"「{label}」", f"「{answer}」"), answer
+        ))
 
     return found
 
 
-def hardest(contents: list[dict[str, Any]]) -> dict[str, Any]:
+def hardest(found: list[Found]) -> Found:
     """
     主な項目の値が一番良い結果を選ぶ関数
 
     Parameters
     ----------
-    contents: list[dict[str, Any]]
-        同じ評価で測った結果
+    found: list[Found]
+        同じ件で測った結果 (1 つ以上)
 
     Returns
     ----------
-    content: dict[str, Any]
+    chosen: Found
         一番良い結果 (同じなら先のもの)
 
     Raises
@@ -828,14 +920,16 @@ def hardest(contents: list[dict[str, Any]]) -> dict[str, Any]:
     ValueError
         どの結果にも値が無い場合
     """
-    valued = [content for content in contents
-              if content["metrics"][0]["value"] is not None]
-    if not valued:
-        raise ValueError(contents[0]["metrics"][0]["reason"])
-    sign = -1 if valued[0]["metrics"][0]["better"] == "higher" else 1
-    content = min(valued, key=lambda item: sign * item["metrics"][0]["value"])
+    mains = [content["metrics"][0] for _, content in found]
+    places = [place for place, main in enumerate(mains)
+              if main["value"] is not None]
+    if not places:
+        raise ValueError(mains[0]["reason"])
+    sign = -1 if mains[0]["better"] == "higher" else 1
+    chosen = found[min(places,
+                       key=lambda place: sign * mains[place]["value"])]
 
-    return content
+    return chosen
 
 
 def current_plan(
@@ -883,7 +977,10 @@ def current_plan(
         raise ValueError(UNANSWERED.format(question=spec["question"]))
     problem = linked_problem(entry)
     if problem is None:
-        raise ValueError(NO_PROBLEM)
+        raise ValueError(
+            LOST_PROBLEM if isinstance(entry.get("problem"), str)
+            else NO_PROBLEM
+        )
     if not has_current(problem):
         raise ValueError(NOT_ASKED)
     raise ValueError(
@@ -891,20 +988,16 @@ def current_plan(
     )
 
 
-def current_answers(
-    bundle: ml_inference.Bundle, basis: Basis, rule: dict[str, Any]
-) -> Any:
+def current_answers(basis: Basis, rule: dict[str, Any]) -> Any:
     """
     今のやり方の決まりを, measure_answers に渡す答えにする関数
 
     Parameters
     ----------
-    bundle: ml_inference.Bundle
-        推論パッケージ
     basis: Basis
         測り方の設定
     rule: dict[str, Any]
-        今のやり方の決まり
+        今のやり方の決まり (クラスはデータに書いてある名前)
 
     Returns
     ----------
@@ -923,9 +1016,7 @@ def current_answers(
     values = class_current(frame, rule)
     if values is None:
         raise ValueError(NO_COLUMN.format(name=rule["column"]))
-    written = written_names(bundle)
-    answers = [None if value is None else written.get(value, value)
-               for value in values]
+    answers = values.tolist()
 
     return answers
 
@@ -933,7 +1024,7 @@ def current_answers(
 def measure_current(
     store: Store, entry: dict[str, Any], bundle: ml_inference.Bundle,
     basis: Basis, spec: dict[str, Any], set_aside: bool
-) -> tuple[str, dict[str, Any]]:
+) -> Found:
     """
     今のやり方を測る関数
 
@@ -954,7 +1045,7 @@ def measure_current(
 
     Returns
     ----------
-    found: tuple[str, dict[str, Any]]
+    found: Found
         番号と, ml_quest.measured の値
 
     Raises
@@ -963,12 +1054,16 @@ def measure_current(
         今のやり方が分からないか, 評価のデータから作れないか, 測れない場合
     """
     rule = current_plan(entry, bundle, spec, set_aside)
+    if "positive" in rule:
+        written = written_names(bundle)
+        rule = {**rule, **{key: written.get(rule[key], rule[key])
+                           for key in ("positive", "other")}}
     names = rival_metrics(basis)
     identity = {"kind": "current", "name": spec["current_name"], "rule": rule}
 
     def make() -> dict[str, Any]:
         counted = ml_inference.measure_answers(
-            basis.source, current_answers(bundle, basis, rule), names,
+            basis.source, current_answers(basis, rule), names,
             basis.targets[0], **basis.arguments()
         )
         if not counted["items"]:
@@ -1014,6 +1109,48 @@ def require_same_setting(
             raise ValueError(OTHER_SETTING.format(name=name))
 
 
+def aligned(
+    rival: dict[str, Any], result: dict[str, Any]
+) -> dict[str, Any]:
+    """
+    比べる相手の結果を, モデルが測れた件だけにそろえる関数
+
+    モデルは, 学習に使った件と予測できなかった件を除いて測る. 相手はその件
+    も測れるので, 残した値のまま並べると, 違う件の値を比べてしまう. 残した
+    結果は変えずに, 相手を選ぶとき, 線と比べるとき, 差を出すとき, 値を返す
+    ときの全てで, この関数の値を使う
+
+    Parameters
+    ----------
+    rival: dict[str, Any]
+        比べる相手を測った結果
+    result: dict[str, Any]
+        モデルを測った結果
+
+    Returns
+    ----------
+    content: dict[str, Any]
+        両方で測れた件だけの ml_quest.measured の値. left_out の failed は,
+        モデルが測れた件のうち, 相手が答えを作れなかった件の数
+
+    Raises
+    ----------
+    ValueError
+        評価, 評価のデータ, 測り方の設定のどれかが違う結果の場合
+    """
+    require_same(result, rival)
+    require_same_setting(result, rival)
+    names = {item["id"] for item in result["items"]}
+    items = [item for item in rival["items"] if item["id"] in names]
+    content: dict[str, Any] = ml_quest.measured(
+        rival["evaluation"], rival["subject"], items, rival["unit"],
+        rival["measured_at"], rival["data_version"],
+        {"failed": len(names) - len(items)}, rival["learned_checked"]
+    )
+
+    return content
+
+
 def judge(
     question: dict[str, Any], result: dict[str, Any],
     current: Optional[dict[str, Any]] = None,
@@ -1030,9 +1167,9 @@ def judge(
     result: dict[str, Any]
         測った結果
     current: Optional[dict[str, Any]] = None
-        今のやり方を測った結果
+        今のやり方を測った結果 (aligned の値)
     simple: Optional[dict[str, Any]] = None
-        簡単なやり方を測った結果
+        簡単なやり方を測った結果 (aligned の値のうち, 一番手強いもの)
     other: Optional[dict[str, Any]] = None
         「どれにするか」で比べる相手を測った結果
 
@@ -1057,9 +1194,6 @@ def judge(
         require_same_setting(result, other)
         choice = ml_quest.judge_choice(result, other, question.get("margin"))
         return {"kind": kind, **asdict(choice)}
-    for rival in (current, simple):
-        if rival is not None:
-            require_same_setting(result, rival)
     usable = ml_quest.judge_usable(
         result, question.get("line"), current, simple
     )
@@ -1088,8 +1222,10 @@ def gap_between(
     Returns
     ----------
     gap: dict[str, Any]
-        差 (result - other) と信頼区間 (ml_quest.difference の値). 差だけが
-        分かって信頼区間を出せなければ, low と high が None で reason に理由
+        差 (result - other) と信頼区間 (ml_quest.difference の値. count は
+        両方で測れた件の数) と, 同じ件での双方の値 (measurement が result,
+        other が other) と, 知らせる文 (notes). 差だけが分かって信頼区間を
+        出せなければ, low と high が None で reason に理由
 
     Raises
     ----------
@@ -1098,12 +1234,19 @@ def gap_between(
     """
     if other is None:
         raise ValueError(NO_RIVAL.format(what="差を求められません"))
-    require_same_setting(result, other)
-    main = result["metrics"][0]
-    interval = ml_quest.difference(result, other, main["name"], main["form"])
+    # それぞれの全ての件の値を並べると, 差と逆に読めることがある
+    first, second = aligned(result, other), aligned(other, result)
+    main = first["metrics"][0]
+    interval = ml_quest.difference(first, second, main["name"], main["form"])
     if interval.value is None:
         raise ValueError(interval.reason)
-    gap = asdict(interval)
+    gap = {
+        **asdict(interval), "measurement": main["value"],
+        "other": second["metrics"][0]["value"],
+        "notes": [note for content, note in (
+            (result, UNCHECKED_RESULT), (other, UNCHECKED_OTHER)
+        ) if content["learned_checked"] is False],
+    }
 
     return gap
 
@@ -1115,7 +1258,7 @@ def notes_of(content: dict[str, Any], set_aside: bool) -> list[str]:
     Parameters
     ----------
     content: dict[str, Any]
-        測った結果
+        測った結果 (今のやり方と簡単なやり方は aligned の値)
     set_aside: bool
         問題のデータから取り分けた評価の行か
 
@@ -1133,6 +1276,14 @@ def notes_of(content: dict[str, Any], set_aside: bool) -> list[str]:
         ))
     failed = content["left_out"]["failed"]
     if subject.get("kind") != "bundle" and failed:
-        notes.append(PART_NOTE.format(count=failed, unit=content["unit"]))
+        notes.append(PART_NOTE.format(
+            total=len(content["items"]) + failed, count=failed,
+            unit=content["unit"]
+        ))
+    # 外した相手の方が手強いことがあるので, 黙って良い答えを出さない
+    if subject.get("unrestored"):
+        notes.append(UNIT_NOTE.format(
+            names="、".join(f"「{name}」" for name in subject["unrestored"])
+        ))
 
     return notes

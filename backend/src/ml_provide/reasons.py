@@ -214,6 +214,12 @@ NO_READING_HINT = (
     "学習のときと同じ形のファイルを選んでください。"
 )
 
+# 理由の分からない, 読めないファイルの文 (推論と, 評価で測るときに出す)
+UNREADABLE_FILE = (
+    "{name} を読めません。学習のときと同じ読み方で読めるファイルかを確認して"
+    "ください。"
+)
+
 
 def without_reading_hint(
     message: str, replacement: str = NO_READING_HINT
@@ -292,10 +298,7 @@ def read_reason(error: ValueError, path: Path) -> Optional[str]:
         return None
     reason = user_reason(error.__cause__)
     if reason is None:
-        reason = (
-            f"{path.name} を読めません。学習のときと同じ読み方で"
-            "読めるファイルかを確認してください。"
-        )
+        reason = UNREADABLE_FILE.format(name=path.name)
     reason = screen_hint(reason)
 
     return reason

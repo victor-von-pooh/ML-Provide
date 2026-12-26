@@ -3,12 +3,14 @@
 """
 
 import json
+import math
 import shutil
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
 import ml_quest
+import numpy as np
 import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
@@ -37,6 +39,9 @@ from ml_provide.rivals import (
     chosen_metric,
     current_question,
     current_values,
+    original_answers,
+    original_quantile,
+    positive_class,
     table_answers,
     trivial_rows,
     untested_row,
@@ -853,6 +858,161 @@ def test_center_answers_needs_column() -> None:
     )
     assert center_answers(bundle, "b")[0]["answer"] == 2.0
     assert center_answers(bundle, "c") == []
+
+
+def recipe_bundle(*steps: dict[str, Any]) -> Any:
+    """
+    目的の列 y を変える手順だけを持つ, 推論パッケージの代わりを作る関数
+
+    Parameters
+    ----------
+    *steps: dict[str, Any]
+        レシピの手順
+
+    Returns
+    ----------
+    bundle: Any
+        推論パッケージの代わり
+    """
+    bundle = SimpleNamespace(
+        dataset=SimpleNamespace(recipe={"steps": list(steps)})
+    )
+
+    return bundle
+
+
+LOG = {"op": "log", "columns": ["y"]}
+SCALE = {"op": "standardize", "state": {"values": {"y": [100.0, 20.0]}}}
+
+
+@pytest.mark.parametrize(("steps", "expected", "lost"), [
+    # 変えていなければ, 名前も値もそのまま
+    ((), [("常に平均値 (2) を返すモデル", 2.0),
+          ("常に列ごとの中央値 (1.5) を返すモデル", 1.5),
+          ("名前の違う相手 (9)", 1.0)], []),
+    (({"op": "log", "columns": ["x"]},),
+     [("常に平均値 (2) を返すモデル", 2.0),
+      ("常に列ごとの中央値 (1.5) を返すモデル", 1.5),
+      ("名前の違う相手 (9)", 1.0)], []),
+    # 足し算と掛け算だけなら, どれも戻せる
+    ((SCALE,), [("常に平均値 (140) を返すモデル", 140.0),
+                ("常に列ごとの中央値 (130) を返すモデル", 130.0),
+                ("名前の違う相手 (9)", 120.0)], []),
+    # 対数が入れば, 中央値だけ
+    ((LOG,), [("常に列ごとの中央値 (3.482) を返すモデル", math.expm1(1.5))],
+     ["常に平均値 (2) を返すモデル", "名前の違う相手 (9)"]),
+    ((LOG, {**SCALE, "state": {"values": {"y": [3.0, 0.5]}}}),
+     [("常に列ごとの中央値 (41.52) を返すモデル", math.expm1(3.75))],
+     ["常に平均値 (2) を返すモデル", "名前の違う相手 (9)"]),
+    # 有限の値に戻せない
+    ((LOG, SCALE), [], ["常に平均値 (2) を返すモデル",
+                        "常に列ごとの中央値 (1.5) を返すモデル",
+                        "名前の違う相手 (9)"]),
+], ids=["none", "input", "scale", "log", "log-scale", "overflow"])
+def test_original_answers(
+    steps: tuple[dict[str, Any], ...], expected: list[tuple[str, float]],
+    lost: list[str]
+) -> None:
+    """
+    目的の値を変えて学習したとき, 元の単位に戻しても名前と中身が合う相手だけ
+    を残し, 名前の中の値も戻すことを確かめる関数
+
+    Parameters
+    ----------
+    steps: tuple[dict[str, Any], ...]
+        レシピの手順
+    expected: list[tuple[str, float]]
+        残る相手の名前と値
+    lost: list[str]
+        外す相手の名前
+
+    Returns
+    ----------
+    None
+    """
+    # (有限に戻せない例は, 戻すと exp(1000) を超える)
+    big = 50.0 if not expected else 1.0
+    answers = [
+        {"name": "常に平均値 (2) を返すモデル", "answer": 2.0 * big},
+        {"name": "常に列ごとの中央値 (1.5) を返すモデル",
+         "answer": 1.5 * big},
+        {"name": "名前の違う相手 (9)", "answer": 1.0 * big},
+    ]
+    with np.errstate(over="ignore"):
+        kept, missed = original_answers(recipe_bundle(*steps), "y", answers)
+    assert [item["name"] for item in kept] == [name for name, _ in expected]
+    assert [item["answer"] for item in kept] == pytest.approx(
+        [value for _, value in expected]
+    )
+    assert missed == lost
+
+
+def test_original_answers_keep_plain_names() -> None:
+    """
+    目的の値を変えずに学習していれば, 値が 2 つ以上ある名前も書き換えない
+    ことを確かめる関数
+
+    Returns
+    ----------
+    None
+    """
+    answers = [{"name": "常に列ごとの平均値 (1, 2) を返すモデル",
+                "answer": 1.0}]
+    found = original_answers(recipe_bundle(), "y", answers)
+    assert found == (answers, [])
+
+
+def test_original_quantile() -> None:
+    """
+    学習用の分位点を常に答える相手の値を, 対数でも標準化でも元の単位に戻し,
+    戻せなければ使わないことを確かめる関数
+
+    Returns
+    ----------
+    None
+    """
+    quantile = {
+        "name": "常に学習用データの 75% 分位点 (2) を答える場合",
+        "answer": 2.0, "level": 0.75,
+    }
+    assert original_quantile(recipe_bundle(), "y", quantile) is quantile
+    assert original_quantile(recipe_bundle(LOG), "y", None) is None
+    for step, name, value in (
+        (LOG, "常に学習用データの 75% 分位点 (6.389) を答える場合",
+         math.expm1(2.0)),
+        (SCALE, "常に学習用データの 75% 分位点 (140) を答える場合", 140.0),
+    ):
+        found = original_quantile(recipe_bundle(step), "y", quantile)
+        assert found == {"name": name, "level": 0.75,
+                         "answer": pytest.approx(value)}
+    with np.errstate(over="ignore"):
+        assert original_quantile(
+            recipe_bundle(LOG), "y", {**quantile, "answer": 1000.0}
+        ) is None
+
+
+def test_positive_class_reads_written_value_first(
+    monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    問題に書いた当たりのクラスを, まずデータに書いてある値として読み, 無い
+    ときだけ学習のときの番号として読むことを確かめる関数
+
+    Parameters
+    ----------
+    monkeypatch: pytest.MonkeyPatch
+        関数の差し替え
+
+    Returns
+    ----------
+    None
+    """
+    bundle: Any = SimpleNamespace(form="class", classes=["0", "1"])
+    monkeypatch.setattr("ml_provide.rivals.class_names",
+                        lambda _: ["1", "2"])
+    for value, label in (("1", "0"), (1, "0"), (1.0, "0"), ("2", "1"),
+                         ("0", "0"), ("3", None), (None, None), ("", None)):
+        assert positive_class(bundle, value) == label
 
 
 @pytest.mark.parametrize(("table", "point"), [

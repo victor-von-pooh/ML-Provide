@@ -8,11 +8,10 @@
 
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Optional, TypeVar, Union
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import Response
-from ml_inference.evaluation import path_version
 from ml_quest.theme import has_question_shape
 from pydantic import BaseModel
 
@@ -25,12 +24,15 @@ from ml_provide.api import (
     user_code_error,
     user_error,
 )
-from ml_provide.cache import open_bundle
 from ml_provide.measure import (
     MANY_TARGETS,
+    Found,
+    aligned,
     basis_of,
     checked_evaluation,
+    data_mark,
     gap_between,
+    hardest,
     judge,
     measure_current,
     measure_model,
@@ -38,6 +40,7 @@ from ml_provide.measure import (
     measurement_file,
     notes_of,
     read_measurement,
+    steady_bundle,
 )
 from ml_provide.rivals import rival_spec
 from ml_provide.unexpected import message_of
@@ -58,8 +61,13 @@ TWO_OTHERS = (
     "してください。"
 )
 
-# 測った結果か, 測れなかった理由 (番号, ml_quest.measured の値, 理由)
-Outcome = tuple[Optional[str], Optional[dict[str, Any]], Optional[str]]
+MISSING = "測った結果 {name} が見つかりません。"
+
+# 測った結果 (番号と ml_quest.measured の値) か, 測れなかった理由
+Outcome = tuple[Optional[Found], Optional[str]]
+
+# 測る関数の値の型 (簡単なやり方は, 候補ごとの結果の並び)
+Measured = TypeVar("Measured")
 
 
 class MeasureRequest(BaseModel):
@@ -81,11 +89,13 @@ class MeasureRequest(BaseModel):
 class AnswerRequest(BaseModel):
     # 問い (比べる相手との差だけを求めるなら省く)
     question: Optional[dict[str, Any]] = None
-    # 測った結果の番号
+    # 測った結果の番号 (simple は, 簡単なやり方の候補の全て)
     measurement: str
     current: Optional[str] = None
-    simple: Optional[str] = None
+    simple: Union[str, list[str], None] = None
     other: Optional[str] = None
+    # 問題のデータから取り分けた評価の行か
+    set_aside: bool = False
 
 
 def find_measurement(request: Request, measurement_id: str) -> dict[str, Any]:
@@ -114,9 +124,7 @@ def find_measurement(request: Request, measurement_id: str) -> dict[str, Any]:
     except ValueError as error:
         raise user_error(error) from error
     if content is None:
-        raise HTTPException(
-            404, f"測った結果 {measurement_id} が見つかりません。"
-        )
+        raise HTTPException(404, MISSING.format(name=measurement_id))
 
     return content
 
@@ -150,9 +158,8 @@ def check_question(question: Optional[dict[str, Any]], compared: bool) -> None:
 
 
 def attempt(
-    make: Callable[[], tuple[str, dict[str, Any]]],
-    explain: Callable[[Exception], str]
-) -> Outcome:
+    make: Callable[[], Measured], explain: Callable[[Exception], str]
+) -> tuple[Optional[Measured], Optional[str]]:
     """
     比べる相手を測り, 測れなければ理由にする関数
 
@@ -160,36 +167,32 @@ def attempt(
 
     Parameters
     ----------
-    make: Callable[[], tuple[str, dict[str, Any]]]
-        測って番号と結果を返す関数
+    make: Callable[[], Measured]
+        測って結果を返す関数
     explain: Callable[[Exception], str]
         例外を画面の文にする関数
 
     Returns
     ----------
-    outcome: Outcome
-        番号, 結果, 理由. 測れれば理由が, 測れなければ番号と結果が None
+    outcome: tuple[Optional[Measured], Optional[str]]
+        結果と理由 (どちらかが None)
     """
     try:
-        measurement_id, content = make()
+        value = make()
     except Exception as error:
-        return None, None, explain(error)
+        return None, explain(error)
 
-    return measurement_id, content, None
+    return value, None
 
 
-def content_view(
-    measurement_id: str, content: dict[str, Any], set_aside: bool
-) -> dict[str, Any]:
+def content_view(found: Found, set_aside: bool) -> dict[str, Any]:
     """
     測った結果を, 1 件ごとの数を除いて返す形にする関数
 
     Parameters
     ----------
-    measurement_id: str
-        測った結果の番号
-    content: dict[str, Any]
-        ml_quest.measured の値
+    found: Found
+        測った結果の番号と, ml_quest.measured の値
     set_aside: bool
         問題のデータから取り分けた評価の行か
 
@@ -198,6 +201,7 @@ def content_view(
     view: dict[str, Any]
         id, notes (知らせる文) と, items を除いた中身
     """
+    measurement_id, content = found
     # 1 件ごとの数は行の数だけあり, 答えには要らない. 番号で読む API が返す
     kept = {key: value for key, value in content.items() if key != "items"}
     view = {"id": measurement_id, "notes": notes_of(content, set_aside),
@@ -223,10 +227,10 @@ def outcome_view(outcome: Outcome, set_aside: bool) -> dict[str, Any]:
         measurement (content_view. 測れなければ None) と reason (測れなかった
         理由. 測れれば None)
     """
-    measurement_id, content, reason = outcome
+    found, reason = outcome
     view = {
-        "measurement": None if measurement_id is None or content is None
-        else content_view(measurement_id, content, set_aside),
+        "measurement": None if found is None
+        else content_view(found, set_aside),
         "reason": reason,
     }
 
@@ -234,19 +238,19 @@ def outcome_view(outcome: Outcome, set_aside: bool) -> dict[str, Any]:
 
 
 def told(
-    make: Callable[[], dict[str, Any]]
-) -> tuple[Optional[dict[str, Any]], Optional[str]]:
+    make: Callable[[], Measured]
+) -> tuple[Optional[Measured], Optional[str]]:
     """
     測った結果から求めた値か, 求められない理由を返す関数
 
     Parameters
     ----------
-    make: Callable[[], dict[str, Any]]
+    make: Callable[[], Measured]
         値を求める関数 (求められなければ理由の文の ValueError)
 
     Returns
     ----------
-    found: tuple[Optional[dict[str, Any]], Optional[str]]
+    found: tuple[Optional[Measured], Optional[str]]
         値と理由 (どちらかが None)
     """
     try:
@@ -257,43 +261,96 @@ def told(
     return value, None
 
 
-def answer_view(
-    question: Optional[dict[str, Any]], result: dict[str, Any],
-    current: Optional[dict[str, Any]], simple: Optional[dict[str, Any]],
-    other: Optional[dict[str, Any]], compared: bool
+def comparison_view(
+    question: Optional[dict[str, Any]], result: Found,
+    current: Optional[Outcome],
+    simple: Optional[tuple[Optional[list[Found]], Optional[str]]],
+    other: Optional[Outcome], set_aside: bool
 ) -> dict[str, Any]:
     """
-    問いの答えと, 比べる相手との差を, 出せない理由と一緒に返す関数
+    測った結果と比べる相手から, 返す値, 問いの答え, 差をまとめる関数
+
+    測ったときも, 前の結果の番号を渡されたときも, この関数で同じ答えにする.
+    今のやり方と簡単なやり方は, 先にモデルが測れた件だけにそろえる
+    (measure.aligned)
 
     Parameters
     ----------
     question: Optional[dict[str, Any]]
         問い (無ければ None)
-    result: dict[str, Any]
-        測った結果
-    current: Optional[dict[str, Any]]
-        今のやり方を測った結果
-    simple: Optional[dict[str, Any]]
-        簡単なやり方を測った結果
-    other: Optional[dict[str, Any]]
-        比べる相手を測った結果 (測れなかったなら None)
-    compared: bool
-        比べる相手を渡されたか
+    result: Found
+        モデルを測った結果
+    current: Optional[Outcome]
+        今のやり方を測った結果 (渡されなければ None)
+    simple: Optional[tuple[Optional[list[Found]], Optional[str]]]
+        簡単なやり方の候補ごとの結果か, 測れなかった理由 (渡されなければ
+        None)
+    other: Optional[Outcome]
+        比べる相手を測った結果 (渡されなければ None)
+    set_aside: bool
+        問題のデータから取り分けた評価の行か
 
     Returns
     ----------
     view: dict[str, Any]
-        answer (measure.judge の値) と answer_reason (答えられない理由).
-        問いが無ければどちらも None. gap (measure.gap_between の値) と
-        gap_reason (差を求められない理由). 相手を渡されなければどちらも None
+        - measurement: モデルの結果 (content_view)
+        - current, simple: モデルが測れた件だけの, 今のやり方の結果と, 簡単
+          なやり方のうち一番手強いものの結果 (outcome_view). simple の
+          candidates は, 候補の全ての番号. 渡されなければ None
+        - other: 比べる相手の, 測れた全ての件の結果 (outcome_view). 渡され
+          なければ None
+        - answer, answer_reason: 答え (measure.judge の値) と, 答えられない
+          理由. 問いが無ければどちらも None
+        - gap, gap_reason: 比べる相手との差 (measure.gap_between の値) と,
+          差を求められない理由. 相手を渡されなければどちらも None
     """
-    answer, answer_reason = (None, None) if question is None else told(
-        lambda: judge(question, result, current, simple, other)
+    # モデルが測れた件だけにそろえ, 簡単なやり方を選ぶ
+    candidates = [] if simple is None else simple[0] or []
+    chosen: Outcome = (None, None if simple is None else simple[1])
+    current_found = None if current is None else current[0]
+    mismatch = None
+    try:
+        if current_found is not None:
+            current_found = (current_found[0],
+                             aligned(current_found[1], result[1]))
+            current = (current_found, None)
+        fitted = [(name, aligned(content, result[1]))
+                  for name, content in candidates]
+    except ValueError as error:
+        # (前の結果の番号を渡されて, 測り方が違うとき)
+        mismatch = str(error)
+        current = None if current is None else (None, mismatch)
+        chosen, current_found = (None, mismatch), None
+    else:
+        if fitted:
+            chosen = told(lambda: hardest(fitted))
+
+    # 答えと差
+    answer: Optional[dict[str, Any]] = None
+    answer_reason: Optional[str] = None
+    if question is not None and question["kind"] == "usable" and mismatch:
+        answer_reason = mismatch
+    elif question is not None:
+        answer, answer_reason = told(lambda: judge(
+            question, result[1],
+            None if current_found is None else current_found[1],
+            None if chosen[0] is None else chosen[0][1],
+            None if other is None or other[0] is None else other[0][1]
+        ))
+    gap, gap_reason = (None, None) if other is None else told(
+        lambda: gap_between(
+            result[1], None if other[0] is None else other[0][1]
+        )
     )
-    gap, gap_reason = told(
-        lambda: gap_between(result, other)
-    ) if compared else (None, None)
     view = {
+        "measurement": content_view(result, set_aside),
+        "current": None if current is None
+        else outcome_view(current, set_aside),
+        "simple": None if simple is None else {
+            **outcome_view(chosen, set_aside),
+            "candidates": [name for name, _ in candidates],
+        },
+        "other": None if other is None else outcome_view(other, set_aside),
         "answer": answer, "answer_reason": answer_reason,
         "gap": gap, "gap_reason": gap_reason,
     }
@@ -322,10 +379,7 @@ def measure(
     Returns
     ----------
     view: dict[str, Any]
-        measurement (推論パッケージの結果), current (今のやり方), simple
-        (簡単なやり方), other (比べる相手. 渡されなければ None), answer と
-        answer_reason と gap と gap_reason (answer_view). current, simple,
-        other は outcome_view
+        comparison_view の値
 
     Raises
     ----------
@@ -351,33 +405,37 @@ def measure(
     )
     other: Optional[Outcome] = None
     if body.other_measurement:
-        other = (body.other_measurement,
-                 find_measurement(request, body.other_measurement), None)
-    try:
-        bundle = open_bundle(str(entry["path"]))
-    except (OSError, *USER_ERRORS) as error:
-        raise bundle_error(str(entry["path"]), error) from error
+        other = ((body.other_measurement,
+                  find_measurement(request, body.other_measurement)), None)
 
-    # 推論パッケージ (推論と同じく 1 つずつ)
+    # 推論パッケージ (推論と同じく 1 つずつ. 待っている間に作り直されること
+    # があるので, 順番が来てから開く)
+    path = str(entry["path"])
     with PREDICT_LOCK:
         try:
-            mark = path_version(source)
+            bundle, made = steady_bundle(path)
+        except (OSError, *USER_ERRORS) as error:
+            raise bundle_error(path, error) from error
+        try:
+            mark = data_mark(bundle, source)
             basis = basis_of(
                 evaluation, source, mark, entry, bundle, body.target,
                 body.positive, body.id_column, body.group_column
             )
-            measurement_id, content = measure_model(
-                store, entry, bundle, basis
-            )
+            result = measure_model(store, entry, bundle, made, basis)
         except Exception as error:
             raise user_code_error(error) from error
-        rows = len(content["items"]) + sum(content["left_out"].values())
+        rows = len(result[1]["items"]) + sum(result[1]["left_out"].values())
 
         # 今のやり方と簡単なやり方 (学習の直後の判定と同じ相手)
+        current: Outcome = (None, MANY_TARGETS)
+        simple: tuple[Optional[list[Found]], Optional[str]] = (
+            None, MANY_TARGETS
+        )
         if len(basis.targets) == 1:
             spec = rival_spec(
-                store, bundle_id, bundle,
-                {"bundle": {"path": str(entry["path"])}}, basis.targets[0]
+                store, bundle_id, bundle, {"bundle": {"path": path}},
+                basis.targets[0]
             )
             current = attempt(
                 lambda: measure_current(
@@ -391,38 +449,28 @@ def measure(
                     error, "簡単なやり方を測れませんでした"
                 )
             )
-        else:
-            current = simple = (None, None, MANY_TARGETS)
 
         # 比べる推論パッケージ (陽性のクラスは, 同じものでないと比べられない)
         if other_entry is not None:
-            path = str(other_entry["path"])
+            other_path = str(other_entry["path"])
 
-            def measure_other() -> tuple[str, dict[str, Any]]:
-                rival = open_bundle(path)
+            def measure_other() -> Found:
+                rival, other_made = steady_bundle(other_path)
                 same = basis_of(
                     evaluation, source, mark, other_entry, rival,
                     body.target, basis.positive, body.id_column,
                     body.group_column
                 )
 
-                return measure_model(store, other_entry, rival, same)
+                return measure_model(store, other_entry, rival, other_made,
+                                     same)
 
             other = attempt(
                 measure_other,
-                lambda error: str(bundle_error(path, error).detail)
+                lambda error: str(bundle_error(other_path, error).detail)
             )
-    view = {
-        "measurement": content_view(measurement_id, content, body.set_aside),
-        "current": outcome_view(current, body.set_aside),
-        "simple": outcome_view(simple, body.set_aside),
-        "other": None if other is None
-        else outcome_view(other, body.set_aside),
-        **answer_view(
-            body.question, content, current[1], simple[1],
-            None if other is None else other[1], other is not None
-        ),
-    }
+    view = comparison_view(body.question, result, current, simple, other,
+                           body.set_aside)
 
     return view
 
@@ -447,7 +495,7 @@ def answer_measurements(
     Returns
     ----------
     view: dict[str, Any]
-        answer, answer_reason, gap, gap_reason (answer_view)
+        comparison_view の値 (測ったときと同じ形)
 
     Raises
     ----------
@@ -455,13 +503,20 @@ def answer_measurements(
         測った結果が無い場合は 404, 問いの形が違う場合は 400
     """
     check_question(body.question, bool(body.other))
-    result = find_measurement(request, body.measurement)
-    current, simple, other = (
-        find_measurement(request, name) if name else None
-        for name in (body.current, body.simple, body.other)
+    result = (body.measurement, find_measurement(request, body.measurement))
+    current, other = (
+        (name, find_measurement(request, name)) if name else None
+        for name in (body.current, body.other)
     )
-    view = answer_view(body.question, result, current, simple, other,
-                       other is not None)
+    names = [body.simple] if isinstance(body.simple, str) else (
+        body.simple or []
+    )
+    simple = [(name, find_measurement(request, name)) for name in names]
+    view = comparison_view(
+        body.question, result, None if current is None else (current, None),
+        (simple, None) if simple else None,
+        None if other is None else (other, None), body.set_aside
+    )
 
     return view
 

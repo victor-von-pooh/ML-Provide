@@ -909,11 +909,9 @@ def test_compares_by_number(
     response = client.post("/api/measurements/answer",
                            json={"question": CHOOSE, **numbers})
     assert response.status_code == 200, response.text
-    kept = {key: view[key] for key in (
-        "answer", "answer_reason", "gap", "gap_reason"
-    )}
-    assert response.json() == kept
-    assert kept["answer"]["gap"] == kept["gap"]
+    assert response.json() == {**view, "current": None, "simple": None}
+    gap = view["answer"]["gap"]
+    assert {key: view["gap"][key] for key in gap} == gap
 
     # 評価のデータの中身が変わると, 前の結果とは比べない
     amount_rows(30).to_csv(csv, index=False)
@@ -950,16 +948,25 @@ def test_answer_from_numbers(
     numbers = {
         "measurement": view["measurement"]["id"],
         "current": view["current"]["measurement"]["id"],
-        "simple": view["simple"]["measurement"]["id"],
+        "simple": view["simple"]["candidates"],
     }
     before = saved(client)
-    assert before == sorted(f"{name}.json" for name in numbers.values())
+    assert before == sorted(f"{name}.json" for name in (
+        numbers["measurement"], numbers["current"], *numbers["simple"]
+    ))
+    assert view["simple"]["measurement"]["id"] in numbers["simple"]
+    assert len(numbers["simple"]) == 2
 
-    def ask(question: dict[str, Any], **given: str) -> Any:
+    def ask(question: dict[str, Any], **given: Any) -> Any:
         return client.post("/api/measurements/answer",
                            json={"question": question, **given})
 
-    assert ask(USABLE, **numbers).json()["answer"] == view["answer"]
+    assert ask(USABLE, **numbers).json() == view
+    # 簡単なやり方の番号は, 1 つだけでも渡せる
+    single = {**numbers, "simple": view["simple"]["measurement"]["id"]}
+    assert ask(USABLE, **single).json()["simple"] == {
+        **view["simple"], "candidates": [single["simple"]]
+    }
     # 今のやり方を渡さなければ, 簡単なやり方と比べた答えになる
     numbers.pop("current")
     simple = ask(USABLE, **numbers).json()["answer"]
@@ -1433,7 +1440,8 @@ def test_amount_current(
         assert found["measurement"] is None
         assert found["reason"] and reason in found["reason"]
         assert found["reason"].endswith("。")
-        assert len(saved(client)) == 2
+        # (モデルと, 簡単なやり方の 2 つの候補)
+        assert len(saved(client)) == 3
         return
 
     # 前の期の値が無い最初の行は作れず, 比べていないことを知らせる
@@ -1450,7 +1458,8 @@ def test_amount_current(
     lost = 0 if kind == "column" else 1
     assert found["measurement"]["left_out"]["failed"] == lost
     assert found["measurement"]["notes"] == ([
-        "答えを作れなかった件が 1 行あり、その件は比べていません。"
+        "モデルが測れた 40 行のうち 1 行は、答えを作れなかったので比べていま"
+        "せん。"
     ] if lost else [])
 
 
@@ -1569,10 +1578,9 @@ def test_simple_needs_training_table(
     curve = {**data, "kind": "curve", "x": data["columns"][0]}
     path.write_text(json.dumps(curve), encoding="utf-8")
     view = post(client, broken, evaluation, question=USABLE)
-    for name in ("simple", "current"):
-        assert view[name] == {
-            "measurement": None, "reason": measure_module.BROKEN
-        }
+    missed = {"measurement": None, "reason": measure_module.BROKEN}
+    assert view["simple"] == {**missed, "candidates": []}
+    assert view["current"] == missed
 
 
 def test_loss_needs_chances(
@@ -1854,6 +1862,11 @@ def test_limits_and_notes(
     # 取り分けた行は, 分けた後の値で書いてあると分かっている
     aside = post(client, split, evaluation, set_aside=True)["measurement"]
     assert aside == {**told, "notes": []}
+    for flag, view in ((False, told), (True, aside)):
+        response = client.post("/api/measurements/answer", json={
+            "measurement": told["id"], "set_aside": flag
+        })
+        assert response.json()["measurement"] == view
 
     # モデルが予測できなかった件は, 今のやり方の文では知らせない
     rows = amount_rows()
@@ -1892,10 +1905,13 @@ def test_learned_rows(
     assert view["measurement"]["left_out"]["learned"] == len(learned)
     assert view["measurement"]["metrics"][0]["count"] == 40
     assert view["measurement"]["learned_checked"] is True
-    # 学習しないやり方は全ての件で測り, 照らし合わせは関係が無い
+    # 学習しないやり方は全ての件で測って残し, モデルが測れた件で比べる. 照ら
+    # し合わせは関係が無い
     simple = view["simple"]["measurement"]
-    assert simple["metrics"][0]["count"] == 40 + len(learned)
+    assert simple["metrics"][0]["count"] == 40
     assert simple["learned_checked"] is None
+    kept = client.get(f"/api/measurements/{simple['id']}").json()
+    assert kept["metrics"][0]["count"] == 40 + len(learned)
 
     path = Path(client.get(f"/api/bundles/{bundle}").json()["path"])
     for file in path.rglob("*learned*"):
