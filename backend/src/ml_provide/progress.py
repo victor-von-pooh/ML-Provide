@@ -9,7 +9,7 @@ none) と次の 1 手 (next) にコピーする. 読むだけで何も書かな�
 
 import logging
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Optional
@@ -44,6 +44,7 @@ from ml_provide.policies import read_policies
 from ml_provide.problem_files import from_project, read_problem, stored_id
 from ml_provide.problems import problem_state
 from ml_provide.result_verdicts import result_verdict, with_bundle_decision
+from ml_provide.store import Store
 
 router = APIRouter()
 
@@ -54,6 +55,10 @@ ID_PATTERN = re.compile(r"[0-9a-f]{12}")
 
 # 保存場所の直下の問題の設定のファイル名
 PROBLEM_FILE = "problem.yaml"
+
+# 結果のファイルに書かれているかを, YAML として読まずに調べられる識別子の形
+# (空白を含むと行の折り返しで, 引用符を含むと重ね書きで切れるため)
+PLAIN_ID = re.compile(r"[0-9A-Za-z_-]+")
 
 # 読めない結果として飛ばすエラー (結果の一覧と同じ)
 RESULT_ERRORS = (OSError, ValueError, yaml.YAMLError)
@@ -268,7 +273,7 @@ def progress_state(
 
 
 def experiment_kinds(
-    request: Request, problem_id: str
+    request: Request, problem_id: str, whole: bool = False
 ) -> tuple[list[dict[str, Any]], bool]:
     """
     問題の学習のプロジェクトに, 推論パッケージを持つ実験があるかをパッケージの
@@ -280,6 +285,10 @@ def experiment_kinds(
         リクエスト
     problem_id: str
         問題の識別子
+    whole: bool = False
+        全ての問題の設定を読み, 行の problem と problems に, 同じ
+        プロジェクトを記録した別の問題も入れるか (登録する名前に使うとき.
+        問題の数だけ時間がかかるので, 進みでは入れない)
 
     Returns
     ----------
@@ -290,14 +299,22 @@ def experiment_kinds(
     """
     # 実験の一覧の絞りと同じ規則 (登録の有無は問わない)
     problems_dir: Path = request.app.state.problems_dir
-    bundles = collect_rows(
-        problems_dir, {}, BUNDLE_DIR, BUNDLE_FILE, "bundle_id", problem_id
-    )["experiments"]
+    known = known_projects(problems_dir, None if whole else problem_id)
+    listing = collect_rows(
+        problems_dir, {}, BUNDLE_DIR, BUNDLE_FILE, "bundle_id", problem_id,
+        known
+    )
+    # 段ごとのプロジェクトを上限で打ち切るときは, 残る実験がプロジェクトの
+    # 並びで変わるので, 実験の一覧と同じ並びで集め直す
+    if listing["truncated"] and len(known) > 1 and not whole:
+        found = experiment_kinds(request, problem_id, whole=True)
+        return found
     policies = bool(collect_rows(
-        problems_dir, {}, POLICY_DIR, POLICY_FILE, "policy_id", problem_id
+        problems_dir, {}, POLICY_DIR, POLICY_FILE, "policy_id", problem_id,
+        known
     )["experiments"])
 
-    return bundles, policies
+    return listing["experiments"], policies
 
 
 def problem_bundles(
@@ -324,7 +341,8 @@ def problem_bundles(
     # 壊れた登録を退避せず空として読む読み方 (GET で何も書かないため)
     store = get_store(request)
     problems_dir: Path = request.app.state.problems_dir
-    projects = known_projects(problems_dir)
+    # 出どころはその問題のプロジェクトとだけ比べる (ほかの問題の設定は読まない)
+    projects = known_projects(problems_dir, problem_id)
     linked: list[dict[str, Any]] = []
     origin: list[dict[str, Any]] = []
     for entry in store.read(quarantine=False):
@@ -340,6 +358,65 @@ def problem_bundles(
     ]
 
     return linked, origin, policies
+
+
+def mentions(text: str, ids: set[str]) -> bool:
+    """
+    結果のファイルに, 識別子のどれかが書かれているかもしれないかを返す関数
+
+    Parameters
+    ----------
+    text: str
+        結果のファイル (YAML) の文字
+    ids: set[str]
+        推論パッケージ, 方策パッケージ, 問題のどれかの識別子
+
+    Returns
+    ----------
+    found: bool
+        書かれているかもしれなければ True (YAML として読んで確かめる).
+        False なら, どの値も識別子と同じにならない
+    """
+    # 逆斜線が無ければ, YAML のどの書き方でも識別子は続けて書かれる
+    found = "\\" in text or any(
+        name in text or not PLAIN_ID.fullmatch(name) for name in ids
+    )
+
+    return found
+
+
+def results_with(
+    store: Store, ids: set[str]
+) -> Iterator[tuple[str, dict[str, Any]]]:
+    """
+    識別子のどれかが書かれている推論の結果を, 新しい順に読む関数
+
+    問題ごとに全ての結果を YAML として読むと, 問題が増えるほど遅くなるので,
+    関わらない結果は文字を見るだけにする
+
+    Parameters
+    ----------
+    store: Store
+        保存場所
+    ids: set[str]
+        推論パッケージか問題の識別子
+
+    Returns
+    ----------
+    iterator: Iterator[tuple[str, dict[str, Any]]]
+        結果の識別子と result.yaml の中身 (読めない結果と, 途中で消えた
+        結果は飛ばす). 識別子がどの項目の値かは, 受け取る側で確かめる
+    """
+    for result_id in store.result_ids():
+        place = store.results_dir / result_id
+        try:
+            text = (place / "result.yaml").read_text(encoding="utf-8")
+            if not mentions(text, ids):
+                continue
+            meta = read_meta(place)
+        except RESULT_ERRORS:
+            continue
+        yield result_id, meta
 
 
 def has_result(
@@ -364,14 +441,11 @@ def has_result(
         同じ結果が 1 つでもあれば True (読めない結果は飛ばす)
     """
     store = get_store(request)
-    if bundle_ids:
-        for result_id in store.result_ids():
-            try:
-                meta = read_meta(store.results_dir / result_id)
-            except RESULT_ERRORS:
-                continue
-            if meta.get("bundle_id") in bundle_ids:
-                return True
+    if bundle_ids and any(
+        meta.get("bundle_id") in bundle_ids
+        for _, meta in results_with(store, bundle_ids)
+    ):
+        return True
     root = policy_results.results_root(store)
     if policy_ids and root.is_dir():
         for place in root.iterdir():
@@ -379,6 +453,10 @@ def has_result(
             if place.name.startswith(".") or not marker.is_file():
                 continue
             try:
+                if not mentions(
+                    marker.read_text(encoding="utf-8"), policy_ids
+                ):
+                    continue
                 meta = policy_results.read_meta(place)
             except RESULT_ERRORS:
                 continue
@@ -389,7 +467,8 @@ def has_result(
 
 
 def latest_result(
-    request: Request, matches: Callable[[dict[str, Any]], bool]
+    request: Request, ids: set[str],
+    matches: Callable[[dict[str, Any]], bool]
 ) -> Optional[tuple[str, bool]]:
     """
     最も新しい推論の結果の識別子と, 要約が「当てになりません」かを返す関数
@@ -398,6 +477,8 @@ def latest_result(
     ----------
     request: Request
         リクエスト
+    ids: set[str]
+        数える結果に必ず書かれている識別子 (どれか 1 つ)
     matches: Callable[[dict[str, Any]], bool]
         結果の result.yaml の中身を受け取り, 数える結果なら True を返す関数
 
@@ -409,11 +490,7 @@ def latest_result(
         結果が無いか, 要約を作れない結果なら None (読めない結果は飛ばす)
     """
     store = get_store(request)
-    for result_id in store.result_ids():
-        try:
-            meta = read_meta(store.results_dir / result_id)
-        except RESULT_ERRORS:
-            continue
+    for result_id, meta in results_with(store, ids):
         if not matches(meta):
             continue
         brief = aligned_brief(
@@ -428,7 +505,7 @@ def latest_result(
 
 
 def result_step(
-    request: Request, summary: str,
+    request: Request, summary: str, ids: set[str],
     matches: Callable[[dict[str, Any]], bool]
 ) -> tuple[str, Optional[dict[str, Any]]]:
     """
@@ -440,6 +517,8 @@ def result_step(
         リクエスト
     summary: str
         今までの短い文 (「。」で閉じる)
+    ids: set[str]
+        数える結果に必ず書かれている識別子 (latest_result と同じ)
     matches: Callable[[dict[str, Any]], bool]
         数える結果を決める関数 (latest_result と同じ)
 
@@ -452,7 +531,7 @@ def result_step(
     """
     # 読めない保存先は進みを 422 にせず, 次の 1 手だけ出さない
     try:
-        latest = latest_result(request, matches)
+        latest = latest_result(request, ids, matches)
     except OSError as error:
         LOGGER.warning("結果の保存先を読めません", exc_info=error)
         latest = None
@@ -782,7 +861,7 @@ def progress_of(request: Request, problem_id: str) -> dict[str, Any]:
     # ならないときは文を替える
     ids = {str(entry.get("id")) for entry in linked + origin}
     summary, target = result_step(
-        request, packages_text(len(ids), len(policies)),
+        request, packages_text(len(ids), len(policies)), ids,
         lambda meta: meta.get("bundle_id") in ids
     )
     progress = progress_state("done", summary, step=target)
@@ -958,7 +1037,7 @@ def chain_progress(
     # 案内する (段の推論パッケージを単独で使った結果は最終の答えでない
     # ので数えない). 無いか要約を作れなければ, 段をつなぐ画面を案内する
     summary, found = result_step(
-        request, "全ての段に推論パッケージがあります。",
+        request, "全ての段に推論パッケージがあります。", {problem_id},
         lambda meta: chain_problem_id(meta) == problem_id
     )
     progress = progress_state("done", summary, step=found or joined)
@@ -1131,8 +1210,9 @@ def outside_progress(
     # 最後に足す (当てにならない結果の文を先に読めるように). 方策の結果には
     # 結論の画面が無いので, 最後の段が方策なら次の 1 手は出さない (段に
     # 分けない問題と同じ)
+    final = {str(defaults[last])} if last in defaults else set()
     summary, found = result_step(
-        request, packages_text(len(defaults), len(acting)),
+        request, packages_text(len(defaults), len(acting)), final,
         lambda meta: last in defaults
         and meta.get("bundle_id") == defaults[last]
     )
@@ -1219,11 +1299,7 @@ def defaults_used(
     """
     store = get_store(request)
     used: Optional[bool] = None
-    for result_id in store.result_ids():
-        try:
-            meta = read_meta(store.results_dir / result_id)
-        except RESULT_ERRORS:
-            continue
+    for result_id, meta in results_with(store, {problem_id}):
         if chain_problem_id(meta) != problem_id:
             continue
         made = result_time(result_id)
@@ -1758,7 +1834,7 @@ def auto_register(request: Request, problem_id: str) -> dict[str, Any]:
     if chained:
         outcome.update(chain_register(request, problem_id, problem))
         return outcome
-    rows, _ = experiment_kinds(request, problem_id)
+    rows, _ = experiment_kinds(request, problem_id, whole=True)
     if not rows:
         return outcome
     if fresh:
@@ -1807,7 +1883,7 @@ def chain_register(
         "reason": None
     }
     upgraded = ml_quest.upgrade_problem(problem)
-    rows, _ = experiment_kinds(request, problem_id)
+    rows, _ = experiment_kinds(request, problem_id, whole=True)
     entries = get_store(request).read(quarantine=False)
     for index in range(len(upgraded["ml"]["parts"])):
         # 推論パッケージがある段は, 新しい実験があるときだけ登録する

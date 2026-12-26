@@ -88,7 +88,9 @@ def project_places(problem: dict[str, Any]) -> list[Optional[str]]:
     return places
 
 
-def known_projects(problems_dir: Path) -> list[dict[str, Any]]:
+def known_projects(
+    problems_dir: Path, problem_id: Optional[str] = None
+) -> list[dict[str, Any]]:
     """
     問題の設定の保存場所から, 書き出したプロジェクトの記録を集める関数
 
@@ -96,6 +98,10 @@ def known_projects(problems_dir: Path) -> list[dict[str, Any]]:
     ----------
     problems_dir: Path
         ML-Pathfinder の問題の設定の保存場所 (problems)
+    problem_id: Optional[str] = None
+        問題の設定の識別子 (渡せば, その問題の設定だけを読む. 同じ
+        プロジェクトを記録した別の問題の設定は problem_ids と problems に
+        入らず, 並びはその問題の段の順になる)
 
     Returns
     ----------
@@ -111,7 +117,11 @@ def known_projects(problems_dir: Path) -> list[dict[str, Any]]:
     if not problems_dir.is_dir():
         return projects
     seen: dict[str, dict[str, Any]] = {}
-    for child in sorted(problems_dir.iterdir()):
+    children = (
+        sorted(problems_dir.iterdir()) if problem_id is None
+        else [problems_dir / problem_id]
+    )
+    for child in children:
         file = child / "problem.yaml"
         try:
             if not file.is_file():
@@ -294,7 +304,8 @@ def experiment_row(
 
 def collect_rows(
     problems_dir: Path, registered: dict[str, str], folder: str,
-    marker: str, key: str, problem: Optional[str] = None
+    marker: str, key: str, problem: Optional[str] = None,
+    known: Optional[list[dict[str, Any]]] = None
 ) -> dict[str, Any]:
     """
     問題の設定に記録したプロジェクトの, 推論パッケージを持つ実験の一覧を作る関数
@@ -314,6 +325,9 @@ def collect_rows(
     problem: Optional[str] = None
         問題の設定の識別子 (渡せば, その問題の設定が記録したプロジェクト
         だけを見る)
+    known: Optional[list[dict[str, Any]]] = None
+        先に読んだ known_projects の並び (無ければここで全ての問題の設定を
+        読む)
 
     Returns
     ----------
@@ -325,8 +339,10 @@ def collect_rows(
     # プロジェクトごとの実験 (読めなくなったものは飛ばす)
     # 上限を数える前の絞り込み (後ろのプロジェクトを打ち切りで落とさない
     # ため)
+    if known is None:
+        known = known_projects(problems_dir)
     projects = [
-        project for project in known_projects(problems_dir)
+        project for project in known
         if problem is None or problem in project["problem_ids"]
     ]
     rows: list[dict[str, Any]] = []
