@@ -127,7 +127,7 @@ function stubApi(
   linkedId: string | null = null,
   bundles: Bundle[] = [BUNDLE],
   progress: StageProgress | number | (() => StageProgress) | null = null,
-  chains: { id: string; name: string; parts: string[] }[] = [],
+  chains: { id: string; name: string; parts: string[]; joinable: boolean }[] = [],
 ) {
   const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input)
@@ -248,7 +248,7 @@ describe('StageApp', () => {
     const summary =
       '「傘」の段の学習がまだ済んでいません。「傘」の段に切り替えて、学習してください。全ての段の学習が済むと、段をつないで推論できます。'
     stubApi(null, [], { state: 'blocked', summary, back: 'train' }, [
-      { id: 'aaaa', name: '傘の課題', parts: ['1 段目', '傘'] },
+      { id: 'aaaa', name: '傘の課題', parts: ['1 段目', '傘'], joinable: true },
     ])
     const onStageChange = vi.fn()
     renderStage({ project: 'aaaa', onStageChange, nextStage: null })
@@ -267,7 +267,7 @@ describe('StageApp', () => {
     ]
     for (const progress of cases) {
       const fetchMock = stubApi(null, [], progress, [
-        { id: 'aaaa', name: '傘の課題', parts: ['1 段目', '傘'] },
+        { id: 'aaaa', name: '傘の課題', parts: ['1 段目', '傘'], joinable: true },
       ])
       const onStageChange = vi.fn()
       renderStage({ project: 'aaaa', onStageChange, nextStage: null })
@@ -284,7 +284,7 @@ describe('StageApp', () => {
 
   it('段に分けた問題でも、短い文が空なら段に分けない問題の文を出す', async () => {
     stubApi(null, [], { state: 'blocked', summary: '', back: 'train' }, [
-      { id: 'aaaa', name: '傘の課題', parts: ['1 段目', '傘'] },
+      { id: 'aaaa', name: '傘の課題', parts: ['1 段目', '傘'], joinable: true },
     ])
     renderStage({ project: 'aaaa', onStageChange: vi.fn(), nextStage: null })
     expect(await screen.findByText(/学習・評価の段階で学習する/)).toBeInTheDocument()

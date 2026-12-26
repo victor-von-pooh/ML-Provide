@@ -17,6 +17,7 @@ from test_chains import (  # noqa: F401
     chained_problem,
     write_chain_result,
 )
+from test_own_parts import infer_part, mixed  # noqa: F401
 from test_progress import (  # noqa: F401
     POLICIES,
     A,
@@ -244,6 +245,40 @@ def test_chain_reads_do_not_grow(
     add_others(client, tmp_path, range(1))
     few, before = count_reads(client, PROBLEM_ID, monkeypatch)
     assert before["next"]["path"] == "/results/a1"
+    add_others(client, tmp_path, range(1, 6))
+    many, after = count_reads(client, PROBLEM_ID, monkeypatch)
+    assert after == before
+    assert many == few > 0
+
+
+def test_own_join_reads_do_not_grow(
+    client: TestClient, mixed: dict[str, Any],  # noqa: F811
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    段の間を自分のコードでつなぐ問題でも, ほかの問題が増えたときに YAML を
+    読む回数と返事が変わらないことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    mixed: dict[str, Any]
+        1 段目に合う雛形の無い問題の, 段の場所
+    tmp_path: Path
+        一時ディレクトリ
+    monkeypatch: pytest.MonkeyPatch
+        差し替え
+
+    Returns
+    ----------
+    None
+    """
+    infer_part(client, mixed["umbrella"], mixed["csv"])
+    add_others(client, tmp_path, range(1))
+    few, before = count_reads(client, PROBLEM_ID, monkeypatch)
+    assert before["state"] == "done"
+    assert before["next"]["path"].startswith("/results/")
     add_others(client, tmp_path, range(1, 6))
     many, after = count_reads(client, PROBLEM_ID, monkeypatch)
     assert after == before
