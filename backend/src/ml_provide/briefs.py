@@ -9,6 +9,9 @@ from ml_quest.verdict import (
     CHOSEN_TITLES,
     LEVEL_BADGES,
     PARTIAL_BEFORE,
+    PLAIN_ADVICE,
+    PLAIN_TITLE,
+    PLAIN_UNCLEAR,
     TITLES,
     UNTESTED_NAMED,
     UNTESTED_TITLES,
@@ -337,6 +340,11 @@ def headed_reason(reason: str, level: str) -> str:
 UNCLEAR_NEXT = (
     "学習に使うデータを増やすか、使う列を見直して学び直してください。"
 )
+
+# 予測を使わずに決める場合と比べていないので黄になった, 前の実験の次にすること
+# (データを増やしても比べられないため. 判定の文の外でも何と比べるのかが
+# 分かるように, 頭を補う)
+PLAIN_NEXT = "予測を使わずに決める場合と" + PLAIN_ADVICE
 
 # 行ごとの差を記録していない前の結果の, 差を確かめられない理由
 NO_DIFFS = "行ごとの差を記録していないので、差があるか確認できません。"
@@ -4821,8 +4829,9 @@ def untested_next(verdict: dict[str, Any]) -> Optional[str]:
     text: Optional[str]
         判定の文にある, 学習し直すためにすることの文 (「ください。」で終わる
         文) を, 足りない所ごとに並べたもの. 今のやり方と比べるための文が
-        無ければ LEARN_AGAIN. 差が偶然の範囲なので黄になった実験と, することの
-        文が無い判定は None
+        無ければ LEARN_AGAIN. 予測を使わずに決める場合と比べていないときは,
+        何と比べるのかを補った PLAIN_NEXT. 差が偶然の範囲なので黄になった
+        実験と, することの文が無い判定は None
     """
     text = str(verdict.get("text") or "")
     lacks = lacks_current(verdict)
@@ -4843,6 +4852,9 @@ def untested_next(verdict: dict[str, Any]) -> Optional[str]:
         text = text.partition(
             UNTESTED_UNCLEAR if UNTESTED_UNCLEAR in text else PARTIAL_TAIL
         )[2]
+    if verdict.get("title") == PLAIN_TITLE:
+        # (前にある, 今のやり方の問いに答える勧めは, 黄の理由ではないので外す)
+        text = PLAIN_NEXT + text.partition(PLAIN_UNCLEAR)[2]
     steps += [f"{sentence}。" for sentence in text.split("。")
               if sentence.endswith("ください")]
     # することが同じで「比べるには、」などの頭だけが違う文は, 1 つにする
