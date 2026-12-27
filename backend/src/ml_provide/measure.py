@@ -9,7 +9,8 @@
 データのファイルが書き換わっていれば番号が変わり, 測り直しになる.
 
 「時間とともに進むデータ」の評価では, 推論パッケージごとに, 学習に使っていない
-いちばん新しい期間だけを測る. 比べるときの期間のそろえ方は periods.py
+いちばん新しい期間だけを測る. 比べるときの期間のそろえ方は periods.py, その期間
+での今のやり方と簡単なやり方の測り方は period_rivals.py
 """
 
 import contextlib
@@ -38,7 +39,12 @@ from ml_provide.cache import open_bundle, weights_of
 from ml_provide.class_words import label_text, positive_class, written_names
 from ml_provide.periods import (
     PERIOD_METHOD,
+    RECUT,
+    cut_like,
+    is_same_period,
+    lacks_recut,
     narrow_notes,
+    past_notes,
     period_mismatch,
     period_record,
     same_period,
@@ -119,6 +125,10 @@ REBUILT = (
     "測っている間に推論パッケージが作り直されました。もう一度測ってください。"
 )
 UNREADABLE = "測った結果 {name} のファイルを読めません。測り直してください。"
+OLD_PERIOD = (
+    "測った結果 {name} は、アプリを新しくする前に測ったものなので使えません。"
+    "測り直してください。"
+)
 MANY_TARGETS = (
     "目的変数が 2 つ以上あるモデルなので、行ごとの答えを 1 つに決められませ"
     "ん。正解の列を 1 つ選ぶと測れます。"
@@ -602,7 +612,8 @@ def read_measurement(
     Raises
     ----------
     ValueError
-        ファイルが壊れているか, 読めないバージョンの場合
+        ファイルが壊れているか, 読めないバージョンの場合と, 期間で測った古い
+        結果で, ほかの結果と切りそろえられない場合
     """
     # 番号の形だけ (保存場所の外を指せないように)
     if not ID_PATTERN.fullmatch(measurement_id):
@@ -620,6 +631,8 @@ def read_measurement(
         content.get("format_version") != MEASUREMENT_VERSION
     ):
         raise ValueError(reason)
+    if lacks_recut(content):
+        raise ValueError(OLD_PERIOD.format(name=measurement_id))
 
     return content
 
@@ -709,7 +722,7 @@ def measured_once(
     try:
         content = read_measurement(store, measurement_id)
     except ValueError:
-        # 壊れたファイルは測り直して書き直す
+        # 壊れたファイルと古い結果は, 測り直して書き直す
         content = None
     if content is None:
         content = make()
@@ -743,7 +756,8 @@ def content_of(
     ----------
     content: dict[str, Any]
         ml_quest.measured の値. subject に, 測り方の設定 (reading) と, 正解を
-        2 つに分けた後の値として読んだことを知らせるか (split_target) を足す
+        2 つに分けた後の値として読んだことを知らせるか (split_target) を足す.
+        期間で測ったなら, 切りそろえるための記録 (recut) も入れる
     """
     # 学習に無い種類の正解は, ML-Inference が名前ごとに数え, ML-Quest は合計
     # で受け取る
@@ -756,6 +770,8 @@ def content_of(
         datetime.now().astimezone().isoformat(), counted["data_version"],
         counted["left_out"], learned_checked, unknown
     )
+    if RECUT in counted:
+        content[RECUT] = counted[RECUT]
 
     return content
 
@@ -1176,7 +1192,7 @@ def hardest(found: list[Found]) -> Found:
 
 def current_plan(
     entry: dict[str, Any], bundle: ml_inference.Bundle,
-    spec: dict[str, Any], set_aside: bool
+    spec: dict[str, Any], set_aside: bool, moving: bool = False
 ) -> dict[str, Any]:
     """
     今のやり方の決まりを, 評価のデータから作れるときだけ返す関数
@@ -1191,6 +1207,8 @@ def current_plan(
         比べる相手 (rivals.rival_spec の値)
     set_aside: bool
         問題のデータから取り分けた評価の行か
+    moving: bool = False
+        期間で測るか (予測を出す時点で分かっている値から作れる)
 
     Returns
     ----------
@@ -1205,7 +1223,7 @@ def current_plan(
     rule: Optional[dict[str, Any]] = spec["current"]
     if rule is not None:
         # 答えの日の行から作ると, 決める日には分からない値を使うことになる
-        if lead_step(bundle) is not None:
+        if lead_step(bundle) is not None and not moving:
             raise ValueError(LEAD_CURRENT)
         # 抜けた期があっても平均は残った行だけで求まり, 違う値になる
         if set_aside and rule.get("type") in PAST_TYPES:
@@ -1384,10 +1402,14 @@ def aligned(
     Raises
     ----------
     ValueError
-        評価, 評価のデータ, 測り方の設定のどれかが違う結果の場合
+        評価, 評価のデータ, 測り方の設定, 期間のどれかが違う結果の場合
     """
     require_same(result, rival)
     require_same_setting(result, rival)
+    # (まとまりは期間の最後から区切るので, 期間が違うと, 同じ件が別のまとまりに
+    # 入る)
+    if not is_same_period(result, rival):
+        raise ValueError(OTHER_SETTING.format(name="期間"))
     names = {item["id"] for item in result["items"]}
     items = [item for item in rival["items"] if item["id"] in names]
     content: dict[str, Any] = ml_quest.measured(
@@ -1541,6 +1563,7 @@ def left_out_effect(
     if other is not None:
         # (期間の長さの違いを, 外した行と取り違えないように)
         result, other = same_period(result, other)
+        current = None if current is None else cut_like(current, result)
     lost = result["left_out"]
     count = left_out + lost["learned"] + lost["failed"]
     every, every_current = wholes if left_out else (other, current)
@@ -1877,5 +1900,6 @@ def notes_of(content: dict[str, Any], set_aside: bool) -> list[str]:
             names="、".join(f"「{name}」" for name in subject["unrestored"]),
             where="評価のデータ"
         ))
+    notes += past_notes(content)
 
     return notes

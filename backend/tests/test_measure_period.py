@@ -87,7 +87,8 @@ def sales(days: int) -> pd.DataFrame:
 def add_ahead(
     api: TestClient, root: Path, name: str, train: pd.DataFrame,
     slopes: list[float], mode: str = "point", horizon: int = 3,
-    problem: Optional[str] = None, **recipe: Any
+    problem: Optional[str] = None,
+    table: Optional[list[dict[str, Any]]] = None, **recipe: Any
 ) -> str:
     """
     x と z に傾きをかけて, 先の期の y を予測する推論パッケージを登録する関数
@@ -110,6 +111,8 @@ def add_ahead(
         何期先か
     problem: Optional[str] = None
         つなぐ問題の識別子
+    table: Optional[list[dict[str, Any]]] = None
+        実験の評価の表の行 (無ければ書かない)
     **recipe: Any
         レシピの変える項目
 
@@ -125,7 +128,7 @@ def add_ahead(
         "target": "y", "task": "regression", "split": BY_TIME,
         "steps": [lead, {"op": "drop_columns", "columns": ["day", "shop"]}],
         **recipe,
-    }, [slopes] * outputs, [0.0] * outputs, problem=problem)
+    }, [slopes] * outputs, [0.0] * outputs, table, problem)
 
     return bundle
 
@@ -279,8 +282,6 @@ def test_compares_in_unused_period(
         "は 30 週間分以上必要です。"
     ]
     assert view["left_out_effect"] is None
-    assert view["current"]["reason"] == measure_module.LEAD_CURRENT
-    assert view["simple"]["reason"] == periods.PERIOD_SIMPLE
 
     # 番号からも同じ答え. 測り直さず, 相手を入れ替えると差の向きだけが変わる
     names = saved(client)
@@ -364,9 +365,9 @@ def test_usable_without_simple(
     client: TestClient, tmp_path: Path  # noqa: F811
 ) -> None:
     """
-    使ってよい線に届いても, 簡単なやり方と比べられないので「条件付き」までに
-    し, 線に届いたかがはっきりしなければ日が進むのを待つ文を返すことを確かめる
-    関数
+    使ってよい線に届いても, 簡単なやり方が何を答えるかが分からなければ「条件
+    付き」までにし, 線に届いたかがはっきりしなければ日が進むのを待つ文を返す
+    ことを確かめる関数
 
     Parameters
     ----------
