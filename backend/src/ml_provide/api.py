@@ -149,6 +149,7 @@ from ml_provide.value_units import (
     UNIT_NOTES,
     bundle_unit,
     inferred_unit,
+    is_array,
     needless_scale,
     with_value_unit,
 )
@@ -568,7 +569,10 @@ def bundle_view(entry: dict[str, Any]) -> dict[str, Any]:
                 kind if isinstance(kind, str) else None
             ),
             accepts_photo=accepts_photo(description),
-            value_unit=bundle_unit(entry),
+            # (他の出力では, 推論パッケージの説明を読み直さない)
+            value_unit=(
+                bundle_unit(entry) if is_array(description) else None
+            ),
         )
         view["unit_note"] = UNIT_NOTES.get(str(view["value_unit"]))
     except Exception as error:

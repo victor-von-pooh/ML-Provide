@@ -45,7 +45,6 @@ from ml_provide.problem_files import from_project, read_problem, stored_id
 from ml_provide.problems import problem_state
 from ml_provide.result_verdicts import result_verdict, with_bundle_decision
 from ml_provide.store import Store
-from ml_provide.value_units import with_value_unit
 
 router = APIRouter()
 
@@ -494,7 +493,6 @@ def latest_result(
     for result_id, meta in results_with(store, ids):
         if not matches(meta):
             continue
-        meta = with_value_unit(meta, store)
         brief = aligned_brief(
             safe_brief(meta), result_verdict(meta, store),
             with_bundle_decision(meta, store),

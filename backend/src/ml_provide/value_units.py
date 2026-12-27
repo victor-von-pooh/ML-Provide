@@ -4,8 +4,9 @@
 
 配列の課題の学習のコードは, 正解をチャンネルごとに標準化して学習する. 推論
 パッケージが元の単位に戻す値 (model の target_scale) を持たなければ, 予測は標準化
-されたままの値で出る. 元の単位の正解とは比べられず, 見ただけでも気付きにくい
-ので, 推論パッケージと結果の画面で注意を出す
+されたままの値で出る. 標準化せずに学習したモデルに戻す値を付けた推論パッケージの
+予測も, 元の単位からずれる. どちらも元の単位の正解とは比べられず, 見ただけでは
+気付きにくいので, 推論パッケージと結果の画面で注意を出す
 """
 import logging
 import math
@@ -27,10 +28,20 @@ LOGGER = logging.getLogger(__name__)
 ARRAY_FORM = "array"
 
 # 予測の値の単位. 順に, 元の単位の値 (戻した値と, 標準化せずに学習したモデルの
-# 値), 標準化されたままの値, 戻す値を持たず, 標準化して学習したかも分からない値
+# 値), 標準化されたままの値, 標準化せずに学習したモデルの値に戻す計算をした
+# 値, 戻す値を持たず, 標準化して学習したかも分からない値
 ORIGINAL = "original"
 STANDARDIZED = "standardized"
+RESCALED = "rescaled"
 UNSURE = "unsure"
+
+# 元の単位の値でないと分かっている単位の, そう言える訳 (後ろに「ので、」を
+# 続けて, 判定できない理由と, 正解と比べた数を出さない理由の文にする)
+UNSCALED_WHY = {
+    STANDARDIZED: "予測が標準化されたままの値な",
+    RESCALED: "標準化せずに学習したモデルの予測に、元の単位に戻す計算をして"
+    "いる",
+}
 
 # 学習の記録から分かる, 正解の標準化. 順に, 標準化して学習した, 標準化せずに
 # 学習した, 学習のコードが作った推論パッケージに戻す値が無い, 分からない.
@@ -52,6 +63,13 @@ UNIT_NOTES = {
         "大きさをそのまま読めず、正解とも比べられません。",
         "next": f"元の単位の値にするには、{REMAKE}",
     },
+    RESCALED: {
+        "text": "標準化せずに学習したモデルの予測に、元の単位に戻す計算をして"
+        "います。元の単位の値ではなくなるので、大きさをそのまま読めず、正解とも"
+        "比べられません。",
+        "next": "元の単位の値にするには、「推論パッケージを足す」の「学習の"
+        "結果から作る」で、同じ実験を選んで推論パッケージを作り直してください。",
+    },
     UNSURE: {
         "text": "この推論パッケージは、予測を元の単位に戻す値を持っていません。"
         "標準化して学習したモデルなら、予測は標準化されたままの値で、正解と"
@@ -63,8 +81,9 @@ UNIT_NOTES = {
 # 標準化せずに学習したモデルに, 元の単位に戻す値を付けて作るのを断る理由と,
 # 直し方
 NEEDLESS_SCALE = (
-    "学習の記録によると、正解を標準化せずに学習したモデルです。元の単位に戻す"
-    "と違う値になるので、戻す値 (target_scale) を付けずに作ってください。"
+    "学習の記録によると、正解を標準化せずに学習したモデルです。予測は元の単位"
+    "の値で出ます。戻す計算をすると違う値になるので、戻す値 (target_scale) を"
+    "付けずに作ってください。"
 )
 
 
@@ -156,6 +175,32 @@ def changes_nothing(center: list[float], scale: list[float]) -> bool:
     return result
 
 
+def moves_values(given: Any) -> bool:
+    """
+    元の単位に戻す値を付けると, 予測の値が変わるかを返す関数
+
+    Parameters
+    ----------
+    given: Any
+        target_scale (center と scale の辞書か, 学習用の分割から求める train)
+
+    Returns
+    ----------
+    result: bool
+        center と scale がチャンネルの順の数の並びで, 値の変わらない 0 と 1
+        なら False. 他の形は変わるとみなして True
+    """
+    center, scale = (
+        channel_values(given.get(key)) if isinstance(given, dict) else None
+        for key in ("center", "scale")
+    )
+    result = (
+        center is None or scale is None or not changes_nothing(center, scale)
+    )
+
+    return result
+
+
 def learned_scale(places: list[Path]) -> dict[str, Any]:
     """
     数値の配列の正解を, 学習のコードがどう標準化したかを返す関数
@@ -211,8 +256,8 @@ def needless_scale(form: Optional[str], scale: Any, weights: str) -> bool:
     標準化せずに学習したモデルに, 元の単位に戻す値を付けて推論パッケージを
     作ろうとしているかを返す関数
 
-    作る画面は戻す選び方を出さないが, API を直に呼ぶと付けられる. 戻した値は
-    元の単位と違うのに, 作った後では見分けられないので, 作る前に断る
+    作る画面は戻す選び方を出さないが, API を直に呼ぶと付けられる. 作った後で
+    気付いて作り直さなくて済むように, 作る前に断る
 
     Parameters
     ----------
@@ -231,14 +276,9 @@ def needless_scale(form: Optional[str], scale: Any, weights: str) -> bool:
     """
     if form != ARRAY_FORM or scale is None:
         return False
-    if learned_scale([Path(weights)])["state"] != PLAIN:
-        return False
-    given = [
-        channel_values(scale.get(key)) if isinstance(scale, dict) else None
-        for key in ("center", "scale")
-    ]
-    result = given[0] is None or given[1] is None or not changes_nothing(
-        given[0], given[1]
+    result = (
+        learned_scale([Path(weights)])["state"] == PLAIN
+        and moves_values(scale)
     )
 
     return result
@@ -258,17 +298,21 @@ def value_unit(info: Any, places: list[Path]) -> Optional[str]:
     Returns
     ----------
     unit: Optional[str]
-        ORIGINAL, STANDARDIZED, UNSURE のどれか (数値の配列の推論
-        パッケージでなければ None)
+        ORIGINAL, STANDARDIZED, RESCALED, UNSURE のどれか (数値の配列の
+        推論パッケージでなければ None)
     """
     if not is_array(info):
         return None
+    state = learned_scale(places)["state"]
     if restores(info):
-        return ORIGINAL
+        # 断る前に作ったものや, ML-Inference で作ったもの
+        shifted = state == PLAIN and moves_values(
+            info["model"]["target_scale"]
+        )
+        return RESCALED if shifted else ORIGINAL
 
     # 標準化せずに学習したモデルは, 戻さなくても元の単位の値を出す
     units = {SCALED: STANDARDIZED, PLAIN: ORIGINAL}
-    state = learned_scale(places)["state"]
 
     return units.get(str(state), UNSURE)
 

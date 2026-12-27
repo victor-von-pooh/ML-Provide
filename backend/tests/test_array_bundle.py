@@ -16,8 +16,14 @@ import yaml
 from fastapi.testclient import TestClient
 from ml_eda import export_dataset, load_data
 
+from ml_provide import api, value_units
 from ml_provide.app import create_app
-from ml_provide.briefs import unscaled_brief
+from ml_provide.briefs import (
+    OUTPUT_REFERENCE,
+    OUTPUT_UNCOMPARED,
+    TRUTH_REFERENCE,
+    unscaled_brief,
+)
 from ml_provide.value_units import (
     NEEDLESS_SCALE,
     UNIT_NOTES,
@@ -255,10 +261,12 @@ def learned(client: TestClient, place: Path) -> dict[str, Any]:
     return found
 
 
-def write_run(root: Path, parts: dict[str, str], scale: Any) -> Path:
+def write_run(
+    root: Path, parts: dict[str, str], scale: Any, correct: int = 95
+) -> Path:
     """
-    学習のコードが残す実験のフォルダ (重み, 比べる相手を上回った評価, 中の
-    推論パッケージの説明) を書く関数
+    学習のコードが残す実験のフォルダ (重み, 比べる相手との評価, 中の推論
+    パッケージの説明) を書く関数
 
     Parameters
     ----------
@@ -268,6 +276,8 @@ def write_run(root: Path, parts: dict[str, str], scale: Any) -> Path:
         write_parts の値
     scale: Any
         実験の中の推論パッケージが持つ target_scale
+    correct: int = 95
+        評価の 100 件のうち, モデルが正解した件 (比べる相手は 40 件)
 
     Returns
     ----------
@@ -285,7 +295,7 @@ def write_run(root: Path, parts: dict[str, str], scale: Any) -> Path:
     (run / "evaluations" / "trivial_test.json").write_text(json.dumps({
         "name": "trivial_test", "split": "test", "kind": "table", "x": None,
         "columns": ["rows", "correct", "trivial_correct", "trivial_answer"],
-        "rows": [{"rows": 100, "correct": 95, "trivial_correct": 40,
+        "rows": [{"rows": 100, "correct": correct, "trivial_correct": 40,
                   "trivial_answer": "平均"}],
         "description": None, "baseline": "いつも平均", "guard": False,
         "epoch": 1, "created_at": "2026-01-01T09:00:00+09:00",
@@ -439,6 +449,118 @@ def test_unscaled_prediction_is_warned(
     assert listed[0]["brief"]["level"] == "unknown"
 
 
+def test_unscaled_result_is_not_judged_by_training(
+    tmp_path: Path, client: TestClient
+) -> None:
+    """
+    標準化されたままの予測の判定を灰にした結果では, 正解の配列が無くても形が
+    違っても, 学習のときの評価で判定したとは言わず, その数を判定に使った数に
+    しないことを確かめる関数. 学習のときの評価が比べる相手に負けていれば, 赤の
+    ままにし, 判定に使ったと言う
+
+    Parameters
+    ----------
+    tmp_path: Path
+        pytest が用意する一時ディレクトリ
+    client: TestClient
+        クライアント
+
+    Returns
+    ----------
+    None
+    """
+    parts = write_parts(tmp_path / "parts")
+    scale = {"center": CENTERS.tolist(), "scale": SCALES.tolist()}
+    values = fields(4, 1)
+    for name, truth in (("none", {}), ("shape", {"y": values[..., :3]}),
+                        ("same", {"y": values})):
+        np.savez(tmp_path / f"{name}.npz", x=values, **truth)
+
+    briefs = {}
+    for level, correct in (("good", 95), ("bad", 10)):
+        run = write_run(tmp_path / level, parts, scale, correct)
+        bundle = create(client, {**parts, "weights": str(run)}, None, level)
+        for name in ("none", "shape", "same"):
+            result = infer(client, bundle, tmp_path / f"{name}.npz")
+            assert result["experiment_verdict"]["level"] == level
+            briefs[level, name] = result["brief"]
+
+    for (level, name), brief in briefs.items():
+        text = "\n".join([brief["reason"], *brief["points"]])
+        roles = [item["role"] for item in brief["measures"]]
+        assert brief["points"][0].startswith("予測が標準化されたままの値なので")
+        assert brief["next"] == UNIT_NOTES["standardized"]["next"]
+        if name != "same":
+            assert "正解と比べていません" in text
+        if level == "good":
+            assert brief["level"] == "unknown"
+            assert TRUTH_REFERENCE not in text and "basis" not in brief
+            assert roles and set(roles) == {"other"}
+        else:
+            assert (brief["level"], brief["verdict"]) == ("bad", "unreliable")
+            assert not brief["reason"].startswith("予測が標準化された")
+            assert (TRUTH_REFERENCE in text) == (name != "same")
+            assert roles[0] == "basis"
+
+    # 正解と比べた記録の無い前の結果の, 学習のときの評価で判定したという文
+    old = {"level": "good", "points": [OUTPUT_REFERENCE], "next": "a"}
+    found = unscaled_brief(old, {"value_unit": "standardized"})
+    assert found["points"][1:] == [OUTPUT_UNCOMPARED]
+
+
+def test_result_opens_without_the_unit(
+    tmp_path: Path, client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    単位を残す前に推論した結果で, 単位を見分けるときにエラーになっても, 結果の
+    画面と一覧を開けることを確かめる関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        pytest が用意する一時ディレクトリ
+    client: TestClient
+        クライアント
+    monkeypatch: pytest.MonkeyPatch
+        関数の差し替え
+
+    Returns
+    ----------
+    None
+    """
+    bundle = create(client, write_parts(tmp_path / "parts"), "train")
+    values = fields(3, 1)
+    np.savez(tmp_path / "test.npz", x=values, y=values)
+    result = infer(client, bundle, tmp_path / "test.npz")
+    place = tmp_path / "home" / "results" / result["id"] / "result.yaml"
+    meta = yaml.safe_load(place.read_text(encoding="utf-8"))
+    del meta["value_unit"]
+    place.write_text(yaml.safe_dump(meta, allow_unicode=True),
+                     encoding="utf-8")
+    asked = []
+
+    def broken(*given: Any) -> None:
+        """
+        単位を見分ける関数の代わりに, エラーにする関数
+
+        Parameters
+        ----------
+        given: Any
+            元の関数の引数
+        """
+        asked.append(given)
+        raise RuntimeError("壊れた記録")
+
+    monkeypatch.setattr(value_units, "value_unit", broken)
+    opened = client.get(f"/api/results/{result['id']}")
+    assert opened.status_code == 200 and asked
+    assert (opened.json()["value_unit"], opened.json()["unit_note"]) == (
+        None, None
+    )
+    listed = client.get("/api/results")
+    assert [item["id"] for item in listed.json()] == [result["id"]]
+
+
 def test_unknown_training_is_noted(
     tmp_path: Path, client: TestClient
 ) -> None:
@@ -544,12 +666,13 @@ def test_plain_training_is_not_restored(
     assert bundle["value_unit"] == "original"
 
 
-def test_other_outputs_are_left_alone(
-    tmp_path: Path, client: TestClient
+def test_needlessly_restored_bundle_is_warned(
+    tmp_path: Path, client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """
-    数値の配列でない推論パッケージと結果には, 値の単位も注意も付かず, 要約も
-    元のままなことを確かめる関数
+    標準化せずに学習したモデルに戻す値を付けた推論パッケージ (断る前に作った
+    ものなど) では, 元の単位と言わずに注意と直し方を出し, 正解と比べた数を
+    出さず, 判定しないことを確かめる関数
 
     Parameters
     ----------
@@ -557,12 +680,59 @@ def test_other_outputs_are_left_alone(
         pytest が用意する一時ディレクトリ
     client: TestClient
         クライアント
+    monkeypatch: pytest.MonkeyPatch
+        関数の差し替え
 
     Returns
     ----------
     None
     """
+    parts = write_parts(tmp_path / "parts")
+    run = write_run(tmp_path, parts, {
+        "center": [0.0, 0.0], "scale": [1.0, 1.0]
+    })
+    monkeypatch.setattr(api, "needless_scale", lambda *_: False)
+    bundle = create(client, {**parts, "weights": str(run)}, "train")
+    assert bundle["value_unit"] == "rescaled"
+    assert bundle["unit_note"] == UNIT_NOTES["rescaled"]
+    values = fields(4, 1)
+    np.savez(tmp_path / "test.npz", x=values, y=values)
+    result = infer(client, bundle, tmp_path / "test.npz")
+    assert result["unit_note"] == UNIT_NOTES["rescaled"]
+    brief = result["brief"]
+    assert result["experiment_verdict"]["level"] == "good"
+    assert brief["level"] == "unknown"
+    assert brief["reason"].startswith("標準化せずに学習したモデルの予測に")
+    assert brief["next"] == UNIT_NOTES["rescaled"]["next"]
+    assert not any("RMSE は" in point for point in brief["points"])
+
+
+def test_other_outputs_are_left_alone(
+    tmp_path: Path, client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    数値の配列でない推論パッケージと結果には, 値の単位も注意も付かず, 要約も
+    元のままなことを確かめる関数. 一覧では, 単位を見分けるためのファイルも
+    読まない (推論パッケージが多いと, 一覧が遅くなるため)
+
+    Parameters
+    ----------
+    tmp_path: Path
+        pytest が用意する一時ディレクトリ
+    client: TestClient
+        クライアント
+    monkeypatch: pytest.MonkeyPatch
+        関数の差し替え
+
+    Returns
+    ----------
+    None
+    """
+    asked: list[Any] = []
+    monkeypatch.setattr(api, "bundle_unit", asked.append)
     added = client.post("/api/samples").json()
+    assert len(client.get("/api/bundles").json()) == len(added)
+    assert asked == []
     assert {"class", "value"} <= {
         bundle["description"]["output"]["form"] for bundle in added
     }

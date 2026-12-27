@@ -51,7 +51,7 @@ from ml_provide.trained_rows import (
     DOUBT_SOURCE,
     DOUBT_SPLIT,
 )
-from ml_provide.value_units import STANDARDIZED, UNIT_NOTES, UNSURE
+from ml_provide.value_units import UNIT_NOTES, UNSCALED_WHY, UNSURE
 from ml_provide.verdict_names import REASON_HEADINGS, REASON_HEADS
 
 LOGGER = logging.getLogger(__name__)
@@ -197,16 +197,10 @@ AUDIO_NEXT = (
     "1 件ずつ入力と出力の音声を聞き比べて、思った音になっているかを確認して"
     "ください。"
 )
-# 数値の配列の予測が標準化されたままの値のときの, 判定できない理由と, 渡した
-# データの正解と比べた数を出さない理由
-UNSCALED_REASON = (
-    "予測が標準化されたままの値なので、このままでは元の単位の値として読めま"
-    "せん。"
-)
-UNSCALED_TRUTH = (
-    "予測が標準化されたままの値なので、渡したデータの正解と比べた数は使えま"
-    "せん。"
-)
+# 数値の配列の予測が元の単位の値でないときの, 判定できない理由と, 渡した
+# データの正解と比べた数を出さない理由 ({why} は UNSCALED_WHY)
+UNSCALED_REASON = "{why}ので、このままでは元の単位の値として読めません。"
+UNSCALED_TRUTH = "{why}ので、渡したデータの正解と比べた数は使えません。"
 # 渡したデータに正解の配列が無い理由の文 (ML-Inference の文) の, 画面に無い欄を
 # 指す終わりと, 言い換え
 MISSING_FIELD = "か、読み込みの設定の「正解の配列」で選んでください。"
@@ -1588,7 +1582,7 @@ def truth_texts(meta: dict[str, Any]) -> tuple[Optional[str], Optional[str]]:
 
     数は ML-Inference が推論のときに数えた truth_metric (文は CER, 時間の
     区間は区間の誤り率, 音声は SI-SDR, 数値の配列は RMSE. 学習のときと同じ
-    比べ方). 数値の配列の予測が標準化されたままの値なら, 元の単位の正解と
+    比べ方). 数値の配列の予測が元の単位の値でなければ, 元の単位の正解と
     比べた数は使えないので, 数の代わりに理由を返す. 比べる相手が無いので
     判定には使わず, 何件のどのデータで測ったかと外した件を添えた参考の
     数にする
@@ -1618,8 +1612,9 @@ def truth_texts(meta: dict[str, Any]) -> tuple[Optional[str], Optional[str]]:
         reason = truth.get("reason")
         text = reason.strip() if isinstance(reason, str) else ""
         return None, without_missing_field(text) or None
-    if meta.get("value_unit") == STANDARDIZED:
-        return None, UNSCALED_TRUTH
+    why = UNSCALED_WHY.get(str(meta.get("value_unit")))
+    if why is not None:
+        return None, UNSCALED_TRUTH.format(why=why)
     # 何件のどのデータで測ったか (学習に使った件を見分けられたときだけ,
     # 学習に使っていないと言う)
     metric = str(truth.get("metric"))
@@ -4292,12 +4287,13 @@ def unscaled_brief(
     brief: dict[str, Any], meta: dict[str, Any]
 ) -> dict[str, Any]:
     """
-    数値の配列の予測を元の単位に戻していない結果の要約に, そのことを足す関数
+    数値の配列の予測が元の単位の値と言えない結果の要約に, そのことを足す関数
 
-    標準化されたままの値だと分かっている結果は, 学習のときの評価が良くても
-    値をそのまま使えないので, 判定できない (灰) にする. 標準化して学習したか
-    が分からない結果は, 正しい値のこともあるので, 判定を変えずに断りだけを
-    足す
+    元の単位の値でないと分かっている結果は, 学習のときの評価が良くても値を
+    そのまま使えないので, 判定できない (灰) にする. 灰にしたら, 学習のときの
+    評価で判定したという文と, その数を判定に使ったという印を外す. 標準化して
+    学習したかが分からない結果は, 正しい値のこともあるので, 判定を変えずに
+    断りだけを足す
 
     Parameters
     ----------
@@ -4309,27 +4305,40 @@ def unscaled_brief(
     Returns
     ----------
     found: dict[str, Any]
-        足した要約 (元の単位に戻した結果と, 配列でない結果はそのまま)
+        足した要約 (元の単位の値の結果と, 配列でない結果はそのまま)
     """
-    unit = meta.get("value_unit")
+    unit = str(meta.get("value_unit"))
     points = list(brief.get("points") or [])
     if unit == UNSURE:
         return {**brief, "points": [UNIT_NOTES[UNSURE]["text"], *points]}
-    if unit != STANDARDIZED:
+    why = UNSCALED_WHY.get(unit)
+    if why is None:
         return brief
+    reason = UNSCALED_REASON.format(why=why)
+    # 先頭の理由と同じ訳を 2 度言わない
     kept = [
-        point for point in points
-        if not str(point).startswith(UNSCALED_TRUTH)
+        str(point) for point in points
+        if not str(point).startswith(UNSCALED_TRUTH.format(why=why))
     ]
     found = {
         **{key: value for key, value in brief.items() if key != "title"},
-        "next": UNIT_NOTES[STANDARDIZED]["next"],
-        "points": [UNSCALED_REASON, *kept],
+        "next": UNIT_NOTES[unit]["next"], "points": [reason, *kept],
     }
-    # 学習のときの評価が赤の結果は, 赤のまま
-    if brief.get("level") != "bad":
-        found.update(verdict="unknown", level="unknown",
-                     reason=UNSCALED_REASON)
+    # 学習のときの評価が赤の結果は, その評価で決めた赤のまま
+    if brief.get("level") == "bad":
+        return found
+    found.pop("basis", None)
+    found.update(
+        verdict="unknown", level="unknown", reason=reason,
+        points=[reason, *(
+            OUTPUT_UNCOMPARED if point == OUTPUT_REFERENCE
+            else point.removesuffix(TRUTH_REFERENCE) for point in kept
+        )],
+    )
+    if "measures" in brief:
+        found["measures"] = [
+            {**item, "role": "other"} for item in brief["measures"]
+        ]
 
     return found
 

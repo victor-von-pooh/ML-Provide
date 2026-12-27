@@ -1123,7 +1123,7 @@ export interface Bundle {
   uses_problem?: boolean
   /** 写真 1 枚を受け付けるか (画像の分類の推論パッケージ. ML-Studio のスマホ用の API が使う) */
   accepts_photo?: boolean
-  /** 数値の配列の予測の値の単位 (original, standardized, unsure. 配列でなければ null か無し) */
+  /** 数値の配列の予測の値の単位 (ValueUnit. 配列でなければ null か無し) */
   value_unit?: ValueUnit | null
   /** 予測を元の単位の値と言えないときの注意 (他は null か無し) */
   unit_note?: UnitNote | null
@@ -1414,7 +1414,7 @@ export interface Result {
   summary: Summary | null
   sentences: string[]
   columns?: string[]
-  /** 数値の配列の予測の値の単位 (original, standardized, unsure. 配列の結果だけ) */
+  /** 数値の配列の予測の値の単位 (ValueUnit. 配列の結果だけ) */
   value_unit?: ValueUnit | null
   /** 予測を元の単位の値と言えないときの注意 (他は null か無し) */
   unit_note?: UnitNote | null

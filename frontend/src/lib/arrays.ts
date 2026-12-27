@@ -2,9 +2,10 @@
 export const ARRAY_FORM = 'array'
 
 /**
- * 予測の値の単位 (元の単位, 標準化されたままの値, 戻す値を持たず, 標準化して学習したかも分からない値)
+ * 予測の値の単位 (元の単位, 標準化されたままの値, 標準化せずに学習したモデルの値に戻す計算をした値,
+ * 戻す値を持たず, 標準化して学習したかも分からない値)
  */
-export type ValueUnit = 'original' | 'standardized' | 'unsure'
+export type ValueUnit = 'original' | 'standardized' | 'rescaled' | 'unsure'
 
 /** 数値の配列の推論パッケージの出力の説明 (推論パッケージの画面の出力の形の欄) */
 export const ARRAY_OUTPUT_NOTE =
@@ -16,4 +17,4 @@ export const ARRAY_UNSUPPORTED =
 
 /** 数値の配列の, 推論するデータの欄の説明 */
 export const ARRAY_SOURCE_HINT =
-  '学習のときと同じ形の件を並べる。正解の配列は有っても無くてもかまわない (あれば RMSE を参考の数として出す)。読めない件は理由を付けて飛ばす。'
+  '学習のときと同じ形の配列を、1 件ずつ並べる。正解の配列は有っても無くてもかまわない (あれば RMSE を参考の数として出す)。読めない件は理由を付けて飛ばす。'
