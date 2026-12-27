@@ -22,6 +22,7 @@ from ml_provide.briefs import (
     plain_total,
     rows_unit,
     short_text,
+    split_words,
     trimmed_points,
 )
 from ml_provide.chains import CHAIN_DIR, action_text, read_table
@@ -530,8 +531,8 @@ def result_brief(
     Returns
     ----------
     brief: Optional[dict[str, Any]]
-        latest_brief で直し, 理由の箇条を trimmed_points で上限までにした
-        要約
+        latest_brief で直し, 理由の箇条を trimmed_points で上限までにし,
+        分割の結果の言い方を split_words で直した要約
     """
     if brief is None:
         return None
@@ -545,4 +546,4 @@ def result_brief(
     if isinstance(points, list):
         found = {**found, "points": trimmed_points(points)}
 
-    return found
+    return split_words(found, meta)

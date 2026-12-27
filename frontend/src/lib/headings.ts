@@ -24,6 +24,7 @@ const PREDICTION_HEADINGS: Record<string, string> = {
   point_expected_cost: '予測の値で決めたときの見込みの損',
   gain_if_acted: '行動したときの見込みの得',
   expected_gain: '見込みの得',
+  current_method: '今のやり方',
   learned: '学習に使った分け方',
 }
 
@@ -403,6 +404,7 @@ const RESULT_ORDER = [
   'confidence',
   'actual',
   'label',
+  'current_method',
   'level',
   'expected_cost',
   'point_expected_cost',
