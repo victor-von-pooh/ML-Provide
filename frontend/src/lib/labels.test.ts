@@ -222,6 +222,17 @@ test('学習の評価の名前と列, 読み込みの設定, 意思決定の型�
   expect(decisionTypeName('quantity')).toBe('量を決める')
 })
 
+test('名前がデータで決まる列は, 名前の始まりから引き, 値をそのまま入れる', () => {
+  expect(evaluationColumnName('items', 'rmse:温度')).toBe('温度 の RMSE')
+  // 値の中の $ を置き換えの記号に読まない
+  expect(evaluationColumnName('items', 'rmse:$&')).toBe('$& の RMSE')
+  // 始まりだけの列と, 始まりを持たない評価の種類は, 列のまま出す
+  expect(evaluationColumnName('items', 'rmse:')).toBe('rmse:')
+  expect(evaluationColumnName('demand', 'rmse:温度')).toBe('rmse:温度')
+  setNames({})
+  expect(evaluationColumnName('items', 'rmse:温度')).toBe('rmse:温度')
+})
+
 test('表に無いキーは, 学習の評価, 読み込みの設定, 意思決定の型の名前をキーのまま出す', () => {
   expect(evaluationTitle('my_evaluation')).toBe('my_evaluation')
   expect(evaluationColumnName('my_evaluation', 'mae')).toBe('mae')

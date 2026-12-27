@@ -1,0 +1,710 @@
+"""
+数値の配列の推論パッケージの結果で, 1 件ごとの入力, 正解, 予測, 差を, 画面で
+並べて描く形にする関数
+
+予測は ML-Inference が結果の artifacts/ に書いた npy. 入力と正解は, 結果に
+記録した推論したデータの場所 (source_path) の中だけを, 推論のときと同じ
+読み込みで読む. 読めないものがあっても止めず, あるものだけと理由を返す
+"""
+import math
+import threading
+from datetime import datetime
+from pathlib import Path
+from typing import Any, Optional
+
+import ml_eda
+import ml_inference
+import numpy as np
+from ml_eda.media import METADATA_TABLE
+from ml_inference.arrays import array_errors, output_first
+
+from ml_provide.array_view import array_view
+from ml_provide.briefs import uncompared_reason
+from ml_provide.sentences import inner
+from ml_provide.value_units import UNSCALED_WHY
+
+# データの場所の外を指すリンクも読む設定. 結果の画面では使わない (推論した
+# データの場所の外を読まないため)
+FOLLOW_LINKS = "follow_links"
+
+# 読んだデータを使い回すかを決める, フォルダの中の更新時刻を見る場所
+WATCHED = ("inputs", "targets", METADATA_TABLE)
+
+# 推論のときに数えた誤差と, 今読んだ正解との誤差を同じとみなす幅 (割合)
+SAME_ERROR = 1e-3
+
+# 推論のときの値の範囲と, 今読んだ配列の値の範囲を同じとみなす幅 (値の
+# 大きさに対する割合). 同じ配列なら float32 の丸めの分しか違わない
+SAME_RANGE = 1e-5
+
+# 1 件の誤差の名前 (ML-Inference の array_errors が返すもの)
+ERROR_NAMES = ("rmse", "mae", "relative_l2")
+
+# 推論した後にデータが変わったので並べない理由 ({what} は入力か正解)
+CHANGED = (
+    "推論した後に{what}のデータが変わったので、並べていません。今のデータで"
+    "見るには、推論し直してください。"
+)
+
+# 推論した後にファイルが書き換えられ, 同じ配列かを確かめられないときの断り
+REWRITTEN = (
+    "推論した後にこのファイルが書き換えられています。{what}が推論したときと"
+    "同じかは確認できません。推論し直すと、今のデータで見られます。"
+)
+
+# 推論した後にデータが変わって読めないときに, 次にすること
+RESTORE = "推論したときのデータに戻すか、今のデータで推論し直してください。"
+
+# 読めない理由の文のうち, 直し方の案内の文に入る言葉. 案内は推論する前の
+# データの直し方で, 結果の画面に無い欄を指すこともあるので出さない
+ADVICE = ("ください", "保存し直しても")
+
+# 元の単位の値でない予測から, 正解との差を出さない理由 ({why} は
+# UNSCALED_WHY)
+UNSCALED_DIFF = (
+    "{why}ので、正解とは色の範囲を合わせず、差も出していません。"
+)
+
+# 学習に使った件の差に添える断り
+LEARNED_NOTE = (
+    "この件は学習に使った件なので、学習に使っていない件より外れが小さく出る"
+    "ことがあります。"
+)
+
+# 最後に読んだデータ 1 つ (目印と中身). 件やチャンネルを替えるたびに, 大きな
+# ファイルを読み直さないため
+LOADED: dict[str, tuple[Any, ml_eda.Data]] = {}
+LOCK = threading.Lock()
+
+
+def without_errors(frame: Any, meta: dict[str, Any]) -> Any:
+    """
+    元の単位の値でない配列の結果の予測の表から, 正解との誤差の列を除く関数
+
+    元の単位の値でない予測を元の単位の正解と比べた誤差は, 大きさも順番も
+    意味が無い. 画面の表, 並べ替え, 書き出す CSV のどれにも出さないため.
+    誤差の列を残していた前の結果を開くときにも除く
+
+    Parameters
+    ----------
+    frame: Any
+        予測の表 (pd.DataFrame)
+    meta: dict[str, Any]
+        result.yaml の中身 (value_unit は予測の値の単位. 持たない前の結果は,
+        with_value_unit で足してから渡す)
+
+    Returns
+    ----------
+    result: Any
+        誤差の列の無い表 (他の列はそのまま). 他の結果の表は元のまま
+    """
+    if str(meta.get("value_unit")) not in UNSCALED_WHY:
+        return frame
+    channels = (meta.get("output_array") or {}).get("channels") or []
+    names = {
+        name for metric in ERROR_NAMES
+        for name in (metric, *(f"{metric}:{item}" for item in channels))
+    }
+    result = frame.drop(columns=[
+        name for name in frame.columns if name in names
+    ])
+
+    return result
+
+
+def source_stamp(source: Path) -> tuple[Any, ...]:
+    """
+    推論したデータの場所の, 更新時刻と大きさの目印を返す関数
+
+    Parameters
+    ----------
+    source: Path
+        ファイルかフォルダ
+
+    Returns
+    ----------
+    stamp: tuple[Any, ...]
+        場所と, その下の見る場所 (WATCHED) の更新時刻と大きさ
+    """
+    # フォルダの 1 件ずつのファイルは, 開くたびに読むので見ない
+    places = [source, *(source / name for name in WATCHED)]
+    stamp = tuple(
+        (str(place), place.stat().st_mtime_ns, place.stat().st_size)
+        for place in places if place.exists()
+    )
+
+    return stamp
+
+
+def loaded_data(
+    bundle: ml_inference.Bundle, source: Path, options: dict[str, Any]
+) -> ml_eda.Data:
+    """
+    推論したデータを, 推論のときと同じ読み込みで読む関数 (最後に読んだ 1 つは
+    使い回す)
+
+    Parameters
+    ----------
+    bundle: ml_inference.Bundle
+        推論した推論パッケージ
+    source: Path
+        推論したデータの場所
+    options: dict[str, Any]
+        推論のときの読み込みの設定
+
+    Returns
+    ----------
+    data: ml_eda.Data
+        読んだデータ
+    """
+    # 同じデータを同時に 2 度読まないように, 読み終わるまで待つ
+    key = (str(bundle.path), source_stamp(source), repr(sorted(
+        options.items()
+    )))
+    with LOCK:
+        kept = LOADED.get("last")
+        if kept is not None and kept[0] == key:
+            return kept[1]
+        LOADED.clear()
+        data: ml_eda.Data = ml_inference.read_source(bundle, source, options)
+        LOADED["last"] = (key, data)
+
+    return data
+
+
+def inside_source(source: Path, given: str) -> bool:
+    """
+    1 件の場所が, 推論したデータの場所の中かを返す関数
+
+    Parameters
+    ----------
+    source: Path
+        推論したデータの場所
+    given: str
+        結果の表の path か正解の列の値. フォルダを推論した結果は, フォルダ
+        からの場所. ファイルを推論した結果は, ファイルの中の件の名前 (x[3]
+        など)
+
+    Returns
+    ----------
+    inside: bool
+        フォルダでは, リンクと .. を解決した後もフォルダの中のファイルなら
+        True. ファイルでは, そのファイルだけを読むので常に True
+    """
+    root = source.resolve()
+    if not root.is_dir():
+        return True
+    try:
+        path = (root / given).resolve()
+        inside = path.is_relative_to(root) and path.is_file()
+    except (OSError, ValueError):
+        inside = False
+
+    return inside
+
+
+def cell_text(frame: Any, column: Optional[str], row: int) -> str:
+    """
+    結果の表の 1 つの欄を文字にする関数
+
+    Parameters
+    ----------
+    frame: Any
+        結果の予測の表 (pd.DataFrame)
+    column: Optional[str]
+        列の名前 (None か表に無い列は空)
+    row: int
+        行の位置
+
+    Returns
+    ----------
+    text: str
+        欄の文字 (欠けた値は空)
+    """
+    if column is None or column not in frame.columns:
+        return ""
+    value = frame[column].iloc[row]
+    text = "" if value is None or value != value else str(value)
+
+    return text
+
+
+def happened(error: Exception) -> str:
+    """
+    読めない理由の文から, 直し方の案内を除いて, 起きたことだけを返す関数
+
+    Parameters
+    ----------
+    error: Exception
+        データを読んだときのエラー
+
+    Returns
+    ----------
+    text: str
+        起きたことの文 (案内しか無ければ空)
+    """
+    text = "".join(
+        f"{sentence}。" for sentence in inner(error).split("。")
+        if not any(word in sentence for word in ADVICE)
+    )
+
+    return text
+
+
+def rewritten(meta: dict[str, Any], source: Path, given: str) -> bool:
+    """
+    1 件の入ったファイルが, 推論した後に書き換えられたかを返す関数
+
+    Parameters
+    ----------
+    meta: dict[str, Any]
+        result.yaml の中身 (created_at は結果を作った時刻)
+    source: Path
+        推論したデータの場所
+    given: str
+        1 件の場所 (フォルダを推論した結果はフォルダからの場所)
+
+    Returns
+    ----------
+    changed: bool
+        ファイル (フォルダなら, その件のファイル) の更新時刻が, 結果を
+        作った時刻より新しければ True. どちらかの時刻が分からなければ False
+    """
+    path = source / given if source.is_dir() else source
+    try:
+        made = datetime.fromisoformat(str(meta.get("created_at")))
+        changed = path.stat().st_mtime > made.timestamp()
+    except (ValueError, OSError):
+        return False
+
+    return changed
+
+
+def result_data(
+    meta: dict[str, Any], bundle: Optional[ml_inference.Bundle], what: str
+) -> tuple[Optional[ml_eda.Data], Optional[str]]:
+    """
+    結果に記録した場所から, 推論したデータを読む関数
+
+    Parameters
+    ----------
+    meta: dict[str, Any]
+        result.yaml の中身 (source_path と options)
+    bundle: Optional[ml_inference.Bundle]
+        推論した推論パッケージ (登録から外したか読めなければ None)
+    what: str
+        理由の文での呼び方 (「入力」か「正解」)
+
+    Returns
+    ----------
+    found: tuple[Optional[ml_eda.Data], Optional[str]]
+        読んだデータと, 読めなければその理由 (画面に出す文)
+    """
+    source = meta.get("source_path")
+    if not source:
+        return None, (
+            f"推論したデータの場所が記録に無いので、{what}を出せません。"
+            "見るには、推論し直してください。"
+        )
+    place = Path(str(source)).expanduser()
+    if not place.exists():
+        return None, (
+            f"推論したデータ {source} が見つからないので、{what}を出せません "
+            "(動かしたか消した可能性があります)。元の場所に戻すか、今の"
+            "データで推論し直してください。"
+        )
+    if bundle is None:
+        return None, (
+            "推論パッケージが登録に無いか、読めないので、推論のときと同じ"
+            f"読み方で{what}を読めません。見るには、推論パッケージを登録し"
+            "直してから、推論し直してください。"
+        )
+    options = {
+        key: value for key, value in (meta.get("options") or {}).items()
+        if key != FOLLOW_LINKS
+    }
+    try:
+        data = loaded_data(bundle, place, options)
+    except Exception as error:
+        return None, (
+            f"推論したデータから{what}を読めません。{happened(error)}"
+            f"{RESTORE}"
+        )
+
+    return data, None
+
+
+def item_input(
+    meta: dict[str, Any], frame: Any, row: int,
+    bundle: Optional[ml_inference.Bundle]
+) -> tuple[Optional[np.ndarray], Optional[str]]:
+    """
+    結果の行の, 推論した入力の配列を返す関数
+
+    Parameters
+    ----------
+    meta: dict[str, Any]
+        result.yaml の中身
+    frame: Any
+        結果の予測の表 (path の列に入力の場所)
+    row: int
+        行の位置 (表の中にあること)
+    bundle: Optional[ml_inference.Bundle]
+        推論した推論パッケージ
+
+    Returns
+    ----------
+    found: tuple[Optional[np.ndarray], Optional[str]]
+        (チャンネル, 空間...) の元の単位の入力と, 出せなければその理由.
+        出せても, 推論したときと同じかを確かめられなければその断り
+    """
+    data, reason = result_data(meta, bundle, "入力")
+    if data is None:
+        return None, reason
+    given = cell_text(frame, "path", row)
+    # 推論した後に件が足されると, 行の位置の件が別の件になるので, 名前で探す
+    found = np.flatnonzero(data.frame["path"].astype(str) == given)
+    source = Path(str(meta["source_path"])).expanduser()
+    if found.size == 0 or not inside_source(source, given):
+        return None, (
+            f"入力の配列 {given or '(場所なし)'} が、推論したデータの場所 "
+            f"{source} の中に見つかりません (推論した後にデータが変わった"
+            f"可能性があります)。{RESTORE}"
+        )
+    try:
+        item = np.asarray(data.load_item(int(found[0])))
+    except Exception as error:
+        return None, (
+            f"入力の配列 {given} を読めません。{happened(error)}{RESTORE}"
+        )
+    if not same_range(frame, row, item, ""):
+        return None, CHANGED.format(what="入力")
+    # 件の順を替えたり, 上下を返したりした入力は, 値の範囲では分からない
+    note = REWRITTEN.format(what="入力") if rewritten(
+        meta, source, given
+    ) else None
+
+    return item, note
+
+
+def same_range(frame: Any, row: int, item: np.ndarray, prefix: str) -> bool:
+    """
+    今読んだ配列が, 推論のときの配列と同じと見てよいかを返す関数
+
+    Parameters
+    ----------
+    frame: Any
+        結果の予測の表 (min, max, mean の列は, 推論のときに読んだ件の値の
+        範囲)
+    row: int
+        行の位置
+    item: np.ndarray
+        今読んだ配列
+    prefix: str
+        列の名前の前に付く文字 (入力は空, 正解は target_)
+
+    Returns
+    ----------
+    same: bool
+        最小, 最大, 平均のどれかが違えば False. 記録の無い結果と, 数でない
+        値のある件は, 比べられないので True
+    """
+    now = {
+        "min": float(item.min()), "max": float(item.max()),
+        "mean": float(item.mean(dtype=np.float64)),
+    }
+    # 平均が 0 に近い件でも, 丸めの違いを変化と取らないように, 値の大きさを
+    # 基準にする
+    width = SAME_RANGE * max(abs(now["min"]), abs(now["max"]))
+    pairs = [
+        (recorded_value(frame, f"{prefix}{name}", row), value)
+        for name, value in now.items()
+    ]
+    same = all(
+        recorded is None or not math.isfinite(value)
+        or abs(recorded - value) <= width
+        for recorded, value in pairs
+    )
+
+    return same
+
+
+def item_truth(
+    meta: dict[str, Any], frame: Any, row: int,
+    bundle: Optional[ml_inference.Bundle], prediction: np.ndarray
+) -> tuple[Optional[np.ndarray], Optional[str]]:
+    """
+    結果の行の, 正解の配列を返す関数
+
+    Parameters
+    ----------
+    meta: dict[str, Any]
+        result.yaml の中身 (truth_metric は比べた列と, 比べなかった理由)
+    frame: Any
+        結果の予測の表 (正解の場所の列と, 比べた行の誤差の列)
+    row: int
+        行の位置 (表の中にあること)
+    bundle: Optional[ml_inference.Bundle]
+        推論した推論パッケージ
+    prediction: np.ndarray
+        (チャンネル, 空間...) の予測
+
+    Returns
+    ----------
+    found: tuple[Optional[np.ndarray], Optional[str]]
+        (チャンネル, 空間...) の元の単位の正解と, 出せなければその理由
+        (推論のときに正解が見つからなかった結果は ML-Inference の理由の文).
+        出せても, 推論したときと同じかを確かめられなければその断り
+    """
+    truth = meta.get("truth_metric") or {}
+    uncompared = uncompared_reason(meta)
+    given = cell_text(frame, truth.get("column"), row)
+    if not given:
+        return None, uncompared or "この件には正解がありません。"
+    data, reason = result_data(meta, bundle, "正解")
+    if data is None:
+        return None, reason
+    source = Path(str(meta["source_path"])).expanduser()
+    if data.file_loader is None or not inside_source(source, given):
+        return None, (
+            f"正解の配列 {given} が、推論したデータの場所 {source} の中に"
+            "見つかりません (推論した後にデータが変わった可能性があります)。"
+            f"{RESTORE}"
+        )
+    try:
+        item = np.asarray(data.file_loader(given), dtype=np.float32)
+    except Exception as error:
+        return None, (
+            f"正解の配列 {given} を読めません。{happened(error)}{RESTORE}"
+        )
+    if item.shape != prediction.shape:
+        return None, uncompared or (
+            f"正解の配列 {given} の形が予測と違うので、並べられません "
+            f"(推論した後にデータが変わった可能性があります)。{RESTORE}"
+        )
+    # 推論のときの値の範囲と誤差に合わなければ, 別の正解を並べることになる
+    recorded = recorded_value(frame, "rmse", row)
+    now = float(np.sqrt(np.mean((prediction.astype(np.float64) - item) ** 2)))
+    if not same_range(frame, row, item, "target_") or (
+        recorded is not None and not math.isclose(
+            now, recorded, rel_tol=SAME_ERROR, abs_tol=1e-12
+        )
+    ):
+        return None, CHANGED.format(what="正解")
+    # 誤差の記録が無い件 (学習に使った件など) は, 値の範囲しか比べていない
+    note = REWRITTEN.format(what="正解") if recorded is None and rewritten(
+        meta, source, given
+    ) else None
+
+    return item, note
+
+
+def recorded_value(frame: Any, column: str, row: int) -> Optional[float]:
+    """
+    結果の表に残した, 推論のときの 1 件の数を返す関数
+
+    Parameters
+    ----------
+    frame: Any
+        結果の予測の表
+    column: str
+        列の名前 (rmse や min など)
+    row: int
+        行の位置
+
+    Returns
+    ----------
+    value: Optional[float]
+        数 (列が無い結果と, 学習に使った件の誤差のように空の欄は None)
+    """
+    try:
+        value = float(cell_text(frame, column, row))
+    except ValueError:
+        return None
+
+    return value if math.isfinite(value) else None
+
+
+def channel_errors(
+    prediction: np.ndarray, truth: np.ndarray, channel: int
+) -> dict[str, Optional[float]]:
+    """
+    1 件の, 1 つのチャンネルの誤差を返す関数
+
+    結果の表の列からは引かない. チャンネルの多い配列はチャンネルごとの列が
+    無く, 学習に使った件は誤差の列が空のため
+
+    Parameters
+    ----------
+    prediction: np.ndarray
+        (チャンネル, 空間...) の予測
+    truth: np.ndarray
+        prediction と同じ形の正解
+    channel: int
+        チャンネルの番号
+
+    Returns
+    ----------
+    errors: dict[str, Optional[float]]
+        rmse, mae, relative_l2 (数でない値のある配列では, どれも None.
+        正解が全て 0 のチャンネルでは relative_l2 が None)
+    """
+    errors: dict[str, Optional[float]] = dict.fromkeys(ERROR_NAMES)
+    pair = [
+        item[channel:channel + 1].reshape(1, 1, -1)
+        for item in (prediction, truth)
+    ]
+    if all(np.isfinite(item).all() for item in pair):
+        found = array_errors(*pair)
+        for name in ERROR_NAMES:
+            value = float(found[name][0])
+            errors[name] = value if math.isfinite(value) else None
+
+    return errors
+
+
+def largest_gap(
+    prediction: np.ndarray, truth: np.ndarray, channel: int
+) -> Optional[dict[str, Any]]:
+    """
+    1 件の, 1 つのチャンネルの中で, 予測と正解の差が最も大きい所を返す関数
+
+    画面の図は, 大きい配列では間引き, 空間が 3 次元以上では 1 つの切り口
+    だけを見せるので, 図に出ない所の外れも分かるようにするため
+
+    Parameters
+    ----------
+    prediction: np.ndarray
+        (チャンネル, 空間...) の予測
+    truth: np.ndarray
+        prediction と同じ形の正解
+    channel: int
+        チャンネルの番号
+
+    Returns
+    ----------
+    gap: Optional[dict[str, Any]]
+        place (空間の軸の順の位置), target, prediction, diff (予測 -
+        正解). 差が全て 0 か, 数でない差しか無ければ None
+    """
+    diff = prediction[channel].astype(np.float64) - truth[channel]
+    sizes: np.ndarray = np.where(np.isfinite(diff), np.abs(diff), 0.0)
+    if sizes.size == 0 or not sizes.any():
+        return None
+    place = np.unravel_index(int(np.argmax(sizes)), sizes.shape)
+    gap = {
+        "place": [int(at) for at in place],
+        "target": float(truth[channel][place]),
+        "prediction": float(prediction[channel][place]),
+        "diff": float(diff[place]),
+    }
+
+    return gap
+
+
+def input_view(
+    meta: dict[str, Any], frame: Any, row: int,
+    bundle: Optional[ml_inference.Bundle], channel: int, picked: list[int]
+) -> dict[str, Any]:
+    """
+    1 件の入力を画面で描く形にする関数
+
+    Parameters
+    ----------
+    meta: dict[str, Any]
+        result.yaml の中身
+    frame: Any
+        結果の予測の表
+    row: int
+        行の位置
+    bundle: Optional[ml_inference.Bundle]
+        推論した推論パッケージ
+    channel: int
+        見せるチャンネルの番号
+    picked: list[int]
+        空間が 3 次元以上のときの切り口
+
+    Returns
+    ----------
+    view: dict[str, Any]
+        panels (input. 読めなければ空) と, 読めない理由 note
+
+    Raises
+    ----------
+    ValueError
+        チャンネルか切り口の指定が配列に合わない場合
+    """
+    item, note = item_input(meta, frame, row, bundle)
+    panels = {}
+    if item is not None and bundle is not None:
+        side = (bundle.dataset.info.get("arrays") or {}).get("input") or {}
+        panels["input"] = array_view(
+            item, side.get("channels") or [], channel, picked
+        )
+    view = {"panels": panels, "note": note}
+
+    return view
+
+
+def output_view(
+    meta: dict[str, Any], frame: Any, row: int,
+    bundle: Optional[ml_inference.Bundle], raw: np.ndarray, channel: int,
+    picked: list[int]
+) -> dict[str, Any]:
+    """
+    1 件の正解, 予測, 差を画面で描く形にする関数
+
+    Parameters
+    ----------
+    meta: dict[str, Any]
+        result.yaml の中身 (output_array は出力の軸とチャンネル)
+    frame: Any
+        結果の予測の表
+    row: int
+        行の位置
+    bundle: Optional[ml_inference.Bundle]
+        推論した推論パッケージ
+    raw: np.ndarray
+        書き出した予測 (元の軸の並び)
+    channel: int
+        見せるチャンネルの番号
+    picked: list[int]
+        空間が 3 次元以上のときの切り口
+
+    Returns
+    ----------
+    view: dict[str, Any]
+        panels (target, prediction, diff. 正解を読めなければ prediction
+        だけで, 元の単位の値でない予測では diff が無い), 並べない配列がある
+        理由か, 並べた正解と差の断り note, 誤差 errors (channel_errors),
+        差が最も大きい所 gap (largest_gap). errors と gap は diff が無ければ空
+
+    Raises
+    ----------
+    ValueError
+        チャンネルか切り口の指定が配列に合わない場合
+    """
+    # 予測と正解は, 学習と同じ (チャンネル, 空間...) の並びで比べる
+    output = meta["output_array"]
+    channels = [str(name) for name in output["channels"]]
+    prediction = output_first(raw, output)
+    truth, note = item_truth(meta, frame, row, bundle, prediction)
+    panels = {"prediction": array_view(prediction, channels, channel, picked)}
+    errors: dict[str, Optional[float]] = dict.fromkeys(ERROR_NAMES)
+    gap = None
+    if truth is not None:
+        panels["target"] = array_view(truth, channels, channel, picked)
+    why = UNSCALED_WHY.get(str(meta.get("value_unit")))
+    if truth is not None and why is not None:
+        note = f"{UNSCALED_DIFF.format(why=why)}{note or ''}"
+    elif truth is not None:
+        panels["diff"] = array_view(
+            prediction - truth, channels, channel, picked
+        )
+        errors = channel_errors(prediction, truth, channel)
+        gap = largest_gap(prediction, truth, channel)
+        if cell_text(frame, "learned", row):
+            note = f"{LEARNED_NOTE}{note or ''}"
+    view = {"panels": panels, "note": note, "errors": errors, "gap": gap}
+
+    return view

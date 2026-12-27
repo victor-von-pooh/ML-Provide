@@ -1,24 +1,30 @@
 """
-数値の配列の推論パッケージ (出力の形 array) の, 予測の値の単位のテスト
+数値の配列の推論パッケージ (出力の形 array) の, 予測の値の単位と, 1 件ごとの
+入力, 正解, 予測, 差のテスト
 
 チャンネルは 2 つで, 単位を大きく変える (300 前後と 0.01 前後). 1 つだと,
 元の単位に戻す軸やチャンネルを間違えても正しく見えるため
 """
 import io
 import json
+import os
+import time
 from pathlib import Path
 from typing import Any, Optional
 
 import numpy as np
+import pandas as pd
 import pytest
 import torch
 import yaml
 from fastapi.testclient import TestClient
 from ml_eda import export_dataset, load_data
 
-from ml_provide import api, value_units
+from ml_provide import api, array_items, value_units
 from ml_provide.app import create_app
 from ml_provide.briefs import (
+    ARRAY_LOOK_NEXT,
+    ARRAY_NEXT,
     OUTPUT_REFERENCE,
     OUTPUT_UNCOMPARED,
     TRUTH_REFERENCE,
@@ -234,6 +240,61 @@ def predicted(
     values: np.ndarray = np.load(io.BytesIO(response.content))
 
     return values
+
+
+def rewrite(file: Path, **values: np.ndarray) -> None:
+    """
+    推論した後に, データのファイルを書き換える関数
+
+    Parameters
+    ----------
+    file: Path
+        .npz か .npy のファイル
+    **values: np.ndarray
+        入れる配列 (.npy は 1 つだけ)
+
+    Returns
+    ----------
+    None
+    """
+    if file.suffix == ".npy":
+        np.save(file, *values.values())
+    else:
+        np.savez(file, **values)
+    # 時刻の粗い環境でも, 結果を作った時刻より必ず新しくする
+    later = time.time() + 60
+    os.utime(file, (later, later))
+
+
+def arrays(
+    client: TestClient, result: dict[str, Any], row: int, **query: Any
+) -> dict[str, Any]:
+    """
+    結果の 1 件の, 入力か, 正解と予測と差を返す関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    result: dict[str, Any]
+        結果
+    row: int
+        行の位置
+    **query: Any
+        side, channel, slice
+
+    Returns
+    ----------
+    view: dict[str, Any]
+        API の返り値
+    """
+    response = client.get(
+        f"/api/results/{result['id']}/arrays/{row}", params=query
+    )
+    assert response.status_code == 200, response.text
+    view: dict[str, Any] = response.json()
+
+    return view
 
 
 def learned(client: TestClient, place: Path) -> dict[str, Any]:
@@ -489,15 +550,18 @@ def test_unscaled_result_is_not_judged_by_training(
         text = "\n".join([brief["reason"], *brief["points"]])
         roles = [item["role"] for item in brief["measures"]]
         assert brief["points"][0].startswith("予測が標準化されたままの値なので")
-        assert brief["next"] == UNIT_NOTES["standardized"]["next"]
         if name != "same":
             assert "正解と比べていません" in text
+            # 保存し直しても比べられないので, 比べるための直し方を出さない
+            assert "比べるときは" not in text
         if level == "good":
             assert brief["level"] == "unknown"
+            assert brief["next"] == UNIT_NOTES["standardized"]["next"]
             assert TRUTH_REFERENCE not in text and "basis" not in brief
             assert roles and set(roles) == {"other"}
         else:
             assert (brief["level"], brief["verdict"]) == ("bad", "unreliable")
+            assert "学び直してください" in brief["next"]
             assert not brief["reason"].startswith("予測が標準化された")
             assert (TRUTH_REFERENCE in text) == (name != "same")
             assert roles[0] == "basis"
@@ -705,6 +769,11 @@ def test_needlessly_restored_bundle_is_warned(
     assert brief["reason"].startswith("標準化せずに学習したモデルの予測に")
     assert brief["next"] == UNIT_NOTES["rescaled"]["next"]
     assert not any("RMSE は" in point for point in brief["points"])
+    # 1 件ずつ見るときも, 差と誤差を出さない
+    view = arrays(client, result, 0)
+    assert set(view["panels"]) == {"target", "prediction"}
+    assert view["note"].startswith("標準化せずに学習したモデルの予測に")
+    assert "rmse" not in result["columns"]
 
 
 def test_other_outputs_are_left_alone(
@@ -832,6 +901,803 @@ def test_missing_truth_points_to_no_absent_field(
     assert len(points) == 1
     assert "保存し直してください。" in points[0]
     assert "読み込みの設定" not in points[0]
+
+
+@pytest.mark.parametrize("last", [False, True])
+def test_items_are_shown_in_original_units(
+    tmp_path: Path, client: TestClient, last: bool
+) -> None:
+    """
+    1 件ごとの入力, 正解, 予測, 差が, チャンネルごとの元の単位で, 縦と横を
+    取り違えずに並ぶことを, チャンネルが先頭の軸の配列と, 最後の軸の配列で
+    確かめる関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        pytest が用意する一時ディレクトリ
+    client: TestClient
+        クライアント
+    last: bool
+        チャンネルを最後の軸に置くか
+
+    Returns
+    ----------
+    None
+    """
+    bundle = create(client, write_parts(tmp_path / "parts", last), "train")
+    values = fields(5, 1)
+    truth = values.copy()
+    # 件 3 の 1 つ目のチャンネルと, 件 4 の 2 つ目のチャンネルに, 1 か所だけ
+    # 大きな外れを作る
+    truth[3, 0, 4, 1] += 500
+    truth[4, 1, 2, 3] -= 5
+    x, y = (np.moveaxis(item, 1, -1) if last else item
+            for item in (values, truth))
+    np.savez(tmp_path / "test.npz", x=x, y=y)
+    result = infer(client, bundle, tmp_path / "test.npz")
+    assert result["output_array"]["channels"] == ["y0", "y1"]
+    assert result["truth_metric"]["rows"] == 5
+    assert result["truth_metric"]["reason"] is None
+    assert result["brief"]["next"] == ARRAY_NEXT
+
+    for channel, row, place in ((0, 3, [4, 1]), (1, 4, [2, 3])):
+        given = arrays(client, result, row, side="input", channel=channel)
+        view = arrays(client, result, row, channel=channel)
+        assert (given["note"], view["note"]) == (None, None)
+        assert view["name"] == f"x[{row}]"
+        assert set(given["panels"]) == {"input"}
+        assert set(view["panels"]) == {"target", "prediction", "diff"}
+        shown = {**given["panels"], **view["panels"]}
+        # 軸の並びによらず (チャンネル, 縦, 横) で見せる
+        for panel in shown.values():
+            assert panel["shape"] == [2, HEIGHT, WIDTH]
+        own = predicted(client, result, row)
+        own = (np.moveaxis(own, -1, 0) if last else own)[channel]
+        diff = own.astype(np.float64) - truth[row, channel]
+        for name, expected in (
+            ("input", values[row, channel]), ("target", truth[row, channel]),
+            ("prediction", own), ("diff", diff),
+        ):
+            assert np.array(shown[name]["values"]) == pytest.approx(
+                expected, rel=1e-4, abs=np.abs(diff).max() * 1e-4
+            )
+
+        # 誤差は見ているチャンネルの値で, 差が最も大きい所は作った外れの所
+        assert view["errors"]["rmse"] == pytest.approx(
+            np.sqrt((diff ** 2).mean()), rel=1e-4
+        )
+        assert view["errors"]["mae"] == pytest.approx(
+            np.abs(diff).mean(), rel=1e-4
+        )
+        assert view["gap"]["place"] == place
+        assert view["gap"]["diff"] == pytest.approx(
+            diff[tuple(place)], rel=1e-4
+        )
+
+        # 件の一覧の, そのチャンネルの誤差の大きい順の先頭も同じ件
+        rows = client.get(
+            f"/api/results/{result['id']}/rows",
+            params={"sort": f"rmse:y{channel}", "descending": True}
+        ).json()
+        assert rows["rows"][0]["index"] == row
+        assert rows["rows"][0][f"rmse:y{channel}"] == pytest.approx(
+            view["errors"]["rmse"], rel=1e-4
+        )
+
+
+def test_unscaled_items_have_no_errors(
+    tmp_path: Path, client: TestClient
+) -> None:
+    """
+    標準化されたままの予測では, 正解と予測を並べるだけで, 差も誤差も出さず,
+    件の一覧と CSV にも誤差の列が無く, 誤差で並べ替えられないことを確かめる
+    関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        pytest が用意する一時ディレクトリ
+    client: TestClient
+        クライアント
+
+    Returns
+    ----------
+    None
+    """
+    parts = write_parts(tmp_path / "parts")
+    run = write_run(tmp_path, parts, {
+        "center": CENTERS.tolist(), "scale": SCALES.tolist()
+    })
+    bundle = create(client, {**parts, "weights": str(run)}, None)
+    values = fields(4, 1)
+    np.savez(tmp_path / "test.npz", x=values, y=values)
+    result = infer(client, bundle, tmp_path / "test.npz")
+    assert result["value_unit"] == "standardized"
+    view = arrays(client, result, 0)
+    assert set(view["panels"]) == {"target", "prediction"}
+    assert view["note"].startswith("予測が標準化されたままの値なので")
+    assert set(view["errors"].values()) == {None}
+    assert view["gap"] is None
+    # 誤差の列が無くても, 推論した後に変わった正解は並べない
+    np.savez(tmp_path / "test.npz", x=values, y=values + 5)
+    os.utime(tmp_path / "test.npz", (1, 1))
+    view = arrays(client, result, 0)
+    assert set(view["panels"]) == {"prediction"}
+    assert view["note"] == array_items.CHANGED.format(what="正解")
+
+    # 値の範囲の列は残し, 誤差の列だけが無い
+    base = f"/api/results/{result['id']}"
+    text = client.get(f"{base}/download").content.decode("utf-8-sig")
+    for columns in (result["columns"], text.splitlines()[0].split(",")):
+        assert {"path", "min", "target_min"} <= set(columns)
+        assert not [
+            name for name in columns
+            if name.startswith(("rmse", "mae", "relative_l2"))
+        ]
+    assert client.get(
+        f"{base}/rows", params={"sort": "rmse"}
+    ).status_code == 400
+
+    # 標準化したかが分からない結果は, 正しい値のこともあるので残す
+    unsure = infer(client, create(client, parts, None), tmp_path / "test.npz")
+    assert unsure["value_unit"] == "unsure"
+    assert "rmse:y0" in unsure["columns"]
+    assert "diff" in arrays(client, unsure, 0)["panels"]
+
+
+@pytest.mark.parametrize("unit", ["standardized", "rescaled", "original"])
+@pytest.mark.parametrize("recorded", [False, True])
+def test_errors_of_old_results_are_hidden(
+    tmp_path: Path, client: TestClient, monkeypatch: pytest.MonkeyPatch,
+    unit: str, recorded: bool
+) -> None:
+    """
+    誤差の列を残していた前の結果を開いても, 元の単位の値でなければ誤差の列が
+    無く, 誤差で並べ替えられず, CSV にも出ないことを確かめる関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        pytest が用意する一時ディレクトリ
+    client: TestClient
+        クライアント
+    monkeypatch: pytest.MonkeyPatch
+        関数の差し替え
+    unit: str
+        予測の値の単位
+    recorded: bool
+        結果が単位を持つか (単位を残す前の結果は持たない)
+
+    Returns
+    ----------
+    None
+    """
+    parts = write_parts(tmp_path / "parts")
+    scale = {"center": [0.0, 0.0], "scale": [1.0, 1.0]} if (
+        unit == "rescaled"
+    ) else {"center": CENTERS.tolist(), "scale": SCALES.tolist()}
+    run = write_run(tmp_path, parts, scale)
+    values = fields(4, 1)
+    np.savez(tmp_path / "test.npz", x=values, y=values)
+    with monkeypatch.context() as patch:
+        # 列を除く前のアプリと, 余分に戻す値を断る前のアプリの代わり
+        patch.setattr(api, "without_errors", lambda frame, _: frame)
+        patch.setattr(api, "needless_scale", lambda *_: False)
+        bundle = create(
+            client, {**parts, "weights": str(run)},
+            None if unit == "standardized" else "train"
+        )
+        result = infer(client, bundle, tmp_path / "test.npz")
+    root = tmp_path / "home" / "results" / result["id"]
+    # 数として読み直すと変わる欄を入れておく
+    table = (root / "predictions.csv").read_text(encoding="utf-8-sig")
+    header, first = table.splitlines()[:2]
+    lowest = first.split(",")[header.split(",").index("min")]
+    (root / "predictions.csv").write_text(
+        table.replace(lowest, "1.50"), encoding="utf-8-sig"
+    )
+    written = (root / "predictions.csv").read_bytes()
+    if not recorded:
+        meta = yaml.safe_load((root / "result.yaml").read_text("utf-8"))
+        assert meta.pop("value_unit") == unit
+        (root / "result.yaml").write_text(
+            yaml.safe_dump(meta, allow_unicode=True), encoding="utf-8"
+        )
+
+    base = f"/api/results/{result['id']}"
+    opened = client.get(base).json()
+    assert opened["value_unit"] == unit
+    rows = client.get(f"{base}/rows").json()
+    ordered = client.get(f"{base}/rows", params={"sort": "rmse:y0"})
+    file = client.get(f"{base}/download")
+    assert file.headers["content-type"] == "text/csv; charset=utf-8"
+    assert file.headers["content-disposition"] == (
+        f'attachment; filename="predictions-{result["id"]}.csv"'
+    )
+    old, new = (
+        pd.read_csv(io.BytesIO(content), encoding="utf-8-sig", dtype=str,
+                    keep_default_na=False)
+        for content in (written, file.content)
+    )
+    errors = [
+        name for name in old.columns
+        if name.split(":")[0] in array_items.ERROR_NAMES
+    ]
+    assert "rmse" in errors and "rmse:y0" in errors
+    if unit == "original":
+        assert set(errors) <= set(opened["columns"]) & set(rows["columns"])
+        assert ordered.status_code == 200 and file.content == written
+        return
+    for columns in (opened["columns"], rows["columns"], rows["rows"][0]):
+        assert not set(errors) & set(columns)
+        assert {"path", "min", "target_min"} <= set(columns)
+    assert ordered.status_code == 400
+    # 他の欄は, 元の文字のまま
+    assert file.content.startswith(b"\xef\xbb\xbf")
+    pd.testing.assert_frame_equal(new, old.drop(columns=errors))
+
+
+def test_items_without_truth(tmp_path: Path, client: TestClient) -> None:
+    """
+    正解の無いデータでは, 入力と予測だけを並べ, 比べていない理由を結論と
+    同じ文で出すことを確かめる関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        pytest が用意する一時ディレクトリ
+    client: TestClient
+        クライアント
+
+    Returns
+    ----------
+    None
+    """
+    bundle = create(client, write_parts(tmp_path / "parts"), "train")
+    values = fields(3, 1)
+    np.savez(tmp_path / "alone.npz", x=values)
+    result = infer(client, bundle, tmp_path / "alone.npz")
+    assert result["truth_metric"]["value"] is None
+    assert result["brief"]["next"] == ARRAY_LOOK_NEXT
+    view = arrays(client, result, 0)
+    assert set(view["panels"]) == {"prediction"}
+    assert view["note"] == result["truth_metric"]["reason"]
+    assert "読み込みの設定" not in view["note"]
+    assert any(view["note"] in text for text in result["brief"]["points"])
+    assert set(view["errors"].values()) == {None}
+    assert view["gap"] is None
+    given = arrays(client, result, 0, side="input")
+    assert set(given["panels"]) == {"input"} and given["note"] is None
+
+
+def test_learned_items_are_noted(tmp_path: Path, client: TestClient) -> None:
+    """
+    学習に使った件を開いたときは, 差と誤差を出し, 外れが小さく出ることがある
+    と断ることを確かめる関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        pytest が用意する一時ディレクトリ
+    client: TestClient
+        クライアント
+
+    Returns
+    ----------
+    None
+    """
+    bundle = create(client, write_parts(tmp_path / "parts"), "train")
+    # 学習に使った件の後ろに, 新しい件を並べる
+    values = np.concatenate([fields(24, 0)[:3], fields(2, 1)])
+    np.savez(tmp_path / "mixed.npz", x=values, y=values)
+    result = infer(client, bundle, tmp_path / "mixed.npz")
+    rows = client.get(f"/api/results/{result['id']}/rows").json()["rows"]
+    used = [row["index"] for row in rows if row["learned"]]
+    fresh = [row["index"] for row in rows if not row["learned"]]
+    assert (used, fresh) == ([0, 1, 2], [3, 4])
+    view = arrays(client, result, used[0])
+    assert view["note"] == array_items.LEARNED_NOTE
+    assert "diff" in view["panels"] and view["errors"]["rmse"] is not None
+    assert arrays(client, result, fresh[0])["note"] is None
+
+
+def test_changed_data_is_not_shown(
+    tmp_path: Path, client: TestClient
+) -> None:
+    """
+    推論した後に書き換えた正解と入力は並べず, 消したデータでは, 予測だけを
+    理由と一緒に出すことを確かめる関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        pytest が用意する一時ディレクトリ
+    client: TestClient
+        クライアント
+
+    Returns
+    ----------
+    None
+    """
+    bundle = create(client, write_parts(tmp_path / "parts"), "train")
+    values = fields(4, 1)
+    file = tmp_path / "test.npz"
+    np.savez(file, x=values, y=values)
+    result = infer(client, bundle, file)
+    assert "target" in arrays(client, result, 1)["panels"]
+
+    # 前に読んだデータを使い回さず, 書き換えに気付く
+    np.savez(file, x=values, y=values + 5)
+    os.utime(file, (1, 1))
+    view = arrays(client, result, 1)
+    assert set(view["panels"]) == {"prediction"}
+    assert view["note"] == array_items.CHANGED.format(what="正解")
+    assert "input" in arrays(client, result, 1, side="input")["panels"]
+
+    # 値の範囲が同じで, 並びだけが変わった正解にも, 誤差で気付く
+    np.savez(file, x=values, y=values[..., ::-1])
+    os.utime(file, (2, 2))
+    assert set(arrays(client, result, 1)["panels"]) == {"prediction"}
+
+    # 同じ名前のファイルに別の入力を入れ直した
+    np.savez(file, x=fields(4, 2), y=values)
+    os.utime(file, (3, 3))
+    given = arrays(client, result, 1, side="input")
+    assert given["panels"] == {}
+    assert given["note"] == array_items.CHANGED.format(what="入力")
+
+    # データを消しても, 予測は見られる
+    file.unlink()
+    view = arrays(client, result, 1)
+    assert set(view["panels"]) == {"prediction"}
+    assert "見つからない" in view["note"]
+    given = arrays(client, result, 1, side="input")
+    assert given["panels"] == {} and "見つからない" in given["note"]
+
+
+def test_rewritten_items_are_noted(
+    tmp_path: Path, client: TestClient
+) -> None:
+    """
+    推論した後に, 値の範囲が同じ別の件に替わったファイルでは, 並べた上で,
+    推論したときと同じかを確かめられないと断ることを確かめる関数. 誤差で同じと
+    分かる正解と, 書き換えていないファイルには断りを付けない
+
+    Parameters
+    ----------
+    tmp_path: Path
+        pytest が用意する一時ディレクトリ
+    client: TestClient
+        クライアント
+
+    Returns
+    ----------
+    None
+    """
+    notes = {
+        what: array_items.REWRITTEN.format(what=what)
+        for what in ("入力", "正解")
+    }
+    parts = write_parts(tmp_path / "parts")
+    bundle = create(client, parts, "train")
+    # 件 1 は, 件 0 の上下を返したもの (値の範囲が同じ)
+    one = fields(1, 1)
+    values = np.concatenate([one, one[:, :, ::-1]])
+    file = tmp_path / "test.npz"
+    np.savez(file, x=values, y=values)
+    result = infer(client, bundle, file)
+    assert arrays(client, result, 0)["note"] is None
+    assert arrays(client, result, 0, side="input")["note"] is None
+
+    # 件の順を入れ替えた. 正解は, 誤差が合わないので並べない
+    rewrite(file, x=values[::-1], y=values[::-1])
+    given = arrays(client, result, 0, side="input")
+    assert set(given["panels"]) == {"input"}
+    assert given["note"] == notes["入力"]
+    assert arrays(client, result, 0)["note"] == array_items.CHANGED.format(
+        what="正解"
+    )
+    # 入力だけを上下に返した. 正解は, 誤差が合うので断らない
+    rewrite(file, x=values[:, :, ::-1], y=values)
+    assert arrays(client, result, 0, side="input")["note"] == notes["入力"]
+    view = arrays(client, result, 0)
+    assert "diff" in view["panels"] and view["note"] is None
+
+    # フォルダでは, 書き換えた件だけを断る
+    root = tmp_path / "fresh"
+    for name in ("inputs", "targets"):
+        (root / name).mkdir(parents=True)
+        for index, value in enumerate(values):
+            np.save(root / name / f"{index}.npy", value)
+    result = infer(client, bundle, root)
+    rewrite(root / "inputs" / "0.npy", x=values[1])
+    assert [arrays(client, result, row, side="input")["note"]
+            for row in (0, 1)] == [notes["入力"], None]
+
+    # 学習に使った件は, 誤差の記録が無いので正解も断る
+    used = fields(24, 0)[:1]
+    np.savez(file, x=used, y=used)
+    result = infer(client, bundle, file)
+    assert arrays(client, result, 0)["note"] == array_items.LEARNED_NOTE
+    rewrite(file, x=used, y=used[:, :, ::-1])
+    view = arrays(client, result, 0)
+    assert "diff" in view["panels"]
+    assert view["note"] == f"{array_items.LEARNED_NOTE}{notes['正解']}"
+
+    # 元の単位の値でない結果も, 誤差の記録が無い
+    run = write_run(tmp_path, parts, {
+        "center": CENTERS.tolist(), "scale": SCALES.tolist()
+    })
+    plain = create(client, {**parts, "weights": str(run)}, None, "plain")
+    np.savez(file, x=values, y=values)
+    result = infer(client, plain, file)
+    before = arrays(client, result, 0)["note"]
+    rewrite(file, x=values, y=values[::-1])
+    view = arrays(client, result, 0)
+    assert set(view["panels"]) == {"target", "prediction"}
+    assert view["note"] == f"{before}{notes['正解']}"
+
+    # 結果を作った時刻が分からなければ, 書き換えられたとは言わない
+    assert not array_items.rewritten({}, file, "x[0]")
+    assert not array_items.rewritten({"created_at": "不明"}, file, "x[0]")
+
+
+def test_changed_data_says_what_to_do(
+    tmp_path: Path, client: TestClient
+) -> None:
+    """
+    推論した後にデータか推論パッケージが変わって読めないときの文が, 次にする
+    ことで終わり, 結果の画面に無い欄を指さないことを確かめる関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        pytest が用意する一時ディレクトリ
+    client: TestClient
+        クライアント
+
+    Returns
+    ----------
+    None
+    """
+    bundle = create(client, write_parts(tmp_path / "parts"), "train")
+    values = fields(3, 1)
+    file = tmp_path / "test.npz"
+    np.savez(file, x=values, y=values)
+    result = infer(client, bundle, file)
+    root = tmp_path / "fresh"
+    for name in ("inputs", "targets"):
+        (root / name).mkdir(parents=True)
+        for index, value in enumerate(values):
+            np.save(root / name / f"{index}.npy", value)
+    folder = infer(client, bundle, root)
+
+    def said(found: dict[str, Any]) -> list[str]:
+        """
+        最後の件の入力と出力の, 並べない理由を返す関数
+
+        Parameters
+        ----------
+        found: dict[str, Any]
+            結果
+
+        Returns
+        ----------
+        notes: list[str]
+            入力と出力の順の文
+        """
+        array_items.LOADED.clear()
+        views = [arrays(client, found, 2, side=side)
+                 for side in ("input", "output")]
+        assert [set(view["panels"]) for view in views] == [
+            set(), {"prediction"}
+        ]
+
+        return [view["note"] for view in views]
+
+    texts = []
+    # 件を減らした, 配列の名前を変えた, 正解だけを減らした
+    for changed in (
+        {"x": values[:2], "y": values[:2]}, {"given": values, "truth": values},
+        {"x": values, "y": values[:2]},
+    ):
+        rewrite(file, **changed)
+        texts += said(result)
+    assert "test.npz に配列 x がありません。" in texts[2]
+    # 正解の名前だけを変えた, 正解の形だけを変えた
+    for truth in ({"truth": values}, {"y": values[..., :3]}):
+        rewrite(file, x=values, **truth)
+        texts.append(arrays(client, result, 2)["note"])
+    # 開いた後に, 件のファイルが壊れた
+    arrays(client, folder, 2)
+    for name, side in (("inputs", "input"), ("targets", "output")):
+        (root / name / "2.npy").write_bytes(b"broken")
+        texts.append(arrays(client, folder, 2, side=side)["note"])
+        assert f"{name}/2.npy を読めません。" in texts[-1]
+        np.save(root / name / "2.npy", values[2])
+    # 入力だけを足した
+    np.save(root / "inputs" / "9.npy", values[0])
+    texts += said(folder)
+    assert "9.npy" in texts[-1]
+    for text in texts:
+        assert text.endswith(f"。{array_items.RESTORE}"), text
+        assert "読み込みの設定" not in text and "保存し直" not in text
+        assert text.count("ください") == 1
+
+    file.unlink()
+    for text in said(result):
+        assert text.endswith("元の場所に戻すか、今のデータで推論し直して"
+                             "ください。")
+    client.delete(f"/api/bundles/{bundle['id']}")
+    for text in said(folder):
+        assert text.endswith("推論パッケージを登録し直してから、推論し直して"
+                             "ください。")
+
+
+def test_added_items_do_not_shift_inputs(
+    tmp_path: Path, client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    推論した後にフォルダへ件を足して並びがずれても, 前の結果の入力と正解は
+    推論した件のままで, 外を指すリンクを読む設定は, 読み込みに渡さないことを
+    確かめる関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        pytest が用意する一時ディレクトリ
+    client: TestClient
+        クライアント
+    monkeypatch: pytest.MonkeyPatch
+        関数の差し替え
+
+    Returns
+    ----------
+    None
+    """
+    bundle = create(client, write_parts(tmp_path / "parts"), "train")
+    root = tmp_path / "fresh"
+    values = fields(3, 1)
+    for name in ("inputs", "targets"):
+        (root / name).mkdir(parents=True)
+        for index in (1, 2):
+            np.save(root / name / f"{index}.npy", values[index])
+    result = infer(client, bundle, root)
+    before = arrays(client, result, 0, side="input")
+    assert before["name"] == "inputs/1.npy"
+    for name in ("inputs", "targets"):
+        np.save(root / name / "0.npy", values[0])
+    array_items.LOADED.clear()
+    assert arrays(client, result, 0, side="input") == before
+    assert "diff" in arrays(client, result, 0)["panels"]
+
+    # 外を指すリンクの先を読まない守りを, 読み込みの中でも外さない
+    given: list[dict[str, Any]] = []
+    monkeypatch.setattr(
+        array_items, "loaded_data",
+        lambda bundle, source, options: given.append(options)
+    )
+    package: Any = object()
+    array_items.result_data({
+        "source_path": str(root),
+        "options": {"follow_links": True, "channels": "first"}
+    }, package, "入力")
+    assert given == [{"channels": "first"}]
+
+
+def test_only_inside_the_source_is_read(
+    tmp_path: Path, client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    フォルダを推論した結果で, 推論したデータの場所の外を指す正解と入力を
+    読まないことを確かめる関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        pytest が用意する一時ディレクトリ
+    client: TestClient
+        クライアント
+    monkeypatch: pytest.MonkeyPatch
+        関数の差し替え
+
+    Returns
+    ----------
+    None
+    """
+    bundle = create(client, write_parts(tmp_path / "parts"), "train")
+    values = fields(2, 1)
+    root = tmp_path / "fresh"
+    for name in ("inputs", "targets"):
+        (root / name).mkdir(parents=True)
+        for index, value in enumerate(values):
+            np.save(root / name / f"{index}.npy", value)
+    result = infer(client, bundle, root)
+    assert set(arrays(client, result, 0)["panels"]) == {
+        "target", "prediction", "diff"
+    }
+
+    # 中を指していたファイルを, 外を指すリンクに替える
+    secret = tmp_path / "secret.npy"
+    np.save(secret, values[0])
+    for name in ("inputs", "targets"):
+        (root / name / "0.npy").unlink()
+        (root / name / "0.npy").symlink_to(secret)
+    array_items.LOADED.clear()
+    view = arrays(client, result, 0)
+    assert set(view["panels"]) == {"prediction"} and view["note"]
+    given = arrays(client, result, 0, side="input")
+    assert given["panels"] == {} and given["note"]
+
+    # 外を指すリンクも読む設定で推論した結果でも同じ
+    place = tmp_path / "home" / "results" / result["id"] / "result.yaml"
+    meta = yaml.safe_load(place.read_text(encoding="utf-8"))
+    meta["options"] = {**(meta.get("options") or {}), "follow_links": True}
+    place.write_text(yaml.safe_dump(meta, allow_unicode=True),
+                     encoding="utf-8")
+    array_items.LOADED.clear()
+    assert set(arrays(client, result, 0)["panels"]) == {"prediction"}
+    assert arrays(client, result, 0, side="input")["panels"] == {}
+
+    # 結果の記録が外を指すように書き換えられても読まない. 読み込みが断る
+    # 前に, 場所だけで断る
+    table = tmp_path / "home" / "results" / result["id"] / "predictions.csv"
+    frame = pd.read_csv(table, encoding="utf-8-sig")
+    column = meta["truth_metric"]["column"]
+    frame[column] = "../secret.npy"
+    frame["path"] = "../secret.npy"
+    frame.to_csv(table, index=False, encoding="utf-8-sig")
+    opened: list[str] = []
+    monkeypatch.setattr(
+        array_items, "result_data",
+        lambda *_: (Spy(opened, "../secret.npy"), None)
+    )
+    assert set(arrays(client, result, 1)["panels"]) == {"prediction"}
+    assert arrays(client, result, 1, side="input")["panels"] == {}
+    assert opened == []
+
+
+class Spy:
+    """
+    開こうとした場所を覚える, 読んだデータの代わり
+
+    Parameters
+    ----------
+    opened: list[str]
+        開こうとした場所を足す並び
+    given: str
+        全ての行の入力の場所
+    """
+    def __init__(self, opened: list[str], given: str) -> None:
+        self.opened = opened
+        self.frame = pd.DataFrame({"path": [given, given]})
+
+    def load_item(self, index: int) -> np.ndarray:
+        """
+        入力を開く関数の代わり
+
+        Parameters
+        ----------
+        index: int
+            行の位置
+
+        Returns
+        ----------
+        item: np.ndarray
+            空の配列
+        """
+        self.opened.append(str(index))
+
+        return np.zeros((2, HEIGHT, WIDTH), dtype=np.float32)
+
+    def file_loader(self, place: str) -> np.ndarray:
+        """
+        正解を開く関数の代わり
+
+        Parameters
+        ----------
+        place: str
+            正解の場所
+
+        Returns
+        ----------
+        item: np.ndarray
+            空の配列
+        """
+        self.opened.append(place)
+
+        return np.zeros((2, HEIGHT, WIDTH), dtype=np.float32)
+
+
+def test_array_view_requests_are_checked(
+    tmp_path: Path, client: TestClient
+) -> None:
+    """
+    無い行, 無いチャンネル, 読めない切り口, 配列でない結果を断ることを確かめる
+    関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        pytest が用意する一時ディレクトリ
+    client: TestClient
+        クライアント
+
+    Returns
+    ----------
+    None
+    """
+    bundle = create(client, write_parts(tmp_path / "parts"), "train")
+    values = fields(2, 1)
+    np.savez(tmp_path / "test.npz", x=values, y=values)
+    result = infer(client, bundle, tmp_path / "test.npz")
+    base = f"/api/results/{result['id']}/arrays"
+    missing = client.get(f"{base}/9")
+    assert missing.status_code == 404
+    assert missing.json()["detail"] == "件 9 が見つかりません。"
+    assert client.get(f"{base}/0", params={"channel": 2}).status_code == 400
+    assert client.get(f"{base}/0", params={"slice": "a"}).status_code == 400
+    assert client.get(f"{base}/0", params={"slice": "0"}).status_code == 400
+    place = tmp_path / "home" / "results" / result["id"] / "result.yaml"
+    meta = yaml.safe_load(place.read_text(encoding="utf-8"))
+    meta["output_form"] = "vector"
+    place.write_text(yaml.safe_dump(meta, allow_unicode=True),
+                     encoding="utf-8")
+    assert client.get(f"{base}/0").status_code == 404
+    assert client.get(
+        f"/api/results/{result['id']}"
+    ).json()["truth_metric"] is None
+
+
+def test_gap_outside_the_picture_is_found(tmp_path: Path) -> None:
+    """
+    間引いた図にも, 今の切り口にも写らない所の外れを, 差が最も大きい所として
+    返すことを確かめる関数. チャンネルごとの列が表に無い, チャンネルの多い
+    配列の誤差も, 見ているチャンネルの値にする
+
+    Parameters
+    ----------
+    tmp_path: Path
+        pytest が用意する一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    truth = np.zeros((9, 3, 4, 700), dtype=np.float32)
+    raw = truth.copy()
+    raw[8, 2, 1, 301] = -7
+    truth[8, 2, 1, 301] = 1
+    raw[1] = 2
+    np.savez(tmp_path / "test.npz", y=truth[None])
+    channels = [f"c{number}" for number in range(9)]
+    meta = {
+        "source_path": str(tmp_path / "test.npz"),
+        "output_array": {"channel_axis": 0, "channels": channels,
+                         "target_shape": list(truth.shape)},
+        "truth_metric": {"column": "target"},
+    }
+    frame = pd.DataFrame({"path": ["x[0]"], "target": ["y[0]"],
+                          "rmse": [float(np.sqrt(((raw - truth) ** 2)
+                                                 .mean()))]})
+    data = Spy([], "x[0]")
+    data.file_loader = lambda _: truth  # type: ignore[method-assign]
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(array_items, "result_data", lambda *_: (data, None))
+        view = array_items.output_view(meta, frame, 0, None, raw, 8, [0])
+        other = array_items.output_view(meta, frame, 0, None, raw, 1, [0])
+        same = array_items.output_view(meta, frame, 0, None, raw, 0, [0])
+    diff = view["panels"]["diff"]
+    assert diff["reduced"] and diff["slice"] == [0]
+    assert not np.any(diff["values"])
+    assert view["gap"] == {"place": [2, 1, 301], "target": 1.0,
+                           "prediction": -7.0, "diff": -8.0}
+    assert view["errors"]["rmse"] == pytest.approx(8 / np.sqrt(3 * 4 * 700))
+    # 正解が全て 0 のチャンネルの相対 L2 誤差は求められない
+    assert other["errors"] == {"rmse": 2.0, "mae": 2.0, "relative_l2": None}
+    # 予測が正解と同じチャンネルには, 外れた所が無い
+    assert same["gap"] is None and same["errors"]["rmse"] == 0
 
 
 def test_dataset_without_array_target(

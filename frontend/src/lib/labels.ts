@@ -67,6 +67,11 @@ export interface Names {
   evaluation_titles: Record<string, string>
   /** 学習の評価の種類ごとの列の名前 (種類から, 列と名前の表への表) */
   evaluation_columns: Record<string, Record<string, string>>
+  /**
+   * 名前がデータで決まる列 (数値の配列の 1 件ごとの誤差の rmse:<チャンネル> など) の, 評価の種類ごとの
+   * 名前の始まりと画面の名前 (ML-Quest の COLUMN_PREFIX_NAMES. {name} に始まりの後ろの名前を入れる)
+   */
+  column_prefixes: Record<string, Record<string, string>>
   /** 読み込みの設定の名前 (キーは読み方の項目. sep, encoding など) */
   options: Record<string, string>
   /** 前処理の引数の名前 (キーは ML-EDA の前処理の引数. horizon など) */
@@ -107,6 +112,7 @@ const EMPTY: Names = {
   cluster_statuses: {},
   evaluation_titles: {},
   evaluation_columns: {},
+  column_prefixes: {},
   options: {},
   params: {},
   metric_better: {},
@@ -190,6 +196,9 @@ export function setNames(next: Partial<Record<keyof Names, unknown>>): void {
     evaluation_titles: isTable(next.evaluation_titles) ? next.evaluation_titles : {},
     evaluation_columns: isTable(next.evaluation_columns)
       ? (next.evaluation_columns as unknown as Record<string, Record<string, string>>)
+      : {},
+    column_prefixes: isTable(next.column_prefixes)
+      ? (next.column_prefixes as unknown as Record<string, Record<string, string>>)
       : {},
     options: isTable(next.options) ? next.options : {},
     params: isTable(next.params) ? next.params : {},
@@ -402,7 +411,17 @@ export function evaluationColumnName(kind: string, column: string): string {
   const columns = Object.hasOwn(current.evaluation_columns, kind)
     ? current.evaluation_columns[kind]
     : undefined
-  return isTable(columns) && Object.hasOwn(columns, column) ? String(columns[column]) : column
+  if (isTable(columns) && Object.hasOwn(columns, column)) return String(columns[column])
+  // 名前がデータで決まる列 (rmse:<チャンネル> など) は, 名前の始まりから引く
+  const heads = Object.hasOwn(current.column_prefixes, kind)
+    ? current.column_prefixes[kind]
+    : undefined
+  for (const [head, text] of Object.entries(isTable(heads) ? heads : {})) {
+    // 値をそのまま渡すと, 名前の中の $ が置き換えの記号に読まれるので関数で渡す
+    if (column.startsWith(head) && column.length > head.length)
+      return String(text).replace('{name}', () => column.slice(head.length))
+  }
+  return column
 }
 
 /** 読み込みの設定の名前 (「区切り文字」など. キーは読み方の項目) */

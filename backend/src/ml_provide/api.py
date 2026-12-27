@@ -35,6 +35,13 @@ from ml_provide.aheads import (
     with_actual,
     with_lag,
 )
+from ml_provide.array_items import (
+    cell_text,
+    input_view,
+    output_view,
+    without_errors,
+)
+from ml_provide.array_view import parse_slice
 from ml_provide.briefs import (
     ahead_of,
     aligned_brief,
@@ -42,6 +49,7 @@ from ml_provide.briefs import (
     chain_verdict,
     decision_counts,
     safe_brief,
+    uncompared_reason,
 )
 from ml_provide.bundle_kinds import readable_bundle
 from ml_provide.cache import (
@@ -662,8 +670,10 @@ def get_names() -> dict[str, dict[str, Any]]:
         キーから名前への辞書. metric_better (指標の向き) は, 指標から
         higher か lower への辞書. metric_notes (指標の意味の文) は, 指標
         から意味の文への辞書. decision_type_fields (意思決定の型ごとに名前の
-        変わる欄) と evaluation_columns (学習の評価の種類ごとの列) だけは,
-        型か種類から, 欄か列と名前の辞書への辞書
+        変わる欄), evaluation_columns (学習の評価の種類ごとの列),
+        column_prefixes (名前がデータで決まる列の, 名前の始まり) だけは,
+        型か種類から, 欄か列と名前の辞書への辞書. column_prefixes の名前の
+        {name} には, 始まりの後ろの名前を入れる
     """
     names = {
         "tasks": dict(ml_quest.TASK_NAMES),
@@ -699,6 +709,10 @@ def get_names() -> dict[str, dict[str, Any]]:
         "evaluation_columns": {
             kind: dict(columns)
             for kind, columns in ml_quest.EVALUATION_COLUMN_NAMES.items()
+        },
+        "column_prefixes": {
+            kind: dict(heads)
+            for kind, heads in ml_quest.COLUMN_PREFIX_NAMES.items()
         },
         "options": dict(ml_eda.OPTION_NAMES),
         "params": dict(ml_eda.PARAM_NAMES),
@@ -2278,6 +2292,7 @@ def save_result(
     )
     if unread is not None:
         result = without_truth(result, unread)
+    result["frame"] = without_errors(result["frame"], result)
     # 書いた表を読み直して結論を出し直す (出し直しと同じ型の値でまとめ,
     # 日時のような列のまとめの名前が, 後の出し直しで変わらないように)
     # (書き出しの途中で失敗した結果は, 壊れたまま残さずに削除)
@@ -3986,9 +4001,10 @@ def result_view(
         meta = read_meta(place)
     meta = with_value_unit(meta, store)
     verdict, job = result_origin(meta, store)
-    columns = list(
-        pd.read_csv(place / "predictions.csv", encoding="utf-8-sig", nrows=0)
-    )
+    columns = list(without_errors(
+        pd.read_csv(place / "predictions.csv", encoding="utf-8-sig", nrows=0),
+        meta
+    ))
     view = {
         "id": result_id,
         "bundle": meta.get("bundle"),
@@ -4034,6 +4050,8 @@ def result_view(
         "format_version": meta.get("format_version", 1),
         "role": meta.get("role", "predict"),
         "output_form": meta.get("output_form"),
+        "output_array": meta.get("output_array"),
+        "truth_metric": truth_view(meta),
         "value_unit": meta.get("value_unit"),
         "unit_note": UNIT_NOTES.get(str(meta.get("value_unit"))),
         "column_output": is_column(meta),
@@ -4064,6 +4082,33 @@ def result_view(
     }
 
     return view
+
+
+def truth_view(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
+    """
+    数値の配列の結果の, 渡したデータの正解と比べたかを画面に返す形にする関数
+
+    Parameters
+    ----------
+    meta: dict[str, Any]
+        result.yaml の中身
+
+    Returns
+    ----------
+    truth: Optional[dict[str, Any]]
+        ML-Inference の truth_metric のうち, 比べた件の数 (rows), 値
+        (value), 比べなかった理由 (reason). 数値の配列でない結果と, 記録の
+        無い結果は None
+    """
+    found = meta.get("truth_metric")
+    if meta.get("output_form") != "array" or not isinstance(found, dict):
+        return None
+    truth = {
+        "rows": found.get("rows"), "value": found.get("value"),
+        "reason": uncompared_reason(meta),
+    }
+
+    return truth
 
 
 def overall_count(meta: dict[str, Any]) -> int:
@@ -4951,8 +4996,8 @@ def get_rows(
     """
     # 絞ってから切り出す
     # 行の位置の列 (同じ名前の元の列は名前を変えて残す)
-    place = find_result(request, result_id)
-    meta = read_meta(place)
+    place, meta = find_result_meta(request, result_id)
+    meta = with_value_unit(meta, get_store(request))
     if group is not None and meta.get("output_form") != "cluster":
         raise HTTPException(400, "グループで絞れるのはグループ分けの結果だけです。")
     if far is not None and not has_far(meta):
@@ -4960,7 +5005,7 @@ def get_rows(
             400, "遠さで絞れるのはグループの中心から遠い行の上限があるグループ分けの"
             "結果だけです。"
         )
-    frame = read_frame(place, meta)
+    frame = without_errors(read_frame(place, meta), meta)
     if action is not None and "action" not in frame.columns:
         raise HTTPException(
             400, "行動で絞れるのは、何をするかを決めた結果だけです。"
@@ -5094,9 +5139,12 @@ def artifact_file(place: Path, row: int) -> Path:
     """
     # 配列の記録の無い結果 (バージョン 1) は読まずに断り, 他は read_result で
     # バージョンを確かめ, artifact_path で結果の中に解決
-    artifacts = read_meta(place).get("artifacts") or {}
+    meta = read_meta(place)
+    artifacts = meta.get("artifacts") or {}
     if not artifacts.get("form"):
         raise HTTPException(404, "この結果には配列の出力がありません。")
+    # 数値の配列の結果の画面では, 1 行を「件」と呼ぶ
+    word = "件" if meta.get("output_form") == "array" else "行"
     try:
         result = ml_inference.read_result(place)
     except (OSError, ValueError, yaml.YAMLError) as error:
@@ -5105,12 +5153,12 @@ def artifact_file(place: Path, row: int) -> Path:
     if "artifact" not in frame.columns:
         raise HTTPException(404, "この結果には配列の出力がありません。")
     if row >= len(frame):
-        raise HTTPException(404, f"行 {row} が見つかりません。")
+        raise HTTPException(404, f"{word} {row} が見つかりません。")
     relative = str(frame["artifact"].iloc[row] or "")
     if not relative:
         what = "音声" if artifacts.get("format") == "wav" else "配列"
         raise HTTPException(
-            404, f"この行は推論していないので{what}がありません。"
+            404, f"この{word}は推論していないので{what}がありません。"
         )
     try:
         path: Path = ml_inference.artifact_path(place, relative)
@@ -5203,6 +5251,77 @@ def get_artifact(
     preview = {"row": row, "file": path.name, **shown}
 
     return preview
+
+
+@router.get("/results/{result_id}/arrays/{row}")
+def get_result_arrays(
+    request: Request, result_id: str, row: int = FastPath(ge=0),
+    side: Literal["input", "output"] = "output",
+    channel: int = Query(0, ge=0),
+    picked: Optional[str] = Query(None, alias="slice")
+) -> dict[str, Any]:
+    """
+    数値の配列の結果の, 行の位置の入力か, 正解と予測と差を返す関数
+
+    入力と出力は, チャンネルと空間の軸が違うことがあるので, 切り口を別々に
+    選べるように分けて返す
+
+    Parameters
+    ----------
+    request: Request
+        リクエスト
+    result_id: str
+        結果の id
+    row: int = FastPath(ge=0)
+        行の位置
+    side: Literal["input", "output"] = "output"
+        入力か, 出力 (正解, 予測, 差)
+    channel: int = Query(0, ge=0)
+        見せるチャンネルの番号
+    picked: Optional[str] = Query(None, alias="slice")
+        空間が 3 次元以上のとき, 見せる 2 軸より前の軸の位置 (3,0 など)
+
+    Returns
+    ----------
+    view: dict[str, Any]
+        row, name (件の場所か名前. 無ければ None) と, input_view か
+        output_view の値
+
+    Raises
+    ----------
+    HTTPException
+        数値の配列の結果でない場合, 行が無い場合, 推論しなかった行の場合は
+        404. チャンネルか切り口が配列に合わない場合は 400
+    """
+    place, meta = find_result_meta(request, result_id)
+    if meta.get("output_form") != "array":
+        raise HTTPException(404, "この結果は数値の配列の結果ではありません。")
+    path = artifact_file(place, row)
+    store = get_store(request)
+    meta = with_value_unit(meta, store)
+    entry = store.find(str(meta.get("bundle_id")))
+    try:
+        bundle = None if entry is None else read_bundle(str(entry["path"]))
+    except (OSError, *USER_ERRORS):
+        bundle = None
+    with PREVIEW_SLOTS:
+        try:
+            frame = ml_inference.read_result(place)["frame"]
+            cut = parse_slice(picked)
+            if side == "input":
+                shown = input_view(meta, frame, row, bundle, channel, cut)
+            else:
+                raw = np.load(path, allow_pickle=False)
+                shown = output_view(
+                    meta, frame, row, bundle, raw, channel, cut
+                )
+        except (OSError, ValueError, yaml.YAMLError) as error:
+            raise HTTPException(
+                400, f"配列を見せられません: {inner(error)}"
+            ) from error
+    view = {"row": row, "name": cell_text(frame, "path", row) or None, **shown}
+
+    return view
 
 
 @router.get("/results/{result_id}/artifacts/{row}/file")
@@ -5981,7 +6100,7 @@ def copy_into_store(store: Store, entry: dict[str, Any]) -> Path:
 
 
 @router.get("/results/{result_id}/download")
-def download(request: Request, result_id: str) -> FileResponse:
+def download(request: Request, result_id: str) -> Response:
     """
     予測と判断の CSV を返す関数
 
@@ -5994,13 +6113,23 @@ def download(request: Request, result_id: str) -> FileResponse:
 
     Returns
     ----------
-    response: FileResponse
+    response: Response
         predictions.csv (結果の id の名前で保存させる)
     """
-    place = find_result(request, result_id)
-    response = FileResponse(
-        place / "predictions.csv", media_type="text/csv",
-        filename=f"predictions-{result_id}.csv"
+    place, meta = find_result_meta(request, result_id)
+    meta = with_value_unit(meta, get_store(request))
+    path, name = place / "predictions.csv", f"predictions-{result_id}.csv"
+    header = pd.read_csv(path, encoding="utf-8-sig", nrows=0)
+    if len(without_errors(header, meta).columns) == len(header.columns):
+        return FileResponse(path, media_type="text/csv", filename=name)
+
+    # 誤差の列を残していた前の結果は, 除いて書き直す (他の欄は元の文字のまま)
+    frame = without_errors(pd.read_csv(
+        path, encoding="utf-8-sig", dtype=str, keep_default_na=False
+    ), meta)
+    response = Response(
+        frame.to_csv(index=False).encode("utf-8-sig"), media_type="text/csv",
+        headers={"Content-Disposition": f'attachment; filename="{name}"'}
     )
 
     return response
