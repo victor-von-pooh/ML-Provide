@@ -6,12 +6,16 @@ from typing import Any, Optional, TypeGuard, Union
 
 from ml_quest import METRIC_NAMES
 from ml_quest.verdict import (
+    CHOSEN_TITLES,
     LEVEL_BADGES,
+    PARTIAL_BEFORE,
     PLAIN_ADVICE,
     PLAIN_TITLE,
+    PLAIN_UNCLEAR,
     TITLES,
     UNTESTED_NAMED,
     UNTESTED_TITLES,
+    UNTESTED_UNCLEAR,
     MetricRow,
     column_label,
     decision_verdict,
@@ -21,7 +25,7 @@ from ml_quest.verdict import (
     particle_ready,
 )
 
-from ml_provide.checks import acting_positive
+from ml_provide.checks import FEW_ROWS, absent_current, acting_positive
 from ml_provide.class_words import TRUTH_UNREAD, codes_read, label_text
 from ml_provide.metric_table import (
     AMOUNT_METRIC,
@@ -34,8 +38,22 @@ from ml_provide.metric_table import (
     spaced_name,
 )
 from ml_provide.part_names import part_title
-from ml_provide.rivals import UNIT_NOTE
+from ml_provide.rivals import (
+    DEFAULT_CURRENT,
+    GIVE_COLUMN,
+    GIVE_PAST,
+    LEARN_AGAIN,
+    RESTORE_SOURCE,
+    UNIT_NOTE,
+)
+from ml_provide.splits import SPLIT_CHANGED, SPLIT_SAME
 from ml_provide.terms import PARTICLES as TERMS_PARTICLES
+from ml_provide.trained_rows import (
+    DOUBT_NO_SPLIT,
+    DOUBT_ROWS,
+    DOUBT_SOURCE,
+    DOUBT_SPLIT,
+)
 from ml_provide.verdict_names import REASON_HEADINGS, REASON_HEADS
 
 LOGGER = logging.getLogger(__name__)
@@ -68,6 +86,78 @@ UNRESTORED_REASON = (
     "学習のときの判定がありません。比べる相手の一部は元の単位に戻せず比べていな"
     "いので、この表だけでは判定しません。"
 )
+
+# 今のやり方をデータの上の決まりで答えたのに, 渡した表では比べられなかった
+# ことの箇条. 学習のときにも比べていなければ, 理由の文にする (灰. 常に同じ値を
+# 返すモデルに勝っただけで, 今のやり方より良いとは言えないため)
+ABSENT_POINT = "{name}とは、{reason}ので比べていません。"
+ABSENT_REASON = ABSENT_POINT + "この表だけでは判定しません。"
+UNJUDGED = "学習のときの判定がありません。"
+
+# 渡した表か, 学習の後に書き出し直したテスト用の分割に, 学習に使った件が混ざって
+# いるかもしれない (learned_doubt) ときの理由 (灰) と, 理由ごとの次にすること
+DOUBT_REASON = (
+    "渡した表に学習に使った件が混ざっているかもしれないので、この表だけでは"
+    "判定しません。"
+)
+CHANGED_REASON = (
+    "学習の後にデータセットが書き出し直されていて、テスト用の分割に学習に使った"
+    "件が混ざっているかもしれないので、この結果だけでは判定しません。"
+)
+LEARN_NOW = "今のデータセットで学習し直してから、推論し直してください。"
+DOUBT_STEPS = {
+    DOUBT_SOURCE: RESTORE_SOURCE,
+    DOUBT_ROWS: (
+        "テスト用の分割で推論し直すと、学習に使っていない件だけで確認できます。"
+    ),
+    DOUBT_NO_SPLIT: LEARN_NOW,
+    DOUBT_SPLIT: LEARN_NOW,
+}
+
+# 学習のときの判定が無く, 今のやり方と比べていない結果で, テスト用の分割なら
+# 比べられるときの次にすること (学習し直さなくても判定できるため)
+SPLIT_AGAIN = (
+    "テスト用の分割で推論し直すと、今のやり方より良いかを判定できます。"
+)
+
+# 正解と比べた件が FEW_ROWS より少なく, 良いとも悪いとも言い切らないときの理由
+# と, 次にすること
+FEW_REASON = (
+    "正解と比べられたのが {count} 件だけなので、この結果だけでは判定しません。"
+)
+FEW_NEXT = "正解の分かる件を増やした表で推論し直すと、判定できます。"
+
+# 比べた結果で学習のときの判定を変えなかったことの箇条. 件が少ないときと,
+# ここで比べたら今のやり方より良かったとき. 渡した表と, 学習のときのままと
+# 確かめられない分割は, 値を書き換えた件を学習に使った件と見分けられない. 学習の
+# ときのままの分割も, 学習のときの評価の代わりにはしない (列や損得など, 学習の
+# ときに比べる相手と数え方を, ここでは全てそろえられないため)
+UNCHANGED = "ので、結論は変えていません。"
+FEW_POINT = "正解と比べられたのが {count} 件だけな" + UNCHANGED
+GIVEN_POINT = (
+    "{name}の{measure}は {current}、モデルは {value} ですが、{why}" + UNCHANGED
+)
+UNSURE_WHY = "渡した表に学習に使った件が混ざっていないとは言い切れない"
+FRESH_WHY = "学習のときの評価では今のやり方と十分に比べていない"
+
+# 最も手強い相手でない今のやり方の数の箇条の, 名前に続ける文
+CURRENT_TOLD = "とも比べました。"
+
+# 推論した行の呼び名 (渡した表と, 元のデータセットのテスト用の分割)
+GIVEN = "渡した表"
+SPLIT = "テスト用の分割"
+
+# 判定の文が比べるためにすることを言うときの文の頭と, 次にすることにするとき
+# の頭 (何と比べるのかを, その文だけで分かるようにする)
+ADVICE_HEADS = ("比べるには、", "今のやり方と比べるには、")
+
+# 前の学習のスクリプトが, 今のやり方と一部の行でしか比べられなかったことの文
+# (行の数と単位の後. どの行かを行番号で決める前の表だけに付く)
+PARTIAL_TAIL = PARTIAL_BEFORE.rsplit("}", 1)[-1]
+
+# 差が偶然の範囲なので黄にした判定の見出しの終わり (「<相手>と差があるとは
+# 言えません」). 他の見出しの黄は, 評価に足りない所がある
+NO_GAP_TITLE = CHOSEN_TITLES["unclear"].rsplit("}", 1)[-1]
 
 # 元の実験の判定を結論にしたとき, 推論した表の判定の文の代わりに, 推論
 # した表の数の後に添える文 (結論の色を決めなかった数に判定の言葉を
@@ -2066,8 +2156,15 @@ UNCHECKED_LEARNED = (
     "が混ざっていると、{measure}は{direction}出ます。"
 )
 
+# 学習の後に書き出し直したデータセットの, テスト用の分割の結果の箇条
+CHANGED_LEARNED = (
+    "学習の後にデータセットが書き出し直されています。テスト用の分割に学習に"
+    "使った件が混ざっていると、{measure}は{direction}出ます。"
+)
+
 # 見分けられないときの理由の箇条の書き出し (確かさを下げても残すため)
 UNCHECKED_HEAD = UNCHECKED_LEARNED.split("。")[0]
+CHANGED_HEAD = CHANGED_LEARNED.split("。")[0]
 
 # 元の実験の判定の分割ごとの, 学習に使ったかの言い方
 SPLIT_USES = {
@@ -2097,8 +2194,11 @@ def measured_where(meta: dict[str, Any], rows: str) -> str:
     ----------
     where: str
         「渡した表の、学習に使っていない 150 件で測った」(見分けられない
-        か分からなければ「渡した表の 150 件で測った」)
+        か分からなければ「渡した表の 150 件で測った」). テスト用の分割も,
+        学習のときのままと確かめたときだけ, 学習に使っていないと言う
     """
+    if fresh_split(meta):
+        return f"学習に使っていないテスト用の {rows} 件で測った"
     if meta.get("learned_checked") is True:
         return f"渡した表の、学習に使っていない {rows} 件で測った"
     where = f"渡した表の {rows} 件で測った"
@@ -2283,6 +2383,13 @@ def rival_points(check: dict[str, Any]) -> list[str]:
             names="、".join(f"「{item}」" for item in unrestored),
             where="渡した表"
         ))
+    absent = mapping(check.get("absent"))
+    if absent:
+        points.append(absent_text(ABSENT_POINT, absent))
+    # 学習のときの評価と相手がそろっていなければ, 同じ相手とは言わない
+    differs = bool(unrestored) or (
+        check.get("same_rivals") is False and not uncounted
+    )
     chosen = check.get("chosen_metric")
     if isinstance(chosen, str) and chosen:
         # 指標が違えば学習・評価の段階とは相手も違うので, 同じ相手とは言わない
@@ -2297,7 +2404,7 @@ def rival_points(check: dict[str, Any]) -> list[str]:
             if len(names) > 1 else
             f"{head}{accuracy}で「{name}」と比べました。"
         )
-    elif unrestored:
+    elif differs:
         listed = "、".join(f"「{item}」" for item in names)
         points.append(
             f"比べた相手 ({listed}) のうち、最も手強いのは「{name}」です。"
@@ -2340,6 +2447,146 @@ def rival_points(check: dict[str, Any]) -> list[str]:
         )
 
     return points
+
+
+def few_rows(rows: Any) -> dict[str, int]:
+    """
+    正解と比べた件が少ない要約に残す, 件の数を返す関数
+
+    Parameters
+    ----------
+    rows: Any
+        正解と比べた件の数
+
+    Returns
+    ----------
+    few: dict[str, int]
+        FEW_ROWS より少なければ件の数 few_rows だけを持つ辞書 (他は空)
+    """
+    few = {"few_rows": int(rows)} if (
+        is_number(rows) and rows < FEW_ROWS
+    ) else {}
+
+    return few
+
+
+def current_counts(check: dict[str, Any]) -> Optional[tuple[str, str, str]]:
+    """
+    今のやり方と比べた数を, 画面に出す形で返す関数
+
+    Parameters
+    ----------
+    check: dict[str, Any]
+        正解と比べた確認 (metric, value, baseline, baseline_name,
+        current_name, current_row)
+
+    Returns
+    ----------
+    counts: Optional[tuple[str, str, str]]
+        指標の名前 (文の頭に置く形), 今のやり方の値, 同じ行で数えたモデルの
+        値 (今のやり方と比べていないか, 数を残していなければ None)
+    """
+    name = check.get("current_name")
+    row = mapping(check.get("current_row"))
+    if name and check.get("baseline_name") == name:
+        row = {"value": check.get("value"), "current": check.get("baseline")}
+    ours, theirs = row.get("value"), row.get("current")
+    if not is_number(ours) or not is_number(theirs):
+        return None
+    metric = check.get("metric")
+    if metric == "loss":
+        return "損", value_text(theirs), value_text(ours)
+    if metric == CLASS_METRIC:
+        return (spaced_name(CLASS_METRIC, lead=False),
+                point_percent(theirs), point_percent(ours))
+    measure = spaced_name(
+        str(metric) if metric in NAMED_AMOUNTS else AMOUNT_METRIC, lead=False
+    )
+
+    return measure, value_text(theirs), value_text(ours)
+
+
+def current_heads(
+    verdict: dict[str, Any], meta: dict[str, Any]
+) -> tuple[str, ...]:
+    """
+    今のやり方の数の箇条を見分ける文を返す関数
+
+    Parameters
+    ----------
+    verdict: dict[str, Any]
+        元の実験の判定
+    meta: dict[str, Any]
+        result.yaml の中身
+
+    Returns
+    ----------
+    heads: tuple[str, ...]
+        最も手強い相手でないときの箇条 (current_points) と, 最も手強い相手の
+        ときの箇条 (compared_brief) が持つ文. 学習のときの評価と同じ数なら,
+        後の箇条は experiment_brief が外すので入れない
+    """
+    check = mapping(meta.get("check"))
+    name = check.get("current_name")
+    strongest = name and check.get("baseline_name") == name
+    heads = (CURRENT_TOLD, f"件で、{particle_ready(str(name))}の") if (
+        strongest and not same_measure(verdict, meta)
+    ) else (CURRENT_TOLD,)
+
+    return heads
+
+
+def spaced_measure(measure: str) -> str:
+    """
+    指標の名前を, 「<名前>の」に続ける形にする関数
+
+    Parameters
+    ----------
+    measure: str
+        文の頭に置く形の指標の名前 (current_counts)
+
+    Returns
+    ----------
+    text: str
+        英字の名前は前を空けた名前 (「今のやり方の MAE は」). 日本語の名前は
+        そのまま
+    """
+    text = f" {measure}" if measure[0].isascii() else measure
+
+    return text
+
+
+def current_points(check: dict[str, Any]) -> list[str]:
+    """
+    今のやり方が最も手強い相手でないときに, 今のやり方の数の箇条を返す
+    関数
+
+    Parameters
+    ----------
+    check: dict[str, Any]
+        正解と比べた確認 (metric, rows, current_name, current_row)
+
+    Returns
+    ----------
+    points: list[str]
+        今のやり方の数の文. 今のやり方の値がある行だけで比べたときは,
+        その行の数と, 同じ行で数えたモデルの数も言う (今のやり方の数を
+        残していない確認は空)
+    """
+    row = mapping(check.get("current_row"))
+    counts = current_counts(check)
+    if not row or counts is None:
+        return []
+    measure, current, value = counts
+    count = count_text(row.get("rows"))
+    # (誰の数かを, この文だけで分かるようにする)
+    ours = f"{DEFAULT_CURRENT}の{spaced_measure(measure)}は {current}"
+    told = f"同じ {count} 件で、{ours} です。" if (
+        row.get("rows") == check.get("rows")
+    ) else f"値がある {count} 件で、{ours}、モデルは {value} です。"
+    name = particle_ready(str(check.get("current_name")))
+
+    return [f"{name}{CURRENT_TOLD}{told}"]
 
 
 def check_level(check: dict[str, Any]) -> str:
@@ -2617,13 +2864,16 @@ def compared_brief(
         ending += closing
         points.append(closing)
         judging.append(closing)
-    points += rival_points(check)
+    points += [*rival_points(check), *current_points(check)]
     verdict = LEVEL_VERDICTS[level]
     if plain:
         measures.append({"text": head, "role": "basis"})
-        if meta.get("learned_checked") is False:
+        if meta.get("learned_checked") is False and not fresh_split(meta):
             # (英語の指標の名前は「MAE は」と空け, 日本語の「損」は空けない)
-            points.append(UNCHECKED_LEARNED.format(
+            warned = CHANGED_LEARNED if (
+                meta.get("split_state") == SPLIT_CHANGED
+            ) else UNCHECKED_LEARNED
+            points.append(warned.format(
                 measure=measure, direction=direction
             ))
     learned = meta.get("learned_rows")
@@ -2644,7 +2894,7 @@ def compared_brief(
         ) else RECHECK_NEXT if level == "unknown" else UNCLEAR_NEXT,
         "points": points,
         **({"measures": measures} if measures else {}),
-        "check_level": level,
+        "check_level": level, **few_rows(check.get("rows")),
     }
     # 上回ったことの箇条 (元の実験が緑でないときは, 結論と食い違うので外す)
     if better and len(points) > 2:
@@ -3218,15 +3468,17 @@ MAX_POINTS = 6
 # 見分けられないことの断り (読まれないと, 結論を信じすぎるため)
 KEY_HEADS = (
     UNTESTED_NAMED.split("{", 1)[0],
-    UNCHECKED_LEARNED.split("{", 1)[0],
+    UNCHECKED_LEARNED.split("{", 1)[0], CHANGED_HEAD,
 )
 
 # 数で切るときも必ず残す箇条の一部. 数えなかった行と, 比べなかった列や件
 # の断り (「まだ分からない 3 日は数えていません (…)。」など), その他の
 # 指標を記録しないことの断り, 渡した表の数が参考であることの断り (落ちると,
-# 判定の言葉の無い数が何の数か分からないため)
+# 判定の言葉の無い数が何の数か分からないため), 今のやり方の数 (乗り換えるか
+# を決めるのに要るため), 良い数でも結論を変えなかった訳
 KEY_PARTS = (
-    "は数えていません", "比べていません。", OTHER_METRIC_KEY, REFERENCE_POINT
+    "は数えていません", "比べていません。", OTHER_METRIC_KEY,
+    REFERENCE_POINT, CURRENT_TOLD, UNCHANGED
 )
 
 
@@ -3243,8 +3495,8 @@ def key_point(point: str) -> bool:
     ----------
     key: bool
         比べていない相手, 数えなかった行, 比べなかった列, 学習に使った件を
-        見分けられないこと, その他の指標を記録しないことのどれかを言う
-        箇条なら True
+        見分けられないこと, その他の指標を記録しないこと, 今のやり方の数,
+        結論を変えなかった訳のどれかを言う箇条なら True
     """
     key = point.startswith(KEY_HEADS) or any(
         part in point for part in KEY_PARTS
@@ -3538,7 +3790,7 @@ def ahead_brief(
                 losses,
                 *notes,
             ],
-            "check_level": level,
+            "check_level": level, **few_rows(rows),
             # 元の実験の判定を結論にしたときの箇条 (損の差の判定の文と偶然
             # の見込みを外し, 損の数の後に参考であることを添える)
             "reference_points": [
@@ -3574,7 +3826,7 @@ def ahead_brief(
             *([closing] if closing else []),
             *rival_points(check), *notes,
         ],
-        "check_level": level,
+        "check_level": level, **few_rows(check.get("rows")),
         # 元の実験の判定を結論にしたときの箇条 (大小の文と結びの代わりに,
         # 相手の値だけの文と参考であることの文)
         "reference_points": [
@@ -4051,9 +4303,13 @@ def judged_brief(
     次の順で決める. 段をつないだ結果は, 答え合わせの判定にする. 決め直した
     損得が学習のときと違い, 元の実験を損の差で判定したときは灰にする.
     元の実験の判定が緑, 黄, 赤なら, その色をラベルにする. 正解か実際の値と
-    比べた判定は, 赤のときだけ結論を下げる. 他は数を参考として並べ, 判定
-    の文は外す (reference_points). 元の実験の判定
-    が無い (灰) ときは, 正解か実際の値と比べた判定にする. 検索, 効果,
+    比べた判定は, 赤のときだけ結論を下げる (数え直せない相手が残っていても
+    下げる. 学習のときに今のやり方と比べていないので黄の実験も, ここで比べて
+    勝っただけでは上げない). 他は数を参考として並べ, 判定の文は外す
+    (reference_points). 元の実験の判定が無い (灰) ときは, 正解か実際の値と
+    比べた判定にする (緑は, 比べていない相手があるか, 学習に使った件が
+    混ざっているかもしれなければ灰). 比べた件が
+    FEW_ROWS より少なければ, 比べた判定は使わない. 検索, 効果,
     需要, 異常の結果は, 元の実験の判定が緑, 黄, 赤ならその色にする
     (followed_brief. 決め直した損得が学習のときと違い, 元の実験を損の差
     で判定したときは灰). 他の結果は,
@@ -4082,9 +4338,11 @@ def judged_brief(
     behind = brief.get("behind")
     better_point = brief.get("better_point")
     reference = brief.get("reference_points")
+    few = brief.get("few_rows")
     brief = {
-        key: value for key, value in brief.items()
-        if key not in ("behind", "better_point", "reference_points")
+        key: value for key, value in brief.items() if key not in (
+            "behind", "better_point", "reference_points", "few_rows"
+        )
     }
     # 元の実験の判定がある検索, 効果, 需要, 異常の結果の, その色での結論
     # (同じ評価で学習・評価の段階が判定するため)
@@ -4107,29 +4365,44 @@ def judged_brief(
     meta = meta or {}
     level = verdict.get("level")
 
+    # 今のやり方をデータの上の決まりで答えたのに, 学習の評価でも, 渡した表
+    # でも比べていなければ, 当てになるとは言わない
+    uncompared = uncompared_current(verdict, meta)
     # 段をつないだ結果は, この段だけの判定でなく答え合わせで決める
+    doubt = meta.get("learned_doubt")
+    # (数件では偶然でも差が付くので, 良いとも悪いとも言い切らない)
+    unsure = few is not None and own in ("good", "bad")
     if isinstance(meta.get("chain"), dict):
+        if unsure:
+            return few_brief(brief, reference, few, verdict)
+        if own == "good" and uncompared:
+            return uncompared_brief(brief, reference, uncompared, verdict)
+        if own == "good" and doubt:
+            return doubted_brief(brief, reference, doubt, verdict)
         return {**brief, "level": own}
     # 決め直した損得は, 学習のときの損の差の判定と違う決め方になる
     if verdict.get("measure") == "decision" and decision_changed(meta):
         return changed_brief(brief)
-    # 学習・評価の相手の一部を数え直せなかった確認は, 最も手強い相手と
-    # 比べていないので結論を決めない (学習のときの判定を結論にし, 確認の
-    # 数は参考にする). 元の単位に戻せずに外した相手があるときは, 残った相手に
-    # 負けたら結論を下げる
-    check = mapping(meta.get("check"))
-    uncounted = check.get("uncounted")
-    # 元の実験の判定が無ければ, 正解か実際の値と比べた判定のまま (比べて
-    # いない相手があれば, 学習のときの判定が無いので灰)
-    if level not in ("good", "unclear", "bad"):
-        if uncounted:
-            return uncounted_brief(brief, reference, UNCOUNTED_REASON)
-        if check.get("unrestored") and own != "bad":
-            return uncounted_brief(brief, reference, UNRESTORED_REASON)
-        return with_measures({**brief, "level": own}, verdict, "other")
-    # 推論した表か答え合わせで明らかに下回れば, 結論を下げる
-    if own == "bad" and not uncounted:
+    # 推論した表か答え合わせで, 比べた相手の 1 つに明らかに負ければ, 数え
+    # 直せない相手や, 元の単位に戻せずに外した相手が残っていても結論を下げる
+    if own == "bad" and not unsure:
         return with_measures({**brief, "level": "bad"}, verdict, "other")
+    # 元の実験の判定が無ければ, 正解か実際の値と比べた判定のまま. 比べて
+    # いない相手があるか, 学習に使った件が混ざっているかもしれなければ, 良い
+    # とは言い切れないので灰
+    if level not in ("good", "unclear", "bad"):
+        check = mapping(meta.get("check"))
+        if check.get("uncounted"):
+            return uncounted_brief(brief, reference, UNCOUNTED_REASON)
+        if check.get("unrestored"):
+            return uncounted_brief(brief, reference, UNRESTORED_REASON)
+        if unsure:
+            return few_brief(brief, reference, few, verdict)
+        if own == "good" and uncompared:
+            return uncompared_brief(brief, reference, uncompared, verdict)
+        if own == "good" and doubt:
+            return doubted_brief(brief, reference, doubt, verdict)
+        return with_measures({**brief, "level": own}, verdict, "other")
     # 答え合わせで負けた文は, 緑か黄の結論の根拠にだけ添える
     if own != "unclear" or level == "bad":
         behind = None
@@ -4143,13 +4416,477 @@ def judged_brief(
             point for point in brief.get("points") or []
             if point != better_point
         ]}
+    # 比べた結果で結論を変えなかった訳
+    kept = FEW_POINT.format(count=few) if few is not None else (
+        given_point(verdict, meta) if own == "good" else None
+    )
+    if kept is not None:
+        # (今のやり方の数は given_point の訳にもあるので, 1 回だけ出す)
+        repeated = () if few is not None else current_heads(verdict, meta)
+        brief = {**brief, "points": [
+            *(point for point in brief.get("points") or []
+              if not any(head in point for head in repeated)), kept
+        ]}
     aligned = experiment_brief(brief, verdict, meta, behind)
 
     return aligned
 
 
+def uncompared_current(
+    verdict: dict[str, Any], meta: dict[str, Any]
+) -> Optional[dict[str, Any]]:
+    """
+    今のやり方をデータの上の決まりで答えたのに, 学習の評価でも渡した表でも
+    比べていない訳を返す関数
+
+    Parameters
+    ----------
+    verdict: dict[str, Any]
+        元の実験の判定
+    meta: dict[str, Any]
+        result.yaml の中身
+
+    Returns
+    ----------
+    absent: Optional[dict[str, Any]]
+        相手の name, 理由 reason, 比べるためにすること next (どちらかで
+        比べたか, データの上の決まりで答えていなければ None)
+    """
+    learned = verdict.get("level") in ("good", "unclear", "bad")
+    if learned and not lacks_current(verdict):
+        return None
+    absent = absent_current(
+        mapping(meta.get("check")), mapping(meta.get("rivals"))
+    )
+    if absent is not None and split_decides(meta):
+        absent = {**absent, "next": SPLIT_AGAIN}
+
+    return absent
+
+
+def split_again(meta: dict[str, Any]) -> bool:
+    """
+    テスト用の分割で推論し直すだけで, 今のやり方と比べられる結果かを返す
+    関数
+
+    Parameters
+    ----------
+    meta: dict[str, Any]
+        result.yaml の中身
+
+    Returns
+    ----------
+    again: bool
+        テスト用の分割で今のやり方と比べるようになる前に保存した分割の
+        結果 (比べたかを残していない) で, 今のやり方をデータの上の決まり
+        で答えていて, 比べておらず, データセットが学習のときのままなら True
+        (split_state は開くときに足す. result_verdicts.with_split_state)
+    """
+    check = mapping(meta.get("check"))
+    absent = absent_current(check, mapping(meta.get("rivals"))) or {}
+    again = (
+        fresh_split(meta) and bool(check) and "current_name" not in check
+        and absent.get("next") in (GIVE_COLUMN, GIVE_PAST)
+    )
+
+    return again
+
+
+def split_decides(meta: dict[str, Any]) -> bool:
+    """
+    テスト用の分割で推論し直せば, 今のやり方より良いかを判定できる結果かを
+    返す関数
+
+    Parameters
+    ----------
+    meta: dict[str, Any]
+        result.yaml の中身
+
+    Returns
+    ----------
+    decides: bool
+        分割なら今のやり方と比べられて (split_again か split_compares),
+        数え直せない相手も, 元の単位に戻せずに外した相手も無ければ True (相手
+        は学習の評価の表で決まり, 分割でも同じように外すため)
+    """
+    check = mapping(meta.get("check"))
+    decides = (
+        split_again(meta) or meta.get("split_compares") is True
+    ) and not check.get("uncounted") and not check.get("unrestored")
+
+    return decides
+
+
+def uncompared_brief(
+    brief: dict[str, Any], reference: Any, absent: dict[str, Any],
+    verdict: dict[str, Any]
+) -> dict[str, Any]:
+    """
+    今のやり方とどこでも比べていない結果の要約 (灰) を返す関数
+
+    Parameters
+    ----------
+    brief: dict[str, Any]
+        正解か実際の値と比べた要約
+    reference: Any
+        要約の reference_points
+    absent: dict[str, Any]
+        今のやり方と比べていない訳 (uncompared_current)
+    verdict: dict[str, Any]
+        元の実験の判定
+
+    Returns
+    ----------
+    found: dict[str, Any]
+        灰の要約. 理由は比べていないこと, 次にすることは比べるためにする
+        こと
+    """
+    learned = verdict.get("level") in ("good", "unclear", "bad")
+    reason = ("" if learned else UNJUDGED) + absent_text(
+        ABSENT_REASON, absent
+    )
+    found = uncounted_brief(
+        brief, reference, reason, str(absent.get("next"))
+    )
+
+    return found
+
+
+def doubted_brief(
+    brief: dict[str, Any], reference: Any, doubt: Any, verdict: dict[str, Any]
+) -> dict[str, Any]:
+    """
+    渡した表か, 学習の後に書き出し直した分割に, 学習に使った件が混ざっている
+    かもしれず, 学習のときの判定で決められない結果の要約 (灰) を返す関数
+
+    Parameters
+    ----------
+    brief: dict[str, Any]
+        正解か実際の値と比べた要約
+    reference: Any
+        要約の reference_points
+    doubt: Any
+        混ざっていないと言い切れない理由 (trained_rows.mark_trained_rows か
+        DOUBT_SPLIT)
+    verdict: dict[str, Any]
+        元の実験の判定
+
+    Returns
+    ----------
+    found: dict[str, Any]
+        灰の要約
+    """
+    learned = verdict.get("level") in ("good", "unclear", "bad")
+    reason = CHANGED_REASON if doubt == DOUBT_SPLIT else DOUBT_REASON
+    found = uncounted_brief(
+        brief, reference, ("" if learned else UNJUDGED) + reason,
+        DOUBT_STEPS.get(str(doubt), DOUBT_STEPS[DOUBT_ROWS])
+    )
+
+    return found
+
+
+def few_brief(
+    brief: dict[str, Any], reference: Any, few: Any, verdict: dict[str, Any]
+) -> dict[str, Any]:
+    """
+    正解と比べた件が少なく, 学習のときの判定で決められない結果の要約 (灰) を
+    返す関数
+
+    Parameters
+    ----------
+    brief: dict[str, Any]
+        正解か実際の値と比べた要約
+    reference: Any
+        要約の reference_points
+    few: Any
+        正解と比べた件の数
+    verdict: dict[str, Any]
+        元の実験の判定
+
+    Returns
+    ----------
+    found: dict[str, Any]
+        灰の要約
+    """
+    learned = verdict.get("level") in ("good", "unclear", "bad")
+    found = uncounted_brief(
+        brief, reference,
+        ("" if learned else UNJUDGED) + FEW_REASON.format(count=few), FEW_NEXT
+    )
+
+    return found
+
+
+def given_point(
+    verdict: dict[str, Any], meta: dict[str, Any]
+) -> Optional[str]:
+    """
+    ここで比べると今のやり方より良くても, 学習のときの判定のままにした訳の箇条を
+    返す関数
+
+    Parameters
+    ----------
+    verdict: dict[str, Any]
+        元の実験の判定
+    meta: dict[str, Any]
+        result.yaml の中身
+
+    Returns
+    ----------
+    point: Optional[str]
+        今のやり方とモデルの数を入れた GIVEN_POINT. 学習のときに今のやり方と
+        比べていないので黄の実験でないか, 元の実験と同じ数え方で今のやり方と
+        比べていなければ None
+    """
+    check = mapping(meta.get("check"))
+    counts = current_counts(check)
+    if counts is None or not lacks_current(verdict) or (
+        not same_scoring(verdict, meta)
+    ):
+        return None
+    measure, current, value = counts
+    row = mapping(check.get("current_row"))
+    # (今のやり方の値がある行だけで比べたときは, その件数も言う)
+    part = f"値がある {count_text(row['rows'])} 件で、" if (
+        row and row.get("rows") != check.get("rows")
+    ) else ""
+    point = part + GIVEN_POINT.format(
+        name=particle_ready(str(check["current_name"])),
+        measure=spaced_measure(measure), current=current, value=value,
+        why=FRESH_WHY if fresh_split(meta) else UNSURE_WHY
+    )
+
+    return point
+
+
+def same_scoring(verdict: dict[str, Any], meta: dict[str, Any]) -> bool:
+    """
+    推論した表を, 元の実験の判定と同じ数え方で比べたかを返す関数
+
+    Parameters
+    ----------
+    verdict: dict[str, Any]
+        元の実験の判定
+    meta: dict[str, Any]
+        result.yaml の中身 (check は正解と比べた確認)
+
+    Returns
+    ----------
+    same: bool
+        損で判定した実験は損で, 指標で判定した実験は同じ指標で比べて
+        いれば True
+    """
+    check = mapping(meta.get("check"))
+    lost = check.get("metric") == "loss"
+    same = lost if verdict.get("measure") == "decision" else not (
+        lost or check.get("chosen_metric")
+        or mapping(meta.get("rivals")).get("other_metric")
+    )
+
+    return same
+
+
+def lacks_current(verdict: dict[str, Any]) -> bool:
+    """
+    学習のときに今のやり方と十分に比べていないので黄になった実験かを返す
+    関数
+
+    Parameters
+    ----------
+    verdict: dict[str, Any]
+        元の実験の判定
+
+    Returns
+    ----------
+    lacks: bool
+        黄の判定の文が, 比べるまでは良いと言えないこと (UNTESTED_UNCLEAR)
+        か, 前の学習のスクリプトで一部の行としか比べられなかったこと
+        (PARTIAL_TAIL) を言っていれば True
+    """
+    text = str(verdict.get("text") or "")
+    lacks = verdict.get("level") == "unclear" and (
+        UNTESTED_UNCLEAR in text or PARTIAL_TAIL in text
+    )
+
+    return lacks
+
+
+def absent_text(form: str, absent: dict[str, Any]) -> str:
+    """
+    今のやり方と比べていないことの文を, 相手の名前と理由を入れて返す関数
+
+    Parameters
+    ----------
+    form: str
+        文の形 (ABSENT_POINT か ABSENT_REASON)
+    absent: dict[str, Any]
+        確認の absent (name, reason, next)
+
+    Returns
+    ----------
+    text: str
+        文
+    """
+    text = form.format(
+        name=particle_ready(str(absent.get("name"))),
+        reason=absent.get("reason")
+    )
+
+    return text
+
+
+def from_split(meta: dict[str, Any]) -> bool:
+    """
+    元のデータセットのテスト用の分割を推論した結果かを返す関数
+
+    Parameters
+    ----------
+    meta: dict[str, Any]
+        result.yaml の中身 (ids はテスト用の分割の結果だけが持つ)
+
+    Returns
+    ----------
+    split: bool
+        テスト用の分割の結果なら True
+    """
+    return isinstance(meta.get("ids"), dict)
+
+
+def fresh_split(meta: dict[str, Any]) -> bool:
+    """
+    学習に使っていない行だけだと確かめたテスト用の分割の結果かを返す関数
+
+    Parameters
+    ----------
+    meta: dict[str, Any]
+        result.yaml の中身
+
+    Returns
+    ----------
+    fresh: bool
+        データセットが学習のときのままの分割の結果なら True. 学習の後に
+        書き出し直していれば, 学習に使った行が混ざっているかもしれないので
+        False. 確かめられない分割と, 確かめる前の版の結果も False
+    """
+    return from_split(meta) and meta.get("split_state") == SPLIT_SAME
+
+
+def split_words(
+    brief: dict[str, Any], meta: dict[str, Any]
+) -> dict[str, Any]:
+    """
+    テスト用の分割の結果の要約で, 渡していない表を「渡した表」と言わない
+    ようにする関数
+
+    Parameters
+    ----------
+    brief: dict[str, Any]
+        要約
+    meta: dict[str, Any]
+        result.yaml の中身
+
+    Returns
+    ----------
+    found: dict[str, Any]
+        理由, 次にすること, 箇条, 数の文の「渡した表」を「テスト用の分割」に
+        した要約 (渡した表の結果はそのまま)
+    """
+    if not from_split(meta):
+        return brief
+    found = dict(brief)
+    for key in ("reason", "next"):
+        if isinstance(brief.get(key), str):
+            found[key] = brief[key].replace(GIVEN, SPLIT)
+    if isinstance(brief.get("points"), list):
+        found["points"] = [
+            str(point).replace(GIVEN, SPLIT) for point in brief["points"]
+        ]
+    if isinstance(brief.get("measures"), list):
+        found["measures"] = [
+            {**row, "text": str(row.get("text")).replace(GIVEN, SPLIT)}
+            for row in brief["measures"]
+        ]
+
+    return found
+
+
+def untested_next(verdict: dict[str, Any]) -> Optional[str]:
+    """
+    学習のときの評価に足りない所があるので黄になった実験の, 次にすることを
+    返す関数
+
+    データを増やしても比べる相手より良いかは分からないので, 足りない所を
+    埋めるためにすることを出す
+
+    Parameters
+    ----------
+    verdict: dict[str, Any]
+        元の実験の判定
+
+    Returns
+    ----------
+    text: Optional[str]
+        判定の文にある, 学習し直すためにすることの文 (「ください。」で終わる
+        文) を, 足りない所ごとに並べたもの. 今のやり方と比べるための文が
+        無ければ LEARN_AGAIN. 予測を使わずに決める場合と比べていないときは,
+        何と比べるのかを補った PLAIN_NEXT. 差が偶然の範囲なので黄になった
+        実験と, することの文が無い判定は None
+    """
+    text = str(verdict.get("text") or "")
+    lacks = lacks_current(verdict)
+    if not lacks and (
+        verdict.get("level") != "unclear"
+        or str(verdict.get("title")).endswith(NO_GAP_TITLE)
+    ):
+        return None
+    steps: list[str] = []
+    if lacks:
+        told = current_advice(text)
+        head, longer = ADVICE_HEADS
+        steps.append(
+            longer + told.removeprefix(head) if told.startswith(head)
+            else told or LEARN_AGAIN
+        )
+        # (他の足りない所の文は, 今のやり方と比べていないことの文の後)
+        text = text.partition(
+            UNTESTED_UNCLEAR if UNTESTED_UNCLEAR in text else PARTIAL_TAIL
+        )[2]
+    if verdict.get("title") == PLAIN_TITLE:
+        # (前にある, 今のやり方の問いに答える勧めは, 黄の理由ではないので外す)
+        text = PLAIN_NEXT + text.partition(PLAIN_UNCLEAR)[2]
+    steps += [f"{sentence}。" for sentence in text.split("。")
+              if sentence.endswith("ください")]
+    # することが同じで「比べるには、」などの頭だけが違う文は, 1 つにする
+    advice = {step.rsplit("には、", 1)[-1]: step for step in steps}
+
+    return "".join(advice.values()) or None
+
+
+def current_advice(text: str) -> str:
+    """
+    判定の文から, 今のやり方と比べるためにすることの文を取り出す関数
+
+    Parameters
+    ----------
+    text: str
+        元の実験の判定の文
+
+    Returns
+    ----------
+    advice: str
+        UNTESTED_UNCLEAR の前の, 「ください。」で終わる文 (無ければ空)
+    """
+    before, found, _ = text.partition(UNTESTED_UNCLEAR)
+    last = before.removesuffix("。").rsplit("。", 1)[-1]
+    advice = f"{last}。" if found and last.endswith("ください") else ""
+
+    return advice
+
+
 def uncounted_brief(
-    brief: dict[str, Any], reference: Any, reason: str
+    brief: dict[str, Any], reference: Any, reason: str,
+    next_step: str = UNCOUNTED_NEXT
 ) -> dict[str, Any]:
     """
     学習・評価の相手の一部と渡した表で比べておらず, 元の実験の判定も無い
@@ -4163,7 +4900,10 @@ def uncounted_brief(
         要約の reference_points (判定の文を外し, 数と参考であることの文に
         した箇条. 無ければ要約の箇条のまま)
     reason: str
-        理由の文 (UNCOUNTED_REASON か UNRESTORED_REASON)
+        理由の文 (UNCOUNTED_REASON, UNRESTORED_REASON か, 今のやり方と
+        比べていないことの文)
+    next_step: str = UNCOUNTED_NEXT
+        次にすること
 
     Returns
     ----------
@@ -4176,13 +4916,13 @@ def uncounted_brief(
         point for point in (
             reference if isinstance(reference, list)
             else brief.get("points") or []
-        ) if point != REFERENCE_POINT
+        ) if point != REFERENCE_POINT and point not in reason
     ]
     found = {
         **{key: value for key, value in brief.items() if key != "title"},
         "verdict": "unknown", "level": "unknown",
         "reason": reason,
-        "next": UNCOUNTED_NEXT,
+        "next": next_step,
         "points": points,
     }
 
@@ -4438,9 +5178,7 @@ def experiment_brief(
         **{key: value for key, value in brief.items() if key != "title"},
         "verdict": changed, "level": level, "basis": "experiment",
         "reason": f"{head_of(changed)}学習の評価で{title}。{detail}",
-        "next": PLAIN_NEXT if title == PLAIN_TITLE else level_next(
-            level, str(good_next)
-        ),
+        "next": untested_next(verdict) or level_next(level, str(good_next)),
         "points": points,
     }
     # 問題の設定で答えた相手と比べずに上回ったときは, ML-Quest の見出し
@@ -4725,7 +5463,7 @@ def lowered_brief(
     points.extend(
         item for item in before[2:]
         if isinstance(item, str) and item.startswith(
-            (UNCHECKED_HEAD, *RIVAL_HEADS)
+            (UNCHECKED_HEAD, CHANGED_HEAD, *RIVAL_HEADS)
         )
     )
     # 見出し (untested_title) は「当てになる」のときだけのものなので外す

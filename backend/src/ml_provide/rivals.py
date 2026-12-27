@@ -26,7 +26,9 @@ from ml_quest.verdict import (
     VERDICT_EVALUATIONS,
     MetricRow,
     accuracy_upper,
+    has_current_row,
     judge_column,
+    judged_tables,
 )
 from ml_quest.verdict_files import (
     EVALUATIONS_DIR,
@@ -103,6 +105,57 @@ UNCOUNTED_HEADS = (
 # 比べる相手を答えていない問題の名前 (呼び方は ML-Quest の判定の文と同じ物)
 DEFAULT_CURRENT = KIND_NAMES["current"]
 CURRENT_NAME = DEFAULT_CURRENT + " ({name})"
+
+# 元のデータセットのテスト用の分割の結果に足す, 今のやり方の値の列 (分割には
+# 前処理で落とした列が無いので, 元のデータから作る)
+CURRENT_COLUMN = "current_method"
+
+# 今のやり方と比べられない理由 (「今のやり方とは、<理由>ので比べていません」と
+# 続ける)
+ABSENT_COLUMN = "渡した表に「{column}」の列が無い"
+ABSENT_VALUES = "渡した表から今のやり方の値を作れない"
+ABSENT_SOURCE = "元のデータから今のやり方の値を作れない"
+ABSENT_CHANGED = "元のデータが学習のときから変わっている"
+ABSENT_MISSING = "問題の設定の元のデータが見つからない"
+ABSENT_ROWS = "正解と比べる行に今のやり方の値が無い"
+ABSENT_TRUTH = "学習のときの目的変数の値が元のデータの値と違う"
+ABSENT_TIME = "前の期の値を数える時刻の列が分からない"
+ABSENT_CLASSES = "当たりのクラスと、そのクラスに回したかの列が決まっていない"
+ABSENT_BROKEN = "学習の評価の表を読めない"
+ABSENT_LOSS = "見逃しと空振りの損を今のやり方では数えていない"
+
+# 今のやり方と比べるためにすること (GIVE_COLUMN と GIVE_PAST は, 渡した表に
+# 値が足りないとき. 今のやり方を列で書いたか, 前の期の値で書いたかで分ける)
+GIVE_COLUMN = (
+    "今のやり方の値も入っている表を渡すと、今のやり方より良いかを確かめられます。"
+)
+GIVE_PAST = (
+    "時刻の列と前の期の行も入っている表を渡すと、今のやり方より良いかを確かめ"
+    "られます。"
+)
+LEARN_AGAIN = (
+    "今のやり方と比べるには、学習のプロジェクトを書き出し直してから、学習し直して"
+    "ください。"
+)
+RESTORE_SOURCE = (
+    "問題の設定の元のデータを、学習に使ったときのファイルに戻してから、"
+    "推論し直してください。"
+)
+ABSENT_STEPS = {
+    ABSENT_CHANGED: RESTORE_SOURCE,
+    ABSENT_MISSING: RESTORE_SOURCE,
+    ABSENT_TRUTH: (
+        "データの分析の段階で、目的変数の値を変える手順を外してデータセットを"
+        "書き出し直してから、学習し直してください。"
+    ),
+    ABSENT_TIME: "問題の設定で時刻の列を答えてから、推論し直してください。",
+    ABSENT_CLASSES: (
+        "問題の設定で、当たりのクラスと、そのクラスに回したかの列を答えてから、"
+        "推論し直してください。"
+    ),
+    ABSENT_BROKEN: LEARN_AGAIN,
+    ABSENT_LOSS: LEARN_AGAIN,
+}
 
 # 今のやり方の問いの場所 (段に分けた問題の最後でない段は段の問い)
 CURRENT_KEYS = ("action.current", f"{ml_quest.PART}.current")
@@ -448,7 +501,7 @@ def uncounted_names(
     数え直せないと名前で確かに分かる行 (微調整の前のモデル, 頭だけ学習
     したモデル, 作り直せない今のやり方) だけを挙げる. 分からない行は挙げ
     ない (列ごとの平均値を返すモデルのように, 名前から答えを読めなくても
-    数え直せる相手を取り違えて, 結論を下げなくなるのを避けるため). 数え直せない
+    数え直せる相手を取り違えて, 比べていないと言うのを避けるため). 数え直せない
     相手を挙げるのは, 黙って外して比べると, 学習・評価で赤の実験が推論の
     段階で緑になりうるため
 
@@ -688,6 +741,28 @@ def problem_value(problem: dict[str, Any], key: str) -> Any:
     return value
 
 
+def current_answer(problem: dict[str, Any]) -> Optional[dict[str, Any]]:
+    """
+    問題の設定の, 今のやり方をデータの上の決まりで答えた答えを返す関数
+
+    Parameters
+    ----------
+    problem: dict[str, Any]
+        推論パッケージを作った段の問題の設定
+
+    Returns
+    ----------
+    current: Optional[dict[str, Any]]
+        type と, periods か column (答えていなければ None)
+    """
+    current = next((
+        value for value in (problem_value(problem, key) for key in CURRENT_KEYS)
+        if isinstance(value, dict) and value.get("type")
+    ), None)
+
+    return current
+
+
 def current_rule(
     problem: dict[str, Any], bundle: ml_inference.Bundle, target: str
 ) -> Optional[dict[str, Any]]:
@@ -711,10 +786,7 @@ def current_rule(
         分類は class_rule の形. 今のやり方をデータで書いていないか, k 期前
         と平均で時刻の列が分からなければ None
     """
-    current = next((
-        value for value in (problem_value(problem, key) for key in CURRENT_KEYS)
-        if isinstance(value, dict) and value.get("type")
-    ), None)
+    current = current_answer(problem)
     if current is None:
         return None
     if bundle.task == "classification":
@@ -789,6 +861,165 @@ def class_rule(
     return rule
 
 
+def linked_rule(
+    problem: Optional[dict[str, Any]], bundle: ml_inference.Bundle,
+    target: str
+) -> Optional[dict[str, Any]]:
+    """
+    つないだ問題の今のやり方のうち, 予測と同じ単位で比べられる決まりを
+    返す関数
+
+    Parameters
+    ----------
+    problem: Optional[dict[str, Any]]
+        推論パッケージを作った段の問題の設定 (つないでいなければ None)
+    bundle: ml_inference.Bundle
+        推論パッケージ
+    target: str
+        比べる正解の列
+
+    Returns
+    ----------
+    rule: Optional[dict[str, Any]]
+        current_rule の決まり. 目的の値を戻せない値に作り直していれば, 学習・
+        評価と同じく, 元の値の今のやり方とは比べないので None
+    """
+    if problem is None or rebuilt_steps(bundle, target):
+        return None
+    rule = current_rule(problem, bundle, target)
+
+    return rule
+
+
+def absence(reason: str, rule: Any = None) -> dict[str, str]:
+    """
+    今のやり方と比べられない理由と, 比べるためにすることを返す関数
+
+    Parameters
+    ----------
+    reason: str
+        理由 (ABSENT_ で始まる定数)
+    rule: Any = None
+        今のやり方の決まり (渡した表に値が足りないときに, 足すものを決める)
+
+    Returns
+    ----------
+    absent: dict[str, str]
+        reason と next
+    """
+    past = isinstance(rule, dict) and rule.get("type") != "column"
+    following = ABSENT_STEPS.get(reason, GIVE_PAST if past else GIVE_COLUMN)
+
+    return {"reason": reason, "next": following}
+
+
+def unruled(
+    problem: Optional[dict[str, Any]], bundle: ml_inference.Bundle,
+    target: str, broken: bool
+) -> Optional[dict[str, str]]:
+    """
+    今のやり方をデータの上の決まりで答えているのに, 比べる決まりにできない
+    訳を返す関数
+
+    Parameters
+    ----------
+    problem: Optional[dict[str, Any]]
+        推論パッケージを作った段の問題の設定 (つないでいなければ None)
+    bundle: ml_inference.Bundle
+        推論パッケージ
+    target: str
+        比べる正解の列
+    broken: bool
+        学習の評価の表の形が崩れているか
+
+    Returns
+    ----------
+    absent: Optional[dict[str, str]]
+        理由 reason と, 比べるためにすること next (今のやり方をデータで答えて
+        いなければ None)
+    """
+    if problem is None or not has_current(problem):
+        return None
+    reason = (
+        ABSENT_BROKEN if broken
+        else ABSENT_TRUTH if rebuilt_steps(bundle, target)
+        else ABSENT_CLASSES if bundle.task == "classification"
+        else ABSENT_TIME
+    )
+
+    return absence(reason)
+
+
+def usable_rule(
+    rule: Optional[dict[str, Any]], frame: Optional[pd.DataFrame],
+    target: str, split: Optional[dict[str, Any]]
+) -> tuple[Optional[dict[str, Any]], Optional[dict[str, str]]]:
+    """
+    今のやり方の決まりのうち, 推論した表から値を作れるものだけを残す関数
+
+    値を作れないのに決まりを残すと, 今のやり方と比べたように読めるため
+
+    Parameters
+    ----------
+    rule: Optional[dict[str, Any]]
+        つないだ問題の今のやり方の決まり (linked_rule)
+    frame: Optional[pd.DataFrame]
+        予測の表 (同じ行の正解と比べない結果は None. 確かめない)
+    target: str
+        比べる正解の列
+    split: Optional[dict[str, Any]]
+        テスト用の分割の結果で, 元のデータから作った値を読む決まり
+        (member_ids.restore_current. 他の結果は None)
+
+    Returns
+    ----------
+    usable: tuple[Optional[dict[str, Any]], Optional[dict[str, str]]]
+        残した決まりと, 比べられない理由と次にすること (absence. 決まりが
+        無いか, 値を作れれば None)
+    """
+    if rule is None or frame is None:
+        return rule, None
+    chosen = rule if split is None else split["rule"]
+    values = current_values(frame, chosen, target)
+    if values is not None and values.notna().any():
+        return chosen, None
+    column = rule.get("column")
+    reason = (
+        split["reason"] or ABSENT_SOURCE if split is not None
+        else ABSENT_COLUMN.format(column=column)
+        if column is not None and column not in frame.columns
+        else ABSENT_VALUES
+    )
+
+    return None, absence(reason, rule)
+
+
+def trained_current(run: Path) -> Optional[bool]:
+    """
+    元の実験の判定に使った表に, 今のやり方と比べた行があるかを返す関数
+
+    Parameters
+    ----------
+    run: Path
+        実験のディレクトリ
+
+    Returns
+    ----------
+    compared: Optional[bool]
+        判定の表か損の差の表に今のやり方の行があれば True (表が無ければ
+        None)
+    """
+    folder = run / EVALUATIONS_DIR
+    files = verdict_file_paths(folder)
+    evaluations = load_evaluations(folder, files) if files else []
+    tables = judged_tables({item.name: item for item in evaluations})
+    if tables is None:
+        return None
+    compared = any(has_current_row(table) for table in tables[1:])
+
+    return compared
+
+
 def has_current(problem: dict[str, Any]) -> bool:
     """
     今のやり方をデータで答えた問題かを返す関数
@@ -846,7 +1077,9 @@ def current_question(problem: dict[str, Any]) -> Optional[str]:
 
 def rival_spec(
     store: Optional[Store], bundle_id: str, bundle: ml_inference.Bundle,
-    meta: dict[str, Any], target: str
+    meta: dict[str, Any], target: str,
+    frame: Optional[pd.DataFrame] = None,
+    split: Optional[dict[str, Any]] = None
 ) -> dict[str, Any]:
     """
     推論した結果の比べる相手を決める関数 (結果に残し, 数え直しでも使う)
@@ -863,17 +1096,25 @@ def rival_spec(
         結果の中身 (bundle の path で元の実験をたどる)
     target: str
         比べる正解の列
+    frame: Optional[pd.DataFrame] = None
+        予測の表 (渡すと, この表から値を作れない今のやり方を相手にしない)
+    split: Optional[dict[str, Any]] = None
+        テスト用の分割の結果の, 今のやり方の値を読む決まり (usable_rule)
 
     Returns
     ----------
     spec: dict[str, Any]
         answers (学習用のデータから作った, 常に同じ値を返すモデルの name
         と answer), current (今のやり方の決まり. 無ければ None),
-        current_name (今のやり方の名前), uncounted (評価の表の相手のうち,
+        current_name (今のやり方の名前), absent (今のやり方をデータの上の
+        決まりで答えているのに, この表では比べられない理由 reason と, 比べる
+        ためにすること next. 無ければ None),
+        trained_current (元の実験の判定が今のやり方とも比べたか. 表が無ければ
+        None), other_metric (元の実験が, 推論の段階と違う指標で比べたか),
+        uncounted (評価の表の相手のうち,
         渡した表で数え直せない相手の名前. uncounted_names), unrestored (目的の
         値を変えて学習したので, 元の単位に戻せずに外した相手と, 単位の
-        分からない相手の名前. 残った相手に負けたら結論を下げるので,
-        uncounted には入れない), named (問題
+        分からない相手の名前), named (問題
         の設定で答えた比べる相手の名前. 学習で今のやり方と比べなかったことの
         評価の名前が先. 無ければ None), question (今のやり方を書く問いの題. 評価があれば
         その問い. 今のやり方を答えた問題, 問いが出ない問題と, 問題が
@@ -897,6 +1138,8 @@ def rival_spec(
     quantile: Optional[dict[str, Any]] = None
     metric: Optional[str] = None
     chosen: Optional[str] = None
+    trained: Optional[bool] = None
+    other = False
     try:
         run = traced_run({**meta, "bundle_id": bundle_id}, store)
         rows = trivial_rows(run) if run is not None else []
@@ -910,6 +1153,8 @@ def rival_spec(
             metric = named_amount(rows, target) if amount else None
             # 学習で今のやり方と比べなかったこと (ML-Quest が書いた名前と問い)
             untested = untested_row(run) if run is not None else None
+            trained = trained_current(run) if run is not None else None
+            other = other_metric(rows, target, amount)
             # 量を決める型の損の差の表の相手 (推論の段階も損で比べるため)
             if amount and run is not None:
                 quantile = quantile_answer(run)
@@ -943,13 +1188,10 @@ def rival_spec(
 
     # つないだ問題の今のやり方と, 問題の設定で答えた比べる相手の名前
     problem = linked_problem(entry) if entry is not None else None
-    # (目的の値を戻せない値に作り直していれば, 学習・評価と同じく, 元の値の
-    # 今のやり方とは比べない)
-    rule = (
-        current_rule(problem, bundle, target)
-        if problem is not None and not broken
-        and not rebuilt_steps(bundle, target) else None
-    )
+    rule = linked_rule(problem, bundle, target) if not broken else None
+    usable, absent = usable_rule(rule, frame, target, split)
+    if rule is None:
+        absent = unruled(problem, bundle, target, broken)
     # 学習で今のやり方と比べなかったことの評価があれば, ML-Quest が書いた
     # 名前と問いを使う (問題をつないでいない推論パッケージでも, 答えた比べる
     # 相手と比べていないことを言うため). 無ければ, つないだ問題から読む
@@ -964,7 +1206,8 @@ def rival_spec(
         else current_question(problem) if problem is not None else None
     )
     spec = {
-        "answers": answers, "current": rule,
+        "answers": answers, "current": usable,
+        "absent": absent, "trained_current": trained, "other_metric": other,
         "uncounted": uncounted_names(table, target, rule is not None),
         "unrestored": unrestored,
         "current_name": (
@@ -979,6 +1222,36 @@ def rival_spec(
     }
 
     return spec
+
+
+def other_metric(
+    rows: list[dict[str, Any]], column: str, amount: bool
+) -> bool:
+    """
+    元の実験の判定が, 推論の段階の確認と違う指標で比べたかを返す関数
+
+    Parameters
+    ----------
+    rows: list[dict[str, Any]]
+        元の実験の判定の表の行
+    column: str
+        比べる正解の列
+    amount: bool
+        量を答えるタスクか (推論の段階は, 量を MAE, 分類を accuracy で
+        比べる. 平均位置誤差は MAE と同じ値)
+
+    Returns
+    ----------
+    other: bool
+        その列の行に, 推論の段階と違う指標の行 (RMSE など) があれば True
+    """
+    same = {AMOUNT_METRIC, *NAMED_AMOUNTS} if amount else {CLASS_METRIC}
+    other = any(
+        row.get("metric") is not None and row["metric"] not in same
+        and row.get("column") == column for row in rows
+    )
+
+    return other
 
 
 def chosen_metric(rows: list[dict[str, Any]], column: str) -> Optional[str]:
@@ -1060,6 +1333,9 @@ def current_values(
     """
     if not isinstance(rule, dict):
         return None
+    if rule.get("answers"):
+        # 元のデータから作った列は, 選んだクラスそのもの
+        return chosen_answers(frame, rule)
     if "positive" in rule:
         return class_current(frame, rule)
     try:
@@ -1070,6 +1346,35 @@ def current_values(
     numbers: pd.Series = pd.to_numeric(values, errors="coerce")
 
     return numbers
+
+
+def chosen_answers(
+    frame: pd.DataFrame, rule: dict[str, Any]
+) -> Optional[pd.Series]:
+    """
+    今のやり方が選んだクラスの列から, 行ごとの比べる文字を返す関数
+
+    Parameters
+    ----------
+    frame: pd.DataFrame
+        予測の表
+    rule: dict[str, Any]
+        元のデータから作った列を読む決まり (column)
+
+    Returns
+    ----------
+    values: Optional[pd.Series]
+        選んだクラスの比べる文字 (値の無い行は欠損). 列が無ければ None
+    """
+    column = rule.get("column")
+    if column not in frame.columns:
+        return None
+    values = pd.Series(
+        [None if pd.isna(value) else label_text(value)
+         for value in frame[column]], index=frame.index, dtype=object
+    )
+
+    return values
 
 
 def acted(column: pd.Series) -> pd.Series:

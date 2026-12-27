@@ -15,7 +15,7 @@ from ml_quest.verdict import UNREADABLE, unknown
 from ml_quest.verdict_files import EVALUATIONS_DIR, read_verdict
 
 from ml_provide.class_words import CLASS_WORDS, worded_rivals
-from ml_provide.splits import find_run
+from ml_provide.splits import find_run, split_state
 from ml_provide.store import Store
 
 LOGGER = logging.getLogger(__name__)
@@ -408,6 +408,42 @@ def bundle_decision(
         return None
 
     return read_decision(run / BUNDLE_DIR)
+
+
+def with_split_state(
+    meta: dict[str, Any], store: Optional[Store]
+) -> dict[str, Any]:
+    """
+    前の版が保存したテスト用の分割の結果に, データセットが今も学習のときの
+    ままかを足す関数
+
+    前の版は確かめずに保存した. 学習の後に書き出し直していれば, 同じ分割の
+    推論をもう一度勧めないため. result.yaml には書き戻さない
+
+    Parameters
+    ----------
+    meta: dict[str, Any]
+        result.yaml の中身
+    store: Optional[Store]
+        登録の保存場所 (推論パッケージを探す)
+
+    Returns
+    ----------
+    meta: dict[str, Any]
+        split_state を足した中身. 既に持つ結果, 分割の結果でないもの,
+        推論パッケージの登録が無い結果は元のまま
+    """
+    split = meta.get("split")
+    if store is None or not isinstance(split, dict) or "split_state" in meta:
+        return meta
+    entry = store.find(str(meta.get("bundle_id")))
+    if entry is None:
+        return meta
+    state = split_state(
+        Path(str(split.get("dataset"))), Path(str(entry["path"])) / "dataset"
+    )
+
+    return {**meta, "split_state": state}
 
 
 def with_bundle_decision(
