@@ -1,4 +1,5 @@
 import math
+from dataclasses import asdict
 from typing import Any, Optional
 
 import numpy as np
@@ -224,6 +225,46 @@ def current_notes(
     return notes
 
 
+def current_row(
+    rows: list[Any], spec: dict[str, Any], chosen: Any
+) -> dict[str, Any]:
+    """
+    今のやり方が最も手強い相手でないときに, 今のやり方と比べた数を返す関数
+
+    最も手強い相手の数だけでは, 今のやり方から乗り換えるとどれだけ良く
+    なるかが分からないため
+
+    Parameters
+    ----------
+    rows: list[Any]
+        比べた相手ごとの行 (value, trivial_name, trivial_value, rows を
+        持つ辞書)
+    spec: dict[str, Any]
+        比べる相手 (rivals.rival_spec の中身)
+    chosen: Any
+        最も手強い相手の名前
+
+    Returns
+    ----------
+    found: dict[str, Any]
+        current_row (同じ行で数えたモデルの値 value, 今のやり方の値
+        current, 行の数 rows) だけを持つ辞書. 今のやり方と比べていないか,
+        今のやり方が最も手強い相手なら空
+    """
+    name = str(spec.get("current_name") or DEFAULT_CURRENT)
+    row = next((
+        item for item in rows if item["trivial_name"] == name
+    ), None)
+    if row is None or name == chosen:
+        return {}
+    found = {"current_row": {
+        "value": row["value"], "current": row["trivial_value"],
+        "rows": row["rows"],
+    }}
+
+    return found
+
+
 def absent_current(
     check: dict[str, Any], rivals: dict[str, Any]
 ) -> Optional[dict[str, Any]]:
@@ -343,6 +384,9 @@ def class_check(
         "rivals": len(entries),
         "rival_names": [entry.trivial_name for entry in entries],
         **current_notes(spec, [entry.trivial_name for entry in entries]),
+        **current_row(
+            [asdict(entry) for entry in entries], spec, chosen.trivial_name
+        ),
     }
     # 元の実験が別の指標で比べたなら, 同じ相手と言わないために残す
     if spec.get("chosen_metric"):
@@ -406,6 +450,9 @@ def amount_check(
         "rivals": len(entries),
         "rival_names": [entry.trivial_name for entry in entries],
         **current_notes(spec, [entry.trivial_name for entry in entries]),
+        **current_row(
+            [asdict(entry) for entry in entries], spec, chosen.trivial_name
+        ),
     }
 
     return check
@@ -744,7 +791,11 @@ def counted_check(
         found_loss = quantity_check(rows, target, costs, rivals, current)
         if found_loss is not None:
             found_loss.update(
-                current_notes(rivals, found_loss["rival_names"])
+                current_notes(rivals, found_loss["rival_names"]),
+                **current_row(
+                    found_loss["loss_rows"], rivals,
+                    found_loss["baseline_name"]
+                )
             )
             return found_loss
     truth_numbers = pd.to_numeric(rows[target], errors="coerce")

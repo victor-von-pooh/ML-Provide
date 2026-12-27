@@ -34,6 +34,7 @@ from ml_provide.briefs import (
     REFERENCE_POINT,
     SETTLED_POINT,
     SETTLED_WHAT,
+    SPLIT_AGAIN,
     aligned_brief,
     brief_of,
     measured_where,
@@ -46,8 +47,10 @@ from ml_provide.latest import result_brief
 from ml_provide.member_ids import same_truth
 from ml_provide.rivals import (
     ABSENT_BROKEN,
+    ABSENT_CHANGED,
     ABSENT_CLASSES,
     ABSENT_LOSS,
+    ABSENT_MISSING,
     ABSENT_ROWS,
     ABSENT_SOURCE,
     ABSENT_TIME,
@@ -57,6 +60,7 @@ from ml_provide.rivals import (
     GIVE_COLUMN,
     GIVE_PAST,
     LEARN_AGAIN,
+    RESTORE_SOURCE,
     absence,
     linked_rule,
     other_metric,
@@ -350,7 +354,7 @@ def test_split_reads_chosen_classes(
 
 
 @pytest.mark.parametrize(("change", "reason"), [
-    ("source", ABSENT_SOURCE), ("shape", ABSENT_SOURCE),
+    ("source", ABSENT_CHANGED), ("shape", ABSENT_SOURCE),
     ("clip", ABSENT_TRUTH),
 ])
 def test_split_tells_why_not_compared(
@@ -426,7 +430,8 @@ def test_split_without_source(
     check = predicted(client, bundle)["check"]
     if steps:
         assert check["absent"] == {
-            "name": GUESS_NAME, "reason": ABSENT_SOURCE, "next": GIVE_COLUMN
+            "name": GUESS_NAME, "reason": ABSENT_MISSING,
+            "next": RESTORE_SOURCE,
         }
     else:
         assert check["current_name"] == GUESS_NAME
@@ -900,7 +905,7 @@ def test_experiment_without_evaluation(
         "ので比べていません。この表だけでは判定しません。"
     )
     assert brief["next"] == absent["next"] == {
-        "source": GIVE_COLUMN, "table": GIVE_COLUMN,
+        "source": RESTORE_SOURCE, "table": GIVE_COLUMN,
         "truth": absence(ABSENT_TRUTH)["next"],
         "time": absence(ABSENT_TIME)["next"],
     }[change]
@@ -1015,11 +1020,20 @@ def test_saved_result_without_notes() -> None:
     found = aligned_brief(brief_of(meta), lost, meta)
     assert found is not None and found["level"] == "good"
 
+    # テスト用の分割は推論し直すだけで比べられ, 渡した表は値が要る
     meta["check"]["rival_names"] = ["中央値"]
-    found = aligned_brief(brief_of(meta), lost, meta)
-    assert found is not None
-    assert (found["level"], found["next"]) == ("unknown", GIVE_COLUMN)
-    assert f"{ABSENT_ROWS}ので比べていません。" in found["reason"]
+    table = {key: value for key, value in meta.items() if key != "ids"}
+    for saved, after in ((meta, SPLIT_AGAIN), (table, GIVE_COLUMN)):
+        found = aligned_brief(brief_of(saved), lost, saved)
+        assert found is not None
+        assert (found["level"], found["next"]) == ("unknown", after)
+        assert f"{ABSENT_ROWS}ので比べていません。" in found["reason"]
+        found = aligned_brief(brief_of(saved), UNCLEAR, saved)
+        assert found is not None and found["level"] == "unclear"
+        assert (found["next"] == SPLIT_AGAIN) == (saved is meta)
+    # 学習のときと違う指標で比べる結果は, 推論し直しても判定できない
+    meta["rivals"]["other_metric"] = True
+    assert untested_next(UNCLEAR, meta) == untested_next(UNCLEAR)
     # 今のやり方をデータで答えていなければ, 今までどおり
     meta["rivals"] = {"current": None, "current_name": GUESS_NAME}
     found = aligned_brief(brief_of(meta), lost, meta)

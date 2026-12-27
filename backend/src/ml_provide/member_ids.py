@@ -26,6 +26,8 @@ from ml_inference.target_unit import target_steps
 from ml_provide.class_words import label_text
 from ml_provide.problem_files import bundle_problem, problem_file, read_problem
 from ml_provide.rivals import (
+    ABSENT_CHANGED,
+    ABSENT_MISSING,
     ABSENT_SOURCE,
     ABSENT_TRUTH,
     CURRENT_COLUMN,
@@ -50,6 +52,36 @@ MODIFIED_TOLERANCE = 1e-3
 # 分割の目的の列と元のデータの目的の列を同じと見なす差 (最も大きい値に
 # 対する割合. 標準化などを元に戻した値の丸めのため)
 TRUTH_TOLERANCE = 1e-5
+
+
+class SourceError(ValueError):
+    """
+    元のデータが, 学習に使ったときのファイルではない場合の例外
+
+    Attributes
+    ----------
+    absent: str
+        今のやり方と比べられない理由 (rivals.ABSENT_CHANGED か
+        ABSENT_MISSING)
+    """
+
+    def __init__(self, message: str, absent: str) -> None:
+        """
+        理由を持つ例外を作る関数
+
+        Parameters
+        ----------
+        message: str
+            値を戻せない理由の文
+        absent: str
+            今のやり方と比べられない理由
+
+        Returns
+        ----------
+        None
+        """
+        super().__init__(message)
+        self.absent = absent
 
 
 @dataclass(frozen=True)
@@ -192,7 +224,9 @@ def read_rows(
     except Exception as error:
         raise ValueError("問題の設定の元のデータを読めません。") from error
     if not source.is_file():
-        raise ValueError("問題の設定の元のデータがありません。")
+        raise SourceError(
+            "問題の設定の元のデータがありません。", ABSENT_MISSING
+        )
 
     # 学習のときの読み方 (データセットの説明の読み込み元) で読む
     try:
@@ -215,7 +249,9 @@ def read_rows(
         found = CACHE[key]
     else:
         if not same_source(source, recorded):
-            raise ValueError("元のデータが学習のときから変わっています。")
+            raise SourceError(
+                "元のデータが学習のときから変わっています。", ABSENT_CHANGED
+            )
         found = compute_rows(
             problem, source, recorded, recipe_file, rule, target
         )
@@ -410,8 +446,8 @@ def restore_current(
     ----------
     split: dict[str, Any]
         rule (結果の表から今のやり方の値を読む決まり. 足せなければ
-        readable_rule) と reason (足せない理由. rivals.ABSENT_SOURCE か
-        ABSENT_TRUTH)
+        readable_rule) と reason (足せない理由. rivals の ABSENT_SOURCE,
+        ABSENT_CHANGED, ABSENT_MISSING, ABSENT_TRUTH のどれか)
     """
     if rule is None:
         return {"rule": None, "reason": None}
@@ -427,6 +463,9 @@ def restore_current(
         if not same_truth(frame[target], found.truth, "positive" in rule):
             return {"rule": None, "reason": ABSENT_TRUTH}
         frame[CURRENT_COLUMN] = found.current.to_numpy()
+    except SourceError as error:
+        LOGGER.info("今のやり方の値を戻せません: %s", error)
+        return {**fallback, "reason": error.absent}
     except ValueError as error:
         LOGGER.info("今のやり方の値を戻せません: %s", error)
         return fallback

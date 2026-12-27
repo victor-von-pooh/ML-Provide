@@ -115,6 +115,8 @@ CURRENT_COLUMN = "current_method"
 ABSENT_COLUMN = "渡した表に「{column}」の列が無い"
 ABSENT_VALUES = "渡した表から今のやり方の値を作れない"
 ABSENT_SOURCE = "元のデータから今のやり方の値を作れない"
+ABSENT_CHANGED = "元のデータが学習のときから変わっている"
+ABSENT_MISSING = "問題の設定の元のデータが見つからない"
 ABSENT_ROWS = "正解と比べる行に今のやり方の値が無い"
 ABSENT_TRUTH = "学習のときの目的変数の値が元のデータの値と違う"
 ABSENT_TIME = "前の期の値を数える時刻の列が分からない"
@@ -135,7 +137,13 @@ LEARN_AGAIN = (
     "今のやり方と比べるには、学習のプロジェクトを書き出し直してから、学習し直して"
     "ください。"
 )
+RESTORE_SOURCE = (
+    "問題の設定の元のデータを、学習に使ったときのファイルに戻してから、"
+    "推論し直してください。"
+)
 ABSENT_STEPS = {
+    ABSENT_CHANGED: RESTORE_SOURCE,
+    ABSENT_MISSING: RESTORE_SOURCE,
     ABSENT_TRUTH: (
         "データの分析の段階で、目的変数の値を変える手順を外してデータセットを"
         "書き出し直してから、学習し直してください。"
