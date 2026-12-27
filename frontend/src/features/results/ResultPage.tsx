@@ -18,6 +18,7 @@ import {
 } from '../../components/common'
 import { describedBy, formatDateTime } from '../../components/common-utils'
 import { Crumbs, FieldProblems, PageStatus } from '../../components/ui'
+import { copiedRows } from '../../lib/chain'
 import { problemIds } from '../../lib/problems'
 import { useStage } from '../../lib/stage'
 import {
@@ -1464,6 +1465,7 @@ export function ResultPage() {
     unused: data.unused_columns,
     checked: data.unused_checked,
     chained: data.chain != null,
+    copied: copiedRows(data),
     columns: data.columns ?? [],
   }
   const inputNotices = <InputNotices {...noticeProps} />

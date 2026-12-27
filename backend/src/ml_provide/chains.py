@@ -90,12 +90,9 @@ CHAIN_DIR = "chain"
 # 推論のときに, 正解の列がどれも無くてよい手順 (ほかの手順は, 正解の列が複数
 # なら 2 つ目からが無いと止まる)
 OPTIONAL_STEPS = (
-    "aggregate_rows", "fill_dates", "drop_missing", "drop_duplicates"
+    "aggregate_rows", "fill_dates", "drop_missing", "drop_duplicates",
+    "filter_rows"
 )
-
-# 推論のときに, ほかの行の値を使う手順 (過去の値の列を作るものと, 重複した行に
-# 残した行の予測を写すもの)
-ROW_STEPS = ("lag", "drop_duplicates")
 
 
 class ChainPredict(BaseModel):
@@ -444,7 +441,7 @@ def step_names(spec: dict[str, Any]) -> set[str]:
 
 def thinning_columns(spec: dict[str, Any], targets: list[str]) -> set[str]:
     """
-    推論のときに, 値によって表の行を減らす目的変数を返す関数
+    値によって, 後ろの手順が読む過去の行を減らす目的変数を返す関数
 
     全ての列を見る手順 (列を書いていないもの) は数えない. 残る行が変わる
     のは, 目的変数だけが違う行か, 目的変数が空の行のある表だけで, 数えると
@@ -462,20 +459,25 @@ def thinning_columns(spec: dict[str, Any], targets: list[str]) -> set[str]:
     names: set[str]
         目的変数の列 (行を減らさない手順なら空)
     """
-    # 推論では, 1 つ目の目的変数が空の行も残して予測する (ML-EDA の
-    # Dataset.drop_rows と同じ決まり)
+    # 目的変数が空の行も予測はするが, 1 つ目でない目的変数が空の行は, ほかの
+    # 行にとっての過去の行に数えない (ML-EDA の Dataset.history_truths と同じ
+    # 決まり)
     op = spec.get("op")
-    kept = op == "filter_rows" and spec.get("compare") == "notna"
+    blank = op == "drop_missing" or (
+        op == "filter_rows" and spec.get("compare") == "notna"
+    )
     names: set[str] = set()
-    if op in ("filter_rows", "drop_duplicates") and not kept:
-        names = step_names(spec) & set(targets)
-    elif op == "drop_missing":
+    if blank:
         names = step_names(spec) & set(targets[1:])
+    elif op in ("filter_rows", "drop_duplicates"):
+        names = step_names(spec) & set(targets)
 
     return names
 
 
-def step_columns(spec: dict[str, Any], targets: list[str]) -> set[str]:
+def step_columns(
+    spec: dict[str, Any], targets: list[str], lagged: bool
+) -> set[str]:
     """
     レシピの手順が推論のときに読む列を返す関数
 
@@ -489,12 +491,19 @@ def step_columns(spec: dict[str, Any], targets: list[str]) -> set[str]:
         手順 (drop_columns 以外)
     targets: list[str]
         目的変数の列 (正解の列が複数なら全て. データセットの説明の順)
+    lagged: bool
+        後ろに過去の値の列を作る手順 (lag) があるか
 
     Returns
     ----------
     read: set[str]
         読む列 (目的変数は, 無いと推論できないか, 予測が変わるときだけ)
     """
+    # 重複を除く手順は, 後ろの lag が読む行を学習のときとそろえるときだけ
+    # かける. lag が無ければ, どの行も自分の値で予測する
+    op = spec.get("op")
+    if op == "drop_duplicates" and not lagged:
+        return set()
     changed = step_names(spec)
     by = spec.get("by") or []
     keys = {str(name) for name in ([by] if isinstance(by, str) else by)}
@@ -502,8 +511,7 @@ def step_columns(spec: dict[str, Any], targets: list[str]) -> set[str]:
         keys.add(spec["time"])
 
     # 過去の値の列は, 目的変数の値から作る. 重複を目的変数とほかの列で比べる
-    # 手順は, 目的変数が無いと違う行を重複とみなし, 前の行の予測を写す
-    op = spec.get("op")
+    # 手順は, 目的変数が無いと違う行を重複とみなし, 先の行の予測を写す
     if op == "lag" or (op == "drop_duplicates" and changed - set(targets)):
         read = changed | keys
     else:
@@ -548,21 +556,21 @@ def needed_columns(bundle: ml_inference.Bundle) -> Optional[list[str]]:
            for spec in steps):
         targets.append(str(dataset.recipe.get("target")))
 
-    # 削除した列は, 他の手順が読まなければ使わない. 目的変数の値で行を減らした
-    # 後にほかの行の値を使うと, 目的変数が無いときは減らせずに違う行の値を
+    # 削除した列は, 他の手順が読まなければ使わない. 目的変数の値で行を減らして
+    # から過去の値の列を作ると, 目的変数が無いときは減らせずに違う行の値を
     # 使うので, その目的変数も要る (休みの日を除いてから前の営業日の値を
     # 読む場合など)
     dropped: set[str] = set()
     read: set[str] = set()
     thinned: set[str] = set()
-    for spec in steps:
+    for place, spec in enumerate(steps):
         if spec.get("op") == "drop_columns":
             dropped |= step_names(spec)
             continue
-        read |= step_columns(spec, targets)
-        names = step_names(spec)
-        if spec.get("op") in ROW_STEPS and names:
-            read |= thinned - names
+        lagged = any(item.get("op") == "lag" for item in steps[place + 1:])
+        read |= step_columns(spec, targets, lagged)
+        if spec.get("op") == "lag":
+            read |= thinned
         thinned |= thinning_columns(spec, targets)
     needed = [
         str(name) for name in known
@@ -1297,7 +1305,8 @@ def chain_meta(
         problem_id, problem (名前), final, parts (段ごとの id, index,
         bundle_id, bundle (名前), outputs, inputs, horizon, experiment
         (元の実験の出力先からの場所), columns (モデルが使う入力の列),
-        trained (学習したときの目的変数, 読み方, 学習のデータ))
+        copied_rows (重複とみなして先の行の予測を入れた行の数. 無ければ
+        None), trained (学習したときの目的変数, 読み方, 学習のデータ))
     """
     # 段ごとの推論パッケージと何期先 (元の実験, 使った列, 学習のときの記録は, 後でパッケージを消しても
     # 何で推論したかが分かるように残す)
@@ -1317,6 +1326,7 @@ def chain_meta(
                 str(entry["id"]), str(entry.get("path") or ""), store
             ),
             "columns": needed_columns(bundle),
+            "copied_rows": result.get("copied_rows"),
             "trained": trained_of(
                 bundle.dataset.info if bundle.dataset is not None else None
             ),

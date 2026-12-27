@@ -15,23 +15,16 @@ import json
 import re
 import uuid
 from collections.abc import Callable, Iterator
-from dataclasses import asdict, dataclass, replace
+from dataclasses import asdict, dataclass
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Optional
 
 import ml_inference
 import ml_quest
-import numpy as np
 from ml_inference.evaluation import evaluation_rows, path_version
 from ml_inference.measure import POSITIVE_METRICS
-from ml_inference.predict import (
-    TABLE_KINDS,
-    features_of,
-    lead_step,
-    load_source,
-)
-from ml_inference.row_links import DEDUPLICATE
+from ml_inference.predict import TABLE_KINDS, lead_step, load_source
 from ml_inference.set_aside import ROW_ORDER_OPS
 from ml_quest.measurement import MEASUREMENT_VERSION, require_same
 from ml_quest.theme import EVALUATION_UNVERSIONED, has_evaluation_shape
@@ -52,6 +45,12 @@ from ml_provide.store import Store
 # 測った結果を置くディレクトリ (保存場所の中) と, 番号の形
 MEASUREMENTS_DIR = "measurements"
 ID_PATTERN = re.compile(r"[0-9a-f]{32}")
+
+# 行を除く手順と, 推論のときのかけ方のバージョン. 重複とみなした行にも先の行の
+# 予測を入れていた頃に測った結果を使い回さないように, これらの手順のあるモデル
+# だけ, 測ったものの記録に残して番号を変える
+DROPPING_STEPS = ("drop_duplicates", "drop_missing", "filter_rows")
+DROPPING_VERSION = 2
 
 # 測れる評価の測り方 (他の測り方の名前は ml_quest の MEASURE_METHOD_NAMES)
 MEASURED_METHOD = "fixed"
@@ -156,10 +155,6 @@ ASIDE_CURRENT = (
 ASIDE_MODEL = (
     "このモデルは前後の行の値も使って予測しますが、取り分けた評価の行には前後の"
     "行が揃っていないので、正しく測れません。"
-)
-ASIDE_COPIES = (
-    "このモデルは重複とみなした行を除いて学習していますが、取り分けた評価の行には"
-    "その重複が残っているので、正しく測れません。"
 )
 MISSING_COLUMNS = (
     "モデルが予測に使う列 ({names}) が評価のデータに無いので、測れません。学習に"
@@ -867,7 +862,7 @@ def naming_columns(bundle: ml_inference.Bundle) -> Iterator[None]:
         raise ValueError(MISSING_COLUMNS.format(names=names)) from error
 
 
-def check_set_aside(bundle: ml_inference.Bundle, basis: Basis) -> None:
+def check_set_aside(bundle: ml_inference.Bundle) -> None:
     """
     問題のデータから取り分けた行で, 推論パッケージを正しく測れるかを確かめる
     関数
@@ -878,8 +873,6 @@ def check_set_aside(bundle: ml_inference.Bundle, basis: Basis) -> None:
     ----------
     bundle: ml_inference.Bundle
         推論パッケージ
-    basis: Basis
-        測り方の設定
 
     Returns
     ----------
@@ -888,29 +881,12 @@ def check_set_aside(bundle: ml_inference.Bundle, basis: Basis) -> None:
     Raises
     ----------
     ValueError
-        前後の行の値を使うモデルの場合と, 重複とみなされて別の行の値で予測
-        される行がある場合
+        前後の行の値を使うモデルの場合
     """
-    steps = recipe_steps(bundle)
-    if any(step["op"] in ROW_ORDER_OPS for step in steps):
+    # (重複を除く手順は, 過去の値の列を作るモデルでなければ推論ではかけない
+    # ので, 取り分けた行に重複があっても自分の値で予測する)
+    if any(step["op"] in ROW_ORDER_OPS for step in recipe_steps(bundle)):
         raise ValueError(ASIDE_MODEL)
-    # 文や画像のモデルは, 表の列にかける手順の結果を予測に使わない
-    alone = [step for step in steps if step["op"] != DEDUPLICATE]
-    if len(alone) == len(steps) or all(
-        item["source"] != "features" for item in bundle.input_plan().values()
-    ):
-        return
-
-    # 重複とみなされた 2 行目からは, 最初の行の値で予測される. 重複を除かない
-    # 前処理をかけた値と比べるので, 全ての列が同じ行どうしなら断らない
-    data = ml_inference.read_source(bundle, basis.source, basis.options)
-    own = replace(bundle, dataset=replace(
-        bundle.dataset, recipe={**bundle.dataset.recipe, "steps": alone}
-    ))
-    with naming_columns(bundle):
-        used, plain = (features_of(item, data)[0] for item in (bundle, own))
-    if not np.array_equal(used, plain, equal_nan=True):
-        raise ValueError(ASIDE_COPIES)
 
 
 def measure_model(
@@ -947,10 +923,12 @@ def measure_model(
     """
     # (同じ評価を取り分けた行でないとして測った結果も, 使い回さずに断る)
     if set_aside:
-        check_set_aside(bundle, basis)
+        check_set_aside(bundle)
     identity = {
         "kind": "bundle", "bundle_id": entry["id"], "bundle_mark": mark
     }
+    if any(step["op"] in DROPPING_STEPS for step in recipe_steps(bundle)):
+        identity["dropping_version"] = DROPPING_VERSION
 
     def make() -> dict[str, Any]:
         # (目的変数が複数あって 1 つを選んでいなければ, 全てで測る)

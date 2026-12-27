@@ -1498,6 +1498,11 @@ export interface Result {
   /** 推論に使わなかった入力の列 (表と時系列の列の出力. 求められない結果は null か無し) */
   unused_columns?: string[] | null
   /**
+   * 重複とみなして, 先の行の予測を入れた行の数 (重複を除いてから過去の値の列を作ったモデルだけ.
+   * 1 行も無い結果と, 数える前に保存した結果は null か無し. 段をつないだ結果は最後の段の数)
+   */
+  copied_rows?: number | null
+  /**
    * 予測の表の列のうち, ユーザーが入れたデータの列 (見出しと値を日本語にしない. 前に保存した結果は
    * 無い)
    */
@@ -2103,6 +2108,8 @@ export interface ResultChain {
     experiment?: string | null
     /** 段のモデルが使う入力の列 (分からなければ null. 無い前の結果もある) */
     columns?: string[] | null
+    /** 重複とみなして, 先の行の予測を入れた行の数 (1 行も無ければ null. 無い前の結果もある) */
+    copied_rows?: number | null
     /** 段の推論パッケージを学習したときの目的変数, 読み方, 学習のデータ (無い前の結果もある) */
     trained?: TrainedRecord | null
     /** 目的変数とその作り方の説明 (比べの応答だけ. 分からなければ null) */

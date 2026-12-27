@@ -25,6 +25,19 @@ export function partTitleOf(parts: Pick<ChainPart, 'index' | 'id'>[], name: stri
 }
 
 /**
+ * 重複とみなして先の行の予測を入れた行の数. 段をつないだ結果は, 前の段の予測も最終の答えに関わる
+ * ので, 入れた段ごとに段の呼び方と一緒に返す
+ */
+export function copiedRows(
+  result: Pick<Result, 'chain' | 'copied_rows'>,
+): { part: string | null; rows: number }[] {
+  const counts = result.chain
+    ? result.chain.parts.map((part) => ({ part: partTitle(part), rows: part.copied_rows ?? 0 }))
+    : [{ part: null, rows: result.copied_rows ?? 0 }]
+  return counts.filter(({ rows }) => rows > 0)
+}
+
+/**
  * 段が前の段から受け取る列の文 (前の段ごとにまとめる. 1 段目はユーザーのファイルだけ).
  * 前の段は parts があれば「1 段目「天気」」の形で呼ぶ
  */

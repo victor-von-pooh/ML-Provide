@@ -3887,6 +3887,7 @@ def result_view(
         "pretrained_warnings": meta.get("pretrained_warnings") or [],
         "licenses": meta.get("licenses") or [],
         "unused_columns": meta.get("unused_columns"),
+        "copied_rows": meta.get("copied_rows"),
         "input_columns": meta.get("input_columns"),
         "unused_checked": bool(meta.get("unused_checked")),
         "horizon": meta.get("horizon"),

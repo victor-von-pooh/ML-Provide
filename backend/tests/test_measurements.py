@@ -798,6 +798,50 @@ def test_reuses_same_measurement(
     assert heavy["metrics"][0]["value"] > 15
 
 
+@pytest.mark.parametrize(("step", "reused"), [
+    ({"op": "drop_duplicates", "columns": ["member"]}, False),
+    ({"op": "drop_missing", "columns": ["y"]}, False),
+    ({"op": "filter_rows", "column": "y", "compare": "notna"}, False),
+    ({"op": "standardize", "columns": ["y"]}, True),
+])
+def test_old_dropping_result_is_not_reused(
+    client: TestClient, tmp_path: Path,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch, step: dict[str, Any], reused: bool
+) -> None:
+    """
+    重複とみなした行に先の行の予測を入れていた頃に測った結果を, 行を除く手順の
+    あるモデルでは使い回さず, ほかのモデルでは使い回すことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+    monkeypatch: pytest.MonkeyPatch
+        その頃の番号の決め方への置き換え
+    step: dict[str, Any]
+        モデルの前処理の手順
+    reused: bool
+        前の結果を使い回すか
+
+    Returns
+    ----------
+    None
+    """
+    csv = tmp_path / "rows.csv"
+    amount_rows().to_csv(csv, index=False)
+    drop = {"op": "drop_columns", "columns": ["day", "member", "guess"]}
+    bundle = add_amount(client, tmp_path, recipe={"steps": [step, drop]})
+    with monkeypatch.context() as patch:
+        patch.setattr(measure_module, "DROPPING_STEPS", ())
+        old = post(client, bundle, evaluation_of(csv))["measurement"]
+    new = post(client, bundle, evaluation_of(csv))["measurement"]
+    assert (new["id"] == old["id"]) == reused
+    # 測り直した結果は, 次から使い回す
+    assert post(client, bundle, evaluation_of(csv))["measurement"] == new
+
+
 def test_broken_file_is_measured_again(
     client: TestClient, tmp_path: Path  # noqa: F811
 ) -> None:
