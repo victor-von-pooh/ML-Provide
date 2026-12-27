@@ -568,19 +568,20 @@ def measure(
                 )
             )
 
-        # 比べる推論パッケージ (陽性のクラスは, 同じものでないと比べられない)
+        # 比べる推論パッケージ (陽性のクラスと, 当たりと答える行の決め方は,
+        # 同じものでないと比べられない)
         if other_entry is not None:
             other_path = str(other_entry["path"])
 
             def measure_other(asked: dict[str, Any]) -> Found:
                 rival, other_made = steady_bundle(other_path)
                 place = Path(asked["data"]["source"]).expanduser().resolve()
-                same = basis_of(
+                same = replace(basis_of(
                     asked, place,
                     mark if place == source else data_mark(rival, place),
                     other_entry, rival, body.target, basis.positive,
                     body.id_column, body.group_column
-                )
+                ), decision=basis.decision)
 
                 return measure_model(store, other_entry, rival, other_made,
                                      same, body.set_aside)

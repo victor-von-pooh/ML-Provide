@@ -43,6 +43,13 @@ from ml_provide.cache import (
     weights_of,
 )
 from ml_provide.class_words import label_text, positive_class, written_names
+from ml_provide.decided import (
+    DECIDED_METRICS,
+    decision_rule,
+    measure_decided,
+    rule_limits,
+    rule_note,
+)
 from ml_provide.periods import (
     PERIOD_METHOD,
     RECUT,
@@ -107,7 +114,7 @@ ABSENT_FORMS = (
 # 比べられるのが同じ設定で測った結果だけの, 測り方の設定と画面の名前
 SAME_SETTINGS = {
     "targets": "正解の列", "positive": "陽性のクラス",
-    "id_column": "件を見分ける列",
+    "id_column": "件を見分ける列", "decision": "当たりと答える行の決め方",
 }
 
 # 測れない理由と, 結果に添える文 (画面の文)
@@ -291,6 +298,9 @@ class Basis:
         件を見分ける列 (None ならデータの中の位置)
     group_column: Optional[str]
         まとまりの列 (無ければ None)
+    decision: Optional[dict[str, Any]] = None
+        当たりと答える行を決める損得 (decided.decision_rule の値. 無ければ
+        確率の一番高い種類を答えとみなす)
     """
     evaluation: dict[str, Any]
     source: Path
@@ -299,6 +309,7 @@ class Basis:
     positive: Optional[str]
     id_column: Optional[str]
     group_column: Optional[str]
+    decision: Optional[dict[str, Any]] = None
 
     @property
     def options(self) -> Optional[dict[str, Any]]:
@@ -352,13 +363,16 @@ class Basis:
         ----------
         reading: dict[str, Any]
             targets, positive, id_column, group_column と, 数え方のバージョン
-            (counting)
+            (counting). 損得で答えを決めたときだけ, その決め方 (decision)
         """
-        reading = {
+        reading: dict[str, Any] = {
             "targets": list(self.targets), "positive": self.positive,
             "id_column": self.id_column, "group_column": self.group_column,
             "counting": COUNTING_VERSION,
         }
+        # (いつも入れると, 決め方の無い課題の前の結果まで測り直しになる)
+        if self.decision is not None:
+            reading["decision"] = self.decision
 
         return reading
 
@@ -558,7 +572,11 @@ def basis_of(
         期間で測る評価なのに, 先の期を予測する推論パッケージでない場合
     """
     problem = linked_problem(entry)
-    needs = bool(set(metrics_of(evaluation)) & set(POSITIVE_METRICS))
+    names = set(metrics_of(evaluation))
+    needs = bool(names & set(POSITIVE_METRICS))
+    decision = decision_rule(
+        bundle, problem, positive_of(bundle, problem)
+    ) if names & set(DECIDED_METRICS) else None
     if needs and positive is None:
         positive = positive_of(bundle, problem)
     targets = tuple(bundle.targets)
@@ -574,6 +592,7 @@ def basis_of(
         # (使わない設定を残すと, 同じ測り方が別の結果になる)
         positive=positive if needs else None,
         id_column=id_column, group_column=group_column or None,
+        decision=decision,
     )
 
     return basis
@@ -1083,16 +1102,25 @@ def measure_model(
                     [bundle], basis.source, basis.options
                 )
             # (目的変数が複数あって 1 つを選んでいなければ, 全てで測る)
-            counted = ml_inference.measure_bundle(
-                bundle, basis.source, metrics_of(basis.evaluation),
-                target=basis.targets[0] if len(basis.targets) == 1 else None,
-                period=period, **basis.arguments()
-            )
+            target = basis.targets[0] if len(basis.targets) == 1 else None
+            names = metrics_of(basis.evaluation)
+            if basis.decision is None:
+                counted = ml_inference.measure_bundle(
+                    bundle, basis.source, names, target=target,
+                    period=period, **basis.arguments()
+                )
+            else:
+                counted = measure_decided(
+                    bundle, basis.source, names, basis.decision, target,
+                    **basis.arguments()
+                )
         if bundle_mark(Path(entry["path"]), weights_of(bundle)) != mark:
             raise ValueError(REBUILT)
         subject = {**identity, "name": entry.get("name")}
         if period is not None:
             subject["period"] = period_record(period)
+        if basis.decision is not None:
+            subject["limits"] = rule_limits(basis.decision)
         content = content_of(
             basis, subject, counted, counted["learned_checked"]
         )
@@ -1923,7 +1951,11 @@ def notes_of(content: dict[str, Any], set_aside: bool) -> list[str]:
         る
     """
     subject = content["subject"]
-    notes = []
+    decision = (subject.get("reading") or {}).get("decision")
+    # (今のやり方と簡単なやり方の答えは, 損得で決めていない)
+    notes = [rule_note(decision)] if (
+        decision is not None and subject.get("kind") == "bundle"
+    ) else []
     if subject.get("split_target"):
         reading = subject["reading"]
         name, positive = "、".join(reading["targets"]), reading["positive"]
