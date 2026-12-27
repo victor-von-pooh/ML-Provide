@@ -19,6 +19,7 @@ import json
 import random
 import shutil
 import uuid
+from collections.abc import Sequence
 from dataclasses import asdict, dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -62,6 +63,10 @@ NOT_MADE = (
     "{count} 組を数えて分からなかったので、組を足そうとしましたが、作れません"
     "でした。"
 )
+
+# 推論パッケージの中身が, 見比べを始めたときと比べて今どうか (同じ, 作り直されて
+# 違う, 登録が消えているか読めない)
+SAME, CHANGED, MISSING = "same", "changed", "missing"
 
 UNREADABLE = "見比べの記録 {name} を読めません。消してから、始め直してください。"
 
@@ -494,7 +499,7 @@ def result_of(comparison: Comparison) -> dict[str, Any]:
 
 
 def comparison_view(
-    comparison: Comparison, making: Optional[int]
+    comparison: Comparison, making: Optional[int], bundles: Sequence[str]
 ) -> dict[str, Any]:
     """
     見比べの記録を, 返す形にする関数
@@ -505,12 +510,16 @@ def comparison_view(
         記録
     making: Optional[int]
         出力を作っている途中なら, 作り終えた組の数 (作っていなければ None)
+    bundles: Sequence[str]
+        モデルごとの, 推論パッケージの今の様子 (SAME, CHANGED, MISSING のどれか)
 
     Returns
     ----------
     view: dict[str, Any]
         - id, kind, created_at
-        - models: 見比べる 2 つの bundle, name, added_at. 並びは左右と関係ない
+        - models: 見比べる 2 つの bundle, name, added_at と, bundle_now (推論
+          パッケージの中身が, 始めたときと同じか. bundles の値). 並びは左右と
+          関係ない
         - state: making (出力を作っている), stopped (作れなかった), answering
           (答えられる), counted (数え終えた)
         - made: 出力を作り終えた組の数
@@ -538,7 +547,8 @@ def comparison_view(
         "created_at": comparison.created_at,
         "models": [
             {"bundle": model.bundle, "name": model.name,
-             "added_at": model.added_at} for model in comparison.models
+             "added_at": model.added_at, "bundle_now": now}
+            for model, now in zip(comparison.models, bundles, strict=True)
         ],
         "state": state,
         "made": making if state == "making" else comparison.made,

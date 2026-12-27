@@ -59,8 +59,8 @@ describe('sideBySideStatus', () => {
       kind: 'image',
       created_at: '',
       models: [
-        { bundle: 'a', name: '前', added_at: null },
-        { bundle: 'b', name: '後', added_at: null },
+        { bundle: 'a', name: '前', added_at: null, bundle_now: 'same' },
+        { bundle: 'b', name: '後', added_at: null, bundle_now: 'same' },
       ],
       state: 'answering',
       made: 2,

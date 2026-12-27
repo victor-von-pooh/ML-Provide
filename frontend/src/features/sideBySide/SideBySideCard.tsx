@@ -6,7 +6,7 @@ import { useApi } from '../../api/client'
 import type { Bundle } from '../../api/types'
 import { Button, Card, ErrorBox } from '../../components/common'
 import { formatTime } from '../../lib/format'
-import { canSeeSideBySide, modelNames, sideBySideStatus } from '../../lib/sideBySide'
+import { canSeeSideBySide, isRebuilt, modelNames, sideBySideStatus } from '../../lib/sideBySide'
 
 /** もう 1 つの推論パッケージを選んで見比べを始める欄と, 前の見比べの一覧 */
 export function SideBySideCard({ bundle }: { bundle: Bundle }) {
@@ -90,6 +90,7 @@ export function SideBySideCard({ bundle }: { bundle: Bundle }) {
                   <span className="text-ink-3">
                     {' '}
                     ({formatTime(view.created_at)}): {sideBySideStatus(view)}
+                    {isRebuilt(view) && ' (作り直す前のモデル)'}
                   </span>
                 </li>
               )

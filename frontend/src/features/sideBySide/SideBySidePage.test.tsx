@@ -2,13 +2,19 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 
-import type { Bundle, SideBySide, SideBySideResult, SideChoice } from '../../api/types'
+import type {
+  Bundle,
+  SideBySide,
+  SideBySideModel,
+  SideBySideResult,
+  SideChoice,
+} from '../../api/types'
 import { SideBySideCard } from './SideBySideCard'
 import { SideBySidePage } from './SideBySidePage'
 
-const MODELS = [
-  { bundle: 'a', name: '前のモデル', added_at: null },
-  { bundle: 'b', name: '新しいモデル', added_at: null },
+const MODELS: SideBySideModel[] = [
+  { bundle: 'a', name: '前のモデル', added_at: null, bundle_now: 'same' },
+  { bundle: 'b', name: '新しいモデル', added_at: null, bundle_now: 'same' },
 ]
 
 /** 3 組の, まだ答えていない見比べ */
@@ -250,6 +256,30 @@ describe('見比べの画面', () => {
     expect(screen.getByText('組を足そうとしましたが、作れませんでした。')).toBeInTheDocument()
     fireEvent.click(button('あと 3 組見る'))
     expect(await screen.findByRole('heading', { name: /^4 組目/ })).toBeInTheDocument()
+  })
+
+  it('見比べた後に作り直されていれば知らせ、組は足させず、今のモデルで始められる', async () => {
+    const [first, second] = FRESH.models
+    server.view = {
+      ...FRESH,
+      state: 'counted',
+      counted: 3,
+      result: UNSURE,
+      models: [first!, { ...second!, bundle_now: 'changed' }],
+    }
+    renderAt('/side-by-side/c1')
+    const card = await screen.findByRole('region', { name: '見比べた後に作り直されています' })
+    expect(card).toHaveTextContent('「新しいモデル」の推論パッケージが作り直されています。')
+    expect(screen.getByRole('region', { name: '見比べた結果' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'あと 3 組見る' })).not.toBeInTheDocument()
+    calls.startSideBySide.mockImplementationOnce(() => {
+      server.view = { ...FRESH, id: 'c2' }
+      return Promise.resolve(server.view)
+    })
+    fireEvent.click(button('今のモデルで見比べる'))
+    expect(await screen.findByRole('heading', { name: /^1 組目/ })).toBeInTheDocument()
+    expect(calls.startSideBySide).toHaveBeenCalledWith(['a', 'b'])
+    expect(screen.queryByText('見比べた後に作り直されています')).not.toBeInTheDocument()
   })
 
   it('明るさを見込みで合わせたことを、答えている間も出す', async () => {

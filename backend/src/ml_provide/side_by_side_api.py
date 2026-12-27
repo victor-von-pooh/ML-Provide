@@ -28,9 +28,16 @@ from ml_provide.api import (
     user_code_error,
     user_error,
 )
-from ml_provide.measure import steady_bundle, write_measurement
+from ml_provide.measure import (
+    current_mark,
+    steady_bundle,
+    write_measurement,
+)
 from ml_provide.side_by_side import (
+    CHANGED,
+    MISSING,
     ROUND_PAIRS,
+    SAME,
     SIDES,
     Comparison,
     Count,
@@ -56,7 +63,7 @@ router = APIRouter()
 RECORD_LOCK = threading.RLock()
 
 # 断る理由 (画面の文)
-MISSING = "見比べの記録 {name} が見つかりません。"
+NO_RECORD = "見比べの記録 {name} が見つかりません。"
 SAME_BUNDLE = (
     "見比べる 2 つに、同じ推論パッケージを選んでいます。違う 2 つを選んで"
     "ください。"
@@ -136,6 +143,34 @@ class Making:
 MAKING: dict[Path, Making] = {}
 
 
+def bundle_now(store: Store, model: Model) -> str:
+    """
+    推論パッケージの中身が, 見比べを始めたときと比べて今どうかを返す関数
+
+    Parameters
+    ----------
+    store: Store
+        保存場所
+    model: Model
+        記録したモデル
+
+    Returns
+    ----------
+    now: str
+        SAME, CHANGED, MISSING のどれか. 読めない推論パッケージが 1 つあるだけで
+        一覧を返せなくならないように, エラーにはしない
+    """
+    entry = store.find(model.bundle)
+    if entry is None:
+        return MISSING
+    try:
+        mark = current_mark(str(entry["path"]))
+    except (OSError, *USER_ERRORS):
+        return MISSING
+
+    return SAME if mark == model.mark else CHANGED
+
+
 def viewed(store: Store, comparison: Comparison) -> dict[str, Any]:
     """
     見比べの記録に, 出力を作っている途中かを足して返す形にする関数
@@ -156,8 +191,11 @@ def viewed(store: Store, comparison: Comparison) -> dict[str, Any]:
     """
     job = MAKING.get(comparison_place(store, comparison.id))
     # (組を足している途中なら, まだ書き込んでいない, 足した後の記録を見せる)
-    view = comparison_view(comparison, None) if job is None else (
-        comparison_view(job.comparison, job.done)
+    shown, making = (comparison, None) if job is None else (
+        job.comparison, job.done
+    )
+    view = comparison_view(
+        shown, making, [bundle_now(store, model) for model in shown.models]
     )
 
     return view
@@ -189,7 +227,7 @@ def find_comparison(store: Store, name: str) -> Comparison:
     except ValueError as error:
         raise user_error(error) from error
     if comparison is None:
-        raise HTTPException(404, MISSING.format(name=name))
+        raise HTTPException(404, NO_RECORD.format(name=name))
 
     return comparison
 

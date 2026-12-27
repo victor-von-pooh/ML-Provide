@@ -5,7 +5,7 @@ import { useApi } from '../../api/client'
 import type { SideBySide } from '../../api/types'
 import { Button, Card, ErrorBox, MoreMenu, PageHeader } from '../../components/common'
 import { Crumbs, PageStatus } from '../../components/ui'
-import { modelNames } from '../../lib/sideBySide'
+import { isRebuilt, modelNames } from '../../lib/sideBySide'
 import { AnswerCard } from './AnswerCard'
 import { ComparedCard } from './ComparedCard'
 
@@ -48,6 +48,18 @@ function MakingCard({ view }: { view: SideBySide }) {
   )
 }
 
+/** 同じ 2 つの見比べを始める (中身が同じなら前の続き, 作り直されていれば新しい記録が返る) */
+function useStart(view: SideBySide, onSuccess: (view: SideBySide) => void) {
+  const api = useApi()
+  return useMutation({
+    mutationFn: () => {
+      const [first, second] = view.models.map((model) => model.bundle)
+      return api.startSideBySide([first ?? '', second ?? ''])
+    },
+    onSuccess,
+  })
+}
+
 /** 出力を作れずに止まったときの欄 */
 function StoppedCard({
   view,
@@ -56,14 +68,7 @@ function StoppedCard({
   view: SideBySide
   onChange: (view: SideBySide) => void
 }) {
-  const api = useApi()
-  const again = useMutation({
-    mutationFn: () => {
-      const [first, second] = view.models.map((model) => model.bundle)
-      return api.startSideBySide([first ?? '', second ?? ''])
-    },
-    onSuccess: onChange,
-  })
+  const again = useStart(view, onChange)
   return (
     <Card title="見比べるものを作れていません">
       {view.error ? (
@@ -90,6 +95,41 @@ function StoppedCard({
   )
 }
 
+/** 見比べた後に作り直された推論パッケージがあることの知らせ (今のモデルで始め直せる) */
+function ChangedCard({
+  view,
+  onChange,
+}: {
+  view: SideBySide
+  onChange: (view: SideBySide) => void
+}) {
+  const start = useStart(view, onChange)
+  const names = modelNames(view.models)
+  const changed = names.filter((_, index) => view.models[index]?.bundle_now === 'changed')
+  if (changed.length === 0) return null
+  return (
+    <Card title={`${view.result ? '見比べた' : '見比べを始めた'}後に作り直されています`}>
+      <p className="text-sm text-ink-2">
+        {changed.map((name) => `「${name}」`).join('と')}
+        の推論パッケージが作り直されています。この見比べは、作り直す前のモデルのものです。
+      </p>
+      <Button
+        variant="primary"
+        className="mt-4"
+        disabled={start.isPending}
+        onClick={() => start.mutate()}
+      >
+        今のモデルで見比べる
+      </Button>
+      {start.error && (
+        <div className="mt-3">
+          <ErrorBox error={start.error} />
+        </div>
+      )}
+    </Card>
+  )
+}
+
 /** 2 つのモデルが作ったものを見比べて, どちらが良いかに答える画面 */
 export function SideBySidePage() {
   const api = useApi()
@@ -102,7 +142,11 @@ export function SideBySidePage() {
     queryFn: () => api.sideBySide(id),
     refetchInterval: (query) => (query.state.data?.state === 'making' ? POLL_MILLISECONDS : false),
   })
-  const change = (view: SideBySide) => client.setQueryData(key, view)
+  const change = (view: SideBySide) => {
+    client.setQueryData(['side-by-side', view.id], view)
+    // (作り直した推論パッケージで始めると, 新しい記録になる)
+    if (view.id !== id) navigate(`/side-by-side/${view.id}`)
+  }
   const remove = useMutation({
     mutationFn: () => api.deleteSideBySide(id),
     onSuccess: () => {
@@ -143,8 +187,11 @@ export function SideBySidePage() {
       />
       <div className="flex min-w-0 flex-col gap-4">
         {(remove.error ?? error) && <ErrorBox error={remove.error ?? error} />}
+        <ChangedCard key={`changed-${id}`} view={data} onChange={change} />
         {data.state === 'making' && <MakingCard view={data} />}
-        {data.state === 'stopped' && <StoppedCard view={data} onChange={change} />}
+        {data.state === 'stopped' && !isRebuilt(data) && (
+          <StoppedCard view={data} onChange={change} />
+        )}
         {data.state === 'answering' && (
           <AnswerCard key={data.created_at} view={data} onChange={change} />
         )}
