@@ -9,9 +9,10 @@ export const ARRAY_FORMS = ['mask', 'point_cloud', 'vector', 'image']
  * 効果の見積もりと価格の最適化の実験から作る推論パッケージだけの形. 時間の区間 (segments) はクラスと
  * モデルの出力の 1 刻みの秒が要り, 学習のスクリプトが作る推論パッケージを登録して使う. 音声 (audio) は
  * 学習の正解を入力にそろえた正解の音声にする学習のスクリプト (雑音の除去の部品) が作る推論パッケージを
- * 登録して使う
+ * 登録して使う. 数値の配列 (array) は, 標準化して学習したモデルで単位の戻し方を選ばないと, 標準化した
+ * ままの値が何も言わずに出るので, 学習のスクリプトが作る推論パッケージを登録して使う
  */
-export const TRAINED_ONLY_FORMS = ['table', 'effect', 'segments', 'audio']
+export const TRAINED_ONLY_FORMS = ['table', 'effect', 'segments', 'audio', 'array']
 
 /** モデルの入力の出どころの名前 (ML-Inference の inputs の source) */
 export const SOURCE_LABELS: Record<string, string> = {

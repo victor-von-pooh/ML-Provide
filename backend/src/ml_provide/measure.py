@@ -46,11 +46,11 @@ from ml_provide.store import Store
 MEASUREMENTS_DIR = "measurements"
 ID_PATTERN = re.compile(r"[0-9a-f]{32}")
 
-# 行を除く手順と, 推論のときのかけ方のバージョン. 重複とみなした行にも先の行の
-# 予測を入れていた頃に測った結果を使い回さないように, これらの手順のあるモデル
-# だけ, 測ったものの記録に残して番号を変える
-DROPPING_STEPS = ("drop_duplicates", "drop_missing", "filter_rows")
-DROPPING_VERSION = 2
+# 予測と数え方のバージョン. ML-EDA か ML-Inference の直しで, 同じモデルを同じ
+# データで測った値が変わるときに上げ, 直す前に測った結果を使い回さない (2 で
+# 直ったのは, 重複とみなした行の予測, 番号の列の読み方, 番号に変えた後に型を
+# 変えたクラスの数え方)
+COUNTING_VERSION = 2
 
 # 測れる評価の測り方 (他の測り方の名前は ml_quest の MEASURE_METHOD_NAMES)
 MEASURED_METHOD = "fixed"
@@ -600,8 +600,9 @@ def measurement_key(basis: Basis, identity: dict[str, Any]) -> str:
         番号 (32 桁の 16 進)
     """
     content = [
-        MEASUREMENT_VERSION, ml_quest.evaluation_version(basis.evaluation),
-        basis.mark, basis.reading(), identity,
+        MEASUREMENT_VERSION, COUNTING_VERSION,
+        ml_quest.evaluation_version(basis.evaluation), basis.mark,
+        basis.reading(), identity,
     ]
     text = json.dumps(content, ensure_ascii=False, sort_keys=True)
     measurement_id = hashlib.sha256(text.encode("utf-8")).hexdigest()[:32]
@@ -943,8 +944,6 @@ def measure_model(
     identity = {
         "kind": "bundle", "bundle_id": entry["id"], "bundle_mark": mark
     }
-    if any(step["op"] in DROPPING_STEPS for step in recipe_steps(bundle)):
-        identity["dropping_version"] = DROPPING_VERSION
 
     def make() -> dict[str, Any]:
         # (目的変数が複数あって 1 つを選んでいなければ, 全てで測る)
