@@ -21,6 +21,7 @@ import {
   partTitleOf,
   partValue,
   receivedNote,
+  skippedNote,
   timeNote,
 } from '../../lib/chain'
 import { AheadCheck } from '../results/AheadCheck'
@@ -110,6 +111,8 @@ export function ChainCard({ result, chain }: { result: Result; chain: ResultChai
   // 日付の文は, 日付のある行があるときだけ
   const time = answers.some((answer) => answer.time) ? timeNote(chain, result.ahead?.freq) : null
   const received = receivedNote(chain)
+  // 予測できた行が 1 行も無いときは, 答えの所でもう伝えている
+  const skipped = latest ? skippedNote(result) : null
   // 振り分ける型の分類は, 予測のクラスの代わりに行動が必要な確率を出す (確率が 0.5 より
   // 低くても行動するので, クラスを並べると答えと食い違って読めるため)
   const words = aheadWords(result)
@@ -154,6 +157,7 @@ export function ChainCard({ result, chain }: { result: Result; chain: ResultChai
           : `答えは ${partTitleOf(chain.parts, chain.final)}の出力から出しました。`}
         {time}
       </p>
+      {skipped && <p className="mt-2 text-sm">{skipped}</p>}
       {received && (
         <p className="mt-2 text-sm text-warning-text" role="note">
           {received}

@@ -43,12 +43,18 @@ from ml_provide.bundle_kinds import column_bundle, readable_bundle
 from ml_provide.cache import open_bundle, remember_warnings
 from ml_provide.class_words import (
     answered,
-    linked_values,
     spoken,
     worded,
 )
 from ml_provide.experiments import origin_ids
 from ml_provide.licenses import bundle_licenses
+from ml_provide.link_values import (
+    Link,
+    LinkError,
+    Passed,
+    linked_values,
+    uses_past,
+)
 from ml_provide.part_names import part_title
 from ml_provide.problem_files import READ_ERRORS, SHAPE_ERRORS, problem_info
 from ml_provide.progress import (
@@ -741,8 +747,9 @@ def check_links(
 def part_input(
     frame: pd.DataFrame, link: dict[str, Any],
     done: dict[str, tuple[ml_inference.Bundle, pd.DataFrame]],
+    given: dict[str, tuple[ml_inference.Bundle, pd.DataFrame]],
     after: ml_inference.Bundle
-) -> pd.DataFrame:
+) -> tuple[pd.DataFrame, pd.DataFrame, list[Optional[str]]]:
     """
     段に渡す表を作る関数 (つなぎの列を前の段の予測で置き換える)
 
@@ -753,26 +760,62 @@ def part_input(
     link: dict[str, Any]
         段のつなぎ (chain_of の parts の 1 つ)
     done: dict[str, tuple[ml_inference.Bundle, pd.DataFrame]]
-        推論した段の名前から, 推論パッケージと予測の表
+        推論した段の名前から, 推論パッケージと, 結果に出す予測の表
+    given: dict[str, tuple[ml_inference.Bundle, pd.DataFrame]]
+        done と同じ段の, 後ろの段に渡す予測の表 (予測しないことにした行にも
+        答えがある)
     after: ml_inference.Bundle
         この段の推論パッケージ
 
     Returns
     ----------
-    table: pd.DataFrame
-        段に渡す表 (行の並びはユーザーのファイルと同じ)
+    found: tuple[pd.DataFrame, pd.DataFrame, list[Optional[str]]]
+        段に渡す表 (行の並びはユーザーのファイルと同じ) と, つなぎの列ごとの前の
+        段の答え (結果の表に出すもの) と, 行ごとの, この段で予測しない理由
+        (予測する行は None)
+
+    Raises
+    ----------
+    HTTPException
+        前の段の予測を, この段が学習した書き方と型にできない場合は 400
     """
     # ユーザーの列のうち, つなぎの列だけを前の段の予測に (行は同じ位置)
     table = frame.copy().reset_index(drop=True)
+    linked: dict[str, Passed] = {}
+    # (done は段の順に推論した段なので, この段はその次)
+    order = list(done)
     for item in link["inputs"]:
-        bundle, predicted = done[item["part"]]
-        column = output_column(bundle, item["output"])
-        # (前の段が分類なら, この段が学習した書き方の文字のクラス)
-        table[item["column"]] = linked_values(
-            bundle, after, predicted[str(column)], str(item["column"])
-        ).to_numpy()
+        bundle, predicted = given[item["part"]]
+        column = str(output_column(bundle, item["output"]))
+        answers = predicted[column]
+        try:
+            values = linked_values(
+                bundle, after, answers, Link(
+                    part_title(order.index(item["part"]), item["part"]),
+                    part_title(len(order), link["id"]),
+                    str(item["output"]), str(item["column"])
+                ), answers.notna() & done[item["part"]][1][column].isna()
+            )
+        except LinkError as error:
+            raise HTTPException(400, str(error)) from error
+        table[item["column"]] = values.values.to_numpy()
+        linked[str(item["column"])] = values
 
-    return table
+    # (過去の値に入る行は, つなぎの列を全て埋めた表で調べる)
+    unseen: list[Optional[str]] = [None] * len(table)
+    for passed in linked.values():
+        unseen = [one or other for one, other in zip(
+            unseen, passed.reasons, strict=True
+        )]
+    for name, passed in linked.items():
+        past = uses_past(after, table, name, passed)
+        unseen = [one or other
+                  for one, other in zip(unseen, past, strict=True)]
+    shown = pd.DataFrame({
+        name: passed.answers.to_numpy() for name, passed in linked.items()
+    })
+
+    return table, shown, unseen
 
 
 def skipped_before(
@@ -823,14 +866,14 @@ def mark_skipped(
     frame: pd.DataFrame, reasons: list[Optional[str]], given: list[str]
 ) -> pd.DataFrame:
     """
-    前の段で予測できなかった行を, 予測しなかった行にして理由を書く関数
+    前の段の予測を渡せない行を, 予測しなかった行にして理由を書く関数
 
     Parameters
     ----------
     frame: pd.DataFrame
         段の予測の表
     reasons: list[Optional[str]]
-        行ごとの, 前の段で予測できなかった理由 (予測できた行は None)
+        行ごとの, 予測しない理由 (予測する行は None)
     given: list[str]
         段に渡した表の列 (これ以外の列は推論が足した列)
 
@@ -840,7 +883,7 @@ def mark_skipped(
         書き換えた表
     """
     # 推論が足した列 (予測, 確信度, クラスごとの確率, 判断など) は空に,
-    # 理由は前の段の理由に (予測の時点 target_time は残す)
+    # 理由は渡した理由に (予測の時点 target_time は残す)
     marked = frame.copy()
     rows = np.array([reason is not None for reason in reasons])
     if not rows.any():
@@ -1015,14 +1058,20 @@ def predict_chain(
             400, f"最後の段の結論の決め方を読めません: {inner(error)}。"
         ) from error
 
-    # 1 段目から順に推論 (前の段で予測できなかった行は後ろの段でも予測しない)
+    # 1 段目から順に推論 (前の段で予測できなかった行と, 学習していない種類を
+    # 渡すことになる行は, 後ろの段でも予測しない). 学習していない種類の行は,
+    # 結果の表では空にするが, 後ろの段には答えを渡す. 空にすると, 過去の値を
+    # 使うほかの行の答えが変わる
     done: dict[str, tuple[ml_inference.Bundle, pd.DataFrame]] = {}
+    given: dict[str, tuple[ml_inference.Bundle, pd.DataFrame]] = {}
     results: list[dict[str, Any]] = []
     with PREDICT_LOCK:
         for position, (link, (entry, bundle), frame) in enumerate(zip(
             chain["parts"], bundles, frames, strict=True
         )):
-            table = part_input(frame, link, done, bundle)
+            table, linked, unseen = part_input(
+                frame, link, done, given, bundle
+            )
             wanted = rules if link["final"] else None
             try:
                 bundle, result, unread = answered(
@@ -1035,17 +1084,28 @@ def predict_chain(
                     f"{part_title(position, link['id'])}で推論できません: "
                     f"{inner(failed.detail)}。"
                 )) from error
-            result["frame"] = ml_inference.blank_future(
-                mark_skipped(
-                    result["frame"], skipped_before(link, done, len(table)),
-                    [str(c) for c in table.columns]
-                ),
-                rows, [str(c) for c in frame.columns],
-                [*keys, *(item["column"] for item in link["inputs"])]
+            answer = result["frame"].assign(**{
+                str(name): linked[name].to_numpy() for name in linked
+                if name in result["frame"].columns
+            })
+            skipped = skipped_before(link, done, len(table))
+            result["frame"], passing = (
+                ml_inference.blank_future(
+                    mark_skipped(
+                        answer, reasons, [str(c) for c in table.columns]
+                    ),
+                    rows, [str(c) for c in frame.columns],
+                    [*keys, *(item["column"] for item in link["inputs"])]
+                ) for reasons in (
+                    [one or other
+                     for one, other in zip(skipped, unseen, strict=True)],
+                    skipped_before(link, given, len(table)),
+                )
             )
             remember_warnings(str(entry["path"]), bundle)
             bundles[position] = (entry, bundle)
             done[link["id"]] = (bundle, result["frame"])
+            given[link["id"]] = (bundle, passing)
             results.append(result)
         warned = list(bundles[-1][1].cache.get("pretrained_warnings") or [])
 

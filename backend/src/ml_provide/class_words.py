@@ -109,8 +109,9 @@ CODES_READ = (
 )
 MIXED_WORDS = (
     "予測をクラスの番号で保存した結果と、元の値で保存した結果は比べられません。"
-    "同じ「1」でも別のクラスを指すことがあるためです。番号で保存した結果を、"
-    "正解の列を元の値で書いた表で推論し直すと、比べられます。"
+    "同じ「1」でも別のクラスを指すことがあるためです。番号で保存した結果を推論"
+    "し直すと、比べられます。正解の列のある表なら、元の値で書いたものを使って"
+    "ください。"
 )
 
 
@@ -715,36 +716,6 @@ def worded_rivals(value: Any, words: dict[str, str]) -> Any:
     return text
 
 
-def learned_values(bundle: ml_inference.Bundle, column: str) -> list[str]:
-    """
-    推論パッケージの前処理に残っている, 学習のときの列の値を返す関数
-
-    Parameters
-    ----------
-    bundle: ml_inference.Bundle
-        推論パッケージ
-    column: str
-        列の名前
-
-    Returns
-    ----------
-    values: list[str]
-        比べる文字にした, 種類の一覧か条件で比べる値 (列を最初に使う手順の
-        もの. 数として使う列には残らないので空)
-    """
-    values: list[Any] = []
-    for step in raw_of(bundle).dataset.recipe.get("steps") or []:
-        kept = (step.get("state") or {}).get("categories") or {}
-        if column in kept:
-            values = kept[column]
-        elif step["op"] == "condition" and step.get("column") == column:
-            values = compared_values(step)
-        if values:
-            break
-
-    return [label_text(value) for value in values]
-
-
 def codes_read(meta: dict[str, Any]) -> Optional[str]:
     """
     正解の列のどの番号を, どのクラスとして読んだかの文を返す関数
@@ -791,10 +762,11 @@ def mixed_words(metas: list[dict[str, Any]]) -> bool:
     Returns
     ----------
     mixed: bool
-        元の値で答えた結果と, クラスが 0 からの番号でその並びと違う結果が
-        あれば真 (番号に変えずに学習したモデルの結果とは比べられる)
+        クラスが 0 からの番号の結果に, 並びの違う元の値で答えた結果か, 同じ
+        名前を含むのに 0 からの番号ではない結果が混ざっていれば真
     """
     written: list[list[str]] = []
+    plain: list[set[str]] = []
     coded: list[list[str]] = []
     for meta in metas:
         names = [label_text(name) for name in meta.get("classes") or []]
@@ -803,57 +775,16 @@ def mixed_words(metas: list[dict[str, Any]]) -> bool:
             written.append(names)
         elif numbers and numbers == set(map(str, range(len(numbers)))):
             coded.append(names)
-    mixed = any(names != codes for names in written for codes in coded)
+        else:
+            plain.append(set(names))
+    # 番号に変えずに学習したモデルの結果には, 番号の対応が無い. -1 は知らない
+    # 値の番号のほかに, 元の値 (-1 から 1 など) のこともある
+    mixed = any(names != codes for names in written for codes in coded) or any(
+        names & set(codes) for names in plain for codes in coded
+    ) or any(
+        UNKNOWN_CODE in names
+        and set(names) - {UNKNOWN_CODE} != set(codes) - {UNKNOWN_CODE}
+        for names in coded for codes in coded
+    )
 
     return mixed
-
-
-def linked_values(
-    before: ml_inference.Bundle, after: ml_inference.Bundle,
-    values: pd.Series, column: str
-) -> pd.Series:
-    """
-    前の段の予測を, 次の段が学習した書き方にする関数
-
-    次の段は, つなぎの列に書いてある値で学習する. 元の値と番号のどちらで
-    学習したかは, 次の段の前処理に残った値 (learned_values) で決める. 決めら
-    れなければ, 学習のデータの列にふつう入っている元の値とみなす. 元の値が
-    文字なのに, 次の段がその列を数として使っているときだけ, 番号とみなす
-
-    Parameters
-    ----------
-    before: ml_inference.Bundle
-        前の段の推論パッケージ
-    after: ml_inference.Bundle
-        次の段の推論パッケージ
-    values: pd.Series
-        前の段の予測 (before が答える名前)
-    column: str
-        次の段の, つなぎの列
-
-    Returns
-    ----------
-    values: pd.Series
-        次の段に渡す値 (前の段がクラスを番号に変えて学習していなければ,
-        渡したもの)
-    """
-    words = class_words(before)
-    if not words:
-        return values
-    learned = learned_values(after, column)
-    names = {label_text(name): code for code, name in words.items()}
-    codes = {label_text(code): code for code in words}
-    wanted = read_words(learned, {NAMES: names, CODES: codes})
-    if wanted is None:
-        number = value_kind(learned) == "number"
-        wanted = CODES if number and value_kind(list(names)) != "number" else (
-            NAMES
-        )
-    if isinstance(before, WordedBundle) == (wanted == NAMES):
-        return values
-    table = words if wanted == NAMES else {
-        name: code for code, name in words.items()
-    }
-    values = values.map(lambda value: table.get(value, value))
-
-    return values

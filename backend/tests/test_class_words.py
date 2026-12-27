@@ -31,8 +31,6 @@ from ml_provide.class_words import (
     NAMES,
     class_words,
     codes_read,
-    learned_values,
-    linked_values,
     mixed_words,
     read_words,
     worded,
@@ -823,6 +821,16 @@ def test_saved_codes_are_not_mixed_with_names(
     assert len(compared["reasons"]) == 1
     assert "クラスの番号で保存した結果" in compared["reasons"][0]
 
+    # 番号に変えずに学習したモデルの結果とも比べない
+    plain = add_kinds(client, tmp_path, "そのまま", rows_of(DIGITS, 0.01), [],
+                      "1")
+    kept = predicted(client, tmp_path, plain, rows_of(DIGITS))
+    for item, count in ((old, 1), (again, 0)):
+        compared = client.get(
+            f"/api/results/compare?ids={item['id']},{kept['id']}"
+        ).json()
+        assert len(compared["reasons"]) == count
+
     for item, path, body in (
         (old, "decide", {"decision": triage("1")}),
         (other, "conclude", {"rules": {}}),
@@ -1387,8 +1395,7 @@ def test_read_words(values: list[str], expected: Optional[str]) -> None:
     ([{"classes": ["1", "2", "3"]}], False),
     ([{"classes": ["1", "2"], "class_words": {"0": "1", "1": "2"}}], False),
     ([{"classes": []}, {}], False),
-    ([{"classes": ["1", "2"]}, {"classes": ["0", "1"]}], True),
-], ids=["codes", "unknown", "plain", "more", "words", "empty", "third"])
+], ids=["codes", "unknown", "plain", "more", "words", "empty"])
 def test_mixed_words(others: list[dict[str, Any]], expected: bool) -> None:
     """
     元の値で答えた結果に, 番号で答えた結果が混ざっているときだけ, 比べられ
@@ -1409,6 +1416,43 @@ def test_mixed_words(others: list[dict[str, Any]], expected: bool) -> None:
     assert mixed_words([mine, *others]) is expected
     assert mixed_words([*others, mine]) is expected
     assert mixed_words(others) is False
+
+
+@pytest.mark.parametrize(("one", "other", "expected"), [
+    (["0", "1"], ["1", "2"], True),
+    (["-1", "0", "1"], ["1", "2"], True),
+    # -1 から 1 が元の値のモデルと, その番号
+    (["-1", "0", "1"], ["0", "1", "2"], True),
+    (["-1", "0", "1"], ["0", "1"], False),
+    (["0", "1"], ["0", "1", "2"], False),
+    (["1", "2"], ["1", "2", "3"], False),
+    (["0", "1"], ["晴", "雨"], False),
+    (["0", "1"], [], False),
+], ids=["plain", "unknown", "minus", "blank", "more", "values", "words",
+        "empty"])
+def test_mixed_words_without_the_words(
+    one: list[str], other: list[str], expected: bool
+) -> None:
+    """
+    番号の対応がどちらの結果にも無くても, 番号で保存した前の結果と, 番号に
+    変えずに学習したモデルの結果は比べられないとすることを確かめる関数
+
+    Parameters
+    ----------
+    one: list[str]
+        片方の結果のクラス
+    other: list[str]
+        もう片方の結果のクラス
+    expected: bool
+        混ざっているか
+
+    Returns
+    ----------
+    None
+    """
+    metas = [{"classes": one}, {"classes": other}]
+    assert mixed_words(metas) is expected
+    assert mixed_words(metas[::-1]) is expected
 
 
 def test_mixed_words_looks_at_the_order() -> None:
@@ -1434,42 +1478,6 @@ def test_mixed_words_looks_at_the_order() -> None:
     # どちらも元の値なら, クラスが違っても混ざっていない
     other = {"classes": ["1", "2"], "class_words": {"0": "1", "1": "2"}}
     assert mixed_words([mine, other]) is False
-
-
-@pytest.mark.parametrize(("steps", "expected"), [
-    ([], []),
-    ([{"op": "standardize", "state": {"values": {"sky": [0, 1]}}}], []),
-    ([{"op": "one_hot", "state": {"categories": {"sky": [1.0, "雨"]}}}],
-     ["1", "雨"]),
-    # ほかの列の手順は読まず, 列を最初に使う手順の値を返す
-    ([{"op": "condition", "column": "wind", "compare": "==", "value": "強"},
-      {"op": "one_hot", "state": {"categories": {"wind": ["弱"]}}},
-      {"op": "condition", "column": "sky", "compare": "in",
-       "value": ["雨", "雪"]},
-      {"op": "one_hot", "state": {"categories": {"sky": ["1", "0"]}}}],
-     ["雨", "雪"]),
-], ids=["none", "scale", "list", "first"])
-def test_learned_values(
-    steps: list[dict[str, Any]], expected: list[str]
-) -> None:
-    """
-    前処理に残っている, つなぎの列の値だけを読むことを確かめる関数
-
-    Parameters
-    ----------
-    steps: list[dict[str, Any]]
-        前処理の手順
-    expected: list[str]
-        読むはずの値
-
-    Returns
-    ----------
-    None
-    """
-    bundle: Any = SimpleNamespace(
-        dataset=SimpleNamespace(recipe={"steps": steps})
-    )
-    assert learned_values(bundle, "sky") == expected
 
 
 def test_codes_read_counts_the_rest() -> None:
@@ -1548,10 +1556,6 @@ def test_worded_renames_settings(
     assert bundle.classes == ["0", "1"]
     assert bundle.info["conclusion"]["positive"] == "1"
     assert worded(named) is named
-
-    # つなぎの列を読まない次の段には, 番号のまま渡す
-    values = pd.Series(["継続", "解約"])
-    assert list(linked_values(named, bundle, values, "sky")) == ["0", "1"]
 
 
 @pytest.mark.parametrize(("more", "names"), [
