@@ -7,13 +7,14 @@
 """
 
 from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 from typing import Any, Optional, TypeVar, Union
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import Response
 from ml_quest.theme import has_question_shape
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from ml_provide.api import (
     PREDICT_LOCK,
@@ -31,9 +32,11 @@ from ml_provide.measure import (
     basis_of,
     checked_evaluation,
     data_mark,
+    effect_use,
     gap_between,
     hardest,
     judge,
+    left_out_effect,
     measure_current,
     measure_model,
     measure_simple,
@@ -41,6 +44,7 @@ from ml_provide.measure import (
     notes_of,
     read_measurement,
     steady_bundle,
+    table_rows,
 )
 from ml_provide.rivals import rival_spec
 from ml_provide.unexpected import message_of
@@ -84,6 +88,11 @@ class MeasureRequest(BaseModel):
     group_column: Optional[str] = None
     # 問題のデータから取り分けた評価の行か
     set_aside: bool = False
+    # 評価のデータを書くときに外した行の数と, 外す前の評価のデータ (evaluation
+    # の data の形). 比べる相手と今のやり方を両方で測り, 残った行の偏りを調べる.
+    # 外したのに比べる相手か外す前のデータが無ければ, 「条件付き」までにする
+    left_out: int = Field(default=0, ge=0)
+    whole_data: Optional[dict[str, Any]] = None
 
 
 class AnswerRequest(BaseModel):
@@ -96,6 +105,11 @@ class AnswerRequest(BaseModel):
     other: Optional[str] = None
     # 問題のデータから取り分けた評価の行か
     set_aside: bool = False
+    # 評価のデータを書くときに外した行の数と, 比べる相手と今のやり方を外す前の
+    # 行で測った結果の番号
+    left_out: int = Field(default=0, ge=0)
+    whole: Optional[str] = None
+    whole_current: Optional[str] = None
 
 
 def find_measurement(request: Request, measurement_id: str) -> dict[str, Any]:
@@ -265,7 +279,9 @@ def comparison_view(
     question: Optional[dict[str, Any]], result: Found,
     current: Optional[Outcome],
     simple: Optional[tuple[Optional[list[Found]], Optional[str]]],
-    other: Optional[Outcome], set_aside: bool
+    other: Optional[Outcome], set_aside: bool,
+    whole: Optional[Outcome] = None,
+    whole_current: Optional[Outcome] = None, left_out: int = 0
 ) -> dict[str, Any]:
     """
     測った結果と比べる相手から, 返す値, 問いの答え, 差をまとめる関数
@@ -289,6 +305,14 @@ def comparison_view(
         比べる相手を測った結果 (渡されなければ None)
     set_aside: bool
         問題のデータから取り分けた評価の行か
+    whole: Optional[Outcome] = None
+        比べる相手を, 行を外す前の評価のデータで測った結果 (渡されなければ
+        None)
+    whole_current: Optional[Outcome] = None
+        今のやり方を, 行を外す前の評価のデータで測った結果 (渡されなければ
+        None)
+    left_out: int = 0
+        評価のデータを書くときに外した行の数
 
     Returns
     ----------
@@ -303,10 +327,19 @@ def comparison_view(
           理由. 問いが無ければどちらも None
         - gap, gap_reason: 比べる相手との差 (measure.gap_between の値) と,
           差を求められない理由. 相手を渡されなければどちらも None
+        - whole, whole_current: 比べる相手と今のやり方を, 行を外す前の評価の
+          データで測った結果 (outcome_view). 渡されなければ None
+        - left_out_effect: 行を外したことで, 残った行がやさしい行に偏ったか
+          (measure.left_out_effect の値) と, それを使って答えを決めたもの
+          (used. measure.effect_use の値). 外したのに偏りを確かめられなけれ
+          ば, metrics が None. 外した行が無いか, 評価のデータを書き直したこと
+          も比べる相手も渡されなければ, 全体が None
     """
     # モデルが測れた件だけにそろえ, 簡単なやり方を選ぶ
     candidates = [] if simple is None else simple[0] or []
     chosen: Outcome = (None, None if simple is None else simple[1])
+    # (そろえる前の値は, 残った行の偏りを調べるのに使う)
+    raw_current = current
     current_found = None if current is None else current[0]
     mismatch = None
     try:
@@ -326,6 +359,14 @@ def comparison_view(
             chosen = told(lambda: hardest(fitted))
 
     # 答えと差
+    measured, wholes = (
+        [None if one is None or one[0] is None else one[0][1] for one in pair]
+        for pair in ((other, raw_current), (whole, whole_current))
+    )
+    rewritten = left_out > 0 or whole is not None or whole_current is not None
+    effect = None if other is None and not rewritten else left_out_effect(
+        result[1], measured, wholes, left_out
+    )
     answer: Optional[dict[str, Any]] = None
     answer_reason: Optional[str] = None
     if question is not None and question["kind"] == "usable" and mismatch:
@@ -335,7 +376,8 @@ def comparison_view(
             question, result[1],
             None if current_found is None else current_found[1],
             None if chosen[0] is None else chosen[0][1],
-            None if other is None or other[0] is None else other[0][1]
+            None if other is None or other[0] is None else other[0][1],
+            effect
         ))
     gap, gap_reason = (None, None) if other is None else told(
         lambda: gap_between(
@@ -353,6 +395,14 @@ def comparison_view(
         "other": None if other is None else outcome_view(other, set_aside),
         "answer": answer, "answer_reason": answer_reason,
         "gap": gap, "gap_reason": gap_reason,
+        **{name: None if one is None else outcome_view(one, set_aside)
+           for name, one in (("whole", whole),
+                             ("whole_current", whole_current))},
+        "left_out_effect": None if effect is None else {
+            **effect, "used": effect_use(
+                question, None if current_found is None else current_found[1]
+            )
+        },
     }
 
     return view
@@ -397,6 +447,9 @@ def measure(
     )
     try:
         evaluation = checked_evaluation(body.evaluation)
+        before = None if body.whole_data is None else checked_evaluation(
+            {**body.evaluation, "data": body.whole_data}
+        )
     except ValueError as error:
         raise user_error(error) from error
     source = Path(evaluation["data"]["source"]).expanduser().resolve()
@@ -404,6 +457,8 @@ def measure(
         find_bundle(request, body.other_bundle) if body.other_bundle else None
     )
     other: Optional[Outcome] = None
+    whole: Optional[Outcome] = None
+    whole_current: Optional[Outcome] = None
     if body.other_measurement:
         other = ((body.other_measurement,
                   find_measurement(request, body.other_measurement)), None)
@@ -426,7 +481,7 @@ def measure(
                                    body.set_aside)
         except Exception as error:
             raise user_code_error(error) from error
-        rows = len(result[1]["items"]) + sum(result[1]["left_out"].values())
+        rows = table_rows(result[1])
 
         # 今のやり方と簡単なやり方 (学習の直後の判定と同じ相手)
         current: Outcome = (None, MANY_TARGETS)
@@ -438,12 +493,25 @@ def measure(
                 store, bundle_id, bundle, {"bundle": {"path": path}},
                 basis.targets[0]
             )
-            current = attempt(
-                lambda: measure_current(
-                    store, entry, bundle, basis, spec, body.set_aside
-                ),
-                lambda error: message_of(error, "今のやり方を測れませんでした")
-            )
+
+            def find_current(asked: dict[str, Any]) -> Found:
+                place = Path(asked["data"]["source"]).expanduser().resolve()
+                same = replace(
+                    basis, evaluation=asked, source=place,
+                    mark=mark if place == source else data_mark(bundle, place)
+                )
+
+                return measure_current(store, entry, bundle, same, spec,
+                                       body.set_aside)
+
+            def explain_current(error: Exception) -> str:
+                return message_of(error, "今のやり方を測れませんでした")
+
+            current = attempt(lambda: find_current(evaluation),
+                              explain_current)
+            if before is not None:
+                whole_current = attempt(lambda: find_current(before),
+                                        explain_current)
             simple = attempt(
                 lambda: measure_simple(store, bundle, basis, spec, rows),
                 lambda error: message_of(
@@ -455,23 +523,28 @@ def measure(
         if other_entry is not None:
             other_path = str(other_entry["path"])
 
-            def measure_other() -> Found:
+            def measure_other(asked: dict[str, Any]) -> Found:
                 rival, other_made = steady_bundle(other_path)
+                place = Path(asked["data"]["source"]).expanduser().resolve()
                 same = basis_of(
-                    evaluation, source, mark, other_entry, rival,
-                    body.target, basis.positive, body.id_column,
-                    body.group_column
+                    asked, place,
+                    mark if place == source else data_mark(rival, place),
+                    other_entry, rival, body.target, basis.positive,
+                    body.id_column, body.group_column
                 )
 
                 return measure_model(store, other_entry, rival, other_made,
                                      same, body.set_aside)
 
-            other = attempt(
-                measure_other,
-                lambda error: str(bundle_error(other_path, error).detail)
-            )
+            def explain(error: Exception) -> str:
+                return str(bundle_error(other_path, error).detail)
+
+            other = attempt(lambda: measure_other(evaluation), explain)
+            if before is not None:
+                whole = attempt(lambda: measure_other(before), explain)
     view = comparison_view(body.question, result, current, simple, other,
-                           body.set_aside)
+                           body.set_aside, whole, whole_current,
+                           body.left_out)
 
     return view
 
@@ -505,9 +578,10 @@ def answer_measurements(
     """
     check_question(body.question, bool(body.other))
     result = (body.measurement, find_measurement(request, body.measurement))
-    current, other = (
+    current, other, whole, whole_current = (
         (name, find_measurement(request, name)) if name else None
-        for name in (body.current, body.other)
+        for name in (body.current, body.other, body.whole,
+                     body.whole_current)
     )
     names = [body.simple] if isinstance(body.simple, str) else (
         body.simple or []
@@ -516,7 +590,10 @@ def answer_measurements(
     view = comparison_view(
         body.question, result, None if current is None else (current, None),
         (simple, None) if simple else None,
-        None if other is None else (other, None), body.set_aside
+        None if other is None else (other, None), body.set_aside,
+        None if whole is None else (whole, None),
+        None if whole_current is None else (whole_current, None),
+        body.left_out
     )
 
     return view
