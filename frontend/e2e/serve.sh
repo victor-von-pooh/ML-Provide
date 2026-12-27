@@ -212,6 +212,10 @@ PYTHONPATH="$E2E_DIR${PYTHONPATH:+:$PYTHONPATH}" \
 # make_bundle) と, 推論する雑音の入った音声と正解の表のフォルダを書く
 uv run python ../frontend/e2e/make_audio.py "$WORK/audio"
 
+# 単位の違う 2 チャンネルの場の配列のデータセット, モデルの定義, 標準化して学習した実験と, 推論する
+# 配列のファイルを書く
+uv run python ../frontend/e2e/make_array.py "$WORK/array"
+
 # 段に分けた問題 (傘を持っていくか) と, 段ごとの学習のプロジェクトの実験 (傘の段は湿度ありと
 # 雨の量だけの 2 つ). 条件を変えた結果に名前を付けて比べるため
 uv run python ../frontend/e2e/make_chain.py "$WORK"
