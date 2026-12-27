@@ -496,14 +496,14 @@ def quantity_check(
             ))
     if not loss_rows:
         return None
-    # 最も手強い相手 (良い向きの片側の確率が最も大きい相手. ML-Quest の
-    # decision_verdict と同じ選び方)
+    # 最も手強い相手 (ML-Quest の decision_verdict と同じ選び方. 手強さは,
+    # 相手ごとの判定を先に見て, 同じ判定の中を確率で並べた数)
     judged = [judge_decision_row(row, "test") for row in loss_rows]
-    tails = [
-        tail if verdict.level != "unknown" else -1.0
-        for verdict, tail in judged
+    strengths = [
+        strength if verdict.level != "unknown" else -1.0
+        for verdict, strength in judged
     ]
-    chosen = loss_rows[tails.index(max(tails))]
+    chosen = loss_rows[strengths.index(max(strengths))]
     check = {
         "metric": "loss",
         "value": chosen["value"],

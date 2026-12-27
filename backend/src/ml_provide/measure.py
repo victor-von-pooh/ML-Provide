@@ -178,6 +178,22 @@ SPLIT_NOTE = (
     "後の値として測りました。分ける前の値を入れていたら、直して測り直してくだ"
     "さい。"
 )
+# 当たりのクラスを数える指標では, 答えたクラスも同じようにどちらとも読める.
+# 取り分けた行の正解は分けた後の値と決まっているので, クラスだけを知らせる
+SPLIT_CLASS_NOTE = (
+    "正解の列「{name}」の値と当たりのクラス「{positive}」は、2 つに分ける前と"
+    "も分けた後とも読めます。どちらも分けた後の値として測りました。正解に分け"
+    "る前の値を入れていたら、直して測り直してください。"
+)
+ASIDE_CLASS_NOTE = (
+    "当たりのクラス「{positive}」は、2 つに分ける前とも分けた後とも読めます。"
+    "分けた後の値として測りました。"
+)
+OTHER_CLASS_NOTE = (
+    "分ける前の「{positive}」を当たりと答えていたら、逆のクラスを数えている"
+    "ことがあります。そのときは、データの分析の段階で分けた後の値を「解約」の"
+    "ような言葉にし、当たりのクラスもその言葉で答えて、学習し直してください。"
+)
 PART_NOTE = (
     "モデルが測れた {total} {unit}のうち {count} {unit}は、答えを作れなかった"
     "ので比べていません。"
@@ -1417,14 +1433,21 @@ def notes_of(content: dict[str, Any], set_aside: bool) -> list[str]:
     ----------
     notes: list[str]
         知らせる文. 取り分けた行は正解を分けた後の値で書いてあると分かって
-        いるので, 正解の読み方は知らせない
+        いるので, 正解の読み方は知らせず, 当たりのクラスの読み方だけを知らせ
+        る
     """
     subject = content["subject"]
     notes = []
-    if subject.get("split_target") and not set_aside:
-        notes.append(SPLIT_NOTE.format(
-            name="、".join(subject["reading"]["targets"])
-        ))
+    if subject.get("split_target"):
+        reading = subject["reading"]
+        name, positive = "、".join(reading["targets"]), reading["positive"]
+        if positive is not None:
+            text = ASIDE_CLASS_NOTE if set_aside else SPLIT_CLASS_NOTE
+            notes.append((text + OTHER_CLASS_NOTE).format(
+                name=name, positive=positive
+            ))
+        elif not set_aside:
+            notes.append(SPLIT_NOTE.format(name=name))
     failed = content["left_out"]["failed"]
     if subject.get("kind") != "bundle" and failed:
         notes.append(PART_NOTE.format(
