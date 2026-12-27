@@ -1,7 +1,12 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 
-import type { BundleCreateBody, DatasetDescription, PlaceVerdict } from '../../api/types'
+import type {
+  BundleCreateBody,
+  DatasetDescription,
+  LearnedScale,
+  PlaceVerdict,
+} from '../../api/types'
 import { StageContext } from '../../lib/stage'
 import { CreateBundleDialog } from './CreateBundleDialog'
 
@@ -39,10 +44,19 @@ const projectProblem = vi.fn((project: string) =>
       ),
 )
 
+// 選んだ実験の, 数値の配列の正解の標準化 (他は記録から分からない)
+const learned: Record<string, LearnedScale> = {
+  '/scaled': { state: 'scaled', center: [300, 0], scale: [20, 0.01] },
+  '/other': { state: 'scaled', center: [300], scale: [20] },
+  '/plain': { state: 'plain', center: null, scale: null },
+  '/unstated': { state: 'unstated', center: null, scale: null },
+}
+
 // 選んだ実験の判定 (/red は赤, /yellow は黄, 他は記録の無い灰)
 const placeVerdict = vi.fn((path: string): Promise<PlaceVerdict> =>
   Promise.resolve({
     experiment: path,
+    array_scale: learned[path] ?? { state: 'unknown', center: null, scale: null },
     verdict:
       path === '/red'
         ? {
@@ -124,6 +138,12 @@ function renderDialog(project: string | null = null) {
 
 /** 列のデータセット (バージョン 1) の説明 */
 const columns = { format_version: 1 } as DatasetDescription
+
+/** 正解が 2 チャンネルの数値の配列のデータセットの説明 */
+const arrays = {
+  format_version: 1,
+  array_target: { name: 'y', shape: [2, 6, 5], channels: ['y0', 'y1'] },
+} as DatasetDescription
 
 describe('学習の結果から作るダイアログ', () => {
   beforeEach(() => {
@@ -293,6 +313,116 @@ describe('学習の結果から作るダイアログ', () => {
     expect(
       screen.getByText(/^「モデルの入力ごとの出どころ」: モデルの入力の名前/),
     ).toBeInTheDocument()
+  })
+
+  /** 正解が数値の配列のデータセットと, 実験の欄を埋め, 学習の記録を読むまで待つ */
+  async function fillArrays(run: string) {
+    fireEvent.change(screen.getByLabelText('名前'), { target: { value: 'm' } })
+    fireEvent.change(screen.getByLabelText('モデルの定義 (YAML か JSON)'), {
+      target: { value: '/s.yaml' },
+    })
+    fireEvent.change(screen.getByLabelText(/^データセット/), { target: { value: '/a' } })
+    await waitFor(() => expect(describeDataset).toHaveBeenCalledWith('/a'))
+    pending.shift()?.(arrays)
+    await chooseRun(run)
+    return screen.getByRole('button', { name: '作る' })
+  }
+
+  /** 実験を選び, 学習の記録を読むまで待つ */
+  async function chooseRun(run: string) {
+    fireEvent.change(screen.getByLabelText(/^実験のフォルダ/), { target: { value: run } })
+    const group = await screen.findByRole('group', { name: '予測の値の単位' })
+    await waitFor(() =>
+      expect(group).toHaveTextContent(/学習の記録によると|分かりません|ありません/),
+    )
+  }
+
+  it('標準化して学習した実験なら、何も選ばなくても、学習の記録の値で元の単位に戻す', async () => {
+    renderDialog()
+    // データセットを読む前は, 単位の欄を出さない
+    expect(screen.queryByRole('group', { name: '予測の値の単位' })).toBeNull()
+    const submit = await fillArrays('/scaled')
+    expect(
+      screen.getByRole('radio', { name: '学習の記録にある値で、元の単位に戻す' }),
+    ).toBeChecked()
+    await waitFor(() => expect(submit).toBeEnabled())
+    fireEvent.click(submit)
+    await waitFor(() => expect(createBundle).toHaveBeenCalledTimes(1))
+    expect(createBundle.mock.calls[0]?.[0]).toMatchObject({
+      form: 'array',
+      target_scale: { center: [300, 0], scale: [20, 0.01] },
+    })
+  })
+
+  it('標準化せずに学習した実験なら、何も選ばなくても、戻さずに作る', async () => {
+    renderDialog()
+    const submit = await fillArrays('/plain')
+    expect(screen.queryByRole('radio', { name: /元の単位に戻す$/ })).toBeNull()
+    await waitFor(() => expect(submit).toBeEnabled())
+    fireEvent.click(submit)
+    await waitFor(() => expect(createBundle).toHaveBeenCalledTimes(1))
+    expect(createBundle.mock.calls[0]?.[0]).toMatchObject({ form: 'array', target_scale: null })
+  })
+
+  it('学習のコードが戻す値を渡していない実験なら、戻さないを初めにし、戻す方も選べる', async () => {
+    renderDialog()
+    const submit = await fillArrays('/unstated')
+    expect(screen.getByRole('radio', { name: '戻さない' })).toBeChecked()
+    fireEvent.click(screen.getByRole('radio', { name: /^学習用の正解の平均と標準偏差で/ }))
+    await waitFor(() => expect(submit).toBeEnabled())
+    fireEvent.click(submit)
+    await waitFor(() => expect(createBundle).toHaveBeenCalledTimes(1))
+    expect(createBundle.mock.calls[0]?.[0]).toMatchObject({ target_scale: 'train' })
+  })
+
+  it('標準化したかが分からない実験と、チャンネルの数が違う実験では、選ぶまで作れない', async () => {
+    renderDialog()
+    const submit = await fillArrays('/w')
+    const problem = '「予測の値の単位」: 標準化して学習したモデルかを確認して、選んでください'
+    expect(await screen.findByText(problem)).toBeInTheDocument()
+    expect(submit).toBeDisabled()
+    fireEvent.click(screen.getByRole('radio', { name: '戻さない' }))
+    expect(screen.getByText(/標準化されたままの値が出ます/)).toBeInTheDocument()
+    await waitFor(() => expect(submit).toBeEnabled())
+    // 実験を替えると, 前の実験のために選んだものは使わない
+    await chooseRun('/other')
+    expect(await screen.findByText(problem)).toBeInTheDocument()
+    for (const radio of screen.getAllByRole('radio')) expect(radio).not.toBeChecked()
+    expect(submit).toBeDisabled()
+  })
+
+  it('学習のコードで使った値は、チャンネルの数だけ書くまで作れない', async () => {
+    renderDialog()
+    const submit = await fillArrays('/w')
+    fireEvent.click(screen.getByRole('radio', { name: /^学習のコードで使った値を書いて/ }))
+    fireEvent.change(screen.getByLabelText(/^引いた値/), { target: { value: '300' } })
+    fireEvent.change(screen.getByLabelText(/^割った値/), { target: { value: '8, 0.01' } })
+    expect(submit).toBeDisabled()
+    expect(
+      screen.getByText(
+        '「予測の値の単位」: 引いた値をチャンネルの順 (y0, y1) に 2 個の数で書いてください',
+      ),
+    ).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText(/^引いた値/), { target: { value: '300, 0' } })
+    await waitFor(() => expect(submit).toBeEnabled())
+    fireEvent.click(submit)
+    await waitFor(() => expect(createBundle).toHaveBeenCalledTimes(1))
+    expect(createBundle.mock.calls[0]?.[0].target_scale).toEqual({
+      center: [300, 0],
+      scale: [8, 0.01],
+    })
+  })
+
+  it('正解が数値の配列でないデータセットでは、単位の欄も出力の形の数値の配列も出さず、前と同じ中身を送る', async () => {
+    renderDialog()
+    const submit = await fillColumns()
+    expect(screen.queryByRole('group', { name: '予測の値の単位' })).toBeNull()
+    const form = screen.getByLabelText(/^出力の形 \(正解の無い/)
+    expect(within(form).queryByRole('option', { name: /数値の配列/ })).toBeNull()
+    expect(within(form).getAllByRole('option')[0]).toHaveTextContent('タスクから決める')
+    fireEvent.click(submit)
+    await waitFor(() => expect(createBundle).toHaveBeenCalledTimes(1))
+    expect(createBundle.mock.calls[0]?.[0]).toMatchObject({ form: null, target_scale: null })
   })
 
   it('出力の形に表は出さない (学習から作る推論パッケージだけ)', async () => {

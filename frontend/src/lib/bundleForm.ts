@@ -1,4 +1,4 @@
-import type { InputSource, ProcedureEntry, Procedure } from '../api/types'
+import type { InputSource, LearnedScale, ProcedureEntry, Procedure } from '../api/types'
 
 /** 配列の出力の形 (雑音から始まる手順に使える. 1 件の形 shape を持てる) */
 export const ARRAY_FORMS = ['mask', 'point_cloud', 'vector', 'image']
@@ -9,10 +9,16 @@ export const ARRAY_FORMS = ['mask', 'point_cloud', 'vector', 'image']
  * 効果の見積もりと価格の最適化の実験から作る推論パッケージだけの形. 時間の区間 (segments) はクラスと
  * モデルの出力の 1 刻みの秒が要り, 学習のスクリプトが作る推論パッケージを登録して使う. 音声 (audio) は
  * 学習の正解を入力にそろえた正解の音声にする学習のスクリプト (雑音の除去の部品) が作る推論パッケージを
- * 登録して使う. 数値の配列 (array) は, 標準化して学習したモデルで単位の戻し方を選ばないと, 標準化した
- * ままの値が何も言わずに出るので, 学習のスクリプトが作る推論パッケージを登録して使う
+ * 登録して使う. 数値の配列 (array) は, 正解が数値の配列のデータセットだけで使える. そのデータセットでは
+ * 既定の選択肢になるので, 他の課題の一覧には並べない
  */
-export const TRAINED_ONLY_FORMS = ['table', 'effect', 'segments', 'audio', 'array']
+export const UNLISTED_FORMS = ['table', 'effect', 'segments', 'audio', 'array']
+
+/**
+ * 数値の配列の予測の値の単位の決め方 (学習の記録にある値で戻す, 学習用の分割から求めて戻す, 書いた値で
+ * 戻す, 戻さない)
+ */
+export type ArrayUnit = 'record' | 'train' | 'given' | 'none'
 
 /** モデルの入力の出どころの名前 (ML-Inference の inputs の source) */
 export const SOURCE_LABELS: Record<string, string> = {
@@ -199,6 +205,89 @@ export function buildInputs(
   }
   // fromEntries は __proto__ も自分の性質として持つ
   return { inputs: inputs.size > 0 ? Object.fromEntries(inputs) : null, problems }
+}
+
+/** 数の文か (空は偽. 10 進の数だけ) */
+function isNumberText(text: string): boolean {
+  return typeof optionValue(text) === 'number'
+}
+
+/**
+ * 学習の記録から分かる正解の標準化ごとの, 予測の値の単位の選び方. initial は初めに選んでおくもの.
+ * - 標準化したと分かれば, その値で戻す. 値を書く欄は出さない (書き間違えた値には, 注意を出せないため)
+ * - していないと分かれば, 戻す選び方を出さない (戻すと, 元の単位と違う値になる)
+ * - 学習のコードが戻す値を渡していなければ, 戻さない. 戻さない推論パッケージと結果には注意が出るが,
+ *   間違えて戻した値には出せないため
+ * - 分からなければ, 初めには選ばない (どちらを選んでも, 違えば値が間違うため)
+ */
+const UNIT_CHOICES: Record<
+  LearnedScale['state'],
+  { choices: ArrayUnit[]; initial: ArrayUnit | null }
+> = {
+  scaled: { choices: ['record', 'none'], initial: 'record' },
+  plain: { choices: ['none'], initial: 'none' },
+  unstated: { choices: ['none', 'train', 'given'], initial: 'none' },
+  unknown: { choices: ['train', 'given', 'none'], initial: null },
+}
+
+/** 学習の記録と, 使う人が選んだもの (無ければ null) から決めた, 予測の値の単位 */
+export interface ArrayUnitPlan {
+  /** 学習の記録から分かる標準化 */
+  state: LearnedScale['state']
+  choices: ArrayUnit[]
+  /** 選んでいる決め方 (まだ決まらなければ null) */
+  unit: ArrayUnit | null
+}
+
+/** 予測の値の単位の選び方を決める. 記録のチャンネルの数がデータセットと違えば, 分からないものとする */
+export function planArrayUnit(
+  learned: LearnedScale | null | undefined,
+  channels: string[],
+  picked: ArrayUnit | null,
+): ArrayUnitPlan {
+  const count = Math.max(channels.length, 1)
+  const fits =
+    learned?.state !== 'scaled' ||
+    (learned.center?.length === count && learned.scale?.length === count)
+  const state = learned && fits ? learned.state : 'unknown'
+  const { choices, initial } = UNIT_CHOICES[state]
+  return { state, choices, unit: picked && choices.includes(picked) ? picked : initial }
+}
+
+/**
+ * 予測の値の単位の決め方から target_scale を作る.
+ * centers と scales はチャンネルの順に区切った数の並び (1 つでも違うと別の単位に戻るので, 数を合わせる)
+ */
+export function buildArrayScale(
+  unit: ArrayUnit | null,
+  centers: string,
+  scales: string,
+  channels: string[],
+  learned?: LearnedScale | null,
+): { scale: { center: number[]; scale: number[] } | 'train' | null; problems: string[] } {
+  if (unit === null)
+    return { scale: null, problems: ['標準化して学習したモデルかを確認して、選んでください'] }
+  if (unit === 'record' && learned?.center && learned.scale)
+    return { scale: { center: learned.center, scale: learned.scale }, problems: [] }
+  if (unit === 'train') return { scale: 'train', problems: [] }
+  if (unit === 'none') return { scale: null, problems: [] }
+  const problems: string[] = []
+  const count = Math.max(channels.length, 1)
+  const read = (text: string, label: string) => {
+    const items = splitList(text)
+    if (items.length !== count || items.some((item) => !isNumberText(item)))
+      problems.push(
+        count === 1
+          ? `${label}を 1 つの数で書いてください`
+          : `${label}をチャンネルの順 (${channels.join(', ')}) に ${count} 個の数で書いてください`,
+      )
+    return items.map(Number)
+  }
+  const center = read(centers, '引いた値')
+  const scale = read(scales, '割った値')
+  if (problems.length === 0 && scale.some((value) => !(value > 0)))
+    problems.push('割った値は正の数にしてください')
+  return { scale: { center, scale }, problems }
 }
 
 /** 引用符で始まるのに JSON の文字として読めない設定のエラーメッセージ */

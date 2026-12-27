@@ -1,10 +1,11 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { EMPTY_OUTPUT } from '../../lib/bundleForm'
+import type { LearnedScale } from '../../api/types'
+import { EMPTY_OUTPUT, planArrayUnit, type ArrayUnit } from '../../lib/bundleForm'
 import { setNames } from '../../lib/labels'
 import names from '../../test/names.json'
-import { AutoDetails, OutputFields } from './CreateBundleFields'
+import { ArrayUnitFields, AutoDetails, OutputFields } from './CreateBundleFields'
 
 /** 欄の details 要素 */
 function details(): HTMLDetailsElement {
@@ -68,6 +69,7 @@ describe('OutputFields', () => {
       fields={EMPTY_OUTPUT}
       onFields={() => {}}
       noData={false}
+      arrayTarget={false}
     />
   )
 
@@ -102,5 +104,106 @@ describe('OutputFields', () => {
       'cluster',
       'position',
     ])
+  })
+
+  it('正解が数値の配列のデータセットだけ、数値の配列を既定にし、他のデータセットの選択肢には出さない', () => {
+    const view = (arrayTarget: boolean) => (
+      <OutputFields
+        role=""
+        onRole={() => {}}
+        form=""
+        onForm={() => {}}
+        fields={EMPTY_OUTPUT}
+        onFields={() => {}}
+        noData={false}
+        arrayTarget={arrayTarget}
+      />
+    )
+    const label = '出力の形 (正解の無いデータセットでは選ぶ)'
+    const names = () =>
+      Array.from((screen.getByLabelText(label) as HTMLSelectElement).options).map(
+        (option) => option.textContent,
+      )
+    const { rerender } = render(view(true))
+    expect(names()[0]).toBe('数値の配列 (既定)')
+    const others = names().slice(1)
+    rerender(view(false))
+    expect(names()).toEqual(['タスクから決める', ...others])
+    expect(others).not.toContain('数値の配列')
+  })
+})
+
+describe('ArrayUnitFields', () => {
+  const none = { center: null, scale: null }
+  const fields = (
+    learned: LearnedScale | null,
+    channels: string[],
+    picked: ArrayUnit | null = null,
+    reading = false,
+  ) => (
+    <ArrayUnitFields
+      plan={learned && planArrayUnit(learned, channels, picked)}
+      reading={reading}
+      learned={learned}
+      onUnit={() => {}}
+      centers=""
+      onCenters={() => {}}
+      scales=""
+      onScales={() => {}}
+      channels={channels}
+    />
+  )
+
+  it('重みを選ぶ前と、学習の記録を読んでいる間は、選び方を出さない', () => {
+    const { rerender } = render(fields(null, ['y']))
+    expect(screen.getByRole('status')).toHaveTextContent(/^実験のフォルダか重みのファイルを選ぶと/)
+    rerender(fields(null, ['y'], null, true))
+    expect(screen.getByRole('status')).toHaveTextContent('学習の記録を確認しています。')
+    expect(screen.queryByRole('radio')).toBeNull()
+  })
+
+  it('学習の記録にある値は、どのチャンネルの値かが分かるように書く', () => {
+    const { rerender } = render(
+      fields({ state: 'scaled', center: [300, 0], scale: [18.137, 0.00927] }, ['y0', 'y1']),
+    )
+    const radio = screen.getByRole('radio', { name: '学習の記録にある値で、元の単位に戻す' })
+    expect(radio).toBeChecked()
+    expect(radio).toHaveAccessibleDescription(
+      '学習のコードが正解から引いた値と、割った値を使います (y0 は 300 と 18.14、y1 は 0 と 0.00927)。',
+    )
+    // 標準化したと分かっていれば, 値を書く選び方は出さない. 戻さないなら, 注意を出す
+    expect(screen.getAllByRole('radio')).toHaveLength(2)
+    expect(screen.getByRole('radio', { name: '戻さない' })).toHaveAccessibleDescription(
+      '標準化されたままの値で使うときだけ選びます。',
+    )
+    rerender(fields({ state: 'scaled', center: [300], scale: [18.137] }, ['y'], 'none'))
+    expect(screen.getByText(/^標準化されたままの値が出ます/)).toBeInTheDocument()
+  })
+
+  it('標準化せずに学習したと分かれば、選ばせずに、戻さないことだけを伝える', () => {
+    render(fields({ state: 'plain', ...none }, ['y']))
+    expect(screen.getByRole('status')).toHaveTextContent(
+      /標準化せずに学習したモデルです。.*戻しません。$/,
+    )
+    expect(screen.queryByRole('radio')).toBeNull()
+  })
+
+  it('分からなければ、どれも選ばずに出し、戻さないと決めたら注意を出す', () => {
+    const { rerender } = render(fields({ state: 'unknown', ...none }, ['y']))
+    for (const radio of screen.getAllByRole('radio')) expect(radio).not.toBeChecked()
+    expect(screen.queryByText(/標準化されたままの値が出ます/)).toBeNull()
+    rerender(fields({ state: 'unknown', ...none }, ['y'], 'none'))
+    expect(screen.getByText(/標準化されたままの値が出ます/)).toBeInTheDocument()
+  })
+
+  it('値を書く欄は書くと決めたときだけ出し、チャンネルの順を示す', () => {
+    const unknown = { state: 'unknown' as const, ...none }
+    const { rerender } = render(fields(unknown, ['y0', 'y1'], 'train'))
+    expect(screen.queryByLabelText(/^引いた値/)).toBeNull()
+    rerender(fields(unknown, ['y0', 'y1'], 'given'))
+    expect(screen.getByLabelText('引いた値 (y0, y1 の順にカンマ区切り)')).toBeInTheDocument()
+    expect(screen.getByLabelText('割った値 (y0, y1 の順にカンマ区切り)')).toBeInTheDocument()
+    rerender(fields(unknown, ['y'], 'given'))
+    expect(screen.getByLabelText('引いた値')).toBeInTheDocument()
   })
 })

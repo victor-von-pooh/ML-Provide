@@ -1,3 +1,5 @@
+import type { ValueUnit } from '../lib/arrays'
+
 /** ディレクトリの中身の 1 つ */
 export interface Entry {
   name: string
@@ -957,6 +959,8 @@ export interface ItemStep {
 export interface DatasetDescription {
   path: string
   format_version: number
+  /** 正解が数値の配列のデータセットの, 正解の名前, 形, チャンネルの名前 (他は null) */
+  array_target?: { name: string | null; shape: number[]; channels: string[] } | null
   name?: string | null
   role?: string | null
   target?: { kind: string | null; entries: string[]; origin: TargetOrigin | null }
@@ -1119,6 +1123,10 @@ export interface Bundle {
   uses_problem?: boolean
   /** 写真 1 枚を受け付けるか (画像の分類の推論パッケージ. ML-Studio のスマホ用の API が使う) */
   accepts_photo?: boolean
+  /** 数値の配列の予測の値の単位 (ValueUnit. 配列でなければ null か無し) */
+  value_unit?: ValueUnit | null
+  /** 予測を元の単位の値と言えないときの注意 (他は null か無し) */
+  unit_note?: UnitNote | null
   /** つないだ問題が保存場所の <識別子>/problem.yaml なら識別子 (一覧だけ. ML-Studio で選んだ問題で絞る) */
   problem_id?: string | null
   /** 出どころ (登録の場所かコピー元) を出力先に持つプロジェクトを記録した問題の識別子 (一覧だけ) */
@@ -1406,6 +1414,10 @@ export interface Result {
   summary: Summary | null
   sentences: string[]
   columns?: string[]
+  /** 数値の配列の予測の値の単位 (ValueUnit. 配列の結果だけ) */
+  value_unit?: ValueUnit | null
+  /** 予測を元の単位の値と言えないときの注意 (他は null か無し) */
+  unit_note?: UnitNote | null
   kind?: string | null
   /** 何期も先の予測の結果か (表は先の行だけ) */
   forecast?: boolean
@@ -1622,6 +1634,12 @@ export interface ArtifactPreview {
   input_note?: string | null
 }
 
+/** 数値の配列の予測を, 元の単位の値と言えないときの注意 (text) と直し方 (next) */
+export interface UnitNote {
+  text: string
+  next: string
+}
+
 /** 意思決定の決め方 (値は数か, 予測の表の列の名前) */
 export interface Decision {
   type: 'quantity' | 'select' | 'triage'
@@ -1769,7 +1787,8 @@ export interface BundleCreateBody {
   output?: string | null
   kind?: string | null
   /** 引く値と割る値 (center, scale) か, 学習用の分割の平均と標準偏差 (train) */
-  target_scale?: { center: number; scale: number } | 'train' | null
+  /** 数 1 つか, チャンネルの順の並び (数値の配列) */
+  target_scale?: { center: number | number[]; scale: number | number[] } | 'train' | null
   conclusion?: Rules | null
   copy_weights: boolean
   role?: string | null
@@ -1954,6 +1973,19 @@ export interface PlaceVerdict {
   experiment: string | null
   /** 判定 (たどれなければ判定できない) */
   verdict: RunVerdict
+  /** 学習の記録から分かる, 数値の配列の正解の標準化 */
+  array_scale?: LearnedScale | null
+}
+
+/**
+ * 数値の配列の正解を, 学習のコードがどう標準化したか. state は, 標準化した (scaled), していない
+ * (plain), 学習のコードが作った推論パッケージに戻す値が無い (unstated), 分からない (unknown).
+ * center と scale は, 標準化に使ったチャンネルの順の平均と標準偏差 (scaled だけ. 他は null)
+ */
+export interface LearnedScale {
+  state: 'scaled' | 'plain' | 'unstated' | 'unknown'
+  center: number[] | null
+  scale: number[] | null
 }
 
 /** 問題の設定に記録したプロジェクトの, 方策パッケージ (実験の policy) を持つ実験 */
@@ -2229,4 +2261,59 @@ export interface FileReading {
   missing: string[]
   /** 要る列が分かったか (偽なら, 列がそろうかは推論のときまで分からない) */
   columns_known: boolean
+}
+
+/** 見比べの, 左右のどちらか */
+export type Side = 'left' | 'right'
+
+/** 1 組への答え (same は同じくらい) */
+export type SideChoice = Side | 'same'
+
+/** 見比べるモデル. bundle は推論パッケージの id (消した後も記録に残る) */
+export interface SideBySideModel {
+  bundle: string
+  name: string
+  added_at: string | null
+  /** 推論パッケージの中身が, 始めたときと同じ, 作り直されて違う, 消えているか読めない */
+  bundle_now: 'same' | 'changed' | 'missing'
+}
+
+/** 数え終えた見比べの結果 */
+export interface SideBySideResult {
+  /** モデルごとの選ばれた組の数と, 測った結果の番号 (models と同じ順) */
+  models: { bundle: string; wins: number; measurement: string }[]
+  /** 同じくらいと答えた組の数 */
+  same: number
+  /** 良いと言えるモデルの推論パッケージの id (分からなければ null) */
+  chosen: string | null
+  /** 選ばれた割合の差 (1 つ目 - 2 つ目) と 90 % の信頼区間 */
+  gap: { value: number; low: number | null; high: number | null }
+  /** 答えの限界の文 */
+  limits: string[]
+  /** 分からなかったので, 組を足せるか */
+  can_add: boolean
+}
+
+/** 2 つのモデルが作ったものを人が見比べる記録 (`/api/side-by-side`) */
+export interface SideBySide {
+  id: string
+  /** 出力の種類 (見せる部品を選ぶ) */
+  kind: string
+  created_at: string
+  /** 見比べる 2 つ (並びは左右と関係ない) */
+  models: SideBySideModel[]
+  /** 出力を作っている, 作れずに止まった, 答えられる, 数え終えた */
+  state: 'making' | 'stopped' | 'answering' | 'counted'
+  /** 出力を作り終えた組の数 */
+  made: number
+  /** 数え終えて, 答えを変えられなくなった組の数 (先頭から) */
+  counted: number
+  /** 出力の作り方の限界の文 (答えている間も見せる) */
+  notes: string[]
+  /** 作れなかった理由. 数え終えた後なら, 足す組を作れなかった理由 */
+  error: string | null
+  /** 組ごとの答えと, 左に置いたモデルの推論パッケージの id (見終わるまで null) */
+  pairs: { choice: SideChoice | null; left: string | null }[]
+  /** 数え終えるまで null */
+  result: SideBySideResult | null
 }

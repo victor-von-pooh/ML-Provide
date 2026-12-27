@@ -164,6 +164,9 @@ uv run python ../frontend/e2e/make_policy.py "$WORK/policy-project"
 # 拡散のモデルの雑音の予測器の定義と, 少しだけ学習した実験 (雑音だけの推論パッケージの元)
 uv run python ../frontend/e2e/make_noise.py "$WORK/noise"
 
+# ノイズから画像を作る小さなモデルの定義と 2 つの重み (2 つのモデルを見比べる画面のため)
+uv run python ../frontend/e2e/make_images.py "$WORK/images"
+
 # 骨組みのプロジェクトの実験の中に, 表の生成の骨組みの学習のように, 表を作る拡散のモデルの
 # 重み, 列の符号化と, 表の出力の雑音だけの推論パッケージ (バージョン 7. ML-Inference の make_bundle) を作る
 uv run python ../frontend/e2e/make_table.py "$WORK/project"
@@ -211,6 +214,10 @@ PYTHONPATH="$E2E_DIR${PYTHONPATH:+:$PYTHONPATH}" \
 # 雑音の除去の学習のスクリプトと同じ形の推論パッケージ (出力の形 audio. バージョン 22. ML-Inference の
 # make_bundle) と, 推論する雑音の入った音声と正解の表のフォルダを書く
 uv run python ../frontend/e2e/make_audio.py "$WORK/audio"
+
+# 単位の違う 2 チャンネルの場の配列のデータセット, モデルの定義, 標準化して学習した実験と, 推論する
+# 配列のファイルを書く
+uv run python ../frontend/e2e/make_array.py "$WORK/array"
 
 # 段に分けた問題 (傘を持っていくか) と, 段ごとの学習のプロジェクトの実験 (傘の段は湿度ありと
 # 雨の量だけの 2 つ). 条件を変えた結果に名前を付けて比べるため

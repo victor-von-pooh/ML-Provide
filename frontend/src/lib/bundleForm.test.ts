@@ -2,12 +2,14 @@ import { describe, expect, it } from 'vitest'
 
 import type { ProcedureEntry } from '../api/types'
 import {
+  buildArrayScale,
   buildInputs,
   buildOutputOptions,
   buildProcedure,
   EMPTY_OUTPUT,
   EMPTY_PROCEDURE,
   optionValue,
+  planArrayUnit,
 } from './bundleForm'
 import { optionsText } from './outputs'
 
@@ -95,6 +97,88 @@ describe('buildInputs', () => {
     ).toEqual({
       x: { source: 'state' },
     })
+  })
+})
+
+describe('planArrayUnit', () => {
+  const channels = ['y0', 'y1']
+  const scaled = { state: 'scaled' as const, center: [300, 0], scale: [20, 0.01] }
+  const none = { center: null, scale: null }
+
+  it('標準化して学習したと分かれば、記録の値で戻すのを初めにする', () => {
+    expect(planArrayUnit(scaled, channels, null)).toEqual({
+      state: 'scaled',
+      choices: ['record', 'none'],
+      unit: 'record',
+    })
+    // 書いた値で戻すのは, 記録から分からないときだけ (前に選んでいても使わない)
+    expect(planArrayUnit(scaled, channels, 'given').unit).toBe('record')
+    expect(planArrayUnit(scaled, channels, 'none').unit).toBe('none')
+  })
+
+  it('標準化せずに学習したと分かれば、戻す選び方を出さず、前に選んだものも使わない', () => {
+    const plan = planArrayUnit({ state: 'plain', ...none }, channels, 'train')
+    expect(plan).toEqual({ state: 'plain', choices: ['none'], unit: 'none' })
+  })
+
+  it('学習のコードが戻す値を渡していなければ、戻さないのを初めにし、戻す方も選べる', () => {
+    const unstated = { state: 'unstated' as const, ...none }
+    expect(planArrayUnit(unstated, channels, null).unit).toBe('none')
+    expect(planArrayUnit(unstated, channels, 'train').unit).toBe('train')
+  })
+
+  it('分からなければ、初めには選ばない。記録とチャンネルの数が違うときと、記録を読めないときも同じ', () => {
+    const unknown = { state: 'unknown', choices: ['train', 'given', 'none'], unit: null }
+    expect(planArrayUnit({ state: 'unknown', ...none }, channels, null)).toEqual(unknown)
+    expect(planArrayUnit(scaled, ['y'], null)).toEqual(unknown)
+    expect(planArrayUnit(scaled, ['y'], 'record')).toEqual(unknown)
+    expect(planArrayUnit(null, channels, null)).toEqual(unknown)
+  })
+})
+
+describe('buildArrayScale', () => {
+  it('決まるまでは、選ぶように伝える', () => {
+    expect(buildArrayScale(null, '', '', ['y0', 'y1'])).toEqual({
+      scale: null,
+      problems: ['標準化して学習したモデルかを確認して、選んでください'],
+    })
+  })
+
+  it('学習の記録にある値は、そのまま渡す', () => {
+    const learned = { state: 'scaled' as const, center: [300, 0], scale: [20, 0.01] }
+    expect(buildArrayScale('record', '1', '2', ['y0', 'y1'], learned)).toEqual({
+      scale: { center: [300, 0], scale: [20, 0.01] },
+      problems: [],
+    })
+  })
+
+  it('学習用の正解から求めるか、戻さないなら、書いた値は使わない', () => {
+    expect(buildArrayScale('train', 'x', '', ['y0', 'y1'])).toEqual({
+      scale: 'train',
+      problems: [],
+    })
+    expect(buildArrayScale('none', '1', '2', ['y0', 'y1'])).toEqual({ scale: null, problems: [] })
+  })
+
+  it('書いた値は、チャンネルの順の並びにする', () => {
+    expect(buildArrayScale('given', '300, 0', '8, 0.01', ['y0', 'y1'])).toEqual({
+      scale: { center: [300, 0], scale: [8, 0.01] },
+      problems: [],
+    })
+    expect(buildArrayScale('given', '300', '8', ['y']).scale).toEqual({ center: [300], scale: [8] })
+  })
+
+  it('チャンネルと数が合わない値、数でない値、正でない割った値は通知する', () => {
+    expect(buildArrayScale('given', '300', '8, 0.01', ['y0', 'y1']).problems).toEqual([
+      '引いた値をチャンネルの順 (y0, y1) に 2 個の数で書いてください',
+    ])
+    expect(buildArrayScale('given', 'a', '', ['y']).problems).toEqual([
+      '引いた値を 1 つの数で書いてください',
+      '割った値を 1 つの数で書いてください',
+    ])
+    expect(buildArrayScale('given', '300, 0', '8, 0', ['y0', 'y1']).problems).toEqual([
+      '割った値は正の数にしてください',
+    ])
   })
 })
 
