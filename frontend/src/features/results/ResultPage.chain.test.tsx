@@ -353,13 +353,13 @@ describe('段をつないだ結果', () => {
     expect(notes).toHaveTextContent('学習・評価の段階で、列を使いたい段を学習し直してください。')
   })
 
-  it('前の段で先の行の予測を入れた行も、段の呼び方と一緒に出す', async () => {
+  it('前の段で重複する行の予測を入れた行も、段の呼び方と一緒に出す', async () => {
     const chain = shown.chain as ResultChain
     const parts = chain.parts.map((part) => (part.index === 0 ? { ...part, copied_rows: 2 } : part))
     currentResult = { ...shown, chain: { ...chain, parts } }
     renderPage()
     expect(await screen.findByRole('note', { name: '推論に渡したデータの注意' })).toHaveTextContent(
-      '1 段目「天気」で重複とみなした 2 行には、先の行の予測が入っています。',
+      '1 段目「天気」で重複とみなした 2 行には、その行の予測ではなく、',
     )
   })
 

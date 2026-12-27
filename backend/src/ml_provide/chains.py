@@ -511,7 +511,7 @@ def step_columns(
         keys.add(spec["time"])
 
     # 過去の値の列は, 目的変数の値から作る. 重複を目的変数とほかの列で比べる
-    # 手順は, 目的変数が無いと違う行を重複とみなし, 先の行の予測を写す
+    # 手順は, 目的変数が無いと違う行を重複とみなし, 上にある行の予測を写す
     if op == "lag" or (op == "drop_duplicates" and changed - set(targets)):
         read = changed | keys
     else:
@@ -1305,8 +1305,8 @@ def chain_meta(
         problem_id, problem (名前), final, parts (段ごとの id, index,
         bundle_id, bundle (名前), outputs, inputs, horizon, experiment
         (元の実験の出力先からの場所), columns (モデルが使う入力の列),
-        copied_rows (重複とみなして先の行の予測を入れた行の数. 無ければ
-        None), trained (学習したときの目的変数, 読み方, 学習のデータ))
+        copied_rows (重複とみなして, 重複する行の予測を入れた行の数. 無けれ
+        ば None), trained (学習したときの目的変数, 読み方, 学習のデータ))
     """
     # 段ごとの推論パッケージと何期先 (元の実験, 使った列, 学習のときの記録は, 後でパッケージを消しても
     # 何で推論したかが分かるように残す)

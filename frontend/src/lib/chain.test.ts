@@ -202,7 +202,7 @@ describe('段に分けた問題の行の段の並び', () => {
   })
 })
 
-describe('先の行の予測を入れた行の数', () => {
+describe('重複する行の予測を入れた行の数', () => {
   it('推論パッケージ 1 つの結果は、結果の数をそのまま返す', () => {
     expect(copiedRows({ copied_rows: 3 })).toEqual([{ part: null, rows: 3 }])
     expect(copiedRows({ copied_rows: null })).toEqual([])

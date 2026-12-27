@@ -25,7 +25,7 @@ export function partTitleOf(parts: Pick<ChainPart, 'index' | 'id'>[], name: stri
 }
 
 /**
- * 重複とみなして先の行の予測を入れた行の数. 段をつないだ結果は, 前の段の予測も最終の答えに関わる
+ * 重複とみなして, 重複する行の予測を入れた行の数. 段をつないだ結果は, 前の段の予測も最終の答えに関わる
  * ので, 入れた段ごとに段の呼び方と一緒に返す
  */
 export function copiedRows(

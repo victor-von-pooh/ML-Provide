@@ -23,7 +23,7 @@ function unusedReason(checked: boolean, chained: boolean): string {
 }
 
 /**
- * 推論に渡したデータの注意 (何期先の予測か, 先の行の予測が入った行, 推論に使わなかった列).
+ * 推論に渡したデータの注意 (何期先の予測か, 重複する行の予測が入った行, 推論に使わなかった列).
  * 前の推論の結果をそのまま渡したときに, 使われた列を読み違えないため.
  * part が top なら結論の上に置く注意 (推論に使わなかった列のほか) だけを出し, unused なら
  * 結果に関わらない「推論に使わなかった列」だけを閉じた補足の欄で出す (結論より先に読ませないため)
@@ -47,7 +47,7 @@ export function InputNotices({
   checked?: boolean
   /** 段をつないだ結果か */
   chained?: boolean
-  /** 重複とみなして先の行の予測を入れた行の数 (段をつないだ結果は, 入れた段ごとに段の呼び方も) */
+  /** 重複する行の予測を入れた行の数 (段をつないだ結果は, 入れた段ごとに段の呼び方も) */
   copied?: { part: string | null; rows: number }[]
   /** 出す部分 (all は全て, top は結論の上に置く注意, unused は推論に使わなかった列の補足) */
   part?: 'all' | 'top' | 'unused'
@@ -112,10 +112,14 @@ export function InputNotices({
         // その行の値での予測と読み違えるので, 注意の枠で理由と直し方を書く
         <Card tone="warning" landmark={false}>
           <p className="text-sm text-warning-text">
-            {copies.map(
-              ({ part: name, rows }) =>
-                `${name ? `${name}で` : ''}重複とみなした ${rows.toLocaleString()} 行には、先の行の予測が入っています。`,
-            )}
+            {/* 残した行は表で最初の行とは限らない (先に空の行を除くモデルなど) ので,「上にある行」と書く */}
+            {copies
+              .map(
+                ({ part: name, rows }) =>
+                  `${name ? `${name}で` : ''}重複とみなした ${rows.toLocaleString()} 行`,
+              )
+              .join('と、')}
+            {'には、その行の予測ではなく、重複する行のうち表で上にある行の予測が入っています。'}
             過去の値を学習のときと同じ行から作れるように、推論でも重複を除くからです。行ごとに別の予測が要るときは、
             {STAGE_NAMES.data}の段階で重複を除く手順を見直して、学習し直してください。
           </p>
