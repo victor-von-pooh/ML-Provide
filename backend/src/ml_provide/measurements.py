@@ -26,7 +26,6 @@ from ml_provide.api import (
     user_error,
 )
 from ml_provide.measure import (
-    LEAD_CURRENT,
     MANY_TARGETS,
     Found,
     aligned,
@@ -47,9 +46,14 @@ from ml_provide.measure import (
     steady_bundle,
     table_rows,
 )
+from ml_provide.period_rivals import (
+    measure_period_current,
+    measure_period_simple,
+    merged,
+)
 from ml_provide.periods import (
     PERIOD_METHOD,
-    PERIOD_SIMPLE,
+    RECUT,
     WHOLE_PERIOD,
     in_period_words,
     period_of,
@@ -222,13 +226,18 @@ def content_view(found: Found, set_aside: bool) -> dict[str, Any]:
     Returns
     ----------
     view: dict[str, Any]
-        id, notes (知らせる文) と, items を除いた中身
+        id, notes (知らせる文) と, items と recut を除いた中身. 期間で測った
+        結果なら, 件の数で書いた文を, その期間のまとまりの長さで言い直す
     """
     measurement_id, content = found
     # 1 件ごとの数は行の数だけあり, 答えには要らない. 番号で読む API が返す
-    kept = {key: value for key, value in content.items() if key != "items"}
+    kept = {key: value for key, value in content.items()
+            if key not in ("items", RECUT)}
     view = {"id": measurement_id, "notes": notes_of(content, set_aside),
             **kept}
+    period = period_of(content)
+    if period is not None:
+        view = in_period_words(view, period["days"])
 
     return view
 
@@ -417,9 +426,13 @@ def comparison_view(
         },
     }
     # 期間で測ったときは, 何週間分で測り, 何週間分あれば言い切れるかを伝える
+    # (結果ごとの文は content_view が, その結果のまとまりの長さで言い直す)
     period = period_of(result[1])
     if period is not None:
-        view = in_period_words(view, period["days"])
+        view.update({
+            name: in_period_words(view[name], period["days"])
+            for name in ("answer", "answer_reason", "gap", "gap_reason")
+        })
 
     return view
 
@@ -432,8 +445,8 @@ def measure(
     推論パッケージと, 今のやり方と, 簡単なやり方を, 同じ評価で測って残す関数
 
     同じものを同じ評価と同じデータで前に測っていれば, その結果を返す. 「時間と
-    ともに進むデータ」の評価では, 先の期を予測する推論パッケージどうしだけを
-    比べる
+    ともに進むデータ」の評価では, 今のやり方と簡単なやり方も, 推論パッケージと
+    同じ期間に同じ先の期を当てたものとして測る
 
     Parameters
     ----------
@@ -510,17 +523,16 @@ def measure(
         simple: tuple[Optional[list[Found]], Optional[str]] = (
             None, MANY_TARGETS
         )
-        if basis.moving:
-            # (どちらも正解のある行を 1 件と数えるので, 予測を出した行で数えた
-            # モデルの件とは合わない)
-            current, simple = (None, LEAD_CURRENT), (None, PERIOD_SIMPLE)
-        elif len(basis.targets) == 1:
-            spec = rival_spec(
-                store, bundle_id, bundle, {"bundle": {"path": path}},
-                basis.targets[0]
-            )
+        if len(basis.targets) == 1:
+            spec = rival_spec(store, bundle_id, bundle,
+                              {"bundle": {"path": path}}, basis.targets[0])
 
             def find_current(asked: dict[str, Any]) -> Found:
+                if basis.moving:
+                    return measure_period_current(
+                        store, entry, bundle, basis, result[1], spec,
+                        body.set_aside
+                    )
                 place = Path(asked["data"]["source"]).expanduser().resolve()
                 same = replace(
                     basis, evaluation=asked, source=place,
@@ -538,8 +550,19 @@ def measure(
             if before is not None:
                 whole_current = attempt(lambda: find_current(before),
                                         explain_current)
+
+            def find_simple() -> list[Found]:
+                if not basis.moving:
+                    return measure_simple(store, bundle, basis, spec, rows)
+                found = measure_period_simple(store, entry, bundle, basis,
+                                              result[1])
+
+                return found if current[0] is None else merged(
+                    found, current[0]
+                )
+
             simple = attempt(
-                lambda: measure_simple(store, bundle, basis, spec, rows),
+                find_simple,
                 lambda error: message_of(
                     error, "簡単なやり方を測れませんでした"
                 )
@@ -640,7 +663,8 @@ def get_measurement(request: Request, measurement_id: str) -> dict[str, Any]:
     Returns
     ----------
     content: dict[str, Any]
-        ml_quest.measured の値
+        ml_quest.measured の値 (期間で測った結果なら, 切りそろえるための記録
+        recut も)
 
     Raises
     ----------

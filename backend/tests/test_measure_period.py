@@ -11,7 +11,6 @@ import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 from ml_inference.recent import OTHER_FORM
-from ml_quest.conclusion import REACHED, SIMPLE_UNCHECKED
 from test_api import client  # noqa: F401
 from test_measurements import (
     CHOOSE,
@@ -279,12 +278,11 @@ def test_compares_in_unused_period(
         "は 30 週間分以上必要です。"
     ]
     assert view["left_out_effect"] is None
-    assert view["current"]["reason"] == measure_module.LEAD_CURRENT
-    assert view["simple"]["reason"] == periods.PERIOD_SIMPLE
 
     # 番号からも同じ答え. 測り直さず, 相手を入れ替えると差の向きだけが変わる
     names = saved(client)
-    assert len(names) == 2
+    # (2 つのモデルと, 簡単なやり方の 3 つの候補)
+    assert len(names) == 5
     answered = client.post("/api/measurements/answer", json={
         "question": CHOOSE, "measurement": mine["id"], "other": rival["id"],
     }).json()
@@ -296,7 +294,9 @@ def test_compares_in_unused_period(
     assert swapped["gap"]["period"]["start"] == day_name(119)
     assert swapped["answer"]["answer"] == "second"
     assert swapped["answer"]["limits"] == answer["limits"]
-    assert saved(client) == names
+    # (増えるのは, 前のモデルの期間で測った簡単なやり方の 3 つだけ)
+    again = saved(client)
+    assert set(names) < set(again) and len(again) == 8
 
 
 def test_rows_not_predicted(
@@ -360,13 +360,12 @@ def test_rows_not_predicted(
     )
 
 
-def test_usable_without_simple(
+def test_usable_needs_more_days(
     client: TestClient, tmp_path: Path  # noqa: F811
 ) -> None:
     """
-    使ってよい線に届いても, 簡単なやり方と比べられないので「条件付き」までに
-    し, 線に届いたかがはっきりしなければ日が進むのを待つ文を返すことを確かめる
-    関数
+    使ってよい線に届いたかがはっきりしなければ, 日が進むのを待つ文を返すことを
+    確かめる関数
 
     Parameters
     ----------
@@ -380,30 +379,17 @@ def test_usable_without_simple(
     None
     """
     bundle = add_ahead(client, tmp_path, "前", sales(103), [2.0, 1.0])
+    frame = sales(120)
     csv = tmp_path / "rows.csv"
-
-    def answer_for(days: int, line: float) -> dict[str, Any]:
-        sales(days).to_csv(csv, index=False)
-        view = post(client, bundle, moving_of(csv),
-                    question={**USABLE, "line": line})
-        answer: dict[str, Any] = view["answer"]
-        return answer
-
-    # 誤差は 63 くらい. 正解の分かる日が 30 週間分あっても言い切らない
-    reached = answer_for(298, 80.0)
-    assert reached["level"] == "unclear"
-    assert reached["reasons"] == [REACHED, SIMPLE_UNCHECKED]
+    frame.to_csv(csv, index=False)
 
     # 線が測った値と同じとき
-    middle = errors_of(sales(120), [2.0, 1.0], [3], 89, 116).mean()
-    unsure = answer_for(120, float(middle))
+    middle = float(errors_of(frame, [2.0, 1.0], [3], 89, 116).mean())
+    unsure = post(client, bundle, moving_of(csv),
+                  question={**USABLE, "line": middle})["answer"]
     assert unsure["level"] == "unknown"
     assert periods.MORE_DAYS in unsure["missing"][0]
     assert "件数" not in "".join(unsure["missing"] + unsure["limits"])
-
-    # 線も比べる相手も無ければ答えない
-    plain = post(client, bundle, moving_of(csv), question=USABLE)
-    assert plain["answer"]["level"] == "unknown"
 
 
 def test_one_block(
