@@ -5,7 +5,15 @@ from typing import Any, Optional
 import pytest
 import yaml
 from fastapi.testclient import TestClient
-from ml_quest.verdict import LEVEL_BADGES, UNREADABLE
+from ml_quest.verdict import (
+    LEVEL_BADGES,
+    PLAIN_ADVICE,
+    PLAIN_REASON,
+    PLAIN_TITLE,
+    PLAIN_UNCLEAR,
+    UNREADABLE,
+    UNTESTED_UNCLEAR,
+)
 from test_api import client, create, write_project  # noqa: F401
 from verdict_helpers import BAD_ROW, write_evaluation
 
@@ -14,6 +22,7 @@ from ml_provide.briefs import (
     REFERENCE_POINT,
     RETRAIN_NEXT,
     TARGET_NEXT,
+    UNCLEAR_NEXT,
     aligned_brief,
     with_level,
 )
@@ -180,6 +189,54 @@ def test_aligned_measures() -> None:
     plain = aligned_brief(brief("unknown"), test)
     assert plain is not None
     assert plain["measures"] == [{"text": trained, "role": "other"}]
+
+
+@pytest.mark.parametrize(("before", "after", "following"), [
+    ("", "", ""),
+    # 今のやり方の問いに答える勧めは, 黄の理由ではないので並べない
+    ("その相手とも比べるには、「今のやり方をデータでどう書きますか」に答えて学習し"
+     "直してください。", "", ""),
+    # 今のやり方とも比べていなければ, 同じことをする文を 2 つ並べない
+    (PLAIN_ADVICE + UNTESTED_UNCLEAR, "", ""),
+    # 評価も欠けていれば, 確かめることも並べる
+    ("", "学習し直す前に、エラーの内容を確かめてください。",
+     "学習し直す前に、エラーの内容を確かめてください。"),
+], ids=["plain", "question", "current", "missing"])
+def test_aligned_without_plain_rival(
+    before: str, after: str, following: str
+) -> None:
+    """
+    予測を使わずに決める場合と比べていないので黄になった実験の結果は, データを
+    増やすことではなく, 何と比べるために学習し直すのかを次にすることに出す
+    ことを確かめる関数
+
+    Parameters
+    ----------
+    before: str
+        判定の文の, 予測を使わずに決める場合の前の文
+    after: str
+        その後の文
+    following: str
+        次にすることの, 学習し直すことの後の文
+
+    Returns
+    ----------
+    None
+    """
+    # (正解の列と比べた, 渡した表の要約)
+    given = {**brief("reliable"), "check_level": "good"}
+    text = f"数の文。{before}{PLAIN_REASON}{PLAIN_ADVICE}{PLAIN_UNCLEAR}{after}"
+    verdict = {**level("unclear"), "title": PLAIN_TITLE, "text": text}
+    found = aligned_brief(given, verdict)
+    assert found is not None
+    assert (found["level"], found["next"]) == ("unclear", (
+        "予測を使わずに決める場合と比べるには、学習のプロジェクトを書き出し"
+        "直してから、学習し直してください。" + following
+    ))
+    # 差がはっきりしない黄は, 今までどおり
+    found = aligned_brief(given, level("unclear"))
+    assert found is not None
+    assert found["next"] == UNCLEAR_NEXT
 
 
 def test_aligned_same_measure() -> None:

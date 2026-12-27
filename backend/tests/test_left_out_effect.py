@@ -735,6 +735,7 @@ def test_other_settings_cannot_be_compared(
         response = client.post("/api/measurements/answer", json={
             "question": asked_line(4.0), "left_out": 8, "whole": whole_id,
             "measurement": view["measurement"]["id"],
+            "simple": view["simple"]["candidates"],
             "other": view["other"]["measurement"]["id"],
         })
         found = response.json()

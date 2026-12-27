@@ -1664,7 +1664,8 @@ def beats_current(
 
 def doubt_of(
     result: dict[str, Any], line: Optional[float],
-    current: Optional[dict[str, Any]], effect: Optional[dict[str, Any]]
+    current: Optional[dict[str, Any]], simple: Optional[dict[str, Any]],
+    effect: Optional[dict[str, Any]]
 ) -> Optional[str]:
     """
     使ってよいと言えても, 残った行の偏りのために言い切れない理由を返す関数
@@ -1680,6 +1681,9 @@ def doubt_of(
         使ってよい線
     current: Optional[dict[str, Any]]
         今のやり方を測った結果 (aligned の値)
+    simple: Optional[dict[str, Any]]
+        簡単なやり方を測った結果 (aligned の値). 渡さないと, 線に届いても
+        「使ってよい」と答えないので, 偏っているように見える
     effect: Optional[dict[str, Any]]
         left_out_effect の値
 
@@ -1699,7 +1703,7 @@ def doubt_of(
         for guard, metric in zip(guards, others, strict=True)
     )]}
     usable = ml_quest.judge_usable(
-        strict, None if line is None else raised(line, first), current
+        strict, None if line is None else raised(line, first), current, simple
     )
     if usable.level != "good":
         return EASIER_ROWS
@@ -1766,7 +1770,9 @@ def judge(
         result, question.get("line"), current, simple
     )
     if usable.level == "good":
-        doubt = doubt_of(result, question.get("line"), current, effect)
+        doubt = doubt_of(
+            result, question.get("line"), current, simple, effect
+        )
         if doubt is not None:
             usable = replace(usable, level="unclear",
                              reasons=[*usable.reasons, doubt])

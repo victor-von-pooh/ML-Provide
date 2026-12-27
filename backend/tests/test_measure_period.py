@@ -11,6 +11,7 @@ import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 from ml_inference.recent import OTHER_FORM
+from ml_quest.conclusion import REACHED, SIMPLE_UNCHECKED
 from test_api import client  # noqa: F401
 from test_measurements import (
     CHOOSE,
@@ -358,12 +359,13 @@ def test_rows_not_predicted(
     )
 
 
-def test_usable_by_length_of_period(
+def test_usable_without_simple(
     client: TestClient, tmp_path: Path  # noqa: F811
 ) -> None:
     """
-    使ってよいかの答えを, 測った期間の長さで言い切るかを決め, 足りないときに
-    待つ長さが分かる文を返すことを確かめる関数
+    使ってよい線に届いても, 簡単なやり方と比べられないので「条件付き」までに
+    し, 線に届いたかがはっきりしなければ日が進むのを待つ文を返すことを確かめる
+    関数
 
     Parameters
     ----------
@@ -386,22 +388,19 @@ def test_usable_by_length_of_period(
         answer: dict[str, Any] = view["answer"]
         return answer
 
-    # 誤差は 63 くらい. 84 日目より後の, 正解の分かる日が 30 週間分あれば言い
-    # 切る
-    short, long = answer_for(297, 80.0), answer_for(298, 80.0)
-    assert (short["level"], long["level"]) == ("unclear", "good")
-    assert short["limits"] == [periods.SHORT_PERIOD.format(
-        count="29 週間", needed="30 週間"
-    )]
-    assert long["limits"] == []
-    # 線が測った値と同じなら, 日が進むのを待つ
+    # 誤差は 63 くらい. 正解の分かる日が 30 週間分あっても言い切らない
+    reached = answer_for(298, 80.0)
+    assert reached["level"] == "unclear"
+    assert reached["reasons"] == [REACHED, SIMPLE_UNCHECKED]
+
+    # 線が測った値と同じとき
     middle = errors_of(sales(120), [2.0, 1.0], [3], 89, 116).mean()
     unsure = answer_for(120, float(middle))
     assert unsure["level"] == "unknown"
     assert periods.MORE_DAYS in unsure["missing"][0]
     assert "件数" not in "".join(unsure["missing"] + unsure["limits"])
 
-    # 簡単なやり方とは比べられないので, 線が無ければ答えない
+    # 線も比べる相手も無ければ答えない
     plain = post(client, bundle, moving_of(csv), question=USABLE)
     assert plain["answer"]["level"] == "unknown"
 
