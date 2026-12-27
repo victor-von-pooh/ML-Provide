@@ -3963,6 +3963,64 @@ def read_frame(place: Path, meta: dict[str, Any]) -> pd.DataFrame:
     return frame
 
 
+def readable_result_bundle(
+    meta: dict[str, Any], store: Optional[Store]
+) -> Optional[ml_inference.Bundle]:
+    """
+    結果の推論に使った推論パッケージを, 読めるときだけ読む関数
+
+    Parameters
+    ----------
+    meta: dict[str, Any]
+        result.yaml の中身 (bundle_id は推論パッケージの id)
+    store: Optional[Store]
+        登録の保存場所
+
+    Returns
+    ----------
+    bundle: Optional[ml_inference.Bundle]
+        推論パッケージ (登録から外したか, 読めなければ None)
+    """
+    entry = None if store is None else store.find(str(meta.get("bundle_id")))
+    try:
+        bundle = None if entry is None else read_bundle(str(entry["path"]))
+    except (OSError, *USER_ERRORS):
+        bundle = None
+
+    return bundle
+
+
+def input_dtype(
+    meta: dict[str, Any], store: Optional[Store]
+) -> Optional[str]:
+    """
+    数値の配列の結果の, 入力の配列の値の型を返す関数
+
+    結果の表の入力の最小, 最大, 平均は, 複素数の配列では大きさの値なので,
+    画面の見出しで分かるようにするため
+
+    Parameters
+    ----------
+    meta: dict[str, Any]
+        result.yaml の中身
+    store: Optional[Store]
+        登録の保存場所
+
+    Returns
+    ----------
+    dtype: Optional[str]
+        複素数の配列なら complex64. 実数の配列, 他の結果, 推論パッケージを
+        読めない結果は None
+    """
+    if meta.get("output_form") != "array":
+        return None
+    bundle = readable_result_bundle(meta, store)
+    arrays = {} if bundle is None else bundle.dataset.info.get("arrays") or {}
+    dtype: Optional[str] = (arrays.get("input") or {}).get("dtype")
+
+    return dtype
+
+
 def result_view(
     result_id: str, place: Path, meta: Optional[dict[str, Any]] = None,
     store: Optional[Store] = None
@@ -4051,6 +4109,7 @@ def result_view(
         "role": meta.get("role", "predict"),
         "output_form": meta.get("output_form"),
         "output_array": meta.get("output_array"),
+        "input_dtype": input_dtype(meta, store),
         "truth_metric": truth_view(meta),
         "value_unit": meta.get("value_unit"),
         "unit_note": UNIT_NOTES.get(str(meta.get("value_unit"))),
@@ -5299,11 +5358,7 @@ def get_result_arrays(
     path = artifact_file(place, row)
     store = get_store(request)
     meta = with_value_unit(meta, store)
-    entry = store.find(str(meta.get("bundle_id")))
-    try:
-        bundle = None if entry is None else read_bundle(str(entry["path"]))
-    except (OSError, *USER_ERRORS):
-        bundle = None
+    bundle = readable_result_bundle(meta, store)
     with PREVIEW_SLOTS:
         try:
             frame = ml_inference.read_result(place)["frame"]

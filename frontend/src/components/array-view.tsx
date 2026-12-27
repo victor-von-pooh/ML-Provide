@@ -19,16 +19,19 @@ import {
   cellIndex,
   clampSlice,
   colorize,
+  crossesTurn,
   dataRange,
   formatArrayValue,
   gradientCss,
   gridRows,
   positionIn,
+  rangeLabels,
   shapeText,
   sharedRanges,
   sliceSizes,
   symmetricRange,
   thinStride,
+  viewTone,
   type ArrayCell,
   type ArrayTone,
   type ArrayViewData,
@@ -66,11 +69,12 @@ function allMissing(rows: ArrayCell[][]): boolean {
 
 /** 色の範囲の端の値の並び (濃淡の色の目盛りの横に出す文字) */
 function BarLabels({ range, tone }: { range: ValueRange; tone: ArrayTone }) {
+  const ends = rangeLabels(range, tone)
   return (
     <div className="relative w-14 text-[11px] leading-none tabular-nums text-ink-3">
-      <span className="absolute top-0 left-0">{formatArrayValue(range.max)}</span>
-      {tone === 'diff' && <span className="absolute top-1/2 left-0 -translate-y-1/2">0</span>}
-      <span className="absolute bottom-0 left-0">{formatArrayValue(range.min)}</span>
+      <span className="absolute top-0 left-0">{ends.max}</span>
+      {tone !== 'values' && <span className="absolute top-1/2 left-0 -translate-y-1/2">0</span>}
+      <span className="absolute bottom-0 left-0">{ends.min}</span>
     </div>
   )
 }
@@ -234,16 +238,18 @@ function GridPlot({
 // 線の図の大きさ (viewBox の単位) と, 軸に使う余白
 const LINE = { width: 400, height: 170, left: 48, right: 10, top: 10, bottom: 24 }
 
-/** 1 次元の値の並びの線 */
+/** 1 次元の値の並びの線 (位相は, -π と π の境目をまたぐ所で線を切る) */
 function LinePlot({
   values,
   shape,
   range,
+  tone,
   label,
 }: {
   values: ArrayCell[]
   shape: number[]
   range: ValueRange
+  tone: ArrayTone
   label: string
 }) {
   const id = useId()
@@ -258,14 +264,17 @@ function LinePlot({
 
   // 値の無い所で線を切る
   const segments: string[] = []
-  let open = false
+  let last: number | null = null
   values.forEach((value, index) => {
     if (value === null || !Number.isFinite(value)) {
-      open = false
+      last = null
       return
     }
-    segments.push(`${open ? 'L' : 'M'} ${xAt(index).toFixed(1)} ${yAt(value).toFixed(1)}`)
-    open = true
+    const joined = last !== null && !(tone === 'phase' && crossesTurn(last, value))
+    // 前後のどちらともつながらない位相も, 点で見えるようにする
+    const dot = tone === 'phase' && !joined ? ' h 0' : ''
+    segments.push(`${joined ? 'L' : 'M'} ${xAt(index).toFixed(1)} ${yAt(value).toFixed(1)}${dot}`)
+    last = value
   })
 
   /** ポインターの x 座標から, 一番近い値の位置にする */
@@ -289,6 +298,7 @@ function LinePlot({
   const shown = cursor === null ? null : values[cursor]
   const ticks = axisTicks(count, stride)
   const zero = range.min < 0 && range.max > 0
+  const ends = rangeLabels(range, tone)
   return (
     <div className="max-w-[28rem]">
       <svg
@@ -329,9 +339,10 @@ function LinePlot({
           fill="none"
           strokeWidth={2}
           strokeLinejoin="round"
+          strokeLinecap={tone === 'phase' ? 'round' : undefined}
           style={{ stroke: 'var(--series-1)' }}
         />
-        {[range.max, range.min].map((value, at) => (
+        {[ends.max, ends.min].map((text, at) => (
           <text
             key={at}
             x={LINE.left - 5}
@@ -340,7 +351,7 @@ function LinePlot({
             fontSize={11}
             className="fill-ink-3"
           >
-            {formatArrayValue(value)}
+            {text}
           </text>
         ))}
         {ticks.map((tick) => (
@@ -445,7 +456,8 @@ function ChannelSwitch({
 /**
  * 配列の 1 つの切り口を, 見出し, チャンネルの切り替え, 切り口のスライダー, 図, 形と範囲の説明で
  * 描く. 色の範囲は range で渡すと, 並べた図と合わせられる (渡さなければこの切り口の範囲).
- * tone が diff なら 0 を中心にした 2 色で描く. onSelect を渡さなければ切り替えを出さない
+ * tone が diff なら 0 を中心にした 2 色で描く. 複素数の配列の位相は, tone に関わらず一周する色で
+ * 描く. onSelect を渡さなければ切り替えを出さない
  */
 export function ArrayPanel({
   title,
@@ -454,7 +466,7 @@ export function ArrayPanel({
   slice,
   onSelect,
   range,
-  tone = 'values',
+  tone: asked,
   note,
 }: {
   title: string
@@ -471,6 +483,7 @@ export function ArrayPanel({
   const sizes = sliceSizes(data.shape)
   const picked = clampSlice(slice ?? data.slice, sizes)
   const own = dataRange(data)
+  const tone = viewTone(data, asked)
   const shownRange: ValueRange =
     range ?? (tone === 'diff' ? symmetricRange(own) : (own ?? { min: 0, max: 1 }))
   const names = axisNames(data.shape)
@@ -511,16 +524,28 @@ export function ArrayPanel({
       {allMissing(rows) ? (
         <p className="text-sm text-ink-3">表示できる値がありません。</p>
       ) : data.view === 'line' ? (
-        <LinePlot values={rows[0] ?? []} shape={data.shape} range={shownRange} label={label} />
+        <LinePlot
+          values={rows[0] ?? []}
+          shape={data.shape}
+          range={shownRange}
+          tone={tone}
+          label={label}
+        />
       ) : (
         <GridPlot rows={rows} shape={data.shape} range={shownRange} tone={tone} label={label} />
       )}
       <figcaption className="space-y-0.5 text-xs text-ink-3">
         <p>形 {shapeText(data.shape)}</p>
-        <p>
-          {tone === 'diff' ? '差の範囲' : '値の範囲'} {formatArrayValue(shownRange.min)} から{' '}
-          {formatArrayValue(shownRange.max)}
-        </p>
+        {tone === 'phase' ? (
+          <p>
+            位相 (ラジアン)。-π と π は同じ向きです。大きさが 0 に近い所の位相には意味がありません。
+          </p>
+        ) : (
+          <p>
+            {tone === 'diff' ? '差の範囲' : '値の範囲'} {formatArrayValue(shownRange.min)} から{' '}
+            {formatArrayValue(shownRange.max)}
+          </p>
+        )}
         {data.reduced && <p>長い辺が {ARRAY_SIDE_LIMIT} を超えるので、間引いて表示しています。</p>}
         {shownRange.max <= shownRange.min && tone === 'values' && <p>全ての値が同じです。</p>}
         {note && <p>{note}</p>}

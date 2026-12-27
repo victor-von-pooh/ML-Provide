@@ -8,7 +8,14 @@ import type { Result } from '../../api/types'
 import { ArrayCompare, type ArraySelection, type ComparePanel } from '../../components/array-view'
 import { clampSlice, formatArrayValue, sliceSizes } from '../../components/array-view-utils'
 import { Card, ErrorBox, Spinner } from '../../components/common'
-import { errorHeading, isUnscaled, placeText, worstColumn } from '../../lib/arrays'
+import {
+  channelParts,
+  errorHeading,
+  gapText,
+  isUnscaled,
+  placeText,
+  worstColumn,
+} from '../../lib/arrays'
 import { evaluationColumnName } from '../../lib/labels'
 
 /** 外れの大きい件として 1 度に並べる数 */
@@ -19,7 +26,8 @@ const FIRST: ArraySelection = { channel: 0, slice: [] }
 
 /**
  * 数値の配列の結果の, 選んだ 1 件の入力, 正解, 予測, 差. 正解と予測は同じ色の範囲で, 差は 0 を中心に
- * した 2 色で描く. 正解と比べられる結果では, 誤差の大きい件から順に開けるようにし, 初めに最も外れた件を
+ * した 2 色で描く. 複素数の配列は大きさと位相を切り替えて見せ, 差は大きさと位相の両方のずれが入る
+ * 差の大きさを見せる. 正解と比べられる結果では, 誤差の大きい件から順に開けるようにし, 初めに最も外れた件を
  * 出す (どの件のどこがどれだけ外れるかを見て, 使ってよいかを決めるため)
  */
 export function ArrayCard({
@@ -40,7 +48,10 @@ export function ArrayCard({
   // 外れの大きい件の, 今並べている 1 つ目の順位 (0 から)
   const [rank, setRank] = useState(0)
   const channels = result.output_array?.channels ?? []
-  const channel = channels[output.channel]
+  // 複素数の予測では, 元のチャンネル 1 つを大きさと位相の 2 つに分けて選ぶ. 差と誤差は元のチャンネルごと
+  const parts = channelParts(result.output_array?.dtype)
+  const own = Math.floor(output.channel / parts)
+  const channel = channels[own]
   // 元の単位の値でない予測の誤差は, 元の単位の正解と比べた数なので使わない
   const unscaled = isUnscaled(result.value_unit)
   const compared = !unscaled && typeof result.truth_metric?.value === 'number'
@@ -85,13 +96,21 @@ export function ArrayCard({
   const select = (next: ArraySelection) => {
     keep()
     // チャンネルを替えると外れの順も替わるので, 並べる件を初めに戻す
-    if (next.channel !== output.channel) setRank(0)
+    const chosen = Math.floor(next.channel / parts)
+    if (chosen !== own) setRank(0)
     setOutput(next)
     // 入力が出力と同じ形なら, 入力も同じチャンネルと切り口にする (違う所どうしを見比べないため).
-    // 入力だけを替えることもできる
+    // 入力だけを替えることもできる. 複素数なのが片方だけなら, 元のチャンネルだけを合わせる
     const shapes = [given.data?.panels.input?.shape, views.data?.panels.prediction?.shape]
-    if (shapes[0] && String(shapes[0]) === String(shapes[1])) setInput(next)
+    if (shapes[0] && String(shapes[0]) === String(shapes[1])) {
+      const inputs = channelParts(result.input_dtype)
+      const part = inputs === parts ? next.channel : input.channel
+      setInput({ ...next, channel: chosen * inputs + (part % inputs) })
+    }
   }
+  /** 差の図のチャンネルは分ける前のものなので, 見ている大きさか位相のまま替える */
+  const selectOwn = (next: ArraySelection) =>
+    select({ ...next, channel: next.channel * parts + (output.channel % parts) })
   const turn = (next: number) => {
     keep()
     setRank(next)
@@ -122,7 +141,14 @@ export function ArrayCard({
   add('input', '入力')
   add('target', '正解', { group })
   add('prediction', unscaled ? '予測 (元の単位でない値)' : '予測', { group })
-  add('diff', '差 (予測 − 正解)', { tone: 'diff' })
+  if (parts === 1) add('diff', '差 (予測 − 正解)', { tone: 'diff' })
+  else {
+    add('diff', '差の大きさ (|予測 − 正解|)', {
+      channel: own,
+      onSelect: selectOwn,
+      note: '大きさのずれと位相のずれの両方が入ります。',
+    })
+  }
   // 見ているチャンネルの誤差と, 差が最も大きい所 (読み直す間は, 前のチャンネルの数を新しい名前で出さない)
   const now = views.isPlaceholderData ? undefined : views.data
   const errors = (['rmse', 'mae', 'relative_l2'] as const).flatMap((metric) => {
@@ -261,9 +287,7 @@ export function ArrayCard({
               )}
               {gap && (
                 <p>
-                  差が最も大きい所{of}: {placeText(found.diff.shape, gap.place)} (正解{' '}
-                  {formatArrayValue(gap.target)}、予測 {formatArrayValue(gap.prediction)}、差{' '}
-                  {formatArrayValue(gap.diff)})
+                  差が最も大きい所{of}: {placeText(found.diff.shape, gap.place)} ({gapText(gap)})
                   {hidden && (
                     <button
                       type="button"

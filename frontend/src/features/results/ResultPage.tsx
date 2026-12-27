@@ -421,7 +421,12 @@ function RowsTable({
               }),
               // 種類ごとの確率, 予測の対象日, 実際の値は結果の言葉で (結論のカードと同じ言葉)
               ...resultHeadings(result, rows.data?.columns ?? []),
-              ...(arrays ? arrayHeadings(rows.data?.columns ?? []) : {}),
+              ...(arrays
+                ? arrayHeadings(rows.data?.columns ?? [], {
+                    input: result.input_dtype,
+                    target: result.output_array?.dtype,
+                  })
+                : {}),
             }
   const statusLabels = ranking
     ? RANK_STATUS_LABELS

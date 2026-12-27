@@ -1415,12 +1415,15 @@ export interface Result {
   summary: Summary | null
   sentences: string[]
   columns?: string[]
-  /** 数値の配列の出力の軸とチャンネルの名前 (配列の結果だけ) */
+  /** 数値の配列の出力の軸とチャンネルの名前 (配列の結果だけ. 予測が複素数の配列のときだけ dtype がある) */
   output_array?: {
     channel_axis: number | null
     channels: string[]
     target_shape: number[]
+    dtype?: string
   } | null
+  /** 入力の配列の値の型 (複素数の配列は complex64. 実数の配列, 他の結果, 分からない結果は null) */
+  input_dtype?: string | null
   /**
    * 渡したデータの正解と比べた件の数と RMSE (比べられなければ value は null で, 理由が reason. 配列の結果
    * だけ)
@@ -1657,14 +1660,30 @@ export interface ResultArrays {
   row: number
   /** 件の場所か名前 (無ければ null) */
   name: string | null
-  /** 並べる配列の切り口 (diff は 予測 − 正解. 読めない配列は無い) */
+  /**
+   * 並べる配列の切り口 (diff は 予測 − 正解. 複素数の配列では差の大きさで, チャンネルは大きさと位相に
+   * 分ける前のもの. 読めない配列は無い)
+   */
   panels: Partial<Record<'input' | 'target' | 'prediction' | 'diff', ArrayViewData>>
   /** 並べない配列がある理由か, 学習に使った件の断り (無ければ null) */
   note: string | null
   /** 見ているチャンネルの誤差 (出力だけ. 差が無ければどれも null) */
   errors?: { rmse: number | null; mae: number | null; relative_l2: number | null }
   /** 見ているチャンネルの中で, 差が最も大きい所 (出力だけ. 差が無ければ null) */
-  gap?: { place: number[]; target: number; prediction: number; diff: number } | null
+  gap?: ArrayGap | null
+}
+
+/**
+ * 1 件の配列の中で, 予測と正解の差が最も大きい所. 複素数の配列では, target と prediction は大きさで,
+ * 位相 (ラジアン) が別に付き, diff は差の大きさ
+ */
+export interface ArrayGap {
+  place: number[]
+  target: number
+  prediction: number
+  diff: number
+  target_phase?: number
+  prediction_phase?: number
 }
 
 /** 意思決定の決め方 (値は数か, 予測の表の列の名前) */

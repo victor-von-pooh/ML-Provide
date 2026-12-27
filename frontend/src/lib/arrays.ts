@@ -1,4 +1,5 @@
-import { axisNames } from '../components/array-view-utils'
+import type { ArrayGap } from '../api/types'
+import { axisNames, formatArrayValue } from '../components/array-view-utils'
 
 import { evaluationColumnName } from './labels'
 
@@ -49,6 +50,17 @@ const ARRAY_HEADINGS: Record<string, string> = {
   target_mean: '正解の平均',
 }
 
+/** 複素数の配列の値の型 (ML-EDA の書き出しと, ML-Inference の結果の dtype) */
+const COMPLEX_DTYPE = 'complex64'
+
+/**
+ * 元のチャンネル 1 つを, 画面でいくつのチャンネルに分けて見せるか. 複素数は大小が無く 1 つの色では
+ * 表せないので, 大きさと位相の 2 つに分ける (並びは大きさ, 位相)
+ */
+export function channelParts(dtype: string | null | undefined): number {
+  return dtype === COMPLEX_DTYPE ? 2 : 1
+}
+
 /** 誤差の列の指標 (誤差の列でなければ null) */
 function errorMetric(column: string): string | null {
   return (
@@ -72,10 +84,21 @@ export function errorColumns(columns: string[]): string[] {
   return columns.filter((column) => errorMetric(column) !== null)
 }
 
-/** 数値の配列の結果の表の見出し (列のキーから) */
-export function arrayHeadings(columns: string[]): Record<string, string> {
+/**
+ * 数値の配列の結果の表の見出し (列のキーから). 複素数の配列では, 最小, 最大, 平均は大きさの値なので,
+ * 見出しにもそう書く
+ */
+export function arrayHeadings(
+  columns: string[],
+  dtypes: { input?: string | null; target?: string | null } = {},
+): Record<string, string> {
+  const named = Object.entries(ARRAY_HEADINGS).map(([column, heading]) => {
+    const dtype = column.startsWith('target_') ? dtypes.target : dtypes.input
+    const sized = channelParts(dtype) > 1 && heading.includes('の')
+    return [column, sized ? heading.replace('の', 'の大きさの') : heading]
+  })
   return {
-    ...ARRAY_HEADINGS,
+    ...Object.fromEntries(named),
     path: evaluationColumnName('items', 'file_name'),
     ...Object.fromEntries(errorColumns(columns).map((column) => [column, errorHeading(column)])),
   }
@@ -113,4 +136,18 @@ export function placeText(shape: number[], place: number[]): string {
   return place
     .map((at, axis) => `${names[axis]}${axis < place.length - 2 ? ' の位置' : ''} ${at}`)
     .join('、')
+}
+
+/** 1 つの所の値の文. 複素数は大きさと位相で書く (実数は値だけ) */
+function valueText(value: number, phase: number | undefined): string {
+  if (phase === undefined) return formatArrayValue(value)
+  return `大きさ ${formatArrayValue(value)}・位相 ${formatArrayValue(phase)}`
+}
+
+/** 差が最も大きい所の, 正解と予測と差の文 */
+export function gapText(gap: ArrayGap): string {
+  const target = valueText(gap.target, gap.target_phase)
+  const prediction = valueText(gap.prediction, gap.prediction_phase)
+  const word = gap.target_phase === undefined ? '差' : '差の大きさ'
+  return `正解 ${target}、予測 ${prediction}、${word} ${formatArrayValue(gap.diff)}`
 }

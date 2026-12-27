@@ -15,12 +15,22 @@
   最大. 切り口を動かしても色の範囲が変わらないようにするため. 有限の値が
   無ければ None
 - reduced: 間引いたか
+- part: 複素数の配列だけにあり, 見せているのが大きさ (magnitude) か位相
+  (phase) か. 複素数には大小が無く 1 つの色では表せないので, 元の
+  チャンネルごとに大きさ, 位相の順の 2 つのチャンネルに分けて見せる
+  (channels は分けた後の名前で, shape は元の配列の形). 位相は値が -π から π の
+  ラジアンで, 並べた図を同じ色で比べられるように min と max は常に -π と π.
+  大きさの min は常に 0 (大きさが一定の波で, 丸めの誤差が模様に見えないように)
 """
 import math
 from collections.abc import Sequence
 from typing import Any, Optional
 
 import numpy as np
+from ml_eda import polar_channels
+
+# 複素数の配列の 1 つのチャンネルを分けた, 見せるチャンネルの並び
+PARTS = ("magnitude", "phase")
 
 # 画面へ送る値の, 1 辺の長さの上限 (これを超える辺は間引く)
 SIDE_LIMIT = 256
@@ -148,11 +158,12 @@ def array_view(
     ----------
     item: np.ndarray
         1 件の配列 (チャンネル, 空間の軸...). 1 次元なら長さ 1 の空間を
-        持つとみなす
+        持つとみなす. 複素数なら大きさと位相に分けて見せる
     channels: Sequence[str]
         チャンネルの名前 (数が合わなければ番号を名前にする)
     channel: int = 0
-        見せるチャンネルの番号
+        見せるチャンネルの番号 (複素数の配列では, 大きさと位相に分けた後の
+        番号)
     picked: Optional[Sequence[int]] = None
         空間が 3 次元以上のとき, 見せる 2 軸より前の軸の位置 (省略は全て 0)
 
@@ -176,12 +187,20 @@ def array_view(
     # 1 つでも長さ 0 の軸があると, 間引く幅が 0 になって描けない
     if min(array.shape) == 0:
         raise ValueError("中身の無い配列は見せられません。")
-    if not 0 <= channel < array.shape[0]:
+    shape = array.shape
+    names = [str(name) for name in channels]
+    if len(names) != shape[0]:
+        names = [str(at) for at in range(shape[0])]
+    part = None
+    if np.iscomplexobj(array):
+        array, names = polar_channels(array, names)
+        part = PARTS[channel % len(PARTS)]
+    if not 0 <= channel < len(names):
         raise ValueError(
             f"チャンネル {channel} がありません "
-            f"(0 から {array.shape[0] - 1} まで)。"
+            f"(0 から {len(names) - 1} まで)。"
         )
-    space = array.shape[1:]
+    space = shape[1:]
     lead = max(len(space) - 2, 0)
     positions = list(picked) if picked else [0] * lead
     if len(positions) != lead:
@@ -201,15 +220,14 @@ def array_view(
     # 色の範囲は切り口を動かしても変わらないよう, チャンネルの全体から
     whole = array[channel]
     low, high = finite_range(whole)
+    if part is not None and low is not None:
+        low, high = (-math.pi, math.pi) if part == "phase" else (0.0, high)
     cut = whole[tuple(positions)] if lead else whole
     stride = thin_stride(cut.shape)
     shown = cut[::stride] if cut.ndim == 1 else cut[::stride, ::stride]
-    names = [str(name) for name in channels]
-    if len(names) != array.shape[0]:
-        names = [str(at) for at in range(array.shape[0])]
     view = {
         "form": "array",
-        "shape": [int(size) for size in array.shape],
+        "shape": [int(size) for size in shape],
         "channels": names,
         "view": "line" if cut.ndim == 1 else "grid",
         "slice": positions if lead else None,
@@ -218,5 +236,7 @@ def array_view(
         "max": high,
         "reduced": stride > 1,
     }
+    if part is not None:
+        view["part"] = part
 
     return view
