@@ -633,10 +633,10 @@ def result_check(
     ----------
     check: Optional[dict[str, Any]]
         counted_check の中身. 評価の表に渡した表で数え直せない相手が
-        あれば, その名前の並び uncounted も持つ (結論は学習のときの判定に
-        し, この確認は参考の数にするため). 元の単位に戻せずに外した相手が
-        あれば, その名前の並び unrestored も持つ (外したことを知らせ, 残った
-        相手に負けたら結論を下げるため)
+        あれば, その名前の並び uncounted も, 元の単位に戻せずに外した相手が
+        あれば, その名前の並び unrestored も持つ (比べていないことを知らせる
+        ため. 残った相手に負けたら結論を下げ, 負けていなければ学習のときの
+        判定を結論にする)
     """
     check = counted_check(
         frame, target, task, decision, rivals, current, build_current

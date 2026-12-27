@@ -133,6 +133,7 @@ from ml_provide.splits import (
     split_source,
 )
 from ml_provide.store import Store
+from ml_provide.trained_rows import mark_trained_rows
 from ml_provide.unexpected import is_unexpected, mark_user_code, message_of
 from ml_provide.units import unit_hint
 from ml_provide.verdict_names import (
@@ -2095,6 +2096,12 @@ def save_result(
             "others": [str(name) for name in targets if str(name) != target],
         }
     result["frame"], rule = with_actual(result["frame"], target, rule)
+    # 今のやり方の値を後から入れた行にも, 学習に使った行の目印を付ける
+    # (テスト用の分割は, 学習に使っていない行だけ)
+    doubt = mark_trained_rows(
+        get_store(request), bundle_id, bundle,
+        {"bundle": result.get("bundle")}, result["frame"]
+    ) if split is None else None
     # 同じ行の正解と比べるか (何期先の答えは, 同じ行の正解と比べても意味が
     # 無いので数えない. 前の段が何期先を当てる段のつなぎも同じ)
     compared = not (
@@ -2126,9 +2133,13 @@ def save_result(
         ),
         rivals=rivals,
         check_target=str(bundle.dataset.info.get("target")),
-        # 学習に使った件を見分けられたか (予測の表に learned の列がある.
-        # 画面が「学習に使っていない n 件で測った」と言えるかを決める)
-        learned_checked="learned" in result["frame"].columns,
+        # 学習に使った件を見分けられたか (予測の表に learned の列があり, 今の
+        # やり方の列を除いても見分けられる. 画面が「学習に使っていない n 件で
+        # 測った」と言えるかを決める)
+        learned_checked="learned" in result["frame"].columns and (
+            doubt is None
+        ),
+        learned_doubt=doubt,
         # 学習に使った件で, 正解と比べなかった行の数
         learned_rows=learned_count(
             result["frame"], str(bundle.dataset.info.get("target")),

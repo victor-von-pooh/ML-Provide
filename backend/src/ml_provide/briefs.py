@@ -36,6 +36,7 @@ from ml_provide.metric_table import (
 from ml_provide.part_names import part_title
 from ml_provide.rivals import LEARN_AGAIN, UNIT_NOTE
 from ml_provide.terms import PARTICLES as TERMS_PARTICLES
+from ml_provide.trained_rows import DOUBT_ROWS, DOUBT_SOURCE
 from ml_provide.verdict_names import REASON_HEADINGS, REASON_HEADS
 
 LOGGER = logging.getLogger(__name__)
@@ -75,6 +76,22 @@ UNRESTORED_REASON = (
 ABSENT_POINT = "{name}とは、{reason}ので比べていません。"
 ABSENT_REASON = ABSENT_POINT + "この表だけでは判定しません。"
 UNJUDGED = "学習のときの判定がありません。"
+
+# 渡した表に, 今のやり方の値を後から入れた学習に使った件が混ざっているかも
+# しれない (learned_doubt) ときの理由 (灰) と, 理由ごとの次にすること
+DOUBT_REASON = (
+    "渡した表に学習に使った件が混ざっているかもしれないので、この表だけでは"
+    "判定しません。"
+)
+DOUBT_STEPS = {
+    DOUBT_SOURCE: (
+        "問題の設定の元のデータを、学習に使ったときのファイルに戻してから、"
+        "推論し直してください。"
+    ),
+    DOUBT_ROWS: (
+        "テスト用の分割で推論し直すと、学習に使っていない件だけで確認できます。"
+    ),
+}
 
 # 推論した行の呼び名 (渡した表と, 元のデータセットのテスト用の分割)
 GIVEN = "渡した表"
@@ -4082,9 +4099,11 @@ def judged_brief(
     次の順で決める. 段をつないだ結果は, 答え合わせの判定にする. 決め直した
     損得が学習のときと違い, 元の実験を損の差で判定したときは灰にする.
     元の実験の判定が緑, 黄, 赤なら, その色をラベルにする. 正解か実際の値と
-    比べた判定は, 赤のときだけ結論を下げる. 他は数を参考として並べ, 判定
+    比べた判定は, 赤のときだけ結論を下げる (数え直せない相手が残っていても
+    下げる). 他は数を参考として並べ, 判定
     の文は外す (reference_points). 元の実験の判定
-    が無い (灰) ときは, 正解か実際の値と比べた判定にする. 検索, 効果,
+    が無い (灰) ときは, 正解か実際の値と比べた判定にする (緑は, 比べていない
+    相手があるか, 学習に使った件が混ざっているかもしれなければ灰). 検索, 効果,
     需要, 異常の結果は, 元の実験の判定が緑, 黄, 赤ならその色にする
     (followed_brief. 決め直した損得が学習のときと違い, 元の実験を損の差
     で判定したときは灰). 他の結果は,
@@ -4142,32 +4161,34 @@ def judged_brief(
     # でも比べていなければ, 当てになるとは言わない
     uncompared = uncompared_current(verdict, meta)
     # 段をつないだ結果は, この段だけの判定でなく答え合わせで決める
+    doubt = meta.get("learned_doubt")
     if isinstance(meta.get("chain"), dict):
         if own == "good" and uncompared:
             return uncompared_brief(brief, reference, uncompared, verdict)
+        if own == "good" and doubt:
+            return doubted_brief(brief, reference, doubt, verdict)
         return {**brief, "level": own}
     # 決め直した損得は, 学習のときの損の差の判定と違う決め方になる
     if verdict.get("measure") == "decision" and decision_changed(meta):
         return changed_brief(brief)
-    # 学習・評価の相手の一部を数え直せなかった確認は, 最も手強い相手と
-    # 比べていないので結論を決めない (学習のときの判定を結論にし, 確認の
-    # 数は参考にする). 元の単位に戻せずに外した相手があるときは, 残った相手に
-    # 負けたら結論を下げる
-    check = mapping(meta.get("check"))
-    uncounted = check.get("uncounted")
-    # 元の実験の判定が無ければ, 正解か実際の値と比べた判定のまま (比べて
-    # いない相手があれば, 学習のときの判定が無いので灰)
+    # 推論した表か答え合わせで, 比べた相手の 1 つに明らかに負ければ, 数え
+    # 直せない相手や, 元の単位に戻せずに外した相手が残っていても結論を下げる
+    if own == "bad":
+        return with_measures({**brief, "level": "bad"}, verdict, "other")
+    # 元の実験の判定が無ければ, 正解か実際の値と比べた判定のまま. 比べて
+    # いない相手があるか, 学習に使った件が混ざっているかもしれなければ, 良い
+    # とは言い切れないので灰
     if level not in ("good", "unclear", "bad"):
-        if uncounted:
+        check = mapping(meta.get("check"))
+        if check.get("uncounted"):
             return uncounted_brief(brief, reference, UNCOUNTED_REASON)
-        if check.get("unrestored") and own != "bad":
+        if check.get("unrestored"):
             return uncounted_brief(brief, reference, UNRESTORED_REASON)
         if own == "good" and uncompared:
             return uncompared_brief(brief, reference, uncompared, verdict)
+        if own == "good" and doubt:
+            return doubted_brief(brief, reference, doubt, verdict)
         return with_measures({**brief, "level": own}, verdict, "other")
-    # 推論した表か答え合わせで明らかに下回れば, 結論を下げる
-    if own == "bad" and not uncounted:
-        return with_measures({**brief, "level": "bad"}, verdict, "other")
     # 学習のときに今のやり方と比べていないので黄にした実験は, 渡した表で同じ
     # 数え方で比べられれば, その判定にする
     if settles_current(verdict, meta, own):
@@ -4259,6 +4280,38 @@ def uncompared_brief(
     return found
 
 
+def doubted_brief(
+    brief: dict[str, Any], reference: Any, doubt: Any, verdict: dict[str, Any]
+) -> dict[str, Any]:
+    """
+    渡した表に学習に使った件が混ざっているかもしれず, 学習のときの判定で
+    決められない結果の要約 (灰) を返す関数
+
+    Parameters
+    ----------
+    brief: dict[str, Any]
+        正解か実際の値と比べた要約
+    reference: Any
+        要約の reference_points
+    doubt: Any
+        混ざっていないと言い切れない理由 (trained_rows.mark_trained_rows)
+    verdict: dict[str, Any]
+        元の実験の判定
+
+    Returns
+    ----------
+    found: dict[str, Any]
+        灰の要約
+    """
+    learned = verdict.get("level") in ("good", "unclear", "bad")
+    found = uncounted_brief(
+        brief, reference, ("" if learned else UNJUDGED) + DOUBT_REASON,
+        DOUBT_STEPS.get(str(doubt), DOUBT_STEPS[DOUBT_ROWS])
+    )
+
+    return found
+
+
 def settles_current(
     verdict: dict[str, Any], meta: dict[str, Any], own: str
 ) -> bool:
@@ -4281,7 +4334,9 @@ def settles_current(
         次の全てが当てはまれば True. 元の実験が黄で, 今のやり方と比べて
         いないか, 前の学習のスクリプトで一部の行としか比べていない
         (lacks_current). 推論した表で今のやり方とも比べ, 外した相手が無い.
-        学習に使った件が混ざっていない (テスト用の分割か, 見分けられる表).
+        学習に使った件が混ざっていない (テスト用の分割か, 今のやり方の値を
+        後から入れた件も見分けられた表. learned_doubt を残す前の結果は,
+        見分けたか分からない).
         元の実験の判定と同じ数え方 (損で判定した実験は損, 指標で判定した
         実験は同じ指標)
     """
@@ -4296,7 +4351,9 @@ def settles_current(
     settles = bool(
         same and own in ("good", "unclear") and check.get("current_name")
         and not check.get("uncounted") and not check.get("unrestored")
-        and (meta.get("learned_checked") is True or from_split(meta))
+        and (from_split(meta) or (
+            meta.get("learned_checked") is True and "learned_doubt" in meta
+        ))
     )
 
     return settles

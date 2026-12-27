@@ -493,7 +493,7 @@ def uncounted_names(
     数え直せないと名前で確かに分かる行 (微調整の前のモデル, 頭だけ学習
     したモデル, 作り直せない今のやり方) だけを挙げる. 分からない行は挙げ
     ない (列ごとの平均値を返すモデルのように, 名前から答えを読めなくても
-    数え直せる相手を取り違えて, 結論を下げなくなるのを避けるため). 数え直せない
+    数え直せる相手を取り違えて, 比べていないと言うのを避けるため). 数え直せない
     相手を挙げるのは, 黙って外して比べると, 学習・評価で赤の実験が推論の
     段階で緑になりうるため
 
@@ -733,6 +733,28 @@ def problem_value(problem: dict[str, Any], key: str) -> Any:
     return value
 
 
+def current_answer(problem: dict[str, Any]) -> Optional[dict[str, Any]]:
+    """
+    問題の設定の, 今のやり方をデータの上の決まりで答えた答えを返す関数
+
+    Parameters
+    ----------
+    problem: dict[str, Any]
+        推論パッケージを作った段の問題の設定
+
+    Returns
+    ----------
+    current: Optional[dict[str, Any]]
+        type と, periods か column (答えていなければ None)
+    """
+    current = next((
+        value for value in (problem_value(problem, key) for key in CURRENT_KEYS)
+        if isinstance(value, dict) and value.get("type")
+    ), None)
+
+    return current
+
+
 def current_rule(
     problem: dict[str, Any], bundle: ml_inference.Bundle, target: str
 ) -> Optional[dict[str, Any]]:
@@ -756,10 +778,7 @@ def current_rule(
         分類は class_rule の形. 今のやり方をデータで書いていないか, k 期前
         と平均で時刻の列が分からなければ None
     """
-    current = next((
-        value for value in (problem_value(problem, key) for key in CURRENT_KEYS)
-        if isinstance(value, dict) and value.get("type")
-    ), None)
+    current = current_answer(problem)
     if current is None:
         return None
     if bundle.task == "classification":
@@ -1087,8 +1106,7 @@ def rival_spec(
         uncounted (評価の表の相手のうち,
         渡した表で数え直せない相手の名前. uncounted_names), unrestored (目的の
         値を変えて学習したので, 元の単位に戻せずに外した相手と, 単位の
-        分からない相手の名前. 残った相手に負けたら結論を下げるので,
-        uncounted には入れない), named (問題
+        分からない相手の名前), named (問題
         の設定で答えた比べる相手の名前. 学習で今のやり方と比べなかったことの
         評価の名前が先. 無ければ None), question (今のやり方を書く問いの題. 評価があれば
         その問い. 今のやり方を答えた問題, 問いが出ない問題と, 問題が

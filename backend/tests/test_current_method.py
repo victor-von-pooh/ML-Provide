@@ -720,7 +720,7 @@ def test_settled_by_current(value: float, level: str, partial: bool) -> None:
     ({}, {"rivals": {"other_metric": True}}, {}),
     # (学習に使った件が混ざっているかもしれない表)
     ({}, {"ids": None}, {}),
-    ({}, {"ids": None, "learned_checked": False}, {}),
+    ({}, {"ids": None, "learned_checked": False, "learned_doubt": None}, {}),
     ({}, {}, {"measure": "decision"}),
     ({}, {}, {"level": "good"}),
     ({}, {}, {"text": "差が小さいので、まだ言い切れません。"}),
@@ -762,7 +762,8 @@ def test_settles_checked_table_and_loss() -> None:
     ----------
     None
     """
-    table = {**amount_meta(5.0), "ids": None, "learned_checked": True}
+    table = {**amount_meta(5.0), "ids": None, "learned_checked": True,
+             "learned_doubt": None}
     assert settles_current(UNCLEAR, table, "good")
     loss = {**UNCLEAR, "measure": "decision"}
     assert settles_current(loss, amount_meta(5.0, metric="loss"), "good")
