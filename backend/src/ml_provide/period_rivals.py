@@ -3,21 +3,22 @@
 
 「時間とともに進むデータ」の評価では, 予測を出した行と, そこから先の期の正解の組が
 1 件になる. 比べる相手も, モデルと同じ期間に, 同じ正解を当てたものとして測る.
-相手の決め方と名前は, 学習・評価の段階の判定と同じにする. ただし, 予測を出す時点で
-まだ分からない値は使わない (ml_inference.measure_period_answers)
+予測を出す時点でまだ分からない値は使わない (ml_inference.measure_period_answers).
+
+今のやり方は, 学習・評価の段階と同じく, 問題に書いた決まりから作る. 簡単なやり方
+は, 学習・評価の段階の相手 (全部の店をまとめた平均などをいつも答える) だけでは,
+店や曜日で大きく違うデータで弱すぎる. そこで, 店ごとの平均と中央値と, 前の周期の
+同じ所 (前の週の同じ曜日など) と同じ値を, 評価のデータの学習に使った時期から作る
 """
 
-import math
+import functools
 from typing import Any
 
 import ml_inference
 import ml_quest
 
 from ml_provide.measure import (
-    BROKEN,
     NO_CURRENT_ROWS,
-    NO_SIMPLE,
-    NO_UNIT,
     Basis,
     Found,
     content_of,
@@ -26,7 +27,7 @@ from ml_provide.measure import (
     rival_metrics,
 )
 from ml_provide.problem_files import linked_problem
-from ml_provide.rivals import AMOUNT_NAME, problem_value
+from ml_provide.rivals import problem_value
 from ml_provide.store import Store
 
 # 予測を出す時点で, 目的の値が何期前の分まで分かっているかの問いの場所
@@ -36,12 +37,15 @@ LAG_KEY = f"{ml_quest.PART}.available_lag"
 # だけがまだ分からない値を使うことになる
 DEFAULT_LAG = 1
 
-# 相手の名前 (学習・評価の段階と同じ形). 先の期ごとに違う値を答えるなら, 期が
-# 多いと長くなるので, 値を範囲で書く. 最後は, 元の単位に戻せなかった相手の, 先の
-# 期をまとめた名前
-SAME_NAME = "常に{label} ({low}) を返すモデル"
-SPREAD_NAME = "常に列ごとの{label} ({low}〜{high}) を返すモデル"
-PLAIN_NAME = "常に{label}を返すモデル"
+# 簡単なやり方 (measure_period_answers の決まり) と, その名前. place は系列を
+# 分ける列で, 系列が 1 つなら空
+USUAL_NAMES = {
+    "mean": "常に{place}平均値を返すモデル",
+    "median": "常に{place}中央値を返すモデル",
+}
+USUAL_PLACE = "「{columns}」ごとの"
+SEASON_NAME = "{periods} 期前と同じ値を返すモデル"
+LATEST_NAME = "直前と同じ値を返すモデル"
 
 
 def available_lag(entry: dict[str, Any]) -> int:
@@ -58,82 +62,20 @@ def available_lag(entry: dict[str, Any]) -> int:
     lag: int
         つないだ問題の答え (問題が無いか, 答えていなければ DEFAULT_LAG)
     """
+    # (つなげる問題の答えは, 1 以上の整数)
     problem = linked_problem(entry)
     value = None if problem is None else problem_value(problem, LAG_KEY)
-    if not isinstance(value, (int, float)) or isinstance(value, bool) or (
-        not math.isfinite(value) or value < 0
-    ):
-        return DEFAULT_LAG
+    lag = value if isinstance(value, int) else DEFAULT_LAG
 
-    return math.ceil(value)
+    return lag
 
 
-def label_of(name: str) -> str:
-    """
-    いつも同じ答えを返す相手の名前から, 何の値かを取り出す関数
-
-    Parameters
-    ----------
-    name: str
-        名前 (rivals.rival_spec の answers の name)
-
-    Returns
-    ----------
-    label: str
-        平均値, 中央値, 最頻値のどれか (読めなければ名前のまま)
-    """
-    matched = AMOUNT_NAME.fullmatch(name)
-    label = name if matched is None else matched["label"]
-
-    return label
-
-
-def simple_answers(specs: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """
-    いつも同じ答えを返す相手の候補を, 先の期ごとの答えにまとめる関数
-
-    1 期先から N 期先の全てを当てるモデルでは, 学習・評価の段階が, 先の期ごと
-    に平均値や中央値を求めている
-
-    Parameters
-    ----------
-    specs: list[dict[str, Any]]
-        先の期ごとの比べる相手 (rivals.rival_spec の値). N 期先だけを当てる
-        モデルなら 1 つ
-
-    Returns
-    ----------
-    candidates: list[dict[str, Any]]
-        name と, 先の期ごとの答えの並び answer. 答えの分からない期があれば空
-    """
-    if len(specs) == 1:
-        return [{"name": item["name"], "answer": [item["answer"]]}
-                for item in specs[0]["answers"]]
-    known = [{label_of(item["name"]): item["answer"]
-              for item in spec["answers"]} for spec in specs]
-    if not all(known):
-        return []
-    candidates = []
-    for label in dict.fromkeys(label for one in known for label in one):
-        # 学習・評価の段階は, 前の相手と同じ値の相手を書かない. その期は, 最後に
-        # 書いた相手の値で埋める
-        answer = [one.get(label, list(one.values())[-1]) for one in known]
-        low, high = (f"{pick(answer):.4g}" for pick in (min, max))
-        name = SAME_NAME if low == high else SPREAD_NAME
-        candidates.append({
-            "name": name.format(label=label, low=low, high=high),
-            "answer": answer,
-        })
-
-    return candidates
-
-
-def measure_against(
+def measure_rivals(
     store: Store, bundle: ml_inference.Bundle, basis: Basis,
-    result: dict[str, Any], identity: dict[str, Any], answers: Any, lag: int
-) -> Found:
+    result: dict[str, Any], rivals: list[dict[str, Any]], lag: int
+) -> list[Found]:
     """
-    比べる相手の答えを, モデルを測った期間で測る関数
+    比べる相手を, モデルを測った期間で測る関数
 
     Parameters
     ----------
@@ -145,98 +87,105 @@ def measure_against(
         測り方の設定
     result: dict[str, Any]
         モデルを測った結果
-    identity: dict[str, Any]
-        相手を見分ける値
-    answers: Any
-        measure_period_answers に渡す答え
+    rivals: list[dict[str, Any]]
+        相手を見分ける値. rule は measure_period_answers に渡す決まり
     lag: int
         予測を出す時点で, 目的の値が何期前の分まで分かっているか
 
     Returns
     ----------
-    found: Found
-        番号と, ml_quest.measured の値. subject に, モデルの期間 (period) と,
-        もっと前の値に替えた先の期 (earlier) を足す
+    found: list[Found]
+        相手ごとの, 番号と ml_quest.measured の値. subject に, モデルの
+        期間 (period), 何期ごとの繰り返しと見たか (periods), 何期前の値と比べた
+        か (backs) を足す
 
     Raises
     ----------
     ValueError
-        測れない場合
+        測れない相手がある場合
     """
     names = rival_metrics(basis)
     period = result["subject"]["period"]
     # 期間と, どの行を正解にするかは, 推論パッケージで変わる
-    identity = {**identity, "bundle_mark": result["subject"]["bundle_mark"]}
+    marks = {"available_lag": lag,
+             "bundle_mark": result["subject"]["bundle_mark"]}
 
-    def make() -> dict[str, Any]:
-        counted = ml_inference.measure_period_answers(
-            bundle, basis.source, answers, names,
+    @functools.cache
+    def counted() -> list[dict[str, Any]]:
+        # データを読むのは 1 度だけにし, 前に測った結果があれば読まない
+        made: list[dict[str, Any]] = ml_inference.measure_period_answers(
+            bundle, basis.source, [rival["rule"] for rival in rivals], names,
             {**period, "data_version": result["data_version"]},
             options=basis.options, target=basis.targets[0],
             id_column=basis.id_column, available_lag=lag
         )
-        if not counted["items"]:
+        return made
+
+    def content_for(place: int) -> dict[str, Any]:
+        one = counted()[place]
+        if not one["items"]:
             raise ValueError(NO_CURRENT_ROWS)
-        content = content_of(basis, {
-            **identity, "period": period, "earlier": counted["earlier"]
-        }, counted, None)
+        subject = {**rivals[place], **marks, "period": period,
+                   "periods": one["periods"], "backs": one["backs"]}
+        if one["periods"] is not None:
+            name = LATEST_NAME if one["periods"] == 1 else SEASON_NAME
+            subject["name"] = name.format(periods=one["periods"])
 
-        return content
+        return content_of(basis, subject, one, None)
 
-    found = measured_once(store, basis, identity, make)
+    # (1 つでも測れなければ全てを断る. 手強い候補だけが抜けると, 残りより良い
+    # だけで「使ってよい」と答えてしまう)
+    found = [
+        measured_once(store, basis, {**rival, **marks},
+                      functools.partial(content_for, place))
+        for place, rival in enumerate(rivals)
+    ]
 
     return found
 
 
 def measure_period_simple(
-    store: Store, bundle: ml_inference.Bundle, basis: Basis,
-    result: dict[str, Any], specs: list[dict[str, Any]]
+    store: Store, entry: dict[str, Any], bundle: ml_inference.Bundle,
+    basis: Basis, result: dict[str, Any]
 ) -> list[Found]:
     """
-    簡単なやり方 (学習用のデータの平均などをいつも答える) を, 候補ごとに
-    モデルと同じ期間で測る関数
+    簡単なやり方を, 候補ごとにモデルと同じ期間で測る関数
 
     Parameters
     ----------
     store: Store
         保存場所
+    entry: dict[str, Any]
+        推論パッケージの登録
     bundle: ml_inference.Bundle
         推論パッケージ
     basis: Basis
         測り方の設定
     result: dict[str, Any]
         モデルを測った結果
-    specs: list[dict[str, Any]]
-        先の期ごとの比べる相手 (rivals.rival_spec の値)
 
     Returns
     ----------
     found: list[Found]
-        候補 (平均と中央値など) ごとの, 番号と ml_quest.measured の値
+        候補 (系列ごとの平均値と中央値, 前の周期の同じ所と同じ値) ごとの, 番号
+        と ml_quest.measured の値
 
     Raises
     ----------
     ValueError
-        測れない場合
+        測れない候補がある場合
     """
-    if any(spec["broken"] for spec in specs):
-        raise ValueError(BROKEN)
-    unrestored = [name for spec in specs for name in spec["unrestored"]]
-    if len(specs) > 1:
-        # (そのまま並べると, 値だけが違う名前が先の期の数だけ続く)
-        unrestored = list(dict.fromkeys(
-            PLAIN_NAME.format(label=label_of(name)) for name in unrestored
-        ))
-    candidates = simple_answers(specs)
-    if not candidates:
-        raise ValueError(NO_UNIT if unrestored else NO_SIMPLE)
-    found = [
-        measure_against(
-            store, bundle, basis, result,
-            {"kind": "simple", **item, "unrestored": unrestored},
-            item["answer"], DEFAULT_LAG
-        ) for item in candidates
+    columns = result["subject"]["period"]["series"]["columns"]
+    place = USUAL_PLACE.format(columns="、".join(columns)) if columns else ""
+    rivals: list[dict[str, Any]] = [
+        {"kind": "simple", "name": name.format(place=place),
+         "rule": {"type": "usual", "value": value}}
+        for value, name in USUAL_NAMES.items()
     ]
+    # (名前は, 周期が分かってから決まる)
+    rivals.append({"kind": "simple", "rule": {"type": "season"}})
+    found = measure_rivals(store, bundle, basis, result, rivals,
+                           available_lag(entry))
 
     return found
 
@@ -278,11 +227,36 @@ def measure_period_current(
         今のやり方が分からないか, 評価のデータから作れないか, 測れない場合
     """
     rule = current_plan(entry, bundle, spec, set_aside, moving=True)
-    lag = available_lag(entry)
-    found = measure_against(
+    found = measure_rivals(
         store, bundle, basis, result,
-        {"kind": "current", "name": spec["current_name"], "rule": rule,
-         "available_lag": lag}, rule, lag
-    )
+        [{"kind": "current", "name": spec["current_name"], "rule": rule}],
+        available_lag(entry)
+    )[0]
+
+    return found
+
+
+def merged(simple: list[Found], current: Found) -> list[Found]:
+    """
+    簡単なやり方の候補のうち, 今のやり方と同じものを, 今のやり方の結果に置き
+    換える関数
+
+    今のやり方が「前の週の同じ曜日と同じ」なら, 前の周期の同じ所と同じ値という
+    候補と同じやり方になる. 別の名前と番号のままだと, 同じ比べが 2 つ並ぶ
+
+    Parameters
+    ----------
+    simple: list[Found]
+        簡単なやり方の候補ごとの結果
+    current: Found
+        今のやり方の結果
+
+    Returns
+    ----------
+    found: list[Found]
+        候補ごとの結果
+    """
+    found = [current if one[1]["items"] == current[1]["items"] else one
+             for one in simple]
 
     return found

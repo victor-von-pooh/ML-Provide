@@ -5,7 +5,7 @@
 import json
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -31,40 +31,28 @@ from test_measurements import (
 
 from ml_provide import measure as measure_module
 from ml_provide import periods
-from ml_provide.period_rivals import simple_answers
-
-# N 期先だけを当てる実験の評価の表
-POINT_TABLE: list[dict[str, Any]] = [
-    {"rows": 4, "better_rows": 3, "worse_rows": 1, "trivial_answer": answer,
-     "trivial_name": f"常に{label} ({answer:.4g}) を返すモデル",
-     "trivial_kind": "constant"}
-    for label, answer in (("平均値", 1500.0), ("中央値", 1800.0))
-]
 
 
-def range_table(answers: dict[str, list[float]]) -> list[dict[str, Any]]:
+def weekly(days: int) -> pd.DataFrame:
     """
-    1 期先からの全てを当てる実験の, 先の期ごとに比べた評価の表を作る関数
+    sales の表の売上を, 店と曜日ごとに違う数にした表を作る関数
 
     Parameters
     ----------
-    answers: dict[str, list[float]]
-        平均値などの呼び方から, 先の期ごとの値
+    days: int
+        日数
 
     Returns
     ----------
-    rows: list[dict[str, Any]]
-        評価の表の行
+    frame: pd.DataFrame
+        表
     """
-    rows = [
-        {"rows": 4, "metric": "mae", "column": f"y_lead{place}",
-         "trivial_name": f"常に{label} ({value:.4g}) を返すモデル",
-         "trivial_kind": "constant", "diff_mean": -1.0}
-        for label, values in answers.items()
-        for place, value in enumerate(values, 1)
-    ]
+    frame = sales(days)
+    number = (pd.to_datetime(frame["day"]) - FIRST).dt.days
+    frame["y"] = (500.0 + 90 * (number % 7) + number * number % 13
+                  + 700 * (frame["shop"] == "西"))
 
-    return rows
+    return frame
 
 
 def rival_errors(
@@ -109,9 +97,8 @@ def test_usable_beyond_simple(
     client: TestClient, tmp_path: Path  # noqa: F811
 ) -> None:
     """
-    30 週間分あり, 線に届いて, いつも同じ答えを返すやり方が線に届かなければ
-    「使ってよい」と答え, 簡単なやり方との差の幅も番号から求められることを
-    確かめる関数
+    30 週間分あり, 線に届いて, 簡単なやり方の一番手強いものも線に届かなければ
+    「使ってよい」と答え, その差の幅も番号から求められることを確かめる関数
 
     Parameters
     ----------
@@ -127,31 +114,29 @@ def test_usable_beyond_simple(
     frame = sales(298)
     csv = tmp_path / "rows.csv"
     frame.to_csv(csv, index=False)
-    bundle = add_ahead(client, tmp_path, "前", sales(103), [2.0, 1.0],
-                       table=POINT_TABLE)
-    question = {**USABLE, "line": 80.0}
+    bundle = add_ahead(client, tmp_path, "前", sales(103), [2.0, 1.0])
+    question = {**USABLE, "line": 72.0}
     view = post(client, bundle, moving_of(csv), question=question)
     period = view["measurement"]["subject"]["period"]
     first, last = ((pd.Timestamp(period[key]) - FIRST).days
                    for key in ("start", "end"))
     assert (period["blocks"], first, last) == (30, 85, 294)
 
-    # 期間の売上には, 中央値のほうが平均値より近い
-    errors = {
-        value: rival_errors(frame, [3], first, last,
-                            lambda sold, day, shop, shift, value=value: value)
-        for value in (1500.0, 1800.0)
-    }
+    # 売上は毎日増えるだけなので, 一番手強いのは直前の値と同じ. 予測を出す日の
+    # 値はまだ分からないので, 前の日の値になる
+    errors = rival_errors(frame, [3], first, last,
+                          lambda sold, day, shop, shift: sold[day - 1, shop])
     simple = view["simple"]["measurement"]
-    assert simple["subject"]["name"] == "常に中央値 (1800) を返すモデル"
-    assert simple["metrics"][0]["value"] == pytest.approx(
-        errors[1800.0].mean()
-    )
+    assert simple["subject"]["name"] == "直前と同じ値を返すモデル"
+    assert simple["notes"] == [periods.SEASON_NONE, periods.PAST_LATEST.format(
+        way="「直前と同じ」", lag=1
+    )]
+    assert simple["metrics"][0]["value"] == pytest.approx(errors.mean())
     assert (simple["metrics"][0]["count"], simple["metrics"][0]["groups"]
             ) == (420, 30)
     assert simple["subject"]["period"] == period
     assert simple["learned_checked"] is None
-    assert len(view["simple"]["candidates"]) == 2
+    assert len(view["simple"]["candidates"]) == 3
 
     # 線に届いていて, 簡単なやり方は届かない
     assert view["answer"]["level"] == "good"
@@ -169,7 +154,7 @@ def test_usable_beyond_simple(
     assert again["simple"] == view["simple"]
     model = errors_of(frame, [2.0, 1.0], [3], first, last)
     ends = paired_ends(
-        model.to_numpy(), errors[1800.0],
+        model.to_numpy(), errors,
         [str((day - first) // 7) for day in model.index], 1.6991
     )
     gap = again["gap"]
@@ -189,12 +174,12 @@ def test_usable_beyond_simple(
     assert loose["answer"]["level"] == "unclear"
 
 
-def test_simple_for_each_day_ahead(
+def test_simple_ways_of_each_shop(
     client: TestClient, tmp_path: Path  # noqa: F811
 ) -> None:
     """
-    1 日先からの全てを当てるモデルでは, 簡単なやり方も, 学習の段階が先の日ごと
-    に求めた値を答えることを確かめる関数
+    簡単なやり方が, 店ごとの平均値と中央値と, 前の週の同じ曜日と同じ値で, どの
+    日の値と比べたかを知らせることを確かめる関数
 
     Parameters
     ----------
@@ -207,76 +192,119 @@ def test_simple_for_each_day_ahead(
     ----------
     None
     """
-    frame = sales(143)
+    frame = weekly(143)
     csv = tmp_path / "rows.csv"
     frame.to_csv(csv, index=False)
-    answers = {"平均値": [1500.0, 1520.0, 1540.0],
-               "中央値": [2800.0, 2820.0, 2850.0]}
-    bundle = add_ahead(client, tmp_path, "全", frame, [2.0, 1.0], "range",
-                       table=range_table(answers))
+    # 5 日前の分までしか分からないので, 3 日先だけもう 1 週間さかのぼる
+    bundle = add_ahead(
+        client, tmp_path, "新", frame, [2.0, 1.0], "range",
+        problem=amount_problem(tmp_path, None, available_lag=5)
+    )
     view = post(client, bundle, moving_of(csv), question=USABLE)
     simple = view["simple"]["measurement"]
-    assert simple["subject"]["name"] == (
-        "常に列ごとの中央値 (2800〜2850) を返すモデル"
+    assert simple["subject"]["name"] == "7 期前と同じ値を返すモデル"
+    assert simple["notes"] == [
+        periods.SEASON_FOUND.format(periods=7),
+        periods.PAST_KNOWN.format(
+            way="「7 期前と同じ」", periods=7,
+            backs="、1〜2 期先の分は 7 期前、3 期先の分は 14 期前"
+        )
+    ]
+    number = (pd.to_datetime(frame["day"]) - FIRST).dt.days
+    until = pd.Timestamp(
+        view["measurement"]["subject"]["period"]["learned_until"]
     )
-    assert simple["metrics"][0]["value"] == pytest.approx(rival_errors(
-        frame, [1, 2, 3], 119, 139,
-        lambda sold, day, shop, shift: answers["中央値"][shift - 1]
-    ).mean())
-    assert simple["metrics"][0]["count"] == 42
-    assert len(view["simple"]["candidates"]) == 2
+    known = frame[number <= (until - FIRST).days - 5].groupby("shop")["y"]
+    levels = {"平均値": known.mean(), "中央値": known.median()}
+    want = {
+        "7 期前と同じ値を返すモデル": rival_errors(
+            frame, [1, 2, 3], 119, 139, lambda sold, day, shop, shift:
+            sold[day - [6, 5, 11][shift - 1], shop]
+        ),
+        **{f"常に「shop」ごとの{label}を返すモデル": rival_errors(
+            frame, [1, 2, 3], 119, 139,
+            lambda sold, day, shop, shift, level=level: level[shop]
+        ) for label, level in levels.items()},
+    }
+    found = {}
+    for name in view["simple"]["candidates"]:
+        content = client.get(f"/api/measurements/{name}").json()
+        assert content["metrics"][0]["count"] == 42
+        found[content["subject"]["name"]] = content["metrics"][0]["value"]
+    assert found == pytest.approx(
+        {name: errors.mean() for name, errors in want.items()}
+    )
 
 
-def test_label_missing_for_some_days() -> None:
+@pytest.mark.parametrize("length, same", [(7, True), (14, False)])
+def test_current_same_as_simple(
+    client: TestClient, tmp_path: Path, length: int,  # noqa: F811
+    same: bool
+) -> None:
     """
-    前の相手と同じ値なので書かれなかった相手を, 先の期の全てで同じ種類の値に
-    そろえ, 答えの分からない期があれば候補を作らないことを確かめる関数
+    今のやり方が前の週の同じ曜日と同じなら, 簡単なやり方の候補とまとめて, 1 つ
+    の結果にすることを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+    length: int
+        今のやり方が何日前と同じか
+    same: bool
+        簡単なやり方と同じか
 
     Returns
     ----------
     None
     """
-    def spec(**values: float) -> dict[str, Any]:
-        return {"answers": [
-            {"name": f"常に{label} ({value:.4g}) を返すモデル",
-             "answer": value} for label, value in values.items()
-        ]}
-
-    first = spec(平均値=5.0, 中央値=3.0)
-    second = spec(平均値=6.0, 中央値=3.0, 最頻値=0.0)
-    assert simple_answers([first, second]) == [
-        {"name": "常に列ごとの平均値 (5〜6) を返すモデル",
-         "answer": [5.0, 6.0]},
-        {"name": "常に中央値 (3) を返すモデル", "answer": [3.0, 3.0]},
-        {"name": "常に列ごとの最頻値 (0〜3) を返すモデル",
-         "answer": [3.0, 0.0]},
-    ]
-    assert simple_answers([first, spec()]) == []
-    assert simple_answers([second])[2] == {
-        "name": "常に最頻値 (0) を返すモデル", "answer": [0.0]
-    }
+    frame = weekly(143)
+    csv = tmp_path / "rows.csv"
+    frame.to_csv(csv, index=False)
+    problem = amount_problem(tmp_path, {"type": "lag", "periods": length})
+    bundle = add_ahead(client, tmp_path, "新", frame, [2.0, 1.0],
+                       problem=problem)
+    view = post(client, bundle, moving_of(csv), question=USABLE)
+    current, simple = (view[name]["measurement"]
+                       for name in ("current", "simple"))
+    assert len(view["simple"]["candidates"]) == 3
+    assert (current["id"] in view["simple"]["candidates"]) == same
+    # 店ごとのふだんの値より, 前の週の同じ曜日のほうが手強い
+    assert (simple == current) == same
 
 
-@pytest.mark.parametrize("mode, rule, lag, backs, note", [
+@pytest.mark.parametrize("mode, rule, lag, backs, notes", [
     # 前の週の同じ曜日. 3 日先なら 4 日前の値で, もう分かっている
-    ("point", {"type": "lag", "periods": 7}, 2, [6, 5, 4], None),
-    ("range", {"type": "lag", "periods": 7}, 2, [6, 5, 4], None),
+    ("point", {"type": "lag", "periods": 7}, 2, [6, 5, 4], []),
+    ("range", {"type": "lag", "periods": 7}, 2, [6, 5, 4], []),
     # 5 日前の分までしか分からなければ, 3 日先だけ, もう 1 週間さかのぼる. 6 日前
     # の分までなら, 2 日先も
     ("point", {"type": "lag", "periods": 7}, 5, [6, 5, 11],
-     periods.EARLIER_VALUE.format(periods=7)),
+     [periods.PAST_KNOWN.format(
+         way="今のやり方の「7 期前と同じ」", periods=7,
+         backs=" 14 期前"
+     ), periods.UNLIKE_LEARNED]),
     ("range", {"type": "lag", "periods": 7}, 5, [6, 5, 11],
-     periods.EARLIER_PART.format(periods=7, span="3")),
+     [periods.PAST_KNOWN.format(
+         way="今のやり方の「7 期前と同じ」", periods=7,
+         backs="、1〜2 期先の分は 7 期前、3 期先の分は 14 期前"
+     ), periods.UNLIKE_LEARNED]),
     ("range", {"type": "lag", "periods": 7}, 6, [6, 12, 11],
-     periods.EARLIER_PART.format(periods=7, span="2〜3")),
+     [periods.PAST_KNOWN.format(
+         way="今のやり方の「7 期前と同じ」", periods=7,
+         backs="、1 期先の分は 7 期前、2〜3 期先の分は 14 期前"
+     ), periods.UNLIKE_LEARNED]),
     # 前の日と同じなら, どの先の日も, 分かっている中で一番新しい日
     ("range", {"type": "lag", "periods": 1}, 1, [1, 1, 1],
-     periods.EARLIER_VALUE.format(periods=1)),
+     [periods.PAST_LATEST.format(way="今のやり方の「1 期前と同じ」", lag=1),
+      periods.UNLIKE_LEARNED]),
 ], ids=["known-point", "known-range", "back-point", "back-range",
         "back-more", "latest"])
 def test_current_from_known_values(
     client: TestClient, tmp_path: Path, mode: str,  # noqa: F811
-    rule: dict[str, Any], lag: int, backs: list[int], note: Optional[str]
+    rule: dict[str, Any], lag: int, backs: list[int], notes: list[str]
 ) -> None:
     """
     問題に書いた今のやり方を, 予測を出す日に分かっている値だけから作って比べ,
@@ -296,8 +324,8 @@ def test_current_from_known_values(
         問題の, 何期前の分まで分かっているか
     backs: list[int]
         何日先かごとの, 予測を出す日から何日前の値か
-    note: Optional[str]
-        結果に添える文 (無ければ None)
+    notes: list[str]
+        結果に添える文
 
     Returns
     ----------
@@ -318,7 +346,7 @@ def test_current_from_known_values(
     current = view["current"]["measurement"]
     assert current["metrics"][0]["value"] == pytest.approx(want.mean())
     assert current["metrics"][0]["count"] == 42
-    assert current["notes"] == ([] if note is None else [note])
+    assert current["notes"] == notes
     assert current["subject"]["available_lag"] == lag
 
     # 今のやり方との差で「使ってよいか」に答える. 3 週間分では言い切らない
@@ -361,7 +389,7 @@ def test_mean_from_known_values(
     )
     assert current["metrics"][0]["value"] == pytest.approx(want.mean())
     assert current["notes"] == [
-        periods.EARLIER_MEAN.format(periods=5, lag=2)
+        periods.PAST_MEAN.format(periods=5, lag=2), periods.UNLIKE_LEARNED
     ]
 
 
@@ -426,12 +454,10 @@ def test_rivals_that_cannot_be_measured(
     bundle = add_ahead(client, tmp_path, "新", frame, [2.0, 1.0],
                        problem=amount_problem(tmp_path, None))
     view = post(client, bundle, evaluation, question=USABLE)
-    assert view["simple"]["reason"] == measure_module.NO_SIMPLE
     assert "今のやり方をデータでどう書きますか" in view["current"]["reason"]
 
     # 前のモデルの期間 (91 日目から) で測った相手
-    old = add_ahead(client, tmp_path, "前", sales(103), [2.0, 0.0],
-                    table=POINT_TABLE)
+    old = add_ahead(client, tmp_path, "前", sales(103), [2.0, 0.0])
     simple = post(client, old, evaluation)["simple"]["measurement"]
     assert simple["subject"]["period"]["start"] == day_name(91)
     reason = measure_module.OTHER_SETTING.format(name="期間")

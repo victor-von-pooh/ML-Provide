@@ -49,6 +49,7 @@ from ml_provide.measure import (
 from ml_provide.period_rivals import (
     measure_period_current,
     measure_period_simple,
+    merged,
 )
 from ml_provide.periods import (
     PERIOD_METHOD,
@@ -523,11 +524,8 @@ def measure(
             None, MANY_TARGETS
         )
         if len(basis.targets) == 1:
-            def spec_of(column: str) -> dict[str, Any]:
-                return rival_spec(store, bundle_id, bundle,
-                                  {"bundle": {"path": path}}, column)
-
-            spec = spec_of(basis.targets[0])
+            spec = rival_spec(store, bundle_id, bundle,
+                              {"bundle": {"path": path}}, basis.targets[0])
 
             def find_current(asked: dict[str, Any]) -> Found:
                 if basis.moving:
@@ -556,14 +554,12 @@ def measure(
             def find_simple() -> list[Found]:
                 if not basis.moving:
                     return measure_simple(store, bundle, basis, spec, rows)
-                # (1 期先からの全てを当てるモデルの bundle.targets は, 先の期
-                # ごとに作った列の名前)
-                ahead = [spec] if basis.targets[0] in bundle.targets else [
-                    spec_of(name) for name in bundle.targets
-                ]
+                found = measure_period_simple(store, entry, bundle, basis,
+                                              result[1])
 
-                return measure_period_simple(store, bundle, basis, result[1],
-                                             ahead)
+                return found if current[0] is None else merged(
+                    found, current[0]
+                )
 
             simple = attempt(
                 find_simple,

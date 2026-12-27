@@ -13,6 +13,7 @@
 """
 
 import re
+from collections.abc import Sequence
 from typing import Any, Optional
 
 import ml_quest
@@ -41,23 +42,32 @@ NO_SHARED = (
     "せん。新しい日付のデータが増えてから測り直してください。"
 )
 
-# 今のやり方の値をどこから取ったかを知らせる文. 前の 3 つは, 決まりのとおりの値
-# が予測を出す時点でまだ分からないとき. 最後は列で書いたときで, 学習・評価の
-# 段階が評価の表に添える文と同じ
-EARLIER_VALUE = (
-    "今のやり方の「{periods} 期前と同じ」は、予測を出す時点ではまだ分からない値"
-    "です。分かっている値になるまで {periods} 期ずつさかのぼって、その値と比べ"
+# 比べる相手の値を, どの期から取ったかを知らせる文. 学習の段階は, まだ分からない
+# 値も使うか, 予測を出す期の値で代えるので, 今のやり方の数が合わないことがある
+PAST_KNOWN = (
+    "{way}には、予測を出す時点でまだ分からない値があります。分かっている値に"
+    "なるまで {periods} 期ずつさかのぼり、当てる期から数えて{backs}の値と比べ"
     "ました。"
 )
-EARLIER_PART = (
-    "今のやり方の「{periods} 期前と同じ」のうち、{span} 期先の分は、予測を出す"
-    "時点ではまだ分からない値です。分かっている値になるまで {periods} 期ずつ"
-    "さかのぼって、その値と比べました。"
+PAST_LATEST = (
+    "{way}は、予測を出す時点で分かっている一番新しい値 (予測を出す期から数えて "
+    "{lag} 期前) と比べました。"
 )
-EARLIER_MEAN = (
+PAST_MEAN = (
     "今のやり方の「直前の {periods} 期の平均」は、予測を出す時点で分かっている "
     "{lag} 期前までの {periods} 期の平均と比べました。"
 )
+UNLIKE_LEARNED = "使った値が違うので、学習の画面の数とは合わないことがあります。"
+SEASON_FOUND = (
+    "学習に使った時期の値に {periods} 期ごとの繰り返しがあるので、前の周期の"
+    "同じ所の値と比べました。"
+)
+SEASON_NONE = (
+    "学習に使った時期の値にはっきりした繰り返しが無いので、直前の値と比べまし"
+    "た。"
+)
+
+# 列で書いた今のやり方に添える文 (学習・評価の段階が評価の表に添える文と同じ)
 AHEAD_COLUMN = (
     "今のやり方には、{span} 期先の行の「{column}」の値を使いました。予測の時点"
     "より後に決めた値なら、今のやり方のほうが新しい情報を使っているので、今の"
@@ -408,9 +418,40 @@ def narrow_notes(content: dict[str, Any]) -> list[str]:
     return notes
 
 
+def backs_text(shifts: Sequence[int], backs: list[int]) -> str:
+    """
+    当てる期から数えて何期前の値かを, 先の期をまとめて書いた文にする関数
+
+    Parameters
+    ----------
+    shifts: Sequence[int]
+        何期先か
+    backs: list[int]
+        先の期ごとの, 何期前の値か
+
+    Returns
+    ----------
+    text: str
+        「数えて」と「の値と」の間に入る言葉
+    """
+    if len(shifts) == 1:
+        return f" {backs[0]} 期前"
+    parts = []
+    for back in sorted(set(backs)):
+        same = [shift for shift, one in zip(shifts, backs, strict=True)
+                if one == back]
+        span = f"{same[0]}〜{same[-1]}" if same[1:] else f"{same[0]}"
+        parts.append(f"{span} 期先の分は {back} 期前")
+    # (遠くまで当てて周期が短いと, 長く並ぶ)
+    if len(parts) > 3:
+        parts = [*parts[:2], "…", parts[-1]]
+
+    return "、" + "、".join(parts)
+
+
 def past_notes(content: dict[str, Any]) -> list[str]:
     """
-    期間で測った今のやり方の値を, どこから取ったかを知らせる文を返す関数
+    期間で測った比べる相手の値を, どこから取ったかを知らせる文を返す関数
 
     Parameters
     ----------
@@ -420,30 +461,41 @@ def past_notes(content: dict[str, Any]) -> list[str]:
     Returns
     ----------
     notes: list[str]
-        文 (今のやり方を期間で測った結果でないか, 問題に書いたとおりの前の値と
-        比べていれば空)
+        文 (期間で測った比べる相手でないか, 決まりのとおりの値と比べていれば空)
     """
     subject, period = content["subject"], period_of(content)
-    if period is None or subject.get("kind") != "current":
+    if period is None or "rule" not in subject:
         return []
-    rule, earlier = subject["rule"], subject["earlier"]
-    ahead, periods = period["horizon"], rule.get("periods")
-    whole = period["mode"] == "range" and ahead > 1
+    rule, lag = subject["rule"], subject["available_lag"]
+    last = period["horizon"]
+    shifts = range(1 if period["mode"] == "range" else last, last + 1)
     if rule["type"] == "column":
-        span = f"1〜{ahead}" if whole else f"{ahead}"
+        span = f"1〜{last}" if shifts[1:] else f"{last}"
         return [AHEAD_COLUMN.format(span=span, column=rule["column"])]
-    if not earlier:
-        return []
     if rule["type"] == "mean":
-        note = EARLIER_MEAN.format(periods=periods,
-                                   lag=subject["available_lag"])
-    elif whole and earlier[0] > 1:
-        span = f"{earlier[0]}〜{ahead}" if earlier[1:] else f"{ahead}"
-        note = EARLIER_PART.format(periods=periods, span=span)
-    else:
-        note = EARLIER_VALUE.format(periods=periods)
+        return [
+            PAST_MEAN.format(periods=rule["periods"], lag=lag), UNLIKE_LEARNED
+        ] if lag > 1 else []
 
-    return [note]
+    notes, backs = [], subject["backs"]
+    season = subject["periods"]
+    periods = rule.get("periods") if season is None else season
+    if season is not None:
+        notes.append(SEASON_NONE if season == 1
+                     else SEASON_FOUND.format(periods=season))
+    if any(back != periods for back in backs):
+        way = (f"「{periods} 期前と同じ」" if season is None or season > 1
+               else "「直前と同じ」")
+        way = f"今のやり方の{way}" if season is None else way
+        notes.append(
+            PAST_LATEST.format(way=way, lag=lag) if periods == 1
+            else PAST_KNOWN.format(way=way, periods=periods,
+                                   backs=backs_text(shifts, backs))
+        )
+        if season is None:
+            notes.append(UNLIKE_LEARNED)
+
+    return notes
 
 
 def span_text(days: float) -> str:

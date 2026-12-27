@@ -13,8 +13,22 @@ import pytest
 from fastapi.testclient import TestClient
 from ml_quest.measurement import FEW_ITEMS
 from test_api import client  # noqa: F401
-from test_measure_period import FIRST, add_ahead, day_name, moving_of, sales
-from test_measurements import CHOOSE, add_model, kept_in, paired_ends, post
+from test_measure_period import (
+    FIRST,
+    add_ahead,
+    day_name,
+    errors_of,
+    moving_of,
+    sales,
+)
+from test_measurements import (
+    CHOOSE,
+    add_model,
+    amount_problem,
+    kept_in,
+    paired_ends,
+    post,
+)
 
 from ml_provide import measure as measure_module
 from ml_provide import periods
@@ -227,6 +241,57 @@ def test_other_with_longer_blocks(
             other["subject"]["period"]["blocks"]) == (14, 1)
     assert other["metrics"][0]["reason"] == periods.ONE_BLOCK.format(
         count="2 週間"
+    )
+
+
+def test_current_in_shared_period(
+    client: TestClient, tmp_path: Path  # noqa: F811
+) -> None:
+    """
+    前のモデルのほうが長い期間で測れても, 予測できなかった件の偏りは, 今の
+    やり方も比べる期間にそろえて調べることを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 131 日目は z が無く, 前のモデルだけが予測できない
+    frame = sales(143)
+    frame.loc[frame["day"] == day_name(131)[:10], "z"] = None
+    csv = tmp_path / "rows.csv"
+    frame.to_csv(csv, index=False)
+    problem = amount_problem(tmp_path, {"type": "lag", "periods": 7})
+    old = add_ahead(client, tmp_path, "前", sales(103), [2.0, 1.0],
+                    problem=problem)
+    new = add_ahead(client, tmp_path, "新", frame.drop(columns="z"), [2.0])
+    view = post(client, old, moving_of(csv), question=CHOOSE,
+                other_bundle=new)
+    assert view["current"]["measurement"]["subject"]["period"][
+        "start"
+    ] == day_name(91)
+    assert view["gap"]["period"]["start"] == day_name(119)
+
+    # 前の週の同じ曜日は, 3 日先なら予測を出す日の 4 日前
+    later, before = (
+        frame["y"].groupby(frame["shop"]).shift(shift) for shift in (-3, 4)
+    )
+    number = (pd.to_datetime(frame["day"]) - FIRST).dt.days
+    current = (later - before).abs().groupby(number).mean()
+    gaps = errors_of(frame, [2.0], [3], 119, 139).groupby(
+        level=0
+    ).mean() - current.loc[119:139]
+    gap = view["left_out_effect"]["gap"]
+    assert view["left_out_effect"]["count"] == 2
+    assert (gap["whole"], gap["rest"]) == (
+        pytest.approx(gaps.mean(), abs=1e-3),
+        pytest.approx(gaps.drop(131).mean(), abs=1e-3),
     )
 
 
