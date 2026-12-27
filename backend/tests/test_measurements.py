@@ -1234,9 +1234,10 @@ def test_reads_and_deletes_by_number(
 @pytest.mark.parametrize(
     ("change", "reason"),
     [
-        ({"method": "moving"}, "「時間とともに進むデータ」です。今は「固定の"
-         "データ」で測る"),
-        ({"method": "human"}, "「人の目」です"),
+        ({"method": "moving"}, "何期か先の数を予測する推論パッケージだけ"
+         "です。"),
+        ({"method": "human"}, "「人の目」です。今は「固定のデータ」か「時間"
+         "とともに進むデータ」で測る評価だけ"),
         ({"method": None}, "評価の形が違います。"),
         ({"data": {}}, "データの場所 (data.source) がありません。"),
         ({"data": {"source": " "}}, "データの場所 (data.source) が"),
@@ -1256,7 +1257,7 @@ def test_refuses_evaluation(
     change: dict[str, Any], reason: str
 ) -> None:
     """
-    固定のデータで測れない評価を, 理由を付けて断ることを確かめる関数
+    測れない評価を, 理由を付けて断ることを確かめる関数
 
     Parameters
     ----------

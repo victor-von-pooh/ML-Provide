@@ -26,6 +26,7 @@ from ml_provide.api import (
     user_error,
 )
 from ml_provide.measure import (
+    LEAD_CURRENT,
     MANY_TARGETS,
     Found,
     aligned,
@@ -45,6 +46,13 @@ from ml_provide.measure import (
     read_measurement,
     steady_bundle,
     table_rows,
+)
+from ml_provide.periods import (
+    PERIOD_METHOD,
+    PERIOD_SIMPLE,
+    WHOLE_PERIOD,
+    in_period_words,
+    period_of,
 )
 from ml_provide.rivals import rival_spec
 from ml_provide.unexpected import message_of
@@ -90,7 +98,8 @@ class MeasureRequest(BaseModel):
     set_aside: bool = False
     # 評価のデータを書くときに外した行の数と, 外す前の評価のデータ (evaluation
     # の data の形). 比べる相手と今のやり方を両方で測り, 残った行の偏りを調べる.
-    # 外したのに比べる相手か外す前のデータが無ければ, 「条件付き」までにする
+    # 外したのに比べる相手か外す前のデータが無ければ, 「条件付き」までにする.
+    # 「時間とともに進むデータ」の評価では, 行を外したデータでは測らない
     left_out: int = Field(default=0, ge=0)
     whole_data: Optional[dict[str, Any]] = None
 
@@ -407,6 +416,10 @@ def comparison_view(
             )
         },
     }
+    # 期間で測ったときは, 何週間分で測り, 何週間分あれば言い切れるかを伝える
+    period = period_of(result[1])
+    if period is not None:
+        view = in_period_words(view, period["days"])
 
     return view
 
@@ -418,7 +431,9 @@ def measure(
     """
     推論パッケージと, 今のやり方と, 簡単なやり方を, 同じ評価で測って残す関数
 
-    同じものを同じ評価と同じデータで前に測っていれば, その結果を返す
+    同じものを同じ評価と同じデータで前に測っていれば, その結果を返す. 「時間と
+    ともに進むデータ」の評価では, 先の期を予測する推論パッケージどうしだけを
+    比べる
 
     Parameters
     ----------
@@ -455,6 +470,10 @@ def measure(
         )
     except ValueError as error:
         raise user_error(error) from error
+    if evaluation["method"] == PERIOD_METHOD and (
+        body.left_out or before is not None
+    ):
+        raise HTTPException(400, WHOLE_PERIOD)
     source = Path(evaluation["data"]["source"]).expanduser().resolve()
     other_entry = (
         find_bundle(request, body.other_bundle) if body.other_bundle else None
@@ -491,7 +510,11 @@ def measure(
         simple: tuple[Optional[list[Found]], Optional[str]] = (
             None, MANY_TARGETS
         )
-        if len(basis.targets) == 1:
+        if basis.moving:
+            # (どちらも正解のある行を 1 件と数えるので, 予測を出した行で数えた
+            # モデルの件とは合わない)
+            current, simple = (None, LEAD_CURRENT), (None, PERIOD_SIMPLE)
+        elif len(basis.targets) == 1:
             spec = rival_spec(
                 store, bundle_id, bundle, {"bundle": {"path": path}},
                 basis.targets[0]
