@@ -294,7 +294,8 @@ def class_problem(
     positive: Optional[str] = "yes"
 ) -> str:
     """
-    対象を選ぶ問題を保存する関数
+    対象を選ぶ問題を, 損得では決めない (確率の一番高い種類を答えとする) 形で
+    保存する関数
 
     Parameters
     ----------
@@ -311,6 +312,7 @@ def class_problem(
         識別子
     """
     problem = example_problem("解約の引き止め")
+    problem = ml_quest.answer(problem, "action.decision", {"type": "none"})
     problem["ml"]["parts"][0]["target"]["column"] = "label"
     # 「前の答え」の列は, 評価のデータには無い
     problem["information"] = {
