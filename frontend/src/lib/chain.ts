@@ -1,4 +1,4 @@
-import type { ChainAnswer, ChainPart, ResultChain } from '../api/types'
+import type { ChainAnswer, ChainPart, Result, ResultChain } from '../api/types'
 import { laterText } from './ahead'
 
 // 段をつないだ推論の画面の文と値
@@ -50,6 +50,16 @@ export function answerLabel(answer: ChainAnswer): string {
 /** 最も新しい答え (予測できた行のうち最後の行. 無ければ null) */
 export function latestAnswer(answers: ChainAnswer[]): ChainAnswer | null {
   return [...answers].reverse().find((answer) => answer.answer !== null) ?? null
+}
+
+/**
+ * 予測していない行の数の文 (無ければ null). 最終の答えの一覧は新しい行からの一部で, 予測していない
+ * 行が見える所に無いことがあるので, 数を先に伝え, 理由は全ての行がある予測の表で見てもらう
+ */
+export function skippedNote({ summary: counts }: Pick<Result, 'summary'>): string | null {
+  if (!counts?.skipped) return null
+  const [rows, skipped] = [counts.rows, counts.skipped].map((count) => count.toLocaleString())
+  return `${rows} 行のうち ${skipped} 行は予測していません。行ごとの理由は「詳しく見る」の予測の表にあります。`
 }
 
 /**

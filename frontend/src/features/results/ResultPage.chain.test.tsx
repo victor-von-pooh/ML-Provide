@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 
 import type { Bundle, ChainDetail, Result, Rows } from '../../api/types'
@@ -246,6 +246,36 @@ describe('段をつないだ結果', () => {
 
     // 入力のファイルを読み直す操作は出さない
     expect(screen.queryByText('予測誤差の確認')).not.toBeInTheDocument()
+  })
+
+  it('予測していない行があれば、その数と理由のある場所を答えの下で伝える', async () => {
+    const summary = { rows: 1200, predicted: 1100, skipped: 100, decisions: [] }
+    currentResult = { ...shown, summary } as unknown as Result
+    renderPage()
+    const note =
+      '1,200 行のうち 100 行は予測していません。行ごとの理由は「詳しく見る」の予測の表にあります。'
+    expect(await screen.findByText(note)).toBeInTheDocument()
+  })
+
+  it('予測できた行が無いか、全ての行を予測していれば、予測していない行の数は出さない', async () => {
+    currentResult = {
+      ...shown,
+      summary: { rows: 1, predicted: 0, skipped: 1, decisions: [] },
+    } as unknown as Result
+    current = { ...detail, answers: detail.answers.slice(0, 1) }
+    renderPage()
+    expect(await screen.findByText(/予測できた行がありません。/)).toBeInTheDocument()
+    expect(screen.queryByText(/行は予測していません。/)).toBeNull()
+
+    cleanup()
+    currentResult = {
+      ...shown,
+      summary: { rows: 2, predicted: 2, skipped: 0, decisions: [] },
+    } as unknown as Result
+    current = detail
+    renderPage()
+    expect(await screen.findByText('2026-01-02: 要る')).toBeInTheDocument()
+    expect(screen.queryByText(/行は予測していません。/)).toBeNull()
   })
 
   it.each([
