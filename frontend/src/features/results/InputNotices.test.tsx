@@ -84,6 +84,19 @@ describe('推論に渡したデータの注意', () => {
     expect(screen.getByText('この列も推論に使いたいとき')).toBeInTheDocument()
   })
 
+  it('1 期先からの全てを当てた結果は、いちばん先の期だけの予測のように書かない', () => {
+    const columns = [
+      'target_time',
+      'prediction',
+      'prediction:sales_lead1',
+      'prediction:sales_lead2',
+    ]
+    render(<InputNotices horizon={2} unused={null} columns={columns} />)
+    const note = screen.getByRole('note', { name: '推論に渡したデータの注意' })
+    expect(note).toHaveTextContent('その行の時点の 1 期先から 2 期先までの値です。')
+    expect(note).toHaveTextContent('いちばん先の時点は target_time の列にあります。')
+  })
+
   it('ずらす間隔が分かれば、答え合わせの文と同じく「3 日後」と書く', () => {
     render(<InputNotices horizon={3} freq="1D" unused={null} columns={['target_time']} />)
     const note = screen.getByRole('note', { name: '推論に渡したデータの注意' })

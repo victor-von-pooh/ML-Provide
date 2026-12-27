@@ -10,6 +10,16 @@ function fromResult(column: string): boolean {
   return column === 'prediction' || column.startsWith('prediction:') || column.startsWith('p:')
 }
 
+/** 1 期先から horizon 期先までの全てを当てた結果か (予測の列が prediction:<列>_lead1 から順にそろう) */
+function everyStep(columns: string[], horizon: number): boolean {
+  const first = columns.find((column) => /^prediction:.+_lead1$/.test(column))
+  if (!first || horizon < 2) return false
+  const base = first.slice(0, -1)
+  return Array.from({ length: horizon }, (_, index) => `${base}${index + 1}`).every((column) =>
+    columns.includes(column),
+  )
+}
+
 /**
  * モデルが使わない列を推論に使わなかった理由の文. 学習のデータの列と照らし合わせた結果だけ,
  * 学習のデータに無いと言い切る (照らし合わせる前に保存した結果には, 学習で削除した列も入って
@@ -103,8 +113,13 @@ export function InputNotices({
       {ahead && (
         <Card tone="accent" landmark={false}>
           <p className="text-sm">
-            {`各行の予測は、その行の時点から ${laterText(horizon, freq)}の値です。`}
-            {timed && '何の時点の予測かは target_time の列にあります。'}
+            {everyStep(columns, horizon)
+              ? `各行の予測は、その行の時点の 1 期先から ${horizon} 期先までの値です。`
+              : `各行の予測は、その行の時点から ${laterText(horizon, freq)}の値です。`}
+            {timed &&
+              (everyStep(columns, horizon)
+                ? 'いちばん先の時点は target_time の列にあります。'
+                : '何の時点の予測かは target_time の列にあります。')}
           </p>
         </Card>
       )}

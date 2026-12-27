@@ -6,7 +6,6 @@
 """
 import logging
 import math
-import re
 from pathlib import Path
 from typing import Any, Optional, cast
 
@@ -15,11 +14,11 @@ from ml_quest.apply import conclusion_scope, decision_threshold
 
 from ml_provide.api import read_frame
 from ml_provide.briefs import (
-    ahead_of,
     count_text,
     decision_headline,
     has_unanswered,
     latest_brief,
+    lead_target,
     mapping,
     plain_total,
     rows_unit,
@@ -39,10 +38,6 @@ MIDNIGHT = (" 00:00:00", "T00:00:00")
 
 # 正解の列が複数の推論パッケージの, 列ごとの予測の列の頭
 PREDICTION_OF = "prediction:"
-
-# 1 期先から N 期先までの全てを当てるデータセットの, 予測の列の名前
-# (元の列の名前と, 何期先か)
-LEAD_COLUMN = re.compile(r"(.+)_lead([1-9][0-9]*)")
 
 
 def scope_of(problem: Any) -> Optional[dict[str, Any]]:
@@ -295,14 +290,12 @@ def row_answer(
     columns = multi_columns(frame)
     if columns:
         # (1 期先からの全てを当てた列は, 列の名前でなく何期先かで書く)
-        ranged = lead_target(columns, meta) is not None
-        labels = [
-            f"{index} 期先" if ranged else name[len(PREDICTION_OF):]
-            for index, name in enumerate(columns, start=1)
-        ]
+        names = [name[len(PREDICTION_OF):] for name in columns]
+        if lead_target(names, meta) is not None:
+            names = [f"{step} 期先" for step in range(1, len(names) + 1)]
         said = [
             f"{label} {text}"
-            for label, name in zip(labels, columns, strict=True)
+            for label, name in zip(names, columns, strict=True)
             if (text := value_of(frame[name].iloc[row], amount)) is not None
         ]
         return ("、".join(said) if said else None), False
@@ -336,36 +329,6 @@ def multi_columns(frame: pd.DataFrame) -> list[str]:
                if str(name).startswith(PREDICTION_OF)]
 
     return columns if len(columns) > 1 else []
-
-
-def lead_target(columns: list[str], meta: dict[str, Any]) -> Optional[str]:
-    """
-    1 期先から N 期先までの全てを当てた予測なら, 元の列の名前を返す関数
-
-    Parameters
-    ----------
-    columns: list[str]
-        列ごとの予測の列 (multi_columns の値)
-    meta: dict[str, Any]
-        result.yaml の中身 (horizon を読む)
-
-    Returns
-    ----------
-    target: Optional[str]
-        元の列の名前 (列が 1 つの列の 1 期先から horizon 期先までの順に並んで
-        いなければ None)
-    """
-    found = [
-        LEAD_COLUMN.fullmatch(name[len(PREDICTION_OF):]) for name in columns
-    ]
-    names = {match.group(1) for match in found if match}
-    steps = [int(match.group(2)) for match in found if match]
-    if len(names) != 1 or len(columns) != ahead_of(meta) or (
-        steps != list(range(1, len(columns) + 1))
-    ):
-        return None
-
-    return names.pop()
 
 
 def value_of(value: Any, amount: bool) -> Optional[str]:
@@ -475,7 +438,9 @@ def latest_from(
     # 決めずに行の数でずらしたデータには target_time が無く, 行の時刻は予測の
     # 起点なので「まで」とは書けない
     columns = multi_columns(frame)
-    target = lead_target(columns, meta)
+    target = lead_target(
+        [name[len(PREDICTION_OF):] for name in columns], meta
+    )
     lasting = "まで" if target and "target_time" in frame.columns else ""
     answer: Optional[str] = None
     if len(found) == 1:
