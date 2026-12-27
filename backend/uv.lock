@@ -1220,7 +1220,7 @@ wheels = [
 [[package]]
 name = "ml-eda"
 version = "0.1.4"
-source = { git = "https://github.com/victor-von-pooh/ML-EDA.git#8e5cc2bb6ecf75742f8ffc8594f28aed7cab63df" }
+source = { git = "https://github.com/victor-von-pooh/ML-EDA.git#132a325171fc9e0bbfbfea47ae4728f907caf34c" }
 dependencies = [
     { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
     { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
@@ -1245,7 +1245,7 @@ parquet = [
 [[package]]
 name = "ml-found"
 version = "0.1.0"
-source = { git = "https://github.com/victor-von-pooh/ML-Found.git#f21d6dd101c153b8e007d8b63e9eb6d943badb07" }
+source = { git = "https://github.com/victor-von-pooh/ML-Found.git#55f69644a743e5f79d0cadcd759a53272debecb8" }
 dependencies = [
     { name = "matplotlib" },
     { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
@@ -1363,7 +1363,7 @@ dev = [
 
 [[package]]
 name = "ml-quest"
-version = "0.1.7"
+version = "0.1.8"
 source = { editable = "../ML-Quest" }
 dependencies = [
     { name = "pandas" },
@@ -1372,7 +1372,7 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
-    { name = "ml-eda", extras = ["image", "audio"], marker = "extra == 'data'", git = "https://github.com/victor-von-pooh/ML-EDA.git?rev=36709da" },
+    { name = "ml-eda", extras = ["parquet", "image", "audio", "video"], marker = "extra == 'data'", git = "https://github.com/victor-von-pooh/ML-EDA.git?rev=132a325" },
     { name = "pandas", specifier = ">=2.0" },
     { name = "pytest", marker = "extra == 'dev'" },
     { name = "pyyaml" },
