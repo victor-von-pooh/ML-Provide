@@ -96,10 +96,21 @@ WRITE_KINDS = (
     "この列の前処理を「" + STEP_NAMES["one_hot"] + "」だけにして学習し直すと、"
     "つなげます。"
 )
-SPLIT_SAME = (
-    "{after}での「{column}」の前処理を、{before}と同じ{steps}だけにして学習し"
-    "直すと、つなげます。作る列の名前は入れずに、「{column}」を書き換えて"
-    "ください。"
+# (分けた後の答えに同じ条件をかけると, 列が全て同じ値になるか, 答えが入れ替わ
+# る. どちらの値かは表を見れば分かるので, 使う人に選んでもらう)
+SPLIT_WAYS = (
+    "{after}を学習した表の「{column}」を見て、合う方で直してください。"
+    "\n・分ける前の値なら、「{column}」の前処理を {before}と同じ{steps}だけに"
+    "して学習し直すと、つなげます。作る列の名前は入れずに、「{column}」を書き"
+    "換えてください。空の行を扱う手順は残せます。"
+    "\n・分けた後の答え ({answers}) なら、列の名前を「{column}」以外に変えて"
+    "学習し直し、問題の設定で {before}の予測を入れる列をその名前に変えると、"
+    "つなげます。"
+)
+SPLIT_ASIDE = (
+    "{before}の答え ({answers}) を「{column}」以外の名前の列に書いた表で "
+    "{after}を学習し直し、問題の設定で {before}の予測を入れる列をその名前に"
+    "変えると、つなげます。"
 )
 USE_NUMBERS = (
     "{after}を、この列を数のまま使う前処理で学習し直すと、つなげます。"
@@ -498,10 +509,10 @@ def split_look(
     codes = list(words)
     fields = {"answers": listed(names), "steps": steps_text(steps)}
     rule = next(step for step in steps if step["op"] == "condition")
-    way = SPLIT_SAME
+    way = SPLIT_WAYS
     if rule.get("compare") in BLANKS:
         # (空かどうかで分けた答えは, 次の段の条件では作り直せない)
-        way = WRITE_KINDS
+        way = SPLIT_ASIDE
 
     # 分ける前の値の見本を, 答えごとに分ける (真偽の値は, 見本が全て)
     probes = probe_texts(steps, after, link.column)

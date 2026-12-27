@@ -45,6 +45,8 @@ KIND = "この列を数か真偽の値として学習した"
 SPLIT = "分ける前と後のどちらの値で学習したかを見分けられません"
 FLAT = "前処理の後の値が同じになります"
 SAME_RULE = "1 段目「天気」と同じ「条件で列を作る」 ("
+RENAMED = "なら、列の名前を「sky」以外に変えて学習し直し"
+ASIDE = "の答え (0、1) を「sky」以外の名前の列に書いた表で 2 段目「傘」を学習"
 ONLY_KINDS = "この列の前処理を「ワンホットエンコード」だけにして学習し直すと"
 ONE_WRITING = "にそろえて 2 段目「傘」を学習し直すと、つなげます。"
 
@@ -364,7 +366,7 @@ def test_numbers_go_back_to_the_learned_values(
         ([rule("==", "不明")], [rule("!=", "不明", "filter_rows"), WHOLE],
          ["1", "2", "不明"], None, SPLIT, SAME_RULE),
         # 空かどうかで分けた答えは, 次の段の条件では作り直せない
-        ([rule("notna")], [HOT], ["晴", None], None, SPLIT, ONLY_KINDS),
+        ([rule("notna")], [HOT], ["晴", None], None, SPLIT, ASIDE),
         # 次の段が 2 通りの書き方を別の種類として学習している
         ([LOWER], [HOT], ["Hare", "HARE", "Ame"], None,
          "「hare」が、2 段目「傘」が別々の種類として学習した値 (Hare、HARE) "
@@ -435,6 +437,8 @@ def test_values_that_cannot_be_passed(
     )
     assert reason in text
     assert way in text
+    # 分けた後の答えで学習しているかもしれないときは, その直し方も伝える
+    assert (RENAMED in text) == (way == SAME_RULE)
 
 
 @pytest.mark.parametrize(("second", "learned"), [

@@ -14,10 +14,13 @@ from fastapi.testclient import TestClient
 from test_api import client  # noqa: F401
 from test_chains import PROBLEM_ID, UMBRELLA
 from test_class_words import save_chain, write_stage
-from test_link_values import HOT, LAST, LOWER, SCALE, rule
+from test_link_values import FILL, HOT, LAST, LOWER, SCALE, rule
 
 # 2 段目が使わない x を落とす手順
 DROP_X = {"op": "drop_columns", "columns": ["x"]}
+
+# sky が空の行を除く手順
+DROP_BLANK = {"op": "drop_missing", "columns": ["sky"]}
 
 # 前の日の x
 LAST_X = {"op": "lag", "columns": ["x"], "lags": [1]}
@@ -49,6 +52,34 @@ def add_shoes(home: Path) -> None:
             {"part": "傘", "output": "label", "column": "label"}
         ],
         "ml.parts.2.what": "長靴が要るか", "action.part": "長靴",
+    }.items():
+        problem = ml_quest.answer(problem, key, value)
+    ml_quest.save_problem(problem, place)
+
+
+def link_column(home: Path, column: str) -> None:
+    """
+    傘の段で, 天気の答えを入れる列を選び直す関数
+
+    Parameters
+    ----------
+    home: Path
+        ML-Pathfinder の保存場所 (save_chain で 2 段の問題を置いたもの)
+    column: str
+        天気の答えを入れる列
+
+    Returns
+    ----------
+    None
+    """
+    place = home / "problems" / PROBLEM_ID / "problem.yaml"
+    problem = ml_quest.load_problem(place)
+    for key, value in {
+        "ml.parts.1.information.columns": ["x", column, "label"],
+        "ml.parts.1.information.known": [column],
+        "ml.parts.1.from": [
+            {"part": "天気", "output": "sky", "column": column}
+        ],
     }.items():
         problem = ml_quest.answer(problem, key, value)
     ml_quest.save_problem(problem, place)
@@ -265,11 +296,117 @@ def test_chain_refuses_values_of_another_kind(
         "1 段目「天気」の予測を、2 段目「傘」の入力の列「sky」に渡せません。"
         "1 段目「天気」は、「sky」を条件で 2 つに分けて 0、1 と答えます。"
         "2 段目「傘」がこの列を、分ける前と後のどちらの値で学習したかを見分け"
-        "られません。2 段目「傘」での「sky」の前処理を、1 段目「天気」と同じ"
-        "「条件で列を作る」 (500 以上) だけにして学習し直すと、つなげます。"
-        "作る列の名前は入れずに、「sky」を書き換えてください。"
+        "られません。2 段目「傘」を学習した表の「sky」を見て、合う方で直して"
+        "ください。\n"
+        "・分ける前の値なら、「sky」の前処理を 1 段目「天気」と同じ「条件で列"
+        "を作る」 (500 以上) だけにして学習し直すと、つなげます。作る列の名前"
+        "は入れずに、「sky」を書き換えてください。空の行を扱う手順は残せ"
+        "ます。\n"
+        "・分けた後の答え (0、1) なら、列の名前を「sky」以外に変えて学習し直し"
+        "、問題の設定で 1 段目「天気」の予測を入れる列をその名前に変えると、"
+        "つなげます。"
     )
     assert client.get("/api/results").json() == []
+
+
+@pytest.mark.parametrize("step", [
+    rule(">=", 1), rule(">=", 5), rule("<=", 0), rule("<", 0.5)
+], ids=["least-1", "least-5", "most-0", "below-half"])
+@pytest.mark.parametrize(("written", "before", "after"), [
+    (False, [], []), (False, [FILL], []), (False, [], [FILL]),
+    (False, [DROP_BLANK], []), (True, [], []), (True, [FILL], []),
+], ids=["same", "same-fill", "same-fill-after", "same-drop", "renamed",
+        "renamed-fill"])
+def test_chain_after_the_told_fix(
+    client: TestClient, tmp_path: Path, pathfinder_home: Path,  # noqa: F811
+    step: dict[str, Any], written: bool, before: list[dict[str, Any]],
+    after: list[dict[str, Any]]
+) -> None:
+    """
+    1 段目が条件で 2 つに分けていて断られた 2 段目を, 文のとおりに直すと, 本当
+    の値を渡したときと同じ答えになることを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+    pathfinder_home: Path
+        ML-Pathfinder の保存場所
+    step: dict[str, Any]
+        1 段目の条件
+    written: bool
+        2 段目の表に, 分けた後の 0 と 1 が書いてあるか
+    before: list[dict[str, Any]]
+        2 段目に残す, 空の行を扱う手順 (条件の前)
+    after: list[dict[str, Any]]
+        2 段目に残す, 空の行を扱う手順 (条件の後)
+
+    Returns
+    ----------
+    None
+    """
+    sky = np.tile([-3.0, 0.0, 0.4, 1.0, 2.0, 5.0, 8.0], 8)
+    met = {
+        (">=", 1): sky >= 1, (">=", 5): sky >= 5, ("<=", 0): sky <= 0,
+        ("<", 0.5): sky < 0.5,
+    }[step["compare"], step["value"]]
+    frame = pd.DataFrame({
+        "x": np.where(met, 3.0, 0.0), "sky": sky,
+        "label": np.where(met, "要る", "要らない"),
+    })
+    weather = write_stage(client, tmp_path / "weather", frame, {
+        "target": "sky",
+        "steps": [{"op": "drop_columns", "columns": ["label"]}, step],
+    }, [[-4.0], [4.0]], [6.0, -6.0])
+    save_chain(pathfinder_home, {"sky": "1", "label": "要る"})
+    source = tmp_path / "given.csv"
+    frame.to_csv(source, index=False)
+
+    def sent(name: str, own: pd.DataFrame, steps: list[dict[str, Any]]) -> Any:
+        """
+        2 段目を学習し, 1 段目とつないで推論する関数
+
+        Parameters
+        ----------
+        name: str
+            2 段目の名前
+        own: pd.DataFrame
+            2 段目の表
+        steps: list[dict[str, Any]]
+            2 段目の前処理
+
+        Returns
+        ----------
+        response: Any
+            段をつないだ推論の返事
+        """
+        umbrella = write_stage(client, tmp_path / name, own, {
+            "target": "label", "steps": [DROP_X, *steps]
+        }, [[-5.0], [5.0]], [2.5, -2.5])
+        response = client.post(f"/api/chains/{PROBLEM_ID}/predict", json={
+            "bundles": {"天気": weather, "傘": umbrella},
+            "source": str(source),
+        })
+
+        return response
+
+    own = frame.assign(sky=met.astype(int)) if written else frame
+    refused = sent("first", own, [])
+    assert refused.status_code == 400
+    assert "合う方で直してください" in refused.json()["detail"]
+
+    # 空の行を扱う手順を残すのは, 空の行がある表のとき
+    if before or after:
+        own = own.assign(sky=own["sky"].where(np.arange(len(own)) % 9 != 4))
+    steps = [*before, *([] if written else [step]), *after]
+    if written:
+        own = own.rename(columns={"sky": "wet"})
+        steps = [{**used, "columns": ["wet"]} for used in steps]
+        link_column(pathfinder_home, "wet")
+    rows = result_rows(client, sent("again", own, steps))
+    assert [row["prediction"] for row in rows] == list(frame["label"])
 
 
 def snowy() -> tuple[pd.DataFrame, np.ndarray]:
