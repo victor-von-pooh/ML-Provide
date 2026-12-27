@@ -23,8 +23,9 @@ from test_set_aside_api import DROP, SPLIT, add_split, call
 from ml_provide import set_aside as set_aside_module
 from ml_provide import widen as widen_module
 
-# 学習が違う行の並びになる, 次の問題の分け方
-NEXT_SPLIT = {**SPLIT, "seed": 2}
+# 学習が違う行の並びになる, 次の問題の分け方 (評価の行の半分以上が学習に入ら
+# ないように, テスト用を多くする)
+NEXT_SPLIT = {**SPLIT, "seed": 2, "valid": 0.1, "test": 0.7}
 
 
 def grown_rows() -> pd.DataFrame:
@@ -162,7 +163,8 @@ def test_both_models_are_measured_on_the_same_rows(
                           learned_bundle=learned)
     assert status == 200
     assert set(found) == {
-        "evaluation", "rest", "total", "left_out", "columns", "reason"
+        "evaluation", "rest", "total", "left_out", "corrected", "columns",
+        "reason"
     }
     assert found["reason"] is None and found["rest"] is None
     assert found["columns"] == ["extra"]
@@ -171,7 +173,7 @@ def test_both_models_are_measured_on_the_same_rows(
     assert found["left_out"] == {
         "learned": 12 - side["rows"], "undecided": 0, "missing": 0
     }
-    assert 0 < side["rows"] < 12
+    assert 6 <= side["rows"] < 12
     assert Path(side["path"]).parent == directory.resolve()
     table = pd.read_csv(side["path"])
     assert (table["extra"] == table["y"] - table["x"]).all()

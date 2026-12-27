@@ -12,10 +12,11 @@
 import contextlib
 import hashlib
 import json
+import math
 import re
 import uuid
 from collections.abc import Callable, Iterator
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Optional
@@ -205,6 +206,15 @@ UNCHECKED_OTHER = (
 UNCHECKED_RESULT = (
     "このモデルが学習に使った件を確かめられないので、差がこのモデルに有利に"
     "出ているかもしれません。"
+)
+
+EASIER_ROWS = (
+    "ただし、外した行のために、残った行はやさしい行に偏っています。その分を控え"
+    "めに見ると、線に届いたとは言い切れません。"
+)
+UNCHECKED_ROWS = (
+    "ただし、外した行があり、残った行がやさしい行に偏っていないかを確かめられない"
+    "ので、線に届いたとは言い切れません。"
 )
 
 
@@ -1317,11 +1327,170 @@ def aligned(
     return content
 
 
+def left_out_effect(
+    result: dict[str, Any], other: Optional[dict[str, Any]],
+    whole: Optional[dict[str, Any]], left_out: int
+) -> Optional[dict[str, Any]]:
+    """
+    行を外したことで, 残った行がやさしい行に偏ったかを, 比べる相手の値で調べる
+    関数
+
+    正解を直した行や学習に使った行を外すと, 残った行の値は全ての行の値とは違って
+    くる. 同じ行で測る差には響かないが, 線に届いたかは変わる. 比べる相手は外す
+    前の行でも測れるので, その値の変わり方で偏りが分かる
+
+    Parameters
+    ----------
+    result: dict[str, Any]
+        モデルを測った結果
+    other: Optional[dict[str, Any]]
+        比べる相手を, 同じ評価のデータで測った結果 (測れなければ None)
+    whole: Optional[dict[str, Any]]
+        比べる相手を, 行を外す前の評価のデータで測った結果 (渡されないか,
+        測れなければ None)
+    left_out: int
+        評価のデータを書くときに外した行の数 (外していなければ 0)
+
+    Returns
+    ----------
+    effect: Optional[dict[str, Any]]
+        外した行が無ければ None. あれば count (外した行の数. モデルが学習に
+        使った件と, 予測できなかった件も数える) と metrics (主な項目と守る線
+        の順の, name, better, whole (全ての行での比べる相手の値), rest (残っ
+        た行での値), eased (残った行で良くなった分. 悪くなったなら 0)).
+        比べる相手の値が分からなければ metrics は None
+    """
+    lost = result["left_out"]
+    count = left_out + lost["learned"] + lost["failed"]
+    if not count:
+        return None
+    effect: dict[str, Any] = {"count": count, "metrics": None}
+    every = whole if left_out else other
+    if other is None or every is None:
+        return effect
+    try:
+        require_same_setting(every, other)
+        kept = aligned(other, result)
+        pairs = list(zip(every["metrics"], kept["metrics"], strict=True))
+    except ValueError:
+        # (前の結果の番号を渡されて, 測り方が違うとき)
+        return effect
+    metrics = []
+    for before, after in pairs:
+        if before["value"] is None or after["value"] is None:
+            return effect
+        gain = after["value"] - before["value"]
+        if before["better"] != "higher":
+            gain = -gain
+        # (足す順の違いで, 同じ値がわずかにずれることがある)
+        same = math.isclose(after["value"], before["value"], rel_tol=1e-9)
+        metrics.append({
+            "name": before["name"], "better": before["better"],
+            "whole": before["value"], "rest": after["value"],
+            "eased": 0.0 if same else max(gain, 0.0),
+        })
+    effect["metrics"] = metrics
+
+    return effect
+
+
+def has_lines(
+    question: Optional[dict[str, Any]], result: dict[str, Any]
+) -> bool:
+    """
+    線に届いたかで決める答えがあるかを返す関数
+
+    Parameters
+    ----------
+    question: Optional[dict[str, Any]]
+        問い (無ければ None)
+    result: dict[str, Any]
+        モデルを測った結果
+
+    Returns
+    ----------
+    lined: bool
+        「使ってよいか」の問いで, 使ってよい線か守る線があるか. 今のやり方との
+        差だけで決めるなら, 同じ行で比べるので, 外した行は響かない
+    """
+    if question is None or question["kind"] != "usable":
+        return False
+    lined = question.get("line") is not None or len(result["metrics"]) > 1
+
+    return lined
+
+
+def raised(line: float, metric: dict[str, Any]) -> float:
+    """
+    残った行で良くなった分だけ, 線を届きにくいほうへ動かす関数
+
+    測った値と幅を同じだけ悪いほうへ動かすのと, 同じ答えになる
+
+    Parameters
+    ----------
+    line: float
+        線
+    metric: dict[str, Any]
+        left_out_effect の metrics の 1 つ
+
+    Returns
+    ----------
+    moved: float
+        動かした線
+    """
+    sign = 1 if metric["better"] == "higher" else -1
+    moved = line + sign * float(metric["eased"])
+
+    return moved
+
+
+def doubt_of(
+    result: dict[str, Any], line: Optional[float],
+    current: Optional[dict[str, Any]], effect: Optional[dict[str, Any]]
+) -> Optional[str]:
+    """
+    線に届いたと言えても, 残った行の偏りのために言い切れない理由を返す関数
+
+    Parameters
+    ----------
+    result: dict[str, Any]
+        モデルを測った結果 (線に届いているもの)
+    line: Optional[float]
+        使ってよい線
+    current: Optional[dict[str, Any]]
+        今のやり方を測った結果 (aligned の値)
+    effect: Optional[dict[str, Any]]
+        left_out_effect の値
+
+    Returns
+    ----------
+    doubt: Optional[str]
+        理由の文. 言い切れれば None
+    """
+    if effect is None:
+        return None
+    if effect["metrics"] is None:
+        return UNCHECKED_ROWS
+    main, *guards = result["metrics"]
+    first, *others = effect["metrics"]
+    strict = {**result, "metrics": [main, *(
+        {**guard, "line": raised(guard["line"], metric)}
+        for guard, metric in zip(guards, others, strict=True)
+    )]}
+    usable = ml_quest.judge_usable(
+        strict, None if line is None else raised(line, first), current
+    )
+    doubt = None if usable.level == "good" else EASIER_ROWS
+
+    return doubt
+
+
 def judge(
     question: dict[str, Any], result: dict[str, Any],
     current: Optional[dict[str, Any]] = None,
     simple: Optional[dict[str, Any]] = None,
-    other: Optional[dict[str, Any]] = None
+    other: Optional[dict[str, Any]] = None,
+    effect: Optional[dict[str, Any]] = None
 ) -> dict[str, Any]:
     """
     測った結果から, 問いの答えを求める関数
@@ -1338,6 +1507,10 @@ def judge(
         簡単なやり方を測った結果 (aligned の値のうち, 一番手強いもの)
     other: Optional[dict[str, Any]] = None
         「どれにするか」で比べる相手を測った結果
+    effect: Optional[dict[str, Any]] = None
+        行を外したことの響き (left_out_effect の値). 残った行がやさしい行に
+        偏っていて, その分を控えめに見ると線に届かないなら, 「使ってよい」を
+        「条件付き」までにする
 
     Returns
     ----------
@@ -1363,6 +1536,11 @@ def judge(
     usable = ml_quest.judge_usable(
         result, question.get("line"), current, simple
     )
+    if usable.level == "good" and has_lines(question, result):
+        doubt = doubt_of(result, question.get("line"), current, effect)
+        if doubt is not None:
+            usable = replace(usable, level="unclear",
+                             reasons=[*usable.reasons, doubt])
     answer = {"kind": kind, "label": usable.label(), **asdict(usable)}
 
     return answer
