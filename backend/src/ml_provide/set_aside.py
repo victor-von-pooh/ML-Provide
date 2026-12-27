@@ -1,12 +1,18 @@
 """
-問題のデータを, 評価に使う行と次の問題に渡す残りの行に分けて書き出す API
+問題のデータを, 評価に使う分と次の問題に渡す残りに分けて書き出す API
 
-書き出す場所は, 呼ぶ側 (ML-Studio) が決める. 取り分けた行は後の問いでも使う
-ので, 推論パッケージを消しても残るように, このアプリの保存場所には置かない.
-読めるファイルと同じく場所は限らず, 起動ごとのトークンで守る
+表のファイルは行ごとに分けて 2 つの CSV に, 画像や音声のフォルダは件ごとに
+分けて 2 つのフォルダに書き出す.
+
+書き出す場所は, 呼ぶ側 (ML-Studio) が決める. 取り分けたデータは後の問いでも
+使うので, 推論パッケージを消しても残るように, このアプリの保存場所には置か
+ない. 読めるファイルと同じく場所は限らず, 起動ごとのトークンで守る
 """
 
 import contextlib
+import hashlib
+import json
+import os
 import shutil
 import threading
 from collections.abc import Callable, Iterator
@@ -17,6 +23,7 @@ from typing import Any, Optional
 import ml_inference
 from fastapi import APIRouter, HTTPException, Request
 from ml_inference.evaluation import path_version
+from ml_inference.predict import TABLE_KINDS
 from pydantic import BaseModel
 
 from ml_provide.api import (
@@ -32,14 +39,14 @@ from ml_provide.reasons import read_reason, user_reason
 
 router = APIRouter()
 
-# 取り分けと, 取り分けた行に列を足すことを 1 つずつにする鍵 (大きな表でメモリ
-# を使い切らないように. 同じ場所に 2 つが同時に書かないためにも要る). モデルは
-# 動かさないので, 推論の鍵は取らずに, 推論を待たせない
+# 取り分けと, 取り分けた行に列を足すことを 1 つずつにする鍵 (大きなデータで
+# メモリを使い切らないように. 同じ場所に 2 つが同時に書かないためにも要る).
+# モデルは動かさないので, 推論の鍵は取らずに, 推論を待たせない
 SET_ASIDE_LOCK = threading.Lock()
 
 # 断る理由 (画面の文)
-NO_SOURCE = "取り分けるデータのファイルを指定してください。"
-NO_DIRECTORY = "取り分けた行を書き出すフォルダを指定してください。"
+NO_SOURCE = "取り分けるデータのファイルかフォルダを指定してください。"
+NO_DIRECTORY = "取り分けたデータを書き出すフォルダを指定してください。"
 EXISTS = "{directory} は既にあります。まだ無いフォルダを指定してください。"
 INSIDE = (
     "推論パッケージのフォルダの中には書き出せません。別の場所を指定してくだ"
@@ -66,8 +73,49 @@ class SetAsideRequest(BaseModel):
     # 問題のデータの場所と, 読み込みの設定 (推論パッケージの設定に上書きする)
     source: str
     options: Optional[dict[str, Any]] = None
-    # 2 つの CSV を書き出すフォルダ (まだ無い場所)
+    # 2 つの CSV か, 2 つのフォルダを書き出すフォルダ (まだ無い場所)
     directory: str
+
+
+def folder_stamp(path: Path) -> str:
+    """
+    フォルダの中のファイルが変わったかを見分ける印を, 中身を読まずに返す関数
+
+    画像や音声の中身を全て読むと, 取り分けるのと同じくらい時間がかかるため
+
+    Parameters
+    ----------
+    path: Path
+        フォルダ
+
+    Returns
+    ----------
+    stamp: str
+        全てのファイルの場所, 大きさ, 更新時刻から作った印. 名前が「.」で
+        始まるファイルとフォルダは除く (OS がフォルダを開いただけで作るため)
+
+    Raises
+    ----------
+    OSError
+        フォルダが無い場合
+    """
+    path.stat()
+    found: list[list[Any]] = []
+    for folder, below, names in os.walk(path):
+        below[:] = [name for name in below if not name.startswith(".")]
+        for name in names:
+            if name.startswith("."):
+                continue
+            file = Path(folder, name)
+            # (リンクの先が無いファイルは, 場所だけを残す)
+            size = time = None
+            with contextlib.suppress(OSError):
+                status = file.stat()
+                size, time = status.st_size, status.st_mtime_ns
+            found.append([file.relative_to(path).as_posix(), size, time])
+    stamp = hashlib.sha256(json.dumps(sorted(found)).encode()).hexdigest()
+
+    return stamp
 
 
 @dataclass(frozen=True)
@@ -77,6 +125,8 @@ class Watched:
     mark: str
     # 書き出している間に変わったときの, 画面の文
     changed: str
+    # 印を取る関数
+    read: Callable[[Path], str] = path_version
 
     def is_same(self) -> bool:
         """
@@ -88,7 +138,7 @@ class Watched:
             同じ中身か (消えたか, 読めなくなっていれば偽)
         """
         try:
-            same = bool(path_version(self.path) == self.mark)
+            same = self.read(self.path) == self.mark
         except OSError:
             same = False
 
@@ -124,7 +174,7 @@ def absolute_path(text: str, empty: str) -> Path:
 
 def writable_directory(request: Request, text: str) -> Path:
     """
-    行を書き出す場所を確かめる関数
+    取り分けたデータを書き出す場所を確かめる関数
 
     Parameters
     ----------
@@ -218,16 +268,16 @@ def written_sides(
     watched: list[Watched]
 ) -> dict[str, Any]:
     """
-    行を書き出し, 途中で元が変わっていれば断る関数
+    取り分けたデータを書き出し, 途中で元が変わっていれば断る関数
 
     Parameters
     ----------
     write: Callable[[], dict[str, Any]]
-        行を書き出す関数 (evaluation と reason を持つ値を返す)
+        書き出す関数 (evaluation と reason を持つ値を返す)
     directory: Path
         書き出すフォルダ
     watched: list[Watched]
-        読むファイルと推論パッケージ (先のものから, 変わったかを確かめる)
+        読むデータと推論パッケージ (先のものから, 変わったかを確かめる)
 
     Returns
     ----------
@@ -269,7 +319,7 @@ def write_error(
     files: list[Path], no_columns: str
 ) -> HTTPException:
     """
-    行を書き出せなかった失敗を, 画面に出す 400 の例外にする関数
+    書き出せなかった失敗を, 画面に出す 400 の例外にする関数
 
     Parameters
     ----------
@@ -280,7 +330,7 @@ def write_error(
     bundle: ml_inference.Bundle
         列の要るモデルの推論パッケージ
     files: list[Path]
-        読んだファイル
+        読んだファイルかフォルダ
     no_columns: str
         モデルが使う列がデータに無いときの文 (names に列の名前を入れる)
 
@@ -307,13 +357,47 @@ def write_error(
     return failed
 
 
+def watched_source(bundle: ml_inference.Bundle, source: Path) -> list[Watched]:
+    """
+    取り分けるデータを, 読む前に取った印と一緒に返す関数
+
+    Parameters
+    ----------
+    bundle: ml_inference.Bundle
+        推論パッケージ
+    source: Path
+        データのファイルかフォルダ
+
+    Returns
+    ----------
+    watched: list[Watched]
+        データの場所と印. 表のモデルにフォルダを渡されたら空. 必ず取り分け
+        られない理由が返るので, 中のファイルを数え上げない
+
+    Raises
+    ----------
+    ValueError
+        読めないファイルの場合
+    """
+    if not source.is_dir():
+        watched = [Watched(source, data_mark(bundle, source), CHANGED)]
+    elif bundle.kind in TABLE_KINDS:
+        watched = []
+    else:
+        watched = [
+            Watched(source, folder_stamp(source), CHANGED, folder_stamp)
+        ]
+
+    return watched
+
+
 @router.post("/bundles/{bundle_id}/set-aside")
 def set_aside(
     request: Request, bundle_id: str, body: SetAsideRequest
 ) -> dict[str, Any]:
     """
-    問題のデータを, 推論パッケージが学習に使っていない評価の行と, 次の問題に
-    渡す残りの行に分けて, 2 つの CSV に書き出す関数
+    問題のデータを, 推論パッケージが学習に使っていない評価の分と, 次の問題に
+    渡す残りに分けて書き出す関数
 
     Parameters
     ----------
@@ -328,10 +412,10 @@ def set_aside(
     ----------
     result: dict[str, Any]
         ml_inference.set_aside_rows の値. evaluation と rest (path, rows,
-        options), どちらにも入れなかった行の数 excluded, 取り分けられない
-        理由の reason. 取り分けられないのは普通に起きるので, エラーには
-        しない. options の None は, 学習のときの設定を打ち消す値なので,
-        除かずに返す
+        options, loader), 数の単位 unit (行か件), どちらにも入れなかった数
+        excluded, 取り分けられない理由の reason. 取り分けられないのは普通に
+        起きるので, エラーにはしない. options の None は, 学習のときの設定
+        を打ち消す値なので, 除かずに返す
 
     Raises
     ----------
@@ -348,15 +432,10 @@ def set_aside(
         if directory.exists():
             raise HTTPException(400, EXISTS.format(directory=directory))
         try:
-            # フォルダは必ず理由が返る. 印を取るために, 中の画像などを全て
-            # 読まない
-            files = [] if source.is_dir() else [
-                Watched(source, data_mark(bundle, source), CHANGED)
-            ]
             result = written_sides(
                 lambda: ml_inference.set_aside_rows(
                     bundle, source, directory, body.options
-                ), directory, [watched, *files]
+                ), directory, [watched, *watched_source(bundle, source)]
             )
         except Exception as error:
             raise write_error(
