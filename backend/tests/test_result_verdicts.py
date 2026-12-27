@@ -5,7 +5,7 @@ from typing import Any, Optional
 import pytest
 import yaml
 from fastapi.testclient import TestClient
-from ml_quest.verdict import LEVEL_BADGES, UNREADABLE
+from ml_quest.verdict import LEVEL_BADGES, PLAIN_TITLE, UNREADABLE
 from test_api import client, create, write_project  # noqa: F401
 from verdict_helpers import BAD_ROW, write_evaluation
 
@@ -14,6 +14,7 @@ from ml_provide.briefs import (
     REFERENCE_POINT,
     RETRAIN_NEXT,
     TARGET_NEXT,
+    UNCLEAR_NEXT,
     aligned_brief,
     with_level,
 )
@@ -180,6 +181,31 @@ def test_aligned_measures() -> None:
     plain = aligned_brief(brief("unknown"), test)
     assert plain is not None
     assert plain["measures"] == [{"text": trained, "role": "other"}]
+
+
+def test_aligned_without_plain_rival() -> None:
+    """
+    予測を使わずに決める場合と比べていないので黄になった実験の結果は, データを
+    増やすことではなく, 学習し直して比べることを次にすることに出すことを
+    確かめる関数
+
+    Returns
+    ----------
+    None
+    """
+    # (正解の列と比べた, 渡した表の要約)
+    before = {**brief("reliable"), "check_level": "good"}
+    verdict = {**level("unclear"), "title": PLAIN_TITLE}
+    found = aligned_brief(before, verdict)
+    assert found is not None
+    assert (found["level"], found["next"]) == ("unclear", (
+        "予測を使わずに決める場合と比べるには、学習のプロジェクトを書き出し"
+        "直してから、学習し直してください。"
+    ))
+    # 差がはっきりしない黄は, 今までどおり
+    found = aligned_brief(before, level("unclear"))
+    assert found is not None
+    assert found["next"] == UNCLEAR_NEXT
 
 
 def test_aligned_same_measure() -> None:

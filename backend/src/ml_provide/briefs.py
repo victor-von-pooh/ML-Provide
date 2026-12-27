@@ -7,6 +7,8 @@ from typing import Any, Optional, TypeGuard, Union
 from ml_quest import METRIC_NAMES
 from ml_quest.verdict import (
     LEVEL_BADGES,
+    PLAIN_ADVICE,
+    PLAIN_TITLE,
     TITLES,
     UNTESTED_NAMED,
     UNTESTED_TITLES,
@@ -248,6 +250,11 @@ def headed_reason(reason: str, level: str) -> str:
 UNCLEAR_NEXT = (
     "学習に使うデータを増やすか、使う列を見直して学び直してください。"
 )
+
+# 予測を使わずに決める場合と比べていないので黄になった, 前の実験の次にすること
+# (データを増やしても比べられないため. 判定の文の外でも何と比べるのかが
+# 分かるように, 頭を補う)
+PLAIN_NEXT = "予測を使わずに決める場合と" + PLAIN_ADVICE
 
 # 行ごとの差を記録していない前の結果の, 差を確かめられない理由
 NO_DIFFS = "行ごとの差を記録していないので、差があるか確認できません。"
@@ -4431,7 +4438,9 @@ def experiment_brief(
         **{key: value for key, value in brief.items() if key != "title"},
         "verdict": changed, "level": level, "basis": "experiment",
         "reason": f"{head_of(changed)}学習の評価で{title}。{detail}",
-        "next": level_next(level, str(good_next)),
+        "next": PLAIN_NEXT if title == PLAIN_TITLE else level_next(
+            level, str(good_next)
+        ),
         "points": points,
     }
     # 問題の設定で答えた相手と比べずに上回ったときは, ML-Quest の見出し
