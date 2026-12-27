@@ -616,8 +616,9 @@ def test_zero_led_classes_read_as_numbers(
     given: tuple[str, str]
 ) -> None:
     """
-    0 で始まるクラスが CSV で数として読まれたら, 番号とは読まずに直し方を伝える
-    ことを確かめる関数
+    0 で始まるクラスが CSV で数として読まれたら, 書いてある文字で比べ, 前処理が
+    列の型を変えていて元の文字が分からないモデルでは, 番号とは読まずに直し方を
+    伝えることを確かめる関数
 
     Parameters
     ----------
@@ -632,10 +633,18 @@ def test_zero_led_classes_read_as_numbers(
     ----------
     None
     """
-    bundle = write_stage(
-        client, tmp_path / "zero", rows_of(("01", "02"), 0.01),
-        {"target": "y", "steps": ENCODE}, [[-4.0], [4.0]], [6.0, -6.0]
+    cast = {"op": "cast", "columns": ["y"], "to": "str"}
+    known, bundle = (
+        write_stage(
+            client, tmp_path / name, rows_of(("01", "02"), 0.01),
+            {"target": "y", "steps": steps}, [[-4.0], [4.0]], [6.0, -6.0]
+        )
+        for name, steps in (("zero", ENCODE), ("cast", [cast, *ENCODE]))
     )
+    view = predicted(client, tmp_path, known, rows_of(given))
+    assert view["has_target"] is True
+    assert {row["y"] for row in view["rows"]} == set(given)
+
     view = predicted(client, tmp_path, bundle, rows_of(given))
     assert view["has_target"] is False
     assert "0 で始まるクラス (01、02) が数として読まれた" in (

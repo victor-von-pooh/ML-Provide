@@ -798,6 +798,39 @@ def test_reuses_same_measurement(
     assert heavy["metrics"][0]["value"] > 15
 
 
+def test_result_of_old_counting_is_not_reused(
+    client: TestClient, tmp_path: Path,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    予測と数え方が今と違う頃に測った結果を使い回さず, 測り直すことを確かめる
+    関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+    monkeypatch: pytest.MonkeyPatch
+        その頃のバージョンへの置き換え
+
+    Returns
+    ----------
+    None
+    """
+    csv = tmp_path / "rows.csv"
+    amount_rows().to_csv(csv, index=False)
+    bundle = add_amount(client, tmp_path)
+    with monkeypatch.context() as patch:
+        patch.setattr(measure_module, "COUNTING_VERSION", 1)
+        old = post(client, bundle, evaluation_of(csv))["measurement"]
+    new = post(client, bundle, evaluation_of(csv))["measurement"]
+    assert new["id"] != old["id"]
+    # 測り直した結果は, 次から使い回す
+    assert post(client, bundle, evaluation_of(csv))["measurement"] == new
+
+
 def test_broken_file_is_measured_again(
     client: TestClient, tmp_path: Path  # noqa: F811
 ) -> None:
@@ -1812,6 +1845,45 @@ def test_encoded_classes(
         assert value == pytest.approx((frame["label"] == expected).mean())
 
 
+def add_split(
+    api: TestClient, root: Path, csv: Path, problem: Optional[str] = None
+) -> str:
+    """
+    0 と 1 の列を「0 なら 1」に分けて学習した推論パッケージを登録し, 分ける
+    前の値とも分けた後の値とも読める評価のデータを書く関数
+
+    Parameters
+    ----------
+    api: TestClient
+        クライアント
+    root: Path
+        一時ディレクトリ
+    csv: Path
+        評価のデータの場所
+    problem: Optional[str] = None
+        つなぐ問題の識別子 (つながないなら None)
+
+    Returns
+    ----------
+    bundle: str
+        登録の識別子
+    """
+    frame = class_rows().assign(label=lambda table: (table["x"] < 30) * 1)
+    frame.to_csv(csv, index=False)
+    train = frame.assign(x=frame["x"] + 500.0)
+    bundle = add_model(
+        api, root, "分けた", train, {
+            "target": "label", "task": "classification", "steps": [
+                {"op": "drop_columns", "columns": ["called"]},
+                {"op": "condition", "column": "label", "compare": "==",
+                 "value": 0, "name": "label"},
+            ],
+        }, [[0.0], [1.0]], [0.0, -29.5], CLASS_TABLE, problem
+    )
+
+    return bundle
+
+
 def test_limits_and_notes(
     client: TestClient, tmp_path: Path  # noqa: F811
 ) -> None:
@@ -1843,18 +1915,7 @@ def test_limits_and_notes(
     assert any("種類の件が 3 行" in text for text in view["answer"]["limits"])
 
     # 0 と 1 の列を「0 なら 1」に分けて学習した推論パッケージ
-    frame = class_rows().assign(label=lambda table: (table["x"] < 30) * 1)
-    frame.to_csv(csv, index=False)
-    train = frame.assign(x=frame["x"] + 500.0)
-    split = add_model(
-        client, tmp_path, "分けた", train, {
-            "target": "label", "task": "classification", "steps": [
-                {"op": "drop_columns", "columns": ["called"]},
-                {"op": "condition", "column": "label", "compare": "==",
-                 "value": 0, "name": "label"},
-            ],
-        }, [[0.0], [1.0]], [0.0, -29.5], CLASS_TABLE
-    )
+    split = add_split(client, tmp_path, csv)
     evaluation = evaluation_of(csv, "accuracy", "higher")
     told = post(client, split, evaluation)["measurement"]
     assert told["subject"]["split_target"] is True
@@ -1876,6 +1937,45 @@ def test_limits_and_notes(
                  question=USABLE)
     assert blank["measurement"]["left_out"]["failed"] == 1
     assert blank["measurement"]["notes"] == []
+
+
+@pytest.mark.parametrize("set_aside, head", [
+    (False, "正解の列「label」の値と当たりのクラス「1」は、"),
+    # 取り分けた行の正解は分けた後の値でも, 答えたクラスがどちらの値かは
+    # 分からない
+    (True, "当たりのクラス「1」は、"),
+])
+def test_split_class_note(
+    client: TestClient, tmp_path: Path,  # noqa: F811
+    set_aside: bool, head: str
+) -> None:
+    """
+    当たりのクラスを数える指標では, 答えたクラスが分ける前の値とも分けた後の
+    値とも読めることと, 直し方を知らせることを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+    set_aside: bool
+        問題のデータから取り分けた評価の行か
+    head: str
+        知らせの文の始まり
+
+    Returns
+    ----------
+    None
+    """
+    csv = tmp_path / "rows.csv"
+    split = add_split(client, tmp_path, csv,
+                      class_problem(tmp_path, None, "1"))
+    view = post(client, split, evaluation_of(csv, "recall", "higher"),
+                set_aside=set_aside)["measurement"]
+    note, = view["notes"]
+    assert note.startswith(head)
+    assert "分ける前の「1」を当たりと答えていたら、逆のクラスを" in note
 
 
 def test_learned_rows(

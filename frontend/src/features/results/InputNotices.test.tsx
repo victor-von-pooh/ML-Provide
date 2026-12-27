@@ -90,6 +90,56 @@ describe('推論に渡したデータの注意', () => {
     expect(note).toHaveTextContent('その行の時点から 3 日後の値です。')
   })
 
+  it('重複する行の予測が入った行の数と、理由と、直し方を出す', () => {
+    render(
+      <InputNotices
+        horizon={null}
+        unused={['memo']}
+        columns={[]}
+        copied={[{ part: null, rows: 1234 }]}
+        part="top"
+      />,
+    )
+    const note = screen.getByRole('note', { name: '推論に渡したデータの注意' })
+    expect(note).toHaveTextContent(
+      '重複とみなした 1,234 行には、その行の予測ではなく、重複する行のうち表で上にある行の予測が' +
+        '入っています。過去の値を学習のときと同じ行から作れるように、推論でも重複を除くからです。' +
+        '行ごとに別の予測が要るときは、データの分析の段階で重複を除く手順を見直して、学習し直してください。',
+    )
+    expect(note).not.toHaveTextContent('memo')
+  })
+
+  it('段をつないだ結果は、重複する行の予測を入れた段を呼び方で指し、1 文にまとめる', () => {
+    render(
+      <InputNotices
+        horizon={null}
+        unused={null}
+        columns={[]}
+        copied={[
+          { part: '1 段目「天気」', rows: 2 },
+          { part: '2 段目「傘」', rows: 5 },
+        ]}
+      />,
+    )
+    expect(screen.getByRole('note', { name: '推論に渡したデータの注意' })).toHaveTextContent(
+      '1 段目「天気」で重複とみなした 2 行と、2 段目「傘」で重複とみなした 5 行には、' +
+        'その行の予測ではなく、重複する行のうち表で上にある行の予測が入っています。過去の値を',
+    )
+  })
+
+  it('推論に使わなかった列の補足には、重複する行の予測が入った行を出さない', () => {
+    const { container } = render(
+      <InputNotices
+        horizon={null}
+        unused={null}
+        columns={[]}
+        copied={[{ part: null, rows: 3 }]}
+        part="unused"
+      />,
+    )
+    expect(container).toBeEmptyDOMElement()
+  })
+
   it('どちらも無ければ何も出さない', () => {
     const { container } = render(<InputNotices horizon={null} unused={[]} columns={[]} />)
     expect(container).toBeEmptyDOMElement()

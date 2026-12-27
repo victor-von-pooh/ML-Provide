@@ -1,6 +1,7 @@
 import type { ChainAnswer, ChainPart, ResultChain } from '../api/types'
 import {
   answerLabel,
+  copiedRows,
   inputsText,
   latestAnswer,
   partColumns,
@@ -198,5 +199,30 @@ describe('段に分けた問題の行の段の並び', () => {
   it('段のカードの題と同じ形で並べ、既定の名前の段は番号だけにする', () => {
     expect(partsText(['1 段目', '傘'])).toBe('段: 1 段目 → 2 段目「傘」')
     expect(partsText(['天気', '傘'])).toBe('段: 1 段目「天気」 → 2 段目「傘」')
+  })
+})
+
+describe('重複する行の予測を入れた行の数', () => {
+  it('推論パッケージ 1 つの結果は、結果の数をそのまま返す', () => {
+    expect(copiedRows({ copied_rows: 3 })).toEqual([{ part: null, rows: 3 }])
+    expect(copiedRows({ copied_rows: null })).toEqual([])
+    expect(copiedRows({})).toEqual([])
+  })
+
+  it('段をつないだ結果は、入れた段だけを段の呼び方で返す', () => {
+    const shown = chain(null, true)
+    const counted = (rows: (number | null)[]) => ({
+      ...shown,
+      parts: shown.parts.map((item, index) => ({ ...item, copied_rows: rows[index] })),
+    })
+    expect(copiedRows({ chain: counted([2, null]), copied_rows: null })).toEqual([
+      { part: '1 段目「天気」', rows: 2 },
+    ])
+    // 最後の段の数は段の記録にもあるので, 二重に返さない
+    expect(copiedRows({ chain: counted([null, 5]), copied_rows: 5 })).toEqual([
+      { part: '2 段目「傘」', rows: 5 },
+    ])
+    // 数える前に保存した結果の段には, 数が無い
+    expect(copiedRows({ chain: shown })).toEqual([])
   })
 })

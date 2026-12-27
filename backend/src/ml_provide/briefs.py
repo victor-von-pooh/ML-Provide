@@ -3687,10 +3687,12 @@ def behind_text(
     """
     if judged.level != "unclear":
         return None
-    # 判定と同じ, 最も手強い相手 (良い向きの片側の確率が最も大きい相手)
-    tails = [judge_decision_row(row, "test") for row in table]
+    # 判定と同じ, 最も手強い相手 (手強さは, 相手ごとの判定を先に見て, 同じ
+    # 判定の中を確率で並べた数)
+    judged_rows = [judge_decision_row(row, "test") for row in table]
     usable = [
-        (row, tail) for row, (found, tail) in zip(table, tails, strict=True)
+        (row, strength)
+        for row, (found, strength) in zip(table, judged_rows, strict=True)
         if found.level != "unknown"
     ]
     if not usable:

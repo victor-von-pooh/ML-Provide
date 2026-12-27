@@ -143,6 +143,10 @@ def answers_of(
     ({"steps": [{"op": "aggregate_rows", "by": ["date", "label"],
                  "columns": ["x", "amount", "other"]}, DROP]},
      ["date", "x", "other", "label"]),
+    # 過去の値の列の前で重複を除くなら, 比べるだけの列も要る
+    ({"steps": [{"op": "drop_duplicates", "columns": ["date"]},
+                {"op": "lag", "columns": ["x"], "lags": [1]}, DROP]},
+     ["date", "x"]),
     # 別の列から作る条件の列
     ({"steps": [{"op": "condition", "column": "other", "compare": ">=",
                  "value": 7, "name": "high"}, DROP]}, ["x", "other"]),
@@ -156,8 +160,18 @@ def answers_of(
                 {"op": "filter_rows", "column": "amount",
                  "compare": "notna"},
                 {"op": "lag", "columns": ["x"], "lags": [1]}, DROP]}, ["x"]),
+    # 重複を除く手順は, 後ろに過去の値の列が無ければ推論ではかけないので, 比べる
+    # だけの列も要らない
+    ({"steps": [{"op": "drop_duplicates", "columns": ["x", "amount"]}, DROP]},
+     ["x"]),
+    ({"steps": [{"op": "drop_duplicates", "columns": ["date", "label"]},
+                DROP]}, ["x"]),
+    ({"steps": [{"op": "lag", "columns": ["x"], "lags": [1]},
+                {"op": "drop_duplicates", "columns": ["date"]}, DROP]},
+     ["x"]),
 ], ids=["encode", "condition", "log", "standardize", "minmax", "rows",
-        "lead", "range", "aggregate", "made", "several", "known"])
+        "lead", "range", "aggregate", "once", "made", "several", "known",
+        "duplicates", "compared", "duplicates-last"])
 def test_rewritten_target_is_not_needed(
     tmp_path: Path, recipe: dict[str, Any], expected: list[str]
 ) -> None:
@@ -215,8 +229,9 @@ def test_sold_amount_is_needed_for_demand() -> None:
         {"op": "drop_columns", "columns": ["date", "label"]},
         {"op": "standardize", "columns": ["amount", "other"]},
     ]}, ["x", "other"], "other", True),
-    # 量が無いと, x が同じ 2 行を重複とみなす
+    # 過去の値の列の前では, 量が無いと x が同じ 2 行を重複とみなす
     ({"steps": [{"op": "drop_duplicates", "columns": ["x", "amount"]},
+                {"op": "lag", "columns": ["x"], "lags": [1]},
                 {"op": "drop_columns", "columns": ["date", "label"]}]},
      ["x", "amount", "other"], "amount", False),
 ], ids=["lag", "second", "duplicates"])
@@ -280,32 +295,45 @@ LARGE = {"op": "filter_rows", "column": "amount", "compare": ">",
     ]}, "label", True),
     ({"steps": [LARGE, PAST, DROP]}, "amount", True),
     # 除いた行が無いと, 除くはずの行の予測を写す
-    ({"steps": [LARGE, ONCE, {"op": "drop_columns",
-                              "columns": ["date", "label"]}]},
+    ({"steps": [LARGE, ONCE, PAST, {"op": "drop_columns",
+                                    "columns": ["date", "label"]}]},
      "amount", True),
     ({"steps": [{"op": "drop_duplicates", "columns": ["amount"]}, PAST,
                 DROP]}, "amount", True),
-    # 2 つ目の正解は, 欠損のある行を推論でも除く
+    # 2 つ目の正解が空の行は, ほかの行にとっての過去の行に数えない
     ({"targets": ["amount", "other"], "steps": [
         {"op": "drop_missing", "columns": ["other"]}, PAST,
         {"op": "drop_columns", "columns": ["date", "label"]},
     ]}, "other", True),
     ({"targets": ["amount", "other"], "steps": [
-        {"op": "drop_missing", "columns": ["amount", "other"]},
-        {"op": "drop_duplicates", "columns": ["amount"]},
+        {"op": "filter_rows", "column": "other", "compare": "notna"}, PAST,
         {"op": "drop_columns", "columns": ["date", "label"]},
     ]}, "other", True),
     # ほかの行の値を使ってから除くなら, 残る行の値は同じ
     ({"steps": [PAST, LARGE, DROP]}, "amount", False),
     ({"steps": [ONCE, LARGE, DROP]}, "amount", False),
     ({"steps": [LARGE, DROP]}, "amount", False),
+    ({"targets": ["amount", "other"], "steps": [
+        {"op": "filter_rows", "column": "other", "compare": ">", "value": 1},
+        {"op": "drop_columns", "columns": ["date", "label"]},
+    ]}, "other", False),
+    # 過去の値の列が無ければ, 重複とみなす行も自分の値で予測する
+    ({"steps": [LARGE, ONCE, {"op": "drop_columns",
+                              "columns": ["date", "label"]}]},
+     "amount", False),
+    ({"targets": ["amount", "other"], "steps": [
+        {"op": "drop_missing", "columns": ["amount", "other"]},
+        {"op": "drop_duplicates", "columns": ["amount"]},
+        {"op": "drop_columns", "columns": ["date", "label"]},
+    ]}, "other", False),
     # 正解だけで重複を見る手順は, 正解が無ければ飛ばす. 全ての列が同じ行は,
     # どちらの行の予測を写しても同じ
     ({"steps": [LARGE, {"op": "drop_duplicates", "columns": ["amount"]},
                 DROP]}, "amount", False),
     ({"steps": [LARGE, {"op": "drop_duplicates"}, DROP]}, "amount", False),
-], ids=["closed", "past", "copied", "answers", "second", "partly",
-        "past-first", "once-first", "alone", "answers-last", "whole"])
+], ids=["closed", "past", "copied", "answers", "second", "known",
+        "past-first", "once-first", "alone", "second-alone", "once-last",
+        "partly", "answers-last", "whole"])
 def test_target_that_removes_rows(
     tmp_path: Path, recipe: dict[str, Any], answer: str, needed: bool
 ) -> None:

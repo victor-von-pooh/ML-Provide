@@ -15,23 +15,16 @@ import json
 import re
 import uuid
 from collections.abc import Callable, Iterator
-from dataclasses import asdict, dataclass, replace
+from dataclasses import asdict, dataclass
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Optional
 
 import ml_inference
 import ml_quest
-import numpy as np
 from ml_inference.evaluation import evaluation_rows, path_version
 from ml_inference.measure import POSITIVE_METRICS
-from ml_inference.predict import (
-    TABLE_KINDS,
-    features_of,
-    lead_step,
-    load_source,
-)
-from ml_inference.row_links import DEDUPLICATE
+from ml_inference.predict import TABLE_KINDS, lead_step, load_source
 from ml_inference.set_aside import ROW_ORDER_OPS
 from ml_quest.measurement import MEASUREMENT_VERSION, require_same
 from ml_quest.theme import EVALUATION_UNVERSIONED, has_evaluation_shape
@@ -52,6 +45,12 @@ from ml_provide.store import Store
 # 測った結果を置くディレクトリ (保存場所の中) と, 番号の形
 MEASUREMENTS_DIR = "measurements"
 ID_PATTERN = re.compile(r"[0-9a-f]{32}")
+
+# 予測と数え方のバージョン. ML-EDA か ML-Inference の直しで, 同じモデルを同じ
+# データで測った値が変わるときに上げ, 直す前に測った結果を使い回さない (2 で
+# 直ったのは, 重複とみなした行の予測, 番号の列の読み方, 番号に変えた後に型を
+# 変えたクラスの数え方)
+COUNTING_VERSION = 2
 
 # 測れる評価の測り方 (他の測り方の名前は ml_quest の MEASURE_METHOD_NAMES)
 MEASURED_METHOD = "fixed"
@@ -157,10 +156,6 @@ ASIDE_MODEL = (
     "このモデルは前後の行の値も使って予測しますが、取り分けた評価の行には前後の"
     "行が揃っていないので、正しく測れません。"
 )
-ASIDE_COPIES = (
-    "このモデルは重複とみなした行を除いて学習していますが、取り分けた評価の行には"
-    "その重複が残っているので、正しく測れません。"
-)
 MISSING_COLUMNS = (
     "モデルが予測に使う列 ({names}) が評価のデータに無いので、測れません。学習に"
     "使ったデータと同じ列があるデータを選んでください。"
@@ -182,6 +177,22 @@ SPLIT_NOTE = (
     "正解の列「{name}」の値は、2 つに分ける前とも分けた後とも読めます。分けた"
     "後の値として測りました。分ける前の値を入れていたら、直して測り直してくだ"
     "さい。"
+)
+# 当たりのクラスを数える指標では, 答えたクラスも同じようにどちらとも読める.
+# 取り分けた行の正解は分けた後の値と決まっているので, クラスだけを知らせる
+SPLIT_CLASS_NOTE = (
+    "正解の列「{name}」の値と当たりのクラス「{positive}」は、2 つに分ける前と"
+    "も分けた後とも読めます。どちらも分けた後の値として測りました。正解に分け"
+    "る前の値を入れていたら、直して測り直してください。"
+)
+ASIDE_CLASS_NOTE = (
+    "当たりのクラス「{positive}」は、2 つに分ける前とも分けた後とも読めます。"
+    "分けた後の値として測りました。"
+)
+OTHER_CLASS_NOTE = (
+    "分ける前の「{positive}」を当たりと答えていたら、逆のクラスを数えている"
+    "ことがあります。そのときは、データの分析の段階で分けた後の値を「解約」の"
+    "ような言葉にし、当たりのクラスもその言葉で答えて、学習し直してください。"
 )
 PART_NOTE = (
     "モデルが測れた {total} {unit}のうち {count} {unit}は、答えを作れなかった"
@@ -589,8 +600,9 @@ def measurement_key(basis: Basis, identity: dict[str, Any]) -> str:
         番号 (32 桁の 16 進)
     """
     content = [
-        MEASUREMENT_VERSION, ml_quest.evaluation_version(basis.evaluation),
-        basis.mark, basis.reading(), identity,
+        MEASUREMENT_VERSION, COUNTING_VERSION,
+        ml_quest.evaluation_version(basis.evaluation), basis.mark,
+        basis.reading(), identity,
     ]
     text = json.dumps(content, ensure_ascii=False, sort_keys=True)
     measurement_id = hashlib.sha256(text.encode("utf-8")).hexdigest()[:32]
@@ -867,7 +879,7 @@ def naming_columns(bundle: ml_inference.Bundle) -> Iterator[None]:
         raise ValueError(MISSING_COLUMNS.format(names=names)) from error
 
 
-def check_set_aside(bundle: ml_inference.Bundle, basis: Basis) -> None:
+def check_set_aside(bundle: ml_inference.Bundle) -> None:
     """
     問題のデータから取り分けた行で, 推論パッケージを正しく測れるかを確かめる
     関数
@@ -878,8 +890,6 @@ def check_set_aside(bundle: ml_inference.Bundle, basis: Basis) -> None:
     ----------
     bundle: ml_inference.Bundle
         推論パッケージ
-    basis: Basis
-        測り方の設定
 
     Returns
     ----------
@@ -888,29 +898,12 @@ def check_set_aside(bundle: ml_inference.Bundle, basis: Basis) -> None:
     Raises
     ----------
     ValueError
-        前後の行の値を使うモデルの場合と, 重複とみなされて別の行の値で予測
-        される行がある場合
+        前後の行の値を使うモデルの場合
     """
-    steps = recipe_steps(bundle)
-    if any(step["op"] in ROW_ORDER_OPS for step in steps):
+    # (重複を除く手順は, 過去の値の列を作るモデルでなければ推論ではかけない
+    # ので, 取り分けた行に重複があっても自分の値で予測する)
+    if any(step["op"] in ROW_ORDER_OPS for step in recipe_steps(bundle)):
         raise ValueError(ASIDE_MODEL)
-    # 文や画像のモデルは, 表の列にかける手順の結果を予測に使わない
-    alone = [step for step in steps if step["op"] != DEDUPLICATE]
-    if len(alone) == len(steps) or all(
-        item["source"] != "features" for item in bundle.input_plan().values()
-    ):
-        return
-
-    # 重複とみなされた 2 行目からは, 最初の行の値で予測される. 重複を除かない
-    # 前処理をかけた値と比べるので, 全ての列が同じ行どうしなら断らない
-    data = ml_inference.read_source(bundle, basis.source, basis.options)
-    own = replace(bundle, dataset=replace(
-        bundle.dataset, recipe={**bundle.dataset.recipe, "steps": alone}
-    ))
-    with naming_columns(bundle):
-        used, plain = (features_of(item, data)[0] for item in (bundle, own))
-    if not np.array_equal(used, plain, equal_nan=True):
-        raise ValueError(ASIDE_COPIES)
 
 
 def measure_model(
@@ -947,7 +940,7 @@ def measure_model(
     """
     # (同じ評価を取り分けた行でないとして測った結果も, 使い回さずに断る)
     if set_aside:
-        check_set_aside(bundle, basis)
+        check_set_aside(bundle)
     identity = {
         "kind": "bundle", "bundle_id": entry["id"], "bundle_mark": mark
     }
@@ -1439,14 +1432,21 @@ def notes_of(content: dict[str, Any], set_aside: bool) -> list[str]:
     ----------
     notes: list[str]
         知らせる文. 取り分けた行は正解を分けた後の値で書いてあると分かって
-        いるので, 正解の読み方は知らせない
+        いるので, 正解の読み方は知らせず, 当たりのクラスの読み方だけを知らせ
+        る
     """
     subject = content["subject"]
     notes = []
-    if subject.get("split_target") and not set_aside:
-        notes.append(SPLIT_NOTE.format(
-            name="、".join(subject["reading"]["targets"])
-        ))
+    if subject.get("split_target"):
+        reading = subject["reading"]
+        name, positive = "、".join(reading["targets"]), reading["positive"]
+        if positive is not None:
+            text = ASIDE_CLASS_NOTE if set_aside else SPLIT_CLASS_NOTE
+            notes.append((text + OTHER_CLASS_NOTE).format(
+                name=name, positive=positive
+            ))
+        elif not set_aside:
+            notes.append(SPLIT_NOTE.format(name=name))
     failed = content["left_out"]["failed"]
     if subject.get("kind") != "bundle" and failed:
         notes.append(PART_NOTE.format(

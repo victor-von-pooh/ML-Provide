@@ -451,6 +451,17 @@ describe('分類の結果の入力の注意', () => {
     ).toBeTruthy()
   })
 
+  it('重複する行の予測が入った行の数を結論の前に出す', async () => {
+    current = { ...sorting, brief: reliable, copied_rows: 3 }
+    renderPage()
+    const notes = await screen.findByRole('note', { name: '推論に渡したデータの注意' })
+    expect(notes).toHaveTextContent('重複とみなした 3 行には、その行の予測ではなく、')
+    const conclusion = screen.getByRole('region', { name: '結論' })
+    expect(
+      notes.compareDocumentPosition(conclusion) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+  })
+
   it('何期先でもなく, 使わなかった列も無ければ出さない', async () => {
     current = { ...sorting, brief: reliable }
     renderPage()

@@ -56,6 +56,7 @@
     "pointcloud": "点群",
     "capture": "多視点の撮影",
     "audio": "音声",
+    "array": "数値の配列",
     "trajectory": "記録した軌跡",
     "reactions": "反応の表"
   },
@@ -72,7 +73,8 @@
     "class": "種類の値",
     "id": "ID",
     "segments": "時間の区間",
-    "audio": "音声"
+    "audio": "音声",
+    "array": "数値の配列"
   },
   "roles": {
     "predict": "予測する",
@@ -99,6 +101,7 @@
     "position": "座標",
     "segments": "時間の区間",
     "audio": "音声",
+    "array": "数値の配列",
     "action": "行動",
     "boxes": "バウンディングボックス",
     "structured": "構造化された生成物"
@@ -608,7 +611,11 @@
     "columns": "列の名前",
     "digest": "中身のハッシュを求める",
     "follow_links": "外を指すリンクの先も読む",
-    "min_confidence": "深度の信頼度の下限"
+    "min_confidence": "深度の信頼度の下限",
+    "input": "入力の配列",
+    "target": "正解の配列",
+    "input_axis": "入力のチャンネルの軸",
+    "target_axis": "正解のチャンネルの軸"
   },
   "params": {
     "columns": "列",

@@ -6,7 +6,6 @@ import os
 import shutil
 import threading
 from pathlib import Path
-from types import SimpleNamespace
 from typing import Any, Optional
 
 import ml_inference
@@ -26,12 +25,7 @@ from test_measurements import (
 
 from ml_provide import measurements as measurements_module
 from ml_provide import set_aside as set_aside_module
-from ml_provide.measure import (
-    ASIDE_COPIES,
-    ASIDE_MODEL,
-    MISSING_COLUMNS,
-    check_set_aside,
-)
+from ml_provide.measure import ASIDE_MODEL, MISSING_COLUMNS
 
 # 40 行のうち 12 行をテスト用に残す分け方
 SPLIT = {"method": "random", "valid": 0.2, "test": 0.3, "seed": 1}
@@ -652,26 +646,26 @@ def test_measure_refuses_row_order_model(
 
 
 @pytest.mark.parametrize(
-    ("before", "after", "right"),
+    ("before", "after"),
     [
         # 会員の列で除く手順 (member は 2 行ずつ)
-        ([], ["member"], False),
-        (["member"], ["shop"], False),
-        (["shop", "member"], ["member"], False),
-        (["member"], ["member"], True),
-        ([], [], True),
-        # 全ての列が同じ行どうしなら, 残した行の値で予測しても変わらない
-        ([], None, True),
-        (["member"], None, True),
+        ([], ["member"]),
+        (["member"], ["shop"]),
+        (["shop", "member"], ["member"]),
+        (["member"], ["member"]),
+        ([], []),
+        # 全ての列が同じ行を除く手順
+        ([], None),
+        (["member"], None),
     ],
 )
-def test_measure_refuses_copied_rows(
+def test_measure_rows_taken_as_twins(
     client: TestClient, tmp_path: Path,  # noqa: F811
-    before: Optional[list[str]], after: Optional[list[str]], right: bool
+    before: Optional[list[str]], after: Optional[list[str]]
 ) -> None:
     """
-    取り分けた行に, 次のモデルが重複とみなして別の行の値で予測する行があれば
-    断り, 無ければ, その行の値で予測した正しい誤差になることを確かめる関数
+    次のモデルが重複とみなす行が取り分けた行にあっても, どの行もその行の値で
+    予測し, 正しい誤差になることを確かめる関数
 
     Parameters
     ----------
@@ -683,8 +677,6 @@ def test_measure_refuses_copied_rows(
         前のモデルが重複を比べる列 (空なら手順が無く, None なら全ての列)
     after: Optional[list[str]]
         次のモデルが重複を比べる列
-    right: bool
-        次のモデルを正しく測れるか
 
     Returns
     ----------
@@ -711,58 +703,27 @@ def test_measure_refuses_copied_rows(
     train = pd.read_csv(found["rest"]["path"])
     second = add_model(client, tmp_path, "次", train, recipe(after),
                        [[1.0]], [0.5])
-    evaluation = evaluation_of(Path(side["path"]), options=side["options"])
+    view = post(client, first, evaluation_of(
+        Path(side["path"]), options=side["options"]
+    ), question=CHOOSE, other_bundle=second, set_aside=True)
 
-    # 前のモデルは, 自分が取り分けた行でいつも測れる
-    view = post(client, first, evaluation, question=CHOOSE,
-                other_bundle=second, set_aside=True)
+    # どちらのモデルも, 取り分けた全ての行を自分の値で予測した誤差になる
     table = pd.read_csv(side["path"])
-    metric = view["measurement"]["metrics"][0]
-    assert metric["value"] == pytest.approx(
-        (table["x"] - table["y"]).abs().mean()
-    )
-    assert metric["count"] == side["rows"]
-
-    # 次のモデルは, 正しい誤差になるか, 理由を付けて断られるか
-    wrong = post(client, second, evaluation)["measurement"]["metrics"][0]
-    error = (table["x"] + 0.5 - table["y"]).abs().mean()
-    assert (wrong["value"] == pytest.approx(error)) == right
-    if right:
-        assert view["other"]["measurement"]["metrics"][0]["value"] == (
-            pytest.approx(error)
+    for result, bias in ((view, 0.0), (view["other"], 0.5)):
+        metric = result["measurement"]["metrics"][0]
+        assert metric["value"] == pytest.approx(
+            (table["x"] + bias - table["y"]).abs().mean()
         )
-        assert view["gap"] is not None
-    else:
-        assert view["other"] == {"measurement": None, "reason": ASIDE_COPIES}
-        assert view["gap"] is None and view["gap_reason"]
-        assert refused(client, second, evaluation, set_aside=True) == (
-            ASIDE_COPIES
-        )
-
-
-def test_words_are_not_copied() -> None:
-    """
-    文だけを使うモデルは, 重複とみなす行があっても自分の文で予測するので,
-    取り分けた行で測れることを確かめる関数
-
-    Returns
-    ----------
-    None
-    """
-    bundle: Any = SimpleNamespace(
-        dataset=SimpleNamespace(recipe={"steps": [{"op": "drop_duplicates"}]}),
-        input_plan=lambda: {"text": {"source": "items"}},
-    )
-    basis: Any = None
-    check_set_aside(bundle, basis)
+        assert metric["count"] == side["rows"]
+    assert view["gap"] is not None
 
 
 def test_measure_allows_blank_rows(
     client: TestClient, tmp_path: Path  # noqa: F811
 ) -> None:
     """
-    取り分けた行に空の値があるか, 読み込みの設定で列を作っていても, 重複とみなさ
-    れる行が無ければ測れることを確かめる関数
+    取り分けた行に空の値があるか, 読み込みの設定で列を作っていても, 重複を除く
+    手順のあるモデルを測れることを確かめる関数
 
     Parameters
     ----------
@@ -786,7 +747,7 @@ def test_measure_allows_blank_rows(
     assert view["measurement"]["metrics"][0]["count"] == 39
     assert view["measurement"]["left_out"]["failed"] == 1
 
-    # 読み込みの設定で作る列は, 確かめるときにも同じように作る
+    # 読み込みの設定で作る列
     frame.drop(columns="x").to_csv(csv, index=False)
     made = {"name": "x", "column": "guess", "compare": ">", "value": 5}
     view = post(client, bundle, evaluation_of(csv, options={"derive": [made]}),
