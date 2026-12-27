@@ -422,6 +422,47 @@ def test_policy_before_prediction(
     assert body["summary"].startswith("1 段目「天気」の新しく登録した方策")
 
 
+def test_policy_after_prediction_joined_by_columns(
+    client: TestClient, pathfinder_home: Path, tmp_path: Path  # noqa: F811
+) -> None:
+    """
+    予測の後ろに, 前の段の列をつなぐ答えが残る方策の段があっても, 方策の結果が
+    あれば済みになることを確認する関数
+
+    方策は環境とのやり取りだけで学び, 表の列を読まないので, 列のつなぎは
+    学習に使われない. 前は列のつなぎを必須の答えとして聞き, 推論パッケージを
+    待ち続けて済みにならなかった
+    """
+    # 1 段目が天気を予測し, 2 段目が方策をシミュレータで学ぶ問題 (2 段目に
+    # 列のつなぎの答えが残っている)
+    places = chained_problem(pathfinder_home, tmp_path / "projects")
+    project = tmp_path / "policy-project"
+    problem = places["problem"]
+    problem["ml"]["parts"][1]["project"] = {"path": str(project.resolve())}
+    problem = save_answers(pathfinder_home, problem, {
+        f"ml.parts.1.{key}": value for key, value in POLICY_PART.items()
+    })
+    assert ml_quest.get_value(problem, "ml.parts.1.from") is not None
+    create_part(client, "天気の推論パッケージ", places["weather"])
+
+    # 方策の学習が済めば, 方策パッケージの登録へ案内する
+    packed = make_run(project, str(POLICIES / "box"), "policy")
+    (packed.parent / "run.json").write_text(
+        json.dumps({"status": "completed"}), encoding="utf-8"
+    )
+    body = progress(client)
+    assert "2 段目「傘」の方策パッケージがまだありません" in body["summary"]
+
+    # 登録して結果があれば, 推論パッケージが 1 件でも済みになる
+    made = client.post("/api/policies", json={"path": str(packed)}).json()
+    write_result(tmp_path, "p1", "policy_id", made["id"])
+    body = progress(client)
+    assert body["state"] == "done", body
+    assert body["summary"].startswith(
+        "推論パッケージが 1 件、方策パッケージが 1 件あります。"
+    )
+
+
 def test_packages_text() -> None:
     """
     パッケージの数は種類ごとに言い, 1 つも無い種類は言わない
