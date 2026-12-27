@@ -6,6 +6,7 @@
 """
 import logging
 import math
+import re
 from pathlib import Path
 from typing import Any, Optional, cast
 
@@ -14,6 +15,7 @@ from ml_quest.apply import conclusion_scope, decision_threshold
 
 from ml_provide.api import read_frame
 from ml_provide.briefs import (
+    ahead_of,
     count_text,
     decision_headline,
     has_unanswered,
@@ -37,6 +39,10 @@ MIDNIGHT = (" 00:00:00", "T00:00:00")
 
 # 正解の列が複数の推論パッケージの, 列ごとの予測の列の頭
 PREDICTION_OF = "prediction:"
+
+# 1 期先から N 期先までの全てを当てるデータセットの, 予測の列の名前
+# (元の列の名前と, 何期先か)
+LEAD_COLUMN = re.compile(r"(.+)_lead([1-9][0-9]*)")
 
 
 def scope_of(problem: Any) -> Optional[dict[str, Any]]:
@@ -288,8 +294,15 @@ def row_answer(
     amount = meta.get("task") in ("regression", "forecasting")
     columns = multi_columns(frame)
     if columns:
+        # (1 期先からの全てを当てた列は, 列の名前でなく何期先かで書く)
+        ranged = lead_target(columns, meta) is not None
+        labels = [
+            f"{index} 期先" if ranged else name[len(PREDICTION_OF):]
+            for index, name in enumerate(columns, start=1)
+        ]
         said = [
-            f"{name[len(PREDICTION_OF):]} {text}" for name in columns
+            f"{label} {text}"
+            for label, name in zip(labels, columns, strict=True)
             if (text := value_of(frame[name].iloc[row], amount)) is not None
         ]
         return ("、".join(said) if said else None), False
@@ -323,6 +336,36 @@ def multi_columns(frame: pd.DataFrame) -> list[str]:
                if str(name).startswith(PREDICTION_OF)]
 
     return columns if len(columns) > 1 else []
+
+
+def lead_target(columns: list[str], meta: dict[str, Any]) -> Optional[str]:
+    """
+    1 期先から N 期先までの全てを当てた予測なら, 元の列の名前を返す関数
+
+    Parameters
+    ----------
+    columns: list[str]
+        列ごとの予測の列 (multi_columns の値)
+    meta: dict[str, Any]
+        result.yaml の中身 (horizon を読む)
+
+    Returns
+    ----------
+    target: Optional[str]
+        元の列の名前 (列が 1 つの列の 1 期先から horizon 期先までの順に並んで
+        いなければ None)
+    """
+    found = [
+        LEAD_COLUMN.fullmatch(name[len(PREDICTION_OF):]) for name in columns
+    ]
+    names = {match.group(1) for match in found if match}
+    steps = [int(match.group(2)) for match in found if match]
+    if len(names) != 1 or len(columns) != ahead_of(meta) or (
+        steps != list(range(1, len(columns) + 1))
+    ):
+        return None
+
+    return names.pop()
 
 
 def value_of(value: Any, amount: bool) -> Optional[str]:
@@ -376,11 +419,11 @@ def latest_from(
     Returns
     ----------
     latest: Optional[dict[str, Any]]
-        time (最新の時刻), answer (1 行なら答え, 系列が複数なら None),
-        text (結論の頭の 1 文. 句点なし), note (補足の 1 文), rows (系列
-        ごとの time, series, answer. MAX_LATEST 行まで), unanswered (答えが
-        出なかった行の数. 理由の箇条の頭を決める). 結論の型が latest でない
-        か, 最新の行を決められなければ None
+        time (最新の時刻), answer (1 行なら答え, 最新の行が複数なら None),
+        text (結論の頭の 1 文. 句点なし), note (補足の 1 文), rows (最新の
+        行ごとの time, series, answer. MAX_LATEST 行まで), unanswered
+        (答えが出なかった行の数. 理由の箇条の頭を決める). 結論の型が latest
+        でないか, 最新の行を決められなければ None
     """
     scope = mapping(meta.get("conclusion_scope"))
     if scope.get("scope") != "latest" or frame.empty:
@@ -408,9 +451,13 @@ def latest_from(
         newest = parsed[picked].groupby(keys).idxmax()
         rows = sorted(int(row) for row in newest.tolist())
     else:
-        rows = [cast(int, parsed[picked].idxmax())]
+        # 系列を分ける列を答えていなくても, 店ごとの行のように同じ時刻の行が
+        # 並ぶことがある. 1 行だけを選ぶと 1 店分が全体の答えに見えるので,
+        # 最も新しい時刻の行は全て残す
+        newest = parsed[picked]
+        rows = [int(row) for row in newest.index[newest == newest.max()]]
 
-    # 系列ごとの答え
+    # 最新の行ごとの答え
     found = []
     acting = 0
     for row in rows:
@@ -424,6 +471,12 @@ def latest_from(
     newest_time = time_text(times.iloc[rows[int(parsed[rows].argmax())]])
     unit = rows_unit(meta)
     total = count_text(int(usable.sum()))
+    # 1 期先からの全てを当てた行の target_time は, いちばん先の期のもの. 間隔を
+    # 決めずに行の数でずらしたデータには target_time が無く, 行の時刻は予測の
+    # 起点なので「まで」とは書けない
+    columns = multi_columns(frame)
+    target = lead_target(columns, meta)
+    lasting = "まで" if target and "target_time" in frame.columns else ""
     answer: Optional[str] = None
     if len(found) == 1:
         answer = cast(Optional[str], found[0]["answer"])
@@ -435,7 +488,9 @@ def latest_from(
             f"{newest_time} は{' ' if answer[:1].isdigit() else ''}{answer}"
             if decided
             # (列ごとの予測を並べた答えは, 括弧で囲まない)
-            else f"{newest_time} の答えは {answer}" if multi_columns(frame)
+            else f"{newest_time} {lasting}の {target} の答えは {answer}"
+            if target
+            else f"{newest_time} の答えは {answer}" if columns
             else f"{newest_time} の答えは「{answer}」"
         )
         # 前の段で予測できなかった行 (表の「予測なし」) があれば, 表の行の
@@ -462,12 +517,13 @@ def latest_from(
         }) if meta.get("decision") else None
         text = (
             f"{newest_time} は {headline}" if headline
-            else f"{newest_time} の {count_text(len(found))} 件の答えを出した"
+            else f"{newest_time} {lasting}の {count_text(len(found))} "
+            "件の答えを出した"
         )
+        chosen = f"{'、'.join(series)} ごとに" if series else "日付が"
         note = (
-            f"推論した行{added_text(meta, '行')}のうち、{'、'.join(series)} "
-            "ごとに最も新しい行の答え"
-            f" ({count_text(len(found))} 件)。"
+            f"推論した行{added_text(meta, '行')}のうち、{chosen}"
+            f"最も新しい行の答え ({count_text(len(found))} 件)。"
         )
     latest = {
         "time": newest_time, "answer": answer, "text": text, "note": note,

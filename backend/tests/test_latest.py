@@ -64,6 +64,118 @@ def test_multi_latest(tmp_path: Path) -> None:
     )
 
 
+def lead_frame(stores: int) -> pd.DataFrame:
+    """
+    1 日先から 3 日先までの売上を店ごとに当てた予測の表を作る関数
+
+    Parameters
+    ----------
+    stores: int
+        店の数
+
+    Returns
+    ----------
+    frame: pd.DataFrame
+        2 日分の行の表 (時刻は, いちばん先の日)
+    """
+    rows = [
+        {"date": day, "store": store, "status": "ok",
+         "prediction": 100.0 + store,
+         **{f"prediction:sales_lead{step}": 100.0 * step + store
+            for step in (1, 2, 3)},
+         "target_time": last}
+        for day, last in (("2026-12-12", "2026-12-15"),
+                          ("2026-12-13", "2026-12-16"))
+        for store in range(stores)
+    ]
+
+    return pd.DataFrame(rows)
+
+
+# 1 日先から 3 日先までの売上を当てた結果
+LEAD_META: dict[str, Any] = {
+    "task": "forecasting", "column_output": True, "horizon": 3,
+    "conclusion_scope": {"scope": "latest", "time_column": "date",
+                         "series_by": []},
+}
+
+
+def test_latest_of_same_time(tmp_path: Path) -> None:
+    """
+    系列を分ける列を答えていなくても, 最も新しい時刻に行が並んでいれば, 1 行
+    の値を全体の答えにせず, 件数で書くことを確かめる関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    latest = latest_from(tmp_path, LEAD_META, lead_frame(4))
+    assert latest is not None
+    assert latest["answer"] is None
+    assert latest["text"] == "2026-12-16 までの 4 件の答えを出した"
+    assert latest["note"] == (
+        "推論した行のうち、日付が最も新しい行の答え (4 件)。"
+    )
+    assert [row["answer"] for row in latest["rows"]] == [
+        f"1 期先 {100 + store}、2 期先 {200 + store}、3 期先 {300 + store}"
+        for store in range(4)
+    ]
+
+    # 1 期先だけなら, 時刻はその期のもの
+    one = MULTI.assign(target_time="2026-12-13")
+    latest = latest_from(tmp_path, META, one)
+    assert latest is not None
+    assert latest["text"] == "2026-12-13 の 3 件の答えを出した"
+
+
+def test_latest_of_all_steps(tmp_path: Path) -> None:
+    """
+    1 期先からの全てを当てた答えは, 何期先かを値ごとに書き, 時刻がいちばん先
+    の期のものだと分かるように書くことを確かめる関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    latest = latest_from(tmp_path, LEAD_META, lead_frame(1))
+    assert latest is not None
+    assert latest["text"] == (
+        "2026-12-16 までの sales の答えは 1 期先 100、2 期先 200、3 期先 300"
+    )
+
+    # 行の数でずらした結果の時刻は予測の起点なので, 「まで」とは書かない
+    for stores, text in (
+        (1, "2026-12-13 の sales の答えは 1 期先 100、2 期先 200、3 期先 300"),
+        (2, "2026-12-13 の 2 件の答えを出した"),
+    ):
+        latest = latest_from(
+            tmp_path, LEAD_META,
+            lead_frame(stores).drop(columns="target_time")
+        )
+        assert latest is not None
+        assert latest["text"] == text
+
+    # 全ての期がそろっていない列は, 列の名前のまま書く
+    latest = latest_from(
+        tmp_path, {**LEAD_META, "horizon": 4}, lead_frame(1)
+    )
+    assert latest is not None
+    assert latest["text"] == (
+        "2026-12-16 の答えは sales_lead1 100、sales_lead2 200、"
+        "sales_lead3 300"
+    )
+
+
 def test_latest_note_unanswered(tmp_path: Path) -> None:
     """
     答えが出なかった行 (前の段で予測できなかった行) がある結果は, 推論した
