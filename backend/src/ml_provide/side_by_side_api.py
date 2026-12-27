@@ -8,6 +8,7 @@
 
 import threading
 from collections.abc import Sequence
+from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Literal, Optional
@@ -46,6 +47,7 @@ from ml_provide.side_by_side import (
     shuffled_pairs,
     write_comparison,
 )
+from ml_provide.splits import bundle_source
 from ml_provide.store import Store
 
 router = APIRouter()
@@ -91,11 +93,13 @@ class Making:
     """
     出力を作っている途中の処理
 
-    done は作り終えた組の数, stopped は消されたので止めるか
+    comparison は作り終えたら書き込む記録, done は作り終えた組の数, stopped は
+    消されたので止めるか
     """
 
-    def __init__(self, done: int):
-        self.done = done
+    def __init__(self, comparison: Comparison):
+        self.comparison = comparison
+        self.done = comparison.made
         self.stopped = False
 
     def report(self, done: int) -> None:
@@ -136,7 +140,7 @@ def viewed(store: Store, comparison: Comparison) -> dict[str, Any]:
     store: Store
         保存場所
     comparison: Comparison
-        記録
+        書き込んである記録
 
     Returns
     ----------
@@ -144,7 +148,10 @@ def viewed(store: Store, comparison: Comparison) -> dict[str, Any]:
         comparison_view の値
     """
     job = MAKING.get(comparison_place(store, comparison.id))
-    view = comparison_view(comparison, None if job is None else job.done)
+    # (組を足している途中なら, まだ書き込んでいない, 足した後の記録を見せる)
+    view = comparison_view(comparison, None) if job is None else (
+        comparison_view(job.comparison, job.done)
+    )
 
     return view
 
@@ -182,7 +189,7 @@ def find_comparison(store: Store, name: str) -> Comparison:
 
 def opened_models(
     store: Store, models: Sequence[Model]
-) -> list[outputs.Named]:
+) -> list[outputs.Opened]:
     """
     記録したモデルの推論パッケージを, 始めたときと同じ中身か確かめて開く関数
 
@@ -195,8 +202,8 @@ def opened_models(
 
     Returns
     ----------
-    opened: list[outputs.Named]
-        名前と, 開いた推論パッケージ
+    opened: list[outputs.Opened]
+        開いたモデル
 
     Raises
     ----------
@@ -211,12 +218,12 @@ def opened_models(
         bundle, mark = steady_bundle(str(entry["path"]))
         if mark != model.mark:
             raise ValueError(REBUILT)
-        opened.append((model.name, bundle))
+        opened.append(outputs.Opened(model.name, bundle, bundle_source(entry)))
 
     return opened
 
 
-def make_pairs(store: Store, comparison: Comparison, job: Making) -> None:
+def make_pairs(store: Store, job: Making) -> None:
     """
     まだ無い組の出力を作って, 記録に残す関数 (裏で動かす)
 
@@ -224,25 +231,22 @@ def make_pairs(store: Store, comparison: Comparison, job: Making) -> None:
     ----------
     store: Store
         保存場所
-    comparison: Comparison
-        始めたときの記録
     job: Making
-        途中の数を書く所
+        作る記録と, 途中の数を書く所
 
     Returns
     ----------
     None
     """
-    name, numbers = comparison.id, range(comparison.made,
-                                         len(comparison.pairs))
-    place = comparison_place(store, name)
-    files: list[list[bytes]] = []
-    settings, reason = comparison.settings, None
+    comparison = job.comparison
+    numbers = range(comparison.made, len(comparison.pairs))
+    place = comparison_place(store, comparison.id)
+    made, reason = None, ""
     try:
         with PREDICT_LOCK:
             models = opened_models(store, comparison.models)
-        files, settings = outputs.make_outputs(
-            models, numbers, settings, job.report
+        made = outputs.make_outputs(
+            models, numbers, comparison.settings, job.report
         )
     except Stopped:
         pass
@@ -255,16 +259,73 @@ def make_pairs(store: Store, comparison: Comparison, job: Making) -> None:
             del MAKING[place]
         if job.stopped:
             return
-        found = find_comparison(store, name)
-        # (作れなかったときは, files が空)
-        for number, pair in zip(numbers, files, strict=False):
+        if made is None:
+            keep_reason(store, comparison.id, reason)
+            return
+        for number, pair in zip(numbers, made.files, strict=True):
             for index, content in enumerate(pair):
                 (place / outputs.FILE_NAME.format(
                     number=number, model=index
                 )).write_bytes(content)
-        found.made += len(files)
-        found.settings, found.error = settings, reason
-        write_comparison(store, found)
+        write_comparison(store, replace(
+            comparison, made=len(comparison.pairs), settings=made.settings,
+            notes=made.notes, error=None
+        ))
+
+
+def keep_reason(store: Store, name: str, reason: str) -> None:
+    """
+    出力を作れなかった理由を, 記録に残す関数
+
+    組を足せなかったときは, 前に数えた結果で答えられるように, 記録を数え終えた
+    ままにする. 足せなかったことを答えの限界に出すため, 測った結果を残し直す.
+    RECORD_LOCK を持って呼ぶ
+
+    Parameters
+    ----------
+    store: Store
+        保存場所
+    name: str
+        見比べの番号
+    reason: str
+        理由の文
+
+    Returns
+    ----------
+    None
+    """
+    comparison = find_comparison(store, name)
+    comparison.error = reason
+    if comparison.is_counted:
+        keep_count(store, comparison, comparison.counts.pop().counted_at)
+    write_comparison(store, comparison)
+
+
+def keep_count(store: Store, comparison: Comparison, counted_at: str) -> None:
+    """
+    全ての組の答えを数えて測った結果を残し, 記録に数えたことを足す関数
+
+    見比べの記録は書き込まない. RECORD_LOCK を持って呼ぶ
+
+    Parameters
+    ----------
+    store: Store
+        保存場所
+    comparison: Comparison
+        全ての組に答えた記録
+    counted_at: str
+        数えた時刻 (ISO 8601)
+
+    Returns
+    ----------
+    None
+    """
+    results = counted_results(comparison, counted_at)
+    for name, content in results:
+        write_measurement(store, name, content)
+    comparison.counts.append(Count(
+        len(comparison.pairs), counted_at, [name for name, _ in results]
+    ))
 
 
 def start_making(store: Store, comparison: Comparison) -> None:
@@ -278,7 +339,7 @@ def start_making(store: Store, comparison: Comparison) -> None:
     store: Store
         保存場所
     comparison: Comparison
-        書き込んだ記録
+        作り終えたら書き込む記録
 
     Returns
     ----------
@@ -287,12 +348,11 @@ def start_making(store: Store, comparison: Comparison) -> None:
     place = comparison_place(store, comparison.id)
     if comparison.made >= len(comparison.pairs) or place in MAKING:
         return
-    job = Making(comparison.made)
+    job = Making(comparison)
     MAKING[place] = job
     # (画面を閉じても作り続ける. サーバーが止まったら, 始め直したときに作る)
     threading.Thread(
-        target=make_pairs, args=(store, comparison, job),
-        name="side-by-side", daemon=True
+        target=make_pairs, args=(store, job), name="side-by-side", daemon=True
     ).start()
 
 
@@ -325,7 +385,7 @@ def start_side_by_side(request: Request, body: StartRequest) -> dict[str, Any]:
     entries = [find_bundle(request, name) for name in body.bundles]
     if entries[0]["id"] == entries[1]["id"]:
         raise HTTPException(400, SAME_BUNDLE)
-    named, models = [], []
+    opened, models = [], []
     for entry in entries:
         path = str(entry["path"])
         try:
@@ -333,12 +393,12 @@ def start_side_by_side(request: Request, body: StartRequest) -> dict[str, Any]:
         except (OSError, *USER_ERRORS) as error:
             raise bundle_error(path, error) from error
         name = str(entry.get("name") or "")
-        named.append((name, bundle))
+        opened.append(outputs.Opened(name, bundle, bundle_source(entry)))
         models.append(Model(entry["id"], name, entry.get("added_at"), mark))
     if models[0].mark == models[1].mark:
         raise HTTPException(400, SAME_MODEL)
     try:
-        outputs.check_models(named, ROUND_PAIRS)
+        outputs.check_models(opened, ROUND_PAIRS)
     except ValueError as error:
         raise user_error(error) from error
     with RECORD_LOCK:
@@ -541,13 +601,7 @@ def count_side_by_side(request: Request, comparison: str) -> dict[str, Any]:
         if rest:
             raise HTTPException(409, LEFT_PAIRS.format(count=rest))
         if not found.is_counted:
-            now = datetime.now().astimezone().isoformat()
-            results = counted_results(found, now)
-            for name, content in results:
-                write_measurement(store, name, content)
-            found.counts.append(Count(
-                len(found.pairs), now, [name for name, _ in results]
-            ))
+            keep_count(store, found, datetime.now().astimezone().isoformat())
             write_comparison(store, found)
         view = viewed(store, found)
 
@@ -569,28 +623,24 @@ def add_pairs(request: Request, comparison: str) -> dict[str, Any]:
     Returns
     ----------
     view: dict[str, Any]
-        comparison_view の値 (足した組の出力は裏で作る. 足した分を数えるまで,
-        前の結果は返さない)
+        comparison_view の値. 足した組の出力は裏で作り, 足した分を数えるまで,
+        前の結果は返さない. 作れなければ, error に理由を入れて前の結果に戻す
 
     Raises
     ----------
     HTTPException
-        見比べが無い場合は 404, 推論パッケージが変わった場合は 400, 足せない
-        場合は 409
+        見比べが無い場合は 404, もう足したか, 答えが出ている場合は 409
     """
     store = get_store(request)
     with RECORD_LOCK:
         found = find_comparison(store, comparison)
         if not found.is_counted or not result_of(found)["can_add"]:
             raise HTTPException(409, NOT_ADDED)
-        # 作れないと分かっているなら, 前の結果を見せたままにする
-        try:
-            opened_models(store, found.models)
-        except (OSError, *USER_ERRORS) as error:
-            raise user_code_error(error) from error
-        found.pairs += shuffled_pairs()
-        write_comparison(store, found)
-        start_making(store, found)
+        # 足した組は, 出力を作り終えてから記録に書く. 先に書くと, 途中で止まって
+        # 推論パッケージも消されたときに, 前の結果まで見られなくなる
+        start_making(store, replace(
+            found, pairs=found.pairs + shuffled_pairs(), error=None
+        ))
         view = viewed(store, found)
 
     return view

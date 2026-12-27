@@ -5,16 +5,20 @@
 モデルに渡し, 同じノイズから作った 2 枚を 1 組にする
 """
 
+import math
 import secrets
 import time
 from collections.abc import Callable, Sequence
+from dataclasses import asdict, dataclass
+from pathlib import Path
 from typing import Any
 
 import ml_inference
 import numpy as np
 
 from ml_provide.api import MAX_SAMPLE_VALUES, PREDICT_LOCK
-from ml_provide.previews import image_axes, image_png
+from ml_provide.image_ranges import model_range, range_notes
+from ml_provide.previews import channel_count, image_axes, image_png
 
 # 出力の種類と, 1 つの出力のファイルの名前 (組の番号とモデルの位置) と形式
 KIND = "image"
@@ -27,38 +31,61 @@ SEED_LIMIT = 2 ** 31
 # 組と組の間に, ほかの推論に順番を譲る秒数
 YIELD_SECONDS = 0.01
 
-# 画像の値の範囲の候補 (0 から 1, -1 から 1, 0 から 255) と, 見分ける境目
-UNIT_RANGE = (0.0, 1.0)
-SIGNED_RANGE = (-1.0, 1.0)
-BYTE_RANGE = (0.0, 255.0)
-SIGNED_BELOW = -0.5
-BYTE_ABOVE = 10.0
-
 # 見比べられない理由 (画面の文)
 NOT_IMAGE = (
     "見比べられるのは、ノイズから画像を作る推論パッケージどうしです。「{name}」"
     "は違います。"
 )
+OTHER_SHAPE = (
+    "2 つのモデルが作る画像の形が違うので、見比べられません (「{names[0]}」は "
+    "{shapes[0]}、「{names[1]}」は {shapes[1]})。形が違うと同じノイズから作れず、"
+    "見た目でどちらのモデルかも分かるためです。"
+)
 TOO_LARGE = (
-    "「{name}」が作る画像は大きすぎるので、{count} 組を一度に作れません。"
+    "2 つのモデルが作る画像は大きすぎるので、{count} 組を一度に作れません。"
 )
 NOT_FINITE = (
     "「{name}」が作った画像に、数でない値があります。学習の途中で値が壊れて"
     "いないかを確認してください。"
 )
 
-# 名前と, 開いた推論パッケージ
-Named = tuple[str, ml_inference.Bundle]
+
+@dataclass(frozen=True)
+class Opened:
+    """
+    見比べるモデルの, 開いた推論パッケージ
+
+    name はモデルの名前 (理由の文に使う), place は登録の場所 (コピーした推論
+    パッケージなら, コピー元). 学習の記録をたどるのに使う
+    """
+
+    name: str
+    bundle: ml_inference.Bundle
+    place: Path
 
 
-def check_models(models: Sequence[Named], count: int) -> None:
+@dataclass(frozen=True)
+class Made:
+    """
+    作った出力
+
+    files は組ごと, モデルごとのファイルの中身, settings は次に組を足すときに渡す
+    設定, notes は答えに添える, 作り方の限界の文
+    """
+
+    files: list[list[bytes]]
+    settings: dict[str, Any]
+    notes: list[str]
+
+
+def check_models(models: Sequence[Opened], count: int) -> None:
     """
     2 つのモデルの出力を見比べられるかを, 作る前に確かめる関数
 
     Parameters
     ----------
-    models: Sequence[Named]
-        名前と, 開いた推論パッケージ
+    models: Sequence[Opened]
+        2 つのモデル
     count: int
         一度に作る組の数
 
@@ -69,19 +96,25 @@ def check_models(models: Sequence[Named], count: int) -> None:
     Raises
     ----------
     ValueError
-        ノイズから画像を作るものでないか, 画像が大きすぎる場合
+        ノイズから画像を作るものでないか, 画像の形 (大きさと色の数) が違うか,
+        画像が大きすぎる場合
     """
-    sizes = []
-    for name, bundle in models:
+    shapes = []
+    for model in models:
+        bundle = model.bundle
         shape = [int(side) for side in bundle.output_info.get("shape") or []]
         if not (bundle.from_noise and bundle.form == KIND
                 and image_axes(shape)):
-            raise ValueError(NOT_IMAGE.format(name=name))
-        sizes.append(int(np.prod(shape, dtype=np.int64)))
-    # (明るさの決まりを 1 つにするため, 全ての画像を作ってから PNG にする)
-    if sum(sizes) * count > MAX_SAMPLE_VALUES:
-        name = models[int(np.argmax(sizes))][0]
-        raise ValueError(TOO_LARGE.format(name=name, count=count))
+            raise ValueError(NOT_IMAGE.format(name=model.name))
+        shapes.append(shape)
+    if shapes[0] != shapes[1]:
+        raise ValueError(OTHER_SHAPE.format(
+            names=[model.name for model in models],
+            shapes=[" × ".join(map(str, shape)) for shape in shapes]
+        ))
+    # (範囲を見込むときに全ての画像を見るので, 作り終えてから PNG にする)
+    if 2 * math.prod(shapes[0]) * count > MAX_SAMPLE_VALUES:
+        raise ValueError(TOO_LARGE.format(count=count))
 
 
 def new_settings() -> dict[str, Any]:
@@ -102,16 +135,14 @@ def new_settings() -> dict[str, Any]:
     return settings
 
 
-def one_image(name: str, bundle: ml_inference.Bundle, seed: int) -> np.ndarray:
+def one_image(model: Opened, seed: int) -> np.ndarray:
     """
     乱数の種から, 画像を 1 枚作る関数
 
     Parameters
     ----------
-    name: str
-        モデルの名前 (理由の文に使う)
-    bundle: ml_inference.Bundle
-        推論パッケージ
+    model: Opened
+        モデル
     seed: int
         乱数の種
 
@@ -126,55 +157,27 @@ def one_image(name: str, bundle: ml_inference.Bundle, seed: int) -> np.ndarray:
         画像に数でない値がある場合
     """
     with PREDICT_LOCK:
-        row = ml_inference.predict(bundle, {"count": 1, "seed": seed}).iloc[0]
+        row = ml_inference.predict(
+            model.bundle, {"count": 1, "seed": seed}
+        ).iloc[0]
     if row["status"] != "ok":
-        raise ValueError(NOT_FINITE.format(name=name))
+        raise ValueError(NOT_FINITE.format(name=model.name))
     image = np.asarray(row["output"], dtype=np.float32)
 
     return image
 
 
-def value_range(images: Sequence[np.ndarray]) -> tuple[float, float]:
-    """
-    画像の黒と白にする値を, 全ての画像から 1 つに決める関数
-
-    1 枚ごとに引き伸ばすと, 明るさの違いが消える. モデルごとに決めると, 同じ値が
-    違う明るさに見える. 推論パッケージは値の範囲を持たないので, よくある 3 つから
-    選ぶ
-
-    Parameters
-    ----------
-    images: Sequence[np.ndarray]
-        2 つのモデルが作った全ての画像
-
-    Returns
-    ----------
-    limits: tuple[float, float]
-        黒にする値と白にする値
-    """
-    # (わずかな画素だけが大きく外れることがあるので, 最小と最大では決めない)
-    values = np.concatenate([image.ravel() for image in images])
-    low, high = np.quantile(values, [0.05, 0.99])
-    limits = UNIT_RANGE
-    if high > BYTE_ABOVE:
-        limits = BYTE_RANGE
-    elif low < SIGNED_BELOW:
-        limits = SIGNED_RANGE
-
-    return limits
-
-
 def make_outputs(
-    models: Sequence[Named], numbers: Sequence[int],
+    models: Sequence[Opened], numbers: Sequence[int],
     settings: dict[str, Any], report: Callable[[int], None]
-) -> tuple[list[list[bytes]], dict[str, Any]]:
+) -> Made:
     """
     組ごとに, 2 つのモデルの画像を作る関数
 
     Parameters
     ----------
-    models: Sequence[Named]
-        名前と, 開いた推論パッケージ
+    models: Sequence[Opened]
+        2 つのモデル
     numbers: Sequence[int]
         作る組の番号
     settings: dict[str, Any]
@@ -184,8 +187,8 @@ def make_outputs(
 
     Returns
     ----------
-    made: tuple[list[list[bytes]], dict[str, Any]]
-        numbers の順の, モデルごとの PNG の中身と, 次に組を足すときに渡す設定
+    made: Made
+        numbers の順の, モデルごとの PNG の中身と, 次に組を足すときの設定
 
     Raises
     ----------
@@ -194,18 +197,27 @@ def make_outputs(
     """
     pairs = []
     for number in numbers:
-        pairs.append([one_image(name, bundle, settings["seed"] + number)
-                      for name, bundle in models])
+        pairs.append([one_image(model, settings["seed"] + number)
+                      for model in models])
         report(number + 1)
         # (すぐに次を始めると, 待っているほかの推論に順番が回らない)
         time.sleep(YIELD_SECONDS)
 
-    # 足した組も, 前の組と同じ明るさの決まりで見せる
-    low, high = settings.get("range") or value_range(
-        [image for pair in pairs for image in pair]
-    )
-    files = [[image_png(image, low, high) for image in pair]
-             for pair in pairs]
-    settings = {**settings, "range": [low, high]}
+    # 黒と白にする値はモデルごとに決める. まとめて決めると, 片方の値が大きく
+    # 外れたときに, もう片方の良い画像まで真っ黒になる. 足した組も, 前の組と同じ
+    # 決まりで見せる
+    ranges = settings.get("ranges") or [
+        asdict(model_range(
+            model.place, channel_count(images[0].shape), images
+        ))
+        for model, images in zip(models, zip(*pairs, strict=True),
+                                 strict=True)
+    ]
+    files = [
+        [image_png(image, limits["low"], limits["high"])
+         for image, limits in zip(pair, ranges, strict=True)]
+        for pair in pairs
+    ]
+    made = Made(files, {**settings, "ranges": ranges}, range_notes(ranges))
 
-    return files, settings
+    return made

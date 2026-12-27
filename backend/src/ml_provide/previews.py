@@ -215,6 +215,26 @@ def image_axes(shape: Sequence[int]) -> Optional[tuple[int, int]]:
     return axes
 
 
+def channel_count(shape: Sequence[int]) -> int:
+    """
+    画像の配列の, チャンネルの数を形から返す関数
+
+    Parameters
+    ----------
+    shape: Sequence[int]
+        1 件の画像の形 (image_axes が None でない形)
+
+    Returns
+    ----------
+    count: int
+        チャンネルの数 ((高さ, 幅) なら 1)
+    """
+    axes = image_axes(shape)
+    count = 1 if len(shape) == 2 else shape[0 if axes == (1, 2) else 2]
+
+    return count
+
+
 def drawn_channels(array: np.ndarray, axes: tuple[int, int]) -> np.ndarray:
     """
     画像の配列を, チャンネルを後ろに置いた形にする関数
@@ -269,7 +289,9 @@ def image_grid(array: np.ndarray) -> Optional[np.ndarray]:
     return grid
 
 
-def image_png(array: np.ndarray, low: float, high: float) -> bytes:
+def image_png(
+    array: np.ndarray, low: Sequence[float], high: Sequence[float]
+) -> bytes:
     """
     画像の配列を, 決めた明るさの範囲で, 間引かずに PNG にする関数
 
@@ -280,10 +302,10 @@ def image_png(array: np.ndarray, low: float, high: float) -> bytes:
     ----------
     array: np.ndarray
         1 件の画像 (image_axes が None でない形)
-    low: float
-        黒にする値 (これより小さい値も黒)
-    high: float
-        白にする値 (これより大きい値も白)
+    low: Sequence[float]
+        黒にする値 (これより小さい値も黒). チャンネルごとか, 全てに使う 1 つ
+    high: Sequence[float]
+        白にする値 (これより大きい値も白). low と同じ数
 
     Returns
     ----------
@@ -294,8 +316,13 @@ def image_png(array: np.ndarray, low: float, high: float) -> bytes:
 
     axes = image_axes(array.shape)
     assert axes is not None
-    values = plain(drawn_channels(array, axes)).clip(low, high)
-    pixels = np.round((values - low) / (high - low) * 255).astype(np.uint8)
+    # (透明度は drawn_channels が除くので, 色の分だけ)
+    black, white = (np.asarray(limit, dtype=np.float64)[:3]
+                    for limit in (low, high))
+    values = plain(drawn_channels(array, axes)).clip(black, white)
+    pixels = np.round(
+        (values - black) / (white - black) * 255
+    ).astype(np.uint8)
     buffer = io.BytesIO()
     Image.fromarray(pixels).save(buffer, format="PNG")
     content = buffer.getvalue()

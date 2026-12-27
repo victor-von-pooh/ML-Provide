@@ -200,6 +200,44 @@ def inside(place: Path, root: Path) -> bool:
     return result
 
 
+def dataset_root(run: Path) -> tuple[Optional[Path], Optional[str]]:
+    """
+    実験の学習に使ったデータセットの場所を, プロジェクトの中から見つける関数
+
+    Parameters
+    ----------
+    run: Path
+        実験のディレクトリ
+
+    Returns
+    ----------
+    found: tuple[Optional[Path], Optional[str]]
+        データセットのたどった後の場所と, 見つからない理由 (片方は None. 場所に
+        データセットがあるかは確かめない)
+    """
+    written = recorded_dataset(run)
+    if written is None:
+        return None, (
+            "実験の config.yaml に学習のデータセット (data.dataset) が"
+            "ありません。"
+        )
+    project = find_project(run)
+    if project is None:
+        return None, "実験がある学習のプロジェクトが見つかりません。"
+
+    # データセットはプロジェクトの中だけ (書いた場所の .. やリンクで外を
+    # 指すものは選ばない)
+    project = project.resolve()
+    place = Path(written).expanduser()
+    root = (place if place.is_absolute() else project / place).resolve()
+    if not root.is_relative_to(project):
+        return None, (
+            "学習のデータセットが学習のプロジェクトの外を指すので選べません。"
+        )
+
+    return root, None
+
+
 def split_bundle(path: Path) -> Optional[str]:
     """
     推論パッケージが分割を推論できるパッケージかを確かめる関数
@@ -318,27 +356,8 @@ def search_test_split(entry: dict[str, Any]) -> dict[str, Any]:
         found["reason"] = "学習の結果 (実験) の中の推論パッケージではありません。"
         return found
     found["experiment"] = str(run)
-    written = recorded_dataset(run)
-    if written is None:
-        found["reason"] = (
-            "実験の config.yaml に学習のデータセット (data.dataset) が"
-            "ありません。"
-        )
-        return found
-    project = find_project(run)
-    if project is None:
-        found["reason"] = "実験がある学習のプロジェクトが見つかりません。"
-        return found
-
-    # データセットはプロジェクトの中だけ (書いた場所の .. やリンクで外を
-    # 指すものは選ばない)
-    project = project.resolve()
-    place = Path(written).expanduser()
-    root = (place if place.is_absolute() else project / place).resolve()
-    if not root.is_relative_to(project):
-        found["reason"] = (
-            "学習のデータセットが学習のプロジェクトの外を指すので選べません。"
-        )
+    root, found["reason"] = dataset_root(run)
+    if root is None:
         return found
     info = read_yaml(root / "dataset.yaml")
     if not isinstance(info, dict):

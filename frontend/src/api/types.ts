@@ -2274,6 +2274,9 @@ export interface SideBySide {
   made: number
   /** 数え終えて, 答えを変えられなくなった組の数 (先頭から) */
   counted: number
+  /** 出力の作り方の限界の文 (答えている間も見せる) */
+  notes: string[]
+  /** 作れなかった理由. 数え終えた後なら, 足す組を作れなかった理由 */
   error: string | null
   /** 組ごとの答えと, 左に置いたモデルの推論パッケージの id (見終わるまで null) */
   pairs: { choice: SideChoice | null; left: string | null }[]

@@ -65,6 +65,7 @@ describe('sideBySideStatus', () => {
       state: 'answering',
       made: 2,
       counted: 0,
+      notes: [],
       error: null,
       pairs: [
         { choice: 'left', left: null },

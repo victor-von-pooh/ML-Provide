@@ -58,6 +58,10 @@ UNIT = "組"
 # 答えの限界の文
 ONE_PERSON = "見た人は 1 人です。"
 ADDED = "{count} 組を数えて分からなかったので、{added} 組足しました。"
+NOT_MADE = (
+    "{count} 組を数えて分からなかったので、組を足そうとしましたが、作れません"
+    "でした。"
+)
 
 UNREADABLE = "見比べの記録 {name} を読めません。消してから、始め直してください。"
 
@@ -109,8 +113,9 @@ class Comparison:
     見比べの記録
 
     kind は出力の種類, settings は出力を作ったときの設定 (乱数の種など. 組を足す
-    ときに同じ条件で作るため), made は出力を作り終えた組の数, error は作れなかった
-    理由
+    ときに同じ条件で作るため), made は出力を作り終えた組の数, notes は出力の
+    作り方の限界の文, error は出力を作れなかった理由 (数え終えた記録では, 足す組を
+    作れなかった理由)
     """
 
     id: str
@@ -120,6 +125,7 @@ class Comparison:
     pairs: list[Pair]
     settings: dict[str, Any]
     made: int = 0
+    notes: list[str] = field(default_factory=list)
     error: Optional[str] = None
     counts: list[Count] = field(default_factory=list)
 
@@ -358,13 +364,17 @@ def limits_of(comparison: Comparison) -> list[str]:
     Returns
     ----------
     limits: list[str]
-        見た人の数と, 数えた後に組を足したこと
+        見た人の数, 出力の作り方の限界と, 数えた後に組を足したこと (か, 足せ
+        なかったこと)
     """
-    limits = [ONE_PERSON]
+    limits = [ONE_PERSON, *comparison.notes]
     total = len(comparison.pairs)
     if total > ROUND_PAIRS:
         limits.append(ADDED.format(count=ROUND_PAIRS,
                                    added=total - ROUND_PAIRS))
+    # (出力がそろっているのに理由があるのは, 足す組を作れなかったときだけ)
+    elif comparison.made >= total and comparison.error is not None:
+        limits.append(NOT_MADE.format(count=total))
 
     return limits
 
@@ -505,7 +515,9 @@ def comparison_view(
           (答えられる), counted (数え終えた)
         - made: 出力を作り終えた組の数
         - counted: 数え終えて, 答えを変えられなくなった組の数 (先頭から)
-        - error: 作れなかった理由 (サーバーが止まって途中で終わったなら None)
+        - notes: 出力の作り方の限界の文 (答えている間も見せる)
+        - error: 作れなかった理由 (サーバーが止まって途中で終わったなら None).
+          counted なら, 足す組を作れなかった理由
         - pairs: 組ごとの choice (自分の答え) と, left (左に置いたモデルの推論
           パッケージの id). left は, 組を足せなくなるまで None にする. 足す前に
           見せると, モデルごとの癖を覚えて次の組を見ることになる
@@ -531,6 +543,7 @@ def comparison_view(
         "state": state,
         "made": making if state == "making" else comparison.made,
         "counted": comparison.counts[-1].pairs if comparison.counts else 0,
+        "notes": comparison.notes,
         "error": comparison.error,
         "pairs": [
             {"choice": pair.choice,

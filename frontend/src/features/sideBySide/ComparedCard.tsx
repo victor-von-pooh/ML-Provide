@@ -129,9 +129,10 @@ export function ComparedCard({
             <Button variant="primary" disabled={more.isPending} onClick={() => more.mutate()}>
               あと {total} 組見る
             </Button>
-            {more.error && (
+            {/* (足す組を作れなかったら, サーバーは前の結果に理由を付けて返す) */}
+            {(more.error ?? view.error) && (
               <div className="mt-3">
-                <ErrorBox error={more.error} />
+                <ErrorBox error={more.error ?? view.error} />
               </div>
             )}
           </div>

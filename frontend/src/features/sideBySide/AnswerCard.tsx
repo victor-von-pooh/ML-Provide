@@ -177,6 +177,11 @@ export function AnswerCard({
           キーボードでは、← と → で選び、↓ で「同じくらい」、↑ で 1
           つ前に戻ります。答えはその場で残るので、途中でやめても続きから始められます。
         </p>
+        {view.notes.map((note) => (
+          <p key={note} className="mt-2 text-xs text-ink-3">
+            {note}
+          </p>
+        ))}
         {error && (
           <div className="mt-3">
             <ErrorBox error={error} />

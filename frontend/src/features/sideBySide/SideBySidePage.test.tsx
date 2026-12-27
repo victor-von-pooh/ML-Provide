@@ -20,6 +20,7 @@ const FRESH: SideBySide = {
   state: 'answering',
   made: 3,
   counted: 0,
+  notes: [],
   error: null,
   pairs: [0, 1, 2].map(() => ({ choice: null, left: null })),
   result: null,
@@ -220,6 +221,41 @@ describe('見比べの画面', () => {
     fireEvent.click(button('あと 3 組見る'))
     expect(await screen.findByRole('heading', { name: /^4 組目/ })).toBeInTheDocument()
     expect(button('1 つ前に戻る')).toBeDisabled()
+  })
+
+  it('足す組を作れなければ、理由を出して前の結果に戻り、もう一度足せる', async () => {
+    const counted: SideBySide = {
+      ...FRESH,
+      state: 'counted',
+      counted: 3,
+      result: UNSURE,
+      pairs: FRESH.pairs.map(() => ({ choice: 'left', left: null })),
+    }
+    server.view = counted
+    renderAt('/side-by-side/c1')
+    calls.addSidePairs.mockImplementationOnce(() => {
+      server.view = { ...counted, state: 'making', result: null }
+      return Promise.resolve(server.view)
+    })
+    fireEvent.click(await screen.findByRole('button', { name: 'あと 3 組見る' }))
+    expect(await screen.findByRole('progressbar')).toBeInTheDocument()
+    server.view = {
+      ...counted,
+      error: '「前のモデル」の推論パッケージが消されています。',
+      result: { ...UNSURE, limits: ['組を足そうとしましたが、作れませんでした。'] },
+    }
+    expect(
+      await screen.findByText('「前のモデル」の推論パッケージが消されています。'),
+    ).toBeInTheDocument()
+    expect(screen.getByText('組を足そうとしましたが、作れませんでした。')).toBeInTheDocument()
+    fireEvent.click(button('あと 3 組見る'))
+    expect(await screen.findByRole('heading', { name: /^4 組目/ })).toBeInTheDocument()
+  })
+
+  it('明るさを見込みで合わせたことを、答えている間も出す', async () => {
+    server.view = { ...FRESH, notes: ['明るさは作った画像から見込みました。'] }
+    renderAt('/side-by-side/c1')
+    expect(await screen.findByText('明るさは作った画像から見込みました。')).toBeInTheDocument()
   })
 
   it('画像を読めなければ、読み直せる', async () => {

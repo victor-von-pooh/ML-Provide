@@ -2,10 +2,12 @@
 2 つのモデルが作ったものを人が見比べる API のテスト
 """
 
+import hashlib
 import io
 import json
 import shutil
 import time
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any, Optional
 
@@ -26,10 +28,17 @@ from test_noise_bundle import (  # noqa: F401
 
 import ml_provide.side_by_side_api as api_module
 import ml_provide.side_by_side_outputs as outputs_module
-from ml_provide.previews import image_axes, image_png
+from ml_provide.image_ranges import (
+    GUESSED,
+    ValueRange,
+    guessed_range,
+    model_range,
+)
+from ml_provide.previews import channel_count, image_axes, image_png
 from ml_provide.side_by_side import (
     ROUND_PAIRS,
     Comparison,
+    Count,
     Model,
     Pair,
     comparison_id,
@@ -44,24 +53,28 @@ SIZE = 8
 # どれにするかの問い
 CHOOSE = {"text": "部品を足すと良くなるか", "kind": "choose"}
 
+# 差し替える前の推論
+PREDICT = ml_inference.predict
 
-def image_spec() -> dict[str, Any]:
+
+def image_spec(channels: int = 1) -> dict[str, Any]:
     """
     ノイズを加えた画像と時刻からノイズを当てる, 小さなモデルの定義を返す関数
 
     Parameters
     ----------
-    None
+    channels: int = 1
+        画像の色の数
 
     Returns
     ----------
     spec: dict[str, Any]
         ML-ModelControl の定義
     """
-    pixels = SIZE * SIZE
+    pixels = channels * SIZE * SIZE
     spec = {
         "format_version": 1, "name": "denoiser",
-        "inputs": {"noisy": {"shape": [2, 1, SIZE, SIZE]},
+        "inputs": {"noisy": {"shape": [2, channels, SIZE, SIZE]},
                    "step": {"shape": [2], "dtype": "int64",
                             "fill": "arange"}},
         "nodes": {
@@ -75,7 +88,8 @@ def image_spec() -> dict[str, Any]:
                      "params": {"in_features": 16, "out_features": pixels}},
             "shape": {"unit": "nn.Unflatten", "inputs": "head",
                       "params": {"dim": 1,
-                                 "unflattened_size": [1, SIZE, SIZE]}},
+                                 "unflattened_size": [channels, SIZE,
+                                                      SIZE]}},
         },
         "outputs": {"noise": "shape"},
     }
@@ -85,7 +99,7 @@ def image_spec() -> dict[str, Any]:
 
 def image_bundle(
     client: TestClient,  # noqa: F811
-    root: Path, seed: int, name: str = "image"
+    root: Path, seed: int, name: str = "image", channels: int = 1
 ) -> str:
     """
     ノイズから画像を作る推論パッケージを作って登録する関数
@@ -100,6 +114,8 @@ def image_bundle(
         重みの乱数の種
     name: str = "image"
         推論パッケージの名前
+    channels: int = 1
+        画像の色の数
 
     Returns
     ----------
@@ -107,14 +123,14 @@ def image_bundle(
         推論パッケージの id
     """
     root.mkdir(parents=True, exist_ok=True)
-    spec = image_spec()
+    spec = image_spec(channels)
     (root / "spec.yaml").write_text(yaml.safe_dump(spec), encoding="utf-8")
     torch.save(build_model(spec, seed=seed).state_dict(),
                root / f"{seed}.pt")
     made = create_noise(
         client,
         {"spec": str(root / "spec.yaml"), "weights": str(root / f"{seed}.pt")},
-        name=name, form="image", output_options={"shape": [1, SIZE, SIZE]},
+        name=name, form="image", output_options={"shape": [channels, SIZE, SIZE]},
         inputs={"noisy": {"source": "state"}, "step": {"source": "time"}},
         procedure={"name": "ddim", "steps": 2, "seed": 0},
     )
@@ -273,7 +289,7 @@ def lefts(client: TestClient, name: str) -> list[int]:  # noqa: F811
 
 def choose(
     client: TestClient,  # noqa: F811
-    name: str, winners: list[Optional[int]], start: int = 0
+    name: str, winners: Sequence[Optional[int]], start: int = 0
 ) -> None:
     """
     組ごとに, 決めたモデルを選ぶ関数
@@ -284,7 +300,7 @@ def choose(
         クライアント
     name: str
         見比べの番号
-    winners: list[Optional[int]]
+    winners: Sequence[Optional[int]]
         組ごとの, 選ぶモデルの models の中の位置 (同じくらいは None)
     start: int = 0
         最初の組の番号
@@ -395,7 +411,7 @@ def test_hidden_until_counted(
     for one in (view, *listed):
         assert set(one) == {
             "id", "kind", "created_at", "models", "state", "made", "counted",
-            "error", "pairs", "result",
+            "notes", "error", "pairs", "result",
         }
         assert one["result"] is None
         assert {found["left"] for found in one["pairs"]} == {None}
@@ -431,7 +447,7 @@ def test_same_noise_and_balanced_sides(
     sides = lefts(client, name)
     assert sides.count(0) == sides.count(1) == ROUND_PAIRS // 2
     store, record = store_of(client), record_of(client, name)
-    low, high = record["settings"]["range"]
+    ranges = record["settings"]["ranges"]
     models = [ml_inference.load_bundle(store.find(one)["path"])
               for one in pair]
     for number in (0, 7):
@@ -443,7 +459,9 @@ def test_same_noise_and_balanced_sides(
             shown = client.get(f"/api/side-by-side/{name}/pairs/{number}/"
                                f"{side}")
             assert shown.headers["content-type"] == "image/png"
-            assert shown.content == image_png(np.asarray(image), low, high)
+            assert shown.content == image_png(
+                np.asarray(image), ranges[index]["low"], ranges[index]["high"]
+            )
     assert client.get(
         f"/api/side-by-side/{name}/pairs/{ROUND_PAIRS}/left"
     ).status_code == 404
@@ -566,9 +584,12 @@ def test_refused(
     source = Path(store_of(client).find(pair[0])["path"])  # type: ignore[index]
     shutil.copytree(source, tmp_path / "copied")
     copied = register(client, tmp_path / "copied")["id"]
+    color = image_bundle(client, tmp_path / "color", 0, "色付き", 3)
     for other, status, text in (
         (pair[0], 400, "同じ推論パッケージ"), (copied, 400, "中身が同じ"),
-        (vector, 400, "画像を作る"), ("none", 404, "見つかりません"),
+        (vector, 400, "画像を作る"),
+        (color, 400, "(「部品あり」は 1 × 8 × 8、「色付き」は 3 × 8 × 8)"),
+        ("none", 404, "見つかりません"),
     ):
         response = client.post("/api/side-by-side",
                                json={"bundles": [pair[0], other]})
@@ -600,8 +621,8 @@ def test_failure_can_be_retried(
     ----------
     None
     """
-    def fail(name: str, bundle: Any, seed: int) -> Any:
-        raise ValueError(f"「{name}」の画像を作れません。")
+    def fail(model: outputs_module.Opened, seed: int) -> Any:
+        raise ValueError(f"「{model.name}」の画像を作れません。")
 
     with monkeypatch.context() as patch:
         patch.setattr(outputs_module, "one_image", fail)
@@ -647,33 +668,487 @@ def test_delete_while_making(
     assert list((store_of(client).home / "side_by_side").iterdir()) == []
 
 
-def test_value_range() -> None:
+def drawing(size: int = 32) -> np.ndarray:
     """
-    全ての画像に 1 つの明るさの決まりを使い, 一部の外れた画素に引きずられない
-    ことを確かめる関数
+    黒い所と白い所のある, 0 から 1 の画像を返す関数
+
+    Parameters
+    ----------
+    size: int = 32
+        1 辺
+
+    Returns
+    ----------
+    image: np.ndarray
+        (1, 1 辺, 1 辺) の画像 (上の 4 分の 1 が白)
+    """
+    image = np.zeros((1, size, size), dtype=np.float32)
+    image[0, :size // 4] = 1.0
+
+    return image
+
+
+def test_guessed_range() -> None:
+    """
+    記録が無いときは, 外れた画素と崩れた画像に引きずられずに, よくある範囲から
+    選ぶことを確かめる関数
 
     Returns
     ----------
     None
     """
-    dark = np.zeros((1, 32, 32), dtype=np.float32)
-    dark[0, :8] = 1.0
-    stray = dark.copy()
+    image = drawing()
+    unit, signed, byte = (ValueRange([low], [high], False) for low, high in (
+        (0.0, 1.0), (-1.0, 1.0), (0.0, 255.0)
+    ))
+    stray = image.copy()
     stray[0, 0, 0], stray[0, 9, 0] = -25.0, 40.0
-    assert outputs_module.value_range([dark, stray]) == (0.0, 1.0)
-    assert outputs_module.value_range([dark * 2 - 1]) == (-1.0, 1.0)
-    assert outputs_module.value_range([dark * 255]) == (0.0, 255.0)
-    # 暗い画像は, 引き伸ばさずに暗いまま見せる
+    assert guessed_range(stray) == unit
+    assert guessed_range(image * 2 - 1) == signed
+    assert guessed_range(image * 255) == byte
+    # 画素の 2 % が大きく外れても, 負の値があれば 0 から 255 とは見ない
+    broken = image.copy()
+    broken[0, 8, :20], broken[0, 9, 0] = 200.0, -0.1
+    assert guessed_range(broken) == unit
+
+
+def test_drawn_with_range() -> None:
+    """
+    決めた黒から白までを, チャンネルごとに, 引き伸ばさずに写すことを確かめる
+    関数
+
+    Returns
+    ----------
+    None
+    """
     pixels = np.asarray(Image.open(io.BytesIO(
-        image_png(dark * 0.2, 0.0, 1.0)
+        image_png(drawing() * 0.2, [0.0], [1.0])
     )))
     assert pixels.shape == (32, 32) and pixels.max() == 51
     color = np.zeros((4, 5, 3), dtype=np.float32)
-    color[..., 0] = 1.0
+    color[..., 0], color[..., 2] = 2.0, 9.0
     for array in (color, np.moveaxis(color, -1, 0)):
-        shown = Image.open(io.BytesIO(image_png(array, 0.0, 1.0)))
-        assert shown.size == (5, 4) and shown.getpixel((0, 0)) == (255, 0, 0)
+        assert channel_count(array.shape) == 3
+        shown = Image.open(io.BytesIO(
+            image_png(array, [0.0, -1.0, 0.0], [2.0, 1.0, 5.0])
+        ))
+        assert shown.size == (5, 4)
+        assert shown.getpixel((0, 0)) == (255, 128, 255)
+    assert channel_count([8, 8]) == 1
     assert image_axes([16]) is None and image_axes([8, 16, 16]) is None
+
+
+def trained(
+    root: Path, steps: list[dict[str, Any]], kind: str = "image"
+) -> Path:
+    """
+    学習のプロジェクトの中に, ML-Found と同じ形の実験とデータセットの記録を書く
+    関数
+
+    Parameters
+    ----------
+    root: Path
+        プロジェクトのディレクトリ
+    steps: list[dict[str, Any]]
+        データセットの 1 件ごとの前処理 (recipe.yaml の item_steps)
+    kind: str = "image"
+        データセットの種類
+
+    Returns
+    ----------
+    place: Path
+        推論パッケージの場所
+    """
+    run, dataset = root / "outputs/run", root / "outputs/dataset"
+    place = run / "inference"
+    for folder in (place, dataset, root / "configs/default"):
+        folder.mkdir(parents=True)
+    content = yaml.safe_dump({"kind": kind}).encode()
+    for path, text in (
+        (root / "configs/default/train.yaml", "{}"),
+        (run / "run.json", "{}"),
+        (run / "config.yaml",
+         yaml.safe_dump({"data": {"dataset": "outputs/dataset"}})),
+        (run / "source.yaml", yaml.safe_dump({"dataset": {
+            "path": "outputs/dataset",
+            "sha256": hashlib.sha256(content).hexdigest(),
+        }})),
+        (dataset / "recipe.yaml", yaml.safe_dump({"item_steps": steps})),
+    ):
+        path.write_text(text, encoding="utf-8")
+    (dataset / "dataset.yaml").write_bytes(content)
+
+    return place
+
+
+def test_range_from_record(tmp_path: Path) -> None:
+    """
+    学習に使ったデータセットの記録から, 学習した画像の黒と白を読むことを確かめる
+    関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        pytest が用意する一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    image = drawing()
+    unit = ValueRange([0.0], [1.0], True)
+    plain = trained(tmp_path / "plain", [{"op": "resize", "size": 32}])
+    assert model_range(plain, 1, [image]) == unit
+    # 崩れた画像の値が大きく外れても, 記録の範囲は変わらない
+    noise = np.random.default_rng(0).normal(0, 1, image.shape)
+    for broken in (noise, noise * 100, abs(noise) * 100):
+        assert model_range(plain, 1, [broken]) == unit
+
+    # 標準化したデータセットは, 平均と標準偏差から黒と白を戻す
+    def normalized(name: str, mean: list[float], std: list[float]) -> Path:
+        return trained(tmp_path / name, [
+            {"op": "normalize", "state": {"mean": mean, "std": std}}
+        ])
+
+    place = normalized("normal", [0.5, 0.2, 0.0], [0.5, 0.1, 2.0])
+    found = model_range(place, 3, [np.repeat(image, 3, axis=0) * 2 - 1])
+    assert found.recorded
+    assert found.low == pytest.approx([-1.0, -2.0, 0.0])
+    assert found.high == pytest.approx([1.0, 8.0, 0.5])
+
+    # 学習のスクリプトが -1 から 1 に直して学んでいれば, 画像に合わせる
+    assert model_range(plain, 1, [image * 2 - 1]) == ValueRange(
+        [-1.0], [1.0], False
+    )
+    # 学習の後に書き出し直したデータセットなど, 記録から分からないときも同じ
+    changed = trained(tmp_path / "changed", [])
+    (tmp_path / "changed/outputs/dataset/dataset.yaml").write_text(
+        "kind: image\ncreated_at: later\n", encoding="utf-8"
+    )
+    for place in (
+        changed, tmp_path / "missing",
+        trained(tmp_path / "table", [], "table"),
+        trained(tmp_path / "ready", [{"op": "pretrained_image_processor"}]),
+        normalized("color", [0.5] * 3, [0.5] * 3),
+        normalized("flat", [0.5], [0.0]),
+    ):
+        assert not model_range(place, 1, [image]).recorded, place
+
+
+def made_with(
+    monkeypatch: pytest.MonkeyPatch, places: list[Path],
+    images: list[np.ndarray]
+) -> tuple[outputs_module.Made, list[np.ndarray]]:
+    """
+    決めた画像を作る 2 つのモデルで 1 組を作り, 見せる画素を返す関数
+
+    Parameters
+    ----------
+    monkeypatch: pytest.MonkeyPatch
+        画像を作る関数の差し替え
+    places: list[Path]
+        モデルごとの推論パッケージの場所
+    images: list[np.ndarray]
+        モデルごとの, 作る画像
+
+    Returns
+    ----------
+    found: tuple[outputs_module.Made, list[np.ndarray]]
+        作った出力と, モデルごとの PNG の画素
+    """
+    models: list[Any] = [
+        outputs_module.Opened(str(index), None, place)
+        for index, place in enumerate(places)
+    ]
+    monkeypatch.setattr(outputs_module, "one_image",
+                        lambda model, seed: images[int(model.name)])
+    made = outputs_module.make_outputs(models, [0], {"seed": 0},
+                                       lambda done: None)
+    pixels = [np.asarray(Image.open(io.BytesIO(content)))
+              for content in made.files[0]]
+
+    return made, pixels
+
+
+def test_good_image_stays_visible(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """
+    片方のモデルの値が大きく外れるか, 値の範囲が違っても, 良い画像が学習した画像
+    と同じ明るさで見えることを確かめる関数
+
+    Parameters
+    ----------
+    monkeypatch: pytest.MonkeyPatch
+        画像を作る関数の差し替え
+    tmp_path: Path
+        pytest が用意する一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    good = drawing()
+    shown = (good[0] * 255).astype(np.uint8)
+    bright = np.random.default_rng(0).uniform(1, 400, good.shape)
+    missing = tmp_path / "missing"
+    recorded = [trained(tmp_path / str(index), []) for index in range(2)]
+
+    # 記録があれば, 大きく外れた画像も同じ黒と白で見せる
+    made, pixels = made_with(monkeypatch, recorded, [good, bright])
+    assert np.array_equal(pixels[0], shown) and pixels[1].min() == 255
+    assert made.notes == []
+    # 記録が無くても, 外れた画像はもう片方の明るさを変えない
+    made, pixels = made_with(monkeypatch, [missing] * 2, [good, bright])
+    assert np.array_equal(pixels[0], shown) and made.notes == [GUESSED]
+    # 値の範囲が違う 2 つは, どちらも黒が黒, 白が白になる
+    for places, notes in (([recorded[0], missing], [GUESSED]),
+                          ([missing] * 2, [GUESSED])):
+        made, pixels = made_with(monkeypatch, places, [good, good * 2 - 1])
+        assert all(np.array_equal(one, shown) for one in pixels)
+        assert made.notes == notes
+    # 範囲が同じなら, 見込みでも断りは要らない
+    assert made_with(monkeypatch, [missing] * 2,
+                     [good, good])[0].notes == []
+
+
+def test_guess_in_limits(
+    client: TestClient,  # noqa: F811
+    pair: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    明るさを見込みで合わせたことが, 答えている間の返事と, 答えの限界に出ることを
+    確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    pair: list[str]
+        2 つの推論パッケージの id
+    monkeypatch: pytest.MonkeyPatch
+        画像を作る関数の差し替え
+
+    Returns
+    ----------
+    None
+    """
+    image = drawing(SIZE)
+    monkeypatch.setattr(
+        outputs_module, "one_image",
+        lambda model, seed: image if model.name == "部品あり" else image * 2 - 1
+    )
+    view = started(client, pair)
+    assert view["notes"] == [GUESSED]
+    choose(client, view["id"], [0] * ROUND_PAIRS)
+    result = client.post(
+        f"/api/side-by-side/{view['id']}/count"
+    ).json()["result"]
+    assert result["limits"] == ["見た人は 1 人です。", GUESSED]
+    first, second = [one["measurement"] for one in result["models"]]
+    assert client.post("/api/measurements/answer", json={
+        "question": CHOOSE, "measurement": first, "other": second
+    }).json()["answer"]["limits"] == ["見た人は 1 人です。", GUESSED]
+
+
+def unsure(client: TestClient, pair: list[str]) -> str:  # noqa: F811
+    """
+    30 組を数えて, どちらが良いか分からなかった見比べを作る関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    pair: list[str]
+        2 つの推論パッケージの id
+
+    Returns
+    ----------
+    name: str
+        見比べの番号
+    """
+    name: str = started(client, pair)["id"]
+    choose(client, name, [0] * 15 + [1] * 10 + [None] * 5)
+    view = client.post(f"/api/side-by-side/{name}/count").json()
+    assert view["result"]["can_add"] and view["error"] is None
+
+    return name
+
+
+def test_added_pairs_continue(
+    client: TestClient,  # noqa: F811
+    pair: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    足した組は前の組と違う種から作り, 前の組と同じ黒と白で見せることを確かめる
+    関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    pair: list[str]
+        2 つの推論パッケージの id
+    monkeypatch: pytest.MonkeyPatch
+        画像を作る関数の差し替え
+
+    Returns
+    ----------
+    None
+    """
+    seeds: list[int] = []
+    # 足した組だけは, 画像から見込むと -1 から 1 になる値にする
+    images = [drawing(SIZE), drawing(SIZE) * 2 - 1]
+
+    def fake(model: outputs_module.Opened, seed: int) -> np.ndarray:
+        seeds.append(seed)
+        return images[len(seeds) > ROUND_PAIRS * 2]
+
+    monkeypatch.setattr(outputs_module, "one_image", fake)
+    name = unsure(client, pair)
+    before = record_of(client, name)["settings"]
+    assert client.post(f"/api/side-by-side/{name}/more").status_code == 200
+    finished(client, name)
+    first = before["seed"]
+    assert seeds == [first + number for number in range(ROUND_PAIRS * 2)
+                     for _ in range(2)]
+    assert record_of(client, name)["settings"] == before
+    for number, image in ((0, images[0]), (ROUND_PAIRS, images[1])):
+        for side in ("left", "right"):
+            assert client.get(
+                f"/api/side-by-side/{name}/pairs/{number}/{side}"
+            ).content == image_png(image, [0.0], [1.0])
+
+
+@pytest.mark.parametrize("cause", ["broken", "removed"])
+def test_answer_when_pairs_not_added(
+    client: TestClient,  # noqa: F811
+    pair: list[str], monkeypatch: pytest.MonkeyPatch, cause: str
+) -> None:
+    """
+    足す組を作れなくても, 前に数えた結果で答えられ, 足せなかったことが答えの限界
+    に残ることを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    pair: list[str]
+        2 つの推論パッケージの id
+    monkeypatch: pytest.MonkeyPatch
+        推論の差し替え
+    cause: str
+        作れない理由 (値が数でない画像, 推論パッケージを消した)
+
+    Returns
+    ----------
+    None
+    """
+    name = unsure(client, pair)
+    url = f"/api/side-by-side/{name}"
+    before = client.get(url).json()
+    with monkeypatch.context() as patch:
+        if cause == "removed":
+            assert client.delete(f"/api/bundles/{pair[1]}").status_code == 204
+            reason = "「軽いモデル」の推論パッケージが消されている"
+        else:
+            patch.setattr(ml_inference, "predict", not_finite)
+            reason = "「部品あり」が作った画像に、数でない値があります"
+        assert client.post(f"{url}/more").status_code == 200
+        view = finished(client, name)
+    assert view["state"] == "counted" and reason in view["error"]
+    assert len(view["pairs"]) == view["counted"] == view["made"] == ROUND_PAIRS
+    result = view["result"]
+    limits = ["見た人は 1 人です。",
+              "30 組を数えて分からなかったので、組を足そうとしましたが、作れません"
+              "でした。"]
+    assert result["limits"] == limits and result["can_add"]
+    assert [one["wins"] for one in result["models"]] == [15, 10]
+    # 限界の入った結果は別の番号で残し, 前の番号の結果もそのまま読める
+    ids = [one["measurement"] for one in result["models"]]
+    old = [one["measurement"] for one in before["result"]["models"]]
+    assert not set(ids) & set(old)
+    for numbers, said in ((ids, limits), (old, limits[:1])):
+        answer = client.post("/api/measurements/answer", json={
+            "question": CHOOSE, "measurement": numbers[0], "other": numbers[1]
+        }).json()["answer"]
+        assert answer["answer"] == "unknown" and answer["limits"] == said
+    assert client.post(f"{url}/count").json() == view
+
+    # 作れるようになれば, もう一度足せる. 足せたら, 作れなかったことは残さない
+    if cause == "broken":
+        assert client.post(f"{url}/more").status_code == 200
+        view = finished(client, name)
+        assert view["state"] == "answering" and view["error"] is None
+        choose(client, name, [0] * ROUND_PAIRS, ROUND_PAIRS)
+        result = client.post(f"{url}/count").json()["result"]
+        assert result["chosen"] == pair[0] and result["limits"] == [
+            "見た人は 1 人です。",
+            "30 組を数えて分からなかったので、30 組足しました。",
+        ]
+
+
+def not_finite(bundle: Any, inputs: dict[str, Any]) -> Any:
+    """
+    数でない値のある画像を作った推論の代わりをする関数
+
+    Parameters
+    ----------
+    bundle: Any
+        推論パッケージ
+    inputs: dict[str, Any]
+        入力
+
+    Returns
+    ----------
+    table: Any
+        推論の結果の表
+    """
+    table = PREDICT(bundle, inputs)
+    table["status"] = "error"
+
+    return table
+
+
+def test_restart_while_adding(
+    client: TestClient,  # noqa: F811
+    pair: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    足す組を作っている途中でアプリが止まっても, 前に数えた結果が残り, もう一度
+    足せることを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    pair: list[str]
+        2 つの推論パッケージの id
+    monkeypatch: pytest.MonkeyPatch
+        組の間の待ち時間の差し替え
+
+    Returns
+    ----------
+    None
+    """
+    name = unsure(client, pair)
+    url = f"/api/side-by-side/{name}"
+    before = client.get(url).json()
+    with monkeypatch.context() as patch:
+        patch.setattr(outputs_module, "YIELD_SECONDS", 0.2)
+        # 作っている間は, もう一度足しても数えても, 二重には始めない
+        for action in ("more", "count"):
+            view = client.post(f"{url}/{action}").json()
+            assert view["state"] == "making" and view["result"] is None
+            assert len(view["pairs"]) == ROUND_PAIRS * 2
+        assert len(api_module.MAKING) == 1
+        # 止まったときと同じく, 途中の処理だけを忘れさせる
+        api_module.MAKING.popitem()[1].stopped = True
+        assert client.get(url).json() == before
+    assert client.post(f"{url}/more").status_code == 200
+    view = finished(client, name)
+    assert view["state"] == "answering"
+    assert view["made"] == len(view["pairs"]) == ROUND_PAIRS * 2
 
 
 @pytest.mark.parametrize("wins, losses, chosen", [
@@ -703,7 +1178,7 @@ def test_line_for_choice(
     pairs += [Pair(0, "same")] * (ROUND_PAIRS - len(pairs))
     comparison = Comparison("x", "image", "", models, pairs, {})
     comparison.counts = [
-        api_module.Count(ROUND_PAIRS, "2026-01-01T00:00:00", ["1", "2"])
+        Count(ROUND_PAIRS, "2026-01-01T00:00:00", ["1", "2"])
     ]
     assert result_of(comparison)["chosen"] == chosen
     assert comparison_id("image", models) == comparison_id(
