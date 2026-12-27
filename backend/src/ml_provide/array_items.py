@@ -18,7 +18,7 @@ import numpy as np
 from ml_eda.media import METADATA_TABLE
 from ml_inference.arrays import array_errors, output_first
 
-from ml_provide.array_view import array_view
+from ml_provide.array_view import PARTS, array_view
 from ml_provide.briefs import uncompared_reason
 from ml_provide.sentences import inner
 from ml_provide.value_units import UNSCALED_WHY
@@ -58,6 +58,12 @@ RESTORE = "推論したときのデータに戻すか、今のデータで推論
 # 読めない理由の文のうち, 直し方の案内の文に入る言葉. 案内は推論する前の
 # データの直し方で, 結果の画面に無い欄を指すこともあるので出さない
 ADVICE = ("ください", "保存し直しても")
+
+# 推論した後に, 正解のデータが実数と複素数で変わったので並べない理由
+OTHER_KIND = (
+    "正解の配列 {given} は{theirs}で、予測は{ours}なので、並べられません "
+    "(推論した後にデータが変わった可能性があります)。"
+)
 
 # 元の単位の値でない予測から, 正解との差を出さない理由 ({why} は
 # UNSCALED_WHY)
@@ -387,6 +393,27 @@ def item_input(
     return item, note
 
 
+def wide(values: np.ndarray) -> np.ndarray:
+    """
+    差を数えるための, 桁の多い型の配列にする関数
+
+    Parameters
+    ----------
+    values: np.ndarray
+        配列
+
+    Returns
+    ----------
+    result: np.ndarray
+        float64 の配列 (複素数なら, 虚部が消えないように complex128)
+    """
+    result = values.astype(
+        np.complex128 if np.iscomplexobj(values) else np.float64
+    )
+
+    return result
+
+
 def same_range(frame: Any, row: int, item: np.ndarray, prefix: str) -> bool:
     """
     今読んだ配列が, 推論のときの配列と同じと見てよいかを返す関数
@@ -399,7 +426,7 @@ def same_range(frame: Any, row: int, item: np.ndarray, prefix: str) -> bool:
     row: int
         行の位置
     item: np.ndarray
-        今読んだ配列
+        今読んだ配列 (複素数なら, 表の列と同じ大きさの値で比べる)
     prefix: str
         列の名前の前に付く文字 (入力は空, 正解は target_)
 
@@ -409,9 +436,10 @@ def same_range(frame: Any, row: int, item: np.ndarray, prefix: str) -> bool:
         最小, 最大, 平均のどれかが違えば False. 記録の無い結果と, 数でない
         値のある件は, 比べられないので True
     """
+    values = np.abs(item) if np.iscomplexobj(item) else item
     now = {
-        "min": float(item.min()), "max": float(item.max()),
-        "mean": float(item.mean(dtype=np.float64)),
+        "min": float(values.min()), "max": float(values.max()),
+        "mean": float(values.mean(dtype=np.float64)),
     }
     # 平均が 0 に近い件でも, 丸めの違いを変化と取らないように, 値の大きさを
     # 基準にする
@@ -472,7 +500,10 @@ def item_truth(
             f"{RESTORE}"
         )
     try:
-        item = np.asarray(data.file_loader(given), dtype=np.float32)
+        read = np.asarray(data.file_loader(given))
+        item = read.astype(
+            np.complex64 if np.iscomplexobj(read) else np.float32
+        )
     except Exception as error:
         return None, (
             f"正解の配列 {given} を読めません。{happened(error)}{RESTORE}"
@@ -482,9 +513,18 @@ def item_truth(
             f"正解の配列 {given} の形が予測と違うので、並べられません "
             f"(推論した後にデータが変わった可能性があります)。{RESTORE}"
         )
+    if np.iscomplexobj(item) != np.iscomplexobj(prediction):
+        ours, theirs = (
+            "複素数" if np.iscomplexobj(array) else "実数"
+            for array in (prediction, item)
+        )
+        return None, uncompared or (
+            f"{OTHER_KIND.format(given=given, ours=ours, theirs=theirs)}"
+            f"{RESTORE}"
+        )
     # 推論のときの値の範囲と誤差に合わなければ, 別の正解を並べることになる
     recorded = recorded_value(frame, "rmse", row)
-    now = float(np.sqrt(np.mean((prediction.astype(np.float64) - item) ** 2)))
+    now = float(np.sqrt(np.mean(np.abs(wide(prediction) - item) ** 2)))
     if not same_range(frame, row, item, "target_") or (
         recorded is not None and not math.isclose(
             now, recorded, rel_tol=SAME_ERROR, abs_tol=1e-12
@@ -585,21 +625,53 @@ def largest_gap(
     ----------
     gap: Optional[dict[str, Any]]
         place (空間の軸の順の位置), target, prediction, diff (予測 -
-        正解). 差が全て 0 か, 数でない差しか無ければ None
+        正解). 複素数の配列では, target と prediction は大きさで,
+        target_phase と prediction_phase に位相 (ラジアン) が付き, diff は差の
+        大きさ (絶対値). 差が全て 0 か, 数でない差しか無ければ None
     """
-    diff = prediction[channel].astype(np.float64) - truth[channel]
+    diff = wide(prediction[channel]) - truth[channel]
     sizes: np.ndarray = np.where(np.isfinite(diff), np.abs(diff), 0.0)
     if sizes.size == 0 or not sizes.any():
         return None
     place = np.unravel_index(int(np.argmax(sizes)), sizes.shape)
-    gap = {
-        "place": [int(at) for at in place],
-        "target": float(truth[channel][place]),
-        "prediction": float(prediction[channel][place]),
-        "diff": float(diff[place]),
+    pair = {
+        "target": truth[channel][place],
+        "prediction": prediction[channel][place],
     }
+    gap: dict[str, Any] = {"place": [int(at) for at in place]}
+    if np.iscomplexobj(diff):
+        for name, value in pair.items():
+            gap[name] = float(np.abs(value))
+            gap[f"{name}_phase"] = float(np.angle(value))
+        gap["diff"] = float(sizes[place])
+    else:
+        gap.update({name: float(value) for name, value in pair.items()})
+        gap["diff"] = float(diff[place])
 
     return gap
+
+
+def source_channel(item: np.ndarray, channel: int) -> int:
+    """
+    見せるチャンネルの番号から, 元の配列のチャンネルの番号を返す関数
+
+    Parameters
+    ----------
+    item: np.ndarray
+        1 件の配列
+    channel: int
+        見せるチャンネルの番号 (array_view に渡すもの)
+
+    Returns
+    ----------
+    source: int
+        元の配列のチャンネルの番号. 実数の配列では channel と同じ. 複素数の
+        配列では, 大きさと位相が同じ番号になる
+    """
+    # 複素数は, 元の 1 つのチャンネルが大きさと位相の 2 つに分かれる
+    source = channel // len(PARTS) if np.iscomplexobj(item) else channel
+
+    return source
 
 
 def input_view(
@@ -667,7 +739,8 @@ def output_view(
     raw: np.ndarray
         書き出した予測 (元の軸の並び)
     channel: int
-        見せるチャンネルの番号
+        見せるチャンネルの番号 (複素数の予測では, 大きさと位相に分けた後の
+        番号)
     picked: list[int]
         空間が 3 次元以上のときの切り口
 
@@ -675,9 +748,10 @@ def output_view(
     ----------
     view: dict[str, Any]
         panels (target, prediction, diff. 正解を読めなければ prediction
-        だけで, 元の単位の値でない予測では diff が無い), 並べない配列がある
-        理由か, 並べた正解と差の断り note, 誤差 errors (channel_errors),
-        差が最も大きい所 gap (largest_gap). errors と gap は diff が無ければ空
+        だけで, 元の単位の値でない予測では diff が無い. 複素数の diff は差の
+        大きさで, チャンネルは分ける前のもの), 並べない配列がある理由か,
+        並べた正解と差の断り note, 誤差 errors (channel_errors), 差が最も
+        大きい所 gap (largest_gap). errors と gap は diff が無ければ空
 
     Raises
     ----------
@@ -698,11 +772,16 @@ def output_view(
     if truth is not None and why is not None:
         note = f"{UNSCALED_DIFF.format(why=why)}{note or ''}"
     elif truth is not None:
+        # 位相どうしを引くと, -π と π の境目をまたぐ所が大きな差に見える.
+        # 誤差の数と同じ, 複素数の差の大きさを見せる
+        diff = prediction - truth
+        source = source_channel(prediction, channel)
         panels["diff"] = array_view(
-            prediction - truth, channels, channel, picked
+            np.abs(diff) if np.iscomplexobj(diff) else diff, channels,
+            source, picked
         )
-        errors = channel_errors(prediction, truth, channel)
-        gap = largest_gap(prediction, truth, channel)
+        errors = channel_errors(prediction, truth, source)
+        gap = largest_gap(prediction, truth, source)
         if cell_text(frame, "learned", row):
             note = f"{LEARNED_NOTE}{note or ''}"
     view = {"panels": panels, "note": note, "errors": errors, "gap": gap}

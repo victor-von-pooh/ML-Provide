@@ -1,7 +1,14 @@
 import { afterEach, expect, test } from 'vitest'
 
 import names from '../test/names.json'
-import { arrayHeadings, arrayRowColumns, errorHeading, placeText, worstColumn } from './arrays'
+import {
+  arrayHeadings,
+  arrayRowColumns,
+  errorHeading,
+  gapText,
+  placeText,
+  worstColumn,
+} from './arrays'
 import { setNames } from './labels'
 
 afterEach(() => {
@@ -40,6 +47,30 @@ test('件の一覧の見出しに, 列のキーを残さない', () => {
   }
   expect(headings.min).toBe('入力の最小')
   expect(headings.target_min).toBe('正解の最小')
+})
+
+test('複素数の側の最小と最大は, 大きさの値であることを見出しに書く', () => {
+  const columns = [...COLUMNS, 'mean', 'target_mean']
+  const wave = arrayHeadings(columns, { input: 'complex64', target: null })
+  expect([wave.min, wave.mean, wave.target_min]).toEqual([
+    '入力の大きさの最小',
+    '入力の大きさの平均',
+    '正解の最小',
+  ])
+  const field = arrayHeadings(columns, { input: null, target: 'complex64' })
+  expect([field.min, field.target, field.target_mean]).toEqual([
+    '入力の最小',
+    '正解',
+    '正解の大きさの平均',
+  ])
+})
+
+test('差が最も大きい所は, 複素数なら大きさと位相で書く', () => {
+  const gap = { place: [0], target: 1.5, prediction: 1.5, diff: 2.25 }
+  expect(gapText({ ...gap, diff: 0 })).toBe('正解 1.5、予測 1.5、差 0')
+  expect(gapText({ ...gap, target_phase: 0, prediction_phase: -1.7 })).toBe(
+    '正解 大きさ 1.5・位相 0、予測 大きさ 1.5・位相 -1.7、差の大きさ 2.25',
+  )
 })
 
 test('件の一覧は誤差を値の範囲より先に並べる', () => {

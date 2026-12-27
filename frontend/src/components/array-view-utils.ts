@@ -7,8 +7,11 @@
  * react/only-export-components の警告を出さないため)
  */
 
-/** 色の使い方. values は値の大きさを 1 色の濃淡で, diff は 0 を中心にした 2 色で見せる */
-export type ArrayTone = 'values' | 'diff'
+/**
+ * 色の使い方. values は値の大きさを 1 色の濃淡で, diff は 0 を中心にした 2 色で, phase は
+ * -π と π が同じ色になる一周する並びで見せる
+ */
+export type ArrayTone = 'values' | 'diff' | 'phase'
 
 /** 配列の 1 つの値 (有限でない値は null) */
 export type ArrayCell = number | null
@@ -24,6 +27,9 @@ export type ArrayCell = number | null
  * - min, max: 見せているチャンネルの全体 (全ての切り口, 間引く前) の最小と最大. 切り口を動かしても
  *   色の範囲が変わらないようにするため. 有限の値が無ければ null
  * - reduced: 間引いたか
+ * - part: 複素数の配列だけにあり, 見せているのが大きさ (magnitude) か位相 (phase) か. channels は
+ *   元のチャンネルごとに大きさ, 位相の順で, shape は元の配列の形のまま. 位相は値がラジアンで,
+ *   min と max は常に -π と π
  */
 export interface ArrayViewData {
   form: 'array'
@@ -35,6 +41,7 @@ export interface ArrayViewData {
   min: number | null
   max: number | null
   reduced: boolean
+  part?: 'magnitude' | 'phase'
 }
 
 /** 画面へ送る値の, 1 辺の長さの上限 (これを超える辺は間引く) */
@@ -124,6 +131,11 @@ export function sharedRanges(
   })
 }
 
+/** 切り口の色の使い方 (位相は, 呼ぶ側の指定に関わらず一周する並び) */
+export function viewTone(data: ArrayViewData, tone: ArrayTone = 'values'): ArrayTone {
+  return data.part === 'phase' ? 'phase' : tone
+}
+
 /** 色の並び (値の小さい方から) */
 const RAMPS: Record<ArrayTone, Record<'light' | 'dark', string[]>> = {
   // 1 色 (青) の濃淡. ライトは大きいほど濃く, ダークは地に溶けるよう大きいほど明るくする
@@ -154,6 +166,40 @@ const RAMPS: Record<ArrayTone, Record<'light' | 'dark', string[]>> = {
       '#c23b3d',
       '#f2797a',
       '#fbc9c9',
+    ],
+  },
+  // -π から 0 は青, 0 から π は赤で, 両端は同じ無彩色. 色の差が一周のどこでも同じくらいになるように
+  // 並べる (0 から遠いほどライトは濃く, ダークは明るくするのは diff と同じ)
+  phase: {
+    light: [
+      '#262626',
+      '#1f4471',
+      '#1b61b2',
+      '#3283e3',
+      '#63a8fe',
+      '#a3cdff',
+      '#eeeeee',
+      '#feb3ad',
+      '#f37e77',
+      '#d4524e',
+      '#a53735',
+      '#6b2d2a',
+      '#262626',
+    ],
+    dark: [
+      '#eeeeee',
+      '#aad0ff',
+      '#70affd',
+      '#468de5',
+      '#326eb8',
+      '#31527c',
+      '#353535',
+      '#773e3a',
+      '#ad4945',
+      '#d8625c',
+      '#f48981',
+      '#fdb9b2',
+      '#eeeeee',
     ],
   },
 }
@@ -268,6 +314,20 @@ export function formatArrayValue(value: ArrayCell | undefined): string {
   const rounded = Number(value.toPrecision(4))
   if (size >= 1e5 || size < 1e-3) return rounded.toExponential().replace('e+', 'e')
   return String(rounded)
+}
+
+/** 色の範囲の端の文字 (位相は π で書く) */
+export function rangeLabels(range: ValueRange, tone: ArrayTone): { min: string; max: string } {
+  if (tone === 'phase') return { min: '-π', max: 'π' }
+  return { min: formatArrayValue(range.min), max: formatArrayValue(range.max) }
+}
+
+/**
+ * 隣り合う 2 つの位相が, -π と π の境目をまたぐか (差が半周より大きい). 向きは近いのに値だけが
+ * 跳ぶ所なので, 線ではつながない
+ */
+export function crossesTurn(before: number, after: number): boolean {
+  return Math.abs(after - before) > Math.PI
 }
 
 /** 形の名前 (チャンネル, 空間の軸...). 空間が 1 次元は長さ, 2 次元は縦と横, 3 次元以上は先頭に「軸」を足す */

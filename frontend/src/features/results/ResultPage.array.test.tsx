@@ -171,6 +171,46 @@ async function sample(
   }
 }
 
+/** 複素数の配列を大きさと位相に分けた切り口 (channels は分ける前の名前) */
+function waveView(channels: string[], channel: number): ArrayViewData {
+  const names = channels.flatMap((name) => [`${name} の大きさ`, `${name} の位相`])
+  const phase = channel % 2 === 1
+  return {
+    ...(phase ? view(names, -Math.PI, Math.PI) : view(names, 1, 3)),
+    shape: [channels.length, 2, 2],
+    part: phase ? 'phase' : 'magnitude',
+  }
+}
+
+/** 1 件の複素数の配列の見本 (入力は result.input_dtype が無ければ実数) */
+async function waveSample(...args: Parameters<typeof sample>): Promise<ResultArrays> {
+  const [, row, { side, channel }] = args
+  const name = `x[${row}]`
+  if (side === 'input') {
+    const input = result.input_dtype
+      ? waveView(['x0', 'x1'], channel)
+      : view(['x0', 'x1'], 280, 320)
+    return { row, name, panels: { input }, note: null }
+  }
+  const shown = waveView(['y0', 'y1'], channel)
+  const own = Math.floor(channel / 2)
+  return {
+    row,
+    name,
+    panels: { target: shown, prediction: shown, diff: view(['y0', 'y1'], 0, 2) },
+    note: null,
+    errors: { rmse: errors[`rmse:y${own}`]?.[row] ?? null, mae: null, relative_l2: null },
+    gap: {
+      place: [1, 0],
+      target: 3,
+      prediction: 3,
+      diff: 4 + own,
+      target_phase: 0.5,
+      prediction_phase: -2,
+    },
+  }
+}
+
 const resultArrays = vi.fn(sample)
 
 vi.mock('../../api/client', async () =>
@@ -311,6 +351,103 @@ describe('数値の配列の結果の画面', () => {
       1,
       expect.objectContaining({ side: 'input', channel: 1 }),
     )
+  })
+
+  it('複素数の配列は大きさと位相を切り替えて見せ、差には両方のずれを出す', async () => {
+    result = {
+      ...base,
+      input_dtype: 'complex64',
+      output_array: { ...base.output_array!, dtype: 'complex64' },
+    }
+    resultArrays.mockImplementation(waveSample)
+    renderPage()
+    const panel = (name: string) => within(screen.getByRole('figure', { name }))
+    const pressed = (name: string) =>
+      panel(name)
+        .getAllByRole('button')
+        .filter((button) => button.getAttribute('aria-pressed') === 'true')
+        .map((button) => button.textContent)
+    const DIFF = '差の大きさ (|予測 − 正解|)'
+    expect(
+      await screen.findByText(
+        '差が最も大きい所 (y0): 縦 1、横 0 (正解 大きさ 3・位相 0.5、予測 大きさ 3・位相 -2、差の大きさ 4)',
+      ),
+    ).toBeInTheDocument()
+    expect(figures()).toEqual(['入力', '正解', '予測', DIFF])
+    // 差は 0 から上だけなので, 0 を中心にした 2 色にしない
+    expect(panel(DIFF).getByText('値の範囲 0 から 2')).toBeInTheDocument()
+    expect(panel('正解').getByText('値の範囲 1 から 3')).toBeInTheDocument()
+
+    // 位相に替えても, 差と誤差と外れの順は同じチャンネルのまま
+    fireEvent.click(panel('正解').getByRole('button', { name: 'y0 の位相' }))
+    await waitFor(() => expect(pressed('予測')).toEqual(['y0 の位相']))
+    expect(await screen.findAllByText('位相 (ラジアン)。-π と π は同じ向きです。')).toHaveLength(3)
+    expect(pressed('入力')).toEqual(['x0 の位相'])
+    expect(pressed(DIFF)).toEqual(['y0'])
+    expect(await screen.findByText(/^この件の誤差 \(y0\):/)).toHaveTextContent('RMSE 7')
+    expect(
+      screen.getByRole('group', { name: '外れの大きい件 (y0 の RMSE の大きい順)' }),
+    ).toBeInTheDocument()
+
+    // 差のチャンネルを替えると, 位相のまま他の図も同じチャンネルになる
+    fireEvent.click(panel(DIFF).getByRole('button', { name: 'y1' }))
+    await waitFor(() => expect(pressed('正解')).toEqual(['y1 の位相']))
+    expect(pressed('入力')).toEqual(['x1 の位相'])
+    expect(pressed(DIFF)).toEqual(['y1'])
+    expect(await screen.findByText(/^差が最も大きい所 \(y1\):/)).toHaveTextContent('差の大きさ 5')
+    expect(
+      await screen.findByRole('group', { name: '外れの大きい件 (y1 の RMSE の大きい順)' }),
+    ).toBeInTheDocument()
+
+    // 件の一覧の値の範囲は, 大きさの値と分かる見出しにする
+    expect(screen.getByRole('columnheader', { name: /正解の大きさの最小/ })).toBeInTheDocument()
+    expect(screen.getByRole('columnheader', { name: /入力の大きさの最小/ })).toBeInTheDocument()
+  })
+
+  it('実数の入力から複素数を予測した結果では、入力は元のチャンネルだけを合わせる', async () => {
+    result = { ...base, output_array: { ...base.output_array!, dtype: 'complex64' } }
+    resultArrays.mockImplementation(waveSample)
+    renderPage()
+    const truth = await screen.findByRole('figure', { name: '正解' })
+    fireEvent.click(within(truth).getByRole('button', { name: 'y1 の位相' }))
+    const input = screen.getByRole('figure', { name: '入力' })
+    await waitFor(() =>
+      expect(within(input).getByRole('button', { name: 'x1' })).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      ),
+    )
+    // 実数の入力に無いチャンネル (3) は取りに行かない
+    expect(resultArrays).not.toHaveBeenCalledWith(
+      'r1',
+      1,
+      expect.objectContaining({ side: 'input', channel: 3 }),
+    )
+  })
+
+  it('大きさから位相に替えても、送った先の外れの大きい件を並べたままにする', async () => {
+    errors = { 'rmse:y0': Array.from({ length: 12 }, (_, index) => index) }
+    result = {
+      ...base,
+      output_array: { ...base.output_array!, dtype: 'complex64' },
+      summary: { rows: 12, predicted: 12, skipped: 0 },
+      truth_metric: { rows: 12, value: 3.9, reason: null },
+    }
+    resultArrays.mockImplementation(waveSample)
+    renderPage()
+    const worst = await screen.findByRole('group', { name: /^外れの大きい件/ })
+    fireEvent.click(within(worst).getByRole('button', { name: '次の 5 件' }))
+    expect(await within(worst).findByRole('button', { name: '#6 6' })).toBeInTheDocument()
+    const truth = screen.getByRole('figure', { name: '正解' })
+    fireEvent.click(within(truth).getByRole('button', { name: 'y0 の位相' }))
+    await waitFor(() =>
+      expect(within(truth).getByRole('button', { name: 'y0 の位相' })).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      ),
+    )
+    expect(within(worst).getByRole('button', { name: '#6 6' })).toBeInTheDocument()
+    expect(within(worst).queryByRole('button', { name: '#11 11' })).toBeNull()
   })
 
   it('3 次元の配列では、差が最も大きい所の切り口へ移れる', async () => {
