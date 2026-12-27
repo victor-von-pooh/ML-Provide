@@ -164,6 +164,9 @@ uv run python ../frontend/e2e/make_policy.py "$WORK/policy-project"
 # 拡散のモデルの雑音の予測器の定義と, 少しだけ学習した実験 (雑音だけの推論パッケージの元)
 uv run python ../frontend/e2e/make_noise.py "$WORK/noise"
 
+# ノイズから画像を作る小さなモデルの定義と 2 つの重み (2 つのモデルを見比べる画面のため)
+uv run python ../frontend/e2e/make_images.py "$WORK/images"
+
 # 骨組みのプロジェクトの実験の中に, 表の生成の骨組みの学習のように, 表を作る拡散のモデルの
 # 重み, 列の符号化と, 表の出力の雑音だけの推論パッケージ (バージョン 7. ML-Inference の make_bundle) を作る
 uv run python ../frontend/e2e/make_table.py "$WORK/project"

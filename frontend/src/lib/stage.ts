@@ -37,3 +37,17 @@ export const StageContext = createContext<StageValue>({
 export function useStage(): StageValue {
   return useContext(StageContext)
 }
+
+/**
+ * キーの押された所が部品の外 (ML-Studio の上部のバーなど) かを返す
+ *
+ * 部品の範囲はルートの部品が付ける `data-stage-root` の中. どこにも focus が無い (body) ときは
+ * 部品の中として扱う
+ *
+ * @param target - キーの event の target
+ */
+export function outsideStage(target: EventTarget | null): boolean {
+  if (!(target instanceof Element)) return false
+  if (target === document.body || target === document.documentElement) return false
+  return target.closest('[data-stage-root]') === null
+}

@@ -2262,3 +2262,56 @@ export interface FileReading {
   /** 要る列が分かったか (偽なら, 列がそろうかは推論のときまで分からない) */
   columns_known: boolean
 }
+
+/** 見比べの, 左右のどちらか */
+export type Side = 'left' | 'right'
+
+/** 1 組への答え (same は同じくらい) */
+export type SideChoice = Side | 'same'
+
+/** 見比べるモデル. bundle は推論パッケージの id (消した後も記録に残る) */
+export interface SideBySideModel {
+  bundle: string
+  name: string
+  added_at: string | null
+}
+
+/** 数え終えた見比べの結果 */
+export interface SideBySideResult {
+  /** モデルごとの選ばれた組の数と, 測った結果の番号 (models と同じ順) */
+  models: { bundle: string; wins: number; measurement: string }[]
+  /** 同じくらいと答えた組の数 */
+  same: number
+  /** 良いと言えるモデルの推論パッケージの id (分からなければ null) */
+  chosen: string | null
+  /** 選ばれた割合の差 (1 つ目 - 2 つ目) と 90 % の信頼区間 */
+  gap: { value: number; low: number | null; high: number | null }
+  /** 答えの限界の文 */
+  limits: string[]
+  /** 分からなかったので, 組を足せるか */
+  can_add: boolean
+}
+
+/** 2 つのモデルが作ったものを人が見比べる記録 (`/api/side-by-side`) */
+export interface SideBySide {
+  id: string
+  /** 出力の種類 (見せる部品を選ぶ) */
+  kind: string
+  created_at: string
+  /** 見比べる 2 つ (並びは左右と関係ない) */
+  models: SideBySideModel[]
+  /** 出力を作っている, 作れずに止まった, 答えられる, 数え終えた */
+  state: 'making' | 'stopped' | 'answering' | 'counted'
+  /** 出力を作り終えた組の数 */
+  made: number
+  /** 数え終えて, 答えを変えられなくなった組の数 (先頭から) */
+  counted: number
+  /** 出力の作り方の限界の文 (答えている間も見せる) */
+  notes: string[]
+  /** 作れなかった理由. 数え終えた後なら, 足す組を作れなかった理由 */
+  error: string | null
+  /** 組ごとの答えと, 左に置いたモデルの推論パッケージの id (見終わるまで null) */
+  pairs: { choice: SideChoice | null; left: string | null }[]
+  /** 数え終えるまで null */
+  result: SideBySideResult | null
+}

@@ -41,6 +41,9 @@ import type {
   Rows,
   Rules,
   ShapeOptions,
+  Side,
+  SideBySide,
+  SideChoice,
   StageProgress,
   TestSplit,
   TreatedRows,
@@ -287,6 +290,26 @@ export function createApi(base: string, problemBase?: string) {
     groupPhotoUrl: (id: string, path: string) =>
       `${base}/results/${id}/group-photo?${new URLSearchParams({ path }).toString()}`,
     deleteResult: (id: string) => request<void>(`${base}/results/${id}`, { method: 'DELETE' }),
+    /** 2 つの推論パッケージの見比べを始めるか, 前の続きを開く (出力は裏で作るので, すぐ返る) */
+    startSideBySide: (bundles: [string, string]) =>
+      request<SideBySide>(`${base}/side-by-side`, json('POST', { bundles })),
+    /** 推論パッケージを見比べた記録 (新しい順) */
+    sideBySides: (bundle: string) =>
+      request<SideBySide[]>(`${base}/side-by-side?bundle=${encodeURIComponent(bundle)}`),
+    sideBySide: (id: string) => request<SideBySide>(`${base}/side-by-side/${id}`),
+    /** 組の左か右の出力のファイルの場所 (始め直すと中身が変わるので, 始めた時刻を付ける) */
+    sideUrl: (view: SideBySide, number: number, side: Side) =>
+      `${base}/side-by-side/${view.id}/pairs/${number}/${side}?${new URLSearchParams({ at: view.created_at }).toString()}`,
+    answerSide: (id: string, number: number, choice: SideChoice) =>
+      request<SideBySide>(`${base}/side-by-side/${id}/pairs/${number}`, json('PUT', { choice })),
+    /** 全ての組に答えた見比べを数える */
+    countSideBySide: (id: string) =>
+      request<SideBySide>(`${base}/side-by-side/${id}/count`, json('POST', {})),
+    /** 分からなかった見比べに, 1 度だけ組を足す */
+    addSidePairs: (id: string) =>
+      request<SideBySide>(`${base}/side-by-side/${id}/more`, json('POST', {})),
+    deleteSideBySide: (id: string) =>
+      request<void>(`${base}/side-by-side/${id}`, { method: 'DELETE' }),
     policies: () => request<Policy[]>(`${base}/policies`),
     policy: (id: string) => request<Policy>(`${base}/policies/${id}`),
     registerPolicy: (path: string, name?: string) =>

@@ -388,6 +388,9 @@ def comparison_view(
             None if other is None or other[0] is None else other[0][1],
             effect
         ))
+        # 測り方そのものに限界があれば, 測った結果に書いてある (見比べた人の数など)
+        if answer is not None:
+            answer["limits"] += result[1]["subject"].get("limits") or []
     gap, gap_reason = (None, None) if other is None else told(
         lambda: gap_between(
             result[1], None if other[0] is None else other[0][1]
