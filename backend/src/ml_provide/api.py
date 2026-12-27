@@ -73,6 +73,7 @@ from ml_provide.class_words import (
     answered,
     class_words,
     mixed_words,
+    rebuilt_truth,
     refused_truth,
     rewrites_classes,
     same_words,
@@ -3379,8 +3380,9 @@ def refused_result(
     """
     保存した結果を数え直す前に, 予測と正解の列が同じ書き方かを確かめる関数
 
-    クラスの番号で保存した結果に元の値の列があると, 1 件も合わない. 数え直し
-    ても同じ誤りになるので, 比べない結果にする
+    クラスの番号で保存した結果に元の値の列があると, 1 件も合わない. 元の値に
+    戻せない量の予測も, 元の値の列とは単位が違う. 数え直しても同じ誤りになる
+    ので, 比べない結果にする
 
     Parameters
     ----------
@@ -3397,10 +3399,12 @@ def refused_result(
         比べられればそのまま. 比べられなければ without_truth の値
     """
     target = meta.get("check_target")
-    if not target or not (meta.get("check") or meta.get("ahead_tally")) or (
-        not rewrites_classes(bundle)
-    ):
+    if not target or not (meta.get("check") or meta.get("ahead_tally")):
         return meta
+    if not rewrites_classes(bundle):
+        # (書き出した分割の正解は, 予測と同じ単位)
+        refused = None if meta.get("split") else rebuilt_truth(bundle)
+        return meta if refused is None else without_truth(meta, refused)
     frame = read_frame(place, meta)
     if target not in frame.columns:
         return meta
@@ -3478,7 +3482,7 @@ def kept_bundle(
     store: Store, meta: dict[str, Any]
 ) -> Optional[ml_inference.Bundle]:
     """
-    分類の結果の推論パッケージを, 登録に残っていれば読む関数
+    分類か量の結果の推論パッケージを, 登録に残っていれば読む関数
 
     Parameters
     ----------
@@ -3490,11 +3494,14 @@ def kept_bundle(
     Returns
     ----------
     bundle: Optional[ml_inference.Bundle]
-        結果と同じ名前で答える推論パッケージ (分類でない結果と, 消したか
-        読めない推論パッケージは None. 結論は保存した予測だけで出し直せる)
+        結果と同じ名前で答える推論パッケージ (分類でも量でもない結果と,
+        消したか読めない推論パッケージは None. 結論は保存した予測だけで出し
+        直せる)
     """
     entry = store.find(str(meta.get("bundle_id")))
-    if entry is None or meta.get("task") != "classification":
+    if entry is None or meta.get("task") not in (
+        "classification", "regression", "forecasting"
+    ):
         return None
     try:
         bundle = same_words(read_bundle(str(entry["path"])), meta)
