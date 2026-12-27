@@ -27,7 +27,7 @@ import {
 import { stepsText } from '../../lib/outputs'
 import { chosenProblem } from '../../lib/bundleScope'
 import { formatTime } from '../../lib/format'
-import { entryName, formName, originName, roleName, targetKindName } from '../../lib/labels'
+import { entryName, originName, roleName, targetKindName } from '../../lib/labels'
 import { problemIds } from '../../lib/problems'
 import { readDraft, useDraftWriter } from '../../lib/draft'
 import { STAGE_NAMES, useStage } from '../../lib/stage'
@@ -321,7 +321,7 @@ function CreateBundleForm({
       : null
   // 正解が数値の配列のデータセットは, 出力の形を数値の配列にし, 予測の値の単位を選ぶ
   const arrayTarget = (!noData && described.data?.array_target) || null
-  const arrayForm = arrayTarget !== null && (!form || form === ARRAY_FORM)
+  const arrayForm = arrayTarget !== null && !form
   // 説明で止めたデータセット (読めない, 推論パッケージを作れないバージョン) は作れない
   const describeFailed = !noData && !!described.error && datasetPath === dataset.trim()
   // 説明を読んでいる間と, 欄が読んだ場所と違う間 (打ってから待つ間) は作れない
@@ -534,11 +534,6 @@ function CreateBundleForm({
         problems.push('目的の値の平均と標準偏差は両方を書いてください')
       if (!noData && !trainScale && scale.trim() && !(Number(scale) > 0))
         problems.push('幅は正の数にしてください')
-      // 説明を読み終えてから伝える (データセットを選ぶ前に選んだだけでは, まだ分からないため)
-      if (form === ARRAY_FORM && described.data && !describing)
-        problems.push(
-          `「${sectionOutput}」: ${formName(ARRAY_FORM)}は、正解が数値の配列のデータセットだけで選べます`,
-        )
     }
   }
   // 欄の中身の目印 (送った後に欄を変えたら, 前のエラーを消す)

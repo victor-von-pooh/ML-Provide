@@ -9,9 +9,10 @@ export const ARRAY_FORMS = ['mask', 'point_cloud', 'vector', 'image']
  * 効果の見積もりと価格の最適化の実験から作る推論パッケージだけの形. 時間の区間 (segments) はクラスと
  * モデルの出力の 1 刻みの秒が要り, 学習のスクリプトが作る推論パッケージを登録して使う. 音声 (audio) は
  * 学習の正解を入力にそろえた正解の音声にする学習のスクリプト (雑音の除去の部品) が作る推論パッケージを
- * 登録して使う
+ * 登録して使う. 数値の配列 (array) は, 正解が数値の配列のデータセットだけで使える. そのデータセットでは
+ * 既定の選択肢になるので, 他の課題の一覧には並べない
  */
-export const TRAINED_ONLY_FORMS = ['table', 'effect', 'segments', 'audio']
+export const UNLISTED_FORMS = ['table', 'effect', 'segments', 'audio', 'array']
 
 /**
  * 数値の配列の予測の値の単位の決め方 (学習の記録にある値で戻す, 学習用の分割から求めて戻す, 書いた値で
@@ -213,7 +214,7 @@ function isNumberText(text: string): boolean {
 
 /**
  * 学習の記録から分かる正解の標準化ごとの, 予測の値の単位の選び方. initial は初めに選んでおくもの.
- * - 標準化したと分かれば, その値で戻す
+ * - 標準化したと分かれば, その値で戻す. 値を書く欄は出さない (書き間違えた値には, 注意を出せないため)
  * - していないと分かれば, 戻す選び方を出さない (戻すと, 元の単位と違う値になる)
  * - 学習のコードが戻す値を渡していなければ, 戻さない. 戻さない推論パッケージと結果には注意が出るが,
  *   間違えて戻した値には出せないため
@@ -223,7 +224,7 @@ const UNIT_CHOICES: Record<
   LearnedScale['state'],
   { choices: ArrayUnit[]; initial: ArrayUnit | null }
 > = {
-  scaled: { choices: ['record', 'given', 'none'], initial: 'record' },
+  scaled: { choices: ['record', 'none'], initial: 'record' },
   plain: { choices: ['none'], initial: 'none' },
   unstated: { choices: ['none', 'train', 'given'], initial: 'none' },
   unknown: { choices: ['train', 'given', 'none'], initial: null },

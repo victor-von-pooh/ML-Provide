@@ -108,9 +108,11 @@ describe('planArrayUnit', () => {
   it('標準化して学習したと分かれば、記録の値で戻すのを初めにする', () => {
     expect(planArrayUnit(scaled, channels, null)).toEqual({
       state: 'scaled',
-      choices: ['record', 'given', 'none'],
+      choices: ['record', 'none'],
       unit: 'record',
     })
+    // 書いた値で戻すのは, 記録から分からないときだけ (前に選んでいても使わない)
+    expect(planArrayUnit(scaled, channels, 'given').unit).toBe('record')
     expect(planArrayUnit(scaled, channels, 'none').unit).toBe('none')
   })
 

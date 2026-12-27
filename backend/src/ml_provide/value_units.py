@@ -43,8 +43,8 @@ UNKNOWN = "unknown"
 # 元の単位の値と言えないときの, 画面に必ず出す注意 (text) と直し方 (next).
 # 直し方が指す欄は, 推論パッケージを作る画面にある
 REMAKE = (
-    "推論パッケージを作り直し、「予測の値の単位」で、元の単位に戻す方を選んで"
-    "ください。"
+    "「推論パッケージを足す」の「学習の結果から作る」で推論パッケージを作り"
+    "直し、「予測の値の単位」で、元の単位に戻す方を選んでください。"
 )
 UNIT_NOTES = {
     STANDARDIZED: {
@@ -59,6 +59,13 @@ UNIT_NOTES = {
         "next": f"標準化して学習した場合は、{REMAKE}",
     },
 }
+
+# 標準化せずに学習したモデルに, 元の単位に戻す値を付けて作るのを断る理由と,
+# 直し方
+NEEDLESS_SCALE = (
+    "学習の記録によると、正解を標準化せずに学習したモデルです。元の単位に戻す"
+    "と違う値になるので、戻す値 (target_scale) を付けずに作ってください。"
+)
 
 
 def is_array(info: Any) -> bool:
@@ -126,6 +133,29 @@ def channel_values(values: Any) -> Optional[list[float]]:
     return [float(value) for value in values]
 
 
+def changes_nothing(center: list[float], scale: list[float]) -> bool:
+    """
+    元の単位に戻す計算をしても, 値が変わらないかを返す関数
+
+    Parameters
+    ----------
+    center: list[float]
+        チャンネルの順の, 引いた値
+    scale: list[float]
+        チャンネルの順の, 割った値
+
+    Returns
+    ----------
+    result: bool
+        全てのチャンネルが平均 0 と標準偏差 1 なら True
+    """
+    result = all(value == 0 for value in center) and (
+        all(value == 1 for value in scale)
+    )
+
+    return result
+
+
 def learned_scale(places: list[Path]) -> dict[str, Any]:
     """
     数値の配列の正解を, 学習のコードがどう標準化したかを返す関数
@@ -170,12 +200,48 @@ def learned_scale(places: list[Path]) -> dict[str, Any]:
     )
     if center is None or scale is None or len(center) != len(scale):
         return learned
-    if all(value == 0 for value in center) and (
-        all(value == 1 for value in scale)
-    ):
+    if changes_nothing(center, scale):
         return {**learned, "state": PLAIN}
 
     return {"state": SCALED, "center": center, "scale": scale}
+
+
+def needless_scale(form: Optional[str], scale: Any, weights: str) -> bool:
+    """
+    標準化せずに学習したモデルに, 元の単位に戻す値を付けて推論パッケージを
+    作ろうとしているかを返す関数
+
+    作る画面は戻す選び方を出さないが, API を直に呼ぶと付けられる. 戻した値は
+    元の単位と違うのに, 作った後では見分けられないので, 作る前に断る
+
+    Parameters
+    ----------
+    form: Optional[str]
+        作る推論パッケージの出力の形
+    scale: Any
+        渡された target_scale (train, center と scale, None)
+    weights: str
+        選んだ実験のフォルダか重みのファイル
+
+    Returns
+    ----------
+    result: bool
+        数値の配列で, 標準化せずに学習したと分かっているのに, 値が変わる
+        target_scale を渡していれば True
+    """
+    if form != ARRAY_FORM or scale is None:
+        return False
+    if learned_scale([Path(weights)])["state"] != PLAIN:
+        return False
+    given = [
+        channel_values(scale.get(key)) if isinstance(scale, dict) else None
+        for key in ("center", "scale")
+    ]
+    result = given[0] is None or given[1] is None or not changes_nothing(
+        given[0], given[1]
+    )
+
+    return result
 
 
 def value_unit(info: Any, places: list[Path]) -> Optional[str]:
@@ -223,6 +289,33 @@ def bundle_unit(entry: dict[str, Any]) -> Optional[str]:
     """
     info = read_yaml(Path(str(entry["path"])) / BUNDLE_FILE)
     unit = value_unit(info, traced_places(entry, {}))
+
+    return unit
+
+
+def inferred_unit(
+    info: Any, store: Store, result: dict[str, Any], bundle_id: str
+) -> Optional[str]:
+    """
+    推論したばかりの結果の, 予測の値の単位を返す関数
+
+    Parameters
+    ----------
+    info: Any
+        推論パッケージの inference.yaml の中身
+    store: Store
+        登録の保存場所
+    result: dict[str, Any]
+        推論の結果 (bundle に推論パッケージの場所を持つ)
+    bundle_id: str
+        推論パッケージの識別子
+
+    Returns
+    ----------
+    unit: Optional[str]
+        value_unit の値
+    """
+    unit = value_unit(info, traced_places(store.find(bundle_id), result))
 
     return unit
 

@@ -9,7 +9,7 @@ import {
   NOISE_SOURCES,
   PREPEND_SOURCES,
   SOURCE_LABELS,
-  TRAINED_ONLY_FORMS,
+  UNLISTED_FORMS,
   type ArrayUnit,
   type ArrayUnitPlan,
   type InputRow,
@@ -164,17 +164,13 @@ export function OutputFields({
   fields: OutputForm
   onFields: (fields: OutputForm) => void
   noData: boolean
-  /** 正解が数値の配列のデータセットか (タスクからは決まらない) */
+  /** 正解が数値の配列のデータセットか (出力の形の既定が, タスクから決まるものでなく数値の配列になる) */
   arrayTarget: boolean
 }) {
   // 雑音だけの推論パッケージは配列の出力の形だけ (省くとタスクから決められない). 表は学習から作るパッケージだけ
   // 選択肢の値は名前と別に持つ (名前の表を読めなくても, キーのまま選べるように)
   const forms = FORM_KEYS.filter(
-    (value) =>
-      !TRAINED_ONLY_FORMS.includes(value) &&
-      (!noData || ARRAY_FORMS.includes(value)) &&
-      // 既定の選択肢と同じ名前を 2 つ並べない (選んだ後に既定になったときは, 選んだ値として残す)
-      !(arrayTarget && value === ARRAY_FORM && form !== ARRAY_FORM),
+    (value) => !UNLISTED_FORMS.includes(value) && (!noData || ARRAY_FORMS.includes(value)),
   )
   return (
     <div className="grid gap-3 md:grid-cols-2">
@@ -339,7 +335,13 @@ export function ArrayUnitFields({
       label: '学習のコードで使った値を書いて、元の単位に戻す',
       note: '正解から引いた値と、その後に割った値を書きます。',
     },
-    none: { label: '戻さない', note: '標準化せずに学習したモデルで選びます。' },
+    none: {
+      label: '戻さない',
+      note:
+        plan?.state === 'scaled'
+          ? '標準化されたままの値で使うときだけ選びます。'
+          : '標準化せずに学習したモデルで選びます。',
+    },
   }
   const rawNote = plan?.unit === 'none' ? RAW_NOTES[plan.state] : undefined
   return (

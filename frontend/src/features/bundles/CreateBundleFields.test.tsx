@@ -103,33 +103,33 @@ describe('OutputFields', () => {
       'ranking',
       'cluster',
       'position',
-      'array',
     ])
   })
 
-  it('正解が数値の配列のデータセットでは、数値の配列を既定にし、同じ名前を 2 つ並べない', () => {
-    const view = (form: string) => (
+  it('正解が数値の配列のデータセットだけ、数値の配列を既定にし、他のデータセットの選択肢には出さない', () => {
+    const view = (arrayTarget: boolean) => (
       <OutputFields
         role=""
         onRole={() => {}}
-        form={form}
+        form=""
         onForm={() => {}}
         fields={EMPTY_OUTPUT}
         onFields={() => {}}
         noData={false}
-        arrayTarget
+        arrayTarget={arrayTarget}
       />
     )
-    const { rerender } = render(view(''))
     const label = '出力の形 (正解の無いデータセットでは選ぶ)'
-    expect((screen.getByLabelText(label) as HTMLSelectElement).options[0]?.textContent).toBe(
-      '数値の配列 (既定)',
-    )
-    expect(options(label)).not.toContain('数値の配列')
-    // 他のデータセットで選んだ値は, 選んだまま残す
-    rerender(view('array'))
-    expect(options(label)).toContain('数値の配列')
-    expect(screen.getByLabelText(label)).toHaveValue('array')
+    const names = () =>
+      Array.from((screen.getByLabelText(label) as HTMLSelectElement).options).map(
+        (option) => option.textContent,
+      )
+    const { rerender } = render(view(true))
+    expect(names()[0]).toBe('数値の配列 (既定)')
+    const others = names().slice(1)
+    rerender(view(false))
+    expect(names()).toEqual(['タスクから決める', ...others])
+    expect(others).not.toContain('数値の配列')
   })
 })
 
@@ -171,7 +171,11 @@ describe('ArrayUnitFields', () => {
     expect(radio).toHaveAccessibleDescription(
       '学習のコードが正解から引いた値と、割った値を使います (y0 は 300 と 18.14、y1 は 0 と 0.00927)。',
     )
-    // 標準化したと分かっているのに戻さないなら, 注意を出す
+    // 標準化したと分かっていれば, 値を書く選び方は出さない. 戻さないなら, 注意を出す
+    expect(screen.getAllByRole('radio')).toHaveLength(2)
+    expect(screen.getByRole('radio', { name: '戻さない' })).toHaveAccessibleDescription(
+      '標準化されたままの値で使うときだけ選びます。',
+    )
     rerender(fields({ state: 'scaled', center: [300], scale: [18.137] }, ['y'], 'none'))
     expect(screen.getByText(/^標準化されたままの値が出ます/)).toBeInTheDocument()
   })

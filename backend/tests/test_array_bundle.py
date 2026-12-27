@@ -17,7 +17,12 @@ from fastapi.testclient import TestClient
 from ml_eda import export_dataset, load_data
 
 from ml_provide.app import create_app
-from ml_provide.value_units import UNIT_NOTES
+from ml_provide.briefs import unscaled_brief
+from ml_provide.value_units import (
+    NEEDLESS_SCALE,
+    UNIT_NOTES,
+    with_value_unit,
+)
 
 # テストで使うトークン
 TOKEN = "test-token"
@@ -341,6 +346,10 @@ def test_scale_is_restored_by_channel(
             np.full((HEIGHT, WIDTH), shift), rel=0.02, abs=abs(shift) * 0.02
         )
     assert any("RMSE は" in point for point in result["brief"]["points"])
+    # 結論には, 単位の違いに気付ける値の範囲を, チャンネルごとに残す
+    assert any(
+        "予測の値の範囲は、y0 が" in text for text in result["sentences"]
+    )
 
 
 def test_written_scale_is_used_in_channel_order(
@@ -400,7 +409,9 @@ def test_unscaled_prediction_is_warned(
     assert bundle["value_unit"] == "standardized"
     assert bundle["unit_note"] == UNIT_NOTES["standardized"]
     assert "標準化されたままの値" in bundle["unit_note"]["text"]
-    assert "「予測の値の単位」" in bundle["unit_note"]["next"]
+    # 直し方は, 押すボタンと選ぶ欄の名前まで書く
+    for name in ("推論パッケージを足す", "学習の結果から作る", "予測の値の単位"):
+        assert f"「{name}」" in bundle["unit_note"]["next"]
 
     values = fields(4, 1)
     np.savez(tmp_path / "test.npz", x=values, y=values)
@@ -494,6 +505,79 @@ def test_plain_training_needs_no_note(
     # 学習のときの評価の判定をそのまま使い, 正解と比べた数も出す
     assert result["brief"]["level"] == "good"
     assert any("RMSE は" in point for point in result["brief"]["points"])
+
+
+def test_plain_training_is_not_restored(
+    tmp_path: Path, client: TestClient
+) -> None:
+    """
+    標準化せずに学習したと分かっている実験から, 戻す値を付けて作ろうとすると,
+    理由と直し方を伝えて断り, 何も残さないことを確かめる関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        pytest が用意する一時ディレクトリ
+    client: TestClient
+        クライアント
+
+    Returns
+    ----------
+    None
+    """
+    parts = write_parts(tmp_path / "parts")
+    plain = {"center": [0.0, 0.0], "scale": [1.0, 1.0]}
+    run = write_run(tmp_path, parts, plain)
+    body = {**parts, "weights": str(run), "name": "m", "form": "array"}
+    for scale in ("train", {"center": CENTERS.tolist(),
+                            "scale": SCALES.tolist()}):
+        response = client.post(
+            "/api/bundles/create", json={**body, "target_scale": scale}
+        )
+        assert response.status_code == 400
+        assert response.json()["detail"] == NEEDLESS_SCALE
+    assert client.get("/api/bundles").json() == []
+    assert not list((tmp_path / "home").glob("bundles/*"))
+
+    # 値の変わらない 0 と 1 は, 学習のコードと同じ書き方なので断らない
+    bundle = create(client, {**parts, "weights": str(run)}, plain)
+    assert bundle["value_unit"] == "original"
+
+
+def test_other_outputs_are_left_alone(
+    tmp_path: Path, client: TestClient
+) -> None:
+    """
+    数値の配列でない推論パッケージと結果には, 値の単位も注意も付かず, 要約も
+    元のままなことを確かめる関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        pytest が用意する一時ディレクトリ
+    client: TestClient
+        クライアント
+
+    Returns
+    ----------
+    None
+    """
+    added = client.post("/api/samples").json()
+    assert {"class", "value"} <= {
+        bundle["description"]["output"]["form"] for bundle in added
+    }
+    for bundle in added:
+        assert (bundle["value_unit"], bundle["unit_note"]) == (None, None)
+        result = infer(client, bundle, Path(bundle["sample_input"]))
+        assert (result["value_unit"], result["unit_note"]) == (None, None)
+
+    # 値の単位を持たない中身は, 同じものをそのまま返す
+    brief = {"level": "good", "points": ["a"], "next": "b"}
+    assert unscaled_brief(brief, {}) is brief
+    assert unscaled_brief(brief, {"value_unit": "original"}) is brief
+    for form in ("value", "class", "image", "text", None):
+        meta = {"output_form": form, "bundle": {"path": str(tmp_path)}}
+        assert with_value_unit(meta, None) is meta
 
 
 def test_learned_scale_is_read_from_the_run(

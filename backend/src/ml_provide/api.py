@@ -124,7 +124,6 @@ from ml_provide.result_verdicts import (
     evaluation_time,
     result_origin,
     result_verdict,
-    traced_places,
     with_bundle_decision,
     with_split_state,
 )
@@ -146,9 +145,11 @@ from ml_provide.trained_rows import DOUBT_SPLIT, mark_trained_rows
 from ml_provide.unexpected import is_unexpected, mark_user_code, message_of
 from ml_provide.units import unit_hint
 from ml_provide.value_units import (
+    NEEDLESS_SCALE,
     UNIT_NOTES,
     bundle_unit,
-    value_unit,
+    inferred_unit,
+    needless_scale,
     with_value_unit,
 )
 from ml_provide.verdict_names import (
@@ -1059,6 +1060,10 @@ def create_bundle(request: Request, body: BundleCreate) -> dict[str, Any]:
         raise HTTPException(
             400, f"手順の回数は {MAX_PROCEDURE_STEPS:,} 回までです。"
         )
+    # (数値の配列だけ. 標準化せずに学習したモデルの予測を戻すと, 元の単位と
+    # 違う値になる)
+    if needless_scale(body.form, body.target_scale, body.weights):
+        raise HTTPException(400, NEEDLESS_SCALE)
     store = get_store(request)
     bundle_id, place = store.new_bundle_dir()
     try:
@@ -2225,9 +2230,8 @@ def save_result(
         ),
         role=bundle.role, output_form=bundle.form,
         # (数値の配列の予測が, 元の単位の値か. 配列でなければ None)
-        value_unit=value_unit(
-            bundle.info,
-            traced_places(get_store(request).find(bundle_id), result),
+        value_unit=inferred_unit(
+            bundle.info, get_store(request), result, bundle_id
         ),
         column_output=bundle.column_output,
         target_info=ml_inference.target_of(bundle),

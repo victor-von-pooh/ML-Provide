@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 
 import type {
   BundleCreateBody,
@@ -413,19 +413,16 @@ describe('学習の結果から作るダイアログ', () => {
     })
   })
 
-  it('正解が数値の配列でないデータセットでは、単位の欄を出さず、数値の配列を選ぶと理由を伝える', async () => {
+  it('正解が数値の配列でないデータセットでは、単位の欄も出力の形の数値の配列も出さず、前と同じ中身を送る', async () => {
     renderDialog()
     const submit = await fillColumns()
     expect(screen.queryByRole('group', { name: '予測の値の単位' })).toBeNull()
-    fireEvent.change(screen.getByLabelText(/^出力の形 \(正解の無い/), {
-      target: { value: 'array' },
-    })
-    expect(
-      await screen.findByText(
-        '「役割と出力の形」: 数値の配列は、正解が数値の配列のデータセットだけで選べます',
-      ),
-    ).toBeInTheDocument()
-    expect(submit).toBeDisabled()
+    const form = screen.getByLabelText(/^出力の形 \(正解の無い/)
+    expect(within(form).queryByRole('option', { name: /数値の配列/ })).toBeNull()
+    expect(within(form).getAllByRole('option')[0]).toHaveTextContent('タスクから決める')
+    fireEvent.click(submit)
+    await waitFor(() => expect(createBundle).toHaveBeenCalledTimes(1))
+    expect(createBundle.mock.calls[0]?.[0]).toMatchObject({ form: null, target_scale: null })
   })
 
   it('出力の形に表は出さない (学習から作る推論パッケージだけ)', async () => {
