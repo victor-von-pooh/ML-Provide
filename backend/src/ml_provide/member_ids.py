@@ -37,7 +37,7 @@ from ml_provide.rivals import (
     usable_rule,
 )
 from ml_provide.sentences import inner
-from ml_provide.splits import find_test_split
+from ml_provide.splits import SPLIT_SAME, find_test_split
 
 LOGGER = logging.getLogger(__name__)
 
@@ -511,12 +511,13 @@ def split_compares(
     Returns
     ----------
     compares: bool
-        分割を選べて, 行が FEW_ROWS 以上あり, 分割の行の今のやり方の値を,
-        元のデータか分割に残った列から作れれば True
+        分割を選べて, データセットが学習のときのままで, 行が FEW_ROWS 以上
+        あり, 分割の行の今のやり方の値を, 元のデータか分割に残った列から
+        作れれば True
     """
     found = find_test_split(entry)
     if rule is None or found["split"] is None or (
-        int(found["rows"]) < FEW_ROWS
+        found["state"] != SPLIT_SAME or int(found["rows"]) < FEW_ROWS
     ):
         return False
     # 推論の結果と同じように, 目的の列が元の単位の表で値を作れるかを確かめる

@@ -32,14 +32,19 @@ from ml_provide.checks import learned_rows as marked_rows
 from ml_provide.problem_files import linked_problem
 from ml_provide.result_verdicts import traced_run
 from ml_provide.rivals import current_answer
+from ml_provide.splits import SPLIT_SAME, find_test_split
 from ml_provide.store import Store
 
 LOGGER = logging.getLogger(__name__)
 
 # 学習に使った行が混ざっていないと言い切れない理由. 元のデータから学習に
-# 使った行を探せないときと, 残りの列では行を見分けられないとき
+# 使った行を探せないとき, 残りの列では行を見分けられないとき (テスト用の分割
+# なら学習に使っていない行だけだと確かめられるかで分ける), 学習の後に
+# データセットを書き出し直したテスト用の分割のとき
 DOUBT_SOURCE = "source"
 DOUBT_ROWS = "rows"
+DOUBT_NO_SPLIT = "no_split"
+DOUBT_SPLIT = "split"
 
 # 元のデータごとに求めた行をキャッシュする数の上限
 CACHE_LIMIT = 16
@@ -228,14 +233,17 @@ def mark_trained_rows(
     Returns
     ----------
     doubt: Optional[str]
-        学習に使った行が混ざっていないと言い切れない理由 (DOUBT_SOURCE か
-        DOUBT_ROWS. 言い切れるか, 今のやり方の列を見分けに使っていなければ
-        None. learned の列が無い表は, もともと見分けられないので None)
+        学習に使った行が混ざっていないと言い切れない理由 (DOUBT_SOURCE,
+        DOUBT_ROWS, DOUBT_NO_SPLIT のどれか. 言い切れるか, 今のやり方の列を
+        見分けに使っていなければ None. learned の列が無い表は, もともと
+        見分けられないので None)
     """
     entry = store.find(bundle_id)
     problem = linked_problem(entry) if entry is not None else None
     current = current_answer(problem) if problem is not None else None
-    if problem is None or current is None or "learned" not in frame.columns:
+    if entry is None or problem is None or current is None or (
+        "learned" not in frame.columns
+    ):
         return None
     column = current.get("column")
     columns = read_learned_columns(bundle.dataset.path) or []
@@ -249,8 +257,11 @@ def mark_trained_rows(
     )), None)
     if found is None:
         return DOUBT_SOURCE
+    unsure = DOUBT_ROWS if (
+        find_test_split(entry)["state"] == SPLIT_SAME
+    ) else DOUBT_NO_SPLIT
     if not found.telling:
-        return DOUBT_ROWS
+        return unsure
 
     # (予測の列と名前が重なった元の列は, 目印を付けた名前で残っている)
     places = {name: f"{name}{INPUT_MARK}" for name in columns
@@ -258,7 +269,7 @@ def mark_trained_rows(
     rest = [marked if marked in frame.columns else name
             for name, marked in places.items()]
     if any(name not in frame.columns for name in rest):
-        return DOUBT_ROWS
+        return unsure
     # (正解の無い表は比べないので, 見分けなくてよい)
     if any(name not in frame.columns for name in found.truth):
         return None
@@ -270,7 +281,7 @@ def mark_trained_rows(
         index=frame.index
     )
     if (marked & ~known).any():
-        return DOUBT_ROWS
+        return unsure
     names = pd.Series([
         found.splits.get(digest, "")
         for digest in row_digests(frame, [*rest, *found.truth])

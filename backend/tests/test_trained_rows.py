@@ -45,7 +45,6 @@ from ml_provide.briefs import (
     FEW_NEXT,
     FEW_POINT,
     FEW_REASON,
-    SPLIT_AGAIN,
     UNCHANGED,
     UNCHECKED_HEAD,
     UNJUDGED,
@@ -594,13 +593,13 @@ def test_rewritten_table_keeps_unclear(
     )
 
 
-def test_new_table_leads_to_split(
+def test_new_table_leads_to_learning(
     client: TestClient, tmp_path: Path  # noqa: F811
 ) -> None:
     """
     新しい表で今のやり方に勝っても「差がはっきりしない」のまま, 比べた数を
-    見せ, 分割で推論し直すように伝えることと, 分割で比べられない実験では
-    別にすることを伝えることを確かめる関数
+    見せ, 学習し直して比べるためにすることを伝え, 分割の推論は勧めないことを
+    確かめる関数
 
     Parameters
     ----------
@@ -619,22 +618,18 @@ def test_new_table_leads_to_split(
     brief = view["brief"]
     assert view["check"]["rows"] == 40
     assert (brief["check_level"], brief["level"]) == ("good", "unclear")
-    assert brief["next"] == SPLIT_AGAIN
+    assert brief["next"] == (
+        "今のやり方と比べるには、学習のプロジェクトを書き出し直してください。"
+    )
     assert brief["points"][-1] == (
         "今のやり方 (いつもの勘) の MAE は 2.975、モデルは 0.675 ですが、"
         "渡した表に学習に使った件が混ざっていないとは言い切れないので、結論は"
         "変えていません。"
     )
-    # 勧めたとおりにすると判定できる
-    assert predicted(client, bundle)["brief"]["level"] == "good"
-
-    # 元のデータが無ければ, 分割を勧めない
-    (tmp_path / "元" / "train.csv").unlink()
-    view = given(client, tmp_path, bundle, fresh)
-    assert view["brief"]["level"] == "unclear"
-    assert view["brief"]["next"] == (
-        "今のやり方と比べるには、学習のプロジェクトを書き出し直してください。"
-    )
+    # 分割で勝っても, 学習のときの評価の代わりにはしない
+    split = predicted(client, bundle)["brief"]
+    assert (split["check_level"], split["level"]) == ("good", "unclear")
+    assert split["next"] == brief["next"]
 
 
 @pytest.mark.parametrize("linked", [True, False])

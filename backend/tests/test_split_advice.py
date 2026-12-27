@@ -1,8 +1,9 @@
 """
 テスト用の分割で推論し直せば判定できるときだけ分割を勧めることと, 比べた件が
-少ないか, 渡した表で良かったときに結論を変えなかった訳を伝えることのテスト
+少ないか, ここで比べて良かったときに結論を変えなかった訳を伝えることのテスト
 """
 
+import shutil
 from pathlib import Path
 from typing import Any, Optional
 from unittest.mock import Mock
@@ -20,6 +21,7 @@ from test_current_method import (
     STRONG,
     UNCLEAR,
     UNTESTED,
+    add_center,
     amount_meta,
     in_experiment,
     predicted,
@@ -41,25 +43,33 @@ from ml_provide.briefs import (
     aligned_brief,
     brief_of,
     given_point,
-    untested_next,
 )
-from ml_provide.rivals import ABSENT_LOSS, ABSENT_SOURCE, absence
+from ml_provide.rivals import (
+    ABSENT_LOSS,
+    ABSENT_SOURCE,
+    GIVE_COLUMN,
+    absence,
+)
 from ml_provide.store import Store
 
-# 分割を勧めないときの, 学習のときの判定に書いてある直し方
+# 学習用の目的の値の平均 (学習のときの判定が無い実験で, 比べる相手になる)
+CENTER = 29.5
+
+# 学習のときの判定に書いてある直し方
 RELEARN = (
     "今のやり方と比べるには、学習のプロジェクトを書き出し直してください。"
 )
 
 
-@pytest.mark.parametrize("change", ["none", "clip", "few", "lost", "kept"])
+@pytest.mark.parametrize("judged", [False, True])
+@pytest.mark.parametrize("change", ["none", "clip", "few", "lost"])
 def test_split_is_advised_when_it_decides(
     client: TestClient, tmp_path: Path, monkeypatch: Any,  # noqa: F811
-    change: str
+    change: str, judged: bool
 ) -> None:
     """
-    分割で今のやり方と比べられる実験でだけ分割の推論を勧め, 勧めたとおりに
-    すると判定できることを確かめる関数
+    学習のときの判定が無く, 分割で今のやり方と比べられる実験でだけ分割の推論を
+    勧め, 勧めたとおりにすると判定できることを確かめる関数
 
     Parameters
     ----------
@@ -70,45 +80,43 @@ def test_split_is_advised_when_it_decides(
     monkeypatch: Any
         値を差し替える道具
     change: str
-        分割で比べられなくすること (none は変えない. kept は元のデータが
-        無くても, 分割に今のやり方の列が残っている)
+        分割で比べられなくすること (none は変えない)
+    judged: bool
+        学習のときの判定があるか (今のやり方とは比べていない)
 
     Returns
     ----------
     None
     """
-    if change == "kept":
-        bundle = in_experiment(client, tmp_path, amount_rows(60), {
-            "target": "y", "task": "regression", "steps": [
-                {"op": "drop_columns", "columns": ["day", "member"]},
-            ],
-        }, [[1.0, 0.0]], [0.0], amount_problem(
-            tmp_path, GUESS, baseline=METHOD
-        ), STRONG)
-        (tmp_path / "元" / "train.csv").unlink()
-    else:
-        steps = [{"op": "clip", "columns": ["y"], "factor": 0.1}]
-        bundle = split_amount(client, tmp_path, GUESS,
-                              steps if change == "clip" else None)
+    steps = [{"op": "clip", "columns": ["y"], "factor": 0.1}]
+    bundle = split_amount(client, tmp_path, GUESS,
+                          steps if change == "clip" else None,
+                          0.0 if judged else -CENTER)
     run = tmp_path / "元" / "run"
     write_evaluation(run, "trivial_test", STRONG)
     write_evaluation(run, "current_untested", [UNTESTED])
+    if not judged:
+        shutil.rmtree(run / "evaluations")
+        add_center(run / "inference", CENTER)
     if change == "few":
         monkeypatch.setattr(member_ids, "FEW_ROWS", 25)
     elif change == "lost":
         monkeypatch.setattr(member_ids, "find_test_split", Mock(
             return_value={"split": None, "dataset": None, "rows": None}
         ))
+    # (今のやり方の値が無い表)
     csv = tmp_path / "rows.csv"
-    amount_rows(100).iloc[60:].to_csv(csv, index=False)
+    amount_rows(100).iloc[60:].drop(columns="guess").to_csv(csv, index=False)
+    level = "unclear" if judged else "unknown"
     view = predicted(client, bundle, csv)
-    assert view["experiment_verdict"]["level"] == "unclear"
-    assert view["brief"]["level"] == "unclear"
-    advised = change in ("none", "kept")
-    assert view["brief"]["next"] == (SPLIT_AGAIN if advised else RELEARN)
-    if change in ("none", "kept", "clip"):
-        level = predicted(client, bundle)["brief"]["level"]
-        assert level == ("good" if advised else "unclear")
+    assert view["experiment_verdict"]["level"] == level
+    assert view["brief"]["level"] == level
+    advised = change == "none" and not judged
+    following = SPLIT_AGAIN if advised else GIVE_COLUMN
+    assert view["brief"]["next"] == (RELEARN if judged else following)
+    if change in ("none", "clip"):
+        found = predicted(client, bundle)["brief"]["level"]
+        assert found == ("good" if advised else level)
 
 
 @pytest.mark.parametrize(("steps", "judges"), [
@@ -139,10 +147,9 @@ def test_changed_target_is_read_in_original_unit(
     ----------
     None
     """
-    bundle = split_amount(client, tmp_path, GUESS, steps)
-    run = tmp_path / "元" / "run"
-    write_evaluation(run, "trivial_test", STRONG)
-    write_evaluation(run, "current_untested", [UNTESTED])
+    bundle = split_amount(client, tmp_path, GUESS, steps, -CENTER)
+    shutil.rmtree(tmp_path / "元" / "run" / "evaluations")
+    add_center(tmp_path / "元" / "run" / "inference", CENTER)
     place = client.get(f"/api/bundles/{bundle}").json()["path"]
     assert api.split_judges(
         Store(tmp_path / "home"), bundle, ml_inference.load_bundle(place),
@@ -152,12 +159,48 @@ def test_changed_target_is_read_in_original_unit(
     assert compared is judges
 
 
+def test_kept_column_is_enough(
+    client: TestClient, tmp_path: Path  # noqa: F811
+) -> None:
+    """
+    元のデータが無くても, 分割に今のやり方の列が残っていれば, 分割で比べ
+    られると見分けることを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    bundle = in_experiment(client, tmp_path, amount_rows(60), {
+        "target": "y", "task": "regression", "steps": [
+            {"op": "drop_columns", "columns": ["day", "member"]},
+        ],
+    }, [[1.0, 0.0]], [0.0], amount_problem(
+        tmp_path, GUESS, baseline=METHOD
+    ), STRONG)
+    (tmp_path / "元" / "train.csv").unlink()
+    place = client.get(f"/api/bundles/{bundle}").json()["path"]
+    model = ml_inference.load_bundle(place)
+    store = Store(tmp_path / "home")
+    # (学習のときの判定があれば, 分割で比べても結論は変わらない)
+    assert not api.split_judges(store, bundle, model, {}, "y")
+    shutil.rmtree(tmp_path / "元" / "run" / "evaluations")
+    assert api.split_judges(store, bundle, model, {}, "y")
+    assert predicted(client, bundle)["check"]["current_name"] == GUESS_NAME
+
+
 def test_split_is_not_read_without_need(
     client: TestClient, tmp_path: Path, monkeypatch: Any  # noqa: F811
 ) -> None:
     """
-    分割を推論した結果と, 学習のときに今のやり方とも比べた実験では, 分割で
-    比べられるかを調べないことを確かめる関数
+    分割を推論した結果と, 学習のときの判定がある実験では, 分割で比べられるかを
+    調べないことを確かめる関数
 
     Parameters
     ----------
@@ -181,6 +224,8 @@ def test_split_is_not_read_without_need(
     write_evaluation(run, "trivial_test", STRONG)
     assert predicted(client, bundle, csv)["brief"]["level"] == "good"
     write_evaluation(run, "current_untested", [UNTESTED])
+    assert predicted(client, bundle, csv)["brief"]["level"] == "unclear"
+    shutil.rmtree(run / "evaluations")
     predicted(client, bundle)
     compares.assert_not_called()
     predicted(client, bundle, csv)
@@ -239,15 +284,20 @@ def test_left_out_rivals_stop_advice(
     ----------
     None
     """
-    told = SPLIT_AGAIN if advised else RELEARN
-    table = {**amount_meta(5.0, **check), "ids": None, "split_compares": True}
-    assert untested_next(UNCLEAR, table) == told
-    # 分割で比べるようになる前の版の結果
-    old = amount_meta(5.0, **check)
+    # 今のやり方の値が無い表と, 分割で比べるようになる前の版の分割の結果
+    rivals = {"current": GUESS, "current_name": GUESS_NAME}
+    old = {**amount_meta(5.0, **check), "rivals": rivals}
     old["check"].pop("current_name")
     old["check"]["rival_names"] = ["中央値"]
-    old["rivals"] = {"current": GUESS, "current_name": GUESS_NAME}
-    assert untested_next(UNCLEAR, old) == told
+    table = {**old, "ids": None, "split_compares": True}
+    for meta in (table, old):
+        found = aligned_brief(brief_of(meta), {"level": "unknown"}, meta)
+        assert found is not None and found["level"] == "unknown"
+        assert (found["next"] == SPLIT_AGAIN) == advised
+        # 学習のときの判定があれば, 分割の推論では変わらないので勧めない
+        found = aligned_brief(brief_of(meta), UNCLEAR, meta)
+        assert found is not None
+        assert (found["level"], found["next"]) == ("unclear", RELEARN)
 
 
 def test_same_split_is_not_advised_again() -> None:
@@ -262,13 +312,16 @@ def test_same_split_is_not_advised_again() -> None:
     now = amount_meta(5.0, current_name=None, absent={
         "name": GUESS_NAME, **absence(ABSENT_SOURCE, GUESS)
     })
-    assert untested_next(UNCLEAR, now) == RELEARN
     old = amount_meta(5.0)
     old["check"].pop("current_name")
     old["check"]["rival_names"] = ["中央値"]
     old["rivals"] = {"current": None, "current_name": GUESS_NAME,
                      "absent": absence(ABSENT_LOSS)}
-    assert untested_next(UNCLEAR, old) == RELEARN
+    for meta, reason in ((now, ABSENT_SOURCE), (old, ABSENT_LOSS)):
+        found = aligned_brief(brief_of(meta), {"level": "unknown"}, meta)
+        assert found is not None and found["level"] == "unknown"
+        assert reason in found["reason"]
+        assert found["next"] != SPLIT_AGAIN
 
 
 @pytest.mark.parametrize(("value", "level"), [
@@ -358,18 +411,18 @@ def test_few_days_of_answers(decided: bool, days: int) -> None:
         "value": 5.0, "current": 12.0, "rows": 100,
     }}, {}, {}, True),
     ({"current_name": None}, {}, {}, False),
-    ({}, {"ids": {"columns": [], "note": None}}, {}, False),
+    ({}, {"ids": {"columns": [], "note": None}}, {}, True),
     ({"chosen_metric": "f1"}, {}, {}, False),
     ({}, {}, {"level": "good"}, False),
     ({}, {}, {"text": "差が小さいので、まだ言い切れません。"}, False),
 ], ids=["strongest", "other", "current", "split", "chosen", "good", "small"])
-def test_given_table_tells_why_unchanged(
+def test_result_tells_why_unchanged(
     check: dict[str, Any], more: dict[str, Any], verdict: dict[str, Any],
     told: bool
 ) -> None:
     """
-    渡した表で今のやり方より良くても結論を変えなかったときだけ, 比べた数と
-    訳を 1 回だけ伝えることを確かめる関数
+    渡した表か分割で今のやり方より良くても結論を変えなかったときだけ, 比べた
+    数と訳を 1 回だけ伝えることを確かめる関数
 
     Parameters
     ----------

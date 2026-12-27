@@ -21,7 +21,13 @@ from test_current_method import (
 from test_quantity_check import QUANTITY, frame_of, rivals_of
 from verdict_helpers import write_evaluation
 
-from ml_provide.briefs import brief_of, current_points, trimmed_points
+from ml_provide.briefs import (
+    FRESH_WHY,
+    UNCHANGED,
+    brief_of,
+    current_points,
+    trimmed_points,
+)
 from ml_provide.checks import amount_check, class_check, result_check
 
 # 最も手強い相手の名前
@@ -31,16 +37,16 @@ MIDDLE = "常に中央値 (10) を返すモデル"
 @pytest.mark.parametrize(("check", "point"), [
     ({"metric": "mae", "current_row": {
         "value": 3.709, "current": 4.531, "rows": 216,
-    }}, "同じ 216 件で、MAE は 4.531 です。"),
+    }}, "同じ 216 件で、今のやり方の MAE は 4.531 です。"),
     ({"metric": "mae", "current_row": {
         "value": 3.5, "current": 4.531, "rows": 120,
-    }}, "値がある 120 件で、MAE は 4.531、モデルは 3.5 です。"),
+    }}, "値がある 120 件で、今のやり方の MAE は 4.531、モデルは 3.5 です。"),
     ({"metric": "accuracy", "current_row": {
         "value": 0.9, "current": 0.75, "rows": 216,
-    }}, "同じ 216 件で、accuracy は 75% です。"),
+    }}, "同じ 216 件で、今のやり方の accuracy は 75% です。"),
     ({"metric": "loss", "current_row": {
         "value": 1200.0, "current": 3400.0, "rows": 216,
-    }}, "同じ 216 件で、損は 3,400 です。"),
+    }}, "同じ 216 件で、今のやり方の損は 3,400 です。"),
 ])
 def test_current_points(check: dict[str, Any], point: str) -> None:
     """
@@ -138,8 +144,8 @@ def test_split_tells_current_amount(
     client: TestClient, tmp_path: Path  # noqa: F811
 ) -> None:
     """
-    学習のときに今のやり方と比べていない実験を, 分割で比べて「当てになる」に
-    なったとき, 今のやり方の数を必ず伝えることを確かめる関数
+    学習のときに今のやり方と比べていない実験を分割で比べたとき, 今のやり方の
+    数と件数を必ず伝えることを確かめる関数
 
     Parameters
     ----------
@@ -158,11 +164,11 @@ def test_split_tells_current_amount(
     write_evaluation(run, "current_untested", [UNTESTED])
     view = predicted(client, bundle)
     points = view["brief"]["points"]
-    assert view["brief"]["level"] == "good"
+    assert view["brief"]["level"] == "unclear"
     # (40 行前の値がある 10 行でだけ比べられる)
     assert points[-1] == (
-        f"{GUESS_NAME} とも比べました。値がある 10 件で、MAE は 40.7、モデルは"
-        " 0.7 です。"
+        f"値がある 10 件で、{GUESS_NAME} の MAE は 40.7、モデルは 0.7 ですが、"
+        f"{FRESH_WHY}{UNCHANGED}"
     )
     # 他の断りで箇条が上限を超えても残る
     more = [f"断り {number} は数えていません" for number in range(6)]

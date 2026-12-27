@@ -13,7 +13,11 @@ import pandas as pd
 import pytest
 import yaml
 from fastapi.testclient import TestClient
-from ml_quest.verdict import PARTIAL_BEFORE, UNTESTED_UNCLEAR
+from ml_quest.verdict import (
+    MISSING_EVALUATION,
+    PARTIAL_BEFORE,
+    UNTESTED_UNCLEAR,
+)
 from test_api import client  # noqa: F401
 from test_measure_rivals import constant_table
 from test_measurements import (
@@ -31,15 +35,14 @@ from verdict_helpers import write_evaluation
 from ml_provide.aheads import ahead_tally
 from ml_provide.api import OWN_COLUMNS
 from ml_provide.briefs import (
+    FRESH_WHY,
     REFERENCE_POINT,
-    SETTLED_POINT,
-    SETTLED_WHAT,
     SPLIT_AGAIN,
+    UNCHANGED,
     aligned_brief,
     brief_of,
     measured_where,
     rival_points,
-    settles_current,
     untested_next,
 )
 from ml_provide.checks import current_notes
@@ -68,6 +71,7 @@ from ml_provide.rivals import (
     unruled,
     usable_rule,
 )
+from ml_provide.splits import SPLIT_SAME, SPLIT_UNKNOWN
 
 # 量と分類の今のやり方と, 画面に出る名前
 GUESS = {"type": "column", "column": "guess"}
@@ -98,6 +102,19 @@ UNCLEAR = {
             + UNTESTED["next"] + UNTESTED_UNCLEAR,
     "split": "test", "rows": 40, "measure": "metric",
 }
+
+# 今のやり方と比べていないことの他に, 判定を黄にする評価 (名前と行) と, その
+# 次にすること
+REASONS = [
+    ("decision_test", {
+        "rows": 24, "reason": "まとめる行の中で値が違います。",
+        "next": "集計する列に「loss」を足してください。",
+    }, "集計する列に「loss」を足してください。"),
+    (MISSING_EVALUATION, {
+        "name": "テスト用の分割の指標", "reason": "エラー",
+        "next": "エラーの内容を train.log で確かめてください。",
+    }, "エラーの内容を train.log で確かめてください。"),
+]
 
 
 def in_experiment(
@@ -666,10 +683,11 @@ def amount_meta(value: float, **more: Any) -> dict[str, Any]:
     Returns
     ----------
     meta: dict[str, Any]
-        テスト用の分割の result.yaml の中身
+        学習のときのままのデータセットの, テスト用の分割の result.yaml の中身
     """
     meta = {
         "task": "regression", "summary": {"predicted": 100},
+        "split_state": SPLIT_SAME,
         "has_target": True, "ids": {"columns": [], "note": None}, "check": {
             "metric": "mae", "value": value, "baseline": 10.0,
             "baseline_name": GUESS_NAME, "baseline_label": None, "rows": 100,
@@ -686,17 +704,17 @@ def amount_meta(value: float, **more: Any) -> dict[str, Any]:
     (5.0, "good"), (9.9, "unclear"), (15.0, "bad"),
 ])
 @pytest.mark.parametrize("partial", [False, True])
-def test_settled_by_current(value: float, level: str, partial: bool) -> None:
+def test_split_does_not_settle(value: float, level: str, partial: bool) -> None:
     """
-    学習のときに今のやり方と比べていないので黄の実験は, ここで今のやり方とも
-    比べた判定を結論にし, そのことを伝えることを確かめる関数
+    学習のときに今のやり方と比べていないので黄の実験は, 分割で今のやり方に
+    勝っても黄のまま比べた数と訳を伝え, 負けていれば下げることを確かめる関数
 
     Parameters
     ----------
     value: float
         モデルの MAE
     level: str
-        結論の色
+        比べた数だけの判定の色
     partial: bool
         学習のときに一部の行とだけ比べたか
 
@@ -710,70 +728,43 @@ def test_settled_by_current(value: float, level: str, partial: bool) -> None:
     brief = brief_of(meta)
     found = aligned_brief(brief, verdict, meta)
     assert brief is not None and found is not None
-    assert (brief["check_level"], found["level"]) == (level, level)
-    settled = SETTLED_POINT.format(what=SETTLED_WHAT[int(partial)])
-    assert (settled in found["points"]) == (level != "bad")
+    assert brief["check_level"] == level
+    assert found["level"] == ("bad" if level == "bad" else "unclear")
+    told = f"{GUESS_NAME} の MAE は 10、モデルは 5 ですが、{FRESH_WHY}{UNCHANGED}"
+    assert (told in found["points"]) == (level == "good")
     if level == "good":
-        assert found["reason"].startswith("当てになる。")
-        assert found["next"] == brief["next"]
+        assert found["next"] == untested_next(verdict)
 
 
-@pytest.mark.parametrize(("check", "more", "verdict"), [
-    ({"current_name": None}, {}, {}),
-    ({"uncounted": ["頭だけ学習したモデル"]}, {}, {}),
-    ({"unrestored": ["平均"]}, {}, {}),
-    ({"chosen_metric": "f1"}, {}, {}),
-    ({"metric": "loss"}, {}, {}),
-    ({}, {"rivals": {"other_metric": True}}, {}),
-    # (学習に使った件が混ざっているかもしれない表)
-    ({}, {"ids": None}, {}),
-    ({}, {"ids": None, "learned_checked": False, "learned_doubt": None}, {}),
-    ({}, {}, {"measure": "decision"}),
-    ({}, {}, {"level": "good"}),
-    ({}, {}, {"text": "差が小さいので、まだ言い切れません。"}),
-], ids=["current", "uncounted", "unrestored", "chosen", "loss", "metric",
-        "table", "learned", "decision", "good", "other"])
-def test_not_settled(
-    check: dict[str, Any], more: dict[str, Any], verdict: dict[str, Any]
+@pytest.mark.parametrize("verdict", [
+    {"title": "損得で数えていません", "text": "差がありました。"},
+    {"title": "まだ知らない見出し", "text": ""},
+    {"title": "", "text": UNCLEAR["text"]},
+    {"measure": "decision"},
+], ids=["uncounted", "unknown", "untitled", "decision"])
+@pytest.mark.parametrize("metric", ["mae", "loss"])
+def test_unclear_stays_for_any_reason(
+    verdict: dict[str, Any], metric: str
 ) -> None:
     """
-    今のやり方と比べられていないか, 学習のときと数え方が違うか, 学習に使った
-    件が混ざるかもしれなければ, 学習のときの判定のままにすることを確かめる
-    関数
+    学習のときの判定が黄なら, 理由が何でも, 分割の結果だけで「当てになる」と
+    言わず, 分割の推論も勧めないことを確かめる関数
 
     Parameters
     ----------
-    check: dict[str, Any]
-        確認の変える項目
-    more: dict[str, Any]
-        結果の変える項目
     verdict: dict[str, Any]
         元の実験の判定の変える項目
+    metric: str
+        確認で比べた数
 
     Returns
     ----------
     None
     """
-    meta = amount_meta(5.0)
-    assert settles_current(UNCLEAR, meta, "good")
-    meta = {**meta, **more, "check": {**meta["check"], **check}}
-    assert not settles_current({**UNCLEAR, **verdict}, meta, "good")
-
-
-def test_settles_only_split_and_loss() -> None:
-    """
-    渡した表は学習に使った件を除けても結論に使わず, 損で判定した実験の分割を
-    損で比べた結果は使うことを確かめる関数
-
-    Returns
-    ----------
-    None
-    """
-    table = {**amount_meta(5.0), "ids": None, "learned_checked": True,
-             "learned_doubt": None}
-    assert not settles_current(UNCLEAR, table, "good")
-    loss = {**UNCLEAR, "measure": "decision"}
-    assert settles_current(loss, amount_meta(5.0, metric="loss"), "good")
+    meta = {**amount_meta(5.0, metric=metric), "split_compares": True}
+    found = aligned_brief(brief_of(meta), {**UNCLEAR, **verdict}, meta)
+    assert found is not None and found["level"] == "unclear"
+    assert found["next"] != SPLIT_AGAIN
 
 
 def test_next_step_compares_current() -> None:
@@ -798,7 +789,17 @@ def test_next_step_compares_current() -> None:
         {**UNCLEAR, "text": f"比べました。{ask}{UNTESTED_UNCLEAR}"}
     ) == ask
     assert untested_next({**UNCLEAR, "text": "差が小さい。"}) is None
+    # 差が偶然の範囲なだけなら, 足りない評価は無い
+    assert untested_next({**UNCLEAR, "text": f"差が小さい。{ask}"}) is None
     assert untested_next({**UNCLEAR, "level": "good"}) is None
+    # 他にも足りない所があれば, その直し方も並べる. 同じことは 1 回だけ言う
+    count = "列「loss」を足して、学習し直してください。"
+    assert untested_next({**UNCLEAR, "text": UNCLEAR["text"] + count}) == (
+        told + count
+    )
+    again = "損得で数えるには、学習のプロジェクトを書き出し直してください。"
+    found = untested_next({**UNCLEAR, "text": UNCLEAR["text"] + again})
+    assert found is not None and found.count("書き出し直して") == 1
 
     meta = amount_meta(5.0, current_name=None)
     found = aligned_brief(brief_of(meta), UNCLEAR, meta)
@@ -810,9 +811,9 @@ def test_untested_experiment(
     client: TestClient, tmp_path: Path  # noqa: F811
 ) -> None:
     """
-    学習のときに今のやり方と比べていない実験の分割を推論すると, 元のデータの
-    今のやり方と比べた判定になり, 比べられなければ黄のまま, 比べるために
-    することを出すことを確かめる関数
+    学習のときに今のやり方と比べていない実験は, 分割で今のやり方と比べられても
+    比べられなくても黄のままで, 学習し直して比べるためにすることを出すことを
+    確かめる関数
 
     Parameters
     ----------
@@ -829,19 +830,99 @@ def test_untested_experiment(
     run = tmp_path / "元" / "run"
     write_evaluation(run, "trivial_test", STRONG)
     write_evaluation(run, "current_untested", [UNTESTED])
-    view = predicted(client, bundle)
-    assert view["experiment_verdict"]["level"] == "unclear"
-    assert view["brief"]["level"] == "good"
-    assert SETTLED_POINT.format(what=SETTLED_WHAT[0]) in view["brief"][
-        "points"
-    ]
+    for compared in (True, False):
+        view = predicted(client, bundle)
+        assert view["experiment_verdict"]["level"] == "unclear"
+        assert (view["check"]["current_name"] is not None) == compared
+        assert view["brief"]["level"] == "unclear"
+        assert view["brief"]["next"] == (
+            "今のやり方と比べるには、学習のプロジェクトを書き出し直して"
+            "ください。"
+        )
+        assert any(point.endswith(UNCHANGED)
+                   for point in view["brief"]["points"]) == compared
+        (tmp_path / "元" / "train.csv").unlink(missing_ok=True)
 
-    (tmp_path / "元" / "train.csv").unlink()
+
+def test_second_target_stays_unclear(
+    client: TestClient, tmp_path: Path  # noqa: F811
+) -> None:
+    """
+    正解の列が 2 つある実験は, 分割の推論では最初の列でしか今のやり方と比べ
+    ないので, 勝っても「当てになる」と言わないことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    frame = amount_rows(60).assign(z=lambda rows: rows["y"] * 3.0)
+    bundle = in_experiment(client, tmp_path, frame, {
+        "targets": ["y", "z"], "task": "regression",
+        "steps": [{"op": "drop_columns", "columns": ["guess", "day",
+                                                     "member"]}],
+    }, [[1.0], [0.0]], [0.0, 0.0], amount_problem(
+        tmp_path, GUESS, baseline=METHOD
+    ), STRONG)
+    write_evaluation(tmp_path / "元" / "run", "current_untested", [UNTESTED])
     view = predicted(client, bundle)
-    assert view["brief"]["level"] == "unclear"
-    assert view["brief"]["next"] == (
-        "今のやり方と比べるには、学習のプロジェクトを書き出し直してください。"
+    assert view["check"]["current_name"] == GUESS_NAME
+    assert (view["brief"]["check_level"], view["brief"]["level"]) == (
+        "good", "unclear"
     )
+
+
+@pytest.mark.parametrize("untested", [True, False])
+@pytest.mark.parametrize(("name", "row", "following"), REASONS,
+                         ids=["uncounted", "missing"])
+def test_other_reasons_stay_unclear(
+    client: TestClient, tmp_path: Path, name: str,  # noqa: F811
+    row: dict[str, Any], following: str, untested: bool
+) -> None:
+    """
+    損得で数えていないか評価が欠けた実験は, 分割や渡した表で今のやり方に
+    勝っても黄のままにし, 足りない所を埋めるためにすることを全て出すことを
+    確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+    name: str
+        黄の理由の評価の名前
+    row: dict[str, Any]
+        その評価の行
+    following: str
+        今のやり方と比べた実験の, 次にすること
+    untested: bool
+        学習のときに今のやり方とも比べていないか
+
+    Returns
+    ----------
+    None
+    """
+    bundle = split_amount(client, tmp_path, GUESS)
+    run = tmp_path / "元" / "run"
+    write_evaluation(run, "trivial_test", STRONG)
+    if untested:
+        write_evaluation(run, "current_untested", [UNTESTED])
+    write_evaluation(run, name, [row])
+    csv = tmp_path / "rows.csv"
+    amount_rows(100).iloc[60:].to_csv(csv, index=False)
+    for view in (predicted(client, bundle), predicted(client, bundle, csv)):
+        assert view["experiment_verdict"]["level"] == "unclear"
+        brief = view["brief"]
+        assert (brief["check_level"], brief["level"]) == ("good", "unclear")
+        assert following in brief["next"]
+        assert ("今のやり方と比べるには、" in brief["next"]) == untested
 
 
 @pytest.mark.parametrize("change", [
@@ -1035,11 +1116,15 @@ def test_saved_result_without_notes() -> None:
         assert (found["level"], found["next"]) == ("unknown", after)
         assert f"{ABSENT_ROWS}ので比べていません。" in found["reason"]
         found = aligned_brief(brief_of(saved), UNCLEAR, saved)
-        assert found is not None and found["level"] == "unclear"
-        assert (found["next"] == SPLIT_AGAIN) == (saved is meta)
-    # 学習のときと違う指標で比べる結果は, 推論し直しても判定できない
-    meta["rivals"]["other_metric"] = True
-    assert untested_next(UNCLEAR, meta) == untested_next(UNCLEAR)
+        assert found is not None
+        assert (found["level"], found["next"]) == (
+            "unclear", untested_next(UNCLEAR)
+        )
+    # 書き出し直したか分からない分割は, もう一度の推論を勧めない
+    unsure = {**meta, "split_state": SPLIT_UNKNOWN}
+    found = aligned_brief(brief_of(unsure), lost, unsure)
+    assert found is not None
+    assert (found["level"], found["next"]) == ("unknown", GIVE_COLUMN)
     # 今のやり方をデータで答えていなければ, 今までどおり
     meta["rivals"] = {"current": None, "current_name": GUESS_NAME}
     found = aligned_brief(brief_of(meta), lost, meta)
