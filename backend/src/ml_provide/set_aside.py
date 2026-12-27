@@ -9,7 +9,8 @@
 import contextlib
 import shutil
 import threading
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Optional
 
@@ -31,9 +32,9 @@ from ml_provide.reasons import read_reason, user_reason
 
 router = APIRouter()
 
-# 取り分けを 1 つずつにする鍵 (大きな表でメモリを使い切らないように. 同じ場所
-# に 2 つが同時に書かないためにも要る). モデルは動かさないので, 推論の鍵は
-# 取らずに, 推論を待たせない
+# 取り分けと, 取り分けた行に列を足すことを 1 つずつにする鍵 (大きな表でメモリ
+# を使い切らないように. 同じ場所に 2 つが同時に書かないためにも要る). モデルは
+# 動かさないので, 推論の鍵は取らずに, 推論を待たせない
 SET_ASIDE_LOCK = threading.Lock()
 
 # 断る理由 (画面の文)
@@ -69,67 +70,121 @@ class SetAsideRequest(BaseModel):
     directory: str
 
 
-def places_of(
-    request: Request, body: SetAsideRequest
-) -> tuple[Path, Path]:
+@dataclass(frozen=True)
+class Watched:
+    # 読むファイルかフォルダと, 読む前に取った中身の印
+    path: Path
+    mark: str
+    # 書き出している間に変わったときの, 画面の文
+    changed: str
+
+    def is_same(self) -> bool:
+        """
+        中身が, 印を取ったときから変わっていないかを返すメソッド
+
+        Returns
+        ----------
+        same: bool
+            同じ中身か (消えたか, 読めなくなっていれば偽)
+        """
+        try:
+            same = bool(path_version(self.path) == self.mark)
+        except OSError:
+            same = False
+
+        return same
+
+
+def absolute_path(text: str, empty: str) -> Path:
     """
-    データの場所と書き出す場所を確かめる関数
+    リクエストの場所を絶対パスにする関数
+
+    Parameters
+    ----------
+    text: str
+        場所
+    empty: str
+        空のときの画面の文
+
+    Returns
+    ----------
+    path: Path
+        絶対パス
+
+    Raises
+    ----------
+    HTTPException
+        空の場合は 400
+    """
+    if not text.strip():
+        raise HTTPException(400, empty)
+
+    return Path(text).expanduser().resolve()
+
+
+def writable_directory(request: Request, text: str) -> Path:
+    """
+    行を書き出す場所を確かめる関数
 
     Parameters
     ----------
     request: Request
         リクエスト
-    body: SetAsideRequest
-        データの場所と, 書き出す場所
+    text: str
+        書き出すフォルダ
 
     Returns
     ----------
-    places: tuple[Path, Path]
-        データの場所と, 書き出す場所 (どちらも絶対パス)
+    directory: Path
+        絶対パス
 
     Raises
     ----------
     HTTPException
-        どちらかが空か, 推論パッケージの中に書き出す場合は 400
+        空か, 推論パッケージの中に書き出す場合は 400
     """
-    if not body.source.strip():
-        raise HTTPException(400, NO_SOURCE)
-    if not body.directory.strip():
-        raise HTTPException(400, NO_DIRECTORY)
-    source, directory = (
-        Path(text).expanduser().resolve()
-        for text in (body.source, body.directory)
-    )
+    directory = absolute_path(text, NO_DIRECTORY)
     # 中に書くと, 推論パッケージが作り直されたことになり, 消すと一緒に消える
     if any(directory.is_relative_to(entry["path"])
            for entry in get_store(request).read()):
         raise HTTPException(400, INSIDE)
 
-    return source, directory
+    return directory
 
 
-def is_same(path: Path, mark: str) -> bool:
+def opened_bundle(
+    entry: dict[str, Any], changed: str
+) -> tuple[ml_inference.Bundle, Watched]:
     """
-    前に印を取ったファイルかフォルダの中身が, 変わっていないかを返す関数
+    推論パッケージを, 読む前の中身の印と一緒に開く関数
+
+    印を後に取ると, 間に作り直されたことに気付けない
 
     Parameters
     ----------
-    path: Path
-        ファイルかフォルダ
-    mark: str
-        前に取った中身の印
+    entry: dict[str, Any]
+        推論パッケージの登録
+    changed: str
+        書き出している間に変わったときの, 画面の文
 
     Returns
     ----------
-    same: bool
-        同じ中身か (消えたか, 読めなくなっていれば偽)
-    """
-    try:
-        same = bool(path_version(path) == mark)
-    except OSError:
-        same = False
+    opened: tuple[ml_inference.Bundle, Watched]
+        推論パッケージと, その場所と印
 
-    return same
+    Raises
+    ----------
+    HTTPException
+        読めない場合は 400
+    """
+    path = str(entry["path"])
+    try:
+        mark = path_version(Path(path))
+        bundle = read_bundle(path)
+    except (OSError, *USER_ERRORS) as error:
+        raise bundle_error(path, error) from error
+
+    return bundle, Watched(bundle.path, mark, changed)
 
 
 @contextlib.contextmanager
@@ -159,60 +214,46 @@ def tidy_parents(directory: Path) -> Iterator[None]:
 
 
 def written_sides(
-    bundle: ml_inference.Bundle, made: str, source: Path, directory: Path,
-    options: Optional[dict[str, Any]]
+    write: Callable[[], dict[str, Any]], directory: Path,
+    watched: list[Watched]
 ) -> dict[str, Any]:
     """
-    行を取り分けて書き出し, 途中で元が変わっていれば断る関数
+    行を書き出し, 途中で元が変わっていれば断る関数
 
     Parameters
     ----------
-    bundle: ml_inference.Bundle
-        推論パッケージ
-    made: str
-        読む前に取った, 推論パッケージの中身の印
-    source: Path
-        問題のデータ
+    write: Callable[[], dict[str, Any]]
+        行を書き出す関数 (evaluation と reason を持つ値を返す)
     directory: Path
         書き出すフォルダ
-    options: Optional[dict[str, Any]]
-        読み込みの設定
+    watched: list[Watched]
+        読むファイルと推論パッケージ (先のものから, 変わったかを確かめる)
 
     Returns
     ----------
     result: dict[str, Any]
-        ml_inference.set_aside_rows の値
+        write の値
 
     Raises
     ----------
     ValueError
-        書き出す場所がもうあるか, データが無いか読めないか, 途中で推論
-        パッケージかデータが変わった場合
+        データが無いか読めないか, 途中で推論パッケージかデータが変わった場合
     OSError
         書き出せない場合
     """
-    # 順番を待つ間に, 前の取り分けが同じ場所に書いていることがある
-    if directory.exists():
-        raise ValueError(EXISTS.format(directory=directory))
-    # フォルダは必ず理由が返る. 印を取るために, 中の画像などを全て読まない
-    mark = None if source.is_dir() else data_mark(bundle, source)
     result: dict[str, Any] = {}
     failure: Optional[Exception] = None
     with tidy_parents(directory):
         try:
-            result = ml_inference.set_aside_rows(
-                bundle, source, directory, options
-            )
+            result = write()
         except Exception as error:
             failure = error
 
         # 途中で変わったために起きた失敗と理由は, 元の文では直し方が分から
         # ないので, 変わったことを先に知らせる
-        changed = None
-        if not is_same(bundle.path, made):
-            changed = REBUILT
-        elif mark is not None and not is_same(source, mark):
-            changed = CHANGED
+        changed = next(
+            (one.changed for one in watched if not one.is_same()), None
+        )
         if changed is not None:
             if result.get("evaluation") is not None:
                 shutil.rmtree(directory)
@@ -221,6 +262,49 @@ def written_sides(
             raise failure
 
     return result
+
+
+def write_error(
+    error: Exception, directory: Path, bundle: ml_inference.Bundle,
+    files: list[Path], no_columns: str
+) -> HTTPException:
+    """
+    行を書き出せなかった失敗を, 画面に出す 400 の例外にする関数
+
+    Parameters
+    ----------
+    error: Exception
+        起きた失敗
+    directory: Path
+        書き出すフォルダ
+    bundle: ml_inference.Bundle
+        列の要るモデルの推論パッケージ
+    files: list[Path]
+        読んだファイル
+    no_columns: str
+        モデルが使う列がデータに無いときの文 (names に列の名前を入れる)
+
+    Returns
+    ----------
+    exception: HTTPException
+        400 の例外
+    """
+    if isinstance(error, OSError):
+        return HTTPException(400, UNWRITABLE.format(directory=directory))
+    failed = user_code_error(error)
+    names = missing_columns(bundle, error)
+    if names is not None:
+        failed.detail = no_columns.format(names=names)
+    elif isinstance(error, ValueError):
+        reason = next(filter(None, (
+            read_reason(error, path) for path in files
+        )), None)
+        # read_reason は, 読み方の欄がこのアプリの画面にあるものとして案内
+        # を書き換えるので, 書き換える前の文があれば使う
+        if reason is not None:
+            failed.detail = user_reason(error.__cause__) or reason
+
+    return failed
 
 
 @router.post("/bundles/{bundle_id}/set-aside")
@@ -255,33 +339,28 @@ def set_aside(
         推論パッケージが無い場合は 404. データが無いか読めない場合, 書き出せ
         ない場合, 途中で推論パッケージかデータが変わった場合は 400
     """
-    path = str(find_bundle(request, bundle_id)["path"])
-    source, directory = places_of(request, body)
+    entry = find_bundle(request, bundle_id)
+    source = absolute_path(body.source, NO_SOURCE)
+    directory = writable_directory(request, body.directory)
     with SET_ASIDE_LOCK:
-        # 印は読む前に取る. 後に取ると, 間に作り直されたことに気付けない
+        bundle, watched = opened_bundle(entry, REBUILT)
+        # 順番を待つ間に, 前の取り分けが同じ場所に書いていることがある
+        if directory.exists():
+            raise HTTPException(400, EXISTS.format(directory=directory))
         try:
-            made = path_version(Path(path))
-            bundle = read_bundle(path)
-        except (OSError, *USER_ERRORS) as error:
-            raise bundle_error(path, error) from error
-        try:
-            result = written_sides(bundle, made, source, directory,
-                                   body.options)
-        except OSError as error:
-            raise HTTPException(
-                400, UNWRITABLE.format(directory=directory)
-            ) from error
+            # フォルダは必ず理由が返る. 印を取るために, 中の画像などを全て
+            # 読まない
+            files = [] if source.is_dir() else [
+                Watched(source, data_mark(bundle, source), CHANGED)
+            ]
+            result = written_sides(
+                lambda: ml_inference.set_aside_rows(
+                    bundle, source, directory, body.options
+                ), directory, [watched, *files]
+            )
         except Exception as error:
-            failed = user_code_error(error)
-            names = missing_columns(bundle, error)
-            if names is not None:
-                failed.detail = NO_COLUMNS.format(names=names)
-            elif isinstance(error, ValueError) and (
-                reason := read_reason(error, source)
-            ):
-                # read_reason は, 読み方の欄がこのアプリの画面にあるものと
-                # して案内を書き換えるので, 書き換える前の文があれば使う
-                failed.detail = user_reason(error.__cause__) or reason
-            raise failed from error
+            raise write_error(
+                error, directory, bundle, [source], NO_COLUMNS
+            ) from error
 
     return result
