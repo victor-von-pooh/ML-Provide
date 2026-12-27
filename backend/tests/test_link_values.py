@@ -3,25 +3,24 @@
 テスト
 """
 
-from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, Optional
 
 import numpy as np
 import pandas as pd
 import pytest
-from fastapi.testclient import TestClient
 from ml_eda import STEPS
-from test_api import client  # noqa: F401
-from test_chains import PROBLEM_ID
-from test_class_words import save_chain, write_stage
 
+from ml_provide.class_words import CODES, NAMES
+from ml_provide.link_looks import Learned, learned_values, of_pair
 from ml_provide.link_values import (
-    Learned,
     Link,
     LinkError,
-    learned_values,
+    Passed,
     linked_values,
+    probe_texts,
+    uses_past,
+    usual_way,
 )
 
 LINK = Link("1 段目「天気」", "2 段目「傘」", "sky", "sky")
@@ -34,6 +33,20 @@ TEXT = {"op": "cast", "columns": ["sky"], "to": "str"}
 LOWER = {"op": "normalize_text", "columns": ["sky"], "lowercase": True}
 DROP = {"op": "drop_columns", "columns": ["sky"]}
 LAG = {"op": "lag", "columns": ["sky"], "lags": [1], "windows": [2]}
+RANGE = {"op": "minmax", "columns": ["sky"]}
+WHOLE = {**TEXT, "to": "int"}
+FILL = {"op": "impute", "columns": ["sky"], "strategy": "most_frequent"}
+# (前の行の値を, 種類ごとの列にする)
+LAST = [{"op": "lag", "columns": ["sky"], "lags": [1]},
+        {"op": "one_hot", "columns": ["sky", "sky_lag1"]}]
+
+# 渡せない理由と, 渡せるようにする方法の文の一部
+KIND = "この列を数か真偽の値として学習した"
+SPLIT = "分ける前と後のどちらの値で学習したかを見分けられません"
+FLAT = "前処理の後の値が同じになります"
+SAME_RULE = "1 段目「天気」と同じ「条件で列を作る」 ("
+ONLY_KINDS = "この列の前処理を「ワンホットエンコード」だけにして学習し直すと"
+ONE_WRITING = "にそろえて 2 段目「傘」を学習し直すと、つなげます。"
 
 
 def rule(
@@ -100,7 +113,8 @@ def fitted(
         form="class", from_ready=False, classes=classes,
         dataset=SimpleNamespace(
             recipe={"steps": recipe}, features=list(frame.columns),
-            target=target, info={"target": target}
+            target=target,
+            info={"target": target, "splits": {"train": {"rows": len(frame)}}}
         )
     )
 
@@ -136,9 +150,9 @@ def passed(
     before = fitted(first, values, "sky")
     after = fitted(second, values if learned is None else learned)
     rows = pd.Series(before.classes if given is None else given, dtype=object)
-    found, reasons = linked_values(before, after, rows, LINK)
+    found = linked_values(before, after, rows, LINK)
 
-    return found.tolist(), reasons
+    return found.values.tolist(), found.reasons
 
 
 @pytest.mark.parametrize(("values", "second", "expected"), [
@@ -160,7 +174,7 @@ def passed(
     # 数で同じになるクラスを, 1 つの値にまとめない
     (["1", "01"], [CODE], ["01", "1"]),
     # 小数の列を文字に変えた種類は 1.0
-    ([1.0, 2.0], [TEXT, HOT], [1.0, 2.0]),
+    ([1.0, 2.0], [TEXT, HOT], ["1.0", "2.0"]),
     (["晴", "雨"], [rule("==", "雨", name="flag"), HOT], ["晴", "雨"]),
 ], ids=["equal", "least", "in", "less", "filter", "bool", "bool-scale",
         "bool-plain", "window", "text", "text-filter", "zeros", "wide", "twins",
@@ -194,8 +208,13 @@ def test_values_keep_the_learned_type(
 @pytest.mark.parametrize(("first", "second", "learned", "expected"), [
     ([LOWER], [HOT], None, ["Ame", "Hare"]),
     ([LOWER], [rule("==", "Hare")], None, ["ame", "Hare"]),
+    ([LOWER], [rule("!=", "Hare", "filter_rows"), HOT], None,
+     ["Ame", "Hare"]),
     ([LOWER], [rule("==", "Hare", name="flag"), LOWER, HOT], None,
      ["ame", "Hare"]),
+    # 条件だけに残る「HARE」より, 学習した種類にある「Hare」
+    ([LOWER], [rule("==", "HARE", name="flag"), HOT], ["Hare", "Ame"],
+     ["Ame", "Hare"]),
     ([LOWER, CODE], [HOT], None, ["Ame", "Hare"]),
     ([LOWER, CODE], [HOT], [0, 1], [0, 1]),
     ([LOWER], [LOWER, HOT], None, ["ame", "hare"]),
@@ -217,10 +236,15 @@ def test_values_keep_the_learned_type(
     ([rule("==", "Hare", positive="b", negative="a"), CODE], [HOT], None,
      ["Ame", "Hare"]),
     ([rule("==", "Hare", positive="b", negative="a"), CODE], [HOT], [0, 1],
-     [0, 1]),
-], ids=["kinds", "condition", "flag", "codes", "code-table", "both",
+     ["0", "1"]),
+    # 文字を分けた答えの 0 と 1 を, 数のまま使う段
+    ([rule("==", "Hare")], [], [0, 1], ["0", "1"]),
+    ([rule("==", "Hare", positive="b", negative="a")], [rule("==", "b")],
+     ["a", "b"], ["a", "b"]),
+], ids=["kinds", "condition", "filter", "flag", "flag-kinds", "codes", "code-table", "both",
         "learned", "learned-one", "full", "full-one", "same", "split",
-        "split-table", "split-codes", "split-code-table"])
+        "split-table", "split-codes", "split-code-table",
+        "split-plain-table", "split-name-table"])
 def test_values_go_back_to_the_learned_writing(
     first: list[dict[str, Any]], second: list[dict[str, Any]],
     learned: Optional[list[Any]], expected: list[Any]
@@ -251,17 +275,18 @@ def test_values_go_back_to_the_learned_writing(
 
 @pytest.mark.parametrize(("first", "values", "learned", "expected"), [
     # 数を 2 つに分けた答えの 1 と 0 は, 元の値の 1 と 2 ではない
-    ([rule("==", 2)], [1, 2], None, [1, 2]),
-    ([rule("!=", 1)], [1, 2], None, [1, 2]),
-    ([rule("==", 1)], [0, 1], None, [0, 1]),
+    ([rule("==", 2)], [1, 2], None, ["1", "2"]),
+    ([rule("!=", 1)], [1, 2], None, ["1", "2"]),
+    ([rule("==", 1)], [0, 1], None, ["0", "1"]),
     ([rule("==", "02")], ["01", "02"], None, ["01", "02"]),
+    ([LOWER], ["１", "２"], None, ["１", "２"]),
     # 数の書き方だけが違う
     ([], [1, 2], ["1.0", "2.0"], ["1.0", "2.0"]),
     ([], [1, 2], ["01", "02"], ["01", "02"]),
-    ([{**TEXT, "to": "int"}], [1.0, 2.0], None, [1, 2]),
-    ([{**TEXT, "to": "int"}], [1.5, 2.5], None, [1.5, 2.5]),
-    ([{**TEXT, "to": "int"}], [False, True], None, [False, True]),
-], ids=["equal", "not", "same", "zeros", "text-table", "zeros-table", "whole",
+    ([WHOLE], [1.0, 2.0], None, ["1", "2"]),
+    ([WHOLE], [1.5, 2.5], None, ["1.5", "2.5"]),
+    ([WHOLE], [False, True], None, ["False", "True"]),
+], ids=["equal", "not", "same", "zeros", "wide", "text-table", "zeros-table", "whole",
         "cut", "bool"])
 def test_numbers_go_back_to_the_learned_values(
     first: list[dict[str, Any]], values: list[Any],
@@ -289,67 +314,95 @@ def test_numbers_go_back_to_the_learned_values(
     assert passed(first, [HOT], values, learned) == (expected, [None, None])
 
 
-@pytest.mark.parametrize(("first", "second", "values", "learned", "reason"), [
-    # 文字の答えを, 数として学習した列に渡せない
-    ([], [rule(">=", 500)], ["低", "高"], [100, 900],
-     "この列を数か真偽の値として学習した"),
-    ([], [rule("==", 2)], ["低", "高"], [1, 2],
-     "この列を数か真偽の値として学習した"),
-    ([], [SCALE], ["低", "高"], [100, 900],
-     "この列を数か真偽の値として学習した"),
-    # 前の段が値を 2 つに分けていると, 元の値に戻せない
-    ([rule(">=", 500)], [SCALE], [100, 500, 900], None,
-     "「sky」の値を前処理の条件で 2 つに分けて"),
-    ([rule(">=", 500)], [], [100, 500, 900], None,
-     "「sky」の値を前処理の条件で 2 つに分けて"),
-    ([rule(">=", 500)], [HOT], [100, 500, 900], None,
-     "「1」が、2 段目「傘」が別々の種類として学習した値 (500、900) の"),
-    ([rule("==", 3)], [HOT], [1, 2, 3], None,
-     "「0」が、2 段目「傘」が別々の種類として学習した値 (1、2) の"),
-    # 0 と 1 が, 元の値と分けた後の答えのどちらとも読めて, 意味が逆になる
-    ([rule("==", 0)], [HOT], [0, 1], None,
-     "「sky」の値を前処理の条件で 2 つに分けて"),
-    # 分けた後の 1 が, 次の段の条件の 1 と同じとは限らない
-    ([rule("==", 3)], [rule("==", 1)], [1, 2, 3], None,
-     "「sky」の値を前処理の条件で 2 つに分けて"),
-    # 型か表記を変えた後の種類からは, 分ける前の値が分からない
-    ([rule("==", "２")], [LOWER, HOT], ["１", "２"], None,
-     "「sky」の値を前処理の条件で 2 つに分けて"),
-    # 次の段が 2 通りの書き方を別の種類として学習している
-    ([LOWER], [HOT], ["Hare", "HARE", "Ame"], None,
-     "「hare」が、2 段目「傘」が別々の種類として学習した値 (Hare、HARE) の"),
-    ([LOWER], [{**HOT, "max_categories": 3}], ["Hare", "HARE", "Ame"],
-     ["Hare", "HARE", "ame"],
-     "「hare」が、2 段目「傘」が別々の種類として学習した値 (Hare、HARE) の"),
-    # 前処理では説明できない書き方の違い
-    ([], [HOT], ["hare", "ame"], ["Hare", "Ame"],
-     "(ame、hare) が、2 段目「傘」が学習した値 (Hare、Ame) のどれとも"),
-    ([], [{**HOT, "max_categories": 2}], ["hare", "ame"], ["Hare", "Ame"],
-     "(ame、hare) が、2 段目「傘」が学習した値 (Hare、Ame) のどれとも"),
-    ([], [CODE], ["晴", "雨"], ["晴", "雨天"],
-     "(雨) が、2 段目「傘」が学習した値 (晴、雨天) のどれとも"),
-    ([], [{"op": "impute", "columns": ["sky"], "strategy": "most_frequent"},
-          HOT], [1, 2], [0, 1], "(2) が、2 段目「傘」が学習した値 (0、1) の"),
-    # 1 と 01 は別のクラス
-    ([], [HOT], ["1", "01"], ["1.0"], "(01、1) が、2 段目「傘」が学習した値"),
-    # 学習していない種類が, ほかの行の過去の値にも入る
-    ([], [LAG, HOT], [1, 2, 3], [1, 2], "(3) が、2 段目「傘」が学習した値"),
-    # 条件がどの答えでも同じになる
-    ([], [rule("==", "Hare")], ["hare", "ame"], ["Hare", "Ame"],
-     "前処理の後の値が同じになります"),
-    ([], [rule("==", 3)], [1, 2], [1, 2, 3], "前処理の後の値が同じになります"),
-    ([], [rule("==", "Hare", "filter_rows"), DROP], ["hare", "ame"],
-     ["Hare", "Ame"], "前処理の後の値が同じになります"),
-    # 種類の一覧に番号と同じ 0 があっても, 2 つとも読める元の値で確かめる
-    ([CODE], [LOWER, HOT], ["Hare", "HARE"], ["Hare", "0"],
-     "前処理の後の値が同じになります"),
-], ids=["compare", "equal", "scale", "split", "split-plain", "split-kinds",
-        "split-number", "split-swapped", "split-condition", "split-changed",
-        "either", "either-full", "case", "case-full", "partly", "frequent",
-        "twins", "lagged", "never", "missing", "none-left", "merged"])
+@pytest.mark.parametrize(
+    ("first", "second", "values", "learned", "reason", "way"), [
+        # 文字の答えを, 数として学習した列に渡せない
+        ([], [rule(">=", 500)], ["低", "高"], [100, 900], KIND, ONLY_KINDS),
+        ([], [rule("==", 2)], ["低", "高"], [1, 2], KIND, ONLY_KINDS),
+        ([], [SCALE], ["低", "高"], [100, 900], KIND, ONLY_KINDS),
+        # 前の段が値を 2 つに分けていて, 次の段に手がかりが残らない
+        ([rule(">=", 500)], [SCALE], [100, 500, 900], None, SPLIT, SAME_RULE),
+        ([rule(">=", 500)], [], [100, 500, 900], None, SPLIT, SAME_RULE),
+        ([rule(">=", 500)], [HOT], [100, 500, 900], None,
+         "「1」が、2 段目「傘」が別々の種類として学習した値 (500、900) の",
+         SAME_RULE),
+        ([rule("==", 3)], [HOT], [1, 2, 3], None,
+         "「0」が、2 段目「傘」が別々の種類として学習した値 (1、2) の",
+         SAME_RULE),
+        # 分ける前の値にも 0 と 1 がある
+        ([rule("==", 1)], [HOT], [0, 1, 2], None,
+         "「0」が、2 段目「傘」が別々の種類として学習した値 (0、2) の",
+         SAME_RULE),
+        # 0 と 1 が, 元の値と分けた後の答えのどちらとも読めて, 意味が逆になる
+        ([rule("==", 0)], [HOT], [0, 1], None, SPLIT, SAME_RULE),
+        ([rule("==", 0)], [SCALE], [0, 1, 1], None, SPLIT, SAME_RULE),
+        ([rule("!=", "1")], [SCALE], ["0", "1"], [0, 1, 1], SPLIT, SAME_RULE),
+        ([rule("==", 0)], [rule("!=", 0)], [0, 1, 2], None, SPLIT, SAME_RULE),
+        ([rule("!=", 1, positive="b", negative="a"), CODE], [HOT], [1, 2],
+         [0, 1], SPLIT, SAME_RULE),
+        ([rule("==", False)], [WHOLE, HOT], [False, True], None, SPLIT,
+         SAME_RULE),
+        # 分けた後の 1 が, 次の段の条件の 1 と同じとは限らない
+        ([rule("==", 3)], [rule("==", 1)], [1, 2, 3], None, SPLIT, SAME_RULE),
+        # 書き換えた後の列の平均は, 渡す値の手がかりにならない
+        ([rule("==", 2)], [rule("==", 1), SCALE], [1, 2, 2], None, SPLIT,
+         SAME_RULE),
+        # 次の段が除いた種類と, 一覧からあふれた種類は, 一覧に残らない
+        ([rule("==", 2)], [rule("!=", 2, "filter_rows"), HOT], [0, 1, 2],
+         None, SPLIT, SAME_RULE),
+        ([rule("==", 1)], [{**HOT, "max_categories": 2}], [1, 1, 2, 2, 3],
+         None, SPLIT, SAME_RULE),
+        # 0 から 1 の割合を 0.5 で分けると, 最小と最大は 0 と 1 のまま
+        ([rule(">=", 0.5)], [RANGE], [0.0, 0.3, 0.7, 1.0], None, SPLIT,
+         SAME_RULE),
+        ([rule("==", "２")], [LOWER, HOT], ["１", "２"], None,
+         "「0」が、2 段目「傘」が別々の種類として学習した値 (1、2) の",
+         SAME_RULE),
+        # 前の段の条件の値を, 数に変えられる. 除く値だけの条件でも同じ
+        ([rule("==", "1")], [rule("!=", "不明", "filter_rows"), WHOLE],
+         ["1", "2", "不明"], None, SPLIT, SAME_RULE),
+        ([rule("==", "不明")], [rule("!=", "不明", "filter_rows"), WHOLE],
+         ["1", "2", "不明"], None, SPLIT, SAME_RULE),
+        # 空かどうかで分けた答えは, 次の段の条件では作り直せない
+        ([rule("notna")], [HOT], ["晴", None], None, SPLIT, ONLY_KINDS),
+        # 次の段が 2 通りの書き方を別の種類として学習している
+        ([LOWER], [HOT], ["Hare", "HARE", "Ame"], None,
+         "「hare」が、2 段目「傘」が別々の種類として学習した値 (Hare、HARE) "
+         "の", ONE_WRITING),
+        ([LOWER], [{**HOT, "max_categories": 3}], ["Hare", "HARE", "Ame"],
+         ["Hare", "HARE", "ame"],
+         "「hare」が、2 段目「傘」が別々の種類として学習した値 (Hare、HARE) "
+         "の", ONE_WRITING),
+        # 前処理では説明できない書き方の違い
+        ([], [HOT], ["hare", "ame"], ["Hare", "Ame"],
+         "(ame、hare) が、2 段目「傘」が学習した値 (Hare、Ame) のどれとも",
+         ONE_WRITING),
+        ([], [{**HOT, "max_categories": 2}], ["hare", "ame"], ["Hare", "Ame"],
+         "(ame、hare) が、2 段目「傘」が学習した値 (Hare、Ame) のどれとも",
+         ONE_WRITING),
+        # 1 と 01 は別のクラス
+        ([], [HOT], ["1", "01"], ["1.0"],
+         "(01、1) が、2 段目「傘」が学習した値", ONE_WRITING),
+        # 文字の条件に, どの答えも合わない
+        ([], [rule("==", "Hare")], ["hare", "ame"], ["Hare", "Ame"], FLAT,
+         ONLY_KINDS),
+        ([], [rule("==", "Hare", "filter_rows"), DROP], ["hare", "ame"],
+         ["Hare", "Ame"], FLAT, ONLY_KINDS),
+        # 文字の答えの番号は, 数の条件の値と関係が無い
+        ([CODE], [rule(">=", 500)], ["低", "高"], [100, 900], FLAT,
+         ONLY_KINDS),
+    ], ids=["compare", "equal", "scale", "split", "split-plain",
+            "split-kinds", "split-number", "split-zero", "split-swapped",
+            "split-swapped-scale", "split-swapped-text", "split-swapped-rule",
+            "split-swapped-codes", "split-bool",
+            "split-condition", "split-changed-scale",
+            "split-filter", "split-full", "split-rate", "split-changed",
+            "split-whole", "split-unknown", "split-blank", "either", "either-full", "case", "case-full",
+            "twins", "never", "none-left", "code-least"]
+)
 def test_values_that_cannot_be_passed(
     first: list[dict[str, Any]], second: list[dict[str, Any]],
-    values: list[Any], learned: Optional[list[Any]], reason: str
+    values: list[Any], learned: Optional[list[Any]], reason: str, way: str
 ) -> None:
     """
     次の段が学習した書き方と型にできなければ, 渡さずに, どの段のどの列が
@@ -367,6 +420,8 @@ def test_values_that_cannot_be_passed(
         次の段が学習した値 (None なら前の段と同じ)
     reason: str
         文に入るはずの理由
+    way: str
+        文に入るはずの, 渡せるようにする方法
 
     Returns
     ----------
@@ -379,9 +434,7 @@ def test_values_that_cannot_be_passed(
         "1 段目「天気」の予測を、2 段目「傘」の入力の列「sky」に渡せません。"
     )
     assert reason in text
-    assert text.endswith(
-        "にそろえて 2 段目「傘」を学習し直すと、つなげます。"
-    )
+    assert way in text
 
 
 @pytest.mark.parametrize(("second", "learned"), [
@@ -427,7 +480,8 @@ def test_known_differences_are_not_refused(
 ], ids=["full", "blank"])
 def test_unlearned_kinds_are_not_predicted(given: list[Any]) -> None:
     """
-    次の段が学習していない種類の行だけ, 空にして予測しないことを確かめる関数
+    次の段が学習していない種類の行だけ, 値は渡したまま, 予測しない理由を付け
+    ることを確かめる関数
 
     Parameters
     ----------
@@ -442,18 +496,63 @@ def test_unlearned_kinds_are_not_predicted(given: list[Any]) -> None:
     steps = [rule("==", 2, name="flag"), TEXT, HOT]
     found, reasons = passed([], steps, [1, 2, 3], [1, 2], given)
     assert [None if pd.isna(one) else one for one in found] == [
-        {"1": 1, "2": 2}.get(one) for one in given
+        None if one is None else int(one) for one in given
     ]
-    assert {type(one) for one in found} == {int, float}
+    assert {type(one) for one in found if not pd.isna(one)} == {int}
     text = ("1 段目「天気」の予測「3」は、2 段目「傘」が学習した「sky」の値 "
             "(1、2) に無いので、予測していません。")
     assert reasons == [text if one == "3" else None for one in given]
 
 
-def test_codes_are_passed_when_names_make_no_difference() -> None:
+@pytest.mark.parametrize(("first", "second", "values", "learned", "lost"), [
+    ([], [CODE], ["晴", "雨"], ["晴", "雨天"], "雨"),
+    ([], [FILL, HOT], [1, 2], [0, 1], "2"),
+    # 1 と 01 は別のクラス
+    ([], [HOT], ["1", "01"], ["1"], "01"),
+    # 次の段が除く「不明」の行は, 学習していない種類とは別
+    ([], [rule("!=", "不明", "filter_rows"), HOT], ["不明", "晴", "雨"],
+     ["雨", "不明"], "晴"),
+    # 番号の 0 は除かれて, 1 と 2 は種類に当たるが, 元の値も 2 つ当たる
+    ([CODE], [rule("!=", 0, "filter_rows"), HOT], [1, 2, 3], [1, 2], "3"),
+], ids=["partly", "frequent", "twins", "filtered", "codes"])
+def test_one_unlearned_kind_does_not_stop_the_others(
+    first: list[dict[str, Any]], second: list[dict[str, Any]],
+    values: list[Any], learned: list[Any], lost: str
+) -> None:
     """
-    元の値ではどの答えも同じになる条件なら, 学習のときの番号で渡すことを
-    確かめる関数
+    答えの一部だけが次の段の種類に無ければ, 断らずに, その答えの行だけ予測
+    しないことを確かめる関数
+
+    Parameters
+    ----------
+    first: list[dict[str, Any]]
+        前の段の前処理
+    second: list[dict[str, Any]]
+        次の段の前処理
+    values: list[Any]
+        前の段が学習した値
+    learned: list[Any]
+        次の段が学習した値
+    lost: str
+        次の段が学習していない答え
+
+    Returns
+    ----------
+    None
+    """
+    found, reasons = passed(first, second, values, learned)
+    classes = fitted([], values, "sky").classes
+    assert list(map(str, found)) == classes
+    assert [reason is not None for reason in reasons] == [
+        name == lost for name in classes
+    ]
+
+
+def test_doubtful_values_in_the_past_are_told_apart() -> None:
+    """
+    次の段が過去の値も使うときは, 頼れない値 (学習していない種類と, 前の段が
+    予測しなかった行の答え) だけを別の種類に替えた並びと, その値を過去に使う
+    行の理由を返すことを確かめる関数
 
     Parameters
     ----------
@@ -463,29 +562,387 @@ def test_codes_are_passed_when_names_make_no_difference() -> None:
     ----------
     None
     """
-    found, _ = passed([CODE], [rule(">=", 1)], [1, 2], [0, 1])
+    before = fitted([], ["晴", "雨", "雪"], "sky")
+    after = fitted(LAST, ["晴", "雨", "晴"])
+    given = pd.Series(["晴", "雪", "雨", None], dtype=object)
+    unseen = ("この行が使う過去の「sky」に、2 段目「傘」が学習していない値 (雪) "
+              "が入るので、予測していません。")
+    skipped = ("この行が使う過去の「sky」に、1 段目「天気」が予測しなかった行の"
+               "答えが入るので、予測していません。")
+    found = linked_values(before, after, given, LINK)
+    assert found.values.tolist()[:3] == ["晴", "雪", "雨"]
+    (known, reason), = found.pasts
+    assert (known.tolist()[:3], reason) == (["晴", "晴", "雨"], unseen)
+    assert pd.isna(known.iloc[3])
+    doubted = pd.Series([True, False, True, False])
+    found = linked_values(before, after, given, LINK, doubted)
+    assert [(known.tolist()[:3], reason) for known, reason in found.pasts] == [
+        (["晴", "晴", "雨"], unseen), (["雨", "雪", "晴"], skipped)
+    ]
+    # 過去の値を使わない段と, 全ての種類を学習した段には要らない
+    after = fitted([HOT], ["晴", "雨"])
+    assert not linked_values(before, after, given, LINK, doubted).pasts
+    after = fitted(LAST, ["晴", "雨", "雪", "晴"])
+    assert not linked_values(before, after, given, LINK).pasts
+    # 数の予測も同じ
+    before.form = "column"
+    values = pd.Series([0.5, 1.5, 2.5, None])
+    after = fitted([LAG], [0.5, 1.5, 2.5])
+    (known, reason), = linked_values(
+        before, after, values, LINK, doubted
+    ).pasts
+    assert (known.tolist()[:3], reason) == ([1.5, 1.5, 3.5], skipped)
+    assert not linked_values(before, after, values, LINK).pasts
+    after = fitted([SCALE], [0.5, 1.5, 2.5])
+    assert not linked_values(before, after, values, LINK, doubted).pasts
+
+
+def test_rows_that_use_the_past() -> None:
+    """
+    頼れない値を過去の値に使う行だけを選び, 前処理で行の数が変わる段では選ば
+    ないことを確かめる関数
+
+    Parameters
+    ----------
+    None
+
+    Returns
+    ----------
+    None
+    """
+    table = pd.DataFrame({"sky": [1.0, 2.0, 3.0, 4.0], "x": [1, 2, 3, np.nan]})
+    known = table["sky"].mask(table["sky"] == 2, 9)
+    found = Passed(table["sky"], table["sky"], [None] * 4, ((known, "理由"), ))
+
+    def shifted(frame: pd.DataFrame) -> pd.DataFrame:
+        result = frame.assign(sky=frame["sky"].shift(1))
+
+        return result
+
+    after: Any = SimpleNamespace(dataset=SimpleNamespace(transform=shifted))
+    assert uses_past(after, table, "sky", found) == [None, None, "理由", None]
+    after.dataset.transform = lambda frame: frame.iloc[:2]
+    assert uses_past(after, table, "sky", found) == [None] * 4
+
+
+@pytest.mark.parametrize(("first", "second", "values", "learned"), [
+    # 番号の 0 が条件の 0 と同じでも, 番号で学習したとは限らない
+    ([CODE], [rule("!=", 0, "filter_rows")], [1, 2, 3], None),
+    ([CODE], [rule("!=", 0, "filter_rows"), HOT], [1, 2, 3], None),
+    ([CODE], [HOT], [0, 1, 2], None),
+    ([CODE], [rule(">=", 2)], [1, 2], None),
+    # 初めの条件の 0 だけでなく, 後の条件の値も見る
+    ([CODE], [rule("==", 0, name="flag"), rule("in", [10, 20], name="more")],
+     [10, 20], None),
+    # 文字と比べる条件は, 番号の列にはかけられない
+    ([CODE], [rule("==", "1")], ["1", "2", "不明"], None),
+    # 数にできない種類を除いてから, 数に変える
+    ([], [rule("!=", "不明", "filter_rows"), WHOLE], ["1", "2", "不明"], None),
+    ([CODE], [rule("!=", "不明", "filter_rows"), WHOLE],
+     ["1", "2", "不明"], None),
+    # 前の段が答えない値を, 次の段の条件だけが知っている
+    ([], [rule("==", 3)], [1, 2], [1, 2, 3]),
+    ([], [rule(">=", 5)], [1, 2], [1, 2, 9]),
+    # 次の段が書き方をそろえると, 2 つの答えが同じ種類になる
+    ([CODE], [LOWER, HOT], ["HARE", "Hare"], ["Hare", "0"]),
+], ids=["not-zero", "not-zero-kinds", "grades", "least", "later-rule",
+        "text-rule", "unknown", "unknown-codes", "missing", "larger",
+        "merged"])
+def test_answers_that_can_be_read_are_passed(
+    first: list[dict[str, Any]], second: list[dict[str, Any]],
+    values: list[Any], learned: Optional[list[Any]]
+) -> None:
+    """
+    前の段の答えのままで次の段が読めるなら, ほかの書き方と比べずに, いつも
+    その答えを渡すことを確かめる関数
+
+    Parameters
+    ----------
+    first: list[dict[str, Any]]
+        前の段の前処理
+    second: list[dict[str, Any]]
+        次の段の前処理
+    values: list[Any]
+        前の段が学習した値 (名前の順)
+    learned: Optional[list[Any]]
+        次の段が学習した値 (None なら前の段と同じ)
+
+    Returns
+    ----------
+    None
+    """
+    found, reasons = passed(first, second, values, learned)
+    assert list(map(str, found)) == list(map(str, values))
+    assert reasons == [None] * len(values)
+
+
+@pytest.mark.parametrize("bound", [0.5, 1, 5])
+@pytest.mark.parametrize(("more", "after"), [
+    ({}, []), ({"name": "flag"}, [DROP]), ({}, [HOT]), ({}, [SCALE]),
+    ({}, [CODE])
+], ids=["same", "flag", "kinds", "scale", "codes"])
+def test_the_same_rule_is_met(
+    bound: float, more: dict[str, Any], after: list[dict[str, Any]]
+) -> None:
+    """
+    2 つの段が同じ条件で値を分けていれば, 1 の答えが条件に合い, 0 の答えが
+    合わない値で渡すことを確かめる関数
+
+    Parameters
+    ----------
+    bound: float
+        条件の境目
+    more: dict[str, Any]
+        次の段の条件の, 残りの引数
+    after: list[dict[str, Any]]
+        次の段の, 条件の後の手順
+
+    Returns
+    ----------
+    None
+    """
+    rain = [0.0, 0.4, 0.7, 2.0, 7.5, 12.0]
+    step = rule(">=", bound)
+    found, reasons = passed([step], [{**step, **more}, *after], rain)
+    assert [value >= bound for value in found] == [False, True]
+    assert reasons == [None, None]
+    # 番号に変えて学習した段も同じ
+    named = rule(">=", bound, positive="雨", negative="晴")
+    found, _ = passed([named, CODE], [{**step, **more}, *after], rain)
+    assert [value >= bound for value in found] == [False, True]
+
+
+def test_the_same_side_is_passed() -> None:
+    """
+    次の段の条件が, 前の段の 0 と 1 を元の値と同じように分けるなら, 向きに
+    合わせて渡すことを確かめる関数
+
+    Parameters
+    ----------
+    None
+
+    Returns
+    ----------
+    None
+    """
+    # 1 と同じかで分けた答えは, 元の値として読んでも, 答えのまま読んでも同じ
+    found, _ = passed([rule("==", 1)], [rule("in", [1])], [0, 1, 2])
     assert found == [0, 1]
-    found, _ = passed([CODE], [rule(">=", 2)], [1, 2])
-    assert found == [1, 2]
+    # 0 と 1 がどちらも 5 より小さいので, 5 の両側の値を渡す
+    found, _ = passed([rule(">=", 5)], [rule("<", 5)], [1, 5, 9])
+    assert found[0] < 5 <= found[1]
+    # 0 と同じかで分けた答えの 1 は, 元の値の 0
+    found, _ = passed([rule("==", 0)], [rule("==", 0)], [0, 1, 2])
+    assert found[0] != 0 and found[1] == 0
 
 
-def test_zero_led_kind_is_not_merged() -> None:
+@pytest.mark.parametrize("steps", [
+    [SCALE], [RANGE], [HOT], [CODE], [{"op": "clip", "columns": ["sky"]},
+                                     SCALE]
+], ids=["scale", "range", "kinds", "codes", "clip"])
+@pytest.mark.parametrize("bound", [1, 5])
+def test_split_answers_in_the_table_are_passed(
+    steps: list[dict[str, Any]], bound: float
+) -> None:
     """
-    1 と 01 を別のクラスとして答える段から, 1 だけを学習した段に, 01 を 1 と
-    して渡さないことを確かめる関数
+    次の段が, 分けた後の 0 と 1 に書き換えた表で学習していて, その手がかりが
+    残っていれば, 0 と 1 をそのまま渡すことを確かめる関数
 
     Parameters
     ----------
-    None
+    steps: list[dict[str, Any]]
+        次の段の前処理
+    bound: float
+        前の段の条件の境目
 
     Returns
     ----------
     None
     """
-    found, reasons = passed([], [HOT], ["1", "01"], ["1"])
-    assert pd.isna(found[0]) and found[1] == "1"
-    assert reasons[0] is not None and "予測「01」は" in reasons[0]
-    assert reasons[1] is None
+    found, reasons = passed(
+        [rule(">=", bound)], steps, [0.0, 0.4, 2.0, 7.5], [0, 1, 0, 1, 1]
+    )
+    assert (found, reasons) == (["0", "1"], [None, None])
+
+
+@pytest.mark.parametrize(("first", "steps", "values", "learned"), [
+    # 標準偏差から 0 と 1 だけの列だと分かるので, 割合を分けた段でも渡せる
+    ([rule(">=", 0.5)], [SCALE], [0.0, 0.3, 0.7, 1.0], [0, 1, 1]),
+    # 真偽を分けた答えの 0 と 1 は, 真偽の値の書き方と違う
+    ([rule("==", False)], [HOT], [False, True], [0, 1]),
+    # 文字で付けた名前が条件にあれば, 分けた後の答えで学習している
+    ([rule("==", 2, positive="b", negative="a")], [rule("==", "b")],
+     [1, 2, 3], ["a", "b"]),
+], ids=["rate", "bool", "name"])
+def test_split_answers_with_a_clue_are_passed(
+    first: list[dict[str, Any]], steps: list[dict[str, Any]],
+    values: list[Any], learned: list[Any]
+) -> None:
+    """
+    分けた後の答えで学習したことが分かる段には, 答えのまま渡すことを確かめる
+    関数
+
+    Parameters
+    ----------
+    first: list[dict[str, Any]]
+        前の段の前処理
+    steps: list[dict[str, Any]]
+        次の段の前処理
+    values: list[Any]
+        前の段が学習した値
+    learned: list[Any]
+        次の段が学習した値
+
+    Returns
+    ----------
+    None
+    """
+    found, reasons = passed(first, steps, values, learned)
+    assert found == fitted(first, values, "sky").classes
+    assert reasons == [None, None]
+
+
+@pytest.mark.parametrize(("step", "learned", "expected"), [
+    (SCALE, [0, 1, 1], True), (SCALE, [0, 1] * 50, True),
+    (SCALE, [0, 0.5, 1], False), (SCALE, [1, 2, 2], False),
+    (SCALE, [0, 0.4, 2, 7.5], False), (SCALE, [1, 1], False),
+    (SCALE, [0, 0, 0, 2], False),
+    # 平均と標準偏差が, 6 行のうち 3 行が 1 の列と同じになる 3 行の列
+    (SCALE, [0.5 - 0.3 ** 0.5, 0.5, 0.5 + 0.3 ** 0.5], False),
+    (RANGE, [0, 1, 1], True), (RANGE, [0, 2], False), (RANGE, [1, 2], False),
+], ids=["two", "many", "three", "others", "amounts", "one", "wide", "rows",
+        "range",
+        "range-wide", "range-others"])
+def test_of_pair(
+    step: dict[str, Any], learned: list[Any], expected: bool
+) -> None:
+    """
+    覚えた平均や最小値が, 0 と 1 だけの列のものかを見分けることを確かめる関数
+
+    Parameters
+    ----------
+    step: dict[str, Any]
+        手順
+    learned: list[Any]
+        学習に使った列の値
+    expected: bool
+        0 と 1 だけの列のものか
+
+    Returns
+    ----------
+    None
+    """
+    bundle = fitted([step], learned)
+    state = bundle.dataset.recipe["steps"][0]["state"]["values"]["sky"]
+    pair = pd.Series([0, 1])
+    assert of_pair(pair, step, state, len(learned)) is expected
+    assert not of_pair(pd.Series([1, 1]), step, state, None)
+
+
+@pytest.mark.parametrize(("first", "second", "texts"), [
+    ([rule(">=", 1)], [], ["1", "0", "2", "0.5", "1.5", "-1999", "2001"]),
+    # 次の段の条件の値と, 2 つの値の間も調べる
+    ([rule(">=", 1)], [rule("<", 3)],
+     ["1", "3", "0", "4", "2", "0.5", "3.5", "-3999", "4003"]),
+    ([rule("==", True)], [], ["False", "True"]),
+    ([rule("==", "Hare")], [],
+     ["Hare", "hare", "HARE", " Hare ", "ほかの値"]),
+    # 前の段の条件と型の違う値は, 分ける前の値ではない
+    ([rule("==", 1)], [rule("==", "雨")],
+     ["1", "0", "2", "0.5", "1.5", "-1999", "2001"]),
+    ([rule("notna")], [], []),
+], ids=["number", "two", "bool", "text", "types", "blank"])
+def test_probe_texts(
+    first: list[dict[str, Any]], second: list[dict[str, Any]],
+    texts: list[str]
+) -> None:
+    """
+    分ける前の値の見本が, 条件で比べる値の両側にあることを確かめる関数
+
+    Parameters
+    ----------
+    first: list[dict[str, Any]]
+        前の段の前処理
+    second: list[dict[str, Any]]
+        次の段の前処理
+    texts: list[str]
+        見本の値
+
+    Returns
+    ----------
+    None
+    """
+    assert probe_texts(first, fitted(second, [1, 2]), "sky") == texts
+
+
+@pytest.mark.parametrize(("names", "steps", "learned", "way"), [
+    (["Ame", "Hare"], [HOT], ["Ame", "Hare"], NAMES),
+    (["Ame", "Hare"], [HOT], [0, 1], CODES),
+    (["Ame", "Hare"], [rule("==", 1)], [0, 1], CODES),
+    (["1", "2"], [rule("==", 1)], [1, 2], NAMES),
+    # 手がかりが無ければ, 表にふつう入っている元の値とみなす. 元の値が文字で,
+    # 次の段が数として使うなら番号
+    (["1", "2"], [SCALE], [1, 2], NAMES),
+    (["Ame", "Hare"], [SCALE], [0, 1], CODES),
+], ids=["kinds", "code-kinds", "code-rule", "rule", "none", "words"])
+def test_usual_way(
+    names: list[str], steps: list[dict[str, Any]], learned: list[Any],
+    way: str
+) -> None:
+    """
+    番号に変えて学習した段の答えを, 元の値と番号のどちらで渡すかを, 次の段に
+    残った値で決めることを確かめる関数
+
+    Parameters
+    ----------
+    names: list[str]
+        前の段の答え
+    steps: list[dict[str, Any]]
+        次の段の前処理
+    learned: list[Any]
+        次の段が学習した値
+    way: str
+        渡し方
+
+    Returns
+    ----------
+    None
+    """
+    after = fitted(steps, learned)
+    assert usual_way(after, "sky", names, ["0", "1"]) == way
+    # 番号に変えていない段には, 元の値しか無い
+    assert usual_way(after, "sky", names, []) == NAMES
+
+
+@pytest.mark.parametrize(("values", "second"), [
+    # 元の値ではどの答えも同じになる条件
+    ([1, 2], [rule(">=", 1)]),
+    ([1, 2], [rule(">=", 0.5)]),
+    # 番号の列にしか無い値と比べる条件. 元の値の 1 も条件に合うが, 番号で読める
+    ([1, 2], [rule("in", [0, 1], name="flag")]),
+    # 番号の列に, 文字と比べる条件をかけている
+    (["Ame", "Hare"], [rule("!=", "Hare", "filter_rows")]),
+], ids=["least", "between", "in", "words"])
+def test_codes_are_passed_to_a_table_of_codes(
+    values: list[Any], second: list[dict[str, Any]]
+) -> None:
+    """
+    次の段が番号の表で学習したと分かれば, 学習のときの番号で渡すことを確かめ
+    る関数
+
+    Parameters
+    ----------
+    values: list[Any]
+        前の段が学習した値
+    second: list[dict[str, Any]]
+        次の段の前処理
+
+    Returns
+    ----------
+    None
+    """
+    found, reasons = passed([CODE], second, values, [0, 1])
+    assert (list(map(int, found)), reasons) == ([0, 1], [None, None])
 
 
 def test_split_answers_go_to_a_column_of_their_own() -> None:
@@ -507,9 +964,50 @@ def test_split_answers_go_to_a_column_of_their_own() -> None:
     values = pd.Series(["1", "0"])
     for steps in ([], [SCALE], [HOT], [rule("==", 1)]):
         after = fitted(steps, [0, 1, 1])
-        assert linked_values(before, after, values, link)[0].tolist() == [1, 0]
+        found = linked_values(before, after, values, link)
+        assert list(map(str, found.values)) == ["1", "0"]
     with pytest.raises(LinkError):
         linked_values(before, after, values, LINK)
+
+
+@pytest.mark.parametrize(("first", "second", "values", "learned", "shown"), [
+    ([], [SCALE], [1, 2], None, ["1", "2"]),
+    ([CODE], [HOT], ["Ame", "Hare"], None, ["Ame", "Hare"]),
+    ([CODE], [HOT], ["Ame", "Hare"], [0, 1], ["0", "1"]),
+    ([LOWER], [HOT], ["Ame", "Hare"], None, ["ame", "hare"]),
+    ([rule(">=", 1)], [rule(">=", 1)], [0.4, 7.5], None, ["0", "1"]),
+], ids=["numbers", "names", "codes", "writing", "rule"])
+def test_answers_for_the_table(
+    first: list[dict[str, Any]], second: list[dict[str, Any]],
+    values: list[Any], learned: Optional[list[Any]], shown: list[str]
+) -> None:
+    """
+    結果の表には, 渡す値の型や見本ではなく, 次の段が学習した元の値か番号で,
+    前の段の答えが出ることを確かめる関数
+
+    Parameters
+    ----------
+    first: list[dict[str, Any]]
+        前の段の前処理
+    second: list[dict[str, Any]]
+        次の段の前処理
+    values: list[Any]
+        前の段が学習した値
+    learned: Optional[list[Any]]
+        次の段が学習した値 (None なら前の段と同じ)
+    shown: list[str]
+        表に出る答え
+
+    Returns
+    ----------
+    None
+    """
+    before = fitted(first, values, "sky")
+    after = fitted(second, values if learned is None else learned)
+    rows = pd.Series([*before.classes, None], dtype=object)
+    found = linked_values(before, after, rows, LINK)
+    assert found.answers.tolist()[:2] == shown
+    assert found.answers.isna().tolist() == [False, False, True]
 
 
 def test_other_predictions_are_passed_as_they_are() -> None:
@@ -527,16 +1025,17 @@ def test_other_predictions_are_passed_as_they_are() -> None:
     """
     before, after = fitted([], [1, 2], "sky"), fitted([HOT], ["晴", "雨"])
     blank = pd.Series([None, None], dtype=object)
-    assert linked_values(before, after, blank, LINK)[0] is blank
+    assert linked_values(before, after, blank, LINK).values is blank
     split = fitted([rule("==", 2)], [1, 2], "sky")
     unused = fitted([DROP], [1, 2])
     given = pd.Series(["0", "1"])
-    assert linked_values(split, unused, given, LINK) == (given, [None, None])
+    found = linked_values(split, unused, given, LINK)
+    assert found.values is given and found.reasons == [None, None]
     before.form = "column"
     values = pd.Series([0.5, 1.5])
     for steps in ([], [SCALE], [rule(">=", 2)]):
         after = fitted(steps, [1, 2])
-        assert linked_values(before, after, values, LINK)[0] is values
+        assert linked_values(before, after, values, LINK).values is values
 
 
 @pytest.mark.parametrize(("steps", "learned", "shown"), [
@@ -547,8 +1046,8 @@ def test_numbers_are_not_passed_as_kinds(
     steps: list[dict[str, Any]], learned: list[Any], shown: str
 ) -> None:
     """
-    前の段が予測した数を, 種類として学習した次の段に渡さないことを確かめる
-    関数
+    前の段が予測した数が, 種類として学習した次の段の値のどれとも合わなければ,
+    渡さないことを確かめる関数
 
     Parameters
     ----------
@@ -566,10 +1065,34 @@ def test_numbers_are_not_passed_as_kinds(
     before, after = fitted([], [1, 2], "sky"), fitted(steps, learned)
     before.form = "column"
     with pytest.raises(LinkError) as caught:
-        linked_values(before, after, pd.Series([1.0, 1.7]), LINK)
+        linked_values(before, after, pd.Series([1.3, 1.7]), LINK)
     text = str(caught.value)
-    assert f"決まった種類の値 {shown} として学習しています。" in text
+    assert f"2 段目「傘」が学習した種類 {shown} のどれとも合いません。" in text
     assert text.endswith("数のまま使う前処理で学習し直すと、つなげます。")
+
+
+def test_numbers_out_of_the_learned_kinds_are_not_predicted() -> None:
+    """
+    前の段が予測した数の一部だけが次の段の種類に無ければ, その行だけ予測しない
+    ことを確かめる関数
+
+    Parameters
+    ----------
+    None
+
+    Returns
+    ----------
+    None
+    """
+    before = fitted([], [1, 2], "sky")
+    before.form = "column"
+    after = fitted([WHOLE, HOT], [1.0, 2.0, 3.0])
+    values = pd.Series([1.2, 4.61234, 2.9, None, 4.61234])
+    found = linked_values(before, after, values, LINK)
+    pd.testing.assert_series_equal(found.values, values)
+    text = ("1 段目「天気」の予測「4.612」は、2 段目「傘」が学習した「sky」の値 "
+            "(1、2、3) に無いので、予測していません。")
+    assert found.reasons == [None, text, None, None, text]
 
 
 @pytest.mark.parametrize(("steps", "expected"), [
@@ -613,184 +1136,3 @@ def test_learned_values(
     None
     """
     assert learned_values(fitted(steps, [2, 1, 2]), "sky") == expected
-
-
-def chained(
-    api: TestClient, root: Path, home: Path, frame: pd.DataFrame,
-    first: list[dict[str, Any]], second: list[dict[str, Any]],
-    weight: list[list[float]], bias: list[float]
-) -> Any:
-    """
-    x から sky を当てる段と, sky から傘が要るかを当てる段をつないで推論する
-    関数
-
-    Parameters
-    ----------
-    api: TestClient
-        クライアント
-    root: Path
-        一時ディレクトリ
-    home: Path
-        ML-Pathfinder の保存場所
-    frame: pd.DataFrame
-        x, sky, label の表 (sky の答えは x の 1.5 と 2.5 で変わる)
-    first: list[dict[str, Any]]
-        1 段目の sky の前処理
-    second: list[dict[str, Any]]
-        2 段目の sky の前処理
-    weight: list[list[float]]
-        2 段目の重み
-    bias: list[float]
-        2 段目の切片
-
-    Returns
-    ----------
-    response: Any
-        段をつないだ推論の返事
-    """
-    kinds = frame["sky"].nunique()
-    weather = write_stage(api, root / "weather", frame, {
-        "target": "sky",
-        "steps": [{"op": "drop_columns", "columns": ["label"]}, *first],
-    }, [[0.0], [8.0], [16.0]][:kinds], [0.0, -12.0, -32.0][:kinds])
-    umbrella = write_stage(api, root / "umbrella", frame, {
-        "target": "label",
-        "steps": [{"op": "drop_columns", "columns": ["x"]}, *second],
-    }, weight, bias)
-    save_chain(home, {"sky": str(frame["sky"].iloc[-1]), "label": "要る"})
-    source = root / "given.csv"
-    frame.to_csv(source, index=False)
-    response = api.post(f"/api/chains/{PROBLEM_ID}/predict", json={
-        "bundles": {"天気": weather, "傘": umbrella}, "source": str(source),
-    })
-
-    return response
-
-
-@pytest.mark.parametrize(("names", "first", "step"), [
-    ((1, 2), [], rule("==", 2)),
-    ((1, 2), [], rule(">=", 2)),
-    ((False, True), [], rule("==", True)),
-    # (クラスは名前の順に並ぶ)
-    (("HARE", "Snow"), [LOWER], rule("==", "Snow")),
-], ids=["equal", "least", "bool", "writing"])
-def test_chain_meets_the_condition(
-    client: TestClient, tmp_path: Path, pathfinder_home: Path,  # noqa: F811
-    names: tuple[Any, Any], first: list[dict[str, Any]], step: dict[str, Any]
-) -> None:
-    """
-    次の段がつなぎの列に条件をかけていても, 本当の値を渡したときと同じ答えに
-    なることを確かめる関数
-
-    Parameters
-    ----------
-    client: TestClient
-        クライアント
-    tmp_path: Path
-        一時ディレクトリ
-    pathfinder_home: Path
-        ML-Pathfinder の保存場所
-    names: tuple[Any, Any]
-        つなぎの列の値
-    first: list[dict[str, Any]]
-        1 段目の sky の前処理
-    step: dict[str, Any]
-        2 段目の条件
-
-    Returns
-    ----------
-    None
-    """
-    x = np.linspace(0, 3, 40)
-    frame = pd.DataFrame({
-        "x": x, "sky": [names[int(item)] for item in x > 1.5],
-        "label": np.where(x > 1.5, "要る", "要らない"),
-    })
-    response = chained(client, tmp_path, pathfinder_home, frame, first,
-                       [step], [[-5.0], [5.0]], [2.5, -2.5])
-    assert response.status_code == 201, response.text
-    rows = client.get(
-        f"/api/results/{response.json()['id']}/rows?limit=100"
-    ).json()["rows"]
-    assert [row["prediction"] for row in rows] == list(frame["label"])
-
-
-def test_chain_skips_only_the_unlearned_kind(
-    client: TestClient, tmp_path: Path, pathfinder_home: Path  # noqa: F811
-) -> None:
-    """
-    2 段目が学習していない種類を 1 段目が答えた行だけ, 予測せずに理由を書く
-    ことを確かめる関数
-
-    Parameters
-    ----------
-    client: TestClient
-        クライアント
-    tmp_path: Path
-        一時ディレクトリ
-    pathfinder_home: Path
-        ML-Pathfinder の保存場所
-
-    Returns
-    ----------
-    None
-    """
-    # 2 段目の学習では, 正解が空の雪の行を使わない
-    x = np.linspace(0, 3, 40)
-    sky = np.where(x > 2.5, "3雪", np.where(x > 1.5, "2雨", "1晴"))
-    label = np.where(x > 1.5, "要る", "要らない").astype(object)
-    label[x > 2.5] = None
-    frame = pd.DataFrame({"x": x, "sky": sky, "label": label})
-    response = chained(client, tmp_path, pathfinder_home, frame, [], [HOT],
-                       [[-5.0, 5.0], [5.0, -5.0]], [0.0, 0.0])
-    assert response.status_code == 201, response.text
-    place = f"/api/results/{response.json()['id']}"
-    rows = client.get(f"{place}/rows?limit=100").json()["rows"]
-    unseen = [row for row in rows if row["status"] == "skipped"]
-    assert len(unseen) == int((x > 2.5).sum())
-    assert {row["reason"] for row in unseen} == {
-        "1 段目「天気」の予測「3雪」は、2 段目「傘」が学習した「sky」の値 "
-        "(1晴、2雨) に無いので、予測していません。"
-    }
-    assert all(row["prediction"] is None for row in unseen)
-    assert {row["prediction"] for row in rows if row["status"] == "ok"} == {
-        "要る", "要らない"
-    }
-
-
-def test_chain_refuses_values_of_another_kind(
-    client: TestClient, tmp_path: Path, pathfinder_home: Path  # noqa: F811
-) -> None:
-    """
-    1 段目の答えを 2 段目が学習した値にできなければ, 結果を作らずに, 段と列の
-    名前を伝えることを確かめる関数
-
-    Parameters
-    ----------
-    client: TestClient
-        クライアント
-    tmp_path: Path
-        一時ディレクトリ
-    pathfinder_home: Path
-        ML-Pathfinder の保存場所
-
-    Returns
-    ----------
-    None
-    """
-    x = np.linspace(0, 3, 40)
-    frame = pd.DataFrame({
-        "x": x, "sky": np.where(x > 1.5, 900, 100),
-        "label": np.where(x > 1.5, "要る", "要らない"),
-    })
-    response = chained(client, tmp_path, pathfinder_home, frame,
-                       [rule(">=", 500)], [SCALE], [[-5.0], [5.0]],
-                       [0.0, 0.0])
-    assert response.status_code == 400
-    assert response.json()["detail"] == (
-        "1 段目「天気」の予測を、2 段目「傘」の入力の列「sky」に渡せません。"
-        "1 段目「天気」は、「sky」の値を前処理の条件で 2 つに分けてから学習"
-        "しているので、答えを元の値に戻せません。「sky」の値の書き方を 1 段目"
-        "「天気」の答え (0、1) にそろえて 2 段目「傘」を学習し直すと、つなげます。"
-    )
-    assert client.get("/api/results").json() == []
