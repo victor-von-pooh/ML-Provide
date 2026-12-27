@@ -525,15 +525,18 @@ def test_unscaled_result_is_not_judged_by_training(
         text = "\n".join([brief["reason"], *brief["points"]])
         roles = [item["role"] for item in brief["measures"]]
         assert brief["points"][0].startswith("予測が標準化されたままの値なので")
-        assert brief["next"] == UNIT_NOTES["standardized"]["next"]
         if name != "same":
             assert "正解と比べていません" in text
+            # 保存し直しても比べられないので, 比べるための直し方を出さない
+            assert "比べるときは" not in text
         if level == "good":
             assert brief["level"] == "unknown"
+            assert brief["next"] == UNIT_NOTES["standardized"]["next"]
             assert TRUTH_REFERENCE not in text and "basis" not in brief
             assert roles and set(roles) == {"other"}
         else:
             assert (brief["level"], brief["verdict"]) == ("bad", "unreliable")
+            assert "学び直してください" in brief["next"]
             assert not brief["reason"].startswith("予測が標準化された")
             assert (TRUTH_REFERENCE in text) == (name != "same")
             assert roles[0] == "basis"

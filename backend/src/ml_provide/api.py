@@ -49,7 +49,7 @@ from ml_provide.briefs import (
     chain_verdict,
     decision_counts,
     safe_brief,
-    without_missing_field,
+    uncompared_reason,
 )
 from ml_provide.bundle_kinds import readable_bundle
 from ml_provide.cache import (
@@ -4106,10 +4106,9 @@ def truth_view(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
     found = meta.get("truth_metric")
     if meta.get("output_form") != "array" or not isinstance(found, dict):
         return None
-    reason = found.get("reason")
     truth = {
         "rows": found.get("rows"), "value": found.get("value"),
-        "reason": without_missing_field(str(reason)) if reason else None,
+        "reason": uncompared_reason(meta),
     }
 
     return truth

@@ -18,7 +18,7 @@ from ml_eda.media import METADATA_TABLE
 from ml_inference.arrays import array_errors, output_first
 
 from ml_provide.array_view import array_view
-from ml_provide.briefs import without_missing_field
+from ml_provide.briefs import uncompared_reason
 from ml_provide.sentences import inner
 from ml_provide.value_units import UNSCALED_WHY
 
@@ -379,7 +379,7 @@ def item_truth(
         (推論のときに正解が見つからなかった結果は ML-Inference の理由の文)
     """
     truth = meta.get("truth_metric") or {}
-    uncompared = without_missing_field(str(truth.get("reason") or ""))
+    uncompared = uncompared_reason(meta)
     given = cell_text(frame, truth.get("column"), row)
     if not given:
         return None, uncompared or "この件には正解がありません。"

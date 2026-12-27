@@ -221,6 +221,8 @@ MISSING_FIELD_FIXES = (
     (f"する{MISSING_FIELD}", "してください。"),
     (f"す{MISSING_FIELD}", "してください。"),
 )
+# 渡したデータの正解と比べなかった理由の文の, 比べるための直し方の始まり
+COMPARE_ADVICE = "比べるときは、"
 # 列の出力でない結果の, 差がはっきりしないときと当てにならないときの次に
 # すること (入力は列でないことが多いので, 列でなくモデルの定義を見直す)
 OUTPUT_UNCLEAR_NEXT = (
@@ -1598,25 +1600,33 @@ def output_next(meta: dict[str, Any]) -> str:
     return ARRAY_LOOK_NEXT if measured is None else ARRAY_NEXT
 
 
-def without_missing_field(text: str) -> str:
+def uncompared_reason(meta: dict[str, Any]) -> Optional[str]:
     """
-    正解の配列が無い理由の文から, 画面に無い欄で選ぶ直し方を外す関数
+    渡したデータの正解と比べなかった理由を, 画面でできる直し方だけにして返す
+    関数
+
+    画面に無い欄で選ぶ直し方は外す. 数値の配列の予測が元の単位の値でなければ,
+    直しても比べられないので, 比べるための直し方を全て外す
 
     Parameters
     ----------
-    text: str
-        比べなかった理由 (ML-Inference の文)
+    meta: dict[str, Any]
+        result.yaml の中身 (truth_metric の reason は ML-Inference の文)
 
     Returns
     ----------
-    text: str
-        名前を付けて保存し直す直し方だけを残した文 (他の理由はそのまま)
+    text: Optional[str]
+        比べなかった理由 (比べたか, 理由の記録が無ければ None)
     """
+    reason = mapping(meta.get("truth_metric")).get("reason")
+    text = reason.strip() if isinstance(reason, str) else ""
+    if str(meta.get("value_unit")) in UNSCALED_WHY:
+        text = text.partition(COMPARE_ADVICE)[0]
     for tail, fixed in MISSING_FIELD_FIXES:
         if text.endswith(tail):
-            return f"{text.removesuffix(tail)}{fixed}"
+            text = f"{text.removesuffix(tail)}{fixed}"
 
-    return text
+    return text or None
 
 
 def truth_texts(meta: dict[str, Any]) -> tuple[Optional[str], Optional[str]]:
@@ -1653,9 +1663,7 @@ def truth_texts(meta: dict[str, Any]) -> tuple[Optional[str], Optional[str]]:
         return None, None
     value = truth.get("value")
     if not is_number(value):
-        reason = truth.get("reason")
-        text = reason.strip() if isinstance(reason, str) else ""
-        return None, without_missing_field(text) or None
+        return None, uncompared_reason(meta)
     why = UNSCALED_WHY.get(str(meta.get("value_unit")))
     if why is not None:
         return None, UNSCALED_TRUTH.format(why=why)
@@ -4337,7 +4345,8 @@ def unscaled_brief(
     そのまま使えないので, 判定できない (灰) にする. 灰にしたら, 学習のときの
     評価で判定したという文と, その数を判定に使ったという印を外す. 標準化して
     学習したかが分からない結果は, 正しい値のこともあるので, 判定を変えずに
-    断りだけを足す
+    断りだけを足す. 学習のときの評価が赤の結果は, 赤のままにし, 次にすることも
+    学び直す文のままにする (元の単位に直しても, 使えるモデルにはならないため)
 
     Parameters
     ----------
@@ -4366,14 +4375,14 @@ def unscaled_brief(
     ]
     found = {
         **{key: value for key, value in brief.items() if key != "title"},
-        "next": UNIT_NOTES[unit]["next"], "points": [reason, *kept],
+        "points": [reason, *kept],
     }
-    # 学習のときの評価が赤の結果は, その評価で決めた赤のまま
     if brief.get("level") == "bad":
         return found
     found.pop("basis", None)
     found.update(
         verdict="unknown", level="unknown", reason=reason,
+        next=UNIT_NOTES[unit]["next"],
         points=[reason, *(
             OUTPUT_UNCOMPARED if point == OUTPUT_REFERENCE
             else point.removesuffix(TRUTH_REFERENCE) for point in kept
