@@ -200,6 +200,16 @@ AUDIO_NEXT = (
     "1 件ずつ入力と出力の音声を聞き比べて、思った音になっているかを確認して"
     "ください。"
 )
+# 数値の配列の結果の, 当てになるときと判定できないときの次にすること (順に,
+# 渡したデータの正解と比べたときと, 比べていないとき)
+ARRAY_NEXT = (
+    "外れの大きい件から順に、どこがどれだけ外れているかを見て、使ってよいかを"
+    "決めてください。"
+)
+ARRAY_LOOK_NEXT = (
+    "1 件ずつ入力と予測を並べて見て、思った形になっているかを確認して"
+    "ください。"
+)
 # 数値の配列の予測が元の単位の値でないときの, 判定できない理由と, 渡した
 # データの正解と比べた数を出さない理由 ({why} は UNSCALED_WHY)
 UNSCALED_REASON = "{why}ので、このままでは元の単位の値として読めません。"
@@ -1551,7 +1561,7 @@ def output_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
         "decided": decided,
         "verdict": "unknown",
         "reason": reason,
-        "next": AUDIO_NEXT if form == "audio" else OUTPUT_NEXT,
+        "next": output_next(meta),
         "points": [point],
         "headline": headline,
         "headline_note": note,
@@ -1560,6 +1570,32 @@ def output_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
     }
 
     return brief
+
+
+def output_next(meta: dict[str, Any]) -> str:
+    """
+    列の出力でない結果の, 当てになるときと判定できないときの次にすることを
+    返す関数
+
+    Parameters
+    ----------
+    meta: dict[str, Any]
+        result.yaml の中身
+
+    Returns
+    ----------
+    text: str
+        出力の見方に合わせた文 (音声は聞き比べる. 数値の配列は, 正解と
+        比べた数があれば外れの大きい件から見る)
+    """
+    form = meta.get("output_form")
+    if form == "audio":
+        return AUDIO_NEXT
+    if form != "array":
+        return OUTPUT_NEXT
+    measured, _ = truth_texts(meta)
+
+    return ARRAY_LOOK_NEXT if measured is None else ARRAY_NEXT
 
 
 def without_missing_field(text: str) -> str:
@@ -5353,10 +5389,7 @@ def followed_rule(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
             {point: f"{point}{TRUTH_REFERENCE}"} if point is not None
             else {OUTPUT_UNCOMPARED: OUTPUT_REFERENCE}
         )
-        good = (
-            AUDIO_NEXT if meta.get("output_form") == "audio" else OUTPUT_NEXT
-        )
-        rule = {"use": OUTPUT_USES, "good": good,
+        rule = {"use": OUTPUT_USES, "good": output_next(meta),
                 "unclear": OUTPUT_UNCLEAR_NEXT, "bad": OUTPUT_RETRY_NEXT,
                 "points": swaps}
     else:

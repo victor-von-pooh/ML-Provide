@@ -1,5 +1,6 @@
 import { createContext, useContext } from 'react'
 
+import { sliceParam } from '../components/array-view-utils'
 import { errorText, fetchApi } from '../components/common-utils'
 import type { Names } from '../lib/labels'
 
@@ -35,6 +36,7 @@ import type {
   Remeasure,
   Representatives,
   Result,
+  ResultArrays,
   ReviewQueue,
   ReviewRecord,
   RowReason,
@@ -279,6 +281,17 @@ export function createApi(base: string, problemBase?: string) {
     artifact: (id: string, row: number) =>
       request<ArtifactPreview>(`${base}/results/${id}/artifacts/${row}`),
     artifactUrl: (id: string, row: number) => `${base}/results/${id}/artifacts/${row}/file`,
+    /** 数値の配列の結果の, 行の入力か, 正解と予測と差 (チャンネルと切り口ごと) */
+    resultArrays: (
+      id: string,
+      row: number,
+      params: { side: 'input' | 'output'; channel: number; slice: number[] },
+    ) => {
+      const search = new URLSearchParams({ side: params.side, channel: String(params.channel) })
+      const slice = sliceParam(params.slice)
+      if (slice) search.set('slice', slice)
+      return request<ResultArrays>(`${base}/results/${id}/arrays/${row}?${search.toString()}`)
+    },
     /** 音声の出力の結果の, 行の入力の音声のファイルの場所 */
     inputUrl: (id: string, row: number) => `${base}/results/${id}/inputs/${row}/file`,
     /** 検索の結果の, 問いの写真 (query) か索引の写真 (item) の縮小画像の場所 */

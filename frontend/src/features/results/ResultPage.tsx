@@ -89,6 +89,7 @@ import { AheadCheck } from './AheadCheck'
 import { ResultTitleField } from './ResultTitleField'
 import { AnomalyCards } from './AnomalyCards'
 import { ArtifactCard } from './ArtifactCard'
+import { ArrayCard } from './ArrayCard'
 import { AudioCard } from './AudioCard'
 import { UpliftCards, UpliftTerms } from './UpliftCards'
 import { PriceCards, PriceTerms } from './PriceCards'
@@ -132,6 +133,15 @@ import {
   triedPoints,
   triedReasonsNote,
 } from '../../lib/conclusion'
+import {
+  ARRAY_FORM,
+  arrayHeadings,
+  arrayRowColumns,
+  errorColumns,
+  errorHeading,
+  isUnscaled,
+  UNSCALED_ROWS_NOTE,
+} from '../../lib/arrays'
 import { aheadWords } from '../../lib/ahead'
 import {
   actionBasis,
@@ -333,6 +343,10 @@ function RowsTable({
   const [page, setPage] = useState(0)
   const [status, setStatus] = useState('')
   const [decision, setDecision] = useState('')
+  // 数値の配列の結果は, 誤差の大きい順に並べ替えられる
+  const arrays = result.output_form === ARRAY_FORM
+  const [sort, setSort] = useState('')
+  const sorts = arrays ? errorColumns(result.columns ?? []) : []
   // 群分けの結果は行ごとの群と距離 (見出しと状態は日本語. 群で絞れる)
   const grouped = result.output_form === 'cluster'
   const clusterCount = result.summary?.k ?? result.grouping?.k ?? 0
@@ -351,7 +365,18 @@ function RowsTable({
     setPage(0)
   }
   const rows = useQuery({
-    queryKey: ['rows', result.id, page, status, decision, cluster, farValue, focus, result.rules],
+    queryKey: [
+      'rows',
+      result.id,
+      page,
+      status,
+      decision,
+      cluster,
+      farValue,
+      focus,
+      result.rules,
+      sort,
+    ],
     queryFn: () =>
       api.rows(result.id, {
         offset: page * PAGE,
@@ -361,6 +386,7 @@ function RowsTable({
         group: grouped && cluster !== '' ? Number(cluster) : undefined,
         far: farValue,
         row: focus ?? undefined,
+        ...(sort ? { sort, descending: true } : {}),
       }),
     placeholderData: keepPreviousData,
   })
@@ -395,6 +421,7 @@ function RowsTable({
               }),
               // 種類ごとの確率, 予測の対象日, 実際の値は結果の言葉で (結論のカードと同じ言葉)
               ...resultHeadings(result, rows.data?.columns ?? []),
+              ...(arrays ? arrayHeadings(rows.data?.columns ?? []) : {}),
             }
   const statusLabels = ranking
     ? RANK_STATUS_LABELS
@@ -430,7 +457,11 @@ function RowsTable({
           : segmented
             ? segmentRowColumns(rows.data.columns)
             : groups
-              ? [...groups.lead, ...groups.result, ...groups.input]
+              ? [
+                  ...groups.lead,
+                  ...(arrays ? arrayRowColumns(groups.result, sort) : groups.result),
+                  ...groups.input,
+                ]
               : []
   // 見出しのまとまりは, 結果の列と入力の列が両方あるときだけ出す. 行を特定する列とボタンの列の上は空.
   // input_columns を持たない古い結果は, 後ろの列にアプリの列が混じりうるので, まとまりも線も出さない
@@ -474,7 +505,9 @@ function RowsTable({
               ? '作った表'
               : segmented
                 ? '時間の区間の表'
-                : '予測の表'
+                : arrays
+                  ? '件の一覧'
+                  : '予測の表'
       }
       padded={false}
       actions={
@@ -546,6 +579,29 @@ function RowsTable({
                 {FAR_FILTERS.map((option) => (
                   <option key={option.value} value={option.value}>
                     {option.label}
+                  </option>
+                ))}
+              </select>
+            </>
+          )}
+          {sorts.length > 0 && (
+            <>
+              <label className="sr-only" htmlFor="rows-sort">
+                並べ替え
+              </label>
+              <select
+                id="rows-sort"
+                value={sort}
+                onChange={(event) => {
+                  setSort(event.target.value)
+                  setPage(0)
+                }}
+                className="h-8 rounded-lg border border-line bg-surface px-2 text-sm"
+              >
+                <option value="">件の順</option>
+                {sorts.map((name) => (
+                  <option key={name} value={name}>
+                    {errorHeading(name)} の大きい順
                   </option>
                 ))}
               </select>
@@ -632,6 +688,11 @@ function RowsTable({
               )}
             </p>
           )}
+          {arrays && isUnscaled(result.value_unit) && !!result.truth_metric?.rows && (
+            <p className="border-b border-line px-4 py-2 text-xs text-ink-3">
+              {UNSCALED_ROWS_NOTE}
+            </p>
+          )}
           {!ranking && !grouped && !table && !segmented && actionNote && (
             <p className="border-b border-line px-4 py-2 text-xs text-ink-3">{actionNote}</p>
           )}
@@ -652,7 +713,9 @@ function RowsTable({
                       ? '作った表 (件ごとの列の値)'
                       : segmented
                         ? '時間の区間の表 (件ごとの区間の始まり、終わり、ラベル、確率)'
-                        : '予測と判断の表'}
+                        : arrays
+                          ? '件の一覧 (件ごとの正解との誤差と値の範囲)'
+                          : '予測と判断の表'}
               </caption>
               <thead className="sticky top-0 bg-surface text-ink-3">
                 {banded && groups && (
@@ -1190,6 +1253,8 @@ export function ResultPage() {
   const segmented = data.output_form === SEGMENTS_FORM
   // 音声の結果は 1 件ごとに wav を書く (1 件の出力は配列でなく, 入力と並べて聞く)
   const audio = data.artifacts?.format === 'wav'
+  // 数値の配列の結果は, 1 件ごとの入力, 正解, 予測, 差を並べて見る
+  const arrays = data.output_form === ARRAY_FORM
   // 異常の度合いの結果は行ごとの度合い (結論は度合いの分布と上位の行, 意思決定は人の確認への振り分け)
   const anomaly = anomalySummary(data)
   const triage = triageSummary(data)
@@ -1250,15 +1315,17 @@ export function ResultPage() {
                   ? '音声ごとに、時間の区間を探しました。'
                   : audio
                     ? '音声ごとに、出力の音声を書き出しました。'
-                    : !column
-                      ? '推論して、行ごとの出力を出しました。'
-                      : data.decision
-                        ? amount
-                          ? '予測をもとに、行ごとの量を決めました。'
-                          : '予測をもとに、手を打つ行を決めました。'
-                        : amount
-                          ? '予測から、行ごとの値を出しました。'
-                          : '予測から、行ごとの答えを出しました。'
+                    : arrays
+                      ? '件ごとに、数値の配列を予測しました。'
+                      : !column
+                        ? '推論して、行ごとの出力を出しました。'
+                        : data.decision
+                          ? amount
+                            ? '予測をもとに、行ごとの量を決めました。'
+                            : '予測をもとに、手を打つ行を決めました。'
+                          : amount
+                            ? '予測から、行ごとの値を出しました。'
+                            : '予測から、行ごとの答えを出しました。'
   const bundleName = bundleLabel(data.bundle?.name, {
     problem: data.problem_info?.name,
     target: data.bundle?.target,
@@ -1596,7 +1663,9 @@ export function ResultPage() {
             ? '1 件ごとの音声と予測の表'
             : column
               ? '予測と判断の表'
-              : '予測の表'
+              : arrays
+                ? '件の一覧'
+                : '予測の表'
   // 行の表の項目の件数 (ランキングはユーザー, 検索はクエリの写真を数える)
   const rowsTotal = (summary?.rows ?? 0).toLocaleString()
   // (時間の区間は 1 行が 1 つの区間なので, 件の数と区間の数を並べる)
@@ -1778,6 +1847,18 @@ export function ResultPage() {
             note={reasonsNote}
           />
         )}
+        {/* 数値の配列は, どこがどれだけ外れたかを図で見て決めるので, 理由のすぐ下にたたまずに出す */}
+        {arrays && (
+          <ArrayCard
+            key={data.id}
+            result={data}
+            row={artifactRow}
+            onRow={setArtifactRow}
+            explained={shownReasons.some((point) =>
+              point.startsWith(data.truth_metric?.reason ?? '\n'),
+            )}
+          />
+        )}
         {/* 答え合わせの数は結論と理由の後に置く (狭い幅でも, 最初の画面で結論を読めるようにするため) */}
         {!chain && <AheadCheck result={data} framed />}
         {/* 書き出しは理由を読んだ後に置く (理由より先に, 書き出す操作が目に入らないように) */}
@@ -1944,7 +2025,7 @@ export function ResultPage() {
                   <MoreItem id="more-rows" summary={`${rowsHeading} (${rowsCount})`}>
                     {multi && <p className="text-[15px] text-ink-2">{MULTI_NOTE}</p>}
                     {audio && <AudioCard result={data} row={artifactRow} onRow={setArtifactRow} />}
-                    {data.artifacts && !audio && (
+                    {data.artifacts && !audio && !arrays && (
                       <ArtifactCard
                         result={data}
                         row={artifactRow}

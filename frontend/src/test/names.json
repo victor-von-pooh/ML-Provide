@@ -607,6 +607,11 @@
       "rows": "数えた件の数"
     }
   },
+  "column_prefixes": {
+    "items": {
+      "rmse:": "{name} の RMSE"
+    }
+  },
   "options": {
     "sep": "区切り文字",
     "encoding": "文字コード",

@@ -212,6 +212,7 @@ def test_names_come_from_the_libraries(client: TestClient) -> None:
         "cluster_statuses": ml_inference.CLUSTER_STATUS_NAMES,
         "evaluation_titles": ml_quest.EVALUATION_TITLES,
         "evaluation_columns": ml_quest.EVALUATION_COLUMN_NAMES,
+        "column_prefixes": ml_quest.COLUMN_PREFIX_NAMES,
         "options": ml_eda.OPTION_NAMES,
         "params": ml_eda.PARAM_NAMES,
         "metric_better": metric_directions(),

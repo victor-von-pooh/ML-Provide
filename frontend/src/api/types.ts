@@ -1,3 +1,4 @@
+import type { ArrayViewData } from '../components/array-view-utils'
 import type { ValueUnit } from '../lib/arrays'
 
 /** ディレクトリの中身の 1 つ */
@@ -1414,6 +1415,17 @@ export interface Result {
   summary: Summary | null
   sentences: string[]
   columns?: string[]
+  /** 数値の配列の出力の軸とチャンネルの名前 (配列の結果だけ) */
+  output_array?: {
+    channel_axis: number | null
+    channels: string[]
+    target_shape: number[]
+  } | null
+  /**
+   * 渡したデータの正解と比べた件の数と RMSE (比べられなければ value は null で, 理由が reason. 配列の結果
+   * だけ)
+   */
+  truth_metric?: { rows: number | null; value: number | null; reason: string | null } | null
   /** 数値の配列の予測の値の単位 (ValueUnit. 配列の結果だけ) */
   value_unit?: ValueUnit | null
   /** 予測を元の単位の値と言えないときの注意 (他は null か無し) */
@@ -1638,6 +1650,21 @@ export interface ArtifactPreview {
 export interface UnitNote {
   text: string
   next: string
+}
+
+/** 数値の配列の結果の, 1 件の入力か, 正解と予測と差 */
+export interface ResultArrays {
+  row: number
+  /** 件の場所か名前 (無ければ null) */
+  name: string | null
+  /** 並べる配列の切り口 (diff は 予測 − 正解. 読めない配列は無い) */
+  panels: Partial<Record<'input' | 'target' | 'prediction' | 'diff', ArrayViewData>>
+  /** 並べない配列がある理由か, 学習に使った件の断り (無ければ null) */
+  note: string | null
+  /** 見ているチャンネルの誤差 (出力だけ. 差が無ければどれも null) */
+  errors?: { rmse: number | null; mae: number | null; relative_l2: number | null }
+  /** 見ているチャンネルの中で, 差が最も大きい所 (出力だけ. 差が無ければ null) */
+  gap?: { place: number[]; target: number; prediction: number; diff: number } | null
 }
 
 /** 意思決定の決め方 (値は数か, 予測の表の列の名前) */

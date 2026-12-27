@@ -1826,7 +1826,7 @@ async function createArrayBundle(page: Page, name: string, restore: boolean) {
   return new URL(page.url()).pathname.split('/').pop() ?? ''
 }
 
-test('標準化して学習した配列の実験から推論パッケージを作ると, 何も選ばなくても予測が元の単位で出る', async ({
+test('標準化して学習した配列の実験から推論パッケージを作ると, 何も選ばなくても予測が元の単位で出て, 外れの大きい件から図で見られる', async ({
   page,
 }) => {
   const root = path.resolve(import.meta.dirname, '.work', 'array')
@@ -1844,12 +1844,53 @@ test('標準化して学習した配列の実験から推論パッケージを�
         .first(),
     ).toBeVisible({ timeout: 30_000 })
     await expect(note).toHaveCount(0)
+
+    // 初めは 1 つ目のチャンネル (y0) の RMSE が最も大きい件 3 の, 4 つの図
+    const card = page.getByRole('region', { name: '1 件ごとの入力、正解、予測' })
+    await expect(card.getByRole('figure')).toHaveCount(4)
+    await expect(card.getByLabel('件 (#)')).toHaveValue('3')
+    // 元の単位の差 (幅 20 の 3/4). 標準化されたままなら 300 近くになる
+    await expect(card.getByText(/^この件の誤差 \(y0\): RMSE 1[45]\.?/)).toBeVisible()
+    await expect(
+      card.getByText(/^差が最も大きい所 \(y0\): 縦 \d+、横 \d+ \(正解 .+、予測 .+、差 -1[45]/),
+    ).toBeVisible()
+    // 正解と予測は同じ色の範囲で, 差は 0 を中心にする
+    const range = (name: string) =>
+      card.getByRole('figure', { name, exact: true }).getByText(/^(値|差)の範囲/)
+    expect(await range('正解').textContent()).toBe(await range('予測').textContent())
+    await expect(range('差 (予測 − 正解)')).toHaveText(/^差の範囲 -(\S+) から \1$/)
+
+    // 2 つ目のチャンネル (y1) では件 0 が最も外れる. その件へ替える
+    await card
+      .getByRole('figure', { name: '正解', exact: true })
+      .getByRole('button', { name: 'y1' })
+      .click()
+    const worst = card.getByRole('group', { name: '外れの大きい件 (y1 の RMSE の大きい順)' })
+    await expect(worst.getByRole('button').first()).toContainText('#0')
+    await worst.getByRole('button').first().click()
+    await expect(card.getByLabel('件 (#)')).toHaveValue('0')
+    await expect(card.getByText(/^この件の誤差 \(y1\): RMSE 0\.007/)).toBeVisible()
+
+    // 件の一覧を y1 の誤差の大きい順に並べ替え, 見出しに列のキーを出さない. 「見る」で図に移る
+    await openMore(page)
+    await page.getByLabel('並べ替え').selectOption({ label: 'y1 の RMSE の大きい順' })
+    const table = page.getByRole('table', { name: /^件の一覧/ })
+    await expect(table.getByRole('row').nth(1)).toContainText('x[0]')
+    for (const text of await table.getByRole('columnheader').allTextContents())
+      expect(text).not.toMatch(/target_|rmse|:/)
+    await table.getByRole('button', { name: '2 行目の出力を見る' }).click()
+    await expect(card.getByLabel('件 (#)')).toHaveValue('2')
+    await expect(card.getByLabel('件 (#)')).toBeFocused()
+
+    // 幅 390 でも横にはみ出さない
+    await page.setViewportSize({ width: 390, height: 844 })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
   } finally {
     await page.request.delete(`/api/bundles/${id}`)
   }
 })
 
-test('元の単位に戻さずに作った配列の推論パッケージと結果には, 標準化されたままの値だという注意と直し方を出す', async ({
+test('元の単位に戻さずに作った配列の推論パッケージと結果には, 標準化されたままの値だという注意と直し方を出し, 正解との差は出さない', async ({
   page,
 }) => {
   const root = path.resolve(import.meta.dirname, '.work', 'array')
@@ -1865,6 +1906,17 @@ test('元の単位に戻さずに作った配列の推論パッケージと結�
     for (const name of ['推論パッケージを足す', '学習の結果から作る', '予測の値の単位'])
       await expect(note).toContainText(`「${name}」`)
     await expect(page.getByText(/測った RMSE は/)).toHaveCount(0)
+
+    // 正解と予測は並べても, 差と誤差は, 図にも件の一覧にも出さない
+    const card = page.getByRole('region', { name: /^1 件ごとの入力/ })
+    await expect(card.getByRole('figure')).toHaveCount(3)
+    await expect(card.getByRole('figure', { name: '予測 (元の単位でない値)' })).toBeVisible()
+    await expect(card.getByText(/^(この件の誤差|差が最も大きい所)/)).toHaveCount(0)
+    await openMore(page)
+    const table = page.getByRole('table', { name: /^件の一覧/ })
+    await expect(table.getByRole('columnheader', { name: '入力の最小' })).toBeVisible()
+    await expect(table.getByRole('columnheader', { name: /RMSE|MAE|誤差/ })).toHaveCount(0)
+    await expect(page.getByLabel('並べ替え')).toHaveCount(0)
 
     // 幅 390 でも横にはみ出さない
     await page.setViewportSize({ width: 390, height: 844 })
