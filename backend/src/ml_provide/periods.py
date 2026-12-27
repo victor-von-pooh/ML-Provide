@@ -6,8 +6,8 @@
 学習したかが違えば期間の長さも違うので, 比べるときに, 両方で測った期間の件だけ
 にする.
 
-1 週間などのまとまりは, どの推論パッケージでも同じ最後の時刻から区切る. 両方で
-測った期間は, 短いほうの期間と同じになる
+1 週間などのまとまりは, 両方で測った期間の最後の時刻から区切り直す. 休業日の行を
+前処理で除くかどうかが違うと, 測れる最後の時刻も違うことがあるため
 """
 
 import re
@@ -22,9 +22,6 @@ from ml_quest.measurement import FEW_GROUPS
 # 期間で測る評価の測り方
 PERIOD_METHOD = "moving"
 
-# まとまりの区切りを決める項目 (違うと, 同じ件が別のまとまりに入る)
-BLOCK_KEYS = ("end", "days")
-
 # 1 週間の日数
 WEEK_DAYS = 7
 
@@ -38,9 +35,15 @@ PERIOD_SIMPLE = (
     "先の期を予測するモデルを期間で測るときは、いつも同じ答えを返すやり方とは"
     "まだ比べられません。"
 )
-OTHER_BLOCKS = (
-    "推論パッケージによって、データから予測できる最後の時刻が違うので、同じ期間"
-    "では比べられません。"
+NO_SHARED = (
+    "どちらのモデルも学習に使っていない期間が、比べるのに要る {days}分に足りま"
+    "せん。新しい日付のデータが増えてから測り直してください。"
+)
+
+# 予測する先が 1 日に満たないときに, 答えの限界と差に添える文
+NARROW = (
+    "予測する先が 1 日より短いので、1 日ごとのまとまりで数えました。外れ方が何日"
+    "も続くと、信頼区間は実際より狭めに出ます。"
 )
 
 # 件の数やまとまりの数で書いた ML-Quest の文と, 期間の長さで言い直した文. 件は
@@ -73,8 +76,9 @@ def period_record(period: dict[str, Any]) -> dict[str, Any]:
     Returns
     ----------
     record: dict[str, Any]
-        start, end, blocks, days, series, horizon, mode, freq, targets と,
-        この推論パッケージが学習に使った最後の正解の時刻 (learned_until)
+        start, end, blocks, days, narrow, series, horizon, mode, freq,
+        targets と, この推論パッケージが学習に使った最後の正解の時刻
+        (learned_until)
     """
     record = {
         **{key: value for key, value in period.items()
@@ -104,6 +108,52 @@ def period_of(content: dict[str, Any]) -> Optional[dict[str, Any]]:
     return period
 
 
+def edge_of(period: dict[str, Any]) -> pd.Timestamp:
+    """
+    期間の直前の時刻を返す関数
+
+    Parameters
+    ----------
+    period: dict[str, Any]
+        period_record の値
+
+    Returns
+    ----------
+    edge: pd.Timestamp
+        この時刻より後に出した予測が期間に入る
+    """
+    edge = pd.Timestamp(period["end"]) - pd.Timedelta(
+        days=period["days"] * period["blocks"]
+    )
+
+    return edge
+
+
+def shared_window(
+    one: dict[str, Any], other: dict[str, Any]
+) -> tuple[pd.Timestamp, int]:
+    """
+    2 つの期間の重なる所を, まとまりの長さで区切る関数
+
+    Parameters
+    ----------
+    one: dict[str, Any]
+        period_record の値
+    other: dict[str, Any]
+        まとまりの日数が同じ, もう 1 つの period_record の値
+
+    Returns
+    ----------
+    window: tuple[pd.Timestamp, int]
+        重なる所の最後の時刻と, まとまりの数 (1 つに足りなければ 0)
+    """
+    end = min(pd.Timestamp(period["end"]) for period in (one, other))
+    spare = end - max(edge_of(one), edge_of(other))
+    blocks = max(int(spare // pd.Timedelta(days=one["days"])), 0)
+
+    return end, blocks
+
+
 def period_mismatch(
     first: dict[str, Any], second: dict[str, Any]
 ) -> Optional[str]:
@@ -126,55 +176,125 @@ def period_mismatch(
     if one is None or other is None:
         return None
     reason = None
-    if any(one[key] != other[key] for key in FORM_KEYS):
+    if any(one[key] != other[key] for key in (*FORM_KEYS, "days")):
         reason = OTHER_FORM
-    elif any(one[key] != other[key] for key in BLOCK_KEYS):
-        reason = OTHER_BLOCKS
+    elif not shared_window(one, other)[1]:
+        reason = NO_SHARED.format(days=span_text(one["days"]))
 
     return reason
 
 
-def shortened(
-    content: dict[str, Any], short: dict[str, Any]
+def recounted(
+    content: dict[str, Any], items: list[dict[str, Any]],
+    left_out: dict[str, int], period: dict[str, Any]
 ) -> dict[str, Any]:
     """
-    測った結果を, もう 1 つの結果の期間の件だけにする関数
-
-    数えなかった件は, どの日のものかが残っていない. 期間の中の行は, どの推論
-    パッケージで測っても同じなので, その数から数えた件を引いて求める
+    件と, 数えなかった件の数と, 期間を入れ替えて, 測った結果を作り直す関数
 
     Parameters
     ----------
     content: dict[str, Any]
         測った結果
-    short: dict[str, Any]
-        それより短い期間で測った結果
+    items: list[dict[str, Any]]
+        残す件
+    left_out: dict[str, int]
+        数えなかった件の, 理由から数
+    period: dict[str, Any]
+        期間
+
+    Returns
+    ----------
+    made: dict[str, Any]
+        ml_quest.measured の値
+    """
+    made: dict[str, Any] = ml_quest.measured(
+        content["evaluation"], {**content["subject"], "period": period},
+        items, content["unit"], content["measured_at"],
+        content["data_version"], left_out, content["learned_checked"]
+    )
+
+    return made
+
+
+def cut(
+    content: dict[str, Any], end: pd.Timestamp, blocks: int
+) -> dict[str, Any]:
+    """
+    測った結果を, 選んだ期間の件だけにして, まとまりを区切り直す関数
+
+    Parameters
+    ----------
+    content: dict[str, Any]
+        期間で測った結果
+    end: pd.Timestamp
+        期間の最後の時刻
+    blocks: int
+        まとまりの数
 
     Returns
     ----------
     kept: dict[str, Any]
-        短いほうの期間の件だけの ml_quest.measured の値
+        期間の件だけの ml_quest.measured の値. 数えなかった件は, どの日のもの
+        かが残っていないので 0 にする (filled で入れ直す). 元と同じ期間なら,
+        渡されたまま
     """
-    period, limit = content["subject"]["period"], short["subject"]["period"]
-    start = pd.Timestamp(limit["start"])
-    items = [item for item in content["items"]
-             if pd.Timestamp(item["groups"][PERIOD_GROUP]) >= start]
-
-    # 正解の無い行は, どちらの推論パッケージにも無い
-    lost = short["left_out"]
-    absent = len(short["items"]) + sum(lost.values()) - len(items)
-    unlabeled = min(absent, lost["unlabeled"])
-    kept: dict[str, Any] = ml_quest.measured(
-        content["evaluation"], {**content["subject"], "period": {
-            **period, **{key: limit[key]
-                         for key in ("start", "blocks", "series")}
-        }}, items, content["unit"], content["measured_at"],
-        content["data_version"],
-        {"failed": absent - unlabeled, "unlabeled": unlabeled},
-        content["learned_checked"]
-    )
+    period = content["subject"]["period"]
+    if (pd.Timestamp(period["end"]), period["blocks"]) == (end, blocks):
+        return content
+    length = pd.Timedelta(days=period["days"])
+    items = []
+    for item in content["items"]:
+        order = (end - pd.Timestamp(item["at"])) // length
+        if 0 <= order < blocks:
+            name = (end - length * order).isoformat()
+            items.append({**item, "groups": {PERIOD_GROUP: name}})
+    start = min((item["at"] for item in items), key=pd.Timestamp,
+                default=period["start"])
+    kept = recounted(content, items, {}, {
+        **period, "start": start, "end": end.isoformat(), "blocks": blocks
+    })
 
     return kept
+
+
+def filled(
+    kept: dict[str, Any], rival: dict[str, Any], whole: bool
+) -> dict[str, Any]:
+    """
+    期間を短くした結果に, 数えなかった件の数を入れ直す関数
+
+    Parameters
+    ----------
+    kept: dict[str, Any]
+        期間を短くした結果 (cut の値)
+    rival: dict[str, Any]
+        同じ期間の, もう 1 つの結果
+    whole: bool
+        もう 1 つの結果は, 期間を短くしていないか (短くしていなければ, 数え
+        なかった件も全てこの期間の中のもの)
+
+    Returns
+    ----------
+    made: dict[str, Any]
+        left_out を入れ直した ml_quest.measured の値. 正解の無い件の数は, もう
+        1 つの結果と同じとみなす. もう 1 つの結果も短くしていれば, もう 1 つ
+        だけが測れた件の数しか分からない
+    """
+    names = {item["id"] for item in kept["items"]}
+    lost = rival["left_out"]
+    absent = (
+        max(len(rival["items"]) + sum(lost.values()) - len(names), 0)
+        if whole else
+        sum(item["id"] not in names for item in rival["items"])
+    )
+    unlabeled = min(absent, lost["unlabeled"])
+    made = recounted(
+        kept, kept["items"],
+        {"failed": absent - unlabeled, "unlabeled": unlabeled},
+        kept["subject"]["period"]
+    )
+
+    return made
 
 
 def same_period(
@@ -202,11 +322,12 @@ def same_period(
     one, other = period_of(first), period_of(second)
     if one is None or other is None or period_mismatch(first, second):
         return first, second
-    if one["blocks"] > other["blocks"]:
-        first = shortened(first, second)
-    elif one["blocks"] < other["blocks"]:
-        second = shortened(second, first)
-    pair = (first, second)
+    window = shared_window(one, other)
+    mine, rival = cut(first, *window), cut(second, *window)
+    pair = (
+        mine if mine is first else filled(mine, rival, rival is second),
+        rival if rival is second else filled(rival, mine, mine is first),
+    )
 
     return pair
 
@@ -227,21 +348,42 @@ def shared_period(
     Returns
     ----------
     shared: Optional[dict[str, Any]]
-        start, end, blocks, days, series と, learned_until (measurement が
-        first, other が second の, 学習に使った最後の正解の時刻). 期間で
-        測った結果でなければ None
+        start, end, blocks, days, narrow, series と, learned_until
+        (measurement が first, other が second の, 学習に使った最後の正解の
+        時刻). 期間で測った結果でなければ None
     """
     one, other = period_of(first), period_of(second)
     if one is None or other is None:
         return None
     shared = {
+        "start": min(one["start"], other["start"], key=pd.Timestamp),
         **{key: one[key]
-           for key in ("start", "end", "blocks", "days", "series")},
+           for key in ("end", "blocks", "days", "narrow", "series")},
         "learned_until": {"measurement": one["learned_until"],
                           "other": other["learned_until"]},
     }
 
     return shared
+
+
+def narrow_notes(content: dict[str, Any]) -> list[str]:
+    """
+    信頼区間が狭めに出ることを知らせる文を返す関数
+
+    Parameters
+    ----------
+    content: dict[str, Any]
+        測った結果
+
+    Returns
+    ----------
+    notes: list[str]
+        文 (期間で測った結果でないか, 1 日以上先を予測するなら空)
+    """
+    period = period_of(content)
+    notes = [NARROW] if period is not None and period["narrow"] else []
+
+    return notes
 
 
 def span_text(days: float) -> str:

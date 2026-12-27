@@ -234,7 +234,8 @@ def test_compares_in_unused_period(
     form = {"horizon": 3, "mode": mode, "freq": "P1DT0H0M0S",
             "targets": ["y"]}
     shared = {"start": day_name(119), "end": day_name(139), "blocks": 3,
-              "days": 7, "series": {"columns": ["shop"], "count": 2}}
+              "days": 7, "narrow": False,
+              "series": {"columns": ["shop"], "count": 2}}
     mine, rival = view["measurement"], view["other"]["measurement"]
     assert mine["subject"]["period"] == {
         **shared, **form, "learned_until": day_name(118)
@@ -500,7 +501,82 @@ def test_other_end_of_period(
     client: TestClient, tmp_path: Path  # noqa: F811
 ) -> None:
     """
-    期間の区切りが違う結果どうしは, 比べずに理由を返すことを確かめる関数
+    休業日の行を前処理で除くかどうかが違い, 測れる最後の日が違うモデルどうしも,
+    両方で測った期間の同じ件で比べることを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 水曜日が休業日で, 最後の 139 日目も水曜日. 休業日を除くモデルが最後に
+    # 測れるのは月曜日の 137 日目, 除かないモデルは 138 日目
+    frame = sales(140)
+    number = (pd.to_datetime(frame["day"]) - FIRST).dt.days
+    opened = pd.to_datetime(frame["day"]).dt.day_of_week != 2
+    frame["open"] = opened.astype(int)
+    frame.loc[~opened, "y"] = 0.0
+    csv = tmp_path / "rows.csv"
+    frame.to_csv(csv, index=False)
+    lead = {"op": "lead", "horizon": 1, "by": ["shop"], "time": "day",
+            "freq": "1D"}
+    drop = {"op": "drop_columns", "columns": ["day", "shop", "open"]}
+    keep = {"op": "filter_rows", "column": "open", "compare": "==",
+            "value": 1}
+    every = add_ahead(client, tmp_path, "全て", frame, [2.0, 0.0],
+                      steps=[lead, drop])
+    part = add_ahead(client, tmp_path, "営業日", frame, [2.1, 1.0],
+                     steps=[keep, lead, drop])
+    view = post(client, part, moving_of(csv), question=CHOOSE,
+                other_bundle=every)
+    ends = [one["subject"]["period"]["end"] for one in (
+        view["measurement"], view["other"]["measurement"]
+    )]
+    assert ends == [day_name(137), day_name(138)]
+
+    # 予測を出した日と次の日が営業日の件だけを, 137 日目から 1 週間ごとに
+    gap = view["gap"]
+    period = gap["period"]
+    assert period["end"] == day_name(137)
+    truth = {(day, shop): value for day, shop, value in zip(
+        number, frame["shop"], frame["y"], strict=True
+    )}
+    rows = frame[opened & ~number.isin(number[~opened] - 1) & (
+        number > 137 - 7 * period["blocks"]
+    ) & (number <= 137)]
+    want = np.array([truth[number[place] + 1, row.shop]
+                     for place, row in zip(rows.index, rows.itertuples(),
+                                           strict=True)])
+    ends = paired_ends(
+        np.abs(2.1 * rows["x"] + rows["z"] - want).to_numpy(),
+        np.abs(2 * rows["x"] - want).to_numpy(),
+        [str((137 - number[place]) // 7) for place in rows.index],
+        {2: 2.920, 1: 6.314}[period["blocks"] - 1]
+    )
+    assert (gap["value"], gap["low"], gap["high"]) == (
+        pytest.approx(ends, abs=2e-3)
+    )
+    assert (gap["count"], gap["groups"]) == (len(rows), period["blocks"])
+
+    # 除かないモデルだけが測れた件は, 比べていないことを限界に書く
+    alone = 2 * 2 * period["blocks"]
+    assert f"片方でしか測れなかった件が {alone} 行あり、比べていません。" in (
+        view["answer"]["limits"]
+    )
+
+
+def test_no_shared_period(
+    client: TestClient, tmp_path: Path  # noqa: F811
+) -> None:
+    """
+    2 つの期間の重なりが 1 つのまとまりに足りなければ, 比べずに理由を返すことを
+    確かめる関数
 
     Parameters
     ----------
@@ -523,13 +599,55 @@ def test_other_end_of_period(
     )
     path = kept_in(client) / f"{second}.json"
     content = json.loads(path.read_text(encoding="utf-8"))
-    content["subject"]["period"]["end"] = day_name(138)
+    content["subject"]["period"]["end"] = day_name(124)
     path.write_text(json.dumps(content), encoding="utf-8")
     view = client.post("/api/measurements/answer", json={
         "question": CHOOSE, "measurement": first, "other": second,
     }).json()
-    assert view["gap_reason"] == periods.OTHER_BLOCKS
-    assert view["answer_reason"] == periods.OTHER_BLOCKS
+    reason = periods.NO_SHARED.format(days="1 週間")
+    assert (view["gap_reason"], view["answer_reason"]) == (reason, reason)
+
+
+def test_narrow_interval(
+    client: TestClient, tmp_path: Path  # noqa: F811
+) -> None:
+    """
+    予測する先が 1 日に満たなければ, 信頼区間が狭めに出ることを答えの限界と
+    差に添えることを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 1 時間ごとの記録で, 6 時間先まで
+    frame = sales(600)
+    hours = np.repeat(np.arange(600), 2)
+    frame["day"] = [
+        str(FIRST + pd.Timedelta(hours=int(hour))) for hour in hours
+    ]
+    csv = tmp_path / "rows.csv"
+    frame.to_csv(csv, index=False)
+    lead = {"op": "lead", "mode": "range", "horizon": 6, "by": ["shop"],
+            "time": "day", "freq": "1h"}
+    first, second = (
+        add_ahead(client, tmp_path, name, frame, [slope, 1.0], "range", 6,
+                  steps=[lead, {"op": "drop_columns",
+                                "columns": ["day", "shop"]}])
+        for name, slope in (("前", 2.0), ("新", 2.1))
+    )
+    for question in (CHOOSE, {**USABLE, "line": 1e6}):
+        view = post(client, first, moving_of(csv), question=question,
+                    other_bundle=second)
+        assert view["gap"]["period"]["days"] == 1
+        assert view["answer"]["limits"][-1] == periods.NARROW
+        assert view["gap"]["notes"] == [periods.NARROW]
 
 
 def test_refuses_period(

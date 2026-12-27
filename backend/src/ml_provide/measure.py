@@ -38,6 +38,7 @@ from ml_provide.cache import open_bundle, weights_of
 from ml_provide.class_words import label_text, positive_class, written_names
 from ml_provide.periods import (
     PERIOD_METHOD,
+    narrow_notes,
     period_mismatch,
     period_record,
     same_period,
@@ -1765,7 +1766,8 @@ def judge(
         require_same_setting(result, other)
         choice = ml_quest.judge_choice(*same_period(result, other),
                                        question.get("margin"))
-        return {"kind": kind, **asdict(choice)}
+        return {"kind": kind, **asdict(choice),
+                "limits": [*choice.limits, *narrow_notes(result)]}
     usable = ml_quest.judge_usable(
         result, question.get("line"), current, simple
     )
@@ -1776,7 +1778,8 @@ def judge(
         if doubt is not None:
             usable = replace(usable, level="unclear",
                              reasons=[*usable.reasons, doubt])
-    answer = {"kind": kind, "label": usable.label(), **asdict(usable)}
+    answer = {"kind": kind, "label": usable.label(), **asdict(usable),
+              "limits": [*usable.limits, *narrow_notes(result)]}
 
     return answer
 
@@ -1827,7 +1830,7 @@ def gap_between(
         "period": shared_period(first, second),
         "notes": [note for content, note in (
             (result, UNCHECKED_RESULT), (other, UNCHECKED_OTHER)
-        ) if content["learned_checked"] is False],
+        ) if content["learned_checked"] is False] + narrow_notes(first),
     }
 
     return gap
