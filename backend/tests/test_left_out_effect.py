@@ -305,8 +305,8 @@ def test_effect_that_cannot_be_checked(
     client: TestClient, tmp_path: Path  # noqa: F811
 ) -> None:
     """
-    行を外したのに, 前のモデルを測れなくて偏りが分からなければ, 線に届いた
-    とは言い切らないことを確かめる関数
+    行を外したのに, 前のモデルを渡されないか測れなくて偏りが分からなければ,
+    線に届いたとは言い切らないことを確かめる関数
 
     Parameters
     ----------
@@ -334,24 +334,97 @@ def test_effect_that_cannot_be_checked(
         return view
 
     for given in ({"other_bundle": broken, **data},
-                  {"other_bundle": old, **lost}, {"other_bundle": old}):
-        view = ask(2.0, **given)
-        assert view["left_out_effect"] == {
-            "count": 8, "metrics": None, "gap": None, "used": "line"
-        }
-        assert view["answer"]["level"] == "unclear"
-        assert view["answer"]["reasons"][-1] == UNCHECKED_ROWS
-        # 今のやり方との差だけで決めるときも同じ
-        view = ask(None, **given)
-        assert view["answer"]["level"] == "unclear"
-        assert view["answer"]["reasons"] == [BEATS_CURRENT, UNCHECKED_GAP]
-        assert view["left_out_effect"]["used"] == "current"
+                  {"other_bundle": old, **lost}, {"other_bundle": old},
+                  {}, data):
+        for line, used, reasons in (
+            (2.0, "line", [REACHED, UNCHECKED_ROWS]),
+            # 今のやり方との差だけで決めるときも同じ
+            (None, "current", [BEATS_CURRENT, UNCHECKED_GAP]),
+        ):
+            view = ask(line, **given)
+            unknown = {"count": 8, "metrics": None, "gap": None, "used": used}
+            assert view["left_out_effect"] == unknown
+            assert view["answer"]["level"] == "unclear"
+            assert view["answer"]["reasons"] == reasons
+            # 番号からも同じ
+            numbers = {
+                name: view[name]["measurement"]["id"]
+                for name in ("current", "other", "whole", "whole_current")
+                if view[name] and view[name]["measurement"]
+            }
+            response = client.post("/api/measurements/answer", json={
+                "question": asked_line(line), "left_out": 8, **numbers,
+                "measurement": view["measurement"]["id"],
+                "simple": view["simple"]["candidates"],
+            })
+            assert response.json()["answer"] == view["answer"]
+            assert response.json()["left_out_effect"] == unknown
     assert ask(2.0, other_bundle=old, **lost)["whole"]["reason"]
 
-    # 比べる相手を渡さなければ, 今までどおり答える
-    view = ask(2.0)
-    assert view["left_out_effect"] is None
-    assert view["answer"]["level"] == "good"
+
+@pytest.mark.parametrize("line", [2.0, None])
+def test_wrong_whole_is_not_trusted(
+    client: TestClient, tmp_path: Path, line: Optional[float]  # noqa: F811
+) -> None:
+    """
+    外す前の結果の行の数が, 残った行と外した行を合わせた数と違えば, 偏りが
+    無いとはみなさず, 線に届いたとは言い切らないことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+    line: Optional[float]
+        使ってよい線 (無ければ今のやり方との差で決める)
+
+    Returns
+    ----------
+    None
+    """
+    whole, rest = split_rows(tmp_path, 0.0)
+    problem = amount_problem(tmp_path, {"type": "column", "column": "guess"})
+    old = add_amount(client, tmp_path, "前", 0.5)
+    new = add_amount(client, tmp_path, "後", problem=problem)
+    every = {"source": str(whole)}
+
+    def ask(**more: Any) -> dict[str, Any]:
+        return post(client, new, evaluation_of(rest),
+                    question=asked_line(line), **more)
+
+    right = ask(other_bundle=old, left_out=8, whole_data=every)
+    assert right["left_out_effect"]["metrics"] is not None
+    assert right["answer"]["level"] == "good"
+    # 行を外していなければ, 外す前の表も同じ行なので, 今までどおり答える
+    same = ask(other_bundle=old, whole_data={"source": str(rest)})
+    assert same["left_out_effect"] is None
+    assert same["answer"] == right["answer"] == ask()["answer"]
+
+    # 外した後の表を渡すか, 外した行の数を渡さないか, 数を間違える
+    wrong = [
+        ask(other_bundle=old, left_out=8, whole_data={"source": str(rest)}),
+        ask(other_bundle=old, whole_data=every), ask(whole_data=every),
+        ask(other_bundle=old, left_out=7, whole_data=every),
+    ]
+    # 外した後の行で測った結果の番号を, 外す前の結果として渡す
+    numbers = {name: right[name]["measurement"]["id"]
+               for name in ("current", "other")}
+    for told in ({"whole": numbers["other"]},
+                 {"whole": numbers["other"],
+                  "whole_current": numbers["current"]}):
+        response = client.post("/api/measurements/answer", json={
+            "question": asked_line(line), "left_out": 8, **numbers, **told,
+            "measurement": right["measurement"]["id"],
+            "simple": right["simple"]["candidates"],
+        })
+        wrong.append(response.json())
+    for view in wrong:
+        assert view["left_out_effect"]["metrics"] is None
+        assert view["answer"]["level"] == "unclear"
+        assert view["answer"]["reasons"][-1] == (
+            UNCHECKED_GAP if line is None else UNCHECKED_ROWS
+        )
 
 
 def current_rows(root: Path, near: float) -> tuple[Path, Path]:
@@ -599,6 +672,15 @@ def test_learned_rows_are_looked_at(
     assert effect["count"] == len(learned)
     assert effect["metrics"][0]["eased"] > 100
     assert view["answer"]["reasons"][-1] == EASIER_ROWS
+    # 前のモデルを渡しても測れなければ, 言い切らない. 渡さなければ調べない
+    for given, reasons in (
+        ({"other_bundle": add_class(client, tmp_path)},
+         [REACHED, UNCHECKED_ROWS]), ({}, [REACHED]),
+    ):
+        view = post(client, new, evaluation_of(csv), question=asked_line(2.0),
+                    **given)
+        assert (view["left_out_effect"] is None) == (not given)
+        assert view["answer"]["reasons"] == reasons
 
     # 今のやり方との差だけで決めるときも, 使っていない行だけの差と比べる.
     # 学習に使った行では, 今のやり方はほとんど当たる

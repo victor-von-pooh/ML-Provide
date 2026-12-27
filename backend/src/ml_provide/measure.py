@@ -1343,6 +1343,25 @@ def aligned(
     return content
 
 
+def table_rows(content: dict[str, Any]) -> int:
+    """
+    測った評価の表の, 行の数を返す関数
+
+    Parameters
+    ----------
+    content: dict[str, Any]
+        測った結果 (aligned でそろえる前の値)
+
+    Returns
+    ----------
+    rows: int
+        数えた件と, 数えなかった件を合わせた数
+    """
+    rows: int = len(content["items"]) + sum(content["left_out"].values())
+
+    return rows
+
+
 def eased_by(before: float, after: float, better: str) -> float:
     """
     残った行で, 値が良くなった分を返す関数
@@ -1433,15 +1452,16 @@ def left_out_effect(
 
     正解を直した行や学習に使った行を外すと, 残った行の値は全ての行の値とは違っ
     てくる. 前のモデルと今のやり方は外す前の行でも測れるので, その値と差の変わ
-    り方で偏りが分かる
+    り方で偏りが分かる. 前のモデルを測れないか, 外す前の結果の行の数が合わなけ
+    れば, 偏りは分からないものとして返す
 
     Parameters
     ----------
     result: dict[str, Any]
         モデルを測った結果
     others: Sequence[Optional[dict[str, Any]]]
-        前のモデルと今のやり方を, 同じ評価のデータで測った結果 (測れなければ
-        None)
+        前のモデルと今のやり方を, 同じ評価のデータで測った結果 (渡されないか,
+        測れなければ None)
     wholes: Sequence[Optional[dict[str, Any]]]
         前のモデルと今のやり方を, 行を外す前の評価のデータで測った結果 (渡さ
         れないか, 測れなければ None)
@@ -1451,23 +1471,29 @@ def left_out_effect(
     Returns
     ----------
     effect: Optional[dict[str, Any]]
-        外した行が無ければ None. あれば次の項目
+        外した行が無く, 外す前の結果の行の数も合っていれば None. ほかは次の
+        項目
 
         - count: 外した行の数 (モデルが学習に使った件と, 予測できなかった件
           も数える)
         - metrics: 主な項目と守る線の順の, name, better, whole (全ての行で
           の前のモデルの値), rest (残った行での値), eased (残った行で良く
-          なった分). 前のモデルの値が分からなければ None
+          なった分). 偏りを確かめられなければ None
         - gap: 今のやり方との差の偏り (eased_gap の値)
     """
     lost = result["left_out"]
     count = left_out + lost["learned"] + lost["failed"]
-    if not count:
-        return None
-    effect: dict[str, Any] = {"count": count, "metrics": None, "gap": None}
     other, current = others
     every, every_current = wholes if left_out else others
-    if other is None or every is None:
+    # (外した後の表の結果を渡されると, 前後が同じ値になり, 偏りが無いように
+    # 見える)
+    whole_rows = table_rows(result) + left_out
+    strayed = any(one is not None and table_rows(one) != whole_rows
+                  for one in wholes)
+    if not count and not strayed:
+        return None
+    effect: dict[str, Any] = {"count": count, "metrics": None, "gap": None}
+    if strayed or other is None or every is None:
         return effect
     try:
         require_same_setting(every, other)

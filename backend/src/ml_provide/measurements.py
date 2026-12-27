@@ -44,6 +44,7 @@ from ml_provide.measure import (
     notes_of,
     read_measurement,
     steady_bundle,
+    table_rows,
 )
 from ml_provide.rivals import rival_spec
 from ml_provide.unexpected import message_of
@@ -88,7 +89,8 @@ class MeasureRequest(BaseModel):
     # 問題のデータから取り分けた評価の行か
     set_aside: bool = False
     # 評価のデータを書くときに外した行の数と, 外す前の評価のデータ (evaluation
-    # の data の形). 比べる相手と今のやり方を両方で測り, 残った行の偏りを調べる
+    # の data の形). 比べる相手と今のやり方を両方で測り, 残った行の偏りを調べる.
+    # 外したのに比べる相手か外す前のデータが無ければ, 「条件付き」までにする
     left_out: int = Field(default=0, ge=0)
     whole_data: Optional[dict[str, Any]] = None
 
@@ -329,8 +331,9 @@ def comparison_view(
           データで測った結果 (outcome_view). 渡されなければ None
         - left_out_effect: 行を外したことで, 残った行がやさしい行に偏ったか
           (measure.left_out_effect の値) と, それを使って答えを決めたもの
-          (used. measure.effect_use の値). 相手を渡されないか, 外した行が無
-          ければ None
+          (used. measure.effect_use の値). 外したのに偏りを確かめられなけれ
+          ば, metrics が None. 外した行が無いか, 評価のデータを書き直したこと
+          も比べる相手も渡されなければ, 全体が None
     """
     # モデルが測れた件だけにそろえ, 簡単なやり方を選ぶ
     candidates = [] if simple is None else simple[0] or []
@@ -360,7 +363,8 @@ def comparison_view(
         [None if one is None or one[0] is None else one[0][1] for one in pair]
         for pair in ((other, raw_current), (whole, whole_current))
     )
-    effect = None if other is None else left_out_effect(
+    rewritten = left_out > 0 or whole is not None or whole_current is not None
+    effect = None if other is None and not rewritten else left_out_effect(
         result[1], measured, wholes, left_out
     )
     answer: Optional[dict[str, Any]] = None
@@ -477,7 +481,7 @@ def measure(
                                    body.set_aside)
         except Exception as error:
             raise user_code_error(error) from error
-        rows = len(result[1]["items"]) + sum(result[1]["left_out"].values())
+        rows = table_rows(result[1])
 
         # 今のやり方と簡単なやり方 (学習の直後の判定と同じ相手)
         current: Outcome = (None, MANY_TARGETS)
