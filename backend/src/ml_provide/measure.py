@@ -6,7 +6,10 @@
 
 結果の番号は, 測ったものと測り方の中身から決める. 同じ推論パッケージを, 同じ
 評価と同じデータで測ると同じ番号になるので, 測り直さずに前の結果を返せる.
-データのファイルが書き換わっていれば番号が変わり, 測り直しになる
+データのファイルが書き換わっていれば番号が変わり, 測り直しになる.
+
+「時間とともに進むデータ」の評価では, 推論パッケージごとに, 学習に使っていない
+いちばん新しい期間だけを測る. 比べるときの期間のそろえ方は periods.py
 """
 
 import contextlib
@@ -26,12 +29,20 @@ import ml_quest
 from ml_inference.evaluation import evaluation_rows, path_version
 from ml_inference.measure import POSITIVE_METRICS
 from ml_inference.predict import TABLE_KINDS, lead_step, load_source
+from ml_inference.recent import ahead_form
 from ml_inference.set_aside import ROW_ORDER_OPS
 from ml_quest.measurement import MEASUREMENT_VERSION, require_same
 from ml_quest.theme import EVALUATION_UNVERSIONED, has_evaluation_shape
 
 from ml_provide.cache import open_bundle, weights_of
 from ml_provide.class_words import label_text, positive_class, written_names
+from ml_provide.periods import (
+    PERIOD_METHOD,
+    period_mismatch,
+    period_record,
+    same_period,
+    shared_period,
+)
 from ml_provide.problem_files import linked_problem
 from ml_provide.reasons import UNREADABLE_FILE
 from ml_provide.rivals import (
@@ -55,8 +66,8 @@ ID_PATTERN = re.compile(r"[0-9a-f]{32}")
 # 作り直した目的の値を当てるモデルの予測の単位
 COUNTING_VERSION = 3
 
-# 測れる評価の測り方 (他の測り方の名前は ml_quest の MEASURE_METHOD_NAMES)
-MEASURED_METHOD = "fixed"
+# 測れる評価の測り方 (名前は ml_quest の MEASURE_METHOD_NAMES)
+MEASURED_METHODS = ("fixed", PERIOD_METHOD)
 
 # 問題の設定の, 同じ相手の行をまとめる列の問いの場所
 GROUP_KEY = f"{ml_quest.PART}.group_column"
@@ -92,7 +103,7 @@ BAD_EVALUATION = (
     "には、名前と向きと線の数を書いてください。"
 )
 OTHER_METHOD = (
-    "この評価の測り方は「{name}」です。今は「{fixed}」で測る評価だけを使え"
+    "この評価の測り方は「{name}」です。今は{measured}で測る評価だけを使え"
     "ます。"
 )
 NO_SOURCE = "評価にデータの場所 (data.source) がありません。"
@@ -291,6 +302,24 @@ class Basis:
 
         return options
 
+    @property
+    def moving(self) -> bool:
+        """
+        学習に使っていない期間を選んで測る評価かを返す関数
+
+        Parameters
+        ----------
+        None
+
+        Returns
+        ----------
+        moving: bool
+            「時間とともに進むデータ」の評価か
+        """
+        moving: bool = self.evaluation["method"] == PERIOD_METHOD
+
+        return moving
+
     def reading(self) -> dict[str, Any]:
         """
         結果に残す, 評価の形に無い測り方の設定を返す関数
@@ -371,15 +400,15 @@ def checked_evaluation(evaluation: dict[str, Any]) -> dict[str, Any]:
     Raises
     ----------
     ValueError
-        評価の形が違うか, 固定のデータで測る評価でないか, データの場所が
-        無い場合
+        評価の形が違うか, 測れる測り方でないか, データの場所が無い場合
     """
     if not has_evaluation_shape(evaluation):
         raise ValueError(BAD_EVALUATION)
-    if evaluation["method"] != MEASURED_METHOD:
+    if evaluation["method"] not in MEASURED_METHODS:
         names = ml_quest.MEASURE_METHOD_NAMES
         raise ValueError(OTHER_METHOD.format(
-            name=names[evaluation["method"]], fixed=names[MEASURED_METHOD]
+            name=names[evaluation["method"]],
+            measured="か".join(f"「{names[one]}」" for one in MEASURED_METHODS)
         ))
     data = evaluation.get("data")
     source = data.get("source") if isinstance(data, dict) else None
@@ -494,25 +523,37 @@ def basis_of(
     id_column: Optional[str] = None
         件を見分ける列 (省くとデータの中の位置)
     group_column: Optional[str] = None
-        まとまりの列 (省くと group_of)
+        まとまりの列 (省くと group_of. 期間で測る評価では, 1 週間などのまと
+        まりで数えるので使わない)
 
     Returns
     ----------
     basis: Basis
         測り方の設定 (推論パッケージと指標を測れるかは, ML-Inference が推論
         の前に確かめる)
+
+    Raises
+    ----------
+    ValueError
+        期間で測る評価なのに, 先の期を予測する推論パッケージでない場合
     """
     problem = linked_problem(entry)
     needs = bool(set(metrics_of(evaluation)) & set(POSITIVE_METRICS))
     if needs and positive is None:
         positive = positive_of(bundle, problem)
+    targets = tuple(bundle.targets)
+    if evaluation["method"] == PERIOD_METHOD:
+        # (1 期先からの全てを予測するときの bundle.targets は y_lead1 など, 学習
+        # 用に作った列の名前)
+        targets = ahead_form(bundle).targets
+    elif not group_column:
+        group_column = group_of(bundle, problem)
     basis = Basis(
         evaluation=evaluation, source=source, mark=mark,
-        targets=(target,) if target else tuple(bundle.targets),
+        targets=(target,) if target else targets,
         # (使わない設定を残すと, 同じ測り方が別の結果になる)
         positive=positive if needs else None,
-        id_column=id_column,
-        group_column=group_column or group_of(bundle, problem),
+        id_column=id_column, group_column=group_column or None,
     )
 
     return basis
@@ -971,18 +1012,27 @@ def measure_model(
     }
 
     def make() -> dict[str, Any]:
-        # (目的変数が複数あって 1 つを選んでいなければ, 全てで測る)
+        # 期間は比べる相手によらずに選ぶ. 相手を測れなくてもこの結果を返せて,
+        # 後で別の相手と比べるときにも使えるため
+        period = None
         with naming_columns(bundle):
+            if basis.moving:
+                period = ml_inference.recent_period(
+                    [bundle], basis.source, basis.options
+                )
+            # (目的変数が複数あって 1 つを選んでいなければ, 全てで測る)
             counted = ml_inference.measure_bundle(
                 bundle, basis.source, metrics_of(basis.evaluation),
                 target=basis.targets[0] if len(basis.targets) == 1 else None,
-                **basis.arguments()
+                period=period, **basis.arguments()
             )
         if bundle_mark(Path(entry["path"]), weights_of(bundle)) != mark:
             raise ValueError(REBUILT)
+        subject = {**identity, "name": entry.get("name")}
+        if period is not None:
+            subject["period"] = period_record(period)
         content = content_of(
-            basis, {**identity, "name": entry.get("name")}, counted,
-            counted["learned_checked"]
+            basis, subject, counted, counted["learned_checked"]
         )
 
         return content
@@ -1292,12 +1342,15 @@ def require_same_setting(
     ----------
     ValueError
         正解の列, 陽性のクラス, 件を見分ける列, 数え方のバージョンのどれかが
-        違う場合
+        違う場合と, 期間で測ったのに予測するものか期間の区切りが違う場合
     """
     readings = [item["subject"].get("reading") or {}
                 for item in (first, second)]
     if readings[0].get("counting") != readings[1].get("counting"):
         raise ValueError(OLD_COUNTING)
+    reason = period_mismatch(first, second)
+    if reason is not None:
+        raise ValueError(reason)
     for key, name in SAME_SETTINGS.items():
         if readings[0].get(key) != readings[1].get(key):
             raise ValueError(OTHER_SETTING.format(name=name))
@@ -1483,10 +1536,13 @@ def left_out_effect(
           なった分). 偏りを確かめられなければ None
         - gap: 今のやり方との差の偏り (eased_gap の値)
     """
+    other, current = others
+    if other is not None:
+        # (期間の長さの違いを, 外した行と取り違えないように)
+        result, other = same_period(result, other)
     lost = result["left_out"]
     count = left_out + lost["learned"] + lost["failed"]
-    other, current = others
-    every, every_current = wholes if left_out else others
+    every, every_current = wholes if left_out else (other, current)
     # (外した後の表の結果を渡されると, 前後が同じ値になり, 偏りが無いように
     # 見える)
     whole_rows = table_rows(result) + left_out
@@ -1703,7 +1759,8 @@ def judge(
         if other is None:
             raise ValueError(NO_RIVAL.format(what="答えを出せません"))
         require_same_setting(result, other)
-        choice = ml_quest.judge_choice(result, other, question.get("margin"))
+        choice = ml_quest.judge_choice(*same_period(result, other),
+                                       question.get("margin"))
         return {"kind": kind, **asdict(choice)}
     usable = ml_quest.judge_usable(
         result, question.get("line"), current, simple
@@ -1740,8 +1797,9 @@ def gap_between(
     gap: dict[str, Any]
         差 (result - other) と信頼区間 (ml_quest.difference の値. count は
         両方で測れた件の数) と, 同じ件での双方の値 (measurement が result,
-        other が other) と, 知らせる文 (notes). 差だけが分かって信頼区間を
-        出せなければ, low と high が None で reason に理由
+        other が other) と, 差を求めた期間 (period. periods.shared_period の
+        値) と, 知らせる文 (notes). 差だけが分かって信頼区間を出せなければ,
+        low と high が None で reason に理由
 
     Raises
     ----------
@@ -1751,7 +1809,8 @@ def gap_between(
     if other is None:
         raise ValueError(NO_RIVAL.format(what="差を求められません"))
     # それぞれの全ての件の値を並べると, 差と逆に読めることがある
-    first, second = aligned(result, other), aligned(other, result)
+    mine, rival = same_period(result, other)
+    first, second = aligned(mine, rival), aligned(rival, mine)
     main = first["metrics"][0]
     interval = ml_quest.difference(first, second, main["name"], main["form"])
     if interval.value is None:
@@ -1759,6 +1818,7 @@ def gap_between(
     gap = {
         **asdict(interval), "measurement": main["value"],
         "other": second["metrics"][0]["value"],
+        "period": shared_period(first, second),
         "notes": [note for content, note in (
             (result, UNCHECKED_RESULT), (other, UNCHECKED_OTHER)
         ) if content["learned_checked"] is False],
