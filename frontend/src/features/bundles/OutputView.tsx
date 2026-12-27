@@ -1,4 +1,4 @@
-import type { Description } from '../../api/types'
+import type { Description, UnitNote } from '../../api/types'
 import { Card } from '../../components/common'
 import {
   isColumnOutput,
@@ -11,6 +11,7 @@ import {
 } from '../../lib/outputs'
 import { formName, originName, roleName, targetKindName } from '../../lib/labels'
 import { SEGMENTS_FORM, segmentsOutputText } from '../../lib/segments'
+import { ARRAY_FORM, ARRAY_OUTPUT_NOTE } from '../../lib/arrays'
 import { AUDIO_FORM, AUDIO_OUTPUT_NOTE } from '../../lib/audio'
 
 /** 説明の 1 行 */
@@ -24,20 +25,29 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 }
 
 /**
- * 正解の出どころの注意と学習済みの重みの警告 (必ず出す).
- * 推論パッケージの画面と結果の画面で使う
+ * 正解の出どころの注意, 学習済みの重みの警告, 予測が標準化されたままの値かもしれない注意
+ * (必ず出す). 推論パッケージの画面と結果の画面で使う
  */
 export function OutputNotices({
   target,
   warnings,
+  unit,
 }: {
   target: Description['target_info']
   warnings: string[] | undefined
+  /** 数値の配列の予測を, 元の単位の値と言えないときの注意 */
+  unit?: UnitNote | null
 }) {
   const origin = originNote(target)
-  if (!origin && !warnings?.length) return null
+  if (!origin && !unit && !warnings?.length) return null
   return (
     <div role="note" aria-label="推論パッケージの注意" className="flex flex-col gap-1">
+      {unit && (
+        <Card tone="warning" landmark={false}>
+          <p className="text-sm font-medium text-warning-text">{unit.text}</p>
+          <p className="mt-1 text-sm text-ink-2">{unit.next}</p>
+        </Card>
+      )}
       {origin && (
         <Card tone="warning" landmark={false}>
           <p className="text-sm text-warning-text">{origin}</p>
@@ -89,7 +99,10 @@ export function OutputView({
         {!column && form === AUDIO_FORM && (
           <p className="text-xs text-ink-2">{AUDIO_OUTPUT_NOTE}</p>
         )}
-        {!column && form !== SEGMENTS_FORM && form !== AUDIO_FORM && (
+        {!column && form === ARRAY_FORM && (
+          <p className="text-xs text-ink-2">{ARRAY_OUTPUT_NOTE}</p>
+        )}
+        {!column && form !== SEGMENTS_FORM && form !== AUDIO_FORM && form !== ARRAY_FORM && (
           <p className="text-xs text-ink-2">
             列の出力でないので、結論は件数だけです (結論の決め方と意思決定は使えません)。
             {form === 'table'

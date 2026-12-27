@@ -14,6 +14,7 @@ from ml_provide.api import get_store
 from ml_provide.policies import SPEC_FILE, read_policies
 from ml_provide.problem_files import OUTPUTS
 from ml_provide.result_verdicts import place_verdict
+from ml_provide.value_units import learned_scale
 
 router = APIRouter()
 
@@ -426,8 +427,8 @@ def list_experiments(
 @router.get("/experiments/verdict")
 def experiment_verdict(path: str) -> dict[str, Any]:
     """
-    選んだ場所の元の実験の結果の良し悪しの判定を返す関数 (場所で登録する
-    ときと, 学習の結果から作るときに判定を見せるため)
+    選んだ場所の元の実験の結果の良し悪しの判定と, 学習の記録から分かる正解の
+    標準化を返す関数 (場所で登録するときと, 学習の結果から作るときに使う)
 
     Parameters
     ----------
@@ -437,9 +438,11 @@ def experiment_verdict(path: str) -> dict[str, Any]:
     Returns
     ----------
     found: dict[str, Any]
-        experiment (たどった実験の場所か None) と verdict (判定)
+        experiment (たどった実験の場所か None), verdict (判定),
+        array_scale (数値の配列の正解の標準化. learned_scale の値)
     """
-    found = place_verdict(path)
+    places = [Path(path.strip())] if path.strip() else []
+    found = {**place_verdict(path), "array_scale": learned_scale(places)}
 
     return found
 

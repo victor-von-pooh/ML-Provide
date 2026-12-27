@@ -244,15 +244,15 @@ def test_describe_dataset(
     assert steps["image"] == [{"op": "resize", "width": 16, "height": 16}]
     assert [step["op"] for step in steps["mask"]] == ["resize_mask"]
 
-    # バージョン 1 はバージョンだけ, 無い場所は 404, 知らないバージョンは
-    # ML-EDA の文で 400
+    # バージョン 1 はバージョンと正解の配列 (配列の課題でなければ None) だけ,
+    # 無い場所は 404, 知らないバージョンは ML-EDA の文で 400
     old = tmp_path / "old"
     old.mkdir()
     (old / "dataset.yaml").write_text("format_version: 1\n")
     response = client.get("/api/datasets/describe",
                           params={"path": str(old)})
     assert response.json() == {"path": str(old.resolve()),
-                               "format_version": 1}
+                               "format_version": 1, "array_target": None}
     response = client.get("/api/datasets/describe",
                           params={"path": str(tmp_path / "none")})
     assert response.status_code == 404

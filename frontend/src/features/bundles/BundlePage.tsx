@@ -111,6 +111,7 @@ import { WeightLicenses } from './WeightLicenses'
 import { fromForm, toForm, withCleared, type RulesForm } from '../../lib/rules'
 import { problemIds } from '../../lib/problems'
 import { SEGMENTS_FORM, SEGMENTS_UNSUPPORTED } from '../../lib/segments'
+import { ARRAY_FORM, ARRAY_SOURCE_HINT, ARRAY_UNSUPPORTED } from '../../lib/arrays'
 import { AUDIO_FORM, AUDIO_UNSUPPORTED } from '../../lib/audio'
 import { AnomalyEvaluationsTable } from '../results/AnomalyCards'
 import { UpliftEvaluationsView } from '../results/UpliftCards'
@@ -1546,11 +1547,13 @@ function PredictCard({
                             ? `1 行を 1 つの商品の今の状態とし、値段の列を今の値段にして、候補の値段ごとに販売数を予測する。販売数の列 ${price.units} は必要ない (あれば誤差を数え直す)。前処理の後に欠損値のある行と、値段か原価の読めない行は理由を付けて飛ばす。`
                             : demand
                               ? `学習のときと同じ形の日ごとの記録 (前処理に必要な元の列${demand.stock ? `、在庫の数の列 ${demand.stock}` : ''})。商品ごとに最も遅い日を発注を決める日とし、その日の販売数は必要ない。過去の販売数の列を作るため、前の日までの記録も入れる。前処理の後に欠損値のある商品と、在庫の数の読めない商品は理由を付けて飛ばす。`
-                              : description.items
-                                ? '学習のときと同じ 1 件の扱いをかける (撮影は同じ正規化も)。読めない件は理由を付けて飛ばす。'
-                                : reads
-                                  ? '目的変数の列は有っても無くてもかまわない。ファイルを選ぶと、学習のときと同じ読み方で読めるかを下の欄で確認する。'
-                                  : '目的変数の列は有っても無くてもかまわない。学習のときと同じ読み方で読む。'
+                              : outputForm === ARRAY_FORM
+                                ? ARRAY_SOURCE_HINT
+                                : description.items
+                                  ? '学習のときと同じ 1 件の扱いをかける (撮影は同じ正規化も)。読めない件は理由を付けて飛ばす。'
+                                  : reads
+                                    ? '目的変数の列は有っても無くてもかまわない。ファイルを選ぶと、学習のときと同じ読み方で読めるかを下の欄で確認する。'
+                                    : '目的変数の列は有っても無くてもかまわない。学習のときと同じ読み方で読む。'
                 }
               />
               {reads && (
@@ -1676,6 +1679,7 @@ function PredictCard({
             <p className="text-xs text-ink-2">{SEGMENTS_UNSUPPORTED}</p>
           )}
           {outputForm === AUDIO_FORM && <p className="text-xs text-ink-2">{AUDIO_UNSUPPORTED}</p>}
+          {outputForm === ARRAY_FORM && <p className="text-xs text-ink-2">{ARRAY_UNSUPPORTED}</p>}
           {!column &&
             !group &&
             !anomaly &&
@@ -1683,7 +1687,8 @@ function PredictCard({
             !price &&
             !demand &&
             outputForm !== SEGMENTS_FORM &&
-            outputForm !== AUDIO_FORM && (
+            outputForm !== AUDIO_FORM &&
+            outputForm !== ARRAY_FORM && (
               <p className="text-xs text-ink-2">
                 この推論パッケージの出力は{formName(outputForm)}
                 なので、結論は推論した件数だけ。結論の決め方と意思決定は使えない。
@@ -2185,6 +2190,7 @@ export function BundlePage() {
           <OutputNotices
             target={data.description.target_info}
             warnings={data.description.pretrained_warnings}
+            unit={data.unit_note}
           />
           {!noProblem && problem.isPending && (
             <p role="status" className="text-xs text-ink-3">

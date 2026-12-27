@@ -124,6 +124,7 @@ from ml_provide.result_verdicts import (
     evaluation_time,
     result_origin,
     result_verdict,
+    traced_places,
     with_bundle_decision,
     with_split_state,
 )
@@ -144,6 +145,12 @@ from ml_provide.store import Store
 from ml_provide.trained_rows import DOUBT_SPLIT, mark_trained_rows
 from ml_provide.unexpected import is_unexpected, mark_user_code, message_of
 from ml_provide.units import unit_hint
+from ml_provide.value_units import (
+    UNIT_NOTES,
+    bundle_unit,
+    value_unit,
+    with_value_unit,
+)
 from ml_provide.verdict_names import (
     REASON_HEADINGS,
     REASON_HEADS,
@@ -230,9 +237,9 @@ RANK_TABLES = {".csv": ",", ".tsv": "\t", ".parquet": None}
 MAX_REPRESENTATIVES = 20
 
 # 推論の後に表を読み直して結論を出し直さない出力の形 (表の出力, 並べる,
-# 群分け, 効果, 時間の区間, 音声. infer の結論のまま残す)
+# 群分け, 効果, 時間の区間, 音声, 数値の配列. infer の結論のまま残す)
 KEPT_CONCLUSIONS = frozenset(
-    {"table", "ranking", "cluster", "effect", "segments", "audio"}
+    {"table", "ranking", "cluster", "effect", "segments", "audio", "array"}
 )
 
 # 同じく出し直さない推論パッケージの種類 (異常の度合いと需要. 出力の形が列の出力と
@@ -300,7 +307,8 @@ class BundleCreate(BaseModel):
     inputs: Optional[dict[str, Any]] = None
     output: Optional[str] = None
     kind: Optional[str] = None
-    target_scale: Union[dict[str, float], str, None] = None
+    # 数 1 つか, チャンネルの順の並び (数値の配列)
+    target_scale: Union[dict[str, Union[float, list[float]]], str, None] = None
     conclusion: Optional[dict[str, Any]] = None
     copy_weights: bool = True
     role: Optional[str] = None
@@ -540,12 +548,15 @@ def bundle_view(entry: dict[str, Any]) -> dict[str, Any]:
     view: dict[str, Any]
         登録, ok, error, 説明 (読めない場合は None), uses_problem (問題
         の設定の欄を出すか), accepts_photo (写真 1 枚を受け付けるか.
-        読めない推論パッケージは偽)
+        読めない推論パッケージは偽), value_unit (数値の配列の予測の値の
+        単位. 配列でなければ None), unit_note (予測を元の単位の値と言えない
+        ときの注意と直し方. 他は None)
     """
     # 消えた推論パッケージや壊れたパッケージは理由付き
     view: dict[str, Any] = {
         **entry, "ok": True, "error": None, "model_loaded": False,
-        "uses_problem": True, "accepts_photo": False,
+        "uses_problem": True, "accepts_photo": False, "value_unit": None,
+        "unit_note": None,
     }
     try:
         description, loaded = describe(str(entry["path"]))
@@ -556,7 +567,9 @@ def bundle_view(entry: dict[str, Any]) -> dict[str, Any]:
                 kind if isinstance(kind, str) else None
             ),
             accepts_photo=accepts_photo(description),
+            value_unit=bundle_unit(entry),
         )
+        view["unit_note"] = UNIT_NOTES.get(str(view["value_unit"]))
     except Exception as error:
         message = join_hints(
             unit_hint(error), missing_procedure(str(entry["path"]))
@@ -2211,6 +2224,11 @@ def save_result(
             else str(ranked["path"]) if ranked.get("path") else None
         ),
         role=bundle.role, output_form=bundle.form,
+        # (数値の配列の予測が, 元の単位の値か. 配列でなければ None)
+        value_unit=value_unit(
+            bundle.info,
+            traced_places(get_store(request).find(bundle_id), result),
+        ),
         column_output=bundle.column_output,
         target_info=ml_inference.target_of(bundle),
         # (正解の列の並び. 複数なら要約の平均は最初の列だけの値. 正解の列
@@ -2261,11 +2279,11 @@ def save_result(
         result["bundle"] = {**result["bundle"], "target": target}
     meta = {k: v for k, v in result.items() if k != "frame"}
     # (表の出力, 並べる, 群分け, 異常の度合い, 効果, 値段, 需要, 時間の区間,
-    # 音声の結果は infer の結論のまま. 表の出力の件数は数え直しても同じ件数.
+    # 音声, 数値の配列の結果は infer の結論のまま. 表の出力の件数は数え直しても同じ件数.
     # ランキングのユーザーごとの数え方, 群分けの群の要約と群の安定性, 異常の
     # 度合いと効果の分布と上位の行, 値段の弾力性と実験の評価, 需要の分位点の
     # 要約と実験の評価, 区間の数とクラスごとの秒の合計, 出力の音声の秒の
-    # 合計は件数だけの結論に無い中身. 時間の区間の表は 1 行が 1 つの区間
+    # 合計, 数値の配列の値の範囲は件数だけの結論に無い中身. 時間の区間の表は 1 行が 1 つの区間
     # なので, 件数だけの結論で数え直すと区間の行を件と数えてしまう)
     # (出し直しは書いた result.yaml を読んで渡す. 予測の表を読む列の型
     # column_types は write_result が書くときに決めるため)
@@ -3958,6 +3976,7 @@ def result_view(
     from ml_provide.latest import result_brief, threshold_of
     if meta is None:
         meta = read_meta(place)
+    meta = with_value_unit(meta, store)
     verdict, job = result_origin(meta, store)
     columns = list(
         pd.read_csv(place / "predictions.csv", encoding="utf-8-sig", nrows=0)
@@ -4007,6 +4026,8 @@ def result_view(
         "format_version": meta.get("format_version", 1),
         "role": meta.get("role", "predict"),
         "output_form": meta.get("output_form"),
+        "value_unit": meta.get("value_unit"),
+        "unit_note": UNIT_NOTES.get(str(meta.get("value_unit"))),
         "column_output": is_column(meta),
         "target_info": meta.get("target_info"),
         "pretrained_warnings": meta.get("pretrained_warnings") or [],
@@ -4187,6 +4208,7 @@ def list_results(
     results = []
     origins: dict[str, tuple[dict[str, Any], Optional[str]]] = {}
     decisions: dict[str, Optional[dict[str, Any]]] = {}
+    value_units: dict[str, Optional[str]] = {}
     entries = all_metas(store)
     hints = title_suggestions(entries, store)
     registered = {
@@ -4204,6 +4226,7 @@ def list_results(
             else meta.get("bundle_id") in owned
         ):
             continue
+        meta = with_value_unit(meta, store, value_units)
         verdict, job = result_origin(meta, store, origins)
         bundle_id = str(meta.get("bundle_id"))
         if bundle_id not in kinds:

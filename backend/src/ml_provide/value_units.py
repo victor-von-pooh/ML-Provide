@@ -1,0 +1,282 @@
+"""
+数値の配列の推論パッケージの予測が, 元の単位の値か, 標準化されたままの値かを
+見分ける関数
+
+配列の課題の学習のコードは, 正解をチャンネルごとに標準化して学習する. 推論
+パッケージが元の単位に戻す値 (model の target_scale) を持たなければ, 予測は標準化
+されたままの値で出る. 元の単位の正解とは比べられず, 見ただけでも気付きにくい
+ので, 推論パッケージと結果の画面で注意を出す
+"""
+import logging
+import math
+from pathlib import Path
+from typing import Any, Optional
+
+from ml_provide.result_verdicts import (
+    BUNDLE_DIR,
+    BUNDLE_FILE,
+    experiment_of,
+    traced_places,
+)
+from ml_provide.splits import read_yaml
+from ml_provide.store import Store
+
+LOGGER = logging.getLogger(__name__)
+
+# 数値の配列の出力の形
+ARRAY_FORM = "array"
+
+# 予測の値の単位. 順に, 元の単位の値 (戻した値と, 標準化せずに学習したモデルの
+# 値), 標準化されたままの値, 戻す値を持たず, 標準化して学習したかも分からない値
+ORIGINAL = "original"
+STANDARDIZED = "standardized"
+UNSURE = "unsure"
+
+# 学習の記録から分かる, 正解の標準化. 順に, 標準化して学習した, 標準化せずに
+# 学習した, 学習のコードが作った推論パッケージに戻す値が無い, 分からない.
+# 戻す値が無い実験は, 標準化しなかったのか, 値を渡し忘れたのかを見分けられない
+SCALED = "scaled"
+PLAIN = "plain"
+UNSTATED = "unstated"
+UNKNOWN = "unknown"
+
+# 元の単位の値と言えないときの, 画面に必ず出す注意 (text) と直し方 (next).
+# 直し方が指す欄は, 推論パッケージを作る画面にある
+REMAKE = (
+    "推論パッケージを作り直し、「予測の値の単位」で、元の単位に戻す方を選んで"
+    "ください。"
+)
+UNIT_NOTES = {
+    STANDARDIZED: {
+        "text": "予測は、標準化されたままの値です。元の単位の値ではないので、"
+        "大きさをそのまま読めず、正解とも比べられません。",
+        "next": f"元の単位の値にするには、{REMAKE}",
+    },
+    UNSURE: {
+        "text": "この推論パッケージは、予測を元の単位に戻す値を持っていません。"
+        "標準化して学習したモデルなら、予測は標準化されたままの値で、正解と"
+        "比べた数も使えません。",
+        "next": f"標準化して学習した場合は、{REMAKE}",
+    },
+}
+
+
+def is_array(info: Any) -> bool:
+    """
+    数値の配列の推論パッケージかを返す関数
+
+    Parameters
+    ----------
+    info: Any
+        inference.yaml の中身
+
+    Returns
+    ----------
+    result: bool
+        出力の形が数値の配列なら True
+    """
+    output = info.get("output") if isinstance(info, dict) else None
+    result = isinstance(output, dict) and output.get("form") == ARRAY_FORM
+
+    return result
+
+
+def restores(info: Any) -> bool:
+    """
+    数値の配列の推論パッケージが, 予測を元の単位に戻す値を持つかを返す関数
+
+    Parameters
+    ----------
+    info: Any
+        inference.yaml の中身
+
+    Returns
+    ----------
+    result: bool
+        数値の配列の推論パッケージで, model の target_scale を持つなら True
+    """
+    model = info.get("model") if is_array(info) else None
+    result = (
+        isinstance(model, dict) and model.get("target_scale") is not None
+    )
+
+    return result
+
+
+def channel_values(values: Any) -> Optional[list[float]]:
+    """
+    標準化の値の, チャンネルの順の並びを返す関数
+
+    Parameters
+    ----------
+    values: Any
+        model.target_scale の center か scale
+
+    Returns
+    ----------
+    numbers: Optional[list[float]]
+        有限の数の並び (他の形なら None)
+    """
+    if not isinstance(values, list) or not values or not all(
+        isinstance(value, (int, float)) and not isinstance(value, bool)
+        and math.isfinite(value) for value in values
+    ):
+        return None
+
+    return [float(value) for value in values]
+
+
+def learned_scale(places: list[Path]) -> dict[str, Any]:
+    """
+    数値の配列の正解を, 学習のコードがどう標準化したかを返す関数
+
+    学習のコードは, 学習の最後に実験の中へ推論パッケージを作り, 標準化に
+    使った平均と標準偏差を target_scale に渡す. 標準化しないコードは, 平均 0
+    と標準偏差 1 を渡すか, 何も渡さない. 同じ重みから作る推論パッケージの
+    モデルも, 同じ単位の値を出す
+
+    Parameters
+    ----------
+    places: list[Path]
+        元の実験をたどる場所 (traced_places の並びか, 画面で選んだ重みの場所)
+
+    Returns
+    ----------
+    learned: dict[str, Any]
+        state (SCALED, PLAIN, UNSTATED, UNKNOWN のどれか) と, SCALED なら
+        標準化に使ったチャンネルの順の center と scale (他は None)
+    """
+    # 最初にたどれた実験だけを見る (結果の判定と同じ)
+    info: Any = None
+    for place in places:
+        try:
+            run = experiment_of(place)
+        except (OSError, RuntimeError, ValueError):
+            continue
+        if run is not None:
+            info = read_yaml(run / BUNDLE_DIR / BUNDLE_FILE)
+            break
+    learned: dict[str, Any] = {
+        "state": UNKNOWN, "center": None, "scale": None
+    }
+    if not is_array(info):
+        return learned
+    if not restores(info):
+        return {**learned, "state": UNSTATED}
+    given = info["model"]["target_scale"]
+    center, scale = (
+        channel_values(given.get(key)) if isinstance(given, dict) else None
+        for key in ("center", "scale")
+    )
+    if center is None or scale is None or len(center) != len(scale):
+        return learned
+    if all(value == 0 for value in center) and (
+        all(value == 1 for value in scale)
+    ):
+        return {**learned, "state": PLAIN}
+
+    return {"state": SCALED, "center": center, "scale": scale}
+
+
+def value_unit(info: Any, places: list[Path]) -> Optional[str]:
+    """
+    推論パッケージの予測の値の単位を返す関数
+
+    Parameters
+    ----------
+    info: Any
+        inference.yaml の中身
+    places: list[Path]
+        元の実験をたどる場所
+
+    Returns
+    ----------
+    unit: Optional[str]
+        ORIGINAL, STANDARDIZED, UNSURE のどれか (数値の配列の推論
+        パッケージでなければ None)
+    """
+    if not is_array(info):
+        return None
+    if restores(info):
+        return ORIGINAL
+
+    # 標準化せずに学習したモデルは, 戻さなくても元の単位の値を出す
+    units = {SCALED: STANDARDIZED, PLAIN: ORIGINAL}
+    state = learned_scale(places)["state"]
+
+    return units.get(str(state), UNSURE)
+
+
+def bundle_unit(entry: dict[str, Any]) -> Optional[str]:
+    """
+    登録した推論パッケージの, 予測の値の単位を返す関数
+
+    Parameters
+    ----------
+    entry: dict[str, Any]
+        推論パッケージの登録
+
+    Returns
+    ----------
+    unit: Optional[str]
+        value_unit の値
+    """
+    info = read_yaml(Path(str(entry["path"])) / BUNDLE_FILE)
+    unit = value_unit(info, traced_places(entry, {}))
+
+    return unit
+
+
+def with_value_unit(
+    meta: dict[str, Any], store: Optional[Store],
+    cache: Optional[dict[str, Optional[str]]] = None
+) -> dict[str, Any]:
+    """
+    予測の値の単位を持たない配列の結果の中身に, 単位を足す関数
+
+    単位 (value_unit) は推論したときに残す. 残す前に推論した結果は, 推論
+    パッケージを読んで見分ける. result.yaml には書き戻さない
+
+    Parameters
+    ----------
+    meta: dict[str, Any]
+        result.yaml の中身
+    store: Optional[Store]
+        登録の保存場所 (省くと, 推論したときの推論パッケージの場所だけを見る)
+    cache: Optional[dict[str, Optional[str]]] = None
+        推論パッケージの識別子と場所ごとの単位 (一覧で同じ推論パッケージを
+        何度も読まないため)
+
+    Returns
+    ----------
+    meta: dict[str, Any]
+        value_unit を足した中身. 既に持つ結果, 配列でない結果, 推論
+        パッケージを読めない結果は元のまま. どんなエラーでも元のままにし,
+        エラーは警告のログに残す
+    """
+    if meta.get("output_form") != ARRAY_FORM or meta.get("value_unit"):
+        return meta
+    bundle = meta.get("bundle")
+    path = bundle.get("path") if isinstance(bundle, dict) else None
+    key = f"{meta.get('bundle_id')}\n{path}"
+    if cache is not None and key in cache:
+        unit = cache[key]
+    else:
+        try:
+            entry = None if store is None else store.find(
+                str(meta.get("bundle_id"))
+            )
+            place = entry["path"] if entry is not None else path
+            unit = None if place is None else value_unit(
+                read_yaml(Path(str(place)) / BUNDLE_FILE),
+                traced_places(entry, meta)
+            )
+        except Exception as error:
+            LOGGER.warning("予測の値の単位を見分けられません", exc_info=error)
+            unit = None
+        if cache is not None:
+            cache[key] = unit
+    if unit is None:
+        return meta
+
+    return {**meta, "value_unit": unit}
