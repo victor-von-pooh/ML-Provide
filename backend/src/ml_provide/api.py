@@ -155,7 +155,6 @@ from ml_provide.units import unit_hint
 from ml_provide.value_units import (
     NEEDLESS_SCALE,
     UNIT_NOTES,
-    UNSCALED_WHY,
     bundle_unit,
     inferred_unit,
     is_array,
@@ -2293,10 +2292,7 @@ def save_result(
     )
     if unread is not None:
         result = without_truth(result, unread)
-    if result["value_unit"] in UNSCALED_WHY:
-        result["frame"] = without_errors(
-            result["frame"], result["output_array"]["channels"]
-        )
+    result["frame"] = without_errors(result["frame"], result)
     # 書いた表を読み直して結論を出し直す (出し直しと同じ型の値でまとめ,
     # 日時のような列のまとめの名前が, 後の出し直しで変わらないように)
     # (書き出しの途中で失敗した結果は, 壊れたまま残さずに削除)
@@ -4005,9 +4001,10 @@ def result_view(
         meta = read_meta(place)
     meta = with_value_unit(meta, store)
     verdict, job = result_origin(meta, store)
-    columns = list(
-        pd.read_csv(place / "predictions.csv", encoding="utf-8-sig", nrows=0)
-    )
+    columns = list(without_errors(
+        pd.read_csv(place / "predictions.csv", encoding="utf-8-sig", nrows=0),
+        meta
+    ))
     view = {
         "id": result_id,
         "bundle": meta.get("bundle"),
@@ -4999,8 +4996,8 @@ def get_rows(
     """
     # 絞ってから切り出す
     # 行の位置の列 (同じ名前の元の列は名前を変えて残す)
-    place = find_result(request, result_id)
-    meta = read_meta(place)
+    place, meta = find_result_meta(request, result_id)
+    meta = with_value_unit(meta, get_store(request))
     if group is not None and meta.get("output_form") != "cluster":
         raise HTTPException(400, "グループで絞れるのはグループ分けの結果だけです。")
     if far is not None and not has_far(meta):
@@ -5008,7 +5005,7 @@ def get_rows(
             400, "遠さで絞れるのはグループの中心から遠い行の上限があるグループ分けの"
             "結果だけです。"
         )
-    frame = read_frame(place, meta)
+    frame = without_errors(read_frame(place, meta), meta)
     if action is not None and "action" not in frame.columns:
         raise HTTPException(
             400, "行動で絞れるのは、何をするかを決めた結果だけです。"
@@ -6103,7 +6100,7 @@ def copy_into_store(store: Store, entry: dict[str, Any]) -> Path:
 
 
 @router.get("/results/{result_id}/download")
-def download(request: Request, result_id: str) -> FileResponse:
+def download(request: Request, result_id: str) -> Response:
     """
     予測と判断の CSV を返す関数
 
@@ -6116,13 +6113,23 @@ def download(request: Request, result_id: str) -> FileResponse:
 
     Returns
     ----------
-    response: FileResponse
+    response: Response
         predictions.csv (結果の id の名前で保存させる)
     """
-    place = find_result(request, result_id)
-    response = FileResponse(
-        place / "predictions.csv", media_type="text/csv",
-        filename=f"predictions-{result_id}.csv"
+    place, meta = find_result_meta(request, result_id)
+    meta = with_value_unit(meta, get_store(request))
+    path, name = place / "predictions.csv", f"predictions-{result_id}.csv"
+    header = pd.read_csv(path, encoding="utf-8-sig", nrows=0)
+    if len(without_errors(header, meta).columns) == len(header.columns):
+        return FileResponse(path, media_type="text/csv", filename=name)
+
+    # 誤差の列を残していた前の結果は, 除いて書き直す (他の欄は元の文字のまま)
+    frame = without_errors(pd.read_csv(
+        path, encoding="utf-8-sig", dtype=str, keep_default_na=False
+    ), meta)
+    response = Response(
+        frame.to_csv(index=False).encode("utf-8-sig"), media_type="text/csv",
+        headers={"Content-Disposition": f'attachment; filename="{name}"'}
     )
 
     return response

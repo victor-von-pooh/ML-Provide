@@ -8,6 +8,7 @@
 """
 import math
 import threading
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Optional
 
@@ -45,6 +46,19 @@ CHANGED = (
     "見るには、推論し直してください。"
 )
 
+# 推論した後にファイルが書き換えられ, 同じ配列かを確かめられないときの断り
+REWRITTEN = (
+    "推論した後にこのファイルが書き換えられています。{what}が推論したときと"
+    "同じかは確認できません。推論し直すと、今のデータで見られます。"
+)
+
+# 推論した後にデータが変わって読めないときに, 次にすること
+RESTORE = "推論したときのデータに戻すか、今のデータで推論し直してください。"
+
+# 読めない理由の文のうち, 直し方の案内の文に入る言葉. 案内は推論する前の
+# データの直し方で, 結果の画面に無い欄を指すこともあるので出さない
+ADVICE = ("ください", "保存し直しても")
+
 # 元の単位の値でない予測から, 正解との差を出さない理由 ({why} は
 # UNSCALED_WHY)
 UNSCALED_DIFF = (
@@ -63,25 +77,30 @@ LOADED: dict[str, tuple[Any, ml_eda.Data]] = {}
 LOCK = threading.Lock()
 
 
-def without_errors(frame: Any, channels: list[Any]) -> Any:
+def without_errors(frame: Any, meta: dict[str, Any]) -> Any:
     """
-    結果の予測の表から, 正解との誤差の列を除く関数
+    元の単位の値でない配列の結果の予測の表から, 正解との誤差の列を除く関数
 
     元の単位の値でない予測を元の単位の正解と比べた誤差は, 大きさも順番も
-    意味が無い. 画面の表, 並べ替え, 書き出す CSV のどれにも出さないため
+    意味が無い. 画面の表, 並べ替え, 書き出す CSV のどれにも出さないため.
+    誤差の列を残していた前の結果を開くときにも除く
 
     Parameters
     ----------
     frame: Any
         予測の表 (pd.DataFrame)
-    channels: list[Any]
-        出力のチャンネルの名前
+    meta: dict[str, Any]
+        result.yaml の中身 (value_unit は予測の値の単位. 持たない前の結果は,
+        with_value_unit で足してから渡す)
 
     Returns
     ----------
     result: Any
-        誤差の列の無い表 (他の列はそのまま)
+        誤差の列の無い表 (他の列はそのまま). 他の結果の表は元のまま
     """
+    if str(meta.get("value_unit")) not in UNSCALED_WHY:
+        return frame
+    channels = (meta.get("output_array") or {}).get("channels") or []
     names = {
         name for metric in ERROR_NAMES
         for name in (metric, *(f"{metric}:{item}" for item in channels))
@@ -210,6 +229,57 @@ def cell_text(frame: Any, column: Optional[str], row: int) -> str:
     return text
 
 
+def happened(error: Exception) -> str:
+    """
+    読めない理由の文から, 直し方の案内を除いて, 起きたことだけを返す関数
+
+    Parameters
+    ----------
+    error: Exception
+        データを読んだときのエラー
+
+    Returns
+    ----------
+    text: str
+        起きたことの文 (案内しか無ければ空)
+    """
+    text = "".join(
+        f"{sentence}。" for sentence in inner(error).split("。")
+        if not any(word in sentence for word in ADVICE)
+    )
+
+    return text
+
+
+def rewritten(meta: dict[str, Any], source: Path, given: str) -> bool:
+    """
+    1 件の入ったファイルが, 推論した後に書き換えられたかを返す関数
+
+    Parameters
+    ----------
+    meta: dict[str, Any]
+        result.yaml の中身 (created_at は結果を作った時刻)
+    source: Path
+        推論したデータの場所
+    given: str
+        1 件の場所 (フォルダを推論した結果はフォルダからの場所)
+
+    Returns
+    ----------
+    changed: bool
+        ファイル (フォルダなら, その件のファイル) の更新時刻が, 結果を
+        作った時刻より新しければ True. どちらかの時刻が分からなければ False
+    """
+    path = source / given if source.is_dir() else source
+    try:
+        made = datetime.fromisoformat(str(meta.get("created_at")))
+        changed = path.stat().st_mtime > made.timestamp()
+    except (ValueError, OSError):
+        return False
+
+    return changed
+
+
 def result_data(
     meta: dict[str, Any], bundle: Optional[ml_inference.Bundle], what: str
 ) -> tuple[Optional[ml_eda.Data], Optional[str]]:
@@ -234,17 +304,20 @@ def result_data(
     if not source:
         return None, (
             f"推論したデータの場所が記録に無いので、{what}を出せません。"
+            "見るには、推論し直してください。"
         )
     place = Path(str(source)).expanduser()
     if not place.exists():
         return None, (
             f"推論したデータ {source} が見つからないので、{what}を出せません "
-            "(動かしたか消した可能性があります)。"
+            "(動かしたか消した可能性があります)。元の場所に戻すか、今の"
+            "データで推論し直してください。"
         )
     if bundle is None:
         return None, (
-            "推論パッケージを読めないので、推論のときと同じ読み方で"
-            f"{what}を読めません。"
+            "推論パッケージが登録に無いか、読めないので、推論のときと同じ"
+            f"読み方で{what}を読めません。見るには、推論パッケージを登録し"
+            "直してから、推論し直してください。"
         )
     options = {
         key: value for key, value in (meta.get("options") or {}).items()
@@ -254,8 +327,8 @@ def result_data(
         data = loaded_data(bundle, place, options)
     except Exception as error:
         return None, (
-            f"推論したデータから{what}を読めません。"
-            f"{inner(error).removesuffix('。')}。"
+            f"推論したデータから{what}を読めません。{happened(error)}"
+            f"{RESTORE}"
         )
 
     return data, None
@@ -282,7 +355,8 @@ def item_input(
     Returns
     ----------
     found: tuple[Optional[np.ndarray], Optional[str]]
-        (チャンネル, 空間...) の元の単位の入力と, 出せなければその理由
+        (チャンネル, 空間...) の元の単位の入力と, 出せなければその理由.
+        出せても, 推論したときと同じかを確かめられなければその断り
     """
     data, reason = result_data(meta, bundle, "入力")
     if data is None:
@@ -295,19 +369,22 @@ def item_input(
         return None, (
             f"入力の配列 {given or '(場所なし)'} が、推論したデータの場所 "
             f"{source} の中に見つかりません (推論した後にデータが変わった"
-            "可能性があります)。"
+            f"可能性があります)。{RESTORE}"
         )
     try:
         item = np.asarray(data.load_item(int(found[0])))
     except Exception as error:
         return None, (
-            f"入力の配列 {given} を読めません。"
-            f"{inner(error).removesuffix('。')}。"
+            f"入力の配列 {given} を読めません。{happened(error)}{RESTORE}"
         )
     if not same_range(frame, row, item, ""):
         return None, CHANGED.format(what="入力")
+    # 件の順を替えたり, 上下を返したりした入力は, 値の範囲では分からない
+    note = REWRITTEN.format(what="入力") if rewritten(
+        meta, source, given
+    ) else None
 
-    return item, None
+    return item, note
 
 
 def same_range(frame: Any, row: int, item: np.ndarray, prefix: str) -> bool:
@@ -376,7 +453,8 @@ def item_truth(
     ----------
     found: tuple[Optional[np.ndarray], Optional[str]]
         (チャンネル, 空間...) の元の単位の正解と, 出せなければその理由
-        (推論のときに正解が見つからなかった結果は ML-Inference の理由の文)
+        (推論のときに正解が見つからなかった結果は ML-Inference の理由の文).
+        出せても, 推論したときと同じかを確かめられなければその断り
     """
     truth = meta.get("truth_metric") or {}
     uncompared = uncompared_reason(meta)
@@ -391,17 +469,18 @@ def item_truth(
         return None, (
             f"正解の配列 {given} が、推論したデータの場所 {source} の中に"
             "見つかりません (推論した後にデータが変わった可能性があります)。"
+            f"{RESTORE}"
         )
     try:
         item = np.asarray(data.file_loader(given), dtype=np.float32)
     except Exception as error:
         return None, (
-            f"正解の配列 {given} を読めません。"
-            f"{inner(error).removesuffix('。')}。"
+            f"正解の配列 {given} を読めません。{happened(error)}{RESTORE}"
         )
     if item.shape != prediction.shape:
         return None, uncompared or (
-            f"正解の配列 {given} の形が予測と違うので、並べられません。"
+            f"正解の配列 {given} の形が予測と違うので、並べられません "
+            f"(推論した後にデータが変わった可能性があります)。{RESTORE}"
         )
     # 推論のときの値の範囲と誤差に合わなければ, 別の正解を並べることになる
     recorded = recorded_value(frame, "rmse", row)
@@ -412,8 +491,12 @@ def item_truth(
         )
     ):
         return None, CHANGED.format(what="正解")
+    # 誤差の記録が無い件 (学習に使った件など) は, 値の範囲しか比べていない
+    note = REWRITTEN.format(what="正解") if recorded is None and rewritten(
+        meta, source, given
+    ) else None
 
-    return item, None
+    return item, note
 
 
 def recorded_value(frame: Any, column: str, row: int) -> Optional[float]:
@@ -593,7 +676,7 @@ def output_view(
     view: dict[str, Any]
         panels (target, prediction, diff. 正解を読めなければ prediction
         だけで, 元の単位の値でない予測では diff が無い), 並べない配列がある
-        理由か, 学習に使った件の断り note, 誤差 errors (channel_errors),
+        理由か, 並べた正解と差の断り note, 誤差 errors (channel_errors),
         差が最も大きい所 gap (largest_gap). errors と gap は diff が無ければ空
 
     Raises
@@ -613,7 +696,7 @@ def output_view(
         panels["target"] = array_view(truth, channels, channel, picked)
     why = UNSCALED_WHY.get(str(meta.get("value_unit")))
     if truth is not None and why is not None:
-        note = UNSCALED_DIFF.format(why=why)
+        note = f"{UNSCALED_DIFF.format(why=why)}{note or ''}"
     elif truth is not None:
         panels["diff"] = array_view(
             prediction - truth, channels, channel, picked
@@ -621,7 +704,7 @@ def output_view(
         errors = channel_errors(prediction, truth, channel)
         gap = largest_gap(prediction, truth, channel)
         if cell_text(frame, "learned", row):
-            note = LEARNED_NOTE
+            note = f"{LEARNED_NOTE}{note or ''}"
     view = {"panels": panels, "note": note, "errors": errors, "gap": gap}
 
     return view

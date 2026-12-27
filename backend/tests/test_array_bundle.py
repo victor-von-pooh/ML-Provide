@@ -8,6 +8,7 @@
 import io
 import json
 import os
+import time
 from pathlib import Path
 from typing import Any, Optional
 
@@ -239,6 +240,30 @@ def predicted(
     values: np.ndarray = np.load(io.BytesIO(response.content))
 
     return values
+
+
+def rewrite(file: Path, **values: np.ndarray) -> None:
+    """
+    推論した後に, データのファイルを書き換える関数
+
+    Parameters
+    ----------
+    file: Path
+        .npz か .npy のファイル
+    **values: np.ndarray
+        入れる配列 (.npy は 1 つだけ)
+
+    Returns
+    ----------
+    None
+    """
+    if file.suffix == ".npy":
+        np.save(file, *values.values())
+    else:
+        np.savez(file, **values)
+    # 時刻の粗い環境でも, 結果を作った時刻より必ず新しくする
+    later = time.time() + 60
+    os.utime(file, (later, later))
 
 
 def arrays(
@@ -1021,6 +1046,98 @@ def test_unscaled_items_have_no_errors(
     assert "diff" in arrays(client, unsure, 0)["panels"]
 
 
+@pytest.mark.parametrize("unit", ["standardized", "rescaled", "original"])
+@pytest.mark.parametrize("recorded", [False, True])
+def test_errors_of_old_results_are_hidden(
+    tmp_path: Path, client: TestClient, monkeypatch: pytest.MonkeyPatch,
+    unit: str, recorded: bool
+) -> None:
+    """
+    誤差の列を残していた前の結果を開いても, 元の単位の値でなければ誤差の列が
+    無く, 誤差で並べ替えられず, CSV にも出ないことを確かめる関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        pytest が用意する一時ディレクトリ
+    client: TestClient
+        クライアント
+    monkeypatch: pytest.MonkeyPatch
+        関数の差し替え
+    unit: str
+        予測の値の単位
+    recorded: bool
+        結果が単位を持つか (単位を残す前の結果は持たない)
+
+    Returns
+    ----------
+    None
+    """
+    parts = write_parts(tmp_path / "parts")
+    scale = {"center": [0.0, 0.0], "scale": [1.0, 1.0]} if (
+        unit == "rescaled"
+    ) else {"center": CENTERS.tolist(), "scale": SCALES.tolist()}
+    run = write_run(tmp_path, parts, scale)
+    values = fields(4, 1)
+    np.savez(tmp_path / "test.npz", x=values, y=values)
+    with monkeypatch.context() as patch:
+        # 列を除く前のアプリと, 余分に戻す値を断る前のアプリの代わり
+        patch.setattr(api, "without_errors", lambda frame, _: frame)
+        patch.setattr(api, "needless_scale", lambda *_: False)
+        bundle = create(
+            client, {**parts, "weights": str(run)},
+            None if unit == "standardized" else "train"
+        )
+        result = infer(client, bundle, tmp_path / "test.npz")
+    root = tmp_path / "home" / "results" / result["id"]
+    # 数として読み直すと変わる欄を入れておく
+    table = (root / "predictions.csv").read_text(encoding="utf-8-sig")
+    header, first = table.splitlines()[:2]
+    lowest = first.split(",")[header.split(",").index("min")]
+    (root / "predictions.csv").write_text(
+        table.replace(lowest, "1.50"), encoding="utf-8-sig"
+    )
+    written = (root / "predictions.csv").read_bytes()
+    if not recorded:
+        meta = yaml.safe_load((root / "result.yaml").read_text("utf-8"))
+        assert meta.pop("value_unit") == unit
+        (root / "result.yaml").write_text(
+            yaml.safe_dump(meta, allow_unicode=True), encoding="utf-8"
+        )
+
+    base = f"/api/results/{result['id']}"
+    opened = client.get(base).json()
+    assert opened["value_unit"] == unit
+    rows = client.get(f"{base}/rows").json()
+    ordered = client.get(f"{base}/rows", params={"sort": "rmse:y0"})
+    file = client.get(f"{base}/download")
+    assert file.headers["content-type"] == "text/csv; charset=utf-8"
+    assert file.headers["content-disposition"] == (
+        f'attachment; filename="predictions-{result["id"]}.csv"'
+    )
+    old, new = (
+        pd.read_csv(io.BytesIO(content), encoding="utf-8-sig", dtype=str,
+                    keep_default_na=False)
+        for content in (written, file.content)
+    )
+    errors = [
+        name for name in old.columns
+        if name.split(":")[0] in array_items.ERROR_NAMES
+    ]
+    assert "rmse" in errors and "rmse:y0" in errors
+    if unit == "original":
+        assert set(errors) <= set(opened["columns"]) & set(rows["columns"])
+        assert ordered.status_code == 200 and file.content == written
+        return
+    for columns in (opened["columns"], rows["columns"], rows["rows"][0]):
+        assert not set(errors) & set(columns)
+        assert {"path", "min", "target_min"} <= set(columns)
+    assert ordered.status_code == 400
+    # 他の欄は, 元の文字のまま
+    assert file.content.startswith(b"\xef\xbb\xbf")
+    pd.testing.assert_frame_equal(new, old.drop(columns=errors))
+
+
 def test_items_without_truth(tmp_path: Path, client: TestClient) -> None:
     """
     正解の無いデータでは, 入力と予測だけを並べ, 比べていない理由を結論と
@@ -1137,6 +1254,185 @@ def test_changed_data_is_not_shown(
     assert "見つからない" in view["note"]
     given = arrays(client, result, 1, side="input")
     assert given["panels"] == {} and "見つからない" in given["note"]
+
+
+def test_rewritten_items_are_noted(
+    tmp_path: Path, client: TestClient
+) -> None:
+    """
+    推論した後に, 値の範囲が同じ別の件に替わったファイルでは, 並べた上で,
+    推論したときと同じかを確かめられないと断ることを確かめる関数. 誤差で同じと
+    分かる正解と, 書き換えていないファイルには断りを付けない
+
+    Parameters
+    ----------
+    tmp_path: Path
+        pytest が用意する一時ディレクトリ
+    client: TestClient
+        クライアント
+
+    Returns
+    ----------
+    None
+    """
+    notes = {
+        what: array_items.REWRITTEN.format(what=what)
+        for what in ("入力", "正解")
+    }
+    parts = write_parts(tmp_path / "parts")
+    bundle = create(client, parts, "train")
+    # 件 1 は, 件 0 の上下を返したもの (値の範囲が同じ)
+    one = fields(1, 1)
+    values = np.concatenate([one, one[:, :, ::-1]])
+    file = tmp_path / "test.npz"
+    np.savez(file, x=values, y=values)
+    result = infer(client, bundle, file)
+    assert arrays(client, result, 0)["note"] is None
+    assert arrays(client, result, 0, side="input")["note"] is None
+
+    # 件の順を入れ替えた. 正解は, 誤差が合わないので並べない
+    rewrite(file, x=values[::-1], y=values[::-1])
+    given = arrays(client, result, 0, side="input")
+    assert set(given["panels"]) == {"input"}
+    assert given["note"] == notes["入力"]
+    assert arrays(client, result, 0)["note"] == array_items.CHANGED.format(
+        what="正解"
+    )
+    # 入力だけを上下に返した. 正解は, 誤差が合うので断らない
+    rewrite(file, x=values[:, :, ::-1], y=values)
+    assert arrays(client, result, 0, side="input")["note"] == notes["入力"]
+    view = arrays(client, result, 0)
+    assert "diff" in view["panels"] and view["note"] is None
+
+    # フォルダでは, 書き換えた件だけを断る
+    root = tmp_path / "fresh"
+    for name in ("inputs", "targets"):
+        (root / name).mkdir(parents=True)
+        for index, value in enumerate(values):
+            np.save(root / name / f"{index}.npy", value)
+    result = infer(client, bundle, root)
+    rewrite(root / "inputs" / "0.npy", x=values[1])
+    assert [arrays(client, result, row, side="input")["note"]
+            for row in (0, 1)] == [notes["入力"], None]
+
+    # 学習に使った件は, 誤差の記録が無いので正解も断る
+    used = fields(24, 0)[:1]
+    np.savez(file, x=used, y=used)
+    result = infer(client, bundle, file)
+    assert arrays(client, result, 0)["note"] == array_items.LEARNED_NOTE
+    rewrite(file, x=used, y=used[:, :, ::-1])
+    view = arrays(client, result, 0)
+    assert "diff" in view["panels"]
+    assert view["note"] == f"{array_items.LEARNED_NOTE}{notes['正解']}"
+
+    # 元の単位の値でない結果も, 誤差の記録が無い
+    run = write_run(tmp_path, parts, {
+        "center": CENTERS.tolist(), "scale": SCALES.tolist()
+    })
+    plain = create(client, {**parts, "weights": str(run)}, None, "plain")
+    np.savez(file, x=values, y=values)
+    result = infer(client, plain, file)
+    before = arrays(client, result, 0)["note"]
+    rewrite(file, x=values, y=values[::-1])
+    view = arrays(client, result, 0)
+    assert set(view["panels"]) == {"target", "prediction"}
+    assert view["note"] == f"{before}{notes['正解']}"
+
+    # 結果を作った時刻が分からなければ, 書き換えられたとは言わない
+    assert not array_items.rewritten({}, file, "x[0]")
+    assert not array_items.rewritten({"created_at": "不明"}, file, "x[0]")
+
+
+def test_changed_data_says_what_to_do(
+    tmp_path: Path, client: TestClient
+) -> None:
+    """
+    推論した後にデータか推論パッケージが変わって読めないときの文が, 次にする
+    ことで終わり, 結果の画面に無い欄を指さないことを確かめる関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        pytest が用意する一時ディレクトリ
+    client: TestClient
+        クライアント
+
+    Returns
+    ----------
+    None
+    """
+    bundle = create(client, write_parts(tmp_path / "parts"), "train")
+    values = fields(3, 1)
+    file = tmp_path / "test.npz"
+    np.savez(file, x=values, y=values)
+    result = infer(client, bundle, file)
+    root = tmp_path / "fresh"
+    for name in ("inputs", "targets"):
+        (root / name).mkdir(parents=True)
+        for index, value in enumerate(values):
+            np.save(root / name / f"{index}.npy", value)
+    folder = infer(client, bundle, root)
+
+    def said(found: dict[str, Any]) -> list[str]:
+        """
+        最後の件の入力と出力の, 並べない理由を返す関数
+
+        Parameters
+        ----------
+        found: dict[str, Any]
+            結果
+
+        Returns
+        ----------
+        notes: list[str]
+            入力と出力の順の文
+        """
+        array_items.LOADED.clear()
+        views = [arrays(client, found, 2, side=side)
+                 for side in ("input", "output")]
+        assert [set(view["panels"]) for view in views] == [
+            set(), {"prediction"}
+        ]
+
+        return [view["note"] for view in views]
+
+    texts = []
+    # 件を減らした, 配列の名前を変えた, 正解だけを減らした
+    for changed in (
+        {"x": values[:2], "y": values[:2]}, {"given": values, "truth": values},
+        {"x": values, "y": values[:2]},
+    ):
+        rewrite(file, **changed)
+        texts += said(result)
+    assert "test.npz に配列 x がありません。" in texts[2]
+    # 正解の名前だけを変えた, 正解の形だけを変えた
+    for truth in ({"truth": values}, {"y": values[..., :3]}):
+        rewrite(file, x=values, **truth)
+        texts.append(arrays(client, result, 2)["note"])
+    # 開いた後に, 件のファイルが壊れた
+    arrays(client, folder, 2)
+    for name, side in (("inputs", "input"), ("targets", "output")):
+        (root / name / "2.npy").write_bytes(b"broken")
+        texts.append(arrays(client, folder, 2, side=side)["note"])
+        assert f"{name}/2.npy を読めません。" in texts[-1]
+        np.save(root / name / "2.npy", values[2])
+    # 入力だけを足した
+    np.save(root / "inputs" / "9.npy", values[0])
+    texts += said(folder)
+    assert "9.npy" in texts[-1]
+    for text in texts:
+        assert text.endswith(f"。{array_items.RESTORE}"), text
+        assert "読み込みの設定" not in text and "保存し直" not in text
+        assert text.count("ください") == 1
+
+    file.unlink()
+    for text in said(result):
+        assert text.endswith("元の場所に戻すか、今のデータで推論し直して"
+                             "ください。")
+    client.delete(f"/api/bundles/{bundle['id']}")
+    for text in said(folder):
+        assert text.endswith("推論パッケージを登録し直してから、推論し直して"
+                             "ください。")
 
 
 def test_added_items_do_not_shift_inputs(
