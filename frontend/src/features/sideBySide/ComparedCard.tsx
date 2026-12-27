@@ -21,7 +21,8 @@ function gapText({ value, low, high }: SideBySideResult['gap'], names: string[])
     width === 0
       ? '選ばれた割合は、2 つとも同じです'
       : `「${first}」が選ばれた割合は、「${second}」より ${width} ポイント高くなりました`
-  if (low === null || high === null) return `${said}。`
+  // (全ての組が同じくらいのときは, 幅も 0 になる)
+  if (low === null || high === null || low === high) return `${said}。`
   const range = value < 0 ? [-high, -low] : [low, high]
   return `${said} (差の 90 % の信頼区間は ${range.map(points).join(' から ')} ポイント)。`
 }

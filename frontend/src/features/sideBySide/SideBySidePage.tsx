@@ -70,7 +70,7 @@ function StoppedCard({
         <ErrorBox error={view.error} live={false} />
       ) : (
         <p className="text-sm text-ink-2">
-          作っている途中で、アプリが止まりました。もう一度作ると、続きから進みます。
+          作っている途中で、アプリが止まりました。もう一度作ってください。
         </p>
       )}
       <Button
