@@ -749,9 +749,10 @@ def output_view(
     view: dict[str, Any]
         panels (target, prediction, diff. 正解を読めなければ prediction
         だけで, 元の単位の値でない予測では diff が無い. 複素数の diff は差の
-        大きさで, チャンネルは分ける前のもの), 並べない配列がある理由か,
-        並べた正解と差の断り note, 誤差 errors (channel_errors), 差が最も
-        大きい所 gap (largest_gap). errors と gap は diff が無ければ空
+        大きさで, 範囲は 0 から, チャンネルは分ける前のもの), 並べない配列が
+        ある理由か, 並べた正解と差の断り note, 誤差 errors
+        (channel_errors), 差が最も大きい所 gap (largest_gap). errors と gap は
+        diff が無ければ空
 
     Raises
     ----------
@@ -780,6 +781,10 @@ def output_view(
             np.abs(diff) if np.iscomplexobj(diff) else diff, channels,
             source, picked
         )
+        # 差の大きさは 0 から塗る. 最小からでは, 差がどこも同じ件で丸めの
+        # 誤差が模様に見え, 差の小さい所が差の無い所に見える
+        if np.iscomplexobj(diff) and panels["diff"]["min"] is not None:
+            panels["diff"]["min"] = 0.0
         errors = channel_errors(prediction, truth, source)
         gap = largest_gap(prediction, truth, source)
         if cell_text(frame, "learned", row):

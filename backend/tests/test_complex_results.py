@@ -9,7 +9,7 @@
 import warnings
 from collections.abc import Iterator
 from pathlib import Path
-from typing import Any
+from typing import Any, Optional
 
 import numpy as np
 import pytest
@@ -158,7 +158,7 @@ def turning(given: str) -> dict[str, Any]:
 
 
 def turned_result(
-    client: TestClient, root: Path
+    client: TestClient, root: Path, gap: Optional[float] = None
 ) -> tuple[dict[str, Any], np.ndarray]:
     """
     正解と大きさが同じで, 位相だけが違う予測の結果を作る関数
@@ -169,17 +169,23 @@ def turned_result(
         クライアント
     root: Path
         書くディレクトリ
+    gap: Optional[float] = None
+        正解を, どの位置でも予測とこの値だけ違うものにする (None なら入力と
+        同じ正解)
 
     Returns
     ----------
     made: tuple[dict[str, Any], np.ndarray]
-        結果と, 渡したデータの入力 (正解も同じ)
+        結果と, 渡したデータの入力 (gap が None なら正解も同じ)
     """
     train = waves(24, 0)
     parts = wave_parts(root / "parts", train, train, turning("x"), "turn")
     bundle = create(client, parts, "train")
     values = waves(4, 1)
-    np.savez(root / "test.npz", x=values, y=values)
+    truth = values if gap is None else (
+        values * np.exp(1j * TURNS)[:, None, None] + gap
+    ).astype(np.complex64)
+    np.savez(root / "test.npz", x=values, y=truth)
     result = infer(client, bundle, root / "test.npz")
 
     return result, values
@@ -229,9 +235,11 @@ def test_phase_only_error_is_seen(tmp_path: Path, client: TestClient) -> None:
             assert np.array(panel["values"]) == pytest.approx(
                 read(item), rel=1e-5, abs=1e-5 * SIZES[own]
             )
-            # 位相の色は, どの図でも -π から π の一周で塗る
-            if part:
-                assert (panel["min"], panel["max"]) == (-np.pi, np.pi)
+            # 位相の色は, どの図でも -π から π の一周で塗り, 大きさは 0 から塗る
+            assert (panel["min"], panel["max"]) == (
+                (-np.pi, np.pi) if part
+                else (0, pytest.approx(np.abs(item).max(), rel=1e-5))
+            )
         assert np.abs(guess) == pytest.approx(np.abs(truth), rel=1e-4)
 
         # 差は, 大きさと位相のどちらを見ていても, 複素数の差の大きさ
@@ -263,6 +271,34 @@ def test_phase_only_error_is_seen(tmp_path: Path, client: TestClient) -> None:
     )
     assert refused.status_code == 400
     assert "(0 から 3 まで)" in refused.json()["detail"]
+
+
+def test_even_gap_is_drawn_from_zero(
+    tmp_path: Path, client: TestClient
+) -> None:
+    """
+    差の大きさがどこも 0.5 の件で, 丸めの誤差が模様に見えたり, 差の無い所に
+    見えたりしないように, 差の範囲を 0 から始めることを確かめる関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        pytest が用意する一時ディレクトリ
+    client: TestClient
+        クライアント
+
+    Returns
+    ----------
+    None
+    """
+    result, _ = turned_result(client, tmp_path, gap=0.5)
+    for channel in range(4):
+        diff = arrays(client, result, 1, channel=channel)["panels"]["diff"]
+        assert np.array(diff["values"]) == pytest.approx(
+            np.full((HEIGHT, WIDTH), 0.5), rel=1e-5
+        )
+        assert diff["min"] == 0
+        assert diff["max"] == pytest.approx(0.5, rel=1e-5)
 
 
 def test_changed_phase_is_not_shown(

@@ -381,7 +381,11 @@ describe('数値の配列の結果の画面', () => {
     // 位相に替えても, 差と誤差と外れの順は同じチャンネルのまま
     fireEvent.click(panel('正解').getByRole('button', { name: 'y0 の位相' }))
     await waitFor(() => expect(pressed('予測')).toEqual(['y0 の位相']))
-    expect(await screen.findAllByText('位相 (ラジアン)。-π と π は同じ向きです。')).toHaveLength(3)
+    expect(
+      await screen.findAllByText(
+        '位相 (ラジアン)。-π と π は同じ向きです。大きさが 0 に近い所の位相には意味がありません。',
+      ),
+    ).toHaveLength(3)
     expect(pressed('入力')).toEqual(['x0 の位相'])
     expect(pressed(DIFF)).toEqual(['y0'])
     expect(await screen.findByText(/^この件の誤差 \(y0\):/)).toHaveTextContent('RMSE 7')

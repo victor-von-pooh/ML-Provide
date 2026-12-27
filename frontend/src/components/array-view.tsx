@@ -537,7 +537,9 @@ export function ArrayPanel({
       <figcaption className="space-y-0.5 text-xs text-ink-3">
         <p>形 {shapeText(data.shape)}</p>
         {tone === 'phase' ? (
-          <p>位相 (ラジアン)。-π と π は同じ向きです。</p>
+          <p>
+            位相 (ラジアン)。-π と π は同じ向きです。大きさが 0 に近い所の位相には意味がありません。
+          </p>
         ) : (
           <p>
             {tone === 'diff' ? '差の範囲' : '値の範囲'} {formatArrayValue(shownRange.min)} から{' '}

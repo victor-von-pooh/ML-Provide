@@ -19,7 +19,8 @@
   (phase) か. 複素数には大小が無く 1 つの色では表せないので, 元の
   チャンネルごとに大きさ, 位相の順の 2 つのチャンネルに分けて見せる
   (channels は分けた後の名前で, shape は元の配列の形). 位相は値が -π から π の
-  ラジアンで, 並べた図を同じ色で比べられるように min と max は常に -π と π
+  ラジアンで, 並べた図を同じ色で比べられるように min と max は常に -π と π.
+  大きさの min は常に 0 (大きさが一定の波で, 丸めの誤差が模様に見えないように)
 """
 import math
 from collections.abc import Sequence
@@ -219,8 +220,8 @@ def array_view(
     # 色の範囲は切り口を動かしても変わらないよう, チャンネルの全体から
     whole = array[channel]
     low, high = finite_range(whole)
-    if part == "phase" and low is not None:
-        low, high = -math.pi, math.pi
+    if part is not None and low is not None:
+        low, high = (-math.pi, math.pi) if part == "phase" else (0.0, high)
     cut = whole[tuple(positions)] if lead else whole
     stride = thin_stride(cut.shape)
     shown = cut[::stride] if cut.ndim == 1 else cut[::stride, ::stride]
