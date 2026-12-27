@@ -154,6 +154,32 @@ describe('列の出力でない推論パッケージの画面', () => {
     }
   })
 
+  it('数値の配列の推論パッケージは、値の範囲まで出す結論を書く', () => {
+    render(
+      <OutputView
+        description={{ ...base, kind: 'array', output: { form: 'array' }, column_output: false }}
+        modelLoaded={false}
+      />,
+    )
+    expect(screen.getByText(/結論は件数と予測の値の範囲です/)).toBeInTheDocument()
+    expect(screen.queryByText(/結論は件数だけです/)).toBeNull()
+  })
+
+  it('予測を元の単位の値と言えない推論パッケージには、注意と直し方を出す', () => {
+    const { container, rerender } = render(<OutputNotices target={null} warnings={[]} />)
+    expect(container).toBeEmptyDOMElement()
+    rerender(
+      <OutputNotices
+        target={null}
+        warnings={[]}
+        unit={{ text: '標準化されたままの値です。', next: '作り直してください。' }}
+      />,
+    )
+    const note = screen.getByRole('note', { name: '推論パッケージの注意' })
+    expect(note).toHaveTextContent('標準化されたままの値です。')
+    expect(note).toHaveTextContent('作り直してください。')
+  })
+
   it('時間の区間の推論パッケージは区間に戻す決め方と、区間の数まで出す結論を書く', () => {
     render(
       <OutputView

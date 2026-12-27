@@ -1,3 +1,5 @@
+import type { ValueUnit } from '../lib/arrays'
+
 /** ディレクトリの中身の 1 つ */
 export interface Entry {
   name: string
@@ -957,6 +959,8 @@ export interface ItemStep {
 export interface DatasetDescription {
   path: string
   format_version: number
+  /** 正解が数値の配列のデータセットの, 正解の名前, 形, チャンネルの名前 (他は null) */
+  array_target?: { name: string | null; shape: number[]; channels: string[] } | null
   name?: string | null
   role?: string | null
   target?: { kind: string | null; entries: string[]; origin: TargetOrigin | null }
@@ -1119,6 +1123,10 @@ export interface Bundle {
   uses_problem?: boolean
   /** 写真 1 枚を受け付けるか (画像の分類の推論パッケージ. ML-Studio のスマホ用の API が使う) */
   accepts_photo?: boolean
+  /** 数値の配列の予測の値の単位 (ValueUnit. 配列でなければ null か無し) */
+  value_unit?: ValueUnit | null
+  /** 予測を元の単位の値と言えないときの注意 (他は null か無し) */
+  unit_note?: UnitNote | null
   /** つないだ問題が保存場所の <識別子>/problem.yaml なら識別子 (一覧だけ. ML-Studio で選んだ問題で絞る) */
   problem_id?: string | null
   /** 出どころ (登録の場所かコピー元) を出力先に持つプロジェクトを記録した問題の識別子 (一覧だけ) */
@@ -1406,6 +1414,10 @@ export interface Result {
   summary: Summary | null
   sentences: string[]
   columns?: string[]
+  /** 数値の配列の予測の値の単位 (ValueUnit. 配列の結果だけ) */
+  value_unit?: ValueUnit | null
+  /** 予測を元の単位の値と言えないときの注意 (他は null か無し) */
+  unit_note?: UnitNote | null
   kind?: string | null
   /** 何期も先の予測の結果か (表は先の行だけ) */
   forecast?: boolean
@@ -1622,6 +1634,12 @@ export interface ArtifactPreview {
   input_note?: string | null
 }
 
+/** 数値の配列の予測を, 元の単位の値と言えないときの注意 (text) と直し方 (next) */
+export interface UnitNote {
+  text: string
+  next: string
+}
+
 /** 意思決定の決め方 (値は数か, 予測の表の列の名前) */
 export interface Decision {
   type: 'quantity' | 'select' | 'triage'
@@ -1769,7 +1787,8 @@ export interface BundleCreateBody {
   output?: string | null
   kind?: string | null
   /** 引く値と割る値 (center, scale) か, 学習用の分割の平均と標準偏差 (train) */
-  target_scale?: { center: number; scale: number } | 'train' | null
+  /** 数 1 つか, チャンネルの順の並び (数値の配列) */
+  target_scale?: { center: number | number[]; scale: number | number[] } | 'train' | null
   conclusion?: Rules | null
   copy_weights: boolean
   role?: string | null
@@ -1954,6 +1973,19 @@ export interface PlaceVerdict {
   experiment: string | null
   /** 判定 (たどれなければ判定できない) */
   verdict: RunVerdict
+  /** 学習の記録から分かる, 数値の配列の正解の標準化 */
+  array_scale?: LearnedScale | null
+}
+
+/**
+ * 数値の配列の正解を, 学習のコードがどう標準化したか. state は, 標準化した (scaled), していない
+ * (plain), 学習のコードが作った推論パッケージに戻す値が無い (unstated), 分からない (unknown).
+ * center と scale は, 標準化に使ったチャンネルの順の平均と標準偏差 (scaled だけ. 他は null)
+ */
+export interface LearnedScale {
+  state: 'scaled' | 'plain' | 'unstated' | 'unknown'
+  center: number[] | null
+  scale: number[] | null
 }
 
 /** 問題の設定に記録したプロジェクトの, 方策パッケージ (実験の policy) を持つ実験 */

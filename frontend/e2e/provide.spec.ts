@@ -1802,6 +1802,78 @@ test('雑音の除去の推論パッケージを場所で登録して推論し, 
   }
 })
 
+/** 標準化して学習した配列の実験から, 学習の結果から作る画面で推論パッケージを作り, 識別子を返す */
+async function createArrayBundle(page: Page, name: string, restore: boolean) {
+  const root = path.resolve(import.meta.dirname, '.work', 'array')
+  await page.goto('/')
+  await (await addWay(page, '学習の結果から作る')).click()
+  const dialog = page.getByRole('dialog', { name: '学習の結果から推論パッケージを作る' })
+  await dialog.getByLabel('名前', { exact: true }).fill(name)
+  await dialog.getByLabel('モデルの定義 (YAML か JSON)').fill(path.join(root, 'model.yaml'))
+  await dialog.getByLabel(/^データセット/).fill(path.join(root, 'dataset'))
+  await dialog.getByLabel(/^実験のフォルダ/).fill(path.join(root, 'run'))
+  // 何も選ばなければ, 学習の記録にある値で元の単位に戻す
+  const units = dialog.getByRole('group', { name: '予測の値の単位' })
+  await expect(
+    units.getByRole('radio', { name: '学習の記録にある値で、元の単位に戻す' }),
+  ).toBeChecked()
+  if (!restore) {
+    await units.getByRole('radio', { name: '戻さない' }).check()
+    await expect(units.getByText(/^標準化されたままの値が出ます/)).toBeVisible()
+  }
+  await dialog.getByRole('button', { name: '作る' }).click()
+  await expect(page.getByRole('heading', { name })).toBeVisible({ timeout: 30_000 })
+  return new URL(page.url()).pathname.split('/').pop() ?? ''
+}
+
+test('標準化して学習した配列の実験から推論パッケージを作ると, 何も選ばなくても予測が元の単位で出る', async ({
+  page,
+}) => {
+  const root = path.resolve(import.meta.dirname, '.work', 'array')
+  const id = await createArrayBundle(page, '温度と速さ', true)
+  try {
+    const note = page.getByRole('note', { name: '推論パッケージの注意' })
+    await expect(note).toHaveCount(0)
+    await page.getByLabel(/^推論するデータ \(数値の配列の/).fill(path.join(root, 'fresh.npz'))
+    await page.getByRole('button', { name: '推論する' }).click()
+    // 標準化されたままなら, 300 前後の正解と比べた RMSE は 200 を超える
+    await expect(
+      page
+        .getByRole('listitem')
+        .filter({ hasText: /4 件で測った RMSE は 6\.6/ })
+        .first(),
+    ).toBeVisible({ timeout: 30_000 })
+    await expect(note).toHaveCount(0)
+  } finally {
+    await page.request.delete(`/api/bundles/${id}`)
+  }
+})
+
+test('元の単位に戻さずに作った配列の推論パッケージと結果には, 標準化されたままの値だという注意と直し方を出す', async ({
+  page,
+}) => {
+  const root = path.resolve(import.meta.dirname, '.work', 'array')
+  const id = await createArrayBundle(page, '戻さない配列', false)
+  try {
+    const note = page.getByRole('note', { name: '推論パッケージの注意' })
+    await expect(note).toContainText('予測は、標準化されたままの値です。')
+    await page.getByLabel(/^推論するデータ \(数値の配列の/).fill(path.join(root, 'fresh.npz'))
+    await page.getByRole('button', { name: '推論する' }).click()
+    await expect(page.getByText('この結果: 判定できない')).toBeVisible({ timeout: 30_000 })
+    await expect(note).toContainText('予測は、標準化されたままの値です。')
+    // 直し方が指すボタンと欄は, 上で推論パッケージを作ったときのもの
+    for (const name of ['推論パッケージを足す', '学習の結果から作る', '予測の値の単位'])
+      await expect(note).toContainText(`「${name}」`)
+    await expect(page.getByText(/測った RMSE は/)).toHaveCount(0)
+
+    // 幅 390 でも横にはみ出さない
+    await page.setViewportSize({ width: 390, height: 844 })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+  } finally {
+    await page.request.delete(`/api/bundles/${id}`)
+  }
+})
+
 test('効果の推論パッケージを場所で登録して推論し, 効果の上位から配る行と Qini 曲線を見て, 上限を変えると配る行が変わる', async ({
   page,
 }) => {

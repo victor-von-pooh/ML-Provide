@@ -1477,7 +1477,11 @@ export function ResultPage() {
         <ResultTitleField key={data.id} result={data} />
         {remove.error && <ErrorBox error={remove.error} />}
         <div className="flex flex-col gap-4">
-          <OutputNotices target={data.target_info} warnings={data.pretrained_warnings} />
+          <OutputNotices
+            target={data.target_info}
+            warnings={data.pretrained_warnings}
+            unit={data.unit_note}
+          />
           <WeightLicenses licenses={data.licenses} />
           {inputNotices}
           <HeldConclusion verdict={verdict} onShow={() => setShown(true)} />
@@ -1573,7 +1577,10 @@ export function ResultPage() {
   const caution = shortCaution(cautionText(brief), distinctPoints(lossless), cutSentences(lossless))
   // 注意の文と同じ文と, 箇条どうしで重なる文も外す. 注意の文は頭の 1 文に削っても, 頭の文しか
   // 外さないので, 続きの文は箇条に残る
-  const shownReasons = distinctPoints(lossless, caution ? [caution.text] : [])
+  // 上の注意の欄に出している, 予測の値の単位の断りも外す
+  const shownReasons = distinctPoints(lossless, caution ? [caution.text] : []).filter(
+    (point) => point !== data.unit_note?.text,
+  )
   // 理由の欄を出すか (失敗の結論は, 理由を結論のカードの中に出す)
   const reasonsShown = !!brief && !weak && (shownReasons.length > 0 || criteria.length > 0)
   // 「詳しく」の行の表の項目の名前
@@ -1750,7 +1757,11 @@ export function ResultPage() {
       {/* ① 決める欄: 結論と理由. 結論の決め方と前提は ② 調整する欄に, 表と補足の欄は ③ 詳しく見る欄に
           たたむ (何を決めたかを先に読み, 細かい数字と道具は要るときに開く) */}
       <div className="flex min-w-0 flex-col gap-4">
-        <OutputNotices target={data.target_info} warnings={data.pretrained_warnings} />
+        <OutputNotices
+          target={data.target_info}
+          warnings={data.pretrained_warnings}
+          unit={data.unit_note}
+        />
         <WeightLicenses licenses={data.licenses} />
         <InputNotices {...noticeProps} part="top" />
         {/* 段をつないだ結果の失敗の結論は, 「最終の答え」より上に出す (当てにならない答えを先に読ませないため) */}

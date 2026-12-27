@@ -54,6 +54,7 @@ from ml_provide.trained_rows import (
     DOUBT_SOURCE,
     DOUBT_SPLIT,
 )
+from ml_provide.value_units import UNIT_NOTES, UNSCALED_WHY, UNSURE
 from ml_provide.verdict_names import REASON_HEADINGS, REASON_HEADS
 
 LOGGER = logging.getLogger(__name__)
@@ -198,6 +199,17 @@ OUTPUT_NEXT = "出力を見て、思った形になっているかを確認し�
 AUDIO_NEXT = (
     "1 件ずつ入力と出力の音声を聞き比べて、思った音になっているかを確認して"
     "ください。"
+)
+# 数値の配列の予測が元の単位の値でないときの, 判定できない理由と, 渡した
+# データの正解と比べた数を出さない理由 ({why} は UNSCALED_WHY)
+UNSCALED_REASON = "{why}ので、このままでは元の単位の値として読めません。"
+UNSCALED_TRUTH = "{why}ので、渡したデータの正解と比べた数は使えません。"
+# 渡したデータに正解の配列が無い理由の文 (ML-Inference の文) の, 画面に無い欄を
+# 指す終わりと, 言い換え
+MISSING_FIELD = "か、読み込みの設定の「正解の配列」で選んでください。"
+MISSING_FIELD_FIXES = (
+    (f"する{MISSING_FIELD}", "してください。"),
+    (f"す{MISSING_FIELD}", "してください。"),
 )
 # 列の出力でない結果の, 差がはっきりしないときと当てにならないときの次に
 # すること (入力は列でないことが多いので, 列でなくモデルの定義を見直す)
@@ -1550,14 +1562,36 @@ def output_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
     return brief
 
 
+def without_missing_field(text: str) -> str:
+    """
+    正解の配列が無い理由の文から, 画面に無い欄で選ぶ直し方を外す関数
+
+    Parameters
+    ----------
+    text: str
+        比べなかった理由 (ML-Inference の文)
+
+    Returns
+    ----------
+    text: str
+        名前を付けて保存し直す直し方だけを残した文 (他の理由はそのまま)
+    """
+    for tail, fixed in MISSING_FIELD_FIXES:
+        if text.endswith(tail):
+            return f"{text.removesuffix(tail)}{fixed}"
+
+    return text
+
+
 def truth_texts(meta: dict[str, Any]) -> tuple[Optional[str], Optional[str]]:
     """
     列の出力でない結果の, 渡したデータの正解と比べた数の文と, 比べなかった
     理由を返す関数
 
     数は ML-Inference が推論のときに数えた truth_metric (文は CER, 時間の
-    区間は区間の誤り率, 音声は SI-SDR. 学習のときと同じ比べ方). 比べる
-    相手が無いので
+    区間は区間の誤り率, 音声は SI-SDR, 数値の配列は RMSE. 学習のときと同じ
+    比べ方). 数値の配列の予測が元の単位の値でなければ, 元の単位の正解と
+    比べた数は使えないので, 数の代わりに理由を返す. 比べる相手が無いので
     判定には使わず, 何件のどのデータで測ったかと外した件を添えた参考の
     数にする
 
@@ -1567,8 +1601,8 @@ def truth_texts(meta: dict[str, Any]) -> tuple[Optional[str], Optional[str]]:
         result.yaml の中身 (truth_metric は metric, rows (比べた件),
         skipped (予測できなかった件), missing (正解の無い件), learned
         (学習に使って外した件. 見分けられなければ None), value, reason
-        (値を出さない理由) を持つ. 文, 区間, 音声でない結果と前の結果には
-        無い)
+        (値を出さない理由) を持つ. 文, 区間, 音声, 数値の配列でない結果と
+        前の結果には無い. value_unit は数値の配列の予測の値の単位)
 
     Returns
     ----------
@@ -1585,7 +1619,10 @@ def truth_texts(meta: dict[str, Any]) -> tuple[Optional[str], Optional[str]]:
     if not is_number(value):
         reason = truth.get("reason")
         text = reason.strip() if isinstance(reason, str) else ""
-        return None, text or None
+        return None, without_missing_field(text) or None
+    why = UNSCALED_WHY.get(str(meta.get("value_unit")))
+    if why is not None:
+        return None, UNSCALED_TRUTH.format(why=why)
     # 何件のどのデータで測ったか (学習に使った件を見分けられたときだけ,
     # 学習に使っていないと言う)
     metric = str(truth.get("metric"))
@@ -4237,6 +4274,7 @@ def aligned_brief(
         return judged
     if judged.get("level") not in ("good", "unclear", "bad", "unknown"):
         judged = with_level(judged) or judged
+    judged = unscaled_brief(judged, meta or {})
     # 正解の列の番号の読み方と, その他の指標の断りは, 判定をそろえた後に足す
     # (どの判定の道でも落ちず, 画面とスマホが同じ箇条を読むため)
     read = codes_read(meta or {})
@@ -4251,6 +4289,66 @@ def aligned_brief(
     aligned = {**judged, "reason": headed_reason(reason, judged["level"])}
 
     return aligned
+
+
+def unscaled_brief(
+    brief: dict[str, Any], meta: dict[str, Any]
+) -> dict[str, Any]:
+    """
+    数値の配列の予測が元の単位の値と言えない結果の要約に, そのことを足す関数
+
+    元の単位の値でないと分かっている結果は, 学習のときの評価が良くても値を
+    そのまま使えないので, 判定できない (灰) にする. 灰にしたら, 学習のときの
+    評価で判定したという文と, その数を判定に使ったという印を外す. 標準化して
+    学習したかが分からない結果は, 正しい値のこともあるので, 判定を変えずに
+    断りだけを足す
+
+    Parameters
+    ----------
+    brief: dict[str, Any]
+        判定の色を決めた要約
+    meta: dict[str, Any]
+        result.yaml の中身 (value_unit は予測の値の単位)
+
+    Returns
+    ----------
+    found: dict[str, Any]
+        足した要約 (元の単位の値の結果と, 配列でない結果はそのまま)
+    """
+    unit = str(meta.get("value_unit"))
+    points = list(brief.get("points") or [])
+    if unit == UNSURE:
+        return {**brief, "points": [UNIT_NOTES[UNSURE]["text"], *points]}
+    why = UNSCALED_WHY.get(unit)
+    if why is None:
+        return brief
+    reason = UNSCALED_REASON.format(why=why)
+    # 先頭の理由と同じ訳を 2 度言わない
+    kept = [
+        str(point) for point in points
+        if not str(point).startswith(UNSCALED_TRUTH.format(why=why))
+    ]
+    found = {
+        **{key: value for key, value in brief.items() if key != "title"},
+        "next": UNIT_NOTES[unit]["next"], "points": [reason, *kept],
+    }
+    # 学習のときの評価が赤の結果は, その評価で決めた赤のまま
+    if brief.get("level") == "bad":
+        return found
+    found.pop("basis", None)
+    found.update(
+        verdict="unknown", level="unknown", reason=reason,
+        points=[reason, *(
+            OUTPUT_UNCOMPARED if point == OUTPUT_REFERENCE
+            else point.removesuffix(TRUTH_REFERENCE) for point in kept
+        )],
+    )
+    if "measures" in brief:
+        found["measures"] = [
+            {**item, "role": "other"} for item in brief["measures"]
+        ]
+
+    return found
 
 
 def other_points(meta: Optional[dict[str, Any]]) -> list[str]:

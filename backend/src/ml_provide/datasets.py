@@ -1,5 +1,5 @@
 from pathlib import Path
-from typing import Any
+from typing import Any, Optional
 
 import ml_inference
 import yaml
@@ -13,6 +13,35 @@ router = APIRouter()
 READ_ERRORS = (
     OSError, ValueError, TypeError, KeyError, AttributeError, yaml.YAMLError
 )
+
+
+def array_target(info: dict[str, Any]) -> Optional[dict[str, Any]]:
+    """
+    正解が数値の配列のデータセットの, 正解の名前と形を返す関数
+
+    推論パッケージを作る画面が, 予測の値の単位を選ぶ欄を出すかを決めるのに使う
+
+    Parameters
+    ----------
+    info: dict[str, Any]
+        dataset.yaml の中身
+
+    Returns
+    ----------
+    target: Optional[dict[str, Any]]
+        name (配列の名前), shape (チャンネル, 空間... の並びの形), channels
+        (チャンネルの名前). 正解が数値の配列でなければ None
+    """
+    arrays = info.get("arrays")
+    side = arrays.get("target") if isinstance(arrays, dict) else None
+    if info.get("kind") != "array" or not isinstance(side, dict):
+        return None
+    target = {
+        "name": side.get("name"), "shape": list(side.get("shape") or []),
+        "channels": [str(name) for name in side.get("channels") or []],
+    }
+
+    return target
 
 
 @router.get("/datasets/describe")
@@ -29,9 +58,10 @@ def describe_dataset(path: str) -> dict[str, Any]:
     Returns
     ----------
     description: dict[str, Any]
-        path, format_version. バージョン 2 とバージョン 3 なら ML-Inference の
-        describe_items の欄 (name, role, target, entries, splits, classes,
-        normalized, items, problem)
+        path, format_version. バージョン 1 なら array_target (正解が数値の
+        配列のときの array_target の値. 他は None). バージョン 2 と
+        バージョン 3 なら ML-Inference の describe_items の欄 (name, role,
+        target, entries, splits, classes, normalized, items, problem)
 
     Raises
     ----------
@@ -54,7 +84,8 @@ def describe_dataset(path: str) -> dict[str, Any]:
     version = info.get("format_version") if isinstance(info, dict) else None
     if version == 1:
         description: dict[str, Any] = {
-            "path": str(root), "format_version": 1
+            "path": str(root), "format_version": 1,
+            "array_target": array_target(info)
         }
         return description
 
