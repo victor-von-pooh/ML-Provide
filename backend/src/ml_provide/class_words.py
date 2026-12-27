@@ -24,6 +24,7 @@ from ml_inference.class_labels import (
     value_kind,
 )
 from ml_inference.evaluation import zero_led
+from ml_inference.target_unit import unrestorable_steps
 
 # 整数の値を小数で書いた文字 (文字で読んだ表の 1.0 など)
 WHOLE_TEXT = re.compile(r"-?[0-9]+\.0+")
@@ -100,6 +101,15 @@ SAVED_REASON = (
     "で書かれているので、比べられません。"
 )
 SAVED_NEXT = "同じ表で推論し直すと、比べられます。"
+REBUILT_REASON = (
+    "予測は、目的変数「{target}」に「{steps}」の手順をかけた後の値なので、元の値"
+    "で書いた正解の列とは比べられません。"
+)
+REBUILT_NEXT = (
+    "元の値を予測するには、この手順を前処理から外して学習し直してください。"
+    "今のモデルが当たるかは、元のデータセットのテスト用の分割で推論すると確かめ"
+    "られます。"
+)
 
 # 正解の列を番号として読んだことと, 番号で保存した結果を元の値の結果と比べ
 # ないことの文 (画面の文)
@@ -616,7 +626,7 @@ def answered(
     渡した表の正解の列と同じ書き方で答える推論パッケージで推論する関数
 
     番号で書いた表 (学習に使った表をそのまま渡した場合など) は, 番号で
-    答え直す
+    答え直す. 量の予測で, 元の値に戻せない場合は, 比べられない理由を返す
 
     Parameters
     ----------
@@ -625,8 +635,8 @@ def answered(
     infer: Callable[[ml_inference.Bundle], dict[str, Any]]
         推論パッケージで推論し, ml_inference.infer の値を返す関数
     settled: bool = False
-        正解の列が推論パッケージの答える名前で書かれていると分かっているか
-        (書き出した分割は ML-Inference が名前に戻す)
+        正解の列が推論パッケージの答える名前か単位で書かれていると分かって
+        いるか (書き出した分割は ML-Inference が予測とそろえる)
 
     Returns
     ----------
@@ -634,8 +644,10 @@ def answered(
         推論した推論パッケージ, 推論の結果, 正解と比べられない理由
     """
     result = infer(bundle)
-    if settled or not rewrites_classes(bundle):
+    if settled:
         return bundle, result, None
+    if not rewrites_classes(bundle):
+        return bundle, result, rebuilt_truth(bundle)
     target = bundle.dataset.info.get("target")
     if target not in result["frame"].columns:
         return bundle, result, None
@@ -645,6 +657,60 @@ def answered(
         result = infer(bundle)
 
     return bundle, result, unread
+
+
+def rebuilt_steps(bundle: ml_inference.Bundle, target: str) -> list[str]:
+    """
+    量の目的の値を作り直した, 前の値に戻せない手順の名前を返す関数
+
+    Parameters
+    ----------
+    bundle: ml_inference.Bundle
+        推論パッケージ
+    target: str
+        正解の列
+
+    Returns
+    ----------
+    steps: list[str]
+        画面に出す手順の名前 (量の予測でないか, 元の値に戻せれば空)
+    """
+    if bundle.task not in ("regression", "forecasting"):
+        return []
+    recipe = getattr(bundle.dataset, "recipe", None) or {}
+    steps: list[str] = unrestorable_steps(recipe, [target])
+
+    return steps
+
+
+def rebuilt_truth(bundle: ml_inference.Bundle) -> Optional[Unread]:
+    """
+    量の予測が元の値に戻せず, 元の値の表の正解と比べられない理由を返す関数
+
+    目的の値を条件や番号や自作の手順で作り直して学習した推論パッケージは,
+    手順をかけた後の値で答える. 元の値と比べると, 単位の違う値どうしの差を
+    数えて, 当たるモデルでも当てにならないという結論になる
+
+    Parameters
+    ----------
+    bundle: ml_inference.Bundle
+        推論パッケージ
+
+    Returns
+    ----------
+    unread: Optional[Unread]
+        比べられない理由 (量の予測でないか, 元の値に戻せれば None)
+    """
+    target = str(bundle.dataset.info.get("target"))
+    steps = rebuilt_steps(bundle, target)
+    if not steps:
+        return None
+    unread = Unread(
+        REBUILT_REASON.format(target=target, steps="」と「".join(steps)),
+        REBUILT_NEXT
+    )
+
+    return unread
 
 
 def refused_truth(

@@ -758,6 +758,19 @@ function DescriptionView({ description }: { description: Description }) {
               )
             </>
           )}
+          {description.check.scaled && (
+            <>
+              {' '}
+              (目的変数に前処理をかけた後の単位では {formatNumber(description.check.scaled.value)}
+              、実験の記録 {formatNumber(description.check.scaled.recorded)}。
+              {description.check.matches ? (
+                <span className="text-good-text">一致</span>
+              ) : (
+                <span className="text-critical-text">不一致</span>
+              )}
+              )
+            </>
+          )}
         </Row>
       )}
       {description.uncertainty && (

@@ -38,6 +38,7 @@ from ml_provide.class_words import (
     WordedBundle,
     label_text,
     positive_class,
+    rebuilt_steps,
     worded_rivals,
 )
 from ml_provide.metric_table import (
@@ -51,6 +52,10 @@ from ml_provide.result_verdicts import traced_run
 from ml_provide.store import Store
 
 LOGGER = logging.getLogger(__name__)
+
+# 列ごとのずれの表の名前. 判定の表と損の差の表には値の単位が書いていないので,
+# 同じ実験のこの表で見分ける (単位は実験ごとに 1 つ)
+TARGET_ERRORS = "target_errors_{split}"
 
 # 学習用の値を常に返すモデルの名前 (ML-Quest の学習のスクリプトが評価の
 # 表に書く名前. 量は返す値を有効数字 4 桁で, 分類はクラスを「」で囲む)
@@ -149,6 +154,55 @@ def trivial_rows(run: Path) -> Optional[list[dict[str, Any]]]:
         return [row for row in evaluation.rows if isinstance(row, dict)]
 
     return []
+
+
+def table_unit(run: Path, column: str) -> Optional[str]:
+    """
+    実験の評価の表 (判定の表と損の差の表) の, 目的の値の単位を返す関数
+
+    ML-Quest の学習のスクリプトは, 前は前処理の後の単位で, 今は元の単位で
+    書く. 目的の値を条件や番号などで作り直した実験では, 推論パッケージの予測
+    と同じ, 作り直した後の単位で書く. 知らない単位の値をどれかと決めつけると,
+    相手がおかしな値になり, 悪いモデルでも良く見えるので, 分からないことを
+    返す
+
+    Parameters
+    ----------
+    run: Path
+        実験のディレクトリ
+    column: str
+        比べる正解の列
+
+    Returns
+    ----------
+    unit: Optional[str]
+        元の単位なら ml_quest.ORIGINAL_UNIT. 作り直した後の単位なら
+        ml_quest.REBUILT_UNIT. 前処理の後の単位なら
+        ml_quest.EXPORTED_UNIT (単位の書いていない前の実験の表と, 列ごとの
+        ずれの表が無い実験も同じ). 列ごとのずれの表を読めないか, 知らない
+        単位なら None
+    """
+    folder = run / EVALUATIONS_DIR
+    names = [TARGET_ERRORS.format(split=split)
+             for _, split in VERDICT_EVALUATIONS]
+    files = [path for path in verdict_file_paths(folder, every=True)
+             if path.stem in names]
+    evaluations = load_evaluations(folder, files) if files else []
+    if len(evaluations) < len(files):
+        return None
+    rows = [row for evaluation in evaluations
+            for row in evaluation.rows if isinstance(row, dict)]
+
+    # その列の行 (列の名前が合わなければ全ての行) の単位が 1 つに決まるか
+    own = [row for row in rows if row.get("column") == column] or rows
+    units = {ml_quest.target_error_unit([row]) for row in own} or {
+        ml_quest.EXPORTED_UNIT
+    }
+    known = (ml_quest.ORIGINAL_UNIT, ml_quest.REBUILT_UNIT,
+             ml_quest.EXPORTED_UNIT)
+    unit = next((name for name in known if units == {name}), None)
+
+    return unit
 
 
 def untested_row(run: Path) -> Optional[dict[str, str]]:
@@ -500,8 +554,9 @@ def original_answers(
     学習用の値を常に返すモデルの, 返す値と名前の中の値を, 目的の値の元の
     単位に戻す関数
 
-    評価の表の値は前処理の後の単位で書かれているが, 比べる正解は元の単位
-    のため
+    標準化の中心と, 前の実験の評価の表の値は前処理の後の単位で書かれているが,
+    比べる正解は元の単位のため (元の単位で書いてある表の値には使わない.
+    table_unit)
 
     Parameters
     ----------
@@ -547,7 +602,8 @@ def original_quantile(
     quantile: Optional[dict[str, Any]]
 ) -> Optional[dict[str, Any]]:
     """
-    学習用の分位点を常に答える相手の値を, 目的の値の元の単位に戻す関数
+    学習用の分位点を常に答える相手の値を, 目的の値の元の単位に戻す関数 (元の
+    単位で書いてある表の値には使わない. table_unit)
 
     大小の順は対数や標準化で変わらないので, 戻した値も同じ水準の分位点に
     なる
@@ -815,8 +871,9 @@ def rival_spec(
         と answer), current (今のやり方の決まり. 無ければ None),
         current_name (今のやり方の名前), uncounted (評価の表の相手のうち,
         渡した表で数え直せない相手の名前. uncounted_names), unrestored (目的の
-        値を変えて学習したので, 元の単位に戻せずに外した相手の名前. 残った
-        相手に負けたら結論を下げるので, uncounted には入れない), named (問題
+        値を変えて学習したので, 元の単位に戻せずに外した相手と, 単位の
+        分からない相手の名前. 残った相手に負けたら結論を下げるので,
+        uncounted には入れない), named (問題
         の設定で答えた比べる相手の名前. 学習で今のやり方と比べなかったことの
         評価の名前が先. 無ければ None), question (今のやり方を書く問いの題. 評価があれば
         その問い. 今のやり方を答えた問題, 問いが出ない問題と, 問題が
@@ -835,6 +892,7 @@ def rival_spec(
     answers: list[dict[str, Any]] = []
     table: list[dict[str, Any]] = []
     broken = False
+    unit: Optional[str] = ml_quest.EXPORTED_UNIT
     untested: Optional[dict[str, str]] = None
     quantile: Optional[dict[str, Any]] = None
     metric: Optional[str] = None
@@ -846,6 +904,8 @@ def rival_spec(
             broken = True
         else:
             table = rows
+            if amount and run is not None:
+                unit = table_unit(run, target)
             answers = table_answers(rows, target, amount)
             metric = named_amount(rows, target) if amount else None
             # 学習で今のやり方と比べなかったこと (ML-Quest が書いた名前と問い)
@@ -865,18 +925,30 @@ def rival_spec(
                 ]
     except Exception as error:
         LOGGER.warning("比べる相手の表を読めません", exc_info=error)
-    if not answers and amount and not broken:
-        answers = center_answers(bundle, target)
     unrestored: list[str] = []
-    if amount:
-        answers, unrestored = original_answers(bundle, target, answers)
-        quantile = original_quantile(bundle, target, quantile)
+    if amount and unit is None:
+        # 単位の分からない値とは比べない (元の単位に戻せない相手と同じ扱い)
+        unrestored = [item["name"] for item in answers]
+        answers, quantile = [], None
+    elif amount:
+        # 前処理の後の単位の値だけを元に戻す (標準化の中心はいつも前処理の後)
+        exported = unit == ml_quest.EXPORTED_UNIT
+        centered = not answers and not broken
+        if centered:
+            answers = center_answers(bundle, target)
+        if exported or centered:
+            answers, unrestored = original_answers(bundle, target, answers)
+        if exported:
+            quantile = original_quantile(bundle, target, quantile)
 
     # つないだ問題の今のやり方と, 問題の設定で答えた比べる相手の名前
     problem = linked_problem(entry) if entry is not None else None
+    # (目的の値を戻せない値に作り直していれば, 学習・評価と同じく, 元の値の
+    # 今のやり方とは比べない)
     rule = (
         current_rule(problem, bundle, target)
-        if problem is not None and not broken else None
+        if problem is not None and not broken
+        and not rebuilt_steps(bundle, target) else None
     )
     # 学習で今のやり方と比べなかったことの評価があれば, ML-Quest が書いた
     # 名前と問いを使う (問題をつないでいない推論パッケージでも, 答えた比べる
