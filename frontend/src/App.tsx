@@ -14,6 +14,7 @@ import { PolicyResultPage } from './features/policies/PolicyResults'
 import { ComparePage } from './features/results/ComparePage'
 import { ResultPage } from './features/results/ResultPage'
 import { ResultsPage } from './features/results/ResultsPage'
+import { SideBySidePage } from './features/sideBySide/SideBySidePage'
 import { useStage } from './lib/stage'
 import { useTheme } from './lib/themeContext'
 
@@ -265,6 +266,7 @@ export function App() {
             <Route path="/results" element={<ResultsPage />} />
             <Route path="/results/compare" element={<ComparePage />} />
             <Route path="/results/:id" element={<ResultPage />} />
+            <Route path="/side-by-side/:id" element={<SideBySidePage />} />
             <Route path="/policies" element={<PoliciesPage />} />
             <Route path="/policies/:id" element={<PolicyPage />} />
             <Route path="/policy-results/:id" element={<PolicyResultPage />} />

@@ -5,7 +5,9 @@
 変える (大きな配列を丸ごとコピーしないため)
 """
 
+import io
 import math
+from collections.abc import Sequence
 from typing import Any, Optional
 
 import numpy as np
@@ -187,6 +189,55 @@ def label_counts(array: np.ndarray) -> list[dict[str, int]]:
     return labels
 
 
+def image_axes(shape: Sequence[int]) -> Optional[tuple[int, int]]:
+    """
+    画像の配列の, 縦と横の次元の位置を形から決める関数
+
+    Parameters
+    ----------
+    shape: Sequence[int]
+        1 件の画像の形 ((高さ, 幅), (高さ, 幅, チャンネル), (チャンネル, 高さ,
+        幅))
+
+    Returns
+    ----------
+    axes: Optional[tuple[int, int]]
+        縦と横の次元の位置 (絵にできない形は None)
+    """
+    axes: Optional[tuple[int, int]] = None
+    if 0 in shape:
+        return axes
+    if len(shape) == 2 or (len(shape) == 3 and shape[2] in CHANNELS):
+        axes = (0, 1)
+    elif len(shape) == 3 and shape[0] in CHANNELS:
+        axes = (1, 2)
+
+    return axes
+
+
+def drawn_channels(array: np.ndarray, axes: tuple[int, int]) -> np.ndarray:
+    """
+    画像の配列を, チャンネルを後ろに置いた形にする関数
+
+    Parameters
+    ----------
+    array: np.ndarray
+        1 件の画像
+    axes: tuple[int, int]
+        縦と横の次元の位置 (image_axes の値)
+
+    Returns
+    ----------
+    drawn: np.ndarray
+        1 色なら (高さ, 幅), ほかは (高さ, 幅, 3). 透明度は除く
+    """
+    drawn = np.moveaxis(array, 0, -1) if axes == (1, 2) else array
+    if drawn.ndim == 3:
+        drawn = drawn[..., 0] if drawn.shape[2] == 1 else drawn[..., :3]
+
+    return drawn
+
+
 def image_grid(array: np.ndarray) -> Optional[np.ndarray]:
     """
     画像の配列を間引いて (高さ, 幅) か (高さ, 幅, 3) の 0 から 255 に
@@ -195,30 +246,19 @@ def image_grid(array: np.ndarray) -> Optional[np.ndarray]:
     Parameters
     ----------
     array: np.ndarray
-        1 件の画像 ((高さ, 幅), (高さ, 幅, チャンネル), (チャンネル,
-        高さ, 幅))
+        1 件の画像 (形は image_axes の shape)
 
     Returns
     ----------
     grid: Optional[np.ndarray]
         0 から 255 の整数の格子 (絵にできない形は None)
     """
-    # 形から決めるチャンネルの位置と, 先に間引く縦と横
+    # 先に間引く縦と横
     grid: Optional[np.ndarray] = None
-    if array.ndim == 2:
-        thinned = thin_grid(array, (0, 1))
-    elif array.ndim == 3 and array.shape[2] in CHANNELS:
-        thinned = thin_grid(array, (0, 1))
-    elif array.ndim == 3 and array.shape[0] in CHANNELS:
-        thinned = np.moveaxis(thin_grid(array, (1, 2)), 0, -1)
-    else:
+    axes = image_axes(array.shape)
+    if axes is None:
         return grid
-    if thinned.size == 0:
-        return grid
-    if thinned.ndim == 3:
-        thinned = thinned[..., 0] if thinned.shape[2] == 1 else (
-            thinned[..., :3]
-        )
+    thinned = drawn_channels(thin_grid(array, axes), axes)
 
     # 最小と最大で 0 から 255 に (間引いた分での決定)
     values = plain(thinned).clip(-1e300, 1e300)
@@ -227,6 +267,40 @@ def image_grid(array: np.ndarray) -> Optional[np.ndarray]:
     grid = np.round((values - low) / scale * 255).astype(np.int64)
 
     return grid
+
+
+def image_png(array: np.ndarray, low: float, high: float) -> bytes:
+    """
+    画像の配列を, 決めた明るさの範囲で, 間引かずに PNG にする関数
+
+    別の画像と見比べるときに使う. image_grid のように 1 枚ごとに引き伸ばすと,
+    明るさの違いが消えるため
+
+    Parameters
+    ----------
+    array: np.ndarray
+        1 件の画像 (image_axes が None でない形)
+    low: float
+        黒にする値 (これより小さい値も黒)
+    high: float
+        白にする値 (これより大きい値も白)
+
+    Returns
+    ----------
+    content: bytes
+        PNG の中身
+    """
+    from PIL import Image
+
+    axes = image_axes(array.shape)
+    assert axes is not None
+    values = plain(drawn_channels(array, axes)).clip(low, high)
+    pixels = np.round((values - low) / (high - low) * 255).astype(np.uint8)
+    buffer = io.BytesIO()
+    Image.fromarray(pixels).save(buffer, format="PNG")
+    content = buffer.getvalue()
+
+    return content
 
 
 def array_preview(array: np.ndarray, form: str) -> dict[str, Any]:
