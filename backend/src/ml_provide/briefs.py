@@ -59,6 +59,10 @@ from ml_provide.verdict_names import REASON_HEADINGS, REASON_HEADS
 
 LOGGER = logging.getLogger(__name__)
 
+# 1 期先から N 期先までの全てを当てるデータセットの, 当てた列の名前 (元の列の
+# 名前と, 何期先か)
+LEAD_COLUMN = re.compile(r"(.+)_lead([1-9][0-9]*)")
+
 # 行動の言い方の頭に来る助詞 (ML-Quest の TERMS_PARTICLES. 1 文字ずつの組にし,
 # 「action not in」で助詞だけの言い方かを見る)
 PARTICLES = tuple(TERMS_PARTICLES)
@@ -1847,6 +1851,60 @@ def ahead_of(meta: dict[str, Any]) -> Optional[int]:
     return horizon
 
 
+def lead_target(names: list[str], meta: dict[str, Any]) -> Optional[str]:
+    """
+    1 期先から N 期先までの全てを当てた予測なら, 元の列の名前を返す関数
+
+    Parameters
+    ----------
+    names: list[str]
+        当てた列の名前 (sales_lead1, sales_lead2 など)
+    meta: dict[str, Any]
+        result.yaml の中身 (horizon を読む)
+
+    Returns
+    ----------
+    target: Optional[str]
+        元の列の名前 (列が 2 つ以上あり, 1 つの列の 1 期先から horizon 期先
+        までの順に並んでいなければ None)
+    """
+    found = [LEAD_COLUMN.fullmatch(name) for name in names]
+    bases = {match.group(1) for match in found if match}
+    steps = [int(match.group(2)) for match in found if match]
+    if len(bases) != 1 or len(names) < 2 or len(names) != ahead_of(meta) or (
+        steps != list(range(1, len(names) + 1))
+    ):
+        return None
+
+    return bases.pop()
+
+
+def span_text(meta: dict[str, Any]) -> str:
+    """
+    何期先の予測かを, 1 期先からの全てを当てた結果も分けて書く関数
+
+    Parameters
+    ----------
+    meta: dict[str, Any]
+        result.yaml の中身 (horizon と targets を読む)
+
+    Returns
+    ----------
+    text: str
+        「3 期先」か「1 期先から 3 期先まで」
+    """
+    targets = meta.get("targets")
+    names = [str(name) for name in targets] if (
+        isinstance(targets, list)
+    ) else []
+    horizon = ahead_of(meta)
+    text = f"1 期先から {horizon} 期先まで" if (
+        lead_target(names, meta) is not None
+    ) else f"{horizon} 期先"
+
+    return text
+
+
 def chain_ahead(meta: dict[str, Any]) -> Optional[tuple[str, int]]:
     """
     段をつないだ結果の, 何期先を当てる段の名前と何期先かを返す関数
@@ -1966,7 +2024,7 @@ def unknown_brief(meta: dict[str, Any]) -> dict[str, Any]:
     elif ahead_of(meta):
         found = {
             "reason": (
-                f"各行の予測は {ahead_of(meta)} 期先の値なので、"
+                f"各行の予測は {span_text(meta)}の値なので、"
                 "同じ行の正解の列とは比べられません。"
             ),
             "next": TARGET_NEXT,
