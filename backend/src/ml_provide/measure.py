@@ -15,7 +15,7 @@ import json
 import math
 import re
 import uuid
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import asdict, dataclass, replace
 from datetime import datetime
 from pathlib import Path
@@ -215,6 +215,14 @@ EASIER_ROWS = (
 UNCHECKED_ROWS = (
     "ただし、外した行があり、残った行がやさしい行に偏っていないかを確かめられない"
     "ので、線に届いたとは言い切れません。"
+)
+EASIER_GAP = (
+    "ただし、外した行のために、残った行は今のやり方との差が良く出る行に偏って"
+    "います。その分を控えめに見ると、今のやり方より良いとは言い切れません。"
+)
+UNCHECKED_GAP = (
+    "ただし、外した行があり、残った行が今のやり方との差が良く出る行に偏っていない"
+    "かを確かめられないので、今のやり方より良いとは言い切れません。"
 )
 
 
@@ -1327,97 +1335,183 @@ def aligned(
     return content
 
 
-def left_out_effect(
-    result: dict[str, Any], other: Optional[dict[str, Any]],
-    whole: Optional[dict[str, Any]], left_out: int
+def eased_by(before: float, after: float, better: str) -> float:
+    """
+    残った行で, 値が良くなった分を返す関数
+
+    Parameters
+    ----------
+    before: float
+        全ての行での値
+    after: float
+        残った行での値
+    better: str
+        指標の向き (lower か higher)
+
+    Returns
+    ----------
+    eased: float
+        良くなった分. 悪くなったか同じなら 0
+    """
+    # (足す順の違いで, 同じ値がわずかにずれることがある)
+    if math.isclose(after, before, rel_tol=1e-9, abs_tol=1e-12):
+        return 0.0
+    gain = after - before if better == "higher" else before - after
+    eased = max(gain, 0.0)
+
+    return eased
+
+
+def eased_gap(
+    result: dict[str, Any], other: dict[str, Any],
+    current: Optional[dict[str, Any]], every: dict[str, Any],
+    every_current: Optional[dict[str, Any]]
 ) -> Optional[dict[str, Any]]:
     """
-    行を外したことで, 残った行がやさしい行に偏ったかを, 比べる相手の値で調べる
-    関数
-
-    正解を直した行や学習に使った行を外すと, 残った行の値は全ての行の値とは違って
-    くる. 同じ行で測る差には響かないが, 線に届いたかは変わる. 比べる相手は外す
-    前の行でも測れるので, その値の変わり方で偏りが分かる
+    前のモデルと今のやり方の差が, 残った行で良くなった分を調べる関数
 
     Parameters
     ----------
     result: dict[str, Any]
         モデルを測った結果
-    other: Optional[dict[str, Any]]
-        比べる相手を, 同じ評価のデータで測った結果 (測れなければ None)
-    whole: Optional[dict[str, Any]]
-        比べる相手を, 行を外す前の評価のデータで測った結果 (渡されないか,
-        測れなければ None)
+    other: dict[str, Any]
+        前のモデルを, 同じ評価のデータで測った結果
+    current: Optional[dict[str, Any]]
+        今のやり方を, 同じ評価のデータで測った結果
+    every: dict[str, Any]
+        前のモデルを, 行を外す前の評価のデータで測った結果
+    every_current: Optional[dict[str, Any]]
+        今のやり方を, 行を外す前の評価のデータで測った結果
+
+    Returns
+    ----------
+    gap: Optional[dict[str, Any]]
+        主な項目の差 (前のモデル - 今のやり方) の whole (全ての行), rest (残っ
+        た行), eased (残った行で良くなった分). 今のやり方を測れないか, 差を
+        求められなければ None
+    """
+    if current is None or every_current is None:
+        return None
+    main = result["metrics"][0]
+    try:
+        gaps = [
+            ml_quest.difference(*pair, main["name"], main["form"]).value
+            for pair in (
+                (every, every_current),
+                (aligned(other, result), aligned(current, result)),
+            )
+        ]
+    except ValueError:
+        # (前の結果の番号を渡されて, 測り方が違うとき)
+        return None
+    if gaps[0] is None or gaps[1] is None:
+        return None
+    gap = {
+        "whole": gaps[0], "rest": gaps[1],
+        "eased": eased_by(gaps[0], gaps[1], main["better"]),
+    }
+
+    return gap
+
+
+def left_out_effect(
+    result: dict[str, Any], others: Sequence[Optional[dict[str, Any]]],
+    wholes: Sequence[Optional[dict[str, Any]]], left_out: int
+) -> Optional[dict[str, Any]]:
+    """
+    行を外したことで, 残った行がやさしい行に偏ったかを, 前のモデルの値で調べる
+    関数
+
+    正解を直した行や学習に使った行を外すと, 残った行の値は全ての行の値とは違っ
+    てくる. 前のモデルと今のやり方は外す前の行でも測れるので, その値と差の変わ
+    り方で偏りが分かる
+
+    Parameters
+    ----------
+    result: dict[str, Any]
+        モデルを測った結果
+    others: Sequence[Optional[dict[str, Any]]]
+        前のモデルと今のやり方を, 同じ評価のデータで測った結果 (測れなければ
+        None)
+    wholes: Sequence[Optional[dict[str, Any]]]
+        前のモデルと今のやり方を, 行を外す前の評価のデータで測った結果 (渡さ
+        れないか, 測れなければ None)
     left_out: int
         評価のデータを書くときに外した行の数 (外していなければ 0)
 
     Returns
     ----------
     effect: Optional[dict[str, Any]]
-        外した行が無ければ None. あれば count (外した行の数. モデルが学習に
-        使った件と, 予測できなかった件も数える) と metrics (主な項目と守る線
-        の順の, name, better, whole (全ての行での比べる相手の値), rest (残っ
-        た行での値), eased (残った行で良くなった分. 悪くなったなら 0)).
-        比べる相手の値が分からなければ metrics は None
+        外した行が無ければ None. あれば次の項目
+
+        - count: 外した行の数 (モデルが学習に使った件と, 予測できなかった件
+          も数える)
+        - metrics: 主な項目と守る線の順の, name, better, whole (全ての行で
+          の前のモデルの値), rest (残った行での値), eased (残った行で良く
+          なった分). 前のモデルの値が分からなければ None
+        - gap: 今のやり方との差の偏り (eased_gap の値)
     """
     lost = result["left_out"]
     count = left_out + lost["learned"] + lost["failed"]
     if not count:
         return None
-    effect: dict[str, Any] = {"count": count, "metrics": None}
-    every = whole if left_out else other
+    effect: dict[str, Any] = {"count": count, "metrics": None, "gap": None}
+    other, current = others
+    every, every_current = wholes if left_out else others
     if other is None or every is None:
         return effect
     try:
         require_same_setting(every, other)
         kept = aligned(other, result)
         pairs = list(zip(every["metrics"], kept["metrics"], strict=True))
+        gap = eased_gap(result, other, current, every, every_current)
     except ValueError:
         # (前の結果の番号を渡されて, 測り方が違うとき)
         return effect
-    metrics = []
-    for before, after in pairs:
-        if before["value"] is None or after["value"] is None:
-            return effect
-        gain = after["value"] - before["value"]
-        if before["better"] != "higher":
-            gain = -gain
-        # (足す順の違いで, 同じ値がわずかにずれることがある)
-        same = math.isclose(after["value"], before["value"], rel_tol=1e-9)
-        metrics.append({
+    if any(one["value"] is None for pair in pairs for one in pair):
+        return effect
+    metrics = [
+        {
             "name": before["name"], "better": before["better"],
             "whole": before["value"], "rest": after["value"],
-            "eased": 0.0 if same else max(gain, 0.0),
-        })
-    effect["metrics"] = metrics
+            "eased": eased_by(before["value"], after["value"],
+                              before["better"]),
+        }
+        for before, after in pairs
+    ]
+    effect.update(metrics=metrics, gap=gap)
 
     return effect
 
 
-def has_lines(
-    question: Optional[dict[str, Any]], result: dict[str, Any]
-) -> bool:
+def effect_use(
+    question: Optional[dict[str, Any]], current: Optional[dict[str, Any]]
+) -> Optional[str]:
     """
-    線に届いたかで決める答えがあるかを返す関数
+    残った行の偏りを, どう決める答えに使うかを返す関数
 
     Parameters
     ----------
     question: Optional[dict[str, Any]]
         問い (無ければ None)
-    result: dict[str, Any]
-        モデルを測った結果
+    current: Optional[dict[str, Any]]
+        今のやり方を測った結果 (測れなければ None)
 
     Returns
     ----------
-    lined: bool
-        「使ってよいか」の問いで, 使ってよい線か守る線があるか. 今のやり方との
-        差だけで決めるなら, 同じ行で比べるので, 外した行は響かない
+    use: Optional[str]
+        「使ってよいか」の問いを, 使ってよい線に届いたかで決めるなら line,
+        今のやり方との差で決めるなら current (守る線はどちらでも見る).
+        どちらも無ければ, 簡単なやり方と比べて良くても「条件付き」までで,
+        偏りは答えを変えないので None
     """
     if question is None or question["kind"] != "usable":
-        return False
-    lined = question.get("line") is not None or len(result["metrics"]) > 1
+        return None
+    if question.get("line") is not None:
+        return "line"
+    use = None if current is None else "current"
 
-    return lined
+    return use
 
 
 def raised(line: float, metric: dict[str, Any]) -> float:
@@ -1444,17 +1538,51 @@ def raised(line: float, metric: dict[str, Any]) -> float:
     return moved
 
 
+def beats_current(
+    result: dict[str, Any], current: dict[str, Any], eased: float
+) -> bool:
+    """
+    差の幅を, 残った行で良くなった分だけ悪いほうへ動かしても, 今のやり方より
+    良いと言えるかを返す関数
+
+    Parameters
+    ----------
+    result: dict[str, Any]
+        モデルを測った結果
+    current: dict[str, Any]
+        今のやり方を測った結果 (aligned の値)
+    eased: float
+        前のモデルと今のやり方の差が, 残った行で良くなった分
+
+    Returns
+    ----------
+    better: bool
+        動かした幅が全て, 今のやり方より良い側にあるか
+    """
+    main = result["metrics"][0]
+    gap = ml_quest.difference(result, current, main["name"], main["form"])
+    if main["better"] == "higher":
+        better = gap.low is not None and gap.low - eased > 0
+    else:
+        better = gap.high is not None and gap.high + eased < 0
+
+    return better
+
+
 def doubt_of(
     result: dict[str, Any], line: Optional[float],
     current: Optional[dict[str, Any]], effect: Optional[dict[str, Any]]
 ) -> Optional[str]:
     """
-    線に届いたと言えても, 残った行の偏りのために言い切れない理由を返す関数
+    使ってよいと言えても, 残った行の偏りのために言い切れない理由を返す関数
+
+    線があれば線に届いたかを, 無ければ今のやり方との差を, 良くなった分だけ
+    厳しく見る. 守る線は, その守る項目が良くなった分だけ厳しく見る
 
     Parameters
     ----------
     result: dict[str, Any]
-        モデルを測った結果 (線に届いているもの)
+        モデルを測った結果 (使ってよいと答えるもの)
     line: Optional[float]
         使ってよい線
     current: Optional[dict[str, Any]]
@@ -1470,7 +1598,7 @@ def doubt_of(
     if effect is None:
         return None
     if effect["metrics"] is None:
-        return UNCHECKED_ROWS
+        return UNCHECKED_GAP if line is None else UNCHECKED_ROWS
     main, *guards = result["metrics"]
     first, *others = effect["metrics"]
     strict = {**result, "metrics": [main, *(
@@ -1480,9 +1608,16 @@ def doubt_of(
     usable = ml_quest.judge_usable(
         strict, None if line is None else raised(line, first), current
     )
-    doubt = None if usable.level == "good" else EASIER_ROWS
+    if usable.level != "good":
+        return EASIER_ROWS
+    if line is not None or current is None:
+        return None
+    if effect["gap"] is None:
+        return UNCHECKED_GAP
+    if beats_current(result, current, effect["gap"]["eased"]):
+        return None
 
-    return doubt
+    return EASIER_GAP
 
 
 def judge(
@@ -1508,9 +1643,9 @@ def judge(
     other: Optional[dict[str, Any]] = None
         「どれにするか」で比べる相手を測った結果
     effect: Optional[dict[str, Any]] = None
-        行を外したことの響き (left_out_effect の値). 残った行がやさしい行に
-        偏っていて, その分を控えめに見ると線に届かないなら, 「使ってよい」を
-        「条件付き」までにする
+        行を外したことの響き (left_out_effect の値). 残った行の偏りを控えめに
+        見ると, 線に届いたか今のやり方より良いと言い切れないなら, 「使って
+        よい」を「条件付き」までにする
 
     Returns
     ----------
@@ -1536,7 +1671,7 @@ def judge(
     usable = ml_quest.judge_usable(
         result, question.get("line"), current, simple
     )
-    if usable.level == "good" and has_lines(question, result):
+    if usable.level == "good":
         doubt = doubt_of(result, question.get("line"), current, effect)
         if doubt is not None:
             usable = replace(usable, level="unclear",

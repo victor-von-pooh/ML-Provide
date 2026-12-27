@@ -17,14 +17,23 @@ from test_measurements import (
     add_model,
     amount_problem,
     amount_rows,
+    class_problem,
     class_rows,
     evaluation_of,
     post,
 )
 
-from ml_provide.measure import EASIER_ROWS, UNCHECKED_ROWS
+from ml_provide.measure import (
+    EASIER_GAP,
+    EASIER_ROWS,
+    UNCHECKED_GAP,
+    UNCHECKED_ROWS,
+)
 
 REACHED = "使ってよい線に届いています。"
+BEATS_CURRENT = (
+    "使ってよい線は決まっていませんが、今のやり方より良い結果です。"
+)
 
 
 def split_rows(root: Path, hard: float) -> tuple[Path, Path]:
@@ -105,10 +114,13 @@ def test_easier_rows_are_not_enough(
     before, after = errors.mean(), errors[frame["x"] >= 8].mean()
     assert before - after > 1.5
     near = ask(2.0)
-    assert near["left_out_effect"] == {"count": 8, "lined": True, "metrics": [{
-        "name": "mae", "better": "lower", "whole": pytest.approx(before),
-        "rest": pytest.approx(after), "eased": pytest.approx(before - after),
-    }]}
+    assert near["left_out_effect"] == {
+        "count": 8, "used": "line", "gap": None, "metrics": [{
+            "name": "mae", "better": "lower",
+            "whole": pytest.approx(before), "rest": pytest.approx(after),
+            "eased": pytest.approx(before - after),
+        }]
+    }
     assert near["whole"]["measurement"]["metrics"][0]["count"] == 40
     assert near["answer"]["level"] == "unclear"
     assert near["answer"]["reasons"] == [REACHED, EASIER_ROWS]
@@ -148,7 +160,7 @@ def test_easier_rows_are_not_enough(
         "whole": near["whole"]["measurement"]["id"],
     })
     assert response.status_code == 200, response.text
-    assert response.json() == {**near, "current": None}
+    assert response.json() == {**near, "current": None, "whole_current": None}
 
 
 def test_harder_rows_do_not_help(
@@ -233,6 +245,60 @@ def test_guard_is_checked_with_care(
         assert answer["reasons"][-1] == EASIER_ROWS
 
 
+@pytest.mark.parametrize(("flipped", "eased", "guard", "level"), [
+    # 外したのが, 当たりでないのに当たりと答えた行なら, 見つけた割合は変わら
+    # ない. 主な項目が良くなった分を, 守る線に流用しない
+    ("yes", 0.0, 0.9, "good"),
+    # 外したのが見逃した行なら, 見つけた割合のほうが大きく良くなる
+    ("no", 1 / 6, 0.85, "unclear"), ("no", 1 / 6, 0.75, "good"),
+])
+def test_guard_uses_its_own_share(
+    client: TestClient, tmp_path: Path,  # noqa: F811
+    flipped: str, eased: float, guard: float, level: str
+) -> None:
+    """
+    守る線は, 主な項目ではなく, その守る項目が残った行で良くなった分だけ厳しく
+    することを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+    flipped: str
+        外す 12 行に, 前のモデルが付けた (違っている) 答え
+    eased: float
+        見つけた割合が, 残った行で良くなった分
+    guard: float
+        守る線
+    level: str
+        答え
+
+    Returns
+    ----------
+    None
+    """
+    frame = class_rows(120)
+    frame["label"] = ["yes" if x >= 60 else "no" for x in frame["x"]]
+    gone = frame[frame["label"] == flipped].index[::5]
+    frame.loc[gone, "label"] = "no" if flipped == "yes" else "yes"
+    whole, rest = tmp_path / "whole.csv", tmp_path / "rest.csv"
+    frame.to_csv(whole, index=False)
+    frame.drop(index=gone).to_csv(rest, index=False)
+    old = add_class(client, tmp_path, "前", 59.5)
+    new = add_class(client, tmp_path, "後", 59.5)
+    view = post(
+        client, new, evaluation_of(rest, "accuracy", "higher", [
+            {"name": "recall", "better": "higher", "line": guard}
+        ]), question=asked_line(0.8), positive="yes", other_bundle=old,
+        left_out=len(gone), whole_data={"source": str(whole)}
+    )
+    metrics = view["left_out_effect"]["metrics"]
+    assert [one["eased"] for one in metrics] == pytest.approx([0.1, eased])
+    assert view["answer"]["level"] == level
+
+
 def test_effect_that_cannot_be_checked(
     client: TestClient, tmp_path: Path  # noqa: F811
 ) -> None:
@@ -269,20 +335,228 @@ def test_effect_that_cannot_be_checked(
                   {"other_bundle": old, **lost}, {"other_bundle": old}):
         view = ask(2.0, **given)
         assert view["left_out_effect"] == {
-            "count": 8, "metrics": None, "lined": True
+            "count": 8, "metrics": None, "gap": None, "used": "line"
         }
         assert view["answer"]["level"] == "unclear"
         assert view["answer"]["reasons"][-1] == UNCHECKED_ROWS
-        # 線が無ければ, 今のやり方と同じ行で比べた差で決めるので, 響かない
+        # 今のやり方との差だけで決めるときも同じ
         view = ask(None, **given)
-        assert view["answer"]["level"] == "good"
-        assert view["left_out_effect"]["lined"] is False
+        assert view["answer"]["level"] == "unclear"
+        assert view["answer"]["reasons"] == [BEATS_CURRENT, UNCHECKED_GAP]
+        assert view["left_out_effect"]["used"] == "current"
     assert ask(2.0, other_bundle=old, **lost)["whole"]["reason"]
 
     # 比べる相手を渡さなければ, 今までどおり答える
     view = ask(2.0)
     assert view["left_out_effect"] is None
     assert view["answer"]["level"] == "good"
+
+
+def current_rows(root: Path, near: float) -> tuple[Path, Path]:
+    """
+    今のやり方 (guess の列) の誤差が, 外す 8 行だけ near になる評価の表と,
+    その 8 行を外した表を書く関数
+
+    Parameters
+    ----------
+    root: Path
+        作業のディレクトリ
+    near: float
+        外す行での, 今のやり方の誤差 (残る行では 3)
+
+    Returns
+    ----------
+    places: tuple[Path, Path]
+        外す前の表と, 残った表
+    """
+    frame = amount_rows()
+    frame["y"] = frame["x"]
+    frame["guess"] = frame["y"] + 3.0
+    frame.loc[frame["x"] < 8, "guess"] = frame["y"] + near
+    # (差の幅が 0 にならないように, 少しずらす)
+    frame["guess"] += [0.1 * (place % 3) for place in range(len(frame))]
+    whole, rest = root / "whole.csv", root / "rest.csv"
+    frame.to_csv(whole, index=False)
+    frame[frame["x"] >= 8].to_csv(rest, index=False)
+
+    return whole, rest
+
+
+@pytest.mark.parametrize(("near", "error", "level"), [
+    # 外した行では今のやり方が当たるので, 残った行の差は 0.56 だけ良く出る.
+    # 新しいモデルの差は, 1.0 なら引いても残り, 0.4 なら残らない
+    (0.2, 2.1, "good"), (0.2, 2.7, "unclear"),
+    # 外した行のほうが差が良く出ていたなら, 動かさない
+    (30.0, 2.7, "good"),
+])
+def test_gap_with_the_current_way_is_checked_with_care(
+    client: TestClient, tmp_path: Path,  # noqa: F811
+    near: float, error: float, level: str
+) -> None:
+    """
+    線が無く, 今のやり方との差だけで決めるときは, 前のモデルと今のやり方の差が
+    残った行で良くなった分だけ厳しく見ることを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+    near: float
+        外す行での, 今のやり方の誤差
+    error: float
+        新しいモデルの誤差
+    level: str
+        答え
+
+    Returns
+    ----------
+    None
+    """
+    whole, rest = current_rows(tmp_path, near)
+    problem = amount_problem(tmp_path, {"type": "column", "column": "guess"})
+    old = add_amount(client, tmp_path, "前", 2.0)
+    new = add_amount(client, tmp_path, "後", error, problem=problem)
+    view = post(client, new, evaluation_of(rest), question=asked_line(None),
+                other_bundle=old, left_out=8,
+                whole_data={"source": str(whole)})
+    frame = pd.read_csv(whole)
+    wrong = (frame["guess"] - frame["y"]).abs()
+    gaps = [2.0 - wrong.mean(), 2.0 - wrong[frame["x"] >= 8].mean()]
+    eased = max(gaps[0] - gaps[1], 0)
+    effect = view["left_out_effect"]
+    assert effect["gap"] == {
+        "whole": pytest.approx(gaps[0]), "rest": pytest.approx(gaps[1]),
+        "eased": pytest.approx(eased),
+    }
+    assert effect["used"] == "current" and (eased > 0) == (near < 3)
+    # 前のモデルの値そのものは, どの行でも同じ
+    assert effect["metrics"][0]["eased"] == 0
+    assert view["answer"]["level"] == level
+    assert view["answer"]["reasons"] == [
+        BEATS_CURRENT, *([EASIER_GAP] if level == "unclear" else [])
+    ]
+    assert view["whole_current"]["measurement"]["metrics"][0]["count"] == 40
+
+    # 線があれば, 差の偏りは使わない
+    asked = {
+        "measurement": view["measurement"]["id"], "left_out": 8,
+        "current": view["current"]["measurement"]["id"],
+        "simple": view["simple"]["candidates"],
+        "other": view["other"]["measurement"]["id"],
+        "whole": view["whole"]["measurement"]["id"],
+        "whole_current": view["whole_current"]["measurement"]["id"],
+    }
+    for line, expected, used in (
+        (None, view["answer"]["level"], "current"), (2.9, "good", "line"),
+    ):
+        response = client.post("/api/measurements/answer",
+                               json={"question": asked_line(line), **asked})
+        assert response.json()["answer"]["level"] == expected
+        assert response.json()["left_out_effect"] == {**effect, "used": used}
+
+    # 今のやり方を外す前の行で測った結果が無いか, 別の行で測ったものなら, 言い
+    # 切らない
+    for lost in (None, asked["current"]):
+        response = client.post("/api/measurements/answer", json={
+            "question": asked_line(None), **asked, "whole_current": lost
+        })
+        found = response.json()
+        assert found["left_out_effect"]["gap"] is None
+        assert found["answer"]["reasons"] == [BEATS_CURRENT, UNCHECKED_GAP]
+
+
+@pytest.mark.parametrize(("every", "level"), [
+    # 残った行の差は, 今のやり方が 2 行に 1 つ間違うなら 0.5, 9 行に 1 つなら
+    # 0.11. 外した行では今のやり方だけが当たるので, どちらも偏りがある
+    (2, "good"), (9, "unclear"),
+])
+def test_gap_where_higher_is_better(
+    client: TestClient, tmp_path: Path,  # noqa: F811
+    every: int, level: str
+) -> None:
+    """
+    大きいほど良い項目でも, 今のやり方との差を, 残った行で良くなった分だけ厳しく
+    見ることを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+    every: int
+        残る行で, 今のやり方が何行に 1 つ間違うか
+    level: str
+        答え
+
+    Returns
+    ----------
+    None
+    """
+    frame = class_rows(120)
+    truth = frame["x"] >= 60
+    kept = frame["x"] % 10 != 0
+    # 外す 12 行は, 前のモデルが全て間違え, 今のやり方が全て当たる
+    actual = truth ^ ~kept
+    place = kept.cumsum()
+    said = actual ^ (kept & (place % every == 0))
+    frame["label"] = actual.map({True: "yes", False: "no"})
+    frame["called"] = said.map({True: "yes", False: "no"})
+    whole, rest = tmp_path / "whole.csv", tmp_path / "rest.csv"
+    frame.to_csv(whole, index=False)
+    frame[kept].to_csv(rest, index=False)
+    problem = class_problem(tmp_path, {"type": "column", "column": "called"})
+    old = add_class(client, tmp_path, "前", 59.5)
+    new = add_class(client, tmp_path, "後", 59.5, problem=problem)
+    view = post(
+        client, new, evaluation_of(rest, "accuracy", "higher"),
+        question=asked_line(None), other_bundle=old, left_out=12,
+        whole_data={"source": str(whole)}
+    )
+    missed = (said != actual)
+    gaps = [0.9 - (1 - missed.mean()), missed[kept].mean()]
+    assert view["left_out_effect"]["gap"] == {
+        "whole": pytest.approx(gaps[0]), "rest": pytest.approx(gaps[1]),
+        "eased": pytest.approx(gaps[1] - gaps[0]),
+    }
+    assert view["answer"]["level"] == level
+    assert view["answer"]["reasons"] == [
+        BEATS_CURRENT, *([EASIER_GAP] if level == "unclear" else [])
+    ]
+
+
+def test_simple_way_stays_unclear(
+    client: TestClient, tmp_path: Path  # noqa: F811
+) -> None:
+    """
+    線も今のやり方も無く, 簡単なやり方と比べるときは, 偏りが無くても「条件付き」
+    までなので, 偏りで答えが変わらないことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    whole, rest = split_rows(tmp_path, 10.0)
+    old = add_amount(client, tmp_path, "前", 0.5)
+    new = add_amount(client, tmp_path, "後")
+    views = [
+        post(client, new, evaluation_of(rest), question=asked_line(None),
+             other_bundle=old, **more)
+        for more in ({}, {"left_out": 8,
+                          "whole_data": {"source": str(whole)}})
+    ]
+    assert views[0]["answer"] == views[1]["answer"]
+    assert views[1]["answer"]["level"] == "unclear"
+    assert views[1]["left_out_effect"]["used"] is None
 
 
 def test_learned_rows_are_looked_at(
@@ -323,6 +597,23 @@ def test_learned_rows_are_looked_at(
     assert effect["count"] == len(learned)
     assert effect["metrics"][0]["eased"] > 100
     assert view["answer"]["reasons"][-1] == EASIER_ROWS
+
+    # 今のやり方との差だけで決めるときも, 使っていない行だけの差と比べる.
+    # 学習に使った行では, 今のやり方はほとんど当たる
+    learned["guess"] = learned["y"] + 1.0
+    pd.concat([amount_rows(), learned]).to_csv(csv, index=False)
+    problem = amount_problem(tmp_path, {"type": "column", "column": "guess"})
+    new = add_model(client, tmp_path, "今", learned, {
+        "target": "y", "task": "regression",
+        "steps": [{"op": "drop_columns",
+                   "columns": ["day", "member", "guess"]}],
+    }, [[1.0]], [0.0], problem=problem)
+    view = post(client, new, evaluation_of(csv), question=asked_line(None),
+                other_bundle=old)
+    assert view["left_out_effect"]["count"] == len(learned)
+    gap = view["left_out_effect"]["gap"]
+    assert gap["whole"] > 0 > gap["rest"] and gap["eased"] > 100
+    assert view["answer"]["reasons"] == [BEATS_CURRENT, EASIER_GAP]
 
 
 def test_other_settings_cannot_be_compared(
