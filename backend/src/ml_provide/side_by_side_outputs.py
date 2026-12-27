@@ -17,7 +17,7 @@ import ml_inference
 import numpy as np
 
 from ml_provide.api import MAX_SAMPLE_VALUES, PREDICT_LOCK
-from ml_provide.image_ranges import model_range, range_notes
+from ml_provide.image_ranges import range_notes, shown_ranges
 from ml_provide.previews import channel_count, image_axes, image_png
 
 # 出力の種類と, 1 つの出力のファイルの名前 (組の番号とモデルの位置) と形式
@@ -206,13 +206,11 @@ def make_outputs(
     # 黒と白にする値はモデルごとに決める. まとめて決めると, 片方の値が大きく
     # 外れたときに, もう片方の良い画像まで真っ黒になる. 足した組も, 前の組と同じ
     # 決まりで見せる
-    ranges = settings.get("ranges") or [
-        asdict(model_range(
-            model.place, channel_count(images[0].shape), images
-        ))
-        for model, images in zip(models, zip(*pairs, strict=True),
-                                 strict=True)
-    ]
+    ranges = settings.get("ranges") or [asdict(limits) for limits in (
+        shown_ranges([model.place for model in models],
+                     channel_count(pairs[0][0].shape),
+                     list(zip(*pairs, strict=True)))
+    )]
     files = [
         [image_png(image, limits["low"], limits["high"])
          for image, limits in zip(pair, ranges, strict=True)]

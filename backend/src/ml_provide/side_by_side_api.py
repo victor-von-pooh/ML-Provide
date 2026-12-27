@@ -28,7 +28,7 @@ from ml_provide.api import (
     user_code_error,
     user_error,
 )
-from ml_provide.measure import REBUILT, steady_bundle, write_measurement
+from ml_provide.measure import steady_bundle, write_measurement
 from ml_provide.side_by_side import (
     ROUND_PAIRS,
     SIDES,
@@ -67,6 +67,13 @@ SAME_MODEL = (
 )
 LOST_BUNDLE = (
     "「{name}」の推論パッケージが消されているので、新しい組を作れません。"
+)
+REBUILT = (
+    "「{name}」の推論パッケージが、見比べを始めた後に作り直されています。新しい"
+    "モデルと比べるなら、推論パッケージの画面から見比べを始めてください。"
+)
+NOT_SAVED = (
+    "作った画像を保存できませんでした。ディスクの空きを確かめてください。"
 )
 NOT_READY = "見比べるものをまだ作り終えていません。"
 COUNTED = "数え終えた見比べの答えは変えられません。"
@@ -217,7 +224,7 @@ def opened_models(
             raise ValueError(LOST_BUNDLE.format(name=model.name))
         bundle, mark = steady_bundle(str(entry["path"]))
         if mark != model.mark:
-            raise ValueError(REBUILT)
+            raise ValueError(REBUILT.format(name=model.name))
         opened.append(outputs.Opened(model.name, bundle, bundle_source(entry)))
 
     return opened
@@ -262,15 +269,24 @@ def make_pairs(store: Store, job: Making) -> None:
         if made is None:
             keep_reason(store, comparison.id, reason)
             return
-        for number, pair in zip(numbers, made.files, strict=True):
-            for index, content in enumerate(pair):
-                (place / outputs.FILE_NAME.format(
-                    number=number, model=index
-                )).write_bytes(content)
-        write_comparison(store, replace(
-            comparison, made=len(comparison.pairs), settings=made.settings,
-            notes=made.notes, error=None
-        ))
+        files = {
+            place / outputs.FILE_NAME.format(number=number, model=index):
+            content
+            for number, pair in zip(numbers, made.files, strict=True)
+            for index, content in enumerate(pair)
+        }
+        try:
+            for path, content in files.items():
+                path.write_bytes(content)
+            write_comparison(store, replace(
+                comparison, made=len(comparison.pairs),
+                settings=made.settings, notes=made.notes, error=None
+            ))
+        except OSError:
+            # 書きかけの画像を消して, 理由を書き込む空きを作る
+            for path in files:
+                path.unlink(missing_ok=True)
+            keep_reason(store, comparison.id, NOT_SAVED)
 
 
 def keep_reason(store: Store, name: str, reason: str) -> None:

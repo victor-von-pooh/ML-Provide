@@ -2,12 +2,14 @@
 2 つのモデルが作ったものを人が見比べる API のテスト
 """
 
+import errno
 import hashlib
 import io
 import json
 import shutil
 import time
 from collections.abc import Sequence
+from dataclasses import asdict
 from pathlib import Path
 from typing import Any, Optional
 
@@ -29,10 +31,14 @@ from test_noise_bundle import (  # noqa: F401
 import ml_provide.side_by_side_api as api_module
 import ml_provide.side_by_side_outputs as outputs_module
 from ml_provide.image_ranges import (
+    DOUBTFUL,
     GUESSED,
+    SIGNED,
     ValueRange,
     guessed_range,
     model_range,
+    range_notes,
+    shown_ranges,
 )
 from ml_provide.previews import channel_count, image_axes, image_png
 from ml_provide.side_by_side import (
@@ -798,11 +804,11 @@ def test_range_from_record(tmp_path: Path) -> None:
     image = drawing()
     unit = ValueRange([0.0], [1.0], True)
     plain = trained(tmp_path / "plain", [{"op": "resize", "size": 32}])
-    assert model_range(plain, 1, [image]) == unit
+    assert model_range(plain, 1, image) == unit
     # 崩れた画像の値が大きく外れても, 記録の範囲は変わらない
     noise = np.random.default_rng(0).normal(0, 1, image.shape)
-    for broken in (noise, noise * 100, abs(noise) * 100):
-        assert model_range(plain, 1, [broken]) == unit
+    for broken in (noise * 100, abs(noise) * 100):
+        assert model_range(plain, 1, broken) == unit
 
     # 標準化したデータセットは, 平均と標準偏差から黒と白を戻す
     def normalized(name: str, mean: list[float], std: list[float]) -> Path:
@@ -811,15 +817,13 @@ def test_range_from_record(tmp_path: Path) -> None:
         ])
 
     place = normalized("normal", [0.5, 0.2, 0.0], [0.5, 0.1, 2.0])
-    found = model_range(place, 3, [np.repeat(image, 3, axis=0) * 2 - 1])
+    found = model_range(place, 3, np.repeat(image, 3, axis=0) * 2 - 1)
     assert found.recorded
     assert found.low == pytest.approx([-1.0, -2.0, 0.0])
     assert found.high == pytest.approx([1.0, 8.0, 0.5])
 
     # 学習のスクリプトが -1 から 1 に直して学んでいれば, 画像に合わせる
-    assert model_range(plain, 1, [image * 2 - 1]) == ValueRange(
-        [-1.0], [1.0], False
-    )
+    assert model_range(plain, 1, image * 2 - 1) == SIGNED
     # 学習の後に書き出し直したデータセットなど, 記録から分からないときも同じ
     changed = trained(tmp_path / "changed", [])
     (tmp_path / "changed/outputs/dataset/dataset.yaml").write_text(
@@ -832,7 +836,50 @@ def test_range_from_record(tmp_path: Path) -> None:
         normalized("color", [0.5] * 3, [0.5] * 3),
         normalized("flat", [0.5], [0.0]),
     ):
-        assert not model_range(place, 1, [image]).recorded, place
+        assert not model_range(place, 1, image).recorded, place
+
+
+def test_same_range_for_same_script(tmp_path: Path) -> None:
+    """
+    学習のスクリプトが -1 から 1 に直して学んだ 2 つのモデルは, 片方の学習が足り
+    なくても同じ黒と白で見せ, 0 から 1 で学んだモデルとは取り違えないことを
+    確かめる関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        pytest が用意する一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    place = trained(tmp_path, [])
+    noise = np.random.default_rng(0).normal(0, 1, (1, 32, 32))
+    photo = np.linspace(0, 1, 32 * 32).reshape(1, 32, 32)
+    unit = ValueRange([0.0], [1.0], True)
+    unclear = ValueRange([0.0], [1.0], False, doubtful=True)
+
+    def shown(*images: np.ndarray) -> tuple[list[ValueRange], list[str]]:
+        ranges = shown_ranges([place] * 2, 1, [[image] for image in images])
+        return ranges, range_notes([asdict(limits) for limits in ranges])
+
+    # 学習が足りないことは, 画像に残る雑音で表す
+    for image in (photo, drawing()):
+        for left in (0.05, 0.2, 0.3, 0.5):
+            weak = image + noise * left
+            assert shown(image, weak) == ([unit, unit], [])
+            for pair in ((image * 2 - 1, weak * 2 - 1),
+                         (weak * 2 - 1, image * 2 - 1)):
+                assert shown(*pair) == ([SIGNED, SIGNED], [])
+    # 学習のしかたが違う 2 つは, それぞれの黒と白で見せる
+    assert shown(photo, photo * 2 - 1) == ([unit, SIGNED], [GUESSED])
+    # 暗い所の多い画像は, 相手が無くても見分けられる
+    weak = drawing() * 2 - 1 + noise * 0.5
+    assert shown(weak, weak) == ([SIGNED, SIGNED], [])
+    # どちらも決められなければ, 記録から読めたとは言わない
+    weak = photo * 2 - 1 + noise * 0.5
+    assert shown(weak, weak) == ([unclear, unclear], [DOUBTFUL])
 
 
 def made_with(
@@ -1020,7 +1067,7 @@ def test_added_pairs_continue(
             ).content == image_png(image, [0.0], [1.0])
 
 
-@pytest.mark.parametrize("cause", ["broken", "removed"])
+@pytest.mark.parametrize("cause", ["broken", "removed", "rebuilt", "full"])
 def test_answer_when_pairs_not_added(
     client: TestClient,  # noqa: F811
     pair: list[str], monkeypatch: pytest.MonkeyPatch, cause: str
@@ -1038,7 +1085,8 @@ def test_answer_when_pairs_not_added(
     monkeypatch: pytest.MonkeyPatch
         推論の差し替え
     cause: str
-        作れない理由 (値が数でない画像, 推論パッケージを消した)
+        作れない理由 (値が数でない画像, 推論パッケージを消した, 推論パッケージ
+        を作り直した, 画像を書いている途中でディスクの空きが無くなった)
 
     Returns
     ----------
@@ -1051,6 +1099,14 @@ def test_answer_when_pairs_not_added(
         if cause == "removed":
             assert client.delete(f"/api/bundles/{pair[1]}").status_code == 204
             reason = "「軽いモデル」の推論パッケージが消されている"
+        elif cause == "rebuilt":
+            weights = [store_of(client).home / "bundles" / one
+                       / "final_model.pt" for one in pair]
+            shutil.copy(*weights)
+            reason = "「軽いモデル」の推論パッケージが、見比べを始めた後に"
+        elif cause == "full":
+            patch.setattr(Path, "write_bytes", full_disk)
+            reason = "ディスクの空きを確かめてください。"
         else:
             patch.setattr(ml_inference, "predict", not_finite)
             reason = "「部品あり」が作った画像に、数でない値があります"
@@ -1074,9 +1130,12 @@ def test_answer_when_pairs_not_added(
         }).json()["answer"]
         assert answer["answer"] == "unknown" and answer["limits"] == said
     assert client.post(f"{url}/count").json() == view
+    # 途中まで書いた画像は残さない
+    folder = store_of(client).home / "side_by_side" / name
+    assert len(list(folder.glob("*.png"))) == ROUND_PAIRS * 2
 
     # 作れるようになれば, もう一度足せる. 足せたら, 作れなかったことは残さない
-    if cause == "broken":
+    if cause in ("broken", "full"):
         assert client.post(f"{url}/more").status_code == 200
         view = finished(client, name)
         assert view["state"] == "answering" and view["error"] is None
@@ -1086,6 +1145,35 @@ def test_answer_when_pairs_not_added(
             "見た人は 1 人です。",
             "30 組を数えて分からなかったので、30 組足しました。",
         ]
+
+
+def full_disk(path: Path, content: bytes) -> int:
+    """
+    途中の組の画像から, ディスクの空きが無くて書けない関数
+
+    Parameters
+    ----------
+    path: Path
+        書く場所
+    content: bytes
+        中身
+
+    Returns
+    ----------
+    size: int
+        書いたバイト数
+
+    Raises
+    ----------
+    OSError
+        空きが無い場合
+    """
+    if path.name >= f"{ROUND_PAIRS + 5:03d}":
+        raise OSError(errno.ENOSPC, "No space left on device", str(path))
+    with path.open("wb") as file:
+        size = file.write(content)
+
+    return size
 
 
 def not_finite(bundle: Any, inputs: dict[str, Any]) -> Any:
