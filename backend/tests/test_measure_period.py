@@ -709,3 +709,40 @@ def test_length_of_period_in_words(days: int, count: int, text: str) -> None:
     )
     assert told == {"limits": [head + text, "ほか"], "count": count,
                     "low": None}
+
+
+@pytest.mark.parametrize("mode", ["point", "range"])
+def test_ahead_bundle_fits_problem(
+    client: TestClient, tmp_path: Path, mode: str  # noqa: F811
+) -> None:
+    """
+    1 期先からの全てを予測する推論パッケージを, 同じ目的の列の問題とずれている
+    とみなさず, 目的の列が違う問題ではずれを知らせることを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+    mode: str
+        point か range
+
+    Returns
+    ----------
+    None
+    """
+    problem = amount_problem(tmp_path, None)
+    train = sales(103)
+    fits = add_ahead(client, tmp_path, "合う", train, [2.0, 1.0], mode,
+                     problem=problem)
+    linked = client.get(f"/api/bundles/{fits}/problem").json()["linked"]
+    assert linked["issues"] == []
+
+    # (学習に使う列はそのままで, 当てる列だけを替える)
+    other = train.rename(columns={"y": "amount"})
+    wrong = add_ahead(client, tmp_path, "違う", other, [2.0, 1.0], mode,
+                      problem=problem, target="amount")
+    linked = client.get(f"/api/bundles/{wrong}/problem").json()["linked"]
+    issue = next(text for text in linked["issues"] if "目的変数" in text)
+    assert "列 y と" in issue and "列 amount が" in issue

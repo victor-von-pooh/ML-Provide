@@ -419,6 +419,36 @@ def problem_form(stages: dict[str, Any]) -> Optional[str]:
     return form
 
 
+def learned_target(bundle: ml_inference.Bundle) -> Optional[str]:
+    """
+    推論パッケージが学習のデータのどの列を当てるかを返す関数
+
+    1 期先から N 期先までの全てを当てるデータセットでは, 説明の目的の列は先へ
+    ずらして作った列 (y_lead1 など) になる. 元の列 (y) はレシピに残る
+
+    Parameters
+    ----------
+    bundle: ml_inference.Bundle
+        推論パッケージ
+
+    Returns
+    ----------
+    target: Optional[str]
+        目的の列 (分からなければ None)
+    """
+    recipe = bundle.dataset.recipe
+    ranged = any(
+        step.get("op") == "lead" and step.get("mode") == "range"
+        for step in recipe.get("steps") or []
+    )
+    named = bundle.dataset.info.get("target")
+    target: Optional[str] = (
+        (recipe.get("target") or named) if ranged else named
+    )
+
+    return target
+
+
 def target_issues(
     bundle: ml_inference.Bundle, target: Optional[str]
 ) -> list[str]:
@@ -438,7 +468,7 @@ def target_issues(
         食い違いの文 (どちらかが無いか, 同じなら空)
     """
     issues = []
-    bundle_target = bundle.dataset.info.get("target")
+    bundle_target = learned_target(bundle)
     if target and bundle_target and target != bundle_target:
         issues.append(
             f"問題の目的変数の列 {target} と、推論パッケージの目的変数の列 "
