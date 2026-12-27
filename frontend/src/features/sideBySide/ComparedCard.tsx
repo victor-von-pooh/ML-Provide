@@ -4,7 +4,7 @@ import clsx from 'clsx'
 import { useApi } from '../../api/client'
 import type { SideBySide, SideBySideResult } from '../../api/types'
 import { Button, Card, ErrorBox, Fold, StatTile } from '../../components/common'
-import { modelNames } from '../../lib/sideBySide'
+import { isRebuilt, modelNames } from '../../lib/sideBySide'
 import { SideOutput } from './SideOutput'
 
 /** 割合の差を, 符号の付いたポイントにする */
@@ -119,7 +119,8 @@ export function ComparedCard({
             ))}
           </ul>
         )}
-        {result.can_add && (
+        {/* (作り直されていると, 同じモデルでは足せない) */}
+        {result.can_add && !isRebuilt(view) && (
           <div className="mt-4 border-t border-line pt-4">
             <p className="mb-3 text-sm text-ink-2">
               あと {total} 組を見ると、分かるかもしれません。足せるのは 1

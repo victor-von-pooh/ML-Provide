@@ -38,6 +38,11 @@ export function canSeeSideBySide(bundle: Bundle): boolean {
   return bundle.description?.kind === 'noise' && bundle.description.output?.form === 'image'
 }
 
+/** 見比べを始めた後に, 推論パッケージが作り直されたか */
+export function isRebuilt(view: SideBySide): boolean {
+  return view.models.some((model) => model.bundle_now === 'changed')
+}
+
 /** 組への答えの言い方 */
 export const CHOICE_LABELS: Record<SideChoice, string> = {
   left: '左が良い',

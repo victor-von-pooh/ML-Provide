@@ -6,6 +6,7 @@ import errno
 import hashlib
 import io
 import json
+import os
 import shutil
 import time
 from collections.abc import Sequence
@@ -28,6 +29,7 @@ from test_noise_bundle import (  # noqa: F401
     diffusion_files,
 )
 
+import ml_provide.measure as measure_module
 import ml_provide.side_by_side_api as api_module
 import ml_provide.side_by_side_outputs as outputs_module
 from ml_provide.image_ranges import (
@@ -40,6 +42,7 @@ from ml_provide.image_ranges import (
     range_notes,
     shown_ranges,
 )
+from ml_provide.measure import bundle_mark
 from ml_provide.previews import channel_count, image_axes, image_png
 from ml_provide.side_by_side import (
     ROUND_PAIRS,
@@ -1196,6 +1199,73 @@ def not_finite(bundle: Any, inputs: dict[str, Any]) -> Any:
     table["status"] = "error"
 
     return table
+
+
+def test_bundle_now(
+    client: TestClient,  # noqa: F811
+    pair: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    推論パッケージの中身が始めたときと同じかを返し, 変わっていないファイルを読み
+    直さないことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    pair: list[str]
+        2 つの推論パッケージの id
+    monkeypatch: pytest.MonkeyPatch
+        中身を読む関数の差し替え
+
+    Returns
+    ----------
+    None
+    """
+    name = started(client, pair)["id"]
+    choose(client, name, [0] * 21 + [1] * 5 + [None] * 4)
+    counted = client.post(f"/api/side-by-side/{name}/count").json()
+    first, second = [store_of(client).home / "bundles" / one for one in pair]
+    weights = second / "final_model.pt"
+    original = weights.read_bytes()
+    reads: list[Path] = []
+
+    def reading(path: Path, found: Optional[Path]) -> str:
+        reads.append(path)
+        return bundle_mark(path, found)
+
+    monkeypatch.setattr(measure_module, "bundle_mark", reading)
+
+    def now() -> list[str]:
+        view = client.get(f"/api/side-by-side/{name}").json()
+        (listed,) = [one for one in client.get("/api/side-by-side").json()
+                     if one["id"] == name]
+        # 変わるのは今の様子だけで, 数えた結果は残る
+        assert listed == view and view["result"] == counted["result"]
+        return [model["bundle_now"] for model in view["models"]]
+
+    assert now() == ["same", "same"] and reads == []
+    # 書き直しても中身が同じなら同じとみなし, 読むのは変わったほうの 1 度だけ
+    os.utime(weights, (1, 1))
+    assert now() == ["same", "same"] and reads == [second]
+    shutil.copy(first / "final_model.pt", weights)
+    assert now() == ["same", "changed"] and reads == [second] * 2
+
+    # 今の中身で始めると新しい記録になり, 前の記録は変わったまま残る
+    view = started(client, pair)
+    assert view["id"] != name and view["state"] == "answering"
+    assert [model["bundle_now"] for model in view["models"]] == ["same"] * 2
+    assert now() == ["same", "changed"]
+
+    # 読めないか登録が無くても, 一覧ごと落とさない
+    weights.unlink()
+    assert now() == ["same", "missing"]
+    weights.write_bytes(original)
+    assert now() == ["same", "same"]
+    (second / "inference.yaml").write_text("a: [", encoding="utf-8")
+    assert now() == ["same", "missing"]
+    assert client.delete(f"/api/bundles/{pair[0]}").status_code == 204
+    assert now() == ["missing", "missing"]
 
 
 def test_restart_while_adding(

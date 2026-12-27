@@ -34,7 +34,13 @@ from ml_inference.set_aside import ROW_ORDER_OPS
 from ml_quest.measurement import MEASUREMENT_VERSION, require_same
 from ml_quest.theme import EVALUATION_UNVERSIONED, has_evaluation_shape
 
-from ml_provide.cache import open_bundle, weights_of
+from ml_provide.cache import (
+    Stamp,
+    bundle_stamp,
+    open_bundle,
+    read_bundle,
+    weights_of,
+)
 from ml_provide.class_words import label_text, positive_class, written_names
 from ml_provide.periods import (
     PERIOD_METHOD,
@@ -246,6 +252,9 @@ UNCHECKED_GAP = (
 
 # 測った結果の番号と, ml_quest.measured の値
 Found = tuple[str, dict[str, Any]]
+
+# 場所ごとの, 前に読んだときの (目印, 重みの場所, 中身の印)
+MARKS: dict[str, tuple[Stamp, Optional[Path], str]] = {}
 
 # 開いている間に推論パッケージが作り直されたときに, 開き直す回数の上限
 OPEN_TRIES = 3
@@ -819,6 +828,42 @@ def data_mark(bundle: ml_inference.Bundle, source: Path) -> str:
     except PermissionError as error:
         name = Path(error.filename or source).name
         raise ValueError(UNREADABLE_FILE.format(name=name)) from error
+
+    return mark
+
+
+def current_mark(path: str) -> str:
+    """
+    推論パッケージの今の中身の印を, 要るときだけ中身を読んで返す関数
+
+    ファイルの大きさと更新時刻が前に読んだときと同じなら, 前の印を返す. 一覧の
+    ように何度も呼ぶ所で, 重みの全体を毎回読まないため
+
+    Parameters
+    ----------
+    path: str
+        推論パッケージのディレクトリ
+
+    Returns
+    ----------
+    mark: str
+        bundle_mark の値
+
+    Raises
+    ----------
+    OSError, ValueError など
+        推論パッケージか重みを読めない場合
+    """
+    known = MARKS.get(path)
+    if known is not None and known[0] == bundle_stamp(path, known[1]):
+        return known[2]
+    weights = weights_of(read_bundle(path))
+    if weights is not None and not weights.is_file():
+        raise FileNotFoundError(weights)
+    # (読んでいる間に書き換わったら次に読み直すように, 目印を先に取る)
+    stamp = bundle_stamp(path, weights)
+    mark = bundle_mark(Path(path), weights)
+    MARKS[path] = (stamp, weights, mark)
 
     return mark
 

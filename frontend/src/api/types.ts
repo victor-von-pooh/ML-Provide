@@ -2274,6 +2274,8 @@ export interface SideBySideModel {
   bundle: string
   name: string
   added_at: string | null
+  /** 推論パッケージの中身が, 始めたときと同じ, 作り直されて違う, 消えているか読めない */
+  bundle_now: 'same' | 'changed' | 'missing'
 }
 
 /** 数え終えた見比べの結果 */
