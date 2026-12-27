@@ -153,6 +153,18 @@ def test_latest_of_all_steps(tmp_path: Path) -> None:
         "2026-12-16 までの sales の答えは 1 期先 100、2 期先 200、3 期先 300"
     )
 
+    # 行の数でずらした結果の時刻は予測の起点なので, 「まで」とは書かない
+    for stores, text in (
+        (1, "2026-12-13 の sales の答えは 1 期先 100、2 期先 200、3 期先 300"),
+        (2, "2026-12-13 の 2 件の答えを出した"),
+    ):
+        latest = latest_from(
+            tmp_path, LEAD_META,
+            lead_frame(stores).drop(columns="target_time")
+        )
+        assert latest is not None
+        assert latest["text"] == text
+
     # 全ての期がそろっていない列は, 列の名前のまま書く
     latest = latest_from(
         tmp_path, {**LEAD_META, "horizon": 4}, lead_frame(1)

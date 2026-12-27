@@ -471,10 +471,12 @@ def latest_from(
     newest_time = time_text(times.iloc[rows[int(parsed[rows].argmax())]])
     unit = rows_unit(meta)
     total = count_text(int(usable.sum()))
-    # 1 期先からの全てを当てた行の時刻は, いちばん先の期のもの
+    # 1 期先からの全てを当てた行の target_time は, いちばん先の期のもの. 間隔を
+    # 決めずに行の数でずらしたデータには target_time が無く, 行の時刻は予測の
+    # 起点なので「まで」とは書けない
     columns = multi_columns(frame)
     target = lead_target(columns, meta)
-    lasting = " まで" if target else " "
+    lasting = "まで" if target and "target_time" in frame.columns else ""
     answer: Optional[str] = None
     if len(found) == 1:
         answer = cast(Optional[str], found[0]["answer"])
@@ -486,7 +488,8 @@ def latest_from(
             f"{newest_time} は{' ' if answer[:1].isdigit() else ''}{answer}"
             if decided
             # (列ごとの予測を並べた答えは, 括弧で囲まない)
-            else f"{newest_time} までの {target} の答えは {answer}" if target
+            else f"{newest_time} {lasting}の {target} の答えは {answer}"
+            if target
             else f"{newest_time} の答えは {answer}" if columns
             else f"{newest_time} の答えは「{answer}」"
         )
@@ -514,7 +517,7 @@ def latest_from(
         }) if meta.get("decision") else None
         text = (
             f"{newest_time} は {headline}" if headline
-            else f"{newest_time}{lasting}の {count_text(len(found))} "
+            else f"{newest_time} {lasting}の {count_text(len(found))} "
             "件の答えを出した"
         )
         chosen = f"{'、'.join(series)} ごとに" if series else "日付が"
