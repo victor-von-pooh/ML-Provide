@@ -191,6 +191,7 @@ const OWN = new Set([
   'point_expected_cost',
   'gain_if_acted',
   'expected_gain',
+  'current_method',
 ])
 
 /** 判断ごとの件数と割合の横棒 */

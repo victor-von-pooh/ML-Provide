@@ -22,6 +22,7 @@ describe('画面に出す名前', () => {
   it('アプリが足した列は日本語にし, データの列と確率の列は元の名前のまま', () => {
     const headings = predictionHeadings({})
     expect(headings.expected_gain).toBe('見込みの得')
+    expect(headings.current_method).toBe('今のやり方')
     expect(headings.gain_if_acted).toBe('行動したときの見込みの得')
     expect(headings.confidence).toBe('信頼度')
     expect(headings.action).toBe('行動')
@@ -311,6 +312,19 @@ describe('予測と判断の表の列の並び', () => {
       ],
       input: ['date', 'rain', 'umbrella'],
     })
+  })
+
+  it('今のやり方の値は、実際の値のすぐ後に置く', () => {
+    const groups = rowColumnGroups(
+      ['index', 'status', 'x', 'prediction', 'current_method', 'actual'],
+      {
+        ...options,
+        inputs: new Set(['x']),
+        own: new Set([...own, 'current_method']),
+      },
+    )
+    expect(groups.result).toEqual(['prediction', 'actual', 'current_method'])
+    expect(groups.input).toEqual(['x'])
   })
 
   it('判断の列や確率の列を出さない結果では、その列を除く', () => {

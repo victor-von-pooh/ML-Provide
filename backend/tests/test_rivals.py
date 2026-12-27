@@ -94,7 +94,7 @@ AMOUNT_RIVALS: dict[str, Any] = {
         {"name": "常に中央値 (16) を返すモデル", "answer": 16.0},
     ],
     "current": None, "current_name": "今のやり方 (前の日と同じ)",
-    "named": "前の日と同じ",
+    "named": "前の日と同じ", "trained_current": False,
 }
 
 
