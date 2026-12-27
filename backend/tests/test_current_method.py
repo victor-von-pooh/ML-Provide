@@ -394,6 +394,8 @@ def test_split_tells_why_not_compared(
     assert check["current_name"] is None
     assert check["absent"] == {"name": GUESS_NAME, **absence(reason, GUESS)}
     assert len(check["rival_names"]) == 1
+    # (元のデータが変わったときは, 値を渡すのでなく, 元に戻してもらう)
+    assert (check["absent"]["next"] == RESTORE_SOURCE) == (change == "source")
 
 
 @pytest.mark.parametrize("steps", [
@@ -758,10 +760,10 @@ def test_not_settled(
     assert not settles_current({**UNCLEAR, **verdict}, meta, "good")
 
 
-def test_settles_checked_table_and_loss() -> None:
+def test_settles_only_split_and_loss() -> None:
     """
-    学習に使った件を除けた表と, 損で判定した実験を損で比べた結果も, 結論に
-    使うことを確かめる関数
+    渡した表は学習に使った件を除けても結論に使わず, 損で判定した実験の分割を
+    損で比べた結果は使うことを確かめる関数
 
     Returns
     ----------
@@ -769,7 +771,7 @@ def test_settles_checked_table_and_loss() -> None:
     """
     table = {**amount_meta(5.0), "ids": None, "learned_checked": True,
              "learned_doubt": None}
-    assert settles_current(UNCLEAR, table, "good")
+    assert not settles_current(UNCLEAR, table, "good")
     loss = {**UNCLEAR, "measure": "decision"}
     assert settles_current(loss, amount_meta(5.0, metric="loss"), "good")
 
@@ -904,11 +906,15 @@ def test_experiment_without_evaluation(
         f"学習のときの判定がありません。{GUESS_NAME} とは、{absent['reason']}"
         "ので比べていません。この表だけでは判定しません。"
     )
-    assert brief["next"] == absent["next"] == {
-        "source": RESTORE_SOURCE, "table": GIVE_COLUMN,
+    # (渡した表に値が無くても, テスト用の分割なら比べられる)
+    assert brief["next"] == {
+        "source": RESTORE_SOURCE, "table": SPLIT_AGAIN,
         "truth": absence(ABSENT_TRUTH)["next"],
         "time": absence(ABSENT_TIME)["next"],
     }[change]
+    assert absent["next"] == (
+        GIVE_COLUMN if change == "table" else brief["next"]
+    )
 
 
 def test_lead_keeps_current(

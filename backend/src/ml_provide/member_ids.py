@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Optional
 
+import ml_inference
 import ml_quest
 import numpy as np
 import pandas as pd
@@ -23,6 +24,7 @@ from ml_eda.pipeline import ROW_COLUMN, SPLIT_COLUMN, apply_recipe
 from ml_eda.tidy import SHAPE_STEPS
 from ml_inference.target_unit import target_steps
 
+from ml_provide.checks import FEW_ROWS
 from ml_provide.class_words import label_text
 from ml_provide.problem_files import bundle_problem, problem_file, read_problem
 from ml_provide.rivals import (
@@ -32,8 +34,10 @@ from ml_provide.rivals import (
     ABSENT_TRUTH,
     CURRENT_COLUMN,
     current_values,
+    usable_rule,
 )
 from ml_provide.sentences import inner
+from ml_provide.splits import find_test_split
 
 LOGGER = logging.getLogger(__name__)
 
@@ -482,6 +486,56 @@ def restore_current(
     }, "reason": None}
 
     return split
+
+
+def split_compares(
+    entry: dict[str, Any], bundle: ml_inference.Bundle,
+    rule: Optional[dict[str, Any]], target: str
+) -> bool:
+    """
+    テスト用の分割で推論し直せば, 今のやり方と比べられるかを返す関数
+
+    渡した表の結果で, 次にすることに分割での推論を勧めてよいかを決める
+
+    Parameters
+    ----------
+    entry: dict[str, Any]
+        推論パッケージの登録
+    bundle: ml_inference.Bundle
+        推論パッケージ
+    rule: Optional[dict[str, Any]]
+        つないだ問題の今のやり方の決まり (rivals.linked_rule)
+    target: str
+        比べる正解の列
+
+    Returns
+    ----------
+    compares: bool
+        分割を選べて, 行が FEW_ROWS 以上あり, 分割の行の今のやり方の値を,
+        元のデータか分割に残った列から作れれば True
+    """
+    found = find_test_split(entry)
+    if rule is None or found["split"] is None or (
+        int(found["rows"]) < FEW_ROWS
+    ):
+        return False
+    # 推論の結果と同じように, 目的の列が元の単位の表で値を作れるかを確かめる
+    try:
+        frame = ml_inference.read_source(bundle, {
+            "dataset": found["dataset"], "split": found["split"]
+        }).frame
+    except Exception as error:
+        # 型だけをログに (中身はユーザーのデータの値を含みうる)
+        LOGGER.info("分割を読めません: %s", type(error).__name__)
+        return False
+    split = restore_current(
+        entry, bundle.dataset.recipe, str(found["dataset"]), frame, rule,
+        target
+    )
+    usable, _ = usable_rule(rule, frame, target, split)
+    compares = usable is not None
+
+    return compares
 
 
 def restore_ids(

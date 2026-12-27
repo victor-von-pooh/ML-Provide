@@ -41,6 +41,7 @@ from ml_provide.briefs import (
     chain_ahead,
     chain_verdict,
     decision_counts,
+    lacks_current,
     safe_brief,
 )
 from ml_provide.bundle_kinds import readable_bundle
@@ -81,7 +82,11 @@ from ml_provide.class_words import (
     worded,
 )
 from ml_provide.licenses import bundle_licenses
-from ml_provide.member_ids import restore_current, restore_ids
+from ml_provide.member_ids import (
+    restore_current,
+    restore_ids,
+    split_compares,
+)
 from ml_provide.metric_table import metric_directions, metric_notes
 from ml_provide.previews import PREVIEW_LIMIT, array_preview, dtype_problem
 from ml_provide.problem_files import (
@@ -119,6 +124,7 @@ from ml_provide.result_names import (
 from ml_provide.result_verdicts import (
     evaluation_time,
     result_origin,
+    result_verdict,
     with_bundle_decision,
 )
 from ml_provide.rivals import CURRENT_COLUMN, linked_rule, rival_spec
@@ -1815,6 +1821,48 @@ def predict(
     return view
 
 
+def split_judges(
+    store: Store, bundle_id: str, bundle: ml_inference.Bundle, origin: Any,
+    target: str
+) -> bool:
+    """
+    渡した表の結果で, テスト用の分割を推論し直せば今のやり方より良いかを判定
+    できるかを返す関数
+
+    Parameters
+    ----------
+    store: Store
+        登録の保存場所
+    bundle_id: str
+        推論パッケージの id
+    bundle: ml_inference.Bundle
+        推論パッケージ
+    origin: Any
+        推論の結果の bundle (元の実験をたどる場所)
+    target: str
+        比べる正解の列
+
+    Returns
+    ----------
+    judges: bool
+        学習のときに今のやり方と比べて判定した実験でなく, 分割の行の今の
+        やり方の値を作れれば True
+    """
+    entry = store.find(bundle_id)
+    verdict = result_verdict({"bundle": origin, "bundle_id": bundle_id}, store)
+    if entry is None or (
+        verdict.get("level") in ("good", "unclear", "bad")
+        and not lacks_current(verdict)
+    ):
+        return False
+    judges = split_compares(
+        entry, bundle, linked_rule(linked_problem(entry), bundle, target),
+        target
+    )
+
+    return judges
+
+
 def split_columns(
     entry: dict[str, Any], bundle: ml_inference.Bundle, dataset: str,
     result: dict[str, Any]
@@ -2113,6 +2161,12 @@ def save_result(
         {"bundle": result.get("bundle")}, target,
         frame=result["frame"] if compared else None, split=split
     )
+    # 渡した表の結果で, テスト用の分割なら今のやり方と比べられるか
+    compares = compared and split is None and "chain" not in extra and (
+        split_judges(
+            get_store(request), bundle_id, bundle, result.get("bundle"), target
+        )
+    )
     # 雑音だけの推論パッケージの入力の文 (「件数 n, 種 s」) は ML-Inference のまま
     result.update(
         ahead=rule,
@@ -2139,7 +2193,7 @@ def save_result(
         learned_checked="learned" in result["frame"].columns and (
             doubt is None
         ),
-        learned_doubt=doubt,
+        learned_doubt=doubt, split_compares=compares,
         # 学習に使った件で, 正解と比べなかった行の数
         learned_rows=learned_count(
             result["frame"], str(bundle.dataset.info.get("target")),

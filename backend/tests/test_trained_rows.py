@@ -18,10 +18,11 @@ from ml_inference.truth import INPUT_MARK
 from test_api import client  # noqa: F401
 from test_current_method import (
     GUESS,
+    GUESS_NAME,
     METHOD,
     STRONG,
-    UNCLEAR,
     UNTESTED,
+    add_center,
     amount_meta,
     in_experiment,
     predicted,
@@ -41,12 +42,17 @@ from ml_provide import trained_rows as module
 from ml_provide.briefs import (
     DOUBT_REASON,
     DOUBT_STEPS,
+    FEW_NEXT,
+    FEW_POINT,
+    FEW_REASON,
+    SPLIT_AGAIN,
+    UNCHANGED,
     UNCHECKED_HEAD,
     UNJUDGED,
     aligned_brief,
     brief_of,
-    settles_current,
 )
+from ml_provide.checks import FEW_ROWS
 from ml_provide.store import Store
 from ml_provide.trained_rows import (
     DOUBT_ROWS,
@@ -228,6 +234,36 @@ def test_filled_classes_are_learned(
     assert view["check"]["current_name"]
 
 
+def test_truth_is_not_needed_or_corrected(
+    client: TestClient, tmp_path: Path  # noqa: F811
+) -> None:
+    """
+    正解の無い表も推論でき, 今のやり方の値がそのままで正解だけを直した行は,
+    今までどおり学習に使った行と分かることを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    train = amount_rows(60)
+    bundle = learned_model(client, tmp_path, train)
+    frame = filled(client, bundle, train)
+    view = given(client, tmp_path, bundle, frame.drop(columns="y"))
+    assert view["check"] is None
+    view = given(client, tmp_path, bundle, train.assign(
+        y=lambda rows: rows["y"] + 1.0
+    ))
+    assert (view["check"]["rows"], view["learned_rows"]) == (24, 36)
+    assert UNCHECKED_HEAD not in "".join(view["brief"]["points"])
+
+
 def test_renamed_and_lost_columns(
     client: TestClient, tmp_path: Path  # noqa: F811
 ) -> None:
@@ -310,7 +346,7 @@ def test_changed_source_is_doubted(
     assert told is not copied
     assert view["check"]["rows"] == (24 if copied else 60)
     assert view["brief"]["check_level"] == "good"
-    assert view["brief"]["level"] == ("good" if copied else "unclear")
+    assert view["brief"]["level"] == "unclear"
     assert ("渡した表の、学習に使っていない" in str(view["brief"])) is copied
 
     # 学習のときの判定も無ければ, 元のデータを戻すように伝える
@@ -429,8 +465,7 @@ def test_no_current_column(
 def test_doubt_only_stops_good() -> None:
     """
     学習に使った件が混ざっているかもしれない表でも, 負けていれば結論を下げ,
-    段をつないだ結果は良いと言わないことと, 見分けたか分からない前の結果で
-    結論を良くしないことを確かめる関数
+    段をつないだ結果は良いと言わないことを確かめる関数
 
     Returns
     ----------
@@ -444,6 +479,217 @@ def test_doubt_only_stops_good() -> None:
                     "learned_checked": False, "learned_doubt": DOUBT_ROWS}
             found = aligned_brief(brief_of(meta), lost, meta)
             assert found is not None and found["level"] == level
-    meta = {**amount_meta(5.0), "ids": None, "learned_checked": True}
-    assert not settles_current(UNCLEAR, meta, "good")
-    assert settles_current(UNCLEAR, {**meta, "learned_doubt": None}, "good")
+
+
+def next_month(people: int, seed: int) -> pd.DataFrame:
+    """
+    学習に使った客の, 今のやり方の値と正解だけが新しい次の月の表を返す関数
+
+    正解はモデルの答え (x) から離れ, 今のやり方の値の方が近い
+
+    Parameters
+    ----------
+    people: int
+        学習に使った表の先頭から取る客の数
+    seed: int
+        乱数の種
+
+    Returns
+    ----------
+    frame: pd.DataFrame
+        次の月の表
+    """
+    random = np.random.default_rng(seed)
+    frame = amount_rows(people)
+    frame["y"] = (frame["x"] + random.normal(0.0, 6.0, people)).round(3)
+    frame["guess"] = (frame["y"] + random.normal(0.0, 1.0, people)).round(3)
+
+    return frame
+
+
+def test_next_month_is_not_learned(
+    client: TestClient, tmp_path: Path  # noqa: F811
+) -> None:
+    """
+    客の属性が学習に使った表と同じでも, 正解の新しい行は全て比べ, 負けていれば
+    結論を下げることを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    bundle = learned_model(client, tmp_path, amount_rows(60))
+    (tmp_path / "元" / "run" / "evaluations" / "current_untested.json"
+     ).unlink()
+    for people in (20, 60):
+        for seed in range(5):
+            view = given(client, tmp_path, bundle, next_month(people, seed))
+            assert view["experiment_verdict"]["level"] == "good"
+            assert (view["check"]["rows"], view["learned_rows"]) == (people, 0)
+            assert view["brief"]["level"] == "bad", (people, seed)
+
+
+@pytest.mark.parametrize("change", [
+    "memo", "member", "unused", "round", "half", "none",
+])
+def test_rewritten_table_keeps_unclear(
+    client: TestClient, tmp_path: Path, change: str  # noqa: F811
+) -> None:
+    """
+    学習に使った表に今のやり方の値を入れ, 他の列も書き換えて渡しても, 学習の
+    ときの「差がはっきりしない」を「当てになる」に変えず, 比べた数と訳と
+    次にすることを伝えることを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+    change: str
+        書き換えること (none は今のやり方の値を入れるだけ)
+
+    Returns
+    ----------
+    None
+    """
+    train = amount_rows(60).assign(
+        guess=np.nan, memo="", size=lambda rows: rows["x"] / 7.0,
+        x=lambda rows: rows["x"] + 0.123
+    )
+    bundle = learned_model(client, tmp_path, train)
+    frame = filled(client, bundle, train)
+    if change == "memo":
+        frame["memo"] = "確認した"
+    elif change == "member":
+        frame["member"] = [f"n{place:04d}" for place in range(len(frame))]
+    elif change == "unused":
+        frame["size"] += 1.0
+    elif change == "round":
+        frame = frame.round({"x": 1})
+    elif change == "half":
+        frame.loc[frame.index[::2], "memo"] = "確認した"
+    view = given(client, tmp_path, bundle, frame)
+    brief = view["brief"]
+    assert view["experiment_verdict"]["level"] == "unclear"
+    if change == "none":
+        # (使っていない 24 件では今のやり方に負ける)
+        assert (view["check"]["rows"], brief["level"]) == (24, "bad")
+        return
+    # 書き換えた件は新しい件と見分けられず, 比べた数だけは良く見える
+    assert view["check"]["rows"] > 24
+    assert (brief["check_level"], brief["level"]) == ("good", "unclear")
+    assert brief["points"][-1].startswith(f"{GUESS_NAME} の MAE は ")
+    assert brief["points"][-1].endswith(UNCHANGED)
+    # (元のデータにも今のやり方の値が無いので, 分割では比べられない)
+    assert brief["next"] == (
+        "今のやり方と比べるには、学習のプロジェクトを書き出し直してください。"
+    )
+
+
+def test_new_table_leads_to_split(
+    client: TestClient, tmp_path: Path  # noqa: F811
+) -> None:
+    """
+    新しい表で今のやり方に勝っても「差がはっきりしない」のまま, 比べた数を
+    見せ, 分割で推論し直すように伝えることと, 分割で比べられない実験では
+    別にすることを伝えることを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    bundle = learned_model(client, tmp_path, amount_rows(60))
+    fresh = amount_rows(100).iloc[60:]
+    view = given(client, tmp_path, bundle, fresh)
+    brief = view["brief"]
+    assert view["check"]["rows"] == 40
+    assert (brief["check_level"], brief["level"]) == ("good", "unclear")
+    assert brief["next"] == SPLIT_AGAIN
+    assert brief["points"][-1] == (
+        "今のやり方 (いつもの勘) の MAE は 2.975、モデルは 0.675 ですが、"
+        "渡した表に学習に使った件が混ざっていないとは言い切れないので、結論は"
+        "変えていません。"
+    )
+    # 勧めたとおりにすると判定できる
+    assert predicted(client, bundle)["brief"]["level"] == "good"
+
+    # 元のデータが無ければ, 分割を勧めない
+    (tmp_path / "元" / "train.csv").unlink()
+    view = given(client, tmp_path, bundle, fresh)
+    assert view["brief"]["level"] == "unclear"
+    assert view["brief"]["next"] == (
+        "今のやり方と比べるには、学習のプロジェクトを書き出し直してください。"
+    )
+
+
+@pytest.mark.parametrize("linked", [True, False])
+@pytest.mark.parametrize("judged", [True, False])
+def test_few_rows_decide_nothing(
+    client: TestClient, tmp_path: Path,  # noqa: F811
+    linked: bool, judged: bool
+) -> None:
+    """
+    正解と比べた件が 5 件に満たない表では, 負けても勝っても結論を変えず,
+    件が少ないことを伝えることを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+    linked: bool
+        問題を選んで登録したか
+    judged: bool
+        学習のときの判定があるか
+
+    Returns
+    ----------
+    None
+    """
+    bundle = learned_model(client, tmp_path, amount_rows(60))
+    evaluations = tmp_path / "元" / "run" / "evaluations"
+    (evaluations / "current_untested.json").unlink()
+    if not judged:
+        shutil.rmtree(evaluations)
+        add_center(tmp_path / "元" / "run" / "inference", 29.5)
+    if not linked:
+        path = client.get(f"/api/bundles/{bundle}").json()["path"]
+        assert client.delete(f"/api/bundles/{bundle}").status_code < 300
+        response = client.post("/api/bundles", json={"path": path})
+        assert response.status_code == 201, response.text
+        bundle = response.json()["id"]
+    # (正解は中央値と平均の近くで, モデルの答えだけが外れる)
+    lost = pd.DataFrame({
+        "x": [90.0, 91.0, 92.0, 93.0, 94.0], "day": "2027-01-01",
+        "member": "z", "y": [25.1, 24.9, 25.2, 24.8, 25.0],
+        "guess": [25.1, 24.9, 25.2, 24.8, 25.0],
+    })
+    for count in (1, 4, 5):
+        view = given(client, tmp_path, bundle, lost.head(count))
+        brief = view["brief"]
+        assert (view["check"]["rows"], brief["check_level"]) == (count, "bad")
+        if count == FEW_ROWS:
+            assert brief["level"] == "bad"
+        elif judged:
+            assert brief["level"] == "good"
+            assert FEW_POINT.format(count=count) in brief["points"]
+        else:
+            assert brief["level"] == "unknown"
+            assert brief["reason"] == UNJUDGED + FEW_REASON.format(count=count)
+            assert brief["next"] == FEW_NEXT

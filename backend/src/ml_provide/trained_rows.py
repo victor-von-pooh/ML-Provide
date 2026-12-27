@@ -4,7 +4,9 @@
 ML-Inference は, 学習に使った行を, 目的変数を除く全ての列の値のハッシュで
 見分ける. 学習のときに空だった今のやり方の列を埋めた表を渡すと, 同じ行でも
 ハッシュが変わり, 学習に使っていない行と数えてしまう. 元のデータから学習に
-使った行を探し, 今のやり方の列を除いた残りの列で見分け直す
+使った行を探し, 今のやり方の列を除いた残りの列と正解で見分け直す. 正解も
+見るのは, 同じ客の次の月の行のように, 残りの列が同じでも正解が新しい行は,
+学習に使っていないため
 """
 
 import logging
@@ -46,17 +48,25 @@ CACHE_LIMIT = 16
 @dataclass(frozen=True)
 class TrainedRows:
     """
-    学習に使った行の, 今のやり方の列を除いた残りの列での見分け方
+    学習に使った行の, 今のやり方の列を除いた残りの列と正解での見分け方
 
     Attributes
     ----------
     splits: dict[bytes, str]
-        残りの列の値のハッシュから, 分割の名前 (学習用が先)
+        残りの列と正解の値のハッシュから, 分割の名前 (学習用が先)
+    rest: frozenset[bytes]
+        残りの列だけの値のハッシュ (渡した表の列を同じ値で読めているかを
+        確かめる)
+    truth: list[str]
+        正解の列 (元のデータに無い, 先の期を当てる正解なら空. 元の列は残り
+        の列に入っている)
     telling: bool
-        残りの列で行を見分けられるか (同じ値の行が多ければ偽)
+        残りの列と正解で行を見分けられるか (同じ値の行が多ければ偽)
     """
 
     splits: dict[bytes, str]
+    rest: frozenset[bytes]
+    truth: list[str]
     telling: bool
 
 
@@ -99,18 +109,21 @@ def compute_rows(
     if not set().union(*known.values()) <= set(row_digests(raw, columns)):
         return None
 
-    # 全ての列で記録と合う行だけを, 残りの列で見分ける
+    # 全ての列で記録と合う行だけを, 残りの列と正解で見分ける
     names = pd.Series(learned_rows(known, raw, columns), index=raw.index)
     used = names != ""
     rest = [name for name in columns if name != column]
-    digests = row_digests(raw[used], rest)
+    target = str(bundle.dataset.info.get("target"))
+    truth = [target] if target in raw.columns else []
+    digests = row_digests(raw[used], [*rest, *truth])
     splits: dict[bytes, str] = {}
     for split in LEARNED_SPLITS:
         for digest, name in zip(digests, names[used], strict=True):
             if name == split:
                 splits.setdefault(digest, split)
     found = TrainedRows(
-        splits, bool(rest) and distinguishable(len(digests), len(splits))
+        splits, frozenset(row_digests(raw[used], rest)), truth,
+        bool(rest) and distinguishable(len(digests), len(splits))
     )
 
     return found
@@ -196,7 +209,8 @@ def mark_trained_rows(
     今のやり方の値を後から入れた行にも, 学習に使った行の目印を付ける関数
 
     正解は学習で見ているので, 今のやり方の列をモデルの入力に使っていて,
-    モデルにとっては別の行になっていても, 学習に使った行とする
+    モデルにとっては別の行になっていても, 学習に使った行とする. 残りの列が
+    同じでも正解の違う行は, 学習に使っていない行のまま
 
     Parameters
     ----------
@@ -245,14 +259,22 @@ def mark_trained_rows(
             for name, marked in places.items()]
     if any(name not in frame.columns for name in rest):
         return DOUBT_ROWS
-    names = pd.Series(
-        [found.splits.get(digest, "") for digest in row_digests(frame, rest)],
+    # (正解の無い表は比べないので, 見分けなくてよい)
+    if any(name not in frame.columns for name in found.truth):
+        return None
+    marked = marked_rows(frame)
+    # 全ての列で学習に使った行と分かった行は, 残りの列でも必ず合う (正解は
+    # 学習に使った行と違うことがある)
+    known = pd.Series(
+        [digest in found.rest for digest in row_digests(frame, rest)],
         index=frame.index
     )
-    marked = marked_rows(frame)
-    # 全ての列で学習に使った行と分かった行は, 残りの列でも必ず合う
-    if (marked & (names == "")).any():
+    if (marked & ~known).any():
         return DOUBT_ROWS
+    names = pd.Series([
+        found.splits.get(digest, "")
+        for digest in row_digests(frame, [*rest, *found.truth])
+    ], index=frame.index)
     added = ~marked & (names != "")
     frame.loc[added, "learned"] = names[added]
 

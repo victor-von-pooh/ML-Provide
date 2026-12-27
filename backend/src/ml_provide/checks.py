@@ -29,6 +29,10 @@ UNDECIDED = "保留"
 CLASSIFICATION = "classification"
 AMOUNTS = ("regression", "forecasting")
 
+# 正解と比べた件がこれより少ない結果は, 良いとも悪いとも言い切らない (大きく
+# 勝つモデルでも, 数件では偶然に負けるため)
+FEW_ROWS = 5
+
 # 正解の列と行動を比べる意思決定の型 (陽性のクラスに行動するかを決める型)
 ACTING_TYPES = ("select", "triage")
 
