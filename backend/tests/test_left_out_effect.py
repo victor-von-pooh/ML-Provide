@@ -23,9 +23,11 @@ from test_measurements import (
     post,
 )
 
+import ml_provide.measure as measure_module
 from ml_provide.measure import (
     EASIER_GAP,
     EASIER_ROWS,
+    OLD_COUNTING,
     UNCHECKED_GAP,
     UNCHECKED_ROWS,
 )
@@ -656,6 +658,86 @@ def test_other_settings_cannot_be_compared(
         found = response.json()
         assert (found["left_out_effect"]["metrics"] is not None) == known
         assert found["answer"]["level"] == ("good" if known else "unclear")
+
+
+@pytest.mark.parametrize(("stale", "level"), [
+    ((), "good"), (("whole",), "unclear"), (("whole_current",), "unclear"),
+    (("other",), "unclear"), (("current",), None), (("measurement",), None),
+    # 全てが同じ頃の結果なら, 今までどおり比べる
+    (("measurement", "current", "simple", "other", "whole", "whole_current"),
+     "good"),
+], ids=["新しい結果だけ", "外す前の前のモデル", "外す前の今のやり方",
+        "前のモデル", "今のやり方", "モデル", "前の結果だけ"])
+def test_results_of_old_counting_are_not_mixed(
+    client: TestClient, tmp_path: Path,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch, stale: tuple[str, ...],
+    level: Optional[str]
+) -> None:
+    """
+    数え方を直す前と後に測った結果を番号で渡されても, 混ぜて偏りを求めず,
+    「使ってよい」と答えないことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+    monkeypatch: pytest.MonkeyPatch
+        その頃のバージョンへの置き換え
+    stale: tuple[str, ...]
+        直す前に測った結果を渡す項目
+    level: Optional[str]
+        答え (答えられなければ None)
+
+    Returns
+    ----------
+    None
+    """
+    whole, rest = split_rows(tmp_path, 10.0)
+    for path in (whole, rest):
+        frame = pd.read_csv(path)
+        frame.assign(guess=frame["x"] + 3).to_csv(path, index=False)
+    problem = amount_problem(tmp_path, {"type": "column", "column": "guess"})
+    other = add_amount(client, tmp_path, "前", 0.5)
+    bundle = add_amount(client, tmp_path, "後", problem=problem)
+
+    def numbers() -> dict[str, Any]:
+        view = post(client, bundle, evaluation_of(rest), question=USABLE,
+                    other_bundle=other, left_out=8,
+                    whole_data={"source": str(whole)})
+        found = {name: view[name]["measurement"]["id"]
+                 for name in ("current", "other", "whole", "whole_current")}
+
+        return {**found, "measurement": view["measurement"]["id"],
+                "simple": view["simple"]["candidates"]}
+
+    with monkeypatch.context() as patch:
+        patch.setattr(measure_module, "COUNTING_VERSION", 1)
+        before = numbers()
+    after = numbers()
+    assert all(before[name] != after[name] for name in after)
+    response = client.post("/api/measurements/answer", json={
+        "question": USABLE, "left_out": 8, **after,
+        **{name: before[name] for name in stale}
+    })
+    assert response.status_code == 200, response.text
+    view = response.json()
+    if level is None:
+        assert view["answer"] is None
+        assert view["answer_reason"] == OLD_COUNTING
+        return
+    assert view["answer"]["level"] == level
+    effect = view["left_out_effect"]
+    if level == "good":
+        assert effect["gap"]["eased"] > 0
+        return
+    assert view["answer"]["reasons"][-1] == UNCHECKED_GAP
+    assert effect["gap"] is None
+    assert (effect["metrics"] is None) == (stale != ("whole_current",))
+    assert view["gap_reason"] == (
+        OLD_COUNTING if stale == ("other",) else None
+    )
 
 
 def test_bad_left_out_values_are_refused(

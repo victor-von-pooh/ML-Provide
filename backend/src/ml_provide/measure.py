@@ -48,9 +48,9 @@ MEASUREMENTS_DIR = "measurements"
 ID_PATTERN = re.compile(r"[0-9a-f]{32}")
 
 # 予測と数え方のバージョン. ML-EDA か ML-Inference の直しで, 同じモデルを同じ
-# データで測った値が変わるときに上げ, 直す前に測った結果を使い回さない (2 で
-# 直ったのは, 重複とみなした行の予測, 番号の列の読み方, 番号に変えた後に型を
-# 変えたクラスの数え方)
+# データで測った値が変わるときに上げる. 直す前に測った結果は使い回さず, 番号で
+# 渡されても, 直した後の結果とは比べない (2 で直ったのは, 重複とみなした行の
+# 予測, 番号の列の読み方, 番号に変えた後に型を変えたクラスの数え方)
 COUNTING_VERSION = 2
 
 # 測れる評価の測り方 (他の測り方の名前は ml_quest の MEASURE_METHOD_NAMES)
@@ -168,6 +168,10 @@ NO_CURRENT_ROWS = (
 OTHER_SETTING = (
     "{name}が違う測り方の結果なので、比べられません。同じ{name}で測り直して"
     "ください。"
+)
+OLD_COUNTING = (
+    "アプリを新しくする前に測った結果が混ざっているので、比べられません。測り"
+    "直してください。"
 )
 NO_RIVAL = "比べる相手を測れなかったので、{what}。"
 NO_ANSWER = (
@@ -296,11 +300,13 @@ class Basis:
         Returns
         ----------
         reading: dict[str, Any]
-            targets, positive, id_column, group_column
+            targets, positive, id_column, group_column と, 数え方のバージョン
+            (counting)
         """
         reading = {
             "targets": list(self.targets), "positive": self.positive,
             "id_column": self.id_column, "group_column": self.group_column,
+            "counting": COUNTING_VERSION,
         }
 
         return reading
@@ -618,9 +624,8 @@ def measurement_key(basis: Basis, identity: dict[str, Any]) -> str:
         番号 (32 桁の 16 進)
     """
     content = [
-        MEASUREMENT_VERSION, COUNTING_VERSION,
-        ml_quest.evaluation_version(basis.evaluation), basis.mark,
-        basis.reading(), identity,
+        MEASUREMENT_VERSION, ml_quest.evaluation_version(basis.evaluation),
+        basis.mark, basis.reading(), identity,
     ]
     text = json.dumps(content, ensure_ascii=False, sort_keys=True)
     measurement_id = hashlib.sha256(text.encode("utf-8")).hexdigest()[:32]
@@ -1284,10 +1289,13 @@ def require_same_setting(
     Raises
     ----------
     ValueError
-        正解の列, 陽性のクラス, 件を見分ける列のどれかが違う場合
+        正解の列, 陽性のクラス, 件を見分ける列, 数え方のバージョンのどれかが
+        違う場合
     """
     readings = [item["subject"].get("reading") or {}
                 for item in (first, second)]
+    if readings[0].get("counting") != readings[1].get("counting"):
+        raise ValueError(OLD_COUNTING)
     for key, name in SAME_SETTINGS.items():
         if readings[0].get(key) != readings[1].get(key):
             raise ValueError(OTHER_SETTING.format(name=name))
@@ -1394,6 +1402,7 @@ def eased_gap(
         return None
     main = result["metrics"][0]
     try:
+        require_same_setting(every, every_current)
         gaps = [
             ml_quest.difference(*pair, main["name"], main["form"]).value
             for pair in (
