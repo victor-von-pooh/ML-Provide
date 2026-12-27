@@ -7,8 +7,10 @@ import { PathField } from '../../components/PathPicker'
 import { Button, Dialog, ErrorBox } from '../../components/common'
 import { describedBy } from '../../components/common-utils'
 import { FieldProblems } from '../../components/ui'
+import { ARRAY_FORM } from '../../lib/arrays'
 import {
   ARRAY_FORMS,
+  buildArrayScale,
   buildInputs,
   buildOutputOptions,
   buildProcedure,
@@ -16,6 +18,8 @@ import {
   EMPTY_PROCEDURE,
   MAX_PROCEDURE_STEPS,
   newInputRow,
+  planArrayUnit,
+  type ArrayUnit,
   type InputRow,
   type OutputForm,
   type ProcedureForm,
@@ -23,12 +27,18 @@ import {
 import { stepsText } from '../../lib/outputs'
 import { chosenProblem } from '../../lib/bundleScope'
 import { formatTime } from '../../lib/format'
-import { entryName, originName, roleName, targetKindName } from '../../lib/labels'
+import { entryName, formName, originName, roleName, targetKindName } from '../../lib/labels'
 import { problemIds } from '../../lib/problems'
 import { readDraft, useDraftWriter } from '../../lib/draft'
 import { STAGE_NAMES, useStage } from '../../lib/stage'
 import { useDebounced } from '../../lib/useDebounced'
-import { AutoDetails, InputFields, OutputFields, ProcedureFields } from './CreateBundleFields'
+import {
+  ArrayUnitFields,
+  AutoDetails,
+  InputFields,
+  OutputFields,
+  ProcedureFields,
+} from './CreateBundleFields'
 import { VerdictNote } from './VerdictNote'
 
 const field = 'h-8 rounded-lg border border-line bg-surface px-2 text-sm'
@@ -110,6 +120,10 @@ interface CreateDraft {
   center: string
   scale: string
   trainScale: boolean
+  /** 選んだ, 数値の配列の予測の値の単位 (ArrayUnit. 空は学習の記録から決めたもの) と, 書いた値の並び */
+  arrayUnit: string
+  arrayCenters: string
+  arrayScales: string
   copyWeights: boolean
   role: string
   form: string
@@ -133,6 +147,9 @@ const EMPTY_DRAFT: CreateDraft = {
   center: '',
   scale: '',
   trainScale: false,
+  arrayUnit: '',
+  arrayCenters: '',
+  arrayScales: '',
   copyWeights: true,
   role: '',
   form: '',
@@ -142,6 +159,12 @@ const EMPTY_DRAFT: CreateDraft = {
   points: '',
   targetPoints: '',
   seed: '',
+}
+
+/** 下書きの単位の決め方 (空と知らない値は, まだ選んでいない null) */
+function readUnit(value: string): ArrayUnit | null {
+  const units: readonly ArrayUnit[] = ['record', 'train', 'given', 'none']
+  return units.find((unit) => unit === value) ?? null
 }
 
 /** 値が文字だけの辞書か */
@@ -271,6 +294,9 @@ function CreateBundleForm({
   const [center, setCenter] = useState(initial.center)
   const [scale, setScale] = useState(initial.scale)
   const [trainScale, setTrainScale] = useState(initial.trainScale)
+  const [arrayUnit, setArrayUnit] = useState<ArrayUnit | null>(() => readUnit(initial.arrayUnit))
+  const [arrayCenters, setArrayCenters] = useState(initial.arrayCenters)
+  const [arrayScales, setArrayScales] = useState(initial.arrayScales)
   const [copyWeights, setCopyWeights] = useState(initial.copyWeights)
   // 役割と出力の形 (空はタスクから. 正解の無いデータセットと雑音だけの推論パッケージは出力の形が要る)
   const [role, setRole] = useState(initial.role)
@@ -293,6 +319,9 @@ function CreateBundleForm({
     !noData && described.data && ITEMS_VERSIONS.includes(described.data.format_version)
       ? described.data
       : null
+  // 正解が数値の配列のデータセットは, 出力の形を数値の配列にし, 予測の値の単位を選ぶ
+  const arrayTarget = (!noData && described.data?.array_target) || null
+  const arrayForm = arrayTarget !== null && (!form || form === ARRAY_FORM)
   // 説明で止めたデータセット (読めない, 推論パッケージを作れないバージョン) は作れない
   const describeFailed = !noData && !!described.error && datasetPath === dataset.trim()
   // 説明を読んでいる間と, 欄が読んだ場所と違う間 (打ってから待つ間) は作れない
@@ -324,6 +353,21 @@ function CreateBundleForm({
   const maxSteps = info.data?.max_procedure_steps ?? MAX_PROCEDURE_STEPS
   const builtProcedure = buildProcedure(procedureForm, procedureEntry, maxSteps)
   const builtOutput = buildOutputOptions(form, outputFields, procedureEntry?.start === 'noise')
+  // 予測の値の単位は, 選んだ重みの学習の記録から初めの選び方を決める (重みを選ぶ前と, 記録を初めて
+  // 読んでいる間は決めない. 記録を読めなければ, 分からないものとして選んでもらう)
+  const channels = arrayTarget?.channels ?? []
+  const learned = judged.data?.array_scale ?? null
+  const unitReading = !!weights.trim() && (weightsPath !== weights.trim() || judged.isPending)
+  const unitPlan =
+    weights.trim() && !unitReading ? planArrayUnit(learned, channels, arrayUnit) : null
+  const builtUnit = unitPlan
+    ? buildArrayScale(unitPlan.unit, arrayCenters, arrayScales, channels, learned)
+    : { scale: null, problems: [] }
+  const chooseWeights = (value: string) => {
+    setWeights(value)
+    // 前の重みのために選んだ単位を, 違うモデルに当てない
+    setArrayUnit(null)
+  }
   const chooseNoData = (checked: boolean) => {
     setNoData(checked)
     if (checked) {
@@ -401,11 +445,13 @@ function CreateBundleForm({
       }
       const targetScale = noData
         ? null
-        : trainScale
-          ? ('train' as const)
-          : center.trim() && scale.trim()
-            ? { center: Number(center), scale: Number(scale) }
-            : null
+        : arrayForm
+          ? builtUnit.scale
+          : trainScale
+            ? ('train' as const)
+            : center.trim() && scale.trim()
+              ? { center: Number(center), scale: Number(scale) }
+              : null
       return api.createBundle({
         name: name.trim(),
         spec: spec.trim(),
@@ -416,7 +462,7 @@ function CreateBundleForm({
         target_scale: targetScale,
         copy_weights: copyWeights,
         role: role || null,
-        form: form || null,
+        form: form || (arrayForm ? ARRAY_FORM : null),
         output_options: builtOutput.options,
         procedure: builtProcedure.procedure,
         problem,
@@ -440,6 +486,9 @@ function CreateBundleForm({
     center,
     scale,
     trainScale,
+    arrayUnit: arrayUnit ?? '',
+    arrayCenters,
+    arrayScales,
     copyWeights,
     role,
     form,
@@ -478,10 +527,19 @@ function CreateBundleForm({
       problems.push(
         'ノイズだけの推論パッケージはノイズから始まる手順 (ddim、euler など) を選んでください',
       )
-    if (!noData && !trainScale && !!center.trim() !== !!scale.trim())
-      problems.push('目的の値の平均と標準偏差は両方を書いてください')
-    if (!noData && !trainScale && scale.trim() && !(Number(scale) > 0))
-      problems.push('幅は正の数にしてください')
+    if (arrayForm) {
+      problems.push(...builtUnit.problems.map((problem) => `「予測の値の単位」: ${problem}`))
+    } else {
+      if (!noData && !trainScale && !!center.trim() !== !!scale.trim())
+        problems.push('目的の値の平均と標準偏差は両方を書いてください')
+      if (!noData && !trainScale && scale.trim() && !(Number(scale) > 0))
+        problems.push('幅は正の数にしてください')
+      // 説明を読み終えてから伝える (データセットを選ぶ前に選んだだけでは, まだ分からないため)
+      if (form === ARRAY_FORM && described.data && !describing)
+        problems.push(
+          `「${sectionOutput}」: ${formName(ARRAY_FORM)}は、正解が数値の配列のデータセットだけで選べます`,
+        )
+    }
   }
   // 欄の中身の目印 (送った後に欄を変えたら, 前のエラーを消す)
   const formKey = JSON.stringify([
@@ -495,6 +553,9 @@ function CreateBundleForm({
     center,
     scale,
     trainScale,
+    arrayUnit,
+    arrayCenters,
+    arrayScales,
     copyWeights,
     role,
     form,
@@ -684,9 +745,22 @@ function CreateBundleForm({
           id="bundle-weights"
           label="実験のフォルダか重みのファイル"
           value={weights}
-          onChange={setWeights}
+          onChange={chooseWeights}
           hint="実験のフォルダなら final_model.pt を使い、状態とベストの値を記録します"
         />
+        {arrayTarget && arrayForm && (
+          <ArrayUnitFields
+            plan={unitPlan}
+            reading={unitReading}
+            learned={learned}
+            onUnit={setArrayUnit}
+            centers={arrayCenters}
+            onCenters={setArrayCenters}
+            scales={arrayScales}
+            onScales={setArrayScales}
+            channels={channels}
+          />
+        )}
         {!itemsData && (
           <>
             <AutoDetails
@@ -723,6 +797,7 @@ function CreateBundleForm({
                 fields={outputFields}
                 onFields={setOutputFields}
                 noData={noData}
+                arrayTarget={arrayTarget !== null}
               />
             </AutoDetails>
             <AutoDetails
@@ -738,7 +813,7 @@ function CreateBundleForm({
         )}
         <details className="rounded-lg border border-line p-3">
           <summary className="cursor-pointer text-xs font-semibold text-ink-2">
-            {itemsData || noData
+            {itemsData || noData || arrayForm
               ? '出力が複数のモデル (あれば)'
               : '学習のスクリプトが前処理の外でしたこと (あれば)'}
           </summary>
@@ -755,7 +830,7 @@ function CreateBundleForm({
                 className={`${field} w-full font-mono`}
               />
             </div>
-            {!itemsData && !noData && (
+            {!itemsData && !noData && !arrayForm && (
               <fieldset className="md:col-span-2">
                 <legend className="mb-1 text-xs text-ink-2">
                   目的の値を標準化して学習した場合 (回帰と予測)

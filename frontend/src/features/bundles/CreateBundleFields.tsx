@@ -1,7 +1,8 @@
 import { Plus, X } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 
-import type { ProcedureEntry } from '../../api/types'
+import type { LearnedScale, ProcedureEntry } from '../../api/types'
+import { ARRAY_FORM } from '../../lib/arrays'
 import {
   ARRAY_FORMS,
   newInputRow,
@@ -9,10 +10,13 @@ import {
   PREPEND_SOURCES,
   SOURCE_LABELS,
   TRAINED_ONLY_FORMS,
+  type ArrayUnit,
+  type ArrayUnitPlan,
   type InputRow,
   type OutputForm,
   type ProcedureForm,
 } from '../../lib/bundleForm'
+import { formatMetric } from '../../lib/format'
 import { FORM_KEYS, formName, ROLE_KEYS, roleName } from '../../lib/labels'
 
 const field = 'h-8 rounded-lg border border-line bg-surface px-2 text-sm'
@@ -151,6 +155,7 @@ export function OutputFields({
   fields,
   onFields,
   noData,
+  arrayTarget,
 }: {
   role: string
   onRole: (role: string) => void
@@ -159,11 +164,17 @@ export function OutputFields({
   fields: OutputForm
   onFields: (fields: OutputForm) => void
   noData: boolean
+  /** 正解が数値の配列のデータセットか (タスクからは決まらない) */
+  arrayTarget: boolean
 }) {
   // 雑音だけの推論パッケージは配列の出力の形だけ (省くとタスクから決められない). 表は学習から作るパッケージだけ
   // 選択肢の値は名前と別に持つ (名前の表を読めなくても, キーのまま選べるように)
   const forms = FORM_KEYS.filter(
-    (value) => !TRAINED_ONLY_FORMS.includes(value) && (!noData || ARRAY_FORMS.includes(value)),
+    (value) =>
+      !TRAINED_ONLY_FORMS.includes(value) &&
+      (!noData || ARRAY_FORMS.includes(value)) &&
+      // 既定の選択肢と同じ名前を 2 つ並べない (選んだ後に既定になったときは, 選んだ値として残す)
+      !(arrayTarget && value === ARRAY_FORM && form !== ARRAY_FORM),
   )
   return (
     <div className="grid gap-3 md:grid-cols-2">
@@ -195,7 +206,9 @@ export function OutputFields({
           onChange={(event) => onForm(event.target.value)}
           className={`${field} w-full`}
         >
-          <option value="">{noData ? '-' : 'タスクから決める'}</option>
+          <option value="">
+            {noData ? '-' : arrayTarget ? `${formName(ARRAY_FORM)} (既定)` : 'タスクから決める'}
+          </option>
           {forms.map((value) => (
             <option key={value} value={value}>
               {formName(value)}
@@ -246,6 +259,153 @@ export function OutputFields({
         </div>
       )}
     </div>
+  )
+}
+
+/** 記録の値を並べて書くチャンネルの数の上限 (多いと読めないので, 数だけを書く) */
+const SHOWN_CHANNELS = 4
+
+/** 学習の記録から分かった標準化の説明 */
+const UNIT_STATES: Record<LearnedScale['state'], string> = {
+  scaled: '学習の記録によると、正解を標準化して学習したモデルです。',
+  plain:
+    '学習の記録によると、正解を標準化せずに学習したモデルです。予測は元の単位の値で出るので、戻しません。',
+  unstated:
+    '学習のコードが作った推論パッケージには、元の単位に戻す値がありません。標準化せずに学習したモデルとみて「戻さない」にしています。標準化して学習したモデルなら、戻す方を選んでください。',
+  unknown:
+    '標準化して学習したモデルかは、学習の記録からは分かりません。学習のコードか、学習した人に確認して選んでください。違う方を選ぶと、予測が元の単位と違う値になります。',
+}
+
+/** 戻さないと決めたときに出る値の注意 (標準化せずに学習したモデルとみて選んであるときは出さない) */
+const RAW_NOTES: Partial<Record<LearnedScale['state'], string>> = {
+  scaled: '標準化されたままの値が出ます。元の単位の正解とは比べられず、RMSE も使えません。',
+  unknown:
+    '標準化して学習したモデルでは、標準化されたままの値が出ます。元の単位の正解とは比べられず、RMSE も使えません。',
+}
+
+/** 学習の記録にある, 引いた値と割った値の説明 */
+function recordNote(learned: LearnedScale | null, channels: string[]): string {
+  const head = '学習のコードが正解から引いた値と、割った値を使います'
+  const { center, scale } = learned ?? {}
+  if (!center || !scale) return `${head}。`
+  const pairs = center.map(
+    (value, at) =>
+      `${channels.length > 1 ? `${channels[at]} は ` : ''}${formatMetric(value)} と ${formatMetric(scale[at])}`,
+  )
+  if (pairs.length > SHOWN_CHANNELS) return `${head} (${pairs.length} チャンネルの値)。`
+  return `${head} (${pairs.join('、')})。`
+}
+
+/**
+ * 数値の配列の予測の値の単位 (正解が数値の配列のデータセットだけ).
+ * 標準化して学習したモデルの値を戻さないことと, 標準化せずに学習したモデルの値を戻すことは, どちらも
+ * 間違った値になり, 結果を見ても気付きにくい. 選んだ重みの学習の記録から初めの選び方を決め, 畳まずに出す
+ */
+export function ArrayUnitFields({
+  plan,
+  reading,
+  learned,
+  onUnit,
+  centers,
+  onCenters,
+  scales,
+  onScales,
+  channels,
+}: {
+  /** 学習の記録から決めた選び方 (重みを選ぶ前と, 記録を読んでいる間は null) */
+  plan: ArrayUnitPlan | null
+  /** 学習の記録を読んでいる間か */
+  reading: boolean
+  learned: LearnedScale | null
+  onUnit: (unit: ArrayUnit) => void
+  centers: string
+  onCenters: (centers: string) => void
+  scales: string
+  onScales: (scales: string) => void
+  channels: string[]
+}) {
+  const many = channels.length > 1
+  const order = many ? ` (${channels.join(', ')} の順にカンマ区切り)` : ''
+  const texts: Record<ArrayUnit, { label: string; note: string }> = {
+    record: {
+      label: '学習の記録にある値で、元の単位に戻す',
+      note: recordNote(learned, channels),
+    },
+    train: {
+      label: '学習用の正解の平均と標準偏差で、元の単位に戻す',
+      note: `${many ? 'チャンネルごとに' : ''}平均と標準偏差を求めて戻します。標準化せずに学習したモデルでは、元の単位と違う値になるので選ばないでください。`,
+    },
+    given: {
+      label: '学習のコードで使った値を書いて、元の単位に戻す',
+      note: '正解から引いた値と、その後に割った値を書きます。',
+    },
+    none: { label: '戻さない', note: '標準化せずに学習したモデルで選びます。' },
+  }
+  const rawNote = plan?.unit === 'none' ? RAW_NOTES[plan.state] : undefined
+  return (
+    <fieldset className="flex flex-col gap-2 rounded-lg border border-line p-3">
+      <legend className="px-1 text-xs font-semibold text-ink-2">予測の値の単位</legend>
+      <p id="bundle-unit-state" role="status" className="text-xs text-ink-2">
+        {plan
+          ? UNIT_STATES[plan.state]
+          : reading
+            ? '学習の記録を確認しています。'
+            : '実験のフォルダか重みのファイルを選ぶと、標準化して学習したモデルかを学習の記録で確認します。'}
+      </p>
+      {/* 選ぶものが 1 つだけなら, 上の説明だけにする */}
+      {(plan && plan.choices.length > 1 ? plan.choices : []).map((value) => (
+        <div key={value} className="flex items-start gap-2 text-sm">
+          <input
+            id={`bundle-unit-${value}`}
+            type="radio"
+            name="bundle-unit"
+            className="mt-1"
+            checked={plan?.unit === value}
+            aria-describedby={`bundle-unit-${value}-note`}
+            onChange={() => onUnit(value)}
+          />
+          <div className="min-w-0 flex-1">
+            <label htmlFor={`bundle-unit-${value}`}>{texts[value].label}</label>
+            <p id={`bundle-unit-${value}-note`} className="text-xs break-words text-ink-3">
+              {texts[value].note}
+            </p>
+            {value === 'given' && plan?.unit === 'given' && (
+              <div className="mt-2 grid gap-2 md:grid-cols-2">
+                <div>
+                  <label htmlFor="bundle-unit-centers" className="mb-1 block text-xs text-ink-2">
+                    引いた値{order}
+                  </label>
+                  <input
+                    id="bundle-unit-centers"
+                    value={centers}
+                    placeholder={many ? '300, 0' : '300'}
+                    onChange={(event) => onCenters(event.target.value)}
+                    className={`${field} w-full font-mono`}
+                  />
+                </div>
+                <div>
+                  <label htmlFor="bundle-unit-scales" className="mb-1 block text-xs text-ink-2">
+                    割った値{order}
+                  </label>
+                  <input
+                    id="bundle-unit-scales"
+                    value={scales}
+                    placeholder={many ? '8, 0.01' : '8'}
+                    onChange={(event) => onScales(event.target.value)}
+                    className={`${field} w-full font-mono`}
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      ))}
+      {rawNote && (
+        <p id="bundle-unit-raw" role="status" className="text-xs text-warning-text">
+          {rawNote}
+        </p>
+      )}
+    </fieldset>
   )
 }
 
