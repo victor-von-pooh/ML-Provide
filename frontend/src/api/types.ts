@@ -1091,6 +1091,8 @@ export interface RunCheck {
   value: number
   recorded: number | null
   matches: boolean | null
+  /** 記録が前処理の後の単位のときに, 単位をそろえて比べた 2 つの値 (recorded は null) */
+  scaled?: { value: number; recorded: number }
 }
 
 /** 登録した推論パッケージ */

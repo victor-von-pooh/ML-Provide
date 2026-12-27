@@ -133,3 +133,35 @@ describe('予測誤差の記録', () => {
     expect(await screen.findByText(/shop ごとに 3 種類で測った/)).toBeInTheDocument()
   })
 })
+
+describe('実験の記録との比べ', () => {
+  const scaled = { value: 0.2521, recorded: 0.2523 }
+
+  it.each([
+    [true, '一致'],
+    [false, '不一致'],
+  ])('単位をそろえて比べた値を、元の単位の評価の横に出す (%s)', async (matches, word) => {
+    shown = {
+      ...audio,
+      description: {
+        ...audio.description,
+        kind: 'table',
+        task: 'regression',
+        check: {
+          split: 'valid',
+          rows: 80,
+          metric: 'mae',
+          value: 2.602,
+          recorded: null,
+          matches,
+          scaled,
+        },
+      },
+    } as Bundle
+    show()
+    const row = (await screen.findByText('この推論パッケージでの評価')).parentElement
+    expect(row).toHaveTextContent(
+      `valid の 80 行で MAE 2.602 (目的変数に前処理をかけた後の単位では 0.2521、実験の記録 0.2523。${word})`,
+    )
+  })
+})
