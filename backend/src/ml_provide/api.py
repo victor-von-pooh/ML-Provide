@@ -81,12 +81,17 @@ from ml_provide.class_words import (
     worded,
 )
 from ml_provide.licenses import bundle_licenses
-from ml_provide.member_ids import restore_ids
+from ml_provide.member_ids import (
+    restore_current,
+    restore_ids,
+    split_compares,
+)
 from ml_provide.metric_table import metric_directions, metric_notes
 from ml_provide.previews import PREVIEW_LIMIT, array_preview, dtype_problem
 from ml_provide.problem_files import (
     linked_guard,
     linked_info,
+    linked_problem,
     linked_scope,
     linked_terms,
     stored_id,
@@ -118,20 +123,25 @@ from ml_provide.result_names import (
 from ml_provide.result_verdicts import (
     evaluation_time,
     result_origin,
+    result_verdict,
     with_bundle_decision,
+    with_split_state,
 )
-from ml_provide.rivals import rival_spec
+from ml_provide.rivals import CURRENT_COLUMN, linked_rule, rival_spec
 from ml_provide.samples import write_samples
 from ml_provide.segments import segments_meta
 from ml_provide.sentences import inner
 from ml_provide.sounds import AUDIO_TYPES, input_audio, wave_preview
 from ml_provide.splits import (
+    SPLIT_CHANGED,
     find_test_split,
     result_source,
     split_key,
     split_source,
+    split_state,
 )
 from ml_provide.store import Store
+from ml_provide.trained_rows import DOUBT_SPLIT, mark_trained_rows
 from ml_provide.unexpected import is_unexpected, mark_user_code, message_of
 from ml_provide.units import unit_hint
 from ml_provide.verdict_names import (
@@ -251,7 +261,7 @@ RANK_ONLY = (
 OWN_COLUMNS = frozenset({
     "index", "status", "reason", "step", "prediction", "confidence",
     "decision", "action", "level", "expected_cost", "point_expected_cost",
-    "gain_if_acted", "expected_gain",
+    "gain_if_acted", "expected_gain", CURRENT_COLUMN,
 })
 
 # 測り直す入力の無い結果の文
@@ -1099,8 +1109,8 @@ def get_test_split(request: Request, bundle_id: str) -> dict[str, Any]:
     Returns
     ----------
     found: dict[str, Any]
-        split (選べる分割の名前. 無ければ None), dataset, rows,
-        experiment, reason (選べない理由)
+        split (選べる分割の名前. 無ければ None), dataset, rows, state (データ
+        セットが学習のときのままか), experiment, reason (選べない理由)
     """
     # 推論パッケージから実験, config の data.dataset, dataset.yaml の順
     found = find_test_split(find_bundle(request, bundle_id))
@@ -1785,10 +1795,11 @@ def predict(
             else:
                 failed.detail = screen_hint(str(failed.detail))
             raise failed from error
-        # 元のデータセットの分割は, 前処理で落ちた ID の列を戻す
-        ids = (
-            restore_ids(entry, source["dataset"], result["frame"])
-            if body.split is not None else None
+        # 元のデータセットの分割は, 前処理で落ちた ID の列と, 今のやり方の
+        # 値を戻す
+        ids, split = (
+            split_columns(entry, bundle, source["dataset"], result)
+            if body.split is not None else (None, None)
         )
         warned = list(bundle.cache.get("pretrained_warnings") or [])
         remember_warnings(str(entry["path"]), bundle)
@@ -1806,10 +1817,90 @@ def predict(
             entry, undecided_guard(entry, result),
             request.app.state.problems_dir,
         )),
-        unread=unread,
+        unread=unread, split=split,
     )
 
     return view
+
+
+def split_judges(
+    store: Store, bundle_id: str, bundle: ml_inference.Bundle, origin: Any,
+    target: str
+) -> bool:
+    """
+    渡した表の結果で, テスト用の分割を推論し直せば今のやり方より良いかを判定
+    できるかを返す関数
+
+    Parameters
+    ----------
+    store: Store
+        登録の保存場所
+    bundle_id: str
+        推論パッケージの id
+    bundle: ml_inference.Bundle
+        推論パッケージ
+    origin: Any
+        推論の結果の bundle (元の実験をたどる場所)
+    target: str
+        比べる正解の列
+
+    Returns
+    ----------
+    judges: bool
+        学習のときの判定が無い実験で, 分割の行の今のやり方の値を作れれば
+        True (判定があれば, 分割で比べても結論を良い方へ変えないので False)
+    """
+    entry = store.find(bundle_id)
+    verdict = result_verdict({"bundle": origin, "bundle_id": bundle_id}, store)
+    if entry is None or verdict.get("level") in ("good", "unclear", "bad"):
+        return False
+    judges = split_compares(
+        entry, bundle, linked_rule(linked_problem(entry), bundle, target),
+        target
+    )
+
+    return judges
+
+
+def split_columns(
+    entry: dict[str, Any], bundle: ml_inference.Bundle, dataset: str,
+    result: dict[str, Any]
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """
+    テスト用の分割の結果の表に, 元のデータの ID と今のやり方の値を足す関数
+
+    Parameters
+    ----------
+    entry: dict[str, Any]
+        推論パッケージの登録
+    bundle: ml_inference.Bundle
+        推論した推論パッケージ
+    dataset: str
+        見つけた学習のデータセットの場所
+    result: dict[str, Any]
+        ML-Inference の infer の結果 (frame に列を足す)
+
+    Returns
+    ----------
+    ids: dict[str, Any]
+        戻した ID の列 (restore_ids)
+    split: dict[str, Any]
+        今のやり方の値を読む決まり (restore_current) と, state (データ
+        セットが学習のときのままか. splits.split_state)
+    """
+    target = str(bundle.dataset.info.get("target"))
+    # (何期先の答えは同じ行の正解と比べないので, 今のやり方の値も要らない)
+    rule = (
+        linked_rule(linked_problem(entry), bundle, target)
+        if not result.get("horizon") else None
+    )
+    ids = restore_ids(entry, dataset, result["frame"], rule, target)
+    split = restore_current(
+        entry, bundle.dataset.recipe, dataset, result["frame"], rule, target
+    )
+    split["state"] = split_state(Path(dataset), bundle.dataset.path)
+
+    return ids, split
 
 
 def with_trained(
@@ -1984,7 +2075,7 @@ def save_result(
     forecast: bool, options: Optional[dict[str, Any]],
     ranked: dict[str, Any], ranking: Optional[dict[str, Any]], ids: Any,
     warned: list[Any], extra: Optional[dict[str, Any]] = None,
-    unread: Optional[Unread] = None
+    unread: Optional[Unread] = None, split: Optional[dict[str, Any]] = None
 ) -> dict[str, Any]:
     """
     推論の結果に推論パッケージの値を添え, 結論を出し直して保存する関数
@@ -2019,6 +2110,9 @@ def save_result(
         結果に足して残す値 (段をつないだ結果の chain など)
     unread: Optional[Unread] = None
         正解の列を予測と比べられない理由 (class_words.answered の値)
+    split: Optional[dict[str, Any]] = None
+        テスト用の分割の結果の, 今のやり方の値を読む決まりと, データセットが
+        学習のときのままか (split_columns)
 
     Returns
     ----------
@@ -2052,10 +2146,31 @@ def save_result(
             "others": [str(name) for name in targets if str(name) != target],
         }
     result["frame"], rule = with_actual(result["frame"], target, rule)
+    # 今のやり方の値を後から入れた行にも, 学習に使った行の目印を付ける.
+    # テスト用の分割は, 学習の後に書き出し直していれば, 学習に使った行が
+    # 混ざっているかもしれない
+    doubt = mark_trained_rows(
+        get_store(request), bundle_id, bundle,
+        {"bundle": result.get("bundle")}, result["frame"]
+    ) if split is None else (
+        DOUBT_SPLIT if split["state"] == SPLIT_CHANGED else None
+    )
+    # 同じ行の正解と比べるか (何期先の答えは, 同じ行の正解と比べても意味が
+    # 無いので数えない. 前の段が何期先を当てる段のつなぎも同じ)
+    compared = not (
+        forecast or result.get("horizon") or chain_ahead(extra or {})
+    )
     # 比べる相手は学習・評価の判定と同じ相手 (数え直しでも使うので残す)
     rivals = rival_spec(
         get_store(request), bundle_id, bundle,
-        {"bundle": result.get("bundle")}, target
+        {"bundle": result.get("bundle")}, target,
+        frame=result["frame"] if compared else None, split=split
+    )
+    # 渡した表の結果で, テスト用の分割なら今のやり方と比べられるか
+    compares = compared and split is None and "chain" not in extra and (
+        split_judges(
+            get_store(request), bundle_id, bundle, result.get("bundle"), target
+        )
     )
     # 雑音だけの推論パッケージの入力の文 (「件数 n, 種 s」) は ML-Inference のまま
     result.update(
@@ -2069,21 +2184,23 @@ def save_result(
             .notna().any()
         ),
         options=options,
-        # (何期先の答えは, 同じ行の正解と比べても意味が無いので数えない.
-        # 前の段が何期先を当てる段のつなぎも同じ)
         check=(
-            None if forecast or result.get("horizon")
-            or chain_ahead(extra or {})
-            else result_check(
+            result_check(
                 result["frame"], str(bundle.dataset.info.get("target")),
                 bundle.task, result.get("decision"), rivals,
-            )
+            ) if compared else None
         ),
         rivals=rivals,
         check_target=str(bundle.dataset.info.get("target")),
-        # 学習に使った件を見分けられたか (予測の表に learned の列がある.
-        # 画面が「学習に使っていない n 件で測った」と言えるかを決める)
-        learned_checked="learned" in result["frame"].columns,
+        # 学習に使った件を見分けられたか (予測の表に learned の列があり, 今の
+        # やり方の列を除いても見分けられる. 画面が「学習に使っていない n 件で
+        # 測った」と言えるかを決める)
+        learned_checked="learned" in result["frame"].columns and (
+            doubt is None
+        ),
+        learned_doubt=doubt, split_compares=compares,
+        # テスト用の分割のデータセットが学習のときのままか
+        split_state=None if split is None else split["state"],
         # 学習に使った件で, 正解と比べなかった行の数
         learned_rows=learned_count(
             result["frame"], str(bundle.dataset.info.get("target")),
@@ -3878,7 +3995,8 @@ def result_view(
         "problem_info": meta.get("problem_info"),
         "brief": result_brief(
             place, meta, aligned_brief(
-                safe_brief(meta), verdict, with_bundle_decision(meta, store)
+                safe_brief(meta), verdict,
+                with_split_state(with_bundle_decision(meta, store), store)
             )
         ),
         "conclusion_scope": meta.get("conclusion_scope"),
@@ -4102,8 +4220,9 @@ def list_results(
             "brief": result_brief(
                 store.results_dir / result_id, meta,
                 aligned_brief(
-                    safe_brief(meta), verdict,
-                    with_bundle_decision(meta, store, decisions),
+                    safe_brief(meta), verdict, with_split_state(
+                        with_bundle_decision(meta, store, decisions), store
+                    ),
                 ),
             ),
             "decision_counts": decision_counts(meta),

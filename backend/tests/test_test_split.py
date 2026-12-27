@@ -794,7 +794,7 @@ def test_restore_ids_failures(tmp_path: Path) -> None:
 
     # 想定外の失敗は例外にせず理由だけ
     with mock.patch(
-        "ml_provide.member_ids.read_ids", side_effect=RuntimeError("x")
+        "ml_provide.member_ids.read_rows", side_effect=RuntimeError("x")
     ):
         failed = restore_ids(entry, str(dataset), frame.copy())
     assert failed["columns"] == [] and "想定していない" in failed["note"]

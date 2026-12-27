@@ -4,19 +4,33 @@
 
 推論パッケージから実験 (run.json を持つディレクトリ), 実験の config.yaml の
 data.dataset, その dataset.yaml の splits.test の順にたどる. 画面からは
-場所を受け取らず, 推論でも同じ道で見つけ直す
+場所を受け取らず, 推論でも同じ道で見つけ直す. 学習の後にデータセットを書き出し
+直していると, テスト用の分割に学習に使った行が混ざるので, 学習のときのままかも
+確かめる
 """
 
+import logging
 from pathlib import Path
 from typing import Any, Optional, Union
 
+import numpy as np
 import yaml
+from ml_inference.learned import LEARNED_FILE, read_learned_columns
 
 from ml_provide.cache import read_bundle
 from ml_provide.sentences import inner
 
-# 推論するデータに選べる分割の名前 (学習に使わなかった分割)
+LOGGER = logging.getLogger(__name__)
+
+# 推論するデータに選べる分割の名前
 TEST_SPLIT = "test"
+
+# データセットが学習のときのままか. 順に, 学習のときのまま (テスト用の分割は
+# 学習に使っていない行だけ), 学習の後に書き出し直した (学習に使った行が混ざって
+# いるかもしれない), 学習に使った行の記録が無くて確かめられない
+SPLIT_SAME = "same"
+SPLIT_CHANGED = "changed"
+SPLIT_UNKNOWN = "unknown"
 
 # 推論パッケージから実験までのディレクトリの数 (パッケージ自身, 親, その親. 学習の
 # スクリプトは実験の中の inference に推論パッケージを作る)
@@ -218,6 +232,62 @@ def split_bundle(path: Path) -> Optional[str]:
     return None
 
 
+def split_state(dataset: Path, copied: Path) -> str:
+    """
+    データセットが, 推論パッケージを作った学習のときのままかを返す関数
+
+    同じ場所へ書き出し直すと, 学習に使った行がテスト用の分割に移ることがある.
+    書き出した時刻と, 学習用と検証用に入った行の記録 (LEARNED_FILE) を,
+    推論パッケージの中の写しと比べる
+
+    Parameters
+    ----------
+    dataset: Path
+        学習のデータセットのディレクトリ
+    copied: Path
+        推論パッケージの中の, データセットの説明と行の記録の写し
+
+    Returns
+    ----------
+    state: str
+        SPLIT_SAME, SPLIT_CHANGED, SPLIT_UNKNOWN のどれか. 書き出し直していても,
+        学習用と検証用の行が同じなら SPLIT_SAME (値の種類が少なくて記録で行を
+        見分けられない表は, 行が替わっても記録が同じになりうるので
+        SPLIT_CHANGED). どちらかに記録が無いか, 読めなければ SPLIT_UNKNOWN
+    """
+    files = [place / LEARNED_FILE for place in (dataset, copied)]
+    if not all(file.is_file() for file in files):
+        return SPLIT_UNKNOWN
+    # (ML-EDA は, 中身が全て同じ書き出し直しでは時刻を前のままにする)
+    times = [
+        info.get("created_at") if isinstance(info, dict) else None
+        for info in (
+            read_yaml(place / "dataset.yaml") for place in (dataset, copied)
+        )
+    ]
+    if times[0] is not None and times[0] == times[1]:
+        return SPLIT_SAME
+    try:
+        with (
+            np.load(files[0], allow_pickle=False) as now,
+            np.load(files[1], allow_pickle=False) as before
+        ):
+            same = set(now.files) == set(before.files) and all(
+                np.array_equal(now[name], before[name])
+                for name in before.files
+            )
+        telling = read_learned_columns(copied) is not None
+    except Exception as error:
+        # 型だけをログに (中身はユーザーのデータの値を含みうる)
+        LOGGER.info(
+            "学習に使った行の記録を読めません: %s", type(error).__name__
+        )
+        return SPLIT_UNKNOWN
+    state = SPLIT_SAME if same and telling else SPLIT_CHANGED
+
+    return state
+
+
 def search_test_split(entry: dict[str, Any]) -> dict[str, Any]:
     """
     推論パッケージの元のデータセットのテスト用の分割を見つける関数
@@ -231,13 +301,13 @@ def search_test_split(entry: dict[str, Any]) -> dict[str, Any]:
     ----------
     found: dict[str, Any]
         split (分割の名前. 見つからなければ None), dataset (データセット
-        のたどった後の場所), rows (分割の行の数), experiment (実験の
-        場所), reason (見つからない理由. 見つかれば None)
+        のたどった後の場所), rows (分割の行の数), state (split_state),
+        experiment (実験の場所), reason (見つからない理由. 見つかれば None)
     """
     # 推論パッケージ, 実験, プロジェクトの順
     found: dict[str, Any] = {
-        "split": None, "dataset": None, "rows": None, "experiment": None,
-        "reason": None,
+        "split": None, "dataset": None, "rows": None, "state": None,
+        "experiment": None, "reason": None,
     }
     reason = split_bundle(Path(str(entry["path"])))
     if reason:
@@ -300,7 +370,8 @@ def search_test_split(entry: dict[str, Any]) -> dict[str, Any]:
     rows = test.get("rows")
     counted = isinstance(rows, int) and not isinstance(rows, bool)
     found.update(split=TEST_SPLIT, dataset=str(root),
-                 rows=rows if counted else None)
+                 rows=rows if counted else None,
+                 state=split_state(root, Path(str(entry["path"])) / "dataset"))
 
     return found
 
@@ -418,7 +489,7 @@ def find_test_split(entry: dict[str, Any]) -> dict[str, Any]:
         found = search_test_split(entry)
     except (OSError, RuntimeError, ValueError) as error:
         found = {
-            "split": None, "dataset": None, "rows": None,
+            "split": None, "dataset": None, "rows": None, "state": None,
             "experiment": None,
             "reason": f"学習のデータセットの場所をたどれません ({inner(error)})。",
         }

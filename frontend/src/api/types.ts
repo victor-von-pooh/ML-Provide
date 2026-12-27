@@ -1841,6 +1841,11 @@ export interface TestSplit {
   dataset: string | null
   /** 分割の行の数 */
   rows: number | null
+  /**
+   * データセットが学習のときのままか. changed は学習の後に書き出し直していて, 学習に使った行が
+   * 混ざっているかもしれない. unknown は推論パッケージに行の記録が無く, 確かめられない
+   */
+  state: 'same' | 'changed' | 'unknown' | null
   /** 実験の場所 */
   experiment: string | null
   /** 選べない理由 */

@@ -50,4 +50,4 @@ def legacy_rivals(monkeypatch: pytest.MonkeyPatch) -> None:
     """
     import ml_provide.api
 
-    monkeypatch.setattr(ml_provide.api, "rival_spec", lambda *_: None)
+    monkeypatch.setattr(ml_provide.api, "rival_spec", lambda *_, **__: None)

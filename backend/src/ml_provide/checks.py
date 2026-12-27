@@ -1,4 +1,5 @@
 import math
+from dataclasses import asdict
 from typing import Any, Optional
 
 import numpy as np
@@ -9,7 +10,10 @@ from ml_quest.verdict import judge_decision_row
 from ml_provide.class_words import label_text
 from ml_provide.metric_table import AMOUNT_METRIC, CLASS_METRIC, NAMED_AMOUNTS
 from ml_provide.rivals import (
+    ABSENT_LOSS,
+    ABSENT_ROWS,
     DEFAULT_CURRENT,
+    absence,
     amount_entries,
     chosen_amount,
     chosen_class,
@@ -24,6 +28,10 @@ UNDECIDED = "保留"
 # は置いた量の損)
 CLASSIFICATION = "classification"
 AMOUNTS = ("regression", "forecasting")
+
+# 正解と比べた件がこれより少ない結果は, 良いとも悪いとも言い切らない (大きく
+# 勝つモデルでも, 数件では偶然に負けるため)
+FEW_ROWS = 5
 
 # 正解の列と行動を比べる意思決定の型 (陽性のクラスに行動するかを決める型)
 ACTING_TYPES = ("select", "triage")
@@ -60,7 +68,8 @@ def learned_rows(frame: pd.DataFrame) -> pd.Series:
     """
     if "learned" not in frame.columns:
         return pd.Series(False, index=frame.index)
-    learned = frame["learned"].fillna("").astype(str) != ""
+    names = frame["learned"]
+    learned = names.notna() & (names.astype(str) != "")
 
     return learned
 
@@ -175,6 +184,149 @@ def action_check(
     return counts
 
 
+def current_notes(
+    spec: dict[str, Any], names: list[str]
+) -> dict[str, Any]:
+    """
+    今のやり方と比べたか, 比べていなければその訳を返す関数
+
+    Parameters
+    ----------
+    spec: dict[str, Any]
+        比べる相手 (rivals.rival_spec の中身)
+    names: list[str]
+        比べた相手の名前
+
+    Returns
+    ----------
+    notes: dict[str, Any]
+        current_name (比べた今のやり方の名前. 比べていなければ None),
+        absent (今のやり方をデータの上の決まりで答えているのに比べていない
+        ときの, その相手の name, 理由 reason, 比べるためにすること next.
+        他は None), named (データの上の決まりで答えていない, 比べていない
+        相手の名前. 他は None),
+        question (今のやり方を書く問いの題), same_rivals (学習・評価の
+        判定と同じ相手と比べたか. 学習のときだけか, ここでだけ今のやり方と
+        比べたか, 元の実験の表が無ければ False)
+    """
+    name = str(spec.get("current_name") or DEFAULT_CURRENT)
+    compared = name in names
+    absent = None if compared else spec.get("absent") or (
+        absence(ABSENT_ROWS, spec["current"])
+        if spec.get("current") is not None else None
+    )
+    trained = spec.get("trained_current")
+    notes = {
+        "current_name": name if compared else None,
+        "absent": None if absent is None else {"name": name, **absent},
+        "named": (
+            None if compared or absent is not None else spec.get("named")
+        ),
+        "question": spec.get("question"),
+        "same_rivals": trained is not None and trained == compared,
+    }
+
+    return notes
+
+
+def current_row(
+    rows: list[Any], spec: dict[str, Any], chosen: Any
+) -> dict[str, Any]:
+    """
+    今のやり方が最も手強い相手でないときに, 今のやり方と比べた数を返す関数
+
+    最も手強い相手の数だけでは, 今のやり方から乗り換えるとどれだけ良く
+    なるかが分からないため
+
+    Parameters
+    ----------
+    rows: list[Any]
+        比べた相手ごとの行 (value, trivial_name, trivial_value, rows を
+        持つ辞書)
+    spec: dict[str, Any]
+        比べる相手 (rivals.rival_spec の中身)
+    chosen: Any
+        最も手強い相手の名前
+
+    Returns
+    ----------
+    found: dict[str, Any]
+        current_row (同じ行で数えたモデルの値 value, 今のやり方の値
+        current, 行の数 rows) だけを持つ辞書. 今のやり方と比べていないか,
+        今のやり方が最も手強い相手なら空
+    """
+    name = str(spec.get("current_name") or DEFAULT_CURRENT)
+    row = next((
+        item for item in rows if item["trivial_name"] == name
+    ), None)
+    if row is None or name == chosen:
+        return {}
+    found = {"current_row": {
+        "value": row["value"], "current": row["trivial_value"],
+        "rows": row["rows"],
+    }}
+
+    return found
+
+
+def absent_current(
+    check: dict[str, Any], rivals: dict[str, Any]
+) -> Optional[dict[str, Any]]:
+    """
+    正解か実際の値と比べた確認で, 今のやり方と比べていない訳を返す関数
+
+    Parameters
+    ----------
+    check: dict[str, Any]
+        保存した確認
+    rivals: dict[str, Any]
+        比べる相手 (rivals.rival_spec の中身)
+
+    Returns
+    ----------
+    absent: Optional[dict[str, Any]]
+        相手の name, 理由 reason, 比べるためにすること next (比べたか, 今の
+        やり方をデータの上の決まりで答えていなければ None). 比べたかを残す
+        前の結果は, 比べた相手の名前から求める
+    """
+    if "current_name" in check:
+        found: Optional[dict[str, Any]] = check.get("absent")
+        return found
+    names = check.get("rival_names")
+    if not isinstance(names, list):
+        # (損を数えた答え合わせは, いつも同じ行動をする場合とだけ比べる)
+        rivals = without_current(rivals, ABSENT_LOSS)
+    absent: Optional[dict[str, Any]] = current_notes(
+        rivals, [str(name) for name in names or []]
+    )["absent"]
+
+    return absent
+
+
+def without_current(rivals: Any, reason: str) -> dict[str, Any]:
+    """
+    今のやり方と比べない確認のために, 今のやり方の決まりを比べない理由に
+    替えた相手を返す関数
+
+    Parameters
+    ----------
+    rivals: Any
+        比べる相手 (rivals.rival_spec の中身)
+    reason: str
+        比べない理由
+
+    Returns
+    ----------
+    spec: dict[str, Any]
+        current を外し, 決まりがあったときは absent を理由にした相手
+    """
+    spec = dict(rivals) if isinstance(rivals, dict) else {}
+    if spec.get("current") is not None:
+        spec.update(current=None, absent=absence(reason))
+
+    return spec
+
+
 def class_check(
     truth: pd.Series, guess: pd.Series, target: str, rivals: Any,
     current: Optional[pd.Series] = None
@@ -218,7 +370,6 @@ def class_check(
     chosen = chosen_class(entries)
     if chosen is None:
         return None
-    current_name = spec.get("current_name")
     label = next((
         label_text(item.get("answer"))
         for item in spec.get("answers") or []
@@ -236,10 +387,10 @@ def class_check(
         "diff_sd": chosen.diff_sd,
         "rivals": len(entries),
         "rival_names": [entry.trivial_name for entry in entries],
-        "named": None if spec.get("current") is not None or any(
-            entry.trivial_name == current_name for entry in entries
-        ) else spec.get("named"),
-        "question": spec.get("question"),
+        **current_notes(spec, [entry.trivial_name for entry in entries]),
+        **current_row(
+            [asdict(entry) for entry in entries], spec, chosen.trivial_name
+        ),
     }
     # 元の実験が別の指標で比べたなら, 同じ相手と言わないために残す
     if spec.get("chosen_metric"):
@@ -288,7 +439,6 @@ def amount_check(
     chosen = chosen_amount(entries)
     if chosen is None:
         return None
-    current_name = spec.get("current_name")
     # 元の実験が平均位置誤差で比べたなら, 同じ値をその名前で出す
     named = spec.get("metric")
     check = {
@@ -303,10 +453,10 @@ def amount_check(
         "diff_sd": chosen.diff_sd,
         "rivals": len(entries),
         "rival_names": [entry.trivial_name for entry in entries],
-        "named": None if spec.get("current") is not None or any(
-            entry.trivial_name == current_name for entry in entries
-        ) else spec.get("named"),
-        "question": spec.get("question"),
+        **current_notes(spec, [entry.trivial_name for entry in entries]),
+        **current_row(
+            [asdict(entry) for entry in entries], spec, chosen.trivial_name
+        ),
     }
 
     return check
@@ -534,10 +684,10 @@ def result_check(
     ----------
     check: Optional[dict[str, Any]]
         counted_check の中身. 評価の表に渡した表で数え直せない相手が
-        あれば, その名前の並び uncounted も持つ (結論は学習のときの判定に
-        し, この確認は参考の数にするため). 元の単位に戻せずに外した相手が
-        あれば, その名前の並び unrestored も持つ (外したことを知らせ, 残った
-        相手に負けたら結論を下げるため)
+        あれば, その名前の並び uncounted も, 元の単位に戻せずに外した相手が
+        あれば, その名前の並び unrestored も持つ (比べていないことを知らせる
+        ため. 残った相手に負けたら結論を下げ, 負けていなければ学習のときの
+        判定を結論にする)
     """
     check = counted_check(
         frame, target, task, decision, rivals, current, build_current
@@ -644,15 +794,13 @@ def counted_check(
     if costs is not None and isinstance(rivals, dict):
         found_loss = quantity_check(rows, target, costs, rivals, current)
         if found_loss is not None:
-            spec_named = rivals.get("named")
-            current_name = rivals.get("current_name")
-            found_loss.update({
-                "named": None if rivals.get("current") is not None or any(
-                    name == current_name
-                    for name in found_loss["rival_names"]
-                ) else spec_named,
-                "question": rivals.get("question"),
-            })
+            found_loss.update(
+                current_notes(rivals, found_loss["rival_names"]),
+                **current_row(
+                    found_loss["loss_rows"], rivals,
+                    found_loss["baseline_name"]
+                )
+            )
             return found_loss
     truth_numbers = pd.to_numeric(rows[target], errors="coerce")
     guess_numbers = pd.to_numeric(rows["prediction"], errors="coerce")

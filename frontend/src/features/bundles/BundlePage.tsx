@@ -938,8 +938,9 @@ function PredictCard({
   // 状態もファイルにし, 候補が戻っても自動で分割へ戻らないように)
   if (picked === 'split' && !split) setMode('file')
   // 選ぶ前の既定は, テスト用の分割を見つければそれ, 無ければファイル. 学習に使わなかった
-  // 行で確認できるよう, 何回目に開いても同じ既定にする (選び直せる)
-  const chosen = picked ?? (split ? 'split' : 'file')
+  // 行で確認できるよう, 何回目に開いても同じ既定にする (選び直せる). 学習の後に書き出し
+  // 直した分割は, 学習に使った行が混ざっているかもしれないので既定にしない
+  const chosen = picked ?? (split && split.state !== 'changed' ? 'split' : 'file')
   const mode = chosen === 'split' && !split ? 'file' : chosen
   const useSplit = mode === 'split' && splitName !== null
   // 読み方の欄を出すのは, ファイルを推論するときだけ
@@ -1492,8 +1493,15 @@ function PredictCard({
               >
                 {short(split.dataset)}
               </p>
+              {split.state === 'changed' && (
+                <p className="mt-1 text-xs">
+                  学習の後にデータセットが書き出し直されている。学習に使った行が混ざっているかもしれないので、この分割で良い結果が出ても結論は変えない。
+                  確かめるには、今のデータセットで学習し直す。
+                </p>
+              )}
               <p className="mt-1 text-xs text-ink-3">
-                学習に使わなかった行を、前処理を済ませた列のまま推論する。目的変数の列があるので、結果からバックテストと予測誤差の測り直しもできる
+                {split.state === 'same' ? '学習に使わなかった行' : 'テスト用に分けた行'}
+                を、前処理を済ませた列のまま推論する。目的変数の列があるので、結果からバックテストと予測誤差の測り直しもできる
                 (前処理の前の列が無いので、何期も先の予測はせず、列の重要度と行ごとの理由も求めない)。
               </p>
             </section>

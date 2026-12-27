@@ -212,33 +212,41 @@ def uncounted_meta(own: tuple[float, float]) -> dict[str, Any]:
     return meta
 
 
-def test_uncounted_check_does_not_lower() -> None:
+@pytest.mark.parametrize("learned", ["good", "unclear", "unknown"])
+def test_uncounted_check_lowers(learned: str) -> None:
     """
-    数え直せない相手があれば, 渡した表で数え直せた相手に明らかに負けても
-    結論を下げず, 学習のときの判定のままにすることを確かめる関数
-    (最も手強い相手と比べていない判定で, 結論を決めないため)
+    数え直せない相手が残っていても, 渡した表で数え直せた相手に明らかに
+    負ければ結論を下げ, 負けていなければ学習のときの判定のままにすることを
+    確かめる関数 (1 つの相手に負けたことは, 他の相手によらないため)
+
+    Parameters
+    ----------
+    learned: str
+        学習のときの判定
 
     Returns
     ----------
     None
     """
-    meta = uncounted_meta((0.1, 0.5))
-    brief = brief_of(meta)
-    assert brief is not None and brief["check_level"] == "bad"
-    good = {
-        "level": "good", "title": "比べる相手を上回りました",
+    verdict = {
+        "level": learned, "title": "学習のときの見出し",
         "text": "テスト用の数の文。", "split": "test", "rows": 45,
         "measure": "metric",
     }
-    found = aligned_brief(brief, good, meta)
-    assert found is not None and found["level"] == "good"
-    assert REFERENCE_POINT in found["points"]
-    assert "常に「no」を返すモデルを上回りません。" not in found["points"]
-    # 数え直せない相手が無ければ, 今までどおり渡した表の赤で下げる
-    plain = uncounted_meta((0.1, 0.5))
-    del plain["check"]["uncounted"]
-    found = aligned_brief(brief_of(plain), good, plain)
+    meta = uncounted_meta((0.1, 0.5))
+    brief = brief_of(meta)
+    assert brief is not None and brief["check_level"] == "bad"
+    found = aligned_brief(brief, verdict, meta)
     assert found is not None and found["level"] == "bad"
+    assert found["reason"].startswith("当てにならない。")
+    assert "常に「no」を返すモデルを上回りません。" in found["points"]
+    assert UNCOUNTED_POINT in found["points"]
+    assert REFERENCE_POINT not in found["points"]
+
+    for own in ((0.9, 0.5), (0.5, 0.5)):
+        meta = uncounted_meta(own)
+        found = aligned_brief(brief_of(meta), verdict, meta)
+        assert found is not None and found["level"] == learned
 
 
 def test_uncounted_without_experiment() -> None:
@@ -349,18 +357,24 @@ def test_unrestored_check_lowers(
         assert REFERENCE_POINT not in found["points"]
 
 
-@pytest.mark.parametrize(
-    ("learned", "level"), [("good", "good"), ("unknown", "unknown")]
-)
-def test_uncounted_and_unrestored(learned: str, level: str) -> None:
+@pytest.mark.parametrize(("learned", "value", "level"), [
+    ("good", 20.0, "bad"), ("unknown", 20.0, "bad"),
+    ("good", 5.0, "good"), ("unknown", 5.0, "unknown"),
+])
+def test_uncounted_and_unrestored(
+    learned: str, value: float, level: str
+) -> None:
     """
-    数え直せない相手と, 元の単位に戻せずに外した相手の両方があれば, 負けても
-    数え直せない相手の決まりのとおり結論を下げないことを確かめる関数
+    数え直せない相手と, 元の単位に戻せずに外した相手の両方があっても, 残った
+    相手に負ければ結論を下げ, 負けていなければ, 学習のときの判定が無い結果を
+    灰にすることを確かめる関数
 
     Parameters
     ----------
     learned: str
         学習のときの判定
+    value: float
+        渡した表のモデルの MAE
     level: str
         結論の色
 
@@ -368,7 +382,7 @@ def test_uncounted_and_unrestored(learned: str, level: str) -> None:
     ----------
     None
     """
-    meta = unrestored_meta(20.0, uncounted=[HEAD])
+    meta = unrestored_meta(value, uncounted=[HEAD])
     verdict = {
         "level": learned, "title": "学習のときの見出し",
         "text": "テスト用の数の文。", "split": "test", "rows": 60,

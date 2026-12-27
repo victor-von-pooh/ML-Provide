@@ -58,6 +58,7 @@ const found: TestSplit = {
   split: 'test',
   dataset: '/project/data/dataset',
   rows: 30,
+  state: 'same',
   experiment: '/project/outputs/churn/2026-11-28/10-00-00',
   reason: null,
 }
@@ -112,6 +113,8 @@ describe('元のデータセットのテスト用の分割', () => {
     const section = screen.getByRole('region', { name: 'テスト用の分割' })
     expect(section).toHaveTextContent('(30 行)')
     expect(section).toHaveTextContent('/project/data/dataset')
+    expect(section).toHaveTextContent('学習に使わなかった行を')
+    expect(section).not.toHaveTextContent('書き出し直されている')
     expect(screen.queryByLabelText(/推論するデータ \(/)).toBeNull()
 
     fireEvent.click(screen.getByRole('button', { name: '推論する' }))
@@ -145,6 +148,28 @@ describe('元のデータセットのテスト用の分割', () => {
     expect(screen.queryByLabelText(/推論するデータ \(/)).toBeNull()
   })
 
+  it('学習の後に書き出し直した分割は既定にせず、選ぶと学習に使った行が混ざりうることを伝える', async () => {
+    shownSplit = { ...found, state: 'changed' }
+    show()
+    const choice = await screen.findByRole('radio', { name: '元のデータセットのテスト用の分割' })
+    expect(choice).not.toBeChecked()
+    expect(screen.getByLabelText(/推論するデータ \(/)).toBeInTheDocument()
+    fireEvent.click(choice)
+    const section = screen.getByRole('region', { name: 'テスト用の分割' })
+    expect(section).toHaveTextContent('学習の後にデータセットが書き出し直されている。')
+    expect(section).toHaveTextContent('今のデータセットで学習し直す。')
+    expect(section).not.toHaveTextContent('学習に使わなかった行')
+  })
+
+  it('学習に使った行の記録が無ければ、学習に使わなかった行とは言わない', async () => {
+    shownSplit = { ...found, state: 'unknown' }
+    show()
+    const section = await screen.findByRole('region', { name: 'テスト用の分割' })
+    expect(section).toHaveTextContent('テスト用に分けた行を')
+    expect(section).not.toHaveTextContent('学習に使わなかった行')
+    expect(section).not.toHaveTextContent('書き出し直されている')
+  })
+
   it('分割を見つける前にファイルを書き始めたら、見つけた後もファイルのまま', async () => {
     let answer: (split: TestSplit) => void = () => {}
     waitingSplit = new Promise<TestSplit>((resolve) => {
@@ -165,6 +190,7 @@ describe('元のデータセットのテスト用の分割', () => {
       split: null,
       dataset: null,
       rows: null,
+      state: null,
       reason: '学習のデータセットにテスト用の分割がありません',
     }
     show()

@@ -62,6 +62,7 @@ const split: TestSplit = {
   dataset: '/project/data/dataset',
   rows: 30,
   experiment: '/project/outputs/rain/2026-12-08/10-00-00',
+  state: 'same',
   reason: null,
 }
 
