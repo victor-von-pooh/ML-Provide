@@ -2379,6 +2379,10 @@ export interface AnswerRun {
   modified: string
   /** 学習が終わったか (途中で止めた実験を含む) */
   finished: boolean
+  /** 実験の後で, 問題の式か数が変わったか */
+  changed: boolean
+  /** 問題と違う数で解いた (数を変えて試した) 実験か */
+  variant: boolean
   /** 答えをそのまま使えない理由 (使えるなら null) */
   unusable: string | null
   tables: AnswerTable[]

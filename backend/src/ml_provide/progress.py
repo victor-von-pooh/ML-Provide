@@ -735,7 +735,12 @@ def answer_progress(
             "ください)。", "train"
         )
         return progress
-    unusable = runs[0]["unusable"]
+    # 数を変えて試した実験は今の問題の答えでないので, 問題の数の実験を先に見る
+    run = next((item for item in runs if not item["variant"]), runs[0])
+    unusable = run["unusable"]
+    if run["changed"]:
+        progress = progress_state("stale", unusable, "train")
+        return progress
     if unusable is not None:
         progress = progress_state("partial", unusable)
         return progress

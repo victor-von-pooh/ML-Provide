@@ -4,10 +4,14 @@ from typing import Any, Optional
 
 import ml_quest
 import pytest
+import yaml
 from fastapi.testclient import TestClient
+from ml_quest.compose import compose_config
+from ml_quest.compose_role import read_composed
+from ml_quest.problem import set_value
 from test_progress import client, save  # noqa: F401
 
-from ml_provide.answers import RUNNING, STOPPED, UNFINISHED
+from ml_provide.answers import CHANGED, RUNNING, STOPPED, UNFINISHED
 
 # 求めた値が答えの課題の理由の文 (ML-Quest の stage_needs)
 REASON = "求めた値そのものが答えです。"
@@ -210,3 +214,143 @@ def test_chained_problem_keeps_bundles(
     monkeypatch.setattr("ml_quest.is_chained", lambda *args: True)
 
     assert ask(client, "answers") == {"solved": False, "runs": []}
+
+
+def write_config(run: Path, problem: dict[str, Any]) -> None:
+    """
+    実験に, 問題と書き出したままの設定を残す関数
+
+    Parameters
+    ----------
+    run: Path
+        実験のディレクトリ
+    problem: dict[str, Any]
+        問題の設定
+
+    Returns
+    ----------
+    None
+    """
+    ml_quest.save_problem(problem, run / "saved")
+    (run / "saved" / "problem.yaml").rename(run / "problem.yaml")
+    config = compose_config(read_composed(problem))
+    (run / "config.yaml").write_text(
+        yaml.safe_dump({"compose": config}, allow_unicode=True),
+        encoding="utf-8")
+
+
+def formula_problem(terms: str, what: str = "量") -> dict[str, Any]:
+    """
+    式で組み立てる問題を作る関数
+
+    Parameters
+    ----------
+    terms: str
+        「小さくするものと、守る条件」の答え
+    what: str = "量"
+        説明の答え
+
+    Returns
+    ----------
+    problem: dict[str, Any]
+        問題の設定
+    """
+    problem = ml_quest.new_problem("配置")
+    for key, value in (
+        ("ml.use", True), ("ml.parts.0.keeps", ["solution"]),
+        ("ml.parts.0.what", what), ("ml.parts.0.role", "compose"),
+        ("ml.parts.0.compose.names", "x: 求める 3, 0..1"),
+        ("ml.parts.0.compose.terms", terms)
+    ):
+        set_value(problem, key, value)
+
+    return problem
+
+
+TERMS = "費用: sum(x)\n量: sum(x) <= 2"
+
+
+@pytest.mark.parametrize(("terms", "what", "keep", "changed"), [
+    ("費用: sum(x)\n量: sum(x) <= 3", "量", True, True),
+    (TERMS + "\n下: x >= 0.1", "量", True, True),
+    ("金: sum(x)\n量の上限: sum(x) <= 2", "説明を直した", True, False),
+    ("費用: sum(x)\n量: sum(x) <= 3", "量", False, False)
+])
+def test_answers_tell_changed_problem(
+    client: TestClient, tmp_path: Path,  # noqa: F811
+    terms: str, what: str, keep: bool, changed: bool
+) -> None:
+    """
+    実験の後で式か数を変えたときだけ古いと伝え, 設定の残っていない実験では何
+    も言わないことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        ユーザー
+    tmp_path: Path
+        一時ディレクトリ
+    terms: str
+        変えた後の式
+    what: str
+        変えた後の説明
+    keep: bool
+        実験に設定が残っているか
+    changed: bool
+        古いと伝えるか
+
+    Returns
+    ----------
+    None
+    """
+    project = tmp_path / "project"
+    run = add_run(project, "10-00-00", "2026-01-01T10:00:00+09:00")
+    before = formula_problem(TERMS)
+    if keep:
+        write_config(run, before)
+    save(tmp_path, PROBLEM_ID, formula_problem(terms, what), project)
+
+    found = ask(client, "progress")
+    assert (found["state"], found["back"], found["summary"]) == (
+        ("stale", "train", CHANGED) if changed else ("done", None, REASON)
+    )
+    assert ask(client, "answers")["runs"][0]["changed"] is changed
+
+
+def test_answers_tell_changed_numbers(
+    client: TestClient, tmp_path: Path  # noqa: F811
+) -> None:
+    """
+    数を変えて試した実験は何を変えたかを伝え, 進みは問題の数の実験で決めるこ
+    とを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        ユーザー
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    project = tmp_path / "project"
+    save(tmp_path, PROBLEM_ID, ml_quest.new_problem("配置"), project)
+    add_run(project, "10-00-00", "2026-01-01T10:00:00+09:00")
+    tried = add_run(project, "11-00-00", "2026-01-01T11:00:00+09:00")
+    (tried / "diff.yaml").write_text(yaml.safe_dump({
+        "trainer.epochs": {"default": 300, "experiment": 60},
+        "compose.constants.単価": {"default": [2, 3, 5, 4],
+                                  "experiment": [2, 3, 5, 8]},
+        "compose.terms.需要.formula": {"default": "sum(x) / 150 == 1",
+                                     "experiment": "sum(x) / 180 == 1"},
+        "compose.measures.費用.known": {"default": 13, "experiment": None}
+    }, allow_unicode=True), encoding="utf-8")
+
+    found = ask(client, "answers")["runs"][0]
+    assert (found["variant"], found["unusable"]) == (True, (
+        "問題と違う数で解いた答えです (単価 の 4 番目: 4 → 8、"
+        "需要 の式の数: 150 → 180)。"
+    ))
+    assert ask(client, "progress")["state"] == "done"

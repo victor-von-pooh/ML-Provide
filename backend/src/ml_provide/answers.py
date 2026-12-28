@@ -11,6 +11,7 @@ import io
 import json
 import logging
 import os
+import re
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Optional
@@ -20,6 +21,8 @@ import ml_quest
 import yaml
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import Response
+from ml_quest.compose import compose_config
+from ml_quest.compose_role import read_composed
 from ml_quest.verdict_files import EVALUATIONS_DIR, read_unmet
 
 from ml_provide.experiments import RUN_DEPTH, known_projects, row_time
@@ -51,6 +54,35 @@ MAX_RUNS = 100
 RUNNING = "学習がまだ終わっていません。"
 UNFINISHED = "学習が最後まで終わっていないので、答えがそろっていません。"
 STOPPED = "学習を途中で止めた実験です。"
+CHANGED = "この答えを出した後に、問題の式か数が変わっています。"
+
+# 実験が残す設定と問題の設定のファイル, 答えが変わる設定の節
+CONFIG_FILE = "config.yaml"
+PROBLEM_FILE = "problem.yaml"
+ANSWER_PARTS = ("places", "constants", "unknowns", "values", "loops", "terms")
+
+# 数を変えて学習した実験が, 問題から書き出した設定との差を残すファイル
+DIFF_FILE = "diff.yaml"
+
+# diff.yaml の, 答えが変わる数の入る項目と, 名前の後に添える語
+NUMBER_KEYS = (
+    (r"compose\.constants\.(.+)", ""),
+    (r"compose\.values\.(.+)", " の式"),
+    (r"compose\.places\.(.+?)\.low", " の下限"),
+    (r"compose\.places\.(.+?)\.high", " の上限"),
+    (r"compose\.places\.(.+)", ""),
+    (r"compose\.loops\.(.+)\.(?:start|next)", " の式"),
+    (r"compose\.(?:terms|uses)\.(.+)\.formula", " の式"),
+    (r"compose\.unknowns\.(.+)\.low", " の下限"),
+    (r"compose\.unknowns\.(.+)\.high", " の上限")
+)
+NUMBER = re.compile(r"(?<![\w.])\d+(?:\.\d+)?(?:[eE][-+]?\d+)?")
+
+# 画面の 1 文に並べる, 変えた数の上限
+MAX_CHANGES = 3
+
+# 名前や説明だけで, 答えが変わらない求める値の項目
+LABEL_KEYS = ("rows", "columns")
 
 
 def read_json(path: Path) -> Optional[Any]:
@@ -142,6 +174,193 @@ def unusable(run: Path, status: Any) -> Optional[str]:
         reason = STOPPED
 
     return reason
+
+
+def answer_parts(config: dict[str, Any]) -> dict[str, Any]:
+    """
+    式の設定から, 答えが変わる所だけを取り出す関数
+
+    Parameters
+    ----------
+    config: dict[str, Any]
+        config の compose の節
+
+    Returns
+    ----------
+    parts: dict[str, Any]
+        求める値, 使う数, 計算, 式と重み (行と列の名前, 式の名前, 確認に使う値,
+        学習の回数は除く)
+    """
+    parts = {key: config.get(key) or {} for key in ANSWER_PARTS}
+    parts["unknowns"] = {
+        name: {key: value for key, value in item.items()
+               if key not in LABEL_KEYS}
+        for name, item in parts["unknowns"].items()
+    }
+    parts["terms"] = sorted(
+        (str(item.get("formula")), float(item.get("weight", 1)))
+        for item in parts["terms"].values()
+    )
+    # YAML を通した値と比べられる形にそろえる
+    compared: dict[str, Any] = json.loads(json.dumps(parts))
+
+    return compared
+
+
+def problem_parts(path: Path) -> Optional[dict[str, Any]]:
+    """
+    問題の設定から書き出される式の, 答えが変わる所を返す関数
+
+    Parameters
+    ----------
+    path: Path
+        問題の設定のファイル
+
+    Returns
+    ----------
+    parts: Optional[dict[str, Any]]
+        answer_parts の値 (ファイルが読めないか, 式に直す所があれば None)
+    """
+    try:
+        if path.is_symlink() or not path.is_file() or (
+            path.stat().st_size > MAX_BYTES
+        ):
+            return None
+        reading = read_composed(
+            ml_quest.upgrade_problem(ml_quest.load_problem(path))
+        )
+        if reading.faults:
+            return None
+        parts = answer_parts(compose_config(reading))
+    except (OSError, ValueError, TypeError, KeyError, AttributeError,
+            RecursionError, yaml.YAMLError) as error:
+        LOGGER.warning("問題の式を読めません", exc_info=error)
+        return None
+
+    return parts
+
+
+def changed_since(run: Path, current: Optional[dict[str, Any]]) -> bool:
+    """
+    実験の後で, 問題の式か数が変わったと言い切れるかを返す関数
+
+    Parameters
+    ----------
+    run: Path
+        実験のディレクトリ
+    current: Optional[dict[str, Any]]
+        今の問題の式の, 答えが変わる所 (読めなければ None)
+
+    Returns
+    ----------
+    changed: bool
+        実験の設定が書き出したままで, 今の問題の式と違えば True. 設定が残って
+        いないか, 手で書き換えたか, 上書きして学習した実験は比べられないので
+        False
+    """
+    path = run / CONFIG_FILE
+    exported = problem_parts(run / PROBLEM_FILE)
+    if current is None or exported is None:
+        return False
+    try:
+        if path.is_symlink() or not path.is_file() or (
+            path.stat().st_size > MAX_BYTES
+        ):
+            return False
+        config = yaml.safe_load(path.read_text(encoding="utf-8"))
+        used = answer_parts(config["compose"])
+    except (OSError, ValueError, TypeError, KeyError, AttributeError,
+            RecursionError, yaml.YAMLError) as error:
+        LOGGER.warning("実験の設定を読めません", exc_info=error)
+        return False
+
+    return used == exported and current != exported
+
+
+def value_changes(before: Any, after: Any, place: str = "") -> list[str]:
+    """
+    変える前と後の値の違いを, 画面の言い方で返す関数
+
+    Parameters
+    ----------
+    before: Any
+        問題の値
+    after: Any
+        実験の値
+    place: str = ""
+        表の中の位置の言い方
+
+    Returns
+    ----------
+    changes: list[str]
+        「の 4 番目: 4 → 8」の形の文
+    """
+    if isinstance(before, list) and isinstance(after, list) and (
+        len(before) == len(after)
+    ):
+        changes = []
+        pairs = zip(before, after, strict=True)
+        for number, (old, new) in enumerate(pairs, 1):
+            changes += value_changes(old, new, f"{place} の {number} 番目")
+        return changes
+    if before == after:
+        return []
+    if isinstance(before, str) and isinstance(after, str):
+        # 式は, 中の数だけが違えばその数を言う
+        if NUMBER.sub("#", before) != NUMBER.sub("#", after):
+            return [f"{place}: {before} → {after}"]
+        pairs = zip(NUMBER.findall(before), NUMBER.findall(after),
+                    strict=True)
+        return [f"{place}の数: {old} → {new}"
+                for old, new in pairs if old != new]
+
+    return [f"{place}: {before} → {after}"]
+
+
+def changed_numbers(run: Path) -> Optional[str]:
+    """
+    問題と違う数で解いた実験の, 何を変えたかを伝える文を返す関数
+
+    Parameters
+    ----------
+    run: Path
+        実験のディレクトリ
+
+    Returns
+    ----------
+    sentence: Optional[str]
+        画面の文 (数を変えた記録が無いか読めなければ None)
+    """
+    path = run / DIFF_FILE
+    try:
+        if path.is_symlink() or not path.is_file() or (
+            path.stat().st_size > MAX_BYTES
+        ):
+            return None
+        diff = yaml.safe_load(path.read_text(encoding="utf-8"))
+        changes: list[str] = []
+        for key, value in (diff or {}).items():
+            for pattern, word in NUMBER_KEYS:
+                found = re.fullmatch(pattern, str(key))
+                if found is None:
+                    continue
+                name = found.group(1) + word
+                changes += [
+                    name + change for change in
+                    value_changes(value["default"], value["experiment"])
+                ]
+                break
+    except (OSError, ValueError, TypeError, KeyError, AttributeError,
+            RecursionError, yaml.YAMLError) as error:
+        LOGGER.warning("変えた数の記録を読めません", exc_info=error)
+        return None
+    if not changes:
+        return None
+    listed = "、".join(changes[:MAX_CHANGES])
+    if len(changes) > MAX_CHANGES:
+        listed += f"、ほか {len(changes) - MAX_CHANGES} 件"
+
+    return f"問題と違う数で解いた答えです ({listed})。"
 
 
 def csv_file(run: Path, item: dict[str, Any]) -> Optional[Path]:
@@ -293,8 +512,10 @@ def answer_runs(problems_dir: Path, problem_id: str) -> list[dict[str, Any]]:
     runs: list[dict[str, Any]]
         place (実験のディレクトリ), experiment (出力先からの場所), modified,
         unusable (答えをそのまま使えない理由. 使えるなら None), finished (学習
-        が終わったか)
+        が終わったか), changed (実験の後で問題の式か数が変わったか), variant
+        (問題と違う数で解いたか)
     """
+    current = problem_parts(problems_dir / problem_id / PROBLEM_FILE)
     runs = []
     for project in known_projects(problems_dir, problem_id):
         root = Path(project["path"])
@@ -312,12 +533,21 @@ def answer_runs(problems_dir: Path, problem_id: str) -> list[dict[str, Any]]:
             ) else None
             if not isinstance(started, str):
                 started = datetime.fromtimestamp(stamp).astimezone().isoformat()
+            finished = status in ("completed", "stopped")
+            changed = finished and changed_since(place, current)
+            reason = unusable(place, status)
+            variant = changed_numbers(place)
+            if variant is not None:
+                reason = variant + (reason or "")
             runs.append({
                 "place": place,
                 "experiment": place.relative_to(root / OUTPUTS).as_posix(),
                 "modified": started,
-                "finished": status in ("completed", "stopped"),
-                "unusable": unusable(place, status)
+                "finished": finished,
+                "changed": changed,
+                "variant": variant is not None,
+                # 前の問題の答えは, 守る条件の様子より先に伝える
+                "unusable": CHANGED if changed else reason
             })
     runs.sort(key=row_time, reverse=True)
 
@@ -376,7 +606,8 @@ def list_answers(request: Request, problem: str) -> dict[str, Any]:
     ----------
     answers: dict[str, Any]
         solved (求めた値そのものが答えの問題か) と runs (新しい順. experiment,
-        modified, finished, unusable, tables. 表の行は先頭の PREVIEW_ROWS 行.
+        modified, finished, changed, variant, unusable, tables. 表の行は先頭の
+        PREVIEW_ROWS 行.
         段に分けた問題と読めない問題は空)
     """
     problems_dir = request.app.state.problems_dir

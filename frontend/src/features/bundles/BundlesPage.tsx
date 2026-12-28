@@ -218,10 +218,12 @@ export function BundlesPage() {
     step !== null &&
     step?.path == null
   const unregistered = progressState === 'none' && step !== null && step?.path == null
+  // 求めた値が答えの問題では, 推論パッケージを自動で登録しない
+  const packaged = !answers.isPending && !answers.data?.solved
   useEffect(() => {
-    if (project === null) return
+    if (project === null || !packaged) return
     if (fresh || (unregistered && firstTry(project))) tryRegister(project)
-  }, [project, unregistered, fresh, tryRegister])
+  }, [project, packaged, unregistered, fresh, tryRegister])
   // 進捗の次にすることが実験の一覧のダイアログ (一覧の add=experiments) を指すとき (赤の実験しか
   // 無いときなど) は, 自動の登録を呼ばない. 代わりに次にすることの理由を一覧の上に出す (赤の
   // 実験しか無いことを知らずに登録へ進まないため)

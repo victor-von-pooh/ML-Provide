@@ -74,11 +74,14 @@ export function AnswersView({ project, runs }: { project: string; runs: AnswerRu
   const { onStageChange } = useStage()
   const [chosen, setChosen] = useState<string | null>(null)
   const selectId = useId()
-  // 初めは, 最後まで終わった一番新しい実験 (無ければ一番新しい実験). 場所の名前は
+  // 初めは, 最後まで終わった一番新しい実験 (数を変えて試した実験は後に回す). 場所の名前は
   // プロジェクトをまたぐと重なるので, 日時と組で見分ける
   const key = (run: AnswerRun) => `${run.modified} ${run.experiment}`
   const run =
-    runs.find((item) => key(item) === chosen) ?? runs.find((item) => item.finished) ?? runs[0]
+    runs.find((item) => key(item) === chosen) ??
+    runs.find((item) => item.finished && !item.variant) ??
+    runs.find((item) => item.finished) ??
+    runs[0]
   const toTrain = onStageChange !== undefined && (
     <Button
       variant={run === undefined || run.unusable ? 'primary' : 'secondary'}
@@ -125,9 +128,13 @@ export function AnswersView({ project, runs }: { project: string; runs: AnswerRu
                   {run.unusable ?? '学習は最後まで終わっていて、守る条件を破っている値はない。'}
                 </p>
                 <p className="text-ink-2">
-                  {run.unusable
-                    ? `この答えはそのまま使わない。${STAGE_NAMES.train}の段階で、学習の様子を確認して学習し直す。`
-                    : '下の表を CSV で受け取り、列の名前で値を読んで使う。'}
+                  {run.variant
+                    ? '数を変えて試した結果。今の問題の答えとしては使わない。'
+                    : run.changed
+                      ? `今の問題の答えが要るときは、学習のコードを書き出し直して、${STAGE_NAMES.train}の段階で学習する。`
+                      : run.unusable
+                        ? `この答えはそのまま使わない。${STAGE_NAMES.train}の段階で、学習の様子を確認して学習し直す。`
+                        : '下の表を CSV で受け取り、列の名前で値を読んで使う。'}
                 </p>
                 {toTrain}
               </div>
