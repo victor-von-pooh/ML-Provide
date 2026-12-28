@@ -89,3 +89,63 @@ test('2 つのモデルが作った画像を 30 組見比べて答えると, ど
     for (const bundle of bundles) await request.delete(`/api/bundles/${bundle}`)
   }
 })
+
+test('2 つのモデルに同じ文を渡して作った文を読み比べ, 使える件が少なくても, どちらが良いかに答えられる', async ({
+  page,
+}) => {
+  const { request } = page
+  const root = path.resolve(import.meta.dirname, '.work', 'texts')
+  const bundles: string[] = []
+  for (const [name, seed] of [
+    ['前の文のモデル', 1],
+    ['新しい文のモデル', 2],
+  ]) {
+    const response = await request.post('/api/bundles', {
+      data: { path: path.join(root, `writer-${seed}`), name },
+    })
+    expect(response.status(), await response.text()).toBe(201)
+    bundles.push(((await response.json()) as { id: string }).id)
+  }
+  let id = ''
+  try {
+    await page.goto(`/bundles/${bundles[0]}`)
+    const card = page.getByRole('region', { name: 'ほかのモデルと見比べる' })
+    await card.getByLabel('見比べる相手').selectOption({ label: '新しい文のモデル' })
+    const start = card.getByRole('button', { name: '見比べる' })
+    await expect(start).toBeDisabled()
+    await card.getByLabel('2 つのモデルに渡す文のデータ').fill(path.join(root, 'fresh.csv'))
+    await start.click()
+
+    // 渡した文と 2 つの文がそろってから答える. ↓ は長い文を読むのに使うので, 答えにならない
+    await expect(page.getByRole('heading', { name: /^1 組目/ })).toBeVisible({ timeout: 30_000 })
+    id = new URL(page.url()).pathname.split('/').at(-1) ?? ''
+    await expect(page.getByLabel('1 組目の渡した文', { exact: true })).toHaveText(/^[あ-こ]{4}$/)
+    await expect(page.getByLabel('1 組目の左', { exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: '同じくらい' })).toBeEnabled()
+    await page.keyboard.press('ArrowDown')
+    await expect(page.getByRole('heading', { name: /^1 組目/ })).toBeVisible()
+
+    // 使える 12 件より多くの組は作らない. いつも左を選ぶので, どちらが良いかは分からない
+    const view = (await (await request.get(`/api/side-by-side/${id}`)).json()) as View
+    const total = view.pairs.length
+    expect(total).toBeGreaterThanOrEqual(5)
+    expect(total).toBeLessThanOrEqual(12)
+    for (let number = 1; number <= total; number += 1) {
+      await expect(page.getByRole('heading', { name: new RegExp(`^${number} 組目`) })).toBeVisible()
+      await expect(page.getByRole('button', { name: '左が良い' })).toBeEnabled()
+      await page.keyboard.press('ArrowLeft')
+    }
+    await page.getByRole('button', { name: '結果を見る' }).click()
+    const result = page.getByRole('region', { name: '見比べた結果' })
+    await expect(result).toContainText(`見比べた組が ${total} 組と少ないので`)
+
+    // 使える件が残っていないので組は足せず, 組ごとの文とモデルを見られる
+    await expect(page.getByRole('button', { name: /組を足す/ })).toHaveCount(0)
+    await page.getByRole('button', { name: '組ごとのモデルと答え' }).click()
+    await expect(page.getByLabel('1 組目の「新しい文のモデル」', { exact: true })).toBeVisible()
+  } finally {
+    // 他のテストの一覧に残さない
+    if (id) await request.delete(`/api/side-by-side/${id}`)
+    for (const bundle of bundles) await request.delete(`/api/bundles/${bundle}`)
+  }
+})

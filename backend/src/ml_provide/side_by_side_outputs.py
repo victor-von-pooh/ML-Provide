@@ -1,17 +1,17 @@
 """
-見比べる 2 つのモデルの出力を作る処理
+見比べる 2 つのモデルの画像を作る処理と, 出力の種類に共通の形
 
-今は, ノイズから画像を作るモデルだけを扱う. 組ごとに同じ乱数の種を両方の
-モデルに渡し, 同じノイズから作った 2 枚を 1 組にする
+ノイズから画像を作るモデルを扱う. 組ごとに同じ乱数の種を両方のモデルに渡し, 同じ
+ノイズから作った 2 枚を 1 組にする. 文を作るモデルは side_by_side_texts が扱う
 """
 
 import math
 import secrets
 import time
 from collections.abc import Callable, Sequence
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, Optional
 
 import ml_inference
 import numpy as np
@@ -19,6 +19,7 @@ import numpy as np
 from ml_provide.api import MAX_SAMPLE_VALUES, PREDICT_LOCK
 from ml_provide.image_ranges import range_notes, shown_ranges
 from ml_provide.previews import channel_count, image_axes, image_png
+from ml_provide.side_by_side import Data
 
 # 出力の種類と, 1 つの出力のファイルの名前 (組の番号とモデルの位置) と形式
 KIND = "image"
@@ -32,10 +33,6 @@ SEED_LIMIT = 2 ** 31
 YIELD_SECONDS = 0.01
 
 # 見比べられない理由 (画面の文)
-NOT_IMAGE = (
-    "見比べられるのは、ノイズから画像を作る推論パッケージどうしです。「{name}」"
-    "は違います。"
-)
 OTHER_SHAPE = (
     "2 つのモデルが作る画像の形が違うので、見比べられません (「{names[0]}」は "
     "{shapes[0]}、「{names[1]}」は {shapes[1]})。形が違うと同じノイズから作れず、"
@@ -70,22 +67,68 @@ class Made:
     作った出力
 
     files は組ごと, モデルごとのファイルの中身, settings は次に組を足すときに渡す
-    設定, notes は答えに添える, 作り方の限界の文
+    設定, notes は答えに添える, 作り方の限界の文, inputs は組ごとの入力のファイルの
+    中身 (入力の要らないモデルでは空), data は使った件を数えた入力のデータ, reason
+    は組を 1 つも足せなかった理由
     """
 
     files: list[list[bytes]]
     settings: dict[str, Any]
     notes: list[str]
+    inputs: list[bytes] = field(default_factory=list)
+    data: Optional[Data] = None
+    reason: Optional[str] = None
+
+
+def is_drawn(bundle: ml_inference.Bundle) -> bool:
+    """
+    ノイズから画像を作る推論パッケージかを返す関数
+
+    Parameters
+    ----------
+    bundle: ml_inference.Bundle
+        推論パッケージ
+
+    Returns
+    ----------
+    drawn: bool
+        ノイズから画像を作るなら True
+    """
+    drawn = (
+        bundle.from_noise and bundle.form == KIND
+        and image_axes(output_shape(bundle)) is not None
+    )
+
+    return drawn
+
+
+def output_shape(bundle: ml_inference.Bundle) -> list[int]:
+    """
+    推論パッケージが作る 1 件の形を返す関数
+
+    Parameters
+    ----------
+    bundle: ml_inference.Bundle
+        推論パッケージ
+
+    Returns
+    ----------
+    shape: list[int]
+        1 件の形 (書いていなければ空)
+    """
+    shape = [int(side) for side in bundle.output_info.get("shape") or []]
+
+    return shape
 
 
 def check_models(models: Sequence[Opened], count: int) -> None:
     """
-    2 つのモデルの出力を見比べられるかを, 作る前に確かめる関数
+    2 つのモデルの画像を見比べられるかを, 作る前に確かめる関数
 
     Parameters
     ----------
     models: Sequence[Opened]
-        2 つのモデル
+        2 つのモデル (is_drawn が True のもの)
     count: int
         一度に作る組の数
 
@@ -96,17 +139,9 @@ def check_models(models: Sequence[Opened], count: int) -> None:
     Raises
     ----------
     ValueError
-        ノイズから画像を作るものでないか, 画像の形 (大きさと色の数) が違うか,
-        画像が大きすぎる場合
+        画像の形 (大きさと色の数) が違うか, 画像が大きすぎる場合
     """
-    shapes = []
-    for model in models:
-        bundle = model.bundle
-        shape = [int(side) for side in bundle.output_info.get("shape") or []]
-        if not (bundle.from_noise and bundle.form == KIND
-                and image_axes(shape)):
-            raise ValueError(NOT_IMAGE.format(name=model.name))
-        shapes.append(shape)
+    shapes = [output_shape(model.bundle) for model in models]
     if shapes[0] != shapes[1]:
         raise ValueError(OTHER_SHAPE.format(
             names=[model.name for model in models],

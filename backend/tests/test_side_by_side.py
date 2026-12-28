@@ -419,8 +419,8 @@ def test_hidden_until_counted(
     listed = client.get("/api/side-by-side").json()
     for one in (view, *listed):
         assert set(one) == {
-            "id", "kind", "created_at", "models", "state", "made", "counted",
-            "notes", "error", "pairs", "result",
+            "id", "kind", "created_at", "data", "models", "state", "made",
+            "counted", "notes", "error", "pairs", "result",
         }
         assert one["result"] is None
         assert {found["left"] for found in one["pairs"]} == {None}

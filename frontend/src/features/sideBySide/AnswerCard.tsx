@@ -6,7 +6,7 @@ import { useApi } from '../../api/client'
 import type { Side, SideBySide, SideChoice } from '../../api/types'
 import { Button, Card, ErrorBox } from '../../components/common'
 import { CHOICE_LABELS, keyAction } from '../../lib/sideBySide'
-import { SideOutput } from './SideOutput'
+import { SideOutput, TextOutput } from './SideOutput'
 
 /** 左右の呼び名 */
 const SIDES: [Side, string][] = [
@@ -17,7 +17,7 @@ const SIDES: [Side, string][] = [
 /** ボタンの並び (画面の左右と同じ) */
 const CHOICES: SideChoice[] = ['left', 'same', 'right']
 
-/** 1 組の左右の出力. 両方を見られるようになったら onReady を呼ぶ */
+/** 1 組の入力の文 (あれば) と左右の出力. 全てを見られるようになったら onReady を呼ぶ */
 function PairView({
   view,
   number,
@@ -30,12 +30,28 @@ function PairView({
   onReady: (number: number) => void
 }) {
   const api = useApi()
-  const [shown, setShown] = useState<ReadonlySet<Side>>(new Set())
+  const [shown, setShown] = useState<ReadonlySet<Side | 'input'>>(new Set())
+  const parts = SIDES.length + (view.data ? 1 : 0)
+  // (もう見られる部分なら同じ値を返す. 変えると, 文の部品が描くたびに呼んで止まらなくなる)
+  const show = (part: Side | 'input') =>
+    setShown((now) => (now.has(part) ? now : new Set(now).add(part)))
   useEffect(() => {
-    if (shown.size === SIDES.length) onReady(number)
-  }, [shown, number, onReady])
+    if (shown.size === parts) onReady(number)
+  }, [shown, parts, number, onReady])
   return (
-    <div hidden={hidden} className={clsx(!hidden && 'grid grid-cols-2 gap-4')}>
+    <div hidden={hidden} className={clsx(!hidden && 'grid grid-cols-2 items-start gap-4')}>
+      {view.data && (
+        <figure className="col-span-2 min-w-0">
+          <figcaption className="mb-1 text-sm font-medium text-ink-2">
+            2 つのモデルに渡した文
+          </figcaption>
+          <TextOutput
+            url={api.sideUrl(view, number, 'input')}
+            label={`${number + 1} 組目の渡した文`}
+            onReady={() => show('input')}
+          />
+        </figure>
+      )}
       {SIDES.map(([side, name]) => (
         <figure key={side} className="min-w-0">
           <figcaption className="mb-1 text-center text-sm font-medium text-ink-2">
@@ -45,7 +61,7 @@ function PairView({
             kind={view.kind}
             url={api.sideUrl(view, number, side)}
             label={`${number + 1} 組目の${name}`}
-            onReady={() => setShown((now) => new Set(now).add(side))}
+            onReady={() => show(side)}
           />
         </figure>
       ))}
@@ -87,12 +103,13 @@ export function AnswerCard({
   const busy = answer.isPending || count.isPending
   // 2 つとも見られるまで答えられない (見ずに答えないように)
   const open = number < total && ready.has(number) && !busy
+  const written = view.kind === 'text'
   // 数え終えた組には戻れない
   const canBack = number > view.counted && !busy
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      const action = keyAction(event)
+      const action = keyAction(event, written)
       if (!action) return
       // 矢印で画面が動かないように, 答えられない間も受け止める
       event.preventDefault()
@@ -148,6 +165,7 @@ export function AnswerCard({
         {number + 1} 組目を出しています。
       </p>
       <p className="mb-4 text-sm text-ink-2">
+        {written && '渡した文に対して、'}
         良いと思うほうを選びます。どちらがどのモデルかは、見終わると分かります。
       </p>
       <div className="mx-auto max-w-3xl">
@@ -174,8 +192,10 @@ export function AnswerCard({
           ))}
         </div>
         <p className="mt-3 text-xs text-ink-3">
-          キーボードでは、← と → で選び、↓ で「同じくらい」、↑ で 1
-          つ前に戻ります。答えはその場で残るので、途中でやめても続きから始められます。
+          {written
+            ? 'キーボードでは、← と → で選びます。'
+            : 'キーボードでは、← と → で選び、↓ で「同じくらい」、↑ で 1 つ前に戻ります。'}
+          答えはその場で残るので、途中でやめても続きから始められます。
         </p>
         {view.notes.map((note) => (
           <p key={note} className="mt-2 text-xs text-ink-3">

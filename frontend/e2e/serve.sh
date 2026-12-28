@@ -167,6 +167,9 @@ uv run python ../frontend/e2e/make_noise.py "$WORK/noise"
 # ノイズから画像を作る小さなモデルの定義と 2 つの重み (2 つのモデルを見比べる画面のため)
 uv run python ../frontend/e2e/make_images.py "$WORK/images"
 
+# 渡した文の続きを書く小さな推論パッケージ 2 つと, 2 つに渡す文のデータ (文を見比べる画面のため)
+uv run python ../frontend/e2e/make_texts.py "$WORK/texts"
+
 # 骨組みのプロジェクトの実験の中に, 表の生成の骨組みの学習のように, 表を作る拡散のモデルの
 # 重み, 列の符号化と, 表の出力の雑音だけの推論パッケージ (バージョン 7. ML-Inference の make_bundle) を作る
 uv run python ../frontend/e2e/make_table.py "$WORK/project"

@@ -113,7 +113,7 @@ import { problemIds } from '../../lib/problems'
 import { SEGMENTS_FORM, SEGMENTS_UNSUPPORTED } from '../../lib/segments'
 import { ARRAY_FORM, ARRAY_SOURCE_HINT, ARRAY_UNSUPPORTED } from '../../lib/arrays'
 import { AUDIO_FORM, AUDIO_UNSUPPORTED } from '../../lib/audio'
-import { canSeeSideBySide } from '../../lib/sideBySide'
+import { sideKind } from '../../lib/sideBySide'
 import { AnomalyEvaluationsTable } from '../results/AnomalyCards'
 import { UpliftEvaluationsView } from '../results/UpliftCards'
 import { PriceEvaluationsView, PriceTerms } from '../results/PriceCards'
@@ -2240,7 +2240,7 @@ export function BundlePage() {
               />
             )
           )}
-          {canSeeSideBySide(data) && <SideBySideCard bundle={data} />}
+          {sideKind(data) && <SideBySideCard bundle={data} />}
           {/* ③ 詳しく見る欄 */}
           <Fold title="詳しく見る">
             <div className="flex min-w-0 flex-col gap-4">

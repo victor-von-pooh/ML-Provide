@@ -5,6 +5,7 @@ import { MemoryRouter, Route, Routes } from 'react-router'
 import type {
   Bundle,
   SideBySide,
+  SideBySideData,
   SideBySideModel,
   SideBySideResult,
   SideChoice,
@@ -22,6 +23,7 @@ const FRESH: SideBySide = {
   id: 'c1',
   kind: 'image',
   created_at: '2026-01-01T00:00:00',
+  data: null,
   models: MODELS,
   state: 'answering',
   made: 3,
@@ -40,8 +42,10 @@ const RESULT: SideBySideResult = {
   same: 1,
   chosen: 'b',
   gap: { value: -2 / 3, low: -0.9, high: -0.1 },
+  alike: null,
   limits: ['見た人は 1 人です。'],
   can_add: false,
+  more: 0,
 }
 
 const UNSURE: SideBySideResult = {
@@ -49,7 +53,21 @@ const UNSURE: SideBySideResult = {
   chosen: null,
   gap: { value: 0, low: -0.3, high: 0.3 },
   can_add: true,
+  more: 3,
 }
+
+const DATA: SideBySideData = {
+  source: '/data/texts.csv',
+  options: { text_column: 'body' },
+  now: 'same',
+  usable: 20,
+  tried: 20,
+  same: 17,
+  failed: 0,
+}
+
+/** 3 組の, 文を作るモデルの見比べ */
+const WRITTEN: SideBySide = { ...FRESH, kind: 'text', data: DATA }
 
 /** サーバーの代わりに持つ記録と, 数えたときに返す結果 */
 const server = { view: FRESH, result: RESULT }
@@ -86,15 +104,16 @@ const calls = {
     }
     return Promise.resolve(server.view)
   }),
-  startSideBySide: vi.fn((_bundles: [string, string]) => {
-    server.view = FRESH
+  startSideBySide: vi.fn((_bundles: [string, string], _data?: unknown) => {
+    server.view = server.view.data ? WRITTEN : FRESH
     return Promise.resolve(server.view)
   }),
   deleteSideBySide: vi.fn(() => Promise.resolve()),
+  sideText: vi.fn((url: string) => Promise.resolve(`${url} の文`)),
 }
 
-const image = (id: string, name: string, output = 'image'): Bundle =>
-  ({ id, name, added_at: '', description: { kind: 'noise', output: { form: output } } }) as Bundle
+const image = (id: string, name: string, output = 'image', kind = 'noise'): Bundle =>
+  ({ id, name, added_at: '', description: { kind, output: { form: output } } }) as Bundle
 
 vi.mock('../../api/client', async () =>
   (await import('../../test/mockClient')).mockClient({
@@ -104,6 +123,8 @@ vi.mock('../../api/client', async () =>
           image('a', '前のモデル'),
           image('b', '新しいモデル'),
           image('t', '表を作るモデル', 'table'),
+          image('w', '要約するモデル', 'text', 'text'),
+          image('x', '短く書くモデル', 'text', 'text'),
         ]),
       sideBySides: () => Promise.resolve([server.view]),
       sideBySide: () => Promise.resolve(server.view),
@@ -113,7 +134,9 @@ vi.mock('../../api/client', async () =>
         calls.answerSide(id, number, choice),
       countSideBySide: () => calls.countSideBySide(),
       addSidePairs: () => calls.addSidePairs(),
-      startSideBySide: (bundles: [string, string]) => calls.startSideBySide(bundles),
+      startSideBySide: (bundles: [string, string], data?: unknown) =>
+        data ? calls.startSideBySide(bundles, data) : calls.startSideBySide(bundles),
+      sideText: (url: string) => calls.sideText(url),
       deleteSideBySide: () => calls.deleteSideBySide(),
     },
   }),
@@ -123,6 +146,7 @@ beforeEach(() => {
   server.view = FRESH
   server.result = RESULT
   vi.clearAllMocks()
+  calls.sideText.mockImplementation((url) => Promise.resolve(`${url} の文`))
 })
 
 /** 見比べの画面を描く (推論パッケージの画面は, 移った先が分かる文だけにする) */
@@ -134,6 +158,10 @@ function renderAt(path: string) {
         <Routes>
           <Route path="/side-by-side/:id" element={<SideBySidePage />} />
           <Route path="/bundles/a" element={<SideBySideCard bundle={image('a', '前のモデル')} />} />
+          <Route
+            path="/bundles/w"
+            element={<SideBySideCard bundle={image('w', '要約するモデル', 'text', 'text')} />}
+          />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -321,7 +349,122 @@ describe('見比べの画面', () => {
   })
 })
 
+describe('文の見比べの画面', () => {
+  it('渡した文と 2 つの文を並べ、全て読めるまで答えられず、↓ では答えない', async () => {
+    server.view = WRITTEN
+    let open: (text: string) => void = () => undefined
+    calls.sideText.mockImplementationOnce(() => new Promise((resolve) => (open = resolve)))
+    renderAt('/side-by-side/c1')
+    expect(await screen.findByLabelText('1 組目の左')).toHaveTextContent('pairs/0/left の文')
+    expect(screen.getByLabelText('1 組目の右')).toHaveTextContent('pairs/0/right の文')
+    expect(button('左が良い')).toBeDisabled()
+    open('渡した\n文です')
+    expect((await screen.findByLabelText('1 組目の渡した文')).textContent).toBe('渡した\n文です')
+    await waitFor(() => expect(button('左が良い')).toBeEnabled())
+    // 長い文を読むために ↓ で画面を動かしても, 答えたことにしない
+    fireEvent.keyDown(document.body, { key: 'ArrowDown' })
+    expect(calls.answerSide).not.toHaveBeenCalled()
+    fireEvent.keyDown(document.body, { key: 'ArrowRight' })
+    expect(await screen.findByRole('heading', { name: /^2 組目/ })).toBeInTheDocument()
+    expect(calls.answerSide).toHaveBeenLastCalledWith('c1', 0, 'right')
+  })
+
+  it('文を読めなければ答えられず、読み直せる', async () => {
+    server.view = WRITTEN
+    calls.sideText.mockImplementationOnce(() => Promise.reject(new Error('文を読めません。')))
+    renderAt('/side-by-side/c1')
+    expect(await screen.findByText('文を読めません。')).toBeInTheDocument()
+    expect(button('同じくらい')).toBeDisabled()
+    fireEvent.click(button('読み直す'))
+    await waitFor(() => expect(button('同じくらい')).toBeEnabled())
+  })
+
+  it('何も書かれていない文は、そのことが分かる', async () => {
+    server.view = WRITTEN
+    calls.sideText.mockImplementation((url) =>
+      Promise.resolve(url.endsWith('left') ? '  ' : '文です'),
+    )
+    renderAt('/side-by-side/c1')
+    expect(await screen.findByLabelText('1 組目の左')).toHaveTextContent('(何も書かれていません)')
+  })
+
+  it('同じだった件を外したことを、結果の数と一緒に 1 度だけ出し、足せる組の上限を出す', async () => {
+    const alike = '20 件のうち 17 件は同じだったので、違った 3 件だけを見比べました。'
+    server.view = {
+      ...WRITTEN,
+      state: 'counted',
+      counted: 3,
+      result: { ...UNSURE, alike, limits: ['見た人は 1 人です。', `${alike}割合です。`], more: 2 },
+    }
+    renderAt('/side-by-side/c1')
+    const card = await screen.findByRole('region', { name: '見比べた結果' })
+    expect(card).toHaveTextContent(
+      `${alike}違った件だけで数えると、選ばれた割合は、2 つとも同じです`,
+    )
+    expect(card.textContent.split(alike)).toHaveLength(2)
+    expect(card).toHaveTextContent('あと最大 2 組を見ると、分かるかもしれません。')
+    expect(button('組を足す (最大 2 組)')).toBeEnabled()
+  })
+
+  it('データが変わっていれば知らせ、組は足させず、同じ場所のデータで始め直せる', async () => {
+    server.view = {
+      ...WRITTEN,
+      data: { ...DATA, now: 'changed' },
+      state: 'counted',
+      counted: 3,
+      result: UNSURE,
+    }
+    renderAt('/side-by-side/c1')
+    const card = await screen.findByRole('region', { name: '見比べた後にデータが変わっています' })
+    expect(card).toHaveTextContent('変わる前のデータのものです。')
+    expect(screen.queryByRole('button', { name: /組を足す/ })).not.toBeInTheDocument()
+    fireEvent.click(button('今のデータで見比べる'))
+    await waitFor(() =>
+      expect(calls.startSideBySide).toHaveBeenCalledWith(['a', 'b'], {
+        source: '/data/texts.csv',
+        options: { text_column: 'body' },
+      }),
+    )
+  })
+
+  it('組ごとの答えに、渡した文と 2 つの文が出る', async () => {
+    server.view = {
+      ...WRITTEN,
+      state: 'counted',
+      counted: 3,
+      result: RESULT,
+      pairs: WRITTEN.pairs.map(() => ({ choice: 'right', left: 'a' })),
+    }
+    renderAt('/side-by-side/c1')
+    fireEvent.click(await screen.findByRole('button', { name: '組ごとのモデルと答え' }))
+    expect(await screen.findByLabelText('2 組目の渡した文')).toHaveTextContent('pairs/1/input')
+    expect(await screen.findByLabelText('2 組目の「新しいモデル」')).toHaveTextContent('right')
+  })
+})
+
 describe('ほかのモデルと見比べる欄', () => {
+  it('文を作るモデルでは、文を作る相手だけを選べて、データを決めるまで始められない', async () => {
+    server.view = WRITTEN
+    renderAt('/bundles/w')
+    const select = await screen.findByLabelText('見比べる相手')
+    expect(
+      within(select)
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).toEqual(['短く書くモデル'])
+    expect(button('見比べる')).toBeDisabled()
+    fireEvent.change(screen.getByLabelText('2 つのモデルに渡す文のデータ'), {
+      target: { value: ' /data/texts.csv ' },
+    })
+    fireEvent.click(button('見比べる'))
+    await waitFor(() =>
+      expect(calls.startSideBySide).toHaveBeenCalledWith(['w', 'x'], {
+        source: '/data/texts.csv',
+        options: null,
+      }),
+    )
+  })
+
   it('画像を作るほかの推論パッケージだけを選べて、始めると見比べの画面に移る', async () => {
     renderAt('/bundles/a')
     const select = await screen.findByLabelText('見比べる相手')
