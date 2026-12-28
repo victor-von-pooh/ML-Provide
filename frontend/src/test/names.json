@@ -119,7 +119,8 @@
     "items": "ファイルの組",
     "noise": "ノイズだけ",
     "ready": "既製のモデル",
-    "search": "似た写真の検索"
+    "search": "似た写真の検索",
+    "points": "座標の表"
   },
   "guards": {
     "ok": "通過",
@@ -659,7 +660,8 @@
     "from_column": "辺の始まりの列",
     "to_column": "辺の終わりの列",
     "node_column": "頂点の名前の列",
-    "graph_column": "グラフの番号の列"
+    "graph_column": "グラフの番号の列",
+    "folders": "フォルダの分け方"
   },
   "params": {
     "columns": "列",
@@ -705,7 +707,9 @@
     "revision": "モデルのリビジョン",
     "language": "言語",
     "task": "課題",
-    "step": "刻みの秒"
+    "step": "刻みの秒",
+    "run": "回の番号を入れる列",
+    "offsets": "行のずれ"
   },
   "metric_better": {
     "accuracy": "higher",
