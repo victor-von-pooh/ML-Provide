@@ -154,7 +154,7 @@ test('名前の表が空なら、役割, 出力の形, 正解の出どころ, �
 // 名前だけを決めた出力の形 (ML-Inference の NAME_ONLY_FORMS. 推論パッケージを作れないので選択肢に出さない)
 const NAME_ONLY_FORMS = ['action', 'boxes', 'structured']
 // 推論パッケージの役割に無い役割 (ML-Quest の ROLES にあり, ML-Inference の ROLES に無い)
-const UNPACKED_ROLES = ['act', 'own']
+const UNPACKED_ROLES = ['act', 'compose', 'own']
 
 test('選択肢の値は受け取る表のキーと同じ並び (推論パッケージを作れないものを除く)', () => {
   expect(ROLE_KEYS).toEqual(Object.keys(names.roles).filter((key) => !UNPACKED_ROLES.includes(key)))

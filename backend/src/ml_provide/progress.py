@@ -2,8 +2,8 @@
 ML-Studio の段階の並びに出す, 推論の段階の進みの API
 
 ML-Studio で選んだ問題について, 推論パッケージとパッケージを持つ実験と
-問題とのずれを 1 つの問題の単位でまとめ, 状態 (skip, blocked, stale, done,
-none) と次の 1 手 (next) にコピーする. 読むだけで何も書かない. 推論の段階はジョブを
+問題とのずれを 1 つの問題の単位でまとめ, 状態 (skip, blocked, stale, partial,
+done, none) と次の 1 手 (next) にコピーする. 読むだけで何も書かない. 推論の段階はジョブを
 持たないので running は返さない
 """
 
@@ -19,6 +19,7 @@ import yaml
 from fastapi import APIRouter, HTTPException, Request
 
 from ml_provide import policy_results
+from ml_provide.answers import answer_runs
 from ml_provide.api import (
     BundleRegister,
     bundle_view,
@@ -705,6 +706,44 @@ def has_issue(request: Request, entry: dict[str, Any]) -> bool:
     return issue
 
 
+def answer_progress(
+    request: Request, problem_id: str, reason: str
+) -> dict[str, Any]:
+    """
+    求めた値が答えの問題の, 推論の段階の進みを決める関数
+
+    Parameters
+    ----------
+    request: Request
+        リクエスト
+    problem_id: str
+        問題の識別子
+    reason: str
+        求めた値が答えだと伝える ML-Quest の文
+
+    Returns
+    ----------
+    progress: dict[str, Any]
+        state, summary, back, next
+    """
+    # 答えを出すのは学習なので, 実験が無ければ学習が先. 一番新しい実験の答えを
+    # そのまま使えないときは, 済みにせず理由を出す
+    runs = answer_runs(request.app.state.problems_dir, problem_id)
+    if not runs:
+        progress = progress_state(
+            "blocked", "学習の結果がありません (学習・評価の段階で学習して"
+            "ください)。", "train"
+        )
+        return progress
+    unusable = runs[0]["unusable"]
+    if unusable is not None:
+        progress = progress_state("partial", unusable)
+        return progress
+    progress = progress_state("done", reason)
+
+    return progress
+
+
 def progress_of(request: Request, problem_id: str) -> dict[str, Any]:
     """
     問題と推論パッケージと実験の様子から, 推論の段階の進みを決める関数
@@ -741,6 +780,9 @@ def progress_of(request: Request, problem_id: str) -> dict[str, Any]:
             422, "問題の設定のバージョンを読めません。"
         ) from error
     infer = needs["infer"]
+    if infer.get("answers"):
+        progress = answer_progress(request, problem_id, infer["reason"])
+        return progress
     if infer["needed"] is False:
         progress = progress_state("skip", infer.get(
             "reason", "この問題では推論パッケージは必要ありません。"

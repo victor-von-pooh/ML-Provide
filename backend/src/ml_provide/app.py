@@ -14,6 +14,7 @@ from fastapi.routing import APIRoute
 from fastapi.staticfiles import StaticFiles
 
 from ml_provide import finder
+from ml_provide.answers import router as answer_router
 from ml_provide.api import router, start_chain_verdicts
 from ml_provide.chains import router as chain_router
 from ml_provide.datasets import router as dataset_router
@@ -66,7 +67,7 @@ ROUTERS = [
     policy_router, policy_result_router, review_router, treated_router,
     price_router, demand_router, search_router, progress_router, chain_router,
     reading_router, owned_router, measurement_router, set_aside_router,
-    widen_router, side_by_side_router
+    widen_router, side_by_side_router, answer_router
 ]
 
 

@@ -2363,3 +2363,29 @@ export interface SideBySide {
   /** 数え終えるまで null */
   result: SideBySideResult | null
 }
+
+/** 答えの表 1 つ (rows は先頭の行だけ. total は全ての行の数) */
+export interface AnswerTable {
+  key: string
+  title: string
+  columns: string[]
+  total: number
+  rows: (string | number | boolean | null)[][]
+}
+
+/** 実験 1 つの答え */
+export interface AnswerRun {
+  experiment: string
+  modified: string
+  /** 学習が終わったか (途中で止めた実験を含む) */
+  finished: boolean
+  /** 答えをそのまま使えない理由 (使えるなら null) */
+  unusable: string | null
+  tables: AnswerTable[]
+}
+
+/** 求めた値が答えの問題の答え (runs は新しい順) */
+export interface Answers {
+  solved: boolean
+  runs: AnswerRun[]
+}

@@ -1372,7 +1372,7 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
-    { name = "ml-eda", extras = ["parquet", "image", "audio", "video"], marker = "extra == 'data'", git = "https://github.com/victor-von-pooh/ML-EDA.git?rev=132a325" },
+    { name = "ml-eda", extras = ["parquet", "image", "audio", "video"], marker = "extra == 'data'", git = "https://github.com/victor-von-pooh/ML-EDA.git?rev=c7702e6" },
     { name = "pandas", specifier = ">=2.0" },
     { name = "pytest", marker = "extra == 'dev'" },
     { name = "pyyaml" },

@@ -33,6 +33,7 @@ import { isColumnOutput } from '../../lib/outputs'
 import { classesText } from '../../lib/ready'
 import { STAGE_NAMES, useStage } from '../../lib/stage'
 import { ChainsCard } from '../chains/ChainsCard'
+import { AnswersView } from './AnswersView'
 import { CreateBundleDialog } from './CreateBundleDialog'
 import { ExperimentsDialog } from './ExperimentsDialog'
 import { VerdictNote } from './VerdictNote'
@@ -88,6 +89,12 @@ export function BundlesPage() {
   })
   const progressState = progress.data?.state
   const blocked = project !== null && progressState === 'blocked' && progress.data?.back === 'train'
+  // 求めた値そのものが答えの問題では, 推論パッケージの画面の代わりに答えの表を出す
+  const answers = useQuery({
+    queryKey: ['answers', project],
+    queryFn: () => api.answers(project ?? ''),
+    enabled: project !== null,
+  })
   // 段に分けた問題で, 一部の段だけ学習した (none) か学習の結果が古い段がある (stale) ときは,
   // 前提が不足ではないが, 次にすることが無い (null). このときも学習の残る段を名指す
   const partsLeft =
@@ -394,6 +401,9 @@ export function BundlesPage() {
       )}
     </div>
   )
+  if (project !== null && answers.data?.solved) {
+    return <AnswersView project={project} runs={answers.data.runs} />
+  }
   return (
     <>
       <PageHeader title="推論" subtitle="学習したモデルで、新しいデータを推論する。" />
