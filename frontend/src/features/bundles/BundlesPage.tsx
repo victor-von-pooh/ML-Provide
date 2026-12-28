@@ -27,6 +27,7 @@ import {
 } from '../../components/common'
 import { firstTry, forgetTry } from '../../lib/autoRegister'
 import { belongsToProject, showAllLabel } from '../../lib/bundleScope'
+import { composedStep } from '../../lib/composed'
 import { formatNumber, formatTime } from '../../lib/format'
 import { formName, isTaskKind, kindName, roleName, taskName } from '../../lib/labels'
 import { isColumnOutput } from '../../lib/outputs'
@@ -34,6 +35,7 @@ import { classesText } from '../../lib/ready'
 import { STAGE_NAMES, useStage } from '../../lib/stage'
 import { ChainsCard } from '../chains/ChainsCard'
 import { AnswersView } from './AnswersView'
+import { ComposedGuide } from './ComposedGuide'
 import { CreateBundleDialog } from './CreateBundleDialog'
 import { ExperimentsDialog } from './ExperimentsDialog'
 import { VerdictNote } from './VerdictNote'
@@ -123,6 +125,23 @@ export function BundlesPage() {
   const hidden = (bundles.data?.length ?? 0) - (shown?.length ?? 0)
   const unreadable = shown?.filter((bundle) => !bundle.ok).length ?? 0
   const listId = useId()
+  // 式で組み立てた課題の推論パッケージは, 学習のコードが学習の終わりに作り, 画面からは作れない.
+  // 「学習の結果から作る」を出さず, その問題の分が 1 つも無ければ, 無い理由と次にすることを出す
+  const composed = project !== null && (answers.data?.uses ?? null) !== null
+  const missing =
+    composed &&
+    bundles.data !== undefined &&
+    !bundles.data.some((bundle) => belongsToProject(bundle, project))
+  // 実験の一覧のダイアログ (同じ API) とは形が違うので, 別の鍵で持つ
+  const made = useQuery({
+    queryKey: ['experiments', project, 'rows'],
+    queryFn: () => api.experiments(project),
+    enabled: missing,
+  })
+  const composedNext =
+    missing && answers.data && !made.isPending && !progress.isPending
+      ? composedStep(answers.data, made.data?.experiments ?? [], progress.data)
+      : null
   const register = useMutation({
     mutationFn: ({
       path,
@@ -278,8 +297,10 @@ export function BundlesPage() {
   // パッケージ (問題を選んでいれば, その問題の分) が 1 つも無ければ作る. 一覧に推論パッケージが
   // あれば次は行を選ぶことなので, 緑のボタンは無い. ダイアログを開いている間は, ダイアログの
   // 側が緑を持つ
-  const next: 'train' | 'create' | null =
-    needsTrain && onStageChange !== undefined
+  // 式で組み立てた課題では, 案内のボタンが次にすることになる
+  const next: 'train' | 'create' | null = composed
+    ? null
+    : needsTrain && onStageChange !== undefined
       ? 'train'
       : !needsTrain && shown?.length === 0
         ? 'create'
@@ -291,7 +312,7 @@ export function BundlesPage() {
   // 緑と同じく絞った後の数 (選んだ問題の推論パッケージが無ければ開く). ユーザーが開け閉め
   // していなければ, 数が 0 から増えたときに閉じる
   const [addOpen, setAddOpen] = useState<boolean | null>(null)
-  const adding = addOpen ?? shown?.length === 0
+  const adding = addOpen ?? (shown?.length === 0 && !composed)
   // URL の add=experiments で, 足し方を開いて実験の一覧のダイアログを開く (進捗の次にすることと,
   // 段をつなぐ画面のリンクの行き先). 開くのは描く間に決め, 開いた後に add を外す (読み直したときに
   // また開かないため). 登録の途中は, 済むまで開かずに待つ
@@ -317,7 +338,7 @@ export function BundlesPage() {
   }, [addExperiments, dialog, resetRegister, setParams])
   const addId = useId()
   // 足し方ごとのボタンと 1 行の説明 (よく使う順)
-  const ways: {
+  const allWays: {
     key: string
     label: string
     note: string
@@ -363,6 +384,7 @@ export function BundlesPage() {
       onClick: () => samples.mutate(),
     },
   ]
+  const ways = allWays.filter((way) => !(composed && way.key === 'create'))
   const actions = (
     <div className="flex flex-col gap-3">
       <div>
@@ -411,7 +433,19 @@ export function BundlesPage() {
       <PageHeader title="推論" subtitle="学習したモデルで、新しいデータを推論する。" />
       <div className="flex flex-wrap items-start gap-6">
         <div className="flex min-w-0 flex-[999_1_560px] flex-col gap-4">
-          {needsTrain && !chains.isPending && (
+          {composedNext !== null && !autoRegister.isPending && (
+            <ComposedGuide
+              step={composedNext}
+              primary={dialog === null}
+              disabled={busy}
+              onRegister={() => {
+                register.reset()
+                setDialog('experiments')
+              }}
+              onStageChange={onStageChange}
+            />
+          )}
+          {needsTrain && !composed && !chains.isPending && (
             <Card tone="warning">
               <p role="status" className="text-sm">
                 {chained ? (
@@ -484,7 +518,9 @@ export function BundlesPage() {
               {bundles.data.length === 0 && (
                 <div className="p-4">
                   <EmptyState icon={Package} title="推論パッケージがありません" level={3}>
-                    推論パッケージを登録するか、作って足す。試すだけなら「見本の推論パッケージを入れる」を押す。
+                    {composed
+                      ? 'この課題の推論パッケージは、学習が作った後に登録すると、ここに並ぶ。'
+                      : '推論パッケージを登録するか、作って足す。試すだけなら「見本の推論パッケージを入れる」を押す。'}
                   </EmptyState>
                 </div>
               )}
@@ -549,8 +585,11 @@ export function BundlesPage() {
               )}
             </Card>
           )}
-          {/* 足し方を開いておくかは一覧の数で決めるので, 一覧を読んでから出す */}
-          {(bundles.data !== undefined || bundles.error) && actions}
+          {/* 足し方を開いておくかは一覧の数で決めるので, 一覧を読んでから出す. 問題を選んでいれば,
+              作る欄を出すかが決まるまで待つ */}
+          {(bundles.data !== undefined || bundles.error) &&
+            !(project !== null && answers.isPending) &&
+            actions}
         </div>
         <div className="flex-[1_1_260px]">
           <aside aria-label="この画面の補足" className="flex flex-col gap-5 text-sm">

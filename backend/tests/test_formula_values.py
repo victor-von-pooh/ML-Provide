@@ -10,13 +10,23 @@ import ml_inference
 import numpy as np
 import pytest
 import torch
+import yaml
 from fastapi.testclient import TestClient
 from ml_eda import export_dataset, load_data
 from ml_modelcontrol import build_model
 from PIL import Image
-from test_progress import A, auto, client, get, save, stub_needs
+from test_progress import (
+    A,
+    auto,
+    client,
+    get,
+    problems_dir,
+    save,
+    stub_needs,
+)
 
 from ml_provide.briefs import FORMULA_UNCOMPARED
+from ml_provide.progress import UNMADE_SUMMARY, UNREGISTERED_SUMMARY
 
 # 画像 1 件の形と, 縮めた数の個数
 PICTURE = (3, 8, 8)
@@ -257,6 +267,75 @@ def test_values_found(
     assert [row["bundle_id"] for row in rows] == [
         None, None, added["id"], None
     ]
+
+
+def written(client: TestClient, problem: str) -> tuple[Any, Any]:
+    """
+    学習の後に使う値を書いたかと, 学習のコードが推論パッケージを作るかを読む関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    problem: str
+        問題の識別子
+
+    Returns
+    ----------
+    uses: Any
+        式で組み立てる問題に, 学習の後に使う値を書いたか
+    makes: Any
+        書き出した学習のコードが, 推論パッケージを作るか
+    """
+    view = client.get("/api/answers", params={"problem": problem}).json()
+    uses, makes = view["uses"], view["makes"]
+
+    return uses, makes
+
+
+def test_missing_values_tell_next_step(
+    client: TestClient, tmp_path: Path, problem: str
+) -> None:
+    """
+    推論パッケージが無いとき, 学習のコードがそれを作るかで, 書き出し直すか学習
+    するかを分け, 学習が作った後は登録するように伝えることを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+    problem: str
+        問題の識別子
+
+    Returns
+    ----------
+    None
+    """
+    # 前に書き出した学習のコードのまま学習し直しても, 推論パッケージはできない
+    assert written(client, problem) == (True, False)
+    found = get(client, problem).json()
+    assert (found["state"], found["back"], found["summary"]) == (
+        "blocked", "problem", UNMADE_SUMMARY
+    )
+    (tmp_path / "project" / "train.py").write_text(
+        "rows = make_formula_bundles(run_dir)\n", encoding="utf-8"
+    )
+    assert written(client, problem) == (True, True)
+    found = get(client, problem).json()
+    assert (found["state"], found["back"]) == ("blocked", "train")
+
+    train(tmp_path)
+    found = get(client, problem).json()
+    assert (found["state"], found["summary"]) == ("none", UNREGISTERED_SUMMARY)
+
+    # 式で組み立てた課題で, 使う値を書いていない
+    path = problems_dir(tmp_path) / problem / "problem.yaml"
+    made = yaml.safe_load(path.read_text(encoding="utf-8"))
+    made["ml"]["parts"][0]["compose"].pop("uses")
+    path.write_text(yaml.safe_dump(made, allow_unicode=True), encoding="utf-8")
+    assert written(client, problem) == (False, True)
 
 
 def test_values_registered(
