@@ -34,6 +34,7 @@ from ml_provide.api import (
     user_code_error,
 )
 from ml_provide.cache import read_bundle
+from ml_provide.mask_results import folders_beside
 from ml_provide.measure import data_mark, missing_columns
 from ml_provide.reasons import read_reason, user_reason
 
@@ -357,7 +358,10 @@ def write_error(
     return failed
 
 
-def watched_source(bundle: ml_inference.Bundle, source: Path) -> list[Watched]:
+def watched_source(
+    bundle: ml_inference.Bundle, source: Path,
+    options: Optional[dict[str, Any]]
+) -> list[Watched]:
     """
     取り分けるデータを, 読む前に取った印と一緒に返す関数
 
@@ -367,12 +371,15 @@ def watched_source(bundle: ml_inference.Bundle, source: Path) -> list[Watched]:
         推論パッケージ
     source: Path
         データのファイルかフォルダ
+    options: Optional[dict[str, Any]]
+        読み込みの設定 (画像を塗り分けるモデルの, 領域のフォルダの場所を読む)
 
     Returns
     ----------
     watched: list[Watched]
-        データの場所と印. 表のモデルにフォルダを渡されたら空. 必ず取り分け
-        られない理由が返るので, 中のファイルを数え上げない
+        データの場所と印. 表のモデルにフォルダを渡されたか, 画像と領域の
+        フォルダが決まらなければ空. 必ず取り分けられない理由が返るので, 中の
+        ファイルを数え上げない
 
     Raises
     ----------
@@ -384,8 +391,13 @@ def watched_source(bundle: ml_inference.Bundle, source: Path) -> list[Watched]:
     elif bundle.kind in TABLE_KINDS:
         watched = []
     else:
+        try:
+            places = (source, *folders_beside(bundle, source, options))
+        except ValueError:
+            places = ()
         watched = [
-            Watched(source, folder_stamp(source), CHANGED, folder_stamp)
+            Watched(place, folder_stamp(place), CHANGED, folder_stamp)
+            for place in places
         ]
 
     return watched
@@ -435,7 +447,8 @@ def set_aside(
             result = written_sides(
                 lambda: ml_inference.set_aside_rows(
                     bundle, source, directory, body.options
-                ), directory, [watched, *watched_source(bundle, source)]
+                ), directory,
+                [watched, *watched_source(bundle, source, body.options)]
             )
         except Exception as error:
             raise write_error(

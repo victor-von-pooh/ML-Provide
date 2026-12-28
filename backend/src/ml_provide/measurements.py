@@ -25,6 +25,13 @@ from ml_provide.api import (
     user_code_error,
     user_error,
 )
+from ml_provide.mask_results import (
+    NO_CURRENT,
+    NO_SIMPLE,
+    folders_beside,
+    is_mask,
+    rival_positive,
+)
 from ml_provide.measure import (
     MANY_TARGETS,
     Found,
@@ -93,7 +100,8 @@ class MeasureRequest(BaseModel):
     # 比べる相手 (登録した推論パッケージの id か, 前に測った結果の番号)
     other_bundle: Optional[str] = None
     other_measurement: Optional[str] = None
-    # 評価の形に無い測り方の設定 (省くと推論パッケージと問題から決める)
+    # 評価の形に無い測り方の設定 (省くと推論パッケージと問題から決める).
+    # positive は, 画像を塗り分けるモデルでは IoU を測るクラスの名前か領域の値
     target: Optional[str] = None
     positive: Optional[str] = None
     id_column: Optional[str] = None
@@ -507,7 +515,7 @@ def measure(
         except (OSError, *USER_ERRORS) as error:
             raise bundle_error(path, error) from error
         try:
-            mark = data_mark(bundle, source)
+            mark = data_mark(bundle, source, evaluation["data"].get("options"))
             basis = basis_of(
                 evaluation, source, mark, entry, bundle, body.target,
                 body.positive, body.id_column, body.group_column
@@ -523,7 +531,9 @@ def measure(
         simple: tuple[Optional[list[Found]], Optional[str]] = (
             None, MANY_TARGETS
         )
-        if len(basis.targets) == 1:
+        if is_mask(bundle):
+            current, simple = (None, NO_CURRENT), (None, NO_SIMPLE)
+        elif len(basis.targets) == 1:
             spec = rival_spec(store, bundle_id, bundle,
                               {"bundle": {"path": path}}, basis.targets[0])
 
@@ -576,10 +586,15 @@ def measure(
             def measure_other(asked: dict[str, Any]) -> Found:
                 rival, other_made = steady_bundle(other_path)
                 place = Path(asked["data"]["source"]).expanduser().resolve()
+                options = asked["data"].get("options")
+                known = place == source and (
+                    folders_beside(rival, place, options) == basis.beside
+                )
                 same = replace(basis_of(
                     asked, place,
-                    mark if place == source else data_mark(rival, place),
-                    other_entry, rival, body.target, basis.positive,
+                    mark if known else data_mark(rival, place, options),
+                    other_entry, rival, body.target,
+                    rival_positive(bundle, rival, basis.positive),
                     body.id_column, body.group_column
                 ), decision=basis.decision)
 

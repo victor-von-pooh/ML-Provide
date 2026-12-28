@@ -28,7 +28,11 @@ from typing import Any, Optional
 import ml_inference
 import ml_quest
 from ml_inference.evaluation import evaluation_rows, path_version
-from ml_inference.measure import POSITIVE_METRICS
+from ml_inference.measure import (
+    POSITIVE_METRICS,
+    checked_metrics,
+    measurable_metrics,
+)
 from ml_inference.predict import TABLE_KINDS, lead_step, load_source
 from ml_inference.recent import ahead_form
 from ml_inference.set_aside import ROW_ORDER_OPS
@@ -49,6 +53,19 @@ from ml_provide.decided import (
     measure_decided,
     rule_limits,
     rule_note,
+)
+from ml_provide.mask_results import (
+    CLASSES,
+    UNKNOWN,
+    chosen_value,
+    class_word,
+    folders_beside,
+    is_mask,
+    mask_classes,
+    mask_groups,
+    mask_mismatch,
+    renamed_notes,
+    uncounted_notes,
 )
 from ml_provide.periods import (
     PERIOD_METHOD,
@@ -293,7 +310,8 @@ class Basis:
     targets: tuple[str, ...]
         正解の列
     positive: Optional[str]
-        陽性のクラス (適合率と再現率を測らなければ None)
+        陽性のクラス (適合率と再現率を測らなければ None). 画像を塗り分ける
+        モデルでは, IoU を測るクラスの領域の値
     id_column: Optional[str]
         件を見分ける列 (None ならデータの中の位置)
     group_column: Optional[str]
@@ -301,6 +319,9 @@ class Basis:
     decision: Optional[dict[str, Any]] = None
         当たりと答える行を決める損得 (decided.decision_rule の値. 無ければ
         確率の一番高い種類を答えとみなす)
+    beside: tuple[Path, ...] = ()
+        評価のデータの場所の外にある, 一緒に読むフォルダ (画像を塗り分ける
+        モデルの, 別の場所に置いた領域など)
     """
     evaluation: dict[str, Any]
     source: Path
@@ -310,6 +331,7 @@ class Basis:
     id_column: Optional[str]
     group_column: Optional[str]
     decision: Optional[dict[str, Any]] = None
+    beside: tuple[Path, ...] = ()
 
     @property
     def options(self) -> Optional[dict[str, Any]]:
@@ -569,8 +591,24 @@ def basis_of(
     Raises
     ----------
     ValueError
-        期間で測る評価なのに, 先の期を予測する推論パッケージでない場合
+        期間で測る評価なのに, 先の期を予測する推論パッケージでない場合と, 画像
+        を塗り分けるモデルで, 測るクラスかまとまりかフォルダが決まらない場合
     """
+    if is_mask(bundle):
+        # (指標を先に確かめる. 測れない指標なのに, IoU のクラスを選ぶように
+        # 言わないため)
+        checked_metrics(
+            metrics_of(evaluation), measurable_metrics(bundle), None
+        )
+        options = evaluation["data"].get("options")
+        basis = Basis(
+            evaluation=evaluation, source=source, mark=mark,
+            targets=(target or str(bundle.info["items"]["target"]),),
+            positive=chosen_value(bundle, positive), id_column=id_column,
+            group_column=group_column or mask_groups(bundle, options),
+            beside=folders_beside(bundle, source, options)
+        )
+        return basis
     problem = linked_problem(entry)
     names = set(metrics_of(evaluation))
     needs = bool(names & set(POSITIVE_METRICS))
@@ -755,7 +793,7 @@ def measured_once(
     if content is None:
         content = make()
         # 前のデータの番号に, 新しいデータの結果を残さないため
-        if path_version(basis.source) != basis.mark:
+        if folders_mark(basis.source, basis.beside) != basis.mark:
             raise ValueError(CHANGED)
         write_measurement(store, measurement_id, content)
 
@@ -785,7 +823,9 @@ def content_of(
     content: dict[str, Any]
         ml_quest.measured の値. subject に, 測り方の設定 (reading) と, 正解を
         2 つに分けた後の値として読んだことを知らせるか (split_target) を足す.
-        期間で測ったなら, 切りそろえるための記録 (recut) も入れる
+        期間で測ったなら, 切りそろえるための記録 (recut) も, 画像を塗り分ける
+        モデルなら, 数えなかった領域の値ごとの画像の数 (unknown_values) も
+        入れる
     """
     # 学習に無い種類の正解は, ML-Inference が名前ごとに数え, ML-Quest は合計
     # で受け取る
@@ -798,8 +838,9 @@ def content_of(
         datetime.now().astimezone().isoformat(), counted["data_version"],
         counted["left_out"], learned_checked, unknown
     )
-    if RECUT in counted:
-        content[RECUT] = counted[RECUT]
+    content.update({
+        key: counted[key] for key in (RECUT, UNKNOWN) if key in counted
+    })
 
     return content
 
@@ -833,7 +874,31 @@ def bundle_mark(path: Path, weights: Optional[Path]) -> str:
     return mark
 
 
-def data_mark(bundle: ml_inference.Bundle, source: Path) -> str:
+def folders_mark(source: Path, beside: Sequence[Path]) -> str:
+    """
+    評価のデータの場所と, その外にある一緒に読むフォルダの, 中身の印を返す関数
+
+    Parameters
+    ----------
+    source: Path
+        評価のデータの場所
+    beside: Sequence[Path]
+        外にあるフォルダ (mask_results.folders_beside の値)
+
+    Returns
+    ----------
+    mark: str
+        中身の印
+    """
+    mark = "-".join(path_version(place) for place in (source, *beside))
+
+    return mark
+
+
+def data_mark(
+    bundle: ml_inference.Bundle, source: Path,
+    options: Optional[dict[str, Any]] = None
+) -> str:
     """
     評価のデータの中身の印を返す関数
 
@@ -843,6 +908,8 @@ def data_mark(bundle: ml_inference.Bundle, source: Path) -> str:
         推論パッケージ
     source: Path
         評価のデータの場所
+    options: Optional[dict[str, Any]] = None
+        読み込みの設定 (画像を塗り分けるモデルの, 領域のフォルダの場所を読む)
 
     Returns
     ----------
@@ -852,14 +919,16 @@ def data_mark(bundle: ml_inference.Bundle, source: Path) -> str:
     Raises
     ----------
     ValueError
-        表の推論パッケージにフォルダを渡されたか, 読めないファイルの場合
+        表の推論パッケージにフォルダを渡されたか, 画像と領域のフォルダが決まら
+        ないか, 読めないファイルの場合
     """
     # 表の推論パッケージは推論と同じ文でフォルダを断る. 印を取るために, 中の
     # ファイルを全て読む前に
     if source.is_dir() and bundle.kind in TABLE_KINDS:
         load_source(bundle, source)
+    beside = folders_beside(bundle, source, options)
     try:
-        mark: str = path_version(source)
+        mark = folders_mark(source, beside)
     except PermissionError as error:
         name = Path(error.filename or source).name
         raise ValueError(UNREADABLE_FILE.format(name=name)) from error
@@ -1104,15 +1173,19 @@ def measure_model(
             # (目的変数が複数あって 1 つを選んでいなければ, 全てで測る)
             target = basis.targets[0] if len(basis.targets) == 1 else None
             names = metrics_of(basis.evaluation)
+            arguments = {
+                **basis.arguments(),
+                "positive": class_word(bundle, basis.positive),
+            }
             if basis.decision is None:
                 counted = ml_inference.measure_bundle(
                     bundle, basis.source, names, target=target,
-                    period=period, **basis.arguments()
+                    period=period, **arguments
                 )
             else:
                 counted = measure_decided(
                     bundle, basis.source, names, basis.decision, target,
-                    **basis.arguments()
+                    **arguments
                 )
         if bundle_mark(Path(entry["path"]), weights_of(bundle)) != mark:
             raise ValueError(REBUILT)
@@ -1121,6 +1194,8 @@ def measure_model(
             subject["period"] = period_record(period)
         if basis.decision is not None:
             subject["limits"] = rule_limits(basis.decision)
+        if is_mask(bundle):
+            subject[CLASSES] = mask_classes(bundle)
         content = content_of(
             basis, subject, counted, counted["learned_checked"]
         )
@@ -1434,13 +1509,14 @@ def require_same_setting(
     ----------
     ValueError
         正解の列, 陽性のクラス, 件を見分ける列, 数え方のバージョンのどれかが
-        違う場合と, 期間で測ったのに予測するものか期間の区切りが違う場合
+        違う場合と, 期間で測ったのに予測するものか期間の区切りが違う場合と,
+        画像を塗り分ける 2 つのモデルで, 数える画素が違う場合
     """
     readings = [item["subject"].get("reading") or {}
                 for item in (first, second)]
     if readings[0].get("counting") != readings[1].get("counting"):
         raise ValueError(OLD_COUNTING)
-    reason = period_mismatch(first, second)
+    reason = period_mismatch(first, second) or mask_mismatch(first, second)
     if reason is not None:
         raise ValueError(reason)
     for key, name in SAME_SETTINGS.items():
@@ -1863,7 +1939,8 @@ def judge(
         choice = ml_quest.judge_choice(*same_period(result, other),
                                        question.get("margin"))
         return {"kind": kind, **asdict(choice),
-                "limits": [*choice.limits, *narrow_notes(result)]}
+                "limits": [*choice.limits, *narrow_notes(result),
+                           *renamed_notes(result, other)]}
     usable = ml_quest.judge_usable(
         result, question.get("line"), current, simple
     )
@@ -1926,7 +2003,8 @@ def gap_between(
         "period": shared_period(first, second),
         "notes": [note for content, note in (
             (result, UNCHECKED_RESULT), (other, UNCHECKED_OTHER)
-        ) if content["learned_checked"] is False] + narrow_notes(first),
+        ) if content["learned_checked"] is False] + narrow_notes(first)
+        + renamed_notes(first, second),
     }
 
     return gap
@@ -1977,6 +2055,6 @@ def notes_of(content: dict[str, Any], set_aside: bool) -> list[str]:
             names="、".join(f"「{name}」" for name in subject["unrestored"]),
             where="評価のデータ"
         ))
-    notes += past_notes(content)
+    notes += past_notes(content) + uncounted_notes(content)
 
     return notes
