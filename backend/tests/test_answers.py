@@ -11,7 +11,13 @@ from ml_quest.compose_role import read_composed
 from ml_quest.problem import set_value
 from test_progress import client, save  # noqa: F401
 
-from ml_provide.answers import CHANGED, RUNNING, STOPPED, UNFINISHED
+from ml_provide.answers import (
+    CHANGED,
+    RUNNING,
+    STOPPED,
+    UNFINISHED,
+    text_parts,
+)
 
 # 求めた値が答えの課題の理由の文 (ML-Quest の stage_needs)
 REASON = "求めた値そのものが答えです。"
@@ -354,3 +360,44 @@ def test_answers_tell_changed_numbers(
         "需要 の式の数: 150 → 180)。"
     ))
     assert ask(client, "progress")["state"] == "done"
+
+
+def test_same_problem_copy_is_read_once(
+    client: TestClient, tmp_path: Path,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    同じ写しの実験が何件あっても, 式を読み直すのは 1 回だけなことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        ユーザー
+    tmp_path: Path
+        一時ディレクトリ
+    monkeypatch: pytest.MonkeyPatch
+        差し替え
+
+    Returns
+    ----------
+    None
+    """
+    project = tmp_path / "project"
+    problem = formula_problem(TERMS)
+    for hour in ("10", "11", "12"):
+        run = add_run(project, f"{hour}-00-00",
+                      f"2026-01-01T{hour}:00:00+09:00")
+        write_config(run, problem)
+    save(tmp_path, PROBLEM_ID, formula_problem(TERMS), project)
+    reads: list[str] = []
+    monkeypatch.setattr(
+        "ml_provide.answers.read_composed",
+        lambda problem: (reads.append("読んだ"), read_composed(problem))[1]
+    )
+    text_parts.cache_clear()
+
+    ask(client, "progress")
+    ask(client, "progress")
+
+    # 3 件の同じ写しで 1 回と, 今の問題 (学習のプロジェクトの記録がある) で 1 回
+    assert len(reads) == 2

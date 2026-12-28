@@ -13,6 +13,7 @@ import logging
 import os
 import re
 from datetime import datetime
+from functools import lru_cache
 from pathlib import Path
 from typing import Any, Optional
 from urllib.parse import quote
@@ -48,6 +49,9 @@ SAMPLE_HEADS = ("solution_", "use_")
 MAX_BYTES = 20 * 1024 * 1024
 PREVIEW_ROWS = 20
 MAX_RUNS = 100
+
+# 問題の設定の中身ごとに, 式の読み取りの結果を使い回す数の上限
+MAX_PARTS = 64
 
 # 答えをそのまま使えない理由の画面の文 (守る条件と数にならない値の文は
 # ML-Quest の read_unmet)
@@ -207,6 +211,42 @@ def answer_parts(config: dict[str, Any]) -> dict[str, Any]:
     return compared
 
 
+@lru_cache(maxsize=MAX_PARTS)
+def text_parts(text: str) -> Optional[str]:
+    """
+    問題の設定の中身から, 書き出される式の答えが変わる所を返す関数
+
+    実験の写しは書き出し直すまで同じ中身なので, 中身ごとに結果を使い回す
+    (呼び出し側が書き換えないように文字列で返す)
+
+    Parameters
+    ----------
+    text: str
+        問題の設定のファイルの中身
+
+    Returns
+    ----------
+    parts: Optional[str]
+        answer_parts の値の JSON (読めないか, 式に直す所があれば None)
+    """
+    try:
+        problem = yaml.safe_load(text)
+        if not isinstance(problem, dict) or not isinstance(
+            problem.get("format_version"), int
+        ):
+            return None
+        reading = read_composed(ml_quest.upgrade_problem(problem))
+        if reading.faults:
+            return None
+        parts = json.dumps(answer_parts(compose_config(reading)))
+    except (ValueError, TypeError, KeyError, AttributeError,
+            RecursionError, yaml.YAMLError) as error:
+        LOGGER.warning("問題の式を読めません", exc_info=error)
+        return None
+
+    return parts
+
+
 def problem_parts(path: Path) -> Optional[dict[str, Any]]:
     """
     問題の設定から書き出される式の, 答えが変わる所を返す関数
@@ -226,16 +266,14 @@ def problem_parts(path: Path) -> Optional[dict[str, Any]]:
             path.stat().st_size > MAX_BYTES
         ):
             return None
-        reading = read_composed(
-            ml_quest.upgrade_problem(ml_quest.load_problem(path))
-        )
-        if reading.faults:
-            return None
-        parts = answer_parts(compose_config(reading))
-    except (OSError, ValueError, TypeError, KeyError, AttributeError,
-            RecursionError, yaml.YAMLError) as error:
+        text = path.read_text(encoding="utf-8")
+    except (OSError, ValueError) as error:
         LOGGER.warning("問題の式を読めません", exc_info=error)
         return None
+    found = text_parts(text)
+    parts: Optional[dict[str, Any]] = None if found is None else json.loads(
+        found
+    )
 
     return parts
 
