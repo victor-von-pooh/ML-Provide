@@ -74,8 +74,9 @@ NUMBER_KEYS = (
     (r"compose\.values\.(.+)", " の式"),
     (r"compose\.places\.(.+?)\.low", " の下限"),
     (r"compose\.places\.(.+?)\.high", " の上限"),
-    (r"compose\.places\.(.+)", ""),
-    (r"compose\.loops\.(.+)\.(?:start|next)", " の式"),
+    (r"compose\.places\.(.+)", " の範囲"),
+    (r"compose\.loops\..+\.state\.(.+)\.start", " の始めの値 の式"),
+    (r"compose\.loops\..+\.state\.(.+)\.next", " の次の値 の式"),
     (r"compose\.(?:terms|uses)\.(.+)\.formula", " の式"),
     (r"compose\.unknowns\.(.+)\.low", " の下限"),
     (r"compose\.unknowns\.(.+)\.high", " の上限")
@@ -315,6 +316,35 @@ def changed_since(run: Path, current: Optional[dict[str, Any]]) -> bool:
     return used == exported and current != exported
 
 
+def is_grid(before: Any, after: Any) -> bool:
+    """
+    変える前と後が, 同じ大きさの行と列の表かを返す関数
+
+    Parameters
+    ----------
+    before: Any
+        問題の値
+    after: Any
+        実験の値
+
+    Returns
+    ----------
+    grid: bool
+        どちらも数の並びの並びで, 行の数と列の数が同じなら True
+    """
+    if not (isinstance(before, list) and isinstance(after, list)):
+        return False
+    if not before or len(before) != len(after):
+        return False
+    grid = all(
+        isinstance(old, list) and isinstance(new, list) and len(old) == len(new)
+        and not any(isinstance(item, list) for item in old + new)
+        for old, new in zip(before, after, strict=True)
+    )
+
+    return grid
+
+
 def value_changes(before: Any, after: Any, place: str = "") -> list[str]:
     """
     変える前と後の値の違いを, 画面の言い方で返す関数
@@ -331,8 +361,18 @@ def value_changes(before: Any, after: Any, place: str = "") -> list[str]:
     Returns
     ----------
     changes: list[str]
-        「の 4 番目: 4 → 8」の形の文
+        「の 4 番目: 4 → 8」か「の 2 行 3 列: 4 → 8」の形の文
     """
+    if not place and is_grid(before, after):
+        changes = []
+        pairs = zip(before, after, strict=True)
+        for row, (old_row, new_row) in enumerate(pairs, 1):
+            cells = zip(old_row, new_row, strict=True)
+            for column, (old, new) in enumerate(cells, 1):
+                changes += value_changes(
+                    old, new, f" の {row} 行 {column} 列"
+                )
+        return changes
     if isinstance(before, list) and isinstance(after, list) and (
         len(before) == len(after)
     ):
@@ -382,11 +422,23 @@ def changed_numbers(run: Path) -> Optional[str]:
                 found = re.fullmatch(pattern, str(key))
                 if found is None:
                     continue
+                before, after = value["default"], value["experiment"]
                 name = found.group(1) + word
-                changes += [
-                    name + change for change in
-                    value_changes(value["default"], value["experiment"])
-                ]
+                # 式でなく数を直接書いた所は, 式と呼ばない
+                if not isinstance(before, str):
+                    name = name.removesuffix(" の式")
+                if word == " の範囲" and isinstance(before, list):
+                    # [下限, 上限] と書いた範囲
+                    pairs = zip(("下限", "上限"), before, after, strict=True)
+                    changes += [
+                        f"{name} の{label}: {old} → {new}"
+                        for label, old, new in pairs if old != new
+                    ]
+                else:
+                    changes += [
+                        name + change
+                        for change in value_changes(before, after)
+                    ]
                 break
     except (OSError, ValueError, TypeError, KeyError, AttributeError,
             RecursionError, yaml.YAMLError) as error:

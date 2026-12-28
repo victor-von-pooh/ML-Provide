@@ -16,6 +16,7 @@ from ml_provide.answers import (
     RUNNING,
     STOPPED,
     UNFINISHED,
+    changed_numbers,
     text_parts,
 )
 
@@ -401,3 +402,41 @@ def test_same_problem_copy_is_read_once(
 
     # 3 件の同じ写しで 1 回と, 今の問題 (学習のプロジェクトの記録がある) で 1 回
     assert len(reads) == 2
+
+
+@pytest.mark.parametrize(("key", "before", "after", "words"), [
+    ("compose.constants.費用", [[1, 3], [4, 2]], [[1, 3], [4, 9]],
+     "費用 の 2 行 2 列: 2 → 9"),
+    ("compose.places.x", [0, 1], [0, 2], "x の範囲 の上限: 1 → 2"),
+    ("compose.loops.50 回.state.pos.next", "pos + 0.1 * v",
+     "pos + 0.2 * v", "pos の次の値 の式の数: 0.1 → 0.2"),
+    ("compose.loops.50 回.state.pos.start", 0, 1, "pos の始めの値: 0 → 1")
+])
+def test_changed_numbers_words(
+    tmp_path: Path, key: str, before: Any, after: Any, words: str
+) -> None:
+    """
+    表, 範囲, 繰り返しの式で変えた数の言い方を確かめる関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        一時ディレクトリ
+    key: str
+        diff.yaml の項目
+    before: Any
+        問題の値
+    after: Any
+        実験の値
+    words: str
+        出す言い方
+
+    Returns
+    ----------
+    None
+    """
+    (tmp_path / "diff.yaml").write_text(yaml.safe_dump(
+        {key: {"default": before, "experiment": after}}, allow_unicode=True
+    ), encoding="utf-8")
+
+    assert changed_numbers(tmp_path) == f"問題と違う数で解いた答えです ({words})。"
