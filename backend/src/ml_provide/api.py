@@ -88,6 +88,7 @@ from ml_provide.class_words import (
     spoken,
     worded,
 )
+from ml_provide.formula_values import formula_values
 from ml_provide.licenses import bundle_licenses
 from ml_provide.member_ids import (
     restore_current,
@@ -1224,9 +1225,14 @@ def get_bundle(request: Request, bundle_id: str) -> dict[str, Any]:
     Returns
     ----------
     view: dict[str, Any]
-        登録と説明
+        登録と説明と, 同じ学習から値ごとに作った推論パッケージの一覧
+        (formula_values. 値ごとに作ったものでなければ空)
     """
-    view = bundle_view(find_bundle(request, bundle_id))
+    entry = find_bundle(request, bundle_id)
+    view = {
+        **bundle_view(entry),
+        "formula_values": formula_values(entry, get_store(request).read()),
+    }
 
     return view
 
@@ -1414,7 +1420,10 @@ def noise_source(
         raise HTTPException(400, "作る件数を指定してください。")
 
     # 件数の上限 (始まりの雑音を全ての件の分を一度に作るため)
-    shape = [int(v) for v in bundle.output_info.get("shape") or []]
+    output = bundle.output_info
+    shape = [int(v) for v in (
+        output.get("shape") or output.get("target_shape") or []
+    )]
     most = sample_limit(shape)
     if body.count > most:
         raise HTTPException(
@@ -2892,9 +2901,11 @@ def conclude_into(
     ValueError
         決め方にエラーがある場合
     """
-    # 列の出力でない結果は件数だけ (conclude をかけず, 配列は持ち越し)
+    # 列の出力でない結果は件数だけ (conclude をかけず, 配列は持ち越し).
+    # 書いた式で求めた値の結果は, 値の名前と式の文が消えないようにそのまま
     if not is_column(meta):
-        count_into(place, meta)
+        if not meta.get("formula"):
+            count_into(place, meta)
         return
 
     # 判断の列を除いた予測からの出し直し (正解の出どころの文は結論の文に
@@ -4131,6 +4142,7 @@ def result_view(
         "price": meta.get("price"),
         "demand": meta.get("demand"),
         "search": meta.get("search"),
+        "formula": meta.get("formula"),
         "segments": meta.get("segments"),
         "top_classes": meta.get("top_classes"),
         "chain": meta.get("chain"),

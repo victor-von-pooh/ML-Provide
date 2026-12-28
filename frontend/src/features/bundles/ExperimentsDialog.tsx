@@ -17,13 +17,24 @@ import { STAGE_NAMES, useStage } from '../../lib/stage'
 import { VerdictNote } from './VerdictNote'
 
 /** 一覧から登録する推論パッケージの名前 (問題の名前と実験の場所) */
-function experimentName(row: { problem: string; experiment: string }): string {
-  return `${row.problem} (${row.experiment})`
+function experimentName(row: { problem: string; experiment: string; value?: string }): string {
+  const name = `${row.problem} (${row.experiment})`
+  return row.value ? `${row.value} / ${name}` : name
+}
+
+/** 使う値の推論パッケージを作れなかった理由 (値ごとの行だけが持つ) */
+function reasonOf(row: ExperimentRow | PolicyExperimentRow): string | null {
+  return 'reason' in row ? (row.reason ?? null) : null
 }
 
 /** 行の判定 (推論パッケージの行だけが持つ. 方策パッケージの行は null) */
 function verdictOf(row: ExperimentRow | PolicyExperimentRow): RunVerdict | null {
   return 'verdict' in row ? row.verdict : null
+}
+
+/** 一覧の行を見分ける文字 (推論パッケージの無い値の行は, 実験と値の名前) */
+function experimentKey(row: ExperimentRow | PolicyExperimentRow): string {
+  return row.path ?? `${row.project}\n${experimentName(row)}`
 }
 
 /** 一覧の 1 行と, 登録済みなら開く画面の場所 */
@@ -126,6 +137,7 @@ export function ExperimentsDialog({
   const chosenText = chosenProblem(named)
   // 一覧の行の推論パッケージを登録する (選んだ問題の実験のパッケージは, その問題につなぐ)
   const register = (row: ExperimentRow | PolicyExperimentRow) =>
+    row.path !== null &&
     onRegister(
       row.path,
       experimentName(row),
@@ -198,15 +210,26 @@ export function ExperimentsDialog({
           </thead>
           <tbody>
             {data.experiments.map(({ row, opened }) => (
-              <tr key={row.path} className="border-b border-line last:border-0">
+              <tr key={experimentKey(row)} className="border-b border-line last:border-0">
                 <th scope="row" className="px-2 py-2 text-left font-normal">
+                  {'value' in row && row.value && (
+                    <span className="block font-medium">{row.value}</span>
+                  )}
                   <span className="font-medium">{row.problem}</span>{' '}
                   <span className="break-all font-mono text-xs">{row.experiment}</span>
-                  <span className="block break-all font-mono text-xs text-ink-3">{row.path}</span>
+                  {row.path !== null && (
+                    <span className="block break-all font-mono text-xs text-ink-3">{row.path}</span>
+                  )}
                   <span className="block text-xs text-ink-2 sm:hidden">
                     {`推論パッケージを作った時刻: ${formatTime(row.modified)}`}
                   </span>
-                  {!opened && <VerdictNote verdict={verdictOf(row)} />}
+                  {reasonOf(row) !== null ? (
+                    <span className="block text-xs text-ink-2">
+                      推論パッケージを作れませんでした。{reasonOf(row)}
+                    </span>
+                  ) : (
+                    !opened && <VerdictNote verdict={verdictOf(row)} />
+                  )}
                 </th>
                 <td className="hidden whitespace-nowrap px-2 py-2 text-ink-2 sm:table-cell">
                   {formatTime(row.modified)}
@@ -220,7 +243,7 @@ export function ExperimentsDialog({
                     >
                       登録済み
                     </Link>
-                  ) : verdictOf(row)?.level === 'bad' ? (
+                  ) : row.path === null ? null : verdictOf(row)?.level === 'bad' ? (
                     // 赤の実験は「登録」の代わりに, 判定を承知の上で登録するボタン
                     <Button
                       variant="ghost"
