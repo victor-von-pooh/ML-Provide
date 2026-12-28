@@ -46,6 +46,7 @@ import type {
   ShapeOptions,
   Side,
   SideBySide,
+  SideBySideData,
   SideChoice,
   StageProgress,
   TestSplit,
@@ -81,6 +82,13 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   // 中身の無い応答 (消した場合の 204) は undefined
   if (response.status === 204) return undefined as T
   return (await response.json()) as T
+}
+
+/** 文のファイルを返す API を呼ぶ */
+async function requestText(path: string): Promise<string> {
+  const response = await fetchApi(path)
+  if (!response.ok) throw new ApiError(response.status, await readError(response))
+  return response.text()
 }
 
 /** ML-Studio で選んだ問題の識別子の検索の文 (選んでいなければ空) */
@@ -309,16 +317,23 @@ export function createApi(base: string, problemBase?: string) {
     groupPhotoUrl: (id: string, path: string) =>
       `${base}/results/${id}/group-photo?${new URLSearchParams({ path }).toString()}`,
     deleteResult: (id: string) => request<void>(`${base}/results/${id}`, { method: 'DELETE' }),
-    /** 2 つの推論パッケージの見比べを始めるか, 前の続きを開く (出力は裏で作るので, すぐ返る) */
-    startSideBySide: (bundles: [string, string]) =>
-      request<SideBySide>(`${base}/side-by-side`, json('POST', { bundles })),
+    /**
+     * 2 つの推論パッケージの見比べを始めるか, 前の続きを開く (出力は裏で作るので, すぐ返る).
+     * 文を作るモデルでは, 2 つに渡す文のデータ (data) が要る
+     */
+    startSideBySide: (
+      bundles: [string, string],
+      data?: Pick<SideBySideData, 'source' | 'options'>,
+    ) => request<SideBySide>(`${base}/side-by-side`, json('POST', { bundles, data })),
     /** 推論パッケージを見比べた記録 (新しい順) */
     sideBySides: (bundle: string) =>
       request<SideBySide[]>(`${base}/side-by-side?bundle=${encodeURIComponent(bundle)}`),
     sideBySide: (id: string) => request<SideBySide>(`${base}/side-by-side/${id}`),
-    /** 組の左か右の出力のファイルの場所 (始め直すと中身が変わるので, 始めた時刻を付ける) */
-    sideUrl: (view: SideBySide, number: number, side: Side) =>
+    /** 組の左か右の出力か入力のファイルの場所 (始め直すと中身が変わるので, 始めた時刻を付ける) */
+    sideUrl: (view: SideBySide, number: number, side: Side | 'input') =>
       `${base}/side-by-side/${view.id}/pairs/${number}/${side}?${new URLSearchParams({ at: view.created_at }).toString()}`,
+    /** 見比べる文 (sideUrl の場所) を読む */
+    sideText: (url: string) => requestText(url),
     answerSide: (id: string, number: number, choice: SideChoice) =>
       request<SideBySide>(`${base}/side-by-side/${id}/pairs/${number}`, json('PUT', { choice })),
     /** 全ての組に答えた見比べを数える */

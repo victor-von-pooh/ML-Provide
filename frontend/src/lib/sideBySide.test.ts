@@ -1,5 +1,5 @@
-import type { SideBySide } from '../api/types'
-import { keyAction, modelNames, sideBySideStatus } from './sideBySide'
+import type { Bundle, SideBySide } from '../api/types'
+import { isOutdated, keyAction, modelNames, sideBySideStatus, sideKind } from './sideBySide'
 
 afterEach(() => {
   document.body.innerHTML = ''
@@ -52,11 +52,50 @@ describe('keyAction', () => {
   })
 })
 
+describe('左右のキーだけを見るとき', () => {
+  it('画面を動かす ↑ と ↓ は答えにしない', () => {
+    const at = (key: string) => keyAction(new KeyboardEvent('keydown', { key }), true)
+    expect(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].map(at)).toEqual([
+      'left',
+      'right',
+      null,
+      null,
+    ])
+  })
+})
+
+describe('sideKind', () => {
+  it('ノイズから画像を作るものと、文から文を作るものだけを見比べられる', () => {
+    const kinds = [
+      ['noise', 'image'],
+      ['text', 'text'],
+      ['noise', 'table'],
+      ['text', 'class'],
+      ['image', 'text'],
+      ['audio', 'text'],
+    ].map(([kind, form]) => sideKind({ description: { kind, output: { form } } } as Bundle))
+    expect(kinds).toEqual(['image', 'text', null, null, null, null])
+    expect(sideKind({ description: null } as Bundle)).toBeNull()
+  })
+})
+
+describe('isOutdated', () => {
+  it('モデルか入力のデータの中身が変わっていれば、同じ条件では続けられない', () => {
+    const view = (model: string, data: string | null) =>
+      ({ models: [{ bundle_now: model }], data: data && { now: data } }) as SideBySide
+    expect(isOutdated(view('same', null))).toBe(false)
+    expect(isOutdated(view('same', 'same'))).toBe(false)
+    expect(isOutdated(view('changed', null))).toBe(true)
+    expect(isOutdated(view('same', 'changed'))).toBe(true)
+  })
+})
+
 describe('sideBySideStatus', () => {
   it('進みか、良いと言えるモデルを出す', () => {
     const view: SideBySide = {
       id: 'c',
       kind: 'image',
+      data: null,
       created_at: '',
       models: [
         { bundle: 'a', name: '前', added_at: null, bundle_now: 'same' },
@@ -73,7 +112,14 @@ describe('sideBySideStatus', () => {
       ],
       result: null,
     }
-    const result = { models: [], same: 0, gap: { value: 0, low: 0, high: 0 }, limits: [] }
+    const result = {
+      models: [],
+      same: 0,
+      gap: { value: 0, low: 0, high: 0 },
+      alike: null,
+      limits: [],
+      more: 0,
+    }
     expect(sideBySideStatus(view)).toBe('2 組のうち 1 組に答えた')
     expect(sideBySideStatus({ ...view, state: 'making' })).toBe('見比べるものを作っている途中')
     expect(sideBySideStatus({ ...view, result: { ...result, chosen: 'b', can_add: false } })).toBe(

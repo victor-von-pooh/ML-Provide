@@ -4,8 +4,8 @@ import clsx from 'clsx'
 import { useApi } from '../../api/client'
 import type { SideBySide, SideBySideResult } from '../../api/types'
 import { Button, Card, ErrorBox, Fold, StatTile } from '../../components/common'
-import { isRebuilt, modelNames } from '../../lib/sideBySide'
-import { SideOutput } from './SideOutput'
+import { isOutdated, modelNames } from '../../lib/sideBySide'
+import { SideOutput, TextOutput } from './SideOutput'
 
 /** 割合の差を, 符号の付いたポイントにする */
 function points(value: number): string {
@@ -32,7 +32,7 @@ function PairsFold({ view, names }: { view: SideBySide; names: string[] }) {
   const api = useApi()
   return (
     <Fold title="組ごとのモデルと答え">
-      <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+      <ul className={clsx('grid gap-4', !view.data && 'md:grid-cols-2 xl:grid-cols-3')}>
         {view.pairs.map((pair, number) => {
           const left = view.models.findIndex((model) => model.bundle === pair.left)
           return (
@@ -40,7 +40,15 @@ function PairsFold({ view, names }: { view: SideBySide; names: string[] }) {
               <p className="mb-2 text-xs text-ink-3">
                 {number + 1} 組目{pair.choice === 'same' && ' (同じくらい)'}
               </p>
-              <div className="grid grid-cols-2 gap-2">
+              {view.data && (
+                <div className="mb-2">
+                  <TextOutput
+                    url={api.sideUrl(view, number, 'input')}
+                    label={`${number + 1} 組目の渡した文`}
+                  />
+                </div>
+              )}
+              <div className="grid grid-cols-2 items-start gap-2">
                 {(['left', 'right'] as const).map((side, index) => {
                   const name = names[index === 0 ? left : 1 - left] ?? ''
                   const chosen = pair.choice === side
@@ -91,6 +99,9 @@ export function ComparedCard({
   const names = modelNames(view.models)
   const total = view.pairs.length
   const chosen = names[view.models.findIndex((model) => model.bundle === result.chosen)]
+  const { alike } = result
+  // 入力のデータから組を作るときは, 2 つの文が同じ件を除くので, 上限より少なくなることがある
+  const added = view.data ? `最大 ${result.more} 組` : `${result.more} 組`
   return (
     <div className="flex min-w-0 flex-col gap-4">
       <Card
@@ -111,24 +122,32 @@ export function ComparedCard({
           ))}
           <StatTile label="同じくらい" value={`${result.same} 組`} />
         </div>
-        <p className="mt-4 text-sm">{gapText(result.gap, names)}</p>
+        <p className="mt-4 text-sm">
+          {alike}
+          {alike && '違った件だけで数えると、'}
+          {gapText(result.gap, names)}
+        </p>
         {result.limits.length > 0 && (
           <ul className="mt-2 list-disc pl-5 text-sm text-ink-2">
-            {result.limits.map((limit) => (
-              <li key={limit}>{limit}</li>
-            ))}
+            {/* (すぐ上に書いた文は繰り返さない) */}
+            {result.limits
+              .filter((limit) => !alike || !limit.startsWith(alike))
+              .map((limit) => (
+                <li key={limit}>{limit}</li>
+              ))}
           </ul>
         )}
-        {/* (作り直されていると, 同じモデルでは足せない) */}
-        {result.can_add && !isRebuilt(view) && (
+        {/* (モデルかデータが変わっていると, 同じ条件では足せない) */}
+        {result.can_add && !isOutdated(view) && (
           <div className="mt-4 border-t border-line pt-4">
             <p className="mb-3 text-sm text-ink-2">
-              あと {total} 組を見ると、分かるかもしれません。足せるのは 1
+              あと{view.data ? '' : ' '}
+              {added}を見ると、分かるかもしれません。足せるのは 1
               度だけです。足すと、本当は差が無いのに「良い」と出るおそれが、10 % から 15 %
               ほどに上がります。どの組をどちらのモデルが作ったかは、足した分も見終わると見られます。
             </p>
             <Button variant="primary" disabled={more.isPending} onClick={() => more.mutate()}>
-              あと {total} 組見る
+              {view.data ? `組を足す (${added})` : `あと ${added}見る`}
             </Button>
             {/* (足す組を作れなかったら, サーバーは前の結果に理由を付けて返す) */}
             {(more.error ?? view.error) && (

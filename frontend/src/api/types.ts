@@ -2334,10 +2334,30 @@ export interface SideBySideResult {
   chosen: string | null
   /** 選ばれた割合の差 (1 つ目 - 2 つ目) と 90 % の信頼区間 */
   gap: { value: number; low: number | null; high: number | null }
+  /** 2 つの出力が同じだった件を外したことの文. 差は違った件だけでのもの (外していなければ null) */
+  alike: string | null
   /** 答えの限界の文 */
   limits: string[]
   /** 分からなかったので, 組を足せるか */
   can_add: boolean
+  /** 足せる組の数の上限 */
+  more: number
+}
+
+/** 2 つのモデルに渡す入力のデータと, 使った件の数 */
+export interface SideBySideData {
+  source: string
+  options: Record<string, unknown> | null
+  /** データの中身が, 始めたときと同じ, 変わっている, 消えているか読めない */
+  now: 'same' | 'changed' | 'missing'
+  /** どちらのモデルも学習に使っていない件の数 */
+  usable: number
+  /** 出力を作った件の数 */
+  tried: number
+  /** 2 つの出力が同じだった件の数 */
+  same: number
+  /** どちらかのモデルが出力を作れなかった件の数 */
+  failed: number
 }
 
 /** 2 つのモデルが作ったものを人が見比べる記録 (`/api/side-by-side`) */
@@ -2346,6 +2366,8 @@ export interface SideBySide {
   /** 出力の種類 (見せる部品を選ぶ) */
   kind: string
   created_at: string
+  /** 入力のデータ (画像のように入力の要らないモデルでは null) */
+  data: SideBySideData | null
   /** 見比べる 2 つ (並びは左右と関係ない) */
   models: SideBySideModel[]
   /** 出力を作っている, 作れずに止まった, 答えられる, 数え終えた */

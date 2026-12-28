@@ -1,7 +1,9 @@
+import { useQuery } from '@tanstack/react-query'
 import clsx from 'clsx'
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 
-import { Button } from '../../components/common'
+import { useApi } from '../../api/client'
+import { Button, ErrorBox, Spinner } from '../../components/common'
 
 /** これより小さい画像は, 引き伸ばすとぼやけるので, 画素のまま大きくする (2 枚とも同じ決まり) */
 const SMALL_PIXELS = 128
@@ -53,8 +55,44 @@ function ImageOutput({ url, label, onReady }: OutputProps) {
   )
 }
 
+/** 文の出力と入力 (改行もそのまま見せる) */
+export function TextOutput({ url, label, onReady }: OutputProps) {
+  const api = useApi()
+  // (同じ組の文は変わらない. 1 つ前に戻ったときに読み直さない)
+  const { data, error, refetch } = useQuery({
+    queryKey: ['side-text', url],
+    queryFn: () => api.sideText(url),
+    staleTime: Infinity,
+  })
+  const loaded = data !== undefined
+  useEffect(() => {
+    if (loaded) onReady?.()
+  }, [loaded, onReady])
+  if (error) {
+    return (
+      <div className="flex flex-col items-start gap-2">
+        <ErrorBox error={error} />
+        <Button onClick={() => void refetch()}>読み直す</Button>
+      </div>
+    )
+  }
+  if (!loaded) return <Spinner />
+  return (
+    <div
+      role="group"
+      aria-label={label}
+      className="rounded-lg border border-line bg-surface-2 p-3 text-sm leading-relaxed break-words whitespace-pre-wrap"
+    >
+      {data.trim() ? data : <span className="text-ink-3">(何も書かれていません)</span>}
+    </div>
+  )
+}
+
 /** 出力の種類 (見比べの kind) ごとの, 見せる部品 */
-const OUTPUTS: Record<string, (props: OutputProps) => ReactNode> = { image: ImageOutput }
+const OUTPUTS: Record<string, (props: OutputProps) => ReactNode> = {
+  image: ImageOutput,
+  text: TextOutput,
+}
 
 /** 1 つの出力を, 種類に合わせて見せる */
 export function SideOutput({ kind, ...props }: OutputProps & { kind: string }) {

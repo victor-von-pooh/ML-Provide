@@ -30,17 +30,25 @@ export function modelNames(models: Named[]): string[] {
 }
 
 /**
- * 出力を人が見比べられる推論パッケージか (今は, ノイズから画像を作るものだけ)
+ * 人が見比べられる出力の種類. ノイズから画像を作るものは image, 文を渡すと文を作るものは text,
+ * どちらでもなければ null
  *
  * @param bundle - 推論パッケージ
  */
-export function canSeeSideBySide(bundle: Bundle): boolean {
-  return bundle.description?.kind === 'noise' && bundle.description.output?.form === 'image'
+export function sideKind(bundle: Bundle): 'image' | 'text' | null {
+  const { kind, output } = bundle.description ?? {}
+  if (kind === 'noise' && output?.form === 'image') return 'image'
+  return kind === 'text' && output?.form === 'text' ? 'text' : null
 }
 
 /** 見比べを始めた後に, 推論パッケージが作り直されたか */
 export function isRebuilt(view: SideBySide): boolean {
   return view.models.some((model) => model.bundle_now === 'changed')
+}
+
+/** 見比べを始めた後に, 推論パッケージか入力のデータの中身が変わったか (同じ条件では組を足せない) */
+export function isOutdated(view: SideBySide): boolean {
+  return isRebuilt(view) || view.data?.now === 'changed'
 }
 
 /** 組への答えの言い方 */
@@ -64,14 +72,16 @@ const CHOICE_KEYS: Record<string, SideChoice> = {
  * 段階の画面の外で押したキーも見ない
  *
  * @param event - キーを押した event
+ * @param sidesOnly - 左右のキーだけを見るか. 長い文は ↑ と ↓ で画面を動かして読むので, 答えに使わない
  */
-export function keyAction(event: KeyboardEvent): SideChoice | 'back' | null {
+export function keyAction(event: KeyboardEvent, sidesOnly = false): SideChoice | 'back' | null {
   if (event.defaultPrevented || event.repeat) return null
   if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return null
   const { target } = event
   if (outsideStage(target)) return null
   if (target instanceof Element && target.closest('input, select, textarea, [role=menu]'))
     return null
+  if (sidesOnly && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) return null
   return event.key === 'ArrowUp' ? 'back' : (CHOICE_KEYS[event.key] ?? null)
 }
 

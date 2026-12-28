@@ -19,6 +19,7 @@ from fastapi.responses import Response
 from pydantic import BaseModel
 
 from ml_provide import side_by_side_outputs as outputs
+from ml_provide import side_by_side_texts as texts
 from ml_provide.api import (
     PREDICT_LOCK,
     USER_ERRORS,
@@ -41,6 +42,7 @@ from ml_provide.side_by_side import (
     SIDES,
     Comparison,
     Count,
+    Data,
     Model,
     all_comparisons,
     comparison_id,
@@ -62,6 +64,12 @@ router = APIRouter()
 # 見比べの記録を読んで書き換える間と, 出力を作る処理の一覧を書き換える間の鍵
 RECORD_LOCK = threading.RLock()
 
+# 出力の種類ごとの, ファイルの名前と形式
+FILE_NAMES = {outputs.KIND: outputs.FILE_NAME, texts.KIND: texts.FILE_NAME}
+MEDIA_TYPES = {
+    outputs.KIND: outputs.MEDIA_TYPE, texts.KIND: texts.MEDIA_TYPE
+}
+
 # 断る理由 (画面の文)
 NO_RECORD = "見比べの記録 {name} が見つかりません。"
 SAME_BUNDLE = (
@@ -72,6 +80,15 @@ SAME_MODEL = (
     "2 つの推論パッケージの中身が同じなので、見比べても差は出ません。違うモデル"
     "を選んでください。"
 )
+NOT_SIDED = (
+    "見比べられるのは、ノイズから画像を作る推論パッケージか、文だけを渡して文を"
+    "作る推論パッケージです。「{name}」は違います。"
+)
+OTHER_KIND = (
+    "画像を作るモデルと文を作るモデルは見比べられません。同じ種類の 2 つを選んで"
+    "ください。"
+)
+UNUSED_DATA = "画像を作るモデルの見比べでは、入力のデータを使いません。"
 LOST_BUNDLE = (
     "「{name}」の推論パッケージが消されているので、新しい組を作れません。"
 )
@@ -80,7 +97,7 @@ REBUILT = (
     "モデルと比べるなら、推論パッケージの画面から見比べを始めてください。"
 )
 NOT_SAVED = (
-    "作った画像を保存できませんでした。ディスクの空きを確かめてください。"
+    "見比べるものを保存できませんでした。ディスクの空きを確かめてください。"
 )
 NOT_READY = "見比べるものをまだ作り終えていません。"
 COUNTED = "数え終えた見比べの答えは変えられません。"
@@ -88,11 +105,21 @@ LEFT_PAIRS = "まだ答えていない組が {count} 組あります。"
 NOT_ADDED = (
     "組を足せるのは、数えてもどちらが良いか分からなかったときに、1 度だけです。"
 )
+NO_REST = "見比べに使える件が残っていないので、組を足せません。"
+NO_INPUT = "この見比べには、入力の文がありません。"
+
+
+class DataRequest(BaseModel):
+    # 入力のデータの場所と読み込みの設定 (ML-Quest の評価の data と同じ名前)
+    source: str
+    options: Optional[dict[str, Any]] = None
 
 
 class StartRequest(BaseModel):
     # 見比べる 2 つの推論パッケージの id
     bundles: tuple[str, str]
+    # 2 つのモデルに渡す文のデータ (文を作るモデルだけ)
+    data: Optional[DataRequest] = None
 
 
 class ChoiceRequest(BaseModel):
@@ -116,7 +143,7 @@ class Making:
         self.done = comparison.made
         self.stopped = False
 
-    def report(self, done: int) -> None:
+    def report(self, done: int, most: Optional[int] = None) -> None:
         """
         作り終えた組の数を受け取り, 消されていれば止める関数
 
@@ -124,6 +151,9 @@ class Making:
         ----------
         done: int
             作り終えた組の数
+        most: Optional[int] = None
+            組の数の見込み (使える件が少なく, 始めたときの数に届かないときに,
+            画面の進みに出す全体の数を減らす)
 
         Returns
         ----------
@@ -136,6 +166,10 @@ class Making:
         """
         if self.stopped:
             raise Stopped
+        if most is not None:
+            self.comparison = replace(
+                self.comparison, pairs=self.comparison.pairs[:most]
+            )
         self.done = done
 
 
@@ -195,7 +229,8 @@ def viewed(store: Store, comparison: Comparison) -> dict[str, Any]:
         job.comparison, job.done
     )
     view = comparison_view(
-        shown, making, [bundle_now(store, model) for model in shown.models]
+        shown, making, [bundle_now(store, model) for model in shown.models],
+        None if shown.data is None else texts.data_now(shown.data)
     )
 
     return view
@@ -268,6 +303,73 @@ def opened_models(
     return opened
 
 
+def kind_of(models: Sequence[outputs.Opened]) -> str:
+    """
+    見比べる 2 つが作る, 出力の種類を返す関数
+
+    Parameters
+    ----------
+    models: Sequence[outputs.Opened]
+        2 つのモデル
+
+    Returns
+    ----------
+    kind: str
+        outputs.KIND (画像) か texts.KIND (文)
+
+    Raises
+    ----------
+    ValueError
+        見比べられる出力を作らないモデルがあるか, 2 つの種類が違う場合
+    """
+    kinds = []
+    for model in models:
+        if outputs.is_drawn(model.bundle):
+            kinds.append(outputs.KIND)
+        elif texts.is_written(model.bundle):
+            kinds.append(texts.KIND)
+        else:
+            raise ValueError(NOT_SIDED.format(name=model.name))
+    if len(set(kinds)) > 1:
+        raise ValueError(OTHER_KIND)
+
+    return kinds[0]
+
+
+def made_outputs(
+    models: Sequence[outputs.Opened], comparison: Comparison, job: Making
+) -> outputs.Made:
+    """
+    まだ無い組の出力を, 種類に合わせて作る関数
+
+    Parameters
+    ----------
+    models: Sequence[outputs.Opened]
+        2 つのモデル
+    comparison: Comparison
+        作り終えたら書き込む記録
+    job: Making
+        途中の数を書く所
+
+    Returns
+    ----------
+    made: outputs.Made
+        作った出力
+    """
+    if comparison.data is not None:
+        made = texts.make_texts(
+            models, comparison.data, comparison.settings, comparison.made,
+            job.report
+        )
+        return made
+    numbers = range(comparison.made, len(comparison.pairs))
+    made = outputs.make_outputs(
+        models, numbers, comparison.settings, job.report
+    )
+
+    return made
+
+
 def make_pairs(store: Store, job: Making) -> None:
     """
     まだ無い組の出力を作って, 記録に残す関数 (裏で動かす)
@@ -284,15 +386,12 @@ def make_pairs(store: Store, job: Making) -> None:
     None
     """
     comparison = job.comparison
-    numbers = range(comparison.made, len(comparison.pairs))
     place = comparison_place(store, comparison.id)
     made, reason = None, ""
     try:
         with PREDICT_LOCK:
             models = opened_models(store, comparison.models)
-        made = outputs.make_outputs(
-            models, numbers, comparison.settings, job.report
-        )
+        made = made_outputs(models, comparison, job)
     except Stopped:
         pass
     except Exception as error:
@@ -307,27 +406,65 @@ def make_pairs(store: Store, job: Making) -> None:
         if made is None:
             keep_reason(store, comparison.id, reason)
             return
-        files = {
-            place / outputs.FILE_NAME.format(number=number, model=index):
-            content
-            for number, pair in zip(numbers, made.files, strict=True)
-            for index, content in enumerate(pair)
-        }
+        if made.reason is not None:
+            keep_reason(store, comparison.id, made.reason, made.data)
+            return
+        files = output_files(place, comparison, made)
+        pairs = comparison.pairs
+        if comparison.made + len(made.files) < len(pairs):
+            # (決めてあった左右を途中で切ると, 半分ずつにならない)
+            pairs = pairs[:comparison.made] + shuffled_pairs(len(made.files))
         try:
             for path, content in files.items():
                 path.write_bytes(content)
             write_comparison(store, replace(
-                comparison, made=len(comparison.pairs),
+                comparison, pairs=pairs, made=len(pairs), data=made.data,
                 settings=made.settings, notes=made.notes, error=None
             ))
         except OSError:
-            # 書きかけの画像を消して, 理由を書き込む空きを作る
+            # 書きかけのファイルを消して, 理由を書き込む空きを作る
             for path in files:
                 path.unlink(missing_ok=True)
             keep_reason(store, comparison.id, NOT_SAVED)
 
 
-def keep_reason(store: Store, name: str, reason: str) -> None:
+def output_files(
+    place: Path, comparison: Comparison, made: outputs.Made
+) -> dict[Path, bytes]:
+    """
+    作った出力を書き込む, ファイルの場所と中身を返す関数
+
+    Parameters
+    ----------
+    place: Path
+        見比べのディレクトリ
+    comparison: Comparison
+        作る前の記録
+    made: outputs.Made
+        作った出力
+
+    Returns
+    ----------
+    files: dict[Path, bytes]
+        ファイルの場所から中身 (左右の出力と, あれば入力)
+    """
+    name = FILE_NAMES[comparison.kind]
+    files = {
+        place / name.format(number=number, model=index): content
+        for number, pair in enumerate(made.files, comparison.made)
+        for index, content in enumerate(pair)
+    }
+    files.update({
+        place / texts.INPUT_NAME.format(number=number): content
+        for number, content in enumerate(made.inputs, comparison.made)
+    })
+
+    return files
+
+
+def keep_reason(
+    store: Store, name: str, reason: str, data: Optional[Data] = None
+) -> None:
     """
     出力を作れなかった理由を, 記録に残す関数
 
@@ -343,6 +480,9 @@ def keep_reason(store: Store, name: str, reason: str) -> None:
         見比べの番号
     reason: str
         理由の文
+    data: Optional[Data] = None
+        足す組を探して使った件を数えた, 入力のデータ (同じ件をもう一度試さない
+        ように残す. 変わっていなければ None)
 
     Returns
     ----------
@@ -350,6 +490,8 @@ def keep_reason(store: Store, name: str, reason: str) -> None:
     """
     comparison = find_comparison(store, name)
     comparison.error = reason
+    if data is not None:
+        comparison.data = data
     if comparison.is_counted:
         keep_count(store, comparison, comparison.counts.pop().counted_at)
     write_comparison(store, comparison)
@@ -410,20 +552,59 @@ def start_making(store: Store, comparison: Comparison) -> None:
     ).start()
 
 
+def started_kind(
+    models: Sequence[outputs.Opened], given: Optional[DataRequest]
+) -> tuple[str, Optional[Data]]:
+    """
+    見比べを始められるかを確かめて, 出力の種類と入力のデータを返す関数
+
+    Parameters
+    ----------
+    models: Sequence[outputs.Opened]
+        2 つのモデル
+    given: Optional[DataRequest]
+        渡されたデータ (無ければ None)
+
+    Returns
+    ----------
+    found: tuple[str, Optional[Data]]
+        出力の種類と, 文を作るモデルの入力のデータ (画像なら None)
+
+    Raises
+    ----------
+    ValueError
+        見比べられない組み合わせか, 文のデータが無いか, 要らないデータを渡した
+        場合
+    OSError
+        データを読めない場合
+    """
+    kind = kind_of(models)
+    if kind == texts.KIND:
+        data = texts.opened_data(
+            given.source if given else None, given.options if given else None
+        )
+        return kind, data
+    if given is not None:
+        raise ValueError(UNUSED_DATA)
+    outputs.check_models(models, ROUND_PAIRS)
+
+    return kind, None
+
+
 @router.post("/side-by-side")
 def start_side_by_side(request: Request, body: StartRequest) -> dict[str, Any]:
     """
     2 つの推論パッケージの見比べを始めるか, 前の続きを開く関数
 
-    同じ 2 つを前に見比べていれば, その記録を返す. 出力を作れずに止まっていれ
-    ば, 作り直す
+    同じ 2 つを (文を作るモデルなら, 同じデータで) 前に見比べていれば, その記録を
+    返す. 出力を作れずに止まっていれば, 作り直す
 
     Parameters
     ----------
     request: Request
         リクエスト
     body: StartRequest
-        2 つの推論パッケージの id
+        2 つの推論パッケージの id と, 文を作るモデルなら入力のデータ
 
     Returns
     ----------
@@ -452,19 +633,19 @@ def start_side_by_side(request: Request, body: StartRequest) -> dict[str, Any]:
     if models[0].mark == models[1].mark:
         raise HTTPException(400, SAME_MODEL)
     try:
-        outputs.check_models(opened, ROUND_PAIRS)
-    except ValueError as error:
+        kind, data = started_kind(opened, body.data)
+    except (OSError, ValueError) as error:
         raise user_error(error) from error
     with RECORD_LOCK:
         try:
             comparison = read_comparison(
-                store, comparison_id(outputs.KIND, models)
+                store, comparison_id(kind, models, data)
             )
         except ValueError as error:
             raise user_error(error) from error
         if comparison is None:
-            comparison = new_comparison(outputs.KIND, models,
-                                        outputs.new_settings())
+            settings = (outputs if data is None else texts).new_settings()
+            comparison = new_comparison(kind, models, settings, data)
             write_comparison(store, comparison)
         start_making(store, comparison)
         view = viewed(store, comparison)
@@ -527,6 +708,80 @@ def get_side_by_side(request: Request, comparison: str) -> dict[str, Any]:
     return view
 
 
+def file_response(path: Path, media_type: str) -> Response:
+    """
+    見比べるファイルの中身を返す応答を作る関数
+
+    Parameters
+    ----------
+    path: Path
+        ファイル
+    media_type: str
+        ファイルの形式
+
+    Returns
+    ----------
+    response: Response
+        ファイルの中身
+
+    Raises
+    ----------
+    HTTPException
+        読めない場合は 400
+    """
+    try:
+        content = path.read_bytes()
+    except OSError as error:
+        raise user_error(error) from error
+    # ファイルとして返すと, 更新時刻のヘッダーから, どちらのモデルが先に作った
+    # かが分かる. 消して始め直すと同じ場所の中身が変わるので, 毎回読み直させる
+    response = Response(content, media_type=media_type,
+                        headers={"Cache-Control": "no-cache"})
+
+    return response
+
+
+# (入力の場所を先に登録しないと, 左右の場所の決まりに当たって 422 になる)
+@router.get("/side-by-side/{comparison}/pairs/{number}/input")
+def get_input(
+    request: Request, comparison: str, number: int = FastPath(ge=0)
+) -> Response:
+    """
+    組の 2 つのモデルに渡した, 入力の文を返す関数
+
+    Parameters
+    ----------
+    request: Request
+        リクエスト
+    comparison: str
+        見比べの番号
+    number: int = FastPath(ge=0)
+        組の番号 (0 から)
+
+    Returns
+    ----------
+    response: Response
+        入力の文
+
+    Raises
+    ----------
+    HTTPException
+        見比べか組が無い場合と, 入力の無い見比べの場合は 404
+    """
+    store = get_store(request)
+    found = find_comparison(store, comparison)
+    if found.data is None:
+        raise HTTPException(404, NO_INPUT)
+    if number >= found.made:
+        raise HTTPException(404, NOT_READY)
+    path = comparison_place(store, comparison) / texts.INPUT_NAME.format(
+        number=number
+    )
+    response = file_response(path, texts.MEDIA_TYPE)
+
+    return response
+
+
 @router.get("/side-by-side/{comparison}/pairs/{number}/{side}")
 def get_side(
     request: Request, comparison: str, side: Literal["left", "right"],
@@ -561,17 +816,10 @@ def get_side(
     if number >= found.made:
         raise HTTPException(404, NOT_READY)
     left = found.pairs[number].left
-    path = comparison_place(store, comparison) / outputs.FILE_NAME.format(
+    path = comparison_place(store, comparison) / FILE_NAMES[found.kind].format(
         number=number, model=(left, 1 - left)[SIDES.index(side)]
     )
-    try:
-        content = path.read_bytes()
-    except OSError as error:
-        raise user_error(error) from error
-    # ファイルとして返すと, 更新時刻のヘッダーから, どちらのモデルが先に作った
-    # かが分かる. 消して始め直すと同じ場所の中身が変わるので, 毎回読み直させる
-    response = Response(content, media_type=outputs.MEDIA_TYPE,
-                        headers={"Cache-Control": "no-cache"})
+    response = file_response(path, MEDIA_TYPES[found.kind])
 
     return response
 
@@ -689,7 +937,9 @@ def add_pairs(request: Request, comparison: str) -> dict[str, Any]:
     with RECORD_LOCK:
         found = find_comparison(store, comparison)
         if not found.is_counted or not result_of(found)["can_add"]:
-            raise HTTPException(409, NOT_ADDED)
+            data = found.data
+            spent = data is not None and data.tried >= data.usable
+            raise HTTPException(409, NO_REST if spent else NOT_ADDED)
         # 足した組は, 出力を作り終えてから記録に書く. 先に書くと, 途中で止まって
         # 推論パッケージも消されたときに, 前の結果まで見られなくなる
         start_making(store, replace(
