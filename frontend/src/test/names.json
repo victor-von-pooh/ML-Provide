@@ -58,6 +58,7 @@
     "capture": "多視点の撮影",
     "audio": "音声",
     "array": "数値の配列",
+    "graph": "グラフ",
     "trajectory": "記録した軌跡",
     "reactions": "反応の表"
   },
@@ -264,6 +265,7 @@
     "ranking": "Recall@K と NDCG",
     "search": "Recall@K と NDCG@K",
     "text_examples": "正解の文とモデルが出した文の例",
+    "written": "学習の前と後に、モデルが実際に書いた文",
     "segment_errors": "クラスごとの区間の秒",
     "column_distance": "作った表と本物の表の列ごとの分布の近さ",
     "items": "1 件ごとの誤差",
@@ -573,6 +575,13 @@
       "errors": "誤った文字の数",
       "characters": "正解の文字の数"
     },
+    "written": {
+      "model": "モデル",
+      "prompt": "読ませた文",
+      "target": "正解の文",
+      "prediction": "学習した後に書いた文",
+      "before": "学習する前に書いた文"
+    },
     "segment_errors": {
       "label": "クラス",
       "target_seconds": "正解の区間の秒",
@@ -630,6 +639,7 @@
     "derive": "条件から作る列",
     "time_column": "日時の列",
     "text_column": "文の列",
+    "as_written": "文字のまま読む列",
     "kind": "データの種類",
     "sheet": "シート",
     "records": "レコードの鍵",
@@ -645,7 +655,11 @@
     "chunk": "まとめて出す行動の歩数",
     "episode_end": "実演の終わりで足りない行動",
     "every": "何行おきに使うか",
-    "cameras": "使うカメラ"
+    "cameras": "使うカメラ",
+    "from_column": "辺の始まりの列",
+    "to_column": "辺の終わりの列",
+    "node_column": "頂点の名前の列",
+    "graph_column": "グラフの番号の列"
   },
   "params": {
     "columns": "列",
