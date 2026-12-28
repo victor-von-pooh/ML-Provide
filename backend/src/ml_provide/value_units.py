@@ -87,6 +87,29 @@ NEEDLESS_SCALE = (
 )
 
 
+def is_formula(info: dict[str, Any]) -> bool:
+    """
+    書いた式で値を求める推論パッケージかを返す関数
+
+    Parameters
+    ----------
+    info: dict[str, Any]
+        inference.yaml の中身か, 推論パッケージの説明
+
+    Returns
+    ----------
+    result: bool
+        inference.yaml の model が, 渡した件を一度に計算するか (whole) を
+        持つか, 説明が式 (formula) を持つなら True
+    """
+    model = info.get("model")
+    result = info.get("formula") is not None or (
+        isinstance(model, dict) and "whole" in model
+    )
+
+    return result
+
+
 def is_array(info: Any) -> bool:
     """
     数値の配列の推論パッケージかを返す関数
@@ -99,10 +122,14 @@ def is_array(info: Any) -> bool:
     Returns
     ----------
     result: bool
-        出力の形が数値の配列なら True
+        出力の形が数値の配列なら True (書いた式で求める値は, 正解の予測で
+        はなく, 正解の単位に戻すものでもないので False)
     """
     output = info.get("output") if isinstance(info, dict) else None
-    result = isinstance(output, dict) and output.get("form") == ARRAY_FORM
+    result = (
+        isinstance(output, dict) and output.get("form") == ARRAY_FORM
+        and not is_formula(info)
+    )
 
     return result
 

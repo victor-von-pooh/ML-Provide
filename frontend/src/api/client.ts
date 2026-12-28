@@ -205,8 +205,11 @@ export function createApi(base: string, problemBase?: string) {
         seed?: number
         rules?: Rules
         forecast?: boolean
-        /** 画面で決めた読み方 (学習のときの読み方に重ねる. 省くと学習のときの読み方のまま) */
-        options?: ShapeOptions
+        /**
+         * 画面で決めた読み方 (学習のときの読み方に重ねる. 省くと学習のときの読み方のまま).
+         * points は座標から値を求める推論パッケージの, 座標ごとに使う列
+         */
+        options?: ShapeOptions & { points?: Record<string, string[]> }
         /** 効果の推論パッケージは効果の上位から配る判断, 値段のパッケージは値段の判断, 需要のパッケージは発注の判断 */
         decision?:
           | Decision

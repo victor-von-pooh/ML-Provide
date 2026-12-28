@@ -174,6 +174,12 @@ REFERENCE_POINT = (
 # 列の出力でない結果の, 正解の列と比べないことの箇条 (元の実験の判定が
 # 無いときの灰の理由)
 OUTPUT_UNCOMPARED = "出力が列でないので、正解の列と比べていません。"
+# 書いた式で求めた値の結果の, 正解と比べないことの箇条 (上の箇条の代わり.
+# 形が正解と同じでも, 縮めた画像のように正解と別のものがあるため)
+FORMULA_UNCOMPARED = (
+    "書いた式で求めた値は、データの正解と同じものとは限らないので、正解とは"
+    "比べていません。"
+)
 # 列の出力でない結果で, 元の実験の判定を結論にしたときの断り (上の箇条の
 # 代わり. 渡したデータで確かめた判定と取り違えないため)
 OUTPUT_REFERENCE = (
@@ -1529,7 +1535,8 @@ def output_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
     要約の判定は灰 (出力が列でないので, 正解の列と比べないため). 元の
     実験の判定があれば, aligned_brief でその色を結論にする (followed_rule).
     時間の区間の結果は, 見つけた区間の数も結論に入れる (segments_lines).
-    音声の結果は, 書き出した音声の数と秒の合計を結論に入れる (audio_lines)
+    音声の結果は, 書き出した音声の数と秒の合計を結論に入れる (audio_lines).
+    書いた式で求めた値の結果は, 値の名前を結論に, 式の文を箇条に入れる
 
     Parameters
     ----------
@@ -1558,17 +1565,22 @@ def output_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
         else audio_lines(meta, rows, skipped_note) if form == "audio"
         else None
     ) or (f"{rows} 件を推論しました。", f"{rows} 件を推論した", skipped_note)
+    # 書いた式で求めた値は, 何を求めたかと, 式と前処理の文も入れる
+    formula = mapping(meta.get("formula"))
+    if formula:
+        found = f"{rows} 件で「{formula['name']}」を求め"
+        decided, headline = f"{found}ました。", f"{found}た"
     # 渡したデータの正解と比べた数は参考の数 (比べる相手が無いので判定に
     # 使わない). 比べなかったときは ML-Inference の理由の文
     measured, unmeasured = truth_texts(meta)
-    point = measured or unmeasured or OUTPUT_UNCOMPARED
+    point = measured or unmeasured or uncompared_point(meta)
     reason = TRUTH_UNJUDGED if measured else point
     brief = {
         "decided": decided,
         "verdict": "unknown",
         "reason": reason,
         "next": output_next(meta),
-        "points": [point],
+        "points": [point, *(formula.get("sentences") or [])],
         "headline": headline,
         "headline_note": note,
         **({"measures": [{"text": measured, "role": "other"}]}
@@ -1576,6 +1588,25 @@ def output_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
     }
 
     return brief
+
+
+def uncompared_point(meta: dict[str, Any]) -> str:
+    """
+    列の出力でない結果の, 正解と比べないことの箇条を返す関数
+
+    Parameters
+    ----------
+    meta: dict[str, Any]
+        result.yaml の中身
+
+    Returns
+    ----------
+    point: str
+        書いた式で求めた値は FORMULA_UNCOMPARED, 他は OUTPUT_UNCOMPARED
+    """
+    point = FORMULA_UNCOMPARED if meta.get("formula") else OUTPUT_UNCOMPARED
+
+    return point
 
 
 def output_next(meta: dict[str, Any]) -> str:
@@ -5454,7 +5485,7 @@ def followed_rule(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
         )
         swaps = (
             {point: f"{point}{TRUTH_REFERENCE}"} if point is not None
-            else {OUTPUT_UNCOMPARED: OUTPUT_REFERENCE}
+            else {uncompared_point(meta): OUTPUT_REFERENCE}
         )
         rule = {"use": OUTPUT_USES, "good": output_next(meta),
                 "unclear": OUTPUT_UNCLEAR_NEXT, "bad": OUTPUT_RETRY_NEXT,

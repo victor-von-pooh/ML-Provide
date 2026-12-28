@@ -77,6 +77,7 @@ export function OutputView({
   const segmentRule = segmentsOutputText(description.output)
   const columns = description.output?.columns ?? []
   const target = description.target_info
+  const formula = description.formula
   const procedure = description.procedure
   const pretrained = description.pretrained ?? []
   // 重みのライセンスの欄 (WeightLicenses) が「情報: …」を出すときは, ここでは出さない (2 回並ぶため)
@@ -125,8 +126,15 @@ export function OutputView({
           </p>
         </Row>
       )}
+      {formula && (
+        <Row label="求める値">
+          {formula.name}: <span className="font-mono text-xs">{formula.formula}</span>
+        </Row>
+      )}
       <Row label="正解">
-        {target ? (
+        {formula ? (
+          '比べません (書いた式で求めた値は、データの正解と同じものとは限らないため)'
+        ) : target ? (
           <>
             {targetKindName(target.kind)}
             {target.origin && (

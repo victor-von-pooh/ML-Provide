@@ -4,9 +4,11 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Optional
 
+import ml_inference
 import ml_quest
 import yaml
 from fastapi import APIRouter, Request
+from ml_inference.formula_bundles import LIST_FILE
 from ml_quest.verdict import UNREADABLE, unknown
 from ml_quest.verdict_files import read_verdict
 
@@ -226,12 +228,14 @@ def project_bundles(
     ----------
     bundles: list[Path]
         推論パッケージのディレクトリ (marker を持つ folder. 既定は inference.yaml を
-        持つ inference)
+        持つ inference). 書いた式で学習した実験は, 値ごとの推論パッケージを
+        まとめたディレクトリ (formulas.json を持つ inference)
     """
     # 出力先の下を決まった深さまで, 名前の新しい順 (日付と時刻の
     # ディレクトリ) に. 上限で打ち切っても新しい実験が残るように. リンク
     # はたどらず, リンクの推論パッケージも拾わない
     bundles: list[Path] = []
+    markers = (marker, LIST_FILE) if folder == BUNDLE_DIR else (marker,)
     root = project / OUTPUTS
     if not root.is_dir():
         return bundles
@@ -242,9 +246,9 @@ def project_bundles(
         # 推論パッケージと判定した所だけ下りない (実験の名前が folder と同じでも
         # 下りられるように)
         skip = ""
-        if folder in dirs and not bundle.is_symlink() and (
-            bundle / marker
-        ).is_file():
+        if folder in dirs and not bundle.is_symlink() and any(
+            (bundle / name).is_file() for name in markers
+        ):
             bundles.append(bundle)
             skip = folder
             if len(bundles) >= limit:
@@ -303,6 +307,110 @@ def experiment_row(
     return row
 
 
+def value_rows(
+    bundle: Path, project: dict[str, Any], registered: dict[str, str]
+) -> list[dict[str, Any]]:
+    """
+    書いた式で学習した実験の, 使う値ごとの行を作る関数
+
+    Parameters
+    ----------
+    bundle: Path
+        値ごとの推論パッケージをまとめたディレクトリ
+    project: dict[str, Any]
+        プロジェクトの記録
+    registered: dict[str, str]
+        登録した推論パッケージの場所から id
+
+    Returns
+    ----------
+    rows: list[dict[str, Any]]
+        experiment_row に value (値の名前) と reason (推論パッケージを作れ
+        なかった理由) を足した行 (設定に書いた順). 作れなかった値の path は
+        None
+    """
+    rows = []
+    shared = experiment_row(bundle, project, {}, LIST_FILE)
+    for item in ml_inference.read_formula_bundles(bundle):
+        place = item["bundle"]
+        rows.append({
+            **shared, "path": place, "value": item["name"],
+            "reason": item["reason"],
+            "bundle_id": None if place is None else registered.get(place),
+        })
+
+    return rows
+
+
+def usable_rows(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """
+    実験の一覧のうち, 登録できる行を返す関数
+
+    Parameters
+    ----------
+    rows: list[dict[str, Any]]
+        collect_rows の experiments
+
+    Returns
+    ----------
+    usable: list[dict[str, Any]]
+        推論パッケージのある行 (推論パッケージを作れなかった値の行を除く)
+    """
+    usable = [row for row in rows if row["path"] is not None]
+
+    return usable
+
+
+def run_of(row: dict[str, Any]) -> Path:
+    """
+    実験の一覧の行の, 実験のディレクトリを返す関数
+
+    Parameters
+    ----------
+    row: dict[str, Any]
+        登録できる行 (usable_rows の 1 つ)
+
+    Returns
+    ----------
+    run: Path
+        実験のディレクトリ (値ごとの推論パッケージは, 番号のディレクトリの
+        1 つ上に inference がある)
+    """
+    bundle = Path(row["path"])
+    run = bundle.parent.parent if row.get("value") else bundle.parent
+
+    return run
+
+
+def values_of(
+    rows: list[dict[str, Any]], chosen: dict[str, Any]
+) -> list[dict[str, Any]]:
+    """
+    選んだ行と同じ実験の, 登録できる行を返す関数
+
+    Parameters
+    ----------
+    rows: list[dict[str, Any]]
+        登録できる行
+    chosen: dict[str, Any]
+        選んだ行
+
+    Returns
+    ----------
+    values: list[dict[str, Any]]
+        書いた式で学習した実験は, 使う値ごとの行 (設定に書いた順). 他は
+        選んだ行だけ
+    """
+    if not chosen.get("value"):
+        return [chosen]
+    values = [
+        row for row in rows
+        if row.get("value") and run_of(row) == run_of(chosen)
+    ]
+
+    return values
+
+
 def collect_rows(
     problems_dir: Path, registered: dict[str, str], folder: str,
     marker: str, key: str, problem: Optional[str] = None,
@@ -335,7 +443,8 @@ def collect_rows(
     listing: dict[str, Any]
         problems (探した問題の設定の保存場所), projects (見たプロジェクトの
         数), experiments (新しい順の行. 推論パッケージの行は結果の良し悪しの
-        判定 verdict も), truncated (上限で打ち切ったか)
+        判定 verdict も. 書いた式で学習した実験は, 使う値ごとに 1 行),
+        truncated (上限で打ち切ったか)
     """
     # プロジェクトごとの実験 (読めなくなったものは飛ばす)
     # 上限を数える前の絞り込み (後ろのプロジェクトを打ち切りで落とさない
@@ -362,8 +471,10 @@ def collect_rows(
             found = found[:limit]
         for bundle in found:
             try:
-                row = experiment_row(
+                added = [experiment_row(
                     bundle, project, registered, marker, key
+                )] if (bundle / marker).is_file() else value_rows(
+                    bundle, project, registered
                 )
             except (OSError, ValueError):
                 continue
@@ -377,8 +488,9 @@ def collect_rows(
                 except Exception as error:
                     LOGGER.warning("判定を読めません", exc_info=error)
                     verdict = unknown(UNREADABLE)
-                row["verdict"] = verdict.to_dict()
-            rows.append(row)
+                for row in added:
+                    row["verdict"] = verdict.to_dict()
+            rows.extend(added)
     rows.sort(key=row_time, reverse=True)
     listing = {"problems": str(problems_dir), "projects": len(projects),
                "experiments": rows, "truncated": truncated}
@@ -407,7 +519,9 @@ def list_experiments(
     listing: dict[str, Any]
         problems (探した問題の設定の保存場所), projects (見たプロジェクトの
         数), experiments (新しい順の行. bundle_id と結果の良し悪しの判定
-        verdict), truncated (上限で打ち切ったか)
+        verdict. 書いた式で学習した実験は, 使う値ごとに 1 行で, 値の名前
+        value と, 推論パッケージを作れなかった理由 reason も), truncated
+        (上限で打ち切ったか)
     """
     # 登録済みの推論パッケージは, 場所とコピー元の場所の両方で見分ける
     registered: dict[str, str] = {}

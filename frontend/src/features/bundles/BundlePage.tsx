@@ -109,6 +109,7 @@ import { decisionSourceText, linkedDecision } from '../../lib/problemDecision'
 import { classesText, licenseAlert, preprocessText, READY_UNSUPPORTED } from '../../lib/ready'
 import { WeightLicenses } from './WeightLicenses'
 import { fromForm, toForm, withCleared, type RulesForm } from '../../lib/rules'
+import { pointOptions, pointRange } from '../../lib/points'
 import { problemIds } from '../../lib/problems'
 import { SEGMENTS_FORM, SEGMENTS_UNSUPPORTED } from '../../lib/segments'
 import { ARRAY_FORM, ARRAY_SOURCE_HINT, ARRAY_UNSUPPORTED } from '../../lib/arrays'
@@ -123,7 +124,9 @@ import { CompareResultsCard, MAX_COMPARE } from '../results/CompareResultsCard'
 import { DecisionEditor } from '../results/DecisionEditor'
 import { RulesEditor } from '../results/RulesEditor'
 import { SideBySideCard } from '../sideBySide/SideBySideCard'
+import { FormulaValuesCard } from './FormulaValuesCard'
 import { OutputNotices, OutputView } from './OutputView'
+import { PointsFields } from './PointsFields'
 import { STAGE_NAMES, useStage } from '../../lib/stage'
 import { ReadingPanel } from '../reading/ReadingPanel'
 import { belongsToProject, chosenProblem } from '../../lib/bundleScope'
@@ -650,6 +653,8 @@ function DescriptionView({ description }: { description: Description }) {
   const price = description.price
   // 需要の推論パッケージは需要の決め方と前処理のレシピ (入力は予測に使う列を前処理したもの)
   const demand = description.demand
+  // 座標の式の推論パッケージはデータセットを持たず, 座標の表から計算する
+  const points = description.formula?.points
   const unit = items ? '件' : '行'
   return (
     <dl className="text-sm">
@@ -675,7 +680,18 @@ function DescriptionView({ description }: { description: Description }) {
       ) : demand ? (
         <DemandRows demand={demand} steps={description.steps} />
       ) : noise ? (
-        <Row label="データ">ノイズだけ (データセットなし。推論は件数と種から作る)</Row>
+        <Row label="データ">
+          {description.formula
+            ? '使わない (件数と乱数の種から作る)'
+            : 'ノイズだけ (データセットなし。推論は件数と種から作る)'}
+        </Row>
+      ) : points ? (
+        <Row label="渡す座標">
+          {points
+            .filter((point) => point.columns.length > 0)
+            .map((point) => `${point.name} (学習した範囲 ${pointRange(point)})`)
+            .join('、') || '無し (どの座標でも同じ値になる)'}
+        </Row>
       ) : (
         <Row label="データとタスク">
           {kindName(description.kind)}
@@ -704,7 +720,8 @@ function DescriptionView({ description }: { description: Description }) {
         !anomaly &&
         !uplift &&
         !price &&
-        !demand && (
+        !demand &&
+        !points && (
           <>
             <Row label="読み込み">
               <span className="font-mono text-xs">
@@ -720,7 +737,7 @@ function DescriptionView({ description }: { description: Description }) {
             </Row>
           </>
         )}
-      {!rank && !group && !anomaly && !uplift && !price && !demand && (
+      {!rank && !group && !anomaly && !uplift && !price && !demand && inputs.length > 0 && (
         <Row label="モデルの入力">
           <span className="font-mono text-xs">
             {inputs
@@ -898,6 +915,10 @@ function PredictCard({
   const maxSamples = info.data?.max_samples ?? 1000
   const [count, setCount] = useState('4')
   const [noiseSeed, setNoiseSeed] = useState('')
+  // 座標の式の推論パッケージは, 座標ごとに表のどの列を使うかを選べる
+  const points = (description.formula?.points ?? []).filter((point) => point.columns.length > 0)
+  const [pointColumns, setPointColumns] = useState<Record<string, string>>({})
+  const chosenPoints = pointOptions(points, pointColumns)
   // 列の出力でない推論パッケージ (領域, 点群, ベクトル, 画像, 文) は結論が件数だけ
   const column = isColumnOutput(description)
   const outputForm = description.output?.form ?? ''
@@ -1049,7 +1070,10 @@ function PredictCard({
                   : !column
                     ? mode === 'texts'
                       ? { texts: texts.split('\n') }
-                      : { source: source.trim() }
+                      : {
+                          source: source.trim(),
+                          ...(chosenPoints ? { options: chosenPoints } : {}),
+                        }
                     : readyModel
                       ? { source: source.trim(), rules: withCleared(rules) }
                       : mode === 'texts'
@@ -1088,6 +1112,7 @@ function PredictCard({
     texts,
     count,
     noiseSeed,
+    pointColumns,
     ahead,
     form,
     decisionForm,
@@ -1465,7 +1490,8 @@ function PredictCard({
               </div>
               <div>
                 <label htmlFor="predict-seed" className="mb-1 block text-xs font-medium text-ink-2">
-                  乱数の種 (空なら推論パッケージの種 {description.procedure?.seed ?? 0})
+                  乱数の種 (空なら推論パッケージの種{' '}
+                  {description.procedure?.seed ?? description.formula?.seed ?? 0})
                 </label>
                 <input
                   id="predict-seed"
@@ -1478,7 +1504,8 @@ function PredictCard({
                 <ProblemBelow id="predict-seed" problem={fieldErrors['predict-seed']} />
               </div>
               <p className="text-xs text-ink-3 md:col-span-2">
-                同じ件数と種なら、同じ出力になる。始まりのノイズは全ての件の分を一度に作るので、1
+                同じ件数と種なら、同じ出力になる。
+                {!description.formula && '始まりのノイズは全ての件の分を一度に作るので、'}1
                 件の形が大きいと受け付ける件数が減る。
               </p>
             </fieldset>
@@ -1525,7 +1552,9 @@ function PredictCard({
                             ? `値段を選ぶ商品の表 (前処理に必要な元の列、値段の列 ${price.price}、行の id の列 ${price.id} があるファイル)`
                             : demand
                               ? `発注の数を決める日ごとの記録の表 (商品の id の列 ${demand.product}、日付の列 ${demand.date}、販売数の列 ${demand.units}、行の id の列 ${demand.id} があるファイル)`
-                              : sourceLabel(description.items?.input_kind, description.kind)
+                              : points.length > 0
+                                ? '値を知りたい座標の表 (1 行に 1 つの座標を書いたファイル)'
+                                : sourceLabel(description.items?.input_kind, description.kind)
                 }
                 value={source}
                 onChange={(value) => {
@@ -1549,15 +1578,22 @@ function PredictCard({
                             ? `1 行を 1 つの商品の今の状態とし、値段の列を今の値段にして、候補の値段ごとに販売数を予測する。販売数の列 ${price.units} は必要ない (あれば誤差を数え直す)。前処理の後に欠損値のある行と、値段か原価の読めない行は理由を付けて飛ばす。`
                             : demand
                               ? `学習のときと同じ形の日ごとの記録 (前処理に必要な元の列${demand.stock ? `、在庫の数の列 ${demand.stock}` : ''})。商品ごとに最も遅い日を発注を決める日とし、その日の販売数は必要ない。過去の販売数の列を作るため、前の日までの記録も入れる。前処理の後に欠損値のある商品と、在庫の数の読めない商品は理由を付けて飛ばす。`
-                              : outputForm === ARRAY_FORM
-                                ? ARRAY_SOURCE_HINT
-                                : description.items
-                                  ? '学習のときと同じ 1 件の扱いをかける (撮影は同じ正規化も)。読めない件は理由を付けて飛ばす。'
-                                  : reads
-                                    ? '目的変数の列は有っても無くてもかまわない。ファイルを選ぶと、学習のときと同じ読み方で読めるかを下の欄で確認する。'
-                                    : '目的変数の列は有っても無くてもかまわない。学習のときと同じ読み方で読む。'
+                              : points.length > 0
+                                ? '答えの列を、渡した表に足して返す。数でない行と空の行は理由を付けて飛ばす。'
+                                : outputForm === ARRAY_FORM
+                                  ? ARRAY_SOURCE_HINT
+                                  : description.items
+                                    ? '学習のときと同じ 1 件の扱いをかける (撮影は同じ正規化も)。読めない件は理由を付けて飛ばす。'
+                                    : reads
+                                      ? '目的変数の列は有っても無くてもかまわない。ファイルを選ぶと、学習のときと同じ読み方で読めるかを下の欄で確認する。'
+                                      : '目的変数の列は有っても無くてもかまわない。学習のときと同じ読み方で読む。'
                 }
               />
+              {points.length > 0 && (
+                <div className="mt-3">
+                  <PointsFields points={points} chosen={pointColumns} onChange={setPointColumns} />
+                </div>
+              )}
               {reads && (
                 <ReadingPanel
                   target={{ bundle: bundle.id }}
@@ -2194,6 +2230,13 @@ export function BundlePage() {
             warnings={data.description.pretrained_warnings}
             unit={data.unit_note}
           />
+          {data.description.formula && (
+            <FormulaValuesCard
+              formula={data.description.formula}
+              values={data.formula_values ?? []}
+              noise={data.description.kind === 'noise'}
+            />
+          )}
           {!noProblem && problem.isPending && (
             <p role="status" className="text-xs text-ink-3">
               問題を読んでいます…

@@ -47,6 +47,9 @@ HINT_DEPTH = 4
 # 呼び方なのでそのまま比べる
 PROBLEM_FORMS = {"region": "mask", "shape": "point_cloud"}
 
+# 書いた式で求める値の推論パッケージの印 (bundle_form の値)
+FORMULA = "formula"
+
 # 役割の短い名前 (ML-Quest の選択肢の名前の括弧の前) と, 正解の種類
 # の名前 (表の列と合成の表を見分けるため, 括弧も残す)
 ROLE_NAMES: dict[str, str] = {
@@ -162,6 +165,8 @@ def is_usable(
             usable = (inference.get("decision") or {}).get("type") == (
                 DECISION_KINDS[kind]
             ) or leaves_budget(problem, stages, kind)
+        elif form == FORMULA:
+            usable = ml_quest.is_composed(problem)
         elif form is not None:
             usable = problem_form(stages) == form
         else:
@@ -820,7 +825,7 @@ def linked_view(
         "version": version_of(path),
         "created_at": str(problem["created_at"]), "role": role,
         "horizon": None,
-        "output": None if form is None
+        "output": None if form in (None, FORMULA)
         else ml_inference.FORM_NAMES.get(form, form),
     }
     # 判断だけを読む推論パッケージ (異常の度合い, 効果, 値段, 需要) は, 型の合う
@@ -840,7 +845,12 @@ def linked_view(
     conclusion = {
         **(bundle.info.get("conclusion") or {}), **inference["conclusion"]
     }
-    if form is not None:
+    if form == FORMULA:
+        text = (
+            "書いた式で学習する問題です。この推論パッケージは、その式で使う値を"
+            "求めるので、意思決定は付けません。"
+        )
+    elif form is not None:
         text = (
             f"この問題の出力は{head['output']}です。意思決定は付けず、結論は"
             "出力の形ごとの決め方で出します。"
@@ -870,7 +880,8 @@ def linked_view(
         "issues": notes + issues_of(
             bundle, stages["data"]["target"], decision, conclusion
         ) if handled else (
-            [] if form is None else output_issues(bundle, stages, form)
+            [] if form in (None, FORMULA)
+            else output_issues(bundle, stages, form)
         ),
     }
 
@@ -949,6 +960,7 @@ def bundle_form(path: str) -> Optional[str]:
     ----------
     form: Optional[str]
         出力の形 (文, 時間の区間など. ML-Inference の FORM_NAMES の鍵).
+        書いた式で求める値は正解と同じ形とは限らないので, 形によらず FORMULA.
         列の出力と読めない推論パッケージと, 判断だけを読む推論パッケージ
         (DECISION_KINDS. 問題は判断の型で選ぶ) は None
     """
@@ -959,6 +971,8 @@ def bundle_form(path: str) -> Optional[str]:
         description, _ = describe(path)
     except Exception:
         return None
+    if description.get("formula"):
+        return FORMULA
     if description.get("column_output") is not False:
         return None
     found = (description.get("output") or {}).get("form")
@@ -1111,6 +1125,8 @@ def project_reason(
     elif not is_usable(path, kind, entry, form):
         if kind in DECISION_KINDS:
             why = "この推論パッケージに合う判断が無い"
+        elif form == FORMULA:
+            why = "式を書いて学習する問題でない"
         elif form is not None:
             why = (
                 "問題の出力の形が推論パッケージの出力の形 "

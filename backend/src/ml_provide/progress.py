@@ -38,7 +38,11 @@ from ml_provide.experiments import (
     known_projects,
     origin_ids,
     row_time,
+    run_of,
+    usable_rows,
+    values_of,
 )
+from ml_provide.formula_values import same_training
 from ml_provide.part_names import part_title
 from ml_provide.part_trainings import part_training, remaining_summary
 from ml_provide.policies import read_policies
@@ -294,9 +298,9 @@ def experiment_kinds(
     Returns
     ----------
     found: tuple[list[dict[str, Any]], bool]
-        推論パッケージを持つ実験の行 (結果の良し悪しの判定 verdict 付き) と,
-        方策パッケージを持つ実験があるか (記録が無い, 場所が無いプロジェクトは
-        数えない)
+        推論パッケージを持つ実験の行 (結果の良し悪しの判定 verdict 付き.
+        推論パッケージを作れなかった値の行は除く) と, 方策パッケージを持つ
+        実験があるか (記録が無い, 場所が無いプロジェクトは数えない)
     """
     # 実験の一覧の絞りと同じ規則 (登録の有無は問わない)
     problems_dir: Path = request.app.state.problems_dir
@@ -315,7 +319,7 @@ def experiment_kinds(
         known
     )["experiments"])
 
-    return listing["experiments"], policies
+    return usable_rows(listing["experiments"]), policies
 
 
 def problem_bundles(
@@ -643,7 +647,8 @@ def done_step(
         読めず有無を決められなければ None) と, 開くパッケージの画面への
         次の 1 手. 次の 1 手は, 結果が 1 つも無いか, 最後に登録したパッケージにまだ
         結果が無いか, 有無を決められないときに返し, 最後に登録したパッケージに
-        結果があれば None. 推論パッケージがあれば方策パッケージは比べない
+        結果があれば None (同じ学習から値ごとに作ったパッケージは, どれか
+        1 つに結果があればよい). 推論パッケージがあれば方策パッケージは比べない
     """
     # 学習し直して登録したパッケージで, まだ推論していなければ推論へ案内し,
     # 古いパッケージの結論へは案内しない
@@ -656,8 +661,9 @@ def done_step(
         )
         target_done = found
         if found and bundles:
-            target_id = str((linked or origin)[-1].get("id"))
-            target_done = has_result(request, {target_id}, set())
+            target_done = has_result(
+                request, same_training(bundles, (linked or origin)[-1]), set()
+            )
         elif found:
             target_id = str(policies[-1].get("id"))
             target_done = has_result(request, set(), {target_id})
@@ -1745,7 +1751,7 @@ def made_from_row(entry: dict[str, Any], row: dict[str, Any]) -> bool:
         登録の場所かコピーした元が行の推論パッケージと同じか, 作った重み
         の実験が行の実験の中なら True (読めない場所は飛ばす)
     """
-    bundle = Path(row["path"])
+    bundle, run = Path(row["path"]), run_of(row)
     for key in ("path", "copied_from", "made_from"):
         text = entry.get(key)
         if not isinstance(text, str):
@@ -1754,7 +1760,7 @@ def made_from_row(entry: dict[str, Any], row: dict[str, Any]) -> bool:
             place = Path(text).expanduser().resolve()
         except (OSError, RuntimeError, ValueError):
             continue
-        if place == bundle or place.is_relative_to(bundle.parent):
+        if place == bundle or place.is_relative_to(run):
             return True
 
     return False
@@ -1888,7 +1894,7 @@ def auto_register(request: Request, problem_id: str) -> dict[str, Any]:
         linked, origin, _ = problem_bundles(request, problem_id)
         chosen = fresh_row(request, problem_id, rows, linked + origin)
         if chosen is not None:
-            register_row(request, problem_id, chosen, outcome)
+            register_row(request, problem_id, rows, chosen, outcome)
         return outcome
     chosen = auto_candidate(rows)
     if chosen is None:
@@ -1896,7 +1902,7 @@ def auto_register(request: Request, problem_id: str) -> dict[str, Any]:
         # 届く. 画面はこの理由を出し, 進捗を読み直すと行き先の文に替わる
         outcome["reason"] = ALL_BAD_DETAIL
         return outcome
-    register_row(request, problem_id, chosen, outcome)
+    register_row(request, problem_id, rows, chosen, outcome)
 
     return outcome
 
@@ -1941,7 +1947,7 @@ def chain_register(
             # 推論パッケージがある段は, 新しい実験があれば登録する
             fresh = part_fresh(request, problem_id, rows, entries, project)
             if fresh is not None:
-                register_row(request, problem_id, fresh, outcome)
+                register_row(request, problem_id, rows, fresh, outcome)
             continue
         candidates = [row for row in rows
                       if from_project({"path": row["path"]}, project)]
@@ -1951,7 +1957,7 @@ def chain_register(
         if chosen is None:
             outcome["reason"] = ALL_BAD_DETAIL
             continue
-        register_row(request, problem_id, chosen, outcome)
+        register_row(request, problem_id, rows, chosen, outcome)
     if outcome["created"]:
         outcome["reason"] = None
 
@@ -1959,12 +1965,44 @@ def chain_register(
 
 
 def register_row(
-    request: Request, problem_id: str, chosen: dict[str, Any],
-    outcome: dict[str, Any]
+    request: Request, problem_id: str, rows: list[dict[str, Any]],
+    chosen: dict[str, Any], outcome: dict[str, Any]
 ) -> None:
     """
     実験の行の推論パッケージを, 実験の一覧から登録するのと同じ名前で登録
     し, 問題につなぐ関数
+
+    書いた式で学習した実験は, 使う値ごとの推論パッケージを全て登録する. 開く
+    画面と次にすることが, 設定の先頭に書いた値になるように, 先頭の値を最後に
+    登録する
+
+    Parameters
+    ----------
+    request: Request
+        リクエスト
+    problem_id: str
+        問題の識別子
+    rows: list[dict[str, Any]]
+        登録できる行
+    chosen: dict[str, Any]
+        選んだ実験の行
+    outcome: dict[str, Any]
+        auto_register の結果 (bundle, problem_name, created を書く)
+
+    Returns
+    ----------
+    None
+    """
+    for row in reversed(values_of(rows, chosen)):
+        register_one(request, problem_id, row, outcome)
+
+
+def register_one(
+    request: Request, problem_id: str, chosen: dict[str, Any],
+    outcome: dict[str, Any]
+) -> None:
+    """
+    推論パッケージ 1 つを登録し, 問題につなぐ関数
 
     Parameters
     ----------
@@ -1973,7 +2011,7 @@ def register_row(
     problem_id: str
         問題の識別子
     chosen: dict[str, Any]
-        実験の行
+        登録する行
     outcome: dict[str, Any]
         auto_register の結果 (bundle, problem_name, created を書く)
 
@@ -1989,8 +2027,10 @@ def register_row(
     outcome["problem_name"] = name
     # 自動で登録した実験 (外した後に新しい実験と数え直さないため)
     auto_tried(request).add((problem_id, str(chosen["path"])))
+    # 値ごとの推論パッケージは, 一覧で見分けられるように値の名前を先頭に
+    head = f"{chosen['value']} / " if chosen.get("value") else ""
     body = BundleRegister(
-        path=chosen["path"], name=f"{chosen['problem']} "
+        path=chosen["path"], name=f"{head}{chosen['problem']} "
         f"({chosen['experiment']})", problem=problem_id
     )
     try:

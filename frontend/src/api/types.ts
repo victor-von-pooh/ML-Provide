@@ -132,6 +132,44 @@ export interface Description {
   demand?: DemandInfo | null
   /** 検索の推論パッケージ (バージョン 15) の索引の大きさ, 返す件数の既定, 待ち時間の上限, 骨組みの評価 */
   search?: SearchInfo | null
+  /** 書いた式で値を求める推論パッケージ (バージョン 26) の値の名前と式 */
+  formula?: FormulaInfo | null
+}
+
+/** 書いた式で求める値の説明 */
+export interface FormulaInfo {
+  name: string
+  formula: string
+  /** 渡した件を一度に計算するか (件どうしの値を混ぜる式) */
+  whole: boolean
+  /** 式の中の乱数の種 (乱数を引かない式は null) */
+  seed: number | null
+  /** 結果に添える文 */
+  sentences: string[]
+  /** 座標から値を求める式の座標 (ほかの式は無し) */
+  points?: FormulaPoint[]
+}
+
+/** 座標から値を求める式が受け取る座標の 1 つ */
+export interface FormulaPoint {
+  name: string
+  /** 表から使う列の名前 (式が値を決めている座標は空) */
+  columns: string[]
+  /** 学習した範囲 */
+  low: number
+  high: number
+}
+
+/** 学習の後に使う値の 1 つと, その推論パッケージ */
+export interface FormulaValue {
+  name: string
+  formula: string
+  /** 登録した推論パッケージの id (登録していなければ null) */
+  bundle_id: string | null
+  /** 推論パッケージを作れなかった理由 (作れていれば null) */
+  reason: string | null
+  /** 開いている推論パッケージか */
+  current: boolean
 }
 
 /** 検索の推論パッケージの骨組みの評価 (検証用の問いの Recall@K と NDCG@K と, 比べる相手) */
@@ -1128,6 +1166,8 @@ export interface Bundle {
   value_unit?: ValueUnit | null
   /** 予測を元の単位の値と言えないときの注意 (他は null か無し) */
   unit_note?: UnitNote | null
+  /** 同じ学習から値ごとに作った推論パッケージの一覧 (1 つの画面だけ. 値ごとに作ったものでなければ空) */
+  formula_values?: FormulaValue[]
   /** つないだ問題が保存場所の <識別子>/problem.yaml なら識別子 (一覧だけ. ML-Studio で選んだ問題で絞る) */
   problem_id?: string | null
   /** 出どころ (登録の場所かコピー元) を出力先に持つプロジェクトを記録した問題の識別子 (一覧だけ) */
@@ -1939,8 +1979,12 @@ export interface ProblemState {
 
 /** 問題の設定に記録したプロジェクトの, 推論パッケージを持つ実験 */
 export interface ExperimentRow {
-  /** 推論パッケージのディレクトリ (実験の inference) */
-  path: string
+  /** 推論パッケージのディレクトリ (実験の inference. 推論パッケージを作れなかった値の行は null) */
+  path: string | null
+  /** 書いた式で学習した実験の, 使う値の名前 (他の実験は無し) */
+  value?: string
+  /** 使う値の推論パッケージを作れなかった理由 (作れていれば null. 他の実験は無し) */
+  reason?: string | null
   /** プロジェクトのディレクトリ */
   project: string
   /** プロジェクトを記録した問題の設定の名前 */
