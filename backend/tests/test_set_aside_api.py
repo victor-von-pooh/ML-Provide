@@ -132,8 +132,9 @@ def test_set_aside_returns_measurable_rows(
     status, found = call(client, bundle, csv, directory,
                          options={"time_column": None, "kind": "table"})
     assert status == 200
-    assert set(found) == {"evaluation", "rest", "excluded", "reason"}
+    assert set(found) == {"evaluation", "rest", "excluded", "reason", "unit"}
     assert found["reason"] is None and found["excluded"] == 0
+    assert found["unit"] == "行"
     sides = [found[side] for side in ("evaluation", "rest")]
     assert [side["rows"] for side in sides] == [12, 28]
     for side in sides:
