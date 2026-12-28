@@ -2457,5 +2457,9 @@ export interface AnswerRun {
 /** 求めた値が答えの問題の答え (runs は新しい順) */
 export interface Answers {
   solved: boolean
+  /** 式で組み立てる問題に, 学習の後に使う値を書いたか (式で組み立てない問題は null) */
+  uses: boolean | null
+  /** 式で組み立てる問題から書き出した学習のコードが, 推論パッケージを作るか */
+  makes: boolean
   runs: AnswerRun[]
 }

@@ -19,7 +19,7 @@ import yaml
 from fastapi import APIRouter, HTTPException, Request
 
 from ml_provide import policy_results
-from ml_provide.answers import answer_runs
+from ml_provide.answers import answer_runs, makes_bundles
 from ml_provide.api import (
     BundleRegister,
     bundle_view,
@@ -110,6 +110,18 @@ ADD_EXPERIMENTS_PATH = "/?add=experiments"
 # 段をつなぐ画面への次の 1 手
 CHAIN_LABEL = "段をつないで推論する"
 CHAIN_DETAIL = "段の順に推論し、最後の段の出力から最終の答えを出します。"
+
+# 式で組み立てた課題で, 推論パッケージを作る学習のコードが無いとき (まだ書き出して
+# いないか, 前に書き出したもの) の短い文と, 学習が作った推論パッケージをまだ登録して
+# いないときの短い文
+UNMADE_SUMMARY = (
+    "推論パッケージを作る学習のコードが、まだありません (問題の設定の段階で学習"
+    "のプロジェクトを書き出すか、書き出し直してから、学習してください)。"
+)
+UNREGISTERED_SUMMARY = (
+    "学習が作った推論パッケージを、まだ登録していません "
+    "(「実験の一覧から登録」で登録してください)。"
+)
 
 # 推論パッケージはあり, まだ推論の結果が無いときの短い文 (未着手)
 NOT_YET_SUMMARY = "推論パッケージはありますが、まだ推論していません。"
@@ -829,7 +841,15 @@ def progress_of(request: Request, problem_id: str) -> dict[str, Any]:
     if count == 0:
         bundle_rows, with_policies = experiment_kinds(request, problem_id)
         with_bundles = bool(bundle_rows)
+        composed = ml_quest.is_composed(upgraded)
         if not (with_bundles or with_policies):
+            # 式で組み立てた課題の推論パッケージは, 学習のコードが学習の終わりに
+            # 作る. 作らないコードのまま学習し直しても増えないので, 先に書き出す
+            if composed and not makes_bundles(
+                request.app.state.problems_dir, problem_id
+            ):
+                progress = progress_state("blocked", UNMADE_SUMMARY, "problem")
+                return progress
             progress = progress_state(
                 "blocked", "学習の結果 (推論パッケージか方策パッケージがある実験) が"
                 "ありません (学習・評価の段階で学習してください)。", "train"
@@ -838,7 +858,7 @@ def progress_of(request: Request, problem_id: str) -> dict[str, Any]:
         # 実験の一覧のダイアログは一覧の URL の add で開く
         summary = ""
         if with_bundles:
-            summary = (
+            summary = UNREGISTERED_SUMMARY if composed else (
                 "推論パッケージをまだ作っていません "
                 "(学習の結果から作るか、推論パッケージを登録してください)。"
             )

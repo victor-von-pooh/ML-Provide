@@ -220,7 +220,9 @@ def test_chained_problem_keeps_bundles(
     add_run(project, "10-00-00", "2026-01-01T10:00:00+09:00")
     monkeypatch.setattr("ml_quest.is_chained", lambda *args: True)
 
-    assert ask(client, "answers") == {"solved": False, "runs": []}
+    assert ask(client, "answers") == {
+        "solved": False, "uses": None, "makes": False, "runs": []
+    }
 
 
 def write_config(run: Path, problem: dict[str, Any]) -> None:

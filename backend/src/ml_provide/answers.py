@@ -65,6 +65,11 @@ CONFIG_FILE = "config.yaml"
 PROBLEM_FILE = "problem.yaml"
 ANSWER_PARTS = ("places", "constants", "unknowns", "values", "loops", "terms")
 
+# 式で組み立てた課題の学習のコードと, その中で推論パッケージを作る ML-Inference の
+# 関数の呼び出し
+TRAIN_FILE = "train.py"
+BUNDLES_CALL = "make_formula_bundles("
+
 # 数を変えて学習した実験が, 問題から書き出した設定との差を残すファイル
 DIFF_FILE = "diff.yaml"
 
@@ -644,9 +649,11 @@ def answer_runs(problems_dir: Path, problem_id: str) -> list[dict[str, Any]]:
     return runs
 
 
-def solved_problem(problems_dir: Path, problem_id: str) -> Optional[bool]:
+def single_problem(
+    problems_dir: Path, problem_id: str
+) -> Optional[dict[str, Any]]:
     """
-    問題が, 求めた値そのものが答えの問題かを返す関数
+    段に分けていない問題の設定を読む関数
 
     Parameters
     ----------
@@ -657,27 +664,111 @@ def solved_problem(problems_dir: Path, problem_id: str) -> Optional[bool]:
 
     Returns
     ----------
-    solved: Optional[bool]
-        答えの表が答えなら True, 他の問題は False. 段に分けた問題と, 読めな
-        い問題は None (答えの表を出さない)
+    problem: Optional[dict[str, Any]]
+        問題の設定. 段に分けた問題と, 読めない問題は None
     """
     # 一覧にある問題の設定だけを読む (送られた文字で保存場所の外を読まない)
     if problem_id in ("", ".", "..") or Path(problem_id).name != problem_id:
         return None
     try:
-        problem = ml_quest.load_problem(
-            problems_dir / problem_id / "problem.yaml"
+        problem: dict[str, Any] = ml_quest.load_problem(
+            problems_dir / problem_id / PROBLEM_FILE
         )
         if ml_quest.is_chained(ml_quest.upgrade_problem(problem)):
             return None
-        solved = bool(
-            ml_quest.stage_needs(problem)["infer"].get("answers")
-        )
     except (OSError, ValueError, yaml.YAMLError) as error:
         LOGGER.warning("問題を読めません", exc_info=error)
         return None
 
+    return problem
+
+
+def solved_problem(problem: Optional[dict[str, Any]]) -> Optional[bool]:
+    """
+    問題が, 求めた値そのものが答えの問題かを返す関数
+
+    Parameters
+    ----------
+    problem: Optional[dict[str, Any]]
+        問題の設定 (single_problem が返したもの)
+
+    Returns
+    ----------
+    solved: Optional[bool]
+        答えの表が答えなら True, 他の問題は False. 段に分けた問題と, 読めな
+        い問題は None (答えの表を出さない)
+    """
+    if problem is None:
+        return None
+    try:
+        solved = bool(
+            ml_quest.stage_needs(problem)["infer"].get("answers")
+        )
+    except ValueError as error:
+        LOGGER.warning("段階の要否を決められません", exc_info=error)
+        return None
+
     return solved
+
+
+def written_uses(problem: Optional[dict[str, Any]]) -> Optional[bool]:
+    """
+    式で組み立てる問題に, 学習の後に使う値を書いたかを返す関数
+
+    式で組み立てた課題の推論パッケージは, 学習のコードが, 学習の後に使う値ごと
+    に作る. 画面は, 学習の結果から作る欄を出さずに, 次にすることを伝える
+
+    Parameters
+    ----------
+    problem: Optional[dict[str, Any]]
+        問題の設定 (single_problem が返したもの)
+
+    Returns
+    ----------
+    uses: Optional[bool]
+        書いてあれば True. 式で組み立てない問題, 段に分けた問題, 読めない問題
+        は None
+    """
+    upgraded = None if problem is None else ml_quest.upgrade_problem(problem)
+    if upgraded is None or not ml_quest.is_composed(upgraded):
+        return None
+    text = ml_quest.get_value(upgraded, "ml.parts.0.compose.uses")
+    uses = isinstance(text, str) and bool(text.strip())
+
+    return uses
+
+
+def makes_bundles(problems_dir: Path, problem_id: str) -> bool:
+    """
+    問題から書き出した学習のコードが, 推論パッケージを作るかを返す関数
+
+    式で組み立てた課題では, 前に書き出した学習のコードのまま学習し直しても, 推論
+    パッケージはできない. 書き出し直すか, 学習するかを見分ける
+
+    Parameters
+    ----------
+    problems_dir: Path
+        ML-Pathfinder の問題の設定の保存場所
+    problem_id: str
+        問題の識別子
+
+    Returns
+    ----------
+    makes: bool
+        学習の後に使う値ごとの推論パッケージを作る関数を呼んでいれば True (書き出
+        していないか, コードを読めなければ False)
+    """
+    makes = False
+    for project in known_projects(problems_dir, problem_id):
+        try:
+            code = (Path(project["path"]) / TRAIN_FILE).read_text(
+                encoding="utf-8"
+            )
+        except (OSError, ValueError):
+            continue
+        makes = makes or BUNDLES_CALL in code
+
+    return makes
 
 
 @router.get("/answers")
@@ -695,13 +786,15 @@ def list_answers(request: Request, problem: str) -> dict[str, Any]:
     Returns
     ----------
     answers: dict[str, Any]
-        solved (求めた値そのものが答えの問題か) と runs (新しい順. experiment,
+        solved (求めた値そのものが答えの問題か) と uses (式で組み立てる問題に,
+        学習の後に使う値を書いたか. 他の問題は None) と makes (その問題の学習の
+        コードが推論パッケージを作るか) と runs (新しい順. experiment,
         modified, finished, changed, variant, unusable, tables. 表の行は先頭の
-        PREVIEW_ROWS 行.
-        段に分けた問題と読めない問題は空)
+        PREVIEW_ROWS 行. 段に分けた問題と読めない問題は空)
     """
     problems_dir = request.app.state.problems_dir
-    solved = solved_problem(problems_dir, problem)
+    single = single_problem(problems_dir, problem)
+    solved = solved_problem(single)
     runs = []
     for run in [] if solved is None else answer_runs(problems_dir, problem):
         tables = [{
@@ -711,7 +804,12 @@ def list_answers(request: Request, problem: str) -> dict[str, Any]:
         } for table in answer_tables(run["place"])]
         runs.append({**{key: value for key, value in run.items()
                         if key != "place"}, "tables": tables})
-    answers = {"solved": bool(solved), "runs": runs}
+    uses = written_uses(single)
+    answers = {
+        "solved": bool(solved), "uses": uses,
+        "makes": uses is not None and makes_bundles(problems_dir, problem),
+        "runs": runs
+    }
 
     return answers
 
