@@ -84,6 +84,7 @@
     "group": "クラスタリング",
     "effect": "効果を見積もる",
     "act": "観測から動作を決める",
+    "compose": "式で組み立てる",
     "own": "合う雛形は無い"
   },
   "forms": {
@@ -589,7 +590,9 @@
       "mean_rmse": "位置ごとの平均を返すモデルの RMSE",
       "flat_rmse": "全ての位置で同じ平均を返すモデルの RMSE",
       "input_rmse": "入力をそのまま返すモデルの RMSE",
-      "linear_rmse": "入力を線形に補間するモデルの RMSE"
+      "linear_rmse": "入力を線形に補間するモデルの RMSE",
+      "magnitude_rmse": "入力の大きさを返すモデルの RMSE",
+      "linear_magnitude_rmse": "入力の大きさを線形に補間するモデルの RMSE"
     },
     "column_distance": {
       "column": "列",

@@ -6,6 +6,7 @@ import type { Names } from '../lib/labels'
 
 import type {
   AppInfo,
+  Answers,
   ArtifactPreview,
   AutoRegister,
   Bundle,
@@ -129,6 +130,11 @@ export function createApi(base: string, problemBase?: string) {
     /** ML-Studio で選んだ問題の推論の段階の進み */
     progress: (project: string) =>
       request<StageProgress>(`${base}/progress?problem=${encodeURIComponent(project)}`),
+    /** 求めた値が答えの問題の, 実験の答えの表 (他の問題は solved が false) */
+    answers: (project: string) =>
+      request<Answers>(`${base}/answers?problem=${encodeURIComponent(project)}`),
+    answerDownloadUrl: (problem: string, experiment: string, modified: string, table: string) =>
+      `${base}/answers/download?${new URLSearchParams({ problem, experiment, modified, table })}`,
     /** 実験の一覧 (project は ML-Studio で選んだ問題の識別子. 渡せばそのプロジェクトの実験だけ) */
     experiments: (project: string | null = null) =>
       request<ExperimentList>(`${base}/experiments${projectQuery(project)}`),
