@@ -120,6 +120,7 @@ import {
   takesLabel,
 } from '../../lib/takes'
 import type { AskedState } from '../../lib/askedTexts'
+import { besideHint, besideLabel } from '../../lib/beside'
 import { filesHint, filesLabel, fileText, takenFiles } from '../../lib/takeFiles'
 import { problemIds } from '../../lib/problems'
 import { SEGMENTS_FORM, SEGMENTS_UNSUPPORTED } from '../../lib/segments'
@@ -953,6 +954,8 @@ function PredictCard({
   const [pointColumns, setPointColumns] = useState<Record<string, string>>({})
   // 測ったデータを受け取る式の推論パッケージは, 表で渡すときだけ, 名前ごとに使う列を選べる
   const takes = takenValues(description)
+  // 画像などと表の列の両方を使う式は, 表を置いたフォルダを渡す
+  const beside = besideHint(description)
   const listed = takes.filter((take) => take.columns.length > 0)
   const byTable = listed.length > 0 && listed.length === takes.length
   const [takeColumns, setTakeColumns] = useState<Record<string, string>>({})
@@ -1601,6 +1604,7 @@ function PredictCard({
                                 : takes.length > 0
                                   ? takesLabel(takes, byTable)
                                   : (filesLabel(description) ??
+                                    besideLabel(description) ??
                                     sourceLabel(description.items?.input_kind, description.kind))
                 }
                 value={source}
@@ -1631,13 +1635,15 @@ function PredictCard({
                                   ? takesHint(takes)
                                   : takenFiles(description).length > 0
                                     ? filesHint(description)
-                                    : outputForm === ARRAY_FORM
-                                      ? ARRAY_SOURCE_HINT
-                                      : description.items
-                                        ? '学習のときと同じ 1 件の扱いをかける (撮影は同じ正規化も)。読めない件は理由を付けて飛ばす。'
-                                        : reads
-                                          ? '目的変数の列は有っても無くてもかまわない。ファイルを選ぶと、学習のときと同じ読み方で読めるかを下の欄で確認する。'
-                                          : '目的変数の列は有っても無くてもかまわない。学習のときと同じ読み方で読む。'
+                                    : beside !== null
+                                      ? beside
+                                      : outputForm === ARRAY_FORM
+                                        ? ARRAY_SOURCE_HINT
+                                        : description.items
+                                          ? '学習のときと同じ 1 件の扱いをかける (撮影は同じ正規化も)。読めない件は理由を付けて飛ばす。'
+                                          : reads
+                                            ? '目的変数の列は有っても無くてもかまわない。ファイルを選ぶと、学習のときと同じ読み方で読めるかを下の欄で確認する。'
+                                            : '目的変数の列は有っても無くてもかまわない。学習のときと同じ読み方で読む。'
                 }
               />
               {points.length > 0 && (
