@@ -1617,10 +1617,11 @@ export interface Result {
     dtype?: string
   } | null
   /**
-   * 1 回の計算の全ての時刻を 1 つの .npy に並べて渡した結果の, 計算ごとの時刻の数と, 推論できなかった時刻の数
-   * (他の結果と, 前に保存した結果は無いか null)
+   * 1 回の計算の全ての時刻を 1 つの .npy に並べて渡した結果の, 計算ごとの時刻の数と, 推論できなかった時刻の数.
+   * 長い録音を区間に分けた音声の結果では, 録音ごとの区間の数と, 録音の秒数 seconds (他の結果と, 前に保存した
+   * 結果は無いか null)
    */
-  output_runs?: { name: string; steps: number; empty: number }[] | null
+  output_runs?: { name: string; steps: number; empty: number; seconds?: number }[] | null
   /** 書いた式で値を求めた結果の, 値の名前と式 (他の結果は無い) */
   formula?: FormulaInfo | null
   /** 文を書いた結果の, 渡した文と正解の文の列 (他の結果と, 前に保存した結果は無いか null) */

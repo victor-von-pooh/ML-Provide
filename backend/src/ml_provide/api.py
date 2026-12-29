@@ -160,8 +160,11 @@ from ml_provide.shades import picture_channels, picture_view, result_shade
 from ml_provide.skips import skip_reasons, skipped_graphs
 from ml_provide.sounds import (
     AUDIO_TYPES,
+    cut_part,
     input_audio,
+    joined_sound,
     one_channel,
+    part_label,
     sound_gain,
     wave_preview,
 )
@@ -5514,9 +5517,9 @@ def get_artifact(
         found, note = input_audio(meta, frame, row, partner)
         audio_preview = {
             **named, **shown_audio,
-            "input": None if found is None else cell_text(
+            "input": None if found is None else part_label(cell_text(
                 frame, (partner or {}).get("column", "path"), row
-            ),
+            )),
             "input_note": note, "gain": sound_gain(meta, frame, row),
         }
         return audio_preview
@@ -5671,11 +5674,13 @@ def get_artifact_file(
 
 @router.get("/results/{result_id}/runs/{index}/file")
 def get_run_file(
-    request: Request, result_id: str, index: int = FastPath(ge=0)
+    request: Request, result_id: str, index: int = FastPath(ge=0),
+    channel: Optional[int] = Query(None, ge=0)
 ) -> FileResponse:
     """
     時刻ごとに分けた配列の結果の, 1 回の計算の予測を, 渡したファイルと同じ,
-    時刻を先頭の軸に並べた 1 つの .npy で返す関数
+    時刻を先頭の軸に並べた 1 つの .npy で返す関数. 区間に分けた録音の結果では, 録音
+    と同じ長さの 1 つの .wav で返す
 
     Parameters
     ----------
@@ -5684,20 +5689,36 @@ def get_run_file(
     result_id: str
         結果の id
     index: int = FastPath(ge=0)
-        計算の番号 (結果の output_runs の位置)
+        計算か録音の番号 (結果の output_runs の位置)
+    channel: Optional[int] = Query(None, ge=0)
+        録音のチャンネルを 1 つだけ聞くときの番号 (省略は全て)
 
     Returns
     ----------
     response: FileResponse
-        .npy のファイル (推論できなかった時刻の値は NaN)
+        .npy のファイル (推論できなかった時刻の値は NaN) か, .wav のファイル (推
+        論できなかった区間は無音)
 
     Raises
     ----------
     HTTPException
-        計算が無い場合は 404. 予測のファイルを読めない場合と, 推論できた時刻
-        が無い場合は 400 (理由の文)
+        計算か録音が無い場合は 404. 予測のファイルを読めない場合と, 推論できた時刻
+        か区間が無い場合は 400 (理由の文)
     """
-    place, _ = find_result_meta(request, result_id)
+    place, meta = find_result_meta(request, result_id)
+    if (meta.get("artifacts") or {}).get("format") == "wav":
+        try:
+            result, name = recording_of(place, index)
+            sound = joined_sound(place, result, index, channel)
+        except (OSError, ValueError, yaml.YAMLError) as error:
+            raise HTTPException(
+                400, f"録音ごとの音声を作れません: {inner(error)}"
+            ) from error
+        stem = Path(name.replace("/", "_")).stem
+        whole = FileResponse(
+            sound, media_type="audio/wav", filename=f"{stem}.wav"
+        )
+        return whole
     with tempfile.NamedTemporaryFile(suffix=".npy", delete=False) as file:
         made = Path(file.name)
     try:
@@ -5719,6 +5740,89 @@ def get_run_file(
         made, media_type="application/octet-stream",
         filename=f"{name.replace('/', '_')}.npy",
         background=BackgroundTask(made.unlink, missing_ok=True)
+    )
+
+    return response
+
+
+def recording_of(place: Path, index: int) -> tuple[dict[str, Any], str]:
+    """
+    区間に分けて推論した結果と, 録音の名前を返す関数
+
+    Parameters
+    ----------
+    place: Path
+        結果のディレクトリ
+    index: int
+        録音の番号 (結果の output_runs の位置)
+
+    Returns
+    ----------
+    found: tuple[dict[str, Any], str]
+        read_result の結果と, 録音の名前
+
+    Raises
+    ----------
+    HTTPException
+        録音が無い場合は 404
+    """
+    result = ml_inference.read_result(place)
+    runs = result.get("output_runs") or []
+    if index >= len(runs):
+        raise HTTPException(404, "この結果に、その録音はありません。")
+
+    return result, str(runs[index]["name"])
+
+
+@router.get("/results/{result_id}/runs/{index}/input")
+def get_run_input(
+    request: Request, result_id: str, index: int = FastPath(ge=0)
+) -> FileResponse:
+    """
+    区間に分けて推論した結果の, 渡した録音のファイルを返す関数
+
+    つないだ出力と聞き比べるため. 結果に記録した推論したデータの場所の中の音声のファイ
+    ルだけを返す
+
+    Parameters
+    ----------
+    request: Request
+        リクエスト
+    result_id: str
+        結果の id
+    index: int = FastPath(ge=0)
+        録音の番号 (結果の output_runs の位置)
+
+    Returns
+    ----------
+    response: FileResponse
+        録音のファイル (拡張子ごとの種類)
+
+    Raises
+    ----------
+    HTTPException
+        録音に分けた結果でない場合, 録音が無い場合, 録音が場所の中に無い場合は 404
+        (理由の文)
+    """
+    place, meta = find_result_meta(request, result_id)
+    if (meta.get("artifacts") or {}).get("format") != "wav":
+        raise HTTPException(404, "この結果には入力の音声がありません。")
+    try:
+        result, name = recording_of(place, index)
+    except (OSError, ValueError, yaml.YAMLError) as error:
+        raise HTTPException(400, str(error)) from error
+    frame = result["frame"]
+    row = int((frame["file"].astype(str) == name).to_numpy().argmax())
+    path, note = input_audio(meta, frame, row, used_partner(
+        readable_result_bundle(meta, get_store(request))
+    ))
+    if path is None:
+        raise HTTPException(
+            404, note or "計算に使った入力は音声ではありません。"
+        )
+    response = FileResponse(
+        path, media_type=AUDIO_TYPES[path.suffix.lower()],
+        filename=path.name
     )
 
     return response
@@ -5763,13 +5867,29 @@ def get_input_file(
         raise HTTPException(400, str(error)) from error
     if row >= len(frame):
         raise HTTPException(404, f"行 {row} が見つかりません。")
-    path, note = input_audio(meta, frame, row, used_partner(
-        readable_result_bundle(meta, get_store(request))
-    ))
+    partner = used_partner(readable_result_bundle(meta, get_store(request)))
+    path, note = input_audio(meta, frame, row, partner)
     if path is None:
         raise HTTPException(
             404, note or "計算に使った入力は音声ではありません。"
         )
+
+    # 録音を分けた結果では, その区間だけ
+    try:
+        made = cut_part(path, cell_text(
+            frame, (partner or {}).get("column", "path"), row
+        ))
+    except (OSError, ValueError, ImportError) as error:
+        raise HTTPException(
+            400, f"入力の音声を取り出せません: {inner(error)}"
+        ) from error
+    if made is not None:
+        cut = FileResponse(
+            made, media_type="audio/wav",
+            filename=f"{path.stem}-{row:06d}.wav",
+            background=BackgroundTask(made.unlink, missing_ok=True)
+        )
+        return cut
     response = FileResponse(
         path, media_type=AUDIO_TYPES[path.suffix.lower()],
         filename=path.name

@@ -4,14 +4,19 @@
 
 出力の音声は ML-Inference が結果の artifacts/ に書いた wav (16 bit の PCM).
 入力の音声は, 結果に記録した推論したデータの場所 (source_path) の中の
-ファイルだけを読む
+ファイルだけを読む. 長い録音を区間に分けて推論した結果では, 録音ごとにつないだ出力も
+聞ける
 """
+import os
 import tempfile
 import wave
 from pathlib import Path
 from typing import Any, Optional
 
+import ml_inference
 import numpy as np
+from ml_eda import read_audio
+from ml_eda.frames import frame_file, part_of, sound_part
 from ml_inference.audio import write_wav
 
 # 画面で鳴らせる入力の音声の拡張子と, 返すときの種類 (ML-EDA の読める音声の
@@ -29,6 +34,12 @@ AUDIO_TYPES = {
 
 # 式で求めた音に掛けた倍率の列 (ML-Inference が書く)
 GAIN = "gain"
+
+# 録音ごとにつないだ出力を置く, 結果のディレクトリの中のフォルダ
+JOINED_DIR = "joined"
+
+# つないだ出力から 1 つのチャンネルを取り出すときに, 1 度に読むサンプルの数
+BLOCK = 1 << 20
 
 
 def channel_names(count: int, tracks: Optional[int]) -> list[str]:
@@ -175,6 +186,155 @@ def wave_preview(path: Path, tracks: Optional[int] = None) -> dict[str, Any]:
     return preview
 
 
+def joined_sound(
+    place: Path, result: dict[str, Any], index: int,
+    channel: Optional[int] = None
+) -> Path:
+    """
+    録音ごとに 1 本につないだ出力の wav を返す関数
+
+    ブラウザーは, 鳴らす間に同じファイルの違う所を何度も読みに来る. 毎回つなぎ直さな
+    いように, 初めの 1 度だけ作って, 結果のディレクトリに置く
+
+    Parameters
+    ----------
+    place: Path
+        結果のディレクトリ
+    result: dict[str, Any]
+        read_result の結果 (output_runs を持つ)
+    index: int
+        録音の番号 (output_runs の位置)
+    channel: Optional[int] = None
+        1 つだけ聞くチャンネルの番号 (省略は全て)
+
+    Returns
+    ----------
+    file: Path
+        つないだ wav
+
+    Raises
+    ----------
+    ValueError
+        答えのある区間が無い場合と, チャンネルが無い場合
+    """
+    tail = "" if channel is None else f"-{channel}"
+    file = place / JOINED_DIR / f"{index:06d}{tail}.wav"
+    if file.is_file():
+        return file
+    file.parent.mkdir(exist_ok=True)
+    with tempfile.NamedTemporaryFile(
+        suffix=".part", dir=file.parent, delete=False
+    ) as opened:
+        made = Path(opened.name)
+    try:
+        if channel is None:
+            name = str(result["output_runs"][index]["name"])
+            ml_inference.write_run(result, name, made)
+        else:
+            pick_channel(joined_sound(place, result, index), channel, made)
+        os.replace(made, file)
+    finally:
+        made.unlink(missing_ok=True)
+
+    return file
+
+
+def pick_channel(source: Path, channel: int, made: Path) -> None:
+    """
+    16 bit の PCM の wav から, チャンネルを 1 つだけ取り出して書く関数
+
+    長い録音の全体をメモリに置かないように, 少しずつ写す
+
+    Parameters
+    ----------
+    source: Path
+        もとの wav
+    channel: int
+        チャンネルの番号
+    made: Path
+        書くファイル
+
+    Returns
+    ----------
+    None
+
+    Raises
+    ----------
+    ValueError
+        チャンネルが無い場合
+    """
+    # 書くファイルは, チャンネルがあると分かってから開く (何も書かずに閉じると, wave が
+    # 別のエラーを出し, 理由の文が届かない)
+    with wave.open(str(source), "rb") as head:
+        count = head.getnchannels()
+    if channel >= count:
+        raise ValueError(f"チャンネル {channel} がありません")
+    with (wave.open(str(source), "rb") as given,
+          wave.open(str(made), "wb") as taken):
+        taken.setnchannels(1)
+        taken.setsampwidth(given.getsampwidth())
+        taken.setframerate(given.getframerate())
+        while raw := given.readframes(BLOCK):
+            values = np.frombuffer(raw, dtype="<i2").reshape(-1, count)
+            taken.writeframes(values[:, channel].tobytes())
+
+
+def cut_part(path: Path, given: str) -> Optional[Path]:
+    """
+    入力の録音の 1 つの区間だけの wav を, 一時的なファイルに書く関数
+
+    Parameters
+    ----------
+    path: Path
+        録音のファイル
+    given: str
+        結果の表の path の値 (区間なら, 後ろに #t=始まり,終わり が付く)
+
+    Returns
+    ----------
+    made: Optional[Path]
+        書いたファイル (送り終えたら, 呼ぶ側が消す. 区間でなければ None)
+
+    Raises
+    ----------
+    ValueError
+        音声として読めない場合
+    ImportError
+        soundfile が要る形式で, soundfile が無い場合
+    """
+    part = part_of(Path(given))
+    if part is None:
+        return None
+    sound = read_audio(Path(sound_part(str(path), part.start, part.end)))
+    with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as file:
+        made = Path(file.name)
+    write_wav(made, sound["samples"].T, sound["sample_rate"])
+
+    return made
+
+
+def part_label(given: str) -> str:
+    """
+    入力の場所を, 画面に出す文字にする関数
+
+    Parameters
+    ----------
+    given: str
+        結果の表の path の値
+
+    Returns
+    ----------
+    label: str
+        区間なら, ファイルの場所と, 始まりと終わりの秒. ほかはそのまま
+    """
+    part = part_of(Path(given))
+    label = given if part is None else (
+        f"{part.file.as_posix()} の {part.start:g} 秒から {part.end:g} 秒"
+    )
+
+    return label
+
+
 def inside_audio(base: Path, given: str) -> Optional[Path]:
     """
     推論したデータの場所の中の音声のファイルだけを解決して返す関数
@@ -185,24 +345,26 @@ def inside_audio(base: Path, given: str) -> Optional[Path]:
         推論したデータの場所 (フォルダかファイル)
     given: str
         結果の表の path の値 (フォルダからの場所. ファイルを推論した結果は
-        ファイルの名前)
+        ファイルの名前. 録音を分けた結果では, 後ろに区間の秒が付く)
 
     Returns
     ----------
     path: Optional[Path]
-        解決したファイル. 場所の外を指す, ファイルでない, 音声の拡張子で
-        ない, 場所として読めない (NUL の文字を含むなど) 場合は None
+        解決したファイル (録音を分けた結果でも, 録音の全体のファイル). 場所の外を
+        指す, ファイルでない, 音声の拡張子でない, 場所として読めない (NUL の文字を
+        含むなど) 場合は None
     """
     # リンクと .. を解決した後に, フォルダの中のファイルか (ファイルを
     # 推論した結果はそのファイルだけ)
     try:
         root = base.expanduser().resolve()
         if root.is_dir():
-            path = (root / given).resolve()
+            path: Path = frame_file(root / given).resolve()
             found = path.is_relative_to(root) and path.is_file()
         else:
             path = root
-            found = root.is_file() and given == root.name
+            name = frame_file(root.with_name(given)).name
+            found = root.is_file() and name == root.name
     except (OSError, ValueError):
         found = False
     if not found or path.suffix.lower() not in AUDIO_TYPES:

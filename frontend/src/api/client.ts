@@ -340,8 +340,14 @@ export function createApi(base: string, problemBase?: string) {
     /** 行の出力のファイルの場所 (channel を渡すと, 音声のチャンネル 1 つだけ) */
     artifactUrl: (id: string, row: number, channel?: number) =>
       `${base}/results/${id}/artifacts/${row}/file${channel === undefined ? '' : `?channel=${channel}`}`,
-    /** 1 回の計算の予測を, 時刻の順に並べた .npy の場所 (index は output_runs の位置) */
-    runUrl: (id: string, index: number) => `${base}/results/${id}/runs/${index}/file`,
+    /**
+     * 1 回の計算の予測を時刻の順に並べた .npy か, 1 本の録音の出力をつなげた .wav の場所 (index は
+     * output_runs の位置. channel は, 録音の 1 つのチャンネルだけを聞くとき)
+     */
+    runUrl: (id: string, index: number, channel?: number) =>
+      `${base}/results/${id}/runs/${index}/file${channel === undefined ? '' : `?channel=${channel}`}`,
+    /** 区間に分けて推論した結果の, 渡した録音の場所 */
+    runInputUrl: (id: string, index: number) => `${base}/results/${id}/runs/${index}/input`,
     /** 行の推論に使った元の画像 */
     inputPictures: (id: string, row: number) =>
       request<{ row: number; pictures: InputPicture[] }>(

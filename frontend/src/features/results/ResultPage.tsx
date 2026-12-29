@@ -100,6 +100,7 @@ import { AnomalyCards } from './AnomalyCards'
 import { ArtifactCard } from './ArtifactCard'
 import { ArrayCard } from './ArrayCard'
 import { AudioCard } from './AudioCard'
+import { RecordingCard } from './RecordingCard'
 import { UpliftCards, UpliftTerms } from './UpliftCards'
 import { PriceCards, PriceTerms } from './PriceCards'
 import { DemandCards, DemandTerms } from './DemandCards'
@@ -1863,7 +1864,10 @@ export function ResultPage() {
   // 1 件も推論できなければ, 選べる件が無いのでカードを出さない
   const nothing = summary?.predicted === 0
   const made = nothing ? null : audio ? (
-    <AudioCard result={data} row={artifactRow} onRow={setArtifactRow} />
+    <div className="flex min-w-0 flex-col gap-4">
+      <RecordingCard key={data.id} result={data} />
+      <AudioCard result={data} row={artifactRow} onRow={setArtifactRow} />
+    </div>
   ) : (
     data.artifacts &&
     !arrays && (

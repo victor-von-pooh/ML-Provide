@@ -1809,6 +1809,33 @@ def test_formula_outside() -> None:
     ]
 
 
+def test_formula_of_recordings() -> None:
+    """
+    録音を区間に分けて求めた音の結果が, 区間の数でなく, 渡した録音の数で結論を言い,
+    分けていない音の結果は, 今までと同じに件数で言うことを確かめる関数
+
+    Returns
+    ----------
+    None
+    """
+    meta = {
+        "task": "", "kind": "takes", "output_form": "audio",
+        "column_output": False,
+        "summary": {
+            "rows": 160, "predicted": 160, "skipped": 0, "seconds": 242.6
+        },
+        "formula": {"name": "低い音", "sentences": ["式で求めた値です。"]},
+    }
+    parts = brief_of({**meta, "output_runs": [
+        {"name": name, "steps": 80, "empty": 0, "seconds": 121.3}
+        for name in ("a.wav", "b.wav")
+    ]})
+    assert parts["headline"] == "録音 2 本の「低い音」を求めた"
+    assert parts["decided"] == "録音 2 本の「低い音」を求めました。"
+    assert parts["headline_note"] == "出力の音声は合計 242.60 秒。"
+    assert brief_of(meta)["headline"] == "160 件で「低い音」を求めた"
+
+
 @pytest.mark.parametrize("name, answers, left", [
     ("nodes", "頂点 1,200 個", "頂点 30 個"),
     ("edges", "辺 1,200 本", "辺 30 本"),
