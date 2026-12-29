@@ -6,6 +6,7 @@ import logging
 import math
 import os
 import shutil
+import tempfile
 import threading
 import time
 import uuid
@@ -4256,6 +4257,7 @@ def result_view(
         "role": meta.get("role", "predict"),
         "output_form": meta.get("output_form"),
         "output_array": meta.get("output_array"),
+        "output_runs": meta.get("output_runs"),
         "input_dtype": input_dtype(meta, store),
         "truth_metric": truth_view(meta),
         "value_unit": meta.get("value_unit"),
@@ -5630,6 +5632,61 @@ def get_artifact_file(
     response = FileResponse(
         path, media_type="audio/wav" if wav else "application/octet-stream",
         filename=f"{result_id}-{row:06d}.{'wav' if wav else 'npy'}"
+    )
+
+    return response
+
+
+@router.get("/results/{result_id}/runs/{index}/file")
+def get_run_file(
+    request: Request, result_id: str, index: int = FastPath(ge=0)
+) -> FileResponse:
+    """
+    時刻ごとに分けた配列の結果の, 1 回の計算の予測を, 渡したファイルと同じ,
+    時刻を先頭の軸に並べた 1 つの .npy で返す関数
+
+    Parameters
+    ----------
+    request: Request
+        リクエスト
+    result_id: str
+        結果の id
+    index: int = FastPath(ge=0)
+        計算の番号 (結果の output_runs の位置)
+
+    Returns
+    ----------
+    response: FileResponse
+        .npy のファイル (推論できなかった時刻の値は NaN)
+
+    Raises
+    ----------
+    HTTPException
+        計算が無い場合は 404. 予測のファイルを読めない場合と, 推論できた時刻
+        が無い場合は 400 (理由の文)
+    """
+    place, _ = find_result_meta(request, result_id)
+    with tempfile.NamedTemporaryFile(suffix=".npy", delete=False) as file:
+        made = Path(file.name)
+    try:
+        result = ml_inference.read_result(place)
+        runs = result.get("output_runs") or []
+        if index >= len(runs):
+            raise HTTPException(404, "この結果に、その計算はありません。")
+        name = str(runs[index]["name"])
+        ml_inference.write_run(result, name, made)
+    except HTTPException:
+        made.unlink(missing_ok=True)
+        raise
+    except (OSError, ValueError, yaml.YAMLError) as error:
+        made.unlink(missing_ok=True)
+        raise HTTPException(
+            400, f"計算ごとの予測を作れません: {inner(error)}"
+        ) from error
+    response = FileResponse(
+        made, media_type="application/octet-stream",
+        filename=f"{name.replace('/', '_')}.npy",
+        background=BackgroundTask(made.unlink, missing_ok=True)
     )
 
     return response
