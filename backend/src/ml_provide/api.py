@@ -140,6 +140,7 @@ from ml_provide.rivals import CURRENT_COLUMN, linked_rule, rival_spec
 from ml_provide.samples import write_samples
 from ml_provide.segments import segments_meta
 from ml_provide.sentences import inner
+from ml_provide.skips import skip_reasons
 from ml_provide.sounds import AUDIO_TYPES, input_audio, wave_preview
 from ml_provide.splits import (
     SPLIT_CHANGED,
@@ -2251,6 +2252,8 @@ def save_result(
             result["frame"], str(bundle.dataset.info.get("target")),
             bundle.task,
         ),
+        # 推論しなかった件の理由と件の数 (結果の先頭に出す)
+        skip_reasons=skip_reasons(result["frame"]),
         source_path=(
             str(source) if isinstance(source, Path)
             else str(ranked["path"]) if ranked.get("path") else None
