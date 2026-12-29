@@ -288,6 +288,55 @@ def test_rank_files_and_metrics(tmp_path: Path, client: TestClient) -> None:
     assert reloaded["ranking"]["metrics"] == expected
 
 
+def test_rank_windows_tables(tmp_path: Path, client: TestClient) -> None:
+    """
+    Windows の Excel で保存した表 (cp932 と, 先頭に印の付いた UTF-8) を渡しても,
+    UTF-8 の表と同じ並びと指標になることを確かめる関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        pytest が用意する一時ディレクトリ
+    client: TestClient
+        クライアント
+
+    Returns
+    ----------
+    None
+    """
+    bundle = register(client, make_rank(tmp_path))
+    given = pd.DataFrame({
+        "member": ["007", "007", "u1", "103"],
+        "item_id": ["i4", "i5", "i0", "i3"],
+        "qty": [1, 1, 3, 1],
+        "メモ": ["表の人①", "NA", "ソ", "予約"],
+    })
+    found = []
+    for code in ("utf-8", "utf-8-sig", "cp932"):
+        # ユーザー, 前の反応, 正解の反応の 3 つの表を渡す
+        paths = {}
+        for name, table in (
+            ("source", given.drop_duplicates("member")[["member", "メモ"]]),
+            ("seen", given.iloc[:1]), ("truth", given.iloc[1:])
+        ):
+            paths[name] = str(tmp_path / f"{code}_{name}.csv")
+            table.to_csv(paths[name], index=False, encoding=code)
+        result = predict(client, bundle, k=2, **paths)
+        rows = client.get(f"/api/results/{result['id']}/rows").json()["rows"]
+        assert {row["user"] for row in rows} == {"007", "u1", "103"}
+        found.append((rows, result["ranking"]["metrics"]))
+    assert found[1] == found[0] and found[2] == found[0]
+
+    # 壊れた字のある表は, 化けた値で並べずに直し方を伝える
+    broken = tmp_path / "broken.csv"
+    broken.write_bytes("member,メモ\n007,表の人\n".encode() + b"u1,\xff\n")
+    response = client.post(
+        f"/api/bundles/{bundle['id']}/predict", json={"source": str(broken)}
+    )
+    assert response.status_code == 400
+    assert "broken.csv" in response.text and "Shift_JIS" in response.text
+
+
 def test_rank_refusals(tmp_path: Path, client: TestClient) -> None:
     """
     ランキングの推論パッケージと他のパッケージの, 渡せない欄の組を理由付きで断ることを
