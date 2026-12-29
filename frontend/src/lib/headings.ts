@@ -3,6 +3,7 @@ import { laterText } from './ahead'
 import { partHeading } from './chain'
 import { actionCellText, labelText } from './conclusion'
 import { getNames, metricName, paramName, splitName, taskName } from './labels'
+import { CUT_COLUMN, writtenName } from './writtenTexts'
 
 // 画面に出す日本語の名前. 変えるのは画面の表示だけで, 列のキー, CSV の列名,
 // API の値は変えない
@@ -186,6 +187,10 @@ export function resultHeadings(result: Result, columns: string[]): Record<string
       headings[name] = partHeading(name, ahead ? laterText(ahead.horizon, ahead.freq) : null)
     } else if (name === 'actual') {
       headings[name] = '実際'
+    } else if (name === 'prediction' && result.written) {
+      headings[name] = writtenName(result.written)
+    } else if (name === CUT_COLUMN && result.written?.way) {
+      headings[name] = '途中で切れたか'
     }
   }
   return headings

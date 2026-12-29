@@ -1,0 +1,39 @@
+import type { Result, WrittenInfo } from '../api/types'
+
+/** 言語モデルの結果の, 長さの上限で途中で切れたかの列 */
+export const CUT_COLUMN = 'cut'
+
+/** 会話の role から, 誰の発言かの画面の言葉 */
+export const SPEAKERS: Record<string, string> = {
+  system: 'system',
+  user: 'ユーザー',
+  assistant: 'モデル',
+}
+
+/** 渡した文と正解の文の列が分からない結果 (前に保存したもの) は, 書いた文だけを見せる */
+const UNKNOWN: WrittenInfo = {
+  given: null,
+  file: false,
+  truth: null,
+  way: null,
+  limit: null,
+  cut: null,
+}
+
+/** 文を書いた結果の, 並べる列 (ほかの結果は null) */
+export function writtenOf(result: Pick<Result, 'output_form' | 'written'>): WrittenInfo | null {
+  if (result.output_form !== 'text') return null
+  return result.written ?? UNKNOWN
+}
+
+/** モデルが書いた文の呼び方 */
+export function writtenName(written: WrittenInfo): string {
+  if (written.way === 'reply') return '返事'
+  return written.way === 'continue' ? '続き' : '書いた文'
+}
+
+/** カードの題 */
+export function writtenTitle(written: WrittenInfo): string {
+  const name = writtenName(written)
+  return written.given !== null && !written.file ? `渡した文と${name}` : name
+}
