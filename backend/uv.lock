@@ -1305,7 +1305,7 @@ wheels = [
 [[package]]
 name = "ml-eda"
 version = "0.1.4"
-source = { git = "https://github.com/victor-von-pooh/ML-EDA.git#fb3f5ef7f472ec4166550d2143e1ec40205c6bb5" }
+source = { git = "https://github.com/victor-von-pooh/ML-EDA.git#4cd841748dad76335aa3d623dbb31e7351643fa1" }
 dependencies = [
     { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
     { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
@@ -1334,7 +1334,7 @@ parquet = [
 [[package]]
 name = "ml-found"
 version = "0.1.0"
-source = { git = "https://github.com/victor-von-pooh/ML-Found.git#cebc957e33ace32aa13ed5898281a3eb8b8f0973" }
+source = { git = "https://github.com/victor-von-pooh/ML-Found.git#a8bf3896259560c5fd52fdd0306fc7a5d8a0e46a" }
 dependencies = [
     { name = "contourpy", version = "1.3.3", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
     { name = "contourpy", version = "1.4.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
@@ -1390,7 +1390,7 @@ provides-extras = ["all", "huggingface", "dev"]
 [[package]]
 name = "ml-modelcontrol"
 version = "0.1.0"
-source = { git = "https://github.com/victor-von-pooh/ML-ModelControl.git#46f6c0fce33d8791c72d502eae050c3b4752e905" }
+source = { git = "https://github.com/victor-von-pooh/ML-ModelControl.git#c190141e10670ee5454c0ad406b82f881ff04e66" }
 dependencies = [
     { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
     { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
@@ -1473,7 +1473,7 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
-    { name = "ml-eda", extras = ["parquet", "image", "audio", "video"], marker = "extra == 'data'", git = "https://github.com/victor-von-pooh/ML-EDA.git?rev=4044e65" },
+    { name = "ml-eda", extras = ["parquet", "image", "audio", "video"], marker = "extra == 'data'", git = "https://github.com/victor-von-pooh/ML-EDA.git?rev=fb3f5ef" },
     { name = "pandas", specifier = ">=2.0" },
     { name = "pytest", marker = "extra == 'dev'" },
     { name = "pyyaml" },
