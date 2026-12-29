@@ -1798,7 +1798,7 @@ export interface ArtifactPreview {
   labels?: { label: number; count: number }[]
   /** (高さ, 幅) か (高さ, 幅, 3) の 0 から 255 */
   image?: (number | number[])[][]
-  /** どの値を黒と白にして描いたかの文 (画面と同じ絵を .png で受け取れる画像だけ) */
+  /** どの値を黒と白にして描いたかの文 (画面と同じ絵を .png で受け取れる, 白黒か 3 色の画像と深度など) */
   shade?: string
   /** 範囲の外なので黒か白に切った値があることの文 (.png で受け取れる画像だけ. 無ければ null) */
   cut?: string | null

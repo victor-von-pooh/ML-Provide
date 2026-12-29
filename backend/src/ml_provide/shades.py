@@ -6,7 +6,8 @@
 白まで) に収まるなら, その範囲をそのまま使う. 収まらない値 (画像どうしの差など) は, 0
 より小さい値が真っ黒にならないように, 値の広がりに合わせる
 
-深度やスペクトログラムのような, 画像の形をした数の並びは描き方を変えない
+深度のような, 画像の形をした数の並びは, 結果の全ての値の, 一番小さい値を黒, 一番大きい
+値を白にする. 濃さから値を読めて, 件どうしでも比べられるようにするため
 """
 import threading
 from collections import OrderedDict
@@ -163,6 +164,39 @@ def is_picture(meta: dict[str, Any], source: Path, channels: int) -> bool:
     return picture
 
 
+def sampled_arrays(files: list[Path], channels: int) -> list[np.ndarray]:
+    """
+    結果の画像を, 間を空けて選んで開く関数
+
+    Parameters
+    ----------
+    files: list[Path]
+        配列のファイル
+    channels: int
+        色の数
+
+    Returns
+    ----------
+    arrays: list[np.ndarray]
+        1 件の画像 (中身は使うときに読む). 色の数の違うファイルと, 読めないファイルは
+        除く (その件を開いたときに理由を伝える)
+    """
+    count = min(len(files), SAMPLE_FILES)
+    chosen = [files[index * len(files) // count] for index in range(count)]
+    arrays: list[np.ndarray] = []
+    for path in chosen:
+        try:
+            array = np.load(path, mmap_mode="r", allow_pickle=False)
+        except (OSError, ValueError):
+            continue
+        if not dtype_problem(array) and (
+            picture_channels(array.shape) == channels
+        ):
+            arrays.append(array)
+
+    return arrays
+
+
 def sampled_values(files: list[Path], channels: int) -> np.ndarray:
     """
     結果の画像から, 間を空けて選んだ値を集める関数
@@ -177,19 +211,10 @@ def sampled_values(files: list[Path], channels: int) -> np.ndarray:
     Returns
     ----------
     values: np.ndarray
-        (画素の数, 色の数) の値. 色の数の違うファイルと, 読めないファイルは除く (その
-        件を開いたときに理由を伝える)
+        (画素の数, 色の数) の値
     """
-    count = min(len(files), SAMPLE_FILES)
-    chosen = [files[index * len(files) // count] for index in range(count)]
     parts = [np.zeros((0, channels))]
-    for path in chosen:
-        try:
-            array = np.load(path, mmap_mode="r", allow_pickle=False)
-        except (OSError, ValueError):
-            continue
-        if dtype_problem(array) or picture_channels(array.shape) != channels:
-            continue
+    for array in sampled_arrays(files, channels):
         axes = image_axes(array.shape)
         assert axes is not None
         drawn = drawn_channels(thin_grid(array, axes, SAMPLE_SIDE), axes)
@@ -197,6 +222,34 @@ def sampled_values(files: list[Path], channels: int) -> np.ndarray:
     values = np.concatenate(parts)
 
     return values
+
+
+def numbers_shade(files: list[Path], channels: int) -> Shade:
+    """
+    深度のような数の並びの, 黒と白にする値を決める関数
+
+    Parameters
+    ----------
+    files: list[Path]
+        配列のファイル
+    channels: int
+        色の数
+
+    Returns
+    ----------
+    shade: Shade
+        一番小さい値と一番大きい値. 端の値を黒か白に切らないように, 画素は間引かな
+        い (件数が多ければ, 間を空けて選んだ件で決める)
+    """
+    ends: list[float] = []
+    for array in sampled_arrays(files, channels):
+        held = array[np.isfinite(array)]
+        if held.size:
+            ends += [float(held.min()), float(held.max())]
+    low, high = (min(ends), max(ends)) if ends else UNIT_RANGE
+    shade = Shade([low], [high if high > low else low + 1.0])
+
+    return shade
 
 
 def range_reason(values: np.ndarray, limits: ValueRange) -> str:
@@ -312,7 +365,9 @@ def result_shade(
     source = next((found for found in traced_places(entry, meta)
                    if found.is_dir()), place)
     shade, channels = None, first_channels(files)
-    if channels is not None and is_picture(meta, source, channels):
+    if channels is not None and not is_picture(meta, source, channels):
+        shade = numbers_shade(files, channels)
+    elif channels is not None:
         values = sampled_values(files, channels)
         if len(values):
             shade = decide_shade(source, values, channels)
