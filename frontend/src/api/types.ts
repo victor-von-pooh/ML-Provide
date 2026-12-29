@@ -1696,6 +1696,11 @@ export interface Result {
    * 補足だけに入る. 伝えることが無い結果は null. 無い前の API は無い)
    */
   given_note?: string | null
+  /**
+   * 件の名前が, 計算に使っていないファイルのものだと伝える文 (使ったファイルの名前なら null. 前に保存し
+   * た結果は null)
+   */
+  name_note?: string | null
   /** 先の日の答え合わせのずらし方 (答え合わせができない結果は null か無い) */
   ahead?: AheadRule | null
   /** 先の日の答え合わせの数 (答え合わせができない結果は null か無い) */

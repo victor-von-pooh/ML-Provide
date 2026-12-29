@@ -4252,6 +4252,7 @@ def result_view(
             )
         ),
         "given_note": given_told(meta) or None,
+        "name_note": meta.get("name_note") or None,
         "conclusion_scope": meta.get("conclusion_scope"),
         "decision_threshold": threshold_of(meta.get("decision")),
         "experiment_verdict": verdict,

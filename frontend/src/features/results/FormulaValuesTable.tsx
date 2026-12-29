@@ -11,6 +11,7 @@ import {
   valueColumns,
   valueHeadings,
 } from '../../lib/formulaValues'
+import { NameNote } from './NameNote'
 
 /** 開かずに出す件の数 (結論のカードより長くしないため) */
 const SHOWN = 5
@@ -84,6 +85,7 @@ export function FormulaValuesTable({
           </tbody>
         </table>
       </div>
+      <NameNote result={result} className="mt-2" />
       {left.length > 0 && (
         <p className="mt-2 text-xs text-ink-2">
           {`${left.join('と、')}は、${places}CSV の書き出しにある。`}

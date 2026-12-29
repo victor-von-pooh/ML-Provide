@@ -9,6 +9,7 @@ import { gridPixels, imagePixels, labelColor, projectPoints } from '../../lib/ar
 import { formatNumber } from '../../lib/format'
 import { formName } from '../../lib/labels'
 import { InputPictures } from './InputPictures'
+import { NameNote } from './NameNote'
 import { PictureFiles } from './PictureFiles'
 import { PixelCanvas } from './PixelCanvas'
 
@@ -218,6 +219,7 @@ export function ArtifactCard({
             の番号で件を選ぶ。「詳しく見る」にある表の「見る」でも選べる。
           </span>
         )}
+        <NameNote result={result} />
       </div>
       {first.isPending && row === null && <Spinner />}
       {first.error && row === null && <ErrorBox error={first.error} live={false} />}
