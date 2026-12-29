@@ -4,6 +4,7 @@
 """
 import shutil
 import wave
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -13,6 +14,7 @@ import numpy as np
 import pandas as pd
 import pytest
 import torch
+import yaml
 from fastapi.testclient import TestClient
 from ml_eda import export_dataset, load_data
 from ml_inference import make_bundle
@@ -182,6 +184,49 @@ def audio_bundle(root: Path) -> Path:
                 target={"kind": "audio"})
 
     return path
+
+
+def label_bundle(root: Path) -> Path:
+    """
+    音を高さで分ける推論パッケージを作る関数
+
+    Parameters
+    ----------
+    root: Path
+        作業のディレクトリ
+
+    Returns
+    ----------
+    path: Path
+        推論パッケージのディレクトリ
+    """
+    # 学習では 1 件の長さを SECONDS にそろえる
+    for index in range(8):
+        name = "low" if index < 4 else "high"
+        write_wave(root / "sounds" / name / f"{index}.wav", tone(index))
+    recipe = {
+        "target": "label", "task": "classification",
+        "item_steps": [{"op": "fix_length", "seconds": SECONDS}],
+        "split": {"method": "stratified", "valid": 0.25, "seed": 0},
+    }
+    export_dataset(load_data(root / "sounds"), recipe, root / "dataset")
+    spec = {
+        "format_version": 1,
+        "inputs": {"x": {"shape": [2, 1, LENGTH]}},
+        "nodes": {
+            "flat": {"unit": "nn.Flatten", "inputs": "x"},
+            "head": {"unit": "nn.Linear",
+                     "params": {"in_features": LENGTH, "out_features": 2},
+                     "inputs": "flat"},
+        },
+        "outputs": {"logits": "head"},
+    }
+    weights = root / "w.pt"
+    torch.save({"nodes.head.weight": torch.zeros(2, LENGTH),
+                "nodes.head.bias": torch.tensor([0.0, 1.0])}, weights)
+    make_bundle(root / "bundle", spec, root / "dataset", weights)
+
+    return root / "bundle"
 
 
 def write_fresh(root: Path) -> Path:
@@ -408,6 +453,67 @@ def test_audio_input_outside(tmp_path: Path, client: TestClient) -> None:
     response = client.get(f"/api/results/{shown['id']}/inputs/0/file")
     assert response.status_code == 404
     assert response.json()["detail"] == "この結果には入力の音声がありません。"
+
+
+@pytest.mark.parametrize("make", [audio_bundle, label_bundle])
+def test_part_of_a_long_sound_is_told(
+    make: Callable[[Path], Path], tmp_path: Path, client: TestClient
+) -> None:
+    """
+    学習でそろえた長さより長い録音を渡した結果が, 録音の一部だけから答えたことを
+    結論の補足の先頭で言い, 結論を出し直しても消えず, 同じ長さの音では言わないこと
+    を確かめる関数
+
+    Parameters
+    ----------
+    make: Callable[[Path], Path]
+        推論パッケージを作る関数 (音を出すモデルと, 音を分けるモデル)
+    tmp_path: Path
+        pytest が用意する一時ディレクトリ
+    client: TestClient
+        クライアント
+
+    Returns
+    ----------
+    None
+    """
+    bundle = client.post(
+        "/api/bundles", json={"path": str(make(tmp_path))}
+    ).json()
+    write_wave(tmp_path / "same" / "a.wav", tone(0))
+    write_wave(tmp_path / "long" / "a.wav", tone(0))
+    write_wave(tmp_path / "long" / "b.wav", np.tile(tone(1), 40))
+    same, long = [
+        client.post(f"/api/bundles/{bundle['id']}/predict",
+                    json={"source": str(tmp_path / name)}).json()
+        for name in ("same", "long")
+    ]
+    told = (
+        "1 件の音は、学習でそろえた長さの 0.25 秒より長いので、先頭の 0.25 秒だけ"
+        "から答えを出しています。"
+    )
+    assert same["given_note"] is None
+    assert told not in (same["brief"]["headline_note"] or "")
+    assert long["given_note"].startswith(told)
+    assert long["brief"]["headline_note"].startswith(long["given_note"])
+
+    # 結論を出し直しても残る (決め方は列の出力だけ)
+    if long["column_output"]:
+        again = client.post(f"/api/results/{long['id']}/conclude",
+                            json={"rules": {}}).json()
+        assert again["given_note"] == long["given_note"]
+        assert again["brief"] == long["brief"]
+
+    # 項目の無い前の結果も, 今までと同じに開ける
+    path = tmp_path / "home/results" / long["id"] / "result.yaml"
+    meta = yaml.safe_load(path.read_text(encoding="utf-8"))
+    del meta["heard_sentences"]
+    path.write_text(yaml.safe_dump(meta, allow_unicode=True),
+                    encoding="utf-8")
+    response = client.get(f"/api/results/{long['id']}")
+    assert response.status_code == 200, response.text
+    assert response.json()["given_note"] is None
+    assert response.json()["brief"]["headline"] == long["brief"]["headline"]
 
 
 def audio_meta(predicted: int, skipped: int = 0) -> dict[str, Any]:

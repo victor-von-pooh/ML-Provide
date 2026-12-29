@@ -4205,7 +4205,7 @@ def result_view(
     """
     # 表の列は先頭の行だけ読んで決める (`latest` はこのモジュールを読み
     # 込むので, 循環を避けるために関数の中で読み込む)
-    from ml_provide.latest import outside_told, result_brief, threshold_of
+    from ml_provide.latest import given_told, result_brief, threshold_of
     if meta is None:
         meta = read_meta(place)
     meta = with_value_unit(meta, store)
@@ -4251,7 +4251,7 @@ def result_view(
                 with_split_state(with_bundle_decision(meta, store), store)
             )
         ),
-        "outside_note": outside_told(meta) or None,
+        "given_note": given_told(meta) or None,
         "name_note": meta.get("name_note") or None,
         "conclusion_scope": meta.get("conclusion_scope"),
         "decision_threshold": threshold_of(meta.get("decision")),
