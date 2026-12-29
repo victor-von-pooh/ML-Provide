@@ -2,6 +2,7 @@ import type {
   Description,
   ItemStep,
   PretrainedRecord,
+  Result,
   TableColumn,
   TableColumnSpec,
   TargetInfo,
@@ -68,6 +69,11 @@ export function outputDetails(output: Description['output'], values?: number[] |
     details.push(`1 件の形 (${output.shape.join(', ')})`)
   }
   return details
+}
+
+/** 表の出力の結果の表の題 (書いた式で求めた値は, 新しく作ったデータではない) */
+export function tableTitle(result: Pick<Result, 'formula'>): string {
+  return result.formula ? '求めた値の表' : '作った表'
 }
 
 /** 作った表の見出しの日本語の名前 (CSV の見出しは英字のまま) */
