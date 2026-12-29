@@ -11,6 +11,7 @@ import {
   uncheckedText,
   writtenName,
   writtenOf,
+  writtenPart,
   writtenTitle,
 } from '../../lib/writtenTexts'
 
@@ -96,7 +97,7 @@ export function WrittenTextsCard({
   onAll,
 }: {
   result: Result
-  /** ファイルの全ての件に書かせる画面へ移る (先頭だけに書かせた結果で, 移れるときだけ) */
+  /** ファイルの全ての件に書かせる画面へ移る (一部だけに書かせた結果で, 移れるときだけ) */
   onAll?: () => void
 }) {
   const api = useApi()
@@ -120,13 +121,14 @@ export function WrittenTextsCard({
   // ファイルを渡した件の, ファイルの場所か名前
   const fileOf = (row: Rows['rows'][number]) =>
     given !== null && written.file ? String(row[given] ?? '') : ''
+  const part = writtenPart(result)
   const compared = truth !== null && rows.some((row) => row[truth] != null)
   return (
     <Card title={writtenTitle(written)}>
       {unchecked && <p className="mb-4 text-sm">{unchecked}</p>}
-      {written.first && written.total && (
+      {part && (
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-surface-2 px-4 py-3 text-sm">
-          <p>{partText(written.first, written.total, written.seconds)}</p>
+          <p>{partText(part.done, part.total, written.seconds)}</p>
           {onAll && <Button onClick={onAll}>全ての件に書かせる</Button>}
         </div>
       )}

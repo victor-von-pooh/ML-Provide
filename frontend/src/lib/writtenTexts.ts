@@ -54,9 +54,19 @@ export function deviceText(written: WrittenInfo): string | null {
   return `${switched ?? 'CPU で計算した。'}GPU で計算したときとは、${writtenName(written)}が途中から変わることがある。`
 }
 
-/** ファイルの先頭だけに書かせた結果の, 全ての件にかかる時間の見込み (測った秒が無ければ残りの件の数) */
-export function partText(first: number, total: number, seconds?: number | null): string {
+/** 先頭だけか, 途中で止めて一部だけに書かせた結果の, 書いた件の数と全ての件の数 (ほかは null) */
+export function writtenPart({
+  written,
+  summary,
+}: Pick<Result, 'written' | 'summary'>): { done: number; total: number } | null {
+  if (written?.first && written.total) return { done: written.first, total: written.total }
+  if (!written?.stopped || !summary) return null
+  return { done: summary.predicted, total: summary.rows }
+}
+
+/** 一部だけに書かせた結果の, 全ての件にかかる時間の見込み (測った秒が無ければ残りの件の数) */
+export function partText(done: number, total: number, seconds?: number | null): string {
   return seconds
     ? `全ての ${total.toLocaleString()} 件に書かせると、${roughTime(total * seconds)}かかる。`
-    : `残りの ${(total - first).toLocaleString()} 件には、まだ書かせていない。`
+    : `残りの ${(total - done).toLocaleString()} 件には、まだ書かせていない。`
 }

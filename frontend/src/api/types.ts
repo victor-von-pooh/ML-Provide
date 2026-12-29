@@ -172,6 +172,24 @@ export interface AskedFile {
   seconds: number | null
 }
 
+/** 言語モデルに, ファイルの全ての件を裏で書かせている処理の進み */
+export interface Writing {
+  running: boolean
+  /** 止めるように頼んだか (書いている 1 件が終わると止まる) */
+  stopping: boolean
+  /** 書き終えた件の数と, 書く件の数 (モデルを読み込むまでは null) */
+  count: number
+  total: number | null
+  /** 残りの件にかかる秒の見込み (1 件も書き終えていなければ null) */
+  left: number | null
+  /** 渡したファイル */
+  source: string
+  /** 残した結果の id (終わるまでは null) */
+  result: string | null
+  /** 書けなかった理由 */
+  error: string | null
+}
+
 /** 書いた式で求める値の説明 */
 export interface FormulaInfo {
   name: string
@@ -1795,6 +1813,8 @@ export interface WrittenInfo {
   /** ファイルの先頭だけに書かせたときの, 書かせた件の数と, ファイルにある件の数 (ほかは null) */
   first?: number | null
   total?: number | null
+  /** 途中で止めたので書かなかった件の数 (止めていなければ null) */
+  stopped?: number | null
 }
 
 /** 数値の配列の予測を, 元の単位の値と言えないときの注意 (text) と直し方 (next) */

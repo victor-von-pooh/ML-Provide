@@ -8,10 +8,11 @@ ML-Studio が問題を消す前に数える API を呼んで確認のダイア�
 
 import contextlib
 import shutil
+import threading
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Optional, Union
 
 import yaml
 from fastapi import APIRouter, HTTPException, Request
@@ -27,6 +28,7 @@ from ml_provide.api import (
 )
 from ml_provide.cache import forget
 from ml_provide.experiments import known_projects, origin_ids
+from ml_provide.fair_lock import FairLock
 from ml_provide.policies import (
     ACT_LOCK,
     POLICIES_LOCK,
@@ -37,6 +39,7 @@ from ml_provide.policies import (
 from ml_provide.problem_files import OUTPUTS, stored_id
 from ml_provide.progress import ID_PATTERN
 from ml_provide.store import Store
+from ml_provide.writings import is_writing
 
 router = APIRouter()
 
@@ -390,9 +393,11 @@ def is_busy() -> bool:
     Returns
     ----------
     busy: bool
-        推論, 方策の行動, 結果の書き出しのどれかの途中か
+        推論, 方策の行動, 結果の書き出し, 裏で書かせる処理のどれかの途中か
     """
-    busy = PREDICT_LOCK.locked() or ACT_LOCK.locked() or bool(WRITING)
+    busy = PREDICT_LOCK.locked() or ACT_LOCK.locked() or (
+        bool(WRITING) or is_writing()
+    )
 
     return busy
 
@@ -419,10 +424,11 @@ def quiet() -> Iterator[None]:
     HTTPException
         推論の途中なら 409
     """
+    locks: list[tuple[Union[FairLock, threading.Lock], Optional[float]]] = [
+        (PREDICT_LOCK, None), (ACT_LOCK, None), (RESULT_LOCK, RESULT_WAIT)
+    ]
     with contextlib.ExitStack() as stack:
-        for lock, wait in [
-            (PREDICT_LOCK, None), (ACT_LOCK, None), (RESULT_LOCK, RESULT_WAIT)
-        ]:
+        for lock, wait in locks:
             taken = lock.acquire(timeout=wait) if wait else lock.acquire(
                 blocking=False
             )
@@ -431,7 +437,8 @@ def quiet() -> Iterator[None]:
             stack.callback(lock.release)
         # 書き出しの印は結果の書き換えの鍵の中で付けるので, ここで見れば
         # 鍵を持つ間に増えない
-        if WRITING:
+        # (裏で書かせる処理は, 1 件ごとに推論の鍵を一度放す)
+        if WRITING or is_writing():
             raise HTTPException(409, BUSY)
         yield
 

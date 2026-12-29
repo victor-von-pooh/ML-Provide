@@ -1,4 +1,4 @@
-import type { AskedFile, LanguageInfo } from '../api/types'
+import type { AskedFile, LanguageInfo, Writing } from '../api/types'
 
 /** 全ての件の前に試せる, 先頭の件の数 */
 export const FIRST = 3
@@ -51,6 +51,31 @@ export function timeText(asked: AskedFile, name: string): string {
   }
   const count = (asked.count ?? 0) - (asked.empty ?? 0)
   return `全ての件に書かせると、${roughTime(count * asked.seconds)}かかる (前に書かせたときは 1 件に ${Number(asked.seconds.toPrecision(2))} 秒。${name}の長さで変わる)。`
+}
+
+/** 場所の最後の, ファイルの名前 */
+function fileName(source: string): string {
+  return source.split(/[\\/]/).filter(Boolean).pop() ?? source
+}
+
+/** 裏で書かせている間の, 書き終えた件の数と, 残りの時間の見込み */
+export function progressText({ source, count, total, left }: Writing, name: string): string {
+  if (total === null) return `${fileName(source)} とモデルを読み込んでいる。`
+  const done = `${fileName(source)} の${name}を、${total.toLocaleString()} 件のうち ${count.toLocaleString()} 件書いた。`
+  return left === null || count >= total ? done : `${done}残りは${roughTime(left)}。`
+}
+
+/** 途中で止めたか (1 件ごとに止まるので, 書いた件の数が足りない) */
+export function stoppedEarly({ count, total }: Writing): boolean {
+  return total !== null && count < total
+}
+
+/** 終わった後の, 書いた件の数. 途中で止めたら, 全ての件の結果と読み違えないように, 書く件の数も伝える */
+export function wroteText(view: Writing, name: string): string {
+  const { source, count, total } = view
+  return stoppedEarly(view) && total !== null
+    ? `${fileName(source)} の${name}は、${total.toLocaleString()} 件のうち ${count.toLocaleString()} 件だけを書いた。`
+    : `${fileName(source)} の${name}を ${count.toLocaleString()} 件書いた。`
 }
 
 /** 言語モデルを動かすライブラリが入っていないことと, 入れ方 */

@@ -39,6 +39,7 @@ from ml_provide.treated import router as treated_router
 from ml_provide.unexpected import install as install_unexpected
 from ml_provide.units import configured_units, load_unit_modules
 from ml_provide.widen import router as widen_router
+from ml_provide.writings_api import router as writing_router
 
 # ビルド済みの画面を置く場所 (パッケージの中)
 STATIC_DIR = (Path(__file__).parent / "static").resolve()
@@ -67,7 +68,7 @@ ROUTERS = [
     policy_router, policy_result_router, review_router, treated_router,
     price_router, demand_router, search_router, progress_router, chain_router,
     reading_router, owned_router, measurement_router, set_aside_router,
-    widen_router, side_by_side_router, answer_router
+    widen_router, side_by_side_router, answer_router, writing_router
 ]
 
 
