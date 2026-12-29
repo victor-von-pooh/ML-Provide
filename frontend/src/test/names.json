@@ -662,7 +662,8 @@
     "from_column": "辺の始まりの列",
     "to_column": "辺の終わりの列",
     "node_column": "頂点の名前の列",
-    "graph_column": "グラフの番号の列"
+    "graph_column": "グラフの番号の列",
+    "split_frames": "先頭の軸を時刻として分ける"
   },
   "params": {
     "columns": "列",
@@ -713,7 +714,10 @@
     "revision": "モデルのリビジョン",
     "language": "言語",
     "task": "課題",
-    "step": "刻みの秒"
+    "step": "刻みの秒",
+    "format": "日時の書き方",
+    "edge": "足りない行の扱い",
+    "missing": "測れなかった所の印"
   },
   "metric_better": {
     "accuracy": "higher",
