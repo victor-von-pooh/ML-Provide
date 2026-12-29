@@ -1,9 +1,10 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 
-import type { ArtifactPreview, Result, Rows } from '../../api/types'
-import { AUDIO_UNPLAYABLE } from './AudioCard'
+import type { ArtifactPreview, Result, ResultArrays, Rows } from '../../api/types'
+import type { ArrayViewData } from '../../components/array-view-utils'
+import { AUDIO_UNPLAYABLE, SHOWN_PARTS } from './AudioCard'
 import { ResultPage } from './ResultPage'
 
 // たたむ欄の中身を確かめるので, 欄を開いた形で描く
@@ -99,17 +100,71 @@ function preview(index: number): ArtifactPreview {
   }
 }
 
+/** 波形の図の値 */
+function wave(values: number[], channels = ['0']): ArrayViewData {
+  return {
+    form: 'array',
+    view: 'line',
+    slice: null,
+    values,
+    shape: [channels.length, 2000],
+    channels,
+    min: Math.min(...values),
+    max: Math.max(...values),
+    reduced: true,
+  }
+}
+
+const moved =
+  '入力の音声 noisy/02.wav が、推論したデータの場所 /data/fresh の中に見つかりません (推論した後にデータが変わった可能性があります)。推論したときのデータに戻すか、今のデータで推論し直してください。'
+
+const outlined = '長い音の波形は、短い区間ごとの一番小さい値と一番大きい値を結んで描いています。'
+
+/** 1 件の入力か出力の波形 (出力は, チャンネルごとに大きさが違う) */
+function arrays(index: number, side: 'input' | 'output', channel: number): ResultArrays {
+  const input = side === 'input'
+  // 動かした入力は, 図も読めない
+  if (input && index === 2) return { row: index, name: null, panels: {}, note: moved }
+  const view = wave(
+    input ? [-0.8, 0.8] : [-0.2 * (channel + 1), 0.2 * (channel + 1)],
+    input || !now.extra.parts?.length ? ['0'] : now.extra.parts,
+  )
+  return {
+    row: index,
+    name: `noisy/0${index}.wav`,
+    panels: input ? { input: view } : { prediction: view },
+    note: outlined,
+  }
+}
+
+/** 今のテストで返す結果と, 音声の見本に足す項目 */
+const now: { result: Result; extra: Partial<ArtifactPreview>; asked: number[] } = {
+  result,
+  extra: {},
+  asked: [],
+}
+
 // 「見る」でカードへ移る (jsdom は scrollIntoView を持たない)
 Element.prototype.scrollIntoView = vi.fn()
 
 vi.mock('../../api/client', async () =>
   (await import('../../test/mockClient')).mockClient({
     api: {
-      result: () => Promise.resolve(result),
+      result: () => Promise.resolve(now.result),
       bundle: () => Promise.reject(new Error('無い')),
       rows: () => Promise.resolve(rows),
-      artifact: (_id: string, index: number) => Promise.resolve(preview(index)),
-      artifactUrl: (id: string, index: number) => `/api/results/${id}/artifacts/${index}/file`,
+      artifact: (_id: string, index: number) =>
+        Promise.resolve({ ...preview(index), ...now.extra }),
+      artifactUrl: (id: string, index: number, channel?: number) =>
+        `/api/results/${id}/artifacts/${index}/file${channel === undefined ? '' : `?channel=${channel}`}`,
+      resultArrays: (
+        _id: string,
+        index: number,
+        params: { side: 'input' | 'output'; channel: number },
+      ) => {
+        if (params.side === 'output') now.asked.push(params.channel)
+        return Promise.resolve(arrays(index, params.side, params.channel))
+      },
       inputUrl: (id: string, index: number) => `/api/results/${id}/inputs/${index}/file`,
       downloadUrl: (id: string) => `/api/results/${id}/download`,
     },
@@ -129,6 +184,10 @@ function renderPage() {
     </QueryClientProvider>,
   )
 }
+
+beforeEach(() => {
+  Object.assign(now, { result, extra: {}, asked: [] })
+})
 
 describe('音声の結果の画面', () => {
   it('件で数えた結論、出力の秒の合計、正解と比べた SI-SDR を出す', async () => {
@@ -185,9 +244,81 @@ describe('音声の結果の画面', () => {
 
     // 鳴らせなかったときは, 考えられる理由を言う. 行を替えると, その行の音声で出し直す
     fireEvent.error(screen.getByLabelText('出力の音声'))
-    expect(screen.getByRole('status')).toHaveTextContent(AUDIO_UNPLAYABLE)
+    expect(screen.getByText(AUDIO_UNPLAYABLE)).toBeInTheDocument()
     fireEvent.change(screen.getByLabelText('行 (#)'), { target: { value: '1' } })
     expect(await screen.findByText('入力の音声 (noisy/01.wav)')).toBeInTheDocument()
     expect(screen.queryByText(AUDIO_UNPLAYABLE)).not.toBeInTheDocument()
+  })
+
+  it('入力と出力の波形を、同じ範囲で並べる', async () => {
+    renderPage()
+    const input = await screen.findByRole('figure', { name: '入力の音声の波形' })
+    const output = await screen.findByRole('figure', { name: '出力の音声の波形' })
+    // 小さい出力の波も, 入力と同じ範囲で描く
+    await waitFor(() => {
+      expect(within(input).getByText(/値の範囲 -0.8 から 0.8/)).toBeInTheDocument()
+      expect(within(output).getByText(/値の範囲 -0.8 から 0.8/)).toBeInTheDocument()
+    })
+    // 入力と出力に共通の断りは 1 度だけ
+    expect(screen.getAllByText(outlined)).toHaveLength(1)
+  })
+
+  it('左右の音は、一緒にも 1 つずつも聞ける', async () => {
+    now.extra = { shape: [2, 2000], parts: ['左', '右'], apart: false }
+    renderPage()
+    expect(await screen.findByLabelText('出力の音声')).toHaveAttribute(
+      'src',
+      '/api/results/r1/artifacts/0/file',
+    )
+    expect(screen.getByLabelText('出力の音声 (左)')).toHaveAttribute(
+      'src',
+      '/api/results/r1/artifacts/0/file?channel=0',
+    )
+    expect(screen.getByLabelText('出力の音声 (右)')).toHaveAttribute(
+      'src',
+      '/api/results/r1/artifacts/0/file?channel=1',
+    )
+    // 波形は 1 つの枠で, 左右を切り替えて見る
+    const figure = await screen.findByRole('figure', { name: '出力の音声の波形' })
+    expect(within(figure).getByRole('button', { name: '左' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    fireEvent.click(within(figure).getByRole('button', { name: '右' }))
+    expect(within(figure).getByRole('button', { name: '右' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    expect(screen.queryByText(/別々の音を/)).not.toBeInTheDocument()
+  })
+
+  it('式で分けた音は、値の名前で 1 つずつ並べる', async () => {
+    const formula = {
+      name: '分けた音',
+      formula: 'S(audio)',
+      whole: false,
+      seed: null,
+      sentences: [],
+    }
+    now.result = { ...result, formula }
+    now.extra = { shape: [2, 2000], parts: ['1 つ目', '2 つ目'], apart: true, gain: 0.5 }
+    renderPage()
+    expect(await screen.findByLabelText('分けた音 (1 つ目)')).toBeInTheDocument()
+    expect(screen.getByLabelText('分けた音 (2 つ目)')).toBeInTheDocument()
+    // 重ねて鳴らすと元の音に戻るので, 一緒の再生は出さない
+    expect(screen.queryByLabelText('分けた音')).not.toBeInTheDocument()
+    expect(screen.getByText(/別々の音を、1 つの .wav のチャンネルに分けて/)).toBeInTheDocument()
+    expect(screen.getByText(/割れるので、0.5 倍に小さくして/)).toBeInTheDocument()
+    expect(screen.getByText('「分けた音」を計算し、音声を書き出しました。')).toBeInTheDocument()
+  })
+
+  it('音が多いときは、初めのいくつかだけを並べる', async () => {
+    const parts = Array.from({ length: 12 }, (_, at) => `${at + 1} つ目`)
+    now.extra = { shape: [12, 2000], parts, apart: true }
+    renderPage()
+    expect(await screen.findByLabelText(`出力の音声 (${SHOWN_PARTS} つ目)`)).toBeInTheDocument()
+    expect(screen.queryByLabelText('出力の音声 (9 つ目)')).not.toBeInTheDocument()
+    expect(screen.getByText(/残りの 4 つは、.wav のファイルに入っています/)).toBeInTheDocument()
+    expect(Math.max(...now.asked)).toBe(SHOWN_PARTS - 1)
   })
 })

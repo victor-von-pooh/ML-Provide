@@ -1482,6 +1482,8 @@ export interface Result {
     target_shape: number[]
     dtype?: string
   } | null
+  /** 書いた式で値を求めた結果の, 値の名前と式 (他の結果は無い) */
+  formula?: FormulaInfo | null
   /** 入力の配列の値の型 (複素数の配列は complex64. 実数の配列, 他の結果, 分からない結果は null) */
   input_dtype?: string | null
   /**
@@ -1707,6 +1709,12 @@ export interface ArtifactPreview {
   input?: string | null
   /** 入力の音声を聞けない理由 (音声だけ. 聞ければ null) */
   input_note?: string | null
+  /** 1 つずつ聞くチャンネルの呼び方 (音声だけ. 1 チャンネルなら空) */
+  parts?: string[]
+  /** チャンネルが, 左右の音でなく別々の音か (音声だけ) */
+  apart?: boolean
+  /** 割れないように小さくした倍率 (音声だけ. そのままなら null) */
+  gain?: number | null
 }
 
 /** 数値の配列の予測を, 元の単位の値と言えないときの注意 (text) と直し方 (next) */
@@ -1715,7 +1723,7 @@ export interface UnitNote {
   next: string
 }
 
-/** 数値の配列の結果の, 1 件の入力か, 正解と予測と差 */
+/** 数値の配列か音声の結果の, 1 件の入力か, 正解と予測と差 */
 export interface ResultArrays {
   row: number
   /** 件の場所か名前 (無ければ null) */

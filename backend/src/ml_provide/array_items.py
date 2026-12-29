@@ -21,6 +21,7 @@ from ml_inference.arrays import array_errors, output_first
 from ml_provide.array_view import PARTS, array_view
 from ml_provide.briefs import uncompared_reason
 from ml_provide.sentences import inner
+from ml_provide.sounds import channel_names, read_waves
 from ml_provide.value_units import UNSCALED_WHY
 
 # データの場所の外を指すリンクも読む設定. 結果の画面では使わない (推論した
@@ -56,7 +57,7 @@ ROW_KINDS = {
 
 # 長い音の図の描き方の断り
 OUTLINED = (
-    "入力の音は長いので、短い区間ごとの一番小さい値と一番大きい値を結んで"
+    "長い音の波形は、短い区間ごとの一番小さい値と一番大きい値を結んで描いて"
     "います。"
 )
 
@@ -804,6 +805,41 @@ def input_view(
         if sound and panels["input"]["reduced"]:
             note = f"{OUTLINED}{note or ''}"
     view = {"panels": panels, "note": note}
+
+    return view
+
+
+def sound_view(
+    path: Path, meta: dict[str, Any], channel: int
+) -> dict[str, Any]:
+    """
+    1 件の求めた音を画面で描く形にする関数
+
+    Parameters
+    ----------
+    path: Path
+        求めた音の wav
+    meta: dict[str, Any]
+        result.yaml の中身
+    channel: int
+        見せるチャンネルの番号
+
+    Returns
+    ----------
+    view: dict[str, Any]
+        panels (prediction だけ) と note (長い音の描き方の断り. 要らなければ
+        None)
+
+    Raises
+    ----------
+    ValueError
+        wav を読めない場合と, チャンネルが無い場合
+    """
+    waves, _ = read_waves(path)
+    names = channel_names(len(waves), meta["artifacts"].get("tracks"))
+    panel = array_view(waves, names, channel, wave=True)
+    view = {"panels": {"prediction": panel},
+            "note": OUTLINED if panel["reduced"] else None}
 
     return view
 
