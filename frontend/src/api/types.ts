@@ -76,6 +76,8 @@ export interface Description {
   reading: { loader: string | null; options: Record<string, unknown> }
   steps: string[]
   item_steps: string[]
+  /** 推論するデータに要る材料 (材料が 1 つの推論パッケージには無い) */
+  materials?: { name: string; kind: string; column?: string }[]
   model: {
     name: string | null
     inputs: Record<string, InputPlan>
@@ -148,8 +150,11 @@ export interface FormulaInfo {
   sentences: string[]
   /** 座標から値を求める式の座標 (ほかの式は無し) */
   points?: FormulaPoint[]
-  /** 途中の値に, 測ったデータを渡す式の値 (ほかの式は無し) */
-  takes?: FormulaTake[]
+  /**
+   * 途中の値に, 測ったデータを渡す式の値 (ほかの式は無し). 音声か画像のファイルで渡す値は
+   * FormulaFile, 配列か表で渡す値は FormulaTake (1 つの式に混ざらない)
+   */
+  takes?: FormulaTake[] | FormulaFile[]
   /** 推論パッケージの中の, 測ったデータの見本のファイルの名前 (無ければ null) */
   sample?: string | null
 }
@@ -168,6 +173,18 @@ export interface FormulaTake {
   /** 学習で見た 1 件の大きさ (二乗平均の平方根) の範囲 */
   size_low: number
   size_high: number
+}
+
+/** 式の途中の値のうち, 学習の後に音声か画像のファイルを渡すものの 1 つ */
+export interface FormulaFile {
+  name: string
+  kind: 'audio' | 'image'
+  /** 学習のデータに足した材料のうち, 代わりに渡すものの名前 (先頭の材料か, 材料が 1 つなら null) */
+  material: string | null
+  /** 1 件の形 (音声はチャンネルとサンプル, 画像はチャンネル, 縦, 横) */
+  shape: number[]
+  /** 音声をそろえる周波数 (画像と, 分からない音声は null) */
+  rate: number | null
 }
 
 /** 座標から値を求める式が受け取る座標の 1 つ */

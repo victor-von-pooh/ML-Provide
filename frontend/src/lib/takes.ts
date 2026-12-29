@@ -1,4 +1,4 @@
-import type { FormulaTake } from '../api/types'
+import type { Description, FormulaTake } from '../api/types'
 
 /** 学習で見た範囲の端を, 読みやすい桁にする (ML-Inference の結論の文と同じ) */
 function numberText(value: number): string {
@@ -13,6 +13,12 @@ function sizeText(take: FormulaTake): string {
   return take.shape.every((size) => size === 1)
     ? `1 つの${kind}`
     : `${take.shape.join(' × ')} 個の${kind}`
+}
+
+/** 途中の値に, 測ったデータを配列か表で渡す式の値 (ほかの推論パッケージは空) */
+export function takenValues(description: Description): FormulaTake[] {
+  const takes = description.formula?.takes ?? []
+  return takes.filter((take): take is FormulaTake => !('kind' in take))
 }
 
 /** 1 件の中身と, 学習で見た範囲. 1 件が 1 つの数なら値, ほかは 1 件の大きさの範囲 */
