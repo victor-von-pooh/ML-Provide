@@ -553,8 +553,8 @@ def result_brief(
     ----------
     brief: Optional[dict[str, Any]]
         latest_brief で直し, 理由の箇条を trimmed_points で上限までにし, 補足の
-        先頭に outside_told の文を足し, 分割の結果の言い方を split_words で直した
-        要約
+        先頭に given_told の文を足し, 分割の結果の言い方を split_words で直した要
+        約
     """
     if brief is None:
         return None
@@ -568,9 +568,9 @@ def result_brief(
     if isinstance(points, list):
         found = {**found, "points": trimmed_points(points)}
 
-    # 学習した値の範囲の外の行は, 予測できても答えが大きく外れることがあるので, 補
-    # 足の先頭で伝える. 式の結果の補足 (output_brief) には, もう入っている
-    told = outside_told(meta)
+    # 音の一部だけから答えたことと, 学習した値の範囲の外の行があることは, 答えを信
+    # じてよいかに関わるので, 補足の先頭で伝える
+    told = given_told(meta)
     if told:
         found = {**found,
                  "headline_note": f"{told}{found.get('headline_note') or ''}"}
@@ -578,10 +578,11 @@ def result_brief(
     return split_words(found, meta)
 
 
-def outside_told(meta: dict[str, Any]) -> str:
+def given_told(meta: dict[str, Any]) -> str:
     """
-    表の列から予測した結果に, 学習した値の範囲の外の行があることを伝える文を返
-    す関数
+    渡したもののうち, 答えを信じてよいかに関わることを伝える文を返す関数
+
+    音の一部だけから答えたことと, 学習した値の範囲の外の行があること
 
     Parameters
     ----------
@@ -591,10 +592,12 @@ def outside_told(meta: dict[str, Any]) -> str:
     Returns
     ----------
     told: str
-        ML-Inference の文 (外の行が無いか, 式で求めた結果なら空)
+        ML-Inference の文をつないだもの (伝えることが無いか, 項目を持たない前の
+        結果なら空)
     """
-    told = "" if meta.get("formula") else "".join(
-        meta.get("outside_sentences") or []
-    )
+    # 範囲の外の文は, 式の結果の要約 (output_brief) には, もう入っている
+    told = [*(meta.get("heard_sentences") or [])]
+    if not meta.get("formula"):
+        told += meta.get("outside_sentences") or []
 
-    return told
+    return "".join(told)

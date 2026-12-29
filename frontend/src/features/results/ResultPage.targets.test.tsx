@@ -109,7 +109,7 @@ describe('正解の列が複数の推論パッケージの結果', () => {
   })
 
   it('学習した値の範囲の外の行があれば、補足の先頭で言う', async () => {
-    shown = { ...base, outside_note: '1 行に、学習した値の範囲の外の列があります。' }
+    shown = { ...base, given_note: '1 行に、学習した値の範囲の外の列があります。' }
     renderPage()
     expect(
       await screen.findByText(
