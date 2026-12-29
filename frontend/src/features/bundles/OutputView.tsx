@@ -11,7 +11,7 @@ import {
 } from '../../lib/outputs'
 import { formName, originName, roleName, targetKindName } from '../../lib/labels'
 import { SEGMENTS_FORM, segmentsOutputText } from '../../lib/segments'
-import { ARRAY_FORM, ARRAY_OUTPUT_NOTE } from '../../lib/arrays'
+import { ARRAY_FORM, arrayOutputNote } from '../../lib/arrays'
 import { AUDIO_FORM, AUDIO_OUTPUT_NOTE } from '../../lib/audio'
 
 /** 説明の 1 行 */
@@ -101,7 +101,7 @@ export function OutputView({
           <p className="text-xs text-ink-2">{AUDIO_OUTPUT_NOTE}</p>
         )}
         {!column && form === ARRAY_FORM && (
-          <p className="text-xs text-ink-2">{ARRAY_OUTPUT_NOTE}</p>
+          <p className="text-xs text-ink-2">{arrayOutputNote(!!formula)}</p>
         )}
         {!column && form !== SEGMENTS_FORM && form !== AUDIO_FORM && form !== ARRAY_FORM && (
           <p className="text-xs text-ink-2">

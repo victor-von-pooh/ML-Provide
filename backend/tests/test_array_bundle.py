@@ -1713,6 +1713,40 @@ def test_array_view_requests_are_checked(
     ).json()["truth_metric"] is None
 
 
+def test_formula_is_not_compared_with_given_truth() -> None:
+    """
+    書いた式で求めた値の結果では, 渡したデータに正解があっても並べず, 正解が無いと
+    は言わずに, 比べない推論パッケージだと伝えることを確かめる関数
+
+    Parameters
+    ----------
+    None
+
+    Returns
+    ----------
+    None
+    """
+    frame = pd.DataFrame({"path": ["force[0]"], "target": ["moved[0]"]})
+    raw = np.zeros((4, 4), dtype=np.float32)
+    meta: dict[str, Any] = {
+        "output_array": {"channel_axis": None, "channels": ["動いた量"],
+                         "target_shape": [1, 4, 4]},
+        "formula": {"name": "動いた量", "formula": "F(force)"},
+        "has_target": True,
+    }
+    view = array_items.output_view(meta, frame, 0, None, raw, 0, [])
+    assert list(view["panels"]) == ["prediction"]
+    assert view["note"] == (
+        "この推論パッケージでは正解と比べないので、入力と予測だけを並べています。"
+    )
+    # 学習のときと同じ形の正解と比べる推論パッケージでは, 正解の無い件だと伝える
+    plain = {**meta, "formula": None}
+    view = array_items.output_view(
+        plain, frame.drop(columns="target"), 0, None, raw, 0, []
+    )
+    assert view["note"] == "この件には正解がありません。"
+
+
 def test_gap_outside_the_picture_is_found(tmp_path: Path) -> None:
     """
     間引いた図にも, 今の切り口にも写らない所の外れを, 差が最も大きい所として
