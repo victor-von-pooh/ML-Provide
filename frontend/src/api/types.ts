@@ -1829,8 +1829,16 @@ export interface InputPicture {
   name: string | null
   /** 渡したファイルの場所 (無ければ null) */
   place: string | null
-  /** (チャンネル, 高さ, 幅) の形と, 間引いた 0 から 255 の画素 (出せなければ null) */
-  picture: { shape: number[]; stretched: boolean; image: (number | number[])[][] } | null
+  /**
+   * (チャンネル, 高さ, 幅) の形と, 間引いた 0 から 255 の画素 (出せなければ null). shade はどの値を黒と
+   * 白にしたかの文 (画素が元から 0 から 255 なら null), lost は測れなかった所の文 (無ければ null)
+   */
+  picture: {
+    shape: number[]
+    image: (number | number[])[][]
+    shade: string | null
+    lost: string | null
+  } | null
   /** 出せない理由か, 推論した後に書き換えられたことなどの断り */
   note: string | null
 }

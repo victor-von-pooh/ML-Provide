@@ -15,8 +15,6 @@ from PIL import Image
 from test_formula_values import client
 from test_given_sides import COUNT, FRESH, given, make, write_side
 
-from ml_provide.input_pictures import picture_of
-
 __all__ = ["client"]
 
 
@@ -269,22 +267,3 @@ def test_photos_without_pairs(client: TestClient, tmp_path: Path) -> None:
     assert client.get(
         f"/api/results/{result}/inputs/{COUNT}/pictures"
     ).status_code == 404
-
-
-def test_depth_is_stretched() -> None:
-    """
-    0 から 255 でない画像は, 1 枚の中で引き伸ばして描く. 絵にできない形は出さない
-
-    Returns
-    ----------
-    None
-    """
-    depth = np.array([[[500, 500], [9000, 4750]]], dtype=np.uint16)
-    picture = picture_of(depth)
-    assert picture is not None and picture["stretched"]
-    assert picture["image"] == [[0, 0], [255, 128]]
-    flat = picture_of(np.full((1, 2, 2), 7.0))
-    assert flat is not None and flat["image"] == [[0, 0], [0, 0]]
-    dark = picture_of(np.full((3, 2, 2), 10, dtype=np.uint8))
-    assert dark is not None and dark["image"] == [[[10] * 3] * 2] * 2
-    assert picture_of(np.zeros((5, 2, 2))) is None

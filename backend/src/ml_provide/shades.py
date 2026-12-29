@@ -550,6 +550,28 @@ def shade_text(shade: Shade) -> str:
     return text
 
 
+def share_text(count: int, total: int) -> str:
+    """
+    全体のうちの割合を書く関数
+
+    Parameters
+    ----------
+    count: int
+        数 (1 つ以上)
+    total: int
+        全ての数
+
+    Returns
+    ----------
+    text: str
+        割合の文字 (0 と見間違えないように, 小さい割合は 0.1% 未満とする)
+    """
+    share = count / total * 100
+    text = f"{share:.1f}%" if share >= 0.1 else "0.1% 未満"
+
+    return text
+
+
 def cut_text(count: int, total: int) -> Optional[str]:
     """
     黒か白に切った値があることを伝える文を返す関数
@@ -568,10 +590,9 @@ def cut_text(count: int, total: int) -> Optional[str]:
     """
     if count == 0:
         return None
-    share = count / total * 100
-    shown = f"{share:.1f}%" if share >= 0.1 else "0.1% 未満"
-    text = (f"この範囲の外の値が {count_text(count)} 個 (全体の {shown}) あり、"
-            "黒か白に切った。元の値は .npy で受け取れる。")
+    text = (f"この範囲の外の値が {count_text(count)} 個 (全体の "
+            f"{share_text(count, total)}) あり、黒か白に切った。元の値は .npy で"
+            "受け取れる。")
 
     return text
 
