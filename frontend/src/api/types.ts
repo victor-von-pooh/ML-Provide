@@ -148,6 +148,26 @@ export interface FormulaInfo {
   sentences: string[]
   /** 座標から値を求める式の座標 (ほかの式は無し) */
   points?: FormulaPoint[]
+  /** 途中の値に, 測ったデータを渡す式の値 (ほかの式は無し) */
+  takes?: FormulaTake[]
+  /** 推論パッケージの中の, 測ったデータの見本のファイルの名前 (無ければ null) */
+  sample?: string | null
+}
+
+/** 式の途中の値のうち, 学習の後に測ったデータを渡すものの 1 つ */
+export interface FormulaTake {
+  name: string
+  /** 1 件の形 */
+  shape: number[]
+  complex: boolean
+  /** 表で渡すときの, 1 件の中の順の列の名前 (列が多すぎれば空で, 配列のファイルだけを渡す) */
+  columns: string[]
+  /** 学習で見た値の範囲 (複素数は絶対値) */
+  low: number
+  high: number
+  /** 学習で見た 1 件の大きさ (二乗平均の平方根) の範囲 */
+  size_low: number
+  size_high: number
 }
 
 /** 座標から値を求める式が受け取る座標の 1 つ */

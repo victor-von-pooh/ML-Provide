@@ -110,6 +110,14 @@ import { classesText, licenseAlert, preprocessText, READY_UNSUPPORTED } from '..
 import { WeightLicenses } from './WeightLicenses'
 import { fromForm, toForm, withCleared, type RulesForm } from '../../lib/rules'
 import { pointOptions, pointRange } from '../../lib/points'
+import {
+  columnsProblem,
+  isArrayFile,
+  takeOptions,
+  takeText,
+  takesHint,
+  takesLabel,
+} from '../../lib/takes'
 import { problemIds } from '../../lib/problems'
 import { SEGMENTS_FORM, SEGMENTS_UNSUPPORTED } from '../../lib/segments'
 import { ARRAY_FORM, ARRAY_SOURCE_HINT, ARRAY_UNSUPPORTED } from '../../lib/arrays'
@@ -127,6 +135,7 @@ import { SideBySideCard } from '../sideBySide/SideBySideCard'
 import { FormulaValuesCard } from './FormulaValuesCard'
 import { OutputNotices, OutputView } from './OutputView'
 import { PointsFields } from './PointsFields'
+import { TakesFields } from './TakesFields'
 import { STAGE_NAMES, useStage } from '../../lib/stage'
 import { ReadingPanel } from '../reading/ReadingPanel'
 import { belongsToProject, chosenProblem } from '../../lib/bundleScope'
@@ -655,6 +664,8 @@ function DescriptionView({ description }: { description: Description }) {
   const demand = description.demand
   // 座標の式の推論パッケージはデータセットを持たず, 座標の表から計算する
   const points = description.formula?.points
+  // 途中の値を測ったデータで受け取る式の推論パッケージも, データセットを持たない
+  const takes = description.kind === 'takes' ? description.formula?.takes : undefined
   const unit = items ? '件' : '行'
   return (
     <dl className="text-sm">
@@ -692,6 +703,10 @@ function DescriptionView({ description }: { description: Description }) {
             .map((point) => `${point.name} (学習した範囲 ${pointRange(point)})`)
             .join('、') || '無し (どの座標でも同じ値になる)'}
         </Row>
+      ) : takes ? (
+        <Row label="渡すデータ">
+          {takes.map((take) => `${take.name} (${takeText(take)})`).join('、')}
+        </Row>
       ) : (
         <Row label="データとタスク">
           {kindName(description.kind)}
@@ -721,7 +736,8 @@ function DescriptionView({ description }: { description: Description }) {
         !uplift &&
         !price &&
         !demand &&
-        !points && (
+        !points &&
+        !takes && (
           <>
             <Row label="読み込み">
               <span className="font-mono text-xs">
@@ -737,20 +753,28 @@ function DescriptionView({ description }: { description: Description }) {
             </Row>
           </>
         )}
-      {!rank && !group && !anomaly && !uplift && !price && !demand && inputs.length > 0 && (
-        <Row label="モデルの入力">
-          <span className="font-mono text-xs">
-            {inputs
-              .map(
-                ([name, plan]) =>
-                  `${name} ← ${SHORT_SOURCE_LABELS[plan.source] ?? plan.source}${
-                    plan.prepend.length > 0 ? ` (先頭に ${plan.prepend.join(', ')})` : ''
-                  }`,
-              )
-              .join(', ')}
-          </span>
-        </Row>
-      )}
+      {/* 測ったデータを渡す式の入力は, 渡すデータの行と同じ */}
+      {!rank &&
+        !group &&
+        !anomaly &&
+        !uplift &&
+        !price &&
+        !demand &&
+        !takes &&
+        inputs.length > 0 && (
+          <Row label="モデルの入力">
+            <span className="font-mono text-xs">
+              {inputs
+                .map(
+                  ([name, plan]) =>
+                    `${name} ← ${SHORT_SOURCE_LABELS[plan.source] ?? plan.source}${
+                      plan.prepend.length > 0 ? ` (先頭に ${plan.prepend.join(', ')})` : ''
+                    }`,
+                )
+                .join(', ')}
+            </span>
+          </Row>
+        )}
       {run && (
         <Row label="学習の結果">
           {run.status ?? '状態不明'}
@@ -918,12 +942,19 @@ function PredictCard({
   // 座標の式の推論パッケージは, 座標ごとに表のどの列を使うかを選べる
   const points = (description.formula?.points ?? []).filter((point) => point.columns.length > 0)
   const [pointColumns, setPointColumns] = useState<Record<string, string>>({})
-  const chosenPoints = pointOptions(points, pointColumns)
+  // 測ったデータを受け取る式の推論パッケージは, 表で渡すときだけ, 名前ごとに使う列を選べる
+  const takes = (description.kind === 'takes' && description.formula?.takes) || []
+  const listed = takes.filter((take) => take.columns.length > 0)
+  const byTable = listed.length > 0 && listed.length === takes.length
+  const [takeColumns, setTakeColumns] = useState<Record<string, string>>({})
   // 列の出力でない推論パッケージ (領域, 点群, ベクトル, 画像, 文) は結論が件数だけ
   const column = isColumnOutput(description)
   const outputForm = description.output?.form ?? ''
   const [picked, setMode] = useState<'file' | 'texts' | 'split' | null>(null)
   const [source, setSource] = useState('')
+  const selects = byTable && !isArrayFile(source)
+  const chosenColumns =
+    pointOptions(points, pointColumns) ?? (selects ? takeOptions(listed, takeColumns) : undefined)
   const [texts, setTexts] = useState('')
   // 表と時系列の列の予測の推論パッケージは, 学習の結果 (実験) から登録していれば, 元のデータセットの
   // テスト用の分割も選べる (場所はサーバが推論パッケージの実験から見つけ, 画面は名前だけを送る)
@@ -1025,6 +1056,9 @@ function PredictCard({
   const problems = [
     ...formProblems,
     ...Object.values(fieldErrors).filter((problem): problem is string => !!problem),
+    ...(selects ? listed : [])
+      .map((take) => columnsProblem(take, takeColumns[take.name] ?? ''))
+      .filter((problem): problem is string => !!problem),
   ]
   // 欄にエラーを結ぶ属性 (欄の説明があれば説明と合わせる)
   const invalid = (id: string, note?: string) => ({
@@ -1072,7 +1106,7 @@ function PredictCard({
                       ? { texts: texts.split('\n') }
                       : {
                           source: source.trim(),
-                          ...(chosenPoints ? { options: chosenPoints } : {}),
+                          ...(chosenColumns ? { options: chosenColumns } : {}),
                         }
                     : readyModel
                       ? { source: source.trim(), rules: withCleared(rules) }
@@ -1113,6 +1147,7 @@ function PredictCard({
     count,
     noiseSeed,
     pointColumns,
+    takeColumns,
     ahead,
     form,
     decisionForm,
@@ -1554,7 +1589,9 @@ function PredictCard({
                               ? `発注の数を決める日ごとの記録の表 (商品の id の列 ${demand.product}、日付の列 ${demand.date}、販売数の列 ${demand.units}、行の id の列 ${demand.id} があるファイル)`
                               : points.length > 0
                                 ? '値を知りたい座標の表 (1 行に 1 つの座標を書いたファイル)'
-                                : sourceLabel(description.items?.input_kind, description.kind)
+                                : takes.length > 0
+                                  ? takesLabel(takes, byTable)
+                                  : sourceLabel(description.items?.input_kind, description.kind)
                 }
                 value={source}
                 onChange={(value) => {
@@ -1580,18 +1617,37 @@ function PredictCard({
                               ? `学習のときと同じ形の日ごとの記録 (前処理に必要な元の列${demand.stock ? `、在庫の数の列 ${demand.stock}` : ''})。商品ごとに最も遅い日を発注を決める日とし、その日の販売数は必要ない。過去の販売数の列を作るため、前の日までの記録も入れる。前処理の後に欠損値のある商品と、在庫の数の読めない商品は理由を付けて飛ばす。`
                               : points.length > 0
                                 ? '答えの列を、渡した表に足して返す。数でない行と空の行は理由を付けて飛ばす。'
-                                : outputForm === ARRAY_FORM
-                                  ? ARRAY_SOURCE_HINT
-                                  : description.items
-                                    ? '学習のときと同じ 1 件の扱いをかける (撮影は同じ正規化も)。読めない件は理由を付けて飛ばす。'
-                                    : reads
-                                      ? '目的変数の列は有っても無くてもかまわない。ファイルを選ぶと、学習のときと同じ読み方で読めるかを下の欄で確認する。'
-                                      : '目的変数の列は有っても無くてもかまわない。学習のときと同じ読み方で読む。'
+                                : takes.length > 0
+                                  ? takesHint(takes)
+                                  : outputForm === ARRAY_FORM
+                                    ? ARRAY_SOURCE_HINT
+                                    : description.items
+                                      ? '学習のときと同じ 1 件の扱いをかける (撮影は同じ正規化も)。読めない件は理由を付けて飛ばす。'
+                                      : reads
+                                        ? '目的変数の列は有っても無くてもかまわない。ファイルを選ぶと、学習のときと同じ読み方で読めるかを下の欄で確認する。'
+                                        : '目的変数の列は有っても無くてもかまわない。学習のときと同じ読み方で読む。'
                 }
               />
               {points.length > 0 && (
                 <div className="mt-3">
                   <PointsFields points={points} chosen={pointColumns} onChange={setPointColumns} />
+                </div>
+              )}
+              {takes.length > 0 && description.formula?.sample && (
+                <p className="mt-1 text-xs text-ink-2">
+                  学習と同じ式で作った値の見本がある。
+                  <button
+                    type="button"
+                    className="text-accent-text underline"
+                    onClick={() => setSource(`${bundle.path}/${description.formula?.sample}`)}
+                  >
+                    見本を使う
+                  </button>
+                </p>
+              )}
+              {selects && (
+                <div className="mt-3">
+                  <TakesFields takes={listed} chosen={takeColumns} onChange={setTakeColumns} />
                 </div>
               )}
               {reads && (

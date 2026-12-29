@@ -1779,6 +1779,36 @@ def test_output_brief() -> None:
     )
 
 
+def test_formula_outside() -> None:
+    """
+    書いた式で求めた値の結果が, 学習した範囲の外の件があることを, 推論しなか
+    った件の数より先に結論で言うことを確かめる関数
+
+    Returns
+    ----------
+    None
+    """
+    outside = "渡した 波 のうち 1 件は、学習で見た値の範囲の外です。"
+    meta = {
+        "task": "", "kind": "takes", "output_form": "table",
+        "column_output": False,
+        "summary": {"rows": 10, "predicted": 9, "skipped": 1},
+        "formula": {"name": "向き", "sentences": ["式で求めた値です。"]},
+    }
+    notes = [
+        brief_of({**meta, **more})["headline_note"] for more in (
+            {"outside_sentences": [outside]},
+            {"outside_sentences": []},
+            {},
+        )
+    ]
+    assert notes == [
+        f"{outside}推論しなかったのは 1 件。",
+        "推論しなかったのは 1 件。",
+        "推論しなかったのは 1 件。",
+    ]
+
+
 # 列の出力でない結果の, 学習のときの評価の判定 (色ごとの見出しと数の文)
 OUTPUT_TITLES = {
     "good": "比べる相手を上回りました",

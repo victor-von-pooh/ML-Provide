@@ -1547,8 +1547,9 @@ def output_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
     実験の判定があれば, aligned_brief でその色を結論にする (followed_rule).
     時間の区間の結果は, 見つけた区間の数も結論に入れる (segments_lines).
     音声の結果は, 書き出した音声の数と秒の合計を結論に入れる (audio_lines).
-    書いた式で求めた値の結果は, 値の名前を結論に, 式の文を箇条に入れる.
-    1 件も推論できなかった結果は, そのことを結論にする
+    書いた式で求めた値の結果は, 値の名前と, 学習した範囲の外の件があることを結
+    論に, 式の文を箇条に入れる. 1 件も推論できなかった結果は, そのことを結論に
+    する
 
     Parameters
     ----------
@@ -1585,6 +1586,10 @@ def output_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
     if formula:
         found = f"{rows} 件で「{formula['name']}」を求め"
         decided, headline = f"{found}ました。", f"{found}た"
+        # 学習した範囲の外の件は, 計算できても答えが大きく外れることがある
+        note = "".join(
+            [*(meta.get("outside_sentences") or []), note or ""]
+        ) or None
     # 渡したデータの正解と比べた数は参考の数 (比べる相手が無いので判定に
     # 使わない). 比べなかったときは ML-Inference の理由の文
     measured, unmeasured = truth_texts(meta)
