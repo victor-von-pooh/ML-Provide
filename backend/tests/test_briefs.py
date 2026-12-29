@@ -1809,6 +1809,55 @@ def test_formula_outside() -> None:
     ]
 
 
+@pytest.mark.parametrize("name, answers, left", [
+    ("nodes", "頂点 1,200 個", "頂点 30 個"),
+    ("edges", "辺 1,200 本", "辺 30 本"),
+    ("graphs", "グラフ 1,200 枚", "グラフ 30 枚")
+])
+def test_formula_of_graphs(name: str, answers: str, left: str) -> None:
+    """
+    頂点の表と辺の表から求めた結果が, 答えの数を頂点や辺の数で言い, 答えの表に
+    行の無いグラフを計算しなかった理由も結論で言うことを確かめる関数
+
+    Parameters
+    ----------
+    name: str
+        答えの並ぶ表の名前
+    answers: str
+        求めた数の文
+    left: str
+        推論しなかった数の文
+
+    Returns
+    ----------
+    None
+    """
+    told = "グラフ 橋3 は計算しませんでした。頂点がありません。"
+    meta = {
+        "task": "", "kind": "graph", "output_form": "table",
+        "column_output": False,
+        "summary": {"rows": 1230, "predicted": 1200, "skipped": 30},
+        "formula": {
+            "name": "たわみ", "sentences": ["式で求めた値です。"],
+            "tables": [{"name": table, "answer": table == name}
+                       for table in ("nodes", "edges", "graphs")]
+        },
+        "skipped_sentences": [told],
+    }
+    brief = brief_of(meta)
+    assert brief["decided"] == f"{answers}で「たわみ」を求めました。"
+    assert brief["headline_note"] == f"{told}推論しなかったのは{left}。"
+
+    # 件数に出ないグラフだけを計算しなかったときと, 全て計算しなかったとき
+    whole = {"rows": 1200, "predicted": 1200, "skipped": 0}
+    assert brief_of({**meta, "summary": whole})["headline_note"] == told
+    nothing = brief_of({
+        **meta, "summary": {"rows": 0, "predicted": 0, "skipped": 0}
+    })
+    assert nothing["headline"] == "「たわみ」を 1 件も求められなかった"
+    assert nothing["headline_note"] == told
+
+
 # 列の出力でない結果の, 学習のときの評価の判定 (色ごとの見出しと数の文)
 OUTPUT_TITLES = {
     "good": "比べる相手を上回りました",
