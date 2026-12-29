@@ -31,7 +31,13 @@ from ml_provide.api import (
 )
 from ml_provide.array_items import cell_text
 from ml_provide.previews import image_png
-from ml_provide.shades import Shade, cut_values, picture_channels, result_shade
+from ml_provide.shades import (
+    Shade,
+    cut_values,
+    item_shade,
+    picture_channels,
+    result_shade,
+)
 
 router = APIRouter()
 
@@ -201,7 +207,9 @@ def get_picture(
     place, meta = find_result_meta(request, result_id)
     shade = picture_shade(request, place, meta)
     with PREVIEW_SLOTS:
-        content = image_png(open_picture(place, row), shade.low, shade.high)
+        array = open_picture(place, row)
+        used = item_shade(array, shade)
+        content = image_png(array, used.low, used.high)
     # 日本語の名前も伝わる形の見出し
     name = quote(f"{picture_names(result_frame(place))[row]}.png")
     response = Response(content, media_type="image/png", headers={
@@ -277,9 +285,6 @@ def write_pictures(
         (推論しなかった件の数)
     """
     listed, cuts = [], []
-    low, high = (" ".join(f"{value:g}" for value in values)
-                 for values in (shade.low, shade.high))
-
     # (PNG はもう縮めてあるので, zip では縮めない)
     with zipfile.ZipFile(path, "w", zipfile.ZIP_STORED) as archive:
         for row, name in enumerate(picture_names(frame)):
@@ -287,11 +292,14 @@ def write_pictures(
                 continue
             with PREVIEW_SLOTS:
                 array = open_picture(place, row)
-                content = image_png(array, shade.low, shade.high)
-                cuts.append(cut_values(array, shade))
+                used = item_shade(array, shade)
+                content = image_png(array, used.low, used.high)
+                cuts.append(cut_values(array, used))
             archive.writestr(f"{name}.png", content)
+            ends = [" ".join(f"{value:g}" for value in values)
+                    for values in (used.low, used.high)]
             listed.append([row, cell_text(frame, "path", row), f"{name}.png",
-                           low, high, cuts[-1], array.size])
+                           *ends, cuts[-1], array.size])
         table = io.StringIO()
         writer = csv.writer(table, lineterminator="\n")
         writer.writerows([LIST_COLUMNS, *listed])

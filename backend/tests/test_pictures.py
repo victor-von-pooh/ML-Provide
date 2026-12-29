@@ -18,6 +18,7 @@ from test_api import TOKEN, client  # noqa: F401
 from test_side_by_side import trained
 
 from ml_provide.app import create_app
+from ml_provide.briefs import value_text
 from ml_provide.shades import SHADES, Shade, cut_values, decide_shade
 
 RESULT = "20261229-120000-abcdef"
@@ -313,7 +314,7 @@ def test_gray_or_depth(
 ) -> None:
     """
     1 色の配列は, 白黒の画像で学習したときだけ白黒の画像とみなす. カラー写真から求めた
-    深度などは, 今までどおり 1 枚ごとに引き伸ばし, .png では渡さない
+    深度などは, 結果の一番小さい値を黒, 一番大きい値を白にして描き, その値を伝える
 
     Parameters
     ----------
@@ -348,13 +349,130 @@ def test_gray_or_depth(
     ))
     preview = shown(client)
     drawn = np.array(preview["image"])
-    assert ("shade" in preview) == picture
+    assert preview["shade"] == (
+        f"{'0' if picture else '0.1'} を黒、"
+        f"{'1' if picture else value_text(float(array.max()))} を白にして描い"
+        "ている。この結果の全ての画像で同じにしている。"
+    )
     assert (drawn.min(), drawn.max() < 140) == (
         (26, True) if picture else (0, False)
     )
-    assert client.get(f"/api/results/{RESULT}/pictures").status_code == (
-        200 if picture else 404
+    np.testing.assert_array_equal(received(client), drawn)
+
+
+def test_depth_keeps_its_order(
+    client: TestClient, tmp_path: Path  # noqa: F811
+) -> None:
+    """
+    カラー写真から求めた深度は, 件どうしで濃さを比べられるように同じ黒と白で描き, 数
+    でない値は範囲を決めるのに使わない
+
+    Parameters
+    ----------
+    client: TestClient
+        テスト用のクライアント
+    tmp_path: Path
+        pytest が用意する一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    near = np.linspace(0.9, 2, 64, dtype=np.float32).reshape(1, 8, 8)
+    far = near + 3.2
+    far[0, 0, 0] = np.inf
+    near[0, 7, 7] = np.nan
+    write_result(tmp_path, [near, far], formula={
+        "name": "深度", "formula": "D(image)", "sentences": []
+    })
+    drawn = []
+    for row in (0, 1):
+        preview = shown(client, row)
+        assert preview["shade"].startswith("0.9 を黒、5.2 を白にして描いて")
+        assert preview["cut"].startswith("この範囲の外の値が 1 個")
+        np.testing.assert_array_equal(received(client, row), preview["image"])
+        drawn.append(np.array(preview["image"]))
+    assert drawn[0].max() < 70 and drawn[1][0, 1:].min() > 185
+
+
+@pytest.mark.parametrize("formula", [True, False])
+def test_faint_items_get_their_own_range(
+    client: TestClient, tmp_path: Path, formula: bool  # noqa: F811
+) -> None:
+    """
+    件ごとに値の大きさが何倍も違う場は, 1 件ごとに, その件の一番小さい値を黒, 一番大き
+    い値を白にし, 画面と .png と zip の一覧で同じ値を使う
+
+    Parameters
+    ----------
+    client: TestClient
+        テスト用のクライアント
+    tmp_path: Path
+        pytest が用意する一時ディレクトリ
+    formula: bool
+        書いた式で求めた値か
+
+    Returns
+    ----------
+    None
+    """
+    wave = np.sin(np.linspace(0, 6, 64, dtype=np.float32)).reshape(1, 8, 8)
+    fields = [wave * size for size in (0.01, 0.1, 1, 10, 100)]
+    fields[2][0, 0, 0] = np.nan
+    write_result(tmp_path, fields, **({"formula": {
+        "name": "場", "formula": "G(条件)", "sentences": []
+    }} if formula else {}))
+    ends = [(float(np.nanmin(array)), float(np.nanmax(array)))
+            for array in fields]
+    for row, (low, high) in enumerate(ends):
+        preview, pixels = shown(client, row), received(client, row)
+        np.testing.assert_array_equal(pixels, preview["image"])
+        assert (pixels.min(), pixels.max()) == (0, 255)
+        assert preview["shade"] == (
+            f"{value_text(low)} を黒、{value_text(high)} を白にして描いている。"
+            "件ごとに値の大きさが違うので、この件だけの範囲にしている。"
+        )
+    response = client.get(f"/api/results/{RESULT}/pictures")
+    archive = zipfile.ZipFile(io.BytesIO(response.content))
+    listed = list(csv.DictReader(io.StringIO(
+        archive.read("一覧.csv").decode("utf-8-sig")
+    )))
+    np.testing.assert_allclose(
+        [(float(item["黒にした値"]), float(item["白にした値"]))
+         for item in listed], ends, rtol=1e-5
     )
+
+
+def test_few_faint_items_share_the_range(
+    client: TestClient, tmp_path: Path  # noqa: F811
+) -> None:
+    """
+    部屋の深度のように, 値の幅が近い件が多ければ, 幅の狭い件やどこも同じ値の件が混ざっ
+    ても, 全ての件を同じ黒と白で描き続ける
+
+    Parameters
+    ----------
+    client: TestClient
+        テスト用のクライアント
+    tmp_path: Path
+        pytest が用意する一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    slope = np.linspace(0, 1, 64, dtype=np.float32).reshape(1, 8, 8)
+    # (壁に近づいた 1 件と, 何も測れなかった 2 件)
+    ends = [(0.8, 4.5), (0.9, 5.1), (0.8, 4.7), (1.0, 4.9), (0.9, 4.6),
+            (0.9, 1.1), (0, 0), (0, 0)]
+    write_result(tmp_path, [low + slope * (high - low) for low, high in ends],
+                 formula={
+        "name": "深度", "formula": "D(image)", "sentences": []
+    })
+    for row in range(len(ends)):
+        assert shown(client, row)["shade"] == (
+            "0 を黒、5.1 を白にして描いている。この結果の全ての画像で同じにしている。"
+        )
 
 
 def test_range_of_shades(tmp_path: Path) -> None:

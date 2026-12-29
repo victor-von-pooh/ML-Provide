@@ -6,11 +6,15 @@
 白まで) に収まるなら, その範囲をそのまま使う. 収まらない値 (画像どうしの差など) は, 0
 より小さい値が真っ黒にならないように, 値の広がりに合わせる
 
-深度やスペクトログラムのような, 画像の形をした数の並びは描き方を変えない
+深度のような, 画像の形をした数の並びは, 結果の全ての値の, 一番小さい値を黒, 一番大きい
+値を白にする. 濃さから値を読めて, 件どうしでも比べられるようにするため
+
+値の広がりに合わせるときに, 件ごとの値の大きさが何倍も違うと, 小さい件は一様な灰色に
+なる. そういう件が多ければ, 1 件ごとに, その件の一番小さい値を黒, 一番大きい値を白にする
 """
 import threading
 from collections import OrderedDict
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, Optional
 
@@ -53,6 +57,13 @@ FAR_SHARE = 0.01
 OUT_SHARE = 0.05
 NARROW = 0.25
 
+# 同じ黒と白では模様が見えないとみなす件 (値の幅が, 全体の幅を 1 として FAINT より狭い
+# ので, 絵が 26 段階より少なくなる) と, そういう件が多いとみなす割合. 手元で測ると, 写
+# 真から求めた深度と, 画像どうしの差では 0% だった. 条件ごとに計算した場では, 圧力で
+# 84%, 値の大きさが件によって 12 倍違う温度で 34%, 6 倍違う温度で 2% だった
+FAINT = 0.1
+FAINT_SHARE = 0.2
+
 # 描いた色が変わらない, わずかなはみ出し (256 段階の半分)
 SAME_COLOR = 0.5 / 255
 
@@ -69,15 +80,17 @@ SHADES_LOCK = threading.Lock()
 @dataclass(frozen=True)
 class Shade:
     """
-    結果の全ての画像で使う, 黒と白にする値
+    結果の画像で使う, 黒と白にする値
 
     low が黒, high が白 (チャンネルごと. 1 つなら全てのチャンネルに使う). reason は,
-    画像の範囲に収まらないとみなした理由の文 (収まるなら空)
+    画像の範囲に収まらないとみなした理由の文 (収まるなら空). each は, 1 件ごとに決め直
+    すか (決め直した後の値は item_shade で求める)
     """
 
     low: list[float]
     high: list[float]
     reason: str = ""
+    each: bool = False
 
 
 def picture_channels(shape: tuple[int, ...]) -> Optional[int]:
@@ -163,6 +176,39 @@ def is_picture(meta: dict[str, Any], source: Path, channels: int) -> bool:
     return picture
 
 
+def sampled_arrays(files: list[Path], channels: int) -> list[np.ndarray]:
+    """
+    結果の画像を, 間を空けて選んで開く関数
+
+    Parameters
+    ----------
+    files: list[Path]
+        配列のファイル
+    channels: int
+        色の数
+
+    Returns
+    ----------
+    arrays: list[np.ndarray]
+        1 件の画像 (中身は使うときに読む). 色の数の違うファイルと, 読めないファイルは
+        除く (その件を開いたときに理由を伝える)
+    """
+    count = min(len(files), SAMPLE_FILES)
+    chosen = [files[index * len(files) // count] for index in range(count)]
+    arrays: list[np.ndarray] = []
+    for path in chosen:
+        try:
+            array = np.load(path, mmap_mode="r", allow_pickle=False)
+        except (OSError, ValueError):
+            continue
+        if not dtype_problem(array) and (
+            picture_channels(array.shape) == channels
+        ):
+            arrays.append(array)
+
+    return arrays
+
+
 def sampled_values(files: list[Path], channels: int) -> np.ndarray:
     """
     結果の画像から, 間を空けて選んだ値を集める関数
@@ -177,19 +223,10 @@ def sampled_values(files: list[Path], channels: int) -> np.ndarray:
     Returns
     ----------
     values: np.ndarray
-        (画素の数, 色の数) の値. 色の数の違うファイルと, 読めないファイルは除く (その
-        件を開いたときに理由を伝える)
+        (画素の数, 色の数) の値
     """
-    count = min(len(files), SAMPLE_FILES)
-    chosen = [files[index * len(files) // count] for index in range(count)]
     parts = [np.zeros((0, channels))]
-    for path in chosen:
-        try:
-            array = np.load(path, mmap_mode="r", allow_pickle=False)
-        except (OSError, ValueError):
-            continue
-        if dtype_problem(array) or picture_channels(array.shape) != channels:
-            continue
+    for array in sampled_arrays(files, channels):
         axes = image_axes(array.shape)
         assert axes is not None
         drawn = drawn_channels(thin_grid(array, axes, SAMPLE_SIDE), axes)
@@ -197,6 +234,110 @@ def sampled_values(files: list[Path], channels: int) -> np.ndarray:
     values = np.concatenate(parts)
 
     return values
+
+
+def numbers_shade(files: list[Path], channels: int) -> Shade:
+    """
+    深度のような数の並びの, 黒と白にする値を決める関数
+
+    Parameters
+    ----------
+    files: list[Path]
+        配列のファイル
+    channels: int
+        色の数
+
+    Returns
+    ----------
+    shade: Shade
+        一番小さい値と一番大きい値. 端の値を黒か白に切らないように, 画素は間引かな
+        い (件数が多ければ, 間を空けて選んだ件で決める)
+    """
+    ends = [found for array in sampled_arrays(files, channels)
+            if (found := value_ends(array)) is not None]
+    low, high = (
+        (min(low for low, _ in ends), max(high for _, high in ends))
+        if ends else UNIT_RANGE
+    )
+    shade = Shade([low], [high if high > low else low + 1.0])
+
+    return shade
+
+
+def value_ends(array: np.ndarray) -> Optional[tuple[float, float]]:
+    """
+    1 件の画像の, 一番小さい値と一番大きい値を返す関数
+
+    Parameters
+    ----------
+    array: np.ndarray
+        1 件の画像
+
+    Returns
+    ----------
+    ends: Optional[tuple[float, float]]
+        小さい値と大きい値 (数でない値は見ない. 全て数でなければ None)
+    """
+    held = array[np.isfinite(array)]
+    ends = (float(held.min()), float(held.max())) if held.size else None
+
+    return ends
+
+
+def hides_many(files: list[Path], channels: int) -> bool:
+    """
+    全ての件を同じ黒と白で描くと, 多くの件の模様が見えなくなるかを返す関数
+
+    Parameters
+    ----------
+    files: list[Path]
+        配列のファイル
+    channels: int
+        色の数
+
+    Returns
+    ----------
+    hidden: bool
+        値の幅が全体の幅よりずっと狭い件が多ければ True (どこも同じ値の件は, 見える模
+        様が元から無いので数えない)
+    """
+    ends = np.array([found for array in sampled_arrays(files, channels)
+                     if (found := value_ends(array)) is not None])
+    if not len(ends):
+        return False
+    widths = ends[:, 1] - ends[:, 0]
+    whole, drawn = ends[:, 1].max() - ends[:, 0].min(), widths[widths > 0]
+    hidden = bool(len(drawn)) and bool(
+        np.mean(drawn < FAINT * whole) > FAINT_SHARE
+    )
+
+    return hidden
+
+
+def item_shade(array: np.ndarray, shade: Shade) -> Shade:
+    """
+    1 件の画像を描くときの, 黒と白にする値を返す関数
+
+    Parameters
+    ----------
+    array: np.ndarray
+        1 件の画像 (.png にできる形)
+    shade: Shade
+        結果の黒と白にする値
+
+    Returns
+    ----------
+    used: Shade
+        全ての件で同じにするなら, そのまま. 1 件ごとに決めるなら, この件の一番小さい値
+        と一番大きい値
+    """
+    ends = value_ends(array) if shade.each else None
+    if ends is None:
+        return shade
+    low, high = ends
+    used = replace(shade, low=[low], high=[high if high > low else low + 1.0])
+
+    return used
 
 
 def range_reason(values: np.ndarray, limits: ValueRange) -> str:
@@ -312,10 +453,17 @@ def result_shade(
     source = next((found for found in traced_places(entry, meta)
                    if found.is_dir()), place)
     shade, channels = None, first_channels(files)
-    if channels is not None and is_picture(meta, source, channels):
+    spread = channels is not None and not is_picture(meta, source, channels)
+    if channels is not None and spread:
+        shade = numbers_shade(files, channels)
+    elif channels is not None:
         values = sampled_values(files, channels)
         if len(values):
             shade = decide_shade(source, values, channels)
+    if shade is not None and channels is not None and (
+        spread or shade.reason
+    ) and hides_many(files, channels):
+        shade = replace(shade, each=True)
     with SHADES_LOCK:
         SHADES[key] = (stamp, shade)
         while len(SHADES) > SHADES_LIMIT:
@@ -380,7 +528,7 @@ def shade_text(shade: Shade) -> str:
     Parameters
     ----------
     shade: Shade
-        黒と白にする値
+        黒と白にする値 (1 件ごとに決めるなら, item_shade で求めたもの)
 
     Returns
     ----------
@@ -392,6 +540,9 @@ def shade_text(shade: Shade) -> str:
         return f"学習した画像の黒から白までの値で、色ごとに描いている。{same}"
     shown = (f"{value_text(shade.low[0])} を黒、{value_text(shade.high[0])} を"
              "白にして描いている。")
+    if shade.each:
+        return (f"{shown}件ごとに値の大きさが違うので、この件だけの範囲にしてい"
+                "る。")
     text = f"{shown}{same}" if not shade.reason else (
         f"{shade.reason}。そのため、値の広がりに合わせて、{shown}{same}"
     )
@@ -442,13 +593,13 @@ def picture_view(array: np.ndarray, shade: Shade) -> dict[str, Any]:
         image (間引いた 0 から 255 の格子), shade (黒と白にした値の文), cut (切った
         値の文. 無ければ None)
     """
-    axes = image_axes(array.shape)
+    axes, used = image_axes(array.shape), item_shade(array, shade)
     assert axes is not None
     thinned = drawn_channels(thin_grid(array, axes), axes)
     view = {
-        "image": painted(thinned, shade.low, shade.high).tolist(),
-        "shade": shade_text(shade),
-        "cut": cut_text(cut_values(array, shade), int(array.size)),
+        "image": painted(thinned, used.low, used.high).tolist(),
+        "shade": shade_text(used),
+        "cut": cut_text(cut_values(array, used), int(array.size)),
     }
 
     return view
