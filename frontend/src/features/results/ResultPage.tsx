@@ -39,7 +39,14 @@ import {
   reasonsHeading,
   verdictName,
 } from '../../lib/labels'
-import { maskNames, TABLE_HEADINGS, tableColumnText, tableRowColumns } from '../../lib/outputs'
+import {
+  maskNames,
+  TABLE_HEADINGS,
+  tableColumnText,
+  tableRowColumns,
+  tableTitle,
+} from '../../lib/outputs'
+import { FormulaValuesTable } from './FormulaValuesTable'
 import { SegmentsCard } from './SegmentsCard'
 import {
   emptySegmentText,
@@ -507,7 +514,7 @@ function RowsTable({
           : grouped
             ? 'グループに割り当てた行'
             : table
-              ? '作った表'
+              ? tableTitle(result)
               : segmented
                 ? '時間の区間の表'
                 : arrays
@@ -715,7 +722,7 @@ function RowsTable({
                   : grouped
                     ? 'グループに割り当てた行 (行ごとのグループと距離)'
                     : table
-                      ? '作った表 (件ごとの列の値)'
+                      ? `${tableTitle(result)} (件ごとの列の値)`
                       : segmented
                         ? '時間の区間の表 (件ごとの区間の始まり、終わり、ラベル、確率)'
                         : arrays
@@ -1666,7 +1673,7 @@ export function ResultPage() {
     : grouped
       ? 'グループに割り当てた行'
       : data.output_form === 'table' && data.table_columns
-        ? '作った表'
+        ? tableTitle(data)
         : segmented
           ? '時間の区間の表'
           : audio
@@ -1878,6 +1885,7 @@ export function ResultPage() {
         {!brief && <VerdictCaution brief={brief} verdict={verdict} />}
         {!(weak && chain) && conclusionBlock}
         {looked && madeCard}
+        {data.formula && !nothing && <FormulaValuesTable result={data} all={rowsHeading} />}
         {reasonsShown && brief && (
           <ReasonsCard
             heading={reasonsHeading(briefLevel(brief))}
