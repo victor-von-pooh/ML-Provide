@@ -55,6 +55,7 @@ function PixelCanvas({
 /** 点群の 2 つの次元の散布図 */
 function PointsPlot({ preview }: { preview: ArtifactPreview }) {
   const points = preview.points ?? []
+  const total = preview.total ?? points.length
   const dims = points[0]?.length ?? 0
   const [xChosen, setXAxis] = useState(0)
   const [yChosen, setYAxis] = useState(1)
@@ -100,8 +101,9 @@ function PointsPlot({ preview }: { preview: ArtifactPreview }) {
         ))}
       </svg>
       <p className="text-xs text-ink-3">
-        {(preview.total ?? points.length).toLocaleString()} 点のうち{' '}
-        {points.length.toLocaleString()} 点を間引いて描いています
+        {total > points.length
+          ? `${total.toLocaleString()} 点を ${points.length.toLocaleString()} 点に間引いて描いています。`
+          : `${total.toLocaleString()} 点を全て描いています。`}
       </p>
     </div>
   )

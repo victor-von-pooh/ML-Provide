@@ -7,7 +7,7 @@ import { progressText, stoppedEarly, wroteText } from '../../lib/askedTexts'
 import { useStage } from '../../lib/stage'
 
 /**
- * ファイルの全ての件を裏で書かせている間の進みと, 書き終えた後の知らせ. 件数が多いと長くかかるので, 画面を
+ * ファイルの全ての件を裏で書かせている間の進みと, 書き終えた後の通知. 件数が多いと長くかかるので, 画面を
  * 離れてもよいことと, 止めても書いた分は読めることを, 待っている間に伝える
  */
 export function WritingCard({

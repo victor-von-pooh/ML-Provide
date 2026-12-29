@@ -218,7 +218,7 @@ export function createApi(base: string, problemBase?: string) {
         `${base}/bundles/${encodeURIComponent(id)}/writing/stop`,
         json('POST', {}),
       ),
-    /** 終わった知らせを画面から消す (結果は消さない) */
+    /** 終わった通知を画面から消す (結果は消さない) */
     closeWriting: (id: string) =>
       request<void>(`${base}/bundles/${encodeURIComponent(id)}/writing`, { method: 'DELETE' }),
     predict: (

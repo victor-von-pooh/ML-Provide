@@ -1965,7 +1965,7 @@ def test_split_class_note(
     set_aside: bool
         問題のデータから取り分けた評価の行か
     head: str
-        知らせの文の始まり
+        通知の文の始まり
 
     Returns
     ----------
