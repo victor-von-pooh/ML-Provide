@@ -176,6 +176,7 @@ from ml_provide.verdict_names import (
     REASON_HEADS,
     VERDICT_NAMES,
 )
+from ml_provide.written_texts import given_talks, written_meta
 
 router = APIRouter()
 
@@ -2304,6 +2305,7 @@ def save_result(
         demand=demand_meta(bundle, result["frame"]),
         search=search_meta(bundle, result),
         segments=segments_meta(bundle),
+        written=written_meta(bundle, result, options),
         top_classes=top_classes(bundle, result["frame"]),
         input_columns=input_columns_of(
             bundle, result["frame"], result.get("unused_columns"), ids
@@ -4155,6 +4157,7 @@ def result_view(
         "search": meta.get("search"),
         "formula": meta.get("formula"),
         "segments": meta.get("segments"),
+        "written": meta.get("written"),
         "top_classes": meta.get("top_classes"),
         "chain": meta.get("chain"),
         "title": meta.get("title") or None,
@@ -5067,7 +5070,8 @@ def get_rows(
         total (絞った後の行の数), offset, columns, rows (行の位置 index
         付き), sort (並べ替えた列. 行の位置の順なら None), descending
         (大きい順か. 行の位置の順なら None), title_column (行の題に使う列.
-        無ければ None), titles (rows と同じ順の題)
+        無ければ None), titles (rows と同じ順の題), talks (rows と同じ順の,
+        言語モデルに渡した会話. given_talks)
 
     Raises
     ----------
@@ -5135,6 +5139,7 @@ def get_rows(
         "descending": descending if key is not None else None,
         "title_column": titled,
         "titles": titles,
+        "talks": given_talks(meta, part),
     }
 
     return rows

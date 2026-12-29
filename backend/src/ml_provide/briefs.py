@@ -57,6 +57,8 @@ from ml_provide.trained_rows import (
 )
 from ml_provide.value_units import UNIT_NOTES, UNSCALED_WHY, UNSURE
 from ml_provide.verdict_names import REASON_HEADINGS, REASON_HEADS
+from ml_provide.written_texts import UNCOMPARED as TEXT_UNCOMPARED
+from ml_provide.written_texts import read_next, written_lines
 
 LOGGER = logging.getLogger(__name__)
 
@@ -1547,6 +1549,7 @@ def output_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
     実験の判定があれば, aligned_brief でその色を結論にする (followed_rule).
     時間の区間の結果は, 見つけた区間の数も結論に入れる (segments_lines).
     音声の結果は, 書き出した音声の数と秒の合計を結論に入れる (audio_lines).
+    言語モデルの結果は, 返事か続きを書いたことを結論にする (written_lines).
     書いた式で求めた値の結果は, 値の名前と, 学習した範囲の外の件があることを結
     論に, 式の文を箇条に入れる. 1 件も推論できなかった結果は, そのことを結論に
     する
@@ -1580,6 +1583,7 @@ def output_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
     decided, headline, note = (
         segments_lines(meta, rows, skipped_note) if form == "segments"
         else audio_lines(meta, rows, skipped_note) if form == "audio"
+        else written_lines(meta, rows, skipped_note) if form == "text"
         else None
     ) or (f"{rows} 件を推論しました。", f"{rows} 件を推論した", skipped_note)
     # 書いた式で求めた値は, 何を求めたかと, 式と前処理の文も入れる
@@ -1658,9 +1662,13 @@ def uncompared_point(meta: dict[str, Any]) -> str:
     Returns
     ----------
     point: str
-        書いた式で求めた値は FORMULA_UNCOMPARED, 他は OUTPUT_UNCOMPARED
+        書いた式で求めた値は FORMULA_UNCOMPARED, 言語モデルが書いた文は
+        TEXT_UNCOMPARED, 他は OUTPUT_UNCOMPARED
     """
-    point = FORMULA_UNCOMPARED if meta.get("formula") else OUTPUT_UNCOMPARED
+    point = (
+        FORMULA_UNCOMPARED if meta.get("formula")
+        else TEXT_UNCOMPARED if read_next(meta) else OUTPUT_UNCOMPARED
+    )
 
     return point
 
@@ -1678,10 +1686,13 @@ def output_next(meta: dict[str, Any]) -> str:
     Returns
     ----------
     text: str
-        出力の見方に合わせた文 (音声は聞き比べる. 数値の配列は, 正解と
-        比べた数があれば外れの大きい件から見る)
+        出力の見方に合わせた文 (音声は聞き比べる. 言語モデルは返事を読む. 数値
+        の配列は, 正解と比べた数があれば外れの大きい件から見る)
     """
     form = meta.get("output_form")
+    reading = read_next(meta)
+    if reading is not None:
+        return reading
     if form == "audio":
         return AUDIO_NEXT
     if form != "array":

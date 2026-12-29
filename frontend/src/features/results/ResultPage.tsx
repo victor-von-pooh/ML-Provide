@@ -47,6 +47,7 @@ import {
   tableTitle,
 } from '../../lib/outputs'
 import { FormulaValuesTable } from './FormulaValuesTable'
+import { WrittenTextsCard } from './WrittenTextsCard'
 import { SegmentsCard } from './SegmentsCard'
 import {
   emptySegmentText,
@@ -165,6 +166,7 @@ import {
 } from '../../lib/headings'
 import { buildSheet, openSheet, sheetAim } from '../../lib/sheet'
 import { trialFields } from '../../lib/trial'
+import { CUT_COLUMN } from '../../lib/writtenTexts'
 import { HeldConclusion, VerdictCaution } from './ExperimentVerdict'
 import { RemeasureCard } from './RemeasureCard'
 import { RowReasonCard } from './RowReasonCard'
@@ -495,6 +497,13 @@ function RowsTable({
   const classText = (name: string, value: unknown) =>
     (CLASS_COLUMNS.has(name) || (name === 'actual' && !!result.ahead)) && !inputs.has(name)
       ? classCellText(value, phrases)
+      : null
+  // 言語モデルの結果の, 長さの上限で途中で切れたかの列
+  const cutText = (name: string, value: unknown) =>
+    name === CUT_COLUMN && result.written?.way && !inputs.has(name) && typeof value === 'boolean'
+      ? value
+        ? 'はい'
+        : 'いいえ'
       : null
   // 意思決定のある結果の「予測」「判断」「行動」の違い (行ごとに食い違って見えるため)
   const actionNote =
@@ -840,7 +849,8 @@ function RowsTable({
                                     !inputs.has(name) &&
                                     actionText(row[name]) !== null
                                   ? actionText(row[name])
-                                  : (classText(name, row[name]) ??
+                                  : (cutText(name, row[name]) ??
+                                    classText(name, row[name]) ??
                                     formatValue(
                                       row[name],
                                       name === 'confidence' ||
@@ -1886,6 +1896,7 @@ export function ResultPage() {
         {!(weak && chain) && conclusionBlock}
         {looked && madeCard}
         {data.formula && !nothing && <FormulaValuesTable result={data} all={rowsHeading} />}
+        <WrittenTextsCard key={data.id} result={data} />
         {reasonsShown && brief && (
           <ReasonsCard
             heading={reasonsHeading(briefLevel(brief))}

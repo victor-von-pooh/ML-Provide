@@ -1501,6 +1501,8 @@ export interface Result {
   } | null
   /** 書いた式で値を求めた結果の, 値の名前と式 (他の結果は無い) */
   formula?: FormulaInfo | null
+  /** 文を書いた結果の, 渡した文と正解の文の列 (他の結果と, 前に保存した結果は無いか null) */
+  written?: WrittenInfo | null
   /** 入力の配列の値の型 (複素数の配列は complex64. 実数の配列, 他の結果, 分からない結果は null) */
   input_dtype?: string | null
   /**
@@ -1734,6 +1736,22 @@ export interface ArtifactPreview {
   gain?: number | null
 }
 
+/** 文を書いた結果を, 渡した文と並べて読むための列と, 言語モデルの書かせ方 */
+export interface WrittenInfo {
+  /** 渡した文か, 渡したファイルの列 (渡すものが無ければ null) */
+  given: string | null
+  /** given がファイルの列か (音声の書き起こしなど) */
+  file: boolean
+  /** 正解の文の列 (比べなければ null) */
+  truth: string | null
+  /** 言語モデルが書いたのは, 渡した文への返事か, 続きか (言語モデルでなければ null) */
+  way: 'reply' | 'continue' | null
+  /** 言語モデルに書かせる長さの上限のトークンの数 */
+  limit: number | null
+  /** 長さの上限で途中で切れた件の数 */
+  cut: number | null
+}
+
 /** 数値の配列の予測を, 元の単位の値と言えないときの注意 (text) と直し方 (next) */
 export interface UnitNote {
   text: string
@@ -1869,6 +1887,15 @@ export interface Rows {
   title_column?: string | null
   /** rows と同じ順の題 (題の列が無ければ null の並び) */
   titles?: (string | null)[]
+  /** rows と同じ順の, 言語モデルに渡した会話 (会話でない行は null. 言語モデルの結果でなければ null) */
+  talks?: (Turn[] | null)[] | null
+}
+
+/** 言語モデルに渡した会話の, 1 つの発言 */
+export interface Turn {
+  /** system, user, assistant のどれか */
+  role: string
+  content: string
 }
 
 /** 繰り返しの手順の登録簿の 1 つ (GET /api/info) */
