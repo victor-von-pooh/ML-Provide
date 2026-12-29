@@ -204,12 +204,16 @@ test.each([
   expect(within(card).getByText(text)).toBeInTheDocument()
 })
 
-test('先頭だけに書かせた結果から、全ての件に書かせる画面へ移れる', async () => {
+test.each([
+  ['先頭だけに書かせた', { first: 7, total: 40 }, { rows: 7, predicted: 7, skipped: 0 }],
+  ['途中で止めた', { stopped: 33 }, { rows: 40, predicted: 7, skipped: 33 }],
+])('%s結果から、全ての件に書かせる画面へ移れる', async (_, part, summary) => {
   show(
     {
       ...replies,
       options: { text_column: 'question' },
-      written: { ...replies.written!, first: 7, total: 40, seconds: 1.5 },
+      written: { ...replies.written!, ...part, seconds: 1.5 },
+      summary: summary as Result['summary'],
     },
     asked,
     talks,

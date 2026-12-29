@@ -96,6 +96,7 @@ from ml_provide.class_words import (
     worded,
 )
 from ml_provide.devices import on_best_device, writes_language
+from ml_provide.fair_lock import FairLock
 from ml_provide.formula_values import formula_values
 from ml_provide.licenses import bundle_licenses
 from ml_provide.member_ids import (
@@ -182,12 +183,14 @@ from ml_provide.verdict_names import (
     REASON_HEADS,
     VERDICT_NAMES,
 )
+from ml_provide.writings import NothingWritten, Writing, stop_writing
 from ml_provide.written_texts import given_talks, written_meta
 
 router = APIRouter()
 
-# 推論を 1 つずつにする鍵 (大きなモデルでメモリを使い切らないように)
-PREDICT_LOCK = threading.Lock()
+# 推論を 1 つずつにする鍵 (大きなモデルでメモリを使い切らないように. 裏で書かせて
+# いる間に, ほかの推論が先に進めるように, 待っている順に渡す)
+PREDICT_LOCK = FairLock()
 
 # 結果の書き換えを 1 つずつにする鍵
 RESULT_LOCK = threading.Lock()
@@ -1328,6 +1331,8 @@ def delete_bundle(request: Request, bundle_id: str) -> Response:
     entry = get_store(request).find(bundle_id)
     if not get_store(request).remove(bundle_id):
         raise HTTPException(404, f"推論パッケージ {bundle_id} が見つかりません。")
+    # (裏で書かせていれば, 書けた分を結果に残して止める)
+    stop_writing(get_store(request).home, bundle_id)
     # キャッシュした推論パッケージ (組み立てたモデル, 説明, 警告) の手放し
     forget(str((entry or {}).get("path")))
     response = Response(status_code=204)
@@ -1744,11 +1749,64 @@ def predict(
     ----------
     view: dict[str, Any]
         保存した結果のまとめ
+    """
+    view = run_predict(request, bundle_id, body)
+
+    return view
+
+
+def give_way(bundle: ml_inference.Bundle, device: str) -> None:
+    """
+    次の件を書く前に, 待っているほかの推論を先に通す関数
+
+    PREDICT_LOCK を持って呼ぶ. 同じ推論パッケージをほかの推論が使うと, モデルが
+    CPU に戻っているので, 計算するデバイスに移し直す
+
+    Parameters
+    ----------
+    bundle: ml_inference.Bundle
+        書いている言語モデルの推論パッケージ
+    device: str
+        計算しているデバイス
+
+    Returns
+    ----------
+    None
+    """
+    PREDICT_LOCK.release()
+    PREDICT_LOCK.acquire()
+    bundle.model().to(device)
+
+
+def run_predict(
+    request: Request, bundle_id: str, body: PredictRequest,
+    job: Optional[Writing] = None
+) -> dict[str, Any]:
+    """
+    ファイルか文を推論し, 結論を出して結果を保存する関数
+
+    Parameters
+    ----------
+    request: Request
+        リクエスト
+    bundle_id: str
+        推論パッケージの id
+    body: PredictRequest
+        predict の body
+    job: Optional[Writing] = None
+        言語モデルに裏で書かせるときの, 進みを書く所
+
+    Returns
+    ----------
+    view: dict[str, Any]
+        保存した結果のまとめ
 
     Raises
     ----------
     HTTPException
         入力が無い場合と, 推論できない場合は 400
+    NothingWritten
+        裏で書かせて, 1 件も書かないうちに止められた場合
     """
     # 推論パッケージと入力
     entry = find_bundle(request, bundle_id)
@@ -1846,6 +1904,9 @@ def predict(
     lag, _ = newest_basis([(bundle, [])])
     extend = bool(lag) and not body.forecast
 
+    # 言語モデルは, 1 件ごとに進みと秒を数える
+    writing = job or (Writing("") if writes_language(bundle) else None)
+
     # 推論と結論 (1 つずつ)
     with PREDICT_LOCK:
         try:
@@ -1860,11 +1921,20 @@ def predict(
                 bundle, lambda chosen: ml_inference.infer(
                     chosen, given, rules=spoken(chosen, rules),
                     options=options, device=place, forecast=body.forecast,
-                    decision=spoken(chosen, decision), extend=extend, **extra
+                    decision=spoken(chosen, decision), extend=extend,
+                    progress=None if writing is None else (
+                        lambda count, total: writing.told(
+                            count, total, None if job is None else (
+                                lambda: give_way(chosen, place)
+                            )
+                        )
+                    ), **extra
                 ), settled=body.split is not None
             ))
             bundle, result, unread = ran.found
             ranking = ranking_meta(bundle, result, ranked) if ranked else None
+        except NothingWritten:
+            raise
         except Exception as error:
             # 画面で読み方を決められる推論パッケージは, 読めないファイルの
             # 理由を読み方を決める欄と同じ文で出す (ほかの種類は, ML-Inference
@@ -1907,7 +1977,7 @@ def predict(
         )),
         unread=unread, split=split, how={
             "device": ran.device, "switched": ran.switched,
-            "seconds": ran.seconds, **asked,
+            "seconds": None if writing is None else writing.each(), **asked,
         },
     )
 

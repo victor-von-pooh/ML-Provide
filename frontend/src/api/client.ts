@@ -53,6 +53,7 @@ import type {
   TestSplit,
   TreatedRows,
   TrialResult,
+  Writing,
 } from './types'
 
 /** API がエラーを返したときの例外 */
@@ -197,6 +198,20 @@ export function createApi(base: string, problemBase?: string) {
     /** 言語モデルに渡すファイルの, 文として読む列, 件数, 先頭の文 */
     asked: (id: string, body: { source: string; column?: string }) =>
       request<AskedFile>(`${base}/bundles/${encodeURIComponent(id)}/asked`, json('POST', body)),
+    /** 言語モデルに, ファイルの全ての件を裏で書かせている処理の進み (無ければ null) */
+    writing: (id: string) =>
+      request<Writing | null>(`${base}/bundles/${encodeURIComponent(id)}/writing`),
+    startWriting: (id: string, body: { source: string; options?: { text_column: string } }) =>
+      request<Writing>(`${base}/bundles/${encodeURIComponent(id)}/writing`, json('POST', body)),
+    /** 書いている 1 件が終わったら止める (書いた分は結果に残る) */
+    stopWriting: (id: string) =>
+      request<Writing | null>(
+        `${base}/bundles/${encodeURIComponent(id)}/writing/stop`,
+        json('POST', {}),
+      ),
+    /** 終わった知らせを画面から消す (結果は消さない) */
+    closeWriting: (id: string) =>
+      request<void>(`${base}/bundles/${encodeURIComponent(id)}/writing`, { method: 'DELETE' }),
     predict: (
       id: string,
       body: {

@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 
-import type { AskedFile, Bundle, Result } from '../../api/types'
+import type { AskedFile, Bundle, Result, Writing } from '../../api/types'
 import { BundlePage } from './BundlePage'
 
 // 言語モデルの推論パッケージに, 画面で書いた文か, 文を並べたファイルを渡す
@@ -26,7 +26,11 @@ const made = {
 
 const predict = vi.hoisted(() => vi.fn())
 const asked = vi.hoisted(() => vi.fn())
-const shown = vi.hoisted(() => ({ bundle: null as unknown }))
+const writing = vi.hoisted(() => vi.fn())
+const startWriting = vi.hoisted(() => vi.fn())
+const stopWriting = vi.hoisted(() => vi.fn())
+const closeWriting = vi.hoisted(() => vi.fn())
+const shown = vi.hoisted(() => ({ bundle: null as unknown, writing: null as unknown }))
 
 vi.mock('../../api/client', async () =>
   (await import('../../test/mockClient')).mockClient({
@@ -43,9 +47,32 @@ vi.mock('../../api/client', async () =>
         }),
       predict,
       asked,
+      writing,
+      startWriting,
+      stopWriting,
+      closeWriting,
     },
   }),
 )
+
+/** 裏で書かせている処理の進み */
+function progress(part: Partial<Writing> = {}): Writing {
+  return {
+    running: true,
+    stopping: false,
+    count: 0,
+    total: null,
+    left: null,
+    source: '/data/asks.csv',
+    result: null,
+    error: null,
+    ...part,
+  }
+}
+
+beforeEach(() => {
+  shown.writing = null
+})
 
 /** 言語モデルの推論パッケージの画面を開く */
 function open({
@@ -100,6 +127,19 @@ function open({
     uses_problem: false,
   } as unknown as Bundle
   predict.mockReset().mockResolvedValue(made)
+  writing.mockReset().mockImplementation(() => Promise.resolve(shown.writing))
+  startWriting.mockReset().mockImplementation(() => {
+    shown.writing = progress()
+    return Promise.resolve(shown.writing)
+  })
+  stopWriting.mockReset().mockImplementation(() => {
+    shown.writing = progress({ count: 5, total: 38, left: 20, stopping: true })
+    return Promise.resolve(shown.writing)
+  })
+  closeWriting.mockReset().mockImplementation(() => {
+    shown.writing = null
+    return Promise.resolve()
+  })
   render(
     <QueryClientProvider
       client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
@@ -207,11 +247,74 @@ test('前に測った秒があれば、全ての件にかかる時間を見て�
   ).toBeInTheDocument()
   expect(asked).toHaveBeenLastCalledWith('b1', { source: '/data/asks.csv', column: '問い合わせ' })
   fireEvent.click(screen.getByRole('button', { name: '全ての 40 件に書かせる' }))
-  expect(await screen.findByText('結果の画面')).toBeInTheDocument()
-  expect(predict).toHaveBeenLastCalledWith('b1', {
+
+  // 裏で書かせ, 進みを見せる. 書かせている間は, もう一度は始められない
+  const card = await screen.findByRole('region', { name: '返事を書いている' })
+  expect(startWriting).toHaveBeenLastCalledWith('b1', {
     source: '/data/asks.csv',
     options: { text_column: '問い合わせ' },
   })
+  expect(within(card).getByRole('status')).toHaveTextContent('asks.csv とモデルを読み込んでいる。')
+  expect(screen.getByRole('button', { name: '全ての 40 件に書かせる' })).toBeDisabled()
+  shown.writing = progress({ count: 5, total: 38, left: 27.4 })
+  await waitFor(
+    () =>
+      expect(within(card).getByRole('status')).toHaveTextContent(
+        'asks.csv の返事を、38 件のうち 5 件書いた。残りは約 25 秒。',
+      ),
+    { timeout: 3000 },
+  )
+  expect(within(card).getByRole('progressbar')).toHaveAttribute('aria-valuenow', '5')
+
+  // 止めると, 書いている 1 件が終わってから結果へ移る
+  fireEvent.click(within(card).getByRole('button', { name: '途中で止める' }))
+  expect(
+    await within(card).findByText(
+      '書いている 1 件が終わったら止まる。それまでに書いた返事は、結果に残る。',
+    ),
+  ).toBeInTheDocument()
+  expect(within(card).getByRole('button', { name: '途中で止める' })).toBeDisabled()
+  shown.writing = progress({ running: false, count: 6, total: 38, left: 25, result: 'r1' })
+  expect(await screen.findByText('結果の画面', {}, { timeout: 3000 })).toBeInTheDocument()
+  expect(closeWriting).toHaveBeenCalledWith('b1')
+  expect(predict).not.toHaveBeenCalled()
+})
+
+test('全ての件を待つ間に別の文を書いていたら、画面を移さずに知らせる', async () => {
+  asked.mockResolvedValue(file({ seconds: 0.832 }))
+  open()
+  await give('/data/asks.csv')
+  fireEvent.click(await screen.findByRole('button', { name: '全ての 40 件に書かせる' }))
+  await screen.findByRole('region', { name: '返事を書いている' })
+  fireEvent.click(screen.getByLabelText('文を書く'))
+  fireEvent.change(screen.getByLabelText('渡す文'), { target: { value: 'When?' } })
+  expect(screen.getByRole('button', { name: '返事を書かせる' })).toBeEnabled()
+
+  shown.writing = progress({ running: false, count: 38, total: 38, left: 0, result: 'r1' })
+  const card = await screen.findByRole('region', { name: '返事を書き終えた' }, { timeout: 3000 })
+  expect(within(card).getByText('asks.csv の返事を 38 件書いた。')).toBeInTheDocument()
+  expect(screen.getByLabelText('渡す文')).toHaveValue('When?')
+  fireEvent.click(within(card).getByRole('button', { name: '返事を読む' }))
+  expect(await screen.findByText('結果の画面')).toBeInTheDocument()
+})
+
+test('離れている間に終わった処理は、戻ると結果か理由が分かり、閉じられる', async () => {
+  shown.writing = progress({ running: false, count: 6, total: 38, result: 'r1' })
+  open()
+  const card = await screen.findByRole('region', { name: '返事を書くのを途中で止めた' })
+  expect(
+    within(card).getByText('asks.csv の返事は、38 件のうち 6 件だけを書いた。'),
+  ).toBeInTheDocument()
+  fireEvent.click(within(card).getByRole('button', { name: '閉じる' }))
+  await waitFor(() => expect(card).not.toBeInTheDocument())
+})
+
+test('裏で書けなかった理由を出す', async () => {
+  shown.writing = progress({ running: false, error: 'asks.csv がありません。' })
+  open({ chat: false })
+  const card = await screen.findByRole('region', { name: '続きを書けなかった' })
+  expect(within(card).getByText('asks.csv がありません。')).toBeInTheDocument()
+  expect(within(card).queryByRole('button', { name: '続きを読む' })).toBeNull()
 })
 
 test('読めないファイルは、書かせる前に理由を出す', async () => {

@@ -102,8 +102,7 @@ def test_only_language_uses_gpu(language: bool, used: str) -> None:
     None
     """
     found = on_best_device(writer(language), lambda device: f"{device} の文")
-    assert found[:3] == (f"{used} の文", used, None)
-    assert found.seconds >= 0
+    assert found == (f"{used} の文", used, None)
 
 
 @pytest.mark.parametrize("error, reason", [
@@ -137,7 +136,7 @@ def test_falls_back_to_cpu(error: Exception, reason: str) -> None:
         assert bundle.cache["model"].places == ["cpu"]
         return "文"
 
-    assert on_best_device(bundle, run)[:3] == ("文", "cpu", reason)
+    assert on_best_device(bundle, run) == ("文", "cpu", reason)
 
 
 def test_other_errors_are_told() -> None:

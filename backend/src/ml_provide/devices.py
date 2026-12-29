@@ -6,7 +6,6 @@
 に, GPU があれば GPU で書かせる
 """
 import gc
-import time
 from collections.abc import Callable
 from typing import Any, NamedTuple, Optional
 
@@ -30,13 +29,12 @@ READY = "ready_device"
 class Ran(NamedTuple):
     """
     推論の結果 (found), 計算したデバイス (device), CPU に切り替えた理由
-    (switched. 切り替えなければ None), モデルの読み込みを除いた秒 (seconds)
+    (switched. 切り替えなければ None)
     """
 
     found: Any
     device: str
     switched: Optional[str]
-    seconds: float
 
 
 def writes_language(bundle: ml_inference.Bundle) -> bool:
@@ -154,12 +152,12 @@ def make_ready(bundle: ml_inference.Bundle, device: str) -> None:
     bundle.cache[READY] = device
 
 
-def timed(
+def run_on(
     bundle: ml_inference.Bundle, run: Callable[[str], Any], device: str,
     switched: Optional[str] = None
 ) -> Ran:
     """
-    1 つのデバイスで推論し, かかった秒を測る関数
+    言語モデルなら計算の準備を済ませてから, 1 つのデバイスで推論する関数
 
     Parameters
     ----------
@@ -179,9 +177,7 @@ def timed(
     """
     if writes_language(bundle):
         make_ready(bundle, device)
-    began = time.perf_counter()
-    found = run(device)
-    ran = Ran(found, device, switched, time.perf_counter() - began)
+    ran = Ran(run(device), device, switched)
 
     return ran
 
@@ -202,13 +198,13 @@ def on_best_device(
     Returns
     ----------
     ran: Ran
-        推論の結果, 計算したデバイス, CPU に切り替えた理由, かかった秒
+        推論の結果, 計算したデバイス, CPU に切り替えた理由
     """
     device = best_device() if writes_language(bundle) else CPU
     if device == CPU:
-        return timed(bundle, run, CPU)
+        return run_on(bundle, run, CPU)
     try:
-        return timed(bundle, run, device)
+        return run_on(bundle, run, device)
     except Exception as error:
         reason = switch_reason(error)
         if reason is None:
@@ -218,4 +214,4 @@ def on_best_device(
     # (例外が GPU の値を持つので, 抜けてから空ける)
     leave_gpu(bundle)
 
-    return timed(bundle, run, CPU, reason)
+    return run_on(bundle, run, CPU, reason)

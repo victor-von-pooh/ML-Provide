@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 
 import { useApi } from '../../api/client'
-import type { AskedFile, Bundle, LanguageInfo, Result } from '../../api/types'
+import type { AskedFile, Bundle, LanguageInfo, Result, Writing } from '../../api/types'
 import { Button, Card, ErrorBox } from '../../components/common'
 import { PathField } from '../../components/PathPicker'
 import {
@@ -20,6 +20,10 @@ import {
 import { useStage } from '../../lib/stage'
 import { useDebounced } from '../../lib/useDebounced'
 import { GivenText, WrittenTextsCard } from '../results/WrittenTextsCard'
+import { WritingCard } from './WritingCard'
+
+/** 裏で書かせている間の進みを読み直す間隔 (ミリ秒) */
+const POLL_MILLISECONDS = 1000
 
 /** 渡す文を書く欄. 1 つの欄が 1 件で, 改行も文に含める */
 function TextFields({ texts, onChange }: { texts: string[]; onChange: (texts: string[]) => void }) {
@@ -125,12 +129,12 @@ function AskedFileView({
 /**
  * 言語モデルに文を渡して, 返事か続きを書かせる欄. 書いた文の返事は, 次の文をすぐ試せるように, 同じ画面の
  * すぐ下で読む. ファイルは件数の分だけ時間がかかるので, 文として読む列と先頭の文を見せ, 先頭の数件を
- * 試すと全件の時間が分かるようにする
+ * 試すと全件の時間が分かるようにする. 全ての件は裏で書かせ, 進みを見て途中で止められるようにする
  */
 export function AskCard({
   bundle,
   language,
-  start,
+  start: arrived,
 }: {
   bundle: Bundle
   language: LanguageInfo
@@ -141,10 +145,10 @@ export function AskCard({
   const navigate = useNavigate()
   const client = useQueryClient()
   const { embedded, onProgressChange } = useStage()
-  const [mode, setMode] = useState<'texts' | 'file'>(start ? 'file' : 'texts')
+  const [mode, setMode] = useState<'texts' | 'file'>(arrived ? 'file' : 'texts')
   const [texts, setTexts] = useState([''])
-  const [source, setSource] = useState(start?.source ?? '')
-  const [column, setColumn] = useState<string | null>(start?.column ?? null)
+  const [source, setSource] = useState(arrived?.source ?? '')
+  const [column, setColumn] = useState<string | null>(arrived?.column ?? null)
   const [result, setResult] = useState<Result | null>(null)
   // 書いた返事が画面の下に隠れていれば, 見える所まで動かす
   const replies = useRef<HTMLDivElement>(null)
@@ -165,41 +169,83 @@ export function AskCard({
   })
   const asked = mode === 'file' && file === source.trim() ? look.data : undefined
 
+  // 結果の有無は推論の段階の次の 1 手を変えるので, ML-Studio に進みを読み直してもらう
+  const added = () => {
+    client.invalidateQueries({ queryKey: ['results'] })
+    onProgressChange()
+  }
+  const given = {
+    source: file,
+    ...(asked?.column ? { options: { text_column: asked.column } } : {}),
+  }
   const predict = useMutation({
     // 送ったときの欄の目印 (欄を変えたら前のエラーを出さないため)
     mutationFn: ({ first }: { first?: number; key: string }) =>
-      api.predict(
-        bundle.id,
-        mode === 'texts'
-          ? { texts }
-          : {
-              source: file,
-              ...(asked?.column ? { options: { text_column: asked.column } } : {}),
-              ...(first ? { first } : {}),
-            },
-      ),
+      api.predict(bundle.id, mode === 'texts' ? { texts } : { ...given, first }),
     onSuccess: (made) => {
-      client.invalidateQueries({ queryKey: ['results'] })
-      // 結果の有無は推論の段階の次の 1 手を変えるので, ML-Studio に進みを読み直してもらう
-      onProgressChange()
+      added()
       if (mode === 'texts') setResult(made)
       else navigate(`/results/${made.id}`)
     },
   })
   const key = JSON.stringify([mode, texts, file, column])
-  const waiting = predict.isPending
+
+  // ファイルの全ての件は裏で書かせる. この画面を離れている間に終わっていれば, 知らせを出す
+  const writingKey = ['writing', bundle.id]
+  const { data: writing = null } = useQuery({
+    queryKey: writingKey,
+    queryFn: () => api.writing(bundle.id),
+    refetchInterval: (query) => (query.state.data?.running ? POLL_MILLISECONDS : false),
+    staleTime: 0,
+  })
+  const change = (view: Writing | null) => client.setQueryData(writingKey, view)
+  const start = useMutation({
+    mutationFn: ({ body }: { body: typeof given; key: string }) =>
+      api.startWriting(bundle.id, body),
+    onSuccess: change,
+  })
+  const openResult = (id: string) => {
+    // 結果を開いたら, 知らせは消す
+    change(null)
+    void api.closeWriting(bundle.id).catch(() => undefined)
+    navigate(`/results/${id}`)
+  }
+  const running = writing?.running ?? false
+  const wasRunning = useRef(false)
+  useEffect(() => {
+    if (wasRunning.current && !running && writing?.result) {
+      added()
+      // 待っている間に別の文を書き始めていたら, 画面を移さずに知らせだけを出す
+      if (start.variables?.key === key) openResult(writing.result)
+    }
+    wasRunning.current = running
+  })
+
+  const waiting = predict.isPending || start.isPending
   const ready =
     missing === null &&
     !waiting &&
     (mode === 'texts' ? texts.some((text) => text.trim()) : asked !== undefined && askable(asked))
   const send = (first?: number) => {
-    if (ready) predict.mutate({ first, key })
+    if (!ready) return
+    if (mode === 'texts' || first) predict.mutate({ first, key })
+    else start.mutate({ body: given, key })
   }
+  const failed = [predict, start].find((one) => one.error && one.variables?.key === key)
   // 先頭だけを試せるのは, 件がそれより多いときだけ. 時間が分からないうちは, 試す方を次にすることにする
   const many = mode === 'file' && (asked?.count ?? 0) > FIRST
   const tryFirst = many && asked?.seconds == null
   return (
     <>
+      {writing && (
+        <WritingCard
+          bundle={bundle.id}
+          name={name}
+          view={writing}
+          onChange={change}
+          onOpen={openResult}
+        />
+      )}
       <Card title={`${name}を書かせる`}>
         <form
           className="flex flex-col gap-4"
@@ -254,7 +300,7 @@ export function AskCard({
               )}
             </>
           )}
-          {predict.error && predict.variables?.key === key && <ErrorBox error={predict.error} />}
+          {failed && <ErrorBox error={failed.error} />}
           <div className="flex flex-wrap justify-end gap-2">
             {many && (
               <Button
@@ -271,7 +317,7 @@ export function AskCard({
               type={tryFirst ? 'button' : 'submit'}
               variant={tryFirst ? 'secondary' : 'primary'}
               icon={tryFirst ? undefined : Play}
-              disabled={!ready}
+              disabled={!ready || (mode === 'file' && running)}
               onClick={tryFirst ? () => send() : undefined}
             >
               {many

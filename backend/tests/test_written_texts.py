@@ -79,15 +79,15 @@ def test_given_column(
     frame = pd.DataFrame({
         **{name: ["a", "b", "c"] for name in columns},
         "status": ["ok", "ok", "skipped"], "prediction": ["x", "y", None],
-        "cut": [True, False, None],
+        "cut": [True, False, None], "reason": ["", "", "文が空です。"],
     })
     written = written_meta(language_model(), {"frame": frame}, options, {
-        "device": "mps", "switched": None, "seconds": 3.0,
+        "device": "mps", "switched": None, "seconds": 1.5004,
     })
     assert written == {
         "given": given, "file": False, "truth": None, "way": "reply",
         "limit": 128, "cut": 1, "device": "mps", "switched": None,
-        "seconds": 1.5, "first": None, "total": None,
+        "seconds": 1.5, "first": None, "total": None, "stopped": None,
     }
 
 
@@ -132,9 +132,10 @@ def test_language_conclusion(
     frame = pd.DataFrame({
         "question": ["a", "b", ""], "cut": [cut > 0, cut > 1, None],
         "prediction": ["x", "y", None], "status": ["ok", "ok", "skipped"],
+        "reason": ["", "", "文が空です。"],
     })
     written = written_meta(language_model(chat), {"frame": frame}, None, {
-        "device": "cpu", "switched": None, "seconds": 3.0, "first": 3,
+        "device": "cpu", "switched": None, "seconds": 1.5, "first": 3,
         "total": total,
     })
     brief = output_brief({
@@ -228,5 +229,5 @@ def test_text_result(
     assert reply.json()["written"] == {
         "given": "text", "file": False, "truth": None, "way": None,
         "limit": None, "cut": None, "device": None, "switched": None,
-        "seconds": None, "first": None, "total": None,
+        "seconds": None, "first": None, "total": None, "stopped": None,
     }

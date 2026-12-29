@@ -11,6 +11,8 @@ import pandas as pd
 from ml_inference.language import asked_talk
 from ml_inference.truth import INPUT_MARK
 
+from ml_provide.writings import stopped_count
+
 # 文を読む推論パッケージの種類. ほかの種類 (音声や画像) に渡すのは文でなくファイル
 TEXT_KIND = "text"
 
@@ -79,8 +81,8 @@ def written_meta(
         読み込みの設定 (text_column で文の列を選んだとき)
     how: Optional[dict[str, Any]] = None
         言語モデルの動かし方. device (計算したデバイス), switched (CPU に切り替
-        えた理由), seconds (モデルの読み込みを除いた秒), first (先頭だけを渡した
-        件の数), total (ファイルにある件の数)
+        えた理由), seconds (1 件を書くのにかかった秒), first (先頭だけを渡した件の
+        数), total (ファイルにある件の数)
 
     Returns
     ----------
@@ -94,7 +96,8 @@ def written_meta(
         り替えた理由. 切り替えなければ None), seconds (言語モデルが 1 件を書く
         のにかかった秒. 書いた件が無いか, ほかは None), first と total (言語モデ
         ルにファイルの先頭だけを渡したときの, 渡した件の数と, ファイルにある件の
-        数. ほかは None)
+        数. ほかは None), stopped (言語モデルを途中で止めたので書かなかった件の
+        数. 止めていないか, ほかは None)
     """
     if bundle.form != "text":
         return None
@@ -139,16 +142,17 @@ def run_facts(how: dict[str, Any], frame: pd.DataFrame) -> dict[str, Any]:
     Returns
     ----------
     facts: dict[str, Any]
-        written_meta の device, switched, seconds, first, total
+        written_meta の device, switched, seconds, first, total, stopped
     """
     total, first = how.get("total"), how.get("first")
     partial = total is not None and first is not None and first < total
-    made = int((frame["status"] == "ok").sum()) if how else 0
+    seconds = how.get("seconds")
     facts = {
         "device": how.get("device"), "switched": how.get("switched"),
-        "seconds": round(how["seconds"] / made, 3) if made else None,
+        "seconds": None if seconds is None else round(seconds, 3),
         "first": first if partial else None,
         "total": total if partial else None,
+        "stopped": (stopped_count(frame) or None) if how else None,
     }
 
     return facts
@@ -209,6 +213,10 @@ def written_lines(
     if not isinstance(written, dict) or written.get("way") is None:
         return None
     reply = written["way"] == REPLY
+    # (途中で止めた結果を, 全ての件の結果と読み違えないように)
+    given = (meta.get("summary") or {}).get("rows")
+    if written.get("stopped") and isinstance(given, int):
+        rows = f"{given:,} 件のうち {rows}"
     did = f"{rows} 件に返事を書" if reply else f"{rows} 件の続きを書"
     cut = written.get("cut")
     first, total = written.get("first"), written.get("total")
