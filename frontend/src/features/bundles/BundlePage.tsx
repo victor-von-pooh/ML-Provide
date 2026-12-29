@@ -115,9 +115,11 @@ import {
   isArrayFile,
   takeOptions,
   takeText,
+  takenValues,
   takesHint,
   takesLabel,
 } from '../../lib/takes'
+import { filesHint, filesLabel, fileText, takenFiles } from '../../lib/takeFiles'
 import { problemIds } from '../../lib/problems'
 import { SEGMENTS_FORM, SEGMENTS_UNSUPPORTED } from '../../lib/segments'
 import { ARRAY_FORM, ARRAY_SOURCE_HINT, ARRAY_UNSUPPORTED } from '../../lib/arrays'
@@ -665,7 +667,9 @@ function DescriptionView({ description }: { description: Description }) {
   // 座標の式の推論パッケージはデータセットを持たず, 座標の表から計算する
   const points = description.formula?.points
   // 途中の値を測ったデータで受け取る式の推論パッケージも, データセットを持たない
-  const takes = description.kind === 'takes' ? description.formula?.takes : undefined
+  const takes = takenValues(description)
+  // 音声や画像のファイルで受け取る式は, 学習のデータの読み方で読む
+  const files = takenFiles(description)
   const unit = items ? '件' : '行'
   return (
     <dl className="text-sm">
@@ -703,7 +707,7 @@ function DescriptionView({ description }: { description: Description }) {
             .map((point) => `${point.name} (学習した範囲 ${pointRange(point)})`)
             .join('、') || '無し (どの座標でも同じ値になる)'}
         </Row>
-      ) : takes ? (
+      ) : takes.length > 0 ? (
         <Row label="渡すデータ">
           {takes.map((take) => `${take.name} (${takeText(take)})`).join('、')}
         </Row>
@@ -713,6 +717,9 @@ function DescriptionView({ description }: { description: Description }) {
           {description.task ? ` / ${taskName(description.task)}` : ''}
           {description.target && ` (目的変数の列 ${description.target})`}
         </Row>
+      )}
+      {files.length > 0 && (
+        <Row label="渡すデータ">{files.map((file) => fileText(file, description)).join('、')}</Row>
       )}
       {description.classes.length > 0 && (
         <Row label={`クラス (${description.classes.length.toLocaleString()})`}>
@@ -737,7 +744,7 @@ function DescriptionView({ description }: { description: Description }) {
         !price &&
         !demand &&
         !points &&
-        !takes && (
+        takes.length === 0 && (
           <>
             <Row label="読み込み">
               <span className="font-mono text-xs">
@@ -760,7 +767,7 @@ function DescriptionView({ description }: { description: Description }) {
         !uplift &&
         !price &&
         !demand &&
-        !takes &&
+        takes.length === 0 &&
         inputs.length > 0 && (
           <Row label="モデルの入力">
             <span className="font-mono text-xs">
@@ -943,7 +950,7 @@ function PredictCard({
   const points = (description.formula?.points ?? []).filter((point) => point.columns.length > 0)
   const [pointColumns, setPointColumns] = useState<Record<string, string>>({})
   // 測ったデータを受け取る式の推論パッケージは, 表で渡すときだけ, 名前ごとに使う列を選べる
-  const takes = (description.kind === 'takes' && description.formula?.takes) || []
+  const takes = takenValues(description)
   const listed = takes.filter((take) => take.columns.length > 0)
   const byTable = listed.length > 0 && listed.length === takes.length
   const [takeColumns, setTakeColumns] = useState<Record<string, string>>({})
@@ -1591,7 +1598,8 @@ function PredictCard({
                                 ? '値を知りたい座標の表 (1 行に 1 つの座標を書いたファイル)'
                                 : takes.length > 0
                                   ? takesLabel(takes, byTable)
-                                  : sourceLabel(description.items?.input_kind, description.kind)
+                                  : (filesLabel(description) ??
+                                    sourceLabel(description.items?.input_kind, description.kind))
                 }
                 value={source}
                 onChange={(value) => {
@@ -1619,13 +1627,15 @@ function PredictCard({
                                 ? '答えの列を、渡した表に足して返す。数でない行と空の行は理由を付けて飛ばす。'
                                 : takes.length > 0
                                   ? takesHint(takes)
-                                  : outputForm === ARRAY_FORM
-                                    ? ARRAY_SOURCE_HINT
-                                    : description.items
-                                      ? '学習のときと同じ 1 件の扱いをかける (撮影は同じ正規化も)。読めない件は理由を付けて飛ばす。'
-                                      : reads
-                                        ? '目的変数の列は有っても無くてもかまわない。ファイルを選ぶと、学習のときと同じ読み方で読めるかを下の欄で確認する。'
-                                        : '目的変数の列は有っても無くてもかまわない。学習のときと同じ読み方で読む。'
+                                  : takenFiles(description).length > 0
+                                    ? filesHint(description)
+                                    : outputForm === ARRAY_FORM
+                                      ? ARRAY_SOURCE_HINT
+                                      : description.items
+                                        ? '学習のときと同じ 1 件の扱いをかける (撮影は同じ正規化も)。読めない件は理由を付けて飛ばす。'
+                                        : reads
+                                          ? '目的変数の列は有っても無くてもかまわない。ファイルを選ぶと、学習のときと同じ読み方で読めるかを下の欄で確認する。'
+                                          : '目的変数の列は有っても無くてもかまわない。学習のときと同じ読み方で読む。'
                 }
               />
               {points.length > 0 && (

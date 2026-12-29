@@ -187,3 +187,29 @@ test('列が多すぎる値は、配列のファイルだけを案内する', as
   ).toBeInTheDocument()
   expect(screen.queryByText('表で渡すときの列')).toBeNull()
 })
+
+test('音声のファイルで渡す値は、元のデータでなく渡す音声の形を言う', async () => {
+  const found = description()
+  open({
+    ...found,
+    kind: 'audio',
+    item_steps: ['resample', 'fix_length'],
+    output: { form: 'audio', shape: [2, 4000] } as Description['output'],
+    formula: {
+      ...found.formula!,
+      takes: [{ name: '混ざった音', kind: 'audio', material: null, shape: [1, 4000], rate: 16000 }],
+    },
+  })
+  const form = '1 チャンネル、16,000 Hz、0.25 秒'
+  const box = await screen.findByLabelText(
+    `混ざった音 (音声のファイルか、音声を並べたフォルダ。${form})`,
+  )
+  expect(screen.getByText(`混ざった音 (音声のファイル。${form})`)).toBeInTheDocument()
+  expect(screen.getByText(/ここでは本当の音声を渡す。/)).toBeInTheDocument()
+  // 列の欄は, 表で渡す値だけ
+  expect(screen.queryByText('表で渡すときの列')).toBeNull()
+
+  fireEvent.change(box, { target: { value: '/data/mixed' } })
+  fireEvent.click(screen.getByRole('button', { name: '推論する' }))
+  await waitFor(() => expect(predict).toHaveBeenLastCalledWith('b1', { source: '/data/mixed' }))
+})
