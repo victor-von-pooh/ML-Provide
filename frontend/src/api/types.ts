@@ -291,6 +291,8 @@ export interface FormulaTake {
   /** 学習で見た 1 件の大きさ (二乗平均の平方根) の範囲 */
   size_low: number
   size_high: number
+  /** 文字の列 (材質など) の値を渡すときの, 番号の順の種類の名前 (ほかの値は無し) */
+  kinds?: string[]
 }
 
 /** 式の途中の値のうち, 学習の後に音声か画像のファイルを渡すものの 1 つ */

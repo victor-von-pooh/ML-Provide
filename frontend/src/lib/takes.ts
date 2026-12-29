@@ -21,8 +21,24 @@ export function takenValues(description: Description): FormulaTake[] {
   return takes.filter((take): take is FormulaTake => !('kind' in take))
 }
 
-/** 1 件の中身と, 学習で見た範囲. 1 件が 1 つの数なら値, ほかは 1 件の大きさの範囲 */
+/**
+ * 種類の名前と番号の, 渡し方. どれかの名前が数と読めると, 表に書いた数が名前か番号かを見分けられ
+ * ないので, 表には名前だけを書く (ML-Inference と同じ)
+ */
+function kindsText(kinds: string[]): string {
+  const last = kinds.length - 1
+  const numbers = `その順の番号 ${last > 0 ? `0〜${last}` : '0'}`
+  const names = `${columnsText(kinds)} のどれかの名前`
+  const numeric = kinds.some((kind) => Number.isFinite(Number(kind)))
+  return numeric ? `${names}。配列では、${numbers}` : `${names}か、${numbers}`
+}
+
+/**
+ * 1 件の中身と, 学習で見た範囲. 1 件が 1 つの数なら値, ほかは 1 件の大きさの範囲. 種類を渡す値は,
+ * 番号の範囲だけではどれが何か分からないので, 種類の名前を番号の順に言う
+ */
 export function takeText(take: FormulaTake): string {
+  if (take.kinds) return kindsText(take.kinds)
   const single = take.shape.every((size) => size === 1)
   const [low, high] = single ? [take.low, take.high] : [take.size_low, take.size_high]
   // 配列の形の大きさと読み違えないように, 何の大きさかも言う
@@ -47,7 +63,11 @@ export function takesHint(takes: FormulaTake[]): string {
     takes.length === 1
       ? `形を ${shape(takes[0]!)} にする`
       : `${takes.map((take) => `${take.name} を ${shape(take)}`).join('、')} の形にし、この名前で 1 つの .npz に入れる`
-  return `渡すのは ${given}。配列は先頭の軸に件を並べ、${shapes}。空か数でない値のある件は、理由を付けて飛ばす。学習で見た範囲の外の件は、計算して結論で伝える。`
+  // 種類の名前を書ける値があるときだけ, 学習に無い名前の扱いも言う
+  const skipped = takes.some((take) => take.kinds)
+    ? '空か数でない値のある件と、学習に無い種類の件は'
+    : '空か数でない値のある件は'
+  return `渡すのは ${given}。配列は先頭の軸に件を並べ、${shapes}。${skipped}、理由を付けて飛ばす。学習で見た範囲の外の件は、計算して結論で伝える。`
 }
 
 /** 列の名前の並び. 名前は番号の順なので, 多いときは間を省く */
