@@ -72,7 +72,7 @@ import {
   rankRowColumns,
   SEARCH_UNSUPPORTED,
 } from '../../lib/ranking'
-import { licenseView, READY_UNSUPPORTED } from '../../lib/ready'
+import { licenseViews, READY_UNSUPPORTED } from '../../lib/ready'
 import { anomalySummary, triageSummary } from '../../lib/anomaly'
 import { resultK, treatSummary, upliftSummary } from '../../lib/uplift'
 import { priceDecisionSummary, priceSummary } from '../../lib/price'
@@ -1776,7 +1776,7 @@ export function ResultPage() {
         premise: premise.tiles ?? [],
         triedPremise: tried ? premiseTiles(tried.decision, data.problem_terms) : null,
         // 既製の重みのライセンスとクレジット (結論を渡された人が, 使ってよいかを決められるように)
-        licenses: (data.licenses ?? []).map(licenseView),
+        licenses: licenseViews(data.licenses),
       }),
     )
     setSheetBlocked(!opened)
@@ -1809,6 +1809,27 @@ export function ResultPage() {
     >
       {weak && <ReasonsBody points={shownReasons} criteria={criteria} note={reasonsNote} />}
     </ConclusionCard>
+  )
+  // 作ったもの (画像, 音声, 塗り分け, 点群) は, 見るか聞くかして使えるかを決めるので, 結論のすぐ下に
+  // たたまずに出す. ベクトルは数の並びで, 見て決めるものではないので, 行の表と一緒にたたむ
+  const looked = data.artifacts?.form !== 'vector'
+  const madeCard = audio ? (
+    <AudioCard result={data} row={artifactRow} onRow={setArtifactRow} />
+  ) : (
+    data.artifacts &&
+    !arrays && (
+      <ArtifactCard
+        result={data}
+        row={artifactRow}
+        onRow={setArtifactRow}
+        names={maskNames(bundle.data?.description)}
+        note={
+          bundle.data?.description?.items?.restore === 'shift'
+            ? '点は元の座標 (正規化の平行移動を戻した、撮影の世界の座標)'
+            : null
+        }
+      />
+    )
   )
   // 結論が選んだ行の一覧は, 結論のカード (と差が小さい列の 1 行) のすぐ下に開かずに出す
   // (誰に何をするかが一番知りたいことのため).
@@ -1844,6 +1865,7 @@ export function ResultPage() {
         {/* 要約が無い結果は, 判定の注意を今の 1 行で */}
         {!brief && <VerdictCaution brief={brief} verdict={verdict} />}
         {!(weak && chain) && conclusionBlock}
+        {looked && madeCard}
         {reasonsShown && brief && (
           <ReasonsCard
             heading={reasonsHeading(briefLevel(brief))}
@@ -2029,20 +2051,7 @@ export function ResultPage() {
                   )}
                   <MoreItem id="more-rows" summary={`${rowsHeading} (${rowsCount})`}>
                     {multi && <p className="text-[15px] text-ink-2">{MULTI_NOTE}</p>}
-                    {audio && <AudioCard result={data} row={artifactRow} onRow={setArtifactRow} />}
-                    {data.artifacts && !audio && !arrays && (
-                      <ArtifactCard
-                        result={data}
-                        row={artifactRow}
-                        onRow={setArtifactRow}
-                        names={maskNames(bundle.data?.description)}
-                        note={
-                          bundle.data?.description?.items?.restore === 'shift'
-                            ? '点は元の座標 (正規化の平行移動を戻した、撮影の世界の座標)'
-                            : null
-                        }
-                      />
-                    )}
+                    {!looked && madeCard}
                     {reasonable && (
                       <RowReasonCard result={data} row={reasonRow} onRow={setReasonRow} />
                     )}

@@ -34,7 +34,7 @@ import { isColumnOutput } from '../../lib/outputs'
 import { classesText } from '../../lib/ready'
 import { STAGE_NAMES, useStage } from '../../lib/stage'
 import { ChainsCard } from '../chains/ChainsCard'
-import { AnswersView } from './AnswersView'
+import { AnswerCards, AnswersView } from './AnswersView'
 import { ComposedGuide } from './ComposedGuide'
 import { CreateBundleDialog } from './CreateBundleDialog'
 import { ExperimentsDialog } from './ExperimentsDialog'
@@ -91,12 +91,14 @@ export function BundlesPage() {
   })
   const progressState = progress.data?.state
   const blocked = project !== null && progressState === 'blocked' && progress.data?.back === 'train'
-  // 求めた値そのものが答えの問題では, 推論パッケージの画面の代わりに答えの表を出す
+  // 求めた値そのものが答えの問題では, 推論パッケージの画面の代わりに答えの表を出す. 求めた値から
+  // 新しい入力での値も計算する問題では, 推論パッケージの一覧の下に答えの表を並べる
   const answers = useQuery({
     queryKey: ['answers', project],
     queryFn: () => api.answers(project ?? ''),
     enabled: project !== null,
   })
+  const solved = project !== null && answers.data?.solved === true
   // 段に分けた問題で, 一部の段だけ学習した (none) か学習の結果が古い段がある (stale) ときは,
   // 前提が不足ではないが, 次にすることが無い (null). このときも学習の残る段を名指す
   const partsLeft =
@@ -132,6 +134,7 @@ export function BundlesPage() {
     composed &&
     bundles.data !== undefined &&
     !bundles.data.some((bundle) => belongsToProject(bundle, project))
+  const packed = bundles.data !== undefined && !missing
   // 実験の一覧のダイアログ (同じ API) とは形が違うので, 別の鍵で持つ
   const made = useQuery({
     queryKey: ['experiments', project, 'rows'],
@@ -208,6 +211,8 @@ export function BundlesPage() {
       // 段をつなぐ画面は開いたときの値で段の既定を決めるので, 前の値を残さない
       client.removeQueries({ queryKey: ['chain'] })
       onProgressChange()
+      // 答えの表も並ぶ画面では, 表を見られるように移らない (登録した推論パッケージは一覧に出る)
+      if (solved) return
       if (outcome.chained) {
         navigate(`/chains/${problem}`, { state: { autoRegistered: true } })
         return
@@ -237,8 +242,8 @@ export function BundlesPage() {
     step !== null &&
     step?.path == null
   const unregistered = progressState === 'none' && step !== null && step?.path == null
-  // 求めた値が答えの問題では, 推論パッケージを自動で登録しない
-  const packaged = !answers.isPending && !answers.data?.solved
+  // 答えの表だけを出す問題では, 推論パッケージを自動で登録しない
+  const packaged = !answers.isPending && (!answers.data?.solved || answers.data.bundled)
   useEffect(() => {
     if (project === null || !packaged) return
     if (fresh || (unregistered && firstTry(project))) tryRegister(project)
@@ -425,12 +430,19 @@ export function BundlesPage() {
       )}
     </div>
   )
-  if (project !== null && answers.data?.solved) {
-    return <AnswersView project={project} runs={answers.data.runs} />
+  if (solved && !answers.data?.bundled) {
+    return <AnswersView project={project} runs={answers.data?.runs ?? []} />
   }
   return (
     <>
-      <PageHeader title="推論" subtitle="学習したモデルで、新しいデータを推論する。" />
+      <PageHeader
+        title="推論"
+        subtitle={
+          solved
+            ? '推論パッケージで、新しい入力での値を計算する。学習で求めた値は、下の「答え」にある。'
+            : '学習したモデルで、新しいデータを推論する。'
+        }
+      />
       <div className="flex flex-wrap items-start gap-6">
         <div className="flex min-w-0 flex-[999_1_560px] flex-col gap-4">
           {composedNext !== null && !autoRegister.isPending && (
@@ -590,6 +602,15 @@ export function BundlesPage() {
           {(bundles.data !== undefined || bundles.error) &&
             !(project !== null && answers.isPending) &&
             actions}
+          {/* 推論パッケージが無ければ, 次にすることは上の案内が伝える. 学習の結果も無いときは, 同じ
+              ことを 2 回伝えないように, 案内だけにする */}
+          {solved && ((answers.data?.runs.length ?? 0) > 0 || packed) && (
+            <AnswerCards
+              project={project}
+              runs={answers.data?.runs ?? []}
+              primary={packed && dialog === null}
+            />
+          )}
         </div>
         <div className="flex-[1_1_260px]">
           <aside aria-label="この画面の補足" className="flex flex-col gap-5 text-sm">

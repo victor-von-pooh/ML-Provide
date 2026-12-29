@@ -802,10 +802,15 @@ def progress_of(request: Request, problem_id: str) -> dict[str, Any]:
         raise HTTPException(
             422, "問題の設定のバージョンを読めません。"
         ) from error
+    # 求めた値が答えの問題. 新しい入力での値も計算する問題では, 答えをそのまま
+    # 使えない理由が無ければ, 推論パッケージの進みを見る
     infer = needs["infer"]
     if infer.get("answers"):
-        progress = answer_progress(request, problem_id, infer["reason"])
-        return progress
+        progress = answer_progress(
+            request, problem_id, str(infer.get("reason", ""))
+        )
+        if not infer["needed"] or progress["state"] not in ("done", "blocked"):
+            return progress
     if infer["needed"] is False:
         progress = progress_state("skip", infer.get(
             "reason", "この問題では推論パッケージは必要ありません。"

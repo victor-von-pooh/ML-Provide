@@ -115,3 +115,17 @@ export function licenseView(entry: WeightLicense): LicenseView {
     warn: entry.status !== 'commercial' || entry.trained || userWritten(entry),
   }
 }
+
+/**
+ * 既製の重みのライセンスを, 出す文にする. 1 つの公開のモデルから 2 つの部分 (エンコーダーとデコーダー
+ * など) を使うと, 部分ごとに同じ文になるので, 同じものは 1 つにする
+ */
+export function licenseViews(entries: WeightLicense[] | undefined): LicenseView[] {
+  const views = new Map(
+    (entries ?? []).map((entry) => {
+      const view = licenseView(entry)
+      return [JSON.stringify(view), view]
+    }),
+  )
+  return [...views.values()]
+}

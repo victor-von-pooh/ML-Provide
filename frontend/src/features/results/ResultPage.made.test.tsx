@@ -1,0 +1,120 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { MemoryRouter, Route, Routes } from 'react-router'
+
+import type { ArtifactPreview, Result, Rows } from '../../api/types'
+import { ResultPage } from './ResultPage'
+
+/** 書いた式で画像を 3 枚作った結果 */
+const picture: Result = {
+  id: 'r1',
+  bundle: { name: '作った画像', path: '/bundles/made', target: null },
+  bundle_id: 'a1',
+  source: null,
+  created_at: '2026-01-01T00:00:00',
+  task: 'none',
+  rules: {},
+  summary: { rows: 3, predicted: 3, skipped: 0 },
+  sentences: ['3 件のうち 3 件を推論。'],
+  overall_count: 1,
+  columns: ['sample', 'seed', 'status', 'reason', 'artifact'],
+  input_columns: [],
+  kind: 'noise',
+  role: 'generate',
+  output_form: 'image',
+  column_output: false,
+  artifacts: { directory: 'artifacts', column: 'artifact', format: 'npy', form: 'image', count: 3 },
+  brief: {
+    decided: '3 件で「作った画像」を求めました。',
+    verdict: 'unknown',
+    level: 'unknown',
+    reason: '正解とは比べていません。',
+    next: '出力を見て、思った形になっているかを確認してください。',
+    points: ['正解とは比べていません。'],
+    headline: '3 件で「作った画像」を求めた',
+    headline_note: null,
+  },
+}
+
+const rows: Rows = {
+  total: 3,
+  offset: 0,
+  columns: ['index', ...(picture.columns ?? []), 'decision'],
+  rows: [0, 1, 2].map((index) => ({
+    index,
+    sample: index,
+    seed: 0,
+    status: 'ok',
+    reason: '',
+    artifact: `artifacts/00000${index}.npy`,
+    decision: '',
+  })),
+  sort: null,
+  title_column: null,
+  titles: [null, null, null],
+}
+
+/** 1 件の見本 (画像か, 数の並び) */
+function preview(index: number): ArtifactPreview {
+  const base = { row: index, file: `00000${index}.npy`, dtype: 'float32', values: [0.5], norm: 1 }
+  return shown.output_form === 'image'
+    ? { ...base, form: 'image', view: 'image', shape: [1, 1], size: 1, image: [[index]] }
+    : { ...base, form: 'vector', view: 'values', shape: [1], size: 1 }
+}
+
+let shown = picture
+
+vi.mock('../../api/client', async () =>
+  (await import('../../test/mockClient')).mockClient({
+    api: {
+      result: () => Promise.resolve(shown),
+      bundle: () => Promise.reject(new Error('無い')),
+      rows: () => Promise.resolve(rows),
+      artifact: (_id: string, index: number) => Promise.resolve(preview(index)),
+      artifactUrl: (id: string, index: number) => `/api/results/${id}/artifacts/${index}/file`,
+      downloadUrl: (id: string) => `/api/results/${id}/download`,
+    },
+  }),
+)
+
+/** 結果の画面を描く (たたむ欄は閉じたまま) */
+function show(result: Result) {
+  shown = result
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={['/results/r1']}>
+        <Routes>
+          <Route path="/results/:id" element={<ResultPage />} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+}
+
+afterEach(cleanup)
+
+describe('作ったものの結果の画面', () => {
+  it('作った画像を、欄を開かなくても結論のすぐ下に出し、番号でほかの件に替えられる', async () => {
+    show(picture)
+    const image = await screen.findByRole('img', { name: /^画像 \(0 行目/ })
+    const conclusion = screen.getByText('3 件で「作った画像」を求めた')
+    const write = screen.getByRole('button', { name: '1 枚に書き出す' })
+    expect(conclusion.compareDocumentPosition(image)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(image.compareDocumentPosition(write)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(screen.getByText(/0 から 2 の番号で件を選ぶ/)).toBeInTheDocument()
+
+    fireEvent.change(screen.getByLabelText('行 (#)'), { target: { value: '2' } })
+    expect(await screen.findByRole('img', { name: /^画像 \(2 行目/ })).toBeInTheDocument()
+  })
+
+  it('数の並びのベクトルは、今までどおり「詳しく見る」にたたむ', async () => {
+    show({
+      ...picture,
+      output_form: 'vector',
+      artifacts: { ...picture.artifacts!, form: 'vector' },
+    })
+    expect(await screen.findByText('3 件で「作った画像」を求めた')).toBeInTheDocument()
+    expect(screen.queryByLabelText('行 (#)')).not.toBeInTheDocument()
+  })
+})

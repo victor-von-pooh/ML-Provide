@@ -683,9 +683,11 @@ def single_problem(
     return problem
 
 
-def solved_problem(problem: Optional[dict[str, Any]]) -> Optional[bool]:
+def answer_kinds(
+    problem: Optional[dict[str, Any]]
+) -> Optional[tuple[bool, bool]]:
     """
-    問題が, 求めた値そのものが答えの問題かを返す関数
+    問題の答えが, 求めた値の表か, 推論パッケージで計算する値かを返す関数
 
     Parameters
     ----------
@@ -694,21 +696,21 @@ def solved_problem(problem: Optional[dict[str, Any]]) -> Optional[bool]:
 
     Returns
     ----------
-    solved: Optional[bool]
-        答えの表が答えなら True, 他の問題は False. 段に分けた問題と, 読めな
-        い問題は None (答えの表を出さない)
+    kinds: Optional[tuple[bool, bool]]
+        求めた値そのものが答えかと, 推論パッケージを使うか. 求めた値から, 新し
+        い入力での値も計算する問題は両方が True. 段に分けた問題と, 読めない問
+        題は None (答えの表を出さない)
     """
     if problem is None:
         return None
     try:
-        solved = bool(
-            ml_quest.stage_needs(problem)["infer"].get("answers")
-        )
+        needs = ml_quest.stage_needs(problem)["infer"]
     except ValueError as error:
         LOGGER.warning("段階の要否を決められません", exc_info=error)
         return None
+    kinds = bool(needs.get("answers")), bool(needs["needed"])
 
-    return solved
+    return kinds
 
 
 def written_uses(problem: Optional[dict[str, Any]]) -> Optional[bool]:
@@ -786,17 +788,18 @@ def list_answers(request: Request, problem: str) -> dict[str, Any]:
     Returns
     ----------
     answers: dict[str, Any]
-        solved (求めた値そのものが答えの問題か) と uses (式で組み立てる問題に,
-        学習の後に使う値を書いたか. 他の問題は None) と makes (その問題の学習の
-        コードが推論パッケージを作るか) と runs (新しい順. experiment,
-        modified, finished, changed, variant, unusable, tables. 表の行は先頭の
-        PREVIEW_ROWS 行. 段に分けた問題と読めない問題は空)
+        solved (求めた値そのものが答えの問題か) と bundled (推論パッケージを使う
+        問題か) と uses (式で組み立てる問題に, 学習の後に使う値を書いたか. 他の
+        問題は None) と makes (その問題の学習のコードが推論パッケージを作るか) と
+        runs (新しい順. experiment, modified, finished, changed, variant,
+        unusable, tables. 表の行は先頭の PREVIEW_ROWS 行. 段に分けた問題と
+        読めない問題は空)
     """
     problems_dir = request.app.state.problems_dir
     single = single_problem(problems_dir, problem)
-    solved = solved_problem(single)
+    kinds = answer_kinds(single)
     runs = []
-    for run in [] if solved is None else answer_runs(problems_dir, problem):
+    for run in [] if kinds is None else answer_runs(problems_dir, problem):
         tables = [{
             "key": table["key"], "title": table["title"],
             "columns": table["columns"], "total": table["total"],
@@ -805,8 +808,9 @@ def list_answers(request: Request, problem: str) -> dict[str, Any]:
         runs.append({**{key: value for key, value in run.items()
                         if key != "place"}, "tables": tables})
     uses = written_uses(single)
+    solved, bundled = kinds or (False, False)
     answers = {
-        "solved": bool(solved), "uses": uses,
+        "solved": solved, "bundled": bundled, "uses": uses,
         "makes": uses is not None and makes_bundles(problems_dir, problem),
         "runs": runs
     }
