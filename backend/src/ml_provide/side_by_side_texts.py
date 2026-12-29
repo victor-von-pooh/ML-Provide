@@ -22,6 +22,7 @@ from ml_inference.predict import read_inputs
 
 from ml_provide.api import PREDICT_LOCK
 from ml_provide.cache import bundle_stamp, file_stamp
+from ml_provide.devices import on_best_device
 from ml_provide.side_by_side import (
     CHANGED,
     MISSING,
@@ -345,7 +346,10 @@ def one_text(model: Opened, text: str, seed: int) -> Optional[str]:
         })
     frame = pd.DataFrame({bundle.dataset.info["text_column"]: [text]})
     with PREDICT_LOCK:
-        row = ml_inference.predict(bundle, frame).iloc[0]
+        table, _, _ = on_best_device(bundle, lambda device: (
+            ml_inference.predict(bundle, frame, device=device)
+        ))
+    row = table.iloc[0]
     made = str(row["prediction"]) if row["status"] == "ok" else None
 
     return made

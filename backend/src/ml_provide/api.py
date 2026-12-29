@@ -90,6 +90,7 @@ from ml_provide.class_words import (
     spoken,
     worded,
 )
+from ml_provide.devices import CPU, on_best_device, writes_language
 from ml_provide.formula_values import formula_values
 from ml_provide.licenses import bundle_licenses
 from ml_provide.member_ids import (
@@ -1350,7 +1351,10 @@ def text_frame(bundle: ml_inference.Bundle, texts: list[str]) -> pd.DataFrame:
     column = bundle.dataset.info.get("text_column")
     if bundle.kind != "text" or not column:
         raise HTTPException(400, "文を書いて推論できるのは文の推論パッケージだけです。")
-    kept = [text.strip() for text in texts if text.strip()]
+    # 言語モデルは, 前後の空白も読むので, 除くと違う返事になる
+    written = writes_language(bundle)
+    kept = [text if written else text.strip()
+            for text in texts if text.strip()]
     if not kept:
         raise HTTPException(400, "文がありません。")
     if len(kept) > MAX_TEXTS:
@@ -1824,12 +1828,16 @@ def predict(
             }
             if bundle.from_search and decision:
                 extra = {"k": decision["k"]}
-            bundle, result, unread = answered(
-                bundle, lambda chosen: ml_inference.infer(
-                    chosen, source, rules=spoken(chosen, rules),
-                    options=body.options, forecast=body.forecast,
-                    decision=spoken(chosen, decision), extend=extend, **extra
-                ), settled=body.split is not None
+            (bundle, result, unread), device, switched = on_best_device(
+                bundle, lambda place: answered(
+                    bundle, lambda chosen: ml_inference.infer(
+                        chosen, source, rules=spoken(chosen, rules),
+                        options=body.options, device=place,
+                        forecast=body.forecast,
+                        decision=spoken(chosen, decision), extend=extend,
+                        **extra
+                    ), settled=body.split is not None
+                )
             )
             ranking = ranking_meta(bundle, result, ranked) if ranked else None
         except Exception as error:
@@ -1872,7 +1880,7 @@ def predict(
             entry, undecided_guard(entry, result),
             request.app.state.problems_dir,
         )),
-        unread=unread, split=split,
+        unread=unread, split=split, device=device, switched=switched,
     )
 
     return view
@@ -2130,7 +2138,8 @@ def save_result(
     forecast: bool, options: Optional[dict[str, Any]],
     ranked: dict[str, Any], ranking: Optional[dict[str, Any]], ids: Any,
     warned: list[Any], extra: Optional[dict[str, Any]] = None,
-    unread: Optional[Unread] = None, split: Optional[dict[str, Any]] = None
+    unread: Optional[Unread] = None, split: Optional[dict[str, Any]] = None,
+    device: str = CPU, switched: Optional[str] = None
 ) -> dict[str, Any]:
     """
     推論の結果に推論パッケージの値を添え, 結論を出し直して保存する関数
@@ -2168,6 +2177,10 @@ def save_result(
     split: Optional[dict[str, Any]] = None
         テスト用の分割の結果の, 今のやり方の値を読む決まりと, データセットが
         学習のときのままか (split_columns)
+    device: str = CPU
+        計算したデバイス
+    switched: Optional[str] = None
+        GPU で計算できずに CPU に切り替えた理由
 
     Returns
     ----------
@@ -2305,7 +2318,7 @@ def save_result(
         demand=demand_meta(bundle, result["frame"]),
         search=search_meta(bundle, result),
         segments=segments_meta(bundle),
-        written=written_meta(bundle, result, options),
+        written=written_meta(bundle, result, options, device, switched),
         top_classes=top_classes(bundle, result["frame"]),
         input_columns=input_columns_of(
             bundle, result["frame"], result.get("unused_columns"), ids
