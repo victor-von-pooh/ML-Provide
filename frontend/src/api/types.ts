@@ -1268,6 +1268,16 @@ export interface GivenTable {
   rows: string[][]
 }
 
+/** 組にした 2 つ以上のファイルで学習しても, 片方だけを渡せばよい推論パッケージの, 渡す側 */
+export interface GivenSide {
+  /** フォルダかファイルか列の名前 (表の file_name の列の側は null) */
+  name: string | null
+  /** ファイルの種類 (image など) */
+  kind: string
+  /** 学習に使ったが, 推論では渡さなくてよい側 */
+  unneeded: { name: string; kind: string }[]
+}
+
 /** 登録した推論パッケージ */
 export interface Bundle {
   id: string
@@ -1302,6 +1312,8 @@ export interface Bundle {
   formula_values?: FormulaValue[]
   /** 表だけを渡せばよいときの, 渡す表 (1 つの画面だけ. 他は null) */
   given_table?: GivenTable | null
+  /** 組で学習しても片方だけを渡せばよいときの, 渡す側 (1 つの画面だけ. 他は null) */
+  given_side?: GivenSide | null
   /** つないだ問題が保存場所の <識別子>/problem.yaml なら識別子 (一覧だけ. ML-Studio で選んだ問題で絞る) */
   problem_id?: string | null
   /** 出どころ (登録の場所かコピー元) を出力先に持つプロジェクトを記録した問題の識別子 (一覧だけ) */

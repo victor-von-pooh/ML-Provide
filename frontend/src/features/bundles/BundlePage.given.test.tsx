@@ -2,10 +2,10 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 
-import type { Bundle, Description, GivenTable, ProblemState } from '../../api/types'
+import type { Bundle, Description, GivenSide, GivenTable, ProblemState } from '../../api/types'
 import { BundlePage } from './BundlePage'
 
-// 画像で学習しても表の列だけから計算する式の画面で, 渡すのが表だけであることと, 渡す表の例を出す
+// 学習に使ったファイルの一部だけを渡せばよい式の画面で, 何を渡し, 何が要らないかを出す
 
 const description = {
   path: '/project/outputs/draw/2026-12-29/10-00-00/inference/1',
@@ -49,7 +49,7 @@ const table: GivenTable = {
 
 let bundle: Bundle
 
-function renderPage(given: GivenTable | null) {
+function renderPage(given: GivenTable | null, side: GivenSide | null = null) {
   bundle = {
     id: 'b1',
     name: '作った絵',
@@ -63,6 +63,7 @@ function renderPage(given: GivenTable | null) {
     value_unit: null,
     unit_note: null,
     given_table: given,
+    given_side: side,
   }
   render(
     <QueryClientProvider client={new QueryClient()}>
@@ -120,5 +121,16 @@ test('表だけを渡す式でなければ、今までの文のままにする',
   renderPage(null)
   expect(await screen.findByText(/目的変数の列は有っても無くてもかまわない。/)).toBeInTheDocument()
   expect(screen.queryByText(/要らない。/)).toBeNull()
+  expect(screen.queryByText('渡す表の例')).toBeNull()
+})
+
+test('組で学習して片方だけを使う式では、渡す側と要らない側を出す', async () => {
+  renderPage(null, { name: '後', kind: 'image', unneeded: [{ name: '前', kind: 'image' }] })
+  expect(
+    await screen.findByLabelText('推論するデータ (「後」の画像のファイルか、画像を並べたフォルダ)'),
+  ).toBeInTheDocument()
+  expect(
+    screen.getByText(/^「後」の画像だけを使う。組にして学習した「前」の画像は要らない。/),
+  ).toBeInTheDocument()
   expect(screen.queryByText('渡す表の例')).toBeNull()
 })
