@@ -105,6 +105,7 @@ from ml_provide.fair_lock import FairLock
 from ml_provide.formula_values import formula_values
 from ml_provide.given_sides import given_side, used_partner
 from ml_provide.given_tables import given_table
+from ml_provide.letter_codes import encoding_of
 from ml_provide.licenses import bundle_licenses
 from ml_provide.member_ids import (
     restore_current,
@@ -1550,7 +1551,7 @@ def rank_table(
             frame = pd.read_parquet(path)
         else:
             frame = pd.read_csv(
-                path, sep=RANK_TABLES[suffix], encoding="utf-8-sig",
+                path, sep=RANK_TABLES[suffix], encoding=encoding_of(path),
                 dtype=str, keep_default_na=False, na_values=[""]
             )
     except Exception as error:

@@ -15,6 +15,7 @@ from fastapi.responses import Response
 from pydantic import BaseModel
 
 from ml_provide.api import MAX_ROWS, get_store, user_error
+from ml_provide.letter_codes import encoding_of
 from ml_provide.policies import (
     ACT_LOCK,
     MAX_OBSERVATION,
@@ -359,7 +360,7 @@ def read_observations(
             raise ValueError(
                 f"{path.name} が大きすぎます ({MAX_CSV_BYTES:,} バイトまで)。"
             )
-        rows, _ = csv_rows(path.read_text(encoding="utf-8-sig"))
+        rows, _ = csv_rows(path.read_text(encoding=encoding_of(path)))
         if sum(len(row) for row in rows) > MAX_BATCH_VALUES:
             raise ValueError(
                 f"観測の値は全てで {MAX_BATCH_VALUES:,} 個までにしてください。"

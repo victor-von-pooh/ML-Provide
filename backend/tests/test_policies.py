@@ -555,6 +555,48 @@ def test_batch_csv(client: TestClient, tmp_path: Path) -> None:
     ).status_code == 404
 
 
+def test_batch_windows_csv(client: TestClient, tmp_path: Path) -> None:
+    """
+    Windows の Excel で保存した観測の CSV (cp932 と, 先頭に印の付いた UTF-8) を渡し
+    ても, UTF-8 の CSV と同じ行動になることを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        pytest が用意する一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    view = register(client, copy_policy("cartpole", tmp_path))
+    text = "位置,速さ,角度,角速度\r\n0.01,0.02,0.03,0.04\r\n0,0.1,0,-0.1\r\n"
+    source = tmp_path / "observations.csv"
+    found = []
+    for code in ("utf-8", "utf-8-sig", "cp932"):
+        source.write_bytes(text.encode(code))
+        response = client.post(
+            f"/api/policies/{view['id']}/batch", json={"source": str(source)}
+        )
+        assert response.status_code == 201, response.text
+        rows = client.get(
+            f"/api/policy-results/{response.json()['id']}/rows"
+        ).json()
+        assert rows["total"] == 2
+        found.append(rows["rows"])
+    assert found[1] == found[0] and found[2] == found[0]
+
+    # 壊れた字のある CSV は, 直し方を日本語で伝える
+    source.write_bytes(text.encode() + b"0,\xff,0,0\r\n")
+    response = client.post(
+        f"/api/policies/{view['id']}/batch", json={"source": str(source)}
+    )
+    assert response.status_code == 400
+    assert "Shift_JIS" in response.text and "codec" not in response.text
+
+
 def test_batch_npy(client: TestClient, tmp_path: Path) -> None:
     """
     .npy の並びの観測で, 連続の行動を範囲に収めた結果を数えることを
