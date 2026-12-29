@@ -77,7 +77,7 @@ export interface Description {
   steps: string[]
   item_steps: string[]
   /** 推論するデータに要る材料 (材料が 1 つの推論パッケージには無い) */
-  materials?: { name: string; kind: string; column?: string }[]
+  materials?: { name: string; kind: string; column?: string; columns?: string[] }[]
   model: {
     name: string | null
     inputs: Record<string, InputPlan>
