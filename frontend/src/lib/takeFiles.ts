@@ -63,19 +63,26 @@ export function filesLabel(description: Description): string | null {
   return `${file.name} (${word}のファイルか、${word}を並べたフォルダ。${formText(file)})`
 }
 
-/** 渡したファイルを読むときに, どうそろえるか. 変えた値で計算することを, 渡す前に言う */
+/**
+ * 渡したファイルを読むときに, どうそろえるか. 変えた値で計算することと, そろえずに飛ばすことを, 渡す前に
+ * 言う. そろえるのは, 学習のデータにかけた手順にあるものだけ
+ */
 function fitText(file: FormulaFile, description: Description): string {
   const audio = file.kind === 'audio'
   // 材料が 2 つ以上のデータは, 足した材料の手順が説明に無い
   const known = placeOf(file, description) === null
-  const fixed = known && description.item_steps.includes(audio ? 'fix_length' : 'resize')
-  const fits = [
-    ...(audio && file.rate ? [`周波数は ${file.rate.toLocaleString()} Hz`] : []),
-    ...(fixed ? [audio ? `長さは ${lengthText(file)}` : `大きさは${sizeText(file)}`] : []),
-  ]
-  const fitted = fits.join('、')
+  const parts = audio
+    ? [
+        ...(file.rate
+          ? [{ name: '周波数', step: 'resample', to: ` ${file.rate.toLocaleString()} Hz` }]
+          : []),
+        { name: '長さ', step: 'fix_length', to: ` ${lengthText(file)}` },
+      ]
+    : [{ name: '大きさ', step: 'resize', to: sizeText(file) }]
+  const fits = parts.filter(({ step }) => known && description.item_steps.includes(step))
+  const fitted = fits.map(({ name, to }) => `${name}は${to}`).join('、')
+  const left = parts.filter((part) => !fits.includes(part)).map(({ name }) => name)
   const channels = file.shape[0] ?? 0
-  const size = audio ? '長さ' : '大きさ'
   return [
     fitted && `${fitted}${/\w$/.test(fitted) ? ' ' : ''}にそろえて読む。`,
     channels > 1
@@ -83,7 +90,9 @@ function fitText(file: FormulaFile, description: Description): string {
       : audio
         ? 'チャンネルが 2 つ以上の音声は、平均して 1 チャンネルにする。'
         : '色のある画像は、色の平均をとって白黒にする。',
-    fixed ? '' : `${size}${known ? 'の違う' : 'を合わせられない'}件は、理由を付けて飛ばす。`,
+    left.length > 0
+      ? `${left.join('か')}${known ? 'の違う' : 'を合わせられない'}件は、理由を付けて飛ばす。`
+      : '',
   ].join('')
 }
 
