@@ -122,6 +122,7 @@ import {
 import type { AskedState } from '../../lib/askedTexts'
 import { besideHint, besideLabel } from '../../lib/beside'
 import { givenHint, givenLabel } from '../../lib/given-table'
+import { graphHint, graphLabel, graphTables } from '../../lib/graph-tables'
 import { filesHint, filesLabel, fileText, takenFiles } from '../../lib/takeFiles'
 import { problemIds } from '../../lib/problems'
 import { SEGMENTS_FORM, SEGMENTS_UNSUPPORTED } from '../../lib/segments'
@@ -140,6 +141,7 @@ import { SideBySideCard } from '../sideBySide/SideBySideCard'
 import { AskCard } from './AskCard'
 import { FormulaValuesCard } from './FormulaValuesCard'
 import { GivenExample } from './GivenExample'
+import { GraphTables } from './GraphTables'
 import { OutputNotices, OutputView } from './OutputView'
 import { PointsFields } from './PointsFields'
 import { TakesFields } from './TakesFields'
@@ -675,6 +677,8 @@ function DescriptionView({ description }: { description: Description }) {
   const takes = takenValues(description)
   // 音声や画像のファイルで受け取る式は, 学習のデータの読み方で読む
   const files = takenFiles(description)
+  // 頂点の表と辺の表などから計算する式の, 渡す表
+  const tables = graphTables(description)
   const unit = items ? '件' : '行'
   return (
     <dl className="text-sm">
@@ -715,6 +719,15 @@ function DescriptionView({ description }: { description: Description }) {
       ) : takes.length > 0 ? (
         <Row label="渡すデータ">
           {takes.map((take) => `${take.name} (${takeText(take)})`).join('、')}
+        </Row>
+      ) : tables.length > 0 ? (
+        <Row label="渡すデータ">
+          {tables
+            .map(
+              ({ label, values }) =>
+                `${label}の表${values.length > 0 ? ` (値の列 ${values.join('、')})` : ''}`,
+            )
+            .join('、')}
         </Row>
       ) : (
         <Row label="データとタスク">
@@ -765,7 +778,7 @@ function DescriptionView({ description }: { description: Description }) {
             </Row>
           </>
         )}
-      {/* 測ったデータを渡す式の入力は, 渡すデータの行と同じ */}
+      {/* 測ったデータか頂点と辺の表を渡す式の入力は, 渡すデータの行と同じ */}
       {!rank &&
         !group &&
         !anomaly &&
@@ -773,6 +786,7 @@ function DescriptionView({ description }: { description: Description }) {
         !price &&
         !demand &&
         takes.length === 0 &&
+        tables.length === 0 &&
         inputs.length > 0 && (
           <Row label="モデルの入力">
             <span className="font-mono text-xs">
@@ -957,8 +971,9 @@ function PredictCard({
   // 測ったデータを受け取る式の推論パッケージは, 表で渡すときだけ, 名前ごとに使う列を選べる
   const takes = takenValues(description)
   // 画像などと表の列の両方を使う式は表を置いたフォルダを, 画像などで学習して表の列だけを使う式は表のファ
-  // イルだけを渡す
-  const tableHint = besideHint(description) ?? givenHint(bundle.given_table)
+  // イルだけを, グラフの頂点の表と辺の表から計算する式は表を入れたフォルダを渡す
+  const tables = graphTables(description)
+  const tableHint = besideHint(description) ?? givenHint(bundle.given_table) ?? graphHint(tables)
   const listed = takes.filter((take) => take.columns.length > 0)
   const byTable = listed.length > 0 && listed.length === takes.length
   const [takeColumns, setTakeColumns] = useState<Record<string, string>>({})
@@ -1609,6 +1624,7 @@ function PredictCard({
                                   : (filesLabel(description) ??
                                     besideLabel(description) ??
                                     givenLabel(bundle.given_table) ??
+                                    graphLabel(tables) ??
                                     sourceLabel(description.items?.input_kind, description.kind))
                 }
                 value={source}
@@ -1651,6 +1667,7 @@ function PredictCard({
                 }
               />
               <GivenExample table={bundle.given_table} />
+              <GraphTables tables={tables} />
               {points.length > 0 && (
                 <div className="mt-3">
                   <PointsFields points={points} chosen={pointColumns} onChange={setPointColumns} />
