@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 
 import type { ArtifactPreview, Result, ResultArrays, Rows } from '../../api/types'
@@ -134,13 +134,20 @@ function arrays(index: number, side: 'input' | 'output', channel: number): Resul
     name: `noisy/0${index}.wav`,
     panels: input ? { input: view } : { prediction: view },
     note: outlined,
+    ...(input ? now.given : {}),
   }
 }
 
-/** 今のテストで返す結果と, 音声の見本に足す項目 */
-const now: { result: Result; extra: Partial<ArtifactPreview>; asked: number[] } = {
+/** 今のテストで返す結果と, 音声の見本と入力の図に足す項目 */
+const now: {
+  result: Result
+  extra: Partial<ArtifactPreview>
+  given: Partial<ResultArrays>
+  asked: number[]
+} = {
   result,
   extra: {},
+  given: {},
   asked: [],
 }
 
@@ -186,7 +193,7 @@ function renderPage() {
 }
 
 beforeEach(() => {
-  Object.assign(now, { result, extra: {}, asked: [] })
+  Object.assign(now, { result, extra: {}, given: {}, asked: [] })
 })
 
 describe('音声の結果の画面', () => {
@@ -248,6 +255,32 @@ describe('音声の結果の画面', () => {
     fireEvent.change(screen.getByLabelText('行 (#)'), { target: { value: '1' } })
     expect(await screen.findByText('入力の音声 (noisy/01.wav)')).toBeInTheDocument()
     expect(screen.queryByText(AUDIO_UNPLAYABLE)).not.toBeInTheDocument()
+  })
+
+  it('組の片方だけを使う式の結果では、使った側の音声を聞け、その名前と場所が出る', async () => {
+    const place = '人の声/00.wav'
+    now.extra = { input: place }
+    now.given = { given: { name: '人の声', place } }
+    renderPage()
+    const input = await screen.findByLabelText('入力「人の声」')
+    expect(input).toHaveAttribute('src', '/api/results/r1/inputs/0/file')
+    expect(screen.getByText(`入力「人の声」 (${place})`)).toBeInTheDocument()
+    expect(screen.queryByLabelText('入力の音声')).not.toBeInTheDocument()
+    cleanup()
+
+    // 使った側が画像などで聞けないときは, 理由を探させず, 図だけを出す
+    const grid = { ...wave([0, 1]), view: 'grid' as const, shape: [1, 1, 2], values: [[0, 1]] }
+    now.extra = { input: null, input_note: null }
+    now.given = {
+      given: { name: '地図', place: '地図/00.npy' },
+      panels: { input: grid },
+      note: null,
+    }
+    renderPage()
+    const map = await screen.findByRole('figure', { name: /^入力「地図」/ })
+    expect(map).toHaveTextContent('地図/00.npy')
+    const labelled = screen.getAllByLabelText(/^入力/).map((element) => element.tagName)
+    expect(labelled).not.toContain('AUDIO')
   })
 
   it('入力と出力の波形を、同じ範囲で並べる', async () => {

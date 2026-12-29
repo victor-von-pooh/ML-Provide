@@ -139,7 +139,9 @@ export function ArrayCard({
   }
   // 元の単位の値でない予測は, 正解と同じ色の範囲にしない (単位が違い, 片方が 1 色に潰れるため)
   const group = unscaled ? undefined : 'output'
-  add('input', '入力')
+  // 件の名前のファイルを計算に使わない式では, 図にした側の名前と場所を添える
+  const side = given.data?.given
+  add('input', side ? `入力「${side.name}」` : '入力', { note: side?.place ?? undefined })
   add('target', '正解', { group })
   add('prediction', unscaled ? '予測 (元の単位でない値)' : '予測', { group })
   if (parts === 1) add('diff', '差 (予測 − 正解)', { tone: 'diff' })

@@ -38,6 +38,7 @@ from ml_provide.aheads import (
     with_lag,
 )
 from ml_provide.array_items import (
+    cell_text,
     input_view,
     item_name,
     output_view,
@@ -99,7 +100,7 @@ from ml_provide.class_words import (
 from ml_provide.devices import on_best_device, writes_language
 from ml_provide.fair_lock import FairLock
 from ml_provide.formula_values import formula_values
-from ml_provide.given_sides import given_side
+from ml_provide.given_sides import given_side, used_partner
 from ml_provide.given_tables import given_table
 from ml_provide.licenses import bundle_licenses
 from ml_provide.member_ids import (
@@ -5463,9 +5464,9 @@ def get_artifact(
     preview: dict[str, Any]
         row, file (配列のファイルの名前), name (件の場所か名前. 無ければ
         None) と配列の見本. 音声の結果は, wav の頭から読んだ形と秒と, 1 つず
-        つ聞くチャンネル (wave_preview), 入力の音声の場所 input (結果の表の
-        path. 聞けなければ None) と聞けない理由 input_note と, 割れないよう
-        に小さくした倍率 gain (そのままなら None)
+        つ聞くチャンネル (wave_preview), 計算に使った入力の音声の場所 input
+        (聞けなければ None) と聞けない理由 input_note と, 割れないように小さく
+        した倍率 gain (そのままなら None)
     """
     # 音声の結果は wav の頭だけの読み込み (numpy の配列としては開かず, 画面
     # が wav をそのまま鳴らす). 入力の音声は推論したデータの場所の中だけ
@@ -5484,10 +5485,15 @@ def get_artifact(
             raise HTTPException(
                 400, f"音声を読めません: {inner(error)}。"
             ) from error
-        found, note = input_audio(meta, frame, row)
+        partner = used_partner(readable_result_bundle(
+            meta, get_store(request)
+        ))
+        found, note = input_audio(meta, frame, row, partner)
         audio_preview = {
             **named, **shown_audio,
-            "input": None if found is None else str(frame["path"].iloc[row]),
+            "input": None if found is None else cell_text(
+                frame, (partner or {}).get("column", "path"), row
+            ),
             "input_note": note, "gain": sound_gain(meta, frame, row),
         }
         return audio_preview
@@ -5734,9 +5740,13 @@ def get_input_file(
         raise HTTPException(400, str(error)) from error
     if row >= len(frame):
         raise HTTPException(404, f"行 {row} が見つかりません。")
-    path, note = input_audio(meta, frame, row)
+    path, note = input_audio(meta, frame, row, used_partner(
+        readable_result_bundle(meta, get_store(request))
+    ))
     if path is None:
-        raise HTTPException(404, note)
+        raise HTTPException(
+            404, note or "計算に使った入力は音声ではありません。"
+        )
     response = FileResponse(
         path, media_type=AUDIO_TYPES[path.suffix.lower()],
         filename=path.name

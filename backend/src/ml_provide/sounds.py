@@ -240,7 +240,8 @@ def sound_gain(
 
 
 def input_audio(
-    meta: dict[str, Any], frame: Any, row: int
+    meta: dict[str, Any], frame: Any, row: int,
+    partner: Optional[dict[str, Any]] = None
 ) -> tuple[Optional[Path], Optional[str]]:
     """
     結果の行の, 推論した入力の音声のファイルを返す関数
@@ -254,12 +255,20 @@ def input_audio(
         結果の予測の表 (pd.DataFrame. path の列に入力の場所)
     row: int
         行の位置 (表の中にあること)
+    partner: Optional[dict[str, Any]] = None
+        件のファイルを使わない式の, 計算に使った相手の材料 (kind と, 場所を書いた列
+        column)
 
     Returns
     ----------
     found: tuple[Optional[Path], Optional[str]]
-        入力のファイルと, 見つからなければその理由 (画面に出す文)
+        入力のファイルと, 見つからなければその理由 (画面に出す文. 計算に使ったのが音声
+        でなければ, どちらも None)
     """
+    used = partner or {"kind": "audio", "column": "path"}
+    column = used["column"]
+    if used["kind"] != "audio":
+        return None, None
     # 推論したデータの場所と, 行の入力の場所 (分割を推論した結果は, 元の
     # 音声の場所をデータセットが持たないので聞けない)
     source = meta.get("source_path")
@@ -274,9 +283,9 @@ def input_audio(
             "推論したデータの場所が記録に無いので、入力の音声は聞けません。"
         )
         return None, reason
-    if "path" not in frame.columns:
+    if column not in frame.columns:
         return None, "この結果の表には入力の音声の場所がありません。"
-    value = frame["path"].iloc[row]
+    value = frame[column].iloc[row]
     given = "" if value is None or value != value else str(value)
     path = inside_audio(Path(str(source)), given) if given else None
     if path is None:

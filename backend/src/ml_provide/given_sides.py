@@ -8,7 +8,8 @@
 """
 from typing import Any, Optional
 
-from ml_inference.formula_beside import NAMED_LAYOUTS
+import ml_inference
+from ml_inference.formula_beside import NAMED_LAYOUTS, used_partners
 
 from ml_provide.cache import read_bundle
 from ml_provide.given_tables import TABLE_KINDS
@@ -59,6 +60,36 @@ def given_side(
     }
 
     return side
+
+
+def used_partner(
+    bundle: Optional[ml_inference.Bundle]
+) -> Optional[dict[str, Any]]:
+    """
+    式が, 件のファイルを使わず, 組の相手だけを使うときの, 相手の材料を返す関数
+
+    結果の画面の「入力」を, 計算に使った側のファイルにするため
+
+    Parameters
+    ----------
+    bundle: Optional[ml_inference.Bundle]
+        推論した推論パッケージ (読めなければ None)
+
+    Returns
+    ----------
+    partner: Optional[dict[str, Any]]
+        材料 (name, kind と, 場所を書いた列 column) と, 組の中での名前 side. 相手を 2
+        つ以上使う式では 1 つ目. 件のファイルを使うなら None
+    """
+    partners = [] if bundle is None else used_partners(bundle)
+    if bundle is None or not partners:
+        return None
+    first, *_ = partners
+    sides = paired_sides(bundle.dataset.info)
+    side = sides.get(first["column"], {}).get("name") or first["column"]
+    partner = {**first, "side": side}
+
+    return partner
 
 
 def paired_sides(info: dict[str, Any]) -> dict[Optional[str], dict[str, Any]]:

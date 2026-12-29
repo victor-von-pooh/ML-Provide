@@ -24,6 +24,7 @@ from ml_inference.arrays import array_errors, output_first
 
 from ml_provide.array_view import PARTS, array_view
 from ml_provide.briefs import uncompared_reason
+from ml_provide.given_sides import used_partner
 from ml_provide.sentences import inner
 from ml_provide.sounds import channel_names, read_waves
 from ml_provide.value_units import UNSCALED_WHY
@@ -894,6 +895,35 @@ def source_channel(item: np.ndarray, channel: int) -> int:
     return source
 
 
+def with_channels(
+    item: np.ndarray, info: dict[str, Any]
+) -> np.ndarray:
+    """
+    組の相手の配列を, 図にする (チャンネル, 空間...) の配列にする関数
+
+    組の相手には, どの軸がチャンネルかの記録が無い. ML-Inference が式の答えの軸を決める
+    ときと同じく, 件の配列か正解と同じ形ならその並びとみなし, ほかは全体を 1 つのチャン
+    ネルにする (入力と予測の見え方をそろえるため)
+
+    Parameters
+    ----------
+    item: np.ndarray
+        ファイルに入っている形の配列
+    info: dict[str, Any]
+        データセットの説明 (dataset.yaml)
+
+    Returns
+    ----------
+    array: np.ndarray
+        (チャンネル, 空間...) の配列
+    """
+    arrays = info.get("arrays") or {}
+    shapes = [tuple(side["shape"]) for side in arrays.values() if side]
+    array = item if item.shape in shapes else item[None]
+
+    return array
+
+
 def input_view(
     meta: dict[str, Any], frame: Any, row: int,
     bundle: Optional[ml_inference.Bundle], channel: int, picked: list[int]
@@ -919,27 +949,43 @@ def input_view(
     Returns
     ----------
     view: dict[str, Any]
-        panels (input. 読めなければ空) と, 読めない理由 note
+        panels (input. 読めなければ空) と, 読めない理由 note と, 件のファイルでなく組
+        の相手を計算に使った結果では, 図にした側 given (組の中での名前 name と, ファイ
+        ルの場所 place. ほかの結果では None)
 
     Raises
     ----------
     ValueError
         チャンネルか切り口の指定が配列に合わない場合
     """
-    item, note = item_input(meta, frame, row, bundle)
+    # 件のファイルを使わない式では, 計算に使った側を見せる
+    partner = used_partner(bundle)
+    item, note = item_input(meta, frame, row, bundle, partner)
     panels = {}
     if item is not None and bundle is not None:
-        side = (bundle.dataset.info.get("arrays") or {}).get("input") or {}
-        names = CHANNEL_NAMES.get(str(bundle.kind), {}).get(len(item))
-        if bundle.kind == "image" and item.dtype.kind == "f":
+        info, kind = bundle.dataset.info, str(bundle.kind)
+        channels = ((info.get("arrays") or {}).get("input") or {}).get(
+            "channels"
+        )
+        if partner is not None:
+            kind, channels = str(partner["kind"]), None
+            item = with_channels(item, info) if kind == "array" else item
+        names = CHANNEL_NAMES.get(kind, {}).get(len(item))
+        if kind == "image" and item.dtype.kind == "f":
             names = RAW_NAMES
-        sound = bundle.kind == "audio"
+        sound = kind == "audio"
         panels["input"] = array_view(
-            item, names or side.get("channels") or [], channel, picked, sound
+            item, names or channels or [], channel, picked, sound
         )
         if sound and panels["input"]["reduced"]:
             note = f"{OUTLINED}{note or ''}"
-    view = {"panels": panels, "note": note}
+    given = None
+    if partner is not None:
+        # 欄に書いた数の並びは, 場所ではない
+        place = cell_text(frame, partner["column"], row)
+        given = {"name": partner["side"],
+                 "place": None if is_written(place) else place or None}
+    view = {"panels": panels, "note": note, "given": given}
 
     return view
 

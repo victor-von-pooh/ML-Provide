@@ -1939,6 +1939,11 @@ export interface ResultArrays {
   panels: Partial<Record<'input' | 'target' | 'prediction' | 'diff', ArrayViewData>>
   /** 並べない配列がある理由か, 学習に使った件の断り (無ければ null) */
   note: string | null
+  /**
+   * 件のファイルでなく, 組の相手を計算に使った結果での, 図にした側の名前とファイルの場所 (入力だけ.
+   * ほかの結果では null)
+   */
+  given?: { name: string; place: string | null } | null
   /** 見ているチャンネルの誤差 (出力だけ. 差が無ければどれも null) */
   errors?: { rmse: number | null; mae: number | null; relative_l2: number | null }
   /** 見ているチャンネルの中で, 差が最も大きい所 (出力だけ. 差が無ければ null) */
