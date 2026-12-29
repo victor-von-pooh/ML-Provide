@@ -54,9 +54,19 @@ const rows: Rows = {
   titles: [null, null, null],
 }
 
+/** 渡したファイルの名前 (ファイルを渡さずに作った結果では空) */
+let named: string[] = []
+
 /** 1 件の見本 (画像か, 数の並び) */
 function preview(index: number): ArtifactPreview {
-  const base = { row: index, file: `00000${index}.npy`, dtype: 'float32', values: [0.5], norm: 1 }
+  const base = {
+    row: index,
+    file: `00000${index}.npy`,
+    name: named[index] ?? null,
+    dtype: 'float32',
+    values: [0.5],
+    norm: 1,
+  }
   return shown.output_form === 'image'
     ? {
         ...base,
@@ -119,6 +129,7 @@ afterEach(() => {
   cleanup()
   vi.clearAllMocks()
   painted = {}
+  named = []
 })
 
 /** 音声を 3 件書き出した結果 */
@@ -140,6 +151,16 @@ describe('作ったものの結果の画面', () => {
 
     fireEvent.change(screen.getByLabelText('行 (#)'), { target: { value: '2' } })
     expect(await screen.findByRole('img', { name: /^画像 \(2 行目/ })).toBeInTheDocument()
+  })
+
+  it('選んだ件の番号の横に、渡したファイルの名前を出す', async () => {
+    named = ['左/01.png', '左/02.png', '左/03.png']
+    show(picture)
+    expect(await screen.findByText('左/01.png')).toBeInTheDocument()
+
+    fireEvent.change(screen.getByLabelText('行 (#)'), { target: { value: '2' } })
+    expect(await screen.findByText('左/03.png')).toBeInTheDocument()
+    expect(screen.queryByText('左/01.png')).not.toBeInTheDocument()
   })
 
   it('画像を、選んだ 1 枚でも、全ての件をまとめてでも .png で受け取れる', async () => {

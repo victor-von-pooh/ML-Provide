@@ -221,7 +221,7 @@ export function ArtifactCard({
         )
       }
     >
-      <div className="mb-3 flex items-center gap-2 text-sm">
+      <div className="mb-3 flex min-w-0 flex-wrap items-center gap-2 text-sm">
         <label htmlFor="artifact-row">行 (#)</label>
         <input
           id="artifact-row"
@@ -237,6 +237,11 @@ export function ArtifactCard({
           }}
           className="h-8 w-24 rounded-lg border border-line bg-surface px-2"
         />
+        {preview.data?.name && (
+          <span className="min-w-0 font-mono text-xs break-all text-ink-2">
+            {preview.data.name}
+          </span>
+        )}
         {total > 1 && (
           <span className="text-xs text-ink-3">
             0 から {(total - 1).toLocaleString()}{' '}
