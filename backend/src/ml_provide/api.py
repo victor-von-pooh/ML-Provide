@@ -37,8 +37,8 @@ from ml_provide.aheads import (
     with_lag,
 )
 from ml_provide.array_items import (
-    cell_text,
     input_view,
+    item_name,
     output_view,
     sound_view,
     without_errors,
@@ -5549,7 +5549,7 @@ def get_result_arrays(
             raise HTTPException(
                 400, f"配列を見せられません: {inner(error)}"
             ) from error
-    view = {"row": row, "name": cell_text(frame, "path", row) or None, **shown}
+    view = {"row": row, "name": item_name(frame, row), **shown}
 
     return view
 

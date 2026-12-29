@@ -1572,6 +1572,7 @@ class Spy:
     def __init__(self, opened: list[str], given: str) -> None:
         self.opened = opened
         self.frame = pd.DataFrame({"path": [given, given]})
+        self.roles = {"path": "path"}
 
     def load_item(self, index: int) -> np.ndarray:
         """

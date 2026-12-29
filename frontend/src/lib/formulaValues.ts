@@ -26,12 +26,19 @@ export function valueColumns(result: Result, columns: string[]): string[] {
   )
 }
 
-/** 件を見分ける列 (渡した座標か, 配列の中の番号やファイルの名前. 無ければ行の番号だけで見分ける) */
+/** ロボットの記録で件を見分ける列 (何回目の記録の何行目か. 画像の場所の列 path は無い) */
+const RECORDED = ['episode', 'frame']
+
+/**
+ * 件を見分ける列 (渡した座標か, 配列の中の番号やファイルの名前, ロボットの記録の回と行. 無ければ行の
+ * 番号だけで見分ける)
+ */
 export function nameColumns(result: Result, columns: string[]): string[] {
   const places = (result.formula?.points ?? []).flatMap((point) => point.columns)
   const found = places.filter((column) => columns.includes(column))
   if (found.length > 0 && found.length <= SPREAD) return found
-  return columns.includes('path') ? ['path'] : []
+  if (columns.includes('path')) return ['path']
+  return RECORDED.every((column) => columns.includes(column)) ? RECORDED : []
 }
 
 /** 値の欄の見出し */

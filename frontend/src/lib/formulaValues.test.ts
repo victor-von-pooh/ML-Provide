@@ -29,9 +29,12 @@ test('値の列だけを選び、名前の似た別の列を混ぜない', () =>
   ).toEqual(['向き 1', '向き 2 実部', '向き 2 虚部'])
 })
 
-test('件は、座標の式なら渡した座標、ほかはファイルの名前か配列の番号で見分ける', () => {
+test('件は、座標の式なら渡した座標、ほかはファイルの名前か配列の番号か記録の回と行で見分ける', () => {
   expect(nameColumns(result(), ['index', 'path', '向き'])).toEqual(['path'])
   expect(nameColumns(result(), ['index', '向き'])).toEqual([])
+  expect(nameColumns(result(), ['episode', 'frame', 'camera_top'])).toEqual(['episode', 'frame'])
+  expect(nameColumns(result(), ['episode', 'path', 'frame'])).toEqual(['path'])
+  expect(nameColumns(result(), ['episode', '向き'])).toEqual([])
   const points = result({
     formula: { name: '温度', points: [{ columns: ['x'] }, { columns: [] }, { columns: ['t'] }] },
   })

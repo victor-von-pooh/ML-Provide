@@ -15,6 +15,7 @@ from typing import Any, Optional
 import ml_eda
 import ml_inference
 import numpy as np
+from ml_eda.frames import frame_file
 from ml_eda.media import METADATA_TABLE
 from ml_inference.arrays import array_errors, output_first
 
@@ -37,6 +38,10 @@ SAME_ERROR = 1e-3
 # 推論のときの値の範囲と, 今読んだ配列の値の範囲を同じとみなす幅 (値の
 # 大きさに対する割合). 同じ配列なら float32 の丸めの分しか違わない
 SAME_RANGE = 1e-5
+
+# 画像の場所の列 (path) が無いロボットの記録で, 件を見分ける列. 何回目の記録の何行
+# 目か
+RECORDED = ("episode", "frame")
 
 # 図にできる入力の種類と, 理由の文での呼び方. 正解と予測は, どの種類の入力でも
 # 数値の配列
@@ -216,8 +221,8 @@ def inside_source(source: Path, given: str) -> bool:
         推論したデータの場所
     given: str
         結果の表の path か正解の列の値. フォルダを推論した結果は, フォルダ
-        からの場所. ファイルを推論した結果は, ファイルの中の件の名前 (x[3]
-        など)
+        からの場所 (ロボットの記録では, 動画の中の時刻か parquet の中の行も付
+        く). ファイルを推論した結果は, ファイルの中の件の名前 (x[3] など)
 
     Returns
     ----------
@@ -229,7 +234,7 @@ def inside_source(source: Path, given: str) -> bool:
     if not root.is_dir():
         return True
     try:
-        path = (root / given).resolve()
+        path: Path = frame_file(root / given).resolve()
         inside = path.is_relative_to(root) and path.is_file()
     except (OSError, ValueError):
         inside = False
@@ -261,6 +266,35 @@ def cell_text(frame: Any, column: Optional[str], row: int) -> str:
     text = "" if value is None or value != value else str(value)
 
     return text
+
+
+def item_name(frame: Any, row: int) -> Optional[str]:
+    """
+    結果の件の名前を返す関数
+
+    Parameters
+    ----------
+    frame: Any
+        結果の予測の表 (pd.DataFrame)
+    row: int
+        行の位置
+
+    Returns
+    ----------
+    name: Optional[str]
+        渡したファイルの場所. ロボットの記録なら, 何回目の何行目か. どちらも無
+        ければ None
+    """
+    cells = [cell_text(frame, column, row) for column in RECORDED]
+    name = cell_text(frame, "path", row)
+    if not name and all(cells):
+        name = "、".join(
+            f"{column} {cell}" for column, cell in zip(
+                RECORDED, cells, strict=True
+            )
+        )
+
+    return name or None
 
 
 def happened(error: Exception) -> str:
@@ -304,7 +338,7 @@ def rewritten(meta: dict[str, Any], source: Path, given: str) -> bool:
         ファイル (フォルダなら, その件のファイル) の更新時刻が, 結果を
         作った時刻より新しければ True. どちらかの時刻が分からなければ False
     """
-    path = source / given if source.is_dir() else source
+    path = frame_file(source / given) if source.is_dir() else source
     try:
         made = datetime.fromisoformat(str(meta.get("created_at")))
         changed = path.stat().st_mtime > made.timestamp()
@@ -432,7 +466,7 @@ def item_input(
     meta: dict[str, Any]
         result.yaml の中身
     frame: Any
-        結果の予測の表 (path の列に入力の場所)
+        結果の予測の表 (path の列か, ロボットの記録ならカメラの列に, 入力の場所)
     row: int
         行の位置 (表の中にあること)
     bundle: Optional[ml_inference.Bundle]
@@ -451,9 +485,11 @@ def item_input(
     data, reason = result_data(meta, bundle, "入力")
     if data is None:
         return None, reason
-    given = cell_text(frame, "path", row)
+    # ロボットの記録では, 1 台目のカメラの列が画像の場所
+    column = data.roles.get("path", "path")
+    given = cell_text(frame, column, row)
     # 推論した後に件が足されると, 行の位置の件が別の件になるので, 名前で探す
-    found = np.flatnonzero(data.frame["path"].astype(str) == given)
+    found = np.flatnonzero(data.frame[column].astype(str) == given)
     source = Path(str(meta["source_path"])).expanduser()
     if found.size == 0 or not inside_source(source, given):
         return None, (
