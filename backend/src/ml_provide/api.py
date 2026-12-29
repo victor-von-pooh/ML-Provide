@@ -6,6 +6,7 @@ import logging
 import math
 import os
 import shutil
+import tempfile
 import threading
 import time
 import uuid
@@ -4256,6 +4257,7 @@ def result_view(
         "role": meta.get("role", "predict"),
         "output_form": meta.get("output_form"),
         "output_array": meta.get("output_array"),
+        "output_runs": meta.get("output_runs"),
         "input_dtype": input_dtype(meta, store),
         "truth_metric": truth_view(meta),
         "value_unit": meta.get("value_unit"),
@@ -5456,16 +5458,22 @@ def get_artifact(
     Returns
     ----------
     preview: dict[str, Any]
-        row, file (配列のファイルの名前) と配列の見本. 音声の結果は, wav の
-        頭から読んだ形と秒と, 1 つずつ聞くチャンネル (wave_preview), 入力の
-        音声の場所 input (結果の表の path. 聞けなければ None) と聞けない理由
-        input_note と, 割れないように小さくした倍率 gain (そのままなら None)
+        row, file (配列のファイルの名前), name (件の場所か名前. 無ければ
+        None) と配列の見本. 音声の結果は, wav の頭から読んだ形と秒と, 1 つず
+        つ聞くチャンネル (wave_preview), 入力の音声の場所 input (結果の表の
+        path. 聞けなければ None) と聞けない理由 input_note と, 割れないよう
+        に小さくした倍率 gain (そのままなら None)
     """
     # 音声の結果は wav の頭だけの読み込み (numpy の配列としては開かず, 画面
     # が wav をそのまま鳴らす). 入力の音声は推論したデータの場所の中だけ
     place, meta = find_result_meta(request, result_id)
     path = artifact_file(place, row)
     artifacts = meta.get("artifacts") or {}
+    try:
+        frame = ml_inference.read_result(place)["frame"]
+    except (OSError, ValueError, yaml.YAMLError) as error:
+        raise HTTPException(400, str(error)) from error
+    named = {"row": row, "file": path.name, "name": item_name(frame, row)}
     if artifacts.get("format") == "wav":
         try:
             shown_audio = wave_preview(path, artifacts.get("tracks"))
@@ -5473,13 +5481,9 @@ def get_artifact(
             raise HTTPException(
                 400, f"音声を読めません: {inner(error)}。"
             ) from error
-        try:
-            frame = ml_inference.read_result(place)["frame"]
-        except (OSError, ValueError, yaml.YAMLError) as error:
-            raise HTTPException(400, str(error)) from error
         found, note = input_audio(meta, frame, row)
         audio_preview = {
-            "row": row, "file": path.name, **shown_audio,
+            **named, **shown_audio,
             "input": None if found is None else str(frame["path"].iloc[row]),
             "input_note": note, "gain": sound_gain(meta, frame, row),
         }
@@ -5497,7 +5501,7 @@ def get_artifact(
             raise HTTPException(
                 400, f"配列を見せる形にできません: {inner(error)}。"
             ) from error
-    preview = {"row": row, "file": path.name, **shown}
+    preview = {**named, **shown}
 
     return preview
 
@@ -5628,6 +5632,61 @@ def get_artifact_file(
     response = FileResponse(
         path, media_type="audio/wav" if wav else "application/octet-stream",
         filename=f"{result_id}-{row:06d}.{'wav' if wav else 'npy'}"
+    )
+
+    return response
+
+
+@router.get("/results/{result_id}/runs/{index}/file")
+def get_run_file(
+    request: Request, result_id: str, index: int = FastPath(ge=0)
+) -> FileResponse:
+    """
+    時刻ごとに分けた配列の結果の, 1 回の計算の予測を, 渡したファイルと同じ,
+    時刻を先頭の軸に並べた 1 つの .npy で返す関数
+
+    Parameters
+    ----------
+    request: Request
+        リクエスト
+    result_id: str
+        結果の id
+    index: int = FastPath(ge=0)
+        計算の番号 (結果の output_runs の位置)
+
+    Returns
+    ----------
+    response: FileResponse
+        .npy のファイル (推論できなかった時刻の値は NaN)
+
+    Raises
+    ----------
+    HTTPException
+        計算が無い場合は 404. 予測のファイルを読めない場合と, 推論できた時刻
+        が無い場合は 400 (理由の文)
+    """
+    place, _ = find_result_meta(request, result_id)
+    with tempfile.NamedTemporaryFile(suffix=".npy", delete=False) as file:
+        made = Path(file.name)
+    try:
+        result = ml_inference.read_result(place)
+        runs = result.get("output_runs") or []
+        if index >= len(runs):
+            raise HTTPException(404, "この結果に、その計算はありません。")
+        name = str(runs[index]["name"])
+        ml_inference.write_run(result, name, made)
+    except HTTPException:
+        made.unlink(missing_ok=True)
+        raise
+    except (OSError, ValueError, yaml.YAMLError) as error:
+        made.unlink(missing_ok=True)
+        raise HTTPException(
+            400, f"計算ごとの予測を作れません: {inner(error)}"
+        ) from error
+    response = FileResponse(
+        made, media_type="application/octet-stream",
+        filename=f"{name.replace('/', '_')}.npy",
+        background=BackgroundTask(made.unlink, missing_ok=True)
     )
 
     return response

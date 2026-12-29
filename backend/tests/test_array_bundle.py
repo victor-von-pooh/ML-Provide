@@ -1726,3 +1726,50 @@ def test_dataset_without_array_target(
         "/api/datasets/describe", params={"path": str(tmp_path)}
     ).json()
     assert described["array_target"] is None
+
+
+def test_each_run_comes_back_as_one_file(
+    client: TestClient, tmp_path: Path
+) -> None:
+    """
+    1 回の計算の全ての時刻を 1 つの .npy に並べて渡すと, 予測も計算ごとに 1 つの
+    .npy で受け取れる. 時刻ごとの入力と正解も画面に並ぶ
+    """
+    bundle = create(client, write_parts(tmp_path / "parts"), "train")
+    source, counts = tmp_path / "flow", [3, 2]
+    given = [fields(count, 10 + run) for run, count in enumerate(counts)]
+    for side in ("input", "target"):
+        (source / side).mkdir(parents=True)
+        for run, values in enumerate(given):
+            np.save(source / side / f"計算{run}.npy", values)
+    result = infer(client, bundle, source)
+    assert result["output_runs"] == [
+        {"name": "計算0", "steps": 3, "empty": 0},
+        {"name": "計算1", "steps": 2, "empty": 0},
+    ]
+
+    # 渡したファイルと同じ並びで, 値は時刻ごとの予測と同じ
+    for run, rows in enumerate(([0, 1, 2], [3, 4])):
+        response = client.get(f"/api/results/{result['id']}/runs/{run}/file")
+        assert response.status_code == 200, response.text
+        assert f"%E7%AE%97{run}.npy" in response.headers["content-disposition"]
+        held = np.load(io.BytesIO(response.content))
+        assert held.shape == given[run].shape
+        assert np.array_equal(
+            held, np.stack([predicted(client, result, row) for row in rows])
+        )
+    response = client.get(f"/api/results/{result['id']}/runs/2/file")
+    assert response.status_code == 404
+
+    # 件の場所に時刻の番号が付いていても, その時刻の配列を読む
+    seen = arrays(client, result, 4, side="input")
+    assert seen["name"].endswith("計算1.npy[1]") and seen["note"] is None
+    assert seen["panels"]["input"]["max"] == pytest.approx(
+        given[1][1, 0].max(), rel=1e-5
+    )
+    assert {"target", "prediction", "diff"} <= set(
+        arrays(client, result, 4, side="output")["panels"]
+    )
+    rewrite(source / "input" / "計算1.npy", x=given[1])
+    assert arrays(client, result, 4, side="input")["note"]
+    assert arrays(client, result, 0, side="input")["note"] is None

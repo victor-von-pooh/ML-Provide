@@ -17,6 +17,7 @@ import {
   worstColumn,
 } from '../../lib/arrays'
 import { evaluationColumnName } from '../../lib/labels'
+import { RunFiles } from './RunFiles'
 
 /** 外れの大きい件として 1 度に並べる数 */
 const WORST = 5
@@ -262,6 +263,7 @@ export function ArrayCard({
             </span>
           )}
         </div>
+        <RunFiles result={result} />
       </div>
       {opening.isPending && row === null && <Spinner />}
       {opening.error && row === null && <ErrorBox error={opening.error} live={false} />}

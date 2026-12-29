@@ -1305,7 +1305,7 @@ wheels = [
 [[package]]
 name = "ml-eda"
 version = "0.1.4"
-source = { git = "https://github.com/victor-von-pooh/ML-EDA.git#2d43a85ef9969c3f3a86075290b74db4701f317c" }
+source = { git = "https://github.com/victor-von-pooh/ML-EDA.git#fb3f5ef7f472ec4166550d2143e1ec40205c6bb5" }
 dependencies = [
     { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
     { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
