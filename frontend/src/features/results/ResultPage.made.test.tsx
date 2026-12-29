@@ -58,13 +58,28 @@ const rows: Rows = {
 function preview(index: number): ArtifactPreview {
   const base = { row: index, file: `00000${index}.npy`, dtype: 'float32', values: [0.5], norm: 1 }
   return shown.output_form === 'image'
-    ? { ...base, form: 'image', view: 'image', shape: [1, 1], size: 1, image: [[index]] }
+    ? {
+        ...base,
+        form: 'image',
+        view: 'image',
+        shape: [1, 1],
+        size: 1,
+        image: [[index]],
+        ...painted,
+      }
     : shown.output_form === 'audio'
       ? { ...base, form: 'audio', view: 'audio', shape: [1, 8], size: 8, rate: 8, seconds: 1 }
       : { ...base, form: 'vector', view: 'values', shape: [1], size: 1 }
 }
 
 let shown = picture
+
+/** 画面と同じ絵を .png で受け取れる画像か (深度などの数の並びでは, 描き方の文が無い) */
+let painted: Pick<ArtifactPreview, 'shade' | 'cut'> = {}
+const pictures = vi.fn()
+const saved = vi.fn()
+
+vi.mock('../../lib/saveFile', () => ({ saveFile: (...args: unknown[]) => saved(...args) }))
 
 vi.mock('../../api/client', async () =>
   (await import('../../test/mockClient')).mockClient({
@@ -74,6 +89,8 @@ vi.mock('../../api/client', async () =>
       rows: () => Promise.resolve(rows),
       artifact: (_id: string, index: number) => Promise.resolve(preview(index)),
       artifactUrl: (id: string, index: number) => `/api/results/${id}/artifacts/${index}/file`,
+      pictureUrl: (id: string, index: number) => `/api/results/${id}/artifacts/${index}/picture`,
+      pictures: (id: string) => pictures(id) as unknown,
       downloadUrl: (id: string) => `/api/results/${id}/download`,
     },
   }),
@@ -98,7 +115,11 @@ function show(result: Result) {
 const scrolled = vi.fn()
 Element.prototype.scrollIntoView = scrolled
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  vi.clearAllMocks()
+  painted = {}
+})
 
 /** 音声を 3 件書き出した結果 */
 const sound: Result = {
@@ -119,6 +140,49 @@ describe('作ったものの結果の画面', () => {
 
     fireEvent.change(screen.getByLabelText('行 (#)'), { target: { value: '2' } })
     expect(await screen.findByRole('img', { name: /^画像 \(2 行目/ })).toBeInTheDocument()
+  })
+
+  it('画像を、選んだ 1 枚でも、全ての件をまとめてでも .png で受け取れる', async () => {
+    painted = {
+      shade: '0 を黒、1 を白にして描いている。この結果の全ての画像で同じにしている。',
+      cut: 'この範囲の外の値が 2 個 (全体の 0.4%) あり、黒か白に切った。元の値は .npy で受け取れる。',
+    }
+    const file = new Blob(['zip'])
+    pictures.mockResolvedValue({ file, told: { count: 2, cut: 1, values: 2, skipped: 1 } })
+    show({ ...picture, summary: { rows: 3, predicted: 2, skipped: 1 } })
+    expect(await screen.findByText(painted.shade!)).toBeInTheDocument()
+    expect(screen.getByText(painted.cut!)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '.png' })).toHaveAttribute(
+      'href',
+      '/api/results/r1/artifacts/0/picture',
+    )
+    expect(screen.getByRole('link', { name: '.npy' })).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: '2 枚を全て .png で受け取る (zip)' }))
+    expect(
+      await screen.findByText(
+        '画像 2 枚を zip で受け取った。このうち 1 枚で、範囲の外の値を黒か白に切った (合わせて 2 個)。画像ごとの数は、zip の中の一覧.csv にある。推論しなかった 1 件の画像は無い。',
+      ),
+    ).toBeInTheDocument()
+    expect(pictures).toHaveBeenCalledWith('r1')
+    expect(saved).toHaveBeenCalledWith(file, 'r1-png.zip')
+  })
+
+  it('zip を受け取れなければ、理由を出す', async () => {
+    painted = { shade: '0 を黒、1 を白にして描いている。', cut: null }
+    pictures.mockRejectedValue(new Error('配列を読めません。'))
+    show(picture)
+    fireEvent.click(await screen.findByRole('button', { name: /^3 枚を全て/ }))
+    expect(await screen.findByText('配列を読めません。')).toBeInTheDocument()
+    expect(saved).not.toHaveBeenCalled()
+  })
+
+  it('深度のような数の並びでは、.npy だけを渡す', async () => {
+    show(picture)
+    expect(await screen.findByRole('img', { name: /^画像 \(0 行目/ })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '.npy' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: '.png' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /\.png/ })).not.toBeInTheDocument()
   })
 
   it('数の並びのベクトルは、今までどおり「詳しく見る」にたたむ', async () => {

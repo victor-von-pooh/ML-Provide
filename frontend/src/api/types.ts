@@ -1771,6 +1771,10 @@ export interface ArtifactPreview {
   labels?: { label: number; count: number }[]
   /** (高さ, 幅) か (高さ, 幅, 3) の 0 から 255 */
   image?: (number | number[])[][]
+  /** どの値を黒と白にして描いたかの文 (画面と同じ絵を .png で受け取れる画像だけ) */
+  shade?: string
+  /** 範囲の外なので黒か白に切った値があることの文 (.png で受け取れる画像だけ. 無ければ null) */
+  cut?: string | null
   /** 間引いた点 (最初の 3 つの次元まで) */
   points?: number[][]
   total?: number
@@ -1788,6 +1792,14 @@ export interface ArtifactPreview {
   apart?: boolean
   /** 割れないように小さくした倍率 (音声だけ. そのままなら null) */
   gain?: number | null
+}
+
+/** まとめて受け取った画像の枚数と, 範囲の外の値を切った画像の枚数, 切った値の数, 推論しなかった件の数 */
+export interface PicturesTold {
+  count: number
+  cut: number
+  values: number
+  skipped: number
 }
 
 /** 文を書いた結果を, 渡した文と並べて読むための列と, 言語モデルの書かせ方 */

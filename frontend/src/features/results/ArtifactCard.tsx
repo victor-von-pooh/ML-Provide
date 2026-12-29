@@ -8,9 +8,14 @@ import { Card, ErrorBox, Spinner } from '../../components/common'
 import { gridPixels, imagePixels, labelColor, projectPoints } from '../../lib/artifacts'
 import { formatNumber } from '../../lib/format'
 import { formName } from '../../lib/labels'
+import { PictureFiles } from './PictureFiles'
 
 // 点群の散布図の 1 辺
 const PLOT = 320
+
+// 1 件のファイルを受け取るリンクの見た目
+const FILE_LINK =
+  'inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-surface px-3 text-sm font-medium hover:bg-surface-2'
 
 // 次元の名前
 const AXES = ['x', 'y', 'z']
@@ -144,6 +149,8 @@ export function ArtifactBody({
       {preview.view === 'image' && photo && (
         <PixelCanvas pixels={photo} label={`画像 (${preview.row} 行目、${shape})`} />
       )}
+      {preview.shade && <p className="text-xs text-ink-2">{preview.shade}</p>}
+      {preview.cut && <p className="text-xs text-ink-2">{preview.cut}</p>}
       {preview.view === 'points' && <PointsPlot preview={preview} />}
       {preview.view === 'points' && note && <p className="text-xs text-ink-2">{note}</p>}
       {preview.view === 'values' && (
@@ -191,18 +198,24 @@ export function ArtifactCard({
   })
   const form = result.artifacts?.form ?? result.output_form ?? ''
   const total = result.summary?.rows ?? 0
+  const predicted = result.summary?.predicted ?? 0
   return (
     <Card
       title={`1 件の出力 (${formName(form)})`}
       actions={
         shown !== null && (
-          <a
-            href={api.artifactUrl(result.id, shown)}
-            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-surface px-3 text-sm font-medium hover:bg-surface-2"
-          >
-            <Download className="size-4" aria-hidden />
-            .npy
-          </a>
+          <div className="flex gap-2">
+            {preview.data?.shade && (
+              <a href={api.pictureUrl(result.id, shown)} className={FILE_LINK}>
+                <Download className="size-4" aria-hidden />
+                .png
+              </a>
+            )}
+            <a href={api.artifactUrl(result.id, shown)} className={FILE_LINK}>
+              <Download className="size-4" aria-hidden />
+              .npy
+            </a>
+          </div>
         )
       }
     >
@@ -237,6 +250,11 @@ export function ArtifactCard({
       {preview.isPending && shown !== null && <Spinner />}
       {preview.error && <ErrorBox error={preview.error} live={false} />}
       {preview.data && <ArtifactBody preview={preview.data} names={names} note={note} />}
+      {preview.data?.shade && predicted > 1 && (
+        <div className="mt-4">
+          <PictureFiles id={result.id} count={predicted} />
+        </div>
+      )}
     </Card>
   )
 }

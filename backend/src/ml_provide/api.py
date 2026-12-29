@@ -149,6 +149,7 @@ from ml_provide.rivals import CURRENT_COLUMN, linked_rule, rival_spec
 from ml_provide.samples import write_samples
 from ml_provide.segments import segments_meta
 from ml_provide.sentences import inner
+from ml_provide.shades import picture_channels, picture_view, result_shade
 from ml_provide.skips import skip_reasons
 from ml_provide.sounds import (
     AUDIO_TYPES,
@@ -5366,6 +5367,54 @@ def artifact_file(place: Path, row: int) -> Path:
     return path
 
 
+def open_artifact(path: Path) -> np.ndarray:
+    """
+    結果の配列を, 画面で見せるために開く関数
+
+    pickle を読まずに mmap で開く. 大きすぎる配列と数でない型は断る (ファイルは受け取
+    れる)
+
+    Parameters
+    ----------
+    path: Path
+        配列のファイル (.npy)
+
+    Returns
+    ----------
+    array: np.ndarray
+        配列
+
+    Raises
+    ----------
+    HTTPException
+        読めない場合と, 見せられない配列の場合は 400
+    """
+    try:
+        array: np.ndarray = np.load(path, mmap_mode="r", allow_pickle=False)
+    except OSError as error:
+        # 無いファイルや権限は OS の文のまま
+        raise HTTPException(
+            400, f"配列を読めません: {inner(error)}。"
+        ) from error
+    except ValueError as error:
+        # numpy の英語の文は出さず, 考えられる理由を挙げる
+        raise HTTPException(
+            400, "配列を読めません。ファイルが壊れているか、pickle を使う"
+            "オブジェクトの配列である可能性があります。ファイルを手元で"
+            "開いて中身を確認してください。"
+        ) from error
+    problem = dtype_problem(array)
+    if problem is not None:
+        raise HTTPException(400, problem)
+    if array.size > PREVIEW_LIMIT:
+        raise HTTPException(
+            400, f"配列が大きい ({array.size:,} 個の値) ので見せません。"
+            ".npy を落として見てください。"
+        )
+
+    return array
+
+
 @router.get("/results/{result_id}/artifacts/{row}")
 def get_artifact(
     request: Request, result_id: str, row: int = FastPath(ge=0)
@@ -5413,34 +5462,15 @@ def get_artifact(
             "input_note": note, "gain": sound_gain(meta, frame, row),
         }
         return audio_preview
-    # 配列は pickle を読まずに mmap で開き, 間引いた分だけの読み込み
-    # (大きすぎる配列と数でない型は断り. ファイルは落とせるもの)
+    # 間引いた分だけの読み込み. 画像は, 結果の全ての画像で同じ明るさにする
     form = str(artifacts.get("form"))
+    shade = result_shade(place, meta, get_store(request))
     with PREVIEW_SLOTS:
-        try:
-            array = np.load(path, mmap_mode="r", allow_pickle=False)
-        except OSError as error:
-            # 無いファイルや権限は OS の文のまま
-            raise HTTPException(
-                400, f"配列を読めません: {inner(error)}。"
-            ) from error
-        except ValueError as error:
-            # numpy の英語の文は出さず, 考えられる理由を挙げる
-            raise HTTPException(
-                400, "配列を読めません。ファイルが壊れているか、pickle を使う"
-                "オブジェクトの配列である可能性があります。ファイルを手元で"
-                "開いて中身を確認してください。"
-            ) from error
-        problem = dtype_problem(array)
-        if problem is not None:
-            raise HTTPException(400, problem)
-        if array.size > PREVIEW_LIMIT:
-            raise HTTPException(
-                400, f"配列が大きい ({array.size:,} 個の値) ので見せません。"
-                ".npy を落として見てください。"
-            )
+        array = open_artifact(path)
         try:
             shown = array_preview(array, form)
+            if shade is not None and picture_channels(array.shape):
+                shown.update(picture_view(array, shade))
         except (ValueError, TypeError) as error:
             raise HTTPException(
                 400, f"配列を見せる形にできません: {inner(error)}。"

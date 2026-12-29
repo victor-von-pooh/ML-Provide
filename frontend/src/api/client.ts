@@ -27,6 +27,7 @@ import type {
   Listing,
   OrderRows,
   PlaceVerdict,
+  PicturesTold,
   Policy,
   PolicyAct,
   PolicyExperimentRow,
@@ -91,6 +92,14 @@ async function requestText(path: string): Promise<string> {
   const response = await fetchApi(path)
   if (!response.ok) throw new ApiError(response.status, await readError(response))
   return response.text()
+}
+
+/** 全ての画像をまとめた zip と, 見出しに書いた枚数を受け取る */
+async function requestPictures(path: string): Promise<{ file: Blob; told: PicturesTold }> {
+  const response = await fetchApi(path)
+  if (!response.ok) throw new ApiError(response.status, await readError(response))
+  const told = JSON.parse(response.headers.get('X-Pictures') ?? 'null') as PicturesTold
+  return { file: await response.blob(), told }
 }
 
 /** ML-Studio で選んだ問題の識別子の検索の文 (選んでいなければ空) */
@@ -327,6 +336,10 @@ export function createApi(base: string, problemBase?: string) {
     /** 行の出力のファイルの場所 (channel を渡すと, 音声のチャンネル 1 つだけ) */
     artifactUrl: (id: string, row: number, channel?: number) =>
       `${base}/results/${id}/artifacts/${row}/file${channel === undefined ? '' : `?channel=${channel}`}`,
+    /** 行の画像の, 画面と同じ絵の .png の場所 */
+    pictureUrl: (id: string, row: number) => `${base}/results/${id}/artifacts/${row}/picture`,
+    /** 全ての件の画像の .png をまとめた zip */
+    pictures: (id: string) => requestPictures(`${base}/results/${id}/pictures`),
     /** 数値の配列か音声の結果の, 行の入力か, 正解と予測と差 (チャンネルと切り口ごと) */
     resultArrays: (
       id: string,
