@@ -8,6 +8,7 @@ import type {
   AppInfo,
   Answers,
   ArtifactPreview,
+  AskedFile,
   AutoRegister,
   Bundle,
   BundleCreateBody,
@@ -193,10 +194,15 @@ export function createApi(base: string, problemBase?: string) {
     resultChain: (id: string) => request<ChainDetail>(`${base}/results/${id}/chain`),
     /** 実験から登録した推論パッケージの, 元のデータセットのテスト用の分割 */
     testSplit: (id: string) => request<TestSplit>(`${base}/bundles/${id}/test-split`),
+    /** 言語モデルに渡すファイルの, 文として読む列, 件数, 先頭の文 */
+    asked: (id: string, body: { source: string; column?: string }) =>
+      request<AskedFile>(`${base}/bundles/${encodeURIComponent(id)}/asked`, json('POST', body)),
     predict: (
       id: string,
       body: {
         source?: string
+        /** 言語モデルに渡すファイルの, 先頭だけに書かせる件の数 */
+        first?: number
         /** 元のデータセットの分割の名前 (場所はサーバが推論パッケージの実験から見つけ直す) */
         split?: string
         texts?: string[]

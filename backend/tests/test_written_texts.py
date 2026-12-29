@@ -81,25 +81,32 @@ def test_given_column(
         "status": ["ok", "ok", "skipped"], "prediction": ["x", "y", None],
         "cut": [True, False, None],
     })
-    written = written_meta(language_model(), {"frame": frame}, options, "mps")
+    written = written_meta(language_model(), {"frame": frame}, options, {
+        "device": "mps", "switched": None, "seconds": 3.0,
+    })
     assert written == {
         "given": given, "file": False, "truth": None, "way": "reply",
         "limit": 128, "cut": 1, "device": "mps", "switched": None,
+        "seconds": 1.5, "first": None, "total": None,
     }
 
 
-@pytest.mark.parametrize("chat, cut, headline, note", [
-    (True, 0, "2 件に返事を書いた",
+@pytest.mark.parametrize("chat, cut, total, headline, note", [
+    (True, 0, 3, "2 件に返事を書いた",
      "推論しなかったのは 1 件。理由: 文が空です。"),
-    (True, 1, "2 件に返事を書いた",
+    # 先頭の 3 件だけを渡したとき
+    (True, 0, 1200, "2 件に返事を書いた",
+     "先頭の 3 件だけに書かせました。ファイルには 1,200 件あります。推論しな"
+     "かったのは 1 件。理由: 文が空です。"),
+    (True, 1, 3, "2 件に返事を書いた",
      "学習のときに決めた長さの上限 (128 トークン) に届いて、途中で切れた返事"
      "は 1 件。推論しなかったのは 1 件。理由: 文が空です。"),
-    (False, 2, "2 件の続きを書いた",
+    (False, 2, 3, "2 件の続きを書いた",
      "学習のときに決めた長さの上限 (128 トークン) に届いて、途中で切れた文は "
      "2 件。推論しなかったのは 1 件。理由: 文が空です。"),
 ])
 def test_language_conclusion(
-    chat: bool, cut: int, headline: str, note: str
+    chat: bool, cut: int, total: int, headline: str, note: str
 ) -> None:
     """
     言語モデルの結論が, 返事か続きを書いたことと, 途中で切れた件の数を言うこと
@@ -111,6 +118,8 @@ def test_language_conclusion(
         対話の返事を書くか
     cut: int
         途中で切れた件の数
+    total: int
+        ファイルにある件の数 (渡したのは先頭の 3 件)
     headline: str
         結論の見出し
     note: str
@@ -124,9 +133,10 @@ def test_language_conclusion(
         "question": ["a", "b", ""], "cut": [cut > 0, cut > 1, None],
         "prediction": ["x", "y", None], "status": ["ok", "ok", "skipped"],
     })
-    written = written_meta(
-        language_model(chat), {"frame": frame}, None, "cpu"
-    )
+    written = written_meta(language_model(chat), {"frame": frame}, None, {
+        "device": "cpu", "switched": None, "seconds": 3.0, "first": 3,
+        "total": total,
+    })
     brief = output_brief({
         "kind": "text", "output_form": "text", "column_output": False,
         "summary": {"rows": 3, "predicted": 2, "skipped": 1},
@@ -218,4 +228,5 @@ def test_text_result(
     assert reply.json()["written"] == {
         "given": "text", "file": False, "truth": None, "way": None,
         "limit": None, "cut": None, "device": None, "switched": None,
+        "seconds": None, "first": None, "total": None,
     }

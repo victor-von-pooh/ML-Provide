@@ -44,6 +44,11 @@ from ml_provide.array_items import (
     without_errors,
 )
 from ml_provide.array_view import parse_slice
+from ml_provide.asked_texts import (
+    WRONG_FIRST,
+    asked_source,
+    missing_library,
+)
 from ml_provide.briefs import (
     ahead_of,
     aligned_brief,
@@ -90,7 +95,7 @@ from ml_provide.class_words import (
     spoken,
     worded,
 )
-from ml_provide.devices import CPU, on_best_device, writes_language
+from ml_provide.devices import on_best_device, writes_language
 from ml_provide.formula_values import formula_values
 from ml_provide.licenses import bundle_licenses
 from ml_provide.member_ids import (
@@ -347,6 +352,8 @@ class PredictRequest(BaseModel):
     # 件数と種は整数だけ (真偽値, 文字, 小数を整数にしないため)
     count: Optional[StrictInt] = None
     seed: Optional[StrictInt] = None
+    # 言語モデルに渡すファイルの, 先頭だけを推論する件の数 (無ければ全て)
+    first: Optional[StrictInt] = None
     options: Optional[dict[str, Any]] = None
     rules: Optional[dict[str, Any]] = None
     forecast: bool = False
@@ -572,13 +579,14 @@ def bundle_view(entry: dict[str, Any]) -> dict[str, Any]:
         の設定の欄を出すか), accepts_photo (写真 1 枚を受け付けるか.
         読めない推論パッケージは偽), value_unit (数値の配列の予測の値の
         単位. 配列でなければ None), unit_note (予測を元の単位の値と言えない
-        ときの注意と直し方. 他は None)
+        ときの注意と直し方. 他は None), missing_library (推論に要るのに入って
+        いないライブラリの名前. 無ければ None)
     """
     # 消えた推論パッケージや壊れたパッケージは理由付き
     view: dict[str, Any] = {
         **entry, "ok": True, "error": None, "model_loaded": False,
         "uses_problem": True, "accepts_photo": False, "value_unit": None,
-        "unit_note": None,
+        "unit_note": None, "missing_library": None,
     }
     try:
         description, loaded = describe(str(entry["path"]))
@@ -589,6 +597,7 @@ def bundle_view(entry: dict[str, Any]) -> dict[str, Any]:
                 kind if isinstance(kind, str) else None
             ),
             accepts_photo=accepts_photo(description),
+            missing_library=missing_library(description),
             # (他の出力では, 推論パッケージの説明を読み直さない)
             value_unit=(
                 bundle_unit(entry) if is_array(description) else None
@@ -1813,6 +1822,25 @@ def predict(
     else:
         raise HTTPException(400, "推論するファイルか文を指定してください。")
 
+    # 言語モデルは, 文として読む列を決めてから渡す. 1 件に時間がかかるので, 先頭
+    # の数件だけも渡せる
+    given, options, asked = source, body.options, {}
+    if writes_language(bundle) and isinstance(source, Path) and (
+        body.first is None or body.first > 0
+    ):
+        try:
+            given, column, total = asked_source(
+                bundle, source, (options or {}).get("text_column"), body.first
+            )
+        except (OSError, ValueError) as error:
+            raise HTTPException(
+                400, without_reading_hint(str(error))
+            ) from error
+        options = {"text_column": column}
+        asked = {"first": body.first, "total": total}
+    elif body.first is not None:
+        raise HTTPException(400, WRONG_FIRST)
+
     # 手元の値で出せる一番先の答えまで出すため, 先の行を足して推論する
     # (段をつないだ推論と同じ判定. 何期も先の予測とは一緒に使えない)
     lag, _ = newest_basis([(bundle, [])])
@@ -1828,17 +1856,14 @@ def predict(
             }
             if bundle.from_search and decision:
                 extra = {"k": decision["k"]}
-            (bundle, result, unread), device, switched = on_best_device(
-                bundle, lambda place: answered(
-                    bundle, lambda chosen: ml_inference.infer(
-                        chosen, source, rules=spoken(chosen, rules),
-                        options=body.options, device=place,
-                        forecast=body.forecast,
-                        decision=spoken(chosen, decision), extend=extend,
-                        **extra
-                    ), settled=body.split is not None
-                )
-            )
+            ran = on_best_device(bundle, lambda place: answered(
+                bundle, lambda chosen: ml_inference.infer(
+                    chosen, given, rules=spoken(chosen, rules),
+                    options=options, device=place, forecast=body.forecast,
+                    decision=spoken(chosen, decision), extend=extend, **extra
+                ), settled=body.split is not None
+            ))
+            bundle, result, unread = ran.found
             ranking = ranking_meta(bundle, result, ranked) if ranked else None
         except Exception as error:
             # 画面で読み方を決められる推論パッケージは, 読めないファイルの
@@ -1874,13 +1899,16 @@ def predict(
     result["unused_checked"] = True
     view = save_result(
         request, bundle_id, bundle, result, described=described,
-        source=source, forecast=body.forecast, options=body.options,
+        source=source, forecast=body.forecast, options=options,
         ranked=ranked, ranking=ranking, ids=ids, warned=warned,
         extra=with_trained(bundle, with_terms(
             entry, undecided_guard(entry, result),
             request.app.state.problems_dir,
         )),
-        unread=unread, split=split, device=device, switched=switched,
+        unread=unread, split=split, how={
+            "device": ran.device, "switched": ran.switched,
+            "seconds": ran.seconds, **asked,
+        },
     )
 
     return view
@@ -2139,7 +2167,7 @@ def save_result(
     ranked: dict[str, Any], ranking: Optional[dict[str, Any]], ids: Any,
     warned: list[Any], extra: Optional[dict[str, Any]] = None,
     unread: Optional[Unread] = None, split: Optional[dict[str, Any]] = None,
-    device: str = CPU, switched: Optional[str] = None
+    how: Optional[dict[str, Any]] = None
 ) -> dict[str, Any]:
     """
     推論の結果に推論パッケージの値を添え, 結論を出し直して保存する関数
@@ -2177,10 +2205,8 @@ def save_result(
     split: Optional[dict[str, Any]] = None
         テスト用の分割の結果の, 今のやり方の値を読む決まりと, データセットが
         学習のときのままか (split_columns)
-    device: str = CPU
-        計算したデバイス
-    switched: Optional[str] = None
-        GPU で計算できずに CPU に切り替えた理由
+    how: Optional[dict[str, Any]] = None
+        言語モデルの動かし方 (written_meta の how)
 
     Returns
     ----------
@@ -2318,7 +2344,7 @@ def save_result(
         demand=demand_meta(bundle, result["frame"]),
         search=search_meta(bundle, result),
         segments=segments_meta(bundle),
-        written=written_meta(bundle, result, options, device, switched),
+        written=written_meta(bundle, result, options, how),
         top_classes=top_classes(bundle, result["frame"]),
         input_columns=input_columns_of(
             bundle, result["frame"], result.get("unused_columns"), ids

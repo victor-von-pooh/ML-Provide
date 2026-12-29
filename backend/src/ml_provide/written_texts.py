@@ -64,8 +64,7 @@ def shown_column(names: Any, columns: list[str]) -> Optional[str]:
 
 def written_meta(
     bundle: ml_inference.Bundle, result: dict[str, Any],
-    options: Optional[dict[str, Any]], device: str,
-    switched: Optional[str] = None
+    options: Optional[dict[str, Any]], how: Optional[dict[str, Any]] = None
 ) -> Optional[dict[str, Any]]:
     """
     文を書いた結果に残す, 渡した文の列, 正解の文の列, 書かせ方を返す関数
@@ -78,10 +77,10 @@ def written_meta(
         ML-Inference の infer の結果 (frame を持つ)
     options: Optional[dict[str, Any]]
         読み込みの設定 (text_column で文の列を選んだとき)
-    device: str
-        計算したデバイス
-    switched: Optional[str] = None
-        GPU で計算できずに CPU に切り替えた理由
+    how: Optional[dict[str, Any]] = None
+        言語モデルの動かし方. device (計算したデバイス), switched (CPU に切り替
+        えた理由), seconds (モデルの読み込みを除いた秒), first (先頭だけを渡した
+        件の数), total (ファイルにある件の数)
 
     Returns
     ----------
@@ -92,7 +91,10 @@ def written_meta(
         CONTINUE. ほかは None), limit (言語モデルに書かせる長さの上限のトークン
         の数. ほかは None), cut (その上限で途中で切れた件の数. ほかは None),
         device (言語モデルを計算したデバイス. ほかは None), switched (CPU に切
-        り替えた理由. 切り替えなければ None)
+        り替えた理由. 切り替えなければ None), seconds (言語モデルが 1 件を書く
+        のにかかった秒. 書いた件が無いか, ほかは None), first と total (言語モデ
+        ルにファイルの先頭だけを渡したときの, 渡した件の数と, ファイルにある件の
+        数. ほかは None)
     """
     if bundle.form != "text":
         return None
@@ -117,10 +119,39 @@ def written_meta(
         "cut": None if told is None or CUT_COLUMN not in columns else int(
             sum(value is True for value in frame[CUT_COLUMN].tolist())
         ),
-        "device": None if told is None else device, "switched": switched,
+        **run_facts({} if told is None else how or {}, frame),
     }
 
     return written
+
+
+def run_facts(how: dict[str, Any], frame: pd.DataFrame) -> dict[str, Any]:
+    """
+    言語モデルの動かし方のうち, 結果に残すものを返す関数
+
+    Parameters
+    ----------
+    how: dict[str, Any]
+        written_meta の how (言語モデルでなければ空)
+    frame: pd.DataFrame
+        予測の表
+
+    Returns
+    ----------
+    facts: dict[str, Any]
+        written_meta の device, switched, seconds, first, total
+    """
+    total, first = how.get("total"), how.get("first")
+    partial = total is not None and first is not None and first < total
+    made = int((frame["status"] == "ok").sum()) if how else 0
+    facts = {
+        "device": how.get("device"), "switched": how.get("switched"),
+        "seconds": round(how["seconds"] / made, 3) if made else None,
+        "first": first if partial else None,
+        "total": total if partial else None,
+    }
+
+    return facts
 
 
 def given_talks(
@@ -180,6 +211,11 @@ def written_lines(
     reply = written["way"] == REPLY
     did = f"{rows} 件に返事を書" if reply else f"{rows} 件の続きを書"
     cut = written.get("cut")
+    first, total = written.get("first"), written.get("total")
+    part = (
+        f"先頭の {first:,} 件だけに書かせました。ファイルには {total:,} 件あり"
+        "ます。" if first and total else ""
+    )
     note = (
         f"学習のときに決めた長さの上限 ({written.get('limit')} トークン) に届"
         f"いて、途中で切れた{'返事' if reply else '文'}は {cut:,} 件。"
@@ -187,7 +223,7 @@ def written_lines(
     )
 
     return f"{did}きました。", f"{did}いた", (
-        f"{note}{skipped_note or ''}" or None
+        f"{part}{note}{skipped_note or ''}" or None
     )
 
 
