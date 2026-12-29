@@ -48,6 +48,7 @@ import {
 } from '../../lib/outputs'
 import { stepsInTable, stepsNote } from '../../lib/formulaValues'
 import { FormulaValuesTable } from './FormulaValuesTable'
+import { GraphPicturesCard } from './GraphPicturesCard'
 import { WrittenTextsCard } from './WrittenTextsCard'
 import { SegmentsCard } from './SegmentsCard'
 import {
@@ -1926,6 +1927,9 @@ export function ResultPage() {
         {looked && madeCard}
         {(data.formula || data.step_values) && !nothing && (
           <FormulaValuesTable result={data} all={rowsHeading} />
+        )}
+        {data.graph_pictures && !nothing && (
+          <GraphPicturesCard key={`graphs:${data.id}`} result={data} />
         )}
         <WrittenTextsCard
           key={data.id}

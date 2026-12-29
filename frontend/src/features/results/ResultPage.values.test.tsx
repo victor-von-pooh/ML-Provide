@@ -54,6 +54,7 @@ const table = Array.from({ length: 7 }, (_, index) => ({
 let shown = direction
 
 const rows = vi.hoisted(() => vi.fn())
+const graphs = vi.hoisted(() => vi.fn())
 
 vi.mock('../../api/client', async () =>
   (await import('../../test/mockClient')).mockClient({
@@ -61,6 +62,7 @@ vi.mock('../../api/client', async () =>
       result: () => Promise.resolve(shown),
       bundle: () => Promise.reject(new Error('無い')),
       rows,
+      resultGraphs: graphs,
       resultArrays: () => Promise.reject(new Error('無い')),
       artifactUrl: () => '',
       downloadUrl: (id: string) => `/api/results/${id}/download`,
@@ -114,6 +116,39 @@ test('求めた値の先頭の 5 件を、欄を開かなくても結論のす�
   expect(
     screen.getByText('残りの 2 件は、「詳しく見る」の「求めた値の表」と、CSV の書き出しにある。'),
   ).toBeInTheDocument()
+})
+
+test('グラフの図は、求めた値の表のすぐ下に 1 つだけ出す', async () => {
+  graphs.mockResolvedValue({
+    table: 'graphs',
+    count: 1,
+    most_nodes: 300,
+    most_edges: 3000,
+    columns: ['向き'],
+    graphs: [
+      {
+        name: '町',
+        reason: '',
+        nodes: 2,
+        edges: 1,
+        picture: { names: ['駅前', '港'], x: [0, 1], y: [0, 0], from: [0], to: [1] },
+        values: { 向き: [30] },
+      },
+    ],
+  })
+  show({ ...direction, graph_pictures: true })
+  // 同じ欄が 2 つあれば, ここで止まる
+  const picture = await screen.findByRole('region', { name: '求めた値の図' })
+  const values = screen.getByRole('table', { name: '求めた値' })
+  expect(values.compareDocumentPosition(picture)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+})
+
+test('グラフの図の記録が無い結果では、図を取りに行かない', async () => {
+  graphs.mockClear()
+  show(direction)
+  await screen.findByRole('table', { name: '求めた値' })
+  expect(screen.queryByRole('region', { name: '求めた値の図' })).toBeNull()
+  expect(graphs).not.toHaveBeenCalled()
 })
 
 test('件の名前が計算に使っていないファイルのものなら、欄を開かなくても表の下で伝える', async () => {

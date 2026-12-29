@@ -198,6 +198,43 @@ export interface Writing {
   error: string | null
 }
 
+/** グラフ 1 枚の頂点の置き場所と, 辺の両端 (頂点の番号. 頂点の表に無い頂点なら null) */
+export interface GraphPicture {
+  names: (string | null)[]
+  /** 置き場所. 横も縦も 0 から始まり, 長い方の端が 1 */
+  x: number[]
+  y: number[]
+  from: (number | null)[]
+  to: (number | null)[]
+}
+
+/** 図にするグラフの 1 枚 */
+export interface PicturedGraph {
+  name: string
+  /** 推論しなかった理由 (推論したグラフは空) */
+  reason: string
+  nodes: number
+  edges: number
+  /** 大きすぎて図にしていないグラフは null */
+  picture: GraphPicture | null
+  /** 列ごとの求めた値 (頂点か辺の順. グラフ 1 枚に 1 つの値なら 1 つ) */
+  values: Record<string, (number | null)[]>
+}
+
+/** 始めの何枚かのグラフの図と, 求めた値 (`GET /api/results/{id}/graphs`) */
+export interface GraphPictures {
+  /** 値が 1 行に 1 つある表 */
+  table: 'nodes' | 'edges' | 'graphs'
+  /** 渡したグラフの枚数 (graphs は始めの何枚かだけ) */
+  count: number
+  /** 図にする頂点と辺の数の上限 */
+  most_nodes: number
+  most_edges: number
+  /** 求めた値の列 */
+  columns: string[]
+  graphs: PicturedGraph[]
+}
+
 /** 書いた式で求める値の説明 */
 export interface FormulaInfo {
   name: string
@@ -1624,6 +1661,8 @@ export interface Result {
   output_runs?: { name: string; steps: number; empty: number; seconds?: number }[] | null
   /** 書いた式で値を求めた結果の, 値の名前と式 (他の結果は無い) */
   formula?: FormulaInfo | null
+  /** グラフの答えの図 (`GET /api/results/{id}/graphs`) を残した結果か */
+  graph_pictures?: boolean
   /** 文を書いた結果の, 渡した文と正解の文の列 (他の結果と, 前に保存した結果は無いか null) */
   written?: WrittenInfo | null
   /** 入力の配列の値の型 (複素数の配列は complex64. 実数の配列, 他の結果, 分からない結果は null) */

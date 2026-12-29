@@ -4312,6 +4312,7 @@ def result_view(
         "demand": meta.get("demand"),
         "search": meta.get("search"),
         "formula": meta.get("formula"),
+        "graph_pictures": bool(meta.get("graphs")),
         "segments": meta.get("segments"),
         "written": meta.get("written"),
         "top_classes": meta.get("top_classes"),
