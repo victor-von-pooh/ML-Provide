@@ -11,6 +11,7 @@ import logging
 import re
 from collections.abc import Callable, Iterator
 from datetime import datetime
+from functools import partial
 from pathlib import Path
 from typing import Any, Optional
 
@@ -38,15 +39,22 @@ from ml_provide.experiments import (
     known_projects,
     origin_ids,
     row_time,
+    row_verdict,
     run_of,
     usable_rows,
     values_of,
 )
 from ml_provide.formula_values import same_training
+from ml_provide.one_request import once, one_request, real_place
 from ml_provide.part_names import part_title
 from ml_provide.part_trainings import part_training, remaining_summary
 from ml_provide.policies import read_policies
-from ml_provide.problem_files import from_project, read_problem, stored_id
+from ml_provide.problem_files import (
+    from_project,
+    handoff_once,
+    is_stored_as,
+    read_problem,
+)
 from ml_provide.problems import problem_state
 from ml_provide.result_verdicts import result_verdict, with_bundle_decision
 from ml_provide.store import Store
@@ -294,12 +302,38 @@ def progress_state(
     return progress
 
 
-def experiment_kinds(
-    request: Request, problem_id: str, whole: bool = False
-) -> tuple[list[dict[str, Any]], bool]:
+def recorded_projects(
+    request: Request, problem_id: Optional[str]
+) -> list[dict[str, Any]]:
     """
-    問題の学習のプロジェクトに, 推論パッケージを持つ実験があるかをパッケージの
-    種類ごとに返す関数
+    問題の設定が記録した学習のプロジェクトを返す関数
+
+    Parameters
+    ----------
+    request: Request
+        リクエスト
+    problem_id: Optional[str]
+        問題の識別子 (None なら全ての問題の設定を読む)
+
+    Returns
+    ----------
+    projects: list[dict[str, Any]]
+        known_projects の並び (1 回の要求の中では 1 回だけ調べる)
+    """
+    problems_dir: Path = request.app.state.problems_dir
+    projects = once(
+        ("recorded_projects", str(problems_dir), problem_id),
+        lambda: known_projects(problems_dir, problem_id)
+    )
+
+    return projects
+
+
+def experiment_rows(
+    request: Request, problem_id: str, whole: bool = False
+) -> list[dict[str, Any]]:
+    """
+    問題の学習のプロジェクトの, 推論パッケージを持つ実験の行を返す関数
 
     Parameters
     ----------
@@ -314,29 +348,58 @@ def experiment_kinds(
 
     Returns
     ----------
-    found: tuple[list[dict[str, Any]], bool]
-        推論パッケージを持つ実験の行 (結果の良し悪しの判定 verdict 付き.
-        推論パッケージを作れなかった値の行は除く) と, 方策パッケージを持つ
-        実験があるか (記録が無い, 場所が無いプロジェクトは数えない)
+    rows: list[dict[str, Any]]
+        行 (新しい順. 推論パッケージを作れなかった値の行は除く). 結果の
+        良し悪しの判定は入れず, 使う行だけ row_verdict で読む (実験の数だけ
+        評価のファイルを読まないため)
     """
     # 実験の一覧の絞りと同じ規則 (登録の有無は問わない)
     problems_dir: Path = request.app.state.problems_dir
-    known = known_projects(problems_dir, None if whole else problem_id)
-    listing = collect_rows(
-        problems_dir, {}, BUNDLE_DIR, BUNDLE_FILE, "bundle_id", problem_id,
-        known
+    known = recorded_projects(request, None if whole else problem_id)
+    listing = once(
+        ("experiment_rows", str(problems_dir), problem_id, whole),
+        lambda: collect_rows(
+            problems_dir, {}, BUNDLE_DIR, BUNDLE_FILE, "bundle_id",
+            problem_id, known, judge=False
+        )
     )
     # 段ごとのプロジェクトを上限で打ち切るときは, 残る実験がプロジェクトの
     # 並びで変わるので, 実験の一覧と同じ並びで集め直す
     if listing["truncated"] and len(known) > 1 and not whole:
-        found = experiment_kinds(request, problem_id, whole=True)
-        return found
+        rows = experiment_rows(request, problem_id, whole=True)
+        return rows
+    rows = usable_rows(listing["experiments"])
+
+    return rows
+
+
+def experiment_kinds(
+    request: Request, problem_id: str
+) -> tuple[list[dict[str, Any]], bool]:
+    """
+    問題の学習のプロジェクトに, 推論パッケージを持つ実験があるかをパッケージの
+    種類ごとに返す関数
+
+    Parameters
+    ----------
+    request: Request
+        リクエスト
+    problem_id: str
+        問題の識別子
+
+    Returns
+    ----------
+    found: tuple[list[dict[str, Any]], bool]
+        推論パッケージを持つ実験の行 (experiment_rows) と, 方策パッケージを
+        持つ実験があるか (記録が無い, 場所が無いプロジェクトは数えない)
+    """
+    rows = experiment_rows(request, problem_id)
     policies = bool(collect_rows(
-        problems_dir, {}, POLICY_DIR, POLICY_FILE, "policy_id", problem_id,
-        known
+        request.app.state.problems_dir, {}, POLICY_DIR, POLICY_FILE,
+        "policy_id", problem_id, recorded_projects(request, problem_id)
     )["experiments"])
 
-    return usable_rows(listing["experiments"]), policies
+    return rows, policies
 
 
 def is_left_out(request: Request, problem_id: str) -> bool:
@@ -362,7 +425,7 @@ def is_left_out(request: Request, problem_id: str) -> bool:
     problems_dir: Path = request.app.state.problems_dir
     rows = collect_rows(
         problems_dir, {}, BUNDLE_DIR, BUNDLE_FILE, "bundle_id", problem_id,
-        known_projects(problems_dir, problem_id)
+        recorded_projects(request, problem_id), judge=False
     )["experiments"]
     left_out = any(
         row.get("reason") for row in rows
@@ -397,11 +460,11 @@ def problem_bundles(
     store = get_store(request)
     problems_dir: Path = request.app.state.problems_dir
     # 出どころはその問題のプロジェクトとだけ比べる (ほかの問題の設定は読まない)
-    projects = known_projects(problems_dir, problem_id)
+    projects = recorded_projects(request, problem_id)
     linked: list[dict[str, Any]] = []
     origin: list[dict[str, Any]] = []
     for entry in store.read(quarantine=False):
-        if stored_id(entry.get("problem"), problems_dir) == problem_id:
+        if is_stored_as(entry.get("problem"), problem_id, problems_dir):
             linked.append(entry)
         elif problem_id in origin_ids(entry, projects):
             origin.append(entry)
@@ -462,13 +525,23 @@ def results_with(
         結果の識別子と result.yaml の中身 (読めない結果と, 途中で消えた
         結果は飛ばす). 識別子がどの項目の値かは, 受け取る側で確かめる
     """
-    for result_id in store.result_ids():
+    # 1 件の進みで, 識別子を替えて何度も見て回るので, 1 回の要求の中では,
+    # 書かれていないと分かった識別子を探し直さない (文字は残さない. 結果が
+    # 多いとメモリを使うため)
+    root = str(store.results_dir)
+    absent: dict[str, set[str]] = once(("absent_ids", root), dict)
+    for result_id in once(("result_ids", root), store.result_ids):
+        if result_id in absent and ids <= absent[result_id]:
+            continue
         place = store.results_dir / result_id
         try:
             text = (place / "result.yaml").read_text(encoding="utf-8")
             if not mentions(text, ids):
+                absent.setdefault(result_id, set()).update(ids)
                 continue
-            meta = read_meta(place)
+            meta = once(
+                ("result_meta", root, result_id), partial(read_meta, place)
+            )
         except RESULT_ERRORS:
             continue
         yield result_id, meta
@@ -859,28 +932,35 @@ def progress_of(request: Request, problem_id: str) -> dict[str, Any]:
         ))
         return progress
 
+    # 受け渡しの値 (確認に error が残る問題では ValueError). 作れれば確認も
+    # 通っているので, 時間のかかる確認を重ねない. TypeError と KeyError
+    # などは握らず 500
+    upgraded = ml_quest.upgrade_problem(problem)
+    unfinished = ml_quest.get_value(upgraded, "ml.use") is not True
+    refused: Optional[ValueError] = None
+    if not unfinished:
+        try:
+            handoff_once(problem)
+        except ValueError as error:
+            refused = error
+
     # 書きかけの問題 (機械学習を使うか答えていないか, 確認に error が
     # 残る) の判定
-    upgraded = ml_quest.upgrade_problem(problem)
-    unfinished = ml_quest.get_value(upgraded, "ml.use") is not True or any(
+    if unfinished or (refused is not None and any(
         item["level"] == "error" for item in ml_quest.check(upgraded)
-    )
-    if unfinished:
+    )):
         progress = progress_state(
             "blocked", "問題の設定が仕上がっていません (問題の設定の段階で"
             "仕上げてください)。", "problem"
         )
         return progress
 
-    # 受け渡しの値を作れない問題 (データの分け方のエラーなど) の 422.
-    # TypeError と KeyError などは握らず 500
-    try:
-        ml_quest.handoff(problem)
-    except ValueError as error:
-        LOGGER.warning("受け渡しの値を作れません", exc_info=error)
+    # 受け渡しの値を作れない問題 (データの分け方のエラーなど) の 422
+    if refused is not None:
+        LOGGER.warning("受け渡しの値を作れません", exc_info=refused)
         raise HTTPException(
             422, "問題の設定から受け渡しの値を作れません。"
-        ) from error
+        ) from refused
 
     # その問題の推論パッケージが無いとき
     linked, origin, policies = problem_bundles(request, problem_id)
@@ -956,7 +1036,7 @@ def progress_of(request: Request, problem_id: str) -> dict[str, Any]:
         )
         return progress
     # 学習し直した新しい実験 (開くと自動で登録する)
-    rows, _ = experiment_kinds(request, problem_id)
+    rows = experiment_rows(request, problem_id)
     fresh = fresh_row(request, problem_id, rows, linked + origin)
     if fresh is not None:
         label, action = predict_action({"path": fresh["path"]})
@@ -1504,7 +1584,7 @@ def missing_step(
         次にすること (next_step の形)
     """
     # 段の推論パッケージを持つ実験 (段の学習のプロジェクトの出力先の下)
-    rows, _ = experiment_kinds(request, problem_id)
+    rows = experiment_rows(request, problem_id)
     projects = {str(link["id"]): link["project"] for link in chain["parts"]}
     part_rows = {
         name: [row for row in rows
@@ -1569,7 +1649,7 @@ def fresh_parts(
     names: list[str]
         新しい実験のある段の名前 (段の順)
     """
-    rows, _ = experiment_kinds(request, problem_id)
+    rows = experiment_rows(request, problem_id)
     names = [
         str(link["id"]) for link in chain["parts"]
         if part_fresh(request, problem_id, rows, entries, link["project"])
@@ -1592,7 +1672,7 @@ def part_fresh(
     problem_id: str
         問題の識別子
     rows: list[dict[str, Any]]
-        問題の推論パッケージを持つ実験の行 (新しい順. 判定 verdict 付き)
+        問題の推論パッケージを持つ実験の行 (新しい順)
     entries: list[dict[str, Any]]
         登録した推論パッケージ (登録の順)
     project: Optional[str]
@@ -1720,16 +1800,20 @@ def get_progress(request: Request, problem: str) -> dict[str, Any]:
         場所は 422
     """
     # 読めない場所の 422 (例外の文は出さない) と, 形のエラーの 500
-    try:
-        progress = progress_of(request, problem)
-    except (OSError, RuntimeError) as error:
-        LOGGER.warning("記録の場所を調べられません", exc_info=error)
-        raise HTTPException(
-            422, "記録の場所を調べられません (権限と、循環したリンクが無い"
-            "ことを確認してください)。"
-        ) from error
+    # (ML-Studio のホームが問題の数だけ呼ぶので, 同じファイルと場所を 1 回の
+    # 要求の中で調べ直さない)
+    with one_request():
+        try:
+            progress = progress_of(request, problem)
+        except (OSError, RuntimeError) as error:
+            LOGGER.warning("記録の場所を調べられません", exc_info=error)
+            raise HTTPException(
+                422, "記録の場所を調べられません (権限と、循環したリンクが無い"
+                "ことを確認してください)。"
+            ) from error
+        name = problem_title(request, problem)
 
-    return {**progress, "problem_name": problem_title(request, problem)}
+    return {**progress, "problem_name": name}
 
 
 def problem_title(request: Request, problem_id: str) -> Optional[str]:
@@ -1767,7 +1851,7 @@ def auto_candidate(
     Parameters
     ----------
     rows: list[dict[str, Any]]
-        推論パッケージを持つ実験の行 (新しい順. 判定 verdict 付き)
+        推論パッケージを持つ実験の行 (新しい順)
 
     Returns
     ----------
@@ -1776,8 +1860,9 @@ def auto_candidate(
         を登録するかはユーザーが判定を見て決めるため)
     """
     # 学習・評価の段階は選んだ実験を残さないので, 最も新しいものを使う
+    # (判定は選ぶまでの行だけ読む)
     row = next(
-        (item for item in rows if item["verdict"]["level"] != "bad"), None
+        (item for item in rows if row_verdict(item)["level"] != "bad"), None
     )
 
     return row
@@ -1830,7 +1915,7 @@ def made_from_row(entry: dict[str, Any], row: dict[str, Any]) -> bool:
         if not isinstance(text, str):
             continue
         try:
-            place = Path(text).expanduser().resolve()
+            place = real_place(Path(text).expanduser())
         except (OSError, RuntimeError, ValueError):
             continue
         if place == bundle or place.is_relative_to(run):
@@ -1878,8 +1963,7 @@ def fresh_row(
     problem_id: str
         問題の識別子
     rows: list[dict[str, Any]]
-        学習のプロジェクトの推論パッケージを持つ実験の行 (新しい順. 判定
-        verdict 付き)
+        学習のプロジェクトの推論パッケージを持つ実験の行 (新しい順)
     entries: list[dict[str, Any]]
         その問題 (段に分けた問題では段) の推論パッケージの登録
 
@@ -1890,19 +1974,24 @@ def fresh_row(
         作られておらず, どの登録よりも後にでき, 前に自動で登録していない
         ならその行. 登録が無ければ None (最初の 1 回の自動の登録で扱う)
     """
+    # どの実験よりも後に登録していれば, 新しい実験は無い (下の時刻の比べと
+    # 同じ. 判定のファイルを読まずに済ませる)
+    stamps = [stamp for stamp in map(added_time, entries)
+              if stamp is not None]
+    if not entries or not rows or (
+        stamps and max(stamps) >= max(map(row_time, rows))
+    ):
+        return None
     # 新しい実験の後に古い実験を選んで登録したときは, ユーザーの選択を覆さない
     chosen = auto_candidate(rows)
-    if not entries or chosen is None:
+    if chosen is None:
         return None
     if (problem_id, chosen["path"]) in auto_tried(request):
         return None
     if any(made_from_row(entry, chosen) for entry in entries):
         return None
     made = row_time(chosen)
-    if any(
-        stamp is not None and stamp >= made
-        for stamp in map(added_time, entries)
-    ):
+    if any(stamp >= made for stamp in stamps):
         return None
 
     return chosen
@@ -1960,7 +2049,7 @@ def auto_register(request: Request, problem_id: str) -> dict[str, Any]:
     if chained:
         outcome.update(chain_register(request, problem_id, problem))
         return outcome
-    rows, _ = experiment_kinds(request, problem_id, whole=True)
+    rows = experiment_rows(request, problem_id, whole=True)
     if not rows:
         return outcome
     if fresh:
@@ -2009,7 +2098,7 @@ def chain_register(
         "reason": None
     }
     upgraded = ml_quest.upgrade_problem(problem)
-    rows, _ = experiment_kinds(request, problem_id, whole=True)
+    rows = experiment_rows(request, problem_id, whole=True)
     entries = get_store(request).read(quarantine=False)
     for index in range(len(upgraded["ml"]["parts"])):
         # 推論パッケージがある段は, 新しい実験があるときだけ登録する

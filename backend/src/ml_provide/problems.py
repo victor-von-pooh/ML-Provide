@@ -19,12 +19,13 @@ from ml_quest.problem import skips_payoff
 from pydantic import BaseModel, Field
 
 from ml_provide.api import find_bundle, get_store
-from ml_provide.cache import describe, read_bundle
+from ml_provide.cache import describe, light_bundle
 from ml_provide.class_words import spoken, worded
 from ml_provide.problem_files import (
     DECISION_KINDS,
     SHAPE_ERRORS,
     bundle_problem,
+    handoff_once,
     problem_file,
     project_file,
     read_problem,
@@ -813,7 +814,7 @@ def linked_view(
     if form == LANGUAGE and not ml_quest.is_composed(problem):
         form = "text"
     try:
-        stages = ml_quest.handoff(problem)
+        stages = handoff_once(problem)
         # 問題の意思決定と結論の決め方は, 列の出力の推論パッケージにだけ使う
         handled = is_column_part(problem) and form is None
     except SHAPE_ERRORS as error:
@@ -822,7 +823,7 @@ def linked_view(
         ) from error
     try:
         # (当たりのクラスは, 問題と同じくデータに書いてある値で扱う)
-        bundle = worded(read_bundle(str(entry["path"])))
+        bundle = worded(light_bundle(str(entry["path"])))
     except Exception as error:
         message = unit_hint(error) or f"推論パッケージを読めません: {inner(error)}。"
         raise mark_user_code(HTTPException(422, message)) from error
