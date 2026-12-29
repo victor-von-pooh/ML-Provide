@@ -46,7 +46,7 @@ from ml_provide.rivals import (
     RESTORE_SOURCE,
     UNIT_NOTE,
 )
-from ml_provide.skips import skip_text
+from ml_provide.skips import graphs_text, skip_text
 from ml_provide.splits import SPLIT_CHANGED, SPLIT_SAME
 from ml_provide.terms import PARTICLES as TERMS_PARTICLES
 from ml_provide.trained_rows import (
@@ -1578,8 +1578,8 @@ def output_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
     # 答えの表に行の無いグラフは, 件数に入らないので, 理由の文を必ず添える
     skipped_note = "".join([
         *(meta.get("skipped_sentences") or []),
-        *([f"推論しなかったのは{answers_text(formula, skipped)}。"
-           f"{skip_text(meta, skipped)}"]
+        *([f"推論しなかったのは{answers_text(formula, skipped)}"
+           f"{graphs_text(meta, skipped)}。{skip_text(meta, skipped)}"]
           if is_number(skipped) and skipped > 0 else [])
     ]) or None
     if summary["predicted"] == 0:

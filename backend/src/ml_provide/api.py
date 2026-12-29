@@ -157,7 +157,7 @@ from ml_provide.samples import write_samples
 from ml_provide.segments import segments_meta
 from ml_provide.sentences import inner
 from ml_provide.shades import picture_channels, picture_view, result_shade
-from ml_provide.skips import skip_reasons
+from ml_provide.skips import skip_reasons, skipped_graphs
 from ml_provide.sounds import (
     AUDIO_TYPES,
     input_audio,
@@ -2406,6 +2406,10 @@ def save_result(
         ),
         # 推論しなかった件の理由と件の数 (結果の先頭に出す)
         skip_reasons=skip_reasons(result["frame"]),
+        # 推論しなかった頂点や辺のあるグラフの名前 (どれを直すかが分かるように)
+        skipped_graphs=skipped_graphs(
+            result["frame"], result.get("formula") or {}
+        ),
         source_path=(
             str(source) if isinstance(source, Path)
             else str(ranked["path"]) if ranked.get("path") else None
