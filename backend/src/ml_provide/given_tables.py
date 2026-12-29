@@ -204,8 +204,8 @@ def example_numbers(record: dict[str, Any]) -> list[str]:
     Returns
     ----------
     numbers: list[str]
-        学習した範囲の中の, 小さいもの, 中ほど, 大きいもの (記録に値も範囲も無けれ
-        ば空)
+        学習した範囲の中の, 小さいもの, 中ほど, 大きいもの. 範囲の両端が整数なら, 整
+        数だけを返す (記録に値も, 数の範囲も無ければ空)
     """
     try:
         values = sorted({float(value) for value in record.get("values") or []})
@@ -220,7 +220,9 @@ def example_numbers(record: dict[str, Any]) -> list[str]:
         high, (int, float)
     ):
         return []
-    whole = record.get("type") == "integer"
+
+    # 写真などと一緒に置いた表の列は, 整数でも記録の型が文字なので, 型では決めない
+    whole = isinstance(low, int) and isinstance(high, int)
     picked = [low + (high - low) * place for place in PLACES]
     numbers = [str(round(value)) if whole else f"{value:.{DIGITS}g}"
                for value in picked]
@@ -234,8 +236,8 @@ def trained_range(
     """
     学習に使った表が残っていれば, 数の列の範囲を読む関数
 
-    文字で読む表 (写真と一緒に置いた metadata.csv など) の列は, 値の種類が多いと, 学
-    習したデータの記録に範囲が残らない
+    前に書き出したデータセットでは, 文字で読む表 (写真と一緒に置いた metadata.csv な
+    ど) の列に値の種類が多いと, 学習したデータの記録に範囲が無い
 
     Parameters
     ----------
@@ -249,8 +251,8 @@ def trained_range(
     Returns
     ----------
     record: dict[str, Any]
-        type, min, max (表が無いか, 学習の後に書き出し直したか, 前処理で値の大きさ
-        を変えていれば空)
+        min, max (整数の列なら整数. 表が無いか, 学習の後に書き出し直したか, 前処理で
+        値の大きさを変えていれば空)
     """
     if any(name in step_columns(step) and step["op"] not in SAME_STEPS
            for step in steps):
@@ -264,11 +266,12 @@ def trained_range(
             root / "train.parquet", columns=[name]
         )[name].dropna()
         low, high = float(column.min()), float(column.max())
+        whole = pd.api.types.is_integer_dtype(column)
     except (OSError, RuntimeError, TypeError, ValueError, KeyError):
         return {}
     record = {} if pd.isna(low) or pd.isna(high) else {
-        "type": "integer" if pd.api.types.is_integer_dtype(column)
-        else "float", "min": low, "max": high
+        "min": int(low) if whole else low,
+        "max": int(high) if whole else high,
     }
 
     return record

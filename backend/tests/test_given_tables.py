@@ -18,7 +18,11 @@ from ml_inference import make_bundle
 from ml_modelcontrol import build_model
 from test_formula_values import PICTURE, client, layer, write_pictures
 
-from ml_provide.given_tables import column_kind, given_table
+from ml_provide.given_tables import (
+    column_kind,
+    example_numbers,
+    given_table,
+)
 
 # 学習に使う写真の枚数と, 種類の名前 (番号の順)
 COUNT = 12
@@ -60,7 +64,8 @@ def write_signs(root: Path, table: dict[str, Any]) -> Path:
 
 def make(
     root: Path, source: Path, steps: list[dict[str, Any]],
-    inputs: dict[str, Optional[str]], place: Optional[Path] = None
+    inputs: dict[str, Optional[str]], place: Optional[Path] = None,
+    ranged: bool = True
 ) -> Path:
     """
     入力ごとのモデルの和で写真を作る式の推論パッケージを作る関数
@@ -77,6 +82,9 @@ def make(
         入力の名前から, 使う列の名前 (写真なら None)
     place: Optional[Path] = None
         推論パッケージを書く場所 (None なら root の bundle)
+    ranged: bool = True
+        列の記録に値の範囲を残すか (False なら, 範囲を残さなかったころのデータセット
+        と同じ形にする)
 
     Returns
     ----------
@@ -94,6 +102,15 @@ def make(
             {"name": "columns", "kind": "table", "columns": columns}
         ]
     export_dataset(load_data(source), recipe, root / "dataset")
+    if not ranged:
+        file = root / "dataset" / "dataset.yaml"
+        info = yaml.safe_load(file.read_text(encoding="utf-8"))
+        for column in info["written"]["columns"].values():
+            column.pop("min", None)
+            column.pop("max", None)
+        file.write_text(yaml.safe_dump(
+            info, allow_unicode=True, sort_keys=False
+        ), encoding="utf-8")
     head = "columns." if folder else ""
     sizes = {name: PICTURE if column is None else (1,)
              for name, column in inputs.items()}
@@ -208,10 +225,16 @@ def test_many_names(client: TestClient, tmp_path: Path) -> None:
     assert table["rows"] == [[name] for name in names[1:4]]
 
 
-def test_range_from_trained_data(client: TestClient, tmp_path: Path) -> None:
+@pytest.mark.parametrize("to, widths", [
+    ("float", [round(1.01 + 0.037 * index, 3) for index in range(80)]),
+    ("int", [*range(80)]),
+])
+def test_range_from_trained_data(
+    client: TestClient, tmp_path: Path, to: str, widths: list[float]
+) -> None:
     """
-    記録に値の範囲が残らない数の列では, 学習したデータが残っていて変わっていないとき
-    だけ, その範囲から例を作ることを確かめる関数
+    記録に値の範囲が無い数の列では, 学習したデータが残っていて変わっていないときだけ,
+    その範囲から例を作ることを確かめる関数
 
     Parameters
     ----------
@@ -219,6 +242,10 @@ def test_range_from_trained_data(client: TestClient, tmp_path: Path) -> None:
         クライアント
     tmp_path: Path
         一時ディレクトリ
+    to: str
+        列を直す型
+    widths: list[float]
+        列の値
 
     Returns
     ----------
@@ -230,12 +257,13 @@ def test_range_from_trained_data(client: TestClient, tmp_path: Path) -> None:
     for folder in (run, marker.parent):
         folder.mkdir(parents=True)
     marker.write_text("{}", encoding="utf-8")
-    widths = [round(1.01 + 0.037 * index, 3) for index in range(80)]
     source = write_signs(project, {"横": widths})
     (run / "run.json").write_text(json.dumps({"status": "completed"}))
     (run / "config.yaml").write_text("data: {dataset: dataset}\n")
-    bundle = make(project, source, STEPS[1:], {"width": "横"},
-                  run / "inference")
+    bundle = make(
+        project, source, [{"op": "cast", "columns": ["横"], "to": to}],
+        {"width": "横"}, run / "inference", ranged=False
+    )
     # 学習の起動の記録が無ければ, 学習のときのままかが分からない
     view = given(client, bundle)
     entry, description = {"path": str(bundle)}, view["description"]
@@ -253,12 +281,40 @@ def test_range_from_trained_data(client: TestClient, tmp_path: Path) -> None:
         numbers = [float(cell) for cell, in table["rows"]]
         assert len(numbers) == 3
         assert widths[0] < numbers[0] < numbers[1] < numbers[2] < widths[-1]
+        assert to == "float" or all(cell.isdigit() for cell, in table["rows"])
 
     with file.open("a", encoding="utf-8") as stream:
         stream.write("# 書き出し直した\n")
     table = given_table(entry, description)
     assert table["columns"][0]["kind"] == "number"
     assert table["rows"] == []
+
+
+@pytest.mark.parametrize("record, numbers", [
+    ({"type": "text", "min": 0, "max": 59}, ["15", "30", "44"]),
+    ({"type": "text", "min": 0.0, "max": 59.0}, ["14.8", "29.5", "44.2"]),
+    ({"type": "text", "min": -0.5, "max": 1.5}, ["0", "0.5", "1"]),
+    ({"type": "integer", "min": 0, "max": 59}, ["15", "30", "44"]),
+    ({"type": "text", "min": "2024-01-01 00:00:00",
+      "max": "2024-02-29 00:00:00"}, []),
+    ({"type": "text"}, []),
+])
+def test_example_numbers(record: dict[str, Any], numbers: list[str]) -> None:
+    """
+    範囲だけが分かる列の例を, 両端が整数なら整数だけで作ることを確かめる関数
+
+    Parameters
+    ----------
+    record: dict[str, Any]
+        学習したデータの列の記録. 写真と一緒に置いた表の列の型は, 数でも text
+    numbers: list[str]
+        例に出す値
+
+    Returns
+    ----------
+    None
+    """
+    assert example_numbers({**record, "kinds": 60}) == numbers
 
 
 def test_others_are_not_told(client: TestClient, tmp_path: Path) -> None:
