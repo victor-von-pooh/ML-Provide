@@ -165,6 +165,18 @@ describe('作ったものの結果の画面', () => {
     expect(screen.queryByText('左/01.png')).not.toBeInTheDocument()
   })
 
+  it('件の名前が計算に使っていないファイルのものなら、名前のすぐ下で伝える', async () => {
+    named = ['前/00.png']
+    const name_note =
+      '件の名前は「前」のファイルです。計算に使った画像は「後」で、場所は結果の表の「後」の列にあります。'
+    show({ ...picture, name_note })
+    const name = await screen.findByText('前/00.png')
+    const note = screen.getByText(name_note)
+    const image = await screen.findByRole('img', { name: /^画像 \(0 行目/ })
+    expect(name.compareDocumentPosition(note)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(note.compareDocumentPosition(image)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+  })
+
   it('写真を渡した結果では、使った元の画像を、選んだ件の出力の横に並べる', async () => {
     const image = [[0, 255]]
     inputs.mockImplementation((_id: string, index: number) =>

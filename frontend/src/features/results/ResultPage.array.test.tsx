@@ -659,6 +659,19 @@ describe('数値の配列の結果の画面', () => {
     expect(screen.queryByText('温度/01.npy')).toBeNull()
   })
 
+  it('件の名前が計算に使っていないファイルのものなら、件の番号のすぐ下で伝える', async () => {
+    const name_note =
+      '件の名前のファイルは、計算に使っていません。計算に使った配列の場所は、結果の表の「温度」の列にあります。'
+    result = { ...base, name_note }
+    renderPage()
+    const [figure] = await screen.findAllByRole('figure')
+    const note = screen.getByText(name_note)
+    expect(screen.getByLabelText('件 (#)').compareDocumentPosition(note)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    )
+    expect(note.compareDocumentPosition(figure!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+  })
+
   it('比べていない理由を理由の欄に出しているときは、同じ文を図の下で繰り返さない', async () => {
     result = {
       ...base,

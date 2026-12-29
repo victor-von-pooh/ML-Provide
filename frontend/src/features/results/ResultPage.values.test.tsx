@@ -116,6 +116,21 @@ test('求めた値の先頭の 5 件を、欄を開かなくても結論のす�
   ).toBeInTheDocument()
 })
 
+test('件の名前が計算に使っていないファイルのものなら、欄を開かなくても表の下で伝える', async () => {
+  const name_note =
+    '件の名前は「前」のファイルです。計算に使った画像は「後」で、場所は結果の表の「後」の列にあります。'
+  show({ ...direction, name_note, sentences: [...direction.sentences, name_note] })
+  const values = await screen.findByRole('table', { name: '求めた値' })
+  const card = within(values.closest('section')!)
+  expect(card.getByText(name_note)).toBeVisible()
+})
+
+test('件の名前のファイルで計算した結果では、名前のことは何も言わない', async () => {
+  show({ ...direction, name_note: null })
+  await screen.findByRole('table', { name: '求めた値' })
+  expect(screen.queryByText(/^件の名前/)).toBeNull()
+})
+
 test('1 件も求められなければ、値の無い表は出さない', async () => {
   show({ ...direction, summary: { rows: 7, predicted: 0, skipped: 7 } })
   expect(await screen.findByText('6 件で「向き」を求めた')).toBeInTheDocument()

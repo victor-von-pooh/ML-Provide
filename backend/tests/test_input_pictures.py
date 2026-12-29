@@ -9,11 +9,12 @@ from typing import Any
 import numpy as np
 import pandas as pd
 import pytest
+import yaml
 from fastapi.testclient import TestClient
 from ml_eda import load_data
 from PIL import Image
 from test_formula_values import client
-from test_given_sides import COUNT, FRESH, given, make, write_side
+from test_given_sides import ANGLE, COUNT, FRESH, given, make, write_side
 
 __all__ = ["client"]
 
@@ -267,3 +268,48 @@ def test_photos_without_pairs(client: TestClient, tmp_path: Path) -> None:
     assert client.get(
         f"/api/results/{result}/inputs/{COUNT}/pictures"
     ).status_code == 404
+
+
+@pytest.mark.parametrize("told", [True, False])
+def test_note_on_the_names(
+    client: TestClient, tmp_path: Path, told: bool
+) -> None:
+    """
+    「後」の写真と表の列を使う式では, 件の名前が計算に使っていない「前」のファイルのもの
+    だという文を画面に渡す. 「前」を使う式と, 文の無い前の結果では null
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+    told: bool
+        「後」を使う式で, 文を渡すか
+
+    Returns
+    ----------
+    None
+    """
+    pairs = tmp_path / "pairs"
+    pd.DataFrame({
+        "file_name": write_side(pairs, "前"),
+        "後": write_side(pairs, "後", seed=1),
+        "角度": np.linspace(0.1, 0.9, COUNT),
+    }).to_csv(pairs / "metadata.csv", index=False)
+    result = infer(client, make(
+        tmp_path, load_data(pairs, loader="image_folder"),
+        ["picture" if told else "x", ANGLE]
+    ), pairs)
+    note = client.get(f"/api/results/{result}").json()["name_note"]
+    assert (note is not None) == told
+    if told:
+        assert "件の名前のファイルは、計算に使っていません。" in note
+        assert "結果の表の「後」の列" in note
+
+    record = tmp_path / "home" / "results" / result / "result.yaml"
+    meta = yaml.safe_load(record.read_text(encoding="utf-8"))
+    meta.pop("name_note")
+    record.write_text(yaml.safe_dump(meta, allow_unicode=True), "utf-8")
+    view = client.get(f"/api/results/{result}").json()
+    assert view["name_note"] is None

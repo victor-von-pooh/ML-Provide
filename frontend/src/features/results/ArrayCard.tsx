@@ -17,6 +17,7 @@ import {
   worstColumn,
 } from '../../lib/arrays'
 import { evaluationColumnName } from '../../lib/labels'
+import { NameNote } from './NameNote'
 import { RunFiles } from './RunFiles'
 
 /** 外れの大きい件として 1 度に並べる数 */
@@ -265,6 +266,7 @@ export function ArrayCard({
             </span>
           )}
         </div>
+        <NameNote result={result} />
         <RunFiles result={result} />
       </div>
       {opening.isPending && row === null && <Spinner />}
