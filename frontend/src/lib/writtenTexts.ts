@@ -1,4 +1,5 @@
 import type { Result, WrittenInfo } from '../api/types'
+import { roughTime } from './askedTexts'
 
 /** 言語モデルの結果の, 長さの上限で途中で切れたかの列 */
 export const CUT_COLUMN = 'cut'
@@ -45,4 +46,11 @@ export function deviceText(written: WrittenInfo): string | null {
   if (device !== 'cpu') return `GPU (${device}) で計算した。`
   // 半分の精度の重みは, デバイスごとの丸めの差で, 同じ文を渡しても途中から違う文になることがある
   return `${switched ?? 'CPU で計算した。'}GPU で計算したときとは、${writtenName(written)}が途中から変わることがある。`
+}
+
+/** ファイルの先頭だけに書かせた結果の, 全ての件にかかる時間の見込み (測った秒が無ければ残りの件の数) */
+export function partText(first: number, total: number, seconds?: number | null): string {
+  return seconds
+    ? `全ての ${total.toLocaleString()} 件に書かせると、${roughTime(total * seconds)}かかる。`
+    : `残りの ${(total - first).toLocaleString()} 件には、まだ書かせていない。`
 }

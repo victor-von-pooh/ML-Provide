@@ -136,6 +136,40 @@ export interface Description {
   search?: SearchInfo | null
   /** 書いた式で値を求める推論パッケージ (バージョン 26) の値の名前と式 */
   formula?: FormulaInfo | null
+  /** 言語モデルの推論パッケージ (バージョン 28) の文の渡し方と書かせ方 */
+  language?: LanguageInfo | null
+}
+
+/** 言語モデルの推論パッケージの, 文の渡し方と書かせ方 */
+export interface LanguageInfo {
+  /** 学習で問いに使った列の名前 */
+  column: string
+  /** 対話の返事を書くか (偽なら, 渡した文のすぐ後の続きを書く) */
+  chat: boolean
+  /** 文だけを渡したときに先頭に置く system の発言 (無ければ null) */
+  system: string | null
+  /** 渡せる長さと, 書かせる長さの上限のトークンの数 */
+  max_tokens: number
+  new_tokens: number
+  /** 渡し方と書かせ方の説明の文 */
+  sentences: string[]
+}
+
+/** 言語モデルに渡すファイルの, 文として読む列と件数 (`POST /api/bundles/{id}/asked`) */
+export interface AskedFile {
+  /** ファイルの列 (1 行に 1 つの文を書いた .txt など, 列が無ければ空) */
+  columns: string[]
+  /** 文として読む列 (どれか決められなければ null) */
+  column: string | null
+  /** 学習に使った列の名前 */
+  trained: string
+  /** 件の数と, そのうち空の文の数 (列を決められなければ null) */
+  count: number | null
+  empty: number | null
+  /** 先頭の数件 (talk は会話のときだけ, モデルに渡す発言の並び) */
+  samples: { text: string; talk: Turn[] | null }[]
+  /** 前に 1 件を書くのにかかった秒 (測っていなければ null) */
+  seconds: number | null
 }
 
 /** 書いた式で求める値の説明 */
@@ -1199,6 +1233,8 @@ export interface Bundle {
   uses_problem?: boolean
   /** 写真 1 枚を受け付けるか (画像の分類の推論パッケージ. ML-Studio のスマホ用の API が使う) */
   accepts_photo?: boolean
+  /** 推論に要るのに入っていないライブラリの名前 (無ければ null) */
+  missing_library?: string | null
   /** 数値の配列の予測の値の単位 (ValueUnit. 配列でなければ null か無し) */
   value_unit?: ValueUnit | null
   /** 予測を元の単位の値と言えないときの注意 (他は null か無し) */
@@ -1754,6 +1790,11 @@ export interface WrittenInfo {
   device?: string | null
   /** GPU で計算できずに CPU に切り替えた理由の文 (切り替えなければ null) */
   switched?: string | null
+  /** 言語モデルが 1 件を書くのにかかった秒 */
+  seconds?: number | null
+  /** ファイルの先頭だけに書かせたときの, 書かせた件の数と, ファイルにある件の数 (ほかは null) */
+  first?: number | null
+  total?: number | null
 }
 
 /** 数値の配列の予測を, 元の単位の値と言えないときの注意 (text) と直し方 (next) */
@@ -2378,6 +2419,8 @@ export interface ShapeOptions {
   encoding?: string
   /** 区切り文字 (学習のときか, 画面で選んだとき) */
   sep?: string
+  /** 言語モデルに渡したファイルの, 文として読んだ列 */
+  text_column?: string
 }
 
 /** 推論するファイルの列ごとの見本 (ML-EDA の suggest_shape の columns) */

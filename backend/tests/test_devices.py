@@ -5,13 +5,17 @@
 from types import SimpleNamespace
 from typing import Any
 
+import pandas as pd
 import pytest
+import torch
 
 import ml_provide.devices as devices_module
 from ml_provide.api import text_frame
 from ml_provide.devices import (
     NO_MEMORY,
     NO_SUPPORT,
+    WARM_UP,
+    make_ready,
     on_best_device,
 )
 
@@ -77,6 +81,7 @@ def gpu(monkeypatch: pytest.MonkeyPatch) -> None:
     None
     """
     monkeypatch.setattr(devices_module, "best_device", lambda: "mps")
+    monkeypatch.setattr(devices_module, "make_ready", lambda *_: None)
 
 
 @pytest.mark.parametrize("language, used", [(True, "mps"), (False, "cpu")])
@@ -97,7 +102,8 @@ def test_only_language_uses_gpu(language: bool, used: str) -> None:
     None
     """
     found = on_best_device(writer(language), lambda device: f"{device} の文")
-    assert found == (f"{used} の文", used, None)
+    assert found[:3] == (f"{used} の文", used, None)
+    assert found.seconds >= 0
 
 
 @pytest.mark.parametrize("error, reason", [
@@ -131,7 +137,7 @@ def test_falls_back_to_cpu(error: Exception, reason: str) -> None:
         assert bundle.cache["model"].places == ["cpu"]
         return "文"
 
-    assert on_best_device(bundle, run) == ("文", "cpu", reason)
+    assert on_best_device(bundle, run)[:3] == ("文", "cpu", reason)
 
 
 def test_other_errors_are_told() -> None:
@@ -157,6 +163,43 @@ def test_other_errors_are_told() -> None:
         on_best_device(bundle, run)
     assert tried == ["mps"]
     assert bundle.cache["model"].places == ["cpu"]
+
+
+@pytest.mark.parametrize("device, texts", [
+    ("mps", [WARM_UP]), ("cpu", []),
+])
+def test_first_use_is_not_counted(
+    device: str, texts: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    初めて使う GPU の準備を, 1 件の秒に含めないように, 測る前に 1 件だけ書かせ,
+    2 回目からは書かせないことを確かめる関数
+
+    Parameters
+    ----------
+    device: str
+        計算するデバイス (モデルは推論のたびに CPU に戻る)
+    texts: list[str]
+        先に書かせる文
+    monkeypatch: pytest.MonkeyPatch
+        pytest の差し替え
+
+    Returns
+    ----------
+    None
+    """
+    given: list[str] = []
+
+    def predict(_: Any, frame: pd.DataFrame, device: str) -> None:
+        given.extend(frame["question"])
+
+    monkeypatch.setattr(devices_module.ml_inference, "predict", predict)
+    bundle = writer()
+    bundle.model = lambda: torch.nn.Linear(1, 1)
+    bundle.dataset = SimpleNamespace(info={"text_column": "question"})
+    make_ready(bundle, device)
+    make_ready(bundle, device)
+    assert given == texts
 
 
 @pytest.mark.parametrize("language, kept", [

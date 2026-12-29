@@ -11,10 +11,18 @@ import ml_inference
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from ml_provide.api import USER_ERRORS, bundle_error, find_bundle
+from ml_provide.api import (
+    USER_ERRORS,
+    all_metas,
+    bundle_error,
+    find_bundle,
+    get_store,
+)
+from ml_provide.asked_texts import read_asked, sample_texts, seconds_before
 from ml_provide.bundle_kinds import readable_bundle
 from ml_provide.cache import open_bundle
 from ml_provide.chains import chain_problem, needed_columns, part_bundles
+from ml_provide.devices import writes_language
 from ml_provide.reasons import read_input, screen_hint, without_reading_hint
 from ml_provide.sentences import inner
 
@@ -32,12 +40,23 @@ SHAPE_LINES = 15
 # 値の例を見せる数
 SHAPE_SAMPLES = 3
 
+# 言語モデルでない推論パッケージを断る理由 (画面の文)
+NOT_LANGUAGE = (
+    "渡す文を先に見られるのは、言語モデルの推論パッケージだけです。"
+)
+
 
 class BundleReadingCheck(BaseModel):
     source: Optional[str] = Field(default=None, max_length=4096)
     # 学習のときの読み方に重ねる設定 (画面の「読み方を決める」で決めたとき.
     # 無ければ学習のときの読み方のまま)
     options: Optional[dict[str, Any]] = None
+
+
+class AskedFile(BaseModel):
+    source: Optional[str] = Field(default=None, max_length=4096)
+    # 文として読む列 (無ければ, 学習に使った列か, 1 つだけある列)
+    column: Optional[str] = Field(default=None, max_length=1000)
 
 
 class ReadingCheck(BaseModel):
@@ -330,7 +349,64 @@ def bundle_reading(
     return reading
 
 
-def source_file(given: Optional[str]) -> Path:
+@router.post("/bundles/{bundle_id}/asked")
+def look_at_asked(
+    request: Request, bundle_id: str, body: AskedFile
+) -> dict[str, Any]:
+    """
+    言語モデルに渡すファイルの, 文として読む列, 件数, 先頭の文を返す関数
+
+    Parameters
+    ----------
+    request: Request
+        リクエスト
+    bundle_id: str
+        推論パッケージの id
+    body: AskedFile
+        ファイルの場所と, 文として読む列
+
+    Returns
+    ----------
+    view: dict[str, Any]
+        columns (ファイルの列. 列の無いファイルは空), column (文として読む列.
+        決められなければ None), trained (学習に使った列), count (件の数), empty
+        (空の文の数), samples (先頭の文), seconds (前に 1 件を書くのにかかった
+        秒. 測っていなければ None). column が None なら, count, empty は None
+
+    Raises
+    ----------
+    HTTPException
+        言語モデルでない場合と, 読めない場合は 400
+    """
+    entry = find_bundle(request, bundle_id)
+    try:
+        bundle = open_bundle(str(entry["path"]))
+    except (OSError, *USER_ERRORS) as error:
+        raise bundle_error(str(entry["path"]), error) from error
+    if not writes_language(bundle):
+        raise HTTPException(400, NOT_LANGUAGE)
+    path = source_file(body.source, folder=True)
+    try:
+        asked = read_asked(bundle, path, body.column)
+    except (OSError, ValueError) as error:
+        raise HTTPException(400, without_reading_hint(str(error))) from error
+    data = asked.data
+    texts = None if data is None else data.frame[data.roles["text"]]
+    view = {
+        "columns": asked.columns, "column": asked.column,
+        "trained": bundle.info["language"]["column"],
+        "count": None if texts is None else len(texts),
+        "empty": None if texts is None else int(
+            (texts.fillna("").astype(str).str.strip() == "").sum()
+        ),
+        "samples": [] if data is None else sample_texts(data),
+        "seconds": seconds_before(all_metas(get_store(request)), bundle_id),
+    }
+
+    return view
+
+
+def source_file(given: Optional[str], folder: bool = False) -> Path:
     """
     推論するファイルの場所を確認して返す関数
 
@@ -338,6 +414,8 @@ def source_file(given: Optional[str]) -> Path:
     ----------
     given: Optional[str]
         画面で選んだ場所
+    folder: bool = False
+        フォルダも選べるか
 
     Returns
     ----------
@@ -352,7 +430,7 @@ def source_file(given: Optional[str]) -> Path:
     if not given:
         raise HTTPException(400, "推論するファイルを選んでください。")
     source = Path(given).expanduser().resolve()
-    if not source.is_file():
+    if not source.is_file() and not (folder and source.is_dir()):
         raise HTTPException(400, f"{source} がありません。")
 
     return source

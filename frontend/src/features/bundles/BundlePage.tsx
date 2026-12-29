@@ -119,6 +119,7 @@ import {
   takesHint,
   takesLabel,
 } from '../../lib/takes'
+import type { AskedState } from '../../lib/askedTexts'
 import { filesHint, filesLabel, fileText, takenFiles } from '../../lib/takeFiles'
 import { problemIds } from '../../lib/problems'
 import { SEGMENTS_FORM, SEGMENTS_UNSUPPORTED } from '../../lib/segments'
@@ -134,6 +135,7 @@ import { CompareResultsCard, MAX_COMPARE } from '../results/CompareResultsCard'
 import { DecisionEditor } from '../results/DecisionEditor'
 import { RulesEditor } from '../results/RulesEditor'
 import { SideBySideCard } from '../sideBySide/SideBySideCard'
+import { AskCard } from './AskCard'
 import { FormulaValuesCard } from './FormulaValuesCard'
 import { OutputNotices, OutputView } from './OutputView'
 import { PointsFields } from './PointsFields'
@@ -2150,6 +2152,8 @@ export function BundlePage() {
     autoRegistered?: boolean
     /** 開いて始める欄 (結果の画面の「前提を直す」から来たときは ② 調整する欄) */
     open?: 'adjust'
+    /** 言語モデルに書かせるファイルと文の列 (結果の画面の「全ての件に書かせる」から来たとき) */
+    asked?: AskedState
   } | null
   const problemNote = arrival?.problemNote
   // 実験の一覧から登録したときにつないだ問題 (登録した直後だけ)
@@ -2328,6 +2332,15 @@ export function BundlePage() {
               検索は問題の設定を読まないので, 推論の欄だけを置く */}
           {data.description.search ? (
             <SearchPredictCard bundle={data} search={data.description.search} />
+          ) : data.description.language ? (
+            <>
+              <AskCard bundle={data} language={data.description.language} start={arrival?.asked} />
+              {problemCard && (
+                <Fold title="調整する" summary={adjustNote ?? '既定のまま'}>
+                  {problemCard}
+                </Fold>
+              )}
+            </>
           ) : data.description.rank ? (
             <>
               <RankPredictCard bundle={data} rank={data.description.rank} />

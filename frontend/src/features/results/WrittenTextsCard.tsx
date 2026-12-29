@@ -4,7 +4,14 @@ import { useState, type ReactNode } from 'react'
 import { useApi } from '../../api/client'
 import type { Result, Rows, Turn } from '../../api/types'
 import { Badge, Button, Card, ErrorBox } from '../../components/common'
-import { deviceText, SPEAKERS, writtenName, writtenOf, writtenTitle } from '../../lib/writtenTexts'
+import {
+  deviceText,
+  partText,
+  SPEAKERS,
+  writtenName,
+  writtenOf,
+  writtenTitle,
+} from '../../lib/writtenTexts'
 
 /** 1 度に並べる件の数 (読み比べやすく, 結論から理由までが遠くなり過ぎない数) */
 const PAGE = 5
@@ -36,7 +43,7 @@ function LongText({ text }: { text: string }) {
 }
 
 /** 渡した文 (会話を渡した件は, 発言ごと) */
-function GivenText({ value, turns }: { value: unknown; turns?: Turn[] | null }) {
+export function GivenText({ value, turns }: { value: unknown; turns?: Turn[] | null }) {
   if (!turns) {
     const text = String(value ?? '')
     return text.trim() ? <LongText text={text} /> : <p className="text-sm text-ink-3">(空)</p>
@@ -83,7 +90,14 @@ function WrittenText({ row }: { row: Rows['rows'][number] }) {
  * モデルが書いた文を, 渡した文と並べて読むカード (結論のすぐ下). 書いた文は, 人が読んで初めて使えるかが
  * 分かるので, 欄を開かなくても順に読めるようにする. 途中で切れたことと書かなかった理由も, その件に出す
  */
-export function WrittenTextsCard({ result }: { result: Result }) {
+export function WrittenTextsCard({
+  result,
+  onAll,
+}: {
+  result: Result
+  /** ファイルの全ての件に書かせる画面へ移る (先頭だけに書かせた結果で, 移れるときだけ) */
+  onAll?: () => void
+}) {
   const api = useApi()
   const [page, setPage] = useState(0)
   const written = writtenOf(result)
@@ -107,6 +121,12 @@ export function WrittenTextsCard({ result }: { result: Result }) {
   const compared = truth !== null && rows.some((row) => row[truth] != null)
   return (
     <Card title={writtenTitle(written)}>
+      {written.first && written.total && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-surface-2 px-4 py-3 text-sm">
+          <p>{partText(written.first, written.total, written.seconds)}</p>
+          {onAll && <Button onClick={onAll}>全ての件に書かせる</Button>}
+        </div>
+      )}
       {device && <p className="mb-4 text-sm text-ink-2">{device}</p>}
       <ol className="flex flex-col gap-5">
         {rows.map((row, index) => (

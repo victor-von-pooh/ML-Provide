@@ -346,10 +346,10 @@ def one_text(model: Opened, text: str, seed: int) -> Optional[str]:
         })
     frame = pd.DataFrame({bundle.dataset.info["text_column"]: [text]})
     with PREDICT_LOCK:
-        table, _, _ = on_best_device(bundle, lambda device: (
+        ran = on_best_device(bundle, lambda device: (
             ml_inference.predict(bundle, frame, device=device)
         ))
-    row = table.iloc[0]
+    row = ran.found.iloc[0]
     made = str(row["prediction"]) if row["status"] == "ok" else None
 
     return made

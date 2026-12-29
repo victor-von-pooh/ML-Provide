@@ -166,6 +166,7 @@ import {
 } from '../../lib/headings'
 import { buildSheet, openSheet, sheetAim } from '../../lib/sheet'
 import { trialFields } from '../../lib/trial'
+import type { AskedState } from '../../lib/askedTexts'
 import { CUT_COLUMN } from '../../lib/writtenTexts'
 import { HeldConclusion, VerdictCaution } from './ExperimentVerdict'
 import { RemeasureCard } from './RemeasureCard'
@@ -1714,6 +1715,11 @@ export function ResultPage() {
     : column &&
       !readyModel &&
       (!!data.decision || (!multi && (amount || (data.classes?.length ?? 0) === 2)))
+  // 先頭だけに書かせた言語モデルの結果から, 全ての件に書かせるときのファイルと文の列
+  const askedState: AskedState = {
+    source: data.source ?? '',
+    column: data.options?.text_column ?? null,
+  }
   // 前提を変えて試せるのは, 決めた意思決定を持つ列の出力の結果 (推論のときに決める型は推論パッケージの画面で)
   const trialRows = Number(data.summary?.rows ?? 0)
   const trialSet =
@@ -1896,7 +1902,15 @@ export function ResultPage() {
         {!(weak && chain) && conclusionBlock}
         {looked && madeCard}
         {data.formula && !nothing && <FormulaValuesTable result={data} all={rowsHeading} />}
-        <WrittenTextsCard key={data.id} result={data} />
+        <WrittenTextsCard
+          key={data.id}
+          result={data}
+          onAll={
+            bundleAlive
+              ? () => navigate(`/bundles/${data.bundle_id}`, { state: { asked: askedState } })
+              : undefined
+          }
+        />
         {reasonsShown && brief && (
           <ReasonsCard
             heading={reasonsHeading(briefLevel(brief))}

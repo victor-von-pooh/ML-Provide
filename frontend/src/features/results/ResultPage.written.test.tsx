@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, within } from '@testing-library/react'
-import { MemoryRouter, Route, Routes } from 'react-router'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 
 import type { Result, Rows } from '../../api/types'
 import { ResultPage } from './ResultPage'
@@ -64,6 +64,12 @@ const talks = asked.map((_, index) =>
 )
 
 let shown = replies
+let registered = false
+
+/** 移った画面に渡した値を, そのまま出す */
+function Arrived() {
+  return <p>{JSON.stringify(useLocation().state)}</p>
+}
 
 const rows = vi.hoisted(() => vi.fn())
 
@@ -71,16 +77,22 @@ vi.mock('../../api/client', async () =>
   (await import('../../test/mockClient')).mockClient({
     api: {
       result: () => Promise.resolve(shown),
-      bundle: () => Promise.reject(new Error('無い')),
+      bundle: () => (registered ? Promise.resolve({}) : Promise.reject(new Error('無い'))),
       rows,
       downloadUrl: (id: string) => `/api/results/${id}/download`,
     },
   }),
 )
 
-/** 結果の画面を描く (たたむ欄は閉じたまま) */
-function show(result: Result, table: Rows['rows'], said: Rows['talks'] = null) {
+/** 結果の画面を描く (たたむ欄は閉じたまま. alive は推論パッケージの登録が残っているか) */
+function show(
+  result: Result,
+  table: Rows['rows'],
+  said: Rows['talks'] = null,
+  alive: boolean = false,
+) {
   shown = result
+  registered = alive
   rows.mockImplementation((_id: string, { offset, limit }: { offset: number; limit: number }) =>
     Promise.resolve({
       total: table.length,
@@ -96,6 +108,7 @@ function show(result: Result, table: Rows['rows'], said: Rows['talks'] = null) {
       <MemoryRouter initialEntries={['/results/r1']}>
         <Routes>
           <Route path="/results/:id" element={<ResultPage />} />
+          <Route path="/bundles/:id" element={<Arrived />} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -173,6 +186,25 @@ test.each([
   show({ ...replies, written: { ...replies.written!, device, switched } }, asked, talks)
   const card = await screen.findByRole('region', { name: '渡した文と返事' })
   expect(within(card).getByText(text)).toBeInTheDocument()
+})
+
+test('先頭だけに書かせた結果から、全ての件に書かせる画面へ移れる', async () => {
+  show(
+    {
+      ...replies,
+      options: { text_column: 'question' },
+      written: { ...replies.written!, first: 7, total: 40, seconds: 1.5 },
+    },
+    asked,
+    talks,
+    true,
+  )
+  const card = await screen.findByRole('region', { name: '渡した文と返事' })
+  expect(within(card).getByText('全ての 40 件に書かせると、約 1 分かかる。')).toBeInTheDocument()
+  fireEvent.click(await within(card).findByRole('button', { name: '全ての件に書かせる' }))
+  expect(
+    await screen.findByText('{"asked":{"source":"asks.csv","column":"question"}}'),
+  ).toBeInTheDocument()
 })
 
 test('音声の書き起こしは、ファイルと正解の文を並べ、正解と比べた数も今までどおり出す', async () => {
