@@ -59,7 +59,9 @@ function preview(index: number): ArtifactPreview {
   const base = { row: index, file: `00000${index}.npy`, dtype: 'float32', values: [0.5], norm: 1 }
   return shown.output_form === 'image'
     ? { ...base, form: 'image', view: 'image', shape: [1, 1], size: 1, image: [[index]] }
-    : { ...base, form: 'vector', view: 'values', shape: [1], size: 1 }
+    : shown.output_form === 'audio'
+      ? { ...base, form: 'audio', view: 'audio', shape: [1, 8], size: 8, rate: 8, seconds: 1 }
+      : { ...base, form: 'vector', view: 'values', shape: [1], size: 1 }
 }
 
 let shown = picture
@@ -92,7 +94,18 @@ function show(result: Result) {
   )
 }
 
+// 「見る」でカードへ移る (jsdom は scrollIntoView を持たない)
+const scrolled = vi.fn()
+Element.prototype.scrollIntoView = scrolled
+
 afterEach(cleanup)
+
+/** 音声を 3 件書き出した結果 */
+const sound: Result = {
+  ...picture,
+  output_form: 'audio',
+  artifacts: { ...picture.artifacts!, format: 'wav', form: 'audio' },
+}
 
 describe('作ったものの結果の画面', () => {
   it('作った画像を、欄を開かなくても結論のすぐ下に出し、番号でほかの件に替えられる', async () => {
@@ -116,5 +129,33 @@ describe('作ったものの結果の画面', () => {
     })
     expect(await screen.findByText('3 件で「作った画像」を求めた')).toBeInTheDocument()
     expect(screen.queryByLabelText('行 (#)')).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['画像', picture, '1 件の出力 (画像)'],
+    ['音声', sound, '1 件の入力と出力 (音声)'],
+  ])('%sの表の「見る」を押すと、カードへ移って選んだ件を見せる', async (_name, result, title) => {
+    show(result)
+    fireEvent.click(await screen.findByRole('button', { name: /^詳しく見る/ }))
+    fireEvent.click(await screen.findByRole('button', { name: '2 行目の出力を見る', hidden: true }))
+    const card = screen.getByRole('heading', { name: title }).closest('#result-made')
+    expect(card).not.toBeNull()
+    expect(scrolled.mock.contexts.at(-1)).toBe(card)
+    expect(screen.getByLabelText('行 (#)')).toHaveValue(2)
+    expect(screen.getByLabelText('行 (#)')).toHaveFocus()
+  })
+
+  it.each([
+    ['画像', picture],
+    ['音声', sound],
+  ])('1 件も推論できなかった%sの結果には、選ぶカードを出さない', async (_name, result) => {
+    show({
+      ...result,
+      summary: { rows: 3, predicted: 0, skipped: 3 },
+      brief: { ...result.brief!, headline: '「作った画像」を 1 件も求められなかった' },
+    })
+    expect(await screen.findByText('「作った画像」を 1 件も求められなかった')).toBeInTheDocument()
+    expect(screen.queryByLabelText('行 (#)')).not.toBeInTheDocument()
+    expect(screen.queryByText('推論した行がない。')).not.toBeInTheDocument()
   })
 })

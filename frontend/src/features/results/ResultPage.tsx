@@ -787,11 +787,7 @@ function RowsTable({
                             type="button"
                             className="text-accent-text underline"
                             aria-label={`${String(row.index)} 行目の出力を見る`}
-                            onClick={() => {
-                              onView(Number(row.index))
-                              // 表の上にある出力のカードへ移る
-                              document.getElementById('artifact-row')?.focus()
-                            }}
+                            onClick={() => onView(Number(row.index))}
                           >
                             見る
                           </button>
@@ -1637,6 +1633,13 @@ export function ResultPage() {
     card.scrollIntoView({ block: 'start' })
     card.focus()
   }
+  // 行の表の「見る」で, 選んだ件のカードへ移る. カードは表よりずっと上の結論の下にあるので, 件の番号の
+  // 欄だけでなくカードの頭から見せる (件の番号の欄に focus を置き, 続けてほかの件も選べるようにする)
+  const viewMade = (row: number) => {
+    setArtifactRow(row)
+    document.getElementById('result-made')?.scrollIntoView({ block: 'start' })
+    document.getElementById('artifact-row')?.focus({ preventScroll: true })
+  }
   // 「この結果: 失敗」の結論は, 弱めて見せる (枠を赤にし, 理由をカードに入れ, 結論の文は参考として小さく).
   // 学習の評価が赤 (下回る) の結果は, 承知の上で結論を見ると決めた後なので, 今の並びで出す
   const weak = brief?.verdict === 'unreliable' && verdict?.level !== 'bad'
@@ -1813,7 +1816,9 @@ export function ResultPage() {
   // 作ったもの (画像, 音声, 塗り分け, 点群) は, 見るか聞くかして使えるかを決めるので, 結論のすぐ下に
   // たたまずに出す. ベクトルは数の並びで, 見て決めるものではないので, 行の表と一緒にたたむ
   const looked = data.artifacts?.form !== 'vector'
-  const madeCard = audio ? (
+  // 1 件も推論できなければ, 選べる件が無いのでカードを出さない
+  const nothing = summary?.predicted === 0
+  const made = nothing ? null : audio ? (
     <AudioCard result={data} row={artifactRow} onRow={setArtifactRow} />
   ) : (
     data.artifacts &&
@@ -1830,6 +1835,11 @@ export function ResultPage() {
         }
       />
     )
+  )
+  const madeCard = made && (
+    <div id="result-made" className="scroll-mt-4">
+      {made}
+    </div>
   )
   // 結論が選んだ行の一覧は, 結論のカード (と差が小さい列の 1 行) のすぐ下に開かずに出す
   // (誰に何をするかが一番知りたいことのため).
@@ -1875,16 +1885,18 @@ export function ResultPage() {
           />
         )}
         {/* 数値の配列は, どこがどれだけ外れたかを図で見て決めるので, 理由のすぐ下にたたまずに出す */}
-        {arrays && (
-          <ArrayCard
-            key={data.id}
-            result={data}
-            row={artifactRow}
-            onRow={setArtifactRow}
-            explained={shownReasons.some((point) =>
-              point.startsWith(data.truth_metric?.reason ?? '\n'),
-            )}
-          />
+        {arrays && !nothing && (
+          <div id="result-made" className="scroll-mt-4">
+            <ArrayCard
+              key={data.id}
+              result={data}
+              row={artifactRow}
+              onRow={setArtifactRow}
+              explained={shownReasons.some((point) =>
+                point.startsWith(data.truth_metric?.reason ?? '\n'),
+              )}
+            />
+          </div>
         )}
         {/* 答え合わせの数は結論と理由の後に置く (狭い幅でも, 最初の画面で結論を読めるようにするため) */}
         {!chain && <AheadCheck result={data} framed />}
@@ -2061,7 +2073,7 @@ export function ResultPage() {
                         result={data}
                         rulesShown={column && !multi}
                         tried={tried !== null}
-                        onView={data.artifacts ? setArtifactRow : undefined}
+                        onView={data.artifacts ? viewMade : undefined}
                         onReason={reasonable ? setReasonRow : undefined}
                         cluster={cluster}
                         onCluster={
