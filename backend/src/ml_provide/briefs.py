@@ -221,6 +221,12 @@ AUDIO_NEXT = (
     "1 件ずつ入力と出力の音声を聞き比べて、思った音になっているかを確認して"
     "ください。"
 )
+# 長い録音を区間に分けて推論した音声の結果の, 次にすること (区間ごとでなく, 1 本につな
+# いだ音声で確かめるため)
+RECORDING_NEXT = (
+    "録音ごとに入力と出力の音声を聞き比べて、思った音になっているかを確認して"
+    "ください。"
+)
 # 数値の配列の結果の, 当てになるときと判定できないときの次にすること (順に,
 # 渡したデータの正解と比べたときと, 比べていないとき)
 ARRAY_NEXT = (
@@ -1595,6 +1601,10 @@ def output_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
     if formula:
         given = answers_text(formula, summary["predicted"]).strip()
         found = f"{given}で「{formula['name']}」を求め"
+        # 録音を区間に分けた結果は, 区間の数でなく, 渡した録音の数で言う
+        recordings = meta.get("output_runs") if form == "audio" else None
+        if recordings:
+            found = f"録音 {len(recordings):,} 本の「{formula['name']}」を求め"
         decided, headline = f"{found}ました。", f"{found}た"
         # 学習した範囲の外の件は, 計算できても答えが大きく外れることがある
         note = "".join(
@@ -1725,7 +1735,7 @@ def output_next(meta: dict[str, Any]) -> str:
     if reading is not None:
         return reading
     if form == "audio":
-        return AUDIO_NEXT
+        return RECORDING_NEXT if meta.get("output_runs") else AUDIO_NEXT
     if form != "array":
         return OUTPUT_NEXT
     measured, _ = truth_texts(meta)
@@ -1915,14 +1925,15 @@ def audio_lines(
 
     件は ML-Inference の結論のとおり音声の数で数える. 結論の 1 文は書き出した
     音声の数で言い, 補足には出力の音声の秒の合計と, 推論しなかった件の数を
-    並べる (1 件ずつ聞くときに, どれだけの長さがあるかを先に伝えるため)
+    並べる (1 件ずつ聞くときに, どれだけの長さがあるかを先に伝えるため). 長い録音
+    を区間に分けた結果は, 渡した録音の数で言う
 
     Parameters
     ----------
     meta: dict[str, Any]
         result.yaml の中身 (summary は ML-Inference の conclude_audio で,
         出力の音声の秒の合計 seconds を持つ. artifacts は書き出した音声の数
-        count を持つ)
+        count を持つ. 録音ごとに 1 本につなげる結果は, output_runs を持つ)
     rows: str
         推論した件の数を書いた文字
     skipped_note: Optional[str]
@@ -1947,6 +1958,12 @@ def audio_lines(
         if is_number(seconds) else "",
         skipped_note or "",
     ]
+    recordings = meta.get("output_runs")
+    if recordings:
+        text = (f"録音 {len(recordings):,} 本を推論し、録音ごとに 1 本の音声につな"
+                "げ")
+        lines = (f"{text}ました。", f"{text}た", "".join(notes) or None)
+        return lines
     lines = (
         f"{rows} 件を推論し、出力の音声を {written} 件書き出しました。",
         f"{rows} 件を推論し、出力の音声を {written} 件書き出した",

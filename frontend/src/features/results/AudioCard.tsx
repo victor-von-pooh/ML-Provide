@@ -23,7 +23,15 @@ export const SHOWN_PARTS = 8
 const FIRST: ArraySelection = { channel: 0, slice: [] }
 
 /** 1 つの音声の再生の欄 (鳴らせなかったときは文を出す. 場所が変われば部品ごと作り直す) */
-function Player({ label, src, caption }: { label: string; src: string; caption?: string | null }) {
+export function Player({
+  label,
+  src,
+  caption,
+}: {
+  label: string
+  src: string
+  caption?: string | null
+}) {
   const [failed, setFailed] = useState(false)
   return (
     <figure className="m-0 flex flex-col gap-1">
@@ -173,7 +181,7 @@ export function AudioCard({
   const wrong = waves.find((wave) => wave.error)?.error ?? given.error
   return (
     <Card
-      title="1 件の入力と出力 (音声)"
+      title={result.output_runs ? '区間ごとの入力と出力 (音声)' : '1 件の入力と出力 (音声)'}
       actions={
         output && (
           <a

@@ -173,6 +173,9 @@ vi.mock('../../api/client', async () =>
         return Promise.resolve(arrays(index, params.side, params.channel))
       },
       inputUrl: (id: string, index: number) => `/api/results/${id}/inputs/${index}/file`,
+      runUrl: (id: string, index: number, channel?: number) =>
+        `/api/results/${id}/runs/${index}/file${channel === undefined ? '' : `?channel=${channel}`}`,
+      runInputUrl: (id: string, index: number) => `/api/results/${id}/runs/${index}/input`,
       downloadUrl: (id: string) => `/api/results/${id}/download`,
     },
   }),
@@ -281,6 +284,69 @@ describe('音声の結果の画面', () => {
     expect(map).toHaveTextContent('地図/00.npy')
     const labelled = screen.getAllByLabelText(/^入力/).map((element) => element.tagName)
     expect(labelled).not.toContain('AUDIO')
+  })
+
+  it('長い録音を区間に分けた結果では、録音ごとに、渡した録音とつないだ出力を聞き比べられる', async () => {
+    now.result = {
+      ...result,
+      output_runs: [
+        { name: 'mix/06.wav', steps: 80, empty: 0, seconds: 120 },
+        { name: 'mix/07.wav', steps: 80, empty: 3, seconds: 120.5 },
+        { name: 'mix/08.wav', steps: 2, empty: 2, seconds: 3 },
+      ],
+    }
+    renderPage()
+    const output = await screen.findByLabelText('出力の音声 (録音の全体)')
+    expect(output).toHaveAttribute('src', '/api/results/r1/runs/0/file')
+    expect(screen.getByLabelText('渡した録音')).toHaveAttribute(
+      'src',
+      '/api/results/r1/runs/0/input',
+    )
+    expect(screen.getByText('渡した録音 (mix/06.wav)')).toBeInTheDocument()
+    const link = () => screen.queryByRole('link', { name: '録音と同じ長さの .wav' })
+    expect(link()).toHaveAttribute('href', '/api/results/r1/runs/0/file')
+    expect(screen.queryByText(/推論できなかった区間/)).not.toBeInTheDocument()
+    // 区間ごとの欄も, 下に残す
+    expect(screen.getByText('区間ごとの入力と出力 (音声)')).toBeInTheDocument()
+
+    const field = screen.getByLabelText('録音')
+    expect(within(field).getByText('mix/07.wav (120.5 秒)')).toBeInTheDocument()
+    fireEvent.change(field, { target: { value: '1' } })
+    expect(screen.getByLabelText('出力の音声 (録音の全体)')).toHaveAttribute(
+      'src',
+      '/api/results/r1/runs/1/file',
+    )
+    expect(
+      screen.getByText(/推論できなかった区間が 3 件あります。その所は無音です。/),
+    ).toBeInTheDocument()
+
+    // 答えの無い録音は, 渡した録音だけを聞ける
+    fireEvent.change(field, { target: { value: '2' } })
+    expect(screen.queryByLabelText('出力の音声 (録音の全体)')).not.toBeInTheDocument()
+    expect(link()).toBeNull()
+    expect(screen.getByText('この録音には、推論できた区間がありません。')).toBeInTheDocument()
+  })
+
+  it('別々の音に分けた録音の出力は、録音の長さのまま 1 つずつ聞ける', async () => {
+    now.result = {
+      ...result,
+      output_runs: [{ name: 'mix/06.wav', steps: 80, empty: 0, seconds: 120 }],
+    }
+    now.extra = { parts: ['声', '伴奏'], apart: true, shape: [2, 2000] }
+    renderPage()
+    const voice = await screen.findByLabelText('出力の音声 (声、録音の全体)')
+    expect(voice).toHaveAttribute('src', '/api/results/r1/runs/0/file?channel=0')
+    expect(screen.getByLabelText('出力の音声 (伴奏、録音の全体)')).toHaveAttribute(
+      'src',
+      '/api/results/r1/runs/0/file?channel=1',
+    )
+  })
+
+  it('区間に分けていない結果には、録音ごとの欄を出さない', async () => {
+    renderPage()
+    await screen.findByLabelText('出力の音声')
+    expect(screen.getByText('1 件の入力と出力 (音声)')).toBeInTheDocument()
+    expect(screen.queryByText('録音ごとの入力と出力')).not.toBeInTheDocument()
   })
 
   it('入力と出力の波形を、同じ範囲で並べる', async () => {
