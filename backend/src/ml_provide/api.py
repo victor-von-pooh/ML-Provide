@@ -98,6 +98,7 @@ from ml_provide.class_words import (
 from ml_provide.devices import on_best_device, writes_language
 from ml_provide.fair_lock import FairLock
 from ml_provide.formula_values import formula_values
+from ml_provide.given_tables import given_table
 from ml_provide.licenses import bundle_licenses
 from ml_provide.member_ids import (
     restore_current,
@@ -1250,13 +1251,15 @@ def get_bundle(request: Request, bundle_id: str) -> dict[str, Any]:
     ----------
     view: dict[str, Any]
         登録と説明と, 同じ学習から値ごとに作った推論パッケージの一覧
-        (formula_values. 値ごとに作ったものでなければ空)
+        (formula_values. 値ごとに作ったものでなければ空), 表だけを渡せばよいとき
+        の渡す表の説明 (given_table. 他は None)
     """
     entry = find_bundle(request, bundle_id)
-    view = {
-        **bundle_view(entry),
-        "formula_values": formula_values(entry, get_store(request).read()),
-    }
+    view = bundle_view(entry)
+    view.update(
+        formula_values=formula_values(entry, get_store(request).read()),
+        given_table=given_table(entry, view["description"]),
+    )
 
     return view
 

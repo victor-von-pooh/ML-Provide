@@ -121,6 +121,7 @@ import {
 } from '../../lib/takes'
 import type { AskedState } from '../../lib/askedTexts'
 import { besideHint, besideLabel } from '../../lib/beside'
+import { givenHint, givenLabel } from '../../lib/given-table'
 import { filesHint, filesLabel, fileText, takenFiles } from '../../lib/takeFiles'
 import { problemIds } from '../../lib/problems'
 import { SEGMENTS_FORM, SEGMENTS_UNSUPPORTED } from '../../lib/segments'
@@ -138,6 +139,7 @@ import { RulesEditor } from '../results/RulesEditor'
 import { SideBySideCard } from '../sideBySide/SideBySideCard'
 import { AskCard } from './AskCard'
 import { FormulaValuesCard } from './FormulaValuesCard'
+import { GivenExample } from './GivenExample'
 import { OutputNotices, OutputView } from './OutputView'
 import { PointsFields } from './PointsFields'
 import { TakesFields } from './TakesFields'
@@ -954,8 +956,9 @@ function PredictCard({
   const [pointColumns, setPointColumns] = useState<Record<string, string>>({})
   // 測ったデータを受け取る式の推論パッケージは, 表で渡すときだけ, 名前ごとに使う列を選べる
   const takes = takenValues(description)
-  // 画像などと表の列の両方を使う式は, 表を置いたフォルダを渡す
-  const beside = besideHint(description)
+  // 画像などと表の列の両方を使う式は表を置いたフォルダを, 画像などで学習して表の列だけを使う式は表のファ
+  // イルだけを渡す
+  const tableHint = besideHint(description) ?? givenHint(bundle.given_table)
   const listed = takes.filter((take) => take.columns.length > 0)
   const byTable = listed.length > 0 && listed.length === takes.length
   const [takeColumns, setTakeColumns] = useState<Record<string, string>>({})
@@ -1605,6 +1608,7 @@ function PredictCard({
                                   ? takesLabel(takes, byTable)
                                   : (filesLabel(description) ??
                                     besideLabel(description) ??
+                                    givenLabel(bundle.given_table) ??
                                     sourceLabel(description.items?.input_kind, description.kind))
                 }
                 value={source}
@@ -1635,8 +1639,8 @@ function PredictCard({
                                   ? takesHint(takes)
                                   : takenFiles(description).length > 0
                                     ? filesHint(description)
-                                    : beside !== null
-                                      ? beside
+                                    : tableHint !== null
+                                      ? tableHint
                                       : outputForm === ARRAY_FORM
                                         ? ARRAY_SOURCE_HINT
                                         : description.items
@@ -1646,6 +1650,7 @@ function PredictCard({
                                             : '目的変数の列は有っても無くてもかまわない。学習のときと同じ読み方で読む。'
                 }
               />
+              <GivenExample table={bundle.given_table} />
               {points.length > 0 && (
                 <div className="mt-3">
                   <PointsFields points={points} chosen={pointColumns} onChange={setPointColumns} />
