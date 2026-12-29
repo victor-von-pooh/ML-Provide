@@ -5456,16 +5456,22 @@ def get_artifact(
     Returns
     ----------
     preview: dict[str, Any]
-        row, file (配列のファイルの名前) と配列の見本. 音声の結果は, wav の
-        頭から読んだ形と秒と, 1 つずつ聞くチャンネル (wave_preview), 入力の
-        音声の場所 input (結果の表の path. 聞けなければ None) と聞けない理由
-        input_note と, 割れないように小さくした倍率 gain (そのままなら None)
+        row, file (配列のファイルの名前), name (件の場所か名前. 無ければ
+        None) と配列の見本. 音声の結果は, wav の頭から読んだ形と秒と, 1 つず
+        つ聞くチャンネル (wave_preview), 入力の音声の場所 input (結果の表の
+        path. 聞けなければ None) と聞けない理由 input_note と, 割れないよう
+        に小さくした倍率 gain (そのままなら None)
     """
     # 音声の結果は wav の頭だけの読み込み (numpy の配列としては開かず, 画面
     # が wav をそのまま鳴らす). 入力の音声は推論したデータの場所の中だけ
     place, meta = find_result_meta(request, result_id)
     path = artifact_file(place, row)
     artifacts = meta.get("artifacts") or {}
+    try:
+        frame = ml_inference.read_result(place)["frame"]
+    except (OSError, ValueError, yaml.YAMLError) as error:
+        raise HTTPException(400, str(error)) from error
+    named = {"row": row, "file": path.name, "name": item_name(frame, row)}
     if artifacts.get("format") == "wav":
         try:
             shown_audio = wave_preview(path, artifacts.get("tracks"))
@@ -5473,13 +5479,9 @@ def get_artifact(
             raise HTTPException(
                 400, f"音声を読めません: {inner(error)}。"
             ) from error
-        try:
-            frame = ml_inference.read_result(place)["frame"]
-        except (OSError, ValueError, yaml.YAMLError) as error:
-            raise HTTPException(400, str(error)) from error
         found, note = input_audio(meta, frame, row)
         audio_preview = {
-            "row": row, "file": path.name, **shown_audio,
+            **named, **shown_audio,
             "input": None if found is None else str(frame["path"].iloc[row]),
             "input_note": note, "gain": sound_gain(meta, frame, row),
         }
@@ -5497,7 +5499,7 @@ def get_artifact(
             raise HTTPException(
                 400, f"配列を見せる形にできません: {inner(error)}。"
             ) from error
-    preview = {"row": row, "file": path.name, **shown}
+    preview = {**named, **shown}
 
     return preview
 

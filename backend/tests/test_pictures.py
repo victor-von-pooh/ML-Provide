@@ -276,6 +276,54 @@ def test_all_pictures_in_zip(
     ).status_code == 404
 
 
+@pytest.mark.parametrize("shape", [(8, 8), (3, 8, 8), (5, 8, 8, 8)])
+def test_preview_has_the_name(
+    client: TestClient, tmp_path: Path, shape: tuple[int, ...]  # noqa: F811
+) -> None:
+    """
+    1 件の見本に, 渡したファイルの名前が入る. 推論しなかった件が前にあっても, 選んだ件
+    の名前になる
+
+    Parameters
+    ----------
+    client: TestClient
+        テスト用のクライアント
+    tmp_path: Path
+        pytest が用意する一時ディレクトリ
+    shape: tuple[int, ...]
+        1 件の配列の形
+
+    Returns
+    ----------
+    None
+    """
+    array = np.random.default_rng(0).random(shape)
+    names = ["左/01.png", "左/02.png", "左/03.png"]
+    write_result(tmp_path, [array, None, array], names)
+    assert [shown(client, row)["name"] for row in (0, 2)] == names[::2]
+
+
+def test_made_items_have_no_name(
+    client: TestClient, tmp_path: Path  # noqa: F811
+) -> None:
+    """
+    ファイルを渡さずに作った画像には, 名前が無い
+
+    Parameters
+    ----------
+    client: TestClient
+        テスト用のクライアント
+    tmp_path: Path
+        pytest が用意する一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    write_result(tmp_path, [np.zeros((8, 8))])
+    assert shown(client)["name"] is None
+
+
 @pytest.mark.parametrize("shape", [(2, 8, 8), (4, 8, 8), (5, 8, 8, 8)])
 def test_other_arrays_stay(
     client: TestClient, tmp_path: Path, shape: tuple[int, ...]  # noqa: F811

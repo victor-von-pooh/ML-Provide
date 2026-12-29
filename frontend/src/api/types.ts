@@ -1789,6 +1789,8 @@ export interface ResultChange {
 export interface ArtifactPreview {
   row: number
   file: string
+  /** 件の名前 (渡したファイルの場所. 無ければ null) */
+  name?: string | null
   form: string
   shape: number[]
   dtype: string
