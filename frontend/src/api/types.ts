@@ -142,8 +142,10 @@ export interface Description {
 
 /** 言語モデルの推論パッケージの, 文の渡し方と書かせ方 */
 export interface LanguageInfo {
-  /** 学習で問いに使った列の名前 */
+  /** 学習で問いに使った列の名前 (2 つ以上の列をつないだモデルでは, つないだ名前) */
   column: string
+  /** 学習で問いに使った列 (2 つ以上なら, この順につないで 1 つの文にする) */
+  columns?: string[]
   /** 対話の返事を書くか (偽なら, 渡した文のすぐ後の続きを書く) */
   chat: boolean
   /** 文だけを渡したときに先頭に置く system の発言 (無ければ null) */
@@ -155,6 +157,9 @@ export interface LanguageInfo {
   sentences: string[]
 }
 
+/** 画面に書いた 1 件の文 (2 つ以上の列をつなぐモデルでは, 列の名前ごとの文) */
+export type AskedText = string | Record<string, string>
+
 /** 言語モデルに渡すファイルの, 文として読む列と件数 (`POST /api/bundles/{id}/asked`) */
 export interface AskedFile {
   /** ファイルの列 (1 行に 1 つの文を書いた .txt など, 列が無ければ空) */
@@ -163,6 +168,9 @@ export interface AskedFile {
   column: string | null
   /** 学習に使った列の名前 */
   trained: string
+  /** つないで 1 つの文にする列 (1 つの列だけを読むモデルなら空) と, そのうちファイルに無い列 */
+  joined: string[]
+  lost: string[]
   /** 件の数と, そのうち空の文の数 (列を決められなければ null) */
   count: number | null
   empty: number | null
@@ -1904,6 +1912,8 @@ export interface PicturesTold {
 export interface WrittenInfo {
   /** 渡した文か, 渡したファイルの列 (渡すものが無ければ null) */
   given: string | null
+  /** 2 つ以上の列をつないで渡したときの, つないだ順の列の名前と表の列 (given は null) */
+  parts?: { name: string; column: string }[] | null
   /** given がファイルの列か (音声の書き起こしなど) */
   file: boolean
   /** 正解の文の列 (比べなければ null) */

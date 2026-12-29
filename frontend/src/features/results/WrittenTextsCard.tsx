@@ -6,6 +6,7 @@ import type { Result, Rows, Turn } from '../../api/types'
 import { Badge, Button, Card, ErrorBox } from '../../components/common'
 import {
   deviceText,
+  hasGiven,
   partText,
   SPEAKERS,
   uncheckedText,
@@ -56,6 +57,26 @@ export function GivenText({ value, turns }: { value: unknown; turns?: Turn[] | n
         <li key={index}>
           <span className="text-xs text-ink-3">{SPEAKERS[turn.role] ?? turn.role}</span>
           <LongText text={turn.content} />
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+/** 2 つ以上の列をつないで渡した文を, 列ごとに見せる */
+function GivenParts({
+  parts,
+  row,
+}: {
+  parts: { name: string; column: string }[]
+  row: Rows['rows'][number]
+}) {
+  return (
+    <ul className="flex flex-col gap-2">
+      {parts.map(({ name, column }) => (
+        <li key={name}>
+          <span className="text-xs break-all text-ink-3">{name}</span>
+          <GivenText value={row[column]} />
         </li>
       ))}
     </ul>
@@ -142,9 +163,13 @@ export function WrittenTextsCard({
               </p>
             )}
             <dl className="grid items-start gap-x-6 gap-y-3 md:grid-cols-2">
-              {given !== null && !written.file && (
+              {hasGiven(written) && (
                 <Part name="渡した文">
-                  <GivenText value={row[given]} turns={talks?.[index]} />
+                  {written.parts ? (
+                    <GivenParts parts={written.parts} row={row} />
+                  ) : (
+                    given !== null && <GivenText value={row[given]} turns={talks?.[index]} />
+                  )}
                 </Part>
               )}
               <Part

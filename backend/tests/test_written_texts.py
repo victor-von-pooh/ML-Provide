@@ -85,8 +85,8 @@ def test_given_column(
         "device": "mps", "switched": None, "seconds": 1.5004,
     })
     assert written == {
-        "given": given, "file": False, "truth": None, "way": "reply",
-        "limit": 128, "cut": 1, "device": "mps", "switched": None,
+        "given": given, "parts": None, "file": False, "truth": None,
+        "way": "reply", "limit": 128, "cut": 1, "device": "mps", "switched": None,
         "seconds": 1.5, "first": None, "total": None, "stopped": None,
     }
 
@@ -227,7 +227,7 @@ def test_text_result(
         f"/api/bundles/{bundle}/predict", json={"texts": ["あいうえ"]}
     )
     assert reply.json()["written"] == {
-        "given": "text", "file": False, "truth": None, "way": None,
-        "limit": None, "cut": None, "device": None, "switched": None,
+        "given": "text", "parts": None, "file": False, "truth": None,
+        "way": None, "limit": None, "cut": None, "device": None, "switched": None,
         "seconds": None, "first": None, "total": None, "stopped": None,
     }
