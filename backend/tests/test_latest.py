@@ -12,8 +12,8 @@ from ml_provide.briefs import (
     plain_total,
 )
 from ml_provide.latest import (
+    given_told,
     latest_from,
-    outside_told,
     result_brief,
     row_answer,
     value_of,
@@ -378,10 +378,10 @@ def test_total_heads_match_frontend() -> None:
     assert heads == [TOTAL_HEAD, ANSWERED_HEAD]
 
 
-def test_outside_rows_are_told_first(tmp_path: Path) -> None:
+def test_given_notes_are_told_first(tmp_path: Path) -> None:
     """
-    表の列から予測した結果に学習した値の範囲の外の行があれば, どの形の結論で
-    も, 補足の先頭でそのことを言うことを確かめる関数
+    学習した値の範囲の外の行があるか, 音の一部だけから答えた結果では, どの形の結論
+    でも, 補足の先頭でそのことを言うことを確かめる関数
 
     Parameters
     ----------
@@ -393,6 +393,8 @@ def test_outside_rows_are_told_first(tmp_path: Path) -> None:
     None
     """
     outside = "計算した行のうち 1 行に、学習した値の範囲の外の列があります。"
+    heard = "1 件の音は、先頭の 1 秒だけから答えを出しています。"
+    both = {"outside_sentences": [outside], "heard_sentences": [heard]}
     MULTI.to_csv(tmp_path / "predictions.csv", index=False)
     plain = {**META, "conclusion_scope": None}
     acted = {**plain, "decision": {
@@ -401,16 +403,17 @@ def test_outside_rows_are_told_first(tmp_path: Path) -> None:
     }}
     for meta in (plain, META, acted):
         before = result_brief(tmp_path, meta, brief_of(meta))
-        told = {**meta, "outside_sentences": [outside]}
-        found = result_brief(tmp_path, told, brief_of(told))
-        assert before is not None and found is not None
+        assert before is not None
         note = before["headline_note"] or ""
-        assert outside not in note
-        assert found == {**before, "headline_note": f"{outside}{note}"}
+        assert outside not in note and heard not in note
+        for more, first in (({"outside_sentences": [outside]}, outside),
+                            (both, f"{heard}{outside}")):
+            told = {**meta, **more}
+            found = result_brief(tmp_path, told, brief_of(told))
+            assert found == {**before, "headline_note": f"{first}{note}"}
 
-    # 外の行が無いか, 式で求めた結果 (要約にもう入っている) では足さない
-    assert outside_told({**plain, "outside_sentences": []}) == ""
-    assert outside_told(plain) == ""
-    assert outside_told({
-        "formula": {"name": "向き"}, "outside_sentences": [outside]
-    }) == ""
+    # 伝えることが無いか, 項目の無い前の結果では足さない. 式で求めた結果の範囲の外
+    # は, 要約にもう入っている
+    empty = {"outside_sentences": [], "heard_sentences": []}
+    assert given_told({**plain, **empty}) == given_told(plain) == ""
+    assert given_told({"formula": {"name": "向き"}, **both}) == heard
