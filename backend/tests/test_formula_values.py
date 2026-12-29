@@ -3,6 +3,7 @@
 """
 import json
 import os
+import time
 from pathlib import Path
 from typing import Any
 
@@ -26,7 +27,11 @@ from test_progress import (
 )
 
 from ml_provide.briefs import FORMULA_UNCOMPARED
-from ml_provide.progress import UNMADE_SUMMARY, UNREGISTERED_SUMMARY
+from ml_provide.progress import (
+    LEFT_OUT_SUMMARY,
+    UNMADE_SUMMARY,
+    UNREGISTERED_SUMMARY,
+)
 
 # 画像 1 件の形と, 縮めた数の個数
 PICTURE = (3, 8, 8)
@@ -186,6 +191,33 @@ def train(root: Path, day: str = "1") -> Path:
     return run / "inference"
 
 
+def left_out(root: Path, day: str) -> Path:
+    """
+    学習は終わったのに, どの値の推論パッケージも作れなかった実験を作る関数
+
+    Parameters
+    ----------
+    root: Path
+        一時ディレクトリ (project に学習のプロジェクトを置く)
+    day: str
+        実験の日付のディレクトリの名前
+
+    Returns
+    ----------
+    file: Path
+        値ごとの理由を書いたファイル
+    """
+    made = root / "project" / "outputs" / "squeeze" / day / "10-00-00"
+    file = made / "inference" / "formulas.json"
+    file.parent.mkdir(parents=True)
+    file.write_text(json.dumps({"format_version": 1, "formulas": [
+        {"name": name, "formula": formula, "bundle": None, "reason": LEFT_OUT}
+        for name, formula in USES.items()
+    ]}), encoding="utf-8")
+
+    return file
+
+
 @pytest.fixture
 def problem(
     client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -298,7 +330,8 @@ def test_missing_values_tell_next_step(
 ) -> None:
     """
     推論パッケージが無いとき, 学習のコードがそれを作るかで, 書き出し直すか学習
-    するかを分け, 学習が作った後は登録するように伝えることを確かめる関数
+    するかを分け, 学習しても作れなければ理由を見て式を直すように, 作った後は登
+    録するように伝えることを確かめる関数
 
     Parameters
     ----------
@@ -326,7 +359,20 @@ def test_missing_values_tell_next_step(
     found = get(client, problem).json()
     assert (found["state"], found["back"]) == ("blocked", "train")
 
+    # 学習したのに 1 つも作れなかった. 学習のコードが何でも, 式を直すのが先
+    file = left_out(tmp_path, "0")
+    code = tmp_path / "project" / "train.py"
+    for text in ("print()\n", code.read_text(encoding="utf-8")):
+        code.write_text(text, encoding="utf-8")
+        found = get(client, problem).json()
+        assert (found["state"], found["back"], found["summary"]) == (
+            "blocked", "problem", LEFT_OUT_SUMMARY
+        )
+
+    # 前の学習で作れた値があれば, 登録を案内する
     train(tmp_path)
+    stamp = time.time() + 60
+    os.utime(file, (stamp, stamp))
     found = get(client, problem).json()
     assert (found["state"], found["summary"]) == ("none", UNREGISTERED_SUMMARY)
 
