@@ -150,6 +150,9 @@ test('書いた文の返事を、同じ画面のすぐ下で読める', async ()
   )
   const card = await screen.findByRole('region', { name: '渡した文と返事' })
   expect(within(card).getByText('Reply')).toBeInTheDocument()
+  expect(
+    within(card).getByText(/^返事の中身 \(値段、日付、在庫など\) が正しいかは、確かめていません。/),
+  ).toBeInTheDocument()
   // 続けて別の文を試せるように, 書く欄は残る
   expect(screen.getByLabelText('渡す文 2')).toHaveValue('When?')
   fireEvent.click(screen.getByRole('button', { name: '渡す文 1を消す' }))

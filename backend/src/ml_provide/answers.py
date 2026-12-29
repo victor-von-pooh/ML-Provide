@@ -66,9 +66,10 @@ PROBLEM_FILE = "problem.yaml"
 ANSWER_PARTS = ("places", "constants", "unknowns", "values", "loops", "terms")
 
 # 式で組み立てた課題の学習のコードと, その中で推論パッケージを作る ML-Inference の
-# 関数の呼び出し
+# 関数の呼び出し (学習の後に使う値の分と, 新しい文の続きを書く言語モデルの分)
 TRAIN_FILE = "train.py"
-BUNDLES_CALL = "make_formula_bundles("
+VALUES_CALL = "make_formula_bundles("
+WRITER_CALL = "add_language_bundle("
 
 # 数を変えて学習した実験が, 問題から書き出した設定との差を残すファイル
 DIFF_FILE = "diff.yaml"
@@ -740,7 +741,37 @@ def written_uses(problem: Optional[dict[str, Any]]) -> Optional[bool]:
     return uses
 
 
-def makes_bundles(problems_dir: Path, problem_id: str) -> bool:
+def writes_texts(problem: Optional[dict[str, Any]]) -> bool:
+    """
+    学習した言語モデルに, 新しい文の続きを書かせる問題かを返す関数
+
+    この推論パッケージは, 学習の後に使う値を書かなくてもできる
+
+    Parameters
+    ----------
+    problem: Optional[dict[str, Any]]
+        問題の設定 (single_problem が返したもの)
+
+    Returns
+    ----------
+    writes: bool
+        書かせるなら True (段に分けた問題と, 読めない問題は False)
+    """
+    if problem is None:
+        return False
+    try:
+        needs = ml_quest.stage_needs(problem)["infer"]
+    except ValueError as error:
+        LOGGER.warning("段階の要否を決められません", exc_info=error)
+        return False
+    writes = bool(needs.get("written"))
+
+    return writes
+
+
+def makes_bundles(
+    problems_dir: Path, problem_id: str, problem: Optional[dict[str, Any]]
+) -> bool:
     """
     問題から書き出した学習のコードが, 推論パッケージを作るかを返す関数
 
@@ -753,13 +784,19 @@ def makes_bundles(problems_dir: Path, problem_id: str) -> bool:
         ML-Pathfinder の問題の設定の保存場所
     problem_id: str
         問題の識別子
+    problem: Optional[dict[str, Any]]
+        問題の設定 (single_problem が返したもの)
 
     Returns
     ----------
     makes: bool
-        学習の後に使う値ごとの推論パッケージを作る関数を呼んでいれば True (書き出
-        していないか, コードを読めなければ False)
+        この問題に要る推論パッケージを作る関数を, 全て呼んでいれば True (書き出し
+        ていないか, コードを読めなければ False)
     """
+    writes = writes_texts(problem)
+    calls = [WRITER_CALL] if writes else []
+    if written_uses(problem) or not writes:
+        calls.append(VALUES_CALL)
     makes = False
     for project in known_projects(problems_dir, problem_id):
         try:
@@ -768,7 +805,7 @@ def makes_bundles(problems_dir: Path, problem_id: str) -> bool:
             )
         except (OSError, ValueError):
             continue
-        makes = makes or BUNDLES_CALL in code
+        makes = makes or all(call in code for call in calls)
 
     return makes
 
@@ -790,10 +827,11 @@ def list_answers(request: Request, problem: str) -> dict[str, Any]:
     answers: dict[str, Any]
         solved (求めた値そのものが答えの問題か) と bundled (推論パッケージを使う
         問題か) と uses (式で組み立てる問題に, 学習の後に使う値を書いたか. 他の
-        問題は None) と makes (その問題の学習のコードが推論パッケージを作るか) と
-        runs (新しい順. experiment, modified, finished, changed, variant,
-        unusable, tables. 表の行は先頭の PREVIEW_ROWS 行. 段に分けた問題と
-        読めない問題は空)
+        問題は None) と writes (学習した言語モデルに, 新しい文の続きを書かせる問
+        題か) と makes (その問題の学習のコードが推論パッケージを作るか) と runs
+        (新しい順. experiment, modified, finished, changed, variant, unusable,
+        tables. 表の行は先頭の PREVIEW_ROWS 行. 段に分けた問題と読めない問題は
+        空)
     """
     problems_dir = request.app.state.problems_dir
     single = single_problem(problems_dir, problem)
@@ -811,7 +849,10 @@ def list_answers(request: Request, problem: str) -> dict[str, Any]:
     solved, bundled = kinds or (False, False)
     answers = {
         "solved": solved, "bundled": bundled, "uses": uses,
-        "makes": uses is not None and makes_bundles(problems_dir, problem),
+        "writes": writes_texts(single),
+        "makes": uses is not None and makes_bundles(
+            problems_dir, problem, single
+        ),
         "runs": runs
     }
 

@@ -2580,7 +2580,9 @@ export interface Answers {
   bundled: boolean
   /** 式で組み立てる問題に, 学習の後に使う値を書いたか (式で組み立てない問題は null) */
   uses: boolean | null
-  /** 式で組み立てる問題から書き出した学習のコードが, 推論パッケージを作るか */
+  /** 学習した言語モデルに, 新しい文の続きを書かせる問題か (使う値を書かなくても推論パッケージができる) */
+  writes: boolean
+  /** 式で組み立てる問題から書き出した学習のコードが, 要る推論パッケージを全て作るか */
   makes: boolean
   runs: AnswerRun[]
 }

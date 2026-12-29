@@ -145,6 +145,22 @@ test('渡した文と返事を、欄を開かなくても結論のすぐ下に�
   ])
 })
 
+test.each([
+  ['reply', '渡した文と返事', '返事の中身'],
+  ['continue', '渡した文と続き', '書いた文の中身'],
+] as const)(
+  '書いた文の中身を確かめていないことを、題のすぐ下でいつも伝える (%s)',
+  async (way, title, head) => {
+    show({ ...replies, written: { ...replies.written!, way, device: 'mps' } }, asked, talks)
+    const card = await screen.findByRole('region', { name: title })
+    const note = within(card).getByText(
+      `${head} (値段、日付、在庫など) が正しいかは、確かめていません。学習したデータにも渡した文にも無いことを、本当のように書くことがあります。人に渡す前に、読んで確かめてください。`,
+    )
+    const next = within(card).getByText('GPU (mps) で計算した。')
+    expect(note.compareDocumentPosition(next)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+  },
+)
+
 test('5 件より多ければ、次の件へ順に送って読める', async () => {
   show(replies, asked, talks)
   const card = await screen.findByRole('region', { name: '渡した文と返事' })

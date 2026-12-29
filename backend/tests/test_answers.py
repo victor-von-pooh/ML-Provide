@@ -222,7 +222,8 @@ def test_chained_problem_keeps_bundles(
     monkeypatch.setattr("ml_quest.is_chained", lambda *args: True)
 
     assert ask(client, "answers") == {
-        "solved": False, "bundled": False, "uses": None, "makes": False,
+        "solved": False, "bundled": False, "uses": None, "writes": False,
+        "makes": False,
         "runs": []
     }
 
