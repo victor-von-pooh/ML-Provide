@@ -2,10 +2,13 @@
 書いた式で数値の配列を求めた結果で, 入力の画像と音を図にし, 図にできない入力は
 理由を伝えるテスト
 """
+import io
+import json
 import wave
 from pathlib import Path
 from typing import Any, Optional
 
+import av
 import numpy as np
 import pandas as pd
 import pytest
@@ -17,7 +20,7 @@ from ml_modelcontrol import build_model
 from PIL import Image
 from test_formula_values import client, layer, write_pictures
 
-from ml_provide.array_items import undrawn_reason
+from ml_provide.array_items import inside_source, undrawn_reason
 
 # 音のサンプリング周波数と, 1 件のサンプル数
 RATE = 8000
@@ -67,6 +70,73 @@ def write_sounds(
             stream.setsampwidth(2)
             stream.setframerate(RATE)
             stream.writeframes(np.round(waves * 32767).astype("<i2").tobytes())
+
+    return folder
+
+
+def write_record(folder: Path, filmed: bool) -> Path:
+    """
+    カメラが 1 台のロボットの実演の記録 (LeRobot の形) を 4 回分書く関数
+
+    Parameters
+    ----------
+    folder: Path
+        書くディレクトリ
+    filmed: bool
+        写真を動画に入れるか (False は parquet の列に入れる)
+
+    Returns
+    ----------
+    folder: Path
+        書いたディレクトリ. 写真は 16 x 16 の 1 色で, 赤は回ごと, 緑は行ごとに明る
+        くなる
+    """
+    camera, places = "observation.images.top", {
+        "data_path": "data/{episode_index:03d}.parquet",
+        "video_path": "videos/{video_key}/{episode_index:03d}.mp4",
+    }
+    for episode in range(4):
+        rows = [{
+            "observation.state": [0.1 * episode], "action": [0.1 * frame],
+            "timestamp": frame / 10, "frame_index": frame,
+            "episode_index": episode, "task_index": 0,
+        } for frame in range(3)]
+        shots = [np.full((16, 16, 3), (60 * episode, 60 * frame, 0), np.uint8)
+                 for frame in range(3)]
+        if filmed:
+            video = folder / places["video_path"].format(
+                video_key=camera, episode_index=episode
+            )
+            video.parent.mkdir(parents=True, exist_ok=True)
+            with av.open(str(video), "w") as stream:
+                track = stream.add_stream("mpeg4", rate=10)
+                track.codec_context.width = track.codec_context.height = 16
+                track.codec_context.pix_fmt = "yuv420p"
+                for shot in shots:
+                    stream.mux(track.encode(av.VideoFrame.from_ndarray(shot)))
+                stream.mux(track.encode())
+        else:
+            for row, shot in zip(rows, shots, strict=True):
+                picture = io.BytesIO()
+                Image.fromarray(shot).save(picture, "PNG")
+                row[camera] = {"bytes": picture.getvalue(), "path": None}
+        table = folder / places["data_path"].format(episode_index=episode)
+        table.parent.mkdir(parents=True, exist_ok=True)
+        pd.DataFrame(rows).to_parquet(table, index=False)
+    one = {"dtype": "float32", "shape": [1], "names": ["x"]}
+    (folder / "meta").mkdir()
+    (folder / "meta/tasks.jsonl").write_text(
+        json.dumps({"task_index": 0, "task": "push"}), encoding="utf-8"
+    )
+    (folder / "meta/info.json").write_text(json.dumps({
+        "codebase_version": "v2.1", "fps": 10, "total_episodes": 4, **places,
+        "features": {
+            "observation.state": one, "action": one,
+            camera: {"dtype": "video" if filmed else "image",
+                     "shape": [16, 16, 3],
+                     "names": ["height", "width", "channels"]},
+        },
+    }), encoding="utf-8")
 
     return folder
 
@@ -294,6 +364,72 @@ def test_pictures_are_drawn_by_color(
         assert (panel["view"], panel["shape"]) == ("grid", [len(names), 6, 8])
         assert panel["channels"] == names
         assert np.array_equal(panel["values"], pixels[:, :, place])
+
+
+@pytest.mark.parametrize("filmed", [False, True])
+def test_recorded_pictures_are_drawn(
+    client: TestClient, tmp_path: Path, filmed: bool
+) -> None:
+    """
+    ロボットの記録のフォルダを渡した結果で, 入力の写真と, 何回目の何行目かが出るこ
+    とを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+    filmed: bool
+        写真を動画に入れた記録か
+
+    Returns
+    ----------
+    None
+    """
+    record = write_record(tmp_path / "record", filmed)
+    result_id = infer(client, tmp_path, record, map_spec((3, 16, 16)))
+    found = client.get(
+        f"/api/results/{result_id}/arrays/5", params={"side": "input"}
+    )
+    assert found.status_code == 200, found.text
+    view = found.json()
+    panel = view["panels"]["input"]
+    assert (view["note"], view["name"]) == (None, "episode 1、frame 2")
+    assert (panel["view"], panel["shape"]) == ("grid", [3, 16, 16])
+    # 動画は少しぼけて, 値がずれる
+    assert np.allclose(panel["values"], 60, atol=8 if filmed else 0)
+
+    # 推論した後に消した写真は, 場所を伝える
+    for path in record.rglob("*.mp4" if filmed else "data/*.parquet"):
+        path.unlink()
+    view = client.get(
+        f"/api/results/{result_id}/arrays/5", params={"side": "input"}
+    ).json()
+    assert view["panels"] == {} and view["note"]
+
+
+def test_recorded_places_stay_in_the_folder(tmp_path: Path) -> None:
+    """
+    記録の写真の場所も, 推論したフォルダの外なら読まないことを確かめる関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    root = tmp_path / "record"
+    root.mkdir()
+    for name in ("record/a.mp4", "b.mp4", "record/c.parquet"):
+        (tmp_path / name).touch()
+    assert inside_source(root, "a.mp4#t=0.100000")
+    assert inside_source(root, "c.parquet#column=top&row=3")
+    assert not inside_source(root, "../b.mp4#t=0.100000")
+    assert not inside_source(root, "d.mp4#t=0.100000")
 
 
 def test_rows_are_not_drawn(client: TestClient, tmp_path: Path) -> None:
