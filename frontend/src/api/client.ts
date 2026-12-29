@@ -300,8 +300,10 @@ export function createApi(base: string, problemBase?: string) {
     downloadUrl: (id: string) => `${base}/results/${id}/download`,
     artifact: (id: string, row: number) =>
       request<ArtifactPreview>(`${base}/results/${id}/artifacts/${row}`),
-    artifactUrl: (id: string, row: number) => `${base}/results/${id}/artifacts/${row}/file`,
-    /** 数値の配列の結果の, 行の入力か, 正解と予測と差 (チャンネルと切り口ごと) */
+    /** 行の出力のファイルの場所 (channel を渡すと, 音声のチャンネル 1 つだけ) */
+    artifactUrl: (id: string, row: number, channel?: number) =>
+      `${base}/results/${id}/artifacts/${row}/file${channel === undefined ? '' : `?channel=${channel}`}`,
+    /** 数値の配列か音声の結果の, 行の入力か, 正解と予測と差 (チャンネルと切り口ごと) */
     resultArrays: (
       id: string,
       row: number,

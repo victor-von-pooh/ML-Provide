@@ -247,8 +247,8 @@ def test_long_sound_keeps_its_size(
     pairs = np.reshape(panel["values"], (-1, 2))
     assert np.allclose(np.sort(pairs, axis=1), [-0.1, 0.1], atol=1e-3)
     assert view["note"] == (
-        "入力の音は長いので、短い区間ごとの一番小さい値と一番大きい値を結んで"
-        "います。"
+        "長い音の波形は、短い区間ごとの一番小さい値と一番大きい値を結んで描い"
+        "ています。"
     )
 
 

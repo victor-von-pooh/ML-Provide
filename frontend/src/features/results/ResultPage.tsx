@@ -1315,7 +1315,9 @@ export function ResultPage() {
                 : segmented
                   ? '音声ごとに、時間の区間を探しました。'
                   : audio
-                    ? '音声ごとに、出力の音声を書き出しました。'
+                    ? data.formula
+                      ? `「${data.formula.name}」を計算し、音声を書き出しました。`
+                      : '音声ごとに、出力の音声を書き出しました。'
                     : arrays
                       ? '件ごとに、数値の配列を予測しました。'
                       : !column

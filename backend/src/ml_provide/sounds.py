@@ -6,9 +6,13 @@
 入力の音声は, 結果に記録した推論したデータの場所 (source_path) の中の
 ファイルだけを読む
 """
+import tempfile
 import wave
 from pathlib import Path
 from typing import Any, Optional
+
+import numpy as np
+from ml_inference.audio import write_wav
 
 # 画面で鳴らせる入力の音声の拡張子と, 返すときの種類 (ML-EDA の読める音声の
 # 拡張子. AIFF はブラウザーによっては鳴らせないが, ファイルはそのまま返す)
@@ -23,8 +27,101 @@ AUDIO_TYPES = {
     ".aiff": "audio/aiff",
 }
 
+# 式で求めた音に掛けた倍率の列 (ML-Inference が書く)
+GAIN = "gain"
 
-def wave_preview(path: Path) -> dict[str, Any]:
+
+def channel_names(count: int, tracks: Optional[int]) -> list[str]:
+    """
+    1 つずつ聞くときの, チャンネルの呼び方を返す関数
+
+    Parameters
+    ----------
+    count: int
+        チャンネルの数
+    tracks: Optional[int]
+        チャンネルが別々の音なら, 音の数 (左右の音なら None)
+
+    Returns
+    ----------
+    names: list[str]
+        チャンネルの呼び方 (1 チャンネルなら, 分けて聞くものが無いので空)
+    """
+    if count == 1:
+        return []
+    names = ["左", "右"] if count == 2 and tracks is None else [
+        f"{place} つ目" for place in range(1, count + 1)
+    ]
+
+    return names
+
+
+def read_waves(path: Path) -> tuple[np.ndarray, int]:
+    """
+    出力の wav の波形を読む関数
+
+    Parameters
+    ----------
+    path: Path
+        出力の wav (ML-Inference が書く 16 bit の PCM)
+
+    Returns
+    ----------
+    found: tuple[np.ndarray, int]
+        (チャンネル数, サンプル数) の -1 から 1 の値と, サンプリング周波数
+
+    Raises
+    ----------
+    ValueError
+        16 bit の PCM の wav として読めない場合
+    """
+    try:
+        with wave.open(str(path), "rb") as stream:
+            channels, width = stream.getnchannels(), stream.getsampwidth()
+            rate = stream.getframerate()
+            data = stream.readframes(stream.getnframes())
+    except (wave.Error, EOFError) as error:
+        raise ValueError(str(error)) from error
+    if width != 2:
+        raise ValueError(f"1 サンプルが {8 * width} bit の wav です")
+    numbers = np.frombuffer(data, dtype="<i2").reshape(-1, channels)
+    found = (numbers.T.astype(np.float64) / 32767, rate)
+
+    return found
+
+
+def one_channel(path: Path, channel: int) -> Path:
+    """
+    出力の wav のチャンネル 1 つだけの wav を, 一時的なファイルに書く関数
+
+    Parameters
+    ----------
+    path: Path
+        出力の wav
+    channel: int
+        チャンネルの番号
+
+    Returns
+    ----------
+    made: Path
+        書いたファイル (送り終えたら, 呼ぶ側が消す)
+
+    Raises
+    ----------
+    ValueError
+        読めない場合と, チャンネルが無い場合
+    """
+    waves, rate = read_waves(path)
+    if channel >= len(waves):
+        raise ValueError(f"チャンネル {channel} がありません")
+    with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as file:
+        made = Path(file.name)
+    write_wav(made, waves[channel:channel + 1], rate)
+
+    return made
+
+
+def wave_preview(path: Path, tracks: Optional[int] = None) -> dict[str, Any]:
     """
     出力の wav の頭から, 1 件の音声の形と長さを返す関数
 
@@ -35,6 +132,8 @@ def wave_preview(path: Path) -> dict[str, Any]:
     ----------
     path: Path
         出力の wav
+    tracks: Optional[int] = None
+        チャンネルが別々の音なら, 音の数
 
     Returns
     ----------
@@ -42,7 +141,8 @@ def wave_preview(path: Path) -> dict[str, Any]:
         form (audio), view (audio), shape ((チャンネル数, サンプル数)),
         dtype (1 サンプルの整数の型. ML-Inference が書く wav は int16),
         values (空), size, norm (None), rate (サンプリング周波数), seconds
-        (秒)
+        (秒), parts (1 つずつ聞くチャンネルの呼び方. 1 チャンネルなら空),
+        apart (チャンネルが, 左右の音でなく別々の音か)
 
     Raises
     ----------
@@ -68,6 +168,8 @@ def wave_preview(path: Path) -> dict[str, Any]:
         "norm": None,
         "rate": rate,
         "seconds": frames / rate if rate > 0 else 0.0,
+        "parts": channel_names(channels, tracks),
+        "apart": tracks is not None,
     }
 
     return preview
@@ -107,6 +209,34 @@ def inside_audio(base: Path, given: str) -> Optional[Path]:
         return None
 
     return path
+
+
+def sound_gain(
+    meta: dict[str, Any], frame: Any, row: int
+) -> Optional[float]:
+    """
+    式で求めた音を, 割れないように小さくした倍率を返す関数
+
+    Parameters
+    ----------
+    meta: dict[str, Any]
+        result.yaml の中身
+    frame: Any
+        結果の予測の表 (pd.DataFrame. 倍率は GAIN の列)
+    row: int
+        行の位置 (表の中にあること)
+
+    Returns
+    ----------
+    gain: Optional[float]
+        掛けた倍率 (小さくしていない音と, 式で求めていない音は None)
+    """
+    if not meta.get("formula") or GAIN not in frame.columns:
+        return None
+    value = float(frame[GAIN].iloc[row])
+    gain = value if 0 < value < 1 else None
+
+    return gain
 
 
 def input_audio(

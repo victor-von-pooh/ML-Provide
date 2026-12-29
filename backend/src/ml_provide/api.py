@@ -25,6 +25,7 @@ from fastapi import Path as FastPath
 from fastapi.responses import FileResponse, Response
 from ml_quest.verdict import LEVEL_BADGES
 from pydantic import BaseModel, Field, StrictInt
+from starlette.background import BackgroundTask
 from starlette.concurrency import run_in_threadpool
 
 from ml_provide import finder
@@ -39,6 +40,7 @@ from ml_provide.array_items import (
     cell_text,
     input_view,
     output_view,
+    sound_view,
     without_errors,
 )
 from ml_provide.array_view import parse_slice
@@ -141,7 +143,13 @@ from ml_provide.samples import write_samples
 from ml_provide.segments import segments_meta
 from ml_provide.sentences import inner
 from ml_provide.skips import skip_reasons
-from ml_provide.sounds import AUDIO_TYPES, input_audio, wave_preview
+from ml_provide.sounds import (
+    AUDIO_TYPES,
+    input_audio,
+    one_channel,
+    sound_gain,
+    wave_preview,
+)
 from ml_provide.splits import (
     SPLIT_CHANGED,
     find_test_split,
@@ -5264,8 +5272,9 @@ def get_artifact(
     ----------
     preview: dict[str, Any]
         row, file (配列のファイルの名前) と配列の見本. 音声の結果は, wav の
-        頭から読んだ形と秒, 入力の音声の場所 input (結果の表の path. 聞け
-        なければ None) と聞けない理由 input_note
+        頭から読んだ形と秒と, 1 つずつ聞くチャンネル (wave_preview), 入力の
+        音声の場所 input (結果の表の path. 聞けなければ None) と聞けない理由
+        input_note と, 割れないように小さくした倍率 gain (そのままなら None)
     """
     # 音声の結果は wav の頭だけの読み込み (numpy の配列としては開かず, 画面
     # が wav をそのまま鳴らす). 入力の音声は推論したデータの場所の中だけ
@@ -5274,7 +5283,7 @@ def get_artifact(
     artifacts = meta.get("artifacts") or {}
     if artifacts.get("format") == "wav":
         try:
-            shown_audio = wave_preview(path)
+            shown_audio = wave_preview(path, artifacts.get("tracks"))
         except (OSError, ValueError) as error:
             raise HTTPException(
                 400, f"音声を読めません: {inner(error)}。"
@@ -5287,7 +5296,7 @@ def get_artifact(
         audio_preview = {
             "row": row, "file": path.name, **shown_audio,
             "input": None if found is None else str(frame["path"].iloc[row]),
-            "input_note": note,
+            "input_note": note, "gain": sound_gain(meta, frame, row),
         }
         return audio_preview
     # 配列は pickle を読まずに mmap で開き, 間引いた分だけの読み込み
@@ -5335,7 +5344,7 @@ def get_result_arrays(
     picked: Optional[str] = Query(None, alias="slice")
 ) -> dict[str, Any]:
     """
-    数値の配列の結果の, 行の位置の入力か, 正解と予測と差を返す関数
+    数値の配列か音声の結果の, 行の位置の入力か, 正解と予測と差を返す関数
 
     入力と出力は, チャンネルと空間の軸が違うことがあるので, 切り口を別々に
     選べるように分けて返す
@@ -5359,17 +5368,19 @@ def get_result_arrays(
     ----------
     view: dict[str, Any]
         row, name (件の場所か名前. 無ければ None) と, input_view か
-        output_view の値
+        output_view (音声の結果では sound_view) の値
 
     Raises
     ----------
     HTTPException
-        数値の配列の結果でない場合, 行が無い場合, 推論しなかった行の場合は
-        404. チャンネルか切り口が配列に合わない場合は 400
+        数値の配列か音声の結果でない場合, 行が無い場合, 推論しなかった行の場合
+        は 404. チャンネルか切り口が配列に合わない場合は 400
     """
     place, meta = find_result_meta(request, result_id)
-    if meta.get("output_form") != "array":
-        raise HTTPException(404, "この結果は数値の配列の結果ではありません。")
+    if meta.get("output_form") not in ("array", "audio"):
+        raise HTTPException(
+            404, "この結果は、数値の配列か音声の結果ではありません。"
+        )
     path = artifact_file(place, row)
     store = get_store(request)
     meta = with_value_unit(meta, store)
@@ -5380,6 +5391,8 @@ def get_result_arrays(
             cut = parse_slice(picked)
             if side == "input":
                 shown = input_view(meta, frame, row, bundle, channel, cut)
+            elif meta["output_form"] == "audio":
+                shown = sound_view(path, meta, channel)
             else:
                 raw = np.load(path, allow_pickle=False)
                 shown = output_view(
@@ -5396,7 +5409,8 @@ def get_result_arrays(
 
 @router.get("/results/{result_id}/artifacts/{row}/file")
 def get_artifact_file(
-    request: Request, result_id: str, row: int = FastPath(ge=0)
+    request: Request, result_id: str, row: int = FastPath(ge=0),
+    channel: Optional[int] = Query(None, ge=0)
 ) -> FileResponse:
     """
     配列か音声の出力の結果の, 行の位置のファイル (.npy か .wav) を返す関数
@@ -5412,15 +5426,39 @@ def get_artifact_file(
         結果の id
     row: int = FastPath(ge=0)
         行の位置
+    channel: Optional[int] = Query(None, ge=0)
+        音声のチャンネルを 1 つだけ聞くときの番号 (省略は全て)
 
     Returns
     ----------
     response: FileResponse
         .npy か .wav のファイル
+
+    Raises
+    ----------
+    HTTPException
+        音声でない結果のチャンネルか, 無いチャンネルを渡された場合は 400
     """
     place, meta = find_result_meta(request, result_id)
     path = artifact_file(place, row)
     wav = (meta.get("artifacts") or {}).get("format") == "wav"
+    if channel is not None:
+        if not wav:
+            raise HTTPException(
+                400, "チャンネルを 1 つだけ取り出せるのは、音声の結果だけです。"
+            )
+        try:
+            made = one_channel(path, channel)
+        except (OSError, ValueError) as error:
+            raise HTTPException(
+                400, f"音声を取り出せません: {inner(error)}。"
+            ) from error
+        part = FileResponse(
+            made, media_type="audio/wav",
+            filename=f"{result_id}-{row:06d}-{channel + 1}.wav",
+            background=BackgroundTask(made.unlink, missing_ok=True)
+        )
+        return part
     response = FileResponse(
         path, media_type="audio/wav" if wav else "application/octet-stream",
         filename=f"{result_id}-{row:06d}.{'wav' if wav else 'npy'}"
