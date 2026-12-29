@@ -22,6 +22,7 @@ import type {
   ExperimentList,
   Judgment,
   FinderInfo,
+  InputPicture,
   FinderKind,
   FinderResult,
   Listing,
@@ -340,6 +341,11 @@ export function createApi(base: string, problemBase?: string) {
       `${base}/results/${id}/artifacts/${row}/file${channel === undefined ? '' : `?channel=${channel}`}`,
     /** 1 回の計算の予測を, 時刻の順に並べた .npy の場所 (index は output_runs の位置) */
     runUrl: (id: string, index: number) => `${base}/results/${id}/runs/${index}/file`,
+    /** 行の推論に使った元の画像 */
+    inputPictures: (id: string, row: number) =>
+      request<{ row: number; pictures: InputPicture[] }>(
+        `${base}/results/${id}/inputs/${row}/pictures`,
+      ),
     /** 行の画像の, 画面と同じ絵の .png の場所 */
     pictureUrl: (id: string, row: number) => `${base}/results/${id}/artifacts/${row}/picture`,
     /** 全ての件の画像の .png をまとめた zip */

@@ -87,6 +87,7 @@ let shown = picture
 /** 画面と同じ絵を .png で受け取れる画像か (深度などの数の並びでは, 描き方の文が無い) */
 let painted: Pick<ArtifactPreview, 'shade' | 'cut'> = {}
 const pictures = vi.fn()
+const inputs = vi.fn()
 const saved = vi.fn()
 
 vi.mock('../../lib/saveFile', () => ({ saveFile: (...args: unknown[]) => saved(...args) }))
@@ -101,6 +102,7 @@ vi.mock('../../api/client', async () =>
       artifactUrl: (id: string, index: number) => `/api/results/${id}/artifacts/${index}/file`,
       pictureUrl: (id: string, index: number) => `/api/results/${id}/artifacts/${index}/picture`,
       pictures: (id: string) => pictures(id) as unknown,
+      inputPictures: (id: string, index: number) => inputs(id, index) as unknown,
       downloadUrl: (id: string) => `/api/results/${id}/download`,
     },
   }),
@@ -161,6 +163,44 @@ describe('作ったものの結果の画面', () => {
     fireEvent.change(screen.getByLabelText('行 (#)'), { target: { value: '2' } })
     expect(await screen.findByText('左/03.png')).toBeInTheDocument()
     expect(screen.queryByText('左/01.png')).not.toBeInTheDocument()
+  })
+
+  it('写真を渡した結果では、使った元の画像を、選んだ件の出力の横に並べる', async () => {
+    const image = [[0, 255]]
+    inputs.mockImplementation((_id: string, index: number) =>
+      Promise.resolve({
+        row: index,
+        pictures: [
+          {
+            name: '前',
+            place: `前/0${index}.png`,
+            picture: { shape: [1, 1, 2], stretched: false, image },
+            note: null,
+          },
+          { name: '後', place: `後/0${index}.png`, picture: null, note: '後が見つからない。' },
+        ],
+      }),
+    )
+    show({ ...picture, kind: 'image', role: 'predict' })
+    expect(await screen.findByRole('img', { name: '入力「前」 (前/00.png)' })).toBeInTheDocument()
+    expect(screen.getByText('後が見つからない。')).toBeInTheDocument()
+
+    fireEvent.change(screen.getByLabelText('行 (#)'), { target: { value: '2' } })
+    expect(await screen.findByRole('img', { name: '入力「前」 (前/02.png)' })).toBeInTheDocument()
+    expect(screen.queryByRole('img', { name: '入力「前」 (前/00.png)' })).not.toBeInTheDocument()
+  })
+
+  it('元の画像を読めなければ、理由を出し、出力はそのまま見せる', async () => {
+    inputs.mockRejectedValue(new Error('表を読めません。'))
+    show({ ...picture, kind: 'image', role: 'predict' })
+    expect(await screen.findByText('元の画像を出せない: 表を読めません。')).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: /^画像 \(0 行目/ })).toBeInTheDocument()
+  })
+
+  it('写真を渡さない結果では、元の画像を探さない', async () => {
+    show(picture)
+    expect(await screen.findByRole('img', { name: /^画像 \(0 行目/ })).toBeInTheDocument()
+    expect(inputs).not.toHaveBeenCalled()
   })
 
   it('画像を、選んだ 1 枚でも、全ての件をまとめてでも .png で受け取れる', async () => {

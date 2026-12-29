@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { Download } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useState } from 'react'
 
 import { useApi } from '../../api/client'
 import type { ArtifactPreview, Result } from '../../api/types'
@@ -8,7 +8,9 @@ import { Card, ErrorBox, Spinner } from '../../components/common'
 import { gridPixels, imagePixels, labelColor, projectPoints } from '../../lib/artifacts'
 import { formatNumber } from '../../lib/format'
 import { formName } from '../../lib/labels'
+import { InputPictures } from './InputPictures'
 import { PictureFiles } from './PictureFiles'
+import { PixelCanvas } from './PixelCanvas'
 
 // 点群の散布図の 1 辺
 const PLOT = 320
@@ -19,38 +21,6 @@ const FILE_LINK =
 
 // 次元の名前
 const AXES = ['x', 'y', 'z']
-
-/** RGBA の画素をキャンバスに描く (間引いた絵を大きく見せる) */
-function PixelCanvas({
-  pixels,
-  label,
-}: {
-  pixels: { width: number; height: number; data: Uint8ClampedArray }
-  label: string
-}) {
-  const ref = useRef<HTMLCanvasElement>(null)
-  useEffect(() => {
-    const canvas = ref.current
-    // テストの環境など, 描けない場合は何もしない
-    const context = canvas?.getContext?.('2d')
-    if (!canvas || !context || pixels.width === 0) return
-    canvas.width = pixels.width
-    canvas.height = pixels.height
-    const image = context.createImageData(pixels.width, pixels.height)
-    image.data.set(pixels.data)
-    context.putImageData(image, 0, 0)
-  }, [pixels])
-  const scale = Math.max(1, Math.floor(320 / Math.max(pixels.width, pixels.height, 1)))
-  return (
-    <canvas
-      ref={ref}
-      role="img"
-      aria-label={label}
-      className="border border-line [image-rendering:pixelated]"
-      style={{ width: pixels.width * scale, height: pixels.height * scale }}
-    />
-  )
-}
 
 /** 点群の 2 つの次元の散布図 */
 function PointsPlot({ preview }: { preview: ArtifactPreview }) {
@@ -256,7 +226,12 @@ export function ArtifactCard({
       )}
       {preview.isPending && shown !== null && <Spinner />}
       {preview.error && <ErrorBox error={preview.error} live={false} />}
-      {preview.data && <ArtifactBody preview={preview.data} names={names} note={note} />}
+      {preview.data && (
+        <div className="flex flex-wrap items-start gap-6">
+          <InputPictures result={result} row={preview.data.row} />
+          <ArtifactBody preview={preview.data} names={names} note={note} />
+        </div>
+      )}
       {preview.data?.shade && predicted > 1 && (
         <div className="mt-4">
           <PictureFiles id={result.id} count={predicted} />
