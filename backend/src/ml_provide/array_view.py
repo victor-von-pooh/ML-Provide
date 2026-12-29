@@ -10,7 +10,8 @@
 - slice: 空間が 3 次元以上のとき, 見せる 2 軸より前の軸の位置. それ未満は
   None
 - values: line は値の並び, grid は行の並び. 長い辺は SIDE_LIMIT までに
-  間引いた値 (有限でない値は None)
+  間引いた値 (有限でない値は None). 音の波形では, とびとびの値の代わりに,
+  区間ごとの最小と最大
 - min, max: 見せているチャンネルの全体 (全ての切り口, 間引く前) の最小と
   最大. 切り口を動かしても色の範囲が変わらないようにするため. 有限の値が
   無ければ None
@@ -147,9 +148,45 @@ def thin_stride(sizes: Sequence[int]) -> int:
     return stride
 
 
+def wave_outline(values: np.ndarray, stride: int) -> np.ndarray:
+    """
+    長い波形を, 区間ごとの最小と最大の並びに縮める関数
+
+    とびとびの値だけを結ぶと, 高い音が低い音に見え, 短く大きい音が消える. 最小と
+    最大を結べば, 波の大きさがそのまま残る
+
+    Parameters
+    ----------
+    values: np.ndarray
+        1 次元の波形
+    stride: int
+        間引きの幅 (2 以上. 値の数が, とびとびに取ったときと同じくらいになるよう
+        に, この 2 倍の長さの区間から 2 つずつ取る)
+
+    Returns
+    ----------
+    outline: np.ndarray
+        区間ごとの最小と最大 (波形の中で先に出てくる方が先. 有限の値の無い区間は
+        nan)
+    """
+    outline: list[float] = []
+    for start in range(0, len(values), 2 * stride):
+        part = values[start:start + 2 * stride]
+        found = np.flatnonzero(np.isfinite(part))
+        if found.size == 0:
+            outline += [math.nan, math.nan]
+            continue
+        kept = part[found]
+        low, high = int(np.argmin(kept)), int(np.argmax(kept))
+        outline += [float(kept[min(low, high)]), float(kept[max(low, high)])]
+    result = np.asarray(outline)
+
+    return result
+
+
 def array_view(
     item: np.ndarray, channels: Sequence[str], channel: int = 0,
-    picked: Optional[Sequence[int]] = None
+    picked: Optional[Sequence[int]] = None, wave: bool = False
 ) -> dict[str, Any]:
     """
     配列の 1 件の, 1 つのチャンネルと切り口を画面で描く辞書にする関数
@@ -166,6 +203,8 @@ def array_view(
         番号)
     picked: Optional[Sequence[int]] = None
         空間が 3 次元以上のとき, 見せる 2 軸より前の軸の位置 (省略は全て 0)
+    wave: bool = False
+        音の波形か (長い線を, とびとびの値でなく区間ごとの最小と最大にする)
 
     Returns
     ----------
@@ -224,7 +263,10 @@ def array_view(
         low, high = (-math.pi, math.pi) if part == "phase" else (0.0, high)
     cut = whole[tuple(positions)] if lead else whole
     stride = thin_stride(cut.shape)
-    shown = cut[::stride] if cut.ndim == 1 else cut[::stride, ::stride]
+    if wave and cut.ndim == 1 and stride > 1:
+        shown = wave_outline(cut, stride)
+    else:
+        shown = cut[::stride] if cut.ndim == 1 else cut[::stride, ::stride]
     view = {
         "form": "array",
         "shape": [int(size) for size in shape],
