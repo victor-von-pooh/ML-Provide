@@ -37,6 +37,27 @@ SAME_ERROR = 1e-3
 # 大きさに対する割合). 同じ配列なら float32 の丸めの分しか違わない
 SAME_RANGE = 1e-5
 
+# 図にできる入力の種類と, 理由の文での呼び方. 正解と予測は, どの種類の入力でも
+# 数値の配列
+DRAWN = {"array": "配列", "image": "画像", "audio": "音声"}
+
+# 画像と音のチャンネルの名前 (チャンネルの数ごと. 無い数は番号で見せる)
+CHANNEL_NAMES = {
+    "image": {1: ["明るさ"], 3: ["赤", "緑", "青"],
+              4: ["赤", "緑", "青", "不透明度"]},
+    "audio": {2: ["左", "右"]},
+}
+
+# 1 件の値が結果の表の行にそのまま残る入力の種類と, 文での呼び方
+ROW_KINDS = {
+    "table": "表の行", "timeseries": "表の行", "points": "座標の表の行",
+    "text": "文",
+}
+
+# 図にできない入力の断り
+UNDRAWN = "この件の入力は{name}なので、図にしていません。"
+IN_ROWS = "値は「詳しく見る」の中の表で見られます。"
+
 # 1 件の誤差の名前 (ML-Inference の array_errors が返すもの)
 ERROR_NAMES = ("rmse", "mae", "relative_l2")
 
@@ -340,6 +361,58 @@ def result_data(
     return data, None
 
 
+def undrawn_reason(kind: str) -> Optional[str]:
+    """
+    入力を図にできない種類の推論パッケージなら, その理由を返す関数
+
+    Parameters
+    ----------
+    kind: str
+        推論パッケージのデータの種類
+
+    Returns
+    ----------
+    reason: Optional[str]
+        画面に出す文 (図にできる種類は None)
+    """
+    if kind in DRAWN:
+        return None
+    names = {
+        **ml_eda.KIND_NAMES, **ml_inference.BUNDLE_KIND_NAMES, **ROW_KINDS
+    }
+    reason = UNDRAWN.format(name=names.get(kind, kind))
+    if kind in ROW_KINDS:
+        reason += IN_ROWS
+
+    return reason
+
+
+def as_channels(kind: str, item: Any) -> np.ndarray:
+    """
+    読んだ 1 件を, 図にする (チャンネル, 空間...) の配列にする関数
+
+    Parameters
+    ----------
+    kind: str
+        データの種類 (DRAWN のどれか)
+    item: Any
+        ML-EDA の load_item の値 (画像は (高さ, 幅) か (高さ, 幅, 色), 音は
+        (サンプル, チャンネル) の samples を持つ辞書, 数値の配列はそのまま)
+
+    Returns
+    ----------
+    array: np.ndarray
+        (チャンネル, 空間...) の配列
+    """
+    if kind == "audio":
+        return np.asarray(item["samples"]).T
+    array = np.asarray(item)
+    if kind == "image":
+        array = np.moveaxis(np.atleast_3d(array), -1, 0)
+
+    return array
+
+
 def item_input(
     meta: dict[str, Any], frame: Any, row: int,
     bundle: Optional[ml_inference.Bundle]
@@ -364,6 +437,10 @@ def item_input(
         (チャンネル, 空間...) の元の単位の入力と, 出せなければその理由.
         出せても, 推論したときと同じかを確かめられなければその断り
     """
+    kind = "array" if bundle is None else str(bundle.kind)
+    undrawn = undrawn_reason(kind)
+    if undrawn is not None:
+        return None, undrawn
     data, reason = result_data(meta, bundle, "入力")
     if data is None:
         return None, reason
@@ -373,17 +450,20 @@ def item_input(
     source = Path(str(meta["source_path"])).expanduser()
     if found.size == 0 or not inside_source(source, given):
         return None, (
-            f"入力の配列 {given or '(場所なし)'} が、推論したデータの場所 "
-            f"{source} の中に見つかりません (推論した後にデータが変わった"
-            f"可能性があります)。{RESTORE}"
+            f"入力の{DRAWN[kind]} {given or '(場所なし)'} が、推論した"
+            f"データの場所 {source} の中に見つかりません (推論した後にデータが"
+            f"変わった可能性があります)。{RESTORE}"
         )
     try:
-        item = np.asarray(data.load_item(int(found[0])))
+        item = as_channels(kind, data.load_item(int(found[0])))
     except Exception as error:
         return None, (
-            f"入力の配列 {given} を読めません。{happened(error)}{RESTORE}"
+            f"入力の{DRAWN[kind]} {given} を読めません。{happened(error)}"
+            f"{RESTORE}"
         )
-    if not same_range(frame, row, item, ""):
+    # 値の範囲を表に残すのは数値の配列だけ. 画像と音の表では, min などの列は
+    # 正解の表に書いてあった別の値
+    if kind == "array" and not same_range(frame, row, item, ""):
         return None, CHANGED.format(what="入力")
     # 件の順を替えたり, 上下を返したりした入力は, 値の範囲では分からない
     note = REWRITTEN.format(what="入力") if rewritten(
@@ -710,8 +790,9 @@ def input_view(
     panels = {}
     if item is not None and bundle is not None:
         side = (bundle.dataset.info.get("arrays") or {}).get("input") or {}
+        names = CHANNEL_NAMES.get(str(bundle.kind), {}).get(len(item))
         panels["input"] = array_view(
-            item, side.get("channels") or [], channel, picked
+            item, names or side.get("channels") or [], channel, picked
         )
     view = {"panels": panels, "note": note}
 
