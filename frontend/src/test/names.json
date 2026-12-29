@@ -663,7 +663,8 @@
     "to_column": "辺の終わりの列",
     "node_column": "頂点の名前の列",
     "graph_column": "グラフの番号の列",
-    "split_frames": "先頭の軸を時刻として分ける"
+    "split_frames": "先頭の軸を時刻として分ける",
+    "goal": "目標の写真にするカメラ"
   },
   "params": {
     "columns": "列",

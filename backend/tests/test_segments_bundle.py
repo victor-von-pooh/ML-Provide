@@ -215,11 +215,16 @@ def test_segments_counted_by_items(
         "min_seconds": 0.1, "seconds": SECONDS,
     }
 
-    # 結論のカードは件と区間の数. 補足にクラスごとの秒, 区間の無い件,
-    # 音声の先頭から見た秒 (データセットのレシピのそろえた秒)
+    # 結論のカードは件と区間の数. 補足に, 学習の音と大きさの違う件 (全て無音の
+    # 件) があること, クラスごとの秒, 区間の無い件, 音声の先頭から見た秒 (データ
+    # セットのレシピのそろえた秒)
     brief = result["brief"]
     assert brief["headline"] == "3 件を推論し、区間を 3 個見つけた"
-    assert brief["headline_note"] == (
+    note = brief["headline_note"]
+    assert note.startswith(
+        "渡した 音声 のうち 1 件は、学習で見た値の範囲の外です。"
+    )
+    assert note.endswith(
         "クラスごとの秒の合計は loud 0.15 秒、quiet 0.65 秒。"
         "区間が 1 つも無かったのは 1 件。推論しなかったのは 1 件。"
         "理由: 中身を読めません (c.wav に fmt か data の欄がありません)。"
