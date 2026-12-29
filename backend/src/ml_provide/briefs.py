@@ -183,6 +183,9 @@ FORMULA_UNCOMPARED = (
     "書いた式で求めた値は、データの正解と同じものとは限らないので、正解とは"
     "比べていません。"
 )
+# グラフの表を渡す式の答えの, 並ぶ表の名前から, 数えるものと数え方
+ANSWER_UNITS = {"nodes": ("頂点", "個"), "edges": ("辺", "本"),
+                "graphs": ("グラフ", "枚")}
 # 列の出力でない結果で, 元の実験の判定を結論にしたときの断り (上の箇条の
 # 代わり. 渡したデータで確かめた判定と取り違えないため)
 OUTPUT_REFERENCE = (
@@ -1571,12 +1574,14 @@ def output_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
         return None
     rows = count_text(summary.get("predicted"))
     skipped = summary.get("skipped")
-    skipped_note = (
-        f"推論しなかったのは {count_text(skipped)} 件。"
-        f"{skip_text(meta, skipped)}"
-        if is_number(skipped) and skipped > 0 else None
-    )
     formula = mapping(meta.get("formula"))
+    # 答えの表に行の無いグラフは, 件数に入らないので, 理由の文を必ず添える
+    skipped_note = "".join([
+        *(meta.get("skipped_sentences") or []),
+        *([f"推論しなかったのは{answers_text(formula, skipped)}。"
+           f"{skip_text(meta, skipped)}"]
+          if is_number(skipped) and skipped > 0 else [])
+    ]) or None
     if summary["predicted"] == 0:
         return nothing_brief(formula, skipped_note)
     form = meta.get("output_form")
@@ -1588,7 +1593,8 @@ def output_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
     ) or (f"{rows} 件を推論しました。", f"{rows} 件を推論した", skipped_note)
     # 書いた式で求めた値は, 何を求めたかと, 式と前処理の文も入れる
     if formula:
-        found = f"{rows} 件で「{formula['name']}」を求め"
+        given = answers_text(formula, summary["predicted"]).strip()
+        found = f"{given}で「{formula['name']}」を求め"
         decided, headline = f"{found}ました。", f"{found}た"
         # 学習した範囲の外の件は, 計算できても答えが大きく外れることがある
         note = "".join(
@@ -1612,6 +1618,31 @@ def output_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
     }
 
     return brief
+
+
+def answers_text(formula: dict[str, Any], count: Any) -> str:
+    """
+    答えの数を, 答えの並ぶ表に合わせた数え方で言う関数
+
+    Parameters
+    ----------
+    formula: dict[str, Any]
+        書いた式の記録 (グラフの表を渡す式は tables を持つ. 式でない結果は空)
+    count: Any
+        答えの数
+
+    Returns
+    ----------
+    text: str
+        頂点の表なら「頂点 25 個」, 辺の表なら「辺 60 本」など. ほかは「 9 件」
+        (前の文字との間を空ける)
+    """
+    table = next((item.get("name") for item in formula.get("tables") or []
+                  if item.get("answer")), None)
+    label, unit = ANSWER_UNITS.get(str(table), ("", "件"))
+    text = f"{label} {count_text(count)} {unit}"
+
+    return text
 
 
 def nothing_brief(

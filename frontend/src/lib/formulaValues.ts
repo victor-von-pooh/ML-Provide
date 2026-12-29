@@ -54,14 +54,24 @@ export function valueColumns(result: Result, columns: string[]): string[] {
 /** ロボットの記録で件を見分ける列 (何回目の記録の何行目か. 画像の場所の列 path は無い) */
 export const RECORDED = ['episode', 'frame']
 
+/** グラフの答えの並ぶ表で, 行を見分ける列 (どのグラフの, どの頂点か. 辺は両端の頂点) */
+function graphNames(result: Result): string[] {
+  const table = result.formula?.tables?.find((each) => each.answer)
+  if (!table) return []
+  const names = [table.item, table.key, ...table.links].filter((name) => name !== null)
+  return [...new Set(names)]
+}
+
 /**
- * 件を見分ける列 (渡した座標か, 配列の中の番号やファイルの名前, ロボットの記録の回と行. 無ければ行の
- * 番号だけで見分ける)
+ * 件を見分ける列 (渡した座標か, グラフと頂点の名前, 配列の中の番号やファイルの名前, ロボットの記録の
+ * 回と行. 無ければ行の番号だけで見分ける)
  */
 export function nameColumns(result: Result, columns: string[]): string[] {
   const places = (result.formula?.points ?? []).flatMap((point) => point.columns)
   const found = places.filter((column) => columns.includes(column))
   if (found.length > 0 && found.length <= SPREAD) return found
+  const marks = graphNames(result).filter((column) => columns.includes(column))
+  if (marks.length > 0) return marks
   if (columns.includes('path')) return ['path']
   return RECORDED.every((column) => columns.includes(column)) ? RECORDED : []
 }

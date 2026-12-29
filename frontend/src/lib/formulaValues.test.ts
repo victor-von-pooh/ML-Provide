@@ -49,6 +49,25 @@ test('件は、座標の式なら渡した座標、ほかはファイルの名�
   expect(nameColumns(points, ['index', 'x', 't', '温度'])).toEqual(['x', 't'])
 })
 
+test('グラフの答えの行は、グラフと頂点の名前で見分け、辺は両端の頂点で見分ける', () => {
+  const nodes = { name: 'nodes', item: '橋', key: '節点', links: [] }
+  const edges = { name: 'edges', item: '橋', key: null, links: ['始点', '終点'] }
+  const graphs = { name: 'graphs', item: '橋', key: '橋', links: [] }
+  const names = (answer: string) =>
+    nameColumns(
+      result({
+        formula: {
+          name: 'たわみ',
+          tables: [nodes, edges, graphs].map((each) => ({ ...each, answer: each.name === answer })),
+        },
+      }),
+      ['index', '橋', '節点', '始点', '終点', '荷重', 'たわみ'],
+    )
+  expect(names('nodes')).toEqual(['橋', '節点'])
+  expect(names('edges')).toEqual(['橋', '始点', '終点'])
+  expect(names('graphs')).toEqual(['橋'])
+})
+
 test('1 件の値が多いときは、1 つの欄に先頭の値だけを出す', () => {
   const few = ['角度 1', '角度 2']
   const row = Object.fromEntries(Array.from({ length: 64 }, (_, at) => [`角度 ${at + 1}`, at / 2]))

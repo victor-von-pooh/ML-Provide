@@ -209,6 +209,27 @@ export interface FormulaInfo {
   takes?: FormulaTake[] | FormulaFile[]
   /** 推論パッケージの中の, 測ったデータの見本のファイルの名前 (無ければ null) */
   sample?: string | null
+  /** グラフの頂点の表と辺の表などから値を求める式の, 渡す表 (ほかの式は無し) */
+  tables?: FormulaTable[]
+}
+
+/** グラフの頂点の表のように, 1 件が何行かになる表の 1 つ */
+export interface FormulaTable {
+  name: string
+  /** 画面の呼び名 (頂点, 辺, グラフ) */
+  label: string
+  /** どのグラフの行かの列 (1 枚だけを学習したなど, 無ければ null) */
+  item: string | null
+  /** 行の名前の列 (無ければ null) */
+  key: string | null
+  /** ほかの表の行の名前を書く列 (辺の両端) */
+  links: string[]
+  /** 式に使う値の列 */
+  values: string[]
+  /** 渡さないと計算できない表か */
+  needed: boolean
+  /** 答えの並ぶ表か */
+  answer: boolean
 }
 
 /** 式の途中の値のうち, 学習の後に測ったデータを渡すものの 1 つ */
