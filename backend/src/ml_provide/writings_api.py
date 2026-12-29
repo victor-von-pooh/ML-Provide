@@ -207,7 +207,7 @@ def stop_early(request: Request, bundle_id: str) -> Optional[dict[str, Any]]:
 @router.delete("/bundles/{bundle_id}/writing", status_code=204)
 def close_writing(request: Request, bundle_id: str) -> Response:
     """
-    終わった処理の知らせを, 画面から消す関数 (結果は消さない)
+    終わった処理の通知を, 画面から消す関数 (結果は消さない)
 
     Parameters
     ----------

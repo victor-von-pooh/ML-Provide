@@ -190,7 +190,7 @@ export function AskCard({
   })
   const key = JSON.stringify([mode, texts, file, column])
 
-  // ファイルの全ての件は裏で書かせる. この画面を離れている間に終わっていれば, 知らせを出す
+  // ファイルの全ての件は裏で書かせる. この画面を離れている間に終わっていれば, 通知を出す
   const writingKey = ['writing', bundle.id]
   const { data: writing = null } = useQuery({
     queryKey: writingKey,
@@ -205,7 +205,7 @@ export function AskCard({
     onSuccess: change,
   })
   const openResult = (id: string) => {
-    // 結果を開いたら, 知らせは消す
+    // 結果を開いたら, 通知は消す
     change(null)
     void api.closeWriting(bundle.id).catch(() => undefined)
     navigate(`/results/${id}`)
@@ -215,7 +215,7 @@ export function AskCard({
   useEffect(() => {
     if (wasRunning.current && !running && writing?.result) {
       added()
-      // 待っている間に別の文を書き始めていたら, 画面を移さずに知らせだけを出す
+      // 待っている間に別の文を書き始めていたら, 画面を移さずに通知だけを出す
       if (start.variables?.key === key) openResult(writing.result)
     }
     wasRunning.current = running

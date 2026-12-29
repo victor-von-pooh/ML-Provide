@@ -283,30 +283,31 @@ describe('列の出力でない推論パッケージの画面', () => {
     expect(screen.getByText(/長さ \(L2\)/)).toBeInTheDocument()
   })
 
-  it('点群は散布図にする', () => {
-    render(
-      <ArtifactBody
-        preview={{
-          row: 0,
-          file: '000000.npy',
-          form: 'point_cloud',
-          shape: [3, 3],
-          dtype: 'float32',
-          view: 'points',
-          values: [],
-          size: 9,
-          norm: 1,
-          points: [
-            [0, 0, 0],
-            [1, 1, 1],
-            [2, 0, 1],
-          ],
-          total: 3,
-        }}
-        names={[]}
-      />,
-    )
+  it('点群は散布図にし、全ての点を描いたか、間引いたかを言う', () => {
+    const preview: ArtifactPreview = {
+      row: 0,
+      file: '000000.npy',
+      form: 'point_cloud',
+      shape: [3, 3],
+      dtype: 'float32',
+      view: 'points',
+      values: [],
+      size: 9,
+      norm: 1,
+      points: [
+        [0, 0, 0],
+        [1, 1, 1],
+        [2, 0, 1],
+      ],
+      total: 3,
+    }
+    const { rerender } = render(<ArtifactBody preview={preview} names={[]} />)
     expect(screen.getByRole('img', { name: /点群の散布図 \(3 点\)/ })).toBeInTheDocument()
     expect(screen.getByLabelText('縦の次元')).toBeInTheDocument()
+    expect(screen.getByText('3 点を全て描いています。')).toBeInTheDocument()
+
+    rerender(<ArtifactBody preview={{ ...preview, shape: [5000, 3], total: 5000 }} names={[]} />)
+    expect(screen.getByText('5,000 点を 3 点に間引いて描いています。')).toBeInTheDocument()
+    expect(screen.queryByText(/全て描いています/)).toBeNull()
   })
 })

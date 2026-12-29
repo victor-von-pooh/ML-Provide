@@ -167,7 +167,7 @@ def test_stop_keeps_written(
     if deleted:
         return
 
-    # 終わった知らせは, 閉じるまで残る
+    # 終わった通知は, 閉じるまで残る
     view = until(read, lambda view: not view["running"])
     assert (view["result"], view["error"]) == (result["id"], None)
     assert client.delete(place).status_code == 204
