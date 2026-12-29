@@ -1,7 +1,7 @@
 import type { Description } from '../api/types'
 
 /** 中身を渡すファイルの種類の, 画面の言葉 */
-const WORDS: Record<string, string> = {
+export const WORDS: Record<string, string> = {
   image: '画像',
   audio: '音声',
   array: '配列',

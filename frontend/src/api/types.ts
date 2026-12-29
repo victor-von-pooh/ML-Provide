@@ -1227,6 +1227,26 @@ export interface RunCheck {
   scaled?: { value: number; recorded: number }
 }
 
+/** 表だけを渡せばよい推論パッケージの, 渡す表の 1 列 */
+export interface GivenColumn {
+  name: string
+  /** 書くもの (種類の名前, 数, 文, 日時. 記録から決められなければ value) */
+  kind: 'name' | 'number' | 'text' | 'date' | 'value'
+  /** 種類の名前の始めのいくつか (種類の列でなければ空) */
+  names: string[]
+  /** 種類の名前の数 */
+  count: number
+}
+
+/** 画像などで学習し, 推論では表の列だけを使う推論パッケージに渡す表 */
+export interface GivenTable {
+  /** 学習に使ったが, 推論では渡さなくてよいファイルの種類 (image など) */
+  unneeded: string
+  columns: GivenColumn[]
+  /** 例の行 (学習した名前と範囲から作る. 作れなければ空) */
+  rows: string[][]
+}
+
 /** 登録した推論パッケージ */
 export interface Bundle {
   id: string
@@ -1259,6 +1279,8 @@ export interface Bundle {
   unit_note?: UnitNote | null
   /** 同じ学習から値ごとに作った推論パッケージの一覧 (1 つの画面だけ. 値ごとに作ったものでなければ空) */
   formula_values?: FormulaValue[]
+  /** 表だけを渡せばよいときの, 渡す表 (1 つの画面だけ. 他は null) */
+  given_table?: GivenTable | null
   /** つないだ問題が保存場所の <識別子>/problem.yaml なら識別子 (一覧だけ. ML-Studio で選んだ問題で絞る) */
   problem_id?: string | null
   /** 出どころ (登録の場所かコピー元) を出力先に持つプロジェクトを記録した問題の識別子 (一覧だけ) */
