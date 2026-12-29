@@ -23,6 +23,7 @@ import type {
   ExperimentList,
   Judgment,
   FinderInfo,
+  GraphPictures,
   InputPicture,
   FinderKind,
   FinderResult,
@@ -353,6 +354,8 @@ export function createApi(base: string, problemBase?: string) {
       request<{ row: number; pictures: InputPicture[] }>(
         `${base}/results/${id}/inputs/${row}/pictures`,
       ),
+    /** 始めの何枚かのグラフの図と, 求めた値 */
+    resultGraphs: (id: string) => request<GraphPictures>(`${base}/results/${id}/graphs`),
     /** 行の画像の, 画面と同じ絵の .png の場所 */
     pictureUrl: (id: string, row: number) => `${base}/results/${id}/artifacts/${row}/picture`,
     /** 全ての件の画像の .png をまとめた zip */
