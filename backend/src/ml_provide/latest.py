@@ -552,8 +552,9 @@ def result_brief(
     Returns
     ----------
     brief: Optional[dict[str, Any]]
-        latest_brief で直し, 理由の箇条を trimmed_points で上限までにし,
-        分割の結果の言い方を split_words で直した要約
+        latest_brief で直し, 理由の箇条を trimmed_points で上限までにし, 補足の
+        先頭に outside_told の文を足し, 分割の結果の言い方を split_words で直した
+        要約
     """
     if brief is None:
         return None
@@ -567,4 +568,33 @@ def result_brief(
     if isinstance(points, list):
         found = {**found, "points": trimmed_points(points)}
 
+    # 学習した値の範囲の外の行は, 予測できても答えが大きく外れることがあるので, 補
+    # 足の先頭で伝える. 式の結果の補足 (output_brief) には, もう入っている
+    told = outside_told(meta)
+    if told:
+        found = {**found,
+                 "headline_note": f"{told}{found.get('headline_note') or ''}"}
+
     return split_words(found, meta)
+
+
+def outside_told(meta: dict[str, Any]) -> str:
+    """
+    表の列から予測した結果に, 学習した値の範囲の外の行があることを伝える文を返
+    す関数
+
+    Parameters
+    ----------
+    meta: dict[str, Any]
+        result.yaml の中身
+
+    Returns
+    ----------
+    told: str
+        ML-Inference の文 (外の行が無いか, 式で求めた結果なら空)
+    """
+    told = "" if meta.get("formula") else "".join(
+        meta.get("outside_sentences") or []
+    )
+
+    return told
