@@ -484,7 +484,7 @@ def as_channels(kind: str, item: Any) -> np.ndarray:
 
 def item_input(
     meta: dict[str, Any], frame: Any, row: int,
-    bundle: Optional[ml_inference.Bundle]
+    bundle: Optional[ml_inference.Bundle], partner: Optional[str] = None
 ) -> tuple[Optional[np.ndarray], Optional[str]]:
     """
     結果の行の, 推論した入力の配列を返す関数
@@ -499,6 +499,8 @@ def item_input(
         行の位置 (表の中にあること)
     bundle: Optional[ml_inference.Bundle]
         推論した推論パッケージ
+    partner: Optional[str] = None
+        組の相手のファイルの場所を書いた列 (None なら, 件のファイル)
 
     Returns
     ----------
@@ -515,18 +517,23 @@ def item_input(
         return None, reason
     # ロボットの記録では, 1 台目のカメラの列が画像の場所
     column = data.roles.get("path", "path")
-    given = cell_text(frame, column, row)
+    given = cell_text(frame, partner or column, row)
     # 推論した後に件が足されると, 行の位置の件が別の件になるので, 名前で探す
     found = np.flatnonzero(data.frame[column].astype(str) == given)
     source = Path(str(meta["source_path"])).expanduser()
-    if found.size == 0 or not inside_source(source, given):
+    # 組の相手は, 件として読んでいなければ, 場所から読む (1 つのファイルを渡した結果で
+    # は, そのファイルの外を読まないように, 件の中からだけ探す)
+    by_place = partner and found.size == 0 and source.is_dir()
+    reader = data.file_loader if by_place else None
+    if found.size == 0 and reader is None or not inside_source(source, given):
         return None, (
             f"入力の{DRAWN[kind]} {given or '(場所なし)'} が、推論した"
             f"データの場所 {source} の中に見つかりません (推論した後にデータが"
             f"変わった可能性があります)。{RESTORE}"
         )
     try:
-        item = as_channels(kind, data.load_item(int(found[0])))
+        item = as_channels(kind, data.load_item(int(found[0]))
+                           if reader is None else reader(given))
     except Exception as error:
         return None, (
             f"入力の{DRAWN[kind]} {given} を読めません。{happened(error)}"

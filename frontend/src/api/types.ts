@@ -1823,6 +1823,18 @@ export interface ResultChange {
   items: string[]
 }
 
+/** 結果の行の推論に使った元の画像 1 枚 */
+export interface InputPicture {
+  /** 組の中での名前 (組で学習していなければ null) */
+  name: string | null
+  /** 渡したファイルの場所 (無ければ null) */
+  place: string | null
+  /** (チャンネル, 高さ, 幅) の形と, 間引いた 0 から 255 の画素 (出せなければ null) */
+  picture: { shape: number[]; stretched: boolean; image: (number | number[])[][] } | null
+  /** 出せない理由か, 推論した後に書き換えられたことなどの断り */
+  note: string | null
+}
+
 /** 配列の出力の 1 件の見本 */
 export interface ArtifactPreview {
   row: number
