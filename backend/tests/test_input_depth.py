@@ -106,7 +106,8 @@ def write_photos(folder: Path, count: int) -> None:
 def make(
     root: Path, data: Data, formula: str, shape: list[int],
     inputs: dict[str, tuple[str, list[int]]],
-    steps: Optional[dict[str, list[dict[str, Any]]]] = None
+    steps: Optional[dict[str, list[dict[str, Any]]]] = None,
+    columns: Optional[list[dict[str, Any]]] = None
 ) -> Path:
     """
     モデルを使わない式の推論パッケージを作る関数
@@ -125,6 +126,8 @@ def make(
         式の入力の名前から, 場所 (x が件のファイル, ほかは組の相手の材料) と 1 件の形
     steps: Optional[dict[str, list[dict[str, Any]]]] = None
         入力の場所から, 1 件ごとの前処理
+    columns: Optional[list[dict[str, Any]]] = None
+        足す表の列の材料 (name, kind, columns)
 
     Returns
     ----------
@@ -142,7 +145,7 @@ def make(
             "name": item["name"], "kind": item.get("kind", "array"),
             "column": item["column"],
             "item_steps": steps.get(item["name"], []),
-        } for item in records],
+        } for item in records] + (columns or []),
     }, root / "dataset")
     made = {
         "format_version": 4, "name": "求めた絵", "formula": formula,

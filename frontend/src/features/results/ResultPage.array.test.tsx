@@ -640,6 +640,25 @@ describe('数値の配列の結果の画面', () => {
     expect(screen.queryByRole('group', { name: /^外れの大きい件/ })).toBeNull()
   })
 
+  it('組の片方だけを使う式の結果では、入力の図に使った側の名前と場所を添える', async () => {
+    let place: string | null = '温度/01.npy'
+    resultArrays.mockImplementation(async (id, row, params) => {
+      const answer = await sample(id, row, params)
+      return params.side === 'input' ? { ...answer, given: { name: '温度', place } } : answer
+    })
+    renderPage()
+    const input = await screen.findByRole('figure', { name: /^入力「温度」/ })
+    expect(input).toHaveTextContent('温度/01.npy')
+    expect(figures()).toEqual(['入力「温度」', '正解', '予測', '差 (予測 − 正解)'])
+    cleanup()
+
+    // 表の欄に書いた数を使ったときは, 場所が無いので名前だけ
+    place = null
+    renderPage()
+    expect(await screen.findByRole('figure', { name: /^入力「温度」/ })).toBeInTheDocument()
+    expect(screen.queryByText('温度/01.npy')).toBeNull()
+  })
+
   it('比べていない理由を理由の欄に出しているときは、同じ文を図の下で繰り返さない', async () => {
     result = {
       ...base,

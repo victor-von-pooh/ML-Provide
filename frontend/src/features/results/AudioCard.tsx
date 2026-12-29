@@ -123,12 +123,14 @@ export function AudioCard({
   const name = result.formula?.name ?? '出力の音声'
   const views = waves.map((wave) => wave.data?.panels.prediction)
   const sounds: Sound[] = []
+  // 件の名前のファイルを計算に使わない式では, 使った側の名前と場所を出す
+  const from = given.data?.given
   if (input || given.data?.panels.input) {
     sounds.push({
       key: input ?? `given:${shown}`,
-      label: result.kind === 'audio' ? '入力の音声' : '入力',
+      label: from ? `入力「${from.name}」` : result.kind === 'audio' ? '入力の音声' : '入力',
       src: input,
-      caption: input ? data?.input : given.data?.name,
+      caption: input ? data?.input : from ? from.place : given.data?.name,
       data: given.data?.panels.input,
       channel: selected.channel,
       onSelect: setSelected,
