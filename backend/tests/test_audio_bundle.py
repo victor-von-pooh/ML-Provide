@@ -256,7 +256,8 @@ def test_audio_counted_and_played(tmp_path: Path, client: TestClient) -> None:
     brief = result["brief"]
     assert brief["headline"] == "3 件を推論し、出力の音声を 3 件書き出した"
     assert brief["headline_note"] == (
-        "出力の音声は合計 0.75 秒。推論しなかったのは 1 件。"
+        "出力の音声は合計 0.75 秒。推論しなかったのは 1 件。理由: 中身を読めま"
+        "せん (03.wav に fmt か data の欄がありません)。"
     )
     value = ml_inference.truth_metric(
         place, ml_inference.predict(place, fresh), fresh
@@ -444,10 +445,10 @@ def test_audio_brief_edges() -> None:
     ----------
     None
     """
-    # 1 件も推論しなかった結果は件数だけ
+    # 1 件も推論しなかった結果は, 件数を見出しに入れない
     brief = output_brief(audio_meta(0, skipped=2))
     assert brief is not None
-    assert brief["headline"] == "0 件を推論した"
+    assert brief["headline"] == "1 件も推論できなかった"
     assert brief["headline_note"] == "推論しなかったのは 2 件。"
 
     # 秒の合計と書き出した数の記録が無ければ, 推論した件の数で言い, 補足は

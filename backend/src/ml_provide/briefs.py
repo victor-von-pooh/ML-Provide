@@ -46,6 +46,7 @@ from ml_provide.rivals import (
     RESTORE_SOURCE,
     UNIT_NOTE,
 )
+from ml_provide.skips import skip_text
 from ml_provide.splits import SPLIT_CHANGED, SPLIT_SAME
 from ml_provide.terms import PARTICLES as TERMS_PARTICLES
 from ml_provide.trained_rows import (
@@ -204,6 +205,11 @@ OUTPUT_USES = {
 }
 # 列の出力でない結果の, 当てになるときと判定できないときの次にすること
 OUTPUT_NEXT = "出力を見て、思った形になっているかを確認してください。"
+# 1 件も推論できなかった結果の, 判定できない理由と次にすること
+NOTHING_REASON = "推論できた件が無いので、判定できません。"
+NOTHING_NEXT = (
+    "推論しなかった理由を見て、渡すデータを直してから推論し直してください。"
+)
 # 音声の結果の, 当てになるときと判定できないときの次にすること (出力は
 # 見るのでなく, 入力と聞き比べて確かめるため)
 AUDIO_NEXT = (
@@ -1220,6 +1226,7 @@ def anomaly_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
     if is_number(skipped) and skipped > 0:
         note = (note or "") + (
             f"スコアを出せなかったのは {count_text(skipped)} 件。"
+            f"{skip_text(meta, skipped)}"
         )
     heads = {"headline": headline, "headline_note": note}
     test = mapping(mapping(summary.get("evaluations")).get("test"))
@@ -1380,7 +1387,10 @@ def search_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
     notes: list[str] = []
     skipped = summary.get("skipped")
     if is_number(skipped) and skipped > 0:
-        notes.append(f"探せなかった写真は {count_text(skipped)} 枚です。")
+        notes.append(
+            f"探せなかった写真は {count_text(skipped)} 枚です。"
+            f"{skip_text(meta, skipped, '枚')}"
+        )
     over = summary.get("over_latency")
     if is_number(over) and over > 0:
         notes.append(
@@ -1499,6 +1509,7 @@ def ranking_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
     if is_number(skipped) and skipped > 0:
         notes.append(
             f"並べられなかったユーザーは {count_text(skipped)} 人です。"
+            f"{skip_text(meta, skipped, '人')}"
         )
     share = ranking_share(meta)
     users = mapping(ranking.get("metrics")).get("users")
@@ -1536,7 +1547,8 @@ def output_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
     実験の判定があれば, aligned_brief でその色を結論にする (followed_rule).
     時間の区間の結果は, 見つけた区間の数も結論に入れる (segments_lines).
     音声の結果は, 書き出した音声の数と秒の合計を結論に入れる (audio_lines).
-    書いた式で求めた値の結果は, 値の名前を結論に, 式の文を箇条に入れる
+    書いた式で求めた値の結果は, 値の名前を結論に, 式の文を箇条に入れる.
+    1 件も推論できなかった結果は, そのことを結論にする
 
     Parameters
     ----------
@@ -1557,8 +1569,12 @@ def output_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
     skipped = summary.get("skipped")
     skipped_note = (
         f"推論しなかったのは {count_text(skipped)} 件。"
+        f"{skip_text(meta, skipped)}"
         if is_number(skipped) and skipped > 0 else None
     )
+    formula = mapping(meta.get("formula"))
+    if summary["predicted"] == 0:
+        return nothing_brief(formula, skipped_note)
     form = meta.get("output_form")
     decided, headline, note = (
         segments_lines(meta, rows, skipped_note) if form == "segments"
@@ -1566,7 +1582,6 @@ def output_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
         else None
     ) or (f"{rows} 件を推論しました。", f"{rows} 件を推論した", skipped_note)
     # 書いた式で求めた値は, 何を求めたかと, 式と前処理の文も入れる
-    formula = mapping(meta.get("formula"))
     if formula:
         found = f"{rows} 件で「{formula['name']}」を求め"
         decided, headline = f"{found}ました。", f"{found}た"
@@ -1585,6 +1600,42 @@ def output_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
         "headline_note": note,
         **({"measures": [{"text": measured, "role": "other"}]}
            if measured else {}),
+    }
+
+    return brief
+
+
+def nothing_brief(
+    formula: dict[str, Any], skipped_note: Optional[str]
+) -> dict[str, Any]:
+    """
+    列の出力でない推論パッケージで, 1 件も推論できなかった結果の要約を返す
+    関数
+
+    Parameters
+    ----------
+    formula: dict[str, Any]
+        書いた式の記録 (name と sentences. 式でない結果は空)
+    skipped_note: Optional[str]
+        推論しなかった件の数と理由の文 (渡した件が無ければ None)
+
+    Returns
+    ----------
+    brief: dict[str, Any]
+        要約 (判定は灰)
+    """
+    found = (
+        f"「{formula['name']}」を 1 件も求められ" if formula
+        else "1 件も推論でき"
+    )
+    brief = {
+        "decided": f"{found}ませんでした。",
+        "verdict": "unknown",
+        "reason": NOTHING_REASON,
+        "next": NOTHING_NEXT,
+        "points": [*(formula.get("sentences") or [])],
+        "headline": f"{found}なかった",
+        "headline_note": skipped_note,
     }
 
     return brief
@@ -4566,6 +4617,9 @@ def judged_brief(
     """
     if brief is None:
         return brief
+    # 1 件も推論できなかった結果は, 学習のときの評価が何色でも灰のまま
+    if brief.get("reason") == NOTHING_REASON:
+        return with_level(brief)
     own = brief.get("check_level")
     behind = brief.get("behind")
     better_point = brief.get("better_point")

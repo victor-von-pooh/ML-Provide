@@ -222,6 +222,7 @@ def test_segments_counted_by_items(
     assert brief["headline_note"] == (
         "クラスごとの秒の合計は loud 0.15 秒、quiet 0.65 秒。"
         "区間が 1 つも無かったのは 1 件。推論しなかったのは 1 件。"
+        "理由: 中身を読めません (c.wav に fmt か data の欄がありません)。"
         "音声は先頭から 0.4 秒までしか見ていないので、それより後ろの区間は"
         "出ない。"
     )
@@ -373,10 +374,13 @@ def test_segments_brief_edges() -> None:
     )
 
     # 1 件も推論しなかった結果と, 区間の数の無い前の結果は件数だけ
-    for meta in (segments_meta(0, 0, skipped=2), segments_meta(2, None)):
+    for meta, headline in (
+        (segments_meta(0, 0, skipped=2), "1 件も推論できなかった"),
+        (segments_meta(2, None), "2 件を推論した"),
+    ):
         brief = output_brief(meta)
         assert brief is not None
-        assert brief["headline"].endswith("件を推論した")
+        assert brief["headline"] == headline
     assert output_brief(segments_meta(0, 0, skipped=2))["headline_note"] == (
         "推論しなかったのは 2 件。"
     )
