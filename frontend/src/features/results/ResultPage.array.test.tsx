@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 
 import type { Result, ResultArrays, Rows } from '../../api/types'
@@ -223,6 +223,7 @@ vi.mock('../../api/client', async () =>
       resultArrays: (id: string, row: number, params: Parameters<typeof resultArrays>[2]) =>
         resultArrays(id, row, params),
       artifactUrl: (id: string, index: number) => `/api/results/${id}/artifacts/${index}/file`,
+      runUrl: (id: string, index: number) => `/api/results/${id}/runs/${index}/file`,
       downloadUrl: (id: string) => `/api/results/${id}/download`,
     },
   }),
@@ -665,6 +666,35 @@ describe('数値の配列の結果の画面', () => {
     await waitFor(() => expect(screen.queryByText('配列を読み込んでいます')).toBeNull())
     expect(screen.getAllByText('件 99 が見つかりません。')).toHaveLength(1)
     expect(screen.queryAllByRole('figure')).toHaveLength(0)
+  })
+
+  it('時刻ごとに分けた結果は、計算ごとに 1 つの .npy を渡す', async () => {
+    renderPage()
+    await screen.findByLabelText('件 (#)')
+    expect(screen.queryByLabelText('計算ごとの予測')).toBeNull()
+    cleanup()
+
+    result = {
+      ...base,
+      output_runs: [
+        { name: '計算001', steps: 12, empty: 0 },
+        { name: '計算002', steps: 12, empty: 3 },
+        { name: '計算003', steps: 2, empty: 2 },
+      ],
+    }
+    renderPage()
+    const field = await screen.findByLabelText('計算ごとの予測')
+    const link = () => screen.queryByRole('link', { name: '時刻の順に並べた .npy' })
+    expect(link()).toHaveAttribute('href', '/api/results/r1/runs/0/file')
+    expect(screen.queryByText(/推論できなかった時刻/)).toBeNull()
+    fireEvent.change(field, { target: { value: '1' } })
+    expect(link()).toHaveAttribute('href', '/api/results/r1/runs/1/file')
+    expect(
+      screen.getByText('推論できなかった時刻が 3 つあります。その時刻の値は NaN です。'),
+    ).toBeInTheDocument()
+    fireEvent.change(field, { target: { value: '2' } })
+    expect(link()).toBeNull()
+    expect(screen.getByText('この計算には、推論できた時刻がありません。')).toBeInTheDocument()
   })
 
   it('間引いた配列は、間引いて表示していることを伝える', async () => {

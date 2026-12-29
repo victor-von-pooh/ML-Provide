@@ -7,6 +7,7 @@
 読み込みで読む. 読めないものがあっても止めず, あるものだけと理由を返す
 """
 import math
+import re
 import threading
 from datetime import datetime
 from pathlib import Path
@@ -38,6 +39,9 @@ SAME_ERROR = 1e-3
 # 推論のときの値の範囲と, 今読んだ配列の値の範囲を同じとみなす幅 (値の
 # 大きさに対する割合). 同じ配列なら float32 の丸めの分しか違わない
 SAME_RANGE = 1e-5
+
+# 1 つのファイルに何件も並べた配列の, 件の番号 (flow.npy[3] など)
+ITEM_NUMBER = re.compile(r"\[\d+\]$")
 
 # 画像の場所の列 (path) が無いロボットの記録で, 件を見分ける列. 何回目の記録の何行
 # 目か
@@ -211,6 +215,29 @@ def loaded_data(
     return data
 
 
+def item_file(place: Path) -> Path:
+    """
+    1 件の場所から, その件の入っているファイルの場所を返す関数
+
+    Parameters
+    ----------
+    place: Path
+        件の場所 (動画の中の時刻, parquet の中の行, ファイルの中の件の番号が付く
+        ことがある)
+
+    Returns
+    ----------
+    file: Path
+        ファイルの場所
+    """
+    file: Path = frame_file(place)
+    # 名前が [3] で終わるファイルそのものは, そのまま使う
+    if not file.exists():
+        file = file.with_name(ITEM_NUMBER.sub("", file.name) or file.name)
+
+    return file
+
+
 def inside_source(source: Path, given: str) -> bool:
     """
     1 件の場所が, 推論したデータの場所の中かを返す関数
@@ -221,8 +248,9 @@ def inside_source(source: Path, given: str) -> bool:
         推論したデータの場所
     given: str
         結果の表の path か正解の列の値. フォルダを推論した結果は, フォルダ
-        からの場所 (ロボットの記録では, 動画の中の時刻か parquet の中の行も付
-        く). ファイルを推論した結果は, ファイルの中の件の名前 (x[3] など)
+        からの場所 (ロボットの記録では, 動画の中の時刻か parquet の中の行, 何件
+        も並べた配列では件の番号も付く). ファイルを推論した結果は, ファイルの中
+        の件の名前 (x[3] など)
 
     Returns
     ----------
@@ -234,7 +262,7 @@ def inside_source(source: Path, given: str) -> bool:
     if not root.is_dir():
         return True
     try:
-        path: Path = frame_file(root / given).resolve()
+        path: Path = item_file(root / given).resolve()
         inside = path.is_relative_to(root) and path.is_file()
     except (OSError, ValueError):
         inside = False
@@ -338,7 +366,7 @@ def rewritten(meta: dict[str, Any], source: Path, given: str) -> bool:
         ファイル (フォルダなら, その件のファイル) の更新時刻が, 結果を
         作った時刻より新しければ True. どちらかの時刻が分からなければ False
     """
-    path = frame_file(source / given) if source.is_dir() else source
+    path = item_file(source / given) if source.is_dir() else source
     try:
         made = datetime.fromisoformat(str(meta.get("created_at")))
         changed = path.stat().st_mtime > made.timestamp()
