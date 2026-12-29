@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 
-import type { ExperimentRow, StageProgress } from '../../api/types'
+import type { Answers, ExperimentRow, StageProgress } from '../../api/types'
 import { composedStep } from '../../lib/composed'
 import { StageContext, type StageValue } from '../../lib/stage'
 import { BundlesPage } from './BundlesPage'
@@ -102,7 +102,7 @@ afterEach(() => {
 })
 
 describe('式で組み立てた課題の、次にすることの決め方', () => {
-  const written = { uses: true, makes: true }
+  const written = { uses: true, writes: false, makes: true, runs: [] }
 
   it('推論パッケージのある実験が 1 つでもあれば、登録する', () => {
     const rows = [valueRow('戻した画像', '計算できません。', '2'), valueRow('縮めた数')]
@@ -110,7 +110,7 @@ describe('式で組み立てた課題の、次にすることの決め方', () =
   })
 
   it('使う値を書いていなければ、問題の設定の問いを名指す', () => {
-    const step = composedStep({ uses: false, makes: false }, [], NONE)
+    const step = composedStep({ ...written, uses: false, makes: false }, [], NONE)
     expect(step.action).toBe('problem')
     expect(step.text).toContain('「学習の後に使う値は何ですか」')
   })
@@ -135,7 +135,7 @@ describe('式で組み立てた課題の、次にすることの決め方', () =
   })
 
   it('推論パッケージを作る学習のコードが無ければ、学習ではなく書き出しへ送る', () => {
-    const step = composedStep({ uses: true, makes: false }, [], NONE)
+    const step = composedStep({ ...written, makes: false }, [], NONE)
     expect(step.action).toBe('problem')
     expect(step.text).toContain('書き出してから学習する')
   })
@@ -143,6 +143,37 @@ describe('式で組み立てた課題の、次にすることの決め方', () =
   it('学習のコードが推論パッケージを作るなら、学習へ送る', () => {
     expect(composedStep(written, [], NONE).action).toBe('train')
     expect(composedStep(written, [], undefined).action).toBe('train')
+  })
+
+  it('文を書かせる言語モデルの課題では、使う値を書かせずに、書き出しか学習へ送る', () => {
+    const writer = { ...written, uses: false, writes: true }
+    const before = composedStep({ ...writer, makes: false }, [], NONE)
+    expect(before.action).toBe('problem')
+    expect(before.text).toContain('書き出してから学習する')
+    const ready = composedStep(writer, [], NONE)
+    expect(ready.action).toBe('train')
+    expect(ready.text).toContain('先に学習・評価の段階で学習する')
+    for (const step of [before, ready]) {
+      expect(step.text).toContain('新しい文を渡して書かせる言語モデルごとに作る')
+      expect(step.text).not.toContain('学習の後に使う値')
+    }
+    const made = composedStep(writer, [valueRow('policy が書く文')], NONE)
+    expect(made.action).toBe('register')
+    expect(made.text).toContain('新しい文を渡して続きを書かせられる')
+    // 使う値も書いた課題では, 両方ができる
+    expect(composedStep({ ...writer, uses: true }, [], NONE).text).toContain(
+      '「学習の後に使う値」と、新しい文を渡して書かせる言語モデルごとに作る',
+    )
+  })
+
+  it('済んだ学習に言語モデルの推論パッケージが無ければ、確かめる設定を名指す', () => {
+    const run = { finished: true } as Answers['runs'][number]
+    const writer = { ...written, uses: false, writes: true }
+    const step = composedStep({ ...writer, runs: [run] }, [], NONE)
+    expect(step.action).toBe('train')
+    expect(step.text).toContain('language.inference が false')
+    const running = composedStep({ ...writer, runs: [{ ...run, finished: false }] }, [], NONE)
+    expect(running.text).not.toContain('language.inference')
   })
 
   it('問題の設定が仕上がっていなければ、学習へ送らない', () => {

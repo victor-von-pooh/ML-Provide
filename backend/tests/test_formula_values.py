@@ -5,9 +5,10 @@ import json
 import os
 import time
 from pathlib import Path
-from typing import Any
+from typing import Any, Optional
 
 import ml_inference
+import ml_quest
 import numpy as np
 import pytest
 import torch
@@ -16,8 +17,11 @@ from fastapi.testclient import TestClient
 from ml_eda import export_dataset, load_data
 from ml_modelcontrol import build_model
 from PIL import Image
+from test_asked_texts import model  # noqa: F401
+from test_problems import generate_problem, shop_problem
 from test_progress import (
     A,
+    B,
     auto,
     client,
     get,
@@ -106,7 +110,7 @@ def value_spec(name: str) -> dict[str, Any]:
         "format_version": 4, "name": name, "formula": formula,
         "inputs": {"image": {"shape": [2, *PICTURE], "dtype": "float32",
                              "source": "x"}},
-        "models": {key: model for key, model in models.items()
+        "models": {key: part for key, part in models.items()
                    if f"{key}(" in formula},
         "outputs": {"value": {"shape": SHAPES[name], "dtype": "float32"}},
     }
@@ -382,6 +386,180 @@ def test_missing_values_tell_next_step(
     made["ml"]["parts"][0]["compose"].pop("uses")
     path.write_text(yaml.safe_dump(made, allow_unicode=True), encoding="utf-8")
     assert written(client, problem) == (False, True)
+
+
+def save_writer(tmp_path: Path, uses: Optional[str] = None) -> Path:
+    """
+    言語モデルを調整して, 新しい問い合わせに返事を書かせる問題を保存する関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        一時ディレクトリ
+    uses: Optional[str] = None
+        学習の後に使う値 (書かなければ None)
+
+    Returns
+    ----------
+    project: Path
+        学習のプロジェクトの場所
+    """
+    asks = tmp_path / "asks.csv"
+    asks.write_text("question,answer\n" + "".join(
+        f"{number} 番は返品できますか,はい\n" for number in range(12)
+    ), encoding="utf-8")
+    compose = {
+        "names": "policy: 既製のモデル Qwen/Qwen2.5-0.5B-Instruct, LoRA 8\n"
+                 "qa: 文 question に続けて answer",
+        "terms": "a: ce(policy(qa, qa_mask), qa_labels)",
+        **({} if uses is None else {"uses": uses}),
+    }
+    project = tmp_path / "project"
+    save(tmp_path, A, {
+        "format_version": 3, "name": "返事を書く",
+        "created_at": "2026-12-28T00:00:00+09:00",
+        "issue": {"kind": "build", "pain": "返事に時間がかかる。"},
+        "ml": {"use": True, "parts": [{
+            "keeps": ["model"], "materials": ["text"], "shapes": ["text"],
+            "what": "問い合わせへの返事", "role": "compose",
+            "baseline": "今の返事", "compose": compose,
+        }]},
+        "data": {"source": str(asks), "loader": "table", "size": 1,
+                 "modified": 1.0},
+        "information": {"columns": ["question", "answer"]},
+        "verification": {"success": "今より読みやすい"},
+    }, project)
+    project.mkdir(exist_ok=True)
+
+    return project
+
+
+@pytest.mark.parametrize("uses", [None, "損失: a"])
+def test_language_model_tells_next_step(
+    client: TestClient, tmp_path: Path, uses: Optional[str]
+) -> None:
+    """
+    調整した言語モデルに新しい文を渡す課題では, 学習の後に使う値を書かなくても,
+    推論パッケージを作るコードの書き出しか学習を案内することを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+    uses: Optional[str]
+        学習の後に使う値 (書かなければ None)
+
+    Returns
+    ----------
+    None
+    """
+    project = save_writer(tmp_path, uses)
+
+    # 使う値も書いた課題では, 両方を作るコードが要る
+    writer = "add_language_bundle(run_dir)\n"
+    values = "make_formula_bundles(run_dir)\n"
+    whole = writer if uses is None else writer + values
+    for code, makes in (
+        ("print()\n", False), (values, False),
+        (writer, uses is None), (whole, True)
+    ):
+        (project / "train.py").write_text(code, encoding="utf-8")
+        view = client.get("/api/answers", params={"problem": A}).json()
+        assert (view["uses"], view["writes"], view["makes"]) == (
+            uses is not None, True, makes
+        )
+        if uses is not None:
+            continue
+        found = get(client, A).json()
+        assert (found["state"], found["back"]) == (
+            "blocked", "train" if makes else "problem"
+        )
+        assert (found["summary"] == UNMADE_SUMMARY) is not makes
+
+
+def test_language_model_is_linked(
+    client: TestClient, tmp_path: Path, model: Path  # noqa: F811
+) -> None:
+    """
+    式で書いた問題で調整した言語モデルの推論パッケージが, 直す所の無い問題につな
+    がり, 次の 1 手が画面にあるボタンを言うことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+    model: Path
+        言語モデルの推論パッケージ
+
+    Returns
+    ----------
+    None
+    """
+    save_writer(tmp_path)
+    added = client.post(
+        "/api/bundles", json={"path": str(model), "problem": A}
+    ).json()
+    assert added["problem_note"] is None
+    state = client.get(f"/api/bundles/{added['id']}/problem").json()
+    assert state["error"] is None and state["linked"]["issues"] == []
+    assert state["linked"]["output"] is None
+    assert "学習した言語モデルに文を書かせる" in state["linked"]["text"]
+    step = get(client, A).json()["next"]
+    assert (step["label"], step["detail"]) == (
+        "返事を書かせる",
+        "モデルに渡す文を書いてから、「返事を書かせる」を押します。"
+    )
+
+
+def test_language_model_fits_text(
+    client: TestClient, tmp_path: Path, model: Path  # noqa: F811
+) -> None:
+    """
+    言語モデルの推論パッケージが, 文を出力する役割の問題にもつながり, 列を当てる問
+    題にはつながらないことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+    model: Path
+        言語モデルの推論パッケージ
+
+    Returns
+    ----------
+    None
+    """
+    writer = generate_problem()
+    for key, value in (
+        ("output", "text"), ("target.kind", "text"),
+        ("evaluation.metric", "bleu"),
+    ):
+        writer = ml_quest.answer(writer, f"ml.parts.0.{key}", value)
+    save(tmp_path, A, writer)
+    save(tmp_path, B, shop_problem())
+    added = client.post(
+        "/api/bundles", json={"path": str(model), "problem": A}
+    ).json()
+    assert added["problem_note"] is None
+    linked = client.get(
+        f"/api/bundles/{added['id']}/problem"
+    ).json()["linked"]
+    assert linked["output"] == "文"
+    assert "この問題の出力は文です。" in linked["text"]
+
+    client.delete(f"/api/bundles/{added['id']}")
+    refused = client.post(
+        "/api/bundles", json={"path": str(model), "problem": B}
+    ).json()
+    assert "式を書いて学習する問題でも、文を出力する問題でもない" in (
+        refused["problem_note"]
+    )
 
 
 def test_values_registered(

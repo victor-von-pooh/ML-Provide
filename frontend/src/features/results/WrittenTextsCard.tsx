@@ -8,6 +8,7 @@ import {
   deviceText,
   partText,
   SPEAKERS,
+  uncheckedText,
   writtenName,
   writtenOf,
   writtenTitle,
@@ -115,12 +116,14 @@ export function WrittenTextsCard({
   const { given, truth } = written
   const name = writtenName(written)
   const device = deviceText(written)
+  const unchecked = uncheckedText(written)
   // ファイルを渡した件の, ファイルの場所か名前
   const fileOf = (row: Rows['rows'][number]) =>
     given !== null && written.file ? String(row[given] ?? '') : ''
   const compared = truth !== null && rows.some((row) => row[truth] != null)
   return (
     <Card title={writtenTitle(written)}>
+      {unchecked && <p className="mb-4 text-sm">{unchecked}</p>}
       {written.first && written.total && (
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-surface-2 px-4 py-3 text-sm">
           <p>{partText(written.first, written.total, written.seconds)}</p>

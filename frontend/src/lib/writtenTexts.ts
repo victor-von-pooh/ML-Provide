@@ -39,6 +39,12 @@ export function writtenTitle(written: WrittenInfo): string {
   return written.given !== null && !written.file ? `渡した文と${name}` : name
 }
 
+/** 言語モデルが書いた文の中身を確かめていないことの文 (言語モデルでなければ null) */
+export function uncheckedText({ way }: WrittenInfo): string | null {
+  if (way === null) return null
+  return `${way === 'reply' ? '返事' : '書いた文'}の中身 (値段、日付、在庫など) が正しいかは、確かめていません。学習したデータにも渡した文にも無いことを、本当のように書くことがあります。人に渡す前に、読んで確かめてください。`
+}
+
 /** 言語モデルをどのデバイスで計算したかの文 (言語モデルでなければ null) */
 export function deviceText(written: WrittenInfo): string | null {
   const { device, switched } = written

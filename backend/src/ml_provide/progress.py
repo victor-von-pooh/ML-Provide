@@ -77,6 +77,7 @@ PREDICT_INPUTS = {
     "search": "クエリの写真を選んでから",
     "rank": "並べるユーザーを書くか、ユーザーの表のファイルを選んでから",
     "noise": "作る件数を決めてから",
+    "language": "モデルに渡す文を書いてから",
     "fields": "推論する前に上の欄を埋めてから",
     "data": "推論するデータを選んでから",
 }
@@ -120,7 +121,7 @@ UNMADE_SUMMARY = (
 )
 LEFT_OUT_SUMMARY = (
     "学習は終わりましたが、推論パッケージを作れませんでした (推論の段階で理由を"
-    "見て、問題の設定の段階で式を直し、書き出し直してから学習してください)。"
+    "見て、問題の設定の段階で直し、書き出し直してから学習してください)。"
 )
 UNREGISTERED_SUMMARY = (
     "学習が作った推論パッケージを、まだ登録していません "
@@ -620,8 +621,9 @@ def predict_action(entry: dict[str, Any]) -> tuple[str, str]:
     Returns
     ----------
     label: str
-        探す推論パッケージは「探す」, 並べるパッケージは「並べる」, 他と説明を
-        読めないパッケージは「推論する」
+        探す推論パッケージは「探す」, 並べるパッケージは「並べる」, 言語モデルは
+        「返事を書かせる」か「続きを書かせる」, 他と説明を読めないパッケージは
+        「推論する」
     detail: str
         欄を埋めてからボタンを押すことの文 (PREDICT_INPUTS)
     """
@@ -634,6 +636,9 @@ def predict_action(entry: dict[str, Any]) -> tuple[str, str]:
         label, key = "探す", "search"
     elif description.get("rank") is not None:
         label, key = "並べる", "rank"
+    elif description.get("language"):
+        chat = description["language"].get("chat")
+        label, key = f"{'返事' if chat else '続き'}を書かせる", "language"
     elif description.get("kind") == "noise":
         label, key = "推論する", "noise"
     elif description.get("kind") == "ready" or any(
@@ -894,7 +899,7 @@ def progress_of(request: Request, problem_id: str) -> dict[str, Any]:
             # 式で組み立てた課題の推論パッケージは, 学習のコードが学習の終わりに
             # 作る. 作らないコードのまま学習し直しても増えないので, 先に書き出す
             if composed and not makes_bundles(
-                request.app.state.problems_dir, problem_id
+                request.app.state.problems_dir, problem_id, problem
             ):
                 progress = progress_state("blocked", UNMADE_SUMMARY, "problem")
                 return progress
