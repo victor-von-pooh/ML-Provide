@@ -18,7 +18,12 @@ from ml_provide.api import (
     find_bundle,
     get_store,
 )
-from ml_provide.asked_texts import read_asked, sample_texts, seconds_before
+from ml_provide.asked_texts import (
+    joined_columns,
+    read_asked,
+    sample_texts,
+    seconds_before,
+)
 from ml_provide.bundle_kinds import readable_bundle
 from ml_provide.cache import open_bundle
 from ml_provide.chains import chain_problem, needed_columns, part_bundles
@@ -369,9 +374,11 @@ def look_at_asked(
     ----------
     view: dict[str, Any]
         columns (ファイルの列. 列の無いファイルは空), column (文として読む列.
-        決められなければ None), trained (学習に使った列), count (件の数), empty
-        (空の文の数), samples (先頭の文), seconds (前に 1 件を書くのにかかった
-        秒. 測っていなければ None). column が None なら, count, empty は None
+        決められなければ None), trained (学習に使った列), joined (つないで 1 つ
+        の文にする列の並び. 1 つの列だけを読むモデルなら空), lost (joined のうち,
+        ファイルに無い列), count (件の数), empty (空の文の数), samples (先頭の
+        文), seconds (前に 1 件を書くのにかかった秒. 測っていなければ None).
+        column が None なら, count, empty は None
 
     Raises
     ----------
@@ -390,16 +397,16 @@ def look_at_asked(
         asked = read_asked(bundle, path, body.column)
     except (OSError, ValueError) as error:
         raise HTTPException(400, without_reading_hint(str(error))) from error
-    data = asked.data
-    texts = None if data is None else data.frame[data.roles["text"]]
+    texts = asked.texts
     view = {
         "columns": asked.columns, "column": asked.column,
         "trained": bundle.info["language"]["column"],
+        "joined": joined_columns(bundle), "lost": list(asked.lost),
         "count": None if texts is None else len(texts),
         "empty": None if texts is None else int(
             (texts.fillna("").astype(str).str.strip() == "").sum()
         ),
-        "samples": [] if data is None else sample_texts(data),
+        "samples": [] if texts is None else sample_texts(texts),
         "seconds": seconds_before(all_metas(get_store(request)), bundle_id),
     }
 

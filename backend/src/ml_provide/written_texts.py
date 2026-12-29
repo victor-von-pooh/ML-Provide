@@ -88,7 +88,9 @@ def written_meta(
     ----------
     written: Optional[dict[str, Any]]
         次のもの (文を書かない推論パッケージは None). given (渡した文の列か,
-        渡したファイルの列. 無ければ None), file (given がファイルか), truth
+        渡したファイルの列. 無ければ None), parts (2 つ以上の列をつないで渡した
+        ときの, つないだ順の name (学習に使った列の名前) と column (表の列). こ
+        のとき given は None. ほかは None), file (given がファイルか), truth
         (正解の文の列. 比べなければ None), way (言語モデルの書かせ方. REPLY か
         CONTINUE. ほかは None), limit (言語モデルに書かせる長さの上限のトークン
         の数. ほかは None), cut (その上限で途中で切れた件の数. ほかは None),
@@ -112,8 +114,12 @@ def written_meta(
     truth = (result.get("truth_metric") or {}).get("column")
     language = bundle.info.get("language")
     told = language if isinstance(language, dict) else None
+    parts = [] if told is None else joined_parts(told, columns)
+    if parts:
+        given = None
     written = {
-        "given": given, "file": given is not None and not reads,
+        "given": given, "parts": parts or None,
+        "file": given is not None and not reads,
         "truth": shown_column((truth,), columns),
         "way": None if told is None else (
             REPLY if told.get("chat") else CONTINUE
@@ -126,6 +132,34 @@ def written_meta(
     }
 
     return written
+
+
+def joined_parts(
+    language: dict[str, Any], columns: list[str]
+) -> list[dict[str, str]]:
+    """
+    2 つ以上の列をつないで渡した表の, つないだ列を返す関数
+
+    Parameters
+    ----------
+    language: dict[str, Any]
+        推論パッケージの language の欄
+    columns: list[str]
+        表の列の名前
+
+    Returns
+    ----------
+    parts: list[dict[str, str]]
+        つないだ順の name (学習に使った列の名前) と column (表の列). 1 つの列だ
+        けを読むモデルは空
+    """
+    names = language.get("columns") or []
+    parts = [
+        {"name": str(name), "column": column} for name in names
+        if (column := shown_column((name,), columns)) is not None
+    ]
+
+    return parts
 
 
 def run_facts(how: dict[str, Any], frame: pd.DataFrame) -> dict[str, Any]:

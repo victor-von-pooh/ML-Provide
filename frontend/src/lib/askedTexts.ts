@@ -1,4 +1,4 @@
-import type { AskedFile, LanguageInfo, Writing } from '../api/types'
+import type { AskedFile, AskedText, LanguageInfo, Writing } from '../api/types'
 
 /** 全ての件の前に試せる, 先頭の件の数 */
 export const FIRST = 3
@@ -14,6 +14,30 @@ export function wayName(language: Pick<LanguageInfo, 'chat'>): string {
   return language.chat ? '返事' : '続き'
 }
 
+/** 列の名前の並びを, 画面の文に入れる形にする */
+export function columnNames(columns: string[]): string {
+  return columns.map((column) => `「${column}」`).join('')
+}
+
+/** つないで 1 つの文にする列 (1 つの列だけを読むモデルなら空) */
+export function joinedColumns({ columns = [] }: Pick<LanguageInfo, 'columns'>): string[] {
+  return columns.length > 1 ? columns : []
+}
+
+/** 欄ごとに書いた文を, 送る形にする (つなぐモデルでは, 列の名前ごとの文) */
+export function writtenTexts(fields: string[][], joined: string[]): AskedText[] {
+  return fields.map((values) =>
+    joined.length > 0
+      ? Object.fromEntries(joined.map((column, place) => [column, values[place] ?? '']))
+      : (values[0] ?? ''),
+  )
+}
+
+/** 学習に使った列が足りないファイルの, 足りない列と直し方 */
+export function lostText(lost: string[]): string {
+  return `学習に使った列${columnNames(lost)}が、このファイルに無い。列の名前を学習のときと同じにして、選び直す。`
+}
+
 /** 書かせる件があるか (文の列が決まり, 空でない文が 1 つでもあるか) */
 export function askable(asked: AskedFile): boolean {
   return asked.column !== null && (asked.count ?? 0) > (asked.empty ?? 0)
@@ -21,6 +45,7 @@ export function askable(asked: AskedFile): boolean {
 
 /** 文の列を選ばなくてよいファイルの, どこを文として読むか */
 export function chosenText(asked: AskedFile): string {
+  if (asked.joined.length > 0) return `列${columnNames(asked.joined)}をつないで読む。`
   return asked.columns.length === 1
     ? `列 ${asked.column} を文として読む。`
     : '1 行を 1 つの文として読む。'

@@ -9,6 +9,7 @@ import type {
   Answers,
   ArtifactPreview,
   AskedFile,
+  AskedText,
   AutoRegister,
   Bundle,
   BundleCreateBody,
@@ -230,7 +231,7 @@ export function createApi(base: string, problemBase?: string) {
         first?: number
         /** 元のデータセットの分割の名前 (場所はサーバが推論パッケージの実験から見つけ直す) */
         split?: string
-        texts?: string[]
+        texts?: AskedText[]
         /** 雑音だけの推論パッケージの件数と種 */
         count?: number
         seed?: number

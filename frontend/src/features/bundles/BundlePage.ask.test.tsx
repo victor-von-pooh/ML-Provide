@@ -40,7 +40,16 @@ vi.mock('../../api/client', async () =>
       results: () => Promise.resolve([]),
       rows: () =>
         Promise.resolve({
-          rows: [{ index: 0, question: 'Question', status: 'ok', prediction: 'Reply', cut: false }],
+          rows: [
+            {
+              index: 0,
+              document: 'Document',
+              question: 'Question',
+              status: 'ok',
+              prediction: 'Reply',
+              cut: false,
+            },
+          ],
           total: 1,
           offset: 0,
           talks: [null],
@@ -77,10 +86,12 @@ beforeEach(() => {
 /** 言語モデルの推論パッケージの画面を開く */
 function open({
   chat = true,
+  columns = ['question'],
   missing = null,
   state = null,
 }: {
   chat?: boolean
+  columns?: string[]
   missing?: string | null
   state?: unknown
 } = {}) {
@@ -116,7 +127,8 @@ function open({
       format_version: 28,
       column_output: false,
       language: {
-        column: 'question',
+        column: columns.join(', '),
+        columns,
         chat,
         system: null,
         max_tokens: 1024,
@@ -160,6 +172,8 @@ function file(part: Partial<AskedFile> = {}): AskedFile {
     columns: ['受付番号', '問い合わせ'],
     column: '問い合わせ',
     trained: 'question',
+    joined: [],
+    lost: [],
     count: 40,
     empty: 2,
     samples: [0, 1, 2].map((index) => ({ text: `Question ${index}`, talk: null })),
@@ -332,4 +346,86 @@ test('要るライブラリが入っていなければ、書かせる前に入�
   ).toHaveTextContent('ML-Provide のフォルダに移って make setup を実行し')
   fireEvent.change(screen.getByLabelText('渡す文'), { target: { value: 'Hello.' } })
   expect(screen.getByRole('button', { name: '返事を書かせる' })).toBeDisabled()
+})
+
+test('資料と質問をつないで読むモデルには、列ごとに文を書ける', async () => {
+  open({ columns: ['document', 'question'] })
+  predict.mockResolvedValue({
+    ...made,
+    written: {
+      ...made.written,
+      given: null,
+      parts: ['document', 'question'].map((name) => ({ name, column: name })),
+    },
+  })
+  const send = await screen.findByRole('button', { name: '返事を書かせる' })
+  expect(send).toBeDisabled()
+  fireEvent.change(screen.getByLabelText('document'), { target: { value: 'The lamp is good.' } })
+  fireEvent.change(screen.getByLabelText('question'), { target: { value: 'Is it good?' } })
+
+  // 2 件目は, 1 件目と同じ名前の欄が並ぶので, 件ごとの枠で分ける
+  fireEvent.click(screen.getByRole('button', { name: '文を足す' }))
+  const second = screen.getByRole('group', { name: '渡す文 2' })
+  fireEvent.change(within(second).getByLabelText('question'), { target: { value: 'When?' } })
+  fireEvent.click(send)
+  await waitFor(() =>
+    expect(predict).toHaveBeenLastCalledWith('b1', {
+      texts: [
+        { document: 'The lamp is good.', question: 'Is it good?' },
+        { document: '', question: 'When?' },
+      ],
+    }),
+  )
+
+  // 結果には, 渡した列を全て並べる
+  const card = await screen.findByRole('region', { name: '渡した文と返事' })
+  for (const text of ['document', 'Document', 'question', 'Question', 'Reply']) {
+    expect(within(card).getByText(text)).toBeInTheDocument()
+  }
+  fireEvent.click(screen.getByRole('button', { name: '渡す文 1を消す' }))
+  expect(screen.getByLabelText('question')).toHaveValue('When?')
+})
+
+test('資料と質問をつないで読むモデルに渡すファイルでは、列を選ばせず、足りない列を伝える', async () => {
+  const joined = ['document', 'question']
+  asked.mockResolvedValue(
+    file({
+      columns: ['受付番号', 'question'],
+      column: null,
+      trained: 'document, question',
+      joined,
+      lost: ['document'],
+      count: null,
+      empty: null,
+      samples: [],
+    }),
+  )
+  open({ columns: joined })
+  await give('/data/asks.csv')
+  expect(
+    await screen.findByText(
+      '学習に使った列「document」が、このファイルに無い。列の名前を学習のときと同じにして、選び直す。',
+    ),
+  ).toBeInTheDocument()
+  expect(screen.queryByLabelText('文の列')).not.toBeInTheDocument()
+  expect(screen.getByRole('button', { name: '返事を書かせる' })).toBeDisabled()
+
+  asked.mockResolvedValue(
+    file({
+      columns: ['受付番号', ...joined],
+      column: 'document, question',
+      trained: 'document, question',
+      joined,
+      count: 2,
+      empty: 0,
+      samples: [{ text: 'The lamp is good.\n\nIs it good?', talk: null }],
+    }),
+  )
+  await give('/data/right.csv')
+  expect(await screen.findByText('列「document」「question」をつないで読む。')).toBeInTheDocument()
+  expect(screen.queryByLabelText('文の列')).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: '返事を書かせる' }))
+  await waitFor(() =>
+    expect(startWriting).toHaveBeenLastCalledWith('b1', { source: '/data/right.csv' }),
+  )
 })

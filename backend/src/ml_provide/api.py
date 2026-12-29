@@ -47,9 +47,12 @@ from ml_provide.array_items import (
 )
 from ml_provide.array_view import parse_slice
 from ml_provide.asked_texts import (
+    NO_COLUMNS,
     WRONG_FIRST,
     asked_source,
+    joined_columns,
     missing_library,
+    written_rows,
 )
 from ml_provide.briefs import (
     ahead_of,
@@ -363,7 +366,8 @@ class BundleCreate(BaseModel):
 
 class PredictRequest(BaseModel):
     source: Optional[str] = None
-    texts: Optional[list[str]] = None
+    # 書いた文. 2 つ以上の列をつなぐ言語モデルでは, 件ごとの, 列の名前と文の辞書
+    texts: Optional[list[Union[str, dict[str, str]]]] = None
     # 件数と種は整数だけ (真偽値, 文字, 小数を整数にしないため)
     count: Optional[StrictInt] = None
     seed: Optional[StrictInt] = None
@@ -1356,7 +1360,9 @@ def delete_bundle(request: Request, bundle_id: str) -> Response:
     return response
 
 
-def text_frame(bundle: ml_inference.Bundle, texts: list[str]) -> pd.DataFrame:
+def text_frame(
+    bundle: ml_inference.Bundle, texts: list[Union[str, dict[str, str]]]
+) -> pd.DataFrame:
     """
     画面に書いた文を, 文の列を持つ表にする関数
 
@@ -1364,8 +1370,9 @@ def text_frame(bundle: ml_inference.Bundle, texts: list[str]) -> pd.DataFrame:
     ----------
     bundle: ml_inference.Bundle
         推論パッケージ
-    texts: list[str]
-        文の並び (空の行は除く)
+    texts: list[Union[str, dict[str, str]]]
+        文の並び (空の行は除く). 2 つ以上の列をつなぐ言語モデルでは, 件ごとの,
+        列の名前と文の辞書
 
     Returns
     ----------
@@ -1375,21 +1382,32 @@ def text_frame(bundle: ml_inference.Bundle, texts: list[str]) -> pd.DataFrame:
     Raises
     ----------
     HTTPException
-        文の推論パッケージでない場合, 文が無い場合と多すぎる場合は 400
+        文の推論パッケージでない場合, 文の書き方がモデルの読む列と合わない場
+        合, 文が無い場合と多すぎる場合は 400
     """
     # 文の推論パッケージだけ
     column = bundle.dataset.info.get("text_column")
     if bundle.kind != "text" or not column:
         raise HTTPException(400, "文を書いて推論できるのは文の推論パッケージだけです。")
-    # 言語モデルは, 前後の空白も読むので, 除くと違う返事になる
     written = writes_language(bundle)
-    kept = [text if written else text.strip()
-            for text in texts if text.strip()]
-    if not kept:
+    joined = joined_columns(bundle) if written else []
+    if joined:
+        try:
+            rows = written_rows(joined, texts)
+        except ValueError as error:
+            raise HTTPException(400, str(error)) from error
+    else:
+        # 言語モデルは, 前後の空白も読むので, 除くと違う返事になる
+        plain = [text for text in texts if isinstance(text, str)]
+        if len(plain) < len(texts):
+            raise HTTPException(400, NO_COLUMNS)
+        rows = [{column: text if written else text.strip()}
+                for text in plain if text.strip()]
+    if not rows:
         raise HTTPException(400, "文がありません。")
-    if len(kept) > MAX_TEXTS:
+    if len(rows) > MAX_TEXTS:
         raise HTTPException(400, f"文は {MAX_TEXTS} 件までです。")
-    frame: pd.DataFrame = pd.DataFrame({column: kept})
+    frame: pd.DataFrame = pd.DataFrame(rows)
 
     return frame
 

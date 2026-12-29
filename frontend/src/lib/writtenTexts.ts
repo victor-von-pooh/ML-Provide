@@ -33,10 +33,15 @@ export function writtenName(written: WrittenInfo): string {
   return written.way === 'continue' ? '続き' : '書いた文'
 }
 
+/** 渡した文を並べて読めるか (音声のファイルなどを渡したときは, 並べる文が無い) */
+export function hasGiven({ given, parts, file }: WrittenInfo): boolean {
+  return (given !== null && !file) || (parts ?? []).length > 0
+}
+
 /** カードの題 */
 export function writtenTitle(written: WrittenInfo): string {
   const name = writtenName(written)
-  return written.given !== null && !written.file ? `渡した文と${name}` : name
+  return hasGiven(written) ? `渡した文と${name}` : name
 }
 
 /** 言語モデルが書いた文の中身を確かめていないことの文 (言語モデルでなければ null) */
