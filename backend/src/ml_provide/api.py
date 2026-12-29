@@ -5483,7 +5483,7 @@ def get_artifact(
             "input_note": note, "gain": sound_gain(meta, frame, row),
         }
         return audio_preview
-    # 間引いた分だけの読み込み. 画像は, 結果の全ての画像で同じ明るさにする
+    # 間引いた分だけの読み込み. 画像は, 結果のほかの件と比べられる明るさにする
     form = str(artifacts.get("form"))
     shade = result_shade(place, meta, get_store(request))
     with PREVIEW_SLOTS:
