@@ -54,6 +54,12 @@ ROW_KINDS = {
     "text": "文",
 }
 
+# 長い音の図の描き方の断り
+OUTLINED = (
+    "入力の音は長いので、短い区間ごとの一番小さい値と一番大きい値を結んで"
+    "います。"
+)
+
 # 図にできない入力の断り
 UNDRAWN = "この件の入力は{name}なので、図にしていません。"
 IN_ROWS = "値は「詳しく見る」の中の表で見られます。"
@@ -791,9 +797,12 @@ def input_view(
     if item is not None and bundle is not None:
         side = (bundle.dataset.info.get("arrays") or {}).get("input") or {}
         names = CHANNEL_NAMES.get(str(bundle.kind), {}).get(len(item))
+        sound = bundle.kind == "audio"
         panels["input"] = array_view(
-            item, names or side.get("channels") or [], channel, picked
+            item, names or side.get("channels") or [], channel, picked, sound
         )
+        if sound and panels["input"]["reduced"]:
+            note = f"{OUTLINED}{note or ''}"
     view = {"panels": panels, "note": note}
 
     return view

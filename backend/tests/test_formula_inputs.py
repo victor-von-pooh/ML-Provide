@@ -29,7 +29,10 @@ SPLIT = {"method": "random", "valid": 0.25, "seed": 0}
 __all__ = ["client"]
 
 
-def write_sounds(folder: Path, channels: int, count: int) -> Path:
+def write_sounds(
+    folder: Path, channels: int, count: int, length: int = LENGTH,
+    pitch: float = 200
+) -> Path:
     """
     チャンネルごとに高さの違う音を書く関数
 
@@ -41,6 +44,10 @@ def write_sounds(folder: Path, channels: int, count: int) -> Path:
         チャンネルの数
     count: int
         件の数
+    length: int = LENGTH
+        1 件のサンプル数
+    pitch: float = 200
+        1 件目の音の高さ (Hz)
 
     Returns
     ----------
@@ -48,10 +55,11 @@ def write_sounds(folder: Path, channels: int, count: int) -> Path:
         書いたディレクトリ
     """
     folder.mkdir()
-    times = np.arange(LENGTH) / RATE
+    times = np.arange(length) / RATE
     for index in range(count):
         waves = np.stack([
-            0.1 * (place + 1) * np.sin(2 * np.pi * (200 + 40 * index) * times)
+            0.1 * (place + 1)
+            * np.sin(2 * np.pi * (pitch + 40 * index) * times)
             for place in range(channels)
         ], axis=1)
         with wave.open(str(folder / f"{index}.wav"), "wb") as stream:
@@ -209,6 +217,39 @@ def test_sounds_are_drawn(
     view = given(client, result_id)
     assert view["panels"] == {}
     assert view["note"].startswith("入力の音声 0.wav が、")
+
+
+def test_long_sound_keeps_its_size(
+    client: TestClient, tmp_path: Path
+) -> None:
+    """
+    長い音の線が, とびとびの値でなく, 区間ごとの最小と最大になることを確かめる関
+    数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    # 16 サンプルおきに取ると, 500 Hz の音はどこも同じ高さの値になり, 線が平ら
+    # になる
+    sounds = write_sounds(tmp_path / "sounds", 1, 6, 4000, 500)
+    result_id = infer(client, tmp_path, sounds, map_spec((1, 4000)))
+    view = given(client, result_id)
+    panel = view["panels"]["input"]
+    assert panel["reduced"] and len(panel["values"]) == 250
+    pairs = np.reshape(panel["values"], (-1, 2))
+    assert np.allclose(np.sort(pairs, axis=1), [-0.1, 0.1], atol=1e-3)
+    assert view["note"] == (
+        "入力の音は長いので、短い区間ごとの一番小さい値と一番大きい値を結んで"
+        "います。"
+    )
 
 
 @pytest.mark.parametrize("mode, names", [
