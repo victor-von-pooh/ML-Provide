@@ -32,6 +32,11 @@ SPLIT_SAME = "same"
 SPLIT_CHANGED = "changed"
 SPLIT_UNKNOWN = "unknown"
 
+# 行の記録 (LEARNED_FILE) の配列のうち, 学習用と検証用の行を決めるもの. ほかの
+# 配列 (モデルが使う列だけの指紋など) は, 行が同じでも, 前処理や ML-EDA の版が
+# 変わると変わるので比べない
+ROW_ARRAYS = ("format_version", "columns", "train", "valid", "rows", "unique")
+
 # 推論パッケージから実験までのディレクトリの数 (パッケージ自身, 親, その親. 学習の
 # スクリプトは実験の中の inference に推論パッケージを作る)
 RUN_LEVELS = 3
@@ -275,8 +280,8 @@ def split_state(dataset: Path, copied: Path) -> str:
     データセットが, 推論パッケージを作った学習のときのままかを返す関数
 
     同じ場所へ書き出し直すと, 学習に使った行がテスト用の分割に移ることがある.
-    書き出した時刻と, 学習用と検証用に入った行の記録 (LEARNED_FILE) を,
-    推論パッケージの中の写しと比べる
+    書き出した時刻と, 学習用と検証用に入った行の記録 (LEARNED_FILE の
+    ROW_ARRAYS) を, 推論パッケージの中の写しと比べる
 
     Parameters
     ----------
@@ -310,9 +315,12 @@ def split_state(dataset: Path, copied: Path) -> str:
             np.load(files[0], allow_pickle=False) as now,
             np.load(files[1], allow_pickle=False) as before
         ):
-            same = set(now.files) == set(before.files) and all(
-                np.array_equal(now[name], before[name])
-                for name in before.files
+            names = [
+                {name for name in stored.files if name in ROW_ARRAYS}
+                for stored in (now, before)
+            ]
+            same = names[0] == names[1] and all(
+                np.array_equal(now[name], before[name]) for name in names[0]
             )
         telling = read_learned_columns(copied) is not None
     except Exception as error:

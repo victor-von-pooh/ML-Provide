@@ -3,10 +3,12 @@
 混ざるかもしれないので, 結論を良い方へ変えず, 分割の推論も勧めないことのテスト
 """
 
+import re
 import shutil
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import pandas as pd
 import pytest
 import yaml
@@ -131,6 +133,7 @@ def said_text(view: dict[str, Any]) -> str:
     ("order", SPLIT_CHANGED), ("add", SPLIT_CHANGED),
     ("value", SPLIT_CHANGED), ("few_values", SPLIT_CHANGED),
     ("few_values_kept", SPLIT_SAME),
+    ("more_arrays", SPLIT_SAME), ("more_arrays_order", SPLIT_CHANGED),
     ("no_record", SPLIT_UNKNOWN), ("no_copy", SPLIT_UNKNOWN),
     ("broken", SPLIT_UNKNOWN),
 ])
@@ -171,7 +174,7 @@ def test_split_state(tmp_path: Path, change: str, state: str) -> None:
         export_again(tmp_path, train)
     elif change == "truth":
         export_again(tmp_path, train.assign(y=train["y"] + 1.0))
-    elif change in ("order", "few_values"):
+    elif change in ("order", "few_values", "more_arrays_order"):
         export_again(tmp_path, train.sample(frac=1, random_state=ORDER))
     elif change == "add":
         export_again(tmp_path, same_day_rows(62))
@@ -184,6 +187,16 @@ def test_split_state(tmp_path: Path, change: str, state: str) -> None:
     elif change == "broken":
         export_again(tmp_path, same_day_rows(62))
         (copied / LEARNED_FILE).write_bytes(b"broken")
+    if change.startswith("more_arrays"):
+        # 新しい版の ML-EDA が, 行を決めない配列を足して書き出し直した
+        with np.load(dataset / LEARNED_FILE) as stored:
+            arrays = {name: stored[name] for name in stored.files}
+        np.savez(dataset / LEARNED_FILE, **arrays, more=np.arange(3))
+        info = dataset / "dataset.yaml"
+        info.write_text(re.sub(
+            "created_at: .*", "created_at: '2030-01-01T00:00:00+09:00'",
+            info.read_text(encoding="utf-8")
+        ), encoding="utf-8")
     assert split_state(dataset, copied) == state
 
 
