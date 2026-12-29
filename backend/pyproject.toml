@@ -13,7 +13,9 @@ dependencies = [
     "fastapi>=0.115",
     # 推論パッケージを作る画面でファイルの組のデータセットの項目を読む (load_items)
     "ml-eda",
-    "ml-inference[all]",
+    # huggingface は, 調整した言語モデルに返事を書かせるときと, 既製のモデルの
+    # ノードを使うモデルを推論するときに要る (transformers が入る)
+    "ml-inference[all,huggingface]",
     # 学習・評価の段階で実験に付けた名前 (name.yaml) を読む (read_experiment_name).
     # 名前のファイルの形は ML-Found が決める
     "ml-found",

@@ -118,9 +118,10 @@
   "bundle_kinds": {
     "items": "ファイルの組",
     "noise": "ノイズだけ",
+    "points": "座標の表",
     "ready": "既製のモデル",
     "search": "似た写真の検索",
-    "points": "座標の表"
+    "takes": "測ったデータ"
   },
   "guards": {
     "ok": "通過",
@@ -648,6 +649,7 @@
     "columns": "列の名前",
     "digest": "中身のハッシュを求める",
     "follow_links": "外を指すリンクの先も読む",
+    "folders": "フォルダの分け方",
     "min_confidence": "深度の信頼度の下限",
     "input": "入力の配列",
     "target": "正解の配列",
@@ -660,8 +662,7 @@
     "from_column": "辺の始まりの列",
     "to_column": "辺の終わりの列",
     "node_column": "頂点の名前の列",
-    "graph_column": "グラフの番号の列",
-    "folders": "フォルダの分け方"
+    "graph_column": "グラフの番号の列"
   },
   "params": {
     "columns": "列",
@@ -680,11 +681,14 @@
     "windows": "移動平均の幅",
     "lowercase": "小文字にする",
     "match": "時刻の合わせ方",
+    "categories": "カテゴリの順",
     "max_categories": "カテゴリの上限",
     "mode": "正解の作り方",
     "name": "作る列の名前",
     "positive": "合う行の値",
+    "run": "回の番号を入れる列",
     "negative": "合わない行の値",
+    "offsets": "行のずれ",
     "parts": "取り出す部分",
     "strategy": "埋め方",
     "time": "時刻の列",
@@ -692,6 +696,7 @@
     "until": "埋める範囲の終わり",
     "width": "幅",
     "height": "高さ",
+    "scale": "掛ける数",
     "points": "点の数",
     "seed": "乱数のシード",
     "rate": "標本化の周波数",
@@ -707,9 +712,7 @@
     "revision": "モデルのリビジョン",
     "language": "言語",
     "task": "課題",
-    "step": "刻みの秒",
-    "run": "回の番号を入れる列",
-    "offsets": "行のずれ"
+    "step": "刻みの秒"
   },
   "metric_better": {
     "accuracy": "higher",

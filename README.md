@@ -74,11 +74,7 @@ make serve   # 画面をビルドして http://127.0.0.1:8769 で起動 (Ctrl+C 
 
 組み立てたモデルは, 推論パッケージ 4 つ分までメモリに残して使い回す. メモリが足りなければ, 環境変数 `ML_PROVIDE_MODEL_CACHE` で数を減らす.
 
-Hugging Face の既製のモデル (Whisper や wav2vec2 など) を使う推論パッケージには, `make setup` で入らない transformers が要る. 入れないと, 登録と推論が「transformers が必要です。」で止まる. そのときは `make setup` の後に次を実行する. `make setup` をし直すと消えるので, そのたびに入れ直す.
-
-```bash
-cd backend && uv pip install "transformers>=4.40" "sentencepiece>=0.2"
-```
+Hugging Face の既製のモデル (Whisper や wav2vec2 など) を使う推論パッケージに要る transformers も, `make setup` で入る.
 
 画面は API を使って動くが, API は画面のためのもの. スクリプトから推論する場合は ML-Inference を直接使う.
 
