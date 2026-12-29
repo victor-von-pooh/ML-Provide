@@ -3,6 +3,9 @@
 
 どのファイルを使ったかは, ML-Inference の説明の材料から決める. 2 つの画像を使う式では
 2 枚とも, 組で学習して片方だけを使う式では, 使った側だけを並べる
+
+深度などの画像は, ファイルに入っている数の一番小さい値を黒, 一番大きい値を白にする. 出
+力の深度の絵 (shades.py) と同じ向きなので, 並べて見比べられる
 """
 from typing import Any, Optional
 
@@ -18,26 +21,60 @@ from ml_provide.api import (
     get_store,
     readable_result_bundle,
 )
-from ml_provide.array_items import cell_text, item_input
+from ml_provide.array_items import cell_text, item_input, number_step
+from ml_provide.briefs import count_text, value_text
 from ml_provide.given_sides import paired_sides
+from ml_provide.image_ranges import UNIT_RANGE
 from ml_provide.pictures_api import result_frame
-from ml_provide.previews import drawn_channels, image_axes, painted, thin_grid
+from ml_provide.previews import (
+    drawn_channels,
+    dtype_problem,
+    image_axes,
+    painted,
+    thin_grid,
+)
+from ml_provide.shades import share_text, value_ends
 
 router = APIRouter()
 
-# 元の画像を並べる種類
-IMAGE = "image"
+# 元の画像を並べる種類 (配列は, 深度のように画像の形をしたものだけ)
+IMAGE, ARRAY = "image", "array"
+
+# 画像とみなす配列の, 縦と横の画素の数の下限. カメラの向き (4x4) などの小さな行列は,
+# 絵にしても読めない
+LEAST_SIDE = 16
 
 # 絵にできない形の画像の代わりに出す文
 NOT_DRAWN = "入力の画像 {place} は、形 {shape} の配列なので、絵にできません。"
 
-# 0 から 255 でない画像 (深度など) の描き方の文
-STRETCHED = "入力は、この 1 枚の最小の値を黒、最大の値を白にして描いています。"
+# ファイルに入っている数で描いた画像の, 描き方の文
+RANGED = (
+    "ファイルに入っている数の {low} を黒、{high} を白にして描いている。この 1 枚だけ"
+    "の範囲にしている。"
+)
+
+# 描いた数と, 計算に使う値の違いを伝える文. 元の数で使う手順が無い画像は, 読み込みが縮
+# めた画素を使う
+SCALED = "計算には、この数に {scale} を掛けた値を使っている。"
+SHRUNK = "計算には、この数を 0 から 255 に縮めた画素を使っている。"
+
+# 測れなかった所の文. lost は何を測れなかった所とみなしたか. 手順の有る無しによらず,
+# 読み込みと手順が 0 にする
+LOST = (
+    "測れなかった所 ({lost}) が {count} 個 (全体の {share}) あり、黒で描いている。計算"
+    "には 0 として使っている。"
+)
+ALL_LOST = (
+    "どこも測れなかった所 ({lost}) なので、全体を黒で描いている。計算には 0 として使っ"
+    "ている。"
+)
 
 
-def used_columns(bundle: ml_inference.Bundle) -> dict[Optional[str], Any]:
+def used_materials(
+    bundle: ml_inference.Bundle
+) -> list[tuple[Optional[str], Optional[dict[str, Any]]]]:
     """
-    推論に使う画像の, 場所を書いた列を返す関数
+    推論に使う画像と配列を返す関数
 
     Parameters
     ----------
@@ -46,51 +83,130 @@ def used_columns(bundle: ml_inference.Bundle) -> dict[Optional[str], Any]:
 
     Returns
     ----------
-    columns: dict[Optional[str], Any]
-        結果の表の列の名前 (件のファイルは None) から, 組の中での名前 (組で学習して
-        いなければ None). 画像を使わない推論パッケージなら空
+    used: list[tuple[Optional[str], Optional[dict[str, Any]]]]
+        組の中での名前 (組で学習していないか, 記録に無ければ None) と, 組の相手の材料
+        (件のファイルは None). どちらも使わない推論パッケージなら空
     """
-    if bundle.kind != IMAGE or bundle.dataset is None:
-        return {}
+    if bundle.dataset is None:
+        return []
     materials = ml_inference.describe_bundle(bundle).get("materials")
-    used = [None] if materials is None else [
-        item.get("column") for item in materials if item["kind"] == IMAGE
-    ]
+    if materials is None:
+        materials = [{"kind": bundle.kind}]
     sides = paired_sides(bundle.dataset.info)
-    columns = {column: sides.get(column, {}).get("name") for column in used}
+    used = [
+        (sides.get(item.get("column"), {}).get("name"),
+         item if item.get("column") else None)
+        for item in materials if item["kind"] in (IMAGE, ARRAY)
+    ]
 
-    return columns
+    return used
 
 
-def picture_of(item: np.ndarray) -> Optional[dict[str, Any]]:
+def is_drawn(item: np.ndarray, partner: bool) -> bool:
+    """
+    配列を画像とみなして並べるかを返す関数
+
+    Parameters
+    ----------
+    item: np.ndarray
+        1 件の配列
+    partner: bool
+        組の相手のファイルか
+
+    Returns
+    ----------
+    drawn: bool
+        縦と横が LEAST_SIDE 画素以上の画像の形なら True. 件のファイルの 2 次元の配列
+        は, チャンネルごとの波形なので除く
+    """
+    axes = image_axes(item.shape)
+    if axes is None or dtype_problem(item) or not partner and item.ndim < 3:
+        return False
+    drawn: bool = min(item.shape[axis] for axis in axes) >= LEAST_SIDE
+
+    return drawn
+
+
+def picture_of(
+    item: np.ndarray, step: Optional[dict[str, Any]] = None
+) -> Optional[dict[str, Any]]:
     """
     入力の画像を画面で描く形にする関数
 
     Parameters
     ----------
     item: np.ndarray
-        (チャンネル, 高さ, 幅) の画像
+        (チャンネル, 高さ, 幅) の画像. 深度などは, ファイルに入っている数 (測れなかった
+        所は NaN か無限大)
+    step: Optional[dict[str, Any]] = None
+        元の数で使う手順の設定 (number_step の値. 手順の無い画像は空. 縮めずに使う数値
+        の配列は None)
 
     Returns
     ----------
     picture: Optional[dict[str, Any]]
-        shape と, 間引いた 0 から 255 の格子 image と, 引き伸ばして描いたか
-        stretched. 絵にできない形は None
+        shape と, 間引いた 0 から 255 の格子 image と, どの値を黒と白にしたかの文
+        shade (画素が元から 0 から 255 なら None) と, 測れなかった所の文 lost (無け
+        れば None). 絵にできない形は None
     """
     axes = image_axes(item.shape)
     if axes is None:
         return None
     drawn = drawn_channels(thin_grid(item, axes), axes)
-    plain = item.dtype == np.uint8
-    low, high = (0.0, 255.0) if plain else (
-        float(np.nanmin(drawn)), float(np.nanmax(drawn))
-    )
+    if item.dtype == np.uint8:
+        return {"shape": [*item.shape], "shade": None, "lost": None,
+                "image": painted(drawn, [0.0], [255.0]).tolist()}
+    ends = value_ends(item)
+    low, high = ends or UNIT_RANGE
+    high = high if high > low else low + 1.0
+    shade = RANGED.format(low=value_text(low), high=value_text(high))
+    scale = float((step or {}).get("scale") or 1.0)
+    if step == {}:
+        shade += SHRUNK
+    elif scale != 1.0:
+        shade += SCALED.format(scale=value_text(scale))
     picture = {
-        "shape": [*item.shape], "stretched": not plain,
-        "image": painted(drawn, [low], [max(high, low + 1e-12)]).tolist(),
+        "shape": [*item.shape], "shade": None if ends is None else shade,
+        "lost": lost_text(item, step),
+        "image": painted(
+            np.where(np.isfinite(drawn), drawn, low), [low], [high]
+        ).tolist(),
     }
 
     return picture
+
+
+def lost_text(
+    item: np.ndarray, step: Optional[dict[str, Any]]
+) -> Optional[str]:
+    """
+    測れなかった所があることを伝える文を返す関数
+
+    Parameters
+    ----------
+    item: np.ndarray
+        1 件の画像
+    step: Optional[dict[str, Any]]
+        元の数で使う手順の設定 (number_step の値)
+
+    Returns
+    ----------
+    text: Optional[str]
+        文 (数でない値も無限大も無ければ None)
+    """
+    count = int(np.sum(~np.isfinite(item)))
+    if count == 0:
+        return None
+    mark = (step or {}).get("missing")
+    lost = "数でない値か無限大" if mark is None else (
+        f"印の {value_text(float(mark))}、数でない値、無限大のどれか"
+    )
+    text = (ALL_LOST if count == item.size else LOST).format(
+        lost=lost, count=count_text(count),
+        share=share_text(count, item.size),
+    )
+
+    return text
 
 
 def input_pictures(
@@ -115,17 +231,21 @@ def input_pictures(
     pictures: list[dict[str, Any]]
         画像ごとの name (組の中での名前. 無ければ None), place (渡したファイルの場
         所), picture (picture_of の値. 出せなければ None), note (出せない理由か, 推
-        論した後に書き換えられたことなどの断り. 無ければ None)
+        論した後に書き換えられたことの断り. 無ければ None). 画像の形でない配列は除く
     """
     pictures = []
-    for column, name in used_columns(bundle).items():
-        place = cell_text(frame, column or "path", row)
-        item, note = item_input(meta, frame, row, bundle, column)
-        picture = None if item is None else picture_of(item)
+    for name, partner in used_materials(bundle):
+        place = cell_text(frame, (partner or {}).get("column", "path"), row)
+        item, note = item_input(meta, frame, row, bundle, partner)
+        kind = str((partner or {}).get("kind", bundle.kind))
+        if kind == ARRAY and item is not None and (
+            not is_drawn(item, partner is not None)
+        ):
+            continue
+        step = number_step(bundle, partner) if kind == IMAGE else None
+        picture = None if item is None else picture_of(item, step)
         if item is not None and picture is None:
             note = NOT_DRAWN.format(place=place, shape=item.shape)
-        if picture is not None and picture["stretched"]:
-            note = f"{STRETCHED}{note or ''}"
         pictures.append({"name": name, "place": place or None,
                          "picture": picture, "note": note})
 

@@ -17,7 +17,9 @@ import ml_eda
 import ml_inference
 import numpy as np
 from ml_eda.frames import frame_file
+from ml_eda.materials import material_root, read_material
 from ml_eda.media import METADATA_TABLE
+from ml_eda.paired import is_written
 from ml_inference.arrays import array_errors, output_first
 
 from ml_provide.array_view import PARTS, array_view
@@ -57,6 +59,12 @@ CHANNEL_NAMES = {
               4: ["赤", "緑", "青", "不透明度"]},
     "audio": {2: ["左", "右"]},
 }
+
+# 16 ビットと小数の画像を, 縮めずに元の数で使う, ML-EDA の手順
+NUMBER_STEP = "raw_values"
+
+# 縮めずに見せる画像の, 1 つだけのチャンネルの名前
+RAW_NAMES = ["ファイルに入っている数"]
 
 # 1 件の値が結果の表の行にそのまま残る入力の種類と, 文での呼び方
 ROW_KINDS = {
@@ -471,20 +479,56 @@ def as_channels(kind: str, item: Any) -> np.ndarray:
     Returns
     ----------
     array: np.ndarray
-        (チャンネル, 空間...) の配列
+        (チャンネル, 空間...) の配列. 16 ビットと小数の画像では, ファイルに入っている
+        数
     """
     if kind == "audio":
         return np.asarray(item["samples"]).T
-    array = np.asarray(item)
+    # 深度などの画像の画素は, 0 から 255 に縮めてある. 元の数は別に持つ
+    numbers = getattr(item, "numbers", None)
+    array = np.asarray(item if numbers is None else numbers)
     if kind == "image":
         array = np.moveaxis(np.atleast_3d(array), -1, 0)
 
     return array
 
 
+def number_step(
+    bundle: ml_inference.Bundle, partner: Optional[dict[str, Any]] = None
+) -> dict[str, Any]:
+    """
+    深度などの画像を元の数で使う手順の設定を, 学習に使ったデータのレシピから返す関数
+
+    Parameters
+    ----------
+    bundle: ml_inference.Bundle
+        推論パッケージ
+    partner: Optional[dict[str, Any]] = None
+        組の相手の材料 (None なら, 件のファイル)
+
+    Returns
+    ----------
+    step: dict[str, Any]
+        scale (元の数に掛ける数) と missing (測れなかった所の印) を持つ手順. 使ってい
+        なければ空
+    """
+    recipe = getattr(bundle.dataset, "recipe", None) or {}
+    part = recipe if partner is None else next((
+        item for item in recipe.get("materials") or []
+        if item.get("column") == partner["column"]
+    ), {})
+    step: dict[str, Any] = next((
+        item for item in part.get("item_steps") or []
+        if item.get("op") == NUMBER_STEP
+    ), {})
+
+    return step
+
+
 def item_input(
     meta: dict[str, Any], frame: Any, row: int,
-    bundle: Optional[ml_inference.Bundle], partner: Optional[str] = None
+    bundle: Optional[ml_inference.Bundle],
+    partner: Optional[dict[str, Any]] = None
 ) -> tuple[Optional[np.ndarray], Optional[str]]:
     """
     結果の行の, 推論した入力の配列を返す関数
@@ -499,16 +543,20 @@ def item_input(
         行の位置 (表の中にあること)
     bundle: Optional[ml_inference.Bundle]
         推論した推論パッケージ
-    partner: Optional[str] = None
-        組の相手のファイルの場所を書いた列 (None なら, 件のファイル)
+    partner: Optional[dict[str, Any]] = None
+        組の相手の材料 (name, kind と, 場所を書いた列 column. None なら, 件のファイ
+        ル)
 
     Returns
     ----------
     found: tuple[Optional[np.ndarray], Optional[str]]
-        (チャンネル, 空間...) の元の単位の入力と, 出せなければその理由.
-        出せても, 推論したときと同じかを確かめられなければその断り
+        (チャンネル, 空間...) の元の単位の入力 (組の相手の配列は, ファイルに入っている
+        形のまま. 画像の測れなかった所の印は NaN) と, 出せなければその理由. 出せても,
+        推論したときと同じかを確かめられなければその断り
     """
-    kind = "array" if bundle is None else str(bundle.kind)
+    kind = "array" if bundle is None else str((partner or {}).get(
+        "kind", bundle.kind
+    ))
     undrawn = undrawn_reason(kind)
     if undrawn is not None:
         return None, undrawn
@@ -517,34 +565,48 @@ def item_input(
         return None, reason
     # ロボットの記録では, 1 台目のカメラの列が画像の場所
     column = data.roles.get("path", "path")
-    given = cell_text(frame, partner or column, row)
+    main = cell_text(frame, column, row)
+    given = main if partner is None else cell_text(
+        frame, partner["column"], row
+    )
+    # 表の欄に数の並びそのものを書いた配列は, ファイルを読まない
+    written = partner is not None and kind == "array" and is_written(given)
     # 推論した後に件が足されると, 行の位置の件が別の件になるので, 名前で探す
     found = np.flatnonzero(data.frame[column].astype(str) == given)
     source = Path(str(meta["source_path"])).expanduser()
-    # 組の相手は, 件として読んでいなければ, 場所から読む (1 つのファイルを渡した結果で
-    # は, そのファイルの外を読まないように, 件の中からだけ探す)
-    by_place = partner and found.size == 0 and source.is_dir()
-    reader = data.file_loader if by_place else None
-    if found.size == 0 and reader is None or not inside_source(source, given):
+    # 組の相手は場所から読む (1 つのファイルを渡した結果では, そのファイルの外を読まな
+    # いように, 件の中からだけ探す)
+    by_place = partner is not None and (written or source.is_dir())
+    if not written and (
+        found.size == 0 and not by_place or not inside_source(source, given)
+    ):
         return None, (
             f"入力の{DRAWN[kind]} {given or '(場所なし)'} が、推論した"
             f"データの場所 {source} の中に見つかりません (推論した後にデータが"
             f"変わった可能性があります)。{RESTORE}"
         )
     try:
-        item = as_channels(kind, data.load_item(int(found[0]))
-                           if reader is None else reader(given))
+        item = as_channels(kind, read_material(
+            partner, given, material_root(data.source)
+        ) if partner and by_place else data.load_item(int(found[0])))
     except Exception as error:
         return None, (
             f"入力の{DRAWN[kind]} {given} を読めません。{happened(error)}"
             f"{RESTORE}"
         )
-    # 値の範囲を表に残すのは数値の配列だけ. 画像と音の表では, min などの列は
-    # 正解の表に書いてあった別の値
-    if kind == "array" and not same_range(frame, row, item, ""):
+    # 値の範囲を表に残すのは, 件のファイルの数値の配列だけ. 画像と音の表では, min など
+    # の列は正解の表に書いてあった別の値
+    if kind == "array" and given == main and not same_range(
+        frame, row, item, ""
+    ):
         return None, CHANGED.format(what="入力")
+    mark = None if bundle is None else number_step(bundle, partner).get(
+        "missing"
+    )
+    if kind == "image" and mark is not None and item.dtype.kind == "f":
+        item = np.where(item == np.float32(mark), np.nan, item)
     # 件の順を替えたり, 上下を返したりした入力は, 値の範囲では分からない
-    note = REWRITTEN.format(what="入力") if rewritten(
+    note = REWRITTEN.format(what="入力") if not written and rewritten(
         meta, source, given
     ) else None
 
@@ -869,6 +931,8 @@ def input_view(
     if item is not None and bundle is not None:
         side = (bundle.dataset.info.get("arrays") or {}).get("input") or {}
         names = CHANNEL_NAMES.get(str(bundle.kind), {}).get(len(item))
+        if bundle.kind == "image" and item.dtype.kind == "f":
+            names = RAW_NAMES
         sound = bundle.kind == "audio"
         panels["input"] = array_view(
             item, names or side.get("channels") or [], channel, picked, sound

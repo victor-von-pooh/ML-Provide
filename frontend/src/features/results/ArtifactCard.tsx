@@ -229,7 +229,10 @@ export function ArtifactCard({
       {preview.data && (
         <div className="flex flex-wrap items-start gap-6">
           <InputPictures result={result} row={preview.data.row} />
-          <ArtifactBody preview={preview.data} names={names} note={note} />
+          {/* 文の長さで下に回らないように, 残りの幅に収める (図は 320 画素まで) */}
+          <div className="min-w-0 flex-1 basis-80">
+            <ArtifactBody preview={preview.data} names={names} note={note} />
+          </div>
         </div>
       )}
       {preview.data?.shade && predicted > 1 && (

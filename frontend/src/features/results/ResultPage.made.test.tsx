@@ -174,7 +174,7 @@ describe('作ったものの結果の画面', () => {
           {
             name: '前',
             place: `前/0${index}.png`,
-            picture: { shape: [1, 1, 2], stretched: false, image },
+            picture: { shape: [1, 1, 2], image, shade: null, lost: null },
             note: null,
           },
           { name: '後', place: `後/0${index}.png`, picture: null, note: '後が見つからない。' },
@@ -188,6 +188,29 @@ describe('作ったものの結果の画面', () => {
     fireEvent.change(screen.getByLabelText('行 (#)'), { target: { value: '2' } })
     expect(await screen.findByRole('img', { name: '入力「前」 (前/02.png)' })).toBeInTheDocument()
     expect(screen.queryByRole('img', { name: '入力「前」 (前/00.png)' })).not.toBeInTheDocument()
+  })
+
+  it('深度の画像や配列は、どの値を黒と白にしたかと、測れなかった所の文と一緒に並べる', async () => {
+    const shade = 'ファイルに入っている数の 1,000 を黒、3,000 を白にして描いている。'
+    const lost = '測れなかった所 (印の 65,535) が 24 個 (全体の 5.0%) あり、黒で描いている。'
+    inputs.mockResolvedValue({
+      row: 0,
+      pictures: [
+        {
+          name: '深度',
+          place: '深度/00.npy',
+          picture: { shape: [1, 2], image: [[0, 255]], shade, lost },
+          note: '推論した後にこのファイルが書き換えられています。',
+        },
+      ],
+    })
+    show({ ...picture, kind: 'array', role: 'predict' })
+    expect(
+      await screen.findByRole('img', { name: '入力「深度」 (深度/00.npy)' }),
+    ).toBeInTheDocument()
+    expect(screen.getByText(shade)).toBeInTheDocument()
+    expect(screen.getByText(lost)).toBeInTheDocument()
+    expect(screen.getByText(/書き換えられています/)).toBeInTheDocument()
   })
 
   it('元の画像を読めなければ、理由を出し、出力はそのまま見せる', async () => {
