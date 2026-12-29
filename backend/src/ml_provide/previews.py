@@ -131,9 +131,11 @@ def vector_norm(array: np.ndarray) -> Optional[float]:
     return norm
 
 
-def thin_grid(array: np.ndarray, axes: tuple[int, int]) -> np.ndarray:
+def thin_grid(
+    array: np.ndarray, axes: tuple[int, int], limit: int = PREVIEW_SIDE
+) -> np.ndarray:
     """
-    絵の縦と横の次元を 1 辺 PREVIEW_SIDE 以下に間引く関数
+    絵の縦と横の次元を 1 辺 limit 以下に間引く関数
 
     Parameters
     ----------
@@ -141,6 +143,8 @@ def thin_grid(array: np.ndarray, axes: tuple[int, int]) -> np.ndarray:
         配列 (間引く前. mmap のままでよい)
     axes: tuple[int, int]
         縦と横の次元の位置
+    limit: int = PREVIEW_SIDE
+        間引いた後の 1 辺の上限
 
     Returns
     ----------
@@ -149,7 +153,7 @@ def thin_grid(array: np.ndarray, axes: tuple[int, int]) -> np.ndarray:
     """
     # 縦と横を同じ間隔で
     side = max(array.shape[axes[0]], array.shape[axes[1]])
-    stride = max(1, -(-side // PREVIEW_SIDE))
+    stride = max(1, -(-side // limit))
     index = [slice(None)] * array.ndim
     index[axes[0]] = slice(None, None, stride)
     index[axes[1]] = slice(None, None, stride)
@@ -289,14 +293,45 @@ def image_grid(array: np.ndarray) -> Optional[np.ndarray]:
     return grid
 
 
+def painted(
+    drawn: np.ndarray, low: Sequence[float], high: Sequence[float]
+) -> np.ndarray:
+    """
+    画像の値を, 決めた明るさの範囲で 0 から 255 にする関数
+
+    Parameters
+    ----------
+    drawn: np.ndarray
+        drawn_channels の形の画像
+    low: Sequence[float]
+        黒にする値 (これより小さい値も黒). チャンネルごとか, 全てに使う 1 つ
+    high: Sequence[float]
+        白にする値 (これより大きい値も白). low と同じ数
+
+    Returns
+    ----------
+    pixels: np.ndarray
+        0 から 255 の整数の格子
+    """
+    # (透明度は drawn_channels が除くので, 色の分だけ)
+    black, white = (np.asarray(limit, dtype=np.float64)[:3]
+                    for limit in (low, high))
+    values = plain(drawn).clip(black, white)
+    pixels = np.round(
+        (values - black) / (white - black) * 255
+    ).astype(np.uint8)
+
+    return pixels
+
+
 def image_png(
     array: np.ndarray, low: Sequence[float], high: Sequence[float]
 ) -> bytes:
     """
     画像の配列を, 決めた明るさの範囲で, 間引かずに PNG にする関数
 
-    別の画像と見比べるときに使う. image_grid のように 1 枚ごとに引き伸ばすと,
-    明るさの違いが消えるため
+    1 枚ごとに引き伸ばすと (image_grid), 別の画像と見比べるときに, 明るさの違いが
+    消えるため
 
     Parameters
     ----------
@@ -316,13 +351,7 @@ def image_png(
 
     axes = image_axes(array.shape)
     assert axes is not None
-    # (透明度は drawn_channels が除くので, 色の分だけ)
-    black, white = (np.asarray(limit, dtype=np.float64)[:3]
-                    for limit in (low, high))
-    values = plain(drawn_channels(array, axes)).clip(black, white)
-    pixels = np.round(
-        (values - black) / (white - black) * 255
-    ).astype(np.uint8)
+    pixels = painted(drawn_channels(array, axes), low, high)
     buffer = io.BytesIO()
     Image.fromarray(pixels).save(buffer, format="PNG")
     content = buffer.getvalue()
