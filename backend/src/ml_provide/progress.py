@@ -118,6 +118,10 @@ UNMADE_SUMMARY = (
     "推論パッケージを作る学習のコードが、まだありません (問題の設定の段階で学習"
     "のプロジェクトを書き出すか、書き出し直してから、学習してください)。"
 )
+LEFT_OUT_SUMMARY = (
+    "学習は終わりましたが、推論パッケージを作れませんでした (推論の段階で理由を"
+    "見て、問題の設定の段階で式を直し、書き出し直してから学習してください)。"
+)
 UNREGISTERED_SUMMARY = (
     "学習が作った推論パッケージを、まだ登録していません "
     "(「実験の一覧から登録」で登録してください)。"
@@ -332,6 +336,39 @@ def experiment_kinds(
     )["experiments"])
 
     return usable_rows(listing["experiments"]), policies
+
+
+def is_left_out(request: Request, problem_id: str) -> bool:
+    """
+    最も新しい学習が, 理由を残して推論パッケージを作れなかったかを返す関数
+
+    推論パッケージのある実験が 1 つも無いときに使う. 学習していないのか, 学習し
+    ても作れなかったのかで, 次にすることが違う
+
+    Parameters
+    ----------
+    request: Request
+        リクエスト
+    problem_id: str
+        問題の識別子
+
+    Returns
+    ----------
+    left_out: bool
+        最も新しい実験に, 推論パッケージを作れなかった理由があるか. 選び方は画面
+        の案内 (composed.ts の composedStep) と同じ
+    """
+    problems_dir: Path = request.app.state.problems_dir
+    rows = collect_rows(
+        problems_dir, {}, BUNDLE_DIR, BUNDLE_FILE, "bundle_id", problem_id,
+        known_projects(problems_dir, problem_id)
+    )["experiments"]
+    left_out = any(
+        row.get("reason") for row in rows
+        if all(row[key] == rows[0][key] for key in ("experiment", "project"))
+    )
+
+    return left_out
 
 
 def problem_bundles(
@@ -848,6 +885,12 @@ def progress_of(request: Request, problem_id: str) -> dict[str, Any]:
         with_bundles = bool(bundle_rows)
         composed = ml_quest.is_composed(upgraded)
         if not (with_bundles or with_policies):
+            # 学習しても作れなかった値は, 式を直さずに学習し直しても作れない
+            if composed and is_left_out(request, problem_id):
+                progress = progress_state(
+                    "blocked", LEFT_OUT_SUMMARY, "problem"
+                )
+                return progress
             # 式で組み立てた課題の推論パッケージは, 学習のコードが学習の終わりに
             # 作る. 作らないコードのまま学習し直しても増えないので, 先に書き出す
             if composed and not makes_bundles(
