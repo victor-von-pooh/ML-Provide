@@ -13,8 +13,9 @@ from ml_quest.verdict import UNREADABLE, unknown
 from ml_quest.verdict_files import read_verdict
 
 from ml_provide.api import get_store
+from ml_provide.one_request import real_place
 from ml_provide.policies import SPEC_FILE, read_policies
-from ml_provide.problem_files import OUTPUTS
+from ml_provide.problem_files import OUTPUTS, load_problem
 from ml_provide.result_verdicts import place_verdict
 from ml_provide.value_units import learned_scale
 
@@ -129,7 +130,7 @@ def known_projects(
         try:
             if not file.is_file():
                 continue
-            problem = ml_quest.load_problem(file)
+            problem = load_problem(file)
             places = project_places(ml_quest.upgrade_problem(problem))
         except (*READ_ERRORS, KeyError):
             continue
@@ -192,12 +193,12 @@ def origin_ids(
         if not isinstance(text, str):
             continue
         try:
-            places.append(Path(text).expanduser().resolve())
+            places.append(real_place(Path(text).expanduser()))
         except (OSError, RuntimeError, ValueError):
             continue
     for project in projects:
         try:
-            root = (Path(project["path"]) / OUTPUTS).resolve()
+            root = real_place(Path(project["path"]) / OUTPUTS)
         except (OSError, RuntimeError, ValueError):
             continue
         if any(place.is_relative_to(root) for place in places):
@@ -290,7 +291,7 @@ def experiment_row(
         (推論パッケージの更新の時刻), key (登録済みならその id)
     """
     # 実験の場所は出力先からの相対 (名前/日付/時刻)
-    resolved = bundle.resolve()
+    resolved = real_place(bundle)
     run = bundle.parent.relative_to(Path(project["path"]) / OUTPUTS)
     stamp = (bundle / marker).stat().st_mtime
     row = {
@@ -411,10 +412,58 @@ def values_of(
     return values
 
 
+def run_verdict(run: Path) -> dict[str, Any]:
+    """
+    実験の結果の良し悪しの判定を返す関数
+
+    Parameters
+    ----------
+    run: Path
+        実験のディレクトリ
+
+    Returns
+    ----------
+    verdict: dict[str, Any]
+        判定 (ml_quest.verdict.Verdict の辞書). 判定は補助の情報なので,
+        どんなエラーでも一覧と進みは止めず, 警告のログだけに残して「評価を
+        読めませんでした」の灰にする
+    """
+    try:
+        verdict = read_verdict(run)
+    except Exception as error:
+        LOGGER.warning("判定を読めません", exc_info=error)
+        verdict = unknown(UNREADABLE)
+    found: dict[str, Any] = verdict.to_dict()
+
+    return found
+
+
+def row_verdict(row: dict[str, Any]) -> dict[str, Any]:
+    """
+    実験の一覧の行の判定を返す関数
+
+    Parameters
+    ----------
+    row: dict[str, Any]
+        collect_rows の行 (judge が偽なら, 初めて使うときに実験の場所 run
+        から読んで, 行の verdict に入れる)
+
+    Returns
+    ----------
+    verdict: dict[str, Any]
+        判定 (run_verdict の値)
+    """
+    if "verdict" not in row:
+        row["verdict"] = run_verdict(row["run"])
+    verdict: dict[str, Any] = row["verdict"]
+
+    return verdict
+
+
 def collect_rows(
     problems_dir: Path, registered: dict[str, str], folder: str,
     marker: str, key: str, problem: Optional[str] = None,
-    known: Optional[list[dict[str, Any]]] = None
+    known: Optional[list[dict[str, Any]]] = None, judge: bool = True
 ) -> dict[str, Any]:
     """
     問題の設定に記録したプロジェクトの, 推論パッケージを持つ実験の一覧を作る関数
@@ -437,6 +486,10 @@ def collect_rows(
     known: Optional[list[dict[str, Any]]] = None
         先に読んだ known_projects の並び (無ければここで全ての問題の設定を
         読む)
+    judge: bool = True
+        推論パッケージの行に判定 verdict を入れるか (一部の行の判定だけを
+        使うときは偽にし, 使う行だけ row_verdict で読む. 判定の代わりに,
+        実験の場所 run を入れる)
 
     Returns
     ----------
@@ -480,16 +533,13 @@ def collect_rows(
                 continue
             # 推論パッケージの実験には結果の良し悪しの判定を添える (方策の
             # 骨組みは判定の数を書かない)
-            # (判定は補助の情報なので, どんなエラーでも一覧と進みは止めず,
-            # 警告のログだけに残す)
             if folder == BUNDLE_DIR:
-                try:
-                    verdict = read_verdict(bundle.parent)
-                except Exception as error:
-                    LOGGER.warning("判定を読めません", exc_info=error)
-                    verdict = unknown(UNREADABLE)
+                extra = (
+                    {"verdict": run_verdict(bundle.parent)} if judge
+                    else {"run": bundle.parent}
+                )
                 for row in added:
-                    row["verdict"] = verdict.to_dict()
+                    row.update(extra)
             rows.extend(added)
     rows.sort(key=row_time, reverse=True)
     listing = {"problems": str(problems_dir), "projects": len(projects),

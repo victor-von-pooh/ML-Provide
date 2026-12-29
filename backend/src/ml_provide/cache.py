@@ -8,6 +8,7 @@
 import os
 import threading
 from collections import OrderedDict
+from dataclasses import replace
 from pathlib import Path
 from typing import Any, Optional
 
@@ -16,6 +17,7 @@ import ml_inference
 from ml_provide.bundle_kinds import readable_bundle
 from ml_provide.class_words import worded
 from ml_provide.licenses import named_licenses
+from ml_provide.one_request import once, real_place
 
 # 組み立てたモデルをキャッシュする推論パッケージの数を変える環境変数
 MODEL_CACHE_ENV = "ML_PROVIDE_MODEL_CACHE"
@@ -38,6 +40,9 @@ DESCRIPTIONS: OrderedDict[
 ] = (
     OrderedDict()
 )
+
+# 場所ごとの (細かい目印, モデルを組み立てていない推論パッケージ)
+LIGHTS: OrderedDict[str, tuple[Stamp, ml_inference.Bundle]] = OrderedDict()
 
 # 場所ごとの (目印, 学習済みの重みの警告. モデルを手放した後も出すため)
 WARNINGS: dict[str, tuple[Stamp, list[str]]] = {}
@@ -230,6 +235,122 @@ def read_bundle(path: str) -> ml_inference.Bundle:
     return bundle
 
 
+def exact_stamp(path: Path) -> tuple[Any, ...]:
+    """
+    ファイルが同じ中身のままかを見分ける, file_stamp より細かい目印を返す関数
+
+    Parameters
+    ----------
+    path: Path
+        ファイルかディレクトリ (リンクはたどる)
+
+    Returns
+    ----------
+    stamp: tuple[Any, ...]
+        ファイルの番号, 大きさ, 更新時刻と, 中身や名前を変えた時刻
+        (更新時刻を残して置き換えたファイルも見分ける. 無ければ空)
+    """
+    try:
+        status = path.stat()
+    except OSError:
+        return ()
+    stamp = (status.st_dev, status.st_ino, status.st_size,
+             status.st_mtime_ns, status.st_ctime_ns)
+
+    return stamp
+
+
+def light_stamp(path: str) -> Stamp:
+    """
+    推論パッケージの実際のパスと, 中の全てのファイルとリンクの細かい目印を返す
+    関数
+
+    Parameters
+    ----------
+    path: str
+        推論パッケージのディレクトリ
+
+    Returns
+    ----------
+    stamp: Stamp
+        実際のパスと, 場所, リンクの先 (リンクでなければ None), exact_stamp
+        の並び
+    """
+    # 途中のフォルダのリンクを張り替えると, 重みを探す場所が変わるため,
+    # 実際のパスも比べる
+    root = real_place(Path(path).expanduser())
+    parts: list[Any] = [str(root)]
+    for folder, folders, names in sorted(os.walk(root)):
+        for name in sorted(folders + names):
+            file = os.path.join(folder, name)
+            link = os.readlink(file) if os.path.islink(file) else None
+            parts.append((file, link, exact_stamp(Path(file))))
+    stamp = tuple(parts)
+
+    return stamp
+
+
+def light_bundle(path: str) -> ml_inference.Bundle:
+    """
+    モデルを使わない用途で何度も読む推論パッケージを, 変わらない間は読み直さずに
+    返す関数
+
+    Parameters
+    ----------
+    path: str
+        推論パッケージのディレクトリ
+
+    Returns
+    ----------
+    bundle: ml_inference.Bundle
+        推論パッケージ (説明とモデルの定義はキャッシュと分け合うので, 書き換え
+        ない. 組み立てたモデルは分け合わない. 例外は load_bundle と同じ)
+    """
+    # 目印は読む前に取る (読んでいる間に変わったら, 次は読み直すように)
+    stamp = light_stamp(path)
+    with LOCK:
+        cached = LIGHTS.get(path)
+    if cached is not None:
+        bundle = cached[1]
+        if cached[0] == (stamp, weights_stamp(bundle)):
+            with LOCK:
+                if path in LIGHTS:
+                    LIGHTS.move_to_end(path)
+            return replace(bundle, cache=dict(bundle.cache))
+    bundle = ml_inference.load_bundle(path)
+    weights = weights_stamp(bundle)
+    # 読んだ直後に重みが消えたら, 次に読んだときにエラーになるように残さない
+    if weights_of(bundle) is not None and not weights:
+        return bundle
+    with LOCK:
+        LIGHTS[path] = ((stamp, weights), bundle)
+        LIGHTS.move_to_end(path)
+        while len(LIGHTS) > DESCRIPTION_CACHE_SIZE:
+            LIGHTS.popitem(last=False)
+
+    return replace(bundle, cache=dict(bundle.cache))
+
+
+def weights_stamp(bundle: ml_inference.Bundle) -> tuple[Any, ...]:
+    """
+    推論パッケージの重みのファイルの細かい目印を返す関数
+
+    Parameters
+    ----------
+    bundle: ml_inference.Bundle
+        読んだ推論パッケージ
+
+    Returns
+    ----------
+    stamp: tuple[Any, ...]
+        重みの exact_stamp (モデルを持たないか, ファイルが無ければ空)
+    """
+    weights = weights_of(bundle)
+    stamp = () if weights is None else exact_stamp(weights)
+
+    return stamp
+
+
 def remember_warnings(path: str, bundle: ml_inference.Bundle) -> None:
     """
     組み立てた推論パッケージの学習済みの重みの警告をキャッシュする関数
@@ -272,6 +393,28 @@ def describe(path: str) -> tuple[dict[str, Any], bool]:
         (readable) を足したもの (学習済みの重みの警告は, モデルを手放した
         後もキャッシュしたものを出す). クラスと当たりのクラスは, 番号に
         変えて学習していてもデータに書いてある値
+    loaded: bool
+        組み立てたモデルを今キャッシュしているか
+    """
+    # 1 回の要求の中では, 同じ推論パッケージのファイルを調べ直さない
+    found = once(("describe", path), lambda: described(path))
+
+    return found
+
+
+def described(path: str) -> tuple[dict[str, Any], bool]:
+    """
+    今のファイルと組み立てたモデルから, 推論パッケージの説明を作る関数
+
+    Parameters
+    ----------
+    path: str
+        推論パッケージのディレクトリ
+
+    Returns
+    ----------
+    description: dict[str, Any]
+        describe の説明
     loaded: bool
         組み立てたモデルを今キャッシュしているか
     """
@@ -385,4 +528,5 @@ def forget(path: str) -> None:
     with LOCK:
         MODELS.pop(path, None)
         DESCRIPTIONS.pop(path, None)
+        LIGHTS.pop(path, None)
         WARNINGS.pop(path, None)

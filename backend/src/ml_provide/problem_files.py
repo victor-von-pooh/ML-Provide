@@ -16,6 +16,7 @@ from ml_quest.check import choice_label
 from ml_quest.handoff import training_of
 from ml_quest.parts import part_name
 
+from ml_provide.one_request import once, real_place
 from ml_provide.part_names import part_title
 from ml_provide.sentences import inner
 from ml_provide.terms import terms_of
@@ -96,7 +97,7 @@ def problem_file(text: str) -> Path:
     """
     # ディレクトリなら中の problem.yaml (読めない場所の形は 422)
     try:
-        path = Path(text.strip()).expanduser().resolve()
+        path = real_place(Path(text.strip()).expanduser())
         if path.is_dir():
             path = path / "problem.yaml"
         found = path.is_file()
@@ -112,6 +113,66 @@ def problem_file(text: str) -> Path:
         )
 
     return path
+
+
+def load_problem(path: Path) -> dict[str, Any]:
+    """
+    問題の設定のファイルを ML-Quest で読む関数
+
+    進みを 1 件返す間に, 同じ問題の設定が何度も要る. 1 回の要求の中では,
+    変わっていないファイルを読み直さない
+
+    Parameters
+    ----------
+    path: Path
+        problem.yaml
+
+    Returns
+    ----------
+    problem: dict[str, Any]
+        問題の設定 (同じものを何度も返すので, 書き換えない. 例外は
+        ML-Quest の load_problem と同じ)
+    """
+    # 読む前に取った目印なので, 途中で書き換わっても次は読み直す
+    try:
+        status = path.stat()
+    except (OSError, ValueError):
+        found: dict[str, Any] = ml_quest.load_problem(path)
+        return found
+    key = (
+        "load_problem", status.st_dev, status.st_ino, status.st_size,
+        status.st_mtime_ns, status.st_ctime_ns
+    )
+    problem: dict[str, Any] = once(key, lambda: ml_quest.load_problem(path))
+
+    return problem
+
+
+def handoff_once(problem: dict[str, Any]) -> dict[str, Any]:
+    """
+    問題の設定を ML-Quest で後ろの段階に渡す形にする関数
+
+    つないだ推論パッケージごとに同じ問題を確かめ直すと遅いので, 1 回の
+    要求の中では, load_problem が返した同じ問題を 1 回だけ確かめる
+
+    Parameters
+    ----------
+    problem: dict[str, Any]
+        問題の設定 (段が 1 つ)
+
+    Returns
+    ----------
+    stages: dict[str, Any]
+        ML-Quest の handoff の値 (書き換えない. 例外は handoff と同じ)
+    """
+    # (問題も一緒に残し, 同じ id が別の問題に使われないようにする)
+    found: tuple[dict[str, Any], dict[str, Any]] = once(
+        ("handoff", id(problem)),
+        lambda: (problem, ml_quest.handoff(problem))
+    )
+    stages = found[1]
+
+    return stages
 
 
 def read_problem(path: Path) -> dict[str, Any]:
@@ -136,7 +197,7 @@ def read_problem(path: Path) -> dict[str, Any]:
     """
     # バージョンの番号の他に, 名前と作った時刻 (ML-Quest が必ず書く) を持つこと
     try:
-        problem: dict[str, Any] = ml_quest.load_problem(path)
+        problem = load_problem(path)
     except READ_ERRORS as error:
         raise HTTPException(
             422, f"問題を読めません: {inner(error)}。"
@@ -171,7 +232,7 @@ def from_project(entry: dict[str, Any], project: Optional[str]) -> bool:
     if not project:
         return False
     try:
-        root = (Path(project) / OUTPUTS).resolve()
+        root = real_place(Path(project) / OUTPUTS)
     except (OSError, RuntimeError, ValueError):
         return False
     found = False
@@ -180,7 +241,7 @@ def from_project(entry: dict[str, Any], project: Optional[str]) -> bool:
         if not isinstance(text, str):
             continue
         try:
-            place = Path(text).expanduser().resolve()
+            place = real_place(Path(text).expanduser())
         except (OSError, RuntimeError, ValueError):
             continue
         found = found or place.is_relative_to(root)
@@ -598,10 +659,10 @@ def stored_id(text: Optional[str], problems_dir: Path) -> Optional[str]:
     if not text:
         return found
     try:
-        place = Path(text).expanduser().resolve()
+        place = real_place(Path(text).expanduser())
         root = problems_dir.expanduser()
         if place.name == "problem.yaml" and (
-            place.parent.parent == root.resolve()
+            place.parent.parent == real_place(root)
         ):
             found = place.parent.name
             return found
@@ -612,11 +673,50 @@ def stored_id(text: Optional[str], problems_dir: Path) -> Optional[str]:
     # 1 つの読めない子 (循環したリンクなど) で探索を止めない
     for child in children:
         try:
-            if (child / "problem.yaml").resolve() == place:
+            if real_place(child / "problem.yaml") == place:
                 found = child.name
                 return found
         except (OSError, RuntimeError, ValueError):
             continue
+
+    return found
+
+
+def is_stored_as(
+    text: Optional[str], problem_id: str, problems_dir: Path
+) -> bool:
+    """
+    問題の設定の場所の識別子 (stored_id) が, 渡した識別子かを返す関数
+
+    stored_id は, 保存場所の外の場所では全ての問題の場所と比べる. 登録の
+    数だけ呼ぶときに遅いので, 違う問題を先に外す
+
+    Parameters
+    ----------
+    text: Optional[str]
+        problem.yaml の場所 (無ければ None)
+    problem_id: str
+        識別子
+    problems_dir: Path
+        ML-Pathfinder の問題の設定の保存場所
+
+    Returns
+    ----------
+    found: bool
+        stored_id の値が problem_id と同じか
+    """
+    if not text:
+        return False
+    # 識別子が同じなら, <識別子>/problem.yaml と同じ実際のパスになる
+    try:
+        place = real_place(Path(text).expanduser())
+        target = real_place(
+            problems_dir.expanduser() / problem_id / "problem.yaml"
+        )
+    except (OSError, RuntimeError, ValueError):
+        return False
+    # (同じファイルを指すリンクが 2 つあるときは, 名前の順で先の識別子)
+    found = place == target and stored_id(text, problems_dir) == problem_id
 
     return found
 
