@@ -99,6 +99,9 @@ function preview(index: number): ArtifactPreview {
   }
 }
 
+// 「見る」でカードへ移る (jsdom は scrollIntoView を持たない)
+Element.prototype.scrollIntoView = vi.fn()
+
 vi.mock('../../api/client', async () =>
   (await import('../../test/mockClient')).mockClient({
     api: {

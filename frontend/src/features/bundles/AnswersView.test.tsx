@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { MemoryRouter } from 'react-router'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter, Route, Routes } from 'react-router'
 
 import type { AnswerRun } from '../../api/types'
 import { StageContext } from '../../lib/stage'
@@ -101,21 +101,70 @@ test('学習の結果がまだ無ければ学習の段階へ送る', () => {
   expect(stage.onStageChange).toHaveBeenCalledWith('train')
 })
 
+/** 一覧の画面の問い合わせに, 答えと実験を差し替えて返す */
+function serve(answers: object, state = 'done', rows: object[] = []) {
+  const fetched = vi.fn(async (input: RequestInfo | URL) => {
+    const url = String(input)
+    const body = url.includes('/answers?')
+      ? { solved: true, bundled: false, uses: false, makes: false, runs: [DONE], ...answers }
+      : url.includes('/progress')
+        ? { state, summary: '', back: null, next: state === 'none' ? { path: null } : null }
+        : url.endsWith('/bundle')
+          ? { bundle: { id: 'b1', name: '輪' }, created: true, chained: false }
+          : url.includes('/experiments')
+            ? { problems: '/problems', projects: 1, truncated: false, experiments: rows }
+            : []
+    return new Response(JSON.stringify(body))
+  })
+  vi.stubGlobal('fetch', fetched)
+  return fetched
+}
+
 test('求めた値が答えの問題では、推論パッケージの代わりに答えを出す', async () => {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (input: RequestInfo | URL) => {
-      const url = String(input)
-      const body = url.includes('/answers?')
-        ? { solved: true, runs: [DONE] }
-        : url.includes('/progress')
-          ? { state: 'done', summary: '', back: null, next: null }
-          : []
-      return new Response(JSON.stringify(body))
-    }),
-  )
+  serve({})
   show(<BundlesPage />)
 
   expect(await screen.findByRole('region', { name: '置き場所' })).toBeInTheDocument()
   expect(screen.queryByRole('region', { name: '推論パッケージ' })).not.toBeInTheDocument()
+})
+
+test('求めた値から新しい入力での値も計算する問題では、推論パッケージの一覧と答えを並べる', async () => {
+  const unusable = '守る条件を破っている値があります。'
+  serve({ bundled: true, uses: true, makes: true, runs: [{ ...DONE, unusable }] })
+  show(<BundlesPage />)
+
+  expect(await screen.findByRole('region', { name: '置き場所' })).toBeInTheDocument()
+  expect(screen.getByRole('region', { name: '推論パッケージ' })).toBeInTheDocument()
+  // 推論パッケージが無い理由の案内のボタンだけを緑にする
+  const name = '学習・評価の段階へ'
+  await waitFor(() => expect(screen.getAllByRole('button', { name })).toHaveLength(2))
+  const greens = screen
+    .getAllByRole('button', { name })
+    .map((button) => button.className.includes('bg-primary-bg'))
+  expect(greens).toEqual([true, false])
+})
+
+test('学習の結果が無ければ、学習へ送る案内を 1 つだけ出す', async () => {
+  serve({ bundled: true, uses: true, makes: true, runs: [] }, 'blocked')
+  show(<BundlesPage />)
+
+  expect(await screen.findAllByRole('button', { name: '学習・評価の段階へ' })).toHaveLength(1)
+  expect(screen.queryByText(/学習の結果がまだない/)).not.toBeInTheDocument()
+})
+
+test('推論パッケージを自動で登録しても、答えの表がある画面から移らない', async () => {
+  const fetched = serve({ bundled: true, uses: true, makes: true }, 'none')
+  show(
+    <Routes>
+      <Route path="/" element={<BundlesPage />} />
+      <Route path="/bundles/:id" element={<p>推論パッケージの画面</p>} />
+    </Routes>,
+  )
+
+  await waitFor(() =>
+    expect(fetched.mock.calls.some(([input]) => String(input).endsWith('/bundle'))).toBe(true),
+  )
+  expect(await screen.findByRole('region', { name: '置き場所' })).toBeInTheDocument()
+  await waitFor(() => expect(stage.onProgressChange).toHaveBeenCalled())
+  expect(screen.queryByText('推論パッケージの画面')).not.toBeInTheDocument()
 })

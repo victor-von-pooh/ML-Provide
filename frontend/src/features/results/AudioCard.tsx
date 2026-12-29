@@ -118,7 +118,12 @@ export function AudioCard({
           }}
           className="h-8 w-24 rounded-lg border border-line bg-surface px-2"
         />
-        <span className="text-xs text-ink-3">予測の表の「見る」でも選べる。</span>
+        {total > 1 && (
+          <span className="text-xs text-ink-3">
+            0 から {(total - 1).toLocaleString()}{' '}
+            の番号で件を選ぶ。「詳しく見る」にある表の「見る」でも選べる。
+          </span>
+        )}
       </div>
       {first.isPending && row === null && <Spinner />}
       {first.error && row === null && <ErrorBox error={first.error} live={false} />}

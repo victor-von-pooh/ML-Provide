@@ -19,6 +19,7 @@ from ml_provide.answers import (
     changed_numbers,
     text_parts,
 )
+from ml_provide.progress import UNMADE_SUMMARY
 
 # 求めた値が答えの課題の理由の文 (ML-Quest の stage_needs)
 REASON = "求めた値そのものが答えです。"
@@ -221,8 +222,65 @@ def test_chained_problem_keeps_bundles(
     monkeypatch.setattr("ml_quest.is_chained", lambda *args: True)
 
     assert ask(client, "answers") == {
-        "solved": False, "uses": None, "makes": False, "runs": []
+        "solved": False, "bundled": False, "uses": None, "makes": False,
+        "runs": []
     }
+
+
+def test_answers_beside_bundles(
+    client: TestClient, tmp_path: Path,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    求めた値が答えで, 新しい入力での値も計算する問題では, 答えの表を返したまま,
+    推論パッケージの進みを返すことを確かめる関数
+
+    答えをそのまま使えないときは, その理由を先に伝える
+
+    Parameters
+    ----------
+    client: TestClient
+        ユーザー
+    tmp_path: Path
+        一時ディレクトリ
+    monkeypatch: pytest.MonkeyPatch
+        差し替え
+
+    Returns
+    ----------
+    None
+    """
+    monkeypatch.setattr("ml_quest.stage_needs", lambda *args, **kwargs: {
+        "infer": {"needed": True, "training": True, "answers": True}
+    })
+    project = tmp_path / "project"
+    problem = formula_problem(TERMS)
+    for key, value in (
+        ("issue.kind", "build"), ("issue.pain", "置き場所を決めたい。"),
+        ("ml.parts.0.compose.uses", "量の 2 倍: 2 * sum(x)"),
+        ("ml.parts.0.baseline", "等しく分けた置き場所"),
+        ("verification.success", "費用が比べる相手より小さい")
+    ):
+        set_value(problem, key, value)
+    save(tmp_path, PROBLEM_ID, problem, project)
+
+    # 学習の前は, 推論パッケージを作るコードがまだ無いことを伝える
+    found = ask(client, "answers")
+    assert (found["solved"], found["bundled"], found["runs"]) == (
+        True, True, []
+    )
+    assert ask(client, "progress")["summary"] == UNMADE_SUMMARY
+
+    # 答えを使えても, 推論パッケージが無ければ済みにしない
+    add_run(project, "10-00-00", "2026-01-01T10:00:00+09:00")
+    assert ask(client, "answers")["runs"][0]["unusable"] is None
+    assert ask(client, "progress")["summary"] == UNMADE_SUMMARY
+
+    # 守る条件を破った答えは, 推論パッケージより先に伝える
+    add_run(project, "11-00-00", "2026-01-01T11:00:00+09:00", worst=0.5)
+    progress = ask(client, "progress")
+    assert progress["state"] == "partial"
+    assert progress["summary"] == ask(client, "answers")["runs"][0]["unusable"]
 
 
 def write_config(run: Path, problem: dict[str, Any]) -> None:
