@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 
 import type { Result, Rows } from '../../api/types'
@@ -61,6 +61,8 @@ vi.mock('../../api/client', async () =>
       result: () => Promise.resolve(shown),
       bundle: () => Promise.reject(new Error('無い')),
       rows,
+      resultArrays: () => Promise.reject(new Error('無い')),
+      artifactUrl: () => '',
       downloadUrl: (id: string) => `/api/results/${id}/download`,
     },
   }),
@@ -125,4 +127,65 @@ test('式でない推論パッケージが作った表は、今までどおり�
   expect(await screen.findByText('6 件で「向き」を求めた')).toBeInTheDocument()
   expect(screen.queryByRole('table', { name: '求めた値' })).toBeNull()
   expect(rows).not.toHaveBeenCalledWith('r1', expect.objectContaining({ limit: 5 }))
+})
+
+/** 何歩分かの操作を求めた結果 (1 歩の操作は肩と肘) */
+function moves(steps: number): Result {
+  const names = ['肩', '肘']
+  const columns = Array.from({ length: steps }, (_, at) =>
+    names.map((name) => `${at + 1} 歩先の ${name}`),
+  ).flat()
+  return {
+    ...direction,
+    columns: ['episode', 'frame', 'status', 'reason', 'artifact', ...columns],
+    kind: 'image',
+    output_form: 'array',
+    table_columns: null,
+    output_array: { channel_axis: null, channels: ['次の操作'], target_shape: [1, steps, 2] },
+    formula: { ...direction.formula, name: '次の操作' },
+    step_values: { steps, names, columns },
+  } as unknown as Result
+}
+
+test('何歩分かの操作は、歩と操作の名前の付いた列で出す', async () => {
+  show(moves(5))
+  const values = await screen.findByRole('table', { name: '求めた値' })
+  const [head] = within(values).getAllByRole('row')
+  expect(Array.from(head?.children ?? [], (cell) => cell.textContent)).toEqual([
+    '#',
+    'episode',
+    'frame',
+    '1 歩先の 肩',
+    '1 歩先の 肘',
+    '2 歩先の 肩',
+    '2 歩先の 肘',
+    '3 歩先の 肩',
+    '3 歩先の 肘',
+    '注意',
+  ])
+  expect(rows).toHaveBeenCalledWith('r1', { offset: 0, limit: 5, steps: true })
+  expect(
+    screen.getByText(
+      '残りの 2 件と、1 件の全ての値は、「詳しく見る」の「件の一覧」と、CSV の書き出しにある。',
+    ),
+  ).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: /^詳しく見る/ }))
+  const list = await screen.findByRole('table', { name: /^件の一覧/, hidden: true })
+  expect(within(list).getByText('5 歩先の 肘')).toBeInTheDocument()
+  expect(rows).toHaveBeenCalledWith('r1', expect.objectContaining({ limit: 50, steps: true }))
+})
+
+test('操作の列が多ければ、行の表に出さず、CSV にあると伝える', async () => {
+  show(moves(50))
+  await screen.findByRole('table', { name: '求めた値' })
+  expect(
+    screen.getByText('残りの 2 件と、1 件の全ての値は、CSV の書き出しにある。'),
+  ).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: /^詳しく見る/ }))
+  expect(
+    await screen.findByText(
+      '1 件に 50 歩分、100 個の操作があるので、操作の列は表に出さず、CSV に入れる。CSV の列は、1 歩先の 2 個、2 歩先の 2 個の順で、最後は「50 歩先の 肘」。',
+    ),
+  ).toBeInTheDocument()
+  expect(rows).not.toHaveBeenCalledWith('r1', expect.objectContaining({ limit: 50, steps: true }))
 })

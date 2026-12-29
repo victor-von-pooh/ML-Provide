@@ -6,6 +6,7 @@ import { Card, ErrorBox } from '../../components/common'
 import {
   nameColumns,
   rowNote,
+  stepsInTable,
   valueCells,
   valueColumns,
   valueHeadings,
@@ -27,10 +28,12 @@ export function FormulaValuesTable({
   all: string
 }) {
   const api = useApi()
+  const steps = result.step_values
   // 鍵は行の表と同じ ['rows', id] から始める (結果を変えると, 行の表と一緒に取り直すため)
   const query = useQuery({
     queryKey: ['rows', result.id, 'values'],
-    queryFn: () => api.rows(result.id, { offset: 0, limit: SHOWN }),
+    queryFn: () =>
+      api.rows(result.id, { offset: 0, limit: SHOWN, ...(steps ? { steps: true } : {}) }),
   })
   if (query.error) return <ErrorBox error={query.error} />
   if (!query.data) return null
@@ -44,8 +47,10 @@ export function FormulaValuesTable({
   const rest = total - rows.length
   const left = [
     ...(rest > 0 ? [`残りの ${rest.toLocaleString()} 件`] : []),
-    ...(headings.length < values.length ? ['1 件の全ての値'] : []),
+    ...(headings.length < (steps?.columns.length ?? values.length) ? ['1 件の全ての値'] : []),
   ]
+  // 列の多い何歩分かの操作は, 行の表にも出さない
+  const places = steps && !stepsInTable(result) ? '' : `「詳しく見る」の「${all}」と、`
   return (
     <Card title={rest > 0 ? `求めた値 (先頭の ${rows.length} 件)` : '求めた値'}>
       <div className="overflow-x-auto">
@@ -81,7 +86,7 @@ export function FormulaValuesTable({
       </div>
       {left.length > 0 && (
         <p className="mt-2 text-xs text-ink-2">
-          {`${left.join('と')}は、「詳しく見る」の「${all}」と、CSV の書き出しにある。`}
+          {`${left.join('と、')}は、${places}CSV の書き出しにある。`}
         </p>
       )}
     </Card>

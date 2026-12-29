@@ -46,6 +46,7 @@ import {
   tableRowColumns,
   tableTitle,
 } from '../../lib/outputs'
+import { stepsInTable, stepsNote } from '../../lib/formulaValues'
 import { FormulaValuesTable } from './FormulaValuesTable'
 import { WrittenTextsCard } from './WrittenTextsCard'
 import { SegmentsCard } from './SegmentsCard'
@@ -397,6 +398,7 @@ function RowsTable({
         far: farValue,
         row: focus ?? undefined,
         ...(sort ? { sort, descending: true } : {}),
+        ...(stepsInTable(result) ? { steps: true } : {}),
       }),
     placeholderData: keepPreviousData,
   })
@@ -474,7 +476,9 @@ function RowsTable({
             : groups
               ? [
                   ...groups.lead,
-                  ...(arrays ? arrayRowColumns(groups.result, sort) : groups.result),
+                  ...(arrays
+                    ? arrayRowColumns(groups.result, sort, result.step_values?.columns)
+                    : groups.result),
                   ...groups.input,
                 ]
               : []
@@ -722,6 +726,11 @@ function RowsTable({
             <p className="border-b border-line px-4 py-2 text-xs text-ink-3">
               種類が {probabilities.length.toLocaleString()} あるので、種類ごとの確率の列 (p:種類)
               は表に出さず、CSV に入れる。
+            </p>
+          )}
+          {result.step_values && !stepsInTable(result) && (
+            <p className="border-b border-line px-4 py-2 text-xs text-ink-3">
+              {stepsNote(result.step_values)}
             </p>
           )}
           <div className="max-h-[32rem] relative overflow-auto">
@@ -1901,7 +1910,9 @@ export function ResultPage() {
         {!brief && <VerdictCaution brief={brief} verdict={verdict} />}
         {!(weak && chain) && conclusionBlock}
         {looked && madeCard}
-        {data.formula && !nothing && <FormulaValuesTable result={data} all={rowsHeading} />}
+        {(data.formula || data.step_values) && !nothing && (
+          <FormulaValuesTable result={data} all={rowsHeading} />
+        )}
         <WrittenTextsCard
           key={data.id}
           result={data}

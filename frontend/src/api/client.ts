@@ -278,6 +278,8 @@ export function createApi(base: string, problemBase?: string) {
         /** 並べ替える列 (action を渡せば, 既定は結論の判断に使った値) */
         sort?: string
         descending?: boolean
+        /** 何歩分かの操作の結果で, 1 歩ずつの操作の列も受け取る */
+        steps?: boolean
       },
     ) => {
       const search = new URLSearchParams()
