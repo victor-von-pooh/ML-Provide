@@ -64,7 +64,8 @@ def shown_column(names: Any, columns: list[str]) -> Optional[str]:
 
 def written_meta(
     bundle: ml_inference.Bundle, result: dict[str, Any],
-    options: Optional[dict[str, Any]]
+    options: Optional[dict[str, Any]], device: str,
+    switched: Optional[str] = None
 ) -> Optional[dict[str, Any]]:
     """
     文を書いた結果に残す, 渡した文の列, 正解の文の列, 書かせ方を返す関数
@@ -77,6 +78,10 @@ def written_meta(
         ML-Inference の infer の結果 (frame を持つ)
     options: Optional[dict[str, Any]]
         読み込みの設定 (text_column で文の列を選んだとき)
+    device: str
+        計算したデバイス
+    switched: Optional[str] = None
+        GPU で計算できずに CPU に切り替えた理由
 
     Returns
     ----------
@@ -85,7 +90,9 @@ def written_meta(
         渡したファイルの列. 無ければ None), file (given がファイルか), truth
         (正解の文の列. 比べなければ None), way (言語モデルの書かせ方. REPLY か
         CONTINUE. ほかは None), limit (言語モデルに書かせる長さの上限のトークン
-        の数. ほかは None), cut (その上限で途中で切れた件の数. ほかは None)
+        の数. ほかは None), cut (その上限で途中で切れた件の数. ほかは None),
+        device (言語モデルを計算したデバイス. ほかは None), switched (CPU に切
+        り替えた理由. 切り替えなければ None)
     """
     if bundle.form != "text":
         return None
@@ -110,6 +117,7 @@ def written_meta(
         "cut": None if told is None or CUT_COLUMN not in columns else int(
             sum(value is True for value in frame[CUT_COLUMN].tolist())
         ),
+        "device": None if told is None else device, "switched": switched,
     }
 
     return written

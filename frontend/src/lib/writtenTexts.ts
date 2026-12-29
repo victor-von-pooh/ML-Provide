@@ -37,3 +37,12 @@ export function writtenTitle(written: WrittenInfo): string {
   const name = writtenName(written)
   return written.given !== null && !written.file ? `渡した文と${name}` : name
 }
+
+/** 言語モデルをどのデバイスで計算したかの文 (言語モデルでなければ null) */
+export function deviceText(written: WrittenInfo): string | null {
+  const { device, switched } = written
+  if (!device) return null
+  if (device !== 'cpu') return `GPU (${device}) で計算した。`
+  // 半分の精度の重みは, デバイスごとの丸めの差で, 同じ文を渡しても途中から違う文になることがある
+  return `${switched ?? 'CPU で計算した。'}GPU で計算したときとは、${writtenName(written)}が途中から変わることがある。`
+}

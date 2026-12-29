@@ -161,6 +161,20 @@ test('長い文は先頭だけを見せ、押すと全て読める', async () =>
   expect(within(card).getByText(long)).toBeInTheDocument()
 })
 
+test.each([
+  ['mps', null, 'GPU (mps) で計算した。'],
+  ['cpu', null, 'CPU で計算した。GPU で計算したときとは、返事が途中から変わることがある。'],
+  [
+    'cpu',
+    'GPU のメモリが足りないので、CPU で計算した。',
+    'GPU のメモリが足りないので、CPU で計算した。GPU で計算したときとは、返事が途中から変わることがある。',
+  ],
+])('言語モデルをどのデバイスで計算したかを伝える (%s)', async (device, switched, text) => {
+  show({ ...replies, written: { ...replies.written!, device, switched } }, asked, talks)
+  const card = await screen.findByRole('region', { name: '渡した文と返事' })
+  expect(within(card).getByText(text)).toBeInTheDocument()
+})
+
 test('音声の書き起こしは、ファイルと正解の文を並べ、正解と比べた数も今までどおり出す', async () => {
   const measured = '渡したデータの、学習に使っていない 2 件で測った CER は 0.125 です。'
   show(

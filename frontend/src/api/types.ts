@@ -1750,6 +1750,10 @@ export interface WrittenInfo {
   limit: number | null
   /** 長さの上限で途中で切れた件の数 */
   cut: number | null
+  /** 言語モデルを計算したデバイス (cuda, mps, cpu. 言語モデルでなければ null) */
+  device?: string | null
+  /** GPU で計算できずに CPU に切り替えた理由の文 (切り替えなければ null) */
+  switched?: string | null
 }
 
 /** 数値の配列の予測を, 元の単位の値と言えないときの注意 (text) と直し方 (next) */

@@ -81,10 +81,10 @@ def test_given_column(
         "status": ["ok", "ok", "skipped"], "prediction": ["x", "y", None],
         "cut": [True, False, None],
     })
-    written = written_meta(language_model(), {"frame": frame}, options)
+    written = written_meta(language_model(), {"frame": frame}, options, "mps")
     assert written == {
         "given": given, "file": False, "truth": None, "way": "reply",
-        "limit": 128, "cut": 1,
+        "limit": 128, "cut": 1, "device": "mps", "switched": None,
     }
 
 
@@ -124,7 +124,9 @@ def test_language_conclusion(
         "question": ["a", "b", ""], "cut": [cut > 0, cut > 1, None],
         "prediction": ["x", "y", None], "status": ["ok", "ok", "skipped"],
     })
-    written = written_meta(language_model(chat), {"frame": frame}, None)
+    written = written_meta(
+        language_model(chat), {"frame": frame}, None, "cpu"
+    )
     brief = output_brief({
         "kind": "text", "output_form": "text", "column_output": False,
         "summary": {"rows": 3, "predicted": 2, "skipped": 1},
@@ -215,5 +217,5 @@ def test_text_result(
     )
     assert reply.json()["written"] == {
         "given": "text", "file": False, "truth": None, "way": None,
-        "limit": None, "cut": None,
+        "limit": None, "cut": None, "device": None, "switched": None,
     }

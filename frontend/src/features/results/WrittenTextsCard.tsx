@@ -4,7 +4,7 @@ import { useState, type ReactNode } from 'react'
 import { useApi } from '../../api/client'
 import type { Result, Rows, Turn } from '../../api/types'
 import { Badge, Button, Card, ErrorBox } from '../../components/common'
-import { SPEAKERS, writtenName, writtenOf, writtenTitle } from '../../lib/writtenTexts'
+import { deviceText, SPEAKERS, writtenName, writtenOf, writtenTitle } from '../../lib/writtenTexts'
 
 /** 1 度に並べる件の数 (読み比べやすく, 結論から理由までが遠くなり過ぎない数) */
 const PAGE = 5
@@ -100,12 +100,14 @@ export function WrittenTextsCard({ result }: { result: Result }) {
   const { rows, total, talks, offset } = query.data
   const { given, truth } = written
   const name = writtenName(written)
+  const device = deviceText(written)
   // ファイルを渡した件の, ファイルの場所か名前
   const fileOf = (row: Rows['rows'][number]) =>
     given !== null && written.file ? String(row[given] ?? '') : ''
   const compared = truth !== null && rows.some((row) => row[truth] != null)
   return (
     <Card title={writtenTitle(written)}>
+      {device && <p className="mb-4 text-sm text-ink-2">{device}</p>}
       <ol className="flex flex-col gap-5">
         {rows.map((row, index) => (
           <li key={String(row.index)} className="border-b border-line pb-5 last:border-0 last:pb-0">
