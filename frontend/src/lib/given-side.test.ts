@@ -22,6 +22,14 @@ test('渡す側に名前が無ければ、要らない側だけを言う', () =>
   expect(sideHint(photo)).toMatch(/^組にして学習した「温度」の配列は要らない。学習のとき/)
 })
 
+test('写真と組にした配列だけを使う式では、フォルダで渡すように言う', () => {
+  const grid = { name: '温度', kind: 'array', unneeded: [] }
+  expect(sideLabel(grid)).toBe('推論するデータ (「温度」の配列を並べたフォルダ)')
+  expect(sideHint(grid)).toBe(
+    '「温度」の配列だけを使う。学習のときと同じ置き方のフォルダも渡せる。読めない件は、理由を付けて飛ばす。',
+  )
+})
+
 test('要らない側が 2 つ以上なら、全て言う', () => {
   const voice = {
     name: 'mix',

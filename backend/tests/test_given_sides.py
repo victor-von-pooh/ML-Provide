@@ -23,7 +23,8 @@ COUNT, FRESH = 12, 3
 
 # 組の置き方ごとの, ファイルの場所
 PLACES = {"folder": "{side}/{index:02}{tail}",
-          "name": "{index:02}_{side}{tail}"}
+          "name": "{index:02}_{side}{tail}",
+          "inside": "{index:02}/{side}{tail}"}
 
 # 組で学習したときの, 前と後の側
 BEFORE = {"name": "前", "kind": "image"}
@@ -101,6 +102,7 @@ def make(root: Path, data: Data, sources: list[str]) -> Path:
     records = [*(data.source.get("paired_files") or []),
                *(data.source.get("paired_arrays") or [])]
     angled = ANGLE in sources
+    grids = [item["name"] for item in data.source.get("paired_arrays") or []]
     export_dataset(data, {
         "format_version": 1, "task": "none",
         "steps": [{"op": "cast", "columns": ["角度"], "to": "float"}]
@@ -112,7 +114,8 @@ def make(root: Path, data: Data, sources: list[str]) -> Path:
         } for item in records), *([ANGLES] if angled else [])],
     }, root / "dataset")
     names = [f"i{index}" for index in range(len(sources))]
-    shapes = [(1,) if source == ANGLE else PICTURE for source in sources]
+    shapes = [(1,) if source == ANGLE else PICTURE[1:] if source in grids
+              else PICTURE for source in sources]
     made = {
         "format_version": 4, "name": "絵",
         "formula": " + ".join(f"g_{name}({name})" for name in names),
@@ -184,7 +187,7 @@ def infer(client: TestClient, view: dict[str, Any], source: Path) -> list[str]:
     return names
 
 
-@pytest.mark.parametrize("way", ["folder", "name"])
+@pytest.mark.parametrize("way", [*PLACES])
 @pytest.mark.parametrize("source, side", [
     ("x", {**BEFORE, "unneeded": [AFTER]}),
     ("picture", {**AFTER, "unneeded": [BEFORE]}),
@@ -222,6 +225,7 @@ def test_used_side_is_told_and_works(
     assert view["given_side"] == side and view["given_table"] is None
     places = write_side(fresh, side["name"], way, count=FRESH, seed=5)
     assert infer(client, view, fresh) == places
+    assert len(infer(client, view, fresh / places[0])) == 1
     # 学習のときと同じ置き方のフォルダも渡せる
     assert len(infer(client, view, pairs)) == COUNT
 
@@ -271,7 +275,7 @@ def test_table_beside_the_used_side(
 
 def test_photo_with_arrays(client: TestClient, tmp_path: Path) -> None:
     """
-    写真と .npy の組で学習し, 写真だけを使う式では, 配列が要らないと分かる
+    写真と .npy の組で学習し, 片方だけを使う式では, もう片方が要らないと分かる
 
     Parameters
     ----------
@@ -295,6 +299,14 @@ def test_photo_with_arrays(client: TestClient, tmp_path: Path) -> None:
     }
     places = write_side(tmp_path / "fresh", "写真", count=FRESH, seed=5)
     assert infer(client, view, tmp_path / "fresh") == places
+
+    [grid] = data.source["paired_arrays"]
+    view = given(client, make(tmp_path / "grid", data, [grid["name"]]))
+    assert view["given_side"] == {
+        "name": "温度", "kind": "array", "unneeded": []
+    }
+    places = write_side(tmp_path / "grids", "温度", array=True, count=FRESH)
+    assert infer(client, view, tmp_path / "grids") == places
 
 
 def test_nothing_told_for_others(client: TestClient, tmp_path: Path) -> None:
