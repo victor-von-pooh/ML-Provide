@@ -97,7 +97,9 @@ def fields(count: int, seed: int) -> np.ndarray:
     return values.astype(np.float32)
 
 
-def write_parts(root: Path, last: bool = False) -> dict[str, str]:
+def write_parts(
+    root: Path, last: bool = False, cells: int = 1
+) -> dict[str, str]:
     """
     推論パッケージの元になる, モデルの定義, データセット, 重みを書く関数
 
@@ -110,6 +112,8 @@ def write_parts(root: Path, last: bool = False) -> dict[str, str]:
         書くディレクトリ
     last: bool = False
         チャンネルを最後の軸に置くか (省くと先頭)
+    cells: int = 1
+        格子を粗くして学習するなら, 軸ごとに 1 つにまとめる点の数
 
     Returns
     ----------
@@ -123,7 +127,10 @@ def write_parts(root: Path, last: bool = False) -> dict[str, str]:
     np.savez(root / "fields.npz", x=values, y=values)
     recipe = {
         "target": "target", "task": "regression", "steps": [],
-        "item_steps": [{"op": "standardize_array"}],
+        "item_steps": [
+            *([{"op": "coarsen_array", "cells": cells}] if cells > 1 else []),
+            {"op": "standardize_array"},
+        ],
         "target_steps": [{"op": "align_array"}],
         "split": {"method": "random", "valid": 0.25, "seed": 0},
     }
@@ -132,7 +139,9 @@ def write_parts(root: Path, last: bool = False) -> dict[str, str]:
     # 幅 1 の畳み込みで, 入力をそのまま通してずれだけを足す
     spec = {
         "format_version": 1,
-        "inputs": {"x": {"shape": [2, 2, HEIGHT, WIDTH]}},
+        "inputs": {
+            "x": {"shape": [2, 2, HEIGHT // cells, WIDTH // cells]}
+        },
         "nodes": {
             "shift": {"unit": "nn.Conv2d",
                       "params": {"in_channels": 2, "out_channels": 2,
@@ -984,6 +993,59 @@ def test_items_are_shown_in_original_units(
         assert rows["rows"][0][f"rmse:y{channel}"] == pytest.approx(
             view["errors"]["rmse"], rel=1e-4
         )
+
+
+def test_fine_truth_is_shown_on_the_coarse_grid(
+    tmp_path: Path, client: TestClient
+) -> None:
+    """
+    格子を粗くして学習した推論パッケージでは, 元の細かい格子の正解も同じ割合で粗く
+    して予測の横に並べ, 後から書き換えた正解は並べないことを確かめる関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        pytest が用意する一時ディレクトリ
+    client: TestClient
+        クライアント
+
+    Returns
+    ----------
+    None
+    """
+    bundle = create(client, write_parts(tmp_path / "parts", cells=2), "train")
+    values, truth = fields(3, 1), fields(3, 2)
+    file = tmp_path / "test.npz"
+    np.savez(file, x=values, y=truth)
+    result = infer(client, bundle, file)
+    given = arrays(client, result, 1, side="input")
+    assert given["panels"]["input"]["shape"] == [2, HEIGHT, WIDTH]
+
+    # 縦と横の 2 点ずつの平均. 横の余る 1 点は使わない
+    coarse = truth[1, 0, :, :4].reshape(3, 2, 2, 2).mean(axis=(1, 3))
+    own = predicted(client, result, 1)[0]
+    view = arrays(client, result, 1)
+    assert view["note"] is None
+    for name, expected in (
+        ("target", coarse), ("prediction", own), ("diff", own - coarse)
+    ):
+        assert view["panels"][name]["shape"] == [2, 3, 2]
+        assert np.array(view["panels"][name]["values"]) == pytest.approx(
+            expected, abs=1e-3
+        )
+    assert view["errors"]["rmse"] == pytest.approx(
+        np.sqrt(((own - coarse) ** 2).mean()), rel=1e-3
+    )
+
+    # 粗くすると同じ値になる書き換えにも, 元の格子の値の範囲で気付く
+    changed = truth.copy()
+    changed[1, 0, 0, 0] += 100
+    changed[1, 0, 0, 1] -= 100
+    np.savez(file, x=values, y=changed)
+    os.utime(file, (1, 1))
+    view = arrays(client, result, 1)
+    assert set(view["panels"]) == {"prediction"}
+    assert view["note"] == array_items.CHANGED.format(what="正解")
 
 
 def test_unscaled_items_have_no_errors(

@@ -21,6 +21,7 @@ from ml_eda.materials import material_root, read_material
 from ml_eda.media import METADATA_TABLE
 from ml_eda.paired import is_written
 from ml_inference.arrays import array_errors, output_first
+from ml_inference.truth import on_learned_grid
 
 from ml_provide.array_view import PARTS, array_view
 from ml_provide.briefs import uncompared_reason
@@ -701,7 +702,8 @@ def item_truth(
     Returns
     ----------
     found: tuple[Optional[np.ndarray], Optional[str]]
-        (チャンネル, 空間...) の元の単位の正解と, 出せなければその理由
+        (チャンネル, 空間...) の元の単位の正解 (格子を粗くして学習した推論パッ
+        ケージでは, 同じ割合で粗くした正解) と, 出せなければその理由
         (推論のときに正解が見つからなかった結果は ML-Inference の理由の文).
         出せても, 推論したときと同じかを確かめられなければその断り
     """
@@ -729,7 +731,10 @@ def item_truth(
         return None, (
             f"正解の配列 {given} を読めません。{happened(error)}{RESTORE}"
         )
-    if item.shape != prediction.shape:
+    # 粗い格子で答える推論パッケージでは, 推論のときの誤差も, 同じ割合で粗くした
+    # 正解と比べた値
+    shown = item if bundle is None else on_learned_grid(bundle, item)
+    if shown.shape != prediction.shape:
         return None, uncompared or (
             f"正解の配列 {given} の形が予測と違うので、並べられません "
             f"(推論した後にデータが変わった可能性があります)。{RESTORE}"
@@ -743,9 +748,10 @@ def item_truth(
             f"{OTHER_KIND.format(given=given, ours=ours, theirs=theirs)}"
             f"{RESTORE}"
         )
-    # 推論のときの値の範囲と誤差に合わなければ, 別の正解を並べることになる
+    # 推論のときの値の範囲と誤差に合わなければ, 別の正解を並べることになる. 値の範
+    # 囲の記録は, ファイルに入っている元の格子の値
     recorded = recorded_value(frame, "rmse", row)
-    now = float(np.sqrt(np.mean(np.abs(wide(prediction) - item) ** 2)))
+    now = float(np.sqrt(np.mean(np.abs(wide(prediction) - shown) ** 2)))
     if not same_range(frame, row, item, "target_") or (
         recorded is not None and not math.isclose(
             now, recorded, rel_tol=SAME_ERROR, abs_tol=1e-12
@@ -757,7 +763,7 @@ def item_truth(
         meta, source, given
     ) else None
 
-    return item, note
+    return shown, note
 
 
 def recorded_value(frame: Any, column: str, row: int) -> Optional[float]:
