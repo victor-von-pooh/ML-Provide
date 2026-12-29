@@ -1,6 +1,7 @@
 import type { ArrayGap } from '../api/types'
 import { axisNames, formatArrayValue } from '../components/array-view-utils'
 
+import { RECORDED } from './formulaValues'
 import { evaluationColumnName } from './labels'
 
 /** 数値の配列の出力の形 (ML-Inference の出力の形 array. 正解が数値の配列のデータセットだけで使える) */
@@ -106,15 +107,19 @@ export function arrayHeadings(
 
 /**
  * 数値の配列の結果の表の列の並び. 件の名前と誤差を, 値の範囲より先に置く (どの件が外れたかを,
- * 横に送らずに見られるように). 並べ替えに使った列 (sort) は, 何の順かが分かるように誤差の先頭に置く
+ * 横に送らずに見られるように). 並べ替えに使った列 (sort) は, 何の順かが分かるように誤差の先頭に置く.
+ * ロボットの何歩分かの操作の列 (steps) は求めた値そのものなので, 件を見分ける回と行のすぐ後に置く
  */
-export function arrayRowColumns(columns: string[], sort = ''): string[] {
+export function arrayRowColumns(columns: string[], sort = '', steps: string[] = []): string[] {
   const found = errorColumns(columns)
   const errors = found.includes(sort) ? [sort, ...found.filter((column) => column !== sort)] : found
-  const names = ['path', 'target'].filter((name) => columns.includes(name))
+  const made = steps.filter((name) => columns.includes(name))
+  const names = ['path', 'target', ...(made.length > 0 ? RECORDED : [])].filter((name) =>
+    columns.includes(name),
+  )
   const last = columns.filter((column) => column === 'learned')
-  const rest = columns.filter((column) => ![...errors, ...names, ...last].includes(column))
-  return [...names, ...errors, ...rest, ...last]
+  const rest = columns.filter((column) => ![...errors, ...names, ...made, ...last].includes(column))
+  return [...names, ...errors, ...made, ...rest, ...last]
 }
 
 /** 外れの大きい件を選ぶ列 (見ているチャンネルの RMSE. チャンネルごとの列が無ければ全体の RMSE) */

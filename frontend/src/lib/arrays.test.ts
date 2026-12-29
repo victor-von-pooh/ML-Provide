@@ -96,6 +96,26 @@ test('件の一覧は誤差を値の範囲より先に並べる', () => {
   ])
 })
 
+test('件の一覧は、何歩分かの操作を、回と行のすぐ後に並べる', () => {
+  const columns = ['episode', 'frame', 'camera', 'learned', '1 歩先の 肩', '2 歩先の 肩']
+  expect(arrayRowColumns(columns, '', ['1 歩先の 肩', '2 歩先の 肩', '3 歩先の 肩'])).toEqual([
+    'episode',
+    'frame',
+    '1 歩先の 肩',
+    '2 歩先の 肩',
+    'camera',
+    'learned',
+  ])
+  expect(arrayRowColumns(columns)).toEqual([
+    'episode',
+    'frame',
+    'camera',
+    '1 歩先の 肩',
+    '2 歩先の 肩',
+    'learned',
+  ])
+})
+
 test('チャンネルごとの誤差の列が無ければ, 全体の列を使う', () => {
   expect(worstColumn(COLUMNS, 'y0')).toBe('rmse:y0')
   expect(worstColumn(COLUMNS, 'y1')).toBe('rmse')

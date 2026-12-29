@@ -22,7 +22,7 @@ import pandas as pd
 import yaml
 from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi import Path as FastPath
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import FileResponse, Response, StreamingResponse
 from ml_quest.verdict import LEVEL_BADGES
 from pydantic import BaseModel, Field, StrictInt
 from starlette.background import BackgroundTask
@@ -166,6 +166,13 @@ from ml_provide.splits import (
     split_key,
     split_source,
     split_state,
+)
+from ml_provide.step_values import (
+    array_files,
+    csv_parts,
+    step_info,
+    step_view,
+    with_steps,
 )
 from ml_provide.store import Store
 from ml_provide.trained_rows import DOUBT_SPLIT, mark_trained_rows
@@ -2408,6 +2415,8 @@ def save_result(
             else bundle_licenses([bundle])
         ),
         table_columns=table_columns(bundle),
+        # (何歩分かの操作を, 数の列に並べるときの歩数と名前. 他は None)
+        step_values=step_info(bundle),
         ranking=ranking,
         ids=ids,
         grouping=grouping_meta(bundle, result["frame"]),
@@ -4261,6 +4270,7 @@ def result_view(
         "horizon": meta.get("horizon"),
         "artifacts": meta.get("artifacts"),
         "table_columns": meta.get("table_columns"),
+        "step_values": step_view(meta.get("step_values")),
         "ranking": meta.get("ranking"),
         "ids": meta.get("ids"),
         "grouping": meta.get("grouping"),
@@ -5142,7 +5152,7 @@ def get_rows(
     far: Optional[bool] = None,
     row: Optional[int] = Query(None, ge=0),
     action: Optional[bool] = None, sort: Optional[str] = None,
-    descending: bool = True
+    descending: bool = True, steps: bool = False
 ) -> dict[str, Any]:
     """
     予測の表の一部を返す関数
@@ -5176,6 +5186,8 @@ def get_rows(
         使った値の列 (score_column), action を渡さなければ行の位置の順
     descending: bool = True
         大きい順に並べるか (欠けた値は最後)
+    steps: bool = False
+        何歩分かの操作の結果で, 1 歩ずつの操作の列も返すか
 
     Returns
     ----------
@@ -5191,7 +5203,8 @@ def get_rows(
     HTTPException
         群分けでない結果に群の番号を渡した場合, 遠い行の上限を持たない
         結果に遠さを渡した場合, 意思決定の無い結果に行動を渡した場合, 表に
-        無い列か並べられない列で並べ替える場合は 400
+        無い列か並べられない列で並べ替える場合と, 何歩分かの操作の配列を読
+        めない場合は 400
     """
     # 絞ってから切り出す
     # 行の位置の列 (同じ名前の元の列は名前を変えて残す)
@@ -5238,6 +5251,11 @@ def get_rows(
     if key is not None:
         frame = sorted_rows(frame, key, descending)
     part = frame.iloc[offset:offset + limit]
+    if steps and meta.get("step_values"):
+        try:
+            part = with_steps(place, part, meta["step_values"])
+        except ValueError as error:
+            raise user_error(error) from error
     records = json.loads(part.to_json(orient="records", force_ascii=False))
     titles = (
         [title_text(value) for value in part[titled]]
@@ -5246,7 +5264,7 @@ def get_rows(
     rows = {
         "total": int(len(frame)),
         "offset": offset,
-        "columns": list(frame.columns),
+        "columns": list(part.columns),
         "rows": records,
         "sort": key,
         "descending": descending if key is not None else None,
@@ -6369,12 +6387,29 @@ def download(request: Request, result_id: str) -> Response:
     Returns
     ----------
     response: Response
-        predictions.csv (結果の id の名前で保存させる)
+        predictions.csv (結果の id の名前で保存させる. 何歩分かの操作の結果
+        では, 1 歩ずつの操作の列も足す)
+
+    Raises
+    ----------
+    HTTPException
+        何歩分かの操作の配列を読めない場合は 400
     """
     place, meta = find_result_meta(request, result_id)
     meta = with_value_unit(meta, get_store(request))
     path, name = place / "predictions.csv", f"predictions-{result_id}.csv"
     header = pd.read_csv(path, encoding="utf-8-sig", nrows=0)
+    if meta.get("step_values"):
+        # 列が千を超えることがあるので, 数百件ずつ送る. 無いファイルがあれば,
+        # 送り始める前に伝える
+        try:
+            array_files(place, read_frame(place, meta))
+        except ValueError as error:
+            raise user_error(error) from error
+        return StreamingResponse(
+            csv_parts(place, meta), media_type="text/csv",
+            headers={"Content-Disposition": f'attachment; filename="{name}"'}
+        )
     if len(without_errors(header, meta).columns) == len(header.columns):
         return FileResponse(path, media_type="text/csv", filename=name)
 

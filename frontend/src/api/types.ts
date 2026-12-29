@@ -1709,6 +1709,11 @@ export interface Result {
   } | null
   /** 表の出力の結果の列 (列の符号化の順. 他の結果は無いか null) */
   table_columns?: TableColumn[] | null
+  /**
+   * ロボットの何歩分かの操作の結果の, 歩数, 1 歩の操作の名前, 1 歩ずつの操作の列の名前 (行を steps
+   * 付きで受け取ると付く列. 他の結果と, 前に保存した結果は無いか null)
+   */
+  step_values?: { steps: number; names: string[]; columns: string[] } | null
   /** ランキングの結果の件数, 使った表, Recall@K と NDCG */
   ranking?: RankingInfo | null
   /** 群分けの結果の群を作る列と学習のときの群の要約 */

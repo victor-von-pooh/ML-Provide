@@ -9,9 +9,34 @@ const SPREAD = 6
 /** 1 つの欄にまとめるときに見せる, 先頭の値の数 */
 const HEAD = 4
 
+/** 何歩分かの操作の列を, 行の表に出す数の上限 (多いと横に長くて読めないので, CSV だけにする) */
+const MAX_STEP_COLUMNS = 20
+
+/** 何歩分かの操作の列を, 行の表にも出すか */
+export function stepsInTable(result: Result): boolean {
+  const count = result.step_values?.columns.length ?? 0
+  return count > 0 && count <= MAX_STEP_COLUMNS
+}
+
+/** 何歩分かの操作の列を行の表に出さないことと, CSV の中の列の並びの断り */
+export function stepsNote({ steps, names, columns }: NonNullable<Result['step_values']>): string {
+  return (
+    `1 件に ${steps.toLocaleString()} 歩分、${columns.length.toLocaleString()} 個の操作があるので、` +
+    `操作の列は表に出さず、CSV に入れる。CSV の列は、1 歩先の ${names.length} 個、2 歩先の ` +
+    `${names.length} 個の順で、最後は「${columns[columns.length - 1] ?? ''}」。`
+  )
+}
+
 /** 書いた式で求めた値の列 (値が表の列に無い結果は空) */
 export function valueColumns(result: Result, columns: string[]): string[] {
-  const { formula } = result
+  const { formula, step_values: steps } = result
+  if (steps) {
+    // 何歩分かの操作は, 1 つずつの列に分けられる歩までを出す (1 歩の操作が多ければ, 1 歩先の先頭の操作)
+    const count = steps.names.length
+    const head = count > SPREAD ? SPREAD : count * Math.floor(SPREAD / count)
+    const known = new Set(columns)
+    return steps.columns.slice(0, head).filter((column) => known.has(column))
+  }
   if (!formula) return []
   const table = result.table_columns
   const inputs = new Set(result.input_columns ?? [])
@@ -27,7 +52,7 @@ export function valueColumns(result: Result, columns: string[]): string[] {
 }
 
 /** ロボットの記録で件を見分ける列 (何回目の記録の何行目か. 画像の場所の列 path は無い) */
-const RECORDED = ['episode', 'frame']
+export const RECORDED = ['episode', 'frame']
 
 /**
  * 件を見分ける列 (渡した座標か, 配列の中の番号やファイルの名前, ロボットの記録の回と行. 無ければ行の

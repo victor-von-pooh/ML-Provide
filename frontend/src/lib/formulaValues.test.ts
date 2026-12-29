@@ -1,5 +1,13 @@
 import type { Result } from '../api/types'
-import { nameColumns, rowNote, valueCells, valueColumns, valueHeadings } from './formulaValues'
+import {
+  nameColumns,
+  rowNote,
+  stepsInTable,
+  stepsNote,
+  valueCells,
+  valueColumns,
+  valueHeadings,
+} from './formulaValues'
 
 /** 書いた式で求めた値の結果 */
 function result(more: object = {}): Result {
@@ -58,4 +66,50 @@ test('範囲の外の件と、推論しなかった件を、行の断りで言�
   expect(rowNote({ status: 'skipped', reason: '空の値があります。', outside: '' })).toBe(
     '推論しなかった。空の値があります。',
   )
+})
+
+test('何歩分かの操作は、1 つずつの列に分けられる歩までを出し、1 歩が多ければ先頭の操作を出す', () => {
+  const made = (steps: number, names: string[]) => {
+    const columns = Array.from({ length: steps }, (_, at) =>
+      names.map((name) => `${at + 1} 歩先の ${name}`),
+    ).flat()
+    return result({ step_values: { steps, names, columns } })
+  }
+  const arm = made(5, ['肩', '肘'])
+  const all = ['index', 'status', ...arm.step_values!.columns]
+  expect(valueColumns(arm, all)).toEqual([
+    '1 歩先の 肩',
+    '1 歩先の 肘',
+    '2 歩先の 肩',
+    '2 歩先の 肘',
+    '3 歩先の 肩',
+    '3 歩先の 肘',
+  ])
+  expect(stepsInTable(arm)).toBe(true)
+
+  // 4 つの操作は, 2 歩目の途中で切らない
+  const four = made(100, ['x', 'y', 'z', '手'])
+  expect(valueColumns(four, four.step_values!.columns)).toEqual([
+    '1 歩先の x',
+    '1 歩先の y',
+    '1 歩先の z',
+    '1 歩先の 手',
+  ])
+  expect(stepsInTable(four)).toBe(false)
+
+  const both = made(
+    100,
+    Array.from({ length: 14 }, (_, at) => `関節 ${at}`),
+  )
+  // 1 歩の操作が多ければ, 1 歩先の先頭の操作だけを名前付きで出す
+  const columns = valueColumns(both, both.step_values!.columns)
+  expect(valueHeadings('次の操作', columns)).toEqual(
+    [0, 1, 2, 3, 4, 5].map((at) => `1 歩先の 関節 ${at}`),
+  )
+  expect(stepsInTable(both)).toBe(false)
+  expect(stepsNote(both.step_values!)).toBe(
+    '1 件に 100 歩分、1,400 個の操作があるので、操作の列は表に出さず、CSV に入れる。' +
+      'CSV の列は、1 歩先の 14 個、2 歩先の 14 個の順で、最後は「100 歩先の 関節 13」。',
+  )
+  expect(stepsInTable(result())).toBe(false)
 })
