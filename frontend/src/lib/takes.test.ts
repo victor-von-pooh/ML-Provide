@@ -46,6 +46,23 @@ test('1 件の中身と学習で見た範囲を言う', () => {
   )
 })
 
+test('種類を渡す値は、名前を番号の順に言う', () => {
+  const kind = (kinds: string[]) => take({ name: '材質', shape: [1], complex: false, kinds })
+  const metals = kind(['木', '鉄', '銅'])
+  expect(takeText(metals)).toBe('木、鉄、銅 のどれかの名前か、その順の番号 0〜2')
+  expect(takesHint([metals])).toContain(
+    '渡すのは 材質 (木、鉄、銅 のどれかの名前か、その順の番号 0〜2)。',
+  )
+  expect(takesHint([metals])).toContain(
+    '空か数でない値のある件と、学習に無い種類の件は、理由を付けて飛ばす。',
+  )
+  // 種類を渡さない値には, 種類の話をしない
+  expect(takesHint([TEMPERATURE])).toContain('空か数でない値のある件は、理由を付けて飛ばす。')
+  // 名前が数の種類は, 表に書いた数を名前とだけみなす
+  expect(takeText(kind(['10', '20']))).toBe('10、20 のどれかの名前。配列では、その順の番号 0〜1')
+  expect(takeText(kind(['木']))).toBe('木 のどれかの名前か、その順の番号 0')
+})
+
 test('渡せるファイルの種類を、値の数と列の多さに合わせて言う', () => {
   expect(takesLabel([take()], true)).toBe(
     '測ったデータ (配列のファイル .npy か .npz、または 1 行に 1 件を書いた表)',
