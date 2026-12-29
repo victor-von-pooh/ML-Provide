@@ -127,8 +127,8 @@ import { graphHint, graphLabel, graphTables } from '../../lib/graph-tables'
 import { filesHint, filesLabel, fileText, takenFiles } from '../../lib/takeFiles'
 import { problemIds } from '../../lib/problems'
 import { SEGMENTS_FORM, SEGMENTS_UNSUPPORTED } from '../../lib/segments'
-import { ARRAY_FORM, ARRAY_SOURCE_HINT, ARRAY_UNSUPPORTED } from '../../lib/arrays'
-import { AUDIO_FORM, AUDIO_UNSUPPORTED } from '../../lib/audio'
+import { ARRAY_FORM, arraySourceHint, arrayUnsupported } from '../../lib/arrays'
+import { AUDIO_FORM, audioUnsupported } from '../../lib/audio'
 import { sideKind } from '../../lib/sideBySide'
 import { AnomalyEvaluationsTable } from '../results/AnomalyCards'
 import { UpliftEvaluationsView } from '../results/UpliftCards'
@@ -1665,7 +1665,7 @@ function PredictCard({
                                     : givenText !== null
                                       ? givenText
                                       : outputForm === ARRAY_FORM
-                                        ? ARRAY_SOURCE_HINT
+                                        ? arraySourceHint(!!description.formula)
                                         : description.items
                                           ? '学習のときと同じ 1 件の扱いをかける (撮影は同じ正規化も)。読めない件は理由を付けて飛ばす。'
                                           : reads
@@ -1819,8 +1819,12 @@ function PredictCard({
           {outputForm === SEGMENTS_FORM && (
             <p className="text-xs text-ink-2">{SEGMENTS_UNSUPPORTED}</p>
           )}
-          {outputForm === AUDIO_FORM && <p className="text-xs text-ink-2">{AUDIO_UNSUPPORTED}</p>}
-          {outputForm === ARRAY_FORM && <p className="text-xs text-ink-2">{ARRAY_UNSUPPORTED}</p>}
+          {outputForm === AUDIO_FORM && (
+            <p className="text-xs text-ink-2">{audioUnsupported(!!description.formula)}</p>
+          )}
+          {outputForm === ARRAY_FORM && (
+            <p className="text-xs text-ink-2">{arrayUnsupported(!!description.formula)}</p>
+          )}
           {!column &&
             !group &&
             !anomaly &&

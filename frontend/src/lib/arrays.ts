@@ -18,17 +18,30 @@ export function isUnscaled(unit: string | null | undefined): boolean {
   return unit === 'standardized' || unit === 'rescaled'
 }
 
-/** 数値の配列の推論パッケージの出力の説明 (推論パッケージの画面の出力の形の欄) */
-export const ARRAY_OUTPUT_NOTE =
-  '列の出力でないので、結論は件数と予測の値の範囲です (結論の決め方と意思決定は使えません)。1 件ごとの入力、正解、予測、差は結果の画面で見られます'
+/**
+ * 数値の配列の推論パッケージの出力の説明 (推論パッケージの画面の出力の形の欄). 書いた式で値を求める推論
+ * パッケージ (formula) は, 渡したデータの正解と比べない
+ */
+export function arrayOutputNote(formula: boolean): string {
+  const seen = formula ? '入力と予測' : '入力、正解、予測、差'
+  return `列の出力でないので、結論は件数と予測の値の範囲です (結論の決め方と意思決定は使えません)。1 件ごとの${seen}は結果の画面で見られます`
+}
 
 /** 数値の配列の推論パッケージの結論 (推論パッケージの画面の推論の欄) */
-export const ARRAY_UNSUPPORTED =
-  'この推論パッケージは数値の配列を出すので、結論は推論した件数と予測の値の範囲。結論の決め方と意思決定は使えない。渡したデータに正解の配列もあれば、RMSE を参考の数として出す。'
+export function arrayUnsupported(formula: boolean): string {
+  const truth = formula
+    ? '正解の配列を渡しても、この推論パッケージでは比べない。'
+    : '渡したデータに正解の配列もあれば、RMSE を参考の数として出す。'
+  return `この推論パッケージは数値の配列を出すので、結論は推論した件数と予測の値の範囲。結論の決め方と意思決定は使えない。${truth}`
+}
 
 /** 数値の配列の, 推論するデータの欄の説明 */
-export const ARRAY_SOURCE_HINT =
-  '学習のときと同じ形の配列を、1 件ずつ並べる。正解の配列は有っても無くてもかまわない (あれば RMSE を参考の数として出し、件ごとに予測と並べて見られる)。読めない件は理由を付けて飛ばす。'
+export function arraySourceHint(formula: boolean): string {
+  const truth = formula
+    ? '正解の配列は無くてよい (渡しても、この推論パッケージでは予測と比べない)。'
+    : '正解の配列は有っても無くてもかまわない (あれば RMSE を参考の数として出し、件ごとに予測と並べて見られる)。'
+  return `学習のときと同じ形の配列を、1 件ずつ並べる。${truth}読めない件は理由を付けて飛ばす。`
+}
 
 /** 予測の表に誤差の列が無い理由 (元の単位の値でない予測だけ. 表の上に出す) */
 export const UNSCALED_ROWS_NOTE =
