@@ -1652,6 +1652,11 @@ export interface Result {
   check?: ResultCheck | null
   /** 確認を数えた結果か (数える前に作った結果は偽. 数えて比べられなかった結果は真で check が null) */
   check_counted?: boolean
+  /**
+   * 表の列から予測した結果に, 学習した値の範囲の外の行があることを伝える文 (要約の補足の先頭にも
+   * 入っている. 外の行が無い結果, 式で求めた結果は null. 無い前の API は無い)
+   */
+  outside_note?: string | null
   /** 先の日の答え合わせのずらし方 (答え合わせができない結果は null か無い) */
   ahead?: AheadRule | null
   /** 先の日の答え合わせの数 (答え合わせができない結果は null か無い) */

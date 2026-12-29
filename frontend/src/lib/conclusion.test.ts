@@ -51,6 +51,10 @@ describe('結論の 1 文と前提', () => {
     expect(conclusionNote(quantity, null, false, null, 1)).toBe(
       '足す量は合わせて 1,235。このうち 1 件は、先の日の答えのために足した行。',
     )
+    // 学習した値の範囲の外の行があることは、前に添える
+    expect(conclusionNote(quantity, null, false, null, 1, '範囲の外の行があります。')).toBe(
+      '範囲の外の行があります。足す量は合わせて 1,235。このうち 1 件は、先の日の答えのために足した行。',
+    )
     // 試している間に補足が無くても、足した行の文は出す
     expect(conclusionNote(triage, null, true, null, 2)).toBe(
       'このうち 2 件は、先の日の答えのために足した行。',

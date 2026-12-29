@@ -11,7 +11,13 @@ from ml_provide.briefs import (
     latest_brief,
     plain_total,
 )
-from ml_provide.latest import latest_from, row_answer, value_of
+from ml_provide.latest import (
+    latest_from,
+    outside_told,
+    result_brief,
+    row_answer,
+    value_of,
+)
 
 # 3 日先の気温, 湿度, 気圧をまとめて当てた予測の表 (最後の 12/10 は先の
 # 日の答えのために足した行)
@@ -370,3 +376,41 @@ def test_total_heads_match_frontend() -> None:
     assert found is not None
     heads = re.findall(r"'([^']*)'", found.group(1))
     assert heads == [TOTAL_HEAD, ANSWERED_HEAD]
+
+
+def test_outside_rows_are_told_first(tmp_path: Path) -> None:
+    """
+    表の列から予測した結果に学習した値の範囲の外の行があれば, どの形の結論で
+    も, 補足の先頭でそのことを言うことを確かめる関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    outside = "計算した行のうち 1 行に、学習した値の範囲の外の列があります。"
+    MULTI.to_csv(tmp_path / "predictions.csv", index=False)
+    plain = {**META, "conclusion_scope": None}
+    acted = {**plain, "decision": {
+        "decision": {"type": "quantity"},
+        "summary": {"rows": 3, "acting": 2, "amount": 12.0},
+    }}
+    for meta in (plain, META, acted):
+        before = result_brief(tmp_path, meta, brief_of(meta))
+        told = {**meta, "outside_sentences": [outside]}
+        found = result_brief(tmp_path, told, brief_of(told))
+        assert before is not None and found is not None
+        note = before["headline_note"] or ""
+        assert outside not in note
+        assert found == {**before, "headline_note": f"{outside}{note}"}
+
+    # 外の行が無いか, 式で求めた結果 (要約にもう入っている) では足さない
+    assert outside_told({**plain, "outside_sentences": []}) == ""
+    assert outside_told(plain) == ""
+    assert outside_told({
+        "formula": {"name": "向き"}, "outside_sentences": [outside]
+    }) == ""

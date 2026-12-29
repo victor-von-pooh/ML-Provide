@@ -574,6 +574,8 @@ function followed(text: string, word: string): string {
  * @param terms - 問題の設定の言葉 (振り分けの損の内訳の数え方と, 損得の値の単位に使う)
  * @param added - 推論のときに足した先の行の数 (意思決定の補足の後ろに添える. 要約の補足は
  *   バックエンドが添えている)
+ * @param outside - 学習した値の範囲の外の行があることの文 (意思決定の補足の前に添える. 要約の
+ *   補足はバックエンドが添えている)
  * @returns 補足の文
  */
 export function conclusionNote(
@@ -582,6 +584,7 @@ export function conclusionNote(
   tried = false,
   terms?: ConclusionTerms | null,
   added = 0,
+  outside = '',
 ): string | null {
   if (!decided || !countsOf(decided)) {
     // 要約の補足 (無い前の API では決めたことの括弧の中身)
@@ -590,8 +593,7 @@ export function conclusionNote(
     return aside ? `${aside}。` : null
   }
   const note = decisionNote(decided, tried, terms)
-  const extra = addedNote(added)
-  return note || extra ? `${note ?? ''}${extra}` : null
+  return `${outside}${note ?? ''}${addedNote(added)}` || null
 }
 
 /**

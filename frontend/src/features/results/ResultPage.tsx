@@ -1622,11 +1622,20 @@ export function ResultPage() {
   )
   // 推論のときに先の行を足したら, 件数が渡したファイルより多い理由を添える
   const added = data.ahead?.added ?? 0
+  // 学習した値の範囲の外の行があれば, 答えを信じてよいかに関わるので, 補足の先頭で伝える
+  const outside = data.outside_note ?? ''
   const note = latest
-    ? latest.note
+    ? `${outside}${latest.note}`
     : multi
-      ? `${addedNote(added)}列ごとの予測は「詳しく見る」の表にある。`
-      : conclusionNote(tried ?? data.decision, brief, tried !== null, data.problem_terms, added)
+      ? `${outside}${addedNote(added)}列ごとの予測は「詳しく見る」の表にある。`
+      : conclusionNote(
+          tried ?? data.decision,
+          brief,
+          tried !== null,
+          data.problem_terms,
+          added,
+          outside,
+        )
   // 正解の列と比べた行動の数 (試している間は試した決め方で数え直した数. 最新の答えの結論は,
   // 結論の頭が全体の数でないので出さない)
   const actions = tried ? (trialOf?.actions ?? null) : (data.check?.actions ?? null)
