@@ -10,7 +10,7 @@ import tempfile
 import threading
 import time
 import uuid
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from itertools import islice
 from pathlib import Path
 from typing import Any, Literal, Optional, Union
@@ -2277,10 +2277,13 @@ def save_result(
     ranked: dict[str, Any], ranking: Optional[dict[str, Any]], ids: Any,
     warned: list[Any], extra: Optional[dict[str, Any]] = None,
     unread: Optional[Unread] = None, split: Optional[dict[str, Any]] = None,
-    how: Optional[dict[str, Any]] = None
+    how: Optional[dict[str, Any]] = None,
+    finish: Optional[Callable[[Path], None]] = None
 ) -> dict[str, Any]:
     """
     推論の結果に推論パッケージの値を添え, 結論を出し直して保存する関数
+
+    全て書き終えるまで, 一覧に出ない場所 (writing) に書く
 
     Parameters
     ----------
@@ -2317,6 +2320,8 @@ def save_result(
         学習のときのままか (split_columns)
     how: Optional[dict[str, Any]] = None
         言語モデルの動かし方 (written_meta の how)
+    finish: Optional[Callable[[Path], None]] = None
+        結果を一覧に出す前に, 書いた場所にファイルや値を足す関数
 
     Returns
     ----------
@@ -2326,7 +2331,7 @@ def save_result(
     Raises
     ----------
     HTTPException
-        書き出しか結論の出し直しに失敗した場合は 400
+        書き出しか結論の出し直しか finish に失敗した場合は 400
     """
     # 何期先の答えは, 何期先の行の正解と比べる (答え合わせ. 段をつないだ
     # 結果は, 何期先を当てる段のずらし方を extra で受け取る)
@@ -2472,7 +2477,6 @@ def save_result(
     result["frame"] = without_errors(result["frame"], result)
     # 書いた表を読み直して結論を出し直す (出し直しと同じ型の値でまとめ,
     # 日時のような列のまとめの名前が, 後の出し直しで変わらないように)
-    # (書き出しの途中で失敗した結果は, 壊れたまま残さずに削除)
     result_id, place = get_store(request).new_result_dir()
     # 推論パッケージの目的の列も残す (画面が既定の名前かを見分けるため)
     if isinstance(result.get("bundle"), dict) and target != "None":
@@ -2488,21 +2492,22 @@ def save_result(
     # (出し直しは書いた result.yaml を読んで渡す. 予測の表を読む列の型
     # column_types は write_result が書くときに決めるため)
     # (書いている間は, 判定のコピーの書き直しから外す)
-    with writing(place):
-        try:
-            ml_inference.write_result(result, place)
+    try:
+        with writing(place) as hidden:
+            ml_inference.write_result(result, hidden)
             kept = meta.get("output_form") in KEPT_CONCLUSIONS or (
                 meta.get("kind") in KEPT_KINDS
             )
             if not kept:
                 with RESULT_LOCK:
                     conclude_into(
-                        place, read_meta(place), meta.get("rules") or {},
+                        hidden, read_meta(hidden), meta.get("rules") or {},
                         get_store(request),
                     )
-        except Exception as error:
-            shutil.rmtree(place, ignore_errors=True)
-            raise user_error(error) from error
+            if finish is not None:
+                finish(hidden)
+    except Exception as error:
+        raise user_error(error) from error
     view = result_view(result_id, place, store=get_store(request))
 
     return view
@@ -3461,27 +3466,34 @@ def same_verdict(stored: Any, found: Optional[dict[str, Any]]) -> bool:
 
 
 @contextlib.contextmanager
-def writing(place: Path) -> Iterator[None]:
+def writing(place: Path) -> Iterator[Path]:
     """
-    推論が結果を書いている間, コピーの書き直しから外す印を付ける関数
+    新しい結果を一覧に出ない場所に書かせ, 書き終えたら一覧に出す関数
 
-    印を付けるときは結果の書き換えの鍵を取るので, 書き直しの途中なら
-    終わるまで待つ
+    書いている間に一覧を開いた人に, 中身の足りない結果を見せないため. 途中で
+    失敗すれば, 書いた分を消す. 書いている間は, 結果を書いている印
+    (WRITING) を付ける. 印を付けるときは結果の書き換えの鍵を取るので, 書き直
+    しの途中なら終わるまで待つ
 
     Parameters
     ----------
     place: Path
-        書いている結果のディレクトリ
+        結果のディレクトリ (まだ無い)
 
     Returns
     ----------
-    iterator: Iterator[None]
-        書いている間
+    iterator: Iterator[Path]
+        書いている間. 値は, 書く場所 (名前の頭に点を付けた隣のディレクトリ)
     """
+    hidden = place.with_name(f".{place.name}")
     with RESULT_LOCK:
         WRITING.add(place)
     try:
-        yield
+        yield hidden
+        hidden.rename(place)
+    except BaseException:
+        shutil.rmtree(hidden, ignore_errors=True)
+        raise
     finally:
         WRITING.discard(place)
 

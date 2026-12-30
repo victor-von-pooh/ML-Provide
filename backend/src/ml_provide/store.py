@@ -371,12 +371,13 @@ class Store:
         ids: list[str]
             結果の id
         """
-        # result.yaml のある結果だけ
+        # result.yaml のある結果だけ (名前の頭に点のあるものは, 書いている途中)
         if not self.results_dir.is_dir():
             return []
         ids = sorted(
             (p.name for p in self.results_dir.iterdir()
-             if (p / "result.yaml").is_file()),
+             if not p.name.startswith(".")
+             and (p / "result.yaml").is_file()),
             reverse=True
         )
 
