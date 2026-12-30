@@ -667,7 +667,10 @@
     "graph_column": "グラフの番号の列",
     "split_frames": "先頭の軸を時刻として分ける",
     "goal": "目標の写真にするカメラ",
-    "extra_arrays": "残りの配列も読む"
+    "extra_arrays": "残りの配列も読む",
+    "item_length": "そろえる長さ",
+    "length_fill": "足りない所の埋め方",
+    "length_cut": "長い件の残す所"
   },
   "params": {
     "columns": "列",
