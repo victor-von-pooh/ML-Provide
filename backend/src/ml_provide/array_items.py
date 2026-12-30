@@ -26,6 +26,7 @@ from ml_inference.truth import on_learned_grid
 from ml_provide.array_view import PARTS, array_view
 from ml_provide.briefs import uncompared_reason
 from ml_provide.given_sides import used_partner
+from ml_provide.item_lengths import answered_part, own_part, part_note
 from ml_provide.sentences import inner
 from ml_provide.sounds import channel_names, read_waves
 from ml_provide.value_units import UNSCALED_WHY
@@ -614,7 +615,7 @@ def item_input(
     # 表の欄に数の並びそのものを書いた配列は, ファイルを読まない
     written = partner is not None and kind == "array" and is_written(given)
     # 推論した後に件が足されると, 行の位置の件が別の件になるので, 名前で探す
-    found = np.flatnonzero(data.frame[column].astype(str) == given)
+    found = data_row(data, column, given)
     source = Path(str(meta["source_path"])).expanduser()
     # 組の相手は場所から読む (1 つのファイルを渡した結果では, そのファイルの外を読まな
     # いように, 件の中か, 渡した .npz の中からだけ探す)
@@ -622,7 +623,7 @@ def item_input(
         written or source.is_dir() or in_pack(source, given)
     )
     if not written and (
-        found.size == 0 and not by_place or not inside_source(source, given)
+        found is None and not by_place or not inside_source(source, given)
     ):
         return None, (
             f"入力の{DRAWN[kind]} {given or '(場所なし)'} が、推論した"
@@ -632,7 +633,7 @@ def item_input(
     try:
         item = as_channels(kind, read_material(
             partner, given, material_root(data.source)
-        ) if partner and by_place else data.load_item(int(found[0])))
+        ) if partner and by_place else data.load_item(found))
     except Exception as error:
         return None, (
             f"入力の{DRAWN[kind]} {given} を読めません。{happened(error)}"
@@ -640,21 +641,50 @@ def item_input(
         )
     # 値の範囲を表に残すのは, 件のファイルの数値の配列だけ. 画像と音の表では, min など
     # の列は正解の表に書いてあった別の値
-    if kind == "array" and given == main and not same_range(
-        frame, row, item, ""
-    ):
-        return None, CHANGED.format(what="入力")
+    count = None
+    if kind == "array" and given == main:
+        item, count = own_part(data, "input", found, item)
+        if not same_range(frame, row, item, "", count is not None):
+            return None, CHANGED.format(what="入力")
     mark = None if bundle is None else number_step(bundle, partner).get(
         "missing"
     )
     if kind == "image" and mark is not None and item.dtype.kind == "f":
         item = np.where(item == np.float32(mark), np.nan, item)
     # 件の順を替えたり, 上下を返したりした入力は, 値の範囲では分からない
-    note = REWRITTEN.format(what="入力") if not written and rewritten(
-        meta, source, given
-    ) else None
+    note = part_note(data, "input", count) + (
+        REWRITTEN.format(what="入力") if not written and rewritten(
+            meta, source, given
+        ) else ""
+    )
 
-    return item, note
+    return item, note or None
+
+
+def data_row(data: ml_eda.Data, column: str, given: str) -> Optional[int]:
+    """
+    推論したデータの中の, 件の行の位置を返す関数
+
+    Parameters
+    ----------
+    data: ml_eda.Data
+        推論のときと同じ読み込みで読んだデータ
+    column: str
+        場所を書いた列
+    given: str
+        結果の表に残した, 件の場所
+
+    Returns
+    ----------
+    row: Optional[int]
+        同じ場所を書いた最初の行の位置 (無ければ None)
+    """
+    if column not in data.frame.columns:
+        return None
+    found = np.flatnonzero(data.frame[column].astype(str) == given)
+    row = int(found[0]) if found.size else None
+
+    return row
 
 
 def wide(values: np.ndarray) -> np.ndarray:
@@ -678,7 +708,9 @@ def wide(values: np.ndarray) -> np.ndarray:
     return result
 
 
-def same_range(frame: Any, row: int, item: np.ndarray, prefix: str) -> bool:
+def same_range(
+    frame: Any, row: int, item: np.ndarray, prefix: str, part: bool = False
+) -> bool:
     """
     今読んだ配列が, 推論のときの配列と同じと見てよいかを返す関数
 
@@ -693,12 +725,15 @@ def same_range(frame: Any, row: int, item: np.ndarray, prefix: str) -> bool:
         今読んだ配列 (複素数なら, 表の列と同じ大きさの値で比べる)
     prefix: str
         列の名前の前に付く文字 (入力は空, 正解は target_)
+    part: bool = False
+        item が, 推論のときの配列の一部だけか (記録は全体の範囲なので, その範囲に入る
+        かだけを見る)
 
     Returns
     ----------
     same: bool
-        最小, 最大, 平均のどれかが違えば False. 記録の無い結果と, 数でない
-        値のある件は, 比べられないので True
+        最小, 最大, 平均のどれかが違えば (一部だけの配列では, 値が記録の範囲を出れば)
+        False. 記録の無い結果と, 数でない値のある件は, 比べられないので True
     """
     values = np.abs(item) if np.iscomplexobj(item) else item
     now = {
@@ -708,15 +743,16 @@ def same_range(frame: Any, row: int, item: np.ndarray, prefix: str) -> bool:
     # 平均が 0 に近い件でも, 丸めの違いを変化と取らないように, 値の大きさを
     # 基準にする
     width = SAME_RANGE * max(abs(now["min"]), abs(now["max"]))
-    pairs = [
-        (recorded_value(frame, f"{prefix}{name}", row), value)
-        for name, value in now.items()
-    ]
-    same = all(
-        recorded is None or not math.isfinite(value)
-        or abs(recorded - value) <= width
-        for recorded, value in pairs
-    )
+    gaps = {}
+    for name, value in now.items():
+        recorded = recorded_value(frame, f"{prefix}{name}", row)
+        gaps[name] = 0.0 if recorded is None or not math.isfinite(value) else (
+            value - recorded
+        )
+    if part:
+        # 一部だけの配列では, 全体より範囲が狭いことがあり, 平均も違う
+        gaps = {"min": min(gaps["min"], 0.0), "max": max(gaps["max"], 0.0)}
+    same = all(abs(gap) <= width for gap in gaps.values())
 
     return same
 
@@ -779,8 +815,11 @@ def item_truth(
             f"正解の配列 {given} を読めません。{happened(error)}{RESTORE}"
         )
     # 粗い格子で答える推論パッケージでは, 推論のときの誤差も, 同じ割合で粗くした
-    # 正解と比べた値
-    shown = item if bundle is None else on_learned_grid(bundle, item)
+    # 正解と比べた値. 長さをそろえて読んだ正解は, 予測と同じく埋めた所を除く
+    shown = answered_part(
+        data, item if bundle is None else on_learned_grid(bundle, item),
+        prediction
+    )
     if shown.shape != prediction.shape:
         return None, uncompared or (
             f"正解の配列 {given} の形が予測と違うので、並べられません "
@@ -799,18 +838,23 @@ def item_truth(
     # 囲の記録は, ファイルに入っている元の格子の値
     recorded = recorded_value(frame, "rmse", row)
     now = float(np.sqrt(np.mean(np.abs(wide(prediction) - shown) ** 2)))
-    if not same_range(frame, row, item, "target_") or (
+    item, count = own_part(data, "target", data_row(
+        data, truth["column"], given
+    ), item)
+    if not same_range(frame, row, item, "target_", count is not None) or (
         recorded is not None and not math.isclose(
             now, recorded, rel_tol=SAME_ERROR, abs_tol=1e-12
         )
     ):
         return None, CHANGED.format(what="正解")
     # 誤差の記録が無い件 (学習に使った件など) は, 値の範囲しか比べていない
-    note = REWRITTEN.format(what="正解") if recorded is None and rewritten(
-        meta, source, given
-    ) else None
+    note = part_note(data, "target", count) + (
+        REWRITTEN.format(what="正解") if recorded is None and rewritten(
+            meta, source, given
+        ) else ""
+    )
 
-    return shown, note
+    return shown, note or None
 
 
 def recorded_value(frame: Any, column: str, row: int) -> Optional[float]:

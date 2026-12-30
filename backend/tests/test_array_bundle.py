@@ -1635,6 +1635,8 @@ class Spy:
         self.opened = opened
         self.frame = pd.DataFrame({"path": [given, given]})
         self.roles = {"path": "path"}
+        # 読み込みの記録 (長さをそろえた記録は無い)
+        self.source: dict[str, Any] = {}
 
     def load_item(self, index: int) -> np.ndarray:
         """
