@@ -1,8 +1,11 @@
 import {
   dotSize,
+  MISSING_TONE,
+  numberTone,
   placeCloud,
   START_VIEW,
   turnedCloud,
+  toneOf,
   turnView,
   viewAxes,
   zoomView,
@@ -35,6 +38,26 @@ describe('点群の 3D の図の計算', () => {
     expect(Array.from(coords)).toEqual([0, 0, 0])
     expect(colors).toEqual(['hsl(120 70% 50%)'])
     expect(placeCloud([]).colors).toEqual([])
+  })
+
+  it('点ごとの色を渡すと、高さの色の代わりに使う', () => {
+    const tones = BOX.map((_, i) => numberTone(i))
+    expect(placeCloud(BOX, tones).colors).toBe(tones)
+  })
+
+  it('値の色は小さい方から青、緑、赤で、幅の無い範囲では真ん中の色にする', () => {
+    expect([2, 3, 4].map((value) => toneOf(value, 2, 4))).toEqual([
+      'hsl(220 70% 50%)',
+      'hsl(120 70% 50%)',
+      'hsl(20 70% 50%)',
+    ])
+    expect(toneOf(7, 7, 7)).toBe('hsl(120 70% 50%)')
+  })
+
+  it('種類の番号の色は、番号ごとに違い、値の無い点の灰色と重ならない', () => {
+    const tones = Array.from({ length: 50 }, (_, i) => numberTone(i - 1))
+    expect(new Set(tones).size).toBe(50)
+    expect(tones).not.toContain(MISSING_TONE)
   })
 
   it('横から見ると縦に長く、真上に近い所から見ると縦と横が近くなる', () => {
@@ -85,6 +108,9 @@ describe('点群の 3D の図の計算', () => {
   })
 
   it('点が多いほど小さく描く', () => {
-    expect([512, 5001, 20001].map(dotSize)).toEqual([2, 1.5, 1])
+    const counts = [512, 2001, 5001, 20001]
+    expect(counts.map((count) => dotSize(count))).toEqual([2, 2, 1.5, 1])
+    // 値で色分けする図では, 色を読めるように大きくする
+    expect(counts.map((count) => dotSize(count, true))).toEqual([4, 3, 2, 1.5])
   })
 })

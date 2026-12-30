@@ -101,6 +101,7 @@ import { ResultTitleField } from './ResultTitleField'
 import { AnomalyCards } from './AnomalyCards'
 import { ArtifactCard } from './ArtifactCard'
 import { ArrayCard } from './ArrayCard'
+import { PointAnswersCard } from './PointAnswersCard'
 import { AudioCard } from './AudioCard'
 import { RecordingCard } from './RecordingCard'
 import { UpliftCards, UpliftTerms } from './UpliftCards'
@@ -1356,7 +1357,9 @@ export function ResultPage() {
                       ? `「${data.formula.name}」を計算し、音声を書き出しました。`
                       : '音声ごとに、出力の音声を書き出しました。'
                     : arrays
-                      ? '件ごとに、数値の配列を予測しました。'
+                      ? data.point_shape
+                        ? '点群の点ごとに、値を求めました。'
+                        : '件ごとに、数値の配列を予測しました。'
                       : !column
                         ? '推論して、行ごとの出力を出しました。'
                         : data.decision
@@ -1962,16 +1965,25 @@ export function ResultPage() {
         {/* 数値の配列は, どこがどれだけ外れたかを図で見て決めるので, 理由のすぐ下にたたまずに出す */}
         {arrays && !nothing && (
           <div id="result-made" className="scroll-mt-4">
-            <ArrayCard
-              key={data.id}
-              result={data}
-              row={artifactRow}
-              onRow={setArtifactRow}
-              explained={
-                !!truthChoices ||
-                shownReasons.some((point) => point.startsWith(data.truth_metric?.reason ?? '\n'))
-              }
-            />
+            {data.point_shape ? (
+              <PointAnswersCard
+                key={data.id}
+                result={data}
+                row={artifactRow}
+                onRow={setArtifactRow}
+              />
+            ) : (
+              <ArrayCard
+                key={data.id}
+                result={data}
+                row={artifactRow}
+                onRow={setArtifactRow}
+                explained={
+                  !!truthChoices ||
+                  shownReasons.some((point) => point.startsWith(data.truth_metric?.reason ?? '\n'))
+                }
+              />
+            )}
           </div>
         )}
         {/* 答え合わせの数は結論と理由の後に置く (狭い幅でも, 最初の画面で結論を読めるようにするため) */}

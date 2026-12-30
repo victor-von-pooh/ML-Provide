@@ -57,6 +57,16 @@ describe('点群の 3D の図', () => {
     expect(drawn).toEqual(start)
   })
 
+  it('色を渡すと、高さで色付けした断りを出さない', () => {
+    const tones = ['red', 'blue', 'green', 'gray']
+    const { rerender } = render(<PointCloudView points={POINTS} label="点群" />)
+    const plot = screen.getByRole('img', { name: '点群' })
+    expect(plot).toHaveAccessibleDescription(/点は高さ \(z\) で色付け。/)
+    rerender(<PointCloudView points={POINTS} label="点群" tones={tones} />)
+    expect(plot).not.toHaveAccessibleDescription(/高さ/)
+    expect(drawn).toHaveLength(4)
+  })
+
   it('ドラッグしている間だけ回り、ホイールで拡大する', () => {
     HTMLElement.prototype.setPointerCapture ??= () => {}
     render(<PointCloudView points={POINTS} label="点群" />)

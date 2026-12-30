@@ -1710,6 +1710,11 @@ export interface Result {
    * 結果は無いか null)
    */
   output_runs?: { name: string; steps: number; empty: number; seconds?: number }[] | null
+  /**
+   * 点群の 1 点ずつの値を求めた結果の, 1 点の値の形 (1 つの数なら空, 3 つの値なら [3], 行列なら [3, 3]. 他の
+   * 結果は無いか null)
+   */
+  point_shape?: number[] | null
   /** 書いた式で値を求めた結果の, 値の名前と式 (他の結果は無い) */
   formula?: FormulaInfo | null
   /** グラフの答えの図 (`GET /api/results/{id}/graphs`) を残した結果か */
@@ -2001,6 +2006,29 @@ export interface ArtifactPreview {
   apart?: boolean
   /** 割れないように小さくした倍率 (音声だけ. そのままなら null) */
   gain?: number | null
+}
+
+/** 点群の 1 点ずつの値の結果の, 1 件の点の位置と, 色分けに使う値 */
+export interface ResultPoints {
+  row: number
+  /** 件の名前 (渡したファイルの場所. 無ければ null) */
+  name: string | null
+  /** 1 点の値の形 (Result の point_shape と同じ) */
+  shape: number[]
+  /** 描く点の x, y, z (点の位置を読めなければ null) */
+  points: number[][] | null
+  /** 描く点の値 (数でなければ null) */
+  values: (number | null)[]
+  /** 全ての点の値の最小と最大 (数の値が無ければ null) */
+  low: number | null
+  high: number | null
+  /** 種類の番号とみなせる値の, 番号ごとの点の数 (大きさのある値では null) */
+  labels: { label: number; count: number }[] | null
+  /** 予測の点の数と, そのうち位置が数でないので描けない点の数 */
+  total: number
+  lost: number
+  /** 点の位置を読めない理由か, 図の断り (無ければ null) */
+  note: string | null
 }
 
 /** まとめて受け取った画像の枚数と, 範囲の外の値を切った画像の枚数, 切った値の数, 推論しなかった件の数 */

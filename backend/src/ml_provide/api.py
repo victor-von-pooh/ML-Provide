@@ -113,6 +113,7 @@ from ml_provide.member_ids import (
     split_compares,
 )
 from ml_provide.metric_table import metric_directions, metric_notes
+from ml_provide.point_views import point_shape, point_view
 from ml_provide.previews import PREVIEW_LIMIT, array_preview, dtype_problem
 from ml_provide.problem_files import (
     linked_guard,
@@ -2426,6 +2427,8 @@ def save_result(
             else str(ranked["path"]) if ranked.get("path") else None
         ),
         role=bundle.role, output_form=bundle.form,
+        # (点群の 1 点ずつの値を求めた結果の, 1 点の値の形. 他は None)
+        point_shape=point_shape(bundle),
         # (数値の配列の予測が, 元の単位の値か. 配列でなければ None)
         value_unit=inferred_unit(
             bundle.info, get_store(request), result, bundle_id
@@ -4236,6 +4239,7 @@ def result_view(
     view: dict[str, Any]
         id, 推論パッケージ, 入力, 時刻, タスク, クラス, 決め方, まとめ, 文, 列,
         学習に使った件で正解と比べなかった行の数 (learned_rows),
+        点群の 1 点ずつの値の結果なら 1 点の値の形 (point_shape. 他は None),
         意思決定の無い結果のつないだ問題のガードレール指標
         (problem_guard), つないだ問題の言葉 (problem_terms. action, unit,
         verb, negative), つないだ問題の名前 (problem_info. id, name, pain),
@@ -4302,6 +4306,7 @@ def result_view(
         "role": meta.get("role", "predict"),
         "output_form": meta.get("output_form"),
         "output_array": meta.get("output_array"),
+        "point_shape": meta.get("point_shape"),
         "output_runs": meta.get("output_runs"),
         "input_dtype": input_dtype(meta, store),
         "truth_metric": truth_view(meta),
@@ -5622,6 +5627,57 @@ def get_result_arrays(
         except (OSError, ValueError, yaml.YAMLError) as error:
             raise HTTPException(
                 400, f"配列を見せられません: {inner(error)}"
+            ) from error
+    view = {"row": row, "name": item_name(frame, row), **shown}
+
+    return view
+
+
+@router.get("/results/{result_id}/points/{row}")
+def get_result_points(
+    request: Request, result_id: str, row: int = FastPath(ge=0),
+    part: Optional[int] = Query(None, ge=0)
+) -> dict[str, Any]:
+    """
+    点群の 1 点ずつの値を求めた結果の, 行の位置の点の位置と値を返す関数
+
+    Parameters
+    ----------
+    request: Request
+        リクエスト
+    result_id: str
+        結果の id
+    row: int = FastPath(ge=0)
+        行の位置
+    part: Optional[int] = Query(None, ge=0)
+        1 点の値が 2 つ以上のときに, 色分けに使う値の番号 (省略は, 二乗の和の平方根)
+
+    Returns
+    ----------
+    view: dict[str, Any]
+        row, name (件の場所か名前. 無ければ None) と, point_view の値
+
+    Raises
+    ----------
+    HTTPException
+        点ごとの値の結果でない場合, 行が無い場合, 推論しなかった行の場合は 404. 値の
+        番号が範囲の外の場合は 400
+    """
+    place, meta = find_result_meta(request, result_id)
+    if meta.get("point_shape") is None:
+        raise HTTPException(
+            404, "この結果は、点群の点ごとの値の結果ではありません。"
+        )
+    path = artifact_file(place, row)
+    bundle = readable_result_bundle(meta, get_store(request))
+    with PREVIEW_SLOTS:
+        try:
+            raw = np.load(path, allow_pickle=False)
+            frame = ml_inference.read_result(place)["frame"]
+            shown = point_view(meta, frame, row, bundle, raw, part)
+        except (OSError, ValueError, yaml.YAMLError) as error:
+            raise HTTPException(
+                400, f"点ごとの値を見せられません: {inner(error)}"
             ) from error
     view = {"row": row, "name": item_name(frame, row), **shown}
 
