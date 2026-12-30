@@ -1,4 +1,13 @@
-import { dotSize, placeCloud, START_VIEW, turnedCloud, turnView, zoomView } from './pointCloud'
+import {
+  dotSize,
+  placeCloud,
+  START_VIEW,
+  turnedCloud,
+  turnView,
+  viewAxes,
+  zoomView,
+  type CloudView,
+} from './pointCloud'
 
 // 縦に長い箱の 8 つの角 (中心は原点からずらす)
 const BOX = [0, 2].flatMap((x) => [0, 2].flatMap((y) => [0, 6].map((z) => [10 + x, y, z])))
@@ -48,6 +57,31 @@ describe('点群の 3D の図の計算', () => {
     expect(turnView(START_VIEW, 0, -9).pitch).toBe(-1.5)
     expect(zoomView(START_VIEW, 1000).zoom).toBe(8)
     expect(zoomView(START_VIEW, 0.001).zoom).toBe(0.2)
+  })
+
+  it('初めは斜め上から見て、上の点が下の点より手前にある', () => {
+    const cloud = placeCloud([
+      [0, 0, 1],
+      [0, 0, -1],
+    ])
+    const { ys, order } = turnedCloud(cloud, START_VIEW, 100, 100)
+    expect(Array.from(order)).toEqual([1, 0])
+    expect(ys[0]).toBeLessThan(ys[1]!)
+  })
+
+  it('手前の点は、ドラッグした指と同じ向きに動く', () => {
+    // 初めの向きで一番手前になる点
+    const { away } = viewAxes(START_VIEW)
+    const cloud = placeCloud([away.map((value) => -value), [...away]])
+    const place = (view: CloudView) => {
+      const { xs, ys, order } = turnedCloud(cloud, view, 100, 100)
+      expect(order[1]).toBe(0)
+      return [xs[0]!, ys[0]!] as const
+    }
+    const [x, y] = place(START_VIEW)
+    // 指を右へ動かすと右に, 下へ動かすと下に動く (画面の縦は下が正)
+    expect(place(turnView(START_VIEW, 0.1, 0))[0]).toBeGreaterThan(x + 1)
+    expect(place(turnView(START_VIEW, 0, 0.1))[1]).toBeGreaterThan(y + 1)
   })
 
   it('点が多いほど小さく描く', () => {

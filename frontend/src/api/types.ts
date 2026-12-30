@@ -235,6 +235,18 @@ export interface GraphPictures {
   graphs: PicturedGraph[]
 }
 
+/** 立体を回して見る図の値 (STL に書く面の三角形) */
+export interface SolidShape {
+  /** 頂点の座標 (x, y, z) */
+  points: number[][]
+  /** 三角形ごとの頂点の番号 (外から見て反時計回り) */
+  faces: number[][]
+  /** 閉じた面か (閉じた面では裏側が見えない) */
+  closed: boolean
+  /** 細かすぎるので, 三角形を減らしたか */
+  coarse: boolean
+}
+
 /** 結果の 1 件から取り出した, 立体か平面の形の説明 */
 export interface ShapeTold {
   /** 受け取るファイルの拡張子 (立体は .stl, 平面の形は .dxf) */
@@ -243,6 +255,8 @@ export interface ShapeTold {
   made: boolean
   /** 大きさと, 使う前に知っておくことの文. 作れなければその理由 */
   sentences: string[]
+  /** 立体の図の値 (平面の形と, 形が決まらない件では null) */
+  solid: SolidShape | null
 }
 
 /** 書いた式で求める値の説明 */

@@ -11,7 +11,7 @@ from typing import Any, NamedTuple, Union
 from fastapi import APIRouter, HTTPException, Request
 from fastapi import Path as FastPath
 from fastapi.responses import FileResponse
-from ml_modelcontrol.shapes import SUFFIXES, Shape, shape_of
+from ml_modelcontrol.shapes import SUFFIXES, Shape, Surface, shape_of
 from starlette.background import BackgroundTask
 
 from ml_provide.api import (
@@ -21,6 +21,7 @@ from ml_provide.api import (
     open_artifact,
 )
 from ml_provide.pictures_api import picture_names, result_frame
+from ml_provide.solids import solid_view
 
 router = APIRouter()
 
@@ -82,7 +83,8 @@ def get_shape(
     request: Request, result_id: str, row: int = FastPath(ge=0)
 ) -> dict[str, Any]:
     """
-    結果の行の位置から取り出した形の, 大きさと, 使う前に知っておくことの文を返す関数
+    結果の行の位置から取り出した形の, 大きさと, 使う前に知っておくことの文と, 立体なら
+    回して見る図の値を返す関数
 
     Parameters
     ----------
@@ -97,7 +99,8 @@ def get_shape(
     ----------
     told: dict[str, Any]
         suffix (ファイルの拡張子), sentences (文), made (ファイルを作れるか. 作れなけれ
-        ば sentences は理由)
+        ば sentences は理由), solid (立体の図の値. 平面の形と, 形が決まらない件では
+        None)
 
     Raises
     ----------
@@ -105,11 +108,13 @@ def get_shape(
         形を取り出す式の結果でない場合と, 推論しなかった行の場合は 404
     """
     found = find_shape(request, result_id, row)
-    made = isinstance(found.shape, Shape)
+    shape = found.shape
+    surface = shape.found if isinstance(shape, Shape) else None
     told = {
-        "suffix": found.suffix, "made": made,
-        "sentences": found.shape.sentences
-        if isinstance(found.shape, Shape) else [found.shape]
+        "suffix": found.suffix, "made": isinstance(shape, Shape),
+        "sentences": shape.sentences if isinstance(shape, Shape) else [shape],
+        "solid": solid_view(surface)
+        if isinstance(surface, Surface) else None
     }
 
     return told
