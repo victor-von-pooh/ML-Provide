@@ -278,13 +278,17 @@ def given_target(
     if at is None or not held or cell_text(data.frame, column, at) != given:
         lost = LOST_TARGET.format(given=given, source=source)
         return None, f"{lost}{RESTORE}"
+    recorded = recorded_value(frame, "rmse", row)
     try:
         read = importlib.import_module(TRUTH_READER).read_target
         target = np.asarray(read(
             bundle.dataset, data, at, meta["formula"]["paired_truth"], True
         ))
     except Exception as error:
-        return None, f"{happened(error)}{RESTORE}"
+        # 推論したときから読めない正解は, データを戻しても読めない
+        why = happened(error)
+        moved = recorded is not None or rewritten(meta, source, given)
+        return None, f"{why}{RESTORE}" if moved else why
     if target.shape != raw.shape or (
         np.iscomplexobj(target) != np.iscomplexobj(raw)
     ):
@@ -295,7 +299,6 @@ def given_target(
         return None, f"{other}{RESTORE}"
 
     # 推論のときの誤差に合わなければ, 別の値を並べることになる
-    recorded = recorded_value(frame, "rmse", row)
     now = target_errors(raw, target, None)["rmse"]
     if recorded is not None and (now is None or not math.isclose(
         now, recorded, rel_tol=SAME_ERROR, abs_tol=1e-12

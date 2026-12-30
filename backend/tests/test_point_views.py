@@ -411,9 +411,12 @@ def test_truths_that_cannot_be_shown_are_told(
     np.save(tmp_path / "force/00.npy", np.zeros((COUNTS[0], 2)))
     assert "形 12 x 2 が、求めた値の形 12 x 1 と違うので" in told()
     np.save(tmp_path / "force/00.npy", np.full((COUNTS[0], 1), np.nan))
-    broken = told()
+    broken = told(rmse=0.5)
     assert "数でない値があります。" in broken and "欠けた所" not in broken
     assert "推論し直してください" in broken
+
+    # 推論したときから読めない正解は, データを戻しても読めないので, 理由だけにする
+    assert told().endswith("数でない値があります。")
 
     with pytest.raises(ValueError, match="見比べる正解がありません"):
         point_view({"point_shape": []}, None, 0, None, raw, None, "target")
