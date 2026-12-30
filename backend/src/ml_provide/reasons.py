@@ -214,6 +214,9 @@ NO_READING_HINT = (
     "学習のときと同じ形のファイルを選んでください。"
 )
 
+# ML-Inference の読み込みのエラーで, ファイルの名前の前に付くことがある呼び方
+FILE_ROLES = ("評価のデータ", "今の評価", "足すデータ")
+
 # 理由の分からない, 読めないファイルの文 (推論と, 評価で測るときに出す)
 UNREADABLE_FILE = (
     "{name} を読めません。学習のときと同じ読み方で読めるファイルかを確認して"
@@ -275,7 +278,7 @@ def screen_hint(message: str) -> str:
 def read_reason(error: ValueError, path: Path) -> Optional[str]:
     """
     ML-Inference が出す「… を読めません (…)。」という読み込みのエラーを,
-    画面に出す文にする関数
+    画面に出す文にする関数 (名前の前に, 何のファイルかが付いていてもよい)
 
     読み込み (ML-EDA) が書いた理由と直し方の文があれば, その文をそのまま
     返す (列の名前の行が学習のときと違うなど). 中の例外が英語の文なら,
@@ -294,7 +297,11 @@ def read_reason(error: ValueError, path: Path) -> Optional[str]:
         画面に出す文 (読み込みのエラーでなければ None. 無いファイルや
         ディレクトリのエラーは, 呼ぶ側がそのまま出す)
     """
-    if not str(error).startswith(f"{path.name} を読めません ("):
+    text = str(error)
+    for role in FILE_ROLES:
+        text = text.removeprefix(f"{role} ")
+    if not text.startswith((f"{path.name} を読めません (",
+                            f"{path.name} を表として読めません (")):
         return None
     reason = user_reason(error.__cause__)
     if reason is None:

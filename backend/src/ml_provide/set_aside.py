@@ -15,6 +15,7 @@ import json
 import os
 import shutil
 import threading
+import unicodedata
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
@@ -40,9 +41,9 @@ from ml_provide.reasons import read_reason, user_reason
 
 router = APIRouter()
 
-# 取り分けと, 取り分けた行に列を足すことを 1 つずつにする鍵 (大きなデータで
-# メモリを使い切らないように. 同じ場所に 2 つが同時に書かないためにも要る).
-# モデルは動かさないので, 推論の鍵は取らずに, 推論を待たせない
+# 取り分けと, 取り分けた評価に列やデータを足すことを, 1 つずつにする鍵 (大きな
+# データでメモリを使い切らないように. 同じ場所に 2 つが同時に書かないためにも
+# 要る). モデルは動かさないので, 推論の鍵は取らずに, 推論を待たせない
 SET_ASIDE_LOCK = threading.Lock()
 
 # 断る理由 (画面の文)
@@ -52,6 +53,9 @@ EXISTS = "{directory} は既にあります。まだ無いフォルダを指定�
 INSIDE = (
     "推論パッケージのフォルダの中には書き出せません。別の場所を指定してくだ"
     "さい。"
+)
+UNOPENED = (
+    "{path} を開けません。場所の書き方と、開く権限があるかを確認してください。"
 )
 UNWRITABLE = (
     "{directory} に書き出せません。書き込める場所か、名前が長すぎないか、"
@@ -160,20 +164,77 @@ def absolute_path(text: str, empty: str) -> Path:
     Returns
     ----------
     path: Path
-        絶対パス
+        絶対パス (無い場所は, 読むときか書くときの文で断るので, ここでは
+        断らない)
 
     Raises
     ----------
     HTTPException
-        空の場合は 400
+        空の場合と, 開けない場合 (使えない文字がある, 長すぎる, 上のフォルダ
+        を開く権限が無いなど) は 400
     """
     if not text.strip():
         raise HTTPException(400, empty)
+    try:
+        path = Path(text).expanduser().resolve()
+        with contextlib.suppress(FileNotFoundError, NotADirectoryError):
+            path.stat()
+    # (無いユーザーの ~ は RuntimeError, 使えない文字は ValueError)
+    except (OSError, RuntimeError, ValueError) as error:
+        # (JSON で送った文字には, 画面に返せないものも入る)
+        shown = text.encode("utf-8", "replace").decode("utf-8")
+        raise HTTPException(400, UNOPENED.format(path=shown)) from error
 
-    return Path(text).expanduser().resolve()
+    return path
 
 
-def writable_directory(request: Request, text: str) -> Path:
+def place_mark(path: Path) -> Optional[tuple[int, int]]:
+    """
+    名前の書き方が違っても同じ場所と分かる印を返す関数
+
+    Parameters
+    ----------
+    path: Path
+        ファイルかフォルダ
+
+    Returns
+    ----------
+    mark: Optional[tuple[int, int]]
+        ディスクとその中の番号 (場所が無ければ None)
+    """
+    try:
+        status = path.stat()
+    except OSError:
+        return None
+
+    return status.st_dev, status.st_ino
+
+
+def same_name(path: Path) -> Path:
+    """
+    同じ場所を指しうる名前を, 1 つの書き方にそろえる関数
+
+    大文字と小文字や, 濁点の付け方の違う名前を区別しない OS がある. 区別する OS
+    でも, 名前がそこまで似た場所には書かせなくて困らない
+
+    Parameters
+    ----------
+    path: Path
+        場所
+
+    Returns
+    ----------
+    path: Path
+        書き方をそろえた場所 (比べるためだけに使う)
+    """
+    path = Path(unicodedata.normalize("NFC", str(path)).casefold())
+
+    return path
+
+
+def writable_directory(
+    request: Request, text: str, empty: str = NO_DIRECTORY
+) -> Path:
     """
     取り分けたデータを書き出す場所を確かめる関数
 
@@ -183,6 +244,8 @@ def writable_directory(request: Request, text: str) -> Path:
         リクエスト
     text: str
         書き出すフォルダ
+    empty: str = NO_DIRECTORY
+        空のときの画面の文
 
     Returns
     ----------
@@ -192,12 +255,17 @@ def writable_directory(request: Request, text: str) -> Path:
     Raises
     ----------
     HTTPException
-        空か, 推論パッケージの中に書き出す場合は 400
+        空か, 開けないか, 推論パッケージの中に書き出す場合は 400
     """
-    directory = absolute_path(text, NO_DIRECTORY)
-    # 中に書くと, 推論パッケージが作り直されたことになり, 消すと一緒に消える
-    if any(directory.is_relative_to(entry["path"])
-           for entry in get_store(request).read()):
+    directory = absolute_path(text, empty)
+    # 中に書くと, 推論パッケージが作り直されたことになり, 消すと一緒に消える.
+    # 置き場所が今だけ無い推論パッケージには印が無く, リンクの先に置いたものは
+    # 名前が違うので, 名前と印の両方で比べる
+    above = {place_mark(place)
+             for place in (directory, *directory.parents)} - {None}
+    places = [Path(entry["path"]) for entry in get_store(request).read()]
+    if any(same_name(directory).is_relative_to(same_name(place))
+           or place_mark(place) in above for place in places):
         raise HTTPException(400, INSIDE)
 
     return directory
@@ -315,9 +383,35 @@ def written_sides(
     return result
 
 
+def lacking_reason(
+    error: Exception, bundle: ml_inference.Bundle, no_columns: str
+) -> Optional[str]:
+    """
+    モデルが使う列がデータに無い失敗なら, 画面に出す文を返す関数
+
+    Parameters
+    ----------
+    error: Exception
+        起きた失敗
+    bundle: ml_inference.Bundle
+        列の要るモデルの推論パッケージ
+    no_columns: str
+        文 (names に列の名前を入れる)
+
+    Returns
+    ----------
+    reason: Optional[str]
+        画面に出す文 (ほかの失敗なら None)
+    """
+    names = missing_columns(bundle, error)
+    reason = None if names is None else no_columns.format(names=names)
+
+    return reason
+
+
 def write_error(
-    error: Exception, directory: Path, bundle: ml_inference.Bundle,
-    files: list[Path], no_columns: str
+    error: Exception, directory: Path, files: list[Path],
+    lacking: Optional[str]
 ) -> HTTPException:
     """
     書き出せなかった失敗を, 画面に出す 400 の例外にする関数
@@ -328,12 +422,10 @@ def write_error(
         起きた失敗
     directory: Path
         書き出すフォルダ
-    bundle: ml_inference.Bundle
-        列の要るモデルの推論パッケージ
     files: list[Path]
         読んだファイルかフォルダ
-    no_columns: str
-        モデルが使う列がデータに無いときの文 (names に列の名前を入れる)
+    lacking: Optional[str]
+        モデルが使う列がデータに無い失敗なら, その文 (ほかの失敗なら None)
 
     Returns
     ----------
@@ -343,9 +435,8 @@ def write_error(
     if isinstance(error, OSError):
         return HTTPException(400, UNWRITABLE.format(directory=directory))
     failed = user_code_error(error)
-    names = missing_columns(bundle, error)
-    if names is not None:
-        failed.detail = no_columns.format(names=names)
+    if lacking is not None:
+        failed.detail = lacking
     elif isinstance(error, ValueError):
         reason = next(filter(None, (
             read_reason(error, path) for path in files
@@ -358,12 +449,12 @@ def write_error(
     return failed
 
 
-def watched_source(
+def source_places(
     bundle: ml_inference.Bundle, source: Path,
     options: Optional[dict[str, Any]]
-) -> list[Watched]:
+) -> tuple[Path, ...]:
     """
-    取り分けるデータを, 読む前に取った印と一緒に返す関数
+    書き出している間に変わったかを見る, データの場所を返す関数
 
     Parameters
     ----------
@@ -376,29 +467,50 @@ def watched_source(
 
     Returns
     ----------
-    watched: list[Watched]
-        データの場所と印. 表のモデルにフォルダを渡されたか, 画像と領域の
-        フォルダが決まらなければ空. 必ず取り分けられない理由が返るので, 中の
+    places: tuple[Path, ...]
+        ファイルかフォルダ. 表のモデルにフォルダを渡されたか, 画像と領域の
+        フォルダが決まらなければ空. 必ず書き出せない理由が返るので, 中の
         ファイルを数え上げない
+    """
+    if not source.is_dir():
+        return (source,)
+    places: tuple[Path, ...] = ()
+    if bundle.kind not in TABLE_KINDS:
+        with contextlib.suppress(ValueError):
+            places = (source, *folders_beside(bundle, source, options))
+
+    return places
+
+
+def watched_place(
+    bundle: ml_inference.Bundle, place: Path, changed: str
+) -> Watched:
+    """
+    データの場所を, 読む前に取った印と一緒に返す関数
+
+    Parameters
+    ----------
+    bundle: ml_inference.Bundle
+        推論パッケージ
+    place: Path
+        source_places の返したファイルかフォルダ
+    changed: str
+        書き出している間に変わったときの, 画面の文
+
+    Returns
+    ----------
+    watched: Watched
+        データの場所と印
 
     Raises
     ----------
     ValueError
         読めないファイルの場合
     """
-    if not source.is_dir():
-        watched = [Watched(source, data_mark(bundle, source), CHANGED)]
-    elif bundle.kind in TABLE_KINDS:
-        watched = []
+    if place.is_dir():
+        watched = Watched(place, folder_stamp(place), changed, folder_stamp)
     else:
-        try:
-            places = (source, *folders_beside(bundle, source, options))
-        except ValueError:
-            places = ()
-        watched = [
-            Watched(place, folder_stamp(place), CHANGED, folder_stamp)
-            for place in places
-        ]
+        watched = Watched(place, data_mark(bundle, place), changed)
 
     return watched
 
@@ -448,11 +560,15 @@ def set_aside(
                 lambda: ml_inference.set_aside_rows(
                     bundle, source, directory, body.options
                 ), directory,
-                [watched, *watched_source(bundle, source, body.options)]
+                [watched, *(
+                    watched_place(bundle, place, CHANGED)
+                    for place in source_places(bundle, source, body.options)
+                )]
             )
         except Exception as error:
             raise write_error(
-                error, directory, bundle, [source], NO_COLUMNS
+                error, directory, [source],
+                lacking_reason(error, bundle, NO_COLUMNS)
             ) from error
 
     return result
