@@ -124,6 +124,10 @@ COUNTING_VERSION = 3
 # 測れる評価の測り方 (名前は ml_quest の MEASURE_METHOD_NAMES)
 MEASURED_METHODS = ("fixed", PERIOD_METHOD)
 
+# まとまりごとに学習のデータを分ける, 分け方の名前 (ほかの分け方の column は, 時刻
+# か, train や valid を書いた列)
+GROUP_SPLITS = ("group", "group_time", "stratified_group")
+
 # 問題の設定の, 同じ相手の行をまとめる列の問いの場所
 GROUP_KEY = f"{ml_quest.PART}.group_column"
 
@@ -561,9 +565,11 @@ def group_of(
         列の名前 (どちらにも無ければ None)
     """
     split = bundle.dataset.recipe.get("split") or {}
-    column = split.get("column") or (
-        problem_value(problem, GROUP_KEY) if problem else None
+    column = split.get("column") if split.get("method") in GROUP_SPLITS else (
+        None
     )
+    if not column and problem:
+        column = problem_value(problem, GROUP_KEY)
     name = str(column) if column else None
 
     return name
@@ -698,6 +704,91 @@ def file_mark(path: Path) -> Optional[tuple[int, int, int]]:
     return mark
 
 
+def read_kept(
+    place: Path, key: str, version: int, unreadable: str
+) -> Optional[tuple[dict[str, Any], Optional[tuple[int, int, int]]]]:
+    """
+    番号を名前にして残した結果のファイルを読む関数
+
+    Parameters
+    ----------
+    place: Path
+        ファイルを置くディレクトリ
+    key: str
+        番号
+    version: int
+        読めるバージョン
+    unreadable: str
+        読めないときの文 (name に番号が入る)
+
+    Returns
+    ----------
+    found: Optional[tuple[dict[str, Any], Optional[tuple[int, int, int]]]]
+        中身と, 読む前のファイルの印 (無いか, 番号の形が違う場合は None)
+
+    Raises
+    ----------
+    ValueError
+        ファイルが壊れているか, 読めないバージョンの場合
+    """
+    # 番号の形だけ (保存場所の外を指せないように)
+    if not ID_PATTERN.fullmatch(key):
+        return None
+    reason = unreadable.format(name=key)
+    path = place / f"{key}.json"
+    try:
+        mark = file_mark(path)
+        content = json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return None
+    except (OSError, ValueError) as error:
+        raise ValueError(reason) from error
+    if not isinstance(content, dict) or (
+        content.get("format_version") != version
+    ):
+        raise ValueError(reason)
+
+    return content, mark
+
+
+def write_kept(
+    path: Path, content: dict[str, Any],
+    kept: Optional[tuple[int, int, int]] = None
+) -> None:
+    """
+    番号を名前にして残す結果を, 隣に書いてから置き換える関数
+
+    Parameters
+    ----------
+    path: Path
+        ファイルの場所
+    content: dict[str, Any]
+        中身
+    kept: Optional[tuple[int, int, int]] = None
+        書き直す前に読んだファイルの印 (file_mark). 今も同じファイルのときだけ
+        置き換える. 省くといつも書く
+
+    Returns
+    ----------
+    None
+
+    Raises
+    ----------
+    OSError
+        書けない場合 (書きかけのファイルは残さない)
+    """
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_name(f".{path.stem}-{uuid.uuid4().hex[:8]}")
+    try:
+        temporary.write_text(json.dumps(content, ensure_ascii=False),
+                             encoding="utf-8")
+        with FILE_LOCK:
+            if kept is None or file_mark(path) == kept:
+                temporary.replace(path)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
 def read_measurement(
     store: Store, measurement_id: str
 ) -> Optional[dict[str, Any]]:
@@ -724,22 +815,14 @@ def read_measurement(
         ファイルが壊れているか, 読めないバージョンの場合と, 期間で測った古い
         結果で, ほかの結果と切りそろえられない場合
     """
-    # 番号の形だけ (保存場所の外を指せないように)
-    if not ID_PATTERN.fullmatch(measurement_id):
+    found = read_kept(
+        store.home / MEASUREMENTS_DIR, measurement_id, MEASUREMENT_VERSION,
+        UNREADABLE
+    )
+    if found is None:
         return None
+    content, mark = found
     reason = UNREADABLE.format(name=measurement_id)
-    path = measurement_file(store, measurement_id)
-    try:
-        mark = file_mark(path)
-        content = json.loads(path.read_text(encoding="utf-8"))
-    except FileNotFoundError:
-        return None
-    except (OSError, ValueError) as error:
-        raise ValueError(reason) from error
-    if not isinstance(content, dict) or (
-        content.get("format_version") != MEASUREMENT_VERSION
-    ):
-        raise ValueError(reason)
     if lacks_recut(content):
         raise ValueError(OLD_PERIOD.format(name=measurement_id))
     if content.pop(FORMULA_KEY, None) == FORMULA:
@@ -815,16 +898,7 @@ def write_measurement(
     None
     """
     path = measurement_file(store, measurement_id)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_name(f".{measurement_id}-{uuid.uuid4().hex[:8]}")
-    text = json.dumps({**content, FORMULA_KEY: FORMULA}, ensure_ascii=False)
-    try:
-        temporary.write_text(text, encoding="utf-8")
-        with FILE_LOCK:
-            if kept is None or file_mark(path) == kept:
-                temporary.replace(path)
-    finally:
-        temporary.unlink(missing_ok=True)
+    write_kept(path, {**content, FORMULA_KEY: FORMULA}, kept)
 
 
 def measurement_key(basis: Basis, identity: dict[str, Any]) -> str:
@@ -986,8 +1060,17 @@ def folders_mark(source: Path, beside: Sequence[Path]) -> str:
     ----------
     mark: str
         中身の印
+
+    Raises
+    ----------
+    ValueError
+        読めないファイルの場合
     """
-    mark = "-".join(path_version(place) for place in (source, *beside))
+    try:
+        mark = "-".join(path_version(place) for place in (source, *beside))
+    except PermissionError as error:
+        name = Path(error.filename or source).name
+        raise ValueError(UNREADABLE_FILE.format(name=name)) from error
 
     return mark
 
@@ -1023,12 +1106,7 @@ def data_mark(
     # ファイルを全て読む前に
     if source.is_dir() and bundle.kind in TABLE_KINDS:
         load_source(bundle, source)
-    beside = folders_beside(bundle, source, options)
-    try:
-        mark = folders_mark(source, beside)
-    except PermissionError as error:
-        name = Path(error.filename or source).name
-        raise ValueError(UNREADABLE_FILE.format(name=name)) from error
+    mark = folders_mark(source, folders_beside(bundle, source, options))
 
     return mark
 
