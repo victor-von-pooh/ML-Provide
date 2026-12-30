@@ -2,7 +2,14 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 
-import type { Bundle, Description, GivenSide, GivenTable, ProblemState } from '../../api/types'
+import type {
+  Bundle,
+  Description,
+  GivenPair,
+  GivenSide,
+  GivenTable,
+  ProblemState,
+} from '../../api/types'
 import { BundlePage } from './BundlePage'
 
 // 学習に使ったファイルの一部だけを渡せばよい式の画面で, 何を渡し, 何が要らないかを出す
@@ -49,7 +56,11 @@ const table: GivenTable = {
 
 let bundle: Bundle
 
-function renderPage(given: GivenTable | null, side: GivenSide | null = null) {
+function renderPage(
+  given: GivenTable | null,
+  side: GivenSide | null = null,
+  pair: GivenPair | null = null,
+) {
   bundle = {
     id: 'b1',
     name: '作った絵',
@@ -64,6 +75,7 @@ function renderPage(given: GivenTable | null, side: GivenSide | null = null) {
     unit_note: null,
     given_table: given,
     given_side: side,
+    given_pair: pair,
   }
   render(
     <QueryClientProvider client={new QueryClient()}>
@@ -133,4 +145,18 @@ test('組で学習して片方だけを使う式では、渡す側と要らな�
     screen.getByText(/^「後」の画像だけを使う。組にして学習した「前」の画像は要らない。/),
   ).toBeInTheDocument()
   expect(screen.queryByText('渡す表の例')).toBeNull()
+})
+
+test('組のどちらも使う式では、2 つとも要ることと置き方を出す', async () => {
+  const text = 'フォルダ「写真」に画像、「音」に音声を入れて渡してください。'
+  const sides = [
+    { name: '写真', kind: 'image' },
+    { name: '音', kind: 'audio' },
+  ]
+  renderPage(null, null, { sides, text })
+  expect(
+    await screen.findByLabelText('推論するデータ (「写真」の画像と「音」の音声を入れたフォルダ)'),
+  ).toBeInTheDocument()
+  expect(screen.getByText(new RegExp(`^${text}`))).toBeInTheDocument()
+  expect(screen.queryByText(/目的変数の列は/)).toBeNull()
 })

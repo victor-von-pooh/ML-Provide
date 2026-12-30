@@ -1,6 +1,6 @@
 import type { Description, GivenSide } from '../api/types'
 import { besideHint, besideLabel } from './beside'
-import { sideHint, sideLabel } from './given-side'
+import { pairHint, pairLabel, sideHint, sideLabel } from './given-side'
 
 /** 前と後の写真で学習し, 後だけを使う式の, 渡す側 */
 const after: GivenSide = {
@@ -45,9 +45,37 @@ test('要らない側が 2 つ以上なら、全て言う', () => {
   )
 })
 
-test('片方だけを使う式でなければ、何も言わない', () => {
-  for (const side of [null, undefined])
-    expect([sideLabel(side), sideHint(side)]).toEqual([null, null])
+test('種類の違う組では、名前の無い側も種類で言う', () => {
+  const sound = { name: '音の場所', kind: 'audio', unneeded: [{ name: null, kind: 'image' }] }
+  expect(sideLabel(sound)).toBe(
+    '推論するデータ (「音の場所」の音声のファイルか、音声を並べたフォルダ)',
+  )
+  expect(sideHint(sound)).toMatch(/^「音の場所」の音声だけを使う。組にして学習した画像は要らない。/)
+})
+
+test('どちらも使う式では、2 つとも要ることと置き方を言う', () => {
+  const text = 'フォルダ「写真」に画像、「音」に音声を入れて渡してください。'
+  const pair = {
+    sides: [
+      { name: '写真', kind: 'image' },
+      { name: '音', kind: 'audio' },
+    ],
+    text,
+  }
+  expect(pairLabel(pair)).toBe('推論するデータ (「写真」の画像と「音」の音声を入れたフォルダ)')
+  expect(pairHint(pair)).toBe(`${text}相手の無い件と読めない件は、理由を付けて飛ばします。`)
+  const beside = { sides: pair.sides.map(({ kind }) => ({ name: null, kind })), text }
+  expect(pairLabel(beside)).toBe('推論するデータ (画像と音声を入れたフォルダ)')
+})
+
+test('組で学習した式でなければ、何も言わない', () => {
+  for (const none of [null, undefined])
+    expect([sideLabel(none), sideHint(none), pairLabel(none), pairHint(none)]).toEqual([
+      null,
+      null,
+      null,
+      null,
+    ])
 })
 
 test('表の列も使う式では、使う側のファイルの場所だけを表に書くように言う', () => {

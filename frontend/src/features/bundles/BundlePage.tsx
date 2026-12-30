@@ -121,7 +121,7 @@ import {
 } from '../../lib/takes'
 import type { AskedState } from '../../lib/askedTexts'
 import { besideHint, besideLabel } from '../../lib/beside'
-import { sideHint, sideLabel } from '../../lib/given-side'
+import { pairHint, pairLabel, sideHint, sideLabel } from '../../lib/given-side'
 import { givenHint, givenLabel } from '../../lib/given-table'
 import { graphHint, graphLabel, graphTables } from '../../lib/graph-tables'
 import { filesHint, filesLabel, fileText, takenFiles } from '../../lib/takeFiles'
@@ -974,13 +974,14 @@ function PredictCard({
   const takes = takenValues(description)
   // 画像などと表の列の両方を使う式は表を置いたフォルダを, 画像などで学習して表の列だけを使う式は表のファ
   // イルだけを, グラフの頂点の表と辺の表から計算する式は表を入れたフォルダを, 組で学習して片方だけを使う式
-  // は, その側のファイルだけを渡す
+  // は, その側のファイルだけを, どちらも使う式は, 2 つを組にして置いたフォルダを渡す
   const tables = graphTables(description)
   const givenText =
     besideHint(description, bundle.given_side) ??
     givenHint(bundle.given_table) ??
     graphHint(tables) ??
-    sideHint(bundle.given_side)
+    sideHint(bundle.given_side) ??
+    pairHint(bundle.given_pair)
   const listed = takes.filter((take) => take.columns.length > 0)
   const byTable = listed.length > 0 && listed.length === takes.length
   const [takeColumns, setTakeColumns] = useState<Record<string, string>>({})
@@ -1647,6 +1648,7 @@ function PredictCard({
                                     givenLabel(bundle.given_table) ??
                                     graphLabel(tables) ??
                                     sideLabel(bundle.given_side) ??
+                                    pairLabel(bundle.given_pair) ??
                                     sourceLabel(description.items?.input_kind, description.kind))
                 }
                 value={source}
