@@ -1,6 +1,8 @@
 import json
+import re
 import shutil
 import threading
+import time
 import uuid
 from datetime import datetime
 from pathlib import Path
@@ -8,6 +10,13 @@ from typing import Any, Optional
 
 # 登録した推論パッケージの一覧のファイル
 BUNDLES_FILE = "bundles.json"
+
+# 書いている途中の結果のディレクトリの名前 (書き終えると, 名前の頭の点を取る)
+UNFINISHED = re.compile(r"\.\d{8}-\d{6}-[0-9a-f]{6}(\.writing)?")
+
+# 途中で落ちて残ったとみなすまでの, 最後に書いてからの秒数. 同じ保存場所を使う
+# 別のアプリが書いている途中かもしれないので, 長く待つ
+ABANDONED_SECONDS = 24 * 60 * 60
 
 
 class Store:
@@ -312,6 +321,39 @@ class Store:
         removed = True
 
         return removed
+
+    def drop_unfinished(self, root: Path) -> None:
+        """
+        書いている途中で落ちて残った結果を消す関数
+
+        一覧に出ないので, 使う人は気付けず, 画面から消せない
+
+        Parameters
+        ----------
+        root: Path
+            結果を置くディレクトリ
+
+        Returns
+        ----------
+        None
+        """
+        # 途中の結果の名前のものだけ (使う人が置いたものは消さない). 読めない
+        # か消せないものは残し, 起動を止めない
+        limit = time.time() - ABANDONED_SECONDS
+        try:
+            places = [place for place in root.iterdir()
+                      if UNFINISHED.fullmatch(place.name) and place.is_dir()]
+        except OSError:
+            return
+        for place in places:
+            try:
+                written = max(path.lstat().st_mtime
+                              for path in (place, *place.rglob("*")))
+            except OSError:
+                continue
+            if written < limit:
+                # リンクなら, 指す先もリンクも消さない
+                shutil.rmtree(place, ignore_errors=True)
 
     def new_result_dir(self) -> tuple[str, Path]:
         """
