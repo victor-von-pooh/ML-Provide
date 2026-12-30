@@ -2,7 +2,9 @@
 書き終える前の結果を一覧に出さず, 途中で失敗したら何も残さないことのテスト
 """
 
+import os
 import shutil
+import time
 from pathlib import Path
 from typing import Any
 
@@ -17,8 +19,9 @@ from test_chains import PROBLEM_ID, chained  # noqa: F401
 from test_writings import asks
 
 from ml_provide import api, chains
+from ml_provide.app import create_api
 from ml_provide.owned import is_busy
-from ml_provide.store import Store
+from ml_provide.store import ABANDONED_SECONDS, Store
 
 
 @pytest.fixture
@@ -239,3 +242,88 @@ def test_ignore_left_behind(
         made
     ]
     assert client.get(f"/api/results/.{made}").status_code == 404
+
+
+def test_drop_left_behind(tmp_path: Path) -> None:
+    """
+    起動するときに, 書いている途中で落ちて残った結果だけを消すことを確かめる
+    関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    old = time.time() - ABANDONED_SECONDS - 60
+    names = {
+        # 書いている途中で落ちて残ったもの
+        "results/.20260102-030405-0a1b2c": False,
+        "policy_results/.20260102-030405-0a1b2c.writing": False,
+        # 書き終えた結果と, 使う人が置いたもの
+        "results/20260102-030405-0a1b2c": True,
+        "results/.20260102-030405-memo": True,
+        "results/.20260102-030405-0a1b2c.bak": True,
+        "results/.git": True,
+        # 別のアプリが書いている途中のもの (後で書いたファイルがある)
+        "results/.20260102-030405-0a1b2d": True,
+    }
+    for name in names:
+        inside = tmp_path / name / "parts" / "0"
+        inside.mkdir(parents=True)
+        (tmp_path / name / "result.yaml").write_text("a: 1")
+        (inside / "values.csv").write_text("a")
+        for path in (inside / "values.csv", inside, inside.parent,
+                     tmp_path / name / "result.yaml", tmp_path / name):
+            os.utime(path, (old, old))
+    os.utime(tmp_path / "results/.20260102-030405-0a1b2d/parts/0/values.csv")
+
+    # 外のフォルダへのリンクは, 中身も, リンクも残す
+    link = tmp_path / "results/.20260102-030405-0a1b2e"
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    link.symlink_to(outside, target_is_directory=True)
+    (outside / "keep.csv").write_text("a")
+    for path in (outside / "keep.csv", outside):
+        os.utime(path, (old, old))
+    os.utime(link, (old, old), follow_symlinks=False)
+
+    # 仕様の書き出しでは, 保存場所に触らない
+    create_api(tmp_path, keep_verdicts=False)
+    assert all((tmp_path / name).is_dir() for name in names)
+    create_api(tmp_path)
+    assert {name: (tmp_path / name).is_dir() for name in names} == names
+    assert link.is_symlink() and (outside / "keep.csv").is_file()
+
+
+def test_start_without_clearing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    残った結果を読めなくても, 起動は止まらないことを確かめる関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        一時ディレクトリ
+    monkeypatch: pytest.MonkeyPatch
+        属性の差し替え
+
+    Returns
+    ----------
+    None
+    """
+    left = tmp_path / "results" / ".20260102-030405-0a1b2c"
+    left.mkdir(parents=True)
+
+    def refuse(path: Path, *given: Any) -> None:
+        raise PermissionError(13, "読めません", str(path))
+
+    for name in ("rglob", "iterdir"):
+        with monkeypatch.context() as patch:
+            patch.setattr(Path, name, refuse)
+            Store(tmp_path).drop_unfinished(left.parent)
+        assert left.is_dir()

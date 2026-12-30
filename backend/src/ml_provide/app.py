@@ -29,6 +29,7 @@ from ml_provide.measurements import router as measurement_router
 from ml_provide.owned import router as owned_router
 from ml_provide.pictures_api import router as picture_router
 from ml_provide.policies import router as policy_router
+from ml_provide.policy_results import results_root
 from ml_provide.policy_results import router as policy_result_router
 from ml_provide.prices import router as price_router
 from ml_provide.problems import router as problem_router
@@ -451,6 +452,13 @@ def create_api(
     # 想定外の例外は, 英語の文を出さずに固定の日本語の文にする (一番外の
     # ミドルウェアを置くので最後に呼ぶ)
     install_unexpected(app)
+
+    # 前に書いている途中で落ちて残った結果を片付ける (仕様の書き出しでは
+    # 保存場所を読まない)
+    if keep_verdicts:
+        for root in (app.state.store.results_dir,
+                     results_root(app.state.store)):
+            app.state.store.drop_unfinished(root)
 
     # 段をつないだ結果の判定のコピーを, 今の決め方で決め直して保つ (裏で
     # 行い, 起動を待たせない. ML-Studio に mount したときは lifespan が
