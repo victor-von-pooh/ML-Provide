@@ -835,7 +835,7 @@ def test_result_of_old_counting_is_not_reused(
 
 def test_kept_width_is_recounted(
     client: TestClient, tmp_path: Path,  # noqa: F811
-    monkeypatch: pytest.MonkeyPatch
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
     """
     前の式で残した結果は, 測り直さずに, 全ての項目を今の式の値と幅にして返し,
@@ -849,6 +849,8 @@ def test_kept_width_is_recounted(
         一時ディレクトリ
     monkeypatch: pytest.MonkeyPatch
         関数の差し替え
+    caplog: pytest.LogCaptureFixture
+        ログ
 
     Returns
     ----------
@@ -898,6 +900,7 @@ def test_kept_width_is_recounted(
     # 書き直せなくても, 出し直した値を返す. 途中のファイルは残さない
     path.write_text(json.dumps(old), encoding="utf-8")
     files = set(path.parent.iterdir())
+    caplog.clear()
     with monkeypatch.context() as patch:
         def full(*args: Any) -> None:
             raise OSError("容量が足りない")
@@ -906,22 +909,34 @@ def test_kept_width_is_recounted(
         assert client.get(page).json() == kept
     assert json.loads(path.read_text(encoding="utf-8")) == old
     assert set(path.parent.iterdir()) == files
+    assert "書き直せません" in caplog.text
 
-    # 出し直している間に消された結果は, 書き直して戻さない
+    # 出し直している間に, 消された結果は書き直して戻さず, 測り直された結果は前の
+    # 結果に戻さない
     recounted = measure_module.recounted
+    again = json.dumps({**kept, "measured_at": "後", "formula": mark})
+    for left in (again, None):
+        def changed(
+            content: dict[str, Any], left: Optional[str] = left
+        ) -> dict[str, Any]:
+            assert client.delete(page).status_code == 204
+            if left is not None:
+                path.write_text(left, encoding="utf-8")
+            return recounted(content)
 
-    def deleted(content: dict[str, Any]) -> dict[str, Any]:
-        assert client.delete(page).status_code == 204
-        return recounted(content)
-
-    monkeypatch.setattr(measure_module, "recounted", deleted)
-    assert client.get(page).json() == kept
+        path.write_text(json.dumps(old), encoding="utf-8")
+        with monkeypatch.context() as patch:
+            patch.setattr(measure_module, "recounted", changed)
+            assert client.get(page).json() == kept
+        if left is not None:
+            assert path.read_text(encoding="utf-8") == left
     assert set(path.parent.iterdir()) == files - {path}
     assert client.get(page).status_code == 404
 
 
 def test_broken_file_is_measured_again(
-    client: TestClient, tmp_path: Path  # noqa: F811
+    client: TestClient, tmp_path: Path,  # noqa: F811
+    caplog: pytest.LogCaptureFixture
 ) -> None:
     """
     残した結果のファイルが壊れているか前の形なら, 番号で読むときは理由を
@@ -933,6 +948,8 @@ def test_broken_file_is_measured_again(
         クライアント
     tmp_path: Path
         一時ディレクトリ
+    caplog: pytest.LogCaptureFixture
+        ログ
 
     Returns
     ----------
@@ -974,8 +991,8 @@ def test_broken_file_is_measured_again(
         json.dumps({**kept, "items": [1]}),
         json.dumps({**kept, "metrics": [{}]}),
         json.dumps({**kept, "metrics": 1}),
-        written([1]), written([10 ** 400, 1]), written([1e308, 1]),
-        written([1, 1], [1, -1])
+        written([1]), written(["数", 1]), written([10 ** 400, 1]),
+        written([1e308, 1]), written([1, 1], [1, -1])
     ):
         path.write_text(text, encoding="utf-8")
         response = client.get(f"/api/measurements/{first['id']}")
@@ -984,6 +1001,9 @@ def test_broken_file_is_measured_again(
         again = post(client, bundle, evaluation_of(csv))["measurement"]
         assert again["id"] == first["id"]
         assert again["metrics"] == first["metrics"]
+
+    # 出し直せない理由は, ログにだけ残す
+    assert "出し直せません: ZeroDivisionError" in caplog.text
 
     # 壊れたファイルも消せる
     path.write_text("{", encoding="utf-8")

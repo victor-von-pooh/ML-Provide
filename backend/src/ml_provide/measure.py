@@ -101,8 +101,8 @@ LOGGER = logging.getLogger(__name__)
 MEASUREMENTS_DIR = "measurements"
 ID_PATTERN = re.compile(r"[0-9a-f]{32}")
 
-# 残した結果を置き換えるか消す間の鍵. 出し直している間に消された結果を, 書き直し
-# て戻さないため
+# 残した結果を置き換えるか消す間の鍵. 出し直している間に消されたか測り直された結
+# 果を, 前の結果で書き直さないため
 FILE_LOCK = threading.Lock()
 
 # 残した結果の値と幅を出した式の印. 幅を求める ML-Quest のコードの中身から決
@@ -675,6 +675,29 @@ def measurement_file(store: Store, measurement_id: str) -> Path:
     return path
 
 
+def file_mark(path: Path) -> Optional[tuple[int, int, int]]:
+    """
+    ファイルが書き直されたかを見分ける印を返す関数
+
+    Parameters
+    ----------
+    path: Path
+        ファイルの場所
+
+    Returns
+    ----------
+    mark: Optional[tuple[int, int, int]]
+        ファイルの番号, 書いた時刻, 大きさ (ファイルが無ければ None)
+    """
+    try:
+        found = path.stat()
+    except FileNotFoundError:
+        return None
+    mark = (found.st_ino, found.st_mtime_ns, found.st_size)
+
+    return mark
+
+
 def read_measurement(
     store: Store, measurement_id: str
 ) -> Optional[dict[str, Any]]:
@@ -705,10 +728,10 @@ def read_measurement(
     if not ID_PATTERN.fullmatch(measurement_id):
         return None
     reason = UNREADABLE.format(name=measurement_id)
+    path = measurement_file(store, measurement_id)
+    mark = file_mark(path)
     try:
-        content = json.loads(measurement_file(store, measurement_id).read_text(
-            encoding="utf-8"
-        ))
+        content = json.loads(path.read_text(encoding="utf-8"))
     except FileNotFoundError:
         return None
     except (OSError, ValueError) as error:
@@ -730,7 +753,7 @@ def read_measurement(
                        measurement_id, error)
         raise ValueError(reason) from error
     try:
-        write_measurement(store, measurement_id, content, only_kept=True)
+        write_measurement(store, measurement_id, content, mark)
     except OSError as error:
         # 書き直せなくても, 出し直した値は返せる
         LOGGER.warning("測った結果 %s を書き直せません: %r",
@@ -770,7 +793,7 @@ def recounted(content: dict[str, Any]) -> dict[str, Any]:
 
 def write_measurement(
     store: Store, measurement_id: str, content: dict[str, Any],
-    only_kept: bool = False
+    kept: Optional[tuple[int, int, int]] = None
 ) -> None:
     """
     測った結果を, 値と幅を出した式の印と一緒に, 隣に書いてから置き換える関数
@@ -783,8 +806,9 @@ def write_measurement(
         測った結果の番号
     content: dict[str, Any]
         ml_quest.measured の値
-    only_kept: bool = False
-        今もファイルがあるときだけ置き換えるか
+    kept: Optional[tuple[int, int, int]] = None
+        出し直す前に読んだファイルの印 (file_mark). 今も同じファイルのときだけ
+        置き換える. 省くといつも書く
 
     Returns
     ----------
@@ -797,7 +821,7 @@ def write_measurement(
     try:
         temporary.write_text(text, encoding="utf-8")
         with FILE_LOCK:
-            if path.is_file() or not only_kept:
+            if kept is None or file_mark(path) == kept:
                 temporary.replace(path)
     finally:
         temporary.unlink(missing_ok=True)
