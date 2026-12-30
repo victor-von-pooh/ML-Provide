@@ -1334,10 +1334,8 @@ parquet = [
 [[package]]
 name = "ml-found"
 version = "0.1.0"
-source = { git = "https://github.com/victor-von-pooh/ML-Found.git#e1f98b91e178ad1c7d9ac4c3bda600c9c228bdf8" }
+source = { git = "https://github.com/victor-von-pooh/ML-Found.git#432c31f8dd6ef53e133a84bb89c17778aa5145ad" }
 dependencies = [
-    { name = "contourpy", version = "1.3.3", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
-    { name = "contourpy", version = "1.4.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
     { name = "matplotlib" },
     { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
     { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
@@ -1390,8 +1388,10 @@ provides-extras = ["all", "huggingface", "dev"]
 [[package]]
 name = "ml-modelcontrol"
 version = "0.1.0"
-source = { git = "https://github.com/victor-von-pooh/ML-ModelControl.git#c190141e10670ee5454c0ad406b82f881ff04e66" }
+source = { git = "https://github.com/victor-von-pooh/ML-ModelControl.git#f7d41b0414bcb368664693fa1d5260b0f3eeeafc" }
 dependencies = [
+    { name = "contourpy", version = "1.3.3", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
+    { name = "contourpy", version = "1.4.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
     { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
     { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
     { name = "pyyaml" },
