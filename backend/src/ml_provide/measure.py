@@ -673,7 +673,8 @@ def read_measurement(
     Returns
     ----------
     content: Optional[dict[str, Any]]
-        ml_quest.measured の値 (無いか, 番号の形が違う場合は None)
+        ml_quest.measured の値 (無いか, 番号の形が違う場合は None). 値と幅は,
+        残した 1 件ごとの数から今の式で出し直す
 
     Raises
     ----------
@@ -699,8 +700,41 @@ def read_measurement(
         raise ValueError(reason)
     if lacks_recut(content):
         raise ValueError(OLD_PERIOD.format(name=measurement_id))
+    try:
+        content = recounted(content)
+    except (AttributeError, KeyError, TypeError, ValueError) as error:
+        raise ValueError(reason) from error
 
     return content
+
+
+def recounted(content: dict[str, Any]) -> dict[str, Any]:
+    """
+    残した結果の値と幅を, 1 件ごとの数から出し直す関数
+
+    幅の式を直した ML-Quest に上げても, 残した結果には前の式の幅が入って
+    いる. そのまま使うと, 今の式で出す相手の幅と混ざって, 前に測ったか新しく
+    測ったかで答えが変わってしまう
+
+    Parameters
+    ----------
+    content: dict[str, Any]
+        残した ml_quest.measured の値
+
+    Returns
+    ----------
+    fresh: dict[str, Any]
+        値と幅だけを今の式で出し直した値 (元は変えない)
+    """
+    metrics = [
+        {**entry, **asdict(ml_quest.summarize(
+            content["items"], entry["name"], entry["form"]
+        ))}
+        for entry in content["metrics"]
+    ]
+    fresh = {**content, "metrics": metrics}
+
+    return fresh
 
 
 def write_measurement(

@@ -833,6 +833,52 @@ def test_result_of_old_counting_is_not_reused(
     assert post(client, bundle, evaluation_of(csv))["measurement"] == new
 
 
+def test_kept_width_is_recounted(
+    client: TestClient, tmp_path: Path,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    前の式の幅で残した結果も, 測り直さずに, 今の式の値と幅で返すことを確かめる
+    関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+    monkeypatch: pytest.MonkeyPatch
+        関数の差し替え
+
+    Returns
+    ----------
+    None
+    """
+    csv = tmp_path / "rows.csv"
+    amount_rows().to_csv(csv, index=False)
+    bundle = add_amount(client, tmp_path)
+    evaluation = evaluation_of(csv)
+    first = post(client, bundle, evaluation)["measurement"]
+    path = kept_in(client) / f"{first['id']}.json"
+    kept = json.loads(path.read_text(encoding="utf-8"))
+    for entry in kept["metrics"]:
+        entry.update(value=9.0, low=8.0, high=10.0, count=1, reason="前の式")
+    path.write_text(json.dumps(kept), encoding="utf-8")
+
+    # 値と幅だけが変わり, 測った日時などは残したまま
+    read = client.get(f"/api/measurements/{first['id']}").json()
+    assert read == {**kept, "metrics": first["metrics"]}
+    calls: list[str] = []
+    original = ml_inference.measure_bundle
+    monkeypatch.setattr(
+        ml_inference, "measure_bundle",
+        lambda *args, **kwargs: calls.append("測った")
+        or original(*args, **kwargs)
+    )
+    assert post(client, bundle, evaluation)["measurement"] == first
+    assert calls == []
+
+
 def test_broken_file_is_measured_again(
     client: TestClient, tmp_path: Path  # noqa: F811
 ) -> None:
@@ -856,7 +902,14 @@ def test_broken_file_is_measured_again(
     bundle = add_amount(client, tmp_path)
     first = post(client, bundle, evaluation_of(csv))["measurement"]
     path = kept_in(client) / f"{first['id']}.json"
-    for text in ("{", '{"format_version": 0}', "[]"):
+    kept = json.loads(path.read_text(encoding="utf-8"))
+    for text in (
+        "{", '{"format_version": 0}', "[]",
+        json.dumps({**kept, "items": None}),
+        json.dumps({**kept, "items": [1]}),
+        json.dumps({**kept, "metrics": [{}]}),
+        json.dumps({**kept, "metrics": 1})
+    ):
         path.write_text(text, encoding="utf-8")
         response = client.get(f"/api/measurements/{first['id']}")
         assert response.status_code == 400
