@@ -1,6 +1,6 @@
 """
 点群の 1 点ずつの値 (面の圧力や部位の番号など) を求めた結果を, 渡した点群の図の色分けで
-見せるための API のテスト
+見せるための API のテスト. 正解も渡した結果では, 正解と差も同じ図で見せる
 """
 import importlib.util
 import os
@@ -27,6 +27,9 @@ WHOLE = all(
     importlib.util.find_spec(name) is not None
     for name in ("ml_eda.pointvalues", "ml_inference.point_answers")
 )
+
+# 点ごとの正解と比べる部品のある版か
+COMPARED = importlib.util.find_spec("ml_inference.paired_scores") is not None
 
 __all__ = ["client"]
 
@@ -97,6 +100,91 @@ def shown(
     meta = {"source_path": str(root), "point_shape": [*raw.shape[1:]],
             "created_at": f"{1999 if late else 2999}-01-01T00:00:00+00:00"}
     view = point_view(meta, data.frame, row, None, raw, part)
+
+    return view
+
+
+def read_target(
+    dataset: Any, data: Any, row: int, truth: dict[str, Any], whole: bool
+) -> np.ndarray:
+    """
+    ML-Inference の部品の代わりに, 書いた正解の値を読む関数
+
+    Parameters
+    ----------
+    dataset: Any
+        学習に使ったデータセット (使わない)
+    data: Any
+        推論したデータ
+    row: int
+        件の番号
+    truth: dict[str, Any]
+        正解の値の記録
+    whole: bool
+        渡した全ての点の値を読むか
+
+    Returns
+    ----------
+    target: np.ndarray
+        (点の数, 1 点の値の数) の値
+
+    Raises
+    ----------
+    ValueError
+        配列に数でない値がある場合
+    """
+    assert whole
+    place = data.frame[truth["column"]].iloc[row]
+    target: np.ndarray = np.load(Path(data.source["root"]) / place)
+    if np.isnan(target).any():
+        raise ValueError("数でない値があります。欠けた所を埋めてください。")
+
+    return target
+
+
+def compared(
+    monkeypatch: pytest.MonkeyPatch, root: Path, raw: np.ndarray,
+    side: str, part: Optional[int] = None, row: int = 1, **cells: Any
+) -> dict[str, Any]:
+    """
+    正解も入ったデータを推論したとみなして, 1 件の点の位置と値を返す関数
+
+    Parameters
+    ----------
+    monkeypatch: pytest.MonkeyPatch
+        差し替え
+    root: Path
+        write_clouds の書いたディレクトリ
+    raw: np.ndarray
+        (点の数, 1 点の値の数) の予測
+    side: str
+        色にするもの
+    part: Optional[int] = None
+        色分けに使う値の番号
+    row: int = 1
+        行の位置
+    **cells: Any
+        結果の表の, 全ての行に入れる値 (rmse や learned など)
+
+    Returns
+    ----------
+    view: dict[str, Any]
+        point_view の値
+    """
+    data = load_data(root, loader="pointcloud")
+    # (点ごとの値の組を読まない版の ML-EDA でも確かめられるように, 列を足す)
+    data.frame["force"] = [
+        f"force/{index:02}.npy" for index in range(len(COUNTS))
+    ]
+    monkeypatch.setattr(point_views, "result_data", lambda *_: (data, None))
+    monkeypatch.setattr(point_views, "TRUTH_READER", __name__)
+    meta = {"source_path": str(root), "point_shape": [*raw.shape[1:]],
+            "created_at": "2999-01-01T00:00:00+00:00",
+            "formula": {"paired_truth": {"column": "force"}},
+            "truth_metric": {"column": "force"}}
+    bundle: Any = SimpleNamespace(dataset=None)
+    view = point_view(meta, data.frame.assign(**cells), row, bundle, raw,
+                      part, side)
 
     return view
 
@@ -202,6 +290,133 @@ def test_changed_clouds_are_told(
     gone = point_view({"source_path": str(tmp_path), "point_shape": []},
                       data.frame, 1, None, np.zeros((40, 1)), None)
     assert gone["points"] is None and "見つかりません" in gone["note"]
+
+
+def test_truths_and_gaps_are_shown(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    正解は求めた値と同じ色の範囲で, 差は 0 が真ん中になる範囲で, 点の順に返す. 3 つの
+    値をまとめると, 差の大きさになる. この件の誤差も, 選んだ値だけで数える
+
+    Parameters
+    ----------
+    tmp_path: Path
+        一時ディレクトリ
+    monkeypatch: pytest.MonkeyPatch
+        差し替え
+
+    Returns
+    ----------
+    None
+    """
+    write_clouds(tmp_path, (3,))
+    truth = np.load(tmp_path / "force/01.npy")
+    gap = np.random.default_rng(1).normal(size=truth.shape)
+    raw = (truth + gap).astype("float32")
+    raw[LOST] = np.nan
+    kept = np.setdiff1d(np.arange(COUNTS[1]), LOST)
+    views = {side: compared(monkeypatch, tmp_path, raw, side, 1)
+             for side in ("prediction", "target", "diff")}
+    for side, values in (("prediction", raw), ("target", truth),
+                         ("diff", gap)):
+        view = views[side]
+        assert view["side"] == side and view["sides"] == [*views]
+        assert np.allclose(view["values"], values[kept, 1], atol=1e-5)
+        assert view["errors"]["rmse"] == pytest.approx(
+            np.sqrt((gap[kept, 1] ** 2).mean()), rel=1e-4
+        )
+        assert (view["lost"], view["note"]) == (len(LOST), None)
+    both = np.concatenate([raw[kept, 1], truth[kept, 1]])
+    for side in ("prediction", "target"):
+        assert views[side]["low"] == pytest.approx(both.min())
+        assert views[side]["high"] == pytest.approx(both.max())
+    largest = np.abs(gap[kept, 1]).max()
+    assert views["diff"]["high"] == pytest.approx(largest, rel=1e-4)
+    assert views["diff"]["low"] == -views["diff"]["high"]
+
+    whole = compared(monkeypatch, tmp_path, raw, "diff", learned=True)
+    sizes = np.linalg.norm(gap[kept], axis=1)
+    assert np.allclose(whole["values"], sizes, atol=1e-5)
+    assert (whole["low"], whole["high"]) == (0, pytest.approx(sizes.max()))
+    assert whole["errors"]["mae"] == pytest.approx(
+        np.abs(gap[kept]).mean(), rel=1e-4
+    )
+    assert "学習に使った件なので" in whole["note"]
+
+
+def test_numbers_of_truths_share_the_colors(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    求めた値も正解も種類の番号なら, 番号ごとの色にする. 片方だけなら, 同じ色の範囲で見
+    比べられるように, 大きさのある値として扱う
+
+    Parameters
+    ----------
+    tmp_path: Path
+        一時ディレクトリ
+    monkeypatch: pytest.MonkeyPatch
+        差し替え
+
+    Returns
+    ----------
+    None
+    """
+    write_clouds(tmp_path, (1,))
+    numbers = np.arange(COUNTS[0])[:, None] % 3.0
+    np.save(tmp_path / "force/00.npy", numbers)
+    same = compared(monkeypatch, tmp_path, numbers[::-1], "target", row=0)
+    assert [item["label"] for item in same["labels"]] == [0, 1, 2]
+    apart = compared(monkeypatch, tmp_path, numbers + 0.5, "target", row=0)
+    assert apart["labels"] is None
+    assert (apart["low"], apart["high"]) == (0, 2.5)
+
+
+def test_truths_that_cannot_be_shown_are_told(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    正解の無い件, 読めない正解, 推論した後に変わった正解は, 図の代わりに理由を返す. 求
+    めた値はそのまま見せる
+
+    Parameters
+    ----------
+    tmp_path: Path
+        一時ディレクトリ
+    monkeypatch: pytest.MonkeyPatch
+        差し替え
+
+    Returns
+    ----------
+    None
+    """
+    write_clouds(tmp_path, (1,))
+    raw = np.zeros((COUNTS[0], 1), "float32")
+
+    def told(**cells: Any) -> str:
+        view = compared(monkeypatch, tmp_path, raw, "diff", row=0, **cells)
+        assert view["points"] is None and view["values"] == []
+        assert set(view["errors"].values()) == {None}
+        plain = compared(monkeypatch, tmp_path, raw, "prediction", row=0,
+                         **cells)
+        assert plain["values"] == [0.0] * COUNTS[0]
+        assert plain["note"] is None
+
+        return str(view["note"])
+
+    assert told(force=None) == "この件には正解がありません。"
+    assert "誤差と合わないので" in told(rmse=99.0)
+    assert "見つかりません" in told(force="force/09.npy")
+    np.save(tmp_path / "force/00.npy", np.zeros((COUNTS[0], 2)))
+    assert "形 12 x 2 が、求めた値の形 12 x 1 と違うので" in told()
+    np.save(tmp_path / "force/00.npy", np.full((COUNTS[0], 1), np.nan))
+    broken = told()
+    assert "数でない値があります。" in broken and "欠けた所" not in broken
+    assert "推論し直してください" in broken
+
+    with pytest.raises(ValueError, match="見比べる正解がありません"):
+        point_view({"point_shape": []}, None, 0, None, raw, None, "target")
 
 
 def test_numbers_are_counted() -> None:
@@ -339,3 +554,70 @@ def test_answers_are_shown_on_the_given_cloud(
                            np.linalg.norm(made[known], axis=1), atol=1e-5)
     refused = client.get(f"{place}/points/1", params={"part": 9})
     assert refused.status_code == 400 and "1 点の値は 9 個" in refused.text
+
+
+@pytest.mark.skipif(not (WHOLE and COMPARED),
+                    reason="点ごとの正解と比べられない版のため")
+def test_answers_are_compared_with_the_truths(
+    client: TestClient, tmp_path: Path
+) -> None:
+    """
+    学習で比べた値も入ったデータを推論すると, 正解と差も, 渡した点の順に返り, この件の誤
+    差は結果の表と同じになる
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    write_clouds(tmp_path / "data", (3,))
+    model = {
+        "format_version": 1, "inputs": {"x": {"shape": [2, EVEN, 3]}},
+        "nodes": {"line": {"unit": "nn.Linear", "inputs": "x",
+                           "params": {"in_features": 3, "out_features": 3}}},
+        "outputs": {"out": "line"},
+    }
+    result_id = infer(client, tmp_path, tmp_path / "data", {
+        "inputs": {"x": {"shape": [2, EVEN, 3], "dtype": "float32",
+                         "source": "x"}},
+        "models": {"g": {"spec": model, "inputs": ["x"]}},
+        "outputs": {"value": {"shape": [2, EVEN, 3], "dtype": "float32"}},
+        "ui": {"paired_truth": {"data": "力", "compared": "差",
+                                "source": "force"}},
+    }, {"item_steps": [{"op": "sample_points", "points": EVEN}],
+        "materials": [{"name": "force", "kind": "array", "column": "force"}]})
+    learned = client.get(f"/api/results/{result_id}/points/0",
+                         params={"side": "diff"}).json()
+    assert "学習に使った件なので" in learned["note"]
+
+    # 学習に使っていない, 値の違うデータ
+    for path in (tmp_path / "data/force").iterdir():
+        np.save(path, np.load(path) + 1)
+    (tmp_path / "data").rename(tmp_path / "fresh")
+    for path in (tmp_path / "fresh/shape").iterdir():
+        np.savetxt(path, np.loadtxt(path) * 0.5)
+    added = client.get(f"/api/results/{result_id}").json()["bundle_id"]
+    done = client.post(f"/api/bundles/{added}/predict",
+                       json={"source": str(tmp_path / "fresh")}).json()
+    place = f"/api/results/{done['id']}"
+    for row in client.get(f"{place}/rows").json()["rows"]:
+        at = row["index"]
+        truth = np.load(tmp_path / f"fresh/force/{at:02}.npy")
+        made, target, diff = (client.get(
+            f"{place}/points/{at}", params={"side": side, "part": 2}
+        ).json() for side in ("prediction", "target", "diff"))
+        kept = [index for index in range(COUNTS[at])
+                if at != 1 or index not in LOST]
+        assert np.allclose(target["values"], truth[kept, 2], atol=1e-5)
+        assert np.allclose(diff["values"], np.subtract(
+            made["values"], target["values"]
+        ), atol=1e-5)
+        whole = client.get(f"{place}/points/{at}").json()["errors"]["rmse"]
+        assert whole == pytest.approx(row["rmse"], rel=1e-4)
+        assert diff["note"] is None
