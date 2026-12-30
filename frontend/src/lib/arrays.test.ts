@@ -4,6 +4,7 @@ import names from '../test/names.json'
 import {
   arrayHeadings,
   arrayRowColumns,
+  arraySourceHint,
   errorHeading,
   gapText,
   placeText,
@@ -128,4 +129,20 @@ test('配列の中の位置は, 図の読み取りの文と同じ軸の名前で
   expect(placeText([1, 4, 6, 16, 20], [2, 5, 3, 12])).toBe(
     '軸 1 の位置 2、軸 2 の位置 5、縦 3、横 12',
   )
+})
+
+const NOT_COMPARED = '正解は無くてよい (渡しても、この推論パッケージでは予測と比べない)。'
+
+test.each([
+  ['array', '学習のときと同じ形の配列を、1 件ずつ並べる。正解の配列は無くてよい'],
+  ['table', `学習のときと同じ列の表を渡す。1 行が 1 件になる。${NOT_COMPARED}読めない行は`],
+  ['timeseries', `学習のときと同じ列の表を渡す。1 行が 1 件になる。${NOT_COMPARED}読めない行は`],
+  ['image', `学習のときと同じ種類のデータを、1 件ずつ並べる。${NOT_COMPARED}読めない件は`],
+  ['audio', `学習のときと同じ種類のデータを、1 件ずつ並べる。${NOT_COMPARED}読めない件は`],
+])('推論するデータの欄に, 入力の種類 (%s) に合わせて渡す物を書く', (kind, words) => {
+  expect(arraySourceHint(kind, true)).toContain(words)
+})
+
+test('入力も数値の配列で, 式を使わないときは, 正解の配列と比べられることを書く', () => {
+  expect(arraySourceHint('array', false)).toContain('正解の配列は有っても無くてもかまわない')
 })

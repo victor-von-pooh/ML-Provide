@@ -1665,7 +1665,7 @@ function PredictCard({
                                     : givenText !== null
                                       ? givenText
                                       : outputForm === ARRAY_FORM
-                                        ? arraySourceHint(!!description.formula)
+                                        ? arraySourceHint(description.kind, !!description.formula)
                                         : description.items
                                           ? '学習のときと同じ 1 件の扱いをかける (撮影は同じ正規化も)。読めない件は理由を付けて飛ばす。'
                                           : reads
