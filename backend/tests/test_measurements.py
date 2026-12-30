@@ -833,8 +833,110 @@ def test_result_of_old_counting_is_not_reused(
     assert post(client, bundle, evaluation_of(csv))["measurement"] == new
 
 
+def test_kept_width_is_recounted(
+    client: TestClient, tmp_path: Path,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """
+    前の式で残した結果は, 測り直さずに, 全ての項目を今の式の値と幅にして返し,
+    今の式で残した結果は, 出し直さずに返すことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+    monkeypatch: pytest.MonkeyPatch
+        関数の差し替え
+    caplog: pytest.LogCaptureFixture
+        ログ
+
+    Returns
+    ----------
+    None
+    """
+    csv = tmp_path / "rows.csv"
+    amount_rows().to_csv(csv, index=False)
+    bundle = add_amount(client, tmp_path)
+    evaluation = evaluation_of(csv, guards=[
+        {"name": "rmse", "better": "lower", "line": 5.0}
+    ])
+    options = {"group_column": "member"}
+    first = post(client, bundle, evaluation, **options)["measurement"]
+    assert [entry["groups"] for entry in first["metrics"]] == [20, 20]
+    page = f"/api/measurements/{first['id']}"
+    path = kept_in(client) / f"{first['id']}.json"
+    kept = json.loads(path.read_text(encoding="utf-8"))
+    mark = kept.pop("formula")
+    assert client.get(page).json() == kept
+    assert kept["metrics"] == first["metrics"]
+
+    # 式の印が無いか違えば, 値と幅だけを出し直して書き直す. 測った日時などは残
+    # したまま
+    fake = {"value": 9.0, "low": 8.0, "high": 10.0, "count": 1, "groups": 1,
+            "reason": "前の式"}
+    old = {**kept, "metrics": [{**entry, **fake} for entry in kept["metrics"]]}
+    for marked in (old, {**old, "formula": "前の印"}):
+        path.write_text(json.dumps(marked), encoding="utf-8")
+        assert client.get(page).json() == kept
+        assert json.loads(path.read_text(encoding="utf-8")) == {
+            **kept, "formula": mark
+        }
+    path.write_text(json.dumps({**old, "formula": mark}), encoding="utf-8")
+    assert client.get(page).json() == old
+
+    path.write_text(json.dumps(old), encoding="utf-8")
+    calls: list[str] = []
+    original = ml_inference.measure_bundle
+    monkeypatch.setattr(
+        ml_inference, "measure_bundle",
+        lambda *args, **kwargs: calls.append("測った")
+        or original(*args, **kwargs)
+    )
+    again = post(client, bundle, evaluation, **options)["measurement"]
+    assert again == first and calls == []
+
+    # 書き直せなくても, 出し直した値を返す. 途中のファイルは残さない
+    path.write_text(json.dumps(old), encoding="utf-8")
+    files = set(path.parent.iterdir())
+    caplog.clear()
+    with monkeypatch.context() as patch:
+        def full(*args: Any) -> None:
+            raise OSError("容量が足りない")
+
+        patch.setattr(Path, "replace", full)
+        assert client.get(page).json() == kept
+    assert json.loads(path.read_text(encoding="utf-8")) == old
+    assert set(path.parent.iterdir()) == files
+    assert "書き直せません" in caplog.text
+
+    # 出し直している間に, 消された結果は書き直して戻さず, 測り直された結果は前の
+    # 結果に戻さない
+    recounted = measure_module.recounted
+    again = json.dumps({**kept, "measured_at": "後", "formula": mark})
+    for left in (again, None):
+        def changed(
+            content: dict[str, Any], left: Optional[str] = left
+        ) -> dict[str, Any]:
+            assert client.delete(page).status_code == 204
+            if left is not None:
+                path.write_text(left, encoding="utf-8")
+            return recounted(content)
+
+        path.write_text(json.dumps(old), encoding="utf-8")
+        with monkeypatch.context() as patch:
+            patch.setattr(measure_module, "recounted", changed)
+            assert client.get(page).json() == kept
+        if left is not None:
+            assert path.read_text(encoding="utf-8") == left
+    assert set(path.parent.iterdir()) == files - {path}
+    assert client.get(page).status_code == 404
+
+
 def test_broken_file_is_measured_again(
-    client: TestClient, tmp_path: Path  # noqa: F811
+    client: TestClient, tmp_path: Path,  # noqa: F811
+    caplog: pytest.LogCaptureFixture
 ) -> None:
     """
     残した結果のファイルが壊れているか前の形なら, 番号で読むときは理由を
@@ -846,6 +948,8 @@ def test_broken_file_is_measured_again(
         クライアント
     tmp_path: Path
         一時ディレクトリ
+    caplog: pytest.LogCaptureFixture
+        ログ
 
     Returns
     ----------
@@ -856,7 +960,40 @@ def test_broken_file_is_measured_again(
     bundle = add_amount(client, tmp_path)
     first = post(client, bundle, evaluation_of(csv))["measurement"]
     path = kept_in(client) / f"{first['id']}.json"
-    for text in ("{", '{"format_version": 0}', "[]"):
+    kept = json.loads(path.read_text(encoding="utf-8"))
+    kept.pop("formula")
+
+    def written(*values: list[Any]) -> str:
+        """
+        1 件ごとの数を書き換えたファイルの中身を返す関数
+
+        Parameters
+        ----------
+        *values: list[Any]
+            件に順に入れる分子と分母 (足りなければ繰り返す)
+
+        Returns
+        ----------
+        text: str
+            ファイルの中身
+        """
+        items = [
+            {**item, "values": {
+                name: values[place % len(values)] for name in item["values"]
+            }} for place, item in enumerate(kept["items"])
+        ]
+
+        return json.dumps({**kept, "items": items})
+
+    for text in (
+        "{", '{"format_version": 0}', "[]",
+        json.dumps({**kept, "items": None}),
+        json.dumps({**kept, "items": [1]}),
+        json.dumps({**kept, "metrics": [{}]}),
+        json.dumps({**kept, "metrics": 1}),
+        written([1]), written(["数", 1]), written([10 ** 400, 1]),
+        written([1e308, 1]), written([1, 1], [1, -1])
+    ):
         path.write_text(text, encoding="utf-8")
         response = client.get(f"/api/measurements/{first['id']}")
         assert response.status_code == 400
@@ -865,12 +1002,52 @@ def test_broken_file_is_measured_again(
         assert again["id"] == first["id"]
         assert again["metrics"] == first["metrics"]
 
+    # 出し直せない理由は, ログにだけ残す
+    assert "出し直せません: ZeroDivisionError" in caplog.text
+
     # 壊れたファイルも消せる
     path.write_text("{", encoding="utf-8")
     assert client.delete(
         f"/api/measurements/{first['id']}"
     ).status_code == 204
     assert not path.exists()
+
+
+def test_closed_folder_is_told(
+    client: TestClient, tmp_path: Path,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    保存フォルダを開けなければ, 壊れたファイルと同じように理由を返すことを確か
+    める関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+    monkeypatch: pytest.MonkeyPatch
+        pytest が用意する差し替え
+
+    Returns
+    ----------
+    None
+    """
+    csv = tmp_path / "rows.csv"
+    amount_rows().to_csv(csv, index=False)
+    bundle = add_amount(client, tmp_path)
+    first = post(client, bundle, evaluation_of(csv))["measurement"]
+
+    def closed(path: Path) -> None:
+        """開けないフォルダの中のファイルを見る関数"""
+        raise PermissionError(13, "Permission denied", str(path))
+
+    monkeypatch.setattr(measure_module, "file_mark", closed)
+    found = client.get(f"/api/measurements/{first['id']}")
+    assert found.status_code == 400
+    assert "測り直してください" in found.json()["detail"]
+
 
 
 def test_data_changed_while_measuring(
@@ -1216,9 +1393,10 @@ def test_reads_and_deletes_by_number(
                        if key not in ("id", "notes")}
     assert client.get("/api/results").json() == []
 
-    # 無い番号と, 測った結果を置く場所の外を指す番号
+    # 無い番号と, 番号の形でない名前と, 測った結果を置く場所の外を指す番号
     kept = kept_in(client)
-    shutil.copy(kept / f"{view['id']}.json", kept.parent / "secret.json")
+    for place in (kept.parent / "secret.json", kept / "abc.json"):
+        shutil.copy(kept / f"{view['id']}.json", place)
     for name in ("0" * 32, "abc", "..%2Fsecret", "..\\secret"):
         assert client.get(f"/api/measurements/{name}").status_code == 404
         assert client.delete(f"/api/measurements/{name}").status_code == 404
