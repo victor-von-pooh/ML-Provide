@@ -266,6 +266,7 @@ def test_drop_left_behind(tmp_path: Path) -> None:
         # 書き終えた結果と, 使う人が置いたもの
         "results/20260102-030405-0a1b2c": True,
         "results/.20260102-030405-memo": True,
+        "results/.20260102-030405-0a1b2c.bak": True,
         "results/.git": True,
         # 別のアプリが書いている途中のもの (後で書いたファイルがある)
         "results/.20260102-030405-0a1b2d": True,
