@@ -242,6 +242,8 @@ def test_set_aside_tells_reason(
         (" ", "{root}/評価", set_aside_module.NO_SOURCE),
         ("{csv}", " ", set_aside_module.NO_DIRECTORY),
         ("{root}/無い.csv", "{root}/評価", "{root}/無い.csv がありません。"),
+        ("~無いユーザー/行.csv", "{root}/評価",
+         set_aside_module.UNOPENED.format(path="~無いユーザー/行.csv")),
         ("{csv}", "{csv}",
          set_aside_module.EXISTS.format(directory="{csv}")),
         ("{csv}", "{csv}/中/評価",
@@ -292,6 +294,53 @@ def test_set_aside_refuses(
                          directory.format(**places))
     assert (status, found["detail"]) == (400, reason.format(**places))
     assert sorted(tmp_path.rglob("*")) == before
+
+
+def test_similar_names_are_the_same_place() -> None:
+    """
+    大文字と小文字や, 濁点の付け方だけが違う名前を, 同じ場所と見ることを確かめる
+    関数
+
+    Parameters
+    ----------
+    None
+
+    Returns
+    ----------
+    None
+    """
+    place = set_aside_module.same_name(Path("/Data/が/A"))
+    assert place == set_aside_module.same_name(Path("/data/か\u3099/a"))
+    assert place != set_aside_module.same_name(Path("/data/か/a"))
+
+
+def test_set_aside_finds_bundle_by_other_name(
+    client: TestClient, tmp_path: Path  # noqa: F811
+) -> None:
+    """
+    大文字と小文字を区別しない OS では, 名前の書き方を変えても, 推論パッケージ
+    の中には書き出せないことを確かめる関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    bundle, csv = add_split(client, tmp_path)
+    place = Path(client.get(f"/api/bundles/{bundle}").json()["path"])
+    other = place.parent.with_name(place.parent.name.swapcase()) / place.name
+    if not other.exists():
+        pytest.skip("大文字と小文字を区別する OS")
+    before = sorted(place.rglob("*"))
+    status, found = call(client, bundle, str(csv), str(other / "評価"))
+    assert (status, found["detail"]) == (400, set_aside_module.INSIDE)
+    assert sorted(place.rglob("*")) == before
 
 
 def test_set_aside_explains_encoding(
@@ -594,8 +643,10 @@ def test_set_aside_runs_one_at_a_time(
         release.set()
         for thread in threads:
             thread.join(60)
-    assert [status for status, _ in answers] == [200, 400]
-    assert answers[1][1]["detail"] == set_aside_module.EXISTS.format(
+    # (返事が届く順は決まらない)
+    (first, _), (second, refused) = sorted(answers, key=lambda one: one[0])
+    assert (first, second) == (200, 400)
+    assert refused["detail"] == set_aside_module.EXISTS.format(
         directory=(tmp_path / "評価").resolve()
     )
 

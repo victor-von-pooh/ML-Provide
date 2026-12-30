@@ -19,6 +19,7 @@ from ml_provide.set_aside import (
     SET_ASIDE_LOCK,
     Watched,
     absolute_path,
+    lacking_reason,
     opened_bundle,
     writable_directory,
     write_error,
@@ -118,7 +119,8 @@ def widen_evaluation(
             )
         except Exception as error:
             raise write_error(
-                error, directory, bundles[-1], files, NO_COLUMNS
+                error, directory, files,
+                lacking_reason(error, bundles[-1], NO_COLUMNS)
             ) from error
 
     return result
