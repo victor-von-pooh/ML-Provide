@@ -7,6 +7,7 @@ import type { Names } from '../lib/labels'
 import type {
   AppInfo,
   Answers,
+  ArrayChoices,
   ArtifactPreview,
   AskedFile,
   AskedText,
@@ -203,6 +204,9 @@ export function createApi(base: string, problemBase?: string) {
     /** 推論するファイルを推論パッケージ 1 つの読み方 (と重ねる読み方) で読めるかと, 読み方の案 */
     bundleReading: (id: string, body: { source: string; options?: ShapeOptions }) =>
       request<FileReading>(`${base}/bundles/${encodeURIComponent(id)}/reading`, json('POST', body)),
+    /** 推論するデータの中で, 入力と正解に選べる数値の配列 */
+    arrays: (id: string, body: { source: string; options?: ShapeOptions }) =>
+      request<ArrayChoices>(`${base}/bundles/${encodeURIComponent(id)}/arrays`, json('POST', body)),
     /** 段をつないだ結果の最終の答えと途中の段の表 */
     resultChain: (id: string) => request<ChainDetail>(`${base}/results/${id}/chain`),
     /** 実験から登録した推論パッケージの, 元のデータセットのテスト用の分割 */

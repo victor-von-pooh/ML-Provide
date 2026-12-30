@@ -139,6 +139,7 @@ import { CompareResultsCard, MAX_COMPARE } from '../results/CompareResultsCard'
 import { DecisionEditor } from '../results/DecisionEditor'
 import { RulesEditor } from '../results/RulesEditor'
 import { SideBySideCard } from '../sideBySide/SideBySideCard'
+import { ArrayPicks } from './ArrayPicks'
 import { AskCard } from './AskCard'
 import { FormulaValuesCard } from './FormulaValuesCard'
 import { GivenExample } from './GivenExample'
@@ -988,9 +989,16 @@ function PredictCard({
   const outputForm = description.output?.form ?? ''
   const [picked, setMode] = useState<'file' | 'texts' | 'split' | null>(null)
   const [source, setSource] = useState('')
+  // 数値の配列は, 名前が学習のときと違って推論が止まったデータだけ, 使う配列を選べる
+  const picksArrays = description.kind === 'array' && !description.formula
+  const [stopped, setStopped] = useState<string | null>(null)
+  const [arrayOptions, setArrayOptions] = useState<Record<string, string>>()
   const selects = byTable && !isArrayFile(source)
+  const picking = picksArrays && stopped !== null && stopped === source.trim()
   const chosenColumns =
-    pointOptions(points, pointColumns) ?? (selects ? takeOptions(listed, takeColumns) : undefined)
+    (picking ? arrayOptions : undefined) ??
+    pointOptions(points, pointColumns) ??
+    (selects ? takeOptions(listed, takeColumns) : undefined)
   const [texts, setTexts] = useState('')
   // 表と時系列の列の予測の推論パッケージは, 学習の結果 (実験) から登録していれば, 元のデータセットの
   // テスト用の分割も選べる (場所はサーバが推論パッケージの実験から見つけ, 画面は名前だけを送る)
@@ -1165,6 +1173,7 @@ function PredictCard({
                               // 意思決定しない場合は空 (省くと推論パッケージの既定値になる)
                               decision: decision ?? {},
                               ...(reads && reading.options ? { options: reading.options } : {}),
+                              ...(picking && arrayOptions ? { options: arrayOptions } : {}),
                             },
       ),
     onSuccess: (result) => {
@@ -1172,6 +1181,11 @@ function PredictCard({
       // 結果の有無は推論の段階の次の 1 手を変えるので, ML-Studio に進みを読み直してもらう
       onProgressChange()
       navigate(`/results/${result.id}`)
+    },
+    onError: () => {
+      if (!picksArrays || stopped === source.trim()) return
+      setStopped(source.trim())
+      setArrayOptions(undefined)
     },
   })
   // 欄の中身の目印 (送った後に欄を変えたら, 前のエラーを消す)
@@ -1184,6 +1198,7 @@ function PredictCard({
     noiseSeed,
     pointColumns,
     takeColumns,
+    picking ? (arrayOptions ?? null) : null,
     ahead,
     form,
     decisionForm,
@@ -1761,6 +1776,14 @@ function PredictCard({
           )}
           {kindFirst && kindFields}
           {predict.error && predict.variables === formKey && <ErrorBox error={predict.error} />}
+          {picking && (
+            <ArrayPicks
+              key={stopped}
+              bundleId={bundle.id}
+              source={stopped}
+              onOptions={setArrayOptions}
+            />
+          )}
           <div className="flex justify-end">
             <Button
               type="submit"

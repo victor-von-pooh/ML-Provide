@@ -28,6 +28,7 @@ import {
   distinctPoints,
   shortCaution,
 } from '../../lib/brief'
+import { choosableBrief } from '../../lib/arrayChoice'
 import { formatNumber, formatPercent, formatTime, formatValue, joinWords } from '../../lib/format'
 import {
   clusterStatusNames,
@@ -113,6 +114,8 @@ import {
   ClusterSummaryTable,
 } from './ClusterCards'
 import { TrialCard } from './TrialCard'
+import { TruthChoiceCard } from './TruthChoiceCard'
+import { useTruthChoices } from './useTruthChoices'
 import { DecisionCard } from './DecisionCard'
 import { ExplainCard } from './ExplainCard'
 import {
@@ -1238,6 +1241,8 @@ export function ResultPage() {
     retry: false,
   })
   const bundleAlive = bundle.isSuccess
+  // 正解と比べていない数値の配列の結果で, 正解に選べる配列 (推論し直すので, パッケージが残るときだけ)
+  const truthChoices = useTruthChoices(bundleAlive ? result.data : undefined)
   const remove = useMutation({
     mutationFn: () => api.deleteResult(id),
     onSuccess: () => {
@@ -1298,7 +1303,10 @@ export function ResultPage() {
   const demand = demandSummary(data)
   const ordered = orderDecisionSummary(data)
   // 頭の 3 行の要約 (判定はバックエンドが決める. 効果の結果は専門の語と表を「くわしく見る」に畳む)
-  const brief = data.brief ?? null
+  const brief =
+    data.brief && truthChoices
+      ? choosableBrief(data.brief, data.truth_metric?.reason)
+      : (data.brief ?? null)
   const form = data.artifacts?.form ?? data.output_form ?? ''
   // 予測誤差を種類ごとに分けられる列 (回帰と予測の推論パッケージの, 予測と判断と目的の列を除いた列)
   const target = bundle.data?.description?.target
@@ -1948,6 +1956,9 @@ export function ResultPage() {
             note={reasonsNote}
           />
         )}
+        {truthChoices && (
+          <TruthChoiceCard key={`truth:${data.id}`} result={data} choices={truthChoices} />
+        )}
         {/* 数値の配列は, どこがどれだけ外れたかを図で見て決めるので, 理由のすぐ下にたたまずに出す */}
         {arrays && !nothing && (
           <div id="result-made" className="scroll-mt-4">
@@ -1956,9 +1967,10 @@ export function ResultPage() {
               result={data}
               row={artifactRow}
               onRow={setArtifactRow}
-              explained={shownReasons.some((point) =>
-                point.startsWith(data.truth_metric?.reason ?? '\n'),
-              )}
+              explained={
+                !!truthChoices ||
+                shownReasons.some((point) => point.startsWith(data.truth_metric?.reason ?? '\n'))
+              }
             />
           </div>
         )}

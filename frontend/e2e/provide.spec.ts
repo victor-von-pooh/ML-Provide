@@ -1890,6 +1890,38 @@ test('標準化して学習した配列の実験から推論パッケージを�
   }
 })
 
+test('配列の名前が学習のときと違うデータでも, 入力と正解の配列を選んで, 正解と比べた誤差を見られる', async ({
+  page,
+}) => {
+  const root = path.resolve(import.meta.dirname, '.work', 'array')
+  const id = await createArrayBundle(page, '名前の違う配列', true)
+  try {
+    await page.getByLabel(/^推論するデータ \(数値の配列の/).fill(path.join(root, 'renamed.npz'))
+    await page.getByRole('button', { name: '推論する' }).click()
+    await expect(page.getByRole('alert')).toContainText('配列 x がありません')
+    await page.getByLabel('入力の配列').selectOption('measured')
+    await page.getByRole('button', { name: '推論する' }).click()
+
+    // 正解を選ばなかった結果から, 残りの 1 つを正解にして推論し直す
+    const card = page.getByRole('region', { name: '正解の配列を選んで比べる' })
+    await expect(card.getByLabel('正解の配列')).toHaveValue('answer', { timeout: 30_000 })
+    await expect(page.getByText(/保存し直してください/)).toHaveCount(0)
+    await card.getByRole('button', { name: '正解と比べて推論し直す' }).click()
+    await expect(
+      page
+        .getByRole('listitem')
+        .filter({ hasText: /4 件で測った RMSE は 6\.6/ })
+        .first(),
+    ).toBeVisible({ timeout: 30_000 })
+    await expect(card).toHaveCount(0)
+    await expect(
+      page.getByRole('region', { name: '1 件ごとの入力、正解、予測' }).getByRole('figure'),
+    ).toHaveCount(4)
+  } finally {
+    await page.request.delete(`/api/bundles/${id}`)
+  }
+})
+
 test('元の単位に戻さずに作った配列の推論パッケージと結果には, 標準化されたままの値だという注意と直し方を出し, 正解との差は出さない', async ({
   page,
 }) => {

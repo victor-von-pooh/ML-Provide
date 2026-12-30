@@ -54,7 +54,8 @@ def main(root: Path) -> None:
     Parameters
     ----------
     root: Path
-        作るディレクトリ (dataset/, model.yaml, run/, fresh.npz を作る)
+        作るディレクトリ (dataset/, model.yaml, run/, fresh.npz と, 配列の名前だけを
+        変えた renamed.npz を作る)
 
     Returns
     ----------
@@ -102,6 +103,7 @@ def main(root: Path) -> None:
     ratio = np.stack([order, order[::-1]], axis=1)[:, :, None, None] / 4
     truth = (given + SCALES * ratio).astype(np.float32)
     np.savez(root / "fresh.npz", x=given, y=truth)
+    np.savez(root / "renamed.npz", measured=given, answer=truth)
 
 
 if __name__ == "__main__":
