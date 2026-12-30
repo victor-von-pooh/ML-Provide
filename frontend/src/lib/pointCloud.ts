@@ -1,8 +1,8 @@
 /** 3D の図の向きと拡大 */
 export interface CloudView {
-  /** 左右の回転 (ラジアン) */
+  /** 左右の回転 (ラジアン). 増やすと, 手前の点が右に動く */
   yaw: number
-  /** 上下の回転 (ラジアン) */
+  /** 上下の回転 (ラジアン). 増やすと, 手前の点が下に動き, 上の面が見える */
   pitch: number
   zoom: number
 }
@@ -35,6 +35,17 @@ export function turnView(view: CloudView, yaw: number, pitch: number): CloudView
 export function zoomView(view: CloudView, times: number): CloudView {
   const zoom = Math.max(ZOOM_RANGE[0], Math.min(ZOOM_RANGE[1], view.zoom * times))
   return { ...view, zoom }
+}
+
+/** 今の向きから見た, 画面の右, 上, 奥にあたる, 元の座標での向き (長さ 1) */
+export function viewAxes({ yaw, pitch }: CloudView) {
+  const [cy, sy] = [Math.cos(yaw), Math.sin(yaw)]
+  const [cp, sp] = [Math.cos(pitch), Math.sin(pitch)]
+  return {
+    right: [cy, -sy, 0] as const,
+    up: [sp * sy, sp * cy, cp] as const,
+    away: [cp * sy, cp * cy, -sp] as const,
+  }
 }
 
 /** 点を真ん中と大きさでそろえ, 高さ (z) で青から赤の色を付ける (点は x, y, z を持つこと) */
@@ -77,8 +88,7 @@ export function turnedCloud(
 ): { xs: Float32Array; ys: Float32Array; order: Uint32Array } {
   const count = coords.length / 3
   const scale = (Math.min(width, height) / 2) * 0.9 * view.zoom
-  const [cy, sy] = [Math.cos(view.yaw), Math.sin(view.yaw)]
-  const [cp, sp] = [Math.cos(view.pitch), Math.sin(view.pitch)]
+  const { right, up, away } = viewAxes(view)
   const xs = new Float32Array(count)
   const ys = new Float32Array(count)
   const depths = new Float32Array(count)
@@ -87,10 +97,9 @@ export function turnedCloud(
     const x = coords[i * 3]!
     const y = coords[i * 3 + 1]!
     const z = coords[i * 3 + 2]!
-    const back = -sy * x + cy * y
-    xs[i] = width / 2 + (cy * x + sy * y) * scale
-    ys[i] = height / 2 - (cp * z - sp * back) * scale
-    depths[i] = cp * back + sp * z
+    xs[i] = width / 2 + (right[0] * x + right[1] * y) * scale
+    ys[i] = height / 2 - (up[0] * x + up[1] * y + up[2] * z) * scale
+    depths[i] = away[0] * x + away[1] * y + away[2] * z
     order[i] = i
   }
   order.sort((a, b) => depths[b]! - depths[a]!)
