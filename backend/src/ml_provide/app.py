@@ -39,6 +39,7 @@ from ml_provide.reviews import router as review_router
 from ml_provide.searches import router as search_router
 from ml_provide.set_aside import router as set_aside_router
 from ml_provide.settings import get_data_dir, get_problems_dir
+from ml_provide.shapes_api import router as shape_router
 from ml_provide.side_by_side_api import router as side_by_side_router
 from ml_provide.store import Store
 from ml_provide.treated import router as treated_router
@@ -76,7 +77,7 @@ ROUTERS = [
     reading_router, owned_router, measurement_router, set_aside_router,
     widen_router, side_by_side_router, answer_router, writing_router,
     picture_router, input_picture_router, graph_picture_router, array_router,
-    layer_router, add_items_router
+    layer_router, add_items_router, shape_router
 ]
 
 

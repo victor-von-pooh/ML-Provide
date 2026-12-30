@@ -19,6 +19,7 @@ import {
 import { evaluationColumnName } from '../../lib/labels'
 import { NameNote } from './NameNote'
 import { RunFiles } from './RunFiles'
+import { ShapeFile } from './ShapeFile'
 
 /** 外れの大きい件として 1 度に並べる数 */
 const WORST = 5
@@ -284,6 +285,7 @@ export function ArrayCard({
       )}
       {views.data && !given.isPending && (
         <div className="flex flex-col gap-3">
+          {shown !== null && <ShapeFile result={result} row={shown} />}
           {found?.diff && (
             <div className="text-sm tabular-nums">
               {(views.isPlaceholderData || errors.length > 0) && (
