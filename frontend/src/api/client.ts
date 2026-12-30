@@ -45,6 +45,7 @@ import type {
   Representatives,
   Result,
   ResultArrays,
+  ResultPoints,
   ReviewQueue,
   ReviewRecord,
   RowReason,
@@ -385,6 +386,11 @@ export function createApi(base: string, problemBase?: string) {
       if (slice) search.set('slice', slice)
       return request<ResultArrays>(`${base}/results/${id}/arrays/${row}?${search.toString()}`)
     },
+    /** 点群の 1 点ずつの値の結果の, 1 件の点の位置と値 (part は 1 点の値の番号. null は大きさ) */
+    resultPoints: (id: string, row: number, part: number | null) =>
+      request<ResultPoints>(
+        `${base}/results/${id}/points/${row}${part === null ? '' : `?part=${part}`}`,
+      ),
     /** 音声の出力の結果の, 行の入力の音声のファイルの場所 */
     inputUrl: (id: string, row: number) => `${base}/results/${id}/inputs/${row}/file`,
     /** 検索の結果の, 問いの写真 (query) か索引の写真 (item) の縮小画像の場所 */
