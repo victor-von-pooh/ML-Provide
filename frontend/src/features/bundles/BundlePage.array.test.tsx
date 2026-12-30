@@ -118,7 +118,7 @@ describe('数値の配列の推論パッケージの画面', () => {
     expect(screen.queryByText(/この推論パッケージでは/)).toBeNull()
     fireEvent.change(
       screen.getByLabelText(
-        '推論するデータ (数値の配列の .npz か .npy のファイルか、.npy を入れたフォルダ)',
+        '推論するデータ (数値の配列の .npz か .npy のファイルか、それらを入れたフォルダ)',
       ),
       { target: { value: '/data/test.npz' } },
     )

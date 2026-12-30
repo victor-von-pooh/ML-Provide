@@ -94,7 +94,7 @@ describe('役割と出力の形', () => {
     expect(sourceLabel(undefined)).toContain('同じ列のファイル')
     expect(sourceLabel(undefined, 'audio')).toContain('音声のファイル')
     expect(sourceLabel(undefined, 'array')).toBe(
-      '推論するデータ (数値の配列の .npz か .npy のファイルか、.npy を入れたフォルダ)',
+      '推論するデータ (数値の配列の .npz か .npy のファイルか、それらを入れたフォルダ)',
     )
   })
 })
