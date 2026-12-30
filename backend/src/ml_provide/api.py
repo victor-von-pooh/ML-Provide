@@ -5636,7 +5636,8 @@ def get_result_arrays(
 @router.get("/results/{result_id}/points/{row}")
 def get_result_points(
     request: Request, result_id: str, row: int = FastPath(ge=0),
-    part: Optional[int] = Query(None, ge=0)
+    part: Optional[int] = Query(None, ge=0),
+    side: Literal["prediction", "target", "diff"] = "prediction"
 ) -> dict[str, Any]:
     """
     点群の 1 点ずつの値を求めた結果の, 行の位置の点の位置と値を返す関数
@@ -5651,6 +5652,8 @@ def get_result_points(
         行の位置
     part: Optional[int] = Query(None, ge=0)
         1 点の値が 2 つ以上のときに, 色分けに使う値の番号 (省略は, 二乗の和の平方根)
+    side: Literal["prediction", "target", "diff"] = "prediction"
+        色にするもの (求めた値, 正解, 求めた値と正解の差)
 
     Returns
     ----------
@@ -5661,7 +5664,7 @@ def get_result_points(
     ----------
     HTTPException
         点ごとの値の結果でない場合, 行が無い場合, 推論しなかった行の場合は 404. 値の
-        番号が範囲の外の場合は 400
+        番号が範囲の外の場合と, 正解の無い結果で正解か差を選んだ場合は 400
     """
     place, meta = find_result_meta(request, result_id)
     if meta.get("point_shape") is None:
@@ -5674,7 +5677,9 @@ def get_result_points(
         try:
             raw = np.load(path, allow_pickle=False)
             frame = ml_inference.read_result(place)["frame"]
-            shown = point_view(meta, frame, row, bundle, raw, part)
+            shown = point_view(
+                meta, frame, row, bundle, raw, part, side
+            )
         except (OSError, ValueError, yaml.YAMLError) as error:
             raise HTTPException(
                 400, f"点ごとの値を見せられません: {inner(error)}"

@@ -1,14 +1,26 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import clsx from 'clsx'
 import { Download } from 'lucide-react'
 import { useMemo, useState } from 'react'
 
 import { useApi } from '../../api/client'
-import type { Result, ResultPoints } from '../../api/types'
+import type { PointSide, Result, ResultPoints } from '../../api/types'
 import { formatArrayValue } from '../../components/array-view-utils'
-import { Card, ErrorBox, Spinner } from '../../components/common'
+import { Button, Card, ErrorBox, Spinner } from '../../components/common'
+import { evaluationColumnName } from '../../lib/labels'
 import { MISSING_TONE, numberTone, toneAt, toneOf } from '../../lib/pointCloud'
 import { NameNote } from './NameNote'
 import { PointCloudView } from './PointCloudView'
+
+// 選んでいるボタンの見た目
+const PRESSED = 'border border-accent bg-accent-soft font-bold text-ink hover:bg-accent-soft'
+
+/** 図の色にするものを選ぶボタンの名前 */
+const SIDE_NAMES: Record<PointSide, string> = {
+  prediction: '求めた値',
+  target: '正解',
+  diff: '差',
+}
 
 /** 1 点の値の, 選んだ番号の呼び方 (3 つの値なら「2 番目の値」, 行列なら「1 行 2 列の値」) */
 function partName(shape: number[], part: number): string {
@@ -23,6 +35,29 @@ function pointTones({ values, labels, low, high }: ResultPoints): string[] {
     if (value === null) return MISSING_TONE
     return labels ? numberTone(value) : toneOf(value, low ?? 0, high ?? 0)
   })
+}
+
+/** 図の色の付け方の説明 (正解と比べられる件だけ. ほかは空) */
+function toneText({ side, labels, low, high, errors }: ResultPoints): string {
+  if (side === 'diff') {
+    if (high === 0) return 'どの点にも、差がありません。'
+    return low !== null && low < 0
+      ? '緑は差の無い所です。赤は求めた値が正解より大きい所、青は小さい所です。'
+      : '青は差の小さい所、赤は大きい所です。'
+  }
+  return labels || errors.rmse === null ? '' : '求めた値と正解の色は、同じ範囲にそろえています。'
+}
+
+/** この件の誤差 (正解を読めなければ空) */
+function errorText({ errors }: ResultPoints): string {
+  return (['rmse', 'mae', 'relative_l2'] as const)
+    .flatMap((metric) => {
+      const value = errors[metric]
+      return value === null
+        ? []
+        : [`${evaluationColumnName('items', metric)} ${formatArrayValue(value)}`]
+    })
+    .join('、')
 }
 
 /** 図の色と, 値か種類の番号の対応 */
@@ -77,6 +112,7 @@ function ShadedPoints({ view, name }: { view: ResultPoints; name: string }) {
       : `${view.total.toLocaleString()} 点を全て描いています。`,
     view.lost > 0 && `位置が数でない ${view.lost.toLocaleString()} 点は、描いていません。`,
     view.values.includes(null) && '灰色の点は、値がありません。',
+    toneText(view),
     view.note,
   ].filter(Boolean)
   return (
@@ -96,7 +132,7 @@ function ShadedPoints({ view, name }: { view: ResultPoints; name: string }) {
  * 点群の 1 点ずつの値を求めた結果の, 選んだ 1 件. 渡した点群を, 求めた値で色分けして見せる
  *
  * 値だけを並べても, 形のどこの値かが分からない. 1 点に 2 つ以上の値がある結果では, 大きさか, どれか 1
- * つの値を選んで見る
+ * つの値を選んで見る. 渡したデータに正解がある結果では, 正解と差に切り替えて, 形のどこで外れるかを見る
  */
 export function PointAnswersCard({
   result,
@@ -109,6 +145,7 @@ export function PointAnswersCard({
 }) {
   const api = useApi()
   const [part, setPart] = useState<number | null>(null)
+  const [side, setSide] = useState<PointSide>('prediction')
   // 行を選んでいなければ, 推論した最初の件
   const first = useQuery({
     queryKey: ['rows', result.id, 'first-ok'],
@@ -118,8 +155,8 @@ export function PointAnswersCard({
   const firstRow = first.data?.rows[0]?.index
   const shown = row ?? (typeof firstRow === 'number' ? firstRow : null)
   const view = useQuery({
-    queryKey: ['points', result.id, shown, part],
-    queryFn: () => api.resultPoints(result.id, shown ?? 0, part),
+    queryKey: ['points', result.id, shown, part, side],
+    queryFn: () => api.resultPoints(result.id, shown ?? 0, part, side),
     enabled: shown !== null,
     retry: false,
     // 見る値を選び直す間も, 図の向きを変えない
@@ -128,7 +165,15 @@ export function PointAnswersCard({
   const shape = result.point_shape ?? []
   const parts = shape.reduce((product, size) => product * size, 1)
   const total = result.summary?.rows ?? 0
-  const name = result.formula?.name ?? '求めた値'
+  // 読み直す間は前の図が出たままなので, 図の名前は, 図にしたものに合わせる
+  const drawn = view.data?.side ?? 'prediction'
+  const names: Record<PointSide, string> = {
+    prediction: result.formula?.name ?? '求めた値',
+    target: '正解',
+    diff: view.data?.low === 0 ? '差の大きさ (|求めた値 − 正解|)' : '差 (求めた値 − 正解)',
+  }
+  const errors = view.data ? errorText(view.data) : ''
+  const of = part === null ? '' : ` (${partName(shape, part)})`
   return (
     <Card
       title="1 件ごとの点群と求めた値"
@@ -184,6 +229,21 @@ export function PointAnswersCard({
             </select>
           </label>
         )}
+        {(view.data?.sides.length ?? 0) > 1 && (
+          <div role="group" aria-label="図の色にするもの" className="flex gap-1">
+            {view.data?.sides.map((each) => (
+              <Button
+                key={each}
+                variant={each === side ? 'ghost' : 'secondary'}
+                aria-pressed={each === side}
+                className={clsx(each === side && PRESSED)}
+                onClick={() => setSide(each)}
+              >
+                {SIDE_NAMES[each]}
+              </Button>
+            ))}
+          </div>
+        )}
         <NameNote result={result} />
       </div>
       {first.isPending && row === null && <Spinner />}
@@ -193,7 +253,12 @@ export function PointAnswersCard({
       )}
       {shown !== null && view.isPending && <Spinner label="点群を読み込んでいます" />}
       {view.error && <ErrorBox error={view.error} live={false} />}
-      {view.data && !view.error && <ShadedPoints view={view.data} name={name} />}
+      {view.data && !view.error && errors && (
+        <p className="mb-2 text-sm tabular-nums">
+          この件の誤差{of}: {view.isPlaceholderData ? '読み込み中' : errors}
+        </p>
+      )}
+      {view.data && !view.error && <ShadedPoints view={view.data} name={names[drawn]} />}
     </Card>
   )
 }

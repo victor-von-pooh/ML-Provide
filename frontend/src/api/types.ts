@@ -2008,6 +2008,9 @@ export interface ArtifactPreview {
   gain?: number | null
 }
 
+/** 点群の図の色にするもの (求めた値, 正解, 求めた値と正解の差) */
+export type PointSide = 'prediction' | 'target' | 'diff'
+
 /** 点群の 1 点ずつの値の結果の, 1 件の点の位置と, 色分けに使う値 */
 export interface ResultPoints {
   row: number
@@ -2015,19 +2018,27 @@ export interface ResultPoints {
   name: string | null
   /** 1 点の値の形 (Result の point_shape と同じ) */
   shape: number[]
-  /** 描く点の x, y, z (点の位置を読めなければ null) */
+  /** 色にしているものと, 選べるもの (正解と差は, 渡したデータに正解がある結果だけ) */
+  side: PointSide
+  sides: PointSide[]
+  /** 描く点の x, y, z (点の位置か, 選んだ正解を読めなければ null) */
   points: number[][] | null
   /** 描く点の値 (数でなければ null) */
   values: (number | null)[]
-  /** 全ての点の値の最小と最大 (数の値が無ければ null) */
+  /**
+   * 色の範囲 (数の値が無ければ null). 求めた値と正解は, 2 つを合わせた最小と最大. 正負のある差は 0 が
+   * 真ん中, 差の大きさは 0 から
+   */
   low: number | null
   high: number | null
   /** 種類の番号とみなせる値の, 番号ごとの点の数 (大きさのある値では null) */
   labels: { label: number; count: number }[] | null
+  /** この件の, 見ている値の誤差 (正解を読めなければ, どれも null) */
+  errors: { rmse: number | null; mae: number | null; relative_l2: number | null }
   /** 予測の点の数と, そのうち位置が数でないので描けない点の数 */
   total: number
   lost: number
-  /** 点の位置を読めない理由か, 図の断り (無ければ null) */
+  /** 点の位置か正解を読めない理由か, 図の断り (無ければ null) */
   note: string | null
 }
 
