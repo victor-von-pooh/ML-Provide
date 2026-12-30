@@ -235,6 +235,16 @@ export interface GraphPictures {
   graphs: PicturedGraph[]
 }
 
+/** 結果の 1 件から取り出した, 立体か平面の形の説明 */
+export interface ShapeTold {
+  /** 受け取るファイルの拡張子 (立体は .stl, 平面の形は .dxf) */
+  suffix: '.stl' | '.dxf'
+  /** ファイルを作れるか */
+  made: boolean
+  /** 大きさと, 使う前に知っておくことの文. 作れなければその理由 */
+  sentences: string[]
+}
+
 /** 書いた式で求める値の説明 */
 export interface FormulaInfo {
   name: string
@@ -245,6 +255,16 @@ export interface FormulaInfo {
   seed: number | null
   /** 結果に添える文 */
   sentences: string[]
+  /**
+   * 1 件の答えから立体の表面か平面の形の輪郭を取り出すときの書き方 (ほかの式は無し). 大きさは,
+   * 1 マスの大きさ (cell) か, 座標の範囲 (axes) で決まる
+   */
+  shape?: {
+    form: 'surface' | 'outline'
+    relation: string
+    cell?: number[]
+    axes?: { name: string; low: number; high: number }[]
+  } | null
   /** 座標から値を求める式の座標 (ほかの式は無し) */
   points?: FormulaPoint[]
   /**

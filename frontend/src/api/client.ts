@@ -51,6 +51,7 @@ import type {
   Rows,
   Rules,
   ShapeOptions,
+  ShapeTold,
   Side,
   SideBySide,
   SideBySideData,
@@ -366,6 +367,11 @@ export function createApi(base: string, problemBase?: string) {
     resultGraphs: (id: string) => request<GraphPictures>(`${base}/results/${id}/graphs`),
     /** 行の画像の, 画面と同じ絵の .png の場所 */
     pictureUrl: (id: string, row: number) => `${base}/results/${id}/artifacts/${row}/picture`,
+    /** 行の配列から取り出した立体か平面の形の, 大きさなどの文 */
+    shape: (id: string, row: number) =>
+      request<ShapeTold>(`${base}/results/${id}/artifacts/${row}/shape`),
+    /** 行の配列から取り出した形の, .stl か .dxf の場所 */
+    shapeUrl: (id: string, row: number) => `${base}/results/${id}/artifacts/${row}/shape/file`,
     /** 全ての件の画像の .png をまとめた zip */
     pictures: (id: string) => requestPictures(`${base}/results/${id}/pictures`),
     /** 数値の配列か音声の結果の, 行の入力か, 正解と予測と差 (チャンネルと切り口ごと) */
