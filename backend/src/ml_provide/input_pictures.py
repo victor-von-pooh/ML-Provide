@@ -1,8 +1,9 @@
 """
-推論に使った元の画像を, 結果の出力の横に並べる形にする仕組みと API
+推論に使った元の画像と音声を, 結果の出力の横に並べる形にする仕組みと API
 
 どのファイルを使ったかは, ML-Inference の説明の材料から決める. 2 つの画像を使う式では
-2 枚とも, 組で学習して片方だけを使う式では, 使った側だけを並べる
+2 枚とも, 写真と音を使う式ではその両方を, 組で学習して片方だけを使う式では, 使った側だ
+けを並べる
 
 深度などの画像は, ファイルに入っている数の一番小さい値を黒, 一番大きい値を白にする. 出
 力の深度の絵 (shades.py) と同じ向きなので, 並べて見比べられる
@@ -11,8 +12,9 @@ from typing import Any, Optional
 
 import ml_inference
 import numpy as np
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi import Path as FastPath
+from fastapi.responses import FileResponse
 
 from ml_provide.api import (
     PREVIEW_SLOTS,
@@ -20,6 +22,7 @@ from ml_provide.api import (
     find_result_meta,
     get_store,
     readable_result_bundle,
+    sound_response,
 )
 from ml_provide.array_items import cell_text, item_input, number_step
 from ml_provide.briefs import count_text, value_text
@@ -34,11 +37,15 @@ from ml_provide.previews import (
     thin_grid,
 )
 from ml_provide.shades import share_text, value_ends
+from ml_provide.sounds import input_audio, part_label
 
 router = APIRouter()
 
 # 元の画像を並べる種類 (配列は, 深度のように画像の形をしたものだけ)
 IMAGE, ARRAY = "image", "array"
+
+# 元の音声を聞けるようにする種類
+AUDIO = "audio"
 
 # 画像とみなす配列の, 縦と横の画素の数の下限. カメラの向き (4x4) などの小さな行列は,
 # 絵にしても読めない
@@ -71,21 +78,23 @@ ALL_LOST = (
 
 
 def used_materials(
-    bundle: ml_inference.Bundle
+    bundle: ml_inference.Bundle, kinds: tuple[str, ...] = (IMAGE, ARRAY)
 ) -> list[tuple[Optional[str], Optional[dict[str, Any]]]]:
     """
-    推論に使う画像と配列を返す関数
+    推論に使うファイルのうち, 決まった種類のものを返す関数
 
     Parameters
     ----------
     bundle: ml_inference.Bundle
         推論パッケージ
+    kinds: tuple[str, ...] = (IMAGE, ARRAY)
+        返す種類
 
     Returns
     ----------
     used: list[tuple[Optional[str], Optional[dict[str, Any]]]]
         組の中での名前 (組で学習していないか, 記録に無ければ None) と, 組の相手の材料
-        (件のファイルは None). どちらも使わない推論パッケージなら空
+        (件のファイルは None). その種類を使わない推論パッケージなら空
     """
     if bundle.dataset is None:
         return []
@@ -96,7 +105,7 @@ def used_materials(
     used = [
         (sides.get(item.get("column"), {}).get("name"),
          item if item.get("column") else None)
-        for item in materials if item["kind"] in (IMAGE, ARRAY)
+        for item in materials if item["kind"] in kinds
     ]
 
     return used
@@ -252,12 +261,47 @@ def input_pictures(
     return pictures
 
 
+def input_sounds(
+    meta: dict[str, Any], frame: Any, row: int, bundle: ml_inference.Bundle
+) -> list[dict[str, Any]]:
+    """
+    結果の行の推論に使った音声を, 画面で並べる形にする関数
+
+    Parameters
+    ----------
+    meta: dict[str, Any]
+        result.yaml の中身
+    frame: Any
+        結果の予測の表
+    row: int
+        行の位置
+    bundle: ml_inference.Bundle
+        推論した推論パッケージ
+
+    Returns
+    ----------
+    sounds: list[dict[str, Any]]
+        音声ごとの name (組の中での名前. 無ければ None), column (場所を書いた列. 件
+        のファイルは None), place (渡したファイルの場所), note (聞けない理由. 聞けれ
+        ば None)
+    """
+    sounds = []
+    for name, partner in used_materials(bundle, (AUDIO,)):
+        column = None if partner is None else str(partner["column"])
+        place = cell_text(frame, column or "path", row)
+        _, note = input_audio(meta, frame, row, partner)
+        sounds.append({"name": name, "column": column,
+                       "place": part_label(place) or None, "note": note})
+
+    return sounds
+
+
 @router.get("/results/{result_id}/inputs/{row}/pictures")
 def get_input_pictures(
     request: Request, result_id: str, row: int = FastPath(ge=0)
 ) -> dict[str, Any]:
     """
-    結果の行の推論に使った元の画像を返す関数
+    結果の行の推論に使った元の画像と音声を返す関数
 
     Parameters
     ----------
@@ -271,8 +315,8 @@ def get_input_pictures(
     Returns
     ----------
     view: dict[str, Any]
-        row と pictures (input_pictures の一覧. 画像を使わない推論パッケージの結果
-        と, 推論パッケージを読めない結果では空)
+        row, pictures (input_pictures の一覧), sounds (input_sounds の一覧). 使わな
+        い種類は空. 推論パッケージを読めない結果では, どちらも空
 
     Raises
     ----------
@@ -284,6 +328,7 @@ def get_input_pictures(
     artifact_file(place, row)
     bundle = readable_result_bundle(meta, get_store(request))
     pictures: list[dict[str, Any]] = []
+    sounds: list[dict[str, Any]] = []
     if bundle is not None:
         frame = result_frame(place)
         with PREVIEW_SLOTS:
@@ -291,6 +336,61 @@ def get_input_pictures(
                 pictures = input_pictures(meta, frame, row, bundle)
             except (OSError, ValueError) as error:
                 raise HTTPException(400, str(error)) from error
-    view = {"row": row, "pictures": pictures}
+        sounds = input_sounds(meta, frame, row, bundle)
+    view = {"row": row, "pictures": pictures, "sounds": sounds}
 
     return view
+
+
+@router.get("/results/{result_id}/inputs/{row}/sound")
+def get_input_sound(
+    request: Request, result_id: str, row: int = FastPath(ge=0),
+    column: Optional[str] = Query(None)
+) -> FileResponse:
+    """
+    結果の行の推論に使った音声の 1 つを, 画面で鳴らす形で返す関数
+
+    結果に記録した推論したデータの場所の中の, 計算に使った音声だけを返す
+
+    Parameters
+    ----------
+    request: Request
+        リクエスト
+    result_id: str
+        結果の id
+    row: int = FastPath(ge=0)
+        行の位置
+    column: Optional[str] = Query(None)
+        場所を書いた列 (get_input_pictures の sounds の column. 省略すると件のファイ
+        ル)
+
+    Returns
+    ----------
+    response: FileResponse
+        音声のファイル (録音の区間なら, その区間だけ)
+
+    Raises
+    ----------
+    HTTPException
+        配列の結果でない場合, 行が無い場合, 推論しなかった行の場合, 計算に使った音声で
+        ない場合, ファイルが見つからない場合は 404. 音声を取り出せない場合は 400
+    """
+    place, meta = find_result_meta(request, result_id)
+    artifact_file(place, row)
+    bundle = readable_result_bundle(meta, get_store(request))
+    partners = [] if bundle is None else [
+        item for _, item in used_materials(bundle, (AUDIO,))
+        if (item or {}).get("column") == column
+    ]
+    if not partners:
+        raise HTTPException(404, "計算に使った入力は音声ではありません。")
+    [partner, *_] = partners
+    frame = result_frame(place)
+    path, note = input_audio(meta, frame, row, partner)
+    if path is None:
+        raise HTTPException(404, note)
+    response = sound_response(
+        path, cell_text(frame, column or "path", row), row
+    )
+
+    return response

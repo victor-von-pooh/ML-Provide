@@ -1914,6 +1914,18 @@ export interface InputPicture {
   note: string | null
 }
 
+/** 結果の行の推論に使った元の音声 1 つ */
+export interface InputSound {
+  /** 組の中での名前 (組で学習していないか, 名前の無い置き方なら null) */
+  name: string | null
+  /** 場所を書いた列 (件のファイルは null) */
+  column: string | null
+  /** 渡したファイルの場所 (無ければ null) */
+  place: string | null
+  /** 聞けない理由 (聞ければ null) */
+  note: string | null
+}
+
 /** 配列の出力の 1 件の見本 */
 export interface ArtifactPreview {
   row: number

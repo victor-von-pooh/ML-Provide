@@ -1,6 +1,6 @@
 """
-2 つのファイルを組にして学習し, 片方だけを使う式の結果で, 「入力」が計算に使った側のフ
-ァイルになるテスト
+2 つのファイルを組にして学習した式の結果で, 「入力」が計算に使った側のファイルになるテ
+スト
 """
 import json
 import shutil
@@ -326,3 +326,83 @@ def test_used_sound_is_played(
         assert preview["input"] is None and spot in preview["input_note"]
         lost = client.get(f"/api/results/{result}/inputs/2/file")
         assert lost.status_code == 404 and spot in lost.json()["detail"]
+
+
+@pytest.mark.parametrize("formula, used", [
+    ("mean(x * x, dim=2)", ["混ざった音"]), ("mean(s * s, dim=2)", ["人の声"]),
+    ("mean(x * s, dim=2)", ["混ざった音", "人の声"]),
+])
+def test_used_sounds_are_heard(
+    client: TestClient, tmp_path: Path, formula: str, used: list[str]
+) -> None:
+    """
+    出力が音でない結果でも, 計算に使った音だけを全て聞ける. 使っていない音と, 渡したデ
+    ータの外の音は配らない
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+    formula: str
+        式 (x が混ざった音, s が人の声)
+    used: list[str]
+        式が使う側のフォルダ
+
+    Returns
+    ----------
+    None
+    """
+    pairs = tmp_path / "pairs"
+    for at, folder in enumerate(("混ざった音", "人の声")):
+        for index in range(COUNT):
+            write_wave(pairs / folder / f"{index:02}.wav",
+                       np.random.default_rng(10 * index + at).uniform(
+                           -0.5, 0.5, (400, 1)))
+    data = load_data(pairs, loader="audio_folder", folders="pair")
+    [record] = data.source["paired_files"]
+    # 名前の順で先のフォルダが件の側
+    sides = {record["main"]: None, record["place"]: record["column"]}
+    names = {"混ざった音": "x", "人の声": "s"}
+    steps = [{"op": "resample", "rate": 8000}]
+    inputs = {names[side]: (
+        "x" if sides[side] is None else record["name"], [1, 400]
+    ) for side in used}
+    result = infer(client, make(
+        tmp_path, data, formula, [1], inputs,
+        {"x": steps, record["name"]: steps}
+    ), pairs)
+    root = f"/api/results/{result}/inputs/2"
+    shown = client.get(f"{root}/pictures").json()
+    assert shown["pictures"] == []
+    assert {item["name"]: item for item in shown["sounds"]} == {
+        side: {"name": side, "column": sides[side], "note": None,
+               "place": f"{side}/02.wav"} for side in used
+    }
+    for side, column in sides.items():
+        heard = client.get(f"{root}/sound", params=(
+            {} if column is None else {"column": column}
+        ))
+        assert heard.status_code == (200 if side in used else 404)
+        if side in used:
+            place = pairs / side / "02.wav"
+            assert heard.content == place.read_bytes()
+    assert client.get(
+        f"{root}/sound", params={"column": "path"}
+    ).status_code == 404
+
+    outside = tmp_path / "外.wav"
+    write_wave(outside, np.zeros((400, 1)))
+    table = tmp_path / "home" / "results" / result / "predictions.csv"
+    frame = pd.read_csv(table, encoding="utf-8-sig")
+    side = used[-1]
+    frame.loc[2, sides[side] or "path"] = "../外.wav"
+    frame.to_csv(table, index=False, encoding="utf-8-sig")
+    lost = client.get(f"{root}/pictures").json()["sounds"][-1]
+    assert lost["place"] == "../外.wav" and "見つかりません" in lost["note"]
+    heard = client.get(f"{root}/sound", params=(
+        {} if sides[side] is None else {"column": sides[side]}
+    ))
+    assert heard.status_code == 404
+    assert heard.json()["detail"] == lost["note"]
