@@ -234,6 +234,10 @@ def test_uneven_results_are_shown(
     None
     """
     pytest.importorskip(
+        "ml_eda.lengths", reason="長さの違う配列をそろえて読めるのは、この機能のあ"
+        "る ML-EDA だけ"
+    )
+    pytest.importorskip(
         "ml_inference.uneven", reason="長さの違う配列を推論できるのは、この機能の"
         "ある ML-Inference だけ"
     )
