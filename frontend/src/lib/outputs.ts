@@ -154,7 +154,7 @@ export function sourceLabel(inputKind: string | null | undefined, kind?: string)
   if (kind === 'audio')
     return '推論するデータ (音声のファイルか、音声を並べたフォルダ。WAVE、FLAC など)'
   if (kind === 'array')
-    return '推論するデータ (数値の配列の .npz か .npy のファイルか、.npy を入れたフォルダ)'
+    return '推論するデータ (数値の配列の .npz か .npy のファイルか、それらを入れたフォルダ)'
   return '推論するデータ (学習のときと同じ列のファイルか、画像などのフォルダ)'
 }
 
