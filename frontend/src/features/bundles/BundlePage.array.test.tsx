@@ -152,4 +152,24 @@ describe('数値の配列の推論パッケージの画面', () => {
     ).toBeInTheDocument()
     expect(screen.getByText(/1 件ごとの入力と予測は結果の画面で見られます$/)).toBeInTheDocument()
   })
+
+  it('書いた式の値でも、学習で正解とそのまま比べていれば、正解の誤差を出すことを伝える', async () => {
+    const formula = {
+      name: '動いた量',
+      formula: 'F(force)',
+      whole: false,
+      seed: null,
+      sentences: ['求めた値は「動いた量」で、式は「F(force)」です。'],
+      truth: { data: 'target', compared: '差' },
+    }
+    shown = { ...bundle, description: { ...description, formula } as Description }
+    show()
+    expect(
+      await screen.findByText(/正解の配列もあれば、RMSE を参考の数として出す。$/),
+    ).toBeVisible()
+    expect(screen.getByText(/1 件ごとの入力、正解、予測、差は結果の画面で/)).toBeVisible()
+    expect(screen.queryByText(/この推論パッケージでは/)).toBeNull()
+    expect(screen.getByText(/^渡したデータに正解の配列があれば比べます/)).toBeVisible()
+    expect(screen.queryByText(/^比べません/)).toBeNull()
+  })
 })

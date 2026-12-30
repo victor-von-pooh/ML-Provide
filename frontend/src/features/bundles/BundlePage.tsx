@@ -127,7 +127,7 @@ import { graphHint, graphLabel, graphTables } from '../../lib/graph-tables'
 import { filesHint, filesLabel, fileText, takenFiles } from '../../lib/takeFiles'
 import { problemIds } from '../../lib/problems'
 import { SEGMENTS_FORM, SEGMENTS_UNSUPPORTED } from '../../lib/segments'
-import { ARRAY_FORM, arraySourceHint, arrayUnsupported } from '../../lib/arrays'
+import { ARRAY_FORM, arraySourceHint, arrayUnsupported, isUncompared } from '../../lib/arrays'
 import { AUDIO_FORM, audioUnsupported } from '../../lib/audio'
 import { sideKind } from '../../lib/sideBySide'
 import { AnomalyEvaluationsTable } from '../results/AnomalyCards'
@@ -1665,7 +1665,10 @@ function PredictCard({
                                     : givenText !== null
                                       ? givenText
                                       : outputForm === ARRAY_FORM
-                                        ? arraySourceHint(description.kind, !!description.formula)
+                                        ? arraySourceHint(
+                                            description.kind,
+                                            isUncompared(description.formula),
+                                          )
                                         : description.items
                                           ? '学習のときと同じ 1 件の扱いをかける (撮影は同じ正規化も)。読めない件は理由を付けて飛ばす。'
                                           : reads
@@ -1823,7 +1826,9 @@ function PredictCard({
             <p className="text-xs text-ink-2">{audioUnsupported(!!description.formula)}</p>
           )}
           {outputForm === ARRAY_FORM && (
-            <p className="text-xs text-ink-2">{arrayUnsupported(!!description.formula)}</p>
+            <p className="text-xs text-ink-2">
+              {arrayUnsupported(isUncompared(description.formula))}
+            </p>
           )}
           {!column &&
             !group &&

@@ -1,4 +1,4 @@
-import type { ArrayGap } from '../api/types'
+import type { ArrayGap, FormulaInfo } from '../api/types'
 import { axisNames, formatArrayValue } from '../components/array-view-utils'
 
 import { RECORDED } from './formulaValues'
@@ -19,17 +19,31 @@ export function isUnscaled(unit: string | null | undefined): boolean {
 }
 
 /**
- * 数値の配列の推論パッケージの出力の説明 (推論パッケージの画面の出力の形の欄). 書いた式で値を求める推論
- * パッケージ (formula) は, 渡したデータの正解と比べない
+ * 渡したデータに正解があっても, 予測と比べない推論パッケージか. 書いた式で求める値は正解と違うものを表す
+ * ことがあるので, 学習で正解とそのまま比べた値 (truth) だけを比べる
  */
-export function arrayOutputNote(formula: boolean): string {
-  const seen = formula ? '入力と予測' : '入力、正解、予測、差'
+export function isUncompared(formula: FormulaInfo | null | undefined): boolean {
+  return !!formula && !formula.truth
+}
+
+/** 書いた式で値を求める推論パッケージの, 正解の欄の文 */
+export function formulaTruthText(formula: FormulaInfo): string {
+  if (isUncompared(formula)) {
+    return '比べません (書いた式で求めた値は、データの正解と同じものとは限らないため)'
+  }
+  const name = formula.truth?.column ? `「${formula.truth.column}」` : '正解の配列'
+  return `渡したデータに${name}があれば比べます (学習でも、求めた値とそのまま比べたため)`
+}
+
+/** 数値の配列の推論パッケージの出力の説明 (推論パッケージの画面の出力の形の欄) */
+export function arrayOutputNote(uncompared: boolean): string {
+  const seen = uncompared ? '入力と予測' : '入力、正解、予測、差'
   return `列の出力でないので、結論は件数と予測の値の範囲です (結論の決め方と意思決定は使えません)。1 件ごとの${seen}は結果の画面で見られます`
 }
 
 /** 数値の配列の推論パッケージの結論 (推論パッケージの画面の推論の欄) */
-export function arrayUnsupported(formula: boolean): string {
-  const truth = formula
+export function arrayUnsupported(uncompared: boolean): string {
+  const truth = uncompared
     ? '正解の配列を渡しても、この推論パッケージでは比べない。'
     : '渡したデータに正解の配列もあれば、RMSE を参考の数として出す。'
   return `この推論パッケージは数値の配列を出すので、結論は推論した件数と予測の値の範囲。結論の決め方と意思決定は使えない。${truth}`
@@ -38,11 +52,11 @@ export function arrayUnsupported(formula: boolean): string {
 /**
  * 出力が数値の配列の推論パッケージの, 推論するデータの欄の説明. 渡す物は入力のデータの種類 (kind) で変わり,
  * 出力の形では決まらない (寸法の表から部品の形を作るなど). 渡したデータの正解と比べるのは, 入力も数値の配列で,
- * 書いた式で値を求めない (formula でない) ときだけ
+ * 出す値が正解と比べられる (uncompared でない) ときだけ
  */
-export function arraySourceHint(kind: string | null | undefined, formula: boolean): string {
+export function arraySourceHint(kind: string | null | undefined, uncompared: boolean): string {
   if (kind === 'array') {
-    const truth = formula
+    const truth = uncompared
       ? '正解の配列は無くてよい (渡しても、この推論パッケージでは予測と比べない)。'
       : '正解の配列は有っても無くてもかまわない (あれば RMSE を参考の数として出し、件ごとに予測と並べて見られる)。'
     return `学習のときと同じ形の配列を、1 件ずつ並べる。${truth}読めない件は理由を付けて飛ばす。`
