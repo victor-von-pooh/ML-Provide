@@ -33,6 +33,8 @@ from ml_provide.mask_results import (
     rival_positive,
 )
 from ml_provide.measure import (
+    FILE_LOCK,
+    ID_PATTERN,
     MANY_TARGETS,
     Found,
     aligned,
@@ -717,15 +719,13 @@ def delete_measurement(request: Request, measurement_id: str) -> Response:
     HTTPException
         無い場合は 404
     """
-    try:
-        find_measurement(request, measurement_id)
-    except HTTPException as error:
-        # 壊れたファイルも消せるように, 無い場合だけ断る
-        if error.status_code == 404:
-            raise
-    measurement_file(get_store(request), measurement_id).unlink(
-        missing_ok=True
-    )
+    # 壊れたファイルも消せるように, 中身は読まない. 番号の形は, 保存場所の外を
+    # 指せないように確かめる
+    file = measurement_file(get_store(request), measurement_id)
+    if not ID_PATTERN.fullmatch(measurement_id) or not file.is_file():
+        raise HTTPException(404, MISSING.format(name=measurement_id))
+    with FILE_LOCK:
+        file.unlink(missing_ok=True)
     response = Response(status_code=204)
 
     return response

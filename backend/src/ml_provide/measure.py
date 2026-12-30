@@ -16,8 +16,10 @@
 import contextlib
 import hashlib
 import json
+import logging
 import math
 import re
+import threading
 import uuid
 from collections.abc import Callable, Iterator, Sequence
 from dataclasses import asdict, dataclass, replace
@@ -36,6 +38,8 @@ from ml_inference.measure import (
 from ml_inference.predict import TABLE_KINDS, lead_step, load_source
 from ml_inference.recent import ahead_form
 from ml_inference.set_aside import ROW_ORDER_OPS
+from ml_quest import measurement as quest_measurement
+from ml_quest import verdict as quest_verdict
 from ml_quest.measurement import MEASUREMENT_VERSION, require_same
 from ml_quest.theme import EVALUATION_UNVERSIONED, has_evaluation_shape
 
@@ -91,9 +95,23 @@ from ml_provide.rivals import (
 )
 from ml_provide.store import Store
 
+LOGGER = logging.getLogger(__name__)
+
 # 測った結果を置くディレクトリ (保存場所の中) と, 番号の形
 MEASUREMENTS_DIR = "measurements"
 ID_PATTERN = re.compile(r"[0-9a-f]{32}")
+
+# 残した結果を置き換えるか消す間の鍵. 出し直している間に消された結果を, 書き直し
+# て戻さないため
+FILE_LOCK = threading.Lock()
+
+# 残した結果の値と幅を出した式の印. 幅を求める ML-Quest のコードの中身から決
+# めるので, 式を直した版に上げると替わる
+FORMULA_KEY = "formula"
+FORMULA = hashlib.sha256(b"".join(
+    Path(str(module.__file__)).read_bytes()
+    for module in (quest_measurement, quest_verdict)
+)).hexdigest()[:16]
 
 # 予測と数え方のバージョン. ML-EDA か ML-Inference の直しで, 同じモデルを同じ
 # データで測った値が変わるときに上げる. 直す前に測った結果は使い回さず, 番号で
@@ -673,8 +691,9 @@ def read_measurement(
     Returns
     ----------
     content: Optional[dict[str, Any]]
-        ml_quest.measured の値 (無いか, 番号の形が違う場合は None). 値と幅は,
-        残した 1 件ごとの数から今の式で出し直す
+        ml_quest.measured の値 (無いか, 番号の形が違う場合は None). 前の式で
+        残した結果の値と幅は, 残した 1 件ごとの数から今の式で出し直し, 次から
+        そのまま読めるように書き直す
 
     Raises
     ----------
@@ -700,10 +719,22 @@ def read_measurement(
         raise ValueError(reason)
     if lacks_recut(content):
         raise ValueError(OLD_PERIOD.format(name=measurement_id))
+    if content.pop(FORMULA_KEY, None) == FORMULA:
+        return content
     try:
         content = recounted(content)
-    except (AttributeError, KeyError, TypeError, ValueError) as error:
+    except (ArithmeticError, AttributeError, LookupError, TypeError,
+            ValueError) as error:
+        # ファイルではなく ML-Quest の不具合でも, 測り直しで隠れないように残す
+        LOGGER.warning("測った結果 %s の幅を出し直せません: %r",
+                       measurement_id, error)
         raise ValueError(reason) from error
+    try:
+        write_measurement(store, measurement_id, content, only_kept=True)
+    except OSError as error:
+        # 書き直せなくても, 出し直した値は返せる
+        LOGGER.warning("測った結果 %s を書き直せません: %r",
+                       measurement_id, error)
 
     return content
 
@@ -738,10 +769,11 @@ def recounted(content: dict[str, Any]) -> dict[str, Any]:
 
 
 def write_measurement(
-    store: Store, measurement_id: str, content: dict[str, Any]
+    store: Store, measurement_id: str, content: dict[str, Any],
+    only_kept: bool = False
 ) -> None:
     """
-    測った結果を, 隣に書いてから置き換える関数
+    測った結果を, 値と幅を出した式の印と一緒に, 隣に書いてから置き換える関数
 
     Parameters
     ----------
@@ -751,6 +783,8 @@ def write_measurement(
         測った結果の番号
     content: dict[str, Any]
         ml_quest.measured の値
+    only_kept: bool = False
+        今もファイルがあるときだけ置き換えるか
 
     Returns
     ----------
@@ -759,9 +793,14 @@ def write_measurement(
     path = measurement_file(store, measurement_id)
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_name(f".{measurement_id}-{uuid.uuid4().hex[:8]}")
-    temporary.write_text(json.dumps(content, ensure_ascii=False),
-                         encoding="utf-8")
-    temporary.replace(path)
+    text = json.dumps({**content, FORMULA_KEY: FORMULA}, ensure_ascii=False)
+    try:
+        temporary.write_text(text, encoding="utf-8")
+        with FILE_LOCK:
+            if path.is_file() or not only_kept:
+                temporary.replace(path)
+    finally:
+        temporary.unlink(missing_ok=True)
 
 
 def measurement_key(basis: Basis, identity: dict[str, Any]) -> str:
