@@ -5877,12 +5877,38 @@ def get_input_file(
         raise HTTPException(
             404, note or "計算に使った入力は音声ではありません。"
         )
+    response = sound_response(path, cell_text(
+        frame, (partner or {}).get("column", "path"), row
+    ), row)
 
-    # 録音を分けた結果では, その区間だけ
+    return response
+
+
+def sound_response(path: Path, given: str, row: int) -> FileResponse:
+    """
+    入力の音声を, 画面で鳴らす形で返す関数
+
+    Parameters
+    ----------
+    path: Path
+        音声のファイル (録音を分けた結果では, 録音の全体)
+    given: str
+        結果の表にある場所 (録音の区間なら, 後ろに秒が付く)
+    row: int
+        行の位置
+
+    Returns
+    ----------
+    response: FileResponse
+        ファイル (拡張子ごとの種類. 録音の区間なら, その区間だけの wav)
+
+    Raises
+    ----------
+    HTTPException
+        区間を取り出せない場合は 400
+    """
     try:
-        made = cut_part(path, cell_text(
-            frame, (partner or {}).get("column", "path"), row
-        ))
+        made = cut_part(path, given)
     except (OSError, ValueError, ImportError) as error:
         raise HTTPException(
             400, f"入力の音声を取り出せません: {inner(error)}"

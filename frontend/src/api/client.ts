@@ -26,6 +26,7 @@ import type {
   FinderInfo,
   GraphPictures,
   InputPicture,
+  InputSound,
   FinderKind,
   FinderResult,
   Listing,
@@ -353,11 +354,14 @@ export function createApi(base: string, problemBase?: string) {
       `${base}/results/${id}/runs/${index}/file${channel === undefined ? '' : `?channel=${channel}`}`,
     /** 区間に分けて推論した結果の, 渡した録音の場所 */
     runInputUrl: (id: string, index: number) => `${base}/results/${id}/runs/${index}/input`,
-    /** 行の推論に使った元の画像 */
+    /** 行の推論に使った元の画像と音声 */
     inputPictures: (id: string, row: number) =>
-      request<{ row: number; pictures: InputPicture[] }>(
+      request<{ row: number; pictures: InputPicture[]; sounds: InputSound[] }>(
         `${base}/results/${id}/inputs/${row}/pictures`,
       ),
+    /** 行の推論に使った元の音声の 1 つの場所 (column は InputSound の値) */
+    inputSoundUrl: (id: string, row: number, column: string | null) =>
+      `${base}/results/${id}/inputs/${row}/sound${column === null ? '' : `?${new URLSearchParams({ column }).toString()}`}`,
     /** 始めの何枚かのグラフの図と, 求めた値 */
     resultGraphs: (id: string) => request<GraphPictures>(`${base}/results/${id}/graphs`),
     /** 行の画像の, 画面と同じ絵の .png の場所 */

@@ -221,3 +221,48 @@ def test_both_kinds_are_told(
     write_pairs(tmp_path / "fresh", way, FRESH, 5)
     result = predict(client, view, tmp_path / "fresh")
     assert result["summary"]["predicted"] == FRESH, result
+
+
+@pytest.mark.parametrize("way", [*PLACES])
+@pytest.mark.parametrize("used", [*FORMULAS])
+def test_used_files_are_shown(
+    client: TestClient, tmp_path: Path, way: str, used: str
+) -> None:
+    """
+    組のままのデータを渡した結果で, 計算に使った写真を見られ, 使った音を聞ける. 使って
+    いない側は出さない
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+    way: str
+        置き方
+    used: str
+        式が使う側
+
+    Returns
+    ----------
+    None
+    """
+    view = given(client, mixed_bundle(tmp_path, way, used))
+    fresh = tmp_path / "fresh"
+    photos, sounds = write_pairs(fresh, way, FRESH, 5)
+    result = predict(client, view, fresh)
+    for row in range(FRESH):
+        root = f"/api/results/{result['id']}/inputs/{row}"
+        shown = client.get(f"{root}/pictures").json()
+        assert [item["place"] for item in shown["pictures"]] == (
+            [] if used == "音" else [photos[row]]
+        )
+        assert [item["place"] for item in shown["sounds"]] == (
+            [] if used == "写真" else [sounds[row]]
+        )
+        for item in shown["sounds"]:
+            assert item["note"] is None
+            assert item["name"] == SIDES[way][1]["name"]
+            heard = client.get(f"{root}/sound",
+                               params={"column": item["column"]})
+            assert heard.content == (fresh / sounds[row]).read_bytes()

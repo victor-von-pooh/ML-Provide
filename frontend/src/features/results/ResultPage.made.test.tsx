@@ -103,6 +103,8 @@ vi.mock('../../api/client', async () =>
       pictureUrl: (id: string, index: number) => `/api/results/${id}/artifacts/${index}/picture`,
       pictures: (id: string) => pictures(id) as unknown,
       inputPictures: (id: string, index: number) => inputs(id, index) as unknown,
+      inputSoundUrl: (id: string, index: number, column: string | null) =>
+        `/api/results/${id}/inputs/${index}/sound?column=${column}`,
       downloadUrl: (id: string) => `/api/results/${id}/download`,
     },
   }),
@@ -191,6 +193,7 @@ describe('作ったものの結果の画面', () => {
           },
           { name: '後', place: `後/0${index}.png`, picture: null, note: '後が見つからない。' },
         ],
+        sounds: [],
       }),
     )
     show({ ...picture, kind: 'image', role: 'predict' })
@@ -215,6 +218,7 @@ describe('作ったものの結果の画面', () => {
           note: '推論した後にこのファイルが書き換えられています。',
         },
       ],
+      sounds: [],
     })
     show({ ...picture, kind: 'array', role: 'predict' })
     expect(
@@ -225,14 +229,60 @@ describe('作ったものの結果の画面', () => {
     expect(screen.getByText(/書き換えられています/)).toBeInTheDocument()
   })
 
-  it('元の画像を読めなければ、理由を出し、出力はそのまま見せる', async () => {
+  it('写真と音の組の結果では、使った写真の横で、使った音を聞ける', async () => {
+    inputs.mockImplementation((_id: string, index: number) =>
+      Promise.resolve({
+        row: index,
+        pictures: [
+          {
+            name: '写真',
+            place: `写真/0${index}.png`,
+            picture: { shape: [1, 1, 2], image: [[0, 255]], shade: null, lost: null },
+            note: null,
+          },
+        ],
+        sounds: [{ name: '音', column: 'audio', place: `音/0${index}.wav`, note: null }],
+      }),
+    )
+    show({ ...picture, kind: 'image', role: 'predict' })
+    const photo = await screen.findByRole('img', { name: '入力「写真」 (写真/00.png)' })
+    const heard = screen.getByLabelText('入力「音」')
+    expect(heard).toHaveAttribute('src', '/api/results/r1/inputs/0/sound?column=audio')
+    expect(screen.getByText('入力「音」 (音/00.wav)')).toBeInTheDocument()
+    expect(photo.compareDocumentPosition(heard)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+
+    fireEvent.change(screen.getByLabelText('行 (#)'), { target: { value: '2' } })
+    expect(await screen.findByText('入力「音」 (音/02.wav)')).toBeInTheDocument()
+    expect(screen.getByLabelText('入力「音」')).toHaveAttribute(
+      'src',
+      '/api/results/r1/inputs/2/sound?column=audio',
+    )
+  })
+
+  it('音だけを渡した結果でも聞け、聞けない音は理由を出す', async () => {
+    const note = '入力の音声 01.wav が見つかりません。'
+    inputs.mockResolvedValue({
+      row: 0,
+      pictures: [],
+      sounds: [
+        { name: null, column: null, place: '00.wav', note: null },
+        { name: '声', column: 'voice', place: '01.wav', note },
+      ],
+    })
+    show({ ...picture, kind: 'audio', role: 'predict' })
+    expect(await screen.findByLabelText('入力の音声')).toBeInTheDocument()
+    expect(screen.getByText(note)).toBeInTheDocument()
+    expect(screen.queryByLabelText('入力「声」')).toBeNull()
+  })
+
+  it('入力を読めなければ、理由を出し、出力はそのまま見せる', async () => {
     inputs.mockRejectedValue(new Error('表を読めません。'))
     show({ ...picture, kind: 'image', role: 'predict' })
-    expect(await screen.findByText('元の画像を出せない: 表を読めません。')).toBeInTheDocument()
+    expect(await screen.findByText('入力を出せない: 表を読めません。')).toBeInTheDocument()
     expect(screen.getByRole('img', { name: /^画像 \(0 行目/ })).toBeInTheDocument()
   })
 
-  it('写真を渡さない結果では、元の画像を探さない', async () => {
+  it('写真も音も渡さない結果では、入力を探さない', async () => {
     show(picture)
     expect(await screen.findByRole('img', { name: /^画像 \(0 行目/ })).toBeInTheDocument()
     expect(inputs).not.toHaveBeenCalled()
