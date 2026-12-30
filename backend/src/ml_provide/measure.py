@@ -729,8 +729,8 @@ def read_measurement(
         return None
     reason = UNREADABLE.format(name=measurement_id)
     path = measurement_file(store, measurement_id)
-    mark = file_mark(path)
     try:
+        mark = file_mark(path)
         content = json.loads(path.read_text(encoding="utf-8"))
     except FileNotFoundError:
         return None

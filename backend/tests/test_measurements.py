@@ -1013,6 +1013,43 @@ def test_broken_file_is_measured_again(
     assert not path.exists()
 
 
+def test_closed_folder_is_told(
+    client: TestClient, tmp_path: Path,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    保存フォルダを開けなければ, 壊れたファイルと同じように理由を返すことを確か
+    める関数
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+    monkeypatch: pytest.MonkeyPatch
+        pytest が用意する差し替え
+
+    Returns
+    ----------
+    None
+    """
+    csv = tmp_path / "rows.csv"
+    amount_rows().to_csv(csv, index=False)
+    bundle = add_amount(client, tmp_path)
+    first = post(client, bundle, evaluation_of(csv))["measurement"]
+
+    def closed(path: Path) -> None:
+        """開けないフォルダの中のファイルを見る関数"""
+        raise PermissionError(13, "Permission denied", str(path))
+
+    monkeypatch.setattr(measure_module, "file_mark", closed)
+    found = client.get(f"/api/measurements/{first['id']}")
+    assert found.status_code == 400
+    assert "測り直してください" in found.json()["detail"]
+
+
+
 def test_data_changed_while_measuring(
     client: TestClient, tmp_path: Path,  # noqa: F811
     monkeypatch: pytest.MonkeyPatch
