@@ -1716,7 +1716,8 @@ def test_array_view_requests_are_checked(
 def test_formula_is_not_compared_with_given_truth() -> None:
     """
     書いた式で求めた値の結果では, 渡したデータに正解があっても並べず, 正解が無いと
-    は言わずに, 比べない推論パッケージだと伝えることを確かめる関数
+    は言わずに, 比べない推論パッケージだと伝えることを確かめる関数. 学習で正解と
+    そのまま比べた値は, 「予測する」と同じに扱う
 
     Parameters
     ----------
@@ -1740,11 +1741,61 @@ def test_formula_is_not_compared_with_given_truth() -> None:
         "この推論パッケージでは正解と比べないので、入力と予測だけを並べています。"
     )
     # 学習のときと同じ形の正解と比べる推論パッケージでは, 正解の無い件だと伝える
-    plain = {**meta, "formula": None}
-    view = array_items.output_view(
-        plain, frame.drop(columns="target"), 0, None, raw, 0, []
-    )
-    assert view["note"] == "この件には正解がありません。"
+    truth = {"data": "target", "compared": "差"}
+    for formula in (None, {**meta["formula"], "truth": truth}):
+        view = array_items.output_view(
+            {**meta, "formula": formula}, frame.drop(columns="target"), 0,
+            None, raw, 0, []
+        )
+        assert view["note"] == "この件には正解がありません。"
+
+
+def test_formula_compared_in_training_shows_the_gap(
+    tmp_path: Path, client: TestClient
+) -> None:
+    """
+    書いた式で求めた値の結果で, 学習で正解とそのまま比べた記録 (truth) があれば正
+    解, 予測, 差と誤差を並べ, 記録の無い結果 (記録を残さない ML-Inference の結果
+    も) では予測だけを並べることを確かめる関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        pytest が用意する一時ディレクトリ
+    client: TestClient
+        クライアント
+
+    Returns
+    ----------
+    None
+    """
+    bundle = create(client, write_parts(tmp_path / "parts"), "train")
+    values = fields(3, 1)
+    np.savez(tmp_path / "test.npz", x=values, y=values + 1)
+    result = infer(client, bundle, tmp_path / "test.npz")
+    plain = arrays(client, result, 1)
+    place = tmp_path / "home" / "results" / result["id"] / "result.yaml"
+    meta = yaml.safe_load(place.read_text(encoding="utf-8"))
+    formula = {"name": "動いた量", "formula": "F(force)", "whole": False,
+               "seed": None, "sentences": []}
+    compared = {**formula, "truth": {"data": "target", "compared": "差"}}
+
+    # 記録のある結果は「予測する」と同じ. 記録の無い結果には, 誤差も無い
+    for told, metric in ((compared, meta["truth_metric"]), (formula, None)):
+        place.write_text(yaml.safe_dump(
+            {**meta, "formula": told, "truth_metric": metric},
+            allow_unicode=True
+        ), encoding="utf-8")
+        view = arrays(client, result, 1)
+        if metric is not None:
+            assert set(view["panels"]) == {"target", "prediction", "diff"}
+            assert view == plain and view["errors"]["rmse"] is not None
+        else:
+            assert set(view["panels"]) == {"prediction"}
+            assert view["note"] == array_items.FORMULA_ITEM
+            assert set(view["errors"].values()) == {None}
+        given = arrays(client, result, 1, side="input")
+        assert set(given["panels"]) == {"input"} and given["note"] is None
 
 
 def test_gap_outside_the_picture_is_found(tmp_path: Path) -> None:

@@ -256,6 +256,11 @@ export interface FormulaInfo {
   sample?: string | null
   /** グラフの頂点の表と辺の表などから値を求める式の, 渡す表 (ほかの式は無し) */
   tables?: FormulaTable[]
+  /**
+   * 学習で値をそのまま比べた正解の名前と, 比べた式の名前 (正解と比べない値は無し). column は, 1 件に 1 つの
+   * 数を比べる, 渡すデータの列の名前 (正解の配列と比べる値は無し)
+   */
+  truth?: { data: string; compared: string; column?: string }
 }
 
 /** グラフの頂点の表のように, 1 件が何行かになる表の 1 つ */

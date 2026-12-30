@@ -122,7 +122,8 @@ UNSCALED_DIFF = (
 )
 
 # 書いた式で求めた値の結果で, 正解を並べない断り. 形が正解と同じでも, 正解と別の
-# ものを求めていることがあるので, 正解を渡していても比べない
+# ものを求めていることがあるので, 学習で正解とそのまま比べた値のほかは, 正解を渡し
+# ていても比べない
 FORMULA_ITEM = (
     "この推論パッケージでは正解と比べないので、入力と予測だけを並べています。"
 )
@@ -746,10 +747,12 @@ def item_truth(
         (チャンネル, 空間...) の元の単位の正解 (格子を粗くして学習した推論パッ
         ケージでは, 同じ割合で粗くした正解) と, 出せなければその理由
         (推論のときに正解が見つからなかった結果は ML-Inference の理由の文,
-        書いた式で求めた値の結果は, 正解を渡していても FORMULA_ITEM).
+        書いた式で求めた値の結果は, 学習で正解とそのまま比べた記録 (truth)
+        が無ければ, 正解を渡していても FORMULA_ITEM).
         出せても, 推論したときと同じかを確かめられなければその断り
     """
-    if meta.get("formula"):
+    formula = meta.get("formula")
+    if formula and not formula.get("truth"):
         return None, FORMULA_ITEM
     truth = meta.get("truth_metric") or {}
     uncompared = uncompared_reason(meta)

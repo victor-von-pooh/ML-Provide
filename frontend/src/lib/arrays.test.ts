@@ -1,11 +1,13 @@
 import { afterEach, expect, test } from 'vitest'
 
+import type { FormulaInfo } from '../api/types'
 import names from '../test/names.json'
 import {
   arrayHeadings,
   arrayRowColumns,
   arraySourceHint,
   errorHeading,
+  formulaTruthText,
   gapText,
   placeText,
   worstColumn,
@@ -38,6 +40,18 @@ test('誤差の列の見出しは, チャンネルごとの列も名前で出す
   // 名前に $ や : があっても, そのまま出す
   expect(errorHeading("rmse:$&$'")).toBe("$&$' の RMSE")
   expect(errorHeading('rmse:u:v')).toBe('u:v の RMSE')
+})
+
+test('式の値の正解の欄は, 学習で正解と比べた値だけ, 比べる相手を書く', () => {
+  const formula = { formula: 'f(x)', sentences: [] } as unknown as FormulaInfo
+  const compared = { data: 'y', compared: 'F' }
+  expect(formulaTruthText(formula)).toMatch(/^比べません/)
+  expect(formulaTruthText({ ...formula, truth: compared })).toMatch(
+    /^渡したデータに正解の配列があれば比べます/,
+  )
+  expect(formulaTruthText({ ...formula, truth: { ...compared, column: 're' } })).toMatch(
+    /^渡したデータに「re」があれば比べます/,
+  )
 })
 
 test('件の一覧の見出しに, 列のキーを残さない', () => {
