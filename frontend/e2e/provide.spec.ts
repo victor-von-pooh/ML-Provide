@@ -1096,8 +1096,21 @@ test('バージョン 2 の撮影と点群のデータセットは選ぶ点の�
     await openMore(page)
     await expect(page.getByText('6 件のうち 6 件を推論')).toBeVisible({ timeout: 30_000 })
     await expect(page.getByRole('heading', { name: '1 件の出力 (点群)' })).toBeVisible()
-    await expect(page.getByRole('img', { name: /点群の散布図 \(256 点\)/ })).toBeVisible()
+    const plot = page.getByRole('img', { name: /点群の散布図 \(256 点\)/ })
+    await expect(plot).toBeVisible()
     await expect(page.getByText(/点は元の座標/)).toBeVisible()
+
+    // 矢印キーで回すと図が変わり, 0 で元の図に戻る. 平面の散布図にも切り替えられる
+    const picture = () => plot.evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL())
+    await plot.focus()
+    const start = await picture()
+    await page.keyboard.press('ArrowRight')
+    await expect.poll(picture).not.toBe(start)
+    await page.keyboard.press('0')
+    await expect.poll(picture).toBe(start)
+    await page.getByRole('radio', { name: '平面' }).check()
+    await expect(page.getByLabel('縦の次元')).toBeVisible()
+    await expect(plot).toBeVisible()
   } finally {
     await page.request.delete(`/api/bundles/${id}`)
   }

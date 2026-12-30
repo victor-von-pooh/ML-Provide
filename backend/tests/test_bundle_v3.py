@@ -442,11 +442,35 @@ def test_previews_of_points_and_images() -> None:
     """
     from ml_provide.api import array_preview
 
-    # 点群は間引いた最初の 3 つの次元
+    # 点群は最初の 3 つの次元. 50,000 点までは全ての点で, 桁は図に要る分だけ
     cloud = np.random.default_rng(0).normal(size=(5000, 4))
     preview = array_preview(cloud, "point_cloud")
     assert preview["view"] == "points" and preview["total"] == 5000
-    assert len(preview["points"]) <= 2000 and len(preview["points"][0]) == 3
+    points = np.array(preview["points"])
+    assert points.shape == (5000, 3)
+    assert 0 < np.abs(points - cloud[:, :3]).max() < 1e-4
+    assert max(len(str(value)) for value in points.ravel()) <= 8
+
+    # 大きさの単位が変わっても, 丸めで形は崩れない
+    for scale in (1e-6, 1e6):
+        points = np.array(array_preview(
+            cloud * scale, "point_cloud"
+        )["points"])
+        assert np.abs(points / scale - cloud[:, :3]).max() < 1e-4
+
+    # それより多ければ等間隔に間引き, 位置が数でない点は除く
+    cloud = np.tile(np.arange(120000.0)[:, None], (1, 3))
+    cloud[3] = np.nan
+    cloud[6, 2] = np.inf
+    preview = array_preview(cloud, "point_cloud")
+    assert preview["total"] == 120000
+    assert [point[0] for point in preview["points"][:3]] == [0, 9, 12]
+    assert len(preview["points"]) == 39998
+    nothing = array_preview(np.full((4, 3), np.nan), "point_cloud")
+    assert nothing["points"] == [] and nothing["total"] == 4
+    assert array_preview(np.ones((4, 2)), "point_cloud")["points"] == [
+        [1, 1]
+    ] * 4
 
     # 画像はチャンネルを後ろにそろえて 0 から 255
     image = np.zeros((3, 600, 10))

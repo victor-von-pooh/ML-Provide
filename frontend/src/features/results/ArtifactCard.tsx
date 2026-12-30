@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { Download } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useId, useMemo, useState } from 'react'
 
 import { useApi } from '../../api/client'
 import type { ArtifactPreview, Result } from '../../api/types'
@@ -12,9 +12,11 @@ import { InputPictures } from './InputPictures'
 import { NameNote } from './NameNote'
 import { PictureFiles } from './PictureFiles'
 import { PixelCanvas } from './PixelCanvas'
+import { PointCloudView } from './PointCloudView'
 
-// 点群の散布図の 1 辺
+// 点群の平面の散布図の 1 辺と, 描く点の数の上限
 const PLOT = 320
+const FLAT_LIMIT = 2000
 
 // 1 件のファイルを受け取るリンクの見た目
 const FILE_LINK =
@@ -24,9 +26,7 @@ const FILE_LINK =
 const AXES = ['x', 'y', 'z']
 
 /** 点群の 2 つの次元の散布図 */
-function PointsPlot({ preview }: { preview: ArtifactPreview }) {
-  const points = preview.points ?? []
-  const total = preview.total ?? points.length
+function FlatPoints({ points, label }: { points: number[][]; label: string }) {
   const dims = points[0]?.length ?? 0
   const [xChosen, setXAxis] = useState(0)
   const [yChosen, setYAxis] = useState(1)
@@ -36,7 +36,7 @@ function PointsPlot({ preview }: { preview: ArtifactPreview }) {
   const yAxis = Math.min(yChosen, last)
   const placed = projectPoints(points, xAxis, yAxis, PLOT)
   return (
-    <div className="flex flex-col gap-2">
+    <>
       <div className={dims < 2 ? 'hidden' : 'flex gap-3 text-xs'}>
         {(
           [
@@ -62,7 +62,7 @@ function PointsPlot({ preview }: { preview: ArtifactPreview }) {
       </div>
       <svg
         role="img"
-        aria-label={`点群の散布図 (${points.length.toLocaleString()} 点)`}
+        aria-label={label}
         width={PLOT}
         height={PLOT}
         className="rounded border border-line bg-surface"
@@ -71,9 +71,54 @@ function PointsPlot({ preview }: { preview: ArtifactPreview }) {
           <circle key={i} cx={point.x} cy={point.y} r={1.5} className="fill-accent" />
         ))}
       </svg>
+    </>
+  )
+}
+
+/** 点群の図. x, y, z のある点群は回せる 3D の図にし, 2 つの次元を選ぶ平面の散布図にも切り替えられる */
+function PointsPlot({ preview }: { preview: ArtifactPreview }) {
+  const name = useId()
+  const [way, setWay] = useState<'solid' | 'flat'>('solid')
+  const points = useMemo(() => preview.points ?? [], [preview.points])
+  const total = preview.total ?? points.length
+  const solid = (points[0]?.length ?? 0) >= 3
+  const flat = !solid || way === 'flat'
+  // 平面の散布図は 1 点ずつ部品にするので, 点が多いと重い. 3D の図より少ない点にする
+  const drawn = useMemo(() => {
+    const stride = flat ? Math.max(1, Math.ceil(points.length / FLAT_LIMIT)) : 1
+    return stride > 1 ? points.filter((_, i) => i % stride === 0) : points
+  }, [points, flat])
+  const label = `点群の散布図 (${drawn.length.toLocaleString()} 点)`
+  return (
+    <div className="flex min-w-0 flex-col gap-2">
+      {solid && (
+        <div role="radiogroup" aria-label="点群の見せ方" className="flex gap-4 text-xs">
+          {(
+            [
+              ['solid', '3D'],
+              ['flat', '平面'],
+            ] as const
+          ).map(([value, text]) => (
+            <label key={value} className="flex items-center gap-1">
+              <input
+                type="radio"
+                name={name}
+                checked={way === value}
+                onChange={() => setWay(value)}
+              />
+              {text}
+            </label>
+          ))}
+        </div>
+      )}
+      {flat ? (
+        <FlatPoints points={drawn} label={label} />
+      ) : (
+        <PointCloudView points={drawn} label={label} />
+      )}
       <p className="text-xs text-ink-3">
-        {total > points.length
-          ? `${total.toLocaleString()} 点を ${points.length.toLocaleString()} 点に間引いて描いています。`
+        {total > drawn.length
+          ? `${total.toLocaleString()} 点のうち ${drawn.length.toLocaleString()} 点を描いています。`
           : `${total.toLocaleString()} 点を全て描いています。`}
       </p>
     </div>
@@ -231,7 +276,8 @@ export function ArtifactCard({
       {preview.data && (
         <div className="flex flex-wrap items-start gap-6">
           <InputPictures result={result} row={preview.data.row} />
-          {/* 文の長さで下に回らないように, 残りの幅に収める (図は 320 画素まで) */}
+          {/* 文の長さで下に回らないように, 残りの幅に収める (点群の 3D の図は 640 画素まで,
+              ほかの図は 320 画素まで) */}
           <div className="min-w-0 flex-1 basis-80">
             <ArtifactBody preview={preview.data} names={names} note={note} />
           </div>
