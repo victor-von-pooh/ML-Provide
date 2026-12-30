@@ -20,7 +20,7 @@ from ml_modelcontrol import build_model
 from PIL import Image
 from test_formula_values import client, layer, write_pictures
 
-from ml_provide.array_items import inside_source, undrawn_reason
+from ml_provide.array_items import in_pack, inside_source, undrawn_reason
 
 # 音のサンプリング周波数と, 1 件のサンプル数
 RATE = 8000
@@ -430,6 +430,41 @@ def test_recorded_places_stay_in_the_folder(tmp_path: Path) -> None:
     assert inside_source(root, "c.parquet#column=top&row=3")
     assert not inside_source(root, "../b.mp4#t=0.100000")
     assert not inside_source(root, "d.mp4#t=0.100000")
+
+
+def test_places_in_npz_stay_in_the_folder(tmp_path: Path) -> None:
+    """
+    1 件を 1 つの .npz に入れたデータの, .npz の中の配列の場所を, 推論したデータの中とみ
+    なし, 外の .npz は読まないことを確かめる関数
+
+    Parameters
+    ----------
+    tmp_path: Path
+        一時ディレクトリ
+
+    Returns
+    ----------
+    None
+    """
+    root = tmp_path / "runs"
+    (root / "b").mkdir(parents=True)
+    for name in ("runs/a.npz", "runs/b/data.npz", "out.npz"):
+        np.savez(tmp_path / name, force=np.zeros((2, 2)))
+    (root / "link.npz").symlink_to(tmp_path / "out.npz")
+    for place in ("a.npz/force", "b/data.npz/force", "a.npz/force[3]",
+                  "a.npz/field/x"):
+        assert inside_source(root, place), place
+    for place in ("../out.npz/force", "a.npz/../../out.npz/force",
+                  "link.npz/force", "none.npz/force", "b/force"):
+        assert not inside_source(root, place), place
+
+    # 1 つの .npz を渡した結果では, その中だけ
+    source = root / "a.npz"
+    assert in_pack(source, "a.npz/force") and in_pack(source, "a.npz/x[3]")
+    for place in ("b/data.npz/force", "a.npz/../b/data.npz/force",
+                  "../out.npz/force", "force", ""):
+        assert not in_pack(source, place), place
+    assert not in_pack(root, "a.npz/force")
 
 
 def test_rows_are_not_drawn(client: TestClient, tmp_path: Path) -> None:

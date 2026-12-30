@@ -47,6 +47,9 @@ SAME_RANGE = 1e-5
 # 1 つのファイルに何件も並べた配列の, 件の番号 (flow.npy[3] など)
 ITEM_NUMBER = re.compile(r"\[\d+\]$")
 
+# 1 件に使う配列をまとめたファイルの拡張子. 件の場所は run_000.npz/force の形
+PACKED_SUFFIX = ".npz"
+
 # 画像の場所の列 (path) が無いロボットの記録で, 件を見分ける列. 何回目の記録の何行
 # 目か
 RECORDED = ("episode", "frame")
@@ -239,7 +242,7 @@ def item_file(place: Path) -> Path:
     ----------
     place: Path
         件の場所 (動画の中の時刻, parquet の中の行, ファイルの中の件の番号が付く
-        ことがある)
+        ことがある. 1 件を 1 つの .npz に入れたデータでは, .npz の中の配列の場所)
 
     Returns
     ----------
@@ -250,6 +253,13 @@ def item_file(place: Path) -> Path:
     # 名前が [3] で終わるファイルそのものは, そのまま使う
     if not file.exists():
         file = file.with_name(ITEM_NUMBER.sub("", file.name) or file.name)
+    if not file.exists():
+        # .npz の中の配列なら, その .npz
+        file = next((
+            pack for pack in file.parents
+            if pack.suffix.lower() == PACKED_SUFFIX and pack.is_file()
+            and ".." not in file.relative_to(pack).parts
+        ), file)
 
     return file
 
@@ -284,6 +294,29 @@ def inside_source(source: Path, given: str) -> bool:
         inside = False
 
     return inside
+
+
+def in_pack(source: Path, given: str) -> bool:
+    """
+    組の相手の場所が, 推論に渡した 1 つの .npz の中の配列かを返す関数
+
+    Parameters
+    ----------
+    source: Path
+        推論したデータの場所
+    given: str
+        結果の表の, 組の相手の列の値 (membrane.npz/heat[3] か run_000.npz/heat)
+
+    Returns
+    ----------
+    inside: bool
+        渡したものが .npz で, 場所がその中なら True
+    """
+    packed: bool = source.suffix.lower() == PACKED_SUFFIX and (
+        source.is_file() and item_file(source.parent / given) == source
+    )
+
+    return packed
 
 
 def cell_text(frame: Any, column: Optional[str], row: int) -> str:
@@ -583,8 +616,10 @@ def item_input(
     found = np.flatnonzero(data.frame[column].astype(str) == given)
     source = Path(str(meta["source_path"])).expanduser()
     # 組の相手は場所から読む (1 つのファイルを渡した結果では, そのファイルの外を読まな
-    # いように, 件の中からだけ探す)
-    by_place = partner is not None and (written or source.is_dir())
+    # いように, 件の中か, 渡した .npz の中からだけ探す)
+    by_place = partner is not None and (
+        written or source.is_dir() or in_pack(source, given)
+    )
     if not written and (
         found.size == 0 and not by_place or not inside_source(source, given)
     ):
