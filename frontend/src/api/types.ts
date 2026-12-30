@@ -2613,6 +2613,29 @@ export interface ShapeOptions {
   sep?: string
   /** 言語モデルに渡したファイルの, 文として読んだ列 */
   text_column?: string
+  /** 数値の配列のデータの中で, 入力と正解に選んだ配列の名前 */
+  input?: string
+  target?: string
+  /** 1 件に何種類かの配列を置いたフォルダを, 組にして読むか */
+  folders?: string
+}
+
+/** 推論するデータの中の数値の配列 (shape は 1 件の形. 表の列で選ぶときは分からないので null) */
+export interface NamedArray {
+  name: string
+  shape: number[] | null
+}
+
+/** 推論するデータの中で, 入力と正解に選べる数値の配列 (名前で選ぶ配列が無ければ, どれも空) */
+export interface ArrayChoices {
+  /** 初めに選んでおく入力の配列 (決まらなければ null) */
+  input: string | null
+  inputs: NamedArray[]
+  targets: NamedArray[]
+  /** 学習のときと 1 件の形が違うので選べない配列 */
+  others: NamedArray[]
+  /** 選んだ名前と一緒に渡す読み込みの設定 */
+  options: Record<string, string>
 }
 
 /** 推論するファイルの列ごとの見本 (ML-EDA の suggest_shape の columns) */

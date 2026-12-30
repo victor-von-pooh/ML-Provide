@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 
-import type { Result, ResultArrays, Rows } from '../../api/types'
+import type { ArrayChoices, Result, ResultArrays, Rows } from '../../api/types'
 import type { ArrayViewData } from '../../components/array-view-utils'
 import { isUnscaled, UNSCALED_ROWS_NOTE } from '../../lib/arrays'
 import { ResultPage } from './ResultPage'
@@ -213,6 +213,12 @@ async function waveSample(...args: Parameters<typeof sample>): Promise<ResultArr
 
 const resultArrays = vi.fn(sample)
 
+/** 渡したデータの中の, 入力と正解に選べる配列 (無ければ, どれも空) */
+const NONE: ArrayChoices = { input: null, inputs: [], targets: [], others: [], options: {} }
+const kinds = (...names: string[]) => names.map((name) => ({ name, shape: [2, 2, 2] }))
+const arrays = vi.fn(async (_id: string, _body: object) => NONE)
+const predict = vi.fn(async (_id: string, _body: object) => ({ ...base, id: 'r2' }))
+
 vi.mock('../../api/client', async () =>
   (await import('../../test/mockClient')).mockClient({
     api: {
@@ -220,6 +226,8 @@ vi.mock('../../api/client', async () =>
       bundle: () => Promise.resolve({ id: 'b1', name: '温度と速度', ok: true }),
       bundles: () => Promise.resolve([]),
       rows: (id: string, params: Parameters<typeof rows>[1]) => rows(id, params),
+      arrays: (id: string, body: object) => arrays(id, body),
+      predict: (id: string, body: object) => predict(id, body),
       resultArrays: (id: string, row: number, params: Parameters<typeof resultArrays>[2]) =>
         resultArrays(id, row, params),
       artifactUrl: (id: string, index: number) => `/api/results/${id}/artifacts/${index}/file`,
@@ -256,6 +264,8 @@ describe('数値の配列の結果の画面', () => {
     errors = three
     rows.mockClear()
     resultArrays.mockReset().mockImplementation(sample)
+    arrays.mockReset().mockResolvedValue(NONE)
+    predict.mockClear()
     // jsdom はキャンバスを描けない (描く部分は共通の部品のテストで確かめている)
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
   })
@@ -683,6 +693,84 @@ describe('数値の配列の結果の画面', () => {
       await screen.findByText('正解と比べられないので、入力と予測だけを並べています。'),
     ).toBeInTheDocument()
     expect(screen.getAllByText(NO_TRUTH)).toHaveLength(1)
+  })
+
+  describe('正解の名前が学習のときと違うとき', () => {
+    const RENAME = '比べるときは、入力を x、正解を y という名前で保存し直してください。'
+    const reason = `${NO_TRUTH}${RENAME}`
+    const card = () => screen.findByRole('region', { name: '正解の配列を選んで比べる' })
+
+    beforeEach(() => {
+      result = {
+        ...base,
+        truth_metric: { rows: 0, value: null, reason },
+        brief: { ...base.brief!, reason, points: [reason] },
+      }
+    })
+
+    it('正解の配列を選んで推論し直せて、保存し直すようには言わない', async () => {
+      arrays.mockResolvedValue({
+        input: 'x',
+        inputs: kinds('x', 'truth'),
+        targets: kinds('x', 'truth'),
+        others: [{ name: 'depth', shape: [2, 2] }],
+        options: { folders: 'pair' },
+      })
+      renderPage()
+      const fields = within(await card())
+      expect(arrays).toHaveBeenCalledWith('b1', { source: '/data/test.npz', options: undefined })
+      // 入力のほかに 1 つだけなので, 選んである
+      expect(fields.getByLabelText('入力の配列')).toHaveValue('x')
+      expect(fields.getByLabelText('正解の配列')).toHaveValue('truth')
+      expect(fields.getAllByRole('option', { name: 'truth (2 × 2 × 2)' })).toHaveLength(2)
+      expect(fields.getByText(/選べない配列: depth \(2 × 2\)$/)).toBeInTheDocument()
+      expect(screen.queryByText(/保存し直してください/)).toBeNull()
+      expect(screen.getAllByText(/「正解の配列を選んで比べる」で、どの配列が/)).not.toHaveLength(0)
+      fireEvent.click(fields.getByRole('button', { name: '正解と比べて推論し直す' }))
+      await waitFor(() =>
+        expect(predict).toHaveBeenCalledWith('b1', {
+          source: '/data/test.npz',
+          options: { folders: 'pair', input: 'x', target: 'truth' },
+        }),
+      )
+    })
+
+    it('正解にできる配列が 2 つ以上なら、選ぶまで推論し直せない', async () => {
+      arrays.mockResolvedValue({
+        ...NONE,
+        input: 'x',
+        inputs: kinds('x', 'truth', 'before'),
+        targets: kinds('x', 'truth', 'before'),
+      })
+      renderPage()
+      const fields = within(await card())
+      const run = fields.getByRole('button', { name: '正解と比べて推論し直す' })
+      const target = fields.getByLabelText('正解の配列')
+      expect(target).toHaveValue('')
+      expect(run).toBeDisabled()
+      fireEvent.change(target, { target: { value: 'before' } })
+      expect(run).toBeEnabled()
+      // 正解に選んだ配列を入力に替えたら, 正解を選び直してもらう
+      fireEvent.change(fields.getByLabelText('入力の配列'), { target: { value: 'before' } })
+      expect(target).toHaveValue('')
+      expect(run).toBeDisabled()
+    })
+
+    it.each([
+      ['入力しか無い', { ...NONE, input: 'x', inputs: kinds('x'), targets: kinds('x') }, {}],
+      [
+        '前に選んで比べられなかった配列しか無い',
+        { ...NONE, input: 'x', inputs: kinds('x', 'truth'), targets: kinds('x', 'truth') },
+        { input: 'x', target: 'truth' },
+      ],
+    ])('%s データでは、選ぶ欄を出さずに直し方を出す', async (_name, found, options) => {
+      arrays.mockResolvedValue(found)
+      result = { ...result, options }
+      renderPage()
+      expect(await screen.findAllByText(new RegExp(RENAME))).not.toHaveLength(0)
+      await waitFor(() => expect(arrays).toHaveBeenCalled())
+      expect(screen.queryByRole('region', { name: '正解の配列を選んで比べる' })).toBeNull()
+    })
   })
 
   it('無い件の番号を入れたら、理由を 1 度だけ出す', async () => {
