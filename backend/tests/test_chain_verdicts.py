@@ -374,11 +374,15 @@ def test_keep_skips_writing(tmp_path: Path) -> None:
     """
     store = Store(tmp_path / "home")
     place = store.results_dir / "20260101-000000-abcdef"
-    place.mkdir(parents=True)
-    # (書きかけで途中までの result.yaml)
-    (place / "result.yaml").write_text("chain:\n  problem_id: ab", "utf-8")
-    with api.writing(place):
+    with api.writing(place) as hidden:
+        # (書きかけで途中までの result.yaml. 名前で頼まれても, 全てを見て回っ
+        # ても読まない)
+        hidden.mkdir(parents=True)
+        (hidden / "result.yaml").write_text(
+            "chain:\n  problem_id: ab", "utf-8"
+        )
         assert api.keep_chain_verdict(place, store) is False
+        assert api.keep_chain_verdicts(store) == 0
     assert (place / "result.yaml").read_text("utf-8") == (
         "chain:\n  problem_id: ab"
     )

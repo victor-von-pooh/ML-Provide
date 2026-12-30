@@ -2,7 +2,6 @@
 段に分けた問題の段をつなぎ, 段の順に推論する API
 """
 import logging
-import shutil
 from functools import partial
 from pathlib import Path
 from typing import Any, Optional
@@ -33,11 +32,8 @@ from ml_provide.api import (
     find_result,
     get_store,
     read_meta,
-    result_view,
     save_result,
     user_code_error,
-    user_error,
-    writing,
 )
 from ml_provide.bundle_kinds import column_bundle, readable_bundle
 from ml_provide.cache import open_bundle, remember_warnings
@@ -1129,6 +1125,23 @@ def predict_chain(
     )
     rule = chain_rule(chain, bundles, results)
     rule = with_lag(rule, lag, base, len(frames[0]) - rows)
+
+    def finish(place: Path) -> None:
+        """途中の段の表を足し, 前の段で予測できなかった行を除いて決める関数"""
+        (place / CHAIN_DIR).mkdir(exist_ok=True)
+        for index, result in enumerate(results[:-1]):
+            result["frame"].to_csv(
+                place / CHAIN_DIR / f"{index}.csv", index=False,
+                encoding="utf-8"
+            )
+        if chain["decision"]:
+            with RESULT_LOCK:
+                decide_into(
+                    place, read_meta(place), bundles[-1][1],
+                    spoken(bundles[-1][1], chain["decision"]),
+                    get_store(request),
+                )
+
     view = save_result(
         request, str(bundles[-1][0]["id"]), bundles[-1][1], final,
         described=str(source), source=source, forecast=False,
@@ -1142,32 +1155,8 @@ def predict_chain(
             # 結論の型は問題の全体で決める (段のコピーでなく)
             "conclusion_scope": conclusion_scope(problem),
         },
-        unread=unread,
+        unread=unread, finish=finish,
     )
-    # 途中の段の表と, 前の段で予測できなかった行を除いた意思決定 (失敗した
-    # 結果は, 半端なまま残さずに削除)
-    # (書いている間は, 判定のコピーの書き直しから外す. 失敗して消す
-    # 結果に書き直しを書き込まないため)
-    place = find_result(request, view["id"])
-    with writing(place):
-        try:
-            (place / CHAIN_DIR).mkdir(exist_ok=True)
-            for index, result in enumerate(results[:-1]):
-                result["frame"].to_csv(
-                    place / CHAIN_DIR / f"{index}.csv", index=False,
-                    encoding="utf-8"
-                )
-            if chain["decision"]:
-                with RESULT_LOCK:
-                    decide_into(
-                        place, read_meta(place), bundles[-1][1],
-                        spoken(bundles[-1][1], chain["decision"]),
-                        get_store(request),
-                    )
-        except Exception as error:
-            shutil.rmtree(place, ignore_errors=True)
-            raise user_error(error) from error
-    view = result_view(view["id"], place, store=get_store(request))
 
     return view
 
