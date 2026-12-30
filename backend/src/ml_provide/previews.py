@@ -14,7 +14,7 @@ import numpy as np
 
 # 見本の大きさ (絵の 1 辺の画素, 点群の点, ベクトルの値)
 PREVIEW_SIDE = 256
-PREVIEW_POINTS = 2000
+PREVIEW_POINTS = 50_000
 PREVIEW_VALUES = 16
 
 # 見せる配列の値の数の上限 (読むのは間引いた分と, 区切って数える分だけ)
@@ -359,6 +359,34 @@ def image_png(
     return content
 
 
+def shown_points(array: np.ndarray) -> list[list[float]]:
+    """
+    点群を, 図に描く点の並びにする関数
+
+    データの分析で 1 件の点群を見せるときと同じく, 位置が数でない点は除き, 多ければ等
+    間隔に間引く
+
+    Parameters
+    ----------
+    array: np.ndarray
+        (点の数, 次元) の配列 (mmap のままでよい)
+
+    Returns
+    ----------
+    points: list[list[float]]
+        点ごとの, 最初の 3 つまでの次元の値. 送る量を減らすため, 点群の幅の 10 万分の 1
+        より細かい桁は丸める
+    """
+    stride = max(1, -(-array.shape[0] // PREVIEW_POINTS))
+    values = np.asarray(array[::stride, :3], dtype=np.float64)
+    values = values[np.isfinite(values).all(axis=1)]
+    width = float(np.ptp(values, axis=0).max()) if len(values) else 0.0
+    digits = 5 - math.floor(math.log10(width)) if width > 0 else 5
+    points: list[list[float]] = np.round(values, digits).tolist()
+
+    return points
+
+
 def array_preview(array: np.ndarray, form: str) -> dict[str, Any]:
     """
     1 件の配列を, 出力の形ごとに画面で見せる形にする関数
@@ -402,9 +430,7 @@ def array_preview(array: np.ndarray, form: str) -> dict[str, Any]:
             preview.update(view="image", image=image.tolist())
     # 点群は間引いた最初の 3 つの次元
     elif form == "point_cloud" and array.ndim == 2 and array.shape[1] >= 2:
-        stride = max(1, -(-array.shape[0] // PREVIEW_POINTS))
-        points = plain(array[::stride, :3])
-        preview.update(view="points", points=points.tolist(),
+        preview.update(view="points", points=shown_points(array),
                        total=int(array.shape[0]))
 
     return preview

@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 
 import type { ArtifactPreview, Description } from '../../api/types'
 import { ArtifactBody } from '../results/ArtifactCard'
@@ -24,6 +24,11 @@ const base: Description = {
   check: null,
   notes: [],
 }
+
+afterEach(() => {
+  vi.restoreAllMocks()
+  vi.unstubAllGlobals()
+})
 
 describe('列の出力でない推論パッケージの画面', () => {
   it('役割、出力の形、正解、手順、学習済みの重みを出す', () => {
@@ -283,7 +288,15 @@ describe('列の出力でない推論パッケージの画面', () => {
     expect(screen.getByText(/長さ \(L2\)/)).toBeInTheDocument()
   })
 
-  it('点群は散布図にし、全ての点を描いたか、間引いたかを言う', () => {
+  it('点群は回せる 3D の図にし、平面の散布図にも切り替えられ、描いた点の数を言う', () => {
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        disconnect() {}
+      },
+    )
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
     const preview: ArtifactPreview = {
       row: 0,
       file: '000000.npy',
@@ -302,12 +315,32 @@ describe('列の出力でない推論パッケージの画面', () => {
       total: 3,
     }
     const { rerender } = render(<ArtifactBody preview={preview} names={[]} />)
-    expect(screen.getByRole('img', { name: /点群の散布図 \(3 点\)/ })).toBeInTheDocument()
-    expect(screen.getByLabelText('縦の次元')).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: '点群の散布図 (3 点)' })).toHaveAccessibleDescription(
+      /ドラッグか矢印キーで回し/,
+    )
+    expect(screen.queryByLabelText('縦の次元')).toBeNull()
     expect(screen.getByText('3 点を全て描いています。')).toBeInTheDocument()
 
-    rerender(<ArtifactBody preview={{ ...preview, shape: [5000, 3], total: 5000 }} names={[]} />)
-    expect(screen.getByText('5,000 点を 3 点に間引いて描いています。')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('radio', { name: '平面' }))
+    expect(screen.getByRole('img', { name: '点群の散布図 (3 点)' })).toBeInTheDocument()
+    expect(screen.getByLabelText('縦の次元')).toBeInTheDocument()
+
+    // 平面の散布図は 2,000 点まで, 3D の図は渡された点を全て描く
+    const points = Array.from({ length: 5000 }, (_, i) => [i, i % 7, i % 11])
+    rerender(
+      <ArtifactBody preview={{ ...preview, shape: [90000, 3], points, total: 90000 }} names={[]} />,
+    )
+    expect(screen.getByText('90,000 点のうち 1,667 点を描いています。')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('radio', { name: '3D' }))
+    expect(screen.getByText('90,000 点のうち 5,000 点を描いています。')).toBeInTheDocument()
     expect(screen.queryByText(/全て描いています/)).toBeNull()
+
+    // 高さの無い点群は平面だけ. 描ける点が 1 つも無くても止まらない
+    const flat = points.map((point) => point.slice(0, 2))
+    rerender(<ArtifactBody preview={{ ...preview, points: flat, total: 5000 }} names={[]} />)
+    expect(screen.queryByRole('radiogroup')).toBeNull()
+    expect(screen.getByLabelText('縦の次元')).toBeInTheDocument()
+    rerender(<ArtifactBody preview={{ ...preview, points: [], total: 3 }} names={[]} />)
+    expect(screen.getByText('3 点のうち 0 点を描いています。')).toBeInTheDocument()
   })
 })
