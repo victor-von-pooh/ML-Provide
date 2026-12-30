@@ -13,7 +13,7 @@ from ml_eda.arrayprep import dtype_reason
 from ml_eda.arrays import file_headers
 from ml_inference.arrayinput import FILE_LOADER, array_loader, raw_shape
 
-from ml_provide.array_items import loaded_data
+from ml_provide.array_items import loaded_data, opened_source
 
 # 1 件に何種類かの配列を組にして読む, フォルダの読み込みの設定
 PAIRED = {"folders": "pair"}
@@ -166,9 +166,14 @@ def array_choices(
         "input": None, "inputs": [], "targets": [], "others": [],
         "options": {},
     }
-    if not sides.get("input") or (
-        source.is_file() and source.suffix.lower() != ".npz"
-    ):
+    if not sides.get("input"):
+        return empty
+    # HDF5 は, 推論と同じく .npz に広げて読む. 読めない理由は推論のときに出す
+    try:
+        source = opened_source(source)
+    except ValueError:
+        return empty
+    if source.is_file() and source.suffix.lower() != ".npz":
         return empty
     # 今の設定で読めれば, 入力に使っている配列が分かる
     try:
