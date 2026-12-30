@@ -23,6 +23,7 @@ from ml_provide.demands import router as demand_router
 from ml_provide.experiments import router as experiment_router
 from ml_provide.graph_pictures_api import router as graph_picture_router
 from ml_provide.input_pictures import router as input_picture_router
+from ml_provide.layer_measures_api import router as layer_router
 from ml_provide.measurements import router as measurement_router
 from ml_provide.owned import router as owned_router
 from ml_provide.pictures_api import router as picture_router
@@ -73,7 +74,8 @@ ROUTERS = [
     price_router, demand_router, search_router, progress_router, chain_router,
     reading_router, owned_router, measurement_router, set_aside_router,
     widen_router, side_by_side_router, answer_router, writing_router,
-    picture_router, input_picture_router, graph_picture_router, array_router
+    picture_router, input_picture_router, graph_picture_router, array_router,
+    layer_router
 ]
 
 

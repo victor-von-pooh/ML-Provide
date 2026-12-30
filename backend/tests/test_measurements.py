@@ -476,6 +476,9 @@ def paired_ends(
     """
     件ごとの誤差の差の平均と 90% 信頼区間を, まとまりごとに足して求める関数
 
+    まとまりの和が左右に偏っているときは, 外れる側の端を遠くする (Hall の
+    変換). t 分布の点より近くはしない
+
     Parameters
     ----------
     first: np.ndarray
@@ -500,7 +503,18 @@ def paired_ends(
         gaps
     )
 
-    return gap, gap - point * error, gap + point * error
+    # 平均の偏りの分だけ, 端までの長さを動かす (歪度は 3 つ以上から)
+    lean = float(sums.skew()) / math.sqrt(count) if count > 2 else 0.0
+    down = up = point
+    if lean:
+        roots = [np.cbrt(1 + lean * (side - lean / 6))
+                 for side in (point, -point)]
+        # (3 乗根が 0.5 を下回る, 大きい偏りの決まりはここでは使わない)
+        assert min(roots) > 0.5
+        down = max(point, 3 * (roots[0] - 1) / lean)
+        up = max(point, 3 * (1 - roots[1]) / lean)
+
+    return gap, gap - down * error, gap + up * error
 
 
 def test_amounts_by_hand(
