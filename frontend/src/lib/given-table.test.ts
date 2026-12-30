@@ -8,7 +8,7 @@ function column(name: string, more: Partial<GivenColumn> = {}): GivenColumn {
 
 /** 表の列だけから計算する式に渡す表 */
 function table(columns: GivenColumn[], unneeded = 'image'): GivenTable {
-  return { unneeded, columns, rows: [] }
+  return { unneeded, columns, rows: [], arrays: false }
 }
 
 test('種類の列には使える名前を、数の列には数を書くと言い、続く数の列はまとめる', () => {
@@ -43,6 +43,14 @@ test('点群や音声で学習した式では、渡さなくてよいものを�
   )
   expect(givenHint(table([column('時刻', { kind: 'date' })], 'graph'))).toMatch(
     /^学習に使ったファイルは要らない。.*列 時刻 に日時を書く。$/,
+  )
+})
+
+test('値の配列も渡せるときは、欄の題と文の終わりで言う', () => {
+  const given = { ...table([column('speed'), column('angle')], 'array'), arrays: true }
+  expect(givenLabel(given)).toBe('推論するデータ (表のファイルか、値の配列)')
+  expect(givenHint(given)).toBe(
+    '1 件に 1 つの値だけを使う。表 (CSV、Excel など) を渡すと、1 行ごとに 1 件を計算する。表には、列 speed、angle に数を書く。表の代わりに、学習のときと同じ名前の値を入れた .npz や .npy のファイルかフォルダも渡せる。',
   )
 })
 

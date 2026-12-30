@@ -52,6 +52,7 @@ const table: GivenTable = {
     ['三角', '6'],
     ['丸', '12'],
   ],
+  arrays: false,
 }
 
 let bundle: Bundle

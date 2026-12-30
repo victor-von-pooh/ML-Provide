@@ -5,6 +5,7 @@
 学習のデータはフォルダなので, 伝えなければ, 作りたい物を先に渡すように見える. 列に書く
 ものは, 前処理の手順の記録と, 学習したデータの列の記録から決める
 """
+import importlib.util
 from pathlib import Path
 from typing import Any, Optional
 
@@ -16,6 +17,9 @@ from ml_provide.splits import find_run
 
 # 表の材料の種類
 TABLE_KINDS = ("table", "timeseries")
+
+# 表の代わりに, 値の配列 (.npz と .npy) も読める部品. 無い前の版では表だけを読める
+VALUE_READER = "ml_inference.value_files"
 
 # 列に書くもの. 種類の名前, 数, 文, 日時と, 記録から決められない値
 NAME, NUMBER, TEXT, DATE, VALUE = "name", "number", "text", "date", "value"
@@ -61,7 +65,8 @@ def given_table(
     table: Optional[dict[str, Any]]
         unneeded (渡さなくてよいファイルの種類), columns (列ごとの name, kind,
         種類の名前の始めの SHOWN_NAMES 個 names と, 名前の数 count), rows (例の行.
-        作れなければ空). ファイルで学習して表の列だけを使う式でなければ None
+        作れなければ空), arrays (表の代わりに値の配列も渡せるか). ファイルで学習し
+        て表の列だけを使う式でなければ None
     """
     if not description or not description.get("formula") or (
         description.get("kind") not in TABLE_KINDS
@@ -93,10 +98,16 @@ def given_table(
     count = 0 if near or not all(cells) else min(
         EXAMPLE_ROWS, max(len(values) for values in cells)
     )
+
+    # 画像などで学習したときは, 値の配列を手元に持っていないので伝えない
+    arrays = materials[0]["kind"] == "array" and (
+        importlib.util.find_spec(VALUE_READER) is not None
+    )
     table = {
         "unneeded": materials[0]["kind"], "columns": columns,
         "rows": [[values[row % len(values)] for values in cells]
                  for row in range(count)],
+        "arrays": arrays,
     }
 
     return table

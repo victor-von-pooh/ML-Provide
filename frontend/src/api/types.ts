@@ -1352,6 +1352,8 @@ export interface GivenTable {
   columns: GivenColumn[]
   /** 例の行 (学習した名前と範囲から作る. 作れなければ空) */
   rows: string[][]
+  /** 表の代わりに, 値の配列 (.npz と .npy) も渡せるか */
+  arrays: boolean
 }
 
 /** 組にした 2 つ以上のファイルで学習しても, 片方だけを渡せばよい推論パッケージの, 渡す側 */
