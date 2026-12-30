@@ -8,6 +8,7 @@ import shutil
 from pathlib import Path
 from typing import Any, Optional
 
+import numpy as np
 import pandas as pd
 import pytest
 import torch
@@ -18,6 +19,7 @@ from ml_inference import make_bundle
 from ml_modelcontrol import build_model
 from test_formula_values import PICTURE, client, layer, write_pictures
 
+from ml_provide import given_tables
 from ml_provide.given_tables import (
     column_kind,
     example_numbers,
@@ -315,6 +317,53 @@ def test_example_numbers(record: dict[str, Any], numbers: list[str]) -> None:
     None
     """
     assert example_numbers({**record, "kinds": 60}) == numbers
+
+
+@pytest.mark.parametrize("trained, reader, told", [
+    ("array", "json", True), ("array", "no_such_reader", False),
+    ("image", "json", False),
+])
+def test_value_arrays_are_told(
+    trained: str, reader: str, told: bool, client: TestClient,
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    数値の配列で学習し, 値の配列を読む部品もあるときだけ, 表の代わりに値の配列も渡せる
+    と伝えることを確かめる関数
+
+    Parameters
+    ----------
+    trained: str
+        学習に使ったファイルの種類
+    reader: str
+        値の配列を読む部品とみなすモジュールの名前
+    told: bool
+        伝えるか
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+    monkeypatch: pytest.MonkeyPatch
+        部品の名前を差し替える道具
+
+    Returns
+    ----------
+    None
+    """
+    folder = write_signs(tmp_path, {"横": range(COUNT)})
+    if trained == "array":
+        rows = pd.read_csv(folder / "metadata.csv")
+        for name in rows["file_name"]:
+            (folder / name).unlink()
+            values = np.full(PICTURE, 0.5, dtype=np.float32)
+            np.save(folder / f"{Path(name).stem}.npy", values)
+        rows["file_name"] = rows["file_name"].str.replace(".png", ".npy")
+        rows.to_csv(folder / "metadata.csv", index=False)
+    monkeypatch.setattr(given_tables, "VALUE_READER", reader)
+    table = given(client, make(
+        tmp_path, folder, STEPS[1:], {"width": "横"}
+    ))["given_table"]
+    assert (table["unneeded"], table["arrays"]) == (trained, told)
 
 
 def test_others_are_not_told(client: TestClient, tmp_path: Path) -> None:

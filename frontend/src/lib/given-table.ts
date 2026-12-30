@@ -30,7 +30,8 @@ function cellsOf(columns: GivenColumn[]): string {
 
 /** 画像などで学習し, 推論では表だけを使う式の, 推論するデータの欄の題 (ほかは null) */
 export function givenLabel(table: GivenTable | null | undefined): string | null {
-  return table ? '推論するデータ (表のファイル)' : null
+  if (!table) return null
+  return `推論するデータ (${table.arrays ? '表のファイルか、値の配列' : '表のファイル'})`
 }
 
 /** 画像などで学習し, 推論では表だけを使う式に, 何をどう書いて渡すか (ほかは null) */
@@ -38,8 +39,14 @@ export function givenHint(table: GivenTable | null | undefined): string | null {
   if (!table) return null
   const word = WORDS[table.unneeded] ?? '学習に使ったファイル'
   const cells = cellsOf(table.columns)
-  return [
-    `${word}は要らない。表 (CSV、Excel など) だけを渡すと、1 行ごとに 1 件を計算する。`,
-    `表には、${cells}${cells.endsWith(')') ? ' ' : ''}を書く。`,
-  ].join('')
+  const written = `表には、${cells}${cells.endsWith(')') ? ' ' : ''}を書く。`
+  // 値の配列も渡せるときに「配列は要らない」と言うと, 値の配列も要らないように読める
+  if (table.arrays) {
+    return [
+      '1 件に 1 つの値だけを使う。表 (CSV、Excel など) を渡すと、1 行ごとに 1 件を計算する。',
+      written,
+      '表の代わりに、学習のときと同じ名前の値を入れた .npz や .npy のファイルかフォルダも渡せる。',
+    ].join('')
+  }
+  return `${word}は要らない。表 (CSV、Excel など) だけを渡すと、1 行ごとに 1 件を計算する。${written}`
 }
