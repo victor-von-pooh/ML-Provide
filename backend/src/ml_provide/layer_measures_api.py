@@ -6,6 +6,7 @@
 は前のものが終わるのを待つ
 """
 
+import logging
 import os
 import threading
 import time
@@ -62,6 +63,8 @@ from ml_provide.store import Store
 from ml_provide.unexpected import message_of
 
 router = APIRouter()
+
+LOGGER = logging.getLogger(__name__)
 
 # 断る理由 (画面の文)
 ONE_MODEL = (
@@ -584,6 +587,8 @@ def run_job(store: Store, basis: LayerBasis, job: LayerJob) -> None:
         # (止めると頼まれた後の失敗は, 使う人には止まったのと同じ)
         if job.asked:
             state = STOPPED
+            LOGGER.warning("層の測定 %s を止める間に失敗しました: %r",
+                           job.key, error)
         else:
             job.error = failed_reason(basis, error)
     finally:

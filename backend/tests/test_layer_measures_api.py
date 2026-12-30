@@ -724,7 +724,7 @@ def test_others_are_not_kept_waiting(
 
 def test_stopping_at_the_end(
     client: TestClient, tmp_path: Path,  # noqa: F811
-    monkeypatch: pytest.MonkeyPatch
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
     """
     測り終えた直後に止めても結果を残さず, 止めた後の失敗は失敗と伝えないことと, 結
@@ -739,6 +739,8 @@ def test_stopping_at_the_end(
         一時ディレクトリ
     monkeypatch: pytest.MonkeyPatch
         関数の差し替え
+    caplog: pytest.LogCaptureFixture
+        残したログ
 
     Returns
     ----------
@@ -773,6 +775,7 @@ def test_stopping_at_the_end(
     start(client, body)
     found = waited(client, key)
     assert found["state"] == jobs.STOPPED and found["error"] is None
+    assert "重みを取れません。" in caplog.text
 
     # 1 回目は書く間に止めて頼み直し, 2 回目は合図まで測り続ける
     def held(*args: Any) -> dict[str, Any]:
