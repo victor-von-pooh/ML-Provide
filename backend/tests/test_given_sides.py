@@ -1,9 +1,8 @@
 """
-組にした 2 つのファイルで学習し, 片方だけを使う式の推論パッケージに, どちらのファイル
-を渡すかの説明が出るテスト
+組にした 2 つのファイルで学習した式の推論パッケージに, 何を渡すかの説明が出るテスト
 """
 from pathlib import Path
-from typing import Any
+from typing import Any, Optional
 
 import numpy as np
 import pandas as pd
@@ -16,7 +15,7 @@ from ml_modelcontrol import build_model
 from PIL import Image
 from test_formula_values import PICTURE, client, layer
 
-from ml_provide.given_sides import given_side, paired_sides
+from ml_provide.given_sides import given_pair, given_side, paired_sides
 
 # 学習に使う組の数と, 新しいファイルの数
 COUNT, FRESH = 12, 3
@@ -223,11 +222,52 @@ def test_used_side_is_told_and_works(
         pairs, loader="image_folder", folders="pair"
     ), [source]))
     assert view["given_side"] == side and view["given_table"] is None
+    assert view["given_pair"] is None
     places = write_side(fresh, side["name"], way, count=FRESH, seed=5)
     assert infer(client, view, fresh) == places
     assert len(infer(client, view, fresh / places[0])) == 1
     # 学習のときと同じ置き方のフォルダも渡せる
     assert len(infer(client, view, pairs)) == COUNT
+
+
+@pytest.mark.parametrize("way", [*PLACES])
+def test_both_sides_are_told_and_work(
+    client: TestClient, tmp_path: Path, way: str
+) -> None:
+    """
+    両方を使う式では, 渡す側の名前と, 片方だけを渡したときに止まる文と同じ置き方の文が
+    出て, その置き方のデータで計算できる
+
+    Parameters
+    ----------
+    client: TestClient
+        クライアント
+    tmp_path: Path
+        一時ディレクトリ
+    way: str
+        組の置き方
+
+    Returns
+    ----------
+    None
+    """
+    pairs, fresh = tmp_path / "pairs", tmp_path / "新しい写真"
+    for seed, name in enumerate(("前", "後")):
+        write_side(pairs, name, way, seed=seed)
+    view = given(client, make(tmp_path, load_data(
+        pairs, loader="image_folder", folders="pair"
+    ), ["x", "picture"]))
+    pair = view["given_pair"]
+    assert view["given_side"] is None and pair["sides"] == [BEFORE, AFTER]
+    assert "「前」と「後」の画像を組にして使います。" in pair["text"]
+
+    places = write_side(fresh, "前", way, count=FRESH, seed=5)
+    alone = client.post(f"/api/bundles/{view['id']}/predict",
+                        json={"source": str(fresh)})
+    assert alone.status_code == 400
+    assert alone.json()["detail"] == pair["text"]
+    write_side(fresh, "後", way, count=FRESH, seed=6)
+    assert infer(client, view, fresh) == places
 
 
 def test_table_beside_the_used_side(
@@ -311,7 +351,7 @@ def test_photo_with_arrays(client: TestClient, tmp_path: Path) -> None:
 
 def test_nothing_told_for_others(client: TestClient, tmp_path: Path) -> None:
     """
-    両方を使う式と, 組で学習していない式では, 何も言わない
+    写真と配列の組の両方を使う式と, 組で学習していない式では, 何も言わない
 
     Parameters
     ----------
@@ -325,20 +365,22 @@ def test_nothing_told_for_others(client: TestClient, tmp_path: Path) -> None:
     None
     """
     pairs, alone = tmp_path / "pairs", tmp_path / "alone"
-    for seed, name in enumerate(("前", "後")):
-        write_side(pairs, name, seed=seed)
-    both = make(tmp_path / "both", load_data(
-        pairs, loader="image_folder", folders="pair"
-    ), ["x", "picture"])
+    write_side(pairs, "写真")
+    write_side(pairs, "温度", array=True, seed=1)
+    data = load_data(pairs, loader="image_folder")
+    [grid] = data.source["paired_arrays"]
+    both = make(tmp_path / "both", data, ["x", grid["name"]])
     places = write_side(alone, "写真")
     pd.DataFrame({
         "file_name": places, "角度": np.linspace(0, 1, COUNT)
     }).to_csv(alone / "metadata.csv", index=False)
     data = load_data(alone, loader="image_folder")
     for bundle in (both, make(tmp_path / "table", data, ["x", ANGLE])):
-        assert given(client, bundle)["given_side"] is None
+        view = given(client, bundle)
+        assert view["given_side"] is None and view["given_pair"] is None
     for description in (None, {}, {"formula": None}, {"formula": {}}):
         assert given_side({"path": str(tmp_path)}, description) is None
+        assert given_pair({"path": str(tmp_path)}, description) is None
 
 
 def test_sides_of_other_records() -> None:
@@ -358,3 +400,40 @@ def test_sides_of_other_records() -> None:
     framed = [{**item, "layout": "frame"} for item in records]
     for source in (None, {}, {"paired_files": framed}):
         assert paired_sides({"source": source}) == {}
+
+
+@pytest.mark.parametrize("layout, main, place, names", [
+    ("folder", "写真", "音", ("写真", "音")),
+    ("beside", "", "audio", (None, None)),
+    ("table", "", "音の場所", (None, "音の場所")),
+])
+def test_sides_of_mixed_records(
+    layout: str, main: str, place: str,
+    names: tuple[Optional[str], Optional[str]]
+) -> None:
+    """
+    写真と音のように種類の違う組では, 側ごとの種類を返し, 名前が無い置き方では名前を空
+    にする
+
+    Parameters
+    ----------
+    layout: str
+        組の置き方
+    main: str
+        記録にある, 件の側の名前
+    place: str
+        記録にある, 相手の側の名前
+    names: tuple[Optional[str], Optional[str]]
+        期待する, 件の側と相手の側の名前
+
+    Returns
+    ----------
+    None
+    """
+    record = {"column": "sound", "place": place, "main": main,
+              "layout": layout, "kind": "audio", "main_kind": "image"}
+    owner, partner = names
+    assert paired_sides({"source": {"paired_files": [record]}}) == {
+        None: {"name": owner, "kind": "image"},
+        "sound": {"name": partner, "kind": "audio"},
+    }
