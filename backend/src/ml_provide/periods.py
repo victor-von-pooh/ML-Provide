@@ -20,7 +20,7 @@ import ml_quest
 import pandas as pd
 from ml_inference.recent import FORM_KEYS, OTHER_FORM, PERIOD_GROUP
 from ml_quest.conclusion import FEW_COUNTED, FEW_COUNTED_GROUPS
-from ml_quest.measurement import FEW_GROUPS, FEW_ITEMS
+from ml_quest.measurement import FEW_GROUPS, FEW_ITEMS, MORE_ITEMS
 
 # 期間で測る評価の測り方
 PERIOD_METHOD = "moving"
@@ -83,8 +83,9 @@ NARROW = (
 # 件の数やまとまりの数で書いた ML-Quest の文と, 期間の長さで言い直した文. 件は
 # 自分では増やせず, 日が進んでデータが増えるのを待つことになるため. 系列が 1 つの
 # 週ごとの記録などでは, まとまりに 1 件ずつしか入らず, 件の数の文になる
-MORE_ITEMS = "測る件数を増やすと、はっきりします。"
-MORE_DAYS = "新しい日付のデータが増えてから測り直すと、はっきりします。"
+MORE_DAYS = (
+    "新しい日付のデータが増えてから測り直すと、はっきりすることがあります。"
+)
 FEW_BLOCKS = [re.compile(
     re.escape(text.format(
         place="", count="COUNT", needed="NEEDED", unit="UNIT"

@@ -5,11 +5,9 @@ HDF5 を推論した結果でも, 同じ中身の .npz を推論した結果と�
 from pathlib import Path
 from typing import Any
 
-import ml_eda
 import numpy as np
 import pytest
 from fastapi.testclient import TestClient
-from ml_inference import arrayinput
 from test_array_bundle import (  # noqa: F401
     arrays,
     client,
@@ -19,12 +17,6 @@ from test_array_bundle import (  # noqa: F401
     write_parts,
 )
 from test_array_choice import choices
-
-pytestmark = pytest.mark.skipif(
-    not hasattr(ml_eda, "open_hdf5")
-    or not getattr(arrayinput, "READS_HDF5", False),
-    reason="HDF5 を読まない ML-EDA か ML-Inference"
-)
 
 # 件の数
 COUNT = 3
