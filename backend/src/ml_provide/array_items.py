@@ -236,6 +236,37 @@ def loaded_data(
     return data
 
 
+def opened_source(source: Path) -> Path:
+    """
+    HDF5 なら, 同じ中身の .npz に広げた場所を返す関数
+
+    推論は, HDF5 を .npz に広げて読む. 結果の表にある件の場所 (demo_0.npz/obs など)
+    は, 広げた後の名前なので, 件のファイルは広げた場所で探す
+
+    Parameters
+    ----------
+    source: Path
+        推論したデータの場所
+
+    Returns
+    ----------
+    place: Path
+        広げた .npz か, .npz を並べたフォルダ (HDF5 でないか, HDF5 を広げない ML-EDA
+        なら, 渡した場所)
+
+    Raises
+    ----------
+    ValueError
+        HDF5 を読めない場合
+    """
+    opening = getattr(ml_eda, "open_hdf5", None)
+    if opening is None:
+        return source
+    place: Path = opening(source)[0]
+
+    return place
+
+
 def item_file(place: Path) -> Path:
     """
     1 件の場所から, その件の入っているファイルの場所を返す関数
@@ -286,10 +317,10 @@ def inside_source(source: Path, given: str) -> bool:
         フォルダでは, リンクと .. を解決した後もフォルダの中のファイルなら
         True. ファイルでは, そのファイルだけを読むので常に True
     """
-    root = source.resolve()
-    if not root.is_dir():
-        return True
     try:
+        root = opened_source(source).resolve()
+        if not root.is_dir():
+            return True
         path: Path = item_file(root / given).resolve()
         inside = path.is_relative_to(root) and path.is_file()
     except (OSError, ValueError):
@@ -314,6 +345,7 @@ def in_pack(source: Path, given: str) -> bool:
     inside: bool
         渡したものが .npz で, 場所がその中なら True
     """
+    source = opened_source(source)
     packed: bool = source.suffix.lower() == PACKED_SUFFIX and (
         source.is_file() and item_file(source.parent / given) == source
     )
@@ -620,7 +652,7 @@ def item_input(
     # 組の相手は場所から読む (1 つのファイルを渡した結果では, そのファイルの外を読まな
     # いように, 件の中か, 渡した .npz の中からだけ探す)
     by_place = partner is not None and (
-        written or source.is_dir() or in_pack(source, given)
+        written or opened_source(source).is_dir() or in_pack(source, given)
     )
     if not written and (
         found is None and not by_place or not inside_source(source, given)
