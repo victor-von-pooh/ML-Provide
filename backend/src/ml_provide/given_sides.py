@@ -2,7 +2,7 @@
 2 つのファイルを組にして学習した式の推論パッケージに, 何を渡せばよいかを伝える仕組み
 
 式が片方だけを使うもの (片方の写真だけを重ね直すもの, 写真から深度を求めるものなど) に
-は, どちらのファイルを渡すかを, 両方を使うもの (写真と音の近さを求めるものなど) には, 2
+はどちらのファイルを渡すかを, 両方を使うもの (写真と音の近さを求めるものなど) には, 2
 つの置き方を伝える
 
 要る入力データと置き方は ML-Inference の説明のとおりで, ここでは, その入力データが組のどちらの側か
@@ -46,9 +46,9 @@ def given_side(
     Returns
     ----------
     side: Optional[dict[str, Any]]
-        渡す側の名前 name (表の file_name の列の側と, 隣に置いた組は, 名前が無いの
+        渡す側の名前 name (表の file_name の列の側と, 隣に置いた組は名前が無いの
         で None) と種類 kind, 要らない側の unneeded (name と kind の一覧. 名前の無
-        い側は, 種類で見分けられるものだけ). 組で学習し, 使うのが片方だけの式でなけれ
+        い側は種類で見分けられるものだけ). 組で学習し, 使うのが片方だけの式でなけれ
         ば None
     """
     needed = file_materials(description)
@@ -183,7 +183,7 @@ def paired_sides(info: dict[str, Any]) -> dict[Optional[str], dict[str, Any]]:
     arrays = source.get("paired_arrays") or []
     if not files and not arrays:
         return {}
-    # 配列との組は, 件の側の名前と, 相手の種類が記録に無い. ファイルの組は, 件と相手の
+    # 配列との組は件の側の名前と, 相手の種類が記録に無い. ファイルの組は件と相手の
     # 種類が違う (写真と音など) ときだけ, 件の種類を別に記録している
     first = files[0] if files else {}
     sides = {None: {

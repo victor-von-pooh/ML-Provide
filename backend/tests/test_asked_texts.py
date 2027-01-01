@@ -164,7 +164,7 @@ def test_read_lines(
 @pytest.mark.parametrize("name, text, given, reason", [
     ("a.csv", "question\nhello, is it good\n", None, "\" で囲むか"),
     ("a.csv", "番号,問い合わせ\n1,is it good\n", "本文",
-     "ファイルの列は、番号、問い合わせ です。"),
+     "ファイルの列は 番号、問い合わせ です。"),
     ("a.csv", "", None, "空です"),
 ])
 def test_told_reasons(
@@ -376,7 +376,7 @@ def test_try_first_rows(
     send = f"/api/bundles/{bundle}/predict"
     reply = client.post(send, json={"source": str(path)})
     assert reply.status_code == 400
-    assert "ファイルの列は、番号、問い合わせ です。" in reply.json()["detail"]
+    assert "ファイルの列は 番号、問い合わせ です。" in reply.json()["detail"]
 
     # 選ぶと, 件数と先頭の文が分かる. 測る前は, 秒を言わない
     view = client.post(look, json={

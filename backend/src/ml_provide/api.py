@@ -1404,7 +1404,7 @@ def text_frame(
         except ValueError as error:
             raise HTTPException(400, str(error)) from error
     else:
-        # 言語モデルは, 前後の空白も読むので, 除くと違う返事になる
+        # 言語モデルは前後の空白も読むので, 除くと違う返事になる
         plain = [text for text in texts if isinstance(text, str)]
         if len(plain) < len(texts):
             raise HTTPException(400, NO_COLUMNS)
@@ -1921,7 +1921,7 @@ def run_predict(
     else:
         raise HTTPException(400, "推論するファイルか文を指定してください。")
 
-    # 言語モデルは, 文として読む列を決めてから渡す. 1 件に時間がかかるので, 先頭
+    # 言語モデルは文として読む列を決めてから渡す. 1 件に時間がかかるので, 先頭
     # の数件だけも渡せる
     given, options, asked = source, body.options, {}
     if writes_language(bundle) and isinstance(source, Path) and (
@@ -1945,7 +1945,7 @@ def run_predict(
     lag, _ = newest_basis([(bundle, [])])
     extend = bool(lag) and not body.forecast
 
-    # 言語モデルは, 1 件ごとに進みと秒を数える
+    # 言語モデルは 1 件ごとに進みと秒を数える
     writing = job or (Writing("") if writes_language(bundle) else None)
 
     # 推論と結論 (1 つずつ)
@@ -2002,7 +2002,7 @@ def run_predict(
         )
         warned = list(bundle.cache.get("pretrained_warnings") or [])
         remember_warnings(str(entry["path"]), bundle)
-    # 推論に使わなかった列は, 学習のデータにも無かった列だけを残す
+    # 推論に使わなかった列は学習のデータにも無かった列だけを残す
     result["unused_columns"] = unknown_columns(
         result.get("unused_columns"), [bundle]
     )
@@ -2111,7 +2111,7 @@ def with_trained(
     """
     結果に残す追加の値に, 推論パッケージの意思決定の決め方を足す関数
 
-    元の実験の損の差の判定は, この決め方 (学習のときの問題の設定の損得)
+    元の実験の損の差の判定はこの決め方 (学習のときの問題の設定の損得)
     で数えたもの. 結果の意思決定の損得がこれと違えば, 結論の判定に元の実験
     の判定を使わない (briefs.decision_changed)
 
@@ -2334,8 +2334,8 @@ def save_result(
     HTTPException
         書き出しか結論の出し直しか finish に失敗した場合は 400
     """
-    # 何期先の答えは, 何期先の行の正解と比べる (答え合わせ. 段をつないだ
-    # 結果は, 何期先を当てる段のずらし方を extra で受け取る)
+    # 何期先の答えは何期先の行の正解と比べる (答え合わせ. 段をつないだ
+    # 結果は何期先を当てる段のずらし方を extra で受け取る)
     extra = dict(extra or {})
     target = str(bundle.dataset.info.get("target"))
     if "chain" in extra:
@@ -2357,7 +2357,7 @@ def save_result(
         }
     result["frame"], rule = with_actual(result["frame"], target, rule)
     # 今のやり方の値を後から入れた行にも, 学習に使った行の目印を付ける.
-    # テスト用の分割は, 学習の後に書き出し直していれば, 学習に使った行が
+    # テスト用の分割は学習の後に書き出し直していれば, 学習に使った行が
     # 混ざっているかもしれない
     doubt = mark_trained_rows(
         get_store(request), bundle_id, bundle,
@@ -3004,7 +3004,7 @@ def text_columns(frame: pd.DataFrame) -> list[str]:
         欠けを除いた値が全て文字の列 (予測と判断の列は除く)
     """
     # 書き出した CSV を読み直すと, 数に見える文字 ("001") が数になるため
-    # (数と文字の混ざる列は, 数を文字にしないように除く)
+    # (数と文字の混ざる列は数を文字にしないように除く)
     names = []
     for name in frame.columns:
         if name in OWN_COLUMNS or name in ("group", "distance"):
@@ -3200,7 +3200,7 @@ def column_only(form: Any) -> str:
         断る文
     """
     message = (
-        f"出力の形が {form} の推論パッケージは、列の出力でない推論パッケージです。"
+        f"出力の形が {form} の推論パッケージは列の出力でない推論パッケージです。"
         "その結果には、結論の決め方、意思決定、何期も先の予測を使えません。"
         "列の重要度、バックテスト、予測誤差の測り直しも使えません。"
         "結論は件数だけです。"
@@ -3318,7 +3318,7 @@ def current_chain_verdict(
     """
     段をつないだ結果の結論の判定を, 今の決め方で決めてコピーの形で返す関数
 
-    元の実験は, 結果の画面と同じく登録 (copied_from, made_from) からも
+    元の実験は結果の画面と同じく登録 (copied_from, made_from) からも
     たどる (学習の結果から作った推論パッケージなどで, 画面と食い違わない
     ため)
 
@@ -3486,7 +3486,7 @@ def writing(place: Path) -> Iterator[Path]:
     Returns
     ----------
     iterator: Iterator[Path]
-        書いている間. 値は, 書く場所 (名前の頭に点を付けた隣のディレクトリ)
+        書いている間. 値は書く場所 (名前の頭に点を付けた隣のディレクトリ)
     """
     hidden = place.with_name(f".{place.name}")
     with RESULT_LOCK:
@@ -3509,10 +3509,10 @@ def keep_chain_verdict(
     """
     段をつないだ結果のコピーが古ければ, chain_verdict だけを書き直す関数
 
-    古いのは, 今の判定と違うときと, 判定が同じでも元の実験の評価のファイル
+    古いのは今の判定と違うときと, 判定が同じでも元の実験の評価のファイル
     が書いた時刻より新しいとき (stale_copy). 判定はまず鍵の外で決め (画面
     を待たせないため), 古いときだけ鍵の中で result.yaml を読み直して書く.
-    推論が書いている途中の結果は飛ばす. 元の実験の判定は, 決め始めた後に
+    推論が書いている途中の結果は飛ばす. 元の実験の判定は決め始めた後に
     毎回読む (前に読んだ判定を使うと, 確かめた時刻より古い評価になるため)
 
     Parameters
@@ -4190,7 +4190,7 @@ def input_dtype(
     """
     数値の配列の結果の, 入力の配列の値の型を返す関数
 
-    結果の表の入力の最小, 最大, 平均は, 複素数の配列では大きさの値なので,
+    結果の表の入力の最小, 最大, 平均は複素数の配列では大きさの値なので,
     画面の見出しで分かるようにするため
 
     Parameters
@@ -5274,7 +5274,7 @@ def get_rows(
     frame = without_errors(read_frame(place, meta), meta)
     if action is not None and "action" not in frame.columns:
         raise HTTPException(
-            400, "行動で絞れるのは、何をするかを決めた結果だけです。"
+            400, "行動で絞れるのは何をするかを決めた結果だけです。"
         )
     if "index" in frame.columns:
         frame = frame.rename(columns={"index": "index (入力)"})
@@ -5510,7 +5510,7 @@ def get_artifact(
     ----------
     preview: dict[str, Any]
         row, file (配列のファイルの名前), name (件の場所か名前. 無ければ
-        None) と配列の見本. 音声の結果は, wav の頭から読んだ形と秒と, 1 つず
+        None) と配列の見本. 音声の結果は wav の頭から読んだ形と秒と, 1 つず
         つ聞くチャンネル (wave_preview), 計算に使った入力の音声の場所 input
         (聞けなければ None) と聞けない理由 input_note と, 割れないように小さく
         した倍率 gain (そのままなら None)
@@ -5544,7 +5544,7 @@ def get_artifact(
             "input_note": note, "gain": sound_gain(meta, frame, row),
         }
         return audio_preview
-    # 間引いた分だけの読み込み. 画像は, 結果のほかの件と比べられる明るさにする
+    # 間引いた分だけの読み込み. 画像は結果のほかの件と比べられる明るさにする
     form = str(artifacts.get("form"))
     shade = result_shade(place, meta, get_store(request))
     with PREVIEW_SLOTS:
@@ -5572,7 +5572,7 @@ def get_result_arrays(
     """
     数値の配列か音声の結果の, 行の位置の入力か, 正解と予測と差を返す関数
 
-    入力と出力は, チャンネルと空間の軸が違うことがあるので, 切り口を別々に
+    入力と出力はチャンネルと空間の軸が違うことがあるので, 切り口を別々に
     選べるように分けて返す
 
     Parameters
@@ -5605,7 +5605,7 @@ def get_result_arrays(
     place, meta = find_result_meta(request, result_id)
     if meta.get("output_form") not in ("array", "audio"):
         raise HTTPException(
-            404, "この結果は、数値の配列か音声の結果ではありません。"
+            404, "この結果は数値の配列か音声の結果ではありません。"
         )
     path = artifact_file(place, row)
     store = get_store(request)
@@ -5651,7 +5651,7 @@ def get_result_points(
     row: int = FastPath(ge=0)
         行の位置
     part: Optional[int] = Query(None, ge=0)
-        1 点の値が 2 つ以上のときに, 色分けに使う値の番号 (省略は, 二乗の和の平方根)
+        1 点の値が 2 つ以上のときに, 色分けに使う値の番号 (省略は二乗の和の平方根)
     side: Literal["prediction", "target", "diff"] = "prediction"
         色にするもの (求めた値, 正解, 求めた値と正解の差)
 
@@ -5669,7 +5669,7 @@ def get_result_points(
     place, meta = find_result_meta(request, result_id)
     if meta.get("point_shape") is None:
         raise HTTPException(
-            404, "この結果は、点群の点ごとの値の結果ではありません。"
+            404, "この結果は点群の点ごとの値の結果ではありません。"
         )
     path = artifact_file(place, row)
     bundle = readable_result_bundle(meta, get_store(request))
@@ -6637,7 +6637,7 @@ def remeasure_result(
         view["sentences"] = [
             "学習の実験の中の推論パッケージは書き換えず、"
             "推論の段階の保存先にコピーしてから反映しました。"
-            "この推論パッケージの登録は、コピーした方を指します。",
+            "この推論パッケージの登録はコピーした方を指します。",
             *view["sentences"],
         ]
 

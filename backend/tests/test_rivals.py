@@ -80,7 +80,7 @@ LOSS_ROWS: list[dict[str, Any]] = [
 
 # 何と比べたかの箇条 (accuracy を選んだ実験と, loss を選んだ実験)
 SAME_RIVAL = (
-    "比べる相手は、学習・評価の判定と同じ「常に「要らない」を返すモデル」です。"
+    "比べる相手は学習・評価の判定と同じ「常に「要らない」を返すモデル」です。"
 )
 LOSS_RIVAL = (
     "渡した表では、問題の設定で選んだ cross-entropy loss でなく、accuracy で"
@@ -366,7 +366,7 @@ def test_brief_names_rival() -> None:
     assert check is not None
     found = compared_brief({"learned_checked": True}, check)
     assert (
-        "常に中央値 (16) を返すモデルの MAE は 1 です。モデルの MAE は、この値を"
+        "常に中央値 (16) を返すモデルの MAE は 1 です。モデルの MAE はこの値を"
         "下回ります。"
     ) in found["reason"]
     assert "同じ 4 件で、常に中央値 (16) を返すモデルの MAE は 1 です。" in (
@@ -1192,7 +1192,7 @@ def test_auto_linked_problem_names_rival(
     assert view["brief"].get("latest") is not None
     assert points[0].startswith("推論した全体では、")
     assert (
-        "比べる相手は、学習・評価の判定と同じ「常に平均値 (0.05) を返す"
+        "比べる相手は学習・評価の判定と同じ「常に平均値 (0.05) を返す"
         "モデル」です。"
     ) in points
     assert (

@@ -68,7 +68,7 @@ def parse_slice(text: Optional[str]) -> list[int]:
             picked.append(int(part.strip()))
         except ValueError as error:
             raise ValueError(
-                f"切り口の指定 {text} は、軸の位置を整数で並べてください "
+                f"切り口の指定 {text} は軸の位置を整数で並べてください "
                 "(例: 3,0)。"
             ) from error
 

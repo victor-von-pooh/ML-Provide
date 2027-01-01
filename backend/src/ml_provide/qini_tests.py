@@ -178,7 +178,7 @@ def qini_interval(
         low と high (区間の両端), level (区間の水準), draws (選び直した
         回数), seed (乱数の種), method (区間の求め方), verdict (区間が全て
         0 より上なら good, 全て 0 より下なら bad, 0 を含めば chance).
-        method は, 選び直した Qini 係数の 2.5 % 点と 97.5 % 点なら
+        method は選び直した Qini 係数の 2.5 % 点と 97.5 % 点なら
         percentile, 表の Qini 係数 ∓ 1.96 × 選び直しの標準偏差なら normal
     """
     scores = np.asarray(scores, dtype=np.float64)

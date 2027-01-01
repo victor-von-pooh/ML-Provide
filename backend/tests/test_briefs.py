@@ -178,7 +178,7 @@ def test_class_brief() -> None:
     assert brief is not None
     assert brief["points"][0].startswith("渡した表の 40 件で測った")
     assert brief["points"][-1] == (
-        "この推論パッケージは、学習に使った件を見分けられません。学習に使った件"
+        "この推論パッケージは学習に使った件を見分けられません。学習に使った件"
         "が混ざっていると、accuracy は高く出ます。"
     )
 
@@ -188,7 +188,7 @@ def test_class_brief() -> None:
     )
     assert brief is not None
     assert brief["reason"].endswith(
-        "学習に使った 255 件は、当たって当然なので比べていません。"
+        "学習に使った 255 件は当たって当然なので比べていません。"
     )
     assert brief["points"][-1] == "学習に使った 255 件は比べていません。"
 
@@ -372,7 +372,7 @@ def test_class_brief_latin() -> None:
          "渡した表に正解の列がありません。",
          "正解のある表を渡して、当たるかを確認してください。"),
         ({"forecast": True, "check": None},
-         "何期も先まで予測した結果は、正解の列と 1 行"
+         "何期も先まで予測した結果は正解の列と 1 行"
          "ずつ比べられません。",
          "正解のある表を渡して、当たるかを確認してください。"),
         ({"horizon": 3, "check": {"value": 1.0, "baseline": 2.0}},
@@ -392,7 +392,7 @@ def test_class_brief_latin() -> None:
         ({}, "この結果は確認を数える前に作られました。",
          "同じ表で推論し直すと確認できます。"),
         ({"check": None, "learned_rows": 255},
-         "正解と比べられる件は、全て学習に使った件です。"
+         "正解と比べられる件は全て学習に使った件です。"
          "学習で見た件は当たって当然なので、比べてもモデルの力は"
          "分かりません。",
          "学習に使っていない件 (テスト用に分けた件や、新しく集めた件) で"
@@ -742,7 +742,7 @@ def test_price_brief() -> None:
         " (値段の列と同じ単位)。",
     )
     assert brief["points"] == [
-        "値段を変えた後の売れ行きは、変えて売るまで分かりません。",
+        "値段を変えた後の売れ行きは変えて売るまで分かりません。",
         "渡した表の売れた数との MAE は 2.25 です。",
         "テスト用の分割では、売れた数の MAE は 3.5 です。",
     ]
@@ -871,7 +871,7 @@ def test_anomaly_brief() -> None:
     assert (brief["headline"], brief["headline_note"]) == (
         "3 件を人の確認に回す",
         "20 件のうち 4 件が異常の疑い。"
-        "疑いは、スコアが学習の正常な行の上位 1% より高いもの。",
+        "疑いはスコアが学習の正常な行の上位 1% より高いもの。",
     )
     assert brief["points"] == [
         "テスト用の分割では、上位 10 件のうち 40% が異常です。",
@@ -902,7 +902,7 @@ def test_anomaly_brief() -> None:
     assert brief["verdict"] == "unknown"
     assert brief["headline"] == "20 件のうち 4 件が異常の疑い"
     assert brief["headline_note"] == (
-        "疑いは、スコアが学習の正常な行の上位 1% より高いもの。"
+        "疑いはスコアが学習の正常な行の上位 1% より高いもの。"
     )
     for key in ("decided", "reason", "next"):
         assert ". " not in brief[key] and brief[key].endswith("。")
@@ -1993,7 +1993,7 @@ def test_output_truth_reference() -> None:
     measure = f"学習のときの評価 (学習に使っていない件): {OUTPUT_TEXT}"
     assert found["level"] == "good"
     assert found["points"] == [
-        measure, f"{measured}結論の判定は、学習のときの評価で出しています。"
+        measure, f"{measured}結論の判定は学習のときの評価で出しています。"
     ]
     assert found["measures"] == [
         {"text": measure, "role": "basis"},
@@ -2022,7 +2022,7 @@ def test_output_truth_reference() -> None:
     found = aligned_brief(brief, verdict, meta)
     assert found is not None
     assert found["points"] == [
-        measure, f"{reason}結論の判定は、学習のときの評価で出しています。"
+        measure, f"{reason}結論の判定は学習のときの評価で出しています。"
     ]
 
 
@@ -2448,7 +2448,7 @@ def test_trimmed_points_keeps_key_points() -> None:
         "答え合わせできた日が 7 日と少ないので、まだ判断できません。",
         "temp_mean を 3 日後の実際の値と比べた 7 日で、MAE は 1.01 です。",
         "常に平均値 (16.4) を返すモデルの MAE は 1.20 です。",
-        "比べる相手は、学習・評価の判定と同じ「常に平均値 (16.4) を返す"
+        "比べる相手は学習・評価の判定と同じ「常に平均値 (16.4) を返す"
         "モデル」です。",
         "問題の設定で答えた比べる相手「3 日後も前の日と同じと答える」とは"
         "比べていません。",

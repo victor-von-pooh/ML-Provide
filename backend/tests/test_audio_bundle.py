@@ -618,7 +618,7 @@ def test_audio_verdict_color() -> None:
         assert (found["level"], found["basis"]) == (level, "experiment")
         assert found["points"] == [
             f"学習のときの評価 (学習に使っていない件): {text}",
-            f"{measured}結論の判定は、学習のときの評価で出しています。",
+            f"{measured}結論の判定は学習のときの評価で出しています。",
         ]
         assert found["next"].startswith(follow)
         assert found["headline"] == "4 件を推論し、出力の音声を 4 件書き出した"

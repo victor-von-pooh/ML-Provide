@@ -254,7 +254,7 @@ def test_chain_skips_only_the_unlearned_kind(
     unseen = [row for row in rows if row["status"] == "skipped"]
     assert len(unseen) == int((x > 2.5).sum())
     assert {row["reason"] for row in unseen} == {
-        "1 段目「天気」の予測「3雪」は、2 段目「傘」が学習した「sky」の値 "
+        "1 段目「天気」の予測「3雪」は 2 段目「傘」が学習した「sky」の値 "
         "(1晴、2雨) に無いので、予測していません。"
     }
     assert all(row["prediction"] is None for row in unseen)
@@ -294,7 +294,7 @@ def test_chain_refuses_values_of_another_kind(
     assert response.status_code == 400
     assert response.json()["detail"] == (
         "1 段目「天気」の予測を、2 段目「傘」の入力の列「sky」に渡せません。"
-        "1 段目「天気」は、「sky」を条件で 2 つに分けて 0、1 と答えます。"
+        "1 段目「天気」は「sky」を条件で 2 つに分けて 0、1 と答えます。"
         "2 段目「傘」がこの列を、分ける前と後のどちらの値で学習したかを見分け"
         "られません。2 段目「傘」を学習した表の「sky」を見て、合う方で直して"
         "ください。\n"
@@ -434,7 +434,7 @@ def snowy() -> tuple[pd.DataFrame, np.ndarray]:
 
 
 UNSEEN = (
-    "1 段目「天気」の予測「3雪」は、2 段目「傘」が学習した「sky」の値 "
+    "1 段目「天気」の予測「3雪」は 2 段目「傘」が学習した「sky」の値 "
     "(1晴、2雨) に無いので、予測していません。"
 )
 

@@ -2135,10 +2135,10 @@ def test_limits_and_notes(
 
 
 @pytest.mark.parametrize("set_aside, head", [
-    (False, "正解の列「label」の値と陽性クラス「1」は、"),
+    (False, "正解の列「label」の値と陽性クラス「1」は"),
     # 取り分けた行の正解は分けた後の値でも, 答えたクラスがどちらの値かは
     # 分からない
-    (True, "陽性クラス「1」は、"),
+    (True, "陽性クラス「1」は"),
 ])
 def test_split_class_note(
     client: TestClient, tmp_path: Path,  # noqa: F811

@@ -135,7 +135,7 @@ def real_child(text: str, child: str) -> str:
     except OSError:
         linked = False
     real = str(Path(text).resolve()) if linked else child
-    # (根を指すリンクは, 下の名前を足せるように空にする)
+    # (根を指すリンクは下の名前を足せるように空にする)
     real = "" if real == "/" else real
 
     return real

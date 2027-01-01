@@ -351,5 +351,5 @@ def test_image_bundle_has_no_reading(
     )
     assert refused.status_code == 400
     assert refused.json()["detail"] == (
-        "この推論パッケージは、画面で読み方を決められません。"
+        "この推論パッケージは画面で読み方を決められません。"
     )

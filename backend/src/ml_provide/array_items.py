@@ -2,7 +2,7 @@
 数値の配列の推論パッケージの結果で, 1 件ごとの入力, 正解, 予測, 差を, 画面で
 並べて描く形にする関数
 
-予測は ML-Inference が結果の artifacts/ に書いた npy. 入力と正解は, 結果に
+予測は ML-Inference が結果の artifacts/ に書いた npy. 入力と正解は結果に
 記録した推論したデータの場所 (source_path) の中だけを, 推論のときと同じ
 読み込みで読む. 読めないものがあっても止めず, あるものだけと理由を返す
 """
@@ -55,7 +55,7 @@ PACKED_SUFFIX = ".npz"
 # 目か
 RECORDED = ("episode", "frame")
 
-# 図にできる入力の種類と, 理由の文での呼び方. 正解と予測は, どの種類の入力でも
+# 図にできる入力の種類と, 理由の文での呼び方. 正解と予測はどの種類の入力でも
 # 数値の配列
 DRAWN = {"array": "配列", "image": "画像", "audio": "音声"}
 
@@ -80,7 +80,7 @@ ROW_KINDS = {
 
 # 長い音の図の描き方の断り
 OUTLINED = (
-    "長い音の波形は、短い区間ごとの一番小さい値と一番大きい値を結んで描いて"
+    "長い音の波形は短い区間ごとの一番小さい値と一番大きい値を結んで描いて"
     "います。"
 )
 
@@ -240,8 +240,8 @@ def opened_source(source: Path) -> Path:
     """
     HDF5 なら, 同じ中身の .npz に広げた場所を返す関数
 
-    推論は, HDF5 を .npz に広げて読む. 結果の表にある件の場所 (demo_0.npz/obs など)
-    は, 広げた後の名前なので, 件のファイルは広げた場所で探す
+    推論は HDF5 を .npz に広げて読む. 結果の表にある件の場所 (demo_0.npz/obs など)
+    は広げた後の名前なので, 件のファイルは広げた場所で探す
 
     Parameters
     ----------
@@ -306,9 +306,9 @@ def inside_source(source: Path, given: str) -> bool:
     source: Path
         推論したデータの場所
     given: str
-        結果の表の path か正解の列の値. フォルダを推論した結果は, フォルダ
+        結果の表の path か正解の列の値. フォルダを推論した結果はフォルダ
         からの場所 (ロボットの記録では, 動画の中の時刻か parquet の中の行, 何件
-        も並べた配列では件の番号も付く). ファイルを推論した結果は, ファイルの中
+        も並べた配列では件の番号も付く). ファイルを推論した結果はファイルの中
         の件の名前 (x[3] など)
 
     Returns
@@ -559,7 +559,7 @@ def as_channels(kind: str, item: Any) -> np.ndarray:
     """
     if kind == "audio":
         return np.asarray(item["samples"]).T
-    # 深度などの画像の画素は, 0 から 255 に縮めてある. 元の数は別に持つ
+    # 深度などの画像の画素は 0 から 255 に縮めてある. 元の数は別に持つ
     numbers = getattr(item, "numbers", None)
     array = np.asarray(item if numbers is None else numbers)
     if kind == "image":
@@ -671,7 +671,7 @@ def item_input(
             f"入力の{DRAWN[kind]} {given} を読めません。{happened(error)}"
             f"{RESTORE}"
         )
-    # 値の範囲を表に残すのは, 件のファイルの数値の配列だけ. 画像と音の表では, min など
+    # 値の範囲を表に残すのは件のファイルの数値の配列だけ. 画像と音の表では, min など
     # の列は正解の表に書いてあった別の値
     count = None
     if kind == "array" and given == main:
@@ -683,7 +683,7 @@ def item_input(
     )
     if kind == "image" and mark is not None and item.dtype.kind == "f":
         item = np.where(item == np.float32(mark), np.nan, item)
-    # 件の順を替えたり, 上下を返したりした入力は, 値の範囲では分からない
+    # 件の順を替えたり, 上下を返したりした入力は値の範囲では分からない
     note = part_note(data, "input", count) + (
         REWRITTEN.format(what="入力") if not written and rewritten(
             meta, source, given
@@ -749,7 +749,7 @@ def same_range(
     Parameters
     ----------
     frame: Any
-        結果の予測の表 (min, max, mean の列は, 推論のときに読んだ件の値の
+        結果の予測の表 (min, max, mean の列は推論のときに読んだ件の値の
         範囲)
     row: int
         行の位置
@@ -765,7 +765,7 @@ def same_range(
     ----------
     same: bool
         最小, 最大, 平均のどれかが違えば (一部だけの配列では, 値が記録の範囲を出れば)
-        False. 記録の無い結果と, 数でない値のある件は, 比べられないので True
+        False. 記録の無い結果と, 数でない値のある件は比べられないので True
     """
     values = np.abs(item) if np.iscomplexobj(item) else item
     now = {
@@ -847,7 +847,7 @@ def item_truth(
             f"正解の配列 {given} を読めません。{happened(error)}{RESTORE}"
         )
     # 粗い格子で答える推論パッケージでは, 推論のときの誤差も, 同じ割合で粗くした
-    # 正解と比べた値. 長さをそろえて読んだ正解は, 予測と同じく埋めた所を除く
+    # 正解と比べた値. 長さをそろえて読んだ正解は予測と同じく埋めた所を除く
     shown = answered_part(
         data, item if bundle is None else on_learned_grid(bundle, item),
         prediction
@@ -867,7 +867,7 @@ def item_truth(
             f"{RESTORE}"
         )
     # 推論のときの値の範囲と誤差に合わなければ, 別の正解を並べることになる. 値の範
-    # 囲の記録は, ファイルに入っている元の格子の値
+    # 囲の記録はファイルに入っている元の格子の値
     recorded = recorded_value(frame, "rmse", row)
     now = float(np.sqrt(np.mean(np.abs(wide(prediction) - shown) ** 2)))
     item, count = own_part(data, "target", data_row(
@@ -959,7 +959,7 @@ def largest_gap(
     """
     1 件の, 1 つのチャンネルの中で, 予測と正解の差が最も大きい所を返す関数
 
-    画面の図は, 大きい配列では間引き, 空間が 3 次元以上では 1 つの切り口
+    画面の図は大きい配列では間引き, 空間が 3 次元以上では 1 つの切り口
     だけを見せるので, 図に出ない所の外れも分かるようにするため
 
     Parameters
@@ -1018,7 +1018,7 @@ def source_channel(item: np.ndarray, channel: int) -> int:
         元の配列のチャンネルの番号. 実数の配列では channel と同じ. 複素数の
         配列では, 大きさと位相が同じ番号になる
     """
-    # 複素数は, 元の 1 つのチャンネルが大きさと位相の 2 つに分かれる
+    # 複素数は元の 1 つのチャンネルが大きさと位相の 2 つに分かれる
     source = channel // len(PARTS) if np.iscomplexobj(item) else channel
 
     return source
@@ -1195,7 +1195,7 @@ def output_view(
     ValueError
         チャンネルか切り口の指定が配列に合わない場合
     """
-    # 予測と正解は, 学習と同じ (チャンネル, 空間...) の並びで比べる
+    # 予測と正解は学習と同じ (チャンネル, 空間...) の並びで比べる
     output = meta["output_array"]
     channels = [str(name) for name in output["channels"]]
     prediction = output_first(raw, output)

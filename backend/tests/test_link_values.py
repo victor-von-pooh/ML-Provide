@@ -503,7 +503,7 @@ def test_unlearned_kinds_are_not_predicted(given: list[Any]) -> None:
         None if one is None else int(one) for one in given
     ]
     assert {type(one) for one in found if not pd.isna(one)} == {int}
-    text = ("1 段目「天気」の予測「3」は、2 段目「傘」が学習した「sky」の値 "
+    text = ("1 段目「天気」の予測「3」は 2 段目「傘」が学習した「sky」の値 "
             "(1、2) に無いので、予測していません。")
     assert reasons == [text if one == "3" else None for one in given]
 
@@ -1094,7 +1094,7 @@ def test_numbers_out_of_the_learned_kinds_are_not_predicted() -> None:
     values = pd.Series([1.2, 4.61234, 2.9, None, 4.61234])
     found = linked_values(before, after, values, LINK)
     pd.testing.assert_series_equal(found.values, values)
-    text = ("1 段目「天気」の予測「4.612」は、2 段目「傘」が学習した「sky」の値 "
+    text = ("1 段目「天気」の予測「4.612」は 2 段目「傘」が学習した「sky」の値 "
             "(1、2、3) に無いので、予測していません。")
     assert found.reasons == [None, text, None, None, text]
 

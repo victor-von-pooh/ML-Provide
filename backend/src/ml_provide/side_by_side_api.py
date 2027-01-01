@@ -3,7 +3,7 @@
 
 始める, 組を見て答える, 数える, の順に呼ぶ. 出力は裏で作るので, 始める API は
 待たせずに返る. 数えると, 測った結果をモデルごとに残す. 「どれにするか」への答え
-は, ほかの測り方と同じ /measurements/answer が, その番号から求める
+はほかの測り方と同じ /measurements/answer が, その番号から求める
 """
 
 import threading
@@ -81,7 +81,7 @@ SAME_MODEL = (
     "を選んでください。"
 )
 NOT_SIDED = (
-    "見比べられるのは、ノイズから画像を作る推論パッケージか、文だけを渡して文を"
+    "見比べられるのはノイズから画像を作る推論パッケージか、文だけを渡して文を"
     "作る推論パッケージです。「{name}」は違います。"
 )
 OTHER_KIND = (
@@ -103,7 +103,7 @@ NOT_READY = "見比べるものをまだ作り終えていません。"
 COUNTED = "数え終えた見比べの答えは変えられません。"
 LEFT_PAIRS = "まだ答えていない組が {count} 組あります。"
 NOT_ADDED = (
-    "組を足せるのは、数えてもどちらが良いか分からなかったときに、1 度だけです。"
+    "組を足せるのは数えてもどちらが良いか分からなかったときに、1 度だけです。"
 )
 NO_REST = "見比べに使える件が残っていないので、組を足せません。"
 NO_INPUT = "この見比べには、入力の文がありません。"
@@ -940,7 +940,7 @@ def add_pairs(request: Request, comparison: str) -> dict[str, Any]:
             data = found.data
             spent = data is not None and data.tried >= data.usable
             raise HTTPException(409, NO_REST if spent else NOT_ADDED)
-        # 足した組は, 出力を作り終えてから記録に書く. 先に書くと, 途中で止まって
+        # 足した組は出力を作り終えてから記録に書く. 先に書くと, 途中で止まって
         # 推論パッケージも消されたときに, 前の結果まで見られなくなる
         start_making(store, replace(
             found, pairs=found.pairs + shuffled_pairs(), error=None
@@ -955,7 +955,7 @@ def delete_side_by_side(request: Request, comparison: str) -> Response:
     """
     見比べの記録と出力を消す関数
 
-    測った結果は消さない. 後の問いで比べるのに使うかは, 呼ぶ側だけが知っている
+    測った結果は消さない. 後の問いで比べるのに使うかは呼ぶ側だけが知っている
     ため
 
     Parameters

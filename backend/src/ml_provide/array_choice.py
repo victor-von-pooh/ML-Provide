@@ -2,7 +2,7 @@
 推論するデータの中で, 入力と正解に選べる数値の配列を調べる関数
 
 配列の名前が学習のときと違っても, 名前を変えて保存し直さずに推論し, 正解と比べ
-られるようにする. 選んだ名前は, 推論の読み込みの設定として渡す
+られるようにする. 選んだ名前は推論の読み込みの設定として渡す
 """
 from pathlib import Path
 from typing import Any, Optional
@@ -168,7 +168,7 @@ def array_choices(
     }
     if not sides.get("input"):
         return empty
-    # HDF5 は, 推論と同じく .npz に広げて読む. 読めない理由は推論のときに出す
+    # HDF5 は推論と同じく .npz に広げて読む. 読めない理由は推論のときに出す
     try:
         source = opened_source(source)
     except ValueError:

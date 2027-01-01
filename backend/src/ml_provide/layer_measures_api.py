@@ -128,7 +128,7 @@ class LayerRequest(BaseModel):
     group_column: Optional[str] = None
     # 重みが乱数の, 同じ形のモデルも測るか (時間は 2 倍になる)
     untrained: bool = True
-    # 測る件数の上限 (下限は, 組に分けて読み取るのに要る数)
+    # 測る件数の上限 (下限は組に分けて読み取るのに要る数)
     limit: int = Field(default=LIMIT, ge=2 * FOLDS)
 
 
@@ -143,7 +143,7 @@ class PredictTurn:
     長く持つので, 区切りごとに一度放して, 待っているほかの推論を先に通す. 特徴を計
     算し終えたら, モデルはもう使わないので, 終わりを待たずに放す
 
-    waits は, 初めから鍵を持つか. 公開のモデルは, ファイルを配布元から読むのに何分
+    waits は初めから鍵を持つか. 公開のモデルはファイルを配布元から読むのに何分
     もかかり, その間は区切りが無いので, 読み終えて組み立て始めるときから持つ. 組み
     立てる間は, 計算に使う数の型と乱数の種がプログラム全体で変わる
     """
@@ -693,7 +693,7 @@ def start_layers(request: Request, body: LayerRequest) -> dict[str, Any]:
     try:
         found = done_view(store, key)
     except ValueError:
-        # 壊れたファイルは, 測り直して書き直す
+        # 壊れたファイルは測り直して書き直す
         found = None
     with TURNS:
         job = JOBS.get((store.home, key))
@@ -740,7 +740,7 @@ def find_layers(request: Request, key: str) -> dict[str, Any]:
         無い場合は 404, ファイルを読めない場合は 400
     """
     store = get_store(request)
-    # (測り終えた処理は, 鍵を持って JOBS から外される. 鍵を持たずに読むと, 測り
+    # (測り終えた処理は鍵を持って JOBS から外される. 鍵を持たずに読むと, 測り
     # 終えたのに結果の無い返事になることがある)
     with TURNS:
         job = JOBS.get((store.home, key))

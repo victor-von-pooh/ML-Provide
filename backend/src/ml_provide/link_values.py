@@ -1,7 +1,7 @@
 """
 段をつないだ推論で, 前の段の予測を, 次の段が学習した書き方と型にする部品
 
-次の段は, つなぎの列に書いてある値で学習している. その列の型は推論パッケージ
+次の段はつなぎの列に書いてある値で学習している. その列の型は推論パッケージ
 に残らないので, 渡す値を次の段の前処理に通して, 学習のときと同じように読める
 かを確かめる. 読めるなら前の段の答えをそのまま渡す. 合わないと分かったとき
 だけ, ほかの型, 学習のときの番号, 次の段に残っている値を試す. どれも合わない
@@ -62,15 +62,15 @@ REFUSED = (
     "{before}の予測を、{after}の入力の列「{column}」に渡せません。{reason}"
 )
 NUMBER_REASON = (
-    "{before}が予測した数は、{after}が学習した種類 ({learned}) のどれとも"
+    "{before}が予測した数は {after}が学習した種類 ({learned}) のどれとも"
     "合いません。"
 )
 KIND_REASON = (
-    "{before}の答えに、{after}の前処理をかけられません。{after}は、この列を数か"
+    "{before}の答えに、{after}の前処理をかけられません。{after}はこの列を数か"
     "真偽の値として学習したと考えられます。"
 )
 SPLIT_REASON = (
-    "{before}は、「{column}」を条件で 2 つに分けて {answers} と答えます。"
+    "{before}は「{column}」を条件で 2 つに分けて {answers} と答えます。"
     "{after}がこの列を、分ける前と後のどちらの値で学習したかを見分けられません。"
 )
 EITHER_REASON = (
@@ -119,7 +119,7 @@ USE_NUMBERS = (
 # 次の段で予測しない行の理由 (画面の文). 学習していない種類の行と, その種類を
 # 過去の値として使う行と, 前の段が予測しなかった行の答えを過去の値として使う行
 UNSEEN_ROW = (
-    "{before}の予測「{lost}」は、{after}が学習した「{column}」の値 "
+    "{before}の予測「{lost}」は {after}が学習した「{column}」の値 "
     "({learned}) に無いので、予測していません。"
 )
 UNSEEN_PAST = (
@@ -221,7 +221,7 @@ def split_texts(
     前の段が目的の列を条件で 2 つに分けているときに, 次の段に残った種類の一覧
     から, 答えごとの, 次の段が学習した値を決める関数
 
-    次の段は, 前の段が分ける前の値で学習していることも, 分けた後の答えか, その
+    次の段は前の段が分ける前の値で学習していることも, 分けた後の答えか, その
     番号で学習していることもある. 分けた後の「1」と元の値の「1」は別のものなの
     で, どちらにも読めて渡す値が変わるときは決めない
 
@@ -473,7 +473,7 @@ def split_look(
     前の段が目的の列を条件で 2 つに分けているときに, 次の段に渡す値を決める
     関数
 
-    次の段は, 分ける前の値で学習していることも, 分けた後の答えで学習している
+    次の段は分ける前の値で学習していることも, 分けた後の答えで学習している
     こともある. 推論パッケージに残った手がかりで, どちらか 1 つに決まるときだけ
     渡す
 
@@ -514,7 +514,7 @@ def split_look(
         # (空かどうかで分けた答えは, 次の段の条件では作り直せない)
         way = SPLIT_ASIDE
 
-    # 分ける前の値の見本を, 答えごとに分ける (真偽の値は, 見本が全て)
+    # 分ける前の値の見本を, 答えごとに分ける (真偽の値は見本が全て)
     probes = probe_texts(steps, after, link.column)
     if value_kind(probes) != "bool":
         probes = list(dict.fromkeys([*learned.kinds, *probes]))
@@ -572,7 +572,7 @@ def split_look(
             if plain is not None and plain.inputs.equals(look.inputs):
                 return plain
             # (分けた後の答えでも読めるなら, どちらで学習したか分からない.
-            # ただし, 同じ条件で分ける段は, 分ける前の値で学習している)
+            # ただし, 同じ条件で分ける段は分ける前の値で学習している)
             rules = [rule_key(used.spec)
                      for used in column_steps(after, link.column)
                      if used.plain and used.spec["op"] in CHOOSERS]
@@ -709,7 +709,7 @@ def class_look(
     names = texts[NAMES]
     steps = rewriting_steps(raw) if rewrites_classes(raw) else []
     split = any(step["op"] == "condition" for step in steps)
-    # (名前が違う列は, 分けた後の値で別に用意した列)
+    # (名前が違う列は分けた後の値で別に用意した列)
     if split and link.output == link.column:
         return split_look(before, after, link, learned, blank, said)
 
@@ -729,7 +729,7 @@ def class_look(
         return look
 
     # 合わないときだけ, 種類の一覧にある答えの多い書き方 (同じなら, 値の違いが
-    # 残るもの, 条件で比べる値に合うものの順. 番号は, 条件の値と同じでも偶然の
+    # 残るもの, 条件で比べる値に合うものの順. 番号は条件の値と同じでも偶然の
     # ことがあるので数えない)
     rest = texts[NAMES if way == CODES else CODES]
     other = best_look(
@@ -754,7 +754,7 @@ def class_look(
                           lost=names[index], owners=listed(unsure[index]))
     if written_kinds(learned) and not best.listed.any():
         raise refused(link, UNKNOWN_REASON, WRITE_SAME, **fields)
-    # (数の条件は, どの答えも同じ側に入ることがある. 文字の条件に 1 つも合わ
+    # (数の条件はどの答えも同じ側に入ることがある. 文字の条件に 1 つも合わ
     # ないときと, 文字の答えを番号にしたときは, 書き方の違いを疑う)
     number = any(best is code for code in coded)
     kinds = names if number else map(label_text, learned.compared)
@@ -824,7 +824,7 @@ def linked_values(
             pd.Series(list(words) if coded else texts, dtype=object), rows
         ))
     elif pd.api.types.is_numeric_dtype(values):
-        # 数の予測は, 種類として学習した次の段だけ, 学習した数かを確かめる
+        # 数の予測は種類として学習した次の段だけ, 学習した数かを確かめる
         numbers = values.dropna().drop_duplicates()
         rows = values.map({
             number: index for index, number in enumerate(numbers)
@@ -888,7 +888,7 @@ def pick(choices: pd.Series, rows: pd.Series) -> pd.Series:
     Returns
     ----------
     values: pd.Series
-        行の並びの値 (型は, 空の行が無ければ choices と同じ)
+        行の並びの値 (型は空の行が無ければ choices と同じ)
     """
     values = choices.reset_index(drop=True).reindex(
         rows.fillna(-1).astype(int)

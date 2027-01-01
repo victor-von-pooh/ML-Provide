@@ -229,7 +229,7 @@ def project_bundles(
     ----------
     bundles: list[Path]
         推論パッケージのディレクトリ (marker を持つ folder. 既定は inference.yaml を
-        持つ inference). 書いた式で学習した実験は, 値ごとの推論パッケージを
+        持つ inference). 書いた式で学習した実験は値ごとの推論パッケージを
         まとめたディレクトリ (formulas.json を持つ inference)
     """
     # 出力先の下を決まった深さまで, 名前の新しい順 (日付と時刻の
@@ -496,7 +496,7 @@ def collect_rows(
     listing: dict[str, Any]
         problems (探した問題の設定の保存場所), projects (見たプロジェクトの
         数), experiments (新しい順の行. 推論パッケージの行は結果の良し悪しの
-        判定 verdict も. 書いた式で学習した実験は, 使う値ごとに 1 行),
+        判定 verdict も. 書いた式で学習した実験は使う値ごとに 1 行),
         truncated (上限で打ち切ったか)
     """
     # プロジェクトごとの実験 (読めなくなったものは飛ばす)
@@ -569,7 +569,7 @@ def list_experiments(
     listing: dict[str, Any]
         problems (探した問題の設定の保存場所), projects (見たプロジェクトの
         数), experiments (新しい順の行. bundle_id と結果の良し悪しの判定
-        verdict. 書いた式で学習した実験は, 使う値ごとに 1 行で, 値の名前
+        verdict. 書いた式で学習した実験は使う値ごとに 1 行で, 値の名前
         value と, 推論パッケージを作れなかった理由 reason も), truncated
         (上限で打ち切ったか)
     """

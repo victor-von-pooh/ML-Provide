@@ -997,7 +997,7 @@ def test_notes_and_titles() -> None:
     assert views.layer_notes(record, 1) == [
         views.UNCHECKED_NOTE,
         views.LOST_GROUP_NOTE.format(column="人", unit="件"),
-        "「body」の出力、「body」の層 2 は、途中の値を取り出せないので測ってい"
+        "「body」の出力、「body」の層 2 は途中の値を取り出せないので測ってい"
         "ません。"
     ]
     # 何十個もあるときは, 何が起きたかまで読める長さにする

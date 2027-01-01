@@ -1942,11 +1942,11 @@ test('元の単位に戻さずに作った配列の推論パッケージと結�
   const id = await createArrayBundle(page, '戻さない配列', false)
   try {
     const note = page.getByRole('note', { name: '推論パッケージの注意' })
-    await expect(note).toContainText('予測は、標準化されたままの値です。')
+    await expect(note).toContainText('予測は標準化されたままの値です。')
     await page.getByLabel(/^推論するデータ \(数値の配列の/).fill(path.join(root, 'fresh.npz'))
     await page.getByRole('button', { name: '推論する' }).click()
     await expect(page.getByText('この結果: 判定できない')).toBeVisible({ timeout: 30_000 })
-    await expect(note).toContainText('予測は、標準化されたままの値です。')
+    await expect(note).toContainText('予測は標準化されたままの値です。')
     // 直し方が指すボタンと欄は, 上で推論パッケージを作ったときのもの
     for (const name of ['推論パッケージを足す', '学習の結果から作る', '予測の値の単位'])
       await expect(note).toContainText(`「${name}」`)

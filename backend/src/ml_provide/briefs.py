@@ -137,7 +137,7 @@ FEW_NEXT = "正解の分かる件を増やした表で推論し直すと、判�
 
 # 比べた結果で学習のときの判定を変えなかったことの箇条. 件が少ないときと,
 # ここで比べたら今のやり方より良かったとき. 渡した表と, 学習のときのままと
-# 確かめられない分割は, 値を書き換えた件を学習に使った件と見分けられない. 学習の
+# 確かめられない分割は値を書き換えた件を学習に使った件と見分けられない. 学習の
 # ときのままの分割も, 学習のときの評価の代わりにはしない (列や損得など, 学習の
 # ときに比べる相手と数え方を, ここでは全てそろえられないため)
 UNCHANGED = "ので、結論は変えていません。"
@@ -164,14 +164,14 @@ ADVICE_HEADS = ("比べるには、", "今のやり方と比べるには、")
 PARTIAL_TAIL = PARTIAL_BEFORE.rsplit("}", 1)[-1]
 
 # 差が偶然の範囲なので黄にした判定の見出しの終わり (「<相手>と差があるとは
-# 言えません」). 他の見出しの黄は, 評価に足りない所がある
+# 言えません」). 他の見出しの黄は評価に足りない所がある
 NO_GAP_TITLE = CHOSEN_TITLES["unclear"].rsplit("}", 1)[-1]
 
 # 元の実験の判定を結論にしたとき, 推論した表の判定の文の代わりに, 推論
 # した表の数の後に添える文 (結論の色を決めなかった数に判定の言葉を
 # 付けないため)
 REFERENCE_POINT = (
-    "渡した表の数は参考です。結論の判定は、学習のときの評価で出しています。"
+    "渡した表の数は参考です。結論の判定は学習のときの評価で出しています。"
 )
 
 # 列の出力でない結果の, 正解の列と比べないことの箇条 (元の実験の判定が
@@ -180,7 +180,7 @@ OUTPUT_UNCOMPARED = "出力が列でないので、正解の列と比べてい�
 # 書いた式で求めた値の結果の, 正解と比べないことの箇条 (上の箇条の代わり.
 # 形が正解と同じでも, 縮めた画像のように正解と別のものがあるため)
 FORMULA_UNCOMPARED = (
-    "書いた式で求めた値は、データの正解と同じものとは限らないので、正解とは"
+    "書いた式で求めた値はデータの正解と同じものとは限らないので、正解とは"
     "比べていません。"
 )
 # グラフの表を渡す式の答えの, 並ぶ表の名前から, 数えるものと数え方
@@ -201,7 +201,7 @@ TRUTH_UNJUDGED = (
 )
 # 元の実験の判定を結論にしたときに, 正解と比べた数か比べなかった理由の
 # 箇条に添える文
-TRUTH_REFERENCE = "結論の判定は、学習のときの評価で出しています。"
+TRUTH_REFERENCE = "結論の判定は学習のときの評価で出しています。"
 # 列の出力でない結果の, 学習のときの評価の分割ごとの言い方 (要約と同じく
 # 件で数える. 入力が表でなく, ファイルのことが多いため)
 OUTPUT_USES = {
@@ -500,7 +500,7 @@ CHOSEN_METRIC_HEAD = "渡した表では、問題の設定で選んだ"
 # 問題の設定で答えた比べる相手の箇条は ML-Quest の UNTESTED_NAMED の文なので,
 # 頭もコピーせずにその文から取る
 RIVAL_HEADS = (
-    "学習・評価の判定と同じ", "比べる相手は、学習・評価の判定と同じ",
+    "学習・評価の判定と同じ", "比べる相手は学習・評価の判定と同じ",
     CHOSEN_METRIC_HEAD,
     UNTESTED_NAMED.split("{", 1)[0],
 )
@@ -849,10 +849,10 @@ def uplift_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
     """
     効果の結果の要約を返す関数
 
-    判定は, 分けて残した行の Qini 係数が 0 以下か, 渡した表で数え直した
+    判定は分けて残した行の Qini 係数が 0 以下か, 渡した表で数え直した
     Qini 係数の信頼区間が全て 0 より下なら当てにならない. それ以外で, 数え直した
     係数の信頼区間が 0 を含めば黄 (差がはっきりしない). 他は当てになる. 信頼区間の無い結果の数え
-    直しは, 0 以下なら当てにならない. 係数は要約に出さない
+    直しは 0 以下なら当てにならない. 係数は要約に出さない
 
     Parameters
     ----------
@@ -983,7 +983,7 @@ def price_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
     """
     値段の結果の要約を返す関数
 
-    判定はいつも灰 (判定できない) にする. 値段を変えた後の売れた数は, 変えて
+    判定はいつも灰 (判定できない) にする. 値段を変えた後の売れた数は変えて
     売るまで分からないため. 理由の箇条には, 売れた数のずれ (渡した表で数えた
     値と, テスト用の分割の値) を添える
 
@@ -1039,7 +1039,7 @@ def price_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
             notes.append(
                 f"今の値段で売れる数の平均は {short_text(float(mean))} です。"
             )
-    points = ["値段を変えた後の売れ行きは、変えて売るまで分かりません。"]
+    points = ["値段を変えた後の売れ行きは変えて売るまで分かりません。"]
     # (キーは ML-Inference が結果に書くキー. 名前は指標の表から引く)
     mae = spaced_name("mae")
     measured = mapping(summary.get("measured")).get("mae")
@@ -1056,7 +1056,7 @@ def price_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
         "decided": decided,
         "verdict": "unknown",
         "reason": (
-            "値段を変えた後の売れた数は、"
+            "値段を変えた後の売れた数は"
             "値段を変えて売るまで分かりません。"
         ),
         "next": (
@@ -1075,10 +1075,10 @@ def demand_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
     """
     需要の結果の要約を返す関数
 
-    判定は, テスト用の分割で, 選んだ発注の数での損の和 (発注の損) が,
+    判定はテスト用の分割で, 選んだ発注の数での損の和 (発注の損) が,
     前の期間と同じ数を発注した場合の損の和を下回れば当てになり, 下回らなければ
     (同じ値も) 当てにならない. テスト用の分割の評価が無ければ灰.
-    この判定を結論にするのは, 元の実験の判定が無い (灰) ときだけ
+    この判定を結論にするのは元の実験の判定が無い (灰) ときだけ
     (aligned_brief)
 
     Parameters
@@ -1151,7 +1151,7 @@ def demand_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
         "verdict": verdict,
         "reason": (
             f"{head_of(verdict)}テスト用の分割で、{ORDER_COST_NAME} "
-            f"({short_text(cost)}) は、前の期間と同じ数を発注した場合 "
+            f"({short_text(cost)}) は前の期間と同じ数を発注した場合 "
             f"({short_text(baseline)}) を"
             + ("下回ります。" if reliable else f"下回りません。{tie}")
         ),
@@ -1179,7 +1179,7 @@ def anomaly_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
     """
     異常スコアの結果の要約を返す関数
 
-    判定は, テスト用の分割で, 異常スコアの上位 K 件のうち本当の異常の
+    判定はテスト用の分割で, 異常スコアの上位 K 件のうち本当の異常の
     割合 (precision_at_k) が, 分割の中の異常の割合 (でたらめに選んだ
     場合) を上回れば当てになり, 上回らなければ (同じ値も) 当てに
     ならない. 分割に異常が無いか, 評価が無ければ灰
@@ -1231,7 +1231,7 @@ def anomaly_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
         # 疑いの線は学習用の正常の行の 99 % 点 (ML-Inference の
         # beyond_normal. 線の値は設定で変わらない)
         note = (note or "") + (
-            "疑いは、スコアが学習の正常な行の上位 1% より高いもの。"
+            "疑いはスコアが学習の正常な行の上位 1% より高いもの。"
         )
     skipped = summary.get("skipped")
     if is_number(skipped) and skipped > 0:
@@ -1370,10 +1370,10 @@ def search_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
     """
     検索の結果の要約を返す関数
 
-    判定は, テンプレートの評価 (`summary.evaluation`) で, 上位 K 件に同じ種類の
+    判定はテンプレートの評価 (`summary.evaluation`) で, 上位 K 件に同じ種類の
     写真が入った割合 (Recall@K) が, 比べる相手の割合を上回れば当てに
     なり, 上回らなければ (同じ値も) 当てにならない. 索引の写真に種類が
-    無く評価が無ければ灰. この判定を結論にするのは, 元の実験の
+    無く評価が無ければ灰. この判定を結論にするのは元の実験の
     判定が無いときだけ (aligned_brief)
 
     Parameters
@@ -1440,7 +1440,7 @@ def search_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
         "verdict": verdict,
         "reason": (
             f"{head_of(verdict)}テンプレートの評価で、{top_text}に同じ種類の"
-            f"写真が入った割合 ({point_percent(found)}) は、{name} "
+            f"写真が入った割合 ({point_percent(found)}) は {name} "
             f"({point_percent(base)}) を"
             + ("上回ります。" if reliable else f"上回りません。{tie}")
         ),
@@ -1556,11 +1556,11 @@ def output_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
 
     要約の判定は灰 (出力が列でないので, 正解の列と比べないため). 元の
     実験の判定があれば, aligned_brief でその色を結論にする (followed_rule).
-    時間の区間の結果は, 見つけた区間の数も結論に入れる (segments_lines).
-    音声の結果は, 書き出した音声の数と秒の合計を結論に入れる (audio_lines).
-    言語モデルの結果は, 返事か続きを書いたことを結論にする (written_lines).
+    時間の区間の結果は見つけた区間の数も結論に入れる (segments_lines).
+    音声の結果は書き出した音声の数と秒の合計を結論に入れる (audio_lines).
+    言語モデルの結果は返事か続きを書いたことを結論にする (written_lines).
     書いた式で求めた値の結果は, 値の名前と, 学習した範囲の外の件があることを結
-    論に, 式の文を箇条に入れる. 1 件も推論できなかった結果は, そのことを結論に
+    論に, 式の文を箇条に入れる. 1 件も推論できなかった結果はそのことを結論に
     する
 
     Parameters
@@ -1597,7 +1597,7 @@ def output_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
         else written_lines(meta, rows, skipped_note) if form == "text"
         else None
     ) or (f"{rows} 件を推論しました。", f"{rows} 件を推論した", skipped_note)
-    # 書いた式で求めた値は, 何を求めたかと, 式と前処理の文も入れる
+    # 書いた式で求めた値は何を求めたかと, 式と前処理の文も入れる
     if formula:
         given = answers_text(formula, summary["predicted"]).strip()
         found = f"{given}で「{formula['name']}」を求め"
@@ -1728,7 +1728,7 @@ def output_next(meta: dict[str, Any]) -> str:
     ----------
     text: str
         出力の見方に合わせた文 (音声は聞き比べる. 言語モデルは返事を読む. 数値
-        の配列は, 正解と比べた数があれば外れの大きい件から見る)
+        の配列は正解と比べた数があれば外れの大きい件から見る)
     """
     form = meta.get("output_form")
     reading = read_next(meta)
@@ -1926,14 +1926,14 @@ def audio_lines(
     件は ML-Inference の結論のとおり音声の数で数える. 結論の 1 文は書き出した
     音声の数で言い, 補足には出力の音声の秒の合計と, 推論しなかった件の数を
     並べる (1 件ずつ聞くときに, どれだけの長さがあるかを先に伝えるため). 長い録音
-    を区間に分けた結果は, 渡した録音の数で言う
+    を区間に分けた結果は渡した録音の数で言う
 
     Parameters
     ----------
     meta: dict[str, Any]
         result.yaml の中身 (summary は ML-Inference の conclude_audio で,
         出力の音声の秒の合計 seconds を持つ. artifacts は書き出した音声の数
-        count を持つ. 録音ごとに 1 本につなげる結果は, output_runs を持つ)
+        count を持つ. 録音ごとに 1 本につなげる結果は output_runs を持つ)
     rows: str
         推論した件の数を書いた文字
     skipped_note: Optional[str]
@@ -2121,12 +2121,12 @@ def unknown_brief(meta: dict[str, Any]) -> dict[str, Any]:
     if meta.get("forecast"):
         found = {
             "reason": (
-                "何期も先まで予測した結果は、正解の列と 1 行ずつ"
+                "何期も先まで予測した結果は正解の列と 1 行ずつ"
                 "比べられません。"
             ),
             "next": TARGET_NEXT,
             "points": [
-                "何期も先までの予測は、正解の列と 1 行ずつ比べられません。"
+                "何期も先までの予測は正解の列と 1 行ずつ比べられません。"
             ],
         }
     elif meta.get(TRUTH_UNREAD):
@@ -2175,7 +2175,7 @@ def unknown_brief(meta: dict[str, Any]) -> dict[str, Any]:
             ),
             "next": TARGET_NEXT,
             "points": [
-                "何期先の予測は、同じ行の正解の列と比べられません。"
+                "何期先の予測は同じ行の正解の列と比べられません。"
             ],
         }
     elif not meta.get("has_target"):
@@ -2189,18 +2189,18 @@ def unknown_brief(meta: dict[str, Any]) -> dict[str, Any]:
         found = {
             "reason": "この結果は確認を数える前に作られました。",
             "next": "同じ表で推論し直すと確認できます。",
-            "points": ["この結果は、確認を数える前に作られました。"],
+            "points": ["この結果は確認を数える前に作られました。"],
         }
     elif meta.get("learned_rows"):
         found = {
             "reason": (
-                "正解と比べられる件は、全て学習に使った件です。"
+                "正解と比べられる件は全て学習に使った件です。"
                 "学習で見た件は当たって当然なので、比べてもモデルの力は"
                 "分かりません。"
             ),
             "next": LEARNED_NEXT,
             "points": [
-                "正解と比べられる件は、全て学習に使った件でした。",
+                "正解と比べられる件は全て学習に使った件でした。",
                 "学習で見た件は当たって当然なので、良し悪しの根拠にしません。",
             ],
         }
@@ -2374,7 +2374,7 @@ def check_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
     """
     分類と量の結果の要約を返す関数
 
-    判定は, 正解の列と比べた値が, 推論した表の中の基準を上回るか
+    判定は正解の列と比べた値が, 推論した表の中の基準を上回るか
     下回るか
 
     Parameters
@@ -2412,12 +2412,12 @@ def check_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
     added = mapping(meta.get("ahead")).get("added")
     if isinstance(added, int) and not isinstance(added, bool) and added > 0:
         headline_note = (
-            f"{headline_note or ''}このうち {count_text(added)} 件は、"
+            f"{headline_note or ''}このうち {count_text(added)} 件は"
             "先の日の答えのために足した行。"
         )
     heads = {"headline": headline, "headline_note": headline_note}
     check = meta.get("check")
-    # 先の日の答えは, 答え合わせができれば答えの日の正解と比べる
+    # 先の日の答えは答え合わせができれば答えの日の正解と比べる
     tally = meta.get("ahead_tally")
     ahead = meta.get("ahead")
     if isinstance(tally, dict) and isinstance(ahead, dict):
@@ -2437,7 +2437,7 @@ def check_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
 
 # 推論パッケージが学習に使った件を見分けられないときの理由の箇条
 UNCHECKED_LEARNED = (
-    "この推論パッケージは、学習に使った件を見分けられません。学習に使った件"
+    "この推論パッケージは学習に使った件を見分けられません。学習に使った件"
     "が混ざっていると、{measure}は{direction}出ます。"
 )
 
@@ -2582,7 +2582,7 @@ def column_measures(verdict: dict[str, Any]) -> list[str]:
         except (KeyError, TypeError, ValueError):
             continue
         # 列の語は ML-Quest が決める (学習・評価の段階の列の表と同じ語にする
-        # ため). 差が小さい列は, 表の相手との割合が境未満のときだけ割合を付ける
+        # ため). 差が小さい列は表の相手との割合が境未満のときだけ割合を付ける
         label = column_label(level, column.get("small"), column.get("skill"))
         # (相手の名前も括弧を含むので, 相手の値は別の文で言う)
         texts.append(
@@ -2643,7 +2643,7 @@ def rival_points(check: dict[str, Any]) -> list[str]:
     if not name:
         return points
     # 何と比べたかを相手の名前で書く (「2 つの相手」だけでは, 何と比べた
-    # かが分からないため. 名前の並びを持たない結果は, 選んだ相手だけ)
+    # かが分からないため. 名前の並びを持たない結果は選んだ相手だけ)
     count = check.get("rivals")
     names = [
         str(item) for item in check.get("rival_names") or []
@@ -2716,7 +2716,7 @@ def rival_points(check: dict[str, Any]) -> list[str]:
             "比べました。"
         )
     else:
-        points.append(f"比べる相手は、学習・評価の判定と同じ「{name}」です。")
+        points.append(f"比べる相手は学習・評価の判定と同じ「{name}」です。")
     named = check.get("named")
     if isinstance(named, str) and named:
         # 比べるために答える問いは, 今のやり方をまだ答えていない問題だけ
@@ -2902,7 +2902,7 @@ def check_level(check: dict[str, Any]) -> str:
         return "unknown"
     count = int(rows)
     if check.get("metric") == "loss":
-        # 置いた量の損は, 相手ごとの損の差の表を学習・評価と同じ検定で見る
+        # 置いた量の損は相手ごとの損の差の表を学習・評価と同じ検定で見る
         table = check.get("loss_rows")
         if not isinstance(table, list) or not table or not all(
             isinstance(row, dict) for row in table
@@ -3010,11 +3010,11 @@ def compared_brief(
     value, baseline = float(check["value"]), float(check["baseline"])
     name = check.get("baseline_name")
     # 正解の列と比べたときは, 何件のどのデータで測ったかを先頭の箇条に書く
-    # (答え合わせは, 答え合わせの節の文のまま)
+    # (答え合わせは答え合わせの節の文のまま)
     plain = basis == "正解の列"
     measures: list[dict[str, str]] = []
     tie = TIE_REASON if value == baseline else ""
-    # 当てになるかは, 学習・評価の判定と同じ検定で決める (少しでも上回れば
+    # 当てになるかは学習・評価の判定と同じ検定で決める (少しでも上回れば
     # 当てになる, とはしない)
     level = check_level(check)
     reliable = level == "good"
@@ -3027,7 +3027,7 @@ def compared_brief(
         counted = count_text(rows)
         rival = particle_ready(str(name)) if name else "比べる相手"
         better = value < baseline
-        # 理由の文は, 学習・評価の判定と同じ損の差の表の文 (ML-Quest)
+        # 理由の文は学習・評価の判定と同じ損の差の表の文 (ML-Quest)
         # (差があるとは言えないことと判定できない理由も, その文が言う)
         judged = decision_verdict(list(check.get("loss_rows") or []), "test")
         same, ending = judged.text or "", judged.reason or ""
@@ -3066,7 +3066,7 @@ def compared_brief(
         )
         same = (
             f"{result}{rival}の{accuracy}は {percent_text(baseline)} です。"
-            f"モデルの{accuracy}は、この値を" if rival else
+            f"モデルの{accuracy}はこの値を" if rival else
             f"{result}この表で最も多い答え「{check.get('baseline_label')}」"
             f"を常に選んだ場合 ({percent_text(baseline)}) を"
         )
@@ -3109,7 +3109,7 @@ def compared_brief(
         result = f"{basis}と比べた{mae}は {value_text(value)} です。"
         same = (
             f"{result}{rival}の{mae}は {value_text(baseline)} です。"
-            f"モデルの{mae}は、この値を" if rival else
+            f"モデルの{mae}はこの値を" if rival else
             f"{result}この表の正解の平均を常に答えた場合 "
             f"({value_text(baseline)}) を"
         )
@@ -3140,8 +3140,8 @@ def compared_brief(
             else f"{rival}より、ずれが大きいか同じです。" if rival
             else "常に平均を答える場合より、ずれが大きいか同じです。",
         ]
-    # 黄と灰は, 差がはっきりしないことか確かめられないことを添える (同じ
-    # 値は, 差が無いことを既に添えている)
+    # 黄と灰は差がはっきりしないことか確かめられないことを添える (同じ
+    # 値は差が無いことを既に添えている)
     closing = "" if closed or (tie and level == "unclear") else (
         level_ending(level)
     )
@@ -3165,7 +3165,7 @@ def compared_brief(
     skipped = ""
     if learned:
         skipped = (
-            f"学習に使った {count_text(learned)} 件は、当たって当然なので"
+            f"学習に使った {count_text(learned)} 件は当たって当然なので"
             "比べていません。"
         )
         points.append(
@@ -3836,7 +3836,7 @@ def latest_brief(
     箇条の先頭に回す. 答えが出なかった行があれば, 頭を「推論した全体では」
     でなく「答えが出た」にする (補足が「推論した 21 日 … 答えが出たのは
     20 日」と書くので, 何の数かを合わせるため). 元の箇条はここでは切らない
-    (箇条の数の上限は, 結果を返す前に trimmed_points が 1 か所で決める).
+    (箇条の数の上限は結果を返す前に trimmed_points が 1 か所で決める).
     答え合わせの文 (answer_check) はそのまま
 
     Parameters
@@ -3905,7 +3905,7 @@ def ahead_check_lines(
     rival = particle_ready(str(name)) if name else None
     better: Optional[bool]
     acting = check.get("acting")
-    # 相手の名前がある確認は, 相手の値を先に言い, 「この値」と比べる
+    # 相手の名前がある確認は相手の値を先に言い, 「この値」と比べる
     # (名前の括弧と値の括弧が続くと, 数の役割が読めないため)
     if check.get("metric") == CLASS_METRIC:
         accuracy = spaced_name(CLASS_METRIC)
@@ -3923,7 +3923,7 @@ def ahead_check_lines(
         if isinstance(acting, bool):
             verb, negative, _ = action_words(meta)
             line = (
-                f"行動で数えた{accuracy}は、当たりの {right} {unit}を答え合わせ"
+                f"行動で数えた{accuracy}は当たりの {right} {unit}を答え合わせ"
                 f"できた {rows} {unit}で割った {point_percent(value)} です。"
             )
             base = (
@@ -3938,7 +3938,7 @@ def ahead_check_lines(
             f"{named}の{accuracy}は {point_percent(baseline)} です。"
         )
         if stated:
-            base = "モデルは、この値"
+            base = "モデルはこの値"
         better = (
             None if value == baseline
             else beats(CLASS_METRIC, value, baseline)
@@ -3960,7 +3960,7 @@ def ahead_check_lines(
             f"{rival}の{mae}は {two_text(baseline)} です。" if rival else ""
         )
         base = (
-            "モデルは、この値" if rival
+            "モデルはこの値" if rival
             else f"常に平均を答える場合 ({two_text(baseline)}) "
         )
         rival_line = stated or (
@@ -4044,7 +4044,7 @@ def ahead_brief(
         }
         return found
 
-    # 損を数えられた振り分けは, 損の差を学習・評価の判定と同じ検定で見る
+    # 損を数えられた振り分けは損の差を学習・評価の判定と同じ検定で見る
     # (損得から決めた答えのため. 日数の下限は置かず, 少ない日数は差が
     # はっきりしない黄になる)
     told = told_text(tally, unit)
@@ -4231,7 +4231,7 @@ def behind_text(
     """
     if judged.level != "unclear":
         return None
-    # 判定と同じ, 最も手強い相手 (手強さは, 相手ごとの判定を先に見て, 同じ
+    # 判定と同じ, 最も手強い相手 (手強さは相手ごとの判定を先に見て, 同じ
     # 判定の中を確率で並べた数)
     judged_rows = [judge_decision_row(row, "test") for row in table]
     usable = [
@@ -4293,7 +4293,7 @@ def untested_title(
     何を上回ったかの見出し (title) を足す関数
 
     見出しは ML-Quest の判定と同じ UNTESTED_TITLES の文 (「この結果: 良い」
-    だけでは, 答えた相手にも勝ったと読めるため). 比べていないかは, 理由の
+    だけでは, 答えた相手にも勝ったと読めるため). 比べていないかは理由の
     箇条に UNTESTED_NAMED の文があるかで見る. 判定 (verdict) と色は変えない
 
     Parameters
@@ -4344,7 +4344,7 @@ def brief_of(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
     """
     brief = typed_brief(meta)
     if brief is None:
-        # 分類と量の結果は, 意思決定があれば決めたことを意思決定の後の答えに
+        # 分類と量の結果は意思決定があれば決めたことを意思決定の後の答えに
         checked = check_brief(meta)
         brief = decided_brief(meta, checked) if checked is not None else (
             output_brief(meta)
@@ -4432,7 +4432,7 @@ def same_measure(verdict: dict[str, Any], meta: dict[str, Any]) -> bool:
 
     件数, モデルの accuracy, 比べる相手の accuracy が全て同じなら, 同じ
     行で測った同じ数と見なす (同じ説明を理由の箇条に 2 回出さないため).
-    相手の accuracy は, 判定の文のうち, モデルの数より後で最初に ML-Quest
+    相手の accuracy は判定の文のうち, モデルの数より後で最初に ML-Quest
     の相手の数の形 (RIVAL_SHOWN) に当たる割合と比べる. その割合より前に
     数え直せない相手の名前があれば, 同じ数と見なさない (頭だけ学習した
     モデルなど別の相手の数を, 数え直した相手の数と取り違えないため. 名前に
@@ -4523,7 +4523,7 @@ def aligned_brief(
     if judged.get("level") not in ("good", "unclear", "bad", "unknown"):
         judged = with_level(judged) or judged
     judged = unscaled_brief(judged, meta or {})
-    # 正解の列の番号の読み方と, その他の指標の断りは, 判定をそろえた後に足す
+    # 正解の列の番号の読み方と, その他の指標の断りは判定をそろえた後に足す
     # (どの判定の道でも落ちず, 画面とスマホが同じ箇条を読むため)
     read = codes_read(meta or {})
     others = [*([read] if read else []), *other_points(meta)]
@@ -4548,8 +4548,8 @@ def unscaled_brief(
     元の単位の値でないと分かっている結果は, 学習のときの評価が良くても値を
     そのまま使えないので, 判定できない (灰) にする. 灰にしたら, 学習のときの
     評価で判定したという文と, その数を判定に使ったという印を外す. 標準化して
-    学習したかが分からない結果は, 正しい値のこともあるので, 判定を変えずに
-    断りだけを足す. 学習のときの評価が赤の結果は, 赤のままにし, 次にすることも
+    学習したかが分からない結果は正しい値のこともあるので, 判定を変えずに
+    断りだけを足す. 学習のときの評価が赤の結果は赤のままにし, 次にすることも
     学び直す文のままにする (元の単位に直しても, 使えるモデルにはならないため)
 
     Parameters
@@ -4647,17 +4647,17 @@ def judged_brief(
     結果の要約の判定を, 結論の判定の順で決める関数
 
     分類と量の結果 (正解か実際の値と比べた判定 check_level を持つ要約) は,
-    次の順で決める. 段をつないだ結果は, 答え合わせの判定にする. 決め直した
+    次の順で決める. 段をつないだ結果は答え合わせの判定にする. 決め直した
     損得が学習のときと違い, 元の実験を損の差で判定したときは灰にする.
     元の実験の判定が緑, 黄, 赤なら, その色をラベルにする. 正解か実際の値と
-    比べた判定は, 赤のときだけ結論を下げる (数え直せない相手が残っていても
+    比べた判定は赤のときだけ結論を下げる (数え直せない相手が残っていても
     下げる. 学習のときに今のやり方と比べていないので黄の実験も, ここで比べて
     勝っただけでは上げない). 他は数を参考として並べ, 判定の文は外す
     (reference_points). 元の実験の判定が無い (灰) ときは, 正解か実際の値と
-    比べた判定にする (緑は, 比べていない相手があるか, 学習に使った件が
+    比べた判定にする (緑は比べていない相手があるか, 学習に使った件が
     混ざっているかもしれなければ灰). 比べた件が
     FEW_ROWS より少なければ, 比べた判定は使わない. 検索, 効果,
-    需要, 異常の結果は, 元の実験の判定が緑, 黄, 赤ならその色にする
+    需要, 異常の結果は元の実験の判定が緑, 黄, 赤ならその色にする
     (followed_brief. 決め直した損得が学習のときと違い, 元の実験を損の差
     で判定したときは灰). 他の結果は,
     lowered_brief で下げる向きだけそろえる. 元の実験の判定を結論にする
@@ -4697,7 +4697,7 @@ def judged_brief(
     # 元の実験の判定がある検索, 効果, 需要, 異常の結果の, その色での結論
     # (同じ評価で学習・評価の段階が判定するため)
     rule = followed_rule(mapping(meta))
-    # 決め直した損得は, 学習のときの損の差の判定と違う決め方になる (需要の
+    # 決め直した損得は学習のときの損の差の判定と違う決め方になる (需要の
     # 発注の損など)
     if rule is not None and verdict.get("measure") == "decision" and (
         decision_changed(mapping(meta))
@@ -4718,7 +4718,7 @@ def judged_brief(
     # 今のやり方をデータの上の決まりで答えたのに, 学習の評価でも, 渡した表
     # でも比べていなければ, 当てになるとは言わない
     uncompared = uncompared_current(verdict, meta)
-    # 段をつないだ結果は, この段だけの判定でなく答え合わせで決める
+    # 段をつないだ結果はこの段だけの判定でなく答え合わせで決める
     doubt = meta.get("learned_doubt")
     # (数件では偶然でも差が付くので, 良いとも悪いとも言い切らない)
     unsure = few is not None and own in ("good", "bad")
@@ -4730,7 +4730,7 @@ def judged_brief(
         if own == "good" and doubt:
             return doubted_brief(brief, reference, doubt, verdict)
         return {**brief, "level": own}
-    # 決め直した損得は, 学習のときの損の差の判定と違う決め方になる
+    # 決め直した損得は学習のときの損の差の判定と違う決め方になる
     if verdict.get("measure") == "decision" and decision_changed(meta):
         return changed_brief(brief)
     # 推論した表か答え合わせで, 比べた相手の 1 つに明らかに負ければ, 数え
@@ -4753,10 +4753,10 @@ def judged_brief(
         if own == "good" and doubt:
             return doubted_brief(brief, reference, doubt, verdict)
         return with_measures({**brief, "level": own}, verdict, "other")
-    # 答え合わせで負けた文は, 緑か黄の結論の根拠にだけ添える
+    # 答え合わせで負けた文は緑か黄の結論の根拠にだけ添える
     if own != "unclear" or level == "bad":
         behind = None
-    # 推論した表の判定の文は, 結論の色を決めないので外し, 数は参考の数に
+    # 推論した表の判定の文は結論の色を決めないので外し, 数は参考の数に
     # する (reference_points の無い要約は, 上回ったことの箇条を緑でない
     # 結論から外す)
     if isinstance(reference, list):
@@ -5203,11 +5203,11 @@ def untested_next(verdict: dict[str, Any]) -> Optional[str]:
             UNTESTED_UNCLEAR if UNTESTED_UNCLEAR in text else PARTIAL_TAIL
         )[2]
     if verdict.get("title") == PLAIN_TITLE:
-        # (前にある, 今のやり方の問いに答える勧めは, 黄の理由ではないので外す)
+        # (前にある, 今のやり方の問いに答える勧めは黄の理由ではないので外す)
         text = PLAIN_NEXT + text.partition(PLAIN_UNCLEAR)[2]
     steps += [f"{sentence}。" for sentence in text.split("。")
               if sentence.endswith("ください")]
-    # することが同じで「比べるには、」などの頭だけが違う文は, 1 つにする
+    # することが同じで「比べるには、」などの頭だけが違う文は 1 つにする
     advice = {step.rsplit("には、", 1)[-1]: step for step in steps}
 
     return "".join(advice.values()) or None
@@ -5479,7 +5479,7 @@ def experiment_brief(
     ----------
     found: dict[str, Any]
         verdict と level を元の実験の判定の色にし, 理由を学習の評価の見出し
-        と数を入れた 1 文にした要約. 理由の箇条は, 答え合わせで負けた文,
+        と数を入れた 1 文にした要約. 理由の箇条は答え合わせで負けた文,
         学習のときの評価の文, 元の箇条の順. basis は experiment (画面が
         バックテストの欄の断りを出すかを決める)
     """
@@ -5490,7 +5490,7 @@ def experiment_brief(
     detail = text if isinstance(text, str) and text else ""
     found_text = experiment_measure(verdict, use)
 
-    # 箇条の先頭は, 答え合わせで負けたこと, 判定に使った数の順
+    # 箇条の先頭は答え合わせで負けたこと, 判定に使った数の順
     points: list[Any] = []
     if isinstance(behind, str) and behind:
         unit = action_words(meta)[2]
@@ -5543,13 +5543,13 @@ def followed_rule(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
     """
     元の実験の判定の色を結論にする, 分類と量でない結果の決まりを返す関数
 
-    検索, 効果, 異常, ランキングのテンプレートは, 評価に比べる相手との差の列を
+    検索, 効果, 異常, ランキングのテンプレートは評価に比べる相手との差の列を
     書き, 需要のテンプレートは損の差の表 (decision_<分割>) を書くので, 学習・評価
-    の段階が緑, 黄, 赤を出す. 要約は, 同じ評価を
+    の段階が緑, 黄, 赤を出す. 要約は同じ評価を
     基準と比べるだけ (検索, 効果, 需要, 異常) か, 比べる基準を持たない
     (ランキング) ので, 結論はその判定の色にそろえる. 列の出力でない結果
     (領域, 文, 配列など. 文字起こしの微調整は微調整の前のモデルと比べる)
-    は, 要約が渡したデータを正解の列と比べないので, 学習・評価の段階の
+    は要約が渡したデータを正解の列と比べないので, 学習・評価の段階の
     判定をそのまま結論にする
 
     Parameters
@@ -5593,7 +5593,7 @@ def followed_rule(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
                 "unclear": RANKING_RETRY_NEXT, "bad": RANKING_RETRY_NEXT,
                 "points": {RANKING_UNJUDGED: RANKING_REFERENCE}}
     elif plain_output(meta):
-        # 列の出力でない結果 (領域, 文, 配列など) は, 渡したデータを正解の
+        # 列の出力でない結果 (領域, 文, 配列など) は渡したデータを正解の
         # 列と比べないので, 学習のときの評価の判定だけで決める. そのことは
         # 箇条で断る (理由の文にも足すと, 先頭の 1 行と箇条で 2 度出るため).
         # 文, 時間の区間, 音声で渡したデータの正解と比べた数か比べなかった
@@ -5622,7 +5622,7 @@ def followed_brief(
     検索, 効果, 需要, 異常, ランキング, 列の出力でない結果の要約を, 元の
     実験の判定 (緑, 黄, 赤) の色にする関数
 
-    元の実験の判定は, 評価を比べる相手との差の表として読んだもの (検索は
+    元の実験の判定は評価を比べる相手との差の表として読んだもの (検索は
     Recall@K と NDCG@K の悪い方, 効果は Qini 係数, 需要は損の差の表の
     最も手強い相手との発注の損,
     異常は Precision@K, ランキングは人気順と比べた Recall@K, NDCG などの
@@ -5667,7 +5667,7 @@ def followed_brief(
     # 参考の数にする
     if isinstance(reference, list) and not lowered:
         brief = {**brief, "points": reference}
-    # 上回ったことの箇条は, 緑でない結論と食い違うので外す
+    # 上回ったことの箇条は緑でない結論と食い違うので外す
     if level != "good" and isinstance(better_point, str):
         brief = {**brief, "points": [
             point for point in brief.get("points") or []
@@ -5806,7 +5806,7 @@ def lowered_brief(
     # 学習のときの評価の文だけを残す
     if found is None or meta is None or not same_measure(verdict, meta):
         points.extend(before[:2])
-    # 学習に使った件を見分けられない注意と, 何と比べたかは, 外さずに残す
+    # 学習に使った件を見分けられない注意と, 何と比べたかは外さずに残す
     points.extend(
         item for item in before[2:]
         if isinstance(item, str) and item.startswith(

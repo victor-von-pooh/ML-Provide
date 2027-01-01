@@ -1,11 +1,11 @@
 """
 推論に使った元の画像と音声を, 結果の出力の横に並べる形にする仕組みと API
 
-どのファイルを使ったかは, ML-Inference の説明の入力データから決める. 2 つの画像を使う式では
+どのファイルを使ったかは ML-Inference の説明の入力データから決める. 2 つの画像を使う式では
 2 枚とも, 写真と音を使う式ではその両方を, 組で学習して片方だけを使う式では, 使った側だ
 けを並べる
 
-深度などの画像は, ファイルに入っている数の一番小さい値を黒, 一番大きい値を白にする. 出
+深度などの画像はファイルに入っている数の一番小さい値を黒, 一番大きい値を白にする. 出
 力の深度の絵 (shades.py) と同じ向きなので, 並べて見比べられる
 """
 from typing import Any, Optional
@@ -41,7 +41,7 @@ from ml_provide.sounds import input_audio, part_label
 
 router = APIRouter()
 
-# 元の画像を並べる種類 (配列は, 深度のように画像の形をしたものだけ)
+# 元の画像を並べる種類 (配列は深度のように画像の形をしたものだけ)
 IMAGE, ARRAY = "image", "array"
 
 # 元の音声を聞けるようにする種類
@@ -52,7 +52,7 @@ AUDIO = "audio"
 LEAST_SIDE = 16
 
 # 絵にできない形の画像の代わりに出す文
-NOT_DRAWN = "入力の画像 {place} は、形 {shape} の配列なので、絵にできません。"
+NOT_DRAWN = "入力の画像 {place} は形 {shape} の配列なので、絵にできません。"
 
 # ファイルに入っている数で描いた画像の, 描き方の文
 RANGED = (
@@ -60,7 +60,7 @@ RANGED = (
     "の範囲にしている。"
 )
 
-# 描いた数と, 計算に使う値の違いを伝える文. 元の数で使う手順が無い画像は, 読み込みが縮
+# 描いた数と, 計算に使う値の違いを伝える文. 元の数で使う手順が無い画像は読み込みが縮
 # めた画素を使う
 SCALED = "計算には、この数に {scale} を掛けた値を使っている。"
 SHRUNK = "計算には、この数を 0 から 255 に縮めた画素を使っている。"
@@ -126,7 +126,7 @@ def is_drawn(item: np.ndarray, partner: bool) -> bool:
     ----------
     drawn: bool
         縦と横が LEAST_SIDE 画素以上の画像の形なら True. 件のファイルの 2 次元の配列
-        は, チャンネルごとの波形なので除く
+        はチャンネルごとの波形なので除く
     """
     axes = image_axes(item.shape)
     if axes is None or dtype_problem(item) or not partner and item.ndim < 3:
@@ -145,7 +145,7 @@ def picture_of(
     Parameters
     ----------
     item: np.ndarray
-        (チャンネル, 高さ, 幅) の画像. 深度などは, ファイルに入っている数 (測れなかった
+        (チャンネル, 高さ, 幅) の画像. 深度などはファイルに入っている数 (測れなかった
         所は NaN か無限大)
     step: Optional[dict[str, Any]] = None
         元の数で使う手順の設定 (number_step の値. 手順の無い画像は空. 縮めずに使う数値

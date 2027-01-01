@@ -774,9 +774,9 @@ def linked_view(
 
     列の予測でない役割は推論の値を持たないため, 推論パッケージの既定値の
     結論の決め方と, まだ扱わないことの文を返す. 列でない出力の推論パッケージ
-    (文, 時間の区間など) は, 出力の形ごとの結論を作ることの文と, 出力の形と
+    (文, 時間の区間など) は出力の形ごとの結論を作ることの文と, 出力の形と
     目的の列の食い違いを返す. 判断だけを読む推論パッケージ (異常
-    の度合い, 効果, 値段, 需要) は, 型の合う判断を返す (結論の決め方
+    の度合い, 効果, 値段, 需要) は型の合う判断を返す (結論の決め方
     は推論パッケージの既定値のまま)
 
     Parameters
@@ -787,7 +787,7 @@ def linked_view(
         problem.yaml
     problem: dict[str, Any]
         問題の設定 (バージョン 2. バージョン 1 は読んだときに移したもの.
-        段に分けた問題は, 推論パッケージを作った段だけにして読む)
+        段に分けた問題は推論パッケージを作った段だけにして読む)
 
     Returns
     ----------
@@ -822,7 +822,7 @@ def linked_view(
             422, f"問題を推論に渡せません: {inner(error)}。"
         ) from error
     try:
-        # (陽性クラスは, 問題と同じくデータに書いてある値で扱う)
+        # (陽性クラスは問題と同じくデータに書いてある値で扱う)
         bundle = worded(light_bundle(str(entry["path"])))
     except Exception as error:
         message = unit_hint(error) or f"推論パッケージを読めません: {inner(error)}。"
@@ -838,7 +838,7 @@ def linked_view(
         "output": None if form in (None, FORMULA, LANGUAGE)
         else ml_inference.FORM_NAMES.get(form, form),
     }
-    # 判断だけを読む推論パッケージ (異常の度合い, 効果, 値段, 需要) は, 型の合う
+    # 判断だけを読む推論パッケージ (異常の度合い, 効果, 値段, 需要) は型の合う
     # 判断だけを推論の欄の既定に
     kind = bundle_kind(str(entry["path"]))
     head["guard_note"] = guard_note(problem, handled)
@@ -857,12 +857,12 @@ def linked_view(
     }
     if form == FORMULA:
         text = (
-            "書いた式で学習する問題です。この推論パッケージは、その式で使う値を"
+            "書いた式で学習する問題です。この推論パッケージはその式で使う値を"
             "求めるので、意思決定は付けません。"
         )
     elif form == LANGUAGE:
         text = (
-            "書いた式で学習する問題です。この推論パッケージは、学習した言語モデルに"
+            "書いた式で学習する問題です。この推論パッケージは学習した言語モデルに"
             "文を書かせるので、意思決定は付けません。"
         )
     elif form is not None:
@@ -908,7 +908,7 @@ def guard_note(problem: dict[str, Any], handled: bool) -> Optional[str]:
     列の予測でない役割の問題の設定で, ガードレール指標を推論の段階で数え
     ないことの文を返す関数
 
-    推論の段階で数えられるのは, 過去のデータをたどれる列の予測のバック
+    推論の段階で数えられるのは過去のデータをたどれる列の予測のバック
     テストだけなので, 他の役割では確かめるのはユーザーだと通知する
 
     Parameters
@@ -928,7 +928,7 @@ def guard_note(problem: dict[str, Any], handled: bool) -> Optional[str]:
     if handled or not isinstance(name, str) or not name.strip():
         return None
     note = (
-        f"ガードレール指標「{name.strip()}」は、推論の段階では数えません。"
+        f"ガードレール指標「{name.strip()}」は推論の段階では数えません。"
         "この指標はユーザーが確認します (試すときも使い始めた後も、問題に"
         "書いた測り方で測ります)。"
     )
@@ -1029,7 +1029,7 @@ def problem_state(
     """
     # 問題の設定の欄を出さない推論パッケージは, 問題の設定の読み込みも候補の探索も
     # 無し (画面が推論パッケージと並べて要求しても, 結論と意思決定に使わない設定.
-    # 並べる件数と反応の表の列, 返す件数と待ち時間の上限は, 推論パッケージが問題の
+    # 並べる件数と反応の表の列, 返す件数と待ち時間の上限は推論パッケージが問題の
     # 設定からコピーした値. 群の数と列, 回せる件数の上限, 配る数の上限,
     # 値段の候補と上限, 発注の損と上限は実験の成果物からコピーした値)
     text = entry.get("problem")
@@ -1183,7 +1183,7 @@ def project_link(
         ML-Pathfinder の問題の設定の保存場所
     origin: Optional[dict[str, str]] = None
         推論パッケージの出どころ (`made_from` など. 登録の項目と同じ形). 段に分けた
-        問題は, 推論パッケージの場所と出どころからパッケージを作った段を選んでつなぐ
+        問題は推論パッケージの場所と出どころからパッケージを作った段を選んでつなぐ
 
     Returns
     ----------

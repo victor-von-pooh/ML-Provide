@@ -281,7 +281,7 @@ def test_rows_triage_and_without_decision(client: TestClient) -> None:
                          params={"action": True})
     assert refused.status_code == 400
     assert refused.json()["detail"] == (
-        "行動で絞れるのは、何をするかを決めた結果だけです。"
+        "行動で絞れるのは何をするかを決めた結果だけです。"
     )
 
 

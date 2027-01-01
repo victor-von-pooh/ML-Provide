@@ -433,7 +433,7 @@ def test_limit_is_told_and_not_counted(
     )
     note, = view["measurement"]["notes"]
     assert note == (
-        "「yes」と答える行は、問題の設定の損得（当たり 1 件の価値 24,000 円、"
+        "「yes」と答える行は問題の設定の損得（当たり 1 件の価値 24,000 円、"
         "行動 1 件の費用 1,000 円、防げる割合 0.3）で決めて数えました。"
         "「yes」の確率が 13.9% より大きい行です。"
     )
