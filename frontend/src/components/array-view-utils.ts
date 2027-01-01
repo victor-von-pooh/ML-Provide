@@ -3,7 +3,7 @@
  *
  * ML-Studio の parts/array-view-utils.ts が正で, 使うアプリ (データの分析と推論の段階) は
  * frontend/src/components/array-view-utils.ts にそのままコピーする. 部品でない関数を
- * array-view.tsx と分けるのは, 部品のファイルが部品だけを書き出すようにするため (oxlint の
+ * array-view.tsx と分けるのは部品のファイルが部品だけを書き出すようにするため (oxlint の
  * react/only-export-components の警告を出さないため)
  */
 
@@ -131,7 +131,7 @@ export function sharedRanges(
   })
 }
 
-/** 切り口の色の使い方 (位相は, 呼ぶ側の指定に関わらず一周する並び) */
+/** 切り口の色の使い方 (位相は呼ぶ側の指定に関わらず一周する並び) */
 export function viewTone(data: ArrayViewData, tone: ArrayTone = 'values'): ArrayTone {
   return data.part === 'phase' ? 'phase' : tone
 }

@@ -99,7 +99,7 @@ function GridPlot({
   const [cursor, setCursor] = useState<{ row: number; col: number } | null>(null)
   const height = rows.length
   const width = rows[0]?.length ?? 0
-  // 間引いた配列は, 表示の 1 マスが元の何個ぶんか (間引いていなければ 1)
+  // 間引いた配列は表示の 1 マスが元の何個ぶんか (間引いていなければ 1)
   const stride = thinStride(
     [height, width],
     [shape[shape.length - 2] ?? height, shape[shape.length - 1] ?? width],
@@ -172,7 +172,7 @@ function GridPlot({
           onPointerMove={onPointer}
           onPointerDown={onPointer}
           onPointerLeave={(event) => {
-            // キーボードで選んだ位置は, ポインターが離れても残す
+            // キーボードで選んだ位置はポインターが離れても残す
             if (document.activeElement !== event.currentTarget) setCursor(null)
           }}
           onFocus={(event) => {
@@ -238,7 +238,7 @@ function GridPlot({
 // 線の図の大きさ (viewBox の単位) と, 軸に使う余白
 const LINE = { width: 400, height: 170, left: 48, right: 10, top: 10, bottom: 24 }
 
-/** 1 次元の値の並びの線 (位相は, -π と π の境目をまたぐ所で線を切る) */
+/** 1 次元の値の並びの線 (位相は -π と π の境目をまたぐ所で線を切る) */
 function LinePlot({
   values,
   shape,
@@ -456,7 +456,7 @@ function ChannelSwitch({
 /**
  * 配列の 1 つの切り口を, 見出し, チャンネルの切り替え, 切り口のスライダー, 図, 形と範囲の説明で
  * 描く. 色の範囲は range で渡すと, 並べた図と合わせられる (渡さなければこの切り口の範囲).
- * tone が diff なら 0 を中心にした 2 色で描く. 複素数の配列の位相は, tone に関わらず一周する色で
+ * tone が diff なら 0 を中心にした 2 色で描く. 複素数の配列の位相は tone に関わらず一周する色で
  * 描く. onSelect を渡さなければ切り替えを出さない
  */
 export function ArrayPanel({
