@@ -736,8 +736,8 @@ def counted_check(
         - metric (accuracy か mae), value, rows (比べた行の数)
         - baseline, baseline_name, baseline_label: 最も手強い相手の値, 名前,
           分類の相手の答え
-        - diff_mean, diff_sd: 量の, 行ごとの絶対誤差の差 (モデル − 相手) の
-          平均と標準偏差
+        - diff_mean, diff_sd: 量で, 行ごとに絶対誤差の差 (モデル − 相手) を
+          取ったときの平均と標準偏差
         - rivals, rival_names, named: 比べた相手の数と名前と, 問題の設定で
           答えた相手の名前
         - actions: 分類で行動を比べたときの数 (action_check)

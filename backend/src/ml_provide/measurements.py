@@ -111,8 +111,8 @@ class MeasureRequest(BaseModel):
     # 問題のデータから取り分けた評価の行か
     set_aside: bool = False
     # 評価のデータを書くときに外した行の数と, 外す前の評価のデータ. 比べる相手と
-    # 今のやり方を両方で測り, 残った行の偏りを調べる. 外したのに比べられなければ
-    # 「条件付き」までにする
+    # 今のやり方を両方で測り, 残った行の偏りを調べる. 行を外したのに偏りを
+    # 調べられなければ「条件付き」までにする
     left_out: int = Field(default=0, ge=0)
     whole_data: Optional[dict[str, Any]] = None
 

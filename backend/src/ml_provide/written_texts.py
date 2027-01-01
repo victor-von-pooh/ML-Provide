@@ -87,8 +87,9 @@ def written_meta(
     written: Optional[dict[str, Any]]
         次の項目 (文を書かない推論パッケージは None)
 
-        - given, parts, file: 渡した文の列か, つないだ列の name と column か,
-          ファイルか (parts があるとき given は None)
+        - given: 渡した文の列 (parts があるときは None)
+        - parts: つないで渡した列の name と column
+        - file: given がファイルか
         - truth: 正解の文の列
         - way, limit, cut: 言語モデルの書かせ方 (REPLY か CONTINUE), 長さの
           上限のトークンの数, その上限で切れた件の数

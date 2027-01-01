@@ -694,10 +694,10 @@ def get_names() -> dict[str, dict[str, Any]]:
     Returns
     ----------
     names: dict[str, dict[str, Any]]
-        次のキーから, キーと名前の辞書への辞書
+        次のキーごとの, キーから名前への辞書
 
         - tasks, metrics, kinds, entries, roles, forms, origins, guards,
-          splits, scores: タスクとデータと推論パッケージの種類
+          splits, scores: タスク, データ, 推論パッケージに関する種類
         - bundle_kinds: 推論パッケージの種類のうち, データの種類にもタスクに
           も無いもの
         - verdicts, verdict_heads, reason_headings, level_badges: 判定と
@@ -1145,7 +1145,8 @@ def create_bundle(request: Request, body: BundleCreate) -> dict[str, Any]:
         if not dataset and shaped:
             exception.detail = f"{exception.detail} ({NOISE_SHAPE_HINT})"
         raise exception from error
-    # 重みの出どころ (学習の実験) を残す (問題の一覧の絞りで合わせるため).
+    # 重みの出どころ (学習の実験) を残す (問題の一覧の絞りで, 推論パッケージを
+    # 出どころで合わせるため).
     # 問題のつなぎは登録と同じ書き込みで足す (失敗しても登録は残り, 理由を返す)
     made = {"made_from": str(Path(body.weights).expanduser().resolve())}
     extra, note = problem_extra(
