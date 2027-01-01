@@ -579,7 +579,7 @@ def number_step(
     bundle: ml_inference.Bundle
         推論パッケージ
     partner: Optional[dict[str, Any]] = None
-        組の相手の材料 (None なら, 件のファイル)
+        組の相手の入力データ (None なら, 件のファイル)
 
     Returns
     ----------
@@ -619,7 +619,7 @@ def item_input(
     bundle: Optional[ml_inference.Bundle]
         推論した推論パッケージ
     partner: Optional[dict[str, Any]] = None
-        組の相手の材料 (name, kind と, 場所を書いた列 column. None なら, 件のファイ
+        組の相手の入力データ (name, kind と, 場所を書いた列 column. None なら, 件のファイ
         ル)
 
     Returns

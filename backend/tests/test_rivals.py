@@ -234,10 +234,10 @@ def test_rival_points_with_chosen_metric() -> None:
     }
     assert rival_points(check) == [LOSS_RIVAL]
     # 相手が 2 つあり, 数え直せない相手もあるとき
-    more = {**check, "rivals": 2, "uncounted": ["微調整の前の既製のモデル"],
+    more = {**check, "rivals": 2, "uncounted": ["微調整の前の学習済みのモデル"],
             "rival_names": [*check["rival_names"], "今のやり方 (空を見る)"]}
     assert rival_points(more) == [
-        "学習・評価の判定の相手のうち、「微調整の前の既製のモデル」は渡した"
+        "学習・評価の判定の相手のうち、「微調整の前の学習済みのモデル」は渡した"
         "表で数え直せないので比べていません。",
         "渡した表では、問題の設定で選んだ cross-entropy loss でなく、"
         "accuracy で比べました。比べた相手 (「常に「要らない」を返すモデル」、"
@@ -995,7 +995,7 @@ def test_positive_class_reads_written_value_first(
     monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """
-    問題に書いた当たりのクラスを, まずデータに書いてある値として読み, 無い
+    問題に書いた陽性クラスを, まずデータに書いてある値として読み, 無い
     ときだけ学習のときの番号として読むことを確かめる関数
 
     Parameters

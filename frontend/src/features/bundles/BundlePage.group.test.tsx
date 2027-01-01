@@ -85,7 +85,7 @@ const customers = {
   },
 } as unknown as Bundle
 
-// 既製の埋め込みの群分けの推論パッケージ (バージョン 10. 列を符号化せず, 既製のモデルの出どころを持つ)
+// 学習済みの埋め込みの群分けの推論パッケージ (バージョン 10. 列を符号化せず, 学習済みのモデルの出どころを持つ)
 const photos = {
   ...customers,
   id: 'g2',
@@ -241,10 +241,10 @@ describe('グループ分けの推論パッケージの画面', () => {
     expect(await screen.findByText('結果の画面')).toBeInTheDocument()
   })
 
-  it('既製の埋め込みのグループ分けの推論パッケージ (バージョン 10) も、出どころと学習のときのグループを出して落ちない', async () => {
+  it('学習済みの埋め込みのグループ分けの推論パッケージ (バージョン 10) も、出どころと学習のときのグループを出して落ちない', async () => {
     current = photos
     show()
-    expect(await screen.findByText(/画像 \(既製のモデル/)).toBeInTheDocument()
+    expect(await screen.findByText(/画像 \(学習済みのモデル/)).toBeInTheDocument()
     expect(screen.getByText('resnet18')).toBeInTheDocument()
     // 群の行はバージョン 10 の文 (列は群の要約の列で, 符号化しない)
     expect(screen.getByText('グループの要約の列 (2)')).toBeInTheDocument()
@@ -259,13 +259,13 @@ describe('グループ分けの推論パッケージの画面', () => {
     // 推論の欄は写真のファイルかディレクトリで, 列の符号化の文は出さない
     expect(screen.queryByLabelText(/^グループに割り当てる行の表/)).not.toBeInTheDocument()
     expect(
-      screen.getByText(/既製のモデルの埋め込みを最も近いグループの中心に割り当てる/),
+      screen.getByText(/学習済みのモデルの埋め込みを最も近いグループの中心に割り当てる/),
     ).toBeVisible()
     expect(screen.queryByText(/同じ式で列をエンコードし/)).not.toBeInTheDocument()
     expect(bundleProblem).not.toHaveBeenCalled()
   })
 
-  it('既製の埋め込みのグループ分けの推論パッケージ (バージョン 10) は写真のディレクトリを渡してグループに分ける', async () => {
+  it('学習済みの埋め込みのグループ分けの推論パッケージ (バージョン 10) は写真のディレクトリを渡してグループに分ける', async () => {
     current = photos
     predict.mockResolvedValue({ id: 'r2' })
     show()

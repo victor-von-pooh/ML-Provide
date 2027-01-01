@@ -30,7 +30,7 @@ export interface SheetInput {
   premise: PremiseTile[]
   /** 試した前提 (試していなければ null) */
   triedPremise: PremiseTile[] | null
-  /** 既製の重みのライセンス (重みごとの文とクレジット). 無ければ空 */
+  /** 学習済みの重みのライセンス (重みごとの文とクレジット). 無ければ空 */
   licenses?: LicenseView[]
 }
 
@@ -97,7 +97,7 @@ function premiseTable(input: SheetInput): string {
   return `<section aria-label="前提"><h2>前提</h2><table>${head}${rows}</table></section>`
 }
 
-/** 既製の重みのライセンスの区域 (重みごとに分類の 1 文と, 理由, 手順, クレジット) */
+/** 学習済みの重みのライセンスの区域 (重みごとに分類の 1 文と, 理由, 手順, クレジット) */
 function licenseSection(input: SheetInput): string {
   const views = input.licenses ?? []
   if (views.length === 0) return ''

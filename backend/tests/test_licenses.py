@@ -34,7 +34,7 @@ def trained_info(node: str, status: str) -> dict[str, Any]:
 
 def test_bundle_licenses_of_chain() -> None:
     """
-    段をつないだ推論の全ての段から既製の重みのライセンスを集め, 同じ重みを
+    段をつないだ推論の全ての段から学習済みの重みのライセンスを集め, 同じ重みを
     1 つにし, 分類の名前を足すことを確かめる関数
 
     Parameters
@@ -45,7 +45,7 @@ def test_bundle_licenses_of_chain() -> None:
     ----------
     None
     """
-    # 2 つの段が同じ重みを元に学習し, 3 つ目の段は既製の重みを使わない
+    # 2 つの段が同じ重みを元に学習し, 3 つ目の段は学習済みの重みを使わない
     bundles: Any = [
         SimpleNamespace(info=trained_info("base", "unknown")),
         SimpleNamespace(info=trained_info("base", "unknown")),
@@ -92,7 +92,7 @@ def test_user_written_license_keeps_basis() -> None:
 
 def test_gated_ready_weights() -> None:
     """
-    申請制の既製のモデルの重みに gated を付け, 学習した推論パッケージの記録
+    申請制の学習済みのモデルの重みに gated を付け, 学習した推論パッケージの記録
     には付けないことを確かめる関数
 
     Parameters
@@ -103,7 +103,7 @@ def test_gated_ready_weights() -> None:
     ----------
     None
     """
-    # 申請制で商用に使えない既製のモデル
+    # 申請制で商用に使えない学習済みのモデル
     ready = {
         "library": "test", "model": "tiny", "weights": "V1",
         "license": {"status": "noncommercial", "gated": True,

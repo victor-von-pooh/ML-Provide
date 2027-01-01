@@ -55,13 +55,13 @@ function bundleSummary(bundle: Bundle): string {
     const form = description.output?.form ?? ''
     const role = description.role ?? 'predict'
     const roleLabel = roleName(role)
-    // 既製の埋め込みの群分けは既製のモデルの出どころも添える
+    // 学習済みの埋め込みの群分けは学習済みのモデルの出どころも添える
     const library = description.ready ? ` (${description.ready.library})` : ''
     // タスクと同じ名前の種類 (異常の検知, 効果を見積もるなど) は, タスクの名前だけで何をするかが分かる
     if (isTaskKind(description.kind)) return `${kind}${library}`
     return `${kind}${library}から${formName(form)} (${roleLabel})`
   }
-  // 既製のモデルは種類が多い (ImageNet は 1000) ので数と先頭だけ
+  // 学習済みのモデルは種類が多い (ImageNet は 1000) ので数と先頭だけ
   if (description.kind === 'ready') {
     const library = description.ready ? ` (${description.ready.library})` : ''
     return `${kind}${library}の画像の${task} (${description.classes.length.toLocaleString()} 種類)`

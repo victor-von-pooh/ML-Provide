@@ -123,7 +123,7 @@ def chain_problem(
     HTTPException
         無い問題と保存場所の外の問題は 404, 壊れた問題, 段が 1 つの問題,
         段をつなげない問題 (機械学習を使わない, 直すところがある, 合う
-        雛形の無い段がある, 段の間で表の列でないものを渡す) は 422
+        テンプレートの無い段がある, 段の間で表の列でないものを渡す) は 422
     """
     # 進捗と同じ確かめ方で読む
     problem = ml_quest.upgrade_problem(progress_problem(request, problem_id))
@@ -292,7 +292,7 @@ def list_chains(request: Request) -> list[dict[str, Any]]:
     ----------
     chains: list[dict[str, Any]]
         id, name, parts (段の名前の並び), joinable (この段階で段を
-        つなげるか. 合う雛形の無い段があるか, 段の間で表の列でないものを
+        つなげるか. 合うテンプレートの無い段があるか, 段の間で表の列でないものを
         渡す問題は偽). 読めない問題と段が 1 つの問題は除く
     """
     # 識別子の形のディレクトリだけ (読めないものは飛ばす)

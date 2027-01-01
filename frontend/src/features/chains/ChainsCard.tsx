@@ -8,7 +8,7 @@ import { partsText } from '../../lib/chain'
 /**
  * 推論パッケージの一覧の上に出す, 段に分けた問題の行 (段をつないで推論する画面へ).
  * ML-Studio で問題を選んでいれば, その問題が段に分けた問題のときだけ出す.
- * 合う雛形の無い段があるか, 段の間で表の列でないものを渡す問題は, この画面ではつなげないので出さない
+ * 合うテンプレートの無い段があるか, 段の間で表の列でないものを渡す問題は, この画面ではつなげないので出さない
  */
 export function ChainsCard({ project }: { project: string | null }) {
   const api = useApi()

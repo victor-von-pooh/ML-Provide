@@ -275,7 +275,7 @@ export function GuardPendingCard({ guard }: { guard: ProblemGuard }) {
   const side = guard.better === 'higher' ? '以上' : '以下'
   const unit = guard.unit ? ` ${guard.unit}` : ''
   const line =
-    guard.line === null ? '' : ` (守る線は ${guard.line.toLocaleString()}${unit} ${side})`
+    guard.line === null ? '' : ` (しきい値は ${guard.line.toLocaleString()}${unit} ${side})`
   return (
     <Panel title="ガードレール指標">
       <p className="text-[15px]">

@@ -304,7 +304,7 @@ def class_problem(
     current: Optional[dict[str, Any]]
         今のやり方 (答えないなら None)
     positive: Optional[str] = "yes"
-        当たりのクラス (答えないなら None)
+        陽性クラス (答えないなら None)
 
     Returns
     ----------
@@ -344,7 +344,7 @@ def evaluation_of(
     better: str = "lower"
         主な項目の向き
     guards: Optional[list[dict[str, Any]]] = None
-        守る線
+        しきい値
     **data: Any
         データの読み方 (loader, options)
 
@@ -779,7 +779,7 @@ def test_reuses_same_measurement(
     calls.clear()
     assert post(client, bundle, evaluation) == first
 
-    # 守る線を変えた評価は別の評価
+    # しきい値を変えた評価は別の評価
     guard = [{"name": "rmse", "better": "lower", "line": 5.0}]
     other = post(client, bundle, evaluation_of(csv, guards=guard))
     assert other["measurement"]["id"] != first["measurement"]["id"]
@@ -1844,7 +1844,7 @@ def test_positive_class(
     client: TestClient, tmp_path: Path  # noqa: F811
 ) -> None:
     """
-    再現率の陽性のクラスを, 渡した値, 問題の当たりのクラス, 推論パッケージ
+    再現率の陽性のクラスを, 渡した値, 問題の陽性クラス, 推論パッケージ
     の決め方の順に決め, 分からなければ断ることを確かめる関数
 
     Parameters
@@ -2135,17 +2135,17 @@ def test_limits_and_notes(
 
 
 @pytest.mark.parametrize("set_aside, head", [
-    (False, "正解の列「label」の値と当たりのクラス「1」は、"),
+    (False, "正解の列「label」の値と陽性クラス「1」は、"),
     # 取り分けた行の正解は分けた後の値でも, 答えたクラスがどちらの値かは
     # 分からない
-    (True, "当たりのクラス「1」は、"),
+    (True, "陽性クラス「1」は、"),
 ])
 def test_split_class_note(
     client: TestClient, tmp_path: Path,  # noqa: F811
     set_aside: bool, head: str
 ) -> None:
     """
-    当たりのクラスを数える指標では, 答えたクラスが分ける前の値とも分けた後の
+    陽性クラスを数える指標では, 答えたクラスが分ける前の値とも分けた後の
     値とも読めることと, 直し方を知らせることを確かめる関数
 
     Parameters

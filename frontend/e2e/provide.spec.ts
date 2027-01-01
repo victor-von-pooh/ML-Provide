@@ -265,7 +265,7 @@ test('解約の見本で, 過去のデータを既定の意思決定で推論し
 
   // 振り分けに決め直すと, たどり直しは消える
   await page.getByLabel('型', { exact: true }).selectOption('triage')
-  await page.getByLabel('当たりのクラス (行動の対象)').selectOption('解約')
+  await page.getByLabel('陽性クラス (行動の対象)').selectOption('解約')
   await page.getByLabel('当たりを見逃す損').fill('9')
   await page.getByLabel('外れを回す損 (空振り)').fill('1')
   await page.getByRole('button', { name: '決め直す' }).click()
@@ -1243,7 +1243,7 @@ test('ノイズだけをやめても手順の中身の入力が残れば, 分か
   ).toBeVisible()
 })
 
-test('雛形の学習が実験の中に作ったバージョン 4 の推論パッケージを, 実験の一覧から登録する', async ({
+test('テンプレートの学習が実験の中に作ったバージョン 4 の推論パッケージを, 実験の一覧から登録する', async ({
   page,
 }) => {
   await page.goto('/')
@@ -1293,7 +1293,7 @@ test('実験の一覧から登録した推論パッケージで, 元のデータ
   await expect(page.getByText(/30 行で/).first()).toBeVisible({ timeout: 30_000 })
 })
 
-test('表の生成の雛形が実験の中に作った表の出力の推論パッケージを, 実験の一覧から登録して表を作り, CSV で書き出す', async ({
+test('表の生成のテンプレートが実験の中に作った表の出力の推論パッケージを, 実験の一覧から登録して表を作り, CSV で書き出す', async ({
   page,
 }) => {
   await page.goto('/')
@@ -1353,7 +1353,7 @@ test('表の生成の雛形が実験の中に作った表の出力の推論パ�
   }
 })
 
-test('ランキングの雛形の実験の中に作ったランキングの推論パッケージを, 実験の一覧から登録してユーザーごとに並べる', async ({
+test('ランキングのテンプレートの実験の中に作ったランキングの推論パッケージを, 実験の一覧から登録してユーザーごとに並べる', async ({
   page,
 }) => {
   const tables = path.resolve(import.meta.dirname, '.work', 'rank')
@@ -1430,7 +1430,7 @@ test('ランキングの雛形の実験の中に作ったランキングの推�
   }
 })
 
-test('クラスタリングの雛形の実験の中に作ったグループ分けの推論パッケージを, 実験の一覧から登録して行をグループに割り当てる', async ({
+test('クラスタリングのテンプレートの実験の中に作ったグループ分けの推論パッケージを, 実験の一覧から登録して行をグループに割り当てる', async ({
   page,
 }) => {
   const tables = path.resolve(import.meta.dirname, '.work', 'group')
@@ -1600,7 +1600,7 @@ test('クラスタリングの雛形の実験の中に作ったグループ分�
   }
 })
 
-test('雛形の学習が実験の中に書き出した方策パッケージを, 実験の一覧から登録して行動を決める', async ({
+test('テンプレートの学習が実験の中に書き出した方策パッケージを, 実験の一覧から登録して行動を決める', async ({
   page,
 }) => {
   const run = path.resolve(
@@ -2221,15 +2221,15 @@ test('需要の推論パッケージを場所で登録して推論し, 発注の
   }
 })
 
-test('前に作った既製のモデルの推論パッケージを場所で登録し, ライセンスの警告と重みの保存場所を見て, 画像の種類を推論する', async ({
+test('前に作った学習済みのモデルの推論パッケージを場所で登録し, ライセンスの警告と重みの保存場所を見て, 画像の種類を推論する', async ({
   page,
 }) => {
   const root = path.resolve(import.meta.dirname, '.work', 'ready')
   const images = path.join(root, 'images')
-  // 足し方には既製のモデルから作る入口が無い
+  // 足し方には学習済みのモデルから作る入口が無い
   await page.goto('/')
   await expect(await addWay(page, '学習の結果から作る')).toBeVisible()
-  await expect(await addWay(page, '既製のモデルから作る')).toHaveCount(0)
+  await expect(await addWay(page, '学習済みのモデルから作る')).toHaveCount(0)
 
   // 推論パッケージの画面: ライセンスの警告, 出どころ, 重みの保存場所. 意思決定の欄と
   // 問題の欄は出さない (合う問題の設定が無い)
@@ -2268,7 +2268,7 @@ test('検索の推論パッケージを場所で登録してクエリの写真�
   const root = path.resolve(import.meta.dirname, '.work', 'search')
   const bundle = { id: await registerFresh(page.request, path.join(root, 'bundle')) }
   try {
-    // 推論パッケージの画面: 既製のモデルの出どころと, 索引, 返す件数, 待ち時間の上限, 骨組みの評価
+    // 推論パッケージの画面: 学習済みのモデルの出どころと, 索引, 返す件数, 待ち時間の上限, 骨組みの評価
     await page.goto(`/bundles/${bundle.id}`)
     await expect(page.getByText(/^登録した写真 9 枚の埋め込み/)).toBeVisible()
     await expect(page.getByText('5,000 ms (ガードレール指標。1 件のクエリあたり)')).toBeVisible()
@@ -2315,13 +2315,13 @@ test('検索の推論パッケージを場所で登録してクエリの写真�
   }
 })
 
-test('既製の埋め込みのグループ分けの推論パッケージを場所で登録して商品の写真をグループに分け, グループの要約とグループの安定性と代表の写真とグループの中心から遠い写真を見る', async ({
+test('学習済みの埋め込みのグループ分けの推論パッケージを場所で登録して商品の写真をグループに分け, グループの要約とグループの安定性と代表の写真とグループの中心から遠い写真を見る', async ({
   page,
 }) => {
   const root = path.resolve(import.meta.dirname, '.work', 'group-ready')
   const bundle = { id: await registerFresh(page.request, path.join(root, 'bundle')) }
   try {
-    // 推論パッケージの画面: 既製のモデルの出どころと前処理, 群の要約の列, 群の数, 学習の群の安定性
+    // 推論パッケージの画面: 学習済みのモデルの出どころと前処理, 群の要約の列, 群の数, 学習の群の安定性
     await page.goto(`/bundles/${bundle.id}`)
     await expect(page.getByRole('heading', { name: '商品の写真のグループ' })).toBeVisible()
     // (ライセンスの警告の 1 文も同じ名前で始まるので, 出どころの行だけを見る)
@@ -2332,14 +2332,14 @@ test('既製の埋め込みのグループ分けの推論パッケージを場�
       page.getByRole('table', { name: '学習のグループの安定性 (モデル、比べる相手、差)' }),
     ).toContainText('0.960')
     await expect(page.getByRole('region', { name: '意思決定' })).toHaveCount(0)
-    await expect(page.getByText(/雛形の成果物からコピーした/)).toBeVisible()
+    await expect(page.getByText(/テンプレートの成果物からコピーした/)).toBeVisible()
     // 群に分けた写真を渡して作った推論パッケージ (バージョン 17) は遠い行の上限を持つ
     await expect(page.getByText('遠い行の上限')).toBeVisible()
     await expect(
       page.getByText(/^学習の 12 行のグループの中心までの距離の 99 % 点 \(グループ 0 /),
     ).toBeVisible()
 
-    // 一覧にも既製のモデルの出どころを添える
+    // 一覧にも学習済みのモデルの出どころを添える
     await page.goto('/')
     await expect(page.getByText(/グループ分け \(e2e\)/).first()).toBeVisible()
     await page.goto(`/bundles/${bundle.id}`)

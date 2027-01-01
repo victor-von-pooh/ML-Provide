@@ -15,7 +15,7 @@ from ml_provide.cache import read_bundle
 from ml_provide.image_ranges import unchanged_dataset
 from ml_provide.splits import find_run
 
-# 表の材料の種類
+# 表の入力データの種類
 TABLE_KINDS = ("table", "timeseries")
 
 # 表の代わりに, 値の配列 (.npz と .npy) も読める部品. 無い前の版では表だけを読める

@@ -9,7 +9,7 @@ import { RulesEditor } from './RulesEditor'
 const noop = () => {}
 
 describe('選ばない選択肢の「-」と欄の下の説明', () => {
-  it('意思決定の型、当たりのクラス、必須の選択肢は「-」で、選ぶまで欄の下の説明につなぐ', () => {
+  it('意思決定の型、陽性クラス、必須の選択肢は「-」で、選ぶまで欄の下の説明につなぐ', () => {
     const empty: DecisionForm = { type: '', positive: '', values: {} }
     const { rerender } = render(
       <DecisionEditor
@@ -24,7 +24,7 @@ describe('選ばない選択肢の「-」と欄の下の説明', () => {
     expect(within(type).getByRole('option', { name: '-' })).toBeInTheDocument()
     expect(type).toHaveAccessibleDescription('意思決定せず、予測と結論だけを出す。')
 
-    // 型を選ぶと型の説明は外れ, 当たりのクラスと必須の選択肢が「-」と説明を持つ
+    // 型を選ぶと型の説明は外れ, 陽性クラスと必須の選択肢が「-」と説明を持つ
     const select: DecisionForm = { type: 'select', positive: '', values: { effect_kind: 'uplift' } }
     rerender(
       <DecisionEditor
@@ -36,7 +36,7 @@ describe('選ばない選択肢の「-」と欄の下の説明', () => {
       />,
     )
     expect(screen.getByLabelText('型')).not.toHaveAccessibleDescription()
-    const positive = screen.getByLabelText('当たりのクラス (行動の対象)')
+    const positive = screen.getByLabelText('陽性クラス (行動の対象)')
     expect(within(positive).getByRole('option', { name: '-' })).toBeInTheDocument()
     expect(positive).toHaveAccessibleDescription('行動の対象にするクラスを選ぶ。')
     const goal = screen.getByLabelText(/^効果の向き/)
@@ -57,7 +57,7 @@ describe('選ばない選択肢の「-」と欄の下の説明', () => {
         idBase="d"
       />,
     )
-    expect(screen.getByLabelText('当たりのクラス (行動の対象)')).not.toHaveAccessibleDescription()
+    expect(screen.getByLabelText('陽性クラス (行動の対象)')).not.toHaveAccessibleDescription()
     expect(screen.getByLabelText(/^効果の向き/)).not.toHaveAccessibleDescription()
   })
 

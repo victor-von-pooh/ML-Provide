@@ -160,7 +160,7 @@ def stub_needs(monkeypatch: pytest.MonkeyPatch, needed: bool) -> None:
 
 def retired_problem() -> dict[str, Any]:
     """
-    選べなくなった作り方 (既製のモデルをそのまま) の答えが残る古い問題の
+    選べなくなった作り方 (学習済みのモデルをそのまま) の答えが残る古い問題の
     設定を作る関数
 
     答える関数は選べない作り方を断るので, 時系列の予測の見本の作り方の
@@ -1108,7 +1108,7 @@ def test_unfinished_problem(client: TestClient, tmp_path: Path) -> None:
 def test_real_ml_quest(client: TestClient, tmp_path: Path) -> None:
     """
     実物の stage_needs で, 機械学習を使わない問題は skip, 選べなくなった
-    作り方 (既製のモデルをそのまま) の答えが残る古い問題は, 問題の設定へ
+    作り方 (学習済みのモデルをそのまま) の答えが残る古い問題は, 問題の設定へ
     戻す blocked になることを確かめる関数
 
     Parameters

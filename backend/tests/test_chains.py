@@ -235,7 +235,7 @@ def chained_problem(
                   {"op": "standardize", "columns": "auto"}],
         "split": {"method": "random", "valid": 0.2, "seed": 0},
     }, 2 if own or not raw else 1, 2)
-    # (雛形の config を書かないので, 記録の場所だけを段に書く)
+    # (テンプレートの config を書かないので, 記録の場所だけを段に書く)
     for part, place in zip(problem["ml"]["parts"],
                            (root / "weather", root / "umbrella"),
                            strict=True):
@@ -437,7 +437,7 @@ def test_predict_chain(
     # は 1 段目で, c は 2 段目で使う. 学習のデータに無い memo は残す)
     assert view["unused_columns"] == ["memo"]
     assert view["unused_checked"] is True
-    # (既製の重みを使わない段だけなので, 重みのライセンスは空)
+    # (学習済みの重みを使わない段だけなので, 重みのライセンスは空)
     assert view["licenses"] == []
 
     # 途中の段の表と, 最終の答え
@@ -850,7 +850,7 @@ def test_chain_progress_retired_part(
     client: TestClient, pathfinder_home: Path, tmp_path: Path  # noqa: F811
 ) -> None:
     """
-    段に分けた問題で, 選べなくなった作り方 (既製のモデルをそのまま) の答えが
+    段に分けた問題で, 選べなくなった作り方 (学習済みのモデルをそのまま) の答えが
     残る段があれば, 問題の設定へ戻す blocked になり, 自動の登録も何もしない
     ことを確かめる関数
 

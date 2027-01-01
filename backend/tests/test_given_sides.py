@@ -29,7 +29,7 @@ PLACES = {"folder": "{side}/{index:02}{tail}",
 BEFORE = {"name": "前", "kind": "image"}
 AFTER = {"name": "後", "kind": "image"}
 
-# 数の列を足す材料と, 列を受け取る入力の場所
+# 数の列を足す入力データと, 列を受け取る入力の場所
 ANGLES = {"name": "columns", "kind": "table", "columns": ["角度"]}
 ANGLE = "columns.角度"
 
@@ -91,7 +91,7 @@ def make(root: Path, data: Data, sources: list[str]) -> Path:
     data: Data
         組にして読んだデータ
     sources: list[str]
-        式の入力の場所 (x が件のファイル, ANGLE が表の列, ほかは相手の材料の名前)
+        式の入力の場所 (x が件のファイル, ANGLE が表の列, ほかは相手の入力データの名前)
 
     Returns
     ----------

@@ -103,7 +103,7 @@ def test_accepts_photo(
     tmp_path: Path, client: TestClient  # noqa: F811
 ) -> None:
     """
-    画像の分類の推論パッケージ (学習した画像のパッケージと既製のモデル) だけが, 写真 1 枚を
+    画像の分類の推論パッケージ (学習した画像のパッケージと学習済みのモデル) だけが, 写真 1 枚を
     受け付ける目印を持つことを確かめる関数
 
     Parameters
@@ -117,7 +117,7 @@ def test_accepts_photo(
     ----------
     None
     """
-    # 学習した画像の分類と, 既製のモデルの分類
+    # 学習した画像の分類と, 学習済みのモデルの分類
     image = client.post(
         "/api/bundles", json={"path": str(write_image_bundle(tmp_path))}
     )
@@ -125,7 +125,7 @@ def test_accepts_photo(
     ready = create_ready(client, tmp_path)
     assert ready.status_code == 201, ready.text
 
-    # 既製の埋め込みと既製の埋め込みの群分け, 表の分類
+    # 学習済みの埋め込みと学習済みの埋め込みの群分け, 表の分類
     images = write_images(tmp_path / "images")
     artifacts = write_group_artifacts(tmp_path, images)
     ml_inference.make_group_bundle(

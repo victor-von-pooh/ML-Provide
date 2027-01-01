@@ -178,7 +178,7 @@ def write_images(folder: Path) -> Path:
 
 def create_ready(client: TestClient, root: Path) -> Any:
     """
-    ダミーの出どころの既製のモデルの推論パッケージを ML-Inference で作り,
+    ダミーの出どころの学習済みのモデルの推論パッケージを ML-Inference で作り,
     場所で登録する関数 (前に作った推論パッケージを読む場合)
 
     Parameters
@@ -206,7 +206,7 @@ def create_ready(client: TestClient, root: Path) -> Any:
 
 def test_ready_bundle_flow(tmp_path: Path, client: TestClient) -> None:
     """
-    前に作った既製のモデルの推論パッケージを登録すると, 説明と重みの保存場所の
+    前に作った学習済みのモデルの推論パッケージを登録すると, 説明と重みの保存場所の
     有無を出し, 画像から種類の名前と確信度を推論することを確かめる関数
 
     Parameters
@@ -292,11 +292,11 @@ def test_ready_bundle_flow(tmp_path: Path, client: TestClient) -> None:
 
 def test_ready_no_problem(tmp_path: Path, client: TestClient) -> None:
     """
-    既製のモデルの推論パッケージは問題の設定の欄を出さず, 上のディレクトリに
+    学習済みのモデルの推論パッケージは問題の設定の欄を出さず, 上のディレクトリに
     問題の設定があっても候補にせず, 結論の決め方は推論パッケージの既定値の
     ままにすることを確かめる関数
 
-    既製のモデルの推論パッケージを作る作り方は問題の設定で選べなくなり,
+    学習済みのモデルの推論パッケージを作る作り方は問題の設定で選べなくなり,
     合う問題の設定が無いため
 
     Parameters
@@ -332,7 +332,7 @@ def test_ready_no_problem(tmp_path: Path, client: TestClient) -> None:
 
 def write_group_artifacts(root: Path, images: Path) -> Path:
     """
-    骨組みと同じ手順で, 既製の埋め込みの群分けの成果物を書く関数
+    骨組みと同じ手順で, 学習済みの埋め込みの群分けの成果物を書く関数
 
     埋め込みの推論パッケージ (form="vector") で画像を埋め込み, 赤とそれ以外を 2 つの
     群にする
@@ -400,7 +400,7 @@ def test_ready_vector_and_group_bundles(
     tmp_path: Path, client: TestClient
 ) -> None:
     """
-    既製のモデルの埋め込みの推論パッケージ (form="vector") と既製の埋め込みの群分けの
+    学習済みのモデルの埋め込みの推論パッケージ (form="vector") と学習済みの埋め込みの群分けの
     推論パッケージ (バージョン 10) を, 登録, 一覧, 推論でエラーなく扱い,
     読めない新しいバージョンは理由を出すことを確かめる関数
 
@@ -490,7 +490,7 @@ def test_ready_vector_and_group_bundles(
 
 def test_ready_group_result(tmp_path: Path, client: TestClient) -> None:
     """
-    既製の埋め込みの群分けの推論パッケージ (バージョン 10) で写真を推論した結果が, 群の
+    学習済みの埋め込みの群分けの推論パッケージ (バージョン 10) で写真を推論した結果が, 群の
     要約, 群の安定性, 群の代表の写真と群を作る列の記録を持ち, 読み直しても
     同じことを確かめる関数
 
@@ -597,7 +597,7 @@ def test_ready_group_result(tmp_path: Path, client: TestClient) -> None:
 
 def test_ready_group_photos(tmp_path: Path, client: TestClient) -> None:
     """
-    既製の埋め込みの群分けの結果の写真の縮小画像が, 推論した写真の
+    学習済みの埋め込みの群分けの結果の写真の縮小画像が, 推論した写真の
     ディレクトリの中の画像だけを返すことを確かめる関数
 
     Parameters

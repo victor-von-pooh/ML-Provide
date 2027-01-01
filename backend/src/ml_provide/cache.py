@@ -391,7 +391,7 @@ def describe(path: str) -> tuple[dict[str, Any], bool]:
     description: dict[str, Any]
         ML-Inference の describe_bundle に, 画面で読み方を決められるか
         (readable) を足したもの (学習済みの重みの警告は, モデルを手放した
-        後もキャッシュしたものを出す). クラスと当たりのクラスは, 番号に
+        後もキャッシュしたものを出す). クラスと陽性クラスは, 番号に
         変えて学習していてもデータに書いてある値
     loaded: bool
         組み立てたモデルを今キャッシュしているか
@@ -438,7 +438,7 @@ def described(path: str) -> tuple[dict[str, Any], bool]:
         if known[0] == bundle_stamp(path, weights):
             description = {**description, "pretrained_warnings": known[1]}
     description = with_cached_weights(description)
-    # (既製の重みのライセンスに分類の名前と申請制かを足す)
+    # (学習済みの重みのライセンスに分類の名前と申請制かを足す)
     description = {
         **description,
         "licenses": named_licenses(
@@ -451,7 +451,7 @@ def described(path: str) -> tuple[dict[str, Any], bool]:
 
 def with_cached_weights(description: dict[str, Any]) -> dict[str, Any]:
     """
-    既製のモデルの推論パッケージの, 出どころの重みのファイルがあるかを見直す関数
+    学習済みのモデルの推論パッケージの, 出どころの重みのファイルがあるかを見直す関数
 
     出どころの重みは推論パッケージの外 (PyTorch の保存場所) にあり, パッケージの目印に入らない
     ので, キャッシュした説明でも毎回確かめる
@@ -464,7 +464,7 @@ def with_cached_weights(description: dict[str, Any]) -> dict[str, Any]:
     Returns
     ----------
     description: dict[str, Any]
-        ready.weights_cached を今のファイルで直した説明 (既製のモデルの
+        ready.weights_cached を今のファイルで直した説明 (学習済みのモデルの
         推論パッケージでなければそのまま)
     """
     # 保存場所のファイルの有無だけ (中身のハッシュ値は読むときに確かめる)

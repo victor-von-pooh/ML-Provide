@@ -38,12 +38,12 @@ describe('ガードレール指標の出し方', () => {
     }
     expect(guardValue(guard)).toBe('0 (渡したデータの全体)')
     expect(guardLine(guard)).toBe('1 件 (1 日あたり) 以下')
-    expect(guardVerdict(guard)).toBe('判定しない (守る線は期間あたりのため)')
+    expect(guardVerdict(guard)).toBe('判定しない (しきい値は期間あたりのため)')
   })
 
   it('線が無いか数えなければそう書く', () => {
     expect(guardLine({ ...base, line: null })).toBe('-')
-    expect(guardVerdict({ ...base, line: null, kept: null })).toBe('判定不可 (守る線が無いため)')
+    expect(guardVerdict({ ...base, line: null, kept: null })).toBe('判定不可 (しきい値が無いため)')
     const uncounted = { ...base, counted: null, value: null, kept: null, note: '課題の場で数える' }
     expect(guardAmount(uncounted, uncounted.value)).toBe('-')
     expect(guardVerdict(uncounted)).toBe('対象外')

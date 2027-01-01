@@ -181,7 +181,7 @@ SHAKY_SUMMARY = " (最も新しい推論の結果は当てにならない)。"
 CONCLUSION_LABEL = "結論を見る"
 CONCLUSION_DETAIL = "最も新しい推論の結果の結論と根拠を見ます。"
 
-# 推論の欄の名前が「推論するデータ」でない推論パッケージの説明の鍵 (既製の
+# 推論の欄の名前が「推論するデータ」でない推論パッケージの説明の鍵 (学習済みの
 # モデルは kind が ready)
 OWN_FIELDS = ("group", "anomaly", "uplift", "price", "demand")
 
@@ -1092,8 +1092,8 @@ def chain_progress(
     段の既定の推論パッケージの組で段をつないだ結果があれば done で, 次の
     1 手は最も新しい結果の画面 (段に分けない問題と同じ)
 
-    合う雛形の無い段は, 学習のコードもユーザーが用意するので, 学習と推論
-    パッケージを待たない. 全ての段がそうなら skip. 合う雛形の無い段がある
+    合うテンプレートの無い段は, 学習のコードもユーザーが用意するので, 学習と推論
+    パッケージを待たない. 全ての段がそうなら skip. 合うテンプレートの無い段がある
     か, 段の間で表の列でないものを渡す問題は, 段をつなぐ画面を使えないので,
     段ごとの推論で決める
     (outside_progress)
@@ -1112,7 +1112,7 @@ def chain_progress(
     progress: dict[str, Any]
         state, summary, back, next
     """
-    # 合う雛形の無い段だけなら, この段階は要らない
+    # 合うテンプレートの無い段だけなら, この段階は要らない
     from ml_provide.chains import part_choices
 
     upgraded = ml_quest.upgrade_problem(problem)
@@ -1282,7 +1282,7 @@ def outside_progress(
     entries: list[dict[str, Any]]
 ) -> dict[str, Any]:
     """
-    合う雛形の無い段があるか, 段の間で表の列でないものを渡す問題の, 学習が
+    合うテンプレートの無い段があるか, 段の間で表の列でないものを渡す問題の, 学習が
     済んだ後の推論の進みを決める関数
 
     段をつなぐのはユーザーのコードなので, 段をつなぐ画面へは案内せず, 推論

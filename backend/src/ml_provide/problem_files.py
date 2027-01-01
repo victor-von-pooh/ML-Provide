@@ -41,8 +41,8 @@ NO_PART = (
 )
 
 # 問題の設定の欄を出さず, 問題の設定を読まない推論パッケージの種類 (雑音だけ,
-# 並べる, 群分け, 既製のモデル, 検索. 結論と意思決定に問題の設定を使わず,
-# 件数と列は推論パッケージが問題の設定か実験の成果物からコピーする. 既製の
+# 並べる, 群分け, 学習済みのモデル, 検索. 結論と意思決定に問題の設定を使わず,
+# 件数と列は推論パッケージが問題の設定か実験の成果物からコピーする. 学習済みの
 # モデルと検索の推論パッケージは学習しない作り方の問題から作ったもので,
 # その作り方は問題の設定で選べなくなり, 合う問題の設定が無い)
 NO_PROBLEM_KINDS = frozenset({"noise", "rank", "group", "ready", "search"})
@@ -457,7 +457,7 @@ def other_metrics(problem: dict[str, Any]) -> list[dict[str, Any]]:
     ----------
     others: list[dict[str, Any]]
         part (段をつないだ問題の段の呼び方. 他は None), name (書いた名前.
-        雛形が記録しない表の指標は ML-Quest の METRIC_NAMES の名前),
+        テンプレートが記録しない表の指標は ML-Quest の METRIC_NAMES の名前),
         listed (表の指標なら真), better (lower か higher), stand_in (代わり
         の指標の, 問題の設定の選択肢と同じ言葉) の並び. その他か記録しない
         指標を選んだ段が無いか, 読めなければ空
@@ -479,7 +479,7 @@ def other_metrics(problem: dict[str, Any]) -> list[dict[str, Any]]:
             name, better = other.get("name"), other.get("better")
             if not isinstance(name, str) or not name.strip():
                 continue
-            # 雛形が記録しない表の指標 (miou など) は, 表の値でなく名前で
+            # テンプレートが記録しない表の指標 (miou など) は, 表の値でなく名前で
             # (その他は書いた名前のまま. 表の値は書けない名前ではないが,
             # 同じ値なら同じ指標として読む)
             listed = name != "other" and name in ml_quest.METRIC_NAMES and any(

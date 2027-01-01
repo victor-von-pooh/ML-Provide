@@ -44,7 +44,7 @@ describe('buildSheet', () => {
     expect(buildSheet({ ...base, aim: null })).toBe(buildSheet(base))
   })
 
-  it('既製の重みのライセンスとクレジットを書き, 無ければ区域を出さない', () => {
+  it('学習済みの重みのライセンスとクレジットを書き, 無ければ区域を出さない', () => {
     expect(buildSheet(base)).not.toContain('重みのライセンス')
     const html = buildSheet({
       ...base,

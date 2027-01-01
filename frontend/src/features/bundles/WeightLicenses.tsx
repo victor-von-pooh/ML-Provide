@@ -3,7 +3,7 @@ import { Card } from '../../components/common'
 import { licenseViews } from '../../lib/ready'
 
 /**
- * 既製の重みのライセンス (重みごとの分類, 分からない理由と確認する手順, 表示の義務, クレジット).
+ * 学習済みの重みのライセンス (重みごとの分類, 分からない理由と確認する手順, 表示の義務, クレジット).
  * 1 つの公開のモデルから 2 つの部分を使うときのように, 文が同じものは 1 回だけ出す.
  * 推論パッケージの画面と結果の画面で使う. 注意するものがあれば「ライセンスの警告」として黄色で出す
  */
@@ -17,7 +17,7 @@ export function WeightLicenses({ licenses }: { licenses: WeightLicense[] | undef
         <p className={`text-sm font-semibold ${warn ? 'text-warning-text' : ''}`}>
           {warn ? 'ライセンスの警告' : '重みのライセンス'}
         </p>
-        <ul aria-label="既製の重みのライセンス" className="mt-1 flex flex-col gap-2">
+        <ul aria-label="学習済みの重みのライセンス" className="mt-1 flex flex-col gap-2">
           {views.map((view, i) => (
             <li key={`${i}:${view.title}`} className="text-sm">
               <p>{view.title}</p>

@@ -701,7 +701,7 @@ def test_length_of_period_in_words(days: int, count: int, text: str) -> None:
     ----------
     None
     """
-    head = "守る線 (平均絶対誤差) を"
+    head = "しきい値 (平均絶対誤差) を"
     given = periods.FEW_COUNTED_GROUPS.format(place=head, count=count,
                                               needed=30)
     told = periods.in_period_words(

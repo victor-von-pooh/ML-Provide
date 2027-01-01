@@ -15,9 +15,9 @@ export const CLUSTER_UNSUPPORTED =
 export const CLUSTER_NO_PROBLEM =
   '問題の欄はない。グループの数とグループを作る列は、推論パッケージを作るときに学習の実験からコピーした。'
 
-/** 既製の埋め込みの群分けの推論パッケージの画面に問題の欄が無い理由 */
+/** 学習済みの埋め込みの群分けの推論パッケージの画面に問題の欄が無い理由 */
 export const READY_CLUSTER_NO_PROBLEM =
-  '問題の欄はない。グループの数とグループの中心は、推論パッケージを作るときに雛形の成果物からコピーした。'
+  '問題の欄はない。グループの数とグループの中心は、推論パッケージを作るときにテンプレートの成果物からコピーした。'
 
 /** 群の要約の最後の行の名前 (ML-EDA と ML-Inference と同じ) */
 export const ALL_ROWS = '全体'
@@ -163,7 +163,7 @@ export function representativeValue(value: unknown, numeric: boolean): unknown {
   return value
 }
 
-/** 推論した写真の縮小画像を読める結果か (既製の埋め込みの群分けの推論パッケージの結果だけ) */
+/** 推論した写真の縮小画像を読める結果か (学習済みの埋め込みの群分けの推論パッケージの結果だけ) */
 export function hasGroupPhotos(result: Result): boolean {
   return result.output_form === 'cluster' && result.grouping?.photos === true
 }

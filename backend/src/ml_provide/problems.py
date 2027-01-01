@@ -420,7 +420,7 @@ def problem_form(stages: dict[str, Any]) -> Optional[str]:
     ----------
     form: Optional[str]
         出力の形 (ML-Inference の FORM_NAMES の鍵. 領域は mask, 3D の形は
-        point_cloud. 合う雛形の無い問題は出力の形を自由に書くので None)
+        point_cloud. 合うテンプレートの無い問題は出力の形を自由に書くので None)
     """
     output = stages["part"]["output"]
     if output is None:
@@ -515,7 +515,7 @@ def output_issues(
         食い違いの文 (無ければ空)
     """
     issues = target_issues(bundle, stages["data"]["target"])
-    # 合う雛形の無い問題の出力の形は自分の言葉なので, 比べない
+    # 合うテンプレートの無い問題の出力の形は自分の言葉なので, 比べない
     found = problem_form(stages)
     if found is not None and found != form:
         names = ml_inference.FORM_NAMES
@@ -822,7 +822,7 @@ def linked_view(
             422, f"問題を推論に渡せません: {inner(error)}。"
         ) from error
     try:
-        # (当たりのクラスは, 問題と同じくデータに書いてある値で扱う)
+        # (陽性クラスは, 問題と同じくデータに書いてある値で扱う)
         bundle = worded(light_bundle(str(entry["path"])))
     except Exception as error:
         message = unit_hint(error) or f"推論パッケージを読めません: {inner(error)}。"
@@ -871,9 +871,9 @@ def linked_view(
             "出力の形ごとの決め方で出します。"
         )
     elif not handled:
-        # 後から「合う雛形は無い」に替えた問題は, 役割の名前で言うと通じない
+        # 後から「合うテンプレートは無い」に替えた問題は, 役割の名前で言うと通じない
         text = (
-            "合う雛形の無い問題なので、問題の設定からは結論の決め方を"
+            "合うテンプレートの無い問題なので、問題の設定からは結論の決め方を"
             "決められません。" if ml_quest.is_own(problem)
             else f"この問題の役割 ({role}) の推論の結論はまだ扱いません。"
         ) + "意思決定と結論の決め方は推論パッケージの既定値のままです。"

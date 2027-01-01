@@ -123,11 +123,11 @@ def make(
     shape: list[int]
         1 件の答えの形
     inputs: dict[str, tuple[str, list[int]]]
-        式の入力の名前から, 場所 (x が件のファイル, ほかは組の相手の材料) と 1 件の形
+        式の入力の名前から, 場所 (x が件のファイル, ほかは組の相手の入力データ) と 1 件の形
     steps: Optional[dict[str, list[dict[str, Any]]]] = None
         入力の場所から, 1 件ごとの前処理
     columns: Optional[list[dict[str, Any]]] = None
-        足す表の列の材料 (name, kind, columns)
+        足す表の列の入力データ (name, kind, columns)
 
     Returns
     ----------

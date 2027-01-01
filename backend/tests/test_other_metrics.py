@@ -94,7 +94,7 @@ def test_others_chained() -> None:
 
 def test_others_listed() -> None:
     """
-    雛形が記録しない表の指標 (mIoU など) を選ぶと, problem_info がその他と
+    テンプレートが記録しない表の指標 (mIoU など) を選ぶと, problem_info がその他と
     分けた目印と表の名前を持ち, 断りの文でその他の指標と呼ばないことを
     確かめる関数
 
@@ -102,7 +102,7 @@ def test_others_listed() -> None:
     ----------
     None
     """
-    # 表で雛形が記録しない組の先頭 (役割と正解の種類を直に書いた問題)
+    # 表でテンプレートが記録しない組の先頭 (役割と正解の種類を直に書いた問題)
     metric, role, kind = next(
         (item["value"], fit["role"], fit["kinds"][0])
         for item in ml_quest.METRICS for fit in item["fits"]

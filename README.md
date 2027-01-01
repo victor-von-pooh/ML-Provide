@@ -2,7 +2,7 @@
 
 学習したモデルで新しいデータを推論し, 予測から結論と「だから何をするか」を出すローカルの Web アプリ.
 
-「機械学習を全て GUI 上で行う」のうち「推論」の段階の画面で, 推論には [ML-Inference](https://github.com/victor-von-pooh/ML-Inference) を使う. 推論パッケージ (モデルの定義, 学習した重み, 前処理のまとまり) は画面で作れる. 材料は, [ML-Fathom](https://github.com/victor-von-pooh/ML-Fathom) で書き出したデータセット, [ML-CreateArchitecture](https://github.com/victor-von-pooh/ML-CreateArchitecture) で組んだモデルの定義, [ML-Found](https://github.com/victor-von-pooh/ML-Found) の実験.
+「機械学習を全て GUI 上で行う」のうち「推論」の段階の画面で, 推論には [ML-Inference](https://github.com/victor-von-pooh/ML-Inference) を使う. 推論パッケージ (モデルの定義, 学習した重み, 前処理のまとまり) は画面で作れる. 入力データは, [ML-Fathom](https://github.com/victor-von-pooh/ML-Fathom) で書き出したデータセット, [ML-CreateArchitecture](https://github.com/victor-von-pooh/ML-CreateArchitecture) で組んだモデルの定義, [ML-Found](https://github.com/victor-von-pooh/ML-Found) の実験.
 
 ![推論の結果: 50 件のうち 10 件を選ぶ結論と, その理由. 前提と決め直しは「調整する」に, 内訳と表は「詳しく見る」にたたむ](docs/images/result.png)
 
@@ -27,7 +27,7 @@
 - バックテスト: 解約の予測の過去のデータ 300 行
 - 量を決める意思決定: 日々の売上の先の 7 日
 - 列の重要度: 来店数の予測の新しいデータ
-- 方策: CartPole の方策パッケージ. 方策の雛形の学習が実験の中に書き出したものを, 「実験の一覧から登録」で登録した
+- 方策: CartPole の方策パッケージ. 方策のテンプレートの学習が実験の中に書き出したものを, 「実験の一覧から登録」で登録した
 
 保存先のパスは既定の `~/.ml-provide` で示している.
 
@@ -48,7 +48,7 @@
   - 寸法や条件から, 部品の立体や断面の形を求めるもの. 選んだ件の立体は, 画面で回して見られる. 立体は STL, 平面の形は DXF (図面) のファイルで受け取れる
   - 道の網などのグラフ (頂点の表と辺の表) から, 頂点, 辺, グラフごとの値を求めるもの. 始めの何枚かのグラフは, 求めた値を網の図で見られる
   - 音声の分類と回帰, 時間の区間, 雑音の除去. 雑音の除去では, 入力のフォルダに正解の表 `metadata.csv` を置くと, 正解と比べた SI-SDR を参考に出す
-  - 学習しない既製のモデルと, 似た写真の検索 (どちらも, ML-Inference で作ったものを場所で登録する)
+  - 学習しない学習済みのモデルと, 似た写真の検索 (どちらも, ML-Inference で作ったものを場所で登録する)
   - 拡散やフローの生成, 表の生成
   - ランキング (推薦), グループ分け, 異常の検知, 効果の見積もり, 価格の最適化, 需要の予測と発注
   - 強化学習の方策 (観測から, 安全上の制約を当てた行動を出す)
@@ -77,7 +77,7 @@ make serve   # 画面をビルドして http://127.0.0.1:8769 で起動 (Ctrl+C 
 
 組み立てたモデルは, 推論パッケージ 4 つ分までメモリに残して使い回す. メモリが足りなければ, 環境変数 `ML_PROVIDE_MODEL_CACHE` で数を減らす.
 
-Hugging Face の既製のモデル (Whisper や wav2vec2 など) を使う推論パッケージに要る transformers も, `make setup` で入る.
+Hugging Face の学習済みのモデル (Whisper や wav2vec2 など) を使う推論パッケージに要る transformers も, `make setup` で入る.
 
 画面は API を使って動くが, API は画面のためのもの. スクリプトから推論する場合は ML-Inference を直接使う.
 

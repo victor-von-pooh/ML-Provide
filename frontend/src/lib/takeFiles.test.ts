@@ -75,7 +75,7 @@ test('読むときにそろえることと、飛ばすことを、かける手�
   )
 })
 
-test('材料が 2 つ以上のデータは、どの列の画像の代わりかを言い、欄の題は変えない', () => {
+test('入力データが 2 つ以上のデータは、どの列の画像の代わりかを言い、欄の題は変えない', () => {
   const added = { ...SMALL, material: 'image' }
   const found = description(added, {
     materials: [
@@ -96,7 +96,7 @@ test('材料が 2 つ以上のデータは、どの列の画像の代わりか�
     filesHint(description(sound, { materials: voices as Description['materials'] })),
   ).toContain('周波数か長さを合わせられない件は、理由を付けて飛ばす。')
 
-  // 先頭の材料は, 列の名前を持たない
+  // 先頭の入力データは, 列の名前を持たない
   const main = description(SMALL, { materials: [{ name: 'x', kind: 'image' }] })
   expect(filesHint(main)).toContain('学習のときと同じデータの、元の画像の代わりに、小さい画像 (')
 })

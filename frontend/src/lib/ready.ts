@@ -4,9 +4,9 @@ import type { ReadyLicense, ReadyPreprocess, WeightLicense } from '../api/types'
 /** 種類の名前を並べて見せる数 (ImageNet の 1000 などを全ては出さない) */
 export const CLASS_PREVIEW = 10
 
-/** 既製のモデルの推論パッケージで使えない機能 (データセットと予測誤差の記録を持たないため) */
+/** 学習済みのモデルの推論パッケージで使えない機能 (データセットと予測誤差の記録を持たないため) */
 export const READY_UNSUPPORTED =
-  '既製のモデルの推論パッケージはデータセットと予測誤差の記録が無いので、意思決定、過去のデータでのバックテスト、予測誤差の確認、列の重要度、何期も先の予測は使えません。結論の決め方 (信頼度の下限など) は使えます'
+  '学習済みのモデルの推論パッケージはデータセットと予測誤差の記録が無いので、意思決定、過去のデータでのバックテスト、予測誤差の確認、列の重要度、何期も先の予測は使えません。結論の決め方 (信頼度の下限など) は使えます'
 
 /** 種類の名前の表の要約 (多ければ先頭だけと残りの数) */
 export function classesText(classes: string[], limit = CLASS_PREVIEW): string {
@@ -69,7 +69,7 @@ export function userWritten(entry: { basis?: string | null; license?: string | n
 /** 申請制で商用に使えない重みの文 (前の警告と同じ文. ML-ModelControl の説明の文と同じ) */
 export const GATED_NONCOMMERCIAL = '申請制の重みで、研究や評価だけに使い、商用の製品には使わない。'
 
-/** 既製の重み 1 つのライセンスの表示 (見出しの 1 文と, 続ける文) */
+/** 学習済みの重み 1 つのライセンスの表示 (見出しの 1 文と, 続ける文) */
 export interface LicenseView {
   title: string
   lines: string[]
@@ -78,7 +78,7 @@ export interface LicenseView {
 }
 
 /**
- * 既製の重み 1 つのライセンスを, 画面と「1 枚に書き出す」に出す文にする.
+ * 学習済みの重み 1 つのライセンスを, 画面と「1 枚に書き出す」に出す文にする.
  * 分からない理由と確認の手順は ML-ModelControl の文をそのまま出す
  */
 export function licenseView(entry: WeightLicense): LicenseView {
@@ -117,7 +117,7 @@ export function licenseView(entry: WeightLicense): LicenseView {
 }
 
 /**
- * 既製の重みのライセンスを, 出す文にする. 1 つの公開のモデルから 2 つの部分 (エンコーダーとデコーダー
+ * 学習済みの重みのライセンスを, 出す文にする. 1 つの公開のモデルから 2 つの部分 (エンコーダーとデコーダー
  * など) を使うと, 部分ごとに同じ文になるので, 同じものは 1 つにする
  */
 export function licenseViews(entries: WeightLicense[] | undefined): LicenseView[] {

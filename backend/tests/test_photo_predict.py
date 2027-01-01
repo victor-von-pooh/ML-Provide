@@ -124,7 +124,7 @@ def test_photo_predict(
     tmp_path: Path, client: TestClient  # noqa: F811
 ) -> None:
     """
-    写真 1 枚のファイルを source に渡すと, 学習した画像の分類と既製の
+    写真 1 枚のファイルを source に渡すと, 学習した画像の分類と学習済みの
     モデルの推論パッケージで推論でき, 結果が確率の上位の種類を持つことを
     確かめる関数
 

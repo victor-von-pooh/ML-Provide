@@ -23,7 +23,7 @@ from ml_provide.briefs import (
 from ml_provide.rivals import uncounted_names
 
 # 頭だけ学習したモデルの名前 (ML-Quest の学習のスクリプトが判定の表に書く名前)
-HEAD = "既製の特徴の上に頭だけ学習したモデル (backbone: openai/whisper-tiny)"
+HEAD = "学習済みの特徴の上に頭だけ学習したモデル (backbone: openai/whisper-tiny)"
 
 # 数え直せないことを言う箇条
 UNCOUNTED_POINT = (
@@ -35,7 +35,7 @@ UNCOUNTED_POINT = (
 def table(correct: int, constant: int, head: int) -> list[dict[str, Any]]:
     """
     常に「no」を返すモデルと頭だけ学習したモデルを相手にした, 12 行の
-    判定の表の行を返す関数 (ML-Quest の分類の雛形が書く形. 指標の無い行と,
+    判定の表の行を返す関数 (ML-Quest の分類のテンプレートが書く形. 指標の無い行と,
     accuracy の列ごとの行)
 
     Parameters
@@ -113,17 +113,17 @@ def test_uncounted_names_by_kind() -> None:
         {"rows": 12, "correct": 9, "trivial_correct": 8, "trivial_answer": None,
          "trivial_name": name, "trivial_kind": kind}
         for name, kind in (
-            ("ある既製のモデル", "before"), ("別の名前の相手", "head"),
+            ("ある学習済みのモデル", "before"), ("別の名前の相手", "head"),
             ("常に「no」を返すモデル", "constant"), ("決まりの相手", "current"),
             # 種類が constant なら, 名前が決まりの形でなくても数え直せる
             ("学習用の最頻値の相手", "constant"),
         )
     ]
     assert uncounted_names(rows, "label", True) == [
-        "ある既製のモデル", "別の名前の相手"
+        "ある学習済みのモデル", "別の名前の相手"
     ]
     assert uncounted_names(rows, "label", False) == [
-        "ある既製のモデル", "別の名前の相手", "決まりの相手"
+        "ある学習済みのモデル", "別の名前の相手", "決まりの相手"
     ]
 
 
@@ -557,8 +557,8 @@ def test_column_mean_rival_is_counted() -> None:
     kinds = [{**row, "trivial_kind": "constant"} for row in rows]
     assert uncounted_names(kinds, "y1", False) == []
     # 名前で確かに分かる, 微調整の前のモデルは挙げる
-    before = {**rows[0], "trivial_name": "微調整の前の既製のモデル (base)",
+    before = {**rows[0], "trivial_name": "微調整の前の学習済みのモデル (base)",
               "trivial_answer": None}
     assert uncounted_names([*rows, before], "y1", True) == [
-        "微調整の前の既製のモデル (base)"
+        "微調整の前の学習済みのモデル (base)"
     ]

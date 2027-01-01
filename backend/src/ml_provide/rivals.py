@@ -89,16 +89,16 @@ QUANTILE_NAME = re.compile(
 
 # 判定の表と損の差の表の相手の行の種類 (trivial_kind. ML-Quest の学習の
 # スクリプトが書く) のうち, 推論パッケージに無いモデルで, 推論の段階で数え
-# 直せない種類 (微調整の前のモデルと, 既製の特徴の上に頭だけ学習したモデル)
+# 直せない種類 (微調整の前のモデルと, 学習済みの特徴の上に頭だけ学習したモデル)
 # と, 今のやり方の種類
 UNCOUNTED_KINDS = frozenset({"before", "head"})
 CURRENT_KIND = "current"
 
 # 種類の無い前の行で, 推論の段階で数え直せない相手と確かに分かる名前の
-# 始まり (ML-Quest の学習のスクリプトが書く, 微調整の前のモデルと, 既製の
+# 始まり (ML-Quest の学習のスクリプトが書く, 微調整の前のモデルと, 学習済みの
 # 特徴の上に頭だけ学習したモデルの名前)
 UNCOUNTED_HEADS = (
-    "微調整の前の既製のモデル (", "既製の特徴の上に頭だけ学習したモデル (",
+    "微調整の前の学習済みのモデル (", "学習済みの特徴の上に頭だけ学習したモデル (",
 )
 
 # 今のやり方の名前 (学習のスクリプトと同じ「今のやり方 (<名前>)」) と,
@@ -120,7 +120,7 @@ ABSENT_MISSING = "問題の設定の元のデータが見つからない"
 ABSENT_ROWS = "正解と比べる行に今のやり方の値が無い"
 ABSENT_TRUTH = "学習のときの目的変数の値が元のデータの値と違う"
 ABSENT_TIME = "前の期の値を数える時刻の列が分からない"
-ABSENT_CLASSES = "当たりのクラスと、そのクラスに回したかの列が決まっていない"
+ABSENT_CLASSES = "陽性クラスと、そのクラスに回したかの列が決まっていない"
 ABSENT_BROKEN = "学習の評価の表を読めない"
 ABSENT_LOSS = "見逃しと空振りの損を今のやり方では数えていない"
 
@@ -150,7 +150,7 @@ ABSENT_STEPS = {
     ),
     ABSENT_TIME: "問題の設定で時刻の列を答えてから、推論し直してください。",
     ABSENT_CLASSES: (
-        "問題の設定で、当たりのクラスと、そのクラスに回したかの列を答えてから、"
+        "問題の設定で、陽性クラスと、そのクラスに回したかの列を答えてから、"
         "推論し直してください。"
     ),
     ABSENT_BROKEN: LEARN_AGAIN,
@@ -163,7 +163,7 @@ CURRENT_KEYS = ("action.current", f"{ml_quest.PART}.current")
 # 問題の設定で答えた比べる相手の名前の問いの場所
 NAMED_KEY = f"{ml_quest.PART}.baseline"
 
-# 分類の今のやり方の当たりのクラスの問いの場所
+# 分類の今のやり方の陽性クラスの問いの場所
 POSITIVE_KEY = f"{ml_quest.PART}.positive"
 
 # 今のやり方を書く問い (比べるために答える問いの題を文に出す)
@@ -466,7 +466,7 @@ def table_answers(
             name = f"常に「{answer}」を返すモデル"
         exact[name.strip()] = answer
 
-    # 選んだ指標の, その列の行 (指標のキーは雛形が評価の表に書くキー)
+    # 選んだ指標の, その列の行 (指標のキーはテンプレートが評価の表に書くキー)
     names = [
         str(row.get("trivial_name") or "").strip() for row in rows
         if row.get("column") == column and row.get("metric") in (
@@ -828,8 +828,8 @@ def class_rule(
     分類の今のやり方を, 行動したかの列から選んだクラスを作る決まりにする
     関数
 
-    ML-Quest の学習のスクリプトと同じく, 当たりのクラスに回したかの列で
-    書いた今のやり方を, 当たりのクラスのある 2 クラスの分類でだけ使う
+    ML-Quest の学習のスクリプトと同じく, 陽性クラスに回したかの列で
+    書いた今のやり方を, 陽性クラスのある 2 クラスの分類でだけ使う
 
     Parameters
     ----------
@@ -843,7 +843,7 @@ def class_rule(
     Returns
     ----------
     rule: Optional[dict[str, Any]]
-        type (column), column, positive (当たりのクラス), other (もう 1
+        type (column), column, positive (陽性クラス), other (もう 1
         つのクラス). 使えなければ None
     """
     hit = positive_class(bundle, problem_value(problem, POSITIVE_KEY))
@@ -1423,7 +1423,7 @@ def class_current(
     Returns
     ----------
     values: Optional[pd.Series]
-        行動した行は当たりのクラス, しなかった行はもう 1 つのクラス (比べる
+        行動した行は陽性クラス, しなかった行はもう 1 つのクラス (比べる
         文字. 読めない行は欠損). 列が無ければ None
     """
     column = rule.get("column")
