@@ -806,8 +806,9 @@ def item_truth(
     Returns
     ----------
     found: tuple[Optional[np.ndarray], Optional[str]]
-        (チャンネル, 空間...) の元の単位の正解と, 出せなければその理由.
-        推論したときと同じかを確かめられなければその断り
+        (チャンネル, 空間...) の元の単位の正解と, 出せなければその理由
+        (書いた式で求めた値の結果は, 学習で正解とそのまま比べた記録が無ければ
+        FORMULA_ITEM). 推論したときと同じかを確かめられなければその断り
     """
     formula = meta.get("formula")
     if formula and not formula.get("truth"):
@@ -1170,9 +1171,10 @@ def output_view(
     Returns
     ----------
     view: dict[str, Any]
-        panels (target, prediction, diff), 並べない配列がある理由か, 並べた
-        正解と差の断り note, 誤差 errors (channel_errors), 差が最も大きい所
-        gap (largest_gap). errors と gap は diff が無ければ空
+        panels (target, prediction, diff. 正解を読めなければ prediction だけ
+        で, 元の単位の値でない予測では diff が無い), 並べない配列がある理由か,
+        並べた正解と差の断り note, 誤差 errors (channel_errors), 差が最も
+        大きい所 gap (largest_gap). errors と gap は diff が無ければ空
 
     Raises
     ----------

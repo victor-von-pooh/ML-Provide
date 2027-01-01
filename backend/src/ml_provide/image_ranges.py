@@ -306,7 +306,7 @@ def shown_ranges(
     Parameters
     ----------
     places: Sequence[Path]
-        モデルごとの, 推論パッケージの場所
+        モデルごとの, 推論パッケージの場所 (コピーなら, コピー元)
     channels: int
         作る画像のチャンネルの数
     images: Sequence[Sequence[np.ndarray]]

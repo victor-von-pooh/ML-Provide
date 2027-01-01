@@ -152,7 +152,8 @@ def wave_preview(path: Path, tracks: Optional[int] = None) -> dict[str, Any]:
         form (audio), view (audio), shape ((チャンネル数, サンプル数)),
         dtype (1 サンプルの整数の型), values (空), size, norm (None), rate
         (サンプリング周波数), seconds (秒), parts (1 つずつ聞くチャンネルの
-        呼び方), apart (チャンネルが, 左右の音でなく別々の音か)
+        呼び方. 1 チャンネルなら空), apart (チャンネルが, 左右の音でなく
+        別々の音か)
 
     Raises
     ----------
@@ -421,7 +422,8 @@ def input_audio(
     Returns
     ----------
     found: tuple[Optional[Path], Optional[str]]
-        入力のファイルと, 見つからなければその理由 (画面に出す文)
+        入力のファイルと, 見つからなければその理由 (画面に出す文). 計算に
+        使ったのが音声でなければ, どちらも None
     """
     used = partner or {"kind": "audio", "column": "path"}
     column = used["column"]

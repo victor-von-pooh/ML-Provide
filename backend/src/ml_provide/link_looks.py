@@ -68,8 +68,8 @@ class Used(NamedTuple):
 @dataclass
 class Look:
     # 渡す値 (前の段のクラスの順) と, 値ごとの読まれ方 (次の段が学習した種類と
-    # みなせるか, 一覧にあるか, 条件で比べる値と同じだった数, 前処理の後の値,
-    # 覚えた値の広がり)
+    # みなせるか, 一覧にあるか, 条件で比べる値と同じだった数, 前処理の後の値と,
+    # 覚えた値の広がりが渡す 2 つの値だけの列のものか)
     values: pd.Series
     seen: np.ndarray
     listed: np.ndarray

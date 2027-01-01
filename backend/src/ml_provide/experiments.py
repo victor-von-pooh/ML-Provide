@@ -103,8 +103,9 @@ def known_projects(
     problems_dir: Path
         ML-Pathfinder の問題の設定の保存場所 (problems)
     problem_id: Optional[str] = None
-        問題の設定の識別子 (渡せば, その問題の設定だけを読み, 並びはその問題
-        の段の順になる)
+        問題の設定の識別子 (渡せば, その問題の設定だけを読み, 同じプロジェクト
+        を記録した別の問題は problem_ids と problems に入らない. 並びはその
+        問題の段の順)
 
     Returns
     ----------
@@ -562,7 +563,8 @@ def list_experiments(
     listing: dict[str, Any]
         problems (探した問題の設定の保存場所), projects (見たプロジェクトの
         数), experiments (新しい順の行. bundle_id と判定 verdict. 書いた式で
-        学習した実験は使う値ごとに 1 行), truncated (上限で打ち切ったか)
+        学習した実験は使う値ごとに 1 行で, 値の名前 value と, 推論パッケージ
+        を作れなかった理由 reason も), truncated (上限で打ち切ったか)
     """
     # 登録済みの推論パッケージは, 場所とコピー元の場所の両方で見分ける
     registered: dict[str, str] = {}

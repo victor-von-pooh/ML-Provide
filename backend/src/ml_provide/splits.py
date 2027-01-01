@@ -292,8 +292,8 @@ def split_state(dataset: Path, copied: Path) -> str:
     ----------
     state: str
         SPLIT_SAME, SPLIT_CHANGED, SPLIT_UNKNOWN のどれか. 書き出し直して
-        いても, 学習用と検証用の行が同じなら SPLIT_SAME. どちらかに記録が
-        無いか, 読めなければ SPLIT_UNKNOWN
+        いても, 記録で行を見分けられて学習用と検証用の行が同じなら
+        SPLIT_SAME. どちらかに記録が無いか, 読めなければ SPLIT_UNKNOWN
     """
     files = [place / LEARNED_FILE for place in (dataset, copied)]
     if not all(file.is_file() for file in files):

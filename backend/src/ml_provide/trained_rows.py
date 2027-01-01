@@ -229,7 +229,8 @@ def mark_trained_rows(
     ----------
     doubt: Optional[str]
         学習に使った行が混ざっていないと言い切れない理由 (DOUBT_SOURCE,
-        DOUBT_ROWS, DOUBT_NO_SPLIT のどれか). 言い切れれば None
+        DOUBT_ROWS, DOUBT_NO_SPLIT のどれか). 言い切れるか, 今のやり方の列を
+        見分けに使っていなければ None
     """
     entry = store.find(bundle_id)
     problem = linked_problem(entry) if entry is not None else None

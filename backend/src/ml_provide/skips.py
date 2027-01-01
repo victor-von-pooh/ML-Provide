@@ -58,7 +58,8 @@ def skipped_graphs(
     frame: pd.DataFrame
         予測の表
     formula: dict[str, Any]
-        書いた式の記録 (グラフの表を渡す式は tables を持つ)
+        書いた式の記録 (グラフの表を渡す式は tables を持ち, 答えの表の item が
+        グラフの名前の列)
 
     Returns
     ----------

@@ -196,7 +196,8 @@ def part_choices(
     Returns
     ----------
     choices: tuple[list[dict[str, Any]], Optional[str]]
-        候補 (id, name, from_part) と, 既定の推論パッケージの id
+        候補 (id, name, from_part. 段の学習のプロジェクトから作ったものが先)
+        と, 既定の推論パッケージの id (その中で最後に登録したもの)
     """
     # 読めない登録 (理由付き) は候補にしない
     usable = [e for e in entries if not e.get("error")]
@@ -237,8 +238,8 @@ def result_scope(
     ----------
     scope: tuple[set[str], dict[str, str]]
         問題の推論パッケージの識別子 (推論パッケージの一覧の絞り込みと同じ
-        規則) と, 推論パッケージの識別子から段の名前への対応 (段が 1 つの
-        問題と, 読めない問題では空)
+        規則) と, 推論パッケージの識別子から段の名前への対応 (2 つの段に
+        当たるときは後の段. 段が 1 つの問題と, 読めない問題では空)
     """
     # 方策パッケージの結果は別の一覧なので数えない
     linked, origin, _ = problem_bundles(request, problem_id)
@@ -1429,7 +1430,8 @@ def answers_of(
     ----------
     answers: list[dict[str, Any]]
         行ごとの row, time (何期先を当てる段の target_time), answer
-        (意思決定があれば行動, 無ければ判断か予測), prediction, status,
+        (意思決定があれば行動, 無ければ判断か予測), prediction (意思決定が
+        あるときだけ), status,
         reason, chance (行動が必要な確率), actual と outcome (答え合わせの
         実際の値と突き合わせ). 多ければ新しい行から MAX_ANSWERS 行
     """

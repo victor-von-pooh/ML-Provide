@@ -33,8 +33,9 @@ REASON_HEADINGS = {
 }
 
 # 判定のキー (要約の verdict. reliable, unreliable, unknown) で引く前の形の表.
-# ML-Studio のスマホ用の API の v1 が, キーと意味を変えずに返し続けるために残す.
-# 画面とスマホの新しいアプリは上の level で引く表を使う
+# ML-Studio のスマホ用の API の v1 が, キーと意味を変えずに返し続けるために残す
+# (unknown は黄と灰のどちらも指すので, 前の語のまま). 画面とスマホの新しい
+# アプリは上の level で引く表を使う
 VERDICT_KEY_HEADS = {
     "reliable": "当てになる",
     "unreliable": "当てにならない",

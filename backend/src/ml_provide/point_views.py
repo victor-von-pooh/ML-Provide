@@ -364,9 +364,10 @@ def side_values(
     Returns
     ----------
     colors: dict[str, Any]
-        values (点ごとの数. 差は求めた値 − 正解), low と high (色の範囲.
-        求めた値と正解は見比べられるように同じ範囲にする), labels (種類の
-        番号とみなせるときの, 番号ごとの点の数)
+        values (点ごとの数. 差は求めた値 − 正解で, 2 つ以上の値をまとめたもの
+        と複素数では差の大きさ), low と high (色の範囲. 求めた値と正解は
+        見比べられるように同じ範囲, 正負のある差は 0 が真ん中, 差の大きさは
+        0 から), labels (種類の番号とみなせるときの, 番号ごとの点の数)
     """
     many = part is None and raw.shape[1] > 1
     if side == DIFF and target is not None:

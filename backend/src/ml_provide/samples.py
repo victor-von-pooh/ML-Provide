@@ -376,8 +376,9 @@ def write_sample(
     Returns
     ----------
     paths: tuple[Path, Path, Optional[Path]]
-        推論パッケージのディレクトリ, 推論を試す新しいデータ, たどり直しを
-        試す目的の列のある過去のデータ
+        推論パッケージのディレクトリ, 推論を試す新しいデータ (列の見本は
+        ファイル, items の見本はディレクトリ), たどり直しを試す目的の列の
+        ある過去のデータ
     """
     maker, settings = SAMPLES[name]
     place = root / f"sample{number}"

@@ -163,7 +163,8 @@ function countsOf(decided: DecisionResult | null | undefined): [number, number] 
  * 意思決定があれば「n 件のうち m 件を選ぶ。」(量を決める型は「量を足す。」, 振り分ける型は
  * 「回す。」). 数える単位は問題の言葉の数え方で, 無ければ件 (バックエンドの briefs.rows_unit と
  * 同じ). 問題の言葉があれば「n 人のうち m 人に連絡する。」にし, 行動の言い方が助詞から始まら
- * なければ「に」を補う. 意思決定が無ければ要約の常体の 1 文で, どちらも無ければ null
+ * なければ「に」を補う. 意思決定が無ければ要約の常体の 1 文 (無い前の API では決めたことの文の
+ * 本文) で, どちらも無ければ null
  *
  * @param decided - 意思決定の結果
  * @param brief - この結果の要約
@@ -207,7 +208,7 @@ export function conclusionSentence(
  *
  * @param decided - 意思決定の結果 (試しているときは試した決め方)
  * @param terms - 問題の設定の言葉
- * @param tried - 前提を変えて試した結論か
+ * @param tried - 前提を変えて試した結論か (振り分ける意思決定は試すと見込みの損を書かない)
  * @returns 案内の文 (答えが全てあるか, 言葉を使わない結論なら null)
  */
 export function termsHint(

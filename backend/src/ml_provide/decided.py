@@ -84,7 +84,8 @@ def decision_rule(
     ----------
     rule: Optional[dict[str, Any]]
         type, positive (データに書いてある名前), 型ごとの損得, 書いてあれば
-        上限と損得の単位 (unit). 損得で決められない問題は None
+        上限と損得の単位 (unit). 対象を選ぶ型と振り分ける型でないか, 効果を
+        確率の差で書いたか, 損得に直すところが残っていれば None
     """
     found = (
         bundle.info.get("decision") if problem is None

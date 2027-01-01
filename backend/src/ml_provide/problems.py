@@ -141,12 +141,13 @@ def is_usable(
     path: Path
         problem.yaml
     kind: Optional[str] = None
-        渡す推論パッケージのデータの種類
+        渡す推論パッケージのデータの種類 (DECISION_KINDS は型の合う判断の
+        ある問題の設定を探し, 他は列の予測)
     entry: Optional[dict[str, Any]] = None
         つなぐ推論パッケージの登録 (段に分けた問題は, パッケージを作った段で
-        確かめる)
+        確かめる. 無ければ段に分けた問題は渡せない)
     form: Optional[str] = None
-        渡す推論パッケージの, 列でない出力の形 (bundle_form)
+        渡す推論パッケージの, 列でない出力の形 (bundle_form. 列の出力は None)
 
     Returns
     ----------
@@ -259,8 +260,8 @@ def find_hint(
     Returns
     ----------
     found: tuple[Optional[str], Optional[str]]
-        最初に見つけた, 推論に渡せる問題の設定のファイルの場所と, コピーか
-        元かを伝える文
+        最初に見つけた, 推論に渡せる問題の設定のファイルの場所 (元の場所を
+        持つコピーなら元) と, コピーか元かを伝える文
     """
     # 保存場所の中とホームより上は探さない. 推論に渡せるものだけ
     found: tuple[Optional[str], Optional[str]] = (None, None)
@@ -794,7 +795,8 @@ def linked_view(
     Raises
     ----------
     HTTPException
-        後ろの段階に渡せない問題の設定と, 読めない推論パッケージは 422
+        後ろの段階に渡せない問題の設定, 推論パッケージを作った段が分から
+        ない段に分けた問題と, 読めない推論パッケージは 422
     """
     # 渡せる問題の設定かの確認 (機械学習を使わない, 直すところがある場合
     # は断り). 段に分けた問題は推論パッケージを作った段

@@ -983,10 +983,10 @@ def content_of(
     Returns
     ----------
     content: dict[str, Any]
-        ml_quest.measured の値. subject に, 測り方の設定 (reading), 正解を
-        2 つに分けた後の値として読んだか (split_target), 期間を切りそろえる
-        ための記録 (recut), 数えなかった領域の値ごとの画像の数
-        (unknown_values) を足す
+        ml_quest.measured の値. subject に, 測り方の設定 (reading) と, 正解を
+        2 つに分けた後の値として読んだか (split_target) を足す. 期間を
+        切りそろえるための記録 (recut) と, 数えなかった領域の値ごとの画像の数
+        (unknown_values) は, あれば一番上に入れる
     """
     # 学習に無い種類の正解は ML-Inference が名前ごとに数え, ML-Quest は合計
     # で受け取る
@@ -1673,8 +1673,8 @@ def require_same_setting(
     Raises
     ----------
     ValueError
-        正解の列, 陽性のクラス, 件を見分ける列, 数え方のバージョン, 期間の
-        区切り, 数える画素のどれかが違う場合
+        正解の列, 陽性のクラス, 件を見分ける列, 数え方のバージョン, 予測する
+        もの, 期間の区切り, 数える画素のどれかが違う場合
     """
     readings = [item["subject"].get("reading") or {}
                 for item in (first, second)]
@@ -1861,7 +1861,7 @@ def left_out_effect(
         - count: 外した行の数
         - metrics: 主な項目としきい値の順の, name, better, whole (全ての行
           での前のモデルの値), rest (残った行での値), eased (残った行で良く
-          なった分)
+          なった分). 偏りを確かめられなければ None
         - gap: 今のやり方との差の偏り (eased_gap の値)
     """
     other, current = others
@@ -2075,7 +2075,8 @@ def judge(
     ----------
     answer: dict[str, Any]
         kind (問い方) と reasons, missing, limits. 「使ってよいか」は level
-        と label, 「どれにするか」は answer と gap (主な項目の差と信頼区間)
+        と label, 「どれにするか」は answer (first が result, second が
+        other) と gap (主な項目の差と信頼区間. result - other)
 
     Raises
     ----------

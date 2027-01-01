@@ -226,8 +226,9 @@ def table_unit(run: Path, column: str) -> Optional[str]:
     ----------
     unit: Optional[str]
         ml_quest の ORIGINAL_UNIT (元の単位), REBUILT_UNIT (作り直した後の
-        単位), EXPORTED_UNIT (前処理の後の単位) のどれか. 知らない単位なら
-        None
+        単位), EXPORTED_UNIT (前処理の後の単位) のどれか. 単位の書いていない
+        前の実験の表と, 列ごとのずれの表が無い実験も EXPORTED_UNIT. 表を
+        読めないか, 知らない単位なら None
     """
     folder = run / EVALUATIONS_DIR
     names = [TARGET_ERRORS.format(split=split)
@@ -1043,7 +1044,8 @@ def current_question(problem: dict[str, Any]) -> Optional[str]:
     Returns
     ----------
     title: Optional[str]
-        問いの題 (ML-Quest の問い). 返さない場合は None
+        問いの題 (ML-Quest の問い). 今のやり方をデータで答えているか, 問いが
+        この問題に出なければ None
     """
     question = BY_ID.get(CURRENT_QUESTION)
     if has_current(problem) or question is None:

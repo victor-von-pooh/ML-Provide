@@ -410,11 +410,13 @@ def create_api(
         ML_PROVIDE_UNITS
     keep_verdicts: bool = True
         段をつないだ結果の判定のコピーを, 裏で今の判定に保ち始めるか
+        (仕様の書き出しでは保存場所を読まないので偽)
 
     Returns
     ----------
     app: FastAPI
         頭なしのパスを持つアプリ. 裏の処理のスレッドは state.chain_verdicts
+        (始めなければ None)
 
     Raises
     ----------

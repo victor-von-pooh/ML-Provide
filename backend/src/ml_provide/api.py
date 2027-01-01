@@ -697,7 +697,9 @@ def get_names() -> dict[str, dict[str, Any]]:
         次のキーから, キーと名前の辞書への辞書
 
         - tasks, metrics, kinds, entries, roles, forms, origins, guards,
-          splits, bundle_kinds, scores: タスクとデータと推論パッケージの種類
+          splits, scores: タスクとデータと推論パッケージの種類
+        - bundle_kinds: 推論パッケージの種類のうち, データの種類にもタスクに
+          も無いもの
         - verdicts, verdict_heads, reason_headings, level_badges: 判定と
           理由の文の言葉
         - decision_fields, decision_options, decision_types: 意思決定の欄
@@ -707,7 +709,8 @@ def get_names() -> dict[str, dict[str, Any]]:
 
         metric_better は指標から higher か lower へ, metric_notes は指標から
         意味の文への辞書. decision_type_fields, evaluation_columns,
-        column_prefixes だけは, 型か種類から, 欄か列と名前の辞書への辞書
+        column_prefixes だけは, 型か種類から, 欄か列と名前の辞書への辞書.
+        column_prefixes の名前の {name} には, 始まりの後ろの名前を入れる
     """
     names = {
         "tasks": dict(ml_quest.TASK_NAMES),
@@ -2224,8 +2227,9 @@ def input_columns_of(
     Returns
     ----------
     columns: list[str]
-        入力の列 (予測の表の列の順). 学習に使う列, 元の列, 推論に使わな
-        かった列, ID の列のうち, アプリが同じ名前の列を足していないもの
+        入力の列 (予測の表の列の順). 「(入力)」付きの列と, 学習に使う列,
+        元の列, 推論に使わなかった列, ID の列のうち, アプリが同じ名前の列を
+        足していないもの
     """
     names = [str(name) for name in frame.columns]
     known: set[str] = set()

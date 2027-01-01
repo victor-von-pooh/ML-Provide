@@ -29,8 +29,9 @@ from ml_inference.target_unit import unrestorable_steps
 # 整数の値を小数で書いた文字 (文字で読んだ表の 1.0 など)
 WHOLE_TEXT = re.compile(r"-?[0-9]+\.0+")
 
-# result.yaml に残す, クラスの番号から元の値への対応と, 正解の列を番号として
-# 読んだときの同じ対応と, 正解の列を読めなかった理由
+# result.yaml に残す, クラスの番号から元の値への対応 (元の値で答えた結果だけが
+# 持ち, 前に保存した結果と番号の表で推論した結果は番号のまま) と, 正解の列を
+# 番号として読んだときの同じ対応と, 正解の列を読めなかった理由
 CLASS_WORDS = "class_words"
 TRUTH_CODES = "truth_codes"
 TRUTH_UNREAD = "truth_unread"
@@ -823,7 +824,8 @@ def mixed_words(metas: list[dict[str, Any]]) -> bool:
     Returns
     ----------
     mixed: bool
-        別のクラスを指す「1」が混ざっていれば真
+        クラスが 0 からの番号の結果に, 並びの違う元の値で答えた結果か, 同じ
+        名前を含むのに 0 からの番号ではない結果が混ざっていれば真
     """
     written: list[list[str]] = []
     plain: list[set[str]] = []

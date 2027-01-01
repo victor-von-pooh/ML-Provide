@@ -1367,9 +1367,9 @@ def search_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
     検索の結果の要約を返す関数
 
     判定はテンプレートの評価 (`summary.evaluation`) で, 上位 K 件に同じ種類
-    の写真が入った割合 (Recall@K) が比べる相手を上回れば当てになる. 評価が
-    無ければ灰. この判定を結論にするのは元の実験の判定が無いときだけ
-    (aligned_brief)
+    の写真が入った割合 (Recall@K) が比べる相手を上回れば当てになり, 上回ら
+    なければ (同じ値も) 当てにならない. 評価が無ければ灰. この判定を結論に
+    するのは元の実験の判定が無いときだけ (aligned_brief)
 
     Parameters
     ----------
@@ -2468,7 +2468,8 @@ def measured_where(meta: dict[str, Any], rows: str) -> str:
     ----------
     where: str
         「渡した表の、学習に使っていない 150 件で測った」. 学習に使った件を
-        見分けられなければ「渡した表の 150 件で測った」
+        見分けられなければ「渡した表の 150 件で測った」. 学習のときのままと
+        確かめたテスト用の分割は「学習に使っていないテスト用の 150 件で測った」
     """
     if fresh_split(meta):
         return f"学習に使っていないテスト用の {rows} 件で測った"
@@ -3632,9 +3633,10 @@ def plain_total(
     ----------
     total: Optional[str]
         「推論した全体では、15 件の先の値を予測した (平均 12.5)。」(数える
-        単位は rows_unit). 答えが出なかった行があれば, 頭を付けずに
-        「15 件の答えが出た (平均 12.5)。」にする. 正解の列が複数なら平均は
-        書かない. 意思決定のある結果と, 分類と量でない結果は None
+        単位は rows_unit). 答えが出なかった行があれば, 量は頭を付けずに
+        「15 件の答えが出た (平均 12.5)。」, 分類は「答えが出た 15 件のうち
+        3 件を「要る」と判断した。」にする. 正解の列が複数なら平均は書かない.
+        意思決定のある結果と, 分類と量でない結果は None
     """
     summary = meta.get("summary")
     task = meta.get("task")
@@ -4198,8 +4200,8 @@ def behind_text(
     ----------
     text: Optional[str]
         「答え合わせできた 11 日では、結論どおりの損がいつも傘を持っていく
-        場合より大きいですが、日数が少なく差があるとは言えません。」
-        (当たらなければ None)
+        場合より大きいですが、日数が少なく差があるとは言えません。」. 判定が
+        黄でないか, 最も手強い相手より損が大きくなければ None
     """
     if judged.level != "unclear":
         return None
@@ -4310,8 +4312,8 @@ def brief_of(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
         decided (決めたこと), verdict (reliable, unreliable, unknown),
         reason (判定の言葉から始まる理由), next (次にすること), points
         (理由の箇条), headline と headline_note (結論のカードの常体の 1 文
-        と補足), title (判定のラベルの見出し. untested_title). 要約を持た
-        ない結果は None
+        と補足). 答えた比べる相手と比べずに当てになるとした要約は, 判定の
+        ラベルの見出し title (untested_title) も. 要約を持たない結果は None
     """
     brief = typed_brief(meta)
     if brief is None:
@@ -4613,17 +4615,18 @@ def judged_brief(
     分類と量の結果 (check_level を持つ要約) は, 次の順で決める
 
     - 段をつないだ結果は答え合わせの判定
-    - 決め直した損得が学習のときと違えば灰
+    - 元の実験を損の差で判定したのに, 損得を決め直していれば灰
     - 元の実験の判定が緑, 黄, 赤なら, その色をラベルにし, 正解か実際の値と
       比べた判定は赤のときだけ結論を下げる. 他は数を参考として並べる
       (reference_points)
     - 元の実験の判定が無ければ, 正解か実際の値と比べた判定
     - 比べた件が FEW_ROWS より少なければ, 比べた判定は使わない
 
-    検索, 効果, 需要, 異常の結果は元の実験の判定の色にそろえ
-    (followed_brief), 他の結果は lowered_brief で下げる向きだけそろえる.
-    答え合わせで負けた文 (behind) は緑か黄の結論にだけ添え, 推論した表で
-    上回ったという箇条 (better_point) は緑でない結論から外す
+    検索, 効果, 需要, 異常の結果は, 元の実験の判定が緑, 黄, 赤ならその色に
+    そろえ (followed_brief), 他の結果は lowered_brief で下げる向きだけ
+    そろえる. 答え合わせで負けた文 (behind) は緑か黄の結論にだけ添える.
+    推論した表で上回ったという箇条 (better_point) は, 分類と量では結論の色に
+    よらず外し, 他の結果では緑でない結論から外す
 
     Parameters
     ----------
@@ -5257,9 +5260,10 @@ def chain_verdict(
     Returns
     ----------
     found: Optional[dict[str, Any]]
-        level (判定の色), verdict (ラベルのキー), label (色の言葉),
-        heading (理由の箇条の見出し), reason (理由の文). 段をつないだ結果
-        でないか, 要約を決められなければ None
+        level (判定の色), verdict (ラベルのキー), label (色の言葉. 緑, 黄,
+        赤は理由の文の頭の言葉, 灰は「判定できない」), heading (理由の箇条の
+        見出し), reason (理由の文). 段をつないだ結果でないか, 要約を決め
+        られなければ None
     """
     if not isinstance(meta.get("chain"), dict):
         return None
@@ -5513,9 +5517,10 @@ def followed_rule(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
     Returns
     ----------
     rule: Optional[dict[str, Any]]
-        use (判定に使ったデータの呼び方), good, unclear, bad (判定の色ごと
-        の次にすること), points (箇条の置き換え), note (理由の文の最後に
-        足す断り). 当たらない結果は None
+        use (判定に使ったデータの呼び方. None なら分割の名前から SPLIT_USES
+        で, 辞書なら分割の名前からその辞書で引く), good, unclear, bad
+        (判定の色ごとの次にすること), points (箇条の置き換え), note (理由の
+        文の最後に足す断り). 当たらない結果は None
     """
     kind = meta.get("kind")
     rule: Optional[dict[str, Any]]

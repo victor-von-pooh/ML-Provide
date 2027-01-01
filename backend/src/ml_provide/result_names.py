@@ -1178,8 +1178,8 @@ def experiment_hint(
     Returns
     ----------
     hint: Optional[str]
-        元の実験の名前. 段をつないだ結果では, 段ごとの名前を段の順に 2 つまで
-        「、」でつなぐ. 名前を付けた実験が無ければ None
+        元の実験の名前. 段をつないだ結果では, 段ごとの名前を段の順に, 同じ
+        名前を除いて 2 つまで「、」でつなぐ. 名前を付けた実験が無ければ None
     """
     chain = meta.get("chain")
     if isinstance(chain, dict):

@@ -89,9 +89,9 @@ def newest_basis(
     Returns
     ----------
     lag: Optional[int]
-        ML-Inference の newest_lag を段ごとに求め, その最も小さい値. どの段も
-        数えられないか, 時刻の進め方が決まらない段があれば None (先の行を
-        足さず, 何日までの値かも書かない)
+        ML-Inference の newest_lag を段ごとに求め, その最も小さい値. 学習に
+        使う列が分からない段があるか, newest_lag が 1 以上なのに時刻の進め方
+        が決まらない段があれば None (先の行を足さず, 何日までの値かも書かない)
     base: Optional[ml_inference.Bundle]
         時刻でずらす lag を持つ最初の段の推論パッケージ
     """

@@ -248,7 +248,8 @@ def current_row(
     ----------
     found: dict[str, Any]
         current_row (同じ行で数えたモデルの値 value, 今のやり方の値
-        current, 行の数 rows) だけを持つ辞書. 当たらなければ空
+        current, 行の数 rows) だけを持つ辞書. 今のやり方と比べていないか,
+        今のやり方が最も手強い相手なら空
     """
     name = str(spec.get("current_name") or DEFAULT_CURRENT)
     row = next((
@@ -346,8 +347,9 @@ def class_check(
     ----------
     check: Optional[dict[str, Any]]
         result_check の分類の中身 (actions の無いもの). 元の実験が accuracy
-        以外の指標で比べたなら, その名前 chosen_metric も持つ. 相手が
-        無ければ None
+        以外の指標で比べたなら, その名前 chosen_metric も持つ. 相手を残す前の
+        結果は前の数え方 (この表で最も多い答え) で, 相手の名前を持たない.
+        相手が無ければ None
     """
     if rivals is None:
         common = truth.value_counts()
@@ -472,7 +474,8 @@ def quantity_rule(decision: Any) -> Optional[dict[str, float]]:
     ----------
     costs: Optional[dict[str, float]]
         under_cost, over_cost, stock (書かなければ 0), step (書かなければ
-        1). 量を決める型でないか, 損得を数で書いていなければ None
+        1). 量を決める型でないか, 損得, 今ある量, 刻みのどれかが数でない
+        (列の名前で書いた) か, 損が 2 つとも 0 か, 刻みが 0 以下なら None
     """
     rule = decision.get("decision") if isinstance(decision, dict) else None
     if not isinstance(rule, dict) or rule.get("type") != "quantity":
@@ -584,8 +587,8 @@ def quantity_check(
     check: Optional[dict[str, Any]]
         metric (loss), value (置いた量の損の合計), baseline (最も手強い
         相手の損の合計), baseline_name, baseline_label (None), rows,
-        loss_rows (相手ごとの損の差の表の行), rivals, rival_names. 比べ
-        られなければ None
+        loss_rows (相手ごとの損の差の表の行), rivals, rival_names. 置いた
+        量のある行が無いか, 相手が無ければ None
     """
     quantile = rivals.get("quantile")
     if "level" not in rows.columns or not isinstance(quantile, dict):
@@ -675,9 +678,9 @@ def result_check(
     Returns
     ----------
     check: Optional[dict[str, Any]]
-        counted_check の中身に, 数え直せない相手の名前の並び uncounted と,
-        元の単位に戻せずに外した相手の名前の並び unrestored を足したもの
-        (比べていないことを知らせるため)
+        counted_check の中身. 数え直せない相手があれば, その名前の並び
+        uncounted も, 元の単位に戻せずに外した相手があれば, その名前の並び
+        unrestored も持つ (比べていないことを知らせるため)
     """
     check = counted_check(
         frame, target, task, decision, rivals, current, build_current
@@ -739,7 +742,8 @@ def counted_check(
           答えた相手の名前
         - actions: 分類で行動を比べたときの数 (action_check)
 
-        量を決める型で元の実験の損の差の表に相手があれば, 置いた量の損で
+        今のやり方を選んだときの value と rows は, 今のやり方の値を作れた行の
+        値. 量を決める型で元の実験の損の差の表に相手があれば, 置いた量の損で
         比べた quantity_check の中身 (metric は loss) に named と question を
         足したもの
     """

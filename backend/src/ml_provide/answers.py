@@ -828,7 +828,8 @@ def list_answers(request: Request, problem: str) -> dict[str, Any]:
         問題か), uses (学習の後に使う値を書いたか), writes (新しい文の続きを
         書かせる問題か), makes (学習のコードが推論パッケージを作るか), runs
         (新しい順の experiment, modified, finished, changed, variant,
-        unusable, tables)
+        unusable, tables. 表の行は先頭の PREVIEW_ROWS 行. 段に分けた問題と
+        読めない問題は空)
     """
     problems_dir = request.app.state.problems_dir
     single = single_problem(problems_dir, problem)

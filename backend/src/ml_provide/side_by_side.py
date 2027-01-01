@@ -657,14 +657,14 @@ def comparison_view(
     view: dict[str, Any]
         - id, kind, created_at
         - data: 入力のデータの source, options, now と, 件の数 usable, tried,
-          same, failed
+          same, failed (入力の要らないモデルでは None)
         - models: 見比べる 2 つの bundle, name, added_at と, bundle_now
           (推論パッケージの中身が始めたときと同じか). 並びは左右と関係ない
         - state: making (出力を作っている), stopped (作れなかった), answering
           (答えられる), counted (数え終えた)
         - made, counted: 作り終えた組の数と, 答えを変えられなくなった組の数
         - notes: 出力の作り方の限界の文
-        - error: 作れなかった理由
+        - error: 作れなかった理由 (counted なら, 足す組を作れなかった理由)
         - pairs: 組ごとの choice (自分の答え) と, left (左に置いたモデルの
           id). left は組を足せなくなるまで None にする (モデルごとの癖を
           覚えて次の組を見ることにならないため)

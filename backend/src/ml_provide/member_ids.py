@@ -447,8 +447,8 @@ def restore_current(
     Returns
     ----------
     split: dict[str, Any]
-        rule (結果の表から今のやり方の値を読む決まり) と reason (足せない
-        理由)
+        rule (結果の表から今のやり方の値を読む決まり. 足せなければ
+        readable_rule) と reason (足せない理由)
     """
     if rule is None:
         return {"rule": None, "reason": None}

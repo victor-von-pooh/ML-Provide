@@ -12,12 +12,13 @@
 - values: line は値の並び, grid は行の並び. 長い辺は SIDE_LIMIT までに
   間引いた値. 音の波形では, 区間ごとの最小と最大
 - min, max: 見せているチャンネルの全体の最小と最大 (切り口を動かしても色の
-  範囲が変わらないようにするため)
+  範囲が変わらないようにするため. 有限の値が無ければ None)
 - reduced: 間引いたか
 - part: 複素数の配列だけにあり, 見せているのが大きさ (magnitude) か位相
   (phase) か. 複素数は 1 つの色では表せないので, 元のチャンネルごとに
-  大きさ, 位相の順の 2 つに分けて見せる. 位相の min と max は常に -π と π,
-  大きさの min は常に 0 (並べた図を同じ色で比べられるようにするため)
+  大きさ, 位相の順の 2 つに分けて見せる (channels は分けた後の名前で, shape は
+  元の配列の形). 位相の min と max は常に -π と π, 大きさの min は常に 0
+  (並べた図を同じ色で比べられるようにするため)
 """
 import math
 from collections.abc import Sequence
@@ -161,7 +162,8 @@ def wave_outline(values: np.ndarray, stride: int) -> np.ndarray:
     Returns
     ----------
     outline: np.ndarray
-        区間ごとの最小と最大 (波形の中で先に出てくる方が先)
+        区間ごとの最小と最大 (波形の中で先に出てくる方が先. 有限の値の無い
+        区間は nan)
     """
     outline: list[float] = []
     for start in range(0, len(values), 2 * stride):
@@ -193,7 +195,8 @@ def array_view(
     channels: Sequence[str]
         チャンネルの名前 (数が合わなければ番号を名前にする)
     channel: int = 0
-        見せるチャンネルの番号
+        見せるチャンネルの番号 (複素数の配列では, 大きさと位相に分けた後の
+        番号)
     picked: Optional[Sequence[int]] = None
         空間が 3 次元以上のとき, 見せる 2 軸より前の軸の位置 (省略は全て 0)
     wave: bool = False

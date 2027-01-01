@@ -450,7 +450,8 @@ def make_texts(
     start: int
         前の回までに作った組の数 (初めは 0)
     report: Callable[[int, Optional[int]], None]
-        集まった組の数と, 組の数の見込みを受け取る関数
+        集まった組の数と, 組の数の見込みを受け取る関数 (止めるなら例外を
+        投げる)
 
     Returns
     ----------

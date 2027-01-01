@@ -375,7 +375,8 @@ def look_at_asked(
         columns (ファイルの列), column (文として読む列), trained (学習に使った
         列), joined (つないで 1 つの文にする列の並び), lost (joined のうち,
         ファイルに無い列), count (件の数), empty (空の文の数), samples (先頭の
-        文), seconds (前に 1 件を書くのにかかった秒)
+        文), seconds (前に 1 件を書くのにかかった秒). column が None なら,
+        count と empty も None
 
     Raises
     ----------
@@ -471,6 +472,7 @@ def check_reading(
         - error: 読めない理由の文 (画面が「学習のときの読み方では、」などの
           後につなぐので, 頭は付けない)
         - part, by_reading: 読めなかった段の名前と, 読み方で読めなかったか
+          (偽は読み方でない理由なので, 画面は error に頭を付けずに出す)
         - columns, rows, missing: 読んだ列の名前と行の数と, 無い列
         - columns_known: 要る列が分かったか
     """
