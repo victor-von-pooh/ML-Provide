@@ -776,7 +776,7 @@ def linked_view(
     結論の決め方と, まだ扱わないことの文を返す. 列でない出力の推論パッケージ
     (文, 時間の区間など) は出力の形ごとの結論を作ることの文と, 出力の形と
     目的の列の食い違いを返す. 判断だけを読む推論パッケージ (異常
-    の度合い, 効果, 値段, 需要) は型の合う判断を返す (結論の決め方
+    の度合い, 効果, 値段, 需要) は, 型の合う判断を返す (結論の決め方
     は推論パッケージの既定値のまま)
 
     Parameters
@@ -838,7 +838,7 @@ def linked_view(
         "output": None if form in (None, FORMULA, LANGUAGE)
         else ml_inference.FORM_NAMES.get(form, form),
     }
-    # 判断だけを読む推論パッケージ (異常の度合い, 効果, 値段, 需要) は型の合う
+    # 判断だけを読む推論パッケージ (異常の度合い, 効果, 値段, 需要) は, 型の合う
     # 判断だけを推論の欄の既定に
     kind = bundle_kind(str(entry["path"]))
     head["guard_note"] = guard_note(problem, handled)

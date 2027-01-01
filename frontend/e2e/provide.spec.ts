@@ -532,7 +532,7 @@ test('効果を確率の差で渡すと, 向きの欄が出て, 無作為の試�
   await expect(page.getByText(/行動を無作為に割り当てた試験で確認する/)).toBeVisible()
 })
 
-test('バージョン 3 の領域の推論パッケージは結論の決め方を出さずに件数と 1 件の領域を見せる', async ({
+test('バージョン 3 の領域の推論パッケージは, 結論の決め方を出さずに件数と 1 件の領域を見せる', async ({
   page,
 }) => {
   const root = path.resolve(import.meta.dirname, '.work', 'v3')
@@ -1502,7 +1502,7 @@ test('クラスタリングのテンプレートの実験の中に作ったグ�
       name: '学習のグループの安定性 (モデル、比べる相手、差)',
     })
     await expect(stability.locator('tbody tr').nth(2)).toContainText('+0.070')
-    // 学習の表を渡さずに作った推論パッケージ (バージョン 9) は群の中心から遠い行の欄と絞る欄を持たない
+    // 学習の表を渡さずに作った推論パッケージ (バージョン 9) は, 群の中心から遠い行の欄と絞る欄を持たない
     await expect(page.getByText('グループの中心から遠い行', { exact: true })).toHaveCount(0)
     await expect(page.getByLabel('遠さで絞る')).toHaveCount(0)
     await expect(page.getByRole('heading', { name: '結論の決め方' })).toHaveCount(0)

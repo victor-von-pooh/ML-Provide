@@ -5207,7 +5207,7 @@ def untested_next(verdict: dict[str, Any]) -> Optional[str]:
         text = PLAIN_NEXT + text.partition(PLAIN_UNCLEAR)[2]
     steps += [f"{sentence}。" for sentence in text.split("。")
               if sentence.endswith("ください")]
-    # することが同じで「比べるには、」などの頭だけが違う文は 1 つにする
+    # することが同じで「比べるには、」などの頭だけが違う文は, 1 つにする
     advice = {step.rsplit("には、", 1)[-1]: step for step in steps}
 
     return "".join(advice.values()) or None
@@ -5593,7 +5593,7 @@ def followed_rule(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
                 "unclear": RANKING_RETRY_NEXT, "bad": RANKING_RETRY_NEXT,
                 "points": {RANKING_UNJUDGED: RANKING_REFERENCE}}
     elif plain_output(meta):
-        # 列の出力でない結果 (領域, 文, 配列など) は渡したデータを正解の
+        # 列の出力でない結果 (領域, 文, 配列など) は, 渡したデータを正解の
         # 列と比べないので, 学習のときの評価の判定だけで決める. そのことは
         # 箇条で断る (理由の文にも足すと, 先頭の 1 行と箇条で 2 度出るため).
         # 文, 時間の区間, 音声で渡したデータの正解と比べた数か比べなかった

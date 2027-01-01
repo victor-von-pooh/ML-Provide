@@ -198,7 +198,7 @@ export function resultHeadings(result: Result, columns: string[]): Record<string
 
 /**
  * 意思決定の「行動」が何を比べて決めたか (振り分けは見逃しと空振りの損, 選ぶ型は当たりの価値と費用).
- * 効果を確率の差で渡した選ぶ型 (uplift) は行動が確率の高いクラスと結び付かないので null
+ * 効果を確率の差で渡した選ぶ型 (uplift) は, 行動が確率の高いクラスと結び付かないので null
  *
  * @param result - 結果 (意思決定)
  * @returns 比べたものの言い方 (振り分けと選ぶ型でなければ null)

@@ -11,7 +11,7 @@ export const SPEAKERS: Record<string, string> = {
   assistant: 'モデル',
 }
 
-/** 渡した文と正解の文の列が分からない結果 (前に保存したもの) は書いた文だけを見せる */
+/** 渡した文と正解の文の列が分からない結果 (前に保存したもの) は, 書いた文だけを見せる */
 const UNKNOWN: WrittenInfo = {
   given: null,
   file: false,
@@ -47,7 +47,7 @@ export function writtenTitle(written: WrittenInfo): string {
 /** 言語モデルが書いた文の中身を確かめていないことの文 (言語モデルでなければ null) */
 export function uncheckedText({ way }: WrittenInfo): string | null {
   if (way === null) return null
-  return `${way === 'reply' ? '返事' : '書いた文'}の中身 (値段、日付、在庫など) が正しいかは確かめていません。学習したデータにも渡した文にも無いことを、本当のように書くことがあります。人に渡す前に、読んで確かめてください。`
+  return `${way === 'reply' ? '返事' : '書いた文'}の中身 (値段、日付、在庫など) が正しいかは、確かめていません。学習したデータにも渡した文にも無いことを、本当のように書くことがあります。人に渡す前に、読んで確かめてください。`
 }
 
 /** 言語モデルをどのデバイスで計算したかの文 (言語モデルでなければ null) */

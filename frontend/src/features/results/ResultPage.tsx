@@ -1154,7 +1154,7 @@ function ConcludeCard({ result }: { result: Result }) {
     },
   })
   const columns = (result.columns ?? []).filter((name) => !OWN.has(name) && !name.startsWith('p:'))
-  // 意思決定 (振り分けと選ぶ型) のある結果は結論が行動から決まり, 決め方を変えても結論は変わらない
+  // 意思決定 (振り分けと選ぶ型) のある結果は, 結論が行動から決まり, 決め方を変えても結論は変わらない
   const decidedByAction = ['triage', 'select'].includes(String(result.decision?.decision.type))
   // 行動が何を比べて決めたか (効果を確率の差で渡した選ぶ型は意思決定の前提とだけ言う)
   const basis = actionBasis(result) ?? '意思決定の前提'
@@ -1407,7 +1407,7 @@ export function ResultPage() {
                   }
                 : { to: '/results', label: '結果' },
           ]}
-          // 推論パッケージがパンくずに出ないとき (消した後, 段をつないだ結果) は名前を小さく添える
+          // 推論パッケージがパンくずに出ないとき (消した後, 段をつないだ結果) は, 名前を小さく添える
           note={!chain && bundleAlive ? undefined : bundleName || undefined}
         />
       }
@@ -1568,7 +1568,7 @@ export function ResultPage() {
       )}
     </div>
   )
-  // 推論に渡したデータの注意 (何期先の予測か, 推論に使わなかった列) はどの並びの結果にも出す. 結論を
+  // 推論に渡したデータの注意 (何期先の予測か, 推論に使わなかった列) は, どの並びの結果にも出す. 結論を
   // 出す並びでは, 結果に関わらない「推論に使わなかった列」を前提の下の補足に畳む
   const noticeProps = {
     horizon: data.horizon,
@@ -1870,7 +1870,7 @@ export function ResultPage() {
       {weak && <ReasonsBody points={shownReasons} criteria={criteria} note={reasonsNote} />}
     </ConclusionCard>
   )
-  // 作ったもの (画像, 音声, 塗り分け, 点群) は見るか聞くかして使えるかを決めるので, 結論のすぐ下に
+  // 作ったもの (画像, 音声, 塗り分け, 点群) は, 見るか聞くかして使えるかを決めるので, 結論のすぐ下に
   // たたまずに出す. ベクトルは数の並びで, 見て決めるものではないので, 行の表と一緒にたたむ
   const looked = data.artifacts?.form !== 'vector'
   // 1 件も推論できなければ, 選べる件が無いのでカードを出さない

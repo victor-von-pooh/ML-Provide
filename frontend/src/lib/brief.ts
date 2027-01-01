@@ -128,7 +128,7 @@ export function splitSentences(text: string): string[] {
 
 /**
  * 文の頭の句 (最初の「、」の前). 「…するには」で終わる, 何のための文かを言う句だけを返す.
- * 「同じ 12 行で、」のような普通の句は続きの数が違っても同じになるので見ない.
+ * 「同じ 12 行で、」のような普通の句は, 続きの数が違っても同じになるので見ない.
  * 「ただし」のような短い接続の語も見ない
  */
 function leadOf(sentence: string): string | null {

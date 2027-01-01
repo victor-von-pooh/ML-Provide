@@ -48,7 +48,7 @@ const UNKNOWN_COLUMNS = 'ただし、モデルが使う列がそろっている�
 /**
  * 読めない理由の文. API の理由 (頭なし) を, どの段で, どの読み方で読めなかったかにつなぐ. edited は
  * 欄で決めた読み方で確認したか. 段をつなぐ画面と推論パッケージ 1 つの画面で, 同じ文にするため.
- * 読み方でない理由 (段ごとに読んだ行の数が違うなど) は頭を付けずにそのまま出す. 段は parts
+ * 読み方でない理由 (段ごとに読んだ行の数が違うなど) は, 頭を付けずにそのまま出す. 段は parts
  * (段の並び) から「2 段目「傘」」の形で呼ぶ (段のカードの題と同じ形)
  */
 function reasonText(
@@ -397,7 +397,7 @@ function ReadingBody({
     enabled: asked !== undefined,
     placeholderData: (before) => before,
   })
-  // 確認が返るまで (欄を変えて待つ間と, 前の結果を出している間) は前の結果で読めるとしない
+  // 確認が返るまで (欄を変えて待つ間と, 前の結果を出している間) は, 前の結果で読めるとしない
   const checking = options !== undefined && (asked !== options || check.isFetching)
   const fits = Boolean(
     !checking &&
