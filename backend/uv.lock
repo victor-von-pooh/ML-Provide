@@ -1357,7 +1357,7 @@ wheels = [
 [[package]]
 name = "ml-eda"
 version = "0.1.4"
-source = { git = "https://github.com/victor-von-pooh/ML-EDA.git#e1b5298f482097eee31a2e1b753e58770bc5a6d9" }
+source = { git = "https://github.com/victor-von-pooh/ML-EDA.git#b177a5391ac47385125d2b316b85e2b34d43abdc" }
 dependencies = [
     { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
     { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
@@ -1387,7 +1387,7 @@ parquet = [
 [[package]]
 name = "ml-found"
 version = "0.1.0"
-source = { git = "https://github.com/victor-von-pooh/ML-Found.git#49d2077ce770ca4ea5f262dc60e4b814d357073b" }
+source = { git = "https://github.com/victor-von-pooh/ML-Found.git#b102d2ca1c1418a716079bf003c93c5a9809c6c9" }
 dependencies = [
     { name = "matplotlib" },
     { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
@@ -1441,7 +1441,7 @@ provides-extras = ["all", "huggingface", "dev"]
 [[package]]
 name = "ml-modelcontrol"
 version = "0.1.0"
-source = { git = "https://github.com/victor-von-pooh/ML-ModelControl.git#ce4be770e73b8459c434a225b52c1aed48ca93ca" }
+source = { git = "https://github.com/victor-von-pooh/ML-ModelControl.git#9165d33994832b3860157e98434eb570afa6caef" }
 dependencies = [
     { name = "contourpy", version = "1.3.3", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
     { name = "contourpy", version = "1.4.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
