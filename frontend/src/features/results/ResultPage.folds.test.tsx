@@ -86,7 +86,7 @@ describe('結果の画面の 3 つの欄', () => {
     ).toEqual([])
   })
 
-  it('名前を付けた結果は、調整する欄のたたんだ行に変えた数を出す', async () => {
+  it('名前を付けた結果は調整する欄のたたんだ行に変えた数を出す', async () => {
     current = { ...result, title: '湿度と雨の量' }
     renderPage()
     expect(await screen.findByRole('button', { name: /^調整する/ })).toHaveTextContent(

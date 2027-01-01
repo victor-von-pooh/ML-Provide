@@ -205,7 +205,7 @@ test('書いた文の返事を、同じ画面のすぐ下で読める', async ()
   const card = await screen.findByRole('region', { name: '渡した文と返事' })
   expect(within(card).getByText('Reply')).toBeInTheDocument()
   expect(
-    within(card).getByText(/^返事の中身 \(値段、日付、在庫など\) が正しいかは、確かめていません。/),
+    within(card).getByText(/^返事の中身 \(値段、日付、在庫など\) が正しいかは確かめていません。/),
   ).toBeInTheDocument()
   // 続けて別の文を試せるように, 書く欄は残る
   expect(screen.getByLabelText('渡す文 2')).toHaveValue('When?')
@@ -284,7 +284,7 @@ test('前に測った秒があれば、全ての件にかかる時間を見て�
   fireEvent.click(within(card).getByRole('button', { name: '途中で止める' }))
   expect(
     await within(card).findByText(
-      '書いている 1 件が終わったら止まる。それまでに書いた返事は、結果に残る。',
+      '書いている 1 件が終わったら止まる。それまでに書いた返事は結果に残る。',
     ),
   ).toBeInTheDocument()
   expect(within(card).getByRole('button', { name: '途中で止める' })).toBeDisabled()
@@ -312,12 +312,12 @@ test('全ての件を待つ間に別の文を書いていたら、画面を移�
   expect(await screen.findByText('結果の画面')).toBeInTheDocument()
 })
 
-test('離れている間に終わった処理は、戻ると結果か理由が分かり、閉じられる', async () => {
+test('離れている間に終わった処理は戻ると結果か理由が分かり、閉じられる', async () => {
   shown.writing = progress({ running: false, count: 6, total: 38, result: 'r1' })
   open()
   const card = await screen.findByRole('region', { name: '返事を書くのを途中で止めた' })
   expect(
-    within(card).getByText('asks.csv の返事は、38 件のうち 6 件だけを書いた。'),
+    within(card).getByText('asks.csv の返事は 38 件のうち 6 件だけを書いた。'),
   ).toBeInTheDocument()
   fireEvent.click(within(card).getByRole('button', { name: '閉じる' }))
   await waitFor(() => expect(card).not.toBeInTheDocument())
@@ -331,7 +331,7 @@ test('裏で書けなかった理由を出す', async () => {
   expect(within(card).queryByRole('button', { name: '続きを読む' })).toBeNull()
 })
 
-test('読めないファイルは、書かせる前に理由を出す', async () => {
+test('読めないファイルは書かせる前に理由を出す', async () => {
   asked.mockRejectedValue(new Error('asks.csv は空です。'))
   open({ chat: false })
   await give('/data/asks.csv')
@@ -363,7 +363,7 @@ test('資料と質問をつないで読むモデルには、列ごとに文を�
   fireEvent.change(screen.getByLabelText('document'), { target: { value: 'The lamp is good.' } })
   fireEvent.change(screen.getByLabelText('question'), { target: { value: 'Is it good?' } })
 
-  // 2 件目は, 1 件目と同じ名前の欄が並ぶので, 件ごとの枠で分ける
+  // 2 件目は 1 件目と同じ名前の欄が並ぶので, 件ごとの枠で分ける
   fireEvent.click(screen.getByRole('button', { name: '文を足す' }))
   const second = screen.getByRole('group', { name: '渡す文 2' })
   fireEvent.change(within(second).getByLabelText('question'), { target: { value: 'When?' } })

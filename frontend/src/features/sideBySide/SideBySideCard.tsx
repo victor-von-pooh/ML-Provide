@@ -63,7 +63,7 @@ export function SideBySideCard({ bundle }: { bundle: Bundle }) {
             label="2 つのモデルに渡す文のデータ"
             value={source}
             onChange={setSource}
-            hint="どちらのモデルも学習に使っていない件だけを使います。文の列の名前は、学習したときのデータと同じにしてください。"
+            hint="どちらのモデルも学習に使っていない件だけを使います。文の列の名前は学習したときのデータと同じにしてください。"
           />
         </div>
       )}

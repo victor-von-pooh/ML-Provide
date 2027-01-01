@@ -66,7 +66,7 @@ export function ChosenRowsCard({ result }: { result: Result }) {
   // 量を決める意思決定で選ばなかった行は, 量が全て 0 なので並びに意味が無い
   const ranked = !(type === 'quantity' && !side)
   const score = ranked ? scoreOf(data?.sort) : null
-  // 件数に上限がある意思決定は, 選ばなかった行の上の方が選んだ行の下の方と同じほどの値になり,
+  // 件数に上限がある意思決定は選ばなかった行の上の方が選んだ行の下の方と同じほどの値になり,
   // 境目に近いとは言えない
   const limited = LIMIT_FIELDS.some((field) => decided.decision[field] != null)
   const choose = (value: boolean) => {

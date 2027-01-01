@@ -19,7 +19,7 @@ export const PRICE_TEXT =
 
 /** 売れた数の説明 */
 export const UNITS_TEXT =
-  '販売数は、その値段で売れる商品の数をモデルが予測した値 (学習の記録では販売数の列)。'
+  '販売数はその値段で売れる商品の数をモデルが予測した値 (学習の記録では販売数の列)。'
 
 /** 原価の説明 (原価の列が無ければ利益を売上で比べる) */
 export function costText(column: string | null | undefined): string {
@@ -40,7 +40,7 @@ export function elasticityText(step: number | null | undefined): string {
 
 /** 変える割合の説明 */
 export const CHANGE_TEXT =
-  '変える割合は、今の値段に対する値段の変え方。0.1 なら 10 % 上げ、-0.05 なら 5 % 下げる。値段の候補はこの割合の並びで、今の値段 (0) を含む。'
+  '変える割合は今の値段に対する値段の変え方。0.1 なら 10 % 上げ、-0.05 なら 5 % 下げる。値段の候補はこの割合の並びで、今の値段 (0) を含む。'
 
 /** 値段の候補の欄の名前 (ML-Quest の表を /api/names から読むので, 読んだ後の名前を使うように引くたびに作る) */
 function candidatesName(): string {
@@ -54,7 +54,7 @@ function maxChangeName(): string {
 
 /** 値段を変える幅の上限の説明 */
 export function maxChangeText(): string {
-  return `${maxChangeName()}は、選んでよい値上げと値下げの大きさの限度 (0.1 なら 10 % 上げるか 10 % 下げるまで)。値段を急に大きく変えないための決まりなので、上限を超える候補は、見込みの利益が大きくても選ばない。`
+  return `${maxChangeName()}は選んでよい値上げと値下げの大きさの限度 (0.1 なら 10 % 上げるか 10 % 下げるまで)。値段を急に大きく変えないための決まりなので、上限を超える候補は見込みの利益が大きくても選ばない。`
 }
 
 /** 前提の文 (試しに値段を変えた記録を前提にした予測と, 見込みの利益) */

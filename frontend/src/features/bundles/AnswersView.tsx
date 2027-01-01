@@ -72,7 +72,7 @@ function TableCard({ table, href }: { table: AnswerTable; href: string }) {
 export function AnswersView({ project, runs }: { project: string; runs: AnswerRun[] }) {
   return (
     <>
-      <PageHeader title="推論" subtitle="この問題は、学習で求めた値そのものが答え。" />
+      <PageHeader title="推論" subtitle="この問題は学習で求めた値そのものが答え。" />
       <AnswerCards project={project} runs={runs} primary />
     </>
   )
@@ -93,7 +93,7 @@ export function AnswerCards({
   const { onStageChange } = useStage()
   const [chosen, setChosen] = useState<string | null>(null)
   const selectId = useId()
-  // 初めは, 最後まで終わった一番新しい実験 (数を変えて試した実験は後に回す). 場所の名前は
+  // 初めは最後まで終わった一番新しい実験 (数を変えて試した実験は後に回す). 場所の名前は
   // プロジェクトをまたぐと重なるので, 日時と組で見分ける
   const key = (run: AnswerRun) => `${run.modified} ${run.experiment}`
   const run =
@@ -139,7 +139,7 @@ export function AnswerCards({
                 ))}
               </select>
               {runs[0] !== run && runs[0]?.finished === false && (
-                <p className="text-ink-2">これより新しい実験は、まだ終わっていない。</p>
+                <p className="text-ink-2">これより新しい実験はまだ終わっていない。</p>
               )}
               <p role="status">
                 {run.unusable ?? '学習は最後まで終わっていて、守る条件を破っている値はない。'}

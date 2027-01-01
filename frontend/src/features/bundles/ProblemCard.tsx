@@ -11,7 +11,7 @@ import { useShortPath } from '../../lib/useShortPath'
 
 /**
  * 推論パッケージにつないだ問題 (損得, 根拠, パッケージとの食い違い) を出し, つなぐか外す.
- * つないだ推論パッケージは, 推論の意思決定と結論の決め方の既定が問題の値になる
+ * つないだ推論パッケージは推論の意思決定と結論の決め方の既定が問題の値になる
  */
 export function ProblemCard({ bundleId, state }: { bundleId: string; state: ProblemState }) {
   const short = useShortPath()
@@ -107,7 +107,7 @@ export function ProblemCard({ bundleId, state }: { bundleId: string; state: Prob
         <div className="space-y-2">
           <ErrorBox
             live={false}
-            error={`${(state.error ?? '問題を読めない').replace(/。$/, '')}。問題のファイルを確認する。推論の既定は、この推論パッケージの既定値に戻した。`}
+            error={`${(state.error ?? '問題を読めない').replace(/。$/, '')}。問題のファイルを確認する。推論の既定はこの推論パッケージの既定値に戻した。`}
           />
           <p className="truncate font-mono text-xs text-ink-3" title={state.path}>
             {short(state.path)}

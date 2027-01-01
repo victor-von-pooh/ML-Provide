@@ -51,7 +51,7 @@ test.each([
   ],
   [[[0, 1, 2, 3, 4, 5, 6, 7]], { kind: 'amount', low: 0, high: 7 }],
   [[[0.5, -2], [3]], { kind: 'amount', low: -2, high: 3 }],
-  // 計算の端数で 0 にならなかった値は, 範囲の端を 0 にする
+  // 計算の端数で 0 にならなかった値は範囲の端を 0 にする
   [[[1e-25, 0.5, 1]], { kind: 'amount', low: 0, high: 1 }],
   [[[null], []], null],
 ])('値の見せ方を、値の種類で決める: %j', (values, look) => {
@@ -76,7 +76,7 @@ test('値の大きい方ほど濃い段にする', () => {
 })
 
 test('網の形をゆがめずに、枠の真ん中に置く', () => {
-  // 横と縦が同じ長さの網は, 縦に合わせて横を空ける
+  // 横と縦が同じ長さの網は縦に合わせて横を空ける
   const { ratio, nodes } = drawPicture(square)
   expect(ratio).toBe(0.8)
   expect(nodes.map(({ name, left, top }) => [name, left, top])).toEqual([
@@ -86,7 +86,7 @@ test('網の形をゆがめずに、枠の真ん中に置く', () => {
     ['D', 10, 100],
   ])
 
-  // 1 列に並んだ網は, 潰れないだけの高さを取り, 真ん中の高さに並べる
+  // 1 列に並んだ網は潰れないだけの高さを取り, 真ん中の高さに並べる
   const row = drawPicture({ ...square, x: [0, 0.5, 1, 0.25], y: [0, 0, 0, 0] })
   expect(row.ratio).toBe(0.25)
   expect(row.nodes.map(({ left, top }) => [left, top])).toEqual([
@@ -101,7 +101,7 @@ test('網の形をゆがめずに、枠の真ん中に置く', () => {
   expect(alone.nodes).toMatchObject([{ name: '名前の無い頂点', left: 50, top: 50 }])
 })
 
-test('同じ 2 つの頂点を結ぶ辺は、向きによらず離して描く', () => {
+test('同じ 2 つの頂点を結ぶ辺は向きによらず離して描く', () => {
   // A と B の間に, 行き, 帰り, 行きの 3 本. B と C の間は 1 本
   const drawing = drawPicture({ ...square, from: [0, 1, 0, 1], to: [1, 0, 1, 2] })
   const shifts = edgesOf(drawing).map(({ shift }) => [shift.x + 0, shift.y + 0])
@@ -135,7 +135,7 @@ test('近くの頂点を先に選び、無ければ近くの辺を選ぶ', () =>
   // 辺を延ばした先は, 辺の近くとみなさない
   expect(at(490, 0)).toBeNull()
 
-  // 離して描いた行きと帰りの辺は, 線のある側で見分ける
+  // 離して描いた行きと帰りの辺は線のある側で見分ける
   const both = drawPicture({ ...square, from: [0, 1], to: [1, 0] })
   expect(nearestMark(both, size, { x: 250, y: -4 })).toEqual({ part: 'edges', index: 0 })
   expect(nearestMark(both, size, { x: 250, y: 4 })).toEqual({ part: 'edges', index: 1 })
@@ -155,7 +155,7 @@ test('頂点の名前か、辺の両端の名前を、その場所に出す', ()
   })
 })
 
-test('頂点の名前は、つながる線の無い側に書く', () => {
+test('頂点の名前はつながる線の無い側に書く', () => {
   const sides = (picture: GraphPicture) =>
     drawPicture(picture).nodes.map(({ side }) => Math.round((side * 180) / Math.PI))
   // 左の列は右と下 (か上) に線があり, 図の左へははみ出させない
@@ -169,8 +169,8 @@ test('頂点の名前は、つながる線の無い側に書く', () => {
     to: [1, 2, 3, 4],
   }
   expect(sides(cross)).toEqual([45, 270, 90, 90, 90])
-  // 自分に戻る辺の輪は, 頂点の上にある
+  // 自分に戻る辺の輪は頂点の上にある
   expect(sides({ ...cross, from: [0, 0, 1], to: [2, 0, 1] })[0]).toBe(0)
-  // 線の無い頂点の名前は, 下に書く
+  // 線の無い頂点の名前は下に書く
   expect(sides({ ...cross, from: [], to: [] })).toEqual([90, 90, 90, 90, 90])
 })

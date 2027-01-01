@@ -31,7 +31,7 @@ export function stepsNote({ steps, names, columns }: NonNullable<Result['step_va
 export function valueColumns(result: Result, columns: string[]): string[] {
   const { formula, step_values: steps } = result
   if (steps) {
-    // 何歩分かの操作は, 1 つずつの列に分けられる歩までを出す (1 歩の操作が多ければ, 1 歩先の先頭の操作)
+    // 何歩分かの操作は 1 つずつの列に分けられる歩までを出す (1 歩の操作が多ければ, 1 歩先の先頭の操作)
     const count = steps.names.length
     const head = count > SPREAD ? SPREAD : count * Math.floor(SPREAD / count)
     const known = new Set(columns)
@@ -40,7 +40,7 @@ export function valueColumns(result: Result, columns: string[]): string[] {
   if (!formula) return []
   const table = result.table_columns
   const inputs = new Set(result.input_columns ?? [])
-  // 画像や文から求めた数の並びは, 値の名前の後に番号の付いた列 (複素数は実部と虚部)
+  // 画像や文から求めた数の並びは値の名前の後に番号の付いた列 (複素数は実部と虚部)
   const numbered = (column: string) =>
     column.startsWith(`${formula.name} `) &&
     /^\d+( 実部| 虚部)?$/.test(column.slice(formula.name.length + 1))

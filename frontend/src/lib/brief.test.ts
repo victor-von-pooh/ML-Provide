@@ -11,7 +11,7 @@ import {
 } from './brief'
 
 describe('worstVerdict', () => {
-  it('この結果の赤は、学習の評価の黄と赤より先に選ぶ', () => {
+  it('この結果の赤は学習の評価の黄と赤より先に選ぶ', () => {
     expect(worstVerdict({ verdict: 'unreliable' }, { level: 'unclear' })).toEqual({
       source: 'result',
       bad: true,
@@ -150,15 +150,15 @@ describe('distinctPoints', () => {
 
   it('頭の文だけ同じで、続きが別の箇条に無ければ切らない', () => {
     const other = `${named}比べるには、問題の設定の相手を学習・評価の段階で選んでください。`
-    const points = [`前の文。${named}この結果は、別の相手とは比べています。`, other]
+    const points = [`前の文。${named}この結果は別の相手とは比べています。`, other]
     expect(distinctPoints(points)).toEqual([
-      `前の文。${named}この結果は、別の相手とは比べています。`,
+      `前の文。${named}この結果は別の相手とは比べています。`,
       // 頭の文は前の箇条に出したので外す. 続きは違う文なので残す
       '比べるには、問題の設定の相手を学習・評価の段階で選んでください。',
     ])
   })
 
-  it('数が違う文は、頭の句が同じでも削らない', () => {
+  it('数が違う文は頭の句が同じでも削らない', () => {
     const lead = '同じ 12 行で、常に「no」を返すモデルは 75.0% です。'
     const points = [
       `前の文。${named}${lead}`,
@@ -169,7 +169,7 @@ describe('distinctPoints', () => {
     expect(found.join('')).toContain('同じ 12 行で、常に「yes」を返すモデルは 40% です。')
   })
 
-  it('頭の句が短い接続の語だけ同じ文は、同じ事柄と見なさない', () => {
+  it('頭の句が短い接続の語だけ同じ文は同じ事柄と見なさない', () => {
     const points = [`前の文。${named}ただし、数は少ない。`, `${named}ただし、相手は 1 つ。`]
     expect(distinctPoints(points)[0]).toBe(`前の文。${named}ただし、数は少ない。`)
   })
@@ -202,7 +202,7 @@ describe('shortCaution', () => {
     expect(shortCaution(caution, distinctPoints(points))?.short).toBe(false)
   })
 
-  it('頭の句だけ同じで数が違う文は、言われていると見なさず削らない', () => {
+  it('頭の句だけ同じで数が違う文は言われていると見なさず削らない', () => {
     const caution = '差があるとは言えません。同じ 12 行で、常に「no」を返すモデルは 75.0% です。'
     const points = ['同じ 12 行で、常に「yes」を返すモデルは 40% です。']
     expect(shortCaution(caution, points, cutSentences(points))).toEqual({

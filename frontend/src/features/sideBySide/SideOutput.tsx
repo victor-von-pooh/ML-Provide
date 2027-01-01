@@ -5,7 +5,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { useApi } from '../../api/client'
 import { Button, ErrorBox, Spinner } from '../../components/common'
 
-/** これより小さい画像は, 引き伸ばすとぼやけるので, 画素のまま大きくする (2 枚とも同じ決まり) */
+/** これより小さい画像は引き伸ばすとぼやけるので, 画素のまま大きくする (2 枚とも同じ決まり) */
 const SMALL_PIXELS = 128
 
 /** 1 つの出力を見せる部品の props */

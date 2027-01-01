@@ -166,7 +166,7 @@ describe('異常スコアの結果の画面', () => {
   it('結論に人の確認に回す件数、前提に件数の上限を出し、表と人の確認は「詳しく」に畳む', async () => {
     renderPage()
     const card = await screen.findByRole('region', { name: '結論' })
-    // 要約の無い結果は, ラベルを出さずに件数の文を結論にする
+    // 要約の無い結果はラベルを出さずに件数の文を結論にする
     expect(card.querySelector('[data-verdict]')).toBeNull()
     expect(
       screen.getByText('異常スコアをもとに、人の確認に回す行を決めました。'),
@@ -217,7 +217,7 @@ describe('異常スコアの結果の画面', () => {
     expect(screen.getByText(/2 件のうち 1 件を確認した/)).toBeInTheDocument()
   })
 
-  it('行の id の重なる結果は、名前の欄と待ち行列を出さずに理由を出す', async () => {
+  it('行の id の重なる結果は名前の欄と待ち行列を出さずに理由を出す', async () => {
     queueOverride = {
       id: 'reading_id',
       capacity: 2,

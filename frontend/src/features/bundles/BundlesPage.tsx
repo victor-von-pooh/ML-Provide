@@ -50,14 +50,14 @@ function bundleSummary(bundle: Bundle): string {
   const kind = kindName(description.kind)
   // 時系列の予測は種類 (時系列) と重なるので, 種類の後は「予測」だけ
   const task = description.task === 'forecasting' ? '予測' : taskName(description.task)
-  // 列の出力でない推論パッケージは, 出力の形と役割
+  // 列の出力でない推論パッケージは出力の形と役割
   if (!isColumnOutput(description)) {
     const form = description.output?.form ?? ''
     const role = description.role ?? 'predict'
     const roleLabel = roleName(role)
     // 学習済みの埋め込みの群分けは学習済みのモデルの出どころも添える
     const library = description.ready ? ` (${description.ready.library})` : ''
-    // タスクと同じ名前の種類 (異常の検知, 効果を見積もるなど) は, タスクの名前だけで何をするかが分かる
+    // タスクと同じ名前の種類 (異常の検知, 効果を見積もるなど) はタスクの名前だけで何をするかが分かる
     if (isTaskKind(description.kind)) return `${kind}${library}`
     return `${kind}${library}から${formName(form)} (${roleLabel})`
   }
@@ -80,7 +80,7 @@ export function BundlesPage() {
     null,
   )
   // ML-Studio で問題を選んでいれば, その問題の推論パッケージに絞る (他のパッケージは「全ての推論パッケージを出す」で出す)
-  // 問題は, つないだ問題か出どころ (問題が記録したプロジェクトの実験の中) で合わせる
+  // 問題はつないだ問題か出どころ (問題が記録したプロジェクトの実験の中) で合わせる
   const { project, onStageChange, onProgressChange } = useStage()
   // 学習が要る問題で推論パッケージも, パッケージを持つ実験も無いとき (進みの blocked の戻り先が学習・評価) は,
   // 学習・評価の段階を名指す. 進みを読めなければ出さない
@@ -249,7 +249,7 @@ export function BundlesPage() {
     if (fresh || (unregistered && firstTry(project))) tryRegister(project)
   }, [project, packaged, unregistered, fresh, tryRegister])
   // 進捗の次にすることが実験の一覧のダイアログ (一覧の add=experiments) を指すとき (赤の実験しか
-  // 無いときなど) は, 自動の登録を呼ばない. 代わりに次にすることの理由を一覧の上に出す (赤の
+  // 無いときなど) は自動の登録を呼ばない. 代わりに次にすることの理由を一覧の上に出す (赤の
   // 実験しか無いことを知らずに登録へ進まないため)
   const pointed =
     progressState === 'none' && step?.path === ADD_EXPERIMENTS_PATH ? step.detail : null
@@ -439,7 +439,7 @@ export function BundlesPage() {
         title="推論"
         subtitle={
           solved
-            ? '推論パッケージで、新しい入力での値を計算する。学習で求めた値は、下の「答え」にある。'
+            ? '推論パッケージで、新しい入力での値を計算する。学習で求めた値は下の「答え」にある。'
             : '学習したモデルで、新しいデータを推論する。'
         }
       />
@@ -531,7 +531,7 @@ export function BundlesPage() {
                 <div className="p-4">
                   <EmptyState icon={Package} title="推論パッケージがありません" level={3}>
                     {composed
-                      ? 'この課題の推論パッケージは、学習が作った後に登録すると、ここに並ぶ。'
+                      ? 'この課題の推論パッケージは学習が作った後に登録すると、ここに並ぶ。'
                       : '推論パッケージを登録するか、作って足す。試すだけなら「見本の推論パッケージを入れる」を押す。'}
                   </EmptyState>
                 </div>

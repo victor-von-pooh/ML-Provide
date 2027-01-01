@@ -209,7 +209,7 @@ export function chanceText(chance: number, words: AheadWords, threshold: number 
 
 /**
  * 振り分けの決め方の 1 文. 損が数で件数の上限が無ければ, 2 つの損としきい値を出す.
- * それ以外は行ごとに決めたことだけを言う. しきい値は, 並べる確率と同じ文字に
+ * それ以外は行ごとに決めたことだけを言う. しきい値は並べる確率と同じ文字に
  * ならない桁で書く
  */
 export function triageRuleText(

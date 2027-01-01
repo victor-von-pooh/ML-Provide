@@ -111,7 +111,7 @@ describe('planArrayUnit', () => {
       choices: ['record', 'none'],
       unit: 'record',
     })
-    // 書いた値で戻すのは, 記録から分からないときだけ (前に選んでいても使わない)
+    // 書いた値で戻すのは記録から分からないときだけ (前に選んでいても使わない)
     expect(planArrayUnit(scaled, channels, 'given').unit).toBe('record')
     expect(planArrayUnit(scaled, channels, 'none').unit).toBe('none')
   })
@@ -144,7 +144,7 @@ describe('buildArrayScale', () => {
     })
   })
 
-  it('学習の記録にある値は、そのまま渡す', () => {
+  it('学習の記録にある値はそのまま渡す', () => {
     const learned = { state: 'scaled' as const, center: [300, 0], scale: [20, 0.01] }
     expect(buildArrayScale('record', '1', '2', ['y0', 'y1'], learned)).toEqual({
       scale: { center: [300, 0], scale: [20, 0.01] },
@@ -160,7 +160,7 @@ describe('buildArrayScale', () => {
     expect(buildArrayScale('none', '1', '2', ['y0', 'y1'])).toEqual({ scale: null, problems: [] })
   })
 
-  it('書いた値は、チャンネルの順の並びにする', () => {
+  it('書いた値はチャンネルの順の並びにする', () => {
     expect(buildArrayScale('given', '300, 0', '8, 0.01', ['y0', 'y1'])).toEqual({
       scale: { center: [300, 0], scale: [8, 0.01] },
       problems: [],

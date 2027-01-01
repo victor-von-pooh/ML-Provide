@@ -22,7 +22,7 @@ export function ArrayPicks({
 }) {
   const api = useApi()
   const [picked, setPicked] = useState<PickedArrays | null>(null)
-  // 読めない場所では欄を出さない (読めない理由は, 推論のエラーに出ている)
+  // 読めない場所では欄を出さない (読めない理由は推論のエラーに出ている)
   const { data } = useQuery({
     queryKey: ['bundles', bundleId, 'arrays', source],
     queryFn: () => api.arrays(bundleId, { source }),

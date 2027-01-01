@@ -38,7 +38,7 @@ describe('結果の一覧で比べる結果を選ぶ', () => {
 })
 
 describe('結果の一覧の文', () => {
-  it('段をつないだ結果は、クラスの内訳でなく最終の答えと答え合わせの数を出す', () => {
+  it('段をつないだ結果はクラスの内訳でなく最終の答えと答え合わせの数を出す', () => {
     const chained: Result = {
       ...results[0]!,
       sentences: ['19 件のうち 19 件を予測。', '0 19 件 (100.0 %)。'],
@@ -92,12 +92,12 @@ describe('結果の一覧の文', () => {
     expect(document.querySelectorAll('[data-caution]')).toHaveLength(1)
     // 長い理由の文の全文は出さない (2 行で切ると本当の理由が切れるため)
     expect(screen.queryByText(/損を数えると/)).not.toBeInTheDocument()
-    // 要約の無い結果は、結論の文の頭の 2 つのまま
+    // 要約の無い結果は結論の文の頭の 2 つのまま
     expect(screen.getByText('3 件のうち 3 件を予測。 / 「良い」 3 件。')).toBeInTheDocument()
     expect(screen.getByText('20 日のうち 2 日に傘を持っていく。')).toBeInTheDocument()
   })
 
-  it('灰の結果の何に注意するかの文は、灰の色で出す', () => {
+  it('灰の結果の何に注意するかの文は灰の色で出す', () => {
     // 黄と灰を混ぜない. 灰の理由の文は頭の言葉を持たない
     const gray: Result = {
       ...results[0]!,
@@ -124,7 +124,7 @@ describe('結果の一覧の文', () => {
     expect(head).not.toHaveClass('text-warning-text')
   })
 
-  it('学習の評価にそろえた注意は、一覧では頭の 1 文だけを出す', () => {
+  it('学習の評価にそろえた注意は一覧では頭の 1 文だけを出す', () => {
     // 数を入れた続きの文は結果の画面で読む (各結果の下に同じ長い評価の文を並べないため)
     const aligned: Result = {
       ...results[0]!,
@@ -175,7 +175,7 @@ describe('結果の一覧の文', () => {
     expect(screen.getByText('この結果: 良い')).toBeInTheDocument()
   })
 
-  it('元の実験の判定が赤の結果は、注意の文を出さない', () => {
+  it('元の実験の判定が赤の結果は注意の文を出さない', () => {
     const red: Result = {
       ...results[0]!,
       experiment_verdict: { level: 'bad', title: '失敗' } as Result['experiment_verdict'],

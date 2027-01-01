@@ -96,7 +96,7 @@ test('正解の種類は項目の種類の名前で出し, ML-Inference だけ�
   expect(targetKindName('column')).toBe('表の列')
 })
 
-test('推論パッケージの種類は, タスクと同じ名前のものをタスクの名前で出す', () => {
+test('推論パッケージの種類はタスクと同じ名前のものをタスクの名前で出す', () => {
   expect(kindName('uplift')).toBe('効果を見積もる (uplift)')
   expect(kindName('anomaly')).toBe('異常の検知')
   expect(kindName('group')).toBe('グループ分け')
@@ -178,7 +178,7 @@ test('異常の度合いの決め方とこの結果の判定は, 読んだ表の
   expect(verdictName('good')).toBe('good')
 })
 
-test('意思決定の欄は, 型で変わる欄を型の名前, 効果を渡し方の名前で出す (ML-Quest の decision_field_name と同じ)', () => {
+test('意思決定の欄は型で変わる欄を型の名前, 効果を渡し方の名前で出す (ML-Quest の decision_field_name と同じ)', () => {
   expect(decisionFieldName('select', 'budget')).toBe('行動する件数の上限')
   expect(decisionFieldName('treat', 'budget')).toBe('配る数の上限')
   expect(decisionFieldName('select', 'effect')).toBe('防げる割合')
@@ -222,18 +222,18 @@ test('学習の評価の名前と列, 読み込みの設定, 意思決定の型�
   expect(decisionTypeName('quantity')).toBe('量を決める')
 })
 
-test('名前がデータで決まる列は, 名前の始まりから引き, 値をそのまま入れる', () => {
+test('名前がデータで決まる列は名前の始まりから引き, 値をそのまま入れる', () => {
   expect(evaluationColumnName('items', 'rmse:温度')).toBe('温度 の RMSE')
   // 値の中の $ を置き換えの記号に読まない
   expect(evaluationColumnName('items', 'rmse:$&')).toBe('$& の RMSE')
-  // 始まりだけの列と, 始まりを持たない評価の種類は, 列のまま出す
+  // 始まりだけの列と, 始まりを持たない評価の種類は列のまま出す
   expect(evaluationColumnName('items', 'rmse:')).toBe('rmse:')
   expect(evaluationColumnName('demand', 'rmse:温度')).toBe('rmse:温度')
   setNames({})
   expect(evaluationColumnName('items', 'rmse:温度')).toBe('rmse:温度')
 })
 
-test('表に無いキーは, 学習の評価, 読み込みの設定, 意思決定の型の名前をキーのまま出す', () => {
+test('表に無いキーは学習の評価, 読み込みの設定, 意思決定の型の名前をキーのまま出す', () => {
   expect(evaluationTitle('my_evaluation')).toBe('my_evaluation')
   expect(evaluationColumnName('my_evaluation', 'mae')).toBe('mae')
   expect(evaluationColumnName('demand', 'my_column')).toBe('my_column')

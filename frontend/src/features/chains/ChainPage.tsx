@@ -112,7 +112,7 @@ function ChainForm({ chain }: { chain: Chain }) {
   const [chosen, setChosen] = useState<Record<string, string>>(() =>
     Object.fromEntries(chain.parts.map((part) => [part.id, part.selected ?? ''])),
   )
-  // 推論するデータの既定は, その問題で前に段をつないで推論したファイル (作り直したモデルで同じ
+  // 推論するデータの既定はその問題で前に段をつないで推論したファイル (作り直したモデルで同じ
   // データを推論し直して見比べるため)
   const [source, setSource] = useState(chain.source ?? '')
   // 画面で決めた読み方 (欄を閉じていれば undefined で, 学習のときの読み方のまま)

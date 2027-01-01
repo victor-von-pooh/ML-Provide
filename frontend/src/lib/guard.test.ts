@@ -26,7 +26,7 @@ describe('ガードレール指標の出し方', () => {
     expect(guardLine({ ...guard, better: 'higher' })).toBe('20,000 個 以上')
   })
 
-  it('期間あたりの線は、全体で数えた値に単位を付けず、判定しない', () => {
+  it('期間あたりの線は全体で数えた値に単位を付けず、判定しない', () => {
     const guard = {
       ...base,
       counted: 'false_alarms',

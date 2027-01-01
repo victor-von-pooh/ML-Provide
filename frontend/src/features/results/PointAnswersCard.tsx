@@ -45,7 +45,7 @@ function toneText({ side, labels, low, high, errors }: ResultPoints): string {
       ? '緑は差の無い所です。赤は求めた値が正解より大きい所、青は小さい所です。'
       : '青は差の小さい所、赤は大きい所です。'
   }
-  return labels || errors.rmse === null ? '' : '求めた値と正解の色は、同じ範囲にそろえています。'
+  return labels || errors.rmse === null ? '' : '求めた値と正解の色は同じ範囲にそろえています。'
 }
 
 /** この件の誤差 (正解を読めなければ空) */
@@ -110,8 +110,8 @@ function ShadedPoints({ view, name }: { view: ResultPoints; name: string }) {
     drawn < view.total
       ? `${view.total.toLocaleString()} 点のうち ${drawn.toLocaleString()} 点を描いています。`
       : `${view.total.toLocaleString()} 点を全て描いています。`,
-    view.lost > 0 && `位置が数でない ${view.lost.toLocaleString()} 点は、描いていません。`,
-    view.values.includes(null) && '灰色の点は、値がありません。',
+    view.lost > 0 && `位置が数でない ${view.lost.toLocaleString()} 点は描いていません。`,
+    view.values.includes(null) && '灰色の点は値がありません。',
     toneText(view),
     view.note,
   ].filter(Boolean)
@@ -165,7 +165,7 @@ export function PointAnswersCard({
   const shape = result.point_shape ?? []
   const parts = shape.reduce((product, size) => product * size, 1)
   const total = result.summary?.rows ?? 0
-  // 読み直す間は前の図が出たままなので, 図の名前は, 図にしたものに合わせる
+  // 読み直す間は前の図が出たままなので, 図の名前は図にしたものに合わせる
   const drawn = view.data?.side ?? 'prediction'
   const names: Record<PointSide, string> = {
     prediction: result.formula?.name ?? '求めた値',

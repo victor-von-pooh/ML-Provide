@@ -82,7 +82,7 @@ test('選んだ辺を太く、選んでいない辺を細く描き、本数を�
   expect(legend(card)).toEqual(['選んだ道が 1 の辺 2 本', '0 の辺 0 本'])
 })
 
-test('推論しなかったグラフは、理由を添えて図を灰色で出す', async () => {
+test('推論しなかったグラフは理由を添えて図を灰色で出す', async () => {
   const card = await show(roads)
   fireEvent.change(card.getByRole('combobox', { name: 'グラフ' }), { target: { value: '0' } })
   expect(card.getByText('推論しなかった。辺の列「長さ」に、空の値があります。')).toBeInTheDocument()
@@ -125,7 +125,7 @@ test('ポインターを合わせた頂点の名前と値が出て、離すと�
   expect(legend(card)).toEqual(['道のり0から1.25', '値の無い頂点 1 個'])
 })
 
-test('何種類かの整数は、丸の中に値を書き、凡例に全ての値を並べる', async () => {
+test('何種類かの整数は丸の中に値を書き、凡例に全ての値を並べる', async () => {
   const card = await show({
     ...roads,
     table: 'nodes',
@@ -141,7 +141,7 @@ test('何種類かの整数は、丸の中に値を書き、凡例に全ての�
   expect(legend(card)).toEqual(['組が 0 の頂点 1 個', '1 の頂点 0 個', '2 の頂点 2 個'])
 })
 
-test('グラフ 1 枚に 1 つの値は、名前の横に出し、図は塗り分けない', async () => {
+test('グラフ 1 枚に 1 つの値は名前の横に出し、図は塗り分けない', async () => {
   const card = await show({
     ...roads,
     table: 'graphs',
@@ -175,12 +175,12 @@ test('大きすぎるグラフと、図の無い残りのグラフと、描け�
     ],
   })
   expect(card.getByText('両端のどちらかが頂点の表に無い辺 1 本は、描いていない。')).toBeVisible()
-  expect(card.getByText('図があるのは、渡した 35 枚のうち先頭の 2 枚。')).toBeVisible()
+  expect(card.getByText('図があるのは渡した 35 枚のうち先頭の 2 枚。')).toBeVisible()
 
   fireEvent.change(card.getByRole('combobox', { name: 'グラフ' }), { target: { value: '0' } })
   expect(
     card.getByText(
-      '頂点 412 個と辺 1,200 本があるので、図にしていない。図にするのは、頂点 300 個、辺 3,000 本まで。',
+      '頂点 412 個と辺 1,200 本があるので、図にしていない。図にするのは頂点 300 個、辺 3,000 本まで。',
     ),
   ).toBeVisible()
   expect(card.queryByRole('img')).toBeNull()

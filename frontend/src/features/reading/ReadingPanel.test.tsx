@@ -293,7 +293,7 @@ describe('推論するファイルの読み方', () => {
     )
     expect(
       await screen.findByText(
-        '学習のときと同じ読み方で 30 行を読めました。ただし、モデルが使う列がそろっているかは、推論のときに分かります。',
+        '学習のときと同じ読み方で 30 行を読めました。ただし、モデルが使う列がそろっているかは推論のときに分かります。',
       ),
     ).toBeInTheDocument()
     expect(screen.queryByText(/読めます/)).not.toBeInTheDocument()

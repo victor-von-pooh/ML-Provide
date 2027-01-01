@@ -297,7 +297,7 @@ describe('StageApp', () => {
     expect(screen.queryByRole('button', { name: '学習・評価の段階へ' })).not.toBeInTheDocument()
   })
 
-  it('緑のボタンは、次にすること 1 つだけにする', async () => {
+  it('緑のボタンは次にすること 1 つだけにする', async () => {
     // 緑のボタンは Button の primary (bg-primary-bg). ダイアログの外の画面で数える
     const greens = (container: HTMLElement) =>
       Array.from(container.querySelectorAll('button.bg-primary-bg')).map((b) => b.textContent)
@@ -325,7 +325,7 @@ describe('StageApp', () => {
     expect(await findAddWay('学習の結果から作る')).toBeEnabled()
   })
 
-  it('一覧は、要点、足すボタン、右の補足の順に並べ、状態をラベルで見せる', async () => {
+  it('一覧は要点、足すボタン、右の補足の順に並べ、状態をラベルで見せる', async () => {
     stubApi(null, [BUNDLE, { ...BUNDLE, id: 'b2', name: '壊れた物', ok: false, error: '壊れた' }])
     renderStage()
     expect(await screen.findByText('登録した推論パッケージは 2 個。')).toBeInTheDocument()
@@ -549,7 +549,7 @@ describe('StageApp', () => {
     expect(within(dialog).queryByRole('checkbox')).not.toBeInTheDocument()
   })
 
-  it('絞りのチェックの文は、問題の識別子でなく名前で書く', async () => {
+  it('絞りのチェックの文は問題の識別子でなく名前で書く', async () => {
     stubApi(null, [{ ...BUNDLE, id: 'b1', name: '推論パッケージ A', problem_id: 'aaaa' }], {
       state: 'done',
       summary: '',
@@ -656,7 +656,7 @@ describe('StageApp', () => {
     }
   })
 
-  it('推論パッケージを作る欄の下書きは、外されるときと project が替わるときに待たずに下書きに書く', async () => {
+  it('推論パッケージを作る欄の下書きは外されるときと project が替わるときに待たずに下書きに書く', async () => {
     stubApi()
     const view = renderStage({ project: 'aaaa' })
     fireEvent.click(await findAddWay('学習の結果から作る'))
@@ -687,7 +687,7 @@ describe('StageApp', () => {
   })
 
   describe('開いている推論パッケージと選んだ問題の食い違い', () => {
-    const MISMATCH = '開いている推論パッケージは、選んだ問題のものではありません。'
+    const MISMATCH = '開いている推論パッケージは選んだ問題のものではありません。'
 
     /** 一覧を読んだ回数 */
     const listCalls = (fetchMock: ReturnType<typeof stubApi>) =>

@@ -114,11 +114,11 @@ test('求めた値の先頭の 5 件を、欄を開かなくても結論のす�
     ['4', '電波[4]', '40', ''],
   ])
   expect(
-    screen.getByText('残りの 2 件は、「詳しく見る」の「求めた値の表」と、CSV の書き出しにある。'),
+    screen.getByText('残りの 2 件は「詳しく見る」の「求めた値の表」と、CSV の書き出しにある。'),
   ).toBeInTheDocument()
 })
 
-test('グラフの図は、求めた値の表のすぐ下に 1 つだけ出す', async () => {
+test('グラフの図は求めた値の表のすぐ下に 1 つだけ出す', async () => {
   graphs.mockResolvedValue({
     table: 'graphs',
     count: 1,
@@ -172,7 +172,7 @@ test('1 件も求められなければ、値の無い表は出さない', async 
   expect(screen.queryByRole('table', { name: '求めた値' })).toBeNull()
 })
 
-test('式でない推論パッケージが作った表は、今までどおり「詳しく見る」にたたむ', async () => {
+test('式でない推論パッケージが作った表は今までどおり「詳しく見る」にたたむ', async () => {
   show({ ...direction, formula: null })
   expect(await screen.findByText('6 件で「向き」を求めた')).toBeInTheDocument()
   expect(screen.queryByRole('table', { name: '求めた値' })).toBeNull()
@@ -197,7 +197,7 @@ function moves(steps: number): Result {
   } as unknown as Result
 }
 
-test('何歩分かの操作は、歩と操作の名前の付いた列で出す', async () => {
+test('何歩分かの操作は歩と操作の名前の付いた列で出す', async () => {
   show(moves(5))
   const values = await screen.findByRole('table', { name: '求めた値' })
   const [head] = within(values).getAllByRole('row')
@@ -216,7 +216,7 @@ test('何歩分かの操作は、歩と操作の名前の付いた列で出す',
   expect(rows).toHaveBeenCalledWith('r1', { offset: 0, limit: 5, steps: true })
   expect(
     screen.getByText(
-      '残りの 2 件と、1 件の全ての値は、「詳しく見る」の「件の一覧」と、CSV の書き出しにある。',
+      '残りの 2 件と、1 件の全ての値は「詳しく見る」の「件の一覧」と、CSV の書き出しにある。',
     ),
   ).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: /^詳しく見る/ }))
@@ -229,7 +229,7 @@ test('操作の列が多ければ、行の表に出さず、CSV にあると伝�
   show(moves(50))
   await screen.findByRole('table', { name: '求めた値' })
   expect(
-    screen.getByText('残りの 2 件と、1 件の全ての値は、CSV の書き出しにある。'),
+    screen.getByText('残りの 2 件と、1 件の全ての値は CSV の書き出しにある。'),
   ).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: /^詳しく見る/ }))
   expect(

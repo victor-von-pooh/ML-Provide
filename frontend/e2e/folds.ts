@@ -3,7 +3,7 @@ import { expect, type Page } from '@playwright/test'
 /**
  * 画面に出た「調整する」「詳しく見る」のたたむ欄 (Fold) を, 出たときに 1 度だけ開く.
  * 欄の中身を確かめる e2e のため. たたんだ形で始まることと ① 決める欄の操作は, この関数を
- * 使わない three-columns.spec.ts で確かめる. 1 度開いた欄は, テストが閉じても開き直さない
+ * 使わない three-columns.spec.ts で確かめる. 1 度開いた欄はテストが閉じても開き直さない
  *
  * @param page - 開く画面
  */

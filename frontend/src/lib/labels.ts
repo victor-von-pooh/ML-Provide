@@ -7,7 +7,7 @@
  * 方策の外れたときの動き, 群の割り当ての表は ML-Inference, この結果の判定はこのアプリの
  * バックエンド (verdict_names.py) が持つ.
  * 画面は名前の表を持たず, 起動のときに 1 回読んだ表から引く.
- * 読み込む前と, 表に無いキーは, キーをそのまま出す. 読み込めなかったときは, 画面に 1 か所だけ通知を出す.
+ * 読み込む前と, 表に無いキーはキーをそのまま出す. 読み込めなかったときは, 画面に 1 か所だけ通知を出す.
  * 選択肢の値 (役割と出力の形) は名前と別に下の ROLE_KEYS と FORM_KEYS で持ち, 表が空でもキーのまま選べる
  */
 export interface Names {
@@ -412,7 +412,7 @@ export function evaluationColumnName(kind: string, column: string): string {
     ? current.evaluation_columns[kind]
     : undefined
   if (isTable(columns) && Object.hasOwn(columns, column)) return String(columns[column])
-  // 名前がデータで決まる列 (rmse:<チャンネル> など) は, 名前の始まりから引く
+  // 名前がデータで決まる列 (rmse:<チャンネル> など) は名前の始まりから引く
   const heads = Object.hasOwn(current.column_prefixes, kind)
     ? current.column_prefixes[kind]
     : undefined

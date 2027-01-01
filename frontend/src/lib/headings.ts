@@ -9,7 +9,7 @@ import { CUT_COLUMN, writtenName } from './writtenTexts'
 // API の値は変えない
 
 /**
- * 予測と判断の表で, アプリが足した列の見出し. 何期先の列 (step) の見出しは, ML-EDA の前処理の
+ * 予測と判断の表で, アプリが足した列の見出し. 何期先の列 (step) の見出しは ML-EDA の前処理の
  * 引数 horizon の名前を predictionHeadings で `/api/names` から引く
  */
 const PREDICTION_HEADINGS: Record<string, string> = {
@@ -80,7 +80,7 @@ export function predictionHeadings(options: {
     ...PREDICTION_HEADINGS,
     step: paramName('horizon'),
     ...(options.uplift ? UPLIFT_HEADINGS : {}),
-    // 量を決める意思決定の行動の列は, 足す量の数
+    // 量を決める意思決定の行動の列は足す量の数
     ...(options.decisionType === 'quantity' ? { action: '足す量' } : {}),
   }
 }
@@ -198,7 +198,7 @@ export function resultHeadings(result: Result, columns: string[]): Record<string
 
 /**
  * 意思決定の「行動」が何を比べて決めたか (振り分けは見逃しと空振りの損, 選ぶ型は当たりの価値と費用).
- * 効果を確率の差で渡した選ぶ型 (uplift) は, 行動が確率の高いクラスと結び付かないので null
+ * 効果を確率の差で渡した選ぶ型 (uplift) は行動が確率の高いクラスと結び付かないので null
  *
  * @param result - 結果 (意思決定)
  * @returns 比べたものの言い方 (振り分けと選ぶ型でなければ null)
@@ -235,7 +235,7 @@ export function actionColumnsNote(
   const large = type === 'triage' ? '見逃しの損' : '当たりの価値'
   return [
     tried
-      ? '前提を変えて試している間も、表の「行動」は、動かす前の前提で決めた答えのまま。試した前提での答えは、上の結論と「前提を変えて試す」に出ている。'
+      ? '前提を変えて試している間も、表の「行動」は動かす前の前提で決めた答えのまま。試した前提での答えは上の結論と「前提を変えて試す」に出ている。'
       : '迷ったら、上の結論と同じ決め方の「行動」の列を見る。',
     `「行動」は${compared}を比べて決めるので、確率が低くても${large}が大きければ「${acting}」になる。`,
     '「予測」は確率が最も高いクラスで、「判断」は「結論の決め方」の欄で決めた答え。',

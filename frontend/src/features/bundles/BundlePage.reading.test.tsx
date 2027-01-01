@@ -205,7 +205,7 @@ describe('推論パッケージ 1 つの画面の読み方', () => {
     expect(body).not.toHaveProperty('options')
   }, 15_000)
 
-  // 文の推論パッケージは, サーバでは readable が偽になる. ここでは readable を真にして, 欄を出すか
+  // 文の推論パッケージはサーバでは readable が偽になる. ここでは readable を真にして, 欄を出すか
   // と options を送るかが, 推論するデータのモード (ファイルか文か) で切り替わることだけを見る
   it('文を書いて推論するときは、欄を出さず options も送らない', async () => {
     show('text', true)

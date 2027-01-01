@@ -162,7 +162,7 @@ describe('ArrayUnitFields', () => {
     expect(screen.queryByRole('radio')).toBeNull()
   })
 
-  it('学習の記録にある値は、どのチャンネルの値かが分かるように書く', () => {
+  it('学習の記録にある値はどのチャンネルの値かが分かるように書く', () => {
     const { rerender } = render(
       fields({ state: 'scaled', center: [300, 0], scale: [18.137, 0.00927] }, ['y0', 'y1']),
     )

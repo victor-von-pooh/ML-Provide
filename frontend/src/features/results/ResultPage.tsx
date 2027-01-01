@@ -360,7 +360,7 @@ function RowsTable({
   const [page, setPage] = useState(0)
   const [status, setStatus] = useState('')
   const [decision, setDecision] = useState('')
-  // 数値の配列の結果は, 誤差の大きい順に並べ替えられる
+  // 数値の配列の結果は誤差の大きい順に並べ替えられる
   const arrays = result.output_form === ARRAY_FORM
   const [sort, setSort] = useState('')
   const sorts = arrays ? errorColumns(result.columns ?? []) : []
@@ -456,7 +456,7 @@ function RowsTable({
   const heading = (name: string) => (inputs.has(name) ? undefined : headings[name])
   // 前処理で落ちて戻した ID の列 (元のデータセットの分割の結果)
   const idColumns = result.ids?.columns ?? []
-  // 予測と判断の表は, 行を特定する列, 結果の列 (行動, 予測, 判断, 実際など), 入力の列の順
+  // 予測と判断の表は行を特定する列, 結果の列 (行動, 予測, 判断, 実際など), 入力の列の順
   const groups =
     rows.data && !ranking && !grouped && !table && !segmented
       ? rowColumnGroups(rows.data.columns, {
@@ -488,7 +488,7 @@ function RowsTable({
                   ...groups.input,
                 ]
               : []
-  // 見出しのまとまりは, 結果の列と入力の列が両方あるときだけ出す. 行を特定する列とボタンの列の上は空.
+  // 見出しのまとまりは結果の列と入力の列が両方あるときだけ出す. 行を特定する列とボタンの列の上は空.
   // input_columns を持たない古い結果は, 後ろの列にアプリの列が混じりうるので, まとまりも線も出さない
   const banded =
     !!groups &&
@@ -498,10 +498,10 @@ function RowsTable({
   // 入力の列の初めの列 (結果の列との間に線を引く)
   const firstInput = banded ? groups.input[0] : undefined
   const leadSpan = (onView ? 1 : 0) + (onReason ? 1 : 0) + (groups?.lead.length ?? 0)
-  // 行動の列は, 問題の言葉があれば行動の言い方で出す
+  // 行動の列は問題の言葉があれば行動の言い方で出す
   const actionText = (value: unknown) =>
     actionCellText(value, result.decision?.decision.type, result.problem_terms)
-  // 予測, 判断, 実際の列は, クラスの言い方があれば値の後ろに添える (「1 (傘を持っていく必要がある)」).
+  // 予測, 判断, 実際の列はクラスの言い方があれば値の後ろに添える (「1 (傘を持っていく必要がある)」).
   // 予測と実際を見比べるので, 実際の列も同じ言い方にする. 実際の列はアプリが足したとき (結果に
   // ahead がある) だけ添える (input_columns の無い古い結果で, 使う人の actual の列に添えないため)
   const phrases = groups ? classPhrases(result) : null
@@ -1154,9 +1154,9 @@ function ConcludeCard({ result }: { result: Result }) {
     },
   })
   const columns = (result.columns ?? []).filter((name) => !OWN.has(name) && !name.startsWith('p:'))
-  // 意思決定 (振り分けと選ぶ型) のある結果は, 結論が行動から決まり, 決め方を変えても結論は変わらない
+  // 意思決定 (振り分けと選ぶ型) のある結果は結論が行動から決まり, 決め方を変えても結論は変わらない
   const decidedByAction = ['triage', 'select'].includes(String(result.decision?.decision.type))
-  // 行動が何を比べて決めたか (効果を確率の差で渡した選ぶ型は, 意思決定の前提とだけ言う)
+  // 行動が何を比べて決めたか (効果を確率の差で渡した選ぶ型は意思決定の前提とだけ言う)
   const basis = actionBasis(result) ?? '意思決定の前提'
   return (
     <Card
@@ -1183,7 +1183,7 @@ function ConcludeCard({ result }: { result: Result }) {
       />
       {decidedByAction && (
         <p className="mt-2 text-xs text-ink-3">
-          {`ここで変わるのは、下の「予測と判断の表」の「判断」の列だけ。結論と「行動」の列は、${basis}で決めているので変わらない。`}
+          {`ここで変わるのは下の「予測と判断の表」の「判断」の列だけ。結論と「行動」の列は、${basis}で決めているので変わらない。`}
         </p>
       )}
       <FieldProblems idBase="conclude" problems={problems} />
@@ -1289,7 +1289,7 @@ export function ResultPage() {
   const segmented = data.output_form === SEGMENTS_FORM
   // 音声の結果は 1 件ごとに wav を書く (1 件の出力は配列でなく, 入力と並べて聞く)
   const audio = data.artifacts?.format === 'wav'
-  // 数値の配列の結果は, 1 件ごとの入力, 正解, 予測, 差を並べて見る
+  // 数値の配列の結果は 1 件ごとの入力, 正解, 予測, 差を並べて見る
   const arrays = data.output_form === ARRAY_FORM
   // 異常の度合いの結果は行ごとの度合い (結論は度合いの分布と上位の行, 意思決定は人の確認への振り分け)
   const anomaly = anomalySummary(data)
@@ -1315,7 +1315,7 @@ export function ResultPage() {
   // 1 行の予測の理由 (表と時系列の, 書いた文でないファイルを 1 つ先まで予測した結果)
   // 正解の列が複数の推論パッケージの結果は, 決め直しと理由の操作を使えない (押すとエラーになるので隠す)
   const multi = (bundle.data?.description?.targets?.length ?? 0) > 1
-  // 段をつないだ結果は, 入力のファイルを最後の段の推論パッケージで読み直す操作 (予測誤差の確認, 列の重要度,
+  // 段をつないだ結果は入力のファイルを最後の段の推論パッケージで読み直す操作 (予測誤差の確認, 列の重要度,
   // 行ごとの理由) を使わない (前の段の予測でなく観測の値で計算してしまうため)
   const chain = data.chain ?? null
   const reasonable = rowReasonable(data, bundleAlive) && !multi && !chain
@@ -1323,7 +1323,7 @@ export function ResultPage() {
   // 学習の評価の判定のうち悪い方を 1 行添える
   const verdict = data.experiment_verdict ?? null
   const held = verdict?.level === 'bad' && !shown
-  // 結果の画面は, 結論, 理由, 前提, 詳しくの順 (何を決めたかを先に読み, 細かい数字は開いて見る)
+  // 結果の画面は結論, 理由, 前提, 詳しくの順 (何を決めたかを先に読み, 細かい数字は開いて見る)
   const amount = data.task === 'regression' || data.task === 'forecasting'
   // 推論のときに決める意思決定 (配る, 値段, 発注, 人の確認に回す) の結果
   const decideKind = !!uplift || !!priced || !!demand || !!anomaly
@@ -1407,7 +1407,7 @@ export function ResultPage() {
                   }
                 : { to: '/results', label: '結果' },
           ]}
-          // 推論パッケージがパンくずに出ないとき (消した後, 段をつないだ結果) は, 名前を小さく添える
+          // 推論パッケージがパンくずに出ないとき (消した後, 段をつないだ結果) は名前を小さく添える
           note={!chain && bundleAlive ? undefined : bundleName || undefined}
         />
       }
@@ -1568,7 +1568,7 @@ export function ResultPage() {
       )}
     </div>
   )
-  // 推論に渡したデータの注意 (何期先の予測か, 推論に使わなかった列) は, どの並びの結果にも出す. 結論を
+  // 推論に渡したデータの注意 (何期先の予測か, 推論に使わなかった列) はどの並びの結果にも出す. 結論を
   // 出す並びでは, 結果に関わらない「推論に使わなかった列」を前提の下の補足に畳む
   const noticeProps = {
     horizon: data.horizon,
@@ -1605,9 +1605,9 @@ export function ResultPage() {
   const tried = trialOf?.decision ?? null
   // 結論の型が最新の答えなら, 結論の頭は最新の行の答え (試している間は試した決め方での答え)
   const latest = trialOf ? (trialOf.latest ?? null) : (brief?.latest ?? null)
-  // 正解の列が複数の結果は, 予測した列を並べる (要約の平均は最初の列だけの値のため)
+  // 正解の列が複数の結果は予測した列を並べる (要約の平均は最初の列だけの値のため)
   const targets = bundle.data?.description?.targets ?? []
-  // (最新の答えの結論は, 正解の列が複数でも列ごとの予測を並べた答えになる)
+  // (最新の答えの結論は正解の列が複数でも列ごとの予測を並べた答えになる)
   const sentence = latest
     ? latest.text
     : multi
@@ -1655,8 +1655,8 @@ export function ResultPage() {
   const actions = tried ? (trialOf?.actions ?? null) : (data.check?.actions ?? null)
   const counted =
     multi || latest ? null : actionCountText(tried ?? data.decision, actions, data.problem_terms)
-  // 理由のカードの先頭の, 問題の設定の成功の基準と比べる相手. 段をつないだ結果は, 基準の文と答え合わせの
-  // 損を並べる (比べる相手は 1 つ目の段のものなので出さない). 正解の列が複数の結果は, 比べる相手が列ごとに
+  // 理由のカードの先頭の, 問題の設定の成功の基準と比べる相手. 段をつないだ結果は基準の文と答え合わせの
+  // 損を並べる (比べる相手は 1 つ目の段のものなので出さない). 正解の列が複数の結果は比べる相手が列ごとに
   // あり, 結論の全体と並べられないので出さない
   const criteria = multi
     ? []
@@ -1677,7 +1677,7 @@ export function ResultPage() {
           loss: data.ahead_tally?.loss ?? null,
           terms: data.problem_terms,
         })
-  // 前提のカードは, 意思決定を選べる結果 (2 つの種類の分類と, 量) か, 意思決定のある結果だけ
+  // 前提のカードは意思決定を選べる結果 (2 つの種類の分類と, 量) か, 意思決定のある結果だけ
   const openDecision = () => {
     // 決め直しの欄は前提のカードと同じ ② 調整する欄の中にあるので, 移るだけ
     const card = document.getElementById('result-decision')
@@ -1692,15 +1692,15 @@ export function ResultPage() {
     document.getElementById('result-made')?.scrollIntoView({ block: 'start' })
     document.getElementById('artifact-row')?.focus({ preventScroll: true })
   }
-  // 「この結果: 失敗」の結論は, 弱めて見せる (枠を赤にし, 理由をカードに入れ, 結論の文は参考として小さく).
-  // 学習の評価が赤 (下回る) の結果は, 承知の上で結論を見ると決めた後なので, 今の並びで出す
+  // 「この結果: 失敗」の結論は弱めて見せる (枠を赤にし, 理由をカードに入れ, 結論の文は参考として小さく).
+  // 学習の評価が赤 (下回る) の結果は承知の上で結論を見ると決めた後なので, 今の並びで出す
   const weak = brief?.verdict === 'unreliable' && verdict?.level !== 'bad'
   // 比べる数に答え合わせの損を出したときは, 同じ数を言う箇条を外す (2 回出さないため)
   const lossShown = criteria.some((line) => line.startsWith(LOSS_LINE_HEAD))
   const lossless = reasons.filter((point) => !(lossShown && point.startsWith(LOSS_POINT_HEAD)))
   // 「この結果: 注意」と「この結果: 判定できない」の印の下の, 何に注意するかの文. 続きの文が全て下の理由の欄に出る箇条に
   // あれば, 頭の 1 文だけを出し, 続きは理由の欄で読む (同じ説明を 2 か所に出さないため).
-  // 箇条は, 損の箇条を外し, 箇条どうしの重なりを除いた後のもので見る (続きの文を消さないため)
+  // 箇条は損の箇条を外し, 箇条どうしの重なりを除いた後のもので見る (続きの文を消さないため)
   const caution = shortCaution(cautionText(brief), distinctPoints(lossless), cutSentences(lossless))
   // 注意の文と同じ文と, 箇条どうしで重なる文も外す. 注意の文は頭の 1 文に削っても, 頭の文しか
   // 外さないので, 続きの文は箇条に残る
@@ -1708,7 +1708,7 @@ export function ResultPage() {
   const shownReasons = distinctPoints(lossless, caution ? [caution.text] : []).filter(
     (point) => point !== data.unit_note?.text,
   )
-  // 理由の欄を出すか (失敗の結論は, 理由を結論のカードの中に出す)
+  // 理由の欄を出すか (失敗の結論は理由を結論のカードの中に出す)
   const reasonsShown = !!brief && !weak && (shownReasons.length > 0 || criteria.length > 0)
   // 「詳しく」の行の表の項目の名前
   const rowsHeading = ranking
@@ -1752,7 +1752,7 @@ export function ResultPage() {
     source: data.source ?? '',
     column: data.options?.text_column ?? null,
   }
-  // 前提を変えて試せるのは, 決めた意思決定を持つ列の出力の結果 (推論のときに決める型は推論パッケージの画面で)
+  // 前提を変えて試せるのは決めた意思決定を持つ列の出力の結果 (推論のときに決める型は推論パッケージの画面で)
   const trialRows = Number(data.summary?.rows ?? 0)
   const trialSet =
     !decideKind && decidable && bundleAlive && data.decision
@@ -1763,7 +1763,7 @@ export function ResultPage() {
   // 作る課題と知る課題には損得を聞いていないので, 「しないと答えました」とは出さない
   const unasked = ['build', 'learn'].includes(data.problem_info?.kind ?? '')
   const noDecisionProblem = data.problem_info?.id
-  // 推論のときに決める意思決定は, 推論パッケージの画面で前提を変えて推論し直す
+  // 推論のときに決める意思決定は推論パッケージの画面で前提を変えて推論し直す
   const premise = decideKind
     ? {
         tiles: kindPremiseTiles(data.decision),
@@ -1781,7 +1781,7 @@ export function ResultPage() {
       }
     : {
         tiles: data.decision ? premiseTiles(data.decision.decision, data.problem_terms) : null,
-        // 意思決定しないと答えた問題は, 前提を決めて試すボタンを出さない (損を書くよう勧めないため)
+        // 意思決定しないと答えた問題は前提を決めて試すボタンを出さない (損を書くよう勧めないため)
         onTry: noDecision ? undefined : openDecision,
         // 問題の設定で意思決定しないと答えた問題は, 損を書くよう勧めずに答えのとおりに出す
         idle: noDecision
@@ -1856,7 +1856,7 @@ export function ResultPage() {
       }
       cautionMore={
         caution?.short && reasonsShown && brief
-          ? `詳しい理由は、下の「${reasonsHeading(briefLevel(brief))}」にあります。`
+          ? `詳しい理由は下の「${reasonsHeading(briefLevel(brief))}」にあります。`
           : null
       }
       hint={
@@ -1870,7 +1870,7 @@ export function ResultPage() {
       {weak && <ReasonsBody points={shownReasons} criteria={criteria} note={reasonsNote} />}
     </ConclusionCard>
   )
-  // 作ったもの (画像, 音声, 塗り分け, 点群) は, 見るか聞くかして使えるかを決めるので, 結論のすぐ下に
+  // 作ったもの (画像, 音声, 塗り分け, 点群) は見るか聞くかして使えるかを決めるので, 結論のすぐ下に
   // たたまずに出す. ベクトルは数の並びで, 見て決めるものではないので, 行の表と一緒にたたむ
   const looked = data.artifacts?.form !== 'vector'
   // 1 件も推論できなければ, 選べる件が無いのでカードを出さない
@@ -1901,11 +1901,11 @@ export function ResultPage() {
       {made}
     </div>
   )
-  // 結論が選んだ行の一覧は, 結論のカード (と差が小さい列の 1 行) のすぐ下に開かずに出す
+  // 結論が選んだ行の一覧は結論のカード (と差が小さい列の 1 行) のすぐ下に開かずに出す
   // (誰に何をするかが一番知りたいことのため).
-  // 当てにできない結論 (失敗) は, 一覧を先に読ませないよう ③ 詳しく見る欄に置く
+  // 当てにできない結論 (失敗) は一覧を先に読ませないよう ③ 詳しく見る欄に置く
   const chosenShown = !!sentence && !tried && !latest
-  // 差が小さい列の 1 行は, 幅によらず結論のカードの次にも出す (補足の欄は ③ 詳しく見る欄にたたむため)
+  // 差が小さい列の 1 行は幅によらず結論のカードの次にも出す (補足の欄は ③ 詳しく見る欄にたたむため)
   const conclusionBlock = conclusionCard && (
     <>
       {conclusionCard}
@@ -1929,10 +1929,10 @@ export function ResultPage() {
         />
         <WeightLicenses licenses={data.licenses} />
         <InputNotices {...noticeProps} part="top" />
-        {/* 段をつないだ結果の失敗の結論は, 「最終の答え」より上に出す (当てにならない答えを先に読ませないため) */}
+        {/* 段をつないだ結果の失敗の結論は「最終の答え」より上に出す (当てにならない答えを先に読ませないため) */}
         {weak && chain && conclusionBlock}
         {chain && <ChainCard result={data} chain={chain} />}
-        {/* 要約が無い結果は, 判定の注意を今の 1 行で */}
+        {/* 要約が無い結果は判定の注意を今の 1 行で */}
         {!brief && <VerdictCaution brief={brief} verdict={verdict} />}
         {!(weak && chain) && conclusionBlock}
         {looked && madeCard}
@@ -1962,7 +1962,7 @@ export function ResultPage() {
         {truthChoices && (
           <TruthChoiceCard key={`truth:${data.id}`} result={data} choices={truthChoices} />
         )}
-        {/* 数値の配列は, どこがどれだけ外れたかを図で見て決めるので, 理由のすぐ下にたたまずに出す */}
+        {/* 数値の配列はどこがどれだけ外れたかを図で見て決めるので, 理由のすぐ下にたたまずに出す */}
         {arrays && !nothing && (
           <div id="result-made" className="scroll-mt-4">
             {data.point_shape ? (

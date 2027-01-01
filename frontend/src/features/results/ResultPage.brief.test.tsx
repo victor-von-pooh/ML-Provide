@@ -119,7 +119,7 @@ describe('分類の結果の結論, 理由, 前提', () => {
         .getAllByRole('listitem')
         .map((item) => item.textContent),
     ).toEqual(reliable.points)
-    // 意思決定が無い 2 つの種類の分類は, 前提を決めて試す案内
+    // 意思決定が無い 2 つの種類の分類は前提を決めて試す案内
     const premise = screen.getByRole('region', { name: '何をするか' })
     expect(premise).toHaveTextContent('まだ決めていません。')
     expect(within(premise).getByRole('button', { name: '前提を決めて試す' })).toBeInTheDocument()
@@ -168,7 +168,7 @@ describe('分類の結果の結論, 理由, 前提', () => {
     expect(conclusion.querySelector('[data-reference]')).toHaveTextContent(/^出た結論 \(参考\): /)
   })
 
-  it('当てにできる結論は, 弱めずに大きな 1 文で出す', async () => {
+  it('当てにできる結論は弱めずに大きな 1 文で出す', async () => {
     current = { ...sorting, brief: reliable }
     renderPage()
     expect(await verdictLabel()).toHaveTextContent('この結果: 良い')
@@ -179,7 +179,7 @@ describe('分類の結果の結論, 理由, 前提', () => {
     expect(screen.getByRole('region', { name: '当てにできる理由' })).toBeInTheDocument()
   })
 
-  it('箇条の無い前の API は, 理由の文の続きを 1 つの箇条にする', async () => {
+  it('箇条の無い前の API は理由の文の続きを 1 つの箇条にする', async () => {
     current = {
       ...sorting,
       brief: {
@@ -235,7 +235,7 @@ describe('分類の結果の結論, 理由, 前提', () => {
     expect(conclusion).not.toHaveAttribute('data-weak')
   })
 
-  it('注意の文と同じ箇条は, 理由の箇条に重ねて出さない', async () => {
+  it('注意の文と同じ箇条は理由の箇条に重ねて出さない', async () => {
     const why = '答え合わせできた日が 16 日と少ないので、まだ判断できません。'
     current = {
       ...sorting,
@@ -258,7 +258,7 @@ describe('分類の結果の結論, 理由, 前提', () => {
     ).toEqual(['見逃しと空振りの損は 15。'])
   })
 
-  it('答えた比べる相手と比べていない結果は, 何を上回ったかの見出しをラベルの横に出す', async () => {
+  it('答えた比べる相手と比べていない結果は何を上回ったかの見出しをラベルの横に出す', async () => {
     current = {
       ...sorting,
       brief: { ...reliable, title: '常に同じ値を返すモデルを上回りました' },
@@ -273,7 +273,7 @@ describe('分類の結果の結論, 理由, 前提', () => {
     )
   })
 
-  it('見出しの無い結果は, ラベルの横に何も添えない', async () => {
+  it('見出しの無い結果はラベルの横に何も添えない', async () => {
     current = { ...sorting, brief: reliable }
     renderPage()
     expect((await verdictLabel()).querySelector('[data-verdict-title]')).toBeNull()
@@ -286,7 +286,7 @@ describe('分類の結果の結論, 理由, 前提', () => {
     expect(screen.getByRole('region', { name: '結論' }).querySelector('[data-caution]')).toBeNull()
   })
 
-  it('意思決定の無い結果は, 問題のガードレール指標を数えていないと言う', async () => {
+  it('意思決定の無い結果は問題のガードレール指標を数えていないと言う', async () => {
     current = {
       ...sorting,
       brief: reliable,
@@ -295,7 +295,7 @@ describe('分類の結果の結論, 理由, 前提', () => {
     renderPage()
     const card = await screen.findByRole('region', { name: 'ガードレール指標' })
     expect(card).toHaveTextContent(
-      '「値付けのやり直し」 (しきい値は 3 枚 以下) は、この結果では数えていません。',
+      '「値付けのやり直し」 (しきい値は 3 枚 以下) はこの結果では数えていません。',
     )
   })
 
@@ -349,7 +349,7 @@ describe('分類の結果の結論, 理由, 前提', () => {
     tableRows = { total: 0, offset: 0, columns: [], rows: [] } as Rows
   })
 
-  it('要約が無い結果は, 判定のラベルと理由を出さずに結論の文を出す', async () => {
+  it('要約が無い結果は判定のラベルと理由を出さずに結論の文を出す', async () => {
     current = { ...sorting, brief: null }
     renderPage()
     const card = await screen.findByRole('region', { name: '結論' })
@@ -433,10 +433,10 @@ describe('分類の結果の入力の注意', () => {
     }
     renderPage()
     const notes = await screen.findByRole('note', { name: '推論に渡したデータの注意' })
-    expect(notes).toHaveTextContent('各行の予測は、その行の時点から 3 期先の値です。')
+    expect(notes).toHaveTextContent('各行の予測はその行の時点から 3 期先の値です。')
     expect(notes).toHaveTextContent('何の時点の予測かは target_time の列にあります。')
     expect(notes).toHaveTextContent('ファイルにある prediction は前の推論の結果の列なので')
-    // 結果に関わらない列は, 結論の前に出さず, 前提の下の閉じた補足に畳む
+    // 結果に関わらない列は結論の前に出さず, 前提の下の閉じた補足に畳む
     expect(notes).not.toHaveTextContent('推論に使わなかった列: 天気概況。')
     const unused = screen.getByRole('note', { name: '推論に使わなかった列の補足' })
     expect(unused).toHaveTextContent('補足: 推論に使わなかった列 (結果には影響しません)')
@@ -511,7 +511,7 @@ describe('結論を先に読む並び', () => {
     const conclusion = await screen.findByRole('region', { name: '結論' })
     expect(conclusion.querySelector('[data-caution]')).toHaveTextContent(new RegExp(`^${head}$`))
     expect(conclusion.querySelector('[data-caution-more]')).toHaveTextContent(
-      '詳しい理由は、下の「差がはっきりしない理由」にあります。',
+      '詳しい理由は下の「差がはっきりしない理由」にあります。',
     )
     const reasons = screen.getByRole('region', { name: '差がはっきりしない理由' })
     const items = within(reasons)
@@ -522,7 +522,7 @@ describe('結論を先に読む並び', () => {
       '同じ 12 件で、常に「no」を返すモデルの accuracy は 75% です。',
       untested,
     ])
-    // 結論のカードで削った続きの文は, 全て理由の欄に出ている (どちらからも消えない)
+    // 結論のカードで削った続きの文は全て理由の欄に出ている (どちらからも消えない)
     for (const part of [
       'テスト用の 12 行で、accuracy は 91.7% (11/12) でした。',
       named,

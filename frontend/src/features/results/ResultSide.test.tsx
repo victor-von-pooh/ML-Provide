@@ -61,7 +61,7 @@ describe('右の補足の欄の「この問題」', () => {
     expect(screen.queryByRole('heading', { name: 'この問題' })).not.toBeInTheDocument()
   })
 
-  it('問題の値が無い段をつないだ結果は, 問題の名前だけを出す', () => {
+  it('問題の値が無い段をつないだ結果は問題の名前だけを出す', () => {
     renderSide({
       ...base,
       chain: { problem_id: 'c0ffee000001', problem: '傘を持っていくか', final: '傘', parts: [] },
@@ -86,7 +86,7 @@ describe('右の補足の欄の「この問題」', () => {
 })
 
 describe('右の補足の欄の読み方', () => {
-  it('画面で決めた読み方の結果は, 列の名前の行, データの始まる行, 列の名前を出す', () => {
+  it('画面で決めた読み方の結果は列の名前の行, データの始まる行, 列の名前を出す', () => {
     const side = renderSide({
       ...base,
       options: {

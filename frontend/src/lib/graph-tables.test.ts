@@ -25,7 +25,7 @@ function description(tables?: FormulaTable[]): Description {
   return { formula: tables ? { tables } : null } as unknown as Description
 }
 
-test('渡さなくても計算できる表は、渡す表に入れない', () => {
+test('渡さなくても計算できる表は渡す表に入れない', () => {
   expect(graphTables(description([nodes, edges, graphs]))).toEqual([nodes, edges])
   expect(graphTables(description())).toEqual([])
 })
@@ -33,7 +33,7 @@ test('渡さなくても計算できる表は、渡す表に入れない', () =>
 test('頂点の表と辺の表をフォルダに入れて渡すことと、何枚でも一度に渡せることを言う', () => {
   expect(graphLabel([nodes, edges])).toBe('推論するデータ (頂点の表と辺の表を入れたフォルダ)')
   expect(graphHint([nodes, edges])).toBe(
-    '新しいグラフの頂点の表と辺の表 (CSV、Excel など) を 1 つのフォルダに入れ、フォルダの場所を渡す。表は列の名前で見分けるので、ファイルの名前は何でもよい。関係の無い表は入れない。列 橋 の値ごとに 1 枚のグラフとして計算し、何枚でも一度に渡せる。表には下の列を書く。ほかの列は、あってもかまわない。',
+    '新しいグラフの頂点の表と辺の表 (CSV、Excel など) を 1 つのフォルダに入れ、フォルダの場所を渡す。表は列の名前で見分けるので、ファイルの名前は何でもよい。関係の無い表は入れない。列 橋 の値ごとに 1 枚のグラフとして計算し、何枚でも一度に渡せる。表には下の列を書く。ほかの列はあってもかまわない。',
   )
 })
 
@@ -41,7 +41,7 @@ test('辺の表だけで計算できる式では、ファイルを渡すと言�
   const alone = [{ ...edges, item: null }]
   expect(graphLabel(alone)).toBe('推論するデータ (辺の表のファイル)')
   expect(graphHint(alone)).toBe(
-    '新しいグラフの辺の表 (CSV、Excel など) を渡す。表には下の列を書く。ほかの列は、あってもかまわない。',
+    '新しいグラフの辺の表 (CSV、Excel など) を渡す。表には下の列を書く。ほかの列はあってもかまわない。',
   )
   expect(graphColumns(alone[0]!, alone)).toEqual([
     { names: '始点、終点', what: '両端の頂点の名前か番号' },

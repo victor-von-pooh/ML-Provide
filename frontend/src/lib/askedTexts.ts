@@ -99,7 +99,7 @@ export function stoppedEarly({ count, total }: Writing): boolean {
 export function wroteText(view: Writing, name: string): string {
   const { source, count, total } = view
   return stoppedEarly(view) && total !== null
-    ? `${fileName(source)} の${name}は、${total.toLocaleString()} 件のうち ${count.toLocaleString()} 件だけを書いた。`
+    ? `${fileName(source)} の${name}は ${total.toLocaleString()} 件のうち ${count.toLocaleString()} 件だけを書いた。`
     : `${fileName(source)} の${name}を ${count.toLocaleString()} 件書いた。`
 }
 

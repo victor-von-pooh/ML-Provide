@@ -50,8 +50,8 @@ export function FormulaValuesTable({
     ...(rest > 0 ? [`残りの ${rest.toLocaleString()} 件`] : []),
     ...(headings.length < (steps?.columns.length ?? values.length) ? ['1 件の全ての値'] : []),
   ]
-  // 列の多い何歩分かの操作は, 行の表にも出さない
-  const places = steps && !stepsInTable(result) ? '' : `「詳しく見る」の「${all}」と、`
+  // 列の多い何歩分かの操作は行の表にも出さない
+  const places = steps && !stepsInTable(result) ? ' ' : `「詳しく見る」の「${all}」と、`
   return (
     <Card title={rest > 0 ? `求めた値 (先頭の ${rows.length} 件)` : '求めた値'}>
       <div className="overflow-x-auto">
@@ -88,7 +88,7 @@ export function FormulaValuesTable({
       <NameNote result={result} className="mt-2" />
       {left.length > 0 && (
         <p className="mt-2 text-xs text-ink-2">
-          {`${left.join('と、')}は、${places}CSV の書き出しにある。`}
+          {`${left.join('と、')}は${places}CSV の書き出しにある。`}
         </p>
       )}
     </Card>

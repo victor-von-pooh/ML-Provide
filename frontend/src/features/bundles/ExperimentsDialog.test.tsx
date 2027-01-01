@@ -5,7 +5,7 @@ import { MemoryRouter } from 'react-router'
 import type { ExperimentRow } from '../../api/types'
 import { ExperimentsDialog } from './ExperimentsDialog'
 
-// 書いた式で学習した実験は, 使う値ごとに登録でき, 作れなかった値は理由を読める
+// 書いた式で学習した実験は使う値ごとに登録でき, 作れなかった値は理由を読める
 
 const run: Omit<ExperimentRow, 'path' | 'value' | 'reason'> = {
   project: '/project',

@@ -124,7 +124,7 @@ describe('式で組み立てた課題の、次にすることの決め方', () =
     })
   })
 
-  it('作れなかった理由は、最も新しい実験の分だけを出す', () => {
+  it('作れなかった理由は最も新しい実験の分だけを出す', () => {
     const rows = [
       valueRow('戻した画像', '複素数の値は渡せません。', '2'),
       valueRow('縮めた数', '古い理由。'),
@@ -192,7 +192,7 @@ describe('式で組み立てた課題の、推論パッケージの一覧', () =
     })
     const go = await screen.findByRole('button', { name: '問題の設定の段階へ' })
     expect(greens(container)).toEqual(['問題の設定の段階へ'])
-    // 学習の足りない問題の案内は, 式で組み立てた課題の案内に替わる
+    // 学習の足りない問題の案内は式で組み立てた課題の案内に替わる
     expect(screen.queryByRole('button', { name: '学習・評価の段階へ' })).toBeNull()
     expect(ways()).toEqual(['実験の一覧から登録', '場所で登録', '見本の推論パッケージを入れる'])
     fireEvent.click(go)

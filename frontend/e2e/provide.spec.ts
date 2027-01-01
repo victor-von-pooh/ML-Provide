@@ -492,7 +492,7 @@ test('日々の売上の見本に問題の設定をつなぐと, 損得, 根拠,
   await expect(under).toHaveValue('3')
 })
 
-test('役割が列の予測でない問題の設定は, つなぐとまだ扱わないと出し, 既定は推論パッケージのまま', async ({
+test('役割が列の予測でない問題の設定はつなぐとまだ扱わないと出し, 既定は推論パッケージのまま', async ({
   page,
 }) => {
   await page.goto('/')
@@ -532,7 +532,7 @@ test('効果を確率の差で渡すと, 向きの欄が出て, 無作為の試�
   await expect(page.getByText(/行動を無作為に割り当てた試験で確認する/)).toBeVisible()
 })
 
-test('バージョン 3 の領域の推論パッケージは, 結論の決め方を出さずに件数と 1 件の領域を見せる', async ({
+test('バージョン 3 の領域の推論パッケージは結論の決め方を出さずに件数と 1 件の領域を見せる', async ({
   page,
 }) => {
   const root = path.resolve(import.meta.dirname, '.work', 'v3')
@@ -685,7 +685,7 @@ test('一覧の URL の add=experiments で実験の一覧のダイアログが�
   await expect(dialog).toHaveCount(0)
 })
 
-test('判定が赤の実験は, 実験の一覧で判定と「承知の上で登録する」を出す', async ({ page }) => {
+test('判定が赤の実験は実験の一覧で判定と「承知の上で登録する」を出す', async ({ page }) => {
   await page.goto('/')
   await (await addWay(page, '実験の一覧から登録')).click()
   const dialog = page.getByRole('dialog', { name: '実験の一覧から登録' })
@@ -1502,7 +1502,7 @@ test('クラスタリングのテンプレートの実験の中に作ったグ�
       name: '学習のグループの安定性 (モデル、比べる相手、差)',
     })
     await expect(stability.locator('tbody tr').nth(2)).toContainText('+0.070')
-    // 学習の表を渡さずに作った推論パッケージ (バージョン 9) は, 群の中心から遠い行の欄と絞る欄を持たない
+    // 学習の表を渡さずに作った推論パッケージ (バージョン 9) は群の中心から遠い行の欄と絞る欄を持たない
     await expect(page.getByText('グループの中心から遠い行', { exact: true })).toHaveCount(0)
     await expect(page.getByLabel('遠さで絞る')).toHaveCount(0)
     await expect(page.getByRole('heading', { name: '結論の決め方' })).toHaveCount(0)
@@ -1947,12 +1947,12 @@ test('元の単位に戻さずに作った配列の推論パッケージと結�
     await page.getByRole('button', { name: '推論する' }).click()
     await expect(page.getByText('この結果: 判定できない')).toBeVisible({ timeout: 30_000 })
     await expect(note).toContainText('予測は標準化されたままの値です。')
-    // 直し方が指すボタンと欄は, 上で推論パッケージを作ったときのもの
+    // 直し方が指すボタンと欄は上で推論パッケージを作ったときのもの
     for (const name of ['推論パッケージを足す', '学習の結果から作る', '予測の値の単位'])
       await expect(note).toContainText(`「${name}」`)
     await expect(page.getByText(/測った RMSE は/)).toHaveCount(0)
 
-    // 正解と予測は並べても, 差と誤差は, 図にも件の一覧にも出さない
+    // 正解と予測は並べても, 差と誤差は図にも件の一覧にも出さない
     const card = page.getByRole('region', { name: /^1 件ごとの入力/ })
     await expect(card.getByRole('figure')).toHaveCount(3)
     await expect(card.getByRole('figure', { name: '予測 (元の単位でない値)' })).toBeVisible()
@@ -2429,7 +2429,7 @@ test('学習済みの埋め込みのグループ分けの推論パッケージ�
     await expect(rows.locator('tbody tr').first().locator('td').last()).not.toBeEmpty()
     await page.getByLabel('状態で絞る').selectOption('')
 
-    // 学習に無い淡い赤の写真は, 赤の群に入るが群の中心から遠い
+    // 学習に無い淡い赤の写真は赤の群に入るが群の中心から遠い
     await expect(
       page.getByText(/^1 行はグループの中心から学習のときより遠い \(.*グループ 0 1 行\)/),
     ).toBeVisible()
@@ -2451,7 +2451,7 @@ test('学習済みの埋め込みのグループ分けの推論パッケージ�
     await expect(rows.locator('tbody tr')).toHaveCount(1)
     await expect(rows.locator('tbody tr').first()).toContainText('n5_pale.png')
     await expect(rows.locator('tbody tr').first()).toContainText('遠い')
-    // 遠くない行は, 赤の群の残りの 2 枚
+    // 遠くない行は赤の群の残りの 2 枚
     await page.getByLabel('遠さで絞る').selectOption('false')
     await expect(rows.locator('tbody tr')).toHaveCount(2)
   } finally {
@@ -2488,7 +2488,7 @@ test('条件を変えた段をつないだ結果に名前を付けて、答え�
   }
 
   // 段をつなぐ画面の「この問題の結果」に, 後の結果は前の結果との違いの案で並ぶ. 推論する
-  // データの既定は, 前に段をつないで推論したファイル
+  // データの既定は前に段をつないで推論したファイル
   await page.goto(`/chains/${problem}`)
   await expect(page.getByLabel(/推論するデータ/)).toHaveValue(
     fs.realpathSync(String(places.source)),

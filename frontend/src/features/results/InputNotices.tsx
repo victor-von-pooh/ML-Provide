@@ -57,7 +57,7 @@ export function InputNotices({
   checked?: boolean
   /** 段をつないだ結果か */
   chained?: boolean
-  /** 重複する行の予測を入れた行の数 (段をつないだ結果は, 入れた段ごとに段の呼び方も) */
+  /** 重複する行の予測を入れた行の数 (段をつないだ結果は入れた段ごとに段の呼び方も) */
   copied?: { part: string | null; rows: number }[]
   /** 出す部分 (all は全て, top は結論の上に置く注意, unused は推論に使わなかった列の補足) */
   part?: 'all' | 'top' | 'unused'
@@ -114,8 +114,8 @@ export function InputNotices({
         <Card tone="accent" landmark={false}>
           <p className="text-sm">
             {everyStep(columns, horizon)
-              ? `各行の予測は、その行の時点の 1 期先から ${horizon} 期先までの値です。`
-              : `各行の予測は、その行の時点から ${laterText(horizon, freq)}の値です。`}
+              ? `各行の予測はその行の時点の 1 期先から ${horizon} 期先までの値です。`
+              : `各行の予測はその行の時点から ${laterText(horizon, freq)}の値です。`}
             {timed &&
               (everyStep(columns, horizon)
                 ? 'いちばん先の時点は target_time の列にあります。'

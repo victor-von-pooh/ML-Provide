@@ -78,7 +78,7 @@ const rows: Rows = {
   titles: [null, null, null, null],
 }
 
-/** 1 件の音声の見本 (入力が動かされた行は, 入力の場所の代わりに理由) */
+/** 1 件の音声の見本 (入力が動かされた行は入力の場所の代わりに理由) */
 function preview(index: number): ArtifactPreview {
   const moved = index === 2
   return {
@@ -120,10 +120,10 @@ const moved =
 
 const outlined = '長い音の波形は、短い区間ごとの一番小さい値と一番大きい値を結んで描いています。'
 
-/** 1 件の入力か出力の波形 (出力は, チャンネルごとに大きさが違う) */
+/** 1 件の入力か出力の波形 (出力はチャンネルごとに大きさが違う) */
 function arrays(index: number, side: 'input' | 'output', channel: number): ResultArrays {
   const input = side === 'input'
-  // 動かした入力は, 図も読めない
+  // 動かした入力は図も読めない
   if (input && index === 2) return { row: index, name: null, panels: {}, note: moved }
   const view = wave(
     input ? [-0.8, 0.8] : [-0.2 * (channel + 1), 0.2 * (channel + 1)],
@@ -243,7 +243,7 @@ describe('音声の結果の画面', () => {
       '/api/results/r1/inputs/1/file',
     )
 
-    // 入力を動かした行は, 出力だけを鳴らして理由を出す
+    // 入力を動かした行は出力だけを鳴らして理由を出す
     fireEvent.change(screen.getByLabelText('行 (#)'), { target: { value: '2' } })
     expect(await screen.findByText(/入力の音声 noisy\/02.wav が/)).toBeInTheDocument()
     expect(screen.getByLabelText('出力の音声')).toHaveAttribute(
@@ -320,14 +320,14 @@ describe('音声の結果の画面', () => {
       screen.getByText(/推論できなかった区間が 3 件あります。その所は無音です。/),
     ).toBeInTheDocument()
 
-    // 答えの無い録音は, 渡した録音だけを聞ける
+    // 答えの無い録音は渡した録音だけを聞ける
     fireEvent.change(field, { target: { value: '2' } })
     expect(screen.queryByLabelText('出力の音声 (録音の全体)')).not.toBeInTheDocument()
     expect(link()).toBeNull()
     expect(screen.getByText('この録音には、推論できた区間がありません。')).toBeInTheDocument()
   })
 
-  it('別々の音に分けた録音の出力は、録音の長さのまま 1 つずつ聞ける', async () => {
+  it('別々の音に分けた録音の出力は録音の長さのまま 1 つずつ聞ける', async () => {
     now.result = {
       ...result,
       output_runs: [{ name: 'mix/06.wav', steps: 80, empty: 0, seconds: 120 }],
@@ -362,7 +362,7 @@ describe('音声の結果の画面', () => {
     expect(screen.getAllByText(outlined)).toHaveLength(1)
   })
 
-  it('左右の音は、一緒にも 1 つずつも聞ける', async () => {
+  it('左右の音は一緒にも 1 つずつも聞ける', async () => {
     now.extra = { shape: [2, 2000], parts: ['左', '右'], apart: false }
     renderPage()
     expect(await screen.findByLabelText('出力の音声')).toHaveAttribute(
@@ -391,7 +391,7 @@ describe('音声の結果の画面', () => {
     expect(screen.queryByText(/別々の音を/)).not.toBeInTheDocument()
   })
 
-  it('式で分けた音は、値の名前で 1 つずつ並べる', async () => {
+  it('式で分けた音は値の名前で 1 つずつ並べる', async () => {
     const formula = {
       name: '分けた音',
       formula: 'S(audio)',
@@ -417,7 +417,7 @@ describe('音声の結果の画面', () => {
     renderPage()
     expect(await screen.findByLabelText(`出力の音声 (${SHOWN_PARTS} つ目)`)).toBeInTheDocument()
     expect(screen.queryByLabelText('出力の音声 (9 つ目)')).not.toBeInTheDocument()
-    expect(screen.getByText(/残りの 4 つは、.wav のファイルに入っています/)).toBeInTheDocument()
+    expect(screen.getByText(/残りの 4 つは .wav のファイルに入っています/)).toBeInTheDocument()
     expect(Math.max(...now.asked)).toBe(SHOWN_PARTS - 1)
   })
 })

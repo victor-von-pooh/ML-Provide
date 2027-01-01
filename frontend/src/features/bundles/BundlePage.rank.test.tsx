@@ -141,7 +141,7 @@ describe('ランキングの推論パッケージの画面', () => {
     expect(k).toHaveAttribute('aria-invalid', 'true')
     fireEvent.change(screen.getByLabelText(/^並べる件数 K/), { target: { value: '2' } })
     fireEvent.click(screen.getByLabelText('前に反応したアイテムを除く'))
-    // 欄にまたがるエラーは, 押せないボタンの説明として読ませる
+    // 欄にまたがるエラーは押せないボタンの説明として読ませる
     expect(submit).toHaveAccessibleDescription(
       expect.stringContaining('前に反応したアイテムの表を選ぶ'),
     )

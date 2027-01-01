@@ -12,7 +12,7 @@ const after: GivenSide = {
 test('渡す側の名前と、もう片方が要らないことを言う', () => {
   expect(sideLabel(after)).toBe('推論するデータ (「後」の画像のファイルか、画像を並べたフォルダ)')
   expect(sideHint(after)).toBe(
-    '「後」の画像だけを使う。組にして学習した「前」の画像は要らない。学習のときと同じ置き方のフォルダも渡せる。読めない件は、理由を付けて飛ばす。',
+    '「後」の画像だけを使う。組にして学習した「前」の画像は要らない。学習のときと同じ置き方のフォルダも渡せる。読めない件は理由を付けて飛ばす。',
   )
 })
 
@@ -26,7 +26,7 @@ test('写真と組にした配列だけを使う式では、フォルダで渡�
   const grid = { name: '温度', kind: 'array', unneeded: [] }
   expect(sideLabel(grid)).toBe('推論するデータ (「温度」の配列を並べたフォルダ)')
   expect(sideHint(grid)).toBe(
-    '「温度」の配列だけを使う。学習のときと同じ置き方のフォルダも渡せる。読めない件は、理由を付けて飛ばす。',
+    '「温度」の配列だけを使う。学習のときと同じ置き方のフォルダも渡せる。読めない件は理由を付けて飛ばす。',
   )
 })
 
@@ -63,7 +63,7 @@ test('どちらも使う式では、2 つとも要ることと置き方を言う
     text,
   }
   expect(pairLabel(pair)).toBe('推論するデータ (「写真」の画像と「音」の音声を入れたフォルダ)')
-  expect(pairHint(pair)).toBe(`${text}相手の無い件と読めない件は、理由を付けて飛ばします。`)
+  expect(pairHint(pair)).toBe(`${text}相手の無い件と読めない件は理由を付けて飛ばします。`)
   const beside = { sides: pair.sides.map(({ kind }) => ({ name: null, kind })), text }
   expect(pairLabel(beside)).toBe('推論するデータ (画像と音声を入れたフォルダ)')
 })

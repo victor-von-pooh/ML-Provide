@@ -473,7 +473,7 @@ function OrdersCard({ result, decided }: { result: Result; decided: OrderDecisio
           )}
           <p className="px-4 pb-3 text-xs text-ink-3">
             発注の数の大きい順。
-            (上限に到達した商品が上に来る)。前の期間の合計の無い商品は、前の期間と同じ数の発注を数えない。
+            (上限に到達した商品が上に来る)。前の期間の合計の無い商品は前の期間と同じ数の発注を数えない。
           </p>
         </div>
       )}

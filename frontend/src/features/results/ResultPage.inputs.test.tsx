@@ -93,7 +93,7 @@ async function readTable() {
 }
 
 describe('ユーザーが入れたデータの列', () => {
-  it('入力の status と level は、見出しも値もそのまま出す', async () => {
+  it('入力の status と level は見出しも値もそのまま出す', async () => {
     renderPage()
     const { heads, cell } = await readTable()
     expect(heads).toContain('status (入力)')

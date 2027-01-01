@@ -95,7 +95,7 @@ describe('正解の列が複数の推論パッケージの結果', () => {
     shown = base
   })
 
-  it('先の行を足した結果は、件数に足した行が入ることを添える', async () => {
+  it('先の行を足した結果は件数に足した行が入ることを添える', async () => {
     shown = {
       ...base,
       ahead: { horizon: 3, part: null, time: '日付', added: 1 },
@@ -103,7 +103,7 @@ describe('正解の列が複数の推論パッケージの結果', () => {
     renderPage()
     expect(
       await screen.findByText(
-        'このうち 1 件は、先の日の答えのために足した行。列ごとの予測は「詳しく見る」の表にある。',
+        'このうち 1 件は先の日の答えのために足した行。列ごとの予測は「詳しく見る」の表にある。',
       ),
     ).toBeInTheDocument()
   })

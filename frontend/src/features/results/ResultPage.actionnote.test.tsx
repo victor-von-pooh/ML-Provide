@@ -129,7 +129,7 @@ function renderPage() {
 
 const NOTE = /迷ったら、上の結論と同じ決め方の「行動」の列を見る。/
 const TRIED =
-  /前提を変えて試している間も、表の「行動」は、動かす前の前提で決めた答えのまま。試した前提での答えは、上の結論と「前提を変えて試す」に出ている。/
+  /前提を変えて試している間も、表の「行動」は動かす前の前提で決めた答えのまま。試した前提での答えは上の結論と「前提を変えて試す」に出ている。/
 
 describe('予測と判断の表の上の、どの列を見るかの文', () => {
   it('行動、予測、判断の列を # と状態の次に置き、見出しのまとまりで入力の列と分ける', async () => {
@@ -151,7 +151,7 @@ describe('予測と判断の表の上の、どの列を見るかの文', () => {
     const table = await screen.findByRole('table', { name: '予測と判断の表' })
     expect(within(table).getByRole('columnheader', { name: '行動' })).toBeInTheDocument()
     expect(table.querySelector('thead tr[aria-hidden="true"]')).toBeNull()
-    // クラスの言い方と, 中身の無い理由の列を出さない決まりは, 古い結果でも同じ
+    // クラスの言い方と, 中身の無い理由の列を出さない決まりは古い結果でも同じ
     const cells = within(table)
       .getAllByRole('cell')
       .map((cell) => cell.textContent)
@@ -229,20 +229,20 @@ describe('予測と判断の表の上の、どの列を見るかの文', () => {
     expect(cells).not.toContain('1 (傘を持っていく必要がある)')
   })
 
-  it('予測しなかった行が無い結果は、理由の列を出さない', async () => {
+  it('予測しなかった行が無い結果は理由の列を出さない', async () => {
     renderPage()
     const table = await screen.findByRole('table', { name: '予測と判断の表' })
     expect(within(table).queryByRole('columnheader', { name: '理由' })).toBeNull()
   })
 
-  it('予測しなかった行がある結果は、今のページの理由が空でも理由の列を出す', async () => {
+  it('予測しなかった行がある結果は今のページの理由が空でも理由の列を出す', async () => {
     shown = { ...umbrella, summary: { rows: 2, predicted: 1, skipped: 1 } } as unknown as Result
     renderPage()
     const table = await screen.findByRole('table', { name: '予測と判断の表' })
     expect(within(table).getByRole('columnheader', { name: '理由' })).toBeInTheDocument()
   })
 
-  it('振り分けの結果は、見る列と確率が低くても行動する理由を出し、確率の列を課題の言葉で出す', async () => {
+  it('振り分けの結果は見る列と確率が低くても行動する理由を出し、確率の列を課題の言葉で出す', async () => {
     renderPage()
     await screen.findByRole('table', { name: '予測と判断の表' })
     expect(await screen.findByText(NOTE)).toHaveTextContent(
@@ -251,10 +251,10 @@ describe('予測と判断の表の上の、どの列を見るかの文', () => {
     expect(
       screen.getByRole('columnheader', { name: '傘を持っていく必要がある確率' }),
     ).toBeInTheDocument()
-    // 結論の決め方の欄は、変わるのが「判断」の列だけだと言う
+    // 結論の決め方の欄は変わるのが「判断」の列だけだと言う
     expect(
       screen.getByText(
-        'ここで変わるのは、下の「予測と判断の表」の「判断」の列だけ。結論と「行動」の列は、見逃しと空振りの損で決めているので変わらない。',
+        'ここで変わるのは下の「予測と判断の表」の「判断」の列だけ。結論と「行動」の列は、見逃しと空振りの損で決めているので変わらない。',
       ),
     ).toBeInTheDocument()
   })
@@ -277,14 +277,14 @@ describe('予測と判断の表の上の、どの列を見るかの文', () => {
     expect(screen.getByText(NOTE)).toBeInTheDocument()
   })
 
-  it('正解の列が複数の結果は、結論の決め方の欄が無いので出さない', async () => {
+  it('正解の列が複数の結果は結論の決め方の欄が無いので出さない', async () => {
     bundle = bundleOf(['rain', 'temp'])
     renderPage()
     await screen.findByRole('table', { name: '予測と判断の表' })
     expect(screen.queryByText(NOTE)).not.toBeInTheDocument()
   })
 
-  it('効果を確率の差で渡した選ぶ型は、予測が確率の高いクラスと結び付かないので出さない', async () => {
+  it('効果を確率の差で渡した選ぶ型は予測が確率の高いクラスと結び付かないので出さない', async () => {
     shown = {
       ...umbrella,
       decision: {

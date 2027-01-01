@@ -9,15 +9,15 @@ import { clusterColumnNames, metricName, metricNote, stabilityName } from './lab
 
 /** 群分けの推論パッケージで使えない機能 (出力が行ごとの群のため) */
 export const CLUSTER_UNSUPPORTED =
-  'この推論パッケージは行ごとに最も近いグループを出すので、結論はグループごとの件数と特徴。結論の決め方と意思決定は、数や種類を予測する推論パッケージで使うため、ここでは使えない。'
+  'この推論パッケージは行ごとに最も近いグループを出すので、結論はグループごとの件数と特徴。結論の決め方と意思決定は数や種類を予測する推論パッケージで使うため、ここでは使えない。'
 
 /** 群分けの推論パッケージの画面に問題の欄が無い理由 (学習した符号化器のパッケージ) */
 export const CLUSTER_NO_PROBLEM =
-  '問題の欄はない。グループの数とグループを作る列は、推論パッケージを作るときに学習の実験からコピーした。'
+  '問題の欄はない。グループの数とグループを作る列は推論パッケージを作るときに学習の実験からコピーした。'
 
 /** 学習済みの埋め込みの群分けの推論パッケージの画面に問題の欄が無い理由 */
 export const READY_CLUSTER_NO_PROBLEM =
-  '問題の欄はない。グループの数とグループの中心は、推論パッケージを作るときにテンプレートの成果物からコピーした。'
+  '問題の欄はない。グループの数とグループの中心は推論パッケージを作るときにテンプレートの成果物からコピーした。'
 
 /** 群の要約の最後の行の名前 (ML-EDA と ML-Inference と同じ) */
 export const ALL_ROWS = '全体'
@@ -25,7 +25,7 @@ export const ALL_ROWS = '全体'
 /**
  * 群に割り当てた行の表の見出し. 行の位置 (index) は画面の行の番号なので「#」. 他の列 (グループ,
  * 距離など) の名前は ML-Inference の表を /api/names から読む (CSV の見出しは英字のまま).
- * 中心から遠いかの列 (far) の見出しは, 遠さの上限を持つ推論パッケージ (バージョン 16 と 17) の
+ * 中心から遠いかの列 (far) の見出しは遠さの上限を持つ推論パッケージ (バージョン 16 と 17) の
  * 結果だけ (バージョン 9 と 10 の結果の far は元の列のため)
  */
 export function clusterHeadings(farred: boolean): Record<string, string> {
@@ -43,7 +43,7 @@ const CLUSTER_LEAD = ['index', 'group', 'distance', 'status', 'reason']
  */
 export function clusterRowColumns(columns: string[], farred = false): string[] {
   const present = new Set(columns)
-  // 中心から遠いかの列は, 遠さの上限を持つ推論パッケージの結果だけ距離の次 (他の結果の far は元の列)
+  // 中心から遠いかの列は遠さの上限を持つ推論パッケージの結果だけ距離の次 (他の結果の far は元の列)
   const lead = farred ? ['index', 'group', 'distance', 'far', 'status', 'reason'] : CLUSTER_LEAD
   const ordered = lead.filter((name) => present.has(name))
   const placed = new Set([...ordered, 'decision'])
@@ -152,8 +152,8 @@ export function clusterRepresentatives(result: Result): ClusterRepresentatives[]
 }
 
 /**
- * 代表の行の, 群を作る列の値の見せ方. 数の列 (群の要約が平均の列) の値は, 文字でも数に
- * 読めれば数として見せる (数にできない値を含む列は, 予測の表で文字の列になるため)
+ * 代表の行の, 群を作る列の値の見せ方. 数の列 (群の要約が平均の列) の値は文字でも数に
+ * 読めれば数として見せる (数にできない値を含む列は予測の表で文字の列になるため)
  */
 export function representativeValue(value: unknown, numeric: boolean): unknown {
   if (numeric && typeof value === 'string' && value.trim() !== '') {

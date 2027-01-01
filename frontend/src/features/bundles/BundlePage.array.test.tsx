@@ -51,7 +51,7 @@ const bundle: Bundle = {
   uses_problem: false,
   value_unit: 'unsure',
   unit_note: {
-    text: 'この推論パッケージは、予測を元の単位に戻す値を持っていません。',
+    text: 'この推論パッケージは予測を元の単位に戻す値を持っていません。',
     next: '標準化して学習した場合は、推論パッケージを作り直してください。',
   },
 }

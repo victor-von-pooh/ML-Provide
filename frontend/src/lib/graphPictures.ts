@@ -18,12 +18,12 @@ export interface NamedSpot extends Spot {
   name: string
 }
 
-/** 図の中の 1 つの頂点 (side は, 名前を書く向き. 右を 0 とした時計回りのラジアン) */
+/** 図の中の 1 つの頂点 (side は名前を書く向き. 右を 0 とした時計回りのラジアン) */
 export interface DrawnNode extends NamedSpot {
   side: number
 }
 
-/** 図の中の 1 本の辺 (shift は, 同じ 2 つの頂点を結ぶ辺が重ならないように線をずらす量 (px)) */
+/** 図の中の 1 本の辺 (shift は同じ 2 つの頂点を結ぶ辺が重ならないように線をずらす量 (px)) */
 export interface DrawnEdge {
   start: NamedSpot
   end: NamedSpot
@@ -56,7 +56,7 @@ export type Look =
   | { kind: 'steps'; steps: number[] }
   | { kind: 'amount'; low: number; high: number }
 
-/** 濃淡の色 (値の小さい方から. ダークは, 値が大きいほど明るくなる) */
+/** 濃淡の色 (値の小さい方から. ダークは値が大きいほど明るくなる) */
 const COLORS = rampColors('values', false).map(
   (light, level) => `light-dark(${light}, ${rampColors('values', true)[level] ?? light})`,
 )
@@ -99,7 +99,7 @@ export function valueLook(graphs: PicturedGraph[], column: string): Look | null 
     return { kind: 'steps', steps: kinds }
   }
   const [low, high] = [kinds[0] ?? 0, kinds[kinds.length - 1] ?? 0]
-  // 計算の端数で 0 にならなかった値 (1e-25 など) は, 範囲の端を 0 と書く
+  // 計算の端数で 0 にならなかった値 (1e-25 など) は範囲の端を 0 と書く
   const tiny = (high - low) * 1e-6
   const rounded = (value: number) => (Math.abs(value) < tiny ? 0 : value)
   return { kind: 'amount', low: rounded(low), high: rounded(high) }
@@ -179,7 +179,7 @@ export function drawPicture(picture: GraphPicture): Drawing {
     if (!edge) continue
     const { start, end } = edge
     const angle = (Math.atan2((end.top - start.top) * ratio, end.left - start.left) * 180) / Math.PI
-    // 自分に戻る辺の輪は, 頂点の上に描く
+    // 自分に戻る辺の輪は頂点の上に描く
     lines.get(start)?.push(start === end ? 270 : angle)
     lines.get(end)?.push(start === end ? 270 : angle + 180)
   }

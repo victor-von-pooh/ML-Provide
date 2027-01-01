@@ -111,7 +111,7 @@ function rules(results: Result[]): CompareSection {
 }
 
 /**
- * 結論の全体の文. 元の実験の判定が赤の結果は, 結果の画面と同じく文の代わりにまだ出していないことを
+ * 結論の全体の文. 元の実験の判定が赤の結果は結果の画面と同じく文の代わりにまだ出していないことを
  * 出す (判定を見ずに結論を使わないため)
  */
 function conclusionText(r: Result): string {
@@ -181,7 +181,7 @@ function decisions(results: Result[]): CompareSection | null {
       ),
     ).values(),
   ]
-  // 意思決定の決め方の値は, 型の欄に無いもの (陽性のクラスなど) も出す
+  // 意思決定の決め方の値は型の欄に無いもの (陽性のクラスなど) も出す
   const known = new Set(['type', ...fields.map((field) => field.key)])
   const extra = [
     ...new Set(
@@ -240,7 +240,7 @@ function decisions(results: Result[]): CompareSection | null {
         '予測の値どおりに置いた損',
         results.map((r) => summary(r, 'baseline_cost')),
       ),
-      // 基準のやり方の見込みは, 選ぶ型は得, 他の型は損 (上の見込みの得と損の行と同じ向き)
+      // 基準のやり方の見込みは選ぶ型は得, 他の型は損 (上の見込みの得と損の行と同じ向き)
       ...baselines.flatMap((name) =>
         (['得', '損'] as const).map((side) =>
           row(
@@ -414,7 +414,7 @@ interface BaselineGap {
 /**
  * 比べる相手と, 比べる相手との損の差 (損を数えていなければ null)
  *
- * 目的変数の作り方が違う結果どうしは, 損の物差しが違うので, 損の数でなくこの差で比べる
+ * 目的変数の作り方が違う結果どうしは損の物差しが違うので, 損の数でなくこの差で比べる
  */
 export function baselineGap(
   loss: AheadTally['loss'] | undefined,
@@ -562,7 +562,7 @@ function chainSections(results: Result[]): CompareSection[] {
     ),
   ]
   const part = (r: Result, name: string) => r.chain?.parts?.find((item) => item.id === name)
-  // 段の呼び方 (「2 段目「傘」」) は, その段がある一番新しい結果の段の順で決める
+  // 段の呼び方 (「2 段目「傘」」) はその段がある一番新しい結果の段の順で決める
   const order = [...results].reverse().flatMap((r) => r.chain?.parts ?? [])
   const sources = results.map((r) => r.source ?? null)
   const inputs: CompareSection = {
@@ -629,9 +629,9 @@ function chainSections(results: Result[]): CompareSection[] {
 
 /** 比べの表のまとまりを作る (どの結果にも値の無い行と, 行の無いまとまりは除く) */
 export function compareSections(results: Result[]): CompareSection[] {
-  // 段をつないだ結果どうしは, 答え合わせの数と何で推論したかを並べる
+  // 段をつないだ結果どうしは答え合わせの数と何で推論したかを並べる
   if (isChainComparison(results)) return tidy(chainSections(results))
-  // 群分けの結果どうしは, 結論の決め方, 判断の内訳, 意思決定の代わりに群の要約を並べる
+  // 群分けの結果どうしは結論の決め方, 判断の内訳, 意思決定の代わりに群の要約を並べる
   const body = isClusterComparison(results)
     ? clusterSections(results)
     : [rules(results), ...conclusions(results), decisions(results)]

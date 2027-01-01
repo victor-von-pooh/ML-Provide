@@ -149,7 +149,7 @@ beforeEach(() => {
   calls.sideText.mockImplementation((url) => Promise.resolve(`${url} の文`))
 })
 
-/** 見比べの画面を描く (推論パッケージの画面は, 移った先が分かる文だけにする) */
+/** 見比べの画面を描く (推論パッケージの画面は移った先が分かる文だけにする) */
 function renderAt(path: string) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
@@ -208,7 +208,7 @@ describe('見比べの画面', () => {
     ).toBeInTheDocument()
     expect(
       screen.getByText(
-        '「新しいモデル」が選ばれた割合は、「前のモデル」より 67 ポイント高くなりました (差の 90 % の信頼区間は +10 から +90 ポイント)。',
+        '「新しいモデル」が選ばれた割合は「前のモデル」より 67 ポイント高くなりました (差の 90 % の信頼区間は +10 から +90 ポイント)。',
       ),
     ).toBeInTheDocument()
     expect(screen.getByText('見た人は 1 人です。')).toBeInTheDocument()
@@ -379,7 +379,7 @@ describe('文の見比べの画面', () => {
     await waitFor(() => expect(button('同じくらい')).toBeEnabled())
   })
 
-  it('何も書かれていない文は、そのことが分かる', async () => {
+  it('何も書かれていない文はそのことが分かる', async () => {
     server.view = WRITTEN
     calls.sideText.mockImplementation((url) =>
       Promise.resolve(url.endsWith('left') ? '  ' : '文です'),
@@ -399,7 +399,7 @@ describe('文の見比べの画面', () => {
     renderAt('/side-by-side/c1')
     const card = await screen.findByRole('region', { name: '見比べた結果' })
     expect(card).toHaveTextContent(
-      `${alike}違った件だけで数えると、選ばれた割合は、2 つとも同じです`,
+      `${alike}違った件だけで数えると、選ばれた割合は 2 つとも同じです`,
     )
     expect(card.textContent.split(alike)).toHaveLength(2)
     expect(card).toHaveTextContent('あと最大 2 組を見ると、分かるかもしれません。')

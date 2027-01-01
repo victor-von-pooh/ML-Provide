@@ -14,7 +14,7 @@ describe('推論に渡したデータの注意', () => {
     const note = screen.getByRole('note', { name: '推論に渡したデータの注意' })
     expect(note).toHaveTextContent('その行の時点から 3 期先の値です。')
     expect(note).toHaveTextContent('target_time の列')
-    // 前の推論の結果の列は、列の名前を入れて、予測を使っていないことと直し方を出す
+    // 前の推論の結果の列は列の名前を入れて、予測を使っていないことと直し方を出す
     expect(note).toHaveTextContent(
       'ファイルにある prediction は前の推論の結果の列なので、推論には使っていません。',
     )
@@ -38,7 +38,7 @@ describe('推論に渡したデータの注意', () => {
     expect(note).toHaveTextContent('推論に使わなかった列: 天気概況。')
   })
 
-  it('学習のデータと照らし合わせた結果は、学習のデータに無い列と言い切り、使いたいときにすることを出す', () => {
+  it('学習のデータと照らし合わせた結果は学習のデータに無い列と言い切り、使いたいときにすることを出す', () => {
     render(<InputNotices horizon={null} unused={['天気概況']} columns={[]} checked />)
     const note = screen.getByRole('note', { name: '推論に渡したデータの注意' })
     expect(note).toHaveTextContent(
@@ -66,7 +66,7 @@ describe('推論に渡したデータの注意', () => {
     ])
   })
 
-  it('段をつないだ結果は、どの段にも無い列と書き、列を使いたい段を指す', () => {
+  it('段をつないだ結果はどの段にも無い列と書き、列を使いたい段を指す', () => {
     render(<InputNotices horizon={null} unused={['memo', 'note']} columns={[]} checked chained />)
     const note = screen.getByRole('note', { name: '推論に渡したデータの注意' })
     expect(note).toHaveTextContent('どの段の学習のデータにも無い列なので、モデルは使っていません。')
@@ -76,7 +76,7 @@ describe('推論に渡したデータの注意', () => {
     expect(note).toHaveTextContent('学習・評価の段階で、列を使いたい段を学習し直してください。')
   })
 
-  it('照らし合わせる前に保存した結果は、学習のデータに無いとは言い切らない', () => {
+  it('照らし合わせる前に保存した結果は学習のデータに無いとは言い切らない', () => {
     render(<InputNotices horizon={null} unused={['memo']} columns={[]} />)
     const note = screen.getByRole('note', { name: '推論に渡したデータの注意' })
     expect(note).toHaveTextContent('モデルが使わない列なので、推論には使っていません。')
@@ -84,7 +84,7 @@ describe('推論に渡したデータの注意', () => {
     expect(screen.getByText('この列も推論に使いたいとき')).toBeInTheDocument()
   })
 
-  it('1 期先からの全てを当てた結果は、いちばん先の期だけの予測のように書かない', () => {
+  it('1 期先からの全てを当てた結果はいちばん先の期だけの予測のように書かない', () => {
     const columns = [
       'target_time',
       'prediction',
@@ -122,7 +122,7 @@ describe('推論に渡したデータの注意', () => {
     expect(note).not.toHaveTextContent('memo')
   })
 
-  it('段をつないだ結果は、重複する行の予測を入れた段を呼び方で指し、1 文にまとめる', () => {
+  it('段をつないだ結果は重複する行の予測を入れた段を呼び方で指し、1 文にまとめる', () => {
     render(
       <InputNotices
         horizon={null}

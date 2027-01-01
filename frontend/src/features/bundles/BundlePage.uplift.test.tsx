@@ -185,7 +185,7 @@ describe('効果の推論パッケージの画面', () => {
         basis: null,
         text: '意思決定: 配る (配る数の上限 30)',
         issues: [],
-        guard_note: 'ガードレール指標「苦情」は、推論の段階では数えません。',
+        guard_note: 'ガードレール指標「苦情」は推論の段階では数えません。',
       },
     })
     show()
@@ -193,7 +193,7 @@ describe('効果の推論パッケージの画面', () => {
     expect(screen.getByText(/推論の判断はこの問題の今の値が既定。/)).toBeInTheDocument()
     expect(screen.getByText(/欄の既定は問題「クーポン」の今の判断。/)).toBeInTheDocument()
     expect(
-      screen.getByText(/ガードレール指標「苦情」は、推論の段階では数えません/),
+      screen.getByText(/ガードレール指標「苦情」は推論の段階では数えません/),
     ).toBeInTheDocument()
   })
 
@@ -256,7 +256,7 @@ describe('効果の推論パッケージの画面', () => {
     expect(
       screen.getAllByText(/処置したとき \(クーポンを配るなど\) の結果の予測/).length,
     ).toBeGreaterThan(0)
-    expect(screen.getAllByText(/処置群は、学習の記録で処置した行/).length).toBeGreaterThan(0)
+    expect(screen.getAllByText(/処置群は学習の記録で処置した行/).length).toBeGreaterThan(0)
     expect(screen.getByText('age, visits')).toBeInTheDocument()
     expect(screen.getByText('coupon')).toBeInTheDocument()
     expect(screen.getByText(/8 件 \(実験の評価は上位 30 %\)/)).toBeInTheDocument()

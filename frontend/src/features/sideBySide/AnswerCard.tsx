@@ -131,7 +131,7 @@ export function AnswerCard({
     return (
       <Card title={`${total} 組に答えました`}>
         <p className="text-sm text-ink-2">
-          結果を見ると、どちらが良いと言えるかが分かります。見た後は、答えを変えられません。
+          結果を見ると、どちらが良いと言えるかが分かります。見た後は答えを変えられません。
         </p>
         <div className="mt-4 flex flex-wrap gap-2">
           <Button variant="primary" disabled={busy} onClick={() => count.mutate()}>
@@ -166,7 +166,7 @@ export function AnswerCard({
       </p>
       <p className="mb-4 text-sm text-ink-2">
         {written && '渡した文に対して、'}
-        良いと思うほうを選びます。どちらがどのモデルかは、見終わると分かります。
+        良いと思うほうを選びます。どちらがどのモデルかは見終わると分かります。
       </p>
       <div className="mx-auto max-w-3xl">
         {drawn.map((each) => (

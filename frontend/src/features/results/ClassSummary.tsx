@@ -88,7 +88,7 @@ export function VerdictLabel({
 
 /**
  * 結論のカード (判定のラベル, 結論の大きな 1 文, 1 文の補足, 正解の列と比べた行動の数).
- * weak のとき (この結果: 失敗) は, 枠を赤にして見出しを「この結論は当てにできません」にし,
+ * weak のとき (この結果: 失敗) は枠を赤にして見出しを「この結論は当てにできません」にし,
  * 理由 (children) をカードの中に入れ, 結論の文は下に灰色の小さな文字で参考として残す
  */
 export function ConclusionCard({
@@ -279,7 +279,7 @@ export function GuardPendingCard({ guard }: { guard: ProblemGuard }) {
   return (
     <Panel title="ガードレール指標">
       <p className="text-[15px]">
-        {`「${guard.name}」${line} は、この結果では数えていません。意思決定をしない問題なので、使う場で数えて守れているかを確認してください。`}
+        {`「${guard.name}」${line} はこの結果では数えていません。意思決定をしない問題なので、使う場で数えて守れているかを確認してください。`}
       </p>
     </Panel>
   )
@@ -434,7 +434,7 @@ export function ResultSide({
   // パスの入力はファイル名だけ (折り返さないため)
   const shown = /^[/~]/.test(source) ? (source.split('/').filter(Boolean).pop() ?? source) : source
   const reading = readingDetail(data.options)
-  // 答え合わせのある結果は, 学習のときの評価が過去のデータでの評価だと分かる名前にする.
+  // 答え合わせのある結果は学習のときの評価が過去のデータでの評価だと分かる名前にする.
   // 学習のときは良くても, 答え合わせが失敗かまだ判断できないときは緑にせず, 1 文を添える
   // (緑のラベルと答え合わせの失敗が並んで食い違って見えないため)
   const aheadChecked = Boolean(data.ahead_tally)

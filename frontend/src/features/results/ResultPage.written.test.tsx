@@ -154,7 +154,7 @@ test.each([
     show({ ...replies, written: { ...replies.written!, way, device: 'mps' } }, asked, talks)
     const card = await screen.findByRole('region', { name: title })
     const note = within(card).getByText(
-      `${head} (値段、日付、在庫など) が正しいかは、確かめていません。学習したデータにも渡した文にも無いことを、本当のように書くことがあります。人に渡す前に、読んで確かめてください。`,
+      `${head} (値段、日付、在庫など) が正しいかは確かめていません。学習したデータにも渡した文にも無いことを、本当のように書くことがあります。人に渡す前に、読んで確かめてください。`,
     )
     const next = within(card).getByText('GPU (mps) で計算した。')
     expect(note.compareDocumentPosition(next)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
@@ -227,7 +227,7 @@ test.each([
   ).toBeInTheDocument()
 })
 
-test('音声の書き起こしは、ファイルと正解の文を並べ、正解と比べた数も今までどおり出す', async () => {
+test('音声の書き起こしはファイルと正解の文を並べ、正解と比べた数も今までどおり出す', async () => {
   const measured = '渡したデータの、学習に使っていない 2 件で測った CER は 0.125 です。'
   show(
     {
@@ -283,7 +283,7 @@ test('音声の書き起こしは、ファイルと正解の文を並べ、正�
   ).toEqual(expect.arrayContaining(['書いた文', 'path', 'transcript', '学習に使った分け方']))
 })
 
-test('渡した文の列を残していない前の結果は、書いた文だけを並べる', async () => {
+test('渡した文の列を残していない前の結果は書いた文だけを並べる', async () => {
   show({ ...replies, written: undefined }, asked.slice(3))
   const card = await screen.findByRole('region', { name: '書いた文' })
   expect(lines(card)).toEqual([3, 4, 5, 6].map((index) => `書いた文: Reply ${index}`))

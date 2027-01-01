@@ -21,7 +21,7 @@ export function SegmentsCard({ result }: { result: Result }) {
   // 文は 1 つの文字にする (JSX の改行で文の途中に空白が入らないように)
   const counts = `見つけた区間は ${found.toLocaleString()} 個。${emptyText}同じクラスの重なる区間は 1 つにつないで秒を数える。`
   const rule = result.segments
-    ? `${segmentsRuleText(result.segments, true)}。確率の境目と除く秒は、推論パッケージを作るときに決めたもの。`
+    ? `${segmentsRuleText(result.segments, true)}。確率の境目と除く秒は推論パッケージを作るときに決めたもの。`
     : null
   return (
     <Card title="クラスごとの区間">

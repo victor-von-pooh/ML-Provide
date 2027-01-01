@@ -56,7 +56,7 @@ export function Player({
   )
 }
 
-/** 並べる 1 つの音 (図の無い音は, 聞くだけ. 入力が画像などなら, 図だけ) */
+/** 並べる 1 つの音 (図の無い音は聞くだけ. 入力が画像などなら, 図だけ) */
 interface Sound {
   key: string
   label: string
@@ -72,7 +72,7 @@ interface Sound {
 /**
  * 音声の出力の結果の, 選んだ行の入力と出力. 並べて聞き比べ, 波形でも見比べる. 出力は結果の wav を,
  * 入力は推論したデータの場所の中のファイルを, ブラウザーの audio の要素で鳴らす. チャンネルが 2 つ以上
- * ある出力は, 1 つずつも聞ける (1 つの音を 2 つに分けた出力は, 一緒に鳴らすと分かれたかを聞けない).
+ * ある出力は 1 つずつも聞ける (1 つの音を 2 つに分けた出力は一緒に鳴らすと分かれたかを聞けない).
  * 左右の音は 1 つの枠にまとめ, 別々の音は枠を分ける
  */
 export function AudioCard({
@@ -165,18 +165,18 @@ export function AudioCard({
       })
     }
   }
-  // 波形は, 入力と出力の音の大きさを見比べられるように, 同じ範囲で描く (見ていないチャンネルも含める)
+  // 波形は入力と出力の音の大きさを見比べられるように, 同じ範囲で描く (見ていないチャンネルも含める)
   const drawn = [given.data?.panels.input, ...views].flatMap((view) =>
     view ? [{ data: view, group: view.view === 'line' ? 'sound' : undefined }] : [],
   )
   const shared = sharedRanges(drawn)
   const ranges = new Map(drawn.map((view, at) => [view.data, shared[at]]))
-  // 入力を読めない理由は, 直し方も入る図の側の文を先に使う
+  // 入力を読めない理由は直し方も入る図の側の文を先に使う
   const silent = !input && result.kind === 'audio' && !given.isPending && !given.data?.note
   const told = [silent ? data?.input_note : null, given.data?.note, waves[0]?.data?.note].filter(
     (text): text is string => !!text,
   )
-  // 前の文に含まれる文は, もう一度は出さない
+  // 前の文に含まれる文はもう一度は出さない
   const notes = told.filter((text, at) => !told.slice(0, at).some((seen) => seen.includes(text)))
   const wrong = waves.find((wave) => wave.error)?.error ?? given.error
   return (
@@ -262,7 +262,7 @@ export function AudioCard({
             {parts.length > listed.length && (
               <p>
                 ここには初めの {listed.length} つを並べています。残りの{' '}
-                {parts.length - listed.length} つは、.wav のファイルに入っています。
+                {parts.length - listed.length} つは .wav のファイルに入っています。
               </p>
             )}
             <p>

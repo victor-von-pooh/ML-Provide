@@ -9,7 +9,7 @@ import { SolidView } from './SolidView'
 /**
  * 見ている件の答えから取り出した立体か平面の形を, 設計や加工のソフトで開けるファイルで受け取る欄.
  * 大きさと, 使う前に知っておくこと (いくつに分かれているかなど) を, 受け取る前に読めるように添える.
- * 立体は, 受け取る前に回して見られる
+ * 立体は受け取る前に回して見られる
  */
 export function ShapeFile({ result, row }: { result: Result; row: number }) {
   const api = useApi()

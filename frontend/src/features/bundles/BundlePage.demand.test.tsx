@@ -136,7 +136,7 @@ describe('需要の推論パッケージの画面', () => {
     for (const term of ['需要', '分位点', '品切れの損', '売れ残りの損', '水準 τ', '発注の数の上限'])
       expect(within(glossary).getByText(term)).toBeInTheDocument()
     expect(glossary).toHaveTextContent('在庫の数の列 stock')
-    expect(screen.getAllByText(/分位点は、需要がその数以下になる見込み/)).toHaveLength(2)
+    expect(screen.getAllByText(/分位点は需要がその数以下になる見込み/)).toHaveLength(2)
     expect(screen.getAllByText(/1 度に発注してよい数の限度/)).toHaveLength(2)
     expect(screen.getByText('0.1, 0.25, 0.5, 0.75, 0.9')).toBeInTheDocument()
     expect(screen.getByText(/3 と 1 \(水準 τ 0.75\)/)).toBeInTheDocument()

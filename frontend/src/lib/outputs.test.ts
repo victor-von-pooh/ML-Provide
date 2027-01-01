@@ -87,7 +87,7 @@ describe('役割と出力の形', () => {
     expect(maskNames(undefined)).toEqual({})
   })
 
-  it('推論するデータの欄の名前は、バージョン 4 の推論パッケージなら入力の項目の種類から、他は推論パッケージの種類から', () => {
+  it('推論するデータの欄の名前はバージョン 4 の推論パッケージなら入力の項目の種類から、他は推論パッケージの種類から', () => {
     expect(sourceLabel('image')).toContain('画像のファイル')
     expect(sourceLabel('capture')).toContain('撮影のフォルダ')
     expect(sourceLabel('point_cloud')).toContain('点群のファイル')

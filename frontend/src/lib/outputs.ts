@@ -71,7 +71,7 @@ export function outputDetails(output: Description['output'], values?: number[] |
   return details
 }
 
-/** 表の出力の結果の表の題 (書いた式で求めた値は, 新しく作ったデータではない) */
+/** 表の出力の結果の表の題 (書いた式で求めた値は新しく作ったデータではない) */
 export function tableTitle(result: Pick<Result, 'formula'>): string {
   return result.formula ? '求めた値の表' : '作った表'
 }
@@ -90,7 +90,7 @@ const TABLE_LEAD = ['index', 'sample', 'seed', 'status', 'reason']
 
 /**
  * 表の出力の結果の予測の表の列の並び. 行の位置, 件の番号, 種, 状態, 理由, 列の符号化の順の列,
- * 残りの列の順. 判断の列 (列の出力でないので空) は出さない. 表の index の列は, 行の位置と
+ * 残りの列の順. 判断の列 (列の出力でないので空) は出さない. 表の index の列は行の位置と
  * 重ならないよう API が「index (入力)」にする
  */
 export function tableRowColumns(columns: string[], table: TableColumn[]): string[] {

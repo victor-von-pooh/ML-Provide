@@ -34,7 +34,7 @@ function besideOf(description: Description): { word: string; columns: string[] }
 }
 
 /**
- * 画像などと表の両方を使う式の, 推論するデータの欄の題 (ほかは null). side は, 組で学習しても片方だけを使
+ * 画像などと表の両方を使う式の, 推論するデータの欄の題 (ほかは null). side は組で学習しても片方だけを使
  * う式の, 渡す側
  */
 export function besideLabel(description: Description, side?: GivenSide | null): string | null {
@@ -49,13 +49,13 @@ export function besideHint(description: Description, side?: GivenSide | null): s
   if (!found) return null
   const { columns } = found
   const word = side ? sideWord(side) : found.word
-  // 組にする 2 つ目の画像などは, 表の列に場所を書く (片方だけを使う式では, 書くのは file_name だけ)
+  // 組にする 2 つ目の画像などは表の列に場所を書く (片方だけを使う式では, 書くのは file_name だけ)
   const files = (side ? [] : (description.materials ?? [])).flatMap(({ kind, column }) =>
     column && WORDS[kind] ? [`列 ${column} に組にする${WORDS[kind]}の場所`] : [],
   )
   const cells = [`列 file_name に${word}の場所`, ...files, `列 ${columns.join('、')} に値`]
   const recorded = description.reading.loader === 'lerobot'
-  // 前後の行を使う式は, 名前の順がずれると違う行と組にする. 写真のフォルダで学習した式では, 求める値の
+  // 前後の行を使う式は名前の順がずれると違う行と組にする. 写真のフォルダで学習した式では, 求める値の
   // カードの文 (formula.sentences) がもう伝えている
   const ordered = recorded && description.steps.includes('neighbor_rows')
   return [

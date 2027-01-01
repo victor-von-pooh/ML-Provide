@@ -251,7 +251,7 @@ function ReviewCard({ result }: { result: Result }) {
           </p>
         )}
         <p className="text-xs text-ink-2">{ANOMALY_UNSUPPORTED}</p>
-        {/* 行の id の重なる結果は, 記録がどの行を指すか決まらないので欄を出さず理由だけ */}
+        {/* 行の id の重なる結果は記録がどの行を指すか決まらないので欄を出さず理由だけ */}
         {triage && queue.data?.problem && (
           <div role="note" aria-label="人の確認を使えない理由">
             <Card tone="warning" landmark={false}>

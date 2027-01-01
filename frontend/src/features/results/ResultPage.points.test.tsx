@@ -160,7 +160,7 @@ describe('点群の点ごとの値の結果の画面', () => {
     ).toBeInTheDocument()
     expect(
       card.getByText(
-        '4 点のうち 3 点を描いています。位置が数でない 1 点は、描いていません。灰色の点は、値がありません。',
+        '4 点のうち 3 点を描いています。位置が数でない 1 点は描いていません。灰色の点は値がありません。',
       ),
     ).toBeInTheDocument()
     expect(card.getByRole('link', { name: '値の .npy' })).toHaveAttribute(
@@ -185,7 +185,7 @@ describe('点群の点ごとの値の結果の画面', () => {
     expect(await card.findByText('shape/001.ply')).toBeInTheDocument()
   })
 
-  it('行列の値は、行と列で選べる', async () => {
+  it('行列の値は行と列で選べる', async () => {
     result = { ...base, point_shape: [2, 3] }
     const card = within(await renderCard())
     const names = within(card.getByLabelText('見る値')).getAllByRole('option')
@@ -239,7 +239,7 @@ describe('点群の点ごとの値の結果の画面', () => {
     ])
     expect(sides.getByRole('button', { name: '求めた値' })).toHaveAttribute('aria-pressed', 'true')
     expect(card.getByText(/^この件の誤差: RMSE 0.75、MAE 0.5、.+ 0.25$/)).toBeInTheDocument()
-    expect(card.getByText(/求めた値と正解の色は、同じ範囲にそろえています。/)).toBeInTheDocument()
+    expect(card.getByText(/求めた値と正解の色は同じ範囲にそろえています。/)).toBeInTheDocument()
 
     fireEvent.click(sides.getByRole('button', { name: '正解' }))
     expect(

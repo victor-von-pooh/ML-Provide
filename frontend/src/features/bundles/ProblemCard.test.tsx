@@ -48,21 +48,21 @@ function renderCard(state: ProblemState) {
 }
 
 describe('問題のカードの結論の文', () => {
-  it('出力の形が列でない推論パッケージは、出力の形ごとの結論を作るので注意の色にしない', () => {
+  it('出力の形が列でない推論パッケージは出力の形ごとの結論を作るので注意の色にしない', () => {
     const text =
       'この問題の出力は時間の区間です。意思決定は付けず、結論は出力の形ごとの決め方で出します。'
     renderCard(linkedState('予測する、正解の種類は時間の区間', text, '時間の区間'))
     expect(screen.getByText(text)).not.toHaveClass('text-warning-text')
   })
 
-  it('配る数の上限を聞かない課題は、推論の欄で上限を書けるので注意の色にしない', () => {
+  it('配る数の上限を聞かない課題は推論の欄で上限を書けるので注意の色にしない', () => {
     const text = 'この課題では、配る数の上限を問題の設定で聞きません。'
     const state = linkedState('効果を見積もる', text, null)
     renderCard({ ...state, linked: { ...state.linked!, unasked: true } })
     expect(screen.getByText(text)).not.toHaveClass('text-warning-text')
   })
 
-  it('推論の結論をまだ扱わない役割は、注意の色で出す', () => {
+  it('推論の結論をまだ扱わない役割は注意の色で出す', () => {
     const text = 'この問題の役割 (生成する、正解の種類は画像) の推論の結論はまだ扱いません。'
     renderCard(linkedState('生成する、正解の種類は画像', text, null))
     expect(screen.getByText(text)).toHaveClass('text-warning-text')

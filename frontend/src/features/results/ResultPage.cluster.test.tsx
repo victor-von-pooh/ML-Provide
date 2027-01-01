@@ -275,7 +275,7 @@ describe('グループ分けの結果の画面', () => {
 
   it('グループの要約、学習のグループの安定性、行ごとのグループを出し、グループで行を絞る', async () => {
     renderPage()
-    // 要約の無い結果は, 件数の文を結論にし, 同じ文を「詳しく」の内訳にも出す
+    // 要約の無い結果は件数の文を結論にし, 同じ文を「詳しく」の内訳にも出す
     expect(
       await screen.findAllByText(
         '4 行のうち 3 行を 3 個のグループに割り当てた (1 行は割り当てられず)',
@@ -324,7 +324,7 @@ describe('グループ分けの結果の画面', () => {
     const stability = screen.getByRole('table', {
       name: '学習のグループの安定性 (モデル、比べる相手、差)',
     })
-    // 比べる相手の見出しは, 比べる相手との比較の評価の列の名前 (ML-Quest の trivial_name)
+    // 比べる相手の見出しは比べる相手との比較の評価の列の名前 (ML-Quest の trivial_name)
     expect(
       within(stability)
         .getAllByRole('columnheader')

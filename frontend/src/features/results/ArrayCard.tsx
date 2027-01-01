@@ -55,7 +55,7 @@ export function ArrayCard({
   const parts = channelParts(result.output_array?.dtype)
   const own = Math.floor(output.channel / parts)
   const channel = channels[own]
-  // 元の単位の値でない予測の誤差は, 元の単位の正解と比べた数なので使わない
+  // 元の単位の値でない予測の誤差は元の単位の正解と比べた数なので使わない
   const unscaled = isUnscaled(result.value_unit)
   const compared = !unscaled && typeof result.truth_metric?.value === 'number'
   const ranked = result.truth_metric?.rows ?? 0
@@ -139,7 +139,7 @@ export function ArrayCard({
       ...options,
     })
   }
-  // 元の単位の値でない予測は, 正解と同じ色の範囲にしない (単位が違い, 片方が 1 色に潰れるため)
+  // 元の単位の値でない予測は正解と同じ色の範囲にしない (単位が違い, 片方が 1 色に潰れるため)
   const group = unscaled ? undefined : 'output'
   // 件の名前のファイルを計算に使わない式では, 図にした側の名前と場所を添える
   const side = given.data?.given

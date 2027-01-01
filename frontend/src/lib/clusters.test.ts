@@ -49,7 +49,7 @@ describe('グループ分けの結果と欄', () => {
     ).toEqual(['index', 'group', 'distance', 'status', 'reason', 'customer', 'spend'])
   })
 
-  it('遠さの上限がある推論パッケージの表は、距離の次に中心から遠いかの列を並べる', () => {
+  it('遠さの上限がある推論パッケージの表は距離の次に中心から遠いかの列を並べる', () => {
     expect(
       clusterRowColumns(
         ['index', 'customer', 'status', 'reason', 'group', 'distance', 'far'],
@@ -157,7 +157,7 @@ describe('グループ分けの結果と欄', () => {
     expect(clusterRepresentatives({ ...grouped, output_form: 'class' })).toBeUndefined()
   })
 
-  it('代表の行の数の列の値は、文字でも数に読めれば数にする', () => {
+  it('代表の行の数の列の値は文字でも数に読めれば数にする', () => {
     expect(representativeValue('1045.25', true)).toBe(1045.25)
     expect(representativeValue('001', false)).toBe('001')
     expect(representativeValue('?', true)).toBe('?')

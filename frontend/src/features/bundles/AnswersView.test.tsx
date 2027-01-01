@@ -65,7 +65,7 @@ test('最後まで終わった一番新しい実験の表と受け取り先を�
 
   expect(screen.getByRole('columnheader', { name: '倉庫' })).toBeInTheDocument()
   expect(screen.getByText('全 30 行のうち、先頭の 1 行。')).toBeInTheDocument()
-  expect(screen.getByText('これより新しい実験は、まだ終わっていない。')).toBeInTheDocument()
+  expect(screen.getByText('これより新しい実験はまだ終わっていない。')).toBeInTheDocument()
   const link = screen.getByRole('link', { name: '置き場所を CSV でダウンロード' })
   expect(link.getAttribute('href')).toContain('table=solution_x')
 

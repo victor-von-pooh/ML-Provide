@@ -190,7 +190,7 @@ describe('需要の結果の画面', () => {
     expect(glossary).toHaveTextContent('先の 7 日')
     expect(glossary).toHaveTextContent('在庫の数の列 stock')
     expect(glossary).toHaveTextContent('前の 7 日に販売数の合計')
-    expect(glossary).toHaveTextContent('実際の損は、発注後の販売数で確認する')
+    expect(glossary).toHaveTextContent('実際の損は発注後の販売数で確認する')
 
     // 見込みの損の比べと上限に到達した商品
     expect(screen.getByText('水準 τ', { selector: 'dt.text-ink-2' }).nextSibling).toHaveTextContent(
@@ -229,7 +229,7 @@ describe('需要の結果の画面', () => {
     const [, valid, test] = within(evaluations).getAllByRole('row')
     expect(valid).toHaveTextContent('4.5')
     expect(valid).toHaveTextContent('0.8 倍')
-    // 比べる相手との差は, 選んだ発注の数での損から比べる相手の損を引いた値 (40 − 50)
+    // 比べる相手との差は選んだ発注の数での損から比べる相手の損を引いた値 (40 − 50)
     expect(within(valid!).getAllByRole('cell')[6]).toHaveTextContent('-10')
     // 値が無い比は「-」で, 理由をその欄の下に見える文で出す
     const reason = within(test!).getByText('前の期間と同じ数の発注の損が 0 のため')

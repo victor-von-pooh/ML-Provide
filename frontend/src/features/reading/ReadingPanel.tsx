@@ -43,12 +43,12 @@ function useCheck(target: ReadingTarget) {
 }
 
 /** 列がそろうかを確認できないときに添える文 (学習のデータの列が分からない推論パッケージ) */
-const UNKNOWN_COLUMNS = 'ただし、モデルが使う列がそろっているかは、推論のときに分かります。'
+const UNKNOWN_COLUMNS = 'ただし、モデルが使う列がそろっているかは推論のときに分かります。'
 
 /**
  * 読めない理由の文. API の理由 (頭なし) を, どの段で, どの読み方で読めなかったかにつなぐ. edited は
  * 欄で決めた読み方で確認したか. 段をつなぐ画面と推論パッケージ 1 つの画面で, 同じ文にするため.
- * 読み方でない理由 (段ごとに読んだ行の数が違うなど) は, 頭を付けずにそのまま出す. 段は parts
+ * 読み方でない理由 (段ごとに読んだ行の数が違うなど) は頭を付けずにそのまま出す. 段は parts
  * (段の並び) から「2 段目「傘」」の形で呼ぶ (段のカードの題と同じ形)
  */
 function reasonText(
@@ -119,7 +119,7 @@ function RawRows({ rows, draft }: { rows: string[][]; draft: ReadingDraft }) {
         <tbody>
           {rows.map((cells, index) => {
             const line = index + 1
-            // 列の名前の行の印は, ML-EDA の読み込みの設定 header の名前 (「列の名前の行」)
+            // 列の名前の行の印は ML-EDA の読み込みの設定 header の名前 (「列の名前の行」)
             const mark =
               line === header ? optionName('header') : line === start ? 'データの始まり' : ''
             return (
@@ -241,7 +241,7 @@ function ReadingEditor({
     <div className="mt-3 flex flex-col gap-3">
       {text}
       <p className="text-sm text-ink-2">
-        ファイルの先頭の行です。行の番号は、空の行も数えて上から何行目かです。
+        ファイルの先頭の行です。行の番号は空の行も数えて上から何行目かです。
       </p>
       <RawRows rows={shape.rows} draft={draft} />
       <div className="flex flex-wrap gap-4">
@@ -397,7 +397,7 @@ function ReadingBody({
     enabled: asked !== undefined,
     placeholderData: (before) => before,
   })
-  // 確認が返るまで (欄を変えて待つ間と, 前の結果を出している間) は, 前の結果で読めるとしない
+  // 確認が返るまで (欄を変えて待つ間と, 前の結果を出している間) は前の結果で読めるとしない
   const checking = options !== undefined && (asked !== options || check.isFetching)
   const fits = Boolean(
     !checking &&
@@ -444,7 +444,7 @@ function ReadingBody({
             <CheckNote reading={reading} edited={false} parts={partsOf(target)} />
             {!reading.shape && (
               <p className="mt-1 text-sm text-ink-2">
-                このファイルは、画面で読み方を決められません。学習のときと同じ形のファイルを選んでください。
+                このファイルは画面で読み方を決められません。学習のときと同じ形のファイルを選んでください。
               </p>
             )}
           </>
@@ -585,7 +585,7 @@ export function ReadingPanel({
     queryFn: () => ask(file),
     enabled: file !== '',
   })
-  // 欄の中身を出すのは, 打ち終えたファイルを確認し終えたときだけ
+  // 欄の中身を出すのは打ち終えたファイルを確認し終えたときだけ
   const pending = source.trim() !== file || (file !== '' && base.isPending)
   const shown = !pending && base.data != null
   useEffect(() => {

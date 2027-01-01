@@ -115,7 +115,7 @@ describe('段をつないで推論する画面', () => {
     expect(await screen.findByText('学習のときと同じ読み方で読めます (5 行)。')).toBeInTheDocument()
     expect(run).toBeEnabled()
 
-    // ファイルを替えた直後は, 確認が終わるまで押せない
+    // ファイルを替えた直後は確認が終わるまで押せない
     fireEvent.change(screen.getByLabelText(/推論するデータ/), {
       target: { value: '/data/latest2.csv' },
     })
