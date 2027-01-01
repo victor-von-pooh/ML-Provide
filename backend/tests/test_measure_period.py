@@ -229,7 +229,7 @@ def test_compares_in_unused_period(
     evaluation = moving_of(csv)
     view = post(client, new, evaluation, question=CHOOSE, other_bundle=old)
 
-    # それぞれの期間は, 学習に使った最後の日の後から
+    # それぞれの期間は学習に使った最後の日の後から
     form = {"horizon": 3, "mode": mode, "freq": "P1DT0H0M0S",
             "targets": ["y"]}
     shared = {"start": day_name(119), "end": day_name(139), "blocks": 3,

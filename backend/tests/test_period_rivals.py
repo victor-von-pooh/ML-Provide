@@ -397,7 +397,7 @@ def test_current_written_in_column(
     client: TestClient, tmp_path: Path  # noqa: F811
 ) -> None:
     """
-    列で書いた今のやり方は, 当てる日の行の値と比べ, いつ決めた値かで有利に
+    列で書いた今のやり方は当てる日の行の値と比べ, いつ決めた値かで有利に
     なりうることを知らせるのを確かめる関数
 
     Parameters

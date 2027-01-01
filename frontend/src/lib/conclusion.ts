@@ -207,7 +207,7 @@ export function conclusionSentence(
 
 /**
  * 結論の近くに出す, 問題の言葉に答えると結論がどう変わるかの案内. 問題の設定で答えていない
- * 任意の問いだけを挙げる. 行動の言い方と数え方は, 対象を選ぶ, 振り分ける, 量を決める意思決定で
+ * 任意の問いだけを挙げる. 行動の言い方と数え方は対象を選ぶ, 振り分ける, 量を決める意思決定で
  * 結論の 1 文に使う. 損得の値の単位は合わせた費用か見込みの損を書く意思決定 (対象を選ぶ,
  * 振り分ける) だけで使う
  *
@@ -237,7 +237,7 @@ export function termsHint(
     missing.length === 1
       ? missing[0]
       : `${missing.slice(0, -1).join('、')}と${missing[missing.length - 1]}`
-  // 行動の言い方と数え方は, 両方そろって初めて結論の 1 文に使う
+  // 行動の言い方と数え方は両方そろって初めて結論の 1 文に使う
   const words = missing.some((name) => name !== '損得の値の単位')
   const shows = words
     ? `結論に何をするか${loss ? 'と単位' : ''}が出ます`
@@ -738,7 +738,7 @@ const PREMISE_FIELDS: Record<
  */
 export function premiseTiles(decision: Decision, terms?: ConclusionTerms | null): PremiseTile[] {
   const fields = PREMISE_FIELDS[decision.type] ?? []
-  // 数え方は, 結論の 1 文と同じく行動の言い方もあるときだけ使う
+  // 数え方は結論の 1 文と同じく行動の言い方もあるときだけ使う
   const counted = premiseUnit(decision.type, terms)
   const tiles: PremiseTile[] = []
   for (const field of fields) {

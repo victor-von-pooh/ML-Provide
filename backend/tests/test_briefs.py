@@ -1116,7 +1116,7 @@ def test_search_brief_follows_experiment(
     better = "画素のままより、同じ種類をよく見つけます。"
     assert (better in found["points"]) == (level == "good")
     assert "better_point" not in found and "behind" not in found
-    # 次にすることは, 学び直す文でなく検索のテンプレートで変えられる所
+    # 次にすることは学び直す文でなく検索のテンプレートで変えられる所
     nexts = {
         "unclear": "並べた写真を見て、似ているかを確認してください。",
         "bad": (

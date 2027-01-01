@@ -16,7 +16,7 @@ export function RecordingCard({ result }: { result: Result }) {
   const api = useApi()
   const [chosen, setChosen] = useState(0)
   const runs = result.output_runs ?? []
-  // チャンネルの分け方は, どの区間でも同じ (下のカードが初めに読むものと同じ区間を見る)
+  // チャンネルの分け方はどの区間でも同じ (下のカードが初めに読むものと同じ区間を見る)
   const first = useQuery({
     queryKey: ['rows', result.id, 'first-ok'],
     queryFn: () => api.rows(result.id, { offset: 0, limit: 1, status: 'ok' }),

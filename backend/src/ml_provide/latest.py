@@ -568,7 +568,7 @@ def result_brief(
     if isinstance(points, list):
         found = {**found, "points": trimmed_points(points)}
 
-    # 音の一部だけから答えたことと, 学習した値の範囲の外の行があることは, 答えを信
+    # 音の一部だけから答えたことと, 学習した値の範囲の外の行があることは答えを信
     # じてよいかに関わるので, 補足の先頭で伝える
     told = given_told(meta)
     if told:

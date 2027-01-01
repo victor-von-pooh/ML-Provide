@@ -304,7 +304,7 @@ def worded(bundle: ml_inference.Bundle) -> ml_inference.Bundle:
     words = class_words(bundle)
     if not words or isinstance(bundle, WordedBundle):
         return bundle
-    # 推論パッケージの既定の決め方は, 番号で書いてある
+    # 推論パッケージの既定の決め方は番号で書いてある
     info = dict(bundle.info)
     for key in ("conclusion", "decision"):
         positive = (info.get(key) or {}).get("positive")
@@ -513,7 +513,7 @@ def read_words(
         if covered and covered <= labels.keys()
     }
     # 0 と 1 を「500 以上」の条件で読むと全て同じクラスになるように, 値の違い
-    # が消える読み方は, 違いが残る読み方があれば採らない
+    # が消える読み方は違いが残る読み方があれば採らない
     kinds = max((len(set(found.values())) for found in maps.values()),
                 default=0)
     maps = {name: found for name, found in maps.items()

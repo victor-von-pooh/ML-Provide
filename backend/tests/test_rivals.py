@@ -714,7 +714,7 @@ def lead_rivals(current: dict[str, Any]) -> dict[str, Any]:
 
 def test_ahead_current_uses_decide_day() -> None:
     """
-    答え合わせの今のやり方は, 決める日までに分かる値で作ることを確かめる
+    答え合わせの今のやり方は決める日までに分かる値で作ることを確かめる
     関数 (ML-Quest の学習のスクリプトの, 何期も先を当てる場合と同じ)
 
     Returns

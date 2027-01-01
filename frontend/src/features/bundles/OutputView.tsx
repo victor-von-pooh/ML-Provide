@@ -73,7 +73,7 @@ export function OutputView({
   const form = description.output?.form
   const column = isColumnOutput(description)
   const details = outputDetails(description.output, description.items?.values)
-  // 時間の区間は, 刻みごとの確率を区間に戻す決め方も出す
+  // 時間の区間は刻みごとの確率を区間に戻す決め方も出す
   const segmentRule = segmentsOutputText(description.output)
   const columns = description.output?.columns ?? []
   const target = description.target_info

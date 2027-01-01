@@ -91,7 +91,7 @@ MISSING = "測った結果 {name} が見つかりません。"
 # 測った結果 (番号と ml_quest.measured の値) か, 測れなかった理由
 Outcome = tuple[Optional[Found], Optional[str]]
 
-# 測る関数の値の型 (簡単なやり方は, 候補ごとの結果の並び)
+# 測る関数の値の型 (簡単なやり方は候補ごとの結果の並び)
 Measured = TypeVar("Measured")
 
 
@@ -315,7 +315,7 @@ def comparison_view(
     測った結果と比べる相手から, 返す値, 問いの答え, 差をまとめる関数
 
     測ったときも, 前の結果の番号を渡されたときも, この関数で同じ答えにする.
-    今のやり方と簡単なやり方は, 先にモデルが測れた件だけにそろえる
+    今のやり方と簡単なやり方は先にモデルが測れた件だけにそろえる
     (measure.aligned)
 
     Parameters

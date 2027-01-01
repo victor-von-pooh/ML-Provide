@@ -168,7 +168,7 @@ def test_predict_with_head_rival(
     result = predict(client, bundle["id"], paths["fresh"])
     assert result["experiment_verdict"]["level"] == level
     check = result["check"]
-    # 数え直せない相手を外したことは, 黙らずに確認に残す
+    # 数え直せない相手を外したことは黙らずに確認に残す
     assert check["uncounted"] == [HEAD]
     assert check["rivals"] == 1
     found = result["brief"]
@@ -217,7 +217,7 @@ def test_uncounted_check_lowers(learned: str) -> None:
     """
     数え直せない相手が残っていても, 渡した表で数え直せた相手に明らかに
     負ければ結論を下げ, 負けていなければ学習のときの判定のままにすることを
-    確かめる関数 (1 つの相手に負けたことは, 他の相手によらないため)
+    確かめる関数 (1 つの相手に負けたことは他の相手によらないため)
 
     Parameters
     ----------

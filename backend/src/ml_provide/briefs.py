@@ -3354,7 +3354,7 @@ def decision_headline(meta: dict[str, Any]) -> Optional[str]:
     terms = mapping(meta.get("problem_terms"))
     action = str(terms.get("action") or "").strip()
     unit = str(terms.get("unit") or "").strip()
-    # 助詞だけの言い方は, 言い方が無いのと同じ
+    # 助詞だけの言い方は言い方が無いのと同じ
     if action and unit and action not in PARTICLES:
         phrase = action if (
             len(action) > 1 and action[0] in PARTICLES

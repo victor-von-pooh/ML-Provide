@@ -1635,7 +1635,7 @@ export function ResultPage() {
   )
   // 推論のときに先の行を足したら, 件数が渡したファイルより多い理由を添える
   const added = data.ahead?.added ?? 0
-  // 音の一部だけから答えたことや, 学習した値の範囲の外の行があることは, 答えを信じてよいかに関わるので,
+  // 音の一部だけから答えたことや, 学習した値の範囲の外の行があることは答えを信じてよいかに関わるので,
   // 補足の先頭で伝える
   const given = data.given_note ?? ''
   const note = latest

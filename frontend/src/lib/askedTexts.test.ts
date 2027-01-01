@@ -12,7 +12,7 @@ test.each([
   expect(roughTime(seconds)).toBe(text)
 })
 
-test('入れ方は、開いているアプリのもの', () => {
+test('入れ方は開いているアプリのもの', () => {
   expect(installText('transformers', true)).toContain(
     'ML-Studio のフォルダに移って make extras EXTRAS="huggingface" を実行し',
   )

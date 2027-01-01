@@ -1756,7 +1756,7 @@ def test_time_left_counts_only_the_work(
     job.enter(jobs.GATHERING)
     clock["now"] += 30
 
-    # 進まない間にモデルを組み立てた時間は, 1 件あたりの時間に入れない
+    # 進まない間にモデルを組み立てた時間は 1 件あたりの時間に入れない
     job.told(2, 20, turn)
     clock["now"] += 40
 
