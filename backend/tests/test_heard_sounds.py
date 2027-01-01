@@ -202,7 +202,7 @@ def test_sounds_are_drawn(client: TestClient, tmp_path: Path) -> None:
     made = panel_of(client, f"{where}/0", side="output")
     assert made["reduced"]
     told = client.get(f"{where}/0", params={"side": "output"}).json()["note"]
-    assert told.startswith("長い音の波形は短い区間ごとの")
+    assert told.startswith("長い音の波形は、短い区間ごとの")
     assert made["channels"] == ["0"]
     given = panel_of(client, f"{where}/0", side="input")
     assert np.abs(given["values"]).max() == pytest.approx(

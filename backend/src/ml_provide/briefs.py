@@ -1056,7 +1056,7 @@ def price_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
         "decided": decided,
         "verdict": "unknown",
         "reason": (
-            "値段を変えた後の売れた数は"
+            "値段を変えた後の売れた数は、"
             "値段を変えて売るまで分かりません。"
         ),
         "next": (
@@ -1151,7 +1151,7 @@ def demand_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
         "verdict": verdict,
         "reason": (
             f"{head_of(verdict)}テスト用の分割で、{ORDER_COST_NAME} "
-            f"({short_text(cost)}) は前の期間と同じ数を発注した場合 "
+            f"({short_text(cost)}) は、前の期間と同じ数を発注した場合 "
             f"({short_text(baseline)}) を"
             + ("下回ります。" if reliable else f"下回りません。{tie}")
         ),

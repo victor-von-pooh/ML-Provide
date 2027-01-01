@@ -41,7 +41,7 @@ SHARE_KEY = "effect"
 
 # 画面の文
 RULE_NOTE = (
-    "「{positive}」と答える行は問題の設定の損得（{amounts}）で決めて数えま"
+    "「{positive}」と答える行は、問題の設定の損得（{amounts}）で決めて数えま"
     "した。"
 )
 ABOVE_NOTE = "「{positive}」の確率が {line} より大きい行です。"
