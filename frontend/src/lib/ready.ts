@@ -104,7 +104,7 @@ export function licenseView(entry: WeightLicense): LicenseView {
       'この推論パッケージの重みは上に書いた重みを元に学習したものです。学習した重みにも元の重みのライセンスが及ぶので、元の重みのライセンスも確認してください。',
     )
   }
-  // どこから読んだか (読めなかった理由) は前の警告の「(情報: …)」と同じ
+  // どこから読んだか (読めなかった理由) は, 前の警告の「(情報: …)」と同じ
   if (entry.source) lines.push(`情報: ${entry.source}`)
   if (entry.url) lines.push(`配布元のページ: ${entry.url}`)
   if (entry.attribution) lines.push(`表示の義務: ${entry.attribution}`)

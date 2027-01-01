@@ -154,7 +154,7 @@ test.each([
     show({ ...replies, written: { ...replies.written!, way, device: 'mps' } }, asked, talks)
     const card = await screen.findByRole('region', { name: title })
     const note = within(card).getByText(
-      `${head} (値段、日付、在庫など) が正しいかは確かめていません。学習したデータにも渡した文にも無いことを、本当のように書くことがあります。人に渡す前に、読んで確かめてください。`,
+      `${head} (値段、日付、在庫など) が正しいかは、確かめていません。学習したデータにも渡した文にも無いことを、本当のように書くことがあります。人に渡す前に、読んで確かめてください。`,
     )
     const next = within(card).getByText('GPU (mps) で計算した。')
     expect(note.compareDocumentPosition(next)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)

@@ -412,7 +412,7 @@ export function evaluationColumnName(kind: string, column: string): string {
     ? current.evaluation_columns[kind]
     : undefined
   if (isTable(columns) && Object.hasOwn(columns, column)) return String(columns[column])
-  // 名前がデータで決まる列 (rmse:<チャンネル> など) は名前の始まりから引く
+  // 名前がデータで決まる列 (rmse:<チャンネル> など) は, 名前の始まりから引く
   const heads = Object.hasOwn(current.column_prefixes, kind)
     ? current.column_prefixes[kind]
     : undefined

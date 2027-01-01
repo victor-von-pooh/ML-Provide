@@ -97,7 +97,7 @@ describe('列の出力でない推論パッケージの画面', () => {
       attribution: null,
       credit: null,
     }
-    // 画面の全体では, 欄の側が 1 回だけ出す. 1 つの公開のモデルの 2 つの部分は文が同じなのでまとめる
+    // 画面の全体では, 欄の側が 1 回だけ出す. 1 つの公開のモデルの 2 つの部分は, 文が同じなのでまとめる
     const { container } = render(
       <>
         <WeightLicenses licenses={[entry, { ...entry, node: 'decoder' }]} />

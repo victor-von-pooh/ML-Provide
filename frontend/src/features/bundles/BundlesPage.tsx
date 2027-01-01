@@ -57,7 +57,7 @@ function bundleSummary(bundle: Bundle): string {
     const roleLabel = roleName(role)
     // 学習済みの埋め込みの群分けは学習済みのモデルの出どころも添える
     const library = description.ready ? ` (${description.ready.library})` : ''
-    // タスクと同じ名前の種類 (異常の検知, 効果を見積もるなど) はタスクの名前だけで何をするかが分かる
+    // タスクと同じ名前の種類 (異常の検知, 効果を見積もるなど) は, タスクの名前だけで何をするかが分かる
     if (isTaskKind(description.kind)) return `${kind}${library}`
     return `${kind}${library}から${formName(form)} (${roleLabel})`
   }
@@ -249,7 +249,7 @@ export function BundlesPage() {
     if (fresh || (unregistered && firstTry(project))) tryRegister(project)
   }, [project, packaged, unregistered, fresh, tryRegister])
   // 進捗の次にすることが実験の一覧のダイアログ (一覧の add=experiments) を指すとき (赤の実験しか
-  // 無いときなど) は自動の登録を呼ばない. 代わりに次にすることの理由を一覧の上に出す (赤の
+  // 無いときなど) は, 自動の登録を呼ばない. 代わりに次にすることの理由を一覧の上に出す (赤の
   // 実験しか無いことを知らずに登録へ進まないため)
   const pointed =
     progressState === 'none' && step?.path === ADD_EXPERIMENTS_PATH ? step.detail : null

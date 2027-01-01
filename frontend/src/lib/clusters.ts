@@ -25,7 +25,7 @@ export const ALL_ROWS = '全体'
 /**
  * 群に割り当てた行の表の見出し. 行の位置 (index) は画面の行の番号なので「#」. 他の列 (グループ,
  * 距離など) の名前は ML-Inference の表を /api/names から読む (CSV の見出しは英字のまま).
- * 中心から遠いかの列 (far) の見出しは遠さの上限を持つ推論パッケージ (バージョン 16 と 17) の
+ * 中心から遠いかの列 (far) の見出しは, 遠さの上限を持つ推論パッケージ (バージョン 16 と 17) の
  * 結果だけ (バージョン 9 と 10 の結果の far は元の列のため)
  */
 export function clusterHeadings(farred: boolean): Record<string, string> {
@@ -152,7 +152,7 @@ export function clusterRepresentatives(result: Result): ClusterRepresentatives[]
 }
 
 /**
- * 代表の行の, 群を作る列の値の見せ方. 数の列 (群の要約が平均の列) の値は文字でも数に
+ * 代表の行の, 群を作る列の値の見せ方. 数の列 (群の要約が平均の列) の値は, 文字でも数に
  * 読めれば数として見せる (数にできない値を含む列は予測の表で文字の列になるため)
  */
 export function representativeValue(value: unknown, numeric: boolean): unknown {

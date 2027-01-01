@@ -216,7 +216,7 @@ describe('グループ分けの推論パッケージの画面', () => {
     expect(bundleProblem).not.toHaveBeenCalled()
   })
 
-  it('遠い行の上限がある推論パッケージ (バージョン 16) は学習の行の数、分位点、グループごとの上限を出す', async () => {
+  it('遠い行の上限がある推論パッケージ (バージョン 16) は、学習の行の数、分位点、グループごとの上限を出す', async () => {
     current = farred
     show()
     expect(await screen.findByText('遠い行の上限')).toBeInTheDocument()

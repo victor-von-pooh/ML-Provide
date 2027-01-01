@@ -99,7 +99,7 @@ export function valueLook(graphs: PicturedGraph[], column: string): Look | null 
     return { kind: 'steps', steps: kinds }
   }
   const [low, high] = [kinds[0] ?? 0, kinds[kinds.length - 1] ?? 0]
-  // 計算の端数で 0 にならなかった値 (1e-25 など) は範囲の端を 0 と書く
+  // 計算の端数で 0 にならなかった値 (1e-25 など) は, 範囲の端を 0 と書く
   const tiny = (high - low) * 1e-6
   const rounded = (value: number) => (Math.abs(value) < tiny ? 0 : value)
   return { kind: 'amount', low: rounded(low), high: rounded(high) }
