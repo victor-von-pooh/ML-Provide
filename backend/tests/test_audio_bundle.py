@@ -489,7 +489,7 @@ def test_part_of_a_long_sound_is_told(
         for name in ("same", "long")
     ]
     told = (
-        "1 件の音は、学習でそろえた長さの 0.25 秒より長いので、先頭の 0.25 秒だけ"
+        "1 件の音は学習でそろえた長さの 0.25 秒より長いので、先頭の 0.25 秒だけ"
         "から答えを出しています。"
     )
     assert same["given_note"] is None
