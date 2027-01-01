@@ -1,5 +1,5 @@
 """
-合う雛形の無い段と, 段の間で表の列でないものを渡す問題を, 推論の段階が
+合うテンプレートの無い段と, 段の間で表の列でないものを渡す問題を, 推論の段階が
 どう扱うかを確認するテスト
 """
 
@@ -24,7 +24,7 @@ from test_progress import POLICIES, make_run, write_result
 
 from ml_provide.progress import packages_text
 
-# 合う雛形の無い段の答え (表現を学ぶ段)
+# 合うテンプレートの無い段の答え (表現を学ぶ段)
 OWN_PART = {
     "role": "own", "keeps": ["representation"],
     "what": "気温と湿度から、天気の表現を学ぶ",
@@ -103,7 +103,7 @@ def mixed(
     client: TestClient, pathfinder_home: Path, tmp_path: Path  # noqa: F811
 ) -> dict[str, Any]:
     """
-    天気の段に合う雛形が無く, 傘の段がその表現を受け取る問題を用意する関数
+    天気の段に合うテンプレートが無く, 傘の段がその表現を受け取る問題を用意する関数
 
     Parameters
     ----------
@@ -135,7 +135,7 @@ def test_own_problem_skips_infer(
     client: TestClient, pathfinder_home: Path  # noqa: F811
 ) -> None:
     """
-    合う雛形の無い問題は, 理由を添えて推論の段階を要らないとする
+    合うテンプレートの無い問題は, 理由を添えて推論の段階を要らないとする
     """
     problem = save_answers(pathfinder_home, ml_quest.new_problem("表現"), {
         **COMMON,
@@ -145,7 +145,7 @@ def test_own_problem_skips_infer(
     assert body["state"] == "skip"
     assert "自分で用意する" in body["summary"]
 
-    # 段に分けても, 合う雛形のある段が無ければ同じ
+    # 段に分けても, 合うテンプレートのある段が無ければ同じ
     problem = ml_quest.add_part(problem, "認識")
     save_answers(pathfinder_home, problem, {
         **{f"ml.parts.1.{key}": value for key, value in OWN_PART.items()},
@@ -161,10 +161,10 @@ def test_mixed_problem_waits_only_for_templates(
     client: TestClient, mixed: dict[str, Any]  # noqa: F811
 ) -> None:
     """
-    合う雛形の無い段の学習と推論パッケージは待たず, 段をつなぐ画面へも
+    合うテンプレートの無い段の学習と推論パッケージは待たず, 段をつなぐ画面へも
     案内しない
     """
-    # 学習が残るのは雛形のある段だけ
+    # 学習が残るのはテンプレートのある段だけ
     body = progress(client)
     assert body["state"] == "blocked" and body["back"] == "train"
     assert body["summary"] == (
@@ -249,7 +249,7 @@ def test_retrained_part_is_stale(
     段をつなぐ画面を使えない問題でも, どの段を学習し直したときも, 新しい推論
     パッケージで推論するまでは済みにしない
     """
-    # どちらの段にも雛形があり, 傘の段が天気の段のモデルも受け取る問題
+    # どちらの段にもテンプレートがあり, 傘の段が天気の段のモデルも受け取る問題
     places = chained_problem(pathfinder_home, tmp_path / "projects")
     save_answers(pathfinder_home, places["problem"], {
         "ml.parts.1.uses": [{"part": "天気", "gives": "model"}],

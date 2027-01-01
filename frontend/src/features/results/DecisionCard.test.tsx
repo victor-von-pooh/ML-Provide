@@ -34,7 +34,7 @@ function resultWith(guard: BacktestGuard | null, brief: Brief | null = null): Re
       guard,
       sentences: [
         '過去の 30 行でバックテストした',
-        'ガードレール指標「欠品の率」(足りなかった行の割合) は、この方針で 12.3 % (守る線は 10 % 以下。守れなかった)',
+        'ガードレール指標「欠品の率」(足りなかった行の割合) は、この方針で 12.3 % (しきい値は 10 % 以下。守れなかった)',
       ],
     },
   }
@@ -51,7 +51,7 @@ function show(guard: BacktestGuard | null, brief: Brief | null = null) {
 }
 
 describe('バックテストのガードレール指標', () => {
-  it('この方針の値、守る線、守れたかを % で並べ、量の名前は出さない', () => {
+  it('この方針の値、しきい値、守れたかを % で並べ、量の名前は出さない', () => {
     show({
       name: '欠品の率',
       unit: null,
@@ -90,7 +90,7 @@ describe('バックテストのガードレール指標', () => {
     expect(within(box).getByText('対象外')).toBeInTheDocument()
     expect(within(box).getByText(/課題の場で数える/)).toBeInTheDocument()
     // 値と線の無い欄は「-」
-    for (const name of ['この方針での値', '守る線']) {
+    for (const name of ['この方針での値', 'しきい値']) {
       expect(within(box).getByText(name, { selector: 'dt' }).nextElementSibling).toHaveTextContent(
         /^-$/,
       )

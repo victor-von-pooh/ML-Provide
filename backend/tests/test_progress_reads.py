@@ -264,7 +264,7 @@ def test_own_join_reads_do_not_grow(
     client: TestClient
         クライアント
     mixed: dict[str, Any]
-        1 段目に合う雛形の無い問題の, 段の場所
+        1 段目に合うテンプレートの無い問題の, 段の場所
     tmp_path: Path
         一時ディレクトリ
     monkeypatch: pytest.MonkeyPatch

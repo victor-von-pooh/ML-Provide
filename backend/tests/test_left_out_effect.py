@@ -202,7 +202,7 @@ def test_guard_is_checked_with_care(
     client: TestClient, tmp_path: Path  # noqa: F811
 ) -> None:
     """
-    守る線も, 残った行で良くなった分を差し引いて確かめることを確かめる関数
+    しきい値も, 残った行で良くなった分を差し引いて確かめることを確かめる関数
 
     Parameters
     ----------
@@ -249,7 +249,7 @@ def test_guard_is_checked_with_care(
 
 @pytest.mark.parametrize(("flipped", "eased", "guard", "level"), [
     # 外したのが, 当たりでないのに当たりと答えた行なら, 見つけた割合は変わら
-    # ない. 主な項目が良くなった分を, 守る線に流用しない
+    # ない. 主な項目が良くなった分を, しきい値に流用しない
     ("yes", 0.0, 0.9, "good"),
     # 外したのが見逃した行なら, 見つけた割合のほうが大きく良くなる
     ("no", 1 / 6, 0.85, "unclear"), ("no", 1 / 6, 0.75, "good"),
@@ -259,7 +259,7 @@ def test_guard_uses_its_own_share(
     flipped: str, eased: float, guard: float, level: str
 ) -> None:
     """
-    守る線は, 主な項目ではなく, その守る項目が残った行で良くなった分だけ厳しく
+    しきい値は, 主な項目ではなく, その守る項目が残った行で良くなった分だけ厳しく
     することを確かめる関数
 
     Parameters
@@ -273,7 +273,7 @@ def test_guard_uses_its_own_share(
     eased: float
         見つけた割合が, 残った行で良くなった分
     guard: float
-        守る線
+        しきい値
     level: str
         答え
 

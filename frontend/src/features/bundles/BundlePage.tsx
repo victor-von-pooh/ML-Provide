@@ -197,12 +197,12 @@ function ItemsRows({ items }: { items: NonNullable<Description['items']> }) {
   )
 }
 
-/** 既製のモデルの推論パッケージ (バージョン 6) の出どころ, 前処理, 重みの保存場所 */
+/** 学習済みのモデルの推論パッケージ (バージョン 6) の出どころ, 前処理, 重みの保存場所 */
 function ReadyRows({ ready }: { ready: NonNullable<Description['ready']> }) {
   const short = useShortPath()
   return (
     <>
-      <Row label="データ">画像 (既製のモデル。データセットも学習の結果も無い)</Row>
+      <Row label="データ">画像 (学習済みのモデル。データセットも学習の結果も無い)</Row>
       <Row label="出どころ">
         {ready.library} の <span className="font-mono text-xs">{ready.model}</span> (重み{' '}
         <span className="font-mono text-xs">{ready.weights}</span>)
@@ -255,7 +255,7 @@ function SearchRows({ search }: { search: NonNullable<Description['search']> }) 
         。推論はクエリの写真から近い写真を返す)
         <span className="block text-xs text-ink-2">
           {search.labeled
-            ? '写真に種類 (<種類>/<写真> のフォルダ) があり、雛形が種類を正解にして評価している。'
+            ? '写真に種類 (<種類>/<写真> のフォルダ) があり、テンプレートが種類を正解にして評価している。'
             : '写真に種類が無いので、評価はない。並んだ写真と近さを見て確認する。'}
         </span>
       </Row>
@@ -266,7 +266,7 @@ function SearchRows({ search }: { search: NonNullable<Description['search']> }) 
           : `${search.max_latency_ms.toLocaleString()} ms (ガードレール指標。1 件のクエリあたり)`}
       </Row>
       {evaluation && (
-        <Row label="雛形の評価">
+        <Row label="テンプレートの評価">
           検証用のクエリ {evaluation.queries.toLocaleString()} 枚、上位 {evaluation.k} 件:{' '}
           {metricName('recall_at_k')} {evaluation.recall_at_k.toFixed(3)}、{metricName('ndcg_at_k')}{' '}
           {evaluation.ndcg_at_k.toFixed(3)}
@@ -291,11 +291,11 @@ function signed(value: number): string {
  * 列), 群の数, 割り当て直しの一致と, 遠い行の上限 (バージョン 16 と 17)
  */
 function GroupRows({ group }: { group: NonNullable<Description['group']> }) {
-  // 既製の埋め込みの群分けの推論パッケージ (バージョン 10) は列を符号化しないので, 列は群の要約の列だけ
+  // 学習済みの埋め込みの群分けの推論パッケージ (バージョン 10) は列を符号化しないので, 列は群の要約の列だけ
   const ready = group.features === null
   return (
     <>
-      {/* バージョン 10 のデータの行は既製のモデルの行 (ReadyRows) */}
+      {/* バージョン 10 のデータの行は学習済みのモデルの行 (ReadyRows) */}
       {!ready && (
         <Row label="データ">
           列のエンコードとグループの中心
@@ -306,7 +306,7 @@ function GroupRows({ group }: { group: NonNullable<Description['group']> }) {
         <span className="font-mono text-xs">{group.columns.join(', ')}</span>
         <span className="block text-xs text-ink-2">
           {ready
-            ? 'グループの要約でグループごとの特徴を見る写真の列。グループは既製のモデルの埋め込みで分け、この列はエンコードしない。'
+            ? 'グループの要約でグループごとの特徴を見る写真の列。グループは学習済みのモデルの埋め込みで分け、この列はエンコードしない。'
             : '推論する表にはこの列がある。数の列は学習のときの平均と標準偏差で、種類の列は学習のときの値ごとにエンコードする (学習のときに無かった値は、どの値にも当たらないものとして扱う)。'}
         </span>
       </Row>
@@ -639,7 +639,7 @@ function GroupLearnedCard({ group }: { group: NonNullable<Description['group']> 
   )
 }
 
-/** 既製のモデルの推論パッケージの注意 (ライセンスの警告は推論の前に気付けるように上に出す) */
+/** 学習済みのモデルの推論パッケージの注意 (ライセンスの警告は推論の前に気付けるように上に出す) */
 function ReadyNotices({ ready }: { ready: NonNullable<Description['ready']> }) {
   const alert = licenseAlert(ready.license)
   if (!alert) return null
@@ -659,7 +659,7 @@ function DescriptionView({ description }: { description: Description }) {
   const items = description.items
   // 雑音だけの推論パッケージはデータセットを持たず, 件数と種から作る
   const noise = description.kind === 'noise'
-  // 既製のモデルの推論パッケージは読み込みと前処理の代わりに出どころと重みの前処理
+  // 学習済みのモデルの推論パッケージは読み込みと前処理の代わりに出どころと重みの前処理
   const ready = description.ready
   // ランキングの推論パッケージは番号の表と索引 (モデルの入力はユーザーと品物の番号で, 列の出どころを持たない)
   const rank = description.rank
@@ -689,7 +689,7 @@ function DescriptionView({ description }: { description: Description }) {
       ) : ready ? (
         <>
           <ReadyRows ready={ready} />
-          {/* 既製の埋め込みの群分けの推論パッケージ (バージョン 10) は群の行も, 検索のパッケージ (バージョン 15) は索引の行も */}
+          {/* 学習済みの埋め込みの群分けの推論パッケージ (バージョン 10) は群の行も, 検索のパッケージ (バージョン 15) は索引の行も */}
           {group && <GroupRows group={group} />}
           {description.search && <SearchRows search={description.search} />}
         </>
@@ -909,12 +909,12 @@ function PredictCard({
   const textual = description.kind === 'text' && !!description.text_column
   // 雑音だけの推論パッケージはファイルと文の代わりに件数と種 (種は空ならパッケージの手順の種)
   const noise = description.kind === 'noise'
-  // 既製のモデルの推論パッケージは画像だけで, 意思決定を使えない (結論の決め方は使える)
+  // 学習済みのモデルの推論パッケージは画像だけで, 意思決定を使えない (結論の決め方は使える)
   const readyModel = description.kind === 'ready'
   // 正解の列が複数の推論パッケージは, 結論の決め方と意思決定を使えない (列ごとの予測だけ)
   const targets = description.targets ?? []
   const multi = targets.length > 1
-  // 群分けの推論パッケージは群を作る列を持つ表のファイル (既製の埋め込みの群分けのパッケージ (バージョン 10.
+  // 群分けの推論パッケージは群を作る列を持つ表のファイル (学習済みの埋め込みの群分けのパッケージ (バージョン 10.
   // 列を符号化しない) は写真) だけで, 結論は群の要約
   const group = description.group
   // 異常の度合いの推論パッケージは行の表のファイルと, 回せる件数の上限 (振り分けだけ)
@@ -1663,7 +1663,7 @@ function PredictCard({
                     ? '重みの説明の前処理 (大きさ、切り出し、正規化) をかけ、種類の名前と信頼度を出す。読めない画像は理由を付けて飛ばす。'
                     : group
                       ? group.features === null
-                        ? '重みの説明の前処理 (大きさ、切り出し、正規化) をかけ、既製のモデルの埋め込みを最も近いグループの中心に割り当てる。読めない画像は理由を付けて飛ばす。'
+                        ? '重みの説明の前処理 (大きさ、切り出し、正規化) をかけ、学習済みのモデルの埋め込みを最も近いグループの中心に割り当てる。読めない画像は理由を付けて飛ばす。'
                         : '行ごとに学習のときと同じ式で列をエンコードし、最も近いグループの中心に割り当てる。数の列を数にできない行は理由を付けて飛ばす。'
                       : anomaly
                         ? '学習のときと同じ前処理をかけ、行ごとに異常スコアを出す。前処理の後に欠損値のある行は理由を付けて飛ばす。'
@@ -2358,7 +2358,7 @@ export function BundlePage() {
               live={false}
             />
           )}
-          {/* 既製の重みのライセンス (説明に無い前のキャッシュは既製のモデルの警告だけ) */}
+          {/* 学習済みの重みのライセンス (説明に無い前のキャッシュは学習済みのモデルの警告だけ) */}
           {data.description.licenses?.length ? (
             <WeightLicenses licenses={data.description.licenses} />
           ) : (

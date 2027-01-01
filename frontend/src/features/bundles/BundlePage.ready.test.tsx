@@ -10,7 +10,7 @@ vi.mock('../../components/common', async (importOriginal) =>
   (await import('../../test/foldsOpen')).foldsOpen(importOriginal),
 )
 
-// torchvision の ResNet18 の既製のモデルの推論パッケージ (describe_bundle の値. 重みは保存場所に無い)
+// torchvision の ResNet18 の学習済みのモデルの推論パッケージ (describe_bundle の値. 重みは保存場所に無い)
 const resnet: Bundle = {
   id: 'r1',
   name: 'resnet18',
@@ -19,7 +19,7 @@ const resnet: Bundle = {
   added_at: '2026-01-01T00:00:00',
   ok: true,
   error: null,
-  // 既製のモデルの推論パッケージは問題の設定を読まない (合う問題の設定が無い)
+  // 学習済みのモデルの推論パッケージは問題の設定を読まない (合う問題の設定が無い)
   uses_problem: false,
   description: {
     path: '/bundles/resnet18',
@@ -105,7 +105,7 @@ function show() {
   )
 }
 
-describe('既製のモデルの推論パッケージの画面', () => {
+describe('学習済みのモデルの推論パッケージの画面', () => {
   beforeEach(() => bundleProblem.mockReset())
 
   it('ライセンスの警告、重みの保存場所、画像の欄を出し、意思決定の欄を出さない', async () => {

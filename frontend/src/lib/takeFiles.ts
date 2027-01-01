@@ -34,7 +34,7 @@ function formText(file: FormulaFile): string {
 }
 
 /**
- * 渡すファイルが, 学習のデータのどのファイルの代わりか (材料が 1 つのデータは null). 足した材料は
+ * 渡すファイルが, 学習のデータのどのファイルの代わりか (入力データが 1 つのデータは null). 足した入力データは
  * 表の列の名前で言う
  */
 function placeOf(file: FormulaFile, description: Description): string | null {
@@ -53,7 +53,7 @@ export function fileText(file: FormulaFile, description: Description): string {
 }
 
 /**
- * ファイルの欄の題. 材料が 2 つ以上のデータは, ファイルだけでなく学習と同じ表を渡すので null
+ * ファイルの欄の題. 入力データが 2 つ以上のデータは, ファイルだけでなく学習と同じ表を渡すので null
  * (今のデータを渡す題を使う)
  */
 export function filesLabel(description: Description): string | null {
@@ -69,7 +69,7 @@ export function filesLabel(description: Description): string | null {
  */
 function fitText(file: FormulaFile, description: Description): string {
   const audio = file.kind === 'audio'
-  // 材料が 2 つ以上のデータは, 足した材料の手順が説明に無い
+  // 入力データが 2 つ以上のデータは, 足した入力データの手順が説明に無い
   const known = placeOf(file, description) === null
   const parts = audio
     ? [

@@ -207,7 +207,7 @@ uv run python ../frontend/e2e/make_demand.py "$WORK/demand"
 PYTHONPATH="$E2E_DIR${PYTHONPATH:+:$PYTHONPATH}" \
   uv run python ../frontend/e2e/make_search.py "$WORK/search"
 
-# 既製の埋め込みの群分けの骨組みと同じ形の成果物から, 既製の埋め込みの群分けの推論パッケージ (群に分けた
+# 学習済みの埋め込みの群分けの骨組みと同じ形の成果物から, 学習済みの埋め込みの群分けの推論パッケージ (群に分けた
 # 写真を渡すので, 群の中心から遠い行の上限を持つバージョン 17. ML-Inference の make_group_bundle) を作り,
 # 群に分ける新しい商品の写真 (学習に無い淡い赤を含む) を書く
 # (ダミーの出どころの e2e_ready を読む)
@@ -229,13 +229,13 @@ uv run python ../frontend/e2e/make_chain.py "$WORK"
 # 段をつないで 3 日後に傘を持っていくかを答えた結果 (正解の列は 0.0 と 1.0 の数.
 # テストが推論の結果の保存場所にコピーしてから開く)
 uv run python ../frontend/e2e/make_chain_result.py "$WORK/chain-result"
-# 前に作った既製のモデルの推論パッケージ (バージョン 6. ML-Inference の make_ready_bundle) と, それで
+# 前に作った学習済みのモデルの推論パッケージ (バージョン 6. ML-Inference の make_ready_bundle) と, それで
 # 推論する画像 (赤, 緑, 青と, 読めないファイル) を書く (ダミーの出どころの e2e_ready を読む)
 PYTHONPATH="$E2E_DIR${PYTHONPATH:+:$PYTHONPATH}" \
   uv run python ../frontend/e2e/make_ready.py "$WORK/ready"
 
 # 決まったトークンで起動. 自作の部品は起動の設定 (環境変数) で明示した
-# 見本のモジュール (e2e/e2e_units.py と, 既製のモデルのダミーの出どころを足す
+# 見本のモジュール (e2e/e2e_units.py と, 学習済みのモデルのダミーの出どころを足す
 # e2e/e2e_ready.py) だけを読む
 export PYTHONPATH="$E2E_DIR${PYTHONPATH:+:$PYTHONPATH}" ML_PROVIDE_UNITS=e2e_units,e2e_ready \
   ML_PATHFINDER_HOME="$WORK/pathfinder" ML_PROVIDE_TOKEN=e2e-token

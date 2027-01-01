@@ -418,7 +418,7 @@ def input_audio(
     row: int
         行の位置 (表の中にあること)
     partner: Optional[dict[str, Any]] = None
-        件のファイルを使わない式の, 計算に使った相手の材料 (kind と, 場所を書いた列
+        件のファイルを使わない式の, 計算に使った相手の入力データ (kind と, 場所を書いた列
         column)
 
     Returns

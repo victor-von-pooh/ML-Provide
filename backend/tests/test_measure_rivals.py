@@ -912,7 +912,7 @@ def test_encoded_current_is_not_mixed_up(
 ) -> None:
     """
     番号の 0 が別の種類を指す 2 つのモデルを続けて測っても, 分類の今の
-    やり方に前のモデルの結果を返さないことを, 当たりのクラスを値で書いた
+    やり方に前のモデルの結果を返さないことを, 陽性クラスを値で書いた
     問題と番号で書いた問題で確かめる関数
 
     Parameters
@@ -922,7 +922,7 @@ def test_encoded_current_is_not_mixed_up(
     tmp_path: Path
         一時ディレクトリ
     positive: str
-        問題に書いた当たりのクラス
+        問題に書いた陽性クラス
 
     Returns
     ----------
@@ -991,7 +991,7 @@ def test_positive_is_read_the_same_way(
     names: tuple[str, str], positive: str, hit: str
 ) -> None:
     """
-    問題に書いた当たりのクラスを, まずデータに書いてある値として読み, 今の
+    問題に書いた陽性クラスを, まずデータに書いてある値として読み, 今の
     やり方と再現率で同じクラスを指すことを確かめる関数
 
     Parameters
@@ -1003,7 +1003,7 @@ def test_positive_is_read_the_same_way(
     names: tuple[str, str]
         データに書いてある 2 つの値 (番号の 0 と 1 の順)
     positive: str
-        問題に書いた当たりのクラス
+        問題に書いた陽性クラス
     hit: str
         指しているデータの値
 
@@ -1068,7 +1068,7 @@ def test_unknown_positive_is_told_with_names(
     client: TestClient, tmp_path: Path  # noqa: F811
 ) -> None:
     """
-    当たりのクラスがどのクラスでもなければ, データに書いてある名前を挙げて
+    陽性クラスがどのクラスでもなければ, データに書いてある名前を挙げて
     断ることを確かめる関数
 
     Parameters

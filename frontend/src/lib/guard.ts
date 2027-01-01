@@ -26,7 +26,7 @@ export function guardValue(guard: BacktestGuard): string {
   return guardAmount(guard, guard.value)
 }
 
-/** 守る線の文 (向きの以下か以上を添える. 線が無ければ「-」) */
+/** しきい値の文 (向きの以下か以上を添える. 線が無ければ「-」) */
 export function guardLine(guard: BacktestGuard): string {
   if (guard.line === null) return '-'
   const side = guard.better === 'higher' ? '以上' : '以下'
@@ -38,6 +38,6 @@ export function guardVerdict(guard: BacktestGuard): string {
   if (guard.kept === true) return '達成'
   if (guard.kept === false) return '未達'
   if (guard.value === null) return '対象外'
-  if (guard.per_period) return '判定しない (守る線は期間あたりのため)'
-  return '判定不可 (守る線が無いため)'
+  if (guard.per_period) return '判定しない (しきい値は期間あたりのため)'
+  return '判定不可 (しきい値が無いため)'
 }

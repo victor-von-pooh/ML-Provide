@@ -194,7 +194,7 @@ def rewrites_classes(bundle: ml_inference.Bundle) -> bool:
     ----------
     rewrites: bool
         番号に変える, 条件で分ける, 表記をそろえる, 型を変える手順のどれかを
-        目的の列にかけた分類の推論パッケージなら真 (既製のモデルのクラスは
+        目的の列にかけた分類の推論パッケージなら真 (学習済みのモデルのクラスは
         重みの説明の名前なので偽)
     """
     rewrites = (
@@ -270,7 +270,7 @@ def class_words(bundle: ml_inference.Bundle) -> dict[str, str]:
     """
     if isinstance(bundle, WordedBundle):
         return bundle.words
-    # 既製のモデルのクラスは重みの説明の名前で, 学習のデータの値ではない
+    # 学習済みのモデルのクラスは重みの説明の名前で, 学習のデータの値ではない
     if bundle.form != "class" or bundle.from_ready:
         return {}
     words = dict(zip(bundle.classes, class_names(bundle), strict=True))
@@ -353,7 +353,7 @@ def positive_class(
     bundle: ml_inference.Bundle, value: Any
 ) -> Optional[str]:
     """
-    当たりのクラスに書いた値が, 推論パッケージのどのクラスかを返す関数
+    陽性クラスに書いた値が, 推論パッケージのどのクラスかを返す関数
 
     問題には, 目的の列に書いてある値で答える (ML-Quest が候補に出すのも,
     データに無いと知らせるのもその値). 1 と 2 を番号の 0 と 1 に変えて学習
@@ -366,7 +366,7 @@ def positive_class(
     bundle: ml_inference.Bundle
         推論パッケージ
     value: Any
-        当たりのクラスに書いた値 (答えていなければ None)
+        陽性クラスに書いた値 (答えていなければ None)
 
     Returns
     ----------
@@ -392,7 +392,7 @@ def spoken(
     bundle: ml_inference.Bundle, settings: Optional[dict[str, Any]]
 ) -> Optional[dict[str, Any]]:
     """
-    結論の決め方か意思決定の当たりのクラスを, 推論パッケージが答える名前に
+    結論の決め方か意思決定の陽性クラスを, 推論パッケージが答える名前に
     する関数
 
     Parameters

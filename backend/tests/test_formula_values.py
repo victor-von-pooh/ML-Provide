@@ -409,7 +409,7 @@ def save_writer(tmp_path: Path, uses: Optional[str] = None) -> Path:
         f"{number} 番は返品できますか,はい\n" for number in range(12)
     ), encoding="utf-8")
     compose = {
-        "names": "policy: 既製のモデル Qwen/Qwen2.5-0.5B-Instruct, LoRA 8\n"
+        "names": "policy: 学習済みのモデル Qwen/Qwen2.5-0.5B-Instruct, LoRA 8\n"
                  "qa: 文 question に続けて answer",
         "terms": "a: ce(policy(qa, qa_mask), qa_labels)",
         **({} if uses is None else {"uses": uses}),

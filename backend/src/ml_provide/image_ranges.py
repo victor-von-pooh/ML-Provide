@@ -18,7 +18,7 @@ import numpy as np
 from ml_provide.splits import dataset_root, find_run, read_yaml
 
 # ML-EDA の 1 件ごとの前処理のうち, 画像の値の尺度を変えるもの. 1 つ目は平均と
-# 標準偏差を記録に残す. 2 つ目は既製のモデルの決まりで変え, 記録からは読めない
+# 標準偏差を記録に残す. 2 つ目は学習済みのモデルの決まりで変え, 記録からは読めない
 NORMALIZE = "normalize"
 PROCESSOR = "pretrained_image_processor"
 

@@ -1223,7 +1223,7 @@ def test_settings_are_passed(
     monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """
-    評価の読み込みの設定と守る線, 測り方の設定がそのまま渡り, 学習のときに分かっ
+    評価の読み込みの設定としきい値, 測り方の設定がそのまま渡り, 学習のときに分かっ
     ているまとまりの列は, 書かなくても使うことを確かめる関数
 
     Parameters

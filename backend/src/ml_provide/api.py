@@ -558,7 +558,7 @@ def find_bundle(request: Request, bundle_id: str) -> dict[str, Any]:
     return entry
 
 
-# 写真 1 枚を受け付ける推論パッケージの種類 (学習した画像のパッケージと, 既製のモデル)
+# 写真 1 枚を受け付ける推論パッケージの種類 (学習した画像のパッケージと, 学習済みのモデル)
 PHOTO_KINDS = ("image", "ready")
 
 
@@ -574,7 +574,7 @@ def accepts_photo(description: dict[str, Any]) -> bool:
     Returns
     ----------
     accepted: bool
-        画像か既製のモデルの推論パッケージで, タスクが分類の列の出力か (既製の
+        画像か学習済みのモデルの推論パッケージで, タスクが分類の列の出力か (学習済みの
         埋め込みのような列の出力でない推論パッケージと, 画像の領域の分割のような
         ファイルの組の推論パッケージは受け付けない)
     """
@@ -1742,7 +1742,7 @@ def top_classes(
     ----------
     found: Optional[list[dict[str, Any]]]
         種類の名前 (name) と確率 (probability) の並び (大きい順に
-        TOP_CLASSES まで. 同じ値は推論パッケージの種類の順). 画像か既製のモデルの
+        TOP_CLASSES まで. 同じ値は推論パッケージの種類の順). 画像か学習済みのモデルの
         分類の推論パッケージで, 1 行を予測でき, 種類ごとの確率の列がある結果だけ
         (他は None)
     """
@@ -2450,7 +2450,7 @@ def save_result(
         **({CLASS_WORDS: bundle.words} if isinstance(bundle, WordedBundle)
            else {TRUTH_CODES: class_words(bundle)} if class_words(bundle)
            else {}),
-        # (既製の重みのライセンス. 段をつないだ結果は extra で全ての段の重み)
+        # (学習済みの重みのライセンス. 段をつないだ結果は extra で全ての段の重み)
         licenses=(
             extra.pop("licenses") if "licenses" in extra
             else bundle_licenses([bundle])
@@ -2966,7 +2966,7 @@ def grouping_meta(
         k, columns (群を作る列), learned (学習のときの群の要約の行. 最後は
         全体), texts (値が全て文字の元の列. 読み直すときに文字で読む) と,
         群の中心から遠い行の上限を持つ推論パッケージ (バージョン 16 と 17) は far (上限の
-        コピー), 既製の埋め込みの群分けの推論パッケージ (バージョン 10 と 17) は photos
+        コピー), 学習済みの埋め込みの群分けの推論パッケージ (バージョン 10 と 17) は photos
         (写真の縮小画像を読める目印. true). 群分けの推論パッケージでなければ None
     """
     # 推論パッケージを消した後も学習のときの群の大きさと比べるためのコピー
@@ -3809,7 +3809,7 @@ def result_words(
     bundle: ml_inference.Bundle, settings: Optional[dict[str, Any]]
 ) -> Optional[dict[str, Any]]:
     """
-    保存した結果の画面で選んだ当たりのクラスを, 結果の予測の名前にする関数
+    保存した結果の画面で選んだ陽性クラスを, 結果の予測の名前にする関数
 
     Parameters
     ----------

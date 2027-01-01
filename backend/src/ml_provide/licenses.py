@@ -1,5 +1,5 @@
 """
-推論パッケージが使う既製の重みのライセンスを, 画面に出す形で集める
+推論パッケージが使う学習済みの重みのライセンスを, 画面に出す形で集める
 
 重みごとのまとめ (分からない理由, 確認の手順, クレジットの例) は ML-Inference の
 weight_licenses が作る. ここでは分類の名前 (ML-ModelControl の
@@ -15,12 +15,12 @@ from ml_modelcontrol import LICENSE_STATUS_NAMES
 
 def ready_gated(ready: Any) -> bool:
     """
-    既製のモデルの重みが申請制かを, ready.license から読む関数
+    学習済みのモデルの重みが申請制かを, ready.license から読む関数
 
     Parameters
     ----------
     ready: Any
-        inference.yaml か説明の ready (既製のモデルでなければ None)
+        inference.yaml か説明の ready (学習済みのモデルでなければ None)
 
     Returns
     ----------
@@ -45,7 +45,7 @@ def named_license(
     entry: dict[str, Any]
         ML-Inference の weight_licenses の 1 つ
     ready: Any = None
-        推論パッケージの ready (既製のモデルの重みの申請制を読む)
+        推論パッケージの ready (学習済みのモデルの重みの申請制を読む)
 
     Returns
     ----------
@@ -53,7 +53,7 @@ def named_license(
         status_name (画面に出す分類の名前) と gated (申請制か. 学習した
         推論パッケージの記録には無いので偽) を足したもの
     """
-    # 知らない分類は分からないものの名前. 申請制は既製のモデルの重みだけ
+    # 知らない分類は分からないものの名前. 申請制は学習済みのモデルの重みだけ
     status = str(entry.get("status"))
     named = {
         **entry,
@@ -95,7 +95,7 @@ def bundle_licenses(
     bundles: Iterable[ml_inference.Bundle],
 ) -> list[dict[str, Any]]:
     """
-    推論に使った推論パッケージの既製の重みのライセンスを集める関数
+    推論に使った推論パッケージの学習済みの重みのライセンスを集める関数
 
     Parameters
     ----------

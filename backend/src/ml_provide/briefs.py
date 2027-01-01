@@ -298,7 +298,7 @@ OTHER_METRIC = (
     f"{{head}}はその他の指標 {{name}} {OTHER_METRIC_KEY}"
     "「{stand_in}」で選んでいます。"
 )
-# 雛形が記録しない表の指標 (mIoU など) の断り (その他と呼ばない)
+# テンプレートが記録しない表の指標 (mIoU など) の断り (その他と呼ばない)
 LISTED_METRIC = (
     f"{{head}}は {{name}} {OTHER_METRIC_KEY}「{{stand_in}}」で選んでいます。"
 )
@@ -418,16 +418,16 @@ CHANGED_NEXT = (
 # 同じ)
 LIMIT_KEYS = frozenset({"budget", "budget_cost", "capacity"})
 
-# 検索の雛形の評価の分割の呼び方 (検索の雛形は学習しないので, 検証用の
+# 検索のテンプレートの評価の分割の呼び方 (検索のテンプレートは学習しないので, 検証用の
 # クエリは索引と分けただけの写真で, 学習を止める時点の選択には使わない)
 SEARCH_USE = "索引と分けた検証用のクエリの写真"
 # 検索の結果の, 当てになるときと差がはっきりしないときの次にすること
 # (灰のときも同じ. 学び直す学習が無いため, 並べた写真を見て確認)
 SEARCH_NEXT = "並べた写真を見て、似ているかを確認してください。"
 # 検索の結果の, 当てにならないときの次にすること (学び直す学習が無いため,
-# 雛形の config で変えられる種類の付け方と既製のモデルの見直し)
+# テンプレートの config で変えられる種類の付け方と学習済みのモデルの見直し)
 SEARCH_RETRY_NEXT = (
-    "写真の種類の付け方を見直すか、埋め込みを作る既製のモデルを変えて、"
+    "写真の種類の付け方を見直すか、埋め込みを作る学習済みのモデルを変えて、"
     "索引を作り直してください。"
 )
 # 効果の結果の, 当てになるときと当てにならないときの次にすること
@@ -459,7 +459,7 @@ RANKING_UNJUDGED = "比べる基準が無いので、良し悪しは決めませ
 RANKING_REFERENCE = (
     "渡した正解の反応の表では人気順と比べていないので、この割合は参考です。"
 )
-# ランキングの結果の, 当てになるときと, それ以外の次にすること (雛形は
+# ランキングの結果の, 当てになるときと, それ以外の次にすること (テンプレートは
 # ユーザーとアイテムの番号だけで学ぶので, 列でなく反応の記録とモデルを見直す)
 RANKING_NEXT = "並べたアイテムを見て、ユーザーに合うかを確認してください。"
 RANKING_RETRY_NEXT = (
@@ -1370,7 +1370,7 @@ def search_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
     """
     検索の結果の要約を返す関数
 
-    判定は, 雛形の評価 (`summary.evaluation`) で, 上位 K 件に同じ種類の
+    判定は, テンプレートの評価 (`summary.evaluation`) で, 上位 K 件に同じ種類の
     写真が入った割合 (Recall@K) が, 比べる相手の割合を上回れば当てに
     なり, 上回らなければ (同じ値も) 当てにならない. 索引の写真に種類が
     無く評価が無ければ灰. この判定を結論にするのは, 元の実験の
@@ -1439,14 +1439,14 @@ def search_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
         "decided": decided,
         "verdict": verdict,
         "reason": (
-            f"{head_of(verdict)}雛形の評価で、{top_text}に同じ種類の"
+            f"{head_of(verdict)}テンプレートの評価で、{top_text}に同じ種類の"
             f"写真が入った割合 ({point_percent(found)}) は、{name} "
             f"({point_percent(base)}) を"
             + ("上回ります。" if reliable else f"上回りません。{tie}")
         ),
         "next": SEARCH_NEXT if reliable else SEARCH_RETRY_NEXT,
         "points": [
-            f"雛形の評価では、{top_text}に同じ種類が入った割合は "
+            f"テンプレートの評価では、{top_text}に同じ種類が入った割合は "
             f"{point_percent(found)} です。",
             f"{name}では {point_percent(base)} です。",
             better if reliable else TIE_POINT if tie
@@ -4602,7 +4602,7 @@ def unscaled_brief(
 
 def other_points(meta: Optional[dict[str, Any]]) -> list[str]:
     """
-    最良を選ぶ指標をその他か雛形が記録しない表の指標にした段ごとに,
+    最良を選ぶ指標をその他かテンプレートが記録しない表の指標にした段ごとに,
     記録していないことの断りの箇条を作る関数
 
     Parameters
@@ -5543,8 +5543,8 @@ def followed_rule(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
     """
     元の実験の判定の色を結論にする, 分類と量でない結果の決まりを返す関数
 
-    検索, 効果, 異常, ランキングの雛形は, 評価に比べる相手との差の列を
-    書き, 需要の雛形は損の差の表 (decision_<分割>) を書くので, 学習・評価
+    検索, 効果, 異常, ランキングのテンプレートは, 評価に比べる相手との差の列を
+    書き, 需要のテンプレートは損の差の表 (decision_<分割>) を書くので, 学習・評価
     の段階が緑, 黄, 赤を出す. 要約は, 同じ評価を
     基準と比べるだけ (検索, 効果, 需要, 異常) か, 比べる基準を持たない
     (ランキング) ので, 結論はその判定の色にそろえる. 列の出力でない結果
@@ -5569,7 +5569,7 @@ def followed_rule(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
     kind = meta.get("kind")
     rule: Optional[dict[str, Any]]
     if isinstance(meta.get("search"), dict):
-        # 学習しない検索の雛形の, 学び直す文を出さない扱い
+        # 学習しない検索のテンプレートの, 学び直す文を出さない扱い
         rule = {"use": SEARCH_USE, "good": SEARCH_NEXT,
                 "unclear": SEARCH_NEXT, "bad": SEARCH_RETRY_NEXT}
     elif kind == "uplift":

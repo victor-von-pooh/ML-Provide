@@ -135,7 +135,7 @@ export function DecisionCard({ result, bundleAlive }: { result: Result; bundleAl
   )
 }
 
-/** たどり直しで数えた, 問題の設定の守る指標 (この方針の値, 守る線, 守れたか) */
+/** たどり直しで数えた, 問題の設定の守る指標 (この方針の値, しきい値, 守れたか) */
 function GuardBox({ guard }: { guard: BacktestGuard }) {
   const tone =
     guard.kept === true ? 'text-good-text' : guard.kept === false ? 'text-critical-text' : ''
@@ -147,7 +147,7 @@ function GuardBox({ guard }: { guard: BacktestGuard }) {
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-0.5">
         <dt>この方針での値</dt>
         <dd className="tabular-nums">{guardValue(guard)}</dd>
-        <dt>守る線</dt>
+        <dt>しきい値</dt>
         <dd className="tabular-nums">{guardLine(guard)}</dd>
         <dt>達成か</dt>
         <dd className={tone}>{guardVerdict(guard)}</dd>

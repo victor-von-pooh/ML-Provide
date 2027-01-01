@@ -984,7 +984,7 @@ RANKING: dict[str, Any] = {
 
 def test_search_brief() -> None:
     """
-    検索の結果の要約が, 雛形の評価の Recall@K を比べる相手と比べて判定する
+    検索の結果の要約が, テンプレートの評価の Recall@K を比べる相手と比べて判定する
     ことを確かめる関数
 
     Returns
@@ -998,7 +998,7 @@ def test_search_brief() -> None:
         "4 枚の写真に、似た写真を 3 件ずつ並べた", "探せなかった写真は 1 枚です。"
     )
     assert brief["points"] == [
-        "雛形の評価では、上位 3 件に同じ種類が入った割合は 75% です。",
+        "テンプレートの評価では、上位 3 件に同じ種類が入った割合は 75% です。",
         "画素のままでは 50% です。",
         "画素のままより、同じ種類をよく見つけます。",
     ]
@@ -1024,7 +1024,7 @@ def test_search_brief() -> None:
 
 def search_verdict(recall: float, ndcg: float) -> dict[str, Any]:
     """
-    検索の雛形の評価 (search_valid) を, 学習・評価の段階と同じ ML-Quest の
+    検索のテンプレートの評価 (search_valid) を, 学習・評価の段階と同じ ML-Quest の
     判定で読んだ元の実験の判定を返す関数
 
     Parameters
@@ -1080,9 +1080,9 @@ def test_search_brief_follows_experiment(
     Parameters
     ----------
     recall: float
-        雛形の評価の Recall@K
+        テンプレートの評価の Recall@K
     ndcg: float
-        雛形の評価の NDCG@K
+        テンプレートの評価の NDCG@K
     level: str
         学習・評価の段階の判定の色
     label: str
@@ -1116,11 +1116,11 @@ def test_search_brief_follows_experiment(
     better = "画素のままより、同じ種類をよく見つけます。"
     assert (better in found["points"]) == (level == "good")
     assert "better_point" not in found and "behind" not in found
-    # 次にすることは, 学び直す文でなく検索の雛形で変えられる所
+    # 次にすることは, 学び直す文でなく検索のテンプレートで変えられる所
     nexts = {
         "unclear": "並べた写真を見て、似ているかを確認してください。",
         "bad": (
-            "写真の種類の付け方を見直すか、埋め込みを作る既製のモデルを"
+            "写真の種類の付け方を見直すか、埋め込みを作る学習済みのモデルを"
             "変えて、索引を作り直してください。"
         ),
     }
@@ -1142,7 +1142,7 @@ def test_search_brief_without_experiment() -> None:
     assert found is not None
     assert (found["level"], found["verdict"]) == ("good", "reliable")
     assert "basis" not in found and "better_point" not in found
-    # 要約が当てにならないときも, 学び直す文でなく検索の雛形で変えられる所
+    # 要約が当てにならないときも, 学び直す文でなく検索のテンプレートで変えられる所
     summary = SEARCH["summary"]
     tied = {**SEARCH, "summary": {**summary, "evaluation": {
         **summary["evaluation"], "recall_at_k": 0.5
@@ -1151,7 +1151,7 @@ def test_search_brief_without_experiment() -> None:
     assert found is not None
     assert found["verdict"] == "unreliable"
     assert found["next"] == (
-        "写真の種類の付け方を見直すか、埋め込みを作る既製のモデルを変えて、"
+        "写真の種類の付け方を見直すか、埋め込みを作る学習済みのモデルを変えて、"
         "索引を作り直してください。"
     )
 

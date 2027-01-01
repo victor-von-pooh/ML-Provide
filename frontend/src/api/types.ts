@@ -76,7 +76,7 @@ export interface Description {
   reading: { loader: string | null; options: Record<string, unknown> }
   steps: string[]
   item_steps: string[]
-  /** 推論するデータに要る材料 (材料が 1 つの推論パッケージには無い) */
+  /** 推論するデータに要る入力データ (入力データが 1 つの推論パッケージには無い) */
   materials?: { name: string; kind: string; column?: string; columns?: string[] }[]
   model: {
     name: string | null
@@ -114,11 +114,11 @@ export interface Description {
   pretrained?: PretrainedRecord[]
   /** 出どころから読んだ重みの警告 (モデルを組み立てた後に出る) */
   pretrained_warnings?: string[]
-  /** 既製の重みのライセンス (重みごと. 既製の重みを使わなければ空) */
+  /** 学習済みの重みのライセンス (重みごと. 学習済みの重みを使わなければ空) */
   licenses?: WeightLicense[]
   /** バージョン 2 のデータセットの推論パッケージ (バージョン 4) の 1 件の扱い */
   items?: ItemsInfo | null
-  /** 既製のモデルの推論パッケージ (バージョン 6) の出どころ, 前処理, ライセンスと重みの保存場所 */
+  /** 学習済みのモデルの推論パッケージ (バージョン 6) の出どころ, 前処理, ライセンスと重みの保存場所 */
   ready?: ReadyInfo | null
   /** ランキングの推論パッケージ (バージョン 8) の番号の表と索引の大きさ, 件数の既定, 反応の表の列 */
   rank?: RankInfo | null
@@ -338,7 +338,7 @@ export interface FormulaTake {
 export interface FormulaFile {
   name: string
   kind: 'audio' | 'image'
-  /** 学習のデータに足した材料のうち, 代わりに渡すものの名前 (先頭の材料か, 材料が 1 つなら null) */
+  /** 学習のデータに足した入力データのうち, 代わりに渡すものの名前 (先頭のものか, 入力データが 1 つなら null) */
   material: string | null
   /** 1 件の形 (音声はチャンネルとサンプル, 画像はチャンネル, 縦, 横) */
   shape: number[]
@@ -980,7 +980,7 @@ export interface GroupInfo {
   k: number
   /** 群を作る列 (群の要約の列の順) */
   columns: string[]
-  /** 符号化した行の幅 (既製の埋め込みの群分けの推論パッケージ (バージョン 10) は列を符号化しないので null) と埋め込みの幅 */
+  /** 符号化した行の幅 (学習済みの埋め込みの群分けの推論パッケージ (バージョン 10) は列を符号化しないので null) と埋め込みの幅 */
   features: number | null
   width: number
   /** 実験の群の割り当ての表の行を見分ける列 (行の番号なら null) */
@@ -1054,7 +1054,7 @@ export interface GroupingInfo {
   texts?: string[]
   /** 推論パッケージの群の中心から遠い行の上限のコピー (バージョン 16 と 17 のパッケージの結果だけ) */
   far?: GroupFar
-  /** 推論した写真の縮小画像を読める目印 (既製の埋め込みの群分けの推論パッケージの結果だけ) */
+  /** 推論した写真の縮小画像を読める目印 (学習済みの埋め込みの群分けの推論パッケージの結果だけ) */
   photos?: boolean
 }
 
@@ -1095,7 +1095,7 @@ export interface RankingInfo {
   metrics: RankMetrics | null
 }
 
-/** 既製のモデルの重みのライセンス (画面は alert が真なら message と source で警告する) */
+/** 学習済みのモデルの重みのライセンス (画面は alert が真なら message と source で警告する) */
 export interface ReadyLicense {
   license: string | null
   status: string | null
@@ -1116,11 +1116,11 @@ export interface ReadyLicense {
 }
 
 /**
- * 推論パッケージが使う既製の重みのライセンス (ML-Inference の weight_licenses に分類の名前を足したもの).
+ * 推論パッケージが使う学習済みの重みのライセンス (ML-Inference の weight_licenses に分類の名前を足したもの).
  * 理由の文と確認の手順は ML-ModelControl が持ち, 画面はコピーせずに出す
  */
 export interface WeightLicense {
-  /** ノードの名前 (既製のモデルの推論パッケージは null) */
+  /** ノードの名前 (学習済みのモデルの推論パッケージは null) */
   node: string | null
   name: string
   /** 推論パッケージの重みが, この重みを元に学習したものか */
@@ -1134,7 +1134,7 @@ export interface WeightLicense {
   /** 確認する手順の文 (分類が unknown のときだけ) */
   steps: string | null
   basis: string
-  /** 申請制の重みか (既製のモデルの推論パッケージだけ. 学習した推論パッケージの記録には無い) */
+  /** 申請制の重みか (学習済みのモデルの推論パッケージだけ. 学習した推論パッケージの記録には無い) */
   gated?: boolean | null
   /** 配布元のページ */
   url: string | null
@@ -1143,7 +1143,7 @@ export interface WeightLicense {
   credit: string | null
 }
 
-/** 既製のモデルの前処理 (短い辺をそろえ, 真ん中を切り出し, 正規化する) */
+/** 学習済みのモデルの前処理 (短い辺をそろえ, 真ん中を切り出し, 正規化する) */
 export interface ReadyPreprocess {
   resize: number
   crop: number
@@ -1152,7 +1152,7 @@ export interface ReadyPreprocess {
   std: number[]
 }
 
-/** 既製のモデルの推論パッケージの ready の欄 */
+/** 学習済みのモデルの推論パッケージの ready の欄 */
 export interface ReadyInfo {
   library: string
   model: string
@@ -1772,7 +1772,7 @@ export interface Result {
     /** 意思決定の型 (`action.decision` の type. 無いか前に保存した結果は null か無い) */
     decision?: string | null
     /**
-     * 最良を選ぶ指標をその他か雛形が記録しない表の指標にした段ごとの, 段の呼び方 (段をつないだ結果
+     * 最良を選ぶ指標をその他かテンプレートが記録しない表の指標にした段ごとの, 段の呼び方 (段をつないだ結果
      * だけ), 書いた名前 (表の指標は指標の名前), 表の指標か, 向き, 最良のモデルを選んだ代わりの指標の
      * 言葉. 断りの文は `brief.points` にあるので, 画面はこれを読まない. 前に保存した結果には無い
      */
@@ -1834,7 +1834,7 @@ export interface Result {
   /** 結論の文のうち全体の文の数 (残りはまとめる列ごとの文) */
   overall_count?: number
   pretrained_warnings?: string[]
-  /** 推論したときの既製の重みのライセンス (前に保存した結果は無い) */
+  /** 推論したときの学習済みの重みのライセンス (前に保存した結果は無い) */
   licenses?: WeightLicense[]
   /** 推論に使わなかった入力の列 (表と時系列の列の出力. 求められない結果は null か無し) */
   unused_columns?: string[] | null
@@ -2169,7 +2169,7 @@ export interface BacktestGuard {
   value: number | null
   line: number | null
   better: 'lower' | 'higher' | null
-  /** 守る線を守れたか (線が無いか数えなければ null) */
+  /** しきい値を守れたか (線が無いか数えなければ null) */
   kept: boolean | null
   note: string | null
   /** 単位が期間あたりなので, データの全体で数えた値を線と比べなかったか (無い前の API では無い) */
@@ -2582,7 +2582,7 @@ export interface ChainSummary {
   name: string
   /** 段の名前 (段の順) */
   parts: string[]
-  /** この段階で段をつなげるか (合う雛形の無い段があるか, 段の間で表の列でないものを渡す問題は偽) */
+  /** この段階で段をつなげるか (合うテンプレートの無い段があるか, 段の間で表の列でないものを渡す問題は偽) */
   joinable: boolean
 }
 

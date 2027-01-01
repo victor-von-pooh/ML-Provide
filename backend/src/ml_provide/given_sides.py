@@ -5,7 +5,7 @@
 は, どちらのファイルを渡すかを, 両方を使うもの (写真と音の近さを求めるものなど) には, 2
 つの置き方を伝える
 
-要る材料と置き方は ML-Inference の説明のとおりで, ここでは, その材料が組のどちらの側か
+要る入力データと置き方は ML-Inference の説明のとおりで, ここでは, その入力データが組のどちらの側か
 を, 学習したデータの組の記録から引くだけにする
 """
 from typing import Any, Optional
@@ -26,7 +26,7 @@ TABLE_LAYOUT = "table"
 # 拡張子だけが違う同じ名前のファイルを隣に置いた組の置き方 (側ごとの名前が無い)
 BESIDE_LAYOUT = "beside"
 
-# ファイルではない材料の種類
+# ファイルではない入力データの種類
 CELL_KINDS = (*TABLE_KINDS, "text")
 
 
@@ -110,7 +110,7 @@ def file_materials(
     description: Optional[dict[str, Any]]
 ) -> list[dict[str, Any]]:
     """
-    式が使う材料のうち, ファイルで渡すものを返す関数
+    式が使う入力データのうち, ファイルで渡すものを返す関数
 
     Parameters
     ----------
@@ -120,7 +120,7 @@ def file_materials(
     Returns
     ----------
     needed: list[dict[str, Any]]
-        材料 (name, kind と, 相手なら column). 式の推論パッケージでなければ空
+        入力データ (name, kind と, 相手なら column). 式の推論パッケージでなければ空
     """
     if not description or not description.get("formula"):
         return []
@@ -134,7 +134,7 @@ def used_partner(
     bundle: Optional[ml_inference.Bundle]
 ) -> Optional[dict[str, Any]]:
     """
-    式が, 件のファイルを使わず, 組の相手だけを使うときの, 相手の材料を返す関数
+    式が, 件のファイルを使わず, 組の相手だけを使うときの, 相手の入力データを返す関数
 
     結果の画面の「入力」を, 計算に使った側のファイルにするため
 
@@ -146,7 +146,7 @@ def used_partner(
     Returns
     ----------
     partner: Optional[dict[str, Any]]
-        材料 (name, kind と, 場所を書いた列 column) と, 組の中での名前 side. 相手を 2
+        入力データ (name, kind と, 場所を書いた列 column) と, 組の中での名前 side. 相手を 2
         つ以上使う式では 1 つ目. 件のファイルを使うなら None
     """
     partners = [] if bundle is None else used_partners(bundle)
@@ -172,7 +172,7 @@ def paired_sides(info: dict[str, Any]) -> dict[Optional[str], dict[str, Any]]:
     Returns
     ----------
     sides: dict[Optional[str], dict[str, Any]]
-        材料の列の名前 (件の側は None) から, name と kind (記録に無ければ None). 名
+        入力データの列の名前 (件の側は None) から, name と kind (記録に無ければ None). 名
         前か表の列で組にしたデータでなければ空
     """
     source = info.get("source") or {}

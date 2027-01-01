@@ -57,10 +57,10 @@ describe('意思決定の編集', () => {
     })
   })
 
-  it('省けない欄、当たりのクラス、数だけの欄を確認する', () => {
+  it('省けない欄、陽性クラス、数だけの欄を確認する', () => {
     const form = { type: 'select' as const, positive: '', values: { value: '100', budget: 'x' } }
     const { problems } = fromDecisionForm(form, ['いる', 'いない'])
-    expect(problems).toContain('当たりのクラスを選ぶ。')
+    expect(problems).toContain('陽性クラスを選ぶ。')
     expect(problems.some((p) => p.includes('費用'))).toBe(true)
     expect(problems.some((p) => p.includes('数で書く'))).toBe(true)
   })

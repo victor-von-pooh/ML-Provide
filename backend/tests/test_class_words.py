@@ -185,12 +185,12 @@ def told(view: dict[str, Any]) -> dict[str, Any]:
 
 def triage(positive: str) -> dict[str, Any]:
     """
-    当たりのクラスを決めた, 振り分けの設定を返す関数
+    陽性クラスを決めた, 振り分けの設定を返す関数
 
     Parameters
     ----------
     positive: str
-        当たりのクラス
+        陽性クラス
 
     Returns
     ----------
@@ -292,7 +292,7 @@ def test_coded_table_is_counted_by_codes(
     """
     bundle = add_kinds(client, tmp_path, "番号", rows_of(names, 0.01),
                        ENCODE, "0")
-    # 当たりのクラスは, 番号の表でもデータに書いてある値で選ぶ
+    # 陽性クラスは, 番号の表でもデータに書いてある値で選ぶ
     view = predicted(client, tmp_path, bundle, rows_of((0, 1)),
                      decision=triage(names[1]))
     assert {row["prediction"] for row in view["rows"]} == {"0", "1"}
@@ -342,7 +342,7 @@ def test_linked_decision_acts_on_its_class(
 ) -> None:
     """
     つないだ問題の意思決定をそのまま使うと, どの書き方の表でも, 問題で答えた
-    当たりのクラスの行に行動することを確かめる関数
+    陽性クラスの行に行動することを確かめる関数
 
     Parameters
     ----------
@@ -353,7 +353,7 @@ def test_linked_decision_acts_on_its_class(
     names: tuple[str, str]
         クラスの値
     positive: str
-        問題で答えた当たりのクラス
+        問題で答えた陽性クラス
     given: str
         渡す表の正解の列 (names は元の値, none は列が無い, codes は番号)
 
@@ -444,7 +444,7 @@ def test_positive_is_read_as_written(
     client: TestClient, tmp_path: Path, positive: str  # noqa: F811
 ) -> None:
     """
-    当たりのクラスを, 値で書いても番号で書いても同じに読むことを確かめる関数
+    陽性クラスを, 値で書いても番号で書いても同じに読むことを確かめる関数
 
     Parameters
     ----------
@@ -453,7 +453,7 @@ def test_positive_is_read_as_written(
     tmp_path: Path
         一時ディレクトリ
     positive: str
-        当たりのクラスに書いた値
+        陽性クラスに書いた値
 
     Returns
     ----------
@@ -485,7 +485,7 @@ def test_linked_problem_speaks_written_values(
     client: TestClient, tmp_path: Path  # noqa: F811
 ) -> None:
     """
-    推論パッケージの画面のクラスと, つないだ問題の当たりのクラスが, 元の値で
+    推論パッケージの画面のクラスと, つないだ問題の陽性クラスが, 元の値で
     そろうことを確かめる関数
 
     Parameters
@@ -1012,7 +1012,7 @@ def save_chain(home: Path, names: dict[str, str], **answers: Any) -> None:
     home: Path
         ML-Pathfinder の保存場所
     names: dict[str, str]
-        段の目的の列 (sky と label) の当たりのクラス
+        段の目的の列 (sky と label) の陽性クラス
     answers: Any
         意思決定 (decision)
 
@@ -1575,7 +1575,7 @@ def test_class_words_only_for_codes(
     monkeypatch: pytest.MonkeyPatch, more: dict[str, Any], names: list[str]
 ) -> None:
     """
-    既製のモデル, 分類でない出力, 番号を名前で見分けられないモデルは, 渡した
+    学習済みのモデル, 分類でない出力, 番号を名前で見分けられないモデルは, 渡した
     推論パッケージのまま使うことを確かめる関数
 
     Parameters

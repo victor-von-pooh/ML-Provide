@@ -158,7 +158,7 @@ def leaving_problem(
     name: str = NEW
         識別子
     positive: str = "yes"
-        当たりのクラス
+        陽性クラス
 
     Returns
     ----------

@@ -1277,7 +1277,7 @@ export function ResultPage() {
     data.overall_count ?? data.sentences.length - Math.min(summary?.groups?.length ?? 0, 10)
   // 列の出力でない推論パッケージの結果は件数だけ (決め方, 意思決定, 列の重要度は使えない)
   const column = data.column_output !== false
-  // 既製のモデルの推論パッケージの結果は, 意思決定, たどり直し, 予測誤差の確認を使えない
+  // 学習済みのモデルの推論パッケージの結果は, 意思決定, たどり直し, 予測誤差の確認を使えない
   const readyModel = data.kind === 'ready'
   // 検索の結果は問いの写真ごとの近い写真 (数えるのは問いの数)
   const search = data.search ?? null
@@ -1835,7 +1835,7 @@ export function ResultPage() {
         reasonsNote: triedReasonsNote(tried !== null, replacedFirst, true, null, reasons[0]),
         premise: premise.tiles ?? [],
         triedPremise: tried ? premiseTiles(tried.decision, data.problem_terms) : null,
-        // 既製の重みのライセンスとクレジット (結論を渡された人が, 使ってよいかを決められるように)
+        // 学習済みの重みのライセンスとクレジット (結論を渡された人が, 使ってよいかを決められるように)
         licenses: licenseViews(data.licenses),
       }),
     )

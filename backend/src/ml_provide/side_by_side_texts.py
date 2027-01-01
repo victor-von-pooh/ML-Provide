@@ -119,7 +119,7 @@ def is_written(bundle: ml_inference.Bundle) -> bool:
     ----------
     written: bool
         文だけを読み, 文を出すなら True (画像や音声から文を作るものと, 文の
-        ほかの材料も読むものは, 入力を見せられないので False)
+        ほかの入力データも読むものは, 入力を見せられないので False)
     """
     written = (
         bundle.form == KIND and not bundle.from_noise

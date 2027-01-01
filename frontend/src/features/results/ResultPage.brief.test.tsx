@@ -295,7 +295,7 @@ describe('分類の結果の結論, 理由, 前提', () => {
     renderPage()
     const card = await screen.findByRole('region', { name: 'ガードレール指標' })
     expect(card).toHaveTextContent(
-      '「値付けのやり直し」 (守る線は 3 枚 以下) は、この結果では数えていません。',
+      '「値付けのやり直し」 (しきい値は 3 枚 以下) は、この結果では数えていません。',
     )
   })
 
