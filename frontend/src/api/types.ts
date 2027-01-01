@@ -338,7 +338,7 @@ export interface FormulaTake {
 export interface FormulaFile {
   name: string
   kind: 'audio' | 'image'
-  /** 学習のデータに足した入力データのうち, 代わりに渡すものの名前 (先頭の入力データか, 入力データが 1 つなら null) */
+  /** 学習のデータに足した入力データのうち, 代わりに渡すものの名前 (先頭のものか, 入力データが 1 つなら null) */
   material: string | null
   /** 1 件の形 (音声はチャンネルとサンプル, 画像はチャンネル, 縦, 横) */
   shape: number[]
