@@ -12,7 +12,7 @@ vi.mock('../../components/common', async (importOriginal) =>
   (await import('../../test/foldsOpen')).foldsOpen(importOriginal),
 )
 
-const NOTE = '渡したデータの値は、前処理 (標準化) で変えてから式に入れています。'
+const NOTE = '渡したデータの値は前処理 (標準化) で変えてから式に入れています。'
 
 const description = {
   path: '/project/outputs/squeeze/2026-12-27/10-00-00/inference/1',

@@ -1498,7 +1498,7 @@ def test_refuses_bundle_that_cannot_be_measured(
     """
     path, table = group_files
     bundle = register(client, path)["id"]
-    assert "この種類の推論パッケージは、まだ評価で測れません。" in refused(
+    assert "この種類の推論パッケージはまだ評価で測れません。" in refused(
         client, bundle, evaluation_of(table)
     )
 

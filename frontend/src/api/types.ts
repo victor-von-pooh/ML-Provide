@@ -944,7 +944,7 @@ export interface ReviewRecord {
 
 /**
  * 群の要約の 1 行 (ML-Inference の group_summary. ML-EDA の describe_groups の行の形).
- * group は群の番号か, 最後の行の「全体」. 群を作る列ごとの値は, 数の列は平均,
+ * group は群の番号か, 最後の行の「全体」. 群を作る列ごとの値. 数の列は平均,
  * 種類の列は最も多い値と割合の文 (行の無い群は null)
  */
 export interface ClusterRow {
@@ -2582,7 +2582,7 @@ export interface ChainSummary {
   name: string
   /** 段の名前 (段の順) */
   parts: string[]
-  /** この段階で段をつなげるか (合うテンプレートの無い段があるか, 段の間で表の列でないものを渡す問題は偽) */
+  /** この段階で段をつなげるか (合うテンプレートの無い段がある問題と, 段の間で表の列でないものを渡す問題は偽) */
   joinable: boolean
 }
 

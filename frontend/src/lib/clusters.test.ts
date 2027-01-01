@@ -97,7 +97,7 @@ describe('グループ分けの結果と欄', () => {
     expect(photoPath({ width: 4 })).toBeNull()
   })
 
-  it('列の特徴の見出しは、数の列は平均、種類の列は最も多い値 (行の無いグループの null は見ない)', () => {
+  it('列の特徴の見出しは、数の列に「(平均)」、種類の列に「(最も多い値)」を付ける (行の無いグループの null は見ない)', () => {
     const rows = [
       { group: 0, rows: 0, share: 0, stability: 0.9, spend: null, region: null },
       { group: 1, rows: 2, share: 1, stability: 0.9, spend: 10.5, region: 'north (100 %)' },

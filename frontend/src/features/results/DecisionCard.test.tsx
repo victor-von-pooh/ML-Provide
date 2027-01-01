@@ -34,7 +34,7 @@ function resultWith(guard: BacktestGuard | null, brief: Brief | null = null): Re
       guard,
       sentences: [
         '過去の 30 行でバックテストした',
-        'ガードレール指標「欠品の率」(足りなかった行の割合) は、この方針で 12.3 % (しきい値は 10 % 以下。守れなかった)',
+        'ガードレール指標「欠品の率」(足りなかった行の割合) はこの方針で 12.3 % (しきい値は 10 % 以下。守れなかった)',
       ],
     },
   }

@@ -156,7 +156,7 @@ export function ExperimentsDialog({
         <p className="mb-3 text-xs text-ink-3">
           {chosenText}の実験から登録した推論パッケージは登録と同時にその問題につなぎます
           (つなぐと、問題の設定を直したときに{STAGE_NAMES.infer}
-          の段階が古いと判定されます)。他の問題の実験の推論パッケージは つながずに登録します。
+          の段階が古いと判定されます)。他の問題の実験の推論パッケージはつながずに登録します。
         </p>
       )}
       {project !== null && chosen !== null && (

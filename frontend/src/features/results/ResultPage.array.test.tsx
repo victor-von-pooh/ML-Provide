@@ -671,7 +671,7 @@ describe('数値の配列の結果の画面', () => {
 
   it('件の名前が計算に使っていないファイルのものなら、件の番号のすぐ下で伝える', async () => {
     const name_note =
-      '件の名前のファイルは、計算に使っていません。計算に使った配列の場所は結果の表の「温度」の列にあります。'
+      '件の名前のファイルは計算に使っていません。計算に使った配列の場所は結果の表の「温度」の列にあります。'
     result = { ...base, name_note }
     renderPage()
     const [figure] = await screen.findAllByRole('figure')
