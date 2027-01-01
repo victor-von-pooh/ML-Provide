@@ -132,7 +132,7 @@ test('近くの頂点を先に選び、無ければ近くの辺を選ぶ', () =>
   expect(at(250, 5)).toEqual({ part: 'edges', index: 0 })
   expect(at(446, 200)).toEqual({ part: 'edges', index: 1 })
   expect(at(100, 300)).toBeNull()
-  // 辺を延ばした先は, 辺の近くとみなさない
+  // 辺を延ばした先は辺の近くとみなさない
   expect(at(490, 0)).toBeNull()
 
   // 離して描いた行きと帰りの辺は線のある側で見分ける

@@ -268,7 +268,7 @@ def test_next_model_is_compared_on_same_images(
     assert view["gap"]["value"] == pytest.approx(expected_iou(chosen))
     assert view["gap"]["notes"] == [] and view["gap_reason"] is None
 
-    # 今のやり方と簡単なやり方は, 測れない理由を返す
+    # 今のやり方と簡単なやり方は測れない理由を返す
     assert view["current"]["reason"] == mask_results.NO_CURRENT
     assert view["simple"]["reason"] == mask_results.NO_SIMPLE
 

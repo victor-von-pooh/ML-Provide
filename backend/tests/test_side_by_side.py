@@ -867,7 +867,7 @@ def test_same_range_for_same_script(tmp_path: Path) -> None:
         ranges = shown_ranges([place] * 2, 1, [[image] for image in images])
         return ranges, range_notes([asdict(limits) for limits in ranges])
 
-    # 学習が足りないことは, 画像に残る雑音で表す
+    # 学習が足りないことは画像に残る雑音で表す
     for image in (photo, drawing()):
         for left in (0.05, 0.2, 0.3, 0.5):
             weak = image + noise * left

@@ -547,7 +547,7 @@ def test_amounts_by_hand(
     view = post(client, new, evaluation_of(csv), question=CHOOSE,
                 other_bundle=old)
 
-    # 値 (簡単なやり方は, 平均値より手強い中央値)
+    # 値 (簡単なやり方は平均値より手強い中央値)
     truth = frame["y"].to_numpy()
     errors = {
         "new": np.abs(frame["x"] + 0.5 - truth),

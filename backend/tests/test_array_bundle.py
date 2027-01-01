@@ -489,7 +489,7 @@ def test_unscaled_prediction_is_warned(
     assert bundle["value_unit"] == "standardized"
     assert bundle["unit_note"] == UNIT_NOTES["standardized"]
     assert "標準化されたままの値" in bundle["unit_note"]["text"]
-    # 直し方は, 押すボタンと選ぶ欄の名前まで書く
+    # 直し方は押すボタンと選ぶ欄の名前まで書く
     for name in ("推論パッケージを足す", "学習の結果から作る", "予測の値の単位"):
         assert f"「{name}」" in bundle["unit_note"]["next"]
 

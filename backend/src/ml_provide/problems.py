@@ -815,7 +815,7 @@ def linked_view(
         form = "text"
     try:
         stages = handoff_once(problem)
-        # 問題の意思決定と結論の決め方は, 列の出力の推論パッケージにだけ使う
+        # 問題の意思決定と結論の決め方は列の出力の推論パッケージにだけ使う
         handled = is_column_part(problem) and form is None
     except SHAPE_ERRORS as error:
         raise HTTPException(
