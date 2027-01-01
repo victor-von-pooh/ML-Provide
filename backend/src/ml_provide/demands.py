@@ -47,12 +47,10 @@ def get_orders(
     Returns
     ----------
     orders: dict[str, Any]
-        id (行の id の列. 無ければ None), product (商品の id の列. 無ければ
-        None), levels (学んだ水準), shortage_cost, holding_cost, max_order
-        (発注の判断の損と上限. 決めていなければ None), total (発注の数を
-        決めた行の数), offset, rows (行の位置
-        row, 行の id の値 id, 商品の id の値 product_id, 水準の小さい順の
-        分位点 quantiles と ORDER_COLUMNS の値)
+        id (行の id の列), product (商品の id の列), levels (学んだ水準),
+        shortage_cost, holding_cost, max_order (発注の判断の損と上限), total
+        (発注の数を決めた行の数), offset, rows (行の位置 row, id, product_id,
+        水準の小さい順の分位点 quantiles と ORDER_COLUMNS の値)
 
     Raises
     ----------

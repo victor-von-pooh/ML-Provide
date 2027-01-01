@@ -1,17 +1,15 @@
 """
 2 つのモデルが作ったものを人が見比べた記録と, 答えの数え方
 
-1 組は 2 つのモデルの出力を左右に並べたもの. 見た人は組ごとに, 左, 右, 同じ
-くらいのどれかを答える. 何の出力か (画像, 文など) はここでは見ず, 作り方は
-side_by_side_outputs と side_by_side_texts が, 見せ方は画面が持つ.
+1 組は 2 つのモデルの出力を左右に並べたもので, 見た人は組ごとに, 左, 右, 同じ
+くらいのどれかを答える. 出力の作り方は side_by_side_outputs と
+side_by_side_texts が, 見せ方は画面が持つ.
 
 答えを偏らせないための決まり
 
 - どちらのモデルを左に置いたかと, 途中の数は見終わって数えるまで返さない
-- 左右はランダムに, 半分ずつにする. いつも左を選ぶ癖があっても, 片方の得に
-  ならない
-- 見る組の数は始める前に決める. 勝っている所で止められると, 差が無くても
-  「良い」と言いやすくなる. 足せるのは分からなかったときの 1 回だけ
+- 左右はランダムに, 半分ずつにする
+- 見る組の数は始める前に決め, 足せるのは分からなかったときの 1 回だけ
 """
 
 import hashlib
@@ -601,11 +599,10 @@ def result_of(comparison: Comparison) -> dict[str, Any]:
         - models: モデルごとの bundle, wins (選ばれた組の数), measurement
           (測った結果の番号)
         - same: 同じくらいと答えた組の数
-        - chosen: 良いと言えるモデルの推論パッケージの id (分からなければ None)
+        - chosen: 良いと言えるモデルの推論パッケージの id
         - gap: 選ばれた割合の差 (1 つ目 - 2 つ目) と 90% 信頼区間
-          (ml_quest.difference の値)
-        - alike: 2 つのモデルの出力が同じだった件を外したことの文 (無ければ
-          None). 差は違った件だけでのものなので, 結果と一緒に見せる
+        - alike: 出力が同じだった件を外したことの文 (差は違った件だけでの
+          ものなので, 結果と一緒に見せる)
         - limits: 答えの限界の文
         - can_add: 分からなかったので, 組を足せるか
         - more: 足せる組の数の上限 (足せなければ 0)
@@ -659,24 +656,20 @@ def comparison_view(
     ----------
     view: dict[str, Any]
         - id, kind, created_at
-        - data: 入力のデータの source, options, now (data_now の値) と, 使える件の
-          数 usable, 出力を作った件の数 tried, 同じだった件の数 same, 作れなかった
-          件の数 failed (入力の要らないモデルでは None)
-        - models: 見比べる 2 つの bundle, name, added_at と, bundle_now (推論
-          パッケージの中身が, 始めたときと同じか. bundles の値). 並びは左右と
-          関係ない
+        - data: 入力のデータの source, options, now と, 件の数 usable, tried,
+          same, failed (入力の要らないモデルでは None)
+        - models: 見比べる 2 つの bundle, name, added_at と, bundle_now
+          (推論パッケージの中身が始めたときと同じか). 並びは左右と関係ない
         - state: making (出力を作っている), stopped (作れなかった), answering
           (答えられる), counted (数え終えた)
-        - made: 出力を作り終えた組の数
-        - counted: 数え終えて, 答えを変えられなくなった組の数 (先頭から)
-        - notes: 出力の作り方の限界の文 (答えている間も見せる)
-        - error: 作れなかった理由 (サーバーが止まって途中で終わったなら None).
-          counted なら, 足す組を作れなかった理由
-        - pairs: 組ごとの choice (自分の答え) と, left (左に置いたモデルの推論
-          パッケージの id). left は組を足せなくなるまで None にする. 足す前に
-          見せると, モデルごとの癖を覚えて次の組を見ることになる
-        - result: result_of の値 (数え終えるまで None. 途中の数を見せると, 残りの
-          答えが引きずられる)
+        - made, counted: 作り終えた組の数と, 答えを変えられなくなった組の数
+        - notes: 出力の作り方の限界の文
+        - error: 作れなかった理由 (counted なら, 足す組を作れなかった理由)
+        - pairs: 組ごとの choice (自分の答え) と, left (左に置いたモデルの
+          id). left は組を足せなくなるまで None にする (モデルごとの癖を
+          覚えて次の組を見ることにならないため)
+        - result: result_of の値 (数え終えるまで None. 途中の数を見せると,
+          残りの答えが引きずられるため)
     """
     total = len(comparison.pairs)
     if comparison.is_counted:

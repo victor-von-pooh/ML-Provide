@@ -51,8 +51,7 @@ def skipped_graphs(
     """
     推論しなかった行のあるグラフの名前を集める関数
 
-    頂点ごとや辺ごとの答えでは, 計算しなかったグラフの行が表に残る. 行の数だけ
-    を言うと, どのグラフを直せばよいかが分からない
+    行の数だけを言うと, どのグラフを直せばよいかが分からないため
 
     Parameters
     ----------
@@ -65,8 +64,8 @@ def skipped_graphs(
     Returns
     ----------
     graphs: Optional[dict[str, Any]]
-        始めの SHOWN_NAMES 枚の名前 names と, 全ての枚数 count (グラフの答えで
-        ないか, 名前の列か推論しなかった行が無ければ None)
+        始めの SHOWN_NAMES 枚の名前 names と, 全ての枚数 count. 当たらなければ
+        None
     """
     column = next((item.get("item") for item in formula.get("tables") or []
                    if item.get("answer")), None)

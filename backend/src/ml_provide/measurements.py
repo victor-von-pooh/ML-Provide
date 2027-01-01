@@ -110,10 +110,9 @@ class MeasureRequest(BaseModel):
     group_column: Optional[str] = None
     # 問題のデータから取り分けた評価の行か
     set_aside: bool = False
-    # 評価のデータを書くときに外した行の数と, 外す前の評価のデータ (evaluation
-    # の data の形). 比べる相手と今のやり方を両方で測り, 残った行の偏りを調べる.
-    # 外したのに比べる相手か外す前のデータが無ければ, 「条件付き」までにする.
-    # 「時間とともに進むデータ」の評価では, 行を外したデータでは測らない
+    # 評価のデータを書くときに外した行の数と, 外す前の評価のデータ. 比べる相手と
+    # 今のやり方を両方で測り, 残った行の偏りを調べる. 行を外したのに偏りを
+    # 調べられなければ「条件付き」までにする
     left_out: int = Field(default=0, ge=0)
     whole_data: Optional[dict[str, Any]] = None
 
@@ -325,20 +324,17 @@ def comparison_view(
     result: Found
         モデルを測った結果
     current: Optional[Outcome]
-        今のやり方を測った結果 (渡されなければ None)
+        今のやり方を測った結果
     simple: Optional[tuple[Optional[list[Found]], Optional[str]]]
-        簡単なやり方の候補ごとの結果か, 測れなかった理由 (渡されなければ
-        None)
+        簡単なやり方の候補ごとの結果か, 測れなかった理由
     other: Optional[Outcome]
-        比べる相手を測った結果 (渡されなければ None)
+        比べる相手を測った結果
     set_aside: bool
         問題のデータから取り分けた評価の行か
     whole: Optional[Outcome] = None
-        比べる相手を, 行を外す前の評価のデータで測った結果 (渡されなければ
-        None)
+        比べる相手を, 行を外す前の評価のデータで測った結果
     whole_current: Optional[Outcome] = None
-        今のやり方を, 行を外す前の評価のデータで測った結果 (渡されなければ
-        None)
+        今のやり方を, 行を外す前の評価のデータで測った結果
     left_out: int = 0
         評価のデータを書くときに外した行の数
 
@@ -347,21 +343,17 @@ def comparison_view(
     view: dict[str, Any]
         - measurement: モデルの結果 (content_view)
         - current, simple: モデルが測れた件だけの, 今のやり方の結果と, 簡単
-          なやり方のうち一番手強いものの結果 (outcome_view). simple の
-          candidates は, 候補の全ての番号. 渡されなければ None
-        - other: 比べる相手の, 測れた全ての件の結果 (outcome_view). 渡され
-          なければ None
+          なやり方のうち一番手強いものの結果 (outcome_view)
+        - other: 比べる相手の, 測れた全ての件の結果 (outcome_view)
         - answer, answer_reason: 答え (measure.judge の値) と, 答えられない
-          理由. 問いが無ければどちらも None
+          理由
         - gap, gap_reason: 比べる相手との差 (measure.gap_between の値) と,
-          差を求められない理由. 相手を渡されなければどちらも None
+          差を求められない理由
         - whole, whole_current: 比べる相手と今のやり方を, 行を外す前の評価の
-          データで測った結果 (outcome_view). 渡されなければ None
-        - left_out_effect: 行を外したことで, 残った行がやさしい行に偏ったか
+          データで測った結果 (outcome_view)
+        - left_out_effect: 残った行がやさしい行に偏ったか
           (measure.left_out_effect の値) と, それを使って答えを決めたもの
-          (used. measure.effect_use の値). 外したのに偏りを確かめられなけれ
-          ば, metrics が None. 外した行が無いか, 評価のデータを書き直したこと
-          も比べる相手も渡されなければ, 全体が None
+          (used. measure.effect_use の値)
     """
     # モデルが測れた件だけにそろえ, 簡単なやり方を選ぶ
     candidates = [] if simple is None else simple[0] or []
@@ -455,8 +447,8 @@ def measure(
     推論パッケージと, 今のやり方と, 簡単なやり方を, 同じ評価で測って残す関数
 
     同じものを同じ評価と同じデータで前に測っていれば, その結果を返す. 「時間と
-    ともに進むデータ」の評価では, 今のやり方と簡単なやり方も, 推論パッケージと
-    同じ期間に同じ先の期を当てたものとして測る
+    ともに進むデータ」の評価では, 相手も推論パッケージと同じ期間に同じ先の期を
+    当てたものとして測る
 
     Parameters
     ----------

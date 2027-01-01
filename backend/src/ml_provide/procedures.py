@@ -131,11 +131,9 @@ def load_module(name: str) -> None:
     try:
         importlib.import_module(name)
     except Exception as error:
-        # 途中で止まったモジュールの手順の除去 (同じプロセスで直して読み
-        # 直したときに, 既にある名前のエラーにならないように). 止まった
-        # モジュールは sys.modules から外れる. そのモジュールが読んで読み
-        # 終えた別のモジュールは sys.modules に残り, 読み直しで import
-        # し直さないので, その手順は残すこと
+        # 途中で止まったモジュールの手順の除去 (同じプロセスで読み直したとき
+        # に, 既にある名前のエラーにならないように). 読み終えた別のモジュール
+        # は sys.modules に残り import し直さないので, その手順は残すこと
         drop_stopped(before)
         raise ValueError(
             f"起動の設定の手順のモジュール {name} を読めません: {inner(error)}。"

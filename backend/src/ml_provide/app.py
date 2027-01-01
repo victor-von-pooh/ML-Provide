@@ -404,10 +404,10 @@ def create_api(
         (環境変数 ML_PATHFINDER_HOME か, ホームの下)
     procedures: Optional[list[str]] = None
         自作の繰り返しの手順を登録するモジュール, None の場合は環境変数
-        ML_PROVIDE_PROCEDURES (起動の設定で明示したものだけを読む)
+        ML_PROVIDE_PROCEDURES
     units: Optional[list[str]] = None
         自作の部品を宣言するモジュール, None の場合は環境変数
-        ML_PROVIDE_UNITS (起動の設定で明示したものだけを読む)
+        ML_PROVIDE_UNITS
     keep_verdicts: bool = True
         段をつないだ結果の判定のコピーを, 裏で今の判定に保ち始めるか
         (仕様の書き出しでは保存場所を読まないので偽)
@@ -415,8 +415,8 @@ def create_api(
     Returns
     ----------
     app: FastAPI
-        頭なしのパスを持つアプリ (仕様の画面は閉じる). 裏の処理のスレッドは
-        state.chain_verdicts (始めなければ None)
+        頭なしのパスを持つアプリ. 裏の処理のスレッドは state.chain_verdicts
+        (始めなければ None)
 
     Raises
     ----------
@@ -436,10 +436,8 @@ def create_api(
     app.state.store = Store(home)
     app.state.problems_dir = problems_dir or get_problems_dir()
 
-    # 起動の設定で明示した自作の部品と手順のモジュールだけの読み込み
-    # (手順のモジュールが部品を使えるように部品が先. 登録簿はプロセスで
-    # 1 つで, 読み込み済みのモジュールは前の結果なので, 何度呼んでも
-    # 重ねて登録しない)
+    # 起動の設定で明示した自作の部品と手順のモジュールだけの読み込み (手順の
+    # モジュールが部品を使えるように部品が先. 何度呼んでも重ねて登録しない)
     app.state.unit_modules = load_unit_modules(configured_units(units))
     app.state.procedure_modules = load_modules(
         configured_modules(procedures)
@@ -520,10 +518,10 @@ def create_app(
         受け付けるホスト名, None の場合は 127.0.0.1 と localhost
     procedures: Optional[list[str]] = None
         自作の繰り返しの手順を登録するモジュール, None の場合は環境変数
-        ML_PROVIDE_PROCEDURES (起動の設定で明示したものだけを読む)
+        ML_PROVIDE_PROCEDURES
     units: Optional[list[str]] = None
         自作の部品を宣言するモジュール, None の場合は環境変数
-        ML_PROVIDE_UNITS (起動の設定で明示したものだけを読む)
+        ML_PROVIDE_UNITS
 
     Returns
     ----------

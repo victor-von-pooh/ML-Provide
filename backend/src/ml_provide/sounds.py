@@ -150,15 +150,15 @@ def wave_preview(path: Path, tracks: Optional[int] = None) -> dict[str, Any]:
     ----------
     preview: dict[str, Any]
         form (audio), view (audio), shape ((チャンネル数, サンプル数)),
-        dtype (1 サンプルの整数の型. ML-Inference が書く wav は int16),
-        values (空), size, norm (None), rate (サンプリング周波数), seconds
-        (秒), parts (1 つずつ聞くチャンネルの呼び方. 1 チャンネルなら空),
-        apart (チャンネルが, 左右の音でなく別々の音か)
+        dtype (1 サンプルの整数の型), values (空), size, norm (None), rate
+        (サンプリング周波数), seconds (秒), parts (1 つずつ聞くチャンネルの
+        呼び方. 1 チャンネルなら空), apart (チャンネルが, 左右の音でなく
+        別々の音か)
 
     Raises
     ----------
     ValueError
-        wav として読めない場合 (標準ライブラリの wave の文)
+        wav として読めない場合
     """
     # 頭の欄だけの読み込み
     try:
@@ -344,15 +344,14 @@ def inside_audio(base: Path, given: str) -> Optional[Path]:
     base: Path
         推論したデータの場所 (フォルダかファイル)
     given: str
-        結果の表の path の値 (フォルダからの場所. ファイルを推論した結果は
-        ファイルの名前. 録音を分けた結果では, 後ろに区間の秒が付く)
+        結果の表の path の値 (フォルダからの場所. 録音を分けた結果では, 後ろに
+        区間の秒が付く)
 
     Returns
     ----------
     path: Optional[Path]
-        解決したファイル (録音を分けた結果でも, 録音の全体のファイル). 場所の外を
-        指す, ファイルでない, 音声の拡張子でない, 場所として読めない (NUL の文字を
-        含むなど) 場合は None
+        解決したファイル (録音を分けた結果でも, 録音の全体のファイル). 場所の
+        外を指すか, 音声のファイルとして読めなければ None
     """
     # リンクと .. を解決した後に, フォルダの中のファイルか (ファイルを
     # 推論した結果はそのファイルだけ)
@@ -411,21 +410,20 @@ def input_audio(
     Parameters
     ----------
     meta: dict[str, Any]
-        result.yaml の中身 (source_path に推論したデータの場所. データセット
-        の分割を推論した結果は split を持ち, source_path を持たない)
+        result.yaml の中身 (source_path に推論したデータの場所)
     frame: Any
         結果の予測の表 (pd.DataFrame. path の列に入力の場所)
     row: int
-        行の位置 (表の中にあること)
+        行の位置
     partner: Optional[dict[str, Any]] = None
-        件のファイルを使わない式の, 計算に使った相手の入力データ (kind と, 場所を書いた列
-        column)
+        件のファイルを使わない式の, 計算に使った相手の入力データ (kind と,
+        場所を書いた列 column)
 
     Returns
     ----------
     found: tuple[Optional[Path], Optional[str]]
-        入力のファイルと, 見つからなければその理由 (画面に出す文. 計算に使ったのが音声
-        でなければ, どちらも None)
+        入力のファイルと, 見つからなければその理由 (画面に出す文). 計算に
+        使ったのが音声でなければ, どちらも None
     """
     used = partner or {"kind": "audio", "column": "path"}
     column = used["column"]

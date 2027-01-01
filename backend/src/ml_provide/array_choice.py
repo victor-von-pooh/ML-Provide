@@ -147,7 +147,7 @@ def array_choices(
     Parameters
     ----------
     bundle: ml_inference.Bundle
-        推論パッケージ (入力が数値の配列でなければ, 選べる配列は無い)
+        推論パッケージ
     source: Path
         推論するデータ
     options: dict[str, Any]
@@ -156,10 +156,9 @@ def array_choices(
     Returns
     ----------
     choices: dict[str, Any]
-        input (初めに選んでおく入力の名前. 決まらなければ None), inputs と
-        targets (選べる配列の name と shape. 学習のときと同じ形のものだけ),
-        others (形が違うので選べない配列), options (選んだ名前と一緒に渡す設定).
-        名前で選ぶ配列の無いデータは, どれも空
+        input (初めに選んでおく入力の名前), inputs と targets (選べる配列の
+        name と shape), others (形が違うので選べない配列), options (選んだ
+        名前と一緒に渡す設定). 名前で選ぶ配列の無いデータは, どれも空
     """
     sides = (bundle.dataset.info if bundle.dataset else {}).get("arrays") or {}
     empty: dict[str, Any] = {
