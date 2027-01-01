@@ -250,7 +250,7 @@ const INPUT_MARK = ' (入力)'
  * 予測の表の列のうち, ユーザーが入れたデータの列. 見出しと状態の値を日本語にするのはアプリが足した
  * 列だけで, 入力の列は元の名前と値のまま出す
  *
- * @param result - 結果 (input_columns の無い前の結果は, 推論に使わなかった列, ID の列と「(入力)」付きの列)
+ * @param result - 結果 (input_columns の無い前の結果では, 推論に使わなかった列, ID の列と「(入力)」付きの列を入力の列にする)
  * @returns 入力の列の名前
  */
 export function inputColumns(

@@ -60,7 +60,7 @@ export function clusterRows(result: Result): ClusterRow[] {
 }
 
 /**
- * 群を作る列の特徴の見出し. 数の列は平均, 種類の列は最も多い値と割合 (ML-EDA の群の要約の決まり).
+ * 群を作る列の特徴の見出し. 数の列には「(平均)」, 種類の列には「(最も多い値)」を付ける (ML-EDA の群の要約の決まり).
  * 値の型は群の要約の行から見る (行の無い群は null なので, 値のある行で決める)
  */
 export function featureHeading(name: string, rows: ClusterRow[]): string {

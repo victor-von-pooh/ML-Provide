@@ -364,7 +364,7 @@ function clusterSections(results: Result[]): CompareSection[] {
       differs: values.some((value) => value !== NONE && !value.startsWith('±')),
     }
   })
-  // 列の特徴 (見出しは数の列は平均, 種類の列は最も多い値. 学習のときの値を添える)
+  // 列の特徴 (数の列の見出しに「(平均)」, 種類の列の見出しに「(最も多い値)」を付け, 学習のときの値も添える)
   const every = [...learned, ...own.flat()]
   const cell = (item: ClusterRow | undefined, name: string) => {
     const value = item?.[name]

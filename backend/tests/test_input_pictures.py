@@ -304,7 +304,7 @@ def test_note_on_the_names(
     note = client.get(f"/api/results/{result}").json()["name_note"]
     assert (note is not None) == told
     if told:
-        assert "件の名前のファイルは、計算に使っていません。" in note
+        assert "件の名前のファイルは計算に使っていません。" in note
         assert "結果の表の「後」の列" in note
 
     record = tmp_path / "home" / "results" / result / "result.yaml"

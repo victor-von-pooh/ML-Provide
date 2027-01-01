@@ -222,7 +222,7 @@ def test_segments_counted_by_items(
     assert brief["headline"] == "3 件を推論し、区間を 3 個見つけた"
     note = brief["headline_note"]
     assert note.startswith(
-        "渡した 音声 のうち 1 件は、学習で見た値の範囲の外です。"
+        "渡した 音声 のうち 1 件は学習で見た値の範囲の外です。"
     )
     assert note.endswith(
         "クラスごとの秒の合計は loud 0.15 秒、quiet 0.65 秒。"

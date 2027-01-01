@@ -143,7 +143,7 @@ def test_whole_recordings_are_played(
     )
     assert brief["headline_note"] == (
         "録音 2 本を、学習のときと同じ 0.25 秒の区間に分けて計算しました (全部で "
-        "8 件)。答えは、録音ごとに 1 本の音につなげて受け取れます。出力の音声は"
+        "8 件)。答えは録音ごとに 1 本の音につなげて受け取れます。出力の音声は"
         "合計 1.54 秒。"
     )
     assert brief["next"].startswith("録音ごとに入力と出力の音声を聞き比べて")

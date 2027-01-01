@@ -1788,7 +1788,7 @@ def test_formula_outside() -> None:
     ----------
     None
     """
-    outside = "渡した 波 のうち 1 件は、学習で見た値の範囲の外です。"
+    outside = "渡した 波 のうち 1 件は学習で見た値の範囲の外です。"
     meta = {
         "task": "", "kind": "takes", "output_form": "table",
         "column_output": False,

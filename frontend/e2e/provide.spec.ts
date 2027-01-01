@@ -479,7 +479,7 @@ test('日々の売上の見本に問題の設定をつなぐと, 損得, 根拠,
   await expect(guard).toContainText(/達成|未達/)
   await expect(guard).not.toContainText('shortage_rate')
   await expect(replay).toContainText(
-    /ガードレール指標「欠品の率」\(足りなかった行の割合\) は、この方針で [\d.]+ %/,
+    /ガードレール指標「欠品の率」\(足りなかった行の割合\) はこの方針で [\d.]+ %/,
   )
 
   // 外すと推論パッケージの既定値に戻る
