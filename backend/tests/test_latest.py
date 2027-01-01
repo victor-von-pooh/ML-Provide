@@ -329,7 +329,7 @@ def test_headline_note_added() -> None:
     brief = brief_of(meta)
     assert brief is not None
     assert str(brief["headline_note"]).endswith(
-        "このうち 1 件は、先の日の答えのために足した行。"
+        "このうち 1 件は先の日の答えのために足した行。"
     )
     # 足していなければ添えない
     plain = brief_of({**meta, "ahead": {**META["ahead"], "added": 0}})

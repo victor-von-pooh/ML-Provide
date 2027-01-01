@@ -76,7 +76,7 @@ class Store:
         bundles: list[dict[str, Any]]
             登録した推論パッケージ (無い, 壊れている場合は空)
         """
-        # 壊れたファイルは, 登録を失わないように .bak に退避してから空
+        # 壊れたファイルは登録を失わないように .bak に退避してから空
         try:
             loaded = json.loads(self.bundles_path.read_text(encoding="utf-8"))
         except FileNotFoundError:

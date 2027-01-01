@@ -99,7 +99,7 @@ def read_policies(
     policies: list[dict[str, Any]]
         登録 (無い, 壊れている場合は空)
     """
-    # 壊れたファイルは, 登録を失わないように .bak に退避してから空
+    # 壊れたファイルは登録を失わないように .bak に退避してから空
     path = policies_path(store)
     try:
         loaded = json.loads(path.read_text(encoding="utf-8"))

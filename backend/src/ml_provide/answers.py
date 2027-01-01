@@ -390,7 +390,7 @@ def value_changes(before: Any, after: Any, place: str = "") -> list[str]:
     if before == after:
         return []
     if isinstance(before, str) and isinstance(after, str):
-        # 式は, 中の数だけが違えばその数を言う
+        # 式は中の数だけが違えばその数を言う
         if NUMBER.sub("#", before) != NUMBER.sub("#", after):
             return [f"{place}: {before} → {after}"]
         pairs = zip(NUMBER.findall(before), NUMBER.findall(after),
@@ -719,7 +719,7 @@ def written_uses(problem: Optional[dict[str, Any]]) -> Optional[bool]:
     式で組み立てる問題に, 学習の後に使う値を書いたかを返す関数
 
     式で組み立てた課題の推論パッケージは, 学習のコードが, 学習の後に使う値ごと
-    に作る. 画面は, 学習の結果から作る欄を出さずに, 次にすることを伝える
+    に作る. 画面は学習の結果から作る欄を出さずに, 次にすることを伝える
 
     Parameters
     ----------
@@ -745,7 +745,7 @@ def writes_texts(problem: Optional[dict[str, Any]]) -> bool:
     """
     学習した言語モデルに, 新しい文の続きを書かせる問題かを返す関数
 
-    この推論パッケージは, 学習の後に使う値を書かなくてもできる
+    この推論パッケージは学習の後に使う値を書かなくてもできる
 
     Parameters
     ----------

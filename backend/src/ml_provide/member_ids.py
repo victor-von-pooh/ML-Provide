@@ -329,7 +329,7 @@ def compute_rows(
     else:
         ids = raw.frame.iloc[positions][names].reset_index(drop=True)
 
-    # 今のやり方の値は, 前の期の行も要るので元の表の全ての行で作ってから
+    # 今のやり方の値は前の期の行も要るので元の表の全ての行で作ってから
     # 分割の行だけにする. 行をまとめるか足す前処理があると, 元の表の行の
     # 位置が分割の行と合わない
     current: Optional[pd.Series] = None
@@ -410,7 +410,7 @@ def readable_rule(
     ----------
     readable: Optional[dict[str, Any]]
         過去の値の決まり (元の単位に戻した目的の列で数える) か, 前処理で値を
-        変えていない列の決まりなら, そのまま. 前処理で値を変えた列は, 元の
+        変えていない列の決まりなら, そのまま. 前処理で値を変えた列は元の
         値と違う単位で比べてしまうので None
     """
     if rule.get("type") == "column" and target_steps(
@@ -479,7 +479,7 @@ def restore_current(
             "今のやり方の値を戻せません: %s", type(error).__name__
         )
         return fallback
-    # (分類は, 行動したかの列でなく, 選んだクラスを足している)
+    # (分類は行動したかの列でなく, 選んだクラスを足している)
     split = {"rule": {
         "type": "column", "column": CURRENT_COLUMN,
         **({"answers": True} if "positive" in rule else {}),

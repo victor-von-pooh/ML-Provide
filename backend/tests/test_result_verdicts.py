@@ -178,7 +178,7 @@ def test_aligned_measures() -> None:
     assert lowered["points"] == [trained, table["text"], rival]
     # 学習に使った件を見分けられない注意は, 下げても残す
     unchecked = (
-        "この推論パッケージは、学習に使った件を見分けられません。学習に使った"
+        "この推論パッケージは学習に使った件を見分けられません。学習に使った"
         "件が混ざっていると、accuracy は高く出ます。"
     )
     warned = {**listed, "points": [*listed["points"], unchecked]}
@@ -193,7 +193,7 @@ def test_aligned_measures() -> None:
 
 @pytest.mark.parametrize(("before", "after", "following"), [
     ("", "", ""),
-    # 今のやり方の問いに答える勧めは, 黄の理由ではないので並べない
+    # 今のやり方の問いに答える勧めは黄の理由ではないので並べない
     ("その相手とも比べるには、「今のやり方をデータでどう書きますか」に答えて学習し"
      "直してください。", "", ""),
     # 今のやり方とも比べていなければ, 同じことをする文を 2 つ並べない

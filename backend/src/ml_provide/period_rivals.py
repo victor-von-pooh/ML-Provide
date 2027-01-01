@@ -6,7 +6,7 @@
 予測を出す時点でまだ分からない値は使わない (ml_inference.measure_period_answers).
 
 今のやり方は, 学習・評価の段階と同じく, 問題に書いた決まりから作る. 簡単なやり方
-は, 学習・評価の段階の相手 (全部の店をまとめた平均などをいつも答える) だけでは,
+は学習・評価の段階の相手 (全部の店をまとめた平均などをいつも答える) だけでは,
 店や曜日で大きく違うデータで弱すぎる. そこで, 店ごとの平均と中央値と, 前の周期の
 同じ所 (前の週の同じ曜日など) と同じ値を, 評価のデータの学習に使った時期から作る
 """
@@ -62,7 +62,7 @@ def available_lag(entry: dict[str, Any]) -> int:
     lag: int
         つないだ問題の答え (問題が無いか, 答えていなければ DEFAULT_LAG)
     """
-    # (つなげる問題の答えは, 1 以上の整数)
+    # (つなげる問題の答えは 1 以上の整数)
     problem = linked_problem(entry)
     value = None if problem is None else problem_value(problem, LAG_KEY)
     lag = value if isinstance(value, int) else DEFAULT_LAG
@@ -106,7 +106,7 @@ def measure_rivals(
     """
     names = rival_metrics(basis)
     period = result["subject"]["period"]
-    # 期間と, どの行を正解にするかは, 推論パッケージで変わる
+    # 期間と, どの行を正解にするかは推論パッケージで変わる
     marks = {"available_lag": lag,
              "bundle_mark": result["subject"]["bundle_mark"]}
 
@@ -182,7 +182,7 @@ def measure_period_simple(
          "rule": {"type": "usual", "value": value}}
         for value, name in USUAL_NAMES.items()
     ]
-    # (名前は, 周期が分かってから決まる)
+    # (名前は周期が分かってから決まる)
     rivals.append({"kind": "simple", "rule": {"type": "season"}})
     found = measure_rivals(store, bundle, basis, result, rivals,
                            available_lag(entry))

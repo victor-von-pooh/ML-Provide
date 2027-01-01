@@ -1,7 +1,7 @@
 """
 グラフの答えを図で見るための, 頂点の置き場所と値を渡す API
 
-頂点の置き場所と辺の両端は, ML-Inference が推論のときに結果に残す. ここでは, 答えの
+頂点の置き場所と辺の両端は ML-Inference が推論のときに結果に残す. ここでは, 答えの
 表の値を頂点か辺の順に並べて添える. 値を結果に二重に残さないので, 図と表の値がいつも
 同じになる
 """
@@ -40,7 +40,7 @@ def answer_columns(name: str, columns: list[str]) -> list[str]:
     found: list[str]
         値の名前の列. 1 行に 2 つ以上の値があれば, 値の名前の後ろに番号の付いた列
     """
-    # 渡した表の同じ名前の列は, ML-Inference が「(入力)」を付けている
+    # 渡した表の同じ名前の列は ML-Inference が「(入力)」を付けている
     if name in columns:
         return [name]
     numbered = re.compile(re.escape(name) + r" \d+( 実部| 虚部)?")

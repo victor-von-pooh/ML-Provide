@@ -442,13 +442,13 @@ def test_brief_by_action_accuracy() -> None:
     assert brief["points"][:3] == [
         "答え合わせできた 40 日のうち、当たり 35 日、見逃し 3 日、"
         "空振り 2 日です。",
-        "行動で数えた accuracy は、当たりの 35 日を答え合わせできた 40 日"
+        "行動で数えた accuracy は当たりの 35 日を答え合わせできた 40 日"
         "で割った 87.5% です。",
         "常に傘を持っていかない場合 (80%) よりよく当たります。",
     ]
     assert brief["reason"].startswith(
         "見逃しと空振りの損が行ごとに違うので、損でなく "
-        "accuracy で判定しました。行動で数えた accuracy は、"
+        "accuracy で判定しました。行動で数えた accuracy は"
     )
     assert brief["reason"].endswith(
         "偶然の範囲の差で、差があるとは言えません。"

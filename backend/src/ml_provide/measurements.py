@@ -1,7 +1,7 @@
 """
 推論パッケージを決めた評価で測り, 測った結果から問いに答える API
 
-評価と問いは, 呼ぶ側 (ML-Studio) が ML-Quest の形のまま渡す. 測った結果は
+評価と問いは呼ぶ側 (ML-Studio) が ML-Quest の形のまま渡す. 測った結果は
 番号を付けて残し, 答えは残さずに毎回求める. 答えの言葉の決まりが後で変わった
 ときに, 前の言葉の答えを返さないため
 """
@@ -103,7 +103,7 @@ class MeasureRequest(BaseModel):
     other_bundle: Optional[str] = None
     other_measurement: Optional[str] = None
     # 評価の形に無い測り方の設定 (省くと推論パッケージと問題から決める).
-    # positive は, 画像を塗り分けるモデルでは IoU を測るクラスの名前か領域の値
+    # positive は画像を塗り分けるモデルでは IoU を測るクラスの名前か領域の値
     target: Optional[str] = None
     positive: Optional[str] = None
     id_column: Optional[str] = None
@@ -366,7 +366,7 @@ def comparison_view(
     # モデルが測れた件だけにそろえ, 簡単なやり方を選ぶ
     candidates = [] if simple is None else simple[0] or []
     chosen: Outcome = (None, None if simple is None else simple[1])
-    # (そろえる前の値は, 残った行の偏りを調べるのに使う)
+    # (そろえる前の値は残った行の偏りを調べるのに使う)
     raw_current = current
     current_found = None if current is None else current[0]
     mismatch = None
@@ -719,7 +719,7 @@ def delete_measurement(request: Request, measurement_id: str) -> Response:
     HTTPException
         無い場合は 404
     """
-    # 壊れたファイルも消せるように, 中身は読まない. 番号の形は, 保存場所の外を
+    # 壊れたファイルも消せるように, 中身は読まない. 番号の形は保存場所の外を
     # 指せないように確かめる
     file = measurement_file(get_store(request), measurement_id)
     if not ID_PATTERN.fullmatch(measurement_id) or not file.is_file():

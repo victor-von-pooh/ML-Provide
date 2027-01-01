@@ -131,7 +131,7 @@ def chain_problem(
         raise HTTPException(422, "段に分けた問題ではありません。")
     if ml_quest.passes_any(problem):
         raise HTTPException(
-            422, "この画面でつなげるのは、前の段で予測した表の列だけを、後ろの"
+            422, "この画面でつなげるのは前の段で予測した表の列だけを、後ろの"
             "段に渡す問題です。この問題はこれに当てはまらないので、段と段は"
             "自分のコードでつないでください。"
         )
@@ -183,7 +183,7 @@ def part_choices(
     同じ問題のほかの段の学習のプロジェクトから作った推論パッケージは, この段の
     候補にしない (1 段目に最終の段の推論パッケージを選べてしまわないため).
     どの段のプロジェクトのものでもない推論パッケージ (他の場所から登録した
-    ものなど) は, ほかの推論パッケージとして後ろに並べる
+    ものなど) はほかの推論パッケージとして後ろに並べる
 
     Parameters
     ----------
@@ -440,7 +440,7 @@ def thinning_columns(spec: dict[str, Any], targets: list[str]) -> set[str]:
     値によって, 後ろの手順が読む過去の行を減らす目的変数を返す関数
 
     全ての列を見る手順 (列を書いていないもの) は数えない. 残る行が変わる
-    のは, 目的変数だけが違う行か, 目的変数が空の行のある表だけで, 数えると
+    のは目的変数だけが違う行か, 目的変数が空の行のある表だけで, 数えると
     正解の無い表をほとんど断ってしまうため
 
     Parameters
@@ -455,7 +455,7 @@ def thinning_columns(spec: dict[str, Any], targets: list[str]) -> set[str]:
     names: set[str]
         目的変数の列 (行を減らさない手順なら空)
     """
-    # 目的変数が空の行も予測はするが, 1 つ目でない目的変数が空の行は, ほかの
+    # 目的変数が空の行も予測はするが, 1 つ目でない目的変数が空の行はほかの
     # 行にとっての過去の行に数えない (ML-EDA の Dataset.history_truths と同じ
     # 決まり)
     op = spec.get("op")
@@ -493,9 +493,9 @@ def step_columns(
     Returns
     ----------
     read: set[str]
-        読む列 (目的変数は, 無いと推論できないか, 予測が変わるときだけ)
+        読む列 (目的変数は無いと推論できないか, 予測が変わるときだけ)
     """
-    # 重複を除く手順は, 後ろの lag が読む行を学習のときとそろえるときだけ
+    # 重複を除く手順は後ろの lag が読む行を学習のときとそろえるときだけ
     # かける. lag が無ければ, どの行も自分の値で予測する
     op = spec.get("op")
     if op == "drop_duplicates" and not lagged:
@@ -506,8 +506,8 @@ def step_columns(
     if isinstance(spec.get("time"), str):
         keys.add(spec["time"])
 
-    # 過去の値の列は, 目的変数の値から作る. 重複を目的変数とほかの列で比べる
-    # 手順は, 目的変数が無いと違う行を重複とみなし, 上にある行の予測を写す
+    # 過去の値の列は目的変数の値から作る. 重複を目的変数とほかの列で比べる
+    # 手順は目的変数が無いと違う行を重複とみなし, 上にある行の予測を写す
     if op == "lag" or (op == "drop_duplicates" and changed - set(targets)):
         read = changed | keys
     else:
@@ -552,7 +552,7 @@ def needed_columns(bundle: ml_inference.Bundle) -> Optional[list[str]]:
            for spec in steps):
         targets.append(str(dataset.recipe.get("target")))
 
-    # 削除した列は, 他の手順が読まなければ使わない. 目的変数の値で行を減らして
+    # 削除した列は他の手順が読まなければ使わない. 目的変数の値で行を減らして
     # から過去の値の列を作ると, 目的変数が無いときは減らせずに違う行の値を
     # 使うので, その目的変数も要る (休みの日を除いてから前の営業日の値を
     # 読む場合など)
@@ -805,7 +805,7 @@ def part_input(
         table[item["column"]] = values.values.to_numpy()
         linked[str(item["column"])] = values
 
-    # (過去の値に入る行は, つなぎの列を全て埋めた表で調べる)
+    # (過去の値に入る行はつなぎの列を全て埋めた表で調べる)
     unseen: list[Optional[str]] = [None] * len(table)
     for passed in linked.values():
         unseen = [one or other for one, other in zip(
@@ -1026,7 +1026,7 @@ def predict_chain(
                 # 設定を使えないので, 欄への案内の代わりにそう伝える
                 reason = without_reading_hint(
                     reason,
-                    f"{title}の推論パッケージは、読み方の欄の"
+                    f"{title}の推論パッケージは読み方の欄の"
                     "設定を使えません。学習のときと同じ形のファイルを"
                     "選んでください。"
                 )
@@ -1063,7 +1063,7 @@ def predict_chain(
         ) from error
 
     # 1 段目から順に推論 (前の段で予測できなかった行と, 学習していない種類を
-    # 渡すことになる行は, 後ろの段でも予測しない). 学習していない種類の行は,
+    # 渡すことになる行は後ろの段でも予測しない). 学習していない種類の行は,
     # 結果の表では空にするが, 後ろの段には答えを渡す. 空にすると, 過去の値を
     # 使うほかの行の答えが変わる
     done: dict[str, tuple[ml_inference.Bundle, pd.DataFrame]] = {}
@@ -1297,7 +1297,7 @@ def chain_meta(
         copied_rows (重複とみなして, 重複する行の予測を入れた行の数. 無けれ
         ば None), trained (学習したときの目的変数, 読み方, 学習のデータ))
     """
-    # 段ごとの推論パッケージと何期先 (元の実験, 使った列, 学習のときの記録は, 後でパッケージを消しても
+    # 段ごとの推論パッケージと何期先 (元の実験, 使った列, 学習のときの記録は後でパッケージを消しても
     # 何で推論したかが分かるように残す)
     parts = []
     for link, (entry, bundle), result in zip(
@@ -1473,7 +1473,7 @@ def answers_of(
     decided = bool(decision) and "action" in final.columns
     terms = meta.get("problem_terms")
 
-    # 振り分ける型の分類は, 予測のクラスの代わりに行動が必要な確率を
+    # 振り分ける型の分類は予測のクラスの代わりに行動が必要な確率を
     # 並べる (確率が 0.5 より低くても行動するので, クラスと食い違って
     # 読めるため). 答え合わせができれば, 実際の値と突き合わせも並べる
     triage = triage_terms(meta) if decided else None

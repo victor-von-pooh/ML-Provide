@@ -296,7 +296,7 @@ def write_mask_sample(place: Path, name: str, seed: int) -> Path:
 
 # 見本の名前から, データを作る関数と設定. 保存場所の番号 (sample<n>) は並び
 # の順なので, 新しい見本は最後に足す (列の見本は目的の列, タスク, 前処理,
-# 分割, 読み込みの設定, 結論の決め方の既定値. items の見本は, 作る関数が
+# 分割, 読み込みの設定, 結論の決め方の既定値. items の見本は作る関数が
 # データセット, 推論パッケージ, 新しい画像を全て書く)
 SAMPLES: dict[str, tuple[Callable[..., Any], dict[str, Any]]] = {
     "見本: 解約の予測 (表の分類)": (churn_frame, {

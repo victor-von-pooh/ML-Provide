@@ -287,7 +287,7 @@ def absent_current(
     absent: Optional[dict[str, Any]]
         相手の name, 理由 reason, 比べるためにすること next (比べたか, 今の
         やり方をデータの上の決まりで答えていなければ None). 比べたかを残す
-        前の結果は, 比べた相手の名前から求める
+        前の結果は比べた相手の名前から求める
     """
     if "current_name" in check:
         found: Optional[dict[str, Any]] = check.get("absent")
@@ -570,7 +570,7 @@ def quantity_check(
     """
     量を決める型の結果を, 置いた量の損で比べる相手と比べた確認を返す関数
 
-    相手は, 学習・評価の段階の損の差の表と同じ 2 つ. 常に学習用の分位点を
+    相手は学習・評価の段階の損の差の表と同じ 2 つ. 常に学習用の分位点を
     答える場合 (置いた量は今ある量と刻みにそろえる) と, 今のやり方 (値を
     作れた行だけ. 今ある量より少なければ今ある量)
 
@@ -719,7 +719,7 @@ def counted_check(
     ----------
     frame: pd.DataFrame
         予測の表 (status と prediction の列と, 正解の列を持つ. decision の
-        列で保留の行は, 予測を使わないので数えない. learned の列で学習に
+        列で保留の行は予測を使わないので数えない. learned の列で学習に
         使った件の行も数えない)
     target: str
         正解の列の名前
@@ -737,7 +737,7 @@ def counted_check(
         作った値を渡す)
     build_current: bool = True
         current が None のときに, rivals の決まりで frame から作るか (答え
-        合わせは, 実際の値に置き換えた表で作らないよう偽を渡す)
+        合わせは実際の値に置き換えた表で作らないよう偽を渡す)
 
     Returns
     ----------
@@ -788,7 +788,7 @@ def counted_check(
         if actions is not None:
             check["actions"] = actions
         return check
-    # 量を決める型は, 学習・評価の段階と同じく置いた量の損で比べる (元の
+    # 量を決める型は学習・評価の段階と同じく置いた量の損で比べる (元の
     # 実験の損の差の表に相手があるときだけ)
     costs = quantity_rule(decision)
     if costs is not None and isinstance(rivals, dict):

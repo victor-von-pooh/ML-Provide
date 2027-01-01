@@ -5,7 +5,7 @@
 layer-measurements に 1 つずつ残し, 層の比べ方は読むたびに求める. 比べ方の決まり
 が後で変わっても, 前の決まりの答えを返さないため.
 
-結果の番号は, 測ったモデルと測り方の中身から決める. 同じモデルを同じ評価と同じ
+結果の番号は測ったモデルと測り方の中身から決める. 同じモデルを同じ評価と同じ
 データで測ると同じ番号になるので, 測り直さずに前の結果を返せる
 """
 
@@ -57,7 +57,7 @@ LIMIT_NOTE = (
     "の {left} {unit}は使っていません。"
 )
 CHOSEN_NOTE = (
-    "一番良い層は、{count} 個の層を同じ{unit}で比べて選びました。値は、別の"
+    "一番良い層は {count} 個の層を同じ{unit}で比べて選びました。値は別の"
     "データで測るより少し良く見えていることがあります。"
 )
 COMMIT_NOTE = (
@@ -70,14 +70,14 @@ LOST_GROUP_NOTE = (
     "ら答えを当てられて、実際より良い値が出ているかもしれません。"
 )
 FIXED_NOTE = (
-    "{names} は、組み立てるたびに同じ重みを読むので、重みが乱数のモデルでも、重み"
+    "{names} は組み立てるたびに同じ重みを読むので、重みが乱数のモデルでも、重み"
     "の半分以上が同じです。そこから先の層では、重みが乱数のモデルとの差が小さくて"
     "も、学習していないからとは言えません。"
 )
-SKIPPED_NOTE = "{names} は、途中の値を取り出せないので測っていません。"
+SKIPPED_NOTE = "{names} は途中の値を取り出せないので測っていません。"
 
 # 知らせる文に並べる, 部品や層の名前の数の上限. 何十個も並べると, 何が起きたかの部分
-# が読まれない (全ての名前は, 応答の skipped と fixed にある)
+# が読まれない (全ての名前は応答の skipped と fixed にある)
 MOST_NAMES = 5
 
 # 番号ごとの, 比べ方まで求めた結果
@@ -129,7 +129,7 @@ class LayerBasis:
         key: str
             番号 (32 桁の 16 進)
         """
-        # (名前は, 変えても同じ結果を使えるように入れない)
+        # (名前は変えても同じ結果を使えるように入れない)
         subject = {name: value for name, value in self.subject.items()
                    if name != "title"}
         content = [
@@ -298,7 +298,7 @@ def layer_title(entry: dict[str, Any]) -> str:
     Returns
     ----------
     title: str
-        呼び方. 番号は, 公開のモデルの部品で層を選ぶときの番号と同じ
+        呼び方. 番号は公開のモデルの部品で層を選ぶときの番号と同じ
     """
     node, number = entry["node"], entry["layer"]
     form = NODE_TITLE if number is None else (
@@ -512,7 +512,7 @@ def layers_view(record: dict[str, Any]) -> dict[str, Any]:
                  and layer["metrics"][0]["value"] is not None
                  and layer["from_best"]["side"] == "unsure"],
     }
-    # (一番良い層を選べたのは, 値のある層の中から)
+    # (一番良い層を選べたのは値のある層の中から)
     view["notes"] = layer_notes(record, sum(
         layer["metrics"][0]["value"] is not None for layer in layers
     ))

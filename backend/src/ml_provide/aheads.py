@@ -52,7 +52,7 @@ def ahead_rule(
         なら None
     """
     # 系列ごとに合わせる仕組みと, 1 から h 期先までの列は扱わない. 行で
-    # ずらす手順は, 行の順が時刻の順で欠けが無いかを確かめられないので
+    # ずらす手順は行の順が時刻の順で欠けが無いかを確かめられないので
     # 扱わない (別の日の値と黙って比べないため)
     spec = lead_step(bundle)
     if not isinstance(spec, dict) or spec.get("by") or (
@@ -742,7 +742,7 @@ def ahead_tally(
         current=current, build_current=False,
     )
 
-    # 振り分ける型の分類は, 行動と実際を 4 つに分け, 損も数える
+    # 振り分ける型の分類は行動と実際を 4 つに分け, 損も数える
     outcomes: Optional[dict[str, int]] = None
     loss: Optional[dict[str, float]] = None
     terms = triage_terms(meta)
@@ -769,7 +769,7 @@ def ahead_tally(
     rows = int(sum(outcomes.values())) if outcomes is not None else int(
         (counted & (states == KNOWN)).sum()
     )
-    # 4 つに分けた結果は, accuracy も行動で数える (予測のクラスで数える
+    # 4 つに分けた結果は accuracy も行動で数える (予測のクラスで数える
     # と, 当たり, 見逃し, 空振りの数と食い違うため)
     if outcomes is not None:
         check = action_accuracy(outcomes)

@@ -748,7 +748,7 @@ def test_chain_part_without_reading(
     )
     assert "「読み方を決める」" not in detail
     assert detail.endswith(
-        "1 段目「天気」の推論パッケージは、読み方の欄の設定を使えません。"
+        "1 段目「天気」の推論パッケージは読み方の欄の設定を使えません。"
         "学習のときと同じ形のファイルを選んでください。"
     )
 
@@ -770,7 +770,7 @@ def test_chain_part_without_reading(
         "2 段目「傘」でファイルを読めません: raw.csv を表として読めません。"
     )
     assert detail.endswith(
-        "2 段目「傘」の推論パッケージは、読み方の欄の設定を使えません。"
+        "2 段目「傘」の推論パッケージは読み方の欄の設定を使えません。"
         "学習のときと同じ形のファイルを選んでください。"
     )
 

@@ -239,7 +239,7 @@ def title_column(
             values
         ):
             continue
-        # 種類の列かは, 先頭で残った列だけ全ての行で数える (先頭に偏った値
+        # 種類の列かは先頭で残った列だけ全ての行で数える (先頭に偏った値
         # だけで決めないため)
         if is_category(frame[name].dropna()):
             continue

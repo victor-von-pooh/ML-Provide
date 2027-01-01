@@ -1,7 +1,7 @@
 """
 推論に渡された表の文字コードを決める処理
 
-Windows の Excel は, CSV を cp932 (Shift_JIS) で保存することがある. UTF-8 と決めて
+Windows の Excel は CSV を cp932 (Shift_JIS) で保存することがある. UTF-8 と決めて
 読むと, 学習には使えた表でも推論で止まる
 """
 from pathlib import Path

@@ -295,13 +295,13 @@ def split_state(dataset: Path, copied: Path) -> str:
     state: str
         SPLIT_SAME, SPLIT_CHANGED, SPLIT_UNKNOWN のどれか. 書き出し直していても,
         学習用と検証用の行が同じなら SPLIT_SAME (値の種類が少なくて記録で行を
-        見分けられない表は, 行が替わっても記録が同じになりうるので
+        見分けられない表は行が替わっても記録が同じになりうるので
         SPLIT_CHANGED). どちらかに記録が無いか, 読めなければ SPLIT_UNKNOWN
     """
     files = [place / LEARNED_FILE for place in (dataset, copied)]
     if not all(file.is_file() for file in files):
         return SPLIT_UNKNOWN
-    # (ML-EDA は, 中身が全て同じ書き出し直しでは時刻を前のままにする)
+    # (ML-EDA は中身が全て同じ書き出し直しでは時刻を前のままにする)
     times = [
         info.get("created_at") if isinstance(info, dict) else None
         for info in (

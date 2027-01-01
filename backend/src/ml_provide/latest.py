@@ -595,7 +595,7 @@ def given_told(meta: dict[str, Any]) -> str:
         ML-Inference の文をつないだもの (伝えることが無いか, 項目を持たない前の
         結果なら空)
     """
-    # 範囲の外の文は, 式の結果の要約 (output_brief) には, もう入っている
+    # 範囲の外の文は式の結果の要約 (output_brief) には, もう入っている
     told = [*(meta.get("heard_sentences") or [])]
     if not meta.get("formula"):
         told += meta.get("outside_sentences") or []

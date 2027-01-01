@@ -1101,7 +1101,7 @@ def test_unscaled_items_have_no_errors(
         f"{base}/rows", params={"sort": "rmse"}
     ).status_code == 400
 
-    # 標準化したかが分からない結果は, 正しい値のこともあるので残す
+    # 標準化したかが分からない結果は正しい値のこともあるので残す
     unsure = infer(client, create(client, parts, None), tmp_path / "test.npz")
     assert unsure["value_unit"] == "unsure"
     assert "rmse:y0" in unsure["columns"]
