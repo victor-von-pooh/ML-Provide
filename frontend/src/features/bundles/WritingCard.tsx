@@ -73,7 +73,7 @@ export function WritingCard({
         </div>
         <p className="text-sm text-ink-2">
           {stopping
-            ? `書いている 1 件が終わったら止まる。それまでに書いた${name}は、結果に残る。`
+            ? `書いている 1 件が終わったら止まる。それまでに書いた${name}は結果に残る。`
             : `この画面を離れても、続けて書く。途中で止めると、それまでに書いた${name}だけが結果に残る。${embedded ? 'ML-Studio' : 'ML-Provide'} を止めると、何も残らない。`}
         </p>
         {stop.error && <ErrorBox error={stop.error} />}

@@ -231,7 +231,7 @@ describe('段をつないだ結果', () => {
     renderPage()
     const card = await screen.findByRole('region', { name: '最終の答え' })
     expect(await screen.findByText('2026-01-02: 要る')).toBeInTheDocument()
-    expect(card).toHaveTextContent('日付は、1 段目「天気」が予測した時点 (各行の 3 期先) です。')
+    expect(card).toHaveTextContent('日付は 1 段目「天気」が予測した時点 (各行の 3 期先) です。')
     expect(card).toHaveTextContent('結果は学習のときより悪くなることがあります。')
     expect(card).toHaveTextContent('予測なし1 段目「天気」で予測できなかった行です。')
 
@@ -343,7 +343,7 @@ describe('段をつないだ結果', () => {
     expect(conclusion).toHaveTextContent('湿度 は実際の値と比べていません。')
   })
 
-  it('推論に使わなかった列は、どの段の学習のデータにも無い列と書き、列を使いたい段を指す', async () => {
+  it('推論に使わなかった列はどの段の学習のデータにも無い列と書き、列を使いたい段を指す', async () => {
     currentResult = { ...shown, unused_columns: ['メモ'], unused_checked: true }
     renderPage()
     const notes = await screen.findByRole('note', { name: '推論に使わなかった列の補足' })
@@ -446,7 +446,7 @@ describe('段をつないだ結果', () => {
     expect(screen.getByRole('cell', { name: '2.718' })).toBeInTheDocument()
   })
 
-  it('振り分けの答えは、予測のクラスでなく確率と決め方を出し、答え合わせを行動の言葉で出す', async () => {
+  it('振り分けの答えは予測のクラスでなく確率と決め方を出し、答え合わせを行動の言葉で出す', async () => {
     current = checkedDetail
     currentResult = checked
     renderPage()
@@ -463,7 +463,7 @@ describe('段をつないだ結果', () => {
     expect(screen.getByRole('columnheader', { name: '実際' })).toBeInTheDocument()
     expect(card).toHaveTextContent('必要だった (見逃し)')
     expect(card).toHaveTextContent('まだ分からない')
-    expect(card).toHaveTextContent('日付は、1 段目「天気」が予測した時点 (各行の 3 日後) です。')
+    expect(card).toHaveTextContent('日付は 1 段目「天気」が予測した時点 (各行の 3 日後) です。')
 
     // 5 つの数を行動の言葉で (行動しないで当たった数も同じ並びに)
     const counts = screen.getByRole('list', { name: '答え合わせの数' })
@@ -473,7 +473,7 @@ describe('段をつないだ結果', () => {
     expect(counts).toHaveTextContent('「傘を持っていかない」で当たり11 日')
     expect(counts).toHaveTextContent('まだ分からない3 日')
 
-    // 右の欄の学習の評価は, 答え合わせが失敗なら緑にせず, 1 文を添える
+    // 右の欄の学習の評価は答え合わせが失敗なら緑にせず, 1 文を添える
     const side = screen.getByRole('complementary', { name: 'この結果の補足' })
     expect(side).toHaveTextContent('学習のときの評価 (過去のデータ): 良い')
     expect(side).toHaveTextContent('学習のときは良かったものの、今回の期間では当たっていません。')

@@ -31,7 +31,7 @@ const COLUMNS = [
   'relative_l2:y0',
 ]
 
-test('誤差の列の見出しは, チャンネルごとの列も名前で出す', () => {
+test('誤差の列の見出しはチャンネルごとの列も名前で出す', () => {
   expect(errorHeading('rmse')).toBe('RMSE')
   expect(errorHeading('rmse:y0')).toBe('y0 の RMSE')
   // 表にチャンネルごとの名前が無い指標は, 指標の名前から作る
@@ -42,7 +42,7 @@ test('誤差の列の見出しは, チャンネルごとの列も名前で出す
   expect(errorHeading('rmse:u:v')).toBe('u:v の RMSE')
 })
 
-test('式の値の正解の欄は, 学習で正解と比べた値だけ, 比べる相手を書く', () => {
+test('式の値の正解の欄は学習で正解と比べた値だけ, 比べる相手を書く', () => {
   const formula = { formula: 'f(x)', sentences: [] } as unknown as FormulaInfo
   const compared = { data: 'y', compared: 'F' }
   expect(formulaTruthText(formula)).toMatch(/^比べません/)
@@ -64,7 +64,7 @@ test('件の一覧の見出しに, 列のキーを残さない', () => {
   expect(headings.target_min).toBe('正解の最小')
 })
 
-test('複素数の側の最小と最大は, 大きさの値であることを見出しに書く', () => {
+test('複素数の側の最小と最大は大きさの値であることを見出しに書く', () => {
   const columns = [...COLUMNS, 'mean', 'target_mean']
   const wave = arrayHeadings(columns, { input: 'complex64', target: null })
   expect([wave.min, wave.mean, wave.target_min]).toEqual([
@@ -80,7 +80,7 @@ test('複素数の側の最小と最大は, 大きさの値であることを見
   ])
 })
 
-test('差が最も大きい所は, 複素数なら大きさと位相で書く', () => {
+test('差が最も大きい所は複素数なら大きさと位相で書く', () => {
   const gap = { place: [0], target: 1.5, prediction: 1.5, diff: 2.25 }
   expect(gapText({ ...gap, diff: 0 })).toBe('正解 1.5、予測 1.5、差 0')
   expect(gapText({ ...gap, target_phase: 0, prediction_phase: -1.7 })).toBe(
@@ -101,7 +101,7 @@ test('件の一覧は誤差を値の範囲より先に並べる', () => {
     'status',
     'learned',
   ])
-  // 並べ替えに使った列は, 誤差の先頭に出す
+  // 並べ替えに使った列は誤差の先頭に出す
   expect(arrayRowColumns(COLUMNS, 'mae:y0').slice(0, 5)).toEqual([
     'path',
     'target',
@@ -111,7 +111,7 @@ test('件の一覧は誤差を値の範囲より先に並べる', () => {
   ])
 })
 
-test('件の一覧は、何歩分かの操作を、回と行のすぐ後に並べる', () => {
+test('件の一覧は何歩分かの操作を、回と行のすぐ後に並べる', () => {
   const columns = ['episode', 'frame', 'camera', 'learned', '1 歩先の 肩', '2 歩先の 肩']
   expect(arrayRowColumns(columns, '', ['1 歩先の 肩', '2 歩先の 肩', '3 歩先の 肩'])).toEqual([
     'episode',
@@ -137,7 +137,7 @@ test('チャンネルごとの誤差の列が無ければ, 全体の列を使う
   expect(worstColumn(['rmse'], undefined)).toBe('rmse')
 })
 
-test('配列の中の位置は, 図の読み取りの文と同じ軸の名前で書く', () => {
+test('配列の中の位置は図の読み取りの文と同じ軸の名前で書く', () => {
   expect(placeText([1, 256], [61])).toBe('位置 61')
   expect(placeText([2, 16, 20], [3, 12])).toBe('縦 3、横 12')
   expect(placeText([1, 4, 6, 16, 20], [2, 5, 3, 12])).toBe(

@@ -433,7 +433,7 @@ describe('段階の物が変わったときの onProgressChange', () => {
     await calledOnce(onProgressChange)
   })
 
-  it('自動の登録は、登録を外した後と開き直したときは同じ問題で呼び直さない', async () => {
+  it('自動の登録は登録を外した後と開き直したときは同じ問題で呼び直さない', async () => {
     A.autoRegister.mockResolvedValue({
       created: true,
       bundle: { ...BUNDLE, problem: '/p/aaaa/problem.yaml' },
@@ -469,7 +469,7 @@ describe('段階の物が変わったときの onProgressChange', () => {
     expect(screen.queryByText(/学習した最も新しい実験/)).toBeNull()
   })
 
-  it('自動の登録は、問題を選んでいないときと進捗が none でないときは呼ばない', async () => {
+  it('自動の登録は問題を選んでいないときと進捗が none でないときは呼ばない', async () => {
     renderIn(<BundlesPage />, '/', '/')
     await findAddWay('実験の一覧から登録')
     await act(async () => {})
@@ -628,7 +628,7 @@ describe('段階の物が変わったときの onProgressChange', () => {
     expect(A.autoRegister).not.toHaveBeenCalled()
   })
 
-  it('実験の一覧のダイアログは、選んだ問題を名前で出し、登録の文字を折らない', async () => {
+  it('実験の一覧のダイアログは選んだ問題を名前で出し、登録の文字を折らない', async () => {
     renderIn(<BundlesPage />, '/', '/', 'aaaa')
     fireEvent.click(await findAddWay('実験の一覧から登録'))
     expect(
@@ -650,14 +650,14 @@ describe('段階の物が変わったときの onProgressChange', () => {
     expect(screen.queryByText(/選んだ問題「解約の予測」の実験から/)).toBeNull()
   })
 
-  it('つないでいない推論パッケージの画面は、つなぐまで古さを判定しないことを書く', async () => {
+  it('つないでいない推論パッケージの画面はつなぐまで古さを判定しないことを書く', async () => {
     renderIn(<BundlePage />, '/bundles/:id', '/bundles/b1')
     expect(
       await screen.findByText(/つなぐまでは、問題の設定を直しても推論の段階が古いと判定されない。/),
     ).toBeInTheDocument()
   })
 
-  it('つなげなかった理由は、つないだ旨の代わりに出る', async () => {
+  it('つなげなかった理由はつないだ旨の代わりに出る', async () => {
     A.registerBundle.mockResolvedValue({ ...BUNDLE, problem_note: '推論に渡せません' })
     renderIn(<BundlesPage />, '/', '/', 'aaaa')
     fireEvent.click(await findAddWay('実験の一覧から登録'))

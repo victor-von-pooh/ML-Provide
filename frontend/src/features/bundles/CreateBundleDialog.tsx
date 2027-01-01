@@ -43,7 +43,7 @@ import { VerdictNote } from './VerdictNote'
 
 const field = 'h-8 rounded-lg border border-line bg-surface px-2 text-sm'
 
-/** 畳んだ欄の名前 (役割と出力の形の欄は, 雑音だけかで名前が変わる) */
+/** 畳んだ欄の名前 (役割と出力の形の欄は雑音だけかで名前が変わる) */
 const SECTION_PROCEDURE = '繰り返しの手順'
 const SECTION_INPUTS = 'モデルの入力ごとの出どころ'
 
@@ -161,7 +161,7 @@ const EMPTY_DRAFT: CreateDraft = {
   seed: '',
 }
 
-/** 下書きの単位の決め方 (空と知らない値は, まだ選んでいない null) */
+/** 下書きの単位の決め方 (空と知らない値はまだ選んでいない null) */
 function readUnit(value: string): ArrayUnit | null {
   const units: readonly ArrayUnit[] = ['record', 'train', 'given', 'none']
   return units.find((unit) => unit === value) ?? null
@@ -188,7 +188,7 @@ function restoreDraft(stored: unknown): CreateDraft | null {
       if (typeof item === typeof empty) draft[key] = item
     }
   }
-  // 入力の行は, 出どころを持つものだけ (auto は雑音だけの推論パッケージが足した行の目印)
+  // 入力の行は出どころを持つものだけ (auto は雑音だけの推論パッケージが足した行の目印)
   if (Array.isArray(value.inputRows)) {
     draft.inputRows = value.inputRows.flatMap((row: unknown) => {
       if (!row || typeof row !== 'object') return []
@@ -307,7 +307,7 @@ function CreateBundleForm({
   const info = useQuery({ queryKey: ['info'], queryFn: api.info, staleTime: Infinity })
   const procedures = info.data?.procedures ?? []
   const procedureEntry = procedures.find((entry) => entry.name === procedureForm.name)
-  // ファイルの組のデータセットは, 選んだときに項目を読み, 1 件の扱いの欄を出す
+  // ファイルの組のデータセットは選んだときに項目を読み, 1 件の扱いの欄を出す
   const datasetPath = useDebounced(noData ? '' : dataset.trim())
   const described = useQuery({
     queryKey: ['dataset', datasetPath],
@@ -319,7 +319,7 @@ function CreateBundleForm({
     !noData && described.data && ITEMS_VERSIONS.includes(described.data.format_version)
       ? described.data
       : null
-  // 正解が数値の配列のデータセットは, 出力の形を数値の配列にし, 予測の値の単位を選ぶ
+  // 正解が数値の配列のデータセットは出力の形を数値の配列にし, 予測の値の単位を選ぶ
   const arrayTarget = (!noData && described.data?.array_target) || null
   const arrayForm = arrayTarget !== null && !form
   // 説明で止めたデータセット (読めない, 推論パッケージを作れないバージョン) は作れない
@@ -353,7 +353,7 @@ function CreateBundleForm({
   const maxSteps = info.data?.max_procedure_steps ?? MAX_PROCEDURE_STEPS
   const builtProcedure = buildProcedure(procedureForm, procedureEntry, maxSteps)
   const builtOutput = buildOutputOptions(form, outputFields, procedureEntry?.start === 'noise')
-  // 予測の値の単位は, 選んだ重みの学習の記録から初めの選び方を決める (重みを選ぶ前と, 記録を初めて
+  // 予測の値の単位は選んだ重みの学習の記録から初めの選び方を決める (重みを選ぶ前と, 記録を初めて
   // 読んでいる間は決めない. 記録を読めなければ, 分からないものとして選んでもらう)
   const channels = arrayTarget?.channels ?? []
   const learned = judged.data?.array_scale ?? null
@@ -375,7 +375,7 @@ function CreateBundleForm({
       if (inputRows.length === 0)
         setInputRows([newInputRow('state', true), newInputRow('time', true)])
       // 候補から外れる手順と出力の形は空にする (欄の表示と送る値を食い違わせない).
-      // 入力の出どころは, 書いた名前を消さないように問題として通知する
+      // 入力の出どころは書いた名前を消さないように問題として通知する
       if (procedureEntry && procedureEntry.start !== 'noise') setProcedureForm(EMPTY_PROCEDURE)
       if (form && !ARRAY_FORMS.includes(form)) setForm('')
     } else {
@@ -507,7 +507,7 @@ function CreateBundleForm({
   )
   // 畳んだ欄の名前 (見出しとエラーに添える名前を同じにする)
   const sectionOutput = noData ? '出力の形' : '役割と出力の形'
-  // 片方だけの欄と数でない値は, 送る前に通知する (ファイルの組のデータセットは点の欄だけ)
+  // 片方だけの欄と数でない値は送る前に通知する (ファイルの組のデータセットは点の欄だけ)
   const problems: string[] = []
   if (itemsData) {
     if (needsPoints && (!points.trim() || notCount(points, true)))
@@ -517,7 +517,7 @@ function CreateBundleForm({
     if (needsPoints && notCount(seed))
       problems.push('点を選ぶ乱数の種は 0 以上の整数で書いてください')
   } else {
-    // 畳んだ欄のエラーは, どの欄かを添える (欄も開く)
+    // 畳んだ欄のエラーはどの欄かを添える (欄も開く)
     problems.push(
       ...builtProcedure.problems.map((problem) => `「${SECTION_PROCEDURE}」: ${problem}`),
       ...builtOutput.problems.map((problem) => `「${sectionOutput}」: ${problem}`),

@@ -47,7 +47,7 @@ function noted<T extends object>(
  *
  * @param type - 意思決定の型
  * @param key - 欄 (意思決定の項目)
- * @param note - 名前の後ろに添える説明 (表の名前を使う説明は, 引くたびに作る関数)
+ * @param note - 名前の後ろに添える説明 (表の名前を使う説明は引くたびに作る関数)
  * @param rest - 省けるかと選択肢
  * @returns 意思決定の欄
  */

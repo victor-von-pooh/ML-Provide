@@ -23,7 +23,7 @@ test('値の列だけを選び、名前の似た別の列を混ぜない', () =>
   const columns = ['index', 'path', 'status', '向き', 'outside']
   expect(valueColumns(result(), columns)).toEqual(['向き'])
   expect(valueColumns(result({ formula: null }), columns)).toEqual([])
-  // 画像や文から求めた数の並びは, 列の一覧が無いので名前と番号で見分ける
+  // 画像や文から求めた数の並びは列の一覧が無いので名前と番号で見分ける
   const vector = result({ table_columns: null, input_columns: ['向き 3'] })
   expect(
     valueColumns(vector, [
@@ -37,7 +37,7 @@ test('値の列だけを選び、名前の似た別の列を混ぜない', () =>
   ).toEqual(['向き 1', '向き 2 実部', '向き 2 虚部'])
 })
 
-test('件は、座標の式なら渡した座標、ほかはファイルの名前か配列の番号か記録の回と行で見分ける', () => {
+test('件は座標の式なら渡した座標、ほかはファイルの名前か配列の番号か記録の回と行で見分ける', () => {
   expect(nameColumns(result(), ['index', 'path', '向き'])).toEqual(['path'])
   expect(nameColumns(result(), ['index', '向き'])).toEqual([])
   expect(nameColumns(result(), ['episode', 'frame', 'camera_top'])).toEqual(['episode', 'frame'])
@@ -49,7 +49,7 @@ test('件は、座標の式なら渡した座標、ほかはファイルの名�
   expect(nameColumns(points, ['index', 'x', 't', '温度'])).toEqual(['x', 't'])
 })
 
-test('グラフの答えの行は、グラフと頂点の名前で見分け、辺は両端の頂点で見分ける', () => {
+test('グラフの答えの行はグラフと頂点の名前で見分け、辺は両端の頂点で見分ける', () => {
   const nodes = { name: 'nodes', item: '橋', key: '節点', links: [] }
   const edges = { name: 'edges', item: '橋', key: null, links: ['始点', '終点'] }
   const graphs = { name: 'graphs', item: '橋', key: '橋', links: [] }
@@ -87,7 +87,7 @@ test('範囲の外の件と、推論しなかった件を、行の断りで言�
   )
 })
 
-test('何歩分かの操作は、1 つずつの列に分けられる歩までを出し、1 歩が多ければ先頭の操作を出す', () => {
+test('何歩分かの操作は 1 つずつの列に分けられる歩までを出し、1 歩が多ければ先頭の操作を出す', () => {
   const made = (steps: number, names: string[]) => {
     const columns = Array.from({ length: steps }, (_, at) =>
       names.map((name) => `${at + 1} 歩先の ${name}`),
@@ -106,7 +106,7 @@ test('何歩分かの操作は、1 つずつの列に分けられる歩までを
   ])
   expect(stepsInTable(arm)).toBe(true)
 
-  // 4 つの操作は, 2 歩目の途中で切らない
+  // 4 つの操作は 2 歩目の途中で切らない
   const four = made(100, ['x', 'y', 'z', '手'])
   expect(valueColumns(four, four.step_values!.columns)).toEqual([
     '1 歩先の x',

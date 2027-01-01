@@ -11,7 +11,7 @@ function toldText({ count, cut, values, skipped }: PicturesTold): string {
   return [
     `画像 ${count.toLocaleString()} 枚を zip で受け取った。`,
     cut > 0
-      ? `このうち ${cut.toLocaleString()} 枚で、範囲の外の値を黒か白に切った (合わせて ${values.toLocaleString()} 個)。画像ごとの数は、zip の中の一覧.csv にある。`
+      ? `このうち ${cut.toLocaleString()} 枚で、範囲の外の値を黒か白に切った (合わせて ${values.toLocaleString()} 個)。画像ごとの数は zip の中の一覧.csv にある。`
       : '黒か白に切った値は無い。',
     skipped > 0 ? `推論しなかった ${skipped.toLocaleString()} 件の画像は無い。` : '',
   ].join('')

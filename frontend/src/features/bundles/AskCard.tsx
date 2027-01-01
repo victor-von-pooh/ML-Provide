@@ -204,7 +204,7 @@ function AskedFileView({
 }
 
 /**
- * 言語モデルに文を渡して, 返事か続きを書かせる欄. 書いた文の返事は, 次の文をすぐ試せるように, 同じ画面の
+ * 言語モデルに文を渡して, 返事か続きを書かせる欄. 書いた文の返事は次の文をすぐ試せるように, 同じ画面の
  * すぐ下で読む. ファイルは件数の分だけ時間がかかるので, 文として読む列と先頭の文を見せ, 先頭の数件を
  * 試すと全件の時間が分かるようにする. 全ての件は裏で書かせ, 進みを見て途中で止められるようにする
  */
@@ -317,7 +317,7 @@ export function AskCard({
     else start.mutate({ body: given, key })
   }
   const failed = [predict, start].find((one) => one.error && one.variables?.key === key)
-  // 先頭だけを試せるのは, 件がそれより多いときだけ. 時間が分からないうちは, 試す方を次にすることにする
+  // 先頭だけを試せるのは件がそれより多いときだけ. 時間が分からないうちは, 試す方を次にすることにする
   const many = mode === 'file' && (asked?.count ?? 0) > FIRST
   const tryFirst = many && asked?.seconds == null
   return (

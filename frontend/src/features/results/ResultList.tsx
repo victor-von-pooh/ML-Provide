@@ -95,7 +95,7 @@ export function ResultList({
               <div className="truncate text-xs text-ink-3" title={result.source ?? undefined}>
                 {shortIn(result.source)}
               </div>
-              {/* 元の実験の判定が赤の結果は, 結果の画面と同じく結論の文を出さない */}
+              {/* 元の実験の判定が赤の結果は結果の画面と同じく結論の文を出さない */}
               {result.experiment_verdict?.level === 'bad' ? (
                 <div className="text-xs text-critical-text">
                   結論はまだ出していない (学習の評価で{result.experiment_verdict.title})

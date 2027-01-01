@@ -180,7 +180,7 @@ test('見本があれば、推論パッケージの中のファイルを入れ�
   )
 })
 
-test('列が多すぎる値は、配列のファイルだけを案内する', async () => {
+test('列が多すぎる値は配列のファイルだけを案内する', async () => {
   open(description({ shape: [200], columns: [] }))
   expect(
     await screen.findByLabelText('測ったデータ (配列のファイル .npy か .npz)'),
@@ -188,7 +188,7 @@ test('列が多すぎる値は、配列のファイルだけを案内する', as
   expect(screen.queryByText('表で渡すときの列')).toBeNull()
 })
 
-test('音声のファイルで渡す値は、元のデータでなく渡す音声の形を言う', async () => {
+test('音声のファイルで渡す値は元のデータでなく渡す音声の形を言う', async () => {
   const found = description()
   open({
     ...found,
@@ -206,7 +206,7 @@ test('音声のファイルで渡す値は、元のデータでなく渡す音�
   )
   expect(screen.getByText(`混ざった音 (音声のファイル。${form})`)).toBeInTheDocument()
   expect(screen.getByText(/ここでは本当の音声を渡す。/)).toBeInTheDocument()
-  // 列の欄は, 表で渡す値だけ
+  // 列の欄は表で渡す値だけ
   expect(screen.queryByText('表で渡すときの列')).toBeNull()
 
   fireEvent.change(box, { target: { value: '/data/mixed' } })

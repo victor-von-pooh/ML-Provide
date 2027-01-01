@@ -29,7 +29,7 @@ export type DrawView = (
  * ドラッグと矢印キーで回し, ホイールと + と - で拡大する図. 中身を描く処理は使う側が渡す (draw は,
  * 中身が変わったときだけ作り直すこと)
  *
- * 操作のキーは, データの分析 (ML-Fathom) の点群の図とそろえる
+ * 操作のキーはデータの分析 (ML-Fathom) の点群の図とそろえる
  */
 export function TurnableCanvas({
   draw,

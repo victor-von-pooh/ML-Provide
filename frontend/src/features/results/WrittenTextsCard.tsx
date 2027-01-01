@@ -19,7 +19,7 @@ import {
 /** 1 度に並べる件の数 (読み比べやすく, 結論から理由までが遠くなり過ぎない数) */
 const PAGE = 5
 
-/** この文字の数より長い文は, 初めは先頭だけを見せる */
+/** この文字の数より長い文は初めは先頭だけを見せる */
 const LONG = 600
 
 /** 長い文を, 初めは先頭だけ見せる */
@@ -45,7 +45,7 @@ function LongText({ text }: { text: string }) {
   )
 }
 
-/** 渡した文 (会話を渡した件は, 発言ごと) */
+/** 渡した文 (会話を渡した件は発言ごと) */
 export function GivenText({ value, turns }: { value: unknown; turns?: Turn[] | null }) {
   if (!turns) {
     const text = String(value ?? '')
@@ -110,7 +110,7 @@ function WrittenText({ row }: { row: Rows['rows'][number] }) {
 }
 
 /**
- * モデルが書いた文を, 渡した文と並べて読むカード (結論のすぐ下). 書いた文は, 人が読んで初めて使えるかが
+ * モデルが書いた文を, 渡した文と並べて読むカード (結論のすぐ下). 書いた文は人が読んで初めて使えるかが
  * 分かるので, 欄を開かなくても順に読めるようにする. 途中で切れたことと書かなかった理由も, その件に出す
  */
 export function WrittenTextsCard({

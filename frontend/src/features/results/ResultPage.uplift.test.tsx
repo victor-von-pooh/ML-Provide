@@ -210,7 +210,7 @@ describe('効果の結果の画面', () => {
     // 結論に初めて出る言葉の説明
     const glossary = await screen.findByLabelText('言葉の説明')
     expect(glossary).toHaveTextContent(/効果は処置したとき .* \(確率の差\)/)
-    expect(glossary).toHaveTextContent('処置群は、学習の記録で処置した行')
+    expect(glossary).toHaveTextContent('処置群は学習の記録で処置した行')
     expect(glossary).toHaveTextContent('処置群と対照群の 2 つの予測の差 (T-learner)')
     expect(glossary).toHaveTextContent('Qini 曲線は')
     // Qini 係数の見出しには表の向きを添える
@@ -330,7 +330,7 @@ describe('効果の結果の結論、理由、前提', () => {
     for (const details of Array.from(more.querySelectorAll(':scope > details')))
       expect(details).not.toHaveAttribute('open')
     expect(within(more).getByText('効果の分布と配る行')).toBeInTheDocument()
-    // 専門の語と係数は, 結論と理由に出さない
+    // 専門の語と係数は結論と理由に出さない
     expect(card).not.toHaveTextContent('Qini')
     expect(reasons).not.toHaveTextContent('Qini')
     // 列の出力だけの項目は出さない

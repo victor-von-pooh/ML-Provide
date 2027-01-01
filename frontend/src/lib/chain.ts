@@ -25,7 +25,7 @@ export function partTitleOf(parts: Pick<ChainPart, 'index' | 'id'>[], name: stri
 }
 
 /**
- * 重複とみなして, 重複する行の予測を入れた行の数. 段をつないだ結果は, 前の段の予測も最終の答えに関わる
+ * 重複とみなして, 重複する行の予測を入れた行の数. 段をつないだ結果は前の段の予測も最終の答えに関わる
  * ので, 入れた段ごとに段の呼び方と一緒に返す
  */
 export function copiedRows(
@@ -82,14 +82,14 @@ export function skippedNote({ summary: counts }: Pick<Result, 'summary'>): strin
 export function timeNote(chain: ResultChain, freq?: string | null): string | null {
   const ahead = chain.parts.find((part) => part.horizon)
   if (!ahead?.horizon) return null
-  return `日付は、${partTitle(ahead)}が予測した時点 (各行の ${laterText(ahead.horizon, freq)}) です。`
+  return `日付は ${partTitle(ahead)}が予測した時点 (各行の ${laterText(ahead.horizon, freq)}) です。`
 }
 
 /** 前の段の予測を受け取る段の注意 (学習のときより悪くなりうる) */
 export function receivedNote(chain: ResultChain): string | null {
   const names = chain.parts.filter((part) => part.inputs.length > 0).map(partTitle)
   if (names.length === 0) return null
-  return `${names.join('、')}は、学習では本当の観測で学び、推論では前の段の予測を受け取ります。予測には外れがあるので、結果は学習のときより悪くなることがあります。`
+  return `${names.join('、')}は学習では本当の観測で学び、推論では前の段の予測を受け取ります。予測には外れがあるので、結果は学習のときより悪くなることがあります。`
 }
 
 /**

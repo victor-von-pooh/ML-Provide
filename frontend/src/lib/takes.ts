@@ -67,7 +67,7 @@ export function takesHint(takes: FormulaTake[]): string {
   const skipped = takes.some((take) => take.kinds)
     ? '空か数でない値のある件と、学習に無い種類の件は'
     : '空か数でない値のある件は'
-  return `渡すのは ${given}。配列は先頭の軸に件を並べ、${shapes}。${skipped}、理由を付けて飛ばす。学習で見た範囲の外の件は、計算して結論で伝える。`
+  return `渡すのは ${given}。配列は先頭の軸に件を並べ、${shapes}。${skipped}理由を付けて飛ばす。学習で見た範囲の外の件は計算して結論で伝える。`
 }
 
 /** 列の名前の並び. 名前は番号の順なので, 多いときは間を省く */

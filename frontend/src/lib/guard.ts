@@ -18,7 +18,7 @@ export function guardAmount(guard: BacktestGuard, value: number | null): string 
   return guard.unit ? `${amountText(value)} ${guard.unit}` : amountText(value)
 }
 
-/** この方針で数えた値の文 (期間あたりの単位は, データの全体で数えた値に付けない) */
+/** この方針で数えた値の文 (期間あたりの単位はデータの全体で数えた値に付けない) */
 export function guardValue(guard: BacktestGuard): string {
   if (guard.per_period && guard.value !== null && !isRate(guard)) {
     return `${amountText(guard.value)} (渡したデータの全体)`

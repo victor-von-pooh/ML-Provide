@@ -17,7 +17,7 @@ export function useTruthChoices(result: Result | undefined): ArrayChoices | null
   const bundleId = result?.bundle_id ?? ''
   const source = result?.source ?? ''
   const options = result?.options ?? undefined
-  // 元の単位の値でない予測は, 正解を選んでも誤差を出せない. 書いた式で求めた値は, 正解の選び方が別になる
+  // 元の単位の値でない予測は正解を選んでも誤差を出せない. 書いた式で求めた値は正解の選び方が別になる
   const needed =
     result?.output_form === ARRAY_FORM &&
     result.summary?.predicted !== 0 &&
@@ -37,7 +37,7 @@ export function useTruthChoices(result: Result | undefined): ArrayChoices | null
     staleTime: 60_000,
   })
   if (!needed || !data) return null
-  // 前に選んで比べられなかった配列は, もう一度選んでも同じ結果になる
+  // 前に選んで比べられなかった配列はもう一度選んでも同じ結果になる
   const targets = data.targets.filter((item) => item.name !== options?.target)
   const choices = { ...data, targets }
   return truthArrays(choices, data.input ?? '').length > 0 ? choices : null

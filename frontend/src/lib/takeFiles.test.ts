@@ -54,28 +54,28 @@ test('渡す画像の大きさと色を言う', () => {
 
 test('読むときにそろえることと、飛ばすことを、かける手順に合わせて言う', () => {
   expect(filesHint(description(MIXED, { item_steps: ['resample', 'fix_length'] }))).toBe(
-    '学習では 混ざった音 を式で作ったが、ここでは本当の音声を渡す。周波数は 16,000 Hz、長さは 0.25 秒にそろえて読む。チャンネルが 2 つ以上の音声は、平均して 1 チャンネルにする。学習で見た範囲の外の件は、計算して結論で伝える。',
+    '学習では 混ざった音 を式で作ったが、ここでは本当の音声を渡す。周波数は 16,000 Hz、長さは 0.25 秒にそろえて読む。チャンネルが 2 つ以上の音声は平均して 1 チャンネルにする。学習で見た範囲の外の件は計算して結論で伝える。',
   )
   expect(filesHint(description(MIXED, { item_steps: ['resample'] }))).toContain(
-    '周波数は 16,000 Hz にそろえて読む。チャンネルが 2 つ以上の音声は、平均して 1 チャンネルにする。長さの違う件は、理由を付けて飛ばす。',
+    '周波数は 16,000 Hz にそろえて読む。チャンネルが 2 つ以上の音声は平均して 1 チャンネルにする。長さの違う件は理由を付けて飛ばす。',
   )
   // 学習のデータで周波数をそろえていなければ, 渡した音もそろえずに飛ばす
   expect(filesHint(description(MIXED, { item_steps: ['fix_length'] }))).toContain(
-    '長さは 0.25 秒にそろえて読む。チャンネルが 2 つ以上の音声は、平均して 1 チャンネルにする。周波数の違う件は、理由を付けて飛ばす。',
+    '長さは 0.25 秒にそろえて読む。チャンネルが 2 つ以上の音声は平均して 1 チャンネルにする。周波数の違う件は理由を付けて飛ばす。',
   )
   expect(filesHint(description(MIXED))).toContain(
-    'ここでは本当の音声を渡す。チャンネルが 2 つ以上の音声は、平均して 1 チャンネルにする。周波数か長さの違う件は、理由を付けて飛ばす。',
+    'ここでは本当の音声を渡す。チャンネルが 2 つ以上の音声は平均して 1 チャンネルにする。周波数か長さの違う件は理由を付けて飛ばす。',
   )
   // 色のある画像を渡すなら, 白黒にするとは言わない
   expect(filesHint(description(SMALL, { item_steps: ['resize', 'normalize'] }))).toBe(
-    '学習では 小さい画像 を式で作ったが、ここでは本当の画像を渡す。大きさは縦 16、横 24 にそろえて読む。学習で見た範囲の外の件は、計算して結論で伝える。',
+    '学習では 小さい画像 を式で作ったが、ここでは本当の画像を渡す。大きさは縦 16、横 24 にそろえて読む。学習で見た範囲の外の件は計算して結論で伝える。',
   )
   expect(filesHint(description({ ...SMALL, shape: [1, 8, 8] }))).toContain(
-    '色のある画像は、色の平均をとって白黒にする。大きさの違う件は、理由を付けて飛ばす。',
+    '色のある画像は色の平均をとって白黒にする。大きさの違う件は理由を付けて飛ばす。',
   )
 })
 
-test('入力データが 2 つ以上のデータは、どの列の画像の代わりかを言い、欄の題は変えない', () => {
+test('入力データが 2 つ以上のデータはどの列の画像の代わりかを言い、欄の題は変えない', () => {
   const added = { ...SMALL, material: 'image' }
   const found = description(added, {
     materials: [
@@ -86,7 +86,7 @@ test('入力データが 2 つ以上のデータは、どの列の画像の代�
   expect(filesLabel(found)).toBeNull()
   expect(fileText(added, found)).toContain('photo の列の画像の代わりに渡す')
   // 足した画像の手順は説明に無いので, 大きさをそろえるとは言い切らない
-  expect(filesHint(found)).toContain('大きさを合わせられない件は、理由を付けて飛ばす。')
+  expect(filesHint(found)).toContain('大きさを合わせられない件は理由を付けて飛ばす。')
   const sound = { ...MIXED, material: 'voice' }
   const voices = [
     { name: 'x', kind: 'text' },
@@ -94,9 +94,9 @@ test('入力データが 2 つ以上のデータは、どの列の画像の代�
   ]
   expect(
     filesHint(description(sound, { materials: voices as Description['materials'] })),
-  ).toContain('周波数か長さを合わせられない件は、理由を付けて飛ばす。')
+  ).toContain('周波数か長さを合わせられない件は理由を付けて飛ばす。')
 
-  // 先頭の入力データは, 列の名前を持たない
+  // 先頭の入力データは列の名前を持たない
   const main = description(SMALL, { materials: [{ name: 'x', kind: 'image' }] })
   expect(filesHint(main)).toContain('学習のときと同じデータの、元の画像の代わりに、小さい画像 (')
 })

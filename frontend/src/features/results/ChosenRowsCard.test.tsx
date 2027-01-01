@@ -151,7 +151,7 @@ describe('結論が選んだ行の一覧', () => {
     expect(screen.queryByText(/境目に近い/)).not.toBeInTheDocument()
   })
 
-  it('量を決める意思決定の量を足さない側は、並びの文と値を出さない', async () => {
+  it('量を決める意思決定の量を足さない側は並びの文と値を出さない', async () => {
     const amount = {
       ...result,
       problem_terms: null,

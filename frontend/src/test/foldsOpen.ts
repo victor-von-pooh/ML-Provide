@@ -1,5 +1,5 @@
 // テストで, たたむ欄 (Fold) を開いた形で描く差し替え. 欄の中身を確かめるテストのため.
-// たたんだ形と ① 決める欄の並びは, 差し替えないテスト (*.folds.test.tsx) で確かめる
+// たたんだ形と ① 決める欄の並びは差し替えないテスト (*.folds.test.tsx) で確かめる
 import { createElement, type ComponentProps } from 'react'
 
 type Common = typeof import('../components/common')

@@ -1798,7 +1798,7 @@ export interface Result {
   check_counted?: boolean
   /**
    * 渡したもののうち, 答えを信じてよいかに関わることを伝える文 (音の一部だけから答えたことと, 学習した
-   * 値の範囲の外の行があること. 要約の補足の先頭にも入っている. 式で求めた結果の範囲の外は, 要約の
+   * 値の範囲の外の行があること. 要約の補足の先頭にも入っている. 式で求めた結果の範囲の外は要約の
    * 補足だけに入る. 伝えることが無い結果は null. 無い前の API は無い)
    */
   given_note?: string | null
@@ -2020,7 +2020,7 @@ export interface ResultPoints {
   name: string | null
   /** 1 点の値の形 (Result の point_shape と同じ) */
   shape: number[]
-  /** 色にしているものと, 選べるもの (正解と差は, 渡したデータに正解がある結果だけ) */
+  /** 色にしているものと, 選べるもの (正解と差は渡したデータに正解がある結果だけ) */
   side: PointSide
   sides: PointSide[]
   /** 描く点の x, y, z (点の位置か, 選んだ正解を読めなければ null) */
@@ -2062,7 +2062,7 @@ export interface WrittenInfo {
   file: boolean
   /** 正解の文の列 (比べなければ null) */
   truth: string | null
-  /** 言語モデルが書いたのは, 渡した文への返事か, 続きか (言語モデルでなければ null) */
+  /** 言語モデルが書いたのは渡した文への返事か, 続きか (言語モデルでなければ null) */
   way: 'reply' | 'continue' | null
   /** 言語モデルに書かせる長さの上限のトークンの数 */
   limit: number | null
@@ -2474,9 +2474,9 @@ export interface PlaceVerdict {
 }
 
 /**
- * 数値の配列の正解を, 学習のコードがどう標準化したか. state は, 標準化した (scaled), していない
+ * 数値の配列の正解を, 学習のコードがどう標準化したか. state は標準化した (scaled), していない
  * (plain), 学習のコードが作った推論パッケージに戻す値が無い (unstated), 分からない (unknown).
- * center と scale は, 標準化に使ったチャンネルの順の平均と標準偏差 (scaled だけ. 他は null)
+ * center と scale は標準化に使ったチャンネルの順の平均と標準偏差 (scaled だけ. 他は null)
  */
 export interface LearnedScale {
   state: 'scaled' | 'plain' | 'unstated' | 'unknown'
@@ -2773,7 +2773,7 @@ export interface FileReading {
   error: string | null
   /** 読めなかった段の名前 (段をつなぐ推論で, 段の学習のときの読み方で読めなかったときだけ) */
   part: string | null
-  /** 読み方で読めなかったか (偽の理由は, 段ごとに読んだ行の数が違うなど読み方でないもので, 頭を付けずに出す) */
+  /** 読み方で読めなかったか (偽の理由は段ごとに読んだ行の数が違うなど読み方でないもので, 頭を付けずに出す) */
   by_reading: boolean
   /** 1 段目 (推論パッケージ 1 つなら, その推論パッケージ) の読み方で読んだ列の名前 */
   columns: string[]

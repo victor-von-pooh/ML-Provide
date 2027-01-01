@@ -4,7 +4,7 @@ import { STAGE_NAMES, type StageKey } from './stage'
 /** 学習の後に使う値を書く, 問題の設定の問いの題 (ML-Quest の問いと同じ文) */
 const USES_QUESTION = '学習の後に使う値は何ですか'
 
-/** 推論パッケージができるしくみの文. 学習した言語モデルの分は, 使う値を書かなくてもできる */
+/** 推論パッケージができるしくみの文. 学習した言語モデルの分は使う値を書かなくてもできる */
 function madeByTraining({ uses, writes }: Pick<Answers, 'uses' | 'writes'>): string {
   const value = '「学習の後に使う値」'
   const model = '新しい文を渡して書かせる言語モデル'
@@ -52,7 +52,7 @@ export function composedStep(
   const madeBy = madeByTraining(answers)
   if (!answers.uses && !answers.writes) {
     return {
-      text: `${madeBy}この課題には、その値をまだ書いていない。問題の設定の「${USES_QUESTION}」に、新しいデータから求めたい値の名前と式を書く。書いた後は、学習のプロジェクトを書き出し直してから学習する。`,
+      text: `${madeBy}この課題には、その値をまだ書いていない。問題の設定の「${USES_QUESTION}」に、新しいデータから求めたい値の名前と式を書く。書いた後は学習のプロジェクトを書き出し直してから学習する。`,
       reasons: [],
       action: 'problem',
     }

@@ -30,7 +30,7 @@ export function DecisionCard({ result, bundleAlive }: { result: Result; bundleAl
     onSuccess: refresh,
   })
   const replay = useMutation({ mutationFn: () => api.backtest(result.id), onSuccess: refresh })
-  // 段をつないだ結果は, 入力のファイルに前の段の予測が無いのでバックテストしない
+  // 段をつないだ結果は入力のファイルに前の段の予測が無いのでバックテストしない
   const canReplay =
     !!decided && !!result.has_target && !result.forecast && bundleAlive && !result.chain
   return (
@@ -107,7 +107,7 @@ export function DecisionCard({ result, bundleAlive }: { result: Result; bundleAl
               学習のときの評価の期間 (テスト用か検証用の分割) で出したと添える */}
           {result.brief?.basis === 'experiment' && (
             <p data-backtest-note className="mb-1 text-xs text-ink-2">
-              結論の判定は、学習のときの評価の期間で出しています。
+              結論の判定は学習のときの評価の期間で出しています。
             </p>
           )}
           <ul className="flex flex-col gap-0.5 text-xs text-ink-2">

@@ -26,7 +26,7 @@ export function preprocessText(preprocess: ReadyPreprocess): string {
 
 /**
  * ライセンスの警告の文 (警告しないものは null).
- * 警告の目印の無い記録は, 商用で使えると分かったもの (commercial) の他を警告する
+ * 警告の目印の無い記録は商用で使えると分かったもの (commercial) の他を警告する
  */
 export function licenseAlert(license: ReadyLicense | null | undefined): string | null {
   if (!license) return 'ライセンスの情報がありません。使う前に配布元で確認してください'
@@ -54,7 +54,7 @@ export function commercialNote(
   if (license?.status !== 'commercial') return null
   return userWritten(license)
     ? USER_BASIS_NOTE
-    : '商用で使えるかは、配布元に書かれたライセンスから判断しました。書かれたライセンスが正しいかまでは確認していません。'
+    : '商用で使えるかは配布元に書かれたライセンスから判断しました。書かれたライセンスが正しいかまでは確認していません。'
 }
 
 /**
@@ -101,10 +101,10 @@ export function licenseView(entry: WeightLicense): LicenseView {
   }
   if (entry.trained) {
     lines.push(
-      'この推論パッケージの重みは、上に書いた重みを元に学習したものです。学習した重みにも元の重みのライセンスが及ぶので、元の重みのライセンスも確認してください。',
+      'この推論パッケージの重みは上に書いた重みを元に学習したものです。学習した重みにも元の重みのライセンスが及ぶので、元の重みのライセンスも確認してください。',
     )
   }
-  // どこから読んだか (読めなかった理由) は, 前の警告の「(情報: …)」と同じ
+  // どこから読んだか (読めなかった理由) は前の警告の「(情報: …)」と同じ
   if (entry.source) lines.push(`情報: ${entry.source}`)
   if (entry.url) lines.push(`配布元のページ: ${entry.url}`)
   if (entry.attribution) lines.push(`表示の義務: ${entry.attribution}`)

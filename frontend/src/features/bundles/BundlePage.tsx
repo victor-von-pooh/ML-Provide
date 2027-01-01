@@ -307,7 +307,7 @@ function GroupRows({ group }: { group: NonNullable<Description['group']> }) {
         <span className="block text-xs text-ink-2">
           {ready
             ? 'グループの要約でグループごとの特徴を見る写真の列。グループは学習済みのモデルの埋め込みで分け、この列はエンコードしない。'
-            : '推論する表にはこの列がある。数の列は学習のときの平均と標準偏差で、種類の列は学習のときの値ごとにエンコードする (学習のときに無かった値は、どの値にも当たらないものとして扱う)。'}
+            : '推論する表にはこの列がある。数の列は学習のときの平均と標準偏差で、種類の列は学習のときの値ごとにエンコードする (学習のときに無かった値はどの値にも当たらないものとして扱う)。'}
         </span>
       </Row>
       <Row label={evaluationColumnName('group_stability', 'k')}>
@@ -911,7 +911,7 @@ function PredictCard({
   const noise = description.kind === 'noise'
   // 学習済みのモデルの推論パッケージは画像だけで, 意思決定を使えない (結論の決め方は使える)
   const readyModel = description.kind === 'ready'
-  // 正解の列が複数の推論パッケージは, 結論の決め方と意思決定を使えない (列ごとの予測だけ)
+  // 正解の列が複数の推論パッケージは結論の決め方と意思決定を使えない (列ごとの予測だけ)
   const targets = description.targets ?? []
   const multi = targets.length > 1
   // 群分けの推論パッケージは群を作る列を持つ表のファイル (学習済みの埋め込みの群分けのパッケージ (バージョン 10.
@@ -919,7 +919,7 @@ function PredictCard({
   const group = description.group
   // 異常の度合いの推論パッケージは行の表のファイルと, 回せる件数の上限 (振り分けだけ)
   const anomaly = description.anomaly
-  // 異常スコア, 効果, 値段, 需要の推論パッケージは, つないだ問題の型の合う判断を欄の既定にする
+  // 異常スコア, 効果, 値段, 需要の推論パッケージはつないだ問題の型の合う判断を欄の既定にする
   // (無ければ推論パッケージの既定)
   const kindDecision = (type: string) =>
     linkedDecision(linked, type) ??
@@ -967,14 +967,14 @@ function PredictCard({
   const maxSamples = info.data?.max_samples ?? 1000
   const [count, setCount] = useState('4')
   const [noiseSeed, setNoiseSeed] = useState('')
-  // 座標の式の推論パッケージは, 座標ごとに表のどの列を使うかを選べる
+  // 座標の式の推論パッケージは座標ごとに表のどの列を使うかを選べる
   const points = (description.formula?.points ?? []).filter((point) => point.columns.length > 0)
   const [pointColumns, setPointColumns] = useState<Record<string, string>>({})
   // 測ったデータを受け取る式の推論パッケージは, 表で渡すときだけ, 名前ごとに使う列を選べる
   const takes = takenValues(description)
   // 画像などと表の列の両方を使う式は表を置いたフォルダを, 画像などで学習して表の列だけを使う式は表のファ
   // イルだけを, グラフの頂点の表と辺の表から計算する式は表を入れたフォルダを, 組で学習して片方だけを使う式
-  // は, その側のファイルだけを, どちらも使う式は, 2 つを組にして置いたフォルダを渡す
+  // はその側のファイルだけを, どちらも使う式は 2 つを組にして置いたフォルダを渡す
   const tables = graphTables(description)
   const givenText =
     besideHint(description, bundle.given_side) ??
@@ -990,7 +990,7 @@ function PredictCard({
   const outputForm = description.output?.form ?? ''
   const [picked, setMode] = useState<'file' | 'texts' | 'split' | null>(null)
   const [source, setSource] = useState('')
-  // 数値の配列は, 名前が学習のときと違って推論が止まったデータだけ, 使う配列を選べる
+  // 数値の配列は名前が学習のときと違って推論が止まったデータだけ, 使う配列を選べる
   const picksArrays = description.kind === 'array' && !description.formula
   const [stopped, setStopped] = useState<string | null>(null)
   const [arrayOptions, setArrayOptions] = useState<Record<string, string>>()
@@ -1035,13 +1035,13 @@ function PredictCard({
   // 分割を選んだ後に候補が消えたら, ファイルの欄に戻す (隠れた欄の値を送らないため. 選んだ
   // 状態もファイルにし, 候補が戻っても自動で分割へ戻らないように)
   if (picked === 'split' && !split) setMode('file')
-  // 選ぶ前の既定は, テスト用の分割を見つければそれ, 無ければファイル. 学習に使わなかった
+  // 選ぶ前の既定はテスト用の分割を見つければそれ, 無ければファイル. 学習に使わなかった
   // 行で確認できるよう, 何回目に開いても同じ既定にする (選び直せる). 学習の後に書き出し
-  // 直した分割は, 学習に使った行が混ざっているかもしれないので既定にしない
+  // 直した分割は学習に使った行が混ざっているかもしれないので既定にしない
   const chosen = picked ?? (split && split.state !== 'changed' ? 'split' : 'file')
   const mode = chosen === 'split' && !split ? 'file' : chosen
   const useSplit = mode === 'split' && splitName !== null
-  // 読み方の欄を出すのは, ファイルを推論するときだけ
+  // 読み方の欄を出すのはファイルを推論するときだけ
   const reads = readable && mode === 'file'
   // 目的の列の過去の値を使う回帰と予測の推論パッケージは, 何期も先まで予測できる
   const canForecast = column && !!description.forecastable
@@ -1282,7 +1282,7 @@ function PredictCard({
   // 判断の欄 (異常スコア, 効果, 値段, 需要の推論パッケージ)
   const kindFields = (
     <>
-      {/* 値段の推論パッケージは, 推論の欄が値段の言葉の初めて出る所なので, 欄の上に言葉の説明と前提 */}
+      {/* 値段の推論パッケージは推論の欄が値段の言葉の初めて出る所なので, 欄の上に言葉の説明と前提 */}
       {price && <PriceTerms cost={price.cost} step={price.elasticity_step} />}
       {/* 需要の推論パッケージも同じく, 欄の上に言葉の説明と前提 */}
       {demand && <DemandTerms horizon={demand.horizon} stock={demand.stock} />}
@@ -2047,7 +2047,7 @@ function RankPredictCard({
             <div>
               <label htmlFor="rank-exclude">前に反応したアイテムを除く</label>
               <p id="rank-exclude-note" className="text-xs text-ink-3">
-                前に反応したアイテムの表を見て、各ユーザーが反応したアイテムを除いて並べる。除くとアイテムが残らないユーザーは、理由を付けて並べない。
+                前に反応したアイテムの表を見て、各ユーザーが反応したアイテムを除いて並べる。除くとアイテムが残らないユーザーは理由を付けて並べない。
               </p>
             </div>
           </div>
@@ -2202,7 +2202,7 @@ export function BundlePage() {
   // 読まない種類の推論パッケージなら, サーバーは問題の設定を読まずに空の状態を返す)
   const listed = client.getQueryData<Bundle[]>(['bundles'])?.find((item) => item.id === id)
   const noProblem = (bundle.data?.uses_problem ?? listed?.uses_problem) === false
-  // ML-Studio で選んだ問題は, 推論パッケージの上に候補が無い場合の候補にする
+  // ML-Studio で選んだ問題は推論パッケージの上に候補が無い場合の候補にする
   const { project, onProgressChange } = useStage()
   // 開いた推論パッケージが選んだ問題の物か (一覧の行で, 一覧の絞りと同じ規則で調べる).
   // 一覧を読めない間と読めなかったときは出さない (失敗でも前の値が残るので isError を見る)
@@ -2317,7 +2317,7 @@ export function BundlePage() {
       {remove.error && <ErrorBox error={remove.error} />}
       {otherProblem && (
         <div role="status" className="mb-4 flex flex-wrap items-center gap-3 text-sm text-ink-2">
-          <p>開いている推論パッケージは、選んだ問題のものではありません。</p>
+          <p>開いている推論パッケージは選んだ問題のものではありません。</p>
           <Button onClick={() => navigate('/')}>推論パッケージの一覧へ</Button>
         </div>
       )}
@@ -2351,7 +2351,7 @@ export function BundlePage() {
         </div>
       ) : (
         <div className="flex min-w-0 flex-col gap-4">
-          {/* ① 決める欄. 実験の記録と合わない推論パッケージは, 推論の前に気付けるように上に出す */}
+          {/* ① 決める欄. 実験の記録と合わない推論パッケージは推論の前に気付けるように上に出す */}
           {data.description.check?.matches === false && (
             <ErrorBox
               error="この推論パッケージで推論した検証用の評価が、実験の記録と合いません。予測が誤っている可能性があります (「詳しく見る」の「推論パッケージの説明」を見てください)。"
@@ -2384,7 +2384,7 @@ export function BundlePage() {
           {!noProblem && problem.error && (
             <ErrorBox error={problem.error} live={false}>
               <p className="mt-1 text-xs text-ink-2">
-                推論の既定は、この推論パッケージの既定値。
+                推論の既定はこの推論パッケージの既定値。
                 <button
                   type="button"
                   className="text-accent-text underline"

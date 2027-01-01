@@ -97,7 +97,7 @@ describe('列の出力でない推論パッケージの画面', () => {
       attribution: null,
       credit: null,
     }
-    // 画面の全体では, 欄の側が 1 回だけ出す. 1 つの公開のモデルの 2 つの部分は, 文が同じなのでまとめる
+    // 画面の全体では, 欄の側が 1 回だけ出す. 1 つの公開のモデルの 2 つの部分は文が同じなのでまとめる
     const { container } = render(
       <>
         <WeightLicenses licenses={[entry, { ...entry, node: 'decoder' }]} />
@@ -153,13 +153,13 @@ describe('列の出力でない推論パッケージの画面', () => {
     )
     expect(screen.getByText('予測する')).toBeInTheDocument()
     expect(screen.queryByText(/結論は件数だけです/)).not.toBeInTheDocument()
-    // 繰り返しの手順と学習済みの重みは, 欄の値が「-」
+    // 繰り返しの手順と学習済みの重みは欄の値が「-」
     for (const name of ['繰り返しの手順', '学習済みの重み']) {
       expect(screen.getByText(name, { selector: 'dt' }).nextElementSibling).toHaveTextContent(/^-$/)
     }
   })
 
-  it('数値の配列の推論パッケージは、値の範囲まで出す結論を書く', () => {
+  it('数値の配列の推論パッケージは値の範囲まで出す結論を書く', () => {
     render(
       <OutputView
         description={{ ...base, kind: 'array', output: { form: 'array' }, column_output: false }}
@@ -217,7 +217,7 @@ describe('列の出力でない推論パッケージの画面', () => {
     expect(screen.queryByText(/結論は件数だけです/)).not.toBeInTheDocument()
   })
 
-  it('音声の推論パッケージは、結論に出力の秒の合計まで出し、結果の画面で聞き比べられると書く', () => {
+  it('音声の推論パッケージは結論に出力の秒の合計まで出し、結果の画面で聞き比べられると書く', () => {
     render(
       <OutputView
         description={{

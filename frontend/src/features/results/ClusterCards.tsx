@@ -350,7 +350,7 @@ export function ClusterRepresentativesTable({
  * モデルの値, 比べる相手の値, 差 (モデル − 比べる相手) と, 作り直し方と比べる相手
  */
 export function ClusterStabilityView({ stability }: { stability: ClusterStability }) {
-  // 比べる相手の名前は, 比べる相手との比較の評価 (trivial) の列の名前 (ML-Quest の trivial_name)
+  // 比べる相手の名前は比べる相手との比較の評価 (trivial) の列の名前 (ML-Quest の trivial_name)
   const rival = evaluationColumnName('trivial', 'trivial_name')
   const baseline = stability.baseline || rival
   return (

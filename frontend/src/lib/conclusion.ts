@@ -54,7 +54,7 @@ export const VERDICT_LEVELS: Record<BriefLevel, VerdictLevel> = {
 }
 
 /**
- * 元の学習の評価の判定ごとの良し悪し (判定できない評価は, この結果の判定に使わない).
+ * 元の学習の評価の判定ごとの良し悪し (判定できない評価はこの結果の判定に使わない).
  * バッジの「:」の後の語は ML-Quest の表を /api/names から読み, levelBadge で引く
  */
 export const TRAINING_LEVELS: Record<RunVerdict['level'], VerdictLevel> = {
@@ -67,7 +67,7 @@ export const TRAINING_LEVELS: Record<RunVerdict['level'], VerdictLevel> = {
 /**
  * 推論した全体の集計の箇条の頭 (backend の briefs.py の total_head と同じ). 答えが出なかった行が
  * あれば「答えが出た」で始める (補足の「推論した 21 日 … 答えが出たのは 20 日」と数を合わせるため).
- * 意思決定の無い量の結果は, 答えが出なかった行があると頭を付けず「15 件の答えが出た (平均 12.5)。」
+ * 意思決定の無い量の結果は答えが出なかった行があると頭を付けず「15 件の答えが出た (平均 12.5)。」
  * とする (前提を変えて試せないので, 数え直さない). 文字は backend の test_latest.py で確認する
  */
 const TOTAL_HEADS = ['推論した全体では、', '答えが出た '] as const
@@ -120,7 +120,7 @@ export function triedReasonsNote(
   if (!tried) return null
   const head = (totalHead(first) ?? TOTAL_HEADS[0]).replace(/[、 ]$/, '')
   if (sheet)
-    return `${replacedFirst ? `根拠のうち「${head}」以外の箇条` : '根拠'}は、動かす前の前提で数えたもの。`
+    return `${replacedFirst ? `根拠のうち「${head}」以外の箇条` : '根拠'}は動かす前の前提で数えたもの。`
   // 印が無ければ箇条だけを言う
   const mark = badge ? `結論の「${badge}」の印` : null
   const which = replacedFirst
@@ -128,7 +128,7 @@ export function triedReasonsNote(
     : mark
       ? `${mark}と下の箇条`
       : '下の箇条'
-  return `${which}は、動かす前の前提で数えたもの。試した前提で数え直した数は、結論と「前提を変えて試す」に出ている。`
+  return `${which}は動かす前の前提で数えたもの。試した前提で数え直した数は結論と「前提を変えて試す」に出ている。`
 }
 
 /**
@@ -184,7 +184,7 @@ export function conclusionSentence(
   if (counts) {
     const rows = counts[0].toLocaleString()
     const acting = counts[1].toLocaleString()
-    // 助詞だけの答えは、答えが無いのと同じ
+    // 助詞だけの答えは答えが無いのと同じ
     const action = writtenAction(terms)
     const unit = terms?.unit?.trim()
     if (action && unit) {
@@ -192,10 +192,10 @@ export function conclusionSentence(
       return `${rows} ${unit}のうち ${acting} ${unit}${phrase}。`
     }
     const counted = unit || '件'
-    // 量を決める意思決定は, 量を足す行の数
+    // 量を決める意思決定は量を足す行の数
     if (decided?.decision.type === 'quantity')
       return `${rows} ${counted}のうち ${acting} ${counted}に量を足す。`
-    // 振り分ける意思決定は, 意思決定の欄の文と同じ動詞
+    // 振り分ける意思決定は意思決定の欄の文と同じ動詞
     if (decided?.decision.type === 'triage')
       return `${rows} ${counted}のうち ${acting} ${counted}を回す。`
     return `${rows} ${counted}のうち ${acting} ${counted}を選ぶ。`
@@ -208,12 +208,12 @@ export function conclusionSentence(
 /**
  * 結論の近くに出す, 問題の言葉に答えると結論がどう変わるかの案内. 問題の設定で答えていない
  * 任意の問いだけを挙げる. 行動の言い方と数え方は, 対象を選ぶ, 振り分ける, 量を決める意思決定で
- * 結論の 1 文に使う. 損得の値の単位は, 合わせた費用か見込みの損を書く意思決定 (対象を選ぶ,
+ * 結論の 1 文に使う. 損得の値の単位は合わせた費用か見込みの損を書く意思決定 (対象を選ぶ,
  * 振り分ける) だけで使う
  *
  * @param decided - 意思決定の結果 (試しているときは試した決め方)
  * @param terms - 問題の設定の言葉
- * @param tried - 前提を変えて試した結論か (振り分ける意思決定は, 試すと見込みの損を書かない)
+ * @param tried - 前提を変えて試した結論か (振り分ける意思決定は試すと見込みの損を書かない)
  * @returns 案内の文 (答えが全てあるか, 言葉を使わない結論なら null)
  */
 export function termsHint(
@@ -436,7 +436,7 @@ export function criteriaLines(input: CriteriaInput): string[] {
   // 理由の箇条 (brief.points) が言うので, ここでは重ねない (スマホも同じ箇条を出すため)
   if (baseline && !input.check?.baseline_name) {
     const check = input.check
-    // 答え合わせを行動で数えた結果は, いつも行動するかしないかと比べる (言葉はバックエンドの
+    // 答え合わせを行動で数えた結果はいつも行動するかしないかと比べる (言葉はバックエンドの
     // briefs.action_words と同じく, 行動と否定の両方があるときだけ問題の言葉). 損が数なら判定は
     // 損で決めるので, 損の小さい方 (同じなら行動する方. briefs.ahead_brief と同じ) と比べる
     const acting = typeof check?.acting === 'boolean' ? check.acting : null
@@ -445,15 +445,15 @@ export function criteriaLines(input: CriteriaInput): string[] {
     const [doing, notDoing] = verb && negative ? [verb, negative] : ['回す', '回さない']
     const loss = input.loss
     const compared = loss
-      ? `比べているのは、常に${loss.always <= loss.never ? doing : notDoing}場合との損の差。`
+      ? `比べているのは常に${loss.always <= loss.never ? doing : notDoing}場合との損の差。`
       : acting !== null
-        ? `比べているのは、常に${acting ? doing : notDoing}場合との差。`
+        ? `比べているのは常に${acting ? doing : notDoing}場合との差。`
         : check?.metric === 'accuracy' && check.baseline_label !== null
-          ? `比べているのは、常に「${check.baseline_label}」と答える決め方との差。`
+          ? `比べているのは常に「${check.baseline_label}」と答える決め方との差。`
           : check?.metric === 'mae'
-            ? '比べているのは、常に平均を答える決め方との差。'
+            ? '比べているのは常に平均を答える決め方との差。'
             : ''
-    lines.push(`この画面は、上の比べる相手とは比べていない。${compared}`)
+    lines.push(`この画面は上の比べる相手とは比べていない。${compared}`)
   }
   return lines
 }
@@ -603,7 +603,7 @@ export function conclusionNote(
  * @returns 文 (足していなければ空)
  */
 export function addedNote(added: number): string {
-  return added > 0 ? `このうち ${added.toLocaleString()} 件は、先の日の答えのために足した行。` : ''
+  return added > 0 ? `このうち ${added.toLocaleString()} 件は先の日の答えのために足した行。` : ''
 }
 
 /** 意思決定の型ごとの合計の補足 */
@@ -788,7 +788,7 @@ export function kindPremiseTiles(decided: DecisionResult | null | undefined): Pr
   const fields: [string, string, string | null][] =
     type === 'treat'
       ? [['budget', decisionFieldName(type, 'budget'), numberText(decision.budget, ' 件')]]
-      : // 異常スコアの振り分けは, 回せる件数の上限だけ
+      : // 異常スコアの振り分けは回せる件数の上限だけ
         type === 'triage' && !('miss_cost' in decision)
         ? [['capacity', decisionFieldName(type, 'capacity'), numberText(decision.capacity, ' 件')]]
         : type === 'price'

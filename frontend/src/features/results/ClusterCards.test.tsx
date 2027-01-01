@@ -40,7 +40,7 @@ describe('グループの代表の行の表', () => {
     expect(within(rows[3]!).getByText('割り当てた行はない。')).toHaveAttribute('colspan', '6')
   })
 
-  it('写真をグループに分けた結果は、グループの列の次に代表の写真の縮小画像を出し、読めない写真は文で出す', () => {
+  it('写真をグループに分けた結果はグループの列の次に代表の写真の縮小画像を出し、読めない写真は文で出す', () => {
     render(
       <ClusterRepresentativesTable
         groups={groups}

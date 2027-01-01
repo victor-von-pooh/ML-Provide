@@ -155,7 +155,7 @@ describe('1 枚に書き出す', () => {
     expect(html).toContain('<td class="num">7 人</td><td class="num">4 人</td>')
   })
 
-  it('判定が赤の結果は, 承知の上で結論を見た後も結論の文を書き出さない', async () => {
+  it('判定が赤の結果は承知の上で結論を見た後も結論の文を書き出さない', async () => {
     current = {
       ...current,
       experiment_verdict: {
@@ -180,7 +180,7 @@ describe('1 枚に書き出す', () => {
     expect(html).toContain('class="label red"')
   })
 
-  it('最新の答えの型は, 結論の頭と 1 枚の題を問題の名前, 決めること, 最新の答えにする', async () => {
+  it('最新の答えの型は結論の頭と 1 枚の題を問題の名前, 決めること, 最新の答えにする', async () => {
     current = {
       ...current,
       problem_terms: { action: 'に傘を持っていく', unit: '日' },

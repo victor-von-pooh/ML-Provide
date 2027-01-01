@@ -29,7 +29,7 @@ export function isUncompared(formula: FormulaInfo | null | undefined): boolean {
 /** 書いた式で値を求める推論パッケージの, 正解の欄の文 */
 export function formulaTruthText(formula: FormulaInfo): string {
   if (isUncompared(formula)) {
-    return '比べません (書いた式で求めた値は、データの正解と同じものとは限らないため)'
+    return '比べません (書いた式で求めた値はデータの正解と同じものとは限らないため)'
   }
   const name = formula.truth?.column ? `「${formula.truth.column}」` : '正解の配列'
   return `渡したデータに${name}があれば比べます (学習でも、求めた値とそのまま比べたため)`
@@ -51,7 +51,7 @@ export function arrayUnsupported(uncompared: boolean): string {
 
 /**
  * 出力が数値の配列の推論パッケージの, 推論するデータの欄の説明. 渡す物は入力のデータの種類 (kind) で変わり,
- * 出力の形では決まらない (寸法の表から部品の形を作るなど). 渡したデータの正解と比べるのは, 入力も数値の配列で,
+ * 出力の形では決まらない (寸法の表から部品の形を作るなど). 渡したデータの正解と比べるのは入力も数値の配列で,
  * 出す値が正解と比べられる (uncompared でない) ときだけ
  */
 export function arraySourceHint(kind: string | null | undefined, uncompared: boolean): string {
@@ -108,7 +108,7 @@ function errorMetric(column: string): string | null {
 
 /**
  * 誤差の列の見出し. 全体の列とチャンネルごとの列の名前は ML-Quest の表から引く. 表にチャンネルごとの
- * 名前が無い指標は, 指標の名前にチャンネルの名前を添える
+ * 名前が無い指標は指標の名前にチャンネルの名前を添える
  */
 export function errorHeading(column: string): string {
   const name = evaluationColumnName('items', column)
@@ -144,7 +144,7 @@ export function arrayHeadings(
 
 /**
  * 数値の配列の結果の表の列の並び. 件の名前と誤差を, 値の範囲より先に置く (どの件が外れたかを,
- * 横に送らずに見られるように). 並べ替えに使った列 (sort) は, 何の順かが分かるように誤差の先頭に置く.
+ * 横に送らずに見られるように). 並べ替えに使った列 (sort) は何の順かが分かるように誤差の先頭に置く.
  * ロボットの何歩分かの操作の列 (steps) は求めた値そのものなので, 件を見分ける回と行のすぐ後に置く
  */
 export function arrayRowColumns(columns: string[], sort = '', steps: string[] = []): string[] {

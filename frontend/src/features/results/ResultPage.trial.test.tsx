@@ -225,7 +225,7 @@ describe('前提を変えて試す', () => {
     expect(conclusion).toHaveTextContent('40 人のうち 6 人に連絡する。')
   })
 
-  it('学習の評価が赤の結果は, 承知の上で結論を見るまで, カードも試した結論も出さない', async () => {
+  it('学習の評価が赤の結果は承知の上で結論を見るまで, カードも試した結論も出さない', async () => {
     current = {
       ...result,
       experiment_verdict: {
@@ -370,7 +370,7 @@ describe('前提を変えて試す', () => {
     expect(screen.queryByText(/問題に反映した。/)).toBeNull()
   })
 
-  it('失敗のエラーは, 開き直したときに消す', async () => {
+  it('失敗のエラーは開き直したときに消す', async () => {
     linked()
     answerProblemDecision.mockRejectedValueOnce(new Error('問題を書けません。'))
     renderPage(true)
@@ -463,7 +463,7 @@ describe('前提を変えて試すと答え合わせを数え直す', () => {
     expect(row('「傘を持っていく」と答えた日')).toHaveTextContent('4 日11 日')
     expect(row('見逃し')).toHaveTextContent('2 日0 日')
     expect(row('空振り')).toHaveTextContent('2 日6 日')
-    expect(card).toHaveTextContent('前提どうしは、見逃しと空振りの数で比べる。')
+    expect(card).toHaveTextContent('前提どうしは見逃しと空振りの数で比べる。')
     // 損の数は並べず, 結論の補足からも見込みの損を外す
     expect(table).not.toHaveTextContent('損')
     expect(conclusion).not.toHaveTextContent('見込みの損')
@@ -529,10 +529,10 @@ describe('前提を変えて試す間の, なぜ当てにできないか', () =>
   it('動かしている間は, 箇条が動かす前の前提の数だと断り, 戻すと断りを外す', async () => {
     renderPage()
     const card = await screen.findByRole('region', { name: '前提を変えて試す' })
-    // 「この結果: 失敗」の理由は, 結論のカードの中にある
+    // 「この結果: 失敗」の理由は結論のカードの中にある
     const reasons = screen.getByRole('region', { name: '結論' })
     // 判定は画面の印の文字で指す (画面に「判定」の見出しは無いため)
-    const note = '結論の「この結果: 失敗」の印と下の箇条は、動かす前の前提で数えたもの。'
+    const note = '結論の「この結果: 失敗」の印と下の箇条は動かす前の前提で数えたもの。'
     expect(reasons).not.toHaveTextContent(note)
     fireEvent.change(within(card).getByRole('slider', { name: '見逃し 1 日の損' }), {
       target: { value: '10' },
@@ -540,7 +540,7 @@ describe('前提を変えて試す間の, なぜ当てにできないか', () =>
     await within(card).findByRole('table')
     await waitFor(() => expect(reasons).toHaveTextContent(note))
     expect(reasons).toHaveTextContent(
-      '試した前提で数え直した数は、結論と「前提を変えて試す」に出ている。',
+      '試した前提で数え直した数は結論と「前提を変えて試す」に出ている。',
     )
     // 箇条の数は動かす前のまま (断りの下に並ぶ)
     expect(reasons).toHaveTextContent('当たり 13 日、見逃し 3 日。')
@@ -607,7 +607,7 @@ describe('正解の列と比べた行動の数と, 問題の設定の基準', ()
       'この画面で確認できること (正解と比べた 40 人): 連絡する 7 人の内訳は、当たりが 6 人、空振りが 1 人。見逃し (「解約」が正解なのに、連絡する方に入らなかった人) は 4 人。',
     )
     expect(reasons).toHaveTextContent(
-      'この画面は、上の比べる相手とは比べていない。比べているのは、常に「継続」と答える決め方との差。',
+      'この画面は上の比べる相手とは比べていない。比べているのは常に「継続」と答える決め方との差。',
     )
     const card = await screen.findByRole('region', { name: '前提を変えて試す' })
     fireEvent.change(within(card).getByRole('slider', { name: '連絡する人数の上限' }), {

@@ -40,7 +40,7 @@ describe('画面に出す名前', () => {
     expect(headings.step).toBe('何期先')
   })
 
-  it('名前の表を読む前は, 何期先の列の見出しを引数のキーのまま出す', () => {
+  it('名前の表を読む前は何期先の列の見出しを引数のキーのまま出す', () => {
     try {
       setNames({})
       expect(predictionHeadings({}).step).toBe('horizon')
@@ -49,14 +49,14 @@ describe('画面に出す名前', () => {
     }
   })
 
-  it('既定の名前は, 名前の後ろがタスクと一致し, 前が目的の列と一致するときだけ型の名前で読む', () => {
+  it('既定の名前は名前の後ろがタスクと一致し, 前が目的の列と一致するときだけ型の名前で読む', () => {
     const bundle = { target: 'label', task: 'classification' }
     expect(defaultKind('label_classification', bundle)).toBe('分類')
     // ユーザーが付けた, 形だけ同じ名前は読まない
     expect(defaultKind('売上_regression', { target: 'sales', task: 'regression' })).toBeNull()
     expect(defaultKind('group_a', bundle)).toBeNull()
     expect(defaultKind('label_regression', bundle)).toBeNull()
-    // 目的の列の名前に使えない文字は, ML-Quest と同じく _ にしてから比べる
+    // 目的の列の名前に使えない文字は ML-Quest と同じく _ にしてから比べる
     expect(defaultKind('売上 額_regression', { target: '売上 額', task: 'regression' })).toBeNull()
     expect(defaultKind('売上_額_regression', { target: '売上 額', task: 'regression' })).toBe(
       '回帰',
@@ -68,12 +68,12 @@ describe('画面に出す名前', () => {
     ).toBeNull()
   })
 
-  it('既定の名前の型の名前は, 画面に持たずに ML-Quest のタスクの名前 (/api/names の tasks) から引く', () => {
+  it('既定の名前の型の名前は画面に持たずに ML-Quest のタスクの名前 (/api/names の tasks) から引く', () => {
     const bundle = { target: 'label', task: 'classification' }
     try {
       setNames({ ...names, tasks: { ...names.tasks, classification: '分類する' } })
       expect(defaultKind('label_classification', bundle)).toBe('分類する')
-      // 既定の名前を付けないタスクは, 名前の表にあっても見なさない
+      // 既定の名前を付けないタスクは名前の表にあっても見なさない
       expect(defaultKind('label_demand', { target: 'label', task: 'demand' })).toBeNull()
     } finally {
       setNames(names)
@@ -89,7 +89,7 @@ describe('画面に出す名前', () => {
         text: '論文を見分ける (classification)',
         form: 'problem',
       })
-      // 既定の名前を付けないタスクは, 表が空でも見なさない
+      // 既定の名前を付けないタスクは表が空でも見なさない
       expect(defaultKind('label_demand', { target: 'label', task: 'demand' })).toBeNull()
     } finally {
       setNames(names)
@@ -158,7 +158,7 @@ describe('ユーザーが入れたデータの列', () => {
     )
   })
 
-  it('一覧の無い前の結果は、推論に使わなかった列、ID の列と「(入力)」付きの列', () => {
+  it('一覧の無い前の結果は推論に使わなかった列、ID の列と「(入力)」付きの列', () => {
     expect(
       inputColumns({
         unused_columns: ['memo'],
@@ -211,14 +211,14 @@ describe('結果ごとに変わる列の見出し', () => {
     expect(actionColumnsNote(plain)).toBeNull()
   })
 
-  it('意思決定のある結果は, 見る列を言い切り, 確率が低くても行動する理由を課題の言葉で言う', () => {
+  it('意思決定のある結果は見る列を言い切り, 確率が低くても行動する理由を課題の言葉で言う', () => {
     expect(actionColumnsNote(umbrella)).toBe(
       '迷ったら、上の結論と同じ決め方の「行動」の列を見る。「行動」は見逃しと空振りの損を比べて決めるので、確率が低くても見逃しの損が大きければ「傘を持っていく」になる。「予測」は確率が最も高いクラスで、「判断」は「結論の決め方」の欄で決めた答え。「予測」と「判断」は見逃しと空振りの損を比べないので、「行動」と違う行がある。',
     )
     // 前提を変えて試している間は, 初めの文を, 表の「行動」が動かす前の前提のままだと言う文に替える
     const tried = actionColumnsNote(umbrella, true)
     expect(tried).toMatch(
-      /^前提を変えて試している間も、表の「行動」は、動かす前の前提で決めた答えのまま。試した前提での答えは、上の結論と「前提を変えて試す」に出ている。「行動」は見逃しと空振りの損を比べて決める/,
+      /^前提を変えて試している間も、表の「行動」は動かす前の前提で決めた答えのまま。試した前提での答えは上の結論と「前提を変えて試す」に出ている。「行動」は見逃しと空振りの損を比べて決める/,
     )
     expect(tried).not.toContain('迷ったら')
     expect(actionColumnsNote(umbrella, false)).toBe(actionColumnsNote(umbrella))
@@ -235,7 +235,7 @@ describe('結果ごとに変わる列の見出し', () => {
     expect(actionColumnsNote(chosen)).toContain(
       '「行動」は当たりの価値と費用を比べて決めるので、確率が低くても当たりの価値が大きければ「連絡する」になる。',
     )
-    // 効果を確率の差で渡した選ぶ型は, 予測が確率の高いクラスと結び付かないので出さない
+    // 効果を確率の差で渡した選ぶ型は予測が確率の高いクラスと結び付かないので出さない
     const uplift = {
       decision: {
         ...chosen.decision,
@@ -314,7 +314,7 @@ describe('予測と判断の表の列の並び', () => {
     })
   })
 
-  it('今のやり方の値は、実際の値のすぐ後に置く', () => {
+  it('今のやり方の値は実際の値のすぐ後に置く', () => {
     const groups = rowColumnGroups(
       ['index', 'status', 'x', 'prediction', 'current_method', 'actual'],
       {
@@ -350,7 +350,7 @@ describe('予測と判断の表の列の並び', () => {
     expect(groups.input).toEqual(['decision', 'x'])
   })
 
-  it('行の位置の列は、同じ名前の入力の列があっても先頭に置く', () => {
+  it('行の位置の列は同じ名前の入力の列があっても先頭に置く', () => {
     const groups = rowColumnGroups(['index', 'status', 'action', 'x'], {
       ...options,
       inputs: new Set(['index', 'status', 'x']),
@@ -414,7 +414,7 @@ describe('予測と判断の表の列の並び', () => {
     expect(old.input).toEqual(['temp'])
   })
 
-  it('入力の列の reason は、理由の列を出さない結果でも入力の側に残す', () => {
+  it('入力の列の reason は理由の列を出さない結果でも入力の側に残す', () => {
     const groups = rowColumnGroups(['index', 'status', 'reason', 'action'], {
       ...options,
       inputs: new Set(['reason']),
@@ -457,14 +457,14 @@ describe('予測と判断の値に添える言葉 (classCellText)', () => {
     expect(classCellText(1.0, phrases)).toBe('1 (傘を持っていく必要がある)')
   })
 
-  it('真偽の値は、backend と同じく True と False として引く', () => {
+  it('真偽の値は backend と同じく True と False として引く', () => {
     const named = { False: '傘を持っていく必要が無い', True: '傘を持っていく必要がある' }
     expect(classCellText(true, named)).toBe('True (傘を持っていく必要がある)')
     expect(classCellText(false, named)).toBe('False (傘を持っていく必要が無い)')
     expect(classCellText('True', named)).toBe('True (傘を持っていく必要がある)')
   })
 
-  it('予測しなかった行と言い方の無い値は、添えずにそのまま出す', () => {
+  it('予測しなかった行と言い方の無い値は添えずにそのまま出す', () => {
     expect(classCellText('予測なし', phrases)).toBeNull()
     expect(classCellText(null, phrases)).toBeNull()
     expect(classCellText('', phrases)).toBeNull()

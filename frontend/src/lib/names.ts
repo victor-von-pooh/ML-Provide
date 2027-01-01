@@ -74,7 +74,7 @@ const SHOWN_NAMES = 5
  * 画面で決めた読み方のうち, 具体的に言える部分の文 (行の番号は 1 から数える). 使う列は推論で
  * 使う名前で書き (6 列目からは数だけ), 名前が無ければ列の数で書く. ShapeOptions の中の設定の
  * 名前 (header_row など) と 0 から数えた番号は出さない. 決めていないか, 言えることが何も無ければ
- * null. 結果の画面の補足の欄は, null なら行を出さない
+ * null. 結果の画面の補足の欄は null なら行を出さない
  */
 export function readingDetail(options: ShapeOptions | null | undefined): string | null {
   if (!options) return null

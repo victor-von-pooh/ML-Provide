@@ -85,7 +85,7 @@ describe('立体の 3D の図の計算', () => {
     const rows = painted(box(3, 2, 1), START_VIEW)
     const first = rows.find((row) => row.some((value) => value > 0))!
     expect(Math.max(...first)).toBe(Math.max(...shades))
-    // 下の面だけの立体は, 上からは見えない
+    // 下の面だけの立体は上からは見えない
     const floor = joined([sheet([0, 0, 0], [0, 1, 0], [1, 0, 0])], true)
     expect(Math.max(...painted(floor, START_VIEW).flat())).toBe(0)
     expect(Math.max(...painted(floor, { ...START_VIEW, pitch: -0.4 }).flat())).toBeGreaterThan(0)

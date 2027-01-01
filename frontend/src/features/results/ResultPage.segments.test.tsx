@@ -197,7 +197,7 @@ describe('時間の区間の結果の画面', () => {
     expect(body[3]).toHaveTextContent(broken)
     expect(body[3]).not.toHaveTextContent('区間なし')
     expect(body[4]).toHaveTextContent('区間なし')
-    expect(screen.getByText(/区間が無かった件は、ラベルの列に「区間なし」/)).toBeInTheDocument()
+    expect(screen.getByText(/区間が無かった件はラベルの列に「区間なし」/)).toBeInTheDocument()
     // 区間に戻した決め方はクラスごとの区間のカードに 1 度だけ
     expect(screen.getAllByText(/確率 0.9 以上の刻みが続く所を区間にし/)).toHaveLength(1)
     expect(screen.queryByLabelText('判断で絞る')).not.toBeInTheDocument()

@@ -53,7 +53,7 @@ export function fileText(file: FormulaFile, description: Description): string {
 }
 
 /**
- * ファイルの欄の題. 入力データが 2 つ以上のデータは, ファイルだけでなく学習と同じ表を渡すので null
+ * ファイルの欄の題. 入力データが 2 つ以上のデータはファイルだけでなく学習と同じ表を渡すので null
  * (今のデータを渡す題を使う)
  */
 export function filesLabel(description: Description): string | null {
@@ -65,11 +65,11 @@ export function filesLabel(description: Description): string | null {
 
 /**
  * 渡したファイルを読むときに, どうそろえるか. 変えた値で計算することと, そろえずに飛ばすことを, 渡す前に
- * 言う. そろえるのは, 学習のデータにかけた手順にあるものだけ
+ * 言う. そろえるのは学習のデータにかけた手順にあるものだけ
  */
 function fitText(file: FormulaFile, description: Description): string {
   const audio = file.kind === 'audio'
-  // 入力データが 2 つ以上のデータは, 足した入力データの手順が説明に無い
+  // 入力データが 2 つ以上のデータは足した入力データの手順が説明に無い
   const known = placeOf(file, description) === null
   const parts = audio
     ? [
@@ -88,10 +88,10 @@ function fitText(file: FormulaFile, description: Description): string {
     channels > 1
       ? ''
       : audio
-        ? 'チャンネルが 2 つ以上の音声は、平均して 1 チャンネルにする。'
-        : '色のある画像は、色の平均をとって白黒にする。',
+        ? 'チャンネルが 2 つ以上の音声は平均して 1 チャンネルにする。'
+        : '色のある画像は色の平均をとって白黒にする。',
     left.length > 0
-      ? `${left.join('か')}${known ? 'の違う' : 'を合わせられない'}件は、理由を付けて飛ばす。`
+      ? `${left.join('か')}${known ? 'の違う' : 'を合わせられない'}件は理由を付けて飛ばす。`
       : '',
   ].join('')
 }
@@ -107,5 +107,5 @@ export function filesHint(description: Description): string {
         : `学習のときと同じデータの、${place}の代わりに、${file.name} (${word}のファイル。${formText(file)}) を渡す。`
     return told + fitText(file, description)
   })
-  return `${given.join('')}学習で見た範囲の外の件は、計算して結論で伝える。`
+  return `${given.join('')}学習で見た範囲の外の件は計算して結論で伝える。`
 }

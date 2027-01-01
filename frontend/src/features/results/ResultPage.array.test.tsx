@@ -22,7 +22,7 @@ const base: Result = {
   task: 'regression',
   rules: {},
   summary: { rows: 3, predicted: 3, skipped: 0 },
-  sentences: ['3 件のうち 3 件を推論。', '予測の値の範囲は、y0 が 235 から 363。'],
+  sentences: ['3 件のうち 3 件を推論。', '予測の値の範囲は y0 が 235 から 363。'],
   overall_count: 2,
   columns: [
     'path',
@@ -64,7 +64,7 @@ const NO_TRUTH = '渡したデータに正解の配列「y」が見つからな�
 
 // 標準化されたままの値の注意 (バックエンドの文)
 const UNIT_NOTE = {
-  text: '予測は、標準化されたままの値です。',
+  text: '予測は標準化されたままの値です。',
   next: '推論パッケージを作り直してください。',
 }
 
@@ -300,7 +300,7 @@ describe('数値の配列の結果の画面', () => {
     expect(range('正解').getByText('値の範囲 290 から 311')).toBeInTheDocument()
     expect(range('予測').getByText('値の範囲 290 から 311')).toBeInTheDocument()
     expect(range('差 (予測 − 正解)').getByText('差の範囲 -2 から 2')).toBeInTheDocument()
-    // 1 件の予測だけを見る前のカードは, 二重に出さない
+    // 1 件の予測だけを見る前のカードは二重に出さない
     expect(screen.queryByRole('heading', { name: /^1 件の出力/ })).toBeNull()
     // 1 度に並べ切れるので, 送るボタンは出さない
     expect(screen.queryByRole('button', { name: '次の 5 件' })).toBeNull()
@@ -313,7 +313,7 @@ describe('数値の配列の結果の画面', () => {
     )
   })
 
-  it('外れの大きい件は、5 件ずつ先へ送れ、正解の無い件は並べない', async () => {
+  it('外れの大きい件は 5 件ずつ先へ送れ、正解の無い件は並べない', async () => {
     // 12 件のうち, 件 11 は正解が無く, 他は後の件ほど外れる
     errors = { 'rmse:y0': [...Array.from({ length: 11 }, (_, index) => index + 1), null] }
     result = {
@@ -414,7 +414,7 @@ describe('数値の配列の結果の画面', () => {
       await screen.findByRole('group', { name: '外れの大きい件 (y1 の RMSE の大きい順)' }),
     ).toBeInTheDocument()
 
-    // 件の一覧の値の範囲は, 大きさの値と分かる見出しにする
+    // 件の一覧の値の範囲は大きさの値と分かる見出しにする
     expect(screen.getByRole('columnheader', { name: /正解の大きさの最小/ })).toBeInTheDocument()
     expect(screen.getByRole('columnheader', { name: /入力の大きさの最小/ })).toBeInTheDocument()
   })
@@ -534,7 +534,7 @@ describe('数値の配列の結果の画面', () => {
     expect(chosen('正解')).toHaveTextContent('y1')
   })
 
-  it('件の一覧は、誤差の大きい順に並べ替えられ、見出しに列のキーを出さない', async () => {
+  it('件の一覧は誤差の大きい順に並べ替えられ、見出しに列のキーを出さない', async () => {
     renderPage()
     const table = await screen.findByRole('table', { name: /^件の一覧/ })
     const headings = within(table)
@@ -542,7 +542,7 @@ describe('数値の配列の結果の画面', () => {
       .map((cell) => cell.textContent ?? '')
     expect(headings).toContain('y0 の RMSE')
     expect(headings).toContain('正解の最小')
-    // 誤差は, 値の範囲より先に並べる
+    // 誤差は値の範囲より先に並べる
     expect(headings.indexOf('y0 の RMSE')).toBeLessThan(headings.indexOf('入力の最小'))
     for (const text of headings) expect(text).not.toMatch(/_|:|rmse/)
 
@@ -564,7 +564,7 @@ describe('数値の配列の結果の画面', () => {
   it.each(['standardized', 'rescaled'] as const)(
     '元の単位でない予測 (%s) は注意を出し、差、誤差、誤差の並べ替えを出さない',
     async (unit) => {
-      // バックエンドは, 標準化されたままの予測の結果の表に誤差の列を残さない
+      // バックエンドは標準化されたままの予測の結果の表に誤差の列を残さない
       errors = { min: [290, 290, 290] }
       result = {
         ...base,
@@ -671,7 +671,7 @@ describe('数値の配列の結果の画面', () => {
 
   it('件の名前が計算に使っていないファイルのものなら、件の番号のすぐ下で伝える', async () => {
     const name_note =
-      '件の名前のファイルは、計算に使っていません。計算に使った配列の場所は、結果の表の「温度」の列にあります。'
+      '件の名前のファイルは、計算に使っていません。計算に使った配列の場所は結果の表の「温度」の列にあります。'
     result = { ...base, name_note }
     renderPage()
     const [figure] = await screen.findAllByRole('figure')
@@ -788,7 +788,7 @@ describe('数値の配列の結果の画面', () => {
     expect(screen.queryAllByRole('figure')).toHaveLength(0)
   })
 
-  it('時刻ごとに分けた結果は、計算ごとに 1 つの .npy を渡す', async () => {
+  it('時刻ごとに分けた結果は計算ごとに 1 つの .npy を渡す', async () => {
     renderPage()
     await screen.findByLabelText('件 (#)')
     expect(screen.queryByLabelText('計算ごとの予測')).toBeNull()
@@ -817,7 +817,7 @@ describe('数値の配列の結果の画面', () => {
     expect(screen.getByText('この計算には、推論できた時刻がありません。')).toBeInTheDocument()
   })
 
-  it('間引いた配列は、間引いて表示していることを伝える', async () => {
+  it('間引いた配列は間引いて表示していることを伝える', async () => {
     const thinned: typeof resultArrays = vi.fn(async (_id, row, params) => ({
       row,
       name: null,

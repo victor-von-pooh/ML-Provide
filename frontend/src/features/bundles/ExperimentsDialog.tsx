@@ -32,7 +32,7 @@ function verdictOf(row: ExperimentRow | PolicyExperimentRow): RunVerdict | null 
   return 'verdict' in row ? row.verdict : null
 }
 
-/** 一覧の行を見分ける文字 (推論パッケージの無い値の行は, 実験と値の名前) */
+/** 一覧の行を見分ける文字 (推論パッケージの無い値の行は実験と値の名前) */
 function experimentKey(row: ExperimentRow | PolicyExperimentRow): string {
   return row.path ?? `${row.project}\n${experimentName(row)}`
 }
@@ -95,7 +95,7 @@ export function ExperimentsDialog({
   onClose: () => void
   /**
    * 推論パッケージの場所と, 登録する名前 (問題の名前と実験の場所). ML-Studio で選んだ問題の実験から登録する
-   * 推論パッケージは, その識別子も渡す (登録と同時につなぐため)
+   * 推論パッケージはその識別子も渡す (登録と同時につなぐため)
    */
   onRegister: (path: string, name: string, problem?: string, problemName?: string) => void
   pending: boolean
@@ -135,7 +135,7 @@ export function ExperimentsDialog({
   const chosen = project === null || !data ? null : named || project
   // 画面の文で選んだ問題を指す言葉 (12 桁の識別子はユーザーには意味が分からないので書かない)
   const chosenText = chosenProblem(named)
-  // 一覧の行の推論パッケージを登録する (選んだ問題の実験のパッケージは, その問題につなぐ)
+  // 一覧の行の推論パッケージを登録する (選んだ問題の実験のパッケージはその問題につなぐ)
   const register = (row: ExperimentRow | PolicyExperimentRow) =>
     row.path !== null &&
     onRegister(

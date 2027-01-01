@@ -27,7 +27,7 @@ export function graphHint(tables: FormulaTable[]): string | null {
       ? `新しいグラフの${tablesText(tables)} (CSV、Excel など) を渡す。`
       : `新しいグラフの${tablesText(tables)} (CSV、Excel など) を 1 つのフォルダに入れ、フォルダの場所を渡す。表は列の名前で見分けるので、ファイルの名前は何でもよい。関係の無い表は入れない。`,
     item ? `列 ${item} の値ごとに 1 枚のグラフとして計算し、何枚でも一度に渡せる。` : '',
-    '表には下の列を書く。ほかの列は、あってもかまわない。',
+    '表には下の列を書く。ほかの列はあってもかまわない。',
   ].join('')
 }
 

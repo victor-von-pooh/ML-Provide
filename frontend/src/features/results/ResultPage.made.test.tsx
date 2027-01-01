@@ -205,7 +205,7 @@ describe('作ったものの結果の画面', () => {
     expect(screen.queryByRole('img', { name: '入力「前」 (前/00.png)' })).not.toBeInTheDocument()
   })
 
-  it('深度の画像や配列は、どの値を黒と白にしたかと、測れなかった所の文と一緒に並べる', async () => {
+  it('深度の画像や配列はどの値を黒と白にしたかと、測れなかった所の文と一緒に並べる', async () => {
     const shade = 'ファイルに入っている数の 1,000 を黒、3,000 を白にして描いている。'
     const lost = '測れなかった所 (印の 65,535) が 24 個 (全体の 5.0%) あり、黒で描いている。'
     inputs.mockResolvedValue({
@@ -307,7 +307,7 @@ describe('作ったものの結果の画面', () => {
     fireEvent.click(screen.getByRole('button', { name: '2 枚を全て .png で受け取る (zip)' }))
     expect(
       await screen.findByText(
-        '画像 2 枚を zip で受け取った。このうち 1 枚で、範囲の外の値を黒か白に切った (合わせて 2 個)。画像ごとの数は、zip の中の一覧.csv にある。推論しなかった 1 件の画像は無い。',
+        '画像 2 枚を zip で受け取った。このうち 1 枚で、範囲の外の値を黒か白に切った (合わせて 2 個)。画像ごとの数は zip の中の一覧.csv にある。推論しなかった 1 件の画像は無い。',
       ),
     ).toBeInTheDocument()
     expect(pictures).toHaveBeenCalledWith('r1')
@@ -331,7 +331,7 @@ describe('作ったものの結果の画面', () => {
     expect(screen.queryByRole('button', { name: /\.png/ })).not.toBeInTheDocument()
   })
 
-  it('数の並びのベクトルは、今までどおり「詳しく見る」にたたむ', async () => {
+  it('数の並びのベクトルは今までどおり「詳しく見る」にたたむ', async () => {
     show({
       ...picture,
       output_form: 'vector',

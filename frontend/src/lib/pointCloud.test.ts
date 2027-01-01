@@ -54,7 +54,7 @@ describe('点群の 3D の図の計算', () => {
     expect(toneOf(7, 7, 7)).toBe('hsl(120 70% 50%)')
   })
 
-  it('種類の番号の色は、番号ごとに違い、値の無い点の灰色と重ならない', () => {
+  it('種類の番号の色は番号ごとに違い、値の無い点の灰色と重ならない', () => {
     const tones = Array.from({ length: 50 }, (_, i) => numberTone(i - 1))
     expect(new Set(tones).size).toBe(50)
     expect(tones).not.toContain(MISSING_TONE)
@@ -92,7 +92,7 @@ describe('点群の 3D の図の計算', () => {
     expect(ys[0]).toBeLessThan(ys[1]!)
   })
 
-  it('手前の点は、ドラッグした指と同じ向きに動く', () => {
+  it('手前の点はドラッグした指と同じ向きに動く', () => {
     // 初めの向きで一番手前になる点
     const { away } = viewAxes(START_VIEW)
     const cloud = placeCloud([away.map((value) => -value), [...away]])

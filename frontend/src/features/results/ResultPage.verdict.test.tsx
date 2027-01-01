@@ -122,7 +122,7 @@ describe('元の実験の判定と結論', () => {
     expect(screen.getByRole('link', { name: 'CSV' })).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: '承知の上で結論を見る' }))
-    // 承知の上で見た後は, 失敗のラベルと, 学習の評価を含む理由
+    // 承知の上で見た後は失敗のラベルと, 学習の評価を含む理由
     const card = await screen.findByRole('region', { name: '結論' })
     expect(card.querySelector('[data-verdict]')).toHaveAttribute('data-verdict', 'unreliable')
     expect(card).toHaveTextContent('この結果: 失敗')

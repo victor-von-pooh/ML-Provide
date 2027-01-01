@@ -31,7 +31,7 @@ import {
 const NAMED = 40
 const NAMED_NARROW = 16
 
-/** 図に書く名前の長さの上限 (長い名前は, 合わせると全て読める) */
+/** 図に書く名前の長さの上限 (長い名前は合わせると全て読める) */
 const NAME_LIMIT = 8
 
 /** 丸の中に書ける値の長さの上限 */
@@ -52,7 +52,7 @@ const counted = (part: keyof typeof UNITS, count: number) =>
 
 const SELECT = 'h-8 max-w-full rounded-lg border border-line bg-surface px-2 text-sm'
 
-/** 濃淡の線の見た目 (一番薄い色は, 細い線では見えないので使わない) */
+/** 濃淡の線の見た目 (一番薄い色は細い線では見えないので使わない) */
 function levelLine(level: number): CSSProperties {
   return {
     stroke: levelColor(Math.max(1, level)),
@@ -101,7 +101,7 @@ function insideColor(level: number): string {
   return `light-dark(${level > middle ? '#ffffff' : '#1f2328'}, ${level >= middle ? '#1f2328' : '#ffffff'})`
 }
 
-/** 図の 1 本の線 (自分に戻る辺は, 頂点の上の小さな輪) */
+/** 図の 1 本の線 (自分に戻る辺は頂点の上の小さな輪) */
 function EdgeLine({
   edge: { start, end, shift },
   radius,
@@ -338,7 +338,7 @@ function LegendItem({
   )
 }
 
-/** 図の色と太さの読み方 (数は, 見ているグラフの中の数) */
+/** 図の色と太さの読み方 (数は見ているグラフの中の数) */
 function Legend({
   part,
   look,
@@ -401,9 +401,7 @@ function Legend({
           </LegendItem>
         )}
       </ul>
-      {look.kind === 'amount' && shared && (
-        <p>色の範囲は、図にした全てのグラフで同じにしている。</p>
-      )}
+      {look.kind === 'amount' && shared && <p>色の範囲は図にした全てのグラフで同じにしている。</p>}
     </div>
   )
 }
@@ -412,7 +410,7 @@ function Legend({
 function hiddenNote({ nodes, edges }: PicturedGraph, data: GraphPictures): string {
   if (nodes === 0) return '頂点が 1 つも無いので、図は無い。'
   return (
-    `${counted('nodes', nodes)}と${counted('edges', edges)}があるので、図にしていない。図にするのは、` +
+    `${counted('nodes', nodes)}と${counted('edges', edges)}があるので、図にしていない。図にするのは` +
     `${counted('nodes', data.most_nodes)}、${counted('edges', data.most_edges)}まで。`
   )
 }
@@ -442,7 +440,7 @@ export function GraphPicturesCard({ result }: { result: Result }) {
   if (!data) return null
 
   const { table, columns, graphs, count } = data
-  // 選ぶ前は, 図があって値もある最初のグラフ
+  // 選ぶ前は図があって値もある最初のグラフ
   const first = graphs.findIndex((graph) => graph.picture !== null && !graph.reason)
   const shown = chosen ?? Math.max(0, first)
   const graph = graphs[shown]
@@ -535,7 +533,7 @@ export function GraphPicturesCard({ result }: { result: Result }) {
         )}
         {count > graphs.length && (
           <p className="text-xs text-ink-2">
-            {`図があるのは、渡した ${count.toLocaleString()} 枚のうち先頭の ${graphs.length} 枚。`}
+            {`図があるのは渡した ${count.toLocaleString()} 枚のうち先頭の ${graphs.length} 枚。`}
           </p>
         )}
       </div>

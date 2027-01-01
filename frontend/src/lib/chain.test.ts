@@ -62,7 +62,7 @@ describe('段をつないだ推論の文', () => {
       ]),
     ).toBe('前の段の予測を受け取ります: 1 段目「天気」の 降水量。')
     expect(partTitleOf([{ id: '傘', index: 1 }], '傘')).toBe('2 段目「傘」')
-    // 並びに無い段は, 並びが分からないので今まで通り
+    // 並びに無い段は並びが分からないので今まで通り
     expect(partTitleOf([], '傘')).toBe('「傘」の段')
   })
 
@@ -78,13 +78,13 @@ describe('段をつないだ推論の文', () => {
 
   it('日付の文は何期先を当てる段があるときだけ、注意は予測を受け取る段があるときだけ', () => {
     expect(timeNote(chain(3, true))).toBe(
-      '日付は、1 段目「天気」が予測した時点 (各行の 3 期先) です。',
+      '日付は 1 段目「天気」が予測した時点 (各行の 3 期先) です。',
     )
     expect(timeNote(chain(3, true), '1D')).toBe(
-      '日付は、1 段目「天気」が予測した時点 (各行の 3 日後) です。',
+      '日付は 1 段目「天気」が予測した時点 (各行の 3 日後) です。',
     )
     expect(timeNote(chain(null, true))).toBeNull()
-    expect(receivedNote(chain(3, true))).toMatch(/^2 段目「傘」は、学習では本当の観測で学び/)
+    expect(receivedNote(chain(3, true))).toMatch(/^2 段目「傘」は学習では本当の観測で学び/)
     expect(receivedNote(chain(3, false))).toBeNull()
   })
 })
@@ -203,13 +203,13 @@ describe('段に分けた問題の行の段の並び', () => {
 })
 
 describe('重複する行の予測を入れた行の数', () => {
-  it('推論パッケージ 1 つの結果は、結果の数をそのまま返す', () => {
+  it('推論パッケージ 1 つの結果は結果の数をそのまま返す', () => {
     expect(copiedRows({ copied_rows: 3 })).toEqual([{ part: null, rows: 3 }])
     expect(copiedRows({ copied_rows: null })).toEqual([])
     expect(copiedRows({})).toEqual([])
   })
 
-  it('段をつないだ結果は、入れた段だけを段の呼び方で返す', () => {
+  it('段をつないだ結果は入れた段だけを段の呼び方で返す', () => {
     const shown = chain(null, true)
     const counted = (rows: (number | null)[]) => ({
       ...shown,

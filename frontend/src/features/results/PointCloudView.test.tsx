@@ -52,7 +52,7 @@ describe('点群の 3D の図', () => {
       fireEvent.keyDown(plot, { key: '0' })
       expect(drawn).toEqual(start)
     }
-    // ほかのキーは, 画面の操作に残す
+    // ほかのキーは画面の操作に残す
     expect(fireEvent.keyDown(plot, { key: 'Tab' })).toBe(true)
     expect(drawn).toEqual(start)
   })

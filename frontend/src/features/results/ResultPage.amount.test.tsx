@@ -117,7 +117,7 @@ describe('量の結果の結論、理由、前提', () => {
     expect(screen.getByText('予測から、行ごとの値を出しました。')).toBeInTheDocument()
     const reasons = screen.getByRole('region', { name: '当てにできる理由' })
     expect(within(reasons).getAllByRole('listitem')).toHaveLength(3)
-    // 意思決定が無い量の結果は, 量を決める案内
+    // 意思決定が無い量の結果は量を決める案内
     const premise = screen.getByRole('region', { name: '何をするか' })
     expect(premise).toHaveTextContent('足りない時と余った時の損を書くと、行ごとの量を決めます。')
     // 要約のカードは出さず, 表は「詳しく」に畳み, 決め直しは「調整する」に置く
@@ -153,7 +153,7 @@ describe('量の結果の結論、理由、前提', () => {
   })
 
   it.each(['build', 'learn'])(
-    '損得を聞かない課題 (%s) の結果は、意思決定しないと答えたとは言わずに課題の種類を案内する',
+    '損得を聞かない課題 (%s) の結果は意思決定しないと答えたとは言わずに課題の種類を案内する',
     async (kind) => {
       current = {
         ...visitors,
@@ -238,7 +238,7 @@ describe('量の結果の結論、理由、前提', () => {
     )
   })
 
-  it('正解の列が複数の結果は、予測した列を結論に並べ、前提のカードを出さない', async () => {
+  it('正解の列が複数の結果は予測した列を結論に並べ、前提のカードを出さない', async () => {
     targets = ['降水量', '平均気温']
     current = { ...visitors, task: 'forecasting', brief: reliable }
     renderPage()
@@ -251,7 +251,7 @@ describe('量の結果の結論、理由、前提', () => {
     expect(within(adjust).queryByText('結論の決め方')).toBeNull()
   })
 
-  it('英数字で終わる列の名前は、「を」の前に空白を入れる', async () => {
+  it('英数字で終わる列の名前は「を」の前に空白を入れる', async () => {
     targets = ['temp', 'pressure']
     current = { ...visitors, task: 'forecasting', brief: reliable }
     renderPage()

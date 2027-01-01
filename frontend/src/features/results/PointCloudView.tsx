@@ -6,7 +6,7 @@ import { TurnableCanvas, type DrawView } from './TurnableCanvas'
 /**
  * 点群の回せる 3D の図 (点の色 tones が無ければ, 高さで色付け)
  *
- * 見た目は, データの分析 (ML-Fathom) の点群の図とそろえる. 学習に使った点群と, 作った点群を同じ見方で
+ * 見た目はデータの分析 (ML-Fathom) の点群の図とそろえる. 学習に使った点群と, 作った点群を同じ見方で
  * 比べられるように
  */
 export function PointCloudView({

@@ -122,7 +122,7 @@ function TrialCheck({ base, trial }: { base: TrialBase; trial: TrialResult }) {
         </tbody>
       </table>
       <p className="text-[13px] text-ink-3">
-        損の重さを替えると、損と見込みの損の物差しも替わる。前提どうしは、見逃しと空振りの数で比べる。
+        損の重さを替えると、損と見込みの損の物差しも替わる。前提どうしは見逃しと空振りの数で比べる。
       </p>
     </div>
   )
@@ -183,7 +183,7 @@ export function TrialCard({
   const change = (next: Record<string, number>) => {
     current.current = next
     setValues(next)
-    // 前の反映の通知とエラーは, 値を動かしたら消す
+    // 前の反映の通知とエラーは値を動かしたら消す
     setReflected(false)
     setReflectError(null)
     clearTimeout(timer.current)
@@ -347,7 +347,7 @@ export function TrialCard({
       )}
       {error !== null && (
         <ErrorBox error={error}>
-          <p>試せなかった。上の結論は、動かす前の前提のまま。</p>
+          <p>試せなかった。上の結論は動かす前の前提のまま。</p>
         </ErrorBox>
       )}
     </Panel>

@@ -14,7 +14,7 @@ function sameText(text: string): string {
 }
 
 /**
- * モデルが使わない列の「使う」を外す. 外すのは, 学習のときの名前を付けた列のうち, モデルが使う列と
+ * モデルが使わない列の「使う」を外す. 外すのは学習のときの名前を付けた列のうち, モデルが使う列と
  * 答え合わせに使う列 (正解の列と, 正解の列を作る元の列) のどれでもない列. モデルが使う列と
  * 答え合わせに使う列が全てそろったときは, 名前を当てられなかった列 (天気概況など, 学習のデータに
  * 無い列) も外す. そろっていないときは, 名前を付け直す候補なので残す (見出しが違って当てられ
@@ -44,7 +44,7 @@ function dropUnused(draft: ReadingDraft, reading: FileReading): ReadingDraft {
 
 /**
  * 初めの欄の値を作る. 学習のときの読み方で読めて, 表に整える設定の記録があれば, その設定にする.
- * それ以外 (と fromFile が真のとき) は, ファイルからの案にする. 案の列のうち, 列の名前の行の
+ * それ以外 (と fromFile が真のとき) はファイルからの案にする. 案の列のうち, 列の名前の行の
  * 文字列が学習のときと同じ列に, 学習のときの名前を付ける (項目が足されて列がずれても, 同じ
  * 項目に同じ名前を付けるため. 位置では当てない. 空の文字列では当てず, 1 つの名前は 1 回だけ使う).
  * どちらでも, モデルが使わない列は最初から外す
@@ -115,7 +115,7 @@ export function optionsOf(draft: ReadingDraft): ShapeOptions {
   }
 }
 
-/** 欄で選ぶ文字コードと区切り文字 (選んだ値は, 変えた項目だけを Partial で持つ) */
+/** 欄で選ぶ文字コードと区切り文字 (選んだ値は変えた項目だけを Partial で持つ) */
 export interface TextChoice {
   encoding: string
   sep: string
@@ -160,7 +160,7 @@ export function textOrigin(
   reading: FileReading,
   chosen: Partial<TextChoice> | null,
 ): string {
-  // 変えた項目だけが選んだ値 (変えていない項目は, 推定か学習のときの値のまま)
+  // 変えた項目だけが選んだ値 (変えていない項目は推定か学習のときの値のまま)
   if (chosen?.[key] !== undefined) return 'ここで選んだ値です。'
   return reading.recorded[key] ? '学習のときに選んだ値です。' : 'ファイルから推定した値です。'
 }

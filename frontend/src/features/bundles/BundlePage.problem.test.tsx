@@ -104,7 +104,7 @@ describe('推論パッケージの画面の問題の設定の読み込み', () =
     bundleProblem.mockClear()
   })
 
-  it('データのある推論パッケージは、推論パッケージを読み終える前に問題の設定も読む', async () => {
+  it('データのある推論パッケージは推論パッケージを読み終える前に問題の設定も読む', async () => {
     renderPage('t1')
     await waitFor(() => expect(bundleProblem).toHaveBeenCalledWith('t1'))
     expect(pending).toHaveLength(1)
@@ -114,7 +114,7 @@ describe('推論パッケージの画面の問題の設定の読み込み', () =
     expect(screen.getByRole('heading', { level: 1, name: 't1' })).toBeInTheDocument()
   })
 
-  it('意思決定が空の理由は、課題の種類に合う API の文で出す', async () => {
+  it('意思決定が空の理由は課題の種類に合う API の文で出す', async () => {
     bundleProblem.mockResolvedValueOnce({
       ...problem,
       path: '/p/problem.yaml',

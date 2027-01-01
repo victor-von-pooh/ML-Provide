@@ -33,7 +33,7 @@ describe('buildSheet', () => {
     expect(html).not.toContain('決めること')
     expect(sheetAim({ ...info, kind: 'learn' })).toBe('知りたいこと: 自分の声で読む <音声合成>')
 
-    // 何かを決める課題と, 種類の無い前の結果は, 決めることを書く
+    // 何かを決める課題と, 種類の無い前の結果は決めることを書く
     expect(sheetAim({ ...info, kind: 'decide', what: '作る量' })).toBe('決めること: 作る量')
     expect(sheetAim({ ...info, what: '作る量' })).toBe('決めること: 作る量')
 
@@ -78,7 +78,7 @@ describe('buildSheet', () => {
   })
 
   it('試した間は, 根拠が動かす前の前提の数だと断る', () => {
-    const note = '根拠は、動かす前の前提で数えたもの。'
+    const note = '根拠は動かす前の前提で数えたもの。'
     expect(buildSheet(base)).not.toContain(note)
     const html = buildSheet({ ...base, tried: true, reasonsNote: note })
     expect(html).toContain(`<h2>根拠</h2><p class="tried">${note}</p><ul>`)

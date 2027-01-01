@@ -204,7 +204,7 @@ describe('学習の結果から作るダイアログ', () => {
     expect(createBundle.mock.calls[0]?.[0].problem).toBe('slow')
   })
 
-  it('推論に渡せない問題は、つなぐ欄を出さずに理由を添え、問題は渡して API に任せる', async () => {
+  it('推論に渡せない問題はつなぐ欄を出さずに理由を添え、問題は渡して API に任せる', async () => {
     renderDialog('bad')
     expect(
       // 名前を読めないので「選んだ問題」とだけ書く
@@ -339,7 +339,7 @@ describe('学習の結果から作るダイアログ', () => {
 
   it('標準化して学習した実験なら、何も選ばなくても、学習の記録の値で元の単位に戻す', async () => {
     renderDialog()
-    // データセットを読む前は, 単位の欄を出さない
+    // データセットを読む前は単位の欄を出さない
     expect(screen.queryByRole('group', { name: '予測の値の単位' })).toBeNull()
     const submit = await fillArrays('/scaled')
     expect(
@@ -391,7 +391,7 @@ describe('学習の結果から作るダイアログ', () => {
     expect(submit).toBeDisabled()
   })
 
-  it('学習のコードで使った値は、チャンネルの数だけ書くまで作れない', async () => {
+  it('学習のコードで使った値はチャンネルの数だけ書くまで作れない', async () => {
     renderDialog()
     const submit = await fillArrays('/w')
     fireEvent.click(screen.getByRole('radio', { name: /^学習のコードで使った値を書いて/ }))

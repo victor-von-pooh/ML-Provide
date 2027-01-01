@@ -16,7 +16,7 @@ function namesOf({ names, count }: GivenColumn): string {
   return ` (${names.join('、')}${count > names.length ? ` など ${count} 種類` : ''})`
 }
 
-/** どの列に何を書くか. 名前を言わない列は, 続いていれば 1 つにまとめる */
+/** どの列に何を書くか. 名前を言わない列は続いていれば 1 つにまとめる */
 function cellsOf(columns: GivenColumn[]): string {
   const cells: { names: string[]; what: string }[] = []
   for (const column of columns) {

@@ -19,8 +19,8 @@ function gapText({ value, low, high }: SideBySideResult['gap'], names: string[])
   const width = Math.abs(Math.round(value * 100))
   const said =
     width === 0
-      ? '選ばれた割合は、2 つとも同じです'
-      : `「${first}」が選ばれた割合は、「${second}」より ${width} ポイント高くなりました`
+      ? '選ばれた割合は 2 つとも同じです'
+      : `「${first}」が選ばれた割合は「${second}」より ${width} ポイント高くなりました`
   // (全ての組が同じくらいのときは, 幅も 0 になる)
   if (low === null || high === null || low === high) return `${said}。`
   const range = value < 0 ? [-high, -low] : [low, high]
@@ -144,7 +144,7 @@ export function ComparedCard({
               あと{view.data ? '' : ' '}
               {added}を見ると、分かるかもしれません。足せるのは 1
               度だけです。足すと、本当は差が無いのに「良い」と出るおそれが、10 % から 15 %
-              ほどに上がります。どの組をどちらのモデルが作ったかは、足した分も見終わると見られます。
+              ほどに上がります。どの組をどちらのモデルが作ったかは足した分も見終わると見られます。
             </p>
             <Button variant="primary" disabled={more.isPending} onClick={() => more.mutate()}>
               {view.data ? `組を足す (${added})` : `あと ${added}見る`}
