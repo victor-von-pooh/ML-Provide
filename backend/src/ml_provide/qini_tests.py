@@ -13,9 +13,8 @@ import pandas as pd
 from ml_inference.uplift import OK, binary_values, frame_name, tie_order
 
 # 選び直す回数, 信頼区間の水準, 乱数の種 (同じ表なら同じ信頼区間になるように
-# 固定). 推論のたびに数えるので, 回数は行の数 × 回数が CELLS を超えない数に
-# する. MIN_DRAWS 回を選び直せない大きい表は, 回数を減らして選び直しの標準
-# 偏差から正規近似の区間にする (NORMAL_DRAWS 回より減らさない)
+# 固定). 回数は行の数 × 回数が CELLS を超えない数にし, MIN_DRAWS 回を選び直せ
+# ない大きい表は正規近似の区間にする (NORMAL_DRAWS 回より減らさない)
 DRAWS = 1000
 MIN_DRAWS = 200
 NORMAL_DRAWS = 50
@@ -60,8 +59,8 @@ def curve_parts(
     """
     選び直した行ごとの, Qini の曲線の下の面積と終わりの値を求める関数
 
-    ML-Inference の qini_points と同じ決まりで, 選び直した表で数えた値と
-    同じになる (選ばれなかったまとまりは幅 0 の点になるため)
+    ML-Inference の qini_points と同じ決まりで, 選び直した表で数えた値と同じに
+    なる
 
     Parameters
     ----------

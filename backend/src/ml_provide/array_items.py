@@ -146,16 +146,14 @@ def without_errors(frame: Any, meta: dict[str, Any]) -> Any:
     元の単位の値でない配列の結果の予測の表から, 正解との誤差の列を除く関数
 
     元の単位の値でない予測を元の単位の正解と比べた誤差は, 大きさも順番も
-    意味が無い. 画面の表, 並べ替え, 書き出す CSV のどれにも出さないため.
-    誤差の列を残していた前の結果を開くときにも除く
+    意味が無いため. 画面の表, 並べ替え, 書き出す CSV のどれにも出さない
 
     Parameters
     ----------
     frame: Any
         予測の表 (pd.DataFrame)
     meta: dict[str, Any]
-        result.yaml の中身 (value_unit は予測の値の単位. 持たない前の結果は,
-        with_value_unit で足してから渡す)
+        result.yaml の中身 (value_unit は予測の値の単位)
 
     Returns
     ----------
@@ -307,15 +305,13 @@ def inside_source(source: Path, given: str) -> bool:
         推論したデータの場所
     given: str
         結果の表の path か正解の列の値. フォルダを推論した結果はフォルダ
-        からの場所 (ロボットの記録では, 動画の中の時刻か parquet の中の行, 何件
-        も並べた配列では件の番号も付く). ファイルを推論した結果はファイルの中
-        の件の名前 (x[3] など)
+        からの場所, ファイルを推論した結果はファイルの中の件の名前 (x[3] など)
 
     Returns
     ----------
     inside: bool
         フォルダでは, リンクと .. を解決した後もフォルダの中のファイルなら
-        True. ファイルでは, そのファイルだけを読むので常に True
+        True. ファイルでは常に True
     """
     try:
         root = opened_source(source).resolve()
@@ -613,20 +609,19 @@ def item_input(
     meta: dict[str, Any]
         result.yaml の中身
     frame: Any
-        結果の予測の表 (path の列か, ロボットの記録ならカメラの列に, 入力の場所)
+        結果の予測の表 (path の列か, ロボットの記録ならカメラの列に, 入力の
+        場所)
     row: int
-        行の位置 (表の中にあること)
+        行の位置
     bundle: Optional[ml_inference.Bundle]
         推論した推論パッケージ
     partner: Optional[dict[str, Any]] = None
-        組の相手の入力データ (name, kind と, 場所を書いた列 column. None なら, 件のファイ
-        ル)
+        組の相手の入力データ (name, kind と, 場所を書いた列 column)
 
     Returns
     ----------
     found: tuple[Optional[np.ndarray], Optional[str]]
-        (チャンネル, 空間...) の元の単位の入力 (組の相手の配列は, ファイルに入っている
-        形のまま. 画像の測れなかった所の印は NaN) と, 出せなければその理由. 出せても,
+        (チャンネル, 空間...) の元の単位の入力と, 出せなければその理由.
         推論したときと同じかを確かめられなければその断り
     """
     kind = "array" if bundle is None else str((partner or {}).get(
@@ -758,14 +753,13 @@ def same_range(
     prefix: str
         列の名前の前に付く文字 (入力は空, 正解は target_)
     part: bool = False
-        item が, 推論のときの配列の一部だけか (記録は全体の範囲なので, その範囲に入る
-        かだけを見る)
+        item が, 推論のときの配列の一部だけか (一部なら記録の範囲に入るかだけ
+        を見る)
 
     Returns
     ----------
     same: bool
-        最小, 最大, 平均のどれかが違えば (一部だけの配列では, 値が記録の範囲を出れば)
-        False. 記録の無い結果と, 数でない値のある件は比べられないので True
+        最小, 最大, 平均のどれかが違えば False. 比べられない件は True
     """
     values = np.abs(item) if np.iscomplexobj(item) else item
     now = {
@@ -803,7 +797,7 @@ def item_truth(
     frame: Any
         結果の予測の表 (正解の場所の列と, 比べた行の誤差の列)
     row: int
-        行の位置 (表の中にあること)
+        行の位置
     bundle: Optional[ml_inference.Bundle]
         推論した推論パッケージ
     prediction: np.ndarray
@@ -812,12 +806,8 @@ def item_truth(
     Returns
     ----------
     found: tuple[Optional[np.ndarray], Optional[str]]
-        (チャンネル, 空間...) の元の単位の正解 (格子を粗くして学習した推論パッ
-        ケージでは, 同じ割合で粗くした正解) と, 出せなければその理由
-        (推論のときに正解が見つからなかった結果は ML-Inference の理由の文,
-        書いた式で求めた値の結果は, 学習で正解とそのまま比べた記録 (truth)
-        が無ければ, 正解を渡していても FORMULA_ITEM).
-        出せても, 推論したときと同じかを確かめられなければその断り
+        (チャンネル, 空間...) の元の単位の正解と, 出せなければその理由.
+        推論したときと同じかを確かめられなければその断り
     """
     formula = meta.get("formula")
     if formula and not formula.get("truth"):
@@ -974,10 +964,9 @@ def largest_gap(
     Returns
     ----------
     gap: Optional[dict[str, Any]]
-        place (空間の軸の順の位置), target, prediction, diff (予測 -
-        正解). 複素数の配列では, target と prediction は大きさで,
-        target_phase と prediction_phase に位相 (ラジアン) が付き, diff は差の
-        大きさ (絶対値). 差が全て 0 か, 数でない差しか無ければ None
+        place (空間の軸の順の位置), target, prediction, diff (予測 - 正解).
+        複素数の配列では大きさにし, target_phase と prediction_phase に位相
+        (ラジアン) が付く. 差が全て 0 か, 数でなければ None
     """
     diff = wide(prediction[channel]) - truth[channel]
     sizes: np.ndarray = np.where(np.isfinite(diff), np.abs(diff), 0.0)
@@ -1030,9 +1019,8 @@ def with_channels(
     """
     組の相手の配列を, 図にする (チャンネル, 空間...) の配列にする関数
 
-    組の相手には, どの軸がチャンネルかの記録が無い. ML-Inference が式の答えの軸を決める
-    ときと同じく, 件の配列か正解と同じ形ならその並びとみなし, ほかは全体を 1 つのチャン
-    ネルにする (入力と予測の見え方をそろえるため)
+    組の相手には, どの軸がチャンネルかの記録が無いため. 件の配列か正解と
+    同じ形ならその並びとみなし, ほかは全体を 1 つのチャンネルにする
 
     Parameters
     ----------
@@ -1078,9 +1066,8 @@ def input_view(
     Returns
     ----------
     view: dict[str, Any]
-        panels (input. 読めなければ空) と, 読めない理由 note と, 件のファイルでなく組
-        の相手を計算に使った結果では, 図にした側 given (組の中での名前 name と, ファイ
-        ルの場所 place. ほかの結果では None)
+        panels (input), 読めない理由 note, 図にした側 given (組の中での名前
+        name と, ファイルの場所 place)
 
     Raises
     ----------
@@ -1183,12 +1170,9 @@ def output_view(
     Returns
     ----------
     view: dict[str, Any]
-        panels (target, prediction, diff. 正解を読めなければ prediction
-        だけで, 元の単位の値でない予測では diff が無い. 複素数の diff は差の
-        大きさで, 範囲は 0 から, チャンネルは分ける前のもの), 並べない配列が
-        ある理由か, 並べた正解と差の断り note, 誤差 errors
-        (channel_errors), 差が最も大きい所 gap (largest_gap). errors と gap は
-        diff が無ければ空
+        panels (target, prediction, diff), 並べない配列がある理由か, 並べた
+        正解と差の断り note, 誤差 errors (channel_errors), 差が最も大きい所
+        gap (largest_gap). errors と gap は diff が無ければ空
 
     Raises
     ----------

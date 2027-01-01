@@ -154,10 +154,8 @@ def evaluation_time(
     Returns
     ----------
     newest: Optional[float]
-        元の実験の evaluations/ の直下の .json のファイル (名前が . で
-        始まるもの, ディレクトリ, リンクを除く) の更新時刻の最大 (エポック
-        からの秒). 元の実験をたどれないか, evaluations/ が無いかリンクか,
-        ファイルが無ければ None
+        元の実験の evaluations/ の直下の .json の更新時刻の最大 (エポック
+        からの秒). たどれないか, ファイルが無ければ None
     """
     run = traced_run(meta, store)
     if run is None:
@@ -220,23 +218,18 @@ def result_origin(
         登録の保存場所 (省くと, 推論したときの推論パッケージの場所だけで
         たどる)
     cache: Optional[dict[str, tuple[dict[str, Any], Optional[str]]]] = None
-        実験の場所ごとの判定と識別子 (一覧で同じ実験を何度も読まないため.
-        元の値で答えた結果と番号で答えた結果で文が違うので, 名前を直す前の
-        判定を入れる)
+        実験の場所ごとの判定と識別子 (同じ実験を何度も読まないため. 名前を
+        直す前の判定を入れる)
 
     Returns
     ----------
     verdict: dict[str, Any]
-        判定 (ml_quest.verdict.Verdict の辞書). 元の実験をたどれない推論パッケージ
-        (場所で登録した実験の外のもの, 学習済みのモデル, 見本など)
-        は判定できない (灰). 判定は補助の情報なので, どんなエラーでも
-        「評価を読めませんでした」の灰にし, エラーは警告のログに残す. 元の
-        値で答えた結果では, 比べる相手の名前の番号も元の値にする
+        判定 (ml_quest.verdict.Verdict の辞書). 元の実験をたどれなければ
+        判定できない (灰). 判定は補助の情報なので, どんなエラーでも
+        「評価を読めませんでした」の灰にし, エラーは警告のログに残す
     job: Optional[str]
-        元の実験を作ったジョブの識別子. 元の実験をたどれない結果と,
-        識別子の無い実験 (学習・評価の段階を通さずに動かした学習, 古い
-        実験) から作った結果は None. どんなエラーでも None にし, エラーは
-        警告のログに残す
+        元の実験を作ったジョブの識別子. たどれないか, 識別子の無い実験から
+        作った結果は None
     """
     # 判定と識別子は 1 回たどって見つけた同じ実験から読む
     try:
@@ -305,10 +298,8 @@ def place_verdict(place: str) -> dict[str, Any]:
     Returns
     ----------
     found: dict[str, Any]
-        experiment (たどった実験の場所. たどれなければ None) と verdict
-        (判定. たどれなければ「推論パッケージの元の学習の結果 (実験) を
-        たどれません」の灰). 判定は補助の情報なので, どんなエラーでも
-        「評価を読めませんでした」の灰にして警告のログだけに残す
+        experiment (たどった実験の場所) と verdict (判定). 判定は補助の
+        情報なので, どんなエラーでも灰にして警告のログだけに残す
     """
     # 推論の結果と同じ規則で元の実験をたどる (たどれない場所は灰)
     run: Optional[Path] = None
@@ -368,16 +359,15 @@ def bundle_decision(
     """
     結果を推論した推論パッケージの意思決定の決め方を返す関数
 
-    推論パッケージの決め方は作った後に変わらず, 元の実験の推論パッケージ
-    も同じ問題の設定から作るので, どこから読んでも同じ決め方になる
+    推論パッケージの決め方は作った後に変わらないので, どこから読んでも同じ
+    決め方になる
 
     Parameters
     ----------
     meta: dict[str, Any]
         result.yaml の中身
     store: Optional[Store]
-        登録の保存場所 (省くと, 推論したときの推論パッケージの場所と元の
-        実験だけで読む)
+        登録の保存場所 (省くと推論パッケージの場所と元の実験だけで読む)
 
     Returns
     ----------
@@ -430,8 +420,7 @@ def with_split_state(
     Returns
     ----------
     meta: dict[str, Any]
-        split_state を足した中身. 既に持つ結果, 分割の結果でないもの,
-        推論パッケージの登録が無い結果は元のまま
+        split_state を足した中身. 当たらない結果は元のまま
     """
     split = meta.get("split")
     if store is None or not isinstance(split, dict) or "split_state" in meta:
@@ -453,9 +442,9 @@ def with_bundle_decision(
     """
     推論パッケージの決め方を持たない結果の中身に, 決め方を足す関数
 
-    推論パッケージの決め方 (trained_decision) は, 推論したときにコピー
-    する. コピーする前に推論した結果は決め直した損得が推論パッケージの
-    決め方と違うかを, 推論パッケージを読んで見分ける. result.yaml には書き戻さない
+    推論パッケージの決め方 (trained_decision) は, 推論したときにコピーする.
+    コピーする前に推論した結果は, 推論パッケージを読んで見分ける.
+    result.yaml には書き戻さない
 
     Parameters
     ----------
@@ -464,15 +453,14 @@ def with_bundle_decision(
     store: Optional[Store]
         登録の保存場所 (bundle_decision)
     cache: Optional[dict[str, Optional[dict[str, Any]]]] = None
-        推論パッケージの識別子と場所ごとの決め方 (一覧で同じ推論パッケージ
-        を何度も読まないため)
+        推論パッケージの識別子と場所ごとの決め方 (同じ推論パッケージを何度も
+        読まないため)
 
     Returns
     ----------
     meta: dict[str, Any]
-        trained_decision を足した中身. 既に持つ結果, 意思決定の無い結果,
-        推論パッケージの決め方を読めない結果は元のまま. どんなエラーでも
-        元のままにし, エラーは警告のログに残す
+        trained_decision を足した中身. 当たらない結果は元のまま. どんな
+        エラーでも元のままにし, エラーは警告のログに残す
     """
     if isinstance(meta.get("trained_decision"), dict):
         return meta

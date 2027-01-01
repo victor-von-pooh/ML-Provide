@@ -89,14 +89,11 @@ def newest_basis(
     Returns
     ----------
     lag: Optional[int]
-        ML-Inference の newest_lag を段ごとに求め (前の段から受け取る列は
-        数えない), その最も小さい値. 次の場合は None (先の行を足さず,
-        何日までの値かも書かない): どの段も数えられない, given なしの
-        newest_lag が None の段がある (学習に使う列が分からない),
-        newest_lag が 1 以上なのに時刻の進め方が決まらない段がある
-        (時刻でずらす lag どうしで freq が違うなど)
+        ML-Inference の newest_lag を段ごとに求め, その最も小さい値. どの段も
+        数えられないか, 時刻の進め方が決まらない段があれば None (先の行を
+        足さず, 何日までの値かも書かない)
     base: Optional[ml_inference.Bundle]
-        時刻でずらす lag を持つ最初の段の推論パッケージ (無ければ None)
+        時刻でずらす lag を持つ最初の段の推論パッケージ
     """
     # 段ごとに, ユーザーのファイルから読む値のうち最も新しい値が何期前か
     # (コピーした値を読んで誤った答えを出しうる段が 1 つでもあれば足さない)
@@ -292,11 +289,9 @@ def shared_zone(columns: list[pd.Series]) -> Optional[tzinfo]:
     Returns
     ----------
     zone: Optional[tzinfo]
-        時刻帯のある日時の型の列があれば, その列の時刻帯 (夏時間のある
-        名前付きの時刻帯も, そのまま使う. 列どうしで違えば None). 無けれ
-        ば, 文字の列の時刻帯のある値が全て同じ協定世界時との差のとき,
-        その差の時刻帯. 時刻帯のある値が無いか, 差が 2 つ以上あれば None
-        (夏時間をまたぐ文字の列は差が 2 つになる)
+        時刻帯のある日時の型の列があれば, その列の時刻帯. 無ければ, 文字の列
+        の時刻帯のある値が全て同じ協定世界時との差のとき, その差の時刻帯.
+        時刻帯のある値が無いか, 差が 2 つ以上あれば None
     """
     typed: dict[str, tzinfo] = {}
     offsets = set()
@@ -377,14 +372,14 @@ def ahead_current(
     答え合わせで比べる今のやり方の値を, 決める日までに分かる値から作る
     関数
 
-    ML-Quest の学習のスクリプト (何期も先を当てる場合の今のやり方) と同じ
-    扱いにする. k 期前は答えの日の k 期前で, それが決める日より後なら
-    決める日の値. 平均は決める日の時点の値. 列は答えの日の行の値
+    ML-Quest の学習のスクリプトと同じ扱いにする. k 期前は答えの日の k 期前で,
+    それが決める日より後なら決める日の値. 平均は決める日の時点の値. 列は
+    答えの日の行の値
 
     Parameters
     ----------
     frame: pd.DataFrame
-        予測の表 (正解の列は行の時刻の値. 実際の値に置き換える前)
+        予測の表 (実際の値に置き換える前)
     target: str
         正解の列の名前
     rule: dict[str, Any]
@@ -395,8 +390,7 @@ def ahead_current(
     Returns
     ----------
     values: Optional[pd.Series]
-        行ごとの今のやり方の値 (frame と同じ index). 今のやり方が無いか,
-        作れなければ None
+        行ごとの今のやり方の値 (frame と同じ index). 作れなければ None
     """
     current = rivals.get("current") if isinstance(rivals, dict) else None
     if not isinstance(current, dict):

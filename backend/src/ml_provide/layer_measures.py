@@ -2,11 +2,11 @@
 知りたい情報がモデルのどの層に残っているかを, 層ごとに測った結果
 
 測るのは ML-Inference の measure_layers. 1 件ごとの数を保存場所の
-layer-measurements に 1 つずつ残し, 層の比べ方は読むたびに求める. 比べ方の決まり
-が後で変わっても, 前の決まりの答えを返さないため.
+layer-measurements に 1 つずつ残し, 層の比べ方は読むたびに求める (比べ方の決まり
+が後で変わっても, 前の決まりの答えを返さないため).
 
-結果の番号は測ったモデルと測り方の中身から決める. 同じモデルを同じ評価と同じ
-データで測ると同じ番号になるので, 測り直さずに前の結果を返せる
+結果の番号は測ったモデルと測り方の中身から決めるので, 同じ条件なら測り直さずに
+前の結果を返せる
 """
 
 import hashlib
@@ -104,8 +104,7 @@ class LayerBasis:
     reading: dict[str, Any]
         評価の形に無い測り方の設定 (measure_layers の引数の名前から値)
     guessed: bool
-        まとまりの列を, 使う人が選ばずに, 学習のときの分け方か問題から決めたか. そ
-        の列が評価のデータに無ければ, まとまりを分けずに測って知らせる
+        まとまりの列を, 使う人が選ばずに学習のときの分け方か問題から決めたか
     """
     model: dict[str, Any]
     subject: dict[str, Any]
@@ -450,21 +449,16 @@ def layers_view(record: dict[str, Any]) -> dict[str, Any]:
         - metric: 主な項目の name, better, form
         - layers: 計算の順の, 層ごとの name, title (画面での呼び方), node,
           layer, width, metrics (ml_quest.measured の metrics) と, 差
-          (layer_gap の値) の 3 つ. from_best (一番良い層との差. 一番良い層
-          では None), from_untrained (重みが乱数のモデルの同じ層との差. 測ら
-          なければ None), from_blind (中身を見ない答えとの差)
+          (layer_gap の値) の from_best (一番良い層との差), from_untrained
+          (重みが乱数のモデルの同じ層との差), from_blind (中身を見ない答えと
+          の差)
         - untrained: 重みが乱数のモデルの, 層ごとの name, title, metrics
-          (測らなければ None)
         - blind: 中身を見ない答えの metrics
-        - commit: 公開のモデルの, 読んだ重みの配布元での変更の番号 (分からなけれ
-          ば None)
-        - data_kind: 測ったデータの種類 (audio, image, text. 推論パッケージの測
-          定と, 分からなければ None)
-        - rate: 公開の音声のモデルが受け取る, 1 秒あたりの点の数 (音声でなければ
-          None)
-        - best: 一番良い層の name (決められなければ None)
-        - even: 一番良い層のほかに, 差があると言い切れない層の name の並び (値
-          を求められなかった層は入れない)
+        - commit: 公開のモデルの, 読んだ重みの配布元での変更の番号
+        - data_kind: 測ったデータの種類 (audio, image, text)
+        - rate: 公開の音声のモデルが受け取る, 1 秒あたりの点の数
+        - best: 一番良い層の name
+        - even: 一番良い層のほかに, 差があると言い切れない層の name の並び
         - notes: 知らせる文
     """
     result = record["result"]

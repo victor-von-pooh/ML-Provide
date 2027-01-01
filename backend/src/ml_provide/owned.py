@@ -73,19 +73,15 @@ class Plan:
     kept: list[dict[str, Any]]
         ほかの問題でも使っているので残す推論パッケージ
     unlink: list[str]
-        残す推論パッケージのうち, この問題とのつなぎを外す物の id
+        残す推論パッケージのうち, つなぎを外す物の id
     results: list[Path]
         消す推論の結果のディレクトリ
     kept_results: int
         残す推論の結果の数
-    policies: list[dict[str, Any]]
-        登録を外す方策パッケージ
-    kept_policies: int
-        残す方策パッケージの数
-    policy_results: list[Path]
-        消す方策の結果のディレクトリ
-    kept_policy_results: int
-        残す方策の結果の数
+    policies, kept_policies: list[dict[str, Any]], int
+        登録を外す方策パッケージと, 残す数
+    policy_results, kept_policy_results: list[Path], int
+        消す方策の結果のディレクトリと, 残す数
     """
     stored: list[dict[str, Any]] = field(default_factory=list)
     registered: list[dict[str, Any]] = field(default_factory=list)
@@ -215,11 +211,10 @@ def make_plan(request: Request, body: OwnedRequest) -> Plan:
     """
     問題につながる物を集め, 消す物と残す物に分ける関数 (何も変えない)
 
-    推論パッケージはこの問題につないだ物と, 出どころがこの問題の学習の
-    プロジェクトの出力先の下にある物. ほかの問題 (つないだ問題, 出どころの
-    プロジェクトを記録した問題, 段をつないだ結果に使った問題) でも使っている
-    推論パッケージは残す. 推論の結果は推論パッケージに従い, 段をつないだ
-    結果は記録した問題で決める. 方策パッケージは出どころだけで決める
+    推論パッケージはこの問題につないだ物と, 出どころがこの問題の出力先の下に
+    ある物. ほかの問題でも使っている物は残す. 推論の結果は推論パッケージに
+    従い, 段をつないだ結果は記録した問題で決める. 方策パッケージは出どころ
+    だけで決める
 
     Parameters
     ----------

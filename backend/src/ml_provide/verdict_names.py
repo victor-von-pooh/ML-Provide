@@ -32,11 +32,9 @@ REASON_HEADINGS = {
     "unknown": "なぜ判定できないか",
 }
 
-# 判定のキー (要約の verdict. reliable, unreliable, unknown) で引く前の形の
-# 表. ML-Studio のスマホ用の API の v1 の名前の表 (verdicts, verdict_heads,
-# reason_headings) が, キーと意味を変えずに返し続けるために残す (v1 の中で
-# キーの意味を変えないため). unknown は黄と灰のどちらも指すので, 前の語の
-# まま. 画面とスマホの新しいアプリは上の level で引く表を使う
+# 判定のキー (要約の verdict. reliable, unreliable, unknown) で引く前の形の表.
+# ML-Studio のスマホ用の API の v1 が, キーと意味を変えずに返し続けるために残す.
+# 画面とスマホの新しいアプリは上の level で引く表を使う
 VERDICT_KEY_HEADS = {
     "reliable": "当てになる",
     "unreliable": "当てにならない",

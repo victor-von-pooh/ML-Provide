@@ -390,9 +390,8 @@ def describe(path: str) -> tuple[dict[str, Any], bool]:
     ----------
     description: dict[str, Any]
         ML-Inference の describe_bundle に, 画面で読み方を決められるか
-        (readable) を足したもの (学習済みの重みの警告は, モデルを手放した
-        後もキャッシュしたものを出す). クラスと陽性クラスは番号に
-        変えて学習していてもデータに書いてある値
+        (readable) を足したもの. クラスと陽性クラスは, 番号に変えて学習して
+        いてもデータに書いてある値
     loaded: bool
         組み立てたモデルを今キャッシュしているか
     """

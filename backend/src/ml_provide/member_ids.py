@@ -294,12 +294,12 @@ def compute_rows(
     ----------
     found: SourceRows
         分割の行の並びの値. ID の列が決まらない問題では, ID の代わりに
-        理由を持つ (今のやり方の値は ID が無くても求める)
+        理由を持つ
 
     Raises
     ----------
     ValueError
-        分割の行を元のデータの行に戻せない場合 (理由付き)
+        分割の行を元のデータの行に戻せない場合
     """
     try:
         options = recorded.get("options") or {}
@@ -372,10 +372,8 @@ def same_truth(
     Returns
     ----------
     same: bool
-        数なら, 差が丸めの範囲か (外れ値を丸めて学習した分割は, 学習・評価
-        でも今のやり方と比べないので False のまま). 分類なら, 値どうしが
-        1 対 1 に決まるか (元のデータの番号を言葉で答える結果があるので,
-        文字では比べない)
+        数なら, 差が丸めの範囲か. 分類なら, 値どうしが 1 対 1 に決まるか
+        (元のデータの番号を言葉で答える結果があるので, 文字では比べない)
     """
     if classes:
         pairs = set(zip(ours.map(label_text), theirs.map(label_text),
@@ -449,9 +447,8 @@ def restore_current(
     Returns
     ----------
     split: dict[str, Any]
-        rule (結果の表から今のやり方の値を読む決まり. 足せなければ
-        readable_rule) と reason (足せない理由. rivals の ABSENT_SOURCE,
-        ABSENT_CHANGED, ABSENT_MISSING, ABSENT_TRUTH のどれか)
+        rule (結果の表から今のやり方の値を読む決まり) と reason (足せない
+        理由)
     """
     if rule is None:
         return {"rule": None, "reason": None}
@@ -512,8 +509,7 @@ def split_compares(
     ----------
     compares: bool
         分割を選べて, データセットが学習のときのままで, 行が FEW_ROWS 以上
-        あり, 分割の行の今のやり方の値を, 元のデータか分割に残った列から
-        作れれば True
+        あり, 今のやり方の値を作れれば True
     """
     found = find_test_split(entry)
     if rule is None or found["split"] is None or (

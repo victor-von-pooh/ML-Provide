@@ -775,8 +775,8 @@ def makes_bundles(
     """
     問題から書き出した学習のコードが, 推論パッケージを作るかを返す関数
 
-    式で組み立てた課題では, 前に書き出した学習のコードのまま学習し直しても, 推論
-    パッケージはできない. 書き出し直すか, 学習するかを見分ける
+    式で組み立てた課題では, 前に書き出した学習のコードのまま学習し直しても推論
+    パッケージはできないため. 書き出し直すか, 学習するかを見分ける
 
     Parameters
     ----------
@@ -790,8 +790,7 @@ def makes_bundles(
     Returns
     ----------
     makes: bool
-        この問題に要る推論パッケージを作る関数を, 全て呼んでいれば True (書き出し
-        ていないか, コードを読めなければ False)
+        この問題に要る推論パッケージを作る関数を, 全て呼んでいれば True
     """
     writes = writes_texts(problem)
     calls = [WRITER_CALL] if writes else []
@@ -825,13 +824,11 @@ def list_answers(request: Request, problem: str) -> dict[str, Any]:
     Returns
     ----------
     answers: dict[str, Any]
-        solved (求めた値そのものが答えの問題か) と bundled (推論パッケージを使う
-        問題か) と uses (式で組み立てる問題に, 学習の後に使う値を書いたか. 他の
-        問題は None) と writes (学習した言語モデルに, 新しい文の続きを書かせる問
-        題か) と makes (その問題の学習のコードが推論パッケージを作るか) と runs
-        (新しい順. experiment, modified, finished, changed, variant, unusable,
-        tables. 表の行は先頭の PREVIEW_ROWS 行. 段に分けた問題と読めない問題は
-        空)
+        solved (求めた値そのものが答えの問題か), bundled (推論パッケージを使う
+        問題か), uses (学習の後に使う値を書いたか), writes (新しい文の続きを
+        書かせる問題か), makes (学習のコードが推論パッケージを作るか), runs
+        (新しい順の experiment, modified, finished, changed, variant,
+        unusable, tables)
     """
     problems_dir = request.app.state.problems_dir
     single = single_problem(problems_dir, problem)

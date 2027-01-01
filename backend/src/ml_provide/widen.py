@@ -82,14 +82,14 @@ def widen_evaluation(
     result: dict[str, Any]
         ml_inference.widen_evaluation の値. evaluation と rest (path, rows,
         options), 元の評価の行の数 total, 外した行の理由ごとの数 left_out,
-        足した列の名前 columns, 入れられない理由の reason. 入れられないのは
-        普通に起きるので, エラーにはしない
+        足した列の名前 columns, 入れられない理由の reason (入れられないのは
+        普通に起きるので, エラーにはしない)
 
     Raises
     ----------
     HTTPException
-        推論パッケージが無い場合は 404. データが無いか読めない場合, 書き出せ
-        ない場合, 途中で推論パッケージかデータが変わった場合は 400
+        推論パッケージが無い場合は 404. データか書き出す場所が使えない場合と,
+        途中で中身が変わった場合は 400
     """
     entries = [find_bundle(request, found) for found in (
         bundle_id, body.learned_bundle

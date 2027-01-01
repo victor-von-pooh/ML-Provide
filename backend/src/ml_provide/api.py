@@ -683,13 +683,9 @@ def get_names() -> dict[str, dict[str, Any]]:
     """
     画面に出す名前の表を返す関数
 
-    名前は値を決めているライブラリが持つ (タスク, 指標, 役割, 学習の評価の
-    判定, 意思決定の欄と型, 効果の見積もりと群の安定性の設定, 学習の評価の名前と
-    列の名前は ML-Quest, データの種類, 項目の種類, 正解の出どころ, 安全上の
-    制約の結果, 読み込みの設定, 前処理の引数は ML-EDA, 推論
-    パッケージの出力の形と分割と種類, 異常の度合いの決め方, 方策の外れたときの
-    動き, 群の割り当ての表は ML-Inference, この結果の判定はこのアプリの
-    verdict_names). 画面は名前の表を持たず, ここから読む
+    名前は値を決めているライブラリ (ML-Quest, ML-EDA, ML-Inference) が持ち,
+    この結果の判定だけはこのアプリの verdict_names が持つ. 画面は名前の表を
+    持たず, ここから読む
 
     Parameters
     ----------
@@ -698,27 +694,20 @@ def get_names() -> dict[str, dict[str, Any]]:
     Returns
     ----------
     names: dict[str, dict[str, Any]]
-        tasks (タスク), metrics (指標), kinds (データの種類), entries (項目の
-        種類), roles (役割), forms (出力の形), origins (正解の出どころ),
-        guards (安全上の制約の結果), splits (分割), bundle_kinds (推論
-        パッケージの種類のうち, データの種類にもタスクにも無いもの), scores
-        (異常の度合いの決め方), verdicts (この結果の判定のラベル),
-        verdict_heads (理由の文の頭の判定の言葉), reason_headings (理由の
-        箇条書きの見出し. この 3 つのキーは判定の色 level), level_badges (学習の評価の判定のバッジ),
-        decision_fields (意思決定の欄), decision_options (意思決定の欄の
-        選んで書く値), decision_types (意思決定の型), learners (効果の
-        決め方), outcomes (効果の見積もりの結果の種類), effect_units (効果の単位), stabilities (群の安定性の
-        数え方), fallbacks (方策の外れたときの動き), cluster_columns (群の
-        割り当ての表の列), cluster_statuses (群の割り当ての表の状態),
-        evaluation_titles (学習の評価の種類), options (読み込みの設定),
-        params (前処理の引数) ごとの,
-        キーから名前への辞書. metric_better (指標の向き) は, 指標から
-        higher か lower への辞書. metric_notes (指標の意味の文) は, 指標
-        から意味の文への辞書. decision_type_fields (意思決定の型ごとに名前の
-        変わる欄), evaluation_columns (学習の評価の種類ごとの列),
-        column_prefixes (名前がデータで決まる列の, 名前の始まり) だけは,
-        型か種類から, 欄か列と名前の辞書への辞書. column_prefixes の名前の
-        {name} には, 始まりの後ろの名前を入れる
+        次のキーから, キーと名前の辞書への辞書
+
+        - tasks, metrics, kinds, entries, roles, forms, origins, guards,
+          splits, bundle_kinds, scores: タスクとデータと推論パッケージの種類
+        - verdicts, verdict_heads, reason_headings, level_badges: 判定と
+          理由の文の言葉
+        - decision_fields, decision_options, decision_types: 意思決定の欄
+        - learners, outcomes, effect_units, stabilities, fallbacks,
+          cluster_columns, cluster_statuses: 効果の見積もりと群
+        - evaluation_titles, options, params: 学習の評価と読み込みの設定
+
+        metric_better は指標から higher か lower へ, metric_notes は指標から
+        意味の文への辞書. decision_type_fields, evaluation_columns,
+        column_prefixes だけは, 型か種類から, 欄か列と名前の辞書への辞書
     """
     names = {
         "tasks": dict(ml_quest.TASK_NAMES),
@@ -996,8 +985,7 @@ def problem_extra(
     Returns
     ----------
     linked: tuple[dict[str, str], Optional[str]]
-        登録に足す項目 (つなげなければ空) と, つなげなかった理由
-        (つないだか, 識別子が無ければ None). 登録と同じ書き込みでつなぐ
+        登録に足す項目と, つなげなかった理由. 登録と同じ書き込みでつなぐ
         ので, つなぎに失敗しても登録は残る
     """
     # problems はこの api を読むので, 関数の中で読む
@@ -1102,10 +1090,9 @@ def create_bundle(request: Request, body: BundleCreate) -> dict[str, Any]:
     HTTPException
         推論パッケージを作れない場合は 400 (理由付き)
     """
-    # 見本を推論できることまで ML-Inference が確かめる
-    # (データセットを省くと雑音だけの推論パッケージ. 要る欄は ML-Inference が確かめる)
-    # 雑音だけの推論パッケージは作るときの確認で 2 件を作るので, 推論と同じ上限を
-    # 先に当てる (データセットのある推論パッケージの確認の件数は ML-Inference 次第)
+    # 見本を推論できることまで ML-Inference が確かめる (データセットを省くと
+    # 雑音だけの推論パッケージ). 雑音だけの推論パッケージは作るときの確認で
+    # 2 件を作るので, 推論と同じ上限を先に当てる
     dataset = (body.dataset or "").strip()
     shape = (body.output_options or {}).get("shape")
     if not dataset and isinstance(shape, list) and shape and all(
@@ -1155,10 +1142,8 @@ def create_bundle(request: Request, body: BundleCreate) -> dict[str, Any]:
         if not dataset and shaped:
             exception.detail = f"{exception.detail} ({NOISE_SHAPE_HINT})"
         raise exception from error
-    # 重みの出どころ (学習の実験) を残す (ML-Studio で選んだ問題の一覧の絞りで,
-    # その問題の実験から作った推論パッケージを出どころで合わせるため)
-    # ML-Studio で選んだ問題のつなぎは登録と同じ書き込みで足す (つなぎに
-    # 失敗しても登録は残り, 理由を返す)
+    # 重みの出どころ (学習の実験) を残す (問題の一覧の絞りで合わせるため).
+    # 問題のつなぎは登録と同じ書き込みで足す (失敗しても登録は残り, 理由を返す)
     made = {"made_from": str(Path(body.weights).expanduser().resolve())}
     extra, note = problem_extra(
         request, {"path": str(place.resolve()), **made}, body.problem
@@ -1596,8 +1581,7 @@ def rank_request(
     Raises
     ----------
     HTTPException
-        ランキングの推論パッケージでないのにランキングの欄を渡した場合, ユーザーが無い場合,
-        件数が範囲の外の場合, 表が多すぎる場合は 400
+        ランキングの欄, ユーザー, 件数, 表のどれかが使えない場合は 400
     """
     # ランキングの欄はランキングの推論パッケージだけ (他のパッケージの入力と混ぜない)
     given = (body.users is not None
@@ -2240,9 +2224,8 @@ def input_columns_of(
     Returns
     ----------
     columns: list[str]
-        入力の列 (予測の表の列の順). 「(入力)」付きの列と, 学習に使う列,
-        学習のデータの元の列, 推論に使わなかった列, ID の列のうち,
-        アプリが同じ名前の列を足していないもの
+        入力の列 (予測の表の列の順). 学習に使う列, 元の列, 推論に使わな
+        かった列, ID の列のうち, アプリが同じ名前の列を足していないもの
     """
     names = [str(name) for name in frame.columns]
     known: set[str] = set()
@@ -2299,26 +2282,26 @@ def save_result(
     described: Optional[str]
         入力の文 (None なら ML-Inference の文のまま)
     source: Any
-        推論した入力 (ファイルの場所なら source_path に残す)
+        推論した入力
     forecast: bool
         何期も先まで予測したか
     options: Optional[dict[str, Any]]
         読み込みの設定
     ranked: dict[str, Any]
-        ランキングの要求 (他の推論パッケージは空)
+        ランキングの要求
     ranking: Optional[dict[str, Any]]
-        ランキングの数え方 (他の推論パッケージは None)
+        ランキングの数え方
     ids: Any
-        元のデータセットの分割で戻した ID の列 (他は None)
+        元のデータセットの分割で戻した ID の列
     warned: list[Any]
         学習済みの重みの警告
     extra: Optional[dict[str, Any]] = None
         結果に足して残す値 (段をつないだ結果の chain など)
     unread: Optional[Unread] = None
-        正解の列を予測と比べられない理由 (class_words.answered の値)
+        正解の列を予測と比べられない理由 (class_words.answered)
     split: Optional[dict[str, Any]] = None
-        テスト用の分割の結果の, 今のやり方の値を読む決まりと, データセットが
-        学習のときのままか (split_columns)
+        分割の結果の読み方と, データセットが学習のときのままか
+        (split_columns)
     how: Optional[dict[str, Any]] = None
         言語モデルの動かし方 (written_meta の how)
     finish: Optional[Callable[[Path], None]] = None
@@ -2485,13 +2468,8 @@ def save_result(
     if isinstance(result.get("bundle"), dict) and target != "None":
         result["bundle"] = {**result["bundle"], "target": target}
     meta = {k: v for k, v in result.items() if k != "frame"}
-    # (表の出力, 並べる, 群分け, 異常の度合い, 効果, 値段, 需要, 時間の区間,
-    # 音声, 数値の配列の結果は infer の結論のまま. 表の出力の件数は数え直しても同じ件数.
-    # ランキングのユーザーごとの数え方, 群分けの群の要約と群の安定性, 異常の
-    # 度合いと効果の分布と上位の行, 値段の弾力性と実験の評価, 需要の分位点の
-    # 要約と実験の評価, 区間の数とクラスごとの秒の合計, 出力の音声の秒の
-    # 合計, 数値の配列の値の範囲は件数だけの結論に無い中身. 時間の区間の表は 1 行が 1 つの区間
-    # なので, 件数だけの結論で数え直すと区間の行を件と数えてしまう)
+    # (列の出力でない結果は infer の結論のまま. 件数だけの結論で数え直すと,
+    # 種類ごとの中身が落ち, 時間の区間では区間の行を件と数えてしまうため)
     # (出し直しは書いた result.yaml を読んで渡す. 予測の表を読む列の型
     # column_types は write_result が書くときに決めるため)
     # (書いている間は, 判定のコピーの書き直しから外す)
@@ -2865,9 +2843,8 @@ def demand_meta(
     ----------
     demand: Optional[dict[str, Any]]
         horizon (先の期間の日数), levels (学んだ水準), quantiles (水準ごと
-        の予測した行の分位点の平均. 予測した行が無ければ None), low と
-        high (幅を数える水準), width (幅の counted, mean, min, p10, p50,
-        p90, max. 予測した行が無ければ None). 需要の推論パッケージでなければ None
+        の分位点の平均), low と high (幅を数える水準), width (幅の counted,
+        mean, min, p10, p50, p90, max). 需要の推論パッケージでなければ None
     """
     # 分位点の要約 (ML-Inference の結論は 0.5 の点の平均と和だけなので,
     # 予測の表の q:<水準> の列から数える)
@@ -2963,11 +2940,10 @@ def grouping_meta(
     Returns
     ----------
     grouping: Optional[dict[str, Any]]
-        k, columns (群を作る列), learned (学習のときの群の要約の行. 最後は
-        全体), texts (値が全て文字の元の列. 読み直すときに文字で読む) と,
-        群の中心から遠い行の上限を持つ推論パッケージ (バージョン 16 と 17) は far (上限の
-        コピー), 学習済みの埋め込みの群分けの推論パッケージ (バージョン 10 と 17) は photos
-        (写真の縮小画像を読める目印. true). 群分けの推論パッケージでなければ None
+        k, columns (群を作る列), learned (学習のときの群の要約の行),
+        texts (値が全て文字の元の列), far (群の中心から遠い行の上限),
+        photos (写真の縮小画像を読める目印). 群分けの推論パッケージで
+        なければ None
     """
     # 推論パッケージを消した後も学習のときの群の大きさと比べるためのコピー
     if not bundle.from_group:
@@ -3318,9 +3294,8 @@ def current_chain_verdict(
     """
     段をつないだ結果の結論の判定を, 今の決め方で決めてコピーの形で返す関数
 
-    元の実験は結果の画面と同じく登録 (copied_from, made_from) からも
-    たどる (学習の結果から作った推論パッケージなどで, 画面と食い違わない
-    ため)
+    元の実験は登録 (copied_from, made_from) からもたどる (結果の画面と
+    食い違わないため)
 
     Parameters
     ----------
@@ -3330,11 +3305,9 @@ def current_chain_verdict(
         登録の保存場所 (省くと, 推論したときの推論パッケージの場所だけで
         たどる)
     origins: Optional[dict[str, tuple[dict[str, Any], Optional[str]]]] = None
-        実験の場所ごとの判定と識別子 (result_origin. 一覧で同じ実験を何度も
-        読まないため)
+        実験の場所ごとの判定と識別子 (result_origin. 読み直しを減らすため)
     decisions: Optional[dict[str, Optional[dict[str, Any]]]] = None
-        推論パッケージごとの決め方 (with_bundle_decision. 一覧で同じ推論
-        パッケージを何度も読まないため)
+        推論パッケージごとの決め方 (with_bundle_decision)
 
     Returns
     ----------
@@ -3362,9 +3335,9 @@ def with_chain_verdict(
     """
     段をつないだ結果の中身に, 結論の判定のコピー (chain_verdict) を入れる関数
 
-    結果を書き換える場面で使うので, 判定が前と同じでも確かめた時刻
-    (written_at) を新しくする. 時刻は判定を決め始める前の時刻 (決める間に
-    元の実験の評価が書き換わっても, 新しい評価で確かめたことにしないため)
+    判定が前と同じでも, 確かめた時刻 (written_at) を新しくする. 時刻は
+    決め始める前のもの (決める間に評価が書き換わっても, 新しい評価で
+    確かめたことにしないため)
 
     Parameters
     ----------
@@ -3473,10 +3446,8 @@ def writing(place: Path) -> Iterator[Path]:
     """
     新しい結果を一覧に出ない場所に書かせ, 書き終えたら一覧に出す関数
 
-    書いている間に一覧を開いた人に, 中身の足りない結果を見せないため. 途中で
-    失敗すれば, 書いた分を消す. 書いている間は, 結果を書いている印
-    (WRITING) を付ける. 印を付けるときは結果の書き換えの鍵を取るので, 書き直
-    しの途中なら終わるまで待つ
+    中身の足りない結果を一覧に見せないため. 途中で失敗すれば書いた分を消す.
+    書いている間は印 (WRITING) を付け, そのとき書き換えの鍵を取る
 
     Parameters
     ----------
@@ -3509,11 +3480,10 @@ def keep_chain_verdict(
     """
     段をつないだ結果のコピーが古ければ, chain_verdict だけを書き直す関数
 
-    古いのは今の判定と違うときと, 判定が同じでも元の実験の評価のファイル
-    が書いた時刻より新しいとき (stale_copy). 判定はまず鍵の外で決め (画面
-    を待たせないため), 古いときだけ鍵の中で result.yaml を読み直して書く.
-    推論が書いている途中の結果は飛ばす. 元の実験の判定は決め始めた後に
-    毎回読む (前に読んだ判定を使うと, 確かめた時刻より古い評価になるため)
+    古いのは, 今の判定と違うときと, 元の実験の評価が書いた時刻より新しい
+    とき (stale_copy). 判定はまず鍵の外で決め (画面を待たせないため), 古い
+    ときだけ鍵の中で書き直す. 元の実験の判定は決め始めた後に毎回読む
+    (確かめた時刻より古い評価にしないため)
 
     Parameters
     ----------
@@ -3732,9 +3702,8 @@ def refused_result(
     """
     保存した結果を数え直す前に, 予測と正解の列が同じ書き方かを確かめる関数
 
-    クラスの番号で保存した結果に元の値の列があると, 1 件も合わない. 元の値に
-    戻せない量の予測も, 元の値の列とは単位が違う. 数え直しても同じ誤りになる
-    ので, 比べない結果にする
+    予測と正解の書き方が違うと, 数え直しても同じ誤りになるので, 比べない
+    結果にする
 
     Parameters
     ----------
@@ -4099,12 +4068,8 @@ def read_frame(place: Path, meta: dict[str, Any]) -> pd.DataFrame:
         予測と判断の表 (状態, 理由と判断の空は空の文字. 文の出力の予測
         した行の空の文と番号も空の文字)
     """
-    # column_types より強く当てる型. 画面の都合: 状態, 理由, 判断は文字
-    # (空を空の文字で出すため), 表の出力の種類の列は文字 (欠けた行の有無に
-    # 依らず種類の値を文字で出すため), 群分けの文字の元の列は文字 (推論した
-    # ときの値のまま出すため). 引く都合: ランキングのユーザーと品物は文字 (番号の
-    # 表と同じく文字にして引くため). 結論の都合: 分類の予測は文字 (数字の
-    # クラスも, 決め方のクラスの名前と合わせるため. 文の出力は下)
+    # column_types より強く当てる型. 画面に出す値と, 表から引く値と, 結論の
+    # クラスの名前をそろえるために文字にする
     text = meta.get("output_form") == "text"
     override: dict[str, str] = {
         "status": "text", "reason": "text", "decision": "text"
@@ -4237,15 +4202,16 @@ def result_view(
     Returns
     ----------
     view: dict[str, Any]
-        id, 推論パッケージ, 入力, 時刻, タスク, クラス, 決め方, まとめ, 文, 列,
-        学習に使った件で正解と比べなかった行の数 (learned_rows),
-        点群の 1 点ずつの値の結果なら 1 点の値の形 (point_shape. 他は None),
-        意思決定の無い結果のつないだ問題のガードレール指標
-        (problem_guard), つないだ問題の言葉 (problem_terms. action, unit,
-        verb, negative), つないだ問題の名前 (problem_info. id, name, pain),
-        元の実験の判定 (experiment_verdict) と, それにそろえた要約 (brief),
-        元の実験を作ったジョブの識別子 (job), 推論に使わなかった列を学習の
-        データの列と照らし合わせたか (unused_checked)
+        id, 推論パッケージ, 入力, 時刻, タスク, クラス, 決め方, まとめ, 文,
+        列と, 次の値
+
+        - learned_rows: 学習に使った件で正解と比べなかった行の数
+        - point_shape: 点群の 1 点ずつの値の結果の, 1 点の値の形
+        - problem_guard, problem_terms, problem_info: つないだ問題の
+          ガードレール指標, 言葉, 名前
+        - experiment_verdict, brief: 元の実験の判定と, それにそろえた要約
+        - job: 元の実験を作ったジョブの識別子
+        - unused_checked: 推論に使わなかった列を照らし合わせたか
     """
     # 表の列は先頭の行だけ読んで決める (`latest` はこのモジュールを読み
     # 込むので, 循環を避けるために関数の中で読み込む)
@@ -4490,15 +4456,13 @@ def list_results(
     Returns
     ----------
     results: list[dict[str, Any]]
-        結果のまとめ (表の列を除く. brief は結果の画面の頭の 3 行の要約,
-        decision_counts は意思決定の後の答えの数 (rows と acting. 意思決定
-        が無ければ None. 結論の良し悪しは brief の verdict),
-        experiment_verdict は推論パッケージの元の実験の判定. job は元の実験を作った
-        ジョブの識別子. chain は段をつないだ結果の記録で, 他の結果は None.
-        kind は推論パッケージの種類 (GET /bundles の description.kind.
-        推論パッケージを消したか読めなければ None). `part` は推論パッケージ
-        を作った段の名前. `problem` を渡さないときと, 段をつないだ結果の
-        ときは None)
+        結果のまとめ (表の列を除く)
+
+        - brief: 結果の画面の頭の 3 行の要約
+        - decision_counts: 意思決定の後の答えの数 (rows と acting)
+        - experiment_verdict, job: 元の実験の判定と, 作ったジョブの識別子
+        - chain: 段をつないだ結果の記録
+        - kind, part: 推論パッケージの種類と, 作った段の名前
 
     Raises
     ----------
@@ -4812,10 +4776,9 @@ def comparison(metas: list[dict[str, Any]]) -> dict[str, Any]:
     if mixed_words(metas):
         reasons.append(MIXED_WORDS)
     if grouping:
-        # 群の情報 (grouping) を残す前の結果は, 群の数, 群を作る列,
-        # 学習のときの群の要約を持たないので比べない. 群の番号の意味は
-        # 推論パッケージごとに違うので, 同じ入力でも違うパッケージは比べない (同じ場所に
-        # 登録し直した推論パッケージは残した群で見分ける)
+        # 群の情報 (grouping) を残す前の結果は中身が足りないので比べない. 群の
+        # 番号の意味は推論パッケージごとに違うので, 同じ入力でも違うパッケージ
+        # は比べない
         if not all(has_grouping(m) for m in metas):
             reasons.append(
                 "グループの情報が無い古いグループ分けの結果は比べられません "
@@ -5226,18 +5189,16 @@ def get_rows(
     decision: Optional[str] = None
         判断で絞る
     group: Optional[int] = Query(None, ge=0)
-        群の番号で絞る (群分けの結果だけ)
+        群の番号で絞る
     far: Optional[bool] = None
-        群の中心から遠い行 (True) か遠くない行 (False) に絞る (群の中心
-        から遠い行の上限を持つ群分けの結果だけ)
+        群の中心から遠い行 (True) か遠くない行 (False) に絞る
     row: Optional[int] = Query(None, ge=0)
         行の位置 (index) で 1 行だけに絞る
     action: Optional[bool] = None
-        結論が行動すると決めた行 (True) か, 決めて行動しない行 (False) に
-        絞る (意思決定のある結果だけ)
+        結論が行動すると決めた行 (True) か, 行動しない行 (False) に絞る
     sort: Optional[str] = None
-        並べ替える列の名前. 渡さないときは, action を渡したら結論の判断に
-        使った値の列 (score_column), action を渡さなければ行の位置の順
+        並べ替える列の名前 (省略は, action を渡せば score_column, 渡さ
+        なければ行の位置の順)
     descending: bool = True
         大きい順に並べるか (欠けた値は最後)
     steps: bool = False
@@ -5247,18 +5208,14 @@ def get_rows(
     ----------
     rows: dict[str, Any]
         total (絞った後の行の数), offset, columns, rows (行の位置 index
-        付き), sort (並べ替えた列. 行の位置の順なら None), descending
-        (大きい順か. 行の位置の順なら None), title_column (行の題に使う列.
-        無ければ None), titles (rows と同じ順の題), talks (rows と同じ順の,
-        言語モデルに渡した会話. given_talks)
+        付き), sort, descending, title_column (行の題に使う列), titles
+        (rows と同じ順の題), talks (言語モデルに渡した会話. given_talks)
 
     Raises
     ----------
     HTTPException
-        群分けでない結果に群の番号を渡した場合, 遠い行の上限を持たない
-        結果に遠さを渡した場合, 意思決定の無い結果に行動を渡した場合, 表に
-        無い列か並べられない列で並べ替える場合と, 何歩分かの操作の配列を読
-        めない場合は 400
+        絞り込みと並べ替えを結果に使えない場合と, 何歩分かの操作の配列を
+        読めない場合は 400
     """
     # 絞ってから切り出す
     # 行の位置の列 (同じ名前の元の列は名前を変えて残す)
@@ -5599,8 +5556,8 @@ def get_result_arrays(
     Raises
     ----------
     HTTPException
-        数値の配列か音声の結果でない場合, 行が無い場合, 推論しなかった行の場合
-        は 404. チャンネルか切り口が配列に合わない場合は 400
+        結果の種類か行が合わない場合は 404. チャンネルか切り口が配列に
+        合わない場合は 400
     """
     place, meta = find_result_meta(request, result_id)
     if meta.get("output_form") not in ("array", "audio"):
@@ -5651,7 +5608,7 @@ def get_result_points(
     row: int = FastPath(ge=0)
         行の位置
     part: Optional[int] = Query(None, ge=0)
-        1 点の値が 2 つ以上のときに, 色分けに使う値の番号 (省略は二乗の和の平方根)
+        色分けに使う値の番号 (省略は二乗の和の平方根)
     side: Literal["prediction", "target", "diff"] = "prediction"
         色にするもの (求めた値, 正解, 求めた値と正解の差)
 
@@ -5663,8 +5620,8 @@ def get_result_points(
     Raises
     ----------
     HTTPException
-        点ごとの値の結果でない場合, 行が無い場合, 推論しなかった行の場合は 404. 値の
-        番号が範囲の外の場合と, 正解の無い結果で正解か差を選んだ場合は 400
+        結果の種類か行が合わない場合は 404. 値の番号が範囲の外の場合と,
+        正解の無い結果で正解か差を選んだ場合は 400
     """
     place, meta = find_result_meta(request, result_id)
     if meta.get("point_shape") is None:
@@ -5755,9 +5712,9 @@ def get_run_file(
     channel: Optional[int] = Query(None, ge=0)
 ) -> FileResponse:
     """
-    時刻ごとに分けた配列の結果の, 1 回の計算の予測を, 渡したファイルと同じ,
-    時刻を先頭の軸に並べた 1 つの .npy で返す関数. 区間に分けた録音の結果では, 録音
-    と同じ長さの 1 つの .wav で返す
+    時刻ごとに分けた配列の結果の 1 回の計算の予測を, 時刻を先頭の軸に並べた
+    1 つの .npy で返す関数. 区間に分けた録音の結果では, 録音と同じ長さの
+    1 つの .wav で返す
 
     Parameters
     ----------
@@ -5773,14 +5730,14 @@ def get_run_file(
     Returns
     ----------
     response: FileResponse
-        .npy のファイル (推論できなかった時刻の値は NaN) か, .wav のファイル (推
-        論できなかった区間は無音)
+        .npy のファイル (推論できなかった時刻の値は NaN) か, .wav の
+        ファイル (推論できなかった区間は無音)
 
     Raises
     ----------
     HTTPException
-        計算か録音が無い場合は 404. 予測のファイルを読めない場合と, 推論できた時刻
-        か区間が無い場合は 400 (理由の文)
+        計算か録音が無い場合は 404. 予測のファイルを読めない場合と, 推論
+        できた時刻か区間が無い場合は 400
     """
     place, meta = find_result_meta(request, result_id)
     if (meta.get("artifacts") or {}).get("format") == "wav":
@@ -6384,11 +6341,9 @@ def trial_response(
     ----------
     view: dict[str, Any]
         decision (意思決定の結果), threshold (行動するかを決める境目.
-        ML-Quest の decision_threshold. 決まらなければ None), latest (結論の
-        型が latest なら, 試した決め方での最新の行の答え. 他は None),
-        ahead_tally (試した前提の行動で数え直した答え合わせ. できなければ
-        None), actions (試した前提の行動を正解の列と比べた数. 数えられ
-        なければ None)
+        ML-Quest の decision_threshold), latest (試した決め方での最新の行の
+        答え), ahead_tally (前提の行動で数え直した答え合わせ), actions
+        (前提の行動を正解の列と比べた数)
 
     Raises
     ----------
@@ -6558,9 +6513,8 @@ def remeasure_result(
     result_id: str
         結果の id
     body: RemeasureRequest
-        write (推論パッケージに反映するか), horizon (何期も先の予測誤差も測る期の
-        数), time (予測を始める時刻の列), groups (予測誤差を種類ごとに
-        分けて測る列. 回帰と予測の推論パッケージだけ)
+        write (推論パッケージに反映するか), horizon (何期も先まで測る期の
+        数), time (予測を始める時刻の列), groups (種類ごとに分けて測る列)
 
     Returns
     ----------
@@ -6570,8 +6524,8 @@ def remeasure_result(
     Raises
     ----------
     HTTPException
-        入力のファイルが無い場合, 目的の列が無い場合, 行が少ない場合,
-        正解の列が予測と同じ書き方でない場合, 分ける列が使えない場合は 400
+        入力のファイル, 目的の列, 行の数, 正解の書き方, 分ける列の
+        どれかが使えない場合は 400
     """
     # 予測と判断の列と種類ごとの確率の列では分けない (画面と同じ決まり.
     # 入力の列ではないので, 種類にならない)

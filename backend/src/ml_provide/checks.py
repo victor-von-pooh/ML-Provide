@@ -160,8 +160,8 @@ def action_check(
     ----------
     counts: Optional[dict[str, int]]
         rows (比べた行), positives (正解が陽性の行), caught (そのうち行動
-        する行), missed (行動しない行), false_alarms (行動するが正解が陽性
-        でない行). 比べる行が無ければ None
+        する行), missed (行動しない行), false_alarms (空振り). 比べる行が
+        無ければ None
     """
     if target not in frame.columns or "action" not in frame.columns:
         return None
@@ -200,14 +200,10 @@ def current_notes(
     Returns
     ----------
     notes: dict[str, Any]
-        current_name (比べた今のやり方の名前. 比べていなければ None),
-        absent (今のやり方をデータの上の決まりで答えているのに比べていない
-        ときの, その相手の name, 理由 reason, 比べるためにすること next.
-        他は None), named (データの上の決まりで答えていない, 比べていない
-        相手の名前. 他は None),
-        question (今のやり方を書く問いの題), same_rivals (学習・評価の
-        判定と同じ相手と比べたか. 学習のときだけか, ここでだけ今のやり方と
-        比べたか, 元の実験の表が無ければ False)
+        current_name (比べた今のやり方の名前), absent (比べていない今の
+        やり方の name, 理由 reason, 比べるためにすること next), named
+        (比べていない相手の名前), question (今のやり方を書く問いの題),
+        same_rivals (学習・評価の判定と同じ相手と比べたか)
     """
     name = str(spec.get("current_name") or DEFAULT_CURRENT)
     compared = name in names
@@ -252,8 +248,7 @@ def current_row(
     ----------
     found: dict[str, Any]
         current_row (同じ行で数えたモデルの値 value, 今のやり方の値
-        current, 行の数 rows) だけを持つ辞書. 今のやり方と比べていないか,
-        今のやり方が最も手強い相手なら空
+        current, 行の数 rows) だけを持つ辞書. 当たらなければ空
     """
     name = str(spec.get("current_name") or DEFAULT_CURRENT)
     row = next((
@@ -343,17 +338,16 @@ def class_check(
     target: str
         正解の列の名前
     rivals: Any
-        比べる相手 (rivals.rival_spec の中身. 持たない結果は None)
+        比べる相手 (rivals.rival_spec の中身)
     current: Optional[pd.Series] = None
-        行ごとに今のやり方が選んだクラス (無ければ None)
+        行ごとに今のやり方が選んだクラス
 
     Returns
     ----------
     check: Optional[dict[str, Any]]
         result_check の分類の中身 (actions の無いもの). 元の実験が accuracy
-        以外の指標で比べたなら, その名前 chosen_metric も持つ. 相手を残す
-        前の結果は前の数え方 (この表で最も多い答え) で, 相手の名前を持た
-        ない. 相手が無ければ None
+        以外の指標で比べたなら, その名前 chosen_metric も持つ. 相手が
+        無ければ None
     """
     if rivals is None:
         common = truth.value_counts()
@@ -478,8 +472,7 @@ def quantity_rule(decision: Any) -> Optional[dict[str, float]]:
     ----------
     costs: Optional[dict[str, float]]
         under_cost, over_cost, stock (書かなければ 0), step (書かなければ
-        1). 量を決める型でないか, 損得, 今ある量, 刻みのどれかが数でない
-        (列の名前で書いた) か, 損が 2 つとも 0 か, 刻みが 0 以下なら None
+        1). 量を決める型でないか, 損得を数で書いていなければ None
     """
     rule = decision.get("decision") if isinstance(decision, dict) else None
     if not isinstance(rule, dict) or rule.get("type") != "quantity":
@@ -570,9 +563,8 @@ def quantity_check(
     """
     量を決める型の結果を, 置いた量の損で比べる相手と比べた確認を返す関数
 
-    相手は学習・評価の段階の損の差の表と同じ 2 つ. 常に学習用の分位点を
-    答える場合 (置いた量は今ある量と刻みにそろえる) と, 今のやり方 (値を
-    作れた行だけ. 今ある量より少なければ今ある量)
+    相手は学習・評価の段階の損の差の表と同じ 2 つで, 常に学習用の分位点を
+    答える場合と, 今のやり方
 
     Parameters
     ----------
@@ -583,17 +575,17 @@ def quantity_check(
     costs: dict[str, float]
         quantity_rule の損得
     rivals: dict[str, Any]
-        比べる相手 (rivals.rival_spec の中身. quantile を持つ)
+        比べる相手 (rivals.rival_spec の中身)
     current: Optional[pd.Series]
-        行ごとの今のやり方の値 (無ければ None)
+        行ごとの今のやり方の値
 
     Returns
     ----------
     check: Optional[dict[str, Any]]
         metric (loss), value (置いた量の損の合計), baseline (最も手強い
         相手の損の合計), baseline_name, baseline_label (None), rows,
-        loss_rows (相手ごとの損の差の表の行), rivals, rival_names. 置いた
-        量のある行が無いか, 相手が無ければ None
+        loss_rows (相手ごとの損の差の表の行), rivals, rival_names. 比べ
+        られなければ None
     """
     quantile = rivals.get("quantile")
     if "level" not in rows.columns or not isinstance(quantile, dict):
@@ -683,11 +675,9 @@ def result_check(
     Returns
     ----------
     check: Optional[dict[str, Any]]
-        counted_check の中身. 評価の表に渡した表で数え直せない相手が
-        あれば, その名前の並び uncounted も, 元の単位に戻せずに外した相手が
-        あれば, その名前の並び unrestored も持つ (比べていないことを知らせる
-        ため. 残った相手に負けたら結論を下げ, 負けていなければ学習のときの
-        判定を結論にする)
+        counted_check の中身に, 数え直せない相手の名前の並び uncounted と,
+        元の単位に戻せずに外した相手の名前の並び unrestored を足したもの
+        (比べていないことを知らせるため)
     """
     check = counted_check(
         frame, target, task, decision, rivals, current, build_current
@@ -718,44 +708,40 @@ def counted_check(
     Parameters
     ----------
     frame: pd.DataFrame
-        予測の表 (status と prediction の列と, 正解の列を持つ. decision の
-        列で保留の行は予測を使わないので数えない. learned の列で学習に
-        使った件の行も数えない)
+        予測の表 (status と prediction の列と, 正解の列を持つ. 保留の行と
+        学習に使った件の行は数えない)
     target: str
         正解の列の名前
     task: Optional[str]
         タスク
     decision: Any = None
-        結果の意思決定 (対象を選ぶか振り分ける意思決定なら, 行動の数も
-        数える)
+        結果の意思決定 (選ぶか振り分けるなら, 行動の数も数える)
     rivals: Any = None
-        比べる相手 (rivals.rival_spec の中身. 学習・評価と同じ相手).
-        rivals を持たない結果の None は, 推論した表の中の基準で数える
+        比べる相手 (rivals.rival_spec の中身). None は推論した表の中の基準で
+        数える
     current: Optional[pd.Series] = None
         行ごとの今のやり方の値 (frame と同じ index). None なら rivals の
-        決まりで frame から作る (答え合わせでは, 決める日までに分かる値で
-        作った値を渡す)
+        決まりで frame から作る
     build_current: bool = True
-        current が None のときに, rivals の決まりで frame から作るか (答え
-        合わせは実際の値に置き換えた表で作らないよう偽を渡す)
+        current が None のときに, rivals の決まりで frame から作るか
 
     Returns
     ----------
     check: Optional[dict[str, Any]]
-        metric (accuracy か mae), value, baseline (最も手強い相手の値),
-        baseline_name (その相手の名前), baseline_label (分類の相手の
-        答え. 量は None), rows (比べた行の数), 量は diff_mean と diff_sd
-        (行ごとの絶対誤差の差 (モデル − 相手) の平均と標準偏差. 相手を
-        残す前の結果は持たない), rivals (比べた相手の数),
-        rival_names (比べた相手の名前の並び), named (問題の設定で答えた
-        比べる相手の名前. 今のやり方を書いた問題では None).
-        今のやり方を選んだときの value と rows は, 今のやり方の値を
-        作れた行の値. 分類で行動を比べられれば, actions (action_check
-        の数) も持つ. 量を決める型で元の実験の損の差の表に相手があれば,
-        置いた量の損で比べた quantity_check の中身 (metric は loss) に
-        named と question を足したもの. 比べられなければ None (正解の列が無いか空, 予測
-        した行が無い, 他のタスク, 全ての行が保留か学習に使った件, 比べる
-        相手が無い)
+        次の項目. 比べられなければ None
+
+        - metric (accuracy か mae), value, rows (比べた行の数)
+        - baseline, baseline_name, baseline_label: 最も手強い相手の値, 名前,
+          分類の相手の答え
+        - diff_mean, diff_sd: 量の, 行ごとの絶対誤差の差 (モデル − 相手) の
+          平均と標準偏差
+        - rivals, rival_names, named: 比べた相手の数と名前と, 問題の設定で
+          答えた相手の名前
+        - actions: 分類で行動を比べたときの数 (action_check)
+
+        量を決める型で元の実験の損の差の表に相手があれば, 置いた量の損で
+        比べた quantity_check の中身 (metric は loss) に named と question を
+        足したもの
     """
     if task != CLASSIFICATION and task not in AMOUNTS:
         return None

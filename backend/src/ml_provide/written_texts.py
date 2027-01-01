@@ -80,26 +80,22 @@ def written_meta(
     options: Optional[dict[str, Any]]
         読み込みの設定 (text_column で文の列を選んだとき)
     how: Optional[dict[str, Any]] = None
-        言語モデルの動かし方. device (計算したデバイス), switched (CPU に切り替
-        えた理由), seconds (1 件を書くのにかかった秒), first (先頭だけを渡した件の
-        数), total (ファイルにある件の数)
+        言語モデルの動かし方 (device, switched, seconds, first, total)
 
     Returns
     ----------
     written: Optional[dict[str, Any]]
-        次のもの (文を書かない推論パッケージは None). given (渡した文の列か,
-        渡したファイルの列. 無ければ None), parts (2 つ以上の列をつないで渡した
-        ときの, つないだ順の name (学習に使った列の名前) と column (表の列). こ
-        のとき given は None. ほかは None), file (given がファイルか), truth
-        (正解の文の列. 比べなければ None), way (言語モデルの書かせ方. REPLY か
-        CONTINUE. ほかは None), limit (言語モデルに書かせる長さの上限のトークン
-        の数. ほかは None), cut (その上限で途中で切れた件の数. ほかは None),
-        device (言語モデルを計算したデバイス. ほかは None), switched (CPU に切
-        り替えた理由. 切り替えなければ None), seconds (言語モデルが 1 件を書く
-        のにかかった秒. 書いた件が無いか, ほかは None), first と total (言語モデ
-        ルにファイルの先頭だけを渡したときの, 渡した件の数と, ファイルにある件の
-        数. ほかは None), stopped (言語モデルを途中で止めたので書かなかった件の
-        数. 止めていないか, ほかは None)
+        次の項目 (文を書かない推論パッケージは None)
+
+        - given, parts, file: 渡した文の列か, つないだ列の name と column か,
+          ファイルか
+        - truth: 正解の文の列
+        - way, limit, cut: 言語モデルの書かせ方 (REPLY か CONTINUE), 長さの
+          上限のトークンの数, その上限で切れた件の数
+        - device, switched: 計算したデバイスと, CPU に切り替えた理由
+        - seconds, first, total, stopped: 1 件を書くのにかかった秒, 先頭だけ
+          を渡したときの件の数とファイルにある件の数, 途中で止めて書かな
+          かった件の数
     """
     if bundle.form != "text":
         return None

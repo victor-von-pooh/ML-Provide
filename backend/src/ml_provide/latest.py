@@ -382,11 +382,10 @@ def latest_from(
     Returns
     ----------
     latest: Optional[dict[str, Any]]
-        time (最新の時刻), answer (1 行なら答え, 最新の行が複数なら None),
-        text (結論の頭の 1 文. 句点なし), note (補足の 1 文), rows (最新の
-        行ごとの time, series, answer. MAX_LATEST 行まで), unanswered
-        (答えが出なかった行の数. 理由の箇条の頭を決める). 結論の型が latest
-        でないか, 最新の行を決められなければ None
+        time (最新の時刻), answer (1 行なら答え), text (結論の頭の 1 文. 句点
+        なし), note (補足の 1 文), rows (最新の行ごとの time, series,
+        answer), unanswered (答えが出なかった行の数). 結論の型が latest で
+        ないか, 最新の行を決められなければ None
     """
     scope = mapping(meta.get("conclusion_scope"))
     if scope.get("scope") != "latest" or frame.empty:

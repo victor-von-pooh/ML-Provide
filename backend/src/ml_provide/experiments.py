@@ -103,18 +103,15 @@ def known_projects(
     problems_dir: Path
         ML-Pathfinder の問題の設定の保存場所 (problems)
     problem_id: Optional[str] = None
-        問題の設定の識別子 (渡せば, その問題の設定だけを読む. 同じ
-        プロジェクトを記録した別の問題の設定は problem_ids と problems に
-        入らず, 並びはその問題の段の順になる)
+        問題の設定の識別子 (渡せば, その問題の設定だけを読み, 並びはその問題
+        の段の順になる)
 
     Returns
     ----------
     projects: list[dict[str, Any]]
         path (プロジェクトのディレクトリ), problem (問題の設定の名前),
-        problem_path (problem.yaml), problem_ids (そのプロジェクトを記録
-        した問題の設定の識別子. 保存場所のディレクトリの名前), problems
-        (識別子ごとの名前. 名前が無ければ識別子) の並び (同じ
-        プロジェクトは 1 つ)
+        problem_path (problem.yaml), problem_ids (そのプロジェクトを記録した
+        問題の設定の識別子), problems (識別子ごとの名前) の並び
     """
     # 読めない問題の設定と, 記録の無いものと, 無いディレクトリは飛ばす
     projects: list[dict[str, Any]] = []
@@ -286,9 +283,10 @@ def experiment_row(
     Returns
     ----------
     row: dict[str, Any]
-        path, project, problem, problem_ids (プロジェクトを記録した問題
-        の設定の識別子), problems (識別子ごとの名前), experiment (出力先からの実験の場所), modified
-        (推論パッケージの更新の時刻), key (登録済みならその id)
+        path, project, problem, problem_ids (プロジェクトを記録した問題の
+        設定の識別子), problems (識別子ごとの名前), experiment (出力先からの
+        実験の場所), modified (推論パッケージの更新の時刻), key (登録済みなら
+        その id)
     """
     # 実験の場所は出力先からの相対 (名前/日付/時刻)
     resolved = real_place(bundle)
@@ -481,23 +479,18 @@ def collect_rows(
     key: str
         登録済みの id の項目の名前
     problem: Optional[str] = None
-        問題の設定の識別子 (渡せば, その問題の設定が記録したプロジェクト
-        だけを見る)
+        問題の設定の識別子 (渡せば, その問題が記録したプロジェクトだけを見る)
     known: Optional[list[dict[str, Any]]] = None
-        先に読んだ known_projects の並び (無ければここで全ての問題の設定を
-        読む)
+        先に読んだ known_projects の並び
     judge: bool = True
-        推論パッケージの行に判定 verdict を入れるか (一部の行の判定だけを
-        使うときは偽にし, 使う行だけ row_verdict で読む. 判定の代わりに,
-        実験の場所 run を入れる)
+        推論パッケージの行に判定 verdict を入れるか (偽なら代わりに実験の
+        場所 run を入れる)
 
     Returns
     ----------
     listing: dict[str, Any]
         problems (探した問題の設定の保存場所), projects (見たプロジェクトの
-        数), experiments (新しい順の行. 推論パッケージの行は結果の良し悪しの
-        判定 verdict も. 書いた式で学習した実験は使う値ごとに 1 行),
-        truncated (上限で打ち切ったか)
+        数), experiments (新しい順の行), truncated (上限で打ち切ったか)
     """
     # プロジェクトごとの実験 (読めなくなったものは飛ばす)
     # 上限を数える前の絞り込み (後ろのプロジェクトを打ち切りで落とさない
@@ -561,17 +554,15 @@ def list_experiments(
     request: Request
         リクエスト (request.app は保存場所と問題の設定の保存場所を持つ)
     project: Optional[str] = None
-        ML-Studio で選んだ問題の設定の識別子 (渡せば, その問題の設定が記録した
+        ML-Studio で選んだ問題の設定の識別子 (渡せば, その問題が記録した
         プロジェクトの実験だけ)
 
     Returns
     ----------
     listing: dict[str, Any]
         problems (探した問題の設定の保存場所), projects (見たプロジェクトの
-        数), experiments (新しい順の行. bundle_id と結果の良し悪しの判定
-        verdict. 書いた式で学習した実験は使う値ごとに 1 行で, 値の名前
-        value と, 推論パッケージを作れなかった理由 reason も), truncated
-        (上限で打ち切ったか)
+        数), experiments (新しい順の行. bundle_id と判定 verdict. 書いた式で
+        学習した実験は使う値ごとに 1 行), truncated (上限で打ち切ったか)
     """
     # 登録済みの推論パッケージは, 場所とコピー元の場所の両方で見分ける
     registered: dict[str, str] = {}

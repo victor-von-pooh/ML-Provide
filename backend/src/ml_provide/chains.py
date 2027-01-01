@@ -180,10 +180,9 @@ def part_choices(
     """
     段の推論パッケージの候補と既定の選択を返す関数
 
-    同じ問題のほかの段の学習のプロジェクトから作った推論パッケージは, この段の
-    候補にしない (1 段目に最終の段の推論パッケージを選べてしまわないため).
-    どの段のプロジェクトのものでもない推論パッケージ (他の場所から登録した
-    ものなど) は, ほかの推論パッケージとして後ろに並べる
+    ほかの段のプロジェクトから作った推論パッケージは候補にしない (1 段目に
+    最終の段のパッケージを選べてしまわないため). どの段のものでもない
+    パッケージは, ほかの推論パッケージとして後ろに並べる
 
     Parameters
     ----------
@@ -197,9 +196,7 @@ def part_choices(
     Returns
     ----------
     choices: tuple[list[dict[str, Any]], Optional[str]]
-        候補 (id, name, from_part. 段の学習のプロジェクトから作った推論パッケージが
-        先) と, 既定の推論パッケージの id (段の学習のプロジェクトから作ったパッケージの
-        うち最後に登録したもの. 無ければ None)
+        候補 (id, name, from_part) と, 既定の推論パッケージの id
     """
     # 読めない登録 (理由付き) は候補にしない
     usable = [e for e in entries if not e.get("error")]
@@ -239,10 +236,8 @@ def result_scope(
     Returns
     ----------
     scope: tuple[set[str], dict[str, str]]
-        問題の推論パッケージの識別子 (推論パッケージの一覧の `problem_id`
-        と `problem_ids` の絞り込みと同じ規則) と, 推論パッケージの識別子
-        から段の名前への対応 (段をつなぐ設定の候補のうち, `from_part` が
-        真の推論パッケージ. 2 つの段に該当するときは後の段. 段が 1 つの
+        問題の推論パッケージの識別子 (推論パッケージの一覧の絞り込みと同じ
+        規則) と, 推論パッケージの識別子から段の名前への対応 (段が 1 つの
         問題と, 読めない問題では空)
     """
     # 方策パッケージの結果は別の一覧なので数えない
@@ -477,16 +472,15 @@ def step_columns(
     """
     レシピの手順が推論のときに読む列を返す関数
 
-    推論では正解の分からない行を予測するので, 目的変数だけを書き換える手順
-    (番号, 対数, 標準化, 条件など) は目的変数が無ければ飛ばす (ML-EDA の
-    Dataset.transform と同じ決まり)
+    推論では正解の分からない行を予測するので, 目的変数だけを書き換える手順は
+    目的変数が無ければ飛ばす (ML-EDA の Dataset.transform と同じ決まり)
 
     Parameters
     ----------
     spec: dict[str, Any]
         手順 (drop_columns 以外)
     targets: list[str]
-        目的変数の列 (正解の列が複数なら全て. データセットの説明の順)
+        目的変数の列 (データセットの説明の順)
     lagged: bool
         後ろに過去の値の列を作る手順 (lag) があるか
 
@@ -552,10 +546,8 @@ def needed_columns(bundle: ml_inference.Bundle) -> Optional[list[str]]:
            for spec in steps):
         targets.append(str(dataset.recipe.get("target")))
 
-    # 削除した列は他の手順が読まなければ使わない. 目的変数の値で行を減らして
-    # から過去の値の列を作ると, 目的変数が無いときは減らせずに違う行の値を
-    # 使うので, その目的変数も要る (休みの日を除いてから前の営業日の値を
-    # 読む場合など)
+    # 削除した列は他の手順が読まなければ使わない. ただし目的変数の値で行を減らして
+    # から過去の値の列を作る手順では, 減らすための目的変数も要る
     dropped: set[str] = set()
     read: set[str] = set()
     thinned: set[str] = set()
@@ -774,9 +766,8 @@ def part_input(
     Returns
     ----------
     found: tuple[pd.DataFrame, pd.DataFrame, list[Optional[str]]]
-        段に渡す表 (行の並びはユーザーのファイルと同じ) と, つなぎの列ごとの前の
-        段の答え (結果の表に出すもの) と, 行ごとの, この段で予測しない理由
-        (予測する行は None)
+        段に渡す表と, つなぎの列ごとの前の段の答えと, 行ごとの, この段で
+        予測しない理由
 
     Raises
     ----------
@@ -1062,10 +1053,9 @@ def predict_chain(
             400, f"最後の段の結論の決め方を読めません: {inner(error)}。"
         ) from error
 
-    # 1 段目から順に推論 (前の段で予測できなかった行と, 学習していない種類を
-    # 渡すことになる行は後ろの段でも予測しない). 学習していない種類の行は,
-    # 結果の表では空にするが, 後ろの段には答えを渡す. 空にすると, 過去の値を
-    # 使うほかの行の答えが変わる
+    # 1 段目から順に推論 (前の段で予測できなかった行は後ろの段でも予測しない).
+    # 学習していない種類の行は, 結果の表では空にするが, 後ろの段には答えを渡す
+    # (空にすると, 過去の値を使うほかの行の答えが変わるため)
     done: dict[str, tuple[ml_inference.Bundle, pd.DataFrame]] = {}
     given: dict[str, tuple[ml_inference.Bundle, pd.DataFrame]] = {}
     results: list[dict[str, Any]] = []
@@ -1292,10 +1282,8 @@ def chain_meta(
     ----------
     meta: dict[str, Any]
         problem_id, problem (名前), final, parts (段ごとの id, index,
-        bundle_id, bundle (名前), outputs, inputs, horizon, experiment
-        (元の実験の出力先からの場所), columns (モデルが使う入力の列),
-        copied_rows (重複とみなして, 重複する行の予測を入れた行の数. 無けれ
-        ば None), trained (学習したときの目的変数, 読み方, 学習のデータ))
+        bundle_id, bundle, outputs, inputs, horizon, experiment, columns,
+        copied_rows, trained)
     """
     # 段ごとの推論パッケージと何期先 (元の実験, 使った列, 学習のときの記録は後でパッケージを消しても
     # 何で推論したかが分かるように残す)
@@ -1364,14 +1352,13 @@ def action_text(
     kind: Optional[str]
         意思決定の型 (quantity は足す量, triage は回すか, 他は選ぶか)
     terms: Optional[dict[str, Any]] = None
-        問題の言葉 (verb, negative). 助詞を除いた行動の言い方とその否定があれば, 選ぶか
-        回すかの答えをその言い方にする (量を足す型は変えない)
+        問題の言葉 (verb, negative). あれば, 選ぶか回すかの答えをその言い方に
+        する
 
     Returns
     ----------
     text: Optional[str]
-        「選ぶ」「選ばない」「回す」「回さない」「<量> 足す」「足さない」
-        (問題の言葉があれば, 選ぶか回すかは行動の言い方と, その否定).
+        「選ぶ」「選ばない」「回す」「回さない」「<量> 足す」「足さない」.
         空なら None
     """
     value = value.strip()
@@ -1441,13 +1428,10 @@ def answers_of(
     Returns
     ----------
     answers: list[dict[str, Any]]
-        行ごとの row, time (何期先を当てる段の target_time. 無ければ
-        None), answer (意思決定があれば行動, 無ければ判断か予測.
-        予測しなかった行は None), prediction (意思決定があれば判断か
-        予測, 無ければ None), status, reason, chance (振り分ける型の
-        分類の行動が必要な確率. 他は None), actual と outcome (答え合わせ
-        の実際の値と突き合わせ. 答え合わせができなければ None) (多ければ
-        新しい行から MAX_ANSWERS 行)
+        行ごとの row, time (何期先を当てる段の target_time), answer
+        (意思決定があれば行動, 無ければ判断か予測), prediction, status,
+        reason, chance (行動が必要な確率), actual と outcome (答え合わせの
+        実際の値と突き合わせ). 多ければ新しい行から MAX_ANSWERS 行
     """
     # 何期先を当てる段の, 先頭の段の target_time
     final = read_table(place / "predictions.csv")

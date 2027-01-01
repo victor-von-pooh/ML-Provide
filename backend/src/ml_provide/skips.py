@@ -51,22 +51,20 @@ def skipped_graphs(
     """
     推論しなかった行のあるグラフの名前を集める関数
 
-    頂点ごとや辺ごとの答えでは, 計算しなかったグラフの行が表に残る. 行の数だけ
-    を言うと, どのグラフを直せばよいかが分からない
+    行の数だけを言うと, どのグラフを直せばよいかが分からないため
 
     Parameters
     ----------
     frame: pd.DataFrame
         予測の表
     formula: dict[str, Any]
-        書いた式の記録 (グラフの表を渡す式は tables を持ち, 答えの表の item が
-        グラフの名前の列)
+        書いた式の記録 (グラフの表を渡す式は tables を持つ)
 
     Returns
     ----------
     graphs: Optional[dict[str, Any]]
-        始めの SHOWN_NAMES 枚の名前 names と, 全ての枚数 count (グラフの答えで
-        ないか, 名前の列か推論しなかった行が無ければ None)
+        始めの SHOWN_NAMES 枚の名前 names と, 全ての枚数 count. 当たらなければ
+        None
     """
     column = next((item.get("item") for item in formula.get("tables") or []
                    if item.get("answer")), None)

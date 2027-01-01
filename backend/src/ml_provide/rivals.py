@@ -87,10 +87,8 @@ QUANTILE_NAME = re.compile(
     r"を答える場合"
 )
 
-# 判定の表と損の差の表の相手の行の種類 (trivial_kind. ML-Quest の学習の
-# スクリプトが書く) のうち, 推論パッケージに無いモデルで, 推論の段階で数え
-# 直せない種類 (微調整の前のモデルと, 学習済みの特徴の上に頭だけ学習したモデル)
-# と, 今のやり方の種類
+# 評価の表の相手の行の種類 (trivial_kind) のうち, 推論パッケージに無いモデルで,
+# 推論の段階で数え直せない種類と, 今のやり方の種類
 UNCOUNTED_KINDS = frozenset({"before", "head"})
 CURRENT_KIND = "current"
 
@@ -214,10 +212,8 @@ def table_unit(run: Path, column: str) -> Optional[str]:
     実験の評価の表 (判定の表と損の差の表) の, 目的の値の単位を返す関数
 
     ML-Quest の学習のスクリプトは, 前は前処理の後の単位で, 今は元の単位で
-    書く. 目的の値を条件や番号などで作り直した実験では, 推論パッケージの予測
-    と同じ, 作り直した後の単位で書く. 知らない単位の値をどれかと決めつけると,
-    相手がおかしな値になり, 悪いモデルでも良く見えるので, 分からないことを
-    返す
+    書く. 知らない単位の値をどれかと決めつけると, 悪いモデルでも良く見えるの
+    で, 分からないことを返す
 
     Parameters
     ----------
@@ -229,11 +225,9 @@ def table_unit(run: Path, column: str) -> Optional[str]:
     Returns
     ----------
     unit: Optional[str]
-        元の単位なら ml_quest.ORIGINAL_UNIT. 作り直した後の単位なら
-        ml_quest.REBUILT_UNIT. 前処理の後の単位なら
-        ml_quest.EXPORTED_UNIT (単位の書いていない前の実験の表と, 列ごとの
-        ずれの表が無い実験も同じ). 列ごとのずれの表を読めないか, 知らない
-        単位なら None
+        ml_quest の ORIGINAL_UNIT (元の単位), REBUILT_UNIT (作り直した後の
+        単位), EXPORTED_UNIT (前処理の後の単位) のどれか. 知らない単位なら
+        None
     """
     folder = run / EVALUATIONS_DIR
     names = [TARGET_ERRORS.format(split=split)
@@ -323,9 +317,7 @@ def quantile_answer(run: Path) -> Optional[dict[str, Any]]:
     ----------
     found: Optional[dict[str, Any]]
         name (表の名前のまま), percent (分位点の水準の %), answer (答える
-        値. 行の trivial_answer が有限の数ならその値, 違えば名前の中の値).
-        テスト用 (無ければ検証用) の表に相手の行が無いか, 表が無いか
-        読めなければ None
+        値). 表か相手の行が無ければ None
     """
     folder = run / EVALUATIONS_DIR
     files = verdict_file_paths(folder)
@@ -492,18 +484,16 @@ def uncounted_names(
     評価の表の相手のうち, 推論の段階で渡した表を使って数え直せない相手の
     名前を集める関数
 
-    数え直せるのは学習用の値を常に返すモデル (名前から返す値が分かる)
-    と, 今のやり方 (問題の設定の決まりで作り直せるとき) だけ. 頭だけ学習
-    したモデルや微調整の前のモデルのように, 推論パッケージに無いモデルの
-    相手は数え直せない. 行に相手の種類 trivial_kind があれば種類で見分け
-    (before と head は数え直せない. current は作り直せなければ数え直せ
-    ない. constant は答えの形によらず数え直せる). 種類の無い前の行は,
-    数え直せないと名前で確かに分かる行 (微調整の前のモデル, 頭だけ学習
-    したモデル, 作り直せない今のやり方) だけを挙げる. 分からない行は挙げ
-    ない (列ごとの平均値を返すモデルのように, 名前から答えを読めなくても
-    数え直せる相手を取り違えて, 比べていないと言うのを避けるため). 数え直せない
-    相手を挙げるのは黙って外して比べると, 学習・評価で赤の実験が推論の
-    段階で緑になりうるため
+    数え直せるのは, 学習用の値を常に返すモデルと, 作り直せる今のやり方だけ.
+    相手の種類 trivial_kind があれば種類で見分ける
+
+    - before, head: 数え直せない
+    - current: 作り直せなければ数え直せない
+    - constant: 答えの形によらず数え直せる
+
+    種類の無い前の行は, 名前で確かに分かる行だけを挙げ, 分からない行は挙げ
+    ない (数え直せる相手を取り違えないため). 挙げるのは, 黙って外して比べる
+    と, 学習・評価で赤の実験が推論の段階で緑になりうるため
 
     Parameters
     ----------
@@ -517,8 +507,7 @@ def uncounted_names(
     Returns
     ----------
     names: list[str]
-        数え直せない相手の名前 (表の順. 重なりは除く). 別のデータで数えた
-        値の行は推論の段階でも数え直さない相手なので含めない
+        数え直せない相手の名前 (表の順. 重なりは除く)
     """
     names: list[str] = []
     for row in rows:
@@ -607,9 +596,8 @@ def original_answers(
     学習用の値を常に返すモデルの, 返す値と名前の中の値を, 目的の値の元の
     単位に戻す関数
 
-    標準化の中心と, 前の実験の評価の表の値は前処理の後の単位で書かれているが,
-    比べる正解は元の単位のため (元の単位で書いてある表の値には使わない.
-    table_unit)
+    標準化の中心と前の実験の表の値は前処理の後の単位で, 比べる正解は元の
+    単位のため (元の単位の表の値には使わない. table_unit)
 
     Parameters
     ----------
@@ -623,8 +611,7 @@ def original_answers(
     Returns
     ----------
     restored: tuple[list[dict[str, Any]], list[str]]
-        元の単位の相手と, 戻すと名前と中身が合わなくなるので外した相手の
-        名前. 目的の値を変えずに学習していれば, 渡した相手のまま
+        元の単位の相手と, 戻すと名前と中身が合わなくなるので外した相手の名前
     """
     # 目盛りの間が等しいままなら, 足し算と掛け算だけの変え方 (標準化など)
     marks = np.arange(3, dtype=np.float64)
@@ -673,8 +660,7 @@ def original_quantile(
     Returns
     ----------
     restored: Optional[dict[str, Any]]
-        元の単位の相手. 目的の値を変えずに学習していれば渡したまま. 相手が
-        無いか, 有限の値に戻せなければ None
+        元の単位の相手. 有限の値に戻せなければ None
     """
     if quantile is None:
         return None
@@ -969,13 +955,12 @@ def usable_rule(
         比べる正解の列
     split: Optional[dict[str, Any]]
         テスト用の分割の結果で, 元のデータから作った値を読む決まり
-        (member_ids.restore_current. 他の結果は None)
+        (member_ids.restore_current)
 
     Returns
     ----------
     usable: tuple[Optional[dict[str, Any]], Optional[dict[str, str]]]
-        残した決まりと, 比べられない理由と次にすること (absence. 決まりが
-        無いか, 値を作れれば None)
+        残した決まりと, 比べられない理由と次にすること (absence)
     """
     if rule is None or frame is None:
         return rule, None
@@ -1058,8 +1043,7 @@ def current_question(problem: dict[str, Any]) -> Optional[str]:
     Returns
     ----------
     title: Optional[str]
-        問いの題 (ML-Quest の問い). 今のやり方をデータで答えているか, 問い
-        がこの問題に出ないか, 題を取れなければ None
+        問いの題 (ML-Quest の問い). 返さない場合は None
     """
     question = BY_ID.get(CURRENT_QUESTION)
     if has_current(problem) or question is None:
@@ -1104,26 +1088,22 @@ def rival_spec(
     Returns
     ----------
     spec: dict[str, Any]
-        answers (学習用のデータから作った, 常に同じ値を返すモデルの name
-        と answer), current (今のやり方の決まり. 無ければ None),
-        current_name (今のやり方の名前), absent (今のやり方をデータの上の
-        決まりで答えているのに, この表では比べられない理由 reason と, 比べる
-        ためにすること next. 無ければ None),
-        trained_current (元の実験の判定が今のやり方とも比べたか. 表が無ければ
-        None), other_metric (元の実験が, 推論の段階と違う指標で比べたか),
-        uncounted (評価の表の相手のうち,
-        渡した表で数え直せない相手の名前. uncounted_names), unrestored (目的の
-        値を変えて学習したので, 元の単位に戻せずに外した相手と, 単位の
-        分からない相手の名前), named (問題
-        の設定で答えた比べる相手の名前. 学習で今のやり方と比べなかったことの
-        評価の名前が先. 無ければ None), question (今のやり方を書く問いの題. 評価があれば
-        その問い. 今のやり方を答えた問題, 問いが出ない問題と, 問題が
-        無ければ None), broken (評価の表の形が崩れているか), quantile
-        (量を決める型の損の差の表の, 学習用の分位点を常に答える相手.
-        quantile_answer の中身. 無ければ None), metric (元の実験が量を
-        平均位置誤差で比べたならその指標. 結論の数をその名前で出す. 他は
-        None), chosen_metric (元の実験が分類を accuracy 以外の指標で比べたなら
-        その指標の名前. 他は None)
+        次の項目
+
+        - answers: 常に同じ値を返すモデルの name と answer
+        - current, current_name: 今のやり方の決まりと名前
+        - absent: 今のやり方と比べられない理由 reason と, 比べるために
+          すること next
+        - trained_current, other_metric: 元の実験が今のやり方と比べたかと,
+          推論の段階と違う指標で比べたか
+        - uncounted: 渡した表で数え直せない相手の名前 (uncounted_names)
+        - unrestored: 元の単位に戻せずに外した相手と, 単位の分からない相手の
+          名前
+        - named: 問題の設定で答えた比べる相手の名前
+        - question: 今のやり方を書く問いの題
+        - broken: 評価の表の形が崩れているか
+        - quantile: 学習用の分位点を常に答える相手 (quantile_answer)
+        - metric, chosen_metric: 元の実験が量か分類を比べた指標の名前
     """
     amount = bundle.task in ("regression", "forecasting")
     entry = store.find(bundle_id) if store is not None else None

@@ -42,9 +42,7 @@ NO_PART = (
 
 # 問題の設定の欄を出さず, 問題の設定を読まない推論パッケージの種類 (雑音だけ,
 # 並べる, 群分け, 学習済みのモデル, 検索. 結論と意思決定に問題の設定を使わず,
-# 件数と列は推論パッケージが問題の設定か実験の成果物からコピーする. 学習済みの
-# モデルと検索の推論パッケージは学習しない作り方の問題から作ったもので,
-# その作り方は問題の設定で選べなくなり, 合う問題の設定が無い)
+# 件数と列は推論パッケージがコピーした値を使うため)
 NO_PROBLEM_KINDS = frozenset({"noise", "rank", "group", "ready", "search"})
 
 # 問題の設定の判断だけを推論の欄の既定にする推論パッケージの種類と, 読む判断の型
@@ -255,15 +253,15 @@ def bundle_problem(
     """
     段に分けた問題を, 推論パッケージを作った段だけを持つ問題の設定にする関数
 
-    推論パッケージの出どころがどの段の学習のプロジェクトの出力先の下にあるかで段を
-    選ぶ (ML-Quest の part_problem). 段が 1 つの問題はそのまま返す
+    推論パッケージの出どころがどの段の出力先の下にあるかで段を選ぶ (ML-Quest
+    の part_problem). 段が 1 つの問題はそのまま返す
 
     Parameters
     ----------
     problem: dict[str, Any]
         問題の設定
     entry: dict[str, Any]
-        推論パッケージの登録 (登録する前は path と出どころだけ)
+        推論パッケージの登録
 
     Returns
     ----------
@@ -385,15 +383,12 @@ def problem_info(
     Returns
     ----------
     info: Optional[dict[str, Any]]
-        id, name, kind (課題の種類 `issue.kind`. 答えていなければ None),
-        pain (`issue.pain`. 課題の種類により, 困っていること, 作りたい
-        もの, 知りたいことのどれか. 無ければ None), what (決めること
-        `action.what`. 答えが無いときと, 何かを決める課題でないときは
-        None), success (成功の基準
-        `verification.success`. 無ければ None), baseline (比べる相手
-        `ml.parts.0.baseline`. 無ければ None), decision (意思決定の型
-        `action.decision` の type. 無ければ None), others (最良を選ぶ指標を
-        その他にした段. other_metrics). 名前が読めなければ None
+        id, name, kind (課題の種類 `issue.kind`), pain (`issue.pain`), what
+        (決めること `action.what`), success (成功の基準
+        `verification.success`), baseline (比べる相手
+        `ml.parts.0.baseline`), decision (意思決定の型 `action.decision` の
+        type), others (最良を選ぶ指標をその他にした段. other_metrics).
+        名前が読めなければ None
     """
     name = problem.get("name")
     if not isinstance(name, str) or not name.strip():
@@ -406,10 +401,8 @@ def problem_info(
         what = ml_quest.active_value(problem, "action.what")
     except SHAPE_ERRORS:
         what = None
-    # 成功の基準と比べる相手は結果の理由のカードで結論と並べる (今の
-    # 答えのもとで要らない問いの古い答えは使わない. 段をつないだ問題の
-    # 比べる相手は段ごとにあり, 結論の全体の相手ではないので出さない)
-    # (片方を読めなくても, もう片方は出す)
+    # 成功の基準と比べる相手は結果の理由のカードで結論と並べる (要らない問いの
+    # 古い答えと, 段ごとの相手は出さない). 片方を読めなくても, もう片方は出す
     try:
         success = ml_quest.active_value(problem, "verification.success")
     except SHAPE_ERRORS:
@@ -444,23 +437,21 @@ def other_metrics(problem: dict[str, Any]) -> list[dict[str, Any]]:
     最良を選ぶ指標をその他にした段ごとに, 書いた名前と代わりの指標を返す
     関数
 
-    書き出す学習のスクリプトはその他の指標を記録せず, 最良のモデルを代わり
-    の指標で選ぶ (ML-Quest の受け渡しの学習・評価). 結果の理由の箇条で,
-    成功の基準をその指標で書いていると判定できないことを伝えるため
+    書き出す学習のスクリプトはその他の指標を記録せず, 最良のモデルを代わりの
+    指標で選ぶ. 成功の基準をその指標で書いていると判定できないことを, 結果の
+    理由の箇条で伝えるため
 
     Parameters
     ----------
     problem: dict[str, Any]
-        問題の設定 (段に分けた問題の段の推論パッケージは, その段だけの問題)
+        問題の設定
 
     Returns
     ----------
     others: list[dict[str, Any]]
-        part (段をつないだ問題の段の呼び方. 他は None), name (書いた名前.
-        テンプレートが記録しない表の指標は ML-Quest の METRIC_NAMES の名前),
-        listed (表の指標なら真), better (lower か higher), stand_in (代わり
-        の指標の, 問題の設定の選択肢と同じ言葉) の並び. その他か記録しない
-        指標を選んだ段が無いか, 読めなければ空
+        part (段の呼び方), name (書いた名前), listed (表の指標なら真),
+        better (lower か higher), stand_in (代わりの指標の言葉) の並び.
+        当たる段が無ければ空
     """
     # 段をつないだ問題は段ごとに, 他は問題の全体を 1 つの段として見る
     others: list[dict[str, Any]] = []

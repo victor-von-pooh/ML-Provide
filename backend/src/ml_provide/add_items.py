@@ -194,8 +194,8 @@ def watched_data(
     """
     読む全てのデータを, 読む前に取った印と一緒に返す関数
 
-    2 つのモデルを同じデータで学習していることが多い. 同じ場所は何度出てきて
-    も中身を 1 度だけ読む
+    同じ場所は何度出てきても中身を 1 度だけ読む (2 つのモデルを同じデータで
+    学習していることが多いため)
 
     Parameters
     ----------
@@ -337,17 +337,16 @@ def add_evaluation_items(
         ml_inference.add_evaluation_items の値. 新しい評価 evaluation (path,
         rows, options, loader), 今の評価の数 before, 渡したデータの数 given,
         足した数 added, 足さなかった理由ごとの数 left_out, 使わなかった列の
-        名前 unused_columns, 数の単位 unit (行か件), 知らせる文の並び notes
-        (書き方が前からある行と違う列など. 無ければ空), 足せない理由の reason
-        と, それが 1 つのモデルのことなら models の何番目か (0 から) の
-        reason_model. 足せないのは普通に起きるので, エラーにはしない
+        名前 unused_columns, 数の単位 unit (行か件), 知らせる文の並び notes,
+        足せない理由の reason と, それが 1 つのモデルのことなら models の
+        何番目かの reason_model (足せないのは普通に起きるので, エラーには
+        しない)
 
     Raises
     ----------
     HTTPException
-        推論パッケージが無い場合は 404. モデルが 1 つも無い場合, データが無い
-        か読めない場合, 列の名前を読めない場合, 書き出せない場合, 途中で推論
-        パッケージかデータが変わった場合は 400
+        推論パッケージが無い場合は 404. モデル, データ, 書き出す場所のどれか
+        が使えない場合と, 途中で中身が変わった場合は 400
     """
     # 対の無い文字があると, 理由の文に入れて返せない
     if any(not is_readable(name) for name in body.key_columns):

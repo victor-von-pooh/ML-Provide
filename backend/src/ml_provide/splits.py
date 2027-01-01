@@ -3,10 +3,9 @@
 見つける
 
 推論パッケージから実験 (run.json を持つディレクトリ), 実験の config.yaml の
-data.dataset, その dataset.yaml の splits.test の順にたどる. 画面からは
-場所を受け取らず, 推論でも同じ道で見つけ直す. 学習の後にデータセットを書き出し
-直していると, テスト用の分割に学習に使った行が混ざるので, 学習のときのままかも
-確かめる
+data.dataset, その dataset.yaml の splits.test の順にたどる. 画面からは場所を
+受け取らない. 学習の後にデータセットを書き出し直していると, テスト用の分割に
+学習に使った行が混ざるので, 学習のときのままかも確かめる
 """
 
 import logging
@@ -25,9 +24,8 @@ LOGGER = logging.getLogger(__name__)
 # 推論するデータに選べる分割の名前
 TEST_SPLIT = "test"
 
-# データセットが学習のときのままか. 順に, 学習のときのまま (テスト用の分割は
-# 学習に使っていない行だけ), 学習の後に書き出し直した (学習に使った行が混ざって
-# いるかもしれない), 学習に使った行の記録が無くて確かめられない
+# データセットが学習のときのままか. 順に, 学習のときのまま, 学習の後に書き出し
+# 直した (学習に使った行が混ざっているかもしれない), 記録が無くて確かめられない
 SPLIT_SAME = "same"
 SPLIT_CHANGED = "changed"
 SPLIT_UNKNOWN = "unknown"
@@ -279,8 +277,8 @@ def split_state(dataset: Path, copied: Path) -> str:
     """
     データセットが, 推論パッケージを作った学習のときのままかを返す関数
 
-    同じ場所へ書き出し直すと, 学習に使った行がテスト用の分割に移ることがある.
-    書き出した時刻と, 学習用と検証用に入った行の記録 (LEARNED_FILE の
+    同じ場所へ書き出し直すと, 学習に使った行がテスト用の分割に移ることがある
+    ため. 書き出した時刻と, 学習用と検証用に入った行の記録 (LEARNED_FILE の
     ROW_ARRAYS) を, 推論パッケージの中の写しと比べる
 
     Parameters
@@ -293,10 +291,9 @@ def split_state(dataset: Path, copied: Path) -> str:
     Returns
     ----------
     state: str
-        SPLIT_SAME, SPLIT_CHANGED, SPLIT_UNKNOWN のどれか. 書き出し直していても,
-        学習用と検証用の行が同じなら SPLIT_SAME (値の種類が少なくて記録で行を
-        見分けられない表は行が替わっても記録が同じになりうるので
-        SPLIT_CHANGED). どちらかに記録が無いか, 読めなければ SPLIT_UNKNOWN
+        SPLIT_SAME, SPLIT_CHANGED, SPLIT_UNKNOWN のどれか. 書き出し直して
+        いても, 学習用と検証用の行が同じなら SPLIT_SAME. どちらかに記録が
+        無いか, 読めなければ SPLIT_UNKNOWN
     """
     files = [place / LEARNED_FILE for place in (dataset, copied)]
     if not all(file.is_file() for file in files):
