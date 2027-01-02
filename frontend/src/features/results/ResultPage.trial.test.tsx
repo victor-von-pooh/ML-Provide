@@ -696,7 +696,8 @@ describe('正解の列と比べた行動の数と, 問題の設定の基準', ()
     })
     await waitFor(() => expect(reasons.querySelector('[data-reasons-note]')).not.toBeNull())
     expect(reasons.querySelector('[data-criteria]')?.textContent).toBe(
-      '成功の基準 (問題の設定): 見逃しが今のやり方より少ない。',
+      '成功の基準 (問題の設定): 見逃しが今のやり方より少ない。' +
+        'この基準に届いたかは、アプリでは判定していない。この画面の数を見て、自分で確かめる。',
     )
     expect(within(reasons).getByText(loss)).toBeInTheDocument()
   })

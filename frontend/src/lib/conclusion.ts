@@ -362,6 +362,13 @@ function closed(text: string): string {
   return /[。.！？!?]$/.test(text) ? text : `${text}。`
 }
 
+/**
+ * 成功の基準のすぐ下に出す文. 基準の文は「当てにできる理由」の欄の先頭に出るので, 断らないと,
+ * 基準に届いたことが理由だと読めてしまう
+ */
+export const UNJUDGED_SUCCESS =
+  'この基準に届いたかは、アプリでは判定していない。この画面の数を見て、自分で確かめる。'
+
 /** 理由のカードの先頭に並べる, 問題の設定の基準と比べる相手 */
 export interface CriteriaInput {
   /** 成功の基準 (問題の設定の `verification.success`) */
@@ -387,7 +394,7 @@ export interface CriteriaInput {
 
 /**
  * 理由のカードの先頭の文. 問題の設定で書いた成功の基準と比べる相手をそのまま出し,
- * この画面で確認できることと, できないことを並べる. 基準を満たすかは判定しない
+ * この画面で確認できることと, できないことを並べる. 基準を満たすかは判定せず, そう断る
  * (書いた文をアプリは読めず, 使うかはユーザーが決めるため)
  *
  * @param input - 基準, 比べる相手, 意思決定, 行動の数, 確認, 問題の言葉
@@ -398,7 +405,7 @@ export function criteriaLines(input: CriteriaInput): string[] {
   const baseline = input.baseline?.trim()
   if (!success && !baseline) return []
   const lines: string[] = []
-  if (success) lines.push(closed(`成功の基準 (問題の設定): ${success}`))
+  if (success) lines.push(closed(`成功の基準 (問題の設定): ${success}`), UNJUDGED_SUCCESS)
   if (baseline) lines.push(closed(`比べる相手 (問題の設定): ${baseline}`))
   const counts = countsOf(input.decided)
   const type = input.decided?.decision.type
@@ -475,7 +482,7 @@ export const LOSS_LINE_HEAD = '損 '
 
 /**
  * 段をつないだ結果で, 理由のカードの先頭に出す文. 成功の基準を書いたまま出し, すぐ下に答え合わせの損を
- * いつも同じ答えを選ぶ場合と並べる. 基準を満たすかは判定しない (書いた文をアプリは読めず,
+ * いつも同じ答えを選ぶ場合と並べる. 基準を満たすかは判定せず, そう断る (書いた文をアプリは読めず,
  * 使うかはユーザーが決めるため). 比べる相手 (`problem_info.baseline`) は 1 つ目の段のものなので出さない
  *
  * @param input - 基準, 答え合わせの数, 答え合わせのカードと同じ言葉, 損の単位
@@ -484,7 +491,7 @@ export const LOSS_LINE_HEAD = '損 '
 export function chainCriteriaLines(input: ChainCriteriaInput): string[] {
   const success = input.success?.trim()
   if (!success) return []
-  const lines = [closed(`成功の基準 (問題の設定): ${success}`)]
+  const lines = [closed(`成功の基準 (問題の設定): ${success}`), UNJUDGED_SUCCESS]
   const loss = input.tally?.loss
   if (loss && input.tally) {
     const { verb, negative, unit } = input.words
