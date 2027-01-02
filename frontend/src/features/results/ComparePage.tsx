@@ -8,6 +8,7 @@ import { useApi } from '../../api/client'
 import type { Comparison, Result } from '../../api/types'
 import { Card, ErrorBox, PageHeader, Spinner } from '../../components/common'
 import { Crumbs } from '../../components/ui'
+import { clusterUnit } from '../../lib/clusters'
 import { compareSections, NONE_TEXT } from '../../lib/compare'
 import { resultName, resultTime } from '../../lib/names'
 import { useShortPathsIn } from '../../lib/useShortPath'
@@ -239,8 +240,8 @@ export function ComparePage() {
             <p className="text-xs text-ink-3">
               同じグループ分けの推論パッケージの結果の、グループごとの件数と割合、学習のときの割合との差、結果
               1 からの割合の差、グループを作る列の特徴
-              (数の列は平均、種類の列は最も多い値とグループの中の割合)
-              。割り当てた行の無いグループも 0 件で並べる。
+              (数の列は平均、種類の列は最も多い値とグループの中の割合) 。割り当てた
+              {clusterUnit(data.results[0]?.grouping?.kind)}の無いグループも 0 件で並べる。
             </p>
           )}
           <CompareTable data={data} onlyDiffers={onlyDiffers} />

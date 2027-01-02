@@ -240,6 +240,36 @@ describe('グループ分けの結果どうしの比べ', () => {
     expect(region?.values).toEqual(['east (50 %)', null])
   })
 
+  it('年の平均は桁を区切らず、音声を分けた結果は「件」と呼ぶ', () => {
+    const sounds = [2012, 2021.25].map((mean, index): Result => ({
+      ...clusterBase,
+      id: `s${index}`,
+      summary: {
+        ...clusterBase.summary!,
+        groups: [
+          { group: 0, rows: 3, share: 1, year: mean, hours: mean },
+        ] as unknown as NonNullable<Result['summary']>['groups'],
+      },
+      grouping: { k: 1, columns: ['year', 'hours'], learned: [] },
+    }))
+    const [year, hours] = ['year', 'hours'].map(
+      (name) =>
+        compareSections(sounds)
+          .find((section) => section.title === 'グループ 0 の列の特徴')
+          ?.rows.find((row) => row.label.startsWith(name))?.values,
+    )
+    const unit = (given: Result[]) =>
+      compareSections(given)
+        .find((section) => section.title === '結論')
+        ?.rows.find((row) => row.label.startsWith('割り当てた'))?.label
+    expect(unit(sounds)).toBe('割り当てた行')
+    expect(
+      unit(sounds.map((sound) => ({ ...sound, grouping: { ...sound.grouping!, kind: 'audio' } }))),
+    ).toBe('割り当てた件')
+    expect(year).toEqual(['2012', '2021.3'])
+    expect(hours?.[0]).toBe('2,012')
+  })
+
   it('差をポイントで書き、表示の桁で 0 なら ±0.0 にする', () => {
     expect(shareDiffText(0.3, 0.25)).toBe('+5.0 ポイント (増えた)')
     expect(shareDiffText(0.2, 0.25)).toBe('-5.0 ポイント (減った)')

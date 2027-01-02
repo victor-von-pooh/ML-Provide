@@ -951,28 +951,62 @@ export interface ClusterRow {
   group: number | string
   rows: number
   share: number
-  /** 学習のときの作り直した群との Jaccard 係数の平均 (全体は null) */
-  stability: number | null
-  [column: string]: number | string | null
+  /**
+   * 学習のときの作り直した群との Jaccard 係数の平均 (全体は null). 公開モデルの特徴で分けた群は,
+   * 群ごとの値を持たない
+   */
+  stability?: number | null
+  [column: string]: number | string | null | undefined
 }
 
-/** 学習の群の安定性 (実験の group_stability の行のコピーと, 比べる相手の名前とエポック) */
+/**
+ * 学習の群の安定性 (実験の group_stability の行のコピーと, 比べる相手の名前とエポック).
+ * 公開モデルの特徴で分けた群は, 比べる相手と ARI の最も低い値を持たず, stable を持つ
+ */
 export interface ClusterStability {
   k: number
   /** seed (種を変えて作り直す) か sample (標本を変えて作り直す) */
   method: string
   repeats: number
   ari: number
-  ari_baseline: number
-  ari_diff: number
-  ari_min: number
-  ari_min_baseline: number
-  ari_min_diff: number
+  ari_baseline?: number
+  ari_diff?: number
+  ari_min?: number
+  ari_min_baseline?: number
+  ari_min_diff?: number
   silhouette: number
-  silhouette_baseline: number
-  silhouette_diff: number
+  silhouette_baseline?: number
+  silhouette_diff?: number
   baseline?: string | null
   epoch?: number | null
+  /** 分け直しても同じ分け方になるか */
+  stable?: boolean
+}
+
+/** 公開モデルの特徴で群に分けた件の種類 */
+export type GroupItemKind = 'audio' | 'image' | 'text'
+
+/** 公開モデルの特徴の取り出し方 (推論パッケージの group.extract) */
+export interface GroupExtract {
+  kind: GroupItemKind
+  /** 公開モデルの名前か, 手元のフォルダの場所 */
+  name: string
+  layer: number
+  /** 音声の 1 件から読む長さ (真ん中の秒数. 全体を読むなら null) */
+  seconds: number | null
+}
+
+/** 挙げた 2 組を比べた結果 (推論パッケージの group.compared) */
+export interface GroupCompared {
+  first: string
+  second: string
+  /** 組の名前を持つ列 */
+  column?: string | null
+  /** 近い件が同じ組だった割合と, 組を混ぜたときの割合 */
+  same: number
+  chance: number
+  /** 離れているか (件数が少なくて決められなければ null) */
+  apart: boolean | null
 }
 
 /** 群分けの推論パッケージの group の欄 */
@@ -992,8 +1026,11 @@ export interface GroupInfo {
   summary: ClusterRow[]
   /** 学習の表を推論パッケージで割り当て直した一致 (学習の表を渡して作った場合だけ) */
   check: { rows: number; agreement: number } | null
-  /** 群の中心から遠い行の上限 (バージョン 16 と 17 だけ) */
+  /** 群の中心から遠い行の上限 (バージョン 16 と 17 と, 公開モデルの特徴で分けたもの) */
   far?: GroupFar | null
+  /** 公開モデルの特徴の取り出し方 (公開モデルの特徴で分けたものだけ. columns は件ごとの情報の列) */
+  extract?: GroupExtract | null
+  compared?: GroupCompared | null
 }
 
 /** 群の中心から遠い行の上限 (推論パッケージの group.far) */
@@ -1054,8 +1091,11 @@ export interface GroupingInfo {
   texts?: string[]
   /** 推論パッケージの群の中心から遠い行の上限のコピー (バージョン 16 と 17 のパッケージの結果だけ) */
   far?: GroupFar
-  /** 推論した写真の縮小画像を読める目印 (学習済みの埋め込みの群分けの推論パッケージの結果だけ) */
+  /** 推論した写真の縮小画像を読める目印 (写真を群に分けた結果だけ) */
   photos?: boolean
+  /** 件の種類と, 件の場所か文の列 (公開モデルの特徴で分けた結果だけ) */
+  kind?: GroupItemKind
+  id?: string
 }
 
 /** 反応の表 (前に反応した品物と正解の反応) の列の名前 */

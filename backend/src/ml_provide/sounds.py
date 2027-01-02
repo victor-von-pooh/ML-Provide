@@ -4,7 +4,8 @@
 
 出力の音声は ML-Inference が結果の artifacts/ に書いた wav (16 bit の PCM).
 入力の音声は結果に記録した推論したデータの場所 (source_path) の中の
-ファイルだけを読む. 長い録音を区間に分けて推論した結果では, 録音ごとにつないだ出力も
+ファイルだけを読む (リンクの先も読む推論パッケージの結果では, その中に並べたリンクの
+先も). 長い録音を区間に分けて推論した結果では, 録音ごとにつないだ出力も
 聞ける
 """
 import os
@@ -16,8 +17,11 @@ from typing import Any, Optional
 import ml_inference
 import numpy as np
 from ml_eda import read_audio
+from ml_eda.audio import audio_chunks
 from ml_eda.frames import frame_file, part_of, sound_part
 from ml_inference.audio import write_wav
+
+from ml_provide.linked_items import follows_links, linked_file
 
 # 画面で鳴らせる入力の音声の拡張子と, 返すときの種類 (ML-EDA の読める音声の
 # 拡張子. AIFF はブラウザーによっては鳴らせないが, ファイルはそのまま返す)
@@ -335,7 +339,9 @@ def part_label(given: str) -> str:
     return label
 
 
-def inside_audio(base: Path, given: str) -> Optional[Path]:
+def inside_audio(
+    base: Path, given: str, links: bool = False
+) -> Optional[Path]:
     """
     推論したデータの場所の中の音声のファイルだけを解決して返す関数
 
@@ -346,12 +352,15 @@ def inside_audio(base: Path, given: str) -> Optional[Path]:
     given: str
         結果の表の path の値 (フォルダからの場所. 録音を分けた結果では, 後ろに
         区間の秒が付く)
+    links: bool = False
+        フォルダに並べたリンクの先が外でも返すか (follows_links)
 
     Returns
     ----------
     path: Optional[Path]
         解決したファイル (録音を分けた結果でも, 録音の全体のファイル). 場所の
-        外を指すか, 音声のファイルとして読めなければ None
+        外を指すか, 音声のファイルとして読めなければ None. 外を指すリンクと, 実体の
+        名前が音声でないリンクは, リンクの場所のまま返す
     """
     # リンクと .. を解決した後に, フォルダの中のファイルか (ファイルを
     # 推論した結果はそのファイルだけ)
@@ -364,9 +373,17 @@ def inside_audio(base: Path, given: str) -> Optional[Path]:
             path = root
             name = frame_file(root.with_name(given)).name
             found = root.is_file() and name == root.name
-    except (OSError, ValueError):
+        named = path.suffix.lower() in AUDIO_TYPES
+        if root.is_dir() and (not named if found else links):
+            # リンクの先は中身が替わりうるので, 音声として読めるかも見る (フォルダの中
+            # でも, 実体の名前に拡張子が無い置き方がある)
+            linked = linked_file(root, given, tuple(AUDIO_TYPES))
+            if linked is not None:
+                audio_chunks(linked)
+            return linked
+    except (OSError, ValueError, ImportError):
         found = False
-    if not found or path.suffix.lower() not in AUDIO_TYPES:
+    if not found or not named:
         return None
 
     return path
@@ -447,7 +464,9 @@ def input_audio(
         return None, "この結果の表には入力の音声の場所がありません。"
     value = frame[column].iloc[row]
     given = "" if value is None or value != value else str(value)
-    path = inside_audio(Path(str(source)), given) if given else None
+    path = inside_audio(
+        Path(str(source)), given, follows_links(meta)
+    ) if given else None
     if path is None:
         reason = (
             f"入力の音声 {given or '(場所なし)'} が、推論したデータの場所 "

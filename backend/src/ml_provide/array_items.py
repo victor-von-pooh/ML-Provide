@@ -27,13 +27,10 @@ from ml_provide.array_view import PARTS, array_view
 from ml_provide.briefs import uncompared_reason
 from ml_provide.given_sides import used_partner
 from ml_provide.item_lengths import answered_part, own_part, part_note
+from ml_provide.linked_items import FOLLOW_LINKS
 from ml_provide.sentences import inner
 from ml_provide.sounds import channel_names, read_waves
 from ml_provide.value_units import UNSCALED_WHY
-
-# データの場所の外を指すリンクも読む設定. 結果の画面では使わない (推論した
-# データの場所の外を読まないため)
-FOLLOW_LINKS = "follow_links"
 
 # 読んだデータを使い回すかを決める, フォルダの中の更新時刻を見る場所
 WATCHED = ("inputs", "targets", METADATA_TABLE)
@@ -494,6 +491,7 @@ def result_data(
             f"読み方で{what}を読めません。見るには、推論パッケージを登録し"
             "直してから、推論し直してください。"
         )
+    # 推論を頼むときに足した設定で, 推論したデータの場所の外を読まないため
     options = {
         key: value for key, value in (meta.get("options") or {}).items()
         if key != FOLLOW_LINKS

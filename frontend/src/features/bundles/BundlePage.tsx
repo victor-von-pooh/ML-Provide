@@ -8,6 +8,7 @@ import { useApi } from '../../api/client'
 import type {
   Bundle,
   Description,
+  GroupExtract,
   LinkedProblem,
   ShapeOptions,
   UncertaintySummary,
@@ -28,8 +29,13 @@ import { SEED_RANGE_PROBLEM, SHORT_SOURCE_LABELS } from '../../lib/bundleForm'
 import { ANOMALY_UNSUPPORTED, capacityProblem, MAX_CAPACITY, normalText } from '../../lib/anomaly'
 import {
   CLUSTER_NO_PROBLEM,
-  CLUSTER_UNSUPPORTED,
   clusterName,
+  clusterUnit,
+  clusterUnsupported,
+  FEATURE_CLUSTER_NO_PROBLEM,
+  groupInput,
+  hasStability,
+  ITEM_WORDS,
   quantileText,
   READY_CLUSTER_NO_PROBLEM,
 } from '../../lib/clusters'
@@ -134,7 +140,11 @@ import { AnomalyEvaluationsTable } from '../results/AnomalyCards'
 import { UpliftEvaluationsView } from '../results/UpliftCards'
 import { PriceEvaluationsView, PriceTerms } from '../results/PriceCards'
 import { DemandEvaluationsView, DemandTerms } from '../results/DemandCards'
-import { ClusterStabilityView, ClusterSummaryTable } from '../results/ClusterCards'
+import {
+  ClusterStabilityView,
+  ClusterSummaryTable,
+  ComparedSetsView,
+} from '../results/ClusterCards'
 import { CompareResultsCard, MAX_COMPARE } from '../results/CompareResultsCard'
 import { DecisionEditor } from '../results/DecisionEditor'
 import { RulesEditor } from '../results/RulesEditor'
@@ -286,11 +296,77 @@ function signed(value: number): string {
   return `${value >= 0 ? '+' : ''}${value.toFixed(3)}`
 }
 
+/** 群分けの推論パッケージの, 群の中心から遠いとみなす距離の上限 */
+function FarRow({ group, unit }: { group: NonNullable<Description['group']>; unit: string }) {
+  if (!group.far) return null
+  return (
+    <Row label={`遠い${unit}の上限`}>
+      学習の {group.far.rows.toLocaleString()} {unit}のグループの中心までの距離の{' '}
+      {quantileText(group.far.quantile)} (
+      {group.far.thresholds
+        .map(
+          (threshold, index) =>
+            `${clusterName(index)} ${threshold === null ? '-' : formatValue(threshold, true)}`,
+        )
+        .join(', ')}
+      )
+      <span className="block text-xs text-ink-2">
+        推論で、割り当てたグループの上限より遠い{unit}に「遠い」の目印を付ける
+        (学習のときに無かった種類の
+        {unit}を見落とさないため)。
+      </span>
+    </Row>
+  )
+}
+
+/** 公開モデルの特徴で分けた推論パッケージ (バージョン 32) の, 特徴の取り出し方, 群の数, 件ごとの情報の列 */
+function FeatureGroupRows({
+  group,
+  extract,
+}: {
+  group: NonNullable<Description['group']>
+  extract: GroupExtract
+}) {
+  const { name } = ITEM_WORDS[extract.kind]
+  return (
+    <>
+      <Row label="データ">
+        {name} (データセットなし。推論は{name}を最も近いグループに割り当てる)
+      </Row>
+      <Row label="特徴">
+        公開モデル <span className="font-mono text-xs break-all">{extract.name}</span> の層{' '}
+        {extract.layer} の出力 ({group.width.toLocaleString()} 個の数)
+        {extract.seconds !== null && `。1 件の真ん中の ${formatNumber(extract.seconds)} 秒を使う`}
+      </Row>
+      <Row label={evaluationColumnName('group_stability', 'k')}>
+        {group.k} 個 (学習で {group.rows.toLocaleString()} 件を分けた)
+      </Row>
+      {group.columns.length > 0 && (
+        <Row label={`グループの要約の列 (${group.columns.length})`}>
+          <span className="font-mono text-xs">{group.columns.join(', ')}</span>
+          <span className="block text-xs text-ink-2">
+            件ごとの情報の列。グループごとの特徴を見るためのもので、グループを分けるのには使わない。
+          </span>
+        </Row>
+      )}
+      {group.check && (
+        <Row label="割り当て直しの一致">
+          学習の {group.check.rows.toLocaleString()} 件から特徴を取り出し直し、
+          {(group.check.agreement * 100).toFixed(1)} % が学習のときと同じグループ
+        </Row>
+      )}
+      <FarRow group={group} unit="件" />
+    </>
+  )
+}
+
 /**
  * 群分けの推論パッケージ (バージョン 9, 10, 16, 17) の列の符号化と群の中心, 群を作る列 (バージョン 10 と 17 は群の要約の
- * 列), 群の数, 割り当て直しの一致と, 遠い行の上限 (バージョン 16 と 17)
+ * 列), 群の数, 割り当て直しの一致と, 遠い行の上限 (バージョン 16 と 17). 公開モデルの特徴で分けたものは
+ * FeatureGroupRows
  */
 function GroupRows({ group }: { group: NonNullable<Description['group']> }) {
+  if (group.extract) return <FeatureGroupRows group={group} extract={group.extract} />
   // 学習済みの埋め込みの群分けの推論パッケージ (バージョン 10) は列を符号化しないので, 列は群の要約の列だけ
   const ready = group.features === null
   return (
@@ -321,23 +397,7 @@ function GroupRows({ group }: { group: NonNullable<Description['group']> }) {
           {(group.check.agreement * 100).toFixed(1)} % が実験と同じグループ
         </Row>
       )}
-      {group.far && (
-        <Row label="遠い行の上限">
-          学習の {group.far.rows.toLocaleString()} 行のグループの中心までの距離の{' '}
-          {quantileText(group.far.quantile)} (
-          {group.far.thresholds
-            .map(
-              (threshold, index) =>
-                `${clusterName(index)} ${threshold === null ? '-' : formatValue(threshold, true)}`,
-            )
-            .join(', ')}
-          )
-          <span className="block text-xs text-ink-2">
-            推論で、割り当てたグループの上限より遠い行に「遠い」の目印を付ける
-            (学習のときに無かった種類の行を見落とさないため)。
-          </span>
-        </Row>
-      )}
+      <FarRow group={group} unit="行" />
     </>
   )
 }
@@ -615,8 +675,9 @@ function DemandRows({
   )
 }
 
-/** 群分けの推論パッケージの, 学習のときの群の要約と群の安定性 */
+/** 群分けの推論パッケージの, 学習のときの群の要約と群の安定性, 挙げた 2 組を比べた結果 (あれば) */
 function GroupLearnedCard({ group }: { group: NonNullable<Description['group']> }) {
+  const unit = clusterUnit(group.extract?.kind)
   return (
     <Card title="学習のときのグループ">
       <div className="flex flex-col gap-4">
@@ -624,14 +685,20 @@ function GroupLearnedCard({ group }: { group: NonNullable<Description['group']> 
           <h3 className="mb-2 text-xs font-semibold text-ink-2">グループの安定性</h3>
           <ClusterStabilityView stability={group.stability} />
         </section>
+        {group.compared && (
+          <section aria-label="挙げた 2 組の比較">
+            <h3 className="mb-2 text-xs font-semibold text-ink-2">挙げた 2 組の比較</h3>
+            <ComparedSetsView compared={group.compared} />
+          </section>
+        )}
         <section aria-label="学習のときのグループの要約">
           <h3 className="mb-2 text-xs font-semibold text-ink-2">
-            グループの要約 (学習で分けた {group.rows.toLocaleString()} 行)
+            グループの要約 (学習で分けた {group.rows.toLocaleString()} {unit})
           </h3>
           <ClusterSummaryTable
             rows={group.summary}
             columns={group.columns}
-            caption="学習のときのグループの要約 (グループごとの件数、割合、安定性、列の特徴と全体)"
+            caption={`学習のときのグループの要約 (グループごとの件数、割合、${hasStability(group.summary) ? '安定性、' : ''}列の特徴と全体)`}
           />
         </section>
       </div>
@@ -1628,9 +1695,7 @@ function PredictCard({
                   readyModel
                     ? '推論する画像 (画像のファイルか、画像を並べたフォルダ)'
                     : group
-                      ? group.features === null
-                        ? 'グループに分ける写真 (画像のファイルか、画像を並べたフォルダ)'
-                        : `グループに割り当てる行の表 (グループを作る列 ${group.columns.join(', ')} があるファイル)`
+                      ? groupInput(group).label
                       : anomaly
                         ? `異常スコアを出す行の表 (前処理に必要な元の列と行の id の列 ${anomaly.id} があるファイル)`
                         : uplift
@@ -1662,9 +1727,7 @@ function PredictCard({
                   readyModel
                     ? '重みの説明の前処理 (大きさ、切り出し、正規化) をかけ、種類の名前と信頼度を出す。読めない画像は理由を付けて飛ばす。'
                     : group
-                      ? group.features === null
-                        ? '重みの説明の前処理 (大きさ、切り出し、正規化) をかけ、学習済みのモデルの埋め込みを最も近いグループの中心に割り当てる。読めない画像は理由を付けて飛ばす。'
-                        : '行ごとに学習のときと同じ式で列をエンコードし、最も近いグループの中心に割り当てる。数の列を数にできない行は理由を付けて飛ばす。'
+                      ? groupInput(group).hint
                       : anomaly
                         ? '学習のときと同じ前処理をかけ、行ごとに異常スコアを出す。前処理の後に欠損値のある行は理由を付けて飛ばす。'
                         : uplift
@@ -1840,8 +1903,12 @@ function PredictCard({
           )}
           {group && (
             <p className="text-xs text-ink-2">
-              {CLUSTER_UNSUPPORTED}
-              {group.features === null ? READY_CLUSTER_NO_PROBLEM : CLUSTER_NO_PROBLEM}
+              {clusterUnsupported(clusterUnit(group.extract?.kind))}
+              {group.extract
+                ? FEATURE_CLUSTER_NO_PROBLEM
+                : group.features === null
+                  ? READY_CLUSTER_NO_PROBLEM
+                  : CLUSTER_NO_PROBLEM}
             </p>
           )}
           {outputForm === SEGMENTS_FORM && (
