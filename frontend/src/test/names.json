@@ -273,7 +273,10 @@
     "items": "1 件ごとの誤差",
     "test_iou": "クラスごとの IoU",
     "test_chamfer": "Chamfer 距離",
-    "test_loss": "ノイズの予測の loss"
+    "test_loss": "ノイズの予測の loss",
+    "group_counts": "グループの数ごとの安定性",
+    "group_sets": "挙げた 2 組が離れているか",
+    "group_examples": "グループの代表"
   },
   "evaluation_columns": {
     "group_stability": {
@@ -623,6 +626,28 @@
     "test_loss": {
       "loss": "loss",
       "rows": "数えた件の数"
+    },
+    "group_counts": {
+      "count": "グループの数",
+      "stability": "分け直したときの一致",
+      "silhouette": "シルエット係数"
+    },
+    "group_sets": {
+      "set": "組",
+      "rows": "件数",
+      "units": "一緒に作られた物の数",
+      "same": "近い件が同じ組の割合",
+      "chance": "組を混ぜたときの割合",
+      "high": "組を混ぜたときの上限",
+      "wanted": "離れているとみなす割合",
+      "group": "最も多いグループ",
+      "verdict": "判定"
+    },
+    "group_examples": {
+      "group": "グループ",
+      "rank": "真ん中に近い順",
+      "item": "件",
+      "distance": "真ん中からの距離"
     }
   },
   "column_prefixes": {
