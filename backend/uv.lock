@@ -1387,7 +1387,7 @@ parquet = [
 [[package]]
 name = "ml-found"
 version = "0.1.0"
-source = { git = "https://github.com/victor-von-pooh/ML-Found.git#b102d2ca1c1418a716079bf003c93c5a9809c6c9" }
+source = { git = "https://github.com/victor-von-pooh/ML-Found.git#29c33b6269add5931fe013ccb165e06f5e366f84" }
 dependencies = [
     { name = "matplotlib" },
     { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
@@ -1526,7 +1526,7 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
-    { name = "ml-eda", extras = ["parquet", "image", "audio", "video", "hdf5"], marker = "extra == 'data'", git = "https://github.com/victor-von-pooh/ML-EDA.git?rev=b177a53" },
+    { name = "ml-eda", extras = ["parquet", "image", "audio", "video", "hdf5"], marker = "extra == 'data'", git = "https://github.com/victor-von-pooh/ML-EDA.git?rev=e0273cc" },
     { name = "pandas", specifier = ">=2.0" },
     { name = "pytest", marker = "extra == 'dev'" },
     { name = "pyyaml" },
