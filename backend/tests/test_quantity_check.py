@@ -23,6 +23,7 @@ from ml_provide.briefs import (
     aligned_brief,
     brief_of,
     check_level,
+    decision_changed,
 )
 from ml_provide.checks import result_check
 from ml_provide.problems import with_baseline
@@ -325,8 +326,7 @@ def test_added_baseline_is_not_a_change(
     今のやり方を答えた量の問題で, 損得を変えていなければ学習のときの判定を
     使い, 損得を変えたときだけ灰の「判定できない」にすることを確かめる関数
 
-    今のやり方は推論するときに問題の設定から足すので, 学習のときの決め方には
-    無い
+    学習のときの決め方には, 列で答えたときだけ列の名前で入り, ほかは入らない
 
     Parameters
     ----------
@@ -339,8 +339,10 @@ def test_added_baseline_is_not_a_change(
     ----------
     None
     """
-    trained = QUANTITY["decision"]
     problem = ml_quest.answer(shop_problem(), "action.current", current)
+    trained = dict(QUANTITY["decision"])
+    if current["type"] == "column":
+        trained["current"] = current["column"]
     decided, notes = with_baseline(problem, dict(trained), "date")
     assert decided is not None and notes == []
     assert decided["current"]["type"] == current["type"]
@@ -371,6 +373,40 @@ def test_added_baseline_is_not_a_change(
     found = aligned_brief(brief_of(changed), verdict, changed)
     assert found is not None and found["level"] == "unknown"
     assert CHANGED_REASON in found["reason"]
+
+
+@pytest.mark.parametrize(("trained", "decided", "changed"), [
+    ("stock", "stock", False),
+    ("stock", {"type": "column", "column": "stock"}, False),
+    ("stock", "sales", True),
+    ("stock", {"type": "column", "column": "sales"}, True),
+    ("stock", {"type": "lag", "periods": 7}, True),
+])
+def test_other_baseline_column_is_a_change(
+    trained: str, decided: Any, changed: bool
+) -> None:
+    """
+    比べる列が同じなら書き方が違っても同じ決め方とし, 学習のときと違う
+    やり方に替えたときは決め直したとすることを確かめる関数
+
+    Parameters
+    ----------
+    trained: str
+        学習のときの今のやり方 (列の名前)
+    decided: Any
+        結果の今のやり方
+    changed: bool
+        決め直したとするか
+
+    Returns
+    ----------
+    None
+    """
+    decision = QUANTITY["decision"]
+    assert decision_changed({
+        "decision": {"decision": {**decision, "current": decided}},
+        "trained_decision": {**decision, "current": trained},
+    }) is changed
 
 
 def test_unjudged_loss_check() -> None:

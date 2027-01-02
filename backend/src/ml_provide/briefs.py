@@ -5392,13 +5392,16 @@ def decision_changed(meta: dict[str, Any]) -> bool:
     if not isinstance(decided, dict) or not isinstance(trained, dict):
         return False
     keys = (set(decided) | set(trained)) - LIMIT_KEYS
-    # 量を決める問題の今のやり方は, 推論するときに問題の設定から足す比べる
-    # 相手 (problems.with_baseline) で, 損得ではない. 違いに数えると, 損得を
+    # 量を決める問題の今のやり方は, 推論するときに問題の設定から決まりの形で
+    # 入れ直す (problems.with_baseline). 学習のときの決め方には, 列で答えた
+    # ときだけ列の名前で入り, ほかは入らない. この形の違いを数えると, 損得を
     # 変えずに学習し直しても判定が出ない
     if "current" not in trained:
         keys.discard("current")
     for key in keys:
         mine, theirs = decided.get(key), trained.get(key)
+        if key == "current":
+            mine, theirs = baseline_rule(mine), baseline_rule(theirs)
         if is_number(mine) and is_number(theirs):
             if float(mine) != float(theirs):
                 return True
@@ -5406,6 +5409,26 @@ def decision_changed(meta: dict[str, Any]) -> bool:
             return True
 
     return False
+
+
+def baseline_rule(current: Any) -> Any:
+    """
+    列の名前で書いた今のやり方を, 推論のときと同じ決まりの形にする関数
+
+    Parameters
+    ----------
+    current: Any
+        意思決定の今のやり方 (current)
+
+    Returns
+    ----------
+    rule: Any
+        列の名前なら, その列を使う決まり. 他はそのまま
+    """
+    if isinstance(current, str):
+        return {"type": "column", "column": current}
+
+    return current
 
 
 def changed_brief(brief: dict[str, Any]) -> dict[str, Any]:
