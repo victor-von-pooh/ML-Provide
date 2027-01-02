@@ -297,9 +297,17 @@ describe('数値の配列の結果の画面', () => {
     // 正解と予測は 2 つを合わせた同じ範囲, 差は 0 を中心にした範囲で塗る
     const range = (name: string) => within(screen.getByRole('figure', { name }))
     expect(range('入力').getByText('値の範囲 280 から 320')).toBeInTheDocument()
-    expect(range('正解').getByText('値の範囲 290 から 311')).toBeInTheDocument()
-    expect(range('予測').getByText('値の範囲 290 から 311')).toBeInTheDocument()
-    expect(range('差 (予測 − 正解)').getByText('差の範囲 -2 から 2')).toBeInTheDocument()
+    for (const name of ['正解', '予測']) {
+      expect(range(name).getByText('311')).toBeInTheDocument()
+      expect(range(name).getByText('290')).toBeInTheDocument()
+    }
+    // 説明には, 図ごとの範囲を書く
+    expect(range('正解').getByText('値の範囲 290 から 310')).toBeInTheDocument()
+    expect(range('予測').getByText('値の範囲 291 から 311')).toBeInTheDocument()
+    const gap = range('差 (予測 − 正解)')
+    expect(gap.getByText('2')).toBeInTheDocument()
+    expect(gap.getByText('-2')).toBeInTheDocument()
+    expect(gap.getByText('差の範囲 -1 から 2')).toBeInTheDocument()
     // 1 件の予測だけを見る前のカードは二重に出さない
     expect(screen.queryByRole('heading', { name: /^1 件の出力/ })).toBeNull()
     // 1 度に並べ切れるので, 送るボタンは出さない

@@ -355,8 +355,13 @@ describe('音声の結果の画面', () => {
     const output = await screen.findByRole('figure', { name: '出力の音声の波形' })
     // 小さい出力の波も, 入力と同じ範囲で描く
     await waitFor(() => {
-      expect(within(input).getByText(/値の範囲 -0.8 から 0.8/)).toBeInTheDocument()
-      expect(within(output).getByText(/値の範囲 -0.8 から 0.8/)).toBeInTheDocument()
+      for (const figure of [input, output]) {
+        expect(within(figure).getByText('0.8')).toBeInTheDocument()
+        expect(within(figure).getByText('-0.8')).toBeInTheDocument()
+      }
+      // 説明には, 図ごとの範囲を書く
+      expect(within(input).getByText('値の範囲 -0.8 から 0.8')).toBeInTheDocument()
+      expect(within(output).getByText('値の範囲 -0.2 から 0.2')).toBeInTheDocument()
     })
     // 入力と出力に共通の断りは 1 度だけ
     expect(screen.getAllByText(outlined)).toHaveLength(1)

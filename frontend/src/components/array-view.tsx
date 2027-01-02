@@ -455,7 +455,8 @@ function ChannelSwitch({
 
 /**
  * 配列の 1 つの切り口を, 見出し, チャンネルの切り替え, 切り口のスライダー, 図, 形と範囲の説明で
- * 描く. 色の範囲は range で渡すと, 並べた図と合わせられる (渡さなければこの切り口の範囲).
+ * 描く. 色の範囲は range で渡すと, 並べた図と合わせられる (渡さなければこの切り口の範囲). 合わせた
+ * 範囲は図の目盛りに出し, 説明には, 図ごとの違いが分かるようにこの切り口の範囲を書く.
  * tone が diff なら 0 を中心にした 2 色で描く. 複素数の配列の位相は tone に関わらず一周する色で
  * 描く. onSelect を渡さなければ切り替えを出さない
  */
@@ -541,13 +542,15 @@ export function ArrayPanel({
             位相 (ラジアン)。-π と π は同じ向きです。大きさが 0 に近い所の位相には意味がありません。
           </p>
         ) : (
-          <p>
-            {tone === 'diff' ? '差の範囲' : '値の範囲'} {formatArrayValue(shownRange.min)} から{' '}
-            {formatArrayValue(shownRange.max)}
-          </p>
+          own && (
+            <p>
+              {tone === 'diff' ? '差の範囲' : '値の範囲'} {formatArrayValue(own.min)} から{' '}
+              {formatArrayValue(own.max)}
+            </p>
+          )
         )}
         {data.reduced && <p>長い辺が {ARRAY_SIDE_LIMIT} を超えるので、間引いて表示しています。</p>}
-        {shownRange.max <= shownRange.min && tone === 'values' && <p>全ての値が同じです。</p>}
+        {own && own.max <= own.min && tone === 'values' && <p>全ての値が同じです。</p>}
         {note && <p>{note}</p>}
       </figcaption>
     </figure>
