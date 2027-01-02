@@ -1869,7 +1869,7 @@ test('標準化して学習した配列の実験から推論パッケージを�
     ).toBeVisible()
     // 正解と予測は同じ色の範囲で, 差は 0 を中心にする (図の横の色の目盛りの, 上と下の端の値)
     const figure = (name: string) => card.getByRole('figure', { name, exact: true })
-    const ends = (name: string) => figure(name).locator('span.absolute').allTextContents()
+    const ends = (name: string) => figure(name).locator('span.left-0').allTextContents()
     expect(await ends('正解')).toHaveLength(2)
     expect(await ends('正解')).toEqual(await ends('予測'))
     const [top, middle, bottom] = await ends('差 (予測 − 正解)')
