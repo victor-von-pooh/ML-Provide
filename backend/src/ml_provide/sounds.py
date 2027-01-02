@@ -34,6 +34,7 @@ AUDIO_TYPES = {
     ".opus": "audio/ogg",
     ".aif": "audio/aiff",
     ".aiff": "audio/aiff",
+    ".m4a": "audio/mp4",
 }
 
 # 式で求めた音に掛けた倍率の列 (ML-Inference が書く)
