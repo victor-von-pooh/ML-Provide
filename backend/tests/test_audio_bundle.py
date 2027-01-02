@@ -17,13 +17,14 @@ import torch
 import yaml
 from fastapi.testclient import TestClient
 from ml_eda import export_dataset, load_data
+from ml_eda.audio import AUDIO_EXTENSIONS
 from ml_inference import make_bundle
 from ml_quest import answer, example_problem, get_value
 from ml_quest.problem import set_value
 
 from ml_provide.app import create_app
 from ml_provide.briefs import aligned_brief, output_brief, value_text
-from ml_provide.sounds import input_audio
+from ml_provide.sounds import AUDIO_TYPES, input_audio
 
 # テストで使うトークン
 TOKEN = "test-token"
@@ -453,6 +454,22 @@ def test_audio_input_outside(tmp_path: Path, client: TestClient) -> None:
     response = client.get(f"/api/results/{shown['id']}/inputs/0/file")
     assert response.status_code == 404
     assert response.json()["detail"] == "この結果には入力の音声がありません。"
+
+
+@pytest.mark.parametrize("extension", AUDIO_EXTENSIONS)
+def test_every_readable_sound_is_played(
+    extension: str, tmp_path: Path
+) -> None:
+    """
+    ML-EDA が読める音声は, どの拡張子でも入力の音声として画面で聞ける
+    """
+    path = tmp_path / f"a{extension}"
+    path.write_bytes(b"")
+    frame = pd.DataFrame({"path": [path.name]})
+    assert input_audio({"source_path": str(tmp_path)}, frame, 0) == (
+        path.resolve(), None
+    )
+    assert AUDIO_TYPES[extension].startswith("audio/")
 
 
 @pytest.mark.parametrize("make", [audio_bundle, label_bundle])
