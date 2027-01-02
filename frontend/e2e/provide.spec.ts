@@ -1867,11 +1867,16 @@ test('標準化して学習した配列の実験から推論パッケージを�
     await expect(
       card.getByText(/^差が最も大きい所 \(y0\): 縦 \d+、横 \d+ \(正解 .+、予測 .+、差 -1[45]/),
     ).toBeVisible()
-    // 正解と予測は同じ色の範囲で, 差は 0 を中心にする
-    const range = (name: string) =>
-      card.getByRole('figure', { name, exact: true }).getByText(/^(値|差)の範囲/)
-    expect(await range('正解').textContent()).toBe(await range('予測').textContent())
-    await expect(range('差 (予測 − 正解)')).toHaveText(/^差の範囲 -(\S+) から \1$/)
+    // 正解と予測は同じ色の範囲で, 差は 0 を中心にする (図の横の色の目盛りの, 上と下の端の値)
+    const figure = (name: string) => card.getByRole('figure', { name, exact: true })
+    const ends = (name: string) => figure(name).locator('span.absolute').allTextContents()
+    expect(await ends('正解')).toHaveLength(2)
+    expect(await ends('正解')).toEqual(await ends('予測'))
+    const [top, middle, bottom] = await ends('差 (予測 − 正解)')
+    expect([middle, bottom]).toEqual(['0', `-${top}`])
+    // 図の下の説明は, 図ごとの範囲
+    const range = (name: string) => figure(name).getByText(/^(値|差)の範囲/)
+    expect(await range('正解').textContent()).not.toBe(await range('予測').textContent())
 
     // 2 つ目のチャンネル (y1) では件 0 が最も外れる. その件へ替える
     await card
