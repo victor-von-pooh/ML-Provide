@@ -7,11 +7,13 @@ import json
 from pathlib import Path
 from typing import Any
 
+import ml_quest
 import numpy as np
 import pandas as pd
 import pytest
 from ml_quest.verdict_files import read_verdict
 from test_briefs import demand_case
+from test_problems import shop_problem
 from verdict_helpers import write_evaluation
 
 from ml_provide.briefs import (
@@ -23,6 +25,7 @@ from ml_provide.briefs import (
     check_level,
 )
 from ml_provide.checks import result_check
+from ml_provide.problems import with_baseline
 from ml_provide.rivals import quantile_answer
 
 # 常に学習用の分位点を答える相手 (ML-Quest の学習のスクリプトが書く名前)
@@ -308,6 +311,66 @@ def test_same_verdict_as_training(
         assert REFERENCE_POINT not in found["points"]
     else:
         assert REFERENCE_POINT in found["points"] and not chance
+
+
+@pytest.mark.parametrize("current", [
+    {"type": "lag", "periods": 7},
+    {"type": "mean", "periods": 3},
+    {"type": "column", "column": "sales"},
+])
+def test_added_baseline_is_not_a_change(
+    tmp_path: Path, current: dict[str, Any]
+) -> None:
+    """
+    今のやり方を答えた量の問題で, 損得を変えていなければ学習のときの判定を
+    使い, 損得を変えたときだけ灰の「判定できない」にすることを確かめる関数
+
+    今のやり方は推論するときに問題の設定から足すので, 学習のときの決め方には
+    無い
+
+    Parameters
+    ----------
+    tmp_path: Path
+        pytest が用意する一時ディレクトリ
+    current: dict[str, Any]
+        問題の設定の今のやり方 (action.current)
+
+    Returns
+    ----------
+    None
+    """
+    trained = QUANTITY["decision"]
+    problem = ml_quest.answer(shop_problem(), "action.current", current)
+    decided, notes = with_baseline(problem, dict(trained), "date")
+    assert decided is not None and notes == []
+    assert decided["current"]["type"] == current["type"]
+
+    # 学習のときの判定は, 置いた量が実際の値と同じで緑
+    check = result_check(frame_of(ACTUAL), "demand", "regression", QUANTITY,
+                         rivals_of())
+    assert check is not None
+    write_evaluation(tmp_path, "decision_test", [
+        {**row, "diff_counts": json.dumps(row["diff_counts"]),
+         "where": None}
+        for row in check["loss_rows"]
+    ], "test")
+    verdict = read_verdict(tmp_path).to_dict()
+    meta = {
+        "task": "regression", "summary": {"predicted": 10},
+        "check": check, "has_target": True,
+        "decision": {"decision": decided}, "trained_decision": trained,
+    }
+    found = aligned_brief(brief_of(meta), verdict, meta)
+    assert found is not None and found["level"] == "good"
+    assert CHANGED_REASON not in found["points"]
+
+    # 足りない損を変えると, 今のやり方があっても灰
+    changed = {**meta, "decision": {
+        "decision": {**decided, "under_cost": 5}
+    }}
+    found = aligned_brief(brief_of(changed), verdict, changed)
+    assert found is not None and found["level"] == "unknown"
+    assert CHANGED_REASON in found["reason"]
 
 
 def test_unjudged_loss_check() -> None:

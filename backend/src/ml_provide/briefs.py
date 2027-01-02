@@ -5383,14 +5383,20 @@ def decision_changed(meta: dict[str, Any]) -> bool:
     Returns
     ----------
     changed: bool
-        件数と費用の上限 (LIMIT_KEYS) を除いた項目が 1 つでも違えば真.
-        どちらかの決め方が無い結果は偽
+        件数と費用の上限 (LIMIT_KEYS) と, 学習のときの決め方に無い今の
+        やり方 (current) を除いた項目が 1 つでも違えば真. どちらかの決め方が
+        無い結果は偽
     """
     decided = mapping(meta.get("decision")).get("decision")
     trained = meta.get("trained_decision")
     if not isinstance(decided, dict) or not isinstance(trained, dict):
         return False
     keys = (set(decided) | set(trained)) - LIMIT_KEYS
+    # 量を決める問題の今のやり方は, 推論するときに問題の設定から足す比べる
+    # 相手 (problems.with_baseline) で, 損得ではない. 違いに数えると, 損得を
+    # 変えずに学習し直しても判定が出ない
+    if "current" not in trained:
+        keys.discard("current")
     for key in keys:
         mine, theirs = decided.get(key), trained.get(key)
         if is_number(mine) and is_number(theirs):
