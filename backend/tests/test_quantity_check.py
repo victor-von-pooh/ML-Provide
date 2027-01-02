@@ -7,11 +7,13 @@ import json
 from pathlib import Path
 from typing import Any
 
+import ml_quest
 import numpy as np
 import pandas as pd
 import pytest
 from ml_quest.verdict_files import read_verdict
 from test_briefs import demand_case
+from test_problems import shop_problem
 from verdict_helpers import write_evaluation
 
 from ml_provide.briefs import (
@@ -21,8 +23,10 @@ from ml_provide.briefs import (
     aligned_brief,
     brief_of,
     check_level,
+    decision_changed,
 )
 from ml_provide.checks import result_check
+from ml_provide.problems import with_baseline
 from ml_provide.rivals import quantile_answer
 
 # 常に学習用の分位点を答える相手 (ML-Quest の学習のスクリプトが書く名前)
@@ -308,6 +312,101 @@ def test_same_verdict_as_training(
         assert REFERENCE_POINT not in found["points"]
     else:
         assert REFERENCE_POINT in found["points"] and not chance
+
+
+@pytest.mark.parametrize("current", [
+    {"type": "lag", "periods": 7},
+    {"type": "mean", "periods": 3},
+    {"type": "column", "column": "sales"},
+])
+def test_added_baseline_is_not_a_change(
+    tmp_path: Path, current: dict[str, Any]
+) -> None:
+    """
+    今のやり方を答えた量の問題で, 損得を変えていなければ学習のときの判定を
+    使い, 損得を変えたときだけ灰の「判定できない」にすることを確かめる関数
+
+    学習のときの決め方には, 列で答えたときだけ列の名前で入り, ほかは入らない
+
+    Parameters
+    ----------
+    tmp_path: Path
+        pytest が用意する一時ディレクトリ
+    current: dict[str, Any]
+        問題の設定の今のやり方 (action.current)
+
+    Returns
+    ----------
+    None
+    """
+    problem = ml_quest.answer(shop_problem(), "action.current", current)
+    trained = dict(QUANTITY["decision"])
+    if current["type"] == "column":
+        trained["current"] = current["column"]
+    decided, notes = with_baseline(problem, dict(trained), "date")
+    assert decided is not None and notes == []
+    assert decided["current"]["type"] == current["type"]
+
+    # 学習のときの判定は, 置いた量が実際の値と同じで緑
+    check = result_check(frame_of(ACTUAL), "demand", "regression", QUANTITY,
+                         rivals_of())
+    assert check is not None
+    write_evaluation(tmp_path, "decision_test", [
+        {**row, "diff_counts": json.dumps(row["diff_counts"]),
+         "where": None}
+        for row in check["loss_rows"]
+    ], "test")
+    verdict = read_verdict(tmp_path).to_dict()
+    meta = {
+        "task": "regression", "summary": {"predicted": 10},
+        "check": check, "has_target": True,
+        "decision": {"decision": decided}, "trained_decision": trained,
+    }
+    found = aligned_brief(brief_of(meta), verdict, meta)
+    assert found is not None and found["level"] == "good"
+    assert CHANGED_REASON not in found["points"]
+
+    # 足りない損を変えると, 今のやり方があっても灰
+    changed = {**meta, "decision": {
+        "decision": {**decided, "under_cost": 5}
+    }}
+    found = aligned_brief(brief_of(changed), verdict, changed)
+    assert found is not None and found["level"] == "unknown"
+    assert CHANGED_REASON in found["reason"]
+
+
+@pytest.mark.parametrize(("trained", "decided", "changed"), [
+    ("stock", "stock", False),
+    ("stock", {"type": "column", "column": "stock"}, False),
+    ("stock", "sales", True),
+    ("stock", {"type": "column", "column": "sales"}, True),
+    ("stock", {"type": "lag", "periods": 7}, True),
+])
+def test_other_baseline_column_is_a_change(
+    trained: str, decided: Any, changed: bool
+) -> None:
+    """
+    比べる列が同じなら書き方が違っても同じ決め方とし, 学習のときと違う
+    やり方に替えたときは決め直したとすることを確かめる関数
+
+    Parameters
+    ----------
+    trained: str
+        学習のときの今のやり方 (列の名前)
+    decided: Any
+        結果の今のやり方
+    changed: bool
+        決め直したとするか
+
+    Returns
+    ----------
+    None
+    """
+    decision = QUANTITY["decision"]
+    assert decision_changed({
+        "decision": {"decision": {**decision, "current": decided}},
+        "trained_decision": {**decision, "current": trained},
+    }) is changed
 
 
 def test_unjudged_loss_check() -> None:

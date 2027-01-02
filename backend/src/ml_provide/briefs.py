@@ -5383,16 +5383,25 @@ def decision_changed(meta: dict[str, Any]) -> bool:
     Returns
     ----------
     changed: bool
-        件数と費用の上限 (LIMIT_KEYS) を除いた項目が 1 つでも違えば真.
-        どちらかの決め方が無い結果は偽
+        件数と費用の上限 (LIMIT_KEYS) と, 学習のときの決め方に無い今の
+        やり方 (current) を除いた項目が 1 つでも違えば真. どちらかの決め方が
+        無い結果は偽
     """
     decided = mapping(meta.get("decision")).get("decision")
     trained = meta.get("trained_decision")
     if not isinstance(decided, dict) or not isinstance(trained, dict):
         return False
     keys = (set(decided) | set(trained)) - LIMIT_KEYS
+    # 量を決める問題の今のやり方は, 推論するときに問題の設定から決まりの形で
+    # 入れ直す (problems.with_baseline). 学習のときの決め方には, 列で答えた
+    # ときだけ列の名前で入り, ほかは入らない. この形の違いを数えると, 損得を
+    # 変えずに学習し直しても判定が出ない
+    if "current" not in trained:
+        keys.discard("current")
     for key in keys:
         mine, theirs = decided.get(key), trained.get(key)
+        if key == "current":
+            mine, theirs = baseline_rule(mine), baseline_rule(theirs)
         if is_number(mine) and is_number(theirs):
             if float(mine) != float(theirs):
                 return True
@@ -5400,6 +5409,26 @@ def decision_changed(meta: dict[str, Any]) -> bool:
             return True
 
     return False
+
+
+def baseline_rule(current: Any) -> Any:
+    """
+    列の名前で書いた今のやり方を, 推論のときと同じ決まりの形にする関数
+
+    Parameters
+    ----------
+    current: Any
+        意思決定の今のやり方 (current)
+
+    Returns
+    ----------
+    rule: Any
+        列の名前なら, その列を使う決まり. 他はそのまま
+    """
+    if isinstance(current, str):
+        return {"type": "column", "column": current}
+
+    return current
 
 
 def changed_brief(brief: dict[str, Any]) -> dict[str, Any]:
