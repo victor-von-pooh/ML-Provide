@@ -1,41 +1,51 @@
-import { Fragment, useState } from 'react'
+import clsx from 'clsx'
+import { Fragment, type SyntheticEvent, useState } from 'react'
 
 import type {
   ClusterFar,
   ClusterRepresentatives,
   ClusterRow,
   ClusterStability,
+  GroupCompared,
+  GroupItemKind,
 } from '../../api/types'
 import {
   ALL_ROWS,
   clusterName,
   diffText,
   featureHeading,
+  hasStability,
+  ITEM_WORDS,
   photoPath,
   representativeValue,
   scoreText,
   stabilityLines,
   stabilityMethodText,
 } from '../../lib/clusters'
+import { Player } from './AudioCard'
 import { BetterMark } from './MetricNotes'
 import { formatPercent, formatValue } from '../../lib/format'
 import { evaluationColumnName } from '../../lib/labels'
+import { formatCell, isYearColumn } from '../../lib/years'
 
 /**
- * 群の要約の表. 群ごとの件数, 割合 (横棒), 学習のときの割合 (渡した場合), 安定性,
- * 群を作る列ごとの特徴と, 最後に全体の行. onPick を渡すと, 群の行に「行を見る」を出す
+ * 群の要約の表. 群ごとの件数, 割合 (横棒), 学習のときの割合 (渡した場合), 安定性 (群ごとの値を
+ * 持つ要約だけ), 群を作る列ごとの特徴と, 最後に全体の行. onPick を渡すと, 群の行に「行を見る」を出す.
+ * unit は割り当てたものの呼び方
  */
 export function ClusterSummaryTable({
   rows,
   columns,
   learned,
   onPick,
+  unit = '行',
   caption,
 }: {
   rows: ClusterRow[]
   columns: string[]
   learned?: ClusterRow[]
   onPick?: (group: number) => void
+  unit?: '件' | '行'
   caption: string
 }) {
   // 学習のときの群ごとの割合 (群の番号で引く)
@@ -44,7 +54,18 @@ export function ClusterSummaryTable({
       .filter((row) => typeof row.group === 'number')
       .map((row) => [row.group, row.share]),
   )
-  const headings = columns.map((name) => featureHeading(name, [...rows, ...(learned ?? [])]))
+  const every = [...rows, ...(learned ?? [])]
+  const headings = columns.map((name) => featureHeading(name, every))
+  const stable = hasStability(rows)
+  const years = new Set(
+    columns.filter((name) =>
+      isYearColumn(
+        name,
+        every.map((row) => row[name]),
+        true,
+      ),
+    ),
+  )
   return (
     <div className="max-h-[32rem] relative overflow-auto">
       <table className="w-full text-sm">
@@ -54,7 +75,7 @@ export function ClusterSummaryTable({
             <th scope="col" className="px-4 py-2 text-left font-normal">
               {evaluationColumnName('group_summary', 'group')}
             </th>
-            <th scope="col" className="px-3 py-2 text-right font-normal">
+            <th scope="col" className="px-3 py-2 text-right font-normal whitespace-nowrap">
               件数
             </th>
             <th scope="col" className="px-3 py-2 text-left font-normal">
@@ -65,9 +86,11 @@ export function ClusterSummaryTable({
                 学習のときの割合
               </th>
             )}
-            <th scope="col" className="px-3 py-2 text-right font-normal whitespace-nowrap">
-              {evaluationColumnName('group_summary', 'stability')}
-            </th>
+            {stable && (
+              <th scope="col" className="px-3 py-2 text-right font-normal whitespace-nowrap">
+                {evaluationColumnName('group_summary', 'stability')}
+              </th>
+            )}
             {headings.map((heading) => (
               <th
                 key={heading}
@@ -79,7 +102,7 @@ export function ClusterSummaryTable({
             ))}
             {onPick && (
               <th scope="col" className="px-3 py-2 font-normal">
-                <span className="sr-only">行を見る</span>
+                <span className="sr-only">{unit}を見る</span>
               </th>
             )}
           </tr>
@@ -115,14 +138,18 @@ export function ClusterSummaryTable({
                     {total ? '-' : formatPercent(learnedShare.get(group))}
                   </td>
                 )}
-                <td className="tabular-nums px-3 py-1.5 text-right">{scoreText(row.stability)}</td>
+                {stable && (
+                  <td className="tabular-nums px-3 py-1.5 text-right">
+                    {scoreText(row.stability)}
+                  </td>
+                )}
                 {columns.map((name) => (
                   <td
                     key={name}
                     className="max-w-64 truncate px-3 py-1.5"
                     title={String(row[name] ?? '')}
                   >
-                    {row[name] === null || row[name] === undefined ? '-' : formatValue(row[name])}
+                    {formatCell(row[name], years.has(name))}
                   </td>
                 ))}
                 {onPick && (
@@ -131,10 +158,10 @@ export function ClusterSummaryTable({
                       <button
                         type="button"
                         className="text-xs whitespace-nowrap text-accent-text underline"
-                        aria-label={`${clusterName(group)} の行を見る`}
+                        aria-label={`${clusterName(group)} の${unit}を見る`}
                         onClick={() => onPick(group)}
                       >
-                        行を見る
+                        {unit}を見る
                       </button>
                     )}
                   </td>
@@ -176,6 +203,13 @@ function PhotoThumb({ src, alt }: { src: string; alt: string }) {
   )
 }
 
+/** 1 つを鳴らし始めたら, 同じ表のほかの音声を止める (聞き比べるときに音が重ならないように) */
+function pauseOthers(event: SyntheticEvent<HTMLElement>) {
+  event.currentTarget.querySelectorAll('audio').forEach((audio) => {
+    if (audio !== event.target) audio.pause()
+  })
+}
+
 /** 代表の行の写真の縮小画像 (場所の無い行は「-」. 読み上げはどの写真の欄か分かる名前) */
 function RepresentativePhoto({
   path,
@@ -201,7 +235,7 @@ function RepresentativePhoto({
  * 学習済みの埋め込みの群分けの推論パッケージ (バージョン 10) の写真の場所 (path) のような, 群を作る列に無い
  * 値は群を作る列の前に並べる. 行の無い群も 1 行で並べる. onPick を渡すと, 行に
  * 「行を見る」を出す. photoUrl を渡すと (写真を群に分けた結果), 群の列の次に写真の
- * 縮小画像を出す
+ * 縮小画像を出す. soundUrl を渡すと (音声を群に分けた結果), 群の列の次に再生の欄を出す
  */
 export function ClusterRepresentativesTable({
   groups,
@@ -209,6 +243,9 @@ export function ClusterRepresentativesTable({
   summary,
   onPick,
   photoUrl,
+  soundUrl,
+  kind,
+  textColumn,
   caption,
 }: {
   groups: ClusterRepresentatives[]
@@ -218,26 +255,39 @@ export function ClusterRepresentativesTable({
   onPick?: (row: number, group: number) => void
   /** 写真の場所から縮小画像の URL を作る (写真を群に分けた結果だけ) */
   photoUrl?: (path: string) => string
+  /** 行の位置から音声の URL を作る (音声を群に分けた結果だけ) */
+  soundUrl?: (row: number) => string
+  /** 公開モデルの特徴で分けた件の種類 (列の見出しに使う) */
+  kind?: GroupItemKind
+  /** 省かずに全て読ませる文の列 (文を群に分けた結果だけ) */
+  textColumn?: string
   caption: string
 }) {
   // 数の列 (群の要約の見出しが平均の列)
   const numeric = new Set(
     columns.filter((name) => featureHeading(name, summary) === `${name} (平均)`),
   )
-  // 群を作る列に無い値の列 (写真の場所など. 初めに出た順) と, 群を作る列
-  const extra: string[] = []
-  for (const item of groups) {
-    for (const line of item.rows) {
-      for (const name of Object.keys(line.values)) {
-        if (!columns.includes(name) && !extra.includes(name)) extra.push(name)
-      }
-    }
-  }
+  // 群を作る列に無い値の列 (写真の場所や件ごとの情報など. 初めに出た順) と, 群を作る列 (要約の表と
+  // 同じ順. 行の値の順にすると, 2019 のような名前の列が先に並ぶ)
+  const lines = groups.flatMap((item) => item.rows)
+  const extra = new Set(lines.flatMap((line) => Object.keys(line.values)))
+  columns.forEach((name) => extra.delete(name))
   const shown = [...extra, ...columns]
+  const valueOf = (values: Record<string, unknown>, name: string) =>
+    representativeValue(values[name], numeric.has(name))
+  const years = new Set(
+    shown.filter((name) =>
+      isYearColumn(
+        name,
+        lines.map((line) => valueOf(line.values, name)),
+      ),
+    ),
+  )
+  const itemName = kind ? ITEM_WORDS[kind].name : '写真'
   // 群の列の後ろの列の数 (行の無い群の 1 行を横に伸ばす)
-  const span = 3 + shown.length + (onPick ? 1 : 0) + (photoUrl ? 1 : 0)
+  const span = 3 + shown.length + (onPick ? 1 : 0) + (photoUrl ? 1 : 0) + (soundUrl ? 1 : 0)
   return (
-    <div className="max-h-[32rem] relative overflow-auto">
+    <div className="max-h-[32rem] relative overflow-auto" onPlayCapture={pauseOthers}>
       <table className="w-full text-sm">
         <caption className="sr-only">{caption}</caption>
         <thead className="sticky top-0 bg-surface text-xs text-ink-3">
@@ -245,12 +295,12 @@ export function ClusterRepresentativesTable({
             <th scope="col" className="px-4 py-2 text-left font-normal">
               {evaluationColumnName('group_summary', 'group')}
             </th>
-            {photoUrl && (
+            {(photoUrl || soundUrl) && (
               <th scope="col" className="px-3 py-2 text-left font-normal">
-                写真
+                {itemName}
               </th>
             )}
-            <th scope="col" className="px-3 py-2 text-right font-normal">
+            <th scope="col" className="px-3 py-2 text-right font-normal whitespace-nowrap">
               順位
             </th>
             <th scope="col" className="px-3 py-2 text-right font-normal">
@@ -284,7 +334,7 @@ export function ClusterRepresentativesTable({
                     {clusterName(item.group)}
                   </th>
                   <td colSpan={span} className="px-3 py-1.5 text-ink-3">
-                    割り当てた行はない。
+                    割り当てた{kind ? itemName : '行'}はない。
                   </td>
                 </tr>
               ) : (
@@ -304,7 +354,17 @@ export function ClusterRepresentativesTable({
                         <RepresentativePhoto
                           path={photoPath(line.values)}
                           photoUrl={photoUrl}
-                          alt={`${clusterName(item.group)} の ${order + 1} 番目の代表の写真`}
+                          alt={`${clusterName(item.group)} の ${order + 1} 番目の代表の${itemName}`}
+                        />
+                      </td>
+                    )}
+                    {soundUrl && (
+                      <td className="px-3 py-1.5">
+                        <Player
+                          key={soundUrl(line.row)}
+                          label={`${clusterName(item.group)} の ${order + 1} 番目の代表の${itemName} ${photoPath(line.values) ?? ''}`.trim()}
+                          src={soundUrl(line.row)}
+                          inCell
                         />
                       </td>
                     )}
@@ -313,15 +373,23 @@ export function ClusterRepresentativesTable({
                     <td className="tabular-nums px-3 py-1.5 text-right">
                       {formatValue(line.distance, true)}
                     </td>
-                    {shown.map((name) => (
-                      <td
-                        key={name}
-                        className="max-w-64 truncate px-3 py-1.5"
-                        title={String(line.values[name] ?? '')}
-                      >
-                        {formatValue(representativeValue(line.values[name], numeric.has(name)))}
-                      </td>
-                    ))}
+                    {shown.map((name) =>
+                      name === textColumn ? (
+                        <td key={name} className="min-w-80 px-3 py-1.5">
+                          <div className="max-h-48 max-w-2xl overflow-y-auto break-words whitespace-pre-wrap">
+                            {String(line.values[name] ?? '-')}
+                          </div>
+                        </td>
+                      ) : (
+                        <td
+                          key={name}
+                          className="max-w-64 truncate px-3 py-1.5"
+                          title={String(line.values[name] ?? '')}
+                        >
+                          {formatCell(valueOf(line.values, name), years.has(name))}
+                        </td>
+                      ),
+                    )}
                     {onPick && (
                       <td className="px-3 py-1.5 text-right">
                         <button
@@ -347,35 +415,44 @@ export function ClusterRepresentativesTable({
 
 /**
  * 学習のグループの安定性. 調整ランド指数 (ARI) の平均, 調整ランド指数 (ARI) の最も低い値, シルエット係数の,
- * モデルの値, 比べる相手の値, 差 (モデル − 比べる相手) と, 作り直し方と比べる相手
+ * モデルの値, 比べる相手の値, 差 (モデル − 比べる相手) と, 作り直し方と比べる相手. 公開モデルの特徴で
+ * 分けた群は比べる相手を持たないので, 値と, 分け直しても同じ分け方になるかを出す
  */
 export function ClusterStabilityView({ stability }: { stability: ClusterStability }) {
   // 比べる相手の名前は比べる相手との比較の評価 (trivial) の列の名前 (ML-Quest の trivial_name)
   const rival = evaluationColumnName('trivial', 'trivial_name')
   const baseline = stability.baseline || rival
+  const lines = stabilityLines(stability)
+  const compared = lines.some((line) => line.baseline !== undefined)
   return (
     <div className="flex flex-col gap-2">
       <div className="relative overflow-x-auto">
-        <table className="w-full text-sm">
-          <caption className="sr-only">学習のグループの安定性 (モデル、比べる相手、差)</caption>
+        <table className={clsx('text-sm', compared && 'w-full')}>
+          <caption className="sr-only">
+            学習のグループの安定性{compared && ' (モデル、比べる相手、差)'}
+          </caption>
           <thead className="text-xs text-ink-3">
             <tr className="border-b border-line">
               <th scope="col" className="py-2 pr-3 text-left font-normal">
                 指標
               </th>
               <th scope="col" className="px-3 py-2 text-right font-normal">
-                モデル
+                {compared ? 'モデル' : '値'}
               </th>
-              <th scope="col" className="px-3 py-2 text-right font-normal">
-                {rival}
-              </th>
-              <th scope="col" className="px-3 py-2 text-right font-normal whitespace-nowrap">
-                差 (モデル − 比べる相手)
-              </th>
+              {compared && (
+                <>
+                  <th scope="col" className="px-3 py-2 text-right font-normal">
+                    {rival}
+                  </th>
+                  <th scope="col" className="px-3 py-2 text-right font-normal whitespace-nowrap">
+                    差 (モデル − 比べる相手)
+                  </th>
+                </>
+              )}
             </tr>
           </thead>
           <tbody>
-            {stabilityLines(stability).map((line) => (
+            {lines.map((line) => (
               <tr key={line.key} className="border-b border-line last:border-0">
                 <th scope="row" className="py-1.5 pr-3 text-left font-normal">
                   <span className="font-medium">{line.label}</span>
@@ -385,34 +462,84 @@ export function ClusterStabilityView({ stability }: { stability: ClusterStabilit
                 <td className="tabular-nums px-3 py-1.5 text-right font-semibold">
                   {scoreText(line.model)}
                 </td>
-                <td className="tabular-nums px-3 py-1.5 text-right">{scoreText(line.baseline)}</td>
-                <td className="tabular-nums px-3 py-1.5 text-right">{diffText(line.diff)}</td>
+                {compared && (
+                  <>
+                    <td className="tabular-nums px-3 py-1.5 text-right">
+                      {scoreText(line.baseline)}
+                    </td>
+                    <td className="tabular-nums px-3 py-1.5 text-right">{diffText(line.diff)}</td>
+                  </>
+                )}
               </tr>
             ))}
+            {stability.stable !== undefined && (
+              <tr>
+                <th scope="row" className="py-1.5 pr-3 text-left font-medium">
+                  分け直しても同じ分け方になるか
+                </th>
+                <td className="px-3 py-1.5 text-right font-semibold whitespace-nowrap">
+                  {stability.stable ? 'なる' : '変わることがある'}
+                </td>
+              </tr>
+            )}
           </tbody>
         </table>
       </div>
       <p className="text-xs text-ink-3">
-        学習のときに {stabilityMethodText(stability)}、グループの数 {stability.k} で数えた値。
-        {stability.epoch != null ? ` (エポック ${stability.epoch})` : ''}。比べる相手は「
-        {baseline}
-        」。新しいデータではグループを作り直さないので、グループの安定性は学習のときの値。
+        学習のときに {stabilityMethodText(stability)}、グループの数 {stability.k} で数えた値
+        {stability.epoch != null ? ` (エポック ${stability.epoch})` : ''}。
+        {compared && `比べる相手は「${baseline}」。`}
+        新しいデータではグループを作り直さないので、グループの安定性は学習のときの値。
       </p>
     </div>
   )
 }
 
+/** 推論パッケージを作るときに挙げた 2 組を比べた結果 (推論の結果では ML-Inference の文が結論に入る) */
+export function ComparedSetsView({ compared }: { compared: GroupCompared }) {
+  const rows = [
+    [
+      '比べた組',
+      `${compared.column ? `${compared.column} が` : ''}「${compared.first}」の件と「${compared.second}」の件`,
+    ],
+    [
+      '近い件が同じ組だった割合',
+      `${formatPercent(compared.same, 0)} (組を混ぜたときは ${formatPercent(compared.chance, 0)})`,
+    ],
+    [
+      '離れているか',
+      compared.apart === null
+        ? '件数が少ないので決められない'
+        : compared.apart
+          ? '離れている'
+          : '離れているとは言えない',
+    ],
+  ]
+  return (
+    <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-sm">
+      {rows.map(([name, value]) => (
+        <Fragment key={name}>
+          <dt className="text-ink-3">{name}</dt>
+          <dd className="break-words">{value}</dd>
+        </Fragment>
+      ))}
+    </dl>
+  )
+}
+
 /**
  * 群ごとの群の中心から遠い行の件数と距離の上限の表 (最後に全体の件数).
- * onPick を渡すと, 遠い行のある群の行に「行を見る」を出す
+ * onPick を渡すと, 遠い行のある群の行に「行を見る」を出す. unit は割り当てたものの呼び方
  */
 export function ClusterFarTable({
   far,
   onPick,
+  unit = '行',
   caption,
 }: {
   far: ClusterFar
   onPick?: (group: number) => void
+  unit?: '件' | '行'
   caption: string
 }) {
   return (
@@ -425,14 +552,14 @@ export function ClusterFarTable({
               {evaluationColumnName('group_summary', 'group')}
             </th>
             <th scope="col" className="px-3 py-2 text-right font-normal whitespace-nowrap">
-              遠い行
+              遠い{unit}
             </th>
             <th scope="col" className="px-3 py-2 text-right font-normal whitespace-nowrap">
               距離の上限
             </th>
             {onPick && (
               <th scope="col" className="px-3 py-2 font-normal">
-                <span className="sr-only">遠い行を見る</span>
+                <span className="sr-only">遠い{unit}を見る</span>
               </th>
             )}
           </tr>
@@ -453,10 +580,10 @@ export function ClusterFarTable({
                     <button
                       type="button"
                       className="text-xs whitespace-nowrap text-accent-text underline"
-                      aria-label={`${clusterName(item.group)} の遠い行を見る`}
+                      aria-label={`${clusterName(item.group)} の遠い${unit}を見る`}
                       onClick={() => onPick(item.group)}
                     >
-                      行を見る
+                      {unit}を見る
                     </button>
                   )}
                 </td>

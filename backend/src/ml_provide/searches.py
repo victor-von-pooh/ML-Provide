@@ -1,18 +1,23 @@
 """
-写真の縮小画像を返す API (検索の結果と, 学習済みの埋め込みの群分けの結果)
+写真の縮小画像を返す API (検索の結果と, 写真を群に分けた結果)
 
-画面から送る写真の場所は結果に記録した写真の場所の中だけを読む
+画面から送る写真の場所は結果に記録した写真の場所の中だけを読む. リンクの先も読む
+推論パッケージで分けた結果では, 結果の表にあるリンクの先も読む
 """
 
 import io
 from pathlib import Path
 from typing import Any, Optional
 
+import ml_inference
+import yaml
 from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import Response
+from ml_eda.media import IMAGE_EXTENSIONS
 
 from ml_provide.api import USER_ERRORS, find_result_meta, get_store
 from ml_provide.cache import open_bundle
+from ml_provide.linked_items import follows_links, linked_file
 from ml_provide.sentences import inner
 
 router = APIRouter()
@@ -90,6 +95,41 @@ def source_file(meta: dict[str, Any], given: str) -> Optional[Path]:
     )
 
     return found
+
+
+def linked_photo(
+    place: Path, meta: dict[str, Any], given: str
+) -> Optional[Path]:
+    """
+    推論したフォルダに並べた, 外の写真を指すリンクの場所を返す関数
+
+    Parameters
+    ----------
+    place: Path
+        結果のディレクトリ
+    meta: dict[str, Any]
+        result.yaml の中身
+    given: str
+        画面から送った写真の場所
+
+    Returns
+    ----------
+    path: Optional[Path]
+        リンクの場所 (リンクの先も読む推論パッケージの結果でないか, 推論した写真でなけ
+        れば None)
+    """
+    root = Path(str(meta.get("source_path"))).expanduser()
+    if not follows_links(meta) or not root.is_dir():
+        return None
+    # 推論していない写真を, リンクのフォルダの中から選ばせないため
+    try:
+        frame = ml_inference.read_result(place)["frame"]
+        listed = "path" in frame.columns and given in set(frame["path"])
+        path = linked_file(root, given, IMAGE_EXTENSIONS) if listed else None
+    except (OSError, ValueError, yaml.YAMLError):
+        path = None
+
+    return path
 
 
 def photo_response(found: Optional[Path], given: str) -> Response:
@@ -230,7 +270,7 @@ def get_group_photo(
     path: str = Query(..., min_length=1, max_length=4096)
 ) -> Response:
     """
-    学習済みの埋め込みの群分けの結果の, 推論した写真の縮小画像を返す関数
+    写真を群に分けた結果の, 推論した写真の縮小画像を返す関数
 
     Parameters
     ----------
@@ -249,15 +289,16 @@ def get_group_photo(
     Raises
     ----------
     HTTPException
-        学習済みの埋め込みの群分けの結果でない場合, 写真の場所が無い場合,
-        場所の外を指す場合, 画像として読めない場合は 400
+        写真を群に分けた結果でない場合, 写真の場所が無い場合, 場所の外を
+        指す場合, 画像として読めない場合は 400
     """
     # 写真を群に分けた結果 (grouping.photos) の推論した写真の中だけ
-    _, meta = find_result_meta(request, result_id)
+    place, meta = find_result_meta(request, result_id)
     if meta.get("output_form") != "cluster" or not (
         (meta.get("grouping") or {}).get("photos")
     ):
         raise HTTPException(400, "写真をグループに分けた結果ではありません。")
-    response = photo_response(source_file(meta, path), path)
+    found = source_file(meta, path) or linked_photo(place, meta, path)
+    response = photo_response(found, path)
 
     return response

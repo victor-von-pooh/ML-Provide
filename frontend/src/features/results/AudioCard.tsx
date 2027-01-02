@@ -1,4 +1,5 @@
 import { useQueries, useQuery } from '@tanstack/react-query'
+import clsx from 'clsx'
 import { Download } from 'lucide-react'
 import { useState } from 'react'
 
@@ -22,30 +23,38 @@ export const SHOWN_PARTS = 8
 /** 初めに見せる入力のチャンネルと切り口 */
 const FIRST: ArraySelection = { channel: 0, slice: [] }
 
-/** 1 つの音声の再生の欄 (鳴らせなかったときは文を出す. 場所が変われば部品ごと作り直す) */
+/**
+ * 1 つの音声の再生の欄 (鳴らせなかったときは文を出す. 場所が変われば部品ごと作り直す). inCell は表の
+ * セルに入れる形で, 名前は読み上げだけにし (同じ行に件の情報が並ぶため), 押すまで音声を読まない (行の数だけ
+ * 並ぶため)
+ */
 export function Player({
   label,
   src,
   caption,
+  inCell = false,
 }: {
   label: string
   src: string
   caption?: string | null
+  inCell?: boolean
 }) {
   const [failed, setFailed] = useState(false)
   return (
-    <figure className="m-0 flex flex-col gap-1">
-      <figcaption className="text-sm font-medium break-all">
-        {label}
-        {caption ? ` (${caption})` : ''}
-      </figcaption>
+    <figure className={clsx('m-0 flex flex-col gap-1', inCell && 'w-64')}>
+      {!inCell && (
+        <figcaption className="text-sm font-medium break-all">
+          {label}
+          {caption ? ` (${caption})` : ''}
+        </figcaption>
+      )}
       <audio
         controls
-        preload="metadata"
+        preload={inCell ? 'none' : 'metadata'}
         src={src}
         aria-label={label}
         onError={() => setFailed(true)}
-        className="w-full max-w-md"
+        className={inCell ? 'h-9 w-full' : 'w-full max-w-md'}
       />
       {failed && (
         <p role="status" className="text-xs text-warning-text">

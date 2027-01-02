@@ -3,13 +3,21 @@ import type {
   ClusterRepresentatives,
   ClusterRow,
   ClusterStability,
+  GroupInfo,
+  GroupItemKind,
   Result,
 } from '../api/types'
 import { clusterColumnNames, metricName, metricNote, stabilityName } from './labels'
 
-/** 群分けの推論パッケージで使えない機能 (出力が行ごとの群のため) */
-export const CLUSTER_UNSUPPORTED =
-  'この推論パッケージは行ごとに最も近いグループを出すので、結論はグループごとの件数と特徴。結論の決め方と意思決定は数や種類を予測する推論パッケージで使うため、ここでは使えない。'
+/** 群に割り当てるものの呼び方. 公開モデルの特徴で分けた音声, 画像, 文は「件」, 列の表と写真は「行」 */
+export function clusterUnit(kind: GroupItemKind | undefined): '件' | '行' {
+  return kind ? '件' : '行'
+}
+
+/** 群分けの推論パッケージで使えない機能 (出力が行か件ごとの群のため) */
+export function clusterUnsupported(unit: '件' | '行'): string {
+  return `この推論パッケージは${unit}ごとに最も近いグループを出すので、結論はグループごとの件数と特徴。結論の決め方と意思決定は数や種類を予測する推論パッケージで使うため、ここでは使えない。`
+}
 
 /** 群分けの推論パッケージの画面に問題の欄が無い理由 (学習した符号化器のパッケージ) */
 export const CLUSTER_NO_PROBLEM =
@@ -18,6 +26,43 @@ export const CLUSTER_NO_PROBLEM =
 /** 学習済みの埋め込みの群分けの推論パッケージの画面に問題の欄が無い理由 */
 export const READY_CLUSTER_NO_PROBLEM =
   '問題の欄はない。グループの数とグループの中心は推論パッケージを作るときにテンプレートの成果物からコピーした。'
+
+/** 公開モデルの特徴で分けた推論パッケージの画面に問題の欄が無い理由 */
+export const FEATURE_CLUSTER_NO_PROBLEM =
+  '問題の欄はない。グループの数とグループの中心は、推論パッケージを作るときに分けた結果からコピーした。'
+
+/** 公開モデルの特徴で分けた件の種類ごとの, 呼び方と, 代表からどんなグループかを知る方法 */
+export const ITEM_WORDS: Record<GroupItemKind, { name: string; compare: string }> = {
+  audio: { name: '音声', compare: '聞き比べる' },
+  image: { name: '画像', compare: '見比べる' },
+  text: { name: '文', compare: '読み比べる' },
+}
+
+/** 群分けの推論パッケージの, 推論するデータの欄の名前と説明 */
+export function groupInput(group: GroupInfo): { label: string; hint: string } {
+  const extract = group.extract
+  if (extract) {
+    const { name } = ITEM_WORDS[extract.kind]
+    const given = {
+      audio: '音声のファイルか、音声を並べたフォルダ',
+      image: '画像のファイルか、画像を並べたフォルダ',
+      text: `文の列 ${group.id} がある表のファイルか、文のファイルを並べたフォルダ`,
+    }[extract.kind]
+    return {
+      label: `グループに分ける${name} (${given})`,
+      hint: `学習のときと同じ公開モデルの特徴を取り出し、最も近いグループの中心に割り当てる。学習に使った${name}は、推論パッケージに入っている特徴を使うので速い。読めない${name}は理由を付けて飛ばす。`,
+    }
+  }
+  if (group.features === null)
+    return {
+      label: 'グループに分ける写真 (画像のファイルか、画像を並べたフォルダ)',
+      hint: '重みの説明の前処理 (大きさ、切り出し、正規化) をかけ、学習済みのモデルの埋め込みを最も近いグループの中心に割り当てる。読めない画像は理由を付けて飛ばす。',
+    }
+  return {
+    label: `グループに割り当てる行の表 (グループを作る列 ${group.columns.join(', ')} があるファイル)`,
+    hint: '行ごとに学習のときと同じ式で列をエンコードし、最も近いグループの中心に割り当てる。数の列を数にできない行は理由を付けて飛ばす。',
+  }
+}
 
 /** 群の要約の最後の行の名前 (ML-EDA と ML-Inference と同じ) */
 export const ALL_ROWS = '全体'
@@ -70,6 +115,11 @@ export function featureHeading(name: string, rows: ClusterRow[]): string {
   return name
 }
 
+/** 群ごとの安定性を持つ要約か (公開モデルの特徴で分けた群は持たない) */
+export function hasStability(rows: ClusterRow[]): boolean {
+  return rows.some((row) => typeof row.stability === 'number')
+}
+
 /** 群の名前 (番号は「群 0」, 全体はそのまま) */
 export function clusterName(group: number | string): string {
   return typeof group === 'number' ? `グループ ${group}` : String(group)
@@ -81,14 +131,17 @@ export interface StabilityLine {
   label: string
   /** 意味の文 (ML-Quest の表の文. 読み込む前は null) */
   note: string | null
-  model: number
-  baseline: number
-  diff: number
+  model: number | undefined
+  baseline: number | undefined
+  diff: number | undefined
 }
 
-/** 群の安定性の 3 つの指標の, モデルの値, 比べる相手の値, 差 (モデル − 比べる相手) */
+/**
+ * 群の安定性の指標の, モデルの値, 比べる相手の値, 差 (モデル − 比べる相手). 推論パッケージに値の無い指標は
+ * 並べない
+ */
 export function stabilityLines(stability: ClusterStability): StabilityLine[] {
-  return [
+  const lines: StabilityLine[] = [
     {
       key: 'ari',
       label: metricName('ari'),
@@ -114,6 +167,7 @@ export function stabilityLines(stability: ClusterStability): StabilityLine[] {
       diff: stability.silhouette_diff,
     },
   ]
+  return lines.filter((line) => line.model !== undefined)
 }
 
 /** 安定性の値を小数 3 桁で (無い値は –) */
@@ -163,7 +217,7 @@ export function representativeValue(value: unknown, numeric: boolean): unknown {
   return value
 }
 
-/** 推論した写真の縮小画像を読める結果か (学習済みの埋め込みの群分けの推論パッケージの結果だけ) */
+/** 推論した写真の縮小画像を読める結果か (写真を群に分けた結果だけ) */
 export function hasGroupPhotos(result: Result): boolean {
   return result.output_form === 'cluster' && result.grouping?.photos === true
 }
@@ -194,8 +248,10 @@ export function farMark(value: unknown): string {
 }
 
 /** 遠さで絞る欄の選択肢 (値は API の far. 空は絞らない) */
-export const FAR_FILTERS: { value: '' | 'true' | 'false'; label: string }[] = [
-  { value: '', label: '遠さを問わない' },
-  { value: 'true', label: '中心から遠い行' },
-  { value: 'false', label: '遠くない行' },
-]
+export function farFilters(unit: '件' | '行'): { value: '' | 'true' | 'false'; label: string }[] {
+  return [
+    { value: '', label: '遠さを問わない' },
+    { value: 'true', label: `中心から遠い${unit}` },
+    { value: 'false', label: `遠くない${unit}` },
+  ]
+}

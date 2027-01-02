@@ -932,10 +932,34 @@ def test_cluster_brief() -> None:
     )
     assert brief["points"] == [
         "グループ分けには正解が無いので、正しさは確認できません。",
-        "学習のとき、分け直しても同じ行どうしが同じグループに入る度合いは "
+        "学習のときに分け直すと、同じグループだった行どうしがまた"
+        "同じグループになる度合いは "
         "0.82 (最大 1。列をそのまま分けると 0.61) です。",
         "学習のときより中心から遠いものが 2 件あります。",
     ]
+
+    assert brief["next"] == (
+        "グループの代表の行を見て、何のグループかを確認してください。"
+    )
+
+    # 音声, 画像, 文を分けた結果は, 比べる相手が無くても分け直したときの値を出し,
+    # 次にすることを件の種類に合わせる
+    summary = {**CLUSTER["summary"], "stability": {"ari": 0.82}}
+    for kind, look in (("audio", "音声を聞いて"), ("image", "画像を見て"),
+                       ("text", "文を読んで")):
+        brief = brief_of({**CLUSTER, "summary": summary,
+                          "grouping": {"kind": kind}})
+        assert brief is not None
+        assert brief["points"][1] == (
+            "学習のときに分け直すと、同じグループだった件どうしがまた"
+            "同じグループになる度合いは "
+            "0.82 (最大 1) です。"
+        )
+        assert brief["next"] == (
+            f"グループの代表の{look}、何のグループかを確認してください。"
+        )
+    brief = brief_of({**CLUSTER, "summary": summary})
+    assert brief is not None and len(brief["points"]) == 2
 
     # 遠い行の上限を持たない推論パッケージの結果は, 遠い行に触れない
     summary = {**CLUSTER["summary"], "far": None, "stability": None}

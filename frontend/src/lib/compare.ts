@@ -1,11 +1,12 @@
 import type { AheadTally, ClusterRow, Result } from '../api/types'
 import { aheadWords, checkText, outcomeCounts } from './ahead'
-import { ALL_ROWS, clusterName, clusterRows, featureHeading } from './clusters'
+import { ALL_ROWS, clusterName, clusterRows, clusterUnit, featureHeading } from './clusters'
 import { DECISION_TYPES } from './decision'
 import { formatCount, formatPercent, formatTime, formatValue } from './format'
 import { evaluationColumnName, taskName } from './labels'
 import { partTitleOf } from './chain'
 import { readingNames, readingText, resultTime } from './names'
+import { formatCell, isYearColumn } from './years'
 
 /** 比べの表の 1 行 (結果ごとの値と, 結果の間で違うか) */
 export interface CompareRow {
@@ -288,20 +289,21 @@ export function isClusterComparison(results: Result[]): boolean {
 
 /** 群分けの結論 (全体の文, 行, 割り当てた行, 割り当てられなかった行, 群の数) */
 function clusterConclusion(results: Result[]): CompareSection {
+  const unit = clusterUnit(results[0]?.grouping?.kind)
   return {
     title: '結論',
     rows: [
       row('結論の文', results.map(conclusionText)),
       row(
-        '行',
+        unit,
         results.map((r) => show(r.summary?.rows)),
       ),
       row(
-        '割り当てた行',
+        `割り当てた${unit}`,
         results.map((r) => show(r.summary?.predicted)),
       ),
       row(
-        '割り当て不可の行',
+        `割り当て不可の${unit}`,
         results.map((r) => show(r.summary?.skipped)),
       ),
       row(
@@ -366,9 +368,18 @@ function clusterSections(results: Result[]): CompareSection[] {
   })
   // 列の特徴 (数の列の見出しに「(平均)」, 種類の列の見出しに「(最も多い値)」を付け, 学習のときの値も添える)
   const every = [...learned, ...own.flat()]
+  const years = new Set(
+    columns.filter((name) =>
+      isYearColumn(
+        name,
+        every.map((item) => item[name]),
+        true,
+      ),
+    ),
+  )
   const cell = (item: ClusterRow | undefined, name: string) => {
     const value = item?.[name]
-    return value === null || value === undefined ? NONE : formatValue(value)
+    return value === null || value === undefined ? NONE : formatCell(value, years.has(name))
   }
   const features = [...numbers, ALL_ROWS].map((group): CompareSection => ({
     title: group === ALL_ROWS ? '全体の列の特徴' : `${clusterName(group)} の列の特徴`,

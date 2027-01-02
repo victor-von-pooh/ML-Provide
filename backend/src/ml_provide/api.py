@@ -24,6 +24,7 @@ import yaml
 from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi import Path as FastPath
 from fastapi.responses import FileResponse, Response, StreamingResponse
+from ml_eda.loaders import option_flag
 from ml_quest.verdict import LEVEL_BADGES
 from pydantic import BaseModel, Field, StrictInt
 from starlette.background import BackgroundTask
@@ -107,6 +108,7 @@ from ml_provide.given_sides import given_pair, given_side, used_partner
 from ml_provide.given_tables import given_table
 from ml_provide.letter_codes import encoding_of
 from ml_provide.licenses import bundle_licenses
+from ml_provide.linked_items import FOLLOW_LINKS
 from ml_provide.member_ids import (
     restore_current,
     restore_ids,
@@ -2947,8 +2949,9 @@ def grouping_meta(
     grouping: Optional[dict[str, Any]]
         k, columns (群を作る列), learned (学習のときの群の要約の行),
         texts (値が全て文字の元の列), far (群の中心から遠い行の上限),
-        photos (写真の縮小画像を読める目印). 群分けの推論パッケージで
-        なければ None
+        photos (写真の縮小画像を読める目印), kind と id (公開のモデルの
+        特徴で分けた件の種類と, 場所か文の列), follow_links (外を指す
+        リンクの先も読む目印). 群分けの推論パッケージでなければ None
     """
     # 推論パッケージを消した後も学習のときの群の大きさと比べるためのコピー
     if not bundle.from_group:
@@ -2963,8 +2966,16 @@ def grouping_meta(
     # 上限を持たない推論パッケージ (バージョン 9 と 10) の結果は今までの形のまま
     if group.get("far") is not None:
         grouping["far"] = copy.deepcopy(group["far"])
+    # 公開のモデルの特徴で分けた結果は, 画面が代表を件の種類に合わせて出す
+    # (音声は聞き, 画像は見て, 文は読む)
+    extract = group.get("extract")
+    if extract is not None:
+        grouping.update(kind=str(extract["kind"]), id=str(group["id"]))
+        options = (group.get("reading") or {}).get("options") or {}
+        if option_flag(options, FOLLOW_LINKS, False):
+            grouping[FOLLOW_LINKS] = True
     # 写真を群に分けた結果だけが, 推論した写真の縮小画像を読める
-    if bundle.from_ready:
+    if bundle.from_ready or grouping.get("kind") == "image":
         grouping["photos"] = True
 
     return grouping
@@ -5872,10 +5883,12 @@ def get_input_file(
     request: Request, result_id: str, row: int = FastPath(ge=0)
 ) -> FileResponse:
     """
-    音声の出力の結果の, 行の位置の入力の音声のファイルを返す関数
+    音声の出力の結果と, 音声を群に分けた結果の, 行の位置の入力の音声の
+    ファイルを返す関数
 
-    出力の音声と聞き比べるため. 結果に記録した推論したデータの場所の中の
-    音声のファイルだけを返す
+    出力の音声や, 同じ群の音声と聞き比べるため. 結果に記録した推論した
+    データの場所の中の音声のファイルだけを返す (リンクの先も読む推論パッケージの
+    結果では, その中に並べたリンクの先も)
 
     Parameters
     ----------
@@ -5894,11 +5907,14 @@ def get_input_file(
     Raises
     ----------
     HTTPException
-        音声の出力の結果でない場合と, 行が無い場合は 404. 入力の音声が
-        場所の中に無い場合は 404 (理由の文)
+        音声の出力の結果でも音声を群に分けた結果でもない場合と, 行が無い
+        場合は 404. 入力の音声が場所の中に無い場合は 404 (理由の文)
     """
     place, meta = find_result_meta(request, result_id)
-    if (meta.get("artifacts") or {}).get("format") != "wav":
+    grouped = is_cluster(meta) and (
+        (meta.get("grouping") or {}).get("kind") == "audio"
+    )
+    if (meta.get("artifacts") or {}).get("format") != "wav" and not grouped:
         raise HTTPException(404, "この結果には入力の音声がありません。")
     try:
         frame = ml_inference.read_result(place)["frame"]
@@ -5906,7 +5922,10 @@ def get_input_file(
         raise HTTPException(400, str(error)) from error
     if row >= len(frame):
         raise HTTPException(404, f"行 {row} が見つかりません。")
-    partner = used_partner(readable_result_bundle(meta, get_store(request)))
+    # (群に分けた結果の入力は件のファイルだけなので, 推論パッケージを読まない)
+    partner = None if grouped else used_partner(
+        readable_result_bundle(meta, get_store(request))
+    )
     path, note = input_audio(meta, frame, row, partner)
     if path is None:
         raise HTTPException(

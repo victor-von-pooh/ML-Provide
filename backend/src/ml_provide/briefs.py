@@ -1285,6 +1285,11 @@ def anomaly_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
     return brief
 
 
+# 公開のモデルの特徴で分けた件の種類ごとの, 代表の確認のしかた
+GROUP_ITEMS = {"audio": "音声を聞いて", "image": "画像を見て",
+               "text": "文を読んで"}
+
+
 def cluster_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
     """
     グループ分けの結果の要約を返す関数
@@ -1333,13 +1338,19 @@ def cluster_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
     if is_number(far) and far > 0:
         notes.append(f"中心から遠いものは {count_text(far)} 件です。")
     points = ["グループ分けには正解が無いので、正しさは確認できません。"]
+    kind = mapping(meta.get("grouping")).get("kind")
     stability = mapping(summary.get("stability"))
     ari, baseline = stability.get("ari"), stability.get("ari_baseline")
-    if is_number(ari) and is_number(baseline):
+    if is_number(ari) and (kind or is_number(baseline)):
+        # (公開のモデルの特徴で分けたものは, 比べる相手を持たない)
+        rival = (
+            f"。列をそのまま分けると {short_text(baseline)}"
+            if is_number(baseline) else ""
+        )
         points.append(
-            "学習のとき、分け直しても同じ行どうしが同じグループに入る度合いは "
-            f"{short_text(ari)} (最大 1。列をそのまま分けると "
-            f"{short_text(baseline)}) です。"
+            f"学習のときに分け直すと、同じグループだった{'件' if kind else '行'}"
+            "どうしがまた同じグループになる度合いは "
+            f"{short_text(ari)} (最大 1{rival}) です。"
         )
     if is_number(far):
         points.append(
@@ -1353,7 +1364,10 @@ def cluster_brief(meta: dict[str, Any]) -> Optional[dict[str, Any]]:
             "グループ分けには正解が無いので、"
             "正しさは確認できません。"
         ),
-        "next": "グループの代表の行を見て、何のグループかを確認してください。",
+        "next": (
+            f"グループの代表の{GROUP_ITEMS.get(str(kind), '行を見て')}、何の"
+            "グループかを確認してください。"
+        ),
         "points": points,
         "headline": headline,
         "headline_note": "".join(notes) or None,

@@ -143,6 +143,44 @@ const farred = {
   },
 } as unknown as Bundle
 
+/** 公開モデルの特徴で分けた推論パッケージ (群ごとの安定性と比べる相手を持たず, 特徴の取り出し方を持つ) */
+const featured = (kind: 'audio' | 'image' | 'text', group: object = {}) =>
+  ({
+    ...customers,
+    id: 'g4',
+    description: {
+      ...customers.description,
+      format_version: 32,
+      run: null,
+      group: {
+        k: 2,
+        columns: [],
+        features: null,
+        width: 64,
+        id: kind === 'text' ? 'body' : 'path',
+        rows: 480,
+        stability: {
+          k: 2,
+          method: 'sample',
+          repeats: 5,
+          ari: 0.93,
+          silhouette: 0.3,
+          stable: true,
+        },
+        summary: [
+          { group: 0, rows: 280, share: 7 / 12, year: 2012.25 },
+          { group: 1, rows: 200, share: 5 / 12, year: 2021 },
+          { group: '全体', rows: 480, share: 1, year: 2015.9 },
+        ],
+        far: { quantile: 0.99, rows: 480, thresholds: [0.4123, 0.5] },
+        check: { rows: 2, agreement: 1 },
+        extract: { kind, name: 'org/model', layer: 3, seconds: kind === 'audio' ? 5 : null },
+        compared: null,
+        ...group,
+      },
+    },
+  }) as unknown as Bundle
+
 let current = customers
 const bundleProblem = vi.fn()
 const predict = vi.fn()
@@ -274,5 +312,57 @@ describe('グループ分けの推論パッケージの画面', () => {
     })
     fireEvent.click(screen.getByRole('button', { name: '推論する' }))
     await waitFor(() => expect(predict).toHaveBeenCalledWith('g2', { source: '/data/photos' }))
+  })
+
+  it.each([
+    ['audio', 'グループに分ける音声 (音声のファイルか、音声を並べたフォルダ)'],
+    ['image', 'グループに分ける画像 (画像のファイルか、画像を並べたフォルダ)'],
+    ['text', 'グループに分ける文 (文の列 body がある表のファイルか、文のファイルを並べたフォルダ)'],
+  ] as const)(
+    '公開モデルの特徴で分けた推論パッケージは、渡すデータの案内を件の種類に合わせる (%s)',
+    async (kind, label) => {
+      current = featured(kind)
+      show()
+      expect(await screen.findByLabelText(label)).toBeVisible()
+      expect(screen.getByText(/学習のときと同じ公開モデルの特徴を取り出し/)).toBeVisible()
+      expect(screen.queryByText(/グループに割り当てる行の表/)).not.toBeInTheDocument()
+      // 件ごとの情報の表が無ければ, 要約の列の行を出さない
+      expect(screen.queryByText(/グループの要約の列/)).not.toBeInTheDocument()
+      expect(screen.queryByText('挙げた 2 組の比較')).not.toBeInTheDocument()
+      expect(screen.queryByText(/1 件の真ん中の/) !== null).toBe(kind === 'audio')
+      expect(bundleProblem).not.toHaveBeenCalled()
+    },
+  )
+
+  it('公開モデルの特徴で分けた推論パッケージは、特徴の取り出し方と、比べる相手の無い安定性と、挙げた 2 組の比較を出す', async () => {
+    current = featured('audio', {
+      columns: ['year'],
+      compared: {
+        first: 'ポンプ',
+        second: 'ファン',
+        column: 'machine',
+        same: 0.8,
+        chance: 0.5,
+        apart: true,
+      },
+    })
+    show()
+    expect(await screen.findByText('org/model')).toBeInTheDocument()
+    expect(screen.getByText(/の層 3 の出力 \(64 個の数\)。1 件の真ん中の 5 秒を使う/)).toBeVisible()
+    expect(screen.getByText('2 個 (学習で 480 件を分けた)')).toBeInTheDocument()
+    expect(screen.getByText('グループの要約の列 (1)')).toBeInTheDocument()
+    expect(screen.getByText('遠い件の上限')).toBeInTheDocument()
+    expect(
+      screen.queryByRole('table', { name: '学習のグループの安定性 (モデル、比べる相手、差)' }),
+    ).not.toBeInTheDocument()
+    expect(screen.getByRole('table', { name: '学習のグループの安定性' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: '挙げた 2 組の比較' })).toHaveTextContent(
+      'machine が「ポンプ」の件と「ファン」の件',
+    )
+    const summary = screen.getByRole('table', {
+      name: '学習のときのグループの要約 (グループごとの件数、割合、列の特徴と全体)',
+    })
+    expect(within(summary).queryByText('安定性')).not.toBeInTheDocument()
+    expect(within(summary).getAllByRole('row')[1]).toHaveTextContent(/2012\.3$/)
   })
 })
